@@ -192,6 +192,8 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
     CGFloat otherViewScale;
     PDFSelection *otherViewSelection;
     TSLinkPreviewView *otherViewPinnedLinkPreview;
+    // The page under that popup's upper left corner when it was put away; nil when not known.
+    __weak PDFPage *otherViewPinnedLinkPreviewPage;
     // Closing the window keeps that popup, as it does those shown; a new PDF closes it (#60, #70).
     // The popup's frame in window coordinates, less the top left corner of this view.
     NSRect otherViewPinnedLinkPreviewFrame;
@@ -584,6 +586,9 @@ static PDFPage *TSPreviewDecodePopupHome(NSCoder *coder, NSString *prefix, PDFDo
             [coder encodeRect:otherViewPinnedLinkPreviewFrame forKey:TSPreviewStateKey(other, @"PopupFrame")];
             [otherViewPinnedLinkPreview encodeContentWithCoder:coder prefix:TSPreviewStateKey(other, @"Popup")];
             TSPreviewEncodePopupHome(coder, other, otherViewPinnedLinkPreview, [self document]);
+            NSUInteger popupPage = otherViewPinnedLinkPreviewPage ? [[self document] indexForPage:otherViewPinnedLinkPreviewPage] : NSNotFound;
+            if (popupPage != NSNotFound)
+                [coder encodeInteger:(NSInteger)popupPage forKey:TSPreviewStateKey(other, @"PopupPage")];
         }
     }
 }
@@ -659,6 +664,12 @@ static PDFPage *TSPreviewDecodePopupHome(NSCoder *coder, NSString *prefix, PDFDo
         otherViewPinnedLinkPreview = [TSLinkPreviewView linkPreviewWithCoder:coder prefix:TSPreviewStateKey(other, @"Popup")
                                                                     document:[self document] frame:NSZeroRect];
         otherViewPinnedLinkPreviewFrame = [coder decodeRectForKey:TSPreviewStateKey(other, @"PopupFrame")];
+        otherViewPinnedLinkPreviewPage = nil;
+        if (otherViewPinnedLinkPreview && [coder containsValueForKey:TSPreviewStateKey(other, @"PopupPage")]) {
+            NSInteger popupPage = [coder decodeIntegerForKey:TSPreviewStateKey(other, @"PopupPage")];
+            if (popupPage >= 0 && (NSUInteger)popupPage < pageCount)
+                otherViewPinnedLinkPreviewPage = [[self document] pageAtIndex:popupPage];
+        }
         NSRect otherHome = NSZeroRect;
         PDFPage *otherHomePage = TSPreviewDecodePopupHome(coder, other, [self document], &otherHome);
         if (otherHomePage)
@@ -716,32 +727,106 @@ static PDFPage *TSPreviewDecodePopupHome(NSCoder *coder, NSString *prefix, PDFDo
     }
 }
 
-// The rotation the user gave the pages, kept with the first part, which turns them (#71).
+// The turns the user gave the pages, kept with the first part, which turns them (#71, #81):
+// a turn of all pages, and the turns of single pages on top of it, by page index.
+- (MyPDFKitView *)rotationOwner
+{
+    MyPDFKitView *first = (MyPDFKitView *)((TSPreviewWindow *)self.myPDFWindow).myPDFKitView;
+    return first ?: self;
+}
+
 - (NSInteger)previewRotation
 {
-    return totalRotation;
+    return [self rotationOwner]->totalRotation;
 }
 
-- (void)restorePreviewRotation:(NSInteger)rotation
+- (NSDictionary<NSNumber *, NSNumber *> *)previewPageRotations
 {
-    if (rotation % 90 != 0 || rotation < 0 || rotation >= 360 || rotation == totalRotation) return;
-    NSInteger change = rotation - totalRotation;
+    MyPDFKitView *owner = [self rotationOwner];
+    return owner->pageRotations.count ? [owner->pageRotations copy] : @{};
+}
+
+// Turning pages closes a pinned popup that lies on one of them or shows one of them, and one whose
+// page is not known (#81).
+static BOOL TSLinkPreviewTouchesPages(TSLinkPreviewView *popup, PDFPage *placePage, NSIndexSet *pages)
+{
+    if (!popup) return NO;
+    PDFDocument *document = placePage.document;
+    NSUInteger index = document ? [document indexForPage:placePage] : NSNotFound;
+    if (index == NSNotFound || [pages containsIndex:index]) return YES;
+    for (PDFPage *shown in [popup shownPages]) {
+        NSUInteger shownIndex = shown.document == document ? [document indexForPage:shown] : NSNotFound;
+        if (shownIndex == NSNotFound || [pages containsIndex:shownIndex]) return YES;
+    }
+    return NO;
+}
+
+static NSInteger TSQuarterTurns(NSInteger degrees)
+{
+    return ((degrees % 360) + 360) % 360;
+}
+
+// The turn the user gave the page at index, beyond the one in the PDF.
+- (NSInteger)userRotationOfPageAtIndex:(NSUInteger)index
+{
+    MyPDFKitView *owner = [self rotationOwner];
+    return TSQuarterTurns(owner->totalRotation + [owner->pageRotations[@(index)] integerValue]);
+}
+
+- (BOOL)turnsPages
+{
+    MyPDFKitView *owner = [self rotationOwner];
+    return owner->totalRotation != 0 || owner->pageRotations.count > 0;
+}
+
+// A new PDF, as after typesetting, gets the turns again; pages beyond its end keep theirs for
+// when they come back. The content measured for Fit to Content Width is in page coordinates and
+// holds for any turn.
+- (void)turnPagesOfNewDocument
+{
     PDFDocument *document = [self document];
     for (NSUInteger i = 0; i < document.pageCount; i++) {
-        PDFPage *page = [document pageAtIndex:i];
-        page.rotation = page.rotation + change;
+        NSInteger turn = [self userRotationOfPageAtIndex:i];
+        if (turn) {
+            PDFPage *page = [document pageAtIndex:i];
+            page.rotation = page.rotation + turn;
+        }
     }
-    totalRotation = rotation;
-    [self layoutDocumentView];
-    [self contentWidthPagesChanged];
 }
 
-// Page rotation is kept on the PDFPage, not in the clone file the workers read.
-- (void)contentWidthPagesChanged
+// Sets the turns, turning each page by what changes for it.
+- (void)setRotation:(NSInteger)rotation pages:(NSDictionary<NSNumber *, NSNumber *> *)pages
 {
-    TSContentWidthNoteDrawingDiverged(self.document);
-    if (resizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH)
-        [self measureContentLater];
+    MyPDFKitView *owner = [self rotationOwner];
+    PDFDocument *document = [owner document];
+    NSUInteger count = document.pageCount;
+    NSMutableArray<NSNumber *> *before = [NSMutableArray arrayWithCapacity:count];
+    for (NSUInteger i = 0; i < count; i++)
+        [before addObject:@([owner userRotationOfPageAtIndex:i])];
+    owner->totalRotation = TSQuarterTurns(rotation);
+    NSMutableDictionary<NSNumber *, NSNumber *> *kept = [NSMutableDictionary dictionary];
+    [pages enumerateKeysAndObjectsUsingBlock:^(NSNumber *key, NSNumber *value, BOOL *stop) {
+        if (![key isKindOfClass:[NSNumber class]] || ![value isKindOfClass:[NSNumber class]] || key.integerValue < 0) return;
+        NSInteger turn = TSQuarterTurns(value.integerValue / 90 * 90);
+        if (turn) kept[@(key.integerValue)] = @(turn);
+    }];
+    owner->pageRotations = kept;
+    for (NSUInteger i = 0; i < count; i++) {
+        NSInteger change = [owner userRotationOfPageAtIndex:i] - before[i].integerValue;
+        if (change) {
+            PDFPage *page = [document pageAtIndex:i];
+            page.rotation = page.rotation + change;
+        }
+    }
+}
+
+- (void)restorePreviewRotation:(NSInteger)rotation pages:(NSDictionary<NSNumber *, NSNumber *> *)pages
+{
+    if (rotation % 90 != 0) rotation = 0;
+    [self setRotation:rotation pages:pages];
+    [self layoutDocumentView];
+    MyPDFKitView *second = (MyPDFKitView *)((TSPreviewWindow *)self.myPDFWindow).myPDFKitView2;
+    if (second && second != self && second.document == self.document) [second layoutDocumentView];
 }
 
 - (void)previewStateChanged
@@ -1387,15 +1472,9 @@ static PDFPage *TSPreviewDecodePopupHome(NSCoder *coder, NSString *prefix, PDFDo
 	theindex--;
 	if (needsInitialization)
 		[self setup];
-	if (totalRotation != 0) {
-		for (i = 0; i < totalPages; i++) {
-			myPage = [[self document] pageAtIndex:i];
-			amount = [myPage rotation];
-			newAmount = amount + totalRotation;
-			[myPage setRotation: newAmount];
-		}
-		[self layoutDocumentView];
-		[self contentWidthPagesChanged];
+	if ([self turnsPages]) {
+	    [self turnPagesOfNewDocument];
+	    [self layoutDocumentView];
 	}
 	[self setupOutline];
 		
@@ -1620,15 +1699,9 @@ if ((atLeastHighSierra) && (self.PDFFlashFix))
     theindex--;
     if (needsInitialization)
         [self setup];
-    if (totalRotation != 0) {
-        for (i = 0; i < totalPages; i++) {
-            myPage = [[self document] pageAtIndex:i];
-            amount = [myPage rotation];
-            newAmount = amount + totalRotation;
-            [myPage setRotation: newAmount];
-        }
+    if ([self turnsPages]) {
+        [self turnPagesOfNewDocument];
         [self layoutDocumentView];
-        [self contentWidthPagesChanged];
     }
     [self setupOutline];
         
@@ -1796,8 +1869,6 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
     NSInteger            theindex;
     NSInteger           theindexold, totalpagesold;
     BOOL                needsInitialization;
-    NSInteger            i, amount, newAmount;
-    PDFPage                *myPage;
     NSRect              sizeRect;
     BOOL                visibleRectExists;
     
@@ -1967,15 +2038,9 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
     
     if (needsInitialization)
         [self setup];
-    if (totalRotation != 0) {
-        for (i = 0; i < totalPages; i++) {
-            myPage = [[self document] pageAtIndex:i];
-            amount = [myPage rotation];
-            newAmount = amount + totalRotation;
-            [myPage setRotation: newAmount];
-        }
+    if ([self turnsPages]) {
+        [self turnPagesOfNewDocument];
         [self layoutDocumentView];
-        [self contentWidthPagesChanged];
     }
     [self setupOutline];
         
@@ -2229,68 +2294,128 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 
 }
 
-- (void) rotateClockwisePrimary
-{	
-	NSInteger			i, amount, newAmount;
-	PDFPage		*myPage;
-	
-	totalRotation = totalRotation + 90;
-	if (totalRotation >= 360)
-		totalRotation = totalRotation - 360;
-	for (i = 0; i < totalPages; i++) {
-		myPage = [[self document] pageAtIndex:i];
-		amount = [myPage rotation];
-		newAmount = amount + 90;
-		[myPage setRotation: newAmount];
-	}
-	[self contentWidthPagesChanged];
+// Preview › Rotate Page turns the page whose number the toolbar shows, with the page beside it
+// in two-page display; Rotate All Pages turns every page (#81). The parts of a split window and
+// the other view of Switch Views show the same pages, turned the same way.
+- (NSIndexSet *)pagesTurnedWithCurrentPage
+{
+    PDFDocument *document = [self document];
+    PDFPage *page = self.currentPage;
+    NSUInteger index = page ? [document indexForPage:page] : NSNotFound;
+    if (index == NSNotFound || index >= document.pageCount) return nil;
+    NSMutableIndexSet *pages = [NSMutableIndexSet indexSetWithIndex:index];
+    PDFDisplayMode mode = self.displayMode;
+    if (mode == kPDFDisplayTwoUp || mode == kPDFDisplayTwoUpContinuous) {
+        // The rows hold pages 0-1, 2-3, ..., and with a cover (book) page 0 alone, then 1-2, 3-4, ...
+        NSUInteger offset = self.displaysAsBook ? 1 : 0;
+        if (index >= offset) {
+            NSUInteger left = offset + (index - offset) / 2 * 2;
+            [pages addIndex:left];
+            if (left + 1 < document.pageCount) [pages addIndex:left + 1];
+        }
+    }
+    return pages;
 }
 
+- (void)rotatePagesClockwise:(BOOL)clockwise onlyCurrent:(BOOL)onlyCurrent
+{
+    PDFDocument *document = [self document];
+    if (!document.pageCount || document.isLocked) return;
+    NSIndexSet *turned = onlyCurrent ? [self pagesTurnedWithCurrentPage] : [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, document.pageCount)];
+    if (!turned.count) return;
+    NSInteger turn = clockwise ? 90 : -90;
+    MyPDFKitView *owner = [self rotationOwner];
+    TSPreviewWindow *window = (TSPreviewWindow *)self.myPDFWindow;
 
+    // The parts that show the pages: the first, and the second of a split window.
+    NSMutableArray<MyPDFKitView *> *parts = [NSMutableArray arrayWithObject:owner];
+    MyPDFKitView *second = (MyPDFKitView *)window.myPDFKitView2;
+    if (second && second != owner && second.document == document && window.windowIsSplit)
+        [parts addObject:second];
+    if (![parts containsObject:self]) [parts addObject:self];
+
+    // Each part keeps its current page in view: the point of that page nearest the middle of
+    // the part stays in the middle.
+    NSMutableArray<NSValue *> *places = [NSMutableArray array], *middles = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *began = [NSMutableArray array];
+    for (MyPDFKitView *part in parts) {
+        [part cleanupMarqueeKeepingPinnedLinkPreview];
+        if (part.handlingLink) [part killTransientLinkPreview];
+        // The part not under a toolbar or a bar.
+        NSRect visible = [part convertRect:part.bounds toView:nil];
+        NSClipView *clip = part.documentView.enclosingScrollView.contentView;
+        NSRect area = TSContentVisibleArea(part);
+        if (clip && !NSIsEmptyRect(area)) visible = [clip convertRect:area toView:nil];
+        NSPoint middle = NSMakePoint(NSMidX(visible), NSMidY(visible));
+        TSPreviewPanePlace place = {0};
+        PDFPage *page = part.currentPage;
+        if (page) {
+            NSPoint point = [part convertPoint:[part convertPoint:middle fromView:nil] toPage:page];
+            NSRect bounds = [page boundsForBox:part.displayBox];
+            point.x = MIN(MAX(point.x, NSMinX(bounds)), NSMaxX(bounds));
+            point.y = MIN(MAX(point.y, NSMinY(bounds)), NSMaxY(bounds));
+            place.valid = YES;
+            place.pageIndex = [document indexForPage:page];
+            place.pagePoint = point;
+        }
+        [places addObject:[NSValue valueWithBytes:&place objCType:@encode(TSPreviewPanePlace)]];
+        [middles addObject:[NSValue valueWithPoint:middle]];
+        // A pinned popup that lies on a page that turns, or shows one as it was, goes; the others
+        // stay at their place on their page.
+        BOOL keeping = [part beginKeepingPinnedLinkPreviewOnPage];
+        if ([part hasPinnedLinkPreview] && TSLinkPreviewTouchesPages(part->pinnedLinkPreview, [part pinnedLinkPreviewPlacePage], turned))
+            [part closePinnedLinkPreview];
+        [began addObject:@(keeping)];
+    }
+    // So does the popup kept by the other view of Switch Views.
+    [owner closeOtherViewPinnedLinkPreviewOnPages:turned];
+    if (second && second != owner) [second closeOtherViewPinnedLinkPreviewOnPages:turned];
+
+    NSMutableDictionary<NSNumber *, NSNumber *> *pageTurns = [owner->pageRotations mutableCopy] ?: [NSMutableDictionary dictionary];
+    NSInteger all = owner->totalRotation;
+    if (onlyCurrent)
+        [turned enumerateIndexesUsingBlock:^(NSUInteger index, BOOL *stop) {
+            pageTurns[@(index)] = @(TSQuarterTurns([pageTurns[@(index)] integerValue] + turn));
+        }];
+    else
+        all += turn;
+    [owner setRotation:all pages:pageTurns];
+
+    for (NSUInteger i = 0; i < parts.count; i++) {
+        MyPDFKitView *part = parts[i];
+        [part layoutDocumentView];
+        // Turned pages have other widths.
+        [part fitContentWidth];
+        TSPreviewPanePlace place;
+        [places[i] getValue:&place];
+        NSPoint middle = middles[i].pointValue;
+        TSPreviewPaneRestoreToPoint(part, place, &middle);
+        [part endKeepingPinnedLinkPreviewOnPage:began[i].boolValue];
+        [part scaleChanged:nil];
+    }
+    [self previewStateChanged];
+}
+
+// Rotate All Pages Clockwise and Counterclockwise.
 - (void) rotateClockwise:sender
 {
-	
-	
-	[self cleanupMarquee: YES];
-	// Turning the pages closes pinned popups, also that of the other view of Switch Views (#60).
-	[(MyPDFKitView *)((TSPreviewWindow *)self.myPDFWindow).myPDFKitView closeOtherViewPinnedLinkPreview];
-
-	// [self rotateClockwisePrimary];
-	[(TSPreviewWindow *)self.myPDFWindow fixAfterRotation: YES];
-	// [self layoutDocumentView];
-}
-
-- (void) rotateCounterclockwisePrimary
-{
-	NSInteger			i, amount, newAmount;
-	PDFPage		*myPage;
-	
-	totalRotation = totalRotation - 90;
-	if (totalRotation < 0)
-		totalRotation = totalRotation + 360;
-	
-	for (i = 0; i < totalPages; i++) {
-		myPage = [[self document] pageAtIndex:i];
-		amount = [myPage rotation];
-		newAmount = amount - 90;
-		[myPage setRotation: newAmount];
-	}
-	[self contentWidthPagesChanged];
+	[self rotatePagesClockwise:YES onlyCurrent:NO];
 }
 
 - (void) rotateCounterclockwise:sender
 {
-	
-	
+	[self rotatePagesClockwise:NO onlyCurrent:NO];
+}
 
-	[self cleanupMarquee: YES];
-	// Turning the pages closes pinned popups, also that of the other view of Switch Views (#60).
-	[(MyPDFKitView *)((TSPreviewWindow *)self.myPDFWindow).myPDFKitView closeOtherViewPinnedLinkPreview];
-	
-	// [self rotateCounterclockwisePrimary];
+// Rotate Page Clockwise and Counterclockwise.
+- (void) rotatePageClockwise:sender
+{
+	[self rotatePagesClockwise:YES onlyCurrent:YES];
+}
 
-	[(TSPreviewWindow *)self.myPDFWindow fixAfterRotation: NO];
-	// [self layoutDocumentView];
+- (void) rotatePageCounterclockwise:sender
+{
+	[self rotatePagesClockwise:NO onlyCurrent:YES];
 }
 
 // Back and Forward go to another place: the pinned popup of this part stays on its page (#35).
@@ -9536,6 +9661,7 @@ else
     PDFSelection *selection = self.currentSelection;
     NSRect viewFrame = [self convertRect:self.bounds toView:nil];
     NSRect popupFrame = NSZeroRect;
+    PDFPage *popupPage = [self pinnedLinkPreviewCornerPage];
     TSLinkPreviewView *popup = [self detachPinnedLinkPreviewWithWindowFrame:&popupFrame];
     popupFrame = NSOffsetRect(popupFrame, -NSMinX(viewFrame), -NSMaxY(viewFrame));
 
@@ -9585,6 +9711,7 @@ else
     otherViewScale = scale;
     otherViewSelection = selection;
     otherViewPinnedLinkPreview = popup;
+    otherViewPinnedLinkPreviewPage = popup ? popupPage : nil;
     otherViewPinnedLinkPreviewFrame = popupFrame;
 
     [self scaleChanged:nil];
@@ -9602,6 +9729,31 @@ else
 - (void)closeOtherViewPinnedLinkPreview
 {
     otherViewPinnedLinkPreview = nil;
+    otherViewPinnedLinkPreviewPage = nil;
+}
+
+- (void)closeOtherViewPinnedLinkPreviewOnPages:(NSIndexSet *)pages
+{
+    PDFPage *page = otherViewPinnedLinkPreviewPage ?: [otherViewPinnedLinkPreview awayPlaceOnPage:NULL];
+    if (page.document != [self document]) page = nil;
+    if (TSLinkPreviewTouchesPages(otherViewPinnedLinkPreview, page, pages))
+        [self closeOtherViewPinnedLinkPreview];
+}
+
+// The page under the upper left corner of the pinned popup, on which it lies (#56); nil without one.
+- (PDFPage *)pinnedLinkPreviewCornerPage
+{
+    if (![self hasPinnedLinkPreview]) return nil;
+    NSRect frame = [self convertRect:pinnedLinkPreview.frame fromView:pinnedLinkPreview.superview];
+    NSPoint corner = NSMakePoint(NSMinX(frame), self.isFlipped ? NSMinY(frame) : NSMaxY(frame));
+    return [self pageForPoint:corner nearest:YES];
+}
+
+// The page the pinned popup lies on, or goes back to while it is away from it (#35).
+- (PDFPage *)pinnedLinkPreviewPlacePage
+{
+    if (![self hasPinnedLinkPreview]) return nil;
+    return [pinnedLinkPreview awayPlaceOnPage:NULL] ?: [self pinnedLinkPreviewCornerPage];
 }
 
 // The toolbar, the Preview menu and the search results work with this view from now on,

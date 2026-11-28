@@ -49,7 +49,10 @@ MUTATIONS = {
     'mouse-tool-not-kept': ('window', '    if ([first mouseTool] > 0)\n', '    if (NO)\n'),
     'mouse-tool-not-restored': ('window', '    if ([coder containsValueForKey:@"TSPreviewMouseTool"]) {', '    if (NO) {'),
     'mouse-tool-toolbars-not-shown': ('window', '            [document showMouseToolInToolbars:tool];\n', ''),
-    'rotation-lost': ('window', '    if ([coder containsValueForKey:@"TSPreviewRotation"])\n', '    if (NO)\n'),
+    'rotation-lost': ('window', '    if ([coder containsValueForKey:@"TSPreviewRotation"] || [coder containsValueForKey:@"TSPreviewPageRotations"]) {\n', '    if (NO) {\n'),
+    # The pages turned one by one (#81).
+    'page-rotations-not-kept': ('window', '    if (pageRotations.count)\n        [coder encodeObject:pageRotations forKey:@"TSPreviewPageRotations"];\n', ''),
+    'page-rotations-twice': ('view', '        NSInteger change = [owner userRotationOfPageAtIndex:i] - before[i].integerValue;\n', '        NSInteger change = [owner userRotationOfPageAtIndex:i];\n'),
     'page-unbounded': ('view', 'MIN((NSUInteger)index, pageCount - 1)', '(NSUInteger)index'),
     'content-width-not-fitted': ('view', '    if (resizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH)\n        [self fitContentWidth];\n', ''),
     # The first audit: the magnification set afterwards made Actual Size and Fit to Content Width fixed.
@@ -169,12 +172,15 @@ program = r'''
     PDFSelection *otherViewSelection;
     TSLinkPreviewView *otherViewPinnedLinkPreview;
     NSRect otherViewPinnedLinkPreviewFrame;
+    __weak PDFPage *otherViewPinnedLinkPreviewPage;
+    NSMutableDictionary<NSNumber *, NSNumber *> *pageRotations;
     TSPreviewPanePlace restoringPlace;
     TSLinkPreviewView *restoringPopup;
     PDFPage *restoringPopupPage, *restoringPopupHome;
     NSRect restoringPopupOnPage, restoringPopupHomeOnPage;
 }
 @property (weak) TestDocument *myDocument;
+@property (weak) id myPDFWindow;
 @property BOOL oldUsed;
 @property (strong) TSOutlineExpansion *outlineExpansion;
 @property (strong) NSOutlineView *outlineToScroll;
@@ -188,7 +194,8 @@ program = r'''
 - (NSInteger)mouseTool;
 - (void)changeMouseMode:(id)sender;
 - (NSInteger)previewRotation;
-- (void)restorePreviewRotation:(NSInteger)rotation;
+- (NSDictionary<NSNumber *, NSNumber *> *)previewPageRotations;
+- (void)restorePreviewRotation:(NSInteger)rotation pages:(NSDictionary<NSNumber *, NSNumber *> *)pages;
 - (BOOL)placePinnedLinkPreview:(TSLinkPreviewView *)preview windowFrame:(NSRect)frame;
 - (void)setMagnification:(double)magnification;
 @end
@@ -385,6 +392,7 @@ static TestWindow *preview(PDFDocument *document) {
     for (int i = 0; i < 2; i++) {
         MyPDFKitView *v = [[MyPDFKitView alloc] initWithFrame:NSMakeRect(0, 0, 700, 380)];
         v.myDocument = w.myDocument;
+        v.myPDFWindow = w;
         v->pageStyle = PDF_MULTI_PAGE_STYLE; v->firstPageStyle = PDF_FIRST_LEFT; v->resizeOption = NEW_PDF_FIT_TO_WINDOW;
         [v setupPageStyle];
         v.document = document;
@@ -601,11 +609,12 @@ int main(void) { @autoreleasepool {
         check(![unarchiver(none) containsValueForKey:@"TSPreviewFirstPageStyle"], @"a Preview without a PDF keeps nothing");
     }
 
-    {   // The pages turned by the user come back turned, and the place on them with them.
+    {   // The pages turned by the user come back turned, and the place on them with them. With all pages
+        // turned and none by itself, the state holds only the turn of all pages, as in 6.00 RC5 and earlier.
         PDFDocument *turned = book(7), *again = book(7);
         TestWindow *before = preview(turned);
         MyPDFKitView *one = (MyPDFKitView *)before.myPDFKitView;
-        [one restorePreviewRotation:90];
+        [one restorePreviewRotation:90 pages:nil];
         check([one previewRotation] == 90 && [turned pageAtIndex:3].rotation == 90, @"fixture: the pages are turned");
         scrollTo(one, 3, 200);
         NSData *state = archive(^(NSKeyedArchiver *a) { [before encodePreviewStateWithCoder:a]; });
@@ -615,6 +624,26 @@ int main(void) { @autoreleasepool {
         check([a1 previewRotation] == 90 && [again pageAtIndex:0].rotation == 90 && [again pageAtIndex:6].rotation == 90,
               @"the pages come back turned, once");
         samePlace(one, a1, @"turned pages");
+    }
+
+    {   // Pages turned one by one come back as they were, on top of a turn of all pages (#81).
+        PDFDocument *turned = book(7), *again = book(7);
+        TestWindow *before = preview(turned);
+        MyPDFKitView *one = (MyPDFKitView *)before.myPDFKitView;
+        [one restorePreviewRotation:270 pages:@{@2: @90, @5: @180, @40: @90}];
+        check([turned pageAtIndex:0].rotation == 270 && [turned pageAtIndex:2].rotation == 0 && [turned pageAtIndex:5].rotation == 90,
+              @"fixture: single pages are turned on top of all pages");
+        NSData *state = archive(^(NSKeyedArchiver *a) { [before encodePreviewStateWithCoder:a]; });
+        TestWindow *after = preview(again);
+        MyPDFKitView *a1 = (MyPDFKitView *)after.myPDFKitView;
+        [after restorePreviewStateWithCoder:unarchiver(state)]; pump();
+        check([again pageAtIndex:0].rotation == 270 && [again pageAtIndex:2].rotation == 0 && [again pageAtIndex:5].rotation == 90
+              && [again pageAtIndex:6].rotation == 270, @"the pages turned one by one come back turned, once");
+        // A page beyond the end of the PDF keeps its turn for when it comes back after a typeset.
+        check([[a1 previewPageRotations] isEqual:(@{@2: @90, @5: @180, @40: @90})], @"the turns of single pages come back, also beyond the last page");
+        // Setting them again turns each page only by what changes for it.
+        [a1 restorePreviewRotation:270 pages:@{@2: @90}];
+        check([again pageAtIndex:2].rotation == 0 && [again pageAtIndex:5].rotation == 270, @"a page no longer turned by itself goes back to the turn of all pages");
     }
 
     {   // The tool of the mouse comes back, for both parts and the toolbars (#71).

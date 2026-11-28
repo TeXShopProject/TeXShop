@@ -993,14 +993,26 @@
                             <menuItem isSeparatorItem="YES" id="631">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Rodar para a direita" keyEquivalent="c" id="449" identifier="TSShortcut.rotateClockwise:.0">
+                            <menuItem title="Rodar página para a direita" keyEquivalent="c" id="RtP-Cw-Itm" identifier="TSShortcut.rotatePageClockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
+                                <connections>
+                                    <action selector="rotatePageClockwise:" target="-1" id="RtP-Cw-Act"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Rodar página para a esquerda" keyEquivalent="c" id="RtP-Cc-Itm" identifier="TSShortcut.rotatePageCounterclockwise:.0">
+                                <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
+                                <connections>
+                                    <action selector="rotatePageCounterclockwise:" target="-1" id="RtP-Cc-Act"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Rodar todas as páginas para a direita" id="449" identifier="TSShortcut.rotateClockwise:.0">
+                                <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="rotateClockwise:" target="-1" id="451"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Rodar para a esquerda" keyEquivalent="c" id="450" identifier="TSShortcut.rotateCounterclockwise:.0">
-                                <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
+                            <menuItem title="Rodar todas as páginas para a esquerda" id="450" identifier="TSShortcut.rotateCounterclockwise:.0">
+                                <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="rotateCounterclockwise:" target="-1" id="452"/>
                                 </connections>

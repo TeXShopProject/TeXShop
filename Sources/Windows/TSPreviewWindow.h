@@ -115,6 +115,8 @@ extern NSUserInterfaceItemIdentifier const TSPreviewWindowRestorationIdentifier;
 - (void) doChooseMethod: sender;
 - (void) rotateClockwise: sender;
 - (void) rotateCounterclockwise: sender;
+- (void) rotatePageClockwise: sender;
+- (void) rotatePageCounterclockwise: sender;
 - (void) savePreviewPosition: sender;
  - (void) showHTMLWindow: sender;
  - (void) saveHTMLPosition: sender;
@@ -146,7 +148,6 @@ extern NSUserInterfaceItemIdentifier const TSPreviewWindowRestorationIdentifier;
 - (void)switchSplitViews: (id)sender;
 - (void) splitWindow: (id)sender; // so menu item can split both source and preview window
 - (void)showLinkDestination: (PDFDestination *)destination besideView: (PDFView *)view;
-- (void)fixAfterRotation: (BOOL) clockwise;
 // - (BOOL) validateMenuItem:(NSMenuItem *)anItem;
 - (void) changeMouseMode: sender;
 - (void) doStepper: sender;

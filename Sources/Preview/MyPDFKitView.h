@@ -89,7 +89,9 @@
 	NSInteger								mouseMode;
 	NSInteger								currentMouseMode;
 
+	// The quarter turns the user gave all pages, and those given to single pages on top (#81).
 	NSInteger								totalRotation;
+	NSMutableDictionary<NSNumber *, NSNumber *>	*pageRotations;
 	NSInteger								scaleMag;  // view's magnification
 
 	NSRect							selectedRect;
@@ -218,10 +220,12 @@
 - (void)setFirstPageStyle: (NSInteger)theFirstPageStyle;
 - (void)setResizeOption: (NSInteger)theResizeOption;
 
+// Preview › Rotate All Pages Clockwise / Counterclockwise, and Rotate Page Clockwise /
+// Counterclockwise for the current page, with the page beside it in two-page display (#81).
 - (void) rotateClockwise:sender;
 - (void) rotateCounterclockwise:sender;
-- (void) rotateClockwisePrimary;
-- (void) rotateCounterclockwisePrimary;
+- (void) rotatePageClockwise:sender;
+- (void) rotatePageCounterclockwise:sender;
 
 - (void) goBack:sender;
 - (void) goForward: sender;
@@ -381,8 +385,10 @@
 // for this part. The place and the popup wait for finishRestoringPreview, once the window is laid out.
 - (BOOL)restorePreviewDisplayWithCoder:(NSCoder *)coder prefix:(NSString *)prefix;
 - (void)finishRestoringPreview;
+// The turn of all pages, and the turns of single pages on top of it, by page index (#81).
 - (NSInteger)previewRotation;
-- (void)restorePreviewRotation:(NSInteger)rotation;
+- (NSDictionary<NSNumber *, NSNumber *> *)previewPageRotations;
+- (void)restorePreviewRotation:(NSInteger)rotation pages:(NSDictionary<NSNumber *, NSNumber *> *)pages;
 // The state to keep for the next launch has changed.
 - (void)previewStateChanged;
 

@@ -207,9 +207,22 @@ expect(0 <= begin < display < end, 'a display format from the contextual menu do
 body = method(kit, '- (void)zoomToContentWidthOnly:')
 expect('cleanupMarqueeKeepingPinnedLinkPreview' in body and not re.search(r'cleanupMarquee: ?YES', body),
        'Zoom to Content closes the pinned popup')
-# Rotation still closes it: its picture and its text follow the page as it was.
-for signature in ('- (void) rotateClockwise:', '- (void) rotateCounterclockwise:'):
-    expect(re.search(r'cleanupMarquee: ?YES', method(kit, signature)), f'{signature} keeps a pinned popup of the page as it was')
+# Turning pages closes a pinned popup that lies on a turned page or shows one: its picture and its text follow the
+# page as it was. A popup elsewhere stays at its place on its page (#81).
+for signature in ('- (void) rotateClockwise:', '- (void) rotateCounterclockwise:', '- (void) rotatePageClockwise:', '- (void) rotatePageCounterclockwise:'):
+    expect('rotatePagesClockwise:' in method(kit, signature), f'{signature} does not turn the pages through rotatePagesClockwise:onlyCurrent:')
+body = method(kit, '- (void)rotatePagesClockwise:')
+begin = body.find('[part beginKeepingPinnedLinkPreviewOnPage]')
+close = body.find('TSLinkPreviewTouchesPages(part->pinnedLinkPreview')
+turn = body.find('[owner setRotation:')
+end = body.find('[part endKeepingPinnedLinkPreviewOnPage:')
+expect(0 <= begin < close < turn < end, 'turning pages does not keep a pinned popup on its page or close one on a turned page')
+expect(not re.search(r'cleanupMarquee: ?YES', body), 'turning one page closes every pinned popup')
+touches = code(source(kit))
+touches = touches[touches.index('static BOOL TSLinkPreviewTouchesPages('):]
+touches = touches[:touches.index('\n}\n')]
+expect('[popup shownPages]' in touches and '[pages containsIndex:index]' in touches,
+       'a pinned popup that shows a turned page, or lies on one, stays')
 
 if args.mutation:
     assert problems, args.mutation
