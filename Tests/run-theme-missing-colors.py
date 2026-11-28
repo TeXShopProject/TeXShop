@@ -83,6 +83,7 @@ __DOCUMENT__
 @end
 // The Experiment console with its production -updateConsoleColors:.
 @interface TSExperimentConsoleController : NSObject
+@property (copy) NSDictionary *(^themeColors)(BOOL dark);   // Source > Theme (Issue #84)
 @property NSWindow *window;
 @property NSTextView *outputText;
 @property NSColor *themeTextColor;
@@ -93,6 +94,7 @@ __CONSOLE__
 
 // The Experiment source with its production -updateExperimentColors:.
 @interface ScrapText : NSTextView
+@property (copy) NSDictionary *(^themeColors)(BOOL dark);   // Source > Theme (Issue #84)
 @end
 @implementation ScrapText
 __SCRAP__

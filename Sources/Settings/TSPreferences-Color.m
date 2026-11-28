@@ -22,6 +22,7 @@
  *
  */
 
+#import "TSWindowTheme.h"
 #import "TSPreferences+LiveSettings.h"
 #import "globals.h"
 #import "TSColorSupport.h"
@@ -1168,6 +1169,12 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
         inUse = [self.lightThemeTitle isEqualToString:oldTitle] || [self.darkThemeTitle isEqualToString:oldTitle];
     }
     if (inUse) [self applyEffectsForPreferenceKeys:[NSSet setWithArray:@[DefaultLiteThemeKey, DefaultDarkThemeKey]]];
+    // Windows given this theme in Source › Theme follow it under its new name, or go back to the themes above.
+    if (changedTitle != nil) {
+        NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject:oldTitle forKey:TSThemeOldTitleKey];
+        if (newTitle != nil) info[TSThemeNewTitleKey] = newTitle;
+        [NSNotificationCenter.defaultCenter postNotificationName:TSThemeTitleChangedNotification object:self userInfo:info];
+    }
 }
 
 - (void)themeListShowError:(NSString *)message { [self showPreferenceNotice:message]; }

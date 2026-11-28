@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The theme of a window (Issue #84). Settings › Themes chooses the default themes of Light Mode and Dark Mode; Source ›
+// Theme, or the Theme item of the toolbar, gives one document's windows another theme until they close. It colors the
+// source, the console, the log and Experiment of the document, and the paper of its pages shown light.
+#pragma once
+#import <Cocoa/Cocoa.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// The Theme item of the source toolbar and of the window that shows the source and the Preview.
+static NSToolbarItemIdentifier const TSWindowThemeToolbarID = @"TSWindowTheme";
+
+/// Posted by Settings when a theme is renamed (old and new title), deleted (no new title) or given back its colors
+/// (both the same), with the keys below.
+static NSNotificationName const TSThemeTitleChangedNotification = @"TSThemeTitleChangedNotification";
+static NSString * const TSThemeOldTitleKey = @"old";
+static NSString * const TSThemeNewTitleKey = @"new";
+
+/// The themes in ~/Library/TeXShop/Themes, in the order of Settings.
+NSArray<NSString *> *TSWindowThemeTitles(void);
+/// The colors of a theme, or nil when it cannot be read.
+NSDictionary *_Nullable TSWindowThemeColors(NSString *title);
+
+/// Fills the themes into a Theme menu: they go between its first and its last separator, each with the action
+/// chooseWindowTheme: and its title as represented object.
+void TSWindowThemeFillMenu(NSMenu *menu);
+/// The delegate of every Theme menu: it fills in the themes each time the menu opens.
+id<NSMenuDelegate> TSWindowThemeMenuDelegate(void);
+/// Connects the Theme submenu of the Source menu to the delegate.
+void TSWindowThemeInstallInMainMenu(NSMenu *mainMenu);
+
+/// The Theme item of a toolbar: the menu of Source › Theme.
+NSMenuToolbarItem *TSWindowThemeToolbarItem(void);
+
+NS_ASSUME_NONNULL_END

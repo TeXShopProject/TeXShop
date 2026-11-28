@@ -20,7 +20,9 @@ MUTATIONS = {
     'paper-while-dark': ('TSPreviewAppearance.h', 'return TSPreviewShouldInvert(mode, systemAppearance) ? nil : themeColor;', 'return themeColor;'),
     'inversion-keeps-paper': ('MyPDFKitView.m', '    [self updatePreviewPaperColor];\n    [self updateDrawerAppearance];', '    [self updateDrawerAppearance];'),
     'redraw-always': ('MyPDFKitView.m', '    if (old == paper || [old isEqual:paper]) return;\n    self.previewPaperColor = paper;', '    self.previewPaperColor = paper;'),
-    'window-theme-ignored': ('MyPDFKitView.m', 'fromDictionary:(dark ? darkColors : liteColors) isWindowDark:dark];', 'fromDictionary:liteColors isWindowDark:NO];'),
+    'window-theme-ignored': ('MyPDFKitView.m', 'fromDictionary:theme isWindowDark:dark];', 'fromDictionary:liteColors isWindowDark:NO];'),
+    'document-theme-ignored': ('MyPDFKitView.m', 'NSDictionary *theme = self.myDocument ? [self.myDocument themeColorsForDark:dark] : (dark ? darkColors : liteColors);',
+                               'NSDictionary *theme = dark ? darkColors : liteColors;'),
     'unrotated-fill': ('TSPreviewAppearance.h', '    CGContextConcatCTM(context, [page transformForBox:box]);\n', ''),
     'drawer-ignored': ('MyPDFKitView.m', '    [self updateDrawerAppearance];\n    _updatingPreviewAppearance = NO;', '    _updatingPreviewAppearance = NO;'),
     'drawer-system-light': ('MyPDFKitView.m', ': mode == TSPreviewAppearanceDark ? NSAppearanceNameDarkAqua : nil;', ': mode == TSPreviewAppearanceDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua;'),
@@ -100,8 +102,11 @@ static NSDictionary *liteColors, *darkColors;
 @interface DocumentFixture : NSObject
 @property BOOL useConTeXtSyncParser;
 @property NSInteger syncWithOvals;
+@property (strong) NSDictionary *ownTheme;   // Source › Theme (Issue #84)
+- (NSDictionary *)themeColorsForDark:(BOOL)dark;
 @end
 @implementation DocumentFixture
+- (NSDictionary *)themeColorsForDark:(BOOL)dark { return self.ownTheme ?: (dark ? darkColors : liteColors); }
 @end
 // A drawer whose content view is in a window that is never shown.
 @interface StandInDrawer : NSDrawer
@@ -231,6 +236,17 @@ int main(void) { @autoreleasepool {
     view.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     redraws = view.redraws; [view updatePreviewPaperColor];
     check(same(view.previewPaperColor, NSColor.greenColor) && view.redraws > redraws, @"An edited theme is drawn");
+
+    // A theme of the document's own (Source › Theme) gives the paper, in either appearance.
+    view.myDocument.ownTheme = @{@"PreviewBackground": NSColor.blueColor};
+    [view updatePreviewPaperColor];
+    check(same(view.previewPaperColor, NSColor.blueColor), @"The document's own theme gives the paper");
+    view.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    [view updatePreviewPaperColor];
+    check(same(view.previewPaperColor, NSColor.blueColor), @"The document's own theme gives the paper in a dark window too");
+    view.myDocument.ownTheme = nil;
+    view.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    [view updatePreviewPaperColor];
 
     // Rotated and cropped pages are filled exactly where they are drawn.
     view.document = texDocument(90, YES);

@@ -25,6 +25,7 @@ mutations={
  'rename-follows':('[SUD setObject:newTitle ?: @"LiteTheme" forKey:DefaultLiteThemeKey];',';'),
  'delete-fallback':('newTitle ?: @"DarkTheme"','newTitle'),
  'rename-editing':('if ([self.editingThemeTitle isEqualToString:oldTitle] && newTitle != nil) self.editingThemeTitle = newTitle;',';'),
+ 'no-title-notice':('        [NSNotificationCenter.defaultCenter postNotificationName:TSThemeTitleChangedNotification object:self userInfo:info];\n',''),
  'restore-reload':('if ([self.editingThemeTitle isEqualToString:oldTitle]) [self loadEditingTheme];',';'),
 }
 # Mutations of the theme file store: the whole edited dictionary written over the file, and the file read outside the
@@ -57,6 +58,7 @@ program=r'''
 #import "MemoryDefaults.h"
 #import "TestAppKitIsolation.h"
 #import "TSThemeFileStore.h"
+#import "TSWindowTheme.h"
 #import "TSThemeSystemColor.h"
 static TSMemoryDefaults *memory;
 #define SUD memory
@@ -359,6 +361,9 @@ int main(int argc,char **argv){@autoreleasepool{
  // The list tells Settings of a renamed or deleted theme: Light and Dark Mode follow a rename and fall back to TeXShop's
  // own themes when theirs is deleted; restored colors are shown again.
  [SUD setObject:@"Light" forKey:DefaultLiteThemeKey];[SUD setObject:@"Dark" forKey:DefaultDarkThemeKey];
+ // Windows given a theme in Source > Theme (Issue #84) hear of each change.
+ NSMutableArray<NSDictionary *> *notices=[NSMutableArray array];
+ id noticeObserver=[NSNotificationCenter.defaultCenter addObserverForName:TSThemeTitleChangedNotification object:nil queue:nil usingBlock:^(NSNotification *n){[notices addObject:n.userInfo ?: @{}];}];
  [p themeListDidChooseTitle:@"Light"];
  check([p.store renameTitle:@"Light" to:@"Bright" error:NULL],"rename the light theme");
  NSUInteger before=reloads;
@@ -369,6 +374,9 @@ int main(int argc,char **argv){@autoreleasepool{
  check([[SUD stringForKey:DefaultDarkThemeKey] isEqual:@"DarkTheme"] && [[SUD stringForKey:DefaultLiteThemeKey] isEqual:@"Bright"] && reloads==before+2,"Dark Mode gives way to DarkTheme when its theme is deleted");
  before=reloads;[p themeListDidChangeTitle:@"NINE" to:@"Nine"];
  check(reloads==before,"renaming a theme in use by neither mode does not recolor documents");
+ check(notices.count==3 && [notices[0] isEqual:(@{TSThemeOldTitleKey:@"Light",TSThemeNewTitleKey:@"Bright"})] && [notices[1] isEqual:(@{TSThemeOldTitleKey:@"Dark"})]
+       && [notices[2] isEqual:(@{TSThemeOldTitleKey:@"NINE",TSThemeNewTitleKey:@"Nine"})],"every rename and deletion is told to the windows that use the theme");
+ [NSNotificationCenter.defaultCenter removeObserver:noticeObserver];
  NSUInteger fillsBefore=p.fills;NSMutableDictionary *bright=[[p.store readTitle:@"Bright"] mutableCopy];bright[@"EditorText"]=@[@1,@0,@0,@1];[p.store writeColors:bright title:@"Bright" error:NULL];
  [p themeListDidChangeTitle:@"Bright" to:@"Bright"];
  check([p->EditingColors[@"EditorText"] isEqual:(@[@1,@0,@0,@1])] && p.fills==fillsBefore+1 && reloads==before+1,"restored colors of the theme being edited are shown and applied");

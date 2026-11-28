@@ -681,6 +681,14 @@ Loads the .nib file if necessary, fills all the controls with the values from th
     [self.settingsController selectCategoryIdentifier:TSSettingsCategoryKeyboard];
 }
 
+- (void)showThemeSettings:(id)sender
+{
+    [self showPreferences:sender];
+    if (self.settingsController == nil) { return; }
+    // Settings › Themes is the category of the sidebar named Appearance in the code.
+    [self.settingsController selectCategoryIdentifier:TSSettingsCategoryAppearance];
+}
+
 - (BOOL)prepareSettingsWindow
 {
     if (self.settingsController != nil) return YES;

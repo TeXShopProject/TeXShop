@@ -263,6 +263,7 @@ tiToolTipHtmlSearch           = "검색";
 
 "Page Layout" = "페이지 레이아웃";
 "tiLabelTSPreviewAppearance" = "화면 모드";
+"tiLabelTSWindowTheme" = "테마";
 "Continuous Two Pages" = "연속 두 페이지";
 "Restore Document Settings" = "문서 설정 복원";
 "Single Page" = "단일 페이지";

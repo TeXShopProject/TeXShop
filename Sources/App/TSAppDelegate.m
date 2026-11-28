@@ -21,6 +21,7 @@
  * Created by dirk on Tue Jan 23 2001.
  *
  */
+#import "TSWindowTheme.h"
 #import "TSTeXRootDocumentApplier.h"
 #import "TSFontSupport.h"
 #import "TSShortcutPaneController.h"
@@ -827,6 +828,7 @@ static void TSInstallAdvancedFindFieldStyle(void)
     [[TSColorSupport sharedInstance] updateBundledThemeColors];
     [[TSColorSupport sharedInstance]  initializeColors];
     TSInstallAdvancedFindFieldStyle();
+    TSWindowThemeInstallInMainMenu(NSApp.mainMenu);
     
     if ( ![[NSUserDefaults standardUserDefaults] boolForKey:TagMenuInMenuBarKey])
     {   
@@ -1165,6 +1167,12 @@ static void TSInstallAdvancedFindFieldStyle(void)
 		_forPreview = NO;
 }
 
+
+// Source › Theme › Edit Themes…: Settings › Themes.
+- (IBAction)editThemes:(id)sender
+{
+    [[TSPreferences sharedInstance] showThemeSettings:sender];
+}
 
 - (IBAction)displayLatexPanel:(id)sender
 {

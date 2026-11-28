@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""The theme of a window (Issue #84), with production code and nothing on screen.
+
+Builds the production TSWindowTheme.m and TSThemeFileStore.m, and TSDocument (WindowTheme) and
+-changeColorsFromNotification: of TSDocument-Color.m on a stand-in document, and checks:
+- without a theme of its own a document uses the theme of Settings for Light or Dark Mode;
+- Source › Theme gives it a theme of its own for both modes, recolors it (source, console, log, Preview paper)
+  and Experiment; Default Theme goes back; a theme that cannot be read is not taken;
+- a change of colors in Settings is read again, a theme that has gone gives way to the themes of Settings;
+- a theme renamed in Settings is followed, a deleted one gives way, other themes leave it alone;
+- the menu items show the theme in use and work only in the window that shows the source;
+- the Theme menus (Source › Theme and the toolbar item) list the themes between their separators, each time anew;
+- the 12 MainMenu nibs have Source › Theme after Font, and the toolbar label is in every language.
+
+--mutation NAME breaks a production line, and the checks must fail.
+"""
+import argparse, re, subprocess, sys, tempfile
+from pathlib import Path
+from source_tree import include_args
+
+root = Path(__file__).resolve().parents[1]
+color = (root / 'Sources/Editor/TSDocument-Color.m').read_text(encoding='utf-8')
+window = (root / 'Sources/Editor/TSDocument-WindowTheme.m').read_text(encoding='utf-8')
+theme_m = (root / 'Sources/Editor/TSWindowTheme.m').read_text(encoding='utf-8')
+
+MUTATIONS = {
+    'notification-ignores-own': ('color', '    if (ownTheme != nil)\n        colorDictionary = ownTheme;\n', ''),
+    'own-theme-ignored': ('window', '    if (self.windowThemeColors != nil)\n        return self.windowThemeColors;\n', ''),
+    'unreadable-taken': ('window', '    self.windowThemeTitle = colors != nil ? title : nil;\n', '    self.windowThemeTitle = title;\n'),
+    'no-reread': ('window', '    self.windowThemeColors = TSWindowThemeColors(self.windowThemeTitle);\n', ''),
+    'no-experiment': ('window', '    [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];\n    [self updateExperimentThemeColors];\n',
+                      '    [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];\n'),
+    'rename-ignored': ('window', '    [self setWindowTheme: [new isKindOfClass: NSString.class] ? new : nil];\n', ''),
+    'any-window': ('window', '    return window != nil && (window == textWindow || window == fullSplitWindow);\n', '    return YES;\n'),
+    'reload-no-experiment': ('window', '    [self updateExperimentThemeColors];\n    return self.windowThemeColors;\n', '    return self.windowThemeColors;\n'),
+    'fill-keeps-old': ('theme', '    for (NSInteger i = last - 1; i > first; i--)\n        [menu removeItemAtIndex:i];\n', ''),
+    'no-menu-delegate': ('theme', '    standard.menu.delegate = TSWindowThemeMenuDelegate();\n', ''),
+}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+args = parser.parse_args()
+if args.mutation:
+    which, old, new = MUTATIONS[args.mutation]
+    texts = {'color': color, 'window': window, 'theme': theme_m}
+    assert texts[which].count(old) == 1, args.mutation
+    texts[which] = texts[which].replace(old, new)
+    color, window, theme_m = texts['color'], texts['window'], texts['theme']
+
+methods = window[window.index('- (NSDictionary *) themeColorsForDark: (BOOL)dark'):window.rindex('@end')]
+notified = color[color.index('- (void) changeColorsFromNotification:(NSNotification *)notification'):color.rindex('@end')]
+
+source = r'''#import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
+#import "TestAppKitIsolation.h"
+#import "TSWindowTheme.h"
+#define MOJAVEORHIGHER 1
+NSString *ColorPath;
+NSDictionary *liteColors, *darkColors;
+BOOL atLeastMojave = YES;
+static int failures;
+static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
+static NSWindow *KeyWindow;
+static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
+
+@interface Experiment : NSObject
+@property NSInteger updates;
+@property BOOL isWindowLoaded;
+- (void)updateExperimentColors:(id)n;
+- (void)updateConsoleColors:(id)n;
+@end
+@implementation Experiment
+- (void)updateExperimentColors:(id)n { self.updates++; }
+- (void)updateConsoleColors:(id)n { self.updates++; }
+@end
+
+@interface Document : NSObject {
+@public
+    NSTextView *textView1;
+    NSWindow *textWindow, *fullSplitWindow;
+    Experiment *scrapTextView, *scrapPDFKitView;
+}
+@property (copy) NSString *windowThemeTitle;
+@property (strong) NSDictionary *windowThemeColors;
+@property (strong) Experiment *experimentConsole;
+@property (strong) NSDictionary *applied;
+@property NSInteger applications;
+- (void)changeColorsUsingDictionary:(NSDictionary *)d;
+- (void)useDefaultTheme:(id)sender;
+- (void)chooseWindowTheme:(id)sender;
+- (BOOL)validateWindowThemeItem:(NSMenuItem *)item;
+- (void)themeTitleChanged:(NSNotification *)n;
+- (void)changeColorsFromNotification:(NSNotification *)n;
+- (NSDictionary *)themeColorsForDark:(BOOL)dark;
+- (void)updateExperimentThemeColors;
+- (NSDictionary *)reloadWindowTheme;
+@end
+@implementation Document
+- (void)changeColorsUsingDictionary:(NSDictionary *)d { self.applied = d; self.applications++; }
+''' + methods + notified + r'''
+@end
+
+static NSDictionary *Theme(NSString *background) { return @{@"Title": background, @"EditorBackground": @[@0.1, @0.2, @0.3, @1]}; }
+static void Write(NSString *dir, NSString *title, NSDictionary *colors) {
+    [colors writeToFile:[[dir stringByAppendingPathComponent:title] stringByAppendingPathExtension:@"plist"] atomically:YES];
+}
+static NSMenuItem *Item(NSString *title) {
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(chooseWindowTheme:) keyEquivalent:@""];
+    item.representedObject = title;
+    return item;
+}
+static NSArray<NSString *> *Titles(NSMenu *menu) {
+    NSMutableArray *titles = [NSMutableArray array];
+    for (NSMenuItem *item in menu.itemArray) [titles addObject:item.isSeparatorItem ? @"-" : item.title];
+    return titles;
+}
+
+int main(int argc, char **argv) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    [NSApplication sharedApplication];
+    NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(keyWindow)), (IMP)TSTestKeyWindow);
+    NSString *dir = [NSString stringWithUTF8String:argv[1]];
+    ColorPath = dir;
+    liteColors = @{@"Title": @"LiteTheme"};
+    darkColors = @{@"Title": @"DarkTheme"};
+    Write(dir, @"LiteTheme", liteColors); Write(dir, @"DarkTheme", darkColors);
+    Write(dir, @"Dracula", Theme(@"Dracula")); Write(dir, @"Solarized", Theme(@"Solarized"));
+
+    Document *doc = [Document new];
+    doc->textView1 = [[NSTextView alloc] initWithFrame:NSZeroRect];
+    doc->textWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    doc->fullSplitWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    NSWindow *preview = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    doc->scrapTextView = [Experiment new]; doc->scrapPDFKitView = [Experiment new];
+    doc.experimentConsole = [Experiment new]; doc.experimentConsole.isWindowLoaded = YES;
+
+    // The themes of Settings.
+    Check([doc themeColorsForDark:NO] == liteColors && [doc themeColorsForDark:YES] == darkColors, @"without its own theme: Light and Dark Mode themes of Settings");
+
+    // Source › Theme.
+    [doc chooseWindowTheme:Item(@"Dracula")];
+    Check([doc.windowThemeTitle isEqual:@"Dracula"] && [doc.windowThemeColors[@"Title"] isEqual:@"Dracula"], @"choosing Dracula gives the document Dracula");
+    Check([[doc themeColorsForDark:NO][@"Title"] isEqual:@"Dracula"] && [[doc themeColorsForDark:YES][@"Title"] isEqual:@"Dracula"], @"its own theme in both modes");
+    Check([doc.applied[@"Title"] isEqual:@"Dracula"], @"the document is recolored with it");
+    Check(doc->scrapTextView.updates == 1 && doc->scrapPDFKitView.updates == 1 && doc.experimentConsole.updates == 1, @"Experiment is recolored too");
+    [doc chooseWindowTheme:Item(@"Missing")];
+    Check(doc.windowThemeTitle == nil && doc.applied == liteColors, @"a theme that cannot be read is not taken");
+    [doc chooseWindowTheme:Item(@"Dracula")];
+    [doc useDefaultTheme:nil];
+    Check(doc.windowThemeTitle == nil && doc.windowThemeColors == nil && doc.applied == liteColors, @"Default Theme goes back to Settings");
+
+    // Settings changes the colors, or the theme goes.
+    [doc chooseWindowTheme:Item(@"Dracula")];
+    Write(dir, @"Dracula", @{@"Title": @"Dracula2"});
+    [doc changeColorsFromNotification:[NSNotification notificationWithName:@"SourceColorChangedNotification" object:nil]];
+    Check([doc.applied[@"Title"] isEqual:@"Dracula2"], @"colors changed in Settings are read again");
+    NSInteger before = doc->scrapTextView.updates;
+    [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Dracula.plist"] error:NULL];
+    [doc changeColorsFromNotification:[NSNotification notificationWithName:@"SourceColorChangedNotification" object:nil]];
+    Check(doc.windowThemeTitle == nil && doc.applied == liteColors, @"a theme that has gone gives way to Settings");
+    Check(doc->scrapTextView.updates == before + 1, @"Experiment follows when the own theme goes");
+    Write(dir, @"Dracula", Theme(@"Dracula"));
+
+    // Rename and delete in Settings.
+    [doc chooseWindowTheme:Item(@"Dracula")];
+    Write(dir, @"Night", Theme(@"Night"));
+    [doc themeTitleChanged:[NSNotification notificationWithName:TSThemeTitleChangedNotification object:nil userInfo:@{TSThemeOldTitleKey: @"Solarized", TSThemeNewTitleKey: @"Day"}]];
+    Check([doc.windowThemeTitle isEqual:@"Dracula"], @"another theme renamed leaves it alone");
+    [doc themeTitleChanged:[NSNotification notificationWithName:TSThemeTitleChangedNotification object:nil userInfo:@{TSThemeOldTitleKey: @"Dracula", TSThemeNewTitleKey: @"Night"}]];
+    Check([doc.windowThemeTitle isEqual:@"Night"] && [doc.applied[@"Title"] isEqual:@"Night"], @"a renamed theme is followed");
+    [doc themeTitleChanged:[NSNotification notificationWithName:TSThemeTitleChangedNotification object:nil userInfo:@{TSThemeOldTitleKey: @"Night"}]];
+    Check(doc.windowThemeTitle == nil && doc.applied == liteColors, @"a deleted theme gives way to Settings");
+
+    // The menu items.
+    [doc chooseWindowTheme:Item(@"Solarized")];
+    NSMenuItem *standard = [[NSMenuItem alloc] initWithTitle:@"Default Theme" action:@selector(useDefaultTheme:) keyEquivalent:@""];
+    NSMenuItem *solarized = Item(@"Solarized"), *dracula = Item(@"Dracula");
+    KeyWindow = doc->textWindow;
+    Check([doc validateWindowThemeItem:standard] && [doc validateWindowThemeItem:solarized] && [doc validateWindowThemeItem:dracula], @"on in the source window");
+    Check(standard.state == NSControlStateValueOff && solarized.state == NSControlStateValueOn && dracula.state == NSControlStateValueOff, @"the theme in use is checked");
+    KeyWindow = doc->fullSplitWindow;
+    Check([doc validateWindowThemeItem:solarized], @"on in the window that shows both");
+    KeyWindow = preview;
+    Check(![doc validateWindowThemeItem:solarized], @"off in the Preview window");
+    KeyWindow = doc->textWindow;
+    [doc useDefaultTheme:nil];
+    [doc validateWindowThemeItem:standard]; [doc validateWindowThemeItem:solarized];
+    Check(standard.state == NSControlStateValueOn && solarized.state == NSControlStateValueOff, @"Default Theme is checked without an own theme");
+
+    // The Theme menus.
+    NSMenu *mainMenu = [[NSMenu alloc] initWithTitle:@"Main"];
+    NSMenu *sourceMenu = [[NSMenu alloc] initWithTitle:@"Source"];
+    [mainMenu addItemWithTitle:@"Source" action:NULL keyEquivalent:@""].submenu = sourceMenu;
+    NSMenu *themeMenu = [[NSMenu alloc] initWithTitle:@"Theme"];
+    [sourceMenu addItemWithTitle:@"Theme" action:NULL keyEquivalent:@""].submenu = themeMenu;
+    [themeMenu addItemWithTitle:@"Standardthema" action:@selector(useDefaultTheme:) keyEquivalent:@""];
+    [themeMenu addItem:NSMenuItem.separatorItem]; [themeMenu addItem:NSMenuItem.separatorItem];
+    [themeMenu addItemWithTitle:@"Themen bearbeiten …" action:NSSelectorFromString(@"editThemes:") keyEquivalent:@""];
+    TSWindowThemeInstallInMainMenu(mainMenu);
+    Check(themeMenu.delegate != nil, @"Source › Theme gets the menu delegate");
+    [themeMenu.delegate menuNeedsUpdate:themeMenu];
+    NSArray *expected = @[@"Standardthema", @"-", @"DarkTheme", @"Dracula", @"LiteTheme", @"Night", @"Solarized", @"-", @"Themen bearbeiten …"];
+    Check([Titles(themeMenu) isEqual:expected], [NSString stringWithFormat:@"the themes between the separators: %@", Titles(themeMenu)]);
+    Check([themeMenu itemAtIndex:3].action == @selector(chooseWindowTheme:) && [[themeMenu itemAtIndex:3].representedObject isEqual:@"Dracula"], @"each theme chooses itself");
+    [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Night.plist"] error:NULL];
+    [themeMenu.delegate menuNeedsUpdate:themeMenu];
+    NSMutableArray *without = [expected mutableCopy]; [without removeObject:@"Night"];
+    Check([Titles(themeMenu) isEqual:without], [NSString stringWithFormat:@"filled anew each time: %@", Titles(themeMenu)]);
+    NSApp.mainMenu = mainMenu;
+    NSMenuToolbarItem *toolbarItem = TSWindowThemeToolbarItem();
+    Check([toolbarItem.itemIdentifier isEqual:TSWindowThemeToolbarID] && toolbarItem.image != nil && toolbarItem.label.length, @"the toolbar item");
+    [toolbarItem.menu.delegate menuNeedsUpdate:toolbarItem.menu];
+    Check([Titles(toolbarItem.menu) isEqual:without], [NSString stringWithFormat:@"the toolbar menu is Source › Theme: %@", Titles(toolbarItem.menu)]);
+
+    if (failures) { printf("%d failures\n", failures); return 1; }
+    puts("PASS: window theme (own theme, Settings, rename and delete, menu items, Theme menus)");
+} return 0; }
+'''
+
+def check_resources():
+    problems = []
+    for nib in sorted((root / 'Resources/Interfaces').glob('*.lproj/MainMenu.nib/designable.nib')):
+        s = nib.read_text(encoding='utf-8')
+        font = s.find('identifier="TSShortcut.modifyFont:.4"')
+        theme = s.find('identifier="TSShortcut.useDefaultTheme:.0"')
+        edit = s.find('identifier="TSShortcut.editThemes:.0"')
+        save = s.find('identifier="TSShortcut.saveSourcePosition:.0"')
+        if not (0 <= font < theme < edit < save):
+            problems.append(f'{nib.parent.parent.name}: Source › Theme after Font')
+        part = s[theme:edit]
+        if part.count('isSeparatorItem="YES"') != 2:
+            problems.append(f'{nib.parent.parent.name}: two separators between Default Theme and Edit Themes')
+        for compiled in nib.parent.glob('keyedobjects*.nib'):
+            if b'useDefaultTheme:' not in compiled.read_bytes():
+                problems.append(f'{compiled}: not compiled')
+    # Edit Themes… opens the category of the sidebar that holds the themes.
+    prefs = (root / 'Sources/Settings/TSPreferences.m').read_text(encoding='utf-8')
+    body = prefs[prefs.index('- (void)showThemeSettings:(id)sender'):]
+    body = body[:body.index('\n}\n')]
+    chosen = re.search(r'selectCategoryIdentifier:(\w+)\]', body).group(1)
+    sidebar = (root / 'Sources/Settings/TSSettingsCategoryList.m').read_text(encoding='utf-8')
+    if chosen not in sidebar or 'catalog.appearance' not in (root / 'Sources/Settings/TSSettingsCatalogLayout.inc').read_text(encoding='utf-8') or chosen != 'TSSettingsCategoryAppearance':
+        problems.append(f'Edit Themes… selects {chosen}, not the sidebar category of the themes')
+    for strings in sorted((root / 'Resources/Interfaces').glob('*.lproj/ToolbarItems.strings')):
+        if '"tiLabelTSWindowTheme"' not in strings.read_text(encoding='utf-8'):
+            problems.append(f'{strings}: toolbar label')
+    return problems
+
+if not args.mutation:
+    problems = check_resources()
+    for p in problems: print('FAIL:', p)
+    if problems: sys.exit(1)
+
+with tempfile.TemporaryDirectory(prefix='texshop-window-theme-') as tmp:
+    p = Path(tmp)
+    (p / 'main.m').write_text(source, encoding='utf-8')
+    (p / 'TSWindowTheme.m').write_text(theme_m, encoding='utf-8')
+    (p / 'themes').mkdir()
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'), *include_args(root),
+                    str(p / 'main.m'), str(p / 'TSWindowTheme.m'), str(root / 'Sources/Settings/TSThemeFileStore.m'), '-o', str(p / 'probe')], check=True)
+    rc = subprocess.run([str(p / 'probe'), str(p / 'themes')], timeout=60, env={'TMPDIR': tmp, 'HOME': tmp, 'PATH': '/usr/bin:/bin'}).returncode
+if args.mutation:
+    print(f'mutation {args.mutation}: ' + ('detected' if rc else 'NOT detected'))
+    sys.exit(0 if rc else 1)
+sys.exit(rc)

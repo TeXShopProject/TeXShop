@@ -42,6 +42,7 @@
  * when atLeastMonterey is set, and NewToolbarIconsKey is ignored.
 */
 
+#import "TSWindowTheme.h"
 #import "TSDocumentWindowGlass.h"
 #import "UseMitsu.h"
 #import "globals.h"
@@ -306,7 +307,7 @@ static BOOL TSFullSplitToolbarFollowsSides(void)
 static NSSet<NSString *> *TSFullSplitSourceItems(void)
 {
     return [NSSet setWithObjects: skTypesetTID, skProgramTID, skMacrosTID, skTagsTID, skLabelsTID,
-            skTemplatesID, skSharingTID, kSplitID, skAutoCompleteID, skShowFullPathID, nil];
+            skTemplatesID, skSharingTID, kSplitID, skAutoCompleteID, skShowFullPathID, TSWindowThemeToolbarID, nil];
 }
 
 // Where the item that follows the divider goes: after the last item of the source and the spaces
@@ -997,6 +998,8 @@ static NSString *TSPreviewPageItemKey(NSString *itemIdent)
     if ([itemIdent isEqual:TSPreviewAppearanceToolbarID])
         return TSPreviewAppearanceItem(self);
 // added by Terada (until this line)
+    if ([itemIdent isEqual:TSWindowThemeToolbarID])
+        return TSWindowThemeToolbarItem();
     if ([itemIdent isEqual: kSharingTID]) {
         [[shareButton cell] setImageScaling: NSImageScaleProportionallyDown];
         [shareButton setImage: [NSImage imageNamed: @"NSShareTemplate"]];
@@ -2091,6 +2094,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 					kShowFullPathID, // added by Terada
                      kSharingTID,
 					kSplitID,
+					TSWindowThemeToolbarID,
 					kMacrosTID,
 					NSToolbarPrintItemIdentifier,
 					NSToolbarCustomizeToolbarItemIdentifier,
@@ -2117,6 +2121,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 					kAutoCompleteID,
 					kShowFullPathID, // added by Terada
 					kSplitID,
+					TSWindowThemeToolbarID,
 					kMacrosTID,
 					NSToolbarPrintItemIdentifier,
 					NSToolbarCustomizeToolbarItemIdentifier,
@@ -2252,6 +2257,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 					skTemplatesID,
 					skSharingTID,
 					kSplitID,
+					TSWindowThemeToolbarID,
 					kPreviousPageButtonKKTID,
 					kNextPageButtonKKTID,
 					skBackForthKKTID,
@@ -2287,6 +2293,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
                     skLabelsTID, //NDS Added
 					skTemplatesID,
 					kSplitID,
+					TSWindowThemeToolbarID,
 					kPreviousPageButtonKKTID,
 					kNextPageButtonKKTID,
 					skBackForthKKTID,

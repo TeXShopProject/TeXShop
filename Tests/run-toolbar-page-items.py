@@ -103,6 +103,7 @@ program = r'''
 #import "TestAppKitIsolation.h"
 #import "TSPreviewLayout.h"
 #import "TSPreviewAppearance.h"
+#import "TSWindowTheme.h"
 #define MITSU_PDF 1
 static NSUserDefaults *defaults;
 #define SUD defaults
