@@ -17,7 +17,10 @@ The test checks:
   margin of the toolbar (under 16 points): the top inset times the
   magnification is the toolbar band, and a view over that band draws the
   window color. Offscreen drawing has no glass; those pixels are the ones
-  behind it. The stand-in preview is a PDFView, so the test installs
+  behind it. The clip view has the same top inset there, and AppKit's own stop
+  (the one a scroll with two fingers uses) lets the top of the document reach the
+  band (#80); below unit scale the clip view has AppKit's inset again. The
+  stand-in preview is a PDFView, so the test installs
   TSPreviewScrollerKeeper itself; the production preview installs it when
   the document is set and when the view moves to a window;
 - splitting the source (the production splitWindow:) puts the divider in the
@@ -92,15 +95,19 @@ MUTATIONS = {
     'toolbar-shield-missing': ('TSPreviewScrollerKeeper.m',
         '    if (shield.superview != scroll)\n        [scroll addSubview:shield positioned:NSWindowAbove relativeTo:clip];\n',
         ''),
-    # The scroll stops where the clip view divides the top inset by the magnification,
-    # short of the top of the document.
-    'toolbar-top-clamped': ('TSPreviewScrollerKeeper.m',
-        '        if (proposed.origin.y < rect.origin.y)\n            rect.origin.y = fmax(proposed.origin.y, limit);\n',
+    # Since #80 the clip view has the scroll view's top inset, so AppKit's own stop and
+    # PDFKit's place for a link target are already below the band. TSPreviewConstrainBounds
+    # and TSPreviewRevealBelowToolbar stay as a safety net, and their former mutations
+    # (toolbar-top-clamped, destination-under-toolbar) are no longer seen here.
+    # A scroll with two fingers stops where AppKit's clip view divides the top inset by
+    # the magnification: the first page under the middle of the band (#80).
+    'clip-inset-not-matched': ('TSPreviewScrollerKeeper.m',
+        '    TSPreviewMatchClipTopInset(scroll, underToolbar);\n',
         ''),
-    # A link target or an outline entry stays where PDFKit puts it, under the toolbar (#78).
-    'destination-under-toolbar': ('TSPreviewScrollerKeeper.m',
-        '    if (!isfinite(distance) || distance >= below - 0.5)\n',
-        '    if (YES)\n'),
+    # Back below unit scale the clip view keeps the inset given above unit scale (#80).
+    'clip-inset-stale-below-unit-scale': ('TSPreviewScrollerKeeper.m',
+        '        clip.contentInsets = wanted;\n        clip.automaticallyAdjustsContentInsets = YES;\n',
+        '        clip.automaticallyAdjustsContentInsets = YES;\n'),
     # Back comes back lower by the top inset (#78).
     'history-place-lower': ('TSPreviewScrollerKeeper.m',
         '    TSMoveTextUp(scroll, inset);\n}',
@@ -433,6 +440,25 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(fabs(previewScroll.contentInsets.top * magnification - previewBand) < 1.5,
               [NSString stringWithFormat:@"the top inset times the magnification is the toolbar band (%.1f, %.1f)%@",
                previewScroll.contentInsets.top * magnification, previewBand, nibName]);
+        // #80: a scroll with two fingers is placed by AppKit's concurrent scrolling, which
+        // stops at the clip view's own top inset and its own constraint, not at
+        // constrainBoundsRect:. Both let the top of the document reach the band.
+        {
+            NSClipView *clip = previewScroll.contentView;
+            Check(fabs(clip.contentInsets.top - previewScroll.contentInsets.top) < 0.5,
+                  [NSString stringWithFormat:@"at twice the scale the clip view's top inset is the scroll view's (%.1f, %.1f)%@",
+                   clip.contentInsets.top, previewScroll.contentInsets.top, nibName]);
+            SEL appKitStop = NSSelectorFromString(@"_constrainBoundsRect:");
+            if ([clip respondsToSelector:appKitStop]) {
+                NSRect past = clip.bounds;
+                past.origin.y = clip.isFlipped ? NSMinY(clip.documentRect) - 1000 : NSMaxY(clip.documentRect) + 1000;
+                NSRect stop = ((NSRect (*)(id, SEL, NSRect))objc_msgSend)(clip, appKitStop, past);
+                CGFloat top = clip.isFlipped ? NSMinY(clip.documentRect) - NSMinY(stop) : NSMaxY(stop) - NSMaxY(clip.documentRect);
+                Check(fabs(top * magnification - previewBand) < 1.5,
+                      [NSString stringWithFormat:@"at twice the scale AppKit's own stop puts the top of the document at the band (%.1f, %.1f)%@",
+                       top * magnification, previewBand, nibName]);
+            }
+        }
         // #78: above unit scale PDFKit puts a link target at the top inset taken as screen
         // points, which is the band divided by the magnification: under the toolbar. The
         // target goes right below the band.
@@ -529,6 +555,21 @@ int main(int argc, char **argv) { @autoreleasepool {
         [pv setScaleFactor:1];
         TSPreviewViewDidLayout(pv);
 
+        // #80: from twice the scale straight to below unit scale, as with the Scale field.
+        // The clip view gets AppKit's top inset back; otherwise the first page lay under
+        // the band.
+        [pv setScaleFactor:2];
+        Settle(pw);
+        TSPreviewViewDidLayout(pv);
+        [pv setScaleFactor:0.8];
+        Settle(pw);
+        TSPreviewViewDidLayout(pv);
+        Check(fabs(previewScroll.contentView.contentInsets.top - previewScroll.contentInsets.top / previewScroll.magnification) < 0.5,
+              [NSString stringWithFormat:@"from twice the scale to 0.8 the clip view has AppKit's top inset again (%.1f, %.1f)%@",
+               previewScroll.contentView.contentInsets.top, previewScroll.contentInsets.top / previewScroll.magnification, nibName]);
+        [pv setScaleFactor:1];
+        TSPreviewViewDidLayout(pv);
+
         // Fit to Window in a short window is below unit scale. The top inset stays
         // the band in screen points, and the page stays up against the toolbar.
         NSRect fittedFrame = pw.frame;
@@ -550,6 +591,9 @@ int main(int argc, char **argv) { @autoreleasepool {
                previewScroll.contentInsets.top, previewBand, nibName]);
         Check(gap > -1 && gap < 16,
               [NSString stringWithFormat:@"fit to window keeps the page within one margin of the toolbar (%.1f)%@", gap, nibName]);
+        Check(fabs(previewScroll.contentView.contentInsets.top - previewScroll.contentInsets.top / magnification) < 0.5,
+              [NSString stringWithFormat:@"below unit scale the clip view has AppKit's top inset again (%.1f, %.1f)%@",
+               previewScroll.contentView.contentInsets.top, previewScroll.contentInsets.top / magnification, nibName]);
         pv.autoScales = NO;
         pv.displayMode = fittedMode;
         [pw setFrame:fittedFrame display:NO];
