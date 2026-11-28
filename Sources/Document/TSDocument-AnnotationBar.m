@@ -4,7 +4,8 @@
  *
  * The annotation toolbar of a document (Issue #49). The document is the bar's host: it
  * keeps edit mode for both parts of its Preview, chooses the part the tools act on, and
- * shows the bar under the toolbar of the window that shows its Preview.
+ * shows the bar under the toolbar of the window that shows its Preview: across the Preview
+ * window, and over the Preview side only in the window that shows the source too (#82).
  */
 
 #import "TSDocument.h"
@@ -42,6 +43,28 @@
 - (NSWindow *)annotationBarWindow
 {
     return [self useFullSplitWindow] ? [self fullSplitWindow] : self.pdfKitWindow;
+}
+
+// The pane the bar is over in the window that shows the source and the Preview: the side
+// that holds the Preview. nil in the Preview window, where the bar spans the window.
+- (NSView *)annotationBarPane
+{
+    if (![self useFullSplitWindow])
+        return nil;
+    NSView *side = self.pdfKitWindow.pdfKitSplitView.superview;
+    return side.window == [self fullSplitWindow] ? side : nil;
+}
+
+// Puts the bar over its place, or takes it off (window nil); the Preview's parts follow the
+// band the bar adds or takes away.
+- (void)placeAnnotationBarInWindow:(NSWindow *)window pane:(NSView *)pane
+{
+    TSAnnotationBar *bar = _annotationBar;
+    if (window == nil)
+        [bar detach];
+    else
+        [bar attachToWindow:window pane:pane];
+    [self.pdfKitWindow placeSplitViewForToolbar];
 }
 
 - (PDFView *)annotationTargetView
@@ -110,11 +133,11 @@
     if (_annotationBar == nil)
         _annotationBar = [[TSAnnotationBar alloc] initWithHost:self];
     NSWindow *window = [self annotationBarWindow];
-    if (window == nil || _annotationBar.attachedWindow == window)
+    NSView *pane = [self annotationBarPane];
+    if (window == nil || (_annotationBar.attachedWindow == window && _annotationBar.attachedPane == pane))
         return;
-    TSAnnotationBar *bar = _annotationBar;
     [self keepPreviewPlaceInWindow:window while:^{
-        [bar attachToWindow:window];
+        [self placeAnnotationBarInWindow:window pane:pane];
     }];
 }
 
@@ -129,7 +152,7 @@
     [bar closeSharedPanelsIfOwned];
     // annotationsExist stays: the guard rails still ask to save before typesetting or closing.
     [self keepPreviewPlaceInWindow:window while:^{
-        [bar detach];
+        [self placeAnnotationBarInWindow:nil pane:nil];
     }];
 }
 
@@ -167,12 +190,13 @@
     if (old == nil)
         return;
     NSWindow *window = [self annotationBarWindow];
-    if (window == old)
+    NSView *pane = [self annotationBarPane];
+    if (window == old && bar.attachedPane == pane)
         return;
     [bar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];
-    [bar detach];
+    [self placeAnnotationBarInWindow:nil pane:nil];
     [self keepPreviewPlaceInWindow:window while:^{
-        [bar attachToWindow:window];
+        [self placeAnnotationBarInWindow:window pane:pane];
     }];
 }
 
@@ -184,7 +208,7 @@
     [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];
     [self setAnnotationEditMode:NO];
     [_annotationBar closeSharedPanelsIfOwned];
-    [_annotationBar detach];
+    [self placeAnnotationBarInWindow:nil pane:nil];
 }
 
 - (void)annotationPartWillCollapse:(PDFView *)view

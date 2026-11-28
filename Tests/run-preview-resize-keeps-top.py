@@ -46,7 +46,7 @@ MUTATIONS = {
     # Only PDFKit up to macOS 26 puts its place on whole pixels: seen in the system model there.
     'remeasured': ('TSPreviewScrollerKeeper.m', '    BOOL keepAgain = atEdge.valid &&', '    BOOL keepAgain = NO &&'),
     # The text under the toolbar is kept instead of the text at the top of the readable area.
-    'clip-top': ('TSPreviewScrollerKeeper.m', '    return fmax(0, window.contentView.safeAreaInsets.top);\n', '    return 0;\n'),
+    'clip-top': ('TSPreviewScrollerKeeper.m', '    CGFloat band = fmax(0, content.safeAreaInsets.top);\n', '    CGFloat band = 0;\n'),
     # The text kept by the last change is kept again although the view was scrolled since.
     # The split divider puts the text at the top edge of each part back after a new magnification.
     'divider-restores-edge': ('TSPreviewSplitDivider.m', '        if (!anchor.quiet && view.scaleFactor != anchor.scale && TSPreviewSizeChangeKeptText(view)) {',
