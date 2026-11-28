@@ -133,6 +133,13 @@
     [[self myDocument] changePreviewLayout:sender];
 }
 
+// Preview > Switch Views, also while the source is focused (#83). The Preview window keeps the
+// split of the preview, also in the combined window, so it switches the parts or the views.
+- (void)switchSplitViews: (id)sender
+{
+    [self.myDocument.pdfKitWindow switchSplitViews: sender];
+}
+
 
 /* WARNING: These do not make sense in single user mode
 - (void)duplicateDocument: sender;

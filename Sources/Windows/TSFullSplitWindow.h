@@ -99,6 +99,7 @@
 - (void)zoomToContent: (id)sender;
 - (void)zoomToContentWidth: (id)sender;
 - (void)changePageStyle: sender;
+- (void)switchSplitViews: (id)sender;
 
 /* WARNING: These do not make sense in single window mode
 - (void)duplicateDocument: sender;
