@@ -21,6 +21,7 @@ from pathlib import Path
 from production_fragments import method, verify_embedded
 
 MOVE = '- (void)restoreUseOfFullSplitWindow:(BOOL)oneWindow'
+DRAWER = '- (void)restoreDrawerOpen:(BOOL)open'
 CALL = ('    if ([coder containsValueForKey:@"ForFullSplitWindow"])\n'
         '        [self restoreUseOfFullSplitWindow: [coder decodeBoolForKey:@"ForFullSplitWindow"]];\n')
 DRAWER_START = '    if (atLeastSierra)\n    {\n        tabPreference = [SUD integerForKey:OpenAsTabsKey];'
@@ -34,6 +35,10 @@ MUTATIONS = {
     'source-window-hidden-later': ('move', '        [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(hideTextWindow) object: self];\n', ''),
     'tabs-moved': ('move', '        if (self.useTabs || self.useTabsWithFiles)\n            return;\n', ''),
     'pdf-only-moved': ('move', ' || skipTextWindow', ''),
+    # The first audit: a drawer put out by PreviewDrawerOpen was opened again before it was in, and
+    # stayed on the hidden Preview window.
+    'drawer-opened-before-in': ('drawer', ' && myDrawer.state != NSDrawerClosedState) {', ' && NO) {'),
+    'drawer-in-left-in': ('drawer', '                [drawer open];\n', ''),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -42,6 +47,7 @@ root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Document/TSDocument.m').read_text(encoding='latin1')
 
 move_text = method(source, MOVE)
+drawer_text = method(source, DRAWER)
 # From the call through the end of the drawer's block in restoreStateWithCoder:.
 assert source.count(CALL) == 1 and source.count(DRAWER_START) == 1
 start = source.index(CALL)
@@ -49,11 +55,14 @@ drawer = source.index(DRAWER_START, start)
 assert source[start + len(CALL):drawer].strip() == '', 'the call no longer comes right before the drawer'
 end = source.index('\n    }\n', drawer) + len('\n    }\n')
 restore_text = source[start:end]
-fragments = [('complete method: ' + MOVE, source, move_text), ('statements: restoreStateWithCoder: (windows and drawer)', source, restore_text)]
+fragments = [('complete method: ' + MOVE, source, move_text), ('complete method: ' + DRAWER, source, drawer_text), ('statements: restoreStateWithCoder: (windows and drawer)', source, restore_text)]
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
     if args.mutation == 'drawer-before-move':
         restore_text = restore_text.replace(CALL, '', 1) + CALL
+    elif which == 'drawer':
+        assert drawer_text.count(old) == 1, args.mutation
+        drawer_text = drawer_text.replace(old, new)
     elif which == 'call':
         assert restore_text.count(old) == 1, args.mutation
         restore_text = restore_text.replace(old, new)
@@ -70,31 +79,73 @@ static BOOL atLeastSierra = YES;
 static int failures;
 static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAIL", what.UTF8String); if (!ok) failures++; }
 
-// The drawer: open and closed only, as the document uses it here.
+// The drawer, as NSDrawer behaves (checked with the real one): opening and closing take a moment; a
+// new parent window given while it is not in waits until it is in, and opening it again before that
+// drops the new parent.
 @interface TestDrawer : NSObject
 @property NSInteger state;
-- (void)open; - (void)close;
+@property (weak) NSWindow *parentWindow;
+@property (weak) NSWindow *waitingParent;
+- (void)open; - (void)close; - (void)toggle:(id)sender;
 @end
 @implementation TestDrawer
-- (void)open { self.state = NSDrawerOpenState; }
-- (void)close { self.state = NSDrawerClosedState; }
+- (void)finish {
+    if (self.state == NSDrawerOpeningState) self.state = NSDrawerOpenState;
+    else if (self.state == NSDrawerClosingState) {
+        self.state = NSDrawerClosedState;
+        if (self.waitingParent) { self.parentWindow = self.waitingParent; self.waitingParent = nil; }
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSDrawerDidCloseNotification object:self];
+    }
+}
+- (void)later { [self performSelector:@selector(finish) withObject:nil afterDelay:.05]; }
+- (void)open {
+    if (self.state == NSDrawerOpenState || self.state == NSDrawerOpeningState) return;
+    self.waitingParent = nil; self.state = NSDrawerOpeningState; [self later];
+}
+- (void)close {
+    if (self.state == NSDrawerClosedState || self.state == NSDrawerClosingState) return;
+    self.state = NSDrawerClosingState; [self later];
+}
+- (void)toggle:(id)sender { if (self.state == NSDrawerOpenState || self.state == NSDrawerOpeningState) [self close]; else [self open]; }
+- (void)setParent:(NSWindow *)window { if (self.state == NSDrawerClosedState) self.parentWindow = window; else self.waitingParent = window; }
 @end
 
-@interface TestDocument : NSObject {
+@interface TSDocument : NSObject {
 @public
     BOOL useFullSplitWindow, skipTextWindow, _externalEditor, PDFfromKit;
     TestDrawer *myDrawer;
+    NSWindow *fullSplitWindow;
     NSMutableArray *calls;
 }
 @property BOOL useTabs, useTabsWithFiles;
+@property NSWindow *pdfKitWindow;
 @end
-@implementation TestDocument
-- (instancetype)init { if ((self = [super init])) { PDFfromKit = YES; myDrawer = [TestDrawer new]; calls = [NSMutableArray array]; } return self; }
-// As the real ones: they take the drawer in.
-- (void)doMove:(id)sender { [calls addObject:@"doMove"]; [myDrawer close]; useFullSplitWindow = YES; }
-- (void)doSeparateWindows:(id)sender { [calls addObject:@"doSeparateWindows"]; [myDrawer close]; useFullSplitWindow = NO; }
+@implementation TSDocument
+- (instancetype)init {
+    if ((self = [super init])) {
+        PDFfromKit = YES; myDrawer = [TestDrawer new]; calls = [NSMutableArray array];
+        fullSplitWindow = [NSWindow new]; self.pdfKitWindow = [NSWindow new];
+        myDrawer.parentWindow = self.pdfKitWindow;
+    }
+    return self;
+}
+// As the real ones: they take the drawer in and give it the window that shows the Preview.
+- (void)doMove:(id)sender {
+    [calls addObject:@"doMove"];
+    if (myDrawer.state == NSDrawerOpenState) [myDrawer toggle:self];
+    [myDrawer close];
+    useFullSplitWindow = YES;
+    [myDrawer setParent:fullSplitWindow];
+}
+- (void)doSeparateWindows:(id)sender {
+    [calls addObject:@"doSeparateWindows"];
+    if (myDrawer.state == NSDrawerOpenState) [myDrawer toggle:self];
+    useFullSplitWindow = NO;
+    [myDrawer setParent:self.pdfKitWindow];
+}
 - (void)hideTextWindow { [calls addObject:@"hideTextWindow"]; }
 MOVEMETHOD
+DRAWERMETHOD
 - (void)restoreWindowsWithCoder:(NSCoder *)coder
 {
     NSInteger drawerState, tabPreference;
@@ -114,9 +165,10 @@ static NSKeyedUnarchiver *state(NSNumber *oneWindow, NSInteger drawer) {
 static void pump(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]]; }
 // A document as it opens: in one window when the setting asks for it, with the source window to be
 // hidden a moment later, as windowControllerDidLoadNib does.
-static TestDocument *opened(BOOL bySetting) {
-    TestDocument *d = [TestDocument new];
+static TSDocument *opened(BOOL bySetting) {
+    TSDocument *d = [TSDocument new];
     if (bySetting) {
+        d->myDrawer.parentWindow = d->fullSplitWindow;
         d->useFullSplitWindow = YES;
         [d performSelector:@selector(hideTextWindow) withObject:d afterDelay:.1];
     }
@@ -128,31 +180,42 @@ int main(void) { @autoreleasepool {
     [NSApplication sharedApplication];
     [SUD setInteger:0 forKey:OpenAsTabsKey];
 
-    {   TestDocument *d = opened(NO);
+    {   TSDocument *d = opened(NO);
         [d restoreWindowsWithCoder:state(@YES, NSDrawerOpenState)]; pump();
         check([d->calls isEqual:@[@"doMove", @"hideTextWindow"]] && d->useFullSplitWindow,
               [NSString stringWithFormat:@"saved in one window, the setting separate: back in one window, the source window hidden (%@)", d->calls]);
-        check(d->myDrawer.state == NSDrawerOpenState, @"the drawer that was out is out again in one window");
+        check(d->myDrawer.state == NSDrawerOpenState && d->myDrawer.parentWindow == d->fullSplitWindow, @"the drawer that was out is out again in one window");
     }
-    {   TestDocument *d = opened(YES);
+    {   TSDocument *d = opened(YES);
         [d restoreWindowsWithCoder:state(@NO, NSDrawerOpenState)]; pump();
         check([d->calls isEqual:@[@"doSeparateWindows"]] && !d->useFullSplitWindow,
               [NSString stringWithFormat:@"saved in separate windows, the setting one window: separate windows, the source window stays (%@)", d->calls]);
-        check(d->myDrawer.state == NSDrawerOpenState, @"the drawer that was out is out again in separate windows");
+        check(d->myDrawer.state == NSDrawerOpenState && d->myDrawer.parentWindow == d.pdfKitWindow, @"the drawer that was out is out again in separate windows");
     }
-    {   TestDocument *d = opened(YES);
+    // The hidden setting PreviewDrawerOpen puts the drawer out as the Preview opens, before the restore.
+    for (NSString *when in @[@"opening", @"out"]) for (NSNumber *one in @[@YES, @NO]) for (NSNumber *saved in @[@YES, @NO]) {
+        TSDocument *d = opened(!one.boolValue);
+        [d->myDrawer open];
+        if ([when isEqual:@"out"]) pump();
+        [d restoreWindowsWithCoder:state(one, saved.boolValue ? NSDrawerOpenState : NSDrawerClosedState)]; pump();
+        NSWindow *window = one.boolValue ? d->fullSplitWindow : d.pdfKitWindow;
+        check(d->myDrawer.parentWindow == window && d->myDrawer.state == (saved.boolValue ? NSDrawerOpenState : NSDrawerClosedState),
+              [NSString stringWithFormat:@"drawer %@ at start, back in %@, saved %@: %@ on the window that is shown",
+               when, one.boolValue ? @"one window" : @"separate windows", saved.boolValue ? @"out" : @"in", saved.boolValue ? @"out" : @"in"]);
+    }
+    {   TSDocument *d = opened(YES);
         [d restoreWindowsWithCoder:state(@YES, NSDrawerClosedState)]; pump();
         check([d->calls isEqual:@[@"hideTextWindow"]], [NSString stringWithFormat:@"already in one window: nothing moves (%@)", d->calls]);
         d = opened(NO);
         [d restoreWindowsWithCoder:state(@NO, NSDrawerClosedState)]; pump();
         check(d->calls.count == 0, @"already in separate windows: nothing moves");
     }
-    {   TestDocument *d = opened(NO);
+    {   TSDocument *d = opened(NO);
         [d restoreWindowsWithCoder:state(nil, NSDrawerClosedState)]; pump();
         check(d->calls.count == 0, @"a state without the choice: the setting stays");
     }
     for (NSString *why in @[@"tabs", @"tabs with files", @"PDF by itself", @"external editor", @"no Preview"]) {
-        TestDocument *d = opened(NO);
+        TSDocument *d = opened(NO);
         if ([why isEqual:@"tabs"]) d.useTabs = YES;
         if ([why isEqual:@"tabs with files"]) d.useTabsWithFiles = YES;
         if ([why isEqual:@"PDF by itself"]) d->skipTextWindow = YES;
@@ -165,7 +228,7 @@ int main(void) { @autoreleasepool {
     puts("PASS: a source comes back in one window or in separate windows as it was, with its drawer");
 } return 0; }
 '''
-program = program.replace('MOVEMETHOD', move_text).replace('RESTORESTATEMENTS', restore_text)
+program = program.replace('MOVEMETHOD', move_text).replace('DRAWERMETHOD', drawer_text).replace('RESTORESTATEMENTS', restore_text)
 verify_embedded(program, fragments if not args.mutation else [])
 with tempfile.TemporaryDirectory(prefix='texshop-one-window-restore-') as directory:
     temp = Path(directory)

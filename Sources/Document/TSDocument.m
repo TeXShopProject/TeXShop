@@ -762,10 +762,7 @@ withDarkColors = NO;
         if ((tabPreference != 1) && ([coder containsValueForKey:@"TeXShopDrawerState"]))
         {
             drawerState = [coder decodeIntegerForKey:@"TeXShopDrawerState"];
-            if (drawerState == NSDrawerOpenState)
-                [myDrawer open];
-            else
-                [myDrawer close];
+            [self restoreDrawerOpen: drawerState == NSDrawerOpenState];
         }
     }
  
@@ -867,6 +864,31 @@ withDarkColors = NO;
         [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(hideTextWindow) object: self];
         [self doSeparateWindows: self];
     }
+}
+
+- (void)restoreDrawerOpen:(BOOL)open
+{
+    NSWindow *parent = useFullSplitWindow ? fullSplitWindow : self.pdfKitWindow;
+    // A drawer already out when the document moved between the windows (the hidden setting
+    // PreviewDrawerOpen puts it out as the Preview opens) takes its new window only once it is in;
+    // opened again before that, it would stay on the hidden window. Use Separate Windows takes in
+    // only a drawer that is all the way out.
+    if (parent != nil && myDrawer.parentWindow != parent && myDrawer.state != NSDrawerClosedState) {
+        [myDrawer close];
+        if (! open)
+            return;
+        __weak NSDrawer *drawer = myDrawer;
+        __block id observer = [[NSNotificationCenter defaultCenter] addObserverForName: NSDrawerDidCloseNotification object: myDrawer
+            queue: nil usingBlock: ^(NSNotification *note) {
+                [[NSNotificationCenter defaultCenter] removeObserver: observer];
+                [drawer open];
+            }];
+        return;
+    }
+    if (open)
+        [myDrawer open];
+    else
+        [myDrawer close];
 }
 
 - (void)encodeRestorableStateWithCoder:(NSCoder *)coder
