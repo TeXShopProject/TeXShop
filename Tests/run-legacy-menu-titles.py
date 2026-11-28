@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Titles of 5.59 and 6.00 RC2 in a KeyEquivalents.plist still name their items in the compiled menu of every language.
+"""Titles of 5.59, 6.00 RC2 and 6.00 RC5 in a KeyEquivalents.plist still name their items in the compiled menu of every language.
 
 Scripts/update-legacy-menu-titles.py lists every path of menu titles of those versions whose item still exists but
 whose titles changed (Apple's terms, fixed typos, the ellipsis). For each, the former path is looked up level by level as
@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-legacy-titles-') as td:
     print(result.stdout + ''.join(l for l in result.stderr.splitlines(True) if 'NSEventModifierFlagFunction' not in l), end='')
     if result.returncode:
         sys.exit('FAIL: former titles do not all reach their items')
-    print('PASS: former menu titles of 5.59 and 6.00 RC2 reach the same items in 12 languages')
+    print('PASS: former menu titles of 5.59, 6.00 RC2 and 6.00 RC5 reach the same items in 12 languages')
     if '--no-mutations' not in sys.argv:
         main_inc, table = 'TSLegacyMenuKeyEquivalents.inc', 'TSLegacyMenuTitles.inc'
         mutations = {

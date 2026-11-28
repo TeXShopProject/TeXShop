@@ -56,6 +56,8 @@
 // While the popup is away from its place because its page is not shown (#35), the page and the
 // rectangle on it it goes back to; nil otherwise. Kept for the next launch of TeXShop (#71).
 - (PDFPage *)awayPlaceOnPage:(NSRect *)rect;
+// The pages in the popup's picture, from top to bottom (#81).
+- (NSArray<PDFPage *> *)shownPages;
 - (void)setAwayPlaceOnPage:(PDFPage *)page rect:(NSRect)rect;
 
 @end
