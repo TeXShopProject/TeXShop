@@ -37,7 +37,8 @@ is faked far off the real screens (NSScreen's frame), and nothing is ordered in:
    unit; the encoding row only for bytes, with TeXShop's encodings and the document's encoding
    each time the popover opens; "Treat consecutive whitespace as one" off when both kinds are
    left out; a byte count that fails shows a dash with a tool tip; the button is tinted while
-   the options are hidden and not those of the status bar.
+   the options are hidden and not those of the status bar; the popover grows with the options and
+   shrinks back when they are hidden.
 
 --images DIR draws the source window of the Base and Japanese nibs in Light and Dark Mode
 with the popover's content (production views) in a drawn popover frame where AppKit placed
@@ -85,6 +86,11 @@ MUTATIONS = {
     # Each popover keeps the shown or hidden options of its own last use.
     'shows-per-document': ('TSTextStatisticsPopover.m', '    BOOL shows = [NSUserDefaults.standardUserDefaults boolForKey:TSShowsOptionsKey];\n    self.optionsButton.state',
                            '    BOOL shows = self.isViewLoaded && self.optionsButton ? self.optionsButton.state == NSControlStateValueOn : [NSUserDefaults.standardUserDefaults boolForKey:TSShowsOptionsKey];\n    self.optionsButton.state'),
+    # Hiding the options leaves the popover as tall as it was with them.
+    'popover-never-shrinks': ('TSTextStatisticsPopover.m', '    self.optionsButton.bordered = self.optionsButton.state == NSControlStateValueOn;\n    [self fitToContent];\n',
+                              '    self.optionsButton.bordered = self.optionsButton.state == NSControlStateValueOn;\n'),
+    # The popover measured by the view it presents, which NSViewController holds to its size.
+    'measures-presented-view': ('TSTextStatisticsPopover.m', '    NSSize size = self.contentStack.fittingSize;', '    NSSize size = self.view.fittingSize;'),
     # The pictures (--images) take the content as shown once: the dark pictures lose their secondary labels.
     'picture-shown-once': ('PROGRAM', '        real.delegate = nil;\n        [real close];\n        real.contentViewController = nil; real.contentViewController = content;\n        real.appearance = appearance;\n        ((void (*)(id, SEL, NSRect, NSView *, NSRectEdge))originalShow)(real, @selector(showRelativeToRect:ofView:preferredEdge:), shownRect, shownView, shownEdge);\n        real.delegate = (id<NSPopoverDelegate>)doc.textStatistics;\n', ''),
 }
@@ -244,6 +250,14 @@ static BOOL WaitFor(BOOL (^done)(void), double seconds) {
     return done();
 }
 static NSString *L(NSString *key) { return NSLocalizedString(key, @""); }
+// The size of the popover's window as it shows, once a change of its content has settled.
+static NSSize PopoverSize(TSTextStatisticsPopover *popover) {
+    Spin(0.6);
+    NSWindow *window = popover.contentController.view.window;
+    [window.contentView layoutSubtreeIfNeeded];
+    Spin(0.1);
+    return window.contentView.frame.size;
+}
 static NSUInteger TemporaryFiles(void) {
     NSUInteger n = 0;
     for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:NSTemporaryDirectory() error:NULL])
@@ -755,6 +769,16 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *plainText = popover.textForEncoding ? popover.textForEncoding(@"e\u0301", NSUTF8StringEncoding) : nil;
     Check(composesOn && !composesOff && [plainText isEqual:@"e\u0301"] && savingCalls > 0,
           [NSString stringWithFormat:@"popover options: bytes of the text as it is saved, composed when UTF-8-MAC is converted (%d, %d)%@", composesOn, composesOff, tag]);
+    NSSize closedSize = PopoverSize(popover);
+    [content.optionsButton performClick:nil];
+    NSSize openSize = PopoverSize(popover);
+    Check(openSize.height > closedSize.height + 40,
+          [NSString stringWithFormat:@"popover options: the popover grows to hold them (%@ → %@)%@", NSStringFromSize(closedSize), NSStringFromSize(openSize), tag]);
+    [content.optionsButton performClick:nil];
+    NSSize againSize = PopoverSize(popover);
+    Check(fabs(againSize.height - closedSize.height) < 1 && fabs(againSize.width - closedSize.width) < 1,
+          [NSString stringWithFormat:@"popover options: hidden again, the popover is as small as before (%@ → %@ → %@)%@",
+           NSStringFromSize(closedSize), NSStringFromSize(openSize), NSStringFromSize(againSize), tag]);
     [content.optionsButton performClick:nil];
     Check(!content.optionsView.hiddenOrHasHiddenAncestor && [NSUserDefaults.standardUserDefaults boolForKey:@"StatisticsShowsCharacterCountOptions"]
           && content.encodingPopUp.hiddenOrHasHiddenAncestor && content.consecutiveWhitespaceBox.enabled,
@@ -818,7 +842,13 @@ int main(int argc, char **argv) { @autoreleasepool {
               [NSString stringWithFormat:@"popover options: %@ in another document, %@ here when opened again%@", other.boolValue ? @"shown" : @"hidden",
                content.optionsView.hiddenOrHasHiddenAncestor ? @"hidden" : @"shown", tag]);
     }
+    // Opened with the options shown, the popover shrinks too when they are hidden.
+    NSSize shownSize = PopoverSize(popover);
     [content.optionsButton performClick:nil];
+    NSSize hiddenSize = PopoverSize(popover);
+    Check(shownSize.height > closedSize.height + 40 && fabs(hiddenSize.height - closedSize.height) < 1,
+          [NSString stringWithFormat:@"popover options: opened with them shown, hidden: as small as without them (%@ → %@)%@",
+           NSStringFromSize(shownSize), NSStringFromSize(hiddenSize), tag]);
     Check(content.optionsView.hiddenOrHasHiddenAncestor && [content.optionsButton.contentTintColor isEqual:NSColor.controlAccentColor]
           && ![NSUserDefaults.standardUserDefaults boolForKey:@"StatisticsShowsCharacterCountOptions"],
           [@"popover options: hidden again, the button tinted while the count is not the status bar's" stringByAppendingString:tag]);
@@ -973,3 +1003,4 @@ elif failures:
     sys.exit(f'FAIL: {len(failures)}')
 else:
     print('PASS: Text Statistics')
+

@@ -63,7 +63,7 @@ static NSFont *TSDigits(CGFloat size, NSFontWeight weight)
 @property (nonatomic, strong) NSPopUpButton *normalizationPopUp, *unitPopUp, *encodingPopUp;
 @property (nonatomic, strong) NSGridView *optionsGrid;
 @property (nonatomic, strong) TSStatisticsGrid *grid;
-@property (nonatomic, strong) NSStackView *countingView, *warningView, *tableView;
+@property (nonatomic, strong) NSStackView *countingView, *warningView, *tableView, *contentStack;
 @property (nonatomic, strong) NSProgressIndicator *spinner;
 @property (nonatomic, strong) NSImageView *info;
 @property (nonatomic, strong) NSArray<NSTextField *> *names, *sourceValues, *textValues;
@@ -276,7 +276,15 @@ static NSString *TSUnitRowName(TSCharacterUnit unit)
     [self.tableView.widthAnchor constraintLessThanOrEqualToAnchor:content.widthAnchor constant:-32].active = YES;
     [self.optionsGrid.widthAnchor constraintLessThanOrEqualToAnchor:content.widthAnchor constant:-32].active = YES;
     [content.widthAnchor constraintGreaterThanOrEqualToConstant:250].active = YES;
-    self.view = content;
+    // NSViewController holds the view it presents to its preferred size, so the stack is measured in a view of its own.
+    self.contentStack = content;
+    content.translatesAutoresizingMaskIntoConstraints = NO;
+    NSView *container = [NSView new];
+    [container addSubview:content];
+    [NSLayoutConstraint activateConstraints:@[
+        [content.topAnchor constraintEqualToAnchor:container.topAnchor], [content.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
+        [content.leadingAnchor constraintEqualToAnchor:container.leadingAnchor], [content.trailingAnchor constraintEqualToAnchor:container.trailingAnchor]]];
+    self.view = container;
     [self updateOptions];
 }
 
@@ -325,6 +333,15 @@ static NSString *TSUnitRowName(TSCharacterUnit unit)
     // The button is tinted while the characters are not counted as the status bar counts them.
     self.optionsButton.contentTintColor = options.isDefault || self.optionsButton.state == NSControlStateValueOn ? nil : NSColor.controlAccentColor;
     self.optionsButton.bordered = self.optionsButton.state == NSControlStateValueOn;
+    [self fitToContent];
+}
+
+// NSPopover grows with its content but never shrinks by itself: it takes the size the content needs.
+- (void)fitToContent
+{
+    NSSize size = self.contentStack.fittingSize;
+    if (!NSEqualSizes(size, self.preferredContentSize))
+        self.preferredContentSize = size;
 }
 
 - (void)changeOption:(id)sender
@@ -369,6 +386,7 @@ static NSString *TSUnitRowName(TSCharacterUnit unit)
     self.tableView.hidden = YES;
     self.countingView.hidden = NO;
     [self.spinner startAnimation:nil];
+    [self fitToContent];
 }
 
 - (void)showResult:(TSTextStatisticsResult *)result
@@ -397,6 +415,7 @@ static NSString *TSUnitRowName(TSCharacterUnit unit)
     [self.spinner stopAnimation:nil];
     self.countingView.hidden = YES;
     self.tableView.hidden = NO;
+    [self fitToContent];
 }
 
 - (NSString *)heading
