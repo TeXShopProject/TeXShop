@@ -750,16 +750,19 @@ withDarkColors = NO;
         
         
         
+    // The source and the Preview come back in one window, or in separate windows, as they were
+    // when TeXShop quit (#71). Settings › General decides only for documents without a saved state.
+    // This comes before the drawer: moving between the windows closes it.
+    if ([coder containsValueForKey:@"ForFullSplitWindow"])
+        [self restoreUseOfFullSplitWindow: [coder decodeBoolForKey:@"ForFullSplitWindow"]];
+
     if (atLeastSierra)
     {
         tabPreference = [SUD integerForKey:OpenAsTabsKey];
         if ((tabPreference != 1) && ([coder containsValueForKey:@"TeXShopDrawerState"]))
         {
             drawerState = [coder decodeIntegerForKey:@"TeXShopDrawerState"];
-            if (drawerState == NSDrawerOpenState)
-                [myDrawer open];
-            else
-                [myDrawer close];
+            [self restoreDrawerOpen: drawerState == NSDrawerOpenState];
         }
     }
  
@@ -767,7 +770,7 @@ withDarkColors = NO;
     if ([coder containsValueForKey:@"ForFullSplitWindow"]) {
         
         fromFullSplitWindow = [coder decodeBoolForKey:@"ForFullSplitWindow"];
-        
+
         if (! fromFullSplitWindow) {
             
             if ([coder containsValueForKey:@"TeXShopPDFWindow"]) {
@@ -842,6 +845,61 @@ withDarkColors = NO;
                 [fullSplitWindow mergeAllWindows: fullSplitWindow];
         }
     }
+}
+
+- (void)restoreUseOfFullSplitWindow:(BOOL)oneWindow
+{
+    if (oneWindow == useFullSplitWindow || skipTextWindow || _externalEditor || ! PDFfromKit)
+        return;
+    if (oneWindow) {
+        // Under the same conditions as the setting for new documents.
+        if (self.useTabs || self.useTabsWithFiles)
+            return;
+        [self doMove: self];
+        if (useFullSplitWindow)
+            [self performSelector: @selector(hideTextWindow) withObject: self afterDelay: .1];
+    } else {
+        // The setting moved the document into one window when it opened; the source window must not
+        // be hidden afterwards.
+        [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(hideTextWindow) object: self];
+        [self doSeparateWindows: self];
+    }
+}
+
+- (void)restoreDrawerOpen:(BOOL)open
+{
+    NSWindow *parent = useFullSplitWindow ? fullSplitWindow : self.pdfKitWindow;
+    // A drawer already out when the document moved between the windows (the hidden setting
+    // PreviewDrawerOpen puts it out as the Preview opens) takes its new window only once it is in;
+    // opened again before that, it would stay on the hidden window. Use Separate Windows takes in
+    // only a drawer that is all the way out.
+    if (parent != nil && myDrawer.parentWindow != parent && myDrawer.state != NSDrawerClosedState) {
+        [myDrawer close];
+        if (! open)
+            return;
+        // Waiting ends when the drawer is in, or when it starts to open before that (the toolbar).
+        NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+        __weak NSDrawer *drawer = myDrawer;
+        __block id closed = nil, opening = nil;
+        void (^stopWaiting)(void) = ^{
+            [center removeObserver: closed];
+            [center removeObserver: opening];
+            closed = nil;
+            opening = nil;
+        };
+        opening = [center addObserverForName: NSDrawerWillOpenNotification object: myDrawer queue: nil
+            usingBlock: ^(NSNotification *note) { stopWaiting(); }];
+        closed = [center addObserverForName: NSDrawerDidCloseNotification object: myDrawer queue: nil
+            usingBlock: ^(NSNotification *note) {
+                stopWaiting();
+                [drawer open];
+            }];
+        return;
+    }
+    if (open)
+        [myDrawer open];
+    else
+        [myDrawer close];
 }
 
 - (void)encodeRestorableStateWithCoder:(NSCoder *)coder
