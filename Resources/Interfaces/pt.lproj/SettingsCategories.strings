@@ -147,9 +147,9 @@
 "catalog.spelling.1.4.title" = "Não verificar parâmetros de alguns comandos";
 "catalog.spelling.1.5.title" = "Não verificar comentários";
 "group.appearance.0.title" = "Temas";
-"catalog.appearance.0.0.title" = "Tema modo claro";
+"catalog.appearance.0.0.title" = "Tema padrão do modo claro";
 "catalog.appearance.0.0.former" = "";
-"catalog.appearance.0.1.title" = "Tema modo escuro";
+"catalog.appearance.0.1.title" = "Tema padrão do modo escuro";
 "group.appearance.1.title" = "Editar tema";
 "theme.list.add" = "Novo Tema";
 "theme.list.remove" = "Mover o Tema para o Lixo";

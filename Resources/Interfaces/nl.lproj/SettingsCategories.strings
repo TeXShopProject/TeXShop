@@ -147,9 +147,9 @@
 "catalog.spelling.1.4.title" = "Geselecteerde parameters overslaan";
 "catalog.spelling.1.5.title" = "Commentaar overslaan";
 "group.appearance.0.title" = "Thema’s";
-"catalog.appearance.0.0.title" = "Thema voor lichte modus";
+"catalog.appearance.0.0.title" = "Standaardthema voor lichte modus";
 "catalog.appearance.0.0.former" = "";
-"catalog.appearance.0.1.title" = "Thema voor donkere modus";
+"catalog.appearance.0.1.title" = "Standaardthema voor donkere modus";
 "group.appearance.1.title" = "Thema bewerken";
 "theme.list.add" = "Nieuw thema";
 "theme.list.remove" = "Verplaats thema naar prullenmand";

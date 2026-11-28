@@ -147,9 +147,9 @@
 "catalog.spelling.1.4.title" = "파라미터 부분 제외";
 "catalog.spelling.1.5.title" = "주석문 제외";
 "group.appearance.0.title" = "테마";
-"catalog.appearance.0.0.title" = "밝은 테마";
+"catalog.appearance.0.0.title" = "기본 밝은 테마";
 "catalog.appearance.0.0.former" = "";
-"catalog.appearance.0.1.title" = "어두운 테마";
+"catalog.appearance.0.1.title" = "기본 어두운 테마";
 "group.appearance.1.title" = "테마 편집";
 "theme.list.add" = "새로운 테마";
 "theme.list.remove" = "테마를 휴지통으로 이동";

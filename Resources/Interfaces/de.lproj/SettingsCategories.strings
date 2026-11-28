@@ -147,9 +147,9 @@
 "catalog.spelling.1.4.title" = "Ausgewählte Parameter nicht überprüfen";
 "catalog.spelling.1.5.title" = "Kommentare nicht überprüfen";
 "group.appearance.0.title" = "Themen";
-"catalog.appearance.0.0.title" = "Hellmodus-Thema";
+"catalog.appearance.0.0.title" = "Standardthema im Hellmodus";
 "catalog.appearance.0.0.former" = "";
-"catalog.appearance.0.1.title" = "Dunkelmodus-Thema";
+"catalog.appearance.0.1.title" = "Standardthema im Dunkelmodus";
 "group.appearance.1.title" = "Thema bearbeiten";
 "theme.list.add" = "Neues Thema";
 "theme.list.remove" = "Thema in den Papierkorb legen";
