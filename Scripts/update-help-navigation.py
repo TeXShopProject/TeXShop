@@ -3,9 +3,10 @@
 
 Each chapter of a help book (basic, advanced, configure, macros) has a contents page,
 pgs/<chapter>.htm, whose <h1> is the chapter name and whose <ul class="toc"> lists its
-pages in order. Every page whose name starts with "<chapter>_", and the contents page
-itself, gets that list as its <nav id="menu">, with its own entry marked, and the chapter
-name in its header. Run it after adding, removing, renaming or retitling a page.
+pages in order. Every page whose name starts with "<chapter>_" gets that list as its
+<nav id="menu">, with its own entry marked, and the chapter name in its header. The contents
+page itself gets the chapter name but no side menu, since its content area is the same list;
+its content area takes the full width. Run it after adding, removing, renaming or retitling a page.
 
   python3 Scripts/update-help-navigation.py          # rewrite the pages
   python3 Scripts/update-help-navigation.py --check  # list pages that are out of date
@@ -42,9 +43,21 @@ def menu(entries, current):
     return '\n'.join(lines)
 
 
+def contents_page(text):
+    text = re.sub(r'<nav id="menu">.*?</nav>\n?', '', text, count=1, flags=re.S)
+    return re.sub(r'<main id="content"(?: class="wide")?>', '<main id="content" class="wide">', text, count=1)
+
+
 def updated(text, chapter, entries, name):
-    text = re.sub(r'<nav id="menu">.*?</nav>', lambda m: menu(entries, name), text, count=1, flags=re.S)
+    if name == f'{chapter_file(name)}.htm':
+        text = contents_page(text)
+    else:
+        text = re.sub(r'<nav id="menu">.*?</nav>', lambda m: menu(entries, name), text, count=1, flags=re.S)
     return re.sub(r'(<span class="chapter">).*?(</span>)', lambda m: m.group(1) + chapter + m.group(2), text, count=1, flags=re.S)
+
+
+def chapter_file(name):
+    return name.split('_')[0].split('.')[0]
 
 
 def main():
@@ -62,7 +75,7 @@ def main():
                 if path.stem != chapter_name and not path.stem.startswith(chapter_name + '_'):
                     continue
                 text = path.read_text(encoding='utf-8')
-                if '<nav id="menu">' not in text:
+                if path.stem != chapter_name and '<nav id="menu">' not in text:
                     stale.append(f'{path.relative_to(ROOT)}: no <nav id="menu">')
                     continue
                 new = updated(text, chapter, entries, path.name)
