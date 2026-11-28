@@ -92,6 +92,8 @@
 - (void)goForward: sender;
 - (void)rotateClockwise: sender;
 - (void)rotateCounterclockwise: sender;
+- (void)rotatePageClockwise: sender;
+- (void)rotatePageCounterclockwise: sender;
 - (void)saveSelectionToFile: sender;
 - (void)changePDFViewSize: sender;
 - (void)zoomIn: sender;

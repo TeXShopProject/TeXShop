@@ -23,12 +23,13 @@ retired={'fullscreen:','supplementsToDesktop:','displayTeXShopConfusion:'}
 font_style_selectors={entry['selector'] for entry in font_styles}
 # Commands added to the Edit menu later (Copy with Style in 6.00 beta 8), and Source > Show Status Bar and
 # Source > Highlight Index Entries (6.00), and the symbol tables of George Grätzer's Short Course, which joined its
-# Help submenu in 6.00, and Help > Command Completion Quick Start (6.00 RC4); they are outside the fixed contract.
+# Help submenu in 6.00, and Help > Command Completion Quick Start (6.00 RC4), and Preview > Rotate Page Clockwise and
+# Counterclockwise (6.00); they are outside the fixed contract.
 added={'displayHG:','displayBinary:','displayMoreBinary:','displayNegatedBinary:','displayBinaryOperations:','displayArrows:','displayMiscSymbols:',
        'displayDelimiters:','displayOperators:','displayLargeOperators:','displayMathAccents:','displayMathSpacing:','displayEuropean:',
        'displayTextAccents:','displayTextSizes:','displayTextSymbols:','displayTextSpacing:','convertCharacterType:','normalizeSelectedString:','exchangePaste:','toggleStatusBar:','toggleIndexColor:',
        'copyWithLightTheme:','copyWithLightThemeAndBackground:','copyWithDarkTheme:','copyWithDarkThemeAndBackground:',
-       'displayCommandCompletionQuickStart:'}
+       'displayCommandCompletionQuickStart:','rotatePageClockwise:','rotatePageCounterclockwise:'}
 # Fit to Content Width (tag 6 of the magnifications) and the zooms to the content width joined Preview > Magnification in 6.00.
 added_items={('zoomToContentWidth:','0'),('zoomToContent:','0'),('changePDFViewSize:','6')}
 # Find and Replace… joined the Find submenu of the other languages in 6.00; the Base menu always had it.
@@ -43,6 +44,10 @@ globe={'toggleFullScreen:':('f',[{'key':'keyEquivalentModifierMask','control':'Y
 # Command-[, which no other language gives them; 6.00 removed them so that the menu matches the Base one. Without
 # these keys the items keep their place in the contract.
 stale={('ko','displayChoicesPanel:','0'):'v',('pt','toggleGrammarChecking:','0'):'v',('pt','doCommentOrIndent:','3'):']',('pt','doCommentOrIndent:','4'):'['}
+# Preview > Rotate All Pages Clockwise and Counterclockwise have no key since 6.00: their Option-C and Option-Command-C
+# went to Rotate Page Clockwise and Counterclockwise, which turn the page shown. The contract keeps their former keys.
+rotate={'rotateClockwise:':('c',[{'key':'keyEquivalentModifierMask','option':'YES'}]),
+        'rotateCounterclockwise:':('c',[{'key':'keyEquivalentModifierMask','option':'YES','command':'YES'}])}
 def records(tree,language='Base'):
  result=[]
  skipped=added|(added_outside_base if language!='Base' else added_to_base)
@@ -54,6 +59,9 @@ def records(tree,language='Base'):
   if action.get('selector') in globe:
    assert key=='' and mask==[],(language,action.get('selector'),'key',key,mask)
    key,mask=globe[action.get('selector')]
+  if action.get('selector') in rotate:
+   assert key=='' and mask==[{'key':'keyEquivalentModifierMask'}],(language,action.get('selector'),'key',key,mask)
+   key,mask=rotate[action.get('selector')]
   former=stale.get((language,action.get('selector'),item.get('tag','0')))
   if former is not None:
    assert key in ('',former),(language,action.get('selector'),'key',key)

@@ -228,7 +228,6 @@ static void CheckChrome(NSWindow *window, PDFView *pdf, NSString *systemName, BO
 @interface TSPreviewWindow : NSObject
 @property (nonatomic, weak) PDFView *pdf;
 @property (nonatomic, weak) PDFView *myPDFKitView;
-- (void)fixAfterRotation:(BOOL)clockwise;
 @end
 @interface MyPDFKitView : PDFView {
     BOOL _fittingContentWidth;
@@ -254,22 +253,22 @@ static void CheckChrome(NSWindow *window, PDFView *pdf, NSString *systemName, BO
 - (void)cleanupMarqueeKeepingPinnedLinkPreview {}
 - (BOOL)beginKeepingPinnedLinkPreviewOnPage { return NO; }
 - (void)endKeepingPinnedLinkPreviewOnPage:(BOOL)began {}
+// Turning the pages has its own test, run-preview-switch-views.py; here they only turn.
+- (void)rotatePagesClockwise:(BOOL)clockwise onlyCurrent:(BOOL)onlyCurrent {
+    if (!self.document.pageCount) return;
+    NSInteger delta = clockwise ? 90 : -90;
+    for (NSUInteger i = 0; i < self.document.pageCount; i++) {
+        PDFPage *page = [self.document pageAtIndex:i];
+        page.rotation = (page.rotation + delta + 360) % 360;
+    }
+    [self layoutDocumentView];
+    [self layoutSubtreeIfNeeded];
+}
 // The production -setDocument: does more; the part this test needs is checked in its source above.
 - (void)setDocument:(PDFDocument *)document { TSPreviewSetDocument(self, ^{ [super setDocument:document]; }); }
 VIEWMETHODS
 @end
 @implementation TSPreviewWindow
-- (void)fixAfterRotation:(BOOL)clockwise {
-    PDFView *pdf = self.pdf;
-    if (!pdf.document.pageCount) return;
-    NSInteger delta = clockwise ? 90 : -90;
-    for (NSUInteger i = 0; i < pdf.document.pageCount; i++) {
-        PDFPage *page = [pdf.document pageAtIndex:i];
-        page.rotation = (page.rotation + delta + 360) % 360;
-    }
-    [pdf layoutDocumentView];
-    [pdf layoutSubtreeIfNeeded];
-}
 @end
 @interface OutlineSource : NSObject <NSOutlineViewDataSource>
 @property (nonatomic, strong) PDFOutline *item;

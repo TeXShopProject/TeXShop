@@ -327,6 +327,24 @@ int main(int argc,char **argv){@autoreleasepool{
    }
   }
   printf("PASS: Edit menu positions of 5.58 reach the same commands in %lu languages\n",(unsigned long)edits.count);
+  // Positions in the Preview menu saved before Rotate Page Clockwise and Counterclockwise were added (6.00 RC5) still
+  // reach the commands they named (#81).
+  for(NSString *language in edits){
+   NSNib *nib=[[NSNib alloc]initWithNibData:[NSData dataWithContentsOfFile:edits[language][@"nib"]] bundle:nil];NSArray *objects=nil;
+   Check([nib instantiateWithOwner:NSApp topLevelObjects:&objects],language);
+   NSMenu *main=nil;for(id o in objects)if([o isKindOfClass:NSMenu.class]&&[o numberOfItems]>5)main=o;
+   NSMenu *preview=nil;for(NSMenuItem *top in main.itemArray)for(NSMenuItem *i in top.submenu.itemArray)if(i.action==@selector(rotateClockwise:))preview=top.submenu;
+   Check(preview!=nil,[language stringByAppendingString:@": the Preview menu is found"]);
+   NSArray *old=edits[language][@"previewactions"];
+   for(NSUInteger i=0;i<old.count;i++){
+    if([old[i] length]==0)continue;
+    NSMenuItem *item=TSLegacyMenuItem(preview,[NSString stringWithFormat:@"%lu",(unsigned long)i+1]);
+    NSString *action=NSStringFromSelector(item.action);
+    for(NSMenuItem *child in item.submenu.itemArray)if([NSStringFromSelector(child.action) isEqual:old[i]])action=old[i];
+    Check([action isEqual:old[i]],[NSString stringWithFormat:@"%@: Preview position %lu reaches %@, not %@",language,(unsigned long)i+1,action,old[i]]);
+   }
+  }
+  printf("PASS: Preview menu positions of 6.00 RC5 reach the same commands in %lu languages\n",(unsigned long)edits.count);
   // Fullscreen (Old Method) is gone (6.00). A KeyEquivalents.plist that names it by its name of 5.58 or of 6.00 beta 8
   // gives its key to no item of the Window menu, in the compiled menu of every language.
   for(NSString *language in edits){

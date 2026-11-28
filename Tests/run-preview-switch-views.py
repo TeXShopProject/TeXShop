@@ -66,7 +66,16 @@ MUTATIONS = {
     'unsplit-stale-popup-kept': ('view', '    otherViewSelection = nil;\n    [self closeOtherViewPinnedLinkPreview];\n', '    otherViewSelection = nil;\n'),
     'unsplit-stale-selection-kept': ('view', 'TSSelectionInDocument(otherViewSelection, self.document)', 'otherViewSelection'),
     'unsplit-popup-after-links-off': ('view', '        [self doKillPopup];\n        // Also the popup pinned in the other view of Switch Views (#60).\n        [self closeOtherViewPinnedLinkPreview];\n', '        [self doKillPopup];\n'),
-    'unsplit-popup-after-rotation': ('view', "\t[self cleanupMarquee: YES];\n\t// Turning the pages closes pinned popups, also that of the other view of Switch Views (#60).\n\t[(MyPDFKitView *)((TSPreviewWindow *)self.myPDFWindow).myPDFKitView closeOtherViewPinnedLinkPreview];\n\n\t// [self rotateClockwisePrimary];", "\t[self cleanupMarquee: YES];\n\n\t// [self rotateClockwisePrimary];"),
+    # Turning the pages (#81).
+    'rotate-page-alone-in-two-up': ('view', '        if (index >= offset) {\n', '        if (NO) {\n'),
+    'rotate-page-turns-all': ('view', '    NSIndexSet *turned = onlyCurrent ? [self pagesTurnedWithCurrentPage]', '    NSIndexSet *turned = NO ? [self pagesTurnedWithCurrentPage]'),
+    'rotate-place-lost': ('view', '        TSPreviewPaneRestoreToPoint(part, place, &middle);\n', ''),
+    'rotate-closes-every-popup': ('view', 'TSLinkPreviewTouchesPages(part->pinnedLinkPreview, [part pinnedLinkPreviewPlacePage], turned)', 'YES'),
+    'rotate-keeps-popup-on-turned-page': ('view', 'TSLinkPreviewTouchesPages(part->pinnedLinkPreview, [part pinnedLinkPreviewPlacePage], turned)', 'NO'),
+    'rotate-all-drops-single': ('view', '    [owner setRotation:all pages:pageTurns];\n', '    [owner setRotation:all pages:onlyCurrent ? pageTurns : @{}];\n'),
+    'typeset-other-part-not-laid-out': ('view', '    if (second && second != self && second.document == document) [second layoutDocumentView];\n}\n', '}\n'),
+    'typeset-not-turned': ('view', '        NSInteger turn = [self userRotationOfPageAtIndex:i];\n        if (turn) {', '        NSInteger turn = [self userRotationOfPageAtIndex:i];\n        if (NO) {'),
+    'unsplit-popup-after-rotation': ('view', '    [owner closeOtherViewPinnedLinkPreviewOnPages:turned];\n', ''),
     'unsplit-content-width-at-other-scale': ('view', '        else {\n            // Also Fit to Content Width', '        else if (otherViewResizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH)\n            [self setAutoScales:NO];\n        else {\n            // Also Fit to Content Width'),
     'unsplit-content-width-place-before-fit': ('view', '            [self fitContentWidth];\n            TSPreviewPaneRestore(self, otherViewPlace);\n', '            [self fitContentWidth];\n'),
     'unsplit-popup-pinned-while-off-lost': ('view', '        if (otherViewPinnedLinkPreview)\n', '        if (otherViewPinnedLinkPreview && !self.skipLinks)\n'),
@@ -106,7 +115,14 @@ view_methods = [last_method(view_source, s) for s in (
     # Switch Views in a window that is not split (#60).
     'static PDFSelection *TSSelectionInDocument(', '- (void)switchToOtherView\n',
     '- (void)otherViewDocumentChanged:', '- (void)closeOtherViewPinnedLinkPreview\n', '- (void) linkPopupsChanged\n',
+    # Turning the pages (#81).
+    'static BOOL TSLinkPreviewTouchesPages(', 'static NSInteger TSQuarterTurns(', '- (MyPDFKitView *)rotationOwner\n',
+    '- (NSInteger)userRotationOfPageAtIndex:', '- (void)setRotation:(NSInteger)rotation pages:', '- (NSIndexSet *)pagesTurnedWithCurrentPage\n',
+    '- (void)rotatePagesClockwise:', '- (void)closeOtherViewPinnedLinkPreviewOnPages:', '- (PDFPage *)pinnedLinkPreviewCornerPage\n',
+    '- (PDFPage *)pinnedLinkPreviewPlacePage\n', '- (NSInteger)previewRotation\n', '- (NSDictionary<NSNumber *, NSNumber *> *)previewPageRotations\n',
+    '- (BOOL)turnsPages\n', '- (void)turnPagesOfNewDocument\n',
     '- (void) rotateClockwise:sender', '- (void) rotateCounterclockwise:sender',
+    '- (void) rotatePageClockwise:sender', '- (void) rotatePageCounterclockwise:sender',
     # The magnification chosen in the Preview menu (#60 audit).
     '- (void) setupMagnificationStyle\n', '- (void)changePDFViewSizeTo: (NSInteger)newResizeOption', '- (TSLinkPreviewView *)detachPinnedLinkPreviewWithWindowFrame:',
     '- (BOOL)placePinnedLinkPreview:', '- (void)attachPinnedLinkPreview:', '- (void)keepPinnedLinkPreviewInView\n', '- (void)closePinnedLinkPreview\n', '- (void)keepPinnedLinkPreviewThroughMove\n', '- (BOOL)beginKeepingPinnedLinkPreviewOnPage\n', '- (void)endKeepingPinnedLinkPreviewOnPage:',
@@ -119,6 +135,10 @@ view_methods = [last_method(view_source, s) for s in (
     '- (NSInteger) getModifiedValue:', '- (void) goToKitPage: (id)sender',
     # The page number field follows the page of the active part through these notifications.
     '- (void) notificationSetup;', '- (void) pageChanged:', '- (void) makePageChanges:')]
+# The content measured for Fit to Content Width is in page coordinates and holds for any turn (#81).
+for text in view_methods:
+    if text.startswith(('- (void)rotatePagesClockwise:', '- (void)setRotation:', '- (void)turnPagesOfNewDocument')):
+        assert 'TSContentWidthNoteDrawingDiverged' not in text and 'contentWidthPagesChanged' not in text, text.split('\n')[0]
 fragments = [('complete method: ' + text.split('\n')[0], source, text)
              for source, texts in ((window_source, window_methods), (view_source, view_methods)) for text in texts]
 window_text = '\n'.join(window_methods)
@@ -140,6 +160,7 @@ program = r'''
 #import "TSPreviewPanePlace.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewSplitDivider.h"
+#import "TSContentZoom.h"
 // Values from globals.h.
 enum { PDF_SINGLE_PAGE_STYLE = 1, PDF_TWO_PAGE_STYLE = 2, PDF_MULTI_PAGE_STYLE = 3, PDF_DOUBLE_MULTI_PAGE_STYLE = 4 };
 enum { NEW_PDF_ACTUAL_SIZE = 1, NEW_PDF_FIT_TO_NONE = 2, NEW_PDF_FIT_TO_WINDOW = 3, NEW_PDF_FIT_TO_WIDTH = 4, NEW_PDF_FIT_TO_HEIGHT = 5, NEW_PDF_FIT_TO_CONTENT_WIDTH = 6 };
@@ -173,8 +194,12 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)rememberPlaceOnPage;
 - (BOOL)returnToPlaceOnPage;
 - (BOOL)returnToPlaceIfAway;
+- (NSArray<PDFPage *> *)shownPages;
+- (PDFPage *)awayPlaceOnPage:(NSRect *)rect;
 @end
 @implementation TSLinkPreviewView
+- (NSArray<PDFPage *> *)shownPages { return @[]; }
+- (PDFPage *)awayPlaceOnPage:(NSRect *)rect { return nil; }
 - (void)keepInView { self.keeps++; }
 - (void)rememberPlaceOnPage {}
 - (BOOL)returnToPlaceOnPage { return YES; }
@@ -196,7 +221,6 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)mainSplitPdfKitWindow;
 - (void)splitPdfKitWindow:(id)sender;
 - (void)switchViews;
-- (void)fixAfterRotation:(BOOL)clockwise;
 - (void)goToKitPage:(id)sender;
 - (IBAction)takeDestinationFromOutline:(id)sender;
 @end
@@ -241,7 +265,10 @@ static void TSSplitToggleItemsFollowSplit(void) {}
     CGFloat otherViewScale;
     PDFSelection *otherViewSelection;
     TSLinkPreviewView *otherViewPinnedLinkPreview;
+    __weak PDFPage *otherViewPinnedLinkPreviewPage;
     NSRect otherViewPinnedLinkPreviewFrame;
+    NSInteger totalRotation;
+    NSMutableDictionary<NSNumber *, NSNumber *> *pageRotations;
 }
 @property NSArray *sourceFiles;
 @property PDFOutline *outline;
@@ -262,6 +289,12 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)changePDFViewSizeTo:(NSInteger)option;
 - (void)linkPopupsChanged;
 - (void)rotateClockwise:(id)sender;
+- (void)rotateCounterclockwise:(id)sender;
+- (void)rotatePageClockwise:(id)sender;
+- (void)rotatePageCounterclockwise:(id)sender;
+- (NSInteger)previewRotation;
+- (NSDictionary<NSNumber *, NSNumber *> *)previewPageRotations;
+- (void)turnPagesOfNewDocument;
 - (void)moveSplitToCorrectSpot:(NSInteger)index;
 - (void)saveLocation;
 - (void)restoreLocation;
@@ -335,7 +368,6 @@ VIEWMETHODS
 @end
 @implementation TestWindow
 - (BOOL)canBecomeKeyWindow { return YES; }
-- (void)fixAfterRotation:(BOOL)clockwise {}
 - (void)keepPinnedLinkPreviewsInView {
     [(MyPDFKitView *)self.myPDFKitView keepPinnedLinkPreviewInView];
     [(MyPDFKitView *)self.myPDFKitView2 keepPinnedLinkPreviewInView];
@@ -1228,6 +1260,148 @@ int main(int argc, char **argv) { @autoreleasepool {
         [p.upper doKillPopup]; [p.lower doKillPopup];
         [p.window close];
         underToolbar = NO;
+    }
+    {   // Rotate Page turns the page shown, with the page beside it in two-page display; Rotate All
+        // Pages turns every page, on top of the turns of single pages. Both parts show the same turns,
+        // each keeps its page in view, and a typeset turns the new PDF again (#81).
+        NSString *name = @"page rotation";
+        PDFDocument *turning = [[PDFDocument alloc] initWithURL:doc.documentURL];
+        NSUInteger count = turning.pageCount;
+        NSMutableArray<NSNumber *> *base = [NSMutableArray array];
+        for (NSUInteger i = 0; i < count && i < 64; i++) [base addObject:@([turning pageAtIndex:i].rotation)];
+        NSString *(^turns)(PDFDocument *) = ^NSString *(PDFDocument *d) {
+            NSMutableArray *list = [NSMutableArray array];
+            for (NSUInteger i = 0; i < d.pageCount && i < 64; i++)
+                [list addObject:@((([d pageAtIndex:i].rotation - base[i].integerValue) % 360 + 360) % 360)];
+            return [list componentsJoinedByString:@","];
+        };
+        NSString *(^expect)(NSDictionary *, NSInteger) = ^NSString *(NSDictionary *single, NSInteger all) {
+            NSMutableArray *list = [NSMutableArray array];
+            for (NSUInteger i = 0; i < count && i < 64; i++)
+                [list addObject:@(((all + [single[@(i)] integerValue]) % 360 + 360) % 360)];
+            return [list componentsJoinedByString:@","];
+        };
+        BOOL (^seen)(MyPDFKitView *, NSUInteger) = ^BOOL(MyPDFKitView *v, NSUInteger index) {
+            NSClipView *clip = v.documentView.enclosingScrollView.contentView;
+            NSRect page = [clip convertRect:[v convertRect:[[v.document pageAtIndex:index] boundsForBox:v.displayBox]
+                                                    fromPage:[v.document pageAtIndex:index]] fromView:v];
+            return NSIntersectsRect(page, clip.bounds);
+        };
+        Preview p = makePreview(turning, NO);
+        MyPDFKitView *a = p.upper, *b = p.lower;
+        check(p.window.windowIsSplit && count >= 6, describe(name, @"fixture: a split window"));
+        for (MyPDFKitView *v in @[a, b]) {
+            [v setPageStyle:PDF_MULTI_PAGE_STYLE]; [v setupPageStyle];
+            [v setResizeOption:NEW_PDF_FIT_TO_NONE]; [v setAutoScales:NO]; [v setMagnification:0.5];
+        }
+        scrollTo(a, 3, 500); scrollTo(b, 1, 500); settle(p.window);
+        NSUInteger current = [turning indexForPage:a.currentPage], other = [turning indexForPage:b.currentPage];
+        [a rotatePageClockwise:nil]; settle(p.window);
+        check([turns(turning) isEqualToString:expect(@{@(current): @90}, 0)] && [[a previewPageRotations] isEqual:(@{@(current): @90})],
+              describe(name, [NSString stringWithFormat:@"Rotate Page Clockwise turns the page shown alone (%@)", turns(turning)]));
+        check([turning indexForPage:a.currentPage] == current && seen(a, current), describe(name, @"the turned page stays in view"));
+        check([turning indexForPage:b.currentPage] == other && seen(b, other), describe(name, @"the other part keeps its page in view"));
+        check([[b previewPageRotations] isEqual:[a previewPageRotations]], describe(name, @"both parts know the same turns"));
+        [b rotatePageCounterclockwise:nil]; settle(p.window);
+        check([turns(turning) isEqualToString:expect(@{@(current): @90, @(other): @270}, 0)],
+              describe(name, @"the other part turns its own page shown"));
+        [b rotatePageClockwise:nil]; [a rotatePageCounterclockwise:nil]; settle(p.window);
+        check([turns(turning) isEqualToString:expect(@{}, 0)] && [a previewPageRotations].count == 0,
+              describe(name, @"turning back leaves no turn"));
+
+        // Two pages across: the page beside the one shown turns with it, by rows of the arrangement.
+        for (NSNumber *book in @[@NO, @YES]) for (NSNumber *continuous in @[@NO, @YES]) {
+            NSString *what = [NSString stringWithFormat:@"%@ two pages%@", continuous.boolValue ? @"continuous" : @"single",
+                              book.boolValue ? @" with a cover page" : @""];
+            [a setPageStyle:continuous.boolValue ? PDF_DOUBLE_MULTI_PAGE_STYLE : PDF_TWO_PAGE_STYLE]; [a setupPageStyle];
+            a.displaysAsBook = book.boolValue; settle(p.window);
+            for (NSUInteger index = 0; index < count; index++) {
+                [a goToPage:[turning pageAtIndex:index]]; settle(p.window);
+                NSUInteger shown = [turning indexForPage:a.currentPage];
+                NSUInteger offset = book.boolValue ? 1 : 0;
+                NSMutableDictionary *pair = [NSMutableDictionary dictionaryWithObject:@90 forKey:@(shown)];
+                if (shown >= offset) {
+                    NSUInteger left = offset + (shown - offset) / 2 * 2;
+                    pair[@(left)] = @90;
+                    if (left + 1 < count) pair[@(left + 1)] = @90;
+                }
+                [a rotatePageClockwise:nil]; settle(p.window);
+                check([turns(turning) isEqualToString:expect(pair, 0)],
+                      describe(name, [NSString stringWithFormat:@"%@: page %lu turns with the page beside it (%@)", what, (unsigned long)shown + 1, turns(turning)]));
+                check(seen(a, shown), describe(name, [NSString stringWithFormat:@"%@: page %lu stays in view", what, (unsigned long)shown + 1]));
+                [a rotatePageCounterclockwise:nil]; settle(p.window);
+                check([turns(turning) isEqualToString:expect(@{}, 0)], describe(name, [NSString stringWithFormat:@"%@: turned back", what]));
+            }
+            if (book.boolValue) {
+                [a goToPage:[turning pageAtIndex:0]]; settle(p.window);
+                [a rotatePageClockwise:nil]; settle(p.window);
+                check([turns(turning) isEqualToString:expect(@{@0: @90}, 0)], describe(name, [what stringByAppendingString:@": the cover page turns alone"]));
+                [a rotatePageCounterclockwise:nil]; settle(p.window);
+            }
+        }
+        a.displaysAsBook = NO;
+        [a setPageStyle:PDF_MULTI_PAGE_STYLE]; [a setupPageStyle]; settle(p.window);
+
+        // Rotate All Pages turns every page on top of the turns of single pages. Far down the PDF the
+        // scroll position alone would show another page: the page shown stays.
+        [a setMagnification:1.0];
+        scrollTo(a, count - 6, 500); settle(p.window);
+        NSUInteger single = [turning indexForPage:a.currentPage];
+        [a rotatePageClockwise:nil];
+        [a rotateClockwise:nil]; settle(p.window);
+        check([turns(turning) isEqualToString:expect(@{@(single): @90}, 90)] && [a previewRotation] == 90,
+              describe(name, [NSString stringWithFormat:@"Rotate All Pages Clockwise turns every page once more (%@)", turns(turning)]));
+        check(seen(a, [turning indexForPage:a.currentPage]) && [turning indexForPage:a.currentPage] == single,
+              describe(name, @"the page shown stays in view after Rotate All Pages"));
+        [b rotateCounterclockwise:nil]; [b rotateCounterclockwise:nil]; settle(p.window);
+        check([turns(turning) isEqualToString:expect(@{@(single): @90}, 270)] && [b previewRotation] == 270,
+              describe(name, @"Rotate All Pages Counterclockwise from the other part"));
+
+        // A typeset brings a new PDF: it is turned as the pages were, once.
+        PDFDocument *typeset = [[PDFDocument alloc] initWithURL:doc.documentURL];
+        a.document = typeset; b.document = typeset;
+        settle(p.window);
+        [a turnPagesOfNewDocument];
+        // The other part lays the turned pages out as well, at once: laying it out again moves nothing.
+        PDFPage *turnedPage = [typeset pageAtIndex:single];
+        NSRect inOther = [b convertRect:[turnedPage boundsForBox:b.displayBox] fromPage:turnedPage];
+        [b layoutDocumentView];
+        check(sameRect(inOther, [b convertRect:[turnedPage boundsForBox:b.displayBox] fromPage:turnedPage]),
+              describe(name, @"after a typeset the other part shows the turned pages laid out"));
+        settle(p.window);
+        check([turns(typeset) isEqualToString:expect(@{@(single): @90}, 270)], describe(name, @"the new PDF of a typeset is turned as before"));
+
+        // A pinned popup on a page that turns closes; one on another page stays where it is on its page.
+        [a rotateClockwise:nil];
+        [a setPageStyle:PDF_SINGLE_PAGE_STYLE]; [a setupPageStyle]; [a goToPage:[typeset pageAtIndex:single]]; settle(p.window);
+        [a rotatePageCounterclockwise:nil];
+        [a setPageStyle:PDF_MULTI_PAGE_STYLE]; [a setupPageStyle];
+        [a setMagnification:0.25]; scrollTo(a, 0, 700); settle(p.window);
+        check([turns(typeset) isEqualToString:expect(@{}, 0)], describe(name, @"fixture: no turns"));
+        NSRect f = inWindow(a);
+        NSUInteger shown = [typeset indexForPage:a.currentPage];
+        BOOL closedOne = NO, keptOne = NO;
+        for (CGFloat down = 20; down < NSHeight(f) - 60 && !(closedOne && keptOne); down += 40) {
+            [a pin:NSMakeRect(NSMinX(f) + 30, NSMaxY(f) - down - 40, 60, 40)]; settle(p.window);
+            PopupPlace place = popupOnPage(a);
+            check(place.page >= 0, describe(name, @"fixture: the popup lies on a page"));
+            BOOL onTurned = (NSUInteger)place.page == shown;
+            if ((onTurned && closedOne) || (!onTurned && keptOne)) { [a doKillPopup]; continue; }
+            TSLinkPreviewView *popup = a.preview;
+            [a rotatePageClockwise:nil]; settle(p.window);
+            if (onTurned) {
+                check(!a.hasPinnedLinkPreview && popup.superview == nil, describe(name, @"a popup on the turned page closes"));
+                closedOne = YES;
+            } else {
+                check(a.hasPinnedLinkPreview && a.preview == popup && popupOnPage(a).page == place.page,
+                      describe(name, @"a popup on another page stays on its page"));
+                keptOne = YES;
+                [a doKillPopup];
+            }
+            [a rotatePageCounterclockwise:nil]; settle(p.window);
+        }
+        check(closedOne && keptOne, describe(name, @"fixture: popups on the turned page and on another page"));
+        [p.window close];
     }
     printf("PASS: %lu checks\n", (unsigned long)checks);
     return 0;

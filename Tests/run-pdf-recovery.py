@@ -7,7 +7,7 @@ root=Path(__file__).resolve().parents[1]
 s=(root/'Sources/Preview/MyPDFKitView.m').read_bytes().decode('utf-8', errors='replace')
 def method(signature):
     start=s.rindex(signature);return s[start:s.index('\n}',start)+2]
-methods='\n'.join(method(x) for x in ['- (void)reShowWithPath:', '- (void)reShowWithDocument:', '- (void)shareDocumentWithSecondView', '- (void)prepareSecond', '- (void) reShowForSecond', '- (void) initializeDisplay', '- (void)removeHideView1:', '- (void)removeHideView2:', '- (void)setDocument:(PDFDocument *)document', '- (instancetype)initWithFrame:', '- (void)contentWidthPagesChanged'])
+methods='\n'.join(method(x) for x in ['- (void)reShowWithPath:', '- (void)reShowWithDocument:', '- (void)shareDocumentWithSecondView', '- (void)prepareSecond', '- (void) reShowForSecond', '- (void) initializeDisplay', '- (void)removeHideView1:', '- (void)removeHideView2:', '- (void)setDocument:(PDFDocument *)document', '- (instancetype)initWithFrame:'])
 window_source=(root/'Sources/Windows/TSPreviewWindow.m').read_text()
 def window_method(signature):
     start=window_source.index(signature)
@@ -131,6 +131,9 @@ WINDOW_METHODS
 // Fit to Content Width has its own test, run-fit-content-width.py.
 -(void)fitContentWidth{}
 -(void)measureContentLater{}
+// The turns of the pages have their own test, run-preview-switch-views.py.
+-(BOOL)turnsPages{return NO;}
+-(void)turnPagesOfNewDocument{}
 // Without a drawer the production method returns at once; the drawer's Find has its own test.
 -(void)observePreviewDrawerFind{}
 -(void)setupOutline{}

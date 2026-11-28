@@ -19,9 +19,10 @@ import argparse, json, re, subprocess, sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-# 5.59, the last version before Settings › Keyboard, and 6.00 RC2, the last release before the
-# menus took Apple's terms in every language.
-REVISIONS = ['v.5.59', 'v.6.00-rc.2']
+# 5.59, the last version before Settings › Keyboard, 6.00 RC2, the last release before the
+# menus took Apple's terms in every language, and 6.00 RC5, the last release before the rotation
+# items were renamed (#81).
+REVISIONS = ['v.5.59', 'v.6.00-rc.2', 'v.6.00-rc.5']
 TABLE = ROOT / 'Sources/Shortcuts/TSLegacyMenuTitles.inc'
 HAND = ROOT / 'Sources/Shortcuts/TSLegacyMenuKeyEquivalents.inc'
 

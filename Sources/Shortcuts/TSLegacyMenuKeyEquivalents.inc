@@ -37,6 +37,9 @@ static BOOL TSLegacySkipsFindAndReplace(void)
 static NSString *const TSLegacyStatusBarItem = @"TSShortcut.toggleStatusBar:.0";
 static NSString *const TSLegacyIndexColorItem = @"TSShortcut.toggleIndexColor:.0";
 static NSString *const TSLegacySwapItem = @"TSShortcut.exchangePaste:.0";
+// Preview › Rotate Page Clockwise and Counterclockwise are new in 6.00 too, above the former rotation items (#81).
+static NSString *const TSLegacyRotatePageItem = @"TSShortcut.rotatePageClockwise:.0";
+static NSString *const TSLegacyRotatePageBackItem = @"TSShortcut.rotatePageCounterclockwise:.0";
 static BOOL TSLegacyIsAddedSubmenu(NSMenuItem *item)
 {
     for (NSMenuItem *child in item.submenu.itemArray)
@@ -135,6 +138,7 @@ static NSArray<NSMenuItem *> *TSLegacyItems(NSMenu *menu)
     [items filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSMenuItem *item, NSDictionary *bindings) {
         return ![item.identifier isEqualToString:TSLegacyStatusBarItem] && ![item.identifier isEqualToString:TSLegacyIndexColorItem] &&
                ![item.identifier isEqualToString:TSLegacySwapItem] &&
+               ![item.identifier isEqualToString:TSLegacyRotatePageItem] && ![item.identifier isEqualToString:TSLegacyRotatePageBackItem] &&
                !TSLegacyIsAddedSubmenu(item);
     }]];
     TSLegacyKeepRemovedFullscreen(items);
@@ -246,7 +250,7 @@ static NSString *TSLegacyFormerTitleIdentifier(NSString *title)
     return identifiers[TSLegacyComparableTitle(title)];
 }
 #include "TSLegacyMenuTitles.inc"
-// Titles of 5.59 and 6.00 RC2 that menus and items had before they took Apple's terms or were otherwise renamed, in every
+// Titles of 5.59, 6.00 RC2 and 6.00 RC5 that menus and items had before they took Apple's terms or were otherwise renamed, in every
 // language (TSLegacyMenuTitles.inc, written by Scripts/update-legacy-menu-titles.py): the item with that identifier, or
 // the menu that holds an item with that identifier.
 static NSDictionary<NSString *, NSArray<NSString *> *> *TSLegacyRenamedTable(NSArray<NSArray<NSString *> *> *rows)
