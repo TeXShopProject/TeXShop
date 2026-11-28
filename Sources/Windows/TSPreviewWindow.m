@@ -452,6 +452,18 @@ static TSPreviewActivePartLine *TSActivePartLineInView(TSPreviewWindow *window, 
 	}
 }
 
+- (void) rotatePageClockwise: sender
+{
+	if ([self.myDocument fromKit])
+		[[self.myDocument pdfKitView] rotatePageClockwise: sender];
+}
+
+- (void) rotatePageCounterclockwise: sender
+{
+	if ([self.myDocument fromKit])
+		[[self.myDocument pdfKitView] rotatePageCounterclockwise: sender];
+}
+
 ////////////////////// key movement ///////////////////////////////////
 
 - (void) firstPage: sender;
@@ -790,6 +802,9 @@ static TSPreviewActivePartLine *TSActivePartLineInView(TSPreviewWindow *window, 
 	if ([anItem action] == @selector(rotateClockwise:) ||
 		[anItem action] == @selector(rotateCounterclockwise:))
 		return (([myDocument documentType] == isTeX) || ([myDocument documentType] == isPDF));
+	if ([anItem action] == @selector(rotatePageClockwise:) ||
+		[anItem action] == @selector(rotatePageCounterclockwise:))
+		return [myDocument fromKit] && (([myDocument documentType] == isTeX) || ([myDocument documentType] == isPDF));
 #endif
 
 	if ([anItem action] == @selector(doError:) ||
@@ -1739,19 +1754,6 @@ if (! self.windowIsSplit)
 	[self splitPdfKitWindow: sender];
 }
 
-- (void) fixAfterRotation: (BOOL) clockwise
-{
-	if (clockwise)
-		[(MyPDFKitView *)self.myPDFKitView rotateClockwisePrimary];
-	else
-		[(MyPDFKitView *)self.myPDFKitView rotateCounterclockwisePrimary];
-	[self.myPDFKitView layoutDocumentView];
-	[self.myPDFKitView2 layoutDocumentView];
-	// Turned pages have other widths.
-	[(MyPDFKitView *)self.myPDFKitView fitContentWidth];
-	[(MyPDFKitView *)self.myPDFKitView2 fitContentWidth];
-}
-
 // Among other times, this is called by TSDocument at nib initialization time
 /*
 - (void) setActiveView:(PDFView *)theView
@@ -1848,6 +1850,10 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     if (drawerState.count)
         [coder encodeObject:drawerState forKey:@"TSPreviewDrawerLayout"];
     [coder encodeInteger:[first previewRotation] forKey:@"TSPreviewRotation"];
+    // The pages turned one by one, by page index (#81).
+    NSDictionary *pageRotations = [first previewPageRotations];
+    if (pageRotations.count)
+        [coder encodeObject:pageRotations forKey:@"TSPreviewPageRotations"];
     // The tool of the mouse, which both parts share.
     if ([first mouseTool] > 0)
         [coder encodeInteger:[first mouseTool] forKey:@"TSPreviewMouseTool"];
@@ -1892,8 +1898,12 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
         }
     }
     // The pages turned as they were, before any place on them is put back.
-    if ([coder containsValueForKey:@"TSPreviewRotation"])
-        [first restorePreviewRotation:[coder decodeIntegerForKey:@"TSPreviewRotation"]];
+    if ([coder containsValueForKey:@"TSPreviewRotation"] || [coder containsValueForKey:@"TSPreviewPageRotations"]) {
+        NSDictionary *pageRotations = [coder decodeObjectOfClasses:[NSSet setWithObjects:[NSDictionary class], [NSNumber class], nil]
+                                                            forKey:@"TSPreviewPageRotations"];
+        [first restorePreviewRotation:[coder decodeIntegerForKey:@"TSPreviewRotation"]
+                                pages:[pageRotations isKindOfClass:[NSDictionary class]] ? pageRotations : nil];
+    }
     [first restorePreviewDisplayWithCoder:coder prefix:@"TSPreviewFirst"];
     BOOL secondRestoring = NO, secondInUse = NO;
     if ([coder decodeBoolForKey:@"TSPreviewSplit"] && second) {

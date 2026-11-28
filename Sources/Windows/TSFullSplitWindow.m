@@ -76,6 +76,17 @@
     [[self myDocument].myPDFKitView rotateCounterclockwise:sender];
 }
 
+// The current page of the part in use (#81).
+- (void)rotatePageClockwise: sender;
+{
+    [(MyPDFKitView *)([[self myDocument] pdfKitView] ?: [self myDocument].myPDFKitView) rotatePageClockwise:sender];
+}
+
+- (void)rotatePageCounterclockwise: sender;
+{
+    [(MyPDFKitView *)([[self myDocument] pdfKitView] ?: [self myDocument].myPDFKitView) rotatePageCounterclockwise:sender];
+}
+
 - (void)saveSelectionToFile: sender;
 {
     [[self myDocument].myPDFKitView saveSelectionToFile:sender];

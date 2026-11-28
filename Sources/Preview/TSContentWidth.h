@@ -175,9 +175,9 @@ void TSContentWidthDocumentVisibilityChanged(PDFDocument *document);
 // annotation while a page is being read or drawn; that call is suppressed and does not lock
 // the document. Link-only edits lock it too.
 void TSContentWidthNoteAnnotationChange(PDFDocument *document);
-// The displayed document no longer matches the clone it was opened from. Rotation, and
-// inserting, deleting or reordering pages, do this. It stays on the PDFKit measurement
-// for the rest of its life. File /Rotate at open does not.
+// The displayed document no longer matches the clone it was opened from. Inserting, deleting
+// or reordering pages do this. It stays on the PDFKit measurement for the rest of its life.
+// Turning pages does not: the content is stored in page coordinates, the same for any turn (#81).
 void TSContentWidthNoteDrawingDiverged(PDFDocument *document);
 
 // Measures pages that are not stored yet, until the time is up. YES when every page is stored.

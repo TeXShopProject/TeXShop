@@ -605,6 +605,14 @@ static NSRect TSLinkPreviewFitSource(NSRect source, NSRect bounds)
     return _placePage;
 }
 
+- (NSArray<PDFPage *> *)shownPages
+{
+    NSMutableArray<PDFPage *> *pages = [NSMutableArray arrayWithCapacity:_pageCount];
+    for (NSUInteger i = 0; i < _pageCount; i++)
+        if (_pages[i]) [pages addObject:_pages[i]];
+    return pages;
+}
+
 - (void)setAwayPlaceOnPage:(PDFPage *)page rect:(NSRect)rect
 {
     _placePage = page;
