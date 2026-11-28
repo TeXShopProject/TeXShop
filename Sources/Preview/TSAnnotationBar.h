@@ -85,6 +85,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) BOOL ownsFontPanel;
 /// How many groups of tools are in the bar, from the left; the others are in the menu of ».
 @property (nonatomic, readonly) NSUInteger shownToolGroups;
+/// YES where not even the edit mode switch fits beside » and close: it is in the menu of ».
+@property (nonatomic, readonly) BOOL editModeInMenu;
 /// Lays the bar out for a width, as when its window is resized.
 - (void)layoutForWidth:(CGFloat)width;
 

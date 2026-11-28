@@ -305,6 +305,8 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     NSArray<NSArray<NSButton *> *> *_toolGroupButtons;
     NSArray<NSNumber *> *_widthsWithGroups;   // the narrow bar with the first n groups
     NSUInteger _shownToolGroups;
+    CGFloat _barestWidth;   // only », close: the edit mode switch is in the menu of » too
+    BOOL _editModeInMenu;
     NSView *_paneGround;
     TSAnnotationTextPopover *_textPopover;
     NSButton *_editModeButton, *_colorButton, *_fontButton, *_textButton, *_saveButton, *_saveAllCheckBox, *_closeButton;
@@ -314,7 +316,7 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     BOOL _observingFirstResponder;
 }
 
-@synthesize host = _host, attachedWindow = _attachedWindow, attachedPane = _attachedPane, shownToolGroups = _shownToolGroups, textPopover = _textPopover, compact = _compact;
+@synthesize host = _host, attachedWindow = _attachedWindow, attachedPane = _attachedPane, shownToolGroups = _shownToolGroups, editModeInMenu = _editModeInMenu, textPopover = _textPopover, compact = _compact;
 @synthesize fullWidth = _fullWidth, compactWidth = _compactWidth, editModeButton = _editModeButton, toolButtons = _toolButtons;
 @synthesize colorButton = _colorButton, fontButton = _fontButton, textButton = _textButton, moreButton = _moreButton;
 @synthesize saveButton = _saveButton, saveAllCheckBox = _saveAllCheckBox, overflowButton = _overflowButton, closeButton = _closeButton;
@@ -338,6 +340,7 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     TSAnnotationBarView *view = [[TSAnnotationBarView alloc] initWithFrame:NSMakeRect(0, 0, 800, TSAnnotationBarHeight)];
     view.bar = self;
     view.identifier = @"TSAnnotationBar";
+    view.clipsToBounds = YES;
 
     NSString *editName = NSLocalizedString(@"Edit Mode", @"Annotation toolbar: switch for edit mode");
     _editModeButton = [NSButton buttonWithTitle:editName image:TSAnnotationSymbol(@"pencil", editName) target:self action:@selector(toggleEditMode:)];
@@ -533,13 +536,25 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     }
     _widthsWithGroups = widths;
     _compactWidth = widths.lastObject.doubleValue;
+    BOOL editInMenu = _editModeInMenu;
+    [self setShownToolGroups:0];
+    [self setEditModeInMenu:YES];
+    _barestWidth = ceil(_stack.fittingSize.width);
+    [self setEditModeInMenu:editInMenu];
     [self setCompact:was];
     [self setShownToolGroups:shown];
 }
 
+- (void)setEditModeInMenu:(BOOL)inMenu
+{
+    _editModeInMenu = inMenu;
+    _editModeButton.hidden = inMenu;
+}
+
 // The full bar where it fits, else the narrow bar. Where even that does not fit, as over a
 // narrow Preview beside the source, the groups of tools on the right go into the menu of »,
-// so that the edit mode switch, » and close stay in the bar.
+// so that the edit mode switch, » and close stay in the bar; where the switch does not fit
+// either, it goes into the menu too. The bar never draws beyond its place.
 - (void)layoutForWidth:(CGFloat)width
 {
     BOOL compact = width < _fullWidth;
@@ -551,6 +566,9 @@ static BOOL TSIsSharedPanel(NSWindow *window)
             count--;
     if (count != _shownToolGroups)
         [self setShownToolGroups:count];
+    BOOL editInMenu = compact && count == 0 && _widthsWithGroups.firstObject.doubleValue > width;
+    if (editInMenu != _editModeInMenu)
+        [self setEditModeInMenu:editInMenu];
 }
 
 #pragma mark Attaching
@@ -764,6 +782,12 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     [self updateControls];
 }
 
+- (void)toggleEditModeFromMenu:(id)sender
+{
+    [_host setAnnotationEditMode:!_host.annotationEditMode];
+    [self updateControls];
+}
+
 - (void)useTool:(id)sender
 {
     NSUInteger index = (NSUInteger)[sender tag];
@@ -840,7 +864,13 @@ static BOOL TSIsSharedPanel(NSWindow *window)
         [menu removeItemAtIndex:1];
     BOOL edit = _host.annotationEditMode;
     NSMenuItem *item;
-    // The groups of tools that do not fit, as over a narrow Preview (#82).
+    // The edit mode switch and the groups of tools that do not fit, as over a narrow Preview (#82).
+    if (_editModeInMenu) {
+        item = [menu addItemWithTitle:_editModeButton.title action:@selector(toggleEditModeFromMenu:) keyEquivalent:@""];
+        item.target = self;
+        item.state = edit ? NSControlStateValueOn : NSControlStateValueOff;
+        [menu addItem:[NSMenuItem separatorItem]];
+    }
     for (NSUInteger i = _shownToolGroups; i < _toolGroupButtons.count; i++) {
         for (NSButton *tool in _toolGroupButtons[i]) {
             item = [menu addItemWithTitle:tool.toolTip ?: @"" action:edit ? @selector(useTool:) : NULL keyEquivalent:@""];

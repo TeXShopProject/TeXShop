@@ -45,8 +45,8 @@ MUTATIONS = {
     'no-glass': ('TSAnnotationBar.m',
         '    if (@available(macOS 26.0, *))\n        return YES;\n    return NO;\n', '    return NO;\n'),
     'one-glass': ('TSAnnotationBar.m',
-        '        for (NSArray<NSView *> *group in toolGroups)\n            [views addObject:TSAnnotationGroup(group, 2)];\n',
-        '        NSMutableArray *all = [NSMutableArray array];\n        for (NSArray<NSView *> *group in toolGroups)\n            [all addObjectsFromArray:group];\n        [views addObject:TSAnnotationGroup(all, 2)];\n'),
+        '        for (NSArray<NSView *> *group in toolGroups) {\n            NSView *piece = TSAnnotationGroup(group, 2);\n            [views addObject:piece];\n            [groupViews addObject:@[piece]];\n        }\n',
+        '        NSMutableArray *all = [NSMutableArray array];\n        for (NSArray<NSView *> *group in toolGroups)\n            [all addObjectsFromArray:group];\n        NSView *piece = TSAnnotationGroup(all, 2);\n        [views addObject:piece];\n        for (NSUInteger i = 0; i < toolGroups.count; i++)\n            [groupViews addObject:i == 0 ? @[piece] : @[]];\n'),
     'close-discards-first': None,
     'bar-spans-one-window': ('TSDocument-AnnotationBar.m',
         '    return side.window == [self fullSplitWindow] ? side : nil;\n', '    return nil;\n'),
@@ -62,6 +62,9 @@ MUTATIONS = {
     'rect-under-bar': ('TSDocumentWindowGlass.m',
         '    if (pane != nil)\n        rect = NSIntersectionRect(rect, [view convertRect:TSPaneRectBelowBand(pane) fromView:pane]);\n', ''),
     'parts-not-placed': ('TSDocument-AnnotationBar.m', '    [self.pdfKitWindow placeSplitViewForToolbar];\n', ''),
+    'edit-switch-clipped': ('TSAnnotationBar.m', '    if (editInMenu != _editModeInMenu)\n        [self setEditModeInMenu:editInMenu];\n', ''),
+    'bar-draws-outside': ('TSAnnotationBar.m', '    view.clipsToBounds = YES;\n', ''),
+    'keeper-ignores-pane-band': ('TSPreviewScrollerKeeper.m', '        band += fmax(0, up.additionalSafeAreaInsets.top);\n', ''),
 }
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -153,6 +156,7 @@ program = r'''
 #import "TSAnnotationBar.h"
 #import "TSAnnotationTextPopover.h"
 #import "TSDocumentWindowGlass.h"
+#import "TSPreviewScrollerKeeper.h"
 
 static int failures;
 static void Check(BOOL ok, NSString *name) { if (!ok) { printf("FAIL: %s\n", name.UTF8String); failures++; } }
@@ -501,10 +505,49 @@ static void TestEditModeAndTargets(void) {
     for (NSMenuItem *mi in overflow.itemArray)
         if (mi.action == @selector(useTool:)) { [NSApp sendAction:mi.action to:mi.target from:mi]; break; }
     Check(second.commands.count + first.commands.count == before + 1, @"a tool in the menu of » acts on the Preview");
+    // Narrower than the switch, » and close: the switch goes into », » and close stay inside, nothing is drawn outside.
+    [sides setPosition:90 ofDividerAtIndex:0];
+    [sides adjustSubviews];
+    [one.contentView layoutSubtreeIfNeeded];
+    [one.contentView layoutSubtreeIfNeeded];
+    CGFloat tiny = NSWidth(bar.view.bounds);
+    Check(tiny < 100 && bar.shownToolGroups == 0 && bar.editModeInMenu && bar.editModeButton.hiddenOrHasHiddenAncestor,
+          [NSString stringWithFormat:@"a very narrow side (%.0f) moves the edit mode switch into »", tiny]);
+    for (NSView *c in @[bar.overflowButton, bar.closeButton])
+        Check(!c.hiddenOrHasHiddenAncestor && NSMinX([c convertRect:c.bounds toView:bar.view]) >= -0.5 && NSMaxX([c convertRect:c.bounds toView:bar.view]) <= tiny + 0.5,
+              [NSString stringWithFormat:@"» and close stay inside a very narrow bar (%@)", NSStringFromRect([c convertRect:c.bounds toView:bar.view])]);
+    Check(bar.view.clipsToBounds, @"the bar never draws beyond its place");
+    [overflow.delegate menuNeedsUpdate:overflow];
+    NSMenuItem *editItem = nil;
+    for (NSMenuItem *mi in overflow.itemArray) if ([mi.title isEqual:bar.editModeButton.title]) { editItem = mi; break; }
+    Check(editItem != nil && editItem.state == (document.annotationEditMode ? NSControlStateValueOn : NSControlStateValueOff), @"» holds the edit mode switch, showing the mode");
+    BOOL modeBefore = document.annotationEditMode;
+    if (editItem) [NSApp sendAction:editItem.action to:editItem.target from:editItem];
+    Check(document.annotationEditMode != modeBefore, @"the edit mode item of » switches edit mode");
+    if (document.annotationEditMode != modeBefore) [document setAnnotationEditMode:modeBefore];
+    [bar layoutForWidth:300];
+    Check(!bar.editModeInMenu && !bar.editModeButton.isHidden, @"the switch comes back where it fits");
     [bar layoutForWidth:bar.compactWidth];
     Check(bar.shownToolGroups == 4, @"the narrow bar shows every group again where it fits");
     [bar layoutForWidth:bar.fullWidth];
     Check(!bar.compact && bar.shownToolGroups == 4, @"the full bar where it fits");
+    // In a window whose content runs under the toolbar, the Preview's top inset counts the bar with the toolbar.
+    if (@available(macOS 26.0, *)) {
+        [sides setPosition:450 ofDividerAtIndex:0];
+        [sides adjustSubviews];
+        one.styleMask |= NSWindowStyleMaskFullSizeContentView;
+        [one.contentView layoutSubtreeIfNeeded];
+        [one.contentView layoutSubtreeIfNeeded];
+        NSScrollView *scroll = nil;
+        NSMutableArray *queue = [NSMutableArray arrayWithObject:first];
+        while (queue.count && !scroll) { NSView *v = queue.firstObject; [queue removeObjectAtIndex:0]; if ([v isKindOfClass:NSScrollView.class]) scroll = (NSScrollView *)v; else [queue addObjectsFromArray:v.subviews]; }
+        [TSPreviewScrollerKeeper installInView:first];
+        TSPreviewViewDidLayout(first);
+        CGFloat toolbar = MAX(0, NSHeight([one.contentView frame]) - NSMaxY(one.contentLayoutRect));
+        Check(scroll != nil && fabs(scroll.contentInsets.top - (toolbar + NSHeight(barFrame))) < 1,
+              [NSString stringWithFormat:@"the Preview's top inset is the toolbar and the bar (%.1f, toolbar %.1f)", scroll.contentInsets.top, toolbar]);
+        one.styleMask &= ~NSWindowStyleMaskFullSizeContentView;
+    }
     document.oneWindowShown = NO;
     [split removeFromSuperview]; [preview.contentView addSubview:split];
     [document annotationBarFollowWindowChange];
