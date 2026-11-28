@@ -39,6 +39,8 @@ MUTATIONS = {
     # stayed on the hidden Preview window.
     'drawer-opened-before-in': ('drawer', ' && myDrawer.state != NSDrawerClosedState) {', ' && NO) {'),
     'drawer-in-left-in': ('drawer', '                [drawer open];\n', ''),
+    # The second audit: the waiting outlived a toggle of the toolbar and opened the drawer at its next close.
+    'waiting-outlives-toolbar': ('drawer', 'usingBlock: ^(NSNotification *note) { stopWaiting(); }];', 'usingBlock: ^(NSNotification *note) { }];'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -80,8 +82,9 @@ static int failures;
 static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAIL", what.UTF8String); if (!ok) failures++; }
 
 // The drawer, as NSDrawer behaves (checked with the real one): opening and closing take a moment; a
-// new parent window given while it is not in waits until it is in, and opening it again before that
-// drops the new parent.
+// new parent window given while it is not in waits until it is in. Opening it again before that keeps
+// it on its old window, and the new one is taken at the next time it is in. Starting to open posts
+// NSDrawerWillOpenNotification, being in NSDrawerDidCloseNotification.
 @interface TestDrawer : NSObject
 @property NSInteger state;
 @property (weak) NSWindow *parentWindow;
@@ -100,7 +103,9 @@ static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAI
 - (void)later { [self performSelector:@selector(finish) withObject:nil afterDelay:.05]; }
 - (void)open {
     if (self.state == NSDrawerOpenState || self.state == NSDrawerOpeningState) return;
-    self.waitingParent = nil; self.state = NSDrawerOpeningState; [self later];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(finish) object:nil];
+    self.state = NSDrawerOpeningState; [self later];
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSDrawerWillOpenNotification object:self];
 }
 - (void)close {
     if (self.state == NSDrawerClosedState || self.state == NSDrawerClosingState) return;
@@ -191,6 +196,17 @@ int main(void) { @autoreleasepool {
         check([d->calls isEqual:@[@"doSeparateWindows"]] && !d->useFullSplitWindow,
               [NSString stringWithFormat:@"saved in separate windows, the setting one window: separate windows, the source window stays (%@)", d->calls]);
         check(d->myDrawer.state == NSDrawerOpenState && d->myDrawer.parentWindow == d.pdfKitWindow, @"the drawer that was out is out again in separate windows");
+    }
+    {   // The second audit: the toolbar opens the drawer while the restore waits for it to be in; closed
+        // afterwards, it stays in, and opened again it is on the window that is shown.
+        TSDocument *d = opened(NO);
+        [d->myDrawer open]; pump();
+        [d restoreWindowsWithCoder:state(@YES, NSDrawerOpenState)];
+        [d->myDrawer toggle:nil]; pump();
+        [d->myDrawer close]; pump();
+        check(d->myDrawer.state == NSDrawerClosedState, @"the toolbar opens the drawer while the restore waits: closed afterwards, it stays in");
+        [d->myDrawer open]; pump();
+        check(d->myDrawer.state == NSDrawerOpenState && d->myDrawer.parentWindow == d->fullSplitWindow, @"and opened again, it is on the window that is shown");
     }
     // The hidden setting PreviewDrawerOpen puts the drawer out as the Preview opens, before the restore.
     for (NSString *when in @[@"opening", @"out"]) for (NSNumber *one in @[@YES, @NO]) for (NSNumber *saved in @[@YES, @NO]) {

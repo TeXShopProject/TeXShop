@@ -877,10 +877,21 @@ withDarkColors = NO;
         [myDrawer close];
         if (! open)
             return;
+        // Waiting ends when the drawer is in, or when it starts to open before that (the toolbar).
+        NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
         __weak NSDrawer *drawer = myDrawer;
-        __block id observer = [[NSNotificationCenter defaultCenter] addObserverForName: NSDrawerDidCloseNotification object: myDrawer
-            queue: nil usingBlock: ^(NSNotification *note) {
-                [[NSNotificationCenter defaultCenter] removeObserver: observer];
+        __block id closed = nil, opening = nil;
+        void (^stopWaiting)(void) = ^{
+            [center removeObserver: closed];
+            [center removeObserver: opening];
+            closed = nil;
+            opening = nil;
+        };
+        opening = [center addObserverForName: NSDrawerWillOpenNotification object: myDrawer queue: nil
+            usingBlock: ^(NSNotification *note) { stopWaiting(); }];
+        closed = [center addObserverForName: NSDrawerDidCloseNotification object: myDrawer queue: nil
+            usingBlock: ^(NSNotification *note) {
+                stopWaiting();
                 [drawer open];
             }];
         return;
