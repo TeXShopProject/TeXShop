@@ -444,6 +444,33 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
     });
 }
 
+// AppKit gives the clip view the scroll view's insets divided by the magnification once more.
+// A scroll with two fingers on a trackpad is placed by AppKit's concurrent scrolling, which
+// stops at the clip view's own top inset and does not ask constrainBoundsRect:. Above unit
+// scale it pulled the top of the document back to the middle of the toolbar band, and the
+// glass showed the light gutter above the first page again (#80). The clip view gets the
+// scroll view's top inset, the stop that TSPreviewConstrainBounds allows. At unit scale and
+// below AppKit's stop is the right one, and AppKit sets the insets again. Switching its
+// adjustment back on does not recompute them, so they are first given AppKit's values.
+static void TSPreviewMatchClipTopInset(NSScrollView *scroll, BOOL underToolbar)
+{
+    NSClipView *clip = scroll.contentView;
+    CGFloat magnification = TSMag(scroll);
+    NSEdgeInsets outer = scroll.contentInsets;
+    NSEdgeInsets wanted = NSEdgeInsetsMake(outer.top / magnification, outer.left / magnification,
+                                           outer.bottom / magnification, outer.right / magnification);
+    if (underToolbar && magnification > 1) {
+        wanted.top = outer.top;
+        if (clip.automaticallyAdjustsContentInsets)
+            clip.automaticallyAdjustsContentInsets = NO;
+        if (!NSEdgeInsetsEqual(clip.contentInsets, wanted))
+            clip.contentInsets = wanted;
+    } else if (!clip.automaticallyAdjustsContentInsets) {
+        clip.contentInsets = wanted;
+        clip.automaticallyAdjustsContentInsets = YES;
+    }
+}
+
 // The part of the toolbar band that lies over this scroll view, in screen points.
 - (CGFloat)bandOverScroll:(NSScrollView *)scroll
 {
@@ -489,6 +516,7 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
             view.autoScales = YES;
         }
     }
+    TSPreviewMatchClipTopInset(scroll, underToolbar);
     [self placeBandGroundInScroll:scroll band:underToolbar ? band : 0];
     TSPreviewToolbarShield *shield = objc_getAssociatedObject(scroll, TSPreviewToolbarShieldKey);
     if (!underToolbar || band < 1) {
@@ -727,9 +755,21 @@ void TSPreviewViewDidLayout(PDFView *view)
     }
 }
 
+// Where PDFKit puts a place it goes to, in points below the top edge of the clip view: the
+// clip view's own top inset, magnified. Before #80 the clip view had AppKit's inset, the
+// scroll view's divided by the magnification once more, and above unit scale this was the
+// scroll view's inset taken as screen points. Since #80 it is the band (see
+// TSPreviewMatchClipTopInset).
+static CGFloat TSPDFKitTopInsetScreen(NSScrollView *scroll)
+{
+    return fmax(0, scroll.contentView.contentInsets.top * TSMag(scroll));
+}
+
 // Above unit scale the top inset of a preview under the toolbar is the band divided by the
 // magnification (see TSMag), and PDFKit puts the place it goes to at that inset taken as
-// screen points: a link target or an outline entry lay under the toolbar (#78). The band is
+// screen points: a link target or an outline entry lay under the toolbar (#78). Since the clip
+// view has the scroll view's top inset (#80), PDFKit puts it right below the band, and this
+// only moves a place that PDFKit put higher (TSPDFKitTopInsetScreen). The band is
 // taken from the window's safe area and the place of the view in the window, not from the
 // inset, so the part of a split window or of the window that shows the source and the
 // Preview gets its own share of the band. A place that PDFKit put some way below its inset,
@@ -747,7 +787,7 @@ void TSPreviewRevealBelowToolbar(PDFView *view, PDFPage *page, NSPoint point)
     CGFloat distance = TSTextBelowTop(view, scroll, (TSPreviewText){YES, page, point});
     if (!isfinite(distance) || distance >= below - 0.5)
         return;
-    CGFloat inset = fmax(0, scroll.contentInsets.top);
+    CGFloat inset = TSPDFKitTopInsetScreen(scroll);
     TSMoveTextUp(scroll, -fmax(below - inset, below - distance));
 }
 
@@ -765,7 +805,7 @@ void TSPreviewPutAtTop(PDFView *view, PDFPage *page, NSPoint point)
 
 // Back and Forward go to the current destination noted before a move, the point at the top
 // edge of the clip view, under the band. PDFKit puts it at its top inset, so the view came
-// back lower by the inset taken as screen points, at every magnification (#78). Where the top
+// back lower by that inset (TSPDFKitTopInsetScreen), at every magnification (#78). Where the top
 // edge lay above a page, the noted point is the top of that page instead, which was in view
 // below the band: it goes right below the band again, or to the top of the document above the
 // first page.
@@ -774,7 +814,7 @@ void TSPreviewHistoryPlaceToTop(PDFView *view)
     NSScrollView *scroll = TSScroll(view);
     if (!scroll || TSToolbarBand(view) <= 0 || NSIsEmptyRect(scroll.contentView.bounds))
         return;
-    CGFloat inset = scroll.contentInsets.top;
+    CGFloat inset = TSPDFKitTopInsetScreen(scroll);
     if (inset <= 0.5)
         return;
     TSPreviewText noted = TSTextAt(view, scroll, inset);
