@@ -750,6 +750,12 @@ withDarkColors = NO;
         
         
         
+    // The source and the Preview come back in one window, or in separate windows, as they were
+    // when TeXShop quit (#71). Settings › General decides only for documents without a saved state.
+    // This comes before the drawer: moving between the windows closes it.
+    if ([coder containsValueForKey:@"ForFullSplitWindow"])
+        [self restoreUseOfFullSplitWindow: [coder decodeBoolForKey:@"ForFullSplitWindow"]];
+
     if (atLeastSierra)
     {
         tabPreference = [SUD integerForKey:OpenAsTabsKey];
@@ -767,7 +773,7 @@ withDarkColors = NO;
     if ([coder containsValueForKey:@"ForFullSplitWindow"]) {
         
         fromFullSplitWindow = [coder decodeBoolForKey:@"ForFullSplitWindow"];
-        
+
         if (! fromFullSplitWindow) {
             
             if ([coder containsValueForKey:@"TeXShopPDFWindow"]) {
@@ -841,6 +847,25 @@ withDarkColors = NO;
             if (fullSplitWindow.tabbingMode == NSWindowTabbingModePreferred)
                 [fullSplitWindow mergeAllWindows: fullSplitWindow];
         }
+    }
+}
+
+- (void)restoreUseOfFullSplitWindow:(BOOL)oneWindow
+{
+    if (oneWindow == useFullSplitWindow || skipTextWindow || _externalEditor || ! PDFfromKit)
+        return;
+    if (oneWindow) {
+        // Under the same conditions as the setting for new documents.
+        if (self.useTabs || self.useTabsWithFiles)
+            return;
+        [self doMove: self];
+        if (useFullSplitWindow)
+            [self performSelector: @selector(hideTextWindow) withObject: self afterDelay: .1];
+    } else {
+        // The setting moved the document into one window when it opened; the source window must not
+        // be hidden afterwards.
+        [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(hideTextWindow) object: self];
+        [self doSeparateWindows: self];
     }
 }
 
