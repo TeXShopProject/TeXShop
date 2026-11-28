@@ -223,6 +223,11 @@ BOOL    annotationsFound;
         theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeSquare withProperties: nil];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
+        {
+            [self selectAnnotation: theAnnotation];
+            [self reflectFont];
+        }
     if ([self.myDocument useFullSplitWindow])
         [ [self.myDocument fullSplitWindow] makeKeyAndOrderFront:self];
     else
@@ -269,6 +274,11 @@ BOOL    annotationsFound;
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
+        {
+            [self selectAnnotation: theAnnotation];
+            [self reflectFont];
+        }
     if ([self.myDocument useFullSplitWindow])
         [ [self.myDocument fullSplitWindow] makeKeyAndOrderFront:self];
     else
@@ -313,6 +323,11 @@ BOOL    annotationsFound;
          theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeCircle withProperties: nil];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
+        {
+            [self selectAnnotation: theAnnotation];
+            [self reflectFont];
+        }
     if ([self.myDocument useFullSplitWindow])
         [ [self.myDocument fullSplitWindow] makeKeyAndOrderFront:self];
     else
@@ -358,6 +373,11 @@ BOOL    annotationsFound;
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
+        {
+            [self selectAnnotation: theAnnotation];
+            [self reflectFont];
+        }
     if ([self.myDocument useFullSplitWindow])
         [ [self.myDocument fullSplitWindow] makeKeyAndOrderFront:self];
     else
@@ -409,6 +429,11 @@ BOOL    annotationsFound;
         [theAnnotation setEndPoint: NSMakePoint(theBounds.size.width, theBounds.size.height)];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
+        {
+            [self selectAnnotation: theAnnotation];
+            [self reflectFont];
+        }
     if ([self.myDocument useFullSplitWindow])
         [ [self.myDocument fullSplitWindow] makeKeyAndOrderFront:self];
     else
@@ -478,6 +503,11 @@ BOOL    annotationsFound;
         [theAnnotation setFontColor: [NSColor redColor]];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
+        {
+            [self selectAnnotation: theAnnotation];
+            [self reflectFont];
+        }
 
 
     if ([self.myDocument useFullSplitWindow])
@@ -543,6 +573,11 @@ BOOL    annotationsFound;
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
+        {
+            [self selectAnnotation: theAnnotation];
+            [self reflectFont];
+        }
 
     if ([self.myDocument useFullSplitWindow])
         [ [self.myDocument fullSplitWindow] makeKeyAndOrderFront:self];
@@ -623,6 +658,11 @@ BOOL    annotationsFound;
         [self delete: theAnnotation.popup];
         
         [thePage  addAnnotation: theAnnotation];
+        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
+        {
+            [self selectAnnotation: theAnnotation];
+            [self reflectFont];
+        }
         [thePage removeAnnotation: theAnnotation.popup];
     if ([self.myDocument useFullSplitWindow])
         [ [self.myDocument fullSplitWindow] makeKeyAndOrderFront:self];

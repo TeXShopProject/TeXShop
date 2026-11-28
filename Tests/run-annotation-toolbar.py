@@ -6,7 +6,7 @@ category (with stand-ins for TSDocument, MyPDFKitView and TSPreviewWindow) and c
 - the bar in every language: both layouts, their widths (the narrow one at most 480 points, or 560 with the glass pieces of macOS 26),
   labels that fit, names for VoiceOver, the order of the » menu;
 - edit mode: one way in and out for the document, both parts of the Preview, annotationsExist,
-  the annotation menu, the bar shown while in edit mode;
+  the annotation menu, the bar shown while in edit mode, More and Remove Image Streams only in edit mode;
 - the part the tools act on, the Preview menu item, moving between the Preview window and the
   window that shows both, closing a window;
 - the text popover: what commits and what discards (spec §3.6.3), the binding to the annotation;
@@ -43,6 +43,12 @@ MUTATIONS = {
     'one-glass': ('TSAnnotationBar.m',
         '        for (NSArray<NSView *> *group in toolGroups)\n            [views addObject:TSAnnotationGroup(group, 2)];\n',
         '        NSMutableArray *all = [NSMutableArray array];\n        for (NSArray<NSView *> *group in toolGroups)\n            [all addObjectsFromArray:group];\n        [views addObject:TSAnnotationGroup(all, 2)];\n'),
+    'more-always-on': ('TSAnnotationBar.m', '    _moreButton.enabled = edit;\n', ''),
+    'streams-in-run-mode': ('TSAnnotationBar.m',
+        '    if (item.action == @selector(removeStreams:))\n        return _host.annotationEditMode;\n', ''),
+    'streams-sent-in-run-mode': ('TSAnnotationBar.m',
+        '- (void)removeStreams:(id)sender\n{\n    if (!_host.annotationEditMode)\n        return;\n', '- (void)removeStreams:(id)sender\n{\n'),
+    'no-update-after-tool': ('TSAnnotationBar.m', '    // The new annotation is selected: Edit Text follows at once.\n    [self updateControls];\n', ''),
     'close-discards-first': None,
 }
 
@@ -120,6 +126,7 @@ stub_view = r'''#import <Cocoa/Cocoa.h>
 @property BOOL editModeValue;
 @property NSInteger applied;
 @property (strong) PDFAnnotation *selected;
+@property (strong) PDFAnnotation *selectOnCommand;   // what a tool selects, as the production tools select what they make
 @property (strong) NSMutableArray<NSString *> *commands;
 - (void)applyAnnotationEditMode:(BOOL)edit;
 - (PDFAnnotation *)selectedAnnotationForEditing;
@@ -167,7 +174,7 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 - (instancetype)initWithFrame:(NSRect)frame { if ((self = [super initWithFrame:frame])) _commands = [NSMutableArray array]; return self; }
 - (void)applyAnnotationEditMode:(BOOL)edit { self.applied++; self.editModeValue = edit; }
 - (PDFAnnotation *)selectedAnnotationForEditing { return self.selected; }
-- (void)record:(SEL)s { [self.commands addObject:NSStringFromSelector(s)]; }
+- (void)record:(SEL)s { [self.commands addObject:NSStringFromSelector(s)]; if (self.selectOnCommand) self.selected = self.selectOnCommand; }
 - (void)strikeoutAnnotation:(id)s { [self record:_cmd]; }   - (void)highlightAnnotation:(id)s { [self record:_cmd]; }
 - (void)underlineAnnotation:(id)s { [self record:_cmd]; }   - (void)squareAnnotation:(id)s { [self record:_cmd]; }
 - (void)bsquareAnnotation:(id)s { [self record:_cmd]; }     - (void)circleAnnotation:(id)s { [self record:_cmd]; }
@@ -363,6 +370,18 @@ static void TestEditModeAndTargets(void) {
     Check(bar.attachedWindow == preview && bar.editModeButton.state == NSControlStateValueOff, @"the bar stays, showing run mode");
     for (NSButton *tool in bar.toolButtons) Check(!tool.enabled, @"tools are off in run mode");
     Check(!bar.textButton.enabled && !bar.colorButton.enabled, @"color, font and text are off in run mode");
+    Check(!bar.moreButton.enabled, @"More is off in run mode");
+    {
+        // Remove Image Streams, from the » menu or sent directly, does nothing in run mode.
+        NSMenu *menu = bar.overflowButton.menu;
+        [(id<NSMenuDelegate>)bar menuNeedsUpdate:menu];
+        NSMenuItem *streams = nil;
+        for (NSMenuItem *it in menu.itemArray) if (it.action == @selector(removeStreams:)) streams = it;
+        Check(streams && ![(id<NSMenuItemValidation>)bar validateMenuItem:streams], @"Remove Image Streams in the » menu is off in run mode");
+        NSUInteger sent = first.commands.count + second.commands.count;
+        [NSApp sendAction:@selector(removeStreams:) to:bar from:nil];
+        Check(first.commands.count + second.commands.count == sent, @"Remove Image Streams does nothing in run mode");
+    }
 
     // The part the tools act on.
     preview.activeView = nil; Check([document annotationTargetView] == first, @"no active part: the first part");
@@ -379,12 +398,26 @@ static void TestEditModeAndTargets(void) {
 
     // Text button: only for a selected text annotation.
     [bar updateControls]; Check(!bar.textButton.enabled, @"no selection: no text editing");
+    Check(bar.moreButton.enabled, @"More is on in edit mode");
+    {
+        NSMenu *menu = bar.overflowButton.menu;
+        [(id<NSMenuDelegate>)bar menuNeedsUpdate:menu];
+        NSMenuItem *streams = nil;
+        for (NSMenuItem *it in menu.itemArray) if (it.action == @selector(removeStreams:)) streams = it;
+        Check(streams && [(id<NSMenuItemValidation>)bar validateMenuItem:streams], @"Remove Image Streams in the » menu is on in edit mode");
+        [NSApp sendAction:@selector(removeStreams:) to:bar from:nil];
+        Check([second.commands.lastObject isEqual:@"removeStreams:"], @"Remove Image Streams reaches the active part in edit mode");
+    }
     PDFPage *page = [second.document pageAtIndex:0];
     PDFAnnotation *square = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(10, 10, 50, 50) forType:PDFAnnotationSubtypeSquare withProperties:nil];
     [page addAnnotation:square];
     second.selected = square; [bar updateControls]; Check(!bar.textButton.enabled, @"a square is not text");
     PDFAnnotation *text = AddText(page, @"Hello");
     second.selected = text; [bar updateControls]; Check(bar.textButton.enabled, @"a text annotation can be edited");
+    // The Text tool selects what it makes: Edit Text is on right after the click, before any other event.
+    second.selected = nil; [bar updateControls]; Check(!bar.textButton.enabled, @"no selection again");
+    second.selectOnCommand = text; [bar.toolButtons[8] performClick:nil]; second.selectOnCommand = nil;
+    Check(bar.textButton.enabled, @"Edit Text is on right after the Text tool");
 
     // Menu item.
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"x" action:@selector(displayChoicesPanel:) keyEquivalent:@""];

@@ -640,6 +640,7 @@ static BOOL TSIsSharedPanel(NSWindow *window)
         button.enabled = edit;
     _colorButton.enabled = edit;
     _fontButton.enabled = edit;
+    _moreButton.enabled = edit;
     _textButton.enabled = edit && (_textPopover.shown || [self selectedTextAnnotation] != nil);
     _saveAllCheckBox.state = host.annotationSaveAllPages ? NSControlStateValueOn : NSControlStateValueOff;
 }
@@ -656,6 +657,8 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     if (!_host.annotationEditMode || index >= TSAnnotationToolCount())
         return;
     [_host performAnnotationCommand:TSAnnotationToolAtIndex(index).action];
+    // The new annotation is selected: Edit Text follows at once.
+    [self updateControls];
 }
 
 - (void)showColors:(id)sender
@@ -695,6 +698,8 @@ static BOOL TSIsSharedPanel(NSWindow *window)
 
 - (void)removeStreams:(id)sender
 {
+    if (!_host.annotationEditMode)
+        return;
     [_host performAnnotationCommand:@selector(removeStreams:)];
 }
 
@@ -744,6 +749,8 @@ static BOOL TSIsSharedPanel(NSWindow *window)
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
+    if (item.action == @selector(removeStreams:))
+        return _host.annotationEditMode;
     return item.action != NULL;
 }
 
