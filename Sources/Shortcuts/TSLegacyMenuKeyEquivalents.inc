@@ -37,6 +37,9 @@ static BOOL TSLegacySkipsFindAndReplace(void)
 static NSString *const TSLegacyStatusBarItem = @"TSShortcut.toggleStatusBar:.0";
 static NSString *const TSLegacyIndexColorItem = @"TSShortcut.toggleIndexColor:.0";
 static NSString *const TSLegacySwapItem = @"TSShortcut.exchangePaste:.0";
+// Preview › Rotate Page Clockwise and Counterclockwise are new in 6.00 too, above the former rotation items (#81).
+static NSString *const TSLegacyRotatePageItem = @"TSShortcut.rotatePageClockwise:.0";
+static NSString *const TSLegacyRotatePageBackItem = @"TSShortcut.rotatePageCounterclockwise:.0";
 static BOOL TSLegacyIsAddedSubmenu(NSMenuItem *item)
 {
     for (NSMenuItem *child in item.submenu.itemArray)
@@ -135,6 +138,7 @@ static NSArray<NSMenuItem *> *TSLegacyItems(NSMenu *menu)
     [items filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSMenuItem *item, NSDictionary *bindings) {
         return ![item.identifier isEqualToString:TSLegacyStatusBarItem] && ![item.identifier isEqualToString:TSLegacyIndexColorItem] &&
                ![item.identifier isEqualToString:TSLegacySwapItem] &&
+               ![item.identifier isEqualToString:TSLegacyRotatePageItem] && ![item.identifier isEqualToString:TSLegacyRotatePageBackItem] &&
                !TSLegacyIsAddedSubmenu(item);
     }]];
     TSLegacyKeepRemovedFullscreen(items);

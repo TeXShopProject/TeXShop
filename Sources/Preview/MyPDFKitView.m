@@ -792,6 +792,10 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
             page.rotation = page.rotation + turn;
         }
     }
+    // The other part already shows the new PDF; it lays the turned pages out too. The caller
+    // lays out this part.
+    MyPDFKitView *second = (MyPDFKitView *)((TSPreviewWindow *)self.myPDFWindow).myPDFKitView2;
+    if (second && second != self && second.document == document) [second layoutDocumentView];
 }
 
 // Sets the turns, turning each page by what changes for it.

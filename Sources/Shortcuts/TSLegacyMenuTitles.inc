@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Written by Scripts/update-legacy-menu-titles.py from the MainMenu of every language in v.5.59 and v.6.00-rc.2.
+// Written by Scripts/update-legacy-menu-titles.py from the MainMenu of every language in v.5.59 and v.6.00-rc.2 and v.6.00-rc.5.
 // Do not edit; run the script after a menu title changes.
 // Each entry: a former title (as TSLegacyComparableTitle compares it), then the items it named.
 // Item titles name the item with that identifier; menu titles name the menu that holds an item with that identifier.
@@ -185,6 +185,10 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"GNU Public License", @"TSShortcut.displayGPLLicense:.0"],
         @[@"Ga naar fout…", @"TSShortcut.doError:.0"],
         @[@"Gebruik selectie voor zoekactie", @"TSShortcut.performFindPanelAction:.7"],
+        @[@"Girar a la derecha", @"TSShortcut.rotateClockwise:.0"],
+        @[@"Girar a la izquierda", @"TSShortcut.rotateCounterclockwise:.0"],
+        @[@"Girar à Direita", @"TSShortcut.rotateClockwise:.0"],
+        @[@"Girar à Esquerda", @"TSShortcut.rotateCounterclockwise:.0"],
         @[@"Großschreibung", @"TSShortcut.uppercaseWord:.0"],
         @[@"Guardar posición de ventana HTML", @"TSShortcut.saveHTMLPosition:.0"],
         @[@"Guardar posición para portátil", @"TSShortcut.savePortableSourcePosition:.0", @"TSShortcut.savePortablePreviewPosition:.0"],
@@ -397,6 +401,8 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Rimuovi Commento", @"TSShortcut.doCommentOrIndent:.2"],
         @[@"Ripristina", @"TSShortcut.redo:.0"],
         @[@"Ripristina versione registrata", @"TSShortcut.revertDocumentToSaved:.0"],
+        @[@"Rodar para a direita", @"TSShortcut.rotateClockwise:.0"],
+        @[@"Rodar para a esquerda", @"TSShortcut.rotateCounterclockwise:.0"],
         @[@"Rodar para dir.", @"TSShortcut.rotateCounterclockwise:.0"],
         @[@"Rodar para esq.", @"TSShortcut.rotateClockwise:.0"],
         @[@"Rotar en sentido antihorario", @"TSShortcut.rotateCounterclockwise:.0"],
@@ -405,12 +411,18 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Rotate Counterclockwise", @"TSShortcut.rotateCounterclockwise:.0"],
         @[@"Rotation vers la droite", @"TSShortcut.rotateClockwise:.0"],
         @[@"Rotation vers la gauche", @"TSShortcut.rotateCounterclockwise:.0"],
+        @[@"Rotation à droite", @"TSShortcut.rotateClockwise:.0"],
+        @[@"Rotation à gauche", @"TSShortcut.rotateCounterclockwise:.0"],
         @[@"Roteer met klok mee", @"TSShortcut.rotateClockwise:.0"],
         @[@"Roteer tegen klok in", @"TSShortcut.rotateCounterclockwise:.0"],
         @[@"Rotește în Sens Antiorar", @"TSShortcut.rotateCounterclockwise:.0"],
         @[@"Rotește în Sensul Orar", @"TSShortcut.rotateClockwise:.0"],
+        @[@"Rotiți spre dreapta", @"TSShortcut.rotateClockwise:.0"],
+        @[@"Rotiți spre stânga", @"TSShortcut.rotateCounterclockwise:.0"],
         @[@"Ruota in Senso Antiorario", @"TSShortcut.rotateCounterclockwise:.0"],
         @[@"Ruota in Senso Orario", @"TSShortcut.rotateClockwise:.0"],
+        @[@"Ruota in senso antiorario", @"TSShortcut.rotateCounterclockwise:.0"],
+        @[@"Ruota in senso orario", @"TSShortcut.rotateClockwise:.0"],
         @[@"Réduire/Agrandir", @"TSShortcut.performZoom:.0"],
         @[@"Sair do TeXShop", @"TSShortcut.terminate:.0"],
         @[@"Salva Posizione Anteprima", @"TSShortcut.savePreviewPosition:.0"],

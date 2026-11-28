@@ -69,6 +69,13 @@ with tempfile.TemporaryDirectory(prefix='texshop-legacy-menu-') as td:
     edits[language]['helpactions']=[(i.find('connections/action').get('selector') if i.find('connections/action') is not None else '') for i in help[0].find('items')]
   assert all(len(former.get(s,[]))>=1 for s in ('displayShortCourse:','displayTables:','displayTeXShopConfusion:')),(language,former)
   edits[language]['helpformer']=former
+ # The Preview menu of 6.00 RC5, as the actions at its positions: Rotate Page Clockwise and Counterclockwise, added
+ # above the former rotation items, are skipped, so that a saved position reaches what it named (#81).
+ for language in edits:
+  root=ET0.fromstring(subprocess.check_output(['git','show',f'v.6.00-rc.5:Resources/Interfaces/{language}.lproj/MainMenu.nib/designable.nib'],cwd=r))
+  preview=[m for m in root.iter('menu') if m.find("items/menuItem/connections/action[@selector='rotateClockwise:']") is not None]
+  assert len(preview)==1,language
+  edits[language]['previewactions']=[(i.find('connections/action').get('selector') if i.find('connections/action') is not None else '') for i in preview[0].find('items')]
  # Older Documents of TetsuTeXShop 6.00b9.1 (6b0e2342 in TeXShop): its name, and each document's name and position in it.
  for language in edits:
   root=ET0.fromstring(subprocess.check_output(['git','show',f'6b0e2342:Resources/Interfaces/{language}.lproj/MainMenu.nib/designable.nib'],cwd=r))

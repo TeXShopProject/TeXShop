@@ -73,6 +73,7 @@ MUTATIONS = {
     'rotate-closes-every-popup': ('view', 'TSLinkPreviewTouchesPages(part->pinnedLinkPreview, [part pinnedLinkPreviewPlacePage], turned)', 'YES'),
     'rotate-keeps-popup-on-turned-page': ('view', 'TSLinkPreviewTouchesPages(part->pinnedLinkPreview, [part pinnedLinkPreviewPlacePage], turned)', 'NO'),
     'rotate-all-drops-single': ('view', '    [owner setRotation:all pages:pageTurns];\n', '    [owner setRotation:all pages:onlyCurrent ? pageTurns : @{}];\n'),
+    'typeset-other-part-not-laid-out': ('view', '    if (second && second != self && second.document == document) [second layoutDocumentView];\n}\n', '}\n'),
     'typeset-not-turned': ('view', '        NSInteger turn = [self userRotationOfPageAtIndex:i];\n        if (turn) {', '        NSInteger turn = [self userRotationOfPageAtIndex:i];\n        if (NO) {'),
     'unsplit-popup-after-rotation': ('view', '    [owner closeOtherViewPinnedLinkPreviewOnPages:turned];\n', ''),
     'unsplit-content-width-at-other-scale': ('view', '        else {\n            // Also Fit to Content Width', '        else if (otherViewResizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH)\n            [self setAutoScales:NO];\n        else {\n            // Also Fit to Content Width'),
@@ -1359,7 +1360,15 @@ int main(int argc, char **argv) { @autoreleasepool {
         // A typeset brings a new PDF: it is turned as the pages were, once.
         PDFDocument *typeset = [[PDFDocument alloc] initWithURL:doc.documentURL];
         a.document = typeset; b.document = typeset;
-        [a turnPagesOfNewDocument]; settle(p.window);
+        settle(p.window);
+        [a turnPagesOfNewDocument];
+        // The other part lays the turned pages out as well, at once: laying it out again moves nothing.
+        PDFPage *turnedPage = [typeset pageAtIndex:single];
+        NSRect inOther = [b convertRect:[turnedPage boundsForBox:b.displayBox] fromPage:turnedPage];
+        [b layoutDocumentView];
+        check(sameRect(inOther, [b convertRect:[turnedPage boundsForBox:b.displayBox] fromPage:turnedPage]),
+              describe(name, @"after a typeset the other part shows the turned pages laid out"));
+        settle(p.window);
         check([turns(typeset) isEqualToString:expect(@{@(single): @90}, 270)], describe(name, @"the new PDF of a typeset is turned as before"));
 
         // A pinned popup on a page that turns closes; one on another page stays where it is on its page.
