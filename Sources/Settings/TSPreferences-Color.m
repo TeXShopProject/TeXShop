@@ -1168,13 +1168,14 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
         if ([self.editingThemeTitle isEqualToString:oldTitle]) [self loadEditingTheme];
         inUse = [self.lightThemeTitle isEqualToString:oldTitle] || [self.darkThemeTitle isEqualToString:oldTitle];
     }
-    if (inUse) [self applyEffectsForPreferenceKeys:[NSSet setWithArray:@[DefaultLiteThemeKey, DefaultDarkThemeKey]]];
-    // Windows given this theme in Source › Theme follow it under its new name, or go back to the themes above.
+    // Windows given this theme in Source › Theme follow it under its new name, or go back to the themes above. They hear
+    // it first: the recoloring below reads their theme again, which under its old name is gone.
     if (changedTitle != nil) {
         NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject:oldTitle forKey:TSThemeOldTitleKey];
         if (newTitle != nil) info[TSThemeNewTitleKey] = newTitle;
         [NSNotificationCenter.defaultCenter postNotificationName:TSThemeTitleChangedNotification object:self userInfo:info];
     }
+    if (inUse) [self applyEffectsForPreferenceKeys:[NSSet setWithArray:@[DefaultLiteThemeKey, DefaultDarkThemeKey]]];
 }
 
 - (void)themeListShowError:(NSString *)message { [self showPreferenceNotice:message]; }

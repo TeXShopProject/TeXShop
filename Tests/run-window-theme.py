@@ -33,6 +33,8 @@ MUTATIONS = {
     'rename-ignored': ('window', '    [self setWindowTheme: [new isKindOfClass: NSString.class] ? new : nil];\n', ''),
     'any-window': ('window', '    return window != nil && (window == textWindow || window == fullSplitWindow);\n', '    return YES;\n'),
     'reload-no-experiment': ('window', '    [self updateExperimentThemeColors];\n    return self.windowThemeColors;\n', '    return self.windowThemeColors;\n'),
+    'no-activation-reread': ('window', '    NSDictionary *colors = TSWindowThemeColors(self.windowThemeTitle);\n    if (colors == self.windowThemeColors', '    NSDictionary *colors = self.windowThemeColors;\n    if (colors == self.windowThemeColors'),
+    'fill-always': ('theme', '    if ([listed isEqualToArray:titles])\n        return;\n', ''),
     'fill-keeps-old': ('theme', '    for (NSInteger i = last - 1; i > first; i--)\n        [menu removeItemAtIndex:i];\n', ''),
     'no-menu-delegate': ('theme', '    standard.menu.delegate = TSWindowThemeMenuDelegate();\n', ''),
 }
@@ -93,6 +95,7 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 - (NSDictionary *)themeColorsForDark:(BOOL)dark;
 - (void)updateExperimentThemeColors;
 - (NSDictionary *)reloadWindowTheme;
+- (void)windowThemeAppDidBecomeActive:(NSNotification *)n;
 @end
 @implementation Document
 - (void)changeColorsUsingDictionary:(NSDictionary *)d { self.applied = d; self.applications++; }
@@ -168,8 +171,23 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check([doc.windowThemeTitle isEqual:@"Dracula"], @"another theme renamed leaves it alone");
     [doc themeTitleChanged:[NSNotification notificationWithName:TSThemeTitleChangedNotification object:nil userInfo:@{TSThemeOldTitleKey: @"Dracula", TSThemeNewTitleKey: @"Night"}]];
     Check([doc.windowThemeTitle isEqual:@"Night"] && [doc.applied[@"Title"] isEqual:@"Night"], @"a renamed theme is followed");
+    [doc changeColorsFromNotification:[NSNotification notificationWithName:@"SourceColorChangedNotification" object:nil]];
+    Check([doc.windowThemeTitle isEqual:@"Night"] && [doc.applied[@"Title"] isEqual:@"Night"], @"the recoloring that follows a rename keeps the new name");
     [doc themeTitleChanged:[NSNotification notificationWithName:TSThemeTitleChangedNotification object:nil userInfo:@{TSThemeOldTitleKey: @"Night"}]];
     Check(doc.windowThemeTitle == nil && doc.applied == liteColors, @"a deleted theme gives way to Settings");
+
+    // Back in TeXShop after the theme file was changed or deleted outside it (the Finder).
+    Write(dir, @"Outside", Theme(@"Outside"));
+    [doc chooseWindowTheme:Item(@"Outside")];
+    Write(dir, @"Outside", @{@"Title": @"Outside2"});
+    [doc windowThemeAppDidBecomeActive:nil];
+    Check([doc.applied[@"Title"] isEqual:@"Outside2"], @"a theme changed outside TeXShop is read again when TeXShop is active again");
+    NSInteger applied = doc.applications;
+    [doc windowThemeAppDidBecomeActive:nil];
+    Check(doc.applications == applied, @"an unchanged theme is not applied again");
+    [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Outside.plist"] error:NULL];
+    [doc windowThemeAppDidBecomeActive:nil];
+    Check(doc.windowThemeTitle == nil && doc.applied == liteColors, @"a theme deleted outside TeXShop gives way to Settings when TeXShop is active again");
 
     // The menu items.
     [doc chooseWindowTheme:Item(@"Solarized")];
@@ -206,6 +224,14 @@ int main(int argc, char **argv) { @autoreleasepool {
     [themeMenu.delegate menuNeedsUpdate:themeMenu];
     NSMutableArray *without = [expected mutableCopy]; [without removeObject:@"Night"];
     Check([Titles(themeMenu) isEqual:without], [NSString stringWithFormat:@"filled anew each time: %@", Titles(themeMenu)]);
+    // The same themes: the menu is not changed, so the main menu is not looked at again.
+    __block NSInteger changes = 0;
+    id adds = [NSNotificationCenter.defaultCenter addObserverForName:NSMenuDidAddItemNotification object:themeMenu queue:nil usingBlock:^(NSNotification *n) { changes++; }];
+    id removes = [NSNotificationCenter.defaultCenter addObserverForName:NSMenuDidRemoveItemNotification object:themeMenu queue:nil usingBlock:^(NSNotification *n) { changes++; }];
+    NSMenuItem *kept = [themeMenu itemAtIndex:3];
+    [themeMenu.delegate menuNeedsUpdate:themeMenu];
+    Check(changes == 0 && [themeMenu itemAtIndex:3] == kept, @"opening the menu again with the same themes changes nothing");
+    [NSNotificationCenter.defaultCenter removeObserver:adds]; [NSNotificationCenter.defaultCenter removeObserver:removes];
     NSApp.mainMenu = mainMenu;
     NSMenuToolbarItem *toolbarItem = TSWindowThemeToolbarItem();
     Check([toolbarItem.itemIdentifier isEqual:TSWindowThemeToolbarID] && toolbarItem.image != nil && toolbarItem.label.length, @"the toolbar item");

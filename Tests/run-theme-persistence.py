@@ -26,6 +26,7 @@ mutations={
  'delete-fallback':('newTitle ?: @"DarkTheme"','newTitle'),
  'rename-editing':('if ([self.editingThemeTitle isEqualToString:oldTitle] && newTitle != nil) self.editingThemeTitle = newTitle;',';'),
  'no-title-notice':('        [NSNotificationCenter.defaultCenter postNotificationName:TSThemeTitleChangedNotification object:self userInfo:info];\n',''),
+ 'notice-after-recolor':('    if (changedTitle != nil) {\n        NSMutableDictionary *info','    if (inUse) [self applyEffectsForPreferenceKeys:[NSSet setWithArray:@[DefaultLiteThemeKey, DefaultDarkThemeKey]]];\n    inUse = NO;\n    if (changedTitle != nil) {\n        NSMutableDictionary *info'),
  'restore-reload':('if ([self.editingThemeTitle isEqualToString:oldTitle]) [self loadEditingTheme];',';'),
 }
 # Mutations of the theme file store: the whole edited dictionary written over the file, and the file read outside the
@@ -362,12 +363,13 @@ int main(int argc,char **argv){@autoreleasepool{
  // own themes when theirs is deleted; restored colors are shown again.
  [SUD setObject:@"Light" forKey:DefaultLiteThemeKey];[SUD setObject:@"Dark" forKey:DefaultDarkThemeKey];
  // Windows given a theme in Source > Theme (Issue #84) hear of each change.
- NSMutableArray<NSDictionary *> *notices=[NSMutableArray array];
- id noticeObserver=[NSNotificationCenter.defaultCenter addObserverForName:TSThemeTitleChangedNotification object:nil queue:nil usingBlock:^(NSNotification *n){[notices addObject:n.userInfo ?: @{}];}];
+ NSMutableArray<NSDictionary *> *notices=[NSMutableArray array];NSMutableArray<NSNumber *> *noticeReloads=[NSMutableArray array];
+ id noticeObserver=[NSNotificationCenter.defaultCenter addObserverForName:TSThemeTitleChangedNotification object:nil queue:nil usingBlock:^(NSNotification *n){[notices addObject:n.userInfo ?: @{}];[noticeReloads addObject:@(reloads)];}];
  [p themeListDidChooseTitle:@"Light"];
  check([p.store renameTitle:@"Light" to:@"Bright" error:NULL],"rename the light theme");
  NSUInteger before=reloads;
  [p themeListDidChangeTitle:@"Light" to:@"Bright"];
+ check(noticeReloads.count==1 && noticeReloads[0].unsignedIntegerValue==before,"the windows hear of the rename before the documents are recolored, which reads their theme again");
  check([[SUD stringForKey:DefaultLiteThemeKey] isEqual:@"Bright"] && [p.editingThemeTitle isEqual:@"Bright"] && [p->LiteStyle.titleOfSelectedItem isEqual:@"Bright"] && ![p->LiteStyle.items containsObject:@"Light"] && reloads==before+1,"Light Mode follows its renamed theme and documents are recolored");
  [NSFileManager.defaultManager removeItemAtURL:[p.store URLForTitle:@"Dark"] error:NULL];
  [p themeListDidChangeTitle:@"Dark" to:nil];

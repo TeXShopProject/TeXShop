@@ -78,6 +78,17 @@
 }
 
 
+// Coming back to TeXShop: the theme file may have been changed or deleted meanwhile, as in the Finder.
+- (void) windowThemeAppDidBecomeActive: (NSNotification *)notification
+{
+    if (self.windowThemeTitle == nil)
+        return;
+    NSDictionary *colors = TSWindowThemeColors(self.windowThemeTitle);
+    if (colors == self.windowThemeColors || [colors isEqual: self.windowThemeColors])
+        return;
+    [self setWindowTheme: self.windowThemeTitle];
+}
+
 // Reads the document's own theme again (Settings may have changed its colors) and gives Experiment its colors, which
 // hears the same notification maybe before this document. A theme that has gone gives way to the themes of Settings.
 // The colors of the document's own theme, or nil.
