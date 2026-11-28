@@ -41,6 +41,10 @@ MUTATIONS = {
     # A side menu that no longer matches its contents page.
     'stale-menu': lambda files: files.__setitem__(
         ('en', 'pgs/basic_printing.htm'), re.sub(r'<li><a href="basic_license.htm">.*?</li>\n', '', files[('en', 'pgs/basic_printing.htm')])),
+    # A contents page that shows its list twice again, as a side menu and in its content area.
+    'menu-on-contents': lambda files: files.__setitem__(
+        ('fr', 'pgs/basic.htm'), files[('fr', 'pgs/basic.htm')].replace(
+            '<main id="content" class="wide">', re.search(r'<nav id="menu">.*?</nav>\n', files[('fr', 'pgs/basic_printing.htm')], re.S).group(0) + '<main id="content">', 1)),
     # A link to a page that is gone.
     'broken-link': lambda files: files.__setitem__(
         ('ko', 'pgs/basic.htm'), files[('ko', 'pgs/basic.htm')].replace('</ul>', '<li><a href="basic_missing.htm">x</a></li>\n</ul>', 1)),
@@ -91,7 +95,13 @@ def check(files, menus_current):
             for part in ('<header id="header">', '<main id="content"'):
                 if part not in text:
                     failures.append(f'{where}: no {part}')
-            if name[4:].split('_')[0].split('.')[0] in CHAPTERS and '<nav id="menu">' not in text:
+            stem = name[4:].split('.')[0]
+            if stem in CHAPTERS:
+                if '<nav id="menu">' in text:
+                    failures.append(f'{where}: a contents page repeats its list as a side menu')
+                if '<main id="content" class="wide">' not in text:
+                    failures.append(f'{where}: a contents page without the wide content area')
+            elif stem.split('_')[0] in CHAPTERS and '<nav id="menu">' not in text:
                 failures.append(f'{where}: no side menu')
         folder = Path(name).parent
         for target in re.findall(r'\b(?:href|src)="([^"]+)"', text) + re.findall(r'name="AppleIcon" content="TeXShopHelp/([^"]+)"', text):
