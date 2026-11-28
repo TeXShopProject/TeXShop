@@ -9,6 +9,10 @@ category (with stand-ins for TSDocument, MyPDFKitView and TSPreviewWindow) and c
   the annotation menu, the bar shown while in edit mode;
 - the part the tools act on, the Preview menu item, moving between the Preview window and the
   window that shows both, closing a window;
+- in the window that shows both, the bar over the Preview side only (#82): as wide as that side,
+  not in the title bar, its band in that side's safe area (and gone with the bar), the toolbar's
+  hit area and the area below it, the minimum size of the window kept, the side changed with
+  Switch Sides, and groups of tools moved into » where the side is narrow;
 - the text popover: what commits and what discards (spec §3.6.3), the binding to the annotation;
 - the color and font panels: closed by the bar only while they still serve its document (§3.7);
 - on macOS 26 and later, the controls on pieces of glass grouped as in the toolbar, over the soft
@@ -44,6 +48,20 @@ MUTATIONS = {
         '        for (NSArray<NSView *> *group in toolGroups)\n            [views addObject:TSAnnotationGroup(group, 2)];\n',
         '        NSMutableArray *all = [NSMutableArray array];\n        for (NSArray<NSView *> *group in toolGroups)\n            [all addObjectsFromArray:group];\n        [views addObject:TSAnnotationGroup(all, 2)];\n'),
     'close-discards-first': None,
+    'bar-spans-one-window': ('TSDocument-AnnotationBar.m',
+        '    return side.window == [self fullSplitWindow] ? side : nil;\n', '    return nil;\n'),
+    'no-pane-band': ('TSAnnotationBar.m', '    TSDocumentWindowSetPaneBand(pane, TSAnnotationBarHeight);\n', ''),
+    'band-stays': ('TSAnnotationBar.m', '        TSDocumentWindowSetPaneBand(pane, 0);\n', ''),
+    'narrow-pane-clips': ('TSAnnotationBar.m',
+        '    if (compact)\n        while (count > 0 && _widthsWithGroups[count].doubleValue > width)\n            count--;\n', ''),
+    'hidden-tools-not-in-menu': ('TSAnnotationBar.m',
+        '    for (NSUInteger i = _shownToolGroups; i < _toolGroupButtons.count; i++) {\n',
+        '    for (NSUInteger i = _toolGroupButtons.count; i < _toolGroupButtons.count; i++) {\n'),
+    'bar-clicks-reach-pages': ('TSDocumentWindowGlass.m',
+        '        if (NSPointInRect(local, pane.bounds) && !NSPointInRect(local, TSPaneRectBelowBand(pane)))\n            return YES;\n', ''),
+    'rect-under-bar': ('TSDocumentWindowGlass.m',
+        '    if (pane != nil)\n        rect = NSIntersectionRect(rect, [view convertRect:TSPaneRectBelowBand(pane) fromView:pane]);\n', ''),
+    'parts-not-placed': ('TSDocument-AnnotationBar.m', '    [self.pdfKitWindow placeSplitViewForToolbar];\n', ''),
 }
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -95,6 +113,8 @@ stub_document = r'''#import <Cocoa/Cocoa.h>
 @property (nonatomic) BOOL windowIsSplit;
 @property (nonatomic, strong) PDFView *activeView;
 @property (weak) NSSplitView *pdfKitSplitView;
+@property NSInteger placements;
+- (void)placeSplitViewForToolbar;
 @end
 @interface TSDocument : NSObject {
 @public
@@ -132,6 +152,7 @@ program = r'''
 #import "MyPDFKitView.h"
 #import "TSAnnotationBar.h"
 #import "TSAnnotationTextPopover.h"
+#import "TSDocumentWindowGlass.h"
 
 static int failures;
 static void Check(BOOL ok, NSString *name) { if (!ok) { printf("FAIL: %s\n", name.UTF8String); failures++; } }
@@ -157,6 +178,7 @@ static NSWindow *KeyWindow;
 static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 
 @implementation TSPreviewWindow
+- (void)placeSplitViewForToolbar { self.placements++; }
 @end
 @implementation TSDocument
 - (BOOL)useFullSplitWindow { return self.oneWindowShown; }
@@ -408,17 +430,88 @@ static void TestEditModeAndTargets(void) {
     [document displayChoicesPanel:item];
     Check(bar.attachedWindow == preview && !document.annotationEditMode, @"showing the bar does not enter edit mode");
 
-    // The window that shows both, and back.
+    // The window that shows both: the bar is over the Preview side only (#82), and back.
     NSWindow *one = MakeWindow(NSMakeRect(0, 0, 900, 600));
+    NSSize oneMin = one.contentMinSize;
+    NSSplitView *sides = [[NSSplitView alloc] initWithFrame:[one.contentView bounds]];
+    sides.vertical = YES;
+    sides.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    NSView *left = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 450, 600)];
+    NSView *right = [[NSView alloc] initWithFrame:NSMakeRect(451, 0, 449, 600)];
+    [sides addSubview:left]; [sides addSubview:right];
+    [one.contentView addSubview:sides];
+    [sides adjustSubviews];
     document.oneWindow = one;
     [document setAnnotationEditMode:YES];
+    [split removeFromSuperview];
+    split.frame = right.bounds; split.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [right addSubview:split];
+    NSInteger placed = preview.placements;
     document.oneWindowShown = YES; [document annotationBarFollowWindowChange];
-    Check(bar.attachedWindow == one && ![preview.titlebarAccessoryViewControllers containsObject:bar] && [one.titlebarAccessoryViewControllers containsObject:bar],
-          @"the bar moves to the window that shows both");
+    [one.contentView layoutSubtreeIfNeeded];
+    Check(bar.attachedWindow == one && bar.attachedPane == right && bar.view.superview == right,
+          @"the bar moves to the Preview side of the window that shows both");
+    Check(![one.titlebarAccessoryViewControllers containsObject:bar] && ![preview.titlebarAccessoryViewControllers containsObject:bar],
+          @"the bar is not in the title bar of the window that shows both: it does not span the source");
+    NSRect barFrame = [bar.view convertRect:bar.view.bounds toView:nil];
+    NSRect rightFrame = [right convertRect:right.bounds toView:nil];
+    Check(fabs(NSMinX(barFrame) - NSMinX(rightFrame)) < 0.5 && fabs(NSWidth(barFrame) - NSWidth(rightFrame)) < 0.5,
+          [NSString stringWithFormat:@"the bar is as wide as the Preview side (%.0f, side %.0f)", NSWidth(barFrame), NSWidth(rightFrame)]);
+    Check(fabs(NSMaxY(barFrame) - NSMaxY(one.contentLayoutRect)) < 0.5, @"the bar is right below the toolbar");
+    Check(right.additionalSafeAreaInsets.top == NSHeight(barFrame) && left.additionalSafeAreaInsets.top == 0
+          && TSDocumentWindowPaneBand(first) == NSHeight(barFrame) && TSDocumentWindowPaneBand(left) == 0,
+          @"the Preview side, not the source, counts the bar as a band under the toolbar");
+    Check(preview.placements > placed, @"the parts of the Preview are placed again for the band");
+    Check(NSEqualSizes(one.contentMinSize, oneMin), @"the window that shows both keeps its minimum size");
     Check(document.annotationEditMode && first.editModeValue, @"edit mode survives the move");
     Check(preview.minSize.width == originalMin.width, @"the Preview window gets its minimum width back");
-    document.oneWindowShown = NO; [document annotationBarFollowWindowChange];
-    Check(bar.attachedWindow == preview, @"the bar moves back to the Preview window");
+    // Where the bar is, points belong to it, not to the pages; the area below the band is below it.
+    NSPoint onBar = NSMakePoint(NSMidX(barFrame), NSMidY(barFrame));
+    NSPoint onSource = NSMakePoint(NSMidX([left convertRect:left.bounds toView:nil]), NSMidY(barFrame));
+    Check(TSDocumentWindowPointIsUnderToolbar(one, onBar), @"a point on the bar is under the toolbar");
+    Check(!TSDocumentWindowPointIsUnderToolbar(one, onSource), @"the same height over the source is not");
+    NSRect below = TSDocumentWindowRectBelowToolbar(first, first.bounds);
+    NSRect belowInWindow = [first convertRect:below toView:nil];
+    Check(NSMaxY(belowInWindow) <= NSMinY(barFrame) + 0.5 && NSHeight(below) > 0, @"the area of the pages below the toolbar ends at the bar");
+    // Switch Sides: the bar goes with the Preview.
+    [split removeFromSuperview]; split.frame = left.bounds; [left addSubview:split];
+    [document annotationBarFollowWindowChange];
+    Check(bar.attachedPane == left && bar.view.superview == left && right.additionalSafeAreaInsets.top == 0 && left.additionalSafeAreaInsets.top > 0,
+          @"Switch Sides takes the bar and its band to the other side");
+    // A narrow Preview side: groups of tools go into », the switch, » and close stay inside.
+    [sides setPosition:300 ofDividerAtIndex:0];
+    [sides adjustSubviews];
+    [one.contentView layoutSubtreeIfNeeded];
+    [one.contentView layoutSubtreeIfNeeded];
+    CGFloat narrow = NSWidth(bar.view.bounds);
+    Check(fabs(narrow - NSWidth(left.bounds)) < 0.5 && narrow < bar.compactWidth, [NSString stringWithFormat:@"the bar follows a narrow Preview side (%.0f)", narrow]);
+    Check(bar.compact && bar.shownToolGroups < 4, [NSString stringWithFormat:@"a narrow side shows fewer groups of tools (%lu)", (unsigned long)bar.shownToolGroups]);
+    for (NSView *c in @[bar.editModeButton, bar.overflowButton, bar.closeButton])
+        Check(!c.hiddenOrHasHiddenAncestor && NSMaxX([c convertRect:c.bounds toView:bar.view]) <= narrow + 0.5, @"the switch, » and close stay inside a narrow bar");
+    for (NSButton *tool in bar.toolButtons)
+        if (!tool.hiddenOrHasHiddenAncestor)
+            Check(NSMaxX([tool convertRect:tool.bounds toView:bar.view]) <= narrow + 0.5, @"a tool shown in a narrow bar is inside it");
+    NSMenu *overflow = bar.overflowButton.menu;
+    [overflow.delegate menuNeedsUpdate:overflow];
+    NSMutableArray *hiddenNames = [NSMutableArray array], *menuNames = [NSMutableArray array];
+    for (NSButton *tool in bar.toolButtons) if (tool.hiddenOrHasHiddenAncestor) [hiddenNames addObject:tool.toolTip];
+    for (NSMenuItem *mi in overflow.itemArray) if (mi.action == @selector(useTool:)) [menuNames addObject:mi.title];
+    Check(hiddenNames.count > 0 && [hiddenNames isEqual:menuNames], @"the tools left out are in the menu of », in order");
+    NSUInteger before = second.commands.count + first.commands.count;
+    for (NSMenuItem *mi in overflow.itemArray)
+        if (mi.action == @selector(useTool:)) { [NSApp sendAction:mi.action to:mi.target from:mi]; break; }
+    Check(second.commands.count + first.commands.count == before + 1, @"a tool in the menu of » acts on the Preview");
+    [bar layoutForWidth:bar.compactWidth];
+    Check(bar.shownToolGroups == 4, @"the narrow bar shows every group again where it fits");
+    [bar layoutForWidth:bar.fullWidth];
+    Check(!bar.compact && bar.shownToolGroups == 4, @"the full bar where it fits");
+    document.oneWindowShown = NO;
+    [split removeFromSuperview]; [preview.contentView addSubview:split];
+    [document annotationBarFollowWindowChange];
+    Check(bar.attachedWindow == preview && bar.attachedPane == nil && [preview.titlebarAccessoryViewControllers containsObject:bar],
+          @"the bar moves back to the Preview window, under its toolbar");
+    Check(left.additionalSafeAreaInsets.top == 0 && right.additionalSafeAreaInsets.top == 0 && TSDocumentWindowPaneBand(first) == 0,
+          @"the band goes with the bar");
 
     // Closing another window does nothing; closing the bar's window leaves edit mode and takes the bar off.
     [document annotationWindowWillClose:one];

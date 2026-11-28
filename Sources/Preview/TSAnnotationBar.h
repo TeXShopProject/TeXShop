@@ -41,11 +41,18 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, weak, readonly) id<TSAnnotationBarHost> host;
 /// The window the bar is attached to, or nil.
 @property (nonatomic, weak, readonly, nullable) NSWindow *attachedWindow;
+/// The pane of that window the bar is over, or nil when it spans the window under its toolbar.
+@property (nonatomic, weak, readonly, nullable) NSView *attachedPane;
 @property (nonatomic, readonly) TSAnnotationTextPopover *textPopover;
 
 /// Puts the bar under the toolbar of a window, moving it from any window it was in.
 /// While the bar is shown, the window is at least as wide as the narrowest bar.
 - (void)attachToWindow:(NSWindow *)window;
+/// Puts the bar over one pane of a window instead, right below the toolbar and as wide as the
+/// pane: the Preview side of the window that shows the source and the Preview (#82). The
+/// window keeps its minimum size; where the pane is narrow, groups of tools go into ».
+/// A nil pane, or one in another window, is the same as attachToWindow:.
+- (void)attachToWindow:(NSWindow *)window pane:(nullable NSView *)pane;
 /// Takes the bar off its window and gives the window back its minimum size.
 - (void)detach;
 
@@ -76,6 +83,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSButton *closeButton;
 @property (nonatomic, readonly) BOOL ownsColorPanel;
 @property (nonatomic, readonly) BOOL ownsFontPanel;
+/// How many groups of tools are in the bar, from the left; the others are in the menu of ».
+@property (nonatomic, readonly) NSUInteger shownToolGroups;
 /// Lays the bar out for a width, as when its window is resized.
 - (void)layoutForWidth:(CGFloat)width;
 

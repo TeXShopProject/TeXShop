@@ -5,6 +5,7 @@
 
 #import "TSAnnotationBar.h"
 #import "TSAnnotationTextPopover.h"
+#import "TSDocumentWindowGlass.h"
 
 static const CGFloat TSAnnotationBarHeight = 36;
 static const CGFloat TSAnnotationBarToolSize = 29;
@@ -290,12 +291,21 @@ static BOOL TSIsSharedPanel(NSWindow *window)
 @implementation TSAnnotationBar {
     __weak id<TSAnnotationBarHost> _host;
     __weak NSWindow *_attachedWindow;
+    __weak NSView *_attachedPane;
+    NSArray<NSLayoutConstraint *> *_paneConstraints;
     CGFloat _windowMinContentWidth;
     NSStackView *_stack;
     NSArray<NSView *> *_fullOnly;   // shown only when everything fits
     NSView *_fullSpacerSeparator;
     BOOL _compact;
     CGFloat _fullWidth, _compactWidth;
+    // The groups of tools, left to right, and the views that show each; in a narrow place
+    // the groups on the right go into the menu of » (#82).
+    NSArray<NSArray<NSView *> *> *_toolGroupViews;
+    NSArray<NSArray<NSButton *> *> *_toolGroupButtons;
+    NSArray<NSNumber *> *_widthsWithGroups;   // the narrow bar with the first n groups
+    NSUInteger _shownToolGroups;
+    NSView *_paneGround;
     TSAnnotationTextPopover *_textPopover;
     NSButton *_editModeButton, *_colorButton, *_fontButton, *_textButton, *_saveButton, *_saveAllCheckBox, *_closeButton;
     NSPopUpButton *_moreButton, *_overflowButton;
@@ -304,7 +314,7 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     BOOL _observingFirstResponder;
 }
 
-@synthesize host = _host, attachedWindow = _attachedWindow, textPopover = _textPopover, compact = _compact;
+@synthesize host = _host, attachedWindow = _attachedWindow, attachedPane = _attachedPane, shownToolGroups = _shownToolGroups, textPopover = _textPopover, compact = _compact;
 @synthesize fullWidth = _fullWidth, compactWidth = _compactWidth, editModeButton = _editModeButton, toolButtons = _toolButtons;
 @synthesize colorButton = _colorButton, fontButton = _fontButton, textButton = _textButton, moreButton = _moreButton;
 @synthesize saveButton = _saveButton, saveAllCheckBox = _saveAllCheckBox, overflowButton = _overflowButton, closeButton = _closeButton;
@@ -386,11 +396,15 @@ static BOOL TSIsSharedPanel(NSWindow *window)
                                                  [tools subarrayWithRange:NSMakeRange(7, 1)], [tools subarrayWithRange:NSMakeRange(8, 3)]];
     NSArray<NSView *> *formatGroup = @[_colorButton, _fontButton, _textButton, _moreButton];
     NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:_editModeButton];
+    NSMutableArray<NSArray<NSView *> *> *groupViews = [NSMutableArray array];
     BOOL glass = TSAnnotationBarUsesGlass();
     if (glass) {
         _saveButton.bezelStyle = NSBezelStyleGlass;
-        for (NSArray<NSView *> *group in toolGroups)
-            [views addObject:TSAnnotationGroup(group, 2)];
+        for (NSArray<NSView *> *group in toolGroups) {
+            NSView *piece = TSAnnotationGroup(group, 2);
+            [views addObject:piece];
+            [groupViews addObject:@[piece]];
+        }
         NSView *format = TSAnnotationGroup(formatGroup, 2);
         // Save Annotations is a glass button itself, and close is a round button: they stand
         // on the bar without a piece of glass under them, which would draw a second outline.
@@ -398,17 +412,39 @@ static BOOL TSIsSharedPanel(NSWindow *window)
         [views addObjectsFromArray:@[format, spacer, save, TSAnnotationRow(@[_overflowButton, _closeButton], 2)]];
         _fullOnly = @[format, save];
     } else {
-        [views addObject:TSAnnotationSeparator()];
         for (NSArray<NSView *> *group in toolGroups) {
-            if (group != toolGroups.firstObject)
-                [views addObject:TSAnnotationSeparator()];
+            NSView *separator = TSAnnotationSeparator();
+            [views addObject:separator];
             [views addObjectsFromArray:group];
+            [groupViews addObject:[@[separator] arrayByAddingObjectsFromArray:group]];
         }
         _fullSpacerSeparator = TSAnnotationSeparator();
         [views addObject:_fullSpacerSeparator];
         [views addObjectsFromArray:formatGroup];
         [views addObjectsFromArray:@[spacer, _saveButton, _saveAllCheckBox, _overflowButton, _closeButton]];
         _fullOnly = [@[_fullSpacerSeparator] arrayByAddingObjectsFromArray:[formatGroup arrayByAddingObjectsFromArray:@[_saveButton, _saveAllCheckBox]]];
+    }
+
+    _toolGroupViews = groupViews;
+    _toolGroupButtons = (NSArray<NSArray<NSButton *> *> *)toolGroups;
+    _shownToolGroups = groupViews.count;
+
+    // Over a pane of a window the bar is not in the title bar, which gives it its background
+    // there: before macOS 26 it gets the title bar's material and a line below, as the bar has
+    // under the toolbar of a window of its own (#82).
+    if (!glass) {
+        NSVisualEffectView *ground = [[NSVisualEffectView alloc] initWithFrame:view.bounds];
+        ground.material = NSVisualEffectMaterialTitlebar;
+        ground.blendingMode = NSVisualEffectBlendingModeWithinWindow;
+        ground.state = NSVisualEffectStateFollowsWindowActiveState;
+        ground.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        NSBox *line = [[NSBox alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(view.bounds), 1)];
+        line.boxType = NSBoxSeparator;
+        line.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
+        [ground addSubview:line];
+        ground.hidden = YES;
+        [view addSubview:ground];
+        _paneGround = ground;
     }
 
     _stack = [NSStackView stackViewWithViews:views];
@@ -473,32 +509,69 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     _editModeButton.imagePosition = compact ? NSImageOnly : NSImageLeading;
 }
 
-// The width each layout needs, in the current language.
+- (void)setShownToolGroups:(NSUInteger)count
+{
+    _shownToolGroups = MIN(count, _toolGroupViews.count);
+    for (NSUInteger i = 0; i < _toolGroupViews.count; i++)
+        for (NSView *view in _toolGroupViews[i])
+            view.hidden = i >= _shownToolGroups;
+}
+
+// The width each layout needs, in the current language; the narrow one also with fewer groups of tools.
 - (void)measureWidths
 {
     BOOL was = _compact;
+    NSUInteger shown = _shownToolGroups;
+    [self setShownToolGroups:_toolGroupViews.count];
     [self setCompact:NO];
     _fullWidth = ceil(_stack.fittingSize.width);
     [self setCompact:YES];
-    _compactWidth = ceil(_stack.fittingSize.width);
+    NSMutableArray<NSNumber *> *widths = [NSMutableArray array];
+    for (NSUInteger count = 0; count <= _toolGroupViews.count; count++) {
+        [self setShownToolGroups:count];
+        [widths addObject:@(ceil(_stack.fittingSize.width))];
+    }
+    _widthsWithGroups = widths;
+    _compactWidth = widths.lastObject.doubleValue;
     [self setCompact:was];
+    [self setShownToolGroups:shown];
 }
 
+// The full bar where it fits, else the narrow bar. Where even that does not fit, as over a
+// narrow Preview beside the source, the groups of tools on the right go into the menu of »,
+// so that the edit mode switch, » and close stay in the bar.
 - (void)layoutForWidth:(CGFloat)width
 {
     BOOL compact = width < _fullWidth;
     if (compact != _compact)
         [self setCompact:compact];
+    NSUInteger count = _toolGroupViews.count;
+    if (compact)
+        while (count > 0 && _widthsWithGroups[count].doubleValue > width)
+            count--;
+    if (count != _shownToolGroups)
+        [self setShownToolGroups:count];
 }
 
 #pragma mark Attaching
 
 - (void)attachToWindow:(NSWindow *)window
 {
-    if (_attachedWindow == window && self.parentViewController)
+    [self attachToWindow:window pane:nil];
+}
+
+- (void)attachToWindow:(NSWindow *)window pane:(NSView *)pane
+{
+    if (pane != nil && pane.window != window)
+        pane = nil;
+    if (_attachedWindow == window && _attachedPane == pane && (pane ? self.view.superview == pane : self.parentViewController != nil))
         return;
     [self detach];
     _attachedWindow = window;
+    if (pane != nil) {
+        [self attachToPane:pane];
+        return;
+    }
     [window addTitlebarAccessoryViewController:self];
     // While the bar is shown the window is at least as wide as the narrowest bar. Only the
     // width is changed: AppKit works out the height of the minimum size with the bar itself.
@@ -519,10 +592,51 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     [self updateControls];
 }
 
+// Over one pane of the window, right below the toolbar, as wide as the pane: the Preview side
+// of the window that shows the source and the Preview (#82). The toolbar spans both sides,
+// the bar only the Preview. The pane's safe area grows by the bar, so the Preview counts it
+// with the toolbar, and the window keeps its minimum size.
+- (void)attachToPane:(NSView *)pane
+{
+    NSWindow *window = _attachedWindow;
+    NSView *view = self.view;
+    _attachedPane = pane;
+    view.translatesAutoresizingMaskIntoConstraints = NO;
+    [pane addSubview:view positioned:NSWindowAbove relativeTo:nil];
+    _paneConstraints = @[
+        [view.leadingAnchor constraintEqualToAnchor:pane.leadingAnchor],
+        [view.trailingAnchor constraintEqualToAnchor:pane.trailingAnchor],
+        [view.topAnchor constraintEqualToAnchor:((NSLayoutGuide *)window.contentLayoutGuide).topAnchor],
+    ];
+    [NSLayoutConstraint activateConstraints:_paneConstraints];
+    _paneGround.hidden = NO;
+    TSDocumentWindowSetPaneBand(pane, TSAnnotationBarHeight);
+    [pane layoutSubtreeIfNeeded];
+    [self layoutForWidth:NSWidth(pane.bounds)];
+    [self startObservingWindow:window];
+    [self updateControls];
+}
+
 - (void)detach
 {
     NSWindow *window = _attachedWindow;
+    NSView *pane = _attachedPane;
     [_textPopover finishWithReason:TSAnnotationTextFinishDiscard];
+    if (pane != nil) {
+        if (window)
+            [self stopObservingWindow:window];
+        [NSLayoutConstraint deactivateConstraints:_paneConstraints ?: @[]];
+        _paneConstraints = nil;
+        [self.view removeFromSuperview];
+        self.view.translatesAutoresizingMaskIntoConstraints = YES;
+        _paneGround.hidden = YES;
+        TSDocumentWindowSetPaneBand(pane, 0);
+        _attachedPane = nil;
+        _attachedWindow = nil;
+        _ownsColorPanel = _ownsFontPanel = NO;
+        return;
+    }
+    _attachedPane = nil;
     if (window) {
         [self stopObservingWindow:window];
         if (self.parentViewController || [window.titlebarAccessoryViewControllers containsObject:self]) {
@@ -650,9 +764,9 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     [self updateControls];
 }
 
-- (void)useTool:(NSButton *)sender
+- (void)useTool:(id)sender
 {
-    NSUInteger index = (NSUInteger)sender.tag;
+    NSUInteger index = (NSUInteger)[sender tag];
     if (!_host.annotationEditMode || index >= TSAnnotationToolCount())
         return;
     [_host performAnnotationCommand:TSAnnotationToolAtIndex(index).action];
@@ -726,6 +840,16 @@ static BOOL TSIsSharedPanel(NSWindow *window)
         [menu removeItemAtIndex:1];
     BOOL edit = _host.annotationEditMode;
     NSMenuItem *item;
+    // The groups of tools that do not fit, as over a narrow Preview (#82).
+    for (NSUInteger i = _shownToolGroups; i < _toolGroupButtons.count; i++) {
+        for (NSButton *tool in _toolGroupButtons[i]) {
+            item = [menu addItemWithTitle:tool.toolTip ?: @"" action:edit ? @selector(useTool:) : NULL keyEquivalent:@""];
+            item.target = self;
+            item.tag = tool.tag;
+            item.image = tool.image;
+        }
+        [menu addItem:[NSMenuItem separatorItem]];
+    }
     item = [menu addItemWithTitle:_colorButton.toolTip ?: @"" action:edit ? @selector(showColors:) : NULL keyEquivalent:@""];
     item.target = self;
     item = [menu addItemWithTitle:_fontButton.toolTip ?: @"" action:edit ? @selector(showFonts:) : NULL keyEquivalent:@""];

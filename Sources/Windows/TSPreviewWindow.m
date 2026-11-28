@@ -1628,8 +1628,9 @@ static void TSPreviewPlacePartByFrame(NSView *part)
 // the toolbar. The Preview window is full-size on macOS 26 and later, so side-by-side parts
 // start below its toolbar too, and so do they in the single window, where the Preview runs
 // under the toolbar beside the source (#74). A single part, and parts one above the other,
-// fill their place and run under the toolbar. Earlier systems are not full-size, so this
-// placement is unused and the content view already starts below the toolbar. The split
+// fill their place and run under the toolbar. Earlier systems are not full-size, so the
+// content view already starts below the toolbar, and this placement is used only below the
+// annotation toolbar over the Preview side of the single window (#82). The split
 // view follows the band when it changes height, as when the annotation toolbar is shown
 // or in full screen.
 // The frame the split view gets back when its parts stop being side by side: in this window
@@ -1657,7 +1658,12 @@ static void TSPreviewPlacePartByFrame(NSView *part)
     NSView *host = split.superview;
     // In this window the split view is in the content view; in the single window it is in its side.
     BOOL ownWindow = host != nil && host == self.contentView;
-    BOOL below = host != nil && (host.window.styleMask & NSWindowStyleMaskFullSizeContentView) && self.windowIsSplit && split.isVertical;
+    BOOL fullSize = host != nil && (host.window.styleMask & NSWindowStyleMaskFullSizeContentView);
+    BOOL below = fullSize && self.windowIsSplit && split.isVertical;
+    // Before macOS 26 the content starts below the toolbar, and the annotation toolbar over the
+    // Preview side of the single window is a band of that side (#82): the Preview starts below it.
+    if (host != nil && ! fullSize && TSDocumentWindowPaneBand(host) > 0)
+        below = YES;
     if (! below) {
         [self releaseSplitViewPlacement];
         // In this window with one part, or parts one above the other: the next split side by side

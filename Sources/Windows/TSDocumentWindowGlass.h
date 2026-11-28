@@ -50,6 +50,17 @@ BOOL TSDocumentWindowPointIsUnderToolbar(NSWindow * _Nullable window, NSPoint po
 // not run under them, and for a view that is in no window.
 NSRect TSDocumentWindowRectBelowToolbar(NSView * _Nullable view, NSRect rect);
 
+// A band at the top of one pane of a window, right below the toolbar, that the toolbar
+// does not span: the annotation toolbar over the Preview side of the window that shows
+// the source and the Preview (#82). The pane's safe area grows by the band, so its views
+// count the band with the toolbar: the band at their top (TSDocumentWindowHiddenTop),
+// the rectangle below it (TSDocumentWindowRectBelowToolbar) and the points in it
+// (TSDocumentWindowPointIsUnderToolbar). 0 takes the band away.
+void TSDocumentWindowSetPaneBand(NSView *pane, CGFloat height);
+
+// The height of the bands of the view and the panes that hold it, or 0.
+CGFloat TSDocumentWindowPaneBand(NSView * _Nullable view);
+
 // Puts the divider of a split view with two parts so that the parts share the area
 // that can be seen in the ratio first : second. The band under the toolbar is not
 // counted.
