@@ -54,7 +54,6 @@
 % define a few items for easy use
 \newcommand{\fastex}{Fas\hspace{-.15em}\TeX}
 \newcommand{\TS}{\textsf{\TeX Shop}}
-\newcommand{\TSVersion}{2.30}
 \newcommand{\CCT}{\textsf{CommandCompletion.txt}}
 
 %Polices : Fourier for math | Utopia (scaled) for rm | Helvetica for ss | Latin Modern for tt
@@ -69,7 +68,6 @@
 \addto\captionsfrench{\def\tablename{\scshape Tableau}}
 \frenchbsetup{ShowOptions,og=«,fg=»}
 \usepackage{xfrac}
-\usepackage[decimalsymbol=comma,unitsep=cdot,digitsep=thick,mode=text,sepfour=true,valuesep=thick]{siunitx}
 \usepackage[np,autolanguage]{numprint}
 
 %Caption, float, microtype
@@ -80,10 +78,10 @@
 %HYPERREF
 \usepackage[colorlinks=true,linkcolor=black,urlcolor=blue]{hyperref}
 
-\title{Complètement de commande avec \\ \TS\thanks{Traduit par René Fritz le 6 septembre 2011.}}
+\title{Complétion des commandes avec \\ \TS\thanks{Traduit par René Fritz le 6 septembre 2011 ; mis à jour pour \TS\ 6.00 en novembre 2026.}}
 %\title{Using Command Completion with \\ \TS}
 \author{Herbert Schulz\\\small\href{mailto:herbs2@mac.com}{herbs2@mac.com}}
-\date{2012/05/14}
+\date{2012/05/14 ; mis à jour le 2026/11/29}
 
 
 \begin{document}
@@ -92,178 +90,157 @@
 
 \section*{Introduction}
 
-Depuis la version 1.34, \TS\ offrait un service de complètement de commande \emph{(Command Completion 
-facility)} qui était assez puissant, bien que sous-utilisé. Le complètement de commande de \TS\ permet les achèvements (complètements) ou les substitutions (abréviations) pour un ensemble de caractères, délimités à gauche par un caractère de début de mot \emph{(Word Boundary Character)}\footnote{Ces caractères sont l'espace, la tabulation, le retour à la ligne (saut de ligne), le point, la virgule, le point-virgule, le deux-points, \{, \}, (, ) ou \textbackslash{} (en réalité le \textsf{\emph{TeX Command Character}} qui peut varier dans différentes implémentations). Le \{{} et \textbackslash{} font aussi partie de l'expansion.} et déclenchés par la touche d'échappement (\esckey).
+Depuis la version 1.34, \TS\ offrait un service de complétion des commandes \emph{(Command Completion 
+facility)} qui était assez puissant, bien que sous-utilisé. La complétion des commandes de \TS\ permet les achèvements (complétions) ou les substitutions (abréviations) pour un ensemble de caractères, délimités à gauche par un caractère de début de mot \emph{(Word Boundary Character)}\footnote{Ces caractères sont l'espace, la tabulation, le retour à la ligne (saut de ligne), le point, la virgule, le point-virgule, le deux-points, \{, \}, (, ) ou \textbackslash{} (en réalité le \textsf{\emph{TeX Command Character}} qui peut varier dans différentes implémentations). Le \{{} et \textbackslash{} font aussi partie de l'expansion.} et déclenchés par la touche d'échappement (\esckey).
 
 %As of v1.34 \TS\ offered a Command Completion facility that was reasonably powerful, if under-utilized. Command Completion in \TS\ allows continuations (completions) or substitutions (abbreviations) for a set of characters bounded on the left by a \textsf{Word Boundary Character}\footnote{The \textsf{Word Boundary Characters} are space, tab, linefeed(newline), period, comma, semicolon, colon, \{, \}, (, ) or \textbackslash\ (actually the \textsf{TeX Command Character} which can vary in different implementations). The \{ and \textbackslash\ also become part of the expansion.} and triggered by the Escape (\esckey) key.
 
-Avec l'aide des contributeurs de la liste mél de \textsf{Mac OS X TeX}\footnote{Souscrite en envoyant un mél à <\url{mailto:MacOSX-TeX-on@email.esm.psu.edu}>.}, un fichier \CCT\ a été créé en même temps que des macros Applescript associées pour tirer profit de ce service. Les complètements et abréviations fournis contiennent souvent des gros points « \texttt{•} » appelés repères \emph{(Marks)}\footnote{Précédemment appelés \emph{Tabs}.}, utilisés comme espaces réservés aux arguments de commande ou pour accéder facilement à la fin d'un environnement. Le saut à ces repères, vers l'avant ou vers l'arrière, a été obtenu en utilisant des macros\footnote{Le fichier original \CCT, les macros et la documentation sont encore disponibles sous le titre \textsf{CommandCompletion.zip} sur le site <\url{https://dl.dropbox.com/u/10932738/index.html}>.} ; les macros sautent aux 
+Avec l'aide des contributeurs de la liste mél de \textsf{Mac OS X TeX}, un fichier \CCT\ a été créé en même temps que des macros Applescript associées pour tirer profit de ce service. Les complétions et abréviations fournies contiennent souvent des gros points « \texttt{•} » appelés repères \emph{(Marks)}\footnote{Précédemment appelés \emph{Tabs}.}, utilisés comme espaces réservés aux arguments de commande ou pour accéder facilement à la fin d'un environnement. Le saut à ces repères, vers l'avant ou vers l'arrière, a été obtenu en utilisant des macros ; les macros sautent aux 
 repères, les sélectionnent ou les suppriment. La plupart des abréviations sont inspirées de celles employées dans le système \textsf{\fastex}\footnote{\textsf{\fastex} a été développé par Filip G. Machi, Jerrold E. Marsden et Wendy G. McKay. Pour de plus amples renseignements, consultez la page Web \textsf{\fastex}, <\url{http://www.cds.caltech.edu/~fastex/}>.} utilisé avec \textsf{TypeIt4Me}\footnote{\textsf{TypeIt4Me}, par Riccardo Ettore, qui 
 est actuellement un panneau de préférences, permet de remplacer une abréviation dans la plupart des programmes 
 OS~X avec « des dictionnaires » qui peuvent dépendre d'une application. Voir la page web \textsf{TypeIt4Me}, <\url{http://www.typeit4me.com/}>, pour plus d'informations.}.
 %\enlargethispage*{1.5\baselineskip}
 
-%With the help of the good folks on the \textsf{Mac OS X TeX} e-mail list\footnote{Subscribe by sending an e-mail to <\url{mailto:MacOSX-TeX-on@email.esm.psu.edu}>.}, a \CCT\ file was created along with associated Applescript macros to take advantage of that facility. The completions and abbreviations supplied often contain bullet characters, `\texttt{•}', called Marks\footnote{Previously called Tabs.}, as placeholders for command arguments or to easily get to the end of an environment. Skipping forward and backward to these Marks was accomplished using macros\footnote{The original \CCT\ file, macros and documentation are still available as \textsf{CommandCompletion.zip} from  <\url{http://public.me.com/herbs2/}>.}; the macros jumped to the Marks and selected, or deleted, them. Most of the abbreviations were inspired by those used in the \textsf{\fastex}\footnote{\textsf{\fastex} was developed by Filip G. Machi, Jerrold E. Marsden and Wendy G. McKay. For more information see the \textsf{\fastex} web page, <\url{http://www.cds.caltech.edu/~fastex/}>.} set used with \textsf{TypeIt4Me}\footnote{\textsf{TypeIt4Me}, by Riccardo Ettore, presently a preference pane, allows abbreviation replacement in most OS~X programs with ``dictionaries'' that can be application dependent. See the \textsf{TypeIt4Me} web page, <\url{http://www.typeit4me.com/}>, for more information.}.
+%With the help of the good folks on the \textsf{Mac OS X TeX} e-mail list, a \CCT\ file was created along with associated Applescript macros to take advantage of that facility. The completions and abbreviations supplied often contain bullet characters, `\texttt{•}', called Marks\footnote{Previously called Tabs.}, as placeholders for command arguments or to easily get to the end of an environment. Skipping forward and backward to these Marks was accomplished using macros\footnote{The original \CCT\ file, macros and documentation are still available as \textsf{CommandCompletion.zip} from  <\url{http://public.me.com/herbs2/}>.}; the macros jumped to the Marks and selected, or deleted, them. Most of the abbreviations were inspired by those used in the \textsf{\fastex}\footnote{\textsf{\fastex} was developed by Filip G. Machi, Jerrold E. Marsden and Wendy G. McKay. For more information see the \textsf{\fastex} web page, <\url{http://www.cds.caltech.edu/~fastex/}>.} set used with \textsf{TypeIt4Me}\footnote{\textsf{TypeIt4Me}, by Riccardo Ettore, presently a preference pane, allows abbreviation replacement in most OS~X programs with ``dictionaries'' that can be application dependent. See the \textsf{TypeIt4Me} web page, <\url{http://www.typeit4me.com/}>, for more information.}.
 
-À partir de la version 2.30, \TS\ intègre une version améliorée du complètement de commande inspirée 
+À partir de la version 2.30, \TS\ intègre une version améliorée de la complétion des commandes inspirée 
 de Hugh Neary et Will Robertson. Les macros Applescript ne sont plus nécessaires et les arguments des 
-complètements peuvent comporter un bref aide-mémoire.
+complétions peuvent comporter une brève note.
 
-%Version 2.30 and later of \TS\ offers a built-in and enhanced version of Command Completion inspired by Hugh Neary and Will Robertson. There is no longer a need for the Applescript macros and the arguments of completions can have short comments.
+%Version 2.30 and later of \TS\ offers a built-in and enhanced version of Command Completion inspired by Hugh Neary and Will Robertson. There is no longer a need for the Applescript macros and the arguments of completions can have short notes.
 
-{\bfseries\TS\ 2.36 permet de déclencher le complètement de commande par la touche Tab (\tabkey) et de revenir à la touche \esckey\ en allant dans : \mnu{TeXShop}\To\mnu{Préférences…}\To\ \mnu{Document}\To\mnu{Commande de complétion déclenchée par}. Partout où vous verrez dans ce document \esckey\ utilisez \tabkey\ si vous avez opté pour ce nouveau réglage.}
+{\bfseries La complétion des commandes est déclenchée par défaut par la touche \esckey{} ; vous pouvez choisir plutôt la touche Tab (\tabkey) avec \mnu{Touche de déclenchement} dans \mnu{TeXShop}\To\mnu{Réglages…}\To\mnu{Clavier}, où \mnu{Aucune} désactive la complétion des commandes. Partout où vous verrez dans ce document \esckey\ utilisez \tabkey\ si vous avez opté pour ce réglage.}
 
-%{\bfseries\TS\ 2.36 introduced the ability to switch the Command Completion trigger key between Tab (\tabkey) and the \esckey\ keys in \mnu{TeXShop}\To\mnu{Preferences}\To\mnu{Source}\To\mnu{Command Completion Triggered By:}. Wherever you see \esckey\ in this document use \tabkey\ if you've set that as the trigger.}
+%{\bfseries The Command Completion trigger key is \esckey\ by default; you can choose Tab (\tabkey) instead with \mnu{Completion trigger} in \mnu{TeXShop}\To\mnu{Settings}\To\mnu{Keyboard}, where \mnu{None} turns Command Completion off. Wherever you see \esckey\ in this document use \tabkey\ if you've set that as the trigger.}
 
-{\bfseries À partir de \TS\ 2.38, le complètement de commande maintient le retrait de ligne.} Dans \path{~/Library/TeXShop/CommandCompletion/IndentedCC/}, on trouve également une version du fichier \CCT\ avec retrait de ligne. Elle peut être activée en la copiant dans \path{~/Library/TeXShop/CommandCompletion/} afin de remplacer la version qui s'y trouve. Pour obtenir la version originale du fichier \CCT{}, il suffit de déplacer le dossier \path{~/ Library/TeXShop/CommandCompletion/} sur votre bureau et de redémarrer \TS.
+{\bfseries À partir de \TS\ 2.38, la complétion des commandes maintient le retrait de ligne.} Dans \path{~/Library/TeXShop/CommandCompletion/IndentedCC/} (le dossier \path{~/Library} s'affiche sous le nom \texttt{\textasciitilde/Bibliothèque} dans le Finder), on trouve également une version du fichier \CCT\ avec retrait de ligne. Elle peut être activée en la copiant dans \path{~/Library/TeXShop/CommandCompletion/} afin de remplacer la version qui s'y trouve. Pour obtenir la version originale du fichier \CCT{}, il suffit de déplacer le dossier \path{~/Library/TeXShop/CommandCompletion/} sur votre bureau et de redémarrer \TS.
 
 
 %{\bfseries Command Completion in \TS\ 2.38 and later preserves indentation.} Also included is an indented version of the \CCT\ file. It is found in \path{~/Library/TeXShop/CommandCompletion/IndentedCC/} and is activated by copying the file located there into \path{~/Library/TeXShop/CommandCompletion/} thus overwriting the version already there. To get the original version of the \CCT\ file back simply move the \path{~/Library/TeXShop/CommandCompletion/} folder to your Desktop and restart \TS.
 
 %At the request of George Grätzer a \CCT\ file with some additional mathematical completions is provided as an optional install in \TS\ 3.05 and later. The \CCT\ file containing those additions and changes and a `Quick Start Guide' are found in \path{~/Library/TeXShop/CommandCompletion/GratzerMathCC/}. To enable this version of Command Completion simply move the \CCT\ file from the folder above to \path{~/Library/TeXShop/CommandCompletion/}. Use the method given in the previous paragraph to retrieve the original \CCT\ file.
 
-À la demande de George Grätzer, un fichier \CCT\ renfermant d'autres complètements pour les mathématiques est fourni en option à partir de la version 3.05 de \TS. Ce fichier ainsi qu'un guide introductif se trouvent dans \path{~/Library/TeXShop/CommandCompletion/GratzerMathCC/}. Pour activer cette nouvelle version du complètement de commande, déplacer le fichier \CCT\ du dossier désigné ci-dessus vers \path{~/Library/TeXShop/CommandCompletion/}. Utilisez la méthode décrite dans le paragraphe précédent pour revenir au fichier  de complètement de commande original.
+À la demande de George Grätzer, un fichier \CCT\ renfermant d'autres complétions pour les mathématiques est fourni en option à partir de la version 3.05 de \TS. Ce fichier ainsi qu'un guide introductif se trouvent dans \path{~/Library/TeXShop/CommandCompletion/GratzerMathCC/}. Pour activer cette nouvelle version de la complétion des commandes, déplacez le fichier \CCT\ du dossier désigné ci-dessus vers \path{~/Library/TeXShop/CommandCompletion/}. Utilisez la méthode décrite dans le paragraphe précédent pour revenir au fichier de complétion des commandes original.
 
-\section*{Installation}
+\section*{Obtenir la dernière version de \CCT}
 
-Placer simplement cette version de \TS\ dans \path{/Applications/TeX/}. Si vous avez déjà utilisé une précédente 
-version de \TS\ (antérieure à \TSVersion) suivez également les instructions de la sous-section suivante.
+\TS\ crée le dossier \path{~/Library/TeXShop/CommandCompletion/} (\path{~} est votre répertoire personnel), avec le fichier \CCT\ par défaut, à sa première exécution. Une nouvelle version de \TS\ ne remplace pas un dossier qui existe déjà, afin de conserver vos propres ajouts. Pour obtenir le fichier \CCT\ par défaut de la version de \TS\ que vous utilisez, déplacez le dossier \path{~/Library/TeXShop/CommandCompletion/} sur votre bureau et redémarrez \TS{} ; un dossier de remplacement avec la nouvelle version de \CCT\ sera créé. Vous pouvez ouvrir \path{~/Library/TeXShop} avec la commande \mnu{Ouvrir \textasciitilde/Bibliothèque/TeXShop} du menu \mnu{TeXShop}.
 
-%Simply place this version of \TS\ into \path{/Applications/TeX/}. If you ever started up an older version of \TS\ (earlier than \TSVersion) also follow the directions in the following sub-section.
+%\TS\ creates the \path{~/Library/TeXShop/CommandCompletion/} folder (\path{~} is your HOME directory), with the default \CCT\ file, the first time it runs. A newer version of \TS\ does not replace a folder that is already there, so that your own additions are kept. To get the default \CCT\ file of the version of \TS\ you are running, move the \path{~/Library/TeXShop/CommandCompletion/} folder to your Desktop and restart \TS; a replacement folder with the new version of \CCT\ will be created. You can open \path{~/Library/TeXShop} with the command in the \mnu{TeXShop} menu.
 
-\subsection*{\CCT}
+Si vous avez déjà ajouté des éléments au fichier original, vous serez en mesure de les fusionner dans le nouveau 
+fichier après sa création. Vous pouvez ouvrir la nouvelle version de \CCT\ en cliquant sur le bouton \mnu{Modifier la complétion des commandes…} dans \mnu{TeXShop}\To\mnu{Réglages…}\To\mnu{Clavier}. L'ancien fichier doit être ouvert avec le codage Unicode (UTF-8) : utilisez la commande du menu \mnu{Fichier}\To\mnu{Ouvrir…} (\cmd{\cmdkey-O}) et assurez-vous d'avoir sélectionné le codage \texttt{Unicode (UTF-8)} avant d'ouvrir votre ancienne version dans \TS.
 
-Une nouvelle version, par défaut, de \CCT\ est incorporée dans cette nouvelle version de \TS. Elle sera installée, avec les autres fichiers, à la première exécution de \TS{}, \emph{sauf} si vous aviez utilisé \TS\ auparavant. Dans ce cas, vous devez déplacer le répertoire \path{~/Library/TeXShop/CommandCompletion/} (\path{~} est votre répertoire personnel) sur votre bureau et démarrer la nouvelle version de \TS{}; un dossier de remplacement avec la nouvelle version de \CCT\ sera créé.
+%If you've already added items to the original file you will be able to merge them into the new file after it's created. You can open the new version of \CCT\ by clicking the \mnu{Edit Command Completion\dots} button in \mnu{TeXShop}\To\mnu{Settings}\To\mnu{Keyboard}. The older file \emph{must} be opened with Unicode (UTF-8) encoding: use the \mnu{File}\To\mnu{Open\dots} (\cmd{\cmdkey-O}) menu command and make sure to select the \textsf{Unicode (UTF-8)} encoding before opening your old version in \TS.
 
-%A new default version of \CCT\ is embedded within this new version of \TS. It will get installed, along with other files, the first time \TS\ runs \emph{unless} you've used \TS\ before. In that case you need to move the \path{~/Library/TeXShop/CommandCompletion/} (\path{~} is your HOME directory) directory to your Desktop and start the new version of \TS; a replacement folder with the new version of \CCT\ will be created.
 
-Si vous avez déjà ajouté des éléments au dossier original, vous serez en mesure de les fusionner dans le nouveau 
-fichier après sa création. Vous pouvez ouvrir la nouvelle version de \CCT\ en cliquant sur l'élément final du menu \mnu{Source}\To\mnu{Commande de complètement}\To\ \mnu{Éditer le fichier de la commande…}. L'ancien fichier doit être ouvert avec le codage Unicode (UTF-8) : utilisez la commande du menu \mnu{Fichier}\To\mnu{Ouvrir…} (\cmd{\cmdkey-O}) et assurez-vous d'avoir sélectionné le codage \texttt{Unicode(UTF-8)} avant d'ouvrir votre ancienne version dans \TS.
+\section*{Complétions, repères et notes}
+%\section*{Completions, Marks and Notes}
 
-%If you've already added items to the original file you will be able to merge them into the new file after it's created. You can open the new version of \CCT\ by clicking on the \mnu{Source}\To\mnu{Command Completion}\To\mnu{Edit Command Completion File\dots} menu item. The older file \emph{must} be opened with Unicode (UTF-8) encoding: use the \mnu{File}\To\mnu{Open\dots} (\cmd{\cmdkey-O}) menu command and make sure to select the \textsf{Unicode (UTF-8)} encoding before opening your old version in \TS.
+Quatre fonctions interconnectées de \TS{} fonctionnent ensemble : la façon dont \TS{} traite 
+les complétions à partir du fichier \CCT\ ; un menu qui a des commandes pour 
+rechercher et sélectionner les repères (\emph{Marks}) dans les complétions ; la possibilité de joindre des notes aux repères ; un fichier \CCT\ qui tire parti 
+des trois fonctions précédentes. Les quatre sous-sections suivantes traitent de chacune de ces fonctions plus 
+en détail. Quelques raccourcis supplémentaires sont examinés séparément.
 
-\section*{Nouveautés dans \TS}
-%\section*{Some of What's New in \TS}
+%Four interconnected features of \TS\ work together: the way \TS\ handles completions from \CCT; a menu that has commands for searching and selecting Marks within completions; the ability to have notes attached to Marks; a \CCT\ file that takes some advantage of the previous three features. The following four sub-sections cover each of these features in more detail. Some additional shortcuts are discussed separately.
 
-Quatre changements interconnectés à \TS{} sont des plus importants : un ajout à la façon dont \TS{} traite 
-les complètements à partir du fichier \CCT\ ; un nouveau menu qui a des commandes pour 
-rechercher et sélectionner les repères (\emph{Marks}) dans les complètements ; la possibilité de joindre des aide-mémoire aux repères ; un nouveau fichier \CCT\ qui acquiert un certain avantage 
-des trois précédents changements. Les quatre sous-sections suivantes traitent de chacun de ces changements plus 
-en détail. Quelques changements mineures, au niveau du menu, sont examinés séparément.
+\subsection*{Traitement des complétions}
+%\subsection*{Completion Handling}
 
-%Most important are four interconnected changes to \TS: an addition to the way \TS\ handles completions from \CCT; a new menu that has commands for searching and selecting Marks within completions; the ability to have comments attached to Marks; a new \CCT\ file that takes some advantage of the previous three changes. The following four sub-sections cover each of these changes in more detail. Some minor menu changes are discussed separately.
+Les complétions (dans le fichier \CCT) peuvent contenir une seule commande \texttt{\#INS\#} pour positionner le point d'insertion en leur sein. 
 
-\subsection*{Traitement du complètement}
-%\subsection*{Changes to Completion Handling}
+Les complétions peuvent aussi avoir \emph{deux} copies de \texttt{\#INS\#} entre lesquelles le texte sera sélectionné.
 
-Les complètements (dans le fichier \CCT) dans les versions précédentes de \TS{} ne 
-pouvaient contenir qu'une seule commande \texttt{\#INS\#} pour positionner le point d'insertion en leur sein. 
-
-Cette version \TS{} permet aux complètements d'avoir \emph{deux} copies de \texttt{\#INS\#} entre lesquelles le texte sera sélectionné. Un seul \texttt{\#INS\#} se comporte de la même façon qu'auparavant ; il y a une totale compatibilité ascendante avec les versions précédentes de \TS.
-
-%Completions (in the \CCT\ file) in previous versions of \TS\ could contain a single \verb|#INS#| command for the positioning of the insertion point within the completion.
+%Completions (in the \CCT\ file) can contain a single \verb|#INS#| command for the positioning of the insertion point within the completion.
 %
-%This version of \TS\ allows completions to have \emph{two} copies of \verb|#INS#| and the text between them is selected. A single \verb|#INS#| behaves the same as before; there is complete backward compatibility with the previous versions of \TS.
+%Completions can also have \emph{two} copies of \verb|#INS#| and the text between them is selected.
 
-\subsection*{Menu \mnu{Source}\To\mnu{Commande de complètement}\To\mnu{Repères}}
-%\subsection*{The \mnu{Source}\To\mnu{Command Completion}\To\mnu{Marks} Menu}
+\subsection*{Menu \mnu{Édition}\To\mnu{Repères}}
+%\subsection*{The \mnu{Edit}\To\mnu{Marks} Menu}
 
-%The new \mnu{Source}\To\mnu{Command Completion}\To\mnu{Marks} menu contains commands to search for, move to and select Marks and Comments. The commands are shown in Table (\ref{tbl:menu}) on page \pageref{tbl:menu}.
+%The \mnu{Edit}\To\mnu{Marks} menu contains commands to insert Marks and Notes and to search for, move to and select them. The commands are shown in Table (\ref{tbl:menu}) on page \pageref{tbl:menu}.
 
-Le nouveau menu \mnu{Source}\To\mnu{Commande de complètement}\To\mnu{Repères} contient des commandes pour 
-rechercher, aller au niveau et sélectionner les repères et les aide-mémoire. Les commandes figurent 
+Le menu \mnu{Édition}\To\mnu{Repères} contient des commandes pour insérer des repères et des notes, et pour 
+les rechercher, aller à leur niveau et les sélectionner. Les commandes figurent 
 dans le \textsc{Tableau}~\Vref{tbl:menu}.
 \begin{table}[htbp]
 \centering
-\caption{Commandes du menu \mnu{Source}\To\mnu{Commande de complètement}\To\mnu{Repères}.\label{tbl:menu}}
-\begin{tabular}{l l p{6.6cm}}
+\caption{Commandes du menu \mnu{Édition}\To\mnu{Repères}.\label{tbl:menu}}
+\begin{tabular}{l l p{6.0cm}}
 {\bfseries Éléments du menu} & {\bfseries Raccourci} & {\bfseries Connexion interne} \\
 \cmidrule[0.5pt](lr){1-1} \cmidrule[0.5pt](lr){2-2} \cmidrule[0.5pt](lr){3-3}
-\sffamily Repère suivant &  \ctlkey\,-\,\cmdkey\,-\,\textsf{F} & Va au prochain repère \emph{(Mark)} ou aide-mémoire. \\
-\sffamily Repère suivant (Ôter) & \ctlkey\,-\,\optkey\,-\,\cmdkey\,-\,\textsf{F} & Va au prochain repère ou aide-mémoire, le sélectionne et supprime le repère : c'est surtout utile, quand vous avez des environnements imbriqués, pour supprimer automatiquement un repère situé à la fin d'un environnement interne.\\
+\sffamily Insérer un repère & \cmdkey\,-\,\textsf{8} & Place un repère au point d'insertion. Utilisé pour repérer des arguments, etc., lors de la création de nouvelles complétions dans le fichier \CCT. \\
+\sffamily Insérer un repère avec note & \ctlkey\,-\,\cmdkey\,-\,\textsf{8} & Place une note vide, « •‹› » avec le point d'insertion situé avant « › », ou transforme le texte sélectionné en note : pratique pour créer des notes dans le fichier \CCT. \\
+\sffamily Repère suivant &  \ctlkey\,-\,\cmdkey\,-\,\textsf{F} & Va au prochain repère \emph{(Mark)} et le sélectionne avec sa note. \\
+\sffamily Repère suivant (Ôter) & \ctlkey\,-\,\optkey\,-\,\cmdkey\,-\,\textsf{F} & Va au prochain repère, supprime le repère et sélectionne sa note, s'il y en a une : c'est surtout utile, quand vous avez des environnements imbriqués, pour supprimer automatiquement un repère situé à la fin d'un environnement interne.\\
 \sffamily Repère précédent & \ctlkey\,-\,\cmdkey\,-\,\textsf{G} & Inverse de \textsf{Repère suivant}. \\
 \sffamily Repère précédent (Ôter) & \ctlkey\,-\,\optkey\,-\,\cmdkey\,-\,\textsf{G} & Inverse de \textsf{Repère suivant (Ôter)}.  \\
-\sffamily Insérer un repère & \cmdkey\,-\,\textsf{8} & Place un repère au point d'insertion. Utilisé pour repérer des arguments, etc., lors de la création de nouveaux complètements dans le fichier \CCT. \\
-\sffamily Insérer un aide-mémoire & \ctlkey\,-\,\cmdkey\,-\,\textsf{8} & Place l'ossature d'un aide-mémoire, « •‹› » avec le point d'insertion situé avant « › » : pratique pour créer des commentaires dans le fichier \CCT. \\
 \end{tabular}
 \end{table}
-Les versions \mnu{(Ôter)} des commandes de recherche ne sont visibles dans le menu que si la touche Option (\optkey) est appuyée et la commande \mnu{Insérer un aide-mémoire} ne s'affiche que lorsque vous maintenez appuyée la touche Contrôle (\ctlkey). La commande \mnu{Insérer un repère} est ajoutée grâce à la fonction de raccourci clavier de \TS{} (précédemment appelé auto-complètement \emph{(Auto Complete)}) qui va inserrer un \texttt{\textbackslash bullet} dans le document lorsque la combinaison de touches qui, normalement, insère un « • » (\mnu{\optkey-8} dans la correspondance du clavier américain) est employée. La version par défaut du menu \mnu{Repères} est montrée dans la \textsc{Figure}~\Vref{fig:marks}.  
+Les versions \mnu{(Ôter)} des commandes de recherche ne sont visibles dans le menu que si la touche Option (\optkey) est appuyée. La commande \mnu{Insérer un repère} existe parce que la fonction des raccourcis de saisie de \TS{} (précédemment appelée auto-complétion \emph{(Auto Complete)}) va insérer un \texttt{\textbackslash bullet} dans le document lorsque la combinaison de touches qui, normalement, insère un « • » (\mnu{\optkey-8} dans la correspondance du clavier américain) est employée.  
 %\begin{table}
 %\centering
 %\begin{tabular}{llp{6.7cm}}
 %{\bfseries Menu Item} & {\bfseries Shortcut} & {\bfseries Internal Connection} \\
 %\cmidrule[0.5pt](lr){1-1} \cmidrule[0.5pt](lr){2-2} \cmidrule[0.5pt](lr){3-3}
-%\sffamily Next Mark & \ctlkey\,-\,\cmdkey\,-\,\textsf{F} & Jump to and select the next Mark and/or Comment. \\
-%\sffamily Next Mark (Del) & \ctlkey\,-\,\optkey\,-\,\cmdkey\,-\,\textsf{F} & Jump to and select the next Mark and/or Comment and delete the Mark. This is most useful when you have nested environments to automatically delete a Mark at the end of an inner environment.  \\
+%\sffamily Insert Mark & \cmdkey\,-\,\textsf{8} & Places a Mark at the insertion point. Used to mark arguments, etc., when creating new completions in \CCT. \\
+%\sffamily Insert Mark with Note & \ctlkey\,-\,\cmdkey\,-\,\textsf{8} & Places an empty Note, ``•‹›'' with the insertion point before the ``›'', at the insertion point, or turns the selected text into the Note. Handy for creating notes in \CCT. \\
+%\sffamily Next Mark & \ctlkey\,-\,\cmdkey\,-\,\textsf{F} & Jump to and select the next Mark, with its Note. \\
+%\sffamily Next Mark (Del) & \ctlkey\,-\,\optkey\,-\,\cmdkey\,-\,\textsf{F} & Jump to the next Mark, delete the Mark and select its Note, if any. This is most useful when you have nested environments to automatically delete a Mark at the end of an inner environment.  \\
 %\sffamily Previous Mark & \ctlkey\,-\,\cmdkey\,-\,\textsf{G} & Like \textsf{Next Mark} but search backwards. \\
 %\sffamily Previous Mark (Del) & \ctlkey\,-\,\optkey\,-\,\cmdkey\,-\,\textsf{G} & Like \textsf{Next Mark (Del)} but search backwards. \\
-%\sffamily Insert Mark & \cmdkey\,-\,\textsf{8} & Places a Mark at the insertion point. Used to mark arguments, etc., when creating new completions in \CCT. \\
-%\sffamily Insert Comment & \ctlkey\,-\,\cmdkey\,-\,\textsf{8} & Places a Comment Skeleton, ``•‹›'' with the insertion point before the ``›'', at the insertion point. Handy for creating comments in \CCT. \\
 %\end{tabular}
-%\caption{Commands in the \mnu{Source}\To\mnu{Command Completion}\To\mnu{Marks} Menu.\label{tbl:menu}}
+%\caption{Commands in the \mnu{Edit}\To\mnu{Marks} Menu.\label{tbl:menu}}
 %%\label{tbl:menu}
 %\end{table}
-%The \mnu{(Del)} versions of the search commands only show in the menu when the Option (\optkey) key is pressed and the \texttt{Insert Comment} command only appears when you hold down the Control (\ctlkey) key. The \mnu{Insert Mark} command is added since using \TS's Key Binding (previously called Auto Complete) facility will insert \texttt{\textbackslash bullet} in the document when the keystroke that normally inserts a `•' (\mnu{\optkey-8} with a \textsc{US} keyboard mapping) is pressed. The default version of the \mnu{Marks} menu is shown in Figure (\ref{fig:marks}) on page \pageref{fig:marks}.
+%The \mnu{(Del)} versions of the search commands only show in the menu when the Option (\optkey) key is pressed. The \mnu{Insert Mark} command is there since using \TS's Key Binding (previously called Auto Complete) facility will insert \texttt{\textbackslash bullet} in the document when the keystroke that normally inserts a `•' (\mnu{\optkey-8} with a \textsc{US} keyboard mapping) is pressed.
 
-\begin{figure}[htbp]
-\centering\includegraphics[width=\textwidth]{figs/mark}
-\caption{Menu, par defaut, de \mnu{Source}\To\mnu{Commande de complètement}\To\mnu{Repères}.\label{fig:marks}}
-%\caption{The Default \mnu{Source}\To\mnu{Command Completion}\To\mnu{Marks} Menu.}
-\end{figure}
+\subsection*{Notes}
+%\subsection*{Notes}
 
-\subsection*{Aide-mémoire}
-%\subsection*{Comments}
+Les fonctions mentionnées dans les sous-sections précédentes permettent aux complétions de contenir des 
+notes -- petits « pense-bêtes » -- qui donnent des indications sur ce que doit contenir un argument donné. 
+Les notes, entourées de « •‹ » et « › »\footnote{Notez que « \texttt{‹} » et « \texttt{›} » sont des guillemets simples et non les glyphes « < » et « > ».}, sont placés à l'intérieur des arguments ; si le premier argument contient une note, celle-ci doit être entourée de deux \verb|#INS#| afin qu'il soit sélectionné d'abord.
 
-Les modifications mentionnées dans les sous-sections précédentes permettent aux complètements de contenir des 
-aide-mémoire -- petits « pense-bêtes » -- qui donnent des indications sur ce que doit contenir un argument donné. 
-Les aide-mémoire, entourés de « •‹ » et « › »\footnote{Notez que « \texttt{‹} » et « \texttt{›} » sont des guillemets simples et non les glyphes « < » et « > ».}, sont placés à l'intérieur des arguments ; si le premier argument contient un aide-mémoire, celui-ci doit être entouré de deux \verb|\#INS\#| afin qu'il soit sélectionné d'abord.
+%The features mentioned in the previous sub-sections allow completions to contain Notes---short ``memory joggers'' that have some information about the contents of a given argument. The notes are contained within arguments and are surrounded by ``•‹'' and ``›\footnote{Note that `\texttt{‹}' and `\texttt{›}' are single ``guillemot'' glyphs, not `<' and `>'.}'' within the arguments; if the first argument contains a note it should be surrounded by two \verb|#INS#| so it is the initial selection.
 
-%The changes mentioned in the previous sub-sections allow completions to contain Comments---short ``memory joggers'' that have some information about the contents of a given argument. The comments are contained within arguments and are surrounded by ``•‹'' and ``›\footnote{Note that `\texttt{‹}' and `\texttt{›}' are single ``guillemot'' glyphs, not `<' and `>'.}'' within the arguments; if the first argument contains a comment it should be surrounded by two \verb|#INS#| so it is the initial selection.
+\subsection*{Le fichier \CCT}
+%\subsection*{The \CCT\ File}
 
-\subsection*{Nouveau fichier \CCT}
-%\subsection*{The New \CCT\ File}
-
-Par rapport à la version originale, il y a quelques changements dans le nouveau fichier \CCT\ qui vient avec cette version de \TS\ :
+Par rapport à la version originale, il y a quelques changements dans le fichier \CCT\ qui vient avec \TS\ :
 \begin{itemize}
 \item Il y a quelques corrections, mineures, de bogues, et quelques environnements et commandes supplémentaires ;
 \item toutes les commandes \verb|#INS#| isolées sont remplacées par des \verb|#INS#•#INS#| afin que 
 le repère initial soit sélectionné, \selmark. Il s'agit d'un souci de cohérence entre l'apparence et le comportement 
 lorsque vous utilisez les commandes \mnu{Repère suivant/précédent} ;
-\item il y a un peu (trop peu?) d'exemples d'aide-mémoire dans les commandes et les environnements.
+\item il y a un peu (trop peu?) d'exemples de notes dans les commandes et les environnements.
 \end{itemize}
 
-%There are a few changes to the new \CCT\ file that comes with this version of \TS\ when compared to the one supplied with the original add-on version:
+%There are a few changes to the \CCT\ file that comes with \TS\ when compared to the one supplied with the original add-on version:
 %\begin{itemize}
 %\item
 %there are some minor bug fixes and a few additional environments and commands;
 %\item
 %all single \verb|#INS#| commands are replaced by \verb|#INS#•#INS#| so that the initial selection is a selected Mark, \selmark. This is for consistency with the appearance and behavior when using the \texttt{Next/Previous Mark} commands;
 %\item
-%there are a few (too few?) examples of comments in commands and environments.
+%there are a few (too few?) examples of notes in commands and environments.
 %\end{itemize}
 
-\subsection*{Nouveaux raccourcis clavier dans \TS{} à partir de 2.36}
-%\subsection*{Additional Shortcuts in \TS\ 2.36 and Later}
+\subsection*{Raccourcis supplémentaires}
+%\subsection*{Additional Shortcuts}
 
-En plus de \ctlkey\,-\,\cmdkey\,-\,\textsf{F/G} pour, \mnu{Repère suivant} et \mnu{Repère précédent}, \TS{} 2.36 introduit le raccourci \optkey/\ctlkey\,-\,\esckey\ comme alternative pour atteindre ces éléments de menu. Si vous voulez supprimer cette disposition, éxécutez la commande suivante :
-\begin{verbatim}
-defaults write TeXShop CommandCompletionAlternateMarkShortcut NO
-\end{verbatim}
-dans le \texttt{Terminal}. Pour revenir au réglage précédent remplacer \texttt{NO} par \texttt{YES}.  
+En plus de \ctlkey\,-\,\cmdkey\,-\,\textsf{F/G} pour \mnu{Repère suivant} et \mnu{Repère précédent}, \optkey/\ctlkey\ et la touche de déclenchement (\optkey/\ctlkey\,-\,\esckey, ou \optkey/\ctlkey\,-\,\tabkey\ si Tab est la touche de déclenchement) permettent aussi d'atteindre ces éléments de menu. Si une autre application a besoin de ces touches, désactivez \mnu{Aller au repère suivant ou précédent avec Option ou Contrôle et la touche de déclenchement} dans \mnu{TeXShop}\To\mnu{Réglages…}\To\mnu{Clavier}.
 
-%Besides \ctlkey\,-\,\cmdkey\,-\,\texttt{F/G} for \mnu{Next/Previous Mark} \TS\ 2.36 introduced the \optkey/\ctlkey\,-\,\esckey\ as alternates for those menu items. If you wish to turn that feature off execute the command
-%\begin{verbatim}
-%defaults write TeXShop CommandCompletionAlternateMarkShortcut NO
-%\end{verbatim}
-%in \texttt{Terminal} to turn it off or substitute \texttt{YES} for \texttt{NO} in the command to turn it back on.
+%Besides \ctlkey\,-\,\cmdkey\,-\,\texttt{F/G} for \mnu{Next/Previous Mark}, \optkey/\ctlkey\ and the trigger key (\optkey/\ctlkey\,-\,\esckey, or \optkey/\ctlkey\,-\,\tabkey\ with Tab as the trigger) are alternates for those menu items. If another application needs these keys, turn off \mnu{Move to the next or previous mark with Option or Control and the trigger key} in \mnu{TeXShop}\To\mnu{Settings}\To\mnu{Keyboard}.
 
 \section*{Utilisation}
 %\section*{Usage}
 
-\subsection*{Complètement de commande}
+\subsection*{Complétion des commandes}
 %\subsection*{Command Completion}
 
-Une utilisation typique du complètement de commande est d'installer des environnements. Pour ce faire, tapez 
+Une utilisation typique de la complétion des commandes est d'installer des environnements. Pour ce faire, tapez 
 \verb|\b| puis \esckey ; ce qui devrait vous donner \verb|\begin{|. Ensuite, commencez à taper le nom de l'environnement, p. ex., \verb|eq| puis \esckey\ ce qui donnera : 
 \begin{verbatim}
 \begin{equation}
@@ -271,7 +248,7 @@ Une utilisation typique du complètement de commande est d'installer des environ
 \end{equation}•
 \end{verbatim}
 tandis que l'\esckey\ suivant donnera \texttt{eqnarray} suivi de sa variante étoilée (\texttt{*}). Après avoir entré le 
-texte de votre équation au niveau du curseur exécutez la commande \mnu{Source}\To\ \mnu{Commande de complètement}\To\ \mnu{Repères}\To\mnu{Repère suivant} et le curseur sélectionnera (ou supprimera, si \mnu{Repère suivant 
+texte de votre équation au niveau du curseur exécutez la commande \mnu{Repère suivant} du menu \mnu{Édition}\To\mnu{Repères} et le curseur sélectionnera (ou supprimera, si \mnu{Repère suivant 
 (Ôter)} est utilisé) le « \texttt{•} » suivant et vous pourrez commencer à taper le texte qui suit.
 
 Les macros sont également très pratiques pour les commandes qui prennent plusieurs arguments. Par exemple, 
@@ -288,7 +265,7 @@ commande \mnu{Repère suivant} pour passer à l'argument suivant, etc.
 %|selmark
 %\end{equation}•
 %\end{verbatim}
-%while the next \esckey\ gives \texttt{eqnarray} followed by it's \texttt{*}-variant. After entering your equation text at the cursor run the \mnu{Source}\To\mnu{Completion}\To\mnu{Marks}\To\mnu{Next Mark} command and the cursor will select (and  delete if \mnu{Next Mark (Del)} is used) the next `\texttt{•}' so you can start to type following text.
+%while the next \esckey\ gives \texttt{eqnarray} followed by it's \texttt{*}-variant. After entering your equation text at the cursor run the \mnu{Edit}\To\mnu{Marks}\To\mnu{Next Mark} command and the cursor will select (and  delete if \mnu{Next Mark (Del)} is used) the next `\texttt{•}' so you can start to type following text.
 %
 %The macros are also handy for commands that take multiple arguments. For example, to create a new command with an optional argument type \verb|\new| or \verb|\newc| and then \esckey\ three times to get
 %\begin{verbatim}
@@ -299,7 +276,7 @@ commande \mnu{Repère suivant} pour passer à l'argument suivant, etc.
 \subsection*{Abréviations}
 %\subsection*{Abbreviations}
 
-En plus du complètement de commande, il existe aussi de nombreuses abréviations pour les commandes. La 
+En plus de la complétion des commandes, il existe aussi de nombreuses abréviations pour les commandes. La 
 principale différence est que les abréviations ne sont pas seulement le début d'un nom de commande. Par exemple, 
 taper \texttt{benu}, puis \esckey\ \emph{au début d'une ligne}\footnote{Ou après tout autre caractère de début de mot \emph{(\texttt{Word Boundary Character})}.} produira l'environnement complet d'une énumération :
 \begin{verbatim}
@@ -354,8 +331,8 @@ mathématique en ligne : p. ex., \verb|dxcd| donne \verb|\(\Delta\)|.
 %Finally, preceding by a `\texttt{d}' gives the following Greek character as an in-line math equation: e.g., \verb|dxcd| gives \verb|\(\Delta\)|.
 %\end{enumerate}
 
-Les abréviations seront complétées et bouclées par le biais des correspondances tout comme les complètements de 
-commande : par exemple, l'abréviation \texttt{newcoo} (notez le « \texttt{oo} » à la fin de l'abréviation) suivi 
+Les abréviations seront complétées et bouclées par le biais des correspondances tout comme les complétions de 
+commandes : par exemple, l'abréviation \texttt{newcoo} (notez le « \texttt{oo} » à la fin de l'abréviation) suivi 
 d'une pression sur \esckey\ ou \texttt{newc} suivi de trois pressions sur la touche \esckey{}, les deux placées sur une nouvelle ligne, donneront \verb|\newcommand{|\selmark\verb|}[•][•]{•}|, le \verb|\newcommand| avec deux arguments optionnels. Il existe des abréviations de remplacement pour certaines commandes : p. ex., \texttt{ncm} donne le même résultat que  \texttt{newc}. 
 
 Je vous suggère de lire le fichier \CCT\ pour voir les abréviations disponibles ; toutes les lignes avec « \kern-1.7pt\texttt{:=} » sont des abréviations. Naturellement, vous pouvez les modifier selon vos besoins, en ajouter ou 
@@ -365,12 +342,12 @@ en supprimer.
 %
 %I suggest that you read through the \CCT\ file to see what abbreviations are available; all lines with `\kern-1.7pt\texttt{:=}' are abbreviations. Naturally, you can change them to suit your needs and add and delete others.
 
-\subsection*{Aide-mémoire}
-%\subsection*{Comments}
+\subsection*{Notes}
+%\subsection*{Notes}
 
 Il est facile de se souvenir des arguments des commandes utilisées assez souvent, mais ce n'est pas le cas pour 
-celles qui le sont rarement. Ces dernières sont toutes indiquées pour les aide-mémoire. L'ordre des arguments de la 
-commande \verb|\rule| en est un exemple ; Tapez \verb|\rul| et deux fois \esckey\ pour obtenir \verb|\rule[|\selcomrule\verb|]{•‹width›}{•‹height›}|, la version avec l'argument optionnel\footnote{Soit, \texttt{\textbackslash rule[\#INS\#•‹lift›\#INS\#]\{•‹width›\}\{•‹height›\}} dans le fichier \CCT.}. Un autre exemple est l'environnement \texttt{wrapfigure} de l'extension \texttt{wrapfig}, qui dispose de versions différentes par le nombre et les positionnements des arguments facultatifs. Pour voir les variations avec les aide-mémoire, tapez \texttt{bwr} sur une ligne vide et appuyez sur \esckey\ pour obtenir :
+celles qui le sont rarement. Ces dernières sont toutes indiquées pour les notes. L'ordre des arguments de la 
+commande \verb|\rule| en est un exemple ; Tapez \verb|\rul| et deux fois \esckey\ pour obtenir \verb|\rule[|\selcomrule\verb|]{•‹width›}{•‹height›}|, la version avec l'argument optionnel\footnote{Soit, \texttt{\textbackslash rule[\#INS\#•‹lift›\#INS\#]\{•‹width›\}\{•‹height›\}} dans le fichier \CCT.}. Un autre exemple est l'environnement \texttt{wrapfigure} de l'extension \texttt{wrapfig}, qui dispose de versions différentes par le nombre et les positionnements des arguments facultatifs. Pour voir les variations avec les notes, tapez \texttt{bwr} sur une ligne vide et appuyez sur \esckey\ pour obtenir :
 \begin{verbatim}
 \begin{wrapfigure}{|selcombwra}{•‹width›}
 •
@@ -379,7 +356,7 @@ commande \verb|\rule| en est un exemple ; Tapez \verb|\rul| et deux fois \esckey
 pour les versions comportant des arguments optionnels appuyez successivement sur \esckey.
 
 
-%It is easy to remember the arguments for commands that are used fairly often but to forget those rarely used; these are the perfect candidates for comments. E.g., the order of the arguments for the \verb|\rule| command; type \verb|\rul| and \esckey\ twice to get \verb|\rule[|\selcomrule\verb|]{•‹width›}{•‹height›}|, the version with the optional argument\footnote{This is \texttt{\textbackslash rule[\#INS\#•‹lift›\#INS\#]\{•‹width›\}\{•‹height›\}} in the \CCT\ file.}. Another example is the \texttt{wrapfigure} environment, from the \texttt{wrapfig} package, which has multiple versions with differing numbers and positions of optional arguments. To see the variations with the comments type \texttt{bwr} on an empty line and press \esckey\ to get:
+%It is easy to remember the arguments for commands that are used fairly often but to forget those rarely used; these are the perfect candidates for notes. E.g., the order of the arguments for the \verb|\rule| command; type \verb|\rul| and \esckey\ twice to get \verb|\rule[|\selcomrule\verb|]{•‹width›}{•‹height›}|, the version with the optional argument\footnote{This is \texttt{\textbackslash rule[\#INS\#•‹lift›\#INS\#]\{•‹width›\}\{•‹height›\}} in the \CCT\ file.}. Another example is the \texttt{wrapfigure} environment, from the \texttt{wrapfig} package, which has multiple versions with differing numbers and positions of optional arguments. To see the variations with the notes type \texttt{bwr} on an empty line and press \esckey\ to get:
 %\begin{verbatim}
 %\begin{wrapfigure}{|selcombwra}{•‹width›}
 %•
@@ -390,14 +367,14 @@ pour les versions comportant des arguments optionnels appuyez successivement sur
 \subsection*{Autres environnements}
 %\subsection*{Other Environments}
 
-Les environnements non prédéfinis dans le fichier \CCT\ peuvent, toujours, être ajoutés si vous les utilisez beaucoup, mais il y a une alternative pour une utilisation occasionnelle. Les environnements peuvent être construits à l'intérieur même de l'algorithme de complètement. Tapez d'abord \verb|\b| et appuyez sur \esckey\ pour obtenir \verb|\begin{|, entrez ensuite le nom d'environnement et l'accolade de fermeture \texttt{\}}, appuyez de nouveau sur \esckey\ et la commande de clôture \verb|\end{}| avec le nom correspondant de l'environnement sera produite sur une ligne distincte.
+Les environnements non prédéfinis dans le fichier \CCT\ peuvent, toujours, être ajoutés si vous les utilisez beaucoup, mais il y a une alternative pour une utilisation occasionnelle. Les environnements peuvent être construits à l'intérieur même de l'algorithme de complétion. Tapez d'abord \verb|\b| et appuyez sur \esckey\ pour obtenir \verb|\begin{|, entrez ensuite le nom d'environnement et l'accolade de fermeture \texttt{\}}, appuyez de nouveau sur \esckey\ et la commande de clôture \verb|\end{}| avec le nom correspondant de l'environnement sera produite sur une ligne distincte.
 
 %Environments that aren't built into the \CCT\ file can always be added if you use them a lot but there is an alternative for occasional use. Built into the completion algorithm is a way to complete environments. First press \verb|\b| and \esckey\ to get \verb|\begin{|, enter the environment name and the closing \texttt{\}} and then \esckey\ again; the closing \verb|\end{}| with the corresponding environment name will be generated on a separate line.
 
 \section*{Abréviations du fichier \CCT}
 %\section*{Abbreviations in \CCT}
 
-Cette section contient, nous l'espérons, la liste complète des abréviations fournies dans \CCT. La liste a été partagée entre, les environnements, les commandes et les déclarations, et les lettres grecques. Si vous donnez le début d'une abréviation la recherche va commencer par la première abréviation similaire à votre proposition et à chaque pression de \esckey\ elle va descendre dans la liste jusqu'à ce qu'il n'y ait plus aucune identité : p.~ex., si vous tapez \texttt{be} des pressions successives de \esckey\ correspondront à \texttt{benu}, \texttt{benuo}, \texttt{bequ}, \texttt{bequs}, \texttt{beqn} et \texttt{beqns} avant de retourner à l'original \texttt{be}. Ajouter plus de lettres à l'abréviation peut vous permettre d'arriver au résultat escompté en utilisant moins souvent la touche \esckey. En réalité, certaines des commandes et déclarations sont éparpillées entre les environnements dans le fichier \CCT\ si bien qu'il pourrait y avoir, parfois, des éléments en plus. Les tableaux ne présentent pas les complètements standards ni les versions « \verb"\" » des abréviations.%\smallskip
+Cette section contient, nous l'espérons, la liste complète des abréviations fournies dans \CCT. La liste a été partagée entre, les environnements, les commandes et les déclarations, et les lettres grecques. Si vous donnez le début d'une abréviation la recherche va commencer par la première abréviation similaire à votre proposition et à chaque pression de \esckey\ elle va descendre dans la liste jusqu'à ce qu'il n'y ait plus aucune identité : p.~ex., si vous tapez \texttt{be} des pressions successives de \esckey\ correspondront à \texttt{benu}, \texttt{benuo}, \texttt{bequ}, \texttt{bequs}, \texttt{beqn} et \texttt{beqns} avant de retourner à l'original \texttt{be}. Ajouter plus de lettres à l'abréviation peut vous permettre d'arriver au résultat escompté en utilisant moins souvent la touche \esckey. En réalité, certaines des commandes et déclarations sont éparpillées entre les environnements dans le fichier \CCT\ si bien qu'il pourrait y avoir, parfois, des éléments en plus. Les tableaux ne présentent pas les complétions standards ni les versions « \verb"\" » des abréviations.%\smallskip
 
 %This section contains a, hopefully, complete list of the abbreviations supplied in the latest \CCT. The list has been broken up into Environments, Commands \& Declarations and Greek Letters. If you supply a certain beginning abbreviation the search will start at the first match to what you supply and succeeding presses of \esckey\ will go down the list until there is no longer a match; e.g. if you type \texttt{be} succeeding presses of \esckey\ will match \texttt{benu}, \texttt{benuo}, \texttt{bequ}, \texttt{bequs}, \texttt{beqn} and \texttt{beqns} before returning to the original \texttt{be}. Adding more letters to the abbreviation may get you to the desired completion with fewer presses of \esckey. In reality some of the Commands \& Declarations are scattered between the Environments in the \CCT\ file so there might be additional items at times. The tables don't include standard completions or the `\verb"\"' versions of the abbreviations.
 
@@ -428,7 +405,7 @@ Cette section contient, nous l'espérons, la liste complète des abréviations f
 \subsection*{Abréviations des environnements}
 %\subsection*{Environment Abbreviations}
 
-Le \textsc{Tableau}~\Vref{tbl:environments} contient une liste des abréviations, pour différents environnements, 
+Le \textsc{Tableau}~\ref{tbl:environments}, page~\pageref{tbl:environments}, contient une liste des abréviations, pour différents environnements, 
 fournies dans le fichier \CCT. Plusieurs environnements voisins verticalement portent le même nom. Ils correspondent à des variations dans le nombre et la répartition des arguments optionnels possibles ou à des variantes étoilées (\texttt{*}). Il se peut qu'il y ait, aussi, plus d'une abréviation pour le même environnement.
 
 %Table (\ref{tbl:environments}) on page \pageref{tbl:environments} contains a list of abbreviations for different environments supplied in the \CCT\ file. Multiple vertically adjacent Environments with the same name correspond to variations in number and distribution of possible optional arguments or \texttt{*}-variants. There can also be more than one abbreviation for the same environment.
@@ -454,14 +431,14 @@ Si vous ajoutez des éléments au fichier \CCT{}, vous devez connaître certaine
 %If you are adding items to the \CCT\ there are a few things you should know about its structure:
 \begin{itemize}
 \item 
-Chaque environnement possède trois entrées : un complétement qui supprime le \verb|\begin| de tête, c.-à-d., qu'il commence avec une accolade « \texttt{\{} » et le nom de l'environnement ; deux abréviations qui ont un nom d'abréviation sans barre oblique inverse (\verb|\|) et l'abréviation, elle-même, avec la barre oblique inverse. Les commandes peuvent avoir plusieurs formes ; la commande intégrale ainsi qu'une ou plusieurs abréviations, toutes avec ou sans la barre oblique inverse \verb|\|.
+Chaque environnement possède trois entrées : une complétion qui supprime le \verb|\begin| de tête, c.-à-d., qu'il commence avec une accolade « \texttt{\{} » et le nom de l'environnement ; deux abréviations qui ont un nom d'abréviation sans barre oblique inverse (\verb|\|) et l'abréviation, elle-même, avec la barre oblique inverse. Les commandes peuvent avoir plusieurs formes ; la commande intégrale ainsi qu'une ou plusieurs abréviations, toutes avec ou sans la barre oblique inverse \verb|\|.
 \item 
 Vous pouvez entrer les variantes des abréviations avec une terminaison un peu différentes. J'utilise un « \texttt{o} », à la fin d'une abréviation, pour un argument optionnel ; un « \texttt{oo} » pour deux arguments facultatifs ; un « \texttt{s} » pour des commandes de formes étoilées, etc.
 %Pour les abréviations, vous pouvez trier les variantes par une terminaison légèrement différente. J'utilise un « \texttt{o} », à la fin d'une abréviation, pour un argument optionnel ; un « \texttt{oo} » pour deux arguments facultatifs ; un « \texttt{s} » pour des commandes de formes étoilées, etc.
 \item 
 L'ordre d'éléments similaires, dans le fichier, amène \emph{vraiment} une différence importante dans l'ordre dans lequel ils sont trouvés : ceux placés \emph{après}, seront trouvés \emph{plus tôt} (l'exploitation du fichier est ascendante). Ainsi, l'ordre des éléments obtenus lorsque vous tapez \verb|\b| puis \esckey\ dépend purement de l'ordre des correspondances dans le fichier \CCT.
 \item 
-Pour un maximum de confort, placez un repère\footnote{En utilisant \mnu{Insérer un repère} (\cmdkey-\textsf{8}) du menu \mnu{Source}\To\mnu{Complètement}\To\mnu{Repères}.} dans chacun des arguments des commandes. Entourez le tout premier argument avec deux commandes \verb|#INS#| afin qu'il en ressorte sélectionné. Si vous voulez avoir un aide-mémoire dans tous les arguments, insérez la structure\footnote{En utilisant \mnu{Insérer un aide-mémoire} (\ctlkey-\cmdkey-\textsf{8}) du menu \mnu{Source}\To\mnu{Complètement}\To\mnu{Repères}.} nécessaire et remplissez-la.
+Pour un maximum de confort, placez un repère\footnote{En utilisant \mnu{Insérer un repère} (\cmdkey-\textsf{8}) du menu \mnu{Édition}\To\mnu{Repères}.} dans chacun des arguments des commandes. Entourez le tout premier argument avec deux commandes \verb|#INS#| afin qu'il en ressorte sélectionné. Si vous voulez avoir une note dans tous les arguments, insérez une note vide\footnote{En utilisant \mnu{Insérer un repère avec note} (\ctlkey-\cmdkey-\textsf{8}) du menu \mnu{Édition}\To\mnu{Repères}.} et remplissez-la.
 \end{itemize}%\smallskip
 
 Je suggère que vous jetiez un \oe{}il dans le fichier \CCT\ pour des exemples.
@@ -474,7 +451,7 @@ Je suggère que vous jetiez un \oe{}il dans le fichier \CCT\ pour des exemples.
 %\item
 %The order of similar items in the file \emph{does} make a dramatic difference in the order in which items are found; items placed \emph{later} will be found \emph{earlier} (the file is searched backwards). E.g., the order of items obtained when you press \verb|\b| and then \esckey\ depends purely on the order of matches in the \CCT\ file.
 %\item
-%For maximum convenience place a Mark\footnote{Using \mnu{Insert Mark} (\cmdkey-\textsf{8}) from the \mnu{Source}\To\mnu{Completion}\To\mnu{Marks} menu.} within each argument of commands. Surround the very first argument with two \verb|#INS#| commands so it comes out selected. If you want to have a comment in any arguments insert a Comment Skeleton\footnote{Using \mnu{Insert Comment} (\ctlkey-\cmdkey-\textsf{8}) from the \mnu{Source}\To\mnu{Completion}\To\mnu{Marks} menu.} and fill it in.
+%For maximum convenience place a Mark\footnote{Using \mnu{Insert Mark} (\cmdkey-\textsf{8}) from the \mnu{Edit}\To\mnu{Marks} menu.} within each argument of commands. Surround the very first argument with two \verb|#INS#| commands so it comes out selected. If you want to have a note in any arguments insert an empty Note\footnote{Using \mnu{Insert Mark with Note} (\ctlkey-\cmdkey-\textsf{8}) from the \mnu{Edit}\To\mnu{Marks} menu.} and fill it in.
 %\end{itemize}
 %I'd suggest that you take a look in the \CCT\ file for examples.
 
@@ -490,7 +467,7 @@ Je suggère que vous jetiez un \oe{}il dans le fichier \CCT\ pour des exemples.
 %\section*{What's Missing}
 
 Toutes les suggestions sont bienvenues et seront prises en considération afin d'être incluses dans les itérations 
-ultérieures du code du complètement de commande. 
+ultérieures du code de la complétion des commandes. 
 
 \vspace{5pt plus 2pt minus 1pt}\noindent
 Essayez le… J'espère que vous l'aimerez.
