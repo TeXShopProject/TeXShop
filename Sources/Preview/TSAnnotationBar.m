@@ -305,7 +305,6 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     NSArray<NSArray<NSButton *> *> *_toolGroupButtons;
     NSArray<NSNumber *> *_widthsWithGroups;   // the narrow bar with the first n groups
     NSUInteger _shownToolGroups;
-    CGFloat _barestWidth;   // only », close: the edit mode switch is in the menu of » too
     BOOL _editModeInMenu;
     NSView *_paneGround;
     TSAnnotationTextPopover *_textPopover;
@@ -536,11 +535,6 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     }
     _widthsWithGroups = widths;
     _compactWidth = widths.lastObject.doubleValue;
-    BOOL editInMenu = _editModeInMenu;
-    [self setShownToolGroups:0];
-    [self setEditModeInMenu:YES];
-    _barestWidth = ceil(_stack.fittingSize.width);
-    [self setEditModeInMenu:editInMenu];
     [self setCompact:was];
     [self setShownToolGroups:shown];
 }
@@ -553,8 +547,9 @@ static BOOL TSIsSharedPanel(NSWindow *window)
 
 // The full bar where it fits, else the narrow bar. Where even that does not fit, as over a
 // narrow Preview beside the source, the groups of tools on the right go into the menu of »,
-// so that the edit mode switch, » and close stay in the bar; where the switch does not fit
-// either, it goes into the menu too. The bar never draws beyond its place.
+// so that the edit mode switch, » and close stay in the bar; where the bar with no group is
+// still too narrow, margins included as for the groups, the switch goes into the menu too.
+// The bar never draws beyond its place.
 - (void)layoutForWidth:(CGFloat)width
 {
     BOOL compact = width < _fullWidth;
