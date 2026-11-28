@@ -178,13 +178,19 @@ static void TSMoveTextUp(NSScrollView *scroll, CGFloat distance)
 // under them (macOS 26 and later). The safe area of the content view of the window keeps it
 // while the window changes its size; the top inset of the scroll view and the frames of the
 // views can be seen in a state of the resize that AppKit is about to change again (measured
-// in macOS 15.6.1 and 26.6.2).
+// in macOS 15.6.1 and 26.6.2). A pane of the window can add a band of its own right below
+// the toolbar, as the annotation toolbar over the Preview side of the window that shows the
+// source and the Preview (#82); it is in the additional safe area of that pane.
 static CGFloat TSToolbarBand(NSView *view)
 {
     NSWindow *window = view.window;
     if (!window || !(window.styleMask & NSWindowStyleMaskFullSizeContentView))
         return 0;
-    return fmax(0, window.contentView.safeAreaInsets.top);
+    NSView *content = window.contentView;
+    CGFloat band = fmax(0, content.safeAreaInsets.top);
+    for (NSView *up = view; up != nil && up != content; up = up.superview)
+        band += fmax(0, up.additionalSafeAreaInsets.top);
+    return band;
 }
 
 // How far below the top edge of the clip view the text can be read, in points: the part of

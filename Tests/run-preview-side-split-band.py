@@ -13,7 +13,9 @@ full-size content view that is never ordered on screen. The test checks:
   the annotation toolbar, a hidden toolbar, a window of another size;
 - one part, and parts one above the other, run under the toolbar as before; unsplitting
   gives the split view back its frame, 2 points below the bottom edge included;
-- a window whose content does not run under the toolbar (before macOS 26) is left as it was;
+- a window whose content does not run under the toolbar (before macOS 26) is left as it was,
+  except below a band of the split view's side, the annotation toolbar over the Preview side of
+  the combined window (#82): the parts start below it, and get their frame back without it;
 - a split view in another window, as in the combined window, is left to that window;
 - the production call sites: mainSplitPdfKitWindow places the split view when it splits
   and when it unsplits; moving the Preview into the combined window hands the split view
@@ -49,6 +51,8 @@ MUTATIONS = {
     'split-not-placed': ('main', '        // Side by side, the parts start below the toolbar before they are given their pages.\n        [self placeSplitViewForToolbar];\n', ''),
     # Unsplitting leaves the split view below the toolbar.
     'unsplit-not-placed': ('main', '        // The part that stays runs under the toolbar again.\n        [self placeSplitViewForToolbar];\n', ''),
+    # Before macOS 26 the Preview runs on under the annotation toolbar over its side of the combined window.
+    'pane-band-ignored': ('place', '    if (host != nil && ! fullSize && TSDocumentWindowPaneBand(host) > 0)\n        below = YES;\n', ''),
     # Moving into the combined window keeps the constraints of the Preview window.
     'move-not-released': ('document', '            [self.pdfKitWindow releaseSplitViewPlacement];\n', ''),
     # Moving back leaves the parts side by side under the toolbar.
@@ -132,6 +136,14 @@ static void Check(BOOL ok, NSString *what) {
 }
 @end
 static BandToolbar *toolbarDelegate;
+
+// The band of a pane (TSDocumentWindowGlass.m): the additional safe area the test gives a side.
+static NSView *BandPane;
+CGFloat TSDocumentWindowPaneBand(NSView *view) {
+    for (NSView *up = view; up; up = up.superview)
+        if (up == BandPane) return up.additionalSafeAreaInsets.top;
+    return 0;
+}
 
 // The Preview window's state that the production methods use.
 @interface PreviewWindow : NSWindow
@@ -366,6 +378,25 @@ static void CheckNotFullSize(void) {
         split.frame = NSMakeRect(0, -2, NSWidth(content.bounds), NSHeight(content.bounds) + 2);
     }
     [combined close];
+    // A side of the combined window with the annotation toolbar over it (#82): the parts start below it.
+    NSView *side = [[NSView alloc] initWithFrame:content.bounds];
+    side.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [content addSubview:side];
+    [split removeFromSuperview];
+    split.frame = side.bounds;
+    [side addSubview:split];
+    BandPane = side;
+    side.additionalSafeAreaInsets = NSEdgeInsetsMake(36, 0, 0, 0);
+    [window placeSplitViewForToolbar];
+    Settle(window);
+    Check(window.splitViewPlacement != nil && Near(NSMaxY(split.frame), NSHeight(side.bounds) - 36) && Near(NSMinY(split.frame), 0),
+          [NSString stringWithFormat:@"without content under the toolbar, the parts start below a band of their side (%@)", NSStringFromRect(split.frame)]);
+    side.additionalSafeAreaInsets = NSEdgeInsetsZero;
+    [window placeSplitViewForToolbar];
+    Settle(window);
+    Check(window.splitViewPlacement == nil && NSEqualRects(split.frame, side.bounds),
+          [NSString stringWithFormat:@"without the band the parts fill their side again (%@)", NSStringFromRect(split.frame)]);
+    BandPane = nil;
     [window close];
 }
 

@@ -8,6 +8,8 @@
 
 static const void *TSDrawerBaseOffsetKey = &TSDrawerBaseOffsetKey;
 static const void *TSPreparedWindowKey = &TSPreparedWindowKey;
+static const void *TSPaneBandKey = &TSPaneBandKey;
+static const void *TSPaneBandPanesKey = &TSPaneBandPanesKey;
 
 // A clip view whose bounds stop at the toolbar still draws a scrolled page into the
 // toolbar when it does not clip. That covers the separator on macOS 14 and 15.
@@ -178,6 +180,56 @@ void TSDocumentWindowPrepareTrio(NSWindow *textWindow, NSWindow *previewWindow, 
     }
 }
 
+void TSDocumentWindowSetPaneBand(NSView *pane, CGFloat height)
+{
+    height = MAX(0, height);
+    NSEdgeInsets insets = pane.additionalSafeAreaInsets;
+    CGFloat old = [objc_getAssociatedObject(pane, TSPaneBandKey) doubleValue];
+    insets.top = MAX(0, insets.top - old) + height;
+    pane.additionalSafeAreaInsets = insets;
+    objc_setAssociatedObject(pane, TSPaneBandKey, height > 0 ? @(height) : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSWindow *window = pane.window;
+    if (window == nil)
+        return;
+    NSHashTable<NSView *> *panes = objc_getAssociatedObject(window, TSPaneBandPanesKey);
+    if (panes == nil && height > 0) {
+        panes = [NSHashTable weakObjectsHashTable];
+        objc_setAssociatedObject(window, TSPaneBandPanesKey, panes, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (height > 0)
+        [panes addObject:pane];
+    else
+        [panes removeObject:pane];
+}
+
+CGFloat TSDocumentWindowPaneBand(NSView *view)
+{
+    CGFloat band = 0;
+    for (NSView *up = view; up != nil; up = up.superview)
+        band += [objc_getAssociatedObject(up, TSPaneBandKey) doubleValue];
+    return band;
+}
+
+// The innermost pane with a band that holds the view, or nil.
+static NSView *TSBandPaneOf(NSView *view)
+{
+    for (NSView *up = view; up != nil; up = up.superview)
+        if ([objc_getAssociatedObject(up, TSPaneBandKey) doubleValue] > 0)
+            return up;
+    return nil;
+}
+
+// The part of a pane below its safe area: below the toolbar and the band.
+static NSRect TSPaneRectBelowBand(NSView *pane)
+{
+    NSRect rect = pane.bounds;
+    CGFloat top = MIN(NSHeight(rect), MAX(0, pane.safeAreaInsets.top));
+    if (pane.isFlipped)
+        rect.origin.y += top;
+    rect.size.height -= top;
+    return rect;
+}
+
 CGFloat TSDocumentWindowHiddenTop(NSView *view)
 {
     if (!(view.window.styleMask & NSWindowStyleMaskFullSizeContentView))
@@ -187,7 +239,16 @@ CGFloat TSDocumentWindowHiddenTop(NSView *view)
 
 BOOL TSDocumentWindowPointIsUnderToolbar(NSWindow *window, NSPoint point)
 {
-    if (!window || !(window.styleMask & NSWindowStyleMaskFullSizeContentView))
+    if (!window)
+        return NO;
+    for (NSView *pane in [objc_getAssociatedObject(window, TSPaneBandPanesKey) allObjects]) {
+        if (pane.window != window || pane.isHiddenOrHasHiddenAncestor)
+            continue;
+        NSPoint local = [pane convertPoint:point fromView:nil];
+        if (NSPointInRect(local, pane.bounds) && !NSPointInRect(local, TSPaneRectBelowBand(pane)))
+            return YES;
+    }
+    if (!(window.styleMask & NSWindowStyleMaskFullSizeContentView))
         return NO;
     return point.y >= NSMaxY(window.contentLayoutRect);
 }
@@ -195,7 +256,12 @@ BOOL TSDocumentWindowPointIsUnderToolbar(NSWindow *window, NSPoint point)
 NSRect TSDocumentWindowRectBelowToolbar(NSView *view, NSRect rect)
 {
     NSWindow *window = view.window;
-    if (!window || !(window.styleMask & NSWindowStyleMaskFullSizeContentView))
+    if (!window)
+        return rect;
+    NSView *pane = TSBandPaneOf(view);
+    if (pane != nil)
+        rect = NSIntersectionRect(rect, [view convertRect:TSPaneRectBelowBand(pane) fromView:pane]);
+    if (!(window.styleMask & NSWindowStyleMaskFullSizeContentView))
         return rect;
     return NSIntersectionRect(rect, [view convertRect:window.contentLayoutRect fromView:nil]);
 }
