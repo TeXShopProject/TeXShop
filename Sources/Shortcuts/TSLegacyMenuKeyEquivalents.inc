@@ -250,7 +250,7 @@ static NSString *TSLegacyFormerTitleIdentifier(NSString *title)
     return identifiers[TSLegacyComparableTitle(title)];
 }
 #include "TSLegacyMenuTitles.inc"
-// Titles of 5.59 and 6.00 RC2 that menus and items had before they took Apple's terms or were otherwise renamed, in every
+// Titles of 5.59, 6.00 RC2 and 6.00 RC5 that menus and items had before they took Apple's terms or were otherwise renamed, in every
 // language (TSLegacyMenuTitles.inc, written by Scripts/update-legacy-menu-titles.py): the item with that identifier, or
 // the menu that holds an item with that identifier.
 static NSDictionary<NSString *, NSArray<NSString *> *> *TSLegacyRenamedTable(NSArray<NSArray<NSString *> *> *rows)
