@@ -45,6 +45,9 @@ MUTATIONS = {
     # Every step of a resize keeps the text that is at the top then, and the pixels add up.
     # Only PDFKit up to macOS 26 puts its place on whole pixels: seen in the system model there.
     'remeasured': ('TSPreviewScrollerKeeper.m', '    BOOL keepAgain = atEdge.valid &&', '    BOOL keepAgain = NO &&'),
+    # A band that changes while a change of the size is being settled is not followed (#85).
+    'band-change-during-resize-dropped': ('TSPreviewScrollerKeeper.m',
+        '                if (last.bandChangePending && view) {\n', '                if (NO) {\n'),
     # The text under the toolbar is kept instead of the text at the top of the readable area.
     'clip-top': ('TSPreviewScrollerKeeper.m', '    CGFloat band = fmax(0, content.safeAreaInsets.top);\n', '    CGFloat band = 0;\n'),
     # The text kept by the last change is kept again although the view was scrolled since.
@@ -398,6 +401,26 @@ int main(int argc, char **argv) { @autoreleasepool {
             PDFView *view = MakeView(window.contentView.bounds, document, YES, NO);
             [window.contentView addSubview:view]; SetSize(window, 900, 650);
             Check(toolbarHidden || Scroll(view).contentInsets.top > 20, @"the view has the band under the toolbar as its top inset");
+            // #85: the toolbar is hidden or shown right after a change of the size, before the
+            // event loop waits (as full screen can do). The top inset and the vertical scroller
+            // follow the new band once the change has settled; the size of the view does not
+            // change with the band, and it is not laid out again.
+            [TSPreviewScrollerKeeper installInView:view];
+            view.scaleFactor = 2; SetSize(window, 900, 650);
+            for (int step = 0; step < 2; step++) {
+                SetSize(window, 900, step ? 650 : 620);
+                [window setFrame:NSOffsetRect(NSInsetRect(window.frame, 0, step ? 10 : -10), 0, 0) display:NO];
+                window.toolbar.visible = !window.toolbar.visible;
+                [window layoutIfNeeded]; RunLoop(); RunLoop();
+                NSScrollView *scroll = Scroll(view);
+                NSScroller *scroller = scroll.verticalScroller;
+                NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
+                CGFloat band = NSHeight([window.contentView frame]) - NSMaxY(window.contentLayoutRect);
+                CGFloat mag = scroll.magnification > 1 ? scroll.magnification : 1;
+                Check(fabs(scroll.contentInsets.top * mag - band) < 1.5 && fabs(NSMaxY(bar) - NSMaxY(window.contentLayoutRect)) < 1.5,
+                      [NSString stringWithFormat:@"the toolbar %@ right after a change of the size: the top inset and the scroller follow the band (%.1f, band %.1f, scroller %.1f, line %.1f)",
+                       window.toolbar.visible ? @"shown" : @"hidden", scroll.contentInsets.top * mag, band, NSMaxY(bar), NSMaxY(window.contentLayoutRect)]);
+            }
         }
 
         // A window split into a top and a bottom part, with the divider keeper: the width and
