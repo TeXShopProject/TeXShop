@@ -263,6 +263,7 @@ tiToolTipHtmlSearch           = "Buscar";
 
 "Page Layout" = "Layout da página";
 "tiLabelTSPreviewAppearance" = "Aparência";
+"tiLabelTSWindowTheme" = "Tema";
 "Continuous Two Pages" = "Várias páginas duplas";
 "Restore Document Settings" = "Restaurar ajustes do documento";
 "Single Page" = "Uma única página";

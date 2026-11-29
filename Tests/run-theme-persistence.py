@@ -6,7 +6,7 @@ from source_tree import include_args
 R=Path(__file__).resolve().parents[1];source=(R/'Sources/Settings/TSPreferences-Color.m').read_text()
 def method(sig):
  a=source.index('\n'+sig)+1;return source[a:source.index('\n}',a)+2]
-methods='\n'.join(map(method,['- (IBAction)SaveEditedStyle:', '- (IBAction)themeSelectionChanged:', '- (void)themeListDidChooseTitle:', '- (void)loadEditingTheme', '- (void)themeListDidChangeTitle:', '- (void)fillThemeMenus', '- (void)setThemeEditingEnabled:']))
+methods='\n'.join(map(method,['- (IBAction)SaveEditedStyle:', '- (IBAction)themeSelectionChanged:', '- (void)themeListDidChooseTitle:', '- (void)loadEditingTheme', '- (void)themeListDidChangeTitle:', '- (void)fillThemeMenus', '- (void)setThemeEditingEnabled:', '- (void)themesMayHaveChangedOutside:']))
 def line(sig):
  a=source.index('\n'+sig)+1;return source[a:source.index('\n',a)]
 # The one-line methods and the function that composes the names stored in the settings.
@@ -25,6 +25,10 @@ mutations={
  'rename-follows':('[SUD setObject:newTitle ?: @"LiteTheme" forKey:DefaultLiteThemeKey];',';'),
  'delete-fallback':('newTitle ?: @"DarkTheme"','newTitle'),
  'rename-editing':('if ([self.editingThemeTitle isEqualToString:oldTitle] && newTitle != nil) self.editingThemeTitle = newTitle;',';'),
+ 'no-title-notice':('        [NSNotificationCenter.defaultCenter postNotificationName:TSThemeTitleChangedNotification object:self userInfo:info];\n',''),
+ 'notice-after-recolor':('    if (changedTitle != nil) {\n        NSMutableDictionary *info','    if (inUse) [self applyEffectsForPreferenceKeys:[NSSet setWithArray:@[DefaultLiteThemeKey, DefaultDarkThemeKey]]];\n    inUse = NO;\n    if (changedTitle != nil) {\n        NSMutableDictionary *info'),
+ 'outside-ignored':('        if (!(self->_prefsWindow.visible || self->_prefsWindow.miniaturized)) return;\n        [self fillThemeMenus];','        return;'),
+ 'outside-edit-ignored':('        } else if (![[store readTitle:(NSString *_Nonnull)editing] isEqual:self.lastSavedEditingColors]) {','        } else if (NO) {'),
  'restore-reload':('if ([self.editingThemeTitle isEqualToString:oldTitle]) [self loadEditingTheme];',';'),
 }
 # Mutations of the theme file store: the whole edited dictionary written over the file, and the file read outside the
@@ -57,6 +61,7 @@ program=r'''
 #import "MemoryDefaults.h"
 #import "TestAppKitIsolation.h"
 #import "TSThemeFileStore.h"
+#import "TSWindowTheme.h"
 #import "TSThemeSystemColor.h"
 static TSMemoryDefaults *memory;
 #define SUD memory
@@ -93,6 +98,7 @@ static NSString *ColorPath;
 - (NSDictionary *)readTitle:(NSString *)title {NSDictionary *colors=[super readTitle:title];void (^hook)(void)=self.afterRead;self.afterRead=nil;if(hook)hook();return colors;}
 @end
 @interface FakePanel:NSObject
+@property BOOL visible, miniaturized;
 @property FakePanel *attachedSheet;
 @property FakePanel *sheetParent;
 @property NSView *contentView;
@@ -152,12 +158,14 @@ static NSMutableArray *alertButtons;
 @property(copy) NSString *editingThemeTitle;
 @property ListStub *themeList;
 @property TSThemeFileStore *store;
-@property NSUInteger errors,fills;
+@property NSUInteger errors,fills,deactivations;
 @end
 @implementation Probe
 - (TSThemeFileStore *)themeStore{return self.store;}
 - (void)showPreferenceError:(NSString *)message{self.errors++;}
 - (void)FillInColorWells{self.fills++;}
+- (BOOL)settingsWindowIsDark{return NO;}
+- (void)deactivatePreferenceColorWells{self.deactivations++;}
 // The file test observes the coordinator boundary; SettingsOwnerEffects tests
 // the complete production preparation and notification dispatcher independently.
 - (void)applyEffectsForPreferenceKeys:(NSSet<NSString *> *)keys {
@@ -359,16 +367,23 @@ int main(int argc,char **argv){@autoreleasepool{
  // The list tells Settings of a renamed or deleted theme: Light and Dark Mode follow a rename and fall back to TeXShop's
  // own themes when theirs is deleted; restored colors are shown again.
  [SUD setObject:@"Light" forKey:DefaultLiteThemeKey];[SUD setObject:@"Dark" forKey:DefaultDarkThemeKey];
+ // Windows given a theme in Source > Theme (Issue #84) hear of each change.
+ NSMutableArray<NSDictionary *> *notices=[NSMutableArray array];NSMutableArray<NSNumber *> *noticeReloads=[NSMutableArray array];
+ id noticeObserver=[NSNotificationCenter.defaultCenter addObserverForName:TSThemeTitleChangedNotification object:nil queue:nil usingBlock:^(NSNotification *n){[notices addObject:n.userInfo ?: @{}];[noticeReloads addObject:@(reloads)];}];
  [p themeListDidChooseTitle:@"Light"];
  check([p.store renameTitle:@"Light" to:@"Bright" error:NULL],"rename the light theme");
  NSUInteger before=reloads;
  [p themeListDidChangeTitle:@"Light" to:@"Bright"];
+ check(noticeReloads.count==1 && noticeReloads[0].unsignedIntegerValue==before,"the windows hear of the rename before the documents are recolored, which reads their theme again");
  check([[SUD stringForKey:DefaultLiteThemeKey] isEqual:@"Bright"] && [p.editingThemeTitle isEqual:@"Bright"] && [p->LiteStyle.titleOfSelectedItem isEqual:@"Bright"] && ![p->LiteStyle.items containsObject:@"Light"] && reloads==before+1,"Light Mode follows its renamed theme and documents are recolored");
  [NSFileManager.defaultManager removeItemAtURL:[p.store URLForTitle:@"Dark"] error:NULL];
  [p themeListDidChangeTitle:@"Dark" to:nil];
  check([[SUD stringForKey:DefaultDarkThemeKey] isEqual:@"DarkTheme"] && [[SUD stringForKey:DefaultLiteThemeKey] isEqual:@"Bright"] && reloads==before+2,"Dark Mode gives way to DarkTheme when its theme is deleted");
  before=reloads;[p themeListDidChangeTitle:@"NINE" to:@"Nine"];
  check(reloads==before,"renaming a theme in use by neither mode does not recolor documents");
+ check(notices.count==3 && [notices[0] isEqual:(@{TSThemeOldTitleKey:@"Light",TSThemeNewTitleKey:@"Bright"})] && [notices[1] isEqual:(@{TSThemeOldTitleKey:@"Dark"})]
+       && [notices[2] isEqual:(@{TSThemeOldTitleKey:@"NINE",TSThemeNewTitleKey:@"Nine"})],"every rename and deletion is told to the windows that use the theme");
+ [NSNotificationCenter.defaultCenter removeObserver:noticeObserver];
  NSUInteger fillsBefore=p.fills;NSMutableDictionary *bright=[[p.store readTitle:@"Bright"] mutableCopy];bright[@"EditorText"]=@[@1,@0,@0,@1];[p.store writeColors:bright title:@"Bright" error:NULL];
  [p themeListDidChangeTitle:@"Bright" to:@"Bright"];
  check([p->EditingColors[@"EditorText"] isEqual:(@[@1,@0,@0,@1])] && p.fills==fillsBefore+1 && reloads==before+1,"restored colors of the theme being edited are shown and applied");
@@ -394,6 +409,24 @@ int main(int argc,char **argv){@autoreleasepool{
  NSColorWell *theme=[[NSColorWell alloc]initWithFrame:NSZeroRect],*cursor=[[NSColorWell alloc]initWithFrame:NSZeroRect];
  cursor.action=@selector(BlockCursorColorChanged:);[view addSubview:theme];[view addSubview:cursor];
  [p setThemeEditingEnabled:NO inView:view];check(!theme.enabled && cursor.enabled,"unreadable theme does not disable cursor color");
+ // Back in TeXShop with Settings open after a theme file was deleted outside it (Issue #84): the menus, the list and
+ // the theme being edited follow; with Settings closed nothing is done.
+ [p.store writeColors:@{@"EditorText":@[@1,@1,@1,@1]} title:@"Gone" error:NULL];
+ [SUD setObject:@"Original" forKey:DefaultLiteThemeKey];[SUD setObject:@"Bright" forKey:DefaultDarkThemeKey];
+ [p fillThemeMenus];p.editingThemeTitle=@"Gone";p->LiteStyle.titleOfSelectedItem=@"Gone";
+ [NSFileManager.defaultManager removeItemAtURL:[p.store URLForTitle:@"Gone"] error:NULL];
+ p.themeList=[ListStub new];p->_prefsWindow.visible=NO;
+ [p themesMayHaveChangedOutside:nil];[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+ check([p.editingThemeTitle isEqual:@"Gone"] && p.themeList.reloads==0,"with Settings closed, coming back to TeXShop does nothing there");
+ p->_prefsWindow.visible=YES;
+ [p themesMayHaveChangedOutside:nil];[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+ check([p->LiteStyle.titleOfSelectedItem isEqual:@"Original"] && [p.editingThemeTitle isEqual:@"Original"] && p.themeList.reloads==1 && p.deactivations==1,"with Settings open, the menus, the list and the theme being edited follow a theme deleted outside, and no well stays active");
+ // The theme being edited put back or changed outside: the wells show the file.
+ NSMutableDictionary *changedOutside=[[p.store readTitle:@"Original"] mutableCopy];changedOutside[@"EditorText"]=@[@0.25,@0.5,@0.75,@1];[p.store writeColors:changedOutside title:@"Original" error:NULL];
+ [p themesMayHaveChangedOutside:nil];[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+ check([p->EditingColors[@"EditorText"] isEqual:(@[@0.25,@0.5,@0.75,@1])] && [p.lastSavedEditingColors isEqual:[p.store readTitle:@"Original"]] && p.deactivations==2,"the theme being edited, changed outside, is read again");
+ [p themesMayHaveChangedOutside:nil];[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+ check(p.deactivations==2,"an unchanged theme being edited is left as it is");
  [NSNotificationCenter.defaultCenter removeObserver:token];
  puts("PASS: theme selection, save failure, last-success fallback, the theme list's file operations, and renamed or deleted themes in use");
 }return 0;}

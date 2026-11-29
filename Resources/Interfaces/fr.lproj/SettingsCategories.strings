@@ -147,9 +147,9 @@
 "catalog.spelling.1.4.title" = "Ne pas vérifier les paramètres";
 "catalog.spelling.1.5.title" = "Ne pas vérifier les commentaires";
 "group.appearance.0.title" = "Thèmes";
-"catalog.appearance.0.0.title" = "Thème pour le mode clair";
+"catalog.appearance.0.0.title" = "Thème par défaut pour le mode clair";
 "catalog.appearance.0.0.former" = "";
-"catalog.appearance.0.1.title" = "Thème pour le mode sombre";
+"catalog.appearance.0.1.title" = "Thème par défaut pour le mode sombre";
 "group.appearance.1.title" = "Modifier le thème";
 "theme.list.add" = "Nouveau thème";
 "theme.list.remove" = "Placer le thème dans la corbeille";

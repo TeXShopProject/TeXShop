@@ -91,6 +91,7 @@
 #import "TSPreviewAppearance.h"  // added by Terada
 #import "TSFullSplitDivider.h"
 #import "TSAdvancedFindPanelController.h"
+#import "TSWindowTheme.h"
 
 
 #define COLORTIME  0.02
@@ -4008,6 +4009,8 @@ if ( ! skipTextWindow)
     
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(changeColorsFromNotification:)
           name:SourceColorChangedNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(themeTitleChanged:)
+          name:TSThemeTitleChangedNotification object:nil];
 	
 
 
@@ -5968,13 +5971,13 @@ if ( ! skipTextWindow) {
 
     // The background of the current theme, chosen and resolved as a change of theme does
     // (-changeColorsFromNotification:, -changeColorsUsingDictionary:), also when the theme lacks it.
-    NSDictionary *colorDictionary = liteColors;
+    BOOL sourceDark = NO;
     BOOL withDarkColors = NO;
 #ifdef MOJAVEORHIGHER
-    if ((atLeastMojave) && (textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua))
-        colorDictionary = darkColors;
+    sourceDark = (atLeastMojave) && (textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua);
     withDarkColors = (atLeastMojave) && (textWindow.effectiveAppearance.name == NSAppearanceNameDarkAqua);
 #endif
+    NSDictionary *colorDictionary = [self themeColorsForDark: sourceDark];
     NSColor *backgroundColor = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorBackground" fromDictionary: colorDictionary isWindowDark: withDarkColors];
 	if(windowIsSplit){
 		[textView1 setBackgroundColor:backgroundColor];
@@ -6288,10 +6291,7 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
 #endif
             withDarkColors = NO;
         
-        if (withDarkColors)
-            theDictionary = darkColors;
-        else
-            theDictionary = liteColors;
+        theDictionary = [self themeColorsForDark: withDarkColors];
         
         NSColor *flashColor =  [[TSColorSupport sharedInstance] colorFromDictionary:theDictionary andKey: @"EditorFlash"];
         
@@ -7079,6 +7079,8 @@ if (! useFullSplitWindow) {
     if (anItem.action == NSSelectorFromString(@"changePreviewAppearance:"))
         return TSValidatePreviewAppearanceChoice(anItem, SUD);
 // added by Terada (until this line)
+    if (anItem.action == @selector(useDefaultTheme:) || anItem.action == @selector(chooseWindowTheme:))
+        return [self validateWindowThemeItem:anItem];
     
     if ([anItem action] == @selector(toggleSyntaxColor:))
     {

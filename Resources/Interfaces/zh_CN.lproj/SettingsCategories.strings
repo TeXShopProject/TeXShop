@@ -147,9 +147,9 @@
 "catalog.spelling.1.4.title" = "不检查命令参数";
 "catalog.spelling.1.5.title" = "不检查注释";
 "group.appearance.0.title" = "主题";
-"catalog.appearance.0.0.title" = "浅色主题";
+"catalog.appearance.0.0.title" = "默认浅色主题";
 "catalog.appearance.0.0.former" = "";
-"catalog.appearance.0.1.title" = "深色主题";
+"catalog.appearance.0.1.title" = "默认深色主题";
 "group.appearance.1.title" = "编辑主题";
 "theme.list.add" = "新建主题";
 "theme.list.remove" = "将主题移到废纸篓";

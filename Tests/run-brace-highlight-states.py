@@ -388,6 +388,8 @@ extern NSColor *InvisibleColor;
 - (IBAction)toggleBlockCursor:(id)sender;
 - (IBAction)toggleXML:(id)sender;
 - (void)applyExperimentFontToSource:(NSFont *)font;
+- (NSDictionary *)themeColorsForDark:(BOOL)dark;
+- (NSDictionary *)reloadWindowTheme;
 @end
 
 // The Experiment source, with the production overrides of ScrapTextView.
@@ -434,6 +436,9 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
                                   braceHighlightAttributes:@{} contentHighlightAttributes:@{}];
 }
 @implementation TSDocument
+// Source > Theme (Issue #84): the stand-in has no theme of its own.
+- (NSDictionary *)themeColorsForDark:(BOOL)dark { return dark ? darkColors : liteColors; }
+- (NSDictionary *)reloadWindowTheme { return nil; }
 @synthesize textView = textView;
 // Made from the attributes that -changeColorsUsingDictionary: takes from the scheme it sets.
 - (TSSyntaxColorScheme *)syntaxColorScheme { return SchemeOf(self); }

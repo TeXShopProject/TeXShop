@@ -25,6 +25,9 @@ MUTATIONS = {
     'source-background': (SOURCE, 'opaqueColorForKey:@"EditorBackground"', 'colorForKey:@"EditorBackground"'),
     'source-text': (SOURCE, 'opaqueColorForKey:@"EditorText"', 'colorForKey:@"EditorText"'),
     'console-background': (CONSOLE, 'opaqueColorForKey:@"ConsoleBackground"', 'colorForKey:@"ConsoleBackground"'),
+    'source-own-theme-ignored': (SOURCE, '(self.themeColors ? self.themeColors(dark) : (dark ? darkColors : liteColors))', '(dark ? darkColors : liteColors)'),
+    'console-own-theme-ignored': (CONSOLE, '(self.themeColors ? self.themeColors(dark) : (dark ? darkColors : liteColors))', '(dark ? darkColors : liteColors)'),
+    'preview-own-theme-ignored': (PREVIEW, '(self.themeColors ? self.themeColors(dark) : (dark ? darkColors : liteColors))', '(dark ? darkColors : liteColors)'),
     'preview-background': (PREVIEW, 'opaqueColorForKey:@"PreviewBackground"', 'colorForKey:@"PreviewBackground"'),
     'opaque-keeps-alpha': (SUPPORT, '    NSColor *theColor = [self colorFromDictionary: theDictionary andKey: theKey];\n    if (theColor != nil)',
                            '    NSColor *theColor = [self colorAndAlphaFromDictionary: theDictionary andKey: theKey];\n    if (theColor != nil)'),
@@ -68,11 +71,13 @@ NSDictionary *liteColors, *darkColors;
 @@SUPPORT@@
 @end
 @interface SourceFixture : NSTextView
+@property (copy) NSDictionary *(^themeColors)(BOOL dark);   // Source > Theme (Issue #84)
 @end
 @implementation SourceFixture
 @@SOURCE@@
 @end
 @interface ConsoleFixture : NSObject
+@property (copy) NSDictionary *(^themeColors)(BOOL dark);   // Source > Theme (Issue #84)
 @property (strong) NSWindow *window;
 @property (strong) NSTextView *outputText;
 @property (strong) NSColor *themeTextColor;
@@ -81,6 +86,7 @@ NSDictionary *liteColors, *darkColors;
 @@CONSOLE@@
 @end
 @interface PreviewFixture : NSView
+@property (copy) NSDictionary *(^themeColors)(BOOL dark);   // Source > Theme (Issue #84)
 @property BOOL experimentViewReady;
 @property (strong) NSColor *themePaperColor;
 @end
@@ -184,6 +190,19 @@ int main(int argc, char **argv) { @autoreleasepool {
     [source updateExperimentColors:nil];
     Check(Same(source.insertionPointColor, [[TSColorSupport sharedInstance] darkColorWithKey:@"EditorInsertionPoint"]),
           @"a theme without the key gets the built-in color");
+    // A theme of the document's own (Source > Theme, Issue #84) is used without a notification's theme.
+    NSDictionary *own = @{@"EditorBackground": @[@0.1, @0.2, @0.3, @1.0], @"ConsoleBackground": @[@0.3, @0.2, @0.1, @1.0],
+                          @"PreviewBackground": @[@0.9, @0.8, @0.7, @1.0]};
+    NSDictionary *(^ownColors)(BOOL) = ^NSDictionary *(BOOL dark) { return own; };
+    source.themeColors = ownColors; console.themeColors = ownColors; preview.themeColors = ownColors;
+    liteColors = darkColors = @{};
+    [source updateExperimentColors:nil]; [console updateConsoleColors:nil]; [preview updateExperimentColors:nil];
+    NSColor *ownSource = [source.backgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    NSColor *ownConsole = [console.outputText.backgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    NSColor *ownPaper = [preview.themePaperColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    Check(fabs(ownSource.blueComponent - 0.3) < 1e-6 && fabs(ownConsole.redComponent - 0.3) < 1e-6 && fabs(ownPaper.redComponent - 0.9) < 1e-6,
+          @"the source, console and preview of Experiment use the document's own theme");
+    source.themeColors = nil; console.themeColors = nil; preview.themeColors = nil;
     Check(!sourceWindow.isVisible && !console.window.isVisible && !previewWindow.isVisible, @"no window is shown");
     if (failures) return 1;
     printf("PASS: the Experiment source, console and preview draw the document's opaque theme colors, %d themes (bundled and faded), %d checks\n", themes, checks);

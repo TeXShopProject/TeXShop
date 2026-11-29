@@ -110,7 +110,7 @@ static BOOL TSExperimentIsPrompt(NSString *line)
     BOOL dark = [[self.window.contentView.effectiveAppearance bestMatchFromAppearancesWithNames:
         @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString:NSAppearanceNameDarkAqua];
     TSColorSupport *colors = [TSColorSupport sharedInstance];
-    NSDictionary *theme = notification.userInfo ?: (dark ? darkColors : liteColors);
+    NSDictionary *theme = notification.userInfo ?: (self.themeColors ? self.themeColors(dark) : (dark ? darkColors : liteColors));
     self.outputText.backgroundColor = [colors opaqueColorForKey:@"ConsoleBackground" fromDictionary:theme isWindowDark:dark];
     self.themeTextColor = [colors opaqueColorForKey:@"ConsoleText" fromDictionary:theme isWindowDark:dark];
     self.outputText.textColor = self.themeTextColor;

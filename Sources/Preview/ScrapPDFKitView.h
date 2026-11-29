@@ -41,6 +41,9 @@ NSData *TSExperimentSelectionData(PDFPage *page, NSRect rect, NSInteger type, CG
 
 @property           NSRect      scrapVisibleRect;
 @property           NSRect      scrapFullRect;
+// The theme of the document that owns Experiment (Source › Theme); nil: that of Settings.
+@property (copy) NSDictionary *(^themeColors)(BOOL dark);
+- (void)updateExperimentColors:(NSNotification *)notification;
 
 - (void) reShowWithPath: (NSString *) imagePath;
 // Call after the Experiment preview window is shown. After the first output since

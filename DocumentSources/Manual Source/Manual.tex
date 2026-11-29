@@ -803,7 +803,7 @@ Under \mnu{Method}, choose \mnu{Use LaTeX-aware spell checking (recommended)}, w
 
 A theme is a set of colors for the source, Preview, console and log windows, syntax highlighting, brackets, invisible characters and other highlights.
 \begin{description}
-\item[Themes] \mnu{Light Mode Theme} and \mnu{Dark Mode Theme} choose the theme used in each appearance of macOS.
+\item[Themes] \mnu{Default Light Mode Theme} and \mnu{Default Dark Mode Theme} choose the theme used in each appearance of macOS.
 \item[Edit Theme] The list of themes, where themes are added, duplicated, renamed, deleted, restored, exported and imported. The color groups below the list show the theme selected in it, and a change is saved at once.
 \item[Color groups] \mnu{Windows} sets the text, background and opacity of the source, console, log and Preview windows; \mnu{Source} the insertion point, flash, current line and selection, where the insertion point and the selection can also follow the system color with \mnu{Use system color}; then come \mnu{Syntax Highlighting}, \mnu{Brackets}, \mnu{expl3}, \mnu{Highlights}, \mnu{SyncTeX}, \mnu{Color Mapping for Copied Images} and \mnu{XML Syntax}.
 \end{description}
@@ -2847,7 +2847,7 @@ The colors of TeXShop's windows, of syntax highlighting, of matching brackets, o
    \label{fig:Theme}
 \end{figure}
 
-The pop-up menus \mnu{Light Mode Theme} and \mnu{Dark Mode Theme} choose the theme used while macOS is in Light Mode and in Dark Mode; any theme can be used in either mode, and both can be set to the same theme. TeXShop comes with several themes: LiteTheme and DarkTheme, the default themes of the two modes, and others such as SolarizedLite, SolarizedDark, Dracula and TransparentTheme. \Cref{fig:DarkThemeLightPages} shows a source window in DarkTheme next to a preview with light pages.
+The pop-up menus \mnu{Default Light Mode Theme} and \mnu{Default Dark Mode Theme} choose the theme used while macOS is in Light Mode and in Dark Mode; any theme can be used in either mode, and both can be set to the same theme. TeXShop comes with several themes: LiteTheme and DarkTheme, the default themes of the two modes, and others such as SolarizedLite, SolarizedDark, Dracula and TransparentTheme. \Cref{fig:DarkThemeLightPages} shows a source window in DarkTheme next to a preview with light pages.
 
 \begin{figure}[htbp]
    \centering
@@ -2855,6 +2855,24 @@ The pop-up menus \mnu{Light Mode Theme} and \mnu{Dark Mode Theme} choose the the
    \caption{A window with DarkTheme; the pages of the preview are shown light}
    \label{fig:DarkThemeLightPages}
 \end{figure}
+
+\subsection{A Theme for One Document}\label{WindowThemeSection}
+
+The two themes of Settings are the default themes: every document uses the one of the current mode of macOS. To give
+one document another theme, bring its source window, or the window that shows its source and Preview, to the front and
+choose a theme in \mnu{Source}\To\mnu{Theme}. The theme colors the source, the console and the log of that document,
+its Experiment windows, and the paper of its pages shown light (\cref{PreviewAppearanceSection}); the frames and
+toolbars of the windows follow the appearance of macOS, as always. Other documents keep their themes.
+
+The document keeps the theme in Light Mode and in Dark Mode, until its windows close. \mnu{Source}\To\mnu{Theme}\To\mnu{Default Theme}
+gives it the themes of Settings again. A theme changed in Settings changes the documents that use it at once; a theme
+renamed there keeps being used under its new name, and a document whose theme is deleted goes back to the default
+themes. \mnu{Source}\To\mnu{Theme}\To\mnu{Edit Themes\ldots} opens the \mnu{Themes} category of Settings.
+
+The same menu can be added to the toolbar of the source window, or of the window that shows the source and the
+Preview, as the \mnu{Theme} item: choose \mnu{Window}\To\mnu{Customize Toolbar...}. In the window that shows both, it
+stands with the items of the source, while the \mnu{Appearance} item of the Preview still chooses whether pages are
+shown light or dark.
 
 \subsection{Managing Themes}\label{ManagingThemesSection}
 
@@ -3174,7 +3192,8 @@ the window instead, turn on \mnu{Keep magnification, display format and split wh
 
 The \mnu{Appearance} item of the toolbar chooses how pages are drawn: \mnu{Light}, \mnu{Dark}, which shows the pages
 with light text on a dark background, or \mnu{System}, which follows the appearance of macOS. The Preview color of the
-theme in use (\cref{ThemesChapter}) gives the paper color of pages shown light.
+theme in use (\cref{ThemesChapter}) gives the paper color of pages shown light; a theme chosen for the document in
+\mnu{Source}\To\mnu{Theme} gives it too (\cref{WindowThemeSection}).
 
 \section{Mouse Tools}\label{Preview_Mouse_Tools_Section}
 

@@ -256,6 +256,7 @@ tiToolTipHtmlSearch           = "検索";
 "PreviewAppearanceLight" = "ライト";
 "PreviewAppearanceDark" = "ダーク";
 "tiLabelTSPreviewAppearance" = "外観";
+"tiLabelTSWindowTheme" = "テーマ";
 /* added by Terada (until this line) */
 
 "Page Layout" = "ページレイアウト";

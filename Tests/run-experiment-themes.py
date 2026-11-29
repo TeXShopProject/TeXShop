@@ -108,6 +108,7 @@ static ExperimentMemoryDefaults *testDefaults;
 { return TSThemeUsesSystemColor(theme, TSThemeSelectionUsesSystemColorKey) ? NSColor.selectedTextBackgroundColor : [self opaqueColorForKey:TSThemeSelectionKey fromDictionary:theme isWindowDark:dark]; }
 @end
 @interface ExperimentSourceFixture : NSTextView
+@property (copy) NSDictionary *(^themeColors)(BOOL dark);   // Source > Theme (Issue #84)
 @end
 @implementation ExperimentSourceFixture
 SOURCE

@@ -94,7 +94,7 @@ static const NSInteger TSExperimentToolCount = 4;
     if (!self.experimentViewReady || !self.window) return;
     BOOL dark = [[self.effectiveAppearance bestMatchFromAppearancesWithNames:
         @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString:NSAppearanceNameDarkAqua];
-    NSDictionary *theme = notification.userInfo ?: (dark ? darkColors : liteColors);
+    NSDictionary *theme = notification.userInfo ?: (self.themeColors ? self.themeColors(dark) : (dark ? darkColors : liteColors));
     self.themePaperColor = [[TSColorSupport sharedInstance] opaqueColorForKey:@"PreviewBackground"
         fromDictionary:theme isWindowDark:dark];
     self.window.alphaValue = TSThemeWindowAlpha(theme, TSThemePreviewAlphaKey);

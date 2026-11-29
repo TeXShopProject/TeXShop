@@ -257,6 +257,7 @@ tiToolTipHtmlSearch           = "Search";
 "PreviewAppearanceLight" = "Light";
 "PreviewAppearanceDark" = "Dark";
 "tiLabelTSPreviewAppearance" = "Appearance";
+"tiLabelTSWindowTheme" = "Theme";
 /* added by Terada (until this line) */
 
 "Page Layout" = "Page Layout";

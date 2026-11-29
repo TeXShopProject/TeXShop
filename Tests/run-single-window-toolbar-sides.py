@@ -24,6 +24,7 @@ MUTATIONS = {
     'inserted-twice': ('    if (divider == NSNotFound) {', '    if (YES) {'),
     'search-lost': ('        [myFullSearchField setStringValue: search];\n', ''),
     'sides-not-swapped': ('    if (previewOnLeft ? before <= after : after <= before)\n        return;\n', '    return;\n'),
+    'theme-not-source': ('skShowFullPathID, TSWindowThemeToolbarID, nil];', 'skShowFullPathID, nil];'),
     'other-divider': ('splitView: sides dividerIndex: 0]', 'splitView: [[NSSplitView alloc] init] dividerIndex: 0]'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -83,6 +84,7 @@ program = r'''
 #import "TestAppKitIsolation.h"
 #import "TSPreviewLayout.h"
 #import "TSPreviewAppearance.h"
+#import "TSWindowTheme.h"
 #define MITSU_PDF 1
 static NSUserDefaults *defaults;
 #define SUD defaults
@@ -137,6 +139,7 @@ int main(void) {
         check(TSFullSplitSidesIndex(@[kPreviousPageButtonKKTID, skSearchTID], NO) == 0, @"without items of the source, at the start");
         check(TSFullSplitSidesIndex(@[kPreviousPageButtonKKTID, skSearchTID], YES) == 2, @"without items of the source and the Preview on the left, at the end");
         check(TSFullSplitSidesIndex(@[skTypesetTID, kPreviousPageButtonKKTID, skMacrosTID, NSToolbarSpaceItemIdentifier], NO) == 4, @"after the last item of the source");
+        check(TSFullSplitSidesIndex(@[skTypesetTID, TSWindowThemeToolbarID, kPreviousPageButtonKKTID], NO) == 2, @"the Theme item is one of the source's (Issue #84)");
 
         // The default sets.
         NSToolbar *full = [[NSToolbar alloc] initWithIdentifier:kFullWindowToolbarIdentifier];
