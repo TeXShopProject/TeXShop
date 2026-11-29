@@ -602,3 +602,9 @@
 
 /* File > New from Stationery: below a name that is too long */
 "Try using a name with fewer characters." = "Try using a name with fewer characters.";
+
+/* Undo and Redo in the Preview: Rotate Page View Clockwise or Counterclockwise (#81) */
+"Rotate Page View" = "Rotate Page View";
+
+/* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
+"Rotate All Page Views" = "Rotate All Page Views";

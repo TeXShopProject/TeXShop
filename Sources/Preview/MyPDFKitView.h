@@ -92,6 +92,8 @@
 	// The quarter turns the user gave all pages, and those given to single pages on top (#81).
 	NSInteger								totalRotation;
 	NSMutableDictionary<NSNumber *, NSNumber *>	*pageRotations;
+	// Undo and Redo of the turns while the Preview has the focus, kept with the first part (#81).
+	NSUndoManager							*rotationUndoManager;
 	NSInteger								scaleMag;  // view's magnification
 
 	NSRect							selectedRect;
@@ -220,7 +222,7 @@
 - (void)setFirstPageStyle: (NSInteger)theFirstPageStyle;
 - (void)setResizeOption: (NSInteger)theResizeOption;
 
-// Preview › Rotate All Pages Clockwise / Counterclockwise, and Rotate Page Clockwise /
+// Preview › Rotate All Page Views Clockwise / Counterclockwise, and Rotate Page View Clockwise /
 // Counterclockwise for the current page, with the page beside it in two-page display (#81).
 - (void) rotateClockwise:sender;
 - (void) rotateCounterclockwise:sender;
@@ -388,6 +390,10 @@
 // The turn of all pages, and the turns of single pages on top of it, by page index (#81).
 - (NSInteger)previewRotation;
 - (NSDictionary<NSNumber *, NSNumber *> *)previewPageRotations;
+- (NSInteger)userRotationOfPageAtIndex:(NSUInteger)index;
+- (BOOL)turnsPages;
+- (NSUndoManager *)rotationUndoManager;
+- (void)turnPagesTo:(NSInteger)all pages:(NSDictionary<NSNumber *, NSNumber *> *)pageTurns actionName:(NSString *)actionName;
 - (void)restorePreviewRotation:(NSInteger)rotation pages:(NSDictionary<NSNumber *, NSNumber *> *)pages;
 // The state to keep for the next launch has changed.
 - (void)previewStateChanged;

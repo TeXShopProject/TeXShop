@@ -603,3 +603,9 @@
 
 /* File > New from Stationery: below a name that is too long */
 "Try using a name with fewer characters." = "请尝试使用字符较少的名称。";
+
+/* Undo and Redo in the Preview: Rotate Page View Clockwise or Counterclockwise (#81) */
+"Rotate Page View" = "旋转页面显示";
+
+/* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
+"Rotate All Page Views" = "旋转所有页面显示";

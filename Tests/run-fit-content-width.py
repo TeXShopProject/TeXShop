@@ -30,6 +30,9 @@ MUTATIONS = {
     'first-group-only': ('zoom', '        for (NSArray<PDFPage *> *group in groups) width = MAX(width, NSWidth(TSContentFitRectInView(view, group)));',
                          '        width = NSWidth(TSContentFitRectInView(view, groups.firstObject));'),
     'one-row-of-all': ('zoom', '    if (TSContentContinuous(view)) {\n        NSMutableArray *all', '    if (YES) {\n        NSMutableArray *all'),
+    # #81: one page at a time, the pages turned as the page shown set the magnification.
+    'turned-groups-ignored': ('zoom', '    return mixed && same.count ? same : groups;', '    return groups;'),
+    'turned-page-not-refitted': ('view', '        if ([view turnsPages] && TSContentWidthShouldRefit(view))', '        if (NO)'),
     # MyPDFKitView.m
     'not-measured': ('view', '        if (!TSContentWidthMeasureSlice(document, self.displayBox, 0.008, &failed)) {',
                      '        if (YES) {'),
@@ -129,6 +132,12 @@ static void settle(NSWindow *w) {
 - (void)updateDarkModeInversion {}
 - (void)scaleChanged:(NSNotification *)notification { self.scaleUpdates++; }
 - (void)keepPinnedLinkPreviewInView {}
+// As MyPDFKitView: the turns the user gave, here those set on the pages by the test (#81).
+- (NSInteger)userRotationOfPageAtIndex:(NSUInteger)index { return (([self.document pageAtIndex:index].rotation % 360) + 360) % 360; }
+- (BOOL)turnsPages {
+    for (NSUInteger i = 0; i < self.document.pageCount; i++) if ([self userRotationOfPageAtIndex:i]) return YES;
+    return NO;
+}
 VIEWMETHODS
 @end
 
@@ -688,6 +697,68 @@ int main(int argc, char **argv) { @autoreleasepool {
             [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
         check(TSContentWidthIsComplete(document, view.displayBox) && view.scaleFactor > 2,
               [NSString stringWithFormat:@"a bordered link is measured with PDFKit and fitted (%.3f)", view.scaleFactor]);
+        [p.window close];
+    }
+
+    // A page turned a quarter by Rotate Page View (#81). Pages one below the other: every page,
+    // in the way it is shown, fits; the portrait pages get smaller. One page at a time: the pages
+    // turned as the page shown set the magnification. No turned page: as before.
+    for (NSNumber *mode in @[@(kPDFDisplaySinglePageContinuous), @(kPDFDisplaySinglePage)]) {
+        BOOL continuous = mode.integerValue == kPDFDisplaySinglePageContinuous;
+        context = [NSString stringWithFormat:@"a turned page, mode %ld", (long)mode.integerValue];
+        PDFDocument *document = makeDocument(NO, NO);
+        Preview p = makePreview(document, (PDFDisplayMode)mode.integerValue);
+        MyPDFKitView *view = p.view;
+        show(view, 4);
+        view.resizeOption = NEW_PDF_FIT_TO_CONTENT_WIDTH;
+        [view fitContentWidth];
+        measureAll(view);
+        [view fitContentWidth];
+        settle(p.window);
+        CGFloat upright = view.scaleFactor;
+        PDFPage *turned = [document pageAtIndex:4];
+        turned.rotation = 90;
+        [view layoutDocumentView];
+        [view fitContentWidth];
+        settle(p.window);
+        NSClipView *clip = clipOf(view);
+        NSRect visible = TSContentVisibleArea(view);
+        NSRect (^contentInClip)(NSUInteger) = ^NSRect(NSUInteger i) {
+            return [clip convertRect:[view convertRect:inkOf(i, NO) fromPage:[document pageAtIndex:i]] fromView:view];
+        };
+        if (continuous) {
+            NSRect all = NSZeroRect;
+            for (NSUInteger i = 0; i < Count; i++) {
+                if (i == BlankPage) continue;
+                all = NSIsEmptyRect(all) ? contentInClip(i) : NSUnionRect(all, contentInClip(i));
+            }
+            check(view.scaleFactor < upright - 0.01, [NSString stringWithFormat:@"the portrait pages get smaller (%.3f, was %.3f)", view.scaleFactor, upright]);
+            check(fabs(NSMinX(all) - NSMinX(visible)) < 1.5 && fabs(NSMaxX(all) - NSMaxX(visible)) < 1.5,
+                  [NSString stringWithFormat:@"the turned page and the others fit together %@ in %@", NSStringFromRect(all), NSStringFromRect(visible)]);
+            for (NSNumber *index in @[@4, @5, @2]) {
+                show(view, index.unsignedIntegerValue);
+                NSRect r = contentInClip(index.unsignedIntegerValue);
+                check(NSMinX(r) >= NSMinX(visible) - 1.5 && NSMaxX(r) <= NSMaxX(visible) + 1.5,
+                      [NSString stringWithFormat:@"page %@ is in view sideways %@ in %@", index, NSStringFromRect(r), NSStringFromRect(visible)]);
+            }
+        } else {
+            NSRect r = contentInClip(4);
+            check(fabs(NSMinX(r) - NSMinX(visible)) < 1.5 && fabs(NSMaxX(r) - NSMaxX(visible)) < 1.5,
+                  [NSString stringWithFormat:@"the turned page shown fills the width %@ in %@", NSStringFromRect(r), NSStringFromRect(visible)]);
+            show(view, 5);
+            [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+            settle(p.window);
+            check(fabs(view.scaleFactor - upright) < 0.01, [NSString stringWithFormat:@"a portrait page gets the portrait magnification again (%.3f, %.3f)", view.scaleFactor, upright]);
+            r = contentInClip(5);
+            check(NSMinX(r) >= NSMinX(visible) - 1.5 && NSMaxX(r) <= NSMaxX(visible) + 1.5, @"the portrait page is in view");
+            show(view, 4);
+            [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+            settle(p.window);
+            r = contentInClip(4);
+            check(fabs(NSMinX(r) - NSMinX(visible)) < 1.5 && fabs(NSMaxX(r) - NSMaxX(visible)) < 1.5,
+                  [NSString stringWithFormat:@"back on the turned page it fills the width again %@ in %@", NSStringFromRect(r), NSStringFromRect(visible)]);
+        }
+        turned.rotation = 0;
         [p.window close];
     }
 
