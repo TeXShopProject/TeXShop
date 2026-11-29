@@ -88,6 +88,7 @@
 82
 82a
 83
+84
 85
 86
 86a
@@ -793,7 +794,6 @@ handling
 handover
 hangs
 hans
-happen
 happened
 happens
 has
@@ -1067,7 +1067,6 @@ makes
 making
 malformed
 malumbres
-managed
 management
 manipulated
 manner
@@ -1782,6 +1781,7 @@ that
 the
 their
 them
+theme
 themes
 theme’s
 then
