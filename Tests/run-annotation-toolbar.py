@@ -70,6 +70,8 @@ MUTATIONS = {
     'parts-not-placed': ('TSDocument-AnnotationBar.m', '    [self.pdfKitWindow placeSplitViewForToolbar];\n', ''),
     'edit-switch-clipped': ('TSAnnotationBar.m', '    if (editInMenu != _editModeInMenu)\n        [self setEditModeInMenu:editInMenu];\n', ''),
     'bar-draws-outside': ('TSAnnotationBar.m', '    view.clipsToBounds = YES;\n', ''),
+    # Taking the bar off or putting it back leaves the Preview's top inset and scroller at the old band (#85).
+    'band-change-not-placed': ('TSDocument-AnnotationBar.m', '            TSPreviewViewDidLayout(part);\n', '            ;\n'),
     'keeper-ignores-pane-band': ('TSPreviewScrollerKeeper.m', '        band += fmax(0, up.additionalSafeAreaInsets.top);\n', ''),
 }
 
@@ -579,6 +581,30 @@ static void TestEditModeAndTargets(void) {
         CGFloat toolbar = MAX(0, NSHeight([one.contentView frame]) - NSMaxY(one.contentLayoutRect));
         Check(scroll != nil && fabs(scroll.contentInsets.top - (toolbar + NSHeight(barFrame))) < 1,
               [NSString stringWithFormat:@"the Preview's top inset is the toolbar and the bar (%.1f, toolbar %.1f)", scroll.contentInsets.top, toolbar]);
+        // #85: taking the bar off and putting it back changes the band but not the size of the
+        // Preview, which is not laid out again. Its top inset and its vertical scroller follow
+        // the band, also above unit scale.
+        // An unsplit Preview fills its place and keeps its size when the band changes.
+        BOOL wasSplit = preview.windowIsSplit;
+        preview.windowIsSplit = NO;
+        first.autoScales = NO;
+        first.scaleFactor = 2;
+        TSPreviewViewDidLayout(first);
+        for (NSNumber *shown in @[@NO, @YES]) {
+            if (shown.boolValue) [document showAnnotationBar]; else [document hideAnnotationBar];
+            CGFloat band = toolbar + (shown.boolValue ? NSHeight(barFrame) : 0);
+            CGFloat mag = scroll.magnification > 1 ? scroll.magnification : 1;
+            NSScroller *scroller = scroll.verticalScroller;
+            NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
+            CGFloat line = NSHeight([one.contentView frame]) - band;
+            Check(fabs(scroll.contentInsets.top * mag - band) < 1 && fabs(NSMaxY(bar) - line) < 1.5,
+                  [NSString stringWithFormat:@"%@ the bar, the Preview's top inset and scroller follow the band (%.1f, scroller %.1f, line %.1f)",
+                   shown.boolValue ? @"after putting back" : @"after taking off", scroll.contentInsets.top * mag, NSMaxY(bar), line]);
+        }
+        [document setAnnotationEditMode:YES];
+        preview.windowIsSplit = wasSplit;
+        first.scaleFactor = 1;
+        TSPreviewViewDidLayout(first);
         one.styleMask &= ~NSWindowStyleMaskFullSizeContentView;
     }
     document.oneWindowShown = NO;

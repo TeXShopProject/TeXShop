@@ -10054,6 +10054,10 @@ else
 {
     [super viewDidMoveToWindow];
     [TSPreviewScrollerKeeper installInView:self];
+    // Another window of the same size does not lay the view out again: the band under its
+    // toolbar is placed here (#85).
+    if (self.window)
+        TSPreviewViewDidLayout(self);
     [self observePreviewAppearance];
     [self updateDarkModeInversion];
 }
