@@ -166,6 +166,8 @@ checking that knows \LaTeX, a Preview window synchronized with the source, and t
 Many of these features are useful only after some experience with \LaTeX. There is no need to study them first:
 \cref{GettingStartedChapter} describes what you need to begin, and the later chapters can be read as the need arises.
 
+The history of TeXShop, as Richard Koch told it in earlier editions of this manual, is kept in \cref{chap:history}.
+
 % ===== 02-installing.tex
 \chapter{Installing TeX Live and TeXShop}\label{InstallingChapter}
 
@@ -3740,6 +3742,8 @@ TeXShop creates only standard annotations, so a file annotated in TeXShop can be
 
 \paragraph{Preview.} A file annotated in TeXShop opens in Preview without removing image streams and looks the same. Annotations are selected, moved and resized as in TeXShop. Preview resizes text annotations only horizontally, and the text size changes with them; the annotation tools of Preview can set the font, size and color of the text. Preview arrows have three handles: dragging an end moves that end, and dragging the middle one bends the arrow. When the file comes back to TeXShop, turn on Edit Mode and choose \mnu{Remove Image Streams}. Text annotations that you select or resize may then return to the default font; set the font again with \mnu{Show Fonts}. Bent arrows may disappear in Edit Mode; select any annotation and press \tabkey\ until the arrow is selected, and it reappears, straight, with the same ends.
 
+Why would a mathematician care about annotations? Fermat's legacy in number theory survives largely as annotations in his copy of Diophantus's \emph{Arithmetica}. Richard Koch's chapter on Fermat is kept in \cref{chap:fermat}.
+
 % ===== 25-presenting.tex
 \chapter{Presenting with TeXShop}
 \label{PresentingWithTeXShopChapter}
@@ -4744,5 +4748,806 @@ Localizations were contributed by Maarten Sneep, Jérôme Laurens, Jean-Claude D
 \section{Icon}
 
 The TeXShop icon is by Thiemo Gamma. The application icon places his round design inside a rounded square, the shape used by current versions of macOS.
+
+% ===== appendix-history.tex
+\appendix
+
+\chapter{History}\label{chap:history}
+
+This appendix keeps the historical sections of earlier editions of this manual, in the words of their authors: Richard Koch, who wrote TeXShop and the original manual, and, in one section, Herbert Schulz. They describe TeXShop as it was when they were written; the chapters of this manual describe TeXShop as it is now. \cref{chap:fermat} keeps the chapter on Fermat from the same editions.
+
+\section{Brief History of TeXShop}
+
+I first became acquainted with \TeX\ and \LaTeX\ in 1991 when I bought a NeXT machine. This computer came with a \TeX\ distribution, and  a front end by Thomas Rokicki. His front end made use of display postscript, the graphic system on the NeXT. It was a wonderful setup, and I gradually switched to it from my previous Macintosh machines.
+
+Around 1995, Apple ran into serious trouble. It was unable to complete its new operating system Copland, and there were rumors that the CEO was trying to find a buyer for the company. In December, 1996, Apple announced that it would use NeXTSTEP as its new operating system, having bought NeXT lock, stock, and barrel.
+And Steve Jobs would return as an unpaid consultant.
+
+This announcement thrilled me. At last the Mac would have an honest Unix foundation, advanced user interface, and modern programming environment. As a mainstream machine, it would support standard commercial programs like Word and Excel. For mathematics it only needed a Web browser, an email program, Mathematica, and \TeX, and the first three would clearly be available. I began pestering our Apple representative about the importance of \TeX.  He agreed, but I saw few signs of progress.
+
+I began running beta versions of OS X, and soon had \TeX\ itself running.  I tried to compile the Rokicki front end, but Apple switched their graphic system from display postscript to Quartz, a PDF-based  system, so that was a no go. I had written a few NeXTSTEP programs, and finally one day I thought that it should be possible to write a front end myself.
+
+I do not know when I started coding TeXShop. I know for sure that I had a working TeXShop by May of 2000. I suspect the program was started not much earlier, perhaps in the spring of 2000.
+
+The 2000 Worldwide Developer Conference, WWDC, was in San Jose in May. At this conference, Apple was slated to give developers the release version of OS X, which would be sold to users several months later. I was only teaching one course that spring, a Discrete Mathematics course for Computer Science students. The authors of the book were also at the University of Oregon, so I asked them to teach my class for a week and went to the conference. Just before this conference, I bought a 17 inch PPC Portable. I immediately erased the hard disk and partitioned it so I could install OSX release at the Conference.
+
+In the keynote address in 2000, Steve Jobs said that in the computing industry,  marketing considerations sometimes dictate how software is presented. He then announced that the release version of OS X would instead be named OS X Public Beta and instead of costing \$120, it would be sold for a \$15 handling fee. After the keynote, a friend said to me ``Wasn't that smooth? Jobs just announced that OS X is delayed a year.'' 
+
+By this time, TeXShop was definitely working on beta versions of OS X, but the Apple PDF software had a significant bug: the software could not read embedded fonts in files. Consequently, TeX documents written with Times Roman displayed beautifully, but any mathematics in the document would appear as blank areas. I hurried back to the motel at the end of the Monday session, installed the public beta, and ran TeXShop. Embedded fonts still did not display.
+
+The first release of TeXShop to the open source community occurred shortly afterward, on July 23, 2000. This version called Ghostscript to rasterize  pdf output so it could display mathematical fonts. This created a somewhat fuzzy final display. All the while, Apple was working on OS X, and in March of 2001 they announced the actual release version. This time, developers got their copy only a week before the official release. When I got my copy, I immediately tried TeXShop. Apple had fixed the embedded font problem. I went to the UO and bought five letter sweaters with the University of Oregon logo, and sent them to Apple's developers as my thanks for the bug fix. Then I ripped out that call to Ghostscript and released the first official version of the program. That code, of course, ran on 32 bit PowerPC processors. But recently I recompiled it for 64 bit Intel and Arm processors and it still ran. The initial version, with source code, is on my web site.
+After the release, an enormous number of people from all over the world contributed to the program. Their names are listed in the ``about file''. So it is a joint effort of all of these developers, most of whom I have never met.
+
+\section{Typesetting Since 2001}
+When TeXShop was released in 2001, it could only typeset using \TeX\ or \LaTeX. The actual typesetting was done by {\em pdftex}, an extension of \TeX\ which directly output a pdf file rather than a dvi file.
+
+A few months after the TeXShop release, a user suggested offering users an alternate way to typeset.  Instead of calling pdftex to create a pdf file, TeXShop could call \TeX\ to create a dvi file, and then call dvips to convert this dvi file to a postscript file, and finally call ghostscript to convert the ps file to pdf.  Except for the last step, this is how \TeX\  and \LaTeX\ originally typeset.
+
+The advantage of offering both typesetting methods was that  pdftex can accept pdf, png, and jpg illustrations, but not eps illustrations. The dvips chain can accept eps illustrations, but not pdf, png, and jpg illustrations. In addition, there is a package called {\em pstricks} which directly inserts postscript into the output file. This only works when the dvips route is used to typeset. Finally, back in 2001 some publishers required authors to submit a dvi file, and such a file was created by the second chain.
+
+Nowadays, typesetting with the second method is only necessary if you use pstricks. Starting in 2011, TeX Live automatically converts eps illustrations to pdf illustrations during typesetting, and publishers almost never ask for a dvi file.
+
+So since 2001 TeXShop could typeset in four ways: \TeX\ with pdftex, \TeX\ with the dvips chain, \LaTeX\ with pdftex, and \LaTeX\ with the dvips chain. 
+Much \TeX\ typesetting today still uses one of these original toolchains.
+
+However, two very important computing advances are not supported by these four methods. The first of these is Unicode. As computer use spread from Western Europe and the U.S. to the rest of the world, computer companies discovered customers writing in Chinese, Japanese, Korean, Cyrillic, Arabic, Persian, Hebrew,
+and a host of other languages. A standard called Unicode was  developed to encode these scripts,
+and indeed essentially all languages used anywhere in the world.  It was then necessary to extend
+TeX and LaTeX so source files could be written in Unicode. The two most important  extensions
+are XeTeX and LuaTeX, and more and more writers are switching from TeX to XeTeX or LuaTeX,
+or from LaTeX to XeLaTeX or LuaLaTeX. 
+
+A second advance in computing involves fonts. Knuth wrote a program called MetaFont that
+could be used to design font families, and he developed the Computer Modern font family with all
+characters required in Western Europe or mathematics. But Computer Modern does not contain the vast array of new characters in Unicode,
+and the world ultimately adopted a different standard for fonts, called open type fonts.
+Vast collections of such fonts became available with support for more and more languages covered by Unicode. The Macintosh comes with a large supply of such fonts. Both XeTeX and LuaTeX
+have been modified to let TeX users substitute the fonts which came with their systems for the Computer
+Modern Fonts.
+
+TeXShop fully supports these developments. Internally, its editor works in unicode, and source
+files can use any Unicode script. TeXShop even allows users to insert Arabic and Hebrew from
+right to left rather than left to right. But if the source code uses these extra Unicode characters,
+then it is important to typeset with XeTeX or LuaTeX rather than with TeX or pdfTeX. 
+
+A piece of good news is that both XeTeX and LuaTeX can typeset old source files written for
+TeX or LaTeX without making any changes at all. So it is essentially as easy to start working
+with TeX using XeTeX or LuaTeX as it is to begin with ordinary TeX. Instruction books
+about TeX and LaTeX make perfect sense when used on a machine running XeTeX or LuaTeX.
+
+\section{The Engine Design}
+The design discussed in the previous section uses built-in code to call one of four programs: TeX, LaTeX, BibTeX, or MakeIndex. Around 2004, it became clear that this design was inadequate because other typesetting programs exist: XeTeX, LuaTeX, ConTeXt, TeX4ht, and on and on. Consequently, a new approach to typesetting  was adopted. In a perfect world, the methods described in the previous chapter would have been ripped out, but I didn’t want to disturb previous users. So the old and new methods are both present, but users should concentrate on the new methods. All typesetting, including the original TeX and LaTeX support, fits naturally into the new design.
+
+The basic idea of the new design is simple. Each typesetting job is determined by a small shell script, which can be created and edited directly in TeXShop. This script might be very simple and call a single \TeX\ binary. Or it might be complicated and call several programs one after another, say pdflatex followed by bibtex followed by two more calls to pdflatex.
+
+Typesetting scripts are called ``engines'' and are stored in $\sim$/Library/TeXShop/Engines. Next to the typeset button in the TeXShop source window is a pulldown menu listing all available engines. Select one and then press the Typeset button to typeset with that script. 
+
+It is also possible to name the script which should typeset a given source file in a magic line at the top of the source. 
+A typical magic line might read
+\begin{verbatim}
+    % !TEX TS-program = LuaLaTeX    
+\end{verbatim}
+Then command-T applied to this source would typeset with LuaLaTeX.
+
+The event that triggered this new design was the release by Jonathan Kew of Xe\TeX. His version of TeX accepted UTF-8 Unicode input and thus could typeset source written in any script: Chinese, Japanese, Korean, Hebrew, Arabic, and many, many others. Xe\TeX\  also supported using ordinary Macintosh fonts alongside fonts in the \TeX\ distribution. This was important for Unicode support since Macintosh fonts were available for most languages. Finally, some languages are difficult to typeset because of complicated rules governing the script. For example, Arabic is written in cursive and letter forms can vary depending on whether a character is in the middle of a word or the end.  To support such languages, XeTeX used AAT, Apple Advanced Typography. A few years later, Xe\TeX\ was extended to work on all platforms and AAT was replaced by equivalent open source libraries for all platforms.
+
+\section[latexmk History]{latexmk History by Herbert Schulz}
+
+When I started using \textbf{latexmk} it only supported latex and pdflatex directly (via command line options). To make it work with latex, pdflatex, xelatex and lualatex with the default command line options needed, I redefined some internal \textbf{latexmk} commands (\textbf{\$latex} for the latexmk engine and \textbf{\$pdflatex} for the other engines) to work the way I needed them to work for TeXShop (e.g., using synctex and file-line-error).
+
+Over time the engines have been extended to use Apple's new default \textbf{zsh} and TeXShop's
+\begin{verbatim}
+    % !TEX parameter =
+\end{verbatim}
+magic comment; e.g.
+\begin{verbatim}
+    % !TEX parameter = -shell-escape
+\end{verbatim}
+for adding shell-escape to the \textbf{latexmk} based engines. You can even use more than one option; e.g.,
+\begin{verbatim}
+    % !TEX parameter = -shell-escape -auxdir="aux files" 
+\end{verbatim}
+which tells the latexmk based engine to store all auxiliary files in the (possibly created) \path{aux files} folder. Note: not all packages that create auxiliary files will work this way.
+
+The engines also use a set of default \textbf{latexmk} settings so that several popular packages work out of the box. That information is found in \path{~/Library/TeXShop/bin/latexmkrcedit} which is initially copied from \path{~/Library/TeXShop/bin/tslatexmk/latexmkrcDONTedit} if it doesn't already exist the first time any of the engines are run. It is left alone after that since it is meant to be edited by you for use by all  engines.
+
+\section{The Preview Window}
+
+Recall that macOS is derived from  the NeXT operating system. The graphic component of that system was {\em Display Postscript}, which made typesetting very easy. Use TeX to create a dvi file,  convert the dvi file to postscript using {\em dvips}; display the postscript file.
+
+Apple originally planned to use display postscript on the Macintosh, but later developed their own graphic system named {\em Quartz}, based on pdf. In particular, the Cocoa API had the ability to display pdf files from the very beginning. 
+
+While these events were happening at Apple,  Hàn Thế Thành was modifying TeX and LaTeX to directly output pdf files. So it was natural for TeXShop to use pdfTeX and pdfLaTeX and display the resulting pdf files in a Preview Window. 
+
+At the time, most people running Linux or Windows viewed pdf files with Adobe Acrobat. So  
+when I first demonstrated TeXShop at a TeX User Group Conference in Delaware in 2001, 
+the audience asked how I shoehorned Acrobat into TeXShop. It was difficult to convince
+them that Apple programmers had an independent way to display pdf. 
+
+Early versions of TeXShop displayed only one page at a time, with a page-down button in the toolbar to scroll. TeXShop did not have a magnifying glass for the Preview Window because I couldn't figure out how to write one. Then one day I got an email from  Mitsuhiro Shishikura. He had created a magnifying glass, and he also provided 
+the various display modes in the Preview Window: Single Page, Double Page, MultiPage, and Double MultiPage.
+Recall that Shishikura wrote the Macros system in TeXShop.
+
+I have never met Shishikura. My only contact was the email when he sent his code, neatly packaged so it could be glued directly into TeXShop. We have had no contact for the last fifteen years, but his code in TeXShop made a big difference.
+
+The  Shishikura code was used until Apple introduced macOS 10.4, Tiger. In that system, Apple made available a framework named PDFKit, which worked more or less the same as Shishikura's, providing the same display modes and the like. I replaced his code with PDFKit
+because it is  important for future developments to keep up-to-date with Apple technologies. The magnifying glass has gone through many iterations as version after version broke when Apple made API changes. Finally I talked directly to the author of PDFKit at WWDC and found a stable technique.
+
+In the early days of macOS, strange bugs would sometimes surface in Apple's pdf display technology, but the Apple engineers were quick to fix these bugs. Very rarely these problems can surface even today. Users should be aware of a trick to help locate these bugs. Most pdf software on the Macintosh uses PDFKit, including Apple's Preview and Skim. However Adobe Acrobat Reader and Adobe Acrobat use Adobe's own software to display pdf. So a bug which occurs in TeXShop, Preview, and Skim, but not Adobe Acrobat Reader, is a bug in PDFKit. A bug which occurs in all four of these programs is a bug in the software which created the pdf file. And a bug which occurs only in TeXShop --- perish the thought.
+
+\section{Historical Intermission}
+
+The material below, copied directly from the Changes document, tries to put the HTML Preview Window in a historical context.
+
+The TeX User Group (TUG) was founded in 1980, shortly after the appearance of TeX. It publishes a journal, TUGboat, three times a year and creates the distribution TeX Live, which works on almost all computer platforms. TeX Live is created in collaboration with similar TeX User Groups in other countries. TUG holds an annual meeting each year, sometimes in the U.S. and sometimes abroad.
+
+In 2001 after MacOS X was released, I was invited to speak at the national TUG conference in Delaware by Wendy McKay; TUG offered to pay my way. I knew almost nothing about TUG, but imagined a conference of 2,000 users. We would meet in a large auditorium and listen to talks on solving common typesetting issues. Perhaps 100 Mac people would be there, excited to hear anything about MacOS X. When I got to Delaware, I discovered that there were 45 people at the conference and almost every one was on the program. They paid their own way. I sheepishly refunded the travel money back to TUG. There were only three or four Mac folks, but they all became significant in my life.
+
+Wendy worked for Jerrold Marsden at CalTech. Marsden was a leading authority in classical mechanics, and is the author of many well known mathematical textbooks. He used a Macintosh to write mathematics very rapidly, and invited TeX experts to CalTech to solve
+TeX problems. Among these was Ross Moore from Australia, who was also at the Delaware conference. He knows more deep facts about LaTeX than anyone I know. Hans Hagen, author of ConTeXt, was also at Delaware.
+
+Delaware had a special honored guest, Hàn Thế Thành. His pdftex program added code to Knuth's TeX which output pdf files rather than dvi files. His project was absolutely crucial for TeXShop because otherwise I'd have to make a dvi viewer, far beyond my capabilities.
+Thành came from Vietnam and his pdftex work was part of his PhD thesis from Masaryk University, Brno, Czech Republic. He talked about that thesis at the conference, beginning with a detailed image of a page from the Gutenberg bible. This remarkably beautiful page had absolutely straight right margins. But when you measured with a ruler, they turned out not to be straight; instead commas and periods were pushed slightly into the margin, creating the illusion of a straight side. In his thesis, Thành added that ability to pdfTeX and pdfLaTeX.
+
+I began my talk in Delaware by installing TeX onto a new MacOS X machine using Gerben Wierda's installer. In the process, the Finder crashed and I spent ten seconds restarting it. After the talk, a participant said to me ``I'm not interested in your program, but it is amazing that you could restart the Finder without rebooting the machine.''
+
+I have been to many TUG conferences. In Hawaii, the organizers pulled us out to look at the sunset because Mercury was visible close to the horizon. A few days later they pulled us out at noon because on that one day at that one time, the Sun was directly overhead. In a recent conference at Palo Alto, I met my collaborator Yusuke Terada, from Japan, for the first time. Shortly after we met, I looked over his shoulder at another participant, and asked Terada ``do you know who that is?'' It was Donald Knuth.
+
+Already in Delaware, there were talks about XML. The speakers directly typed XML code during their talks, and the indentation grew and grew until it was two pages right of the original margin. It took me several years to understand the goal of these talks. XML is easily parsed by computers and LaTeX is not. Authors submit papers to publishers already formatted in a personal way, but the publishers need to reformat these articles to conform to the standard of a journal or book series. This can be done automatically by computers if the paper is in XML, but requires work by hand for articles in LaTeX. All well and good, but I stopped paying attention to XML talks.
+
+There were also pessimistic talks by famous figures in the TeX world, predicting that TeX would be dead in another five years. Most of these talks were from England, and I gradually realized that many speakers had jobs in the Open University system. For these jobs, they didn't want to produce static articles, but rather interactive documents allowing students to input information and try experiments. Their students had portable machines and worked remotely. HTML web documents were much more useful than static LaTeX documents. Eventually I stopped listening to these talks as well. It is now twenty years later and LaTeX is very much alive.
+
+In my little corner of the world, TeX has created a revolution. Our mathematics department used to employ three secretaries to type mathematical manuscripts. They are gone. Today if you go into a mathematician's office, there will be a computer running LaTeX and a chalk board. Research is done with these two devices and immediately typeset and sent to collaborators in Europe. All of our PhD students use TeX for quizzes and exams, and when we hired younger hot shots as Assistant Professors, they required graduate students to submit homework written in LaTeX. If research articles in some other field must be in Microsoft Word, that's their problem, not mine.
+
+Then Covid hit. Luckily I'm retired, but I watched my mathematical colleagues switch to remote teaching with only a week's notice. I don't know how they did it. Gradually I realized that those pessimistic talks contained an important message.
+
+Some of my colleagues at the University of Oregon switched to PreTeXt to write lecture notes; I'll describe that project in a moment, but suffice it to say that one goal of that project is to allow authors to write interactive material which can be accessed over the web. Authors write using XML. Perhaps I should have listened to those talks after all.
+
+Here's my ``dream setup for the future.'' A faculty member would write lecture notes in LaTeX. These notes would be typeset by an engine which outputs both pdf and html. The pdf document would contain the course in final polished form, so students could look back at the clear logical direction of the lectures. The html document would contain interactive material: movies, questions with student input, etc., so students would be actively involved, even if working remotely.
+
+The HTML Preview window has been added to support such software, and to encourage new software with interactive material in  mathematical documents.
+
+\section{Who Defined Annotations?}
+The PDF document format was created by Adobe. The resulting API allows annotations to be added to the individual pages of such a document. These annotations become part of the pdf file and are shown by pdf display software conforming to the standards. Most annotations prescribed by Adobe are supported by PDFKit, Apple's pdf rendering framework. 
+
+Two typical pdf pages are shown in the following illustration.  The page underneath was produced by pdfTeX from a standard LaTeX source file. Various annotations have been drawn on this page and are shown on the second page. Annotations can be added to the pages of a given pdf document by several programs, including
+Apple's Preview, Adobe Acrobat, Skim, and many others. The particular annotations on this illustration were created by TeXShop, and show the set of annotations it can provide. All are standard annotations which can be provided by the more sophisticated programs as well.
+
+
+
+\begin{figure}[htbp] %  figure placement: here, top, bottom, or page
+   \centering
+   \includegraphics[width=\textwidth]{Graphics/screen.jpg} 
+   \caption{TeXShop Annotations}
+   \label{fig:history-annotations}
+\end{figure}
+
+
+%TeXShop can strikeout, emphasize, or underline various lines of text. It can draw squares and bordered squares,
+%and resize them to become rectangles. It can draw circles and bordered circles, and resize them to become ovals. It can draw arrows and can draw pieces of text, either with transparent background or with colored background. It can draw popup text, which corresponds to the  square icons in the margin of the annotated page. Clicking on such an icon expands it to a scrollable section of text, which the user can read and  edit. 
+%
+%The  colors in the diagram can be changed, the text fonts can be changed, and the strings displayed by these fonts can be rewritten. 
+%While annotations are saved in a pdf file, they do not appear in the \LaTeX\ source of a document. This would not make sense, because material moves from page to page when source files are revised, but  annotations are attached to particular pages and never cross page boundaries.
+
+Notice that annotations are attached to individual pages of a document. Annotations are saved in the pdf file, but they do not appear in the \LaTeX\ source of the file. This would not make sense, because material moves from page to page when source files are revised, but  annotations are attached to particular pages and never cross page boundaries.
+Programs that annotate usually have access only to a pdf file and do not care how it was produced.
+
+\LaTeX\ files and pdf annotations are  created in entirely different ways. Source files are written documents, composed on a keyboard and later typeset. But annotations are drawn. So in a vague sense, \LaTeX\ documents are written by {\em authors}, but annotations are created by {\em editors}.
+
+While only recent versions of TeXShop can create annotations, earlier versions can easily be used by authors whose editors annotate their copy. Suppose I have written a document, and hand the pdf output file to an editor. The editor  opens the pdf file in Preview, Skim, Adobe Acrobat, or some other program, 
+and annotates the pages. The annotated pdf file is sent back to me. I open both my original document and the annotated pdf in TeXShop. Thus I see three windows: my source, the typeset output from the source with no annotations, and the annotated version. Looking at the annotated copy, I gradually revise and typeset my original document. The result is a pdf file without annotations which has been revised using the editor's annotations.
+
+%There is no reason that an editor would use TeXShop to annotate because other programs work just as well or better. Thus I expect the majority of users who work with annotations of their copy will not change their habits with TeXShop 5.42.
+
+\section{Why Add Annotations to TeXShop?}
+
+Since annotations can be created by many  programs and then used in TeXShop, a reader might wonder why the ability to annotate within TeXShop has been added to the program. There are several reasons,  none very profound. If only simple annotations are needed, it may be easier to stay in TeXShop  than to switch to another program. Typical annotation programs  provide  great flexibility, but that can make them difficult to learn.
+In contrast, TeXShop provides only a few  annotations and simple editing tools, so it is easy to master these tools in a few minutes.  I'm hoping that some users learn about annotations with TeXShop, find the process interesting, and then investigate  more powerful annotation programs.
+
+Annotations created in another program can be edited in TeXShop. This may be a useful feature, although
+it comes with the warning that not all annotations from elsewhere behave well in TeXShop's editing mode. 
+Experiment.
+
+Finally, adding annotations was an interesting summer project for me. 
+
+\section{History of the Annotation Code}
+The TeXShop annotation code is based on an Apple sample program named {\em PDFAnnotation Editor macOS Application} copyright 2017 and available from Apple.  The code provided a foundation for this project, but has been considerably extended. TeXShop's annotation code would not have been possible without this start from Apple. 
+
+\chapter{Fermat as Annotator}\label{chap:fermat}
+
+{\bf Warning:} I'm tired of writing this endless manual.  So I'm going to write about mathematics for a while; this chapter is my only chance. The entire chapter
+can be skipped.
+
+Why would a mathematician care about annotations?  There is a famous case when a great mathematician's number theoretic legacy consists of annotations rather than books. That mathematician is, of course, Fermat, who  left annotations in his copy of {\em Arithmetica}, a book written by Diophantus of Alexandria sometime around 260 A.D. 
+
+Fermat also left letters to Mersenne and others. 
+But Fermat  had difficulty writing up his proofs, and at one point tried to induce Pascal to help,  without success. Fermat's work only survives because after his death, his son published a copy of {\em Arithmetica} which contained Fermat's annotations. The book sat on dusty shelves unnoticed until Euler asked for a copy after hearing about some of Fermat's conjectures.
+
+Number theory is a tricky subject, because it is  difficult to distinguish  easy results from
+profound theorems. Fermat understood the distinction in his bones.  So if we are going to work with annotations, let us celebrate Fermat by describing some of his results. 
+
+We'll begin with an easy example not by Fermat, to make the contrast with the depth of his results clear.
+Suppose a calculation by hand produces
+$$247,397,414 \times 525,996,123 = 130,130,080,604,225,922$$ 
+We want to check this calculation using a method which will often catch errors. One possible check is to look at the last digits of the two factors, 4 and 3. Their product is 12, so the last digit of the product must be 2, as it is. But this isn't a very good check because it will only catch errors which occur in the last digit.
+There is a similar method
+which can catch errors at any spot.
+
+  Any large positive integer can be converted to a single digit 
+   by ``casting out nines:'' add all the digits, add all the digits of the new sum, repeat until the answer has only one digit. For instance, 
+$$247,397,414 \rightarrow 41 \rightarrow 5 \mbox{     and     } 525,996,123 \rightarrow 42 \rightarrow 6$$
+$$130,130,080,604,225,922 \rightarrow 48 \rightarrow 12 \rightarrow 3$$
+The checking method in question says that the product of the two numbers obtained by casting out nines from the terms of the original product, $5 \times 6 = 30 \rightarrow 3$,  must equal the number obtained by casting out nines from the answer, also $3$. If these numbers disagree, the original multiplication was wrong.
+
+To prove this, consider the quotient ring $\mathbf{Z}_9$. The nine elements of this ring are represented by
+$0$ through $8$, but since $0$ is equivalent to $9$, we can also represent these elements by $1$ through $9$.
+The natural map $\mathbf{Z} \rightarrow \mathbf{Z}_9$ is given by casting out nines because $10$ is equivalent to $1$ in $\mathbf{Z}_9$.
+For example, $736 = 7(10)^2 + 3(10) + 6 \sim 7 + 3 + 6 = 16 = 1(10) + 6 \sim 1 + 6 = 7$. The check by casting out nines works because the natural map $\mathbf{Z} \rightarrow \mathbf{Z}_9$ preserves addition and multiplication.
+
+\section{A Difficult Theorem of Fermat}
+
+Fermat is known for many beautiful and important results: Fermat's little theorem, Fermat's two squares theorem, Fermat's last theorem, and so forth. In particular, the last theorem asserts that
+$a^n + b^n = c^n$ cannot be solved in positive integers when $n > 2$. It is
+enough to prove it when $n$ is an odd prime and when $n = 4$. Fermat claimed only once to have
+a general proof. But he often challenged others to prove the case $n = 4$. His proof of this case
+survives, as we will show shortly. The general result was finally proved in 1994
+by  Andrew Wiles.
+
+Fermat left only two proofs. We will describe both of these proofs below. Euler had to reprove Fermat's other assertions from scratch one hundred years later, and the proofs were not easy to find.
+
+A Pythagorean triangle is a triangle with integer sides $a, b, c$ which satisfies the 
+Pythagorean theorem, so $a^2 + b^2 = c^2$. The
+area of such a triangle is $\frac{ab}{2}$. This area is always an integer because if $a$ and $b$ are both
+odd, then in $\mathbf{Z}_4$ both $a^2$ and $b^2$ will equal $1$ and $c^2 = a^2 + b^2$ will equal $2$. 
+But no element of $\mathbf{Z}_4$ has square $2$. 
+
+Fermat
+proved that the area of a Pythagorean triangle can never be a perfect square. For instance, $3^2 + 4^2 = 5^2$ and this triangle has area $6$, which is an integer but not a square. 
+
+At first glance Fermat's area theorem looks like it would be easy to prove, and this  seems even more likely when we recall that Euclid already had a formula which gave all possible $a, b, c$. 
+Indeed suppose $u > v > 0$ are integers and let $a = u^2 - v^2, b = 2 uv, c = u^2 + v^2$.  It is easy to check
+that $a^2 + b^2 = c^2$. The area of such a triangle is then
+$\frac{ab}{2} = \frac{(u^2 - v^2)(2uv)}{2} = (u^2 - v^2)uv$. Fermat is claiming that $(u^2 - v^2)uv$ can never be a perfect square.
+
+But it seems possible that any high school student could show otherwise. Let's try.
+We first make $u$ and $v$ squares, say $u = r^2$ and $v = s^2$. Then we only have to choose $r$ and $s$ so
+$(r^4 - s^4)r^2 s^2$ is a square, and it is enough to make  $r^4 - s^4$  a square, say
+$r^4 - s^4 = t^2$ or equivalently
+$$r^4 = s^4 + t^2$$
+Fermat's area theorem shows that this is impossible. If so, it is certainly impossible if we choose $t$
+to be a fourth power rather than a square, so the equation 
+$r^4 = s^4 + t^4$ has no solutions in positive integers. This is Fermat's proof of Fermat's last theorem when $n = 4$, the other Fermat proof that has come down to us.
+
+
+
+\section{Euclid's Formula}
+
+We call a Pythagorean triangle {\em primitive} if no prime divides all three sides. In that case, no prime can divide a pair of sides because once $p$ divides two sides, it divides all three. It is enough to find the primitive triples because all others are found by magnifying by a constant. 
+
+Earlier we proved that if $u > v > 0$ and we set $a = u^2 - v^2, b = 2 uv,$ and $c = u^2 + v^2$, then
+$a^2 + b^2 = c^2$. Euclid also proved the converse: in an appropriate sense, all Pythagorean triangles have this form. 
+Suppose the triangle is primitive. Then one of $a$ and $b$ is even and the other is odd; by switching them we can assume that $a$ is odd and $b$ is even.
+
+\begin{figure}[htbp] %  figure placement: here, top, bottom, or page
+   \centering
+   \includegraphics[width=2in]{Graphics/Graphic1.png} 
+   \caption{Euclid's Formula}
+   \label{fig:euclidFormula}
+\end{figure}
+
+%
+%
+%%Recall that we can get a Pythagorian triple by selecting positive integers $u > v$ and letting
+%%$a = u^2 - v^2$, $b = 2uv$, $c = u^2 + v^2$. For example, $u = 2$, $v = 1$ produces the $(3, 4, 5)$ triangle.
+%%Euclid proved that the converse is true in the following sense: if $(a, b, c)$ is a primitive Pythagorian triple
+%%then one of $a$ and $b$ is even and one is odd. By switching them we can assume that $a$ is odd and $b$ is even.  Euclid proved it is possible to find $u > v > 0$ such that $a = u^2 - v^2$, $b = 2uv$, $c = u^2 + v^2$. No prime divides both $u$ and $v$ and one of  $u$ and $v$ is even and one is odd.
+%%
+%%
+%%We will prove this.  If a prime divides two of the numbers, then it divides the third because $a^2 + b^2 = c^2$. So no prime divides a pair of $a, b, c$. If both $a$ and $b$ are even, then $2$ divides both, which cannot happen. If $a$ and $b$ are both odd, then the map $Z \rightarrow Z_4$ sends $a$ and $b$ to $1$ or $3$ and both of these elements have square $1$ in $Z_4$. So $a^2 + b^2$ maps to $2$ in $Z_4$ and $c^2$ maps to $2$. But this is impossible because no element in $Z_4$ squares to $2$.
+%
+If $a^2 + b^2 = c^2$, then $(x, y) = \left({a \over c}, {b \over c} \right)$ is a point on the unit circle and both coordinates of this point are rational. We can  compute the equation of the straight line from $(-1, 0)$ to $(x, y)$ by straightforward algebra; since all numbers are rational, the resulting equation has rational coefficients. This line passes through the vertical axis, and the intersection coordinate $(0, t)$ must be rational.  
+
+
+
+It is easy to find a formula for $(x, y)$ in terms of $t$; indeed $(x, y) = \left({{1 - t^2} \over {1 + t^2}}, {{2t} \over {1 + t^2}}\right).$ Since $t$ is rational, write $t = {v \over u}$ in lowest terms. Clearly $0 < t < 1$, so $u > v > 0$. Easy substitution
+gives
+$$\left( {a \over c}, {b \over c} \right) = \left( {{u^2 - v^2} \over {u^2 + v^2}}, {{2 uv} \over {u^2 + v^2}} \right)$$
+From this, to prove that $a = u^2 - v^2, b = 2uv, c = u^2 + v^2$ it suffices to show that the fractions on the right side are written in lowest terms. 
+
+If a prime $p$ divides both $u^2 - v^2$ and $u^2 + v^2$, it divides their sum $2 u^2$
+and their difference $2 v^2$. So either $p = 2$ or else $p$ divides both $u$ and $v$. The second case is impossible because we wrote ${v \over u}$ in lowest terms. We conclude that either $a = u^2 - v^2, c = u^2 + v^2$, or
+$a = {{u^2 - v^2} \over 2}, c = {{u^2 + v^2} \over 2}$.
+
+If a prime $p$ divides both $2uv$ and $u^2 + v^2$, then $p = 2$ or  $p$ divides $u$ or $p$ divides $v$. But since
+$p$ divides $u^2 + v^2$, if it divides one of $u$ and $v$, then it divides them both. This is impossible because we wrote ${v \over u}$ in lowest terms. So again the only problem is $p = 2$. We conclude that either
+$b = {2 uv}, c = u^2 + v^2$ or else $b = {{2 uv} \over 2}, c = {{u^2 + v^2} \over 2}$.
+
+Putting these results together, either $a = u^2 - v^2, b = 2 uv, c = u^2 + v^2$ or else
+$a = {{u^2 - v^2} \over 2}, b = {{2uv} \over 2}, c = {{u^2 + v^2} \over 2}$. But we are assuming
+that $a$ is odd and $b$ is even. If $b = {{2uv} \over 2} = uv$ and $b$ is even, then $2$ divides $u$ or $v$.
+Since ${{u^2 + v^2} \over 2}$ is an integer, $2$ divides $u^2 + v^2$, so if it divides one of $u$ and $v$,
+ it divides the other. This is impossible because ${v \over u}$ is in lowest terms. Euclid's result is
+proved.
+
+\section{Progressions of Squares}
+
+
+
+We also need a beautiful result well-known in the medieval world, but somehow forgotten today. It is occasionally possible to find three squares
+$a^2 < b^2 < c^2$ such that $b^2$ is exactly in the middle between the other squares. We call this a {\em progression of squares}. Two examples are $1 < 25 < 49$ and $49 < 169 < 289$. We'd like to describe all such progressions.
+
+High school algebra students know that $(a + b)^2 = a^2 + 2 ab + b^2$ and $(a - b)^2 = a^2 - 2ab + b^2$. We can use this to find examples of progressions of squares. Choose positive integers $a > b$ and write
+$$(a - b)^2 < a^2 + b^2 < (a + b)^2$$
+This is almost a progression of squares because the two ends are square and these ends differ from the middle by the same $2ab$. To complete the process, we need only choose $a$ and $b$ so the middle is a square:
+$$a^2 + b^2 = c^2$$
+In this astonishing way, the theory of progressions of squares leads right back to the theory of Pythagorean triangles!
+Specifically, if $a^2 + b^2 = c^2$ gives a Pythagorean triangle, then $(a - b)^2 < c^2 < (a + b)^2$ is a progression of squares. For instance the 3-4-5 triple gives $1 < 25 < 49$ and the 5-12-13 triple gives
+$49 < 169 < 289$. 
+
+Notice that the common distance between adjacent terms in the progression is the distance from $(a - b)^2 = a^2 + b^2 - 2ab$ to $c^2 = a^2 + b^2$, and so just $2ab$. This is  four times the area of the triangle.
+
+ All progressions of squares arise in this way. If $e^2 < f^2 < g^2$ is a progression of squares, we want to find a triangle $a^2 + b^2 = c^2$ such that $e = a - b, f = c, g = a + b$. Solving gives
+$a = {{g + e} \over 2}, b = {{g - e} \over 2}, c = f$. Since we started with a progression of squares, $f^2 - e^2 = g^2 - f^2$ and their sum $g^2 - e^2 = (g - e)(g + e)$ is even. So at least one of $g - e$ and $g + e$ is even. If one is even and one is odd, then their sum $2g$ is odd, but clearly
+$2g$ is even. So both are even and $a,  b$ are integers. Finally, $a^2 + b^2 = \left({{g + e} \over 2}\right)^2 + 
+\left({{g - e} \over 2}\right)^2 = {{g^2 + e^2} \over 2}$. Let $d$ be the distance from $e^2$ to $f^2$, and thus
+also the distance from $f^2$ to $g^2$. Then $g^2 = e^2 + 2d$ and ${{e^2 + g^2} \over 2} = {{2 e^2 + 2d} \over 2}
+= e^2 + d = f^2$. Since $c = f$, $a^2 + b^2 = c^2$.
+
+\section{The Method of Descent}
+
+
+Although Fermat did not publish  most proofs, he did describe his basic technique in letters to Mersenne. Fermat called the technique ``the method of descent''. To prove his result about areas of Pythagorean triangles, Fermat demonstrated that if he had one Pythagorean triangle whose area is a perfect square,  he could use that triangle to find another such triangle with smaller area.
+Repeating the process again and again would lead to an infinite sequence of triangles, and their areas would be an infinite sequence of decreasing positive integers. No such sequence can exist, so the triangle which started the process cannot exist.
+
+The method of descent was used by Fermat to prove other results. Each of these proofs requires a revision of how descent will be used, followed by a very difficult proof that the required descent can be done.
+So Fermat's hint of how to proceed was only useful for the very best mathematicians.
+
+
+
+\section{Fermat's Argument by Descent}
+
+We now come to Fermat's crucial argument by descent. Suppose $a^2 + b^2 = c^2$ is a Pythagorean triangle with square area. We need to find another such triangle with smaller area. If our triangle is not primitive, this is trivial; choose a prime $p$ which divides all three sides and use the triple $\left( {a \over p}, {b \over p}, {c \over p} \right)$.
+The resulting triangle has area ${{ab} \over {2p^2}}$. This is an integer because it is the area of a Pythagorean triangle, and it is a square because ${{ab} \over 2}$ and $p^2$ are squares. 
+So we have descent.
+
+Otherwise our triangle is primitive and by switching sides if necessary we can assume that $a$ is odd and $b$
+is even. By Euclid's theorem, we can write $$a = u^2 - v^2, b = 2uv, c = u^2 + v^2$$
+where no prime divides both $u$ and $v$. The area of the triangle is then $${{ab} \over 2} = (u^2 - v^2)uv = (u - v)(u + v)uv$$
+This area is a square. If we factor each of the four terms into primes, we will get a factorization $p_1^{k_1}p_2^{k_2} \ldots p_r^{k_r}$ in which all exponents are even.
+
+We will show that no prime divides two of the factors, so each separate factor must be a square. Indeed the only tricky case is when a prime $p$ divides both $u + v$ and $u - v$. Then it divides their sum $2u$ and their difference $2v$. So
+either $p$ divides both $u$ and $v$, which is impossible by Euclid's result, or $p = 2$. But one of $u$ and $v$ is even and one is odd, so $2$ cannot divide $u - v$ or $u + v$.
+
+Consider the progression $u - v, u, u + v$. Each of these terms is a square, so they form a progression of squares. By our results on such progressions, this progression is associated with a Pythagorean triangle. That triangle is the triangle Fermat will use to descend. The common distance between adjacent squares is $v$. This is four times the area of the new triangle, so the new triangle has area ${v \over 4}$, which is certainly smaller than the
+area $(u - v)(u + v) u v$ of the original triangle. Since the new triangle has integer sides, its area is an integer.
+Since both $v$ and $4$ are squares, the area of the new triangle is a square. The proof is complete!
+
+\section{Generalizing Fermat's Area Theorem}
+
+A {\em rational} Pythagorean triangle is a Pythagorean triangle $a^2 + b^2 = c^2$ in which
+$a, b,$ and $c$ are allowed to be rational numbers rather than just integers. If we start with an integer Pythagorean triangle, we can get a rational Pythagorean triangle by multiplying all three sides by a rational $q$. Conversely, we can find a rational $q$ which converts any given rational Pythagorean triangle into an integral Pythagorean triangle by multiplying all sides by $q$. 
+ 
+ If we start with a rational Pythagorean triangle and multiply all  sides by $q$, the area of the triangle changes from $\frac{ab}{2}$ to $\frac{ab}{2} q^2$. Consequently, areas of rational Pythagorean triangles are unique up to multiplication by rational squares. Any rational area is equivalent in this way to a unique positive square-free integer. Consequently, Fermat's area theorem has a natural generalization:
+ Which positive square-free integers can be areas of some rational Pythagorean triangle? Numbers which can be areas in this way are called {\em congruent numbers}.
+ 
+ The area of a triangle is equivalent to a congruent number $C$ if and only if it equals $C$ times a perfect square. 
+ Fermat's theorem is equivalent to the statement that $1$ is not a congruent number. Fermat also proved that $2$ and $3$ are not congruent numbers. Another way to say this is that the area of an integral Pythagorean triangle cannot be $2$ times a square, and cannot be $3$ times a square.
+ 
+ The sequence of possible square-free integers is
+ $$1, 2, 3, 5, 6, 7, 10, 11, 13, 14, 15, 17, 19, 21, \ldots$$
+ By Fermat, 1, 2, 3 are not congruent numbers, and of course $6$ is
+ a congruent number because it is the area of the $3-4-5$ triangle.
+ 
+ Curiously, $5$ is a congruent number, a result already known before Fermat. It is the area of the
+ rational triangle $\left( \frac{20}{3}, \frac{3}{2}, \frac{41}{6} \right)$. Another way of saying this is that
+ the Pythagorean triangle $(40, 9, 41)$ has area $180 = 5 \cdot 6^2$. 
+ 
+ The first few congruent numbers are $5, 6, 7, 13, 14, 15, 21$ and thus
+ the first few noncongruent numbers are $1, 2, 3, 10, 11, 17, 19$.
+ 
+ See \url{https://kconrad.math.uconn.edu/blurbs/ugradnumthy/congnumber.pdf} for a wonderful article
+ on congruent numbers.
+ 
+ In 1983, Tunnell found an algorithm to determine whether a given square-free number is a congruent number. If his algorithm says that it is not, then it definitely is not. But if the algorithm says that it is
+ a congruent number, the algorithm requires the Birch and Swinnerton-Dyer conjecture to show for certain that it is a congruent number. This conjecture is one of the seven million dollar Millennium Prize Problems of the Clay Mathematics Institute and still without a proof.
+%
+%An example of a difficult theorem found by Fermat arises when we try to write a positive integer $n$ as a sum of two squares: $n = a^2 + b^2$. We begin with the previous easy idea, this time looking at the map $\mathbf{Z} \rightarrow \mathbf{Z}_4$.
+%The ring $\mathbf{Z}_4$ has four elements $0, 1, 2, 3$ and their squares are $0, 1, 0, 1$. So $a^2 + b^2$ equals
+%$0 + 0, 0 + 1, 1 + 0,$ or $1+ 1$, and thus $0, 1, 2$, but never $3$. Therefore if $n$ divided by $4$ has remainder $3$,
+%then $n$ cannot be written as a sum of two squares.
+%
+%Next we conjecture that this is the only restriction and all other $n$ can be written as the sum of two squares, but this is false. For instance,
+%$21$ has remainder $1$ when divided by $4$, but case by case analysis shows that it is not a sum of two squares.
+%
+%
+%
+%
+%%Perhaps studying $Z \rightarrow Z_n$ for some $n \ne 4$ would give further information, but that also turns out to be a blind alley. 
+%However, Fermat noticed and eventually proved that the original conjecture holds for prime numbers. 
+%If $p$ is prime, then $p = a^2 + b^2$ if and only if $p$ divided by $4$ does not have remainder $3$.
+%
+%The only even prime is $2 = 1^2 + 1^2$, so we assume $p$ is odd. We  write $p \equiv 1 \pmod 4$
+%if the remainder is $1$ when $p$ is divided by $4$, and $p \equiv 3 \pmod 4$ otherwise.
+%It turns out that the unordered pair $\{a, b\}$ is unique when $p \equiv 1 \pmod 4$, 
+%so the natural way to prove Fermat's result is to find a formula for $a$ and $b$ in terms of $p$. No such formula has ever been found, and in examples, $a$ and $b$ vary widely when $p$ changes.
+%
+%
+%So a completely different proof is required showing that $a$ and $b$ exist without giving their values. It is not clear how to start such a proof.  Fermat apparently succeeded in late 1640 because he described the result in  a letter to Mersenne written on Christmas day, 1640. His proof does not survive. After much effort, a proof was found by Euler
+%and described in a letter to Goldbach written on April 12, 1749.
+%Many different proofs have been discovered over the years; indeed ten years ago a  proof called ``the windmill proof'' became a big topic in the mathematical world.  All known proofs are highly ingenious.
+%
+%Only one of Fermat's proofs has survived, and this time we know that proof because the margin in {\em Arithmetica} was large enough to contain it. Recall that a Pythagorian triangle is a right triangle with three integer sides. The theorem states that a Pythagorian triangle cannot have square area.
+%
+%The result about areas of triangles also proves Fermat's last theorem in the special case $n = 4$. If $u > v$ are positive integers, the Greeks already knew that the triangle with sides $u^2 - v^2, 2uv, u^2 + v^2$ is a right triangle because $(u^2 - v^2)^2 + (2uv)^2 = (u^2 + v^2)^2$. The area of the resulting triangle is $(u^2 - v^2)uv$. We can try to disprove Fermat's area theorem by selecting squares for $u$ and $v$. Set $u = c^2$ and $v = a^2$. Then the area is $(c^4 - a^4)c^2 a^2$
+%and Fermat will be wrong if we can select $c$ and $a$ so $c^4 - a^4$ is also a square. Thus we need to find a non-trivial solution for 
+%$c^4 - a^4 = b^2$ or $c^4 = a^4 + b^2$. According to Fermat, this is impossible, so
+%certainly the even harder problem $c^4 = a^4 + b^4$ is impossible. 
+%
+%\newpage
+%\subsection{*Fermat and the Method of Descent}
+%
+%One of the advantages of writing this manual  is that I can put anything in it that I like. 
+%I'm going to describe Fermat's proof that the area of a Pythagorian triangle cannot be a square.
+%%and summarize a couple of  proofs of the two square theorem.
+%% I'm going to give the proofs of the two theorems of Fermat mentioned in the previous section. 
+%This has nothing to do with TeXShop. I want to do this because the only way to fully appreciate Fermat is to read his actual proof.
+%%. And second, difficult proofs often lead to new theories that are more important than the problems that suggested them, and Fermat's theorems illustrate this particularly clearly.
+%
+%Although Fermat did not publish  most proofs, he did describe his basic technique in letters to Mersenne. Fermat called the technique ``the method of descent''. To prove his result about areas of Pythagorian triangles, Fermat demonstrated that if he had one Pythagorian triangle whose area is a perfect square,  he could use that triangle to find another such triangle with smaller area.
+%Repeating the process again and again would lead to an infinite sequence of triangles, and their areas would be an infinite sequence of decreasing positive integers. No such sequence can exist, so the triangle which started the process cannot exist.
+%
+%The method of descent was used by Fermat to prove other results. Each of these proofs requires a revision of how descent will be used, followed by a very difficult proof that the required descent can be done.
+%%Each new proof requires a revision of the kind of descent to use, and then a very difficult proof of the descent step. 
+%So Fermat's hint of how to proceed was only useful for the very best mathematicians.
+%
+%Fermat was aware of earlier mathematical results and used them in his arguments. Therefore we must review three earlier results before describing Fermat's proof.
+%
+%\subsubsection{*Areas of Pythagorian Triangles}
+%
+%Once we know the 3-4-5 triangle, we can find other Pythagorian triples by  multiplying all sides by a constant. So we find a 6-8-10 triple and a 9-12-15 triple. In a sense this is cheating and we  haven't found genuinely new triangles. We call a Pythagorian triangle {\em primitive} if no prime divides all three sides. In that case, no prime can divide a pair of sides because once $p$ divides two sides, it divides all three by $a^2 + b^2 = c^2$. It is enough to find the primitive triples because all others are found by magnifying by a constant. 
+%
+%The area of a Pythagorian triangle is always an integer. Indeed the
+%area is ${{ab} \over 2}$ and this result follows unless $a$ and $b$ are both odd. But consider the map
+%$\mathbf{Z} \rightarrow \mathbf{Z}_4$. When $a$ and $b$ are both odd, each maps to $1$ or $3$ and both of these numbers have square $1$ in $\mathbf{Z}_4$, so $a^2 + b^2$ will map to $2$. Then $c^2$ would map to $2$, but this is impossible because no element of $\mathbf{Z}_4$ has square $2$.
+%
+%\newpage
+%
+%\subsubsection{*Euclid's Formula}
+%Recall that we can get a Pythagorian triple by selecting positive integers $u > v$ and letting
+%$a = u^2 - v^2$, $b = 2uv$, $c = u^2 + v^2$. For example, $u = 2$, $v = 1$ produces the $(3, 4, 5)$ triangle.
+%Euclid proved that the converse is true in the following sense: if $(a, b, c)$ is a primitive Pythagorian triple
+%then one of $a$ and $b$ is even and one is odd. By switching them we can assume that $a$ is odd and $b$ is even.  Euclid proved it is possible to find $u > v > 0$ such that $a = u^2 - v^2$, $b = 2uv$, $c = u^2 + v^2$. No prime divides both $u$ and $v$ and one of  $u$ and $v$ is even and one is odd.
+%
+%Euclid's argument and modern simplifications can easily be found on the internet, so we will not repeat it here.
+%
+%%
+%%
+%%We will prove this.  If a prime divides two of the numbers, then it divides the third because $a^2 + b^2 = c^2$. So no prime divides a pair of $a, b, c$. If both $a$ and $b$ are even, then $2$ divides both, which cannot happen. If $a$ and $b$ are both odd, then the map $Z \rightarrow Z_4$ sends $a$ and $b$ to $1$ or $3$ and both of these elements have square $1$ in $Z_4$. So $a^2 + b^2$ maps to $2$ in $Z_4$ and $c^2$ maps to $2$. But this is impossible because no element in $Z_4$ squares to $2$.
+%%
+%%If $a^2 + b^2 = c^2$, then $(x, y) = \left({a \over c}, {b \over c} \right)$ is a point on the unit circle and both coordinates of this point are rational. We can  compute the equation of the straight line from $(-1, 0)$ to $(x, y)$ by straightforward algebra; since all numbers are rational, the resulting equation has rational coordinates. This line passes through the vertical axis, and the intersection coordinate must be rational.  
+%%
+%%
+%%\begin{figure}[htbp] %  figure placement: here, top, bottom, or page
+%%   \centering
+%%   \includegraphics[width=2in]{Graphics/Graphic1.png} 
+%%   \caption{Euclid's Formula}
+%%   \label{fig:example}
+%%\end{figure}
+%%
+%%It is easy to find a formula for $(x, y)$ in terms of $t$; indeed $(x, y) = \left({{1 - t^2} \over {1 + t^2}}, {{2t} \over {1 + t^2}}\right).$ Since $t$ is rational, write $t = {v \over u}$ in lowest terms. Clearly $0 < t < 1$, so $u > v > 0$. Easy substitution
+%%gives
+%%$$\left( {a \over c}, {b \over c} \right) = \left( {{u^2 - v^2} \over {u^2 + v^2}}, {{2 uv} \over {u^2 + v^2}} \right)$$
+%%From this, to prove that $a = u^2 - v^2, b = 2uv, c = u^2 + v^2$ it suffices to show that the fractions on the right side are written in lowest terms. 
+%%
+%%If a prime divides both $u^2 - v^2$ and $u^2 + v^2$, it divides their sum $2 u^2$
+%%and their difference $2 v^2$. So either $p = 2$ or else $p$ divides both $u$ and $v$. The second case is impossible because we wrote ${v \over u}$ in lowest terms. We conclude that either $a = u^2 - v^2, c = u^2 + v^2$, or
+%%$a = {{u^2 - v^2} \over 2}, c = {{u^2 + v^2} \over 2}$.
+%%
+%%If a prime divides both $2uv$ and $u^2 + v^2$, then $p = 2$ or  $p$ divides $u$ or $p$ divides $v$. But since
+%%$p$ divides $u^2 + v^2$, if it divides one of $u$ and $v$, then it divides them both. This is impossible because we wrote ${v \over u}$ in lowest terms. So again the only problem is $p = 2$. We conclude that either
+%%$b = {2 uv}, c = u^2 + v^2$ or else $b = {{2 uv} \over 2}, c = {{u^2 + v^2} \over 2}$.
+%%
+%%Putting these results together, either $a = u^2 - v^2, b = 2 uv, c = u^2 + v^2$ or else
+%%$a = {{u^2 - v^2} \over 2}, b = {{2uv} \over 2}, c = {{u^2 + v^2} \over 2}$. But we are assuming
+%%that $a$ is odd and $b$ is even. If $b = {{2uv} \over 2} = uv$ and $b$ is even, then $2$ divides $u$ or $v$.
+%%Since ${{u^2 + v^2} \over 2}$ is an integer, $2$ divides $u^2 + v^2$, so if it divides one of $u$ and $v$,
+%% it divides the other. This is impossible because ${v \over u}$ is in lowest terms. Euclid's result is
+%%proved.
+%
+%\subsubsection{*Progressions of Squares}
+%
+%
+%
+%We also need a beautiful result well-known in the medieval world, but somehow forgotten today. It is occasionally possible to find three squares
+%$a^2 < b^2 < c^2$ such that $b^2$ is exactly in the middle between the other squares. We call this a {\em progression of squares}. Two examples are $1 < 25 < 49$ and $49 < 169 < 289$. We'd like to describe all such progressions.
+%
+%High school algebra students know that $(a + b)^2 = a^2 + 2 ab + b^2$ and $(a - b)^2 = a^2 - 2ab + b^2$. We can use this to find examples of progressions of squares. Choose positive integers $a > b$ and write
+%$$(a - b)^2 < a^2 + b^2 < (a + b)^2$$
+%This is almost a progression of squares because the two ends are square and these ends differ from the middle by the same $2ab$. To complete the process, we need only choose $a$ and $b$ so the middle is a square:
+%$$a^2 + b^2 = c^2$$
+%In this astonishing way, the theory of progressions of squares leads right back to the theory of Pythagorian triangles!
+%Specifically, if $a^2 + b^2 = c^2$ gives a Pythagorian triangle, then $(a - b)^2 < c^2 < (a + b)^2$ is a progression of squares. For instance the 3-4-5 triple gives $1 < 25 < 49$ and the 5-12-13 triple gives
+%$49 < 169 < 289$. 
+%
+%Notice that the common distance between adjacent terms in the progression is the distance from $(a - b)^2 = a^2 + b^2 - 2ab$ to $c^2 = a^2 + b^2$, and so just $2ab$. This is  four times the area of the triangle.
+%
+% All progressions of squares arise in this way. If $e^2 < f^2 < g^2$ is a progression of squares, we want to find a triangle $a^2 + b^2 = c^2$ such that $e = a - b, f = c, g = a + b$. Solving gives
+%$a = {{g + e} \over 2}, b = {{g - e} \over 2}, c = f$. Since we started with a progression of squares, $f^2 - e^2$ = $g^2 - f^2$ and their sum $g^2 - e^2 = (g - e)(g + e)$ is even. So at least one of $g - e$ and $g + e$ is even. If one is even and one is odd, then their sum $2g$ is odd, but clearly
+%$2g$ is even. So both are even and $a,  b$ are integers. Finally, $a^2 + b^2 = \left({{g + e} \over 2}\right)^2 + 
+%\left({{g - e} \over 2}\right)^2 = {{g^2 + e^2} \over 2}$. Let $d$ be the distance from $e^2$ to $f^2$, and thus
+%also the distance from $f^2$ to $g^2$. Then $g^2 = e^2 + 2d$ and ${{e^2 + g^2} \over 2} = {{2 e^2 + 2d} \over 2}
+%= e^2 + d = f^2$. Since $c = f$, $a^2 + b^2 = c^2$.
+%
+%\subsubsection{*Fermat's Argument by Descent}
+%
+%We now come to Fermat's crucial argument by descent. Suppose $a^2 + b^2 = c^2$ is a Pythagorian triangle with square area. We need to find another such triangle with smaller area. If our triangle is not primitive, this is trivial; choose a prime $p$ which divides all three sides and use the triple $\left( {a \over p}, {b \over p}, {c \over p} \right)$.
+%The resulting triangle has area ${{ab} \over {p^2}}$. This is an integer because it is the area of a Pythagorian triangle, and it is a square because $ab$ and $p^2$ are squares. 
+%So we have descent.
+%
+%Otherwise our triangle is primitive and by switching sides if necessary we can assume that $a$ is odd and $b$
+%is even. By Euclid's theorem, we can write $$a = u^2 - v^2, b = 2uv, c = u^2 + v^2$$
+%where no prime divides both $u$ and $v$. The area of the triangle is then $${{ab} \over 2} = (u^2 - v^2)uv = (u - v)(u + v)uv$$
+%This area is a square. If we factor each of the four terms into primes, we will get a factorization $p_1^{k_1}p_2^{k_2} \ldots p_r^{k_r}$ in which all exponents are even.
+%
+%We will show that no prime divides two of the factors, so each separate factor must be a square. Indeed the only tricky case is when a prime $p$ divides both $u + v$ and $u - v$. Then it divides their sum $2u$ and their difference $2v$. So
+%either $p$ divides both $u$ and $v$, which is impossible by Euclid's result, or $p = 2$. But one of $u$ and $v$ is even and one is odd, so $2$ cannot divide $u - v$ or $u + v$.
+%
+%Consider the progression $u - v, u, u + v$. Each of these terms is a square, so they form a progression of squares. By our results on such progressions, this progression is associated with a Pythagorian triangle. That triangle is the triangle Fermat will use to descend. The common distance between adjacent squares is $v$. This is four times the area of the new triangle, so the new triangle has area ${v \over 4}$, which is certainly smaller than the
+%area $(u - v)(u + v) u v$ of the original triangle. Since the new triangle has integer sides, its area is an integer.
+%Since both $v$ and $4$ are squares, the area of the new triangle is a square. The proof is complete!
+% 
+%\newpage
+%\subsubsection{*Proving the Two Squares Theorem by Descent}
+%
+%Difficult proofs often lead to new theories that are more important than the problems that suggested them, and Fermat's theorems illustrate this particularly clearly. %We'll show how this played out with the two squares theorem.
+%
+%We do not know Fermat's proof of the two squares theorem. But Euler's proof was by descent, and many people believe Fermat's proof was similar. Euler's proof has two main steps. In step one, he shows that some positive  multiple of the prime, $mp$, can be written as a sum of squares. In step two he shows that if $mp$ is a sum of squares and $m > 1$, then some smaller multiple $m_1p$ is also a sum of squares. This is the descent step, from which the theorem immediately follows.
+%
+%The first step appears to be trivial because if $m = p$ then $mp = p^2 = p^2 + 0^2$.
+%But unhappily, the proof of the descent step requires knowing that $m < p$, so the first step is harder than it looks.
+%We are going to prove that first step because it shows two more connections to the work of Fermat.
+%But we will stop before giving Euler's proof of descent.
+
+
+%We are going to sketch a proof of this first step which uses yet another discovery of Fermat and  has a strange echo of the two square theorem in a different context.
+
+%Fermat's results come up in completely
+%different number theoretic contexts. 
+%
+%
+%
+%
+%
+%
+%Euler's proofs of these steps involved tricky  elementary number theory. 
+%%But later the theory of finite fields evolved from Gauss' study of quadratic reciprocity, and this theory simplified step one of Euler's argument. 
+%Then in 1832, Gauss wrote a monograph on quartic reciprocity in which he introduced what are now called the {\em Gaussian integers}. These numbers led to a much easier proof of Fermat's theorem, while simultaneously showing that the theorem is not an isolated amusing fact, but instead plays a central role in number theory.
+
+%\subsubsection{Unique Factorization of Gaussian Integers}
+%
+%We will sketch Gauss' theory. A Gaussian integer is a complex number of the form
+%$a + b i$ where $a$ and $b$ are ordinary integers. A Gaussian rational is a complex number of the form
+%$q_1 + q_2 i$ where $q_1$ and $q_2$ are ordinary rational numbers. We sometimes denote the two sets
+%as $Z[i]$ and $Q[i]$. Our goal is to show that ordinary number theory works equally well using these objects.
+%In particular, we will define prime numbers in $Z[i]$ and prove unique factorization. 
+%
+%We start with the division algorithm, which is second grade arithmetic as taught by a mathematician. Second graders are taught that when you divide integers, you get a quotient and a remainder. 
+%So if  $b > 0$,   divide and get  ${a \over b} = q + {r \over b}$. Mathematicians prefer writing
+%$$a = bq + r \mbox{   where   } 0 \le r < b$$
+%This same result holds in Gaussian integers, but first we need to handle that inequality. It is natural to measure the size of a Gaussian number $\alpha$ by $|\alpha|$, but that involves a square root. So we square the number and use $N(q_1 + q_2 i) = q_1^2 + g_2^2$. Then if $\alpha$ and $\beta$ are Gaussian integers,
+%$N(\alpha)$ is an integer, and $N(\alpha) \ge 0$, and $N(\alpha) = 0$ implies $\alpha = 0$, and
+%$N(\alpha \beta) = N(\alpha) N(\beta)$
+%
+%\begin{lemma} If $\alpha$ and $\beta$ are Gaussian integers and $\beta \ne 0$, we can find Gaussian integers
+%$\gamma$ and $\delta$ such that
+%$$\alpha = \beta \gamma + \delta$$
+%and $N(\delta) < N(\beta)$.
+%\end{lemma}
+%
+%The proof of this is straightforward once we notice that $\alpha$ and $\beta$ are Gaussian rationals and we can divide these complex rationals in the usual way, getting a quotient of the form $q_1 + q_2 i$. Write
+%$q_i = n_i + r_i$ where $n_i$ is an integer and $|r_i| \le {1 \over 2}$. Let $\gamma = n_1 + n_2 i$ and let
+%$\delta = \alpha - \beta \gamma$. Then $\delta = (r_1 + r_2i) \beta$ and $N(\delta) = (r_1^2 + r_2^2) N(\beta)$
+%and $(r_1^2 + r_2^2) < 1$.
+%.
+%In $Z$, the numbers $\pm 1$ divide everything, so changing the sign of a number does not affect  divisibility properties. We often resolve this ambiguity by requiring that integers be positive. A Gaussian integer is called {\em a unit} if it is nonzero and divides everything. These units lead to similar ambiguity.
+%
+%\begin{lemma}
+%A Gaussian integer is a unit if and only it its norm is one. The Gaussian units are $\pm 1$ and $\pm i$.
+%\end{lemma}
+%
+%To show this, suppose $\alpha$ is an arbitrary Gaussian integer and $\gamma$ is a unit. Then
+%$\alpha ={ { \alpha} \over {\gamma}} \gamma$ and both terms are Gaussian integers. So
+%$$N(\alpha) = N\left({ { \alpha} \over {\gamma}} \right) N(\gamma)$$
+%and all terms are ordinary integers. It follows that $N(\gamma)$ divides the norm of any Gaussian integer.
+%Thus it divides $N(2) = 2^2$ and $N(3) = 3^2$, =so we must have $N(\gamma) = 1$.
+%If $\gamma = a + bi$ with $a, b \in Z$, we have $a^2 + b^2 = 1$ and one easily shows that $\gamma = \pm 1$ or $\pm i$.
+%
+%We define a Gaussian prime $\gamma$ to be a Gaussian integer which is not zero and not a unit, and such that
+%in any factorization $\gamma = \alpha \beta$, one of $\alpha$ and $\beta$ is a unit.
+%
+%\begin{lemma} Any Gaussian integer is either zero, a unit, or a product of Gaussian primes.
+%\end{lemma}
+%
+%The proof is by induction on the norm of the element. The result is clear for elements of norm zero or one. If $\alpha$ has higher norm, the result holds if $\alpha$ is a Gaussian prime. Otherwise $\alpha = \beta \gamma$ and neither is a unit, so $N(\alpha) = N(\beta) N(\gamma)$ and $N(\beta) < N(\alpha), N(\gamma) < N(\alpha)$. By induction, both 
+%$\beta$ and $\gamma$ are products of Gaussian primes and we are done.
+%
+%We want to prove that this factorization is unique. The argument involves extending a well-known property of ordinary integers to Gaussian integers. That property says that if $p$ is prime and $p$ divides $ab$, then
+%$p$ divides $a$ or $p$ divides $b$. This is false in general, since $6$ divides $12 = 3 \times 4$ and yet $6$ doesn't divide either factor. But it is true for primes because of unique factorization. If $p$ divides $ab$, then
+%${{ab} \over p} = c$ or $ab = pc$. Factor both sides. Since $p$ occurs on the right, it also appears on the left, coming either from $a$ or from $b$.
+%
+%A beautiful argument to be given in a minute proves this directly without using unique factorization. This argument is really the key step in proving unique factorization of ordinary integers, so it is almost sacred to mathematicians. Moreover, this argument essentially depends on the division algorithm from second grade.
+%Since the division algorithm also works for Gaussian integers, so does this sacred argument I'm about to reveal.
+%
+%But first let me just state the generalization and show that unique factorization of Gaussian integers follows immediately.
+%
+%%The argument is slightly technical and I'll just plow through it;
+%%all mathematicians can repeat the argument in their sleep.
+%
+%%An ideal in the Gaussian integers is a nonempty set of integers ${\cal I}$ such that $\alpha, \beta \in {\cal I}$
+%%implies $\alpha + \beta \in {\cal I}$ and $\alpha \in {\cal I}$ and \beta any Gaussian integer implies
+%%$\alpha \beta \in {\cal I}$.
+%
+%\begin{lemma} Let $\alpha$ be a Gaussian prime, and suppose $\alpha$ divides a product $\beta \gamma$.
+%Then $\alpha$ divides $\beta$ or $\alpha$ divides $\gamma$.
+%\end{lemma}
+%
+%\begin{theorem} Factorization of Gaussian integers into primes is unique up to order and units.
+%\end{theorem}
+%
+%Proof: Suppose $\alpha_1, \ldots, \alpha_k$ and $\beta_1, \ldots, \beta_l$ are Gaussian primes and
+%$\alpha_1 \cdot \ldots \cdot \alpha_k = \beta_1 \cdot \ldots \cdot \beta_l$. It follows that $\alpha_1$ divides the left side, so it divides the right side. Applying the lemma over and over, $\alpha_1$ must divide one of the $\beta_i$. Since both are primes, they must be the same up to a unit. Multiply $\beta_i$ by an appropriate unit and then cancel these two terms. Now continue the argument. Eventually one side must be just a unit, so the other side must be an equal unit, and we are done.
+%
+%Now I'm ready for the sacred argument! I'll mainly give this argument for ordinary integers, but it will be immediately clear that it also works for Gaussian integers. We start with a technical definition. A nonempty subset ${\cal I} \subset Z$ is
+%called {\em an ideal} if it is closed under addition (that is, when $a \in {\cal I}$ and $b \in {\cal I}$, we also have $a + b \in \cal I$) and closed under multiplication by arbitrary integers (that is, if $k$ is any integer and $a \in {\cal I}$, then $ka \in {\cal I}$. The sacred argument has two pieces, and the first piece shows that any such ideal contains an element $m$ such that ${\cal I}$ is just all
+%$km$ as $k$ varies over the integers. We say that $\cal I$ is the ideal generated by $m$. 
+%
+%Let us prove this result. If ${\cal I}$ just contains $0$, then $m = 0$ will work. Otherwise let $m$ be the smallest positive element in ${\cal I}$. Since $m \in {\cal I}$, all $km$ must belong to {\cal I}. We will show that every element has this form. Let $a$ belong to the ideal. Apply the division algorithm to a and m, writing $a = qm + r. Then the ideal contains $a$ and $qm$, so it contains $a - qm$, so it contains $r$. But $0 \le r < m$, so by the choice of $m$ we have
+%$r = 0$ and thus $a = qm$ as desired.
+%
+%I will let the reader revise this argument for Gaussian integers. This is very easy.
+%
+%Next we prove finish the sacred argument to prove that if $p$ is prime and $p$ divides $ab$, then $p$ divides $a$ or $p$ divides $b$. We are done if $p$ divides $a$. Suppose not and let ${\cal I}$ be the set of all
+%$kp + la$ as $k$ and $l$ run over all integers. It is easy to see that this is an ideal. So it must be generated
+%by a single $m$ by the first half of the sacred argument.  
+
+%
+%\subsubsection{*Finite Fields}
+%We earlier used elementary properties of addition and multiplication in the set $\mathbf{Z}_n$. It is useful to make our language about $\mathbf{Z}_n$ clear. When we claim that two numbers are equal in $\mathbf{Z}_n$, this means they both have the same remainder when divided by $n$. Suppose for instance that $n = 7$. We are allowed to write $9 \in \mathbf{Z}_7$, but notice that  $9 = 2$ there. Addition and multiplication also use this rule. In ordinary arithmetic, $4 + 5 = 9$ and $4 \times 5 = 20$. If we are working in $\mathbf{Z}_7$, we are allowed to write these results as $4 + 5 = 2$ and $4 \times 5 = 6$.
+%
+%When $n$ is prime, we can also divide. 
+%%Writing $p$ in this case,  in $Z_n$. If $n$ is a prime $p$, we can also divide by non-zero elements in $Z_p$, so $Z_p$ becomes what is called a {\em field}
+%%and the standard rules of high school algebra all apply. 
+%For example, consider $6 \in \mathbf{Z}_{13}$. What is ${1 \over 6}$? Let us try all the possibilities. Multiplying $6$ by
+%$1, 2, 3, \ldots$ gives $6, 12, 5, 11, 4, 10, 3, 9, 2, 8, 1, 7$ so the inverse of $6$ is $11$. Indeed $6$ times $11$ equals $66$, but $66$ divided by $13$ has remainder $1$, so we can write $6 \times 11 = 1$. Dividing by $6$
+%is then the same thing as multiplying by $11$. 
+%
+%Let us prove that this works in general for prime $p$.  
+%Suppose $a$ is an ordinary integer which represents a nonzero element in $\mathbf{Z}_p$. Then $p$ does not
+%divide $a$. Consider the map $$x \rightarrow ax: \mathbf{Z}_p \rightarrow \mathbf{Z}_p$$ This map is one-to-one, for if
+%$ax = ay$ in $\mathbf{Z}_p$, then $a(x - y) = 0$ in $\mathbf{Z}_p$ and so $p$ divides $a(x - y)$. Since $p$ does not divide $a$,
+%$p$ divides $x - y$, so $x$ and $y$ have the same remainder when divided by $p$ and represent the same element in $\mathbf{Z}_p$. Since  our map is one-to-one from a finite set to itself,  it must also be onto. So $1$ is in the image of the map and there is a $b$ with $ab = 1$ in $\mathbf{Z}_p$.  This $b$ is the multiplicative inverse of $a$. 
+%
+%The quadratic formula works in $\mathbf{Z}_p$, but we have to be slightly cautious. The quadratic formula requires dividing by $2$, so the formula makes no sense in $\mathbf{Z}_2$. This exceptional case can always be studied by hand, so from now on we assume that $p \ne 2$. The quadratic formula also involves square roots, so we need to understand such roots in $\mathbf{Z}_p$. The truth is that only these square roots  interest us, and introducing the quadratic formula was a ruse.
+%
+%Let us first examine the special case, $\mathbf{Z}_7$. If we square $1, 2, 3, 4, 5, 6$, we get $1, 4, 2, 2, 4, 1$. So $1, 2,$ and $4$ have square roots and $3, 5, 6$ do not. The square root of $1$ is $1$ or $6$. We can also write $\sqrt{1} = \pm 1$
+%because $-1 = 6$, that is, $1 + 6 = 7 = 0$.  The square root of $2$ is $3$ or $4$. Again $4 = -3$ because $3 + 4 = 7 = 0$. The square root of $4$ is $\pm 2$, that is $2$ and $5$.
+%
+%These results generalize to all $\mathbf{Z}_p$ for $p$ odd. Half of the non-zero elements of $\mathbf{Z}_p$ have square roots and half do not. If a nonzero element $a$ has a square root $b$, then $-b$ is also a square root and $-b \ne b$ and these are the only square roots of $a$. In short, square roots in $\mathbf{Z}_p$ are exactly like square roots in the real numbers $\mathbf{R}$.
+%Half of the numbers have square roots, and then $\sqrt{a} = \pm b$.  The proof of these results in the general case is quite easy and left to the reader.
+%
+%%The proof of these statements is quite easy. If $b$ and $c$ both represent square roots of $a$ in $Z_p$, then $p$ divides $b^2 - a$ and $c^2 - a$ and thus $p$ divides $b^2 - c^2 = (b - c)(b + c)$, so $p$ divides one of these terms. So either $p$ divides $b - c$ and  $b$ and $c$ represent the same element of $Z_p$, or else $p$ divides $b + c$ and
+%%$-b$ and $c$ represent the same element. In short, the only square roots of $a$ in $Z_p$ are $\pm b$. If these are equal, then  $b$ = $-b$ in $Z_p$ and $2b = 0$ in $Z_p$, so $p$ divides $2b$. We assume $p$ odd, so $p$ divides $b$ and thus $b = 0$  in $Z_p$. So $b^2 = a$ is zero. In short, the only element in $Z_p$ with only one square root is $0$.
+%%
+%%In number theory courses, an elaborate theory of square roots in $Z_p$ is developed, culminating in Gauss' proof of the law of quadratic reciprocity. We do not need that theory. But it is fun to discuss one special case. 
+%
+%Although square roots in the real numbers and $\mathbf{Z}_p$ are similar, there is one difference which is surprising at first. Sometimes $\sqrt{-1} \in \mathbf{Z}_p$. For example if $p = 5$, then $-1 = 4$ and $\sqrt{-1} = \pm 2$. If $p = 7$, then $-1 = 6$ and we earlier showed that $6$ is not a square. If $p = 13$, then
+%$-1 = 12$ and we suspect that $\sqrt{12}$ does not exist. But actually $\sqrt{12} = 5$ or $8$; for instance $5^2 = 25 = 12$. We would like to know which primes satisfy $\sqrt{-1} \in \mathbf{Z}_p$? The amazing answer takes us right back to Fermat: 
+%
+%\begin{theorem}
+%If $p$ is an odd prime, then $\sqrt{-1} \in \mathbf{Z}_p$ if and only if $p \equiv 1 \pmod 4$.
+%\end{theorem}
+%
+%The proof of this theorem depends on yet another great Fermat discovery: if $p$ is prime and $a$ is any integer, then
+%$p$ divides $a^p - a$. This result is called {\em Fermat's little theorem}; easy proofs can be found on the internet.
+%If you want to prove this yourself, try induction on $a$. Using this result, we prove a useful lemma:
+%
+%\begin{lemma}
+%If $p$ is an odd prime and $a \in \mathbf{Z}_p$ is not zero, then $a^{{p - 1} \over 2} = \pm 1$ in $\mathbf{Z}_p$. All squares give $1$
+%and all nonsquares give $-1$.
+%\end{lemma}
+%
+%For a proof, write $a^p - a = a(a^{p - 1} - 1)$. If $p$ does not divide $a$, then Fermat's theorem asserts that $p$ divides
+%$a^{p - 1} - 1$. Said another way, every non-zero element $a \in \mathbf{Z}_p$ satisfies $a^{p - 1} = 1$ in $\mathbf{Z}_p$. 
+%Since $p$ is odd, we can write this $\left( a^{{p - 1} \over 2} \right)^2 = 1$ in $\mathbf{Z}_p$. Consequently
+%$a^{{p - 1} \over 2}  =  \pm 1$ in $\mathbf{Z}_p$. 
+%
+%In the special case that $a$ is a square $b^2$, $a^{ {p - 1} \over 2} = b^{p - 1} = 1$. 
+%Hence $a$ satisfies the equation $X^{ {p - 1} \over 2} - 1 = 0$. This polynomial equation has degree ${{p - 1} \over 2}$
+%and hence at most ${{p - 1} \over 2}$ roots. However half of the elements in $\mathbf{Z}_p$ are squares, and they are all roots of the polynomial. So they are the only roots and  all nonsquares  must satisfy $a^{ {p - 1} \over 2} = -1$. This proves the lemma.
+%
+%We now prove the theorem. We know $\sqrt{-1} \in \mathbf{Z}_p$ if and only if $(-1)^{{p - 1} \over 2} = 1$. 
+%If $p \equiv 1 \pmod 4$, then $p = 4k + 1$ and ${{p - 1} \over 2} = 2k$. This is even, so
+%$(-1)^{{p - 1} \over 2} = 1$ and $\sqrt{-1} \in \mathbf{Z}_p$. Otherwise $p = 4k + 3$ and ${{p - 1} \over 2} = 2k + 1.$
+%This is odd, so $(-1)^{{p - 1} \over 2} = -1$ and $\sqrt{-1} \not \in \mathbf{Z}_p$. 
+%
+%%\subsubsection{Step 1}
+%%Using this result, we can complete step 1 of Euler's program to prove the two square theorem.
+%%Since we are assuming that $p$ divided by $4$ has remainder $1$, $\sqrt{-1} \in Z_p$. Consequently we can find an integer $a$ such that $a^2 = -1$ in $Z_p$. Thus $p$ divides $a^2 + 1$. Said another way, there is an $m$ such that
+%%$mp = a^2 + 1$. Since $a^2 + 1$ is a sum of two squares, we are almost there. We need to show that $m < p$.
+%%The integer $a$ represents a nonzero element of $Z_p$, so we can assume $1 \le a \le p - 1$. 
+%
+%\subsubsection{*The First Half of Euler's Descent}
+%
+%From this, we easily prove that if $p \equiv 1 \pmod 4$, then  $mp$ is a sum of squares for some $m$ with $1 \le m < p$.  By the previous theorem, we can find $a \in \mathbf{Z}_p$ such that $a^2 = -1$. Thus $a^2 + 1 = 0$ in $\mathbf{Z}_p$, or equivalently $p$ divides $a^2 + 1$ and so $mp = a^2 + 1$ for some $m$.  Since $a$ represents an element of $\mathbf{Z}_p$, we can assume that $1 \le a < p$. Thus $mp$ is a sum of two squares, and
+%$$m = {{a^2 + 1} \over p} \le {{(p - 1)^2 + 1} \over p} = p - 2 + {2 \over p} < p$$
+%
+%%Consult the internet or number theory books for the rest of Euler's proof.
+%
+%\subsubsection{*Gaussian Integers and Dedekind's Proof}
+%
+%In 1832, Gauss wrote a monograph on quartic reciprocity in which he introduced what are now called the {\em Gaussian integers}. These numbers led to a much easier proof of Fermat's theorem, while simultaneously showing that the theorem is not an isolated amusing fact, but instead plays a central role in number theory.
+%
+%A Gaussian integer is a complex number of the form
+%$a + b i$ where $a$ and $b$ are ordinary integers. A Gaussian rational is a complex number of the form
+%$q_1 + q_2 i$ where $q_1$ and $q_2$ are ordinary rational numbers. We sometimes denote the two sets
+%as $\mathbf{Z}[i]$ and $\mathbf{Q}[i]$. Gauss showed that ordinary number theory works equally well using these objects.
+%
+%We often need to compute the ``size'' of a Gaussian integer. The natural measure of size is  $|a + i b| = \sqrt{a^2 + b^2}$,
+%but this square root is usually not rational and leads us out of the realm of number theory. So  Gauss used the square of this value, which is called the {\em norm} of the number: $N(a + bi) = a^2 + b^2$. This norm is an integer and it is trivial to show that $N(\alpha) \ge 0, N(\alpha) = 0$ if and only if $\alpha = 0$, and
+%$N(\alpha \beta) = N(\alpha) N(\beta)$. 
+%
+%In the ordinary integers, $1$ and $-1$ divide all numbers. So every number can be trivially factored: $a = (-1)(-a)$. 
+%We often avoid this ambiguity by restricting attention to positive integers. In the Gaussian integers, $\pm 1$ and $\pm i$ divide all numbers; they are called {\em units}. This time we live with the resulting ambiquity by calling $\alpha$ a prime if in all factorizations $\alpha = \beta \gamma$, one of $\beta$ and $\gamma$ is a unit. Similarly we think of  two primes as essentially the same if one is a unit times the other. Notice that $N(\alpha) = 1$ if and only if $\alpha$ is a unit.
+%
+%Gauss then proved that every Gaussian integer can be factored as a product of prime Gaussian integers and the factorization is unique up to order and units. The proof is straightforward and can be found on the internet and in many books. There is an easy consequence. We say that $\alpha$ divides $\beta$ if ${{\beta} \over {\alpha}}$ is a Gaussian integer; unique factorization implies that if a prime $\alpha$ divides $\beta \gamma$, then it divides $\beta$ or divides $\gamma$.
+%
+%Now comes the exciting part. Gauss explicitly determined all Gaussian primes. If $\pi$ is a Gaussian prime, we have
+%$$\overline{\pi} \pi = N(\pi) = p_1p_2 \ldots p_k = \pi_1 \pi_2 \ldots \pi_l$$
+%We explain. The first equality holds because the norm of any complex number is the product of that number with its conjugate. The second equality holds because $N(\pi)$ is an ordinary integer, and thus can be factored into a product of ordinary primes. The final equality holds because each of these ordinary primes can be further factored in the Gaussian integers.
+%
+%However we have unique factorization for Gaussian integers, so the right side must equal $\overline{\pi} \pi$ up to units. It follows that the number of $p_i$ can only be one or two. If there are two $p_i$, they must be equal because up to units each $p_i$ equals $\pi$ or its conjugate, and the $p_i$ are real. So actually, one of two things must occur:
+%$$\overline{\pi} \pi = N(\pi) = p^2 = p^2$$
+%$$\overline{\pi} \pi = N(\pi) = p = \overline{\pi} \pi$$
+%In the top case, the ordinary prime $p$ is also a Gaussian prime. In the bottom case, the ordinary prime $p$
+%factors as two conjugate Gaussian primes $a + bi$ and $a - bi$. So $p = (a + bi)(a - bi) = a^2 + b^2$. But this connects the theory of Gaussian primes directly to Fermat's two squares theorem! If $p$ cannot be written as the sum of two squares, we must be in the top case and $p$ is a Gaussian prime. If $p$ can be written as the sum of two squares $p = a^2 + b^2$, then $p = (a + bi)(a - bi)$, so $p$ factors as the product of these two Gaussian primes.
+%
+%In particular, if $p \equiv 3 \pmod 4$, then $p$ is a Gaussian prime. If $p \equiv 1 \pmod 4$, then $p$ factors as a product of two Gaussian primes by Fermat's two squares theorem. But even more is true. Dedekind discovered about thirty years later that we can use all of this to actually prove Fermat's two squares theorem! Here is his argument.
+%
+%Suppose $p \equiv 1 \pmod 4$, but we don't know if $p$ can be written as a sum of two squares. If not, then $p$ is itself a Gaussian prime. By the first half of Euler's descent proved earlier, $p$ divides $a^2 + 1$ for some $a$. So $p$ divides $(a + i)(a - i)$ and since $p$ is a Gaussian prime,  $p$ divides one or the other. But
+%$${{a \pm i} \over p} = {a \over p} \pm {1 \over p} i$$
+%and the second coefficient is definitely not an integer. QED.
+%
+%\newpage
+%The sequence of primes $2, 3, 5, 7, 11, 13, 17, 19, 23, \ldots$ plays a mysterious crucial role in the study of ordinary numbers.  The sequence of Gaussian primes $1 + i, 3, 2 + i, 2 - i, 7, 11, 2 + 3i, 2 - 3i, 4 + i, 4 - i, 19, 23, \ldots$
+%plays an equally mysterious crucial role in the study of Gaussian integers. Gauss revealed this sequence in 1832, but it had essentially been found by Fermat two hundred years earlier.
+%
+
+%
+%\subsubsection{The Gaussian Integers and Dedekind's Proof}
+%
+%In 1832, Gauss wrote a monograph on quartic reciprocity in which he introduced what are now called the {\em Gaussian integers}. These numbers led to a much easier proof of Fermat's theorem, while simultaneously showing that the theorem is not an isolated amusing fact, but instead plays a central role in number theory.
+%
+%A Gaussian integer is a complex number of the form
+%$a + b i$ where $a$ and $b$ are ordinary integers. A Gaussian rational is a complex number of the form
+%$q_1 + q_2 i$ where $q_1$ and $q_2$ are ordinary rational numbers. We sometimes denote the two sets
+%as $Z[i]$ and $Q[i]$. Gauss showed that ordinary number theory works equally well using these objects.
+%You can find the details in many easy sources, so we will not repeat them here.
+%
+%In $Z$, the numbers $\pm 1$ divide all integers; to avoid ambiguities we restrict attention to positive integers.
+%In the Gaussian integers, $\pm 1$ and $\pm i$ divide all numbers. We call these {\em units}. Rather than restricting numbers to avoid  ambiguity, we say a number $\alpha$ is prime if in any factorization $\alpha = \beta \times \gamma$, one of the factors is a unit. Gauss proved that the Gaussian integers satisfy unique factorization if we interprete the theorem to say that any number not zero or a unit is a product of primes, which are unique except that the primes that appear on one side can appear multiplied by various units on the other side.
+%
+%Gauss  determined exactly what Gaussian integers are prime, and it is here that Fermat's two squares theorem appears with greater force. Gauss first proves that all Gaussian primes appear by factoring ordinary primes. If we factor $p = 2$, we get $(1 + i)^2$ up to a unit, so $1 + i$ is a Gaussian prime. If $p \equiv 3 \pmod 4$,
+%it does not factor, and $p$ is a Gaussian prime. So $7$ and $11$ are Gaussian primes. Finally if $p \equiv 1 \pmod 4$, then $p = a^2 + b^2$ by Fermat's theorem, and in the Gaussian integers we can write this
+%as $p = (a + bi)(a - bi)$. Both numbers are Gaussian primes, and they are distinct modulo units. So for example
+%$5 = (2 + i)(2 - i)$ and  $2 + i$ and $2 - i$ are distinct Gaussian primes.
+%
+%Writing many years after Gauss, Dedekind converted this argument into an easy proof of Fermat's theorem.
+%Suppose $p \equiv 1 \pmod 4$, but we do not know whether we can write $p = a^2 + b^2$. If not, $p$ must be a Gaussian prime. But $p \equiv 1 \pmod 4$ implies that $\sqrt{-1} \in Z_p$ and thus that an integer $a$
+%exists such that $p$ divides $a^2 + 1$. In the Gaussian integers, this means that $p$ divides $(a + i)(a - i)$.
+%If an ordinary prime $p$ divides a product of ordinary integers $ab$, then it must divide $a$ or $b$, and this result is still true in the Gaussian integers. 
+%Since $p$ is a Gaussian prime, $p$ must divide $a + i$ or $a - i$. But
+%$${{a \pm i} \over p} = {a \over p} \pm {1 \over p} i$$
+%and ${1 \over p}$ is not a regular integer. Therefore these quotients, while rational Gaussian numbers, are not Gaussian integers. QED.
+%
 
 \end{document}
