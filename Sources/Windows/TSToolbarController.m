@@ -726,17 +726,18 @@ else
 }
 
 // On macOS 26 and later the source window, the Preview and the single window show their content under
-// the toolbar, and a frame saved from them has the height of the toolbar in it. Such a window takes that
-// frame before it has its toolbar: adding the toolbar would make it taller by the height of the toolbar,
-// and the taller frame would be saved again, so each document opened made the Preview taller and the
-// hidden windows grew on each launch (#71). The window keeps that frame. A frame saved before macOS 26,
-// or from a window whose content starts below the toolbar, and the size of the nib (no saved frame)
-// grow with the toolbar, as before.
+// the toolbar, and a frame saved from them has the height of the toolbar in it: it is the frame the window
+// was shown with. A window takes its saved frame (or the fixed position of Settings) before it has its
+// toolbar; adding the toolbar would make it taller by the height of the toolbar, and the taller frame would
+// be saved again, so each document opened made the Preview taller and the hidden windows grew on each
+// launch (#71). A window that took such a frame keeps it, whichever way its own content runs (the old
+// Preview takes the fixed position of the Preview too). A frame saved from a window whose content starts
+// below the toolbar, as before macOS 26, and the size of the nib (no saved frame) grow with the toolbar, as
+// before.
 static BOOL TSWindowTookFrameWithToolbar(NSWindow *window)
 {
     NSString *key = TSWindowSavedFrameKey(window);
-    return TSDocumentWindowsUseFullSizeContent() && key != nil && [SUD objectForKey: key] != nil
-        && TSSavedFrameHasToolbar(key);
+    return key != nil && [SUD objectForKey: key] != nil && TSSavedFrameHasToolbar(key);
 }
 
 static void TSSetToolbarKeepingFrame(NSWindow *window, NSToolbar *toolbar, BOOL keepFrame)
@@ -786,7 +787,8 @@ if (@available(macOS 11.0, *))
         tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
     }
     
-	[[self pdfWindow] setToolbar: [self makeToolbar: kPDFToolbarIdentifier]];
+	TSSetToolbarKeepingFrame((NSWindow *)[self pdfWindow], [self makeToolbar: kPDFToolbarIdentifier],
+        TSWindowTookFrameWithToolbar((NSWindow *)[self pdfWindow]));
 	TSSetToolbarKeepingFrame(self.pdfKitWindow, [self makeToolbar: kPDFKitToolbarIdentifier],
         TSWindowTookFrameWithToolbar(self.pdfKitWindow));
     TSSetToolbarKeepingFrame((NSWindow *)[self fullSplitWindow], [self makeToolbar: kFullWindowToolbarIdentifier],

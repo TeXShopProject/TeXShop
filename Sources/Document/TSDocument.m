@@ -4418,11 +4418,11 @@ if ( ! skipTextWindow) {
             }
            
             if ((SmallPDFArea < 10) || (MainDisplayArea > (LargePDFArea + SmallPDFArea) / 2)) {
-                [pdfWindow setFrameFromString:[SUD stringForKey:PdfWindowFixedPosKey]];
+                TSWindowTakeSavedFrame(pdfWindow, PdfWindowFixedPosKey);
                 TSWindowTakeSavedFrame(self.pdfKitWindow, PdfWindowFixedPosKey);
                 }
             else {
-                [pdfWindow setFrameFromString:[SUD stringForKey:PortablePdfWindowFixedPosKey]];
+                TSWindowTakeSavedFrame(pdfWindow, PortablePdfWindowFixedPosKey);
                 TSWindowTakeSavedFrame(self.pdfKitWindow, PortablePdfWindowFixedPosKey);
                 }
             // Several previews at the fixed position would hide one another completely.
