@@ -34,6 +34,10 @@
 // The identifier of the Preview window of a PDF opened by itself, which macOS restores on the next
 // launch (#71); a source restores its Preview with its own window.
 extern NSUserInterfaceItemIdentifier const TSPreviewWindowRestorationIdentifier;
+// The Preview window of a source, and the single window of a source and its Preview: macOS keeps their
+// place among the windows, and whether they were minimized.
+extern NSUserInterfaceItemIdentifier const TSPreviewWindowOfSourceRestorationIdentifier;
+extern NSUserInterfaceItemIdentifier const TSFullSplitWindowRestorationIdentifier;
 
 @interface TSPreviewWindow : NSWindow <NSWindowRestoration>
 {
@@ -77,6 +81,9 @@ extern NSUserInterfaceItemIdentifier const TSPreviewWindowRestorationIdentifier;
 // noPdfFile will be YES only when the initial source document has no related preview file
 
 @property BOOL                                      previewClosed;
+// Whether the window was last ordered in rather than out, while TeXShop was not quitting. Hiding
+// TeXShop leaves it as it is (#71).
+@property (readonly) BOOL                           orderedIn;
 @property BOOL                                      noPdfFile;
 
 

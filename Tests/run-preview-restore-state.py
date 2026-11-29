@@ -148,6 +148,7 @@ program = r'''
 @property (strong) NSNumber *previewBookOverride, *previewDirectionOverride;
 @property (strong) NSURL *fileURL;
 @property NSInteger invalidations, layoutUpdates, toolbarTool;
+@property BOOL useFullSplitWindow;
 - (void)invalidateRestorableState;
 - (void)updatePreviewLayoutControls;
 - (void)showMouseToolInToolbars:(NSInteger)tool;
@@ -713,13 +714,13 @@ int main(void) { @autoreleasepool {
         [before setFrame:NSMakeRect(NSMinX(visible) + 60, NSMinY(visible) + 40, 600, MIN(600, NSHeight(visible) - 80)) display:NO];
         NSData *own = archive(^(NSKeyedArchiver *a) { [before encodeRestorableStateWithCoder:a]; });
         check(![unarchiver(own) containsValueForKey:@"TSPreviewDocumentURL"], @"a source's Preview keeps no file of its own");
-        before.restorationClass = [TestWindow class];
+        before.restorationClass = [TestWindow class]; before.identifier = TSPreviewWindowRestorationIdentifier;
         own = archive(^(NSKeyedArchiver *a) { [before encodeRestorableStateWithCoder:a]; });
         NSKeyedUnarchiver *u = unarchiver(own);
         check([[u decodeObjectOfClass:[NSURL class] forKey:@"TSPreviewDocumentURL"] isEqual:before.myDocument.fileURL],
               @"a PDF opened by itself keeps its file");
         TestWindow *after = preview(pdf);
-        after.restorationClass = [TestWindow class];
+        after.restorationClass = [TestWindow class]; after.identifier = TSPreviewWindowRestorationIdentifier;
         [after restoreStateWithCoder:unarchiver(own)]; pump();
         check(NSEqualRects(after.frame, before.frame), [NSString stringWithFormat:@"the window comes back at its frame (%@, not %@)",
                                                         NSStringFromRect(before.frame), NSStringFromRect(after.frame)]);
@@ -727,11 +728,11 @@ int main(void) { @autoreleasepool {
         // Whether the outline drawer was out comes back too, in both directions.
         for (NSNumber *out in @[@YES, @NO]) {
             TestWindow *source = preview(pdf);
-            source.restorationClass = [TestWindow class];
+            source.restorationClass = [TestWindow class]; source.identifier = TSPreviewWindowRestorationIdentifier;
             if (out.boolValue) [drawerOf((MyPDFKitView *)source.myPDFKitView) open]; else [drawerOf((MyPDFKitView *)source.myPDFKitView) close];
             NSData *kept = archive(^(NSKeyedArchiver *a) { [source encodeRestorableStateWithCoder:a]; });
             TestWindow *target = preview(pdf);
-            target.restorationClass = [TestWindow class];
+            target.restorationClass = [TestWindow class]; target.identifier = TSPreviewWindowRestorationIdentifier;
             // The state it starts in, which the settings may have chosen, is the opposite one.
             if (out.boolValue) [drawerOf((MyPDFKitView *)target.myPDFKitView) close]; else [drawerOf((MyPDFKitView *)target.myPDFKitView) open];
             [target restoreStateWithCoder:unarchiver(kept)]; pump();

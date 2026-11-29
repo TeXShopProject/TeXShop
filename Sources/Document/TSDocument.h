@@ -631,6 +631,7 @@ enum RootCommand
  - (IBAction)setSaveExtension: sender;
 - (IBAction)changeMouseMode: sender;
 
+- (NSWindow *)previewWindowForRestoration;
 + (BOOL)autosavesInPlace;
 - (void)configureTypesetButton;
 - (BOOL)prepareSavePanel:(NSSavePanel *)savePanel;
