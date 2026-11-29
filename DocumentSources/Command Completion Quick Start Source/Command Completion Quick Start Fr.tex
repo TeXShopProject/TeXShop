@@ -67,17 +67,17 @@
 
 Le balisage de \LaTeX\ est plutôt prolixe, ce qui est agréable, car il décrit ce qu’il est censé faire, mais un peu pénible à écrire. La complétion des commandes vous permet d’insérer des environnements complets et des commandes en quelques frappes suivies d’une pression sur la touche de «~déclenchement~» (qui est, par défaut, \cmd{Esc} mais peut être remplacée par \cmd{Tab} dans \mnu{TeXShop}\To\mnu{Réglages}\To\mnu{Clavier}).
 
-Les commandes avec arguments ont généralement un repère (\texttt{•}) placé à la place de chaque argument. Pour aller à l’argument suivant, utilisez la commande \mnu{Édition}\To\mnu{Repères}\To\mnu{Repère suivant} (\cmd{Ctl-Cmd-F} [ou \cmd{Opt-déclenchement}]). Ceci sélectionne en même temps le repère, pour qu’il soit automatiquement remplacé par l’information saisie. Voir la documentation complète, avec les listes de commandes et d’abréviations fournies avec \TS, dans le dossier \path{~/Library/TeXShop/CommandCompletion/}, pour plus d’informations (le Finder affiche le dossier \path{~/Library} sous le nom \texttt{Bibliothèque}). Vous pouvez ouvrir \path{~/Library/TeXShop} avec la commande \mnu{Ouvrir \textasciitilde/Bibliothèque/TeXShop} du menu \mnu{TeXShop}.
+Les commandes avec arguments ont généralement un repère (\texttt{•}) inséré à la place de chaque argument. Pour aller à l’argument suivant, utilisez la commande \mnu{Édition}\To\mnu{Repères}\To\mnu{Repère suivant} (\cmd{Ctl-Cmd-F} [ou \cmd{Opt-déclenchement}]). Ceci sélectionne en même temps le repère, qui sera automatiquement remplacé par l’information saisie. La section finale contient la liste des commandes et abréviations fournies avec \TS. %La documentation complète se trouve dans le dossier \mnu{\textasciitilde\slash Bibliothèque\slash TeXShop\slash CommandCompletion\slash}, avec bien plus d’informations. Vous pouvez \mnu{Ouvrir \textasciitilde\slash Bibliothèque\slash TeXShop} avec la commande du menu \mnu{TeXShop}.
 
 \section*{Utilisation}
 
 Un grand nombre de commandes et d’environnements peuvent être facilement complétés en entrant soit le début de la commande, soit l’une des abréviations de ces commandes ou environnements. Les exemples qui suivent sont là pour vous aider à démarrer.
 
-Bien que la liste des abréviations soit assez vaste, il vous suffira d’apprendre celles que vous utilisez souvent et de retenir progressivement les autres au fur et à mesure de vos besoins. En outre, il suffit d’appuyer plusieurs fois sur la touche de déclenchement pour obtenir les mêmes commandes ou environnements avec un nombre différent d’options, etc.
+Bien que la liste des abréviations soit assez vaste, il vous suffira d’apprendre celles que vous utilisez souvent et de retenir progressivement les autres à mesure de vos besoins. En outre, il suffit d’appuyer plusieurs fois sur la touche de déclenchement pour obtenir les mêmes commandes ou environnements avec un nombre différent d’options, etc.
 
 \subsection*{Complétion des commandes}
 
-Vous pouvez compléter de nombreuses commandes en commençant à les saisir puis en appuyant sur la touche de déclenchement. Les variantes qui diffèrent par leur nombre d’arguments optionnels sont générées par des pressions successives sur la touche de déclenchement. Ainsi, taper \verb|\sec| sur une nouvelle ligne, puis la touche de déclenchement, produit
+Vous pouvez compléter de nombreuses commandes en commençant à les saisir puis en appuyant sur la touche de déclenchement. Pour chaque commande, les variations sur le nombre d’arguments optionnels sont générées par des pressions successives sur la touche de déclenchement. Ainsi, taper \verb|\sec| sur une nouvelle ligne, puis la touche de déclenchement, produit
 \begin{verbatim}
 \section{|selmark}
 \end{verbatim}
@@ -119,7 +119,7 @@ En dernier exemple, \verb|\tt| suivi de la touche de déclenchement donne la com
 
 \subsection*{Aide-mémoire}
 
-Il est facile de se souvenir des arguments des commandes utilisées assez souvent, mais pas de celles qui le sont rarement ; ces dernières sont tout indiquées pour les aide-mémoire. L’ordre des arguments de la commande \verb|\rule| en est un exemple : tapez \verb|\rul| et la touche de déclenchement pour obtenir
+Il est facile de se souvenir des arguments des commandes utilisées assez souvent, et d'oublier les arguments des commandes utilisées rarement ; ces dernières sont tout indiquées pour des aide-mémoire. L’ordre des arguments de la commande \verb|\rule| en est un exemple : tapez \verb|\rul| et la touche de déclenchement pour obtenir
 \begin{verbatim}
 \rule{|selcomrulewidth}{•‹height›}
 \end{verbatim}
@@ -127,7 +127,7 @@ et une pression supplémentaire de la touche de déclenchement donne
 \begin{verbatim}
 \rule[|selcomrulelift]{•‹width›}{•‹height›}
 \end{verbatim}
-la version avec l’argument optionnel. Un autre exemple est l’environnement \texttt{wrapfigure} de l’extension \texttt{wrapfig}, qui dispose de plusieurs versions différant par le nombre et la position des arguments optionnels. Pour voir les variantes avec les aide-mémoire, tapez \verb|\bwr| sur une ligne vide et appuyez sur la touche de déclenchement pour obtenir
+la version avec l’argument optionnel. Un autre exemple est l’environnement \texttt{wrapfigure} de l’extension \texttt{wrapfig}, qui dispose de plusieurs versions différant par le nombre et la position des arguments optionnels. Pour voir les variations avec les aide-mémoire, tapez \verb|\bwr| sur une ligne vide et appuyez sur la touche de déclenchement pour obtenir
 \begin{verbatim}
 \begin{wrapfigure}{|selcombwra}{•‹width›}
 •
@@ -137,7 +137,7 @@ les versions avec arguments optionnels venant aux pressions suivantes de la touc
 
 \section*{Taper \cmd{\textbackslash} est parfois compliqué}
 
-Avec certains claviers, il est fastidieux d’entrer directement le caractère «~\verb|\|~» : par exemple, sur un clavier français, il faut actionner plusieurs touches. Mais tout espoir n’est pas perdu ! Dans la plupart des cas, il n’est pas nécessaire de commencer une abréviation ou un début de commande par un «~\verb|\|~», mais plutôt par n’importe quel «~caractère blanc~» (c’est-à-dire le début d’une nouvelle ligne, une espace ou une tabulation). Donc, au lieu de
+Avec certains claviers, il est fastidieux d’entrer directement le caractère «~\verb|\|~» : par exemple, sur un clavier français, il faut actionner les touches \cmd{Opt-Maj-:}. Mais tout espoir n’est pas perdu ! Dans la plupart des cas, il n’est pas nécessaire de commencer une abréviation ou un début de commande par un «~\verb|\|~», n’importe quel «~caractère blanc~» (le début d’une nouvelle ligne, une espace ou une tabulation) suffit. Donc, au lieu de
 \begin{verbatim}
 \sec
 \end{verbatim}
@@ -155,13 +155,13 @@ De même, entrer \verb|tt| suivi de la touche de déclenchement donne \verb|\tex
 
 \section*{Hé, les exemples ne marchent pas !}
 
-Si ces exemples ne fonctionnent pas, c’est probablement que vous devez laisser \TS\ mettre à jour le dossier \path{~/Library/TeXShop/CommandCompletion/} ; supprimez simplement ce dossier de \path{~/Library/TeXShop/} et redémarrez \TS.
+Si ces exemples ne fonctionnent pas, c’est probablement que vous devez laisser \TS\ mettre à jour le dossier \mnu{\textasciitilde\slash Bibliothèque\slash TeXShop\slash CommandCompletion\slash} ; supprimez simplement ce dossier de \mnu{\textasciitilde\slash Bibliothèque\slash TeXShop\slash} et redémarrez \TS.
 
 \section*{Tables des commandes et environnements fournis}
 
-Cette section contient une liste, que l’on espère complète, des commandes et abréviations fournies dans \CCT. Elle est divisée en environnements, commandes et déclarations, et lettres grecques. Si vous saisissez le début d’une abréviation, la recherche commence à la première correspondance, et des pressions successives sur \esckey\ parcourent la liste tant qu’il y a une correspondance ; par exemple, si vous tapez \texttt{be}, des pressions successives sur \esckey\ donneront \texttt{benu}, \texttt{benuo}, \texttt{bequ}, \texttt{bequs}, \texttt{beqn} et \texttt{beqns} avant de revenir au \texttt{be} initial. En ajoutant des lettres à l’abréviation, vous atteindrez la complétion voulue avec moins de pressions sur \esckey. En réalité, certaines commandes et déclarations sont dispersées parmi les environnements dans le fichier \CCT, si bien qu’il peut parfois y avoir des éléments supplémentaires. Les tables n’indiquent ni les complétions ordinaires ni les versions des abréviations commençant par «~\verb"\"~».
+Cette section contient une liste, que l’on espère complète, des commandes et abréviations fournies dans \CCT. La liste est divisée en environnements, commandes et déclarations, et lettres grecques. Si vous saisissez le début d’une abréviation, la recherche commencera à la première correspondance, et des pressions successives sur \esckey\ parcourront la liste jusqu'à ce qu'il n'y ait plus de correspondance ; par exemple, si vous tapez \texttt{be}, des pressions successives sur \esckey\ donneront \texttt{benu}, \texttt{benuo}, \texttt{bequ}, \texttt{bequs}, \texttt{beqn} et \texttt{beqns} avant de revenir au \texttt{be} initial. Ajouter des lettres à l’abréviation peut vous permettre d'atteindre la complétion voulue avec moins de pressions sur \esckey. En réalité, certaines des commandes et déclarations sont dispersées parmi les environnements dans le fichier \CCT, si bien qu’il peut parfois y avoir des éléments supplémentaires. Les tables n’indiquent ni les complétions ordinaires ni les versions des abréviations commençant par «~\verb"\"~».
 
-\textbf{À nouveau : la liste peut paraître un peu intimidante. Inutile de «~mémoriser~» toutes ces abréviations ; apprenez-en le minimum, au fur et à mesure de vos besoins. De plus, les variantes d’une abréviation s’obtiennent par des pressions successives sur \esckey ; voir par exemple la figure~\ref{fig:sec}.}
+\textbf{À nouveau : la liste peut paraître un peu intimidante. Nul besoin de «~mémoriser~» toutes ces abréviations ; apprenez-en le minimum, à mesure de vos besoins. De plus, les variations d’une abréviation s’obtiennent par des pressions successives sur \esckey ; voir par exemple la figure~\ref{fig:sec}.}
 \begin{figure}\centering
 \makebox[\textwidth]{
 \includegraphics[width=3in]{figs/startsec}
@@ -169,21 +169,23 @@ Cette section contient une liste, que l’on espère complète, des commandes et
 \makebox[\textwidth]{
 \includegraphics[width=3in]{figs/secs}
 \hfill\includegraphics[width=3in]{figs/seco}}
-\caption{Saisie initiale de \texttt{sec} puis pressions successives sur \esckey, du début jusqu’au dernier résultat avant le retour au début. Correspond à la suite \texttt{début}\(\to\)\texttt{sec}\(\to\)\texttt{secs}\(\to\)\texttt{seco}.}
+\caption{Saisie initiale de \texttt{sec} puis pressions successives sur \esckey, depuis le résultat initial jusqu’au dernier résultat avant le retour au commencement. Correspond à la suite \texttt{initial}\(\to\)\texttt{sec}\(\to\)\texttt{secs}\(\to\)\texttt{seco}.}
 \label{fig:sec}
 \end{figure}
 
+\pagebreak
+
 \subsection*{Abréviations d’environnements}
 
-La table~\ref{tbl:environments}, page~\pageref{tbl:environments}, contient la liste des abréviations des différents environnements fournies dans \CCT. Plusieurs environnements voisins verticalement et de (presque) même nom correspondent à des variantes qui diffèrent par le nombre et la répartition des arguments optionnels, ou à des variantes étoilées. Un même environnement peut aussi avoir plusieurs abréviations.
+La table~(\ref{tbl:environments}) en page~(\pageref{tbl:environments}) contient une liste d'abréviations pour différents environnements fournis dans \CCT. Plusieurs environnements verticalement adjacents avec des noms (presque) identiques correspondent à des variations dans le nombre et la répartition des arguments optionnels possibles, ou à des variantes étoilées. Un même environnement peut aussi avoir plusieurs abréviations.
 
 \subsection*{Commandes et déclarations}
 
-Comme pour les environnements, il existe de nombreuses variantes avec options et variantes étoilées, ainsi que plusieurs abréviations pour une même commande. Voir la table~\ref{tbl:commands}, page~\pageref{tbl:commands}.
+Comme pour les environnements, il existe de nombreuses variations qui diffèrent par les options et les variantes étoilées, ainsi que plusieurs abréviations pour une même commande. Voir la table~(\ref{tbl:commands}) en page~(\pageref{tbl:commands}).
 
 \subsection*{Lettres grecques}
 
-Les abréviations des lettres grecques figurent dans la table~\ref{tbl:greek}, page~\pageref{tbl:greek}. Il existe des versions en «~\texttt{dx}~» (au lieu de «~\texttt{x}~» seul) des lettres grecques, destinées à être insérées dans le texte : \texttt{dxa} suivi de \esckey\ produit \verb'\(\alpha\)' dans la source et \(\alpha\) dans une ligne de texte composée. Ces versions en «~\texttt{d}~», pour les formules dans le texte, ne figurent pas dans la table.
+Les abréviations des lettres grecques figurent dans la table~(\ref{tbl:greek}) en page~(\pageref{tbl:greek}). Il existe des versions en «~\texttt{dx}~» (au lieu de «~\texttt{x}~» seul) des lettres grecques, destinées à être insérées dans le texte : \texttt{dxa} suivi de \esckey\ produit \verb'\(\alpha\)' dans la source et \(\alpha\) dans une ligne de texte composée. Ces versions en «~\texttt{d}~», pour les formules dans le texte, ne figurent pas dans la table.
 
 \begin{table}[!h]
 \small
