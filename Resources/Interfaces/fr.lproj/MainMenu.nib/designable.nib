@@ -1015,25 +1015,25 @@
                             <menuItem isSeparatorItem="YES" id="631">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Rotation de la page à droite" keyEquivalent="c" id="RtP-Cw-Itm" identifier="TSShortcut.rotatePageClockwise:.0">
+                            <menuItem title="Rotation de l’affichage de la page à droite" keyEquivalent="c" id="RtP-Cw-Itm" identifier="TSShortcut.rotatePageClockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="rotatePageClockwise:" target="-1" id="RtP-Cw-Act"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Rotation de la page à gauche" keyEquivalent="c" id="RtP-Cc-Itm" identifier="TSShortcut.rotatePageCounterclockwise:.0">
+                            <menuItem title="Rotation de l’affichage de la page à gauche" keyEquivalent="c" id="RtP-Cc-Itm" identifier="TSShortcut.rotatePageCounterclockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="rotatePageCounterclockwise:" target="-1" id="RtP-Cc-Act"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Rotation de toutes les pages à droite" id="449" identifier="TSShortcut.rotateClockwise:.0">
+                            <menuItem title="Rotation de l’affichage de toutes les pages à droite" id="449" identifier="TSShortcut.rotateClockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="rotateClockwise:" target="-1" id="451"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Rotation de toutes les pages à gauche" id="450" identifier="TSShortcut.rotateCounterclockwise:.0">
+                            <menuItem title="Rotation de l’affichage de toutes les pages à gauche" id="450" identifier="TSShortcut.rotateCounterclockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="rotateCounterclockwise:" target="-1" id="452"/>

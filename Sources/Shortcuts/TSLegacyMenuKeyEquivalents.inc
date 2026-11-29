@@ -37,7 +37,7 @@ static BOOL TSLegacySkipsFindAndReplace(void)
 static NSString *const TSLegacyStatusBarItem = @"TSShortcut.toggleStatusBar:.0";
 static NSString *const TSLegacyIndexColorItem = @"TSShortcut.toggleIndexColor:.0";
 static NSString *const TSLegacySwapItem = @"TSShortcut.exchangePaste:.0";
-// Preview › Rotate Page Clockwise and Counterclockwise are new in 6.00 too, above the former rotation items (#81).
+// Preview › Rotate Page View Clockwise and Counterclockwise are new in 6.00 too, above the former rotation items (#81).
 static NSString *const TSLegacyRotatePageItem = @"TSShortcut.rotatePageClockwise:.0";
 static NSString *const TSLegacyRotatePageBackItem = @"TSShortcut.rotatePageCounterclockwise:.0";
 static BOOL TSLegacyIsAddedSubmenu(NSMenuItem *item)

@@ -68,7 +68,7 @@ def main():
         root = ET.fromstring(texts[language])
         rotate = [item.get('identifier') for item in root.iter('menuItem') if binding(item) == ('c', ('command', 'option'))]
         if rotate != ['TSShortcut.rotatePageCounterclockwise:.0']:
-            failures.append(f'{language}: Option-Command-C belongs to {rotate}, not Rotate Page Counterclockwise alone')
+            failures.append(f'{language}: Option-Command-C belongs to {rotate}, not Rotate Page View Counterclockwise alone')
         keys = {item.get('identifier'): binding(item) for item in root.iter('menuItem') if item.get('identifier')}
         expected = {'TSShortcut.doNextBullet:.0': ('f', ('command', 'control')),
                     'TSShortcut.doNextBulletAndDelete:.0': ('f', ('command', 'control', 'option')),
@@ -97,7 +97,7 @@ def main():
         print('\n'.join('FAIL: ' + failure for failure in failures))
         sys.exit(1)
     print(f'PASS: {len(LANGUAGES)} MainMenu nibs have no two items with the same key and modifiers '
-          f'(Option-Command-C is Rotate Page Counterclockwise alone); Next Mark Control-Command-F alone and Previous Mark Control-Command-G; '
+          f'(Option-Command-C is Rotate Page View Counterclockwise alone); Next Mark Control-Command-F alone and Previous Mark Control-Command-G; '
           f'Enter Full Screen without a key in the nibs; '
           f'the former Control-Command-F collision is found')
 
