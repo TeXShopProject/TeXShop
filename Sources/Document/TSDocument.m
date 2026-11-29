@@ -1,4 +1,5 @@
 #import "TSDocumentWindowGlass.h"
+#import "TSSavedFrame.h"
 #import "TSFontSupport.h"
 #import "TSSourceStatusBar.h"
 #import "TSTextStatisticsPopover.h"
@@ -4387,9 +4388,9 @@ if ( ! skipTextWindow) {
                 }
                
                if ((SmallArea < 10) || (MainDisplayArea > (LargeArea + SmallArea) / 2))
-                   [textWindow setFrameFromString:[SUD stringForKey:DocumentWindowFixedPosKey]];
+                   TSWindowTakeSavedFrame(textWindow, DocumentWindowFixedPosKey);
                else
-                    [textWindow setFrameFromString:[SUD stringForKey:PortableDocumentWindowFixedPosKey]];
+                    TSWindowTakeSavedFrame(textWindow, PortableDocumentWindowFixedPosKey);
                break;
             
             /*
@@ -4418,11 +4419,11 @@ if ( ! skipTextWindow) {
            
             if ((SmallPDFArea < 10) || (MainDisplayArea > (LargePDFArea + SmallPDFArea) / 2)) {
                 [pdfWindow setFrameFromString:[SUD stringForKey:PdfWindowFixedPosKey]];
-                [self.pdfKitWindow setFrameFromString:[SUD stringForKey:PdfWindowFixedPosKey]];
+                TSWindowTakeSavedFrame(self.pdfKitWindow, PdfWindowFixedPosKey);
                 }
             else {
                 [pdfWindow setFrameFromString:[SUD stringForKey:PortablePdfWindowFixedPosKey]];
-                [self.pdfKitWindow setFrameFromString:[SUD stringForKey:PortablePdfWindowFixedPosKey]];
+                TSWindowTakeSavedFrame(self.pdfKitWindow, PortablePdfWindowFixedPosKey);
                 }
             // Several previews at the fixed position would hide one another completely.
             [self cascadePdfKitWindowFromFrontPreview];
@@ -11017,6 +11018,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 		[self fixPreferences];
 		[SUD setInteger:DocumentWindowPosFixed forKey:DocumentWindowPosModeKey];
 		[SUD setObject:[activeWindow stringWithSavedFrame] forKey:DocumentWindowFixedPosKey];
+		TSNoteSavedFrame(DocumentWindowFixedPosKey, activeWindow);
 		[SUD synchronize];
 		}
 }
@@ -11030,6 +11032,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 		[self fixPreferences];
 		[SUD setInteger:DocumentWindowPosFixed forKey:PdfWindowPosModeKey];
 		[SUD setObject:[activeWindow stringWithSavedFrame] forKey:PdfWindowFixedPosKey];
+		TSNoteSavedFrame(PdfWindowFixedPosKey, activeWindow);
 		[SUD synchronize];
 		}
 
@@ -11044,6 +11047,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 		[self fixPreferences];
 		[SUD setInteger:DocumentWindowPosFixed forKey:DocumentWindowPosModeKey];
 		[SUD setObject:[activeWindow stringWithSavedFrame] forKey:PortableDocumentWindowFixedPosKey];
+		TSNoteSavedFrame(PortableDocumentWindowFixedPosKey, activeWindow);
 		[SUD synchronize];
     }
 }
@@ -11057,6 +11061,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 		[self fixPreferences];
 		[SUD setInteger:DocumentWindowPosFixed forKey:PdfWindowPosModeKey];
 		[SUD setObject:[activeWindow stringWithSavedFrame] forKey:PortablePdfWindowFixedPosKey];
+		TSNoteSavedFrame(PortablePdfWindowFixedPosKey, activeWindow);
 		[SUD synchronize];
     }
     

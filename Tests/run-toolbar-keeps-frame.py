@@ -2,16 +2,21 @@
 """Check that adding the toolbar no longer makes the windows of a document taller each time (#71).
 
 On macOS 26 and later the source window, the Preview and the single window show their content under the
-toolbar, and the frame saved under their name has the toolbar's height in it. They take that frame
-before setupToolbar gives them their toolbar; adding the toolbar made them taller by its height, and the
-taller frame was saved again: each document opened made the Preview taller, and the hidden windows grew
-on each launch. These windows now keep the saved frame. A window whose content starts below the toolbar
-(the old Preview, the HTML window, every window before macOS 26), whose saved frame does not have the
-toolbar in it, and a window without a saved frame (the size of the nib) grow with their toolbar as before.
+toolbar, and a frame saved from them has the toolbar's height in it; a frame saved before macOS 26, or
+from a window whose content starts below the toolbar, does not. The windows take their saved frame (or
+the fixed position of Settings) before setupToolbar gives them their toolbar; adding the toolbar made
+them taller by its height, and the taller frame was saved again: each document opened made the Preview
+taller, the hidden windows grew on each launch, and each "use the current position" of Settings made the
+fixed position taller. TeXShop now notes which saved frames were saved with the toolbar in them, and a
+window keeps only such a frame; any other frame, and the size of the nib, grow with the toolbar once, as
+before, and are then saved with it.
 
-The production functions run unchanged on real windows with real toolbars and the real
-TSDocumentWindowPrepare, never shown (ordering is disabled), with AppKit saving their frames in the
-defaults of a private home. --mutation NAME leaves out one part (see MUTATIONS); the harness must fail.
+The production code runs unchanged on real windows with real toolbars, never shown (ordering is disabled),
+with AppKit saving their frames in the defaults of a private home: TSWindowTookFrameWithToolbar and
+TSSetToolbarKeepingFrame, the statements of setupToolbar that save the windows and note their frames
+after TSDocumentWindowPrepare, TSSavedFrame.h (TSNoteSavedFrame, TSWindowTakeSavedFrame) and
+TSDocumentWindowGlass.m (TSDocumentWindowPrepare). The calls in setupToolbar, setupFromPreferences and the places that save a fixed
+position are read from the sources. --mutation NAME leaves out one part (see MUTATIONS); the harness must fail.
 """
 import argparse
 import os
@@ -23,53 +28,77 @@ from production_fragments import verify_embedded
 
 START = '// On macOS 26 and later the source window, the Preview and the single window show their content under\n'
 END = '        [window setFrame: frame display: NO];\n}\n'
+LOOP_START = '    // From now on AppKit saves these windows as they are made: with their content under the toolbar on\n'
+LOOP_END = '        TSNoteSavedFrame([@"NSWindow Frame " stringByAppendingString: window.frameAutosaveName], window);\n    }\n'
 SETUP_START = '- (void) setupToolbar\n'
-KEPT = {'source': r'TSSetToolbarKeepingFrame\(\(NSWindow \*\)\[self textWindow\], \[self makeToolbar: kSourceToolbarIdentifier\],\s*'
-                  r'TSWindowTookFrameWithToolbar\(\(NSWindow \*\)\[self textWindow\], \[SUD integerForKey: DocumentWindowPosModeKey\] == DocumentWindowPosSave\)\);',
-        'Preview': r'TSSetToolbarKeepingFrame\(self\.pdfKitWindow, \[self makeToolbar: kPDFKitToolbarIdentifier\],\s*'
-                   r'TSWindowTookFrameWithToolbar\(self\.pdfKitWindow, \[SUD integerForKey: PdfWindowPosModeKey\] == PdfWindowPosSave\)\);',
-        'single window': r'TSSetToolbarKeepingFrame\(\(NSWindow \*\)\[self fullSplitWindow\], \[self makeToolbar: kFullWindowToolbarIdentifier\],\s*'
-                         r'TSWindowTookFrameWithToolbar\(\(NSWindow \*\)\[self fullSplitWindow\], YES\)\);'}
-PLAIN = {'old Preview': '[[self pdfWindow] setToolbar: [self makeToolbar: kPDFToolbarIdentifier]];',
-         'HTML window': '[[self htmlWindow] setToolbar: [self makeToolbar: kHtmlWindowToolbarIdentifier]];'}
+KEPT = [r'TSSetToolbarKeepingFrame\(\(NSWindow \*\)\[self textWindow\], \[self makeToolbar: kSourceToolbarIdentifier\],\s*TSWindowTookFrameWithToolbar\(\(NSWindow \*\)\[self textWindow\]\)\);',
+        r'TSSetToolbarKeepingFrame\(self\.pdfKitWindow, \[self makeToolbar: kPDFKitToolbarIdentifier\],\s*TSWindowTookFrameWithToolbar\(self\.pdfKitWindow\)\);',
+        r'TSSetToolbarKeepingFrame\(\(NSWindow \*\)\[self fullSplitWindow\], \[self makeToolbar: kFullWindowToolbarIdentifier\],\s*TSWindowTookFrameWithToolbar\(\(NSWindow \*\)\[self fullSplitWindow\]\)\);']
+PLAIN = ['[[self pdfWindow] setToolbar: [self makeToolbar: kPDFToolbarIdentifier]];',
+         '[[self htmlWindow] setToolbar: [self makeToolbar: kHtmlWindowToolbarIdentifier]];']
+TAKEN = ['TSWindowTakeSavedFrame(textWindow, DocumentWindowFixedPosKey);', 'TSWindowTakeSavedFrame(textWindow, PortableDocumentWindowFixedPosKey);',
+         'TSWindowTakeSavedFrame(self.pdfKitWindow, PdfWindowFixedPosKey);', 'TSWindowTakeSavedFrame(self.pdfKitWindow, PortablePdfWindowFixedPosKey);']
 MUTATIONS = {
     'frame-not-kept': ('keep', '    if (keepFrame && ! NSEqualRects(window.frame, frame))\n        [window setFrame: frame display: NO];\n', ''),
-    # The fourth audit: a window without a saved frame kept the nib's frame and lost the toolbar's height.
-    'nib-frame-kept': ('keep', '\n        && [SUD objectForKey: [@"NSWindow Frame " stringByAppendingString: name]] != nil', ''),
+    # The fifth audit: a frame saved before macOS 26 was kept and the window became lower.
+    'unmarked-frame-kept': ('keep', '\n        && TSSavedFrameHasToolbar(key)', ''),
     # The fourth audit: a window whose content starts below the toolbar became lower each time.
     'content-below-toolbar-kept': ('keep', 'TSDocumentWindowsUseFullSizeContent() && ', ''),
+    'marks-not-renewed': ('loop', '        TSNoteSavedFrame([@"NSWindow Frame " stringByAppendingString: window.frameAutosaveName], window);\n', ''),
     'preview-toolbar-direct': ('setup', 'TSSetToolbarKeepingFrame(self.pdfKitWindow, [self makeToolbar: kPDFKitToolbarIdentifier],',
                                '[self.pdfKitWindow setToolbar: [self makeToolbar: kPDFKitToolbarIdentifier]]; (void)('),
-    'html-window-kept': ('setup', PLAIN['HTML window'], 'TSSetToolbarKeepingFrame((NSWindow *)[self htmlWindow], [self makeToolbar: kHtmlWindowToolbarIdentifier], YES);'),
+    'html-window-kept': ('setup', PLAIN[1], 'TSSetToolbarKeepingFrame((NSWindow *)[self htmlWindow], [self makeToolbar: kHtmlWindowToolbarIdentifier], YES);'),
+    # The fifth audit: a fixed position saved on macOS 26 became taller each time it was saved again.
+    'fixed-position-not-noted': ('preferences', '		TSNoteSavedFrame(PdfWindowFixedPosKey, activeWindow);\n', ''),
+    'fixed-position-not-remembered': ('document', TAKEN[2], '[self.pdfKitWindow setFrameFromString:[SUD stringForKey:PdfWindowFixedPosKey]];'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-source = (root / 'Sources/Windows/TSToolbarController.m').read_text(encoding='latin1')
-assert source.count(START) == 1 and source.count(SETUP_START) == 1
-start = source.index(START)
-keep = source[start:source.index(END, start) + len(END)]
-setup_start = source.index(SETUP_START)
-setup = source[setup_start:source.index('\n}\n', setup_start) + 3]
-fragments = [('statements: TSWindowTookFrameWithToolbar and TSSetToolbarKeepingFrame', source, keep)]
+toolbar = (root / 'Sources/Windows/TSToolbarController.m').read_text(encoding='latin1')
+document = (root / 'Sources/Document/TSDocument.m').read_text(encoding='latin1')
+preferences = (root / 'Sources/Settings/TSPreferences.m').read_text(encoding='latin1')
+
+def span(source, start_marker, end_marker):
+    assert source.count(start_marker) == 1, start_marker
+    start = source.index(start_marker)
+    return source[start:source.index(end_marker, start) + len(end_marker)]
+
+parts = {'keep': span(toolbar, START, END), 'loop': span(toolbar, LOOP_START, LOOP_END),
+         'setup': span(toolbar, SETUP_START, '\n}\n'), 'document': document, 'preferences': preferences}
+fragments = [('statements: TSWindowTookFrameWithToolbar and TSSetToolbarKeepingFrame', toolbar, parts['keep']),
+             ('statements: setupToolbar saves the windows and notes their frames', toolbar, parts['loop'])]
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
-    text = keep if which == 'keep' else setup
-    assert text.count(old) == 1, args.mutation
-    text = text.replace(old, new)
-    if which == 'keep': keep = text
-    else: setup = text
+    assert parts[which].count(old) == 1, args.mutation
+    parts[which] = parts[which].replace(old, new)
 
-# setupToolbar: the three windows with content under the toolbar keep their saved frame, the two others
-# take their toolbar as before (read from the production method).
-setup_ok = all(re.search(p, setup) for p in KEPT.values()) and all(setup.count(p) == 1 for p in PLAIN.values()) \
-    and setup.count('setToolbar:') == len(PLAIN)
+# The calls read from the sources: the three windows through the rule, the two others as before; the fixed
+# positions taken through TSWindowTakeSavedFrame; every fixed position saved from a live window noted.
+setup = parts['setup']
+setup_ok = all(re.search(p, setup) for p in KEPT) and all(setup.count(p) == 1 for p in PLAIN) \
+    and setup.count('setToolbar:') == len(PLAIN) and parts['loop'] in setup
+def uncommented(text):
+    return re.sub(r'/\*.*?\*/', '', text, flags=re.S)
+FIXED = ('DocumentWindowFixedPosKey', 'PortableDocumentWindowFixedPosKey', 'PdfWindowFixedPosKey', 'PortablePdfWindowFixedPosKey')
+taken_ok = all(parts['document'].count(t) == 1 for t in TAKEN) \
+    and not re.search(r'\[(textWindow|self\.pdfKitWindow) setFrameFromString:\[SUD stringForKey:\w*FixedPosKey\]\]', uncommented(parts['document']))
+noted_ok = True
+saves = 0
+for text in (parts['document'], parts['preferences']):
+    for match in re.finditer(r'\[SUD setObject:\[activeWindow stringWithSavedFrame\] forKey:(\w+)\];(\n\s*TSNoteSavedFrame\((\w+), activeWindow\);)?', uncommented(text)):
+        if match.group(1) in FIXED:
+            saves += 1
+            if match.group(3) != match.group(1):
+                noted_ok = False
+noted_ok = noted_ok and saves == 6
 
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 #import "TSDocumentWindowGlass.h"
+#import "TSSavedFrame.h"
 #define SUD [NSUserDefaults standardUserDefaults]
 static int failures;
 static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAIL", what.UTF8String); if (!ok) failures++; }
@@ -80,6 +109,17 @@ static BOOL TestUsesFullSizeContent(void) { return testFullSize; }
 KEEPFUNCTIONS
 #undef TSDocumentWindowsUseFullSizeContent
 static void TSNeverOrder(id receiver, SEL selector, NSWindowOrderingMode mode, NSInteger relative) {}
+
+// The end of setupToolbar, for one window of a document.
+@interface Document : NSObject
+@property NSWindow *textWindow, *pdfKitWindow, *fullSplitWindow;
+- (void)saveWindows;
+@end
+@implementation Document
+- (void)saveWindows
+{
+LOOPSTATEMENTS}
+@end
 
 @interface Delegate : NSObject <NSToolbarDelegate>
 @end
@@ -92,89 +132,116 @@ static void TSNeverOrder(id receiver, SEL selector, NSWindowOrderingMode mode, N
 @end
 
 static void pump(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]]; }
-static NSString *saved(NSString *name) { return [SUD stringForKey:[@"NSWindow Frame " stringByAppendingString:name]]; }
-// The height in the saved frame (AppKit writes the place for the screen it is on).
-static double savedHeight(NSString *name) { NSArray *parts = [saved(name) componentsSeparatedByString:@" "]; return parts.count > 3 ? [parts[3] doubleValue] : -1; }
-// A window of a document as it opens: the frame saved under its name (as the nib takes it), the toolbar
-// as setupToolbar gives it (kept by the production rule, or added directly as before), then the chrome.
-static NSWindow *opened(NSString *name, Delegate *delegate, BOOL direct) {
+static double heightOf(NSString *frame) { NSArray *p = [frame componentsSeparatedByString:@" "]; return p.count > 3 ? [p[3] doubleValue] : -1; }
+static NSString *autosaveKey(NSString *name) { return [@"NSWindow Frame " stringByAppendingString:name]; }
+static Delegate *delegate;
+
+// A window of a document as it opens: the frame saved under its name (as the nib takes it), or the fixed
+// position (as setupFromPreferences takes it), the toolbar as setupToolbar gives it (or added directly, as
+// before), the chrome, and the end of setupToolbar.
+static NSWindow *opened(NSString *name, NSString *fixedKey, BOOL direct) {
     NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(80, 90, 600, 400)
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:YES];
     w.releasedWhenClosed = NO;
     w.toolbarStyle = NSWindowToolbarStyleExpanded;
     [w setFrameUsingName:name];
     [w setFrameAutosaveName:name];
+    if (fixedKey) TSWindowTakeSavedFrame(w, fixedKey);
     NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:[@"Test-" stringByAppendingString:name]];
     toolbar.delegate = delegate;
     if (direct) [w setToolbar:toolbar];
-    else TSSetToolbarKeepingFrame(w, toolbar, TSWindowTookFrameWithToolbar(w, YES));
+    else TSSetToolbarKeepingFrame(w, toolbar, TSWindowTookFrameWithToolbar(w));
     if (testFullSize) TSDocumentWindowPrepare(w);
+    Document *d = [Document new]; d.pdfKitWindow = w;
+    if (!direct) [d saveWindows];
     pump();
     return w;
 }
-static NSArray *threeTimes(NSString *name, Delegate *delegate, BOOL direct) {
+// Opened three times; resave: the fixed position saved again from the window each time, as "use the
+// current position" of Settings does.
+static NSArray *threeTimes(NSString *name, NSString *fixedKey, BOOL direct, BOOL resave) {
     NSMutableArray *heights = [NSMutableArray array];
     for (int i = 0; i < 3; i++) {
-        NSWindow *w = opened(name, delegate, direct);
+        NSWindow *w = opened(name, fixedKey, direct);
         check(w.toolbar != nil && !w.isVisible, @"fixture: the window has its toolbar and is not shown");
         [heights addObject:@(NSHeight(w.frame))];
+        if (resave) { [SUD setObject:[w stringWithSavedFrame] forKey:fixedKey]; TSNoteSavedFrame(fixedKey, w); }
         [w setFrameAutosaveName:@""];
         [w close];
     }
     return heights;
 }
 static NSString *list(NSArray *a) { return [a componentsJoinedByString:@", "]; }
+static void mark(NSString *key, BOOL withToolbar) {
+    NSMutableArray *keys = [[SUD arrayForKey:@"TSSavedFramesWithToolbar"] ?: @[] mutableCopy];
+    [keys removeObject:key]; if (withToolbar) [keys addObject:key];
+    [SUD setObject:keys forKey:@"TSSavedFramesWithToolbar"];
+}
 
 int main(void) { @autoreleasepool {
     method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(orderWindow:relativeTo:)), (IMP)TSNeverOrder);
     [NSApplication sharedApplication];
-    Delegate *delegate = [Delegate new];
+    delegate = [Delegate new];
     NSString *frame700 = @"80 90 600 700 0 0 1440 900 ";
 
-    // macOS 26 and later: the saved frame has the toolbar's height in it.
+    // macOS 26 and later.
     testFullSize = YES;
-    [SUD setObject:frame700 forKey:@"NSWindow Frame Direct"];
-    NSArray *direct = threeTimes(@"Direct", delegate, YES);
+    [SUD setObject:frame700 forKey:autosaveKey(@"Direct")];
+    NSArray *direct = threeTimes(@"Direct", nil, YES, NO);
     check([direct[1] doubleValue] > [direct[0] doubleValue] && [direct[2] doubleValue] > [direct[1] doubleValue],
           [NSString stringWithFormat:@"fixture: with the toolbar added directly, the window is taller each time (%@)", list(direct)]);
-    [SUD setObject:frame700 forKey:@"NSWindow Frame Saved"];
-    NSArray *kept = threeTimes(@"Saved", delegate, NO);
-    check([kept isEqual:@[@700, @700, @700]], [NSString stringWithFormat:@"a window saved at 700 opens at 700 each time (%@)", list(kept)]);
-    check(savedHeight(@"Saved") == 700, [NSString stringWithFormat:@"and the height saved for it stays 700 (%@)", saved(@"Saved")]);
-
-    // Without a saved frame the window has the nib's size and grows with its toolbar, once.
-    [SUD removeObjectForKey:@"NSWindow Frame First"];
+    [SUD setObject:frame700 forKey:autosaveKey(@"Saved")]; mark(autosaveKey(@"Saved"), YES);
+    NSArray *kept = threeTimes(@"Saved", nil, NO, NO);
+    check([kept isEqual:@[@700, @700, @700]] && heightOf([SUD stringForKey:autosaveKey(@"Saved")]) == 700,
+          [NSString stringWithFormat:@"a frame saved with the toolbar in it: 700 each time, and 700 stays saved (%@; %@)", list(kept), [SUD stringForKey:autosaveKey(@"Saved")]]);
+    [SUD setObject:frame700 forKey:autosaveKey(@"Earlier")]; mark(autosaveKey(@"Earlier"), NO);
+    NSArray *earlier = threeTimes(@"Earlier", nil, NO, NO);
+    check([earlier[0] doubleValue] > 700 && [earlier[1] isEqual:earlier[0]] && [earlier[2] isEqual:earlier[0]],
+          [NSString stringWithFormat:@"a frame saved before macOS 26: the window grows with its toolbar once, as it was shown then, and keeps that height (%@)", list(earlier)]);
     NSWindow *bare = [[NSWindow alloc] initWithContentRect:NSMakeRect(80, 90, 600, 400) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:YES];
     CGFloat nib = NSHeight(bare.frame);
-    NSArray *first = threeTimes(@"First", delegate, NO);
+    NSArray *first = threeTimes(@"First", nil, NO, NO);
     check([first[0] doubleValue] > nib && [first[1] isEqual:first[0]] && [first[2] isEqual:first[0]],
           [NSString stringWithFormat:@"without a saved frame the window grows with its toolbar the first time only (nib %.0f: %@)", nib, list(first)]);
 
-    // Before macOS 26, and for the old Preview and the HTML window: the content starts below the toolbar,
-    // and the frame saved for the window is without the toolbar.
-    testFullSize = NO;
-    [SUD setObject:frame700 forKey:@"NSWindow Frame Below"];
-    NSArray *below = threeTimes(@"Below", delegate, NO);
-    check([below[0] doubleValue] > 700 && [below[1] isEqual:below[0]] && [below[2] isEqual:below[0]] && savedHeight(@"Below") == 700,
-          [NSString stringWithFormat:@"content below the toolbar: the window grows with its toolbar as before and does not become lower (%@, saved %@)", list(below), saved(@"Below")]);
+    // Fixed positions of Settings, saved again from the window each time.
+    [SUD setObject:frame700 forKey:@"FixedNew"]; mark(@"FixedNew", YES);
+    NSArray *fixedNew = threeTimes(@"FixedNewWindow", @"FixedNew", NO, YES);
+    check([fixedNew isEqual:@[@700, @700, @700]], [NSString stringWithFormat:@"a fixed position saved with the toolbar in it, saved again each time: 700 each time (%@)", list(fixedNew)]);
+    [SUD setObject:frame700 forKey:@"FixedOld"]; mark(@"FixedOld", NO);
+    NSArray *fixedOld = threeTimes(@"FixedOldWindow", @"FixedOld", NO, YES);
+    check([fixedOld[0] doubleValue] > 700 && [fixedOld[1] isEqual:fixedOld[0]] && [fixedOld[2] isEqual:fixedOld[0]],
+          [NSString stringWithFormat:@"a fixed position saved before macOS 26, saved again each time: it grows once and then keeps its height (%@)", list(fixedOld)]);
 
-    {   CGFloat h = 0; TSSetToolbarKeepingFrame(nil, nil, YES); check(h == 0, @"no window: nothing happens"); }
-    check(SETUPOK, @"setupToolbar keeps the saved frame of the source window, the Preview and the single window, and gives the old Preview and the HTML window their toolbars as before");
+    // Before macOS 26: the content starts below the toolbar, and a frame saved with the toolbar in it
+    // (on a later system) is not kept; the window grows with its toolbar as before and is saved without it.
+    testFullSize = NO;
+    [SUD setObject:frame700 forKey:autosaveKey(@"Below")]; mark(autosaveKey(@"Below"), YES);
+    NSArray *below = threeTimes(@"Below", nil, NO, NO);
+    check([below[0] doubleValue] > 700 && [below[1] isEqual:below[0]] && [below[2] isEqual:below[0]] && !TSSavedFrameHasToolbar(autosaveKey(@"Below")),
+          [NSString stringWithFormat:@"content below the toolbar: the window grows with its toolbar as before, does not become lower, and its frame is saved without the toolbar (%@)", list(below)]);
+
+    check(SETUPOK, @"setupToolbar keeps the saved frame of the source window, the Preview and the single window by the rule, notes how they are saved, and gives the old Preview and the HTML window their toolbars as before");
+    check(TAKENOK, @"setupFromPreferences takes the fixed positions of the source window and the Preview through TSWindowTakeSavedFrame");
+    check(NOTEDOK, @"every fixed position saved from a window notes how it was saved");
     if (failures) return 1;
     puts("PASS: the windows of a document keep their height as their toolbars are added");
 } return 0; }
 '''
-program = program.replace('KEEPFUNCTIONS', keep).replace('SETUPOK', 'YES' if setup_ok else 'NO')
+program = program.replace('KEEPFUNCTIONS', parts['keep']).replace('LOOPSTATEMENTS', parts['loop']) \
+    .replace('SETUPOK', 'YES' if setup_ok else 'NO').replace('TAKENOK', 'YES' if taken_ok else 'NO').replace('NOTEDOK', 'YES' if noted_ok else 'NO')
 verify_embedded(program, fragments if not args.mutation else [])
 with tempfile.TemporaryDirectory(prefix='texshop-toolbar-keeps-frame-') as directory:
     temp = Path(directory)
     (temp / 'test.m').write_text(program, encoding='latin1')
+    # The defaults of a program without a bundle are named after it: a name of its own for each run.
+    binary = temp / ('toolbar-keeps-frame-' + temp.name.rsplit('-', 1)[-1])
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'), '-I', str(root / 'Sources/Windows'),
-                    str(temp / 'test.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], check=True)
+                    str(temp / 'test.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(binary)], check=True)
     home = temp / 'home'
     (home / 'Library' / 'Preferences').mkdir(parents=True)
     environment = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temp))
-    result = subprocess.run([str(temp / 'test')], timeout=90, env=environment, capture_output=True, text=True)
+    result = subprocess.run([str(binary)], timeout=120, env=environment, capture_output=True, text=True)
     output = (result.stdout + result.stderr).strip()
     if args.mutation:
         assert result.returncode != 0, 'mutation not detected: ' + args.mutation
