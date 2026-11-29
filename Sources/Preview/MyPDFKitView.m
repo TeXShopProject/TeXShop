@@ -4410,6 +4410,9 @@ TeXShop supports search through the drawer in the Preview Window using sample co
             NSArray *thePages = [theSelection pages];
             PDFPage *aPage = [thePages objectAtIndex: 0];
             [self goToPage: aPage];
+            // Bring the result itself into view, as the toolbar search field does: a result
+            // lower on the page shown was left out of view.
+            [self scrollSelectionToVisible: self];
             }
         else 
             [self.myDocument.pdfKitWindow.activeView scrollSelectionToVisible: self.myDocument.pdfKitWindow.activeView];
