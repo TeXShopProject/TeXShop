@@ -37,6 +37,7 @@ MUTATIONS = {
     'no-bundled-restore': ('window', '            TSWindowThemeRestoreBundled(title);\n', ''),
     'defaults-not-checked': ('window', '    [used addObject: lite];\n    [used addObject: dark];\n', ''),
     'default-edit-ignored': ('window', '    if ((fileLite != nil && ![fileLite isEqual: liteColors]) || (fileDark != nil && ![fileDark isEqual: darkColors]))\n        changed = YES;\n', ''),
+    'unusable-compared': ('window', '    NSDictionary *fileLite = TSWindowThemeUsableColors(lite, @"LiteTheme");', '    NSDictionary *fileLite = [NSDictionary dictionaryWithContentsOfFile: [[[ColorPath stringByExpandingTildeInPath] stringByAppendingPathComponent: lite] stringByAppendingPathExtension: @"plist"]];'),
     'deleted-keeps-defaults': ('window', '    [[TSColorSupport sharedInstance] initializeColors];\n    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification', '    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification'),
     'fill-always': ('theme', '    if ([listed isEqualToArray:titles])\n        return;\n', ''),
     'fill-keeps-old': ('theme', '    for (NSInteger i = last - 1; i > first; i--)\n        [menu removeItemAtIndex:i];\n', ''),
@@ -84,7 +85,9 @@ static NSInteger Initializations;
     Initializations++;
     if (!TSWindowThemeColors(DefaultLite) && !TSWindowThemeRestoreBundled(DefaultLite)) [NSUserDefaults.standardUserDefaults setObject:@"LiteTheme" forKey:DefaultLiteThemeKey];
     if (!TSWindowThemeColors(DefaultDark) && !TSWindowThemeRestoreBundled(DefaultDark)) [NSUserDefaults.standardUserDefaults setObject:@"DarkTheme" forKey:DefaultDarkThemeKey];
-    liteColors = TSWindowThemeColors(DefaultLite); darkColors = TSWindowThemeColors(DefaultDark);
+    // A file that is not a usable theme is not read: TeXShop's own copy is.
+    liteColors = TSWindowThemeUsableColors(DefaultLite, @"LiteTheme") ?: @{@"Title": @"LiteTheme (TeXShop's copy)"};
+    darkColors = TSWindowThemeUsableColors(DefaultDark, @"DarkTheme") ?: @{@"Title": @"DarkTheme (TeXShop's copy)"};
 }
 @end
 BOOL atLeastMojave = YES;
@@ -233,6 +236,15 @@ int main(int argc, char **argv) { @autoreleasepool {
           @"a theme of Settings changed outside TeXShop is read again and the documents recolored");
     Write(dir, @"LiteTheme", @{@"Title": @"LiteTheme"});
     TSWindowThemesAfterActivation(documents);
+    // A theme of Settings whose file is not a usable theme (TeXShop reads its own copy for it) is not seen as changed
+    // each time TeXShop is active again.
+    Write(dir, @"LiteTheme", @{@"Title": @"LiteTheme", @"EditorBackground": @[@0.1, @0.2, @0.3]});
+    TSWindowThemesAfterActivation(documents);
+    initialized = Initializations; applied = doc.applications;
+    TSWindowThemesAfterActivation(documents); TSWindowThemesAfterActivation(documents);
+    Check(Initializations == initialized && doc.applications == applied, @"a theme of Settings that is not usable is not read again each time");
+    Write(dir, @"LiteTheme", @{@"Title": @"LiteTheme"});
+    liteColors = @{@"Title": @"LiteTheme"};
 
     // Deleted outside while it is also a theme of Settings: Settings' themes are read again, not kept from the file.
     Write(dir, @"Mine", Theme(@"Mine"));
