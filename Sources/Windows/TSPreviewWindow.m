@@ -258,13 +258,28 @@ static TSPreviewActivePartLine *TSActivePartLineInView(TSPreviewWindow *window, 
 }
 
 
+// While TeXShop quits, its windows close after macOS has kept them; they are not kept closed.
+static BOOL TSPreviewWindowsTerminating = NO;
+
++ (void)initialize
+{
+    if (self != [TSPreviewWindow class])
+        return;
+    [[NSNotificationCenter defaultCenter] addObserverForName:NSApplicationWillTerminateNotification object:nil queue:nil
+        usingBlock:^(NSNotification *note) { TSPreviewWindowsTerminating = YES; }];
+}
+
 - (void)orderWindow:(NSWindowOrderingMode)place relativeTo:(NSInteger)otherWindowNumber
 {
+    BOOL wasVisible = self.isVisible;
     [super orderWindow:place relativeTo:otherWindowNumber];
     // A user can reopen the preview while typesetting is still running, for
     // example through SyncTeX. Preserve the newly selected position on reload.
     if (place != NSWindowOut && self.isVisible)
         self.previewClosed = NO;
+    // Whether the Preview of a source is open is kept with the source (#71).
+    if (wasVisible != self.isVisible && ! TSPreviewWindowsTerminating)
+        [self.myDocument invalidateRestorableState];
 }
 
 - (NSRect)windowWillUseStandardFrame:(NSWindow *)window defaultFrame:(NSRect)defaultFrame

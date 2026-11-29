@@ -70,8 +70,10 @@ static NSInteger screenUpdates=0;
 @property NSTimer *pdfRefreshTimer;
 @property PDFView *myPDFKitView2;
 - (void)annotationWindowWillClose:(id)window;
+- (void)invalidateRestorableState;
 @end
 @implementation TestDocument
+- (void)invalidateRestorableState {}
 - (void)updatePreviewLayoutControls {}
 - (void)notePDFLoadedAtPath:(NSString *)path signature:(NSString *)signature changeTime:(NSString *)changeTime {}
 - (BOOL)externalPDFChecksAllowed {return self.pdfRefreshTimer != nil;}
@@ -80,6 +82,7 @@ static NSInteger screenUpdates=0;
 - (void)close {}
 @end
 @implementation TestWindow
+static BOOL TSPreviewWindowsTerminating = NO;
 WINDOW_METHODS
 @end
 @interface RecoveryView:PDFView {

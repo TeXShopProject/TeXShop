@@ -792,6 +792,10 @@ withDarkColors = NO;
                 [aView goToPage: [[aView document] pageAtIndex: pageIndex]];
             }
             
+            // Opened again as the source opened, a Preview closed when TeXShop quit is closed again.
+            if ([coder decodeBoolForKey:@"TSPreviewClosed"] && ! useFullSplitWindow && [self.pdfKitWindow isVisible])
+                [self.pdfKitWindow close];
+            
             /*
             if ([coder containsValueForKey:@"TeXShopPDFWindowOrigin"]) {
                 thePoint = [coder decodePointForKey:@"TeXShopPDFWindowOrigin"];
@@ -950,6 +954,9 @@ withDarkColors = NO;
     NSInteger pageIndex;
      
     [coder encodeBool:useFullSplitWindow forKey:@"ForFullSplitWindow"];
+    // A Preview closed while its source stays open is not opened again on the next launch (#71).
+    [coder encodeBool:(! skipTextWindow && ! useFullSplitWindow && PDFfromKit && ! [self.pdfKitWindow isVisible]
+                       && ! [self.pdfKitWindow isMiniaturized]) forKey:@"TSPreviewClosed"];
     [coder encodeInteger:[myDrawer state] forKey:@"TeXShopDrawerState"];
     // The display format, magnification, split and place of the Preview (#71).
     if (! skipTextWindow)

@@ -2,12 +2,13 @@
 """Check that the Preview of a source, and the single window of a source and its Preview, come back in
 their place among the windows, and minimized if they were (#71).
 
-Up to 6.00 RC6 macOS kept only the source windows: the Preview of a source was shown again as its
+Up to 6.00 RC5 macOS kept only the source windows: the Preview of a source was shown again as its
 document opened, in front of everything and never minimized, and so was the single window, while the
 state macOS kept of the single window (minimized, say) went to the hidden source window. Now the Preview
 of a source is a window macOS keeps, as the Preview of a PDF by itself was; it waits for its source,
 which macOS opens again, and is not brought back when it was shown next to the single window. The
-single window is handed to macOS for its own identifier.
+single window is handed to macOS for its own identifier. A Preview closed while its source stays open
+is kept closed: it is opened again as its source opens, and closed again.
 
 The production code runs unchanged in stand-ins: the statements of windowControllerDidLoadNib: that make
 the windows kept, TSDocument's restoreDocumentWindowWithIdentifier:, previewWindowForRestoration and
@@ -34,6 +35,14 @@ WIN_RESTORE = '- (void)restoreStateWithCoder:(NSCoder *)coder'
 WIN_URL = 'static NSURL *TSPreviewRestorationURL(NSCoder *state)'
 WIN_WAIT = 'static void TSRestorePreviewOfSource(NSURL *url, NSInteger triesLeft, void (^completionHandler)(NSWindow *, NSError *))'
 WIN_CLASS = '+ (void)restoreWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state'
+CLOSED_SAVE = ('    // A Preview closed while its source stays open is not opened again on the next launch (#71).\n'
+               '    [coder encodeBool:(! skipTextWindow && ! useFullSplitWindow && PDFfromKit && ! [self.pdfKitWindow isVisible]\n'
+               '                       && ! [self.pdfKitWindow isMiniaturized]) forKey:@"TSPreviewClosed"];\n')
+CLOSED_RESTORE = ('            // Opened again as the source opened, a Preview closed when TeXShop quit is closed again.\n'
+                  '            if ([coder decodeBoolForKey:@"TSPreviewClosed"] && ! useFullSplitWindow && [self.pdfKitWindow isVisible])\n'
+                  '                [self.pdfKitWindow close];\n')
+ORDER_START = '// While TeXShop quits, its windows close after macOS has kept them; they are not kept closed.\n'
+ORDER_END = '        [self.myDocument invalidateRestorableState];\n}\n'
 MUTATIONS = {
     'preview-not-kept': ('kept', '        self.pdfKitWindow.identifier = TSPreviewWindowOfSourceRestorationIdentifier;\n', ''),
     'one-window-without-identifier': ('kept', KEPT_END, '    }\n'),
@@ -48,6 +57,12 @@ MUTATIONS = {
     'frame-of-source-preview-left': ('restore', '    if (frame.length)\n        [self setFrameFromString:frame];\n    if (![self.identifier isEqualToString:TSPreviewWindowRestorationIdentifier])\n        return;\n',
                                      '    if (![self.identifier isEqualToString:TSPreviewWindowRestorationIdentifier])\n        return;\n    if (frame.length)\n        [self setFrameFromString:frame];\n'),
     'source-preview-restores-pdf-state': ('restore', '    if (![self.identifier isEqualToString:TSPreviewWindowRestorationIdentifier])\n        return;\n', ''),
+    # The first audit: a Preview closed before quitting was opened again in front of the other windows.
+    'closed-not-saved': ('closedsave', '! [self.pdfKitWindow isVisible]', 'NO'),
+    'minimized-saved-as-closed': ('closedsave', '\n                       && ! [self.pdfKitWindow isMiniaturized]', ''),
+    'closed-not-restored': ('closedrestore', '                [self.pdfKitWindow close];\n', '                ;\n'),
+    'closing-not-noticed': ('order', '        [self.myDocument invalidateRestorableState];\n', '        ;\n'),
+    'closed-while-quitting': ('order', ' && ! TSPreviewWindowsTerminating', ''),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -73,9 +88,12 @@ parts = {
     'url': method(win_source, WIN_URL),
     'wait': method(win_source, WIN_WAIT),
     'class': method(win_source, WIN_CLASS),
+    'closedsave': span(doc_source, CLOSED_SAVE, CLOSED_SAVE),
+    'closedrestore': span(doc_source, CLOSED_RESTORE, CLOSED_RESTORE),
+    'order': span(win_source, ORDER_START, ORDER_END),
 }
-sources = {'doc': doc_source, 'preview': doc_source, 'move': doc_source, 'kept': doc_source}
-fragments = [(('statements: ' if k in ('kept', 'const') else 'complete method: ') + k, sources.get(k, win_source), v) for k, v in parts.items()]
+sources = {'doc': doc_source, 'preview': doc_source, 'move': doc_source, 'kept': doc_source, 'closedsave': doc_source, 'closedrestore': doc_source}
+fragments = [(('statements: ' if k in ('kept', 'const', 'closedsave', 'closedrestore', 'order') else 'complete method: ') + k, sources.get(k, win_source), v) for k, v in parts.items()]
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
     assert parts[which].count(old) == 1, args.mutation
@@ -90,11 +108,14 @@ static NSMutableArray *calls;
 
 // What the production methods call on super: recorded, nothing shown.
 @interface TestWindowBase : NSWindow
-@property BOOL shown;
+@property BOOL shown, minimized;
 @property NSString *appliedFrame;
 @end
 @implementation TestWindowBase
 - (BOOL)isVisible { return self.shown; }
+- (BOOL)isMiniaturized { return self.minimized; }
+- (void)orderWindow:(NSWindowOrderingMode)place relativeTo:(NSInteger)other { self.shown = place != NSWindowOut; }
+- (void)close { [calls addObject:@"close"]; self.shown = NO; }
 - (void)encodeRestorableStateWithCoder:(NSCoder *)coder { }
 - (void)restoreStateWithCoder:(NSCoder *)coder { }
 - (NSString *)stringWithSavedFrame { return @"10 20 600 650 0 0 1440 900 "; }
@@ -110,6 +131,7 @@ static NSMutableArray *calls;
 @interface TSPreviewWindow : TestWindowBase <NSWindowRestoration>
 @property (weak) TSDocument *myDocument;
 @property MyPDFKitView *myPDFKitView;
+@property BOOL previewClosed;
 - (void)encodePreviewStateWithCoder:(NSCoder *)coder;
 - (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder;
 @end
@@ -144,6 +166,7 @@ WINRESTORE
 WINURL
 WINWAIT
 WINCLASS
+ORDERMETHOD
 @end
 
 @implementation TSDocument
@@ -158,6 +181,13 @@ WINCLASS
     return self;
 }
 - (BOOL)useFullSplitWindow { return useFullSplitWindow; }
+- (void)invalidateRestorableState { [calls addObject:@"invalidate"]; }
+- (void)encodeClosedWithCoder:(NSCoder *)coder
+{
+CLOSEDSAVE}
+- (void)restoreClosedWithCoder:(NSCoder *)coder
+{
+CLOSEDRESTORE}
 - (BOOL)skipTextWindow { return skipTextWindow; }
 - (void)makeWindowControllers {
     [calls addObject:@"makeWindowControllers"];
@@ -255,11 +285,13 @@ int main(int argc, char **argv) { @autoreleasepool {
     }
 
     // The Preview of a source.
-    {   TSDocument *d = source(url, NO); [calls removeAllObjects];
+    {   TSDocument *d = source(url, NO);
         d.standardController = [[NSWindowController alloc] initWithWindow:d->textWindow]; [d addWindowController:d.standardController];
+        [calls removeAllObjects];
         check([d previewWindowForRestoration] == d.pdfKitWindow && calls.count == 0, @"a Preview shown in its window: it is the window macOS gets");
-        d = source(url, YES); [calls removeAllObjects];
+        d = source(url, YES);
         d.standardController = [[NSWindowController alloc] initWithWindow:d->textWindow]; [d addWindowController:d.standardController];
+        [calls removeAllObjects];
         check([d previewWindowForRestoration] == d.pdfKitWindow && [calls isEqual:@[@"doSeparateWindows"]],
               [NSString stringWithFormat:@"saved in its window, the setting one window: separate windows, macOS gets the Preview (%@)", calls]);
         for (NSString *why in @[@"no Preview", @"external editor", @"PDF by itself", @"Preview hidden"]) {
@@ -316,12 +348,42 @@ int main(int argc, char **argv) { @autoreleasepool {
         check([again.appliedFrame isEqual:@"10 20 600 650 0 0 1440 900 "] && calls.count == 0,
               [NSString stringWithFormat:@"restored, the Preview of a source takes its own frame, and leaves the rest to its source (%@)", calls]);
     }
+    // A Preview closed while its source stays open.
+    for (NSString *how in @[@"open", @"closed", @"minimized", @"in one window", @"PDF by itself", @"no Preview"]) {
+        TSDocument *d = source(url, [how isEqual:@"in one window"]);
+        if ([how isEqual:@"closed"]) d.pdfKitWindow.shown = NO;
+        if ([how isEqual:@"minimized"]) { d.pdfKitWindow.shown = NO; d.pdfKitWindow.minimized = YES; }
+        if ([how isEqual:@"PDF by itself"]) { d->skipTextWindow = YES; d.pdfKitWindow.shown = NO; }
+        if ([how isEqual:@"no Preview"]) { d->PDFfromKit = NO; d.pdfKitWindow.shown = NO; }
+        NSKeyedArchiver *a = [[NSKeyedArchiver alloc] initRequiringSecureCoding:YES];
+        [d encodeClosedWithCoder:a]; [a finishEncoding];
+        BOOL closed = [reader(a.encodedData) decodeBoolForKey:@"TSPreviewClosed"];
+        check(closed == [how isEqual:@"closed"], [NSString stringWithFormat:@"a Preview %@: kept as %@", how, closed ? @"closed" : @"not closed"]);
+        // On the next launch the Preview has been opened again with its source.
+        TSDocument *again = source(url, [how isEqual:@"in one window"]);
+        [calls removeAllObjects];
+        [again restoreClosedWithCoder:reader(a.encodedData)];
+        check([calls containsObject:@"close"] == closed, [NSString stringWithFormat:@"a Preview %@: %@ on the next launch", how, closed ? @"closed again" : @"left as it is"]);
+    }
+    {   TSDocument *d = source(url, NO);
+        [calls removeAllObjects];
+        [d.pdfKitWindow orderOut:nil];
+        check([calls isEqual:@[@"invalidate"]], [NSString stringWithFormat:@"closing the Preview renews what is kept of its source (%@)", calls]);
+        [calls removeAllObjects];
+        [d.pdfKitWindow orderFront:nil]; [d.pdfKitWindow orderFront:nil];
+        check([calls isEqual:@[@"invalidate"]] && !d.pdfKitWindow.previewClosed, [NSString stringWithFormat:@"opening it again renews it once (%@)", calls]);
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSApplicationWillTerminateNotification object:NSApp];
+        [calls removeAllObjects];
+        [d.pdfKitWindow orderOut:nil];
+        check(calls.count == 0, @"the windows closing as TeXShop quits are not kept as closed");
+    }
     if (failures) return 1;
     puts("PASS: the Preview of a source and the single window come back in their place, minimized if they were");
 } return 0; }
 '''
 names = {'CONSTANTS': 'const', 'WINENCODE': 'encode', 'WINRESTORE': 'restore', 'WINURL': 'url', 'WINWAIT': 'wait', 'WINCLASS': 'class',
-         'KEPTSTATEMENTS': 'kept', 'DOCRESTORE': 'doc', 'DOCPREVIEW': 'preview', 'DOCMOVE': 'move'}
+         'KEPTSTATEMENTS': 'kept', 'DOCRESTORE': 'doc', 'DOCPREVIEW': 'preview', 'DOCMOVE': 'move',
+         'CLOSEDSAVE': 'closedsave', 'CLOSEDRESTORE': 'closedrestore', 'ORDERMETHOD': 'order'}
 for placeholder, key in names.items():
     program = program.replace(placeholder, parts[key])
 verify_embedded(program, fragments if not args.mutation else [])
