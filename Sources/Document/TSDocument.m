@@ -954,9 +954,11 @@ withDarkColors = NO;
     NSInteger pageIndex;
      
     [coder encodeBool:useFullSplitWindow forKey:@"ForFullSplitWindow"];
-    // A Preview closed while its source stays open is not opened again on the next launch (#71).
-    [coder encodeBool:(! skipTextWindow && ! useFullSplitWindow && PDFfromKit && ! [self.pdfKitWindow isVisible]
-                       && ! [self.pdfKitWindow isMiniaturized]) forKey:@"TSPreviewClosed"];
+    // A Preview closed while its source stays open is not opened again on the next launch (#71). It was
+    // ordered out: an open Preview is not visible while TeXShop is hidden or the Preview is minimized,
+    // but neither orders it out.
+    [coder encodeBool:(! skipTextWindow && ! useFullSplitWindow && PDFfromKit && ! self.pdfKitWindow.orderedIn)
+               forKey:@"TSPreviewClosed"];
     [coder encodeInteger:[myDrawer state] forKey:@"TeXShopDrawerState"];
     // The display format, magnification, split and place of the Preview (#71).
     if (! skipTextWindow)

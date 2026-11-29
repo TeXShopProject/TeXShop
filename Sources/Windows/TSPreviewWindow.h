@@ -81,6 +81,9 @@ extern NSUserInterfaceItemIdentifier const TSFullSplitWindowRestorationIdentifie
 // noPdfFile will be YES only when the initial source document has no related preview file
 
 @property BOOL                                      previewClosed;
+// Whether the window was last ordered in rather than out, while TeXShop was not quitting. Hiding
+// TeXShop leaves it as it is (#71).
+@property (readonly) BOOL                           orderedIn;
 @property BOOL                                      noPdfFile;
 
 

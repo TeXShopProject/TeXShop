@@ -35,9 +35,11 @@ WIN_RESTORE = '- (void)restoreStateWithCoder:(NSCoder *)coder'
 WIN_URL = 'static NSURL *TSPreviewRestorationURL(NSCoder *state)'
 WIN_WAIT = 'static void TSRestorePreviewOfSource(NSURL *url, NSInteger triesLeft, void (^completionHandler)(NSWindow *, NSError *))'
 WIN_CLASS = '+ (void)restoreWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state'
-CLOSED_SAVE = ('    // A Preview closed while its source stays open is not opened again on the next launch (#71).\n'
-               '    [coder encodeBool:(! skipTextWindow && ! useFullSplitWindow && PDFfromKit && ! [self.pdfKitWindow isVisible]\n'
-               '                       && ! [self.pdfKitWindow isMiniaturized]) forKey:@"TSPreviewClosed"];\n')
+CLOSED_SAVE = ('    // A Preview closed while its source stays open is not opened again on the next launch (#71). It was\n'
+               '    // ordered out: an open Preview is not visible while TeXShop is hidden or the Preview is minimized,\n'
+               '    // but neither orders it out.\n'
+               '    [coder encodeBool:(! skipTextWindow && ! useFullSplitWindow && PDFfromKit && ! self.pdfKitWindow.orderedIn)\n'
+               '               forKey:@"TSPreviewClosed"];\n')
 CLOSED_RESTORE = ('            // Opened again as the source opened, a Preview closed when TeXShop quit is closed again.\n'
                   '            if ([coder decodeBoolForKey:@"TSPreviewClosed"] && ! useFullSplitWindow && [self.pdfKitWindow isVisible])\n'
                   '                [self.pdfKitWindow close];\n')
@@ -58,11 +60,12 @@ MUTATIONS = {
                                      '    if (![self.identifier isEqualToString:TSPreviewWindowRestorationIdentifier])\n        return;\n    if (frame.length)\n        [self setFrameFromString:frame];\n'),
     'source-preview-restores-pdf-state': ('restore', '    if (![self.identifier isEqualToString:TSPreviewWindowRestorationIdentifier])\n        return;\n', ''),
     # The first audit: a Preview closed before quitting was opened again in front of the other windows.
-    'closed-not-saved': ('closedsave', '! [self.pdfKitWindow isVisible]', 'NO'),
-    'minimized-saved-as-closed': ('closedsave', '\n                       && ! [self.pdfKitWindow isMiniaturized]', ''),
+    'closed-not-saved': ('closedsave', ' && ! self.pdfKitWindow.orderedIn)', ' && NO)'),
+    # The second audit: hidden with TeXShop, an open Preview was not visible and was kept as closed.
+    'visibility-taken-for-closed': ('closedsave', '! self.pdfKitWindow.orderedIn)', '! [self.pdfKitWindow isVisible])'),
     'closed-not-restored': ('closedrestore', '                [self.pdfKitWindow close];\n', '                ;\n'),
     'closing-not-noticed': ('order', '        [self.myDocument invalidateRestorableState];\n', '        ;\n'),
-    'closed-while-quitting': ('order', ' && ! TSPreviewWindowsTerminating', ''),
+    'closed-while-quitting': ('order', '    if (TSPreviewWindowsTerminating)\n        return;\n', ''),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -132,6 +135,7 @@ static NSMutableArray *calls;
 @property (weak) TSDocument *myDocument;
 @property MyPDFKitView *myPDFKitView;
 @property BOOL previewClosed;
+@property (readonly) BOOL orderedIn;
 - (void)encodePreviewStateWithCoder:(NSCoder *)coder;
 - (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder;
 @end
@@ -213,7 +217,7 @@ static TSDocument *source(NSURL *url, BOOL oneWindow) {
     TSDocument *d = [TSDocument new];
     d.fileURL = url;
     if (oneWindow) { d->useFullSplitWindow = YES; d->fullSplitWindow.shown = YES; }
-    else { d->textWindow.shown = YES; d.pdfKitWindow.shown = YES; }
+    else { d->textWindow.shown = YES; [d.pdfKitWindow orderFront:nil]; }
     return d;
 }
 static NSKeyedUnarchiver *reader(NSData *data) {
@@ -349,9 +353,12 @@ int main(int argc, char **argv) { @autoreleasepool {
               [NSString stringWithFormat:@"restored, the Preview of a source takes its own frame, and leaves the rest to its source (%@)", calls]);
     }
     // A Preview closed while its source stays open.
-    for (NSString *how in @[@"open", @"closed", @"minimized", @"in one window", @"PDF by itself", @"no Preview"]) {
+    for (NSString *how in @[@"open", @"closed", @"minimized", @"hidden with TeXShop", @"in one window", @"PDF by itself", @"no Preview"]) {
         TSDocument *d = source(url, [how isEqual:@"in one window"]);
-        if ([how isEqual:@"closed"]) d.pdfKitWindow.shown = NO;
+        if ([how isEqual:@"closed"]) [d.pdfKitWindow orderOut:nil];
+        // Hiding TeXShop does not order the window out; it is not visible while TeXShop is hidden.
+        if ([how isEqual:@"hidden with TeXShop"]) d.pdfKitWindow.shown = NO;
+        // Minimizing does not order the window out either (checked with the real one).
         if ([how isEqual:@"minimized"]) { d.pdfKitWindow.shown = NO; d.pdfKitWindow.minimized = YES; }
         if ([how isEqual:@"PDF by itself"]) { d->skipTextWindow = YES; d.pdfKitWindow.shown = NO; }
         if ([how isEqual:@"no Preview"]) { d->PDFfromKit = NO; d.pdfKitWindow.shown = NO; }

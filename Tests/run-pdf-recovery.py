@@ -58,6 +58,7 @@ static NSInteger screenUpdates=0;
 @interface TestWindow:WindowOrdering
 @property (weak) id delegate;
 @property BOOL noPdfFile,previewClosed,windowIsSplit,willClose;
+@property (readonly) BOOL orderedIn;
 @property (weak) PDFView *activeView;
 @property (weak) TestDocument *myDocument;
 @end

@@ -271,14 +271,17 @@ static BOOL TSPreviewWindowsTerminating = NO;
 
 - (void)orderWindow:(NSWindowOrderingMode)place relativeTo:(NSInteger)otherWindowNumber
 {
-    BOOL wasVisible = self.isVisible;
+    BOOL wasVisible = self.isVisible, wasOrderedIn = _orderedIn;
     [super orderWindow:place relativeTo:otherWindowNumber];
     // A user can reopen the preview while typesetting is still running, for
     // example through SyncTeX. Preserve the newly selected position on reload.
     if (place != NSWindowOut && self.isVisible)
         self.previewClosed = NO;
+    if (TSPreviewWindowsTerminating)
+        return;
+    _orderedIn = place != NSWindowOut;
     // Whether the Preview of a source is open is kept with the source (#71).
-    if (wasVisible != self.isVisible && ! TSPreviewWindowsTerminating)
+    if (wasVisible != self.isVisible || wasOrderedIn != _orderedIn)
         [self.myDocument invalidateRestorableState];
 }
 
