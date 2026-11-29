@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""Check that the Preview of a source, and the single window of a source and its Preview, come back in
+their place among the windows, and minimized if they were (#71).
+
+Up to 6.00 RC6 macOS kept only the source windows: the Preview of a source was shown again as its
+document opened, in front of everything and never minimized, and so was the single window, while the
+state macOS kept of the single window (minimized, say) went to the hidden source window. Now the Preview
+of a source is a window macOS keeps, as the Preview of a PDF by itself was; it waits for its source,
+which macOS opens again, and is not brought back when it was shown next to the single window. The
+single window is handed to macOS for its own identifier.
+
+The production code runs unchanged in stand-ins: the statements of windowControllerDidLoadNib: that make
+the windows kept, TSDocument's restoreDocumentWindowWithIdentifier:, previewWindowForRestoration and
+restoreUseOfFullSplitWindow:, and TSPreviewWindow's state and restoration. macOS's own part (keeping the
+windows, their order and their minimized state) was checked on macOS 26 with the real application.
+--mutation NAME leaves out one part (see MUTATIONS); the harness must then fail.
+"""
+import argparse
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+from production_fragments import method, verify_embedded
+
+DOC_RESTORE = '- (void)restoreDocumentWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state'
+DOC_PREVIEW = '- (NSWindow *)previewWindowForRestoration'
+DOC_MOVE = '- (void)restoreUseOfFullSplitWindow:(BOOL)oneWindow'
+KEPT_START = '    if (skipTextWindow) {\n //       if (NSAppKitVersionNumber > NSAppKitVersionNumber10_7_2)'
+KEPT_END = '        fullSplitWindow.identifier = TSFullSplitWindowRestorationIdentifier;\n    }\n'
+CONST_START = 'NSUserInterfaceItemIdentifier const TSPreviewWindowRestorationIdentifier = @"TSPreviewWindowOfPDF";\n'
+CONST_END = 'static NSString *const TSPreviewRestorationInOneWindowKey = @"TSPreviewOfSourceInOneWindow";\n'
+WIN_ENCODE = '- (void)encodeRestorableStateWithCoder:(NSCoder *)coder'
+WIN_RESTORE = '- (void)restoreStateWithCoder:(NSCoder *)coder'
+WIN_URL = 'static NSURL *TSPreviewRestorationURL(NSCoder *state)'
+WIN_WAIT = 'static void TSRestorePreviewOfSource(NSURL *url, NSInteger triesLeft, void (^completionHandler)(NSWindow *, NSError *))'
+WIN_CLASS = '+ (void)restoreWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state'
+MUTATIONS = {
+    'preview-not-kept': ('kept', '        self.pdfKitWindow.identifier = TSPreviewWindowOfSourceRestorationIdentifier;\n', ''),
+    'one-window-without-identifier': ('kept', KEPT_END, '    }\n'),
+    'one-window-gives-source': ('doc', 'completionHandler(useFullSplitWindow ? fullSplitWindow : sourceWindow, nil);', 'completionHandler(sourceWindow, nil);'),
+    'one-window-not-moved': ('doc', '    [self restoreUseOfFullSplitWindow: YES];\n', ''),
+    'preview-left-in-one-window': ('preview', '    [self restoreUseOfFullSplitWindow: NO];\n', ''),
+    'hidden-preview-given': ('preview', ' || ! [self.pdfKitWindow isVisible]', ''),
+    'source-not-waited-for': ('wait', '    if (triesLeft <= 0) {', '    if (YES) {'),
+    'stray-preview-restored': ('class', ' && ![state decodeBoolForKey:TSPreviewRestorationInOneWindowKey]', ''),
+    'one-window-not-saved': ('encode', '        [coder encodeBool:self.myDocument.useFullSplitWindow forKey:TSPreviewRestorationInOneWindowKey];\n', ''),
+    # The frame macOS gives back grows by the toolbar each launch; the Preview's own goes on it afterwards.
+    'frame-of-source-preview-left': ('restore', '    if (frame.length)\n        [self setFrameFromString:frame];\n    if (![self.identifier isEqualToString:TSPreviewWindowRestorationIdentifier])\n        return;\n',
+                                     '    if (![self.identifier isEqualToString:TSPreviewWindowRestorationIdentifier])\n        return;\n    if (frame.length)\n        [self setFrameFromString:frame];\n'),
+    'source-preview-restores-pdf-state': ('restore', '    if (![self.identifier isEqualToString:TSPreviewWindowRestorationIdentifier])\n        return;\n', ''),
+}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+doc_source = (root / 'Sources/Document/TSDocument.m').read_text(encoding='latin1')
+win_source = (root / 'Sources/Windows/TSPreviewWindow.m').read_text(encoding='latin1')
+
+def span(source, start_marker, end_marker):
+    assert source.count(start_marker) == 1, start_marker
+    start = source.index(start_marker)
+    end = source.index(end_marker, start) + len(end_marker)
+    return source[start:end]
+
+parts = {
+    'doc': method(doc_source, DOC_RESTORE),
+    'preview': method(doc_source, DOC_PREVIEW),
+    'move': method(doc_source, DOC_MOVE),
+    'kept': span(doc_source, KEPT_START, KEPT_END),
+    'const': span(win_source, CONST_START, CONST_END),
+    'encode': method(win_source, WIN_ENCODE),
+    'restore': method(win_source, WIN_RESTORE),
+    'url': method(win_source, WIN_URL),
+    'wait': method(win_source, WIN_WAIT),
+    'class': method(win_source, WIN_CLASS),
+}
+sources = {'doc': doc_source, 'preview': doc_source, 'move': doc_source, 'kept': doc_source}
+fragments = [(('statements: ' if k in ('kept', 'const') else 'complete method: ') + k, sources.get(k, win_source), v) for k, v in parts.items()]
+if args.mutation:
+    which, old, new = MUTATIONS[args.mutation]
+    assert parts[which].count(old) == 1, args.mutation
+    parts[which] = parts[which].replace(old, new)
+
+program = r'''
+#import <Cocoa/Cocoa.h>
+#import "TestAppKitIsolation.h"
+static int failures;
+static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAIL", what.UTF8String); if (!ok) failures++; }
+static NSMutableArray *calls;
+
+// What the production methods call on super: recorded, nothing shown.
+@interface TestWindowBase : NSWindow
+@property BOOL shown;
+@property NSString *appliedFrame;
+@end
+@implementation TestWindowBase
+- (BOOL)isVisible { return self.shown; }
+- (void)encodeRestorableStateWithCoder:(NSCoder *)coder { }
+- (void)restoreStateWithCoder:(NSCoder *)coder { }
+- (NSString *)stringWithSavedFrame { return @"10 20 600 650 0 0 1440 900 "; }
+- (void)setFrameFromString:(NSString *)string { self.appliedFrame = string; }
+@end
+@interface MyPDFKitView : NSObject
+- (id)drawer;
+@end
+@implementation MyPDFKitView
+- (id)drawer { [calls addObject:@"drawer"]; return nil; }
+@end
+@class TSDocument;
+@interface TSPreviewWindow : TestWindowBase <NSWindowRestoration>
+@property (weak) TSDocument *myDocument;
+@property MyPDFKitView *myPDFKitView;
+- (void)encodePreviewStateWithCoder:(NSCoder *)coder;
+- (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder;
+@end
+@interface TestDocumentBase : NSDocument
+@end
+@implementation TestDocumentBase
+- (void)restoreDocumentWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state
+                          completionHandler:(void (^)(NSWindow *, NSError *))completionHandler
+{ [calls addObject:@"super"]; completionHandler(nil, nil); }
+@end
+@interface TSDocument : TestDocumentBase {
+@public
+    BOOL useFullSplitWindow, skipTextWindow, _externalEditor, PDFfromKit;
+    TestWindowBase *fullSplitWindow;
+    TestWindowBase *textWindow;
+}
+@property BOOL useTabs, useTabsWithFiles;
+@property TSPreviewWindow *pdfKitWindow;
+@property NSWindowController *standardController;
+- (BOOL)useFullSplitWindow;
+- (BOOL)skipTextWindow;
+- (NSWindow *)previewWindowForRestoration;
+@end
+
+CONSTANTS
+
+@implementation TSPreviewWindow
+- (void)encodePreviewStateWithCoder:(NSCoder *)coder { [calls addObject:@"encodePreviewState"]; }
+- (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder { [calls addObject:@"restorePreviewState"]; return YES; }
+WINENCODE
+WINRESTORE
+WINURL
+WINWAIT
+WINCLASS
+@end
+
+@implementation TSDocument
+- (instancetype)init {
+    if ((self = [super init])) {
+        PDFfromKit = YES;
+        fullSplitWindow = [TestWindowBase new]; textWindow = [TestWindowBase new];
+        self.pdfKitWindow = [TSPreviewWindow new];
+        self.pdfKitWindow.myDocument = self;
+        self.pdfKitWindow.myPDFKitView = [MyPDFKitView new];
+    }
+    return self;
+}
+- (BOOL)useFullSplitWindow { return useFullSplitWindow; }
+- (BOOL)skipTextWindow { return skipTextWindow; }
+- (void)makeWindowControllers {
+    [calls addObject:@"makeWindowControllers"];
+    self.standardController = [[NSWindowController alloc] initWithWindow:textWindow];
+    [self addWindowController:self.standardController];
+}
+// As the real ones: the single window shows, the source window and the Preview hide, and back.
+- (void)doMove:(id)sender { [calls addObject:@"doMove"]; useFullSplitWindow = YES; fullSplitWindow.shown = YES; textWindow.shown = NO; self.pdfKitWindow.shown = NO; }
+- (void)doSeparateWindows:(id)sender { [calls addObject:@"doSeparateWindows"]; useFullSplitWindow = NO; fullSplitWindow.shown = NO; textWindow.shown = YES; self.pdfKitWindow.shown = YES; }
+- (void)hideTextWindow { [calls addObject:@"hideTextWindow"]; textWindow.shown = NO; }
+- (void)makeWindowsKept
+{
+KEPTSTATEMENTS
+}
+DOCRESTORE
+DOCPREVIEW
+DOCMOVE
+@end
+
+static void pump(double seconds) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]]; }
+// A source as it is opened by macOS for its windows: shown in separate windows, or in one by the setting.
+static TSDocument *source(NSURL *url, BOOL oneWindow) {
+    TSDocument *d = [TSDocument new];
+    d.fileURL = url;
+    if (oneWindow) { d->useFullSplitWindow = YES; d->fullSplitWindow.shown = YES; }
+    else { d->textWindow.shown = YES; d.pdfKitWindow.shown = YES; }
+    return d;
+}
+static NSKeyedUnarchiver *reader(NSData *data) {
+    NSKeyedUnarchiver *u = [[NSKeyedUnarchiver alloc] initForReadingFromData:data error:NULL];
+    u.requiresSecureCoding = YES;
+    return u;
+}
+static NSData *encoded(TSPreviewWindow *w) {
+    NSKeyedArchiver *a = [[NSKeyedArchiver alloc] initRequiringSecureCoding:YES];
+    [w encodeRestorableStateWithCoder:a];
+    [a finishEncoding];
+    return a.encodedData;
+}
+// What +restoreWindowWithIdentifier: hands to macOS, waiting as macOS does.
+static NSWindow *restored(NSString *identifier, NSData *state, double seconds, BOOL *answered) {
+    __block NSWindow *window = nil; __block BOOL done = NO;
+    [TSPreviewWindow restoreWindowWithIdentifier:identifier state:reader(state)
+        completionHandler:^(NSWindow *w, NSError *e) { window = w; done = YES; }];
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    while (!done && [until timeIntervalSinceNow] > 0) pump(0.02);
+    *answered = done;
+    return window;
+}
+
+int main(int argc, char **argv) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    [NSApplication sharedApplication];
+    calls = [NSMutableArray array];
+    NSURL *url = [NSURL fileURLWithPath:[NSString stringWithFormat:@"%s/a.tex", argv[1]]];
+    [@"x" writeToURL:url atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    NSDocumentController *controller = [NSDocumentController sharedDocumentController];
+
+    // Which windows macOS keeps.
+    for (NSString *kind in @[@"source", @"PDF by itself", @"external editor"]) {
+        TSDocument *d = [TSDocument new];
+        d->skipTextWindow = [kind isEqual:@"PDF by itself"]; d->_externalEditor = [kind isEqual:@"external editor"];
+        d.standardController = [[NSWindowController alloc] initWithWindow:d->textWindow]; [d addWindowController:d.standardController];
+        [d makeWindowsKept];
+        NSString *preview = d.pdfKitWindow.restorationClass == [TSPreviewWindow class] ? d.pdfKitWindow.identifier : @"not kept";
+        NSString *expected = [kind isEqual:@"source"] ? TSPreviewWindowOfSourceRestorationIdentifier
+            : ([kind isEqual:@"PDF by itself"] ? TSPreviewWindowRestorationIdentifier : @"not kept");
+        check([preview isEqual:expected], [NSString stringWithFormat:@"%@: the Preview is %@ (%@)", kind, expected, preview]);
+        if ([kind isEqual:@"source"])
+            check([d->fullSplitWindow.identifier isEqual:TSFullSplitWindowRestorationIdentifier], @"source: the single window has its own identifier for macOS");
+    }
+
+    // The single window, asked for by macOS.
+    for (NSNumber *bySetting in @[@NO, @YES]) {
+        TSDocument *d = [TSDocument new]; [calls removeAllObjects];
+        if (bySetting.boolValue) { d->useFullSplitWindow = YES; d->fullSplitWindow.shown = YES; }
+        __block NSWindow *given = nil;
+        [d restoreDocumentWindowWithIdentifier:TSFullSplitWindowRestorationIdentifier state:reader([NSData data])
+            completionHandler:^(NSWindow *w, NSError *e) { given = w; }];
+        check(given == d->fullSplitWindow && d->useFullSplitWindow && ![calls containsObject:@"super"],
+              [NSString stringWithFormat:@"the single window (setting %@): macOS gets the single window, not the source window (%@)",
+               bySetting.boolValue ? @"one window" : @"separate", calls]);
+        check([calls.firstObject isEqual:@"makeWindowControllers"] && [calls containsObject:@"doMove"] == !bySetting.boolValue,
+              [NSString stringWithFormat:@"the single window (setting %@): the document is made and moved into one window as needed (%@)",
+               bySetting.boolValue ? @"one window" : @"separate", calls]);
+    }
+    {   TSDocument *d = [TSDocument new]; d.useTabs = YES; [calls removeAllObjects];
+        __block NSWindow *given = nil;
+        [d restoreDocumentWindowWithIdentifier:TSFullSplitWindowRestorationIdentifier state:reader([NSData data])
+            completionHandler:^(NSWindow *w, NSError *e) { given = w; }];
+        check(given == d->textWindow && !d->useFullSplitWindow, @"the single window of a document in tabs: it stays out of one window, macOS gets the source window");
+        [calls removeAllObjects];
+        [d restoreDocumentWindowWithIdentifier:@"_NS:1313" state:reader([NSData data]) completionHandler:^(NSWindow *w, NSError *e) { }];
+        check([calls isEqual:@[@"super"]], @"the source window: as AppKit restores it");
+    }
+
+    // The Preview of a source.
+    {   TSDocument *d = source(url, NO); [calls removeAllObjects];
+        d.standardController = [[NSWindowController alloc] initWithWindow:d->textWindow]; [d addWindowController:d.standardController];
+        check([d previewWindowForRestoration] == d.pdfKitWindow && calls.count == 0, @"a Preview shown in its window: it is the window macOS gets");
+        d = source(url, YES); [calls removeAllObjects];
+        d.standardController = [[NSWindowController alloc] initWithWindow:d->textWindow]; [d addWindowController:d.standardController];
+        check([d previewWindowForRestoration] == d.pdfKitWindow && [calls isEqual:@[@"doSeparateWindows"]],
+              [NSString stringWithFormat:@"saved in its window, the setting one window: separate windows, macOS gets the Preview (%@)", calls]);
+        for (NSString *why in @[@"no Preview", @"external editor", @"PDF by itself", @"Preview hidden"]) {
+            d = source(url, NO);
+            d.standardController = [[NSWindowController alloc] initWithWindow:d->textWindow]; [d addWindowController:d.standardController];
+            if ([why isEqual:@"no Preview"]) d->PDFfromKit = NO;
+            if ([why isEqual:@"external editor"]) d->_externalEditor = YES;
+            if ([why isEqual:@"PDF by itself"]) d->skipTextWindow = YES;
+            if ([why isEqual:@"Preview hidden"]) d.pdfKitWindow.shown = NO;
+            check([d previewWindowForRestoration] == nil, [NSString stringWithFormat:@"%@: no Preview for macOS", why]);
+        }
+    }
+
+    // What the Preview of a source keeps, and how it comes back.
+    {   TSDocument *d = source(url, NO);
+        d.pdfKitWindow.restorationClass = [TSPreviewWindow class]; d.pdfKitWindow.identifier = TSPreviewWindowOfSourceRestorationIdentifier;
+        [calls removeAllObjects];
+        NSData *separate = encoded(d.pdfKitWindow);
+        NSKeyedUnarchiver *r = reader(separate);
+        check([r containsValueForKey:@"TSPreviewOfSourceInOneWindow"] && ![r decodeBoolForKey:@"TSPreviewOfSourceInOneWindow"]
+              && [r containsValueForKey:@"TSPreviewWindowFrame"] && ![r containsValueForKey:@"TSPreviewDrawerOpen"] && calls.count == 0,
+              [NSString stringWithFormat:@"the Preview of a source keeps its file, its frame and that it had a window of its own; the rest is kept with the source (%@)", calls]);
+        d->useFullSplitWindow = YES;
+        NSData *stray = encoded(d.pdfKitWindow);
+        check([reader(stray) decodeBoolForKey:@"TSPreviewOfSourceInOneWindow"], @"a Preview shown next to the single window keeps that it did");
+        d->useFullSplitWindow = NO;
+
+        BOOL answered = NO;
+        [controller addDocument:d];
+        NSWindow *w = restored(TSPreviewWindowOfSourceRestorationIdentifier, separate, 1, &answered);
+        check(answered && w == d.pdfKitWindow, @"its source open: macOS gets the Preview");
+        w = restored(TSPreviewWindowOfSourceRestorationIdentifier, stray, 1, &answered);
+        check(answered && w == nil, @"shown next to the single window: not brought back");
+        [controller removeDocument:d];
+
+        // The source is opened by macOS a moment later.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [controller addDocument:d]; });
+        w = restored(TSPreviewWindowOfSourceRestorationIdentifier, separate, 3, &answered);
+        check(answered && w == d.pdfKitWindow, @"its source opened a moment later: the Preview waits for it");
+        [controller removeDocument:d];
+        NSDate *start = [NSDate date];
+        w = restored(TSPreviewWindowOfSourceRestorationIdentifier, separate, 8, &answered);
+        double waited = -[start timeIntervalSinceNow];
+        check(answered && w == nil && waited > 3 && waited < 7, [NSString stringWithFormat:@"its source never opened: no Preview, after %.1f s", waited]);
+        check(controller.documents.count == 0, @"the Preview never opens its source itself");
+        w = restored(@"TSSomethingElse", separate, 1, &answered);
+        check(answered && w == nil, @"another identifier: no window");
+
+        // Its state on the next launch: the frame it kept goes on after macOS's own.
+        TSPreviewWindow *again = [TSPreviewWindow new];
+        again.restorationClass = [TSPreviewWindow class]; again.identifier = TSPreviewWindowOfSourceRestorationIdentifier;
+        [calls removeAllObjects];
+        [again restoreStateWithCoder:reader(separate)];
+        check([again.appliedFrame isEqual:@"10 20 600 650 0 0 1440 900 "] && calls.count == 0,
+              [NSString stringWithFormat:@"restored, the Preview of a source takes its own frame, and leaves the rest to its source (%@)", calls]);
+    }
+    if (failures) return 1;
+    puts("PASS: the Preview of a source and the single window come back in their place, minimized if they were");
+} return 0; }
+'''
+names = {'CONSTANTS': 'const', 'WINENCODE': 'encode', 'WINRESTORE': 'restore', 'WINURL': 'url', 'WINWAIT': 'wait', 'WINCLASS': 'class',
+         'KEPTSTATEMENTS': 'kept', 'DOCRESTORE': 'doc', 'DOCPREVIEW': 'preview', 'DOCMOVE': 'move'}
+for placeholder, key in names.items():
+    program = program.replace(placeholder, parts[key])
+verify_embedded(program, fragments if not args.mutation else [])
+with tempfile.TemporaryDirectory(prefix='texshop-window-order-restore-') as directory:
+    temp = Path(directory)
+    (temp / 'test.m').write_text(program, encoding='latin1')
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'),
+                    str(temp / 'test.m'), '-o', str(temp / 'test')], check=True)
+    home = temp / 'home'
+    (home / 'Library' / 'Preferences').mkdir(parents=True)
+    environment = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temp))
+    result = subprocess.run([str(temp / 'test'), str(temp)], timeout=90, env=environment, capture_output=True, text=True)
+    output = (result.stdout + result.stderr).strip()
+    if args.mutation:
+        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
+        print('PASS: detected mutation ' + args.mutation + ': ' + [l for l in output.splitlines() if l.startswith('FAIL')][0])
+    else:
+        print(output)
+        result.check_returncode()

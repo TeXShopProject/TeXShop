@@ -848,6 +848,40 @@ withDarkColors = NO;
     }
 }
 
+// macOS keeps the windows of a document that belong to its window controllers, and on the next launch
+// asks the document for each by its identifier. The single window of the source and the Preview is one
+// of them: it comes back as the window macOS restores, in its place among the windows and minimized if
+// it was, while the source window stays hidden (#71). Otherwise the source window would take its place.
+- (void)restoreDocumentWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state
+                          completionHandler:(void (^)(NSWindow *, NSError *))completionHandler
+{
+    if (! [identifier isEqualToString: TSFullSplitWindowRestorationIdentifier]) {
+        [super restoreDocumentWindowWithIdentifier: identifier state: state completionHandler: completionHandler];
+        return;
+    }
+    if (self.windowControllers.count == 0)
+        [self makeWindowControllers];
+    NSWindow *sourceWindow = [self.standardController window];
+    [self restoreUseOfFullSplitWindow: YES];
+    completionHandler(useFullSplitWindow ? fullSplitWindow : sourceWindow, nil);
+}
+
+// The Preview of a source in a window of its own, which macOS restores in its place among the windows
+// (#71); nil when the document shows no Preview of its own.
+- (NSWindow *)previewWindowForRestoration
+{
+    if (self.windowControllers.count == 0)
+        [self makeWindowControllers];
+    [self.standardController window];
+    if (skipTextWindow || _externalEditor || ! PDFfromKit)
+        return nil;
+    // The Preview had a window of its own when TeXShop quit, whatever the setting for new documents.
+    [self restoreUseOfFullSplitWindow: NO];
+    if (useFullSplitWindow || ! [self.pdfKitWindow isVisible])
+        return nil;
+    return self.pdfKitWindow;
+}
+
 - (void)restoreUseOfFullSplitWindow:(BOOL)oneWindow
 {
     if (oneWindow == useFullSplitWindow || skipTextWindow || _externalEditor || ! PDFfromKit)
@@ -1504,6 +1538,13 @@ static void TSAddContextCopyOfSubmenu(NSMenu *contextMenu, SEL action)
         self.pdfKitWindow.restorable = YES;
         self.pdfKitWindow.restorationClass = [TSPreviewWindow class];
         self.pdfKitWindow.identifier = TSPreviewWindowRestorationIdentifier;
+    } else if (! _externalEditor) {
+        // The Preview of a source is kept as well, and so is the single window of the source and the
+        // Preview: macOS brings each back in its place among the windows, minimized if it was (#71).
+        self.pdfKitWindow.restorable = YES;
+        self.pdfKitWindow.restorationClass = [TSPreviewWindow class];
+        self.pdfKitWindow.identifier = TSPreviewWindowOfSourceRestorationIdentifier;
+        fullSplitWindow.identifier = TSFullSplitWindowRestorationIdentifier;
     }
 
 

@@ -1824,10 +1824,13 @@ if (! self.windowIsSplit)
 #pragma mark - The Preview on the next launch (#71)
 
 NSUserInterfaceItemIdentifier const TSPreviewWindowRestorationIdentifier = @"TSPreviewWindowOfPDF";
+NSUserInterfaceItemIdentifier const TSPreviewWindowOfSourceRestorationIdentifier = @"TSPreviewWindowOfSource";
+NSUserInterfaceItemIdentifier const TSFullSplitWindowRestorationIdentifier = @"TSFullSplitWindow";
 static NSString *const TSPreviewRestorationBookmarkKey = @"TSPreviewDocumentBookmark";
 static NSString *const TSPreviewRestorationURLKey = @"TSPreviewDocumentURL";
 static NSString *const TSPreviewRestorationFrameKey = @"TSPreviewWindowFrame";
 static NSString *const TSPreviewRestorationDrawerKey = @"TSPreviewDrawerOpen";
+static NSString *const TSPreviewRestorationInOneWindowKey = @"TSPreviewOfSourceInOneWindow";
 
 // A choice of the Two-Page Arrangement menu: -1 when the document's own is used.
 static NSInteger TSPreviewOverrideCode(NSNumber *value)
@@ -1977,6 +1980,12 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
         [coder encodeObject:bookmark forKey:TSPreviewRestorationBookmarkKey];
     [coder encodeObject:url forKey:TSPreviewRestorationURLKey];
     [coder encodeObject:[self stringWithSavedFrame] forKey:TSPreviewRestorationFrameKey];
+    // The Preview of a source: the rest is kept with the source. Shown while the source and the Preview
+    // shared one window, it is not brought back next to that window.
+    if (![self.identifier isEqualToString:TSPreviewWindowRestorationIdentifier]) {
+        [coder encodeBool:self.myDocument.useFullSplitWindow forKey:TSPreviewRestorationInOneWindowKey];
+        return;
+    }
     // Whether the outline drawer was out (a source keeps this in its own state).
     NSInteger drawerState = [[(MyPDFKitView *)self.myPDFKitView drawer] state];
     [coder encodeBool:(drawerState == NSDrawerOpenState || drawerState == NSDrawerOpeningState)
@@ -1989,10 +1998,13 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     [super restoreStateWithCoder:coder];
     if (self.restorationClass != [TSPreviewWindow class])
         return;
-    // The window was placed by the settings for Preview windows when the PDF was opened.
+    // The window was placed by the settings for Preview windows when the PDF was opened; the frame
+    // macOS gives back for the window of a source is taller by the height of its toolbar each time.
     NSString *frame = [coder decodeObjectOfClass:[NSString class] forKey:TSPreviewRestorationFrameKey];
     if (frame.length)
         [self setFrameFromString:frame];
+    if (![self.identifier isEqualToString:TSPreviewWindowRestorationIdentifier])
+        return;
     if ([coder containsValueForKey:TSPreviewRestorationDrawerKey]) {
         NSDrawer *drawer = [(MyPDFKitView *)self.myPDFKitView drawer];
         if ([coder decodeBoolForKey:TSPreviewRestorationDrawerKey])
@@ -2003,20 +2015,52 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     [self restorePreviewStateWithCoder:coder];
 }
 
-+ (void)restoreWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state
-                  completionHandler:(void (^)(NSWindow *, NSError *))completionHandler
+// The URL of the file the window showed, found also after it was moved or renamed.
+static NSURL *TSPreviewRestorationURL(NSCoder *state)
 {
     NSURL *url = nil;
     NSData *bookmark = [state decodeObjectOfClass:[NSData class] forKey:TSPreviewRestorationBookmarkKey];
     if (bookmark) {
         BOOL stale = NO;
-        // The bookmark finds the file also after it was moved or renamed.
         url = [NSURL URLByResolvingBookmarkData:bookmark options:NSURLBookmarkResolutionWithoutUI
                                   relativeToURL:nil bookmarkDataIsStale:&stale error:NULL];
     }
     if (!url)
         url = [state decodeObjectOfClass:[NSURL class] forKey:TSPreviewRestorationURLKey];
-    if (![identifier isEqualToString:TSPreviewWindowRestorationIdentifier] || !url.isFileURL) {
+    return url.isFileURL ? url : nil;
+}
+
+// The Preview of a source waits for its source, which macOS opens again with the source window: opened
+// here first, the source could miss what macOS keeps of it. When the source does not come, nor does
+// its Preview, after five seconds.
+static void TSRestorePreviewOfSource(NSURL *url, NSInteger triesLeft, void (^completionHandler)(NSWindow *, NSError *))
+{
+    NSDocument *document = [[NSDocumentController sharedDocumentController] documentForURL:url];
+    if ([document isKindOfClass:[TSDocument class]]) {
+        completionHandler([(TSDocument *)document previewWindowForRestoration], nil);
+        return;
+    }
+    if (triesLeft <= 0) {
+        completionHandler(nil, nil);
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        TSRestorePreviewOfSource(url, triesLeft - 1, completionHandler);
+    });
+}
+
++ (void)restoreWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state
+                  completionHandler:(void (^)(NSWindow *, NSError *))completionHandler
+{
+    NSURL *url = TSPreviewRestorationURL(state);
+    if ([identifier isEqualToString:TSPreviewWindowOfSourceRestorationIdentifier]) {
+        if (url && ![state decodeBoolForKey:TSPreviewRestorationInOneWindowKey])
+            TSRestorePreviewOfSource(url, 100, completionHandler);
+        else
+            completionHandler(nil, nil);
+        return;
+    }
+    if (![identifier isEqualToString:TSPreviewWindowRestorationIdentifier] || !url) {
         completionHandler(nil, nil);
         return;
     }
