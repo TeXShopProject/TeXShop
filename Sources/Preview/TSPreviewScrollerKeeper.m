@@ -477,6 +477,21 @@ static void TSPreviewMatchClipTopInset(NSScrollView *scroll, BOOL underToolbar)
     }
 }
 
+// AppKit puts the scrollers below the scroll view's top inset taken as screen points. Above
+// unit scale that inset is the band divided by the magnification, and the vertical scroller
+// ran up into the toolbar band (#85). The scrollers are moved down by the rest of the band.
+static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
+{
+    NSEdgeInsets insets = scroll.scrollerInsets;
+    CGFloat wanted = fmax(0, band - scroll.contentInsets.top);
+    if (wanted < 0.25)
+        wanted = 0;
+    if (fabs(insets.top - wanted) >= 0.25) {
+        insets.top = wanted;
+        scroll.scrollerInsets = insets;
+    }
+}
+
 // The part of the toolbar band that lies over this scroll view, in screen points.
 - (CGFloat)bandOverScroll:(NSScrollView *)scroll
 {
@@ -523,6 +538,7 @@ static void TSPreviewMatchClipTopInset(NSScrollView *scroll, BOOL underToolbar)
         }
     }
     TSPreviewMatchClipTopInset(scroll, underToolbar);
+    TSPreviewPlaceScrollers(scroll, underToolbar ? band : 0);
     [self placeBandGroundInScroll:scroll band:underToolbar ? band : 0];
     TSPreviewToolbarShield *shield = objc_getAssociatedObject(scroll, TSPreviewToolbarShieldKey);
     if (!underToolbar || band < 1) {

@@ -20,6 +20,7 @@ The test checks:
   behind it. The clip view has the same top inset there, and AppKit's own stop
   (the one a scroll with two fingers uses) lets the top of the document reach the
   band (#80); below unit scale the clip view has AppKit's inset again. The
+  vertical scroller starts at the band at every scale (#85). The
   stand-in preview is a PDFView, so the test installs
   TSPreviewScrollerKeeper itself; the production preview installs it when
   the document is set and when the view moves to a window;
@@ -108,6 +109,14 @@ MUTATIONS = {
     'clip-inset-stale-below-unit-scale': ('TSPreviewScrollerKeeper.m',
         '        clip.contentInsets = wanted;\n        clip.automaticallyAdjustsContentInsets = YES;\n',
         '        clip.automaticallyAdjustsContentInsets = YES;\n'),
+    # Above unit scale the vertical scroller runs up into the toolbar band (#85).
+    'scroller-into-band': ('TSPreviewScrollerKeeper.m',
+        '    TSPreviewPlaceScrollers(scroll, underToolbar ? band : 0);\n',
+        ''),
+    # The scrollers keep the room above them after going back to unit scale (#85).
+    'scroller-inset-kept': ('TSPreviewScrollerKeeper.m',
+        '    if (fabs(insets.top - wanted) >= 0.25) {\n',
+        '    if (wanted > 0 && fabs(insets.top - wanted) >= 0.25) {\n'),
     # Back comes back lower by the top inset (#78).
     'history-place-lower': ('TSPreviewScrollerKeeper.m',
         '    TSMoveTextUp(scroll, inset);\n}',
@@ -412,6 +421,13 @@ int main(int argc, char **argv) { @autoreleasepool {
               && NSMaxY(pageRect) > NSMaxY(pw.contentLayoutRect) - 20,
               [NSString stringWithFormat:@"the first page starts at the toolbar (%.1f, %.1f, band %.1f)%@",
                NSMaxY(pageRect), NSMaxY(pw.contentLayoutRect), previewBand, nibName]);
+        {
+            NSScroller *scroller = pv.documentView.enclosingScrollView.verticalScroller;
+            NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
+            Check(scroller && fabs(NSMaxY(bar) - NSMaxY(pw.contentLayoutRect)) < 1.5,
+                  [NSString stringWithFormat:@"the vertical scroller starts below the toolbar (%.1f, %.1f)%@",
+                   NSMaxY(bar), NSMaxY(pw.contentLayoutRect), nibName]);
+        }
         if (pictures) {
             for (NSString *look in @[@"light", @"dark"]) {
                 NSAppearance *a = [NSAppearance appearanceNamed:[look isEqual:@"dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
@@ -458,6 +474,16 @@ int main(int argc, char **argv) { @autoreleasepool {
                       [NSString stringWithFormat:@"at twice the scale AppKit's own stop puts the top of the document at the band (%.1f, %.1f)%@",
                        top * magnification, previewBand, nibName]);
             }
+        }
+        // #85: AppKit puts the vertical scroller below the scroll view's top inset taken as
+        // screen points. Above unit scale that inset is the band divided by the magnification,
+        // and the scroller ran up into the toolbar band. It starts at the band.
+        {
+            NSScroller *scroller = previewScroll.verticalScroller;
+            NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
+            Check(scroller && !scroller.hidden && fabs(NSMaxY(bar) - NSMaxY(pw.contentLayoutRect)) < 1.5,
+                  [NSString stringWithFormat:@"at twice the scale the vertical scroller starts below the toolbar (%.1f, %.1f)%@",
+                   NSMaxY(bar), NSMaxY(pw.contentLayoutRect), nibName]);
         }
         // #78: above unit scale PDFKit puts a link target at the top inset taken as screen
         // points, which is the band divided by the magnification: under the toolbar. The
@@ -567,6 +593,13 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(fabs(previewScroll.contentView.contentInsets.top - previewScroll.contentInsets.top / previewScroll.magnification) < 0.5,
               [NSString stringWithFormat:@"from twice the scale to 0.8 the clip view has AppKit's top inset again (%.1f, %.1f)%@",
                previewScroll.contentView.contentInsets.top, previewScroll.contentInsets.top / previewScroll.magnification, nibName]);
+        {
+            NSScroller *scroller = previewScroll.verticalScroller;
+            NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
+            Check(scroller && !scroller.hidden && fabs(NSMaxY(bar) - NSMaxY(pw.contentLayoutRect)) < 1.5,
+                  [NSString stringWithFormat:@"from twice the scale to 0.8 the vertical scroller starts below the toolbar (%.1f, %.1f)%@",
+                   NSMaxY(bar), NSMaxY(pw.contentLayoutRect), nibName]);
+        }
         [pv setScaleFactor:1];
         TSPreviewViewDidLayout(pv);
 
