@@ -9,7 +9,8 @@ them taller by its height, and the taller frame was saved again: each document o
 taller, the hidden windows grew on each launch, and each "use the current position" of Settings made the
 fixed position taller. TeXShop now notes which saved frames were saved with the toolbar in them, and a
 window keeps only such a frame; any other frame, and the size of the nib, grow with the toolbar once, as
-before, and are then saved with it.
+before, and are then saved with it. A frame saved before macOS 26 thus shows the window as high as it was;
+one saved on macOS 26 by a TeXShop that did not note it (a 6.00 beta) cannot be told from it and grows once.
 
 The production code runs unchanged on real windows with real toolbars, never shown (ordering is disabled),
 with AppKit saving their frames in the defaults of a private home: TSWindowTookFrameWithToolbar and
@@ -172,6 +173,21 @@ static NSArray *threeTimes(NSString *name, NSString *fixedKey, BOOL direct, BOOL
     return heights;
 }
 static NSString *list(NSArray *a) { return [a componentsJoinedByString:@", "]; }
+// The frame a window shown `height` high saves, with its content under the toolbar or below it.
+static NSString *shownAndSaved(CGFloat height, BOOL underToolbar) {
+    NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(80, 90, 600, 400)
+        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:YES];
+    w.releasedWhenClosed = NO;
+    w.toolbarStyle = NSWindowToolbarStyleExpanded;
+    NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"Test-Shown"];
+    toolbar.delegate = delegate;
+    [w setToolbar:toolbar];
+    if (underToolbar) TSDocumentWindowPrepare(w);
+    [w setFrame:NSMakeRect(80, 90, 600, height) display:NO];
+    NSString *frame = [w stringWithSavedFrame];
+    [w close];
+    return frame;
+}
 static void mark(NSString *key, BOOL withToolbar) {
     NSMutableArray *keys = [[SUD arrayForKey:@"TSSavedFramesWithToolbar"] ?: @[] mutableCopy];
     [keys removeObject:key]; if (withToolbar) [keys addObject:key];
@@ -194,10 +210,22 @@ int main(void) { @autoreleasepool {
     NSArray *kept = threeTimes(@"Saved", nil, NO, NO);
     check([kept isEqual:@[@700, @700, @700]] && heightOf([SUD stringForKey:autosaveKey(@"Saved")]) == 700,
           [NSString stringWithFormat:@"a frame saved with the toolbar in it: 700 each time, and 700 stays saved (%@; %@)", list(kept), [SUD stringForKey:autosaveKey(@"Saved")]]);
-    [SUD setObject:frame700 forKey:autosaveKey(@"Earlier")]; mark(autosaveKey(@"Earlier"), NO);
+    // A frame saved before macOS 26 (TeXShop 5 included), from a window shown 700 high whose content starts
+    // below the toolbar: the window is shown 700 high again, and keeps that height.
+    NSString *earlierFrame = shownAndSaved(700, NO);
+    check(heightOf(earlierFrame) < 700, [NSString stringWithFormat:@"fixture: saved with the content below the toolbar, the frame is lower than the window was shown (%@)", earlierFrame]);
+    [SUD setObject:earlierFrame forKey:autosaveKey(@"Earlier")]; mark(autosaveKey(@"Earlier"), NO);
     NSArray *earlier = threeTimes(@"Earlier", nil, NO, NO);
-    check([earlier[0] doubleValue] > 700 && [earlier[1] isEqual:earlier[0]] && [earlier[2] isEqual:earlier[0]],
-          [NSString stringWithFormat:@"a frame saved before macOS 26: the window grows with its toolbar once, as it was shown then, and keeps that height (%@)", list(earlier)]);
+    check([earlier isEqual:@[@700, @700, @700]],
+          [NSString stringWithFormat:@"a frame saved before macOS 26: the window is shown as high as it was then, each time (%@)", list(earlier)]);
+    // A frame saved on macOS 26 by a TeXShop without the notes (a 6.00 beta): it cannot be told from the one
+    // above, and grows once, as each opening did with that TeXShop, and then keeps its height.
+    NSString *betaFrame = shownAndSaved(700, YES);
+    check(heightOf(betaFrame) == 700, [NSString stringWithFormat:@"fixture: saved with the content under the toolbar, the frame is as high as the window was shown (%@)", betaFrame]);
+    [SUD setObject:betaFrame forKey:autosaveKey(@"Beta")]; mark(autosaveKey(@"Beta"), NO);
+    NSArray *beta = threeTimes(@"Beta", nil, NO, NO);
+    check([beta[0] doubleValue] > 700 && [beta[1] isEqual:beta[0]] && [beta[2] isEqual:beta[0]],
+          [NSString stringWithFormat:@"a frame saved on macOS 26 without a note: it grows once and then keeps its height (%@)", list(beta)]);
     NSWindow *bare = [[NSWindow alloc] initWithContentRect:NSMakeRect(80, 90, 600, 400) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:YES];
     CGFloat nib = NSHeight(bare.frame);
     NSArray *first = threeTimes(@"First", nil, NO, NO);
@@ -208,10 +236,10 @@ int main(void) { @autoreleasepool {
     [SUD setObject:frame700 forKey:@"FixedNew"]; mark(@"FixedNew", YES);
     NSArray *fixedNew = threeTimes(@"FixedNewWindow", @"FixedNew", NO, YES);
     check([fixedNew isEqual:@[@700, @700, @700]], [NSString stringWithFormat:@"a fixed position saved with the toolbar in it, saved again each time: 700 each time (%@)", list(fixedNew)]);
-    [SUD setObject:frame700 forKey:@"FixedOld"]; mark(@"FixedOld", NO);
+    [SUD setObject:earlierFrame forKey:@"FixedOld"]; mark(@"FixedOld", NO);
     NSArray *fixedOld = threeTimes(@"FixedOldWindow", @"FixedOld", NO, YES);
-    check([fixedOld[0] doubleValue] > 700 && [fixedOld[1] isEqual:fixedOld[0]] && [fixedOld[2] isEqual:fixedOld[0]],
-          [NSString stringWithFormat:@"a fixed position saved before macOS 26, saved again each time: it grows once and then keeps its height (%@)", list(fixedOld)]);
+    check([fixedOld isEqual:@[@700, @700, @700]],
+          [NSString stringWithFormat:@"a fixed position saved before macOS 26, saved again each time: as high as the window was then, each time (%@)", list(fixedOld)]);
 
     // Before macOS 26: the content starts below the toolbar, and a frame saved with the toolbar in it
     // (on a later system) is not kept; the window grows with its toolbar as before and is saved without it.
