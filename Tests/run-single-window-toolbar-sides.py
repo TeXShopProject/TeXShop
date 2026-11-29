@@ -63,7 +63,7 @@ removal = separate.find('[self.pdfKitWindow.pdfKitSplitView removeFromSuperview]
 if release < 0 or not release < removal:
     fail('the Preview split view leaves its placement in the single window before it goes back to its own window')
 setup = production_method(toolbar, '- (void) setupToolbar')
-if not setup.index('[[self fullSplitWindow] setToolbar: [self makeToolbar: kFullWindowToolbarIdentifier]];') \
+if not setup.index('TSSetToolbarKeepingFrame((NSWindow *)[self fullSplitWindow], [self makeToolbar: kFullWindowToolbarIdentifier]);') \
         < setup.index('[self keepSidesInFullSplitToolbar];'):
     fail('setupToolbar gives a saved toolbar of the single window the item once the toolbar is attached')
 if 'skSidesTID' in production_method(toolbar, '- (NSArray *) toolbarAllowedItemIdentifiers:'):
