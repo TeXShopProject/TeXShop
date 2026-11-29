@@ -65,7 +65,7 @@
 
 \LaTeX\ markup is rather wordy which is nice because it describes what it's supposed to do but a bit painful to write. Command Completion allows you to insert complete environments and commands with a few keystrokes and the press of a ``trigger'' key (this is \cmd{Esc} by default but can be changed to \cmd{Tab} in \mnu{TeXShop}\To\mnu{Settings}\To\mnu{Keyboard}).
 
-Commands that have arguments usually have a Mark (\texttt{•}) inserted for each argument. You move to the next argument by using the \mnu{Edit}\To\mnu{Marks}\To\mnu{Next Mark} command (\cmd{Ctl-Cmd-F} [or \cmd{Opt-trigger}]). This also selects the Mark so typing automatically removes the Mark and substitutes the typed information. The final section contains lists of commands and abbreviations supplied with \TS\ out of the box. Complete documentation is found in the \path{~/Library/TeXShop/CommandCompletion/} folder for much more information. You can Open \path{~/Library/TeXShop} with the command in the \mnu{TeXShop} menu.
+Commands that have arguments usually have a Mark (\texttt{•}) inserted for each argument. You move to the next argument by using the \mnu{Edit}\To\mnu{Marks}\To\mnu{Next Mark} command (\cmd{Ctl-Cmd-F} [or \cmd{Opt-trigger}]). This also selects the Mark so typing automatically removes the Mark and substitutes the typed information. The final section contains lists of commands and abbreviations supplied with \TS\ out of the box. %Complete documentation is found in the \path{~/Library/TeXShop/CommandCompletion/} folder for much more information. You can Open \path{~/Library/TeXShop} with the command in the \mnu{TeXShop} menu.
 
 \section*{Usage}
 
@@ -149,7 +149,7 @@ sec
 \end{verbatim}
 at the start of a line and the trigger key to produce the same completed command.
 
-Similarly, writing \verb|tt| and the trigger will give \verb|\texttt{|\selmark\verb|}| since it is preceded by a space character. However \verb|`tt| will \emph{not} work since the \verb|tt| \emph{isn't} preceded by a `white space character'; in that case you will have to use \verb|`\tt|. The simplest way to make that easier is to create a macro that does nothing by insert a `\verb|\|' (without the quotes) and assign it to a simple \mnu{Cmd} based keystroke.
+Similarly, writing \verb|tt| and the trigger will give \verb|\texttt{|\selmark\verb|}| since it is preceded by a space character. However \verb|`tt| will \emph{not} work since the \verb|tt| \emph{isn't} preceded by a `white space character'; in that case you will have to use \verb|`\tt|. The simplest way to make that easier is to create a macro that does nothing but insert a `\verb|\|' (without the quotes) and assign it to a simple \mnu{Cmd} based keystroke.
 
 \section*{Hey, the examples didn't work!}
 
