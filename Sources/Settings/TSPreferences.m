@@ -22,6 +22,7 @@
  * Created by dirk on Thu Dec 07 2000.
  *
  */
+#import "TSSavedFrame.h"
 #import "TSShortcutPaneController.h"
 #import "TSFontSupport.h"
 #import "TSPreferences+Panes.h"
@@ -1177,6 +1178,7 @@ This method will be called when the matrix changes. Target 0 means 'all windows 
 
 	if (activeWindow != nil) {
 		[SUD setObject:[activeWindow stringWithSavedFrame] forKey:DocumentWindowFixedPosKey];
+		TSNoteSavedFrame(DocumentWindowFixedPosKey, activeWindow);
 
 		// just in case: the radio button must be checked as well.
 		/* koch: the code below is harmless but probably unnecessary since the button can only
@@ -1843,6 +1845,7 @@ A tag of 0 means don't save the window position, a tag of 1 to save the setting.
 
 	if (activeWindow != nil) {
 		[SUD setObject:[activeWindow stringWithSavedFrame] forKey:PdfWindowFixedPosKey];
+		TSNoteSavedFrame(PdfWindowFixedPosKey, activeWindow);
 
 		// just in case: the radio button must be checked as well.
 		[SUD setInteger:DocumentWindowPosFixed forKey:PdfWindowPosModeKey];

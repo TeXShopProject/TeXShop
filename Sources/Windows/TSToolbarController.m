@@ -44,6 +44,7 @@
 
 #import "TSWindowTheme.h"
 #import "TSDocumentWindowGlass.h"
+#import "TSSavedFrame.h"
 #import "UseMitsu.h"
 #import "globals.h"
 
@@ -724,6 +725,31 @@ else
         [view zoomToContentWidthOnly:index == 1];
 }
 
+// On macOS 26 and later the source window, the Preview and the single window show their content under
+// the toolbar, and a frame saved from them has the height of the toolbar in it: it is the frame the window
+// was shown with. A window takes its saved frame (or the fixed position of Settings) before it has its
+// toolbar; adding the toolbar would make it taller by the height of the toolbar, and the taller frame would
+// be saved again, so each document opened made the Preview taller and the hidden windows grew on each
+// launch (#71). A window that took such a frame keeps it, whichever way its own content runs (the old
+// Preview takes the fixed position of the Preview too). A frame saved from a window whose content starts
+// below the toolbar, as before macOS 26, and the size of the nib (no saved frame) grow with the toolbar, as
+// before.
+static BOOL TSWindowTookFrameWithToolbar(NSWindow *window)
+{
+    NSString *key = TSWindowSavedFrameKey(window);
+    return key != nil && [SUD objectForKey: key] != nil && TSSavedFrameHasToolbar(key);
+}
+
+static void TSSetToolbarKeepingFrame(NSWindow *window, NSToolbar *toolbar, BOOL keepFrame)
+{
+    if (window == nil)
+        return;
+    NSRect frame = window.frame;
+    [window setToolbar: toolbar];
+    if (keepFrame && ! NSEqualRects(window.frame, frame))
+        [window setFrame: frame display: NO];
+}
+
 - (void) setupToolbar
 {
     NSWindow *tempWindow;
@@ -737,7 +763,8 @@ else
             tempWindow = (NSWindow *)[self textWindow];
             tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
         }
-	[[self textWindow] setToolbar: [self makeToolbar: kSourceToolbarIdentifier]];
+	TSSetToolbarKeepingFrame((NSWindow *)[self textWindow], [self makeToolbar: kSourceToolbarIdentifier],
+        TSWindowTookFrameWithToolbar((NSWindow *)[self textWindow]));
 
 #ifdef MITSU_PDF
 	// WARNING: this must be called now, because calling it when the matrix is active but offscreen causes defective toolbar display
@@ -760,9 +787,12 @@ if (@available(macOS 11.0, *))
         tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
     }
     
-	[[self pdfWindow] setToolbar: [self makeToolbar: kPDFToolbarIdentifier]];
-	[self.pdfKitWindow setToolbar: [self makeToolbar: kPDFKitToolbarIdentifier]];
-    [[self fullSplitWindow] setToolbar: [self makeToolbar: kFullWindowToolbarIdentifier]];
+	TSSetToolbarKeepingFrame((NSWindow *)[self pdfWindow], [self makeToolbar: kPDFToolbarIdentifier],
+        TSWindowTookFrameWithToolbar((NSWindow *)[self pdfWindow]));
+	TSSetToolbarKeepingFrame(self.pdfKitWindow, [self makeToolbar: kPDFKitToolbarIdentifier],
+        TSWindowTookFrameWithToolbar(self.pdfKitWindow));
+    TSSetToolbarKeepingFrame((NSWindow *)[self fullSplitWindow], [self makeToolbar: kFullWindowToolbarIdentifier],
+        TSWindowTookFrameWithToolbar((NSWindow *)[self fullSplitWindow]));
     [self keepOnePreviewPagePairInToolbar: self.pdfKitWindow.toolbar];
     [self keepOnePreviewPagePairInToolbar: [[self fullSplitWindow] toolbar]];
     [self keepSidesInFullSplitToolbar];
@@ -798,6 +828,15 @@ if (@available(macOS 11.0, *))
    [[self htmlWindow] setToolbar: [self makeToolbar: kHtmlWindowToolbarIdentifier]];
     // The Preview window has its own entry. Today that entry prepares it like the others.
     TSDocumentWindowPrepareTrio((NSWindow *)[self textWindow], (NSWindow *)self.pdfKitWindow, (NSWindow *)[self fullSplitWindow]);
+    // From now on AppKit saves these windows as they are made: with their content under the toolbar on
+    // macOS 26 and later (#71).
+    for (NSWindow *window in @[(NSWindow *)[self textWindow] ?: NSNull.null, (NSWindow *)self.pdfKitWindow ?: NSNull.null,
+                               (NSWindow *)[self fullSplitWindow] ?: NSNull.null]) {
+        if (! [window isKindOfClass: NSWindow.class] || window.frameAutosaveName.length == 0)
+            continue;
+        [window saveFrameUsingName: window.frameAutosaveName];
+        TSNoteSavedFrame([@"NSWindow Frame " stringByAppendingString: window.frameAutosaveName], window);
+    }
 }
 
 // -----------------------------------------------------------------------------
