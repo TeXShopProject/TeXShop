@@ -4011,8 +4011,6 @@ if ( ! skipTextWindow)
           name:SourceColorChangedNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(themeTitleChanged:)
           name:TSThemeTitleChangedNotification object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(windowThemeAppDidBecomeActive:)
-          name:NSApplicationDidBecomeActiveNotification object:nil];
 	
 
 

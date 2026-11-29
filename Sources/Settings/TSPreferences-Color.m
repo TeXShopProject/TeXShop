@@ -69,9 +69,15 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
         [self fillThemeMenus];
         TSThemeFileStore *store = [self themeStore];
         NSString *editing = self.editingThemeTitle;
+        // The theme being edited is gone (another is edited), or its file is not what was last saved here (it was
+        // put back or changed outside): the wells show the file, and none of them stays active for the color panel.
         if (editing == nil || [store existingTitleForTitle:(NSString *_Nonnull)editing] == nil) {
             NSString *mode = [self settingsWindowIsDark] ? self.darkThemeTitle : self.lightThemeTitle;
             self.editingThemeTitle = (mode != nil ? [store existingTitleForTitle:(NSString *_Nonnull)mode] : nil) ?: [store titles].firstObject;
+            [self deactivatePreferenceColorWells];
+            [self loadEditingTheme];
+        } else if (![[store readTitle:(NSString *_Nonnull)editing] isEqual:self.lastSavedEditingColors]) {
+            [self deactivatePreferenceColorWells];
             [self loadEditingTheme];
         }
         [self.themeList reload];

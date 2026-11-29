@@ -28,6 +28,7 @@ mutations={
  'no-title-notice':('        [NSNotificationCenter.defaultCenter postNotificationName:TSThemeTitleChangedNotification object:self userInfo:info];\n',''),
  'notice-after-recolor':('    if (changedTitle != nil) {\n        NSMutableDictionary *info','    if (inUse) [self applyEffectsForPreferenceKeys:[NSSet setWithArray:@[DefaultLiteThemeKey, DefaultDarkThemeKey]]];\n    inUse = NO;\n    if (changedTitle != nil) {\n        NSMutableDictionary *info'),
  'outside-ignored':('        if (!(self->_prefsWindow.visible || self->_prefsWindow.miniaturized)) return;\n        [self fillThemeMenus];','        return;'),
+ 'outside-edit-ignored':('        } else if (![[store readTitle:(NSString *_Nonnull)editing] isEqual:self.lastSavedEditingColors]) {','        } else if (NO) {'),
  'restore-reload':('if ([self.editingThemeTitle isEqualToString:oldTitle]) [self loadEditingTheme];',';'),
 }
 # Mutations of the theme file store: the whole edited dictionary written over the file, and the file read outside the
@@ -157,13 +158,14 @@ static NSMutableArray *alertButtons;
 @property(copy) NSString *editingThemeTitle;
 @property ListStub *themeList;
 @property TSThemeFileStore *store;
-@property NSUInteger errors,fills;
+@property NSUInteger errors,fills,deactivations;
 @end
 @implementation Probe
 - (TSThemeFileStore *)themeStore{return self.store;}
 - (void)showPreferenceError:(NSString *)message{self.errors++;}
 - (void)FillInColorWells{self.fills++;}
 - (BOOL)settingsWindowIsDark{return NO;}
+- (void)deactivatePreferenceColorWells{self.deactivations++;}
 // The file test observes the coordinator boundary; SettingsOwnerEffects tests
 // the complete production preparation and notification dispatcher independently.
 - (void)applyEffectsForPreferenceKeys:(NSSet<NSString *> *)keys {
@@ -418,7 +420,13 @@ int main(int argc,char **argv){@autoreleasepool{
  check([p.editingThemeTitle isEqual:@"Gone"] && p.themeList.reloads==0,"with Settings closed, coming back to TeXShop does nothing there");
  p->_prefsWindow.visible=YES;
  [p themesMayHaveChangedOutside:nil];[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
- check([p->LiteStyle.titleOfSelectedItem isEqual:@"Original"] && [p.editingThemeTitle isEqual:@"Original"] && p.themeList.reloads==1,"with Settings open, the menus, the list and the theme being edited follow a theme deleted outside");
+ check([p->LiteStyle.titleOfSelectedItem isEqual:@"Original"] && [p.editingThemeTitle isEqual:@"Original"] && p.themeList.reloads==1 && p.deactivations==1,"with Settings open, the menus, the list and the theme being edited follow a theme deleted outside, and no well stays active");
+ // The theme being edited put back or changed outside: the wells show the file.
+ NSMutableDictionary *changedOutside=[[p.store readTitle:@"Original"] mutableCopy];changedOutside[@"EditorText"]=@[@0.25,@0.5,@0.75,@1];[p.store writeColors:changedOutside title:@"Original" error:NULL];
+ [p themesMayHaveChangedOutside:nil];[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+ check([p->EditingColors[@"EditorText"] isEqual:(@[@0.25,@0.5,@0.75,@1])] && [p.lastSavedEditingColors isEqual:[p.store readTitle:@"Original"]] && p.deactivations==2,"the theme being edited, changed outside, is read again");
+ [p themesMayHaveChangedOutside:nil];[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+ check(p.deactivations==2,"an unchanged theme being edited is left as it is");
  [NSNotificationCenter.defaultCenter removeObserver:token];
  puts("PASS: theme selection, save failure, last-success fallback, the theme list's file operations, and renamed or deleted themes in use");
 }return 0;}

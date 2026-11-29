@@ -33,9 +33,10 @@ MUTATIONS = {
     'rename-ignored': ('window', '    [self setWindowTheme: [new isKindOfClass: NSString.class] ? new : nil];\n', ''),
     'any-window': ('window', '    return window != nil && (window == textWindow || window == fullSplitWindow);\n', '    return YES;\n'),
     'reload-no-experiment': ('window', '    [self updateExperimentThemeColors];\n    return self.windowThemeColors;\n', '    return self.windowThemeColors;\n'),
-    'no-activation-reread': ('window', '    NSDictionary *colors = TSWindowThemeColors(self.windowThemeTitle);\n    if (colors == self.windowThemeColors', '    NSDictionary *colors = self.windowThemeColors;\n    if (colors == self.windowThemeColors'),
-    'no-bundled-restore': ('window', '    TSWindowThemeRestoreBundled(self.windowThemeTitle);\n', ''),
-    'deleted-keeps-defaults': ('window', '    [[TSColorSupport sharedInstance] initializeColors];\n', ''),
+    'no-activation-reread': ('window', '        if (!(colors == shown || [colors isEqual: shown]))\n            changed = YES;\n', ''),
+    'no-bundled-restore': ('window', '            TSWindowThemeRestoreBundled(title);\n', ''),
+    'defaults-not-checked': ('window', '    for (NSString *title in @[lite.length ? lite : @"LiteTheme", dark.length ? dark : @"DarkTheme"])\n        [used addObject: title];\n', ''),
+    'deleted-keeps-defaults': ('window', '    [[TSColorSupport sharedInstance] initializeColors];\n    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification', '    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification'),
     'fill-always': ('theme', '    if ([listed isEqualToArray:titles])\n        return;\n', ''),
     'fill-keeps-old': ('theme', '    for (NSInteger i = last - 1; i > first; i--)\n        [menu removeItemAtIndex:i];\n', ''),
     'no-menu-delegate': ('theme', '    standard.menu.delegate = TSWindowThemeMenuDelegate();\n', ''),
@@ -58,11 +59,19 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSWindowTheme.h"
 #define MOJAVEORHIGHER 1
+#define SUD [NSUserDefaults standardUserDefaults]
 NSString *ColorPath;
 NSDictionary *liteColors, *darkColors;
 NSString *SourceColorChangedNotification = @"SourceColorChangedNotification";
-// The themes of Settings, read as -[TSColorSupport initializeColors] reads them: a missing one gives way to TeXShop's own.
-static NSString *DefaultLite = @"LiteTheme", *DefaultDark = @"DarkTheme";
+NSString *DefaultLiteThemeKey = @"DefaultLiteTheme", *DefaultDarkThemeKey = @"DefaultDarkTheme";
+// The themes of Settings, read as -[TSColorSupport initializeColors] reads them: one that comes with TeXShop is put back,
+// a missing one of the user's own gives way to TeXShop's.
+#define DefaultLite [NSUserDefaults.standardUserDefaults stringForKey:DefaultLiteThemeKey]
+#define DefaultDark [NSUserDefaults.standardUserDefaults stringForKey:DefaultDarkThemeKey]
+static void SetDefaults(NSString *lite, NSString *dark) {
+    [NSUserDefaults.standardUserDefaults setObject:lite forKey:DefaultLiteThemeKey];
+    [NSUserDefaults.standardUserDefaults setObject:dark forKey:DefaultDarkThemeKey];
+}
 static NSInteger Initializations;
 @interface TSColorSupport : NSObject
 + (instancetype)sharedInstance;
@@ -72,8 +81,8 @@ static NSInteger Initializations;
 + (instancetype)sharedInstance { static id shared; if (!shared) shared = [self new]; return shared; }
 - (void)initializeColors {
     Initializations++;
-    if (!TSWindowThemeColors(DefaultLite)) DefaultLite = @"LiteTheme";
-    if (!TSWindowThemeColors(DefaultDark)) DefaultDark = @"DarkTheme";
+    if (!TSWindowThemeColors(DefaultLite) && !TSWindowThemeRestoreBundled(DefaultLite)) [NSUserDefaults.standardUserDefaults setObject:@"LiteTheme" forKey:DefaultLiteThemeKey];
+    if (!TSWindowThemeColors(DefaultDark) && !TSWindowThemeRestoreBundled(DefaultDark)) [NSUserDefaults.standardUserDefaults setObject:@"DarkTheme" forKey:DefaultDarkThemeKey];
     liteColors = TSWindowThemeColors(DefaultLite); darkColors = TSWindowThemeColors(DefaultDark);
 }
 @end
@@ -114,7 +123,6 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 - (NSDictionary *)themeColorsForDark:(BOOL)dark;
 - (void)updateExperimentThemeColors;
 - (NSDictionary *)reloadWindowTheme;
-- (void)windowThemeAppDidBecomeActive:(NSNotification *)n;
 @end
 @implementation Document
 - (void)changeColorsUsingDictionary:(NSDictionary *)d { self.applied = d; self.applications++; }
@@ -195,49 +203,71 @@ int main(int argc, char **argv) { @autoreleasepool {
     [doc themeTitleChanged:[NSNotification notificationWithName:TSThemeTitleChangedNotification object:nil userInfo:@{TSThemeOldTitleKey: @"Night"}]];
     Check(doc.windowThemeTitle == nil && doc.applied == liteColors, @"a deleted theme gives way to Settings");
 
-    // Back in TeXShop after the theme file was changed or deleted outside it (the Finder). The document hears the
-    // recoloring of all documents, as it does in TeXShop.
-    [NSNotificationCenter.defaultCenter addObserver:doc selector:@selector(changeColorsFromNotification:) name:SourceColorChangedNotification object:nil];
+    // Back in TeXShop after theme files were changed or deleted outside it (the Finder): one pass for all documents. The
+    // documents hear the recoloring of all documents, as they do in TeXShop.
+    SetDefaults(@"LiteTheme", @"DarkTheme");
+    Document *other = [Document new];
+    other->textView1 = [[NSTextView alloc] initWithFrame:NSZeroRect];
+    other->scrapTextView = [Experiment new]; other->scrapPDFKitView = [Experiment new];
+    NSArray *documents = @[other, doc];
+    for (Document *d in documents)
+        [NSNotificationCenter.defaultCenter addObserver:d selector:@selector(changeColorsFromNotification:) name:SourceColorChangedNotification object:nil];
     Write(dir, @"Outside", Theme(@"Outside"));
     [doc chooseWindowTheme:Item(@"Outside")];
     Write(dir, @"Outside", @{@"Title": @"Outside2"});
-    [doc windowThemeAppDidBecomeActive:nil];
+    TSWindowThemesAfterActivation(documents);
     Check([doc.applied[@"Title"] isEqual:@"Outside2"], @"a theme changed outside TeXShop is read again when TeXShop is active again");
-    NSInteger applied = doc.applications;
-    [doc windowThemeAppDidBecomeActive:nil];
-    Check(doc.applications == applied, @"an unchanged theme is not applied again");
+    NSInteger applied = doc.applications, initialized = Initializations;
+    TSWindowThemesAfterActivation(documents);
+    Check(doc.applications == applied && Initializations == initialized, @"nothing is done again while nothing changed");
     [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Outside.plist"] error:NULL];
-    [doc windowThemeAppDidBecomeActive:nil];
+    TSWindowThemesAfterActivation(documents);
     Check(doc.windowThemeTitle == nil && [doc.applied[@"Title"] isEqual:@"LiteTheme"], @"a theme deleted outside TeXShop gives way to Settings when TeXShop is active again");
 
     // Deleted outside while it is also a theme of Settings: Settings' themes are read again, not kept from the file.
     Write(dir, @"Mine", Theme(@"Mine"));
-    DefaultLite = @"Mine"; DefaultDark = @"Mine";
+    SetDefaults(@"Mine", @"Mine");
     liteColors = TSWindowThemeColors(@"Mine"); darkColors = liteColors;
     [doc chooseWindowTheme:Item(@"Mine")];
     [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Mine.plist"] error:NULL];
-    NSInteger initialized = Initializations;
-    [doc windowThemeAppDidBecomeActive:nil];
+    initialized = Initializations;
+    TSWindowThemesAfterActivation(documents);
     Check(Initializations == initialized + 1 && [liteColors[@"Title"] isEqual:@"LiteTheme"] && [darkColors[@"Title"] isEqual:@"DarkTheme"],
           @"a deleted theme that Settings also used gives way to TeXShop's own themes there");
     Check(doc.windowThemeTitle == nil && [doc.applied[@"Title"] isEqual:@"LiteTheme"], @"the document is recolored with them, not with the deleted theme");
 
     // A theme that comes with TeXShop, deleted outside: put back from TeXShop's copy and kept, whether or not it is also
-    // a theme of Settings.
+    // a theme of Settings, and whatever the order of the documents and their other themes.
     for (int asDefault = 0; asDefault < 2; asDefault++) {
-        Write(dir, @"Bundled", Theme(@"Bundled (changed)"));
-        DefaultDark = asDefault ? @"Bundled" : @"DarkTheme"; darkColors = TSWindowThemeColors(DefaultDark);
+        Write(dir, @"Bundled", Theme(@"Bundled (changed)")); Write(dir, @"Gone", Theme(@"Gone"));
+        SetDefaults(@"LiteTheme", asDefault ? @"Bundled" : @"DarkTheme"); darkColors = TSWindowThemeColors(DefaultDark);
+        [other chooseWindowTheme:Item(@"Gone")];
         [doc chooseWindowTheme:Item(@"Bundled")];
+        [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Gone.plist"] error:NULL];
         [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Bundled.plist"] error:NULL];
-        [doc windowThemeAppDidBecomeActive:nil];
+        TSWindowThemesAfterActivation(documents);
+        NSString *how = asDefault ? @"also a theme of Settings" : @"not one of Settings";
         Check([doc.windowThemeTitle isEqual:@"Bundled"] && [doc.applied[@"Title"] isEqual:@"Bundled (TeXShop)"]
               && [NSFileManager.defaultManager fileExistsAtPath:[dir stringByAppendingPathComponent:@"Bundled.plist"]],
-              [NSString stringWithFormat:@"a theme that comes with TeXShop is put back and kept (%@)", asDefault ? @"also a theme of Settings" : @"not one of Settings"]);
+              [NSString stringWithFormat:@"a theme that comes with TeXShop is put back and kept (%@), after another document's theme that is gone", how]);
+        Check(other.windowThemeTitle == nil, [NSString stringWithFormat:@"the other document gives up its theme that is gone (%@)", how]);
+        Check([DefaultDark isEqual:asDefault ? @"Bundled" : @"DarkTheme"] && [darkColors[@"Title"] isEqual:asDefault ? @"Bundled (TeXShop)" : @"DarkTheme"],
+              [NSString stringWithFormat:@"the theme of Settings is the one put back (%@)", how]);
     }
     [doc useDefaultTheme:nil];
+
+    // A theme of Settings that comes with TeXShop, deleted outside while no document has it as its own: put back too.
+    Write(dir, @"Bundled", Theme(@"Bundled (changed)"));
+    SetDefaults(@"LiteTheme", @"Bundled"); darkColors = TSWindowThemeColors(@"Bundled");
     [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Bundled.plist"] error:NULL];
-    DefaultDark = @"DarkTheme";
-    [NSNotificationCenter.defaultCenter removeObserver:doc name:SourceColorChangedNotification object:nil];
+    TSWindowThemesAfterActivation(documents);
+    Check([DefaultDark isEqual:@"Bundled"] && [darkColors[@"Title"] isEqual:@"Bundled (TeXShop)"]
+          && [NSFileManager.defaultManager fileExistsAtPath:[dir stringByAppendingPathComponent:@"Bundled.plist"]],
+          @"a theme of Settings that comes with TeXShop is put back when no document has it as its own");
+    [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Bundled.plist"] error:NULL];
+    SetDefaults(@"LiteTheme", @"DarkTheme");
+    for (Document *d in documents)
+        [NSNotificationCenter.defaultCenter removeObserver:d name:SourceColorChangedNotification object:nil];
     liteColors = @{@"Title": @"LiteTheme"}; darkColors = @{@"Title": @"DarkTheme"};
 
     // The menu items.

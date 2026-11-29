@@ -1149,7 +1149,6 @@ enum RootCommand
 // or Dark Mode.
 - (NSDictionary *) themeColorsForDark: (BOOL)dark;
 - (NSDictionary *) reloadWindowTheme;
-- (void) windowThemeAppDidBecomeActive: (NSNotification *)notification;
 - (IBAction) useDefaultTheme: (id)sender;
 - (IBAction) chooseWindowTheme: (id)sender;
 - (BOOL) validateWindowThemeItem: (NSMenuItem *)item;

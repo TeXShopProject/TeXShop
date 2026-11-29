@@ -79,27 +79,6 @@
 }
 
 
-// Coming back to TeXShop: the theme file may have been changed or deleted meanwhile, as in the Finder.
-- (void) windowThemeAppDidBecomeActive: (NSNotification *)notification
-{
-    if (self.windowThemeTitle == nil)
-        return;
-    NSDictionary *colors = TSWindowThemeColors(self.windowThemeTitle);
-    if (colors == self.windowThemeColors || [colors isEqual: self.windowThemeColors])
-        return;
-    if (colors != nil) {
-        [self setWindowTheme: self.windowThemeTitle];
-        return;
-    }
-    // Gone. A theme that comes with TeXShop is put back from TeXShop's copy and kept, as TeXShop always puts back the
-    // themes it comes with. It may also have been a theme of Settings, whose colors are still those read from the file:
-    // the themes of Settings are read again (a missing one of the user's own gives way to TeXShop's, as when Settings
-    // opens), and every document is recolored; this one gives up a theme that is still gone as it reads it again.
-    TSWindowThemeRestoreBundled(self.windowThemeTitle);
-    [[TSColorSupport sharedInstance] initializeColors];
-    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification object: nil userInfo: nil];
-}
-
 // Reads the document's own theme again (Settings may have changed its colors) and gives Experiment its colors, which
 // hears the same notification maybe before this document. A theme that has gone gives way to the themes of Settings.
 // The colors of the document's own theme, or nil.
@@ -112,6 +91,39 @@
         self.windowThemeTitle = nil;
     [self updateExperimentThemeColors];
     return self.windowThemeColors;
+}
+
+// Coming back to TeXShop: theme files may have been changed or deleted meanwhile, as in the Finder. One pass for all
+// documents, so that none depends on the order of the others. A missing theme that comes with TeXShop and is in use (as a
+// document's own theme or as a theme of Settings) is put back from TeXShop's copy, as TeXShop always puts back the themes
+// it comes with. When anything is different, the themes of Settings are read again (a missing one of the user's own gives
+// way to TeXShop's, as when Settings opens) and every document is recolored: each reads its own theme again, and gives up
+// one that is still gone.
+void TSWindowThemesAfterActivation(NSArray *documents)
+{
+    BOOL changed = NO;
+    NSMutableOrderedSet<NSString *> *used = [NSMutableOrderedSet orderedSet];
+    for (id document in documents) {
+        if (![document respondsToSelector: @selector(windowThemeTitle)] || [document windowThemeTitle] == nil)
+            continue;
+        NSString *title = [document windowThemeTitle];
+        [used addObject: title];
+        NSDictionary *colors = TSWindowThemeColors(title), *shown = [document windowThemeColors];
+        if (!(colors == shown || [colors isEqual: shown]))
+            changed = YES;
+    }
+    NSString *lite = [SUD stringForKey: DefaultLiteThemeKey], *dark = [SUD stringForKey: DefaultDarkThemeKey];
+    for (NSString *title in @[lite.length ? lite : @"LiteTheme", dark.length ? dark : @"DarkTheme"])
+        [used addObject: title];
+    for (NSString *title in used)
+        if (TSWindowThemeColors(title) == nil) {
+            TSWindowThemeRestoreBundled(title);
+            changed = YES;
+        }
+    if (!changed)
+        return;
+    [[TSColorSupport sharedInstance] initializeColors];
+    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification object: nil userInfo: nil];
 }
 
 @end

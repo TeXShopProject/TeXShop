@@ -829,6 +829,9 @@ static void TSInstallAdvancedFindFieldStyle(void)
     [[TSColorSupport sharedInstance]  initializeColors];
     TSInstallAdvancedFindFieldStyle();
     TSWindowThemeInstallInMainMenu(NSApp.mainMenu);
+    [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        TSWindowThemesAfterActivation(NSDocumentController.sharedDocumentController.documents);
+    }];
     
     if ( ![[NSUserDefaults standardUserDefaults] boolForKey:TagMenuInMenuBarKey])
     {   

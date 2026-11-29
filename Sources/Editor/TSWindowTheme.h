@@ -24,6 +24,10 @@ NSDictionary *_Nullable TSWindowThemeColors(NSString *title);
 /// themes it comes with; YES when the theme can be read again.
 BOOL TSWindowThemeRestoreBundled(NSString *title);
 
+/// Coming back to TeXShop: themes changed or deleted outside it are read again or put back, and the documents recolored
+/// (TSDocument-WindowTheme.m).
+void TSWindowThemesAfterActivation(NSArray *documents);
+
 /// Fills the themes into a Theme menu: they go between its first and its last separator, each with the action
 /// chooseWindowTheme: and its title as represented object.
 void TSWindowThemeFillMenu(NSMenu *menu);
