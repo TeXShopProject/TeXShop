@@ -38,6 +38,7 @@ MUTATIONS = {
     'defaults-not-checked': ('window', '    [used addObject: lite];\n    [used addObject: dark];\n', ''),
     'default-edit-ignored': ('window', '    if ((fileLite != nil && ![fileLite isEqual: liteColors]) || (fileDark != nil && ![fileDark isEqual: darkColors]))\n        changed = YES;\n', ''),
     'unusable-compared': ('window', '    NSDictionary *fileLite = TSWindowThemeUsableColors(lite, @"LiteTheme");', '    NSDictionary *fileLite = [NSDictionary dictionaryWithContentsOfFile: [[[ColorPath stringByExpandingTildeInPath] stringByAppendingPathComponent: lite] stringByAppendingPathExtension: @"plist"]];'),
+    'unusable-not-replaced': ('theme', '        return reservePath ? [NSDictionary dictionaryWithContentsOfFile:reservePath] : nil;', '        return nil;'),
     'deleted-keeps-defaults': ('window', '    [[TSColorSupport sharedInstance] initializeColors];\n    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification', '    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification'),
     'fill-always': ('theme', '    if ([listed isEqualToArray:titles])\n        return;\n', ''),
     'fill-keeps-old': ('theme', '    for (NSInteger i = last - 1; i > first; i--)\n        [menu removeItemAtIndex:i];\n', ''),
@@ -86,8 +87,8 @@ static NSInteger Initializations;
     if (!TSWindowThemeColors(DefaultLite) && !TSWindowThemeRestoreBundled(DefaultLite)) [NSUserDefaults.standardUserDefaults setObject:@"LiteTheme" forKey:DefaultLiteThemeKey];
     if (!TSWindowThemeColors(DefaultDark) && !TSWindowThemeRestoreBundled(DefaultDark)) [NSUserDefaults.standardUserDefaults setObject:@"DarkTheme" forKey:DefaultDarkThemeKey];
     // A file that is not a usable theme is not read: TeXShop's own copy is.
-    liteColors = TSWindowThemeUsableColors(DefaultLite, @"LiteTheme") ?: @{@"Title": @"LiteTheme (TeXShop's copy)"};
-    darkColors = TSWindowThemeUsableColors(DefaultDark, @"DarkTheme") ?: @{@"Title": @"DarkTheme (TeXShop's copy)"};
+    liteColors = TSWindowThemeUsableColors(DefaultLite, @"LiteTheme");
+    darkColors = TSWindowThemeUsableColors(DefaultDark, @"DarkTheme");
 }
 @end
 BOOL atLeastMojave = YES;
@@ -238,8 +239,12 @@ int main(int argc, char **argv) { @autoreleasepool {
     TSWindowThemesAfterActivation(documents);
     // A theme of Settings whose file is not a usable theme (TeXShop reads its own copy for it) is not seen as changed
     // each time TeXShop is active again.
+    // Made unusable after it was read: TeXShop's own copy takes its place once.
     Write(dir, @"LiteTheme", @{@"Title": @"LiteTheme", @"EditorBackground": @[@0.1, @0.2, @0.3]});
+    initialized = Initializations;
     TSWindowThemesAfterActivation(documents);
+    Check(Initializations == initialized + 1 && [liteColors[@"Title"] isEqual:@"LiteTheme (TeXShop's copy)"] && [doc.applied[@"Title"] isEqual:@"LiteTheme (TeXShop's copy)"],
+          @"a theme of Settings made unusable outside gives way to TeXShop's own copy");
     initialized = Initializations; applied = doc.applications;
     TSWindowThemesAfterActivation(documents); TSWindowThemesAfterActivation(documents);
     Check(Initializations == initialized && doc.applications == applied, @"a theme of Settings that is not usable is not read again each time");
@@ -384,15 +389,20 @@ with tempfile.TemporaryDirectory(prefix='texshop-window-theme-') as tmp:
     p = Path(tmp)
     (p / 'main.m').write_text(source, encoding='utf-8')
     (p / 'TSWindowTheme.m').write_text(theme_m, encoding='utf-8')
-    (p / 'themes').mkdir()
+    (p / 'user-themes').mkdir()
     # The themes that come with TeXShop, where TSLibraryBundledPath looks beside a tool that is not an application.
     (p / 'TeXShop/Themes').mkdir(parents=True)
+    # TeXShop's own copies that a theme of Settings that is not usable gives way to.
+    (p / 'Themes').mkdir()
+    for name in ('LiteTheme', 'DarkTheme'):
+        subprocess.run(['plutil', '-convert', 'xml1', '-o', str(p / 'Themes' / f'{name}.plist'), '-'], check=True,
+                       input=('{"Title": "%s (TeXShop\'s copy)", "EditorBackground": [0.5, 0.5, 0.5, 1]}' % name).encode())
     subprocess.run(['plutil', '-convert', 'xml1', '-o', str(p / 'TeXShop/Themes/Bundled.plist'), '-'], check=True,
                    input=b'{"Title": "Bundled (TeXShop)", "EditorBackground": [0.1, 0.2, 0.3, 1]}')
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'), *include_args(root),
                     str(p / 'main.m'), str(p / 'TSWindowTheme.m'), str(root / 'Sources/Settings/TSThemeFileStore.m'),
                     str(root / 'Sources/App/TSLibraryRepair.m'), '-o', str(p / 'probe')], check=True)
-    rc = subprocess.run([str(p / 'probe'), str(p / 'themes')], timeout=60, env={'TMPDIR': tmp, 'HOME': tmp, 'PATH': '/usr/bin:/bin'}).returncode
+    rc = subprocess.run([str(p / 'probe'), str(p / 'user-themes')], timeout=60, env={'TMPDIR': tmp, 'HOME': tmp, 'PATH': '/usr/bin:/bin'}).returncode
 if args.mutation:
     print(f'mutation {args.mutation}: ' + ('detected' if rc else 'NOT detected'))
     sys.exit(0 if rc else 1)

@@ -20,8 +20,8 @@ static NSString * const TSThemeNewTitleKey = @"new";
 NSArray<NSString *> *TSWindowThemeTitles(void);
 /// The colors of a theme, or nil when it cannot be read.
 NSDictionary *_Nullable TSWindowThemeColors(NSString *title);
-/// The colors of a theme of Settings as -[TSColorSupport initializeColors] reads them: nil for a file that is not a usable
-/// theme, checked against TeXShop's own copy of `reserve` (LiteTheme or DarkTheme).
+/// The colors of a theme of Settings as -[TSColorSupport initializeColors] reads them: those of its file, or, for a file
+/// that is not a usable theme, those of TeXShop's own copy of `reserve` (LiteTheme or DarkTheme); nil without a file.
 NSDictionary *_Nullable TSWindowThemeUsableColors(NSString *title, NSString *reserve);
 /// Puts back a theme that comes with TeXShop when its file is missing, from TeXShop's own copy, as TeXShop does with the
 /// themes it comes with; YES when the theme can be read again.

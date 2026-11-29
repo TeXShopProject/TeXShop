@@ -117,8 +117,8 @@ void TSWindowThemesAfterActivation(NSArray *documents)
     dark = dark.length ? dark : @"DarkTheme";
     [used addObject: lite];
     [used addObject: dark];
-    // A theme of Settings changed outside: its colors were read from the file before. A file that is not a usable theme
-    // is not compared: TeXShop reads its own copy for it (-[TSColorSupport initializeColors]).
+    // A theme of Settings changed outside: its colors were read from the file before. For a file that is not a usable
+    // theme, TeXShop reads its own copy (-[TSColorSupport initializeColors]): that is what the colors are compared with.
     NSDictionary *fileLite = TSWindowThemeUsableColors(lite, @"LiteTheme");
     NSDictionary *fileDark = TSWindowThemeUsableColors(dark, @"DarkTheme");
     if ((fileLite != nil && ![fileLite isEqual: liteColors]) || (fileDark != nil && ![fileDark isEqual: darkColors]))

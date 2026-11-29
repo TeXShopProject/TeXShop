@@ -27,7 +27,9 @@ NSDictionary *TSWindowThemeUsableColors(NSString *title, NSString *reserve)
     if (title.length == 0) return nil;
     NSString *path = [[[ColorPath stringByExpandingTildeInPath] stringByAppendingPathComponent:title] stringByAppendingPathExtension:@"plist"];
     NSString *reservePath = [NSBundle.mainBundle pathForResource:reserve ofType:@"plist" inDirectory:@"Themes"];
-    if (!TSLibraryFileIsUsable(path, reservePath, TSLibraryThemeCheck())) return nil;
+    if (![NSFileManager.defaultManager fileExistsAtPath:path]) return nil;
+    if (!TSLibraryFileIsUsable(path, reservePath, TSLibraryThemeCheck()))
+        return reservePath ? [NSDictionary dictionaryWithContentsOfFile:reservePath] : nil;
     return [NSDictionary dictionaryWithContentsOfFile:path];
 }
 
