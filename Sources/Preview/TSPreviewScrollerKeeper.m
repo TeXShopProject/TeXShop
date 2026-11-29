@@ -294,6 +294,9 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
 // full screen too, without a change of the size of the view (#85).
 @property (weak, nullable) NSWindow *observedWindow;
 @property CGFloat observedBand;
+// The band changed while a change of the size was still being settled: the top inset and the
+// scrollers are placed again once it is.
+@property BOOL bandChangePending;
 - (void)placeToolbarGround;
 @end
 
@@ -383,8 +386,9 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
         CGFloat band = TSToolbarBand(view);
         if (fabs(band - self.observedBand) < 0.25)
             return;
-        self.observedBand = band;
-        if (!self.checkPending)
+        if (self.checkPending)
+            self.bandChangePending = YES;
+        else
             TSPreviewViewDidLayout(view);
         return;
     }
@@ -474,6 +478,12 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
                                                                            ^(CFRunLoopObserverRef runLoopObserver, CFRunLoopActivity activity) {
             TSPreviewScrollerKeeper *last = weakSelf;
             if (last.checkPending && !last.checkScheduled) {
+                // The inset follows a band that changed meanwhile before the text is put back.
+                PDFView *view = last.view;
+                if (last.bandChangePending && view) {
+                    last.bandChangePending = NO;
+                    TSPreviewViewDidLayout(view);
+                }
                 [last checkReadableTop];
                 last.checkPending = NO;
             }
