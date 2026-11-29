@@ -54,6 +54,9 @@ MUTATIONS = {
     # The seventh audit: the old Preview took the fixed position of the Preview and grew with its toolbar.
     'old-preview-toolbar-direct': ('setup', 'TSSetToolbarKeepingFrame((NSWindow *)[self pdfWindow], [self makeToolbar: kPDFToolbarIdentifier],',
                                    '[[self pdfWindow] setToolbar: [self makeToolbar: kPDFToolbarIdentifier]]; (void)('),
+    # The eighth audit: the rule asked for macOS 26 again, and a frame saved with the toolbar in it grew
+    # before macOS 26.
+    'system-asked-again': ('keep', '    return key != nil && ', '    return TSDocumentWindowsUseFullSizeContent() && key != nil && '),
     'old-preview-fixed-position-not-remembered': ('document', TAKEN[4], '[pdfWindow setFrameFromString:[SUD stringForKey:PdfWindowFixedPosKey]];'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -109,7 +112,11 @@ static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAI
 // Whether the window shows its content under the toolbar: the source window, the Preview and the single
 // window on macOS 26 and later; not the old Preview, nor any window before macOS 26.
 static BOOL testFullSize = YES;
+// Whatever the rule asks of the system follows the same switch: macOS 26 and later, or earlier.
+static BOOL TestUsesFullSizeContent(void) { return testFullSize; }
+#define TSDocumentWindowsUseFullSizeContent() TestUsesFullSizeContent()
 KEEPFUNCTIONS
+#undef TSDocumentWindowsUseFullSizeContent
 static void TSNeverOrder(id receiver, SEL selector, NSWindowOrderingMode mode, NSInteger relative) {}
 
 // The end of setupToolbar, for one window of a document.
