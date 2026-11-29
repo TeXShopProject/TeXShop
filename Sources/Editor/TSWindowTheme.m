@@ -2,6 +2,7 @@
 #import "TSWindowTheme.h"
 #import "TSThemeFileStore.h"
 #import "globals.h"
+#import "TSLibraryRepair.h"
 
 static TSThemeFileStore *TSWindowThemeStore(void)
 {
@@ -19,6 +20,16 @@ NSDictionary *TSWindowThemeColors(NSString *title)
     if (title.length == 0) return nil;
     NSDictionary *colors = [TSWindowThemeStore() readTitle:title];
     return [colors isKindOfClass:NSDictionary.class] ? colors : nil;
+}
+
+BOOL TSWindowThemeRestoreBundled(NSString *title)
+{
+    if (title.length == 0) return NO;
+    NSString *bundled = TSLibraryBundledPath([[@"Themes" stringByAppendingPathComponent:title] stringByAppendingPathExtension:@"plist"]);
+    if (bundled == nil) return NO;
+    NSString *path = [[[ColorPath stringByExpandingTildeInPath] stringByAppendingPathComponent:title] stringByAppendingPathExtension:@"plist"];
+    TSLibraryRestoreMissingFile(path, bundled, TSLibraryThemeCheck());
+    return TSWindowThemeColors(title) != nil;
 }
 
 // The themes are the items between the first and the last separator.

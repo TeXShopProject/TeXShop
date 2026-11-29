@@ -6,7 +6,7 @@ from source_tree import include_args
 R=Path(__file__).resolve().parents[1];source=(R/'Sources/Settings/TSPreferences-Color.m').read_text()
 def method(sig):
  a=source.index('\n'+sig)+1;return source[a:source.index('\n}',a)+2]
-methods='\n'.join(map(method,['- (IBAction)SaveEditedStyle:', '- (IBAction)themeSelectionChanged:', '- (void)themeListDidChooseTitle:', '- (void)loadEditingTheme', '- (void)themeListDidChangeTitle:', '- (void)fillThemeMenus', '- (void)setThemeEditingEnabled:']))
+methods='\n'.join(map(method,['- (IBAction)SaveEditedStyle:', '- (IBAction)themeSelectionChanged:', '- (void)themeListDidChooseTitle:', '- (void)loadEditingTheme', '- (void)themeListDidChangeTitle:', '- (void)fillThemeMenus', '- (void)setThemeEditingEnabled:', '- (void)themesMayHaveChangedOutside:']))
 def line(sig):
  a=source.index('\n'+sig)+1;return source[a:source.index('\n',a)]
 # The one-line methods and the function that composes the names stored in the settings.
@@ -27,6 +27,7 @@ mutations={
  'rename-editing':('if ([self.editingThemeTitle isEqualToString:oldTitle] && newTitle != nil) self.editingThemeTitle = newTitle;',';'),
  'no-title-notice':('        [NSNotificationCenter.defaultCenter postNotificationName:TSThemeTitleChangedNotification object:self userInfo:info];\n',''),
  'notice-after-recolor':('    if (changedTitle != nil) {\n        NSMutableDictionary *info','    if (inUse) [self applyEffectsForPreferenceKeys:[NSSet setWithArray:@[DefaultLiteThemeKey, DefaultDarkThemeKey]]];\n    inUse = NO;\n    if (changedTitle != nil) {\n        NSMutableDictionary *info'),
+ 'outside-ignored':('        if (!(self->_prefsWindow.visible || self->_prefsWindow.miniaturized)) return;\n        [self fillThemeMenus];','        return;'),
  'restore-reload':('if ([self.editingThemeTitle isEqualToString:oldTitle]) [self loadEditingTheme];',';'),
 }
 # Mutations of the theme file store: the whole edited dictionary written over the file, and the file read outside the
@@ -96,6 +97,7 @@ static NSString *ColorPath;
 - (NSDictionary *)readTitle:(NSString *)title {NSDictionary *colors=[super readTitle:title];void (^hook)(void)=self.afterRead;self.afterRead=nil;if(hook)hook();return colors;}
 @end
 @interface FakePanel:NSObject
+@property BOOL visible, miniaturized;
 @property FakePanel *attachedSheet;
 @property FakePanel *sheetParent;
 @property NSView *contentView;
@@ -161,6 +163,7 @@ static NSMutableArray *alertButtons;
 - (TSThemeFileStore *)themeStore{return self.store;}
 - (void)showPreferenceError:(NSString *)message{self.errors++;}
 - (void)FillInColorWells{self.fills++;}
+- (BOOL)settingsWindowIsDark{return NO;}
 // The file test observes the coordinator boundary; SettingsOwnerEffects tests
 // the complete production preparation and notification dispatcher independently.
 - (void)applyEffectsForPreferenceKeys:(NSSet<NSString *> *)keys {
@@ -404,6 +407,18 @@ int main(int argc,char **argv){@autoreleasepool{
  NSColorWell *theme=[[NSColorWell alloc]initWithFrame:NSZeroRect],*cursor=[[NSColorWell alloc]initWithFrame:NSZeroRect];
  cursor.action=@selector(BlockCursorColorChanged:);[view addSubview:theme];[view addSubview:cursor];
  [p setThemeEditingEnabled:NO inView:view];check(!theme.enabled && cursor.enabled,"unreadable theme does not disable cursor color");
+ // Back in TeXShop with Settings open after a theme file was deleted outside it (Issue #84): the menus, the list and
+ // the theme being edited follow; with Settings closed nothing is done.
+ [p.store writeColors:@{@"EditorText":@[@1,@1,@1,@1]} title:@"Gone" error:NULL];
+ [SUD setObject:@"Original" forKey:DefaultLiteThemeKey];[SUD setObject:@"Bright" forKey:DefaultDarkThemeKey];
+ [p fillThemeMenus];p.editingThemeTitle=@"Gone";p->LiteStyle.titleOfSelectedItem=@"Gone";
+ [NSFileManager.defaultManager removeItemAtURL:[p.store URLForTitle:@"Gone"] error:NULL];
+ p.themeList=[ListStub new];p->_prefsWindow.visible=NO;
+ [p themesMayHaveChangedOutside:nil];[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+ check([p.editingThemeTitle isEqual:@"Gone"] && p.themeList.reloads==0,"with Settings closed, coming back to TeXShop does nothing there");
+ p->_prefsWindow.visible=YES;
+ [p themesMayHaveChangedOutside:nil];[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+ check([p->LiteStyle.titleOfSelectedItem isEqual:@"Original"] && [p.editingThemeTitle isEqual:@"Original"] && p.themeList.reloads==1,"with Settings open, the menus, the list and the theme being edited follow a theme deleted outside");
  [NSNotificationCenter.defaultCenter removeObserver:token];
  puts("PASS: theme selection, save failure, last-success fallback, the theme list's file operations, and renamed or deleted themes in use");
 }return 0;}

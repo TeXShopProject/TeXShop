@@ -34,6 +34,7 @@ MUTATIONS = {
     'any-window': ('window', '    return window != nil && (window == textWindow || window == fullSplitWindow);\n', '    return YES;\n'),
     'reload-no-experiment': ('window', '    [self updateExperimentThemeColors];\n    return self.windowThemeColors;\n', '    return self.windowThemeColors;\n'),
     'no-activation-reread': ('window', '    NSDictionary *colors = TSWindowThemeColors(self.windowThemeTitle);\n    if (colors == self.windowThemeColors', '    NSDictionary *colors = self.windowThemeColors;\n    if (colors == self.windowThemeColors'),
+    'no-bundled-restore': ('window', '    TSWindowThemeRestoreBundled(self.windowThemeTitle);\n', ''),
     'deleted-keeps-defaults': ('window', '    [[TSColorSupport sharedInstance] initializeColors];\n', ''),
     'fill-always': ('theme', '    if ([listed isEqualToArray:titles])\n        return;\n', ''),
     'fill-keeps-old': ('theme', '    for (NSInteger i = last - 1; i > first; i--)\n        [menu removeItemAtIndex:i];\n', ''),
@@ -220,6 +221,22 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check(Initializations == initialized + 1 && [liteColors[@"Title"] isEqual:@"LiteTheme"] && [darkColors[@"Title"] isEqual:@"DarkTheme"],
           @"a deleted theme that Settings also used gives way to TeXShop's own themes there");
     Check(doc.windowThemeTitle == nil && [doc.applied[@"Title"] isEqual:@"LiteTheme"], @"the document is recolored with them, not with the deleted theme");
+
+    // A theme that comes with TeXShop, deleted outside: put back from TeXShop's copy and kept, whether or not it is also
+    // a theme of Settings.
+    for (int asDefault = 0; asDefault < 2; asDefault++) {
+        Write(dir, @"Bundled", Theme(@"Bundled (changed)"));
+        DefaultDark = asDefault ? @"Bundled" : @"DarkTheme"; darkColors = TSWindowThemeColors(DefaultDark);
+        [doc chooseWindowTheme:Item(@"Bundled")];
+        [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Bundled.plist"] error:NULL];
+        [doc windowThemeAppDidBecomeActive:nil];
+        Check([doc.windowThemeTitle isEqual:@"Bundled"] && [doc.applied[@"Title"] isEqual:@"Bundled (TeXShop)"]
+              && [NSFileManager.defaultManager fileExistsAtPath:[dir stringByAppendingPathComponent:@"Bundled.plist"]],
+              [NSString stringWithFormat:@"a theme that comes with TeXShop is put back and kept (%@)", asDefault ? @"also a theme of Settings" : @"not one of Settings"]);
+    }
+    [doc useDefaultTheme:nil];
+    [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Bundled.plist"] error:NULL];
+    DefaultDark = @"DarkTheme";
     [NSNotificationCenter.defaultCenter removeObserver:doc name:SourceColorChangedNotification object:nil];
     liteColors = @{@"Title": @"LiteTheme"}; darkColors = @{@"Title": @"DarkTheme"};
 
@@ -316,8 +333,13 @@ with tempfile.TemporaryDirectory(prefix='texshop-window-theme-') as tmp:
     (p / 'main.m').write_text(source, encoding='utf-8')
     (p / 'TSWindowTheme.m').write_text(theme_m, encoding='utf-8')
     (p / 'themes').mkdir()
+    # The themes that come with TeXShop, where TSLibraryBundledPath looks beside a tool that is not an application.
+    (p / 'TeXShop/Themes').mkdir(parents=True)
+    subprocess.run(['plutil', '-convert', 'xml1', '-o', str(p / 'TeXShop/Themes/Bundled.plist'), '-'], check=True,
+                   input=b'{"Title": "Bundled (TeXShop)", "EditorBackground": [0.1, 0.2, 0.3, 1]}')
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'), *include_args(root),
-                    str(p / 'main.m'), str(p / 'TSWindowTheme.m'), str(root / 'Sources/Settings/TSThemeFileStore.m'), '-o', str(p / 'probe')], check=True)
+                    str(p / 'main.m'), str(p / 'TSWindowTheme.m'), str(root / 'Sources/Settings/TSThemeFileStore.m'),
+                    str(root / 'Sources/App/TSLibraryRepair.m'), '-o', str(p / 'probe')], check=True)
     rc = subprocess.run([str(p / 'probe'), str(p / 'themes')], timeout=60, env={'TMPDIR': tmp, 'HOME': tmp, 'PATH': '/usr/bin:/bin'}).returncode
 if args.mutation:
     print(f'mutation {args.mutation}: ' + ('detected' if rc else 'NOT detected'))

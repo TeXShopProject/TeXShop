@@ -20,6 +20,9 @@ static NSString * const TSThemeNewTitleKey = @"new";
 NSArray<NSString *> *TSWindowThemeTitles(void);
 /// The colors of a theme, or nil when it cannot be read.
 NSDictionary *_Nullable TSWindowThemeColors(NSString *title);
+/// Puts back a theme that comes with TeXShop when its file is missing, from TeXShop's own copy, as TeXShop does with the
+/// themes it comes with; YES when the theme can be read again.
+BOOL TSWindowThemeRestoreBundled(NSString *title);
 
 /// Fills the themes into a Theme menu: they go between its first and its last separator, each with the action
 /// chooseWindowTheme: and its title as represented object.

@@ -91,9 +91,11 @@
         [self setWindowTheme: self.windowThemeTitle];
         return;
     }
-    // Gone. It may also have been a theme of Settings, whose colors are still those read from the file: the themes of
-    // Settings are read again first (a missing one gives way to TeXShop's own, as when Settings opens), and every
-    // document is recolored; this one gives up its theme as it reads it again.
+    // Gone. A theme that comes with TeXShop is put back from TeXShop's copy and kept, as TeXShop always puts back the
+    // themes it comes with. It may also have been a theme of Settings, whose colors are still those read from the file:
+    // the themes of Settings are read again (a missing one of the user's own gives way to TeXShop's, as when Settings
+    // opens), and every document is recolored; this one gives up a theme that is still gone as it reads it again.
+    TSWindowThemeRestoreBundled(self.windowThemeTitle);
     [[TSColorSupport sharedInstance] initializeColors];
     [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification object: nil userInfo: nil];
 }

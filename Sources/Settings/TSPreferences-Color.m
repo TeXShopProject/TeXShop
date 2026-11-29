@@ -50,11 +50,32 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
         if (![existing isEqualToString:chosen]) [self themeListDidChangeTitle:chosen to:existing];
     }
     [self fillThemeMenus];
+    [[NSNotificationCenter defaultCenter] removeObserver: self name: NSApplicationDidBecomeActiveNotification object: nil];
+    [[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(themesMayHaveChangedOutside:) name: NSApplicationDidBecomeActiveNotification object: nil];
     // The theme of the window's appearance is edited first.
     NSString *editing = [self settingsWindowIsDark] ? self.darkThemeTitle : self.lightThemeTitle;
     self.editingThemeTitle = (editing != nil ? [store existingTitleForTitle:(NSString *_Nonnull)editing] : nil) ?: [store titles].firstObject;
     [self loadEditingTheme];
     [self.themeList reload];
+}
+
+// Back in TeXShop with Settings open: a theme file may have been deleted or added outside it, and a document whose theme
+// was deleted has had the themes of Light and Dark Mode read again (TSDocument (WindowTheme)). After the documents, the
+// menus, the list and the theme being edited follow.
+- (void)themesMayHaveChangedOutside:(NSNotification *)notification
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!(self->_prefsWindow.visible || self->_prefsWindow.miniaturized)) return;
+        [self fillThemeMenus];
+        TSThemeFileStore *store = [self themeStore];
+        NSString *editing = self.editingThemeTitle;
+        if (editing == nil || [store existingTitleForTitle:(NSString *_Nonnull)editing] == nil) {
+            NSString *mode = [self settingsWindowIsDark] ? self.darkThemeTitle : self.lightThemeTitle;
+            self.editingThemeTitle = (mode != nil ? [store existingTitleForTitle:(NSString *_Nonnull)mode] : nil) ?: [store titles].firstObject;
+            [self loadEditingTheme];
+        }
+        [self.themeList reload];
+    });
 }
 
 - (BOOL)settingsWindowIsDark
