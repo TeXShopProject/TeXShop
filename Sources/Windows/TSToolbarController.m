@@ -724,17 +724,27 @@ else
         [view zoomToContentWidthOnly:index == 1];
 }
 
-// A window takes its frame from its saved place, or from the place fixed in Settings, before it has its
-// toolbar; that frame was saved with the toolbar. Adding the toolbar would make the window taller by the
-// height of the toolbar, and the taller frame would be saved again: each document opened made the
-// Preview taller, and the hidden windows grew on each launch (#71).
-static void TSSetToolbarKeepingFrame(NSWindow *window, NSToolbar *toolbar)
+// On macOS 26 and later the source window, the Preview and the single window show their content under
+// the toolbar, and the frame saved under their name has the height of the toolbar in it. Such a window
+// takes that frame before it has its toolbar: adding the toolbar would make it taller by the height of
+// the toolbar, and the taller frame would be saved again, so each document opened made the Preview
+// taller and the hidden windows grew on each launch (#71). The window keeps that frame. A window whose
+// content starts below the toolbar, and a window without a saved frame (it has the size of the nib),
+// grow with their toolbar, as before.
+static BOOL TSWindowTookFrameWithToolbar(NSWindow *window, BOOL placeIsSaved)
+{
+    NSString *name = window.frameAutosaveName;
+    return TSDocumentWindowsUseFullSizeContent() && placeIsSaved && name.length > 0
+        && [SUD objectForKey: [@"NSWindow Frame " stringByAppendingString: name]] != nil;
+}
+
+static void TSSetToolbarKeepingFrame(NSWindow *window, NSToolbar *toolbar, BOOL keepFrame)
 {
     if (window == nil)
         return;
     NSRect frame = window.frame;
     [window setToolbar: toolbar];
-    if (! NSEqualRects(window.frame, frame))
+    if (keepFrame && ! NSEqualRects(window.frame, frame))
         [window setFrame: frame display: NO];
 }
 
@@ -751,7 +761,8 @@ static void TSSetToolbarKeepingFrame(NSWindow *window, NSToolbar *toolbar)
             tempWindow = (NSWindow *)[self textWindow];
             tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
         }
-	TSSetToolbarKeepingFrame((NSWindow *)[self textWindow], [self makeToolbar: kSourceToolbarIdentifier]);
+	TSSetToolbarKeepingFrame((NSWindow *)[self textWindow], [self makeToolbar: kSourceToolbarIdentifier],
+        TSWindowTookFrameWithToolbar((NSWindow *)[self textWindow], [SUD integerForKey: DocumentWindowPosModeKey] == DocumentWindowPosSave));
 
 #ifdef MITSU_PDF
 	// WARNING: this must be called now, because calling it when the matrix is active but offscreen causes defective toolbar display
@@ -774,9 +785,11 @@ if (@available(macOS 11.0, *))
         tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
     }
     
-	TSSetToolbarKeepingFrame((NSWindow *)[self pdfWindow], [self makeToolbar: kPDFToolbarIdentifier]);
-	TSSetToolbarKeepingFrame(self.pdfKitWindow, [self makeToolbar: kPDFKitToolbarIdentifier]);
-    TSSetToolbarKeepingFrame((NSWindow *)[self fullSplitWindow], [self makeToolbar: kFullWindowToolbarIdentifier]);
+	[[self pdfWindow] setToolbar: [self makeToolbar: kPDFToolbarIdentifier]];
+	TSSetToolbarKeepingFrame(self.pdfKitWindow, [self makeToolbar: kPDFKitToolbarIdentifier],
+        TSWindowTookFrameWithToolbar(self.pdfKitWindow, [SUD integerForKey: PdfWindowPosModeKey] == PdfWindowPosSave));
+    TSSetToolbarKeepingFrame((NSWindow *)[self fullSplitWindow], [self makeToolbar: kFullWindowToolbarIdentifier],
+        TSWindowTookFrameWithToolbar((NSWindow *)[self fullSplitWindow], YES));
     [self keepOnePreviewPagePairInToolbar: self.pdfKitWindow.toolbar];
     [self keepOnePreviewPagePairInToolbar: [[self fullSplitWindow] toolbar]];
     [self keepSidesInFullSplitToolbar];
@@ -809,7 +822,7 @@ if (@available(macOS 11.0, *))
         }
     }
     [self updatePreviewLayoutControls];
-   TSSetToolbarKeepingFrame((NSWindow *)[self htmlWindow], [self makeToolbar: kHtmlWindowToolbarIdentifier]);
+   [[self htmlWindow] setToolbar: [self makeToolbar: kHtmlWindowToolbarIdentifier]];
     // The Preview window has its own entry. Today that entry prepares it like the others.
     TSDocumentWindowPrepareTrio((NSWindow *)[self textWindow], (NSWindow *)self.pdfKitWindow, (NSWindow *)[self fullSplitWindow]);
 }

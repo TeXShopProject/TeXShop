@@ -56,12 +56,12 @@ for name in ('kPreviousPageKKTID', 'kNextPageKKTID', 'kPreviousPageButtonKKTID',
 # Every document window cleans up both preview toolbars once they are attached,
 # before the layout items are inserted at fixed places.
 setup = production_method(toolbar, '- (void) setupToolbar')
-attach = ('    TSSetToolbarKeepingFrame((NSWindow *)[self fullSplitWindow], [self makeToolbar: kFullWindowToolbarIdentifier]);\n'
+attach = ('    TSSetToolbarKeepingFrame((NSWindow *)[self fullSplitWindow], [self makeToolbar: kFullWindowToolbarIdentifier],\n        TSWindowTookFrameWithToolbar((NSWindow *)[self fullSplitWindow], YES));\n'
           '    [self keepOnePreviewPagePairInToolbar: self.pdfKitWindow.toolbar];\n'
           '    [self keepOnePreviewPagePairInToolbar: [[self fullSplitWindow] toolbar]];\n')
 assert setup.count(attach) == 1 and setup.count('keepOnePreviewPagePairInToolbar') == 2, 'setupToolbar keeps one page pair in both preview toolbars'
 assert setup.index(attach) < setup.index('TSPreviewAppearanceToolbarInstalled-') < setup.index('TSPreviewLayoutControlsInstalled-')
-assert setup.index('TSSetToolbarKeepingFrame(self.pdfKitWindow, [self makeToolbar: kPDFKitToolbarIdentifier]);') < setup.index(attach)
+assert setup.index('TSSetToolbarKeepingFrame(self.pdfKitWindow, [self makeToolbar: kPDFKitToolbarIdentifier],') < setup.index(attach)
 # The arrow-only symbols remain only on the PDFView toolbar used for JPEG/TIFF images.
 for symbol in ('@"arrow.up"', '@"arrow.down"'):
     for m in re.finditer(re.escape(symbol), toolbar):
