@@ -33,7 +33,7 @@ static BOOL TSLegacySkipsFindAndReplace(void)
 // Source › Show Status Bar and Source › Highlight Index Entries are new in 6.00; positions saved before them skip
 // them. So do the items that 6.00 added to
 // the Edit menu: Copy with Style, Swap with Clipboard, Character Type Conversion and Unicode Normalization, and Marks,
-// which moved there from Source › Command Completion.
+// which moved there from Source › Command Completion; and Source › Theme, after 6.00.
 static NSString *const TSLegacyStatusBarItem = @"TSShortcut.toggleStatusBar:.0";
 static NSString *const TSLegacyIndexColorItem = @"TSShortcut.toggleIndexColor:.0";
 static NSString *const TSLegacySwapItem = @"TSShortcut.exchangePaste:.0";
@@ -44,7 +44,8 @@ static BOOL TSLegacyIsAddedSubmenu(NSMenuItem *item)
 {
     for (NSMenuItem *child in item.submenu.itemArray)
         if (child.action == NSSelectorFromString(@"copyWithLightTheme:") || child.action == NSSelectorFromString(@"convertCharacterType:") ||
-            child.action == NSSelectorFromString(@"normalizeSelectedString:") || child.action == NSSelectorFromString(@"doNextBullet:"))
+            child.action == NSSelectorFromString(@"normalizeSelectedString:") || child.action == NSSelectorFromString(@"doNextBullet:") ||
+            child.action == NSSelectorFromString(@"useDefaultTheme:"))
             return YES;
     return NO;
 }

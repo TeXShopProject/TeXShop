@@ -47,15 +47,7 @@
 
 - (void)changeColors: (BOOL)toDark;
 {
-    NSDictionary *theDictionary;
-    
-    if (toDark)
-        theDictionary = darkColors;
-    else
-        theDictionary = liteColors;
-    
-    [self changeColorsUsingDictionary: theDictionary];
-    
+    [self changeColorsUsingDictionary: [self themeColorsForDark: toDark]];
 }
 
 
@@ -222,6 +214,11 @@
     NSDictionary *colorDictionary;
     
     colorDictionary = notification.userInfo;
+    
+    // A theme of this document's own (Source › Theme) is read again, as Settings may have changed it.
+    NSDictionary *ownTheme = [self reloadWindowTheme];
+    if (ownTheme != nil)
+        colorDictionary = ownTheme;
     
     // next code is case when color change didn't really come from a notification
     

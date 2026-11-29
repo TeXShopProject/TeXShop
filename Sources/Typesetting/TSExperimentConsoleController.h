@@ -6,6 +6,9 @@
 @property (nonatomic, weak) NSWindow *returnWindow;
 /// The output, read-only; nil until the window is loaded.
 @property (nonatomic, readonly) NSTextView *outputText;
+// The theme of the document that owns Experiment (Source › Theme); nil: that of Settings.
+@property (nonatomic, copy) NSDictionary *(^themeColors)(BOOL dark);
+- (void)updateConsoleColors:(NSNotification *)notification;
 - (void)startExecutable:(NSString *)path arguments:(NSArray<NSString *> *)arguments
            environment:(NSDictionary<NSString *, NSString *> *)environment
              directory:(NSURL *)directory encoding:(NSStringEncoding)encoding title:(NSString *)title

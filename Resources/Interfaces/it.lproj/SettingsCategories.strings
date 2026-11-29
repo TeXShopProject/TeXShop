@@ -147,9 +147,9 @@
 "catalog.spelling.1.4.title" = "Non controllare i parametri selezionati";
 "catalog.spelling.1.5.title" = "Non controllare i commenti";
 "group.appearance.0.title" = "Temi";
-"catalog.appearance.0.0.title" = "Tema modalità chiara";
+"catalog.appearance.0.0.title" = "Tema predefinito modalità chiara";
 "catalog.appearance.0.0.former" = "";
-"catalog.appearance.0.1.title" = "Tema modalità scura";
+"catalog.appearance.0.1.title" = "Tema predefinito modalità scura";
 "group.appearance.1.title" = "Modifica tema";
 "theme.list.add" = "Nuovo tema";
 "theme.list.remove" = "Sposta il tema nel Cestino";

@@ -804,6 +804,9 @@ enum RootCommand
 @property (weak, readonly) NSTextView *reverseSyncTextView;
 // The color of the selection in the source (the theme's, or the system's: TSColorSupport), set with the theme's colors.
 @property (strong) NSColor *sourceSelectionColor;
+// The theme of this document's windows chosen in Source › Theme, and its colors; nil while they follow Settings.
+@property (copy) NSString *windowThemeTitle;
+@property (strong) NSDictionary *windowThemeColors;
 - (void) saveSourcePosition;
 - (void) savePreviewPosition;
 - (void) savePortableSourcePosition;
@@ -1139,6 +1142,18 @@ enum RootCommand
 - (void) endReverseSyncSelection;
 - (void) changeColorsUsingDictionary: (NSDictionary *)colorDictionary;
 - (void) changeColorsFromNotification:(NSNotification *)notification;
+@end
+
+@interface TSDocument (WindowTheme)
+// The colors of the theme of this document's windows: the one chosen in Source › Theme, or that of Settings for Light
+// or Dark Mode.
+- (NSDictionary *) themeColorsForDark: (BOOL)dark;
+- (NSDictionary *) reloadWindowTheme;
+- (IBAction) useDefaultTheme: (id)sender;
+- (IBAction) chooseWindowTheme: (id)sender;
+- (BOOL) validateWindowThemeItem: (NSMenuItem *)item;
+- (void) themeTitleChanged: (NSNotification *)notification;
+- (void) updateExperimentThemeColors;
 @end
 
 @interface TSDocument (XML)

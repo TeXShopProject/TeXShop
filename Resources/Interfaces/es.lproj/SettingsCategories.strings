@@ -147,9 +147,9 @@
 "catalog.spelling.1.4.title" = "No comprobar parámetros";
 "catalog.spelling.1.5.title" = "No comprobar comentarios";
 "group.appearance.0.title" = "Temas";
-"catalog.appearance.0.0.title" = "Modo claro";
+"catalog.appearance.0.0.title" = "Tema predeterminado del modo claro";
 "catalog.appearance.0.0.former" = "";
-"catalog.appearance.0.1.title" = "Modo oscuro";
+"catalog.appearance.0.1.title" = "Tema predeterminado del modo oscuro";
 "group.appearance.1.title" = "Editar tema";
 "theme.list.add" = "Nuevo tema";
 "theme.list.remove" = "Trasladar el tema a la papelera";

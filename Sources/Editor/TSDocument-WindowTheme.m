@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The theme of a document's windows chosen in Source › Theme (Issue #84); see TSWindowTheme.h.
+#import "TSDocument.h"
+#import "globals.h"
+#import "TSWindowTheme.h"
+#import "TSColorSupport.h"
+#import "ScrapTextView.h"
+#import "ScrapPDFKitView.h"
+#import "TSExperimentConsoleController.h"
+
+@implementation TSDocument (WindowTheme)
+
+- (NSDictionary *) themeColorsForDark: (BOOL)dark
+{
+    if (self.windowThemeColors != nil)
+        return self.windowThemeColors;
+    return dark ? darkColors : liteColors;
+}
+
+- (BOOL) sourceIsDark
+{
+#ifdef MOJAVEORHIGHER
+    if ((atLeastMojave) && (textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua))
+        return YES;
+#endif
+    return NO;
+}
+
+// Gives this document's windows a theme of their own, or (nil) the themes of Settings again.
+- (void) setWindowTheme: (NSString *)title
+{
+    NSDictionary *colors = title != nil ? TSWindowThemeColors(title) : nil;
+    self.windowThemeTitle = colors != nil ? title : nil;
+    self.windowThemeColors = colors;
+    [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];
+    [self updateExperimentThemeColors];
+}
+
+// Experiment of this document follows its theme too.
+- (void) updateExperimentThemeColors
+{
+    [scrapTextView updateExperimentColors: nil];
+    [scrapPDFKitView updateExperimentColors: nil];
+    if (self.experimentConsole.isWindowLoaded)
+        [self.experimentConsole updateConsoleColors: nil];
+}
+
+- (IBAction) useDefaultTheme: (id)sender
+{
+    [self setWindowTheme: nil];
+}
+
+- (IBAction) chooseWindowTheme: (id)sender
+{
+    id title = [sender respondsToSelector: @selector(representedObject)] ? [sender representedObject] : nil;
+    if ([title isKindOfClass: NSString.class])
+        [self setWindowTheme: title];
+}
+
+// The theme is chosen in the window that shows the source, alone or with the Preview.
+- (BOOL) validateWindowThemeItem: (NSMenuItem *)item
+{
+    if (item.action == @selector(useDefaultTheme:))
+        item.state = self.windowThemeTitle == nil ? NSControlStateValueOn : NSControlStateValueOff;
+    else
+        item.state = [item.representedObject isEqual: self.windowThemeTitle] ? NSControlStateValueOn : NSControlStateValueOff;
+    NSWindow *window = NSApp.keyWindow ?: NSApp.mainWindow;
+    return window != nil && (window == textWindow || window == fullSplitWindow);
+}
+
+// A theme renamed, deleted or given back its colors in Settings.
+- (void) themeTitleChanged: (NSNotification *)notification
+{
+    NSString *old = notification.userInfo[TSThemeOldTitleKey];
+    if (self.windowThemeTitle == nil || ![old isKindOfClass: NSString.class] || ![old isEqualToString: self.windowThemeTitle])
+        return;
+    NSString *new = notification.userInfo[TSThemeNewTitleKey];
+    [self setWindowTheme: [new isKindOfClass: NSString.class] ? new : nil];
+}
+
+
+// Reads the document's own theme again (Settings may have changed its colors) and gives Experiment its colors, which
+// hears the same notification maybe before this document. A theme that has gone gives way to the themes of Settings.
+// The colors of the document's own theme, or nil.
+- (NSDictionary *) reloadWindowTheme
+{
+    if (self.windowThemeTitle == nil)
+        return nil;
+    self.windowThemeColors = TSWindowThemeColors(self.windowThemeTitle);
+    if (self.windowThemeColors == nil)
+        self.windowThemeTitle = nil;
+    [self updateExperimentThemeColors];
+    return self.windowThemeColors;
+}
+
+// Coming back to TeXShop: theme files may have been changed or deleted meanwhile, as in the Finder. One pass for all
+// documents, so that none depends on the order of the others. A missing theme that comes with TeXShop and is in use (as a
+// document's own theme or as a theme of Settings) is put back from TeXShop's copy, as TeXShop always puts back the themes
+// it comes with; a theme of Settings whose file changed is noticed. When anything is different, the themes of Settings
+// are read again (a missing one of the user's own gives way to TeXShop's, as when Settings opens) and every document is
+// recolored: each reads its own theme again, and gives up one that is still gone.
+void TSWindowThemesAfterActivation(NSArray *documents)
+{
+    BOOL changed = NO;
+    NSMutableOrderedSet<NSString *> *used = [NSMutableOrderedSet orderedSet];
+    for (id document in documents) {
+        if (![document respondsToSelector: @selector(windowThemeTitle)] || [document windowThemeTitle] == nil)
+            continue;
+        NSString *title = [document windowThemeTitle];
+        [used addObject: title];
+        NSDictionary *colors = TSWindowThemeColors(title), *shown = [document windowThemeColors];
+        if (!(colors == shown || [colors isEqual: shown]))
+            changed = YES;
+    }
+    NSString *lite = [SUD stringForKey: DefaultLiteThemeKey], *dark = [SUD stringForKey: DefaultDarkThemeKey];
+    lite = lite.length ? lite : @"LiteTheme";
+    dark = dark.length ? dark : @"DarkTheme";
+    [used addObject: lite];
+    [used addObject: dark];
+    // A theme of Settings changed outside: its colors were read from the file before. For a file that is not a usable
+    // theme, TeXShop reads its own copy (-[TSColorSupport initializeColors]): that is what the colors are compared with.
+    NSDictionary *fileLite = TSWindowThemeUsableColors(lite, @"LiteTheme");
+    NSDictionary *fileDark = TSWindowThemeUsableColors(dark, @"DarkTheme");
+    if ((fileLite != nil && ![fileLite isEqual: liteColors]) || (fileDark != nil && ![fileDark isEqual: darkColors]))
+        changed = YES;
+    for (NSString *title in used)
+        if (TSWindowThemeColors(title) == nil) {
+            TSWindowThemeRestoreBundled(title);
+            changed = YES;
+        }
+    if (!changed)
+        return;
+    [[TSColorSupport sharedInstance] initializeColors];
+    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification object: nil userInfo: nil];
+}
+
+@end

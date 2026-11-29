@@ -392,13 +392,15 @@
  "shared": {
   "de": [
    "Variante",
-   "Operatoren"
+   "Operatoren",
+   "Thema"
   ],
   "es": [
    "Variante",
    "Zoom",
    "Script personal",
-   "Anterior"
+   "Anterior",
+   "Tema"
   ],
   "fr": [
    "PDF direct",
@@ -414,25 +416,29 @@
    "Variante",
    "Pagina %@",
    "Delimitatori",
-   "Operatori"
+   "Operatori",
+   "Tema"
   ],
   "nl": [
    "Extensie:",
    "Pagina %@",
    "Pop-up",
-   "Operatoren"
+   "Operatoren",
+   "Thema"
   ],
   "pt-PT": [
    "Formato:",
    "Principal:",
    "Variante",
    "Pop-up",
-   "Anterior"
+   "Anterior",
+   "Tema"
   ],
   "pt": [
    "Variante",
    "Zoom",
-   "Anterior"
+   "Anterior",
+   "Tema"
   ],
   "ro": [
    "Extensie:",

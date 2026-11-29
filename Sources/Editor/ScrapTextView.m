@@ -41,7 +41,7 @@
     if (!self.window) return;
     BOOL dark = [[self.effectiveAppearance bestMatchFromAppearancesWithNames:
         @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString:NSAppearanceNameDarkAqua];
-    NSDictionary *theme = notification.userInfo ?: (dark ? darkColors : liteColors);
+    NSDictionary *theme = notification.userInfo ?: (self.themeColors ? self.themeColors(dark) : (dark ? darkColors : liteColors));
     TSColorSupport *colors = [TSColorSupport sharedInstance];
     self.backgroundColor = [colors opaqueColorForKey:@"EditorBackground" fromDictionary:theme isWindowDark:dark];
     self.textColor = [colors opaqueColorForKey:@"EditorText" fromDictionary:theme isWindowDark:dark];

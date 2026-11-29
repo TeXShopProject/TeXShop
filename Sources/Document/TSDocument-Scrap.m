@@ -105,6 +105,8 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
         __weak TSDocument *weakSelf = self;
         self.experimentConsole.typesetHandler = ^{ [weakSelf typesetScrap:nil]; };
         self.experimentConsole.returnHandler = ^{ [weakSelf activateExperimentWindow]; };
+        self.experimentConsole.themeColors = ^NSDictionary *(BOOL dark) { return [weakSelf themeColorsForDark:dark]; };
+        [self.experimentConsole updateConsoleColors:nil];
     }
     return self.experimentConsole;
 }
@@ -156,6 +158,10 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
     
     
     scrapTextView.document = self;
+    __weak TSDocument *themeOwner = self;
+    scrapTextView.themeColors = ^NSDictionary *(BOOL dark) { return [themeOwner themeColorsForDark:dark]; };
+    scrapPDFKitView.themeColors = ^NSDictionary *(BOOL dark) { return [themeOwner themeColorsForDark:dark]; };
+    [self updateExperimentThemeColors];
     [scrapTextView setAllowsUndo: YES];
     [scrapTextView setRichText: NO];
     [scrapTextView setAutomaticQuoteSubstitutionEnabled:NO];

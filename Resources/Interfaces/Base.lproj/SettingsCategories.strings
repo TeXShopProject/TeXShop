@@ -147,9 +147,9 @@
 "catalog.spelling.1.4.title" = "Do not check selected parameters";
 "catalog.spelling.1.5.title" = "Do not check comments";
 "group.appearance.0.title" = "Themes";
-"catalog.appearance.0.0.title" = "Light Mode Theme";
+"catalog.appearance.0.0.title" = "Default Light Mode Theme";
 "catalog.appearance.0.0.former" = "Lite Mode Theme";
-"catalog.appearance.0.1.title" = "Dark Mode Theme";
+"catalog.appearance.0.1.title" = "Default Dark Mode Theme";
 "group.appearance.1.title" = "Edit Theme";
 "theme.list.add" = "New Theme";
 "theme.list.remove" = "Move the Theme to the Trash";

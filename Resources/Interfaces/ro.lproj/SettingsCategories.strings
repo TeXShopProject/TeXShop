@@ -147,9 +147,9 @@
 "catalog.spelling.1.4.title" = "Omiteți parametrii selectați";
 "catalog.spelling.1.5.title" = "Omiteți comentariile";
 "group.appearance.0.title" = "Teme";
-"catalog.appearance.0.0.title" = "Tema modului luminos";
+"catalog.appearance.0.0.title" = "Tema implicită a modului luminos";
 "catalog.appearance.0.0.former" = "";
-"catalog.appearance.0.1.title" = "Tema modului întunecat";
+"catalog.appearance.0.1.title" = "Tema implicită a modului întunecat";
 "group.appearance.1.title" = "Editați tema";
 "theme.list.add" = "Temă nouă";
 "theme.list.remove" = "Mutați tema în Coș";

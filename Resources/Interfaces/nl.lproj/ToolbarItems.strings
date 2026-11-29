@@ -264,6 +264,7 @@ tiToolTipHtmlSearch           = "Zoek";
 
 "Page Layout" = "Pagina-indeling";
 "tiLabelTSPreviewAppearance" = "Weergave";
+"tiLabelTSWindowTheme" = "Thema";
 "Continuous Two Pages" = "Twee pagina’s doorlopend";
 "Restore Document Settings" = "Herstel documentinstellingen";
 "Single Page" = "Enkele pagina";

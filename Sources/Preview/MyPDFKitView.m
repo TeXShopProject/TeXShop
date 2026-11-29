@@ -9998,8 +9998,10 @@ else
         choosing = NSApp.effectiveAppearance;
     BOOL dark = [[choosing bestMatchFromAppearancesWithNames:
         @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString:NSAppearanceNameDarkAqua];
+    // The theme of the document's windows (Source › Theme), or that of Settings.
+    NSDictionary *theme = self.myDocument ? [self.myDocument themeColorsForDark:dark] : (dark ? darkColors : liteColors);
     NSColor *themeColor = [[TSColorSupport sharedInstance] opaqueColorForKey:@"PreviewBackground"
-        fromDictionary:(dark ? darkColors : liteColors) isWindowDark:dark];
+        fromDictionary:theme isWindowDark:dark];
     NSColor *paper = TSPreviewPaperColor([SUD integerForKey:TSPreviewAppearanceModeKey], NSApp.effectiveAppearance, themeColor);
     NSColor *old = self.previewPaperColor;
     if (old == paper || [old isEqual:paper]) return;

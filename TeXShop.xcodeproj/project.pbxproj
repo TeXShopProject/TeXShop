@@ -149,6 +149,8 @@
 		26F5B11D7C0A4E9D2B3A6E01 /* TSSourceStatusBar.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6E03 /* TSSourceStatusBar.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		26F5B11D7C0A4E9D2B3A6E04 /* TSStatusBarCounting.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6E06 /* TSStatusBarCounting.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		26F5B11D7C0A4E9D2B3A6E20 /* TSStyledCopy.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6E22 /* TSStyledCopy.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		84A1B2C3D4E5F60718293A01 /* TSWindowTheme.m in Sources */ = {isa = PBXBuildFile; fileRef = 84A1B2C3D4E5F60718293A02 /* TSWindowTheme.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		84A1B2C3D4E5F60718293A04 /* TSDocument-WindowTheme.m in Sources */ = {isa = PBXBuildFile; fileRef = 84A1B2C3D4E5F60718293A05 /* TSDocument-WindowTheme.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		26F5B11D7C0A4E9D2B3A6E23 /* TSDocument-StyledCopy.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6E24 /* TSDocument-StyledCopy.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		26F5B11D7C0A4E9D2B3A6E07 /* TSTextStatistics.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6E09 /* TSTextStatistics.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		26F5B11D7C0A4E9D2B3A6E10 /* TSTextStatisticsPopover.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6E12 /* TSTextStatisticsPopover.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
@@ -750,6 +752,9 @@
 		26F5B11D7C0A4E9D2B3A6E06 /* TSStatusBarCounting.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSStatusBarCounting.m; sourceTree = "<group>"; };
 		26F5B11D7C0A4E9D2B3A6E21 /* TSStyledCopy.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSStyledCopy.h; sourceTree = "<group>"; };
 		26F5B11D7C0A4E9D2B3A6E22 /* TSStyledCopy.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSStyledCopy.m; sourceTree = "<group>"; };
+		84A1B2C3D4E5F60718293A02 /* TSWindowTheme.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSWindowTheme.m; sourceTree = "<group>"; };
+		84A1B2C3D4E5F60718293A03 /* TSWindowTheme.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSWindowTheme.h; sourceTree = "<group>"; };
+		84A1B2C3D4E5F60718293A05 /* TSDocument-WindowTheme.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "TSDocument-WindowTheme.m"; sourceTree = "<group>"; };
 		26F5B11D7C0A4E9D2B3A6E24 /* TSDocument-StyledCopy.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "TSDocument-StyledCopy.m"; sourceTree = "<group>"; };
 		26F5B11D7C0A4E9D2B3A6E08 /* TSTextStatistics.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSTextStatistics.h; sourceTree = "<group>"; };
 		26F5B11D7C0A4E9D2B3A6E09 /* TSTextStatistics.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSTextStatistics.m; sourceTree = "<group>"; };
@@ -1363,6 +1368,9 @@
 				26F5B11D7C0A4E9D2B3A6E06 /* TSStatusBarCounting.m */,
 				26F5B11D7C0A4E9D2B3A6E21 /* TSStyledCopy.h */,
 				26F5B11D7C0A4E9D2B3A6E22 /* TSStyledCopy.m */,
+				84A1B2C3D4E5F60718293A03 /* TSWindowTheme.h */,
+				84A1B2C3D4E5F60718293A02 /* TSWindowTheme.m */,
+				84A1B2C3D4E5F60718293A05 /* TSDocument-WindowTheme.m */,
 				26F5B11D7C0A4E9D2B3A6E24 /* TSDocument-StyledCopy.m */,
 				26F5B11D7C0A4E9D2B3A6E08 /* TSTextStatistics.h */,
 				26F5B11D7C0A4E9D2B3A6E09 /* TSTextStatistics.m */,
@@ -2420,6 +2428,8 @@
 				26F5B11D7C0A4E9D2B3A6E01 /* TSSourceStatusBar.m in Sources */,
 				26F5B11D7C0A4E9D2B3A6E04 /* TSStatusBarCounting.m in Sources */,
 				26F5B11D7C0A4E9D2B3A6E20 /* TSStyledCopy.m in Sources */,
+				84A1B2C3D4E5F60718293A01 /* TSWindowTheme.m in Sources */,
+				84A1B2C3D4E5F60718293A04 /* TSDocument-WindowTheme.m in Sources */,
 				26F5B11D7C0A4E9D2B3A6E23 /* TSDocument-StyledCopy.m in Sources */,
 				26F5B11D7C0A4E9D2B3A6E07 /* TSTextStatistics.m in Sources */,
 				26F5B11D7C0A4E9D2B3A6E10 /* TSTextStatisticsPopover.m in Sources */,

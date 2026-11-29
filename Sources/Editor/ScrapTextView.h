@@ -49,6 +49,8 @@
 }
 
 @property (weak) TSDocument   *document;
+// The theme of the document that owns Experiment (Source › Theme); nil: that of Settings.
+@property (copy) NSDictionary *(^themeColors)(BOOL dark);
 @property (retain) NSString     *originalString;
 @property (retain) NSString     *currentString;
 

@@ -213,6 +213,7 @@
 "tiLabelAutoCompleteSplit" = "按键绑定";
 "Page Layout" = "页面布局";
 "tiLabelTSPreviewAppearance" = "外观";
+"tiLabelTSWindowTheme" = "主题";
 "Continuous Two Pages" = "对开多页";
 "Restore Document Settings" = "恢复文稿设置";
 "Single Page" = "单页";

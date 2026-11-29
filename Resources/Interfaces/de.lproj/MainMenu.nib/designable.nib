@@ -852,6 +852,27 @@
                                     </items>
                                 </menu>
                             </menuItem>
+                            <menuItem title="Thema" id="WTh-Sm-084">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <menu key="submenu" title="Thema" id="WTh-Mn-084">
+                                    <items>
+                                        <menuItem title="Standardthema" id="WTh-Df-084" identifier="TSShortcut.useDefaultTheme:.0">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <connections>
+                                                <action selector="useDefaultTheme:" target="-1" id="WTh-Da-084"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="WTh-S1-084"/>
+                                        <menuItem isSeparatorItem="YES" id="WTh-S2-084"/>
+                                        <menuItem title="Themen bearbeiten …" id="WTh-Ed-084" identifier="TSShortcut.editThemes:.0">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <connections>
+                                                <action selector="editThemes:" target="-1" id="WTh-Ea-084"/>
+                                            </connections>
+                                        </menuItem>
+                                    </items>
+                                </menu>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="651">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>

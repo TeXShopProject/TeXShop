@@ -264,6 +264,7 @@ tiToolTipHtmlSearch           = "Căutare";
 
 "Page Layout" = "Dispunerea paginilor";
 "tiLabelTSPreviewAppearance" = "Aspect";
+"tiLabelTSWindowTheme" = "Temă";
 "Continuous Two Pages" = "Două pagini, derulare continuă";
 "Restore Document Settings" = "Restaurați configurările documentului";
 "Single Page" = "O singură pagină";

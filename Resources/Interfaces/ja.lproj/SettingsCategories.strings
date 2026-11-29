@@ -147,9 +147,9 @@
 "catalog.spelling.1.4.title" = "特定のコマンド引数を対象外にする";
 "catalog.spelling.1.5.title" = "コメントを対象外にする";
 "group.appearance.0.title" = "テーマ";
-"catalog.appearance.0.0.title" = "ライトモード時のテーマ";
+"catalog.appearance.0.0.title" = "ライトモード時の既定のテーマ";
 "catalog.appearance.0.0.former" = "";
-"catalog.appearance.0.1.title" = "ダークモード時のテーマ";
+"catalog.appearance.0.1.title" = "ダークモード時の既定のテーマ";
 "group.appearance.1.title" = "テーマの編集";
 "theme.list.add" = "新規テーマ";
 "theme.list.remove" = "テーマをゴミ箱に入れる";
