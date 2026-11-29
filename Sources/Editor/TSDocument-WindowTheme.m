@@ -3,6 +3,7 @@
 #import "TSDocument.h"
 #import "globals.h"
 #import "TSWindowTheme.h"
+#import "TSColorSupport.h"
 #import "ScrapTextView.h"
 #import "ScrapPDFKitView.h"
 #import "TSExperimentConsoleController.h"
@@ -86,7 +87,15 @@
     NSDictionary *colors = TSWindowThemeColors(self.windowThemeTitle);
     if (colors == self.windowThemeColors || [colors isEqual: self.windowThemeColors])
         return;
-    [self setWindowTheme: self.windowThemeTitle];
+    if (colors != nil) {
+        [self setWindowTheme: self.windowThemeTitle];
+        return;
+    }
+    // Gone. It may also have been a theme of Settings, whose colors are still those read from the file: the themes of
+    // Settings are read again first (a missing one gives way to TeXShop's own, as when Settings opens), and every
+    // document is recolored; this one gives up its theme as it reads it again.
+    [[TSColorSupport sharedInstance] initializeColors];
+    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification object: nil userInfo: nil];
 }
 
 // Reads the document's own theme again (Settings may have changed its colors) and gives Experiment its colors, which

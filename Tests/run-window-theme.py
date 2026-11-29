@@ -34,6 +34,7 @@ MUTATIONS = {
     'any-window': ('window', '    return window != nil && (window == textWindow || window == fullSplitWindow);\n', '    return YES;\n'),
     'reload-no-experiment': ('window', '    [self updateExperimentThemeColors];\n    return self.windowThemeColors;\n', '    return self.windowThemeColors;\n'),
     'no-activation-reread': ('window', '    NSDictionary *colors = TSWindowThemeColors(self.windowThemeTitle);\n    if (colors == self.windowThemeColors', '    NSDictionary *colors = self.windowThemeColors;\n    if (colors == self.windowThemeColors'),
+    'deleted-keeps-defaults': ('window', '    [[TSColorSupport sharedInstance] initializeColors];\n', ''),
     'fill-always': ('theme', '    if ([listed isEqualToArray:titles])\n        return;\n', ''),
     'fill-keeps-old': ('theme', '    for (NSInteger i = last - 1; i > first; i--)\n        [menu removeItemAtIndex:i];\n', ''),
     'no-menu-delegate': ('theme', '    standard.menu.delegate = TSWindowThemeMenuDelegate();\n', ''),
@@ -58,6 +59,23 @@ source = r'''#import <Cocoa/Cocoa.h>
 #define MOJAVEORHIGHER 1
 NSString *ColorPath;
 NSDictionary *liteColors, *darkColors;
+NSString *SourceColorChangedNotification = @"SourceColorChangedNotification";
+// The themes of Settings, read as -[TSColorSupport initializeColors] reads them: a missing one gives way to TeXShop's own.
+static NSString *DefaultLite = @"LiteTheme", *DefaultDark = @"DarkTheme";
+static NSInteger Initializations;
+@interface TSColorSupport : NSObject
++ (instancetype)sharedInstance;
+- (void)initializeColors;
+@end
+@implementation TSColorSupport
++ (instancetype)sharedInstance { static id shared; if (!shared) shared = [self new]; return shared; }
+- (void)initializeColors {
+    Initializations++;
+    if (!TSWindowThemeColors(DefaultLite)) DefaultLite = @"LiteTheme";
+    if (!TSWindowThemeColors(DefaultDark)) DefaultDark = @"DarkTheme";
+    liteColors = TSWindowThemeColors(DefaultLite); darkColors = TSWindowThemeColors(DefaultDark);
+}
+@end
 BOOL atLeastMojave = YES;
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
@@ -176,7 +194,9 @@ int main(int argc, char **argv) { @autoreleasepool {
     [doc themeTitleChanged:[NSNotification notificationWithName:TSThemeTitleChangedNotification object:nil userInfo:@{TSThemeOldTitleKey: @"Night"}]];
     Check(doc.windowThemeTitle == nil && doc.applied == liteColors, @"a deleted theme gives way to Settings");
 
-    // Back in TeXShop after the theme file was changed or deleted outside it (the Finder).
+    // Back in TeXShop after the theme file was changed or deleted outside it (the Finder). The document hears the
+    // recoloring of all documents, as it does in TeXShop.
+    [NSNotificationCenter.defaultCenter addObserver:doc selector:@selector(changeColorsFromNotification:) name:SourceColorChangedNotification object:nil];
     Write(dir, @"Outside", Theme(@"Outside"));
     [doc chooseWindowTheme:Item(@"Outside")];
     Write(dir, @"Outside", @{@"Title": @"Outside2"});
@@ -187,7 +207,21 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check(doc.applications == applied, @"an unchanged theme is not applied again");
     [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Outside.plist"] error:NULL];
     [doc windowThemeAppDidBecomeActive:nil];
-    Check(doc.windowThemeTitle == nil && doc.applied == liteColors, @"a theme deleted outside TeXShop gives way to Settings when TeXShop is active again");
+    Check(doc.windowThemeTitle == nil && [doc.applied[@"Title"] isEqual:@"LiteTheme"], @"a theme deleted outside TeXShop gives way to Settings when TeXShop is active again");
+
+    // Deleted outside while it is also a theme of Settings: Settings' themes are read again, not kept from the file.
+    Write(dir, @"Mine", Theme(@"Mine"));
+    DefaultLite = @"Mine"; DefaultDark = @"Mine";
+    liteColors = TSWindowThemeColors(@"Mine"); darkColors = liteColors;
+    [doc chooseWindowTheme:Item(@"Mine")];
+    [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Mine.plist"] error:NULL];
+    NSInteger initialized = Initializations;
+    [doc windowThemeAppDidBecomeActive:nil];
+    Check(Initializations == initialized + 1 && [liteColors[@"Title"] isEqual:@"LiteTheme"] && [darkColors[@"Title"] isEqual:@"DarkTheme"],
+          @"a deleted theme that Settings also used gives way to TeXShop's own themes there");
+    Check(doc.windowThemeTitle == nil && [doc.applied[@"Title"] isEqual:@"LiteTheme"], @"the document is recolored with them, not with the deleted theme");
+    [NSNotificationCenter.defaultCenter removeObserver:doc name:SourceColorChangedNotification object:nil];
+    liteColors = @{@"Title": @"LiteTheme"}; darkColors = @{@"Title": @"DarkTheme"};
 
     // The menu items.
     [doc chooseWindowTheme:Item(@"Solarized")];
