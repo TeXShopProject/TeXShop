@@ -35,7 +35,8 @@ MUTATIONS = {
     'reload-no-experiment': ('window', '    [self updateExperimentThemeColors];\n    return self.windowThemeColors;\n', '    return self.windowThemeColors;\n'),
     'no-activation-reread': ('window', '        if (!(colors == shown || [colors isEqual: shown]))\n            changed = YES;\n', ''),
     'no-bundled-restore': ('window', '            TSWindowThemeRestoreBundled(title);\n', ''),
-    'defaults-not-checked': ('window', '    for (NSString *title in @[lite.length ? lite : @"LiteTheme", dark.length ? dark : @"DarkTheme"])\n        [used addObject: title];\n', ''),
+    'defaults-not-checked': ('window', '    [used addObject: lite];\n    [used addObject: dark];\n', ''),
+    'default-edit-ignored': ('window', '    if ((fileLite != nil && ![fileLite isEqual: liteColors]) || (fileDark != nil && ![fileDark isEqual: darkColors]))\n        changed = YES;\n', ''),
     'deleted-keeps-defaults': ('window', '    [[TSColorSupport sharedInstance] initializeColors];\n    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification', '    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification'),
     'fill-always': ('theme', '    if ([listed isEqualToArray:titles])\n        return;\n', ''),
     'fill-keeps-old': ('theme', '    for (NSInteger i = last - 1; i > first; i--)\n        [menu removeItemAtIndex:i];\n', ''),
@@ -223,6 +224,15 @@ int main(int argc, char **argv) { @autoreleasepool {
     [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Outside.plist"] error:NULL];
     TSWindowThemesAfterActivation(documents);
     Check(doc.windowThemeTitle == nil && [doc.applied[@"Title"] isEqual:@"LiteTheme"], @"a theme deleted outside TeXShop gives way to Settings when TeXShop is active again");
+
+    // A theme of Settings changed outside while no document has it as its own: read again, and the documents recolored.
+    Write(dir, @"LiteTheme", @{@"Title": @"LiteTheme (changed outside)"});
+    initialized = Initializations;
+    TSWindowThemesAfterActivation(documents);
+    Check(Initializations == initialized + 1 && [liteColors[@"Title"] isEqual:@"LiteTheme (changed outside)"] && [doc.applied[@"Title"] isEqual:@"LiteTheme (changed outside)"],
+          @"a theme of Settings changed outside TeXShop is read again and the documents recolored");
+    Write(dir, @"LiteTheme", @{@"Title": @"LiteTheme"});
+    TSWindowThemesAfterActivation(documents);
 
     // Deleted outside while it is also a theme of Settings: Settings' themes are read again, not kept from the file.
     Write(dir, @"Mine", Theme(@"Mine"));
