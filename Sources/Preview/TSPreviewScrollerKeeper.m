@@ -5,6 +5,7 @@
 static void *TSPreviewScrollerKeeperKey = &TSPreviewScrollerKeeperKey;
 static void *TSPreviewScrollerContext = &TSPreviewScrollerContext;
 static void *TSPreviewInsetsContext = &TSPreviewInsetsContext;
+static void *TSPreviewWindowLayoutContext = &TSPreviewWindowLayoutContext;
 static void *TSPreviewClipConstrainKey = &TSPreviewClipConstrainKey;
 
 // NSClipView copies the scroll view's top inset and divides it by the magnification,
@@ -289,6 +290,10 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
 // While the top inset and the band are being put in place, a bounds change from that
 // scroll does not start the work again.
 @property BOOL placingGround;
+// The window whose area below the toolbar is watched: the toolbar can be shown or hidden, in
+// full screen too, without a change of the size of the view (#85).
+@property (weak, nullable) NSWindow *observedWindow;
+@property CGFloat observedBand;
 - (void)placeToolbarGround;
 @end
 
@@ -302,6 +307,7 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
         objc_setAssociatedObject(view, TSPreviewScrollerKeeperKey, keeper, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     [keeper observeScrollView:TSScroll(view)];
+    [keeper observeWindow:view.window];
 }
 
 + (nullable TSPreviewScrollerKeeper *)keeperForView:(PDFView *)view
@@ -320,6 +326,19 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
 - (void)dealloc
 {
     [self observeScrollView:nil];
+    [self observeWindow:nil];
+}
+
+- (void)observeWindow:(nullable NSWindow *)window
+{
+    NSWindow *old = self.observedWindow;
+    if (window == old)
+        return;
+    [old removeObserver:self forKeyPath:@"contentLayoutRect" context:TSPreviewWindowLayoutContext];
+    self.observedWindow = window;
+    PDFView *view = self.view;
+    self.observedBand = view ? TSToolbarBand(view) : 0;
+    [window addObserver:self forKeyPath:@"contentLayoutRect" options:0 context:TSPreviewWindowLayoutContext];
 }
 
 - (void)observeClip:(nullable NSClipView *)clip
@@ -355,6 +374,20 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
 {
+    if (context == TSPreviewWindowLayoutContext) {
+        // Showing or hiding the toolbar changes the band but not always the size of the view,
+        // which is then not laid out again. A change of the size is left to the layout.
+        PDFView *view = self.view;
+        if (!view || view.window != object)
+            return;
+        CGFloat band = TSToolbarBand(view);
+        if (fabs(band - self.observedBand) < 0.25)
+            return;
+        self.observedBand = band;
+        if (!self.checkPending)
+            TSPreviewViewDidLayout(view);
+        return;
+    }
     if (context == TSPreviewInsetsContext) {
         // In a window laid out with Auto Layout, AppKit gives the scroll view the part of the
         // band over it as its top inset once the views are laid out, and moves the text with
@@ -764,6 +797,7 @@ void TSPreviewViewDidLayout(PDFView *view)
 {
     TSPreviewScrollerKeeper *keeper = [TSPreviewScrollerKeeper keeperForView:view];
     [keeper placeToolbarGround];
+    keeper.observedBand = TSToolbarBand(view);
     if (keeper && !keeper.checkPending) {
         // Auto Layout can move the view after its last change of size: the part of the band
         // over it is noted again for the next change.
