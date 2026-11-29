@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Check that choosing a search result in the Preview drawer brings the result into view,
+also when it is lower on the page already shown, with the production methods in hidden
+PDFKit views."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from source_tree import include_args
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--mutation', choices=['page-only'])
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
+def method(signature):
+    start = source.rindex(signature)
+    return source[start:source.index('\n}', start) + 2]
+methods = '\n'.join(method(signature) for signature in (
+    '- (void)keepHorizontalPositionDuring:', '- (BOOL)scrollingKeepsPage', '- (BOOL)isPageTurnFromScrolling:',
+    '- (void)revealCurrentPageBelowToolbar', '- (void)goToPage:(PDFPage *)page',
+    '- (void)revealSelectionBelowToolbar', '- (void)scrollSelectionToVisible:',
+    '- (void) tableViewSelectionDidChange:'))
+if args.mutation == 'page-only':
+    # The behavior up to 6.00 RC5: only the page of the result was shown.
+    old = '            [self scrollSelectionToVisible: self];\n'
+    assert old in methods
+    methods = methods.replace(old, '')
+
+program = r'''
+#import <Cocoa/Cocoa.h>
+#import "TestAppKitIsolation.h"
+#import <PDFKit/PDFKit.h>
+#import "TSExternalPDFReload.h"
+#import "TSPreviewHorizontalPosition.h"
+#import "TSScrollPageTurn.h"
+#import "TSPreviewAppearance.h"
+#import "TSPreviewScrollerKeeper.h"
+#define SUD NSUserDefaults.standardUserDefaults
+#define LeftRightArrowsAlwaysPageKey @"LeftRightArrowsAlwaysPage"
+#define NoScrollPageTurnKey @"NoScrollPageTurn"
+#define PDF_SINGLE_PAGE_STYLE 1
+#define PDF_TWO_PAGE_STYLE 2
+#define NEW_PDF_FIT_TO_CONTENT_WIDTH 6
+static BOOL atLeastSierra = YES;
+static NSString *context;
+static void check(BOOL ok, NSString *message) {
+ if(!ok) { fprintf(stderr,"FAIL: %s [%s]\n",message.UTF8String,context.UTF8String); exit(1); }
+}
+static void pump(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.01]]; }
+@class PreviewView;
+@interface Rows:NSObject<NSTableViewDataSource> @property NSInteger count; @end
+@implementation Rows
+-(NSInteger)numberOfRowsInTableView:(NSTableView *)t { return self.count; }
+-(id)tableView:(NSTableView *)t objectValueForTableColumn:(NSTableColumn *)c row:(NSInteger)r { return @(r); }
+@end
+@interface FakeWindow:NSObject @property (weak) PDFView *activeView; @end
+@implementation FakeWindow @end
+@interface FakeDocument:NSObject @property (weak) PreviewView *topView; @property FakeWindow *pdfKitWindow; @end
+@implementation FakeDocument @end
+@interface PreviewView:PDFView { NSInteger pageStyle, resizeOption; @public NSTableView *_searchTable; NSMutableArray *_searchResults; }
+@property (weak) FakeDocument *myDocument;
+-(void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation;
+-(NSMutableArray *)getSearchResults;
+@end
+@implementation PreviewView
+-(void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation { navigation(); }
+-(void)keepPinnedLinkPreviewThroughMove {}
+-(NSMutableArray *)getSearchResults { return _searchResults; }
+METHODS
+@end
+
+// Three pages of 40 lines; "pression" is on lines 2 and 37 of page 1 and line 20 of page 3.
+static PDFDocument *makePDF(void) {
+ NSMutableData *data=[NSMutableData data];
+ CGDataConsumerRef consumer=CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
+ CGContextRef pdf=CGPDFContextCreate(consumer,NULL,NULL);
+ NSDictionary *attributes=@{NSFontAttributeName:[NSFont fontWithName:@"Helvetica" size:12]};
+ for(NSInteger n=0;n<3;n++) {
+  CGRect box=CGRectMake(0,0,600,800);
+  CGContextBeginPage(pdf,&box);
+  [NSGraphicsContext saveGraphicsState];
+  NSGraphicsContext.currentContext=[NSGraphicsContext graphicsContextWithCGContext:pdf flipped:NO];
+  for(NSInteger line=0;line<40;line++) {
+   BOOL hit=(n==0&&(line==2||line==37))||(n==2&&line==20);
+   [[NSString stringWithFormat:@"Line %02ld of page %ld %@",line,n+1,hit?@"has the word pression here":@"runs across the column"]
+     drawAtPoint:NSMakePoint(60,760-18*line) withAttributes:attributes];
+  }
+  [NSGraphicsContext restoreGraphicsState];
+  CGContextEndPage(pdf);
+ }
+ CGPDFContextClose(pdf);CGContextRelease(pdf);CGDataConsumerRelease(consumer);
+ return [[PDFDocument alloc] initWithData:data];
+}
+static NSClipView *clipOf(PDFView *v) { return v.documentView.enclosingScrollView.contentView; }
+static BOOL inView(PDFView *v, PDFSelection *selection) {
+ PDFPage *page=selection.pages.firstObject;
+ NSRect r=[clipOf(v) convertRect:[v convertRect:[selection boundsForPage:page] fromPage:page] fromView:v];
+ NSRect visible=clipOf(v).bounds;
+ return NSMinY(r)>=NSMinY(visible)-0.5&&NSMaxY(r)<=NSMaxY(visible)+0.5&&NSIntersectsRect(r,visible);
+}
+
+int main(void) { @autoreleasepool {
+ TSInstallAppKitIsolation(); [NSApplication sharedApplication];
+ PDFDocument *doc=makePDF();
+ NSArray<PDFSelection *> *found=[doc findString:@"pression" withOptions:NSCaseInsensitiveSearch];
+ check(found.count==3&&[doc indexForPage:found[2].pages.firstObject]==2,@"Fixture: three results, the last on page 3");
+ NSUInteger checked=0;
+ for(NSNumber *mode in @[@(kPDFDisplaySinglePageContinuous),@(kPDFDisplaySinglePage),@(kPDFDisplayTwoUpContinuous),@(kPDFDisplayTwoUp)]) {
+  context=[NSString stringWithFormat:@"mode=%@",mode];
+  NSWindow *w=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,500,500) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+  w.releasedWhenClosed=NO;
+  PreviewView *v=[[PreviewView alloc]initWithFrame:NSMakeRect(0,0,500,500)];
+  FakeDocument *document=[FakeDocument new];FakeWindow *pdfWindow=[FakeWindow new];
+  document.topView=v;document.pdfKitWindow=pdfWindow;pdfWindow.activeView=v;v.myDocument=document;
+  [w.contentView addSubview:v];v.document=doc;v.displayMode=mode.integerValue;v.scaleFactor=1.5;pump();
+  [v goToPage:[doc pageAtIndex:0]];pump();
+  NSTableView *table=[[NSTableView alloc]initWithFrame:NSMakeRect(0,0,100,100)];
+  [table addTableColumn:[[NSTableColumn alloc]initWithIdentifier:@"page"]];
+  v->_searchTable=table;v->_searchResults=[found mutableCopy];Rows *rows=[Rows new];rows.count=found.count;table.dataSource=rows;table.delegate=(id)v;[table reloadData];
+  check(inView(v,found[0])&&!inView(v,found[1]),@"Fixture: the first result shows, the one lower on page 1 does not");
+  for(NSInteger row=0;row<3;row++) {
+   [table selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];pump();
+   check(v.currentSelection!=nil,[NSString stringWithFormat:@"result %ld is selected",row+1]);
+   check(inView(v,found[row]),[NSString stringWithFormat:@"result %ld comes into view",row+1]);
+   checked++;
+  }
+  // Back to the first result: it comes into view again.
+  [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];pump();
+  check(inView(v,found[0]),@"the first result comes into view again");
+  v.document=nil;[w close];
+ }
+ check(checked==12,@"all results in all modes were checked");
+ puts("PASS: a search result chosen in the drawer comes into view, on the page shown and on another page, in single and two-page, continuous and not");
+}return 0;}
+'''.replace('METHODS', methods)
+with tempfile.TemporaryDirectory(prefix='texshop-drawer-search-') as directory:
+    temp = Path(directory)
+    (temp / 'home' / 'Library' / 'Preferences').mkdir(parents=True)
+    (temp / 'test.m').write_text(program)
+    subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-mmacosx-version-min=14.6', '-w', '-fobjc-arc',
+                    '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit', *include_args(root), str(temp / 'test.m'),
+                    str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), '-o', str(temp / 'test')], check=True)
+    subprocess.run([str(temp / 'test')], check=True, timeout=300,
+                   env=dict(os.environ, HOME=str(temp / 'home'), CFFIXED_USER_HOME=str(temp / 'home')))
