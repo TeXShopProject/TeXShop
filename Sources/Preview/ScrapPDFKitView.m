@@ -101,11 +101,17 @@ static const NSInteger TSExperimentToolCount = 4;
     [self updateExperimentPaper];
 }
 
+// The Appearance of the document's Preview, which Experiment shares (Issue #84).
+- (NSInteger)experimentAppearanceMode
+{
+    return self.appearanceMode ? self.appearanceMode() : [SUD integerForKey:TSPreviewAppearanceModeKey];
+}
+
 // The paper of pages shown light, as in the document's preview.
 - (void)updateExperimentPaper
 {
     if (!self.experimentViewReady) return;
-    NSColor *paper = TSPreviewPaperColor([SUD integerForKey:TSPreviewAppearanceModeKey], NSApp.effectiveAppearance,
+    NSColor *paper = TSPreviewPaperColor([self experimentAppearanceMode], NSApp.effectiveAppearance,
         self.themePaperColor);
     NSColor *old = self.previewPaperColor;
     if (old == paper || [old isEqual:paper]) return;
@@ -144,7 +150,7 @@ static const NSInteger TSExperimentToolCount = 4;
     if (!self.experimentViewReady || self.updatingExperimentAppearance) return;
     self.updatingExperimentAppearance = YES;
     TSApplyPreviewInversion(self.documentView.enclosingScrollView,
-        TSPreviewShouldInvert([SUD integerForKey:TSPreviewAppearanceModeKey], NSApp.effectiveAppearance));
+        TSPreviewShouldInvert([self experimentAppearanceMode], NSApp.effectiveAppearance));
     [self updateExperimentPaper];
     self.updatingExperimentAppearance = NO;
 }
@@ -224,14 +230,15 @@ static const NSInteger TSExperimentToolCount = 4;
 - (void)changePreviewAppearance:(NSMenuItem *)sender
 {
     if (sender.tag < TSPreviewAppearanceSystem || sender.tag > TSPreviewAppearanceDark) return;
-    [SUD setInteger:sender.tag forKey:TSPreviewAppearanceModeKey];
+    if (self.chooseAppearanceMode) self.chooseAppearanceMode(sender.tag);
+    else [SUD setInteger:sender.tag forKey:TSPreviewAppearanceModeKey];
     [self updateExperimentAppearance:nil];
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
     if (item.action == @selector(changePreviewAppearance:))
-        return TSValidatePreviewAppearanceChoice(item, SUD);
+        return TSValidatePreviewAppearanceChoice(item, [self experimentAppearanceMode]);
     if (item.action == @selector(copy:) && self.experimentMouseMode == NEW_MOUSE_MODE_SELECT_PDF)
         return self.hasExperimentSelection;
     return [super validateMenuItem:item];

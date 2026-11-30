@@ -31,6 +31,7 @@
 #import "MyPDFKitView.h"
 
 #import "globals.h"
+#import "TSPreviewAppearance.h"
 
 #import "TSWindowManager.h"
 #import "TSEncodingSupport.h"
@@ -161,6 +162,8 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
     __weak TSDocument *themeOwner = self;
     scrapTextView.themeColors = ^NSDictionary *(BOOL dark) { return [themeOwner themeColorsForDark:dark]; };
     scrapPDFKitView.themeColors = ^NSDictionary *(BOOL dark) { return [themeOwner themeColorsForDark:dark]; };
+    scrapPDFKitView.appearanceMode = ^NSInteger { return themeOwner ? [themeOwner previewAppearanceMode] : [SUD integerForKey:TSPreviewAppearanceModeKey]; };
+    scrapPDFKitView.chooseAppearanceMode = ^(NSInteger mode) { [themeOwner choosePreviewAppearance:mode]; };
     [self updateExperimentThemeColors];
     [scrapTextView setAllowsUndo: YES];
     [scrapTextView setRichText: NO];

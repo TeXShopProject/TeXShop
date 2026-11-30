@@ -808,6 +808,8 @@ enum RootCommand
 // The theme of this document's windows chosen in Source › Theme, and its colors; nil while they follow Settings.
 @property (copy) NSString *windowThemeTitle;
 @property (strong) NSDictionary *windowThemeColors;
+// The Appearance of the Preview chosen for this document while it has a theme of its own; nil while it follows Settings.
+@property (strong) NSNumber *ownPreviewAppearance;
 - (void) saveSourcePosition;
 - (void) savePreviewPosition;
 - (void) savePortableSourcePosition;
@@ -1155,6 +1157,10 @@ enum RootCommand
 - (BOOL) validateWindowThemeItem: (NSMenuItem *)item;
 - (void) themeTitleChanged: (NSNotification *)notification;
 - (void) updateExperimentThemeColors;
+// The Appearance of this document's Preview and Experiment (TSPreviewAppearanceMode): its own while it has a theme of
+// its own, otherwise that of Settings, which all such documents share.
+- (NSInteger) previewAppearanceMode;
+- (void) choosePreviewAppearance: (NSInteger)mode;
 @end
 
 @interface TSDocument (XML)
