@@ -174,16 +174,6 @@ static __weak NSSplitView *TSPressedSplitView;
     });
 }
 
-// Whether a press at a point in the window goes to a divider of the split view: the split view
-// itself is what is hit there, not one of its parts. A split view takes a press a little beside a
-// thin divider, and hitTest: answers as the press is delivered.
-static BOOL TSPointOnDivider(NSSplitView *splitView, NSPoint inWindow)
-{
-    NSView *superview = splitView.superview;
-    if (superview == nil)
-        return NO;
-    return [splitView hitTest:[superview convertPoint:inWindow fromView:nil]] == splitView;
-}
 
 + (void)noteMouseDown:(NSEvent *)event
 {
@@ -192,22 +182,17 @@ static BOOL TSPointOnDivider(NSSplitView *splitView, NSPoint inWindow)
 
 + (void)notePressAt:(NSPoint)point inWindow:(nullable NSWindow *)window
 {
-    // The divider is looked for where it is at the press: a drag moves it away from that place.
-    NSSplitView *pressed = nil;
+    // The view the press goes to, as the window finds it: a split view itself only when the press is on
+    // one of its dividers (with the room AppKit gives a thin divider), and the outer one where two meet.
+    // It is looked for where the divider is at the press: a drag moves it away from that place.
     NSView *content = window.contentView;
-    NSMutableArray<NSView *> *views = content ? [NSMutableArray arrayWithObject:content] : [NSMutableArray array];
-    while (views.count > 0) {
-        NSView *view = views.firstObject;
-        [views removeObjectAtIndex:0];
-        if (view.isHiddenOrHasHiddenAncestor)
-            continue;
-        if ([view isKindOfClass:[NSSplitView class]] && TSPointOnDivider((NSSplitView *)view, point))
-            pressed = (NSSplitView *)view;
-        [views addObjectsFromArray:view.subviews];
+    NSView *hit = nil;
+    if (content != nil) {
+        NSPoint inContent = [content convertPoint:point fromView:nil];
+        hit = [content hitTest:content.superview ? [content convertPoint:inContent toView:content.superview] : inContent];
     }
-    TSPressedSplitView = pressed;
+    TSPressedSplitView = [hit isKindOfClass:[NSSplitView class]] ? (NSSplitView *)hit : nil;
 }
-
 + (BOOL)isDividerDrag:(NSNotification *)notification
 {
     // A resize is a divider drag when it happens during a mouse drag that started on a divider of

@@ -29,16 +29,14 @@ from source_tree import include_args, source_file
 MUTATIONS = {
     'no-scroll': ('TSPreviewSplitDivider.m', '            [clip scrollToPoint:target];\n', ''),
     # A drag anywhere in the window counts, as for a resize the program makes during another drag.
+    # A press on a part counts for the split view the part is in.
+    'press-in-part-counts': ('TSPreviewSplitDivider.m',
+        '    TSPressedSplitView = [hit isKindOfClass:[NSSplitView class]] ? (NSSplitView *)hit : nil;\n',
+        '    while (hit != nil && ![hit isKindOfClass:[NSSplitView class]])\n        hit = hit.superview;\n    TSPressedSplitView = (NSSplitView *)hit;\n'),
     'any-press-counts': ('TSPreviewSplitDivider.m',
         '    return TSPressedSplitView == splitView;\n', '    return YES;\n'),
     'no-drag-needed': ('TSPreviewSplitDivider.m',
         '        NSApp.currentEvent.type != NSEventTypeLeftMouseDragged)\n', '        NO)\n'),
-    'press-beside-divider-counts': ('TSPreviewSplitDivider.m',
-        '        if ([view isKindOfClass:[NSSplitView class]] && TSPointOnDivider((NSSplitView *)view, point))\n',
-        '        if ([view isKindOfClass:[NSSplitView class]])\n'),
-    'press-near-divider-counts': ('TSPreviewSplitDivider.m',
-        '    return [splitView hitTest:[superview convertPoint:inWindow fromView:nil]] == splitView;\n',
-        '    NSPoint point = [splitView convertPoint:inWindow fromView:nil];\n    NSRect a = splitView.subviews.firstObject.frame;\n    return splitView.isVertical ? fabs(point.x - NSMaxX(a)) < 12 : fabs(point.y - NSMaxY(a)) < 12;\n'),
     'every-resize': ('TSPreviewSplitDivider.m',
         '+ (BOOL)isDividerDrag:(NSNotification *)notification\n{\n', '+ (BOOL)isDividerDrag:(NSNotification *)notification\n{\n    return YES;\n'),
     'not-installed': ('TSPreviewWindow.m',
