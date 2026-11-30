@@ -112,6 +112,8 @@ no_item = span(toolbar, '\t// itemIdent refered to a toolbar item that is not pr
 make = '\n'.join(method(toolbar, s) for s in [
     '- (NSToolbarItem*) makeToolbarItemWithItemIdentifier:(NSString*)itemIdent key:(NSString*)itemKey\n{',
     '- (NSToolbarItem*) makeToolbarItemWithItemIdentifier:(NSString*)itemIdent key:(NSString*)itemKey customView:(id)customView'])
+# The helper that keeps the size of an item's view.
+make = span(toolbar, 'static const void *TSToolbarViewSizeKey', '        [view setFrameSize: kept.sizeValue];\n}') + '\n' + make
 registration = span(document, '    // The Tags and Labels menus of the toolbars are filled each time they open:', '    [[slabels menu] setDelegate: self];')
 menus = '\n'.join(method(document, s) for s in [
     '- (void)menuNeedsUpdate:(NSMenu *)menu', '- (BOOL)menuHasKeyEquivalent:(NSMenu *)menu forEvent:',

@@ -453,9 +453,36 @@ else
 //
 // -----------------------------------------------------------------------------
 
+// A view of the nib serves the item in the toolbar and in the Customize Toolbar sheet. The sheet can
+// leave the view with no size while it still holds it, and the toolbar sizes the item by the size the
+// view has then: an item put into the toolbar from the sheet showed only its empty glass (the Scale
+// item of the single window, which no default set has). A view that has no size of its own (a box)
+// keeps the size it first had through constraints of its own, and every view gets that size back.
+static const void *TSToolbarViewSizeKey = &TSToolbarViewSizeKey;
+static void TSKeepToolbarViewSize(NSView *view)
+{
+    if (![view isKindOfClass: [NSView class]])
+        return;
+    NSValue *kept = objc_getAssociatedObject(view, TSToolbarViewSizeKey);
+    NSSize size = view.frame.size;
+    if (! kept) {
+        if (size.width <= 0 || size.height <= 0)
+            return;
+        objc_setAssociatedObject(view, TSToolbarViewSizeKey, [NSValue valueWithSize: size], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        NSSize own = view.intrinsicContentSize;
+        if (own.width == NSViewNoIntrinsicMetric && own.height == NSViewNoIntrinsicMetric)
+            [NSLayoutConstraint activateConstraints: @[[view.widthAnchor constraintEqualToConstant: size.width],
+                                                       [view.heightAnchor constraintEqualToConstant: size.height]]];
+        return;
+    }
+    if (size.width <= 0 || size.height <= 0)
+        [view setFrameSize: kept.sizeValue];
+}
+
 - (NSToolbarItem*) makeToolbarItemWithItemIdentifier:(NSString*)itemIdent key:(NSString*)itemKey customView:(id)customView
 {
 	NSToolbarItem*	toolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemKey];
+	TSKeepToolbarViewSize(customView);
 	[toolbarItem setView: customView];
     if (atLeastMonterey) {
         NSButton *myButton = customView;
@@ -489,6 +516,7 @@ else
 - (NSToolbarItem*) makeToolbarItemFixedWithItemIdentifier:(NSString*)itemIdent key:(NSString*)itemKey customView:(id)customView
 {
     NSToolbarItem*    toolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemKey];
+    TSKeepToolbarViewSize(customView);
     [toolbarItem setView: customView];
     /*
     [toolbarItem setMinSize:NSMakeSize(NSWidth([customView frame]), NSHeight([customView frame]))];

@@ -33,6 +33,8 @@ signatures = ['- (NSToolbarItem*) makeToolbarItemWithItemIdentifier:(NSString*)i
               '- (NSToolbarItem*) makeToolbarItemWithItemIdentifier:(NSString*)itemIdent key:(NSString*)itemKey customView:(id)customView',
               '- (NSToolbarItem*) makeMouseModeItemWithItemIdentifier:']
 methods = '\n'.join(method(s) for s in signatures)
+# The helper that keeps the size of an item's view (TSToolbarController.m).
+methods = span('static const void *TSToolbarViewSizeKey', '        [view setFrameSize: kept.sizeValue];\n}') + '\n' + methods
 
 # Both preview toolbars build their Mouse Mode item with the helper compiled below.
 item_for = production_method(toolbar, '- (NSToolbarItem *) toolbar: (NSToolbar *)toolbar itemForItemIdentifier:')
