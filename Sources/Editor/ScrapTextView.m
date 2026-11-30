@@ -109,6 +109,8 @@
           }
     }
 
+    // The Experiment's source: Replace All holds its clip still (#72). This method does not call super.
+    TSAdvancedFindHoldScrollsOf(self);
 }
 
 - (id)initWithFrame:(NSRect)frameRect

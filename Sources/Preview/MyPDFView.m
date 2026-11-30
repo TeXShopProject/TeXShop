@@ -25,6 +25,7 @@
 #import <AppKit/AppKit.h>
 #import "MyPDFView.h"
 #import "TSOlderPanelLayout.h"
+#import "TSPreviewAppearance.h"
 #import "TSDocument.h"
 #import "globals.h"
 #import <Carbon/Carbon.h>
@@ -103,6 +104,45 @@ NSData *draggedData;
 	// The field takes magnifications up to PDF_MAX_SCALE; the arrows go as far, as in the Preview window.
 	[myStepper setMaxValue: PDF_MAX_SCALE];
 	[myStepper1 setMaxValue: PDF_MAX_SCALE];
+	// The image follows the Appearance of the Preview (Settings, or the document's own, #84).
+	[[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(imageAppearanceDefaultsChanged:)
+		name: NSUserDefaultsDidChangeNotification object: SUD];
+	[self updateImageAppearance];
+}
+
+// The Appearance of the Preview, as the Preview window has it (TSPreviewAppearance.h): Dark shows
+// the image inverted as Dark shows pages, System follows macOS, Light shows it as it is.
+- (NSInteger)imageAppearanceMode
+{
+	return self.myDocument ? [self.myDocument previewAppearanceMode] : [SUD integerForKey: TSPreviewAppearanceModeKey];
+}
+
+- (void)updateImageAppearance
+{
+	BOOL invert = TSPreviewShouldInvert([self imageAppearanceMode], NSApp.effectiveAppearance);
+	if (invert == imageInverted && self.wantsLayer)
+		return;
+	imageInverted = invert;
+	self.wantsLayer = YES;
+	// Inverted as it is drawn, as the pages of the Preview window. The view keeps the appearance of
+	// the window: an appearance of its own would pass to the scroll bars and keep the view from
+	// following macOS back to light. The knob is chosen as the Preview window chooses it.
+	self.contentFilters = invert ? TSPreviewInversionFilters() : @[];
+	if (self.enclosingScrollView)
+		TSPreviewMatchScrollerKnob(self.enclosingScrollView, invert);
+	[self setNeedsDisplay: YES];
+}
+
+- (void)imageAppearanceDefaultsChanged: (NSNotification *)notification
+{
+	[self updateImageAppearance];
+}
+
+// System follows macOS when it changes between light and dark.
+- (void)viewDidChangeEffectiveAppearance
+{
+	[super viewDidChangeEffectiveAppearance];
+	[self updateImageAppearance];
 }
 
 - (NSInteger)mouseMode
@@ -961,6 +1001,13 @@ failed. If you change the code below, be sure to test carefully!
 	else if ((documentType == isTIFF) || (documentType == isJPG) || (documentType == isEPS))
 	{
 		pageRect = NSMakeRect(0,0,totalWidth,totalHeight);
+		// Shown dark, the space around a picture smaller than the window is drawn light and
+		// inverted with it, as the gutter around the pages of the Preview window.
+		if (imageInverted && [NSGraphicsContext currentContextDrawingToScreen])
+		{
+			[[NSColor whiteColor] set];
+			NSRectFill(aRect);
+		}
 		if ([NSGraphicsContext currentContextDrawingToScreen])
 		{
 			[self.pageBackgroundColor set];

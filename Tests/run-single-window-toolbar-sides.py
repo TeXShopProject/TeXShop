@@ -75,6 +75,8 @@ item_for = production_method(toolbar, '- (NSToolbarItem *) toolbar: (NSToolbar *
 branch = span(toolbar, '    if ([itemIdent isEqual: skSidesTID]) {', 'splitView: sides dividerIndex: 0];\n    }\n')
 if item_for.count(branch) != 1:
     fail('itemForItemIdentifier makes the item')
+# The lists of the image window's toolbar, which the default sets name.
+image_lists = span(toolbar, 'static NSArray *TSImageToolbarAllowedItems(void)', '             NSToolbarFlexibleSpaceItemIdentifier, NSToolbarPrintItemIdentifier];\n}')
 methods = '\n'.join(method(toolbar, s) for s in (
     '- (NSArray *) toolbarDefaultItemIdentifiers:', '- (void) keepSidesInFullSplitToolbar',
     '- (NSArray *) defaultItemIdentifiersOfToolbar:'))
@@ -207,7 +209,7 @@ int main(void) {
     return 0;
 }
 '''
-program = program.replace('CONSTANTS', constants).replace('SIDES', sides).replace('METHODS', methods).replace('BRANCH', branch)
+program = program.replace('CONSTANTS', constants).replace('SIDES', sides).replace('METHODS', image_lists + '\n' + methods).replace('BRANCH', branch)
 if args.mutation:
     old, new = MUTATIONS[args.mutation]
     assert program.count(old) == 1, args.mutation

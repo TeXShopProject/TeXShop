@@ -55,6 +55,7 @@ MUTATIONS = {
     'appearance-no-redraw': ('window', '    self.ownPreviewAppearance = @(mode);\n    [self updatePreviewAppearance];\n', '    self.ownPreviewAppearance = @(mode);\n'),
     'appearance-no-redraw-on-theme': ('window', '    if (!(own == self.ownPreviewAppearance || [own isEqual: self.ownPreviewAppearance]))\n        [self updatePreviewAppearance];\n', ''),
     'appearance-split-part': ('window', '    [self.myPDFKitView2 updateDarkModeInversion];\n', ''),
+    'appearance-image-window': ('window', '    [(MyPDFView *)[self pdfView] updateImageAppearance];\n', ''),
     'appearance-experiment': ('window', '    [scrapPDFKitView updateExperimentAppearance: nil];\n', ''),
     'appearance-kept-when-gone': ('window', '    [self updateExperimentThemeColors];\n    [self followThemeWithPreviewAppearance];\n    return self.windowThemeColors;', '    [self updateExperimentThemeColors];\n    return self.windowThemeColors;'),
     'appearance-any-mode': ('window', '    if (mode < TSPreviewAppearanceSystem || mode > TSPreviewAppearanceDark)\n        return;\n', ''),
@@ -127,6 +128,13 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 - (void)updateExperimentAppearance:(id)n { self.appearances++; }
 - (void)updateDarkModeInversion { self.appearances++; }
 @end
+// The image view of the window of a picture (MyPDFView).
+@interface MyPDFView : Experiment
+- (void)updateImageAppearance;
+@end
+@implementation MyPDFView
+- (void)updateImageAppearance { self.appearances++; }
+@end
 
 @interface Document : NSObject {
 @public
@@ -138,6 +146,8 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 @property (strong) NSDictionary *windowThemeColors;
 @property (strong) Experiment *experimentConsole;
 @property (strong) Experiment *myPDFKitView, *myPDFKitView2;
+@property (strong) MyPDFView *imageView;
+- (id)pdfView;
 @property (strong) NSNumber *ownPreviewAppearance;
 @property (strong) NSDictionary *applied;
 @property NSInteger applications;
@@ -155,6 +165,7 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 @end
 @implementation Document
 - (void)changeColorsUsingDictionary:(NSDictionary *)d { self.applied = d; self.applications++; }
+- (id)pdfView { return self.imageView; }
 ''' + methods + notified + r'''
 @end
 
@@ -192,7 +203,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSWindow *preview = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
     doc->scrapTextView = [Experiment new]; doc->scrapPDFKitView = [Experiment new];
     doc.experimentConsole = [Experiment new]; doc.experimentConsole.isWindowLoaded = YES;
-    doc.myPDFKitView = [Experiment new]; doc.myPDFKitView2 = [Experiment new];
+    doc.myPDFKitView = [Experiment new]; doc.myPDFKitView2 = [Experiment new]; doc.imageView = [MyPDFView new];
     [SUD setInteger:TSPreviewAppearanceSystem forKey:TSPreviewAppearanceModeKey];
 
     // The themes of Settings.
@@ -359,6 +370,7 @@ int main(int argc, char **argv) { @autoreleasepool {
           @"with a theme of its own the choice is the document's only; Settings is not written");
     Check(preview1.appearances > 0 && preview2.appearances > 0 && experiment.appearances > 0 && redrawn() >= shown + 3,
           @"its Preview, the other part of a split Preview and Experiment are shown with it");
+    Check(doc.imageView.appearances > 0, @"the window of a picture of the document is shown with it");
     [SUD setInteger:TSPreviewAppearanceSystem forKey:TSPreviewAppearanceModeKey];
     Check(doc.previewAppearanceMode == TSPreviewAppearanceDark, @"a change of Settings leaves the document's own Appearance alone");
     [doc choosePreviewAppearance:7];

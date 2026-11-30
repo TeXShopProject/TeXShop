@@ -9,6 +9,7 @@
 #import "TSExperimentConsoleController.h"
 #import "TSPreviewAppearance.h"
 #import "MyPDFKitView.h"
+#import "MyPDFView.h"
 
 @implementation TSDocument (WindowTheme)
 
@@ -78,6 +79,7 @@
 {
     [self.myPDFKitView updateDarkModeInversion];
     [self.myPDFKitView2 updateDarkModeInversion];
+    [(MyPDFView *)[self pdfView] updateImageAppearance];
     [scrapPDFKitView updateExperimentAppearance: nil];
 }
 

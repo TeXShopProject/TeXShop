@@ -603,14 +603,14 @@ else
     NSArray *descriptions = @[@"Move Tool", @"Smaller Magnifying Glass", @"Magnifying Glass", @"Choose Tool"];
     NSArray *toolTipKeys = @[@"tiToolTipMouseModeScroll", @"tiToolTipMouseModeMagnify",
                              @"tiToolTipMouseModeMagnifyLarge", @"tiToolTipMouseModeSelectPDF"];
-    NSArray *tags = @[@(MOUSE_MODE_SCROLL), @(MOUSE_MODE_MAG_GLASS), @(MOUSE_MODE_MAG_GLASS_L), @(MOUSE_MODE_SELECT)];
+    NSArray *segmentTags = @[@(MOUSE_MODE_SCROLL), @(MOUSE_MODE_MAG_GLASS), @(MOUSE_MODE_MAG_GLASS_L), @(MOUSE_MODE_SELECT)];
     NSMutableArray *images = [NSMutableArray array];
     for (NSUInteger segment = 0; segment < symbols.count; segment++)
         [images addObject: [NSImage imageWithSystemSymbolName: symbols[segment] accessibilityDescription: descriptions[segment]] ?: [NSImage new]];
     NSSegmentedControl *control = [NSSegmentedControl segmentedControlWithImages: images trackingMode: NSSegmentSwitchTrackingSelectOne
                                                                           target: imageView action: @selector(changeMouseMode:)];
     for (NSUInteger segment = 0; segment < symbols.count; segment++) {
-        [control setTag: [tags[segment] integerValue] forSegment: segment];
+        [control setTag: [segmentTags[segment] integerValue] forSegment: segment];
         [control setToolTip: NSLocalizedStringFromTable(toolTipKeys[segment], @"ToolbarItems", nil) forSegment: segment];
     }
     [control selectSegmentWithTag: [imageView mouseMode]];
@@ -808,6 +808,22 @@ static void TSSetToolbarKeepingFrame(NSWindow *window, NSToolbar *toolbar, BOOL 
         [window setFrame: frame display: NO];
 }
 
+// The toolbar of the window of an image file (kPDFToolbarIdentifier). An image has no source to
+// typeset, so the typesetting items, the macros and the sync marks are not offered there; its one
+// pair of page buttons is that of the Preview window, and it has the Appearance of the Preview window.
+static NSArray *TSImageToolbarAllowedItems(void)
+{
+    return @[kPreviousPageButtonTID, kNextPageButtonTID, kGotoPageTID, kMagnificationTID, kMouseModeTID,
+             TSPreviewAppearanceToolbarID, NSToolbarPrintItemIdentifier, NSToolbarCustomizeToolbarItemIdentifier,
+             NSToolbarFlexibleSpaceItemIdentifier, NSToolbarSpaceItemIdentifier, NSToolbarSeparatorItemIdentifier];
+}
+
+static NSArray *TSImageToolbarDefaultItems(void)
+{
+    return @[kMagnificationTID, kMouseModeTID, TSPreviewAppearanceToolbarID,
+             NSToolbarFlexibleSpaceItemIdentifier, NSToolbarPrintItemIdentifier];
+}
+
 - (void) setupToolbar
 {
     NSWindow *tempWindow;
@@ -853,11 +869,15 @@ if (@available(macOS 11.0, *))
         TSWindowTookFrameWithToolbar((NSWindow *)[self fullSplitWindow]));
     [self keepOnePreviewPagePairInToolbar: self.pdfKitWindow.toolbar];
     [self keepOnePreviewPagePairInToolbar: [[self fullSplitWindow] toolbar]];
+    // The image window the same way (#27), after the items it no longer offers have left it.
+    [self keepImageToolbarItems: [[self pdfWindow] toolbar]];
+    [self keepOnePreviewPagePairInToolbar: [[self pdfWindow] toolbar]];
     [self keepSidesInFullSplitToolbar];
 // added by Terada (from this line)
-    for (NSString *identifier in @[kPDFKitToolbarIdentifier, kFullWindowToolbarIdentifier]) {
-        NSToolbar *previewToolbar = [identifier isEqual:kPDFKitToolbarIdentifier]
-            ? self.pdfKitWindow.toolbar : [self.fullSplitWindow toolbar];
+    // The image window got the Appearance item in 6.00: a toolbar saved before shows it once too.
+    for (NSString *identifier in @[kPDFKitToolbarIdentifier, kFullWindowToolbarIdentifier, kPDFToolbarIdentifier]) {
+        NSToolbar *previewToolbar = [identifier isEqual:kPDFKitToolbarIdentifier] ? self.pdfKitWindow.toolbar
+            : [identifier isEqual:kPDFToolbarIdentifier] ? [[self pdfWindow] toolbar] : [self.fullSplitWindow toolbar];
         if (!previewToolbar) continue;
         NSString *key = [@"TSPreviewAppearanceToolbarInstalled-" stringByAppendingString:identifier];
         if (![SUD boolForKey:key]) {
@@ -1016,14 +1036,25 @@ static NSMenu *TSPreviewMagnificationMenu(NSMenu *menu)
 }
 
 // The arrow-only page items (PreviousPageKIT, NextPageKIT) duplicated the document
-// arrow items. Toolbars saved with them show the document arrow items instead.
+// arrow items. Toolbars saved with them show the document arrow items instead (#27).
+// The window of an image file had the same second pair (PreviousPage, NextPage).
 static NSString *TSPreviewPageItemKey(NSString *itemIdent)
 {
     if ([itemIdent isEqual: kPreviousPageKKTID])
         return kPreviousPageButtonKKTID;
     if ([itemIdent isEqual: kNextPageKKTID])
         return kNextPageButtonKKTID;
+    if ([itemIdent isEqual: kPreviousPageTID])
+        return kPreviousPageButtonTID;
+    if ([itemIdent isEqual: kNextPageTID])
+        return kNextPageButtonTID;
     return itemIdent;
+}
+
+static BOOL TSIsPreviewPageButtonKey(NSString *itemKey)
+{
+    return [itemKey isEqual: kPreviousPageButtonKKTID] || [itemKey isEqual: kNextPageButtonKKTID]
+        || [itemKey isEqual: kPreviousPageButtonTID] || [itemKey isEqual: kNextPageButtonTID];
 }
 
 - (NSToolbarItem *)makePreviewPageItemWithItemIdentifier:(NSString *)itemIdent
@@ -1035,6 +1066,15 @@ static NSString *TSPreviewPageItemKey(NSString *itemIdent)
 
     if ([itemKey isEqual: kNextPageButtonKKTID])
         return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemKey symbolName: @"arrow.down.doc" accessibility: @"Next Page" imageName:@"NextPageAlternateAction" newImageName:@"NextPageAlternateAction" target:self action:@selector(doNextPageKK:)];
+
+    // The page buttons of the image window, with the look of those of the Preview window. They turn
+    // the pages of the image view. (They were made and dropped once, and the nil item then lost its
+    // title in its menu form: Customize Toolbar of an image window raised.)
+    if ([itemKey isEqual: kPreviousPageButtonTID])
+        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemKey symbolName: @"arrow.up.doc" accessibility: @"Previous Page" imageName:@"PreviousPageAlternateAction" newImageName:@"PreviousPageAlternateAction" target:self action:@selector(doPreviousPage:)];
+
+    if ([itemKey isEqual: kNextPageButtonTID])
+        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemKey symbolName: @"arrow.down.doc" accessibility: @"Next Page" imageName:@"NextPageAlternateAction" newImageName:@"NextPageAlternateAction" target:self action:@selector(doNextPage:)];
 
     return nil;
 }
@@ -1050,7 +1090,7 @@ static NSString *TSPreviewPageItemKey(NSString *itemIdent)
     NSArray *items = toolbar.items;
     for (NSUInteger index = 0; index < items.count; index++) {
         NSString *itemKey = TSPreviewPageItemKey([items[index] itemIdentifier]);
-        if (![itemKey isEqual: kPreviousPageButtonKKTID] && ![itemKey isEqual: kNextPageButtonKKTID])
+        if (!TSIsPreviewPageButtonKey(itemKey))
             continue;
         if ([kept containsObject: itemKey])
             [extra addIndex: index];
@@ -1068,6 +1108,19 @@ static NSString *TSPreviewPageItemKey(NSString *itemIdent)
             [toolbar insertItemWithItemIdentifier: itemKey atIndex: index];
         }
     }
+}
+
+// A toolbar of the image window saved by an earlier version keeps only the items offered now: the
+// items of typesetting, macros and sync marks leave it. (Its second pair of page buttons becomes the
+// first pair in keepOnePreviewPagePairInToolbar:.)
+- (void)keepImageToolbarItems:(NSToolbar *)toolbar
+{
+    if (! [toolbar.identifier isEqual: kPDFToolbarIdentifier])
+        return;
+    NSArray *allowed = TSImageToolbarAllowedItems();
+    for (NSInteger index = (NSInteger)toolbar.items.count - 1; index >= 0; index--)
+        if (! [allowed containsObject: TSPreviewPageItemKey([toolbar.items[index] itemIdentifier])])
+            [toolbar removeItemAtIndex: index];
 }
 
 - (NSToolbarItem *) toolbar: (NSToolbar *)toolbar itemForItemIdentifier: (NSString *) itemIdent willBeInsertedIntoToolbar:(BOOL) willBeInserted {
@@ -1471,24 +1524,6 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 	}
 
 
-    // The page buttons of the image window. They were made and dropped, and the nil item then lost its title in its
-    // menu form: Customize Toolbar of an image window raised. They turn the pages of the image view, like the
-    // Previous Page and Next Page items, and look like the page buttons of the Preview window.
-    if ([itemIdent isEqual: kPreviousPageButtonTID])
-        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.up.doc" accessibility: @"Previous Page" imageName:@"PreviousPageAlternateAction" newImageName:@"PreviousPageAlternateAction" target:self action:@selector(doPreviousPage:)];
-    if ([itemIdent isEqual: kNextPageButtonTID])
-        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.down.doc" accessibility: @"Next Page" imageName:@"NextPageAlternateAction" newImageName:@"NextPageAlternateAction" target:self action:@selector(doNextPage:)];
-
-
-	if ([itemIdent isEqual: kPreviousPageTID])
-    {
-        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.up.doc" accessibility: @"Previous Page" imageName:@"PreviousPageAlternateAction" newImageName:@"PreviousPageAlternateAction" target:self action:@selector(doPreviousPage:)];
-     }
-	if ([itemIdent isEqual: kNextPageTID])
-    {
-        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.down.doc" accessibility: @"Next Page" imageName:@"NextPageAlternateAction" newImageName:@"NextPageAlternateAction" target:self action:@selector(doNextPage:)];
-     }
-    
     if ([itemIdent isEqual: kHtmlPreviousPageButtonTID])
     {
         return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"chevron.left" accessibility: @"Previous Page" imageName:@"PreviousPageAction" newImageName:@"chevron.left" target:self action:@selector(doHtmlPreviousPage:)];
@@ -1938,20 +1973,10 @@ if ([itemIdent isEqual: kSplitKKTID]) {
         }
     }
 
-	if ([toolbarID isEqual:kPDFToolbarIdentifier]) {
-
-		return [NSArray arrayWithObjects:
-					kPreviousPageTID,
-					kNextPageTID,
-					kTypesetEETID,
-					NSToolbarPrintItemIdentifier,
-					kMagnificationTID,
-					kGotoPageTID,
-					kMouseModeTID, // mitsu 1.29 (O)
-					NSToolbarFlexibleSpaceItemIdentifier,
-					NSToolbarSpaceItemIdentifier,
-				nil];
-	}
+	// The window of an image file (JPEG, TIFF and PNG) shows one picture: its default set has the
+	// items that act on a picture, with the Appearance of the Preview window.
+	if ([toolbarID isEqual:kPDFToolbarIdentifier])
+		return TSImageToolbarDefaultItems();
 
 	if ([toolbarID isEqual:kPDFKitToolbarIdentifier]) {
         
@@ -2229,34 +2254,8 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 
         }
 
-	if ([toolbarID isEqual:kPDFToolbarIdentifier]) {
-
-		return [NSArray arrayWithObjects:
-					kPreviousPageButtonTID,
-					kNextPageButtonTID,
-					kPreviousPageTID,
-					kNextPageTID,
-					kTypesetEETID,
-					kProgramEETID,
-					kMacrosEETID,
-					kTeXTID,
-					kLaTeXTID,
-					kBibTeXTID,
-					kMakeIndexTID,
-					kMetaPostTID,
-					kMetaFontID,
-					kGotoPageTID,
-					kMagnificationTID,
-					kMouseModeTID,
-					kSyncMarksTID,
-					NSToolbarPrintItemIdentifier,
-					NSToolbarCustomizeToolbarItemIdentifier,
-					NSToolbarFlexibleSpaceItemIdentifier,
-					NSToolbarSpaceItemIdentifier,
-					NSToolbarSeparatorItemIdentifier,
-				nil];
-
-	}
+	if ([toolbarID isEqual:kPDFToolbarIdentifier])
+		return TSImageToolbarAllowedItems();
 
 	if ([toolbarID isEqual:kPDFKitToolbarIdentifier]) {
         

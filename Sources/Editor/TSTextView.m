@@ -31,6 +31,7 @@
 #import "globals.h"
 #import "TSDocument.h" // mitsu 1.29 (T2-4)
 #import "TSStyledCopy.h"
+#import "TSAdvancedFindTextView.h"
 #import "MyPDFKitView.h"
 #import "TSWindowManager.h" // mitsu 1.29 (T2)
 #import "TSEncodingSupport.h"
@@ -113,6 +114,8 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 
     
     [super awakeFromNib];
+    // Before anything observes the clip view: Replace All holds it still (#72).
+    TSAdvancedFindHoldScrollsOf(self);
     
 	TSLayoutManager *layoutManager = [[TSLayoutManager alloc] init];
 	// Lay out only the text that is displayed or asked for, so that long documents
