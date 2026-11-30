@@ -361,7 +361,9 @@ int main(int argc, char **argv) { @autoreleasepool {
             NSRect shownLens = [[glass valueForKey:@"theSelectionRect"] rectValue];
             NSBitmapImageRep *drawn = [glass bitmapImageRepForCachingDisplayInRect:shownLens];
             [glass cacheDisplayInRect:shownLens toBitmapImageRep:drawn];
-            Check(DarkAt(drawn, .5, .5) == (k == 0), k == 0 ? @"Lens centre shows the formula" : @"Lens centre shows paper away from it");
+            // A dark preview draws the lens inverted, as its pages: the formula is then light on dark paper.
+            BOOL inverted = [objc_getAssociatedObject(view, sel_getUid("tsPreviewPagesInverted")) boolValue];
+            Check(DarkAt(drawn, .5, .5) == ((k == 0) != inverted), k == 0 ? @"Lens centre shows the formula" : @"Lens centre shows paper away from it");
             [view hideExperimentMagnifier];
         }
         lensCases++;
@@ -397,7 +399,9 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSRect shownLens = [[glass valueForKey:@"theSelectionRect"] rectValue];
         NSBitmapImageRep *drawn = [glass bitmapImageRepForCachingDisplayInRect:shownLens];
         [glass cacheDisplayInRect:shownLens toBitmapImageRep:drawn];
-        Check(DarkAt(drawn, .5, .5), @"An enlarged page shows the formula in the glass");
+        // A dark preview draws the lens inverted: the formula is then light.
+        BOOL inverted = [objc_getAssociatedObject(view, sel_getUid("tsPreviewPagesInverted")) boolValue];
+        Check(DarkAt(drawn, .5, .5) != inverted, @"An enlarged page shows the formula in the glass");
     }
     [view hideExperimentMagnifier];
     Post(Mouse(NSEventTypeLeftMouseUp, panel, start, 1, 0));

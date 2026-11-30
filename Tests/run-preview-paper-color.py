@@ -72,6 +72,8 @@ methods = '\n'.join([
 ])
 overview = texts['OverView.m']
 overview = overview.replace('#import "OverView.h"', '#import "OverView.h"\n#import "TSMagnifyingGlass.h"', 1) if 'TSMagnifyingGlass.h' not in overview else overview
+# The appearance header is included once, above, so that its mutations reach the glass too.
+overview = overview.replace('#import "TSPreviewAppearance.h"\n', '', 1)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
