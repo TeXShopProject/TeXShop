@@ -597,6 +597,15 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
     }
     if (shield.superview != scroll)
         [scroll addSubview:shield positioned:NSWindowAbove relativeTo:clip];
+    // The scrollers stay above the shield. AppKit puts a scroller it adds right above the clip
+    // view, below a shield added before it, and the shield then hid the top of the knob down to
+    // the first page (#85).
+    NSScroller *scroller = scroll.verticalScroller;
+    NSArray<NSView *> *subviews = scroll.subviews;
+    NSUInteger shieldIndex = [subviews indexOfObjectIdenticalTo:shield];
+    NSUInteger scrollerIndex = scroller ? [subviews indexOfObjectIdenticalTo:scroller] : NSNotFound;
+    if (scrollerIndex != NSNotFound && shieldIndex != NSNotFound && shieldIndex > scrollerIndex)
+        [scroll addSubview:shield positioned:NSWindowBelow relativeTo:scroller];
     PDFPage *page = view.document.pageCount ? [view.document pageAtIndex:0] : nil;
     if (!page) {
         shield.hidden = YES;

@@ -21,7 +21,8 @@ The test checks:
   (the one a scroll with two fingers uses) lets the top of the document reach the
   band (#80); below unit scale the clip view has AppKit's inset again. The
   vertical scroller starts at the band at every scale, also after the toolbar
-  is hidden or shown without a change of the Preview's size (#85). The
+  is hidden or shown without a change of the Preview's size, and nothing
+  covers the top of its knob at 100, 119, 150, 200 and 300% (#85). The
   stand-in preview is a PDFView, so the test installs
   TSPreviewScrollerKeeper itself; the production preview installs it when
   the document is set and when the view moves to a window;
@@ -118,6 +119,10 @@ MUTATIONS = {
     'scroller-inset-kept': ('TSPreviewScrollerKeeper.m',
         '    if (fabs(insets.top - wanted) >= 0.25) {\n',
         '    if (wanted > 0 && fabs(insets.top - wanted) >= 0.25) {\n'),
+    # The shield over the band paints above the vertical scroller and hides the top of the knob (#85).
+    'shield-over-knob': ('TSPreviewScrollerKeeper.m',
+        '    if (scrollerIndex != NSNotFound && shieldIndex != NSNotFound && shieldIndex > scrollerIndex)\n',
+        '    if (NO)\n'),
     # Hiding or showing the toolbar leaves the top inset and the scroller at the old band (#85).
     'toolbar-visibility-not-followed': ('TSPreviewScrollerKeeper.m',
         '    [window addObserver:self forKeyPath:@"contentLayoutRect" options:0 context:TSPreviewWindowLayoutContext];\n',
@@ -490,6 +495,36 @@ int main(int argc, char **argv) { @autoreleasepool {
                   [NSString stringWithFormat:@"at twice the scale the vertical scroller starts below the toolbar (%.1f, %.1f)%@",
                    NSMaxY(bar), NSMaxY(pw.contentLayoutRect), nibName]);
         }
+        // #85: the knob's top end can be seen below the band at every scale, fractional ones
+        // too. The shield over the band painted above the scroller and hid the knob's
+        // rounded top down to the first page (119%, RC6 real-device check).
+        for (NSNumber *scale in @[@1.0, @1.19, @1.5, @2.0, @3.0]) {
+            [pv setScaleFactor:scale.doubleValue];
+            ScrollTop(previewScroll); Settle(pw); TSPreviewViewDidLayout(pv); Settle(pw); ScrollTop(previewScroll); Settle(pw);
+            NSScroller *scroller = previewScroll.verticalScroller;
+            NSRect knob = [scroller convertRect:[scroller rectForPart:NSScrollerKnob] toView:nil];
+            CGFloat line = NSMaxY(pw.contentLayoutRect);
+            Check(scroller && NSHeight(knob) > 8 && NSMaxY(knob) <= line + 0.5,
+                  [NSString stringWithFormat:@"at %.2f the knob starts below the toolbar (%.1f, %.1f)%@", scale.doubleValue, NSMaxY(knob), line, nibName]);
+            // The knob's top end: from its top down by its width, where it is rounded.
+            NSRect cap = knob;
+            cap.size.height = fmin(NSWidth(knob), NSHeight(knob));
+            cap.origin.y = NSMaxY(knob) - NSHeight(cap);
+            NSArray<NSView *> *subviews = previewScroll.subviews;
+            NSUInteger index = [subviews indexOfObjectIdenticalTo:scroller];
+            NSString *cover = nil;
+            for (NSUInteger i = index == NSNotFound ? 0 : index + 1; i < subviews.count; i++) {
+                NSView *above = subviews[i];
+                if (above.hidden || above == previewScroll.horizontalScroller)
+                    continue;
+                if (!NSIsEmptyRect(NSIntersectionRect([above convertRect:above.bounds toView:nil], cap)))
+                    cover = NSStringFromClass(above.class);
+            }
+            Check(index != NSNotFound && cover == nil,
+                  [NSString stringWithFormat:@"at %.2f nothing covers the top of the knob (%@)%@", scale.doubleValue, cover ?: @"-", nibName]);
+        }
+        [pv setScaleFactor:2];
+        ScrollTop(previewScroll); Settle(pw); TSPreviewViewDidLayout(pv); Settle(pw); ScrollTop(previewScroll); Settle(pw);
         // #85: hiding the toolbar, as full screen does, changes the band but not the size of
         // the Preview, which is not laid out again. Its top inset and vertical scroller follow
         // the band, and again when the toolbar comes back.
