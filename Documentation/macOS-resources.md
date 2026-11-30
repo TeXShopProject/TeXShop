@@ -2,7 +2,9 @@
 
 TeXShop reads one file of macOS itself at run time. It is not part of the
 application and not documented by Apple, so it has to be checked after each major
-update of macOS.
+update of macOS. TeXShop otherwise uses only the public interfaces of macOS; this
+file is kept as a deliberate exception, because no public interface gives the
+translated names of Unicode blocks.
 
 ## Unicode block names of the Character Viewer
 
@@ -32,10 +34,26 @@ python3 Scripts/check-unicode-block-titles.py
 ```
 
 on that version. It checks that the file is there and can be read, that it has
-the twelve languages of TeXShop, and that every name in it matches a block of ICU,
-and it lists the blocks of ICU that the file does not name. It exits with a status
-other than 0 when the file, a language or a match is missing. A copy of the file
-from another Mac can be given as an argument. Add the result to the table below.
+the twelve languages of TeXShop, that every name in it matches a block of ICU, and
+that the name of a known block (Hiragana) is there in Japanese, and it lists the
+blocks of ICU that the file does not name. It exits with a status other than 0 when
+the file, a language, a match or the known name is missing. A copy of the file from
+another Mac can be given as an argument. Then run
+
+```sh
+python3 Tests/run-glyph-popover.py
+```
+
+which shows Character Info in the twelve languages with the file of that Mac, and
+checks that a missing, unreadable or changed file gives the English names. Add the
+result to the table below.
+
+Steps, in short:
+
+1. The path: `/System/Library/Input Methods/CharacterPalette.app/Contents/Resources/UnicodeBlocks_Title.loctable` (check 1).
+2. The number of languages read: twelve (check 2).
+3. A known block: Hiragana in Japanese (check 5).
+4. The tests: `Scripts/check-unicode-block-titles.py` and `Tests/run-glyph-popover.py`.
 
 | macOS | Names in the file | Blocks of ICU without a name | Checked |
 | --- | --- | --- | --- |
