@@ -7,6 +7,8 @@
 #import "ScrapTextView.h"
 #import "ScrapPDFKitView.h"
 #import "TSExperimentConsoleController.h"
+#import "TSPreviewAppearance.h"
+#import "MyPDFKitView.h"
 
 @implementation TSDocument (WindowTheme)
 
@@ -34,6 +36,49 @@
     self.windowThemeColors = colors;
     [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];
     [self updateExperimentThemeColors];
+    [self followThemeWithPreviewAppearance];
+}
+
+// A document with a theme of its own keeps the Appearance of its Preview for itself, starting from that of Settings, so
+// that a theme hard to read light or dark is shown as it reads best without changing the other documents. Without it the
+// document follows Settings again.
+- (void) followThemeWithPreviewAppearance
+{
+    NSNumber *own = self.ownPreviewAppearance;
+    if (self.windowThemeTitle == nil)
+        self.ownPreviewAppearance = nil;
+    else if (own == nil)
+        self.ownPreviewAppearance = @([SUD integerForKey: TSPreviewAppearanceModeKey]);
+    if (!(own == self.ownPreviewAppearance || [own isEqual: self.ownPreviewAppearance]))
+        [self updatePreviewAppearance];
+}
+
+- (NSInteger) previewAppearanceMode
+{
+    if (self.ownPreviewAppearance != nil)
+        return self.ownPreviewAppearance.integerValue;
+    return [SUD integerForKey: TSPreviewAppearanceModeKey];
+}
+
+// The Appearance item of the Preview or Experiment of this document: its own choice while it has a theme of its own,
+// otherwise the choice of Settings, which the Previews of all such documents follow.
+- (void) choosePreviewAppearance: (NSInteger)mode
+{
+    if (mode < TSPreviewAppearanceSystem || mode > TSPreviewAppearanceDark)
+        return;
+    if (self.windowThemeTitle == nil) {
+        [SUD setInteger: mode forKey: TSPreviewAppearanceModeKey];
+        return;
+    }
+    self.ownPreviewAppearance = @(mode);
+    [self updatePreviewAppearance];
+}
+
+- (void) updatePreviewAppearance
+{
+    [self.myPDFKitView updateDarkModeInversion];
+    [self.myPDFKitView2 updateDarkModeInversion];
+    [scrapPDFKitView updateExperimentAppearance: nil];
 }
 
 // Experiment of this document follows its theme too.
@@ -90,6 +135,7 @@
     if (self.windowThemeColors == nil)
         self.windowThemeTitle = nil;
     [self updateExperimentThemeColors];
+    [self followThemeWithPreviewAppearance];
     return self.windowThemeColors;
 }
 

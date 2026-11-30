@@ -9921,7 +9921,7 @@ else
     // the Appearance toolbar item (TSPreviewAppearanceModeKey) replaces it.
     if (!_pdfViewReady || _updatingPreviewAppearance) return;
     _updatingPreviewAppearance = YES;
-    if (TSPreviewShouldInvert([SUD integerForKey:TSPreviewAppearanceModeKey], NSApp.effectiveAppearance))
+    if (TSPreviewShouldInvert([self previewAppearanceMode], NSApp.effectiveAppearance))
         [self applyDarkModeInversionFilter];
     else
         [self removeDarkModeInversionFilter];
@@ -9991,6 +9991,12 @@ else
     dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf updateDarkModeInversion]; });
 }
 
+// The Appearance of the document's Preview: its own while it has a theme of its own (Issue #84), or that of Settings.
+- (NSInteger)previewAppearanceMode
+{
+    return self.myDocument ? [self.myDocument previewAppearanceMode] : [SUD integerForKey:TSPreviewAppearanceModeKey];
+}
+
 - (void)updatePreviewPaperColor
 {
     if (!_pdfViewReady) return;
@@ -10005,7 +10011,7 @@ else
     NSDictionary *theme = self.myDocument ? [self.myDocument themeColorsForDark:dark] : (dark ? darkColors : liteColors);
     NSColor *themeColor = [[TSColorSupport sharedInstance] opaqueColorForKey:@"PreviewBackground"
         fromDictionary:theme isWindowDark:dark];
-    NSColor *paper = TSPreviewPaperColor([SUD integerForKey:TSPreviewAppearanceModeKey], NSApp.effectiveAppearance, themeColor);
+    NSColor *paper = TSPreviewPaperColor([self previewAppearanceMode], NSApp.effectiveAppearance, themeColor);
     NSColor *old = self.previewPaperColor;
     if (old == paper || [old isEqual:paper]) return;
     self.previewPaperColor = paper;
@@ -10020,7 +10026,7 @@ else
     if (!_drawer) return;
     NSWindow *drawerWindow = _drawer.contentView.window;
     if (!drawerWindow) return;
-    NSInteger mode = [SUD integerForKey:TSPreviewAppearanceModeKey];
+    NSInteger mode = [self previewAppearanceMode];
     NSAppearanceName name = mode == TSPreviewAppearanceLight ? NSAppearanceNameAqua
                           : mode == TSPreviewAppearanceDark ? NSAppearanceNameDarkAqua : nil;
     if ([drawerWindow.appearance.name isEqualToString:name] || (!name && !drawerWindow.appearance)) return;
