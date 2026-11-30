@@ -8,7 +8,9 @@ state macOS kept of the single window (minimized, say) went to the hidden source
 of a source is a window macOS keeps, as the Preview of a PDF by itself was; it waits for its source,
 which macOS opens again, and is not brought back when it was shown next to the single window. The
 single window is handed to macOS for its own identifier. A Preview closed while its source stays open
-is kept closed: it is opened again as its source opens, and closed again.
+is kept closed: it is opened again as its source opens, and closed again. A document macOS brings back
+does not bring its source in front half a second later (Open With Source in Front, or tabs): in 6.00 RC6
+build 2975 that put the source of the last document in front of the Preview that was in front.
 
 The production code runs unchanged in stand-ins: the statements of windowControllerDidLoadNib: that make
 the windows kept, TSDocument's restoreDocumentWindowWithIdentifier:, previewWindowForRestoration and
@@ -45,6 +47,9 @@ CLOSED_RESTORE = ('            // Opened again as the source opened, a Preview c
                   '                [self.pdfKitWindow close];\n')
 ORDER_START = '// While TeXShop quits, its windows close after macOS has kept them; they are not kept closed.\n'
 ORDER_END = '        [self.myDocument invalidateRestorableState];\n}\n'
+FRONT_START = ('    NSInteger value = [SUD integerForKey:OpenAsTabsKey];\n    \n'
+               '    if (([SUD boolForKey:SourceAndPreviewInSameWindowKey])')
+FRONT_END = '        [self performSelector: bSelector withObject: self afterDelay: 1];\n    }\n    \n    }\n'
 MUTATIONS = {
     'preview-not-kept': ('kept', '        self.pdfKitWindow.identifier = TSPreviewWindowOfSourceRestorationIdentifier;\n', ''),
     'one-window-without-identifier': ('kept', KEPT_END, '    }\n'),
@@ -66,6 +71,14 @@ MUTATIONS = {
     'closed-not-restored': ('closedrestore', '                [self.pdfKitWindow close];\n', '                ;\n'),
     'closing-not-noticed': ('order', '        [self.myDocument invalidateRestorableState];\n', '        ;\n'),
     'closed-while-quitting': ('order', '    if (TSPreviewWindowsTerminating)\n        return;\n', ''),
+    # 6.00 RC6 build 2975: the source of the document opened last came in front of the restored windows.
+    'restored-source-brought-front': ('front', '        if (! self.loadingRestoredWindows) {\n            SEL aSelector = @selector(switchFrontWindow);',
+                                      '        if (YES) {\n            SEL aSelector = @selector(switchFrontWindow);'),
+    'restored-tab-source-brought-front': ('front', '        if (! self.loadingRestoredWindows) {\n            SEL aSelector = @selector(activateFrontWindow);',
+                                          '        if (YES) {\n            SEL aSelector = @selector(activateFrontWindow);'),
+    'restore-not-marked': ('doc', '    self.loadingRestoredWindows = YES;\n', ''),
+    'preview-restore-not-marked': ('preview', '    self.loadingRestoredWindows = YES;\n', ''),
+    'mark-left-on': ('doc', '        self.loadingRestoredWindows = loading;\n        return;', '        return;'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -94,9 +107,10 @@ parts = {
     'closedsave': span(doc_source, CLOSED_SAVE, CLOSED_SAVE),
     'closedrestore': span(doc_source, CLOSED_RESTORE, CLOSED_RESTORE),
     'order': span(win_source, ORDER_START, ORDER_END),
+    'front': span(doc_source, FRONT_START, FRONT_END),
 }
-sources = {'doc': doc_source, 'preview': doc_source, 'move': doc_source, 'kept': doc_source, 'closedsave': doc_source, 'closedrestore': doc_source}
-fragments = [(('statements: ' if k in ('kept', 'const', 'closedsave', 'closedrestore', 'order') else 'complete method: ') + k, sources.get(k, win_source), v) for k, v in parts.items()]
+sources = {'doc': doc_source, 'preview': doc_source, 'move': doc_source, 'kept': doc_source, 'closedsave': doc_source, 'closedrestore': doc_source, 'front': doc_source}
+fragments = [(('statements: ' if k in ('kept', 'const', 'closedsave', 'closedrestore', 'order', 'front') else 'complete method: ') + k, sources.get(k, win_source), v) for k, v in parts.items()]
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
     assert parts[which].count(old) == 1, args.mutation
@@ -108,6 +122,10 @@ program = r'''
 static int failures;
 static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAIL", what.UTF8String); if (!ok) failures++; }
 static NSMutableArray *calls;
+#define SUD [NSUserDefaults standardUserDefaults]
+static NSString *const OpenAsTabsKey = @"OpenAsTabs";
+static NSString *const SourceAndPreviewInSameWindowKey = @"SourceAndPreviewInSameWindow";
+static BOOL atLeastSierra = YES;
 
 // What the production methods call on super: recorded, nothing shown.
 @interface TestWindowBase : NSWindow
@@ -144,7 +162,7 @@ static NSMutableArray *calls;
 @implementation TestDocumentBase
 - (void)restoreDocumentWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state
                           completionHandler:(void (^)(NSWindow *, NSError *))completionHandler
-{ [calls addObject:@"super"]; completionHandler(nil, nil); }
+{ [calls addObject:@"super"]; if (self.windowControllers.count == 0) [self makeWindowControllers]; completionHandler(nil, nil); }
 @end
 @interface TSDocument : TestDocumentBase {
 @public
@@ -153,6 +171,7 @@ static NSMutableArray *calls;
     TestWindowBase *textWindow;
 }
 @property BOOL useTabs, useTabsWithFiles;
+@property BOOL loadingRestoredWindows;
 @property TSPreviewWindow *pdfKitWindow;
 @property NSWindowController *standardController;
 - (BOOL)useFullSplitWindow;
@@ -197,6 +216,15 @@ CLOSEDRESTORE}
     [calls addObject:@"makeWindowControllers"];
     self.standardController = [[NSWindowController alloc] initWithWindow:textWindow];
     [self addWindowController:self.standardController];
+    // The window loads with its controller, and windowControllerDidLoadNib: ends as here.
+    [self endOfWindowControllerDidLoadNib];
+}
+- (void)switchFrontWindow { [calls addObject:@"switchFrontWindow"]; }
+- (void)activateFrontWindow { [calls addObject:@"activateFrontWindow"]; }
+- (void)addTabbedWindows { [calls addObject:@"addTabbedWindows"]; }
+- (void)endOfWindowControllerDidLoadNib
+{
+FRONTSTATEMENTS
 }
 // As the real ones: the single window shows, the source window and the Preview hide, and back.
 - (void)doMove:(id)sender { [calls addObject:@"doMove"]; useFullSplitWindow = YES; fullSplitWindow.shown = YES; textWindow.shown = NO; self.pdfKitWindow.shown = NO; }
@@ -384,13 +412,39 @@ int main(int argc, char **argv) { @autoreleasepool {
         [d.pdfKitWindow orderOut:nil];
         check(calls.count == 0, @"the windows closing as TeXShop quits are not kept as closed");
     }
+    // A document macOS brings back does not bring its source in front of the restored windows; one
+    // opened now does, as Open With Source in Front or tabs ask.
+    for (NSNumber *tabs in @[@0, @1]) {
+        [SUD setInteger:tabs.integerValue forKey:OpenAsTabsKey];
+        NSString *front = tabs.boolValue ? @"activateFrontWindow" : @"switchFrontWindow";
+        NSString *how = tabs.boolValue ? @"tabs" : @"Open With Source in Front";
+        TSDocument *d = [TSDocument new]; [calls removeAllObjects];
+        [d restoreDocumentWindowWithIdentifier:@"_NS:1" state:reader([NSData data]) completionHandler:^(NSWindow *w, NSError *e) { }];
+        pump(0.8);
+        check([calls containsObject:@"makeWindowControllers"] && ![calls containsObject:front] && !d.loadingRestoredWindows,
+              [NSString stringWithFormat:@"the source window brought back by macOS (%@): not put in front (%@)", how, calls]);
+        d = [TSDocument new]; [calls removeAllObjects];
+        [d restoreDocumentWindowWithIdentifier:TSFullSplitWindowRestorationIdentifier state:reader([NSData data]) completionHandler:^(NSWindow *w, NSError *e) { }];
+        pump(0.8);
+        check(![calls containsObject:front] && !d.loadingRestoredWindows, [NSString stringWithFormat:@"the single window brought back by macOS (%@): the source not put in front (%@)", how, calls]);
+        d = [TSDocument new]; d.fileURL = url; [calls removeAllObjects];
+        [d previewWindowForRestoration];
+        pump(0.8);
+        check([calls containsObject:@"makeWindowControllers"] && ![calls containsObject:front] && !d.loadingRestoredWindows,
+              [NSString stringWithFormat:@"the Preview brought back by macOS before its source window (%@): the source not put in front (%@)", how, calls]);
+        d = [TSDocument new]; [calls removeAllObjects];
+        [d makeWindowControllers];
+        pump(0.8);
+        check([calls containsObject:front], [NSString stringWithFormat:@"a document opened now (%@): its source put in front (%@)", how, calls]);
+    }
+    [SUD removeObjectForKey:OpenAsTabsKey];
     if (failures) return 1;
     puts("PASS: the Preview of a source and the single window come back in their place, minimized if they were");
 } return 0; }
 '''
 names = {'CONSTANTS': 'const', 'WINENCODE': 'encode', 'WINRESTORE': 'restore', 'WINURL': 'url', 'WINWAIT': 'wait', 'WINCLASS': 'class',
          'KEPTSTATEMENTS': 'kept', 'DOCRESTORE': 'doc', 'DOCPREVIEW': 'preview', 'DOCMOVE': 'move',
-         'CLOSEDSAVE': 'closedsave', 'CLOSEDRESTORE': 'closedrestore', 'ORDERMETHOD': 'order'}
+         'CLOSEDSAVE': 'closedsave', 'CLOSEDRESTORE': 'closedrestore', 'ORDERMETHOD': 'order', 'FRONTSTATEMENTS': 'front'}
 for placeholder, key in names.items():
     program = program.replace(placeholder, parts[key])
 verify_embedded(program, fragments if not args.mutation else [])
