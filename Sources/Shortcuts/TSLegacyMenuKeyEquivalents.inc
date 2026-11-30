@@ -37,7 +37,7 @@ static BOOL TSLegacySkipsFindAndReplace(void)
 static NSString *const TSLegacyStatusBarItem = @"TSShortcut.toggleStatusBar:.0";
 static NSString *const TSLegacyIndexColorItem = @"TSShortcut.toggleIndexColor:.0";
 static NSString *const TSLegacySwapItem = @"TSShortcut.exchangePaste:.0";
-// Preview › Rotate Page Clockwise and Counterclockwise are new in 6.00 too, above the former rotation items (#81).
+// Preview › Rotate Page View Clockwise and Counterclockwise are new in 6.00 too, above the former rotation items (#81).
 static NSString *const TSLegacyRotatePageItem = @"TSShortcut.rotatePageClockwise:.0";
 static NSString *const TSLegacyRotatePageBackItem = @"TSShortcut.rotatePageCounterclockwise:.0";
 static BOOL TSLegacyIsAddedSubmenu(NSMenuItem *item)
@@ -59,6 +59,17 @@ static void TSLegacyKeepRemovedFullscreen(NSMutableArray<NSMenuItem *> *items)
         return [item.identifier isEqualToString:TSLegacyFullScreenItem];
     }];
     if (fullScreen != NSNotFound) [items insertObject:[[NSMenuItem alloc] initWithTitle:@"" action:NULL keyEquivalent:@""] atIndex:fullScreen];
+}
+// Window › Use Separate Windows went into Use One Window in 6.00, which turns the one window on and off. It stood right
+// after Use One Window, so positions saved before keep a place for it, as for Fullscreen (Old Method): its own key reaches
+// no item, and the keys of the items after it still reach the same items. Settings › Keyboard moves a shortcut set for it.
+static NSString *const TSLegacyOneWindowItem = @"TSShortcut.doMove:.0";
+static void TSLegacyKeepRemovedSeparateWindows(NSMutableArray<NSMenuItem *> *items)
+{
+    NSUInteger oneWindow = [items indexOfObjectPassingTest:^BOOL(NSMenuItem *item, NSUInteger index, BOOL *stop) {
+        return [item.identifier isEqualToString:TSLegacyOneWindowItem];
+    }];
+    if (oneWindow != NSNotFound) [items insertObject:[[NSMenuItem alloc] initWithTitle:@"" action:NULL keyEquivalent:@""] atIndex:oneWindow + 1];
 }
 // 6.00 moved the older documents of the Help menu into its Older Documents submenu and George Grätzer's Short
 // Course with the symbol tables into a submenu of their own, and removed Short Course Supplements --> Desktop;
@@ -143,6 +154,7 @@ static NSArray<NSMenuItem *> *TSLegacyItems(NSMenu *menu)
                !TSLegacyIsAddedSubmenu(item);
     }]];
     TSLegacyKeepRemovedFullscreen(items);
+    TSLegacyKeepRemovedSeparateWindows(items);
     if (TSLegacySkipsFindAndReplace()) {
         NSUInteger added = [items indexOfObjectPassingTest:^BOOL(NSMenuItem *item, NSUInteger index, BOOL *stop) {
             return [item.identifier isEqualToString:TSLegacyFindAndReplaceItem];

@@ -362,6 +362,54 @@ static inline NSArray<NSArray<PDFPage *> *> *TSContentGroups(PDFView *view)
     return groups;
 }
 
+// The turns the user gave pages (Rotate Page View, #81), which the Preview answers; other views
+// have none.
+@interface PDFView (TSContentUserTurns)
+- (NSInteger)userRotationOfPageAtIndex:(NSUInteger)index;
+@end
+
+static inline BOOL TSContentTurnedSideways(PDFView *view, PDFPage *page)
+{
+    if (!page || ![view respondsToSelector:@selector(userRotationOfPageAtIndex:)]) return NO;
+    NSUInteger index = [view.document indexForPage:page];
+    if (index == NSNotFound) return NO;
+    return [view userRotationOfPageAtIndex:index] % 180 != 0;
+}
+
+// How the pages of a page or row are turned, in the order of the pages: "u" for upright and "s"
+// for a quarter turn by the user, as "us" for a row whose right page is turned. A row whose pages
+// are turned alike counts as one page, so that a cover or a last page alone goes with the rows.
+static inline NSString *TSContentTurnsOfRow(PDFView *view, NSArray<PDFPage *> *row)
+{
+    NSArray<PDFPage *> *pages = [row sortedArrayUsingComparator:^NSComparisonResult(PDFPage *a, PDFPage *b) {
+        NSUInteger i = [view.document indexForPage:a], j = [view.document indexForPage:b];
+        return i < j ? NSOrderedAscending : i > j ? NSOrderedDescending : NSOrderedSame;
+    }];
+    NSMutableString *turns = [NSMutableString string];
+    for (PDFPage *page in pages) [turns appendString:TSContentTurnedSideways(view, page) ? @"s" : @"u"];
+    if ([turns isEqualToString:@"uu"] || [turns isEqualToString:@"ss"]) return [turns substringToIndex:1];
+    return turns;
+}
+
+// One page or one row at a time with pages the user turned a quarter, the pages and rows turned
+// as the one in view set the magnification, so that portrait and turned pages each fill the
+// width; in a row of two, both pages count. Pages one below the other, or no turned page, keep
+// all groups.
+static inline NSArray<NSArray<PDFPage *> *> *TSContentGroupsTurnedAsView(PDFView *view, NSArray<NSArray<PDFPage *> *> *groups)
+{
+    if (TSContentContinuous(view) || groups.count < 2) return groups;
+    PDFPage *shown = TSContentMiddlePage(view);
+    if (!shown) return groups;
+    NSString *turns = TSContentTurnsOfRow(view, TSContentRow(view, shown));
+    NSMutableArray<NSArray<PDFPage *> *> *same = [NSMutableArray array];
+    BOOL mixed = NO;
+    for (NSArray<PDFPage *> *group in groups) {
+        if ([TSContentTurnsOfRow(view, group) isEqualToString:turns]) [same addObject:group];
+        else mixed = YES;
+    }
+    return mixed && same.count ? same : groups;
+}
+
 // The resolution-1.0 content of pages, with the margin, in view coordinates. Pages that are
 // not in that store are left out. Zoom to Content keeps using TSContentRectInView.
 static inline NSRect TSContentFitRectInView(PDFView *view, NSArray<PDFPage *> *pages)
@@ -471,7 +519,7 @@ static inline BOOL TSContentFitWidthKeeping(PDFView *view, TSContentTop top, CGF
 {
     if (!view.document.pageCount) return NO;
     PDFPage *topPage = top.page; // kept while the magnification changes
-    NSArray<NSArray<PDFPage *> *> *groups = TSContentKnownGroups(view);
+    NSArray<NSArray<PDFPage *> *> *groups = TSContentGroupsTurnedAsView(view, TSContentKnownGroups(view));
     CGFloat (^widest)(void) = ^CGFloat{
         CGFloat width = 0;
         for (NSArray<PDFPage *> *group in groups) width = MAX(width, NSWidth(TSContentFitRectInView(view, group)));
@@ -505,7 +553,7 @@ static inline BOOL TSContentWidthShouldRefit(PDFView *view)
     NSClipView *clip = view.documentView.enclosingScrollView.contentView;
     NSRect visible = TSContentVisibleArea(view);
     if (!clip || NSWidth(visible) <= 0 || NSWidth(clip.frame) <= 0 || NSWidth(clip.bounds) <= 0) return NO;
-    NSArray<NSArray<PDFPage *> *> *groups = TSContentGroups(view);
+    NSArray<NSArray<PDFPage *> *> *groups = TSContentGroupsTurnedAsView(view, TSContentGroups(view));
     CGFloat widest = 0;
     NSRect placed = NSZeroRect, raw = NSZeroRect, widestRect = NSZeroRect;
     if (TSContentContinuous(view)) {

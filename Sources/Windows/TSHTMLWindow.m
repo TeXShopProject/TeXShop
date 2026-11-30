@@ -306,6 +306,9 @@
 
 - (BOOL)validateMenuItem:(NSMenuItem *)anItem
 {
+    // Use One Window is checked and enabled as the document says.
+    if ([anItem action] == @selector(doMove:))
+        return self.myDocument ? [self.myDocument validateMenuItem:anItem] : NO;
   
     
     if ([anItem action] == @selector(displayLatexPanel:))

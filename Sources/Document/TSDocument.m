@@ -93,6 +93,7 @@
 #import "TSFullSplitDivider.h"
 #import "TSAdvancedFindPanelController.h"
 #import "TSWindowTheme.h"
+#import "TSRootFileResolver.h"
 
 
 #define COLORTIME  0.02
@@ -7133,6 +7134,11 @@ if (! useFullSplitWindow) {
 
 - (BOOL)validateMenuItem:(NSMenuItem *)anItem
 {
+    // Window › Use One Window, checked while the source and the Preview are in one window.
+    if (anItem.action == @selector(doMove:)) {
+        anItem.state = useFullSplitWindow ? NSControlStateValueOn : NSControlStateValueOff;
+        return useFullSplitWindow || [self canUseOneWindow];
+    }
     // TeXShop's own text files are written in what TeXShop reads; their encoding is not chosen.
     if (anItem.action == @selector(changeEncoding:) && _ownTextFile != TSOwnTextFileNone)
         return NO;
@@ -12092,13 +12098,33 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 }
 */
 
+// Window › Use One Window: whether the source and the Preview of this document can go into one
+// window, as doMove: requires. A chapter that names its root in its first 20 lines, as typesetting
+// reads it, stays in separate windows; the root file itself can use one window.
+- (BOOL) canUseOneWindow
+{
+    if (useFullSplitWindow || self.rootDocument || ! fileIsTex || _externalEditor)
+        return NO;
+    NSString *theFileName = [[self fileURL] path];
+    if (theFileName == nil)
+        return NO;
+    NSString *thePDFName = [[theFileName stringByDeletingPathExtension] stringByAppendingPathExtension:@"pdf"];
+    if (! [[NSFileManager defaultManager] fileExistsAtPath: thePDFName])
+        return NO;
+    return [TSRootFileResolver specifierInSource:[textView1 string] allowingSourceDoc:NO] == nil;
+}
+
 - (void) doMove: (id)sender;
 {
-    NSString        *theText;
-    NSRange         theRange;
     NSString        *theFileName, *thePDFName;
     BOOL            interchange;
     
+    // Window › Use One Window turns the one window on and off; it is checked while it is on.
+    if ([sender isKindOfClass: [NSMenuItem class]] && useFullSplitWindow) {
+        [self doSeparateWindows: sender];
+        return;
+    }
+
     interchange = [SUD boolForKey: SwitchSidesKey];
     
     if ((! useFullSplitWindow) && (! self.rootDocument) && (fileIsTex) && (! _externalEditor))
@@ -12112,11 +12138,8 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
             if (! [[NSFileManager defaultManager] fileExistsAtPath: thePDFName])
                 return;
 
-            theText = [textView1 string];
-            theRange = [theText rangeOfString:@"%!TEX root ="];
-            if (theRange.location == NSNotFound)
-                theRange = [theText rangeOfString:@"% !TEX root ="];
-            if (theRange.location != NSNotFound)
+            // A chapter that names its root stays in separate windows, as Use One Window says.
+            if ([TSRootFileResolver specifierInSource:[textView1 string] allowingSourceDoc:NO] != nil)
                 return;
         
             if ([myDrawer state] == NSDrawerOpenState)

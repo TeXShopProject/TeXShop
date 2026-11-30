@@ -19,6 +19,8 @@ MUTATIONS = {
                      '- (void)notSwitchSplitViews: (id)sender\n{\n    [self.myDocument.pdfKitWindow switchSplitViews: sender];\n}'),
     'not-passed-on': ('combined', '    [self.myDocument.pdfKitWindow switchSplitViews: sender];\n', '    ;\n'),
     'always-parts': ('preview', '    if (self.windowIsSplit)\n', '    if (YES)\n'),
+    # Window > Split Window and Use One Window are checked in the combined window as the document says.
+    'menu-state-not-asked': ('combined', '    if (item.action == @selector(splitWindow:) || item.action == @selector(doMove:))\n        return [self.myDocument validateMenuItem:item];\n', ''),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -41,6 +43,21 @@ fragments = [('complete method:switchSplitViews: (combined)', combined, forward)
              ('complete method:switchSplitViews: (preview)', preview, switch_action)]
 if '- (void)switchSplitViews: (id)sender;' not in source_file(root, 'TSFullSplitWindow.h').read_text(encoding='latin1'):
     fail('TSFullSplitWindow declares switchSplitViews:')
+document = source_file(root, 'TSDocument.m').read_text(encoding='utf-8')
+document_validate = production_method(document, '- (BOOL)validateMenuItem:(NSMenuItem *)anItem')
+if '    if (anItem.action == @selector(doMove:)) {\n        anItem.state = useFullSplitWindow ? NSControlStateValueOn : NSControlStateValueOff;\n        return useFullSplitWindow || [self canUseOneWindow];' not in document_validate:
+    fail('the document checks Use One Window while it is on and enables it when the document can use one window')
+do_move = production_method(document, '- (void) doMove: (id)sender;')
+if '[sender isKindOfClass: [NSMenuItem class]] && useFullSplitWindow) {\n        [self doSeparateWindows: sender];' not in do_move:
+    fail('Use One Window chosen again separates the windows')
+for name in ('TSPreviewWindow.m', 'TSHTMLWindow.m'):
+    v = production_method(source_file(root, name).read_text(encoding='latin1'), '- (BOOL)validateMenuItem:(NSMenuItem *)anItem')
+    if 'action] == @selector(doMove:)' not in v.replace('anItem.action == @selector(doMove:)', 'action] == @selector(doMove:)') or 'validateMenuItem:anItem] : NO' not in v:
+        fail(name + ' asks the document about Use One Window')
+for nib in sorted((root / 'Resources/Interfaces').glob('*.lproj/MainMenu.nib/designable.nib')):
+    text = nib.read_text(encoding='utf-8')
+    if 'doSeparateWindows:' in text or text.count('selector="doMove:"') != 1:
+        fail(f'{nib.parent.parent.name}: Window has Use One Window and no Use Separate Windows')
 if 'switchSplitViews:' in validate:
     fail('the combined window leaves Switch Views enabled as the Preview window does')
 
@@ -67,8 +84,17 @@ SWITCH_ACTION_COUNTED
 @end
 @interface TSDocument : NSObject
 @property TSPreviewWindow *pdfKitWindow;
+@property BOOL sourceSplit, oneWindow;
 @end
 @implementation TSDocument
+// As TSDocument: Split Window is checked while the source is split, Use One Window while it is on.
+- (void)splitWindow:(id)sender {}
+- (void)doMove:(id)sender {}
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if (item.action == @selector(splitWindow:)) { item.state = self.sourceSplit ? NSControlStateValueOn : NSControlStateValueOff; return YES; }
+    if (item.action == @selector(doMove:)) { item.state = self.oneWindow ? NSControlStateValueOn : NSControlStateValueOff; return YES; }
+    return NO;
+}
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item { return YES; }
 - (BOOL)validatePreviewLayoutItem:(NSMenuItem *)item { return YES; }
 - (id)pdfKitView { return self.pdfKitWindow.myPDFKitView; }
@@ -124,6 +150,17 @@ int main(void) {
         [w makeFirstResponder:text];
         [text tryToPerform:@selector(switchSplitViews:) with:item];
         check(forwards == 4 && viewSwitches == 2, @"and back, also with the keyboard in the source");
+
+        // Window > Split Window splits the source in the combined window and is checked while it is split,
+        // and Window > Use One Window is checked while the document is in the combined window.
+        NSMenuItem *split = [[NSMenuItem alloc] initWithTitle:@"Split Window" action:@selector(splitWindow:) keyEquivalent:@""];
+        d.sourceSplit = YES;
+        check([w validateMenuItem:split] && split.state == NSControlStateValueOn, @"Split Window is checked while the source is split");
+        d.sourceSplit = NO;
+        check([w validateMenuItem:split] && split.state == NSControlStateValueOff, @"and not checked once it is not");
+        NSMenuItem *one = [[NSMenuItem alloc] initWithTitle:@"Use One Window" action:@selector(doMove:) keyEquivalent:@""];
+        d.oneWindow = YES;
+        check([w validateMenuItem:one] && one.state == NSControlStateValueOn, @"Use One Window is checked in the combined window");
         printf("%d checks\n", checks);
     }
     return 0;

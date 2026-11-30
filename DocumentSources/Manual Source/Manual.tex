@@ -408,7 +408,7 @@ the marked place. This uses SyncTeX, which the commands and engine files of TeXS
 \label{ArrangingWindowsSection}
 
 \mnu{Window}\To\mnu{Use One Window} puts the source and its Preview side by side in a single window, as in
-\cref{fig:SourceAndPreview}, and \mnu{Window}\To\mnu{Use Separate Windows} separates them again. To open every
+\cref{fig:SourceAndPreview}; the item is then checked, and choosing it again separates them. To open every
 document this way, set \mnu{Settings}\To\mnu{General}\To\mnu{Source and Preview} to \mnu{Use One Window}. The divider
 between the source and the Preview can be dragged; see \cref{OneWindowSection}.
 
@@ -650,7 +650,7 @@ For example, \mnu{Source}\To\mnu{Show Line Numbers} shows or hides the line numb
 
 Most settings of this kind are gathered in the group \mnu{When a Document Opens}, at the top of the Editor category and of the Preview category. A few others are in other categories:
 \begin{itemize}
-\item \mnu{Source and Preview} in General, and \mnu{Window}\To\mnu{Use One Window} or \mnu{Use Separate Windows} for the active document;
+\item \mnu{Source and Preview} in General, and \mnu{Window}\To\mnu{Use One Window} for the active document;
 \item \mnu{Typesetting Method} in Typesetting, and \mnu{Direct PDF}, \mnu{Via DVI} or \mnu{Personal Script} at the bottom of the \mnu{Typeset} menu;
 \item \mnu{Typeset New Documents With} in Typesetting, and the pop-up menu beside the \mnu{Typeset} button in the toolbar;
 \item \mnu{Use key bindings (default for new documents)} in Keyboard, and \mnu{Source}\To\mnu{Key Bindings}.
@@ -673,7 +673,7 @@ Going to a result is a step in the history, so Back returns to where you were. A
 
 {\bf Startup} With \mnu{Open Empty Document} on, TeXShop opens an empty document when it starts without a file. \mnu{Configure for External Editor} is for writing the source in another editor: opening a source file then shows only its preview. See \cref{ExternalEditorChapter}.
 
-{\bf Windows} \mnu{Source and Preview} chooses whether new documents open in separate source and Preview windows or in one window, and \mnu{Source position in the combined window} puts the source on the left or the right of that window. For an open document, use \mnu{Use One Window} or \mnu{Use Separate Windows} in the \mnu{Window} menu. \mnu{Open New Windows as Tabs} is Never, Automatically or Always. See \cref{WindowsChapter}.
+{\bf Windows} \mnu{Source and Preview} chooses whether new documents open in separate source and Preview windows or in one window, and \mnu{Source position in the combined window} puts the source on the left or the right of that window. For an open document, use \mnu{Use One Window} in the \mnu{Window} menu, which turns the one window on and off. \mnu{Open New Windows as Tabs} is Never, Automatically or Always. See \cref{WindowsChapter}.
 
 {\bf Window Positions} For each of the source, Preview, console and HTML windows, choose \mnu{Remember last position on close} or a fixed position. With a fixed position, \mnu{Set with current position} records the place and size of the window that is open now. \mnu{Source}\To\mnu{Save Source Position} and \mnu{Preview}\To\mnu{Save Preview Position} do the same from the windows themselves. If you usually work on one document, arrange its source and Preview windows side by side once and fix both positions.
 
@@ -3254,12 +3254,14 @@ reference, and the right chevron then takes you to the theorem again. \mnu{Previ
 the same. In a window that shows the source and the Preview together, add the item with
 \mnu{Window}\To\mnu{Customize Toolbar...}.
 
-\mnu{Preview}\To\mnu{Rotate Page Clockwise} and \mnu{Rotate Page Counterclockwise} turn the page shown, whose number
+\mnu{Preview}\To\mnu{Rotate Page View Clockwise} and \mnu{Rotate Page View Counterclockwise} turn the page shown, whose number
 the toolbar gives, by a quarter turn; in two-page display the page beside it turns with it. Turn pages one after another
-to read tables and figures set sideways. \mnu{Rotate All Pages Clockwise} and \mnu{Rotate All Pages Counterclockwise}
+to read tables and figures set sideways. \mnu{Rotate All Page Views Clockwise} and \mnu{Rotate All Page Views Counterclockwise}
 turn every page. The page shown stays in view. A pinned popup closes when it lies on a page that turns or shows one.
 The parts of a split Preview show the pages turned in the same way. The pages stay turned when the document is typeset
-again, and when TeXShop opens its windows again at the next launch; closing the document forgets the turns.
+again, and when TeXShop opens its windows again at the next launch; closing the document forgets the turns. Turning
+changes only how the pages are shown, not the PDF file. After a click on the pages, \mnu{Edit}\To\mnu{Undo} and
+\mnu{Redo} undo and redo the turns; in the source and in the search fields they stay with the text.
 
 \section{The Drawer and the Search Fields}\label{Drawer_Section}
 
@@ -3378,8 +3380,8 @@ windows at the saved position that fits the screen in use.
 \section{One Window for Source and Preview}\label{OneWindowSection}
 
 With a source window or its Preview window in front, choose \mnu{Window}\To\mnu{Use One Window}. The two windows
-become one window with the source on the left and the Preview on the right. \mnu{Window}\To\mnu{Use Separate Windows}
-splits it into two windows again. Both commands act on the document in front.
+become one window with the source on the left and the Preview on the right, and the item is checked. Choosing it again
+splits the window into two windows. It acts on the document in front.
 
 \mnu{Use One Window} needs a source file that has been saved and typeset, so that its PDF file exists. It does nothing
 for a file with a \verb|% !TEX root| line: the combined window holds one source file and the Preview of that file. For
@@ -3415,7 +3417,7 @@ With \mnu{Always} and \mnu{Source and Preview} set to \mnu{Use One Window}, each
 source and Preview. A window with tabs can be taken to full screen, so that several documents can be worked on in full
 screen, switching between them with the tabs.
 
-\mnu{Use One Window} and \mnu{Use Separate Windows} act only on the document of the active tab. To move several
+\mnu{Use One Window} acts only on the document of the active tab. To move several
 documents from tabs of separate windows into one window with tabs, choose \mnu{Use One Window} for each of them; the
 second and later documents become tabs of the first combined window.
 

@@ -1014,25 +1014,25 @@
                             <menuItem isSeparatorItem="YES" id="632">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Ruota pagina in senso orario" keyEquivalent="c" id="RtP-Cw-Itm" identifier="TSShortcut.rotatePageClockwise:.0">
+                            <menuItem title="Ruota vista pagina in senso orario" keyEquivalent="c" id="RtP-Cw-Itm" identifier="TSShortcut.rotatePageClockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="rotatePageClockwise:" target="-1" id="RtP-Cw-Act"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Ruota pagina in senso antiorario" keyEquivalent="c" id="RtP-Cc-Itm" identifier="TSShortcut.rotatePageCounterclockwise:.0">
+                            <menuItem title="Ruota vista pagina in senso antiorario" keyEquivalent="c" id="RtP-Cc-Itm" identifier="TSShortcut.rotatePageCounterclockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="rotatePageCounterclockwise:" target="-1" id="RtP-Cc-Act"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Ruota tutte le pagine in senso orario" id="449" identifier="TSShortcut.rotateClockwise:.0">
+                            <menuItem title="Ruota vista di tutte le pagine in senso orario" id="449" identifier="TSShortcut.rotateClockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="rotateClockwise:" target="-1" id="451"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Ruota tutte le pagine in senso antiorario" id="450" identifier="TSShortcut.rotateCounterclockwise:.0">
+                            <menuItem title="Ruota vista di tutte le pagine in senso antiorario" id="450" identifier="TSShortcut.rotateCounterclockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="rotateCounterclockwise:" target="-1" id="452"/>
@@ -1267,12 +1267,6 @@
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="doMove:" target="-1" id="7a0-K0-v1a"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="Usa finestre separate" id="3ic-8h-lCd" identifier="TSShortcut.doSeparateWindows:.0">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="doSeparateWindows:" target="-1" id="0Kh-3e-vIN"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="434">

@@ -606,3 +606,9 @@
 
 /* File > New from Stationery: below a name that is too long */
 "Try using a name with fewer characters." = "Tente usar um nome que contenha menos caracteres.";
+
+/* Undo and Redo in the Preview: Rotate Page View Clockwise or Counterclockwise (#81) */
+"Rotate Page View" = "Girar Visualização da Página";
+
+/* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
+"Rotate All Page Views" = "Girar Visualização de Todas as Páginas";

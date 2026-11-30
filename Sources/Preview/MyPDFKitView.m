@@ -449,7 +449,12 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
     __weak MyPDFKitView *weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
         MyPDFKitView *view = weakSelf;
-        if (view.resizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH)
+        if (view.resizeOption != NEW_PDF_FIT_TO_CONTENT_WIDTH) return;
+        // With pages turned a quarter, a page turned otherwise than the last one has another
+        // magnification (#81).
+        if ([view turnsPages] && TSContentWidthShouldRefit(view))
+            [view fitContentWidth];
+        else
             TSContentCentreRow(view);
     });
 }
@@ -2299,7 +2304,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 }
 
 // Preview › Rotate Page turns the page whose number the toolbar shows, with the page beside it
-// in two-page display; Rotate All Pages turns every page (#81). The parts of a split window and
+// in two-page display; Rotate All Page Views turns every page (#81). The parts of a split window and
 // the other view of Switch Views show the same pages, turned the same way.
 - (NSIndexSet *)pagesTurnedWithCurrentPage
 {
@@ -2329,6 +2334,47 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     if (!turned.count) return;
     NSInteger turn = clockwise ? 90 : -90;
     MyPDFKitView *owner = [self rotationOwner];
+    NSMutableDictionary<NSNumber *, NSNumber *> *pageTurns = [owner->pageRotations mutableCopy] ?: [NSMutableDictionary dictionary];
+    NSInteger all = owner->totalRotation;
+    if (onlyCurrent)
+        [turned enumerateIndexesUsingBlock:^(NSUInteger index, BOOL *stop) {
+            pageTurns[@(index)] = @(TSQuarterTurns([pageTurns[@(index)] integerValue] + turn));
+        }];
+    else
+        all += turn;
+    [self turnPagesTo:all pages:pageTurns
+           actionName:onlyCurrent ? NSLocalizedString(@"Rotate Page View", @"Undo action: Rotate Page View Clockwise or Counterclockwise")
+                                  : NSLocalizedString(@"Rotate All Page Views", @"Undo action: Rotate All Page Views Clockwise or Counterclockwise")];
+}
+
+// The undo history of the turns, kept with the first part, which keeps the turns.
+- (NSUndoManager *)rotationUndoManager
+{
+    MyPDFKitView *owner = [self rotationOwner];
+    if (!owner->rotationUndoManager) owner->rotationUndoManager = [[NSUndoManager alloc] init];
+    return owner->rotationUndoManager;
+}
+
+// Gives the pages the turns: a turn of all pages, and the turns of single pages on top of it.
+// Turning the pages, and undoing or redoing a turn, come here; Undo then brings back the turns
+// as they were.
+- (void)turnPagesTo:(NSInteger)all pages:(NSDictionary<NSNumber *, NSNumber *> *)pageTurns actionName:(NSString *)actionName
+{
+    PDFDocument *document = [self document];
+    if (!document.pageCount || document.isLocked) return;
+    MyPDFKitView *owner = [self rotationOwner];
+    NSInteger allBefore = owner->totalRotation;
+    NSDictionary<NSNumber *, NSNumber *> *pagesBefore = [owner->pageRotations copy] ?: @{};
+    NSMutableIndexSet *turned = [NSMutableIndexSet indexSet];
+    for (NSUInteger i = 0; i < document.pageCount; i++)
+        if (TSQuarterTurns(all + [pageTurns[@(i)] integerValue]) != TSQuarterTurns(allBefore + [pagesBefore[@(i)] integerValue]))
+            [turned addIndex:i];
+    if (!turned.count) return;
+    NSUndoManager *undo = [self rotationUndoManager];
+    [undo registerUndoWithTarget:owner handler:^(MyPDFKitView *target) {
+        [target turnPagesTo:allBefore pages:pagesBefore actionName:actionName];
+    }];
+    [undo setActionName:actionName];
     TSPreviewWindow *window = (TSPreviewWindow *)self.myPDFWindow;
 
     // The parts that show the pages: the first, and the second of a split window.
@@ -2375,14 +2421,6 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     [owner closeOtherViewPinnedLinkPreviewOnPages:turned];
     if (second && second != owner) [second closeOtherViewPinnedLinkPreviewOnPages:turned];
 
-    NSMutableDictionary<NSNumber *, NSNumber *> *pageTurns = [owner->pageRotations mutableCopy] ?: [NSMutableDictionary dictionary];
-    NSInteger all = owner->totalRotation;
-    if (onlyCurrent)
-        [turned enumerateIndexesUsingBlock:^(NSUInteger index, BOOL *stop) {
-            pageTurns[@(index)] = @(TSQuarterTurns([pageTurns[@(index)] integerValue] + turn));
-        }];
-    else
-        all += turn;
     [owner setRotation:all pages:pageTurns];
 
     for (NSUInteger i = 0; i < parts.count; i++) {
@@ -2390,17 +2428,37 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         [part layoutDocumentView];
         // Turned pages have other widths.
         [part fitContentWidth];
+        // Fit to Content Width has set the place sideways; the page shown keeps its place down.
+        BOOL fitsWidth = part->resizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH;
+        NSClipView *clip = part.documentView.enclosingScrollView.contentView;
+        CGFloat sideways = NSMinX(clip.bounds);
         TSPreviewPanePlace place;
         [places[i] getValue:&place];
         NSPoint middle = middles[i].pointValue;
         TSPreviewPaneRestoreToPoint(part, place, &middle);
+        if (fitsWidth && clip && fabs(NSMinX(clip.bounds) - sideways) > 0.01)
+            TSPreviewScrollHorizontally(part.documentView.enclosingScrollView, sideways);
         [part endKeepingPinnedLinkPreviewOnPage:began[i].boolValue];
         [part scaleChanged:nil];
     }
     [self previewStateChanged];
 }
 
-// Rotate All Pages Clockwise and Counterclockwise.
+// Undo and Redo of the turns while the Preview has the focus; Undo and Redo in the source
+// stay with its text.
+- (void)undo:(id)sender
+{
+    NSUndoManager *undo = [self rotationUndoManager];
+    if (undo.canUndo) [undo undo];
+}
+
+- (void)redo:(id)sender
+{
+    NSUndoManager *undo = [self rotationUndoManager];
+    if (undo.canRedo) [undo redo];
+}
+
+// Rotate All Page Views Clockwise and Counterclockwise.
 - (void) rotateClockwise:sender
 {
 	[self rotatePagesClockwise:YES onlyCurrent:NO];
@@ -2411,7 +2469,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 	[self rotatePagesClockwise:NO onlyCurrent:NO];
 }
 
-// Rotate Page Clockwise and Counterclockwise.
+// Rotate Page View Clockwise and Counterclockwise.
 - (void) rotatePageClockwise:sender
 {
 	[self rotatePagesClockwise:YES onlyCurrent:YES];
@@ -6259,6 +6317,12 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 
 - (BOOL) validateMenuItem:(NSMenuItem *)anItem
 {
+    if (anItem.action == @selector(undo:) || anItem.action == @selector(redo:)) {
+        NSUndoManager *undo = [self rotationUndoManager];
+        BOOL isUndo = anItem.action == @selector(undo:);
+        anItem.title = isUndo ? undo.undoMenuItemTitle : undo.redoMenuItemTitle;
+        return isUndo ? undo.canUndo : undo.canRedo;
+    }
     if (anItem.action == @selector(displayChoicesPanel:))
         return [self.myDocument validateAnnotationBarItem: anItem];
     if (anItem.action == @selector(changePageStyle:))

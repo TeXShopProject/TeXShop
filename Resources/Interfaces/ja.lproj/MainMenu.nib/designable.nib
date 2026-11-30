@@ -1016,25 +1016,25 @@
                             <menuItem isSeparatorItem="YES" id="650">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="ページを時計回りに回転" keyEquivalent="c" id="RtP-Cw-Itm" identifier="TSShortcut.rotatePageClockwise:.0">
+                            <menuItem title="ページの表示を時計回りに回転" keyEquivalent="c" id="RtP-Cw-Itm" identifier="TSShortcut.rotatePageClockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="rotatePageClockwise:" target="-1" id="RtP-Cw-Act"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="ページを反時計回りに回転" keyEquivalent="c" id="RtP-Cc-Itm" identifier="TSShortcut.rotatePageCounterclockwise:.0">
+                            <menuItem title="ページの表示を反時計回りに回転" keyEquivalent="c" id="RtP-Cc-Itm" identifier="TSShortcut.rotatePageCounterclockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="rotatePageCounterclockwise:" target="-1" id="RtP-Cc-Act"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="すべてのページを時計回りに回転" id="449" identifier="TSShortcut.rotateClockwise:.0">
+                            <menuItem title="すべてのページの表示を時計回りに回転" id="449" identifier="TSShortcut.rotateClockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="rotateClockwise:" target="-1" id="451"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="すべてのページを反時計回りに回転" id="450" identifier="TSShortcut.rotateCounterclockwise:.0">
+                            <menuItem title="すべてのページの表示を反時計回りに回転" id="450" identifier="TSShortcut.rotateCounterclockwise:.0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="rotateCounterclockwise:" target="-1" id="452"/>
@@ -1269,12 +1269,6 @@
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="doMove:" target="-1" id="62X-OI-Oaj"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="ソースとプレビューを分離" id="9s6-wF-DJl" identifier="TSShortcut.doSeparateWindows:.0">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="doSeparateWindows:" target="-1" id="Dme-eN-RCd"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="434">

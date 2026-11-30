@@ -9,8 +9,12 @@ root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Document/TSDocument.m').read_text()
 start = source.index('- (void) doMove: (id)sender;')
 method = source[start:source.index('\n}', start) + 2]
+# Window > Use One Window is enabled exactly when doMove: would make the one window.
+start = source.index('- (BOOL) canUseOneWindow\n')
+method = source[start:source.index('\n}', start) + 2] + '\n' + method
 program = r'''
 #import <Cocoa/Cocoa.h>
+#import "TSRootFileResolver.h"
 @interface Node : NSObject
 @property NSString *string;
 @property NSInteger state, showCount, removeCount, releaseCount, releaseBeforeRemove, placeBeforeShow;
@@ -69,16 +73,20 @@ static Defaults *defaults;
 @property NSURL *fileURL;
 @property id rootDocument;
 @property Node *pdfKitWindow, *splitController;
-@property NSInteger dividerRestores, sidesBeforeShow;
+@property NSInteger dividerRestores, sidesBeforeShow, separations;
 @property id sourceStatusBar; // the status bar under the source; nil here
 - (void)addWindowController:(id)controller;
 - (void)restoreFullSplitDivider;
 - (void)keepSidesInFullSplitToolbar;
 - (void)doMove:(id)sender;
+- (BOOL)canUseOneWindow;
+- (void)doSeparateWindows:(id)sender;
 - (void)annotationBarFollowWindowChange;
 @end
 @implementation Document
 - (void)addWindowController:(id)controller {}
+// Window > Use One Window chosen again separates the windows (doSeparateWindows: has its own tests).
+- (void)doSeparateWindows:(id)sender { self.separations++; }
 - (void)annotationBarFollowWindowChange {}
 // The toolbar of the combined window follows the divider between the source and the Preview (#74).
 - (void)keepSidesInFullSplitToolbar { if(self.splitController.showCount==0) self.sidesBeforeShow++; }
@@ -114,15 +122,28 @@ int main(int argc, char **argv) { @autoreleasepool {
   check(d.pdfKitWindow.releaseCount==1 && d.pdfKitWindow.releaseBeforeRemove==1,@"The Preview window hands its split view back before it moves");
   check(d.sidesBeforeShow==1,@"The toolbar follows the divider before the combined window is shown");
   check(d.pdfKitWindow.placeBeforeShow==1,@"Parts of the Preview side by side are placed below the band before the combined window is shown");
-  [d doMove:nil];check(d.splitController.showCount==1,@"Already combined is a no-op");
+  [d doMove:nil];check(d.splitController.showCount==1 && d.separations==0,@"Already combined is a no-op");
+  NSMenuItem *item=[[NSMenuItem alloc] initWithTitle:@"Use One Window" action:@selector(doMove:) keyEquivalent:@""];
+  [d doMove:item];check(d.splitController.showCount==1 && d.separations==1,@"Use One Window chosen again in the combined window separates the windows");
  }
- for(NSNumber *kind in @[@0,@1,@2,@3]) {
+ for(NSNumber *kind in @[@0,@1,@2,@3,@4]) {
   Document *d=document(url);
   if(kind.intValue==0) d.rootDocument=[NSObject new];
   if(kind.intValue==1) d->_externalEditor=YES;
   if(kind.intValue==2) d->fileIsTex=NO;
   if(kind.intValue==3) d->textView1.string=@"%!TEX root = root.tex";
+  if(kind.intValue==4) d->textView1.string=@"\\documentclass{article}\n% !TEX root = ../main.tex\n";
+  check(![d canUseOneWindow],@"Use One Window is dimmed when the one window cannot be made");
   [d doMove:nil];check(d.pdfKitWindow.previewClosed && !d->useFullSplitWindow && d.dividerRestores==0 && d.sidesBeforeShow==0,@"Rejected transition retains closed state");
+ }
+ // A root line as typesetting reads it: in the first 20 lines and with a value. A line further down, or one with
+ // no value, does not make a chapter, so the menu and the one window agree with typesetting.
+ NSMutableString *late=[NSMutableString string];for(int i=0;i<25;i++)[late appendString:@"text\n"];[late appendString:@"% !TEX root = ../main.tex\n"];
+ for(NSString *text in @[late, @"% !TEX root =\n\\documentclass{article}\n", @"% !TEX useTabs\n\\documentclass{book}\n"]) {
+  Document *d=document(url);d->textView1.string=text;
+  check([d canUseOneWindow],@"Use One Window is enabled for a root file");
+  [d doMove:nil];check(d->useFullSplitWindow,@"and makes the one window");
+  check(![d canUseOneWindow],@"while it is the one window, it is not offered again to make it");
  }
  [[NSFileManager defaultManager] removeItemAtURL:pdf error:NULL];
  Document *d=document(url);[d doMove:nil];
@@ -135,7 +156,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-preview-combine-') as td:
     path = Path(td)
     (path / 'home').mkdir()
     (path / 'test.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa',
-                    str(path / 'test.m'), '-o', str(path / 'test')], check=True)
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Sources/Document'),
+                    str(path / 'test.m'), str(root / 'Sources/Document/TSRootFileResolver.m'), '-o', str(path / 'test')], check=True)
     subprocess.run([str(path / 'test'), td], check=True,
                    env=dict(os.environ, CFFIXED_USER_HOME=str(path / 'home')))
