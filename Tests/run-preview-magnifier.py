@@ -54,7 +54,6 @@ program = r'''
 #import <objc/runtime.h>
 #import <mach/mach.h>
 #import "TestAppKitIsolation.h"
-#import "TSPreviewAppearance.h"
 #import "OverView.h"
 #import "TSMagnifyingGlass.h"
 #import "TSDocumentWindowGlass.h"
