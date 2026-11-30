@@ -312,15 +312,15 @@ The same with any editor, using a script /usr/local/bin/othereditor that you pro
 \newpage
 {\em Windows and Saving}
 \begin{description}
-\item[\texttt{defaults write TeXShop ApplePersistence NO}] \hfill \\
-Turn off macOS document persistence. Restart TeXShop after changing this setting.
+\item[\texttt{defaults write TeXShop RestoreWindows NO}] \hfill \\
+Do not let macOS keep the windows open when TeXShop quits, so that they are not reopened when TeXShop starts again. This also stops TeXShop from watching open source files (see WatchServer). Restart TeXShop after changing this setting. Before TeXShop 6.00 this setting was called ApplePersistence; a value written under that name for TeXShop is moved to RestoreWindows once, when TeXShop 6.00 first starts.
 
 \item[\texttt{defaults write TeXShop OpenWithSourceInFront YES}] \hfill \\
 When a document is opened, bring the source window in front of the Preview window. This is not done for the documents macOS reopens when TeXShop starts: their windows come back in the order they had when TeXShop quit.
 \item[\texttt{defaults write TeXShop TabsAlsoForInputFiles YES}] \hfill \\
 Make the magic line useTabs also put the files of \verb|\input| commands in tabs.
 \item[\texttt{defaults write TeXShop WatchServer NO}] \hfill \\
-Do not watch open source files for changes made by other programs, such as git or another editor. By default, a source file without unsaved changes is reloaded when another program changes it. TeXShop watches only while Autosave and Versions is on in TeXShop Settings and ApplePersistence is not NO. Restart TeXShop after changing this setting.
+Do not watch open source files for changes made by other programs, such as git or another editor. By default, a source file without unsaved changes is reloaded when another program changes it. TeXShop watches only while Autosave and Versions is on in TeXShop Settings and RestoreWindows is not NO. Restart TeXShop after changing this setting.
 \item[\texttt{defaults write TeXShop SourceWindowAlpha 0.9}] \hfill \\
 Make source windows partly transparent, from 0 to 1; 1 (the default) is opaque. PreviewWindowAlpha and ConsoleWindowAlpha do the same for Preview windows and the console. They apply to windows opened afterwards.
 \item[\texttt{defaults write TeXShop IgnoreStartOnReboot YES}] \hfill \\

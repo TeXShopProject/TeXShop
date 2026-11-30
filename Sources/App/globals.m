@@ -181,6 +181,10 @@ NSString *AutoSaveEnabledKey = @"AutoSaveEnabled";
 NSString *fullscreenPageStyleKey = @"fullscreenPageStyle";
 NSString *fullscreenResizeOptionKey = @"fullscreenResizeOption";
 NSString *WatchServerKey = @"WatchServer";
+// Whether macOS keeps the windows for the next launch; it replaces ApplePersistence, a key of AppKit itself.
+NSString *RestoreWindowsKey = @"RestoreWindows";
+NSString *ApplePersistenceMovedToRestoreWindowsKey = @"ApplePersistenceMovedToRestoreWindows";
+NSString *OldApplePersistenceKey = @"ApplePersistence";
 NSString *SourceInterlineSpaceKey = @"SourceInterlineSpace";
 NSString *TagMenuInMenuBarKey = @"TagMenuInMenuBar";
 NSString *ResetSourceTextColorEachTimeKey = @"ResetSourceTextColorEachTime";

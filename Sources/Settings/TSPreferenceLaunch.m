@@ -45,8 +45,26 @@ static void TSPreferencesSwitchToAdvancedFind(NSUserDefaults *defaults, NSDictio
     [defaults setBool:YES forKey:FindMethodSwitchedToAdvancedFindKey];
 }
 
+/// Once: the hidden setting ApplePersistence (a key of AppKit, written in TeXShop's settings or for every application)
+/// becomes RestoreWindows, unless RestoreWindows is already set; see TSPreferencesMigrateEarlierUser. The key is removed
+/// from TeXShop's settings, where AppKit would still stop keeping the windows whatever RestoreWindows says.
+static void TSPreferencesMoveApplePersistence(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings)
+{
+    if ([TSSavedScalar(savedSettings, ApplePersistenceMovedToRestoreWindowsKey) boolValue])
+        return;
+    id old = TSSavedScalar(savedSettings, OldApplePersistenceKey);
+    if (old == nil)
+        old = TSSavedScalar([defaults persistentDomainForName:NSGlobalDomain] ?: @{}, OldApplePersistenceKey);
+    if (old != nil && savedSettings[RestoreWindowsKey] == nil)
+        [defaults setBool:[old boolValue] forKey:RestoreWindowsKey];
+    if (savedSettings[OldApplePersistenceKey] != nil)
+        [defaults removeObjectForKey:OldApplePersistenceKey];
+    [defaults setBool:YES forKey:ApplePersistenceMovedToRestoreWindowsKey];
+}
+
 void TSPreferencesMigrateEarlierUser(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings)
 {
     TSPreferencesReplaceRetiredValues(defaults, savedSettings);
     TSPreferencesSwitchToAdvancedFind(defaults, savedSettings);
+    TSPreferencesMoveApplePersistence(defaults, savedSettings);
 }

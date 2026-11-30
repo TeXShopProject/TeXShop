@@ -12,6 +12,35 @@
 #import "globals.h"
 #import "TSAboutCredits.h"
 
+BOOL TSRestoresWindows(void)
+{
+    static BOOL restores;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        restores = [NSUserDefaults.standardUserDefaults boolForKey:RestoreWindowsKey];
+    });
+    return restores;
+}
+
+void TSApplyRestoreWindows(NSWindow *window)
+{
+    if (!TSRestoresWindows())
+        window.restorable = NO;
+}
+
+void TSApplyRestoreWindowsToAllWindows(void)
+{
+    if (TSRestoresWindows())
+        return;
+    for (NSWindow *window in NSApp.windows)
+        TSApplyRestoreWindows(window);
+    for (NSNotificationName name in @[NSWindowDidBecomeKeyNotification, NSWindowDidBecomeMainNotification])
+        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
+            if ([note.object isKindOfClass:NSWindow.class])
+                TSApplyRestoreWindows(note.object);
+        }];
+}
+
 @implementation TSApplication
 
 - (id)init
@@ -26,6 +55,17 @@
         [self disableRelaunchOnLogin];
 
     return self;
+}
+
+// Every window macOS kept comes back through here. With RestoreWindows NO, none does: also windows kept by an
+// earlier launch, before the setting was changed.
+- (BOOL)restoreWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state completionHandler:(void (^)(NSWindow *, NSError *))completionHandler
+{
+    if (!TSRestoresWindows()) {
+        completionHandler(nil, nil);
+        return YES;
+    }
+    return [super restoreWindowWithIdentifier:identifier state:state completionHandler:completionHandler];
 }
 
 - (void)terminate:(id)sender;

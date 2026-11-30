@@ -62,6 +62,7 @@
 #import "OgreKit/OgreTextFinder.h"
 #import "TSSettingsChangeNote.h"
 #import "TextFinder.h"
+#import "TSApplication.h"
 #import "TSPreferenceLaunch.h"
 #import "TSMultipleReplaceMenu.h"
 #import "TSTeXRootSearchEntry.h"
@@ -241,6 +242,8 @@ static void TSInstallAdvancedFindFieldStyle(void)
 // file the first time) and add the extra items to Edit > Spelling and Grammar.
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification
 {
+    // With the hidden setting RestoreWindows NO, macOS keeps none of the windows, also panels of AppKit.
+    TSApplyRestoreWindowsToAllWindows();
     if ([SUD boolForKey:@"TeXAwareSpellChecking"]) {
         [TSSpellExclusions sharedExclusions];
     }
@@ -820,7 +823,8 @@ static void TSInstallAdvancedFindFieldStyle(void)
     doAutoSave = [SUD boolForKey:AutoSaveEnabledKey];
     TSSettingsRememberLaunchValue(AutoSaveEnabledKey, @(doAutoSave));
     
-    activateBauerPatch = doAutoSave && [SUD boolForKey: WatchServerKey] && (( ! [SUD objectForKey:@"ApplePersistence"]) || [SUD boolForKey:@"ApplePersistence"] );
+    // As when the hidden setting was ApplePersistence: with RestoreWindows NO, the source files are not watched either.
+    activateBauerPatch = doAutoSave && [SUD boolForKey: WatchServerKey] && TSRestoresWindows();
     
 	[[TSMacroMenuController sharedInstance] loadMacros];
 	[self finishAutoCompletionConfigure];

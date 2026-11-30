@@ -4634,14 +4634,14 @@ The same with any editor, using a script \path{/usr/local/bin/othereditor} that 
 \subsection{Windows and Saving}
 
 \begin{description}
-\item[\texttt{ApplePersistence}] Boolean; not set by default, which counts as \texttt{YES}.\\
-\texttt{NO} turns off macOS document persistence for TeXShop. Like \texttt{WatchServer} set to \texttt{NO}, it also stops TeXShop from watching the source files it has open for changes made by other programs. Restart TeXShop after changing this setting.
+\item[\texttt{RestoreWindows}] Boolean, default \texttt{YES}.\\
+\texttt{NO}: macOS does not keep the windows open when TeXShop quits, so they are not reopened when TeXShop starts again. Like \texttt{WatchServer} set to \texttt{NO}, it also stops TeXShop from watching the source files it has open for changes made by other programs. Restart TeXShop after changing this setting. Before TeXShop 6.00 this setting was called \texttt{ApplePersistence}; a value written under that name for TeXShop is moved to \texttt{RestoreWindows} once, when TeXShop 6.00 first starts.
 \item[\texttt{OpenWithSourceInFront}] Boolean, default \texttt{NO}.\\
 \texttt{YES} brings the source window in front of the Preview window when a document is opened. This is not done for the documents macOS reopens when TeXShop starts: their windows come back in the order they had when TeXShop quit.
 \item[\texttt{TabsAlsoForInputFiles}] Boolean, default \texttt{NO}.\\
 \texttt{YES} makes the magic line \texttt{useTabs} also put the files of \verb|\input| commands in tabs.
 \item[\texttt{WatchServer}] Boolean, default \texttt{YES}.\\
-\texttt{NO} stops watching the source files open in TeXShop for changes made by other programs, such as an external editor or a file synchronization service (\cref{ExternalEditorRefreshSection}). TeXShop watches only while \mnu{Enable Autosave and Versions} is on in the \mnu{Documents and Saving} category of Settings. Restart TeXShop after changing this setting.
+\texttt{NO} stops watching the source files open in TeXShop for changes made by other programs, such as an external editor or a file synchronization service (\cref{ExternalEditorRefreshSection}). TeXShop watches only while \mnu{Enable Autosave and Versions} is on in the \mnu{Documents and Saving} category of Settings and \texttt{RestoreWindows} is not \texttt{NO}. Restart TeXShop after changing this setting.
 \item[\texttt{IgnoreStartOnReboot}] Boolean, default \texttt{NO}.\\
 \texttt{YES}: TeXShop is not reopened automatically when you log in, even if it was running when you logged out.
 \end{description}
