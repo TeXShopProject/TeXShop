@@ -12,13 +12,16 @@
  * edge of the window, a side folds away, as the sidebar of a Finder window does;
  * the divider stays at the edge, from where it can be dragged out again. Folding
  * a side away is not remembered for other windows.
+ *
+ * Only public API: the split view gets no delegate. The minimum widths are
+ * constraints on the two sides, and a side folds away by being hidden.
  */
 
 #import <Cocoa/Cocoa.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface TSFullSplitDivider : NSObject <NSSplitViewDelegate>
+@interface TSFullSplitDivider : NSObject
 
 // splitView holds the two sides; sourceView is the source, or a view inside it.
 - (instancetype)initWithSplitView:(NSSplitView *)splitView sourceView:(NSView *)sourceView;
