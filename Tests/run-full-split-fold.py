@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Folding a side of the window that shows the source and the Preview side by side.
 
-Neither side can be dragged narrower than 150 points. Dragged close to the edge,
-a side folds away, as the sidebar of a Finder window does, and the divider stays
-at the edge. The keyboard leaves a folded side and never goes into one. The side
+Neither side can be dragged narrower than 150 points. Dragged to less than half
+of that from the edge, a side folds away, as the sidebar of a Finder window does,
+and the divider stays at the edge. Only public API: the split view has no delegate
+(macOS 27 takes any delegate for an NSSplitViewController), the minimum widths are
+constraints between a drag of the divider and the size of the window, and a side
+folds away by being hidden. The keyboard leaves a folded side and never goes into one. The side
 opens again at the width it had before: by dragging the divider out of the edge,
 with Source <=> Preview (Command-1, wherever the keyboard is), and when TeXShop
 shows that side itself (SyncTeX, a jump to an error, a tag, a label, the outline,
@@ -29,9 +32,26 @@ from source_tree import include_args, source_file
 MUTATIONS = {
     # The divider itself.
     'no-folding': ('TSFullSplitDivider.m',
-        '    return splitView.isVertical && splitView.subviews.count == 2;\n', '    return NO;\n'),
+        '    self.folding = YES;\n    side.hidden = YES;\n    [splitView adjustSubviews];\n', '    self.folding = YES;\n'),
     'no-minimum': ('TSFullSplitDivider.m',
-        '    return proposedMinimumPosition + [self minimumWidth];\n', '    return proposedMinimumPosition;\n'),
+        '        [NSLayoutConstraint activateConstraints:widths];\n', ''),
+    'minimum-holds-the-window': ('TSFullSplitDivider.m',
+        'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 495;\n', 'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 999;\n'),
+    'minimum-too-weak': ('TSFullSplitDivider.m',
+        'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 495;\n', 'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 240;\n'),
+    'fold-at-the-minimum': ('TSFullSplitDivider.m',
+        '    CGFloat proposed = pointer - self.grabOffset, half = minimum / 2;\n', '    CGFloat proposed = pointer - self.grabOffset, half = minimum;\n'),
+    'fold-only-at-the-edge': ('TSFullSplitDivider.m',
+        '    CGFloat proposed = pointer - self.grabOffset, half = minimum / 2;\n', '    CGFloat proposed = pointer - self.grabOffset, half = 10;\n'),
+    'narrow-window-minimum-fixed': ('TSFullSplitDivider.m',
+        '            width.constant = minimum;\n', '            ;\n'),
+    'delegate-again': ('TSFullSplitDivider.m',
+        '        _minimumWidths = widths;\n', '        _minimumWidths = widths;\n        splitView.delegate = (id<NSSplitViewDelegate>)self;\n'),
+    'private-name-again': ('TSFullSplitDivider.m',
+        '#pragma mark Folding by dragging\n', '- (nullable id)_trailingItemAtDividerIndex:(NSInteger)index\n{\n    return nil;\n}\n\n#pragma mark Folding by dragging\n'),
+    'edge-opens-at-once': ('TSFullSplitDivider.m',
+        '        if (x < minimum / 2) {\n', '        if (x < 0) {\n'),
+
     'fold-remembered': ('TSFullSplitDivider.m',
         '                [self putBackRememberedShare];\n                if (self.shareAtDragStart > 0)\n',
         '                if (self.shareAtDragStart > 0)\n'),
@@ -46,9 +66,10 @@ MUTATIONS = {
         '    if (share > 0)\n        [NSUserDefaults.standardUserDefaults setDouble:MIN(MAX(share, TSFullSplitMinimumFraction), 1 - TSFullSplitMinimumFraction)\n',
         '    if (NO)\n        [NSUserDefaults.standardUserDefaults setDouble:MIN(MAX(share, TSFullSplitMinimumFraction), 1 - TSFullSplitMinimumFraction)\n'),
     'edge-drag-remembers-every-step': ('TSFullSplitDivider.m',
-        '        [splitView setPosition:round(x) ofDividerAtIndex:0];\n        self.restoring = NO;\n',
-        '        [splitView setPosition:round(x) ofDividerAtIndex:0];\n        self.restoring = NO;\n'
-        '        if ([self sourceShare] > 0) [NSUserDefaults.standardUserDefaults setDouble:[self sourceShare] forKey:FullSplitSourceFractionKey];\n'),
+        '        self.restoring = NO;\n        [self followFold];\n        if (event.type == NSEventTypeLeftMouseUp)\n',
+        '        self.restoring = NO;\n        [self followFold];\n'
+        '        if ([self sourceShare] > 0) [NSUserDefaults.standardUserDefaults setDouble:[self sourceShare] forKey:FullSplitSourceFractionKey];\n'
+        '        if (event.type == NSEventTypeLeftMouseUp)\n'),
     'reveal-at-half': ('TSFullSplitDivider.m',
         '    double fraction = self.openSourceFraction;\n', '    double fraction = 0;\n'),
     'not-noted': ('TSFullSplitDivider.m',
@@ -74,8 +95,6 @@ MUTATIONS = {
         '                double share = [TSFullSplitDivider usableFraction: [coder decodeDoubleForKey:@"TSFullSplitOpenSourceShare"]];\n'),
     'reveal-at-least-a-tenth': ('TSFullSplitDivider.m',
         '    double fraction = self.openSourceFraction;\n', '    double fraction = [TSFullSplitDivider usableFraction:self.openSourceFraction];\n'),
-    'tracking-item-raises': ('TSFullSplitDivider.m',
-        '- (nullable id)_trailingItemAtDividerIndex:(NSInteger)dividerIndex\n{\n    return nil;\n}\n', ''),
     'handle-one-point': ('TSFullSplitDivider.m',
         '    frame.size.width = MAX(splitView.dividerThickness, TSFullSplitEdgeHandleWidth);\n',
         '    frame.size.width = splitView.dividerThickness;\n'),
@@ -193,6 +212,13 @@ check(compiled(text['TSFullSplitWindow.m']).count('- (BOOL)makeFirstResponder:(N
       '    result = [super makeFirstResponder:aResponder];') == 1, 'the single window sends the keyboard to the open side')
 check('- (void)revealSideOfView:(NSView *)view\n{\n    [self.myDocument revealFullSplitSideOfView: view];\n}' in text['TSFullSplitWindow.m'],
       'the single window opens the side of a view for Advanced Find')
+
+# Only public API: no delegate of the split view (macOS 27 takes any delegate for an
+# NSSplitViewController), and no private method names of AppKit.
+divider_source = compiled(text['TSFullSplitDivider.m'])
+check(re.search(r'\.delegate\s*=|setDelegate:', divider_source) is None, 'the divider is no delegate of the split view')
+check(re.search(r'-\s*\([^)]*\)\s*_[A-Za-z]', divider_source) is None and '_leadingItemAtDividerIndex' not in divider_source
+      and '_trailingItemAtDividerIndex' not in divider_source, 'the divider uses no private method names of AppKit')
 
 methods = ['- (void) restoreFullSplitDivider', '- (void) focusFullSplitSide: (BOOL)source', '- (void) revealFullSplitSide: (BOOL)source',
            '- (void) doAssociatedWindow', '- (void) followSourceSideInFullSplitWindow',
@@ -320,7 +346,11 @@ static void DragVia(TSDocument *doc, CGFloat via, CGFloat position) {
     [window layoutIfNeeded];
     Settle();
     // Nothing the drag did not take is left for the next one.
-    NSEvent *left = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES];
+    // (macOS 26 may queue an event of its own, NSEventTypeAppKitDefined, which is not one of the drag's.)
+    NSEvent *left = [NSApp nextEventMatchingMask:NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp untilDate:nil
+                                         inMode:NSDefaultRunLoopMode dequeue:YES];
+    while ([NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES])
+        ;
     Check(left == nil, @"(the drag took its events)");
 }
 static void Drag(TSDocument *doc, CGFloat position) { DragVia(doc, NAN, position); }
@@ -403,12 +433,42 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check(SourceFolded(doc) && Remembered() == remembered, @"a narrower window keeps the source folded");
     [doc->fullSplitWindow setFrame:NSMakeRect(40, 40, 1400, 700) display:NO];
     [doc->fullSplitWindow layoutIfNeeded];
+    // Finder's measure: short of half the minimum width the side stays at its minimum width, beyond it folds.
+    Drag(doc, 400);
+    Drag(doc, 76);
+    Check(!SourceFolded(doc) && Near(SourceWidth(doc), 150), @"a source let go 76 points from the edge stays at 150");
+    Drag(doc, 400);
+    remembered = Remembered();
+    Drag(doc, 74);
+    Check(SourceFolded(doc) && Remembered() == remembered, @"a source let go 74 points from the edge folds away");
+    Drag(doc, 400);
+    Drag(doc, Shared(doc) - 76);
+    Check(!PreviewFolded(doc) && Near(SourceWidth(doc), Shared(doc) - 150), @"a Preview let go 76 points from the edge stays at 150");
+    Drag(doc, 400);
+    Drag(doc, Shared(doc) - 74);
+    Check(PreviewFolded(doc), @"a Preview let go 74 points from the edge folds away");
+    Drag(doc, 400);
+    // In one drag the side folds once and opens again when dragged back.
+    NSInteger notes = doc.invalidations;
+    DragVia(doc, 30, 70);
+    Check(SourceFolded(doc) && doc.invalidations == notes + 1, @"a source dragged to the edge and back short of half its minimum folds once, without flickering");
+    Drag(doc, 400);
+    remembered = Remembered();
+    DragVia(doc, 20, 300);
+    Check(!SourceFolded(doc) && Near(SourceWidth(doc), 300), @"a source dragged to the edge and back out in one drag opens again");
+    Check(fabs(Remembered() - 300 / Shared(doc)) < 0.003, @"where it is let go is remembered");
+    Drag(doc, 400);
+    Drag(doc, 20);
     // Dragged out not far enough, it stays folded.
     Drag(doc, 30);
     Check(SourceFolded(doc) && Remembered() == remembered, @"a source dragged out a little stays folded");
     // Dragged out and back to the edge in one go, it stays folded and nothing is remembered.
     DragVia(doc, 600, 20);
     Check(SourceFolded(doc) && Remembered() == remembered, @"a source dragged out and back to the edge stays folded, not remembered");
+    // Dragged out short of the minimum width, it opens at the minimum width.
+    Drag(doc, 100);
+    Check(!SourceFolded(doc) && Near(SourceWidth(doc), 150), @"a source dragged out of the edge to 100 points opens at 150");
+    Drag(doc, 20);
     // Dragged out of the edge, it opens where it is dropped, and that is remembered.
     Drag(doc, 500);
     Check(!SourceFolded(doc) && Near(SourceWidth(doc), 500), @"dragging the divider out of the edge opens the source");
@@ -569,8 +629,28 @@ int main(int argc, char **argv) { @autoreleasepool {
     Drag(thin, 400);
     Check(!SourceFolded(thin) && Near(SourceWidth(thin), 400), @"a thin divider is dragged out of the edge too");
 
+    // The minimum widths never hold the window back.
+    TSDocument *small = Open(1000, NO);
+    [small->fullSplitWindow setFrame:NSMakeRect(40, 40, 250, 700) display:NO];
+    [small->fullSplitWindow layoutIfNeeded];
+    Check(NSWidth(small->fullSplitWindow.frame) == 250, @"the window can still be made 250 points wide");
+    // The minimum widths are stronger than a drag of the divider and weaker than the size of the window.
+    NSInteger minimums = 0;
+    for (NSView *side in Sides(small).subviews)
+        for (NSLayoutConstraint *c in side.constraints)
+            if ([c.identifier isEqualToString:@"TSFullSplitMinimumWidth"] && c.active) {
+                minimums++;
+                Check(c.priority > NSLayoutPriorityDragThatCannotResizeWindow && c.priority < NSLayoutPriorityWindowSizeStayPut,
+                      @"a minimum width lies between a drag of the divider and the size of the window");
+            }
+    Check(minimums == 2, @"each side has its minimum width");
+    // The split view has no delegate, and the toolbar item that follows the divider is made.
+    Check(Sides(small).delegate == nil, @"the split view has no delegate");
+
     // A very narrow window: the minimum width gives way to a third of it.
-    TSDocument *narrow = Open(330, NO);
+    TSDocument *narrow = Open(1000, NO);
+    [narrow->fullSplitWindow setFrame:NSMakeRect(40, 40, 330, 700) display:NO];
+    [narrow->fullSplitWindow layoutIfNeeded];
     Drag(narrow, 60);
     Check(!SourceFolded(narrow) && SourceWidth(narrow) >= floor(Shared(narrow) / 3) - 1 && SourceWidth(narrow) < 150,
           @"in a very narrow window a side can be as narrow as a third of it");

@@ -9,6 +9,8 @@ static const CGFloat TSFullSplitMinimumFraction = 0.1;
 static const CGFloat TSFullSplitMinimumWidth = 150;
 // The narrowest the handle over a divider at the leading edge is.
 static const CGFloat TSFullSplitEdgeHandleWidth = 5;
+// Above a drag of the divider, below the size of the window (NSLayoutPriorityWindowSizeStayPut).
+static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 495;
 
 typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     TSFullSplitFoldNone = 0,
@@ -19,8 +21,8 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 @class TSFullSplitDivider;
 
 // Over the divider at the leading edge of the window, while the side there is folded away.
-// NSSplitView does not track a divider whose leading side is folded, so the divider is
-// dragged out from here.
+// NSSplitView of macOS 27 does not track a divider whose leading side is hidden, so the divider
+// is dragged out from here.
 @interface TSFullSplitEdgeHandle : NSView
 @property (weak) TSFullSplitDivider *divider;
 @end
@@ -31,6 +33,11 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 @property BOOL restoring;
 @property (strong) TSFullSplitEdgeHandle *edgeHandle;
 @property TSFullSplitFold lastFold;
+// The minimum widths of the two sides, as constraints the divider stops at.
+@property (strong) NSArray<NSLayoutConstraint *> *minimumWidths;
+// Where in the divider the pointer took it, during a drag.
+@property CGFloat grabOffset;
+@property BOOL folding;
 // A drag of the divider going on, and what was remembered when it started.
 @property BOOL dragging;
 @property (strong, nullable) id rememberedAtDragStart;
@@ -65,8 +72,20 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     if (self) {
         _splitView = splitView;
         _sourceView = sourceView;
-        if (splitView.delegate == nil)
-            splitView.delegate = self;
+        // No delegate: on macOS 27 the toolbar item that follows the divider
+        // (NSTrackingSeparatorToolbarItem) takes any delegate of the split view for an
+        // NSSplitViewController. The divider stops at the minimum widths by constraints,
+        // weaker than the size of the window, which they never hold back.
+        NSMutableArray *widths = [NSMutableArray array];
+        if (splitView.isVertical && splitView.subviews.count == 2)
+            for (NSView *side in splitView.subviews) {
+                NSLayoutConstraint *width = [side.widthAnchor constraintGreaterThanOrEqualToConstant:[self minimumWidth]];
+                width.priority = TSFullSplitMinimumWidthPriority;
+                width.identifier = @"TSFullSplitMinimumWidth";
+                [widths addObject:width];
+            }
+        _minimumWidths = widths;
+        [NSLayoutConstraint activateConstraints:widths];
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
         [center addObserver:self selector:@selector(splitViewWillResizeSubviews:)
                        name:NSSplitViewWillResizeSubviewsNotification object:splitView];
@@ -82,8 +101,7 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 {
     [NSNotificationCenter.defaultCenter removeObserver:self];
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
-    if (_splitView.delegate == self)
-        _splitView.delegate = nil;
+    [NSLayoutConstraint deactivateConstraints:_minimumWidths ?: @[]];
     [_edgeHandle removeFromSuperview];
 }
 
@@ -157,35 +175,60 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     return NSWidth(source.frame) / width;
 }
 
-#pragma mark The split view's delegate
+#pragma mark Folding by dragging
 
-- (CGFloat)splitView:(NSSplitView *)splitView constrainMinCoordinate:(CGFloat)proposedMinimumPosition ofSubviewAt:(NSInteger)dividerIndex
+// Where the divider is: the width of the leading side, 0 or the whole width with a side hidden.
+- (CGFloat)dividerPosition
 {
-    return proposedMinimumPosition + [self minimumWidth];
+    NSSplitView *splitView = self.splitView;
+    NSView *leading = splitView.subviews.firstObject, *trailing = splitView.subviews.lastObject;
+    if ([splitView isSubviewCollapsed:leading])
+        return 0;
+    if ([splitView isSubviewCollapsed:trailing])
+        return [self sharedWidth];
+    return NSWidth(leading.frame);
 }
 
-- (CGFloat)splitView:(NSSplitView *)splitView constrainMaxCoordinate:(CGFloat)proposedMaximumPosition ofSubviewAt:(NSInteger)dividerIndex
+// Where the pointer would put the divider, during a drag.
+- (CGFloat)proposedPosition
 {
-    return proposedMaximumPosition - [self minimumWidth];
+    NSSplitView *splitView = self.splitView;
+    return [splitView convertPoint:NSApp.currentEvent.locationInWindow fromView:nil].x - self.grabOffset;
 }
 
-- (BOOL)splitView:(NSSplitView *)splitView canCollapseSubview:(NSView *)subview
+// The minimum widths follow a very narrow window: no more than a third of it each.
+- (void)followMinimumWidth
 {
-    return splitView.isVertical && splitView.subviews.count == 2;
+    CGFloat minimum = [self minimumWidth];
+    for (NSLayoutConstraint *width in self.minimumWidths)
+        if (width.constant != minimum)
+            width.constant = minimum;
 }
 
-// On macOS 26 and later the toolbar item that follows the divider (NSTrackingSeparatorToolbarItem)
-// takes a delegate of the split view to be an NSSplitViewController, and asks it for the items next
-// to the divider without checking that it answers: creating the item raised an exception. The sides
-// here are no split view items.
-- (nullable id)_leadingItemAtDividerIndex:(NSInteger)dividerIndex
+// During a drag of the divider: a side dragged to less than half its minimum width folds
+// away, as the sidebar of a Finder window does; short of that it stays at its minimum width
+// (the constraints). Dragged back in the same drag, NSSplitView opens it again.
+- (void)foldByDrag
 {
-    return nil;
-}
-
-- (nullable id)_trailingItemAtDividerIndex:(NSInteger)dividerIndex
-{
-    return nil;
+    NSSplitView *splitView = self.splitView;
+    if (self.folding || NSApp.currentEvent.type != NSEventTypeLeftMouseDragged || splitView.subviews.count != 2)
+        return;
+    // While the divider follows the pointer freely, it shows where in the divider the pointer holds it.
+    CGFloat position = [self dividerPosition], minimum = [self minimumWidth], pointer = [self proposedPosition] + self.grabOffset;
+    if (position > minimum && position < [self sharedWidth] - minimum)
+        self.grabOffset = pointer - position;
+    CGFloat proposed = pointer - self.grabOffset, half = minimum / 2;
+    NSView *side = nil;
+    if (proposed < half)
+        side = splitView.subviews.firstObject;
+    else if (proposed > [self sharedWidth] - half)
+        side = splitView.subviews.lastObject;
+    if (side == nil || [splitView isSubviewCollapsed:side])
+        return;
+    self.folding = YES;
+    side.hidden = YES;
+    [splitView adjustSubviews];
+    self.folding = NO;
 }
 
 #pragma mark Dragging
@@ -196,6 +239,8 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
         return;
     // A drag starts: what it may have to give back if it ends with a side folded away.
     self.dragging = YES;
+    // Where in the divider the pointer holds it: the middle until the divider follows the pointer.
+    self.grabOffset = self.splitView.dividerThickness / 2;
     self.rememberedAtDragStart = [NSUserDefaults.standardUserDefaults objectForKey:FullSplitSourceFractionKey];
     self.shareAtDragStart = [self sourceShare];
     // The drag is over when the event loop is back in its default mode.
@@ -210,6 +255,10 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 
 - (void)splitViewDidResizeSubviews:(NSNotification *)notification
 {
+    if (!self.folding)
+        [self followMinimumWidth];
+    if (!self.restoring && self.dragging && [TSPreviewSplitDivider isDividerDrag:notification])
+        [self foldByDrag];
     [self followFold];
     if (self.restoring || ![TSPreviewSplitDivider isDividerDrag:notification])
         return;
@@ -256,10 +305,26 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
         if (event == nil)
             break;
         CGFloat x = [splitView convertPoint:event.locationInWindow fromView:nil].x - splitView.dividerThickness / 2;
-        // NSSplitView keeps the side at its minimum width, or folds it away close to the edge.
+        // Less than half the minimum width from the edge, the side stays folded; beyond, it opens,
+        // at least at its minimum width.
+        CGFloat minimum = [self minimumWidth];
+        NSView *leading = splitView.subviews.firstObject;
         self.restoring = YES;
-        [splitView setPosition:round(x) ofDividerAtIndex:0];
+        if (x < minimum / 2) {
+            if (!leading.isHidden) {
+                leading.hidden = YES;
+                [splitView adjustSubviews];
+            }
+        } else {
+            if (leading.isHidden) {
+                leading.hidden = NO;
+                [splitView adjustSubviews];
+            }
+            // The constraints keep it at least at its minimum width.
+            [splitView setPosition:round(x) ofDividerAtIndex:0];
+        }
         self.restoring = NO;
+        [self followFold];
         if (event.type == NSEventTypeLeftMouseUp)
             break;
     }
@@ -340,8 +405,24 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     CGFloat sourceWidth = MIN(MAX(round(fraction * width), minimum), width - minimum);
     CGFloat left = sourceSide == splitView.subviews.firstObject ? sourceWidth : width - sourceWidth;
     self.restoring = YES;
+    [self showSides];
     [splitView setPosition:left ofDividerAtIndex:0];
     self.restoring = NO;
+    [self followFold];
+}
+
+// Both sides shown again.
+- (void)showSides
+{
+    NSSplitView *splitView = self.splitView;
+    BOOL hidden = NO;
+    for (NSView *side in splitView.subviews)
+        if (side.isHidden) {
+            side.hidden = NO;
+            hidden = YES;
+        }
+    if (hidden)
+        [splitView adjustSubviews];
 }
 
 - (void)fold:(BOOL)source
@@ -353,11 +434,13 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     double share = [self sourceShare];
     if (share > 0)
         self.openSourceFraction = share;
-    CGFloat position = side == splitView.subviews.firstObject ? [splitView minPossiblePositionOfDividerAtIndex:0]
-                                                               : [splitView maxPossiblePositionOfDividerAtIndex:0];
     self.restoring = YES;
-    [splitView setPosition:position ofDividerAtIndex:0];
+    // The other side shows again first: only one side is folded at a time.
+    [self showSides];
+    side.hidden = YES;
+    [splitView adjustSubviews];
     self.restoring = NO;
+    [self followFold];
 }
 
 - (void)restore
@@ -377,8 +460,10 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
         return;
     CGFloat left = source == splitView.subviews.firstObject ? fraction : 1 - fraction;
     self.restoring = YES;
+    [self showSides];
     [splitView setPosition:round(left * width) ofDividerAtIndex:0];
     self.restoring = NO;
+    [self followFold];
 }
 
 @end
