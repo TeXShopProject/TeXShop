@@ -27,6 +27,8 @@ MUTATIONS = {
     'drawer-ignored': ('MyPDFKitView.m', '    [self updateDrawerAppearance];\n    _updatingPreviewAppearance = NO;', '    _updatingPreviewAppearance = NO;'),
     'drawer-system-light': ('MyPDFKitView.m', ': mode == TSPreviewAppearanceDark ? NSAppearanceNameDarkAqua : nil;', ': mode == TSPreviewAppearanceDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua;'),
     'drawer-open-ignored': ('MyPDFKitView.m', '    if (notification.object == _drawer) [self updateDrawerAppearance];', '    (void)notification;'),
+    'document-appearance-ignored': ('MyPDFKitView.m', 'return self.myDocument ? [self.myDocument previewAppearanceMode] : [SUD integerForKey:TSPreviewAppearanceModeKey];',
+                                    'return [SUD integerForKey:TSPreviewAppearanceModeKey];'),
     'lens-white': ('OverView.m', '[(self.magnifiedPaperColor ?: [NSColor whiteColor]) set];', '[[NSColor whiteColor] set];'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -63,6 +65,7 @@ methods = '\n'.join([
     method(view, '- (void)applyDarkModeInversionFilter'),
     method(view, '- (void)removeDarkModeInversionFilter'),
     method(view, '- (void)updateDarkModeInversion'),
+    method(view, '- (NSInteger)previewAppearanceMode'),
     method(view, '- (void)updatePreviewPaperColor'),
     method(view, '- (void)updateDrawerAppearance'),
     method(view, '- (void)previewDrawerWillOpen:(NSNotification *)notification'),
@@ -103,10 +106,13 @@ static NSDictionary *liteColors, *darkColors;
 @property BOOL useConTeXtSyncParser;
 @property NSInteger syncWithOvals;
 @property (strong) NSDictionary *ownTheme;   // Source › Theme (Issue #84)
+@property (strong) NSNumber *ownAppearance;  // the Appearance of a document with a theme of its own
 - (NSDictionary *)themeColorsForDark:(BOOL)dark;
+- (NSInteger)previewAppearanceMode;
 @end
 @implementation DocumentFixture
 - (NSDictionary *)themeColorsForDark:(BOOL)dark { return self.ownTheme ?: (dark ? darkColors : liteColors); }
+- (NSInteger)previewAppearanceMode { return self.ownAppearance ? self.ownAppearance.integerValue : [SUD integerForKey:TSPreviewAppearanceModeKey]; }
 @end
 // A drawer whose content view is in a window that is never shown.
 @interface StandInDrawer : NSDrawer
@@ -248,6 +254,19 @@ int main(void) { @autoreleasepool {
     view.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     [view updatePreviewPaperColor];
 
+    // A document with a theme of its own has its own Appearance: Settings' choice does not reach its pages.
+    [SUD setInteger:TSPreviewAppearanceLight forKey:TSPreviewAppearanceModeKey];
+    view.myDocument.ownAppearance = @(TSPreviewAppearanceDark);
+    [view updateDarkModeInversion];
+    check(view.previewPaperColor == nil && TSPreviewPagesInverted(view), @"The document's own Dark: pages dark while Settings says Light");
+    view.myDocument.ownAppearance = @(TSPreviewAppearanceLight);
+    [SUD setInteger:TSPreviewAppearanceDark forKey:TSPreviewAppearanceModeKey];
+    [view updateDarkModeInversion];
+    check(same(view.previewPaperColor, NSColor.greenColor) && !TSPreviewPagesInverted(view), @"The document's own Light: pages light with paper while Settings says Dark");
+    view.myDocument.ownAppearance = nil;
+    [SUD setInteger:TSPreviewAppearanceLight forKey:TSPreviewAppearanceModeKey];
+    [view updateDarkModeInversion];
+
     // Rotated and cropped pages are filled exactly where they are drawn.
     view.document = texDocument(90, YES);
     rep = screen(view);
@@ -289,6 +308,10 @@ int main(void) { @autoreleasepool {
     NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     [view updateDarkModeInversion];
     check([drawerWindow.effectiveAppearance.name isEqualToString:NSAppearanceNameDarkAqua], @"Dark: the drawer is dark in a light system");
+    view.myDocument.ownAppearance = @(TSPreviewAppearanceLight);
+    [view updateDarkModeInversion];
+    check([drawerWindow.appearance.name isEqualToString:NSAppearanceNameAqua], @"The drawer follows the document's own Appearance, not Settings'");
+    view.myDocument.ownAppearance = nil;
     printf("PASS: %d preview paper checks\n", checks);
 } return 0; }
 '''

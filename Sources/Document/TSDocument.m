@@ -7145,7 +7145,7 @@ if (! useFullSplitWindow) {
         return [self validatePreviewLayoutItem:anItem];
 // added by Terada (from this line)
     if (anItem.action == NSSelectorFromString(@"changePreviewAppearance:"))
-        return TSValidatePreviewAppearanceChoice(anItem, SUD);
+        return TSValidatePreviewAppearanceChoice(anItem, [self previewAppearanceMode]);
 // added by Terada (until this line)
     if (anItem.action == @selector(useDefaultTheme:) || anItem.action == @selector(chooseWindowTheme:))
         return [self validateWindowThemeItem:anItem];

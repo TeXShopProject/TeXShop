@@ -70,9 +70,9 @@ static inline NSMenuToolbarItem *TSPreviewAppearanceItem(id target) {
     return item;
 }
 
-static inline BOOL TSValidatePreviewAppearanceChoice(NSMenuItem *item, NSUserDefaults *defaults) {
-    item.state = item.tag == [defaults integerForKey:TSPreviewAppearanceModeKey]
-        ? NSControlStateValueOn : NSControlStateValueOff;
+// Checks the choice in use: that of Settings, or that of a document with a theme of its own (Issue #84).
+static inline BOOL TSValidatePreviewAppearanceChoice(NSMenuItem *item, NSInteger mode) {
+    item.state = item.tag == mode ? NSControlStateValueOn : NSControlStateValueOff;
     return YES;
 }
 // added by Terada (until this line)

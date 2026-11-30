@@ -633,7 +633,7 @@ else
 // added by Terada (from this line)
 - (void)changePreviewAppearance:(NSMenuItem *)sender
 {
-    [SUD setInteger:sender.tag forKey:TSPreviewAppearanceModeKey];
+    [self choosePreviewAppearance:sender.tag];
 }
 // added by Terada (until this line)
 

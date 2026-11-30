@@ -101,11 +101,28 @@ static const NSInteger TSExperimentToolCount = 4;
     [self updateExperimentPaper];
 }
 
+// The Appearance of the document's Preview, which Experiment shares (Issue #84).
+- (NSInteger)experimentAppearanceMode
+{
+    return self.appearanceMode ? self.appearanceMode() : [SUD integerForKey:TSPreviewAppearanceModeKey];
+}
+
+// PDFKit's scroll view. Before the first PDF, or after an output that could not be shown, there is no document view to
+// find it from; the scroll view is there all the same and is shown, so it takes the Appearance too (Issue #84).
+- (NSScrollView *)experimentScrollView
+{
+    NSScrollView *scroll = self.documentView.enclosingScrollView;
+    if (scroll) return scroll;
+    for (NSView *subview in self.subviews)
+        if ([subview isKindOfClass:NSScrollView.class]) return (NSScrollView *)subview;
+    return nil;
+}
+
 // The paper of pages shown light, as in the document's preview.
 - (void)updateExperimentPaper
 {
     if (!self.experimentViewReady) return;
-    NSColor *paper = TSPreviewPaperColor([SUD integerForKey:TSPreviewAppearanceModeKey], NSApp.effectiveAppearance,
+    NSColor *paper = TSPreviewPaperColor([self experimentAppearanceMode], NSApp.effectiveAppearance,
         self.themePaperColor);
     NSColor *old = self.previewPaperColor;
     if (old == paper || [old isEqual:paper]) return;
@@ -143,8 +160,8 @@ static const NSInteger TSExperimentToolCount = 4;
 {
     if (!self.experimentViewReady || self.updatingExperimentAppearance) return;
     self.updatingExperimentAppearance = YES;
-    TSApplyPreviewInversion(self.documentView.enclosingScrollView,
-        TSPreviewShouldInvert([SUD integerForKey:TSPreviewAppearanceModeKey], NSApp.effectiveAppearance));
+    TSApplyPreviewInversion([self experimentScrollView],
+        TSPreviewShouldInvert([self experimentAppearanceMode], NSApp.effectiveAppearance));
     [self updateExperimentPaper];
     self.updatingExperimentAppearance = NO;
 }
@@ -224,14 +241,15 @@ static const NSInteger TSExperimentToolCount = 4;
 - (void)changePreviewAppearance:(NSMenuItem *)sender
 {
     if (sender.tag < TSPreviewAppearanceSystem || sender.tag > TSPreviewAppearanceDark) return;
-    [SUD setInteger:sender.tag forKey:TSPreviewAppearanceModeKey];
+    if (self.chooseAppearanceMode) self.chooseAppearanceMode(sender.tag);
+    else [SUD setInteger:sender.tag forKey:TSPreviewAppearanceModeKey];
     [self updateExperimentAppearance:nil];
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
     if (item.action == @selector(changePreviewAppearance:))
-        return TSValidatePreviewAppearanceChoice(item, SUD);
+        return TSValidatePreviewAppearanceChoice(item, [self experimentAppearanceMode]);
     if (item.action == @selector(copy:) && self.experimentMouseMode == NEW_MOUSE_MODE_SELECT_PDF)
         return self.hasExperimentSelection;
     return [super validateMenuItem:item];

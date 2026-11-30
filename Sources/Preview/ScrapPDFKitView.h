@@ -44,6 +44,11 @@ NSData *TSExperimentSelectionData(PDFPage *page, NSRect rect, NSInteger type, CG
 // The theme of the document that owns Experiment (Source › Theme); nil: that of Settings.
 @property (copy) NSDictionary *(^themeColors)(BOOL dark);
 - (void)updateExperimentColors:(NSNotification *)notification;
+// The Appearance of the document that owns Experiment, and the choice made in its toolbar (Issue #84); nil: those of
+// Settings.
+@property (copy) NSInteger (^appearanceMode)(void);
+@property (copy) void (^chooseAppearanceMode)(NSInteger mode);
+- (void)updateExperimentAppearance:(NSNotification *)notification;
 
 - (void) reShowWithPath: (NSString *) imagePath;
 // Call after the Experiment preview window is shown. After the first output since
