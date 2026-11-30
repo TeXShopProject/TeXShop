@@ -502,6 +502,8 @@ enum RootCommand
 @property           BOOL                blockCursor;
 @property           BOOL                docUseAnnotationMenu;
 @property           BOOL                annotationsExist;
+// Set once -close has begun: AppKit then closes each window of the document itself.
+@property (readonly) BOOL                closingDocument;
 
 
 @property           BOOL                fileIsXML;
