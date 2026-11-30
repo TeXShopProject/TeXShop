@@ -68,8 +68,8 @@ MUTATIONS = {
         '    if (TSClipHeld())\n        rect.origin = self.bounds.origin;\n', ''),
     'the documents keep the clip view of AppKit': ('TSTextView.m', '    TSAdvancedFindHoldScrollsOf(self);\n', ''),
     'the Experiment keeps the clip view of AppKit': ('ScrapTextView.m', '    TSAdvancedFindHoldScrollsOf(self);\n', ''),
-    'the console and the log keep the clip view of AppKit': ('TSAdvancedFindTextView.m',
-        '    TSAdvancedFindHoldScrollsOf(self); // Replace All', '    (void)0; // Replace All'),
+    'the console and the log are held too': ('TSAdvancedFindTextView.m',
+        '    if (!self.refusesReplacing)\n        TSAdvancedFindHoldScrollsOf(self);\n', '    TSAdvancedFindHoldScrollsOf(self);\n'),
     'Replace All lays the document out twice': ('TSAdvancedFindController+Tasks.m',
         '        TSRestoreClipOrigin(keptAnchors);\n',
         '        TSFinishPlace(keptAnchors);\n'),
@@ -223,8 +223,8 @@ def static_checks(sources):
         problems.append('FAIL: the source text views do not get the clip view that Replace All holds')
     if 'TSAdvancedFindHoldScrollsOf(self);' not in awake('ScrapTextView.m'):
         problems.append("FAIL: the Experiment's text view does not get the clip view that Replace All holds")
-    if 'TSAdvancedFindHoldScrollsOf(self);' not in awake('TSAdvancedFindTextView.m'):
-        problems.append('FAIL: the console and the log do not get the clip view that Replace All holds')
+    if 'if (!self.refusesReplacing)\n        TSAdvancedFindHoldScrollsOf(self);' not in awake('TSAdvancedFindTextView.m'):
+        problems.append('FAIL: a text view from a nib does not get the held clip view, or the console and the log get it too')
     return problems
 
 
@@ -240,7 +240,7 @@ def main():
         problems = static_checks(sources)
         if problems:
             sys.exit('\n'.join(problems))
-        print('PASS: the source, Experiment, console and log text views get the clip view that Replace All holds')
+        print('PASS: the source and Experiment text views get the clip view that Replace All holds; the console and the log do not')
         probe = build(tmp, sources)
         for mode in ['behavior', 'routing']:
             result = run(probe, mode)
