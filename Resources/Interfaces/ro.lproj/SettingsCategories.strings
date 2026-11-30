@@ -16,7 +16,7 @@
 "updates" = "Actualizări";
 
 /* Category overview */
-"general.summary" = "Pornire, pozițiile ferestrelor și pictograma din Dock.";
+"general.summary" = "Pornire și închidere, pozițiile ferestrelor și pictograma din Dock.";
 "documents.summary" = "Codificarea textului și salvarea documentelor.";
 "editor.summary" = "Editare, evidențierea sintaxei, indentare și paranteze.";
 "spelling.summary" = "Verificarea ortografiei la tastare și în LaTeX.";
@@ -28,8 +28,19 @@
 "updates.summary" = "Verificare automată și actualizări software.";
 
 /* Approved catalog presentation */
-"group.general.0.title" = "La pornire";
-"catalog.general.0.0.title" = "Deschideți un document gol";
+"group.general.0.title" = "La pornire și la închidere";
+"catalog.general.0.2.title" = "Ferestre la închiderea aplicației";
+"catalog.general.0.2.system" = "Utilizați configurarea sistemului (%@)";
+"catalog.general.0.2.system.close" = "Închideți";
+"catalog.general.0.2.system.keep" = "Păstrați";
+"catalog.general.0.2.keep" = "Păstrați și redeschideți la următoarea pornire";
+"catalog.general.0.2.close" = "Închideți";
+"catalog.general.0.2.note.closes" = "Închiderea cu ⌥⌘Q închide toate ferestrele.";
+"catalog.general.0.2.note.keeps" = "Închiderea cu ⌥⌘Q păstrează ferestrele și le redeschide la următoarea pornire.";
+"catalog.general.0.2.note.system-closes" = "Urmează „Închidere ferestre la închiderea unei aplicații” din Desktop și Dock în Configurări sistem. Închiderea cu ⌥⌘Q închide toate ferestrele.";
+"catalog.general.0.2.note.system-keeps" = "Urmează „Închidere ferestre la închiderea unei aplicații” din Desktop și Dock în Configurări sistem. Închiderea cu ⌥⌘Q păstrează ferestrele și le redeschide la următoarea pornire.";
+"catalog.general.0.2.note.restore-off" = "Configurarea ascunsă RestoreWindows este dezactivată, deci ferestrele nu sunt redeschise.";
+"catalog.general.0.0.title" = "Deschideți un document gol la pornire";
 "catalog.general.0.1.title" = "Configurați pentru un editor extern";
 "catalog.general.0.1.note" = "La deschiderea unui fișier sursă se afișează doar previzualizarea; sursa se editează într-un alt editor. Pentru a o edita în TeXShop, folosiți „Deschideți pentru editare...”.";
 "group.general.1.title" = "Ferestre";

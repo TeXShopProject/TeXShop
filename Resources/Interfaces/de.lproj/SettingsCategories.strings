@@ -16,7 +16,7 @@
 "updates" = "Updates";
 
 /* Category overview */
-"general.summary" = "Startverhalten, Fensterpositionen und das Dock-Symbol.";
+"general.summary" = "Starten und Beenden, Fensterpositionen und das Dock-Symbol.";
 "documents.summary" = "Textcodierung und Speichern von Dokumenten.";
 "editor.summary" = "Bearbeitung, Syntaxhervorhebung, Einzüge und Klammerpaare.";
 "spelling.summary" = "Rechtschreibung beim Schreiben und in LaTeX.";
@@ -28,8 +28,19 @@
 "updates.summary" = "Automatische Suche und Softwareaktualisierungen.";
 
 /* Approved catalog presentation */
-"group.general.0.title" = "Beim Start";
-"catalog.general.0.0.title" = "Leeres Dokument öffnen";
+"group.general.0.title" = "Beim Starten und Beenden";
+"catalog.general.0.2.title" = "Fenster beim Beenden";
+"catalog.general.0.2.system" = "Systemeinstellung verwenden (%@)";
+"catalog.general.0.2.system.close" = "Schließen";
+"catalog.general.0.2.system.keep" = "Beibehalten";
+"catalog.general.0.2.keep" = "Beibehalten und beim nächsten Start wieder öffnen";
+"catalog.general.0.2.close" = "Schließen";
+"catalog.general.0.2.note.closes" = "Beim Beenden mit ⌥⌘Q werden alle Fenster geschlossen.";
+"catalog.general.0.2.note.keeps" = "Beim Beenden mit ⌥⌘Q werden die Fenster beibehalten und beim nächsten Start wieder geöffnet.";
+"catalog.general.0.2.note.system-closes" = "Folgt „Fenster beim Beenden einer App schließen“ unter „Schreibtisch & Dock“ in den Systemeinstellungen. Beim Beenden mit ⌥⌘Q werden alle Fenster geschlossen.";
+"catalog.general.0.2.note.system-keeps" = "Folgt „Fenster beim Beenden einer App schließen“ unter „Schreibtisch & Dock“ in den Systemeinstellungen. Beim Beenden mit ⌥⌘Q werden die Fenster beibehalten und beim nächsten Start wieder geöffnet.";
+"catalog.general.0.2.note.restore-off" = "Die versteckte Einstellung RestoreWindows ist aus, daher werden Fenster nicht wieder geöffnet.";
+"catalog.general.0.0.title" = "Beim Start leeres Dokument öffnen";
 "catalog.general.0.1.title" = "Externen Editor benutzen";
 "catalog.general.0.1.note" = "Beim Öffnen einer Quelltextdatei nur die Vorschau anzeigen; der Quelltext wird in einem anderen Editor bearbeitet. Zum Bearbeiten in TeXShop „Zum Bearbeiten öffnen...“ wählen.";
 "group.general.1.title" = "Fenster";

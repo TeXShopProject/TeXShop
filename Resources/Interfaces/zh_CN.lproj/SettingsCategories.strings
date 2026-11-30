@@ -16,7 +16,7 @@
 "updates" = "更新";
 
 /* Category overview */
-"general.summary" = "设置启动行为、窗口位置和Dock图标。";
+"general.summary" = "设置启动和退出行为、窗口位置和Dock图标。";
 "documents.summary" = "设置文本编码和文稿保存方式。";
 "editor.summary" = "设置编辑、语法高亮、缩进和括号匹配。";
 "spelling.summary" = "设置输入时的拼写检查和LaTeX拼写检查方式。";
@@ -28,8 +28,19 @@
 "updates.summary" = "设置自动检查和软件更新。";
 
 /* Approved catalog presentation */
-"group.general.0.title" = "启动时";
-"catalog.general.0.0.title" = "打开空文稿";
+"group.general.0.title" = "启动和退出";
+"catalog.general.0.2.title" = "退出时的窗口";
+"catalog.general.0.2.system" = "跟随系统设置（%@）";
+"catalog.general.0.2.system.close" = "关闭";
+"catalog.general.0.2.system.keep" = "保留";
+"catalog.general.0.2.keep" = "保留并在下次启动时重新打开";
+"catalog.general.0.2.close" = "关闭";
+"catalog.general.0.2.note.closes" = "使用 ⌥⌘Q 退出时，关闭所有窗口。";
+"catalog.general.0.2.note.keeps" = "使用 ⌥⌘Q 退出时，保留窗口并在下次启动时重新打开。";
+"catalog.general.0.2.note.system-closes" = "跟随系统设置中“桌面与程序坞”的“退出应用程序时关闭窗口”。使用 ⌥⌘Q 退出时，关闭所有窗口。";
+"catalog.general.0.2.note.system-keeps" = "跟随系统设置中“桌面与程序坞”的“退出应用程序时关闭窗口”。使用 ⌥⌘Q 退出时，保留窗口并在下次启动时重新打开。";
+"catalog.general.0.2.note.restore-off" = "隐藏设置 RestoreWindows 已关闭，因此不会重新打开窗口。";
+"catalog.general.0.0.title" = "启动时打开空文稿";
 "catalog.general.0.1.title" = "配置为外部编辑器";
 "catalog.general.0.1.note" = "打开源文件时只显示预览，源文件在其他编辑器中编辑。要在TeXShop中编辑，请使用“打开以编辑…”。";
 "group.general.1.title" = "窗口";

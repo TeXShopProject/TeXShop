@@ -423,8 +423,9 @@ Close a document with the close button of its window or \mnu{File}\To\mnu{Close}
 automatically (\cref{SavingChapter}), so nothing is lost. If you close only the Preview window, \cmdkey-1 or the next
 typesetting opens it again at the page you were reading.
 
-Whether documents left open when TeXShop quits reappear at the next start depends on macOS: they do when, in System
-Settings \To\ Desktop \& Dock, ``Close windows when quitting an application'' is off.
+Whether documents left open when TeXShop quits reappear at the next start is chosen by \mnu{Windows When Quitting} in
+\mnu{Settings}\To\mnu{General} (\cref{sec:SettingsGeneral}). By default it follows ``Close windows when quitting an
+application'' in System Settings \To\ Desktop \& Dock. \optkey-\cmdkey-Q quits the other way.
 
 \section{Hidden Menu Items: the Option Key}
 \label{OptionKeyMenus}
@@ -671,9 +672,9 @@ Going to a result is a step in the history, so Back returns to where you were. A
 
 \section{General}\label{sec:SettingsGeneral}
 
-{\bf Startup} With \mnu{Open Empty Document} on, TeXShop opens an empty document when it starts without a file. \mnu{Configure for External Editor} is for writing the source in another editor: opening a source file then shows only its preview. See \cref{ExternalEditorChapter}.
+{\bf Startup and Quit} With \mnu{Open Empty Document at Startup} on, TeXShop opens an empty document when it starts without a file. \mnu{Windows When Quitting} chooses what happens to the open windows when you quit TeXShop. \mnu{Use System Setting} follows ``Close windows when quitting an application'' in System Settings \To\ Desktop \& Dock; the menu item says which way that setting is now. \mnu{Keep and Reopen at Next Launch} keeps the windows, and they open again the next time TeXShop starts; \mnu{Close} closes them. Quitting with \optkey-\cmdkey-Q does the other. When the hidden setting \texttt{RestoreWindows} is off, windows are never reopened and the menu is dimmed (\cref{sec:HiddenWindowsSaving}).
 
-{\bf Windows} \mnu{Source and Preview} chooses whether new documents open in separate source and Preview windows or in one window, and \mnu{Source position in the combined window} puts the source on the left or the right of that window. For an open document, use \mnu{Use One Window} in the \mnu{Window} menu, which turns the one window on and off. \mnu{Open New Windows as Tabs} is Never, Automatically or Always. See \cref{WindowsChapter}.
+{\bf Windows} \mnu{Source and Preview} chooses whether new documents open in separate source and Preview windows or in one window. \mnu{Configure for External Editor} is for writing the source in another editor: opening a source file then shows only its preview. See \cref{ExternalEditorChapter}. \mnu{Source position in the combined window} puts the source on the left or the right of that window. For an open document, use \mnu{Use One Window} in the \mnu{Window} menu, which turns the one window on and off. \mnu{Open New Windows as Tabs} is Never, Automatically or Always. See \cref{WindowsChapter}.
 
 {\bf Window Positions} For each of the source, Preview, console and HTML windows, choose \mnu{Remember last position on close} or a fixed position. With a fixed position, \mnu{Set with current position} records the place and size of the window that is open now. \mnu{Source}\To\mnu{Save Source Position} and \mnu{Preview}\To\mnu{Save Preview Position} do the same from the windows themselves. If you usually work on one document, arrange its source and Preview windows side by side once and fix both positions.
 
@@ -4189,7 +4190,7 @@ You can write in another editor and use TeXShop to typeset and to show the PDF. 
 
 \mnu{File}\To\mnu{Open for Preview...} asks for a source file and opens only its Preview window. If the file has not been typeset yet, or the PDF is older than the source, TeXShop typesets it first. Edit the source in your editor. To typeset, save it there, switch to the Preview window and press \mnu{Typeset} or \cmdkey-T. If the toolbar of the Preview window has no \mnu{Typeset} button, add one with \mnu{Window}\To\mnu{Customize Toolbar...}.
 
-If you always work this way, turn on \mnu{Configure for External Editor} in \mnu{Settings}\To\mnu{General}\To\mnu{Startup}. Then \mnu{File}\To\mnu{Open...} and \mnu{Open Recent} open source files for preview only, and \mnu{Open for Preview...} in the File menu becomes \mnu{Open for Editing...}, which opens a source file in TeXShop's own editor when you need it. Other files, such as PDF files, graphics and log files, open as before.
+If you always work this way, turn on \mnu{Configure for External Editor} in \mnu{Settings}\To\mnu{General}\To\mnu{Windows}. Then \mnu{File}\To\mnu{Open...} and \mnu{Open Recent} open source files for preview only, and \mnu{Open for Preview...} in the File menu becomes \mnu{Open for Editing...}, which opens a source file in TeXShop's own editor when you need it. Other files, such as PDF files, graphics and log files, open as before.
 
 TeXShop reads the magic line \verb|% !TEX TS-program| from the saved source file each time it typesets, so it works as usual. The lines \verb|% !TEX useAlternatePath| and \verb|% !TEX useConTeXtSyncParser|, however, are not read for a document opened for preview only; see \cref{ExternalEditorMagicLines}.
 
@@ -4631,11 +4632,11 @@ How often, in seconds, TeXShop checks whether a PDF file has changed while \mnu{
 The same with any editor, using a script \path{/usr/local/bin/othereditor} that you provide; it is called with the line number and the file. This takes precedence over \texttt{TextMateSync}.
 \end{description}
 
-\subsection{Windows and Saving}
+\subsection{Windows and Saving}\label{sec:HiddenWindowsSaving}
 
 \begin{description}
 \item[\texttt{RestoreWindows}] Boolean, default \texttt{YES}.\\
-\texttt{NO}: macOS does not keep the windows open when TeXShop quits, so they are not reopened when TeXShop starts again. Like \texttt{WatchServer} set to \texttt{NO}, it also stops TeXShop from watching the source files it has open for changes made by other programs. Restart TeXShop after changing this setting. Before TeXShop 6.00 this setting was \texttt{ApplePersistence}, a setting of macOS itself. When TeXShop 6.00 first starts, \texttt{ApplePersistence} written for TeXShop, or else for every application (\texttt{defaults write -g}), is copied to \texttt{RestoreWindows} once. \texttt{ApplePersistence} set to \texttt{NO} for TeXShop is then removed; \texttt{YES} stays. One written for every application is left as it is: while it says \texttt{NO} and TeXShop has no \texttt{ApplePersistence} set to \texttt{YES} of its own, macOS itself keeps no windows of TeXShop, whatever \texttt{RestoreWindows} says.
+\texttt{NO}: macOS does not keep the windows open when TeXShop quits, so they are not reopened when TeXShop starts again. Whether windows are kept when TeXShop quits is chosen by \mnu{Windows When Quitting} in \mnu{Settings}\To\mnu{General} (\cref{sec:SettingsGeneral}), which is dimmed while \texttt{RestoreWindows} is \texttt{NO}. Like \texttt{WatchServer} set to \texttt{NO}, it also stops TeXShop from watching the source files it has open for changes made by other programs. Restart TeXShop after changing this setting. Before TeXShop 6.00 this setting was \texttt{ApplePersistence}, a setting of macOS itself. When TeXShop 6.00 first starts, \texttt{ApplePersistence} written for TeXShop, or else for every application (\texttt{defaults write -g}), is copied to \texttt{RestoreWindows} once. \texttt{ApplePersistence} set to \texttt{NO} for TeXShop is then removed; \texttt{YES} stays. One written for every application is left as it is: while it says \texttt{NO} and TeXShop has no \texttt{ApplePersistence} set to \texttt{YES} of its own, macOS itself keeps no windows of TeXShop, whatever \texttt{RestoreWindows} says.
 \item[\texttt{OpenWithSourceInFront}] Boolean, default \texttt{NO}.\\
 \texttt{YES} brings the source window in front of the Preview window when a document is opened. This is not done for the documents macOS reopens when TeXShop starts: their windows come back in the order they had when TeXShop quit.
 \item[\texttt{TabsAlsoForInputFiles}] Boolean, default \texttt{NO}.\\

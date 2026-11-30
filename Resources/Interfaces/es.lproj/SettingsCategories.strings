@@ -16,7 +16,7 @@
 "updates" = "Actualizaciones";
 
 /* Category overview */
-"general.summary" = "Inicio, posiciones de ventanas e icono del Dock.";
+"general.summary" = "Inicio y salida, posiciones de ventanas e icono del Dock.";
 "documents.summary" = "Codificación del texto y guardado de documentos.";
 "editor.summary" = "Edición, resaltado de sintaxis, sangría y paréntesis.";
 "spelling.summary" = "Ortografía al escribir y revisión ortográfica de LaTeX.";
@@ -28,8 +28,19 @@
 "updates.summary" = "Comprobación automática y actualizaciones del programa.";
 
 /* Approved catalog presentation */
-"group.general.0.title" = "Al iniciar";
-"catalog.general.0.0.title" = "Abrir documento vacío";
+"group.general.0.title" = "Al iniciar y salir";
+"catalog.general.0.2.title" = "Ventanas al salir";
+"catalog.general.0.2.system" = "Usar el ajuste del sistema (%@)";
+"catalog.general.0.2.system.close" = "Cerrar";
+"catalog.general.0.2.system.keep" = "Mantener";
+"catalog.general.0.2.keep" = "Mantener y volver a abrir en el próximo inicio";
+"catalog.general.0.2.close" = "Cerrar";
+"catalog.general.0.2.note.closes" = "Al salir con ⌥⌘Q, se cierran todas las ventanas.";
+"catalog.general.0.2.note.keeps" = "Al salir con ⌥⌘Q, se mantienen las ventanas y se vuelven a abrir en el próximo inicio.";
+"catalog.general.0.2.note.system-closes" = "Sigue «Cerrar las ventanas al salir de una aplicación» de Escritorio y Dock en Ajustes del Sistema. Al salir con ⌥⌘Q, se cierran todas las ventanas.";
+"catalog.general.0.2.note.system-keeps" = "Sigue «Cerrar las ventanas al salir de una aplicación» de Escritorio y Dock en Ajustes del Sistema. Al salir con ⌥⌘Q, se mantienen las ventanas y se vuelven a abrir en el próximo inicio.";
+"catalog.general.0.2.note.restore-off" = "El ajuste oculto RestoreWindows está desactivado, por lo que las ventanas no se vuelven a abrir.";
+"catalog.general.0.0.title" = "Abrir documento vacío al iniciar";
 "catalog.general.0.1.title" = "Configurar para editor externo";
 "catalog.general.0.1.note" = "Al abrir un archivo de código se muestra solo la vista previa; el código se edita en otro editor. Para editarlo en TeXShop, use Abrir para editar...";
 "group.general.1.title" = "Ventanas";

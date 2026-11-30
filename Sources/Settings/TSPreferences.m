@@ -26,6 +26,7 @@
 #import "TSShortcutPaneController.h"
 #import "TSFontSupport.h"
 #import "TSPreferences+Panes.h"
+#import "TSSettingsQuitWindows.h"
 
 
 #import "UseMitsu.h"
@@ -950,6 +951,7 @@ NSArray<NSString *> *TSAlternateEngineInfoLines(NSMenu *mainMenu)
 {
     if (menu == self.defaultEnginePopup.menu) [self refreshDefaultEngineFromDefaults:SUD];
     if (menu == self.alternateEnginePopup.menu) [self refreshAlternateEngineFromDefaults:SUD];
+    if (menu == self.quitWindowsPopup.menu) [self refreshQuitWindows];
 }
 
 //==============================================================================
@@ -2325,6 +2327,34 @@ static NSAlert *TSEnginePathAlert(NSDictionary *found, NSMutableDictionary *matr
 #ifdef USESPARKLE
     [[TSSparkleController sharedUpdater] resetUpdateCycleAfterShortDelay];
 #endif
+}
+
+// Windows When Quitting: AppKit reads the value when TeXShop quits, so a change counts at once.
+- (IBAction)quitWindowsChosen:(NSPopUpButton *)sender
+{
+    TSQuitWindowsWrite(SUD, (TSQuitWindowsChoice)sender.selectedTag);
+    [self refreshQuitWindows];
+}
+
+// The system's value can change in System Settings while Settings is open.
+- (void)refreshQuitWindows
+{
+    NSPopUpButton *popup = self.quitWindowsPopup;
+    if (popup == nil) return;
+    NSView *row = popup.superview;
+    while (row != nil && ![row.identifier hasPrefix:@"row."]) row = row.superview;
+    NSTextField *note = nil;
+    NSMutableArray<NSView *> *pending = row ? [NSMutableArray arrayWithObject:row] : [NSMutableArray array];
+    while (pending.count && note == nil) {
+        NSView *view = pending.lastObject; [pending removeLastObject];
+        if ([view.identifier isEqual:@"note.catalog-row"]) note = (NSTextField *)view;
+        else [pending addObjectsFromArray:view.subviews];
+    }
+    // RestoreWindows counts as it was at launch.
+    NSNumber *launch = TSSettingsLaunchValues()[RestoreWindowsKey];
+    BOOL restores = launch != nil ? launch.boolValue : [SUD boolForKey:RestoreWindowsKey];
+    TSQuitWindowsShow(popup, note, TSQuitWindowsChoiceInDomain([SUD persistentDomainForName:TSPreferencesDomainName()]),
+        TSQuitWindowsSystemKeeps([SUD persistentDomainForName:NSGlobalDomain]), restores, NSBundle.mainBundle);
 }
 
 - (IBAction)checkForUpdatesFromSettings:(id)sender
