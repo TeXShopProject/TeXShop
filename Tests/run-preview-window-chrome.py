@@ -22,7 +22,7 @@ from production_fragments import method, verify_embedded
 from source_tree import include_args
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['scroll-appearance', 'document-filters', 'page-state', 'overlay-filters', 'gutter', 'page-provider', 'cover-missing', 'cover-stays', 'selection-missing', 'selection-multiplied'])
+parser.add_argument('--mutation', choices=['scroll-appearance', 'document-filters', 'page-state', 'overlay-filters', 'gutter', 'page-provider', 'cover-missing', 'cover-stays', 'selection-missing', 'selection-multiplied', 'overlay-in-pdf'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 header = (root / 'Sources/Preview/TSPreviewAppearance.h').read_text()
@@ -77,12 +77,13 @@ elif args.mutation == 'page-provider':
     old = '    if (!view.pageOverlayViewProvider) {\n'
     assert header.count(old) == 1, args.mutation
     header = header.replace(old, '    if ((0)) {\n', 1)
-elif args.mutation in ('cover-missing', 'cover-stays', 'selection-missing', 'selection-multiplied'):
+elif args.mutation in ('cover-missing', 'cover-stays', 'selection-missing', 'selection-multiplied', 'overlay-in-pdf'):
     old, new = {
         'cover-missing': ('    overlay.covers = TSPreviewPagesInverted(view);\n', '    overlay.covers = NO;\n'),
         'cover-stays': ('            view.covers = NO;\n    });\n}\n', '            (void)view;\n    });\n}\n'),
         'selection-missing': ('    [self fillSelection:view.currentSelection color:[self selectionColor]];\n', ''),
         'selection-multiplied': ('[CIFilter filterWithName:@"CIScreenBlendMode"]', '[CIFilter filterWithName:@"CIMultiplyBlendMode"]'),
+        'overlay-in-pdf': (' || !NSGraphicsContext.currentContext.drawingToScreen)', ')'),
     }[args.mutation]
     assert overlay_source.count(old) >= 1, args.mutation
     overlay_source = overlay_source.replace(old, new)
@@ -610,6 +611,19 @@ static void CheckPageOverlays(MyPDFKitView *pdf) {
     NSRect line = [first.selectionsByLine.firstObject boundsForPage:page];
     check(OverlayCover(pdf, page, line) > 0.9, @"the selection is drawn over a dark page");
     check(OverlayCover(pdf, page, NSMakeRect(10, 20, 300, 60)) < 0.05, @"the overlay draws nothing away from the selection");
+    {
+        // A PDF made of the view, as for the magnifying glass, keeps the pages as PDFKit draws them.
+        NSView *over = OverlayOn(pdf, page);
+        NSData *data = [over dataWithPDFInsideRect:over.bounds];
+        PDFDocument *made = [[PDFDocument alloc] initWithData:data];
+        NSImage *picture = [made.pageCount ? [made pageAtIndex:0] : nil thumbnailOfSize:NSMakeSize(200, 200) forBox:kPDFDisplayBoxMediaBox];
+        NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithData:picture.TIFFRepresentation];
+        NSUInteger dark = 0;
+        for (NSInteger x = 0; x < rep.pixelsWide; x += 3)
+            for (NSInteger y = 0; y < rep.pixelsHigh; y += 3)
+                if ([[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace].brightnessComponent < 0.9) dark++;
+        check(rep != nil && dark == 0, [NSString stringWithFormat:@"a PDF made of the overlay has nothing drawn in it (%lu)", (unsigned long)dark]);
+    }
     check([[overlay.layer.compositingFilter valueForKey:@"name"] isEqual:@"CIScreenBlendMode"],
           @"the selection is screened over the page, as a selection on a light page looks once inverted");
     pdf.scaleFactor = 3.18; Settle(); pdf.scaleFactor = 1.25; Settle();
