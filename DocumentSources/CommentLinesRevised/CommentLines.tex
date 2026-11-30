@@ -315,7 +315,7 @@ When a document is opened, bring the source window in front of the Preview windo
 \item[\texttt{defaults write TeXShop TabsAlsoForInputFiles YES}] \hfill \\
 Make the magic line useTabs also put the files of \verb|\input| commands in tabs.
 \item[\texttt{defaults write TeXShop WatchServer NO}] \hfill \\
-Do not watch for changes made by other programs to source files on a server. TeXShop watches only while Autosave and Versions is on in TeXShop Settings. Restart TeXShop after changing this setting.
+Do not watch open source files for changes made by other programs, such as git or another editor. By default, a source file without unsaved changes is reloaded when another program changes it. TeXShop watches only while Autosave and Versions is on in TeXShop Settings and ApplePersistence is not NO. Restart TeXShop after changing this setting.
 \item[\texttt{defaults write TeXShop IgnoreStartOnReboot YES}] \hfill \\
 Do not reopen TeXShop automatically when you log in, even if it was running when you logged out.
 \end{description}
