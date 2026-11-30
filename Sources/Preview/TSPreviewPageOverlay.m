@@ -165,9 +165,7 @@ static const NSTimeInterval TSPreviewCoverCheck = 0.5;
 {
     (void)dirtyRect;
     PDFView *view = self.pdfView;
-    // Only the screen shows the overlay: a PDF made of the view, as for the magnifying glass,
-    // has the pages light and is inverted as a whole afterwards.
-    if (!view || !TSPreviewPagesInverted(view) || !NSGraphicsContext.currentContext.drawingToScreen)
+    if (!view || !TSPreviewPagesInverted(view))
         return;
     if (self.covers) {
         [TSPreviewInvertedColor(NSColor.whiteColor) setFill];
