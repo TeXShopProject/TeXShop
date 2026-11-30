@@ -8079,6 +8079,8 @@ else
  [myTextView scrollRangeToVisible: correctedFoundRange];
  if (! [self.myDocument useFullSplitWindow])
      [myTextWindow makeKeyAndOrderFront:self];
+ else
+     [self.myDocument revealFullSplitSide: YES];
  return YES;
  }
  }
@@ -8153,6 +8155,8 @@ else
  [myTextView scrollRangeToVisible: correctedFoundRange];
  if (! [self.myDocument useFullSplitWindow])
      [myTextWindow makeKeyAndOrderFront:self];
+ else
+     [self.myDocument revealFullSplitSide: YES];
  return YES;
  }
  }

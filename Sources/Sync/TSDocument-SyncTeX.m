@@ -448,6 +448,8 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
             else
                 [myTextWindow makeKeyAndOrderFront:self];
             }
+        else
+            [newDocument revealFullSplitSide: YES];
 		
   		return YES;
 		
@@ -1784,6 +1786,8 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
 	
 	if (! useFullSplitWindow)
             [self.pdfKitWindow makeKeyAndOrderFront:self];
+	else
+	    [self revealFullSplitSide: NO];
 	
 	return YES;
 	
