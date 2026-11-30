@@ -212,7 +212,11 @@ static CGFloat TSReadableBelow(NSScrollView *scroll, CGFloat band)
 // the toolbar would turn light. A scrolled page moves above this view, so the glass takes
 // the page color. The view clips: on macOS 14 and later a view draws outside its bounds
 // unless it clips, and that would cover the page. Clicks pass through.
+// Below the band the view leaves out the vertical scroller: on screen it covered the top of
+// the knob down to the first page although the scroller lies above it among the subviews of the
+// scroll view (#85, 119% with Fit to Window at opening, macOS 27.2).
 @interface TSPreviewToolbarShield : NSView
+@property NSRect scrollerHole;
 @end
 
 @implementation TSPreviewToolbarShield
@@ -225,7 +229,12 @@ static CGFloat TSReadableBelow(NSScrollView *scroll, CGFloat band)
     if (!appearance) appearance = NSApp.effectiveAppearance;
     [appearance performAsCurrentDrawingAppearance:^{
         [[NSColor.windowBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] setFill];
-        NSRectFill(self.bounds);
+        NSBezierPath *area = [NSBezierPath bezierPathWithRect:self.bounds];
+        if (!NSIsEmptyRect(self.scrollerHole)) {
+            [area appendBezierPathWithRect:self.scrollerHole];
+            area.windingRule = NSWindingRuleEvenOdd;
+        }
+        [area fill];
     }];
 }
 @end
@@ -297,7 +306,12 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
 // The band changed while a change of the size was still being settled: the top inset and the
 // scrollers are placed again once it is.
 @property BOOL bandChangePending;
+// The top inset and the band were placed before AppKit finished laying out the scrollers and
+// the pages (a change of scale, the toolbar shown or hidden). They are placed once more on the
+// next turn of the event loop, when the frames are final.
+@property BOOL placeAgainScheduled;
 - (void)placeToolbarGround;
+- (void)placeToolbarGroundAgainSoon;
 @end
 
 @implementation TSPreviewScrollerKeeper
@@ -388,8 +402,10 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
             return;
         if (self.checkPending)
             self.bandChangePending = YES;
-        else
+        else {
             TSPreviewViewDidLayout(view);
+            [self placeToolbarGroundAgainSoon];
+        }
         return;
     }
     if (context == TSPreviewInsetsContext) {
@@ -620,8 +636,37 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         shield.hidden = NO;
         shield.frame = flipped ? NSMakeRect(NSMinX(scroll.bounds), viewEdge, NSWidth(scroll.bounds), height)
                                 : NSMakeRect(NSMinX(scroll.bounds), pageEdge, NSWidth(scroll.bounds), height);
+        // Below the band the shield leaves out the column of the vertical scroller. The column
+        // is taken from the band, not from the scroller's frame: AppKit moves the scroller to its
+        // place after this runs, when the scale has changed.
+        NSScroller *scroller = scroll.verticalScroller;
+        NSRect hole = NSZeroRect;
+        if (scroller && !scroller.hidden && scroller.superview == scroll && height > band) {
+            CGFloat below = height - band;
+            hole = flipped ? NSMakeRect(NSMinX(scroller.frame), viewEdge + band, NSWidth(scroller.frame), below)
+                           : NSMakeRect(NSMinX(scroller.frame), pageEdge, NSWidth(scroller.frame), below);
+            hole = NSIntersectionRect(hole, shield.frame);
+        }
+        hole = NSIsEmptyRect(hole) ? NSZeroRect : [shield convertRect:hole fromView:scroll];
+        if (!NSEqualRects(hole, shield.scrollerHole)) {
+            shield.scrollerHole = hole;
+            shield.needsDisplay = YES;
+        }
     }
     self.placingGround = NO;
+}
+
+- (void)placeToolbarGroundAgainSoon
+{
+    if (self.placeAgainScheduled)
+        return;
+    self.placeAgainScheduled = YES;
+    __weak TSPreviewScrollerKeeper *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        TSPreviewScrollerKeeper *keeper = weakSelf;
+        keeper.placeAgainScheduled = NO;
+        [keeper placeToolbarGround];
+    });
 }
 
 // Covers the part of the band over a Preview of the single window (TSPreviewBandGround).
@@ -697,6 +742,7 @@ void TSPreviewChangeScale(PDFView *view, void (NS_NOESCAPE ^change)(void))
     keeper.suspended--;
     // The magnified inset follows the new scale before the text is put back.
     [keeper placeToolbarGround];
+    [keeper placeToolbarGroundAgainSoon];
     // Without a change of the visible height, PDFKit's own place is kept.
     if (!text.valid || TSScroll(view) != scroll || page.document != view.document ||
         fabs(TSVisibleHeight(scroll) - height) < 0.5)
