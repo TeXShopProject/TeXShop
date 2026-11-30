@@ -1271,12 +1271,6 @@
                                     <action selector="doMove:" target="-1" id="YeJ-tF-3zy"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Usar janelas separadas" id="Bmt-ea-nT3" identifier="TSShortcut.doSeparateWindows:.0">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="doSeparateWindows:" target="-1" id="ycO-w6-3iH"/>
-                                </connections>
-                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="434">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>

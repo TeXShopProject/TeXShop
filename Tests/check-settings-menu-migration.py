@@ -19,7 +19,8 @@ font_styles=[former_font_item('addFontTrait:','2'),former_font_item('addFontTrai
              former_font_item('raiseBaseline:',key='5',mask=()),former_font_item('lowerBaseline:',key='6',mask=()),
              former_font_item('copyFont:',key='c',mask=({'command':'YES','key':'keyEquivalentModifierMask','option':'YES'},)),
              former_font_item('pasteFont:',key='v',mask=({'command':'YES','key':'keyEquivalentModifierMask','option':'YES'},))]
-retired={'fullscreen:','supplementsToDesktop:','displayTeXShopConfusion:'}
+# Window > Use Separate Windows went into Use One Window in 6.00, which turns the one window on and off.
+retired={'fullscreen:','supplementsToDesktop:','displayTeXShopConfusion:','doSeparateWindows:'}
 font_style_selectors={entry['selector'] for entry in font_styles}
 # Commands added to the Edit menu later (Copy with Style in 6.00 beta 8), and Source > Show Status Bar and
 # Source > Highlight Index Entries (6.00), and the symbol tables of George Grätzer's Short Course, which joined its

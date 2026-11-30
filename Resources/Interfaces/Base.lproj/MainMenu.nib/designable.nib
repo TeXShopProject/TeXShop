@@ -1266,12 +1266,6 @@
                                     <action selector="doMove:" target="-1" id="WZ6-1Z-YZO"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Use Separate Windows" id="eBm-DG-W2y" identifier="TSShortcut.doSeparateWindows:.0">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="doSeparateWindows:" target="-1" id="W9I-0G-Ee4"/>
-                                </connections>
-                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="434">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>

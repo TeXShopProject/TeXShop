@@ -127,6 +127,9 @@
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
+    // Split Window splits the source here, and Use One Window is checked: the document says so.
+    if (item.action == @selector(splitWindow:) || item.action == @selector(doMove:))
+        return [self.myDocument validateMenuItem:item];
     if (item.action == @selector(displayChoicesPanel:))
         return [self.myDocument validateAnnotationBarItem: item];
     if (item.action == @selector(changePageStyle:))

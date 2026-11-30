@@ -1269,12 +1269,6 @@
                                     <action selector="doMove:" target="-1" id="FgF-nl-Rpr"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Folosiți ferestre separate" id="gVH-Ej-r5w" identifier="TSShortcut.doSeparateWindows:.0">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="doSeparateWindows:" target="-1" id="MHa-RT-1k9"/>
-                                </connections>
-                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="434">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>

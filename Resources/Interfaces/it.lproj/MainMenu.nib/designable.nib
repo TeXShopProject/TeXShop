@@ -1269,12 +1269,6 @@
                                     <action selector="doMove:" target="-1" id="7a0-K0-v1a"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Usa finestre separate" id="3ic-8h-lCd" identifier="TSShortcut.doSeparateWindows:.0">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="doSeparateWindows:" target="-1" id="0Kh-3e-vIN"/>
-                                </connections>
-                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="434">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>

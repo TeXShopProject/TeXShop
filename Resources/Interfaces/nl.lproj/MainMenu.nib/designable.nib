@@ -1269,12 +1269,6 @@
                                     <action selector="doMove:" target="-1" id="l1B-ix-QYj"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Gebruik aparte vensters" id="d4I-z9-HV9" identifier="TSShortcut.doSeparateWindows:.0">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="doSeparateWindows:" target="-1" id="8Iz-sP-hVf"/>
-                                </connections>
-                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="950">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>

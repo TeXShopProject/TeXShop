@@ -837,6 +837,7 @@ enum RootCommand
 - (void)setupTextView:(NSTextView *)aTextView;
 - (NSPopUpButton *)programButton;
 - (BOOL) useDVI;
+- (BOOL) canUseOneWindow;
 - (void) doMove: sender;
 - (void) followSourceSideInFullSplitWindow;
 - (void) doSeparateWindows: sender;

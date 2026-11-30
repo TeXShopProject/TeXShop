@@ -60,6 +60,17 @@ static void TSLegacyKeepRemovedFullscreen(NSMutableArray<NSMenuItem *> *items)
     }];
     if (fullScreen != NSNotFound) [items insertObject:[[NSMenuItem alloc] initWithTitle:@"" action:NULL keyEquivalent:@""] atIndex:fullScreen];
 }
+// Window › Use Separate Windows went into Use One Window in 6.00, which turns the one window on and off. It stood right
+// after Use One Window, so positions saved before keep a place for it, as for Fullscreen (Old Method): its own key reaches
+// no item, and the keys of the items after it still reach the same items. Settings › Keyboard moves a shortcut set for it.
+static NSString *const TSLegacyOneWindowItem = @"TSShortcut.doMove:.0";
+static void TSLegacyKeepRemovedSeparateWindows(NSMutableArray<NSMenuItem *> *items)
+{
+    NSUInteger oneWindow = [items indexOfObjectPassingTest:^BOOL(NSMenuItem *item, NSUInteger index, BOOL *stop) {
+        return [item.identifier isEqualToString:TSLegacyOneWindowItem];
+    }];
+    if (oneWindow != NSNotFound) [items insertObject:[[NSMenuItem alloc] initWithTitle:@"" action:NULL keyEquivalent:@""] atIndex:oneWindow + 1];
+}
 // 6.00 moved the older documents of the Help menu into its Older Documents submenu and George Grätzer's Short
 // Course with the symbol tables into a submenu of their own, and removed Short Course Supplements --> Desktop;
 // Spell Checking Help is added at launch, and the separator between Getting Started with TeXShop and the
@@ -143,6 +154,7 @@ static NSArray<NSMenuItem *> *TSLegacyItems(NSMenu *menu)
                !TSLegacyIsAddedSubmenu(item);
     }]];
     TSLegacyKeepRemovedFullscreen(items);
+    TSLegacyKeepRemovedSeparateWindows(items);
     if (TSLegacySkipsFindAndReplace()) {
         NSUInteger added = [items indexOfObjectPassingTest:^BOOL(NSMenuItem *item, NSUInteger index, BOOL *stop) {
             return [item.identifier isEqualToString:TSLegacyFindAndReplaceItem];

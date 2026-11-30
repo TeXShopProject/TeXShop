@@ -92,6 +92,7 @@
 <li><strong>Typesetting settings:</strong> Default Command is now Typeset New Documents With, and Command to use is now Engine File.</li>
 <li><strong>Arrow keys in the preview:</strong> in single-page and two-page layouts, the Up and Down Arrow keys scroll within the page instead of turning it. Suggested by <a href="https://github.com/svb-bit">svb-bit</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/9">#9</a>).</li>
 <li><strong>Rotation shortcuts:</strong> Option-C and Option-Command-C turn the page shown (Rotate Page View Clockwise and Rotate Page View Counterclockwise). Rotate All Page Views Clockwise and Rotate All Page Views Counterclockwise turn every page, as Rotate Clockwise and Rotate Counterclockwise did, and have no shortcut; set one in Settings → Keyboard.</li>
+<li><strong>Use One Window:</strong> Window › Use One Window turns the single window of the source and the Preview on and off, and is checked while it is on; Use Separate Windows is gone.</li>
 <li><strong>Menu shortcuts set in macOS:</strong> shortcuts for TeXShop made in macOS System Settings may need to be set again in Settings → Keyboard.</li>
 <li><strong>Macro shortcuts:</strong> macro shortcuts are set in the list of the Macro Editor.</li>
 <li><strong>Shortcuts that cannot be changed:</strong> TeXShop shows which menu items cannot be changed, and how to change them in System Settings.</li>
@@ -155,7 +156,7 @@
 <h3 id="v6.00-fixes-editing-and-other">Fixes: editing and other</h3>
 <ul>
 <li>Fix the coloring and display of the source: a line break in a comment and an unclosed argument no longer upset the colors, a form feed no longer hides the rest of the document, and a <code>% !TEX spellcheck</code> line no longer changes the language of other documents. Long documents are faster to show and edit. Reported in part by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/16">#16</a>).</li>
-<li>Splitting the source in the single window divides it evenly, the Home URL of the HTML window works, and a crash in the Matrix panel is fixed.</li>
+<li>Splitting the source in the single window divides it evenly and Window › Split Window is checked there, the Home URL of the HTML window works, and a crash in the Matrix panel is fixed.</li>
 <li>On macOS 26 and later, the end of the toolbar no longer jumps back and forth at some window width.</li>
 <li>On macOS 26, the default set at the bottom of the sheet that changes the toolbar no longer grows and shows twice when clicked. Reported by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/48">#48</a>).</li>
 <li>When a file of TeXShop in ~/Library/TeXShop, such as the macros, the LaTeX panel or the themes, is missing or damaged, TeXShop replaces it with its own copy without an error message; the damaged file is kept in a folder of ~/Library/TeXShop.</li>

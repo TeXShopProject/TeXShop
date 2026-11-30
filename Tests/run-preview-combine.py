@@ -69,16 +69,19 @@ static Defaults *defaults;
 @property NSURL *fileURL;
 @property id rootDocument;
 @property Node *pdfKitWindow, *splitController;
-@property NSInteger dividerRestores, sidesBeforeShow;
+@property NSInteger dividerRestores, sidesBeforeShow, separations;
 @property id sourceStatusBar; // the status bar under the source; nil here
 - (void)addWindowController:(id)controller;
 - (void)restoreFullSplitDivider;
 - (void)keepSidesInFullSplitToolbar;
 - (void)doMove:(id)sender;
+- (void)doSeparateWindows:(id)sender;
 - (void)annotationBarFollowWindowChange;
 @end
 @implementation Document
 - (void)addWindowController:(id)controller {}
+// Window > Use One Window chosen again separates the windows (doSeparateWindows: has its own tests).
+- (void)doSeparateWindows:(id)sender { self.separations++; }
 - (void)annotationBarFollowWindowChange {}
 // The toolbar of the combined window follows the divider between the source and the Preview (#74).
 - (void)keepSidesInFullSplitToolbar { if(self.splitController.showCount==0) self.sidesBeforeShow++; }
@@ -114,7 +117,9 @@ int main(int argc, char **argv) { @autoreleasepool {
   check(d.pdfKitWindow.releaseCount==1 && d.pdfKitWindow.releaseBeforeRemove==1,@"The Preview window hands its split view back before it moves");
   check(d.sidesBeforeShow==1,@"The toolbar follows the divider before the combined window is shown");
   check(d.pdfKitWindow.placeBeforeShow==1,@"Parts of the Preview side by side are placed below the band before the combined window is shown");
-  [d doMove:nil];check(d.splitController.showCount==1,@"Already combined is a no-op");
+  [d doMove:nil];check(d.splitController.showCount==1 && d.separations==0,@"Already combined is a no-op");
+  NSMenuItem *item=[[NSMenuItem alloc] initWithTitle:@"Use One Window" action:@selector(doMove:) keyEquivalent:@""];
+  [d doMove:item];check(d.splitController.showCount==1 && d.separations==1,@"Use One Window chosen again in the combined window separates the windows");
  }
  for(NSNumber *kind in @[@0,@1,@2,@3]) {
   Document *d=document(url);

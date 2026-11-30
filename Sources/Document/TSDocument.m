@@ -7116,6 +7116,11 @@ if (! useFullSplitWindow) {
 
 - (BOOL)validateMenuItem:(NSMenuItem *)anItem
 {
+    // Window › Use One Window, checked while the source and the Preview are in one window.
+    if (anItem.action == @selector(doMove:)) {
+        anItem.state = useFullSplitWindow ? NSControlStateValueOn : NSControlStateValueOff;
+        return useFullSplitWindow || [self canUseOneWindow];
+    }
     // TeXShop's own text files are written in what TeXShop reads; their encoding is not chosen.
     if (anItem.action == @selector(changeEncoding:) && _ownTextFile != TSOwnTextFileNone)
         return NO;
@@ -12075,6 +12080,23 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 }
 */
 
+// Window › Use One Window: whether the source and the Preview of this document can go into one
+// window, as doMove: requires, and not for a document shown in tabs.
+- (BOOL) canUseOneWindow
+{
+    if (useFullSplitWindow || self.rootDocument || ! fileIsTex || _externalEditor || self.useTabs || self.useTabsWithFiles)
+        return NO;
+    NSString *theFileName = [[self fileURL] path];
+    if (theFileName == nil)
+        return NO;
+    NSString *thePDFName = [[theFileName stringByDeletingPathExtension] stringByAppendingPathExtension:@"pdf"];
+    if (! [[NSFileManager defaultManager] fileExistsAtPath: thePDFName])
+        return NO;
+    NSString *theText = [textView1 string];
+    return [theText rangeOfString:@"%!TEX root ="].location == NSNotFound &&
+        [theText rangeOfString:@"% !TEX root ="].location == NSNotFound;
+}
+
 - (void) doMove: (id)sender;
 {
     NSString        *theText;
@@ -12082,6 +12104,12 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     NSString        *theFileName, *thePDFName;
     BOOL            interchange;
     
+    // Window › Use One Window turns the one window on and off; it is checked while it is on.
+    if ([sender isKindOfClass: [NSMenuItem class]] && useFullSplitWindow) {
+        [self doSeparateWindows: sender];
+        return;
+    }
+
     interchange = [SUD boolForKey: SwitchSidesKey];
     
     if ((! useFullSplitWindow) && (! self.rootDocument) && (fileIsTex) && (! _externalEditor))
