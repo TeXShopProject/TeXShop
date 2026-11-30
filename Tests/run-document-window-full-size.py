@@ -241,6 +241,8 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property (strong) NSWindow *pdfKitWindow;
 @property (strong) id sourceStatusBar; // the status bar under the source; nil here
 @property (strong) PDFView *myPDFKitView, *myPDFKitView2;
+@property (strong) NSArray<NSNumber *> *sourceSplitLengthsBeforeFold;
+@property BOOL sourceSplitFoldedSideBySide;
 @end
 @implementation TSDocument
 - (void)setValue:(id)value forUndefinedKey:(NSString *)key {}
