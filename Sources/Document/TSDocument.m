@@ -1732,7 +1732,7 @@ if (! skipTextWindow) {
     // The two parts of the split source stop at a minimum length; one dragged away folds into the other.
     self.sourceSplitDivider = [[TSPreviewSplitDivider alloc] initWithSplitView:splitView];
     self.sourceSplitDivider.partFolded = ^(NSView *part, NSArray<NSNumber *> *lengthsBefore) {
-        [weakDocument sourceSplitPartFolded:part];
+        [weakDocument sourceSplitPartFolded:part lengthsBefore:lengthsBefore];
     };
     self.sourceStatusBar.showStatistics = ^(NSView *anchor) { [weakDocument showStatisticsFromView:anchor]; };
     
@@ -3945,7 +3945,13 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
 		[scrollView2 setFrameSize:newSize];
 		[splitView addSubview: scrollView2];
 		[splitView adjustSubviews];
-		TSDocumentWindowSplitEvenly(splitView);
+		// After a part was dragged away, the parts come back as they were before the drag.
+		NSArray<NSNumber *> *lengths = self.sourceSplitLengthsBeforeFold;
+		if (lengths.count == 2 && self.sourceSplitFoldedSideBySide == [splitView isVertical])
+			TSDocumentWindowSplitInShares(splitView, lengths[0].doubleValue, lengths[1].doubleValue);
+		else
+			TSDocumentWindowSplitEvenly(splitView);
+		self.sourceSplitLengthsBeforeFold = nil;
 		[textView1 scrollRangeToVisible: selectedRange];
 		[textView2 scrollRangeToVisible: selectedRange];
 		selectedRange.length = 0;
@@ -3962,10 +3968,13 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
 // A part of the split source was dragged away and let go there: it folds into the other part, and
 // the source is no longer split, as after Split Window. The text that part showed stays where it is,
 // with its selection.
-- (void) sourceSplitPartFolded: (NSView *)part
+- (void) sourceSplitPartFolded: (NSView *)part lengthsBefore: (NSArray<NSNumber *> *)lengths
 {
     if (! windowIsSplit || (part != scrollView && part != scrollView2))
         return;
+    // Split again, the parts come back as they were before the drag.
+    self.sourceSplitLengthsBeforeFold = lengths.count == 2 ? lengths : nil;
+    self.sourceSplitFoldedSideBySide = [splitView isVertical];
     NSTextView *kept = part == scrollView ? textView2 : textView1;
     BOOL hadKeyboard = [[textView1 window] firstResponder] == textView1 || [[textView2 window] firstResponder] == textView2;
     NSRange selectedRange = [kept selectedRange];

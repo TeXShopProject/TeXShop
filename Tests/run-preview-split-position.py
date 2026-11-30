@@ -20,7 +20,7 @@ parser.add_argument('--mutation', choices=['band-counted', 'heights-with-band', 
                                            'not-continued', 'continued-when-saved', 'popup-not-copied', 'popups-pulled-in',
                                            'format-after-magnification',
                                            'bottom-to-top', 'bottom-place-after-switch', 'bottom-stays-when-fitted', 'bottom-stays-single-page',
-                                           'fold-keeps-active', 'fold-lengths-lost', 'fold-stays-split'])
+                                           'fold-keeps-active', 'fold-lengths-lost', 'fold-stays-split', 'fold-place-lost', 'fold-keyboard-lost'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 window_source = (root / 'Sources/Windows/TSPreviewWindow.m').read_text(encoding='latin1')
@@ -46,7 +46,7 @@ splitter = last_method(window_source, '- (void) splitPdfKitWindow:')
 # A part dragged away folds into the other: the window unsplits.
 folded = last_method(window_source, '- (void) splitPartFolded: (NSView *)part lengthsBefore:')
 view_methods = [last_method(view_source, s) for s in (
-    '- (void)saveLocation\n', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:')]
+    '- (void)saveLocation\n', '- (void)saveLocationAt:', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:')]
 fragments = [('complete method: ' + text.split('\n')[0], source, text)
              for source, text in [(window_source, place), (window_source, split), (window_source, switch), (window_source, parts), (window_source, splitter), (window_source, folded)]
              + [(view_source, m) for m in view_methods]]
@@ -60,6 +60,8 @@ for problem, old, new in (
         ('fold-keeps-active', '        keepsSecondPart = foldedPart == firstView;\n', '        keepsSecondPart = NO;\n'),
         # The next split goes back to the parts as they were at the end of the drag.
         ('fold-lengths-lost', '                if (foldedPart != nil && self.splitLengthsBeforeFold.count == 2) {\n                    temp1 = self.splitLengthsBeforeFold[0].doubleValue;\n                    temp2 = self.splitLengthsBeforeFold[1].doubleValue;\n                }\n                ((MyPDFKitView *)self.myPDFKitView2).horizontalSplitSaved = YES;', '                ((MyPDFKitView *)self.myPDFKitView2).horizontalSplitSaved = YES;'),
+        ('fold-place-lost', '            if (foldedPart != nil && goneBefore.valid)\n                [secondView saveLocationAt: goneBefore];\n', ''),
+        ('fold-keyboard-lost', '    if (hadKeyboard)\n        [window makeFirstResponder: self.myPDFKitView];\n', ''),
         ('fold-stays-split', '    self.foldedSplitPart = part;\n    self.splitLengthsBeforeFold = lengths;\n    [self mainSplitPdfKitWindow];\n', '    self.foldedSplitPart = part;\n    self.splitLengthsBeforeFold = lengths;\n'),
         # The band under the toolbar is counted as part of the first pane.
         ('band-counted', '            else\n                TSDocumentWindowSplitEvenly(self.pdfKitSplitView);\n', '            else\n                ;\n'),
@@ -136,6 +138,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)moveSplitToCorrectSpot:(NSInteger)index;
 - (void)notificationSetup;
 - (void)saveLocation;
+- (void)saveLocationAt:(TSPreviewPanePlace)place;
 - (void)restoreLocation;
 @end
 @implementation MyPDFKitView
@@ -205,6 +208,7 @@ DIVIDERPROPERTY
 @property (weak) NSView *foldedSplitPart;
 @property (strong) NSArray<NSNumber *> *splitLengthsBeforeFold;
 - (void)splitPartFolded:(NSView *)part lengthsBefore:(NSArray<NSNumber *> *)lengths;
+@property TSPreviewPanePlace firstPlaceAtDragStart, secondPlaceAtDragStart;
 - (void)splitPdfKitWindow:(id)sender;
 - (void)switchViews;
 @end
@@ -591,6 +595,11 @@ int main(int argc, char **argv) { @autoreleasepool {
         // The part in use is the one dragged away: the other still stays.
         MyPDFKitView *gone = foldFirst.boolValue ? p.first : p.second, *kept = foldFirst.boolValue ? p.second : p.first;
         p.window.activeView = gone;
+        // The keyboard is in the part dragged away.
+        [p.window makeFirstResponder:gone];
+        // The drag starts: what the part dragged away shows then.
+        p.window.previewSplitDivider.dragStarted();
+        TSPreviewPanePlace goneStart = TSPreviewPaneCapture(gone);
         // The drag left the part without length.
         [sv setPosition:foldFirst.boolValue ? 0 : whole + sv.dividerThickness ofDividerAtIndex:0]; settle(p.window);
         TSPreviewPanePlace keptPlace = TSPreviewPaneCapture(kept);
@@ -604,11 +613,14 @@ int main(int argc, char **argv) { @autoreleasepool {
         else
             check(near(distanceFromTop(p.first, keptPlace)), [NSString stringWithFormat:@"%@: the part that stays keeps its top (%.2f)", name, distanceFromTop(p.first, keptPlace)]);
         check(p.window.foldedSplitPart == nil && p.window.splitLengthsBeforeFold == nil, [name stringByAppendingString:@": nothing is left over"]);
+        check(p.window.firstResponder == p.first, [NSString stringWithFormat:@"%@: the keyboard goes to the part that stays (%@)", name, p.window.firstResponder]);
         split(p, sideBySide.boolValue ? NSEventModifierFlagOption : 0);
         CGFloat again1 = sideBySide.boolValue ? NSWidth(p.first.frame) : NSHeight(p.first.frame);
         CGFloat again2 = sideBySide.boolValue ? NSWidth(p.second.frame) : NSHeight(p.second.frame);
         check(p.window.windowIsSplit && fabs(again1 / (again1 + again2) - len1 / (len1 + len2)) < 0.01,
               [NSString stringWithFormat:@"%@: split again, the parts are as before the drag (%.3f, %.3f)", name, again1 / (again1 + again2), len1 / (len1 + len2)]);
+        check(goneStart.valid && near(distanceFromTop(p.second, goneStart)),
+              [NSString stringWithFormat:@"%@: split again, the second part shows what the part dragged away showed (%.2f)", name, distanceFromTop(p.second, goneStart)]);
         // A part that is no part of the window, or a window that is not split, does nothing.
         split(p, 0);
         [p.window splitPartFolded:p.second lengthsBefore:@[@1, @1]];

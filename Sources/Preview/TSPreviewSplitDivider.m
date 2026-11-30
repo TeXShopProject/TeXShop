@@ -395,6 +395,8 @@ static __weak NSSplitView *TSPressedSplitView;
         self.dragging = YES;
         self.lengthsAtDragStart = @[@(TSSplitPartLength(splitView, splitView.subviews.firstObject)),
                                     @(TSSplitPartLength(splitView, splitView.subviews.lastObject))];
+        if (self.dragStarted)
+            self.dragStarted();
         [self performSelector:@selector(dragEnded) withObject:nil afterDelay:0 inModes:@[NSDefaultRunLoopMode]];
     }
     if (![TSPreviewSplitDivider isDividerDrag:notification]) {

@@ -31,6 +31,8 @@ NS_ASSUME_NONNULL_BEGIN
 // Called when the user lets go of the divider with a part shrunk away: the part, and the lengths
 // of the two parts along the split (the band under the toolbar left out) when the drag started.
 @property (copy, nullable) void (^partFolded)(NSView *part, NSArray<NSNumber *> *lengthsBefore);
+// Called when the user starts dragging the divider, while both parts are still as they were.
+@property (copy, nullable) void (^dragStarted)(void);
 
 // The smallest length a part of the split view can be dragged to: less in a small window.
 + (CGFloat)minimumLengthInSplitView:(NSSplitView *)splitView;

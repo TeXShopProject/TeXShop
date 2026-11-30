@@ -43,7 +43,11 @@ MUTATIONS = {
     'source-keyboard-lost': ('TSDocument.m', '    if (hadKeyboard)\n        [[textView1 window] makeFirstResponder: textView1];\n', ''),
     'source-button-stays': ('TSDocument.m', '    [self.sourceStatusBar selectionDidChange];\n    TSSplitToggleItemsFollowSplit();\n}\n\n- (void)registerForNotifications',
                             '    [self.sourceStatusBar selectionDidChange];\n}\n\n- (void)registerForNotifications'),
-    'source-not-hooked': ('TSDocument.m', '        [weakDocument sourceSplitPartFolded:part];\n', ''),
+    'source-resplit-even': ('TSDocument.m', '\t\tif (lengths.count == 2 && self.sourceSplitFoldedSideBySide == [splitView isVertical])\n', '\t\tif (NO)\n'),
+    'source-lengths-kept': ('TSDocument.m', '\t\tself.sourceSplitLengthsBeforeFold = nil;\n', ''),
+    'source-orientation-ignored': ('TSDocument.m', '\t\tif (lengths.count == 2 && self.sourceSplitFoldedSideBySide == [splitView isVertical])\n', '\t\tif (lengths.count == 2)\n'),
+    'drag-start-not-told': ('TSPreviewSplitDivider.m', '        if (self.dragStarted)\n            self.dragStarted();\n', ''),
+    'source-not-hooked': ('TSDocument.m', '        [weakDocument sourceSplitPartFolded:part lengthsBefore:lengthsBefore];\n', ''),
     'preview-not-hooked': ('TSPreviewWindow.m', '            [weakSelf splitPartFolded:part lengthsBefore:lengthsBefore];\n', ''),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -68,7 +72,7 @@ def check(ok, message):
 document = text['TSDocument.m']
 check(re.search(r'self\.sourceSplitDivider = \[\[TSPreviewSplitDivider alloc\] initWithSplitView:splitView\];\s*'
                 r'self\.sourceSplitDivider\.partFolded = \^\(NSView \*part, NSArray<NSNumber \*> \*lengthsBefore\) \{\s*'
-                r'\[weakDocument sourceSplitPartFolded:part\];\s*\};', document),
+                r'\[weakDocument sourceSplitPartFolded:part lengthsBefore:lengthsBefore\];\s*\};', document),
       'the split source unsplits when a part is dragged away')
 window = text['TSPreviewWindow.m']
 check(re.search(r'self\.previewSplitDivider\.partFolded = \^\(NSView \*part, NSArray<NSNumber \*> \*lengthsBefore\) \{\s*'
@@ -78,7 +82,9 @@ divider_source = re.sub(r'/\*.*?\*/', '', text['TSPreviewSplitDivider.m'], flags
 check(re.search(r'-\s*\([^)]*\)\s*_[A-Za-z]', divider_source) is None, 'the divider uses no private method names of AppKit')
 
 folded_method = production_method(document, '- (void) sourceSplitPartFolded: (NSView *)part')
-fragments = [('complete method: sourceSplitPartFolded:', original['TSDocument.m'], production_method(original['TSDocument.m'], '- (void) sourceSplitPartFolded: (NSView *)part'))]
+split_method = production_method(document, '- (void) splitWindow: sender')
+fragments = [('complete method: ' + m, original['TSDocument.m'], production_method(original['TSDocument.m'], m))
+             for m in ('- (void) sourceSplitPartFolded: (NSView *)part', '- (void) splitWindow: sender')]
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -86,6 +92,7 @@ program = r'''
 #import <objc/message.h>
 #import "TestAppKitIsolation.h"
 #import "TSPreviewSplitDivider.h"
+#import "TSDocumentWindowGlass.h"
 static int failures, checks;
 static void Check(BOOL ok, NSString *name) { checks++; if (!ok) { printf("FAIL: %s\n", name.UTF8String); failures++; } }
 static int toggleFollows;
@@ -102,15 +109,20 @@ static void TSSplitToggleItemsFollowSplit(void) { toggleFollows++; }
 @interface TSDocument : NSObject
 {
 @public
-    BOOL windowIsSplit;
+    BOOL windowIsSplit, useFullSplitWindow;
     NSScrollView *scrollView, *scrollView2;
     NSTextView *textView1, *textView2, *textView;
     NSSplitView *splitView;
+    NSWindow *fullSplitWindow, *textWindow;
 }
 @property (strong) FakeStatusBar *sourceStatusBar;
+@property (strong) NSArray<NSNumber *> *sourceSplitLengthsBeforeFold;
+@property BOOL sourceSplitFoldedSideBySide;
 @end
 @implementation TSDocument
+- (void)removeCurrentLineColor:(NSTextView *)view {}
 METHOD
+SPLITMETHOD
 @end
 
 static NSEvent *MouseEvent(NSWindow *window, NSEventType type, NSPoint point, NSInteger clicks) {
@@ -214,6 +226,13 @@ int main(int argc, char **argv) { @autoreleasepool {
         Drag(split, @[@(end - minimum * 0.3)]);
         Check(Near(lastSeen, end) && foldCalls == 1 && foldedPart == split.subviews.lastObject,
               [NSString stringWithFormat:@"%@: the second part folds into the first (%.1f)", kind, lastSeen]);
+        // The owner hears once when the drag starts, before anything moved.
+        __block int starts = 0; __block CGFloat startPosition = -1;
+        divider.dragStarted = ^{ starts++; startPosition = Position(split); };
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        Drag(split, @[@200, @250]);
+        Check(starts == 1 && Near(startPosition, 300), [NSString stringWithFormat:@"%@: told once when the drag starts (%d, %.1f)", kind, starts, startPosition]);
+        divider.dragStarted = nil;
         // Dragged back before letting go: the part opens again, nothing folds.
         [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
         Drag(split, @[@(minimum * 0.2), @250]);
@@ -302,7 +321,7 @@ int main(int argc, char **argv) { @autoreleasepool {
             [split setPosition:firstGoes.boolValue ? 0 : NSHeight(split.bounds) ofDividerAtIndex:0];
             [window layoutIfNeeded];
             int toggles = toggleFollows;
-            [doc sourceSplitPartFolded:firstGoes.boolValue ? scrolls[0] : scrolls[1]];
+            [doc sourceSplitPartFolded:firstGoes.boolValue ? scrolls[0] : scrolls[1] lengthsBefore:@[@200, @491]];
             [window layoutIfNeeded];
             Check(!doc->windowIsSplit && scrolls[1].superview == nil && doc->textView == texts[0] && split.subviews.count == 1,
                   [kind stringByAppendingString:@": the source is no longer split"]);
@@ -315,8 +334,26 @@ int main(int argc, char **argv) { @autoreleasepool {
             Check(window.firstResponder == texts[0], [kind stringByAppendingString:@": the keyboard stays in the source"]);
             Check(toggleFollows == toggles + 1 && doc.sourceStatusBar.changes == 1, [kind stringByAppendingString:@": the split button and the status bar follow"]);
             // Not split, or not a part: nothing happens.
-            [doc sourceSplitPartFolded:scrolls[1]];
+            [doc sourceSplitPartFolded:scrolls[1] lengthsBefore:@[@1, @1]];
             Check(toggleFollows == toggles + 1, [kind stringByAppendingString:@": an unsplit source stays as it is"]);
+            // Split again (Window > Split Window): the parts come back as they were before the drag.
+            doc->textWindow = window;
+            [doc splitWindow:nil];
+            [window layoutIfNeeded];
+            CGFloat top = NSHeight(scrolls[0].frame), bottom = NSHeight(scrolls[1].frame);
+            Check(doc->windowIsSplit && fabs(top / (top + bottom) - 200.0 / 691) < 0.01,
+                  [NSString stringWithFormat:@"%@: split again, the parts are as before the drag (%.1f, %.1f)", kind, top, bottom]);
+            Check(doc.sourceSplitLengthsBeforeFold == nil, [kind stringByAppendingString:@": only the next split"]);
+            [doc splitWindow:nil];
+            [doc splitWindow:nil];
+            [window layoutIfNeeded];
+            Check(fabs(NSHeight(scrolls[0].frame) - NSHeight(scrolls[1].frame)) <= 1, [kind stringByAppendingString:@": later splits are even, as before"]);
+            // Folded side by side, a split one above the other is even.
+            [split setVertical:YES]; [split adjustSubviews];
+            [doc sourceSplitPartFolded:scrolls[1] lengthsBefore:@[@100, @400]];
+            [doc splitWindow:nil];
+            [window layoutIfNeeded];
+            Check(fabs(NSHeight(scrolls[0].frame) - NSHeight(scrolls[1].frame)) <= 1, [kind stringByAppendingString:@": parts that were side by side do not size parts one above the other"]);
             [window close];
         }
     }
@@ -325,7 +362,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     return 0;
 }}
 '''
-program = program.replace('METHOD', folded_method)
+program = program.replace('SPLITMETHOD', split_method).replace('METHOD', folded_method)
 if not args.mutation:
     verify_embedded(program, fragments)
 
@@ -335,7 +372,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-split-part-fold-') as tmp:
     (tmp / 'TSPreviewSplitDivider.m').write_text(text['TSPreviewSplitDivider.m'], encoding='latin1')
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', *include_args(root),
                     '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(tmp / 'TSPreviewSplitDivider.m'),
-                    str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), '-o', str(tmp / 'probe')], check=True)
+                    str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'),
+                    '-o', str(tmp / 'probe')], check=True)
     home = tmp / 'home'; (home / 'Library/Preferences').mkdir(parents=True)
     result = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=300,
                             env={**os.environ, 'CFFIXED_USER_HOME': str(home), 'TMPDIR': str(tmp) + '/'})

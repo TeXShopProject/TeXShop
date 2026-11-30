@@ -131,6 +131,9 @@ extern NSPanel *pageNumberWindow;
 // parts before the drag, which the next split goes back to.
 @property (weak, nullable) NSView *foldedSplitPart;
 @property (strong, nullable) NSArray<NSNumber *> *splitLengthsBeforeFold;
+// What each part showed at its top when the user started dragging the divider: the part dragged
+// away shows it again when the window is split next time.
+@property TSPreviewPanePlace firstPlaceAtDragStart, secondPlaceAtDragStart;
 @end
 
 @implementation TSPreviewWindow
@@ -1424,6 +1427,10 @@ static void TSPreviewPlacePartByFrame(NSView *part)
         self.previewSplitDivider.partFolded = ^(NSView *part, NSArray<NSNumber *> *lengthsBefore) {
             [weakSelf splitPartFolded:part lengthsBefore:lengthsBefore];
         };
+        self.previewSplitDivider.dragStarted = ^{
+            weakSelf.firstPlaceAtDragStart = TSPreviewPaneCapture(weakSelf.myPDFKitView);
+            weakSelf.secondPlaceAtDragStart = TSPreviewPaneCapture(weakSelf.myPDFKitView2);
+        };
     }
     
     splitInMiddle = NO;
@@ -1502,6 +1509,10 @@ static void TSPreviewPlacePartByFrame(NSView *part)
     if (self.windowIsSplit)
         {
             [secondView saveLocation];
+            // A part dragged away has no height left: it shows again what it showed before the drag.
+            TSPreviewPanePlace goneBefore = foldedPart == firstView ? self.firstPlaceAtDragStart : self.secondPlaceAtDragStart;
+            if (foldedPart != nil && goneBefore.valid)
+                [secondView saveLocationAt: goneBefore];
             secondView.locationSaved = YES;
         }
     
@@ -1774,11 +1785,18 @@ static void TSPreviewPlacePartByFrame(NSView *part)
 {
     if (! self.windowIsSplit || (part != self.myPDFKitView && part != self.myPDFKitView2))
         return;
+    // The keyboard was in one of the parts: it stays in the part that stays.
+    NSWindow *window = self.myPDFKitView.window;
+    NSResponder *responder = window.firstResponder;
+    BOOL hadKeyboard = [responder isKindOfClass: [NSView class]] &&
+        ([(NSView *)responder isDescendantOf: self.myPDFKitView] || [(NSView *)responder isDescendantOf: self.myPDFKitView2]);
     self.foldedSplitPart = part;
     self.splitLengthsBeforeFold = lengths;
     [self mainSplitPdfKitWindow];
     self.foldedSplitPart = nil;
     self.splitLengthsBeforeFold = nil;
+    if (hadKeyboard)
+        [window makeFirstResponder: self.myPDFKitView];
     TSSplitToggleItemsFollowSplit();
 }
 

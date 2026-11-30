@@ -64,7 +64,7 @@ view_methods = [last_method(view_source, s) for s in (
     '- (PDFDestination *)internalLinkDestinationAtPoint:',
     '- (void)splitWindowWithLink: (id)sender',
     # Splitting (#23) and the active view (#25, #14), as in run-preview-switch-views.py.
-    '- (void)saveLocation\n', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:',
+    '- (void)saveLocation\n', '- (void)saveLocationAt:', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:',
     '- (BOOL)hasPinnedLinkPreview\n', '- (TSLinkPreviewView *)detachPinnedLinkPreviewWithWindowFrame:',
     '- (BOOL)placePinnedLinkPreview:', '- (void)attachPinnedLinkPreview:', '- (void)keepPinnedLinkPreviewInView\n', '- (void)closePinnedLinkPreview\n', '- (void)keepPinnedLinkPreviewThroughMove\n', '- (BOOL)beginKeepingPinnedLinkPreviewOnPage\n', '- (void)endKeepingPinnedLinkPreviewOnPage:',
     '- (void)setMagnification: (double)magnification', '- (void) scaleChanged: (NSNotification *) notification',
@@ -147,6 +147,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property (weak) NSView *foldedSplitPart;
 @property (strong) NSArray<NSNumber *> *splitLengthsBeforeFold;
 - (void)splitPartFolded:(NSView *)part lengthsBefore:(NSArray<NSNumber *> *)lengths;
+@property TSPreviewPanePlace firstPlaceAtDragStart, secondPlaceAtDragStart;
 - (void)splitPdfKitWindow:(id)sender;
 - (void)showLinkDestination:(PDFDestination *)destination besideView:(PDFView *)view;
 @end
@@ -198,6 +199,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property NSInteger marqueeCleanups;
 - (void)moveSplitToCorrectSpot:(NSInteger)index;
 - (void)saveLocation;
+- (void)saveLocationAt:(TSPreviewPanePlace)place;
 - (void)restoreLocation;
 - (void)becomeActiveView;
 @end

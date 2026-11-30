@@ -96,7 +96,7 @@ window_parts = [last_method(window_source, s) for s in (
     '- (void)switchSplitParts\n')]
 view_methods = [last_method(view_source, s) for s in (
     '- (void)documentDidUnlock:(NSNotification *)notification', '- (void)adoptUnlockedDocument',
-    '- (void)saveLocation\n', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:')]
+    '- (void)saveLocation\n', '- (void)saveLocationAt:', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:')]
 # reShowWithDocument: shows a new PDF this way when there was no PDF; a Preview that was closed
 # takes the usual reload since #70.
 early_start = view_source.index('    if (self.myPDFWindow.noPdfFile)\n')
@@ -155,6 +155,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property NSInteger contentWidthFits, outlineSetups, shownPageIndex, outlineSetupsAtPageChange;
 - (void)moveSplitToCorrectSpot:(NSInteger)index;
 - (void)saveLocation;
+- (void)saveLocationAt:(TSPreviewPanePlace)place;
 - (void)restoreLocation;
 - (void)adoptUnlockedDocument;
 @end
@@ -192,6 +193,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property (weak) NSView *foldedSplitPart;
 @property (strong) NSArray<NSNumber *> *splitLengthsBeforeFold;
 - (void)splitPartFolded:(NSView *)part lengthsBefore:(NSArray<NSNumber *> *)lengths;
+@property TSPreviewPanePlace firstPlaceAtDragStart, secondPlaceAtDragStart;
 - (void)splitPdfKitWindow:(id)sender;
 - (void)switchSplitParts;
 @end
