@@ -184,9 +184,9 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
 #pragma mark Holding the clip still during Replace All (#72)
 
 /// AppKit scrolls the clip while a replacement is laid out: through `scrollToPoint:` (also from
-/// `-[NSScrollView scrollClipView:toPoint:]`), through `setBoundsOrigin:`, through `translateOriginToPoint:`, and when
-/// the document's frame narrows the clip pulls its origin back into the frame through `constrainBoundsRect:`. While a
-/// hold is in force, this clip view leaves all of them where they are.
+/// `-[NSScrollView scrollClipView:toPoint:]`), and, when the document's frame narrows, by pulling the origin back into
+/// the frame, which it asks of `constrainBoundsRect:` and then applies without passing through the subclass (measured
+/// on macOS 27.2). While a hold is in force, this clip view leaves the origin where it is in both.
 static NSInteger TSScrollHoldCount;
 static BOOL TSScrollHoldAllows;
 
@@ -220,16 +220,6 @@ BOOL TSAdvancedFindAllowHeldScrolls(BOOL allow)
 {
     if (!TSClipHeld())
         [super scrollToPoint:point];
-}
-- (void)setBoundsOrigin:(NSPoint)origin
-{
-    if (!TSClipHeld())
-        [super setBoundsOrigin:origin];
-}
-- (void)translateOriginToPoint:(NSPoint)point
-{
-    if (!TSClipHeld())
-        [super translateOriginToPoint:point];
 }
 // The clip view keeps its origin inside the document's frame through this. When the frame narrows, it is
 // what pulls the origin to the left edge; while held, the origin stays where it is.
