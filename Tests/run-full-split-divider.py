@@ -75,6 +75,7 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import "TestAppKitIsolation.h"
 #import "TSFullSplitDivider.h"
 #import "globals.h"
@@ -120,6 +121,9 @@ static void DragDivider(NSSplitView *split, CGFloat position) {
     for (NSView *view in split.superview.subviews)
         if ([NSStringFromClass(view.class) isEqualToString:@"TSFullSplitEdgeHandle"] && !view.isHidden)
             handle = view;
+    // TeXShop sees the press as it passes through -sendEvent:. Here it goes to the view directly.
+    ((void (*)(id, SEL, NSPoint, NSWindow *))objc_msgSend)(NSClassFromString(@"TSPreviewSplitDivider"),
+                                                         @selector(notePressAt:inWindow:), from, window);
     if (at == 0 && handle != nil)
         [handle mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from)];
     else

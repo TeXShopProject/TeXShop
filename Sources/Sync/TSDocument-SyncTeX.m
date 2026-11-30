@@ -423,7 +423,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
         thePossiblyYellowColor = [NSColor colorWithCalibratedRed:myRed green:myGreen blue:myBlue alpha:1.00];
         */
         
-        [newSelectedAttributes setObject: ReverseSyncColor forKey:@"NSBackgroundColor"];
+        [newSelectedAttributes setObject: ReverseSyncColor forKey:NSBackgroundColorAttributeName];
         
 		// [newSelectedAttributes setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
 		// FIXME: use temporary attributes instead of abusing the text selection
@@ -733,7 +733,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
 
 	NSDictionary *mySelectedAttributes = [myTextView selectedTextAttributes];
 	NSMutableDictionary *newSelectedAttributes = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes];
-	[newSelectedAttributes setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
+	[newSelectedAttributes setObject:[NSColor yellowColor] forKey:NSBackgroundColorAttributeName];
 	// FIXME: use temporary attributes instead of abusing the text selection
 	[myTextView setSelectedTextAttributes: newSelectedAttributes];
 

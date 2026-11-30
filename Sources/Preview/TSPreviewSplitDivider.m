@@ -159,18 +159,64 @@ static void TSSplitViewSizeParts(NSSplitView *splitView, NSSize oldSize)
             view.postsFrameChangedNotifications = YES;
 }
 
+// The split view whose divider the last press of the mouse button was on, if any.
+static __weak NSSplitView *TSPressedSplitView;
+
++ (void)load
+{
+    // Every press of the mouse button passes through -[NSApplication sendEvent:], also the one that
+    // starts a divider drag, before NSSplitView tracks the drag itself.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown handler:^NSEvent *(NSEvent *event) {
+            [TSPreviewSplitDivider noteMouseDown:event];
+            return event;
+        }];
+    });
+}
+
+
++ (void)noteMouseDown:(NSEvent *)event
+{
+    // A window that is not on screen is found by its number. A press whose window is not found at all
+    // is on no divider of TeXShop's.
+    NSWindow *window = event.window;
+    if (window == nil && event.windowNumber > 0)
+        for (NSWindow *candidate in NSApp.windows)
+            if (candidate.windowNumber == event.windowNumber)
+                window = candidate;
+    [self notePressAt:event.locationInWindow inWindow:window];
+}
+
++ (void)notePressAt:(NSPoint)point inWindow:(nullable NSWindow *)window
+{
+    // The view the press goes to, as the window finds it: a split view itself only when the press is on
+    // one of its dividers (with the room AppKit gives a thin divider), and the outer one where two meet.
+    // It is looked for where the divider is at the press: a drag moves it away from that place.
+    NSView *content = window.contentView;
+    NSView *hit = nil;
+    if (content != nil) {
+        // Where the content runs under the title bar and the toolbar, a press there goes to them, not to the
+        // content: only the content's safe area counts. Its edges count as inside: a press on its top line
+        // lands on the content.
+        NSPoint inContent = [content convertPoint:point fromView:nil];
+        NSRect safe = content.safeAreaRect;
+        BOOL inSafeArea = inContent.x >= NSMinX(safe) && inContent.x <= NSMaxX(safe) &&
+                          inContent.y >= NSMinY(safe) && inContent.y <= NSMaxY(safe);
+        if (inSafeArea)
+            hit = [content hitTest:content.superview ? [content convertPoint:inContent toView:content.superview] : inContent];
+    }
+    TSPressedSplitView = [hit isKindOfClass:[NSSplitView class]] ? (NSSplitView *)hit : nil;
+}
 + (BOOL)isDividerDrag:(NSNotification *)notification
 {
-    // NSSplitView says in its notifications whether the user or the program moved
-    // a divider. Without that, the resize is a divider drag when it happens during
-    // a mouse drag in the window that is not a resize of the window itself.
-    NSNumber *byUser = notification.userInfo[@"NSSplitViewUserResizeKey"];
-    if (byUser != nil)
-        return byUser.boolValue;
-    NSView *splitView = notification.object;
-    NSEvent *event = NSApp.currentEvent;
-    return [splitView isKindOfClass:[NSView class]] && splitView.window != nil && !splitView.window.inLiveResize &&
-        event.window == splitView.window && event.type == NSEventTypeLeftMouseDragged;
+    // A resize is a divider drag when it happens during a mouse drag that started on a divider of
+    // this split view, and is not a resize of the window itself. A split view that the program
+    // resizes while the user drags something else is not dragged.
+    NSSplitView *splitView = notification.object;
+    if (![splitView isKindOfClass:[NSSplitView class]] || splitView.window == nil || splitView.window.inLiveResize ||
+        NSApp.currentEvent.type != NSEventTypeLeftMouseDragged)
+        return NO;
+    return TSPressedSplitView == splitView;
 }
 
 // The parts of the split that show a document.
@@ -298,8 +344,9 @@ static void TSSplitViewSizeParts(NSSplitView *splitView, NSSize oldSize)
     if (splitView == nil)
         return;
     if (![TSPreviewSplitDivider isDividerDrag:notification]) {
-        // The program moves the divider and puts the parts in place itself.
-        if ([notification.userInfo[@"NSSplitViewUserResizeKey"] isEqual:@NO])
+        // The program moves the divider and puts the parts in place itself. A live resize of the
+        // window is finished when it ends.
+        if (!splitView.window.inLiveResize)
             [self finishQuietResize];
         return;
     }

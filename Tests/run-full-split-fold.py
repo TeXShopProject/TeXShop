@@ -234,6 +234,7 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import "TestAppKitIsolation.h"
 #import "TSFullSplitDivider.h"
 #import "globals.h"
@@ -346,6 +347,9 @@ static void DragGrabbing(TSDocument *doc, CGFloat grab, CGFloat via, CGFloat pos
     }
     [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseUp, to) atStart:NO];
     NSView *handle = EdgeHandle(doc);
+    // TeXShop sees the press as it passes through -sendEvent:. Here it goes to the view directly.
+    ((void (*)(id, SEL, NSPoint, NSWindow *))objc_msgSend)(NSClassFromString(@"TSPreviewSplitDivider"),
+                                                         @selector(notePressAt:inWindow:), from, window);
     if (at == 0 && handle != nil)
         [handle mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from)];
     else
@@ -354,8 +358,12 @@ static void DragGrabbing(TSDocument *doc, CGFloat grab, CGFloat via, CGFloat pos
         // that is never ordered on screen does not get it from there: then the split view gets it itself.
         NSEvent *down = MouseEvent(window, NSEventTypeLeftMouseDown, from);
         [NSApp sendEvent:down];
-        if ([NSApp nextEventMatchingMask:NSEventMaskLeftMouseDragged untilDate:nil inMode:NSDefaultRunLoopMode dequeue:NO] != nil)
+        if ([NSApp nextEventMatchingMask:NSEventMaskLeftMouseDragged untilDate:nil inMode:NSDefaultRunLoopMode dequeue:NO] != nil) {
+            // The monitor found no window for the press; the split view gets it itself, so it is told again.
+            ((void (*)(id, SEL, NSPoint, NSWindow *))objc_msgSend)(NSClassFromString(@"TSPreviewSplitDivider"),
+                                                                 @selector(notePressAt:inWindow:), from, window);
             [split mouseDown:down];
+        }
     }
     [window layoutIfNeeded];
     Settle();

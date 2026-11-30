@@ -25,6 +25,12 @@ NS_ASSUME_NONNULL_BEGIN
 // dragging a divider, and not from a window resize or from the program.
 + (BOOL)isDividerDrag:(NSNotification *)notification;
 
+// The last press of the mouse button in a window, which tells a divider drag from a resize
+// that the program makes while the mouse is dragged elsewhere. TeXShop watches every press
+// from launch on; a test tells it about one this way.
++ (void)noteMouseDown:(NSEvent *)event;
++ (void)notePressAt:(NSPoint)point inWindow:(nullable NSWindow *)window;
+
 @end
 
 NS_ASSUME_NONNULL_END
