@@ -1,6 +1,7 @@
 #import "TSLinkPreviewView.h"
 #import "TSLinkPreviewGeometry.h"
 #import "TSDocumentWindowGlass.h"
+#import <objc/runtime.h>
 
 // Sizes on screen, independent of the preview's magnification.
 static const CGFloat TSLinkPreviewGrip = 6;
@@ -845,3 +846,46 @@ static NSRect TSLinkPreviewFitSource(NSRect source, NSRect bounds)
 }
 
 @end
+
+static NSString *(*TSPageViewToolTip)(id, SEL, NSView *, NSToolTipTag, NSPoint, void *);
+
+// The tool tip is left out only for the link annotation under `point`, found through the
+// PDFView, and only when PDFKit's user data is that very annotation. The user data is never
+// dereferenced, so a change in what PDFKit passes there falls back to its own tool tip.
+static NSString *TSFilteredPageViewToolTip(NSView *self, SEL selector, NSView *view, NSToolTipTag tag,
+                                           NSPoint point, void *data)
+{
+    PDFView *pdfView = nil;
+    for (NSView *ancestor = self.superview; ancestor && !pdfView; ancestor = ancestor.superview)
+        if ([ancestor isKindOfClass:PDFView.class]) pdfView = (PDFView *)ancestor;
+    if (data && view && [pdfView respondsToSelector:@selector(showsLinkPreviewForAnnotation:)]) {
+        NSPoint location = [pdfView convertPoint:point fromView:view];
+        PDFPage *page = [pdfView pageForPoint:location nearest:NO];
+        PDFAnnotation *annotation = page ? [page annotationAtPoint:[pdfView convertPoint:location toPage:page]] : nil;
+        if (annotation && (__bridge void *)annotation == data && [pdfView showsLinkPreviewForAnnotation:annotation])
+            return nil;
+    }
+    return TSPageViewToolTip(self, selector, view, tag, point, data);
+}
+
+BOOL TSLinkPreviewInstallToolTipFilter(void)
+{
+    static BOOL installed;
+    if (installed) return YES;
+    Class pageView = NSClassFromString(@"PDFPageView");
+    SEL selector = @selector(view:stringForToolTip:point:userData:);
+    struct objc_method_description owner =
+        protocol_getMethodDescription(@protocol(NSViewToolTipOwner), selector, YES, YES);
+    if (!pageView || ![pageView isSubclassOfClass:NSView.class] || !owner.types) return NO;
+    // Replace only the page view's own method, never one it inherits.
+    unsigned count = 0;
+    Method *methods = class_copyMethodList(pageView, &count), found = NULL;
+    for (unsigned i = 0; i < count; i++)
+        if (method_getName(methods[i]) == selector) found = methods[i];
+    free(methods);
+    if (!found || strcmp(method_getTypeEncoding(found), owner.types) != 0) return NO;
+    TSPageViewToolTip = (NSString *(*)(id, SEL, NSView *, NSToolTipTag, NSPoint, void *))
+        method_setImplementation(found, (IMP)TSFilteredPageViewToolTip);
+    installed = YES;
+    return YES;
+}
