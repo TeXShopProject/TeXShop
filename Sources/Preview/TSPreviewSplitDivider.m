@@ -187,14 +187,16 @@ static __weak NSSplitView *TSPressedSplitView;
     // It is looked for where the divider is at the press: a drag moves it away from that place.
     NSView *content = window.contentView;
     NSView *hit = nil;
-    // Where the content runs under the title bar and the toolbar, a press there goes to them, not to the
-    // content: only the part of the window that its content lays itself out in counts.
-    // The edges count as inside: a press on the top line of that part lands on the content.
-    NSRect layout = window.contentLayoutRect;
-    BOOL inLayout = point.x >= NSMinX(layout) && point.x <= NSMaxX(layout) && point.y >= NSMinY(layout) && point.y <= NSMaxY(layout);
-    if (content != nil && inLayout) {
+    if (content != nil) {
+        // Where the content runs under the title bar and the toolbar, a press there goes to them, not to the
+        // content: only the content's safe area counts. Its edges count as inside: a press on its top line
+        // lands on the content.
         NSPoint inContent = [content convertPoint:point fromView:nil];
-        hit = [content hitTest:content.superview ? [content convertPoint:inContent toView:content.superview] : inContent];
+        NSRect safe = content.safeAreaRect;
+        BOOL inSafeArea = inContent.x >= NSMinX(safe) && inContent.x <= NSMaxX(safe) &&
+                          inContent.y >= NSMinY(safe) && inContent.y <= NSMaxY(safe);
+        if (inSafeArea)
+            hit = [content hitTest:content.superview ? [content convertPoint:inContent toView:content.superview] : inContent];
     }
     TSPressedSplitView = [hit isKindOfClass:[NSSplitView class]] ? (NSSplitView *)hit : nil;
 }
