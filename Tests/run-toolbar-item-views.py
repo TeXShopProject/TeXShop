@@ -12,8 +12,9 @@ The test checks, with the production helpers and the compiled TSDocument nib of 
 languages, in a process that shows nothing on screen:
 - every view of a toolbar item in the nib (Go to Page and Scale, of the Preview window, the single
   window and the old PDF window) has its field, its arrows and its labels, with a real size;
-- every label fits its text, and the single window shows the same words as the Preview window
-  (the Japanese single window once said only "率" for "倍率");
+- every label fits its text, and the single window and the image window (an image opened by itself)
+  show the same words as the Preview window (the Japanese single window and image window once said
+  only "率" for "倍率");
 - a box keeps its first size through two constraints of its own, made once; a button, which has a
   size of its own, gets none;
 - an item made again after the sheet has taken the size of its view gets the view at its first size,
@@ -40,13 +41,101 @@ NIB_MUTATIONS = {
     # The Japanese single window said only part of the word.
     'ja-label': ('ja', 'id="qre-RZ-uY4">', 'title="倍率"', 'title="率"'),
     # The Korean slash of the single window was narrower than its text.
+    # The Japanese image window said only part of the word too.
+    'ja-image-label': ('ja', 'id="366">', 'title="倍率"', 'title="率"'),
+    # The arrows of the image window's Scale item did nothing.
+    'image-stepper-unwired': ('ja', 'id="364">', '<action selector="doStepper:" target="314"', '<!--x-->'),
+    # The Dutch image window placed the parts of Go to Page otherwise than the Preview window.
+    'nl-image-layout': ('nl', 'id="370">', '<rect key="frame" x="93" y="-19" width="27" height="42"/>', '<rect key="frame" x="91" y="-20" width="31" height="42"/>'),
     'ko-slash': ('ko', 'id="200">', '<rect key="frame" x="54" y="6" width="19" height="14"/>', '<rect key="frame" x="56" y="6" width="14" height="14"/>'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=sorted(MUTATIONS) + sorted(NIB_MUTATIONS))
+STATIC_MUTATIONS = {
+    # The image window's page buttons drew other arrows than the Preview window's.
+    'image-arrow-symbol': 'arrow-up',
+    # The image window's Mouse Mode item went back to the old matrix of square buttons.
+    'image-mouse-matrix': 'mouse',
+    # A Portuguese name of the image window differed from the Preview window's.
+    'pt-image-name': 'pt',
+    # The image window's tool tips of the page buttons differed in Japanese.
+    'ja-image-tooltip': 'ja',
+}
+parser.add_argument('--mutation', choices=sorted(MUTATIONS) + sorted(NIB_MUTATIONS) + sorted(STATIC_MUTATIONS))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 toolbar = (root/'Sources/Windows/TSToolbarController.m').read_text()
+
+# The image window (an image opened by itself, PDFView toolbar) and the Preview window (PDFKit
+# toolbar) have the same items for the same commands: the same names in every language, the same
+# symbols, and the same tools in the Mouse Mode item.
+import json
+def strings(language):
+    data = subprocess.run(['plutil', '-convert', 'json', '-o', '-', str(root/f'Resources/Interfaces/{language}.lproj/ToolbarItems.strings')],
+                          check=True, capture_output=True).stdout
+    return json.loads(data)
+SAME = [('PreviousPageButton', 'PreviousPageButtonKIT', 'all'), ('NextPageButton', 'NextPageButtonKIT', 'all'),
+        # The second pair of page buttons of the image window says "Alternate" in the sheet.
+        ('PreviousPage', 'PreviousPageButtonKIT', 'label tooltip'), ('NextPage', 'NextPageButtonKIT', 'label tooltip'),
+        ('GotoPage', 'GotoPageKIT', 'all'), ('Magnification', 'MagnificationKIT', 'all'),
+        ('GotoPageSplit', 'GotoPageKIT', 'all'), ('MagnificationSplit', 'MagnificationKIT', 'all'), ('MouseMode', 'MouseModeKIT', 'label palette')]
+problems = []
+for path in sorted((root/'Resources/Interfaces').glob('*.lproj/ToolbarItems.strings')):
+    language = path.parent.stem
+    table = strings(language)
+    if args.mutation == 'pt-image-name' and language == 'pt':
+        table['tiLabelGotoPage'] = 'Ir para pág.'
+    if args.mutation == 'ja-image-tooltip' and language == 'ja':
+        table['tiToolTipPreviousPage'] = '前のページへ移動します'
+    for old, new, kinds in SAME:
+        for kind, prefix in (('label', 'tiLabel'), ('palette', 'tiPaletteLabel'), ('tooltip', 'tiToolTip')):
+            if kinds != 'all' and kind not in kinds.split():
+                continue
+            if table.get(prefix + old) != table.get(prefix + new):
+                problems.append(f'{language}: {prefix}{old} {table.get(prefix + old)!r}, {prefix}{new} {table.get(prefix + new)!r}')
+def branch(ident):
+    item_for = production_method(toolbar, '- (NSToolbarItem *) toolbar: (NSToolbar *)toolbar itemForItemIdentifier:')
+    start = item_for.index('if ([itemIdent isEqual: %s])' % ident)
+    return item_for[start:item_for.index('\n\n', start)]
+code = toolbar
+if args.mutation == 'image-arrow-symbol':
+    code = code.replace('symbolName: @"arrow.up.doc" accessibility: @"Previous Page" imageName:@"PreviousPageAlternateAction" newImageName:@"PreviousPageAlternateAction" target:self action:@selector(doPreviousPage:)]',
+                        'symbolName: @"arrow.up" accessibility: @"Previous Page" imageName:@"PreviousPageAction" newImageName:@"arrow.up" target:self action:@selector(doPreviousPage:)]', 1)
+if args.mutation == 'image-mouse-matrix':
+    code = code.replace('toolbarItem = [self makeImageMouseModeItemWithItemIdentifier:itemIdent];', 'toolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:mouseModeMatrix];', 1)
+toolbar_for_checks = code
+def symbols_of(text):
+    return re.findall(r'symbolName: @"([^"]+)"', text)
+for ident, kit in (('kPreviousPageButtonTID', 'kPreviousPageButtonKKTID'), ('kNextPageButtonTID', 'kNextPageButtonKKTID'),
+                   ('kPreviousPageTID', 'kPreviousPageButtonKKTID'), ('kNextPageTID', 'kNextPageButtonKKTID')):
+    mine = re.search(r'if \(\[itemIdent isEqual: %s\]\)\s*\{?\s*return \[self makeToolbarSymbolsItemWithItemIdentifier:[^;]*;' % ident, code)
+    theirs = re.search(r'if \(\[itemKey isEqual: %s\]\)\s*return \[self makeToolbarSymbolsItemWithItemIdentifier:[^;]*;' % kit, code)
+    if not mine or not theirs or symbols_of(mine.group(0)) != symbols_of(theirs.group(0)) or re.findall(r'imageName:@"[^"]+"', mine.group(0)) != re.findall(r'imageName:@"[^"]+"', theirs.group(0)):
+        problems.append(f'{ident}: the image window draws other page arrows than {kit}')
+mouse = re.search(r'if \(\[itemIdent isEqual: kMouseModeTID\]\) \{\s*toolbarItem = \[self (\w+)', code)
+if not mouse or mouse.group(1) != 'makeImageMouseModeItemWithItemIdentifier':
+    problems.append('kMouseModeTID: the image window does not build the Mouse Mode item like the Preview window')
+image_mouse = production_method(code, '- (NSToolbarItem *)makeImageMouseModeItemWithItemIdentifier:(NSString *)itemIdent')
+kit_mouse = production_method(code, '- (NSToolbarItem*) makeMouseModeItemWithItemIdentifier:')
+kit_symbols = re.findall(r'imageWithSystemSymbolName: @"([^"]+)"', kit_mouse)
+kit_tips = re.findall(r'@"(tiToolTipMouseMode\w+)"', kit_mouse)
+image_symbols = re.findall(r'@"([a-z.]+)"', image_mouse[image_mouse.index('NSArray *symbols'):image_mouse.index(';', image_mouse.index('NSArray *symbols'))])
+image_tips = re.findall(r'@"(tiToolTipMouseMode\w+)"', image_mouse)
+# The image view has no text: its four tools are Scroll, the two magnifying glasses and Select.
+tools = {'hand.point.up.left': 'tiToolTipMouseModeScroll', 'text.magnifyingglass': 'tiToolTipMouseModeMagnify',
+         'magnifyingglass': 'tiToolTipMouseModeMagnifyLarge', 'rectangle.dashed': 'tiToolTipMouseModeSelectPDF'}
+if image_symbols != list(tools) or image_tips != list(tools.values()) or \
+   any(kit_tips[kit_symbols.index(symbol)] != tip for symbol, tip in tools.items()):
+    problems.append(f'Mouse Mode of the image window: {image_symbols} {image_tips}, Preview window {kit_symbols} {kit_tips}')
+for tag in ('MOUSE_MODE_SCROLL', 'MOUSE_MODE_MAG_GLASS', 'MOUSE_MODE_MAG_GLASS_L', 'MOUSE_MODE_SELECT'):
+    if tag not in image_mouse:
+        problems.append('Mouse Mode of the image window has no segment for ' + tag)
+pdfview = (root/'Sources/Preview/MyPDFView.m').read_text()
+change = production_method(pdfview, '- (void)changeMouseMode: (id)sender')
+if 'NSSegmentedControl' not in change or 'tagForSegment:' not in change or 'selectSegmentWithTag: mouseMode' not in change:
+    problems.append('MyPDFView changeMouseMode: does not follow the Mouse Mode item of the toolbar')
+if problems:
+    sys.exit('FAIL: the image window and the Preview window differ:\n  ' + '\n  '.join(problems))
+print('PASS: the image window has the names, arrows and Mouse Mode tools of the Preview window in %d languages' % len(list((root/'Resources/Interfaces').glob('*.lproj/ToolbarItems.strings'))))
 
 fragments = []
 def method(signature):
@@ -101,6 +190,13 @@ SCALE
 { NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdent]; item.label = itemKey; return item; }
 METHODS
 @end
+// The views and windows of the nib that take these commands (MyPDFView and the others are not built here).
+@interface NSObject (ScaleCommands)
+@end
+@implementation NSObject (ScaleCommands)
+- (void)doStepper:(id)sender {}
+- (void)changeScale:(id)sender {}
+@end
 static int failures;
 static void Check(BOOL ok, NSString *message) { if (!ok) { NSLog(@"FAIL: %@", message); failures++; } }
 static NSArray<NSTextField *> *Labels(NSView *content) {
@@ -143,6 +239,16 @@ int main(int argc, char **argv) { @autoreleasepool {
          [NSString stringWithFormat:@"%@: %@ %@ shown inside the view", where, NSStringFromClass(v.class), NSStringFromRect(shown)]);
   }
   Check(fields == 1 && steppers == (scale ? 1 : 0), [NSString stringWithFormat:@"%@: %lu fields, %lu arrows", where, (unsigned long)fields, (unsigned long)steppers]);
+  // The arrows change the scale of the view whose field they sit next to.
+  if (scale) {
+   NSStepper *arrows = nil; NSTextField *field = nil;
+   for (NSView *v in content.subviews) {
+    if ([v isKindOfClass:NSStepper.class]) arrows = (NSStepper *)v;
+    if ([v isKindOfClass:NSTextField.class] && [(NSTextField *)v isEditable]) field = (NSTextField *)v;
+   }
+   Check(arrows.action == NSSelectorFromString(@"doStepper:") && arrows.target && arrows.target == field.target && field.action == NSSelectorFromString(@"changeScale:"),
+         [NSString stringWithFormat:@"%@: the arrows send %@ to %@, the field %@ to %@", where, NSStringFromSelector(arrows.action), arrows.target, NSStringFromSelector(field.action), field.target]);
+  }
   for (NSTextField *label in Labels(content)) {
    NSSize need = label.cell.cellSize;
    Check(need.width <= NSWidth(label.frame) + 0.5, [NSString stringWithFormat:@"%@: label '%@' needs %.1f points, has %.1f", where, label.stringValue, need.width, NSWidth(label.frame)]);
@@ -182,6 +288,25 @@ int main(int argc, char **argv) { @autoreleasepool {
  // The single window shows the words of the Preview window.
  Check([words[@"sgotopageOutletKK"] isEqual:words[@"gotopageOutletKK"]], [NSString stringWithFormat:@"%@ Go to Page: single window %@, Preview window %@", language, words[@"sgotopageOutletKK"], words[@"gotopageOutletKK"]]);
  Check([words[@"smagnificationOutletKK"] isEqual:words[@"magnificationOutletKK"]], [NSString stringWithFormat:@"%@ Scale: single window %@, Preview window %@", language, words[@"smagnificationOutletKK"], words[@"magnificationOutletKK"]]);
+ // The image window (an image opened by itself) has the views of the Preview window: the same parts,
+ // at the same places, in a view of the same size.
+ for (NSArray *pair in @[@[@"gotopageOutlet", @"gotopageOutletKK"], @[@"magnificationOutlet", @"magnificationOutletKK"]]) {
+  NSBox *image = [d valueForKey:pair[0]], *preview = [d valueForKey:pair[1]];
+  NSMutableDictionary *(^parts)(NSBox *) = ^NSMutableDictionary *(NSBox *box) {
+   NSMutableDictionary *found = [NSMutableDictionary dictionary];
+   for (NSView *v in box.contentView.subviews) {
+    NSString *key = [v isKindOfClass:NSStepper.class] ? @"arrows" : [(NSTextField *)v isEditable] ? @"field"
+                  : [@"label " stringByAppendingString:[[(NSTextField *)v stringValue] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]];
+    found[key] = NSStringFromRect(v.frame);
+   }
+   return found;
+  };
+  Check([parts(image) isEqual:parts(preview)] && NSEqualSizes(image.frame.size, preview.frame.size),
+        [NSString stringWithFormat:@"%@ %@ %@ %@ and %@ %@ %@", language, pair[0], NSStringFromSize(image.frame.size), parts(image), pair[1], NSStringFromSize(preview.frame.size), parts(preview)]);
+ }
+ // The image window (an image opened by itself) shows them too.
+ Check([words[@"gotopageOutlet"] isEqual:words[@"gotopageOutletKK"]], [NSString stringWithFormat:@"%@ Go to Page: image window %@, Preview window %@", language, words[@"gotopageOutlet"], words[@"gotopageOutletKK"]]);
+ Check([words[@"magnificationOutlet"] isEqual:words[@"magnificationOutletKK"]], [NSString stringWithFormat:@"%@ Scale: image window %@, Preview window %@", language, words[@"magnificationOutlet"], words[@"magnificationOutletKK"]]);
 
  // The other helper (buttons and fields) does the same.
  NSButton *button = [NSButton buttonWithTitle:@"Typeset" target:nil action:nil];

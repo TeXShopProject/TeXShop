@@ -51,11 +51,11 @@ tiToolTipMetaFont			= "Exécuter MetaFont";
 
 tiLabelPreviousPage			= "Page précédente";
 tiPaletteLabelPreviousPage		= "Page précédente (variante)";
-tiToolTipPreviousPage			= "Afficher la page précédente";
+tiToolTipPreviousPage			= "Affiche la page précédente";
 
 tiLabelNextPage				= "Page suivante";
 tiPaletteLabelNextPage			= "Page suivante (variante)";
-tiToolTipNextPage			= "Afficher la page suivante";
+tiToolTipNextPage			= "Affiche la page suivante";
 
 tiLabelGotoPage				= "Aller à la page";
 tiPaletteLabelGotoPage			= "Aller à la page";
@@ -79,11 +79,11 @@ tiToolTipLabels                = "Choisir un label à atteindre";
 
 tiLabelPreviousPageButton		= "Page précédente";
 tiPaletteLabelPreviousPageButton	= "Page précédente";
-tiToolTipPreviousPageButton		= "Afficher la page précédente";
+tiToolTipPreviousPageButton		= "Affiche la page précédente";
 
 tiLabelNextPageButton			= "Page suivante";
 tiPaletteLabelNextPageButton		= "Page suivante";
-tiToolTipNextPageButton			= "Afficher la page suivante";
+tiToolTipNextPageButton			= "Affiche la page suivante";
 
 tiLabelTypesetEE			= "Composer";
 tiPaletteLabelTypesetEE			= "Composer";

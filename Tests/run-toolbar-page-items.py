@@ -62,7 +62,7 @@ attach = ('    TSSetToolbarKeepingFrame((NSWindow *)[self fullSplitWindow], [sel
 assert setup.count(attach) == 1 and setup.count('keepOnePreviewPagePairInToolbar') == 2, 'setupToolbar keeps one page pair in both preview toolbars'
 assert setup.index(attach) < setup.index('TSPreviewAppearanceToolbarInstalled-') < setup.index('TSPreviewLayoutControlsInstalled-')
 assert setup.index('TSSetToolbarKeepingFrame(self.pdfKitWindow, [self makeToolbar: kPDFKitToolbarIdentifier],') < setup.index(attach)
-# The arrow-only symbols remain only on the PDFView toolbar used for JPEG/TIFF images.
+# No PDFKit toolbar uses the arrow-only symbols; the PDFView toolbar of images now draws the document arrows too.
 for symbol in ('@"arrow.up"', '@"arrow.down"'):
     for m in re.finditer(re.escape(symbol), toolbar):
         before = toolbar[:m.start()]

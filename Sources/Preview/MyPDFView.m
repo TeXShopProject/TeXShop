@@ -2164,6 +2164,18 @@ failed. If you change the code below, be sure to test carefully!
 		[mouseModeMatrix selectCellWithTag: mouseMode];
 		[[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOn];
 	}
+	else if ([sender isKindOfClass: [NSSegmentedControl class]])
+	{
+		// The Mouse Mode item of the toolbar (TSToolbarController.m).
+		[[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOff];
+		mouseMode = currentMouseMode = [sender tagForSegment: [sender selectedSegment]];
+		[mouseModeMatrix selectCellWithTag: mouseMode];
+		[[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOn];
+	}
+	// The Mouse Mode item of the toolbar shows the tool, also when the menu chose it.
+	for (NSToolbarItem *item in [[self window] toolbar].items)
+		if ([item.view isKindOfClass: [NSSegmentedControl class]] && [(NSSegmentedControl *)item.view action] == @selector(changeMouseMode:))
+			[(NSSegmentedControl *)item.view selectSegmentWithTag: mouseMode];
 	[[self window] invalidateCursorRectsForView: self]; // this updates the cursor rects
 		[self cleanupMarquee: YES]; // added by koch to erase marquee
 }

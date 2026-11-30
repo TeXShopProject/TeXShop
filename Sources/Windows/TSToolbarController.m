@@ -590,6 +590,34 @@ else
     return theToolbarItem;
 }
 
+// The Mouse Mode item of the image window (JPEG, TIFF and PNG files) looks like the one of the
+// Preview window: the same symbols and tool tips, for the four tools of the image view. Its
+// segments carry the tags of the matrix of the nib, and go to the same image view.
+- (NSToolbarItem *)makeImageMouseModeItemWithItemIdentifier:(NSString *)itemIdent
+{
+    if (! atLeastMonterey || ! mouseModeMatrix)
+        return [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:mouseModeMatrix];
+    NSArray *symbols = @[@"hand.point.up.left", @"text.magnifyingglass", @"magnifyingglass", @"rectangle.dashed"];
+    NSArray *descriptions = @[@"Move Tool", @"Smaller Magnifying Glass", @"Magnifying Glass", @"Choose Tool"];
+    NSArray *toolTipKeys = @[@"tiToolTipMouseModeScroll", @"tiToolTipMouseModeMagnify",
+                             @"tiToolTipMouseModeMagnifyLarge", @"tiToolTipMouseModeSelectPDF"];
+    NSArray *tags = @[@(MOUSE_MODE_SCROLL), @(MOUSE_MODE_MAG_GLASS), @(MOUSE_MODE_MAG_GLASS_L), @(MOUSE_MODE_SELECT)];
+    NSMutableArray *images = [NSMutableArray array];
+    for (NSUInteger segment = 0; segment < symbols.count; segment++)
+        [images addObject: [NSImage imageWithSystemSymbolName: symbols[segment] accessibilityDescription: descriptions[segment]] ?: [NSImage new]];
+    NSSegmentedControl *control = [NSSegmentedControl segmentedControlWithImages: images trackingMode: NSSegmentSwitchTrackingSelectOne
+                                                                          target: mouseModeMatrix.target action: mouseModeMatrix.action];
+    for (NSUInteger segment = 0; segment < symbols.count; segment++) {
+        [control setTag: [tags[segment] integerValue] forSegment: segment];
+        [control setToolTip: NSLocalizedStringFromTable(toolTipKeys[segment], @"ToolbarItems", nil) forSegment: segment];
+    }
+    [control selectSegmentWithTag: mouseModeMatrix.selectedTag ?: MOUSE_MODE_SCROLL];
+    NSToolbarItem *item = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:control];
+    // Each tool has its own tool tip, so the item has none of its own.
+    item.toolTip = nil;
+    return item;
+}
+
 // Back and Forward show the chevrons of the Back and Forward buttons of Apple's Preview.
 // Like those, they highlight only while clicked. The item stays where the user put it
 // in the toolbar: it is not a navigational item, which macOS draws at the leading edge.
@@ -1443,20 +1471,20 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 
     // The page buttons of the image window. They were made and dropped, and the nil item then lost its title in its
     // menu form: Customize Toolbar of an image window raised. They turn the pages of the image view, like the
-    // Previous Page and Next Page items.
+    // Previous Page and Next Page items, and look like the page buttons of the Preview window.
     if ([itemIdent isEqual: kPreviousPageButtonTID])
-        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.up" accessibility: @"Previous Page" imageName:@"PreviousPageAction" newImageName:@"arrow.up" target:self action:@selector(doPreviousPage:)];
+        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.up.doc" accessibility: @"Previous Page" imageName:@"PreviousPageAlternateAction" newImageName:@"PreviousPageAlternateAction" target:self action:@selector(doPreviousPage:)];
     if ([itemIdent isEqual: kNextPageButtonTID])
-        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.down" accessibility: @"Next Page" imageName:@"NextPageAction" newImageName:@"arrow.down" target:self action:@selector(doNextPage:)];
+        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.down.doc" accessibility: @"Next Page" imageName:@"NextPageAlternateAction" newImageName:@"NextPageAlternateAction" target:self action:@selector(doNextPage:)];
 
 
 	if ([itemIdent isEqual: kPreviousPageTID])
     {
-        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.up" accessibility: @"Previous Page" imageName:@"PreviousPageAction" newImageName:@"arrow.up" target:self action:@selector(doPreviousPage:)];
+        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.up.doc" accessibility: @"Previous Page" imageName:@"PreviousPageAlternateAction" newImageName:@"PreviousPageAlternateAction" target:self action:@selector(doPreviousPage:)];
      }
 	if ([itemIdent isEqual: kNextPageTID])
     {
-        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.down" accessibility: @"Next Page" imageName:@"NextPageAction" newImageName:@"arrow.down" target:self action:@selector(doNextPage:)];
+        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"arrow.down.doc" accessibility: @"Next Page" imageName:@"NextPageAlternateAction" newImageName:@"NextPageAlternateAction" target:self action:@selector(doNextPage:)];
      }
     
     if ([itemIdent isEqual: kHtmlPreviousPageButtonTID])
@@ -1617,8 +1645,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 	// mitsu 1.29 (O)
 	if ([itemIdent isEqual: kMouseModeTID]) {
        
-		toolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent
-       customView:mouseModeMatrix];
+		toolbarItem = [self makeImageMouseModeItemWithItemIdentifier:itemIdent];
       
          
 		menuFormRep = [[NSMenuItem alloc] init];
