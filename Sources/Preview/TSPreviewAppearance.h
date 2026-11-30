@@ -261,11 +261,10 @@ static void TSInstallPreviewPageHook(NSView *documentView);
 // The selection effect layers are made with the page view and prepared when it is added.
 // As a safeguard, should PDFKit make one later, a PDF view of a preview prepares its page
 // views again when its selection changes, at once and once more after PDFKit has updated
-// its layers. The method is added to PDFView once; the
-// observer is removed when the PDF view is released.
-static void TSPreviewSelectionChanged(__unsafe_unretained PDFView *self, SEL _cmd, NSNotification *note) {
-    (void)_cmd; (void)note;
-    __weak PDFView *weakView = self;
+// its layers. The document preview and the Experiment preview (MyPDFKitView, ScrapPDFKitView)
+// observe their own selection with -tsPreviewSelectionChanged:, which calls this.
+static inline void TSPreviewSelectionChanged(PDFView *pdfView) {
+    __weak PDFView *weakView = pdfView;
     void (^prepare)(void) = ^{
         PDFView *view = weakView;
         if (!view) return;
@@ -277,13 +276,11 @@ static void TSPreviewSelectionChanged(__unsafe_unretained PDFView *self, SEL _cm
     dispatch_async(dispatch_get_main_queue(), prepare);
 }
 static inline void TSWatchPreviewSelection(PDFView *pdfView) {
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        class_addMethod(PDFView.class, sel_getUid("tsPreviewSelectionChanged:"), (IMP)TSPreviewSelectionChanged, "v@:@");
-    });
+    SEL changed = sel_getUid("tsPreviewSelectionChanged:");
+    if (![pdfView respondsToSelector:changed]) return;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center removeObserver:pdfView name:PDFViewSelectionChangedNotification object:pdfView];
-    [center addObserver:pdfView selector:sel_getUid("tsPreviewSelectionChanged:") name:PDFViewSelectionChangedNotification object:pdfView];
+    [center addObserver:pdfView selector:changed name:PDFViewSelectionChangedNotification object:pdfView];
 }
 
 // A knob takes its color from the system. In Dark Mode that knob is light, and on a light

@@ -28,8 +28,21 @@ from source_tree import include_args, source_file
 
 MUTATIONS = {
     'no-scroll': ('TSPreviewSplitDivider.m', '            [clip scrollToPoint:target];\n', ''),
-    'mouse-overrides-program': ('TSPreviewSplitDivider.m',
-        '    if (byUser != nil)\n        return byUser.boolValue;\n', '    if (byUser.boolValue)\n        return YES;\n'),
+    # A drag anywhere in the window counts, as for a resize the program makes during another drag.
+    # A press on a part counts for the split view the part is in.
+    'press-in-part-counts': ('TSPreviewSplitDivider.m',
+        '    TSPressedSplitView = [hit isKindOfClass:[NSSplitView class]] ? (NSSplitView *)hit : nil;\n',
+        '    while (hit != nil && ![hit isKindOfClass:[NSSplitView class]])\n        hit = hit.superview;\n    TSPressedSplitView = (NSSplitView *)hit;\n'),
+    'title-bar-counts': ('TSPreviewSplitDivider.m', '        if (inSafeArea)\n', '        if (YES)\n'),
+    'top-line-left-out': ('TSPreviewSplitDivider.m',
+        'inContent.y >= NSMinY(safe) && inContent.y <= NSMaxY(safe);', 'inContent.y >= NSMinY(safe) && inContent.y < NSMaxY(safe);'),
+    'unknown-window-keeps-press': ('TSPreviewSplitDivider.m',
+        '    [self notePressAt:event.locationInWindow inWindow:window];\n',
+        '    if (window != nil)\n        [self notePressAt:event.locationInWindow inWindow:window];\n'),
+    'any-press-counts': ('TSPreviewSplitDivider.m',
+        '    return TSPressedSplitView == splitView;\n', '    return YES;\n'),
+    'no-drag-needed': ('TSPreviewSplitDivider.m',
+        '        NSApp.currentEvent.type != NSEventTypeLeftMouseDragged)\n', '        NO)\n'),
     'every-resize': ('TSPreviewSplitDivider.m',
         '+ (BOOL)isDividerDrag:(NSNotification *)notification\n{\n', '+ (BOOL)isDividerDrag:(NSNotification *)notification\n{\n    return YES;\n'),
     'not-installed': ('TSPreviewWindow.m',
@@ -194,6 +207,8 @@ static void Drag(NSSplitView *split, NSArray<NSNumber *> *positions) {
                                     [split convertPoint:NSMakePoint(300, position.doubleValue + half) toView:nil]) atStart:NO];
     [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseUp,
                                 [split convertPoint:NSMakePoint(300, positions.lastObject.doubleValue + half) toView:nil]) atStart:NO];
+    // TeXShop sees the press as it passes through -sendEvent:. Here it goes to the split view directly.
+    [TSPreviewSplitDivider notePressAt:from inWindow:window];
     [split mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from)];
     [window layoutIfNeeded];
 }
@@ -282,20 +297,87 @@ int main(void) { @autoreleasepool {
     {
         Preview p = MakePreview(document, NO, YES, NO);
         NSSplitView *split = p.split;
-        NSDictionary *user = @{@"NSSplitViewUserResizeKey": @YES, @"NSSplitViewDividerIndex": @0};
-        NSDictionary *program = @{@"NSSplitViewUserResizeKey": @NO, @"NSSplitViewDividerIndex": @0};
-        NSNotification *(^note)(NSDictionary *) = ^(NSDictionary *info) {
-            return [NSNotification notificationWithName:NSSplitViewWillResizeSubviewsNotification object:split userInfo:info]; };
-        Check([TSPreviewSplitDivider isDividerDrag:note(user)], @"a resize by the user is a divider drag");
-        Check(![TSPreviewSplitDivider isDividerDrag:note(program)], @"a resize by the program is not a divider drag");
-        Check(![TSPreviewSplitDivider isDividerDrag:note(@{@"NSSplitViewDividerIndex": @0})],
+        NSNotification *note = [NSNotification notificationWithName:NSSplitViewWillResizeSubviewsNotification object:split
+                                                          userInfo:@{@"NSSplitViewDividerIndex": @0}];
+        CGFloat half = split.dividerThickness / 2;
+        NSPoint onDivider = [split convertPoint:NSMakePoint(300, NSMaxY(split.subviews[0].frame) + half) toView:nil];
+        NSPoint onPage = [split convertPoint:NSMakePoint(300, NSMidY(split.subviews[0].frame)) toView:nil];
+        [TSPreviewSplitDivider notePressAt:onDivider inWindow:p.window];
+        Check(![TSPreviewSplitDivider isDividerDrag:note],
               @"a resize of the window, without a mouse drag, is not a divider drag");
         Method current = class_getInstanceMethod(NSApplication.class, @selector(currentEvent));
         IMP originalCurrent = method_setImplementation(current, (IMP)TestCurrentEvent);
         CurrentEvent = MouseEvent(p.window, NSEventTypeLeftMouseDragged, NSMakePoint(20, 20));
-        Check(![TSPreviewSplitDivider isDividerDrag:note(program)], @"a resize by the program during a mouse drag is not a divider drag");
-        Check([TSPreviewSplitDivider isDividerDrag:note(@{@"NSSplitViewDividerIndex": @0})],
-              @"without the split view's word, a resize during a mouse drag in the window is a divider drag");
+        Check([TSPreviewSplitDivider isDividerDrag:note], @"a resize during a drag that started on the divider is a divider drag");
+        [TSPreviewSplitDivider notePressAt:onPage inWindow:p.window];
+        Check(![TSPreviewSplitDivider isDividerDrag:note],
+              @"a resize by the program during a drag that started elsewhere is not a divider drag");
+        // A press on the page a few points beside a thick divider is a press on the page.
+        NSRect upperFrame = split.subviews[0].frame;
+        [TSPreviewSplitDivider notePressAt:[split convertPoint:NSMakePoint(300, NSMaxY(upperFrame) - 3) toView:nil] inWindow:p.window];
+        Check(![TSPreviewSplitDivider isDividerDrag:note] || split.dividerStyle == NSSplitViewDividerStyleThin,
+              @"a press on the page beside the divider is not on the divider");
+        // In a window whose content runs under the title bar, a press on the title bar over a divider
+        // goes to the title bar.
+        {
+            NSWindow *full = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 400)
+                styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
+                backing:NSBackingStoreBuffered defer:NO];
+            NSSplitView *sides = [[NSSplitView alloc] initWithFrame:full.contentView.bounds];
+            sides.vertical = YES;
+            sides.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+            [sides addSubview:[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, NSHeight(sides.bounds))]];
+            [sides addSubview:[[NSView alloc] initWithFrame:NSMakeRect(300, 0, 300, NSHeight(sides.bounds))]];
+            [sides adjustSubviews];
+            [full.contentView addSubview:sides];
+            NSNotification *sidesNote = [NSNotification notificationWithName:NSSplitViewWillResizeSubviewsNotification object:sides
+                                                                    userInfo:@{@"NSSplitViewDividerIndex": @0}];
+            CGFloat seam = NSMaxX(sides.subviews[0].frame) + sides.dividerThickness / 2;
+            NSRect layout = [full.contentView convertRect:full.contentView.safeAreaRect toView:nil];
+            CurrentEvent = MouseEvent(full, NSEventTypeLeftMouseDragged, NSMakePoint(20, 20));
+            [TSPreviewSplitDivider notePressAt:[sides convertPoint:NSMakePoint(seam, 200) toView:nil] inWindow:full];
+            Check(NSMaxY(layout) < NSMaxY(full.contentView.frame) && [TSPreviewSplitDivider isDividerDrag:sidesNote],
+                  @"a press on a divider under the title bar's height drags it");
+            [TSPreviewSplitDivider notePressAt:NSMakePoint([sides convertPoint:NSMakePoint(seam, 0) toView:nil].x, NSMaxY(layout) + 5) inWindow:full];
+            Check(![TSPreviewSplitDivider isDividerDrag:sidesNote], @"a press on the title bar over the divider does not drag it");
+            [TSPreviewSplitDivider notePressAt:NSMakePoint([sides convertPoint:NSMakePoint(seam, 0) toView:nil].x, NSMaxY(layout)) inWindow:full];
+            Check([TSPreviewSplitDivider isDividerDrag:sidesNote], @"a press on the top line of the content over the divider drags it");
+            CurrentEvent = MouseEvent(p.window, NSEventTypeLeftMouseDragged, NSMakePoint(20, 20));
+        }
+        // A split view inside the part of another one: a press on the outer divider at the height of the
+        // inner one drags the outer split view.
+        {
+            NSView *upperPart = split.subviews[0];
+            NSSplitView *inner = [[NSSplitView alloc] initWithFrame:upperPart.bounds];
+            inner.vertical = YES;
+            NSView *left = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(upperPart.bounds) / 2, NSHeight(upperPart.bounds))];
+            NSView *right = [[NSView alloc] initWithFrame:NSMakeRect(NSWidth(upperPart.bounds) / 2, 0, NSWidth(upperPart.bounds) / 2, NSHeight(upperPart.bounds))];
+            [inner addSubview:left];
+            [inner addSubview:right];
+            [inner adjustSubviews];
+            [upperPart addSubview:inner];
+            CGFloat seam = NSMaxX(inner.subviews[0].frame) + inner.dividerThickness / 2;
+            [TSPreviewSplitDivider notePressAt:[split convertPoint:NSMakePoint(seam, NSMaxY(upperFrame) + split.dividerThickness / 2) toView:nil]
+                                      inWindow:p.window];
+            Check([TSPreviewSplitDivider isDividerDrag:note],
+                  @"a press on the divider where a divider of an inner split view ends drags the outer one");
+            [inner removeFromSuperview];
+        }
+        NSWindow *other = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 200, 200) styleMask:NSWindowStyleMaskTitled
+                                                        backing:NSBackingStoreBuffered defer:YES];
+        [TSPreviewSplitDivider notePressAt:onDivider inWindow:other];
+        Check(![TSPreviewSplitDivider isDividerDrag:note],
+              @"a press at the same place in another window does not make a drag of this divider");
+        [TSPreviewSplitDivider notePressAt:onDivider inWindow:p.window];
+        CurrentEvent = MouseEvent(p.window, NSEventTypeLeftMouseUp, NSMakePoint(20, 20));
+        Check(![TSPreviewSplitDivider isDividerDrag:note], @"a resize after the button is released is not a divider drag");
+        // A press in a window TeXShop does not find is on none of its dividers.
+        CurrentEvent = MouseEvent(p.window, NSEventTypeLeftMouseDragged, NSMakePoint(20, 20));
+        [TSPreviewSplitDivider notePressAt:onDivider inWindow:p.window];
+        [TSPreviewSplitDivider noteMouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:onDivider modifierFlags:0
+            timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1]];
+        Check(![TSPreviewSplitDivider isDividerDrag:note], @"a press in a window that is not found leaves no divider pressed");
+        [TSPreviewSplitDivider notePressAt:onDivider inWindow:p.window];
         method_setImplementation(current, originalCurrent);
     }
 
@@ -552,6 +634,7 @@ int main(void) { @autoreleasepool {
             NSPoint to = [s convertPoint:NSMakePoint(250, 300) toView:nil];
             [NSApp postEvent:MouseEvent(w, NSEventTypeLeftMouseDragged, to) atStart:NO];
             [NSApp postEvent:MouseEvent(w, NSEventTypeLeftMouseUp, to) atStart:NO];
+            [TSPreviewSplitDivider notePressAt:from inWindow:w];
             [s mouseDown:MouseEvent(w, NSEventTypeLeftMouseDown, from)];
             [w layoutIfNeeded];
             RunLoop();
