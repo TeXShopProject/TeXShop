@@ -155,6 +155,10 @@ static CGPathRef TSFullSplitTabPath(CGFloat width, CGFloat height, BOOL leading)
         [self addSubview:chevron];
         _chevron = chevron;
         self.layer.mask = [CAShapeLayer layer];
+        // To VoiceOver, one button; what it is made of says nothing.
+        self.accessibilityRole = NSAccessibilityButtonRole;
+        for (NSView *part in @[material, shade, chevron])
+            part.accessibilityElement = NO;
     }
     return self;
 }
@@ -559,8 +563,6 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
     if (window == nil || splitView.subviews.count != 2)
         return;
     NSView *side = leading ? splitView.subviews.firstObject : splitView.subviews.lastObject;
-    // What the side was before it folded away, should the drag open it.
-    double before = self.openSourceFraction;
     while (YES) {
         NSEvent *event = [window nextEventMatchingMask:NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp];
         if (event == nil)
@@ -591,13 +593,11 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
             break;
     }
     // As with a drag of the divider itself, the source's share is remembered once both sides are
-    // open; nothing is remembered when the side stays folded, which opens again as before.
+    // open; nothing is remembered when the side stays folded, which opens again as wide as before.
     double share = [self sourceShare];
     if (share > 0)
         [NSUserDefaults.standardUserDefaults setDouble:MIN(MAX(share, TSFullSplitMinimumFraction), 1 - TSFullSplitMinimumFraction)
                                                 forKey:FullSplitSourceFractionKey];
-    else
-        self.openSourceFraction = before;
 }
 
 #pragma mark Folding
