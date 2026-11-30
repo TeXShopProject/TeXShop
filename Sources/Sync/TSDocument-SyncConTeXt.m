@@ -274,6 +274,8 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
         
     if (! useFullSplitWindow)
         [myTextWindow makeKeyAndOrderFront:self];
+    else
+        [newDocument revealFullSplitSide: YES];
     return YES;
 
 }
@@ -542,6 +544,8 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
     
     if (! useFullSplitWindow)
             [self.pdfKitWindow makeKeyAndOrderFront:self];
+    else
+        [self revealFullSplitSide: NO];
     
     return YES;
     

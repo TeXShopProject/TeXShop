@@ -850,6 +850,14 @@ withDarkColors = NO;
                 [self.textView scrollRangeToVisible: theRange];
             }
             [self restoreFullSplitDivider];
+            NSInteger folded = [coder decodeIntegerForKey:@"TSFullSplitFoldedSide"];
+            if (folded == 1 || folded == 2) {
+                [self.fullSplitDivider fold: folded == 1];
+                // As wide as it was, even narrower than a tenth of a wide window.
+                double share = [coder decodeDoubleForKey:@"TSFullSplitOpenSourceShare"];
+                if (isfinite(share) && share > 0 && share < 1)
+                    self.fullSplitDivider.openSourceFraction = share;
+            }
             
             if (fullSplitWindow.tabbingMode == NSWindowTabbingModePreferred)
                 [fullSplitWindow mergeAllWindows: fullSplitWindow];
@@ -1008,6 +1016,10 @@ withDarkColors = NO;
         // [coder encodePoint: theSplitOrigin forKey: @"SplitWindowOrigin"];
         // [coder encodeRect: theVisibleSplitRect forKey:@"VisibleSplitPDFRect"];
         [coder encodeObject:stringForRange forKey:@"TextSelection"];
+        // A side folded away, and how wide the source was before.
+        NSInteger folded = [self.fullSplitDivider isFolded: YES] ? 1 : [self.fullSplitDivider isFolded: NO] ? 2 : 0;
+        [coder encodeInteger: folded forKey:@"TSFullSplitFoldedSide"];
+        [coder encodeDouble: self.fullSplitDivider.openSourceFraction forKey:@"TSFullSplitOpenSourceShare"];
  
     }
     
@@ -5346,6 +5358,7 @@ if ( ! skipTextWindow) {
     nameRange.length=titleString.length;        //select the label text
     [textView setSelectedRange: nameRange];     //sets the range
     [textView scrollRangeToVisible: nameRange]; // makes it visible
+    [self revealFullSplitSide: YES];
 }
 
 - (void) setupLabels1
@@ -5517,6 +5530,7 @@ if ( ! skipTextWindow) {
             gotoRange.length = (end - start);
             [textView setSelectedRange: gotoRange];
             [textView scrollRangeToVisible: gotoRange];
+            [self revealFullSplitSide: YES];
         }
     }
 }
@@ -6723,6 +6737,7 @@ if (! useFullSplitWindow) {
 				whichError = 0;
             if (!_externalEditor && fileIsTex && doError) {
                 [fullSplitWindow makeKeyAndOrderFront: self];
+                [self revealFullSplitSide: YES];
                     if (myErrorText == nil)
                         [self toLine: myErrorLine];
                     else 
@@ -12216,6 +12231,8 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     BOOL keepWidth = [sides isKindOfClass: [NSSplitView class]] && sides.isVertical && sides.subviews.count == 2
         && ! [sides isSubviewCollapsed: leftView] && ! [sides isSubviewCollapsed: rightView];
     CGFloat sourceWidth = NSWidth(splitView.superview.frame);
+    // A side folded away stays folded on its new side.
+    BOOL sourceFolded = [self.fullSplitDivider isFolded: YES], previewFolded = [self.fullSplitDivider isFolded: NO];
     NSResponder *focus = fullSplitWindow.firstResponder;
     if ([focus isKindOfClass: [NSText class]] && [(NSText *)focus isFieldEditor])
         focus = (NSResponder *)[(NSText *)focus delegate];
@@ -12232,6 +12249,8 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     [self.sourceStatusBar placeBelowView: splitView];
     [previewSide addSubview: preview];
     [preview setFrame: [previewSide bounds]];
+    if (sourceFolded || previewFolded)
+        [self.fullSplitDivider fold: sourceFolded];
     [self keepSidesInFullSplitToolbar];
     [self.pdfKitWindow placeSplitViewForToolbar];
     [self annotationBarFollowWindowChange];
@@ -12245,9 +12264,54 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     NSSplitView *sides = (NSSplitView *)leftView.superview;
     if (! [sides isKindOfClass: [NSSplitView class]])
         return;
-    if (self.fullSplitDivider == nil)
+    if (self.fullSplitDivider == nil) {
         self.fullSplitDivider = [[TSFullSplitDivider alloc] initWithSplitView: sides sourceView: splitView];
+        __weak TSDocument *weakSelf = self;
+        self.fullSplitDivider.focusSide = ^(BOOL source) { [weakSelf focusFullSplitSide: source]; };
+        // A side folded away comes back folded on the next launch.
+        self.fullSplitDivider.foldChanged = ^{ [weakSelf invalidateRestorableState]; };
+    }
     [self.fullSplitDivider restore];
+}
+
+// The keyboard goes to the side of the source (YES) or of the Preview (NO) of the single window,
+// when the side that had it folds away.
+- (void) focusFullSplitSide: (BOOL)source
+{
+    if (! useFullSplitWindow || fullSplitWindow == nil)
+        return;
+    [fullSplitWindow makeFirstResponder: source ? (NSResponder *)textView : (NSResponder *)self.myPDFKitView];
+}
+
+- (void) revealFullSplitSide: (BOOL)source
+{
+    if (useFullSplitWindow)
+        [self.fullSplitDivider reveal: source];
+}
+
+// The single window: opens the side that holds a view, when it is folded away.
+- (void) revealFullSplitSideOfView: (NSView *)view
+{
+    if (! useFullSplitWindow || ! [view isKindOfClass: [NSView class]])
+        return;
+    NSView *preview = self.pdfKitWindow.pdfKitSplitView;
+    if ([view isDescendantOf: splitView])
+        [self revealFullSplitSide: YES];
+    else if (preview != nil && [view isDescendantOf: preview])
+        [self revealFullSplitSide: NO];
+}
+
+// The single window: the keyboard never goes into a side folded away; it goes to the other side.
+- (NSResponder *) fullSplitResponderFor: (NSResponder *)responder
+{
+    if (! useFullSplitWindow || ! [responder isKindOfClass: [NSView class]])
+        return responder;
+    NSView *view = (NSView *)responder, *preview = self.pdfKitWindow.pdfKitSplitView;
+    if ([self.fullSplitDivider isFolded: YES] && [view isDescendantOf: splitView])
+        return (NSResponder *)self.myPDFKitView ?: responder;
+    if ([self.fullSplitDivider isFolded: NO] && preview != nil && [view isDescendantOf: preview])
+        return textView ?: responder;
+    return responder;
 }
 
 - (void) doSeparateWindows: (id)sender;
@@ -12281,7 +12345,14 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 
 - (void) doAssociatedWindow
 {
-    if ([fullSplitWindow firstResponder] == textView)
+    // A side folded away opens again first, wherever the keyboard is.
+    BOOL toPreview = [fullSplitWindow firstResponder] == textView;
+    if ([self.fullSplitDivider isFolded: NO])
+        toPreview = YES;
+    else if ([self.fullSplitDivider isFolded: YES])
+        toPreview = NO;
+    [self revealFullSplitSide: ! toPreview];
+    if (toPreview)
         [fullSplitWindow makeFirstResponder: self.myPDFKitView];
     else
         [fullSplitWindow makeFirstResponder: textView];

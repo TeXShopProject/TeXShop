@@ -366,6 +366,8 @@
         
         if (! useFullSplitWindow)
             [myTextWindow makeKeyAndOrderFront:self];
+        else
+            [newDocument revealFullSplitSide: YES];
         
         return YES;
         
@@ -931,6 +933,8 @@
     
     if (! useFullSplitWindow)
         [self.pdfKitWindow makeKeyAndOrderFront:self];
+    else
+        [self revealFullSplitSide: NO];
     
     return YES;
     
