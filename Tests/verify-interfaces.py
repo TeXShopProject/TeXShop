@@ -45,6 +45,19 @@ PANEL_WINDOWS=('annotationChoices','stringWindow')
 # and its PDF view, and its own outlet to the document, are gone in every language.
 FULLSCREEN=('fullscreenWindow','fullscreenPDFView')
 FULLSCREEN_WINDOWS=('fullscreenWindow',)
+# The arrows of the Scale view of the image window (the PDFView window of JPEG, TIFF and PNG files)
+# had no action in 5.58: they did nothing. In 6.00 they send doStepper: to the view whose field they
+# sit next to, in every language.
+def image_scale_arrows(r):
+    """The doStepper: action of the arrows of the image window's Scale view, and the target of its field."""
+    ids={e.get('id'):e for e in r.iter() if e.get('id')}
+    for o in r.iter('outlet'):
+        if o.get('property')=='magnificationOutlet' and o.get('destination') in ids:
+            box=ids[o.get('destination')]
+            arrows=[a for st in box.iter('stepper') for a in st.iter('action')]
+            field=[a.get('target') for tf in box.iter('textField') for a in tf.iter('action') if a.get('selector')=='changeScale:']
+            return arrows, field
+    return [], []
 def inside_panels(r):
     """The connection elements inside the two panel windows and the old full screen window of a nib
     (none once they are gone)."""
@@ -62,6 +75,7 @@ for kind in ('TSDocument',):
         def connections(r):
             result=[]
             panel_connections=inside_panels(r) if kind=='TSDocument' else set()
+            if kind=='TSDocument': panel_connections|={id(a) for a in image_scale_arrows(r)[0]}
             for e in r.findall('.//connections/*'):
                 attrs=dict(e.attrib)
                 if kind=='TSDocument' and (id(e) in panel_connections or attrs.get('property') in PANELS+FULLSCREEN): continue
@@ -82,6 +96,8 @@ for kind in ('TSDocument',):
             assert not set(added)&set(expected),(path,'added connection was already in 5.58')
             expected=sorted(expected+added)
             assert expected==connections(current),path
+            arrows,field=image_scale_arrows(current)
+            assert [a.get('selector') for a in arrows]==['doStepper:'] and field and arrows[0].get('target')==field[0],(path,'image window Scale arrows')
             assert not [e for e in current.iter('outlet') if e.get('property') in STATISTICS],path
             assert not [e for e in current.iter('outlet') if e.get('property') in PANELS],path
             assert not [e for e in current.iter('outlet') if e.get('property') in INDEX_COLOR],path

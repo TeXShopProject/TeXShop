@@ -57,13 +57,13 @@ tiLabelNextPage				= "Seguinte";
 tiPaletteLabelNextPage			= "Página seguinte";
 tiToolTipNextPage			= "Mostrar a página seguinte";
 
-tiLabelGotoPage				= "Ir para pág.";
-tiPaletteLabelGotoPage			= "Ir para pág.";
+tiLabelGotoPage				= "Ir para a página";
+tiPaletteLabelGotoPage			= "Ir para a página";
 tiToolTipGotoPage			= "Ir para a página";
 
 tiLabelMagnification			= "Ampliação";
 tiPaletteLabelMagnification		= "Ampliação";
-tiToolTipMagnification			= "Escolher ampliação da página";
+tiToolTipMagnification			= "Definir ampliação da página";
 
 tiLabelTemplates			= "Modelos";
 tiPaletteLabelTemplates			= "Modelos";
@@ -196,13 +196,13 @@ tiLabelTagsSplit				= "Etiquetas";
 tiPaletteLabelTagsSplit         = "Etiquetas";
 tiToolTipTagsSplit              = "Escolher uma etiqueta para ir até ela";
 
-tiLabelGotoPageSplit			= "Ir para pág.";
-tiPaletteLabelGotoPageSplit     = "Ir para pág.";
+tiLabelGotoPageSplit			= "Ir para a página";
+tiPaletteLabelGotoPageSplit     = "Ir para a página";
 tiToolTipGotoPageSplit          = "Ir para a página";
 
 tiLabelMagnificationSplit		= "Ampliação";
 tiPaletteLabelMagnificationSplit   = "Ampliação";
-tiToolTipMagnificationSplit     = "Escolher ampliação da página";
+tiToolTipMagnificationSplit     = "Definir ampliação da página";
 
 tiLabelAutoCompleteSplit		= "Associações de teclas";
 tiPaletteLabelAutoCompleteSplit   = "Associações de teclas";

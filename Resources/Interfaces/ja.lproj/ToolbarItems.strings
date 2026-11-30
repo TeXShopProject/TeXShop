@@ -51,11 +51,11 @@ tiToolTipMetaFont			= "MetaFontを起動します";
 
 tiLabelPreviousPage			= "前のページ";
 tiPaletteLabelPreviousPage		= "前のページ";
-tiToolTipPreviousPage			= "前のページへ移動します";
+tiToolTipPreviousPage			= "前のページを表示します";
 
 tiLabelNextPage				= "次のページ";
 tiPaletteLabelNextPage			= "次のページ";
-tiToolTipNextPage			= "次のページへ移動します";
+tiToolTipNextPage			= "次のページを表示します";
 
 tiLabelGotoPage				= "ページへ移動";
 tiPaletteLabelGotoPage			= "ページへ移動";
@@ -75,11 +75,11 @@ tiToolTipTags				= "タグの位置に移動します";
 
 tiLabelPreviousPageButton		= "前のページ";
 tiPaletteLabelPreviousPageButton	= "前のページ";
-tiToolTipPreviousPageButton		= "前のページへ移動します";
+tiToolTipPreviousPageButton		= "前のページを表示します";
 
 tiLabelNextPageButton			= "次のページ";
 tiPaletteLabelNextPageButton		= "次のページ";
-tiToolTipNextPageButton			= "次のページに移動します";
+tiToolTipNextPageButton			= "次のページを表示します";
 
 tiLabelTypesetEE			= "タイプセット";
 tiPaletteLabelTypesetEE			= "タイプセット";
