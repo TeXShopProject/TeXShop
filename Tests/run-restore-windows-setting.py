@@ -216,6 +216,10 @@ def main():
         problems.append('the launch or the application still reads ApplePersistence itself')
     if DOCUMENT.count(DOCUMENT_WINDOWS) != 1:
         problems.append('windowControllerDidLoadNib: does not make all three windows of a document follow RestoreWindows')
+    if APP.count('    for (NSWindow *window in self.windows)\n        TSApplyRestoreWindows(window);\n    [super terminate:sender];\n') != 1:
+        problems.append('-terminate: does not make every window follow RestoreWindows before AppKit keeps them')
+    if DELEGATE.count(RESET + '        [SUD synchronize];\n') != 1:
+        problems.append('the reset does not save RestoreWindows at once')
     if DELEGATE.count('    TSApplyRestoreWindowsToAllWindows();\n') != 1:
         problems.append('the launch does not make the other windows follow RestoreWindows')
     factory = plistlib.loads(FACTORY.read_bytes())

@@ -39,11 +39,6 @@ void TSApplyRestoreWindowsToAllWindows(void)
             if ([note.object isKindOfClass:NSWindow.class])
                 TSApplyRestoreWindows(note.object);
         }];
-    // A window shown without becoming key or main (a console ordered behind) is caught before TeXShop quits.
-    [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationWillTerminateNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
-        for (NSWindow *window in NSApp.windows)
-            TSApplyRestoreWindows(window);
-    }];
 }
 
 @implementation TSApplication
@@ -104,6 +99,10 @@ void TSApplyRestoreWindowsToAllWindows(void)
  
  */
 
+    // A window shown without becoming key or main (a console ordered behind) is caught here: AppKit keeps the
+    // windows early in -terminate:, before the delegate is asked and before NSApplicationWillTerminateNotification.
+    for (NSWindow *window in self.windows)
+        TSApplyRestoreWindows(window);
     [super terminate:sender];
 }
 

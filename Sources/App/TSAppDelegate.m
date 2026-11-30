@@ -393,6 +393,7 @@ static void TSInstallAdvancedFindFieldStyle(void)
 		[[TSPreferences sharedInstance] registerFactoryDefaults];
         // ApplePersistence written for every application, as for earlier users.
         TSPreferencesMoveApplePersistence(SUD, @{});
+        [SUD synchronize];
 	} else {
 		// after the decision above, and only for those whose settings were kept
 		TSPreferencesMigrateEarlierUser(SUD, savedSettings);

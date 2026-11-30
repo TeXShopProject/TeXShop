@@ -16,7 +16,7 @@ FOUNDATION_EXPORT BOOL TSRestoresWindows(void);
 FOUNDATION_EXPORT void TSApplyRestoreWindows(NSWindow *window);
 
 /// When RestoreWindows is NO, applies TSApplyRestoreWindows to every window there is, to every window that becomes
-/// key or main later, and to every window when TeXShop quits. Called once, when TeXShop has finished launching.
+/// key or main later. Called once, when TeXShop has finished launching; -terminate: applies it to every window again.
 FOUNDATION_EXPORT void TSApplyRestoreWindowsToAllWindows(void);
 
 @interface TSApplication : NSApplication
