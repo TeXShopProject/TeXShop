@@ -6,67 +6,6 @@ static void *TSPreviewScrollerKeeperKey = &TSPreviewScrollerKeeperKey;
 static void *TSPreviewScrollerContext = &TSPreviewScrollerContext;
 static void *TSPreviewInsetsContext = &TSPreviewInsetsContext;
 static void *TSPreviewWindowLayoutContext = &TSPreviewWindowLayoutContext;
-static void *TSPreviewClipConstrainKey = &TSPreviewClipConstrainKey;
-
-// NSClipView copies the scroll view's top inset and divides it by the magnification,
-// then stops a scroll there. PDFKit applies that same top inset in the clip's bounds,
-// so at a magnification other than 1 the top of the document is short of the stop by
-// the rest of the inset. The scroll is allowed to reach it. Other clip views are left
-// as they are.
-static Class TSConstrainClasses[8];
-static IMP TSConstrainIMPs[8];
-static int TSConstrainCount;
-
-static IMP TSConstrainOriginal(id view) {
-    for (Class cls = object_getClass(view); cls; cls = class_getSuperclass(cls))
-        for (int i = 0; i < TSConstrainCount; i++)
-            if (TSConstrainClasses[i] == cls)
-                return TSConstrainIMPs[i];
-    return NULL;
-}
-
-static NSRect TSPreviewConstrainBounds(NSClipView *self, SEL _cmd, NSRect proposed) {
-    IMP original = TSConstrainOriginal(self);
-    NSRect rect = original ? ((NSRect (*)(id, SEL, NSRect))original)(self, _cmd, proposed) : proposed;
-    if (!objc_getAssociatedObject(self, &TSPreviewClipConstrainKey))
-        return rect;
-    NSScrollView *scroll = self.enclosingScrollView;
-    CGFloat magnification = scroll.magnification;
-    // Below unit scale the inset is in screen points and AppKit's stop is the one
-    // Fit to Window uses. Extending it leaves the first page short of the toolbar.
-    if (!isfinite(magnification) || magnification <= 1)
-        return rect;
-    CGFloat inset = scroll.contentInsets.top;
-    if (inset <= 0.5)
-        return rect;
-    if (self.isFlipped) {
-        CGFloat limit = NSMinY(self.documentRect) - inset;
-        if (proposed.origin.y < rect.origin.y)
-            rect.origin.y = fmax(proposed.origin.y, limit);
-    } else {
-        CGFloat limit = NSMaxY(self.documentRect) - NSHeight(proposed) + inset;
-        if (proposed.origin.y > rect.origin.y)
-            rect.origin.y = fmin(proposed.origin.y, limit);
-    }
-    return rect;
-}
-
-static void TSInstallPreviewClipConstrain(NSClipView *clip) {
-    if (!clip)
-        return;
-    objc_setAssociatedObject(clip, &TSPreviewClipConstrainKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    Class cls = object_getClass(clip);
-    SEL sel = @selector(constrainBoundsRect:);
-    Method method = class_getInstanceMethod(cls, sel);
-    if (!method || method_getImplementation(method) == (IMP)TSPreviewConstrainBounds)
-        return;
-    if (TSConstrainCount == sizeof TSConstrainClasses / sizeof TSConstrainClasses[0])
-        return;
-    TSConstrainClasses[TSConstrainCount] = cls;
-    TSConstrainIMPs[TSConstrainCount] = method_getImplementation(method);
-    TSConstrainCount++;
-    class_replaceMethod(cls, sel, (IMP)TSPreviewConstrainBounds, method_getTypeEncoding(method));
-}
 
 // The text shown at a place in the visible area, as a point on a page.
 typedef struct {
@@ -256,18 +195,6 @@ static void *TSPreviewToolbarShieldKey = &TSPreviewToolbarShieldKey;
 @end
 
 static void *TSPreviewBandGroundKey = &TSPreviewBandGroundKey;
-// Set on AppKit's blur under the band while TSPreviewBandGround hides it.
-static void *TSPreviewHiddenPocketKey = &TSPreviewHiddenPocketKey;
-
-// AppKit's blur under the band in a scroll view (NSScrollPocket).
-static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
-{
-    NSMutableArray<NSView *> *pockets = [NSMutableArray array];
-    for (NSView *subview in scroll.subviews)
-        if ([NSStringFromClass(subview.class) isEqualToString:@"NSScrollPocket"])
-            [pockets addObject:subview];
-    return pockets;
-}
 
 @interface TSPreviewScrollerKeeper ()
 @property (weak) PDFView *view;
@@ -368,7 +295,6 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
     if (!clip)
         return;
     clip.postsBoundsChangedNotifications = YES;
-    TSInstallPreviewClipConstrain(clip);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(clipBoundsChanged:)
                                                name:NSViewBoundsDidChangeNotification object:clip];
 }
@@ -509,14 +435,15 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
     });
 }
 
-// AppKit gives the clip view the scroll view's insets divided by the magnification once more.
-// A scroll with two fingers on a trackpad is placed by AppKit's concurrent scrolling, which
-// stops at the clip view's own top inset and does not ask constrainBoundsRect:. Above unit
-// scale it pulled the top of the document back to the middle of the toolbar band, and the
-// glass showed the light gutter above the first page again (#80). The clip view gets the
-// scroll view's top inset, the stop that TSPreviewConstrainBounds allows. At unit scale and
-// below AppKit's stop is the right one, and AppKit sets the insets again. Switching its
-// adjustment back on does not recompute them, so they are first given AppKit's values.
+// AppKit gives the clip view the scroll view's insets divided by the magnification once more,
+// and stops a scroll there: a scroll with two fingers on a trackpad, placed by AppKit's
+// concurrent scrolling, as well as constrainBoundsRect:. PDFKit applies the scroll view's top
+// inset in the clip's bounds, so above unit scale the top of the document stopped short of the
+// band, in the middle of it, and the glass showed the light gutter above the first page (#80).
+// The clip view gets the scroll view's top inset, and both stop with the top of the document
+// at the band. At unit scale and below AppKit's stop is the right one, and AppKit sets the
+// insets again. Switching its adjustment back on does not recompute them, so they are first
+// given AppKit's values.
 static void TSPreviewMatchClipTopInset(NSScrollView *scroll, BOOL underToolbar)
 {
     NSClipView *clip = scroll.contentView;
@@ -678,24 +605,10 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         wanted = band >= 1 && [scroll.window isKindOfClass:NSClassFromString(@"TSFullSplitWindow")];
     // In full screen the toolbar is in a window of its own, taller than the part of it on the
     // screen by the place kept for the menu bar. AppKit gives the Preview's blur the height of
-    // that window, so it hung 16 points below the band of the toolbar, while the source's blur
-    // ends with the band (measured on macOS 27.2). A blur longer than the band is hidden then,
-    // and the band is painted in the window's color, as the band over the source looks.
-    BOOL pocketTooLong = NO;
-    for (NSView *pocket in TSScrollPockets(scroll)) {
-        BOOL tooLong = wanted && NSHeight(pocket.frame) > band + 0.5;
-        BOOL hiddenHere = objc_getAssociatedObject(pocket, TSPreviewHiddenPocketKey) != nil;
-        if (tooLong) {
-            pocketTooLong = YES;
-            if (!pocket.hidden) {
-                pocket.hidden = YES;
-                objc_setAssociatedObject(pocket, TSPreviewHiddenPocketKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            }
-        } else if (hiddenHere) {
-            objc_setAssociatedObject(pocket, TSPreviewHiddenPocketKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            pocket.hidden = NO;
-        }
-    }
+    // that window, so it hangs 16 points below the band of the toolbar, while the source's blur
+    // ends with the band (measured on macOS 27.2). The band is then painted in the window's
+    // color over AppKit's blur, as the band over the source looks.
+    BOOL fullScreen = wanted && (scroll.window.styleMask & NSWindowStyleMaskFullScreen);
     if (!wanted) {
         ground.hidden = YES;
         return;
@@ -708,13 +621,18 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         objc_setAssociatedObject(scroll, TSPreviewBandGroundKey, ground, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     // Right above the pages, so AppKit's blur, the scroll bars and the band painted above the
-    // first page stay above it.
+    // first page stay above it. In full screen it lies over AppKit's blur and everything else.
     NSClipView *clip = scroll.contentView;
     NSArray<NSView *> *subviews = scroll.subviews;
-    NSUInteger clipIndex = [subviews indexOfObjectIdenticalTo:clip];
-    if (clipIndex == NSNotFound || clipIndex + 1 >= subviews.count || subviews[clipIndex + 1] != ground)
-        [scroll addSubview:ground positioned:NSWindowAbove relativeTo:clipIndex == NSNotFound ? nil : clip];
-    ground.material = pocketTooLong ? NSVisualEffectMaterialWindowBackground : NSVisualEffectMaterialTitlebar;
+    if (fullScreen) {
+        if (subviews.lastObject != ground)
+            [scroll addSubview:ground positioned:NSWindowAbove relativeTo:nil];
+    } else {
+        NSUInteger clipIndex = [subviews indexOfObjectIdenticalTo:clip];
+        if (clipIndex == NSNotFound || clipIndex + 1 >= subviews.count || subviews[clipIndex + 1] != ground)
+            [scroll addSubview:ground positioned:NSWindowAbove relativeTo:clipIndex == NSNotFound ? nil : clip];
+    }
+    ground.material = fullScreen ? NSVisualEffectMaterialWindowBackground : NSVisualEffectMaterialTitlebar;
     NSRect bounds = scroll.bounds;
     ground.frame = scroll.isFlipped ? NSMakeRect(NSMinX(bounds), NSMinY(bounds), NSWidth(bounds), band)
                                     : NSMakeRect(NSMinX(bounds), NSMaxY(bounds) - band, NSWidth(bounds), band);

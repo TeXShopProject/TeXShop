@@ -119,18 +119,8 @@ static inline NSArray *TSPreviewInversionFilters(void) {
     return filters;
 }
 
-// NSScrollPocket and the backdrop behind it fill the band under the title bar.
-// On macOS 26 and later, where the preview runs under the toolbar, AppKit copies
-// the scroll view's appearance onto that title bar. The pocket has to keep the
-// window's appearance, or a light preview turns the window frame light too.
-// The class name is how the pocket is told from the gutter beside it. A pocket
-// is never given the preview's appearance.
-static inline BOOL TSPreviewSubviewIsToolbarPocket(NSView *view) {
-    return [NSStringFromClass(view.class) containsString:@"Pocket"];
-}
-
 // The choice made for a scroll view. Selectors are the same in every file that includes
-// this header, so the hook below finds the state another file stored.
+// this header, so a view put over the pages in another file finds the state stored here.
 #define TSPreviewInversionStateKey sel_getUid("tsPreviewInversionState")
 // Set on the preview window while it is in full screen. The window's own appearance
 // is dark then, like Preview.app, even when the system is light.
@@ -167,110 +157,60 @@ static inline CGImageRef TSPreviewCreateInvertedImage(CGImageRef image) CF_RETUR
     return inverted;
 }
 
-// Inside a page view PDFKit keeps, besides the tiles of the page, layers that are not
-// drawn through -drawPage:toContext:. The white paper behind the tiles and the small
-// picture of the page shown until the tiles are drawn take the filters of a dark preview, so a page does not flash white while it is drawn
-// (they hold no fine detail, so their size does not matter). A selection is drawn by
-// layers multiplied over the page, which would darken a dark page further and leave the
-// selection hard to see; for a dark preview the layer of each selection effect (a few
-// levels down: the selection and the highlights of found text) has its colors inverted and
-// is screened over the page instead, which shows it as it was shown on a light page that was
-// then inverted. The compositing PDFKit set is kept and given back to a light preview.
-#define TSPreviewSelectionCompositingKey sel_getUid("tsPreviewSelectionCompositing")
-#define TSPreviewEffectFiltersKey sel_getUid("tsPreviewEffectFilters")
-static void TSPreparePreviewSelectionLayers(CALayer *layer, NSArray *filters, int depth) {
-    BOOL invert = filters.count > 0;
-    for (CALayer *sublayer in layer.sublayers) {
-        NSString *name = NSStringFromClass(sublayer.class);
-        if ([name containsString:@"Tile"]) continue;
-        if (![name containsString:@"SelectionEffect"]) {
-            if (depth < 4) TSPreparePreviewSelectionLayers(sublayer, filters, depth + 1);
-            continue;
-        }
-        // The effect layer with filters is drawn as a group of its own, so whatever PDFKit sets
-        // on the layers inside (it multiplies them, and sets that again when the page is zoomed)
-        // gives the selection's own colors there. Those are inverted and screened over the page.
-        id kept = objc_getAssociatedObject(sublayer, TSPreviewSelectionCompositingKey);
-        BOOL added = objc_getAssociatedObject(sublayer, TSPreviewEffectFiltersKey) != nil;
-        if (invert) {
-            if (!kept) objc_setAssociatedObject(sublayer, TSPreviewSelectionCompositingKey,
-                sublayer.compositingFilter ?: NSNull.null, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            if (!sublayer.filters.count) {
-                sublayer.filters = filters;
-                objc_setAssociatedObject(sublayer, TSPreviewEffectFiltersKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            }
-            if (![sublayer.compositingFilter isEqual:@"screenBlendMode"]) sublayer.compositingFilter = @"screenBlendMode";
-        } else {
-            // Only the filters this function put on are taken off; a layer's own filters stay.
-            if (added) {
-                sublayer.filters = nil;
-                objc_setAssociatedObject(sublayer, TSPreviewEffectFiltersKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            }
-            if (kept) {
-                sublayer.compositingFilter = kept == NSNull.null ? nil : kept;
-                objc_setAssociatedObject(sublayer, TSPreviewSelectionCompositingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            }
-        }
-    }
-}
-static inline void TSPreparePreviewPageLayers(NSView *pageView, NSArray *filters) {
-    CALayer *pageLayer = pageView.layer;
-    if (!pageLayer) return;
-    BOOL invert = filters.count > 0;
-    if (invert && !pageView.layerUsesCoreImageFilters) pageView.layerUsesCoreImageFilters = YES;
-    for (CALayer *layer in pageLayer.sublayers) {
-        // The paper and the picture have a color or contents and no sublayers. The layer
-        // that holds the tiles has neither, also while it is still empty, and never takes
-        // the filters: its tiles are inverted already.
-        BOOL tiles = NO;
-        for (CALayer *sublayer in layer.sublayers)
-            if ([NSStringFromClass(sublayer.class) containsString:@"Tile"]) tiles = YES;
-        BOOL paper = !tiles && layer.sublayers.count == 0 && (layer.backgroundColor || layer.contents);
-        // Only filters this function put on are taken off again; a layer it never touched keeps its own.
-        BOOL marked = objc_getAssociatedObject(layer, TSPreviewSelectionCompositingKey) != nil;
-        if (invert && paper && !layer.filters.count) {
-            layer.filters = filters;
-            objc_setAssociatedObject(layer, TSPreviewSelectionCompositingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        } else if (marked && !(invert && paper)) {
-            layer.filters = nil;
-            objc_setAssociatedObject(layer, TSPreviewSelectionCompositingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
-    }
-    TSPreparePreviewSelectionLayers(pageLayer, filters, 0);
-}
-
-// The pages, and the views TeXShop places over them (link popups, the magnifying glass,
-// selections), are drawn light. Their appearance is set view by view, because Aqua on
-// the document view is copied onto an overlay scroller. A page view carries no filter:
-// its page is inverted as it is drawn, and only the layers above are prepared. A view
-// over the pages carries the filters of a dark preview.
-static inline void TSLightenPreviewPageView(NSView *child, NSArray *filters) {
+// The views TeXShop puts over the pages of a preview (link popups, the magnifying glass, the
+// rubber band) are drawn light and carry the filters of a dark preview, as the pages are
+// inverted as they are drawn. They are kept on the PDF view, so a change of the choice reaches
+// them too.
+#define TSPreviewOverlaysKey sel_getUid("tsPreviewOverlays")
+static inline void TSLightenPreviewOverlay(NSView *overlay, BOOL invert) {
     NSAppearance *light = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
-    if (child.appearance != light) child.appearance = light;
-    BOOL page = [NSStringFromClass(child.class) containsString:@"Page"];
-    NSArray *wanted = page ? @[] : filters;
-    if (child.contentFilters.count != wanted.count) child.contentFilters = wanted;
-    if (page) TSPreparePreviewPageLayers(child, filters);
+    if (overlay.appearance != light) overlay.appearance = light;
+    NSArray *wanted = invert ? TSPreviewInversionFilters() : @[];
+    if (overlay.contentFilters.count != wanted.count) overlay.contentFilters = wanted;
 }
-static inline void TSLightenPreviewPages(NSView *documentView, NSArray *filters) {
-    for (NSView *child in documentView.subviews) TSLightenPreviewPageView(child, filters);
+static inline void TSLightenPreviewOverlays(PDFView *pdfView, BOOL invert) {
+    NSHashTable *overlays = objc_getAssociatedObject(pdfView, TSPreviewOverlaysKey);
+    for (NSView *overlay in overlays.allObjects)
+        if (overlay.superview == pdfView.documentView) TSLightenPreviewOverlay(overlay, invert);
 }
 
-static void TSInstallPreviewPageHook(NSView *documentView);
+// The page overlays of a preview (TSPreviewPageOverlay.m): over a dark preview they cover a
+// page PDFKit has just added until its tiles are drawn, and show the selection.
+@protocol TSPreviewPageOverlays <PDFPageOverlayViewProvider>
+- (instancetype)initWithView:(PDFView *)view;
+- (void)tsPageDrawn:(PDFPage *)page;
+- (void)tsShowSelections;
+- (void)tsSetInverted:(BOOL)inverted;
+@end
+#define TSPreviewPageOverlaysKey sel_getUid("tsPreviewPageOverlays")
+static inline id<TSPreviewPageOverlays> TSPreviewPageOverlaysOf(PDFView *view) {
+    return objc_getAssociatedObject(view, TSPreviewPageOverlaysKey);
+}
+// Told by -drawPage:toContext: of a dark preview, on PDFKit's drawing threads.
+static inline void TSPreviewPageDrawn(PDFView *view, PDFPage *page) {
+    __weak PDFView *weakView = view;
+    __weak PDFPage *weakPage = page;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        PDFView *strongView = weakView;
+        PDFPage *strongPage = weakPage;
+        if (strongView && strongPage) [TSPreviewPageOverlaysOf(strongView) tsPageDrawn:strongPage];
+    });
+}
+static inline void TSPreviewShowSelections(PDFView *view) {
+    [TSPreviewPageOverlaysOf(view) tsShowSelections];
+}
 
-// The selection effect layers are made with the page view and prepared when it is added.
-// As a safeguard, should PDFKit make one later, a PDF view of a preview prepares its page
-// views again when its selection changes, at once and once more after PDFKit has updated
-// its layers. The document preview and the Experiment preview (MyPDFKitView, ScrapPDFKitView)
-// observe their own selection with -tsPreviewSelectionChanged:, which calls this.
+// When the selection of a preview changes, the page overlays of a dark preview draw it again,
+// at once and once more after PDFKit has updated its own drawing. The document preview and the
+// Experiment preview (MyPDFKitView, ScrapPDFKitView) observe their own selection with
+// -tsPreviewSelectionChanged:, which calls this.
 static inline void TSPreviewSelectionChanged(PDFView *pdfView) {
     __weak PDFView *weakView = pdfView;
     void (^prepare)(void) = ^{
         PDFView *view = weakView;
         if (!view) return;
-        NSArray *filters = TSPreviewPagesInverted(view) ? TSPreviewInversionFilters() : @[];
-        for (NSView *child in view.documentView.subviews)
-            if ([NSStringFromClass(child.class) containsString:@"Page"]) TSPreparePreviewPageLayers(child, filters);
+        // The page overlays of a dark preview show the selection (TSPreviewShowSelections).
+        TSPreviewShowSelections(view);
     };
     prepare();
     dispatch_async(dispatch_get_main_queue(), prepare);
@@ -300,55 +240,102 @@ static inline void TSPreviewMatchScrollerKnob(NSScrollView *scrollView, BOOL inv
     scrollView.horizontalScroller.knobStyle = style;
 }
 
+// A color of a light page as it shows on a dark one: the same filters as the pages, in the
+// same color space. A color with alpha is taken over white paper. The results are kept.
+static inline NSColor *TSPreviewInvertedColor(NSColor *color) {
+    static NSMutableDictionary<NSString *, NSColor *> *known;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ known = [NSMutableDictionary dictionary]; });
+    __block NSColor *light = nil;
+    [[NSAppearance appearanceNamed:NSAppearanceNameAqua] performAsCurrentDrawingAppearance:^{
+        light = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    }];
+    if (!light) return color;
+    CGFloat alpha = light.alphaComponent;
+    unsigned char pixel[4] = {
+        (unsigned char)lround(255 * fmin(1, fmax(0, light.redComponent * alpha + 1 - alpha))),
+        (unsigned char)lround(255 * fmin(1, fmax(0, light.greenComponent * alpha + 1 - alpha))),
+        (unsigned char)lround(255 * fmin(1, fmax(0, light.blueComponent * alpha + 1 - alpha))), 255};
+    NSString *name = [NSString stringWithFormat:@"%d %d %d", pixel[0], pixel[1], pixel[2]];
+    @synchronized (known) {
+        NSColor *found = known[name];
+        if (found) return found;
+    }
+    CGColorSpaceRef sRGB = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef in = CGBitmapContextCreate(pixel, 1, 1, 8, 4, sRGB, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGImageRef image = in ? CGBitmapContextCreateImage(in) : NULL;
+    CGImageRef inverted = TSPreviewCreateInvertedImage(image);
+    unsigned char out[4] = {0, 0, 0, 255};
+    CGContextRef read = CGBitmapContextCreate(out, 1, 1, 8, 4, sRGB, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    if (read && inverted) CGContextDrawImage(read, CGRectMake(0, 0, 1, 1), inverted);
+    NSColor *result = [NSColor colorWithSRGBRed:out[0] / 255.0 green:out[1] / 255.0 blue:out[2] / 255.0 alpha:1];
+    if (read) CGContextRelease(read);
+    if (inverted) CGImageRelease(inverted);
+    if (image) CGImageRelease(image);
+    if (in) CGContextRelease(in);
+    CGColorSpaceRelease(sRGB);
+    @synchronized (known) { known[name] = result; }
+    return result;
+}
+
+// The gutter around the pages of a preview whose look is not the window's, as a dark preview in
+// a light window or a light one in a dark window, takes the gutter color of the preview's look
+// (TSPreviewGutter in TSPreviewPageOverlay.m): PDFKit's color for it in the light appearance,
+// inverted for a dark preview. It lies in the clip view under the document view; one color does
+// not blur when PDFKit magnifies the clip view. The scroll view keeps PDFKit's background color,
+// which the blur under the toolbar takes, so the toolbar keeps the window's look. Full screen
+// keeps the gutter of a light preview on the dark window.
+@protocol TSPreviewGutter
+- (void)setColor:(NSColor *)color;
+// Covers the document view and the visible area of the clip view it is in.
+- (void)follow;
+@end
+#define TSPreviewGutterKey sel_getUid("tsPreviewGutter")
+static inline void TSPreviewPlaceGutter(NSScrollView *scrollView, BOOL invert) {
+    NSView<TSPreviewGutter> *gutter = objc_getAssociatedObject(scrollView, TSPreviewGutterKey);
+    NSClipView *clip = scrollView.contentView;
+    NSString *window = [scrollView.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+    BOOL darkWindow = [window isEqualToString:NSAppearanceNameDarkAqua];
+    BOOL wanted = clip && (invert || (darkWindow && !TSPreviewFullScreenChromeIsDark(scrollView)));
+    if (!wanted) {
+        gutter.hidden = YES;
+        return;
+    }
+    if (!gutter) {
+        Class gutterClass = NSClassFromString(@"TSPreviewGutter");
+        if (!gutterClass) return;
+        gutter = [[gutterClass alloc] initWithFrame:NSZeroRect];
+        objc_setAssociatedObject(scrollView, TSPreviewGutterKey, gutter, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (gutter.superview != clip || clip.subviews.firstObject != gutter)
+        [clip addSubview:gutter positioned:NSWindowBelow relativeTo:nil];
+    NSColor *light = NSColor.underPageBackgroundColor;
+    __block NSColor *color = nil;
+    [[NSAppearance appearanceNamed:NSAppearanceNameAqua] performAsCurrentDrawingAppearance:^{
+        color = [light colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    }];
+    if (invert) color = TSPreviewInvertedColor(color);
+    [gutter setColor:color];
+    [gutter follow];
+    gutter.hidden = NO;
+}
+
 // Share the same PDF page treatment between the document and Experiment previews.
 // Scroll bars take no explicit appearance and no filters. Their knob is chosen by
 // TSPreviewMatchScrollerKnob. On macOS 27 an overlay scroller's effective appearance
 // copies the clip view and the document view, so those two take no appearance and no
-// filters. The pages are inverted as they are drawn. The gutter around the pages is
-// drawn light and inverted by the filters on its view, which PDFKit does not magnify.
-// The pocket stays unset so the title bar is not pulled off the system appearance.
+// filters. The pages are inverted as they are drawn; no view PDFKit magnifies carries a
+// filter, which would blur them. The gutter follows the pages (TSPreviewPlaceGutter). The
+// views of the scroll view, and so the band under the toolbar, keep the window's look, and
+// TeXShop leaves PDFKit's own views and layers as PDFKit made them.
 static inline void TSApplyPreviewInversion(NSScrollView *scrollView, BOOL invert) {
     if (!scrollView) return;
     scrollView.appearance = nil;
-    // Filters on the scroll view would also invert the pocket under the toolbar.
     scrollView.contentFilters = @[];
-    NSAppearance *light = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
-    NSArray *filters = invert ? TSPreviewInversionFilters() : @[];
-    for (NSView *subview in scrollView.subviews) {
-        // The band above the first page paints the window color, and the blur under the band of
-        // the single window takes the window's look. Aqua or a filter here would lighten that
-        // band and the toolbar with it.
-        if ([NSStringFromClass(subview.class) containsString:@"TSPreviewToolbarShield"] ||
-            [NSStringFromClass(subview.class) containsString:@"TSPreviewBandGround"]) {
-            subview.appearance = nil;
-            subview.contentFilters = @[];
-            continue;
-        }
-        if (TSPreviewSubviewIsToolbarPocket(subview) ||
-            [subview isKindOfClass:[NSScroller class]] ||
-            subview == scrollView.contentView) {
-            // Scroll bars, the clip, and the pocket. Aqua on the clip is copied
-            // onto an overlay scroller, so the bar would leave the system appearance.
-            subview.appearance = nil;
-            subview.contentFilters = @[];
-            continue;
-        }
-        // Full screen keeps this view on the dark window. The pages stay as they were.
-        // An inverted preview still draws the view light and inverts it: clearing the
-        // appearance as well would invert the dark view back toward light.
-        if (TSPreviewFullScreenChromeIsDark(scrollView) && !invert) {
-            subview.appearance = nil;
-            subview.contentFilters = @[];
-        } else {
-            subview.appearance = light;
-            subview.contentFilters = filters;
-        }
-    }
     NSView *documentView = scrollView.documentView;
     documentView.appearance = nil;
     documentView.contentFilters = @[];
-    TSInstallPreviewPageHook(documentView);
-    TSLightenPreviewPages(documentView, filters);
+    TSPreviewPlaceGutter(scrollView, invert);
     TSPreviewMatchScrollerKnob(scrollView, invert);
     objc_setAssociatedObject(scrollView, TSPreviewInversionStateKey, @(invert),
         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -356,12 +343,16 @@ static inline void TSApplyPreviewInversion(NSScrollView *scrollView, BOOL invert
     // changes, its pages are drawn again.
     NSView *pdfView = scrollView.superview;
     while (pdfView && ![pdfView isKindOfClass:PDFView.class]) pdfView = pdfView.superview;
-    if (pdfView) TSWatchPreviewSelection((PDFView *)pdfView);
-    if (pdfView && TSPreviewPagesInverted(pdfView) != invert) {
-        objc_setAssociatedObject(pdfView, TSPreviewPagesInvertedKey, @(invert), OBJC_ASSOCIATION_RETAIN);
-        [pdfView setNeedsDisplay:YES];
-        for (NSView *child in documentView.subviews) [child setNeedsDisplay:YES];
+    if (!pdfView) return;
+    PDFView *preview = (PDFView *)pdfView;
+    TSLightenPreviewOverlays(preview, invert);
+    [TSPreviewPageOverlaysOf(preview) tsSetInverted:invert];
+    TSWatchPreviewSelection(preview);
+    if (TSPreviewPagesInverted(preview) != invert) {
+        objc_setAssociatedObject(preview, TSPreviewPagesInvertedKey, @(invert), OBJC_ASSOCIATION_RETAIN);
+        TSRedrawPreviewPages(preview);
     }
+    TSPreviewShowSelections(preview);
 }
 
 // Applies the choice again, as after -setDocument:, which puts a new document view in.
@@ -395,53 +386,37 @@ static inline void TSPreviewUseDarkFullScreenChrome(NSWindow *window, BOOL dark)
         TSPreviewReapplyFullScreenInView(window.contentView);
 }
 
-// A page view PDFKit adds while scrolling, or after a new document or display format, is
-// made light the moment PDFKit adds it to the document view: -didAddSubview: of the
-// document view's class calls the original method and then lightens the new view, when
-// the view belongs to a preview (its scroll view carries the choice). Each class that
-// gets the hook gets its own implementation, which holds that class's original, so a
-// subclass and its superclass can both be hooked without either reaching the other's
-// hook as its original. A class is left alone only when the implementation it actually
-// inherits is one of these hooks; an override in between is hooked over, so the page view
-// is made light after that override has run. The hooks are listed on NSView, so every
-// file that includes this header sees the same list. When PDFKit's class is not the
-// usual one, nothing changes but the hook: the pages are still inverted as they are drawn.
-static void TSInstallPreviewPageHook(NSView *documentView) {
-    Class cls = [documentView class];
-    if (!cls || cls == NSView.class) return;
-    SEL sel = @selector(didAddSubview:);
-    @synchronized (NSView.class) {
-        if (objc_getAssociatedObject(cls, sel_getUid("tsPreviewPageHook"))) return;
-        Method own = NULL;
-        unsigned count = 0;
-        Method *methods = class_copyMethodList(cls, &count);
-        for (unsigned i = 0; i < count; i++) if (method_getName(methods[i]) == sel) own = methods[i];
-        free(methods);
-        NSMutableSet<NSValue *> *hooks = objc_getAssociatedObject(NSView.class, sel_getUid("tsPreviewPageHooks"));
-        if (!hooks) {
-            hooks = [NSMutableSet set];
-            objc_setAssociatedObject(NSView.class, sel_getUid("tsPreviewPageHooks"), hooks, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
-        IMP original = own ? method_getImplementation(own)
-                           : class_getMethodImplementation(class_getSuperclass(cls), sel);
-        if (!own && [hooks containsObject:[NSValue valueWithPointer:(const void *)original]]) return;
-        IMP hook = imp_implementationWithBlock(^(__unsafe_unretained NSView *view, NSView *subview) {
-            ((void (*)(__unsafe_unretained id, SEL, NSView *))original)(view, sel, subview);
-            NSNumber *invert = objc_getAssociatedObject(view.enclosingScrollView, TSPreviewInversionStateKey);
-            if (invert)
-                TSLightenPreviewPageView(subview, invert.boolValue ? TSPreviewInversionFilters() : @[]);
-        });
-        [hooks addObject:[NSValue valueWithPointer:(const void *)hook]];
-        if (own) method_setImplementation(own, hook);
-        else class_addMethod(cls, sel, hook, "v@:@");
-        objc_setAssociatedObject(cls, sel_getUid("tsPreviewPageHook"), @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+// Puts a view of TeXShop over the pages of a preview (see TSLightenPreviewOverlay).
+static inline void TSPreviewAddOverlay(PDFView *pdfView, NSView *overlay) {
+    NSView *documentView = pdfView.documentView;
+    if (!overlay || !documentView) return;
+    if (overlay.superview != documentView) [documentView addSubview:overlay];
+    NSHashTable *overlays = objc_getAssociatedObject(pdfView, TSPreviewOverlaysKey);
+    if (!overlays) {
+        overlays = [NSHashTable weakObjectsHashTable];
+        objc_setAssociatedObject(pdfView, TSPreviewOverlaysKey, overlays, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+    [overlays addObject:overlay];
+    NSNumber *invert = objc_getAssociatedObject(documentView.enclosingScrollView, TSPreviewInversionStateKey);
+    if (invert) TSLightenPreviewOverlay(overlay, invert.boolValue);
 }
 
-// -setDocument: puts a new document view in. The choice is applied to it at once, while it
-// has no page views yet, so they are made light as they come. The document preview and the Experiment preview set their documents through this.
+// -setDocument: puts a new document view in. The choice is applied to it at once. PDFKit asks
+// for the page overlays only when it lays out a document, so they are given before. The
+// document preview and the Experiment preview set their documents through this.
 static inline void TSPreviewSetDocument(PDFView *view, void (NS_NOESCAPE ^set)(void)) {
+    if (!view.pageOverlayViewProvider) {
+        Class provider = NSClassFromString(@"TSPreviewPageOverlayProvider");
+        id<TSPreviewPageOverlays> overlays = provider ? [(id<TSPreviewPageOverlays>)[provider alloc] initWithView:view] : nil;
+        if (overlays) {
+            objc_setAssociatedObject(view, TSPreviewPageOverlaysKey, overlays, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            view.pageOverlayViewProvider = overlays;
+        }
+    }
     set();
-    TSInstallPreviewPageHook(view.documentView);
+    // With page overlays, AppKit lays out a window that does not use Auto Layout again before it
+    // tells where its content lies; until then it reported a content layout rect below the
+    // window, which the band under the toolbar and the link popups read.
+    if (view.pageOverlayViewProvider && view.window) [view.window layoutIfNeeded];
     TSReapplyPreviewInversion(view.documentView.enclosingScrollView);
 }

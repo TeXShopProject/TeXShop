@@ -10,6 +10,7 @@
 #import "Globals.h"
 #import "TSMagnifyingGlass.h"
 #import "TSDocumentWindowGlass.h"
+#import "TSPreviewAppearance.h"
 
 #define NSAppKitVersionNumber10_10_Max 1349
 
@@ -73,7 +74,7 @@
     
     OverView *theOverView = [[OverView alloc] initWithFrame: [[self documentView] frame] ];
     [self setOverView: theOverView];
-    [[self documentView] addSubview: [self overView]];
+    TSPreviewAddOverlay(self, [self overView]);
     
  //   tempRect = [[self documentView] visibleRect];
  //   thePDFData = [[self documentView] dataWithPDFInsideRect:[[self documentView] visibleRect]];
@@ -178,7 +179,7 @@
     
     OverView *theOverView = [[OverView alloc] initWithFrame: [[self documentView] frame] ];
     [self setOverView: theOverView];
-    [[self documentView] addSubview: [self overView]];
+    TSPreviewAddOverlay(self, [self overView]);
     /*
     mySelectedRect = [self convertRect: selectedRect fromView: [self documentView]];
     
