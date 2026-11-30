@@ -74,7 +74,7 @@ static NSString *DraggedImagePath;
 @interface TSDocument : Base {
 @public
     Recorder *pdfWindow, *_htmlWindow, *outputWindow, *scrapPDFWindow, *scrapWindow;
-    BOOL fileIsTex;
+    BOOL fileIsTex, _closingDocument;
     NSInteger _ownTextFile;
 }
 @property BOOL replacing, annotationsExist;

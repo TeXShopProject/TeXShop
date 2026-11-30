@@ -430,7 +430,10 @@
     self.wasClosed = YES;
     // Closing the source closes the document, which asks to save unsaved annotations (with the
     // text being edited) before it takes the annotation toolbar off; then this is a no-op.
-    [[self.myDocument textWindow] close];
+    // A document already closing closes the source window itself, after this one: closing it here
+    // too would take both window controllers away in one step of -[NSDocument close], which throws.
+    if (! self.myDocument.closingDocument)
+        [[self.myDocument textWindow] close];
     [self.myDocument annotationWindowWillClose: self];
     // MAYBE NOW IRRELEVANT?
     
