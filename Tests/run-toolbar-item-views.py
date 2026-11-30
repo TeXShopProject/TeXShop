@@ -67,6 +67,14 @@ STATIC_MUTATIONS = {
     'image-stepper-max': 'max',
     # The Mouse Mode menu of the image window kept the check that the nib had.
     'image-menu-two-checks': 'menu',
+    # The image was not inverted when the Appearance of the Preview is Dark.
+    'image-not-inverted': 'appearance',
+    # The image followed only Settings, not the document's own Appearance (#84).
+    'image-settings-only': 'appearance',
+    # A document's own Appearance did not reach the image window.
+    'image-own-not-told': 'appearance',
+    # The image window offered no Appearance item.
+    'image-no-appearance-item': 'appearance',
 }
 parser.add_argument('--mutation', choices=sorted(MUTATIONS) + sorted(NIB_MUTATIONS) + sorted(STATIC_MUTATIONS))
 args = parser.parse_args()
@@ -118,9 +126,10 @@ if args.mutation == 'image-mouse-matrix':
 toolbar_for_checks = code
 def symbols_of(text):
     return re.findall(r'symbolName: @"([^"]+)"', text)
-for ident, kit in (('kPreviousPageButtonTID', 'kPreviousPageButtonKKTID'), ('kNextPageButtonTID', 'kNextPageButtonKKTID'),
-                   ('kPreviousPageTID', 'kPreviousPageButtonKKTID'), ('kNextPageTID', 'kNextPageButtonKKTID')):
-    mine = re.search(r'if \(\[itemIdent isEqual: %s\]\)\s*\{?\s*return \[self makeToolbarSymbolsItemWithItemIdentifier:[^;]*;' % ident, code)
+# The image window's page buttons are made where the Preview window's are (makePreviewPageItemWithItemIdentifier:),
+# with the same arrows; its second pair (PreviousPage, NextPage) is read as the first (#27).
+for ident, kit in (('kPreviousPageButtonTID', 'kPreviousPageButtonKKTID'), ('kNextPageButtonTID', 'kNextPageButtonKKTID')):
+    mine = re.search(r'if \(\[itemKey isEqual: %s\]\)\s*return \[self makeToolbarSymbolsItemWithItemIdentifier:[^;]*;' % ident, code)
     theirs = re.search(r'if \(\[itemKey isEqual: %s\]\)\s*return \[self makeToolbarSymbolsItemWithItemIdentifier:[^;]*;' % kit, code)
     if not mine or not theirs or symbols_of(mine.group(0)) != symbols_of(theirs.group(0)) or re.findall(r'imageName:@"[^"]+"', mine.group(0)) != re.findall(r'imageName:@"[^"]+"', theirs.group(0)):
         problems.append(f'{ident}: the image window draws other page arrows than {kit}')
@@ -140,7 +149,7 @@ if image_symbols != list(tools) or image_tips != list(tools.values()) or \
    any(kit_tips[kit_symbols.index(symbol)] != tip for symbol, tip in tools.items()):
     problems.append(f'Mouse Mode of the image window: {image_symbols} {image_tips}, Preview window {kit_symbols} {kit_tips}')
 # Each symbol carries the tag of its tool, in the same order.
-tags_line = re.search(r'NSArray \*tags = @\[([^;]*)\];', image_mouse)
+tags_line = re.search(r'NSArray \*segmentTags = @\[([^;]*)\];', image_mouse)
 tags = re.findall(r'MOUSE_MODE_\w+', tags_line.group(1)) if tags_line else []
 if tags != ['MOUSE_MODE_SCROLL', 'MOUSE_MODE_MAG_GLASS', 'MOUSE_MODE_MAG_GLASS_L', 'MOUSE_MODE_SELECT']:
     problems.append('Mouse Mode of the image window: tags %s for the symbols %s' % (tags, image_symbols))
@@ -152,11 +161,38 @@ if 'MyPDFView *imageView = pdfView;' not in image_mouse or 'target: imageView ac
 pdfview = (root/'Sources/Preview/MyPDFView.m').read_text()
 if args.mutation == 'image-stepper-max':
     pdfview = pdfview.replace('\t[myStepper setMaxValue: PDF_MAX_SCALE];\n', '', 1)
+if args.mutation == 'image-not-inverted':
+    pdfview = pdfview.replace('self.contentFilters = invert ? TSPreviewInversionFilters() : @[];', 'self.contentFilters = @[];', 1)
+if args.mutation == 'image-settings-only':
+    pdfview = pdfview.replace('return self.myDocument ? [self.myDocument previewAppearanceMode] : [SUD integerForKey: TSPreviewAppearanceModeKey];', 'return [SUD integerForKey: TSPreviewAppearanceModeKey];', 1)
 if args.mutation == 'image-menu-two-checks':
     pdfview = pdfview.replace('[item setState: ([item tag] == mouseMode) ? NSControlStateValueOn : NSControlStateValueOff];', 'if ([item tag] == mouseMode) [item setState: NSControlStateValueOn];', 1)
 awake = production_method(pdfview, '- (void)awakeFromNib')
 if '[myStepper setMaxValue: PDF_MAX_SCALE];' not in awake or '[myStepper1 setMaxValue: PDF_MAX_SCALE];' not in awake or '[self showMouseModeInMenu];' not in awake:
     problems.append('MyPDFView awakeFromNib: the arrows stop before PDF_MAX_SCALE or the menu keeps the check of the nib')
+# The image follows the Appearance of the Preview: Settings, or the document's own (#84). Dark inverts it
+# with the filters of the Preview window's pages; System follows macOS.
+mode_method = production_method(pdfview, '- (NSInteger)imageAppearanceMode')
+update = production_method(pdfview, '- (void)updateImageAppearance')
+if 'return self.myDocument ? [self.myDocument previewAppearanceMode] : [SUD integerForKey: TSPreviewAppearanceModeKey];' not in mode_method \
+   or 'TSPreviewShouldInvert([self imageAppearanceMode], NSApp.effectiveAppearance)' not in update \
+   or 'self.contentFilters = invert ? TSPreviewInversionFilters() : @[];' not in update or 'self.wantsLayer = YES;' not in update \
+   or 'selector: @selector(imageAppearanceDefaultsChanged:)' not in awake or '[self updateImageAppearance];' not in awake \
+   or '[self updateImageAppearance];' not in production_method(pdfview, '- (void)viewDidChangeEffectiveAppearance'):
+    problems.append('MyPDFView does not show the image in the Appearance of the Preview')
+theme = (root/'Sources/Editor/TSDocument-WindowTheme.m').read_text()
+if args.mutation == 'image-own-not-told':
+    theme = theme.replace('    [(MyPDFView *)[self pdfView] updateImageAppearance];\n', '', 1)
+if '[(MyPDFView *)[self pdfView] updateImageAppearance];' not in production_method(theme, '- (void) updatePreviewAppearance'):
+    problems.append('A document with its own Appearance does not tell the image window')
+image_lists = code[code.index('static NSArray *TSImageToolbarAllowedItems(void)'):code.index('- (void) setupToolbar\n')]
+if args.mutation == 'image-no-appearance-item':
+    image_lists = image_lists.replace('kMouseModeTID,\n             TSPreviewAppearanceToolbarID, NSToolbarPrintItemIdentifier', 'kMouseModeTID,\n             NSToolbarPrintItemIdentifier', 1)
+if image_lists.count('TSPreviewAppearanceToolbarID') != 2:
+    problems.append('The image window does not offer the Appearance item in its list and its default set')
+setup = production_method(code, '- (void) setupToolbar')
+if 'kPDFKitToolbarIdentifier, kFullWindowToolbarIdentifier, kPDFToolbarIdentifier]' not in setup:
+    problems.append('A toolbar of the image window saved before 6.00 does not get the Appearance item once')
 menu = production_method(pdfview, '- (void)showMouseModeInMenu')
 if 'for (NSMenuItem *item in [mouseModeMenu itemArray])' not in menu or '? NSControlStateValueOn : NSControlStateValueOff' not in menu:
     problems.append('MyPDFView showMouseModeInMenu: other tools keep their checks')
