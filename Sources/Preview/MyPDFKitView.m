@@ -5518,6 +5518,18 @@ The system then remembers the new number and sends is to the Timer which will di
     return [[annotation type] isEqualToString: @"Link"] ? annotation : nil;
 }
 
+// Whether two link annotations are one link: hyperref makes a link broken over lines one
+// annotation per line, all going to the same place, and its popup stays across them.
+- (BOOL) link: (PDFAnnotation *) link isSameLinkAs: (PDFAnnotation *) other
+{
+    if (link == other) return YES;
+    if (!link || !other) return NO;
+    PDFDestination *here = link.destination, *there = other.destination;
+    if (here && there)
+        return here.page == there.page && NSEqualPoints(here.point, there.point);
+    return !here && !there && link.URL && [link.URL isEqual: other.URL];
+}
+
 // Starts the wait before the popup of the link under the event's location appears.
 - (void) waitForLinkPreviewWithEvent: (NSEvent *) theEvent link: (PDFAnnotation *) link
 {
@@ -5582,7 +5594,8 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
         // The links of a table of contents touch one another, so the pointer goes from one
         // to the next without leaving them. The popup of the link it leaves goes away, and
         // the next link shows its own after the usual wait, when popups are shown for it.
-        else if (inLink && (self.handlingLink > 0) && (mouseMode != 5) && link && link != hoveredLink) {
+        else if (inLink && (self.handlingLink > 0) && (mouseMode != 5) && link && link != hoveredLink
+                 && ![self link: link isSameLinkAs: hoveredLink]) {
             [self killTransientLinkPreview];
             if ([self showsLinkPopupsWithModifierFlags: [theEvent modifierFlags]])
                 [self waitForLinkPreviewWithEvent: theEvent link: link];
