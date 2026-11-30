@@ -4615,7 +4615,7 @@ The same with any editor, using a script \path{/usr/local/bin/othereditor} that 
 \item[\texttt{ApplePersistence}] Boolean; not set by default, which counts as \texttt{YES}.\\
 \texttt{NO} turns off macOS document persistence for TeXShop. Like \texttt{WatchServer} set to \texttt{NO}, it also stops TeXShop from watching the source files it has open for changes made by other programs. Restart TeXShop after changing this setting.
 \item[\texttt{OpenWithSourceInFront}] Boolean, default \texttt{NO}.\\
-\texttt{YES} brings the source window in front of the Preview window when a document is opened.
+\texttt{YES} brings the source window in front of the Preview window when a document is opened. This is not done for the documents macOS reopens when TeXShop starts: their windows come back in the order they had when TeXShop quit.
 \item[\texttt{TabsAlsoForInputFiles}] Boolean, default \texttt{NO}.\\
 \texttt{YES} makes the magic line \texttt{useTabs} also put the files of \verb|\input| commands in tabs.
 \item[\texttt{WatchServer}] Boolean, default \texttt{YES}.\\
