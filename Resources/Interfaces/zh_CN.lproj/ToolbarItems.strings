@@ -157,7 +157,7 @@
     
     tiLabelMagnificationSplit		= "放大率";
     tiPaletteLabelMagnificationSplit   = "放大率";
-    tiToolTipMagnificationSplit     = "放大率";
+    tiToolTipMagnificationSplit     = "\U8bbe\U7f6e\U9875\U9762\U653e\U5927\U7387";
     
     tiLabelTemplatesSplit            = "\U6a21\U677f";
     tiPaletteLabelTemplatesSplit            = "\U6a21\U677f";
