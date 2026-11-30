@@ -178,14 +178,13 @@ static __weak NSSplitView *TSPressedSplitView;
 + (void)noteMouseDown:(NSEvent *)event
 {
     // A window that is not on screen is found by its number. A press whose window is not found at all
-    // leaves the last press as it was.
+    // is on no divider of TeXShop's.
     NSWindow *window = event.window;
     if (window == nil && event.windowNumber > 0)
         for (NSWindow *candidate in NSApp.windows)
             if (candidate.windowNumber == event.windowNumber)
                 window = candidate;
-    if (window != nil)
-        [self notePressAt:event.locationInWindow inWindow:window];
+    [self notePressAt:event.locationInWindow inWindow:window];
 }
 
 + (void)notePressAt:(NSPoint)point inWindow:(nullable NSWindow *)window

@@ -358,8 +358,12 @@ static void DragGrabbing(TSDocument *doc, CGFloat grab, CGFloat via, CGFloat pos
         // that is never ordered on screen does not get it from there: then the split view gets it itself.
         NSEvent *down = MouseEvent(window, NSEventTypeLeftMouseDown, from);
         [NSApp sendEvent:down];
-        if ([NSApp nextEventMatchingMask:NSEventMaskLeftMouseDragged untilDate:nil inMode:NSDefaultRunLoopMode dequeue:NO] != nil)
+        if ([NSApp nextEventMatchingMask:NSEventMaskLeftMouseDragged untilDate:nil inMode:NSDefaultRunLoopMode dequeue:NO] != nil) {
+            // The monitor found no window for the press; the split view gets it itself, so it is told again.
+            ((void (*)(id, SEL, NSPoint, NSWindow *))objc_msgSend)(NSClassFromString(@"TSPreviewSplitDivider"),
+                                                                 @selector(notePressAt:inWindow:), from, window);
             [split mouseDown:down];
+        }
     }
     [window layoutIfNeeded];
     Settle();

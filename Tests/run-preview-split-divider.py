@@ -36,6 +36,9 @@ MUTATIONS = {
     'title-bar-counts': ('TSPreviewSplitDivider.m', '        if (inSafeArea)\n', '        if (YES)\n'),
     'top-line-left-out': ('TSPreviewSplitDivider.m',
         'inContent.y >= NSMinY(safe) && inContent.y <= NSMaxY(safe);', 'inContent.y >= NSMinY(safe) && inContent.y < NSMaxY(safe);'),
+    'unknown-window-keeps-press': ('TSPreviewSplitDivider.m',
+        '    [self notePressAt:event.locationInWindow inWindow:window];\n',
+        '    if (window != nil)\n        [self notePressAt:event.locationInWindow inWindow:window];\n'),
     'any-press-counts': ('TSPreviewSplitDivider.m',
         '    return TSPressedSplitView == splitView;\n', '    return YES;\n'),
     'no-drag-needed': ('TSPreviewSplitDivider.m',
@@ -368,6 +371,12 @@ int main(void) { @autoreleasepool {
         [TSPreviewSplitDivider notePressAt:onDivider inWindow:p.window];
         CurrentEvent = MouseEvent(p.window, NSEventTypeLeftMouseUp, NSMakePoint(20, 20));
         Check(![TSPreviewSplitDivider isDividerDrag:note], @"a resize after the button is released is not a divider drag");
+        // A press in a window TeXShop does not find is on none of its dividers.
+        CurrentEvent = MouseEvent(p.window, NSEventTypeLeftMouseDragged, NSMakePoint(20, 20));
+        [TSPreviewSplitDivider notePressAt:onDivider inWindow:p.window];
+        [TSPreviewSplitDivider noteMouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:onDivider modifierFlags:0
+            timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1]];
+        Check(![TSPreviewSplitDivider isDividerDrag:note], @"a press in a window that is not found leaves no divider pressed");
         [TSPreviewSplitDivider notePressAt:onDivider inWindow:p.window];
         method_setImplementation(current, originalCurrent);
     }
