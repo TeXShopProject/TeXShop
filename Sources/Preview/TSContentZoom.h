@@ -376,19 +376,33 @@ static inline BOOL TSContentTurnedSideways(PDFView *view, PDFPage *page)
     return [view userRotationOfPageAtIndex:index] % 180 != 0;
 }
 
-// One page or one row at a time with pages the user turned a quarter, the rows turned as the
-// row in view set the magnification, so that portrait and turned pages each fill the width.
-// Pages one below the other, or no turned page, keep all groups.
+// How the pages of a page or row are turned, in the order of the pages: "u" for upright and "s"
+// for a quarter turn by the user, as "us" for a row whose right page is turned.
+static inline NSString *TSContentTurnsOfRow(PDFView *view, NSArray<PDFPage *> *row)
+{
+    NSArray<PDFPage *> *pages = [row sortedArrayUsingComparator:^NSComparisonResult(PDFPage *a, PDFPage *b) {
+        NSUInteger i = [view.document indexForPage:a], j = [view.document indexForPage:b];
+        return i < j ? NSOrderedAscending : i > j ? NSOrderedDescending : NSOrderedSame;
+    }];
+    NSMutableString *turns = [NSMutableString string];
+    for (PDFPage *page in pages) [turns appendString:TSContentTurnedSideways(view, page) ? @"s" : @"u"];
+    return turns;
+}
+
+// One page or one row at a time with pages the user turned a quarter, the pages and rows turned
+// as the one in view set the magnification, so that portrait and turned pages each fill the
+// width; in a row of two, both pages count. Pages one below the other, or no turned page, keep
+// all groups.
 static inline NSArray<NSArray<PDFPage *> *> *TSContentGroupsTurnedAsView(PDFView *view, NSArray<NSArray<PDFPage *> *> *groups)
 {
     if (TSContentContinuous(view) || groups.count < 2) return groups;
     PDFPage *shown = TSContentMiddlePage(view);
     if (!shown) return groups;
-    BOOL sideways = TSContentTurnedSideways(view, shown);
+    NSString *turns = TSContentTurnsOfRow(view, TSContentRow(view, shown));
     NSMutableArray<NSArray<PDFPage *> *> *same = [NSMutableArray array];
     BOOL mixed = NO;
     for (NSArray<PDFPage *> *group in groups) {
-        if (TSContentTurnedSideways(view, group.firstObject) == sideways) [same addObject:group];
+        if ([TSContentTurnsOfRow(view, group) isEqualToString:turns]) [same addObject:group];
         else mixed = YES;
     }
     return mixed && same.count ? same : groups;

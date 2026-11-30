@@ -32,6 +32,7 @@ MUTATIONS = {
     'one-row-of-all': ('zoom', '    if (TSContentContinuous(view)) {\n        NSMutableArray *all', '    if (YES) {\n        NSMutableArray *all'),
     # #81: one page at a time, the pages turned as the page shown set the magnification.
     'turned-groups-ignored': ('zoom', '    return mixed && same.count ? same : groups;', '    return groups;'),
+    'turned-row-by-first-page': ('zoom', '    for (PDFPage *page in pages) [turns appendString:TSContentTurnedSideways(view, page) ? @"s" : @"u"];', '    [turns appendString:TSContentTurnedSideways(view, pages.firstObject) ? @"s" : @"u"];'),
     'turned-page-not-refitted': ('view', '        if ([view turnsPages] && TSContentWidthShouldRefit(view))', '        if (NO)'),
     # MyPDFKitView.m
     'not-measured': ('view', '        if (!TSContentWidthMeasureSlice(document, self.displayBox, 0.008, &failed)) {',
@@ -757,6 +758,38 @@ int main(int argc, char **argv) { @autoreleasepool {
             r = contentInClip(4);
             check(fabs(NSMinX(r) - NSMinX(visible)) < 1.5 && fabs(NSMaxX(r) - NSMaxX(visible)) < 1.5,
                   [NSString stringWithFormat:@"back on the turned page it fills the width again %@ in %@", NSStringFromRect(r), NSStringFromRect(visible)]);
+        }
+        turned.rotation = 0;
+        [p.window close];
+    }
+
+    // Two pages at a time with the right page of the first row turned (a page turned in single-page
+    // display, then two-page display): that row and the upright rows each fill the width (#81 audit).
+    {
+        context = @"a row with one turned page, two pages at a time";
+        PDFDocument *document = makeDocument(NO, NO);
+        Preview p = makePreview(document, kPDFDisplayTwoUp);
+        MyPDFKitView *view = p.view;
+        view.resizeOption = NEW_PDF_FIT_TO_CONTENT_WIDTH;
+        show(view, 2);
+        [view fitContentWidth];
+        measureAll(view);
+        PDFPage *turned = [document pageAtIndex:1];
+        turned.rotation = 90;
+        [view layoutDocumentView];
+        NSClipView *clip = clipOf(view);
+        NSRect (^rowInClip)(NSUInteger) = ^NSRect(NSUInteger first) {
+            NSRect a = [clip convertRect:[view convertRect:inkOf(first, NO) fromPage:[document pageAtIndex:first]] fromView:view];
+            NSRect b = [clip convertRect:[view convertRect:inkOf(first + 1, NO) fromPage:[document pageAtIndex:first + 1]] fromView:view];
+            return NSUnionRect(a, b);
+        };
+        for (NSNumber *index in @[@0, @2, @0, @4]) {
+            show(view, index.unsignedIntegerValue);
+            [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+            settle(p.window);
+            NSRect visible = TSContentVisibleArea(view), r = rowInClip(index.unsignedIntegerValue);
+            check(fabs(NSMinX(r) - NSMinX(visible)) < 1.5 && fabs(NSMaxX(r) - NSMaxX(visible)) < 1.5,
+                  [NSString stringWithFormat:@"the row of page %@ fills the width %@ in %@ (%.3f)", index, NSStringFromRect(r), NSStringFromRect(visible), view.scaleFactor]);
         }
         turned.rotation = 0;
         [p.window close];
