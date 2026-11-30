@@ -108,7 +108,49 @@ static NSString *TSCreateSnapshotDirectory(NSString *path, dev_t device)
     return directory;
 }
 
-@interface TSExternalPDFDocument : PDFDocument
+NSNotificationName const TSLivePDFAnnotationsChangedNotification = @"TSLivePDFAnnotationsChanged";
+NSNotificationName const TSLivePDFPagesChangedNotification = @"TSLivePDFPagesChanged";
+
+@implementation TSLivePDFDocument
+- (Class)pageClass
+{
+    return [TSLivePDFPage class];
+}
+- (void)insertPage:(PDFPage *)page atIndex:(NSUInteger)index
+{
+    [super insertPage:page atIndex:index];
+    [NSNotificationCenter.defaultCenter postNotificationName:TSLivePDFPagesChangedNotification object:self];
+}
+- (void)removePageAtIndex:(NSUInteger)index
+{
+    [super removePageAtIndex:index];
+    [NSNotificationCenter.defaultCenter postNotificationName:TSLivePDFPagesChangedNotification object:self];
+}
+- (void)exchangePageAtIndex:(NSUInteger)index withPageAtIndex:(NSUInteger)other
+{
+    [super exchangePageAtIndex:index withPageAtIndex:other];
+    [NSNotificationCenter.defaultCenter postNotificationName:TSLivePDFPagesChangedNotification object:self];
+}
+@end
+
+@implementation TSLivePDFPage
+- (void)addAnnotation:(PDFAnnotation *)annotation
+{
+    [super addAnnotation:annotation];
+    PDFDocument *document = self.document;
+    if (document)
+        [NSNotificationCenter.defaultCenter postNotificationName:TSLivePDFAnnotationsChangedNotification object:document];
+}
+- (void)removeAnnotation:(PDFAnnotation *)annotation
+{
+    PDFDocument *document = self.document;
+    [super removeAnnotation:annotation];
+    if (document)
+        [NSNotificationCenter.defaultCenter postNotificationName:TSLivePDFAnnotationsChangedNotification object:document];
+}
+@end
+
+@interface TSExternalPDFDocument : TSLivePDFDocument
 @property (copy) NSString *snapshotDirectory;
 @end
 @implementation TSExternalPDFDocument
@@ -161,7 +203,7 @@ static PDFDocument *TSPDFSnapshot(NSString *path, NSString *signature, BOOL allo
         if (cloned && !document) return nil;
     }
     // Without a clone, read the PDF in place as when automatic reloads are off.
-    if (!document) document = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:path]];
+    if (!document) document = [[TSLivePDFDocument alloc] initWithURL:[NSURL fileURLWithPath:path]];
     if (!document || ![signature isEqualToString:TSExternalPDFSignature(path)] ||
         ![resolvedSignature isEqualToString:TSExternalPDFSignature(resolvedPath)]) return nil;
     if (document.isLocked ? !allowLocked : !document.pageCount) return nil;

@@ -62,4 +62,14 @@ NS_SWIFT_NAME(AdvancedFindTextView)
 @property (nonatomic) BOOL refusesReplacing;
 @end
 
+/// Puts a clip view into the scroll view of `textView` that Replace All can hold still while it lays out the
+/// replacements (#72). Called by the text views of the documents as they come out of the nib, before anything
+/// observes their clip views.
+FOUNDATION_EXPORT void TSAdvancedFindHoldScrollsOf(NSTextView *textView);
+/// How many holds are in force. While one is, those clip views do not move unless a scroll is allowed.
+FOUNDATION_EXPORT NSInteger TSAdvancedFindScrollHolds(void);
+FOUNDATION_EXPORT void TSAdvancedFindChangeScrollHolds(NSInteger change);
+/// Allows the scrolls of held clip views, or forbids them again. Returns whether they were allowed.
+FOUNDATION_EXPORT BOOL TSAdvancedFindAllowHeldScrolls(BOOL allow);
+
 NS_ASSUME_NONNULL_END

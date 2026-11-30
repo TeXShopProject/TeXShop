@@ -142,6 +142,10 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
 {
     [super awakeFromNib];
     [TSAdvancedFindLayoutManager installInTextView:self]; // from a nib (the console, the log): the text system is complete now
+    // Replace All holds the clip still (#72). The console and the log take no replacing: their clips go on
+    // following new output while a document's Replace All holds its own.
+    if (!self.refusesReplacing)
+        TSAdvancedFindHoldScrollsOf(self);
 }
 
 - (nullable TSAdvancedFindController *)findController
@@ -179,3 +183,72 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
 }
 
 @end
+
+#pragma mark Holding the clip still during Replace All (#72)
+
+/// AppKit scrolls the clip while a replacement is laid out: through `scrollToPoint:` (also from
+/// `-[NSScrollView scrollClipView:toPoint:]`), and, when the document's frame narrows, by pulling the origin back into
+/// the frame. Every one of those asks `constrainBoundsRect:` where the origin may go, and then applies the answer
+/// without passing through the subclass again (measured on macOS 27.2). While a hold is in force, this clip view
+/// answers with the origin where it is.
+static NSInteger TSScrollHoldCount;
+static BOOL TSScrollHoldAllows;
+
+static BOOL TSClipHeld(void)
+{
+    return TSScrollHoldCount > 0 && !TSScrollHoldAllows;
+}
+
+NSInteger TSAdvancedFindScrollHolds(void)
+{
+    return TSScrollHoldCount;
+}
+
+void TSAdvancedFindChangeScrollHolds(NSInteger change)
+{
+    TSScrollHoldCount = MAX(0, TSScrollHoldCount + change);
+}
+
+BOOL TSAdvancedFindAllowHeldScrolls(BOOL allow)
+{
+    BOOL was = TSScrollHoldAllows;
+    TSScrollHoldAllows = allow;
+    return was;
+}
+
+@interface TSAdvancedFindHoldingClipView : NSClipView
+@end
+
+@implementation TSAdvancedFindHoldingClipView
+// The clip view keeps its origin inside the document's frame through this. When the frame narrows, it is
+// what pulls the origin to the left edge; while held, the origin stays where it is.
+- (NSRect)constrainBoundsRect:(NSRect)proposedBounds
+{
+    NSRect rect = [super constrainBoundsRect:proposedBounds];
+    if (TSClipHeld())
+        rect.origin = self.bounds.origin;
+    return rect;
+}
+@end
+
+void TSAdvancedFindHoldScrollsOf(NSTextView *textView)
+{
+    NSScrollView *scroll = textView.enclosingScrollView;
+    NSClipView *old = scroll.contentView;
+    if (!scroll || old.documentView != textView || [old isKindOfClass:[TSAdvancedFindHoldingClipView class]])
+        return;
+    TSAdvancedFindHoldingClipView *clip = [[TSAdvancedFindHoldingClipView alloc] initWithFrame:old.frame];
+    clip.drawsBackground = old.drawsBackground;
+    clip.backgroundColor = old.backgroundColor;
+    clip.automaticallyAdjustsContentInsets = old.automaticallyAdjustsContentInsets;
+    clip.contentInsets = old.contentInsets;
+    clip.postsBoundsChangedNotifications = old.postsBoundsChangedNotifications;
+    clip.postsFrameChangedNotifications = old.postsFrameChangedNotifications;
+    clip.appearance = old.appearance;
+    clip.identifier = old.identifier;
+    NSPoint origin = old.bounds.origin;
+    scroll.contentView = clip;
+    scroll.documentView = textView;
+    [clip scrollToPoint:origin];
+    [scroll reflectScrolledClipView:clip];
+}

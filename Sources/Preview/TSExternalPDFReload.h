@@ -31,6 +31,17 @@ static inline NSString *TSExternalPDFSignature(NSString *path)
     return TSExternalPDFState(path, NULL);
 }
 
+// A PDF document shown in a Preview. Its pages (TSLivePDFPage, through -pageClass) post
+// TSLivePDFAnnotationsChangedNotification after an annotation is added or removed, and the
+// document posts TSLivePDFPagesChangedNotification after a page is inserted, removed or exchanged.
+// The object of both is the document. Fit to Content Width listens to them (TSContentWidth.m).
+@interface TSLivePDFDocument : PDFDocument
+@end
+@interface TSLivePDFPage : PDFPage
+@end
+extern NSNotificationName const TSLivePDFAnnotationsChangedNotification;
+extern NSNotificationName const TSLivePDFPagesChangedNotification;
+
 PDFDocument *TSExternalPDFSnapshot(NSString *path, NSString *signature);
 PDFDocument *TSInitialPDFSnapshot(NSString *path, NSString *signature);
 // The private clone file of a document opened from one, or nil.
