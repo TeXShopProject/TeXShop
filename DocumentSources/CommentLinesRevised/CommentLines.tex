@@ -224,7 +224,7 @@ Show the results of math expressions while typing (macOS 15 and later). 0 turns 
 {\em Spell Checking}
 \begin{description}
 \item[\texttt{defaults write TeXShop OriginalSpelling YES}] \hfill \\
-Use the standard Apple spell checking language handling instead of switching the dictionary for each document.
+Leave the spelling language to macOS: neither the dictionary chosen in TeXShop Settings nor the spellcheck magic line is applied, and a language chosen in the Spelling panel applies to all documents.
 \item[\texttt{defaults write TeXShop ExtraCommandsNotToCheckParameters -array '\textbackslash mycite'}] \hfill \\
 With TeX-aware spell checking off and the option not to check parameters on, do not check the spelling of the parameters of these commands either. Each name includes its backslash. Restart TeXShop after changing this setting.
 \item[\texttt{defaults write TeXShop ExceptionListExcludesParameters YES}] \hfill \\
@@ -252,7 +252,7 @@ Rebuild the Tags and Labels menus shortly after each change to the text, as olde
 \item[\texttt{defaults write TeXShop EncodingAutoDetection NO}] \hfill \\
 Do not detect the encoding of a file without an encoding magic line; open it in the encoding of TeXShop Settings, as older versions did.
 \item[\texttt{defaults write TeXShop UseOldHeadingCommands YES}] \hfill \\
-Also accept the old first line forms of the magic lines: \%\&pdflatex and similar lines and \%\&program= for the typesetting program, \%\&encoding= for the encoding and \%SourceDoc for the root file.
+Also accept the old forms of the magic lines: on the first line, \%\&pdflatex and similar lines and \%\&program= for the typesetting program; among the first 20 lines, \%\&encoding= for the encoding; and, at the start of any line, \%SourceDoc for the root file.
 \item[\texttt{defaults write TeXShop RedConsoleAfterError YES}] \hfill \\
 Show text typed in the console to answer a TeX error, and all later output of that run, in red.
 \item[\texttt{defaults write TeXShop OtherTeXExtensions -array 'mkiv'}] \hfill \\
@@ -278,13 +278,17 @@ The interpolation used to draw images in the Preview window: 0 (system default),
 \item[\texttt{defaults write TeXShop FlashFix NO}] \hfill \\
 Do not cover the Preview window briefly while a new version of the PDF is loaded; the cover prevents flashing.
 \item[\texttt{defaults write TeXShop FlashDelay 0.25}] \hfill \\
-How long, in seconds, the cover stays; the default is 0.5.
+How long, in seconds, the cover stays, from 0 to 2; the default is 0.5.
 \item[\texttt{defaults write TeXShop UseOutline NO}] \hfill \\
 Do not build the PDF outline in the Preview drawer.
 \item[\texttt{defaults write TeXShop PreviewDrawerOpen YES}] \hfill \\
 Open the Preview drawer when a Preview window first appears.
 \item[\texttt{defaults write TeXShop syncWithRedOvals YES}] \hfill \\
 When syncing from the source to the Preview window, circle the text in red instead of highlighting it.
+\item[\texttt{defaults write TeXShop fullscreenPageStyle 3}] \hfill \\
+The display format of a Preview window in full screen: 1 (Single Page), 2 (Double Page, the default), 3 (MultiPage) or 4 (Double MultiPage). This and fullscreenResizeOption apply only while ``Keep magnification, display format and split when entering full screen'' is off in TeXShop Settings.
+\item[\texttt{defaults write TeXShop fullscreenResizeOption 6}] \hfill \\
+The magnification of a Preview window in full screen: 1 (Actual Size), 2 (Fixed Magnification), 3 (Fit to Window, the default) or 6 (Fit to Content Width).
 \item[\texttt{defaults write TeXShop ShowSyncMarks YES}] \hfill \\
 Start with the Sync Marks tool on. Marks are shown only for documents typeset with the old pdfsync package.
 \end{description}
@@ -296,7 +300,7 @@ Do not reload a PDF file opened by itself in TeXShop when another application ch
 \item[\texttt{defaults write TeXShop RefreshTime 2}] \hfill \\
 How often, in seconds, TeXShop checks whether a PDF has changed while Always Watch for PDF Changes by Other Apps is on; the default is 1 and the minimum 0.5.
 \item[\texttt{defaults write TeXShop BringPdfFrontOnAutomaticUpdate NO}] \hfill \\
-When an external editor is used, do not bring the Preview window to the front when the PDF is updated.
+When an external editor is used, do not bring the Preview window to the front when the PDF is updated. A Preview window that is not shown still appears.
 \item[\texttt{defaults write TeXShop ExternalEditorTypesetAtStart NO}] \hfill \\
 When an external editor is used, do not typeset a document when it is opened, even if its PDF is missing or older than the source.
 \item[\texttt{defaults write TeXShop TextMateSync YES}] \hfill \\
@@ -305,6 +309,7 @@ When an external editor is used, sync from the Preview window and go to errors i
 The same with any editor, using a script /usr/local/bin/othereditor that you provide; it is called with the line number and the file. This takes precedence over TextMateSync.
 \end{description}
 
+\newpage
 {\em Windows and Saving}
 \begin{description}
 \item[\texttt{defaults write TeXShop ApplePersistence NO}] \hfill \\
@@ -316,6 +321,8 @@ When a document is opened, bring the source window in front of the Preview windo
 Make the magic line useTabs also put the files of \verb|\input| commands in tabs.
 \item[\texttt{defaults write TeXShop WatchServer NO}] \hfill \\
 Do not watch open source files for changes made by other programs, such as git or another editor. By default, a source file without unsaved changes is reloaded when another program changes it. TeXShop watches only while Autosave and Versions is on in TeXShop Settings and ApplePersistence is not NO. Restart TeXShop after changing this setting.
+\item[\texttt{defaults write TeXShop SourceWindowAlpha 0.9}] \hfill \\
+Make source windows partly transparent, from 0 to 1; 1 (the default) is opaque. PreviewWindowAlpha and ConsoleWindowAlpha do the same for Preview windows and the console. They apply to windows opened afterwards.
 \item[\texttt{defaults write TeXShop IgnoreStartOnReboot YES}] \hfill \\
 Do not reopen TeXShop automatically when you log in, even if it was running when you logged out.
 \end{description}
