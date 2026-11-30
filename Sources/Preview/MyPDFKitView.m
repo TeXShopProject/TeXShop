@@ -175,6 +175,9 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
     // stays until Escape, also when this part goes elsewhere (#35).
     TSLinkPreviewView *linkPreview;
     TSLinkPreviewView *pinnedLinkPreview;
+    // The link whose popup is to come or shown by hovering. Another link touching it closes
+    // that popup and starts the wait for its own.
+    __weak PDFAnnotation *hoveredLink;
     BOOL showsLinkPreviewCursor;
     BOOL pointerIsUnderToolbar;
     BOOL keepsPinnedLinkPreview;
@@ -5420,7 +5423,8 @@ The system then remembers the new number and sends is to the Timer which will di
  
  Then the routine checks to see if the mouse moved to a spot over a link. If so and self.handlingLink = 0,
  then this routine fires off a timer to put up a window. If so and self.handlingLink > 0, then we are already
- handling a link and nothing needs to be done.
+ handling a link and nothing needs to be done, unless it is another link: links can touch, as in a table of
+ contents, and then the popup of the first link is cancelled and a timer is fired off for the second.
  
 */
 
@@ -5509,6 +5513,45 @@ The system then remembers the new number and sends is to the Timer which will di
     [[self cursorForToolWithEvent: theEvent] set];
 }
 
+// The link annotation under the event's location, or nil.
+- (PDFAnnotation *) linkAnnotationForEvent: (NSEvent *) theEvent
+{
+    NSPoint point = [self convertPoint: [theEvent locationInWindow] fromView: nil];
+    PDFPage *page = [self pageForPoint: point nearest: NO];
+    if (!page) return nil;
+    PDFAnnotation *annotation = [page annotationAtPoint: [self convertPoint: point toPage: page]];
+    return [[annotation type] isEqualToString: @"Link"] ? annotation : nil;
+}
+
+// Whether two link annotations are one link: hyperref makes a link broken over lines one
+// annotation per line, all going to the same place, and its popup stays across them.
+- (BOOL) link: (PDFAnnotation *) link isSameLinkAs: (PDFAnnotation *) other
+{
+    if (link == other) return YES;
+    if (!link || !other) return NO;
+    PDFDestination *here = link.destination, *there = other.destination;
+    if (here && there)
+        return here.page == there.page && NSEqualPoints(here.point, there.point);
+    return !here && !there && link.URL && [link.URL isEqual: other.URL];
+}
+
+// Starts the wait before the popup of the link under the event's location appears.
+- (void) waitForLinkPreviewWithEvent: (NSEvent *) theEvent link: (PDFAnnotation *) link
+{
+    [self increaseTimerNumber];
+    hoveredLink = link;
+    NSNumber *timerNumberObject = [NSNumber numberWithInteger: self.timerNumber];
+    self.handlingLink = 1;
+    NSPoint mouseLocation = [NSEvent mouseLocation];
+    NSValue *mouseLocationValue = [NSValue valueWithPoint: mouseLocation];
+    NSArray *info = [NSArray arrayWithObjects: timerNumberObject, mouseLocationValue, theEvent, nil];
+    [NSTimer scheduledTimerWithTimeInterval:0.2
+                                     target:self
+                                   selector:@selector(handleLink:)
+                                   userInfo:info
+                                    repeats:NO];
+}
+
 - (void) mouseMoved: (NSEvent *) theEvent
 {
     // On macOS 26 and later the pages run under the title bar and the toolbar. A pointer
@@ -5547,28 +5590,27 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
         
         
         BOOL inLink = (([self areaOfInterestForMouse: theEvent] &  kPDFLinkArea) != 0);
-        
+        PDFAnnotation *link = inLink ? [self linkAnnotationForEvent: theEvent] : nil;
+
         if ( (! inLink) && (self.handlingLink > 0) && (mouseMode != 5)) {
             // [self increaseTimerNumber];
             [self killTransientLinkPreview]; // sets handlingLink to 0
         }
-        
-        
-        else if (inLink && (self.handlingLink == 0) && (mouseMode != 5)) {
-            
-            [self increaseTimerNumber];
-            NSNumber *timerNumberObject = [NSNumber numberWithInteger: self.timerNumber];
-            self.handlingLink = 1;
-            NSPoint mouseLocation = [NSEvent mouseLocation];
-            NSValue *mouseLocationValue = [NSValue valueWithPoint: mouseLocation];
-            NSArray *info = [NSArray arrayWithObjects: timerNumberObject, mouseLocationValue, theEvent, nil];
-            [NSTimer scheduledTimerWithTimeInterval:0.2
-                                             target:self
-                                           selector:@selector(handleLink:)
-                                           userInfo:info
-                                            repeats:NO];
+        // The links of a table of contents touch one another, so the pointer goes from one
+        // to the next without leaving them. The popup of the link it leaves goes away, and
+        // the next link shows its own after the usual wait, when popups are shown for it.
+        else if (inLink && (self.handlingLink > 0) && (mouseMode != 5) && link && link != hoveredLink
+                 && ![self link: link isSameLinkAs: hoveredLink]) {
+            [self killTransientLinkPreview];
+            if ([self showsLinkPopupsWithModifierFlags: [theEvent modifierFlags]])
+                [self waitForLinkPreviewWithEvent: theEvent link: link];
         }
-        
+
+
+        else if (inLink && (self.handlingLink == 0) && (mouseMode != 5)) {
+            [self waitForLinkPreviewWithEvent: theEvent link: link];
+        }
+
     }
     
     

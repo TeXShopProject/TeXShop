@@ -202,7 +202,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-popup-on-page-') as directory:
     (temporary / 'TSLinkPreviewView.m').write_text(preview_source)
     exe = Path(args.binary_out).resolve() if args.binary_out else temporary / 'probe'
     target = ['-arch', 'arm64', '-mmacosx-version-min=14.0'] if args.binary_out else []
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', *target, '-framework', 'Cocoa', '-framework', 'PDFKit',
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', *target, '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
                     *include_args(root), '-I' + str(root / 'Tests'), str(temporary / 'probe.m'),
                     str(temporary / 'TSLinkPreviewView.m'),
                     str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(exe)], check=True)

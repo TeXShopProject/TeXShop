@@ -1,6 +1,7 @@
 #import "TSLinkPreviewView.h"
 #import "TSLinkPreviewGeometry.h"
 #import "TSDocumentWindowGlass.h"
+#import "TSPreviewAppearance.h"
 #import <objc/runtime.h>
 
 // Sizes on screen, independent of the preview's magnification.
@@ -72,6 +73,11 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
     TSLinkPreviewDragResize,
     TSLinkPreviewDragSelect,
 };
+
+// In a dark preview the popup inverts what it draws, as the pages are inverted, and carries no
+// filters: a filter rendered the popup below the pixels of the screen, and blurred it.
+@interface TSLinkPreviewView () <TSPreviewInvertsItself>
+@end
 
 @implementation TSLinkPreviewView
 {
@@ -151,6 +157,8 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
 - (void)viewDidMoveToSuperview
 {
     [super viewDidMoveToSuperview];
+    // Another preview may show its pages light where this one showed them dark.
+    [self setNeedsDisplay:YES];
     PDFView *preview = nil;
     for (NSView *view = self.superview; view && !preview; view = view.superview)
         if ([view isKindOfClass:[PDFView class]]) preview = (PDFView *)view;
@@ -178,6 +186,14 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
 }
 
 - (void)drawRect:(NSRect)dirtyRect
+{
+    if (TSPreviewViewIsInverted(self))
+        TSPreviewDrawInverted(self.bounds, ^{ [self drawContent]; });
+    else
+        [self drawContent];
+}
+
+- (void)drawContent
 {
     NSRect bounds = self.bounds;
     // Since macOS 14 a view may draw outside its bounds, and the image draws the whole

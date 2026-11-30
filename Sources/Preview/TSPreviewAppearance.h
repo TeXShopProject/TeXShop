@@ -167,6 +167,60 @@ static inline CGImageRef TSPreviewCreateInvertedImage(CGImageRef image) CF_RETUR
     return inverted;
 }
 
+// A view TeXShop places over the pages that inverts what it draws itself, as the pages are
+// inverted, and so takes no filters: the link popups and the magnifying glass. A filter on a
+// view inside the document view is rendered at the page's unmagnified size, or below the
+// pixels of a Retina screen, and the popups were blurred in a dark preview.
+@protocol TSPreviewInvertsItself
+@end
+
+// Whether a view over the pages lies in a preview whose pages are drawn inverted.
+static inline BOOL TSPreviewViewIsInverted(NSView *view) {
+    for (NSView *ancestor = view.superview; ancestor; ancestor = ancestor.superview)
+        if ([ancestor isKindOfClass:PDFView.class]) return TSPreviewPagesInverted(ancestor);
+    return NO;
+}
+
+// Draws what `draw` draws inside `rect` of the view drawing now, inverted by the filters of a
+// dark preview. It is drawn into a bitmap with the pixels of the context it goes to, which
+// holds the magnification and the screen's resolution, inverted there and put back pixel for
+// pixel. Only the part inside the context's clip is drawn. Without a bitmap it is drawn as it is.
+static inline void TSPreviewDrawInverted(NSRect rect, void (NS_NOESCAPE ^draw)(void)) {
+    NSGraphicsContext *current = NSGraphicsContext.currentContext;
+    CGContextRef context = current.CGContext;
+    if (!context) { draw(); return; }
+    CGAffineTransform toDevice = CGContextGetUserSpaceToDeviceSpaceTransform(context);
+    CGRect area = CGRectIntersection(NSRectToCGRect(rect), CGContextGetClipBoundingBox(context));
+    CGRect device = CGRectIntegral(CGRectApplyAffineTransform(area, toDevice));
+    if (CGRectIsEmpty(area) || CGRectIsEmpty(device)) return;
+    size_t width = (size_t)CGRectGetWidth(device), height = (size_t)CGRectGetHeight(device);
+    CGColorSpaceRef sRGB = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef bitmap = width <= 16384 && height <= 16384
+        ? CGBitmapContextCreate(NULL, width, height, 8, 0, sRGB, (CGBitmapInfo)kCGImageAlphaPremultipliedLast) : NULL;
+    CGColorSpaceRelease(sRGB);
+    if (!bitmap) { draw(); return; }
+    CGContextTranslateCTM(bitmap, -CGRectGetMinX(device), -CGRectGetMinY(device));
+    CGContextConcatCTM(bitmap, toDevice);
+    CGContextClipToRect(bitmap, area);
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:bitmap flipped:current.isFlipped];
+    draw();
+    [NSGraphicsContext restoreGraphicsState];
+    CGImageRef image = CGBitmapContextCreateImage(bitmap);
+    CGContextRelease(bitmap);
+    CGImageRef inverted = TSPreviewCreateInvertedImage(image);
+    CGImageRelease(image);
+    if (!inverted) { draw(); return; }
+    CGContextSaveGState(context);
+    CGContextConcatCTM(context, CGAffineTransformInvert(toDevice));
+    CGContextSetInterpolationQuality(context, kCGInterpolationNone);
+    CGContextSetBlendMode(context, kCGBlendModeNormal);
+    CGContextSetAlpha(context, 1);
+    CGContextDrawImage(context, device, inverted);
+    CGContextRestoreGState(context);
+    CGImageRelease(inverted);
+}
+
 // Inside a page view PDFKit keeps, besides the tiles of the page, layers that are not
 // drawn through -drawPage:toContext:. The white paper behind the tiles and the small
 // picture of the page shown until the tiles are drawn take the filters of a dark preview, so a page does not flash white while it is drawn
@@ -242,13 +296,14 @@ static inline void TSPreparePreviewPageLayers(NSView *pageView, NSArray *filters
 // The pages, and the views TeXShop places over them (link popups, the magnifying glass,
 // selections), are drawn light. Their appearance is set view by view, because Aqua on
 // the document view is copied onto an overlay scroller. A page view carries no filter:
-// its page is inverted as it is drawn, and only the layers above are prepared. A view
-// over the pages carries the filters of a dark preview.
+// its page is inverted as it is drawn, and only the layers above are prepared. A link popup
+// or the magnifying glass inverts what it draws itself (TSPreviewInvertsItself). Any other
+// view over the pages carries the filters of a dark preview.
 static inline void TSLightenPreviewPageView(NSView *child, NSArray *filters) {
     NSAppearance *light = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     if (child.appearance != light) child.appearance = light;
     BOOL page = [NSStringFromClass(child.class) containsString:@"Page"];
-    NSArray *wanted = page ? @[] : filters;
+    NSArray *wanted = page || [child conformsToProtocol:@protocol(TSPreviewInvertsItself)] ? @[] : filters;
     if (child.contentFilters.count != wanted.count) child.contentFilters = wanted;
     if (page) TSPreparePreviewPageLayers(child, filters);
 }

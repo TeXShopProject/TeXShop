@@ -108,7 +108,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-link-clip-') as directory:
     (temporary / 'probe.m').write_text(program)
     (temporary / 'TSLinkPreviewView.m').write_text(preview_source)
     exe = temporary / 'probe'
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
                     *include_args(root), '-I' + str(root / 'Tests'), str(temporary / 'probe.m'),
                     str(temporary / 'TSLinkPreviewView.m'),
                     str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(exe)], check=True)
