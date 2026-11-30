@@ -9,6 +9,12 @@
 
 #import "OverView.h"
 #import "TSMagnifyingGlass.h"
+#import "TSPreviewAppearance.h"
+
+// In a dark preview the glass and the rubber band invert what they draw, as the pages are
+// inverted, and carry no filters: a filter rendered the glass at the page's unmagnified size.
+@interface OverView () <TSPreviewInvertsItself>
+@end
 
 @implementation OverView
 // added by Terada (from this line)
@@ -66,6 +72,15 @@
 
 
 - (void)drawRect:(NSRect) theRect
+{
+    // Everything is drawn in or along the selection rectangle.
+    if (TSPreviewViewIsInverted(self))
+        TSPreviewDrawInverted(NSIntersectionRect(theRect, NSInsetRect(theSelectionRect, -2, -2)), ^{ [self drawOverlayInRect: theRect]; });
+    else
+        [self drawOverlayInRect: theRect];
+}
+
+- (void)drawOverlayInRect:(NSRect) theRect
 {
     
     if (drawRubberBand) {
