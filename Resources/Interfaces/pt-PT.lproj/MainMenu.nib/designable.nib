@@ -1251,7 +1251,7 @@
                                     <action selector="splitWindow:" target="-1" id="pyB-ij-qkd"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Trocar vistas" keyEquivalent="2" id="LWF-C3-W2B" identifier="TSShortcut.switchSplitViews:.0">
+                            <menuItem title="Trocar vistas da pré-visualização" keyEquivalent="2" id="LWF-C3-W2B" identifier="TSShortcut.switchSplitViews:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="switchSplitViews:" target="-1" id="4Yq-N5-Mnz"/>

@@ -166,6 +166,9 @@ static void settle(NSWindow *w) {
 - (NSPanel *)magnificationPanel;
 - (BOOL)validatePreviewLayoutItem:(NSMenuItem *)item;
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item;
+// Split Window and Swap Preview Views of the single window ask where the keyboard is; not used here.
+- (BOOL)fullSplitFocusIsInPreview;
+- (id)pdfKitWindow;
 @end
 @interface MyPDFKitView : PDFView {
     BOOL _fittingContentWidth;
@@ -199,6 +202,8 @@ VIEWMETHODS
 @end
 @implementation TestDocument
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item { return YES; }
+- (BOOL)fullSplitFocusIsInPreview { return NO; }
+- (id)pdfKitWindow { return nil; }
 - (NSPanel *)magnificationPanel { return nil; }
 - (BOOL)validatePreviewLayoutItem:(NSMenuItem *)item { return YES; }
 - (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar { return @[kContentZoomKKTID]; }

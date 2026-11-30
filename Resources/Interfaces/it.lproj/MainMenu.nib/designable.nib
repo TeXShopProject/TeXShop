@@ -1251,7 +1251,7 @@
                                     <action selector="splitWindow:" target="-1" id="XlU-vW-yjy"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Cambia visualizzazione" keyEquivalent="2" id="kqP-CD-PCw" identifier="TSShortcut.switchSplitViews:.0">
+                            <menuItem title="Scambia viste dell’anteprima" keyEquivalent="2" id="kqP-CD-PCw" identifier="TSShortcut.switchSplitViews:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="switchSplitViews:" target="-1" id="ekk-Oe-EPF"/>

@@ -12321,6 +12321,25 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     return responder;
 }
 
+// The single window: the keyboard is on the side of the Preview, in one of its parts, below the
+// toolbar over them or in an item of the toolbar that belongs to the Preview, and not in the source.
+- (BOOL) fullSplitFocusIsInPreview
+{
+    if (! useFullSplitWindow || fullSplitWindow == nil)
+        return NO;
+    NSResponder *focus = fullSplitWindow.firstResponder;
+    NSView *preview = self.pdfKitWindow.pdfKitSplitView;
+    if (! [focus isKindOfClass: [NSView class]])
+        return NO;
+    NSView *view = (NSView *)focus;
+    if ([self fullSplitToolbarItemOfPreviewHoldsView: view])
+        return YES;
+    NSView *previewSide = preview.superview;
+    if (previewSide == leftView || previewSide == rightView)
+        return [view isDescendantOf: previewSide];
+    return [view isDescendantOf: preview];
+}
+
 - (void) doSeparateWindows: (id)sender;
 {
 
