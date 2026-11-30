@@ -124,9 +124,12 @@ NSData *draggedData;
 		return;
 	imageInverted = invert;
 	self.wantsLayer = YES;
-	// Drawn light and inverted, as the pages of the Preview window.
-	self.appearance = invert ? [NSAppearance appearanceNamed: NSAppearanceNameAqua] : nil;
+	// Inverted as it is drawn, as the pages of the Preview window. The view keeps the appearance of
+	// the window: an appearance of its own would pass to the scroll bars and keep the view from
+	// following macOS back to light. The knob is chosen as the Preview window chooses it.
 	self.contentFilters = invert ? TSPreviewInversionFilters() : @[];
+	if (self.enclosingScrollView)
+		TSPreviewMatchScrollerKnob(self.enclosingScrollView, invert);
 	[self setNeedsDisplay: YES];
 }
 
@@ -998,6 +1001,13 @@ failed. If you change the code below, be sure to test carefully!
 	else if ((documentType == isTIFF) || (documentType == isJPG) || (documentType == isEPS))
 	{
 		pageRect = NSMakeRect(0,0,totalWidth,totalHeight);
+		// Shown dark, the space around a picture smaller than the window is drawn light and
+		// inverted with it, as the gutter around the pages of the Preview window.
+		if (imageInverted && [NSGraphicsContext currentContextDrawingToScreen])
+		{
+			[[NSColor whiteColor] set];
+			NSRectFill(aRect);
+		}
 		if ([NSGraphicsContext currentContextDrawingToScreen])
 		{
 			[self.pageBackgroundColor set];

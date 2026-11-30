@@ -75,6 +75,10 @@ STATIC_MUTATIONS = {
     'image-own-not-told': 'appearance',
     # The image window offered no Appearance item.
     'image-no-appearance-item': 'appearance',
+    # The image view took the light appearance while inverted: the scroll bars took it, and it no longer heard macOS go back to light.
+    'image-pins-aqua': 'appearance',
+    # The space around a small picture stayed light when the picture was shown dark.
+    'image-margin-not-filled': 'appearance',
 }
 parser.add_argument('--mutation', choices=sorted(MUTATIONS) + sorted(NIB_MUTATIONS) + sorted(STATIC_MUTATIONS))
 args = parser.parse_args()
@@ -165,6 +169,10 @@ if args.mutation == 'image-not-inverted':
     pdfview = pdfview.replace('self.contentFilters = invert ? TSPreviewInversionFilters() : @[];', 'self.contentFilters = @[];', 1)
 if args.mutation == 'image-settings-only':
     pdfview = pdfview.replace('return self.myDocument ? [self.myDocument previewAppearanceMode] : [SUD integerForKey: TSPreviewAppearanceModeKey];', 'return [SUD integerForKey: TSPreviewAppearanceModeKey];', 1)
+if args.mutation == 'image-pins-aqua':
+    pdfview = pdfview.replace('	self.contentFilters = invert ? TSPreviewInversionFilters() : @[];', '	self.appearance = invert ? [NSAppearance appearanceNamed: NSAppearanceNameAqua] : nil;\n	self.contentFilters = invert ? TSPreviewInversionFilters() : @[];', 1)
+if args.mutation == 'image-margin-not-filled':
+    pdfview = pdfview.replace('		if (imageInverted && [NSGraphicsContext currentContextDrawingToScreen])', '		if (NO && imageInverted && [NSGraphicsContext currentContextDrawingToScreen])', 1)
 if args.mutation == 'image-menu-two-checks':
     pdfview = pdfview.replace('[item setState: ([item tag] == mouseMode) ? NSControlStateValueOn : NSControlStateValueOff];', 'if ([item tag] == mouseMode) [item setState: NSControlStateValueOn];', 1)
 awake = production_method(pdfview, '- (void)awakeFromNib')
@@ -178,8 +186,14 @@ if 'return self.myDocument ? [self.myDocument previewAppearanceMode] : [SUD inte
    or 'TSPreviewShouldInvert([self imageAppearanceMode], NSApp.effectiveAppearance)' not in update \
    or 'self.contentFilters = invert ? TSPreviewInversionFilters() : @[];' not in update or 'self.wantsLayer = YES;' not in update \
    or 'selector: @selector(imageAppearanceDefaultsChanged:)' not in awake or '[self updateImageAppearance];' not in awake \
-   or '[self updateImageAppearance];' not in production_method(pdfview, '- (void)viewDidChangeEffectiveAppearance'):
+   or '[self updateImageAppearance];' not in production_method(pdfview, '- (void)viewDidChangeEffectiveAppearance') \
+   or 'self.appearance' in update or 'TSPreviewMatchScrollerKnob(self.enclosingScrollView, invert);' not in update:
     problems.append('MyPDFView does not show the image in the Appearance of the Preview')
+draw = production_method(pdfview, '- (void)drawRect:(NSRect)aRect')
+image_branch = draw[draw.index('else if ((documentType == isTIFF) || (documentType == isJPG) || (documentType == isEPS))'):]
+fill = '		if (imageInverted && [NSGraphicsContext currentContextDrawingToScreen])\n		{\n			[[NSColor whiteColor] set];\n			NSRectFill(aRect);\n		}'
+if fill not in image_branch or image_branch.index(fill) > image_branch.index('NSRectClip(pageRect);'):
+    problems.append('MyPDFView: the space around a picture shown dark is not inverted with it')
 theme = (root/'Sources/Editor/TSDocument-WindowTheme.m').read_text()
 if args.mutation == 'image-own-not-told':
     theme = theme.replace('    [(MyPDFView *)[self pdfView] updateImageAppearance];\n', '', 1)
