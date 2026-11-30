@@ -1584,6 +1584,7 @@ static void TSAddContextCopyOfSubmenu(NSMenu *contextMenu, SEL action)
     TSApplyRestoreWindows(textWindow);
     TSApplyRestoreWindows(self.pdfKitWindow);
     TSApplyRestoreWindows(fullSplitWindow);
+    TSApplyRestoreWindows(outputWindow);
 
 
 

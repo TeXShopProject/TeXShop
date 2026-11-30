@@ -4,8 +4,10 @@
 Up to 6.00 RC5 the hidden setting was ApplePersistence, a key that AppKit itself reads and does not document; TeXShop
 only read it to stop watching the source files as well. Now TeXShop has its own key and uses public means only:
   * at the first launch, the old key (in TeXShop's settings, or else in the settings of every application) is copied
-    to RestoreWindows once, unless RestoreWindows is set, and removed from TeXShop's settings (AppKit reads it there) (TSPreferencesMigrateEarlierUser, run verbatim on a settings
-    domain of a temporary HOME, with the shipped FactoryDefaults.plist registered afterwards as the launch does);
+    to RestoreWindows once, unless RestoreWindows is set; NO is removed from TeXShop's settings (AppKit reads it there),
+    YES stays (it hides a NO for every application). A new user or a reset to the factory settings takes the key
+    written for every application. TSPreferencesMigrateEarlierUser and TSPreferencesMoveApplePersistence run verbatim
+    on a settings domain of a temporary HOME, with the shipped FactoryDefaults.plist, as the launch runs them;
   * with RestoreWindows NO, -[TSApplication restoreWindowWithIdentifier:state:completionHandler:], the funnel of
     every window macOS kept, brings none back (also windows kept before the setting changed), the windows of a
     document are made non-restorable (TSApplyRestoreWindows), and the source files are not watched
@@ -38,6 +40,7 @@ APP = source_file(root, 'TSApplication.m').read_text(encoding='utf-8')
 DELEGATE = source_file(root, 'TSAppDelegate.m').read_text(encoding='utf-8', errors='surrogateescape')
 DOCUMENT = source_file(root, 'TSDocument.m').read_text(encoding='latin1')
 FACTORY = root / 'Resources/Defaults/FactoryDefaults.plist'
+RESET = '        TSPreferencesMoveApplePersistence(SUD, @{});\n'
 WATCH = '    activateBauerPatch = doAutoSave && [SUD boolForKey: WatchServerKey] && TSRestoresWindows();\n'
 DOCUMENT_WINDOWS = ('    TSApplyRestoreWindows(textWindow);\n    TSApplyRestoreWindows(self.pdfKitWindow);\n'
                     '    TSApplyRestoreWindows(fullSplitWindow);\n')
@@ -47,6 +50,10 @@ MUTATIONS = {
     'no-global': ('TSPreferenceLaunch.m', '    if (old == nil)\n        old = TSSavedScalar([defaults persistentDomainForName:NSGlobalDomain] ?: @{}, OldApplePersistenceKey);\n', ''),
     # A RestoreWindows the user already set is overwritten by the old key.
     'overwrite': ('TSPreferenceLaunch.m', ' && savedSettings[RestoreWindowsKey] == nil)', ')'),
+    # ApplePersistence YES is removed too, and a NO written for every application then counts for AppKit.
+    'yes-removed': ('TSPreferenceLaunch.m', 'if (own != nil && ![own boolValue])', 'if (own != nil)'),
+    # A new user or a reset does not take ApplePersistence NO written for every application.
+    'reset-ignores-global': ('reset', RESET, ''),
     # The old key stays in TeXShop's settings, where AppKit would still read it.
     'old-kept': ('TSPreferenceLaunch.m', '        [defaults removeObjectForKey:OldApplePersistenceKey];\n', '        ;\n'),
     # The copy is made at every launch, also after the user removed RestoreWindows.
@@ -94,9 +101,14 @@ int main(int argc, char **argv) { @autoreleasepool {
     [SUD setPersistentDomain:input[@"global"] forName:NSGlobalDomain];
     // As TSAppDelegate: the saved settings, the migration of an earlier user, then the factory defaults registered.
     NSDictionary *savedSettings = [SUD persistentDomainForName:domain] ?: @{};
-    TSPreferencesMigrateEarlierUser(SUD, savedSettings);
     NSString *fileName = [NSBundle.mainBundle pathForResource:@"FactoryDefaults" ofType:@"plist" inDirectory:@"Defaults"];
-    [SUD registerDefaults:[[NSString stringWithContentsOfFile:fileName encoding:NSUTF8StringEncoding error:NULL] propertyList]];
+    NSDictionary *factory = [[NSString stringWithContentsOfFile:fileName encoding:NSUTF8StringEncoding error:NULL] propertyList];
+    BOOL reset = TSPreferencesNeedFactoryReset(SUD);
+    if (reset) {
+        [SUD setPersistentDomain:factory forName:domain]; // -[TSPreferences registerFactoryDefaults]
+RESET    } else
+        TSPreferencesMigrateEarlierUser(SUD, savedSettings);
+    [SUD registerDefaults:factory];
 
     NSMutableDictionary *result = [NSMutableDictionary dictionary];
     NSDictionary *after = [SUD persistentDomainForName:domain];
@@ -128,28 +140,32 @@ WATCH    result[@"watch"] = @(activateBauerPatch);
 '''
 
 # (name, TeXShop's settings, settings of every application, RestoreWindows read at launch, what is stored,
-#  ApplePersistence left in TeXShop's settings)
+#  ApplePersistence left in TeXShop's settings). An earlier user has TSHasBeenUsed and TetexBinPath; a new user not.
+EARLIER = {'TSHasBeenUsed': 'YES', 'TetexBinPath': '/Library/TeX/texbin'}
 CASES = [
-    ('earlier user, nothing set', {}, {}, True, None, False),
-    ('ApplePersistence NO', {'ApplePersistence': False}, {}, False, False, False),
-    ('ApplePersistence "NO" as a string', {'ApplePersistence': 'NO'}, {}, False, False, False),
-    ('ApplePersistence YES', {'ApplePersistence': True}, {}, True, True, False),
-    ('ApplePersistence NO for every application', {}, {'ApplePersistence': False}, False, False, False),
-    ('TeXShop YES before every application NO', {'ApplePersistence': True}, {'ApplePersistence': False}, True, True, False),
-    ('RestoreWindows YES already set', {'ApplePersistence': False, 'RestoreWindows': True}, {}, True, True, False),
-    ('moved before, ApplePersistence written again, RestoreWindows removed', {'ApplePersistence': False, 'ApplePersistenceMovedToRestoreWindows': True}, {}, True, None, True),
-    ('RestoreWindows NO', {'RestoreWindows': False}, {}, False, False, False),
+    ('earlier user, nothing set', {**EARLIER}, {}, True, None, False),
+    ('ApplePersistence NO', {**EARLIER, 'ApplePersistence': False}, {}, False, False, False),
+    ('ApplePersistence "NO" as a string', {**EARLIER, 'ApplePersistence': 'NO'}, {}, False, False, False),
+    ('ApplePersistence YES', {**EARLIER, 'ApplePersistence': True}, {}, True, True, True),
+    ('ApplePersistence NO for every application', {**EARLIER}, {'ApplePersistence': False}, False, False, False),
+    ('TeXShop YES before every application NO', {**EARLIER, 'ApplePersistence': True}, {'ApplePersistence': False}, True, True, True),
+    ('RestoreWindows YES already set', {**EARLIER, 'ApplePersistence': False, 'RestoreWindows': True}, {}, True, True, False),
+    ('moved before, ApplePersistence written again, RestoreWindows removed', {**EARLIER, 'ApplePersistence': False, 'ApplePersistenceMovedToRestoreWindows': True}, {}, True, None, True),
+    ('RestoreWindows NO', {**EARLIER, 'RestoreWindows': False}, {}, False, False, False),
+    ('new user', {}, {}, True, True, False),
+    ('new user, ApplePersistence NO for every application', {}, {'ApplePersistence': False}, False, False, False),
+    ('reset (no TeX path), ApplePersistence NO for TeXShop only', {'TSHasBeenUsed': 'YES', 'ApplePersistence': False}, {}, True, True, False),
 ]
 
 
-def run(texts, funnel, apply_, watch, functions_text, tmp):
+def run(texts, funnel, apply_, watch, reset_, functions_text, tmp):
     """Builds the probe with the given production texts and runs every case; the failures."""
     app = tmp / 'Probe.app/Contents'
     (app / 'MacOS').mkdir(parents=True, exist_ok=True)
     (app / 'Resources/Defaults').mkdir(parents=True, exist_ok=True)
     (app / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'org.texshop.test.RestoreWindows', 'CFBundleExecutable': 'probe'}))
     (app / 'Resources/Defaults/FactoryDefaults.plist').write_text(FACTORY.read_text(encoding='utf-8'))
-    program = PROGRAM.replace('FUNCTIONS', functions_text).replace('FUNNEL', funnel).replace('WATCH', watch)
+    program = PROGRAM.replace('FUNCTIONS', functions_text).replace('FUNNEL', funnel).replace('WATCH', watch).replace('RESET', reset_)
     (tmp / 'probe.m').write_text(program)
     for name, text in texts.items():
         (tmp / name).write_text(text)
@@ -162,7 +178,7 @@ def run(texts, funnel, apply_, watch, functions_text, tmp):
         home = tmp / f'home{index}'
         (home / 'Library/Preferences').mkdir(parents=True)
         case = tmp / f'case{index}.json'
-        case.write_text(json.dumps({'app': {'TSHasBeenUsed': 'YES', 'TetexBinPath': '/Library/TeX/texbin', **own}, 'global': everyone}))
+        case.write_text(json.dumps({'app': own, 'global': everyone}))
         env = {**os.environ, 'HOME': str(home), 'CFFIXED_USER_HOME': str(home), 'TMPDIR': str(tmp) + '/'}
         out = subprocess.run([str(app / 'MacOS/probe'), str(case)], capture_output=True, text=True, timeout=60, env=env)
         if out.returncode:
@@ -189,8 +205,11 @@ def main():
         'restores': method(APP, 'BOOL TSRestoresWindows(void)'),
         'apply': method(APP, 'void TSApplyRestoreWindows(NSWindow *window)'),
         'watch': WATCH,
+        'reset': RESET,
     }
     problems = []
+    if DELEGATE.count('registerFactoryDefaults];\n        // ApplePersistence written for every application, as for earlier users.\n' + RESET) != 1:
+        problems.append('the reset to the factory settings does not take ApplePersistence written for every application')
     if DELEGATE.count(WATCH) != 1:
         problems.append('TSAppDelegate does not decide the watching with TSRestoresWindows()')
     if '@"ApplePersistence"' in DELEGATE or '@"ApplePersistence"' in APP:
@@ -210,10 +229,10 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix='texshop-restore-windows-') as tmp:
         tmp = Path(tmp)
-        failures = run(texts, parts['funnel'], parts['apply'], parts['watch'], functions(parts), tmp / 'base')
+        failures = run(texts, parts['funnel'], parts['apply'], parts['watch'], parts['reset'], functions(parts), tmp / 'base')
         program = (tmp / 'base/probe.m').read_text()
         verify_embedded(program, [('complete method: funnel', APP, parts['funnel']), ('complete method: TSRestoresWindows', APP, parts['restores']),
-                                  ('complete method: TSApplyRestoreWindows', APP, parts['apply']), ('statements: watch', DELEGATE, parts['watch'])])
+                                  ('complete method: TSApplyRestoreWindows', APP, parts['apply']), ('statements: watch', DELEGATE, parts['watch']), ('statements: reset', DELEGATE, parts['reset'])])
         for failure in failures:
             print('FAIL: ' + failure)
         if failures or problems:
@@ -230,7 +249,7 @@ def main():
             else:
                 assert mutated_parts[where].count(old) == 1, mutation
                 mutated_parts[where] = mutated_parts[where].replace(old, new)
-            result = run(mutated_texts, mutated_parts['funnel'], mutated_parts['apply'], mutated_parts['watch'], functions(mutated_parts), tmp / f'm{index}')
+            result = run(mutated_texts, mutated_parts['funnel'], mutated_parts['apply'], mutated_parts['watch'], mutated_parts['reset'], functions(mutated_parts), tmp / f'm{index}')
             print(('caught' if result else 'MISSED') + f': {mutation}' + (f' ({result[0]})' if result else ''))
             if not result:
                 missed.append(mutation)

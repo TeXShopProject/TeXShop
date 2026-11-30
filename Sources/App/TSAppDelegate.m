@@ -391,6 +391,8 @@ static void TSInstallAdvancedFindFieldStyle(void)
 	if (TSPreferencesNeedFactoryReset(SUD)) {
         // then no defaults have ever been set, so we need to set them on disk
 		[[TSPreferences sharedInstance] registerFactoryDefaults];
+        // ApplePersistence written for every application, as for earlier users.
+        TSPreferencesMoveApplePersistence(SUD, @{});
 	} else {
 		// after the decision above, and only for those whose settings were kept
 		TSPreferencesMigrateEarlierUser(SUD, savedSettings);

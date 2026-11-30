@@ -313,7 +313,7 @@ The same with any editor, using a script /usr/local/bin/othereditor that you pro
 {\em Windows and Saving}
 \begin{description}
 \item[\texttt{defaults write TeXShop RestoreWindows NO}] \hfill \\
-Do not let macOS keep the windows open when TeXShop quits, so that they are not reopened when TeXShop starts again. This also stops TeXShop from watching open source files (see WatchServer). Restart TeXShop after changing this setting. Before TeXShop 6.00 this setting was called ApplePersistence; a value written under that name for TeXShop is moved to RestoreWindows once, when TeXShop 6.00 first starts.
+Do not let macOS keep the windows open when TeXShop quits, so that they are not reopened when TeXShop starts again. This also stops TeXShop from watching open source files (see WatchServer). Restart TeXShop after changing this setting. Before TeXShop 6.00 this setting was ApplePersistence, a setting of macOS itself. When TeXShop 6.00 first starts, ApplePersistence written for TeXShop, or else for every application (\texttt{defaults write -g}), is copied to RestoreWindows once. ApplePersistence NO written for TeXShop is then removed. One written for every application is left as it is; while it is there, macOS itself keeps no windows of any application, whatever RestoreWindows says.
 
 \item[\texttt{defaults write TeXShop OpenWithSourceInFront YES}] \hfill \\
 When a document is opened, bring the source window in front of the Preview window. This is not done for the documents macOS reopens when TeXShop starts: their windows come back in the order they had when TeXShop quit.
