@@ -7,6 +7,8 @@
 static const CGFloat TSFullSplitMinimumFraction = 0.1;
 // Neither side can be dragged narrower than this; dragged to less than half of it, the side folds away.
 static const CGFloat TSFullSplitMinimumWidth = 150;
+// The narrowest the handle over a divider at the leading edge is.
+static const CGFloat TSFullSplitEdgeHandleWidth = 5;
 
 typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     TSFullSplitFoldNone = 0,
@@ -172,6 +174,20 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     return splitView.isVertical && splitView.subviews.count == 2;
 }
 
+// On macOS 26 and later the toolbar item that follows the divider (NSTrackingSeparatorToolbarItem)
+// takes a delegate of the split view to be an NSSplitViewController, and asks it for the items next
+// to the divider without checking that it answers: creating the item raised an exception. The sides
+// here are no split view items.
+- (nullable id)_leadingItemAtDividerIndex:(NSInteger)dividerIndex
+{
+    return nil;
+}
+
+- (nullable id)_trailingItemAtDividerIndex:(NSInteger)dividerIndex
+{
+    return nil;
+}
+
 #pragma mark Dragging
 
 - (void)splitViewWillResizeSubviews:(NSNotification *)notification
@@ -276,8 +292,9 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     TSFullSplitEdgeHandle *handle = self.edgeHandle;
     if (handle.superview != superview)
         [superview addSubview:handle positioned:NSWindowAbove relativeTo:splitView];
+    // At least as easy to hit as a thin divider that NSSplitView tracks itself.
     NSRect frame = splitView.frame;
-    frame.size.width = splitView.dividerThickness;
+    frame.size.width = MAX(splitView.dividerThickness, TSFullSplitEdgeHandleWidth);
     handle.frame = frame;
     handle.hidden = NO;
     [splitView.window invalidateCursorRectsForView:handle];
@@ -311,7 +328,10 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     NSSplitView *splitView = self.splitView;
     NSView *sourceSide = [self sourceSide];
     CGFloat width = [self sharedWidth];
-    double fraction = [TSFullSplitDivider usableFraction:self.openSourceFraction];
+    // As wide as before, even narrower than a tenth of a wide window; the minimum width still holds.
+    double fraction = self.openSourceFraction;
+    if (!isfinite(fraction) || fraction <= 0 || fraction >= 1)
+        fraction = 0;
     if (fraction == 0)
         fraction = [TSFullSplitDivider usableFraction:[NSUserDefaults.standardUserDefaults doubleForKey:FullSplitSourceFractionKey]];
     if (fraction == 0)

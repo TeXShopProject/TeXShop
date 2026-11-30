@@ -79,6 +79,8 @@
 - (void) becomeMainWindow;
 - (void) resignMainWindow;
 - (BOOL)makeFirstResponder:(NSResponder *)aResponder;
+// Opens the side of the source or the Preview that holds a view, when it is folded away.
+- (void)revealSideOfView:(NSView *)view;
 - (void)associatedWindow:(id)sender;
 - (void)abort:(id)sender;
 - (void)performFindPanelAction: sender;

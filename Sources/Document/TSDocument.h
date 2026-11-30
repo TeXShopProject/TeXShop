@@ -843,6 +843,8 @@ enum RootCommand
 - (void) doAssociatedWindow;
 // The single window: opens the side of the source (YES) or of the Preview (NO) when it is folded away.
 - (void) revealFullSplitSide: (BOOL)source;
+- (void) revealFullSplitSideOfView: (NSView *)view;
+- (NSResponder *) fullSplitResponderFor: (NSResponder *)responder;
 - (void) makeWindowControllers;
 - (void) runPageLayout:sender;
 - (NSSearchField *) pdfKitSearchField;

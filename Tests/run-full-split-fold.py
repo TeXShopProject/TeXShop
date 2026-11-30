@@ -3,16 +3,19 @@
 
 Neither side can be dragged narrower than 150 points. Dragged close to the edge,
 a side folds away, as the sidebar of a Finder window does, and the divider stays
-at the edge. The keyboard leaves a folded side. The side opens again at the width
-it had before: by dragging the divider out of the edge, with Source <=> Preview
-(Command-1), and when TeXShop shows that side itself (SyncTeX, a jump to an
-error). Typesetting alone does not open it. Folding is not remembered for other
+at the edge. The keyboard leaves a folded side and never goes into one. The side
+opens again at the width it had before: by dragging the divider out of the edge,
+with Source <=> Preview (Command-1, wherever the keyboard is), and when TeXShop
+shows that side itself (SyncTeX, a jump to an error, a tag, a label, the outline,
+the search of the Preview, Advanced Find). Typesetting alone does not open it. The
+toolbar item that follows the divider on macOS 26 and later can still be made. Folding is not remembered for other
 windows; it comes back when TeXShop restores the window, and it stays with its
 side when the source and the Preview change sides.
 
 The production TSFullSplitDivider runs unchanged, with TSDocument's methods
 restoreFullSplitDivider, focusFullSplitSide:, revealFullSplitSide:,
-doAssociatedWindow and followSourceSideInFullSplitWindow, on the window of the
+revealFullSplitSideOfView:, fullSplitResponderFor:, doAssociatedWindow and
+followSourceSideInFullSplitWindow, on the window of the
 compiled TSDocument nib, which is never ordered on screen. The divider is dragged
 through NSSplitView's own tracking, and out of the leading edge through the
 handle TSFullSplitDivider puts there. The calls from SyncTeX, from the error
@@ -47,15 +50,14 @@ MUTATIONS = {
         '        [splitView setPosition:round(x) ofDividerAtIndex:0];\n        self.restoring = NO;\n'
         '        if ([self sourceShare] > 0) [NSUserDefaults.standardUserDefaults setDouble:[self sourceShare] forKey:FullSplitSourceFractionKey];\n'),
     'reveal-at-half': ('TSFullSplitDivider.m',
-        '    double fraction = [TSFullSplitDivider usableFraction:self.openSourceFraction];\n', '    double fraction = 0;\n'),
+        '    double fraction = self.openSourceFraction;\n', '    double fraction = 0;\n'),
     'not-noted': ('TSFullSplitDivider.m',
         '    if (self.foldChanged)\n        self.foldChanged();\n', ''),
     'stays-folded-on-move': ('TSFullSplitDivider.m',
         '    if (fraction == 0 && fold != TSFullSplitFoldNone) {\n        [self reveal:fold == TSFullSplitFoldSource];\n        return;\n    }\n', ''),
     # TSDocument.
     'command-1-folded': ('TSDocument.m',
-        '    BOOL toPreview = [fullSplitWindow firstResponder] == textView;\n    [self revealFullSplitSide: ! toPreview];\n',
-        '    BOOL toPreview = [fullSplitWindow firstResponder] == textView;\n'),
+        '    [self revealFullSplitSide: ! toPreview];\n', ''),
     'swap-moves-fold': ('TSDocument.m',
         '    if (sourceFolded || previewFolded)\n        [self.fullSplitDivider fold: sourceFolded];\n', ''),
     'error-folded': ('TSDocument.m',
@@ -66,7 +68,30 @@ MUTATIONS = {
     'restored-open': ('TSDocument.m',
         '                [self.fullSplitDivider fold: folded == 1];\n', ''),
     'restored-width-lost': ('TSDocument.m',
-        '                if (share > 0)\n                    self.fullSplitDivider.openSourceFraction = share;\n', ''),
+        '                if (isfinite(share) && share > 0 && share < 1)\n                    self.fullSplitDivider.openSourceFraction = share;\n', ''),
+    'restored-width-a-tenth': ('TSDocument.m',
+        '                double share = [coder decodeDoubleForKey:@"TSFullSplitOpenSourceShare"];\n',
+        '                double share = [TSFullSplitDivider usableFraction: [coder decodeDoubleForKey:@"TSFullSplitOpenSourceShare"]];\n'),
+    'reveal-at-least-a-tenth': ('TSFullSplitDivider.m',
+        '    double fraction = self.openSourceFraction;\n', '    double fraction = [TSFullSplitDivider usableFraction:self.openSourceFraction];\n'),
+    'tracking-item-raises': ('TSFullSplitDivider.m',
+        '- (nullable id)_trailingItemAtDividerIndex:(NSInteger)dividerIndex\n{\n    return nil;\n}\n', ''),
+    'handle-one-point': ('TSFullSplitDivider.m',
+        '    frame.size.width = MAX(splitView.dividerThickness, TSFullSplitEdgeHandleWidth);\n',
+        '    frame.size.width = splitView.dividerThickness;\n'),
+    'command-1-from-a-field': ('TSDocument.m',
+        '    if ([self.fullSplitDivider isFolded: NO])\n        toPreview = YES;\n', '    if (NO)\n        toPreview = YES;\n'),
+    'keyboard-into-folded': ('TSDocument.m',
+        '    if ([self.fullSplitDivider isFolded: YES] && [view isDescendantOf: splitView])\n        return (NSResponder *)self.myPDFKitView ?: responder;\n', ''),
+    'window-lets-keyboard-in': ('TSFullSplitWindow.m',
+        '        aResponder = [self.myDocument fullSplitResponderFor: aResponder];\n', '        ;\n'),
+    'tag-folded': ('TSDocument.m',
+        '            [textView scrollRangeToVisible: gotoRange];\n            [self revealFullSplitSide: YES];\n',
+        '            [textView scrollRangeToVisible: gotoRange];\n'),
+    'outline-folded': ('MyPDFKitView.m',
+        '\t\t[self.window performSelector: @selector(revealSideOfView:) withObject: self];\n}', '\t\t;\n}'),
+    'advanced-find-folded': ('TSAdvancedFindResultsView.m',
+        '        [(id<TSRevealsSideOfView>)textView.window revealSideOfView:textView];\n', '        ;\n'),
     'sync-to-source-folded': ('TSDocument-SyncTeX.m',
         '        else\n            [newDocument revealFullSplitSide: YES];\n', ''),
     'sync-to-preview-folded': ('TSDocument-SyncTeX.m',
@@ -80,7 +105,7 @@ parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 names = ('TSFullSplitDivider.m', 'TSPreviewSplitDivider.m', 'TSDocument.m', 'TSDocument-SyncTeX.m', 'TSDocument-SyncOld.m',
-         'TSDocument-SyncConTeXt.m', 'MyPDFKitView.m', 'TSDocument-Jobs.m')
+         'TSDocument-SyncConTeXt.m', 'MyPDFKitView.m', 'TSDocument-Jobs.m', 'TSFullSplitWindow.m', 'TSAdvancedFindResultsView.m')
 original = {name: source_file(root, name).read_text(encoding='latin1') for name in names}
 text = dict(original)
 if args.mutation:
@@ -141,12 +166,37 @@ check(re.search(r'if \(useFullSplitWindow\) \{[^}]*\[coder encodeInteger: folded
 restore = production_method(document, '- (void)restoreStateWithCoder:(NSCoder *)coder')
 check(re.search(r'\[self restoreFullSplitDivider\];\s*NSInteger folded = \[coder decodeIntegerForKey:@"TSFullSplitFoldedSide"\];\s*'
                 r'if \(folded == 1 \|\| folded == 2\) \{\s*\[self\.fullSplitDivider fold: folded == 1\];\s*'
-                r'CGFloat share = \[TSFullSplitDivider usableFraction: \[coder decodeDoubleForKey:@"TSFullSplitOpenSourceShare"\]\];\s*'
-                r'if \(share > 0\)\s*self\.fullSplitDivider\.openSourceFraction = share;', restore),
+                r'(?://[^\n]*\s*)?double share = \[coder decodeDoubleForKey:@"TSFullSplitOpenSourceShare"\];\s*'
+                r'if \(isfinite\(share\) && share > 0 && share < 1\)\s*self\.fullSplitDivider\.openSourceFraction = share;', restore),
       'a restored single window folds its side after the divider is in place, then takes the width it had')
 
+# Other jumps into a folded side open it: tags and labels into the source; the outline, the search
+# results of the drawer and the toolbar search of the single window into the Preview; Advanced Find into
+# the source, through the window. The single window lets the keyboard into no folded side.
+for name, signature, call, label in [
+        ('TSDocument.m', '- (void) doLabel: (id)sender', '[self revealFullSplitSide: YES];', 'a label opens a folded source'),
+        ('TSDocument.m', '- (void) doTag: (id)sender', '[self revealFullSplitSide: YES];', 'a tag opens a folded source'),
+        ('MyPDFKitView.m', '- (IBAction) takeDestinationFromOutline: (id) sender', '[self.window performSelector: @selector(revealSideOfView:) withObject: self];', 'the outline opens a folded Preview'),
+        ('MyPDFKitView.m', '- (void) tableViewSelectionDidChange: (NSNotification *) notification', '[self.window performSelector: @selector(revealSideOfView:) withObject: self];', 'a search result of the drawer opens a folded Preview'),
+        ('MyPDFKitView.m', '- (void) doFindOneFullWindow: (id) sender', '[self.window performSelector: @selector(revealSideOfView:) withObject: self];', 'the toolbar search of the single window opens a folded Preview'),
+        ('TSAdvancedFindResultsView.m', '- (BOOL)showItemAtRow:(NSInteger)row', '[(id<TSRevealsSideOfView>)textView.window revealSideOfView:textView];', 'a result of Advanced Find opens a folded source'),
+        ]:
+    try:
+        body = production_method(text[name], signature)
+    except AssertionError:
+        check(False, f'{name}: one {signature}')
+        continue
+    check(call in body, label)
+check(compiled(text['TSFullSplitWindow.m']).count('- (BOOL)makeFirstResponder:(NSResponder *)aResponder\n{\n    BOOL\tresult;\n    \n'
+      '    // Not into a side folded away (a window without its document sends it where it is asked).\n'
+      '    if (self.myDocument != nil)\n        aResponder = [self.myDocument fullSplitResponderFor: aResponder];\n'
+      '    result = [super makeFirstResponder:aResponder];') == 1, 'the single window sends the keyboard to the open side')
+check('- (void)revealSideOfView:(NSView *)view\n{\n    [self.myDocument revealFullSplitSideOfView: view];\n}' in text['TSFullSplitWindow.m'],
+      'the single window opens the side of a view for Advanced Find')
+
 methods = ['- (void) restoreFullSplitDivider', '- (void) focusFullSplitSide: (BOOL)source', '- (void) revealFullSplitSide: (BOOL)source',
-           '- (void) doAssociatedWindow', '- (void) followSourceSideInFullSplitWindow']
+           '- (void) doAssociatedWindow', '- (void) followSourceSideInFullSplitWindow',
+           '- (void) revealFullSplitSideOfView: (NSView *)view', '- (NSResponder *) fullSplitResponderFor: (NSResponder *)responder']
 extracted = {m: production_method(document, m) for m in methods}
 fragments = [('complete method:' + m, original['TSDocument.m'], production_method(original['TSDocument.m'], m)) for m in methods]
 
@@ -195,6 +245,18 @@ static NSMutableDictionary *outlets;
 - (void)keepSidesInFullSplitToolbar {}
 - (void)annotationBarFollowWindowChange {}
 METHODS
+@end
+@interface TrackingToolbar : NSObject <NSToolbarDelegate>
+@property NSSplitView *split;
+@end
+@implementation TrackingToolbar
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)identifier willBeInsertedIntoToolbar:(BOOL)flag {
+    if ([identifier isEqualToString:@"sides"])
+        return [NSTrackingSeparatorToolbarItem trackingSeparatorToolbarItemWithIdentifier:identifier splitView:self.split dividerIndex:0];
+    return [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
+}
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar { return @[@"a", @"sides", @"b"]; }
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar { return @[@"a", @"sides", @"b"]; }
 @end
 static void Register(NSString *name, Class base) {
     Class c = objc_allocateClassPair(base, name.UTF8String, 0);
@@ -333,7 +395,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check([doc.fullSplitDivider isFolded:YES] && ![doc.fullSplitDivider isFolded:NO], @"the divider says the source is folded");
     // The divider stays at the edge, with a handle over it that takes the drag.
     NSView *handle = EdgeHandle(doc);
-    Check(handle != nil && NSMinX(handle.frame) == NSMinX(Sides(doc).frame) && NSWidth(handle.frame) == Sides(doc).dividerThickness &&
+    Check(handle != nil && NSMinX(handle.frame) == NSMinX(Sides(doc).frame) && NSWidth(handle.frame) == MAX(Sides(doc).dividerThickness, 5) &&
           NSHeight(handle.frame) == NSHeight(Sides(doc).frame), @"a handle lies over the divider at the edge");
     // Resizing the window keeps it folded.
     [doc->fullSplitWindow setFrame:NSMakeRect(40, 40, 1300, 700) display:NO];
@@ -372,6 +434,34 @@ int main(int argc, char **argv) { @autoreleasepool {
     [doc doAssociatedWindow];
     Check(!PreviewFolded(doc) && Near(SourceWidth(doc), 400), @"Source <=> Preview opens the folded Preview as wide as before");
     Check(doc->fullSplitWindow.firstResponder == doc.myPDFKitView, @"Source <=> Preview gives the opened Preview the keyboard");
+    // With a side folded, Command-1 opens it wherever the keyboard is, as in a search field of the toolbar.
+    Drag(doc, Shared(doc) - 30);
+    [doc->fullSplitWindow makeFirstResponder:nil];
+    [doc doAssociatedWindow];
+    Check(!PreviewFolded(doc) && doc->fullSplitWindow.firstResponder == doc.myPDFKitView, @"Source <=> Preview opens a folded Preview from outside both sides");
+    Drag(doc, 20);
+    [doc->fullSplitWindow makeFirstResponder:nil];
+    [doc doAssociatedWindow];
+    Check(!SourceFolded(doc) && doc->fullSplitWindow.firstResponder == doc->textView, @"Source <=> Preview opens a folded source from outside both sides");
+    // The keyboard does not go into a folded side: the window gives it to the open side.
+    Drag(doc, 20);
+    Check([doc fullSplitResponderFor:doc->textView] == doc.myPDFKitView, @"the keyboard meant for a folded source goes to the Preview");
+    Check([doc fullSplitResponderFor:doc.myPDFKitView] == doc.myPDFKitView, @"the keyboard goes to the open Preview");
+    NSTextField *outside = [NSTextField new];
+    Check([doc fullSplitResponderFor:outside] == outside, @"a field outside the sides keeps the keyboard");
+    [doc revealFullSplitSideOfView:doc->textView];
+    Check(!SourceFolded(doc) && Near(SourceWidth(doc), 400), @"opening the side of a view in the source opens the source");
+    Check([doc fullSplitResponderFor:doc->textView] == doc->textView, @"an open source takes the keyboard");
+    Drag(doc, Shared(doc) - 30);
+    Check([doc fullSplitResponderFor:doc.myPDFKitView] == doc->textView, @"the keyboard meant for a folded Preview goes to the source");
+    [doc revealFullSplitSideOfView:doc.myPDFKitView];
+    Check(!PreviewFolded(doc), @"opening the side of a view in the Preview opens the Preview");
+    doc->useFullSplitWindow = NO;
+    Drag(doc, 20);
+    Check([doc fullSplitResponderFor:doc->textView] == doc->textView, @"(outside the single window the keyboard goes where it is sent)");
+    doc->useFullSplitWindow = YES;
+    [doc revealFullSplitSide:YES];
+    Drag(doc, 400);
     // Command-1 between open sides only moves the keyboard.
     [doc doAssociatedWindow];
     Check(doc->fullSplitWindow.firstResponder == doc->textView && Near(SourceWidth(doc), 400), @"Source <=> Preview between open sides");
@@ -435,6 +525,49 @@ int main(int argc, char **argv) { @autoreleasepool {
     [defaults removeObjectForKey:FullSplitSourceFractionKey];
     [other restoreFullSplitDivider];
     Check(!SourceFolded(other) && Near(SourceWidth(other), 300), @"with nothing remembered, a window put together again opens its folded side");
+
+    // A wide window: a source at its minimum width, narrower than a tenth, opens again at that width,
+    // also when restored.
+    TSDocument *wide = Open(2400, NO);
+    Drag(wide, 150);
+    Drag(wide, 20);
+    [wide revealFullSplitSide:YES];
+    Check(Near(SourceWidth(wide), 150), @"a source folded at its minimum width in a wide window opens at that width");
+
+    // The toolbar item that follows the divider (macOS 26 and later) can be made while the divider is the
+    // split view's delegate, as when the sides change places or the item is put back.
+    NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"fold-test"];
+    TrackingToolbar *owner = [TrackingToolbar new];
+    owner.split = Sides(wide);
+    toolbar.delegate = owner;
+    BOOL made = YES;
+    @try {
+        wide->fullSplitWindow.toolbar = toolbar;
+        while (toolbar.items.count > 0)
+            [toolbar removeItemAtIndex:toolbar.items.count - 1];
+        for (NSString *identifier in @[@"b", @"sides", @"a"])
+            [toolbar insertItemWithItemIdentifier:identifier atIndex:toolbar.items.count];
+        Drag(wide, 20);
+        Drag(wide, 600);
+        [wide->fullSplitWindow layoutIfNeeded];
+    } @catch (NSException *exception) {
+        made = NO;
+        printf("(%s)\n", exception.reason.UTF8String);
+    }
+    Check(made && [toolbar.items[1] isKindOfClass:NSTrackingSeparatorToolbarItem.class],
+          @"the toolbar item that follows the divider is made and put back with the divider as delegate");
+    wide->fullSplitWindow.toolbar = nil;
+
+    // With a thin divider the handle at the edge is still easy to hit.
+    TSDocument *thin = Open(1000, NO);
+    Sides(thin).dividerStyle = NSSplitViewDividerStyleThin;
+    [Sides(thin) adjustSubviews];
+    Drag(thin, 400);
+    Drag(thin, 20);
+    Check(Sides(thin).dividerThickness < 5 && EdgeHandle(thin) != nil && NSWidth(EdgeHandle(thin).frame) == 5,
+          @"over a thin divider the handle at the edge is 5 points wide");
+    Drag(thin, 400);
+    Check(!SourceFolded(thin) && Near(SourceWidth(thin), 400), @"a thin divider is dragged out of the edge too");
 
     // A very narrow window: the minimum width gives way to a third of it.
     TSDocument *narrow = Open(330, NO);

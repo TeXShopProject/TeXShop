@@ -3698,6 +3698,9 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 	if (destination)
 		[self keepPinnedLinkPreviewThroughMove];
 	[self goToDestination: destination];
+	// The single window opens a Preview folded away (TSFullSplitWindow).
+	if ([self.window respondsToSelector: @selector(revealSideOfView:)])
+		[self.window performSelector: @selector(revealSideOfView:) withObject: self];
 }
 
 
@@ -3911,6 +3914,9 @@ TeXShop supports search through the drawer in the Preview Window using sample co
         [self.myDocument.pdfKitWindow.activeView scrollSelectionToVisible:self];
     }
     
+        // A Preview folded away opens first.
+        if ([self.window respondsToSelector: @selector(revealSideOfView:)])
+            [self.window performSelector: @selector(revealSideOfView:) withObject: self];
         [[self.myDocument fullSplitWindow] makeFirstResponder: self.myDocument.pdfKitWindow.activeView ];
 }
 
@@ -4416,6 +4422,9 @@ TeXShop supports search through the drawer in the Preview Window using sample co
             }
         else 
             [self.myDocument.pdfKitWindow.activeView scrollSelectionToVisible: self.myDocument.pdfKitWindow.activeView];
+        // The single window opens a Preview folded away (TSFullSplitWindow).
+        if ([self.window respondsToSelector: @selector(revealSideOfView:)])
+            [self.window performSelector: @selector(revealSideOfView:) withObject: self];
             
 	}
 }

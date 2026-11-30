@@ -8,6 +8,11 @@
 static NSUserInterfaceItemIdentifier const TSLineColumn = @"line";
 static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
 
+// A window that can open the part that holds a view, when that part is folded away (TSFullSplitWindow).
+@protocol TSRevealsSideOfView <NSObject>
+- (void)revealSideOfView:(NSView *)view;
+@end
+
 @interface TSAdvancedFindResultsView ()
 @property (nonatomic, readwrite, nullable) TSAdvancedFindResults *results;
 @property (nonatomic, readwrite, weak) NSTextView *textView;
@@ -322,6 +327,9 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
     }
     textView.selectedRange = item.currentRange;
     [textView scrollRangeToVisible:item.currentRange];
+    // The single window of the source and the Preview opens the source when it is folded away.
+    if ([textView.window respondsToSelector:@selector(revealSideOfView:)])
+        [(id<TSRevealsSideOfView>)textView.window revealSideOfView:textView];
     if (textView.window.isVisible)
         [textView showFindIndicatorForRange:item.currentRange];
     return YES;
