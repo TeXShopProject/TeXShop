@@ -100,6 +100,9 @@
 #define MAXNUMOFTABS 20
 
 @interface TSDocument ()
+// While macOS brings the windows of the document back on launch: they are then put in their place among
+// the windows by macOS, and the source is not brought in front of them (#71).
+@property BOOL loadingRestoredWindows;
 // Keep external PDF observation independent of source-file watching.
 @property (copy) NSString *externalPDFLoadedSignature;
 // The state of the file when the PDF on display was read, also for a locked PDF, which shows no
@@ -860,13 +863,17 @@ withDarkColors = NO;
 - (void)restoreDocumentWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state
                           completionHandler:(void (^)(NSWindow *, NSError *))completionHandler
 {
+    BOOL loading = self.loadingRestoredWindows;
+    self.loadingRestoredWindows = YES;
     if (! [identifier isEqualToString: TSFullSplitWindowRestorationIdentifier]) {
         [super restoreDocumentWindowWithIdentifier: identifier state: state completionHandler: completionHandler];
+        self.loadingRestoredWindows = loading;
         return;
     }
     if (self.windowControllers.count == 0)
         [self makeWindowControllers];
     NSWindow *sourceWindow = [self.standardController window];
+    self.loadingRestoredWindows = loading;
     [self restoreUseOfFullSplitWindow: YES];
     completionHandler(useFullSplitWindow ? fullSplitWindow : sourceWindow, nil);
 }
@@ -875,9 +882,12 @@ withDarkColors = NO;
 // (#71); nil when the document shows no Preview of its own.
 - (NSWindow *)previewWindowForRestoration
 {
+    BOOL loading = self.loadingRestoredWindows;
+    self.loadingRestoredWindows = YES;
     if (self.windowControllers.count == 0)
         [self makeWindowControllers];
     [self.standardController window];
+    self.loadingRestoredWindows = loading;
     if (skipTextWindow || _externalEditor || ! PDFfromKit)
         return nil;
     // The Preview had a window of its own when TeXShop quit, whatever the setting for new documents.
@@ -2082,14 +2092,21 @@ if (! skipTextWindow) {
     
     else if ((atLeastSierra) && (value == 1) && (! [SUD boolForKey:SourceAndPreviewInSameWindowKey])  && (! _externalEditor) && PDFfromKit && (! self.useTabs) && (! self.useTabsWithFiles))
     {
-        SEL aSelector = @selector(activateFrontWindow);
-        [self performSelector: aSelector withObject: self afterDelay: .5];
+        // A document macOS brings back keeps its place among the windows (#71).
+        if (! self.loadingRestoredWindows) {
+            SEL aSelector = @selector(activateFrontWindow);
+            [self performSelector: aSelector withObject: self afterDelay: .5];
+        }
     }
     
     else
     {
-        SEL aSelector = @selector(switchFrontWindow);
-        [self performSelector: aSelector withObject: self afterDelay: .5];
+        // Open With Source in Front is for a document opened now; one macOS brings back keeps its place
+        // among the windows (#71).
+        if (! self.loadingRestoredWindows) {
+            SEL aSelector = @selector(switchFrontWindow);
+            [self performSelector: aSelector withObject: self afterDelay: .5];
+        }
     
      if ((self.useTabs) || (self.useTabsWithFiles))
     {
