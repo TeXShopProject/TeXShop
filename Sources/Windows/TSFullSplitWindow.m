@@ -127,9 +127,15 @@
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
-    // Split Window splits the source here, and Use One Window is checked: the document says so.
+    // Split Window splits the side with the keyboard and is checked as that side is split.
+    if (item.action == @selector(splitWindow:) && [self.myDocument fullSplitFocusIsInPreview])
+        return [self.myDocument.pdfKitWindow validateMenuItem:item];
+    // Use One Window is checked: the document says so.
     if (item.action == @selector(splitWindow:) || item.action == @selector(doMove:))
         return [self.myDocument validateMenuItem:item];
+    // Swap Preview Views works on the Preview, so only while the keyboard is there.
+    if (item.action == @selector(switchSplitViews:))
+        return [self.myDocument fullSplitFocusIsInPreview];
     if (item.action == @selector(displayChoicesPanel:))
         return [self.myDocument validateAnnotationBarItem: item];
     if (item.action == @selector(changePageStyle:))
@@ -147,10 +153,12 @@
     [[self myDocument] changePreviewLayout:sender];
 }
 
-// Preview > Switch Views, also while the source is focused (#83). The Preview window keeps the
-// split of the preview, also in the combined window, so it switches the parts or the views.
+// Swap Preview Views, while the keyboard is on the side of the Preview. The Preview window keeps
+// the split of the preview, also in the combined window, so it switches the parts or the views.
 - (void)switchSplitViews: (id)sender
 {
+    if (! [self.myDocument fullSplitFocusIsInPreview])
+        return;
     [self.myDocument.pdfKitWindow switchSplitViews: sender];
 }
 
@@ -413,10 +421,14 @@
     [self.myDocument convertTiff: sender];
 }
 
+// Split Window splits the side with the keyboard: the Preview, or else the source.
 - (void)splitWindow: (id)sender
- {
-     [self.myDocument splitWindow: sender];
- }
+{
+    if ([self.myDocument fullSplitFocusIsInPreview])
+        [self.myDocument.pdfKitWindow splitPdfKitWindow: sender];
+    else
+        [self.myDocument splitWindow: sender];
+}
 
 - (void)performFindPanelAction: sender
 {

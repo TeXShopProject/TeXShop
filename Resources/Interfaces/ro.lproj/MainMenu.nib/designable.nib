@@ -1251,7 +1251,7 @@
                                     <action selector="splitWindow:" target="-1" id="92E-dY-39M"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Comutați vizualizările" keyEquivalent="2" id="q2P-n7-0bW" identifier="TSShortcut.switchSplitViews:.0">
+                            <menuItem title="Inversați vizualizările previzualizării" keyEquivalent="2" id="q2P-n7-0bW" identifier="TSShortcut.switchSplitViews:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="switchSplitViews:" target="-1" id="Fik-Va-fnK"/>

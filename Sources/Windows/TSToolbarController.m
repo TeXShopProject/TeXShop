@@ -1929,6 +1929,24 @@ if ([itemIdent isEqual: kSplitKKTID]) {
     [self updatePreviewLayoutControls];
 }
 
+// The items of the single window's toolbar other than those of the source belong to the Preview,
+// as the search field and the page number: a view in one of them is on the side of the Preview.
+- (BOOL) fullSplitToolbarItemOfPreviewHoldsView: (NSView *)view
+{
+    NSToolbar *toolbar = [[self fullSplitWindow] toolbar];
+    if (toolbar == nil || view == nil)
+        return NO;
+    NSSet *source = TSFullSplitSourceItems();
+    for (NSToolbarItem *item in toolbar.items) {
+        NSView *itemView = item.view;
+        if ([item isKindOfClass: [NSSearchToolbarItem class]])
+            itemView = [(NSSearchToolbarItem *)item searchField];
+        if (itemView != nil && [view isDescendantOf: itemView])
+            return ! [source containsObject: item.itemIdentifier];
+    }
+    return NO;
+}
+
 - (NSArray *) defaultItemIdentifiersOfToolbar: (NSToolbar *) toolbar {
 	// Required delegate method   Returns the ordered list of items to be shown in the toolbar by default
 	// If during the toolbar's initialization, no overriding values are found in the user defaults, or if the
