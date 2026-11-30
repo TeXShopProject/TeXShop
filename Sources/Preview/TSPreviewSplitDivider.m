@@ -174,28 +174,15 @@ static __weak NSSplitView *TSPressedSplitView;
     });
 }
 
-// Whether a point in the window is on a divider of the split view, with a few points of slack:
-// NSSplitView takes a press a little beside a thin divider.
+// Whether a press at a point in the window goes to a divider of the split view: the split view
+// itself is what is hit there, not one of its parts. A split view takes a press a little beside a
+// thin divider, and hitTest: answers as the press is delivered.
 static BOOL TSPointOnDivider(NSSplitView *splitView, NSPoint inWindow)
 {
-    NSPoint point = [splitView convertPoint:inWindow fromView:nil];
-    if (!NSPointInRect(point, NSInsetRect(splitView.bounds, -4, -4)))
+    NSView *superview = splitView.superview;
+    if (superview == nil)
         return NO;
-    NSArray<NSView *> *subviews = splitView.subviews;
-    for (NSUInteger i = 0; i + 1 < subviews.count; i++) {
-        NSRect a = subviews[i].frame, b = subviews[i + 1].frame;
-        CGFloat from, to, at;
-        if (splitView.isVertical) {
-            from = NSMaxX(a); to = NSMinX(b); at = point.x;
-        } else {
-            from = splitView.isFlipped ? NSMaxY(a) : NSMinY(a);
-            to = splitView.isFlipped ? NSMinY(b) : NSMaxY(b);
-            at = point.y;
-        }
-        if (at >= MIN(from, to) - 4 && at <= MAX(from, to) + 4)
-            return YES;
-    }
-    return NO;
+    return [splitView hitTest:[superview convertPoint:inWindow fromView:nil]] == splitView;
 }
 
 + (void)noteMouseDown:(NSEvent *)event

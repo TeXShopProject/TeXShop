@@ -36,6 +36,9 @@ MUTATIONS = {
     'press-beside-divider-counts': ('TSPreviewSplitDivider.m',
         '        if ([view isKindOfClass:[NSSplitView class]] && TSPointOnDivider((NSSplitView *)view, point))\n',
         '        if ([view isKindOfClass:[NSSplitView class]])\n'),
+    'press-near-divider-counts': ('TSPreviewSplitDivider.m',
+        '    return [splitView hitTest:[superview convertPoint:inWindow fromView:nil]] == splitView;\n',
+        '    NSPoint point = [splitView convertPoint:inWindow fromView:nil];\n    NSRect a = splitView.subviews.firstObject.frame;\n    return splitView.isVertical ? fabs(point.x - NSMaxX(a)) < 12 : fabs(point.y - NSMaxY(a)) < 12;\n'),
     'every-resize': ('TSPreviewSplitDivider.m',
         '+ (BOOL)isDividerDrag:(NSNotification *)notification\n{\n', '+ (BOOL)isDividerDrag:(NSNotification *)notification\n{\n    return YES;\n'),
     'not-installed': ('TSPreviewWindow.m',
@@ -305,6 +308,30 @@ int main(void) { @autoreleasepool {
         [TSPreviewSplitDivider notePressAt:onPage inWindow:p.window];
         Check(![TSPreviewSplitDivider isDividerDrag:note],
               @"a resize by the program during a drag that started elsewhere is not a divider drag");
+        // A press on the page a few points beside a thick divider is a press on the page.
+        NSRect upperFrame = split.subviews[0].frame;
+        [TSPreviewSplitDivider notePressAt:[split convertPoint:NSMakePoint(300, NSMaxY(upperFrame) - 3) toView:nil] inWindow:p.window];
+        Check(![TSPreviewSplitDivider isDividerDrag:note] || split.dividerStyle == NSSplitViewDividerStyleThin,
+              @"a press on the page beside the divider is not on the divider");
+        // A split view inside the part of another one: a press on the outer divider at the height of the
+        // inner one drags the outer split view.
+        {
+            NSView *upperPart = split.subviews[0];
+            NSSplitView *inner = [[NSSplitView alloc] initWithFrame:upperPart.bounds];
+            inner.vertical = YES;
+            NSView *left = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(upperPart.bounds) / 2, NSHeight(upperPart.bounds))];
+            NSView *right = [[NSView alloc] initWithFrame:NSMakeRect(NSWidth(upperPart.bounds) / 2, 0, NSWidth(upperPart.bounds) / 2, NSHeight(upperPart.bounds))];
+            [inner addSubview:left];
+            [inner addSubview:right];
+            [inner adjustSubviews];
+            [upperPart addSubview:inner];
+            CGFloat seam = NSMaxX(inner.subviews[0].frame) + inner.dividerThickness / 2;
+            [TSPreviewSplitDivider notePressAt:[split convertPoint:NSMakePoint(seam, NSMaxY(upperFrame) + split.dividerThickness / 2) toView:nil]
+                                      inWindow:p.window];
+            Check([TSPreviewSplitDivider isDividerDrag:note],
+                  @"a press on the divider where a divider of an inner split view ends drags the outer one");
+            [inner removeFromSuperview];
+        }
         NSWindow *other = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 200, 200) styleMask:NSWindowStyleMaskTitled
                                                         backing:NSBackingStoreBuffered defer:YES];
         [TSPreviewSplitDivider notePressAt:onDivider inWindow:other];
