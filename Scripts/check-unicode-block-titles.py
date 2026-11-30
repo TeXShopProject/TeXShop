@@ -14,9 +14,10 @@ It reports
      Sources/Panels/TSUnicodeBlockNames.m matches them; a name that matches none is a change of naming
      that TeXShop must learn, and its translations are lost until then;
   4. the blocks of ICU that the table does not name (blocks newer than the table): Character Info shows
-     their English names.
+     their English names;
+  5. the name of one known block (Hiragana) in each language, and that the Japanese one is there.
 
-It exits with a status other than 0 when 1, 2 or 3 fails, and with --strict also when 4 lists a block.
+It exits with a status other than 0 when 1, 2, 3 or 5 fails, and with --strict also when 4 lists a block.
 See Documentation/macOS-resources.md.
 """
 import argparse
@@ -100,6 +101,16 @@ def main():
     if len(set(counts.values())) > 1:
         print('NOTE 2: the languages have different numbers of names: '
               + ', '.join(f'{folder} {count}' for folder, count in counts.items()))
+
+    # A known block, as Character Info shows it: Hiragana in every language of TeXShop.
+    sample = {folder: (data.get(language) or {}).get('Hiragana') if isinstance(data.get(language), dict) else None
+              for folder, language in LANGUAGES.items()}
+    found = {folder: name for folder, name in sample.items() if isinstance(name, str) and name.strip()}
+    if 'ja' not in found:
+        print('FAIL 5: the Japanese name of Hiragana is not in the table')
+        problems += 1
+    else:
+        print(f'OK 5: Hiragana is named in {len(found)} of the twelve languages; in Japanese {found["ja"]}')
 
     unicode, blocks = icu_blocks()
     keys = {key(block) for block in blocks}

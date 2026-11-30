@@ -176,7 +176,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-glyph-popover-') as tmp:
                          (variant('empty-japanese.loctable', lambda t: t.update(ja={})), 1),
                          (variant('no-romanian.loctable', lambda t: t.pop('ro')), 1),
                          (variant('one-empty-name.loctable', lambda t: t['de'].update({'Basic Latin': ' '})), 1),
-                         (variant('unknown-name.loctable', lambda t: t['ja'].update({'Klingon Ext. Z': 'クリンゴン'})), 1)]
+                         (variant('unknown-name.loctable', lambda t: t['ja'].update({'Klingon Ext. Z': 'クリンゴン'})), 1),
+                         (variant('no-japanese-hiragana.loctable', lambda t: t['ja'].pop('Hiragana')), 1)]
         for table, status in checker_cases:
             out = subprocess.run([sys.executable, str(root / 'Scripts/check-unicode-block-titles.py'), str(table)], capture_output=True, text=True, timeout=300)
             if out.returncode != status:
