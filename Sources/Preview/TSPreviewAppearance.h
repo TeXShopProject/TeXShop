@@ -414,9 +414,5 @@ static inline void TSPreviewSetDocument(PDFView *view, void (NS_NOESCAPE ^set)(v
         }
     }
     set();
-    // With page overlays, AppKit lays out a window that does not use Auto Layout again before it
-    // tells where its content lies; until then it reported a content layout rect below the
-    // window, which the band under the toolbar and the link popups read.
-    if (view.pageOverlayViewProvider && view.window) [view.window layoutIfNeeded];
     TSReapplyPreviewInversion(view.documentView.enclosingScrollView);
 }
