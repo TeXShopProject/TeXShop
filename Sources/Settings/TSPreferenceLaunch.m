@@ -45,8 +45,26 @@ static void TSPreferencesSwitchToAdvancedFind(NSUserDefaults *defaults, NSDictio
     [defaults setBool:YES forKey:FindMethodSwitchedToAdvancedFindKey];
 }
 
+void TSPreferencesMoveApplePersistence(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings)
+{
+    if ([TSSavedScalar(savedSettings, ApplePersistenceMovedToRestoreWindowsKey) boolValue])
+        return;
+    id old = TSSavedScalar(savedSettings, OldApplePersistenceKey);
+    if (old == nil)
+        old = TSSavedScalar([defaults persistentDomainForName:NSGlobalDomain] ?: @{}, OldApplePersistenceKey);
+    if (old != nil && savedSettings[RestoreWindowsKey] == nil)
+        [defaults setBool:[old boolValue] forKey:RestoreWindowsKey];
+    // AppKit itself reads ApplePersistence NO in TeXShop's settings and keeps no window, whatever RestoreWindows says.
+    // YES stays: it hides a NO written for every application, as it did before.
+    id own = TSSavedScalar(savedSettings, OldApplePersistenceKey);
+    if (own != nil && ![own boolValue])
+        [defaults removeObjectForKey:OldApplePersistenceKey];
+    [defaults setBool:YES forKey:ApplePersistenceMovedToRestoreWindowsKey];
+}
+
 void TSPreferencesMigrateEarlierUser(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings)
 {
     TSPreferencesReplaceRetiredValues(defaults, savedSettings);
     TSPreferencesSwitchToAdvancedFind(defaults, savedSettings);
+    TSPreferencesMoveApplePersistence(defaults, savedSettings);
 }

@@ -38,6 +38,7 @@
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 
+#import "TSApplication.h"
 #import "TSDocument.h"
 #import "TSWindowTitles.h"
 #import "TSThemeSystemColor.h"
@@ -1579,6 +1580,11 @@ static void TSAddContextCopyOfSubmenu(NSMenu *contextMenu, SEL action)
         self.pdfKitWindow.identifier = TSPreviewWindowOfSourceRestorationIdentifier;
         fullSplitWindow.identifier = TSFullSplitWindowRestorationIdentifier;
     }
+    // With the hidden setting RestoreWindows NO, macOS keeps none of the windows of the document.
+    TSApplyRestoreWindows(textWindow);
+    TSApplyRestoreWindows(self.pdfKitWindow);
+    TSApplyRestoreWindows(fullSplitWindow);
+    TSApplyRestoreWindows(outputWindow);
 
 
 

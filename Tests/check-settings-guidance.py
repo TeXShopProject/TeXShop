@@ -287,7 +287,7 @@ for suffix,heading,phrase in [('', 'Settings window', 'Settings has a sidebar wi
 print('PASS: release notes have one Settings item inside v6.00 and the matching Markdown section')
 
 comment=(ROOT/'DocumentSources/CommentLinesRevised/CommentLines.tex').read_text()
-for key in ('ApplePersistence','WatchServer','ExtraCommandsNotToCheckParameters','ExtraCommandsToCheckParameters'):
+for key in ('RestoreWindows','WatchServer','ExtraCommandsNotToCheckParameters','ExtraCommandsToCheckParameters'):
     section=comment.split('defaults write TeXShop '+key,1)[1].split('\\item',1)[0]
     assert 'Restart TeXShop' in section,(key,'hidden-setting restart documentation')
 print('PASS: four startup-only hidden settings are documented in CommentLines')
@@ -297,7 +297,7 @@ import hashlib
 hidden=ROOT/'DocumentSources/CommentLinesRevised/CommentLines.pdf'
 from pypdf import PdfReader
 pdf_text=' '.join(' '.join(page.extract_text() for page in PdfReader(hidden).pages).split())
-for key in ('WatchServer','ApplePersistence','ExtraCommandsToCheckParameters','ExtraCommandsNotToCheckParameters'):
+for key in ('WatchServer','RestoreWindows','ExtraCommandsToCheckParameters','ExtraCommandsNotToCheckParameters'):
     assert 'defaults write TeXShop '+key in pdf_text,('Hidden PDF current content',key)
     section=pdf_text.split('defaults write TeXShop '+key,1)[1].split('defaults write TeXShop ',1)[0]
     assert 'Restart TeXShop after changing this setting.' in section,('Hidden PDF restart instructions',key)
