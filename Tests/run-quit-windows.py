@@ -26,6 +26,8 @@ rows = re.findall(r'@"id": @"(catalog\.general\.[0-9.]+)"', general)
 assert rows == ['catalog.general.0.0', 'catalog.general.0.2'], rows
 assert '@"controls": @[@"settings.quit-windows"]' in general and '@"kind": @"popup"' in general
 search = (settings / 'TSSettingsSearchCatalog.inc').read_text()
+for value in ['system.close', 'system.keep']:
+    assert f'addFormat(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.system", @"catalog.general.0.2.{value}"' in search, value
 for key in ['title', 'keep', 'close', 'note.system-closes', 'note.system-keeps', 'note.closes', 'note.keeps', 'note.restore-off']:
     assert f'@"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.{key}"' in search, key
 expected_group = {'Base': 'Startup and Quit', 'ja': '起動と終了'}
@@ -96,6 +98,15 @@ with tempfile.TemporaryDirectory(prefix='texshop-quit-windows-') as directory:
     subprocess.run(command, check=True)
     for language in languages:
         result = subprocess.run([str(d / 'probe'), str(bundle_for(language))], capture_output=True, text=True, timeout=60)
+        print(language, result.stdout.strip(), result.stderr.strip(), flush=True)
+        assert result.returncode == 0, language
+
+    # Search Settings, with the strings of each language.
+    search = ['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wextra', '-Werror', '-mmacosx-version-min=14.6', *include_args(r), '-framework', 'Cocoa',
+              str(r / 'Tests/QuitWindowsSearch.m'), str(settings / 'TSSettingsSearch.m'), str(settings / 'TSSettingsCategory.m'), str(r / 'Sources/App/globals.m'), '-o', str(d / 'search')]
+    subprocess.run(search, check=True)
+    for language in languages:
+        result = subprocess.run([str(d / 'search'), str(bundle_for(language))], capture_output=True, text=True, timeout=60)
         print(language, result.stdout.strip(), result.stderr.strip(), flush=True)
         assert result.returncode == 0, language
 
