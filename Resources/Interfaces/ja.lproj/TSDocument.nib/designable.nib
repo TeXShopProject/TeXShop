@@ -1101,7 +1101,7 @@ DQ
                                 </connections>
                             </textField>
                             <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="bpg-oh-UEA">
-                                <rect key="frame" x="56" y="9" width="14" height="14"/>
+                                <rect key="frame" x="54" y="9" width="19" height="14"/>
                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                                 <textFieldCell key="cell" sendsActionOnEndEditing="YES" alignment="center" title="／" id="fzy-5x-JBF">
                                     <font key="font" metaFont="smallSystem"/>
@@ -1160,9 +1160,9 @@ DQ
                                 </connections>
                             </textField>
                             <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="qre-RZ-uY4">
-                                <rect key="frame" x="12" y="5" width="31" height="17"/>
+                                <rect key="frame" x="0.0" y="8" width="44" height="14"/>
                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                <textFieldCell key="cell" sendsActionOnEndEditing="YES" alignment="center" title="率" id="p67-Um-Zlt">
+                                <textFieldCell key="cell" sendsActionOnEndEditing="YES" alignment="center" title="倍率" id="p67-Um-Zlt">
                                     <font key="font" metaFont="smallSystem"/>
                                     <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
                                     <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
