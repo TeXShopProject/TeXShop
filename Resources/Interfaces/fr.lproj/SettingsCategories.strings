@@ -16,7 +16,7 @@
 "updates" = "Mises à jour";
 
 /* Category overview */
-"general.summary" = "Démarrage, position des fenêtres et icône du Dock.";
+"general.summary" = "Démarrage et fermeture, position des fenêtres et icône du Dock.";
 "documents.summary" = "Encodage du texte et enregistrement des documents.";
 "editor.summary" = "Édition, surlignage syntaxique, retraits et parenthèses.";
 "spelling.summary" = "Vérification orthographique pendant la saisie et dans LaTeX.";
@@ -28,8 +28,19 @@
 "updates.summary" = "Recherche automatique et mises à jour du logiciel.";
 
 /* Approved catalog presentation */
-"group.general.0.title" = "Au démarrage";
-"catalog.general.0.0.title" = "Ouvrir un document vierge";
+"group.general.0.title" = "Au démarrage et en quittant";
+"catalog.general.0.2.title" = "Fenêtres en quittant";
+"catalog.general.0.2.system" = "Utiliser le réglage du système (%@)";
+"catalog.general.0.2.system.close" = "Fermer";
+"catalog.general.0.2.system.keep" = "Garder";
+"catalog.general.0.2.keep" = "Garder et rouvrir au prochain démarrage";
+"catalog.general.0.2.close" = "Fermer";
+"catalog.general.0.2.note.closes" = "Quitter avec ⌥⌘Q ferme toutes les fenêtres.";
+"catalog.general.0.2.note.keeps" = "Quitter avec ⌥⌘Q garde les fenêtres et les rouvre au prochain démarrage.";
+"catalog.general.0.2.note.system-closes" = "Suit « Fermer les fenêtres à la fermeture d’une application » dans Bureau et Dock des Réglages Système. Quitter avec ⌥⌘Q ferme toutes les fenêtres.";
+"catalog.general.0.2.note.system-keeps" = "Suit « Fermer les fenêtres à la fermeture d’une application » dans Bureau et Dock des Réglages Système. Quitter avec ⌥⌘Q garde les fenêtres et les rouvre au prochain démarrage.";
+"catalog.general.0.2.note.restore-off" = "Le réglage caché RestoreWindows est désactivé ; les fenêtres ne sont donc pas rouvertes.";
+"catalog.general.0.0.title" = "Ouvrir un document vierge au démarrage";
 "catalog.general.0.1.title" = "Configurer pour éditeur externe";
 "catalog.general.0.1.note" = "L’ouverture d’un fichier source n’affiche que l’aperçu ; la source se modifie dans un autre éditeur. Pour la modifier dans TeXShop, utilisez Ouvrir pour éditer...";
 "group.general.1.title" = "Fenêtres";

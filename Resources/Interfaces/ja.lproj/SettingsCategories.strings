@@ -16,7 +16,7 @@
 "updates" = "アップデート";
 
 /* Category overview */
-"general.summary" = "起動時の動作、ウインドウの開き方と位置、Dockのアイコンを設定します。";
+"general.summary" = "起動と終了の動作、ウインドウの開き方と位置、Dockのアイコンを設定します。";
 "documents.summary" = "新しい書類のエンコーディングと、保存の方法を設定します。";
 "editor.summary" = "ソースのウインドウの表示と入力を設定します。";
 "spelling.summary" = "スペルチェックと、LaTeXの構文を考慮するスペルチェックを設定します。";
@@ -28,8 +28,19 @@
 "updates.summary" = "TeXShopのアップデートを確認する方法を設定します。";
 
 /* Approved catalog presentation */
-"group.general.0.title" = "起動時";
-"catalog.general.0.0.title" = "新しいファイルを作成する";
+"group.general.0.title" = "起動と終了";
+"catalog.general.0.2.title" = "終了するときのウインドウ";
+"catalog.general.0.2.system" = "システム設定に従う（%@）";
+"catalog.general.0.2.system.close" = "閉じる";
+"catalog.general.0.2.system.keep" = "残す";
+"catalog.general.0.2.keep" = "残して次の起動で開き直す";
+"catalog.general.0.2.close" = "閉じる";
+"catalog.general.0.2.note.closes" = "⌥⌘Qで終了すると、ウインドウをすべて閉じます。";
+"catalog.general.0.2.note.keeps" = "⌥⌘Qで終了すると、ウインドウを保持し、次の起動で開き直します。";
+"catalog.general.0.2.note.system-closes" = "システム設定の「デスクトップとDock」にある「アプリケーションを終了するときにウインドウを閉じる」に従います。⌥⌘Qで終了すると、ウインドウをすべて閉じます。";
+"catalog.general.0.2.note.system-keeps" = "システム設定の「デスクトップとDock」にある「アプリケーションを終了するときにウインドウを閉じる」に従います。⌥⌘Qで終了すると、ウインドウを保持し、次の起動で開き直します。";
+"catalog.general.0.2.note.restore-off" = "隠し設定 RestoreWindows がオフのため、ウインドウは開き直しません。";
+"catalog.general.0.0.title" = "起動時に新しいファイルを作成する";
 "catalog.general.0.1.title" = "外部エディタでソースを編集";
 "catalog.general.0.1.note" = "ソースのファイルを開くとプレビューだけを表示し、ソースはほかのエディタで編集します。TeXShopで編集するときは、「ファイル」メニューの「開いて編集する...」を使います。";
 "group.general.1.title" = "ウインドウ";

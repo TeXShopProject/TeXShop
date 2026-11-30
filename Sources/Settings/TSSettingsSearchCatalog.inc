@@ -2,11 +2,21 @@
 // Fixed resource text grouped by visible setting; user values are never indexed.
 add(TSSettingsCategoryGeneral, @"heading.group.general.0", @"SettingsCategories", @"group.general.0.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.0.0", @"SettingsCategories", @"catalog.general.0.0.title", TSSettingsSearchWeightLabel);
-add(TSSettingsCategoryGeneral, @"row.catalog.general.0.1", @"SettingsCategories", @"catalog.general.0.1.title", TSSettingsSearchWeightLabel);
-add(TSSettingsCategoryGeneral, @"row.catalog.general.0.1", @"SettingsCategories", @"catalog.general.0.1.note", TSSettingsSearchWeightDescription);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.title", TSSettingsSearchWeightLabel);
+addFormat(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.system", @"catalog.general.0.2.system.close", TSSettingsSearchWeightChoice);
+addFormat(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.system", @"catalog.general.0.2.system.keep", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.keep", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.close", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.note.system-closes", TSSettingsSearchWeightDescription);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.note.system-keeps", TSSettingsSearchWeightDescription);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.note.closes", TSSettingsSearchWeightDescription);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.note.keeps", TSSettingsSearchWeightDescription);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.note.restore-off", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryGeneral, @"heading.group.general.1", @"SettingsCategories", @"group.general.1.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.0", @"SettingsCategories", @"catalog.general.1.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.0", @"SettingsCategories", @"catalog.general.1.0.note", TSSettingsSearchWeightDescription);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.1", @"SettingsCategories", @"catalog.general.0.1.title", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.1", @"SettingsCategories", @"catalog.general.0.1.note", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.1", @"SettingsCategories", @"catalog.general.1.1.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsCategories", @"catalog.general.1.2.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryGeneral, @"heading.group.general.2", @"SettingsCategories", @"group.general.2.title", TSSettingsSearchWeightHeading);

@@ -7,24 +7,24 @@
    "symbol": "gearshape",
    "color": "#888780",
    "section": 0,
-   "summary": "起動時の動作、ウインドウの開き方と位置、Dockのアイコンを設定します。",
+   "summary": "起動と終了の動作、ウインドウの開き方と位置、Dockのアイコンを設定します。",
    "groups": [
     {
-     "title": "起動時",
+     "title": "起動と終了",
      "rows": [
       {
        "kind": "switch",
-       "title": "新しいファイルを作成する",
+       "title": "起動時に新しいファイルを作成する",
        "on": true,
        "src": [
         "238"
        ]
       },
       {
-       "kind": "switch",
-       "title": "外部エディタでソースを編集",
+       "kind": "popup",
+       "title": "終了するときのウインドウ",
        "src": [
-        "272"
+        "new:quit-windows"
        ]
       }
      ]
@@ -44,6 +44,13 @@
         "ogf-6L-hrB"
        ],
        "id": "sourceAndPreview"
+      },
+      {
+       "kind": "switch",
+       "title": "外部エディタでソースを編集",
+       "src": [
+        "272"
+       ]
       },
       {
        "kind": "popup",

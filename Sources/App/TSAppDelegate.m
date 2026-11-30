@@ -828,6 +828,7 @@ static void TSInstallAdvancedFindFieldStyle(void)
     
     // As when the hidden setting was ApplePersistence: with RestoreWindows NO, the source files are not watched either.
     activateBauerPatch = doAutoSave && [SUD boolForKey: WatchServerKey] && TSRestoresWindows();
+    TSSettingsRememberLaunchValue(RestoreWindowsKey, @(TSRestoresWindows()));
     
 	[[TSMacroMenuController sharedInstance] loadMacros];
 	[self finishAutoCompletionConfigure];

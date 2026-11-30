@@ -16,7 +16,7 @@
 "updates" = "Atualizações";
 
 /* Category overview */
-"general.summary" = "Arranque, posições das janelas e ícone da Dock.";
+"general.summary" = "Arranque e saída, posições das janelas e ícone da Dock.";
 "documents.summary" = "Codificação de texto e gravação de documentos.";
 "editor.summary" = "Edição, destaque de sintaxe, avanços e parênteses.";
 "spelling.summary" = "Verificação ortográfica durante a escrita e em LaTeX.";
@@ -28,8 +28,19 @@
 "updates.summary" = "Verificação automática e atualizações do software.";
 
 /* Approved catalog presentation */
-"group.general.0.title" = "Ao iniciar";
-"catalog.general.0.0.title" = "Abrir um documento vazio";
+"group.general.0.title" = "Ao iniciar e sair";
+"catalog.general.0.2.title" = "Janelas ao sair";
+"catalog.general.0.2.system" = "Usar a definição do sistema (%@)";
+"catalog.general.0.2.system.close" = "Fechar";
+"catalog.general.0.2.system.keep" = "Guardar";
+"catalog.general.0.2.keep" = "Guardar e reabrir no próximo arranque";
+"catalog.general.0.2.close" = "Fechar";
+"catalog.general.0.2.note.closes" = "Sair com ⌥⌘Q fecha todas as janelas.";
+"catalog.general.0.2.note.keeps" = "Sair com ⌥⌘Q guarda as janelas e reabre-as no próximo arranque.";
+"catalog.general.0.2.note.system-closes" = "Segue «Fechar as janelas ao sair das aplicações» em Secretária e Dock nas Definições do Sistema. Sair com ⌥⌘Q fecha todas as janelas.";
+"catalog.general.0.2.note.system-keeps" = "Segue «Fechar as janelas ao sair das aplicações» em Secretária e Dock nas Definições do Sistema. Sair com ⌥⌘Q guarda as janelas e reabre-as no próximo arranque.";
+"catalog.general.0.2.note.restore-off" = "A definição oculta RestoreWindows está desativada, pelo que as janelas não são reabertas.";
+"catalog.general.0.0.title" = "Abrir um documento vazio ao iniciar";
 "catalog.general.0.1.title" = "Configurar para editor externo";
 "catalog.general.0.1.note" = "Ao abrir um ficheiro de código-fonte, mostra apenas a pré-visualização; o código-fonte edita-se noutro editor. Para o editar no TeXShop, escolha Ficheiro > Abrir para editar...";
 "group.general.1.title" = "Janelas";

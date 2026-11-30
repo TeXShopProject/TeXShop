@@ -245,6 +245,7 @@
 @property (strong) NSButton *sparklePrereleaseButton;
 @property (strong) NSButton *completionMarkKeysButton;
 @property (strong) NSPopUpButton *engineProfilePopup;
+@property (strong) NSPopUpButton *quitWindowsPopup;
 @property (strong) id engineProfileWatcher;
 // The profile that the sheet asks about, shown in the menu until the sheet ends; 0 when none.
 @property NSInteger engineProfileAsked;
@@ -389,6 +390,8 @@
 - (IBAction)sparkleAutomaticCheck:sender;
 - (IBAction)sparkleInterval:sender;
 - (IBAction)sparklePrereleaseUpdates:(NSButton *)sender;
+- (IBAction)quitWindowsChosen:(NSPopUpButton *)sender;
+- (void)refreshQuitWindows;
 - (IBAction)completionMarkKeysPressed:(NSButton *)sender;
 - (IBAction)checkForUpdatesFromSettings:(id)sender;
 - (void)sparkleStatusControlsDidLoad;

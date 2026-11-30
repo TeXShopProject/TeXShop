@@ -17,6 +17,7 @@
     [_htmlWindowPosMatrix selectCellWithTag:[defaults integerForKey:HtmlWindowPosModeKey]];
     [self setSettingsControl:useLeftSourceButton enabled:YES];
     [self setSettingsControl:useRightSourceButton enabled:YES];
+    if (defaults == SUD) [self refreshQuitWindows];
 }
 
 - (void)refreshDocumentsSettingsFromDefaults:(NSUserDefaults *)defaults

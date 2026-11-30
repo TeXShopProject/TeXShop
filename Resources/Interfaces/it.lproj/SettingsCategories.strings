@@ -16,7 +16,7 @@
 "updates" = "Aggiornamenti";
 
 /* Category overview */
-"general.summary" = "Avvio, posizione delle finestre e icona del Dock.";
+"general.summary" = "Avvio e uscita, posizione delle finestre e icona del Dock.";
 "documents.summary" = "Codifica del testo e salvataggio dei documenti.";
 "editor.summary" = "Modifica, evidenziazione della sintassi, rientri e parentesi.";
 "spelling.summary" = "Controllo ortografico durante la digitazione e in LaTeX.";
@@ -28,8 +28,19 @@
 "updates.summary" = "Ricerca automatica e aggiornamenti del software.";
 
 /* Approved catalog presentation */
-"group.general.0.title" = "All’avvio";
-"catalog.general.0.0.title" = "Apri documento vuoto";
+"group.general.0.title" = "All’avvio e all’uscita";
+"catalog.general.0.2.title" = "Finestre all’uscita";
+"catalog.general.0.2.system" = "Usa l’impostazione di sistema (%@)";
+"catalog.general.0.2.system.close" = "Chiudi";
+"catalog.general.0.2.system.keep" = "Mantieni";
+"catalog.general.0.2.keep" = "Mantieni e riapri al prossimo avvio";
+"catalog.general.0.2.close" = "Chiudi";
+"catalog.general.0.2.note.closes" = "Uscendo con ⌥⌘Q, tutte le finestre vengono chiuse.";
+"catalog.general.0.2.note.keeps" = "Uscendo con ⌥⌘Q, le finestre vengono mantenute e riaperte al prossimo avvio.";
+"catalog.general.0.2.note.system-closes" = "Segue «Chiudi le finestre quando esci da un’applicazione» in Scrivania e Dock di Impostazioni di Sistema. Uscendo con ⌥⌘Q, tutte le finestre vengono chiuse.";
+"catalog.general.0.2.note.system-keeps" = "Segue «Chiudi le finestre quando esci da un’applicazione» in Scrivania e Dock di Impostazioni di Sistema. Uscendo con ⌥⌘Q, le finestre vengono mantenute e riaperte al prossimo avvio.";
+"catalog.general.0.2.note.restore-off" = "L’impostazione nascosta RestoreWindows è disattivata, quindi le finestre non vengono riaperte.";
+"catalog.general.0.0.title" = "Apri documento vuoto all’avvio";
 "catalog.general.0.1.title" = "Configura per editor esterno";
 "catalog.general.0.1.note" = "Aprendo un file sorgente si mostra solo l’anteprima; il sorgente si modifica in un altro editor. Per modificarlo in TeXShop, scegli File > Apri per modificare...";
 "group.general.1.title" = "Finestre";
