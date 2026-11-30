@@ -15,6 +15,16 @@ FOUNDATION_EXPORT BOOL TSPreferencesNeedFactoryReset(NSUserDefaults *defaults);
 /// Find Panel write replacements the OgreKit way (`\1`), unless they already chose a way in the Advanced Find panel.
 /// FindMethodSwitchedToAdvancedFind marks the switch as done, so a method chosen afterwards stays; the factory
 /// defaults carry the mark, so new users and a reset to the factory settings never switch.
+/// Once as well, TSPreferencesMoveApplePersistence.
 FOUNDATION_EXPORT void TSPreferencesMigrateEarlierUser(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings);
+
+/// Once: the hidden setting ApplePersistence, a key of AppKit that earlier versions told users to write, is copied to
+/// TeXShop's own RestoreWindows, unless that is already set. The value in `savedSettings` (TeXShop's settings as they
+/// were) comes first, else the one written for every application. ApplePersistence NO is then removed from TeXShop's
+/// settings, where AppKit would still keep no window whatever RestoreWindows says; YES stays, so that it still hides a
+/// NO written for every application. ApplePersistenceMovedToRestoreWindows in `savedSettings` marks the move as done.
+/// For a new user or a reset to the factory settings it runs with no saved settings, so that only the value written
+/// for every application counts.
+FOUNDATION_EXPORT void TSPreferencesMoveApplePersistence(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings);
 
 NS_ASSUME_NONNULL_END
