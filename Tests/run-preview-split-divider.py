@@ -33,6 +33,8 @@ MUTATIONS = {
     'press-in-part-counts': ('TSPreviewSplitDivider.m',
         '    TSPressedSplitView = [hit isKindOfClass:[NSSplitView class]] ? (NSSplitView *)hit : nil;\n',
         '    while (hit != nil && ![hit isKindOfClass:[NSSplitView class]])\n        hit = hit.superview;\n    TSPressedSplitView = (NSSplitView *)hit;\n'),
+    'title-bar-counts': ('TSPreviewSplitDivider.m',
+        '    if (content != nil && NSPointInRect(point, window.contentLayoutRect)) {\n', '    if (content != nil) {\n'),
     'any-press-counts': ('TSPreviewSplitDivider.m',
         '    return TSPressedSplitView == splitView;\n', '    return YES;\n'),
     'no-drag-needed': ('TSPreviewSplitDivider.m',
@@ -311,6 +313,31 @@ int main(void) { @autoreleasepool {
         [TSPreviewSplitDivider notePressAt:[split convertPoint:NSMakePoint(300, NSMaxY(upperFrame) - 3) toView:nil] inWindow:p.window];
         Check(![TSPreviewSplitDivider isDividerDrag:note] || split.dividerStyle == NSSplitViewDividerStyleThin,
               @"a press on the page beside the divider is not on the divider");
+        // In a window whose content runs under the title bar, a press on the title bar over a divider
+        // goes to the title bar.
+        {
+            NSWindow *full = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 400)
+                styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
+                backing:NSBackingStoreBuffered defer:NO];
+            NSSplitView *sides = [[NSSplitView alloc] initWithFrame:full.contentView.bounds];
+            sides.vertical = YES;
+            sides.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+            [sides addSubview:[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, NSHeight(sides.bounds))]];
+            [sides addSubview:[[NSView alloc] initWithFrame:NSMakeRect(300, 0, 300, NSHeight(sides.bounds))]];
+            [sides adjustSubviews];
+            [full.contentView addSubview:sides];
+            NSNotification *sidesNote = [NSNotification notificationWithName:NSSplitViewWillResizeSubviewsNotification object:sides
+                                                                    userInfo:@{@"NSSplitViewDividerIndex": @0}];
+            CGFloat seam = NSMaxX(sides.subviews[0].frame) + sides.dividerThickness / 2;
+            NSRect layout = full.contentLayoutRect;
+            CurrentEvent = MouseEvent(full, NSEventTypeLeftMouseDragged, NSMakePoint(20, 20));
+            [TSPreviewSplitDivider notePressAt:[sides convertPoint:NSMakePoint(seam, 200) toView:nil] inWindow:full];
+            Check(NSMaxY(layout) < NSMaxY(full.contentView.frame) && [TSPreviewSplitDivider isDividerDrag:sidesNote],
+                  @"a press on a divider under the title bar's height drags it");
+            [TSPreviewSplitDivider notePressAt:NSMakePoint([sides convertPoint:NSMakePoint(seam, 0) toView:nil].x, NSMaxY(layout) + 5) inWindow:full];
+            Check(![TSPreviewSplitDivider isDividerDrag:sidesNote], @"a press on the title bar over the divider does not drag it");
+            CurrentEvent = MouseEvent(p.window, NSEventTypeLeftMouseDragged, NSMakePoint(20, 20));
+        }
         // A split view inside the part of another one: a press on the outer divider at the height of the
         // inner one drags the outer split view.
         {
