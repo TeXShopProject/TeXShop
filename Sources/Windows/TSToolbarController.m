@@ -1099,7 +1099,7 @@ static NSString *TSPreviewPageItemKey(NSString *itemIdent)
         return TSWindowThemeToolbarItem();
     if ([itemIdent isEqual: kSharingTID]) {
         [[shareButton cell] setImageScaling: NSImageScaleProportionallyDown];
-        [shareButton setImage: [NSImage imageNamed: @"NSShareTemplate"]];
+        [shareButton setImage: [NSImage imageNamed: NSImageNameShareTemplate]];
         [shareButton sendActionOn: NSEventMaskLeftMouseDown];
         [shareButton setTarget: self];
         [shareButton setAction:@selector(doShareSource:)];
@@ -1115,7 +1115,7 @@ static NSString *TSPreviewPageItemKey(NSString *itemIdent)
     
     if ([itemIdent isEqual: skSharingTID]) {
         [[shareButtonFull cell] setImageScaling: NSImageScaleProportionallyDown];
-        [shareButtonFull setImage: [NSImage imageNamed: @"NSShareTemplate"]];
+        [shareButtonFull setImage: [NSImage imageNamed: NSImageNameShareTemplate]];
         [shareButtonFull sendActionOn: NSEventMaskLeftMouseDown];
         [shareButtonFull setTarget: self];
         [shareButtonFull setAction:@selector(doShareSource:)];
@@ -1131,7 +1131,7 @@ static NSString *TSPreviewPageItemKey(NSString *itemIdent)
     
     if ([itemIdent isEqual: kSharingKKTID]) {
         [[shareButtonEE cell] setImageScaling: NSImageScaleProportionallyDown];
-        [shareButtonEE setImage: [NSImage imageNamed: @"NSShareTemplate"]];
+        [shareButtonEE setImage: [NSImage imageNamed: NSImageNameShareTemplate]];
         [shareButtonEE sendActionOn:NSEventMaskLeftMouseDown];
         [shareButtonEE setTarget: self];
         [shareButtonEE setAction:@selector(doSharePreview:)];

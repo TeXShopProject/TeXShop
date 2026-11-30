@@ -181,7 +181,7 @@
 	if (path) {
 		NSFileManager *fileManager = [NSFileManager defaultManager];
 		NSDictionary *values = [fileManager attributesOfItemAtPath: path error: NULL];
-		NSNumber *theResult = [values valueForKey: @"NSFileImmutable"];
+		NSNumber *theResult = [values objectForKey: NSFileImmutable];
 		if ([theResult boolValue])
 			NSLog(@"it is stationery");
 		NSLog([theResult stringValue]);
