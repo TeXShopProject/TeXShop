@@ -213,8 +213,6 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
 
 + (void)initialize
 {
-    // The link popup takes the place of PDFKit's "Go to page" tool tip (#17).
-    if (self == [MyPDFKitView class]) TSLinkPreviewInstallToolTipFilter();
     // Notes the scroll being handled, for "Do not turn pages by scrolling".
     if (self == [MyPDFKitView class]) TSScrollPageTurnInstallMonitor();
 }
@@ -5876,11 +5874,15 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
                 if (!NSIsEmptyRect(textBounds))
                     textBounds = NSOffsetRect(textBounds, NSMinX(pageRects[0]), NSMinY(pageRects[0]));
             }
+            // PDFKit shows a tool tip below the pointer over a link, a moment after the popup
+            // appears; the popup below the pointer starts below that tool tip (#17).
+            CGFloat belowGap = TSLinkPreviewToolTipClearance(NSCursor.currentCursor) *
+                fabs(NSHeight([documentView convertRect:NSMakeRect(0, 0, 1, 1) fromView:nil]));
             // The popup is laid out in the part of the pages below the toolbar (#44).
-            if (!TSLinkPreviewRects(previewSize, linkedPoint, textBounds,
-                                    TSDocumentWindowRectBelowToolbar(documentView, documentView.visibleRect),
-                                    mouseLocDocumentView, largerSize, pushUp, documentView.isFlipped,
-                                    keepSide, &aRect, &bRect)) {
+            if (!TSLinkPreviewRectsBelowGap(previewSize, linkedPoint, textBounds,
+                                            TSDocumentWindowRectBelowToolbar(documentView, documentView.visibleRect),
+                                            mouseLocDocumentView, largerSize, pushUp, documentView.isFlipped,
+                                            keepSide, belowGap, &aRect, &bRect)) {
                 self.handlingLink = 0;
                 return;
             }
@@ -5935,17 +5937,6 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 
 
 
-
-// Links whose target hovering shows in a popup, which replaces PDFKit's tool tip (#17).
-// Control reverses Link Popups here too, and a popup of the link under the pointer that is
-// still to come or on screen keeps the tool tip away (#30).
-- (BOOL)showsLinkPreviewForAnnotation:(PDFAnnotation *)annotation
-{
-    BOOL showsPopups = [self showsLinkPopupsWithModifierFlags: [NSEvent modifierFlags]] ||
-                       self.handlingLink != 0;
-    return showsPopups && mouseMode != NEW_MOUSE_MODE_SELECT_PDF &&
-           [annotation.type isEqualToString:@"Link"] && annotation.destination != nil;
-}
 
 // Observe only this window; hovering must not steal keyboard focus from its controls.
 - (NSEvent *)handleLinkPreviewEvent:(NSEvent *)event
