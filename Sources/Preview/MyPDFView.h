@@ -90,6 +90,8 @@ IBOutlet		id                  myStepper1;
 - (void) resetMagnification;
 // drawRect
 - (NSInteger)pageNumberForPoint: (NSPoint)aPoint;
+- (NSInteger)mouseMode; // the tool chosen for the image (MOUSE_MODE_*)
+- (void)showMouseModeInMenu;
 - (NSPoint)pointForPage: (NSInteger)aPage;
 - (NSImage *)imageFromRect: (NSRect)aRect;
 // moving

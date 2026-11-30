@@ -99,7 +99,22 @@ NSData *draggedData;
     currentMouseMode = mouseMode;
 	[self setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
 	[mouseModeMatrix selectCellWithTag: mouseMode];
-	[[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOn];
+	[self showMouseModeInMenu];
+	// The field takes magnifications up to PDF_MAX_SCALE; the arrows go as far, as in the Preview window.
+	[myStepper setMaxValue: PDF_MAX_SCALE];
+	[myStepper1 setMaxValue: PDF_MAX_SCALE];
+}
+
+- (NSInteger)mouseMode
+{
+	return mouseMode;
+}
+
+// One tool is checked in the Mouse Mode menu: the nib checks one of its own.
+- (void)showMouseModeInMenu
+{
+	for (NSMenuItem *item in [mouseModeMenu itemArray])
+		[item setState: ([item tag] == mouseMode) ? NSControlStateValueOn : NSControlStateValueOff];
 }
 // end mitsu 1.29
 
@@ -2151,27 +2166,14 @@ failed. If you change the code below, be sure to test carefully!
 - (void)changeMouseMode: (id)sender
 {
 	if ([sender isKindOfClass: [NSButton class]] || [sender isKindOfClass: [NSMenuItem class]])
-	{
-		[[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOff];
 		mouseMode = currentMouseMode = [sender tag];
-		[mouseModeMatrix selectCellWithTag: mouseMode];
-		[[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOn];
-	}
 	else if ([sender isKindOfClass: [NSMatrix class]])
-	{
-		[[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOff];
 		mouseMode = currentMouseMode = [[sender selectedCell] tag];
-		[mouseModeMatrix selectCellWithTag: mouseMode];
-		[[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOn];
-	}
 	else if ([sender isKindOfClass: [NSSegmentedControl class]])
-	{
 		// The Mouse Mode item of the toolbar (TSToolbarController.m).
-		[[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOff];
 		mouseMode = currentMouseMode = [sender tagForSegment: [sender selectedSegment]];
-		[mouseModeMatrix selectCellWithTag: mouseMode];
-		[[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOn];
-	}
+	[mouseModeMatrix selectCellWithTag: mouseMode];
+	[self showMouseModeInMenu];
 	// The Mouse Mode item of the toolbar shows the tool, also when the menu chose it.
 	for (NSToolbarItem *item in [[self window] toolbar].items)
 		if ([item.view isKindOfClass: [NSSegmentedControl class]] && [(NSSegmentedControl *)item.view action] == @selector(changeMouseMode:))

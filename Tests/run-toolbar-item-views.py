@@ -59,6 +59,14 @@ STATIC_MUTATIONS = {
     'pt-image-name': 'pt',
     # The image window's tool tips of the page buttons differed in Japanese.
     'ja-image-tooltip': 'ja',
+    # The tools of the image window's Mouse Mode item took the tags in another order than its symbols.
+    'image-mouse-tags-swapped': 'tags',
+    # The item sent its tool to the document's matrix (in a localized nib, the Preview window's).
+    'image-mouse-document-matrix': 'target',
+    # The arrows of the image window stopped at 1000 while the field takes up to PDF_MAX_SCALE.
+    'image-stepper-max': 'max',
+    # The Mouse Mode menu of the image window kept the check that the nib had.
+    'image-menu-two-checks': 'menu',
 }
 parser.add_argument('--mutation', choices=sorted(MUTATIONS) + sorted(NIB_MUTATIONS) + sorted(STATIC_MUTATIONS))
 args = parser.parse_args()
@@ -100,6 +108,11 @@ code = toolbar
 if args.mutation == 'image-arrow-symbol':
     code = code.replace('symbolName: @"arrow.up.doc" accessibility: @"Previous Page" imageName:@"PreviousPageAlternateAction" newImageName:@"PreviousPageAlternateAction" target:self action:@selector(doPreviousPage:)]',
                         'symbolName: @"arrow.up" accessibility: @"Previous Page" imageName:@"PreviousPageAction" newImageName:@"arrow.up" target:self action:@selector(doPreviousPage:)]', 1)
+if args.mutation == 'image-mouse-tags-swapped':
+    code = code.replace('@[@(MOUSE_MODE_SCROLL), @(MOUSE_MODE_MAG_GLASS), @(MOUSE_MODE_MAG_GLASS_L), @(MOUSE_MODE_SELECT)]',
+                        '@[@(MOUSE_MODE_SELECT), @(MOUSE_MODE_MAG_GLASS_L), @(MOUSE_MODE_MAG_GLASS), @(MOUSE_MODE_SCROLL)]', 1)
+if args.mutation == 'image-mouse-document-matrix':
+    code = code.replace('target: imageView action: @selector(changeMouseMode:)]', 'target: mouseModeMatrix.target action: mouseModeMatrix.action]', 1)
 if args.mutation == 'image-mouse-matrix':
     code = code.replace('toolbarItem = [self makeImageMouseModeItemWithItemIdentifier:itemIdent];', 'toolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:mouseModeMatrix];', 1)
 toolbar_for_checks = code
@@ -126,12 +139,29 @@ tools = {'hand.point.up.left': 'tiToolTipMouseModeScroll', 'text.magnifyingglass
 if image_symbols != list(tools) or image_tips != list(tools.values()) or \
    any(kit_tips[kit_symbols.index(symbol)] != tip for symbol, tip in tools.items()):
     problems.append(f'Mouse Mode of the image window: {image_symbols} {image_tips}, Preview window {kit_symbols} {kit_tips}')
-for tag in ('MOUSE_MODE_SCROLL', 'MOUSE_MODE_MAG_GLASS', 'MOUSE_MODE_MAG_GLASS_L', 'MOUSE_MODE_SELECT'):
-    if tag not in image_mouse:
-        problems.append('Mouse Mode of the image window has no segment for ' + tag)
+# Each symbol carries the tag of its tool, in the same order.
+tags_line = re.search(r'NSArray \*tags = @\[([^;]*)\];', image_mouse)
+tags = re.findall(r'MOUSE_MODE_\w+', tags_line.group(1)) if tags_line else []
+if tags != ['MOUSE_MODE_SCROLL', 'MOUSE_MODE_MAG_GLASS', 'MOUSE_MODE_MAG_GLASS_L', 'MOUSE_MODE_SELECT']:
+    problems.append('Mouse Mode of the image window: tags %s for the symbols %s' % (tags, image_symbols))
+# It goes to the image view itself and shows its tool: in a localized nib the document's own
+# mouseModeMatrix is the five-tool matrix of the Preview window.
+if 'MyPDFView *imageView = pdfView;' not in image_mouse or 'target: imageView action: @selector(changeMouseMode:)' not in image_mouse \
+   or 'selectSegmentWithTag: [imageView mouseMode]' not in image_mouse or 'mouseModeMatrix.target' in image_mouse:
+    problems.append('Mouse Mode of the image window does not go to the image view')
 pdfview = (root/'Sources/Preview/MyPDFView.m').read_text()
+if args.mutation == 'image-stepper-max':
+    pdfview = pdfview.replace('\t[myStepper setMaxValue: PDF_MAX_SCALE];\n', '', 1)
+if args.mutation == 'image-menu-two-checks':
+    pdfview = pdfview.replace('[item setState: ([item tag] == mouseMode) ? NSControlStateValueOn : NSControlStateValueOff];', 'if ([item tag] == mouseMode) [item setState: NSControlStateValueOn];', 1)
+awake = production_method(pdfview, '- (void)awakeFromNib')
+if '[myStepper setMaxValue: PDF_MAX_SCALE];' not in awake or '[myStepper1 setMaxValue: PDF_MAX_SCALE];' not in awake or '[self showMouseModeInMenu];' not in awake:
+    problems.append('MyPDFView awakeFromNib: the arrows stop before PDF_MAX_SCALE or the menu keeps the check of the nib')
+menu = production_method(pdfview, '- (void)showMouseModeInMenu')
+if 'for (NSMenuItem *item in [mouseModeMenu itemArray])' not in menu or '? NSControlStateValueOn : NSControlStateValueOff' not in menu:
+    problems.append('MyPDFView showMouseModeInMenu: other tools keep their checks')
 change = production_method(pdfview, '- (void)changeMouseMode: (id)sender')
-if 'NSSegmentedControl' not in change or 'tagForSegment:' not in change or 'selectSegmentWithTag: mouseMode' not in change:
+if 'NSSegmentedControl' not in change or 'tagForSegment:' not in change or 'selectSegmentWithTag: mouseMode' not in change or '[self showMouseModeInMenu];' not in change:
     problems.append('MyPDFView changeMouseMode: does not follow the Mouse Mode item of the toolbar')
 if problems:
     sys.exit('FAIL: the image window and the Preview window differ:\n  ' + '\n  '.join(problems))

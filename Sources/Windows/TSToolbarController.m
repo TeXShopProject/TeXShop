@@ -592,10 +592,12 @@ else
 
 // The Mouse Mode item of the image window (JPEG, TIFF and PNG files) looks like the one of the
 // Preview window: the same symbols and tool tips, for the four tools of the image view. Its
-// segments carry the tags of the matrix of the nib, and go to the same image view.
+// segments carry the tools of the image view (MOUSE_MODE_*) and go to that view. (The document's
+// own mouseModeMatrix of a localized nib is the five-tool matrix of the Preview window.)
 - (NSToolbarItem *)makeImageMouseModeItemWithItemIdentifier:(NSString *)itemIdent
 {
-    if (! atLeastMonterey || ! mouseModeMatrix)
+    MyPDFView *imageView = pdfView;
+    if (! atLeastMonterey || ! imageView)
         return [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:mouseModeMatrix];
     NSArray *symbols = @[@"hand.point.up.left", @"text.magnifyingglass", @"magnifyingglass", @"rectangle.dashed"];
     NSArray *descriptions = @[@"Move Tool", @"Smaller Magnifying Glass", @"Magnifying Glass", @"Choose Tool"];
@@ -606,12 +608,12 @@ else
     for (NSUInteger segment = 0; segment < symbols.count; segment++)
         [images addObject: [NSImage imageWithSystemSymbolName: symbols[segment] accessibilityDescription: descriptions[segment]] ?: [NSImage new]];
     NSSegmentedControl *control = [NSSegmentedControl segmentedControlWithImages: images trackingMode: NSSegmentSwitchTrackingSelectOne
-                                                                          target: mouseModeMatrix.target action: mouseModeMatrix.action];
+                                                                          target: imageView action: @selector(changeMouseMode:)];
     for (NSUInteger segment = 0; segment < symbols.count; segment++) {
         [control setTag: [tags[segment] integerValue] forSegment: segment];
         [control setToolTip: NSLocalizedStringFromTable(toolTipKeys[segment], @"ToolbarItems", nil) forSegment: segment];
     }
-    [control selectSegmentWithTag: mouseModeMatrix.selectedTag ?: MOUSE_MODE_SCROLL];
+    [control selectSegmentWithTag: [imageView mouseMode]];
     NSToolbarItem *item = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:control];
     // Each tool has its own tool tip, so the item has none of its own.
     item.toolTip = nil;
