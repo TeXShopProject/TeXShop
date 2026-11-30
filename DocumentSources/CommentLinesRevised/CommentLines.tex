@@ -311,7 +311,7 @@ The same with any editor, using a script /usr/local/bin/othereditor that you pro
 Turn off macOS document persistence. Restart TeXShop after changing this setting.
 
 \item[\texttt{defaults write TeXShop OpenWithSourceInFront YES}] \hfill \\
-When a document is opened, bring the source window in front of the Preview window.
+When a document is opened, bring the source window in front of the Preview window. This is not done for the documents macOS reopens when TeXShop starts: their windows come back in the order they had when TeXShop quit.
 \item[\texttt{defaults write TeXShop TabsAlsoForInputFiles YES}] \hfill \\
 Make the magic line useTabs also put the files of \verb|\input| commands in tabs.
 \item[\texttt{defaults write TeXShop WatchServer NO}] \hfill \\
