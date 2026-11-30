@@ -204,6 +204,7 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import "TestAppKitIsolation.h"
 #import "TSFullSplitDivider.h"
 #import "globals.h"
@@ -313,6 +314,9 @@ static void DragVia(TSDocument *doc, CGFloat via, CGFloat position) {
     }
     [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseUp, to) atStart:NO];
     NSView *handle = EdgeHandle(doc);
+    // TeXShop sees the press as it passes through -sendEvent:. Here it goes to the view directly.
+    ((void (*)(id, SEL, NSPoint, NSWindow *))objc_msgSend)(NSClassFromString(@"TSPreviewSplitDivider"),
+                                                         @selector(notePressAt:inWindow:), from, window);
     if (at == 0 && handle != nil)
         [handle mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from)];
     else
