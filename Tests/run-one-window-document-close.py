@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""A document in the single window of the source and the Preview closes by every path.
+
+-[NSDocument close] closes the window controllers of the document one at a time, from the last. In the
+single window the last one is that of the single window, whose -close used to close the source window
+as well: both controllers went away in one step, and AppKit then read index 0 of an empty array and
+threw. Closing the document (AppleScript's close, NSDocumentController's closeAllDocumentsWithDelegate:)
+threw, and the document stayed in the list of documents with no window, so opening its file again showed
+nothing. The close button, Window > Close All and Quit close the windows first and never threw. A document that is closing now closes the source window itself, after the single window.
+The production -[TSDocument close] and -[TSFullSplitWindow close] run unchanged with a real NSDocument,
+NSDocumentController and NSWindowControllers, and stand-ins for everything else. Nothing is shown on
+screen and no user settings are read.
+"""
+import argparse, os, subprocess, sys, tempfile
+from pathlib import Path
+from production_fragments import method as production_method, verify_embedded
+from source_tree import include_args, source_file
+
+MUTATIONS = {
+    'source-closed-anyway': ('window', '    if (! self.myDocument.closingDocument)\n        [[self.myDocument textWindow] close];\n',
+                             '    [[self.myDocument textWindow] close];\n'),
+    'never-marked': ('document', '    _closingDocument = YES;\n', ''),
+}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+window_source = source_file(root, 'TSFullSplitWindow.m').read_text(encoding='latin1')
+document_source = source_file(root, 'TSDocument.m').read_text(encoding='utf-8')
+
+def fail(message):
+    print('FAIL:', message, file=sys.stderr)
+    sys.exit(1)
+
+window_close = production_method(window_source, '- (void)close\n{\n    self.wasClosed = YES;')
+document_close = production_method(document_source, '- (void)close\n{')
+fragments = [('complete method:close (single window)', window_source, window_close),
+             ('complete method:close (document)', document_source, document_close)]
+if '@property (readonly) BOOL                closingDocument;' not in source_file(root, 'TSDocument.h').read_text(encoding='utf-8'):
+    fail('TSDocument declares closingDocument')
+# The document is marked once it really closes: not when a Replace All refuses the close.
+guard, mark, ends = (document_close.index('[self isBeingReplacedIn]'), document_close.index('_closingDocument = YES;'),
+                     document_close.index('[super close];'))
+if not guard < mark < ends:
+    fail('the document is marked closing after the Replace All guard and before AppKit closes its windows')
+
+program = r'''
+#import <Cocoa/Cocoa.h>
+#import "TestAppKitIsolation.h"
+typedef NS_ENUM(NSInteger, TSOwnTextFile) { TSOwnTextFileNone, TSOwnTextFileCommandCompletion };
+static int bodies, checks;
+static void check(BOOL ok, NSString *message) { checks++; if (!ok) { fprintf(stderr, "FAIL: %s\n", message.UTF8String); exit(1); } }
+@interface Stub : NSObject
+- (void)stop; - (void)close; - (void)breakConnections;
+@end
+@implementation Stub
+- (void)stop {} - (void)close {} - (void)breakConnections {}
+@end
+@interface TSToolbar : NSToolbar
+- (void)turnVisibleOff:(BOOL)off;
+@end
+@implementation TSToolbar
+- (void)turnVisibleOff:(BOOL)off {}
+@end
+@interface TSWindowManager : NSObject
++ (instancetype)sharedInstance; - (void)notifyActiveTextWindowClosed;
+@end
+@implementation TSWindowManager
++ (instancetype)sharedInstance { return [self new]; } - (void)notifyActiveTextWindowClosed {}
+@end
+@interface TSAppDelegate : NSObject
+- (void)reReadCommandCompletionData;
+@end
+@implementation TSAppDelegate
+- (void)reReadCommandCompletionData {}
+@end
+@interface TSDocumentController : NSDocumentController
+@end
+@implementation TSDocumentController
+@end
+@interface TSTextEditorWindow : NSWindow
+@property BOOL wasClosed;
+@end
+@implementation TSTextEditorWindow
+- (void)close { self.wasClosed = YES; [super close]; }
+@end
+@class TSDocument;
+@interface TSFullSplitWindow : NSWindow
+@property (weak) TSDocument *myDocument;
+@property BOOL wasClosed;
+@end
+@interface TSDocument : NSDocument {
+    NSWindow *pdfWindow, *_htmlWindow, *outputWindow, *scrapPDFWindow, *scrapWindow;
+    TSOwnTextFile _ownTextFile;
+}
+@property (readonly) BOOL closingDocument;
+@property BOOL annotationsExist;
+@property Stub *sourceStatusBar, *textStatistics, *myPDFKitView, *myPDFKitView2;
+@property NSTimer *tagTimer, *pdfRefreshTimer;
+@property id pdfActivity;
+@property NSWindow *pdfKitWindow, *logWindow;
+@property TSTextEditorWindow *textWindow;
+@property TSFullSplitWindow *fullSplitWindow;
+@property NSWindowController *standardController, *splitController;
+@end
+@implementation TSDocument
+- (BOOL)isBeingReplacedIn { return NO; }
+- (void)killRunningTasks { bodies++; }
+- (void)closeExperiment {} - (void)cancelWatchFile {} - (void)stopExternalPDFObservation {} - (void)callSaveAnnotations {}
+- (void)annotationWindowWillClose:(id)sender {}
++ (void)applySpellingDefaultUnlessDocumentIsMain {}
+- (id)pdfView { return nil; }
+- (id)getCallingWindow { return nil; }
+- (void)setCallingWindow:(id)window {}
+- (BOOL)readFromData:(NSData *)data ofType:(NSString *)type error:(NSError **)error { return YES; }
+DOCUMENT_CLOSE
+@end
+@implementation TSFullSplitWindow
+WINDOW_CLOSE
+@end
+
+static NSWindow *makeWindow(Class c) {
+    NSWindow *w = [[c alloc] initWithContentRect:NSMakeRect(0, 0, 400, 300)
+        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:YES];
+    w.releasedWhenClosed = NO;
+    return w;
+}
+// As makeWindowControllers, then Use One Window (doMove:) when one is YES.
+static TSDocument *openDocument(BOOL one) {
+    TSDocument *d = [TSDocument new];
+    [NSDocumentController.sharedDocumentController addDocument:d];
+    d.textWindow = (TSTextEditorWindow *)makeWindow(TSTextEditorWindow.class);
+    d.fullSplitWindow = (TSFullSplitWindow *)makeWindow(TSFullSplitWindow.class);
+    d.fullSplitWindow.myDocument = d;
+    d.standardController = [[NSWindowController alloc] initWithWindow:d.textWindow];
+    [d addWindowController:d.standardController];
+    d.splitController = [[NSWindowController alloc] initWithWindow:d.fullSplitWindow];
+    if (one)
+        [d addWindowController:d.splitController];
+    return d;
+}
+static void expectClosed(TSDocument *d, BOOL one, NSString *path, void (^close)(void)) {
+    int before = bodies;
+    NSString *thrown = nil;
+    @try { close(); } @catch (NSException *x) { thrown = x.reason; }
+    [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    check(thrown == nil, [NSString stringWithFormat:@"%@: nothing is thrown (%@)", path, thrown]);
+    check(![NSDocumentController.sharedDocumentController.documents containsObject:d], [path stringByAppendingString:@": the document leaves the list of documents"]);
+    check(d.windowControllers.count == 0, [path stringByAppendingString:@": no window controller is left"]);
+    check(d.textWindow.wasClosed, [path stringByAppendingString:@": the source window is closed"]);
+    if (one)
+        check(d.fullSplitWindow.wasClosed, [path stringByAppendingString:@": the single window is closed"]);
+    check(d.closingDocument && bodies > before, [path stringByAppendingString:@": the document closed as -[TSDocument close] does"]);
+}
+int main(void) {
+    @autoreleasepool {
+        TSInstallAppKitIsolation();
+        [NSApplication sharedApplication];
+        [TSDocumentController new];
+        check([NSDocumentController.sharedDocumentController isKindOfClass:TSDocumentController.class], @"TSDocumentController is shared");
+
+        TSDocument *d = openDocument(YES);
+        expectClosed(d, YES, @"close", ^{ [d close]; });
+        d = openDocument(YES);
+        expectClosed(d, YES, @"the close button of the single window", ^{ [d.fullSplitWindow performClose:nil]; });
+        d = openDocument(YES);
+        TSDocument *other = openDocument(NO);
+        expectClosed(d, YES, @"closeAllDocumentsWithDelegate:", ^{
+            [NSDocumentController.sharedDocumentController closeAllDocumentsWithDelegate:nil didCloseAllSelector:NULL contextInfo:NULL]; });
+        check(NSDocumentController.sharedDocumentController.documents.count == 0 && other.windowControllers.count == 0,
+              @"closeAllDocumentsWithDelegate: closes the other documents too");
+        d = openDocument(YES);
+        expectClosed(d, YES, @"AppleScript close", ^{
+            NSScriptCommandDescription *description = [[NSScriptSuiteRegistry sharedScriptSuiteRegistry] commandDescriptionWithAppleEventClass:'core' andAppleEventCode:'clos'];
+            NSCloseCommand *command = [[NSCloseCommand alloc] initWithCommandDescription:description];
+            [d handleCloseScriptCommand:command];
+            check(command.scriptErrorNumber == 0, @"AppleScript close reports no error"); });
+        // Separate windows, and the single window again after Use Separate Windows.
+        d = openDocument(NO);
+        expectClosed(d, NO, @"close in separate windows", ^{ [d close]; });
+        d = openDocument(YES);
+        [d removeWindowController:d.splitController];
+        [d addWindowController:d.splitController];
+        expectClosed(d, YES, @"close in the single window chosen again", ^{ [d close]; });
+        printf("%d checks\n", checks);
+    }
+    return 0;
+}
+'''
+texts = {'window': window_close, 'document': document_close}
+if args.mutation:
+    which, old, new = MUTATIONS[args.mutation]
+    assert texts[which].count(old) == 1, args.mutation
+    texts[which] = texts[which].replace(old, new)
+program = program.replace('WINDOW_CLOSE', texts['window']).replace('DOCUMENT_CLOSE', texts['document'])
+if not args.mutation:
+    verify_embedded(program, fragments)
+with tempfile.TemporaryDirectory(prefix='texshop-one-window-close-') as directory:
+    source = Path(directory) / 'test.m'
+    source.write_text(program)
+    binary = Path(directory) / 'test'
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-w', '-I' + str(root / 'Tests'),
+                    '-framework', 'Cocoa', str(source), '-o', str(binary)], check=True)
+    home = Path(directory) / 'home'; (home / 'Library/Preferences').mkdir(parents=True)
+    result = subprocess.run([str(binary)], timeout=60, env={**os.environ, 'CFFIXED_USER_HOME': str(home)})
+    if result.returncode:
+        sys.exit(1)
+print('PASS run-one-window-document-close')
