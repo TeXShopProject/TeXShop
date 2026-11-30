@@ -54,7 +54,7 @@ MUTATIONS = {
     'press-not-watched': ('TSFullSplitDivider.m',
         '            [weakSelf notePress:event];\n', ''),
     'edge-opens-at-once': ('TSFullSplitDivider.m',
-        '        if (x < minimum / 2) {\n', '        if (x < 0) {\n'),
+        '        if (width < minimum / 2) {\n', '        if (width < 0) {\n'),
 
     'fold-remembered': ('TSFullSplitDivider.m',
         '                [self putBackRememberedShare];\n                if (self.shareAtDragStart > 0)\n',
@@ -80,6 +80,16 @@ MUTATIONS = {
         '    if (self.foldChanged)\n        self.foldChanged();\n', ''),
     'stays-folded-on-move': ('TSFullSplitDivider.m',
         '    if (fraction == 0 && fold != TSFullSplitFoldNone) {\n        [self reveal:fold == TSFullSplitFoldSource];\n        return;\n    }\n', ''),
+    # The tab at the edge of a folded side.
+    'no-tab': ('TSFullSplitDivider.m', '    [self placeEdgeHandle];\n    [self placeRevealTab];\n', '    [self placeEdgeHandle];\n'),
+    'tab-on-the-other-edge': ('TSFullSplitDivider.m', '    BOOL leading = folded == splitView.subviews.firstObject;\n', '    BOOL leading = folded != splitView.subviews.firstObject;\n'),
+    'tab-click-does-nothing': ('TSFullSplitDivider.m', '    BOOL source = tab.source;\n    [self reveal:source];\n', '    BOOL source = tab.source;\n'),
+    'tab-click-no-keyboard': ('TSFullSplitDivider.m', '    [self reveal:source];\n    if (self.focusSide)\n        self.focusSide(source);\n', '    [self reveal:source];\n'),
+    'tab-drag-clicks': ('TSFullSplitDivider.m', '            [self.divider dragOutFromEdge:self.leading];\n', '            [self performClick:nil];\n'),
+    'tab-stays': ('TSFullSplitDivider.m', '        self.revealTabPlacement = nil;\n        [self.revealTab removeFromSuperview];\n', '        self.revealTabPlacement = nil;\n'),
+    'tab-whole-rectangle': ('TSFullSplitDivider.m', '    return inside ? self : nil;\n', '    return self;\n'),
+    'tab-not-named': ('TSFullSplitDivider.m', '    tab.accessibilityLabel = name;\n', ''),
+    'tab-not-a-button': ('TSFullSplitDivider.m', '        self.accessibilityRole = NSAccessibilityButtonRole;\n', ''),
     # TSDocument.
     'command-1-folded': ('TSDocument.m',
         '    [self revealFullSplitSide: ! toPreview];\n', ''),
@@ -311,6 +321,12 @@ static NSView *EdgeHandle(TSDocument *doc) {
     for (NSView *view in Sides(doc).superview.subviews)
         if ([NSStringFromClass(view.class) isEqualToString:@"TSFullSplitEdgeHandle"] && !view.isHidden)
             return view;
+    return nil;
+}
+static NSButton *Tab(TSDocument *doc) {
+    for (NSView *view in Sides(doc).superview.subviews)
+        if ([NSStringFromClass(view.class) isEqualToString:@"TSFullSplitRevealTab"] && !view.isHiddenOrHasHiddenAncestor)
+            return (NSButton *)view;
     return nil;
 }
 static void Settle(void) {
@@ -694,6 +710,84 @@ int main(int argc, char **argv) { @autoreleasepool {
     Drag(narrow, 60);
     Check(!SourceFolded(narrow) && SourceWidth(narrow) >= floor(Shared(narrow) / 3) - 1 && SourceWidth(narrow) < 150,
           @"in a very narrow window a side can be as narrow as a third of it");
+
+    // The tab at the edge of a side folded away: only while a side is folded, at that side's edge, in
+    // the middle of the divider's height; a click opens the side as wide as it was and gives it the
+    // keyboard, a drag pulls it out. To VoiceOver it is a button named after what it shows.
+    TSDocument *tabbed = Open(1000, NO);
+    Check(Tab(tabbed) == nil, @"no tab while both sides are open");
+    Drag(tabbed, 300);
+    Drag(tabbed, 10);
+    NSButton *tab = Tab(tabbed);
+    Check(SourceFolded(tabbed) && tab != nil && tab.superview == Sides(tabbed).superview, @"a folded source has a tab");
+    if (tab != nil) {
+        [tabbed->fullSplitWindow layoutIfNeeded];
+        Check(Near(NSMinX(tab.frame), NSMinX(Sides(tabbed).frame)) && [[tab valueForKey:@"leading"] boolValue],
+              @"the tab of a source on the left is at the left edge");
+        Check(NSWidth(tab.frame) == 22 && NSHeight(tab.frame) == 80, @"the tab is 22 points wide, 64 high with its spread ends");
+        Check(Near(NSMidY(tab.frame), NSMidY(Sides(tabbed).frame)), @"the tab is in the middle of the divider's height");
+        Check([tab.toolTip isEqualToString:@"Show Source"] && [tab.accessibilityRole isEqualToString:NSAccessibilityButtonRole]
+              && [tab.accessibilityLabel isEqualToString:@"Show Source"],
+              [NSString stringWithFormat:@"the tab is a button, Show Source (%@, %@, %@)", tab.toolTip, tab.accessibilityRole, tab.accessibilityLabel]);
+        Check([tab hitTest:[tab.superview convertPoint:NSMakePoint(NSWidth(tab.bounds) - 1, 1) fromView:tab]] == nil
+              && [tab hitTest:[tab.superview convertPoint:NSMakePoint(NSWidth(tab.bounds) / 2, NSMidY(tab.bounds)) fromView:tab]] == tab,
+              @"only the outline of the tab takes the mouse");
+        // A click: as Command-1.
+        NSPoint middle = [tab convertPoint:NSMakePoint(NSWidth(tab.bounds) / 2, NSMidY(tab.bounds)) toView:nil];
+        [NSApp postEvent:MouseEvent(tabbed->fullSplitWindow, NSEventTypeLeftMouseUp, middle) atStart:NO];
+        [tab mouseDown:MouseEvent(tabbed->fullSplitWindow, NSEventTypeLeftMouseDown, middle)];
+        [tabbed->fullSplitWindow layoutIfNeeded];
+        Check(!SourceFolded(tabbed) && Near(SourceWidth(tabbed), 300) && tabbed->fullSplitWindow.firstResponder == tabbed->textView,
+              @"a click on the tab opens the source as wide as it was, with the keyboard");
+        Check(Tab(tabbed) == nil, @"the tab goes when the side opens");
+    }
+    // The Preview folded on the right: the tab at the right edge, dragged out.
+    Drag(tabbed, Shared(tabbed) - 10);
+    tab = Tab(tabbed);
+    Check(PreviewFolded(tabbed) && tab != nil && ![[tab valueForKey:@"leading"] boolValue] && [tab.toolTip isEqualToString:@"Show Preview"],
+          @"a folded Preview on the right has a tab at the right edge, Show Preview");
+    if (tab != nil) {
+        [tabbed->fullSplitWindow layoutIfNeeded];
+        Check(Near(NSMaxX(tab.frame), NSMaxX(Sides(tabbed).frame)), @"the tab of the Preview is at the right edge");
+        NSWindow *w = tabbed->fullSplitWindow;
+        NSPoint from = [tab convertPoint:NSMakePoint(NSWidth(tab.bounds) / 2, NSMidY(tab.bounds)) toView:nil];
+        // Pulled less than half the minimum width: still folded, and a click then opens it as wide as before.
+        Steps(w, from, NSMakePoint(from.x - 50, from.y), 10);
+        [NSApp postEvent:MouseEvent(w, NSEventTypeLeftMouseUp, NSMakePoint(from.x - 50, from.y)) atStart:NO];
+        [tab mouseDown:MouseEvent(w, NSEventTypeLeftMouseDown, from)];
+        Check(PreviewFolded(tabbed), @"a drag from the tab short of half the minimum width leaves the Preview folded");
+        // Pulled out and pushed back in the same drag: still folded, and a click opens it as wide as before.
+        tab = Tab(tabbed);
+        NSPoint out = NSMakePoint(from.x - 500, from.y);
+        Steps(w, from, out, 20);
+        Steps(w, out, from, 20);
+        [NSApp postEvent:MouseEvent(w, NSEventTypeLeftMouseUp, from) atStart:NO];
+        [tab mouseDown:MouseEvent(w, NSEventTypeLeftMouseDown, from)];
+        Check(PreviewFolded(tabbed), @"pulled out and pushed back, the Preview stays folded");
+        tab = Tab(tabbed);
+        [NSApp postEvent:MouseEvent(w, NSEventTypeLeftMouseUp, from) atStart:NO];
+        [tab mouseDown:MouseEvent(w, NSEventTypeLeftMouseDown, from)];
+        [w layoutIfNeeded];
+        Check(!PreviewFolded(tabbed) && Near(SourceWidth(tabbed), 300), [NSString stringWithFormat:@"then a click opens it as wide as before (%.1f)", SourceWidth(tabbed)]);
+        [tabbed.fullSplitDivider fold:NO];
+        tab = Tab(tabbed);
+        NSPoint at = [Sides(tabbed) convertPoint:NSMakePoint(Shared(tabbed) - 400, NSMidY(Sides(tabbed).bounds)) toView:nil];
+        Steps(w, from, at, 20);
+        [NSApp postEvent:MouseEvent(w, NSEventTypeLeftMouseUp, at) atStart:NO];
+        [tab mouseDown:MouseEvent(w, NSEventTypeLeftMouseDown, from)];
+        [w layoutIfNeeded];
+        Settle();
+        Check(!PreviewFolded(tabbed) && fabs(Shared(tabbed) - SourceWidth(tabbed) - 400) < 8,
+              [NSString stringWithFormat:@"a drag from the tab pulls the Preview out to the pointer (%.1f)", Shared(tabbed) - SourceWidth(tabbed)]);
+        Check(Tab(tabbed) == nil, @"no tab once the Preview is out");
+    }
+    // The source on the right: its tab is at the right edge.
+    TSDocument *swapped = Open(1000, YES);
+    [swapped.fullSplitDivider fold:YES];
+    tab = Tab(swapped);
+    [swapped->fullSplitWindow layoutIfNeeded];
+    Check(tab != nil && ![[tab valueForKey:@"leading"] boolValue] && Near(NSMaxX(tab.frame), NSMaxX(Sides(swapped).frame)),
+          @"a folded source on the right has its tab at the right edge");
 
     if (failures) return 1;
     printf("PASS: the sides of the single window fold away and open again\n");

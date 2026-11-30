@@ -612,3 +612,8 @@
 
 /* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
 "Rotate All Page Views" = "Rotation de l’affichage de toutes les pages";
+
+/* Tab at the edge of the single window, over the source folded away */
+"Show Source" = "Afficher la source";
+/* Tab at the edge of the single window, over the Preview folded away */
+"Show Preview" = "Afficher l’aperçu";

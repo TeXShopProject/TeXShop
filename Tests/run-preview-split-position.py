@@ -19,7 +19,8 @@ parser.add_argument('--mutation', choices=['band-counted', 'heights-with-band', 
                                            'deferred-restore', 'restore-before-layout',
                                            'not-continued', 'continued-when-saved', 'popup-not-copied', 'popups-pulled-in',
                                            'format-after-magnification',
-                                           'bottom-to-top', 'bottom-place-after-switch', 'bottom-stays-when-fitted', 'bottom-stays-single-page'])
+                                           'bottom-to-top', 'bottom-place-after-switch', 'bottom-stays-when-fitted', 'bottom-stays-single-page',
+                                           'fold-keeps-active', 'fold-lengths-lost', 'fold-stays-split', 'fold-place-lost', 'fold-keyboard-lost'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 window_source = (root / 'Sources/Windows/TSPreviewWindow.m').read_text(encoding='latin1')
@@ -42,10 +43,12 @@ switch = last_method(window_source, '- (void)switchViews\n')
 # Switching the parts of a split window (#25).
 parts = last_method(window_source, '- (void)switchSplitParts\n')
 splitter = last_method(window_source, '- (void) splitPdfKitWindow:')
+# A part dragged away folds into the other: the window unsplits.
+folded = last_method(window_source, '- (void) splitPartFolded: (NSView *)part lengthsBefore:')
 view_methods = [last_method(view_source, s) for s in (
-    '- (void)saveLocation\n', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:')]
+    '- (void)saveLocation\n', '- (void)saveLocationAt:', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:')]
 fragments = [('complete method: ' + text.split('\n')[0], source, text)
-             for source, text in [(window_source, place), (window_source, split), (window_source, switch), (window_source, parts), (window_source, splitter)]
+             for source, text in [(window_source, place), (window_source, split), (window_source, switch), (window_source, parts), (window_source, splitter), (window_source, folded)]
              + [(view_source, m) for m in view_methods]]
 
 for problem, old, new in (
@@ -53,6 +56,13 @@ for problem, old, new in (
         ('switch-not-swapped', 'TSPreviewPaneRestore(upperView, lower);', 'TSPreviewPaneRestore(upperView, upper);'),
         ('shift-not-same', 'TSPreviewPaneRestore(secondView, firstTop);', ';'),
         ('second-not-saved', '[secondView saveLocation];', ''),
+        # A part dragged away: the part in use stays, not the one that can be seen.
+        ('fold-keeps-active', '        keepsSecondPart = foldedPart == firstView;\n', '        keepsSecondPart = NO;\n'),
+        # The next split goes back to the parts as they were at the end of the drag.
+        ('fold-lengths-lost', '                if (foldedPart != nil && self.splitLengthsBeforeFold.count == 2) {\n                    temp1 = self.splitLengthsBeforeFold[0].doubleValue;\n                    temp2 = self.splitLengthsBeforeFold[1].doubleValue;\n                }\n                ((MyPDFKitView *)self.myPDFKitView2).horizontalSplitSaved = YES;', '                ((MyPDFKitView *)self.myPDFKitView2).horizontalSplitSaved = YES;'),
+        ('fold-place-lost', '            if (foldedPart != nil && goneBefore.valid)\n                [secondView saveLocationAt: goneBefore];\n', ''),
+        ('fold-keyboard-lost', '    if (hadKeyboard)\n        [window makeFirstResponder: self.myPDFKitView];\n', ''),
+        ('fold-stays-split', '    self.foldedSplitPart = part;\n    self.splitLengthsBeforeFold = lengths;\n    [self mainSplitPdfKitWindow];\n', '    self.foldedSplitPart = part;\n    self.splitLengthsBeforeFold = lengths;\n'),
         # The band under the toolbar is counted as part of the first pane.
         ('band-counted', '            else\n                TSDocumentWindowSplitEvenly(self.pdfKitSplitView);\n', '            else\n                ;\n'),
         # The height saved for the first pane includes the band under the toolbar.
@@ -74,8 +84,8 @@ for problem, old, new in (
         ('popups-pulled-in', '    if (! continuesBelow)\n        [self keepPinnedLinkPreviewsInView];', '    [self keepPinnedLinkPreviewsInView];'),
         ('restore-before-layout', '    [self.pdfKitSplitView adjustSubviews];\n    [self.pdfKitSplitView layoutSubtreeIfNeeded];\n    TSPreviewPaneRestore', '    TSPreviewPaneRestore')):
     if args.mutation == problem:
-        assert split.count(old) + parts.count(old) >= 1, problem
-        split, parts = split.replace(old, new), parts.replace(old, new)
+        assert split.count(old) + parts.count(old) + folded.count(old) >= 1, problem
+        split, parts, folded = split.replace(old, new), parts.replace(old, new), folded.replace(old, new)
 if args.mutation == 'deferred-restore':
     # Putting the place back once more later undoes what the user did in between.
     old = '    TSPreviewPaneRestore(firstView, firstTop);\n    if (self.windowIsSplit)'
@@ -128,6 +138,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)moveSplitToCorrectSpot:(NSInteger)index;
 - (void)notificationSetup;
 - (void)saveLocation;
+- (void)saveLocationAt:(TSPreviewPanePlace)place;
 - (void)restoreLocation;
 @end
 @implementation MyPDFKitView
@@ -194,6 +205,10 @@ VIEWMETHODS
 - (void) fitSplitViewToContent;
 DIVIDERPROPERTY
 - (void)mainSplitPdfKitWindow;
+@property (weak) NSView *foldedSplitPart;
+@property (strong) NSArray<NSNumber *> *splitLengthsBeforeFold;
+- (void)splitPartFolded:(NSView *)part lengthsBefore:(NSArray<NSNumber *> *)lengths;
+@property TSPreviewPanePlace firstPlaceAtDragStart, secondPlaceAtDragStart;
 - (void)splitPdfKitWindow:(id)sender;
 - (void)switchViews;
 @end
@@ -562,6 +577,56 @@ int main(int argc, char **argv) { @autoreleasepool {
               [NSString stringWithFormat:@"full-size window: unsplitting with the bottom part in use keeps its pages where they are (%.2f off)", at.y - edge.y]);
         [p.window close];
     }
+    // A part dragged away and let go folds into the other: the window is no longer split, the part
+    // that can be seen stays with its pages where they are on the screen, whichever part is in use,
+    // and the next split brings back the parts as they were before the drag.
+    for (NSNumber *sideBySide in @[@NO, @YES]) for (NSNumber *foldFirst in @[@NO, @YES]) {
+        NSString *name = [NSString stringWithFormat:@"%@ part of %@ dragged away", foldFirst.boolValue ? @"first" : @"second",
+                          sideBySide.boolValue ? @"side by side" : @"top and bottom"];
+        Preview p = makePreview(doc, 1, 3);
+        scrollTo(p.first, 1, 500); settle(p.window);
+        split(p, sideBySide.boolValue ? NSEventModifierFlagOption : 0);
+        NSSplitView *sv = p.window.pdfKitSplitView;
+        CGFloat whole = (sideBySide.boolValue ? NSWidth(sv.bounds) : NSHeight(sv.bounds)) - sv.dividerThickness;
+        [sv setPosition:round(whole * 0.3) ofDividerAtIndex:0]; settle(p.window);
+        scrollTo(p.second, 4, 400); settle(p.window);
+        CGFloat len1 = sideBySide.boolValue ? NSWidth(p.first.frame) : NSHeight(p.first.frame);
+        CGFloat len2 = sideBySide.boolValue ? NSWidth(p.second.frame) : NSHeight(p.second.frame);
+        // The part in use is the one dragged away: the other still stays.
+        MyPDFKitView *gone = foldFirst.boolValue ? p.first : p.second, *kept = foldFirst.boolValue ? p.second : p.first;
+        p.window.activeView = gone;
+        // The keyboard is in the part dragged away.
+        [p.window makeFirstResponder:gone];
+        // The drag starts: what the part dragged away shows then.
+        p.window.previewSplitDivider.dragStarted();
+        TSPreviewPanePlace goneStart = TSPreviewPaneCapture(gone);
+        // The drag left the part without length.
+        [sv setPosition:foldFirst.boolValue ? 0 : whole + sv.dividerThickness ofDividerAtIndex:0]; settle(p.window);
+        TSPreviewPanePlace keptPlace = TSPreviewPaneCapture(kept);
+        NSPoint edge = TSPreviewPaneWindowEdge(kept);
+        [p.window splitPartFolded:gone lengthsBefore:@[@(len1), @(len2)]]; settle(p.window);
+        check(!p.window.windowIsSplit && !p.second.superview, [name stringByAppendingString:@": the window is no longer split"]);
+        PDFPage *page = [doc pageAtIndex:keptPlace.pageIndex];
+        NSPoint at = [p.first convertPoint:[p.first convertPoint:keptPlace.pagePoint fromPage:page] toView:nil];
+        if (foldFirst.boolValue && !sideBySide.boolValue)
+            check(fabs(at.y - edge.y) < 0.5, [NSString stringWithFormat:@"%@: the pages of the bottom part stay where they are (%.2f off)", name, at.y - edge.y]);
+        else
+            check(near(distanceFromTop(p.first, keptPlace)), [NSString stringWithFormat:@"%@: the part that stays keeps its top (%.2f)", name, distanceFromTop(p.first, keptPlace)]);
+        check(p.window.foldedSplitPart == nil && p.window.splitLengthsBeforeFold == nil, [name stringByAppendingString:@": nothing is left over"]);
+        check(p.window.firstResponder == p.first, [NSString stringWithFormat:@"%@: the keyboard goes to the part that stays (%@)", name, p.window.firstResponder]);
+        split(p, sideBySide.boolValue ? NSEventModifierFlagOption : 0);
+        CGFloat again1 = sideBySide.boolValue ? NSWidth(p.first.frame) : NSHeight(p.first.frame);
+        CGFloat again2 = sideBySide.boolValue ? NSWidth(p.second.frame) : NSHeight(p.second.frame);
+        check(p.window.windowIsSplit && fabs(again1 / (again1 + again2) - len1 / (len1 + len2)) < 0.01,
+              [NSString stringWithFormat:@"%@: split again, the parts are as before the drag (%.3f, %.3f)", name, again1 / (again1 + again2), len1 / (len1 + len2)]);
+        check(goneStart.valid && near(distanceFromTop(p.second, goneStart)),
+              [NSString stringWithFormat:@"%@: split again, the second part shows what the part dragged away showed (%.2f)", name, distanceFromTop(p.second, goneStart)]);
+        // A part that is no part of the window, or a window that is not split, does nothing.
+        split(p, 0);
+        [p.window splitPartFolded:p.second lengthsBefore:@[@1, @1]];
+        check(!p.window.windowIsSplit, [name stringByAppendingString:@": an unsplit window stays as it is"]);
+        [p.window close];
+    }
     printf("PASS: %lu checks\n", (unsigned long)checks);
     return 0;
 }}
@@ -569,7 +634,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 program = (program.replace('DIVIDERIMPORT', '#import "TSPreviewSplitDivider.h"' if uses_divider else '')
            .replace('DIVIDERPROPERTY', '@property (strong) TSPreviewSplitDivider *previewSplitDivider;' if uses_divider else '')
            .replace('VIEWMETHODS', '\n'.join(view_methods))
-           .replace('SPLITTERMETHOD', splitter).replace('SPLITMETHOD', place + '\n' + split).replace('SWITCHMETHOD', switch).replace('PARTSMETHOD', parts))
+           .replace('SPLITTERMETHOD', splitter + '\n' + folded).replace('SPLITMETHOD', place + '\n' + split).replace('SWITCHMETHOD', switch).replace('PARTSMETHOD', parts))
 # The split view starts below the toolbar while the parts are side by side (production methods).
 placement_methods = ('- (void) fitSplitViewToContent', '- (void) placeSplitViewForToolbar', '- (void) releaseSplitViewPlacement')
 placement = '\n\n'.join(method(window_source, m) for m in placement_methods)

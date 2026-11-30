@@ -609,3 +609,8 @@
 
 /* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
 "Rotate All Page Views" = "旋转所有页面显示";
+
+/* Tab at the edge of the single window, over the source folded away */
+"Show Source" = "显示源代码";
+/* Tab at the edge of the single window, over the Preview folded away */
+"Show Preview" = "显示预览";

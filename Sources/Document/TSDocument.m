@@ -92,6 +92,7 @@
 #import "TSSourceFormatRanges.h"
 #import "TSPreviewAppearance.h"  // added by Terada
 #import "TSFullSplitDivider.h"
+#import "TSPreviewSplitDivider.h"
 #import "TSAdvancedFindPanelController.h"
 #import "TSWindowTheme.h"
 #import "TSRootFileResolver.h"
@@ -1728,6 +1729,11 @@ if (! skipTextWindow) {
                                                            activeTextView:^NSTextView *{ return [weakDocument textView]; }];
     [self.sourceStatusBar placeBelowView:splitView];
     [self.sourceStatusBar fileDidChangeAtURL:[self fileURL]];
+    // The two parts of the split source stop at a minimum length; one dragged away folds into the other.
+    self.sourceSplitDivider = [[TSPreviewSplitDivider alloc] initWithSplitView:splitView];
+    self.sourceSplitDivider.partFolded = ^(NSView *part, NSArray<NSNumber *> *lengthsBefore) {
+        [weakDocument sourceSplitPartFolded:part lengthsBefore:lengthsBefore];
+    };
     self.sourceStatusBar.showStatistics = ^(NSView *anchor) { [weakDocument showStatisticsFromView:anchor]; };
     
 /*
@@ -3939,7 +3945,13 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
 		[scrollView2 setFrameSize:newSize];
 		[splitView addSubview: scrollView2];
 		[splitView adjustSubviews];
-		TSDocumentWindowSplitEvenly(splitView);
+		// After a part was dragged away, the parts come back as they were before the drag.
+		NSArray<NSNumber *> *lengths = self.sourceSplitLengthsBeforeFold;
+		if (lengths.count == 2 && self.sourceSplitFoldedSideBySide == [splitView isVertical])
+			TSDocumentWindowSplitInShares(splitView, lengths[0].doubleValue, lengths[1].doubleValue);
+		else
+			TSDocumentWindowSplitEvenly(splitView);
+		self.sourceSplitLengthsBeforeFold = nil;
 		[textView1 scrollRangeToVisible: selectedRange];
 		[textView2 scrollRangeToVisible: selectedRange];
 		selectedRange.length = 0;
@@ -3950,6 +3962,51 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
         [self removeCurrentLineColor:textView2];
 	}
 	[self.sourceStatusBar selectionDidChange];
+    TSSplitToggleItemsFollowSplit();
+}
+
+// A part of the split source was dragged away and let go there: it folds into the other part, and
+// the source is no longer split, as after Split Window. The text that part showed stays where it is,
+// with its selection.
+- (void) sourceSplitPartFolded: (NSView *)part lengthsBefore: (NSArray<NSNumber *> *)lengths
+{
+    if (! windowIsSplit || (part != scrollView && part != scrollView2))
+        return;
+    // Split again, the parts come back as they were before the drag.
+    self.sourceSplitLengthsBeforeFold = lengths.count == 2 ? lengths : nil;
+    self.sourceSplitFoldedSideBySide = [splitView isVertical];
+    NSTextView *kept = part == scrollView ? textView2 : textView1;
+    BOOL hadKeyboard = [[textView1 window] firstResponder] == textView1 || [[textView2 window] firstResponder] == textView2;
+    NSRange selectedRange = [kept selectedRange];
+    // The first character at the top of the part that stays, and how far below the top it starts.
+    NSRect visible = [kept visibleRect];
+    NSUInteger topIndex = NSNotFound;
+    CGFloat topOffset = 0;
+    NSLayoutManager *layout = [kept layoutManager];
+    NSTextContainer *container = [kept textContainer];
+    if (layout != nil && container != nil && [[kept string] length] > 0) {
+        NSPoint origin = [kept textContainerOrigin];
+        NSPoint top = NSMakePoint(NSMinX(visible) - origin.x, NSMinY(visible) - origin.y);
+        NSUInteger glyph = [layout glyphIndexForPoint:top inTextContainer:container];
+        topIndex = [layout characterIndexForGlyphAtIndex:glyph];
+        NSRect line = [layout lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL];
+        topOffset = NSMinY(visible) - (NSMinY(line) + origin.y);
+    }
+    [scrollView2 removeFromSuperview];
+    windowIsSplit = NO;
+    textView = textView1;
+    [splitView adjustSubviews];
+    [textView1 setSelectedRange: selectedRange];
+    if (topIndex != NSNotFound && [textView1 layoutManager] != nil) {
+        NSLayoutManager *layout1 = [textView1 layoutManager];
+        NSUInteger glyph = [layout1 glyphIndexForCharacterAtIndex:topIndex];
+        NSRect line = [layout1 lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL];
+        CGFloat y = NSMinY(line) + [textView1 textContainerOrigin].y + topOffset;
+        [textView1 scrollPoint: NSMakePoint(NSMinX([textView1 visibleRect]), y)];
+    }
+    if (hadKeyboard)
+        [[textView1 window] makeFirstResponder: textView1];
+    [self.sourceStatusBar selectionDidChange];
     TSSplitToggleItemsFollowSplit();
 }
 
