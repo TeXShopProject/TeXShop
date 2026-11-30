@@ -195,18 +195,6 @@ static void *TSPreviewToolbarShieldKey = &TSPreviewToolbarShieldKey;
 @end
 
 static void *TSPreviewBandGroundKey = &TSPreviewBandGroundKey;
-// Set on AppKit's blur under the band while TSPreviewBandGround hides it.
-static void *TSPreviewHiddenPocketKey = &TSPreviewHiddenPocketKey;
-
-// AppKit's blur under the band in a scroll view (NSScrollPocket).
-static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
-{
-    NSMutableArray<NSView *> *pockets = [NSMutableArray array];
-    for (NSView *subview in scroll.subviews)
-        if ([NSStringFromClass(subview.class) isEqualToString:@"NSScrollPocket"])
-            [pockets addObject:subview];
-    return pockets;
-}
 
 @interface TSPreviewScrollerKeeper ()
 @property (weak) PDFView *view;
@@ -617,24 +605,10 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         wanted = band >= 1 && [scroll.window isKindOfClass:NSClassFromString(@"TSFullSplitWindow")];
     // In full screen the toolbar is in a window of its own, taller than the part of it on the
     // screen by the place kept for the menu bar. AppKit gives the Preview's blur the height of
-    // that window, so it hung 16 points below the band of the toolbar, while the source's blur
-    // ends with the band (measured on macOS 27.2). A blur longer than the band is hidden then,
-    // and the band is painted in the window's color, as the band over the source looks.
-    BOOL pocketTooLong = NO;
-    for (NSView *pocket in TSScrollPockets(scroll)) {
-        BOOL tooLong = wanted && NSHeight(pocket.frame) > band + 0.5;
-        BOOL hiddenHere = objc_getAssociatedObject(pocket, TSPreviewHiddenPocketKey) != nil;
-        if (tooLong) {
-            pocketTooLong = YES;
-            if (!pocket.hidden) {
-                pocket.hidden = YES;
-                objc_setAssociatedObject(pocket, TSPreviewHiddenPocketKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            }
-        } else if (hiddenHere) {
-            objc_setAssociatedObject(pocket, TSPreviewHiddenPocketKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            pocket.hidden = NO;
-        }
-    }
+    // that window, so it hangs 16 points below the band of the toolbar, while the source's blur
+    // ends with the band (measured on macOS 27.2). The band is then painted in the window's
+    // color over AppKit's blur, as the band over the source looks.
+    BOOL fullScreen = wanted && (scroll.window.styleMask & NSWindowStyleMaskFullScreen);
     if (!wanted) {
         ground.hidden = YES;
         return;
@@ -647,13 +621,18 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         objc_setAssociatedObject(scroll, TSPreviewBandGroundKey, ground, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     // Right above the pages, so AppKit's blur, the scroll bars and the band painted above the
-    // first page stay above it.
+    // first page stay above it. In full screen it lies over AppKit's blur and everything else.
     NSClipView *clip = scroll.contentView;
     NSArray<NSView *> *subviews = scroll.subviews;
-    NSUInteger clipIndex = [subviews indexOfObjectIdenticalTo:clip];
-    if (clipIndex == NSNotFound || clipIndex + 1 >= subviews.count || subviews[clipIndex + 1] != ground)
-        [scroll addSubview:ground positioned:NSWindowAbove relativeTo:clipIndex == NSNotFound ? nil : clip];
-    ground.material = pocketTooLong ? NSVisualEffectMaterialWindowBackground : NSVisualEffectMaterialTitlebar;
+    if (fullScreen) {
+        if (subviews.lastObject != ground)
+            [scroll addSubview:ground positioned:NSWindowAbove relativeTo:nil];
+    } else {
+        NSUInteger clipIndex = [subviews indexOfObjectIdenticalTo:clip];
+        if (clipIndex == NSNotFound || clipIndex + 1 >= subviews.count || subviews[clipIndex + 1] != ground)
+            [scroll addSubview:ground positioned:NSWindowAbove relativeTo:clipIndex == NSNotFound ? nil : clip];
+    }
+    ground.material = fullScreen ? NSVisualEffectMaterialWindowBackground : NSVisualEffectMaterialTitlebar;
     NSRect bounds = scroll.bounds;
     ground.frame = scroll.isFlipped ? NSMakeRect(NSMinX(bounds), NSMinY(bounds), NSWidth(bounds), band)
                                     : NSMakeRect(NSMinX(bounds), NSMaxY(bounds) - band, NSWidth(bounds), band);
