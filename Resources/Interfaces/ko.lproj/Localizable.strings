@@ -606,3 +606,9 @@
 
 /* File > New from Stationery: below a name that is too long */
 "Try using a name with fewer characters." = "짧은 문자열의 이름으로 시도하십시오.";
+
+/* Undo and Redo in the Preview: Rotate Page View Clockwise or Counterclockwise (#81) */
+"Rotate Page View" = "페이지 보기 회전";
+
+/* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
+"Rotate All Page Views" = "모든 페이지 보기 회전";

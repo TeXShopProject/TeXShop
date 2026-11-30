@@ -1,17 +1,17 @@
 {
-  "source": "Fixed command identity of commit 127ecbab90b1ad199c9d7e6adfa86258e3f36c6c, excluding the two intentionally removed editor actions, and Window > Fullscreen (Old Method) and Help > Short Course Supplements --> Desktop, removed in 6.00. The Italian File Encoding and TeXShop item calls displayFileEncoding: since 6.00; it called displayGettingStartedConTeXt: before. Update only after reviewing a deliberate command migration.",
+  "source": "Fixed command identity of commit 127ecbab90b1ad199c9d7e6adfa86258e3f36c6c, excluding the two intentionally removed editor actions, and Window > Fullscreen (Old Method), Window > Use Separate Windows and Help > Short Course Supplements --> Desktop, removed in 6.00. The Italian File Encoding and TeXShop item calls displayFileEncoding: since 6.00; it called displayGettingStartedConTeXt: before. Update only after reviewing a deliberate command migration.",
   "languages": {
-    "Base": "d833a6af6d8fd0980171eeea856c0af30059fade0adc7d2f019088fe95abb67c",
-    "de": "be06afced21a7bb092aab29933c5c7b5d204c44985870c0e33a048c8474e89f5",
-    "es": "230a79fb4ead4691488a65e122dab8ff82d43186ad63c9d85ea8964f887c0a3b",
-    "fr": "44349d6bb09bd4a669ed1e8a51a71f9977d06614f5af2b28c56b5397e3b7dba8",
-    "it": "44349d6bb09bd4a669ed1e8a51a71f9977d06614f5af2b28c56b5397e3b7dba8",
-    "ja": "51a4bcaa64b266ca442b1d87bcdca3f8003064bcf7f22159dab132491ca9438d",
-    "ko": "7b832555cdadb38c9121cf9d42ef1c8faf30fb10b88561d4787cce828933ef15",
-    "nl": "44349d6bb09bd4a669ed1e8a51a71f9977d06614f5af2b28c56b5397e3b7dba8",
-    "pt-PT": "44349d6bb09bd4a669ed1e8a51a71f9977d06614f5af2b28c56b5397e3b7dba8",
-    "pt": "4fe523c6f822369428e1fef0a09d6a1eda2089dc9f81ff388ba0c9de8229af22",
-    "ro": "44349d6bb09bd4a669ed1e8a51a71f9977d06614f5af2b28c56b5397e3b7dba8",
-    "zh_CN": "44349d6bb09bd4a669ed1e8a51a71f9977d06614f5af2b28c56b5397e3b7dba8"
+    "Base": "f02be5e179528eefb997f7289c9f2ecb0f86039da0af44a78523ea78646771ca",
+    "de": "4df73908ddfe25b43e2fbeaac1220047c011ef16a875aba38441896069c266f3",
+    "es": "ce68a50f44a03cb17cd09bec275748ec94656c4cfb32326052ec0afda45c04a7",
+    "fr": "c117401703dd0609f6443aa730f753eb62582c2544f1bc4b98069622be71dd68",
+    "it": "c117401703dd0609f6443aa730f753eb62582c2544f1bc4b98069622be71dd68",
+    "ja": "6c44c113f6f678d176fd15962de85d25646eaac9f5548ba63df6636c50bb69a9",
+    "ko": "4f573400e46cca73c3eaf1115773a35b00b17c701d59f65264db6f7851883742",
+    "nl": "c117401703dd0609f6443aa730f753eb62582c2544f1bc4b98069622be71dd68",
+    "pt-PT": "c117401703dd0609f6443aa730f753eb62582c2544f1bc4b98069622be71dd68",
+    "pt": "0118307792b14eb452609b4e5f5c6def21248ba2ec8dd3cae874a5eb11ee4d6d",
+    "ro": "c117401703dd0609f6443aa730f753eb62582c2544f1bc4b98069622be71dd68",
+    "zh_CN": "c117401703dd0609f6443aa730f753eb62582c2544f1bc4b98069622be71dd68"
   }
 }

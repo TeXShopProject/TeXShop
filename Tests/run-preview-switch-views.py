@@ -75,6 +75,10 @@ MUTATIONS = {
     'rotate-all-drops-single': ('view', '    [owner setRotation:all pages:pageTurns];\n', '    [owner setRotation:all pages:onlyCurrent ? pageTurns : @{}];\n'),
     'typeset-other-part-not-laid-out': ('view', '    if (second && second != self && second.document == document) [second layoutDocumentView];\n}\n', '}\n'),
     'typeset-not-turned': ('view', '        NSInteger turn = [self userRotationOfPageAtIndex:i];\n        if (turn) {', '        NSInteger turn = [self userRotationOfPageAtIndex:i];\n        if (NO) {'),
+    'rotate-not-undoable': ('view', '    [undo registerUndoWithTarget:owner handler:^(MyPDFKitView *target) {\n        [target turnPagesTo:allBefore pages:pagesBefore actionName:actionName];\n    }];\n', ''),
+    'rotate-undo-per-part': ('view', '    MyPDFKitView *owner = [self rotationOwner];\n    if (!owner->rotationUndoManager) owner->rotationUndoManager = [[NSUndoManager alloc] init];\n    return owner->rotationUndoManager;',
+                             '    if (!rotationUndoManager) rotationUndoManager = [[NSUndoManager alloc] init];\n    return rotationUndoManager;'),
+    'rotate-content-width-sideways-lost': ('view', '        if (fitsWidth && clip && fabs(NSMinX(clip.bounds) - sideways) > 0.01)\n', '        if (NO)\n'),
     'unsplit-popup-after-rotation': ('view', '    [owner closeOtherViewPinnedLinkPreviewOnPages:turned];\n', ''),
     'unsplit-content-width-at-other-scale': ('view', '        else {\n            // Also Fit to Content Width', '        else if (otherViewResizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH)\n            [self setAutoScales:NO];\n        else {\n            // Also Fit to Content Width'),
     'unsplit-content-width-place-before-fit': ('view', '            [self fitContentWidth];\n            TSPreviewPaneRestore(self, otherViewPlace);\n', '            [self fitContentWidth];\n'),
@@ -118,7 +122,8 @@ view_methods = [last_method(view_source, s) for s in (
     # Turning the pages (#81).
     'static BOOL TSLinkPreviewTouchesPages(', 'static NSInteger TSQuarterTurns(', '- (MyPDFKitView *)rotationOwner\n',
     '- (NSInteger)userRotationOfPageAtIndex:', '- (void)setRotation:(NSInteger)rotation pages:', '- (NSIndexSet *)pagesTurnedWithCurrentPage\n',
-    '- (void)rotatePagesClockwise:', '- (void)closeOtherViewPinnedLinkPreviewOnPages:', '- (PDFPage *)pinnedLinkPreviewCornerPage\n',
+    '- (void)rotatePagesClockwise:', '- (NSUndoManager *)rotationUndoManager\n', '- (void)turnPagesTo:', '- (void)undo:(id)sender', '- (void)redo:(id)sender',
+    '- (void)closeOtherViewPinnedLinkPreviewOnPages:', '- (PDFPage *)pinnedLinkPreviewCornerPage\n',
     '- (PDFPage *)pinnedLinkPreviewPlacePage\n', '- (NSInteger)previewRotation\n', '- (NSDictionary<NSNumber *, NSNumber *> *)previewPageRotations\n',
     '- (BOOL)turnsPages\n', '- (void)turnPagesOfNewDocument\n',
     '- (void) rotateClockwise:sender', '- (void) rotateCounterclockwise:sender',
@@ -137,7 +142,7 @@ view_methods = [last_method(view_source, s) for s in (
     '- (void) notificationSetup;', '- (void) pageChanged:', '- (void) makePageChanges:')]
 # The content measured for Fit to Content Width is in page coordinates and holds for any turn (#81).
 for text in view_methods:
-    if text.startswith(('- (void)rotatePagesClockwise:', '- (void)setRotation:', '- (void)turnPagesOfNewDocument')):
+    if text.startswith(('- (void)rotatePagesClockwise:', '- (void)turnPagesTo:', '- (void)setRotation:', '- (void)turnPagesOfNewDocument')):
         assert 'TSContentWidthNoteDrawingDiverged' not in text and 'contentWidthPagesChanged' not in text, text.split('\n')[0]
 fragments = [('complete method: ' + text.split('\n')[0], source, text)
              for source, texts in ((window_source, window_methods), (view_source, view_methods)) for text in texts]
@@ -161,6 +166,7 @@ program = r'''
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewSplitDivider.h"
 #import "TSContentZoom.h"
+#import "TSPreviewHorizontalPosition.h"
 // Values from globals.h.
 enum { PDF_SINGLE_PAGE_STYLE = 1, PDF_TWO_PAGE_STYLE = 2, PDF_MULTI_PAGE_STYLE = 3, PDF_DOUBLE_MULTI_PAGE_STYLE = 4 };
 enum { NEW_PDF_ACTUAL_SIZE = 1, NEW_PDF_FIT_TO_NONE = 2, NEW_PDF_FIT_TO_WINDOW = 3, NEW_PDF_FIT_TO_WIDTH = 4, NEW_PDF_FIT_TO_HEIGHT = 5, NEW_PDF_FIT_TO_CONTENT_WIDTH = 6 };
@@ -269,6 +275,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
     NSRect otherViewPinnedLinkPreviewFrame;
     NSInteger totalRotation;
     NSMutableDictionary<NSNumber *, NSNumber *> *pageRotations;
+    NSUndoManager *rotationUndoManager;
 }
 @property NSArray *sourceFiles;
 @property PDFOutline *outline;
@@ -283,6 +290,9 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property NSInteger contentWidthFits;
 // The magnification Fit to Content Width finds for the width the view has now, if set.
 @property CGFloat contentWidthScale;
+// The place sideways Fit to Content Width sets, if it sets one.
+@property CGFloat contentWidthSideways;
+@property BOOL setsContentWidthSideways;
 - (void)fitContentWidth;
 - (void)switchToOtherView;
 - (void)closeOtherViewPinnedLinkPreview;
@@ -294,6 +304,9 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)rotatePageCounterclockwise:(id)sender;
 - (NSInteger)previewRotation;
 - (NSDictionary<NSNumber *, NSNumber *> *)previewPageRotations;
+- (NSUndoManager *)rotationUndoManager;
+- (void)undo:(id)sender;
+- (void)redo:(id)sender;
 - (void)turnPagesOfNewDocument;
 - (void)moveSplitToCorrectSpot:(NSInteger)index;
 - (void)saveLocation;
@@ -338,6 +351,8 @@ static void TSSplitToggleItemsFollowSplit(void) {}
     if (resizeOption != NEW_PDF_FIT_TO_CONTENT_WIDTH) return;
     self.contentWidthFits++;
     if (self.contentWidthScale > 0) [super setScaleFactor:self.contentWidthScale];
+    // The place sideways it sets, if set.
+    if (self.setsContentWidthSideways) TSPreviewScrollHorizontally(self.documentView.enclosingScrollView, self.contentWidthSideways);
 }
 - (void)centreContentRowLater {}
 // As in MyPDFKitView, setting a magnification makes it fixed, except while it only stays for
@@ -1298,7 +1313,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSUInteger current = [turning indexForPage:a.currentPage], other = [turning indexForPage:b.currentPage];
         [a rotatePageClockwise:nil]; settle(p.window);
         check([turns(turning) isEqualToString:expect(@{@(current): @90}, 0)] && [[a previewPageRotations] isEqual:(@{@(current): @90})],
-              describe(name, [NSString stringWithFormat:@"Rotate Page Clockwise turns the page shown alone (%@)", turns(turning)]));
+              describe(name, [NSString stringWithFormat:@"Rotate Page View Clockwise turns the page shown alone (%@)", turns(turning)]));
         check([turning indexForPage:a.currentPage] == current && seen(a, current), describe(name, @"the turned page stays in view"));
         check([turning indexForPage:b.currentPage] == other && seen(b, other), describe(name, @"the other part keeps its page in view"));
         check([[b previewPageRotations] isEqual:[a previewPageRotations]], describe(name, @"both parts know the same turns"));
@@ -1342,7 +1357,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         a.displaysAsBook = NO;
         [a setPageStyle:PDF_MULTI_PAGE_STYLE]; [a setupPageStyle]; settle(p.window);
 
-        // Rotate All Pages turns every page on top of the turns of single pages. Far down the PDF the
+        // Rotate All Page Views turns every page on top of the turns of single pages. Far down the PDF the
         // scroll position alone would show another page: the page shown stays.
         [a setMagnification:1.0];
         scrollTo(a, count - 6, 500); settle(p.window);
@@ -1350,12 +1365,12 @@ int main(int argc, char **argv) { @autoreleasepool {
         [a rotatePageClockwise:nil];
         [a rotateClockwise:nil]; settle(p.window);
         check([turns(turning) isEqualToString:expect(@{@(single): @90}, 90)] && [a previewRotation] == 90,
-              describe(name, [NSString stringWithFormat:@"Rotate All Pages Clockwise turns every page once more (%@)", turns(turning)]));
+              describe(name, [NSString stringWithFormat:@"Rotate All Page Views Clockwise turns every page once more (%@)", turns(turning)]));
         check(seen(a, [turning indexForPage:a.currentPage]) && [turning indexForPage:a.currentPage] == single,
-              describe(name, @"the page shown stays in view after Rotate All Pages"));
+              describe(name, @"the page shown stays in view after Rotate All Page Views"));
         [b rotateCounterclockwise:nil]; [b rotateCounterclockwise:nil]; settle(p.window);
         check([turns(turning) isEqualToString:expect(@{@(single): @90}, 270)] && [b previewRotation] == 270,
-              describe(name, @"Rotate All Pages Counterclockwise from the other part"));
+              describe(name, @"Rotate All Page Views Counterclockwise from the other part"));
 
         // A typeset brings a new PDF: it is turned as the pages were, once.
         PDFDocument *typeset = [[PDFDocument alloc] initWithURL:doc.documentURL];
@@ -1401,6 +1416,46 @@ int main(int argc, char **argv) { @autoreleasepool {
             [a rotatePageCounterclockwise:nil]; settle(p.window);
         }
         check(closedOne && keptOne, describe(name, @"fixture: popups on the turned page and on another page"));
+
+        // Undo and Redo bring back the turns, from either part, also after a typeset (#81).
+        check([turns(typeset) isEqualToString:expect(@{}, 0)], describe(name, @"fixture: no turns before Undo"));
+        [[a rotationUndoManager] removeAllActions];
+        [a setMagnification:0.5]; scrollTo(a, 2, 300); settle(p.window);
+        NSUInteger undone = [typeset indexForPage:a.currentPage];
+        [a rotatePageClockwise:nil]; settle(p.window);
+        [a rotateClockwise:nil]; settle(p.window);
+        check([turns(typeset) isEqualToString:expect(@{@(undone): @90}, 90)], describe(name, @"fixture: a page turned, then all pages"));
+        check([[a rotationUndoManager].undoActionName isEqualToString:@"Rotate All Page Views"] && [a rotationUndoManager] == [b rotationUndoManager],
+              describe(name, [NSString stringWithFormat:@"Undo names the last turn, one history for both parts (%@)", [a rotationUndoManager].undoActionName]));
+        [a undo:nil]; settle(p.window);
+        check([turns(typeset) isEqualToString:expect(@{@(undone): @90}, 0)] && [a previewRotation] == 0,
+              describe(name, @"Undo brings back the turn of all pages"));
+        check([[a rotationUndoManager].undoActionName isEqualToString:@"Rotate Page View"], describe(name, @"then Undo names the turn of the page"));
+        PDFDocument *again = [[PDFDocument alloc] initWithURL:doc.documentURL];
+        a.document = again; b.document = again; settle(p.window);
+        [a turnPagesOfNewDocument]; settle(p.window);
+        [b undo:nil]; settle(p.window);
+        check([turns(again) isEqualToString:expect(@{}, 0)] && [a previewPageRotations].count == 0 && ![a rotationUndoManager].canUndo,
+              describe(name, [NSString stringWithFormat:@"after a typeset Undo from the other part brings back the page (%@)", turns(again)]));
+        [a redo:nil]; settle(p.window);
+        check([turns(again) isEqualToString:expect(@{@(undone): @90}, 0)], describe(name, @"Redo turns the page again"));
+        [a redo:nil]; settle(p.window);
+        check([turns(again) isEqualToString:expect(@{@(undone): @90}, 90)] && ![a rotationUndoManager].canRedo,
+              describe(name, @"Redo turns all pages again"));
+        [a undo:nil]; [a undo:nil]; settle(p.window);
+        check([turns(again) isEqualToString:expect(@{}, 0)], describe(name, @"fixture: no turns after Undo"));
+
+        // Fit to Content Width sets the place sideways for the turned pages: keeping the page shown
+        // in its place down does not move it back sideways.
+        [a setMagnification:2.0]; scrollTo(a, 3, 400); settle(p.window);
+        [a setResizeOption:NEW_PDF_FIT_TO_CONTENT_WIDTH];
+        NSClipView *aclip = a.documentView.enclosingScrollView.contentView;
+        a.contentWidthSideways = 37; a.setsContentWidthSideways = YES;
+        [a rotatePageClockwise:nil]; settle(p.window);
+        check(fabs(NSMinX(aclip.bounds) - 37) < 0.5,
+              describe(name, [NSString stringWithFormat:@"the place sideways of Fit to Content Width stays (%.1f)", NSMinX(aclip.bounds)]));
+        a.setsContentWidthSideways = NO; [a setResizeOption:NEW_PDF_FIT_TO_NONE];
+        [a rotatePageCounterclockwise:nil]; settle(p.window);
         [p.window close];
     }
     printf("PASS: %lu checks\n", (unsigned long)checks);

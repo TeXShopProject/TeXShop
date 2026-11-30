@@ -136,10 +136,13 @@ static void TSClearAppKitTabOverviewKey(NSMenu *menu) {
     [self applySavedOverrides];
 }
 // Before 6.00, the Italian File Encoding and TeXShop item had the identifier of the
-// ConTeXt item. A shortcut saved for it moves to the item it was assigned to, unless
-// the menu has an item with the old identifier or the item already has a shortcut.
+// ConTeXt item, and Window had Use Separate Windows beside Use One Window. A shortcut
+// saved for such an item moves to the item that does its work now, unless the menu has
+// an item with the old identifier or the item already has a shortcut.
 - (void)adoptRenamedCommands {
-    NSDictionary<NSString *, NSString *> *renamed = @{@"TSShortcut.displayGettingStartedConTeXt:.0": @"TSShortcut.displayFileEncoding:.0"};
+    NSDictionary<NSString *, NSString *> *renamed = @{@"TSShortcut.displayGettingStartedConTeXt:.0": @"TSShortcut.displayFileEncoding:.0",
+        // Window › Use Separate Windows went into Use One Window, which turns the one window on and off (6.00).
+        @"TSShortcut.doSeparateWindows:.0": @"TSShortcut.doMove:.0"};
     NSSet *present = [NSSet setWithArray:[self.commands valueForKey:@"commandID"]];
     [renamed enumerateKeysAndObjectsUsingBlock:^(NSString *old, NSString *current, BOOL *stop) {
         if (!self.overrides[old] || self.overrides[current] || [present containsObject:old] || ![present containsObject:current]) return;

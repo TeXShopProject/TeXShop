@@ -327,7 +327,7 @@ int main(int argc,char **argv){@autoreleasepool{
    }
   }
   printf("PASS: Edit menu positions of 5.58 reach the same commands in %lu languages\n",(unsigned long)edits.count);
-  // Positions in the Preview menu saved before Rotate Page Clockwise and Counterclockwise were added (6.00 RC5) still
+  // Positions in the Preview menu saved before Rotate Page View Clockwise and Counterclockwise were added (6.00 RC5) still
   // reach the commands they named (#81).
   for(NSString *language in edits){
    NSNib *nib=[[NSNib alloc]initWithNibData:[NSData dataWithContentsOfFile:edits[language][@"nib"]] bundle:nil];NSArray *objects=nil;

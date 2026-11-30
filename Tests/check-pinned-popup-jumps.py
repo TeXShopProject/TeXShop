@@ -211,7 +211,9 @@ expect('cleanupMarqueeKeepingPinnedLinkPreview' in body and not re.search(r'clea
 # page as it was. A popup elsewhere stays at its place on its page (#81).
 for signature in ('- (void) rotateClockwise:', '- (void) rotateCounterclockwise:', '- (void) rotatePageClockwise:', '- (void) rotatePageCounterclockwise:'):
     expect('rotatePagesClockwise:' in method(kit, signature), f'{signature} does not turn the pages through rotatePagesClockwise:onlyCurrent:')
-body = method(kit, '- (void)rotatePagesClockwise:')
+expect('[self turnPagesTo:' in method(kit, '- (void)rotatePagesClockwise:'), 'turning the pages does not go through turnPagesTo:pages:actionName:')
+# Undo and Redo of a turn come through the same place.
+body = method(kit, '- (void)turnPagesTo:')
 begin = body.find('[part beginKeepingPinnedLinkPreviewOnPage]')
 close = body.find('TSLinkPreviewTouchesPages(part->pinnedLinkPreview')
 turn = body.find('[owner setRotation:')

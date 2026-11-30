@@ -19,11 +19,12 @@ font_styles=[former_font_item('addFontTrait:','2'),former_font_item('addFontTrai
              former_font_item('raiseBaseline:',key='5',mask=()),former_font_item('lowerBaseline:',key='6',mask=()),
              former_font_item('copyFont:',key='c',mask=({'command':'YES','key':'keyEquivalentModifierMask','option':'YES'},)),
              former_font_item('pasteFont:',key='v',mask=({'command':'YES','key':'keyEquivalentModifierMask','option':'YES'},))]
-retired={'fullscreen:','supplementsToDesktop:','displayTeXShopConfusion:'}
+# Window > Use Separate Windows went into Use One Window in 6.00, which turns the one window on and off.
+retired={'fullscreen:','supplementsToDesktop:','displayTeXShopConfusion:','doSeparateWindows:'}
 font_style_selectors={entry['selector'] for entry in font_styles}
 # Commands added to the Edit menu later (Copy with Style in 6.00 beta 8), and Source > Show Status Bar and
 # Source > Highlight Index Entries (6.00), and the symbol tables of George Grätzer's Short Course, which joined its
-# Help submenu in 6.00, and Help > Command Completion Quick Start (6.00 RC4), and Preview > Rotate Page Clockwise and
+# Help submenu in 6.00, and Help > Command Completion Quick Start (6.00 RC4), and Preview > Rotate Page View Clockwise and
 # Counterclockwise (6.00), and Source > Theme (Issue #84); they are outside the fixed contract.
 added={'displayHG:','displayBinary:','displayMoreBinary:','displayNegatedBinary:','displayBinaryOperations:','displayArrows:','displayMiscSymbols:',
        'displayDelimiters:','displayOperators:','displayLargeOperators:','displayMathAccents:','displayMathSpacing:','displayEuropean:',
@@ -44,8 +45,8 @@ globe={'toggleFullScreen:':('f',[{'key':'keyEquivalentModifierMask','control':'Y
 # Command-[, which no other language gives them; 6.00 removed them so that the menu matches the Base one. Without
 # these keys the items keep their place in the contract.
 stale={('ko','displayChoicesPanel:','0'):'v',('pt','toggleGrammarChecking:','0'):'v',('pt','doCommentOrIndent:','3'):']',('pt','doCommentOrIndent:','4'):'['}
-# Preview > Rotate All Pages Clockwise and Counterclockwise have no key since 6.00: their Option-C and Option-Command-C
-# went to Rotate Page Clockwise and Counterclockwise, which turn the page shown. The contract keeps their former keys.
+# Preview > Rotate All Page Views Clockwise and Counterclockwise have no key since 6.00: their Option-C and Option-Command-C
+# went to Rotate Page View Clockwise and Counterclockwise, which turn the page shown. The contract keeps their former keys.
 rotate={'rotateClockwise:':('c',[{'key':'keyEquivalentModifierMask','option':'YES'}]),
         'rotateCounterclockwise:':('c',[{'key':'keyEquivalentModifierMask','option':'YES','command':'YES'}])}
 def records(tree,language='Base'):

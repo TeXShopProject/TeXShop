@@ -514,8 +514,11 @@ DOCUMENTMETHODS
 - (void)showCopyOfPinnedLinkPreviewOfView:(MyPDFKitView *)other;
 - (void)keepPinnedLinkPreviewInView;
 - (void)closeOtherViewPinnedLinkPreview;
+- (NSUndoManager *)rotationUndoManager;
 @end
 @implementation MyPDFKitView
+// Undo and Redo of the turns of the pages have their own test, run-preview-switch-views.py.
+- (NSUndoManager *)rotationUndoManager { return nil; }
 // The state kept for the next launch of TeXShop has its own test, run-preview-restore-state.py.
 - (void)previewStateChanged {}
 // The other view of Switch Views has its own test, run-preview-switch-views.py.

@@ -182,6 +182,17 @@ int main(int argc, char **argv) { @autoreleasepool {
                                                       encoding.commandID:@{@"key":@"8", @"modifiers":@(legacyFlags)}};
         adopted = [[TSShortcutStore alloc] initWithMenu:NSApp.mainMenu defaults:(id)legacy];
         REQUIRE([encoding.item.keyEquivalent isEqual:@"8"] && encoding.item.keyEquivalentModifierMask == legacyFlags);
+        // Window > Use Separate Windows went into Use One Window in 6.00: a shortcut saved for it goes there,
+        // unless Use One Window has one of its own.
+        TSShortcutCommand *oneWindow = Command(restored,@"TSShortcut.doMove:.0");
+        REQUIRE(oneWindow && !Command(restored,@"TSShortcut.doSeparateWindows:.0"));
+        legacy.values[TSMenuShortcutOverridesKey] = @{@"TSShortcut.doSeparateWindows:.0":@{@"key":@"5", @"modifiers":@(legacyFlags)}};
+        adopted = [[TSShortcutStore alloc] initWithMenu:NSApp.mainMenu defaults:(id)legacy];
+        REQUIRE([oneWindow.item.keyEquivalent isEqual:@"5"] && oneWindow.item.keyEquivalentModifierMask == legacyFlags && adopted.unavailableCommands.count == 0);
+        legacy.values[TSMenuShortcutOverridesKey] = @{@"TSShortcut.doSeparateWindows:.0":@{@"key":@"5", @"modifiers":@(legacyFlags)},
+                                                      oneWindow.commandID:@{@"key":@"4", @"modifiers":@(legacyFlags)}};
+        adopted = [[TSShortcutStore alloc] initWithMenu:NSApp.mainMenu defaults:(id)legacy];
+        REQUIRE([oneWindow.item.keyEquivalent isEqual:@"4"]);
         return 0;
     }
     const NSEventModifierFlags cmd = NSEventModifierFlagCommand, shift = NSEventModifierFlagShift;
