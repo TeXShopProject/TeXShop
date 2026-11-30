@@ -76,7 +76,11 @@ MUTATIONS = {
     'drawer-not-placed-after-full-screen': ('TSDocumentWindowGlass.m', '        for (NSNotificationName name in @[NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification])\n',
         '        for (NSNotificationName name in @[])\n'),
     # The drawer's frame keeps AppKit's light gray bezel.
-    'drawer-frame-light': ('TSDocumentWindowGlass.m', '    [frame addSubview:backing positioned:NSWindowBelow relativeTo:nil];\n', ''),
+    'drawer-frame-light': ('TSDocumentWindowGlass.m', '    [content addSubview:backing positioned:NSWindowBelow relativeTo:nil];\n', ''),
+    # The backing stays inside the drawer's content, and the frame around it keeps AppKit's light gray bezel.
+    'drawer-backing-inside': ('TSDocumentWindowGlass.m', '    NSRect frame = NSUnionRect(content.bounds, whole);\n', '    NSRect frame = content.bounds;\n'),
+    # The drawer's content clips the backing to itself.
+    'drawer-content-clips': ('TSDocumentWindowGlass.m', '    content.clipsToBounds = NO;\n', '    content.clipsToBounds = YES;\n'),
     # The source window and the combined window are given the Preview window's line.
     'separator-on-source': ('TSDocumentWindowGlass.m',
         'void TSDocumentWindowPrepare(NSWindow *window)\n{\n    TSDocumentWindowPrepareChrome(window, TSDocumentWindowsUseFullSizeContent());\n}\n',
@@ -839,7 +843,9 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(edge.brightnessComponent < 0.4, [NSString stringWithFormat:@"in Dark Mode the drawer's frame is dark (%.2f)%@", edge.brightnessComponent, nibName]);
         OpenDrawer(doc);
         NSUInteger backings = 0;
-        for (NSView *v in DrawerFrame(drawer).subviews) if ([NSStringFromClass(v.class) isEqual:@"TSDrawerBacking"]) backings++;
+        for (NSView *v in drawer.contentView.subviews) if ([NSStringFromClass(v.class) isEqual:@"TSDrawerBacking"]) backings++;
+        Check(DrawerFrame(drawer).subviews.count == 1 && DrawerFrame(drawer).subviews.firstObject == drawer.contentView,
+              [@"nothing is put into the drawer's own frame" stringByAppendingString:nibName]);
         Check(backings == 1, [@"opening the drawer again adds nothing more" stringByAppendingString:nibName]);
 
         // The combined window: both parts of the source share the area below the toolbar.

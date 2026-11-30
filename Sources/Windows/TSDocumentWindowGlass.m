@@ -41,11 +41,37 @@ static CGFloat TSHiddenTopBand(NSWindow *window)
 }
 
 // AppKit draws the frame of a drawer as a light gray bezel, in Dark Mode too. This
-// view goes behind the drawer's content and paints the frame in the window's colors.
+// view goes behind the drawer's content, inside it, and reaches out over the frame to the
+// edges of the drawer's window, so that the frame is painted in the window's colors.
 @interface TSDrawerBacking : NSView
 @end
 
 @implementation TSDrawerBacking
+
+// The whole of the drawer's window, in the coordinates of the drawer's content view.
+- (void)coverWindow
+{
+    NSView *content = self.superview;
+    NSWindow *window = content.window;
+    if (!content || !window)
+        return;
+    NSRect whole = [content convertRect:(NSRect){NSZeroPoint, window.frame.size} fromView:nil];
+    NSRect frame = NSUnionRect(content.bounds, whole);
+    if (!NSEqualRects(self.frame, frame))
+        self.frame = frame;
+}
+
+- (void)viewDidMoveToWindow
+{
+    [super viewDidMoveToWindow];
+    [self coverWindow];
+}
+
+- (void)resizeWithOldSuperviewSize:(NSSize)oldSize
+{
+    [super resizeWithOldSuperviewSize:oldSize];
+    [self coverWindow];
+}
 
 - (NSView *)hitTest:(NSPoint)point
 {
@@ -102,16 +128,21 @@ static void TSDrawerWillOpen(NSNotification *notification)
     if (![drawer isKindOfClass:NSDrawer.class] || !window || !objc_getAssociatedObject(window, TSPreparedWindowKey))
         return;
     TSPlaceDrawer(drawer, window);
-    // The frame of the drawer takes the window's colors.
-    NSView *frame = drawer.contentView.superview;
-    if (!frame)
+    // The frame of the drawer takes the window's colors. The backing lies below the drawer's
+    // content and, as the content does not clip, also covers the frame around it.
+    NSView *content = drawer.contentView;
+    if (!content)
         return;
-    for (NSView *subview in frame.subviews)
-        if ([subview isKindOfClass:TSDrawerBacking.class])
+    for (NSView *subview in content.subviews)
+        if ([subview isKindOfClass:TSDrawerBacking.class]) {
+            [(TSDrawerBacking *)subview coverWindow];
             return;
-    TSDrawerBacking *backing = [[TSDrawerBacking alloc] initWithFrame:frame.bounds];
+        }
+    content.clipsToBounds = NO;
+    TSDrawerBacking *backing = [[TSDrawerBacking alloc] initWithFrame:content.bounds];
     backing.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    [frame addSubview:backing positioned:NSWindowBelow relativeTo:nil];
+    [content addSubview:backing positioned:NSWindowBelow relativeTo:nil];
+    [backing coverWindow];
 }
 
 void TSDocumentWindowPlaceDrawers(NSWindow *window)
