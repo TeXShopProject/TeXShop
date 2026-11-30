@@ -4801,6 +4801,7 @@ TeXShop supports search through the drawer in the Preview Window using sample co
             TSFillPreviewPaper(target, page, self.displayBox, NSColor.whiteColor);
             drawPage(target);
         }, ^CGImageRef(CGImageRef image) { return TSPreviewCreateInvertedImage(image); });
+        TSPreviewPageDrawn(self, page);
         return;
     }
     if (@available(macOS 27.0, *)) {
@@ -5739,7 +5740,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
                 self.overView = nil;
             }
             self.overView =  theOverView;
-            [[self documentView] addSubview: [self overView]];
+            TSPreviewAddOverlay(self, [self overView]);
             
             [[self overView] setDrawRubberBand: NO];
             [[self overView] setDrawMagnifiedRect: NO];
@@ -5905,7 +5906,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
                 MyPDFKitView *view = weakView;
                 return view && view->mouseMode == NEW_MOUSE_MODE_SCROLL;
             };
-            [documentView addSubview:linkPreview];
+            TSPreviewAddOverlay(self, linkPreview);
             
             // theSelection = [linkedPage selectionForRect: aRect];
             // outputString = [theSelection string];
@@ -6056,7 +6057,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
         MyPDFKitView *view = weakView;
         return view && view->mouseMode == NEW_MOUSE_MODE_SCROLL;
     };
-    [documentView addSubview:pinnedLinkPreview];
+    TSPreviewAddOverlay(self, pinnedLinkPreview);
     pinnedLinkPreview.frame = [documentView convertRect:frame fromView:nil];
     pinnedLinkPreview.pinned = YES;
     [self observeLinkPreviewEvents];
@@ -6479,7 +6480,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
  
  OverView *theOverView = [[OverView alloc] initWithFrame: [[self documentView] frame] ];
  [self setOverView: theOverView];
- [[self documentView] addSubview: [self overView]];
+ TSPreviewAddOverlay(self, [self overView]);
  
  mouseLocWindow = [theEvent locationInWindow];
  startPoint = [[self documentView] convertPoint: mouseLocWindow fromView:nil];
@@ -6570,7 +6571,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
     
     OverView *theOverView = [[OverView alloc] initWithFrame: [[self documentView] frame] ] ;
     [self setOverView: theOverView];
-    [[self documentView] addSubview: [self overView]];
+    TSPreviewAddOverlay(self, [self overView]);
     
     mouseLocWindow = [theEvent locationInWindow];
     startPoint = [[self documentView] convertPoint: mouseLocWindow fromView:nil];

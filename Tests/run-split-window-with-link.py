@@ -91,6 +91,7 @@ program = r'''
 #import <PDFKit/PDFKit.h>
 #import <objc/runtime.h>
 #import "TestAppKitIsolation.h"
+#import "TSPreviewAppearance.h"
 #import "TSPreviewPanePlace.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewSplitDivider.h"
@@ -733,7 +734,7 @@ with tempfile.TemporaryDirectory() as temp:
         subprocess.run([pdflatex, '-interaction=batchmode', '-output-directory', str(temp), str(tex)],
                        check=True, stdout=subprocess.DEVNULL, cwd=temp)
     (temp / 'test.m').write_text(program, encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit', '-framework', 'CoreImage',
                     '-I', str(root / 'Tests'), *include_args(root),
                     str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], check=True)
     result = subprocess.run([str(temp / 'test'), str(temp / 'doc.pdf')], capture_output=True, text=True)

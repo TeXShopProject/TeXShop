@@ -144,6 +144,7 @@ static const NSInteger TSExperimentToolCount = 4;
             TSFillPreviewPaper(target, page, self.displayBox, NSColor.whiteColor);
             draw(target);
         }, ^CGImageRef(CGImageRef image) { return TSPreviewCreateInvertedImage(image); });
+        TSPreviewPageDrawn(self, page);
         return;
     }
     // Drawing a page in a subclass needs the same care as the document's preview on macOS 27.
@@ -589,7 +590,7 @@ NSData *TSExperimentSelectionData(PDFPage *page, NSRect rect, NSInteger type, CG
     if (!self.experimentOverlay || self.experimentOverlay.superview != self.documentView) {
         [self.experimentOverlay removeFromSuperview];
         self.experimentOverlay = [[OverView alloc] initWithFrame:self.documentView.frame];
-        [self.documentView addSubview:self.experimentOverlay];
+        TSPreviewAddOverlay(self, self.experimentOverlay);
     }
     return self.experimentOverlay;
 }

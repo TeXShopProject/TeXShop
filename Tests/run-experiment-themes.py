@@ -10,7 +10,7 @@ import argparse, os, subprocess, tempfile
 from source_tree import include_args
 from experiment_preview_source import prelude as experiment_preview_prelude, sources as experiment_preview_sources
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['source-hook', 'pdf-hook', 'defaults-hook', 'reload-hook', 'menu-validation', 'filter-gamma', 'source-alpha', 'preview-alpha', 'paper-invert', 'paper-print', 'paper-lens', 'scroll-appearance', 'bar-appearance', 'bar-filters', 'document-filters', 'page-hook', 'page-state', 'draw-inversion', 'empty-appearance'])
+parser.add_argument('--mutation', choices=['source-hook', 'pdf-hook', 'defaults-hook', 'reload-hook', 'menu-validation', 'filter-gamma', 'source-alpha', 'preview-alpha', 'paper-invert', 'paper-print', 'paper-lens', 'scroll-appearance', 'gutter', 'document-filters', 'page-provider', 'page-state', 'draw-inversion', 'empty-appearance'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root/'Sources/Editor/ScrapTextView.m').read_text(encoding='latin1')
@@ -56,28 +56,26 @@ if args.mutation == 'scroll-appearance':
     old = '    scrollView.appearance = nil;\n'
     assert appearance.count(old) == 1, args.mutation
     appearance = appearance.replace(old, '    scrollView.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];\n', 1)
-elif args.mutation == 'bar-appearance':
-    old = '            subview.appearance = nil;\n'
+elif args.mutation == 'gutter':
+    # The gutter keeps PDFKit's color of the window's look around dark pages.
+    old = '    TSPreviewPlaceGutter(scrollView, invert);\n'
     assert appearance.count(old) == 1, args.mutation
-    appearance = appearance.replace(old, '            subview.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];\n', 1)
-elif args.mutation == 'bar-filters':
-    old = '            subview.contentFilters = @[];\n'
-    assert appearance.count(old) == 1, args.mutation
-    appearance = appearance.replace(old, '            subview.contentFilters = TSPreviewInversionFilters();\n', 1)
+    appearance = appearance.replace(old, '', 1)
 elif args.mutation == 'document-filters':
     # The 6.00 beta 4 filters on the document view: views there are magnified, and the pages blur.
     old = '    documentView.contentFilters = @[];\n'
     assert appearance.count(old) == 1, args.mutation
-    appearance = appearance.replace(old, '    documentView.contentFilters = filters;\n', 1)
+    appearance = appearance.replace(old, '    documentView.contentFilters = TSPreviewInversionFilters();\n', 1)
 elif args.mutation == 'page-state':
     # The Experiment preview is not told to draw its pages inverted.
-    old = '        objc_setAssociatedObject(pdfView, TSPreviewPagesInvertedKey, @(invert), OBJC_ASSOCIATION_RETAIN);\n'
+    old = '        objc_setAssociatedObject(preview, TSPreviewPagesInvertedKey, @(invert), OBJC_ASSOCIATION_RETAIN);\n'
     assert appearance.count(old) == 1, args.mutation
     appearance = appearance.replace(old, '', 1)
-elif args.mutation == 'page-hook':
-    old = '                TSLightenPreviewPageView(subview, invert.boolValue ? TSPreviewInversionFilters() : @[]);\n        });'
+elif args.mutation == 'page-provider':
+    # No page overlays: a new page flashes white, and a selection sinks into a dark page.
+    old = '    if (!view.pageOverlayViewProvider) {\n'
     assert appearance.count(old) == 1, args.mutation
-    appearance = appearance.replace(old, '                (void)subview;\n        });', 1)
+    appearance = appearance.replace(old, '    if ((0)) {\n', 1)
 pdf = pdf.replace('#import "TSPreviewAppearance.h"', appearance)
 pdf = experiment_preview_prelude(root) + pdf
 prefix = r'''
@@ -194,34 +192,51 @@ static PDFDocument *document(void) {
 static NSString *Match(NSAppearance *appearance) {
     return [appearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
 }
+// The gutter of a preview whose look is not the window's (TSPreviewPlaceGutter): one color in
+// the clip view under the document view.
+static NSView *gutterOf(NSScrollView *scroll) {
+    NSView *gutter = objc_getAssociatedObject(scroll, sel_getUid("tsPreviewGutter"));
+    return gutter && !gutter.hidden && gutter.superview == scroll.contentView &&
+        scroll.contentView.subviews.firstObject == gutter ? gutter : nil;
+}
+static CGFloat gutterGray(NSScrollView *scroll) {
+    NSView *gutter = gutterOf(scroll);
+    if (!gutter.layer.backgroundColor) return -1;
+    NSColor *color = [[NSColor colorWithCGColor:gutter.layer.backgroundColor] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    return (color.redComponent + color.greenComponent + color.blueComponent) / 3;
+}
+// PDFKit's own views (its page views) are not given an appearance or filters by TeXShop; the
+// views TeXShop puts over the pages are its overlays.
+static BOOL pdfKitViewsUntouched(NSScrollView *scroll) {
+    for (NSView *child in scroll.documentView.subviews) {
+        if ([child isKindOfClass:NSClassFromString(@"OverView")]) continue;
+        if (child.appearance != nil || child.contentFilters.count != 0) return NO;
+    }
+    return YES;
+}
 static BOOL inverted(ScrapPDFKitView *view) {
     NSScrollView *scroll = view.documentView.enclosingScrollView;
     if (scroll.appearance != nil || scroll.contentFilters.count != 0) return NO;
     if (scroll.contentView.appearance != nil || scroll.contentView.contentFilters.count != 0) return NO;
     if (scroll.documentView.appearance != nil || scroll.documentView.contentFilters.count != 0) return NO;
     if (!TSPreviewPagesInverted(view)) return NO;
-    NSAppearance *light = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    if (![view.pageOverlayViewProvider isKindOfClass:NSClassFromString(@"TSPreviewPageOverlayProvider")]) return NO;
     NSString *system = Match(NSApp.effectiveAppearance);
-    BOOL page = NO, gutter = NO, scroller = NO;
-    for (NSView *child in scroll.documentView.subviews) {
+    BOOL page = NO, scroller = NO;
+    for (NSView *child in scroll.documentView.subviews)
         if ([NSStringFromClass(child.class) containsString:@"Page"]) page = YES;
-        if (child.appearance != light || child.contentFilters.count != 0) return NO;
-    }
+    if (!pdfKitViewsUntouched(scroll)) return NO;
     for (NSView *subview in scroll.subviews) {
         if ([subview isKindOfClass:NSScroller.class]) {
             scroller = YES;
             if (subview.appearance != nil || subview.contentFilters.count != 0) return NO;
             if (![Match(subview.effectiveAppearance) isEqual:system]) return NO;
-        } else if ([NSStringFromClass(subview.class) containsString:@"Background"] &&
-                   ![NSStringFromClass(subview.class) containsString:@"Pocket"]) {
-            gutter = YES;
-            if (subview.appearance != light || subview.contentFilters.count != 3) return NO;
-        }
+        } else if (subview.appearance != nil || subview.contentFilters.count != 0) return NO;
     }
-    return page && gutter && scroller;
+    CGFloat gray = gutterGray(scroll);
+    return page && scroller && gray >= 0 && gray < 0.35;
 }
 static void checkPages(NSScrollView *scroll, NSUInteger filters, NSString *what) {
-    NSAppearance *light = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     BOOL page = NO;
     check(scroll.documentView.appearance == nil && scroll.documentView.contentFilters.count == 0,
           [what stringByAppendingString:@": the document view, magnified by PDFKit, carries no filters"]);
@@ -229,12 +244,11 @@ static void checkPages(NSScrollView *scroll, NSUInteger filters, NSString *what)
     while (pdfView && ![pdfView isKindOfClass:PDFView.class]) pdfView = pdfView.superview;
     check(pdfView && TSPreviewPagesInverted(pdfView) == (filters != 0),
           [what stringByAppendingString:@": the Experiment preview draws its pages inverted for a dark preview only"]);
-    for (NSView *child in scroll.documentView.subviews) {
+    for (NSView *child in scroll.documentView.subviews)
         if ([NSStringFromClass(child.class) containsString:@"Page"]) page = YES;
-        check(child.appearance == light && child.contentFilters.count == 0,
-              [what stringByAppendingString:@": the page keeps the preview appearance"]);
-    }
+    check(pdfKitViewsUntouched(scroll), [what stringByAppendingString:@": PDFKit's page views keep their own appearance"]);
     check(page, [what stringByAppendingString:@": a page view is present"]);
+    if (filters) check(gutterGray(scroll) >= 0 && gutterGray(scroll) < 0.35, [what stringByAppendingString:@": the gutter is the inverted light gutter"]);
 }
 static void checkSystemScroller(NSScrollView *scroll, NSString *what) {
     NSString *system = Match(NSApp.effectiveAppearance);
@@ -249,29 +263,26 @@ static void checkSystemScroller(NSScrollView *scroll, NSString *what) {
     }
     check(found, [what stringByAppendingString:@": a scroller is present"]);
 }
-// The filters of a dark preview, as the gutter carries them; the pages are inverted with the same ones.
+// The filters of a dark preview; the pages are inverted with them.
 static NSArray *pageInversionFilters(NSScrollView *scroll) {
-    for (NSView *subview in scroll.subviews)
-        if ([NSStringFromClass(subview.class) containsString:@"Background"] &&
-            ![NSStringFromClass(subview.class) containsString:@"Pocket"]) return subview.contentFilters;
-    return @[];
+    (void)scroll;
+    return TSPreviewInversionFilters();
 }
-// Page views that PDFKit adds after a new document are light from the moment they exist,
-// however late they come: checked every 10 ms for a second, not once at a set time.
+// Page views that PDFKit adds after a new document are drawn inverted, or not, from the moment
+// they exist, however late they come, and keep their own appearance: checked every 10 ms for a
+// second, not once at a set time.
 static void checkPagesAsTheyCome(PDFView *view, NSUInteger filters, NSString *what) {
-    NSAppearance *light = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     BOOL page = NO, ok = YES, filtered = YES;
     for (int i = 0; i < 100; i++) {
         if (view.documentView.contentFilters.count || TSPreviewPagesInverted(view) != (filters != 0)) filtered = NO;
-        for (NSView *child in view.documentView.subviews) {
+        for (NSView *child in view.documentView.subviews)
             if ([NSStringFromClass(child.class) containsString:@"Page"]) page = YES;
-            if (child.appearance != light || child.contentFilters.count) ok = NO;
-        }
+        if (!pdfKitViewsUntouched(view.documentView.enclosingScrollView)) ok = NO;
         [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
     }
     check(page, [what stringByAppendingString:@": page views come"]);
     check(filtered, [what stringByAppendingString:@": the Experiment preview draws inverted from the start, and the document view carries no filters"]);
-    check(ok, [what stringByAppendingString:@": every page view is light as soon as it exists"]);
+    check(ok, [what stringByAppendingString:@": PDFKit's page views keep their own appearance"]);
 }
 // A page like TeX output: transparent, with a little black mark near a corner.
 static PDFDocument *transparentDocument(void) {
@@ -433,18 +444,10 @@ int main(void) { @autoreleasepool {
           fabs(darkPage.blueComponent * 255 - 45) <= 2,
           @"pages shown dark are drawn on white paper and inverted as they are drawn, not filled with the theme's paper");
     NSScrollView *replaced = pdf.documentView.enclosingScrollView;
-    for (NSView *subview in replaced.subviews)
-        if ([NSStringFromClass(subview.class) containsString:@"Background"] &&
-            ![NSStringFromClass(subview.class) containsString:@"Pocket"])
-            subview.contentFilters = @[];
+    gutterOf(replaced).hidden = YES;
     pdf.document = document(); pump();
-    BOOL gutterRestored = NO;
     replaced = pdf.documentView.enclosingScrollView;
-    for (NSView *subview in replaced.subviews)
-        if ([NSStringFromClass(subview.class) containsString:@"Background"] &&
-            ![NSStringFromClass(subview.class) containsString:@"Pocket"])
-            gutterRestored = subview.contentFilters.count == 3 && subview.appearance == [NSAppearance appearanceNamed:NSAppearanceNameAqua];
-    check(gutterRestored && replaced.appearance == nil && replaced.contentView.appearance == nil,
+    check(gutterGray(replaced) >= 0 && gutterGray(replaced) < 0.35 && replaced.appearance == nil && replaced.contentView.appearance == nil,
           @"page appearance reapplied after document replacement");
     if (pdf.documentView.subviews.count == 0) pdf.scaleFactor = MAX(pdf.scaleFactor, 1) * 1.1;
     pump();
@@ -496,8 +499,7 @@ int main(void) { @autoreleasepool {
         checkPages(scroll, 3, @"magnifying the inverted Experiment");
         check(scroll.appearance == nil && scroll.contentFilters.count == 0, @"the new scroller does not put the appearance on the scroll view");
         for (NSView *subview in scroll.subviews)
-            if (TSPreviewSubviewIsToolbarPocket(subview))
-                check(subview.appearance == nil && subview.contentFilters.count == 0, @"the pocket stays untouched when the scroller appears");
+            check(subview.appearance == nil && subview.contentFilters.count == 0, @"the views of the scroll view stay untouched when the scroller appears");
         [zoomWindow setContentSize:NSMakeSize(160, 480)];
         pump();
         checkSystemScroller(scroll, @"narrowing the inverted Experiment");
