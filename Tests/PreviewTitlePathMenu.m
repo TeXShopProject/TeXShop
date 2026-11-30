@@ -31,15 +31,6 @@ static BOOL forwards(NSWindow *window, NSPoint point) {
 }
 @interface ItemSource : NSObject <NSToolbarDelegate>
 @end
-@interface SearchSource : NSObject <NSToolbarDelegate>
-@end
-@implementation SearchSource
-- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar { return @[@"s"]; }
-- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar { return @[@"s"]; }
-- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)identifier willBeInsertedIntoToolbar:(BOOL)flag {
-    return [[NSSearchToolbarItem alloc] initWithItemIdentifier:identifier];
-}
-@end
 @implementation ItemSource
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar { return @[@"b"]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar { return @[@"b"]; }
@@ -146,26 +137,6 @@ int main(void) {
                 check(!forwards(window, inItem), @"a toolbar item in the title's row keeps its clicks");
                 window.toolbar = [[NSToolbar alloc] initWithIdentifier:@"test"];
                 window.toolbar.delegate = nil;
-            }
-            // Typing in the search field of the toolbar does not keep the title from forwarding.
-            if (style.integerValue >= 0) {
-                SearchSource *searchSource = [SearchSource new];
-                NSToolbar *previous = window.toolbar;
-                NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"search"];
-                toolbar.delegate = searchSource;
-                window.toolbar = toolbar;
-                window.title = @"sample.pdf";
-                [window layoutIfNeeded];
-                [window displayIfNeeded];
-                [window standardWindowButton:NSWindowDocumentIconButton].hidden = NO;
-                NSSearchField *search = ((NSSearchToolbarItem *)toolbar.items.firstObject).searchField;
-                NSTextField *title = titleField(window.contentView.superview, window.title);
-                NSEvent *original = click(window, title, NSEventModifierFlagCommand, NSEventTypeLeftMouseDown);
-                check(search.window == window && [window makeFirstResponder:search] && [window.firstResponder isKindOfClass:NSText.class],
-                      @"fixture: the toolbar's search field is being edited");
-                check(TSPreviewTitlePathMenuEvent(window, original) != nil, @"editing the toolbar's search field keeps the title forwarding");
-                [window makeFirstResponder:nil];
-                window.toolbar = previous;
             }
             NSURL *url = window.representedURL;
             NSTextField *title = titleField(window.contentView.superview, window.title);

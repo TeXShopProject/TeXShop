@@ -28,10 +28,9 @@ static inline CGFloat TSPreviewTitlePathMenuTitleWidth(NSWindow *window)
     return ceil([window.title sizeWithAttributes:@{NSFontAttributeName: font}].width);
 }
 
-// While the title is being renamed, the window's field editor edits a field in the title's row,
-// outside the content view, the toolbar and the title bar accessories: Command-clicks go to the
-// text being edited.
-static inline BOOL TSPreviewTitlePathMenuTitleIsEdited(NSWindow *window, NSRect iconRect)
+// While the title is being renamed, the window's field editor edits a field outside the content
+// view, the toolbar and the title bar accessories: Command-clicks go to the text being edited.
+static inline BOOL TSPreviewTitlePathMenuTitleIsEdited(NSWindow *window)
 {
     NSResponder *responder = window.firstResponder;
     if (![responder isKindOfClass:NSText.class] || !((NSText *)responder).isFieldEditor)
@@ -39,14 +38,9 @@ static inline BOOL TSPreviewTitlePathMenuTitleIsEdited(NSWindow *window, NSRect 
     NSView *editor = (NSView *)responder;
     if (window.contentView && [editor isDescendantOf:window.contentView])
         return NO;
-    NSRect editorRect = [editor convertRect:editor.bounds toView:nil];
-    if (NSMaxY(editorRect) <= NSMinY(iconRect) || NSMinY(editorRect) >= NSMaxY(iconRect))
-        return NO;
-    for (NSToolbarItem *item in window.toolbar.items) {
-        NSView *view = [item isKindOfClass:NSSearchToolbarItem.class] ? ((NSSearchToolbarItem *)item).searchField : item.view;
-        if (view && [editor isDescendantOf:view])
+    for (NSToolbarItem *item in window.toolbar.items)
+        if (item.view && [editor isDescendantOf:item.view])
             return NO;
-    }
     for (NSTitlebarAccessoryViewController *accessory in window.titlebarAccessoryViewControllers)
         if (accessory.isViewLoaded && [editor isDescendantOf:accessory.view])
             return NO;
@@ -64,12 +58,11 @@ static inline NSEvent *TSPreviewTitlePathMenuEvent(NSWindow *window, NSEvent *ev
         return nil;
 
     NSButton *icon = [window standardWindowButton:NSWindowDocumentIconButton];
-    if (icon == nil || icon.window != window || icon.isHiddenOrHasHiddenAncestor)
+    if (icon == nil || icon.window != window || icon.isHiddenOrHasHiddenAncestor
+        || TSPreviewTitlePathMenuTitleIsEdited(window))
         return nil;
     NSPoint point = event.locationInWindow;
     NSRect iconRect = [icon convertRect:icon.bounds toView:nil];
-    if (TSPreviewTitlePathMenuTitleIsEdited(window, iconRect))
-        return nil;
     // Clicks on the icon itself use AppKit's handling.
     if (NSPointInRect(point, iconRect))
         return nil;
