@@ -3201,9 +3201,10 @@ the window instead, turn on \mnu{Keep magnification, display format and split wh
 The \mnu{Appearance} item of the toolbar chooses how pages are drawn: \mnu{Light}, \mnu{Dark}, which shows the pages
 with light text on a dark background, or \mnu{System}, which follows the appearance of macOS. The Preview color of the
 theme in use (\cref{ThemesChapter}) gives the paper color of pages shown light; a theme chosen for the document in
-\mnu{Source}\To\mnu{Theme} gives it too (\cref{WindowThemeSection}).
+\mnu{Source}\To\mnu{Theme} gives it too (\cref{WindowThemeSection}). A picture opened by itself (PNG, JPEG or TIFF)
+follows the same choice: \mnu{Dark} shows it inverted, as it shows pages.
 
-The choice is shared: it changes the Previews and Experiment Previews of all documents that use the themes of
+The choice is shared: it changes the Previews, Experiment Previews and windows of pictures of all documents that use the themes of
 Settings. A document given a theme of its own in \mnu{Source}\To\mnu{Theme} keeps a choice of its own instead, which
 starts from the shared one and changes that document only, until it goes back to \mnu{Default Theme}.
 
@@ -4370,6 +4371,8 @@ This helps in particular with an engine of your own (\cref{chap:engines}) for a 
 \subsection{PDF Files and Pictures}
 
 PDF files and pictures with the extensions \texttt{.png}, \texttt{.jpg}, \texttt{.jpeg}, \texttt{.tif}, \texttt{.tiff} and \texttt{.eps} open in a window of their own. DVI and PostScript files (\texttt{.dvi}, \texttt{.ps}) are converted to PDF and shown.
+
+The window of a picture has a toolbar of its own: \mnu{Magnification}, \mnu{Mouse Mode}, \mnu{Appearance} and \mnu{Print}. With \mnu{Window}\To\mnu{Customize Toolbar...} you can also add \mnu{Previous}, \mnu{Next} and \mnu{Go to page}. The items work as in the Preview window; \mnu{Appearance} shows the picture light or dark (\cref{PreviewAppearanceSection}).
 
 \subsection{Saving}
 
