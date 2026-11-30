@@ -188,6 +188,10 @@ NSData *draggedData;
 	// now convert to pdf coordinates
 	// int yValue = viewPosition.y * 65536;
 
+	// A picture, also a TIFF of several pages shown as pages, has no sync marks and no sync file.
+	if ([self.myDocument documentType] == isTIFF || [self.myDocument documentType] == isJPG)
+		return;
+
 	// now see if the sync file exists
 	fileManager = [NSFileManager defaultManager];
 	NSString *fileName = [[self.myDocument fileURL] path];
@@ -1776,6 +1780,10 @@ failed. If you change the code below, be sure to test carefully!
 	NSInteger tempY = viewPosition.y - 14;
 	// int yValue = viewPosition.y * 65536;
 	NSInteger yValue = tempY * 65536;
+
+	// A picture, also a TIFF of several pages shown as pages, has no sync marks and no sync file.
+	if ([self.myDocument documentType] == isTIFF || [self.myDocument documentType] == isJPG)
+		return;
 
 	// now see if the sync file exists
 	fileManager = [NSFileManager defaultManager];
