@@ -21,8 +21,8 @@ The test checks:
   (the one a scroll with two fingers uses) lets the top of the document reach the
   band (#80); below unit scale the clip view has AppKit's inset again. The
   vertical scroller starts at the band at every scale, also after the toolbar
-  is hidden or shown without a change of the Preview's size, and nothing
-  covers the top of its knob at 100, 119, 150, 200 and 300% (#85). The
+  is hidden or shown without a change of the Preview's size, and the window
+  color that reaches below the band leaves out the scroller (#85). The
   stand-in preview is a PDFView, so the test installs
   TSPreviewScrollerKeeper itself; the production preview installs it when
   the document is set and when the view moves to a window;
@@ -119,10 +119,10 @@ MUTATIONS = {
     'scroller-inset-kept': ('TSPreviewScrollerKeeper.m',
         '    if (fabs(insets.top - wanted) >= 0.25) {\n',
         '    if (wanted > 0 && fabs(insets.top - wanted) >= 0.25) {\n'),
-    # The shield over the band paints above the vertical scroller and hides the top of the knob (#85).
+    # The window color below the band covers the top of the knob (#85).
     'shield-over-knob': ('TSPreviewScrollerKeeper.m',
-        '    if (scrollerIndex != NSNotFound && shieldIndex != NSNotFound && shieldIndex > scrollerIndex)\n',
-        '    if (NO)\n'),
+        '            hole = NSIntersectionRect(shield.frame, scroller.frame);\n',
+        '            hole = NSZeroRect;\n'),
     # Hiding or showing the toolbar leaves the top inset and the scroller at the old band (#85).
     'toolbar-visibility-not-followed': ('TSPreviewScrollerKeeper.m',
         '    [window addObserver:self forKeyPath:@"contentLayoutRect" options:0 context:TSPreviewWindowLayoutContext];\n',
@@ -495,36 +495,45 @@ int main(int argc, char **argv) { @autoreleasepool {
                   [NSString stringWithFormat:@"at twice the scale the vertical scroller starts below the toolbar (%.1f, %.1f)%@",
                    NSMaxY(bar), NSMaxY(pw.contentLayoutRect), nibName]);
         }
-        // #85: the knob's top end can be seen below the band at every scale, fractional ones
-        // too. The shield over the band painted above the scroller and hid the knob's
-        // rounded top down to the first page (119%, RC6 real-device check).
-        for (NSNumber *scale in @[@1.0, @1.19, @1.5, @2.0, @3.0]) {
-            [pv setScaleFactor:scale.doubleValue];
-            ScrollTop(previewScroll); Settle(pw); TSPreviewViewDidLayout(pv); Settle(pw); ScrollTop(previewScroll); Settle(pw);
-            NSScroller *scroller = previewScroll.verticalScroller;
-            NSRect knob = [scroller convertRect:[scroller rectForPart:NSScrollerKnob] toView:nil];
-            CGFloat line = NSMaxY(pw.contentLayoutRect);
-            Check(scroller && NSHeight(knob) > 8 && NSMaxY(knob) <= line + 0.5,
-                  [NSString stringWithFormat:@"at %.2f the knob starts below the toolbar (%.1f, %.1f)%@", scale.doubleValue, NSMaxY(knob), line, nibName]);
-            // The knob's top end: from its top down by its width, where it is rounded.
-            NSRect cap = knob;
-            cap.size.height = fmin(NSWidth(knob), NSHeight(knob));
-            cap.origin.y = NSMaxY(knob) - NSHeight(cap);
-            NSArray<NSView *> *subviews = previewScroll.subviews;
-            NSUInteger index = [subviews indexOfObjectIdenticalTo:scroller];
-            NSString *cover = nil;
-            for (NSUInteger i = index == NSNotFound ? 0 : index + 1; i < subviews.count; i++) {
-                NSView *above = subviews[i];
-                if (above.hidden || above == previewScroll.horizontalScroller)
+        // #85: the window color above the first page reaches below the band, down to the page;
+        // on screen it covered the top of the knob there although the scroller lies above it
+        // (119%, RC6 real-device check). It leaves out the scroller: its drawing is clear over
+        // the scroller and filled beside it, at every scale where it reaches the scroller.
+        {
+            int reached = 0;
+            for (NSNumber *scale in @[@1.0, @1.19, @1.5, @2.0, @3.0]) {
+                [pv setScaleFactor:scale.doubleValue];
+                ScrollTop(previewScroll); Settle(pw); TSPreviewViewDidLayout(pv); Settle(pw); ScrollTop(previewScroll); Settle(pw);
+                NSView *cover = ToolbarShield(previewScroll);
+                NSScroller *scroller = previewScroll.verticalScroller;
+                if (!cover || cover.hidden || !scroller || scroller.hidden)
                     continue;
-                if (!NSIsEmptyRect(NSIntersectionRect([above convertRect:above.bounds toView:nil], cap)))
-                    cover = NSStringFromClass(above.class);
+                NSRect over = NSIntersectionRect(cover.frame, scroller.frame);
+                if (NSIsEmptyRect(over) || NSHeight(over) < 1)
+                    continue;
+                reached++;
+                NSBitmapImageRep *rep = [cover bitmapImageRepForCachingDisplayInRect:cover.bounds];
+                [cover cacheDisplayInRect:cover.bounds toBitmapImageRep:rep];
+                CGFloat (^Alpha)(NSPoint) = ^CGFloat(NSPoint inScroll) {
+                    NSPoint q = [cover convertPoint:inScroll fromView:previewScroll];
+                    NSRect b = cover.bounds;
+                    NSInteger x = (NSInteger)((q.x - NSMinX(b)) / NSWidth(b) * rep.pixelsWide);
+                    CGFloat f = (q.y - NSMinY(b)) / NSHeight(b);
+                    NSInteger y = (NSInteger)((cover.isFlipped ? f : 1 - f) * rep.pixelsHigh);
+                    x = MAX(0, MIN(x, rep.pixelsWide - 1)); y = MAX(0, MIN(y, rep.pixelsHigh - 1));
+                    return [rep colorAtX:x y:y].alphaComponent;
+                };
+                NSPoint inHole = NSMakePoint(NSMidX(over), NSMidY(over));
+                NSPoint beside = NSMakePoint(NSMinX(over) - 20, NSMidY(over));
+                CGFloat hole = Alpha(inHole), fill = Alpha(beside);
+                Check(hole < 0.05 && fill > 0.9,
+                      [NSString stringWithFormat:@"at %.2f the window color below the band leaves out the scroller (%.2f over it, %.2f beside it)%@",
+                       scale.doubleValue, hole, fill, nibName]);
             }
-            Check(index != NSNotFound && cover == nil,
-                  [NSString stringWithFormat:@"at %.2f nothing covers the top of the knob (%@)%@", scale.doubleValue, cover ?: @"-", nibName]);
+            Check(reached > 0, [@"the window color reaches the scroller below the band at some scale" stringByAppendingString:nibName]);
+            [pv setScaleFactor:2];
+            ScrollTop(previewScroll); Settle(pw); TSPreviewViewDidLayout(pv); Settle(pw); ScrollTop(previewScroll); Settle(pw);
         }
-        [pv setScaleFactor:2];
-        ScrollTop(previewScroll); Settle(pw); TSPreviewViewDidLayout(pv); Settle(pw); ScrollTop(previewScroll); Settle(pw);
         // #85: hiding the toolbar, as full screen does, changes the band but not the size of
         // the Preview, which is not laid out again. Its top inset and vertical scroller follow
         // the band, and again when the toolbar comes back.

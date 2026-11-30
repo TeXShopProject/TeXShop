@@ -212,7 +212,11 @@ static CGFloat TSReadableBelow(NSScrollView *scroll, CGFloat band)
 // the toolbar would turn light. A scrolled page moves above this view, so the glass takes
 // the page color. The view clips: on macOS 14 and later a view draws outside its bounds
 // unless it clips, and that would cover the page. Clicks pass through.
+// Below the band the view leaves out the vertical scroller: on screen it covered the top of
+// the knob down to the first page although the scroller lies above it among the subviews of the
+// scroll view (#85, 119% with Fit to Window at opening, macOS 27.2).
 @interface TSPreviewToolbarShield : NSView
+@property NSRect scrollerHole;
 @end
 
 @implementation TSPreviewToolbarShield
@@ -225,7 +229,12 @@ static CGFloat TSReadableBelow(NSScrollView *scroll, CGFloat band)
     if (!appearance) appearance = NSApp.effectiveAppearance;
     [appearance performAsCurrentDrawingAppearance:^{
         [[NSColor.windowBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] setFill];
-        NSRectFill(self.bounds);
+        NSBezierPath *area = [NSBezierPath bezierPathWithRect:self.bounds];
+        if (!NSIsEmptyRect(self.scrollerHole)) {
+            [area appendBezierPathWithRect:self.scrollerHole];
+            area.windingRule = NSWindingRuleEvenOdd;
+        }
+        [area fill];
     }];
 }
 @end
@@ -597,15 +606,6 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
     }
     if (shield.superview != scroll)
         [scroll addSubview:shield positioned:NSWindowAbove relativeTo:clip];
-    // The scrollers stay above the shield. AppKit puts a scroller it adds right above the clip
-    // view, below a shield added before it, and the shield then hid the top of the knob down to
-    // the first page (#85).
-    NSScroller *scroller = scroll.verticalScroller;
-    NSArray<NSView *> *subviews = scroll.subviews;
-    NSUInteger shieldIndex = [subviews indexOfObjectIdenticalTo:shield];
-    NSUInteger scrollerIndex = scroller ? [subviews indexOfObjectIdenticalTo:scroller] : NSNotFound;
-    if (scrollerIndex != NSNotFound && shieldIndex != NSNotFound && shieldIndex > scrollerIndex)
-        [scroll addSubview:shield positioned:NSWindowBelow relativeTo:scroller];
     PDFPage *page = view.document.pageCount ? [view.document pageAtIndex:0] : nil;
     if (!page) {
         shield.hidden = YES;
@@ -629,6 +629,16 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         shield.hidden = NO;
         shield.frame = flipped ? NSMakeRect(NSMinX(scroll.bounds), viewEdge, NSWidth(scroll.bounds), height)
                                 : NSMakeRect(NSMinX(scroll.bounds), pageEdge, NSWidth(scroll.bounds), height);
+        // The vertical scroller starts at the band; the shield leaves out the part over it.
+        NSScroller *scroller = scroll.verticalScroller;
+        NSRect hole = NSZeroRect;
+        if (scroller && !scroller.hidden && scroller.superview == scroll)
+            hole = NSIntersectionRect(shield.frame, scroller.frame);
+        hole = NSIsEmptyRect(hole) ? NSZeroRect : [shield convertRect:hole fromView:scroll];
+        if (!NSEqualRects(hole, shield.scrollerHole)) {
+            shield.scrollerHole = hole;
+            shield.needsDisplay = YES;
+        }
     }
     self.placingGround = NO;
 }
