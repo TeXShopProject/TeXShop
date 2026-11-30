@@ -33,6 +33,7 @@ MUTATIONS = {
     # #81: one page at a time, the pages turned as the page shown set the magnification.
     'turned-groups-ignored': ('zoom', '    return mixed && same.count ? same : groups;', '    return groups;'),
     'turned-row-by-first-page': ('zoom', '    for (PDFPage *page in pages) [turns appendString:TSContentTurnedSideways(view, page) ? @"s" : @"u"];', '    [turns appendString:TSContentTurnedSideways(view, pages.firstObject) ? @"s" : @"u"];'),
+    'row-length-counts': ('zoom', '    if ([turns isEqualToString:@"uu"] || [turns isEqualToString:@"ss"]) return [turns substringToIndex:1];\n', ''),
     'turned-page-not-refitted': ('view', '        if ([view turnsPages] && TSContentWidthShouldRefit(view))', '        if (NO)'),
     # MyPDFKitView.m
     'not-measured': ('view', '        if (!TSContentWidthMeasureSlice(document, self.displayBox, 0.008, &failed)) {',
@@ -792,6 +793,37 @@ int main(int argc, char **argv) { @autoreleasepool {
                   [NSString stringWithFormat:@"the row of page %@ fills the width %@ in %@ (%.3f)", index, NSStringFromRect(r), NSStringFromRect(visible), view.scaleFactor]);
         }
         turned.rotation = 0;
+        [p.window close];
+    }
+
+    // Two pages at a time with the first page alone as a cover: with no turned page, a cover fitted
+    // first does not make the rows overflow, and with all pages turned the cover goes with the rows.
+    for (NSNumber *allTurned in @[@NO, @YES]) {
+        context = [NSString stringWithFormat:@"a cover alone, all pages turned %@", allTurned];
+        PDFDocument *document = makeDocument(NO, NO);
+        Preview p = makePreview(document, kPDFDisplayTwoUp);
+        MyPDFKitView *view = p.view;
+        view.displaysAsBook = YES;
+        if (allTurned.boolValue) for (NSUInteger i = 0; i < Count; i++) [document pageAtIndex:i].rotation = 90;
+        [view layoutDocumentView];
+        view.resizeOption = NEW_PDF_FIT_TO_CONTENT_WIDTH;
+        show(view, 0);
+        [view fitContentWidth];
+        measureAll(view);
+        [view fitContentWidth];
+        settle(p.window);
+        CGFloat cover = view.scaleFactor;
+        show(view, 1);
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+        settle(p.window);
+        NSClipView *clip = clipOf(view);
+        NSRect visible = TSContentVisibleArea(view);
+        NSRect a = [clip convertRect:[view convertRect:inkOf(1, NO) fromPage:[document pageAtIndex:1]] fromView:view];
+        NSRect b = [clip convertRect:[view convertRect:inkOf(2, NO) fromPage:[document pageAtIndex:2]] fromView:view];
+        NSRect row = NSUnionRect(a, b);
+        check(fabs(view.scaleFactor - cover) < 1e-6 && NSMinX(row) >= NSMinX(visible) - 1.5 && NSMaxX(row) <= NSMaxX(visible) + 1.5,
+              [NSString stringWithFormat:@"the row after the cover is in view at the same magnification %@ in %@ (%.3f, %.3f)", NSStringFromRect(row), NSStringFromRect(visible), view.scaleFactor, cover]);
+        for (NSUInteger i = 0; i < Count; i++) [document pageAtIndex:i].rotation = 0;
         [p.window close];
     }
 

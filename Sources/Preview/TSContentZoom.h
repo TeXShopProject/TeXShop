@@ -377,7 +377,8 @@ static inline BOOL TSContentTurnedSideways(PDFView *view, PDFPage *page)
 }
 
 // How the pages of a page or row are turned, in the order of the pages: "u" for upright and "s"
-// for a quarter turn by the user, as "us" for a row whose right page is turned.
+// for a quarter turn by the user, as "us" for a row whose right page is turned. A row whose pages
+// are turned alike counts as one page, so that a cover or a last page alone goes with the rows.
 static inline NSString *TSContentTurnsOfRow(PDFView *view, NSArray<PDFPage *> *row)
 {
     NSArray<PDFPage *> *pages = [row sortedArrayUsingComparator:^NSComparisonResult(PDFPage *a, PDFPage *b) {
@@ -386,6 +387,7 @@ static inline NSString *TSContentTurnsOfRow(PDFView *view, NSArray<PDFPage *> *r
     }];
     NSMutableString *turns = [NSMutableString string];
     for (PDFPage *page in pages) [turns appendString:TSContentTurnedSideways(view, page) ? @"s" : @"u"];
+    if ([turns isEqualToString:@"uu"] || [turns isEqualToString:@"ss"]) return [turns substringToIndex:1];
     return turns;
 }
 
