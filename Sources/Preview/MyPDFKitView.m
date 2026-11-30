@@ -8137,8 +8137,8 @@ else
  newSelectedAttributes = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes];
      
      
-// [newSelectedAttributes setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
-[newSelectedAttributes setObject:ReverseSyncColor forKey:@"NSBackgroundColor"];
+// [newSelectedAttributes setObject:[NSColor yellowColor] forKey:NSBackgroundColorAttributeName];
+[newSelectedAttributes setObject:ReverseSyncColor forKey:NSBackgroundColorAttributeName];
      
      
  // FIXME: use temporary attributes instead of abusing the text selection
@@ -8214,7 +8214,7 @@ else
  }
  mySelectedAttributes = [myTextView selectedTextAttributes];
  newSelectedAttributes = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes];
- [newSelectedAttributes setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
+ [newSelectedAttributes setObject:[NSColor yellowColor] forKey:NSBackgroundColorAttributeName];
  // FIXME: use temporary attributes instead of abusing the text selection
  [myTextView setSelectedTextAttributes: newSelectedAttributes];
  correction = testIndex - theIndex - 10;
@@ -8433,7 +8433,7 @@ else
 				[self.myDocument setTextSelectionYellow: YES];
                 mySelectedAttributes = [myTextView selectedTextAttributes];
                 newSelectedAttributes = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes];
-                [newSelectedAttributes setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
+                [newSelectedAttributes setObject:[NSColor yellowColor] forKey:NSBackgroundColorAttributeName];
                 // FIXME: use temporary attributes instead of abusing the text selection
                 [myTextView setSelectedTextAttributes: newSelectedAttributes];
                 correction = theIndex - testIndex + 5;
@@ -8457,7 +8457,7 @@ else
                          [(TSDocument *)document setTextSelectionYellow: YES];
                          NSDictionary *mySelectedAttributes1 = [myTextView1 selectedTextAttributes];
                          NSMutableDictionary *newSelectedAttributes1 = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes1];
-                         [newSelectedAttributes1 setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
+                         [newSelectedAttributes1 setObject:[NSColor yellowColor] forKey:NSBackgroundColorAttributeName];
                          // FIXME: use temporary attributes instead of abusing the text selection
                          [myTextView1 setSelectedTextAttributes: newSelectedAttributes1];
                          NSInteger correction1 = theIndex - testIndex + 5;
@@ -8481,7 +8481,7 @@ else
                 // }
                 // mySelectedAttributes = [myTextView selectedTextAttributes];
                  // newSelectedAttributes = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes];
-                // [newSelectedAttributes setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
+                // [newSelectedAttributes setObject:[NSColor yellowColor] forKey:NSBackgroundColorAttributeName];
                  // // FIXME: use temporary attributes instead of abusing the text selection
                 // [myTextView setSelectedTextAttributes: newSelectedAttributes];
                 // correction = theIndex - testIndex + 5;
@@ -8549,7 +8549,7 @@ else
                     myTextWindow = [self.myDocument textWindow];
                     mySelectedAttributes = [myTextView selectedTextAttributes];
                     newSelectedAttributes = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes];
-                    [newSelectedAttributes setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
+                    [newSelectedAttributes setObject:[NSColor yellowColor] forKey:NSBackgroundColorAttributeName];
                     // FIXME: use temporary attributes instead of abusing the text selection
                     [myTextView setSelectedTextAttributes: newSelectedAttributes];
                     correction = testIndex - theIndex - 10;
@@ -8575,7 +8575,7 @@ else
                              [(TSDocument *)document setTextSelectionYellow: YES];
                              NSDictionary *mySelectedAttributes1 = [myTextView1 selectedTextAttributes];
                              NSMutableDictionary *newSelectedAttributes1 = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes1];
-                             [newSelectedAttributes1 setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
+                             [newSelectedAttributes1 setObject:[NSColor yellowColor] forKey:NSBackgroundColorAttributeName];
                              // FIXME: use temporary attributes instead of abusing the text selection
                              [myTextView1 setSelectedTextAttributes: newSelectedAttributes1];
                              NSInteger correction1 = theIndex - testIndex - 10;
@@ -8608,7 +8608,7 @@ else
             //  }
             //  mySelectedAttributes = [myTextView selectedTextAttributes];
             //  newSelectedAttributes = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes];
-             // [newSelectedAttributes setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
+             // [newSelectedAttributes setObject:[NSColor yellowColor] forKey:NSBackgroundColorAttributeName];
             //  // FIXME: use temporary attributes instead of abusing the text selection
             //  [myTextView setSelectedTextAttributes: newSelectedAttributes];
             //  correction = testIndex - theIndex - 10;
@@ -9592,10 +9592,20 @@ else
     if (window == nil || (theEvent.window != nil && theEvent.window != window) ||
         NSPointInRect([self convertPoint: point fromView: nil], self.bounds))
         return self;
-    NSView *hit = [window.contentView.superview hitTest: point];
-    for (NSView *view = hit; view != nil; view = view.superview)
-        if ([view isKindOfClass: [MyPDFKitView class]])
-            return (MyPDFKitView *)view;
+    // The part whose visible area holds the click, looked for under the content view.
+    NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject: window.contentView ?: self];
+    while (views.count > 0) {
+        NSView *view = views.lastObject;
+        [views removeLastObject];
+        if (view.isHiddenOrHasHiddenAncestor)
+            continue;
+        if ([view isKindOfClass: [MyPDFKitView class]]) {
+            if (NSPointInRect([view convertPoint: point fromView: nil], view.visibleRect))
+                return (MyPDFKitView *)view;
+            continue;
+        }
+        [views addObjectsFromArray: view.subviews];
+    }
     return self;
 }
 
@@ -10025,6 +10035,13 @@ else
     self = [super initWithFrame:frame];
     if (self) _pdfViewReady = YES;
     return self;
+}
+
+// The selection of a dark preview is drawn screened over the page (TSPreviewAppearance.h).
+- (void)tsPreviewSelectionChanged:(NSNotification *)note
+{
+    (void)note;
+    TSPreviewSelectionChanged(self);
 }
 
 - (void)setDocument:(PDFDocument *)document

@@ -208,6 +208,13 @@ static const NSInteger TSExperimentToolCount = 4;
     [self updateExperimentAppearance:nil];
 }
 
+// The selection of a dark preview is drawn screened over the page (TSPreviewAppearance.h).
+- (void)tsPreviewSelectionChanged:(NSNotification *)note
+{
+    (void)note;
+    TSPreviewSelectionChanged(self);
+}
+
 - (void)setDocument:(PDFDocument *)document
 {
     [self clearExperimentSelection];

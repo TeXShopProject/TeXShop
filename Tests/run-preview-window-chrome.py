@@ -38,7 +38,8 @@ view_methods = [method(view_source, signature) for signature in (
     '- (void) rotateClockwise:sender',
     '- (void) rotateCounterclockwise:sender',
     '- (void) goBack:sender',
-    '- (void) goForward: sender')]
+    '- (void) goForward: sender',
+    '- (void)tsPreviewSelectionChanged:(NSNotification *)note')]
 fragments = [('complete method: ' + item.split('\n', 1)[0], view_source, item) for item in view_methods]
 # The document preview and the Experiment preview call the hook right after PDFKit's -setDocument:.
 set_document = method(view_source, '- (void)setDocument:(PDFDocument *)document')

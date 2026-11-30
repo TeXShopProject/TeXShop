@@ -36,8 +36,8 @@ MUTATIONS = {
     # Both parts keep their pinned popups: the part that goes to the target keeps its own on its page (#35).
     'moving-part-closes-pin': ('window', '    [otherView keepPinnedLinkPreviewThroughMove];\n', '    [otherView closePinnedLinkPreview];\n'),
     'link-part-closes-pin': ('window', '    [otherView keepPinnedLinkPreviewThroughMove];\n', '    [otherView keepPinnedLinkPreviewThroughMove];\n    [linkView closePinnedLinkPreview];\n'),
-    'menu-of-first-part': ('view', '    NSView *hit = [window.contentView.superview hitTest: point];\n',
-                           '    NSView *hit = self.myPDFWindow.myPDFKitView;\n'),
+    'menu-of-first-part': ('view', '            if (NSPointInRect([view convertPoint: point fromView: nil], view.visibleRect))\n                return (MyPDFKitView *)view;\n',
+                           '            return (MyPDFKitView *)view;\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
