@@ -37,6 +37,9 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 @property (strong) NSArray<NSLayoutConstraint *> *minimumWidths;
 // Where in the divider the pointer took it, during a drag.
 @property CGFloat grabOffset;
+// The last press of the mouse in the window: where it was, from the divider (NAN when none).
+@property CGFloat pressOffset;
+@property (strong, nullable) id pressMonitor;
 @property BOOL folding;
 // A drag of the divider going on, and what was remembered when it started.
 @property BOOL dragging;
@@ -86,6 +89,15 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
             }
         _minimumWidths = widths;
         [NSLayoutConstraint activateConstraints:widths];
+        // Where the pointer takes the divider: a drag can start where the divider does not follow
+        // the pointer (at a minimum width, or folded at the edge), and folding goes by where the
+        // pointer puts the divider.
+        _pressOffset = NAN;
+        __weak TSFullSplitDivider *weakSelf = self;
+        _pressMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown handler:^NSEvent *(NSEvent *event) {
+            [weakSelf notePress:event];
+            return event;
+        }];
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
         [center addObserver:self selector:@selector(splitViewWillResizeSubviews:)
                        name:NSSplitViewWillResizeSubviewsNotification object:splitView];
@@ -102,6 +114,8 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     [NSNotificationCenter.defaultCenter removeObserver:self];
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [NSLayoutConstraint deactivateConstraints:_minimumWidths ?: @[]];
+    if (_pressMonitor != nil)
+        [NSEvent removeMonitor:_pressMonitor];
     [_edgeHandle removeFromSuperview];
 }
 
@@ -189,6 +203,16 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     return NSWidth(leading.frame);
 }
 
+// A press of the mouse in the window of the split view: where it is from the divider.
+- (void)notePress:(NSEvent *)event
+{
+    NSSplitView *splitView = self.splitView;
+    NSWindow *window = splitView.window;
+    if (window == nil || event.windowNumber != window.windowNumber)
+        return;
+    self.pressOffset = [splitView convertPoint:event.locationInWindow fromView:nil].x - [self dividerPosition];
+}
+
 // Where the pointer would put the divider, during a drag.
 - (CGFloat)proposedPosition
 {
@@ -239,8 +263,12 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
         return;
     // A drag starts: what it may have to give back if it ends with a side folded away.
     self.dragging = YES;
-    // Where in the divider the pointer holds it: the middle until the divider follows the pointer.
-    self.grabOffset = self.splitView.dividerThickness / 2;
+    // Where in the divider the pointer holds it: where the mouse was pressed, near the divider
+    // (NSSplitView takes a press a little beside a thin divider too); otherwise the middle.
+    CGFloat offset = self.pressOffset, thickness = self.splitView.dividerThickness;
+    self.grabOffset = isfinite(offset) && offset > -TSFullSplitEdgeHandleWidth && offset < thickness + TSFullSplitEdgeHandleWidth
+        ? offset : thickness / 2;
+    self.pressOffset = NAN;
     self.rememberedAtDragStart = [NSUserDefaults.standardUserDefaults objectForKey:FullSplitSourceFractionKey];
     self.shareAtDragStart = [self sourceShare];
     // The drag is over when the event loop is back in its default mode.

@@ -49,6 +49,10 @@ MUTATIONS = {
         '        _minimumWidths = widths;\n', '        _minimumWidths = widths;\n        splitView.delegate = (id<NSSplitViewDelegate>)self;\n'),
     'private-name-again': ('TSFullSplitDivider.m',
         '#pragma mark Folding by dragging\n', '- (nullable id)_trailingItemAtDividerIndex:(NSInteger)index\n{\n    return nil;\n}\n\n#pragma mark Folding by dragging\n'),
+    'grab-in-the-middle': ('TSFullSplitDivider.m',
+        '        ? offset : thickness / 2;\n', '        ? thickness / 2 : thickness / 2;\n'),
+    'press-not-watched': ('TSFullSplitDivider.m',
+        '            [weakSelf notePress:event];\n', ''),
     'edge-opens-at-once': ('TSFullSplitDivider.m',
         '        if (x < minimum / 2) {\n', '        if (x < 0) {\n'),
 
@@ -323,10 +327,13 @@ static void Steps(NSWindow *window, NSPoint from, NSPoint to, CGFloat stepLength
         [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseDragged,
                                     NSMakePoint(from.x + (to.x - from.x) * i / steps, to.y)) atStart:NO];
 }
-static void DragVia(TSDocument *doc, CGFloat via, CGFloat position) {
+// grab: where in the divider the pointer takes it, from its leading edge (the middle when NAN).
+static void DragGrabbing(TSDocument *doc, CGFloat grab, CGFloat via, CGFloat position);
+static void DragVia(TSDocument *doc, CGFloat via, CGFloat position) { DragGrabbing(doc, NAN, via, position); }
+static void DragGrabbing(TSDocument *doc, CGFloat grab, CGFloat via, CGFloat position) {
     NSSplitView *split = Sides(doc);
     NSWindow *window = split.window;
-    CGFloat half = split.dividerThickness / 2, y = NSMidY(split.bounds);
+    CGFloat half = isnan(grab) ? split.dividerThickness / 2 : grab, y = NSMidY(split.bounds);
     CGFloat at = [split isSubviewCollapsed:split.subviews[0]] ? 0 : [split isSubviewCollapsed:split.subviews[1]] ? NSWidth(split.bounds) - split.dividerThickness : NSMaxX(split.subviews[0].frame);
     NSPoint from = [split convertPoint:NSMakePoint(at + half, y) toView:nil];
     NSPoint to = [split convertPoint:NSMakePoint(position + half, y) toView:nil];
@@ -342,7 +349,14 @@ static void DragVia(TSDocument *doc, CGFloat via, CGFloat position) {
     if (at == 0 && handle != nil)
         [handle mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from)];
     else
-        [split mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from)];
+    {
+        // Through the application, as a press of the mouse goes, so that its monitors see it. A window
+        // that is never ordered on screen does not get it from there: then the split view gets it itself.
+        NSEvent *down = MouseEvent(window, NSEventTypeLeftMouseDown, from);
+        [NSApp sendEvent:down];
+        if ([NSApp nextEventMatchingMask:NSEventMaskLeftMouseDragged untilDate:nil inMode:NSDefaultRunLoopMode dequeue:NO] != nil)
+            [split mouseDown:down];
+    }
     [window layoutIfNeeded];
     Settle();
     // Nothing the drag did not take is left for the next one.
@@ -447,7 +461,25 @@ int main(int argc, char **argv) { @autoreleasepool {
     Drag(doc, 400);
     Drag(doc, Shared(doc) - 74);
     Check(PreviewFolded(doc), @"a Preview let go 74 points from the edge folds away");
-    Drag(doc, 400);
+    // Wherever the divider is taken (its leading or trailing edge), also from a minimum width or folded
+    // at the trailing edge, where the divider does not follow the pointer.
+    CGFloat thick = Sides(doc).dividerThickness;
+    for (NSNumber *g in @[@0, @(thick - 0.5)]) {
+        CGFloat grab = g.doubleValue;
+        Drag(doc, 150);
+        DragGrabbing(doc, grab, NAN, 76);
+        Check(!SourceFolded(doc) && Near(SourceWidth(doc), 150), [NSString stringWithFormat:@"taken %.1f into the divider at the minimum width, let go at 76: stays at 150", grab]);
+        DragGrabbing(doc, grab, NAN, 74);
+        Check(SourceFolded(doc), [NSString stringWithFormat:@"taken %.1f into the divider at the minimum width, let go at 74: folds", grab]);
+        Drag(doc, 400);
+        Drag(doc, Shared(doc) - 30);
+        DragGrabbing(doc, grab, NAN, Shared(doc) - 74);
+        Check(PreviewFolded(doc), [NSString stringWithFormat:@"taken %.1f into the divider folded at the trailing edge, let go 74 from it: stays folded", grab]);
+        DragGrabbing(doc, grab, NAN, Shared(doc) - 76);
+        Check(!PreviewFolded(doc) && Near(SourceWidth(doc), Shared(doc) - 150),
+              [NSString stringWithFormat:@"taken %.1f into the divider folded at the trailing edge, let go 76 from it: opens at 150", grab]);
+        Drag(doc, 400);
+    }
     // In one drag the side folds once and opens again when dragged back.
     NSInteger notes = doc.invalidations;
     DragVia(doc, 30, 70);
