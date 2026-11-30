@@ -5,7 +5,8 @@ When the user drags the divider, the share of the window taken by the source is
 remembered, once for all documents. A window that opens later puts its divider
 there, whichever side the source is on and however wide the window is. Window
 resizes and divider moves made by the program are not remembered, and shares
-near the edges are kept away from them.
+near the edges are kept away from them. A side dragged to the edge folds away,
+which is not remembered (run-full-split-fold.py tests the folding itself).
 
 The production TSFullSplitDivider and TSDocument's restoreFullSplitDivider run
 unchanged on the windows of the compiled TSDocument nibs of every language,
@@ -22,10 +23,8 @@ MUTATIONS = {
         '               [fullSplitWindow setFrameFromString:splitPosition];\n            [self restoreFullSplitDivider];\n',
         '               [fullSplitWindow setFrameFromString:splitPosition];\n'),
     'not-restored-with-state': ('TSDocument.m',
-        '                [fullSplitWindow setFrameFromString:windowState];\n            }\n            \n'
-        '            if ([coder containsValueForKey:@"SplitVisiblePDFPage"])',
-        '                [fullSplitWindow setFrameFromString:windowState];\n                [self restoreFullSplitDivider];\n            }\n            \n'
-        '            if ([coder containsValueForKey:@"SplitVisiblePDFPage"])'),
+        '            [self restoreFullSplitDivider];\n            NSInteger folded',
+        '            NSInteger folded'),
     'every-resize': ('TSFullSplitDivider.m',
         '    if (self.restoring || ![TSPreviewSplitDivider isDividerDrag:notification])\n',
         '    if (self.restoring)\n'),
@@ -93,6 +92,9 @@ static NSMutableDictionary *outlets;
 @end
 @implementation TSDocument
 - (void)setValue:(id)value forUndefinedKey:(NSString *)key { if (value) outlets[key] = value; }
+// What the divider calls back; run-full-split-fold.py tests them.
+- (void)focusFullSplitSide:(BOOL)source {}
+- (void)invalidateRestorableState {}
 RESTORE_METHOD
 @end
 static void Register(NSString *name, Class base) {
@@ -108,12 +110,25 @@ static NSEvent *MouseEvent(NSWindow *window, NSEventType type, NSPoint point) {
 static void DragDivider(NSSplitView *split, CGFloat position) {
     NSWindow *window = split.window;
     CGFloat half = split.dividerThickness / 2, y = NSMidY(split.bounds);
-    NSPoint from = [split convertPoint:NSMakePoint(NSMaxX(split.subviews[0].frame) + half, y) toView:nil];
+    CGFloat at = [split isSubviewCollapsed:split.subviews[0]] ? 0 : NSMaxX(split.subviews[0].frame);
+    NSPoint from = [split convertPoint:NSMakePoint(at + half, y) toView:nil];
     NSPoint to = [split convertPoint:NSMakePoint(position + half, y) toView:nil];
     [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseDragged, to) atStart:NO];
     [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseUp, to) atStart:NO];
-    [split mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from)];
+    // NSSplitView does not track a divider whose leading side is folded away: the handle over it does.
+    NSView *handle = nil;
+    for (NSView *view in split.superview.subviews)
+        if ([NSStringFromClass(view.class) isEqualToString:@"TSFullSplitEdgeHandle"] && !view.isHidden)
+            handle = view;
+    if (at == 0 && handle != nil)
+        [handle mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from)];
+    else
+        [split mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from)];
     [window layoutIfNeeded];
+    // The event loop back in its default mode ends the drag.
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:0.05];
+    while (until.timeIntervalSinceNow > 0)
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:until];
 }
 
 static NSData *nibData;
@@ -224,15 +239,26 @@ int main(int argc, char **argv) { @autoreleasepool {
         [back restoreFullSplitDivider];
         Check(Near(SourceShare(back), 0.4), [@"that share is used with the source on the left again" stringByAppendingString:nibName]);
 
-        // A side dragged to nothing, or nearly so, opens at a usable width.
+        // A side dragged to the edge folds away, and that is not remembered.
         DragDivider(Sides(back), 0);
-        Check(Near(Remembered(), 0.1), [@"a source dragged away is remembered at a tenth" stringByAppendingString:nibName]);
-        Check(![Sides(back) isSubviewCollapsed:Sides(back).subviews[0]], [@"no side is folded away" stringByAppendingString:nibName]);
+        Check([Sides(back) isSubviewCollapsed:Sides(back).subviews[0]], [@"a source dragged to the edge folds away" stringByAppendingString:nibName]);
+        Check(Near(Remembered(), 0.4), [@"folding the source away is not remembered" stringByAppendingString:nibName]);
+        DragDivider(Sides(back), 0.5 * Shared(back));
         DragDivider(Sides(back), Shared(back));
-        Check(Near(Remembered(), 0.9), [@"a Preview dragged away leaves the source nine tenths" stringByAppendingString:nibName]);
+        Check([Sides(back) isSubviewCollapsed:Sides(back).subviews[1]], [@"a Preview dragged to the edge folds away" stringByAppendingString:nibName]);
+        Check(Near(Remembered(), 0.5), [@"folding the Preview away is not remembered" stringByAppendingString:nibName]);
+        // In a very wide window a source at its minimum width is remembered at a tenth.
+        TSDocument *widest = Open(2400, NO);
+        [widest restoreFullSplitDivider];
+        DragDivider(Sides(widest), 160);
+        Check(Near(SourceShare(widest), 160 / Shared(widest)) && Near(Remembered(), 0.1),
+              [@"a narrow source in a very wide window is remembered at a tenth" stringByAppendingString:nibName]);
+        // A share near an edge, as stored by an earlier version, opens at a usable width.
+        [defaults setDouble:0.97 forKey:FullSplitSourceFractionKey];
         TSDocument *wide = Open(1000, NO);
         [wide restoreFullSplitDivider];
-        Check(Near(SourceShare(wide), 0.9), [@"the Preview opens at a tenth" stringByAppendingString:nibName]);
+        Check(Near(SourceShare(wide), MIN(0.9, (Shared(wide) - 150) / Shared(wide))),
+              [@"the Preview opens at a tenth, and no narrower than its minimum width" stringByAppendingString:nibName]);
 
         // Values that are not a share are left alone.
         for (id value in @[@0, @-0.3, @1, @4.5, @(NAN), @"wide"]) {

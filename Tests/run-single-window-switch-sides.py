@@ -48,6 +48,7 @@ if '- (void) followSourceSideInFullSplitWindow;' not in source_file(root, 'TSDoc
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
+#import "TSFullSplitDivider.h"
 static NSUserDefaults *defaults;
 #define SUD defaults
 static NSString *SwitchSidesKey = @"SwitchSides";
@@ -68,6 +69,8 @@ static int releases, placements, toolbarFollows, annotationFollows;
 @interface TSDocument : NSObject { @public BOOL useFullSplitWindow; NSWindow *fullSplitWindow; NSView *leftView, *rightView, *splitView; }
 @property FakePreviewWindow *pdfKitWindow;
 @property FakeStatusBar *sourceStatusBar;
+// No divider here: run-full-split-fold.py swaps sides with a side folded away.
+@property TSFullSplitDivider *fullSplitDivider;
 @end
 @implementation TSDocument
 - (void)keepSidesInFullSplitToolbar { toolbarFollows++; }
@@ -140,7 +143,7 @@ int main(void) {
         check([sides isSubviewCollapsed:right], @"(the Preview is collapsed)");
         [defaults setBool:YES forKey:SwitchSidesKey];
         [d followSourceSideInFullSplitWindow];
-        check(source.superview == right && [sides isSubviewCollapsed:right], @"with a collapsed side the divider stays where it is");
+        check(source.superview == right && [sides isSubviewCollapsed:right], @"with a collapsed side the divider stays where it is (without the folding of TSFullSplitDivider)");
         [defaults removePersistentDomainForName:suite];
         printf("%d checks\n", checks);
     }

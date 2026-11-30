@@ -28,6 +28,7 @@
 #import <objc/runtime.h>
 
 #import "TSDocument.h"
+#import "TSFullSplitDivider.h"
 #import "TSTeXOptions.h"
 #import "TSPreferenceProfile.h"
 #import "TSExperimentConsoleController.h"
@@ -2530,7 +2531,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                         front = [SUD boolForKey: BringPdfFrontOnTypesetKey];
                         if (front) {
                             [fullSplitWindow makeKeyAndOrderFront: self];
-                            [fullSplitWindow makeFirstResponder:self.myPDFKitView];
+                            // A Preview folded away stays folded and does not take the keyboard.
+                            if (! [self.fullSplitDivider isFolded: NO])
+                                [fullSplitWindow makeFirstResponder:self.myPDFKitView];
                         }
                         {
                             if (self.useOldSyncParser)
@@ -2706,7 +2709,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                         front = [SUD boolForKey: BringPdfFrontOnTypesetKey];
                         if (front) {
                             [fullSplitWindow makeKeyAndOrderFront: self];
-                            [fullSplitWindow makeFirstResponder:self.myPDFKitView];
+                            // A Preview folded away stays folded and does not take the keyboard.
+                            if (! [self.fullSplitDivider isFolded: NO])
+                                [fullSplitWindow makeFirstResponder:self.myPDFKitView];
                         }
                         {
                             if (self.useOldSyncParser)

@@ -652,12 +652,21 @@
 {
     BOOL	result;
     
+    // Not into a side folded away (a window without its document sends it where it is asked).
+    if (self.myDocument != nil)
+        aResponder = [self.myDocument fullSplitResponderFor: aResponder];
     result = [super makeFirstResponder:aResponder];
     // FIXME: This is kind of ugly...
     if (result && [[aResponder className] isEqualTo:@"TSTextView"]) {
         [self.myDocument setTextView:aResponder];
     }
     return result;
+}
+
+// A window that shows a source beside its Preview opens the side that holds a view, when it is folded away.
+- (void)revealSideOfView:(NSView *)view
+{
+    [self.myDocument revealFullSplitSideOfView: view];
 }
 
 - (void)associatedWindow:(id)sender
