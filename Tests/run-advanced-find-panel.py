@@ -67,8 +67,9 @@ MUTATIONS = {
     'a width change draws the left edge': ('TSAdvancedFindTextView.m',
         '    if (TSClipHeld())\n        rect.origin = self.bounds.origin;\n', ''),
     'the documents keep the clip view of AppKit': ('TSTextView.m', '    TSAdvancedFindHoldScrollsOf(self);\n', ''),
-    'the Experiment keeps the clip view of AppKit': ('TSAdvancedFindTextView.m',
-        '    TSAdvancedFindHoldScrollsOf(self); // the Experiment', '    (void)0; // the Experiment'),
+    'the Experiment keeps the clip view of AppKit': ('ScrapTextView.m', '    TSAdvancedFindHoldScrollsOf(self);\n', ''),
+    'the console and the log keep the clip view of AppKit': ('TSAdvancedFindTextView.m',
+        '    TSAdvancedFindHoldScrollsOf(self); // Replace All', '    (void)0; // Replace All'),
     'Replace All lays the document out twice': ('TSAdvancedFindController+Tasks.m',
         '        TSRestoreClipOrigin(keptAnchors);\n',
         '        TSFinishPlace(keptAnchors);\n'),
@@ -183,14 +184,14 @@ def build(tmp, sources):
     (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\nNSColor *InvisibleColor;\nBOOL atLeastMonterey = YES, atLeastSonoma = YES;\n')
     probe = app / 'Contents/MacOS/probe'
     (tmp / 'routing.m').write_text(ROUTING.replace('METHODS', text_view_methods((sources / 'TSTextView.m').read_text(encoding='latin1'))))
-    finds = [str(p) for p in sorted(sources.glob('*.m')) if p.name not in ('TSLayoutManager.m', 'TSTextView.m')] + list(map(str, advanced_find_syntax_sources(root)))
+    finds = [str(p) for p in sorted(sources.glob('*.m')) if p.name not in ('TSLayoutManager.m', 'TSTextView.m', 'ScrapTextView.m')] + list(map(str, advanced_find_syntax_sources(root)))
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter', '-Wno-unused-function',
                     '-Wno-undeclared-selector', '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa',
                     str(tmp / 'routing.m'), *finds, '-o', str(app / 'Contents/MacOS/routing')], check=True)
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter',
                     '-Wno-deprecated-declarations', '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'),
                     '-framework', 'Cocoa', str(root / 'Tests/AdvancedFindPanel.m'), str(tmp / 'keys.m'),
-                    *map(str, sorted(p for p in sources.glob('*.m') if p.name != 'TSTextView.m')), *map(str, advanced_find_syntax_sources(root)),
+                    *map(str, sorted(p for p in sources.glob('*.m') if p.name not in ('TSTextView.m', 'ScrapTextView.m'))), *map(str, advanced_find_syntax_sources(root)),
                     '-o', str(probe)], check=True)
     return probe
 
@@ -206,7 +207,7 @@ def copy_sources(tmp):
     sources = tmp / 'sources'
     sources.mkdir()
     for path in [*(root / 'Sources/Find').glob('*.[mh]'), source_file(root, 'TSLayoutManager.m'), source_file(root, 'TSLayoutManager.h'),
-                 source_file(root, 'TSTextView.m')]:
+                 source_file(root, 'TSTextView.m'), source_file(root, 'ScrapTextView.m')]:
         shutil.copy(path, sources / path.name)
     return sources
 
@@ -220,8 +221,10 @@ def static_checks(sources):
         return text[start:text.index('\n}\n', start)]
     if 'TSAdvancedFindHoldScrollsOf(self);' not in awake('TSTextView.m'):
         problems.append('FAIL: the source text views do not get the clip view that Replace All holds')
-    if 'TSAdvancedFindHoldScrollsOf(self);' not in awake('TSAdvancedFindTextView.m'):
+    if 'TSAdvancedFindHoldScrollsOf(self);' not in awake('ScrapTextView.m'):
         problems.append("FAIL: the Experiment's text view does not get the clip view that Replace All holds")
+    if 'TSAdvancedFindHoldScrollsOf(self);' not in awake('TSAdvancedFindTextView.m'):
+        problems.append('FAIL: the console and the log do not get the clip view that Replace All holds')
     return problems
 
 
@@ -237,7 +240,7 @@ def main():
         problems = static_checks(sources)
         if problems:
             sys.exit('\n'.join(problems))
-        print('PASS: the source and Experiment text views get the clip view that Replace All holds')
+        print('PASS: the source, Experiment, console and log text views get the clip view that Replace All holds')
         probe = build(tmp, sources)
         for mode in ['behavior', 'routing']:
             result = run(probe, mode)

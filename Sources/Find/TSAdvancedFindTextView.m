@@ -142,7 +142,7 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
 {
     [super awakeFromNib];
     [TSAdvancedFindLayoutManager installInTextView:self]; // from a nib (the console, the log): the text system is complete now
-    TSAdvancedFindHoldScrollsOf(self); // the Experiment's source: Replace All holds its clip still (#72)
+    TSAdvancedFindHoldScrollsOf(self); // Replace All holds the clip still (#72)
 }
 
 - (nullable TSAdvancedFindController *)findController
