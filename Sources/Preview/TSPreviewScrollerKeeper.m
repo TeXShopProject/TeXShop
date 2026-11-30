@@ -6,67 +6,6 @@ static void *TSPreviewScrollerKeeperKey = &TSPreviewScrollerKeeperKey;
 static void *TSPreviewScrollerContext = &TSPreviewScrollerContext;
 static void *TSPreviewInsetsContext = &TSPreviewInsetsContext;
 static void *TSPreviewWindowLayoutContext = &TSPreviewWindowLayoutContext;
-static void *TSPreviewClipConstrainKey = &TSPreviewClipConstrainKey;
-
-// NSClipView copies the scroll view's top inset and divides it by the magnification,
-// then stops a scroll there. PDFKit applies that same top inset in the clip's bounds,
-// so at a magnification other than 1 the top of the document is short of the stop by
-// the rest of the inset. The scroll is allowed to reach it. Other clip views are left
-// as they are.
-static Class TSConstrainClasses[8];
-static IMP TSConstrainIMPs[8];
-static int TSConstrainCount;
-
-static IMP TSConstrainOriginal(id view) {
-    for (Class cls = object_getClass(view); cls; cls = class_getSuperclass(cls))
-        for (int i = 0; i < TSConstrainCount; i++)
-            if (TSConstrainClasses[i] == cls)
-                return TSConstrainIMPs[i];
-    return NULL;
-}
-
-static NSRect TSPreviewConstrainBounds(NSClipView *self, SEL _cmd, NSRect proposed) {
-    IMP original = TSConstrainOriginal(self);
-    NSRect rect = original ? ((NSRect (*)(id, SEL, NSRect))original)(self, _cmd, proposed) : proposed;
-    if (!objc_getAssociatedObject(self, &TSPreviewClipConstrainKey))
-        return rect;
-    NSScrollView *scroll = self.enclosingScrollView;
-    CGFloat magnification = scroll.magnification;
-    // Below unit scale the inset is in screen points and AppKit's stop is the one
-    // Fit to Window uses. Extending it leaves the first page short of the toolbar.
-    if (!isfinite(magnification) || magnification <= 1)
-        return rect;
-    CGFloat inset = scroll.contentInsets.top;
-    if (inset <= 0.5)
-        return rect;
-    if (self.isFlipped) {
-        CGFloat limit = NSMinY(self.documentRect) - inset;
-        if (proposed.origin.y < rect.origin.y)
-            rect.origin.y = fmax(proposed.origin.y, limit);
-    } else {
-        CGFloat limit = NSMaxY(self.documentRect) - NSHeight(proposed) + inset;
-        if (proposed.origin.y > rect.origin.y)
-            rect.origin.y = fmin(proposed.origin.y, limit);
-    }
-    return rect;
-}
-
-static void TSInstallPreviewClipConstrain(NSClipView *clip) {
-    if (!clip)
-        return;
-    objc_setAssociatedObject(clip, &TSPreviewClipConstrainKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    Class cls = object_getClass(clip);
-    SEL sel = @selector(constrainBoundsRect:);
-    Method method = class_getInstanceMethod(cls, sel);
-    if (!method || method_getImplementation(method) == (IMP)TSPreviewConstrainBounds)
-        return;
-    if (TSConstrainCount == sizeof TSConstrainClasses / sizeof TSConstrainClasses[0])
-        return;
-    TSConstrainClasses[TSConstrainCount] = cls;
-    TSConstrainIMPs[TSConstrainCount] = method_getImplementation(method);
-    TSConstrainCount++;
-    class_replaceMethod(cls, sel, (IMP)TSPreviewConstrainBounds, method_getTypeEncoding(method));
-}
 
 // The text shown at a place in the visible area, as a point on a page.
 typedef struct {
@@ -368,7 +307,6 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
     if (!clip)
         return;
     clip.postsBoundsChangedNotifications = YES;
-    TSInstallPreviewClipConstrain(clip);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(clipBoundsChanged:)
                                                name:NSViewBoundsDidChangeNotification object:clip];
 }
@@ -509,14 +447,15 @@ static NSArray<NSView *> *TSScrollPockets(NSScrollView *scroll)
     });
 }
 
-// AppKit gives the clip view the scroll view's insets divided by the magnification once more.
-// A scroll with two fingers on a trackpad is placed by AppKit's concurrent scrolling, which
-// stops at the clip view's own top inset and does not ask constrainBoundsRect:. Above unit
-// scale it pulled the top of the document back to the middle of the toolbar band, and the
-// glass showed the light gutter above the first page again (#80). The clip view gets the
-// scroll view's top inset, the stop that TSPreviewConstrainBounds allows. At unit scale and
-// below AppKit's stop is the right one, and AppKit sets the insets again. Switching its
-// adjustment back on does not recompute them, so they are first given AppKit's values.
+// AppKit gives the clip view the scroll view's insets divided by the magnification once more,
+// and stops a scroll there: a scroll with two fingers on a trackpad, placed by AppKit's
+// concurrent scrolling, as well as constrainBoundsRect:. PDFKit applies the scroll view's top
+// inset in the clip's bounds, so above unit scale the top of the document stopped short of the
+// band, in the middle of it, and the glass showed the light gutter above the first page (#80).
+// The clip view gets the scroll view's top inset, and both stop with the top of the document
+// at the band. At unit scale and below AppKit's stop is the right one, and AppKit sets the
+// insets again. Switching its adjustment back on does not recompute them, so they are first
+// given AppKit's values.
 static void TSPreviewMatchClipTopInset(NSScrollView *scroll, BOOL underToolbar)
 {
     NSClipView *clip = scroll.contentView;

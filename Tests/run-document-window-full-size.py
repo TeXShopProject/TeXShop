@@ -486,6 +486,17 @@ int main(int argc, char **argv) { @autoreleasepool {
             Check(fabs(clip.contentInsets.top - previewScroll.contentInsets.top) < 0.5,
                   [NSString stringWithFormat:@"at twice the scale the clip view's top inset is the scroll view's (%.1f, %.1f)%@",
                    clip.contentInsets.top, previewScroll.contentInsets.top, nibName]);
+            // The stop that AppKit's public constrainBoundsRect: gives, which TeXShop no longer
+            // replaces: it follows the clip view's own top inset.
+            {
+                NSRect past = clip.bounds;
+                past.origin.y = clip.isFlipped ? NSMinY(clip.documentRect) - 1000 : NSMaxY(clip.documentRect) + 1000;
+                NSRect stop = [clip constrainBoundsRect:past];
+                CGFloat top = clip.isFlipped ? NSMinY(clip.documentRect) - NSMinY(stop) : NSMaxY(stop) - NSMaxY(clip.documentRect);
+                Check(fabs(top * magnification - previewBand) < 1.5,
+                      [NSString stringWithFormat:@"at twice the scale constrainBoundsRect: puts the top of the document at the band (%.1f, %.1f)%@",
+                       top * magnification, previewBand, nibName]);
+            }
             SEL appKitStop = NSSelectorFromString(@"_constrainBoundsRect:");
             if ([clip respondsToSelector:appKitStop]) {
                 NSRect past = clip.bounds;
