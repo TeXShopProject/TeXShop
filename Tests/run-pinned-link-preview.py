@@ -11,7 +11,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=['move-dismisses', 'stale-timer', 'other-window', 'cleanup-state', 'ordinary-escape', 'modified-escape', 'click-cleanup', 'initialize-cleanup',
                                            'unpinned-interactive', 'pinned-transparent', 'scroll-chains', 'scroll-moves-frame', 'option-not-forwarded', 'kill-leaves-view', 'cursor-overridden', 'resize-scales',
                                            'click-kills-pin', 'cleanup-in-click-kills-pin', 'cursor-not-restored', 'hand-selects', 'no-selection', 'move-confined', 'copy-ignores-popup', 'click-keeps-selection', 'toggle-keeps-popup', 'link-popups-per-view', 'reads-settings-again',
-                                           'tool-change-kills-pin', 'flag-not-restored', 'click-keeps-focus',
+                                           'tool-change-kills-pin', 'flag-not-restored', 'click-keeps-focus', 'overlay-layout',
                                            'no-page-label', 'label-in-page-points', 'tooltip-kept', 'tooltip-always-hidden',
                                            'tooltip-trusts-data', 'label-from-index', 'label-ignores-setting',
                                            'magnifier-kills-pin', 'switch-kills-pin', 'keep-marquee', 'contains-unpinned', 'contains-hidden-part',
@@ -2256,10 +2256,18 @@ with tempfile.TemporaryDirectory(prefix='texshop-pinned-link-') as directory:
     native.write_text(program)
     preview_file = temporary / 'TSLinkPreviewView.m'
     preview_file.write_text(preview_source)
+    if args.mutation == 'overlay-layout':
+        # The window is not laid out again after the first document of a preview with page
+        # overlays: its content layout rect lies below the window. The harness takes the header
+        # from its own folder first.
+        header = (root/'Sources/Preview/TSPreviewAppearance.h').read_text(encoding='utf-8')
+        line = '    if (view.pageOverlayViewProvider && view.window) [view.window layoutIfNeeded];\n'
+        assert header.count(line) == 1, args.mutation
+        (temporary/'TSPreviewAppearance.h').write_text(header.replace(line, ''), encoding='utf-8')
     exe = temporary / 'probe'
     subprocess.run(['xcrun','clang','-fobjc-arc','-framework','Cocoa','-framework','Quartz','-framework','PDFKit',
                     *include_args(root),'-I'+str(root/'Tests'),str(native),
-                    str(root/'Sources/Preview/OverView.m'),str(preview_file),str(root/'Sources/Preview/TSPreviewScrollerKeeper.m'),str(root/'Sources/Preview/TSContentWidth.m'),str(root/'Sources/Preview/TSExternalPDFSnapshot.m'),
+                    str(root/'Sources/Preview/OverView.m'),str(preview_file),str(root/'Sources/Preview/TSPreviewScrollerKeeper.m'),str(root/'Sources/Preview/TSPreviewPageOverlay.m'),str(root/'Sources/Preview/TSContentWidth.m'),str(root/'Sources/Preview/TSExternalPDFSnapshot.m'),
                     str(root/'Sources/Windows/TSDocumentWindowGlass.m'),'-o',str(exe)],check=True)
     home = temporary/'home'
     (home/'Library/Preferences').mkdir(parents=True)
@@ -2359,7 +2367,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-pinned-link-') as directory:
                     'tooltip-back-under-popup':'a popup shown with Control keeps the tool tip away',
                     'copy-at-window-place':'split copy: the same place on the same page',
                     'copy-kept-in-view':'split copy: the same place on the same page',
-                    'close-kills-pin':'owner close keeps the pinned popup', 'close-keeps-hover':'owner close cleans a hovering popup'}[args.mutation]
+                    'close-kills-pin':'owner close keeps the pinned popup', 'close-keeps-hover':'owner close cleans a hovering popup',
+                    'overlay-layout':'the toolbar point lies above the preview, in the window'}[args.mutation]
         if isinstance(expected, str): expected = (expected,)
         assert result.returncode == 1 and any(message in result.stderr for message in expected), result.stderr
         print('PASS: detected mutation ' + args.mutation)

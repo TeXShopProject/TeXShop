@@ -484,6 +484,22 @@ static void CheckWatchCloses(void) {
         TSApplyPreviewInversion(view.documentView.enclosingScrollView, NO);
         check(!TSPreviewPagesInverted(view), @"a light preview draws its pages as they are");
     }
+    @autoreleasepool {
+        // A window that does not use Auto Layout tells where its content lies right after the
+        // first document of a preview with page overlays.
+        NSWindow *plainWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 300)
+            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
+        plainWindow.toolbar = [[NSToolbar alloc] initWithIdentifier:@"TSPreviewChromeLayoutTest"];
+        MyPDFKitView *view = [[MyPDFKitView alloc] initWithFrame:plainWindow.contentView.bounds];
+        view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [plainWindow.contentView addSubview:view];
+        PDFDocument *document = [PDFDocument new];
+        [document insertPage:[[PDFPage alloc] init] atIndex:0];
+        view.document = document;
+        NSRect content = plainWindow.contentLayoutRect;
+        check(view.pageOverlayViewProvider != nil && NSMinY(content) >= 0 && NSMaxY(content) <= NSHeight(plainWindow.frame) + 0.5 &&
+              NSHeight(content) > 100, [NSString stringWithFormat:@"the window tells where its content lies right after the first document (%@)", NSStringFromRect(content)]);
+    }
     NSHashTable *views = [NSHashTable weakObjectsHashTable];
     for (int i = 0; i < 24; i++) {
         @autoreleasepool {
