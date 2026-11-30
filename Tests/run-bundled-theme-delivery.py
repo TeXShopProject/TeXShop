@@ -12,14 +12,17 @@
      name of TeXShop's is gone, TeXShop's theme is copied and the name is TeXShop's again;
    - a folder that cannot be written: nothing counts as copied, and the next run copies the themes; a folder that is
      not there is not made.
-2. The names of the user's own: TSBundledThemeNameIsUsersOwn reads them from the settings, in any case; the color
-   updates of TeXShop's themes leave such a theme alone; the theme list (TSSettingsThemeList) lists it as the user's.
+   The lists are kept in the folder itself (a hidden record), so they go with it: at launch the record is read and
+   written there, and a folder copied elsewhere with its record keeps an edited copy of a new theme as TeXShop's.
+2. The names of the user's own: TSBundledThemeNameIsUsersOwnInDirectory reads them from the record, in any case; the
+   color updates of TeXShop's themes leave such a theme alone; the theme list (TSSettingsThemeList) lists it as the
+   user's, and does not list the record.
 3. The places that take a theme of TeXShop's by its name go through TSBundledThemePath, and the copy runs at launch
    before the repair of the settings files and before the color updates.
 4. The fourteen themes based on CotEditor's are bundled, say so in a comment, and their license is in the application
    (Resources/Licenses, a folder of the Xcode project) and in the credits of every language.
 
-No window is opened; the settings are given on the command line (the argument domain), and nothing is written to them.
+No window is opened, and no setting is read or written.
 
   --mutations  break one rule at a time and check that the test notices
 """
@@ -49,11 +52,15 @@ MUTATIONS = {
     "a name the user's theme left stays the user's": (SUPPORT, '            [own filterUsingPredicate:', '            if (NO) [own filterUsingPredicate:'),
     'names are compared in their case': (REPAIR, '    return name.precomposedStringWithCanonicalMapping.lowercaseString;', '    return name.precomposedStringWithCanonicalMapping;'),
     "the color update changes a theme of the user's own": (SUPPORT, '        if (TSLibraryThemeNamesContain(usersOwn, theme))\n            continue;\n', ''),
-    "the theme list takes the user's theme for TeXShop's": (LIST, '    if (title.length > 0 && (self.titleIsUsersOwn != nil ? self.titleIsUsersOwn(title) : TSSettingsThemeTitleIsUsersOwn(title))) return NO;\n', ''),
+    "the theme list takes the user's theme for TeXShop's": (LIST, '    if (title.length > 0 && (self.titleIsUsersOwn != nil ? self.titleIsUsersOwn(title) : TSSettingsThemeTitleIsUsersOwn(self.store.directory, title))) return NO;\n', ''),
     'a theme that was not written counts as copied': (SUPPORT, '            if ([data writeToURL:target options:NSDataWritingWithoutOverwriting error:NULL])\n                [sent addObject:name];',
                                                      '            [data writeToURL:target options:NSDataWritingWithoutOverwriting error:NULL];\n                [sent addObject:name];'),
     'the copy runs after the repair': (DELEGATE, '\tTSDeliverBundledThemesAtLaunch();\n\t// Each settings file TeXShop needs', '\t// Each settings file TeXShop needs'),
     'the repair of a theme in use takes its name for TeXShop\'s': (REPAIR, '        NSString *bundled = TSBundledThemePath(name);', '        NSString *bundled = TSLibraryBundledPath(relative);'),
+    'the names of the user\'s own are not read from the record': (REPAIR, '    return title.length > 0 && TSLibraryThemeNamesContain(TSBundledThemesRecord(directory)[TSBundledThemesUsersOwnKey], title);',
+                                                                '    return NO;'),
+    'the theme list lists the record': (LIST, '    NSData *data = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:@".BundledThemes.plist"]];',
+                                        '    NSData *data = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:@"BundledThemes.plist"]];'),
 }
 
 PROBE = r'''
@@ -82,21 +89,21 @@ int main(int argc, const char **argv) {
             NSDictionary *result = TSDeliverBundledThemes([NSURL fileURLWithPath:@(argv[2])], [NSURL fileURLWithPath:@(argv[3])], list(argv[4]), list(argv[5]));
             printf("%s\n", [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:result options:0 error:NULL] encoding:NSUTF8StringEncoding].UTF8String);
         } else if ([command isEqualToString:@"owns"]) {
-            printf("%d\n", TSBundledThemeNameIsUsersOwn(@(argv[2])));
+            printf("%d\n", TSBundledThemeNameIsUsersOwnInDirectory(@(argv[3]), [NSURL fileURLWithPath:@(argv[2])]));
         } else if ([command isEqualToString:@"update"]) {
             NSInteger done = [[TSColorSupport sharedInstance] updateBundledThemeColorsInDirectory:[NSURL fileURLWithPath:@(argv[2])] after:atol(argv[3]) skipping:list(argv[4])];
             printf("%ld\n", (long)done);
         } else if ([command isEqualToString:@"listed"]) {
             TSThemeFileStore *store = [[TSThemeFileStore alloc] initWithDirectory:[NSURL fileURLWithPath:@(argv[3])]];
             TSSettingsThemeList *themes = [[TSSettingsThemeList alloc] initWithStore:store bundledDirectory:[NSURL fileURLWithPath:@(argv[2])] owner:[Owner new] text:^NSString *(NSString *key) { return key; }];
-            printf("%d\n", [themes isBundledTitle:@(argv[4])]);
+            printf("%d %d\n", [themes isBundledTitle:@(argv[4])], (int)store.titles.count);
         }
     }
     return 0;
 }
 '''
 
-SETTING = '-BundledThemeNamesOfUsersThemes'
+RECORD = '.BundledThemes.plist'
 
 
 def build(text, tmp):
@@ -114,15 +121,18 @@ def build(text, tmp):
     return tmp / 'probe'
 
 
-def call(probe, *args, owned=None):
-    extra = [SETTING, '(' + ','.join(f'"{n}"' for n in owned) + ')'] if owned is not None else []
-    return subprocess.run([str(probe), *map(str, args), *extra], capture_output=True, text=True, check=True).stdout.strip()
+def call(probe, *args):
+    return subprocess.run([str(probe), *map(str, args)], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def record(folder, delivered, own):
+    (folder / RECORD).write_bytes(plistlib.dumps({'Delivered': delivered, 'UsersOwn': own}))
 
 
 def deliver(probe, bundled, folder, delivered, own):
     j = lambda v: '-' if v is None else json.dumps(v)
     result = json.loads(call(probe, 'deliver', bundled, folder, j(delivered), j(own)))
-    return result['BundledThemesDelivered'], result['BundledThemeNamesOfUsersThemes']
+    return result['Delivered'], result['UsersOwn']
 
 
 def files(folder):
@@ -213,9 +223,12 @@ def delivery_problems(probe, tmp):
 
 def names_problems(probe, tmp):
     problems = []
-    if call(probe, 'owns', 'DENDROBATES', owned=['Dendrobates']) != '1' or call(probe, 'owns', 'Note', owned=['Dendrobates']) != '0' \
-            or call(probe, 'owns', 'Dendrobates') != '0':
-        problems.append("TSBundledThemeNameIsUsersOwn does not read the names of the user's own from the settings")
+    folder = tmp / 'owns'; folder.mkdir()
+    if call(probe, 'owns', folder, 'Dendrobates') != '0':
+        problems.append("a folder without a record has names of the user's own")
+    record(folder, [], ['Dendrobates'])
+    if call(probe, 'owns', folder, 'DENDROBATES') != '1' or call(probe, 'owns', folder, 'Note') != '0':
+        problems.append("TSBundledThemeNameIsUsersOwnInDirectory does not read the names of the user's own from the record")
     # The color updates leave a theme of the user's own alone.
     old = subprocess.run(['git', 'show', '8b9db011:Resources/TeXShop/Themes/LiteTheme.plist'], cwd=ROOT, capture_output=True, check=True).stdout
     for skip, expect in ((['litetheme'], True), ([], False)):
@@ -227,10 +240,30 @@ def names_problems(probe, tmp):
     # The theme list.
     bundled = tmp / 'list-bundled'; bundled.mkdir(); shutil.copy(THEMES / 'Dendrobates.plist', bundled)
     folder = tmp / 'list'; folder.mkdir(); (folder / 'Dendrobates.plist').write_bytes(plistlib.dumps({'Title': 'mine', 'EditorText': [0, 0, 0, 1]}))
-    if call(probe, 'listed', bundled, folder, 'Dendrobates') != '1':
+    if call(probe, 'listed', bundled, folder, 'Dendrobates') != '1 1':
         problems.append("the theme list does not take TeXShop's theme as TeXShop's")
-    if call(probe, 'listed', bundled, folder, 'Dendrobates', owned=['dendrobates']) != '0':
-        problems.append("the theme list takes the user's theme for TeXShop's")
+    record(folder, [], ['dendrobates'])
+    if call(probe, 'listed', bundled, folder, 'Dendrobates') != '0 1':
+        problems.append("the theme list takes the user's theme for TeXShop's, or lists the record")
+    return problems
+
+
+def record_problems(probe, tmp):
+    """The record goes with the folder: settings reset or a folder moved keep an edited copy of a new theme TeXShop's."""
+    problems = []
+    bundled = tmp / 'record-bundled'; shutil.copytree(THEMES, bundled)
+    folder = tmp / 'record'; folder.mkdir()
+    for n in OLD:
+        shutil.copy(THEMES / f'{n}.plist', folder)
+    sent, own = deliver(probe, bundled, folder, None, None)
+    record(folder, sent, own)
+    anura = plistlib.loads((folder / 'Anura.plist').read_bytes()); anura['EditorBackground'] = [0.2, 0.2, 0.2, 1]
+    (folder / 'Anura.plist').write_bytes(plistlib.dumps(anura))
+    moved = tmp / 'record-moved'; shutil.copytree(folder, moved)
+    saved = plistlib.loads((moved / RECORD).read_bytes())
+    sent2, own2 = deliver(probe, bundled, moved, saved['Delivered'], saved['UsersOwn'])
+    if own2 or 'Anura' not in sent2:
+        problems.append(f'an edited copy of a new theme in a moved folder with its record: {own2}')
     return problems
 
 
@@ -240,6 +273,10 @@ def source_problems(text):
     deliver_at, repair_at, update_at = (delegate.find(s) for s in ('TSDeliverBundledThemesAtLaunch();', 'TSLibraryRepairAll();', 'updateBundledThemeColors];'))
     if deliver_at < 0 or repair_at < 0 or not deliver_at < repair_at < update_at:
         problems.append('the themes are not copied at launch before the repair and the color updates')
+    launch = text[SUPPORT][text[SUPPORT].find('void TSDeliverBundledThemesAtLaunch(void)'):]
+    launch = launch[:launch.find('\n}\n')]
+    if 'TSBundledThemesRecord(directory)' not in launch or 'TSBundledThemesRecordName' not in launch or 'NSUserDefaults' in launch:
+        problems.append('the lists are not kept in the record of the Themes folder at launch')
     for path, needle in ((REPAIR, 'NSString *bundled = TSBundledThemePath(name);'), (SUPPORT, 'NSString *bundledLite = TSBundledThemePath(lite);'),
                          (WINDOWTHEME, 'NSString *bundled = TSBundledThemePath(title);'), (PREFCOLOR, 'TSBundledThemePath((NSString *_Nonnull)title)')):
         if needle not in text[path]:
@@ -287,7 +324,7 @@ def bundle_problems():
 def check(text, tmp):
     tmp.mkdir(parents=True)
     probe = build(text, tmp)
-    return delivery_problems(probe, tmp) + names_problems(probe, tmp) + source_problems(text)
+    return delivery_problems(probe, tmp) + names_problems(probe, tmp) + record_problems(probe, tmp) + source_problems(text)
 
 
 def main():

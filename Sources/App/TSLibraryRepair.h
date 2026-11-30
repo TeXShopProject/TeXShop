@@ -55,8 +55,18 @@ FOUNDATION_EXPORT NSString *_Nullable TSLibraryBundledPath(NSString *relativePat
 // Theme names are compared as the theme folder compares them: in any case and Unicode form.
 FOUNDATION_EXPORT NSString *TSLibraryThemeNameKey(NSString *name);
 FOUNDATION_EXPORT BOOL TSLibraryThemeNamesContain(NSArray *_Nullable names, NSString *name);
-// The names of TeXShop's themes that stand for a theme of the user's own in ~/Library/TeXShop/Themes (TSColorSupport).
+// What the Themes folder has had of TeXShop's themes, kept in the folder itself (a hidden file), so that it goes with
+// the folder when the settings are reset or the folder is moved to another Mac (TSColorSupport): the names copied, or
+// there already as TeXShop's (TSBundledThemesDeliveredKey), and the names of TeXShop's themes that stand for a theme of
+// the user's own (TSBundledThemesUsersOwnKey).
+FOUNDATION_EXPORT NSString *const TSBundledThemesRecordName;
+FOUNDATION_EXPORT NSString *const TSBundledThemesDeliveredKey;
 FOUNDATION_EXPORT NSString *const TSBundledThemesUsersOwnKey;
+FOUNDATION_EXPORT NSURL *TSLibraryThemesDirectory(void);
+// The record of a folder, or nil when it has none (or one that cannot be read).
+FOUNDATION_EXPORT NSDictionary<NSString *, NSArray<NSString *> *> *_Nullable TSBundledThemesRecord(NSURL *directory);
+FOUNDATION_EXPORT BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory);
+// In ~/Library/TeXShop/Themes.
 FOUNDATION_EXPORT BOOL TSBundledThemeNameIsUsersOwn(NSString *title);
 // The theme that comes with TeXShop under the title, or nil (also when the name stands for a theme of the user's own).
 FOUNDATION_EXPORT NSString *_Nullable TSBundledThemePath(NSString *title);

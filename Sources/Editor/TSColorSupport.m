@@ -12,8 +12,6 @@
 #import "TSThemeFileStore.h"
 #import "TSThemeSystemColor.h"
 
-NSString *const TSBundledThemesDeliveredKey = @"BundledThemesDelivered";
-
 // The themes that TeXShop 6.00 and earlier copied into the folder when it was made. Where the lists are not in the
 // settings yet, these count as copied, whether the folder still has them or not: one that is gone was removed.
 static NSArray<NSString *> *TSThemesBeforeDelivery(void)
@@ -29,12 +27,6 @@ static NSMutableArray<NSString *> *TSThemeNames(NSArray *names)
         if ([name isKindOfClass:NSString.class] && [name length] && !TSLibraryThemeNamesContain(result, name))
             [result addObject:[name precomposedStringWithCanonicalMapping]];
     return result;
-}
-
-static NSArray *TSSettingsList(NSString *key)
-{
-    id value = [NSUserDefaults.standardUserDefaults objectForKey:key];
-    return [value isKindOfClass:NSArray.class] ? value : nil;
 }
 
 NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *bundledDirectory, NSURL *directory, NSArray<NSString *> *delivered, NSArray<NSString *> *usersOwn)
@@ -86,16 +78,19 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *b
 void TSDeliverBundledThemesAtLaunch(void)
 {
     NSURL *bundled = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"TeXShop/Themes" isDirectory:YES];
-    NSURL *directory = [NSURL fileURLWithPath:[ColorPath stringByExpandingTildeInPath] isDirectory:YES];
+    NSURL *directory = TSLibraryThemesDirectory();
     if (bundled == nil)
         return;
-    NSArray *delivered = TSSettingsList(TSBundledThemesDeliveredKey), *usersOwn = TSSettingsList(TSBundledThemesUsersOwnKey);
-    NSDictionary<NSString *, NSArray<NSString *> *> *lists = TSDeliverBundledThemes(bundled, directory, delivered, usersOwn);
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    if (![lists[TSBundledThemesDeliveredKey] isEqual:delivered])
-        [defaults setObject:lists[TSBundledThemesDeliveredKey] forKey:TSBundledThemesDeliveredKey];
-    if (![lists[TSBundledThemesUsersOwnKey] isEqual:usersOwn ?: @[]])
-        [defaults setObject:lists[TSBundledThemesUsersOwnKey] forKey:TSBundledThemesUsersOwnKey];
+    NSDictionary<NSString *, NSArray<NSString *> *> *record = TSBundledThemesRecord(directory);
+    NSDictionary<NSString *, NSArray<NSString *> *> *lists = TSDeliverBundledThemes(bundled, directory, record[TSBundledThemesDeliveredKey], record[TSBundledThemesUsersOwnKey]);
+    if ([lists isEqual:record])
+        return;
+    // A folder that is not there, or cannot be written, keeps no record: the next launch looks again.
+    BOOL isDirectory = NO;
+    if (![NSFileManager.defaultManager fileExistsAtPath:directory.path isDirectory:&isDirectory] || !isDirectory)
+        return;
+    NSData *data = [NSPropertyListSerialization dataWithPropertyList:lists format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+    [data writeToURL:[directory URLByAppendingPathComponent:TSBundledThemesRecordName] options:NSDataWritingAtomic error:NULL];
 }
 
 @implementation TSColorSupport
@@ -384,7 +379,7 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
 {
     NSInteger update = [SUD integerForKey:BundledThemeColorsUpdateKey];
     NSURL *directory = [NSURL fileURLWithPath:[ColorPath stringByExpandingTildeInPath] isDirectory:YES];
-    NSInteger done = [self updateBundledThemeColorsInDirectory:directory after:update skipping:TSSettingsList(TSBundledThemesUsersOwnKey) ?: @[]];
+    NSInteger done = [self updateBundledThemeColorsInDirectory:directory after:update skipping:TSBundledThemesRecord(TSLibraryThemesDirectory())[TSBundledThemesUsersOwnKey] ?: @[]];
     if (done != update)
         [SUD setInteger:done forKey:BundledThemeColorsUpdateKey];
 }

@@ -141,18 +141,25 @@ int main(int argc, char **argv) { @autoreleasepool {
         REQUIRE(SameRGB(opaque, NSColor.blueColor) && opaque.alphaComponent == 1);
     }
 
-    // A view given its selection color each time: the other attributes stay.
+    // A view given its selection color each time: the other attributes stay. Under the theme's own color the text
+    // keeps its own colors (no foreground); under the system's, the system's selected text color.
     NSTextView *view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 100, 40)];
-    view.selectedTextAttributes = @{NSForegroundColorAttributeName: NSColor.orangeColor, NSBackgroundColorAttributeName: NSColor.yellowColor};
+    view.selectedTextAttributes = @{NSForegroundColorAttributeName: NSColor.orangeColor, NSBackgroundColorAttributeName: NSColor.yellowColor,
+                                    NSUnderlineStyleAttributeName: @1};
     TSThemeSetSelectionColor(view, NSColor.greenColor);
     REQUIRE([view.selectedTextAttributes[NSBackgroundColorAttributeName] isEqual:NSColor.greenColor]);
+    REQUIRE(view.selectedTextAttributes[NSForegroundColorAttributeName] == nil && [view.selectedTextAttributes[NSUnderlineStyleAttributeName] isEqual:@1]);
     TSThemeSetSelectionColor(view, NSColor.selectedTextBackgroundColor);
     REQUIRE(view.selectedTextAttributes[NSBackgroundColorAttributeName] == NSColor.selectedTextBackgroundColor);
+    REQUIRE(view.selectedTextAttributes[NSForegroundColorAttributeName] == NSColor.selectedTextColor);
+    TSThemeSetSelectionColor(view, NSColor.purpleColor);
+    REQUIRE(view.selectedTextAttributes[NSForegroundColorAttributeName] == nil);
     TSThemeSetSelectionColor(view, nil);
     REQUIRE(view.selectedTextAttributes[NSBackgroundColorAttributeName] == NSColor.selectedTextBackgroundColor);
+    REQUIRE(view.selectedTextAttributes[NSForegroundColorAttributeName] == NSColor.selectedTextColor);
     TSThemeSetSelectionColor(view, NSColor.purpleColor);
     REQUIRE([view.selectedTextAttributes[NSBackgroundColorAttributeName] isEqual:NSColor.purpleColor]);
-    REQUIRE([view.selectedTextAttributes[NSForegroundColorAttributeName] isEqual:NSColor.orangeColor]);
+    REQUIRE([view.selectedTextAttributes[NSUnderlineStyleAttributeName] isEqual:@1]);
     TSThemeSetSelectionColor(nil, NSColor.purpleColor);
 
     // The launch check, against the Lite theme that comes with TeXShop.
@@ -274,13 +281,14 @@ CHOSEN = {'LiteTheme': 'B3D7FF', 'GLG-Lite': 'B3D7FF', 'Manteuffel': 'B3D7FF', '
           'DarkTheme': '3F638B', 'PreTeXt-Dark': '3F638B', 'Dracula': '44475A', 'SolarizedDark': '274642'}
 # The themes based on those of CotEditor keep CotEditor's switches: (cursor uses the system color, selection uses the
 # system color, selection color). A selection color kept only for the switch turned off is TeXShop's for the
-# appearance where CotEditor's could not be read under the text.
+# appearance where CotEditor's could not be read under the text. A selection of the theme's own is made lighter or
+# darker where the syntax colors could not be read on it.
 COTEDITOR = {'Anura': (True, True, 'A7CAFF'), 'Anura (Dark)': (True, True, '3F638B'), 'Classic': (True, True, 'A7CAFF'),
              'Classic (Dark)': (True, True, '3F638B'), 'Dendrobates': (True, True, 'A7CAFF'),
-             'Dendrobates (Dark)': (True, True, '314F78'), 'Kawazu': (True, False, 'DDE6D9'), 'Lakritz': (True, False, '403E26'),
-             'Mono': (False, True, 'A7CAFF'), 'Note': (False, False, 'EBD74E'), 'Printen': (False, False, '665643'),
-             'Pulse': (False, False, '3B596C'), 'Resinifictrix': (False, False, 'C2D1D7'),
-             'Resinifictrix (Dark)': (False, False, '4D5E66')}
+             'Dendrobates (Dark)': (True, True, '314F78'), 'Kawazu': (True, False, 'DDE6D9'), 'Lakritz': (True, False, '393823'),
+             'Mono': (False, True, 'A7CAFF'), 'Note': (False, False, 'EBD74E'), 'Printen': (False, False, '453D2D'),
+             'Pulse': (False, False, '324A59'), 'Resinifictrix': (False, False, 'C5D3D9'),
+             'Resinifictrix (Dark)': (False, False, '3B4347')}
 
 
 def luminance(c):
@@ -365,6 +373,8 @@ if '--mutations' in sys.argv:
         'the marked part recolored by a theme': ('loop', ' && !([self textSelectionYellow] && view == self.reverseSyncTextView)', ''),
         'the marked part not kept': ('yellow', '_reverseSyncTextView = value ? textView : nil;', '(void)value;'),
         'an earlier mark left': ('yellow', '\t\tTSThemeSetSelectionColor(marked, self.sourceSelectionColor);\n', '\t\t;\n'),
+        'the system text color under a theme selection': ('header', '        [attributes removeObjectForKey:NSForegroundColorAttributeName];', '        ;'),
+        'no system text color under the system selection': ('header', '        attributes[NSForegroundColorAttributeName] = NSColor.selectedTextColor;', '        ;'),
     }
     for name, (where, before, after) in mutations.items():
         changed = dict(parts)

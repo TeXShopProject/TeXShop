@@ -143,7 +143,35 @@ NSString *TSLibraryBundledPath(NSString *relativePath)
     return [NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&directory] && !directory ? path : nil;
 }
 
-NSString *const TSBundledThemesUsersOwnKey = @"BundledThemeNamesOfUsersThemes";
+NSString *const TSBundledThemesRecordName = @".BundledThemes.plist";
+NSString *const TSBundledThemesDeliveredKey = @"Delivered";
+NSString *const TSBundledThemesUsersOwnKey = @"UsersOwn";
+
+NSURL *TSLibraryThemesDirectory(void)
+{
+    return [NSURL fileURLWithPath:[[TSLibraryFolder stringByAppendingPathComponent:@"Themes"] stringByExpandingTildeInPath] isDirectory:YES];
+}
+
+NSDictionary<NSString *, NSArray<NSString *> *> *TSBundledThemesRecord(NSURL *directory)
+{
+    NSData *data = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:TSBundledThemesRecordName]];
+    id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+    if (![record isKindOfClass:NSDictionary.class]) return nil;
+    NSMutableDictionary *lists = [NSMutableDictionary dictionary];
+    for (NSString *key in @[TSBundledThemesDeliveredKey, TSBundledThemesUsersOwnKey]) {
+        NSMutableArray *names = [NSMutableArray array];
+        id value = record[key];
+        for (id name in [value isKindOfClass:NSArray.class] ? value : @[])
+            if ([name isKindOfClass:NSString.class]) [names addObject:name];
+        lists[key] = names;
+    }
+    return lists;
+}
+
+BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory)
+{
+    return title.length > 0 && TSLibraryThemeNamesContain(TSBundledThemesRecord(directory)[TSBundledThemesUsersOwnKey], title);
+}
 
 NSString *TSLibraryThemeNameKey(NSString *name)
 {
@@ -161,8 +189,7 @@ BOOL TSLibraryThemeNamesContain(NSArray *names, NSString *name)
 
 BOOL TSBundledThemeNameIsUsersOwn(NSString *title)
 {
-    id names = [NSUserDefaults.standardUserDefaults objectForKey:TSBundledThemesUsersOwnKey];
-    return title.length > 0 && [names isKindOfClass:NSArray.class] && TSLibraryThemeNamesContain(names, title);
+    return TSBundledThemeNameIsUsersOwnInDirectory(title, TSLibraryThemesDirectory());
 }
 
 NSString *TSBundledThemePath(NSString *title)
