@@ -40,6 +40,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (readonly) NSButton *removeButton;
 @property (readonly) NSPopUpButton *actionsButton;
 @property (readonly, copy) NSArray<NSString *> *titles;
+/// Whether a name of one of TeXShop's themes stands for a theme of the user's own: such a theme is listed as the
+/// user's. Nil: the names that the settings keep for this (TSBundledThemeNameIsUsersOwn).
+@property (copy, nullable) BOOL (^titleIsUsersOwn)(NSString *title);
 
 /// Shows the marks of a theme again, after its colors were saved.
 - (void)refreshTitle:(NSString *)title;

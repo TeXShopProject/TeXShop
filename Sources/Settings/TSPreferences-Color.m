@@ -432,7 +432,7 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     TSColorSupport *colorSupport = [TSColorSupport sharedInstance];
     if (!on && [colorKey isEqualToString: TSThemeSelectionKey] && [colorSupport colorFromDictionary: EditingColors andKey: colorKey] == nil) {
         NSString *title = self.editingThemeTitle;
-        NSString *bundledPath = (title.length && ![title containsString: @"/"]) ? TSLibraryBundledPath([[@"Themes" stringByAppendingPathComponent: (NSString *_Nonnull)title] stringByAppendingPathExtension: @"plist"]) : nil;
+        NSString *bundledPath = title.length ? TSBundledThemePath((NSString *_Nonnull)title) : nil;
         NSDictionary *bundled = bundledPath ? [NSDictionary dictionaryWithContentsOfFile: (NSString *_Nonnull)bundledPath] : nil;
         if ([colorSupport colorFromDictionary: bundled andKey: colorKey] != nil) {
             NSArray *color = bundled[colorKey];

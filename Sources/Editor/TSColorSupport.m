@@ -12,6 +12,92 @@
 #import "TSThemeFileStore.h"
 #import "TSThemeSystemColor.h"
 
+NSString *const TSBundledThemesDeliveredKey = @"BundledThemesDelivered";
+
+// The themes that TeXShop 6.00 and earlier copied into the folder when it was made. Where the lists are not in the
+// settings yet, these count as copied, whether the folder still has them or not: one that is gone was removed.
+static NSArray<NSString *> *TSThemesBeforeDelivery(void)
+{
+    return @[@"DarkTheme", @"Dracula", @"GLG-Lite", @"LiteTheme", @"Manteuffel", @"PreTeXt-Dark", @"SolarizedDark",
+             @"SolarizedLite", @"TransparentTheme"];
+}
+
+static NSMutableArray<NSString *> *TSThemeNames(NSArray *names)
+{
+    NSMutableArray<NSString *> *result = [NSMutableArray array];
+    for (id name in names)
+        if ([name isKindOfClass:NSString.class] && [name length] && !TSLibraryThemeNamesContain(result, name))
+            [result addObject:[name precomposedStringWithCanonicalMapping]];
+    return result;
+}
+
+static NSArray *TSSettingsList(NSString *key)
+{
+    id value = [NSUserDefaults.standardUserDefaults objectForKey:key];
+    return [value isKindOfClass:NSArray.class] ? value : nil;
+}
+
+NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *bundledDirectory, NSURL *directory, NSArray<NSString *> *delivered, NSArray<NSString *> *usersOwn)
+{
+    NSMutableArray<NSString *> *sent = TSThemeNames(delivered ?: TSThemesBeforeDelivery());
+    NSMutableArray<NSString *> *own = TSThemeNames(usersOwn ?: @[]);
+    TSThemeFileStore *store = [[TSThemeFileStore alloc] initWithDirectory:directory];
+    BOOL isDirectory = NO;
+    BOOL folder = [NSFileManager.defaultManager fileExistsAtPath:directory.path isDirectory:&isDirectory] && isDirectory;
+    NSArray<NSURL *> *items = [NSFileManager.defaultManager contentsOfDirectoryAtURL:bundledDirectory includingPropertiesForKeys:nil options:NSDirectoryEnumerationSkipsHiddenFiles error:NULL];
+    items = [items sortedArrayUsingComparator:^NSComparisonResult(NSURL *a, NSURL *b) { return [a.lastPathComponent compare:b.lastPathComponent]; }];
+    for (NSURL *url in folder ? items : @[]) {
+        if (![url.pathExtension isEqualToString:@"plist"])
+            continue;
+        NSString *name = url.URLByDeletingPathExtension.lastPathComponent.precomposedStringWithCanonicalMapping;
+        if (name.length == 0 || TSLibraryThemeNamesContain(sent, name))
+            continue;
+        NSData *data = [NSData dataWithContentsOfURL:url];
+        if (data == nil)
+            continue;
+        NSString *existing = [store existingTitleForTitle:name];
+        if (TSLibraryThemeNamesContain(own, name)) {
+            // The user's theme keeps the name while it is there.
+            if (existing != nil)
+                continue;
+            NSString *key = TSLibraryThemeNameKey(name);
+            [own filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *other, NSDictionary *bindings) { return ![TSLibraryThemeNameKey(other) isEqualToString:key]; }]];
+        }
+        if (existing == nil) {
+            // Never replaces a file: one written meanwhile (by another TeXShop) is looked at again at the next launch,
+            // and so is a theme that could not be written now.
+            NSURL *target = [directory URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"plist"]];
+            if ([data writeToURL:target options:NSDataWritingWithoutOverwriting error:NULL])
+                [sent addObject:name];
+            continue;
+        }
+        // A theme of that name that has never been looked at: TeXShop's if it is the same file (a folder made with all
+        // of TeXShop's themes), else the user's own.
+        NSURL *there = [store URLForTitle:existing];
+        NSData *theirs = there != nil ? [NSData dataWithContentsOfURL:there] : nil;
+        if ([theirs isEqualToData:data])
+            [sent addObject:name];
+        else
+            [own addObject:name];
+    }
+    return @{TSBundledThemesDeliveredKey: sent, TSBundledThemesUsersOwnKey: own};
+}
+
+void TSDeliverBundledThemesAtLaunch(void)
+{
+    NSURL *bundled = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"TeXShop/Themes" isDirectory:YES];
+    NSURL *directory = [NSURL fileURLWithPath:[ColorPath stringByExpandingTildeInPath] isDirectory:YES];
+    if (bundled == nil)
+        return;
+    NSArray *delivered = TSSettingsList(TSBundledThemesDeliveredKey), *usersOwn = TSSettingsList(TSBundledThemesUsersOwnKey);
+    NSDictionary<NSString *, NSArray<NSString *> *> *lists = TSDeliverBundledThemes(bundled, directory, delivered, usersOwn);
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if (![lists[TSBundledThemesDeliveredKey] isEqual:delivered])
+        [defaults setObject:lists[TSBundledThemesDeliveredKey] forKey:TSBundledThemesDeliveredKey];
+    if (![lists[TSBundledThemesUsersOwnKey] isEqual:usersOwn ?: @[]])
+        [defaults setObject:lists[TSBundledThemesUsersOwnKey] forKey:TSBundledThemesUsersOwnKey];
+}
+
 @implementation TSColorSupport
 
 // Pointer to the TSColorSupport singleton
@@ -262,6 +348,11 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
 // be read or written, so that the update is tried again at the next launch.
 - (NSInteger)updateBundledThemeColorsInDirectory: (NSURL *)directory after: (NSInteger)update
 {
+    return [self updateBundledThemeColorsInDirectory:directory after:update skipping:@[]];
+}
+
+- (NSInteger)updateBundledThemeColorsInDirectory: (NSURL *)directory after: (NSInteger)update skipping: (NSArray<NSString *> *)usersOwn
+{
     const size_t count = sizeof(TSBundledThemeColorChanges) / sizeof(TSBundledThemeColorChanges[0]);
     NSInteger last = update;
     for (size_t i = 0; i < count; i++)
@@ -276,7 +367,10 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
             [themes addObject:TSBundledThemeColorChanges[i].theme];
     BOOL written = YES;
     for (NSString *theme in themes) {
-        // A theme that is not there, or is reached through a symbolic link, is left alone.
+        // A theme that is not there, or is reached through a symbolic link, is left alone, and so is a theme of the
+        // user's own with the name of one of TeXShop's.
+        if (TSLibraryThemeNamesContain(usersOwn, theme))
+            continue;
         NSURL *url = [store URLForTitle:theme];
         if (url == nil || ![[NSFileManager defaultManager] fileExistsAtPath:url.path])
             continue;
@@ -290,7 +384,7 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
 {
     NSInteger update = [SUD integerForKey:BundledThemeColorsUpdateKey];
     NSURL *directory = [NSURL fileURLWithPath:[ColorPath stringByExpandingTildeInPath] isDirectory:YES];
-    NSInteger done = [self updateBundledThemeColorsInDirectory:directory after:update];
+    NSInteger done = [self updateBundledThemeColorsInDirectory:directory after:update skipping:TSSettingsList(TSBundledThemesUsersOwnKey) ?: @[]];
     if (done != update)
         [SUD setInteger:done forKey:BundledThemeColorsUpdateKey];
 }
@@ -316,8 +410,8 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
     
     [self checkAndRestoreDefaults];
     // A missing theme that comes with TeXShop is restored like the two above.
-    NSString *bundledLite = lite.length ? TSLibraryBundledPath([[@"Themes" stringByAppendingPathComponent:lite] stringByAppendingPathExtension:@"plist"]) : nil;
-    NSString *bundledDark = dark.length ? TSLibraryBundledPath([[@"Themes" stringByAppendingPathComponent:dark] stringByAppendingPathExtension:@"plist"]) : nil;
+    NSString *bundledLite = TSBundledThemePath(lite);
+    NSString *bundledDark = TSBundledThemePath(dark);
     if (lite.length) TSLibraryRestoreMissingFile(liteThemePath, bundledLite, TSLibraryThemeCheck());
     if (dark.length) TSLibraryRestoreMissingFile(darkThemePath, bundledDark, TSLibraryThemeCheck());
     // One that cannot be restored now (the disk is full, the folder cannot be written) stays chosen: TeXShop's own

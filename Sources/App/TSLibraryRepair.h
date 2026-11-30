@@ -52,6 +52,14 @@ FOUNDATION_EXPORT NSTimeInterval TSLibraryQuietSeconds;
 
 /// The copy inside TeXShop of a file of ~/Library/TeXShop, by its path below that folder ("Macros/Macros_Latex.plist").
 FOUNDATION_EXPORT NSString *_Nullable TSLibraryBundledPath(NSString *relativePath);
+// Theme names are compared as the theme folder compares them: in any case and Unicode form.
+FOUNDATION_EXPORT NSString *TSLibraryThemeNameKey(NSString *name);
+FOUNDATION_EXPORT BOOL TSLibraryThemeNamesContain(NSArray *_Nullable names, NSString *name);
+// The names of TeXShop's themes that stand for a theme of the user's own in ~/Library/TeXShop/Themes (TSColorSupport).
+FOUNDATION_EXPORT NSString *const TSBundledThemesUsersOwnKey;
+FOUNDATION_EXPORT BOOL TSBundledThemeNameIsUsersOwn(NSString *title);
+// The theme that comes with TeXShop under the title, or nil (also when the name stands for a theme of the user's own).
+FOUNDATION_EXPORT NSString *_Nullable TSBundledThemePath(NSString *title);
 
 /// The settings files TeXShop needs, checked once at launch after ~/Library/TeXShop has been filled; the only place
 /// where damaged files are replaced. Also the themes in use and the macros of the other engines.

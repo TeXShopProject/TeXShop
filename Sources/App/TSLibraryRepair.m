@@ -143,6 +143,35 @@ NSString *TSLibraryBundledPath(NSString *relativePath)
     return [NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&directory] && !directory ? path : nil;
 }
 
+NSString *const TSBundledThemesUsersOwnKey = @"BundledThemeNamesOfUsersThemes";
+
+NSString *TSLibraryThemeNameKey(NSString *name)
+{
+    return name.precomposedStringWithCanonicalMapping.lowercaseString;
+}
+
+BOOL TSLibraryThemeNamesContain(NSArray *names, NSString *name)
+{
+    NSString *key = TSLibraryThemeNameKey(name);
+    for (id other in names)
+        if ([other isKindOfClass:NSString.class] && [TSLibraryThemeNameKey(other) isEqualToString:key])
+            return YES;
+    return NO;
+}
+
+BOOL TSBundledThemeNameIsUsersOwn(NSString *title)
+{
+    id names = [NSUserDefaults.standardUserDefaults objectForKey:TSBundledThemesUsersOwnKey];
+    return title.length > 0 && [names isKindOfClass:NSArray.class] && TSLibraryThemeNamesContain(names, title);
+}
+
+NSString *TSBundledThemePath(NSString *title)
+{
+    if (title.length == 0 || [title containsString:@"/"] || TSBundledThemeNameIsUsersOwn(title))
+        return nil;
+    return TSLibraryBundledPath([[@"Themes" stringByAppendingPathComponent:title] stringByAppendingPathExtension:@"plist"]);
+}
+
 // The file a path stands for: where a symbolic link points (even when nothing is there yet), else the path itself.
 // Nil for a chain of links that loops or is longer than the system follows (MAXSYMLINKS): nothing is written then.
 static NSString *Destination(NSString *path)
@@ -342,8 +371,10 @@ void TSLibraryRepairAll(void)
         if (!name.length || [name containsString:@"/"] || [name isEqual:@"LiteTheme"] || [name isEqual:@"DarkTheme"]) continue;
         NSString *relative = [[@"Themes" stringByAppendingPathComponent:name] stringByAppendingPathExtension:@"plist"];
         NSString *path = [[TSLibraryFolder stringByAppendingPathComponent:relative] stringByExpandingTildeInPath];
-        if ([NSFileManager.defaultManager attributesOfItemAtPath:path error:NULL] || TSLibraryBundledPath(relative))
-            TSLibraryRepairFile(path, TSLibraryBundledPath(relative), TSLibraryThemeCheck());
+        // A theme of the user's own with the name of one of TeXShop's is repaired as the user's own.
+        NSString *bundled = TSBundledThemePath(name);
+        if ([NSFileManager.defaultManager attributesOfItemAtPath:path error:NULL] || bundled)
+            TSLibraryRepairFile(path, bundled, TSLibraryThemeCheck());
     }
     // The macros of the other engines have no copy inside TeXShop: a damaged one goes to the backups, and the LaTeX
     // macros are used.

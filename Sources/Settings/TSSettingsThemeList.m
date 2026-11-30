@@ -155,8 +155,20 @@ static CGFloat TSThemeListInset(NSTableView *table)
 
 #pragma mark State
 
+// As TSBundledThemeNameIsUsersOwn (TSLibraryRepair) reads it: names in any case and Unicode form.
+static BOOL TSSettingsThemeTitleIsUsersOwn(NSString *title)
+{
+    id names = [NSUserDefaults.standardUserDefaults objectForKey:@"BundledThemeNamesOfUsersThemes"];
+    if (![names isKindOfClass:NSArray.class]) return NO;
+    NSString *key = title.precomposedStringWithCanonicalMapping.lowercaseString;
+    for (id name in names)
+        if ([name isKindOfClass:NSString.class] && [[name precomposedStringWithCanonicalMapping].lowercaseString isEqualToString:key]) return YES;
+    return NO;
+}
+
 - (BOOL)isBundledTitle:(NSString *)title
 {
+    if (title.length > 0 && (self.titleIsUsersOwn != nil ? self.titleIsUsersOwn(title) : TSSettingsThemeTitleIsUsersOwn(title))) return NO;
     NSURL *url = [self bundledURLForTitle:title];
     return url != nil && [NSFileManager.defaultManager fileExistsAtPath:url.path ?: @""];
 }
