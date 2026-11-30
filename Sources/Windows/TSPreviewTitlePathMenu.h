@@ -28,6 +28,25 @@ static inline CGFloat TSPreviewTitlePathMenuTitleWidth(NSWindow *window)
     return ceil([window.title sizeWithAttributes:@{NSFontAttributeName: font}].width);
 }
 
+// While the title is being renamed, the window's field editor edits a field outside the content
+// view, the toolbar and the title bar accessories: Command-clicks go to the text being edited.
+static inline BOOL TSPreviewTitlePathMenuTitleIsEdited(NSWindow *window)
+{
+    NSResponder *responder = window.firstResponder;
+    if (![responder isKindOfClass:NSText.class] || !((NSText *)responder).isFieldEditor)
+        return NO;
+    NSView *editor = (NSView *)responder;
+    if (window.contentView && [editor isDescendantOf:window.contentView])
+        return NO;
+    for (NSToolbarItem *item in window.toolbar.items)
+        if (item.view && [editor isDescendantOf:item.view])
+            return NO;
+    for (NSTitlebarAccessoryViewController *accessory in window.titlebarAccessoryViewControllers)
+        if (accessory.isViewLoaded && [editor isDescendantOf:accessory.view])
+            return NO;
+    return YES;
+}
+
 // The gap between the icon and the title text, and some room after the text's end.
 static const CGFloat TSPreviewTitlePathMenuGap = 6;
 
@@ -39,7 +58,8 @@ static inline NSEvent *TSPreviewTitlePathMenuEvent(NSWindow *window, NSEvent *ev
         return nil;
 
     NSButton *icon = [window standardWindowButton:NSWindowDocumentIconButton];
-    if (icon == nil || icon.window != window || icon.isHiddenOrHasHiddenAncestor)
+    if (icon == nil || icon.window != window || icon.isHiddenOrHasHiddenAncestor
+        || TSPreviewTitlePathMenuTitleIsEdited(window))
         return nil;
     NSPoint point = event.locationInWindow;
     NSRect iconRect = [icon convertRect:icon.bounds toView:nil];
