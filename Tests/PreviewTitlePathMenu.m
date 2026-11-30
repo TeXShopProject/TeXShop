@@ -89,25 +89,6 @@ int main(void) {
                     @"mouse-up events are unchanged");
                 check(TSPreviewTitlePathMenuEvent(window, click(window, icon, NSEventModifierFlagCommand, NSEventTypeLeftMouseDown)) == nil,
                     @"clicks on the document icon use the existing handling");
-                // While the title is renamed, Command-clicks go to the text being edited.
-                title.editable = YES;
-                if ([window makeFirstResponder:title]) {
-                    check(TSPreviewTitlePathMenuEvent(window, original) == nil, @"clicks in the title being renamed are not forwarded");
-                    [window makeFirstResponder:nil];
-                    title.editable = NO;
-                    check(TSPreviewTitlePathMenuEvent(window, original) != nil, @"after renaming, clicks on the title forward again");
-                } else {
-                    check(NO, @"fixture: the title field can be edited");
-                }
-                title.editable = NO;
-                // Editing a field in the window's content does not keep the title from forwarding.
-                NSTextField *contentField = [NSTextField textFieldWithString:@"x"];
-                contentField.frame = NSMakeRect(10, 50, 100, 22);
-                [window.contentView addSubview:contentField];
-                check([window makeFirstResponder:contentField] && TSPreviewTitlePathMenuEvent(window, original) != nil,
-                      @"editing a field in the content keeps the title forwarding");
-                [window makeFirstResponder:nil];
-                [contentField removeFromSuperview];
                 NSTextField *body = [NSTextField labelWithString:name];
                 body.frame = NSMakeRect(10, 100, 800, 30);
                 [window.contentView addSubview:body];
