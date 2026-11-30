@@ -138,6 +138,10 @@ MUTATIONS = {
         '        shield.frame = flipped ? NSMakeRect(NSMinX(scroll.bounds), viewEdge, NSWidth(scroll.bounds) - 17, height)\n'),
     # A band that changed with the size is read at the new band before the view follows it:
     # after full screen the first page lay under the toolbar (RC6 real-device check).
+    # The text noted below the old band is kept there, under the new band.
+    'band-change-kept-at-old-band': ('TSPreviewScrollerKeeper.m',
+        '    } else if (oldBand && samples[1].valid && samplePages[1].document == view.document) {\n',
+        '    } else if (NO) {\n'),
     'band-change-read-at-new-band': ('TSPreviewScrollerKeeper.m',
         '        offsets[1] = keeper.readableBelow;\n',
         '        (void)0;\n'),
@@ -657,6 +661,11 @@ int main(int argc, char **argv) { @autoreleasepool {
                 pv.additionalSafeAreaInsets = now;
                 NSSize size = pv.frame.size;
                 TSPreviewChangeSize(pv, ^{ [pv setFrameSize:NSMakeSize(size.width, size.height - 1)]; });
+                // Right after the change, before the event loop runs again: the window is drawn so.
+                CGFloat atOnce = PageBelowBand();
+                Check(fabs(atOnce - before) < 1.5,
+                      [NSString stringWithFormat:@"at twice the scale a band %@ with the size keeps the first page right below it at once (%.1f, before %.1f)%@",
+                       step.doubleValue > 0 ? @"made higher" : @"made lower again", atOnce, before, nibName]);
                 Settle(pw);
                 CGFloat below = PageBelowBand();
                 Check(fabs(below - before) < 1.5,

@@ -710,13 +710,14 @@ void TSPreviewChangeSize(PDFView *view, void (NS_NOESCAPE ^change)(void))
     PDFPage *beforePage = before.page;
     NSInteger count = band > 0 ? 2 : 1;
     CGFloat offsets[2] = {0, band};
-    // A band that changed with the size, as when the window that shows the source and the
-    // Preview leaves full screen, where the toolbar band is lower: the view is still placed
-    // for the old band, its top inset is the old one, and the text just below the new band lay
-    // inside the page. The text just below the old band is noted: after full screen the top of
-    // a magnified first page lay under the toolbar (macOS 27.2).
-    if (scroll && !knownBefore && keeper.hasReadableBelow && keeper.readableBelow >= 1 &&
-        fabs(TSPDFKitTopInsetScreen(scroll) - keeper.readableBelow) < 0.5)
+    // A band that changed with the size, as when a window leaves full screen, where the
+    // toolbar band is lower or hidden: the view is still placed for the old band, its top inset
+    // is the old one, and the text just below the new band lay inside the page. The text just
+    // below the old band is noted, and it goes to the top of the area where it can be read:
+    // after full screen the top of a magnified first page lay under the toolbar (macOS 27.2).
+    BOOL oldBand = scroll && band > 0 && !knownBefore && keeper.hasReadableBelow &&
+        fabs(TSPDFKitTopInsetScreen(scroll) - keeper.readableBelow) < 0.5;
+    if (oldBand)
         offsets[1] = keeper.readableBelow;
     TSPreviewText samples[2];
     __strong PDFPage *samplePages[2];
@@ -765,6 +766,10 @@ void TSPreviewChangeSize(PDFView *view, void (NS_NOESCAPE ^change)(void))
     } else if (knownBefore && before.valid && beforePage.document == view.document) {
         text = before;
         text.page = beforePage;
+        target = below;
+    } else if (oldBand && samples[1].valid && samplePages[1].document == view.document) {
+        text = samples[1];
+        text.page = samplePages[1];
         target = below;
     } else if (keepAgain && fabs(offsets[nearest] - keptBelow) < 0.01) {
         text = (TSPreviewText){YES, kept, keptPoint};
