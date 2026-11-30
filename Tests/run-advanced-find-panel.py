@@ -64,8 +64,6 @@ MUTATIONS = {
     'a later undo steals the Replace All scroll hold': ('TSAdvancedFindController+Tasks.m',
         '            if (undo.isUndoing && skip)\n                [TSRedoHolds setObject:@(skip.integerValue + 1) forKey:undo];\n',
         '            if (undo.isUndoing && skip)\n                ;\n'),
-    'a scroll of the clip is not held': ('TSAdvancedFindTextView.m',
-        '    if (!TSClipHeld())\n        [super scrollToPoint:point];\n', '    [super scrollToPoint:point];\n'),
     'a width change draws the left edge': ('TSAdvancedFindTextView.m',
         '    if (TSClipHeld())\n        rect.origin = self.bounds.origin;\n', ''),
     'the documents keep the clip view of AppKit': ('TSTextView.m', '    TSAdvancedFindHoldScrollsOf(self);\n', ''),
