@@ -107,6 +107,17 @@ static const NSInteger TSExperimentToolCount = 4;
     return self.appearanceMode ? self.appearanceMode() : [SUD integerForKey:TSPreviewAppearanceModeKey];
 }
 
+// PDFKit's scroll view. Before the first PDF, or after an output that could not be shown, there is no document view to
+// find it from; the scroll view is there all the same and is shown, so it takes the Appearance too (Issue #84).
+- (NSScrollView *)experimentScrollView
+{
+    NSScrollView *scroll = self.documentView.enclosingScrollView;
+    if (scroll) return scroll;
+    for (NSView *subview in self.subviews)
+        if ([subview isKindOfClass:NSScrollView.class]) return (NSScrollView *)subview;
+    return nil;
+}
+
 // The paper of pages shown light, as in the document's preview.
 - (void)updateExperimentPaper
 {
@@ -149,7 +160,7 @@ static const NSInteger TSExperimentToolCount = 4;
 {
     if (!self.experimentViewReady || self.updatingExperimentAppearance) return;
     self.updatingExperimentAppearance = YES;
-    TSApplyPreviewInversion(self.documentView.enclosingScrollView,
+    TSApplyPreviewInversion([self experimentScrollView],
         TSPreviewShouldInvert([self experimentAppearanceMode], NSApp.effectiveAppearance));
     [self updateExperimentPaper];
     self.updatingExperimentAppearance = NO;

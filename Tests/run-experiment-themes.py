@@ -10,7 +10,7 @@ import argparse, os, subprocess, tempfile
 from source_tree import include_args
 from experiment_preview_source import prelude as experiment_preview_prelude, sources as experiment_preview_sources
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['source-hook', 'pdf-hook', 'defaults-hook', 'reload-hook', 'menu-validation', 'filter-gamma', 'source-alpha', 'preview-alpha', 'paper-invert', 'paper-print', 'paper-lens', 'scroll-appearance', 'bar-appearance', 'bar-filters', 'document-filters', 'page-hook', 'page-state', 'draw-inversion'])
+parser.add_argument('--mutation', choices=['source-hook', 'pdf-hook', 'defaults-hook', 'reload-hook', 'menu-validation', 'filter-gamma', 'source-alpha', 'preview-alpha', 'paper-invert', 'paper-print', 'paper-lens', 'scroll-appearance', 'bar-appearance', 'bar-filters', 'document-filters', 'page-hook', 'page-state', 'draw-inversion', 'empty-appearance'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root/'Sources/Editor/ScrapTextView.m').read_text(encoding='latin1')
@@ -18,6 +18,10 @@ source = source[source.index('- (void)updateExperimentColors:'):source.index('- 
 pdf = (root/'Sources/Preview/ScrapPDFKitView.m').read_text()
 for header in ['globals.h', 'TSDocument.h', 'TSEncodingSupport.h']:
     pdf = pdf.replace(f'#import "{header}"', '')
+if args.mutation == 'empty-appearance':
+    old = '    if (scroll) return scroll;\n    for (NSView *subview in self.subviews)\n        if ([subview isKindOfClass:NSScrollView.class]) return (NSScrollView *)subview;\n    return nil;\n'
+    assert pdf.count(old) == 1, 'empty-appearance'
+    pdf = pdf.replace(old, '    return scroll;\n')
 if args.mutation == 'source-hook':
     source = source.replace('[self updateExperimentColors:nil];', '')
 if args.mutation == 'pdf-hook':
@@ -325,6 +329,26 @@ int main(void) { @autoreleasepool {
     NSWindow *sourceWindow = window(editor);
     ScrapPDFKitView *pdf = [[ScrapPDFKitView alloc] initWithFrame:NSMakeRect(0,0,600,480)];
     NSWindow *pdfWindow = window(pdf);
+    // Before any PDF (or after an output that could not be read), the scroll view PDFKit shows takes the document's
+    // Appearance too (Issue #84).
+    {
+        ScrapPDFKitView *empty = [[ScrapPDFKitView alloc] initWithFrame:NSMakeRect(0,0,300,240)];
+        NSWindow *emptyWindow = window(empty); (void)emptyWindow; pump();
+        NSScrollView *emptyScroll = nil;
+        for (NSView *subview in empty.subviews) if ([subview isKindOfClass:NSScrollView.class]) emptyScroll = (NSScrollView *)subview;
+        __block NSInteger own = 2;
+        empty.appearanceMode = ^NSInteger { return own; };
+        [empty updateExperimentAppearance:nil];
+        check(empty.documentView == nil && emptyScroll != nil && TSPreviewPagesInverted(empty) &&
+              [objc_getAssociatedObject(emptyScroll, TSPreviewInversionStateKey) boolValue],
+              @"an Experiment preview without pages is inverted for the document's own Dark");
+        own = 1;
+        [empty updateExperimentAppearance:nil];
+        check(!TSPreviewPagesInverted(empty) && ![objc_getAssociatedObject(emptyScroll, TSPreviewInversionStateKey) boolValue],
+              @"and no longer inverted when the document's own Appearance becomes Light");
+        empty.appearanceMode = nil;
+        [emptyWindow close];
+    }
     pdf.document = document(); pump();
     check([editor.backgroundColor isEqual:NSColor.whiteColor], @"initial source theme");
     check([editor.insertionPointColor isEqual:NSColor.blueColor], @"initial insertion color");
