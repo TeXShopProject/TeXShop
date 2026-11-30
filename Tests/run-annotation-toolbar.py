@@ -167,6 +167,17 @@ program = r'''
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewScrollerKeeper.h"
 
+// How far the first page lies below the top of the document, in points on the screen (at most
+// 24): the vertical scroller starts that far below the band, where the window color under the
+// band ends at the top of the document.
+static CGFloat FirstPageMargin(PDFView *pv) {
+    NSView *documentView = pv.documentView;
+    if (!pv.document.pageCount || !documentView) return 0;
+    PDFPage *first = [pv.document pageAtIndex:0];
+    NSRect pageRect = [pv convertRect:[pv convertRect:[first boundsForBox:pv.displayBox] fromPage:first] toView:nil];
+    NSRect top = [documentView convertRect:documentView.bounds toView:nil];
+    return fmin(fmax(0, NSMaxY(top) - NSMaxY(pageRect)), 24);
+}
 static int failures;
 static void Check(BOOL ok, NSString *name) { if (!ok) { printf("FAIL: %s\n", name.UTF8String); failures++; } }
 // The event loop back in the default mode, after what a click started.
@@ -597,7 +608,7 @@ static void TestEditModeAndTargets(void) {
             NSScroller *scroller = scroll.verticalScroller;
             NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
             CGFloat line = NSHeight([one.contentView frame]) - band;
-            Check(fabs(scroll.contentInsets.top * mag - band) < 1 && fabs(NSMaxY(bar) - line) < 1.5,
+            Check(fabs(scroll.contentInsets.top * mag - band) < 1 && fabs(NSMaxY(bar) - (line - FirstPageMargin(first))) < 1.5,
                   [NSString stringWithFormat:@"%@ the bar, the Preview's top inset and scroller follow the band (%.1f, scroller %.1f, line %.1f)",
                    shown.boolValue ? @"after putting back" : @"after taking off", scroll.contentInsets.top * mag, NSMaxY(bar), line]);
         }
