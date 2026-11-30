@@ -1,0 +1,390 @@
+#!/usr/bin/env python3
+"""Dragging the divider of a split Preview or a split source toward an edge.
+
+Neither part can be dragged lower than 100 points, or narrower than 150 points beside
+the other; in a small window a part can go down to a third of the window. Dragged on
+to less than half of that, the part shrinks away; let go there, it folds into the other
+part, and the owner is told which part and how long both parts were when the drag
+started. Dragged back before the button is released, the part opens again. In a window
+whose content runs under the toolbar, the first of parts one above the other counts only
+below the toolbar's band. A double click on the divider does nothing, and the program
+still puts the divider where it likes. Only public API: the split view's delegate.
+
+The production TSPreviewSplitDivider runs unchanged on split views in a window that is
+never ordered on screen; the divider is dragged through NSSplitView's own tracking.
+TSDocument's sourceSplitPartFolded: runs unchanged on two text views over one text:
+the source is no longer split, the part that stays keeps the text at its top and its
+selection, and the keyboard stays in the source. The Preview window's side is checked in
+run-preview-split-position.py; the hookups are checked in the sources here.
+"""
+import argparse, os, re, subprocess, sys, tempfile
+from pathlib import Path
+from production_fragments import method as production_method, verify_embedded
+from source_tree import include_args, source_file
+
+MUTATIONS = {
+    'no-minimum': ('TSPreviewSplitDivider.m', '    if (first < minimum)\n        return start + minimum;\n', ''),
+    'no-minimum-at-the-end': ('TSPreviewSplitDivider.m', '    if (second < minimum)\n        return start + shared - minimum;\n', ''),
+    'fold-at-the-minimum': ('TSPreviewSplitDivider.m', '    CGFloat minimum = [TSPreviewSplitDivider minimumLengthInSplitView:splitView], half = minimum / 2;\n',
+                            '    CGFloat minimum = [TSPreviewSplitDivider minimumLengthInSplitView:splitView], half = minimum;\n'),
+    'never-folds': ('TSPreviewSplitDivider.m', '    if (first < half)\n        return splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds);\n', ''),
+    'band-counted': ('TSPreviewSplitDivider.m', '    if (part == splitView.subviews.firstObject)\n        length -= TSSplitHiddenTop(splitView);\n', ''),
+    'fixed-minimum': ('TSPreviewSplitDivider.m', '    return MAX(0, MIN(minimum, floor(TSSplitSharedLength(splitView) / 3)));\n', '    return minimum;\n'),
+    'program-held': ('TSPreviewSplitDivider.m', '        TSPressedSplitView != splitView || NSApp.currentEvent.type != NSEventTypeLeftMouseDragged)\n',
+                     '        NO)\n'),
+    'not-told': ('TSPreviewSplitDivider.m', '            folded(part, before);\n', ''),
+    'told-every-step': ('TSPreviewSplitDivider.m', '    if ([TSPreviewSplitDivider isDividerDrag:notification] && !self.dragging && splitView.subviews.count == 2) {\n',
+                        '    if ([TSPreviewSplitDivider isDividerDrag:notification] && splitView.subviews.count == 2) {\n'),
+    'double-click-folds': ('TSPreviewSplitDivider.m', '- (BOOL)splitView:(NSSplitView *)splitView shouldCollapseSubview:(NSView *)subview forDoubleClickOnDividerAtIndex:(NSInteger)dividerIndex\n{\n    return NO;\n}\n', ''),
+    'source-top-lost': ('TSDocument.m', '        [textView1 scrollPoint: NSMakePoint(NSMinX([textView1 visibleRect]), y)];\n', ''),
+    'source-selection-lost': ('TSDocument.m', '    [textView1 setSelectedRange: selectedRange];\n    if (topIndex', '    if (topIndex'),
+    'source-stays-split': ('TSDocument.m', '    [scrollView2 removeFromSuperview];\n    windowIsSplit = NO;\n    textView = textView1;\n    [splitView adjustSubviews];\n',
+                           '    [splitView adjustSubviews];\n'),
+    'source-keyboard-lost': ('TSDocument.m', '    if (hadKeyboard)\n        [[textView1 window] makeFirstResponder: textView1];\n', ''),
+    'source-button-stays': ('TSDocument.m', '    [self.sourceStatusBar selectionDidChange];\n    TSSplitToggleItemsFollowSplit();\n}\n\n- (void)registerForNotifications',
+                            '    [self.sourceStatusBar selectionDidChange];\n}\n\n- (void)registerForNotifications'),
+    'source-resplit-even': ('TSDocument.m', '\t\tif (lengths.count == 2 && self.sourceSplitFoldedSideBySide == [splitView isVertical])\n', '\t\tif (NO)\n'),
+    'source-lengths-kept': ('TSDocument.m', '\t\tself.sourceSplitLengthsBeforeFold = nil;\n', ''),
+    'source-orientation-ignored': ('TSDocument.m', '\t\tif (lengths.count == 2 && self.sourceSplitFoldedSideBySide == [splitView isVertical])\n', '\t\tif (lengths.count == 2)\n'),
+    'drag-start-not-told': ('TSPreviewSplitDivider.m', '        if (self.dragStarted)\n            self.dragStarted();\n', ''),
+    'source-not-hooked': ('TSDocument.m', '        [weakDocument sourceSplitPartFolded:part lengthsBefore:lengthsBefore];\n', ''),
+    'preview-not-hooked': ('TSPreviewWindow.m', '            [weakSelf splitPartFolded:part lengthsBefore:lengthsBefore];\n', ''),
+}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+names = ('TSPreviewSplitDivider.m', 'TSDocument.m', 'TSPreviewWindow.m')
+original = {name: source_file(root, name).read_text(encoding='latin1') for name in names}
+text = dict(original)
+if args.mutation:
+    name, old, new = MUTATIONS[args.mutation]
+    assert text[name].count(old) == 1, args.mutation
+    text[name] = text[name].replace(old, new, 1)
+
+failures = []
+def check(ok, message):
+    if not ok:
+        failures.append(message)
+        print('FAIL:', message)
+
+# The hookups: the source and the Preview each hand a part dragged away to the code that unsplits.
+document = text['TSDocument.m']
+check(re.search(r'self\.sourceSplitDivider = \[\[TSPreviewSplitDivider alloc\] initWithSplitView:splitView\];\s*'
+                r'self\.sourceSplitDivider\.partFolded = \^\(NSView \*part, NSArray<NSNumber \*> \*lengthsBefore\) \{\s*'
+                r'\[weakDocument sourceSplitPartFolded:part lengthsBefore:lengthsBefore\];\s*\};', document),
+      'the split source unsplits when a part is dragged away')
+window = text['TSPreviewWindow.m']
+check(re.search(r'self\.previewSplitDivider\.partFolded = \^\(NSView \*part, NSArray<NSNumber \*> \*lengthsBefore\) \{\s*'
+                r'\[weakSelf splitPartFolded:part lengthsBefore:lengthsBefore\];\s*\};', window),
+      'the split Preview unsplits when a part is dragged away')
+divider_source = re.sub(r'/\*.*?\*/', '', text['TSPreviewSplitDivider.m'], flags=re.S)
+check(re.search(r'-\s*\([^)]*\)\s*_[A-Za-z]', divider_source) is None, 'the divider uses no private method names of AppKit')
+
+folded_method = production_method(document, '- (void) sourceSplitPartFolded: (NSView *)part')
+split_method = production_method(document, '- (void) splitWindow: sender')
+fragments = [('complete method: ' + m, original['TSDocument.m'], production_method(original['TSDocument.m'], m))
+             for m in ('- (void) sourceSplitPartFolded: (NSView *)part', '- (void) splitWindow: sender')]
+
+program = r'''
+#import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
+#import "TestAppKitIsolation.h"
+#import "TSPreviewSplitDivider.h"
+#import "TSDocumentWindowGlass.h"
+static int failures, checks;
+static void Check(BOOL ok, NSString *name) { checks++; if (!ok) { printf("FAIL: %s\n", name.UTF8String); failures++; } }
+static int toggleFollows;
+static void TSSplitToggleItemsFollowSplit(void) { toggleFollows++; }
+
+@interface FakeStatusBar : NSObject
+@property int changes;
+@end
+@implementation FakeStatusBar
+- (void)selectionDidChange { self.changes++; }
+@end
+
+// The source of TSDocument, with the instance variables the production method uses.
+@interface TSDocument : NSObject
+{
+@public
+    BOOL windowIsSplit, useFullSplitWindow;
+    NSScrollView *scrollView, *scrollView2;
+    NSTextView *textView1, *textView2, *textView;
+    NSSplitView *splitView;
+    NSWindow *fullSplitWindow, *textWindow;
+}
+@property (strong) FakeStatusBar *sourceStatusBar;
+@property (strong) NSArray<NSNumber *> *sourceSplitLengthsBeforeFold;
+@property BOOL sourceSplitFoldedSideBySide;
+@end
+@implementation TSDocument
+- (void)removeCurrentLineColor:(NSTextView *)view {}
+METHOD
+SPLITMETHOD
+@end
+
+static NSEvent *MouseEvent(NSWindow *window, NSEventType type, NSPoint point, NSInteger clicks) {
+    return [NSEvent mouseEventWithType:type location:point modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                          windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:clicks pressure:1];
+}
+static void Settle(void) {
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:0.05];
+    while (until.timeIntervalSinceNow > 0)
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:until];
+}
+// Where the divider is along the split: the length of the first part.
+static CGFloat Position(NSSplitView *split) {
+    NSView *first = split.subviews.firstObject;
+    return split.isVertical ? NSWidth(first.frame) : NSHeight(first.frame);
+}
+static NSPoint At(NSSplitView *split, CGFloat position) {
+    CGFloat half = split.dividerThickness / 2;
+    NSPoint p = split.isVertical ? NSMakePoint(position + half, NSMidY(split.bounds)) : NSMakePoint(NSMidX(split.bounds), position + half);
+    return [split convertPoint:p toView:nil];
+}
+// Drags the divider through positions, as the user does, in steps of 10 points, and lets go at the last.
+static CGFloat lastSeen;
+static void Drag(NSSplitView *split, NSArray<NSNumber *> *through) {
+    NSWindow *window = split.window;
+    NSPoint from = At(split, Position(split));
+    CGFloat at = Position(split);
+    for (NSNumber *target in through) {
+        CGFloat to = target.doubleValue;
+        NSInteger steps = MAX(1, (NSInteger)ceil(fabs(to - at) / 10));
+        for (NSInteger i = 1; i <= steps; i++)
+            [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseDragged, At(split, at + (to - at) * i / steps), 0) atStart:NO];
+        at = to;
+    }
+    [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseUp, At(split, at), 1) atStart:NO];
+    ((void (*)(id, SEL, NSPoint, NSWindow *))objc_msgSend)(NSClassFromString(@"TSPreviewSplitDivider"), @selector(notePressAt:inWindow:), from, window);
+    [split mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from, 1)];
+    lastSeen = Position(split);
+    Settle();
+    while ([NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES])
+        ;
+}
+
+// A window that is never shown, with a split view of two parts.
+static NSSplitView *MakeSplit(BOOL vertical, NSSize size, BOOL underToolbar) {
+    NSWindowStyleMask mask = NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | (underToolbar ? NSWindowStyleMaskFullSizeContentView : 0);
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, size.width, size.height) styleMask:mask
+                                                     backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO;
+    NSSplitView *split = [[NSSplitView alloc] initWithFrame:window.contentView.bounds];
+    split.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    split.vertical = vertical;
+    split.dividerStyle = NSSplitViewDividerStyleThin;
+    [window.contentView addSubview:split];
+    for (int i = 0; i < 2; i++)
+        [split addSubview:[[NSView alloc] initWithFrame:split.bounds]];
+    [split adjustSubviews];
+    [split setPosition:round((vertical ? size.width : size.height) / 2) ofDividerAtIndex:0];
+    [window layoutIfNeeded];
+    return split;
+}
+
+static NSView *foldedPart;
+static NSArray<NSNumber *> *foldedLengths;
+static int foldCalls;
+static TSPreviewSplitDivider *Watch(NSSplitView *split) {
+    TSPreviewSplitDivider *divider = [[TSPreviewSplitDivider alloc] initWithSplitView:split];
+    foldedPart = nil; foldedLengths = nil; foldCalls = 0;
+    divider.partFolded = ^(NSView *part, NSArray<NSNumber *> *lengths) { foldCalls++; foldedPart = part; foldedLengths = lengths; };
+    return divider;
+}
+static BOOL Near(CGFloat a, CGFloat b) { return fabs(a - b) < 1.5; }
+
+int main(int argc, char **argv) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    [NSApplication sharedApplication];
+    for (NSNumber *vertical in @[@NO, @YES]) {
+        BOOL v = vertical.boolValue;
+        NSString *kind = v ? @"side by side" : @"top and bottom";
+        CGFloat minimum = v ? 150 : 100;
+        NSSize size = NSMakeSize(900, 800);
+        CGFloat whole = (v ? size.width : size.height);
+        // The divider stops at the minimum length, at both ends.
+        NSSplitView *split = MakeSplit(v, size, NO);
+        TSPreviewSplitDivider *divider = Watch(split);
+        Check([TSPreviewSplitDivider minimumLengthInSplitView:split] == minimum, [kind stringByAppendingString:@": the minimum length"]);
+        Drag(split, @[@(minimum * 0.7)]);
+        Check(Near(Position(split), minimum) && foldCalls == 0, [NSString stringWithFormat:@"%@: dragged short of half the minimum, the first part stops at it (%.1f)", kind, Position(split)]);
+        CGFloat end = whole - split.dividerThickness;
+        Drag(split, @[@(end - minimum * 0.7)]);
+        Check(Near(end - Position(split), minimum) && foldCalls == 0, [NSString stringWithFormat:@"%@: the second part stops at it too (%.1f)", kind, end - Position(split)]);
+        // Dragged on to less than half of it, the part shrinks away; let go, it folds into the other.
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        CGFloat before1 = Position(split), before2 = end - before1;
+        Drag(split, @[@(minimum * 0.3)]);
+        Check(Near(lastSeen, 0), [NSString stringWithFormat:@"%@: the first part shrinks away (%.1f)", kind, lastSeen]);
+        Check(foldCalls == 1 && foldedPart == split.subviews.firstObject, [kind stringByAppendingString:@": let go, the first part folds into the other"]);
+        Check(foldedLengths.count == 2 && Near(foldedLengths[0].doubleValue, before1) && Near(foldedLengths[1].doubleValue, before2),
+              [NSString stringWithFormat:@"%@: with the lengths before the drag (%@)", kind, foldedLengths]);
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
+        Drag(split, @[@(end - minimum * 0.3)]);
+        Check(Near(lastSeen, end) && foldCalls == 1 && foldedPart == split.subviews.lastObject,
+              [NSString stringWithFormat:@"%@: the second part folds into the first (%.1f)", kind, lastSeen]);
+        // The owner hears once when the drag starts, before anything moved.
+        __block int starts = 0; __block CGFloat startPosition = -1;
+        divider.dragStarted = ^{ starts++; startPosition = Position(split); };
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        Drag(split, @[@200, @250]);
+        Check(starts == 1 && Near(startPosition, 300), [NSString stringWithFormat:@"%@: told once when the drag starts (%d, %.1f)", kind, starts, startPosition]);
+        divider.dragStarted = nil;
+        // Dragged back before letting go: the part opens again, nothing folds.
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
+        Drag(split, @[@(minimum * 0.2), @250]);
+        Check(Near(Position(split), 250) && foldCalls == 0, [NSString stringWithFormat:@"%@: dragged back, the part opens again (%.1f)", kind, Position(split)]);
+        // Between half the minimum and the minimum, it stays at the minimum.
+        Drag(split, @[@(minimum * 0.55)]);
+        Check(Near(Position(split), minimum) && foldCalls == 0, [kind stringByAppendingString:@": just past half, it stays at the minimum"]);
+        // The program puts the divider anywhere.
+        [split setPosition:20 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; Settle();
+        Check(Near(Position(split), 20) && foldCalls == 0, [kind stringByAppendingString:@": the program still places the divider freely"]);
+        // A double click on the divider does nothing.
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        id<NSSplitViewDelegate> delegate = split.delegate;
+        Check(delegate == (id)divider && [delegate respondsToSelector:@selector(splitView:shouldCollapseSubview:forDoubleClickOnDividerAtIndex:)] &&
+              ![delegate splitView:split shouldCollapseSubview:split.subviews.firstObject forDoubleClickOnDividerAtIndex:0],
+              [kind stringByAppendingString:@": a double click folds nothing"]);
+        // In a small window, a part can go down to a third of it.
+        NSSplitView *small = MakeSplit(v, NSMakeSize(v ? 300 : 900, v ? 800 : 240), NO);
+        TSPreviewSplitDivider *smallDivider = Watch(small);
+        CGFloat third = floor(((v ? 300 : 240) - small.dividerThickness) / 3);
+        Check(Near([TSPreviewSplitDivider minimumLengthInSplitView:small], third), [kind stringByAppendingString:@": a small window takes a third"]);
+        Drag(small, @[@(third * 0.7)]);
+        Check(Near(Position(small), third) && foldCalls == 0, [NSString stringWithFormat:@"%@: a small window stops at a third (%.1f)", kind, Position(small)]);
+        (void)smallDivider;
+        // Without partFolded, the divider moves as before.
+        NSSplitView *plain = MakeSplit(v, size, NO);
+        TSPreviewSplitDivider *plainDivider = [[TSPreviewSplitDivider alloc] initWithSplitView:plain];
+        Drag(plain, @[@40]);
+        Check(Near(Position(plain), 40), [NSString stringWithFormat:@"%@: without anyone to tell, the divider goes anywhere (%.1f)", kind, Position(plain)]);
+        (void)plainDivider;
+        [split.window close]; [small.window close]; [plain.window close];
+    }
+    {   // Under the toolbar's band, the first of parts one above the other counts only below it.
+        NSSplitView *split = MakeSplit(NO, NSMakeSize(800, 800), YES);
+        CGFloat band = MAX(0, split.safeAreaInsets.top);
+        Check(band > 10, [NSString stringWithFormat:@"under the toolbar: there is a band (%.1f)", band]);
+        TSPreviewSplitDivider *bandDivider = Watch(split);
+        [split setPosition:band + 300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        Drag(split, @[@(band + 70)]);
+        Check(Near(Position(split), band + 100) && foldCalls == 0, [NSString stringWithFormat:@"under the toolbar: the first part stops 100 points below the band (%.1f)", Position(split) - band]);
+        [split setPosition:band + 300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        Drag(split, @[@(band + 30)]);
+        Check(foldCalls == 1 && Near(foldedLengths[0].doubleValue, 300), [NSString stringWithFormat:@"under the toolbar: it folds, its length counted below the band (%@)", foldedLengths]);
+        (void)bandDivider;
+        [split.window close];
+    }
+    {   // The split source: the part that stays keeps the text at its top and its selection.
+        for (NSNumber *firstGoes in @[@NO, @YES]) {
+            NSString *kind = firstGoes.boolValue ? @"source, top part dragged away" : @"source, bottom part dragged away";
+            TSDocument *doc = [TSDocument new];
+            NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 700) styleMask:NSWindowStyleMaskTitled
+                                                             backing:NSBackingStoreBuffered defer:NO];
+            window.releasedWhenClosed = NO;
+            NSSplitView *split = [[NSSplitView alloc] initWithFrame:window.contentView.bounds];
+            [window.contentView addSubview:split];
+            NSTextStorage *storage = [NSTextStorage new];
+            NSMutableString *string = [NSMutableString string];
+            for (int i = 0; i < 400; i++) [string appendFormat:@"Line %d of the source.\n", i];
+            [storage replaceCharactersInRange:NSMakeRange(0, 0) withString:string];
+            NSScrollView *scrolls[2]; NSTextView *texts[2];
+            for (int i = 0; i < 2; i++) {
+                // As the source's text views: scrolling text views over one text.
+                NSScrollView *scroll = [NSTextView scrollableTextView];
+                scroll.frame = split.bounds;
+                NSTextView *text = scroll.documentView;
+                [text.layoutManager replaceTextStorage:storage];
+                [split addSubview:scroll];
+                scrolls[i] = scroll; texts[i] = text;
+            }
+            [split adjustSubviews];
+            [split setPosition:300 ofDividerAtIndex:0];
+            [window layoutIfNeeded];
+            doc->scrollView = scrolls[0]; doc->scrollView2 = scrolls[1];
+            doc->textView1 = texts[0]; doc->textView2 = texts[1]; doc->textView = texts[0];
+            doc->splitView = split; doc->windowIsSplit = YES;
+            doc.sourceStatusBar = [FakeStatusBar new];
+            NSTextView *kept = firstGoes.boolValue ? texts[1] : texts[0];
+            [kept scrollPoint:NSMakePoint(0, 1234)];
+            [kept setSelectedRange:NSMakeRange(2000, 7)];
+            [window makeFirstResponder:firstGoes.boolValue ? texts[0] : texts[1]];
+            // The text at the top of the part that stays, where it is in the window.
+            NSUInteger glyph = [kept.layoutManager glyphIndexForPoint:NSMakePoint(5, NSMinY(kept.visibleRect) - kept.textContainerOrigin.y + 1)
+                                                      inTextContainer:kept.textContainer];
+            NSUInteger topChar = [kept.layoutManager characterIndexForGlyphAtIndex:glyph];
+            // The drag left the other part without height.
+            [split setPosition:firstGoes.boolValue ? 0 : NSHeight(split.bounds) ofDividerAtIndex:0];
+            [window layoutIfNeeded];
+            int toggles = toggleFollows;
+            [doc sourceSplitPartFolded:firstGoes.boolValue ? scrolls[0] : scrolls[1] lengthsBefore:@[@200, @491]];
+            [window layoutIfNeeded];
+            Check(!doc->windowIsSplit && scrolls[1].superview == nil && doc->textView == texts[0] && split.subviews.count == 1,
+                  [kind stringByAppendingString:@": the source is no longer split"]);
+            Check(Near(NSHeight(scrolls[0].frame), NSHeight(split.bounds)), [kind stringByAppendingString:@": the part that stays fills the source"]);
+            NSUInteger glyph1 = [texts[0].layoutManager glyphIndexForPoint:NSMakePoint(5, NSMinY(texts[0].visibleRect) - texts[0].textContainerOrigin.y + 1)
+                                                          inTextContainer:texts[0].textContainer];
+            NSUInteger top1 = [texts[0].layoutManager characterIndexForGlyphAtIndex:glyph1];
+            Check(top1 == topChar, [NSString stringWithFormat:@"%@: the text at its top stays (%lu, %lu)", kind, (unsigned long)top1, (unsigned long)topChar]);
+            Check(NSEqualRanges(texts[0].selectedRange, NSMakeRange(2000, 7)), [kind stringByAppendingString:@": its selection stays"]);
+            Check(window.firstResponder == texts[0], [kind stringByAppendingString:@": the keyboard stays in the source"]);
+            Check(toggleFollows == toggles + 1 && doc.sourceStatusBar.changes == 1, [kind stringByAppendingString:@": the split button and the status bar follow"]);
+            // Not split, or not a part: nothing happens.
+            [doc sourceSplitPartFolded:scrolls[1] lengthsBefore:@[@1, @1]];
+            Check(toggleFollows == toggles + 1, [kind stringByAppendingString:@": an unsplit source stays as it is"]);
+            // Split again (Window > Split Window): the parts come back as they were before the drag.
+            doc->textWindow = window;
+            [doc splitWindow:nil];
+            [window layoutIfNeeded];
+            CGFloat top = NSHeight(scrolls[0].frame), bottom = NSHeight(scrolls[1].frame);
+            Check(doc->windowIsSplit && fabs(top / (top + bottom) - 200.0 / 691) < 0.01,
+                  [NSString stringWithFormat:@"%@: split again, the parts are as before the drag (%.1f, %.1f)", kind, top, bottom]);
+            Check(doc.sourceSplitLengthsBeforeFold == nil, [kind stringByAppendingString:@": only the next split"]);
+            [doc splitWindow:nil];
+            [doc splitWindow:nil];
+            [window layoutIfNeeded];
+            Check(fabs(NSHeight(scrolls[0].frame) - NSHeight(scrolls[1].frame)) <= 1, [kind stringByAppendingString:@": later splits are even, as before"]);
+            // Folded side by side, a split one above the other is even.
+            [split setVertical:YES]; [split adjustSubviews];
+            [doc sourceSplitPartFolded:scrolls[1] lengthsBefore:@[@100, @400]];
+            [doc splitWindow:nil];
+            [window layoutIfNeeded];
+            Check(fabs(NSHeight(scrolls[0].frame) - NSHeight(scrolls[1].frame)) <= 1, [kind stringByAppendingString:@": parts that were side by side do not size parts one above the other"]);
+            [window close];
+        }
+    }
+    if (failures) return 1;
+    printf("PASS: %d checks\n", checks);
+    return 0;
+}}
+'''
+program = program.replace('SPLITMETHOD', split_method).replace('METHOD', folded_method)
+if not args.mutation:
+    verify_embedded(program, fragments)
+
+with tempfile.TemporaryDirectory(prefix='texshop-split-part-fold-') as tmp:
+    tmp = Path(tmp)
+    (tmp / 'probe.m').write_text(program, encoding='latin1')
+    (tmp / 'TSPreviewSplitDivider.m').write_text(text['TSPreviewSplitDivider.m'], encoding='latin1')
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', *include_args(root),
+                    '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(tmp / 'TSPreviewSplitDivider.m'),
+                    str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'),
+                    '-o', str(tmp / 'probe')], check=True)
+    home = tmp / 'home'; (home / 'Library/Preferences').mkdir(parents=True)
+    result = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=300,
+                            env={**os.environ, 'CFFIXED_USER_HOME': str(home), 'TMPDIR': str(tmp) + '/'})
+    print(result.stdout, end='')
+    if result.returncode:
+        print(result.stderr[-2000:], end='')
+        failures.append('probe')
+
+if args.mutation:
+    if not failures:
+        sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+    print(f'PASS: detected mutation {args.mutation}')
+elif failures:
+    sys.exit('FAIL')

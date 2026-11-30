@@ -2144,6 +2144,11 @@ if ((atLeastHighSierra) && (self.PDFFlashFix))
     splitPlace = TSPreviewPaneCapture(self);
 }
 
+- (void)saveLocationAt:(TSPreviewPanePlace)place
+{
+    splitPlace = place;
+}
+
 - (void)restoreLocation
 {
     TSPreviewPaneRestore(self, splitPlace);

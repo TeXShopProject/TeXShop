@@ -377,6 +377,8 @@
 
 // splittingWindow
 - (void)saveLocation;
+// Keeps a place taken earlier as the one to show again, instead of the place shown now.
+- (void)saveLocationAt:(TSPreviewPanePlace)place;
 - (void)restoreLocation;
 
 // The display of this part kept for the next launch of TeXShop (#71): display format,

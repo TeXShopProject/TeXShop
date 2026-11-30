@@ -126,6 +126,16 @@ extern NSPanel *pageNumberWindow;
 
 @end
 
+@interface TSPreviewWindow ()
+// While the window unsplits because a part was dragged away: that part, and the lengths of the
+// parts before the drag, which the next split goes back to.
+@property (weak, nullable) NSView *foldedSplitPart;
+@property (strong, nullable) NSArray<NSNumber *> *splitLengthsBeforeFold;
+// What each part showed at its top when the user started dragging the divider: the part dragged
+// away shows it again when the window is split next time.
+@property TSPreviewPanePlace firstPlaceAtDragStart, secondPlaceAtDragStart;
+@end
+
 @implementation TSPreviewWindow
 
 
@@ -1411,8 +1421,17 @@ static void TSPreviewPlacePartByFrame(NSView *part)
     BOOL        splitInMiddle;
     BOOL        topToBottom;
     
-    if (self.previewSplitDivider == nil && self.pdfKitSplitView != nil)
+    if (self.previewSplitDivider == nil && self.pdfKitSplitView != nil) {
         self.previewSplitDivider = [[TSPreviewSplitDivider alloc] initWithSplitView:self.pdfKitSplitView];
+        __weak __typeof__(self) weakSelf = self;
+        self.previewSplitDivider.partFolded = ^(NSView *part, NSArray<NSNumber *> *lengthsBefore) {
+            [weakSelf splitPartFolded:part lengthsBefore:lengthsBefore];
+        };
+        self.previewSplitDivider.dragStarted = ^{
+            weakSelf.firstPlaceAtDragStart = TSPreviewPaneCapture(weakSelf.myPDFKitView);
+            weakSelf.secondPlaceAtDragStart = TSPreviewPaneCapture(weakSelf.myPDFKitView2);
+        };
+    }
     
     splitInMiddle = NO;
     topToBottom = NO;
@@ -1460,7 +1479,11 @@ static void TSPreviewPlacePartByFrame(NSView *part)
     // with its pinned link popup by its link (#52). The parts keep their sizes for the next split.
     NSRect firstFrameBefore = [firstView frame], secondFrameBefore = [secondView frame];
     BOOL keepsSecondPart = NO;
-    if (self.windowIsSplit) {
+    NSView *foldedPart = self.foldedSplitPart;
+    if (self.windowIsSplit && foldedPart != nil)
+        // A part dragged away: the other part stays.
+        keepsSecondPart = foldedPart == firstView;
+    else if (self.windowIsSplit) {
         BOOL firstSeen = TSPreviewPaneCapture(firstView).valid, secondSeen = TSPreviewPaneCapture(secondView).valid;
         keepsSecondPart = secondSeen && (self.activeView == secondView || ! firstSeen);
     }
@@ -1486,6 +1509,10 @@ static void TSPreviewPlacePartByFrame(NSView *part)
     if (self.windowIsSplit)
         {
             [secondView saveLocation];
+            // A part dragged away has no height left: it shows again what it showed before the drag.
+            TSPreviewPanePlace goneBefore = foldedPart == firstView ? self.firstPlaceAtDragStart : self.secondPlaceAtDragStart;
+            if (foldedPart != nil && goneBefore.valid)
+                [secondView saveLocationAt: goneBefore];
             secondView.locationSaved = YES;
         }
     
@@ -1590,6 +1617,11 @@ static void TSPreviewPlacePartByFrame(NSView *part)
                 // The height that can be seen: the band under the toolbar is left out.
                 temp1 = MAX(0, theFrame1.size.height - TSDocumentWindowHiddenTop(self.pdfKitSplitView));
                 temp2 = theFrame2.size.height;
+                // A part dragged away: the next split goes back to the parts before the drag.
+                if (foldedPart != nil && self.splitLengthsBeforeFold.count == 2) {
+                    temp1 = self.splitLengthsBeforeFold[0].doubleValue;
+                    temp2 = self.splitLengthsBeforeFold[1].doubleValue;
+                }
                 ((MyPDFKitView *)self.myPDFKitView2).horizontalSplitSaved = YES;
                 ((MyPDFKitView *)self.myPDFKitView2).horizontalHeight1 = temp1;
                 ((MyPDFKitView *)self.myPDFKitView2).horizontalHeight2 = temp2;
@@ -1600,6 +1632,10 @@ static void TSPreviewPlacePartByFrame(NSView *part)
                 theFrame2 = keepsSecondPart ? secondFrameBefore : [self.myPDFKitView2 frame];
                 temp1 = theFrame1.size.width;
                 temp2 = theFrame2.size.width;
+                if (foldedPart != nil && self.splitLengthsBeforeFold.count == 2) {
+                    temp1 = self.splitLengthsBeforeFold[0].doubleValue;
+                    temp2 = self.splitLengthsBeforeFold[1].doubleValue;
+                }
                 ((MyPDFKitView *)self.myPDFKitView2).verticalSplitSaved = YES;
                 ((MyPDFKitView *)self.myPDFKitView2).verticalWidth1 = temp1;
                 ((MyPDFKitView *)self.myPDFKitView2).verticalWidth2 = temp2;
@@ -1740,6 +1776,28 @@ static void TSPreviewPlacePartByFrame(NSView *part)
     self.splitViewPlacement = nil;
     self.pdfKitSplitView.translatesAutoresizingMaskIntoConstraints = YES;
     [self fitSplitViewToContent];
+}
+
+// A part of the split was dragged away and let go there: it folds into the other part, and the
+// window is no longer split, as after Split Window. The part that can be seen stays; split
+// again, the parts are as they were before the drag.
+- (void) splitPartFolded: (NSView *)part lengthsBefore: (NSArray<NSNumber *> *)lengths
+{
+    if (! self.windowIsSplit || (part != self.myPDFKitView && part != self.myPDFKitView2))
+        return;
+    // The keyboard was in one of the parts: it stays in the part that stays.
+    NSWindow *window = self.myPDFKitView.window;
+    NSResponder *responder = window.firstResponder;
+    BOOL hadKeyboard = [responder isKindOfClass: [NSView class]] &&
+        ([(NSView *)responder isDescendantOf: self.myPDFKitView] || [(NSView *)responder isDescendantOf: self.myPDFKitView2]);
+    self.foldedSplitPart = part;
+    self.splitLengthsBeforeFold = lengths;
+    [self mainSplitPdfKitWindow];
+    self.foldedSplitPart = nil;
+    self.splitLengthsBeforeFold = nil;
+    if (hadKeyboard)
+        [window makeFirstResponder: self.myPDFKitView];
+    TSSplitToggleItemsFollowSplit();
 }
 
 - (void) splitPdfKitWindow: (id)sender

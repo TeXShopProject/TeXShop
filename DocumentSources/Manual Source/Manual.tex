@@ -3405,6 +3405,10 @@ It also opens when TeXShop shows something there, as when you sync with the Prev
 typesetting alone leaves it folded. A folded side stays folded until the window is closed, also when TeXShop opens the
 window again on the next launch; a new window opens with both sides.
 
+While a side is folded away, a tab with an arrow sticks out from the middle of that edge of the window, below the
+toolbar. Click it to open the side as wide as it was and give it the keyboard, as \cmdkey-1 does, or drag it to pull
+the side out to where you let go. The tab shows in full screen too.
+
 A combined window works well in full screen: click its green button or choose \mnu{Window}\To\mnu{Enter Full Screen} (Globe-F),
 and the whole screen shows the source and the Preview. When you typeset, the console floats over the window; close it
 when you are done with it.
@@ -3497,6 +3501,12 @@ typesetting updates both parts. Drag the divider to change the sizes of the part
 splitting the window into a top and a bottom part leaves the pages where they are on the screen: the divider comes over
 the pages, and the bottom part shows what was below it. When the window is split again later, the parts come back with
 the sizes and places they had.
+
+Neither part of a split window, the source or the Preview, can be dragged lower than about 100 points, or narrower than
+about 150 points when the parts are side by side. Drag the divider on toward the edge of the window and let go, and that
+part goes away: the window is no longer split, as after \mnu{Split Window}. The part you can see stays, with its place;
+in a split source it keeps its selection. Split the window again and the parts come back as they were before you
+dragged.
 
 \subsection{Two Ways to Split with Shift}\label{Options_Splitting_Horizontally_Section}
 

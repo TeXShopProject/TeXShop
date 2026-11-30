@@ -2,6 +2,11 @@
 #import "TSPreviewSplitDivider.h"
 #import "TSPreviewScrollerKeeper.h"
 
+// No part can be dragged lower than this, or narrower than the next, beside the other; dragged
+// to less than half of it, the part shrinks away and folds into the other when let go.
+static const CGFloat TSSplitPartMinimumHeight = 100;
+static const CGFloat TSSplitPartMinimumWidth = 150;
+
 // The text at the top edge of a part, as a point on a page, and where the part was left.
 @interface TSPreviewSplitAnchor : NSObject
 @property (strong) PDFPage *page;
@@ -24,6 +29,9 @@
 @property (strong) NSMapTable<PDFView *, TSPreviewSplitAnchor *> *anchors;
 // The parts of the divider drag going on.
 @property (strong, nullable) NSArray<PDFView *> *dragParts;
+// A drag of the divider going on, and the lengths of the parts when it started.
+@property BOOL dragging;
+@property (strong, nullable) NSArray<NSNumber *> *lengthsAtDragStart;
 @end
 
 static NSClipView *TSPartClip(PDFView *view)
@@ -131,7 +139,45 @@ static void TSSplitViewSizeParts(NSSplitView *splitView, NSSize oldSize)
     }
 }
 
+// The band under the toolbar that the first of parts one above the other runs under, in a window
+// whose content runs under the toolbar.
+static CGFloat TSSplitHiddenTop(NSSplitView *splitView)
+{
+    if (splitView.isVertical || !(splitView.window.styleMask & NSWindowStyleMaskFullSizeContentView))
+        return 0;
+    return MAX(0, splitView.safeAreaInsets.top);
+}
+
+// Where the length the parts share starts along the split, and how long it is, without the divider.
+static CGFloat TSSplitStart(NSSplitView *splitView)
+{
+    return (splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds)) + TSSplitHiddenTop(splitView);
+}
+
+static CGFloat TSSplitSharedLength(NSSplitView *splitView)
+{
+    CGFloat whole = splitView.isVertical ? NSWidth(splitView.bounds) : NSHeight(splitView.bounds);
+    return MAX(0, whole - TSSplitHiddenTop(splitView) - splitView.dividerThickness);
+}
+
+// The length of a part along the split, the band under the toolbar left out.
+static CGFloat TSSplitPartLength(NSSplitView *splitView, NSView *part)
+{
+    if (part.isHidden || [splitView isSubviewCollapsed:part])
+        return 0;
+    CGFloat length = splitView.isVertical ? NSWidth(part.frame) : NSHeight(part.frame);
+    if (part == splitView.subviews.firstObject)
+        length -= TSSplitHiddenTop(splitView);
+    return MAX(0, length);
+}
+
 @implementation TSPreviewSplitDivider
+
++ (CGFloat)minimumLengthInSplitView:(NSSplitView *)splitView
+{
+    CGFloat minimum = splitView.isVertical ? TSSplitPartMinimumWidth : TSSplitPartMinimumHeight;
+    return MAX(0, MIN(minimum, floor(TSSplitSharedLength(splitView) / 3)));
+}
 
 - (instancetype)initWithSplitView:(NSSplitView *)splitView
 {
@@ -153,6 +199,7 @@ static void TSSplitViewSizeParts(NSSplitView *splitView, NSSize oldSize)
 
 - (void)dealloc
 {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [NSNotificationCenter.defaultCenter removeObserver:self];
     for (PDFView *view in self.anchors.keyEnumerator.allObjects)
         if ([self.anchors objectForKey:view].quiet)
@@ -343,6 +390,15 @@ static __weak NSSplitView *TSPressedSplitView;
     NSSplitView *splitView = self.splitView;
     if (splitView == nil)
         return;
+    if ([TSPreviewSplitDivider isDividerDrag:notification] && !self.dragging && splitView.subviews.count == 2) {
+        // A drag starts: how long the parts were, and a look at them once it is over.
+        self.dragging = YES;
+        self.lengthsAtDragStart = @[@(TSSplitPartLength(splitView, splitView.subviews.firstObject)),
+                                    @(TSSplitPartLength(splitView, splitView.subviews.lastObject))];
+        if (self.dragStarted)
+            self.dragStarted();
+        [self performSelector:@selector(dragEnded) withObject:nil afterDelay:0 inModes:@[NSDefaultRunLoopMode]];
+    }
     if (![TSPreviewSplitDivider isDividerDrag:notification]) {
         // The program moves the divider and puts the parts in place itself. A live resize of the
         // window is finished when it ends.
@@ -382,6 +438,52 @@ static __weak NSSplitView *TSPressedSplitView;
     TSSplitViewSizeParts(splitView, oldSize);
     if (keep)
         [self followParts:parts];
+}
+
+#pragma mark The minimum length and folding a part
+
+// The divider stops where a part has its minimum length. Dragged on to less than half of that,
+// the part shrinks away; the divider is then at the edge of the window, or of the toolbar's band.
+- (CGFloat)splitView:(NSSplitView *)splitView constrainSplitPosition:(CGFloat)proposedPosition ofSubviewAt:(NSInteger)dividerIndex
+{
+    if (self.partFolded == nil || splitView != self.splitView || splitView.subviews.count != 2 || dividerIndex != 0 ||
+        TSPressedSplitView != splitView || NSApp.currentEvent.type != NSEventTypeLeftMouseDragged)
+        return proposedPosition;
+    CGFloat start = TSSplitStart(splitView), shared = TSSplitSharedLength(splitView);
+    CGFloat minimum = [TSPreviewSplitDivider minimumLengthInSplitView:splitView], half = minimum / 2;
+    CGFloat first = proposedPosition - start, second = shared - first;
+    if (first < half)
+        return splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds);
+    if (second < half)
+        return start + shared;
+    if (first < minimum)
+        return start + minimum;
+    if (second < minimum)
+        return start + shared - minimum;
+    return proposedPosition;
+}
+
+// A double click on the divider does nothing, as before.
+- (BOOL)splitView:(NSSplitView *)splitView shouldCollapseSubview:(NSView *)subview forDoubleClickOnDividerAtIndex:(NSInteger)dividerIndex
+{
+    return NO;
+}
+
+// The drag is over: a part let go shrunk away folds into the other.
+- (void)dragEnded
+{
+    self.dragging = NO;
+    NSArray<NSNumber *> *before = self.lengthsAtDragStart;
+    self.lengthsAtDragStart = nil;
+    NSSplitView *splitView = self.splitView;
+    void (^folded)(NSView *, NSArray<NSNumber *> *) = self.partFolded;
+    if (folded == nil || splitView == nil || splitView.subviews.count != 2 || before == nil)
+        return;
+    for (NSView *part in splitView.subviews)
+        if (TSSplitPartLength(splitView, part) < 1) {
+            folded(part, before);
+            return;
+        }
 }
 
 - (void)finishQuietResize

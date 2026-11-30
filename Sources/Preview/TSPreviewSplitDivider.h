@@ -9,6 +9,13 @@
  *
  * When the height of such a window changes, both parts also keep the text at
  * their top edges.
+ *
+ * With partFolded set, which the Preview and the source split into two parts set,
+ * neither part can be dragged smaller than a minimum length. Dragged on toward the
+ * edge, to less than half of that, the part shrinks away; let go there, it is folded
+ * into the other part, which the owner does by unsplitting the window. Dragged back
+ * before the button is released, the part opens again. Only public API: the split
+ * view's delegate places the divider.
  */
 
 #import <Cocoa/Cocoa.h>
@@ -20,6 +27,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (instancetype)initWithSplitView:(NSSplitView *)splitView;
 - (instancetype)init NS_UNAVAILABLE;
+
+// Called when the user lets go of the divider with a part shrunk away: the part, and the lengths
+// of the two parts along the split (the band under the toolbar left out) when the drag started.
+@property (copy, nullable) void (^partFolded)(NSView *part, NSArray<NSNumber *> *lengthsBefore);
+// Called when the user starts dragging the divider, while both parts are still as they were.
+@property (copy, nullable) void (^dragStarted)(void);
+
+// The smallest length a part of the split view can be dragged to: less in a small window.
++ (CGFloat)minimumLengthInSplitView:(NSSplitView *)splitView;
 
 // Whether the resize described by a split view notification comes from the user
 // dragging a divider, and not from a window resize or from the program.
