@@ -608,3 +608,8 @@
 
 /* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
 "Rotate All Page Views" = "Rotate All Page Views";
+
+/* Tab at the edge of the single window, over the source folded away */
+"Show Source" = "Show Source";
+/* Tab at the edge of the single window, over the Preview folded away */
+"Show Preview" = "Show Preview";

@@ -612,3 +612,8 @@
 
 /* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
 "Rotate All Page Views" = "모든 페이지 보기 회전";
+
+/* Tab at the edge of the single window, over the source folded away */
+"Show Source" = "소스 보기";
+/* Tab at the edge of the single window, over the Preview folded away */
+"Show Preview" = "미리보기 보기";
