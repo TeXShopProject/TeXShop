@@ -12,6 +12,15 @@ static const CGFloat TSFullSplitEdgeHandleWidth = 5;
 // Above a drag of the divider, below the size of the window (NSLayoutPriorityWindowSizeStayPut).
 static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 495;
 
+// The tab at the edge of a side folded away: the width it stands out from the edge, the height
+// of its body, and how far its ends spread along the edge.
+static const CGFloat TSFullSplitTabWidth = 22;
+static const CGFloat TSFullSplitTabHeight = 64;
+static const CGFloat TSFullSplitTabFlare = 8;
+static const CGFloat TSFullSplitTabRadius = 11;
+// A press on the tab that moves less than this is a click; farther, it drags the side out.
+static const CGFloat TSFullSplitTabDragDistance = 3;
+
 typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     TSFullSplitFoldNone = 0,
     TSFullSplitFoldSource = 1,
@@ -27,11 +36,27 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 @property (weak) TSFullSplitDivider *divider;
 @end
 
+// The tab at the edge of the window where a side is folded away, as the tab of a Slide Over
+// app on iPad: a click opens the side as wide as it was, a drag pulls it out.
+@interface TSFullSplitRevealTab : NSButton
+@property (weak) TSFullSplitDivider *divider;
+// The folded side is the source (YES) or the Preview (NO); it is at the leading edge (YES).
+@property BOOL source;
+@property (nonatomic) BOOL leading;
+@property (strong) NSView *material;
+@property (strong) NSView *shade;
+@property (strong) NSImageView *chevron;
+@property (strong, nullable) NSTrackingArea *hoverArea;
+@property (nonatomic) BOOL hovered;
+@end
+
 @interface TSFullSplitDivider ()
 @property (weak) NSSplitView *splitView;
 @property (weak) NSView *sourceView;
 @property BOOL restoring;
 @property (strong) TSFullSplitEdgeHandle *edgeHandle;
+@property (strong, nullable) TSFullSplitRevealTab *revealTab;
+@property (strong) NSArray<NSLayoutConstraint *> *revealTabPlacement;
 @property TSFullSplitFold lastFold;
 // The minimum widths of the two sides, as constraints the divider stops at.
 @property (strong) NSArray<NSLayoutConstraint *> *minimumWidths;
@@ -46,6 +71,7 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 @property (strong, nullable) id rememberedAtDragStart;
 @property double shareAtDragStart;
 - (void)dragOutFromLeadingEdge;
+- (void)dragOutFromEdge:(BOOL)leading;
 @end
 
 @implementation TSFullSplitEdgeHandle
@@ -66,6 +92,201 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 }
 
 @end
+
+
+// The outline of the tab with its edge side at x = width: a body with rounded corners away
+// from the edge, whose top and bottom spread out into the edge in a curve.
+static CGPathRef TSFullSplitTabPath(CGFloat width, CGFloat height, BOOL leading) CF_RETURNS_RETAINED
+{
+    CGFloat w = width, f = TSFullSplitTabFlare, r = MIN(TSFullSplitTabRadius, w - f), top = height - f;
+    CGMutablePathRef path = CGPathCreateMutable();
+    CGPathMoveToPoint(path, NULL, w, 0);
+    CGPathAddQuadCurveToPoint(path, NULL, w, f, w - f, f);
+    CGPathAddLineToPoint(path, NULL, r, f);
+    CGPathAddArcToPoint(path, NULL, 0, f, 0, f + r, r);
+    CGPathAddLineToPoint(path, NULL, 0, top - r);
+    CGPathAddArcToPoint(path, NULL, 0, top, r, top, r);
+    CGPathAddLineToPoint(path, NULL, w - f, top);
+    CGPathAddQuadCurveToPoint(path, NULL, w, top, w, height);
+    CGPathCloseSubpath(path);
+    if (!leading)
+        return path;
+    // At the leading edge, the tab is the mirror image.
+    CGAffineTransform mirror = CGAffineTransformMake(-1, 0, 0, 1, w, 0);
+    CGPathRef mirrored = CGPathCreateCopyByTransformingPath(path, &mirror);
+    CGPathRelease(path);
+    return mirrored;
+}
+
+@implementation TSFullSplitRevealTab
+
+- (instancetype)initWithFrame:(NSRect)frameRect
+{
+    self = [super initWithFrame:frameRect];
+    if (self) {
+        self.bordered = NO;
+        self.title = @"";
+        self.buttonType = NSButtonTypeMomentaryChange;
+        self.translatesAutoresizingMaskIntoConstraints = NO;
+        self.wantsLayer = YES;
+        self.focusRingType = NSFocusRingTypeNone;
+        NSView *material = nil;
+        if (@available(macOS 26.0, *)) {
+            NSGlassEffectView *glass = [[NSGlassEffectView alloc] initWithFrame:self.bounds];
+            material = glass;
+        } else {
+            NSVisualEffectView *effect = [[NSVisualEffectView alloc] initWithFrame:self.bounds];
+            effect.material = NSVisualEffectMaterialHUDWindow;
+            effect.blendingMode = NSVisualEffectBlendingModeWithinWindow;
+            effect.state = NSVisualEffectStateActive;
+            material = effect;
+        }
+        material.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [self addSubview:material];
+        _material = material;
+        NSView *shade = [[NSView alloc] initWithFrame:self.bounds];
+        shade.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        shade.wantsLayer = YES;
+        [self addSubview:shade];
+        _shade = shade;
+        NSImageView *chevron = [[NSImageView alloc] initWithFrame:NSZeroRect];
+        chevron.imageScaling = NSImageScaleNone;
+        chevron.contentTintColor = NSColor.secondaryLabelColor;
+        [self addSubview:chevron];
+        _chevron = chevron;
+        self.layer.mask = [CAShapeLayer layer];
+    }
+    return self;
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+    return YES;
+}
+
+- (BOOL)mouseDownCanMoveWindow
+{
+    return NO;
+}
+
+- (void)setLeading:(BOOL)leading
+{
+    _leading = leading;
+    NSImageSymbolConfiguration *config = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightSemibold];
+    // The arrow points the way the side opens.
+    NSString *name = leading ? @"chevron.right" : @"chevron.left";
+    self.chevron.image = [[NSImage imageWithSystemSymbolName:name accessibilityDescription:nil] imageWithSymbolConfiguration:config];
+    self.needsLayout = YES;
+}
+
+- (void)updateLook
+{
+    // A little darker under the pointer.
+    BOOL dark = [self.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] == NSAppearanceNameDarkAqua;
+    CGFloat alpha = self.hovered ? (dark ? 0.34 : 0.30) : (dark ? 0.20 : 0.16);
+    CGFloat white = dark ? 0.62 : 0.42;
+    self.shade.layer.backgroundColor = [NSColor colorWithWhite:white alpha:alpha].CGColor;
+    self.chevron.contentTintColor = self.hovered ? NSColor.labelColor : NSColor.secondaryLabelColor;
+}
+
+- (void)viewDidChangeEffectiveAppearance
+{
+    [super viewDidChangeEffectiveAppearance];
+    [self updateLook];
+}
+
+- (void)layout
+{
+    [super layout];
+    NSRect bounds = self.bounds;
+    CAShapeLayer *mask = (CAShapeLayer *)self.layer.mask;
+    mask.frame = bounds;
+    CGPathRef path = TSFullSplitTabPath(NSWidth(bounds), NSHeight(bounds), self.leading);
+    mask.path = path;
+    CGPathRelease(path);
+    NSSize size = self.chevron.image.size;
+    // In the middle of the body, a little away from the edge.
+    CGFloat body = NSWidth(bounds) - TSFullSplitTabFlare / 2;
+    CGFloat x = self.leading ? NSWidth(bounds) - body + (body - size.width) / 2 : (body - size.width) / 2;
+    self.chevron.frame = NSMakeRect(round(x), round(NSMidY(bounds) - size.height / 2), size.width, size.height);
+    [self updateLook];
+}
+
+- (void)updateTrackingAreas
+{
+    [super updateTrackingAreas];
+    if (self.hoverArea != nil)
+        [self removeTrackingArea:self.hoverArea];
+    self.hoverArea = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+        options:NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect owner:self userInfo:nil];
+    [self addTrackingArea:self.hoverArea];
+    NSPoint pointer = [self convertPoint:self.window.mouseLocationOutsideOfEventStream fromView:nil];
+    self.hovered = self.window != nil && NSPointInRect(pointer, self.bounds);
+}
+
+- (void)setHovered:(BOOL)hovered
+{
+    if (_hovered == hovered)
+        return;
+    _hovered = hovered;
+    [self updateLook];
+}
+
+- (void)mouseEntered:(NSEvent *)event
+{
+    self.hovered = YES;
+}
+
+- (void)mouseExited:(NSEvent *)event
+{
+    self.hovered = NO;
+}
+
+- (void)resetCursorRects
+{
+    [self addCursorRect:self.bounds cursor:NSCursor.arrowCursor];
+}
+
+// Only the outline of the tab takes the mouse.
+- (NSView *)hitTest:(NSPoint)point
+{
+    NSView *hit = [super hitTest:point];
+    if (hit == nil)
+        return nil;
+    NSPoint local = [self convertPoint:point fromView:self.superview];
+    CGPathRef path = TSFullSplitTabPath(NSWidth(self.bounds), NSHeight(self.bounds), self.leading);
+    BOOL inside = CGPathContainsPoint(path, NULL, local, false);
+    CGPathRelease(path);
+    return inside ? self : nil;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    NSWindow *window = self.window;
+    NSPoint start = event.locationInWindow;
+    while (YES) {
+        NSEvent *next = [window nextEventMatchingMask:NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp];
+        if (next == nil)
+            return;
+        if (next.type == NSEventTypeLeftMouseUp) {
+            [self performClick:nil];
+            return;
+        }
+        NSPoint at = next.locationInWindow;
+        if (hypot(at.x - start.x, at.y - start.y) >= TSFullSplitTabDragDistance) {
+            [self.divider dragOutFromEdge:self.leading];
+            return;
+        }
+    }
+}
+
+@end
+
+static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint)
+{
+    constraint.priority = NSLayoutPriorityDefaultLow;
+    return constraint;
+}
 
 @implementation TSFullSplitDivider
 
@@ -117,6 +338,8 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     if (_pressMonitor != nil)
         [NSEvent removeMonitor:_pressMonitor];
     [_edgeHandle removeFromSuperview];
+    [NSLayoutConstraint deactivateConstraints:_revealTabPlacement ?: @[]];
+    [_revealTab removeFromSuperview];
 }
 
 + (CGFloat)usableFraction:(double)fraction
@@ -324,28 +547,39 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 // Drags the divider out of the leading edge, with the mouse button down on the edge handle.
 - (void)dragOutFromLeadingEdge
 {
+    [self dragOutFromEdge:YES];
+}
+
+// Drags the divider out of the leading (YES) or the trailing edge, with the mouse button down
+// on the edge handle or on the tab of the folded side.
+- (void)dragOutFromEdge:(BOOL)leading
+{
     NSSplitView *splitView = self.splitView;
     NSWindow *window = splitView.window;
-    if (window == nil)
+    if (window == nil || splitView.subviews.count != 2)
         return;
+    NSView *side = leading ? splitView.subviews.firstObject : splitView.subviews.lastObject;
+    // What the side was before it folded away, should the drag open it.
+    double before = self.openSourceFraction;
     while (YES) {
         NSEvent *event = [window nextEventMatchingMask:NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp];
         if (event == nil)
             break;
         CGFloat x = [splitView convertPoint:event.locationInWindow fromView:nil].x - splitView.dividerThickness / 2;
+        // How wide the side would be.
+        CGFloat width = leading ? x : [self sharedWidth] - x;
         // Less than half the minimum width from the edge, the side stays folded; beyond, it opens,
         // at least at its minimum width.
         CGFloat minimum = [self minimumWidth];
-        NSView *leading = splitView.subviews.firstObject;
         self.restoring = YES;
-        if (x < minimum / 2) {
-            if (!leading.isHidden) {
-                leading.hidden = YES;
+        if (width < minimum / 2) {
+            if (!side.isHidden) {
+                side.hidden = YES;
                 [splitView adjustSubviews];
             }
         } else {
-            if (leading.isHidden) {
-                leading.hidden = NO;
+            if (side.isHidden) {
+                side.hidden = NO;
                 [splitView adjustSubviews];
             }
             // The constraints keep it at least at its minimum width.
@@ -357,11 +591,13 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
             break;
     }
     // As with a drag of the divider itself, the source's share is remembered once both sides are
-    // open; nothing is remembered when the side stays folded.
+    // open; nothing is remembered when the side stays folded, which opens again as before.
     double share = [self sourceShare];
     if (share > 0)
         [NSUserDefaults.standardUserDefaults setDouble:MIN(MAX(share, TSFullSplitMinimumFraction), 1 - TSFullSplitMinimumFraction)
                                                 forKey:FullSplitSourceFractionKey];
+    else
+        self.openSourceFraction = before;
 }
 
 #pragma mark Folding
@@ -393,10 +629,74 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
     [splitView.window invalidateCursorRectsForView:handle];
 }
 
+// The tab at the edge where a side is folded away: in the middle of the height that can be
+// seen of the other side, below the toolbar and the annotation toolbar.
+- (void)placeRevealTab
+{
+    NSSplitView *splitView = self.splitView;
+    NSView *superview = splitView.superview;
+    TSFullSplitFold fold = [self fold];
+    NSView *folded = fold == TSFullSplitFoldSource ? [self sourceSide] : fold == TSFullSplitFoldPreview ? [self previewSide] : nil;
+    NSView *shown = fold == TSFullSplitFoldSource ? [self previewSide] : [self sourceSide];
+    if (folded == nil || shown == nil || superview == nil) {
+        if (self.revealTabPlacement != nil)
+            [NSLayoutConstraint deactivateConstraints:self.revealTabPlacement];
+        self.revealTabPlacement = nil;
+        [self.revealTab removeFromSuperview];
+        return;
+    }
+    BOOL source = fold == TSFullSplitFoldSource;
+    BOOL leading = folded == splitView.subviews.firstObject;
+    TSFullSplitRevealTab *tab = self.revealTab;
+    if (tab == nil) {
+        tab = [[TSFullSplitRevealTab alloc] initWithFrame:NSMakeRect(0, 0, TSFullSplitTabWidth, TSFullSplitTabHeight + 2 * TSFullSplitTabFlare)];
+        tab.divider = self;
+        tab.target = self;
+        tab.action = @selector(revealTabClicked:);
+        self.revealTab = tab;
+    }
+    BOOL moved = tab.superview != superview || tab.source != source || tab.leading != leading || self.revealTabPlacement == nil;
+    tab.source = source;
+    tab.leading = leading;
+    NSString *name = source ? NSLocalizedString(@"Show Source", @"Tab at the edge of the single window, over the source folded away")
+                            : NSLocalizedString(@"Show Preview", @"Tab at the edge of the single window, over the Preview folded away");
+    tab.toolTip = name;
+    tab.accessibilityLabel = name;
+    if (!moved)
+        return;
+    if (self.revealTabPlacement != nil)
+        [NSLayoutConstraint deactivateConstraints:self.revealTabPlacement];
+    if (tab.superview != superview)
+        [superview addSubview:tab positioned:NSWindowAbove relativeTo:nil];
+    NSLayoutConstraint *edge = leading ? [tab.leadingAnchor constraintEqualToAnchor:splitView.leadingAnchor]
+                                       : [tab.trailingAnchor constraintEqualToAnchor:splitView.trailingAnchor];
+    self.revealTabPlacement = @[
+        edge,
+        [tab.widthAnchor constraintEqualToConstant:TSFullSplitTabWidth],
+        [tab.heightAnchor constraintEqualToConstant:TSFullSplitTabHeight + 2 * TSFullSplitTabFlare],
+        // Over the dimple of the divider, in the middle of its height, as long as the tab stays
+        // below the toolbar and the annotation toolbar; otherwise just below them.
+        TSFullSplitLowPriority([tab.centerYAnchor constraintEqualToAnchor:splitView.centerYAnchor]),
+        [tab.topAnchor constraintGreaterThanOrEqualToAnchor:shown.safeAreaLayoutGuide.topAnchor],
+        [tab.bottomAnchor constraintLessThanOrEqualToAnchor:shown.safeAreaLayoutGuide.bottomAnchor],
+    ];
+    [NSLayoutConstraint activateConstraints:self.revealTabPlacement];
+}
+
+- (void)revealTabClicked:(TSFullSplitRevealTab *)tab
+{
+    // As Command-1 does: the side opens as wide as it was, and takes the keyboard.
+    BOOL source = tab.source;
+    [self reveal:source];
+    if (self.focusSide)
+        self.focusSide(source);
+}
+
 // A side folded away or opened again: the keyboard leaves a folded side.
 - (void)followFold
 {
     [self placeEdgeHandle];
+    [self placeRevealTab];
     TSFullSplitFold fold = [self fold];
     if (fold == self.lastFold)
         return;

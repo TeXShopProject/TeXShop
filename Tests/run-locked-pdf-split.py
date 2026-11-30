@@ -189,6 +189,9 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void) fitSplitViewToContent;
 @property (strong) TSPreviewSplitDivider *previewSplitDivider;
 - (void)mainSplitPdfKitWindow;
+@property (weak) NSView *foldedSplitPart;
+@property (strong) NSArray<NSNumber *> *splitLengthsBeforeFold;
+- (void)splitPartFolded:(NSView *)part lengthsBefore:(NSArray<NSNumber *> *)lengths;
 - (void)splitPdfKitWindow:(id)sender;
 - (void)switchSplitParts;
 @end

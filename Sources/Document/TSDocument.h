@@ -39,7 +39,7 @@
 @class TSFileChangeMonitor;
 @class TSExperimentConsoleController;
 @class TSConsoleOutputReturn;
-@class TSFullSplitDivider;
+@class TSFullSplitDivider, TSPreviewSplitDivider;
 @class TSSourceStatusBar;
 @class TSTextStatisticsPopover;
 @class TSSyntaxColorScheme;
@@ -618,6 +618,7 @@ enum RootCommand
 
 // Remembers where the user leaves the divider of the window that shows the source and the Preview.
 @property (strong) TSFullSplitDivider *fullSplitDivider;
+@property (strong) TSPreviewSplitDivider *sourceSplitDivider; // the minimum length of the two parts of the source, and folding one away
 
 // The status bar under the source; it moves with the source between the windows.
 @property (strong) TSSourceStatusBar *sourceStatusBar;
