@@ -93,6 +93,7 @@
 #import "TSFullSplitDivider.h"
 #import "TSAdvancedFindPanelController.h"
 #import "TSWindowTheme.h"
+#import "TSRootFileResolver.h"
 
 
 #define COLORTIME  0.02
@@ -12081,10 +12082,11 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 */
 
 // Window › Use One Window: whether the source and the Preview of this document can go into one
-// window, as doMove: requires, and not for a document shown in tabs.
+// window, as doMove: requires. A chapter that names its root in its first 20 lines, as typesetting
+// reads it, stays in separate windows; the root file itself can use one window.
 - (BOOL) canUseOneWindow
 {
-    if (useFullSplitWindow || self.rootDocument || ! fileIsTex || _externalEditor || self.useTabs || self.useTabsWithFiles)
+    if (useFullSplitWindow || self.rootDocument || ! fileIsTex || _externalEditor)
         return NO;
     NSString *theFileName = [[self fileURL] path];
     if (theFileName == nil)
@@ -12092,15 +12094,11 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     NSString *thePDFName = [[theFileName stringByDeletingPathExtension] stringByAppendingPathExtension:@"pdf"];
     if (! [[NSFileManager defaultManager] fileExistsAtPath: thePDFName])
         return NO;
-    NSString *theText = [textView1 string];
-    return [theText rangeOfString:@"%!TEX root ="].location == NSNotFound &&
-        [theText rangeOfString:@"% !TEX root ="].location == NSNotFound;
+    return [TSRootFileResolver specifierInSource:[textView1 string] allowingSourceDoc:NO] == nil;
 }
 
 - (void) doMove: (id)sender;
 {
-    NSString        *theText;
-    NSRange         theRange;
     NSString        *theFileName, *thePDFName;
     BOOL            interchange;
     
@@ -12123,11 +12121,8 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
             if (! [[NSFileManager defaultManager] fileExistsAtPath: thePDFName])
                 return;
 
-            theText = [textView1 string];
-            theRange = [theText rangeOfString:@"%!TEX root ="];
-            if (theRange.location == NSNotFound)
-                theRange = [theText rangeOfString:@"% !TEX root ="];
-            if (theRange.location != NSNotFound)
+            // A chapter that names its root stays in separate windows, as Use One Window says.
+            if ([TSRootFileResolver specifierInSource:[textView1 string] allowingSourceDoc:NO] != nil)
                 return;
         
             if ([myDrawer state] == NSDrawerOpenState)
