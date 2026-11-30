@@ -65,8 +65,13 @@ def guard(name):
     return span
 guards = {'PREVIEWGUARD': guard('TSPreviewWindow.m'), 'COMBINEDGUARD': guard('TSFullSplitWindow.m')}
 moved = method(view_source, '- (void) mouseMoved: (NSEvent *) theEvent')
+# What mouseMoved: calls to find the link under the pointer and start the wait for its popup.
+link = method(view_source, '- (PDFAnnotation *) linkAnnotationForEvent: (NSEvent *) theEvent')
+wait = method(view_source, '- (void) waitForLinkPreviewWithEvent: (NSEvent *) theEvent link: (PDFAnnotation *) link')
 rects = method(view_source, '- (void)resetCursorRects')
 fragments.append(('complete method: mouseMoved:', view_source, moved))
+fragments.append(('complete method: linkAnnotationForEvent:', view_source, link))
+fragments.append(('complete method: waitForLinkPreviewWithEvent:link:', view_source, wait))
 fragments.append(('complete method: resetCursorRects', view_source, rects))
 
 if args.mutation:
@@ -115,6 +120,7 @@ static void Check(BOOL ok, NSString *name) { checks++; if (!ok) { printf("FAIL: 
     PopupStandIn *pinnedLinkPreview;
     BOOL showsLinkPreviewCursor;
     BOOL pointerIsUnderToolbar;
+    __weak PDFAnnotation *hoveredLink;
     NSRect selectedRect;
 }
 @property NSInteger handlingLink, timerNumber;
@@ -367,7 +373,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 '''
 for key, text in guards.items():
     program = program.replace(key, text)
-program = program.replace('MOVED', moved).replace('RECTS', rects)
+program = program.replace('MOVED', link + '\n' + wait + '\n' + moved).replace('RECTS', rects)
 if not args.mutation:
     verify_embedded(program, fragments)
 
