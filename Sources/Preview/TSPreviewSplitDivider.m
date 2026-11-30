@@ -189,7 +189,10 @@ static __weak NSSplitView *TSPressedSplitView;
     NSView *hit = nil;
     // Where the content runs under the title bar and the toolbar, a press there goes to them, not to the
     // content: only the part of the window that its content lays itself out in counts.
-    if (content != nil && NSPointInRect(point, window.contentLayoutRect)) {
+    // The edges count as inside: a press on the top line of that part lands on the content.
+    NSRect layout = window.contentLayoutRect;
+    BOOL inLayout = point.x >= NSMinX(layout) && point.x <= NSMaxX(layout) && point.y >= NSMinY(layout) && point.y <= NSMaxY(layout);
+    if (content != nil && inLayout) {
         NSPoint inContent = [content convertPoint:point fromView:nil];
         hit = [content hitTest:content.superview ? [content convertPoint:inContent toView:content.superview] : inContent];
     }

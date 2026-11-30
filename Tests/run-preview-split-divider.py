@@ -34,7 +34,9 @@ MUTATIONS = {
         '    TSPressedSplitView = [hit isKindOfClass:[NSSplitView class]] ? (NSSplitView *)hit : nil;\n',
         '    while (hit != nil && ![hit isKindOfClass:[NSSplitView class]])\n        hit = hit.superview;\n    TSPressedSplitView = (NSSplitView *)hit;\n'),
     'title-bar-counts': ('TSPreviewSplitDivider.m',
-        '    if (content != nil && NSPointInRect(point, window.contentLayoutRect)) {\n', '    if (content != nil) {\n'),
+        '    if (content != nil && inLayout) {\n', '    if (content != nil) {\n'),
+    'top-line-left-out': ('TSPreviewSplitDivider.m',
+        'point.y >= NSMinY(layout) && point.y <= NSMaxY(layout);', 'point.y >= NSMinY(layout) && point.y < NSMaxY(layout);'),
     'any-press-counts': ('TSPreviewSplitDivider.m',
         '    return TSPressedSplitView == splitView;\n', '    return YES;\n'),
     'no-drag-needed': ('TSPreviewSplitDivider.m',
@@ -336,6 +338,8 @@ int main(void) { @autoreleasepool {
                   @"a press on a divider under the title bar's height drags it");
             [TSPreviewSplitDivider notePressAt:NSMakePoint([sides convertPoint:NSMakePoint(seam, 0) toView:nil].x, NSMaxY(layout) + 5) inWindow:full];
             Check(![TSPreviewSplitDivider isDividerDrag:sidesNote], @"a press on the title bar over the divider does not drag it");
+            [TSPreviewSplitDivider notePressAt:NSMakePoint([sides convertPoint:NSMakePoint(seam, 0) toView:nil].x, NSMaxY(layout)) inWindow:full];
+            Check([TSPreviewSplitDivider isDividerDrag:sidesNote], @"a press on the top line of the content over the divider drags it");
             CurrentEvent = MouseEvent(p.window, NSEventTypeLeftMouseDragged, NSMakePoint(20, 20));
         }
         // A split view inside the part of another one: a press on the outer divider at the height of the
