@@ -27,9 +27,6 @@ MUTATIONS = {
     # A popup moved to the other side for lack of room keeps the gap of its first side.
     'tooltip-gap-alternative': ('            CGFloat alternative = positiveY ? cursor.y - height - negativeGap : cursor.y + positiveGap;',
                                 '            CGFloat alternative = positiveY ? cursor.y - height - positiveGap : cursor.y + negativeGap;'),
-    # The room follows the cursor alone, so the open hand of the scroll tool gets less than the tool tip takes.
-    'tooltip-room-follows-cursor': ('    CGFloat belowHotSpot = MAX(TSLinkPreviewCursorDepth(cursor), TSLinkPreviewCursorDepth(NSCursor.pointingHandCursor));\n',
-                                    '    CGFloat belowHotSpot = TSLinkPreviewCursorDepth(cursor);\n'),
     'kept-side-shrinks': ('    if (!keepSide) scale = MIN(scale, available.size.height / height);\n',
                           '    scale = MIN(scale, available.size.height / height);\n'),
 }

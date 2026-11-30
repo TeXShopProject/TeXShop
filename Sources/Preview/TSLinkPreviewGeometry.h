@@ -190,18 +190,12 @@ static inline NSImage *TSLinkPreviewStripImage(NSArray<PDFPage *> *pages, const 
 }
 
 // The room a tool tip takes below the pointer, in points on screen. AppKit puts a tool tip,
-// such as PDFKit's tool tip over a link, below the pointer, at the same distance whatever the
-// cursor is: about where the image of the pointing hand ends. Its height is a line of the tool
-// tip font with a little margin around it. A taller cursor, such as the arrow, gets more room,
-// so that the popup does not start under the cursor either (#17).
-static inline CGFloat TSLinkPreviewCursorDepth(NSCursor *cursor)
-{
-    return cursor ? MAX(0, cursor.image.size.height - cursor.hotSpot.y) : 0;
-}
-
+// such as PDFKit's tool tip over a link, right below the image of the cursor; its height is a
+// line of the tool tip font with a little margin around it (#17).
 static inline CGFloat TSLinkPreviewToolTipClearance(NSCursor *cursor)
 {
-    CGFloat belowHotSpot = MAX(TSLinkPreviewCursorDepth(cursor), TSLinkPreviewCursorDepth(NSCursor.pointingHandCursor));
+    if (!cursor) cursor = NSCursor.arrowCursor;
+    CGFloat belowHotSpot = MAX(0, cursor.image.size.height - cursor.hotSpot.y);
     NSFont *font = [NSFont toolTipsFontOfSize:0];
     CGFloat line = ceil(font.ascender - font.descender + font.leading);
     return ceil(belowHotSpot + line + 2 * TSLinkPreviewToolTipMargin);

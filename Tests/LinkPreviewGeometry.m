@@ -333,13 +333,6 @@ static void testToolTipGap(void) {
                     "a popup moved below for lack of room above leaves the tool tip's room");
         }
     }
-    // The tool tip comes at the same place whatever the cursor: the open hand of the scroll tool,
-    // shorter below its hot spot than the pointing hand, gets as much room as the pointing hand.
-    CGFloat hand=TSLinkPreviewToolTipClearance(NSCursor.pointingHandCursor);
-    require(hand>=30 && hand<=80,"the pointing hand leaves room for a line of the tool tip");
-    require(TSLinkPreviewToolTipClearance(NSCursor.openHandCursor)>=hand && TSLinkPreviewToolTipClearance(NSCursor.IBeamCursor)>=hand &&
-            TSLinkPreviewToolTipClearance(nil)>=hand,"a shorter cursor leaves as much room as the pointing hand");
-    require(TSLinkPreviewToolTipClearance(NSCursor.arrowCursor)>=hand,"the arrow leaves at least as much room");
     NSRect source, output;
     require(TSLinkPreviewRectsBelowGap(page,NSMakePoint(100,700),NSZeroRect,visible,NSMakePoint(500,500),NO,NO,YES,NO,NAN,&source,&output) &&
             near(NSMinY(output),510),"an unknown gap falls back to the usual 10 points");
