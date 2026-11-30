@@ -19,13 +19,27 @@ static CGImageRef TSFilled(size_t width, size_t height, CGFloat red, CGFloat gre
     return image;
 }
 
+static CGImageRef TSQuadrants(size_t width, size_t height)
+{
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, space, (CGBitmapInfo)kCGImageAlphaNoneSkipLast);
+    CGFloat colors[4][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 1, 0}};
+    CGRect rects[4] = {CGRectMake(0, height / 2, width / 2, height / 2), CGRectMake(width / 2, height / 2, width / 2, height / 2),
+        CGRectMake(0, 0, width / 2, height / 2), CGRectMake(width / 2, 0, width / 2, height / 2)};
+    for (int i = 0; i < 4; i++) { CGContextSetRGBFillColor(context, colors[i][0], colors[i][1], colors[i][2], 1); CGContextFillRect(context, rects[i]); }
+    CGImageRef image = CGBitmapContextCreateImage(context);
+    CGContextRelease(context); CGColorSpaceRelease(space);
+    return image;
+}
+
 static NSURL *TSWrite(NSString *directory, NSString *name, CFStringRef type, NSArray *frames)
 {
     NSURL *url = [NSURL fileURLWithPath:[directory stringByAppendingPathComponent:name]];
     CGImageDestinationRef destination = CGImageDestinationCreateWithURL((__bridge CFURLRef)url, type, frames.count, NULL);
     for (NSArray *frame in frames) {
-        CGImageRef image = TSFilled([frame[0] unsignedLongValue], [frame[1] unsignedLongValue], [frame[3] doubleValue], [frame[4] doubleValue], [frame[5] doubleValue]);
-        NSMutableDictionary *properties = [@{(__bridge NSString *)kCGImagePropertyDPIWidth: frame[2], (__bridge NSString *)kCGImagePropertyDPIHeight: frame[2]} mutableCopy];
+        CGImageRef image = [frame[3] doubleValue] < 0 ? TSQuadrants([frame[0] unsignedLongValue], [frame[1] unsignedLongValue])
+            : TSFilled([frame[0] unsignedLongValue], [frame[1] unsignedLongValue], [frame[3] doubleValue], [frame[4] doubleValue], [frame[5] doubleValue]);
+        NSMutableDictionary *properties = [@{(__bridge NSString *)kCGImagePropertyDPIWidth: frame[2], (__bridge NSString *)kCGImagePropertyDPIHeight: frame.count > 7 ? frame[7] : frame[2]} mutableCopy];
         if (frame.count > 6) properties[(__bridge NSString *)kCGImagePropertyOrientation] = frame[6];
         if (CFStringCompare(type, CFSTR("public.png"), 0) == kCFCompareEqualTo)
             properties[(__bridge NSString *)kCGImagePropertyPNGDictionary] = @{(__bridge NSString *)kCGImagePropertyAPNGDelayTime: @0.1};
@@ -46,6 +60,20 @@ static void TSCenterColor(CGPDFPageRef page, CGFloat rgb[3])
     CGContextScaleCTM(context, 3 / box.size.width, 3 / box.size.height);
     CGContextDrawPDFPage(context, page);
     for (int i = 0; i < 3; i++) rgb[i] = pixels[4 * 4 + i] / 255.0;
+    CGContextRelease(context); CGColorSpaceRelease(space);
+}
+
+// The color at (x, y), from 0 to 1 from the bottom left, of a page of the PDF.
+static void TSColorAt(CGPDFPageRef page, CGFloat x, CGFloat y, CGFloat rgb[3])
+{
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    unsigned char pixels[4 * 100 * 100] = {0};
+    CGContextRef context = CGBitmapContextCreate(pixels, 100, 100, 8, 400, space, (CGBitmapInfo)kCGImageAlphaNoneSkipLast);
+    CGRect box = CGPDFPageGetBoxRect(page, kCGPDFMediaBox);
+    CGContextScaleCTM(context, 100 / box.size.width, 100 / box.size.height);
+    CGContextDrawPDFPage(context, page);
+    size_t column = (size_t)(x * 99), row = 99 - (size_t)(y * 99);
+    for (int i = 0; i < 3; i++) rgb[i] = pixels[4 * (row * 100 + column) + i] / 255.0;
     CGContextRelease(context); CGColorSpaceRelease(space);
 }
 
@@ -109,6 +137,30 @@ int main(int argc __unused, const char **argv)
         CGRect turnedBox = turnedPDF ? CGPDFPageGetBoxRect(CGPDFDocumentGetPage(turnedPDF, 1), kCGPDFMediaBox) : CGRectZero;
         CHECK(fabs(turnedBox.size.width - 120) < 0.01 && fabs(turnedBox.size.height - 80) < 0.01, "A page follows the orientation of its image");
         if (turnedPDF) CGPDFDocumentRelease(turnedPDF);
+        // Orientation 6 turns the stored image a quarter clockwise: its bottom left (blue) comes to the top left.
+        NSURL *quadrants = TSWrite(directory, @"quadrants-6.tiff", CFSTR("public.tiff"), @[@[@80, @120, @72, @-1, @0, @0, @6], @[@80, @120, @72, @-1, @0, @0, @6]]);
+        NSData *quadrantData = TSImagePagesPDFData(quadrants, NO);
+        CGPDFDocumentRef quadrantPDF = quadrantData ? CGPDFDocumentCreateWithProvider(CGDataProviderCreateWithCFData((__bridge CFDataRef)quadrantData)) : NULL;
+        if (quadrantPDF) {
+            CGFloat topLeft[3], bottomRight[3];
+            TSColorAt(CGPDFDocumentGetPage(quadrantPDF, 1), 0.1, 0.9, topLeft);
+            TSColorAt(CGPDFDocumentGetPage(quadrantPDF, 1), 0.9, 0.1, bottomRight);
+            CHECK(topLeft[2] > 0.9 && topLeft[0] < 0.1 && bottomRight[1] > 0.9 && bottomRight[2] < 0.1, "The image of a page is turned as its orientation says");
+            CGPDFDocumentRelease(quadrantPDF);
+        } else CHECK(NO, "The image of a page is turned as its orientation says");
+        // A resolution that differs across (144) and down (72): 80x120 pixels are 40x120 points, turned 120x40.
+        for (NSNumber *orientation in @[@1, @6]) {
+            NSURL *uneven = TSWrite(directory, [NSString stringWithFormat:@"uneven-%@.tiff", orientation], CFSTR("public.tiff"),
+                @[@[@80, @120, @144, @1, @0, @0, orientation, @72], @[@80, @120, @144, @1, @0, @0, orientation, @72]]);
+            for (NSNumber *same in @[@NO, @YES]) {
+                NSData *pdfData = TSImagePagesPDFData(uneven, same.boolValue);
+                CGPDFDocumentRef unevenPDF = pdfData ? CGPDFDocumentCreateWithProvider(CGDataProviderCreateWithCFData((__bridge CFDataRef)pdfData)) : NULL;
+                CGRect box = unevenPDF ? CGPDFPageGetBoxRect(CGPDFDocumentGetPage(unevenPDF, 1), kCGPDFMediaBox) : CGRectZero;
+                CGSize expected = orientation.integerValue == 6 ? CGSizeMake(120, 40) : CGSizeMake(40, 120);
+                CHECK(fabs(box.size.width - expected.width) < 0.01 && fabs(box.size.height - expected.height) < 0.01, "A resolution that differs across and down keeps the shape of the image");
+                if (unevenPDF) CGPDFDocumentRelease(unevenPDF);
+            }
+        }
         printf("image pages: %d failures\n", failures);
     }
     return failures ? 1 : 0;

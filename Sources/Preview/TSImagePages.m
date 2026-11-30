@@ -32,11 +32,12 @@ NSData *TSImagePagesPDFData(NSURL *url, BOOL sameSize)
             (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize: @(MAX(width, height))};
         CGImageRef image = CGImageSourceCreateThumbnailAtIndex(source, i, (__bridge CFDictionaryRef)options);
         if (image == NULL) continue;
+        // The size comes from the stored pixels at their resolution, each way (the turned image may already be
+        // scaled for a resolution that differs across and down); orientations 5 to 8 swap the sides.
         NSInteger orientation = [properties[(__bridge NSString *)kCGImagePropertyOrientation] integerValue];
-        BOOL turned = orientation >= 5 && orientation <= 8;
-        CGFloat across = TSImagePagesResolution(properties, turned ? kCGImagePropertyDPIHeight : kCGImagePropertyDPIWidth);
-        CGFloat down = TSImagePagesResolution(properties, turned ? kCGImagePropertyDPIWidth : kCGImagePropertyDPIHeight);
-        CGSize size = CGSizeMake(CGImageGetWidth(image) * 72.0 / across, CGImageGetHeight(image) * 72.0 / down);
+        CGSize stored = CGSizeMake(width * 72.0 / TSImagePagesResolution(properties, kCGImagePropertyDPIWidth),
+            height * 72.0 / TSImagePagesResolution(properties, kCGImagePropertyDPIHeight));
+        CGSize size = (orientation >= 5 && orientation <= 8) ? CGSizeMake(stored.height, stored.width) : stored;
         pages[found++] = (TSImagePage){image, size};
         largest = CGSizeMake(MAX(largest.width, size.width), MAX(largest.height, size.height));
     }

@@ -41,9 +41,10 @@ with tempfile.TemporaryDirectory(prefix='texshop-image-pages-') as directory:
         text = helper.read_text()
         for name, old, new, failure in [
             ('last-page-dropped', 'i < count; i++', 'i + 1 < count; i++', 'One PDF page for each page of the TIFF'),
-            ('ignore-resolution', 'CGImageGetWidth(image) * 72.0 / across', 'CGImageGetWidth(image) + 0 * across', 'A page has the size of its image at its resolution'),
+            ('ignore-resolution', 'CGSizeMake(width * 72.0 / TSImagePagesResolution(properties, kCGImagePropertyDPIWidth),', 'CGSizeMake(width + 0 * TSImagePagesResolution(properties, kCGImagePropertyDPIWidth),', 'A page has the size of its image at its resolution'),
+            ('turned-pixels', 'CGSize size = (orientation >= 5 && orientation <= 8) ? CGSizeMake(stored.height, stored.width) : stored;', 'CGSize size = CGSizeMake(CGImageGetWidth(image) * 72.0 / 144.0 + 0 * stored.width, CGImageGetHeight(image) + 0 * orientation);', 'A resolution that differs across and down keeps the shape of the image'),
             ('same-size-ignored', 'sameSize ? largest.width : size.width', 'size.width', 'Shown, every page has the size of the largest'),
-            ('orientation-ignored', 'kCGImageSourceCreateThumbnailWithTransform: @YES', 'kCGImageSourceCreateThumbnailWithTransform: @NO', 'A page follows the orientation of its image'),
+            ('orientation-ignored', 'kCGImageSourceCreateThumbnailWithTransform: @YES', 'kCGImageSourceCreateThumbnailWithTransform: @NO', 'The image of a page is turned as its orientation says'),
             ('animated-png', '![type isEqual:@"public.tiff"]', '!type', 'An animated PNG stays a picture'),
         ]:
             assert text.count(old) == 1, name
