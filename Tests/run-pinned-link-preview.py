@@ -12,7 +12,8 @@ parser.add_argument('--mutation', choices=['move-dismisses', 'stale-timer', 'oth
                                            'unpinned-interactive', 'pinned-transparent', 'scroll-chains', 'scroll-moves-frame', 'option-not-forwarded', 'kill-leaves-view', 'cursor-overridden', 'resize-scales',
                                            'click-kills-pin', 'cleanup-in-click-kills-pin', 'cursor-not-restored', 'hand-selects', 'no-selection', 'move-confined', 'copy-ignores-popup', 'click-keeps-selection', 'toggle-keeps-popup', 'link-popups-per-view', 'reads-settings-again',
                                            'tool-change-kills-pin', 'flag-not-restored', 'click-keeps-focus',
-                                           'no-page-label', 'label-in-page-points', 'label-from-index', 'label-ignores-setting', 'popup-over-tooltip',
+                                           'no-page-label', 'label-in-page-points', 'tooltip-kept', 'tooltip-always-hidden',
+                                           'tooltip-trusts-data', 'label-from-index', 'label-ignores-setting',
                                            'magnifier-kills-pin', 'switch-kills-pin', 'keep-marquee', 'contains-unpinned', 'contains-hidden-part',
                                            'detach-keeps-state', 'attach-keeps-old-tool', 'attach-replaces-pin', 'not-kept-in-view',
                                            'window-magnifier-bypass', 'window-resign-kills-pin', 'window-split-kills-pin', 'window-unsplit-moves-pin',
@@ -22,7 +23,7 @@ parser.add_argument('--mutation', choices=['move-dismisses', 'stale-timer', 'oth
                                            'popup-under-toolbar',
                                            'popup-side-fitted', 'popup-side-always-kept', 'no-next-page', 'selection-first-page',
                                            'control-ignored-when-off', 'control-ignored-when-on', 'command-still-shows', 'control-popup-stays',
-                                           'timer-ignores-release',
+                                           'timer-ignores-release', 'tooltip-ignores-control', 'tooltip-back-under-popup',
                                            'pinned-blocks-hover', 'pin-keeps-old', 'over-pin-keeps-hover', 'pin-times-out',
                                            'escape-falls-to-other-part', 'escape-closes-hover',
                                            'link-closes-pin', 'outline-closes-pin', 'back-closes-pin', 'forward-closes-pin', 'page-number-closes-pin',
@@ -52,7 +53,7 @@ methods = '\n'.join(method(signature) for signature in (
     '- (NSCursor *) cursorForToolWithEvent:', '- (void) showToolCursorOutsideLinkPreviewWithEvent:', '- (void) copy:', '- (BOOL) validateMenuItem:',
     '- (void) keepingPinnedLinkPreview:', '- (void) changeMouseMode:',
     '- (void) linkPopupsChanged', '- (BOOL) skipLinks', '- (void) setSkipLinks:', '- (BOOL) showsLinkPopupsWithModifierFlags:',
-    '+ (void)initialize',
+    '+ (void)initialize', '- (BOOL)showsLinkPreviewForAnnotation:',
     '- (void) fancyMouseDown:', '- (void) fancyMouseDownKeepingPinnedLinkPreview:',
     '- (void)cleanupMarqueeKeepingPinnedLinkPreview', '- (BOOL)hasPinnedLinkPreview',
     '- (BOOL)pinnedLinkPreviewContainsWindowPoint:', '- (TSLinkPreviewView *)detachPinnedLinkPreviewWithWindowFrame:',
@@ -144,9 +145,6 @@ view_mutations = {
     'popup-side-fitted': ('            BOOL keepSide = displayMode == kPDFDisplaySinglePageContinuous ||\n                            displayMode == kPDFDisplayTwoUpContinuous;\n',
                           '            BOOL keepSide = displayMode != displayMode;\n'),
     'no-next-page': ('            if (keepSide && linkedIndex != NSNotFound', '            if (NO && linkedIndex != NSNotFound'),
-    # The popup starts right below the pointer, where PDFKit's tool tip covers it (#17).
-    'popup-over-tooltip': ('                                            keepSide, belowGap, &aRect, &bRect)) {',
-                           '                                            keepSide, TSLinkPreviewCursorGap, &aRect, &bRect)) {'),
     'popup-side-always-kept': ('            BOOL keepSide = displayMode == kPDFDisplaySinglePageContinuous ||\n                            displayMode == kPDFDisplayTwoUpContinuous;\n',
                                '            BOOL keepSide = displayMode == displayMode;\n'),
 }
@@ -165,6 +163,9 @@ control_mutations = {
                             'if ([self showsLinkPopupsWithModifierFlags: [theEvent modifierFlags]])'),
     'timer-ignores-release': ('    if (![self showsLinkPopupsWithModifierFlags: modifiers]) {',
                               '    if (![self showsLinkPopupsWithModifierFlags: [(NSEvent *)theTimer.userInfo[2] modifierFlags]]) {'),
+    'tooltip-ignores-control': ('    BOOL showsPopups = [self showsLinkPopupsWithModifierFlags: [NSEvent modifierFlags]] ||',
+                                '    BOOL showsPopups = !self.skipLinks ||'),
+    'tooltip-back-under-popup': ('                       self.handlingLink != 0;', '                       NO;'),
 }
 if args.mutation in control_mutations:
     old, new = control_mutations[args.mutation]
@@ -218,6 +219,10 @@ elif args.mutation == 'label-ignores-setting':
     old = 'if (linkedPage.label.length && [SUD boolForKey: LinkPopupPageLabelKey])'
     assert methods.count(old) == 1
     methods = methods.replace(old, 'if (linkedPage.label.length)')
+elif args.mutation == 'tooltip-always-hidden':
+    old = 'return showsPopups && mouseMode != NEW_MOUSE_MODE_SELECT_PDF &&'
+    assert methods.count(old) == 1
+    methods = methods.replace(old, 'return')
 elif args.mutation == 'copy-ignores-popup':
     methods = methods.replace('\tif (previewText.length) {', '\tif (NO) {')
 elif args.mutation == 'modified-escape':
@@ -239,6 +244,9 @@ preview_mutations = {
     'no-page-label': ('    if (!self.pageLabel.length) return;\n', '    return;\n'),
     'label-in-page-points': ('    CGFloat fontSize = TSLinkPreviewLabelFontSize * scale;\n',
                              '    CGFloat fontSize = TSLinkPreviewLabelFontSize;\n'),
+    'tooltip-kept': ('if (annotation && (__bridge void *)annotation == data && [pdfView showsLinkPreviewForAnnotation:annotation])', 'if (NO)'),
+    'tooltip-trusts-data': ('if (annotation && (__bridge void *)annotation == data && [pdfView showsLinkPreviewForAnnotation:annotation])',
+                            'if (annotation && [pdfView showsLinkPreviewForAnnotation:annotation])'),
     'resize-scales': ('                            [self availableRect], _pageSize, flipped, &frame, &source);',
                       '                            [self availableRect], _pageSize, flipped, &frame, &source);\n        source = _startSource;'),
     'drag-cursor-stays': ('    else [self showCursorOutsideWithEvent:event];\n', ''),
@@ -977,6 +985,35 @@ static NSBitmapImageRep *render(NSView *view) {
     [view cacheDisplayInRect:view.bounds toBitmapImageRep:rep];
     return rep;
 }
+// Stands in front of PDFKit's tool tip method before the filter is installed, so that user
+// data PDFKit would not pass reaches it intact instead of being read by the filter.
+static struct { int notAnObject; } opaqueToolTipData = {77};
+static NSString *(*pdfKitToolTip)(id, SEL, NSView *, NSToolTipTag, NSPoint, void *);
+static NSString *fakeToolTip(id self, SEL sel, NSView *view, NSToolTipTag tag, NSPoint point, void *data) {
+    if (data == &opaqueToolTipData) return opaqueToolTipData.notAnObject == 77 ? @"opaque" : @"changed";
+    return pdfKitToolTip(self, sel, view, tag, point, data);
+}
+static void installFakeToolTip(void) {
+    Method method = class_getInstanceMethod(NSClassFromString(@"PDFPageView"), @selector(view:stringForToolTip:point:userData:));
+    check(method != NULL, @"PDFKit's page view has a tool tip method");
+    pdfKitToolTip = (NSString *(*)(id, SEL, NSView *, NSToolTipTag, NSPoint, void *))method_setImplementation(method, (IMP)fakeToolTip);
+}
+static NSView *pageViewOf(PDFView *view) {
+    NSMutableArray *views = [NSMutableArray arrayWithObject:view];
+    while (views.count) {
+        NSView *candidate = views.lastObject; [views removeLastObject];
+        if ([NSStringFromClass(candidate.class) isEqualToString:@"PDFPageView"] && candidate.window) return candidate;
+        [views addObjectsFromArray:candidate.subviews];
+    }
+    return nil;
+}
+// The tool tip PDFKit's page view gives for `annotation`, asked at its center as the tool tip manager would.
+static NSString *toolTip(PDFView *view, PDFAnnotation *annotation, void *data) {
+    NSView *pageView = pageViewOf(view);
+    check(pageView != nil, @"PDFKit draws pages in page views");
+    NSPoint center = [view convertPoint:NSMakePoint(NSMidX(annotation.bounds), NSMidY(annotation.bounds)) fromPage:annotation.page];
+    return [(id<NSViewToolTipOwner>)pageView view:pageView stringForToolTip:0 point:[pageView convertPoint:center fromView:view] userData:data];
+}
 // Physical page 1 is labeled i and page 2 is 157, as in a book with front matter.
 static PDFDocument *labeledDocument(void) {
     PDFDocument *doc = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:@(getenv("TS_LABELED_PDF"))]];
@@ -1092,20 +1129,50 @@ static void testPageLabelAndToolTips(MyPDFKitView *view, NSWindow *window, PDFDo
     check([view.preview.pageLabel isEqualToString:@"Page 157"], @"with the page number switched on again, the popup shows it");
     [view doKillPopup];
 
-    // PDFKit's tool tip shows below the pointer over the link a moment after the popup; the
-    // popup below the pointer starts below the room the tool tip takes (#17).
-    NSCursor *hand = NSCursor.pointingHandCursor;
-    [hand push];
-    show(view, 0);
-    NSPoint pointer = [view convertPoint:[view convertPoint:linkPoint fromPage:[labeled pageAtIndex:0]] toView:nil];
-    NSRect popup = [view.documentView convertRect:view.preview.frame toView:nil];
-    CGFloat room = TSLinkPreviewToolTipClearance(hand);
-    check(room >= 30 && room <= 80, [NSString stringWithFormat:@"fixture: the tool tip takes room below the pointer (%.1f)", room]);
-    check(NSMaxY(popup) <= pointer.y - room + 0.5 && NSMaxY(popup) >= pointer.y - room - 1.5,
-          [NSString stringWithFormat:@"the popup below the pointer starts below the tool tip (top %.1f, pointer %.1f, room %.1f)",
-           NSMaxY(popup), pointer.y, room]);
+    // PDFKit's "Go to page" tool tip gives way to the popup.
+    [window.contentView display];
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+    PDFAnnotation *link = nil, *web = nil;
+    for (PDFAnnotation *annotation in [labeled pageAtIndex:0].annotations) {
+        if (annotation.destination) link = annotation;
+        if (annotation.URL) web = annotation;
+    }
+    check(toolTip(view, link, (__bridge void *)link) == nil, @"internal link gets no PDFKit tool tip while popups are on");
+    check([toolTip(view, web, (__bridge void *)web) length] > 0, @"a web link keeps its tool tip");
+    check([toolTip(view, link, &opaqueToolTipData) isEqualToString:@"opaque"],
+          @"user data that is not the link reaches PDFKit untouched");
+    view.skipLinks = YES;
+    check([toolTip(view, link, (__bridge void *)link) length] > 0, @"tool tip stays when link popups are off");
+    // Control reverses Link Popups: with it off, Control brings the popup and keeps the tool
+    // tip away; with it on, Control leaves the tool tip as with popups off (#30).
+    flags = NSEventModifierFlagCommand;
+    check([toolTip(view, link, (__bridge void *)link) length] > 0, @"with link popups off, Command alone keeps the tool tip");
+    flags = NSEventModifierFlagControl;
+    check(toolTip(view, link, (__bridge void *)link) == nil, @"with link popups off, Control leaves out the tool tip");
+    eventFlags = NSEventModifierFlagControl;
+    show(view, NSEventModifierFlagControl);
+    flags = 0; eventFlags = 0;
+    check(toolTip(view, link, (__bridge void *)link) == nil,
+          @"a popup shown with Control keeps the tool tip away after Control is released");
     [view doKillPopup];
-    [NSCursor pop];
+    check([toolTip(view, link, (__bridge void *)link) length] > 0, @"once that popup is gone, the tool tip is back");
+    view.skipLinks = NO;
+    flags = NSEventModifierFlagControl;
+    check([toolTip(view, link, (__bridge void *)link) length] > 0, @"with link popups on, Control lets the tool tip through");
+    flags = 0;
+    [view setTestMouseMode:NEW_MOUSE_MODE_SELECT_PDF];
+    check([toolTip(view, link, (__bridge void *)link) length] > 0, @"tool tip stays with the selection tool, which shows no popups");
+    [view setTestMouseMode:0];
+    // Another PDFView showing the same document keeps PDFKit's tool tips.
+    PDFView *plain = [[PDFView alloc] initWithFrame:NSMakeRect(0, 0, 650, 850)];
+    NSWindow *other = [[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,650,850) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    other.releasedWhenClosed = NO;
+    [other.contentView addSubview:plain];
+    plain.document = labeled; plain.autoScales = YES; [plain layoutDocumentView];
+    [other.contentView display];
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+    check([toolTip(plain, link, (__bridge void *)link) length] > 0, @"a PDFView without popups keeps the tool tip");
+    [plain removeFromSuperview];
     view.autoScales = YES; [view layoutDocumentView];
     [view setTestMouseMode:0];
 }
@@ -2012,6 +2079,7 @@ int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation(); [NSApplication sharedApplication];
     // FactoryDefaults.plist shows the page number in link popups.
     [SUD registerDefaults:@{LinkPopupPageLabelKey:@YES}];
+    installFakeToolTip();
     handlers = [NSMutableArray new];
     TSReplaceTestMethod(class_getClassMethod(NSEvent.class,@selector(modifierFlags)), (IMP)currentFlags);
     TSReplaceTestMethod(class_getClassMethod(NSEvent.class,@selector(mouseLocation)), (IMP)currentMouse);
@@ -2226,8 +2294,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-pinned-link-') as directory:
                     'tool-change-kills-pin':'changing the tool keeps a pinned popup', 'flag-not-restored':'after a failed click',
                     'click-keeps-focus':'clicking the popup makes its preview the active view', 'click-keeps-selection':'a click away from text clears',
                     'no-page-label':'page label is drawn in the lower right corner', 'label-in-page-points':'page label stays the size it has on screen',
+                    'tooltip-kept':'internal link gets no PDFKit tool tip', 'tooltip-trusts-data':'user data that is not the link',
                     'label-from-index':'popup shows the label of the linked page',
-                    'label-ignores-setting':'with the page number switched off, the popup has no page label', 'popup-over-tooltip':'the popup below the pointer starts below the tool tip',
+                    'label-ignores-setting':'with the page number switched off, the popup has no page label', 'tooltip-always-hidden':'tool tip stays when link popups are off',
                     'unpinned-interactive':'hovering popup leaves the mouse', 'pinned-transparent':'pinned popup takes clicks',
                     'scroll-chains':'scrolling the popup leaves the preview', 'scroll-moves-frame':'scrolling leaves the popup in place', 'option-not-forwarded':'Option while shown makes',
                     'kill-leaves-view':'closing removes the popup view', 'cursor-overridden':'shows an open hand',
@@ -2286,6 +2355,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-pinned-link-') as directory:
                     'command-still-shows':('with link popups off, hovering with Command alone starts no popup', 'with link popups off, Command alone keeps the tool tip'),
                     'control-popup-stays':'leaving the link dismisses a popup shown with Control',
                     'timer-ignores-release':('with link popups on, pressing Control before the popup appears keeps it away', 'releasing Control before the popup appears shows none'),
+                    'tooltip-ignores-control':'with link popups off, Control leaves out the tool tip',
+                    'tooltip-back-under-popup':'a popup shown with Control keeps the tool tip away',
                     'copy-at-window-place':'split copy: the same place on the same page',
                     'copy-kept-in-view':'split copy: the same place on the same page',
                     'close-kills-pin':'owner close keeps the pinned popup', 'close-keeps-hover':'owner close cleans a hovering popup'}[args.mutation]

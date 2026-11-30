@@ -18,15 +18,6 @@ MUTATIONS = {
     'kept-side-moves': ('    if (!keepSide) {\n        if (y < NSMinY(available)', '    {\n        if (y < NSMinY(available)'),
     'bottom-fills-up': ('    CGFloat y = MAX(top - height, 0);\n    height = top - y;\n',
                         '    CGFloat y = TSLinkPreviewClamp(top - height, 0, pageSize.height - height);\n'),
-    # The popup below the pointer starts right below it, under the tool tip (#17).
-    'tooltip-gap-ignored': ('    CGFloat positiveGap = flipped ? belowGap : TSLinkPreviewCursorGap;\n    CGFloat negativeGap = flipped ? TSLinkPreviewCursorGap : belowGap;\n',
-                            '    CGFloat positiveGap = TSLinkPreviewCursorGap;\n    CGFloat negativeGap = TSLinkPreviewCursorGap;\n'),
-    # The tool tip's room is left on the wrong side.
-    'tooltip-gap-wrong-side': ('    CGFloat positiveGap = flipped ? belowGap : TSLinkPreviewCursorGap;\n    CGFloat negativeGap = flipped ? TSLinkPreviewCursorGap : belowGap;\n',
-                               '    CGFloat positiveGap = flipped ? TSLinkPreviewCursorGap : belowGap;\n    CGFloat negativeGap = flipped ? belowGap : TSLinkPreviewCursorGap;\n'),
-    # A popup moved to the other side for lack of room keeps the gap of its first side.
-    'tooltip-gap-alternative': ('            CGFloat alternative = positiveY ? cursor.y - height - negativeGap : cursor.y + positiveGap;',
-                                '            CGFloat alternative = positiveY ? cursor.y - height - positiveGap : cursor.y + negativeGap;'),
     'kept-side-shrinks': ('    if (!keepSide) scale = MIN(scale, available.size.height / height);\n',
                           '    scale = MIN(scale, available.size.height / height);\n'),
 }

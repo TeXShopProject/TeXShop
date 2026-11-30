@@ -302,41 +302,6 @@ static void sizedPreview(PDFDocument *document, NSPoint raw, NSRect visible, BOO
     require(TSLinkPreviewRects(size,destination,*column,visible,NSMakePoint(NSMidX(visible),NSMidY(visible)),
                               enlarged,NO,YES,NO,source,output),"sized preview");
 }
-// Below the pointer the popup leaves room for the tool tip there; above it, it stays 10 points
-// away. A popup that goes to the other side for lack of room takes that side's gap (#17).
-static void testToolTipGap(void) {
-    NSSize page=NSMakeSize(600,900);
-    NSRect visible=NSMakeRect(0,0,1000,1000);
-    CGFloat gap=45;
-    for (NSInteger enlarged=0; enlarged<2; enlarged++) for (NSInteger flipped=0; flipped<2; flipped++)
-    for (NSInteger keep=0; keep<2; keep++) for (NSInteger above=0; above<2; above++) {
-        CGFloat scale=enlarged?1:2.0/3.0, height=(enlarged?360:120)*scale;
-        NSPoint cursor=NSMakePoint(500,500);
-        NSRect source, output, plain;
-        require(TSLinkPreviewRectsBelowGap(page,NSMakePoint(100,700),NSZeroRect,visible,cursor,enlarged,above,flipped,
-                                           keep,gap,&source,&output),"geometry with a tool tip gap");
-        require(TSLinkPreviewRects(page,NSMakePoint(100,700),NSZeroRect,visible,cursor,enlarged,above,flipped,
-                                   keep,&source,&plain),"geometry without a tool tip gap");
-        // On screen "below" is +y in a flipped view.
-        BOOL below=!above;
-        CGFloat expected=below ? (flipped ? cursor.y+gap : cursor.y-height-gap)
-                               : (flipped ? cursor.y-height-10 : cursor.y+10);
-        require(near(NSMinY(output),expected),"below the pointer the popup leaves the tool tip's room, above it stays close");
-        require(near(NSHeight(output),NSHeight(plain)) && near(NSMinX(output),NSMinX(plain)),"only the vertical place changes");
-        if (above) require(NSEqualRects(output,plain),"above the pointer the popup is placed as before");
-        // Too close to the top of the screen for the popup above: it goes below, past the tool tip.
-        if (above && !keep) {
-            NSPoint edge=NSMakePoint(500,flipped?20:980);
-            require(TSLinkPreviewRectsBelowGap(page,NSMakePoint(100,700),NSZeroRect,visible,edge,enlarged,YES,flipped,
-                                               NO,gap,&source,&output),"geometry near the top");
-            require(near(NSMinY(output),flipped ? edge.y+gap : edge.y-height-gap),
-                    "a popup moved below for lack of room above leaves the tool tip's room");
-        }
-    }
-    NSRect source, output;
-    require(TSLinkPreviewRectsBelowGap(page,NSMakePoint(100,700),NSZeroRect,visible,NSMakePoint(500,500),NO,NO,YES,NO,NAN,&source,&output) &&
-            near(NSMinY(output),510),"an unknown gap falls back to the usual 10 points");
-}
 // The popup widens to the destination's text column instead of shrinking it.
 // In the continuous displays the popup keeps to its side of the link, below it or above it
 // with Shift, even when part of it then lies outside the visible area, and keeps its size;
@@ -716,7 +681,6 @@ int main(int argc, const char **argv) { @autoreleasepool {
     testRotatedTextContext();
     testColumnWidth();
     testKeptSide();
-    testToolTipGap();
     testBottomAndStrip();
     testContinuousShrinking();
     testPinnedInteraction();

@@ -146,9 +146,6 @@ static const CGFloat TSLinkPreviewMinimumCrop = 40;
 // The gap between a page and the next one below it in a popup, in page points, as between
 // the pages of the continuous displays.
 static const CGFloat TSLinkPreviewPageGap = 6;
-// The distance between the cursor and a popup, and the margin around a line of a tool tip.
-static const CGFloat TSLinkPreviewCursorGap = 10;
-static const CGFloat TSLinkPreviewToolTipMargin = 4;
 
 // In the continuous displays a popup goes on with the next page, as the display does: the
 // linked page lies above the next one in a strip, each centered horizontally. Returns the
@@ -189,28 +186,14 @@ static inline NSImage *TSLinkPreviewStripImage(NSArray<PDFPage *> *pages, const 
     }];
 }
 
-// The room a tool tip takes below the pointer, in points on screen. AppKit puts a tool tip,
-// such as PDFKit's tool tip over a link, right below the image of the cursor; its height is a
-// line of the tool tip font with a little margin around it (#17).
-static inline CGFloat TSLinkPreviewToolTipClearance(NSCursor *cursor)
-{
-    if (!cursor) cursor = NSCursor.arrowCursor;
-    CGFloat belowHotSpot = MAX(0, cursor.image.size.height - cursor.hotSpot.y);
-    NSFont *font = [NSFont toolTipsFontOfSize:0];
-    CGFloat line = ceil(font.ascender - font.descender + font.leading);
-    return ceil(belowHotSpot + line + 2 * TSLinkPreviewToolTipMargin);
-}
-
 // The popup appears below the cursor, or above it when `above` (Shift) is set. When it does not
 // fit there, it moves to the other side and shrinks to fit the visible area, unless `keepSide`
 // is set: then it stays on its side, even partly outside the visible area, and only moves
-// sideways, so it never covers the text around the link (#14). Below the cursor it keeps
-// `belowGap` away from it, so that the tool tip there does not cover it (#17); above it,
-// TSLinkPreviewCursorGap.
-static inline BOOL TSLinkPreviewRectsBelowGap(NSSize pageSize, NSPoint destination, NSRect textBounds,
-                                              NSRect visible, NSPoint cursor, BOOL enlarged,
-                                              BOOL above, BOOL flipped, BOOL keepSide, CGFloat belowGap,
-                                              NSRect *source, NSRect *output)
+// sideways, so it never covers the text around the link (#14).
+static inline BOOL TSLinkPreviewRects(NSSize pageSize, NSPoint destination, NSRect textBounds,
+                                      NSRect visible, NSPoint cursor, BOOL enlarged,
+                                      BOOL above, BOOL flipped, BOOL keepSide,
+                                      NSRect *source, NSRect *output)
 {
     if (!isfinite(pageSize.width) || !isfinite(pageSize.height) ||
         pageSize.width <= 0 || pageSize.height <= 0 ||
@@ -275,15 +258,10 @@ static inline BOOL TSLinkPreviewRectsBelowGap(NSSize pageSize, NSPoint destinati
     height *= scale;
     x = cursor.x + (enlarged ? -5 : 10);
     BOOL positiveY = above != flipped;
-    // In a flipped view the side below the cursor is the positive one.
-    if (!isfinite(belowGap)) belowGap = TSLinkPreviewCursorGap;
-    belowGap = MAX(belowGap, TSLinkPreviewCursorGap);
-    CGFloat positiveGap = flipped ? belowGap : TSLinkPreviewCursorGap;
-    CGFloat negativeGap = flipped ? TSLinkPreviewCursorGap : belowGap;
-    y = positiveY ? cursor.y + positiveGap : cursor.y - height - negativeGap;
+    y = positiveY ? cursor.y + 10 : cursor.y - height - 10;
     if (!keepSide) {
         if (y < NSMinY(available) || y + height > NSMaxY(available)) {
-            CGFloat alternative = positiveY ? cursor.y - height - negativeGap : cursor.y + positiveGap;
+            CGFloat alternative = positiveY ? cursor.y - height - 10 : cursor.y + 10;
             if (alternative >= NSMinY(available) && alternative + height <= NSMaxY(available))
                 y = alternative;
         }
@@ -292,15 +270,6 @@ static inline BOOL TSLinkPreviewRectsBelowGap(NSSize pageSize, NSPoint destinati
     *output = NSMakeRect(TSLinkPreviewClamp(x, NSMinX(available), NSMaxX(available) - width),
                         y, width, height);
     return YES;
-}
-
-static inline BOOL TSLinkPreviewRects(NSSize pageSize, NSPoint destination, NSRect textBounds,
-                                      NSRect visible, NSPoint cursor, BOOL enlarged,
-                                      BOOL above, BOOL flipped, BOOL keepSide,
-                                      NSRect *source, NSRect *output)
-{
-    return TSLinkPreviewRectsBelowGap(pageSize, destination, textBounds, visible, cursor, enlarged,
-                                      above, flipped, keepSide, TSLinkPreviewCursorGap, source, output);
 }
 
 // A pinned preview is a window onto the page at a fixed scale: it can be moved, resized
