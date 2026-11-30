@@ -31,7 +31,10 @@ helpers = '\n'.join(method(s) for s in [
     '- (NSToolbarItem*) makeToolbarSymbolsItemWithItemIdentifier:',
     '- (void)doPreviousPage:(id)sender',
     '- (void)doNextPage:(id)sender'])
-branches = span('    if ([itemIdent isEqual: kPreviousPageButtonTID])', 'action:@selector(doNextPage:)];')
+# The branches of makePreviewPageItemWithItemIdentifier: for the image window, where the second pair is read as the
+# first (#27).
+branches = span('    if ([itemKey isEqual: kPreviousPageButtonTID])', 'action:@selector(doNextPage:)];')
+page_key = method('static NSString *TSPreviewPageItemKey(NSString *itemIdent)')
 
 MUTATIONS = {
     # The earlier code: the action of the view, sent up the responder chain, which the helper turned into the controller.
@@ -44,6 +47,10 @@ PROGRAM = r'''
 #import "TestAppKitIsolation.h"
 BOOL atLeastMonterey = YES;
 static NSString *kPreviousPageButtonTID = @"PreviousPageButton", *kNextPageButtonTID = @"NextPageButton";
+static NSString *kPreviousPageTID = @"PreviousPage", *kNextPageTID = @"NextPage";
+static NSString *kPreviousPageKKTID = @"PreviousPageKIT", *kNextPageKKTID = @"NextPageKIT";
+static NSString *kPreviousPageButtonKKTID = @"PreviousPageButtonKIT", *kNextPageButtonKKTID = @"NextPageButtonKIT";
+PAGEKEY
 @interface ImageView : NSView
 @property NSInteger turns;
 @end
@@ -64,6 +71,7 @@ static NSString *kPreviousPageButtonTID = @"PreviousPageButton", *kNextPageButto
 HELPERS
 - (NSToolbarItem *)item:(NSString *)itemIdent
 {
+    NSString *itemKey = TSPreviewPageItemKey(itemIdent);
 BRANCHES
     return nil;
 }
@@ -74,7 +82,8 @@ int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation(); [NSApplication sharedApplication];
     Controller *controller = [Controller new]; controller.pdfView = [ImageView new];
     Document *document = [Document new];
-    for (NSString *ident in @[kPreviousPageButtonTID, kNextPageButtonTID]) {
+    // The second pair of a toolbar saved before 6.00 makes the same items.
+    for (NSString *ident in @[kPreviousPageButtonTID, kNextPageButtonTID, kPreviousPageTID, kNextPageTID]) {
         NSToolbarItem *item = [controller item:ident];
         Check(item != nil && [item.itemIdentifier isEqual:ident], [@"the item is made: " stringByAppendingString:ident]);
         Check(item.image != nil, [@"the item has its arrow: " stringByAppendingString:ident]);
@@ -84,7 +93,7 @@ int main(void) { @autoreleasepool {
         Check(receiver != nil && [receiver respondsToSelector:item.action], [@"a click reaches something that turns pages: " stringByAppendingString:ident]);
         NSInteger before = controller.pdfView.turns;
         if ([receiver respondsToSelector:item.action]) [NSApp sendAction:item.action to:receiver from:item];
-        NSInteger expected = before + ([ident isEqual:kPreviousPageButtonTID] ? -1 : 1);
+        NSInteger expected = before + ([TSPreviewPageItemKey(ident) isEqual:kPreviousPageButtonTID] ? -1 : 1);
         Check(controller.pdfView.turns == expected, [@"the image view turns the page: " stringByAppendingString:ident]);
     }
     if (!failures) puts("PASS: the page buttons of the image window turn the pages of the image view");
@@ -105,7 +114,7 @@ def run(program):
                                 env={**os.environ, 'CFFIXED_USER_HOME': str(home), 'TMPDIR': str(t)})
         return result.returncode, result.stdout + result.stderr
 
-program = PROGRAM.replace('HELPERS', helpers).replace('BRANCHES', branches)
+program = PROGRAM.replace('HELPERS', helpers).replace('BRANCHES', branches).replace('PAGEKEY', page_key)
 verify_embedded(program, fragments)
 if '--mutations' in sys.argv:
     for name, (old, new) in MUTATIONS.items():
