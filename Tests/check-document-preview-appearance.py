@@ -43,6 +43,7 @@ MUTATIONS = {
     'scrap-no-document': ('scrap', 'return self.appearanceMode ? self.appearanceMode() : ', 'return '),
     'scrapdoc-mode': ('scrapdoc', '    scrapPDFKitView.appearanceMode = ', '    // scrapPDFKitView.appearanceMode = '),
     'scrapdoc-choose': ('scrapdoc', '    scrapPDFKitView.chooseAppearanceMode = ', '    // scrapPDFKitView.chooseAppearanceMode = '),
+    'scrapdoc-not-applied': ('scrapdoc', '    [scrapPDFKitView updateExperimentAppearance: nil];\n', ''),
     'doc-validate': ('doc', 'TSValidatePreviewAppearanceChoice(anItem, [self previewAppearanceMode])',
                      'TSValidatePreviewAppearanceChoice(anItem, ' + SETTINGS + ')'),
     'toolbar-choose': ('toolbar', '    [self choosePreviewAppearance:sender.tag];',
@@ -65,6 +66,8 @@ REQUIRED = [
     ('scrap', '    if (self.chooseAppearanceMode) self.chooseAppearanceMode(sender.tag);\n'),
     ('scrapdoc', '    scrapPDFKitView.appearanceMode = ^NSInteger { return themeOwner ? [themeOwner previewAppearanceMode] : '),
     ('scrapdoc', '    scrapPDFKitView.chooseAppearanceMode = ^(NSInteger mode) { [themeOwner choosePreviewAppearance:mode]; };'),
+    # Given the blocks, Experiment is drawn with the document's Appearance at once, before any output is shown.
+    ('scrapdoc', 'choosePreviewAppearance:mode]; };\n    [self updateExperimentThemeColors];\n    // The pages take the document\'s Appearance now, also when the output has no pages to show.\n    [scrapPDFKitView updateExperimentAppearance: nil];\n'),
     ('doc', 'TSValidatePreviewAppearanceChoice(anItem, [self previewAppearanceMode])'),
     ('scrap', 'TSValidatePreviewAppearanceChoice(item, [self experimentAppearanceMode])'),
     ('toolbar', '- (void)changePreviewAppearance:(NSMenuItem *)sender\n{\n    [self choosePreviewAppearance:sender.tag];\n}'),

@@ -165,6 +165,8 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
     scrapPDFKitView.appearanceMode = ^NSInteger { return themeOwner ? [themeOwner previewAppearanceMode] : [SUD integerForKey:TSPreviewAppearanceModeKey]; };
     scrapPDFKitView.chooseAppearanceMode = ^(NSInteger mode) { [themeOwner choosePreviewAppearance:mode]; };
     [self updateExperimentThemeColors];
+    // The pages take the document's Appearance now, also when the output has no pages to show.
+    [scrapPDFKitView updateExperimentAppearance: nil];
     [scrapTextView setAllowsUndo: YES];
     [scrapTextView setRichText: NO];
     [scrapTextView setAutomaticQuoteSubstitutionEnabled:NO];
