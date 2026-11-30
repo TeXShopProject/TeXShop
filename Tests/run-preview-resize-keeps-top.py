@@ -138,6 +138,17 @@ static PDFDocument *MakeDocument(void) {
     }
     return document;
 }
+// How far the first page lies below the top of the document, in points on the screen (at most
+// 24): the vertical scroller starts that far below the band, where the window color under the
+// band ends at the top of the document.
+static CGFloat FirstPageMargin(PDFView *pv) {
+    NSView *documentView = pv.documentView;
+    if (!pv.document.pageCount || !documentView) return 0;
+    PDFPage *first = [pv.document pageAtIndex:0];
+    NSRect pageRect = [pv convertRect:[pv convertRect:[first boundsForBox:pv.displayBox] fromPage:first] toView:nil];
+    NSRect top = [documentView convertRect:documentView.bounds toView:nil];
+    return fmin(fmax(0, NSMaxY(top) - NSMaxY(pageRect)), 24);
+}
 static void RunLoop(void) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
 static NSScrollView *Scroll(PDFView *view) { return view.documentView.enclosingScrollView; }
 static NSClipView *Clip(PDFView *view) { return Scroll(view).contentView; }
@@ -417,7 +428,7 @@ int main(int argc, char **argv) { @autoreleasepool {
                 NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
                 CGFloat band = NSHeight([window.contentView frame]) - NSMaxY(window.contentLayoutRect);
                 CGFloat mag = scroll.magnification > 1 ? scroll.magnification : 1;
-                Check(fabs(scroll.contentInsets.top * mag - band) < 1.5 && fabs(NSMaxY(bar) - NSMaxY(window.contentLayoutRect)) < 1.5,
+                Check(fabs(scroll.contentInsets.top * mag - band) < 1.5 && fabs(NSMaxY(bar) - (NSMaxY(window.contentLayoutRect) - (band >= 1 ? FirstPageMargin(view) : 0))) < 1.5,
                       [NSString stringWithFormat:@"the toolbar %@ right after a change of the size: the top inset and the scroller follow the band (%.1f, band %.1f, scroller %.1f, line %.1f)",
                        window.toolbar.visible ? @"shown" : @"hidden", scroll.contentInsets.top * mag, band, NSMaxY(bar), NSMaxY(window.contentLayoutRect)]);
             }

@@ -60,6 +60,8 @@ static CGFloat TSMag(NSScrollView *scroll)
     return (isfinite(magnification) && magnification > 0.01) ? magnification : 1;
 }
 
+static CGFloat TSPDFKitTopInsetScreen(NSScrollView *scroll);
+
 static CGFloat TSTopInsetScreen(NSScrollView *scroll)
 {
     CGFloat magnification = TSMag(scroll);
@@ -151,11 +153,10 @@ static CGFloat TSReadableBelow(NSScrollView *scroll, CGFloat band)
 // the toolbar would turn light. A scrolled page moves above this view, so the glass takes
 // the page color. The view clips: on macOS 14 and later a view draws outside its bounds
 // unless it clips, and that would cover the page. Clicks pass through.
-// Below the band the view leaves out the vertical scroller: on screen it covered the top of
-// the knob down to the first page although the scroller lies above it among the subviews of the
-// scroll view (#85, 119% with Fit to Window at opening, macOS 27.2).
+// On screen it covers the vertical scroller although the scroller lies above it among the
+// subviews of the scroll view (#85, 119% with Fit to Window at opening, macOS 27.2), so the
+// scroller starts where this view ends (TSPreviewPlaceScrollers).
 @interface TSPreviewToolbarShield : NSView
-@property NSRect scrollerHole;
 @end
 
 @implementation TSPreviewToolbarShield
@@ -168,12 +169,7 @@ static CGFloat TSReadableBelow(NSScrollView *scroll, CGFloat band)
     if (!appearance) appearance = NSApp.effectiveAppearance;
     [appearance performAsCurrentDrawingAppearance:^{
         [[NSColor.windowBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] setFill];
-        NSBezierPath *area = [NSBezierPath bezierPathWithRect:self.bounds];
-        if (!NSIsEmptyRect(self.scrollerHole)) {
-            [area appendBezierPathWithRect:self.scrollerHole];
-            area.windingRule = NSWindingRuleEvenOdd;
-        }
-        [area fill];
+        NSRectFill(self.bounds);
     }];
 }
 @end
@@ -475,13 +471,35 @@ static void TSPreviewMatchClipTopInset(NSScrollView *scroll, BOOL underToolbar)
     }
 }
 
+// The natural margin under the band is a few points. A larger value is a page that has not
+// reached the band; only the band, plus that margin, is painted.
+static const CGFloat TSPreviewShieldMargin = 24;
+
+// How far the first page lies below the top of the document, in points on the screen: at the
+// top of the document, how far below the band the window color reaches. It depends on the
+// magnification, not on the place shown.
+static CGFloat TSFirstPageMargin(PDFView *view, NSScrollView *scroll)
+{
+    NSView *documentView = scroll.documentView;
+    PDFPage *page = view.document.pageCount ? [view.document pageAtIndex:0] : nil;
+    if (!page || !documentView)
+        return 0;
+    NSRect pageRect = [scroll convertRect:[view convertRect:[page boundsForBox:view.displayBox] fromPage:page] fromView:view];
+    NSRect top = [scroll convertRect:documentView.bounds fromView:documentView];
+    CGFloat margin = scroll.isFlipped ? NSMinY(pageRect) - NSMinY(top) : NSMaxY(top) - NSMaxY(pageRect);
+    return isfinite(margin) ? fmin(fmax(0, margin), TSPreviewShieldMargin) : 0;
+}
+
 // AppKit puts the scrollers below the scroll view's top inset taken as screen points. Above
 // unit scale that inset is the band divided by the magnification, and the vertical scroller
-// ran up into the toolbar band (#85). The scrollers are moved down by the rest of the band.
-static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
+// ran up into the toolbar band (#85). The scrollers are moved down by the rest of the band,
+// and by the margin above the first page, which the window color below the band covers
+// at the top of the document: on screen that color covered the top of the knob, and a
+// scroller column left out of it showed the band shorter there (macOS 27.2).
+static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band, CGFloat margin)
 {
     NSEdgeInsets insets = scroll.scrollerInsets;
-    CGFloat wanted = fmax(0, band - scroll.contentInsets.top);
+    CGFloat wanted = band >= 1 ? fmax(0, band + margin - scroll.contentInsets.top) : 0;
     if (wanted < 0.25)
         wanted = 0;
     if (fabs(insets.top - wanted) >= 0.25) {
@@ -536,7 +554,7 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         }
     }
     TSPreviewMatchClipTopInset(scroll, underToolbar);
-    TSPreviewPlaceScrollers(scroll, underToolbar ? band : 0);
+    TSPreviewPlaceScrollers(scroll, underToolbar ? band : 0, underToolbar ? TSFirstPageMargin(view, scroll) : 0);
     [self placeBandGroundInScroll:scroll band:underToolbar ? band : 0];
     TSPreviewToolbarShield *shield = objc_getAssociatedObject(scroll, TSPreviewToolbarShieldKey);
     if (!underToolbar || band < 1) {
@@ -564,9 +582,7 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
     CGFloat pageEdge = flipped ? NSMinY(inScroll) : NSMaxY(inScroll);
     CGFloat viewEdge = flipped ? NSMinY(scroll.bounds) : NSMaxY(scroll.bounds);
     CGFloat height = flipped ? pageEdge - viewEdge : viewEdge - pageEdge;
-    // The natural margin under the band is a few points. A larger value is a page that
-    // has not reached the band; only the band, plus that margin, is painted.
-    CGFloat limit = band + 24;
+    CGFloat limit = band + TSPreviewShieldMargin;
     if (height > limit)
         height = limit;
     if (height < 0.5) {
@@ -575,22 +591,6 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         shield.hidden = NO;
         shield.frame = flipped ? NSMakeRect(NSMinX(scroll.bounds), viewEdge, NSWidth(scroll.bounds), height)
                                 : NSMakeRect(NSMinX(scroll.bounds), pageEdge, NSWidth(scroll.bounds), height);
-        // Below the band the shield leaves out the column of the vertical scroller. The column
-        // is taken from the band, not from the scroller's frame: AppKit moves the scroller to its
-        // place after this runs, when the scale has changed.
-        NSScroller *scroller = scroll.verticalScroller;
-        NSRect hole = NSZeroRect;
-        if (scroller && !scroller.hidden && scroller.superview == scroll && height > band) {
-            CGFloat below = height - band;
-            hole = flipped ? NSMakeRect(NSMinX(scroller.frame), viewEdge + band, NSWidth(scroller.frame), below)
-                           : NSMakeRect(NSMinX(scroller.frame), pageEdge, NSWidth(scroller.frame), below);
-            hole = NSIntersectionRect(hole, shield.frame);
-        }
-        hole = NSIsEmptyRect(hole) ? NSZeroRect : [shield convertRect:hole fromView:scroll];
-        if (!NSEqualRects(hole, shield.scrollerHole)) {
-            shield.scrollerHole = hole;
-            shield.needsDisplay = YES;
-        }
     }
     self.placingGround = NO;
 }
@@ -710,6 +710,14 @@ void TSPreviewChangeSize(PDFView *view, void (NS_NOESCAPE ^change)(void))
     PDFPage *beforePage = before.page;
     NSInteger count = band > 0 ? 2 : 1;
     CGFloat offsets[2] = {0, band};
+    // A band that changed with the size, as when the window that shows the source and the
+    // Preview leaves full screen, where the toolbar band is lower: the view is still placed
+    // for the old band, its top inset is the old one, and the text just below the new band lay
+    // inside the page. The text just below the old band is noted: after full screen the top of
+    // a magnified first page lay under the toolbar (macOS 27.2).
+    if (scroll && !knownBefore && keeper.hasReadableBelow && keeper.readableBelow >= 1 &&
+        fabs(TSPDFKitTopInsetScreen(scroll) - keeper.readableBelow) < 0.5)
+        offsets[1] = keeper.readableBelow;
     TSPreviewText samples[2];
     __strong PDFPage *samplePages[2];
     for (NSInteger i = 0; i < count; i++) {
