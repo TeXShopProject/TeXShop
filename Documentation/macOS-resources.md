@@ -1,10 +1,129 @@
-# Resources read from macOS
+# Parts of macOS that are not public
 
-TeXShop reads one file of macOS itself at run time. It is not part of the
-application and not documented by Apple, so it has to be checked after each major
-update of macOS. TeXShop otherwise uses only the public interfaces of macOS; this
-file is kept as a deliberate exception, because no public interface gives the
-translated names of Unicode blocks.
+TeXShop uses the public interfaces of macOS, with six deliberate exceptions. Each
+one keeps something users see, which no public interface gives (decided on
+2026-11-30). They are not documented by Apple and may change with any update of
+macOS, so each has to be checked after each major update, including its betas.
+Where a part is missing or has changed, TeXShop does not fail: it shows what the
+public interfaces give, as listed below.
+
+| Exception | What users get | Without it |
+| --- | --- | --- |
+| [Tool tips of links](#tool-tips-of-links-in-the-preview) | Only TeXShop's link popup over a link | PDFKit's tool tip "Go to page n" shows over the popup |
+| [Dark Preview](#layers-of-pdfkits-page-views-in-a-dark-preview) | Pages that do not flash white; a selection and found text that stay visible | Pages flash white when scrolled or zoomed; selections are dim on dark pages |
+| [Blur under the band in full screen](#appkits-blur-under-the-band-in-full-screen) | Preview and source end at the same height under the toolbar | The Preview's blur hangs 16 points below the band |
+| [Spelling and Grammar panel](#the-spelling-and-grammar-panel) | A suggestion clicked in the panel goes into the replacement field; the field and Change All line up with the panel | The suggestion has to be typed; the row may not line up |
+| [Command-click on the title](#command-click-on-the-title-of-a-window) | The path menu from the title text on macOS 27 | Only the document icon opens the path menu |
+| [Unicode block names](#unicode-block-names-of-the-character-viewer) | Block names in the language of the interface | English block names |
+
+The steps for an update of macOS are in
+[After each major update of macOS](#after-each-major-update-of-macos).
+
+## Tool tips of links in the Preview
+
+| | |
+| --- | --- |
+| Private part | `PDFPageView`, PDFKit's view of a page, and its own `-view:stringForToolTip:point:userData:` |
+| Used by | Link popups of the Preview (#17, #30) |
+| Code | `Sources/Preview/TSLinkPreviewView.m` (`TSLinkPreviewInstallToolTipFilter`), `-showsLinkPreviewForAnnotation:` in `Sources/Preview/MyPDFKitView.m` |
+| Test | `Tests/run-pinned-link-preview.py` |
+
+PDFKit shows "Go to page n" as a tool tip over a link, a moment after TeXShop's
+popup has appeared, and over it. TeXShop replaces that method of the page view
+once, when the first Preview is made: for a link whose popup is shown, it returns no
+tool tip; for any other link, or when link popups are off, PDFKit's own tool tip is
+shown. The method is replaced only when the class has it itself, with the types of
+`NSViewToolTipOwner`; otherwise nothing is replaced and tool tips are PDFKit's.
+
+When it breaks: the yellow tool tip shows next to or over the popup of an internal
+link. The test fails with "PDFKit's page view has a tool tip method" or "internal link
+gets no PDFKit tool tip while popups are on".
+
+## Layers of PDFKit's page views in a dark Preview
+
+| | |
+| --- | --- |
+| Private part | The subviews of PDFKit's document view whose class name contains `Page`; the layers inside them whose class names contain `Tile` and `SelectionEffect`; `-didAddSubview:` of the class of the document view |
+| Used by | The Appearance item of the Preview and of Experiment, when pages are shown dark |
+| Code | `Sources/Preview/TSPreviewAppearance.h` (`TSPreparePreviewPageLayers`, `TSPreparePreviewSelectionLayers`, `TSInstallPreviewPageHook`) |
+| Test | `Tests/run-preview-window-chrome.py`, `Tests/run-experiment-themes.py`, `Tests/run-preview-scroller-knob.py` |
+
+The pages themselves are inverted as PDFKit draws them, through the public
+`-drawPage:toContext:`; that does not depend on this exception. The page views add
+what that drawing does not reach: the white paper and the small picture of a page,
+shown until its tiles are drawn, take the filters of a dark Preview, so a page does not
+flash white while it is drawn after a scroll or a zoom; the layers of a selection and
+of found text are inverted and screened over the page, so they show as on a light page
+that was then inverted, instead of darkening a dark page further; and a page view
+gets the light appearance as soon as PDFKit adds it, by a hook on `-didAddSubview:` of
+the document view's class.
+
+When it breaks: with pages shown dark, a page flashes white after a scroll or a
+change of magnification, or a selected text and found text are dark and hard to see
+on a dark page. The tests fail with "a page view has its paper layer", "a page view has
+a selection effect layer" or "every page view is light as soon as it exists".
+
+## AppKit's blur under the band in full screen
+
+| | |
+| --- | --- |
+| Private part | `NSScrollPocket`, AppKit's blur under the band of the toolbar in a scroll view (macOS 26 and later) |
+| Used by | The Preview of the single window in full screen (#74) |
+| Code | `Sources/Preview/TSPreviewScrollerKeeper.m` (`TSScrollPockets`, `-placeBandGroundInScroll:band:`) |
+| Test | `Tests/run-preview-scroll-pocket.py` |
+
+In full screen AppKit gives this blur the height of the toolbar's own window, which is
+taller than the part of it on the screen, so over the Preview of the single window
+it hangs 16 points below the band, while the blur over the source ends with the band.
+TeXShop hides a blur longer than the band in the single window and paints the band
+in the window's color, as the band over the source looks. Outside full screen, and in
+a Preview window of its own, the blur is left as it is.
+
+When it breaks: in a full-screen single window, the blur under the toolbar is 16
+points lower over the Preview than over the source. The test fails with "AppKit puts its
+blur under the band (NSScrollPocket) into the scroll view of the Preview" when the class
+has another name.
+
+## The Spelling and Grammar panel
+
+| | |
+| --- | --- |
+| Private part | The views inside the Spelling and Grammar panel: its table of suggestions, its language pop-up and its push buttons, found by walking its views |
+| Used by | The replacement field and Change All that TeXShop adds below the panel |
+| Code | `Sources/Editor/TSSpellSupport.m` (`+spellingSuggestionSelectionDidChange:`, `PanelControl`, `FitChangeAllRow`) |
+| Test | `Tests/run-spell-change-all-row.py` (the row in the real panel, in each language); `Tests/run-spell-session.py` (the suggestion with a stand-in table) |
+
+A suggestion chosen in the panel's list, with the mouse or the arrow keys, goes into
+TeXShop's replacement field. The field is tied to the edges of the panel's language
+pop-up and Change All to those of the panel's buttons, so the row lines up with the
+panel in every language. If the table or the controls are not found, the field and the
+button keep the sizes TeXShop gives them, and the replacement is typed.
+
+When it breaks: clicking a suggestion leaves the replacement field as it was, or the
+field and Change All do not line up with the controls above them. The row test fails
+with the language and the edge that moved. The suggestion has no test with the real
+panel; check it by hand (below).
+
+## Command-click on the title of a window
+
+| | |
+| --- | --- |
+| Private part | AppKit's frame view of the window (`window.contentView.superview`) and the title field inside it, found by a hit test |
+| Used by | Preview windows and the single window (`Sources/Windows/TSPreviewWindow.m`, `Sources/Windows/TSFullSplitWindow.m`) |
+| Code | `Sources/Windows/TSPreviewTitlePathMenu.h` (`TSPreviewTitlePathMenuEvent`) |
+| Test | `Tests/run-preview-title-path-menu.py` |
+
+On macOS 27 the title field takes a Command-click on the title text, so the path menu
+of the file does not open. TeXShop finds the field under the click, a text field
+outside the content view that holds the title of the window and is not being edited,
+and sends the click to the document icon instead, at the icon's height only. AppKit
+then shows its own path menu. Where the field is not found, the click is left as it
+is; the document icon still opens the menu.
+
+When it breaks: on macOS 27 or later, a Command-click on the title text of a Preview
+or of the single window does nothing, or the menu opens from places that are not the
+title. The test fails with "the actual AppKit title field is available" or "the click is
+forwarded to the standard document icon".
 
 ## Unicode block names of the Character Viewer
 
@@ -25,7 +144,7 @@ If the file is missing or cannot be read, or has no names for the language or fo
 a block, Character Info shows the English name of the block from Blocks.txt of
 the Unicode Character Database. Nothing else depends on the file.
 
-## After each major update of macOS
+### Checking the file
 
 For every new major version of macOS, including its betas, run
 
@@ -65,7 +184,7 @@ Steps, in short:
 The blocks of ICU are those of the Mac the script runs on (Unicode 17.0 on 27.2.1);
 the counts above were made against it.
 
-## When the check fails
+### When the check fails
 
 - The file moved or changed its format: find the new place or format (the
   Character Viewer is `CharacterPalette.app` in `/System/Library/Input Methods`),
@@ -84,3 +203,44 @@ the counts above were made against it.
 
 `python3 Tests/run-glyph-popover.py --tables COPY...` checks Character Info with the
 file of this Mac and with copies from other versions.
+
+## After each major update of macOS
+
+For every new major version of macOS, including its betas, run on that version
+
+```sh
+python3 Tests/run-pinned-link-preview.py
+python3 Tests/run-preview-window-chrome.py
+python3 Tests/run-experiment-themes.py
+python3 Tests/run-preview-scroller-knob.py
+python3 Tests/run-preview-scroll-pocket.py
+python3 Tests/run-spell-change-all-row.py
+python3 Tests/run-preview-title-path-menu.py
+python3 Scripts/check-unicode-block-titles.py
+python3 Tests/run-glyph-popover.py
+```
+
+and look at TeXShop itself:
+
+1. Tool tips of links: open a PDF with internal links (a document made with
+   hyperref), turn on Link Popups, and rest the pointer on a link. Only TeXShop's
+   popup shows; no yellow "Go to page" tool tip comes after it.
+2. Dark Preview: choose Dark in the Appearance item of the Preview. Scroll quickly
+   and change the magnification several times: the pages never flash white. Select
+   text and search for a word: the selection and the found text are clearly visible
+   on the dark page.
+3. Blur under the band (macOS 26 and later): open a document in the single window
+   and enter full screen. The blur under the toolbar ends at the same height over the
+   Preview as over the source.
+4. Spelling and Grammar panel: open Show Spelling and Grammar from a source window
+   with a misspelled word. Click a suggestion in the panel: it goes into the
+   replacement field below the panel. The field lines up with the language pop-up
+   and Change All with the buttons above it.
+5. Command-click on the title: in a Preview window and in the single window,
+   Command-click the title text. The path menu of the file opens.
+6. Unicode block names: as described in
+   [Unicode block names of the Character Viewer](#unicode-block-names-of-the-character-viewer).
+
+When a check fails, TeXShop still works, with the behavior listed in the table at
+the top. Fix the code named in that section, or, if no fix is found, note the macOS
+version and what users see in the release notes.

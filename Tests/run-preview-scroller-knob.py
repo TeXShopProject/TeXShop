@@ -24,18 +24,15 @@ MUTATIONS = {
     ),
     'fullscreen-gutter-stays-light': (
         'TSPreviewAppearance.h',
-        '    BOOL wanted = clip && (invert || (darkWindow && !TSPreviewFullScreenChromeIsDark(scrollView)));\n',
-        '    BOOL wanted = clip && (invert || darkWindow);\n',
-    ),
-    'gutter-over-pages': (
-        'TSPreviewAppearance.h',
-        '        [clip addSubview:gutter positioned:NSWindowBelow relativeTo:nil];\n',
-        '        [clip addSubview:gutter positioned:NSWindowAbove relativeTo:nil];\n',
-    ),
-    'gutter-not-inverted': (
-        'TSPreviewAppearance.h',
-        '    if (invert) color = TSPreviewInvertedColor(color);\n',
-        '',
+        '        if (TSPreviewFullScreenChromeIsDark(scrollView) && !invert) {\n'
+        '            subview.appearance = nil;\n'
+        '            subview.contentFilters = @[];\n'
+        '        } else {\n'
+        '            subview.appearance = light;\n'
+        '            subview.contentFilters = filters;\n'
+        '        }\n',
+        '        subview.appearance = light;\n'
+        '        subview.contentFilters = filters;\n',
     ),
     'fullscreen-fail-stays-dark': (
         'MyPDFKitView.m',
@@ -132,50 +129,24 @@ int main(void) {
         NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 420, 320)
             styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
         NSScrollView *full = Scroll(NSScrollerStyleLegacy);
+        NSView *gutter = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 200)];
+        [full addSubview:gutter];
         [window.contentView addSubview:full];
-        NSColor *scrollBackground = full.backgroundColor;
-        // The gutter of a preview whose look is not the window's (TSPreviewPlaceGutter).
-        NSView *(^Gutter)(void) = ^NSView *{ return objc_getAssociatedObject(full, sel_getUid("tsPreviewGutter")); };
-        CGFloat (^Gray)(void) = ^CGFloat{
-            NSView *g = Gutter();
-            if (!g.layer.backgroundColor) return -1;
-            NSColor *c = [NSColor colorWithCGColor:g.layer.backgroundColor];
-            c = [c colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-            return c ? (c.redComponent + c.greenComponent + c.blueComponent) / 3 : -1;
-        };
-        BOOL (^Shown)(void) = ^BOOL{
-            NSView *g = Gutter();
-            [g displayIfNeeded];
-            NSClipView *clip = full.contentView;
-            return g && !g.hidden && g.superview == clip && clip.subviews.firstObject == g &&
-                NSContainsRect(g.frame, clip.bounds) && NSContainsRect(g.frame, clip.documentView.frame);
-        };
-        window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
         TSApplyPreviewInversion(full, NO);
-        check(!Shown(), "a light page in a light window keeps PDFKit's gutter");
-        window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
-        TSApplyPreviewInversion(full, NO);
-        check(Shown() && Gray() > 0.8, "outside full screen the gutter of a light page in a dark window is light");
+        check([gutter.appearance.name isEqualToString:NSAppearanceNameAqua], "outside full screen the gutter is light");
         TSPreviewUseDarkFullScreenChrome(window, YES);
         check([window.appearance.name isEqualToString:NSAppearanceNameDarkAqua], "full screen uses the dark appearance");
-        check(!Shown(), "full screen leaves the gutter on the dark window");
+        check(gutter.appearance == nil, "full screen leaves the gutter on the dark window");
         check(full.scrollerKnobStyle == NSScrollerKnobStyleDark, "a light page keeps a dark knob in full screen");
         check(full.verticalScroller.appearance == nil && full.contentView.appearance == nil, "the scroller and the clip stay unset in full screen");
         TSApplyPreviewInversion(full, YES);
-        check(Shown() && Gray() < 0.35, "an inverted page draws the inverted light gutter");
+        check([gutter.appearance.name isEqualToString:NSAppearanceNameAqua], "an inverted page still draws the gutter light");
         check(full.scrollerKnobStyle == NSScrollerKnobStyleLight, "an inverted page keeps a light knob in full screen");
         TSApplyPreviewInversion(full, NO);
-        check(!Shown(), "a light page in full screen keeps the gutter on the dark window");
+        check(gutter.appearance == nil, "a light page in full screen keeps the gutter on the dark window");
         TSPreviewUseDarkFullScreenChrome(window, NO);
         check(window.appearance == nil, "leaving full screen follows the system");
-        window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
-        TSApplyPreviewInversion(full, NO);
-        check(Shown() && Gray() > 0.8, "leaving full screen draws the gutter light in a dark window");
-        window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
-        TSApplyPreviewInversion(full, YES);
-        check(Shown() && Gray() < 0.35, "a dark page in a light window has the inverted gutter");
-        check(full.drawsBackground && [full.backgroundColor isEqual:scrollBackground] && full.appearance == nil && full.contentFilters.count == 0,
-              "the scroll view keeps its background, which the blur under the toolbar takes");
+        check([gutter.appearance.name isEqualToString:NSAppearanceNameAqua], "leaving full screen draws the gutter light");
         printf("PASS: %d scroller knob checks\n", checks);
     }
     return 0;
@@ -187,7 +158,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-scroller-knob-') as temp:
     (temp/'test.m').write_text(program, encoding='utf-8')
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-I', str(root/'Tests'), *include_args(root),
                     '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
-                    str(temp/'test.m'), str(root/'Sources/Preview/TSPreviewPageOverlay.m'), '-o', str(temp/'test')], check=True)
+                    str(temp/'test.m'), '-o', str(temp/'test')], check=True)
     result = subprocess.run([str(temp/'test')], capture_output=True, text=True, timeout=60,
                             env=dict(os.environ, HOME=str(temp)))
     source_ok = fullscreen_product_calls(document)
