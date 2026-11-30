@@ -95,6 +95,7 @@
 #import "TSAdvancedFindPanelController.h"
 #import "TSWindowTheme.h"
 #import "TSRootFileResolver.h"
+#import "TSImagePages.h"
 
 
 #define COLORTIME  0.02
@@ -1870,12 +1871,14 @@ if (! skipTextWindow) {
 				 ([fileExtension isEqualToString: @"png"]) ||
 				 ([fileExtension isEqualToString: @"tif"])) {
 			imageFound = YES;
-			self.texRep = (NSPDFImageRep *)[NSBitmapImageRep imageRepWithContentsOfFile: imagePath];
+			// A TIFF of several pages is shown as the pages of a PDF.
+			NSData *pages = TSImagePagesPDFData([NSURL fileURLWithPath: imagePath]);
+			self.texRep = pages ? [NSPDFImageRep imageRepWithData: pages] : (NSPDFImageRep *)[NSBitmapImageRep imageRepWithContentsOfFile: imagePath];
 			[pdfWindow setTitle: [[[self fileURL] path] lastPathComponent]];
 			// [pdfWindow setRepresentedFilename: [self fileName]]; //mitsu July4
 			self.documentType = isTIFF;
-			[previousButton setEnabled:NO];
-			[nextButton setEnabled:NO];
+			[previousButton setEnabled:pages != nil];
+			[nextButton setEnabled:pages != nil];
 		} else if (([fileExtension isEqualToString: @"dvi"]) ||
 				 ([fileExtension isEqualToString: @"ps"]) ||
 				 ([fileExtension isEqualToString:@"eps"]))
@@ -1904,7 +1907,7 @@ if (! skipTextWindow) {
 				[self fillLogWindowIfVisible];
 
 			} else {
-				[pdfView setImageType: self.documentType];
+				[pdfView setImageType: [self.texRep isKindOfClass: [NSPDFImageRep class]] ? isPDF : self.documentType];
 				[pdfView setImageRep: self.texRep]; // this releases old one!
 
 				if (self.texRep != nil)
@@ -3414,6 +3417,8 @@ else {
 	if ([[NSFileManager defaultManager] fileExistsAtPath: imagePath]) {
 		if ((self.documentType == isTeX) || (self.documentType == isPDF))
 			aRep = [NSPDFImageRep imageRepWithContentsOfFile: imagePath];
+		else if (self.documentType == isTIFF && [self.texRep isKindOfClass: [NSPDFImageRep class]])
+			aRep = self.texRep; // the pages of a TIFF of several pages
 		else if (self.documentType == isJPG || self.documentType == isTIFF)
 			aRep = [NSImageRep imageRepWithContentsOfFile: imagePath];
 		if (aRep == nil)
@@ -3421,7 +3426,8 @@ else {
         // A PDF prints as Preview prints it: pages as shown (their /Rotate applied), turned to suit
         // the paper and scaled to fit it, with these choices in the print panel.
         if ([aRep isKindOfClass: [NSPDFImageRep class]]) {
-            printDocument = [[PDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
+            printDocument = (self.documentType == isTIFF) ? [[PDFDocument alloc] initWithData: [(NSPDFImageRep *)aRep PDFRepresentation]]
+                : [[PDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
             printOperation = printDocument ? TSPDFPrintOperation(printDocument, [self printInfo], self) : nil;
             if (printOperation == nil)
                 printDocument = nil;
