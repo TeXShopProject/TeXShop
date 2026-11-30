@@ -49,6 +49,13 @@
         NSString *title = [bundle localizedStringForKey:switchKey value:switchKey table:table];
         if (setting.length && title.length) [entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:category target:target text:[NSString stringWithFormat:@"%@ — %@", setting, title] weight:TSSettingsSearchWeightLabel command:NO]];
     };
+    // A choice whose title fills a value into a format, such as Use System Setting (Close), is found by each title.
+    void (^addFormat)(TSSettingsCategoryID, NSString *, NSString *, NSString *, NSString *, TSSettingsSearchWeight) = ^(TSSettingsCategoryID category, NSString *target, NSString *table, NSString *formatKey, NSString *valueKey, TSSettingsSearchWeight weight) {
+        NSString *format = [bundle localizedStringForKey:formatKey value:formatKey table:table];
+        NSString *value = [bundle localizedStringForKey:valueKey value:valueKey table:table];
+        if ([format componentsSeparatedByString:@"%@"].count == 2 && value.length)
+            [entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:category target:target text:[NSString stringWithFormat:format, value] weight:weight command:NO]];
+    };
     // Only resource keys and category/control identifiers live in the map. The
     // localized text is read from the same tables used by the interface.
 #include "TSSettingsSearchCatalog.inc"

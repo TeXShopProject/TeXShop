@@ -16,7 +16,7 @@
 "updates" = "Atualizações";
 
 /* Category overview */
-"general.summary" = "Inicialização, posições das janelas e ícone do Dock.";
+"general.summary" = "Inicialização e encerramento, posições das janelas e ícone do Dock.";
 "documents.summary" = "Codificação de texto e salvamento de documentos.";
 "editor.summary" = "Edição, destaque de sintaxe, recuos e parênteses.";
 "spelling.summary" = "Verificação ortográfica ao digitar e no LaTeX.";
@@ -28,8 +28,19 @@
 "updates.summary" = "Verificação automática e atualizações do software.";
 
 /* Approved catalog presentation */
-"group.general.0.title" = "Ao iniciar";
-"catalog.general.0.0.title" = "Abrir um documento vazio";
+"group.general.0.title" = "Ao iniciar e encerrar";
+"catalog.general.0.2.title" = "Janelas ao encerrar";
+"catalog.general.0.2.system" = "Usar o ajuste do sistema (%@)";
+"catalog.general.0.2.system.close" = "Fechar";
+"catalog.general.0.2.system.keep" = "Manter";
+"catalog.general.0.2.keep" = "Manter e reabrir na próxima abertura";
+"catalog.general.0.2.close" = "Fechar";
+"catalog.general.0.2.note.closes" = "Encerrar com ⌥⌘Q fecha todas as janelas.";
+"catalog.general.0.2.note.keeps" = "Encerrar com ⌥⌘Q mantém as janelas e as reabre na próxima abertura.";
+"catalog.general.0.2.note.system-closes" = "Segue “Fechar janelas ao encerrar um aplicativo” em Mesa e Dock nos Ajustes do Sistema. Encerrar com ⌥⌘Q fecha todas as janelas.";
+"catalog.general.0.2.note.system-keeps" = "Segue “Fechar janelas ao encerrar um aplicativo” em Mesa e Dock nos Ajustes do Sistema. Encerrar com ⌥⌘Q mantém as janelas e as reabre na próxima abertura.";
+"catalog.general.0.2.note.restore-off" = "O ajuste oculto RestoreWindows está desativado, então as janelas não são reabertas.";
+"catalog.general.0.0.title" = "Abrir um documento vazio ao iniciar";
 "catalog.general.0.1.title" = "Usar editor externo";
 "catalog.general.0.1.note" = "Ao abrir um arquivo de código-fonte, mostra apenas a pré-visualização; o código-fonte é editado em outro editor. Para editá-lo no TeXShop, use Abrir para editar...";
 "group.general.1.title" = "Janelas";

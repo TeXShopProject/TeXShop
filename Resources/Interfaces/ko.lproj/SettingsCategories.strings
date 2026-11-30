@@ -16,7 +16,7 @@
 "updates" = "업데이트";
 
 /* Category overview */
-"general.summary" = "시작 동작, 윈도우 위치 및 Dock 아이콘을 설정합니다.";
+"general.summary" = "시작 및 종료 동작, 윈도우 위치 및 Dock 아이콘을 설정합니다.";
 "documents.summary" = "텍스트 인코딩과 문서 저장 방식을 설정합니다.";
 "editor.summary" = "편집, 구문 하이라이트, 들여쓰기 및 괄호 짝 표시를 설정합니다.";
 "spelling.summary" = "입력 중 맞춤법 검사와 LaTeX 맞춤법 검사 방식을 설정합니다.";
@@ -28,8 +28,19 @@
 "updates.summary" = "자동 확인 및 소프트웨어 업데이트를 설정합니다.";
 
 /* Approved catalog presentation */
-"group.general.0.title" = "시작 시";
-"catalog.general.0.0.title" = "빈 문서 열기";
+"group.general.0.title" = "시작 및 종료";
+"catalog.general.0.2.title" = "종료 시 윈도우";
+"catalog.general.0.2.system" = "시스템 설정 따르기(%@)";
+"catalog.general.0.2.system.close" = "닫기";
+"catalog.general.0.2.system.keep" = "유지";
+"catalog.general.0.2.keep" = "유지하고 다음 실행 시 다시 열기";
+"catalog.general.0.2.close" = "닫기";
+"catalog.general.0.2.note.closes" = "⌥⌘Q로 종료하면 모든 윈도우를 닫습니다.";
+"catalog.general.0.2.note.keeps" = "⌥⌘Q로 종료하면 윈도우를 유지하고 다음 실행 시 다시 엽니다.";
+"catalog.general.0.2.note.system-closes" = "시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘응용 프로그램을 종료하면 윈도우 닫기’를 따릅니다. ⌥⌘Q로 종료하면 모든 윈도우를 닫습니다.";
+"catalog.general.0.2.note.system-keeps" = "시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘응용 프로그램을 종료하면 윈도우 닫기’를 따릅니다. ⌥⌘Q로 종료하면 윈도우를 유지하고 다음 실행 시 다시 엽니다.";
+"catalog.general.0.2.note.restore-off" = "숨겨진 설정 RestoreWindows가 꺼져 있어 윈도우를 다시 열지 않습니다.";
+"catalog.general.0.0.title" = "시작 시 빈 문서 열기";
 "catalog.general.0.1.title" = "외부 편집기 사용";
 "catalog.general.0.1.note" = "소스 파일을 열면 미리보기만 표시하고, 소스는 다른 편집기에서 편집합니다. TeXShop에서 편집하려면 ‘편집용으로 열기...’를 사용합니다.";
 "group.general.1.title" = "윈도우";
