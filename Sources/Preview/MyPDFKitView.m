@@ -1140,12 +1140,12 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
 	if (pdfDoc) {
         [self setDocument:pdfDoc];
     } else if ([self doReleaseDocument]) {
-		pdfDoc = [[PDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
+		pdfDoc = [[TSLivePDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
 		[self setDocument: pdfDoc];
 		// [pdfDoc release];
 	} else {
 		theData = [NSData dataWithContentsOfURL: [NSURL fileURLWithPath: imagePath]];
-		pdfDoc = [[PDFDocument alloc] initWithData: theData];
+		pdfDoc = [[TSLivePDFDocument alloc] initWithData: theData];
 		[self setDocument: pdfDoc];
 	}
     
@@ -1453,14 +1453,14 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
 
 	if ([self doReleaseDocument]) {
 		// NSLog(@"texshop release");
-		pdfDoc = [[PDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
+		pdfDoc = [[TSLivePDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
 		[self setDocument: pdfDoc];
 		// [pdfDoc release];
 	} else {
 		oldDoc = [self document];
 		theData = [NSData dataWithContentsOfURL: [NSURL fileURLWithPath: imagePath]];
-		pdfDoc = [[PDFDocument alloc] initWithData: theData];
-		// pdfDoc = [[PDFDocument alloc] initWithData: theData];
+		pdfDoc = [[TSLivePDFDocument alloc] initWithData: theData];
+		// pdfDoc = [[TSLivePDFDocument alloc] initWithData: theData];
 		[self setDocument: pdfDoc];
 		if (oldDoc != NULL) {
 			[oldDoc setDelegate: NULL];
@@ -1683,12 +1683,12 @@ if ((atLeastHighSierra) && (self.PDFFlashFix))
    }
 
     if ([self doReleaseDocument]) {
-        pdfDoc = [[PDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
+        pdfDoc = [[TSLivePDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
         [self setDocument: pdfDoc];
    } else {
         oldDoc = [self document];
         theData = [NSData dataWithContentsOfURL: [NSURL fileURLWithPath: imagePath]];
-        pdfDoc = [[PDFDocument alloc] initWithData: theData];
+        pdfDoc = [[TSLivePDFDocument alloc] initWithData: theData];
         [self setDocument: pdfDoc];
         if (oldDoc != NULL) {
             [oldDoc setDelegate: NULL];
@@ -1863,9 +1863,9 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
     PDFDocument *pdfDoc = [self.myDocument externalPDFChecksAllowed] ? TSInitialPDFSnapshot(imagePath, loadedSignature) : nil;
     // If no snapshot can be made, load the file itself.
     if (!pdfDoc && [self doReleaseDocument])
-        pdfDoc = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:imagePath]];
+        pdfDoc = [[TSLivePDFDocument alloc] initWithURL:[NSURL fileURLWithPath:imagePath]];
     else if (!pdfDoc)
-        pdfDoc = [[PDFDocument alloc] initWithData:[NSData dataWithContentsOfFile:imagePath]];
+        pdfDoc = [[TSLivePDFDocument alloc] initWithData:[NSData dataWithContentsOfFile:imagePath]];
     [self reShowWithDocument:pdfDoc];
     [self.myDocument notePDFLoadedAtPath:imagePath signature:loadedSignature changeTime:loadedChangeTime];
 }

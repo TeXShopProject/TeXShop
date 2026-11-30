@@ -575,66 +575,14 @@ BOOL TSContentWidthMeasureSlice(PDFDocument *document, PDFDisplayBox box, NSTime
 
 #pragma mark Annotation edits
 
-static void TSContentWidthSwizzle(Class cls, SEL original, SEL replacement)
-{
-    Method first = class_getInstanceMethod(cls, original);
-    Method second = class_getInstanceMethod(cls, replacement);
-    if (first && second) method_exchangeImplementations(first, second);
-}
-
-@interface PDFPage (TSContentWidthAnnotations)
-- (void)ts_contentWidth_addAnnotation:(PDFAnnotation *)annotation;
-- (void)ts_contentWidth_removeAnnotation:(PDFAnnotation *)annotation;
-@end
-
-// Inserting, deleting or reordering pages leaves the clone file behind. The fast path
-// would store the old page's ink under the new page and mark the document complete.
-@interface PDFDocument (TSContentWidthStructure)
-- (void)ts_contentWidth_insertPage:(PDFPage *)page atIndex:(NSUInteger)index;
-- (void)ts_contentWidth_removePageAtIndex:(NSUInteger)index;
-- (void)ts_contentWidth_exchangePageAtIndex:(NSUInteger)index withPageAtIndex:(NSUInteger)other;
-@end
-
-@implementation PDFPage (TSContentWidthAnnotations)
-+ (void)load
-{
-    TSContentWidthSwizzle(self, @selector(addAnnotation:), @selector(ts_contentWidth_addAnnotation:));
-    TSContentWidthSwizzle(self, @selector(removeAnnotation:), @selector(ts_contentWidth_removeAnnotation:));
-}
-- (void)ts_contentWidth_addAnnotation:(PDFAnnotation *)annotation
-{
-    [self ts_contentWidth_addAnnotation:annotation];
-    TSContentWidthNoteAnnotationChange(self.document);
-}
-- (void)ts_contentWidth_removeAnnotation:(PDFAnnotation *)annotation
-{
-    PDFDocument *document = self.document;
-    [self ts_contentWidth_removeAnnotation:annotation];
-    TSContentWidthNoteAnnotationChange(document);
-}
-@end
-
-@implementation PDFDocument (TSContentWidthStructure)
-+ (void)load
-{
-    TSContentWidthSwizzle(self, @selector(insertPage:atIndex:), @selector(ts_contentWidth_insertPage:atIndex:));
-    TSContentWidthSwizzle(self, @selector(removePageAtIndex:), @selector(ts_contentWidth_removePageAtIndex:));
-    TSContentWidthSwizzle(self, @selector(exchangePageAtIndex:withPageAtIndex:),
-                          @selector(ts_contentWidth_exchangePageAtIndex:withPageAtIndex:));
-}
-- (void)ts_contentWidth_insertPage:(PDFPage *)page atIndex:(NSUInteger)index
-{
-    [self ts_contentWidth_insertPage:page atIndex:index];
-    TSContentWidthNoteDrawingDiverged(self);
-}
-- (void)ts_contentWidth_removePageAtIndex:(NSUInteger)index
-{
-    [self ts_contentWidth_removePageAtIndex:index];
-    TSContentWidthNoteDrawingDiverged(self);
-}
-- (void)ts_contentWidth_exchangePageAtIndex:(NSUInteger)index withPageAtIndex:(NSUInteger)other
-{
-    [self ts_contentWidth_exchangePageAtIndex:index withPageAtIndex:other];
-    TSContentWidthNoteDrawingDiverged(self);
-}
-@end
+// Edits of a displayed document: its pages and the document itself say so (TSLivePDFDocument).
+__attribute__((constructor)) static void TSContentWidthObserveEdits(void)
+{ @autoreleasepool {
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserverForName:TSLivePDFAnnotationsChangedNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        TSContentWidthNoteAnnotationChange(note.object);
+    }];
+    [center addObserverForName:TSLivePDFPagesChangedNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        TSContentWidthNoteDrawingDiverged(note.object);
+    }];
+}}
