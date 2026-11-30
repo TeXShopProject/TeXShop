@@ -53,7 +53,7 @@ Character Viewer of macOS
 (`/System/Library/Input Methods/CharacterPalette.app/Contents/Resources/UnicodeBlocks_Title.loctable`);
 where it is missing, or has no name for the language or the block, the English name
 is shown. That file has to be checked after each major update of macOS; see
-[Resources read from macOS](macOS-resources.md).
+[Parts of macOS that are not public](macOS-resources.md#unicode-block-names-of-the-character-viewer).
 
 ## OgreKit and Sparkle
 
