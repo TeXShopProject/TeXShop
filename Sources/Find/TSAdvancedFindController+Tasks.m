@@ -2,7 +2,7 @@
 // Replace All and Find All as background tasks: the search runs on a copy of the text, the text views are read-only
 // meanwhile, and the result is applied in one step at the end.
 #import "TSAdvancedFindController+Private.h"
-#import <objc/runtime.h>
+#import "TSAdvancedFindTextView.h"
 
 #define TSLocalized TSAdvancedFindLocalized
 
@@ -182,18 +182,10 @@ static NSMapTable<NSTextView *, NSValue *> *TSAnchorsFollowingEdits(NSMapTable<N
     return mapped;
 }
 
-/// Laying out a replacement resizes the text view. `_resizeTextViewForTextContainer:` then scrolls, and so does
-/// `_scrollRangeToVisible:forceCenter:` for the caret. Both go through `scrollClipView:toPoint:`, which calls
-/// `scrollToPoint:` and `translateOriginToPoint:`. A direct `setBoundsOrigin:` is the other way the frame change
-/// moves the clip. The resize also goes through `_reflectDocumentViewFrameChange` → `_scrollTo:` → `tile` →
-/// `translateOriginToPoint:`, which calls neither of those. With wrapping off, that draws the left edge for one
-/// frame before the anchor is put back, even when the replacement keeps the advance (#72). While a hold is in
-/// force all three do nothing. The anchor restore is the scroll that should happen.
-static IMP TSOriginalScrollClipView;
-static IMP TSOriginalSetBoundsOrigin;
-static IMP TSOriginalTranslateOrigin;
-static int TSClipHoldCount;
-static BOOL TSAllowClipScroll;
+/// Laying out a replacement resizes the text view. AppKit then scrolls the clip, and with wrapping off that draws the
+/// left edge for one frame before the anchor is put back, even when the replacement keeps the advance (#72). The text
+/// views of the documents have a clip view that stays still while a hold is in force (TSAdvancedFindHoldScrollsOf,
+/// TSAdvancedFindTextView.m). The anchor restore is the scroll that should happen.
 /// Undo managers that still owe a hold to a Replace All redo. The number is how many later undos have stacked
 /// their own redo above that one. Zero means the next redo is the Replace All redo (#72).
 static NSMapTable<NSUndoManager *, NSNumber *> *TSRedoHolds;
@@ -227,37 +219,10 @@ static BOOL TSConsumeRedoHold(NSUndoManager *undo)
 static void TSPushClipHold(void);
 static void TSPopClipHold(void);
 
-static void TSHeldScrollClipView(NSScrollView *scroll, SEL _cmd, NSClipView *clip, NSPoint point)
-{
-    if (TSClipHoldCount > 0 && !TSAllowClipScroll)
-        return;
-    ((void (*)(id, SEL, NSClipView *, NSPoint))TSOriginalScrollClipView)(scroll, @selector(scrollClipView:toPoint:), clip, point);
-}
-
-static void TSHeldSetBoundsOrigin(NSClipView *clip, SEL _cmd, NSPoint origin)
-{
-    if (TSClipHoldCount > 0 && !TSAllowClipScroll)
-        return;
-    ((void (*)(id, SEL, NSPoint))TSOriginalSetBoundsOrigin)(clip, @selector(setBoundsOrigin:), origin);
-}
-
-static void TSHeldTranslateOrigin(NSView *view, SEL _cmd, NSPoint point)
-{
-    if (TSClipHoldCount > 0 && !TSAllowClipScroll && [view isKindOfClass:NSClipView.class])
-        return;
-    ((void (*)(id, SEL, NSPoint))TSOriginalTranslateOrigin)(view, @selector(translateOriginToPoint:), point);
-}
-
 static void TSInstallClipHold(void)
 {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        Method scroll = class_getInstanceMethod(NSScrollView.class, @selector(scrollClipView:toPoint:));
-        TSOriginalScrollClipView = method_setImplementation(scroll, (IMP)TSHeldScrollClipView);
-        Method origin = class_getInstanceMethod(NSClipView.class, @selector(setBoundsOrigin:));
-        TSOriginalSetBoundsOrigin = method_setImplementation(origin, (IMP)TSHeldSetBoundsOrigin);
-        Method translate = class_getInstanceMethod(NSView.class, @selector(translateOriginToPoint:));
-        TSOriginalTranslateOrigin = method_setImplementation(translate, (IMP)TSHeldTranslateOrigin);
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
         [center addObserverForName:NSUndoManagerWillUndoChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
             // Posted before the undo handlers. A later undo (typing, after Replace All was undone) stacks its redo
@@ -291,16 +256,24 @@ static void TSInstallClipHold(void)
 static void TSPushClipHold(void)
 {
     TSInstallClipHold();
-    TSClipHoldCount++;
+    TSAdvancedFindChangeScrollHolds(1);
 }
 
 static void TSPopClipHold(void)
 {
-    if (TSClipHoldCount > 0)
-        TSClipHoldCount--;
+    TSAdvancedFindChangeScrollHolds(-1);
 }
 
 static void TSFinishPlace(NSMapTable<NSTextView *, NSValue *> *anchors);
+
+/// The origin the clip can scroll to, asked as a scroll that is allowed: a held clip answers with where it is.
+static NSPoint TSReachableOrigin(NSClipView *clip, NSRect proposed)
+{
+    BOOL allowed = TSAdvancedFindAllowHeldScrolls(YES);
+    NSPoint point = [clip constrainBoundsRect:proposed].origin;
+    TSAdvancedFindAllowHeldScrolls(allowed);
+    return point;
+}
 
 static void TSScroll(NSTextView *view, CGFloat x, CGFloat y)
 {
@@ -312,7 +285,7 @@ static void TSScroll(NSTextView *view, CGFloat x, CGFloat y)
     // stops short of the bottom by the bottom inset. constrainBoundsRect: is the range the scroller itself uses (#72).
     NSRect proposed = clip.bounds;
     proposed.origin = NSMakePoint(x, y);
-    NSPoint point = [clip constrainBoundsRect:proposed].origin;
+    NSPoint point = TSReachableOrigin(clip, proposed);
     x = point.x;
     y = point.y;
     // A correction of less than a point is the scroller's pixel alignment. Applying it moves the clip the test, and
@@ -322,10 +295,10 @@ static void TSScroll(NSTextView *view, CGFloat x, CGFloat y)
         [scroll.horizontalRulerView setNeedsDisplay:YES];
         return;
     }
-    TSAllowClipScroll = YES;
+    BOOL allowed = TSAdvancedFindAllowHeldScrolls(YES);
     [clip scrollToPoint:NSMakePoint(x, y)];
     [scroll reflectScrolledClipView:clip];
-    TSAllowClipScroll = NO;
+    TSAdvancedFindAllowHeldScrolls(allowed);
     // The line numbers draw from the clip origin. A scroll that the ruler missed leaves them on the old lines (#72).
     [scroll.verticalRulerView setNeedsDisplay:YES];
     [scroll.horizontalRulerView setNeedsDisplay:YES];
@@ -583,7 +556,7 @@ static void TSRestoreClipOrigin(NSMapTable<NSTextView *, NSValue *> *anchors)
         TSScrollAnchor anchor = TSAnchorFromValue([anchors objectForKey:view]);
         NSRect proposed = clip.bounds;
         proposed.origin = NSMakePoint(anchor.clipX, anchor.clipY);
-        NSPoint reachable = [clip constrainBoundsRect:proposed].origin;
+        NSPoint reachable = TSReachableOrigin(clip, proposed);
         // The edit can leave the frame at the window width. Scrolling now would clamp to the corner and draw it.
         // The next turn grows the frame, then scrolls (#72).
         if (fabs(reachable.x - anchor.clipX) > 1 || fabs(reachable.y - anchor.clipY) > 1)
@@ -718,7 +691,7 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
             // WillRedo pushed the hold before the text redo, which is registered ahead of this handler.
             NSUndoManager *redoUndo = again.undoManager;
             TSRegisterPlaceUndo(redoUndo, again, beforeSelections, beforeAnchors, afterSelections, afterAnchors);
-            if (TSClipHoldCount == 0)
+            if (TSAdvancedFindScrollHolds() == 0)
                 TSPushClipHold();
             [redoUndo disableUndoRegistration];
             TSApplySelections(afterSelections);
