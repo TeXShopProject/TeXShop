@@ -24,9 +24,22 @@ MUTATIONS = {
     'bs-overridden': ('width = saw ? MAX(width, value) : value;', 'width = value;'),
     # The fast path accepts an encrypted document. The worker check is removed below too.
     'encrypted-allowed': ('document.isEncrypted || document.isLocked || ', ''),
+    # An annotation added or removed in memory is not heard of: the clone file stays in use.
+    'annotation-edits-unheard': ('        TSContentWidthNoteAnnotationChange(note.object);\n', '        (void)note;\n'),
+    # Pages inserted, removed or exchanged are not heard of.
+    'page-edits-unheard': ('        TSContentWidthNoteDrawingDiverged(note.object);\n', '        (void)note;\n'),
+}
+# Mutations of the displayed document and its pages (TSExternalPDFSnapshot.m).
+SNAPSHOT_MUTATIONS = {
+    'pages-not-live': ('    return [TSLivePDFPage class];\n', '    return [PDFPage class];\n'),
+    'removal-unheard': ('''    [super removeAnnotation:annotation];
+    if (document)
+        [NSNotificationCenter.defaultCenter postNotificationName:TSLivePDFAnnotationsChangedNotification object:document];
+''', '''    [super removeAnnotation:annotation];
+'''),
 }
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+parser.add_argument('--mutation', choices=sorted([*MUTATIONS, *SNAPSHOT_MUTATIONS]))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 
@@ -35,6 +48,7 @@ program = r'''
 #import <PDFKit/PDFKit.h>
 #import <objc/runtime.h>
 #import "TSContentWidth.h"
+#import "TSExternalPDFReload.h"
 #import "TSContentZoom.h"
 
 static NSUInteger checks;
@@ -555,8 +569,9 @@ int main(int argc, char **argv) {
         check(quietScan == TSContentWidthScanAllow && quietElapsed < 0.05,
               [NSString stringWithFormat:@"a long document does not open its pages on the main thread (%.3f s)", quietElapsed]);
 
-        // A page inserted during the draw advances the generation. The ink of that draw stays out.
-        PDFDocument *edited = [[PDFDocument alloc] initWithData:pdfPages(@[
+        // A page inserted during the draw advances the generation. The ink of that draw stays out. The
+        // document is one a Preview shows, whose pages and structure say when they change.
+        PDFDocument *edited = [[TSLivePDFDocument alloc] initWithData:pdfPages(@[
             @{@"media": @"[0 0 200 100]", @"rotate": @0, @"stream": @""},
         ])];
         check(edited.pageCount == 1, @"the page that will change during the draw opens");
@@ -591,7 +606,12 @@ with tempfile.TemporaryDirectory() as temp:
     home.mkdir()
     work.mkdir()
     source = (root / 'Sources/Preview/TSContentWidth.m').read_text()
-    if args.mutation:
+    snapshot = (root / 'Sources/Preview/TSExternalPDFSnapshot.m').read_text()
+    if args.mutation in SNAPSHOT_MUTATIONS:
+        old, new = SNAPSHOT_MUTATIONS[args.mutation]
+        assert snapshot.count(old) == 1, args.mutation
+        snapshot = snapshot.replace(old, new)
+    elif args.mutation:
         old, new = MUTATIONS[args.mutation]
         found = source.count(old)
         expect = 2 if args.mutation == 'crop-includes-outside' else 1
@@ -602,10 +622,11 @@ with tempfile.TemporaryDirectory() as temp:
             assert source.count(second) == 1, source.count(second)
             source = source.replace(second, '')
     (temp / 'TSContentWidth.m').write_text(source)
+    (temp / 'TSExternalPDFSnapshot.m').write_text(snapshot)
     (temp / 'test.m').write_text(program)
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
                     '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'), str(temp / 'TSContentWidth.m'),
-                    str(root / 'Sources/Preview/TSExternalPDFSnapshot.m'), '-o', str(temp / 'test')], check=True)
+                    str(temp / 'TSExternalPDFSnapshot.m'), '-I', str(root / 'Sources/Preview'), '-o', str(temp / 'test')], check=True)
     env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(work) + '/')
     result = subprocess.run([str(temp / 'test'), str(work)], capture_output=True, text=True, env=env, timeout=300)
     output = result.stdout + result.stderr

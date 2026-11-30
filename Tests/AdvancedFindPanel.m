@@ -813,6 +813,7 @@ static BOOL MakeScrolledSourceMode(NSString *text, NSLineBreakMode mode, CGFloat
         view.richText = NO;
         view.defaultParagraphStyle = style;
         scroll.documentView = view;
+        TSAdvancedFindHoldScrollsOf(view); // as the text views of the documents do when they come out of the nib
         [window.contentView addSubview:scroll];
         [views addObject:view];
     }
