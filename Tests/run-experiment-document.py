@@ -229,7 +229,7 @@ static BOOL auxCopied;
 @public
     Node *scrapWindow, *scrapPDFWindow, *scrapPDFKitView, *scrapTextView;
     Node *outputWindow, *outputText, *pdfWindow, *_htmlWindow, *annotationChoices;
-    BOOL fileIsTex;
+    BOOL fileIsTex, _closingDocument;
     NSInteger whichScript;
     NSInteger _ownTextFile;
 }
