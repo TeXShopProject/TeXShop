@@ -31,4 +31,4 @@ def prelude(root):
 
 def sources(root):
     """Production files the Experiment preview needs at link time."""
-    return [str(Path(root)/'Sources/Preview/OverView.m')]
+    return [str(Path(root)/'Sources/Preview/OverView.m'), str(Path(root)/'Sources/Preview/TSPreviewPageOverlay.m')]

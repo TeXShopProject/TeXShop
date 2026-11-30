@@ -137,6 +137,7 @@ program = r'''
 #import <PDFKit/PDFKit.h>
 #import <objc/runtime.h>
 #import "TestAppKitIsolation.h"
+#import "TSPreviewAppearance.h"
 #import "TSPreviewPanePlace.h"
 #import "TSPreviewScrollerKeeper.h"
 #import "TSLinkPreviewView.h"
@@ -1002,7 +1003,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-restore-state-') as directory:
     (temp / 'test.m').write_text(program, encoding='latin1')
     # The popup class compiles from the source tree's include paths; a mutation changes this copy only.
     (temp / 'TSLinkPreviewView.m').write_text(popup_source, encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'PDFKit',
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'PDFKit', '-framework', 'CoreImage',
                     '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'),
                     str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Preview/TSOutlineExpansion.m'), str(temp / 'TSLinkPreviewView.m'),
                     str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], check=True)
