@@ -225,7 +225,8 @@ themes = {}
 for folder, prefix in (('Resources/TeXShop/Themes', ''), ('Resources/Themes', 'reserve-')):
     for path in sorted((ROOT / folder).glob('*.plist')):
         themes[prefix + path.stem] = plistlib.loads(path.read_bytes())
-assert len(themes) == 11, sorted(themes)
+# The nine themes of 6.00, the fourteen based on those of CotEditor and the two reserve copies.
+assert len(themes) == 25, sorted(themes)
 lite = themes['LiteTheme']
 # A theme made before the bracket, expl3, footnote, XML and fullwidth keys existed.
 themes['made-up-old'] = {key: lite[key] for key in ('EditorBackground', 'EditorText', 'SyntaxComment', 'SyntaxCommand',

@@ -35,9 +35,9 @@
 	</array>
 	<key>EditorFlash</key>
 	<array>
-		<real>0.388235</real>
-		<real>0.454902</real>
-		<real>0.560784</real>
+		<real>0.184314</real>
+		<real>0.254902</real>
+		<real>0.333333</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorHighlightBraces</key>
@@ -93,9 +93,9 @@
 	</array>
 	<key>EditorSelection</key>
 	<array>
-		<real>0.654902</real>
-		<real>0.792157</real>
-		<real>1.0</real>
+		<real>0.247059</real>
+		<real>0.388235</real>
+		<real>0.545098</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorSelectionUsesSystemColor</key>

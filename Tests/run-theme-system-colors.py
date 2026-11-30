@@ -272,6 +272,15 @@ int main(int argc, char **argv) { @autoreleasepool {
 # The selection colors chosen for the bundled themes (the switch off), and their switches.
 CHOSEN = {'LiteTheme': 'B3D7FF', 'GLG-Lite': 'B3D7FF', 'Manteuffel': 'B3D7FF', 'TransparentTheme': 'B3D7FF', 'SolarizedLite': 'B3D7FF',
           'DarkTheme': '3F638B', 'PreTeXt-Dark': '3F638B', 'Dracula': '44475A', 'SolarizedDark': '274642'}
+# The themes based on those of CotEditor keep CotEditor's switches: (cursor uses the system color, selection uses the
+# system color, selection color). A selection color kept only for the switch turned off is TeXShop's for the
+# appearance where CotEditor's could not be read under the text.
+COTEDITOR = {'Anura': (True, True, 'A7CAFF'), 'Anura (Dark)': (True, True, '3F638B'), 'Classic': (True, True, 'A7CAFF'),
+             'Classic (Dark)': (True, True, '3F638B'), 'Dendrobates': (True, True, 'A7CAFF'),
+             'Dendrobates (Dark)': (True, True, '314F78'), 'Kawazu': (True, False, 'DDE6D9'), 'Lakritz': (True, False, '403E26'),
+             'Mono': (False, True, 'A7CAFF'), 'Note': (False, False, 'EBD74E'), 'Printen': (False, False, '665643'),
+             'Pulse': (False, False, '3B596C'), 'Resinifictrix': (False, False, 'C2D1D7'),
+             'Resinifictrix (Dark)': (False, False, '4D5E66')}
 
 
 def luminance(c):
@@ -287,7 +296,16 @@ def contrast(a, b):
 def bundled():
     folder = root / 'Resources/TeXShop/Themes'
     names = sorted(p.stem for p in folder.glob('*.plist'))
-    assert names == sorted(CHOSEN), names
+    assert names == sorted(list(CHOSEN) + list(COTEDITOR)), names
+    for name, (cursor, system, chosen) in COTEDITOR.items():
+        theme = plistlib.loads((folder / (name + '.plist')).read_bytes())
+        assert theme['EditorInsertionPointUsesSystemColor'] is cursor and theme['EditorSelectionUsesSystemColor'] is system, name
+        selection = theme['EditorSelection']
+        assert len(selection) == 4 and selection[3] == 1, name
+        assert '%02X%02X%02X' % tuple(round(x * 255) for x in selection[:3]) == chosen, name
+        # Readable whether the switches are on or off.
+        assert contrast(theme['EditorText'], selection) >= 3, (name, contrast(theme['EditorText'], selection))
+        assert contrast(theme['EditorInsertionPoint'], theme['EditorBackground']) >= 4.5, name
     for name, chosen in CHOSEN.items():
         theme = plistlib.loads((folder / (name + '.plist')).read_bytes())
         assert theme['EditorInsertionPointUsesSystemColor'] is False, name
@@ -300,7 +318,7 @@ def bundled():
         assert '<key>EditorInsertionPointUsesSystemColor</key>\n\t<false/>' in text and '<key>EditorSelectionUsesSystemColor</key>\n\t<true/>' in text, name
     for name in ('LiteTheme', 'DarkTheme'):
         assert (root / 'Resources/Themes' / (name + '.plist')).read_bytes() == (folder / (name + '.plist')).read_bytes(), name
-    print('PASS: %d bundled themes and the 2 copies inside TeXShop have the switches and selection colors chosen' % len(CHOSEN))
+    print('PASS: %d bundled themes and the 2 copies inside TeXShop have the switches and selection colors chosen' % (len(CHOSEN) + len(COTEDITOR)))
 
 
 def run(parts, label):

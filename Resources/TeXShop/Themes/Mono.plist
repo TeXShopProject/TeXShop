@@ -265,44 +265,44 @@
 	</array>
 	<key>explFunction</key>
 	<array>
-		<real>0.317647</real>
-		<real>0.317647</real>
-		<real>0.317647</real>
+		<real>0.180392</real>
+		<real>0.180392</real>
+		<real>0.180392</real>
 		<integer>1</integer>
 	</array>
 	<key>explIntenseFunction</key>
 	<array>
-		<real>0.458824</real>
-		<real>0.458824</real>
-		<real>0.458824</real>
+		<real>0.239216</real>
+		<real>0.239216</real>
+		<real>0.239216</real>
 		<integer>1</integer>
 	</array>
 	<key>explIntenseVariable</key>
 	<array>
-		<real>0.458824</real>
-		<real>0.458824</real>
-		<real>0.458824</real>
+		<real>0.341176</real>
+		<real>0.341176</real>
+		<real>0.341176</real>
 		<integer>1</integer>
 	</array>
 	<key>explVariable</key>
 	<array>
-		<real>0.458824</real>
-		<real>0.458824</real>
-		<real>0.458824</real>
+		<real>0.290196</real>
+		<real>0.290196</real>
+		<real>0.290196</real>
 		<integer>1</integer>
 	</array>
 	<key>explmsg</key>
 	<array>
-		<real>0.458824</real>
-		<real>0.458824</real>
-		<real>0.458824</real>
+		<real>0.380392</real>
+		<real>0.380392</real>
+		<real>0.380392</real>
 		<integer>1</integer>
 	</array>
 	<key>explmykey</key>
 	<array>
-		<real>0.458824</real>
-		<real>0.458824</real>
-		<real>0.458824</real>
+		<real>0.419608</real>
+		<real>0.419608</real>
+		<real>0.419608</real>
 		<integer>1</integer>
 	</array>
 	<key>explmykeyArgument</key>

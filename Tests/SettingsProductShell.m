@@ -243,6 +243,10 @@ int main(int argc,char **argv){@autoreleasepool{
    for(NSString *key in keys){
     NSColor *shown=[[[owner valueForKey:wellsByKey[key]] color] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     NSColor *drawn=[[colors opaqueColorForKey:key fromDictionary:edited isWindowDark:dark] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    // A theme whose cursor uses the system color shows the system's cursor color, as the window draws it.
+    if([key isEqual:@"EditorInsertionPoint"]&&[edited[@"EditorInsertionPointUsesSystemColor"] isKindOfClass:NSNumber.class]&&[edited[@"EditorInsertionPointUsesSystemColor"] boolValue]){
+     __block NSColor *system=nil;[[NSAppearance appearanceNamed:appearance] performAsCurrentDrawingAppearance:^{system=[NSColor.textInsertionPointColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];}];drawn=system;
+    }
     Check(shown && drawn && fabs(shown.redComponent-drawn.redComponent)<1e-4 && fabs(shown.greenComponent-drawn.greenComponent)<1e-4 && fabs(shown.blueComponent-drawn.blueComponent)<1e-4,
           [NSString stringWithFormat:@"The %@ well shows the color drawn (%@ without %@, %@)",key,name,[lost componentsJoinedByString:@"+"],appearance]);
     compared++;

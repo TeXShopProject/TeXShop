@@ -35,9 +35,9 @@
 	</array>
 	<key>EditorFlash</key>
 	<array>
-		<real>0.356863</real>
-		<real>0.423529</real>
-		<real>0.529412</real>
+		<real>0.152941</real>
+		<real>0.223529</real>
+		<real>0.301961</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorHighlightBraces</key>
@@ -70,9 +70,9 @@
 	</array>
 	<key>EditorInsertionPoint</key>
 	<array>
-		<real>0.0</real>
-		<real>0.0</real>
-		<real>0.0</real>
+		<real>1.0</real>
+		<real>1.0</real>
+		<real>1.0</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorInsertionPointUsesSystemColor</key>
@@ -93,9 +93,9 @@
 	</array>
 	<key>EditorSelection</key>
 	<array>
-		<real>0.654902</real>
-		<real>0.792157</real>
-		<real>1.0</real>
+		<real>0.247059</real>
+		<real>0.388235</real>
+		<real>0.545098</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorSelectionUsesSystemColor</key>
