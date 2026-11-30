@@ -9623,7 +9623,11 @@ else
         // NSLog(@"The new values are %f and %f", menuPoint.x, menuPoint.y);
         
 		[theMenu insertItemWithTitle: NSLocalizedString(@"Sync", @"Sync") action:@selector(doMenuSync:) keyEquivalent:@"" atIndex:0];
-        [theMenu insertItemWithTitle: NSLocalizedString(@"Split Window", @"Split Window") action:@selector(splitWindow:) keyEquivalent:@"" atIndex:1];
+        NSMenuItem *splitItem = [theMenu insertItemWithTitle: NSLocalizedString(@"Split Window", @"Split Window") action:@selector(splitWindow:) keyEquivalent:@"" atIndex:1];
+        // Split Window splits the Preview that was clicked, also when the source has the
+        // keyboard in the single window.
+        if (self.myPDFWindow != nil)
+            splitItem.target = self.myPDFWindow;
         [theMenu insertItemWithTitle: NSLocalizedString(@"Link Popups", @"Link Popups") action:@selector(toggleLinkPopups:) keyEquivalent:@"" atIndex:2];
 		[theMenu insertItem:[NSMenuItem separatorItem] atIndex:3];
         // Over an internal link, the other part of the window can show its target (#31).

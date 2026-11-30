@@ -1253,7 +1253,7 @@
                                     <action selector="splitWindow:" target="-1" id="4m6-zL-ylK"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="ビューを切り替え" keyEquivalent="2" id="goZ-Om-2ij" identifier="TSShortcut.switchSplitViews:.0">
+                            <menuItem title="プレビューの表示を入れ替え" keyEquivalent="2" id="goZ-Om-2ij" identifier="TSShortcut.switchSplitViews:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="switchSplitViews:" target="-1" id="rs5-cB-ypo"/>

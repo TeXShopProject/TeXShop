@@ -1248,7 +1248,7 @@
                                     <action selector="splitWindow:" target="-1" id="cR1-b6-3bm"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Switch Views" keyEquivalent="2" id="HRM-pe-gON" identifier="TSShortcut.switchSplitViews:.0">
+                            <menuItem title="Swap Preview Views" keyEquivalent="2" id="HRM-pe-gON" identifier="TSShortcut.switchSplitViews:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="switchSplitViews:" target="-1" id="Z7G-Lr-1TF"/>

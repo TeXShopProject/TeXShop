@@ -1253,7 +1253,7 @@
                                     <action selector="splitWindow:" target="-1" id="cd3-sb-Xme"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Intercambiar vistas" keyEquivalent="2" id="65x-lX-bmO" identifier="TSShortcut.switchSplitViews:.0">
+                            <menuItem title="Intercambiar vistas del PDF" keyEquivalent="2" id="65x-lX-bmO" identifier="TSShortcut.switchSplitViews:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="switchSplitViews:" target="-1" id="J4v-7D-T52"/>
