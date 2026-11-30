@@ -58,6 +58,7 @@ IBOutlet		id                  myStepper1;
 	NSRect                  selectedRect;
 	NSRect                  oldVisibleRect;
 //	NSTimer                 *selRectTimer;
+	BOOL                    imageInverted;
 	NSInteger               mouseMode;
 	NSInteger               currentMouseMode;
 	IBOutlet NSMatrix       *mouseModeMatrix;
@@ -92,6 +93,7 @@ IBOutlet		id                  myStepper1;
 - (NSInteger)pageNumberForPoint: (NSPoint)aPoint;
 - (NSInteger)mouseMode; // the tool chosen for the image (MOUSE_MODE_*)
 - (void)showMouseModeInMenu;
+- (void)updateImageAppearance; // the Appearance of the Preview, for the image
 - (NSPoint)pointForPage: (NSInteger)aPage;
 - (NSImage *)imageFromRect: (NSRect)aRect;
 // moving

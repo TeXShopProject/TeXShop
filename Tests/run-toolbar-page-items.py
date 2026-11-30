@@ -14,7 +14,9 @@ from source_tree import include_args
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=['legacy-allowed', 'legacy-default', 'no-legacy-map', 'symbol-key',
-                                           'keep-duplicates', 'keep-arrow-only-ident', 'keep-last'])
+                                           'keep-duplicates', 'keep-arrow-only-ident', 'keep-last',
+                                           'image-legacy-allowed', 'image-no-legacy-map', 'image-not-kept',
+                                           'image-keeps-typesetting', 'image-page-default', 'image-own-arrows'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 toolbar = (root/'Sources/Windows/TSToolbarController.m').read_text()
@@ -32,6 +34,8 @@ def span(first, last):
 
 constants = span('static NSString* \tkSourceToolbarIdentifier', 'kHtmlSearchTID              = @"HtmlSearch";')
 signatures = ['static NSString *TSPreviewPageItemKey(NSString *itemIdent)',
+              'static BOOL TSIsPreviewPageButtonKey(NSString *itemKey)',
+              '- (void)keepImageToolbarItems:',
               '- (NSToolbarItem*) makeToolbarItemWithItemIdentifier:(NSString*)itemIdent key:(NSString*)itemKey\n{',
               '- (NSToolbarItem*) makeToolbarItemWithItemIdentifier:(NSString*)itemIdent key:(NSString*)itemKey imageName:',
               '- (NSToolbarItem*) makeToolbarItemWithItemIdentifier:(NSString*)itemIdent key:(NSString*)itemKey image:',
@@ -43,6 +47,9 @@ signatures = ['static NSString *TSPreviewPageItemKey(NSString *itemIdent)',
               '- (NSArray *) toolbarAllowedItemIdentifiers:',
               '- (BOOL) validateToolbarItem:']
 methods = '\n'.join(method(s) for s in signatures)
+# The items of the image window's toolbar (an image opened by itself).
+image_lists = span('static NSArray *TSImageToolbarAllowedItems(void)', '             NSToolbarFlexibleSpaceItemIdentifier, NSToolbarPrintItemIdentifier];\n}')
+methods = image_lists + '\n' + methods
 # The single window's toolbar follows the divider between the source and the Preview (#74).
 sides = span('static BOOL TSFullSplitToolbarFollowsSides(void)', '    return index;\n}')
 
@@ -59,8 +66,13 @@ setup = production_method(toolbar, '- (void) setupToolbar')
 attach = ('    TSSetToolbarKeepingFrame((NSWindow *)[self fullSplitWindow], [self makeToolbar: kFullWindowToolbarIdentifier],\n        TSWindowTookFrameWithToolbar((NSWindow *)[self fullSplitWindow]));\n'
           '    [self keepOnePreviewPagePairInToolbar: self.pdfKitWindow.toolbar];\n'
           '    [self keepOnePreviewPagePairInToolbar: [[self fullSplitWindow] toolbar]];\n')
-assert setup.count(attach) == 1 and setup.count('keepOnePreviewPagePairInToolbar') == 2, 'setupToolbar keeps one page pair in both preview toolbars'
+assert setup.count(attach) == 1 and setup.count('keepOnePreviewPagePairInToolbar') == 3, 'setupToolbar keeps one page pair in the preview toolbars'
 assert setup.index(attach) < setup.index('TSPreviewAppearanceToolbarInstalled-') < setup.index('TSPreviewLayoutControlsInstalled-')
+# The image window is cleaned up the same way (#27), once the items it no longer offers have left it.
+image_attach = '    [self keepImageToolbarItems: [[self pdfWindow] toolbar]];\n    [self keepOnePreviewPagePairInToolbar: [[self pdfWindow] toolbar]];\n'
+if args.mutation == 'image-not-kept':
+    setup = setup.replace(image_attach, '')
+assert setup.count(image_attach) == 1 and setup.index(attach) < setup.index(image_attach) < setup.index('TSPreviewAppearanceToolbarInstalled-'), 'setupToolbar keeps one page pair in the image toolbar'
 assert setup.index('TSSetToolbarKeepingFrame(self.pdfKitWindow, [self makeToolbar: kPDFKitToolbarIdentifier],') < setup.index(attach)
 # No PDFKit toolbar uses the arrow-only symbols; the PDFView toolbar of images now draws the document arrows too.
 for symbol in ('@"arrow.up"', '@"arrow.down"'):
@@ -93,6 +105,25 @@ elif args.mutation == 'keep-arrow-only-ident':
     old = '            [toolbar removeItemAtIndex: index];\n            [toolbar insertItemWithItemIdentifier: itemKey atIndex: index];'
     assert methods.count(old) == 1
     methods = methods.replace(old, '            ;')
+elif args.mutation == 'image-legacy-allowed':
+    old = '    return @[kPreviousPageButtonTID, kNextPageButtonTID, kGotoPageTID,'
+    methods = methods.replace(old, '    return @[kPreviousPageButtonTID, kNextPageButtonTID, kPreviousPageTID, kNextPageTID, kGotoPageTID,')
+elif args.mutation == 'image-no-legacy-map':
+    old = '    if ([itemIdent isEqual: kPreviousPageTID])\n        return kPreviousPageButtonTID;'
+    assert methods.count(old) == 1
+    methods = methods.replace(old, '')
+elif args.mutation == 'image-keeps-typesetting':
+    old = '            [toolbar removeItemAtIndex: index];\n}'
+    assert methods.count(old) == 1
+    methods = methods.replace(old, '            ;\n}')
+elif args.mutation == 'image-page-default':
+    old = '    return @[kMagnificationTID, kMouseModeTID, TSPreviewAppearanceToolbarID,'
+    assert methods.count(old) == 1
+    methods = methods.replace(old, '    return @[kPreviousPageTID, kNextPageTID, kMagnificationTID, kMouseModeTID, TSPreviewAppearanceToolbarID,')
+elif args.mutation == 'image-own-arrows':
+    old = 'symbolName: @"arrow.up.doc" accessibility: @"Previous Page" imageName:@"PreviousPageAlternateAction" newImageName:@"PreviousPageAlternateAction" target:self action:@selector(doPreviousPage:)]'
+    assert methods.count(old) == 1
+    methods = methods.replace(old, 'symbolName: @"arrow.up" accessibility: @"Previous Page" imageName:@"PreviousPageAction" newImageName:@"arrow.up" target:self action:@selector(doPreviousPage:)]')
 elif args.mutation == 'keep-last':
     old = '    for (NSUInteger index = 0; index < items.count; index++) {\n        NSString *itemKey'
     assert methods.count(old) == 1
@@ -128,6 +159,9 @@ SIDES
 @implementation TSDocument
 - (BOOL)sharingExists { return sharing; }
 - (PageView *)pdfKitView { return self.view; }
+// The commands of the image window's page buttons (the image view turns its pages).
+- (void)doPreviousPage:(id)sender { self.view.previous++; }
+- (void)doNextPage:(id)sender { self.view.next++; }
 METHODS
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)ident willBeInsertedIntoToolbar:(BOOL)inserted
 { return [self makePreviewPageItemWithItemIdentifier:ident] ?: [[NSToolbarItem alloc] initWithItemIdentifier:ident]; }
@@ -199,9 +233,66 @@ int main(int argc, char **argv) { @autoreleasepool {
   lists++;
  }
  Check(lists == 8, @"All preview and single-window variants checked");
- // The old PDFView toolbar (JPEG/TIFF images) has its own items and is unchanged here.
- NSArray *imageAllowed = [d toolbarAllowedItemIdentifiers:[[NSToolbar alloc] initWithIdentifier:kPDFToolbarIdentifier]];
+ // The toolbar of the image window (an image opened by itself) has its own pair, read the same way (#27).
+ NSToolbar *imageBar = [[NSToolbar alloc] initWithIdentifier:kPDFToolbarIdentifier];
+ NSArray *imageAllowed = [d toolbarAllowedItemIdentifiers:imageBar], *imageStandard = [d toolbarDefaultItemIdentifiers:imageBar];
+ NSArray *imageLegacy = @[kPreviousPageTID, kNextPageTID], *imageCurrent = @[kPreviousPageButtonTID, kNextPageButtonTID];
  for (NSString *page in [legacy arrayByAddingObjectsFromArray:current]) Check(Count(imageAllowed, page) == 0, @"Image toolbar has no PDFKit page items");
+ for (NSString *page in imageLegacy) Check(Count(imageAllowed, page) == 0 && Count(imageStandard, page) == 0, @"Image toolbar offers no second pair");
+ for (NSString *page in imageCurrent) Check(Count(imageAllowed, page) == 1 && Count(imageStandard, page) == 0, @"Image toolbar offers one pair, not in its default set");
+ Check([imageStandard isEqual:(@[kMagnificationTID, kMouseModeTID, TSPreviewAppearanceToolbarID, NSToolbarFlexibleSpaceItemIdentifier, NSToolbarPrintItemIdentifier])],
+       [NSString stringWithFormat:@"Image default set: %@", imageStandard]);
+ for (NSString *gone in @[kTypesetEETID, kProgramEETID, kMacrosEETID, kTeXTID, kLaTeXTID, kBibTeXTID, kMakeIndexTID, kMetaPostTID, kMetaFontID, kSyncMarksTID])
+  Check(Count(imageAllowed, gone) == 0, [@"Image toolbar does not offer " stringByAppendingString:gone]);
+ for (NSString *kept in @[kGotoPageTID, kMagnificationTID, kMouseModeTID, TSPreviewAppearanceToolbarID, NSToolbarPrintItemIdentifier])
+  Check(Count(imageAllowed, kept) == 1, [@"Image toolbar offers " stringByAppendingString:kept]);
+ for (NSUInteger n = 0; n < 2; n++) {
+  NSToolbarItem *now = [d makePreviewPageItemWithItemIdentifier:imageCurrent[n]], *old = [d makePreviewPageItemWithItemIdentifier:imageLegacy[n]];
+  NSToolbarItem *kit = [d makePreviewPageItemWithItemIdentifier:current[n]];
+  Check(now && old && [old.itemIdentifier isEqual:imageLegacy[n]] && [now.itemIdentifier isEqual:imageCurrent[n]], @"Image page items keep the requested identifier");
+  Check([old.label isEqual:now.label] && [old.paletteLabel isEqual:now.paletteLabel] && [old.toolTip isEqual:now.toolTip], @"Former image item shows the text of the first pair");
+  Check([Pixels(old.image) isEqual:Pixels(now.image)] && [Pixels(now.image) isEqual:Pixels(kit.image)], @"Image page items show the arrows of the Preview window");
+  Check(old.action == now.action && now.action == (n ? @selector(doNextPage:) : @selector(doPreviousPage:)), @"Image page items turn the image view's pages");
+ }
+ NSString *IP = imageCurrent[0], *IN = imageCurrent[1], *ip = imageLegacy[0], *in_ = imageLegacy[1];
+ NSString *M = kMagnificationTID, *O = kMouseModeTID, *PR = NSToolbarPrintItemIdentifier, *FL = NSToolbarFlexibleSpaceItemIdentifier;
+ NSArray *imageCases = @[
+  @[@[ip, in_, IP, IN, M, O], @[IP, IN, M, O]],
+  @[@[IP, IN, ip, in_, M], @[IP, IN, M]],
+  @[@[ip, in_, M, PR], @[IP, IN, M, PR]],
+  @[@[M, in_, FL, IN, ip, PR], @[M, IN, FL, IP, PR]],
+  // Items it no longer offers leave it: typesetting, macros, sync marks.
+  @[@[kTeXTID, ip, kTypesetEETID, M, kSyncMarksTID, IP, kMacrosEETID], @[IP, M]],
+  @[@[kLaTeXTID, kBibTeXTID, kMakeIndexTID, kMetaPostTID, kMetaFontID, kProgramEETID, O], @[O]],
+  @[@[M, O, TSPreviewAppearanceToolbarID, FL, PR], @[M, O, TSPreviewAppearanceToolbarID, FL, PR]],
+ ];
+ for (NSArray *pair in imageCases) {
+  NSToolbar *bar = [[NSToolbar alloc] initWithIdentifier:kPDFToolbarIdentifier]; bar.autosavesConfiguration = NO; bar.delegate = d;
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 300) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+  window.releasedWhenClosed = NO; window.toolbar = bar;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+  [bar setConfigurationFromDictionary:@{@"TB Item Identifiers": pair[0], @"TB Display Mode": @1, @"TB Is Shown": @YES, @"TB Size Mode": @1}];
+#pragma clang diagnostic pop
+  NSString *where = [pair[0] componentsJoinedByString:@","];
+  Check([[bar.items valueForKey:@"itemIdentifier"] isEqual:pair[0]], [@"Saved image toolbar loads as saved: " stringByAppendingString:where]);
+  [d keepImageToolbarItems:bar]; [d keepOnePreviewPagePairInToolbar:bar];
+  Check([[bar.items valueForKey:@"itemIdentifier"] isEqual:pair[1]], [NSString stringWithFormat:@"Image toolbar: %@ -> %@", where, [[bar.items valueForKey:@"itemIdentifier"] componentsJoinedByString:@","]]);
+  [d keepImageToolbarItems:bar]; [d keepOnePreviewPagePairInToolbar:bar];
+  Check([[bar.items valueForKey:@"itemIdentifier"] isEqual:pair[1]], [@"Cleaning the image toolbar twice changes nothing: " stringByAppendingString:where]);
+ }
+ // keepImageToolbarItems: leaves the other toolbars alone.
+ {
+  NSToolbar *bar = [[NSToolbar alloc] initWithIdentifier:kPDFKitToolbarIdentifier]; bar.autosavesConfiguration = NO; bar.delegate = d;
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 300) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+  window.releasedWhenClosed = NO; window.toolbar = bar;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+  [bar setConfigurationFromDictionary:@{@"TB Item Identifiers": @[kTeXTID, kSyncMarksTID, current[0]], @"TB Display Mode": @1, @"TB Is Shown": @YES, @"TB Size Mode": @1}];
+#pragma clang diagnostic pop
+  [d keepImageToolbarItems:bar];
+  Check([[bar.items valueForKey:@"itemIdentifier"] isEqual:(@[kTeXTID, kSyncMarksTID, current[0]])], @"The Preview toolbar keeps its typesetting items");
+ }
 
  // Former identifiers produce the document arrow item with the same text and command.
  NSData *upArrow = Pixels([NSImage imageWithSystemSymbolName:@"arrow.up" accessibilityDescription:nil]);
