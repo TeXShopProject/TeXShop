@@ -32,6 +32,10 @@ MUTATIONS = {
     # Which side has the keyboard.
     'focus-any-view': ('focus', '    if (! [focus isKindOfClass: [NSView class]])\n        return NO;\n', ''),
     'focus-parts-only': ('focus', '    if (previewSide == leftView || previewSide == rightView)\n        return [view isDescendantOf: previewSide];\n', ''),
+    # The search field and the page number in the toolbar over the Preview (Codex round 1).
+    'toolbar-not-asked': ('focus', '    if ([self fullSplitToolbarItemOfPreviewHoldsView: view])\n        return YES;\n', ''),
+    'toolbar-source-items-too': ('toolbar', '            return ! [source containsObject: item.itemIdentifier];', '            return YES;'),
+    'toolbar-search-view-only': ('toolbar', '            itemView = [(NSSearchToolbarItem *)item searchField];', '            ;'),
     'focus-not-one-window': ('focus', '    if (! useFullSplitWindow || fullSplitWindow == nil)\n        return NO;\n', ''),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -52,11 +56,16 @@ validate = production_method(combined, '- (BOOL)validateMenuItem:(NSMenuItem *)i
 switch_views = production_method(preview, '- (void)switchViews\n')
 switch_action = production_method(preview, '- (void)switchSplitViews: (id)sender')
 focus = production_method(document, '- (BOOL) fullSplitFocusIsInPreview')
+toolbar_source = source_file(root, 'TSToolbarController.m').read_text(encoding='utf-8')
+toolbar_holds = production_method(toolbar_source, '- (BOOL) fullSplitToolbarItemOfPreviewHoldsView: (NSView *)view')
+source_items = production_method(toolbar_source, 'static NSSet<NSString *> *TSFullSplitSourceItems(void)')
 fragments = [('complete method:switchSplitViews: (combined)', combined, forward),
              ('complete method:splitWindow: (combined)', combined, split),
              ('complete method:validateMenuItem: (combined)', combined, validate),
              ('complete method:switchViews', preview, switch_views),
              ('complete method:fullSplitFocusIsInPreview', document, focus),
+             ('complete method:fullSplitToolbarItemOfPreviewHoldsView:', toolbar_source, toolbar_holds),
+             ('complete method:TSFullSplitSourceItems', toolbar_source, source_items),
              ('complete method:switchSplitViews: (preview)', preview, switch_action)]
 if '- (void)switchSplitViews: (id)sender;' not in source_file(root, 'TSFullSplitWindow.h').read_text(encoding='latin1'):
     fail('TSFullSplitWindow declares switchSplitViews:')
@@ -118,6 +127,11 @@ SWITCH_ACTION_COUNTED
     return YES;
 }
 @end
+static NSString *skTypesetTID = @"TypesetSplit", *skProgramTID = @"ProgramSplit", *skMacrosTID = @"MacrosSplit",
+    *skTemplatesID = @"TemplatesSplit", *skTagsTID = @"TagsSplit", *skLabelsTID = @"LabelsSplit",
+    *skAutoCompleteID = @"AutoCompleteSplit", *skShowFullPathID = @"ShowFullPathSplit", *skSharingTID = @"SharingSplit",
+    *kSplitID = @"Split", *TSWindowThemeToolbarID = @"TSWindowTheme";
+SOURCE_ITEMS
 @interface TSDocument : NSObject
 {
 @public
@@ -130,6 +144,8 @@ SWITCH_ACTION_COUNTED
 @property BOOL sourceSplit, oneWindow;
 @end
 @implementation TSDocument
+- (id)fullSplitWindow { return fullSplitWindow; }
+TOOLBAR_HOLDS
 FOCUS
 // As TSDocument: Split Window splits the source and is checked while it is split, Use One Window while it is on.
 - (void)splitWindow:(id)sender { sourceSplits++; lastSplitSender = sender; self.sourceSplit = ! self.sourceSplit; }
@@ -145,6 +161,24 @@ FOCUS
 @end
 @interface TSFullSplitWindow : NSWindow
 @property (weak) TSDocument *myDocument;
+@end
+// The toolbar of the single window: the search field and the page number over the Preview, and a
+// field of the source (a stand-in for an item of the source with a field).
+@interface ToolbarMaker : NSObject <NSToolbarDelegate>
+@property NSTextField *pageField, *sourceItemField;
+@property NSSearchToolbarItem *searchItem;
+@end
+@implementation ToolbarMaker
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)identifier willBeInsertedIntoToolbar:(BOOL)flag {
+    if ([identifier isEqual:@"SearchKITSplit"]) { self.searchItem = [[NSSearchToolbarItem alloc] initWithItemIdentifier:identifier]; return self.searchItem; }
+    NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
+    NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 60, 22)];
+    item.view = field;
+    if ([identifier isEqual:@"GotoPageSplit"]) self.pageField = field; else self.sourceItemField = field;
+    return item;
+}
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar { return @[@"LabelsSplit", @"GotoPageSplit", @"SearchKITSplit"]; }
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar { return [self toolbarDefaultItemIdentifiers:toolbar]; }
 @end
 @implementation TSFullSplitWindow
 FORWARD
@@ -188,6 +222,11 @@ int main(void) {
         d.pdfKitWindow.myPDFKitView = upper;
         d.pdfKitWindow.pdfKitSplitView = parts;
         w.myDocument = d;
+        ToolbarMaker *maker = [ToolbarMaker new];
+        NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"FullSplit"];
+        toolbar.delegate = maker;
+        w.toolbar = toolbar;
+        check(toolbar.items.count == 3 && maker.searchItem && maker.pageField && maker.sourceItemField, @"the toolbar has its items");
 
         NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Swap Preview Views" action:@selector(switchSplitViews:) keyEquivalent:@"2"];
         item.keyEquivalentModifierMask = NSEventModifierFlagOption;
@@ -210,15 +249,26 @@ int main(void) {
         [w makeFirstResponder:nil];
         check(! [w validateMenuItem:item], @"and with the keyboard nowhere");
 
+        // The search field and the page number in the toolbar over the Preview, while you type in them.
+        for (NSTextField *field in @[maker.searchItem.searchField, maker.pageField]) {
+            check([w makeFirstResponder:field] && [w.firstResponder isKindOfClass:[NSText class]], @"a field editor has the keyboard in the toolbar");
+            check([w validateMenuItem:item], @"Swap Preview Views is enabled while you type in a field of the toolbar over the Preview");
+        }
+        [w.firstResponder tryToPerform:@selector(switchSplitViews:) with:item];
+        check(forwards == 2 && partSwitches == 2, @"and the parts change places from there");
+        [w makeFirstResponder:maker.sourceItemField];
+        check(! [w validateMenuItem:item], @"Swap Preview Views is dimmed while you type in a field of an item of the source");
+        [w makeFirstResponder:text];
+
         // The preview is not split: the two views of the one part (#60).
         d.pdfKitWindow.windowIsSplit = NO;
         [lower removeFromSuperview];
         [w makeFirstResponder:upper];
         check([w validateMenuItem:item], @"Swap Preview Views is enabled in the unsplit preview");
         check([upper tryToPerform:@selector(switchSplitViews:) with:item], @"Swap Preview Views reaches the window from the unsplit preview");
-        check(forwards == 2 && partSwitches == 1 && viewSwitches == 1, @"the unsplit preview changes to its other view");
+        check(forwards == 3 && partSwitches == 2 && viewSwitches == 1, @"the unsplit preview changes to its other view");
         [upper tryToPerform:@selector(switchSplitViews:) with:item];
-        check(forwards == 3 && viewSwitches == 2, @"and back");
+        check(forwards == 4 && viewSwitches == 2, @"and back");
 
         // Window > Split Window and Split Window Vertically split the side with the keyboard and are
         // checked as that side is split; Use One Window is checked while the document is in the combined window.
@@ -242,10 +292,18 @@ int main(void) {
         [w makeFirstResponder:previewField];
         [w.firstResponder tryToPerform:@selector(splitWindow:) with:splitItem];
         check(previewSplits == 2 && ! d.pdfKitWindow.windowIsSplit && d.sourceSplit, @"from a field on the side of the Preview it unsplits the Preview");
+        // While you type in the search field of the toolbar, it splits the Preview and is checked as the Preview is split.
+        [w makeFirstResponder:maker.searchItem.searchField];
+        check([w validateMenuItem:splitItem] && splitItem.state == NSControlStateValueOff, @"in the search field of the toolbar it is checked as the Preview is split");
+        [w.firstResponder tryToPerform:@selector(splitWindow:) with:splitItem];
+        check(previewSplits == 3 && d.pdfKitWindow.windowIsSplit && sourceSplits == 1, @"and splits the Preview from there");
+        [w makeFirstResponder:maker.pageField];
+        [w.firstResponder tryToPerform:@selector(splitWindow:) with:splitItem];
+        check(previewSplits == 4 && ! d.pdfKitWindow.windowIsSplit && sourceSplits == 1, @"and unsplits it from the page number");
         [w makeFirstResponder:text];
         check([w validateMenuItem:splitItem] && splitItem.state == NSControlStateValueOn, @"back in the source it is checked as the source is split");
         [text tryToPerform:@selector(splitWindow:) with:splitItem];
-        check(sourceSplits == 2 && ! d.sourceSplit && previewSplits == 2, @"and unsplits the source");
+        check(sourceSplits == 2 && ! d.sourceSplit && previewSplits == 4, @"and unsplits the source");
 
         // Separate windows: the keyboard is never on the side of the Preview of the combined window.
         d->useFullSplitWindow = NO;
@@ -262,16 +320,16 @@ int main(void) {
 }
 '''
 counted = switch_action.replace('{\n', '{\n    forwards++; lastSender = sender;\n', 1)
-texts = {'combined': forward + '\n' + split + '\n' + validate, 'preview': switch_views, 'focus': focus}
+texts = {'combined': forward + '\n' + split + '\n' + validate, 'preview': switch_views, 'focus': focus, 'toolbar': toolbar_holds}
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
     assert texts[which].count(old) == 1, args.mutation
     texts[which] = texts[which].replace(old, new)
-program = (program.replace('FORWARD\nSPLIT\nVALIDATE', texts['combined']).replace('FOCUS', texts['focus'])
+program = (program.replace('FORWARD\nSPLIT\nVALIDATE', texts['combined']).replace('FOCUS', texts['focus']).replace('TOOLBAR_HOLDS', texts['toolbar']).replace('SOURCE_ITEMS', source_items)
            .replace('SWITCH_VIEWS', texts['preview']).replace('SWITCH_ACTION_COUNTED', counted))
 if not args.mutation:
     # The Preview window's action gets a counter; its body is otherwise the production one.
-    verify_embedded(program, fragments[:5])
+    verify_embedded(program, fragments[:7])
     assert switch_action.replace('{\n', '{\n    forwards++; lastSender = sender;\n', 1) in program
 with tempfile.TemporaryDirectory(prefix='texshop-one-window-switch-') as directory:
     source = Path(directory) / 'test.m'

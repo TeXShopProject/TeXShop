@@ -40,5 +40,7 @@ void TSSplitToggleItemsFollowSplit(void);
 - (void) toolbarWillAddItem: (NSNotification *) notif;
 - (void) toolbarDidRemoveItem: (NSNotification *) notif;
 - (void) keepSidesInFullSplitToolbar;
+// A view in an item of the single window's toolbar that belongs to the Preview, as its search field.
+- (BOOL) fullSplitToolbarItemOfPreviewHoldsView: (NSView *)view;
 - (BOOL) validateToolbarItem: (NSToolbarItem *) toolbarItem;
 @end
