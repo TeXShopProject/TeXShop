@@ -20,11 +20,17 @@ methods = '\n'.join(method(x) for x in [
     '- (BOOL)prepareSavePanel:', '- (void) chooseTempEncoding: sender',
     '- (void)setUpEncodingMenuInSavePanel:', '- (NSString *)encodingNameInMagicComment'])
 if mutation == 'unwired':
-    old = '        openSaveBox.action = @selector(chooseTempEncoding:);\n'
+    old = '    openSaveBox.action = @selector(chooseTempEncoding:);\n'
     assert old in methods; methods = methods.replace(old, '')
 if mutation == 'no-magic':
     old = '\t\t_tempencoding = [[TSEncodingSupport sharedInstance] stringEncodingForKey: name];\n'
     assert old in methods; methods = methods.replace(old, '\t\t;\n')
+if mutation == 'no-format':
+    old = '        [openSaveView addSubview:documentAccessory];\n'
+    assert old in methods; methods = methods.replace(old, '')
+if mutation == 'stale-format':
+    old = '            [subview removeFromSuperview];\n'
+    assert old in methods; methods = methods.replace(old, '            ;\n')
 if mutation == 'unlocked':
     old = '\tmenu.enabled = ! fixed;\n'
     assert old in methods; methods = methods.replace(old, '')
@@ -131,9 +137,14 @@ int main(int argc, char **argv) { @autoreleasepool {
     // A stand-in for the save panel: no panel is shown and no panel service is used.
     PanelStandIn *panel = [PanelStandIn new];
     panel.accessoryView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 30)];
-    [panel.accessoryView addSubview:[[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 200, 26) pullsDown:NO]];
+    NSView *formatAccessory = panel.accessoryView;
+    NSPopUpButton *formatMenu = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 200, 26) pullsDown:NO];
+    [formatAccessory addSubview:formatMenu];
     [doc runModalSavePanelForSaveOperation:NSSaveAsOperation delegate:nil didSaveSelector:NULL contextInfo:NULL];
     check([doc prepareSavePanel:(NSSavePanel *)panel], @"The save panel is prepared");
+    // NSDocument's File Format pop-up stays in its own view, which is put into ours as a whole.
+    check(formatAccessory.superview == doc->openSaveView && formatMenu.superview == formatAccessory,
+          @"The document's File Format view is shown with the encoding menu, as it is");
     NSPopUpButton *box = doc->openSaveBox;
     check(panel.accessoryView == doc->openSaveView && box.numberOfItems == 3, @"The save panel shows the encoding menu");
     check(box.selectedTag == NSUTF8StringEncoding, @"The menu starts at the document encoding");
@@ -179,7 +190,11 @@ int main(int argc, char **argv) { @autoreleasepool {
     doc->openSaveBox.enabled = NO;
     doc->_textStorage = [[NSTextStorage alloc] initWithString:@"no magic comment\n"];
     [doc runModalSavePanelForSaveOperation:NSSaveAsOperation delegate:nil didSaveSelector:NULL contextInfo:NULL];
+    NSView *nextAccessory = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 30)];
+    panel.accessoryView = nextAccessory;
     check([doc prepareSavePanel:(NSSavePanel *)panel], @"The save panel is prepared again");
+    check(nextAccessory.superview == doc->openSaveView && formatAccessory.superview == nil,
+          @"The next save panel's File Format view takes the place of the earlier one");
     check(doc->openSaveBox.enabled, @"A menu fixed before can be chosen again without a magic comment");
     fprintf(stderr, "PASS: the save panel menu shows and fixes the encoding named by a magic comment\n");
 }}
