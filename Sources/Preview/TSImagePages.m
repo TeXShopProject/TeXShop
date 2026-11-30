@@ -9,31 +9,58 @@ static CGFloat TSImagePagesResolution(NSDictionary *properties, CFStringRef key)
     return resolution > 0 ? resolution : 72.0;
 }
 
-NSData *TSImagePagesPDFData(NSURL *url)
+typedef struct { CGImageRef image; CGSize size; } TSImagePage;
+
+NSData *TSImagePagesPDFData(NSURL *url, BOOL sameSize)
 {
     CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
     if (source == NULL) return nil;
     size_t count = CGImageSourceGetCount(source);
-    if (count < 2) { CFRelease(source); return nil; }
-    NSMutableData *data = [NSMutableData data];
-    CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
-    CGContextRef context = consumer ? CGPDFContextCreate(consumer, NULL, NULL) : NULL;
-    size_t pages = 0;
-    for (size_t i = 0; context != NULL && i < count; i++) {
-        CGImageRef image = CGImageSourceCreateImageAtIndex(source, i, NULL);
-        if (image == NULL) continue;
+    NSString *type = (__bridge NSString *)CGImageSourceGetType(source);
+    if (count < 2 || ![type isEqual:@"public.tiff"]) { CFRelease(source); return nil; }
+    TSImagePage *pages = calloc(count, sizeof(TSImagePage));
+    size_t found = 0;
+    CGSize largest = CGSizeZero;
+    for (size_t i = 0; i < count; i++) {
         NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, i, NULL));
-        CGRect box = CGRectMake(0, 0, CGImageGetWidth(image) * 72.0 / TSImagePagesResolution(properties, kCGImagePropertyDPIWidth),
-            CGImageGetHeight(image) * 72.0 / TSImagePagesResolution(properties, kCGImagePropertyDPIHeight));
-        NSDictionary *page = @{(__bridge NSString *)kCGPDFContextMediaBox: [NSData dataWithBytes:&box length:sizeof box]};
-        CGPDFContextBeginPage(context, (__bridge CFDictionaryRef)page);
-        CGContextDrawImage(context, box, image);
-        CGPDFContextEndPage(context);
-        CGImageRelease(image);
-        pages++;
+        NSInteger width = [properties[(__bridge NSString *)kCGImagePropertyPixelWidth] integerValue];
+        NSInteger height = [properties[(__bridge NSString *)kCGImagePropertyPixelHeight] integerValue];
+        if (width <= 0 || height <= 0) continue;
+        // ImageIO turns the image as its orientation says, at its full size.
+        NSDictionary *options = @{(__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+            (__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+            (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize: @(MAX(width, height))};
+        CGImageRef image = CGImageSourceCreateThumbnailAtIndex(source, i, (__bridge CFDictionaryRef)options);
+        if (image == NULL) continue;
+        NSInteger orientation = [properties[(__bridge NSString *)kCGImagePropertyOrientation] integerValue];
+        BOOL turned = orientation >= 5 && orientation <= 8;
+        CGFloat across = TSImagePagesResolution(properties, turned ? kCGImagePropertyDPIHeight : kCGImagePropertyDPIWidth);
+        CGFloat down = TSImagePagesResolution(properties, turned ? kCGImagePropertyDPIWidth : kCGImagePropertyDPIHeight);
+        CGSize size = CGSizeMake(CGImageGetWidth(image) * 72.0 / across, CGImageGetHeight(image) * 72.0 / down);
+        pages[found++] = (TSImagePage){image, size};
+        largest = CGSizeMake(MAX(largest.width, size.width), MAX(largest.height, size.height));
     }
-    if (context != NULL) { CGPDFContextClose(context); CGContextRelease(context); }
-    if (consumer != NULL) CGDataConsumerRelease(consumer);
     CFRelease(source);
-    return pages > 1 ? data : nil;
+    NSMutableData *data = nil;
+    if (found > 1) {
+        data = [NSMutableData data];
+        CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
+        CGContextRef context = CGPDFContextCreate(consumer, NULL, NULL);
+        for (size_t i = 0; i < found; i++) {
+            CGSize size = pages[i].size;
+            CGRect box = CGRectMake(0, 0, sameSize ? largest.width : size.width, sameSize ? largest.height : size.height);
+            NSDictionary *page = @{(__bridge NSString *)kCGPDFContextMediaBox: [NSData dataWithBytes:&box length:sizeof box]};
+            CGPDFContextBeginPage(context, (__bridge CFDictionaryRef)page);
+            CGContextSaveGState(context);
+            CGContextDrawImage(context, CGRectMake((box.size.width - size.width) / 2, (box.size.height - size.height) / 2, size.width, size.height), pages[i].image);
+            CGContextRestoreGState(context);
+            CGPDFContextEndPage(context);
+        }
+        CGPDFContextClose(context);
+        CGContextRelease(context);
+        CGDataConsumerRelease(consumer);
+    }
+    for (size_t i = 0; i < found; i++) CGImageRelease(pages[i].image);
+    free(pages);
+    return data;
 }

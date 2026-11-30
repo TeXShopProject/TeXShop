@@ -859,7 +859,9 @@ static BOOL TSPreviewWindowsTerminating = NO;
 	if ([anItem action] == @selector(changePageStyle:)) {
 		
 		if ([self.myDocument fromKit]) return [self.myDocument validatePreviewLayoutItem:anItem];
-        return (([self.myDocument documentType] == isTeX) || ([self.myDocument documentType] == isPDF));
+        // A TIFF of several pages is shown as the pages of a PDF.
+        return (([self.myDocument documentType] == isTeX) || ([self.myDocument documentType] == isPDF) ||
+            ([self.myDocument documentType] == isTIFF && [[self.myDocument texRep] isKindOfClass: [NSPDFImageRep class]]));
 	}
 
 	if ([anItem action] == @selector(copy:) || [anItem action] == @selector(saveSelectionToFile:))

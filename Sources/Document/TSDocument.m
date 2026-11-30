@@ -1872,7 +1872,7 @@ if (! skipTextWindow) {
 				 ([fileExtension isEqualToString: @"tif"])) {
 			imageFound = YES;
 			// A TIFF of several pages is shown as the pages of a PDF.
-			NSData *pages = TSImagePagesPDFData([NSURL fileURLWithPath: imagePath]);
+			NSData *pages = TSImagePagesPDFData([NSURL fileURLWithPath: imagePath], YES);
 			self.texRep = pages ? [NSPDFImageRep imageRepWithData: pages] : (NSPDFImageRep *)[NSBitmapImageRep imageRepWithContentsOfFile: imagePath];
 			[pdfWindow setTitle: [[[self fileURL] path] lastPathComponent]];
 			// [pdfWindow setRepresentedFilename: [self fileName]]; //mitsu July4
@@ -3426,7 +3426,8 @@ else {
         // A PDF prints as Preview prints it: pages as shown (their /Rotate applied), turned to suit
         // the paper and scaled to fit it, with these choices in the print panel.
         if ([aRep isKindOfClass: [NSPDFImageRep class]]) {
-            printDocument = (self.documentType == isTIFF) ? [[PDFDocument alloc] initWithData: [(NSPDFImageRep *)aRep PDFRepresentation]]
+            // A TIFF of several pages prints each page at its own size.
+            printDocument = (self.documentType == isTIFF) ? [[PDFDocument alloc] initWithData: TSImagePagesPDFData([NSURL fileURLWithPath: imagePath], NO) ?: [(NSPDFImageRep *)aRep PDFRepresentation]]
                 : [[PDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
             printOperation = printDocument ? TSPDFPrintOperation(printDocument, [self printInfo], self) : nil;
             if (printOperation == nil)
