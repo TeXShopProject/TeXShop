@@ -3002,17 +3002,65 @@ static BOOL launchBibDeskAndOpenURLs(NSArray *fileURLs)
 #pragma mark ========Ruler==========
 
 //mfwitten@mit.edu: delegate methods for rulers"
+// Moving the right indent marker of the ruler sets the right indent of the whole
+// text. Which marker was moved is told by what the move changed: AppKit gives
+// the paragraphs being edited the style of the first of them with the moved
+// value, and when the right indent (tailIndent) of that style has changed,
+// every paragraph gets the new right indent. The drag of the marker is one
+// event, so that one Undo takes back both changes. Moving another marker
+// changes only what AppKit changes.
 - (void)rulerView: (NSRulerView*)aRulerView didMoveMarker: (NSRulerMarker*)aMarker
 {
-
-    NSRange selectedRange = [self selectedRange];
-    id representedObject = [aMarker representedObject];
-    
-	if ([representedObject isKindOfClass: [NSString class]] && [(NSString*)representedObject isEqualToString: @"NSTailIndentRulerMarkerTag"])
-        [self selectAll: self];
-    
+    CGFloat tailIndent = [self tailIndentOfParagraphsBeingEdited];
     [super rulerView: aRulerView didMoveMarker: aMarker];
-    [self setSelectedRange: selectedRange];
+    CGFloat newTailIndent = [self tailIndentOfParagraphsBeingEdited];
+    if (newTailIndent != tailIndent)
+        [self setTailIndentOfAllParagraphs: newTailIndent];
+}
+
+// The right indent of the first paragraph a change of the ruler applies to.
+// After the end of a text that ends with a line break, it is the right indent of
+// the typing attributes; without a paragraph style there, AppKit starts from
+// the style of the last paragraph, and so does this.
+- (CGFloat)tailIndentOfParagraphsBeingEdited
+{
+    NSRange range = [self rangeForUserParagraphAttributeChange];
+    NSTextStorage *storage = [self textStorage];
+    NSUInteger length = [storage length];
+    NSParagraphStyle *style = nil;
+    if (range.location != NSNotFound && range.location < length)
+        style = [storage attribute: NSParagraphStyleAttributeName atIndex: range.location effectiveRange: NULL];
+    else {
+        style = [self typingAttributes][NSParagraphStyleAttributeName];
+        if (!style && length > 0)
+            style = [storage attribute: NSParagraphStyleAttributeName atIndex: length - 1 effectiveRange: NULL];
+    }
+    return (style ?: [self defaultParagraphStyle] ?: [NSParagraphStyle defaultParagraphStyle]).tailIndent;
+}
+
+- (void)setTailIndentOfAllParagraphs: (CGFloat)tailIndent
+{
+    NSTextStorage *storage = [self textStorage];
+    NSRange all = NSMakeRange(0, [storage length]);
+    NSParagraphStyle *fallback = [self defaultParagraphStyle] ?: [NSParagraphStyle defaultParagraphStyle];
+    __block BOOL needed = NO;
+    [storage enumerateAttribute: NSParagraphStyleAttributeName inRange: all options: 0
+                     usingBlock: ^(id value, NSRange range, BOOL *stop) {
+        if (((NSParagraphStyle *)value ?: fallback).tailIndent != tailIndent) { needed = YES; *stop = YES; }
+    }];
+    if (!needed || ![self shouldChangeTextInRange: all replacementString: nil])
+        return;
+    [storage beginEditing];
+    [storage enumerateAttribute: NSParagraphStyleAttributeName inRange: all options: 0
+                     usingBlock: ^(id value, NSRange range, BOOL *stop) {
+        NSMutableParagraphStyle *style = [((NSParagraphStyle *)value ?: fallback) mutableCopy];
+        if (style.tailIndent == tailIndent)
+            return;
+        style.tailIndent = tailIndent;
+        [storage addAttribute: NSParagraphStyleAttributeName value: style range: range];
+    }];
+    [storage endEditing];
+    [self didChangeText];
 }
 
 - (NSMenu *)menuForEvent:(NSEvent *)theEvent
