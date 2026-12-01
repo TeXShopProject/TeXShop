@@ -59,7 +59,7 @@
 
 \title{Using \CC\ with \\ \TS\ 6+}
 \author{Herbert Schulz\\\small\href{mailto:herbs2@mac.com}{herbs2@mac.com}}
-\date{2026/11/30}
+\date{2026/12/01}
 
 
 \begin{document}
@@ -71,7 +71,7 @@
 
 \LaTeX\ markup is rather wordy which is nice because it describes what it's supposed to do but a bit painful to write.
 
-\CC\ in \TS\ allows you to use a simple abbreviation for many commands and environments and then, by pressing a trigger key (\esckey\ by default it but may be changed to \tabkey\ in the \mnu{Keyboard} tab of \mnu{TeXShop}\To\mnu{Settings}---I will continue to use \esckey\ to designate the trigger in this document), expand it into a full command or environment structure along with place holders, called \cmd{Marks} (•), in arguments. There are menu commands, with keyboard shortcuts, to jump to and select the \cmd{Marks} so entering information for all arguments becomes easy.
+\CC\ in \TS\ allows you to use a simple abbreviation for many commands and environments and then, by pressing a trigger key (\esckey\ by default but it may be changed to \tabkey\ in the \mnu{Keyboard} tab of \mnu{TeXShop}\To\mnu{Settings}---I will continue to use \esckey\ to designate the trigger in this document), expand it into a full command or environment structure along with place holders, called \cmd{Marks} (•), in arguments. There are menu commands, with keyboard shortcuts, to jump to and select the \cmd{Marks} so entering information for all arguments becomes easy.
 
 %\section{Preliminary Information}
 %
@@ -164,7 +164,7 @@ A typical use of \CC\ is to set up environments. To do this type \verb|\b| and \
 |selmark
 \end{equation}•
 \end{verbatim}
-while the next \esckey\ gives \texttt{eqnarray} followed by it's \texttt{*}-variant. After entering your equation text at the cursor run the \mnu{Edit}\\To\mnu{Marks}\To\mnu{Next Mark} command and the cursor will jump to and select the next `\texttt{•}' (at the end of the environment in this case) so you can start to type following text.
+while the next \esckey\ gives \texttt{eqnarray} followed by it's \texttt{*}-variant. After entering your equation text at the cursor run the \mnu{Edit}\To\mnu{Marks}\To\mnu{Next Mark} command and the cursor will jump to and select the next `\texttt{•}' (at the end of the environment in this case) so you can start to type following text.
 
 The macros are also handy for commands that take multiple arguments. For example, to create a new command with an optional argument type \verb|\new| or \verb|\newc| and then \esckey\ \emph{three times} to get
 \begin{verbatim}
@@ -181,7 +181,7 @@ In addition to \CC\ there also exist many abbreviations for commands. The princi
 |selmark
 \end{enumerate}•
 \end{verbatim}
-as you might expect. Abbreviations like this exist for many environments as well as sectioning commands. Alternate command versions with one or more options or \texttt{*}-variants have names that end with `\texttt{o}' (one or more) or `\texttt{s}' respectively: e.g., \texttt{sec} and two presses of \esckey\ or \texttt{secs} and a single \esckey\ at the start of a new line give \verb|\section{|\selmark\verb|}|. By the way, After typing the text for the first item, typing \texttt{it} and \esckey\ on a new line will generate another \verb|\item| with a selected Mark on the line below it; continued presses of \esckey\ will give \verb|\item[|\selmark\verb|]| with a Mark on the following line, \verb|\textit{|\selmark\verb|}| and finally \verb|\itshape| before returning to the original \texttt{it}.
+as you might expect. Abbreviations like this exist for many environments as well as sectioning commands. Alternate command versions with one or more options or \texttt{*}-variants have names that end with `\texttt{o}' (one or more) or `\texttt{s}' respectively: e.g., \texttt{sec} and two presses of \esckey\ or \texttt{secs} and a single \esckey\ at the start of a new line give \verb|\section*{|\selmark\verb|}|. By the way, After typing the text for the first item, typing \texttt{it} and \esckey\ on a new line will generate another \verb|\item| with a selected Mark on the line below it; continued presses of \esckey\ will give \verb|\item[|\selmark\verb|]| with a Mark on the following line, \verb|\textit{|\selmark\verb|}| and finally \verb|\itshape| before returning to the original \texttt{it}.
 
 You must remember to have one of the \textsf{Word Boundary Characters} before use or the substitution won't operate properly. This a not a problem with environments and sectioning commands, since you usually start them on a new line, but can be for other abbreviations. Therefore many abbreviation also have a `\verb|\|' version; e.g., \texttt{\`{}tt} and \esckey\ will not expand properly since the `\texttt{\`{}}' isn't a \textsf{Word Boundary Character} while \texttt{\`{}\textbackslash tt} and \esckey\ will expand to \texttt{\`{}\textbackslash texttt\{\selmark\}} while a second \esckey\ will give the declaration \texttt{\`{}\textbackslash ttfamily}\footnote{Similar abbreviations exist for \texttt{bf}, \texttt{sf}, \texttt{sc}, etc. Math versions have a preceding \texttt{m}; e.g., \texttt{mbf} and \esckey\ will give \texttt{\textbackslash mathbf\{\selmark\}}.}.
 
@@ -299,7 +299,7 @@ With the help of the good folks on the \cmd{Mac OS X TeX} e-mail list\footnote{S
 
 Version 2.30 and later of \TS\ offered a built-in and enhanced version of \CC\ inspired by Hugh Neary and Will Robertson. There is no longer a need for the Applescript macros and the arguments of completions can have short comments.
 
-\TS\ 2.36 introduced the ability to switch the \CC\ trigger key between Tab (\tabkey) and the \esckey\ keys in \mnu{TeXShop}\To\mnu{Preferences}\To\mnu{Source}\To\mnu{\CC\ Triggered By:}. Wherever you see \esckey\ in this document use \tabkey\ if you've set that as the trigger.
+\TS\ 2.36 introduced the ability to switch the \CC\ trigger key between Tab (\tabkey) and the \esckey\ keys in \mnu{TeXShop}\To\mnu{Preferences}\To\mnu{Source}\To\mnu{\CC\ Triggered By:}. In \TS\ 6+ this has changed and you choose to use \tabkey\ as the \CC\ trigger in the \mnu{Keyboard} tab of \mnu{TeXShop}\To\mnu{Settings}. Wherever you see \esckey\ in this document use \tabkey\ if you've set that as the trigger.
 
 \CC\ in \TS\ 2.38 and later preserves indentation. This was one of the most requested additional features by those using \CC.
 % Also included is an indented version of the \CCT\ file. It is found in \path{~/Library/TeXShop/CommandCompletion/IndentedCC/} and is activated by copying the file located there into \path{~/Library/TeXShop/CommandCompletion/} thus overwriting the version already there. To get the original version of the \CCT\ file back simply move the \path{~/Library/TeXShop/CommandCompletion/} folder to your Desktop and restart \TS.
