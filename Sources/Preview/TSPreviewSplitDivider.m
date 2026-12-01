@@ -86,13 +86,16 @@ static NSTextView *TSPartTextView(NSView *part)
 }
 
 // How long a part is while the divider is dragged on beyond its minimum length, when the pointer
-// would make it that long: half as fast as the pointer at first, faster towards the edge, where
-// it is gone.
+// would make it that long: half as fast as the pointer at first, then faster, but never more than
+// one and a half times as fast, so that a small move of the pointer near the edge moves the divider
+// only a little. The part is gone when the pointer reaches the edge.
 static CGFloat TSSplitStretchedLength(CGFloat length, CGFloat minimum)
 {
     if (length >= minimum)
         return length;
-    return length <= 0 ? 0 : round(sqrt(length * minimum));
+    if (length <= 0 || minimum <= 0)
+        return 0;
+    return round(1.5 * length - 0.5 * length * length / minimum);
 }
 
 // Whether a part can follow a change of its height without PDFKit.
@@ -596,8 +599,9 @@ static __weak NSSplitView *TSPressedSplitView;
     CGFloat minimum = [TSPreviewSplitDivider minimumLengthInSplitView:splitView];
     CGFloat first = proposedPosition - start, second = shared - first;
     if (first < minimum) {
-        CGFloat length = TSSplitStretchedLength(first, minimum);
-        return length > 0 ? start + length : (splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds));
+        // A part that is gone still keeps the band under the toolbar until it folds: the other part
+        // does not run under the toolbar and back as the pointer moves at the edge.
+        return start + TSSplitStretchedLength(first, minimum);
     }
     if (second < minimum)
         return start + shared - TSSplitStretchedLength(second, minimum);
@@ -664,7 +668,7 @@ static __weak NSSplitView *TSPressedSplitView;
     length = round(MAX(0, length));
     CGFloat position;
     if (isFirst)
-        position = length > 0 ? start + length : (splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds));
+        position = start + length;
     else
         position = start + shared - length;
     self.placingPart = YES;
