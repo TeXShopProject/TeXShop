@@ -153,10 +153,9 @@ static CGFloat TSReadableBelow(NSScrollView *scroll, CGFloat band)
 // the glass would otherwise sample the light gutter and the toolbar would turn light. A
 // scrolled page moves above this view, so the glass takes the page color. The margin above
 // the first page, below the band, is left to PDFKit's gutter: painted in the window color
-// it ran into the band and the page seemed to touch the toolbar (macOS 27.2). While the
-// toolbar of full screen came down with the menu bar, the band reaches the bottom of the
-// toolbar (TSLoweredToolbarOverScroll). The view clips: on macOS 14 and later a view draws
-// outside its bounds unless it clips, and that would cover the page. Clicks pass through.
+// it ran into the band and the page seemed to touch the toolbar (macOS 27.2). The view
+// clips: on macOS 14 and later a view draws outside its bounds unless it clips, and that
+// would cover the page. Clicks pass through.
 // On screen it covers the vertical scroller although the scroller lies above it among the
 // subviews of the scroll view (#85, 119% with Fit to Window at opening, macOS 27.2), so the
 // scroller starts at the bottom of the band, where this view ends (TSPreviewPlaceScrollers).
@@ -185,10 +184,9 @@ static void *TSPreviewToolbarShieldKey = &TSPreviewToolbarShieldKey;
 // Preview's part of the band as a column of Mail: its blur fades out and stops about 8 points
 // above the bottom of the band, so the pages showed sharp under the lower part of the
 // toolbar (measured on macOS 27.2). This view lies under that blur and covers the band, as
-// the band of the Preview window and of the source are covered. While the toolbar of full
-// screen came down with the menu bar, it covers the band down to the bottom of the toolbar,
-// as the color under the band over the source does: the pages showed through the toolbar
-// there (macOS 27.2). Clicks pass through.
+// the band of the Preview window and of the source are covered. Under the toolbar of full
+// screen that came down with the menu bar, TSPreviewToolbarBackdrop covers the pages.
+// Clicks pass through.
 @interface TSPreviewBandGround : NSVisualEffectView
 @end
 
@@ -226,20 +224,57 @@ static NSWindow *TSFullScreenToolbarWindow(NSWindow *window)
     return nil;
 }
 
-// How far below the top edge of the scroll view the toolbar reaches while it came down with
-// the menu bar in full screen, in screen points, or 0 while it is at the top of the window, as
-// also when the menu bar is always shown in full screen and the window starts below it. The
-// toolbar that came down ends with its window: AppKit's blur over the Preview and the color
-// under the band over the source end there too (measured on macOS 27.2).
-static CGFloat TSLoweredToolbarOverScroll(NSScrollView *scroll)
+// Paints the window color under the band over a Preview of the single window inside the
+// window of the toolbar in full screen, as AppKit paints the color under the band over the
+// source there. When the menu bar comes down, the window server moves that window down over
+// the pages, and AppKit shifts the row of the toolbar in it, so this view comes down with
+// the toolbar and covers the pages down to its bottom; it goes up with it. Painted from the
+// Preview after each move of that window, the color came a frame late and stopped short
+// near the end, since the window's frame follows the window server a frame late and settles
+// some frames after the window (measured on macOS 27.2). While the toolbar is at the top, it
+// ends at the bottom of the band, as TSPreviewBandGround under it. Clicks pass through.
+@interface TSPreviewToolbarBackdrop : NSView
+@end
+
+@implementation TSPreviewToolbarBackdrop
+- (BOOL)isOpaque { return NO; }
+- (NSView *)hitTest:(NSPoint)point { (void)point; return nil; }
+- (void)drawRect:(NSRect)dirtyRect
 {
-    NSWindow *window = scroll.window;
-    NSWindow *toolbarWindow = TSFullScreenToolbarWindow(window);
-    if (!toolbarWindow.isVisible || NSMaxY(window.frame) - NSMaxY(toolbarWindow.frame) < 0.5)
-        return 0;
-    NSRect inScroll = [scroll convertRect:[window convertRectFromScreen:toolbarWindow.frame] fromView:nil];
-    CGFloat below = scroll.isFlipped ? NSMaxY(inScroll) - NSMinY(scroll.bounds) : NSMaxY(scroll.bounds) - NSMinY(inScroll);
-    return fmin(fmax(0, below), NSHeight(scroll.bounds));
+    (void)dirtyRect;
+    NSAppearance *appearance = self.window.effectiveAppearance;
+    if (!appearance) appearance = NSApp.effectiveAppearance;
+    [appearance performAsCurrentDrawingAppearance:^{
+        [[NSColor.windowBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] setFill];
+        NSRectFill(self.bounds);
+    }];
+}
+@end
+
+// The row of the toolbar in the window of the toolbar in full screen, and the view of that
+// row which holds the items: the subview of the window's content view that holds the items,
+// and its subview that does. AppKit puts the color under the band over the source in that
+// row, below the items.
+static BOOL TSFullScreenToolbarRow(NSWindow *window, NSWindow *toolbarWindow, NSView **row, NSView **items)
+{
+    NSView *content = toolbarWindow.contentView;
+    if (!content)
+        return NO;
+    for (NSToolbarItem *item in window.toolbar.items) {
+        NSView *view = item.view, *below = nil;
+        if (view.window != toolbarWindow)
+            continue;
+        while (view.superview && view.superview != content) {
+            below = view;
+            view = view.superview;
+        }
+        if (view.superview != content || !below)
+            return NO;
+        *row = view;
+        *items = below;
+        return YES;
+    }
+    return NO;
 }
 
 @interface TSPreviewScrollerKeeper ()
@@ -283,8 +318,8 @@ static CGFloat TSLoweredToolbarOverScroll(NSScrollView *scroll)
 // the pages (a change of scale, the toolbar shown or hidden). They are placed once more on the
 // next turn of the event loop, when the frames are final.
 @property BOOL placeAgainScheduled;
-// The window of the toolbar in full screen, watched while it comes down and goes up.
-@property (weak, nullable) NSWindow *observedToolbarWindow;
+// The window color under the band in the window of the toolbar in full screen.
+@property (strong, nullable) TSPreviewToolbarBackdrop *toolbarBackdrop;
 - (void)placeToolbarGround;
 - (void)placeToolbarGroundAgainSoon;
 @end
@@ -300,6 +335,10 @@ static CGFloat TSLoweredToolbarOverScroll(NSScrollView *scroll)
     }
     [keeper observeScrollView:TSScroll(view)];
     [keeper observeWindow:view.window];
+    // A part of a split Preview taken out of its window would leave its window color in the
+    // row of the toolbar, which goes back into the window when it leaves full screen.
+    if (!view.window)
+        [keeper.toolbarBackdrop removeFromSuperview];
 }
 
 + (nullable TSPreviewScrollerKeeper *)keeperForView:(PDFView *)view
@@ -319,26 +358,7 @@ static CGFloat TSLoweredToolbarOverScroll(NSScrollView *scroll)
 {
     [self observeScrollView:nil];
     [self observeWindow:nil];
-    [self observeToolbarWindow:nil];
-}
-
-- (void)observeToolbarWindow:(nullable NSWindow *)toolbarWindow
-{
-    NSWindow *old = self.observedToolbarWindow;
-    if (toolbarWindow == old)
-        return;
-    if (old)
-        [NSNotificationCenter.defaultCenter removeObserver:self name:NSWindowDidMoveNotification object:old];
-    self.observedToolbarWindow = toolbarWindow;
-    if (toolbarWindow)
-        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(toolbarWindowDidMove:)
-                                                   name:NSWindowDidMoveNotification object:toolbarWindow];
-}
-
-- (void)toolbarWindowDidMove:(NSNotification *)notification
-{
-    (void)notification;
-    [self placeToolbarGround];
+    [_toolbarBackdrop removeFromSuperview];
 }
 
 - (void)observeWindow:(nullable NSWindow *)window
@@ -536,8 +556,6 @@ static void TSPreviewMatchClipTopInset(NSScrollView *scroll, BOOL underToolbar)
 // ran up into the toolbar band (#85). The scrollers are moved down by the rest of the band,
 // to its bottom, where the window color under the band ends: on screen that color covers
 // the scroller, and a scroller column left out of it showed the band shorter (macOS 27.2).
-// While the toolbar of full screen came down with the menu bar, they start at the bottom of
-// the toolbar.
 static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
 {
     NSEdgeInsets insets = scroll.scrollerInsets;
@@ -565,8 +583,10 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
     PDFView *view = self.view;
     NSScrollView *scroll = view ? TSScroll(view) : nil;
     NSClipView *clip = scroll.contentView;
-    if (!scroll || !clip)
+    if (!scroll || !clip) {
+        [self.toolbarBackdrop removeFromSuperview];
         return;
+    }
     self.placingGround = YES;
     NSWindow *window = view.window;
     BOOL underToolbar = window && (window.styleMask & NSWindowStyleMaskFullSizeContentView);
@@ -596,13 +616,8 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         }
     }
     TSPreviewMatchClipTopInset(scroll, underToolbar);
-    // While the toolbar came down with the menu bar in full screen, the color under the band
-    // and the scrollers' start follow it down, to the bottom of the toolbar.
-    NSWindow *toolbarWindow = underToolbar && band >= 1 ? TSFullScreenToolbarWindow(window) : nil;
-    [self observeToolbarWindow:toolbarWindow];
-    CGFloat cover = toolbarWindow ? fmax(band, TSLoweredToolbarOverScroll(scroll)) : band;
-    TSPreviewPlaceScrollers(scroll, underToolbar ? cover : 0);
-    [self placeBandGroundInScroll:scroll band:underToolbar ? band : 0 cover:underToolbar ? cover : 0];
+    TSPreviewPlaceScrollers(scroll, underToolbar ? band : 0);
+    [self placeBandGroundInScroll:scroll band:underToolbar ? band : 0];
     TSPreviewToolbarShield *shield = objc_getAssociatedObject(scroll, TSPreviewToolbarShieldKey);
     if (!underToolbar || band < 1) {
         shield.hidden = YES;
@@ -629,7 +644,7 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
     CGFloat pageEdge = flipped ? NSMinY(inScroll) : NSMaxY(inScroll);
     CGFloat viewEdge = flipped ? NSMinY(scroll.bounds) : NSMaxY(scroll.bounds);
     CGFloat height = flipped ? pageEdge - viewEdge : viewEdge - pageEdge;
-    CGFloat limit = cover;
+    CGFloat limit = band;
     if (height > limit)
         height = limit;
     if (height < 0.5) {
@@ -656,7 +671,7 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
 }
 
 // Covers the part of the band over a Preview of the single window (TSPreviewBandGround).
-- (void)placeBandGroundInScroll:(NSScrollView *)scroll band:(CGFloat)band cover:(CGFloat)cover
+- (void)placeBandGroundInScroll:(NSScrollView *)scroll band:(CGFloat)band
 {
     TSPreviewBandGround *ground = objc_getAssociatedObject(scroll, TSPreviewBandGroundKey);
     BOOL wanted = NO;
@@ -682,6 +697,7 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
             pocket.hidden = NO;
         }
     }
+    [self placeToolbarBackdropOverScroll:scroll wanted:wanted];
     if (!wanted) {
         ground.hidden = YES;
         return;
@@ -702,9 +718,38 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         [scroll addSubview:ground positioned:NSWindowAbove relativeTo:clipIndex == NSNotFound ? nil : clip];
     ground.material = pocketTooLong ? NSVisualEffectMaterialWindowBackground : NSVisualEffectMaterialTitlebar;
     NSRect bounds = scroll.bounds;
-    ground.frame = scroll.isFlipped ? NSMakeRect(NSMinX(bounds), NSMinY(bounds), NSWidth(bounds), cover)
-                                    : NSMakeRect(NSMinX(bounds), NSMaxY(bounds) - cover, NSWidth(bounds), cover);
+    ground.frame = scroll.isFlipped ? NSMakeRect(NSMinX(bounds), NSMinY(bounds), NSWidth(bounds), band)
+                                    : NSMakeRect(NSMinX(bounds), NSMaxY(bounds) - band, NSWidth(bounds), band);
     ground.hidden = NO;
+}
+
+// Puts TSPreviewToolbarBackdrop over the width of the scroll view in the row of the toolbar of
+// full screen, right below the items, or takes it away out of full screen, with the toolbar
+// hidden, or without a band over the scroll view.
+- (void)placeToolbarBackdropOverScroll:(NSScrollView *)scroll wanted:(BOOL)wanted
+{
+    NSWindow *window = scroll.window;
+    NSWindow *toolbarWindow = wanted ? TSFullScreenToolbarWindow(window) : nil;
+    NSView *row = nil, *items = nil;
+    if (!toolbarWindow || !TSFullScreenToolbarRow(window, toolbarWindow, &row, &items)) {
+        [self.toolbarBackdrop removeFromSuperview];
+        return;
+    }
+    TSPreviewToolbarBackdrop *backdrop = self.toolbarBackdrop;
+    if (!backdrop) {
+        backdrop = [[TSPreviewToolbarBackdrop alloc] initWithFrame:NSZeroRect];
+        backdrop.autoresizingMask = NSViewHeightSizable;
+        self.toolbarBackdrop = backdrop;
+    }
+    NSArray<NSView *> *subviews = row.subviews;
+    NSUInteger at = [subviews indexOfObjectIdenticalTo:backdrop];
+    if (at == NSNotFound || at + 1 >= subviews.count || subviews[at + 1] != items)
+        [row addSubview:backdrop positioned:NSWindowBelow relativeTo:items];
+    NSRect onScreen = [window convertRectToScreen:[scroll convertRect:scroll.bounds toView:nil]];
+    NSRect inRow = [row convertRect:[toolbarWindow convertRectFromScreen:onScreen] fromView:nil];
+    NSRect frame = NSMakeRect(NSMinX(inRow), NSMinY(row.bounds), NSWidth(inRow), NSHeight(row.bounds));
+    if (!NSEqualRects(backdrop.frame, frame))
+        backdrop.frame = frame;
 }
 
 - (void)clipBoundsChanged:(NSNotification *)notification
