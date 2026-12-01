@@ -694,9 +694,9 @@ static BOOL TSPreviewWindowsTerminating = NO;
 
 				case NSRightArrowFunctionKey: [self right: self]; return;// mitsu 1.29 (O) changed from nextPage
 
-				case NSPageUpFunctionKey: [self top:self]; return;
+				case NSPageUpFunctionKey: [[self.myDocument pdfView] pageUp: self]; return;
 
-				case NSPageDownFunctionKey: [self bottom:self]; return;
+				case NSPageDownFunctionKey: [[self.myDocument pdfView] pageDown: self]; return;
 
 #else
 
