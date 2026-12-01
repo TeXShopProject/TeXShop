@@ -28,8 +28,13 @@ NS_SWIFT_NAME(AdvancedFindHighlights)
 @property (nonatomic, readonly, copy) NSArray<NSArray<NSValue *> *> *groups;
 /// The number of groups of each match, 0 without groups.
 @property (nonatomic, readonly) NSUInteger groupCount;
-/// The color of a match where no group is.
+/// The color of a match where no group is: opaque in the text, whose letters there are drawn in `matchTextColor`, as
+/// the system shows the match found; the selection shows over it.
 @property (class, nonatomic, readonly) NSColor *color;
+/// The color of the text of a match where no group is, whatever the theme.
+@property (class, nonatomic, readonly) NSColor *matchTextColor;
+/// The color of a match in the lists of matches (Find All), under text in its own colors.
+@property (class, nonatomic, readonly) NSColor *listColor;
 /// The colors of the groups by number, round; a group inside another shows its own color.
 @property (class, nonatomic, readonly) NSArray<NSColor *> *groupColors;
 
@@ -45,6 +50,13 @@ NS_SWIFT_NAME(AdvancedFindHighlights)
 
 /// Draws the highlights of the layout manager's text storage. Call after super's -drawBackgroundForGlyphRange:atPoint:.
 + (void)drawInLayoutManager:(NSLayoutManager *)layoutManager forGlyphRange:(NSRange)glyphRange atPoint:(NSPoint)origin;
+/// Draws the glyphs of `glyphRange` in pieces with `drawGlyphs` (the layout manager's own drawing of the glyphs): the
+/// pieces where the text of a match shows (outside its groups and the selection) with `matchText` YES, for the layout
+/// manager to draw them in `matchTextColor`, once and in their place (on screen, in a PDF and in print alike).
++ (void)drawGlyphsInLayoutManager:(NSLayoutManager *)layoutManager forGlyphRange:(NSRange)glyphRange
+                          drawing:(void (NS_NOESCAPE ^)(NSRange glyphRange, BOOL matchText))drawGlyphs;
+/// YES where the text of a match shows in `matchTextColor`: for what a layout manager draws itself over the glyphs.
++ (BOOL)showsMatchTextAtCharacterIndex:(NSUInteger)index inLayoutManager:(NSLayoutManager *)layoutManager;
 
 @end
 

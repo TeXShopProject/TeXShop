@@ -596,6 +596,9 @@ static void TSInstallAdvancedFindFieldStyle(void)
 		TSLibraryRecordVersion(NewPath, currentVersion);
 	}
 
+	// Themes added to TeXShop since the Themes folder was made; first, so that the repair below knows which names
+	// stand for themes of the user's own.
+	TSDeliverBundledThemesAtLaunch();
 	// Each settings file TeXShop needs, restored from its own copy when it is missing or damaged.
 	TSLibraryRepairAll();
 

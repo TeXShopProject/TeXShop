@@ -43,6 +43,8 @@
 //    NSArray *fullwidthSpaceCharacters;
 //    NSArray *spaceCharacters;
 	BOOL invisibleCharactersShowing;
+	/// Drawing the glyphs where the text of a match of Highlight All shows: in its match text color.
+	BOOL drawingMatchText;
 }
 
 @property (retain) NSArray *tabCharacters;

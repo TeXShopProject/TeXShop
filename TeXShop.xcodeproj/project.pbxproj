@@ -70,6 +70,7 @@
 		A5D7F238722E8B97651943FD /* TSRegexMultipleReplace.m in Sources */ = {isa = PBXBuildFile; fileRef = FB5FBF86FABC267FCFA5F316 /* TSRegexMultipleReplace.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		D8E47C4EB3FAA770E2CF0E59 /* Themes in Resources */ = {isa = PBXBuildFile; fileRef = E02B7D6185C396B053047A24 /* Themes */; };
 		D20D45B3736189BFBE1C0F51 /* Defaults in Resources */ = {isa = PBXBuildFile; fileRef = 0A89878BCF6577E7A8F002E5 /* Defaults */; };
+		C07E1D00000000000000A002 /* Licenses in Resources */ = {isa = PBXBuildFile; fileRef = C07E1D00000000000000A001 /* Licenses */; };
 		7A9051C11D9E4EA1A5210013 = {isa = PBXBuildFile; fileRef = 7A9051C11D9E4EA1A5210011; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		7A9051C11D9E4EA1A5210053 = {isa = PBXBuildFile; fileRef = 7A9051C11D9E4EA1A5210051; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		7A9051C11D9E4EA1A5210073 = {isa = PBXBuildFile; fileRef = 7A9051C11D9E4EA1A5210071; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
@@ -604,6 +605,7 @@
 		FB5FBF86FABC267FCFA5F316 /* TSRegexMultipleReplace.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSRegexMultipleReplace.m; sourceTree = "<group>"; };
 		E02B7D6185C396B053047A24 /* Themes */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Themes; sourceTree = SOURCE_ROOT; };
 		0A89878BCF6577E7A8F002E5 /* Defaults */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Defaults; sourceTree = SOURCE_ROOT; };
+		C07E1D00000000000000A001 /* Licenses */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Licenses; sourceTree = SOURCE_ROOT; };
 		7A9051C11D9E4EA1A5210011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsChangeNote.m; sourceTree = "<group>"; };
 		7A9051C11D9E4EA1A5210051 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsQuitWindows.m; sourceTree = "<group>"; };
 		7A9051C11D9E4EA1A5210052 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsQuitWindows.h; sourceTree = "<group>"; };
@@ -1833,6 +1835,7 @@
 				E02B7D6185C396B053047A24 /* Themes */,
 				632F4A6046D1502E0D9D7910 /* MultipleReplaceSamples */,
 				0A89878BCF6577E7A8F002E5 /* Defaults */,
+				C07E1D00000000000000A001 /* Licenses */,
 				AA099DB51E761C0AC6FE6574 /* Gratzer */,
 				C9BDF31174EB7027DDA17F7D /* Images.xcassets */,
 				ED0C00000000000000000004,
@@ -2174,6 +2177,7 @@
 			files = (
 				D8E47C4EB3FAA770E2CF0E59 /* Themes in Resources */,
 				D20D45B3736189BFBE1C0F51 /* Defaults in Resources */,
+				C07E1D00000000000000A002 /* Licenses in Resources */,
 				A0396FBB8723C84E230BC727 /* Gratzer in Resources */,
 				0E796367828B41F3D7D63F43 /* Images.xcassets in Resources */,
 				5DA0EA3040F181A5BCB9F158,

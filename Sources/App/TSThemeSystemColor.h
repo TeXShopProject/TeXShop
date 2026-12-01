@@ -28,12 +28,19 @@ static inline BOOL TSThemeUsesSystemColor(NSDictionary *theme, TSThemeSystemColo
 }
 
 // Gives a text view its selection color, each time its theme's colors are applied: the system's included, so that a
-// view whose theme turns the switch on again draws the system's, not the color it had.
+// view whose theme turns the switch on again draws the system's, not the color it had. Under the theme's own color the
+// text keeps the colors of the theme, which are chosen for it; under the system's, the system's selected text color
+// (white in a dark window), as before. Without this, a light selection of a theme drew white text in a dark window.
 static inline void TSThemeSetSelectionColor(NSTextView *view, NSColor *color)
 {
     if (view == nil)
         return;
     NSMutableDictionary *attributes = [NSMutableDictionary dictionaryWithDictionary:view.selectedTextAttributes ?: @{}];
-    attributes[NSBackgroundColorAttributeName] = color ?: NSColor.selectedTextBackgroundColor;
+    BOOL system = color == nil || [color isEqual:NSColor.selectedTextBackgroundColor];
+    attributes[NSBackgroundColorAttributeName] = system ? NSColor.selectedTextBackgroundColor : color;
+    if (system)
+        attributes[NSForegroundColorAttributeName] = NSColor.selectedTextColor;
+    else
+        [attributes removeObjectForKey:NSForegroundColorAttributeName];
     view.selectedTextAttributes = attributes;
 }

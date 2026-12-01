@@ -16,6 +16,8 @@ NSSize TSPlaceholderTokenSize(NSString *title, NSFont *font);
 
 /// Draws the token of `title` for text of `font` into `rect` (as large as TSPlaceholderTokenSize).
 void TSDrawPlaceholderToken(NSString *title, NSFont *font, NSRect rect);
+/// The same with the label in `labelColor` (where a match of Highlight All shows its text in one color).
+void TSDrawPlaceholderTokenWithLabelColor(NSString *title, NSFont *font, NSRect rect, NSColor *labelColor);
 
 /// The token of `title` as an image, for an attachment or a label.
 NSImage *TSPlaceholderTokenImage(NSString *title, NSFont *font);

@@ -7,6 +7,7 @@
 #import "TestAppKitIsolation.h"
 #import "TSMacroContentTokens.h"
 #import "TSPlaceholderToken.h"
+#import "TSAdvancedFindHighlights.h"
 #import "TSSyntaxMacroContentScanner.h"
 #import "TSAdvancedFindPanelController.h"
 #import "TSRegexTextFind.h"
@@ -98,6 +99,29 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSColor *middle = [[rep colorAtX:(NSInteger)(NSMidX(pill) * scale) y:(NSInteger)((NSMinY(pill) + 3) * scale)] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     NSColor *outside = [[rep colorAtX:(NSInteger)(NSMidX(pill) * scale) y:(NSInteger)((NSMaxY(pill) + 20) * scale)] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     REQUIRE(tint && middle && outside && fabs(middle.redComponent - outside.redComponent) + fabs(middle.blueComponent - outside.blueComponent) + fabs(middle.greenComponent - outside.greenComponent) > 0.03);
+
+    // Under a match of Highlight All, the label of a pill is in the match text color like the text around it, also in
+    // a dark window, where the label color is white and would not show on the yellow.
+    for (NSAppearanceName name in @[NSAppearanceNameDarkAqua, NSAppearanceNameAqua]) {
+        window.appearance = [NSAppearance appearanceNamed:name];
+        [TSAdvancedFindHighlights highlightsForTextStorage:view.textStorage].ranges = @[[NSValue valueWithRange:NSMakeRange(0, 7)]];
+        view.selectedRange = NSMakeRange(view.string.length, 0);
+        __block NSUInteger dark = 0, white = 0;
+        [view.effectiveAppearance performAsCurrentDrawingAppearance:^{
+            NSBitmapImageRep *lit = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
+            [view cacheDisplayInRect:view.bounds toBitmapImageRep:lit];
+            NSRect inner = NSInsetRect(NSOffsetRect(pill, view.textContainerOrigin.x, view.textContainerOrigin.y), 6, 3);
+            for (NSInteger y = (NSInteger)(NSMinY(inner) * scale); y < (NSInteger)(NSMaxY(inner) * scale); y++)
+                for (NSInteger x = (NSInteger)(NSMinX(inner) * scale); x < (NSInteger)(NSMaxX(inner) * scale); x++) {
+                    NSColor *c = [[lit colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                    if (c.redComponent < 0.3 && c.greenComponent < 0.3 && c.blueComponent < 0.3) dark++;
+                    if (c.redComponent > 0.85 && c.greenComponent > 0.85 && c.blueComponent > 0.8) white++;
+                }
+        }];
+        if (!(dark > 30 && white == 0)) { fprintf(stderr, "FAIL: %s: the label of a highlighted pill: %lu dark, %lu white pixels\n", name.UTF8String, (unsigned long)dark, (unsigned long)white); exit(1); }
+        [[TSAdvancedFindHighlights highlightsForTextStorage:view.textStorage] removeAll];
+    }
+    window.appearance = nil;
 
     // Typing completes a placeholder: it becomes a token at once. Typing the first line of an AppleScript macro turns
     // the TeX tokens back into text and the AppleScript ones into tokens.

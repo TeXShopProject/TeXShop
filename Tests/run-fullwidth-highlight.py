@@ -118,7 +118,9 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSDictionary *a = Attributes(theme);
         BOOL dark = Same(a[NSForegroundColorAttributeName], 0.308, 0.899, 1) && Same(a[NSBackgroundColorAttributeName], 0.1, 0, 0);
         BOOL light = Same(a[NSForegroundColorAttributeName], 0.692, 0.101, 0) && Same(a[NSBackgroundColorAttributeName], 0.9, 1, 1);
-        BOOL expectDark = [@[@"DarkTheme", @"Dracula", @"PreTeXt-Dark", @"SolarizedDark"] containsObject:@(argv[i]).lastPathComponent.stringByDeletingPathExtension];
+        // A theme with a dark background (DarkTheme, Dracula, PreTeXt-Dark, SolarizedDark, the dark CotEditor themes) has the dark pair.
+        NSArray *back = theme[@"EditorBackground"];
+        BOOL expectDark = 0.2126 * [back[0] doubleValue] + 0.7152 * [back[1] doubleValue] + 0.0722 * [back[2] doubleValue] < 0.5;
         Require(argv[i], expectDark ? dark : light);
     }
     if (failures) return 1;

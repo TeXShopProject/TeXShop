@@ -155,8 +155,23 @@ static CGFloat TSThemeListInset(NSTableView *table)
 
 #pragma mark State
 
+// As TSBundledThemeNameIsUsersOwnInDirectory (TSLibraryRepair) reads it from the folder's record: names in any case and
+// Unicode form.
+static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
+{
+    NSData *data = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:@".BundledThemes.plist"]];
+    id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+    id names = [record isKindOfClass:NSDictionary.class] ? record[@"UsersOwn"] : nil;
+    if (![names isKindOfClass:NSArray.class]) return NO;
+    NSString *key = title.precomposedStringWithCanonicalMapping.lowercaseString;
+    for (id name in names)
+        if ([name isKindOfClass:NSString.class] && [[name precomposedStringWithCanonicalMapping].lowercaseString isEqualToString:key]) return YES;
+    return NO;
+}
+
 - (BOOL)isBundledTitle:(NSString *)title
 {
+    if (title.length > 0 && (self.titleIsUsersOwn != nil ? self.titleIsUsersOwn(title) : TSSettingsThemeTitleIsUsersOwn(self.store.directory, title))) return NO;
     NSURL *url = [self bundledURLForTitle:title];
     return url != nil && [NSFileManager.defaultManager fileExistsAtPath:url.path ?: @""];
 }

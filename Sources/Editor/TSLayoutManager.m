@@ -93,7 +93,7 @@
                       cache:(NSMutableDictionary *)cache
 {
     if (marker.length == 0) return;
-    NSArray *key = @[marker, attributes[NSFontAttributeName]];
+    NSArray *key = @[marker, attributes[NSFontAttributeName], attributes[NSForegroundColorAttributeName] ?: NSNull.null];
     NSTextStorage *markerStorage = cache[key];
     if (markerStorage == nil) {
         markerStorage = [[NSTextStorage alloc] initWithString:marker attributes:attributes];
@@ -127,6 +127,24 @@
 }
 
 - (void)drawGlyphsForGlyphRange:(NSRange)inGlyphRange atPoint:(NSPoint)inContainerOrigin
+{
+    [TSAdvancedFindHighlights drawGlyphsInLayoutManager:self forGlyphRange:inGlyphRange drawing:^(NSRange glyphs, BOOL matchText) {
+        self->drawingMatchText = matchText;
+        [self drawGlyphsAndMarkersForGlyphRange:glyphs atPoint:inContainerOrigin];
+        self->drawingMatchText = NO;
+    }];
+}
+
+- (void)showCGGlyphs:(const CGGlyph *)glyphs positions:(const CGPoint *)positions count:(NSInteger)glyphCount font:(NSFont *)font
+          textMatrix:(CGAffineTransform)textMatrix attributes:(NSDictionary<NSAttributedStringKey, id> *)attributes inContext:(CGContextRef)context
+{
+    if (drawingMatchText)
+        CGContextSetFillColorWithColor(context, TSAdvancedFindHighlights.matchTextColor.CGColor);
+    [super showCGGlyphs:glyphs positions:positions count:glyphCount font:font textMatrix:textMatrix attributes:attributes inContext:context];
+}
+
+/// The glyphs with the markers of the invisible characters.
+- (void)drawGlyphsAndMarkersForGlyphRange:(NSRange)inGlyphRange atPoint:(NSPoint)inContainerOrigin
 {
     NSString *theCompleteStr = [[self textStorage] string];
     NSUInteger theLengthToRedraw = NSMaxRange(inGlyphRange);
@@ -166,7 +184,8 @@
             NSFont *font = [self.textStorage attribute:NSFontAttributeName atIndex:theCharIndex effectiveRange:NULL];
             if (font == nil) font = [NSFont userFixedPitchFontOfSize:12];
             NSDictionary *attributes = @{NSFontAttributeName: font,
-                                         NSForegroundColorAttributeName: InvisibleColor ?: NSColor.textColor};
+                                         NSForegroundColorAttributeName: drawingMatchText ? TSAdvancedFindHighlights.matchTextColor
+                                                                                          : InvisibleColor ?: NSColor.textColor};
             [self drawInvisibleCharacter:marker atGlyphIndex:theGlyphIndex
                          containerOrigin:inContainerOrigin attributes:attributes cache:markerCache];
         }

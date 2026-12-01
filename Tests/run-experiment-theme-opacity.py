@@ -123,7 +123,9 @@ static void CheckColors(NSString *name, NSDictionary *theme, BOOL dark, SourceFi
                        @[@"PreviewBackground", preview.themePaperColor ?: NSNull.null]];
     for (NSArray *pair in pairs) {
         NSString *key = pair[0]; NSColor *shown = pair[1] == NSNull.null ? nil : pair[1];
-        NSColor *expected = DocumentColor(theme, key, dark);
+        // The cursor follows the theme's switch for the system color, as in the document (TSDocument-Color.m).
+        NSColor *expected = [key isEqualToString:@"EditorInsertionPoint"] ? [[TSColorSupport sharedInstance] insertionPointColorFromDictionary:theme isWindowDark:dark]
+                                                                          : DocumentColor(theme, key, dark);
         if (!expected) continue;
         Check(Same(shown, expected) && fabs([shown colorUsingColorSpace:NSColorSpace.sRGBColorSpace].alphaComponent - 1) < 1e-6,
               [NSString stringWithFormat:@"%@ %@ %@ is the document's opaque color", name, dark ? @"dark" : @"light", key]);

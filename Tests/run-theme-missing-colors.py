@@ -298,7 +298,7 @@ int main(int argc, char **argv) { @autoreleasepool {
                 host.contentView = experiment;
                 [experiment updateExperimentColors:[NSNotification notificationWithName:@"colors" object:nil userInfo:theme]];
                 REQUIRE(SameRGB(experiment.textColor, color[@"EditorText"]) && SameRGB(experiment.backgroundColor, color[@"EditorBackground"])
-                        && SameRGB(experiment.insertionPointColor, color[@"EditorInsertionPoint"]));
+                        && SameRGB(experiment.insertionPointColor, [colors insertionPointColorFromDictionary:theme isWindowDark:dark]));
                 REQUIRE([theme isEqual:before]);
             }
         }
