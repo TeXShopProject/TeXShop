@@ -40,7 +40,10 @@
 "catalog.general.0.2.note.system-closes" = "Segue «Fechar as janelas ao sair das aplicações» em Secretária e Dock nas Definições do Sistema. Sair com ⌥⌘Q fecha todas as janelas.";
 "catalog.general.0.2.note.system-keeps" = "Segue «Fechar as janelas ao sair das aplicações» em Secretária e Dock nas Definições do Sistema. Sair com ⌥⌘Q guarda as janelas e reabre-as no próximo arranque.";
 "catalog.general.0.2.note.restore-off" = "A definição oculta RestoreWindows está desativada, pelo que as janelas não são reabertas.";
-"catalog.general.0.0.title" = "Abrir um documento vazio ao iniciar";
+"catalog.general.0.0.title" = "Quando não houver nada aberto";
+"catalog.general.0.0.new" = "Criar novo documento";
+"catalog.general.0.0.open" = "Mostrar o diálogo Abrir";
+"catalog.general.0.0.none" = "Não fazer nada";
 "catalog.general.0.1.title" = "Configurar para editor externo";
 "catalog.general.0.1.note" = "Ao abrir um ficheiro de código-fonte, mostra apenas a pré-visualização; o código-fonte edita-se noutro editor. Para o editar no TeXShop, escolha Ficheiro > Abrir para editar...";
 "group.general.1.title" = "Janelas";

@@ -256,7 +256,7 @@ int main(int argc,char **argv){@autoreleasepool{
  TSSettingsWindowController *shell=owner.settingsController;Check(shell.categoryIdentifiers.count==10,@"Ten approved categories");
  // Each category refresh is independent; repeated refresh cannot persist values.
  NSArray<NSArray<NSString *> *> *refreshCases=@[
-  @[@"general",@"MakeEmptyDocument",@"openEmptyButton"],
+  @[@"general",@"UseExternalEditor",@"externalEditorButton"],
   @[@"documents",@"AutomaticUTF8MACtoUTF8Conversion",@"convertUTFButton"],
   @[@"editor",@"LineNumberEnabled",@"lineNumberButton"],
   @[@"spelling",@"AutomaticSpellingCorrectionEnabled",@"autoSpellCorrectButton"],

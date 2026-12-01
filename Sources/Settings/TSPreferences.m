@@ -27,6 +27,7 @@
 #import "TSFontSupport.h"
 #import "TSPreferences+Panes.h"
 #import "TSSettingsQuitWindows.h"
+#import "TSSettingsNothingOpen.h"
 
 
 #import "UseMitsu.h"
@@ -702,6 +703,8 @@ Loads the .nib file if necessary, fills all the controls with the values from th
     NSDictionary<TSSettingsCategoryID, NSViewController *> *panes = [self classifySettingsPanes:self.preferencePanes];
     self.settingsChangeNotes = [[TSSettingsChangeNotes alloc] initWithDefaults:SUD launchValues:TSSettingsLaunchValues() bundle:NSBundle.mainBundle];
     self.settingsChangeNotes.hasSourceWindow = ^BOOL { return [[TSWindowManager sharedInstance] activeTextWindow] != nil; };
+    self.settingsChangeNotes.quitWindowsChoice = ^NSInteger { return TSQuitWindowsChoiceInDomain([SUD persistentDomainForName:TSPreferencesDomainName()]); };
+    self.settingsChangeNotes.quitWindowsSystemKeeps = ^BOOL { return TSQuitWindowsSystemKeeps([SUD persistentDomainForName:NSGlobalDomain]); };
     self.settingsChangeNotes.hasPDFWindow = ^BOOL {
         for (id document in NSDocumentController.sharedDocumentController.documents)
             if ([document isKindOfClass:TSDocument.class]) {
@@ -1399,11 +1402,10 @@ This method will be called when the matrix changes. Target 0 means 'all windows 
 
 
 
-/*" Make Empty Document on Startup "*/
-- (IBAction)emptyButtonPressed:sender
+/*" When Nothing Is Open "*/
+- (IBAction)nothingOpenChosen:(NSPopUpButton *)sender
 {
-
-	[SUD setBool:[(NSCell *)sender state] forKey:MakeEmptyDocumentKey];
+    TSNothingOpenWrite(SUD, (TSNothingOpenAction)sender.selectedTag);
 }
 
 /*" Configure for External Editor "*/
@@ -2329,10 +2331,12 @@ static NSAlert *TSEnginePathAlert(NSDictionary *found, NSMutableDictionary *matr
 #endif
 }
 
-// Windows When Quitting: AppKit reads the value when TeXShop quits, so a change counts at once.
+// Windows When Quitting: AppKit keeps the value it read first, so a change counts from the next launch (the note).
 - (IBAction)quitWindowsChosen:(NSPopUpButton *)sender
 {
+    id previous = [self.settingsChangeNotes currentValueForKey:TSQuitAlwaysKeepsWindowsKey];
     TSQuitWindowsWrite(SUD, (TSQuitWindowsChoice)sender.selectedTag);
+    [self.settingsChangeNotes recordUserChangeForKey:TSQuitAlwaysKeepsWindowsKey previousValue:previous];
     [self refreshQuitWindows];
 }
 
@@ -2355,6 +2359,8 @@ static NSAlert *TSEnginePathAlert(NSDictionary *found, NSMutableDictionary *matr
     BOOL restores = launch != nil ? launch.boolValue : [SUD boolForKey:RestoreWindowsKey];
     TSQuitWindowsShow(popup, note, TSQuitWindowsChoiceInDomain([SUD persistentDomainForName:TSPreferencesDomainName()]),
         TSQuitWindowsSystemKeeps([SUD persistentDomainForName:NSGlobalDomain]), restores, NSBundle.mainBundle);
+    // With the system choice on either side, a change in System Settings changes whether the note is needed.
+    [self.settingsChangeNotes refreshRestartNotes];
 }
 
 - (IBAction)checkForUpdatesFromSettings:(id)sender

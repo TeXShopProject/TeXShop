@@ -40,7 +40,10 @@
 "catalog.general.0.2.note.system-closes" = "Follows “Close windows when quitting an application” in Desktop & Dock in System Settings. Quitting with Option-Command-Q closes all windows.";
 "catalog.general.0.2.note.system-keeps" = "Follows “Close windows when quitting an application” in Desktop & Dock in System Settings. Quitting with Option-Command-Q keeps the windows and reopens them at the next launch.";
 "catalog.general.0.2.note.restore-off" = "The hidden setting RestoreWindows is off, so windows are not reopened.";
-"catalog.general.0.0.title" = "Open Empty Document at Startup";
+"catalog.general.0.0.title" = "When Nothing Is Open";
+"catalog.general.0.0.new" = "Create New Document";
+"catalog.general.0.0.open" = "Show Open Dialog";
+"catalog.general.0.0.none" = "Do Nothing";
 "catalog.general.0.1.title" = "Configure for External Editor";
 "catalog.general.0.1.note" = "Opening a source file shows only its preview; edit the source in another editor. To edit in TeXShop, choose File > Open for Editing...";
 "group.general.1.title" = "Windows";

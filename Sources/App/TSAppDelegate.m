@@ -61,6 +61,8 @@
 
 #import "OgreKit/OgreTextFinder.h"
 #import "TSSettingsChangeNote.h"
+#import "TSSettingsQuitWindows.h"
+#import "TSSettingsNothingOpen.h"
 #import "TextFinder.h"
 #import "TSApplication.h"
 #import "TSPreferenceLaunch.h"
@@ -279,9 +281,15 @@ static void TSInstallAdvancedFindFieldStyle(void)
 }
 
 
+// When Nothing Is Open (Settings > General): asked at launch without documents and when the Dock icon is clicked
+// while no window is open.
 - (BOOL)applicationShouldOpenUntitledFile:(NSApplication *)sender
 {
-	return [SUD boolForKey:MakeEmptyDocumentKey];
+    return TSNothingOpenShouldOpenUntitled(TSNothingOpenActionInDefaults(SUD), ^{
+        // Not a second Open dialog, nor one over a modal dialog (NSApp.modalWindow; sheets are not counted).
+        if (NSApp.modalWindow == nil)
+            [[NSDocumentController sharedDocumentController] openDocument:nil];
+    });
 }
 
 
@@ -829,6 +837,9 @@ static void TSInstallAdvancedFindFieldStyle(void)
     // As when the hidden setting was ApplePersistence: with RestoreWindows NO, the source files are not watched either.
     activateBauerPatch = doAutoSave && [SUD boolForKey: WatchServerKey] && TSRestoresWindows();
     TSSettingsRememberLaunchValue(RestoreWindowsKey, @(TSRestoresWindows()));
+    // Windows When Quitting counts from the next launch: Settings compares with the choice made before this one.
+    TSSettingsRememberLaunchValue(TSQuitAlwaysKeepsWindowsKey,
+        @(TSQuitWindowsChoiceInDomain([SUD persistentDomainForName:NSBundle.mainBundle.bundleIdentifier ?: @"TeXShop"])));
     
 	[[TSMacroMenuController sharedInstance] loadMacros];
 	[self finishAutoCompletionConfigure];

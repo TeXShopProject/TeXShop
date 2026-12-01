@@ -40,7 +40,10 @@
 "catalog.general.0.2.note.system-closes" = "Urmează „Închidere ferestre la închiderea unei aplicații” din Desktop și Dock în Configurări sistem. Închiderea cu ⌥⌘Q închide toate ferestrele.";
 "catalog.general.0.2.note.system-keeps" = "Urmează „Închidere ferestre la închiderea unei aplicații” din Desktop și Dock în Configurări sistem. Închiderea cu ⌥⌘Q păstrează ferestrele și le redeschide la următoarea pornire.";
 "catalog.general.0.2.note.restore-off" = "Configurarea ascunsă RestoreWindows este dezactivată, deci ferestrele nu sunt redeschise.";
-"catalog.general.0.0.title" = "Deschideți un document gol la pornire";
+"catalog.general.0.0.title" = "Când nu este nimic deschis";
+"catalog.general.0.0.new" = "Creați un document nou";
+"catalog.general.0.0.open" = "Afișați dialogul Deschide";
+"catalog.general.0.0.none" = "Nu faceți nimic";
 "catalog.general.0.1.title" = "Configurați pentru un editor extern";
 "catalog.general.0.1.note" = "La deschiderea unui fișier sursă se afișează doar previzualizarea; sursa se editează într-un alt editor. Pentru a o edita în TeXShop, folosiți „Deschideți pentru editare...”.";
 "group.general.1.title" = "Ferestre";

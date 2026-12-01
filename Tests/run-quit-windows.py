@@ -62,13 +62,17 @@ if appkit.exists() and desktop.exists():
 else:
     print('SKIP: macOS localizations not found')
 
-# AppKit reads the value when TeXShop quits (measured on macOS 27.2 with a probe application: a value written while
-# running counts for that quit), so no "after you restart" note is attached.
-assert 'NSQuitAlwaysKeepsWindows' not in (settings / 'TSSettingsChangeNote.m').read_text()
-assert 'TSQuitAlwaysKeepsWindowsKey' not in (settings / 'TSSettingsChangeNote.m').read_text()
+# AppKit keeps the value it read first (when the TeXShop menu is shown, for instance) until TeXShop quits; measured
+# on macOS 27.2 with a probe application. A choice therefore counts from the next launch, and the row has the
+# "after you restart" note of Settings (its conditions: run-settings-change-notes.py).
+notes = (settings / 'TSSettingsChangeNote.m').read_text()
+assert '@"general":@[rule(@"general",TSQuitAlwaysKeepsWindowsKey,@"row.catalog.general.0.2",restart,TSSettingsNoteQuitWindows,YES,' in notes
+assert 'TSSettingsRememberLaunchValue(TSQuitAlwaysKeepsWindowsKey,' in (r / 'Sources/App/TSAppDelegate.m').read_text()
 # TeXShop's own value is read from its domain alone: -objectForKey: would also see the one for every application.
 preferences = (settings / 'TSPreferences.m').read_text()
 refresh = preferences[preferences.index('- (void)refreshQuitWindows'):preferences.index('- (IBAction)checkForUpdatesFromSettings')]
+chosen = preferences[preferences.index('- (IBAction)quitWindowsChosen:'):preferences.index('- (void)refreshQuitWindows')]
+assert 'recordUserChangeForKey:TSQuitAlwaysKeepsWindowsKey previousValue:previous' in chosen and '[self.settingsChangeNotes refreshRestartNotes];' in refresh
 assert 'persistentDomainForName:TSPreferencesDomainName()' in refresh and 'persistentDomainForName:NSGlobalDomain' in refresh
 assert 'TSSettingsLaunchValues()[RestoreWindowsKey]' in refresh and 'objectForKey' not in refresh
 assert 'TSSettingsRememberLaunchValue(RestoreWindowsKey, @(TSRestoresWindows()));' in (r / 'Sources/App/TSAppDelegate.m').read_text()

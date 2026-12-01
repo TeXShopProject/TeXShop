@@ -14,7 +14,6 @@
 - (IBAction)currentDocumentWindowPosDefault:(id)sender { [self.preferences currentDocumentWindowPosDefault:sender]; }
 - (IBAction)dictionaryPressed:(id)sender { [self.preferences dictionaryPressed:sender]; }
 - (IBAction)editSpellingExclusions:(id)sender { [self.preferences editSpellingExclusions:sender]; }
-- (IBAction)emptyButtonPressed:(id)sender { [self.preferences emptyButtonPressed:sender]; }
 - (IBAction)encodingChanged:(id)sender { [self.preferences encodingChanged:sender]; }
 - (IBAction)externalEditorButtonPressed:(id)sender { [self.preferences externalEditorButtonPressed:sender]; }
 - (IBAction)findPanelChanged:(id)sender { [self.preferences findPanelChanged:sender]; }
