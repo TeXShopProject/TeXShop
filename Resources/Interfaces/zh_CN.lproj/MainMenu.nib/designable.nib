@@ -1343,6 +1343,12 @@
                                     <action selector="displayCommandCompletionQuickStart:" target="705" id="CcQ-St-Act"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="命令补全完整文档（英文）" id="CcF-Dc-Itm" identifier="TSShortcut.displayCommandCompletionDocumentation:.0">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="displayCommandCompletionDocumentation:" target="705" id="CcF-Dc-Act"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="魔法注释行和隐藏设置（英文）" id="572-je-Eqd" identifier="TSShortcut.displayCommentLines:.0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>

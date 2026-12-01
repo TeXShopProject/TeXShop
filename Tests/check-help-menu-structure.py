@@ -3,7 +3,7 @@
 
 In 6.00 the Help menu starts with TeXShop Help (named as Apple names an application's help in each
 language), the manual and First Steps, then the guides to TeXShop features (the quick start guide to
-command completion first), the TeX documentation with George
+command completion first, then its full document), the TeX documentation with George
 Grätzer's Short Course, the notes of the release, and an Older Documents submenu with the documents written for
 earlier versions by Herbert Schulz, Michael Sharpe and Richard Koch. Spell checking and the differences between
 key bindings, macros and command completion are pages of TeXShop Help, not items of their own. Short Course Supplements --> Desktop, which copied the files of the 4th edition
@@ -17,7 +17,8 @@ import subprocess
 import sys
 
 root = Path(__file__).resolve().parents[1]
-TOP = ['showHelp', 'displayManual', 'displayGettingStartedTeXShop', '-', 'displayCommandCompletionQuickStart', 'displayCommentLines',
+TOP = ['showHelp', 'displayManual', 'displayGettingStartedTeXShop', '-', 'displayCommandCompletionQuickStart', 'displayCommandCompletionDocumentation',
+       'displayCommentLines',
        'displayFileEncoding', 'displayHTMLHelp', '-', 'displayHelpForPackage', 'displayTeXLiveDocumentation', 'SHORT', '-', 'displayThisRelease',
        'displayChanges', '-', 'OLDER']
 # TeXShop Help as Apple names an application's help in each language, and the Older Documents submenu.
@@ -39,7 +40,7 @@ MARK = {'de': ' (Englisch)', 'ja': '（英語）', 'ko': ' (영문)', 'es': ' (e
         'it': ' (in inglese)', 'nl': ' (Engels)', 'pt': ' (em inglês)', 'pt-PT': ' (em inglês)',
         'ro': ' (în engleză)', 'zh_CN': '（英文）'}
 ENGLISH_ONLY = {'displayThisRelease', 'displayChanges', 'displayTeXLiveDocumentation', 'displayGettingStartedTeXShop',
-                'displayManual', 'displayHTMLHelp', 'displayCommandCompletionQuickStart', 'displayFileEncoding', 'displayTipsandTricks',
+                'displayManual', 'displayHTMLHelp', 'displayCommandCompletionQuickStart', 'displayCommandCompletionDocumentation', 'displayFileEncoding', 'displayTipsandTricks',
                 'displayCommentLines', 'displayRecentTeXFonts', 'displayNotesonApplescript', 'displayGettingStartedXeTeX',
                 'displayGettingStartedLatex'}
 # Documents a language has in its own words (TeX Live Documentation of pt-PT falls back to pt).
@@ -60,6 +61,10 @@ MUTATIONS = {
     'mark-in-english': ('Resources/Interfaces/Base.lproj/MainMenu.nib/designable.nib', 'title="TeXShop Manual"', 'title="TeXShop Manual (English)"'),
     # Japanese loses the English mark on the command completion quick start.
     'quickstart-mark-missing': ('Resources/Interfaces/ja.lproj/MainMenu.nib/designable.nib', 'title="コマンド補完クイックスタート（英語）"', 'title="コマンド補完クイックスタート"'),
+    # French takes the full document on command completion for its own, though it is in English.
+    'fr-full-unmarked': ('Resources/Interfaces/fr.lproj/MainMenu.nib/designable.nib', 'title="Documentation complète de la complétion des commandes (en anglais)"', 'title="Documentation complète de la complétion des commandes"'),
+    # The full document item is not connected to its action.
+    'full-action': ('Resources/Interfaces/ja.lproj/MainMenu.nib/designable.nib', '<action selector="displayCommandCompletionDocumentation:"', '<action selector="displayCommandCompletionDocumentatio:"'),
     # The command completion quick start item is not connected to its action.
     'quickstart-action': ('Resources/Interfaces/de.lproj/MainMenu.nib/designable.nib', '<action selector="displayCommandCompletionQuickStart:"', '<action selector="displayCommandCompletionQuickStar:"'),
     # A symbol table leaves the Short Course.
@@ -157,6 +162,9 @@ def run(overrides):
     check('showSpellCheckingHelp' not in spell and 'SpellCheckingHelp' not in spell, 'spell checking has no Help menu item or window of its own')
     check(not list((root / 'Resources/TeXShop/SpellCheck').glob('SpellCheckingHelp*.html')), 'the separate spell checking help pages are removed')
     check('displayTeXShopConfusion' not in sources, 'HelpDocuments has no displayTeXShopConfusion:')
+    check('pathForResource:@"Command Completion For TeXShop" ofType:@"pdf" inDirectory:@"TeXShop/CommandCompletion"' in sources
+          and (root / 'Resources/TeXShop/CommandCompletion/Command Completion For TeXShop.pdf').is_file(),
+          'the full document on command completion opens from the TeXShop folder in the application')
     check(not list((root / 'Resources/Interfaces').glob('*.lproj/TeXShop Feature Confusion.pdf')), 'TeXShop Feature Confusion is removed')
     check('Feature Confusion' not in (root / 'TeXShop.xcodeproj/project.pbxproj').read_text(), 'the project no longer copies TeXShop Feature Confusion')
     # Current documents opened from the Help menu name TeXShop Help by its menu name, not the former Help Panel.

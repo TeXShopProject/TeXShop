@@ -28,6 +28,7 @@
 - (IBAction)displayStyleFile:sender;
 - (IBAction)displayFileEncoding:sender;
 - (IBAction)displayCommandCompletionQuickStart:sender;
+- (IBAction)displayCommandCompletionDocumentation:sender;
 - (IBAction)displayTipsandTricks:sender;
 - (IBAction)displayNotesonApplescript:sender;
 - (IBAction)displayRecentTeXFonts:sender;
