@@ -34,6 +34,8 @@ MUTATIONS = {
     'jumps-at-the-edge': ('TSPreviewSplitDivider.m', '    return round(1.5 * length - 0.5 * length * length / minimum);\n', '    return round(sqrt(length * minimum));\n'),
     'band-gone-while-dragging': ('TSPreviewSplitDivider.m', '        return start + TSSplitStretchedLength(first, minimum);\n',
                                  '        CGFloat length = TSSplitStretchedLength(first, minimum);\n        return length > 0 ? start + length : (splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds));\n'),
+    'band-gone-when-closing': ('TSPreviewSplitDivider.m', '    if (isFirst)\n        position = start + length;\n',
+                               '    if (isFirst)\n        position = length > 0 ? start + length : (splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds));\n'),
     'no-stretch-at-the-end': ('TSPreviewSplitDivider.m', '    if (second < minimum)\n        return start + shared - TSSplitStretchedLength(second, minimum);\n', ''),
     'fold-at-the-minimum': ('TSPreviewSplitDivider.m', '    CGFloat target = length < minimum / 2 ? 0 : minimum;\n', '    CGFloat target = length < minimum ? 0 : minimum;\n'),
     'never-folds': ('TSPreviewSplitDivider.m', '    CGFloat target = length < minimum / 2 ? 0 : minimum;\n', '    CGFloat target = minimum;\n'),
@@ -222,10 +224,15 @@ static NSSplitView *MakeSplit(BOOL vertical, NSSize size, BOOL underToolbar) {
 static NSView *foldedPart;
 static NSArray<NSNumber *> *foldedLengths;
 static int foldCalls;
+// Where the divider is when the owner is told that a part folds.
+static CGFloat positionAtFold;
 static TSPreviewSplitDivider *Watch(NSSplitView *split) {
     TSPreviewSplitDivider *divider = [[TSPreviewSplitDivider alloc] initWithSplitView:split];
     foldedPart = nil; foldedLengths = nil; foldCalls = 0;
-    divider.partFolded = ^(NSView *part, NSArray<NSNumber *> *lengths) { foldCalls++; foldedPart = part; foldedLengths = lengths; };
+    __weak NSSplitView *weakSplit = split;
+    divider.partFolded = ^(NSView *part, NSArray<NSNumber *> *lengths) {
+        foldCalls++; foldedPart = part; foldedLengths = lengths; positionAtFold = Position(weakSplit);
+    };
     return divider;
 }
 static BOOL Near(CGFloat a, CGFloat b) { return fabs(a - b) < 1.5; }
@@ -304,6 +311,30 @@ int main(int argc, char **argv) { @autoreleasepool {
         stepLog = nil;
         Check(steady, [NSString stringWithFormat:@"%@: near the edge the divider moves no more than one and a half times the pointer (%lu steps, worst %.1f over)", kind, (unsigned long)stepCount, worst]);
         Check(between, [NSString stringWithFormat:@"%@: and stays between the pointer and the minimum", kind]);
+        foldCalls = 0;
+        // The same at the other end.
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        stepLog = [NSMutableArray array];
+        NSMutableArray<NSNumber *> *jitterEnd = [NSMutableArray array];
+        for (NSNumber *at in jitter)
+            [jitterEnd addObject:@(end - at.doubleValue)];
+        Drag(split, jitterEnd);
+        BOOL steadyEnd = stepLog.count > 10, betweenEnd = YES;
+        CGFloat worstEnd = 0;
+        for (NSUInteger i = 1; i < stepLog.count; i++) {
+            CGFloat moved = fabs(stepLog[i][1].doubleValue - stepLog[i - 1][1].doubleValue);
+            CGFloat pointerMoved = fabs(stepLog[i][0].doubleValue - stepLog[i - 1][0].doubleValue);
+            worstEnd = MAX(worstEnd, moved - 1.5 * pointerMoved);
+            if (moved > 1.5 * pointerMoved + 1.5)
+                steadyEnd = NO;
+            CGFloat pointer = end - stepLog[i][0].doubleValue, at = end - stepLog[i][1].doubleValue;
+            if (pointer < minimum && (at < pointer - 1.5 || at > minimum + 1.5))
+                betweenEnd = NO;
+        }
+        NSUInteger stepCountEnd = stepLog.count;
+        stepLog = nil;
+        Check(steadyEnd, [NSString stringWithFormat:@"%@: at the other end too, the divider moves no more than one and a half times the pointer (%lu steps, worst %.1f over)", kind, (unsigned long)stepCountEnd, worstEnd]);
+        Check(betweenEnd, [NSString stringWithFormat:@"%@: and stays between the pointer and the minimum", kind]);
         foldCalls = 0;
         // Let go shorter than half the minimum, the part closes and folds into the other.
         [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
@@ -418,8 +449,10 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(foldCalls == 1, [NSString stringWithFormat:@"under the toolbar: let go there, it folds (%d)", foldCalls]);
         stepLog = nil; foldCalls = 0;
         [split setPosition:band + 300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        positionAtFold = -1;
         Drag(split, @[@(band + 10)]);
         Check(foldCalls == 1 && Near(foldedLengths[0].doubleValue, 300), [NSString stringWithFormat:@"under the toolbar: it folds, its length counted below the band (%@)", foldedLengths]);
+        Check(Near(positionAtFold, band), [NSString stringWithFormat:@"under the toolbar: the part closes to just below the band, not under the toolbar, before it folds (%.1f, band %.1f)", positionAtFold, band]);
         (void)bandDivider;
         [split.window close];
     }
