@@ -283,6 +283,8 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property (strong) PDFView *myPDFKitView, *myPDFKitView2;
 @property (strong) TSSourceStatusBar *sourceStatusBar;
 @property (strong) NSURL *fileURL;
+@property (strong) NSArray<NSNumber *> *sourceSplitLengthsBeforeFold;
+@property BOOL sourceSplitFoldedSideBySide;
 @end
 @interface NSObject (TSFileDate)
 - (void)setFileModificationDate:(NSDate *)date;
