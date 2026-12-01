@@ -20,11 +20,13 @@ The test checks:
   behind it. The clip view has the same top inset there, and AppKit's own stop
   (the one a scroll with two fingers uses) lets the top of the document reach the
   band (#80); below unit scale the clip view has AppKit's inset again. The
-  vertical scroller starts below the band at every scale, where the window
-  color that reaches below the band down to the first page ends at the top of
-  the document, also after the toolbar is hidden or shown without a change of
-  the Preview's size; that color paints the scroller's column as the rest of
-  the width (#85, RC6 real-device check). A band that changes with the size,
+  vertical scroller starts at the bottom of the band at every scale, where the
+  window color under the band ends, also after the toolbar is hidden or shown
+  without a change of the Preview's size; that color paints the scroller's
+  column as the rest of the width (#85, RC6 real-device check), and stops at
+  the bottom of the band, so the margin above the first page shows PDFKit's
+  gutter as in 5.59 (RC6 real-device check), also with the PDF loaded again at
+  the top, as after a typesetting. A band that changes with the size,
   as when the combined window leaves full screen, keeps the top of the
   document at the band (RC6 real-device check). The
   stand-in preview is a PDFView, so the test installs
@@ -121,16 +123,23 @@ MUTATIONS = {
         '        clip.automaticallyAdjustsContentInsets = YES;\n'),
     # Above unit scale the vertical scroller runs up into the toolbar band (#85).
     'scroller-into-band': ('TSPreviewScrollerKeeper.m',
-        '    TSPreviewPlaceScrollers(scroll, underToolbar ? band : 0, underToolbar ? TSFirstPageMargin(view, scroll) : 0);\n',
+        '    TSPreviewPlaceScrollers(scroll, underToolbar ? band : 0);\n',
         ''),
     # The scrollers keep the room above them after going back to unit scale (#85).
     'scroller-inset-kept': ('TSPreviewScrollerKeeper.m',
         '    if (fabs(insets.top - wanted) >= 0.25) {\n',
         '    if (insets.top < wanted - 0.25) {\n'),
-    # The window color below the band covers the top of the knob (#85).
+    # The scroller starts a few points up in the band, where the window color covers the
+    # top of the knob (#85).
     'shield-over-knob': ('TSPreviewScrollerKeeper.m',
-        '    CGFloat wanted = band >= 1 ? fmax(0, band + margin - scroll.contentInsets.top) : 0;\n',
-        '    CGFloat wanted = band >= 1 ? fmax(0, band - scroll.contentInsets.top) : 0;\n'),
+        '    CGFloat wanted = band >= 1 ? fmax(0, band - scroll.contentInsets.top) : 0;\n',
+        '    CGFloat wanted = band >= 1 ? fmax(0, band - 6 - scroll.contentInsets.top) : 0;\n'),
+    # The window color reaches below the band down to the first page, and the margin above
+    # the page looks like part of the band: the page seems to touch the toolbar (RC6 real-device
+    # check, macOS 27.2).
+    'margin-painted': ('TSPreviewScrollerKeeper.m',
+        '    CGFloat limit = band;\n',
+        '    CGFloat limit = band + 24;\n'),
     # The scroller's column is left out of the window color below the band, which then
     # looks shorter there (RC6 real-device check).
     'scroller-column-left-out': ('TSPreviewScrollerKeeper.m',
@@ -392,15 +401,6 @@ static NSDrawer *OpenDrawer(TSDocument *doc) {
     return drawer;
 }
 static NSView *DrawerFrame(NSDrawer *drawer) { return drawer.contentView.superview; }
-// How far the first page lies below the top of the document, in points on the screen (at most
-// the 24 points the window color below the band reaches).
-static CGFloat FirstPageMargin(PDFView *pv) {
-    NSView *documentView = pv.documentView;
-    PDFPage *first = [pv.document pageAtIndex:0];
-    NSRect pageRect = [pv convertRect:[pv convertRect:[first boundsForBox:pv.displayBox] fromPage:first] toView:nil];
-    NSRect top = [documentView convertRect:documentView.bounds toView:nil];
-    return fmin(fmax(0, NSMaxY(top) - NSMaxY(pageRect)), 24);
-}
 static NSView *ToolbarShield(NSView *scroll) {
     for (NSView *subview in scroll.subviews)
         if ([NSStringFromClass(subview.class) containsString:@"TSPreviewToolbarShield"])
@@ -475,8 +475,8 @@ int main(int argc, char **argv) { @autoreleasepool {
         {
             NSScroller *scroller = pv.documentView.enclosingScrollView.verticalScroller;
             NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
-            Check(scroller && fabs(NSMaxY(bar) - (NSMaxY(pw.contentLayoutRect) - FirstPageMargin(pv))) < 1.5,
-                  [NSString stringWithFormat:@"the vertical scroller starts below the toolbar where the first page starts at the top of the document (%.1f, %.1f)%@",
+            Check(scroller && fabs(NSMaxY(bar) - NSMaxY(pw.contentLayoutRect)) < 1.5,
+                  [NSString stringWithFormat:@"the vertical scroller starts at the bottom of the toolbar band (%.1f, %.1f)%@",
                    NSMaxY(bar), NSMaxY(pw.contentLayoutRect), nibName]);
         }
         if (pictures) {
@@ -544,15 +544,17 @@ int main(int argc, char **argv) { @autoreleasepool {
         {
             NSScroller *scroller = previewScroll.verticalScroller;
             NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
-            Check(scroller && !scroller.hidden && fabs(NSMaxY(bar) - (NSMaxY(pw.contentLayoutRect) - gap)) < 1.5,
-                  [NSString stringWithFormat:@"at twice the scale the vertical scroller starts below the toolbar where the first page starts (%.1f, line %.1f, page %.1f)%@",
+            Check(scroller && !scroller.hidden && fabs(NSMaxY(bar) - NSMaxY(pw.contentLayoutRect)) < 1.5,
+                  [NSString stringWithFormat:@"at twice the scale the vertical scroller starts at the bottom of the toolbar band (%.1f, line %.1f, page %.1f)%@",
                    NSMaxY(bar), NSMaxY(pw.contentLayoutRect), NSMaxY(pw.contentLayoutRect) - gap, nibName]);
         }
-        // #85: the window color above the first page reaches below the band, down to the page;
-        // on screen it covered the top of the knob there although the scroller lies above it
-        // (119%, RC6 real-device check). The scroller starts where that color ends, and the
-        // color paints the scroller's column as the rest of the width: a column left out of it
-        // showed the band shorter there (RC6 real-device check). Scales change as in the app
+        // #85: the window color under the band covered the top of the knob although the
+        // scroller lies above it (119%, RC6 real-device check). The scroller starts where that
+        // color ends, at the bottom of the band, and the color paints the scroller's column as
+        // the rest of the width: a column left out of it showed the band shorter there. Below
+        // the band, the margin above the first page keeps PDFKit's gutter: painted in the window
+        // color it ran into the band, and the page seemed to touch the toolbar (RC6 real-device
+        // checks). Scales change as in the app
         // (TSPreviewChangeScale, at the top, no further layout), and the toolbar is hidden and
         // shown again at 119%, without a further layout either.
         {
@@ -579,18 +581,22 @@ int main(int argc, char **argv) { @autoreleasepool {
                 CGFloat line = NSMaxY(pw.contentLayoutRect);
                 NSView *cover = Cover();
                 CGFloat inBand = AlphaAt(cover, NSMakePoint(NSMidX(bar), line + 4));
+                CGFloat besideInBand = AlphaAt(cover, NSMakePoint(NSMinX(bar) - 24, line + 4));
                 CGFloat column = AlphaAt(cover, NSMakePoint(NSMidX(bar), line - 2));
                 CGFloat beside = AlphaAt(cover, NSMakePoint(NSMinX(bar) - 24, line - 2));
                 // No cover: the first page is up under the band.
                 if (!cover || cover.hidden)
                     return;
                 NSRect painted = [cover convertRect:cover.bounds toView:nil];
-                if (column >= 0) reached++;
-                Check(inBand > 0.9 && (column < 0 || column > 0.9) && (beside < 0 || beside > 0.9),
-                      [NSString stringWithFormat:@"%@ the window color paints the scroller's column as the rest of the width (%.2f in the band, %.2f below it, %.2f beside)%@",
-                       when, inBand, column, beside, nibName]);
-                Check(NSMaxY(bar) <= NSMinY(painted) + 0.5 && (NSMinY(painted) >= line - 0.5 || NSMaxY(bar) >= NSMinY(painted) - 1.5),
-                      [NSString stringWithFormat:@"%@ the scroller starts where the window color below the band ends (scroller %.1f, color down to %.1f, line %.1f)%@",
+                if (inBand >= 0) reached++;
+                Check(inBand > 0.9 && besideInBand > 0.9,
+                      [NSString stringWithFormat:@"%@ the window color paints the scroller's column in the band as the rest of the width (%.2f, %.2f beside)%@",
+                       when, inBand, besideInBand, nibName]);
+                Check(column < 0 && beside < 0 && NSMinY(painted) >= line - 0.5,
+                      [NSString stringWithFormat:@"%@ the window color stops at the bottom of the band and leaves the margin above the first page to PDFKit (%.2f, %.2f beside, color down to %.1f, line %.1f)%@",
+                       when, column, beside, NSMinY(painted), line, nibName]);
+                Check(NSMaxY(bar) <= NSMinY(painted) + 0.5 && fabs(NSMaxY(bar) - line) < 1.5,
+                      [NSString stringWithFormat:@"%@ the scroller starts at the bottom of the band, where the window color ends (scroller %.1f, color down to %.1f, line %.1f)%@",
                        when, NSMaxY(bar), NSMinY(painted), line, nibName]);
             };
             for (NSNumber *scale in @[@1.19, @1.0, @1.5, @2.0, @3.0, @1.19]) {
@@ -599,7 +605,7 @@ int main(int argc, char **argv) { @autoreleasepool {
                 Settle(pw);
                 Look([NSString stringWithFormat:@"at %.2f", scale.doubleValue]);
             }
-            Check(reached >= 2, [NSString stringWithFormat:@"the window color reaches below the band in the scroller's column after changes of scale (%d)%@", reached, nibName]);
+            Check(reached >= 2, [NSString stringWithFormat:@"the window color paints the band over the scroller's column after changes of scale (%d)%@", reached, nibName]);
             // A change of scale places the band once more on the next turn of the event loop,
             // when AppKit has moved the scroller and the pages (measured with the app's nib).
             {
@@ -627,9 +633,29 @@ int main(int argc, char **argv) { @autoreleasepool {
             // Back at the top: the first page right below the band again.
             ScrollTop(previewScroll); Settle(pw);
             Look(@"at 1.19 with the toolbar shown again");
-            Check(reached == 1, [@"with the toolbar shown again the window color reaches below the band in the scroller's column" stringByAppendingString:nibName]);
+            Check(reached == 1, [@"with the toolbar shown again the window color paints the band over the scroller's column" stringByAppendingString:nibName]);
             [pv setScaleFactor:2];
             ScrollTop(previewScroll); Settle(pw); TSPreviewViewDidLayout(pv); Settle(pw); ScrollTop(previewScroll); Settle(pw);
+            // The PDF loaded again at the top, as after a typesetting: the first page stays below
+            // the band with PDFKit's margin above it, and the window color stops at the band.
+            {
+                PDFDocument *again = [[PDFDocument alloc] initWithURL:pv.document.documentURL];
+                pv.document = again;
+                [pv setScaleFactor:2];
+                Settle(pw); TSPreviewViewDidLayout(pv); Settle(pw); ScrollTop(previewScroll); Settle(pw);
+                PDFPage *first = [again pageAtIndex:0];
+                NSRect firstRect = [pv convertRect:[pv convertRect:[first boundsForBox:pv.displayBox] fromPage:first] toView:nil];
+                CGFloat margin = NSMaxY(pw.contentLayoutRect) - NSMaxY(firstRect);
+                Check(again && margin > 0.5 && margin < 16,
+                      [NSString stringWithFormat:@"at twice the scale the PDF loaded again starts below the band, one PDF margin down (%.1f)%@", margin, nibName]);
+                reached = 0;
+                Look(@"at 2.00 with the PDF loaded again");
+                Check(reached == 1, [@"with the PDF loaded again the window color paints the band over the scroller's column" stringByAppendingString:nibName]);
+                // The checks below use the pages of the first PDF.
+                pv.document = pdf;
+                [pv setScaleFactor:2];
+                Settle(pw); TSPreviewViewDidLayout(pv); Settle(pw); ScrollTop(previewScroll); Settle(pw);
+            }
         }
         // #85: hiding the toolbar, as full screen does, changes the band but not the size of
         // the Preview, which is not laid out again. Its top inset and vertical scroller follow
@@ -641,7 +667,7 @@ int main(int argc, char **argv) { @autoreleasepool {
             NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
             CGFloat band = NSHeight([pw.contentView frame]) - NSMaxY(pw.contentLayoutRect);
             Check(fabs(previewScroll.contentInsets.top * magnification - band) < 1.5
-                  && fabs(NSMaxY(bar) - (NSMaxY(pw.contentLayoutRect) - (band >= 1 ? gap : 0))) < 1.5,
+                  && fabs(NSMaxY(bar) - NSMaxY(pw.contentLayoutRect)) < 1.5,
                   [NSString stringWithFormat:@"at twice the scale with the toolbar %@ the top inset and the scroller follow the band (%.1f, scroller %.1f, line %.1f)%@",
                    visible.boolValue ? @"shown again" : @"hidden", previewScroll.contentInsets.top * magnification, NSMaxY(bar), NSMaxY(pw.contentLayoutRect), nibName]);
         }
@@ -755,8 +781,8 @@ int main(int argc, char **argv) { @autoreleasepool {
 
         NSView *shield = ToolbarShield(previewScroll);
         BOOL shieldOK = shield && !shield.hidden && shield.clipsToBounds
-            && NSHeight(shield.bounds) >= previewBand && NSHeight(shield.bounds) <= previewBand + 30;
-        Check(shieldOK, [NSString stringWithFormat:@"the window color covers the band above the first page (%.1f, band %.1f)%@",
+            && fabs(NSHeight(shield.bounds) - previewBand) < 0.5;
+        Check(shieldOK, [NSString stringWithFormat:@"the window color covers the band above the first page and stops at its bottom (%.1f, band %.1f)%@",
                          shield ? NSHeight(shield.bounds) : 0, previewBand, nibName]);
         NSColor *bandColor = nil;
         if (shieldOK) {
@@ -788,8 +814,8 @@ int main(int argc, char **argv) { @autoreleasepool {
         {
             NSScroller *scroller = previewScroll.verticalScroller;
             NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
-            Check(scroller && !scroller.hidden && fabs(NSMaxY(bar) - (NSMaxY(pw.contentLayoutRect) - FirstPageMargin(pv))) < 1.5,
-                  [NSString stringWithFormat:@"from twice the scale to 0.8 the vertical scroller starts below the toolbar where the first page starts at the top of the document (%.1f, %.1f)%@",
+            Check(scroller && !scroller.hidden && fabs(NSMaxY(bar) - NSMaxY(pw.contentLayoutRect)) < 1.5,
+                  [NSString stringWithFormat:@"from twice the scale to 0.8 the vertical scroller starts at the bottom of the toolbar band (%.1f, %.1f)%@",
                    NSMaxY(bar), NSMaxY(pw.contentLayoutRect), nibName]);
         }
         [pv setScaleFactor:1];
