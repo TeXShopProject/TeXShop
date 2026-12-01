@@ -359,11 +359,13 @@ static NSRange TSRangeAfterEdit(NSRange range, NSRange edited, NSUInteger oldEnd
     free(ends);
 }
 
-/// The pieces of `range` outside the selection of the text view of `container`: the selection shows over a match.
+/// The pieces of `range` outside the selection of the text view of `container`: the selection shows over a match. In a
+/// PDF or in print, where no selection is drawn, all of `range`.
 static void TSOutsideSelection(NSTextContainer *container, NSRange range, void (NS_NOESCAPE ^body)(NSRange piece))
 {
     NSUInteger start = range.location;
-    for (NSValue *value in container.textView.selectedRanges) {
+    NSArray<NSValue *> *selection = NSGraphicsContext.currentContextDrawingToScreen ? container.textView.selectedRanges : @[];
+    for (NSValue *value in selection) {
         NSRange selected = value.rangeValue;
         if (selected.length == 0 || NSMaxRange(selected) <= start)
             continue;
@@ -408,52 +410,54 @@ static void TSOutsideSelection(NSTextContainer *container, NSRange range, void (
     [NSGraphicsContext restoreGraphicsState];
 }
 
-+ (void)drawTextInLayoutManager:(NSLayoutManager *)layoutManager forGlyphRange:(NSRange)glyphRange atPoint:(NSPoint)origin
-                        drawing:(void (NS_NOESCAPE ^)(NSRange glyphRange))drawGlyphs
+/// The pieces of the matches (outside their groups and the selection) whose text shows in `matchTextColor`, as glyph
+/// ranges within `glyphRange`, in order.
++ (NSArray<NSValue *> *)matchTextGlyphRangesInLayoutManager:(NSLayoutManager *)layoutManager forGlyphRange:(NSRange)glyphRange
 {
     NSTextStorage *storage = layoutManager.textStorage;
     TSAdvancedFindHighlights *highlights = storage ? [self existingHighlightsForTextStorage:storage] : nil;
-    if (highlights.ranges.count == 0)
-        return;
+    if (highlights.ranges.count == 0 || glyphRange.length == 0)
+        return @[];
     NSRange characters = [layoutManager characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
     NSTextContainer *container = [layoutManager textContainerForGlyphAtIndex:glyphRange.location effectiveRange:NULL];
     if (!container)
-        return;
-    // Where the text of a match shows: the rects to paint again and the glyphs to draw in them.
-    NSMutableData *rects = [NSMutableData data];
-    __block NSRange glyphs = NSMakeRange(NSNotFound, 0);
+        return @[];
+    NSMutableIndexSet *glyphs = [NSMutableIndexSet indexSet];
     [highlights enumeratePiecesInCharacterRange:characters usingBlock:^(NSRange range, NSColor *color, BOOL isMatch) {
         if (!isMatch)
             return;
         TSOutsideSelection(container, NSIntersectionRange(range, characters), ^(NSRange piece) {
-            NSRange pieceGlyphs = [layoutManager glyphRangeForCharacterRange:piece actualCharacterRange:NULL];
-            if (pieceGlyphs.length == 0)
-                return;
-            glyphs = glyphs.location == NSNotFound ? pieceGlyphs : NSUnionRange(glyphs, pieceGlyphs);
-            [layoutManager enumerateEnclosingRectsForGlyphRange:pieceGlyphs
-                                       withinSelectedGlyphRange:NSMakeRange(NSNotFound, 0)
-                                                inTextContainer:container usingBlock:^(NSRect rect, BOOL *stop) {
-                NSRect shown = NSOffsetRect(rect, origin.x, origin.y);
-                [rects appendBytes:&shown length:sizeof shown];
-            }];
+            [glyphs addIndexesInRange:NSIntersectionRange([layoutManager glyphRangeForCharacterRange:piece actualCharacterRange:NULL], glyphRange)];
         });
     }];
-    NSInteger count = (NSInteger)(rects.length / sizeof(NSRect));
-    if (count == 0)
-        return;
-    // The text drawn there in its own colors is painted over, then drawn again in matchTextColor: drawn alone in a
-    // layer, its glyphs (and the markers of invisible characters) keep their shapes and take the one color.
-    [NSGraphicsContext saveGraphicsState];
-    NSRectClipList(rects.bytes, count);
-    [self.color setFill];
-    NSRectFillListUsingOperation(rects.bytes, count, NSCompositingOperationSourceOver);
-    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    CGContextBeginTransparencyLayer(context, NULL);
-    drawGlyphs(NSIntersectionRange(glyphs, glyphRange));
-    [self.matchTextColor setFill];
-    NSRectFillListUsingOperation(rects.bytes, count, NSCompositingOperationSourceIn);
-    CGContextEndTransparencyLayer(context);
-    [NSGraphicsContext restoreGraphicsState];
+    NSMutableArray<NSValue *> *ranges = [NSMutableArray array];
+    [glyphs enumerateRangesUsingBlock:^(NSRange range, BOOL *stop) {
+        [ranges addObject:[NSValue valueWithRange:range]];
+    }];
+    return ranges;
+}
+
++ (void)drawGlyphsInLayoutManager:(NSLayoutManager *)layoutManager forGlyphRange:(NSRange)glyphRange
+                          drawing:(void (NS_NOESCAPE ^)(NSRange glyphRange, BOOL matchText))drawGlyphs
+{
+    NSUInteger start = glyphRange.location;
+    for (NSValue *value in [self matchTextGlyphRangesInLayoutManager:layoutManager forGlyphRange:glyphRange]) {
+        NSRange match = value.rangeValue;
+        if (match.location > start)
+            drawGlyphs(NSMakeRange(start, match.location - start), NO);
+        drawGlyphs(match, YES);
+        start = NSMaxRange(match);
+    }
+    if (start < NSMaxRange(glyphRange) || glyphRange.length == 0)
+        drawGlyphs(NSMakeRange(start, NSMaxRange(glyphRange) - start), NO);
+}
+
++ (BOOL)showsMatchTextAtCharacterIndex:(NSUInteger)index inLayoutManager:(NSLayoutManager *)layoutManager
+{
+    if (index >= layoutManager.textStorage.length)
+        return NO;
+    NSRange glyphs = [layoutManager glyphRangeForCharacterRange:NSMakeRange(index, 1) actualCharacterRange:NULL];
+    return [self matchTextGlyphRangesInLayoutManager:layoutManager forGlyphRange:glyphs].count > 0;
 }
 
 @end

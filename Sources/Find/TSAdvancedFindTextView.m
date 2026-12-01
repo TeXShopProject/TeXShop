@@ -25,7 +25,10 @@ TSAdvancedFindController *_Nullable TSAdvancedFindControllerForFindMethod(void)
     return TSAdvancedFindPanelController.sharedPanelController.findController;
 }
 
-@implementation TSAdvancedFindLayoutManager
+@implementation TSAdvancedFindLayoutManager {
+    /// Drawing the glyphs where the text of a match shows: in matchTextColor.
+    BOOL _drawingMatchText;
+}
 
 - (void)drawBackgroundForGlyphRange:(NSRange)glyphsToShow atPoint:(NSPoint)origin
 {
@@ -35,9 +38,19 @@ TSAdvancedFindController *_Nullable TSAdvancedFindControllerForFindMethod(void)
 
 - (void)drawGlyphsForGlyphRange:(NSRange)glyphsToShow atPoint:(NSPoint)origin
 {
-    [super drawGlyphsForGlyphRange:glyphsToShow atPoint:origin];
-    [TSAdvancedFindHighlights drawTextInLayoutManager:self forGlyphRange:glyphsToShow atPoint:origin
-                                              drawing:^(NSRange glyphs) { [super drawGlyphsForGlyphRange:glyphs atPoint:origin]; }];
+    [TSAdvancedFindHighlights drawGlyphsInLayoutManager:self forGlyphRange:glyphsToShow drawing:^(NSRange glyphs, BOOL matchText) {
+        self->_drawingMatchText = matchText;
+        [super drawGlyphsForGlyphRange:glyphs atPoint:origin];
+        self->_drawingMatchText = NO;
+    }];
+}
+
+- (void)showCGGlyphs:(const CGGlyph *)glyphs positions:(const CGPoint *)positions count:(NSInteger)glyphCount font:(NSFont *)font
+          textMatrix:(CGAffineTransform)textMatrix attributes:(NSDictionary<NSAttributedStringKey, id> *)attributes inContext:(CGContextRef)context
+{
+    if (_drawingMatchText)
+        CGContextSetFillColorWithColor(context, TSAdvancedFindHighlights.matchTextColor.CGColor);
+    [super showCGGlyphs:glyphs positions:positions count:glyphCount font:font textMatrix:textMatrix attributes:attributes inContext:context];
 }
 
 + (void)installInTextView:(NSTextView *)textView

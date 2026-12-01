@@ -25,7 +25,9 @@ MUTATIONS = {
     'the mouse stops inside a token': ('TSMacroContentTokens.m', '    return [[self rangesSnappedToTokens:@[[NSValue valueWithRange:range]] previous:0].firstObject rangeValue];', '    return range;'),
     'delete takes one character of a token': ('TSMacroContentTokens.m', '            [self deleteToken:token];\n            return;\n        }\n    }\n    [super deleteBackward:sender];',
                                               '        }\n    }\n    [super deleteBackward:sender];'),
-    'no pill is drawn': ('TSMacroContentTokens.m', '        TSDrawPlaceholderToken(title, font, pill);\n', ''),
+    'no pill is drawn': ('TSMacroContentTokens.m', '            TSDrawPlaceholderToken(title, font, pill);\n', '            ;\n'),
+    'a highlighted pill keeps the label color': ('TSMacroContentTokens.m', '            TSDrawPlaceholderTokenWithLabelColor(title, font, pill, TSAdvancedFindHighlights.matchTextColor);',
+                                                 '            TSDrawPlaceholderToken(title, font, pill);'),
 }
 
 def run(changes=None):

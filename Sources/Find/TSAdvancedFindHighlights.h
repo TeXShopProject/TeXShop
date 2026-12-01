@@ -50,10 +50,13 @@ NS_SWIFT_NAME(AdvancedFindHighlights)
 
 /// Draws the highlights of the layout manager's text storage. Call after super's -drawBackgroundForGlyphRange:atPoint:.
 + (void)drawInLayoutManager:(NSLayoutManager *)layoutManager forGlyphRange:(NSRange)glyphRange atPoint:(NSPoint)origin;
-/// Draws the text of the matches again in `matchTextColor`, with `drawGlyphs` (the layout manager's own drawing of the
-/// glyphs, without calling this again). Call after the glyphs of -drawGlyphsForGlyphRange:atPoint: are drawn.
-+ (void)drawTextInLayoutManager:(NSLayoutManager *)layoutManager forGlyphRange:(NSRange)glyphRange atPoint:(NSPoint)origin
-                        drawing:(void (NS_NOESCAPE ^)(NSRange glyphRange))drawGlyphs;
+/// Draws the glyphs of `glyphRange` in pieces with `drawGlyphs` (the layout manager's own drawing of the glyphs): the
+/// pieces where the text of a match shows (outside its groups and the selection) with `matchText` YES, for the layout
+/// manager to draw them in `matchTextColor`, once and in their place (on screen, in a PDF and in print alike).
++ (void)drawGlyphsInLayoutManager:(NSLayoutManager *)layoutManager forGlyphRange:(NSRange)glyphRange
+                          drawing:(void (NS_NOESCAPE ^)(NSRange glyphRange, BOOL matchText))drawGlyphs;
+/// YES where the text of a match shows in `matchTextColor`: for what a layout manager draws itself over the glyphs.
++ (BOOL)showsMatchTextAtCharacterIndex:(NSUInteger)index inLayoutManager:(NSLayoutManager *)layoutManager;
 
 @end
 
