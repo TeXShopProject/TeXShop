@@ -30,7 +30,8 @@ parser.add_argument('--mutation', choices=['move-dismisses', 'stale-timer', 'oth
                                            'last-page-closes-pin', 'sync-closes-pin', 'zoom-kills-pin', 'zoom-moves-into-view', 'next-page-kills-pin',
                                            'empty-outline-kills-pin', 'stuck-back-kills-pin', 'stuck-single-page-kills-pin', 'single-page-first-kills-pin', 'move-not-restored', 'away-forgets-place', 'replaced-pin-moved', 'repin-not-taken', 'page-turn-stays-away', 'page-turn-forgets-place',
                                            'copy-at-window-place', 'copy-kept-in-view', 'close-kills-pin', 'close-keeps-hover',
-                                           'next-link-keeps-popup', 'next-link-no-wait', 'next-link-ignores-control', 'broken-link-switches', 'same-place-other-page'])
+                                           'next-link-keeps-popup', 'next-link-no-wait', 'next-link-ignores-control', 'broken-link-switches', 'same-place-other-page',
+                                           'gap-closes', 'gap-any-link', 'gap-any-height', 'gap-any-width'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
@@ -46,7 +47,7 @@ def method(signature):
     return body
 methods = '\n'.join(method(signature) for signature in (
     '- (void) increaseTimerNumber', '- (void) changeLinkPopups', '- (void) mouseMoved:',
-    '- (PDFAnnotation *) linkAnnotationForEvent:', '- (BOOL) link: (PDFAnnotation *) link isSameLinkAs:', '- (void) waitForLinkPreviewWithEvent:',
+    '- (PDFAnnotation *) linkAnnotationForEvent:', '- (BOOL) link: (PDFAnnotation *) link isSameLinkAs:', '- (BOOL) eventIsBetweenLinesOfHoveredLink:', '- (void) waitForLinkPreviewWithEvent:',
     '- (void)handleLink:', '- (NSEvent *)handleLinkPreviewEvent:',
     '- (void)observeLinkPreviewEvents', '- (void)linkPreviewWindowWillClose:',
     '- (void)viewWillMoveToWindow:', '- (void)doKillPopup', '- (void)killPopup:',
@@ -154,6 +155,11 @@ view_mutations = {
 view_mutations['next-link-keeps-popup'] = ('(mouseMode != 5) && link && link != hoveredLink\n', '(mouseMode != 5) && NO\n')
 # A link broken over lines is one annotation per line, all going to the same place.
 view_mutations['broken-link-switches'] = ('                 && ![self link: link isSameLinkAs: hoveredLink]) {', ') {')
+# The gap between the lines of a link broken over lines: the pointer crosses it without leaving the link.
+view_mutations['gap-closes'] = ('            && ![self eventIsBetweenLinesOfHoveredLink: theEvent]) {', ') {')
+view_mutations['gap-any-link'] = ('if ([[annotation type] isEqualToString: @"Link"] && [self link: annotation isSameLinkAs: hovered])', 'if ([[annotation type] isEqualToString: @"Link"])')
+view_mutations['gap-any-height'] = ('gap < 0 || gap > 4)', 'gap < 0 || gap > 40)')
+view_mutations['gap-any-width'] = ('            if (point.x >= MIN(NSMinX(upper), NSMinX(lower)) && point.x <= MAX(NSMaxX(upper), NSMaxX(lower))\n                && point.y', '            if (point.y')
 view_mutations['same-place-other-page'] = ('return here.page == there.page && NSEqualPoints(here.point, there.point);', 'return NSEqualPoints(here.point, there.point);')
 view_mutations['next-link-no-wait'] = ('            if ([self showsLinkPopupsWithModifierFlags: [theEvent modifierFlags]])\n                [self waitForLinkPreviewWithEvent: theEvent link: link];',
                                        '            ;')
@@ -2151,6 +2157,47 @@ static void testAdjacentLinks(MyPDFKitView *view, NSWindow *window) {
     [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(inUpper))];
     check(!lowerPopup.superview && view.handlingLink == 1, @"next link: a link to another place after a broken link closes its popup");
     [first removeAnnotation:secondLine];
+    // The lines of a broken link a little apart, as hyperref puts them (#308 on RC6): the pointer
+    // crosses the gap between them, which is no link, and the popup stays. A wider gap, a gap to a
+    // link going elsewhere and the room beside the lines are not part of the link.
+    PDFAnnotation *wrapped = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(20,677,120,20) forType:PDFAnnotationSubtypeLink withProperties:nil];
+    wrapped.destination = [[PDFDestination alloc] initWithPage:[doc pageAtIndex:2] atPoint:NSMakePoint(20,600)];
+    PDFAnnotation *elsewhere = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(20,654,200,20) forType:PDFAnnotationSubtypeLink withProperties:nil];
+    elsewhere.destination = [[PDFDestination alloc] initWithPage:[doc pageAtIndex:1] atPoint:NSMakePoint(20,600)];
+    PDFAnnotation *farLine = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(20,640,30,8) forType:PDFAnnotationSubtypeLink withProperties:nil];
+    farLine.destination = [[PDFDestination alloc] initWithPage:[doc pageAtIndex:2] atPoint:NSMakePoint(20,600)];
+    for (PDFAnnotation *a in @[wrapped, elsewhere, farLine]) [first addAnnotation:a];
+    void (^showLower)(void) = ^{
+        [view doKillPopup];
+        view.inLink = YES;
+        [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(inLower))];
+        linkPoint = inLower;
+        [view handleLink:showTimer(view)];
+    };
+    showLower();
+    lowerPopup = view.transientPreview;
+    view.inLink = NO;
+    [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(NSMakePoint(60,698.5)))];
+    check(lowerPopup.superview && view.transientPreview == lowerPopup && view.handlingLink == 2,
+          @"next link: the gap between the lines of a broken link keeps its popup");
+    view.inLink = YES;
+    [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(NSMakePoint(60,687)))];
+    check(lowerPopup.superview && view.transientPreview == lowerPopup, @"next link: the next line after the gap keeps the popup");
+    view.inLink = NO;
+    [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(NSMakePoint(100,675.5)))];
+    check(!lowerPopup.superview && view.handlingLink == 0, @"next link: the gap to a link going elsewhere closes the popup");
+    showLower(); lowerPopup = view.transientPreview;
+    view.inLink = NO;
+    [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(NSMakePoint(30,651)))];
+    check(!lowerPopup.superview && view.handlingLink == 0, @"next link: a gap wider than leading closes the popup");
+    showLower(); lowerPopup = view.transientPreview;
+    view.inLink = NO;
+    [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(NSMakePoint(230,698.5)))];
+    check(!lowerPopup.superview && view.handlingLink == 0, @"next link: beside the lines of a broken link the popup closes");
+    [view doKillPopup];
+    view.inLink = YES;
+    for (PDFAnnotation *a in @[wrapped, elsewhere, farLine]) [first removeAnnotation:a];
+    [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(inUpper))];
     // A popup pinned with Option stays when the pointer goes on to the next link (#35).
     linkPoint = inUpper;
     flags = NSEventModifierFlagOption;
@@ -2481,7 +2528,11 @@ with tempfile.TemporaryDirectory(prefix='texshop-pinned-link-') as directory:
                     'next-link-no-wait':'next link: going on to the link below starts the wait for its popup',
                     'next-link-ignores-control':'next link: with link popups off, the next link without Control closes the popup and shows none',
                     'broken-link-switches':'next link: the next line of a link broken over lines keeps its popup',
-                    'same-place-other-page':'next link: going on to the link below closes the popup of the link above'}[args.mutation]
+                    'same-place-other-page':'next link: going on to the link below closes the popup of the link above',
+                    'gap-closes':'next link: the gap between the lines of a broken link keeps its popup',
+                    'gap-any-link':'next link: the gap to a link going elsewhere closes the popup',
+                    'gap-any-height':('next link: a gap wider than leading closes the popup', 'next link: the gap to a link going elsewhere closes the popup'),
+                    'gap-any-width':'next link: beside the lines of a broken link the popup closes'}[args.mutation]
         if isinstance(expected, str): expected = (expected,)
         assert result.returncode == 1 and any(message in result.stderr for message in expected), result.stderr
         print('PASS: detected mutation ' + args.mutation)
