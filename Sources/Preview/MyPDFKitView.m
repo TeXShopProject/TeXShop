@@ -5535,6 +5535,34 @@ The system then remembers the new number and sends is to the Timer which will di
     return !here && !there && link.URL && [link.URL isEqual: other.URL];
 }
 
+// Whether the event's location lies in the gap between two lines of the link whose popup is to
+// come or shown: between two of its annotations one above the other, no more than a little
+// leading apart, across the width of both. The pointer crosses that gap going from one line of
+// a link broken over lines to the next, and its popup stays.
+- (BOOL) eventIsBetweenLinesOfHoveredLink: (NSEvent *) theEvent
+{
+    PDFAnnotation *hovered = hoveredLink;
+    PDFPage *page = hovered.page;
+    if (!hovered || !page) return NO;
+    NSPoint inView = [self convertPoint: [theEvent locationInWindow] fromView: nil];
+    if ([self pageForPoint: inView nearest: NO] != page) return NO;
+    NSPoint point = [self convertPoint: inView toPage: page];
+    NSMutableArray<PDFAnnotation *> *lines = [NSMutableArray array];
+    for (PDFAnnotation *annotation in page.annotations)
+        if ([[annotation type] isEqualToString: @"Link"] && [self link: annotation isSameLinkAs: hovered])
+            [lines addObject: annotation];
+    for (PDFAnnotation *first in lines)
+        for (PDFAnnotation *second in lines) {
+            NSRect upper = first.bounds, lower = second.bounds;
+            CGFloat gap = NSMinY(upper) - NSMaxY(lower);
+            if (first == second || gap < 0 || gap > 4) continue;
+            if (point.x >= MIN(NSMinX(upper), NSMinX(lower)) && point.x <= MAX(NSMaxX(upper), NSMaxX(lower))
+                && point.y >= NSMaxY(lower) && point.y <= NSMinY(upper))
+                return YES;
+        }
+    return NO;
+}
+
 // Starts the wait before the popup of the link under the event's location appears.
 - (void) waitForLinkPreviewWithEvent: (NSEvent *) theEvent link: (PDFAnnotation *) link
 {
@@ -5592,7 +5620,8 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
         BOOL inLink = (([self areaOfInterestForMouse: theEvent] &  kPDFLinkArea) != 0);
         PDFAnnotation *link = inLink ? [self linkAnnotationForEvent: theEvent] : nil;
 
-        if ( (! inLink) && (self.handlingLink > 0) && (mouseMode != 5)) {
+        if ( (! inLink) && (self.handlingLink > 0) && (mouseMode != 5)
+            && ![self eventIsBetweenLinesOfHoveredLink: theEvent]) {
             // [self increaseTimerNumber];
             [self killTransientLinkPreview]; // sets handlingLink to 0
         }

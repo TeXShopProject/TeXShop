@@ -69,11 +69,13 @@ moved = method(view_source, '- (void) mouseMoved: (NSEvent *) theEvent')
 link = method(view_source, '- (PDFAnnotation *) linkAnnotationForEvent: (NSEvent *) theEvent')
 wait = method(view_source, '- (void) waitForLinkPreviewWithEvent: (NSEvent *) theEvent link: (PDFAnnotation *) link')
 same = method(view_source, '- (BOOL) link: (PDFAnnotation *) link isSameLinkAs: (PDFAnnotation *) other')
+gap = method(view_source, '- (BOOL) eventIsBetweenLinesOfHoveredLink: (NSEvent *) theEvent')
 rects = method(view_source, '- (void)resetCursorRects')
 fragments.append(('complete method: mouseMoved:', view_source, moved))
 fragments.append(('complete method: linkAnnotationForEvent:', view_source, link))
 fragments.append(('complete method: waitForLinkPreviewWithEvent:link:', view_source, wait))
 fragments.append(('complete method: link:isSameLinkAs:', view_source, same))
+fragments.append(('complete method: eventIsBetweenLinesOfHoveredLink:', view_source, gap))
 fragments.append(('complete method: resetCursorRects', view_source, rects))
 
 if args.mutation:
@@ -375,7 +377,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 '''
 for key, text in guards.items():
     program = program.replace(key, text)
-program = program.replace('MOVED', link + '\n' + same + '\n' + wait + '\n' + moved).replace('RECTS', rects)
+program = program.replace('MOVED', link + '\n' + same + '\n' + gap + '\n' + wait + '\n' + moved).replace('RECTS', rects)
 if not args.mutation:
     verify_embedded(program, fragments)
 
