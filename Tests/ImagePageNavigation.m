@@ -33,29 +33,43 @@ int main(void)
         CHECK(TSImagePinchMagnification(0.21, -0.5) == 0.2, "Pinching stops at 20%");
         CHECK(TSImagePinchMagnification(19.9, 0.5) == 20.0, "Pinching stops at the largest magnification");
 
-        // Scrolling with a trackpad: the scroll moves the view, then past the end of the page it turns once.
+        // The end of the page, measured before the scroll (unflipped: the bottom is the smallest y).
+        NSRect bounds = NSMakeRect(0, 0, 600, 800);
+        CHECK(TSImageAtEnd(NSMakeRect(0, 0, 500, 400), bounds, YES) && !TSImageAtEnd(NSMakeRect(0, 0, 500, 400), bounds, NO), "The bottom of the page is its end going down");
+        CHECK(TSImageAtEnd(NSMakeRect(0, 400, 500, 400), bounds, NO) && !TSImageAtEnd(NSMakeRect(0, 400, 500, 400), bounds, YES), "The top of the page is its end going up");
+        CHECK(!TSImageAtEnd(NSMakeRect(0, 200, 500, 400), bounds, YES) && !TSImageAtEnd(NSMakeRect(0, 200, 500, 400), bounds, NO), "The middle of the page is no end");
+        CHECK(TSImageAtEnd(NSMakeRect(0, 0, 500, 900), bounds, YES) && TSImageAtEnd(NSMakeRect(0, 0, 500, 900), bounds, NO), "A page that fits is at both ends");
+
+        // Two Pages: the spread after or before, with the first page on the left or alone on the right.
+        CHECK(TSImageSpreadTarget(0, 6, NO, 1) == 2 && TSImageSpreadTarget(1, 6, NO, 1) == 2 && TSImageSpreadTarget(3, 6, NO, -1) == 0, "Spreads of two from the first page");
+        CHECK(TSImageSpreadTarget(4, 6, NO, 1) == -1 && TSImageSpreadTarget(1, 6, NO, -1) == -1, "No spread after the last or before the first");
+        CHECK(TSImageSpreadTarget(0, 6, YES, 1) == 1 && TSImageSpreadTarget(2, 6, YES, 1) == 3 && TSImageSpreadTarget(1, 6, YES, -1) == 0, "The first page alone on the right");
+        CHECK(TSImageSpreadTarget(4, 6, YES, -1) == 1 && TSImageSpreadTarget(0, 6, YES, -1) == -1 && TSImageSpreadTarget(5, 6, YES, 1) == -1, "Spreads after the first page alone");
+
+        // Scrolling with a trackpad: inside the page the view scrolls; at the end it turns once a distance is passed.
         TSImageScrollTurn s = {0};
-        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseBegan, NSEventPhaseNone, YES, 0, -10, YES) == 0, "A scroll inside the page turns none");
-        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseChanged, NSEventPhaseNone, YES, 0, -10, NO) == 0, "A short scroll past the end turns none");
-        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseChanged, NSEventPhaseNone, YES, 0, -20, NO) == 1, "Scrolling down past the end turns to the next page");
-        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseChanged, NSEventPhaseNone, YES, 0, -40, NO) == 0, "One turn for each gesture");
+        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseBegan, NSEventPhaseNone, YES, 0, -10, NO) == 0, "A scroll inside the page turns none");
+        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseChanged, NSEventPhaseNone, YES, 0, -10, YES) == 0, "A short scroll past the end turns none");
+        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseChanged, NSEventPhaseNone, YES, 0, -20, YES) == 1, "Scrolling down past the end turns to the next page");
+        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseChanged, NSEventPhaseNone, YES, 0, -40, YES) == 0, "One turn for each gesture");
         TSImageScrollTurn m = {0};
-        TSImageScrollTurnStep(&m, NSEventPhaseBegan, NSEventPhaseNone, YES, 0, -10, YES);
-        TSImageScrollTurnStep(&m, NSEventPhaseEnded, NSEventPhaseNone, YES, 0, 0, YES);
-        CHECK(TSImageScrollTurnStep(&m, NSEventPhaseNone, NSEventPhaseBegan, YES, 0, -40, NO) == 0 &&
-              TSImageScrollTurnStep(&m, NSEventPhaseNone, NSEventPhaseChanged, YES, 0, -40, NO) == 0, "The momentum turns none");
-        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseBegan, NSEventPhaseNone, YES, 0, 30, NO) == -1, "A new gesture scrolling up turns to the previous page");
+        TSImageScrollTurnStep(&m, NSEventPhaseBegan, NSEventPhaseNone, YES, 0, -10, NO);
+        TSImageScrollTurnStep(&m, NSEventPhaseEnded, NSEventPhaseNone, YES, 0, 0, NO);
+        CHECK(TSImageScrollTurnStep(&m, NSEventPhaseNone, NSEventPhaseBegan, YES, 0, -40, YES) == 0 &&
+              TSImageScrollTurnStep(&m, NSEventPhaseNone, NSEventPhaseChanged, YES, 0, -40, YES) == 0, "The momentum turns none");
+        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseBegan, NSEventPhaseNone, YES, 0, 30, YES) == -1, "A new gesture scrolling up turns to the previous page");
         s = (TSImageScrollTurn){0};
-        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseBegan, NSEventPhaseNone, YES, -30, 2, NO) == 1, "Scrolling left past the edge turns to the next page");
+        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseBegan, NSEventPhaseNone, YES, -60, 30, YES) == 0 &&
+              TSImageScrollTurnStep(&s, NSEventPhaseNone, NSEventPhaseNone, NO, -3, 1, YES) == 0, "Scrolling sideways turns none");
         s = (TSImageScrollTurn){0};
-        TSImageScrollTurnStep(&s, NSEventPhaseBegan, NSEventPhaseNone, YES, 0, -20, NO);
-        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseChanged, NSEventPhaseNone, YES, 0, 20, NO) == 0, "Turning back the way cancels the distance");
-        // A mouse wheel: each notch past the end turns a page.
+        TSImageScrollTurnStep(&s, NSEventPhaseBegan, NSEventPhaseNone, YES, 0, -20, YES);
+        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseChanged, NSEventPhaseNone, YES, 0, 20, YES) == 0, "Turning back the way cancels the distance");
+        // A mouse wheel: each notch at the end turns a page; a notch inside the page scrolls.
         s = (TSImageScrollTurn){0};
-        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseNone, NSEventPhaseNone, NO, 0, -3, YES) == 0, "A notch that scrolls turns none");
-        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseNone, NSEventPhaseNone, NO, 0, -3, NO) == 1, "A notch past the end turns a page");
-        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseNone, NSEventPhaseNone, NO, 0, -3, NO) == 1, "Each notch past the end turns a page");
-        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseNone, NSEventPhaseNone, NO, 0, 0, NO) == 0, "No distance turns none");
+        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseNone, NSEventPhaseNone, NO, 0, -3, NO) == 0, "A notch inside the page turns none");
+        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseNone, NSEventPhaseNone, NO, 0, -3, YES) == 1, "A notch at the end turns a page");
+        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseNone, NSEventPhaseNone, NO, 0, -3, YES) == 1, "Each notch at the end turns a page");
+        CHECK(TSImageScrollTurnStep(&s, NSEventPhaseNone, NSEventPhaseNone, NO, 0, 0, YES) == 0, "No distance turns none");
         printf("image page navigation: %d failures\n", failures);
     }
     return failures ? 1 : 0;

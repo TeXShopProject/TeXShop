@@ -1531,13 +1531,46 @@ failed. If you change the code below, be sure to test carefully!
 	return ((documentType == isTeX) || (documentType == isPDF)) && [self.myRep isKindOfClass: [NSPDFImageRep class]];
 }
 
-// Page Up and Page Down: in Single Page and Two Pages, the page before or after once the end of the page is in view;
-// otherwise a screen at a time. A picture of one page goes to its top or bottom.
+// Single Page and Two Pages show one page or spread at a time.
+- (BOOL)showsOnePageAtATime
+{
+	return pageStyle == PDF_SINGLE_PAGE_STYLE || pageStyle == PDF_TWO_PAGE_STYLE;
+}
+
+// The page or spread after (+1) or before (-1), shown from its top going forward and from its bottom going back,
+// as in the Preview window. Nothing happens at the first or last one.
+- (void)turnPage: (NSInteger)direction
+{
+	NSInteger count = [self.myRep pageCount], current = [currentPage0 integerValue] - 1, target;
+	if (pageStyle == PDF_TWO_PAGE_STYLE)
+		target = TSImageSpreadTarget(current, count, firstPageStyle == PDF_FIRST_RIGHT, direction);
+	else {
+		current = [self.myRep currentPage];
+		target = (current + direction >= 0 && current + direction < count) ? current + direction : -1;
+	}
+	if (target < 0) return;
+	[self cleanupMarquee: YES];
+	if (pageStyle == PDF_TWO_PAGE_STYLE)
+		[self displayPage: target];
+	else {
+		[self.myRep setCurrentPage: target];
+		[currentPage0 setIntegerValue: target + 1];
+		[currentPage1 setIntegerValue: target + 1];
+		[currentPage0 display];
+	}
+	NSRect myBounds = [self bounds], newVisible = [self visibleRect];
+	newVisible.origin.y = direction > 0 ? NSMaxY(myBounds) - newVisible.size.height : myBounds.origin.y;
+	[self scrollRectToVisible: newVisible];
+	[self setNeedsDisplay: YES];
+}
+
+// Page Up and Page Down: a screen at a time; in Single Page and Two Pages, the page or spread before or after once
+// the top or bottom of the page is in view. A picture of one page goes to its top or bottom.
 - (void)pageUp: (id)sender
 {
 	if (![self showsPages]) { [self top: sender]; return; }
-	if (pageStyle == PDF_SINGLE_PAGE_STYLE || pageStyle == PDF_TWO_PAGE_STYLE)
-		[self previousPage: sender];
+	if ([self showsOnePageAtATime] && TSImageAtEnd([self visibleRect], [self bounds], NO))
+		[self turnPage: -1];
 	else
 		[self scrollByScreens: 1];
 }
@@ -1545,8 +1578,8 @@ failed. If you change the code below, be sure to test carefully!
 - (void)pageDown: (id)sender
 {
 	if (![self showsPages]) { [self bottom: sender]; return; }
-	if (pageStyle == PDF_SINGLE_PAGE_STYLE || pageStyle == PDF_TWO_PAGE_STYLE)
-		[self nextPage: sender];
+	if ([self showsOnePageAtATime] && TSImageAtEnd([self visibleRect], [self bounds], YES))
+		[self turnPage: 1];
 	else
 		[self scrollByScreens: -1];
 }
@@ -1558,34 +1591,35 @@ failed. If you change the code below, be sure to test carefully!
 	newVisible.origin.y += screens * (newVisible.size.height - VERTICAL_SCROLL_OVERLAP);
 	newVisible.origin.y = MAX(myBounds.origin.y, MIN(newVisible.origin.y, NSMaxY(myBounds) - newVisible.size.height));
 	[self scrollRectToVisible: newVisible];
-	[self updateCurrentPage];
+	if (![self showsOnePageAtATime])
+		[self updateCurrentPage];
 }
 
-// Scrolling past the end of a page turns it in Single Page and Two Pages, unless "Do not turn pages by scrolling"
-// is on (NoScrollPageTurn), as in the Preview window.
+// Scrolling up or down past the end of a page turns it in Single Page and Two Pages, unless "Do not turn pages by
+// scrolling" is on (NoScrollPageTurn), as in the Preview window. The end is measured before the scroll, which AppKit
+// may carry out later.
 - (void)scrollWheel: (NSEvent *)theEvent
 {
-	NSRect before = [self visibleRect];
+	if ([self showsPages] && [self showsOnePageAtATime] && ![SUD boolForKey: NoScrollPageTurnKey]) {
+		CGFloat deltaY = theEvent.scrollingDeltaY;
+		NSInteger step = TSImageScrollTurnStep(&scrollTurn, theEvent.phase, theEvent.momentumPhase,
+			theEvent.hasPreciseScrollingDeltas, theEvent.scrollingDeltaX, deltaY,
+			TSImageAtEnd([self visibleRect], [self bounds], deltaY < 0));
+		if (step != 0) { [self turnPage: step]; return; }
+	}
 	[super scrollWheel: theEvent];
-	if (![self showsPages] || (pageStyle != PDF_SINGLE_PAGE_STYLE && pageStyle != PDF_TWO_PAGE_STYLE) ||
-		[SUD boolForKey: NoScrollPageTurnKey])
-		return;
-	NSInteger step = TSImageScrollTurnStep(&scrollTurn, theEvent.phase, theEvent.momentumPhase, theEvent.hasPreciseScrollingDeltas,
-		theEvent.scrollingDeltaX, theEvent.scrollingDeltaY, !NSEqualRects(before, [self visibleRect]));
-	if (step > 0) [self nextPage: self];
-	else if (step < 0) [self previousPage: self];
 }
 
 // A swipe (Swipe between pages in System Settings) turns a page in Single Page and Two Pages.
 - (void)swipeWithEvent: (NSEvent *)theEvent
 {
-	if (![self showsPages] || (pageStyle != PDF_SINGLE_PAGE_STYLE && pageStyle != PDF_TWO_PAGE_STYLE)) {
+	if (![self showsPages] || ![self showsOnePageAtATime]) {
 		[super swipeWithEvent: theEvent];
 		return;
 	}
 	// The fingers moving left (deltaX -1) bring the next page, as in Safari and Preview.
-	if (theEvent.deltaX < 0) [self nextPage: self];
-	else if (theEvent.deltaX > 0) [self previousPage: self];
+	if (theEvent.deltaX < 0) [self turnPage: 1];
+	else if (theEvent.deltaX > 0) [self turnPage: -1];
 }
 
 // Pinching changes the magnification, as in the Preview window.

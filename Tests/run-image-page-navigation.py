@@ -23,16 +23,21 @@ assert validate.count('enable = TSImagePagesTurnable(self.documentType, self.tex
 assert 'case NSPageUpFunctionKey: [[self.myDocument pdfView] pageUp: self]; return;' in window
 assert 'case NSPageDownFunctionKey: [[self.myDocument pdfView] pageDown: self]; return;' in window
 up, down = method(view, '- (void)pageUp: (id)sender'), method(view, '- (void)pageDown: (id)sender')
-assert '[self top: sender]' in up and '[self previousPage: sender]' in up and '[self scrollByScreens: 1]' in up
-assert '[self bottom: sender]' in down and '[self nextPage: sender]' in down and '[self scrollByScreens: -1]' in down
-for m in (up, down): assert 'pageStyle == PDF_SINGLE_PAGE_STYLE || pageStyle == PDF_TWO_PAGE_STYLE' in m
-# Scrolling past a page turns it in Single Page and Two Pages, unless "Do not turn pages by scrolling" is on.
+assert '[self top: sender]' in up and 'TSImageAtEnd([self visibleRect], [self bounds], NO)' in up and '[self turnPage: -1]' in up and '[self scrollByScreens: 1]' in up
+assert '[self bottom: sender]' in down and 'TSImageAtEnd([self visibleRect], [self bounds], YES)' in down and '[self turnPage: 1]' in down and '[self scrollByScreens: -1]' in down
+for m in (up, down): assert '[self showsOnePageAtATime]' in m
+assert 'pageStyle == PDF_SINGLE_PAGE_STYLE || pageStyle == PDF_TWO_PAGE_STYLE' in method(view, '- (BOOL)showsOnePageAtATime')
+turn = method(view, '- (void)turnPage: (NSInteger)direction')
+assert 'TSImageSpreadTarget(current, count, firstPageStyle == PDF_FIRST_RIGHT, direction)' in turn
+assert 'newVisible.origin.y = direction > 0 ? NSMaxY(myBounds) - newVisible.size.height : myBounds.origin.y;' in turn
+# Scrolling past a page turns it in Single Page and Two Pages, unless "Do not turn pages by scrolling" is on; the end
+# is measured before the scroll, and a turn does not scroll as well.
 wheel = method(view, '- (void)scrollWheel: (NSEvent *)theEvent')
-assert '[super scrollWheel: theEvent];' in wheel and '[SUD boolForKey: NoScrollPageTurnKey]' in wheel
-assert 'TSImageScrollTurnStep(&scrollTurn, theEvent.phase, theEvent.momentumPhase, theEvent.hasPreciseScrollingDeltas' in wheel
-assert '!NSEqualRects(before, [self visibleRect])' in wheel and 'pageStyle != PDF_SINGLE_PAGE_STYLE && pageStyle != PDF_TWO_PAGE_STYLE' in wheel
+assert '![SUD boolForKey: NoScrollPageTurnKey]' in wheel and '[self showsOnePageAtATime]' in wheel
+assert 'TSImageAtEnd([self visibleRect], [self bounds], deltaY < 0)' in wheel
+assert 'if (step != 0) { [self turnPage: step]; return; }' in wheel and wheel.rstrip().endswith('[super scrollWheel: theEvent];')
 swipe = method(view, '- (void)swipeWithEvent: (NSEvent *)theEvent')
-assert 'if (theEvent.deltaX < 0) [self nextPage: self];' in swipe and 'else if (theEvent.deltaX > 0) [self previousPage: self];' in swipe
+assert 'if (theEvent.deltaX < 0) [self turnPage: 1];' in swipe and 'else if (theEvent.deltaX > 0) [self turnPage: -1];' in swipe
 assert '[super swipeWithEvent: theEvent];' in swipe
 # Pinching sets the magnification and the item of Preview > Magnification, as typing a magnification does.
 pinch = method(view, '- (void)magnifyWithEvent: (NSEvent *)theEvent')
@@ -61,9 +66,13 @@ with tempfile.TemporaryDirectory(prefix='texshop-image-page-navigation-') as dir
             ('momentum-turns', 'if (momentumPhase != NSEventPhaseNone) return 0;', '', 'The momentum turns none'),
             ('no-latch', 'if (state->turned) return 0;', '', 'One turn for each gesture'),
             ('no-distance', 'if (precise && fabs(state->pending) < TSImageScrollTurnDistance) return 0;', 'if (precise && fabs(state->pending) < 0 * TSImageScrollTurnDistance) return 0;', 'A short scroll past the end turns none'),
-            ('turns-inside', 'if (moved) { state->pending = 0; return 0; }', '', 'A notch that scrolls turns none'),
-            ('reversed', 'return delta < 0 ? 1 : -1;', 'return delta < 0 ? -1 : 1;', 'Scrolling down past the end turns to the next page'),
-            ('wheel-once', 'if (!precise && phase == NSEventPhaseNone) { state->turned = NO; state->pending = 0; }', '', 'Each notch past the end turns a page'),
+            ('turns-inside', 'if (!atEnd) { state->pending = 0; return 0; }', '', 'A notch inside the page turns none'),
+            ('reversed', 'return deltaY < 0 ? 1 : -1;', 'return deltaY < 0 ? -1 : 1;', 'Scrolling down past the end turns to the next page'),
+            ('wheel-once', 'if (!precise && phase == NSEventPhaseNone) { state->turned = NO; state->pending = 0; }', '', 'Each notch at the end turns a page'),
+            ('sideways-turns', 'if (deltaY == 0 || fabs(deltaX) > fabs(deltaY)) return 0;', 'if (deltaY == 0) return 0;', 'Scrolling sideways turns none'),
+            ('end-reversed', 'return downward ? NSMinY(visible) <= NSMinY(bounds) + SCROLL_TOLERANCE', 'return !downward ? NSMinY(visible) <= NSMinY(bounds) + SCROLL_TOLERANCE', 'The bottom of the page is its end going down'),
+            ('spread-alone', 'NSInteger target = direction > 0 ? (first == 0 && firstRight ? 1 : first + 2)', 'NSInteger target = direction > 0 ? (first + 2)', 'The first page alone on the right'),
+            ('spread-past-end', 'return (target < 0 || target >= count) ? -1 : target;', 'return target < 0 ? -1 : target;', 'No spread after the last or before the first'),
         ]:
             assert text.count(old) == 1, name
             changed = d / 'TSImagePageNavigation.m'; changed.write_text(text.replace(old, new)); result = run(changed)
