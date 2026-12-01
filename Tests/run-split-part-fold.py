@@ -47,8 +47,11 @@ MUTATIONS = {
     'text-top-kept-late': ('TSPreviewSplitDivider.m', 'NSEventTypeLeftMouseUp)\n        [self keepTextTops];\n', 'NSEventTypeLeftMouseUp)\n        ;\n'),
     'band-counted': ('TSPreviewSplitDivider.m', '    if (part == splitView.subviews.firstObject)\n        length -= TSSplitHiddenTop(splitView);\n', ''),
     'fixed-minimum': ('TSPreviewSplitDivider.m', '    return MAX(0, MIN(minimum, floor(TSSplitSharedLength(splitView) / 3)));\n', '    return minimum;\n'),
-    'program-held': ('TSPreviewSplitDivider.m', '        TSPressedSplitView != splitView || NSApp.currentEvent.type != NSEventTypeLeftMouseDragged)\n',
+    'program-held': ('TSPreviewSplitDivider.m', '        TSPressedSplitView != splitView || !([TSPreviewSplitDivider isDragEvent:event] || release))\n',
                      '        NO)\n'),
+    'pressure-unheld': ('TSPreviewSplitDivider.m', '    return event.type == NSEventTypeLeftMouseDragged || event.type == NSEventTypePressure;\n',
+                        '    return event.type == NSEventTypeLeftMouseDragged;\n'),
+    'release-unheld': ('TSPreviewSplitDivider.m', '    BOOL release = event.type == NSEventTypeLeftMouseUp && self.dragging;\n', '    BOOL release = NO;\n'),
     'not-told': ('TSPreviewSplitDivider.m', '        folded(isFirst ? splitView.subviews.firstObject : splitView.subviews.lastObject, before);\n', '        ;\n'),
     'told-every-step': ('TSPreviewSplitDivider.m', '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n',
                         '    if (drag && splitView.subviews.count == 2) {\n'),
@@ -177,6 +180,38 @@ static void LogSteps(NSSplitView *split) {
         [stepLog addObject:@[@(pointer), @(Position(split))]];
     }];
 }
+// A trackpad that senses pressure sends a pressure event after each move while the button is held, and
+// NSSplitView asks its delegate where the divider goes on each of them too, at the place of the move
+// before (seen with a real trackpad). AppKit makes no such event from a program, and does not ask for
+// one made to look like it, so here a move marked with this pressure becomes a pressure event on its
+// way to the split view, and the delegate is asked as NSSplitView asks it: pressureLog has the place
+// asked for, the answer, and where the divider was.
+static BOOL withPressure;
+static const float TSPressureMark = 0.25;
+static __weak NSSplitView *pressureSplit;
+static NSMutableArray<NSArray<NSNumber *> *> *pressureLog;
+static IMP oldNextEvent;
+static NSEventType PressureType(id self, SEL _cmd) { return NSEventTypePressure; }
+static NSEvent *NextEvent(NSApplication *app, SEL _cmd, NSEventMask mask, NSDate *until, NSRunLoopMode mode, BOOL dequeue) {
+    NSEvent *event = ((NSEvent *(*)(id, SEL, NSEventMask, NSDate *, NSRunLoopMode, BOOL))oldNextEvent)(app, _cmd, mask, until, mode, dequeue);
+    NSSplitView *split = pressureSplit;
+    if (dequeue && split != nil && event.type == NSEventTypeLeftMouseDragged && fabs(event.pressure - TSPressureMark) < 0.01) {
+        static Class pressureClass;
+        if (pressureClass == nil) {
+            pressureClass = objc_allocateClassPair(object_getClass(event), "TSTestPressureEvent", 0);
+            class_addMethod(pressureClass, @selector(type), (IMP)PressureType, "q@:");
+            objc_registerClassPair(pressureClass);
+        }
+        object_setClass(event, pressureClass);
+        NSPoint p = [split convertPoint:event.locationInWindow fromView:nil];
+        CGFloat proposed = (split.isVertical ? p.x : p.y) - split.dividerThickness / 2;
+        CGFloat answer = [split.delegate splitView:split constrainSplitPosition:proposed ofSubviewAt:0];
+        [pressureLog addObject:@[@(proposed), @(answer), @(Position(split))]];
+    }
+    return event;
+}
+// Where the button is released, when not where the last move went.
+static CGFloat releaseAt = NAN;
 static void Drag(NSSplitView *split, NSArray<NSNumber *> *through) {
     NSWindow *window = split.window;
     NSPoint from = At(split, Position(split));
@@ -184,11 +219,20 @@ static void Drag(NSSplitView *split, NSArray<NSNumber *> *through) {
     for (NSNumber *target in through) {
         CGFloat to = target.doubleValue;
         NSInteger steps = MAX(1, (NSInteger)ceil(fabs(to - at) / 10));
-        for (NSInteger i = 1; i <= steps; i++)
-            [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseDragged, At(split, at + (to - at) * i / steps), 0) atStart:NO];
+        for (NSInteger i = 1; i <= steps; i++) {
+            NSPoint point = At(split, at + (to - at) * i / steps);
+            [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseDragged, point, 0) atStart:NO];
+            if (withPressure) {
+                pressureSplit = split;
+                [NSApp postEvent:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDragged location:point modifierFlags:0
+                                                   timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:window.windowNumber
+                                                     context:nil eventNumber:0 clickCount:0 pressure:TSPressureMark] atStart:NO];
+            }
+        }
         at = to;
     }
-    [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseUp, At(split, at), 1) atStart:NO];
+    [NSApp postEvent:MouseEvent(window, NSEventTypeLeftMouseUp, At(split, isfinite(releaseAt) ? releaseAt : at), 1) atStart:NO];
+    releaseAt = NAN;
     ((void (*)(id, SEL, NSPoint, NSWindow *))objc_msgSend)(NSClassFromString(@"TSPreviewSplitDivider"), @selector(notePressAt:inWindow:), from, window);
     [split mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from, 1)];
     lastSeen = Position(split);
@@ -262,6 +306,10 @@ static NSUInteger TopCharacter(NSTextView *text) {
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    Method next = class_getInstanceMethod(NSApplication.class, @selector(nextEventMatchingMask:untilDate:inMode:dequeue:));
+    oldNextEvent = method_setImplementation(next, (IMP)NextEvent);
+    // A move and the pressure event after it stay two events.
+    NSEvent.mouseCoalescingEnabled = NO;
     for (NSNumber *vertical in @[@NO, @YES]) {
         BOOL v = vertical.boolValue;
         NSString *kind = v ? @"side by side" : @"top and bottom";
@@ -335,6 +383,47 @@ int main(int argc, char **argv) { @autoreleasepool {
         stepLog = nil;
         Check(steadyEnd, [NSString stringWithFormat:@"%@: at the other end too, the divider moves no more than one and a half times the pointer (%lu steps, worst %.1f over)", kind, (unsigned long)stepCountEnd, worstEnd]);
         Check(betweenEnd, [NSString stringWithFormat:@"%@: and stays between the pointer and the minimum", kind]);
+        foldCalls = 0;
+        // On a trackpad that senses pressure, a pressure event comes after each move, and NSSplitView asks
+        // where the divider goes on it too: it stays where the move put it, not where the pointer is.
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        pressureLog = [NSMutableArray array];
+        withPressure = YES;
+        Drag(split, jitter);
+        withPressure = NO;
+        BOOL stays = pressureLog.count > 10;
+        CGFloat farthest = 0;
+        for (NSArray<NSNumber *> *step in pressureLog) {
+            farthest = MAX(farthest, fabs(step[1].doubleValue - step[2].doubleValue));
+            if (fabs(step[1].doubleValue - step[2].doubleValue) > 1)
+                stays = NO;
+        }
+        Check(stays, [NSString stringWithFormat:@"%@: with a pressure event after each move, the divider does not jump to the pointer (%lu events, farthest %.1f)", kind, (unsigned long)pressureLog.count, farthest]);
+        pressureLog = nil;
+        foldCalls = 0;
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        pressureLog = [NSMutableArray array];
+        withPressure = YES;
+        Drag(split, jitterEnd);
+        withPressure = NO;
+        BOOL staysEnd = pressureLog.count > 10;
+        CGFloat farthestEnd = 0;
+        for (NSArray<NSNumber *> *step in pressureLog) {
+            farthestEnd = MAX(farthestEnd, fabs(step[1].doubleValue - step[2].doubleValue));
+            if (fabs(step[1].doubleValue - step[2].doubleValue) > 1)
+                staysEnd = NO;
+        }
+        Check(staysEnd, [NSString stringWithFormat:@"%@: at the other end too (%lu events, farthest %.1f)", kind, (unsigned long)pressureLog.count, farthestEnd]);
+        pressureLog = nil;
+        foldCalls = 0;
+        // Let go away from where the last move went, the divider is placed the same way, and the part
+        // opens or folds by where the divider is, not where the pointer is.
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        releaseAt = minimum * 0.4;
+        Drag(split, @[@(minimum * 0.6)]);
+        Check(Near(lastSeen, Stretched(minimum * 0.4, minimum)) && lastSeen > minimum / 2,
+              [NSString stringWithFormat:@"%@: let go beside the last move, the divider is where the drag puts it (%.1f)", kind, lastSeen]);
+        Check(Near(Position(split), minimum) && foldCalls == 0, [NSString stringWithFormat:@"%@: and the part opens to the minimum again (%.1f)", kind, Position(split)]);
         foldCalls = 0;
         // Let go shorter than half the minimum, the part closes and folds into the other.
         [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
@@ -448,6 +537,17 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(stepLog.count > 5 && Near(lowest, band), [NSString stringWithFormat:@"under the toolbar: dragged into the band, the divider stays below it (%.1f)", lowest - band]);
         Check(foldCalls == 1, [NSString stringWithFormat:@"under the toolbar: let go there, it folds (%d)", foldCalls]);
         stepLog = nil; foldCalls = 0;
+        // The same with a pressure event after each move.
+        [split setPosition:band + 300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        pressureLog = [NSMutableArray array];
+        withPressure = YES;
+        Drag(split, @[@(band + 20), @(band - 30), @(band + 5), @(band - 10), @(band + 8), @(band - 20)]);
+        withPressure = NO;
+        CGFloat lowestAnswer = CGFLOAT_MAX;
+        for (NSArray<NSNumber *> *step in pressureLog)
+            lowestAnswer = MIN(lowestAnswer, step[1].doubleValue);
+        Check(pressureLog.count > 5 && Near(lowestAnswer, band), [NSString stringWithFormat:@"under the toolbar: with pressure events too, the divider stays below the band (%.1f)", lowestAnswer - band]);
+        pressureLog = nil; foldCalls = 0;
         [split setPosition:band + 300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
         positionAtFold = -1;
         Drag(split, @[@(band + 10)]);
