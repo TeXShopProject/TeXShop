@@ -47,6 +47,8 @@ static const CGFloat TSSplitPartMinimumWidth = 150;
 // After the drag, a part left shorter than its minimum length closes or opens to it.
 @property (strong, nullable) NSTimer *settleTimer;
 @property BOOL settling;
+// The divider is being put in place by the closing or opening of a part.
+@property BOOL placingPart;
 @property BOOL keepingTextTops;
 @end
 
@@ -520,6 +522,10 @@ static __weak NSSplitView *TSPressedSplitView;
     NSSplitView *splitView = self.splitView;
     if (splitView == nil)
         return;
+    // Anything else that resizes the parts while a part is closing or opening, as unsplitting or
+    // splitting again, ends it there: it does not go on with parts that are no longer the same.
+    if (self.settling && !self.placingPart)
+        [self stopSettling];
     BOOL drag = [TSPreviewSplitDivider isDividerDrag:notification];
     if (drag && !self.dragging && splitView.subviews.count == 2) {
         // A drag starts: how long the parts were, and a look at them once it is over. A part still
@@ -661,7 +667,9 @@ static __weak NSSplitView *TSPressedSplitView;
         position = length > 0 ? start + length : (splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds));
     else
         position = start + shared - length;
+    self.placingPart = YES;
     [splitView setPosition:position ofDividerAtIndex:0];
+    self.placingPart = NO;
 }
 
 // The part has closed, and folds into the other, or has opened to its minimum length.
@@ -684,7 +692,8 @@ static __weak NSSplitView *TSPressedSplitView;
         folded(isFirst ? splitView.subviews.firstObject : splitView.subviews.lastObject, before);
 }
 
-// A part still closing or opening when the next drag starts stays where it is.
+// A part still closing or opening when the next drag starts, or when the parts change otherwise,
+// stays where it is.
 - (void)stopSettling
 {
     if (self.settleTimer == nil)
