@@ -335,6 +335,10 @@ static BOOL TSFullScreenToolbarRow(NSWindow *window, NSWindow *toolbarWindow, NS
     }
     [keeper observeScrollView:TSScroll(view)];
     [keeper observeWindow:view.window];
+    // A part of a split Preview taken out of its window would leave its window color in the
+    // row of the toolbar, which goes back into the window when it leaves full screen.
+    if (!view.window)
+        [keeper.toolbarBackdrop removeFromSuperview];
 }
 
 + (nullable TSPreviewScrollerKeeper *)keeperForView:(PDFView *)view
@@ -579,8 +583,10 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
     PDFView *view = self.view;
     NSScrollView *scroll = view ? TSScroll(view) : nil;
     NSClipView *clip = scroll.contentView;
-    if (!scroll || !clip)
+    if (!scroll || !clip) {
+        [self.toolbarBackdrop removeFromSuperview];
         return;
+    }
     self.placingGround = YES;
     NSWindow *window = view.window;
     BOOL underToolbar = window && (window.styleMask & NSWindowStyleMaskFullSizeContentView);

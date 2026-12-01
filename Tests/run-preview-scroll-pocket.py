@@ -46,7 +46,10 @@ MUTATIONS = {
     'backdrop-whole-row': ('    NSRect frame = NSMakeRect(NSMinX(inRow), NSMinY(row.bounds), NSWidth(inRow), NSHeight(row.bounds));\n',
                            '    NSRect frame = row.bounds;\n'),
     # The window color stays in the toolbar's window out of full screen or with the toolbar hidden.
-    'backdrop-kept': ('        [self.toolbarBackdrop removeFromSuperview];\n        return;\n', '        return;\n'),
+    'backdrop-kept': ('TSFullScreenToolbarRow(window, toolbarWindow, &row, &items)) {\n        [self.toolbarBackdrop removeFromSuperview];\n',
+                      'TSFullScreenToolbarRow(window, toolbarWindow, &row, &items)) {\n'),
+    # A part of a split Preview taken out of the window leaves its window color behind.
+    'backdrop-kept-after-detach': ('    if (!view.window)\n        [keeper.toolbarBackdrop removeFromSuperview];\n', ''),
     # A Preview of a window of its own gets the window color too, where AppKit's blur covers.
     'backdrop-in-every-window': ('    NSWindow *toolbarWindow = wanted ? TSFullScreenToolbarWindow(window) : nil;\n',
                                  '    NSWindow *toolbarWindow = TSFullScreenToolbarWindow(window);\n'),
@@ -298,6 +301,20 @@ int main(void) {
             TSPreviewViewDidLayout(pdf);
             Pump();
             check(Backdrop() == backdrop, @"the window color stays in the row with the toolbar back at the top");
+
+            // A part of a split Preview taken out of the window takes its window color away; it is
+            // put back when the part comes back.
+            NSView *pdfSuperview = pdf.superview;
+            [pdf removeFromSuperview];
+            [TSPreviewScrollerKeeper installInView:pdf];
+            Pump();
+            check(Backdrop() == nil, @"a Preview taken out of the window takes its window color out of the toolbar's window");
+            [pdfSuperview addSubview:pdf];
+            [TSPreviewScrollerKeeper installInView:pdf];
+            [window layoutIfNeeded];
+            TSPreviewViewDidLayout(pdf);
+            Pump();
+            check(Backdrop() != nil, @"a Preview put back into the window gets its window color again");
 
             // The toolbar hidden in full screen: no band, no window color in the toolbar's window.
             window.toolbar.visible = NO;
