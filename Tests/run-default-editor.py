@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Make Default Editor asks the system for every content type of .tex files."""
+"""Make Default Editor asks the system once, for the content type that .tex files get (issue #86:
+one confirmation for each content type that lists .tex was too many)."""
 from pathlib import Path
 import subprocess, sys, tempfile
 root = Path(__file__).resolve().parents[1]
@@ -11,9 +12,17 @@ if 'LSSetDefaultRoleHandlerForContentType' in source:
 method = method.replace('[[NSWorkspace sharedWorkspace] setDefaultApplicationAtURL:', '[StubWorkspace() setDefaultApplicationAtURL:')
 method = method.replace('[NSApp presentError: error];', 'Presented(error);')
 mutation = sys.argv[1] if len(sys.argv) > 1 else ''
+def mutate(a, b):
+    global method
+    assert method.count(a) == 1, a
+    method = method.replace(a, b)
 if mutation == 'fixed-type':
-    method = method.replace('[types addObjectsFromArray: [UTType typesWithTag: @"tex" tagClass: UTTagClassFilenameExtension conformingToType: nil]];', '')
-    method = method.replace('[UTType typeWithFilenameExtension: @"tex"]', '[UTType typeWithIdentifier: @"edu.uo.texshop.tex"]')
+    mutate('[UTType typeWithFilenameExtension: @"tex"]', '[UTType typeWithIdentifier: @"edu.uo.texshop.tex"]')
+elif mutation == 'every-type':
+    # 6.00 RC5: one request (and one confirmation) for each type that lists .tex.
+    mutate('    [StubWorkspace() setDefaultApplicationAtURL:', '    for (UTType *other in [UTType typesWithTag: @"tex" tagClass: UTTagClassFilenameExtension conformingToType: nil]) if (![other isEqual: type]) [StubWorkspace() setDefaultApplicationAtURL: application toOpenContentType: other completionHandler: ^(NSError *e) {}];\n    [StubWorkspace() setDefaultApplicationAtURL:')
+elif mutation == 'silent':
+    mutate('Presented(error);', ';')
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -42,8 +51,7 @@ int main(void) { @autoreleasepool {
     for (NSError *reply in @[[NSNull null], [NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil], [NSError errorWithDomain:NSOSStatusErrorDomain code:-54 userInfo:nil]]) {
         stub = [Stub new]; stub.calls = [NSMutableArray array]; stub.reply = [reply isKindOfClass:NSError.class] ? reply : nil; presented = [NSMutableArray array];
         [[Delegate new] makeDefaultEditor:nil]; Spin();
-        BOOL hasTex = NO; for (NSArray *c in stub.calls) if ([c[1] isEqual:tex]) hasTex = YES;
-        if (!hasTex) { printf("FAIL: the type .tex files resolve to (%s) is not set\n", tex.identifier.UTF8String); failures++; }
+        if (stub.calls.count != 1 || ![stub.calls[0][1] isEqual:tex]) { printf("FAIL: %lu requests; expected one, for the type .tex files resolve to (%s)\n", (unsigned long)stub.calls.count, tex.identifier.UTF8String); failures++; }
         for (NSArray *c in stub.calls) if (![c[0] isEqual:NSBundle.mainBundle.bundleURL]) { printf("FAIL: wrong application URL\n"); failures++; break; }
         NSUInteger expected = (stub.reply && stub.reply.code != NSUserCancelledError) ? 1 : 0;
         if (presented.count != expected) { printf("FAIL: presented %lu errors, expected %lu\n", (unsigned long)presented.count, (unsigned long)expected); failures++; }
@@ -62,4 +70,4 @@ with tempfile.TemporaryDirectory(prefix='texshop-default-') as tmp:
         if r.returncode == 0: raise SystemExit('FAIL: mutation %s was not detected' % mutation)
         print('detected mutation', mutation)
     elif r.returncode: raise SystemExit(r.stderr or 'FAIL')
-    else: print('PASS: every .tex content type is requested for this application; failures other than cancelling are reported')
+    else: print('PASS: one request, for the content type of .tex files, for this application; failures other than cancelling are reported')

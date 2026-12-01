@@ -1400,38 +1400,24 @@ static void TSInstallAdvancedFindFieldStyle(void)
 
 - (void)makeDefaultEditor:(id)sender;
 {
-    // Make this application the default for every content type that the system
-    // associates with the .tex extension. TeXShop does not declare a type of its
-    // own for .tex files, so the type actually used depends on what is installed.
-    NSMutableOrderedSet<UTType *> *types = [NSMutableOrderedSet orderedSet];
-    UTType *preferred = [UTType typeWithFilenameExtension: @"tex"];
-    if (preferred)
-        [types addObject: preferred];
-    [types addObjectsFromArray: [UTType typesWithTag: @"tex" tagClass: UTTagClassFilenameExtension conformingToType: nil]];
-
+    // Make this application the default for the content type that the system gives
+    // .tex files. macOS asks the user to confirm each content type, and other types
+    // that merely list the .tex extension (those of other editors, for example) do
+    // not decide which application opens a .tex file, so only this one is asked for.
+    // TeXShop does not declare a type of its own for .tex files, so the type depends
+    // on what is installed.
+    UTType *type = [UTType typeWithFilenameExtension: @"tex"];
+    if (!type)
+        return;
     NSURL *application = [[NSBundle mainBundle] bundleURL];
-    NSMutableArray<NSError *> *errors = [NSMutableArray array];
-    dispatch_group_t group = dispatch_group_create();
-    for (UTType *type in types) {
-        dispatch_group_enter(group);
-        [[NSWorkspace sharedWorkspace] setDefaultApplicationAtURL: application toOpenContentType: type completionHandler: ^(NSError *error) {
-            if (error) {
-                @synchronized (errors) {
-                    [errors addObject: error];
-                }
-            }
-            dispatch_group_leave(group);
-        }];
-    }
-    dispatch_group_notify(group, dispatch_get_main_queue(), ^{
-        for (NSError *error in errors) {
-            // The user declined the system's confirmation.
-            if ([error.domain isEqualToString: NSCocoaErrorDomain] && error.code == NSUserCancelledError)
-                continue;
+    [[NSWorkspace sharedWorkspace] setDefaultApplicationAtURL: application toOpenContentType: type completionHandler: ^(NSError *error) {
+        // The user declined the system's confirmation.
+        if (!error || ([error.domain isEqualToString: NSCocoaErrorDomain] && error.code == NSUserCancelledError))
+            return;
+        dispatch_async(dispatch_get_main_queue(), ^{
             [NSApp presentError: error];
-            break;
-        }
-    });
+        });
+    }];
 }
 
 
