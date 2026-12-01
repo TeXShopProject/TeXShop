@@ -5,6 +5,8 @@ The glass drew only the page, so over a pinned popup the lens showed the page th
 covers. It now draws the views on the pages that show in it (TSMagnifyingGlassContent, which
 the link popup adopts) after the page, at the magnification of the glass, clipped to the lens,
 in the order of the subviews, leaving out hidden views; a dark preview inverts the whole lens.
+In the lens the popup draws its pages themselves: its image would be made again for the whole
+page at the magnification of the glass, hundreds of megabytes for a small lens.
 
 The real OverView and TSLinkPreviewView are drawn into bitmaps as AppKit draws them for the
 screen, at 1 and 2 pixels per point. No window is shown.
@@ -30,6 +32,12 @@ MUTATIONS = {
     'any-view': (GLASS, '\n            || ![view conformsToProtocol:@protocol(TSMagnifyingGlassContent)]) continue;',
                  ') continue;'),
     'hidden-drawn': (GLASS, '        if (view == overlay || view.isHiddenOrHasHiddenAncestor\n', '        if (view == overlay\n'),
+    'image-in-lens': ('Sources/Preview/TSLinkPreviewView.m', '''- (void)drawForMagnifyingGlass
+{
+    [self drawContentWithPages:YES];''', '''- (void)drawForMagnifyingGlass
+{
+    [self drawContentWithPages:NO];'''),
+    'no-strip-gap': ('Sources/Preview/TSLinkPreviewView.m', '        CGContextSetGrayFillColor(cg, 0.6, 1);\n', '        CGContextSetGrayFillColor(cg, 1, 1);\n'),
     'reversed': (GLASS, '    for (NSView *view in overlay.superview.subviews) {', '    for (NSView *view in overlay.superview.subviews.reverseObjectEnumerator) {'),
 }
 EXPECTED = {
@@ -42,6 +50,8 @@ EXPECTED = {
     'any-view': ('a view that does not show in the glass is left out', 'unrecognized selector sent to instance'),
     'hidden-drawn': 'a hidden popup is left out',
     'reversed': 'a later popup covers an earlier one in the lens',
+    'image-in-lens': 'the lens draws the pages of the popup, not its image again',
+    'no-strip-gap': 'the lens shows the gap between the two pages of a popup',
 }
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -63,19 +73,48 @@ program = r'''
 #import "TSPreviewAppearance.h"
 #import "TSMagnifyingGlass.h"
 #import "TSLinkPreviewView.h"
+#import "TSLinkPreviewGeometry.h"
 #import "OverView.h"
 static CGFloat backing = 1;
 static CGFloat testBacking(id self, SEL sel) { return backing; }
 static void check(BOOL ok, const char *message) {
     if (!ok) { fprintf(stderr, "FAIL: %s\n", message); exit(1); }
 }
-// An image whose upper half (as it is shown, upright) is black and lower half white.
-static NSImage *halfImage(NSSize size, BOOL black) {
-    return [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect rect) {
-        [NSColor.whiteColor setFill]; NSRectFill(rect);
-        if (black) { [NSColor.blackColor setFill]; NSRectFill(NSMakeRect(0, size.height / 2, size.width, size.height / 2)); }
+// A PDF page of `size` whose upper half (as it is shown, upright) is black, or all white.
+static PDFPage *halfPage(NSSize size, BOOL black) {
+    NSMutableData *data = [NSMutableData data];
+    CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
+    CGRect box = CGRectMake(0, 0, size.width, size.height);
+    CGContextRef c = CGPDFContextCreate(consumer, &box, NULL);
+    CGPDFContextBeginPage(c, NULL);
+    if (black) { CGContextSetGrayFillColor(c, 0, 1); CGContextFillRect(c, CGRectMake(0, size.height / 2, size.width, size.height / 2)); }
+    CGPDFContextEndPage(c); CGPDFContextClose(c); CGContextRelease(c); CGDataConsumerRelease(consumer);
+    return [[[PDFDocument alloc] initWithData:data] pageAtIndex:0];
+}
+// How often the image of a popup was drawn, as AppKit makes it for a resolution.
+static NSUInteger imageDrawings;
+static NSImage *countingImage(NSImage *image) {
+    return [NSImage imageWithSize:image.size flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        imageDrawings++;
+        [image drawInRect:rect];
         return YES;
     }];
+}
+// A popup showing `pages` as the preview makes one: one page, or a page and the next below it.
+static TSLinkPreviewView *popupOf(NSArray<PDFPage *> *pages, NSRect frame) {
+    NSSize one = [pages[0] boundsForBox:kPDFDisplayBoxCropBox].size;
+    NSRect rects[2] = {NSMakeRect(0, 0, one.width, one.height), NSZeroRect};
+    NSSize size = one;
+    NSImage *image;
+    if (pages.count > 1) {
+        size = TSLinkPreviewStrip(one, [pages[1] boundsForBox:kPDFDisplayBoxCropBox].size, &rects[0], &rects[1]);
+        image = TSLinkPreviewStripImage(pages, rects, size);
+    } else
+        image = TSLinkPreviewImage(pages[0], size);
+    // The first page in view, as the preview shows the linked page.
+    NSRect source = NSMakeRect(0, size.height - one.height, size.width, one.height);
+    return [[TSLinkPreviewView alloc] initWithFrame:frame image:countingImage(image) source:source pageSize:size
+                                              pages:pages pageRects:rects];
 }
 // A view on the pages that is not a popup.
 @interface BlackView : NSView
@@ -133,8 +172,7 @@ int main(void) { @autoreleasepool {
     PDFPage *shown = [view pageForPoint:NSMakePoint(NSMidX(popupInView), NSMidY(popupInView)) nearest:YES];
     check(shown == page, "fixture: the popup lies on the page");
     NSSize size = popupInView.size;
-    TSLinkPreviewView *popup = [[TSLinkPreviewView alloc] initWithFrame:[documentView convertRect:popupInView fromView:view]
-        image:halfImage(size, YES) source:NSMakeRect(0, 0, size.width, size.height) pageSize:size page:page transform:CGAffineTransformIdentity];
+    TSLinkPreviewView *popup = popupOf(@[halfPage(size, YES)], [documentView convertRect:popupInView fromView:view]);
     [documentView addSubview:popup];
     popup.pinned = YES;
     OverView *glass = [[OverView alloc] initWithFrame:documentView.bounds];
@@ -170,6 +208,14 @@ int main(void) { @autoreleasepool {
         NSPoint top = [popup convertPoint:upper fromView:view], bottom = [popup convertPoint:lower fromView:view];
         check(brightness(rep, popup, popup.bounds, top, 2) < .2 && brightness(rep, popup, popup.bounds, bottom, 2) > .8,
               "fixture: the popup shows its upper half black");
+    }
+    // The image of the popup, made once for the screen, is not made again at the magnification of
+    // the glass: the lens draws the pages themselves.
+    {
+        NSUInteger before = imageDrawings;
+        check(before > 0, "fixture: the popup draws its image on screen");
+        backing = 2; at(centre, upper, 2);
+        check(imageDrawings == before, "the lens draws the pages of the popup, not its image again");
     }
     for (CGFloat pixels = 1; pixels <= 2; pixels++) {
         backing = pixels;
@@ -207,11 +253,30 @@ int main(void) { @autoreleasepool {
     check(at(centre, lower, 2) > .8, "a view that does not show in the glass is left out");
     [other removeFromSuperview];
     // A later popup, all white, over the first: the lens shows the later one, as the screen does.
-    TSLinkPreviewView *later = [[TSLinkPreviewView alloc] initWithFrame:popup.frame image:halfImage(size, NO)
-        source:NSMakeRect(0, 0, size.width, size.height) pageSize:size page:page transform:CGAffineTransformIdentity];
+    TSLinkPreviewView *later = popupOf(@[halfPage(size, NO)], popup.frame);
     [documentView addSubview:later positioned:NSWindowAbove relativeTo:popup];
     check(at(centre, upper, 2) > .8, "a later popup covers an earlier one in the lens");
     [later removeFromSuperview];
+    // A popup of a page and the next one below it: the lens shows the gray gap between them, as
+    // the popup does.
+    {
+        // The part in view is the gap, as when the popup is scrolled down.
+        NSRect frame = popup.frame;
+        NSSize one = size; NSRect rects[2];
+        NSSize stripSize = TSLinkPreviewStrip(one, one, &rects[0], &rects[1]);
+        CGFloat gapMiddle = (NSMinY(rects[0]) + NSMaxY(rects[1])) / 2;
+        NSImage *image = countingImage(TSLinkPreviewStripImage(@[halfPage(size, NO), halfPage(size, NO)], rects, stripSize));
+        TSLinkPreviewView *strip = [[TSLinkPreviewView alloc] initWithFrame:frame image:image
+            source:NSMakeRect(0, gapMiddle - one.height / 2, stripSize.width, one.height) pageSize:stripSize
+            pages:@[halfPage(size, NO), halfPage(size, NO)] pageRects:rects];
+        [documentView addSubview:strip positioned:NSWindowAbove relativeTo:popup];
+        NSBitmapImageRep *rep = render(strip, strip.bounds, 2);
+        CGFloat onScreen = brightness(rep, strip, strip.bounds, NSMakePoint(NSMidX(strip.bounds), NSMidY(strip.bounds)), 2);
+        CGFloat inLens = at(centre, centre, 2);
+        check(onScreen > .4 && onScreen < .8, "fixture: the strip shows its gap in the middle");
+        check(fabs(inLens - onScreen) < .1, "the lens shows the gap between the two pages of a popup");
+        [strip removeFromSuperview];
+    }
     // Dark: the whole lens, the popup with it, is the light lens inverted.
     TSApplyPreviewInversion(scroll, YES);
     check(at(centre, upper, 2) > .8 && at(centre, lower, 2) < .2, "in a dark preview the popup in the lens is inverted with the page");

@@ -190,17 +190,56 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
 - (void)drawRect:(NSRect)dirtyRect
 {
     if (TSPreviewViewIsInverted(self))
-        TSPreviewDrawInverted(self.bounds, ^{ [self drawContent]; });
+        TSPreviewDrawInverted(self.bounds, ^{ [self drawContentWithPages:NO]; });
     else
-        [self drawContent];
+        [self drawContentWithPages:NO];
 }
 
+// The glass magnifies the popup further. Its image would be made again for the whole page at that
+// magnification, hundreds of megabytes for a small lens, so the pages are drawn themselves instead.
 - (void)drawForMagnifyingGlass
 {
-    [self drawContent];
+    [self drawContentWithPages:YES];
 }
 
-- (void)drawContent
+// The pages as the image shows them (TSLinkPreviewImage, TSLinkPreviewStripImage), drawn into
+// bounds; only what lies in the clip is rendered.
+- (void)drawPagesInRect:(NSRect)bounds
+{
+    NSGraphicsContext *context = NSGraphicsContext.currentContext;
+    if (!context || !(NSWidth(_source) > 0) || !(NSHeight(_source) > 0)) return;
+    CGContextRef cg = context.CGContext;
+    CGContextSaveGState(cg);
+    if (context.isFlipped) {
+        // Upright in a flipped view, as respectFlipped: draws the image.
+        CGContextTranslateCTM(cg, 0, NSMinY(bounds) + NSMaxY(bounds));
+        CGContextScaleCTM(cg, 1, -1);
+    }
+    CGContextTranslateCTM(cg, NSMinX(bounds), NSMinY(bounds));
+    CGContextScaleCTM(cg, NSWidth(bounds) / NSWidth(_source), NSHeight(bounds) / NSHeight(_source));
+    CGContextTranslateCTM(cg, -NSMinX(_source), -NSMinY(_source));
+    if (_pageCount > 1) {
+        CGContextSetGrayFillColor(cg, 0.6, 1);
+        CGContextFillRect(cg, CGRectMake(0, 0, _pageSize.width, _pageSize.height));
+    }
+    for (NSUInteger i = 0; i < _pageCount; i++) {
+        CGPDFPageRef reference = _pages[i].pageRef;
+        CGRect rect = NSRectToCGRect(_pageRects[i]);
+        if (!reference) continue;
+        CGContextSaveGState(cg);
+        if (_pageCount > 1) {
+            CGContextSetGrayFillColor(cg, 1, 1);
+            CGContextFillRect(cg, rect);
+        }
+        CGContextClipToRect(cg, rect);
+        CGContextConcatCTM(cg, CGPDFPageGetDrawingTransform(reference, kCGPDFCropBox, rect, 0, true));
+        CGContextDrawPDFPage(cg, reference);
+        CGContextRestoreGState(cg);
+    }
+    CGContextRestoreGState(cg);
+}
+
+- (void)drawContentWithPages:(BOOL)pages
 {
     NSRect bounds = self.bounds;
     // Since macOS 14 a view may draw outside its bounds, and the image draws the whole
@@ -212,8 +251,11 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
     [[NSGraphicsContext currentContext] setShouldAntialias:NO];
     [[NSColor whiteColor] set];
     NSRectFill(bounds);
-    [_image drawInRect:bounds fromRect:_source operation:NSCompositingOperationSourceOver fraction:1.0
-        respectFlipped:YES hints:nil];
+    if (pages && _pageCount)
+        [self drawPagesInRect:bounds];
+    else
+        [_image drawInRect:bounds fromRect:_source operation:NSCompositingOperationSourceOver fraction:1.0
+            respectFlipped:YES hints:nil];
     if (_selection && _pageCount) {
         // The page is always drawn light, so use the light selection color.
         [[NSAppearance appearanceNamed:NSAppearanceNameAqua] performAsCurrentDrawingAppearance:^{
