@@ -475,7 +475,7 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
 - (void)foldByDrag
 {
     NSSplitView *splitView = self.splitView;
-    if (self.folding || NSApp.currentEvent.type != NSEventTypeLeftMouseDragged || splitView.subviews.count != 2)
+    if (self.folding || ![TSPreviewSplitDivider isDragEvent:NSApp.currentEvent] || splitView.subviews.count != 2)
         return;
     // While the divider follows the pointer freely, it shows where in the divider the pointer holds it.
     CGFloat position = [self dividerPosition], minimum = [self minimumWidth], pointer = [self proposedPosition] + self.grabOffset;
