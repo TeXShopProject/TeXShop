@@ -456,6 +456,19 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
             width.constant = minimum;
 }
 
+// The side that folds away with the divider at a position: one less than half its minimum width
+// wide; none between.
+- (NSView *)sideFoldedAtPosition:(CGFloat)position
+{
+    NSSplitView *splitView = self.splitView;
+    CGFloat half = [self minimumWidth] / 2;
+    if (position < half)
+        return splitView.subviews.firstObject;
+    if (position > [self sharedWidth] - half)
+        return splitView.subviews.lastObject;
+    return nil;
+}
+
 // During a drag of the divider: a side dragged to less than half its minimum width folds
 // away, as the sidebar of a Finder window does; short of that it stays at its minimum width
 // (the constraints). Dragged back in the same drag, NSSplitView opens it again.
@@ -468,12 +481,7 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
     CGFloat position = [self dividerPosition], minimum = [self minimumWidth], pointer = [self proposedPosition] + self.grabOffset;
     if (position > minimum && position < [self sharedWidth] - minimum)
         self.grabOffset = pointer - position;
-    CGFloat proposed = pointer - self.grabOffset, half = minimum / 2;
-    NSView *side = nil;
-    if (proposed < half)
-        side = splitView.subviews.firstObject;
-    else if (proposed > [self sharedWidth] - half)
-        side = splitView.subviews.lastObject;
+    NSView *side = [self sideFoldedAtPosition:pointer - self.grabOffset];
     if (side == nil || [splitView isSubviewCollapsed:side])
         return;
     self.folding = YES;
@@ -555,38 +563,35 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
 }
 
 // Drags the divider out of the leading (YES) or the trailing edge, with the mouse button down
-// on the edge handle or on the tab of the folded side.
+// on the edge handle or on the tab of the folded side, and on to the opposite edge if the
+// pointer goes there.
 - (void)dragOutFromEdge:(BOOL)leading
 {
     NSSplitView *splitView = self.splitView;
     NSWindow *window = splitView.window;
     if (window == nil || splitView.subviews.count != 2)
         return;
-    NSView *side = leading ? splitView.subviews.firstObject : splitView.subviews.lastObject;
     while (YES) {
         NSEvent *event = [window nextEventMatchingMask:NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp];
         if (event == nil)
             break;
         CGFloat x = [splitView convertPoint:event.locationInWindow fromView:nil].x - splitView.dividerThickness / 2;
-        // How wide the side would be.
-        CGFloat width = leading ? x : [self sharedWidth] - x;
-        // Less than half the minimum width from the edge, the side stays folded; beyond, it opens,
-        // at least at its minimum width.
-        CGFloat minimum = [self minimumWidth];
+        // As in a drag of the divider itself: less than half the minimum width from an edge, the
+        // side there is folded, the folded side itself near its own edge, the other side near the
+        // opposite one; between, both are open, each at least at its minimum width.
+        NSView *folded = [self sideFoldedAtPosition:x];
         self.restoring = YES;
-        if (width < minimum / 2) {
-            if (!side.isHidden) {
-                side.hidden = YES;
-                [splitView adjustSubviews];
+        BOOL changed = NO;
+        for (NSView *part in splitView.subviews)
+            if (part.isHidden != (part == folded)) {
+                part.hidden = part == folded;
+                changed = YES;
             }
-        } else {
-            if (side.isHidden) {
-                side.hidden = NO;
-                [splitView adjustSubviews];
-            }
-            // The constraints keep it at least at its minimum width.
+        if (changed)
+            [splitView adjustSubviews];
+        // The constraints keep each side at least at its minimum width.
+        if (folded == nil)
             [splitView setPosition:round(x) ofDividerAtIndex:0];
-        }
         self.restoring = NO;
         [self followFold];
         if (event.type == NSEventTypeLeftMouseUp)
