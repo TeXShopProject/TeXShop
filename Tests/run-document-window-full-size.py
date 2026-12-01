@@ -123,7 +123,7 @@ MUTATIONS = {
         '        clip.automaticallyAdjustsContentInsets = YES;\n'),
     # Above unit scale the vertical scroller runs up into the toolbar band (#85).
     'scroller-into-band': ('TSPreviewScrollerKeeper.m',
-        '    TSPreviewPlaceScrollers(scroll, underToolbar ? band : 0);\n',
+        '    TSPreviewPlaceScrollers(scroll, underToolbar ? cover : 0);\n',
         ''),
     # The scrollers keep the room above them after going back to unit scale (#85).
     'scroller-inset-kept': ('TSPreviewScrollerKeeper.m',
@@ -138,8 +138,8 @@ MUTATIONS = {
     # the page looks like part of the band: the page seems to touch the toolbar (RC6 real-device
     # check, macOS 27.2).
     'margin-painted': ('TSPreviewScrollerKeeper.m',
-        '    CGFloat limit = band;\n',
-        '    CGFloat limit = band + 24;\n'),
+        '    CGFloat limit = cover;\n',
+        '    CGFloat limit = cover + 24;\n'),
     # The scroller's column is left out of the window color below the band, which then
     # looks shorter there (RC6 real-device check).
     'scroller-column-left-out': ('TSPreviewScrollerKeeper.m',
