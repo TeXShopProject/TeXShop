@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Dragging the divider of a split Preview or a split source toward an edge.
 
-Neither part can be dragged lower than 100 points, or narrower than 150 points beside
-the other; in a small window a part can go down to a third of the window. Dragged on
-to less than half of that, the part shrinks away; let go there, it folds into the other
-part, and the owner is told which part and how long both parts were when the drag
-started. Dragged back before the button is released, the part opens again. In a window
+A part has a minimum length of 100 points, or 150 points beside the other; in a small
+window a third of the window. Dragged on beyond it, the divider goes on half as fast as
+the pointer at first and faster towards the edge, where the part is gone, without a jump.
+Let go shorter than half the minimum, the part closes in a moment and folds into the
+other part, and the owner is told which part and how long both parts were when the drag
+started; let go longer, it opens to the minimum again in a moment. Dragged back before
+the button is released, the part opens again. Over parts that show the source, the text
+at the top of each part stays through the drag, also when AppKit scrolls it as the drag
+ends. In a window
 whose content runs under the toolbar, the first of parts one above the other counts only
 below the toolbar's band. A double click on the divider does nothing, and the program
 still puts the divider where it likes. Only public API: the split view's delegate.
@@ -23,21 +27,27 @@ from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args, source_file
 
 MUTATIONS = {
-    'no-minimum': ('TSPreviewSplitDivider.m', '    if (first < minimum)\n        return start + minimum;\n', ''),
-    'no-minimum-at-the-end': ('TSPreviewSplitDivider.m', '    if (second < minimum)\n        return start + shared - minimum;\n', ''),
-    'fold-at-the-minimum': ('TSPreviewSplitDivider.m', '    CGFloat minimum = [TSPreviewSplitDivider minimumLengthInSplitView:splitView], half = minimum / 2;\n',
-                            '    CGFloat minimum = [TSPreviewSplitDivider minimumLengthInSplitView:splitView], half = minimum;\n'),
-    'never-folds': ('TSPreviewSplitDivider.m', '    if (first < half)\n        return splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds);\n', ''),
+    'no-stretch': ('TSPreviewSplitDivider.m', '    return length <= 0 ? 0 : round(sqrt(length * minimum));\n', '    return MAX(0, length);\n'),
+    'stops-at-the-minimum': ('TSPreviewSplitDivider.m', '    return length <= 0 ? 0 : round(sqrt(length * minimum));\n', '    return minimum;\n'),
+    'no-stretch-at-the-end': ('TSPreviewSplitDivider.m', '    if (second < minimum)\n        return start + shared - TSSplitStretchedLength(second, minimum);\n', ''),
+    'fold-at-the-minimum': ('TSPreviewSplitDivider.m', '    CGFloat target = length < minimum / 2 ? 0 : minimum;\n', '    CGFloat target = length < minimum ? 0 : minimum;\n'),
+    'never-folds': ('TSPreviewSplitDivider.m', '    CGFloat target = length < minimum / 2 ? 0 : minimum;\n', '    CGFloat target = minimum;\n'),
+    'stays-where-let-go': ('TSPreviewSplitDivider.m', '    CGFloat target = length < minimum / 2 ? 0 : minimum;\n', '    CGFloat target = length;\n'),
+    'settles-on-new-split': ('TSPreviewSplitDivider.m', '    if (self.settling && !self.placingPart)\n        [self stopSettling];\n', ''),
+    'at-once': ('TSPreviewSplitDivider.m', '        double t = MIN(1, -start.timeIntervalSinceNow / duration);\n', '        double t = 1;\n'),
+    'text-top-not-kept': ('TSPreviewSplitDivider.m', '        [TSPreviewSplitDivider scrollTextView:textView toCharacter:anchor.index offset:anchor.offset];\n    }\n    self.keepingTextTops = NO;\n',
+                          '    }\n    self.keepingTextTops = NO;\n'),
+    'text-top-kept-late': ('TSPreviewSplitDivider.m', 'NSEventTypeLeftMouseUp)\n        [self keepTextTops];\n', 'NSEventTypeLeftMouseUp)\n        ;\n'),
     'band-counted': ('TSPreviewSplitDivider.m', '    if (part == splitView.subviews.firstObject)\n        length -= TSSplitHiddenTop(splitView);\n', ''),
     'fixed-minimum': ('TSPreviewSplitDivider.m', '    return MAX(0, MIN(minimum, floor(TSSplitSharedLength(splitView) / 3)));\n', '    return minimum;\n'),
     'program-held': ('TSPreviewSplitDivider.m', '        TSPressedSplitView != splitView || NSApp.currentEvent.type != NSEventTypeLeftMouseDragged)\n',
                      '        NO)\n'),
-    'not-told': ('TSPreviewSplitDivider.m', '            folded(part, before);\n', ''),
-    'told-every-step': ('TSPreviewSplitDivider.m', '    if ([TSPreviewSplitDivider isDividerDrag:notification] && !self.dragging && splitView.subviews.count == 2) {\n',
-                        '    if ([TSPreviewSplitDivider isDividerDrag:notification] && splitView.subviews.count == 2) {\n'),
+    'not-told': ('TSPreviewSplitDivider.m', '        folded(isFirst ? splitView.subviews.firstObject : splitView.subviews.lastObject, before);\n', '        ;\n'),
+    'told-every-step': ('TSPreviewSplitDivider.m', '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n',
+                        '    if (drag && splitView.subviews.count == 2) {\n'),
     'double-click-folds': ('TSPreviewSplitDivider.m', '- (BOOL)splitView:(NSSplitView *)splitView shouldCollapseSubview:(NSView *)subview forDoubleClickOnDividerAtIndex:(NSInteger)dividerIndex\n{\n    return NO;\n}\n', ''),
-    'source-top-lost': ('TSDocument.m', '        [textView1 scrollPoint: NSMakePoint(NSMinX([textView1 visibleRect]), y)];\n', ''),
-    'source-selection-lost': ('TSDocument.m', '    [textView1 setSelectedRange: selectedRange];\n    if (topIndex', '    if (topIndex'),
+    'source-top-lost': ('TSDocument.m', '    [TSPreviewSplitDivider scrollTextView: textView1 toCharacter: topIndex offset: topOffset];\n', ''),
+    'source-selection-lost': ('TSDocument.m', '    [textView1 setSelectedRange: selectedRange];\n    [TSPreviewSplitDivider', '    [TSPreviewSplitDivider'),
     'source-stays-split': ('TSDocument.m', '    [scrollView2 removeFromSuperview];\n    windowIsSplit = NO;\n    textView = textView1;\n    [splitView adjustSubviews];\n',
                            '    [splitView adjustSubviews];\n'),
     'source-keyboard-lost': ('TSDocument.m', '    if (hadKeyboard)\n        [[textView1 window] makeFirstResponder: textView1];\n', ''),
@@ -145,7 +155,9 @@ static NSPoint At(NSSplitView *split, CGFloat position) {
     return [split convertPoint:p toView:nil];
 }
 // Drags the divider through positions, as the user does, in steps of 10 points, and lets go at the last.
+// lastSeen: where the divider is when the button is released.
 static CGFloat lastSeen;
+static void (^afterRelease)(void);
 static void Drag(NSSplitView *split, NSArray<NSNumber *> *through) {
     NSWindow *window = split.window;
     NSPoint from = At(split, Position(split));
@@ -161,7 +173,12 @@ static void Drag(NSSplitView *split, NSArray<NSNumber *> *through) {
     ((void (*)(id, SEL, NSPoint, NSWindow *))objc_msgSend)(NSClassFromString(@"TSPreviewSplitDivider"), @selector(notePressAt:inWindow:), from, window);
     [split mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from, 1)];
     lastSeen = Position(split);
-    Settle();
+    if (afterRelease)
+        afterRelease();
+    // The part closes or opens in a moment.
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:0.4];
+    while (until.timeIntervalSinceNow > 0)
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:until];
     while ([NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES])
         ;
 }
@@ -195,6 +212,28 @@ static TSPreviewSplitDivider *Watch(NSSplitView *split) {
     return divider;
 }
 static BOOL Near(CGFloat a, CGFloat b) { return fabs(a - b) < 1.5; }
+// How long a part is with the pointer that far from the edge, beyond the minimum.
+static CGFloat Stretched(CGFloat length, CGFloat minimum) { return length >= minimum ? length : length <= 0 ? 0 : round(sqrt(length * minimum)); }
+
+// A text view that, as AppKit does to a text that runs under the toolbar, scrolls its text when the
+// drag of the divider ends.
+@interface JumpyTextView : NSTextView
+@end
+@implementation JumpyTextView
+- (void)viewDidEndLiveResize
+{
+    [super viewDidEndLiveResize];
+    NSClipView *clip = self.enclosingScrollView.contentView;
+    [clip scrollToPoint:NSMakePoint(0, MAX(0, NSMinY(clip.bounds) - 75.5))];
+    [self.enclosingScrollView reflectScrolledClipView:clip];
+}
+@end
+static NSUInteger TopCharacter(NSTextView *text) {
+    NSClipView *clip = text.enclosingScrollView.contentView;
+    NSPoint top = [text convertPoint:NSMakePoint(5, NSMinY(clip.bounds) + clip.contentInsets.top + 1) fromView:clip];
+    NSUInteger glyph = [text.layoutManager glyphIndexForPoint:NSMakePoint(top.x, top.y - text.textContainerOrigin.y) inTextContainer:text.textContainer];
+    return [text.layoutManager characterIndexForGlyphAtIndex:glyph];
+}
 
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
@@ -205,27 +244,75 @@ int main(int argc, char **argv) { @autoreleasepool {
         CGFloat minimum = v ? 150 : 100;
         NSSize size = NSMakeSize(900, 800);
         CGFloat whole = (v ? size.width : size.height);
-        // The divider stops at the minimum length, at both ends.
+        // Beyond the minimum length, the divider goes on more slowly; let go longer than half the minimum,
+        // the part opens to the minimum again, at both ends.
         NSSplitView *split = MakeSplit(v, size, NO);
         TSPreviewSplitDivider *divider = Watch(split);
         Check([TSPreviewSplitDivider minimumLengthInSplitView:split] == minimum, [kind stringByAppendingString:@": the minimum length"]);
         Drag(split, @[@(minimum * 0.7)]);
-        Check(Near(Position(split), minimum) && foldCalls == 0, [NSString stringWithFormat:@"%@: dragged short of half the minimum, the first part stops at it (%.1f)", kind, Position(split)]);
+        Check(Near(lastSeen, Stretched(minimum * 0.7, minimum)) && lastSeen < minimum - 5,
+              [NSString stringWithFormat:@"%@: dragged on beyond the minimum, the first part goes on shrinking more slowly (%.1f)", kind, lastSeen]);
+        Check(Near(Position(split), minimum) && foldCalls == 0, [NSString stringWithFormat:@"%@: let go there, it opens to the minimum again (%.1f)", kind, Position(split)]);
         CGFloat end = whole - split.dividerThickness;
         Drag(split, @[@(end - minimum * 0.7)]);
-        Check(Near(end - Position(split), minimum) && foldCalls == 0, [NSString stringWithFormat:@"%@: the second part stops at it too (%.1f)", kind, end - Position(split)]);
-        // Dragged on to less than half of it, the part shrinks away; let go, it folds into the other.
+        Check(Near(end - lastSeen, Stretched(minimum * 0.7, minimum)), [NSString stringWithFormat:@"%@: the second part too (%.1f)", kind, end - lastSeen]);
+        Check(Near(end - Position(split), minimum) && foldCalls == 0, [NSString stringWithFormat:@"%@: and it opens to the minimum again (%.1f)", kind, end - Position(split)]);
+        // On the way to the edge the part shrinks without a jump.
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        Drag(split, @[@(minimum * 0.5)]);
+        Check(Near(lastSeen, Stretched(minimum * 0.5, minimum)) && lastSeen > minimum / 2 && lastSeen < minimum,
+              [NSString stringWithFormat:@"%@: halfway to the edge, the part is between half the minimum and the minimum (%.1f)", kind, lastSeen]);
+        // Let go shorter than half the minimum, the part closes and folds into the other.
         [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
         CGFloat before1 = Position(split), before2 = end - before1;
-        Drag(split, @[@(minimum * 0.3)]);
-        Check(Near(lastSeen, 0), [NSString stringWithFormat:@"%@: the first part shrinks away (%.1f)", kind, lastSeen]);
-        Check(foldCalls == 1 && foldedPart == split.subviews.firstObject, [kind stringByAppendingString:@": let go, the first part folds into the other"]);
+        Drag(split, @[@(minimum * 0.2)]);
+        Check(Near(lastSeen, Stretched(minimum * 0.2, minimum)) && lastSeen > 1, [NSString stringWithFormat:@"%@: near the edge the part is still there (%.1f)", kind, lastSeen]);
+        Check(foldCalls == 1 && foldedPart == split.subviews.firstObject && Near(Position(split), 0),
+              [NSString stringWithFormat:@"%@: let go, the first part closes and folds into the other (%.1f)", kind, Position(split)]);
         Check(foldedLengths.count == 2 && Near(foldedLengths[0].doubleValue, before1) && Near(foldedLengths[1].doubleValue, before2),
               [NSString stringWithFormat:@"%@: with the lengths before the drag (%@)", kind, foldedLengths]);
         [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
-        Drag(split, @[@(end - minimum * 0.3)]);
-        Check(Near(lastSeen, end) && foldCalls == 1 && foldedPart == split.subviews.lastObject,
-              [NSString stringWithFormat:@"%@: the second part folds into the first (%.1f)", kind, lastSeen]);
+        Drag(split, @[@(-20)]);
+        Check(Near(lastSeen, 0) && foldCalls == 1, [NSString stringWithFormat:@"%@: at the edge the part is gone, and folds (%.1f)", kind, lastSeen]);
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
+        Drag(split, @[@(end - minimum * 0.2)]);
+        Check(foldCalls == 1 && foldedPart == split.subviews.lastObject && Near(Position(split), end),
+              [NSString stringWithFormat:@"%@: the second part folds into the first (%.1f)", kind, Position(split)]);
+        // It closes and opens in a moment, not at once.
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
+        __block CGFloat soon = -1;
+        afterRelease = ^{
+            NSDate *until = [NSDate dateWithTimeIntervalSinceNow:0.05];
+            while (until.timeIntervalSinceNow > 0)
+                [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:until];
+            soon = Position(split);
+        };
+        Drag(split, @[@(minimum * 0.7)]);
+        afterRelease = nil;
+        Check(soon > lastSeen + 0.5 && soon < minimum - 0.5 && Near(Position(split), minimum),
+              [NSString stringWithFormat:@"%@: it opens to the minimum in a moment (%.1f, %.1f, %.1f)", kind, lastSeen, soon, Position(split)]);
+        // Unsplit and split again while a part closes or opens: the new split stays as it is made.
+        for (NSNumber *pointer in @[@(minimum * 0.2), @(minimum * 0.7)]) {
+            [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
+            afterRelease = ^{
+                // While the part closes or opens.
+                NSDate *until = [NSDate dateWithTimeIntervalSinceNow:0.05];
+                while (until.timeIntervalSinceNow > 0)
+                    [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:until];
+                NSView *second = split.subviews.lastObject;
+                [second removeFromSuperview];
+                [split adjustSubviews];
+                [split addSubview:second];
+                [split adjustSubviews];
+                [split setPosition:350 ofDividerAtIndex:0];
+                [split.window layoutIfNeeded];
+            };
+            Drag(split, @[pointer]);
+            afterRelease = nil;
+            Check(foldCalls == 0 && split.subviews.count == 2 && Near(Position(split), 350),
+                  [NSString stringWithFormat:@"%@: split again while a part %@, the new split stays (%.1f, %d)", kind,
+                   pointer.doubleValue < minimum * 0.5 ? @"closes" : @"opens", Position(split), foldCalls]);
+        }
         // The owner hears once when the drag starts, before anything moved.
         __block int starts = 0; __block CGFloat startPosition = -1;
         divider.dragStarted = ^{ starts++; startPosition = Position(split); };
@@ -237,9 +324,10 @@ int main(int argc, char **argv) { @autoreleasepool {
         [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
         Drag(split, @[@(minimum * 0.2), @250]);
         Check(Near(Position(split), 250) && foldCalls == 0, [NSString stringWithFormat:@"%@: dragged back, the part opens again (%.1f)", kind, Position(split)]);
-        // Between half the minimum and the minimum, it stays at the minimum.
-        Drag(split, @[@(minimum * 0.55)]);
-        Check(Near(Position(split), minimum) && foldCalls == 0, [kind stringByAppendingString:@": just past half, it stays at the minimum"]);
+        // Let go just longer than half the minimum, it opens to the minimum again.
+        Drag(split, @[@(minimum * 0.3)]);
+        Check(lastSeen >= minimum / 2 && Near(Position(split), minimum) && foldCalls == 0,
+              [NSString stringWithFormat:@"%@: just past half, it opens to the minimum (%.1f)", kind, lastSeen]);
         // The program puts the divider anywhere.
         [split setPosition:20 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; Settle();
         Check(Near(Position(split), 20) && foldCalls == 0, [kind stringByAppendingString:@": the program still places the divider freely"]);
@@ -255,7 +343,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         CGFloat third = floor(((v ? 300 : 240) - small.dividerThickness) / 3);
         Check(Near([TSPreviewSplitDivider minimumLengthInSplitView:small], third), [kind stringByAppendingString:@": a small window takes a third"]);
         Drag(small, @[@(third * 0.7)]);
-        Check(Near(Position(small), third) && foldCalls == 0, [NSString stringWithFormat:@"%@: a small window stops at a third (%.1f)", kind, Position(small)]);
+        Check(Near(Position(small), third) && foldCalls == 0, [NSString stringWithFormat:@"%@: a small window opens to a third (%.1f)", kind, Position(small)]);
         (void)smallDivider;
         // Without partFolded, the divider moves as before.
         NSSplitView *plain = MakeSplit(v, size, NO);
@@ -272,11 +360,54 @@ int main(int argc, char **argv) { @autoreleasepool {
         TSPreviewSplitDivider *bandDivider = Watch(split);
         [split setPosition:band + 300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
         Drag(split, @[@(band + 70)]);
-        Check(Near(Position(split), band + 100) && foldCalls == 0, [NSString stringWithFormat:@"under the toolbar: the first part stops 100 points below the band (%.1f)", Position(split) - band]);
+        Check(Near(lastSeen, band + Stretched(70, 100)) && Near(Position(split), band + 100) && foldCalls == 0,
+              [NSString stringWithFormat:@"under the toolbar: the first part opens to 100 points below the band (%.1f, %.1f)", lastSeen - band, Position(split) - band]);
         [split setPosition:band + 300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
-        Drag(split, @[@(band + 30)]);
+        Drag(split, @[@(band + 10)]);
         Check(foldCalls == 1 && Near(foldedLengths[0].doubleValue, 300), [NSString stringWithFormat:@"under the toolbar: it folds, its length counted below the band (%@)", foldedLengths]);
         (void)bandDivider;
+        [split.window close];
+    }
+    {   // Over parts that show the source, the text at the top of each stays through the drag, also when
+        // AppKit scrolls it as the drag ends.
+        NSSplitView *split = MakeSplit(NO, NSMakeSize(600, 700), NO);
+        for (NSView *part in [split.subviews copy]) [part removeFromSuperview];
+        NSTextStorage *storage = [NSTextStorage new];
+        NSMutableString *string = [NSMutableString string];
+        for (int i = 0; i < 400; i++) [string appendFormat:@"Line %d of the source.\n", i];
+        [storage replaceCharactersInRange:NSMakeRange(0, 0) withString:string];
+        NSMutableArray<NSTextView *> *texts = [NSMutableArray array];
+        for (int i = 0; i < 2; i++) {
+            NSScrollView *scroll = [JumpyTextView scrollableTextView];
+            scroll.frame = split.bounds;
+            NSTextView *text = scroll.documentView;
+            [text.layoutManager replaceTextStorage:storage];
+            [split addSubview:scroll];
+            [texts addObject:text];
+        }
+        [split adjustSubviews];
+        [split setPosition:350 ofDividerAtIndex:0];
+        [split.window layoutIfNeeded];
+        TSPreviewSplitDivider *textDivider = Watch(split);
+        [texts[0] scrollPoint:NSMakePoint(0, 1500)];
+        [texts[1] scrollPoint:NSMakePoint(0, 3000)];
+        NSUInteger top0 = TopCharacter(texts[0]), top1 = TopCharacter(texts[1]);
+        __block NSUInteger atRelease0 = 0, atRelease1 = 0;
+        afterRelease = ^{ atRelease0 = TopCharacter(texts[0]); atRelease1 = TopCharacter(texts[1]); };
+        Drag(split, @[@200, @500, @280]);
+        afterRelease = nil;
+        Check(atRelease0 == top0 && atRelease1 == top1, [NSString stringWithFormat:@"source: when the drag ends, the text at the top of each part is still there (%lu/%lu, %lu/%lu)",
+              (unsigned long)atRelease0, (unsigned long)top0, (unsigned long)atRelease1, (unsigned long)top1]);
+        Check(TopCharacter(texts[0]) == top0 && TopCharacter(texts[1]) == top1, @"source: after the drag too");
+        // Folded, the part that is left keeps its text at the top.
+        [texts[0] scrollPoint:NSMakePoint(0, 1500)];
+        top0 = TopCharacter(texts[0]);
+        __block NSUInteger stillTop = 0;
+        textDivider.partFolded = ^(NSView *part, NSArray<NSNumber *> *lengths) { foldCalls++; stillTop = TopCharacter(texts[0]); };
+        foldCalls = 0;
+        Drag(split, @[@(700 - 10)]);
+        Check(foldCalls == 1 && stillTop == top0, [NSString stringWithFormat:@"source: the part that is left has the same text at its top when the other folds (%lu, %lu)",
+              (unsigned long)stillTop, (unsigned long)top0]);
         [split.window close];
     }
     {   // The split source: the part that stays keeps the text at its top and its selection.
