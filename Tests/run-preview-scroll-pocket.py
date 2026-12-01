@@ -10,20 +10,22 @@ that blur; finding it by the name of its class is kept on purpose
 (Documentation/macOS-resources.md).
 
 When the menu bar comes down at the top of the screen, the toolbar's own window comes
-down with it, over the pages, while the Preview keeps its insets. With the menu bar always
-shown in full screen the window itself starts below the menu bar, and the toolbar stays at
-its top. The window color under
-the band and the start of the scrollers then follow the toolbar down to the bottom of its
-window, as the color under the band over the source does, and go back up with it; with
-the blur hidden, the pages no longer showed through the lowered toolbar (RC6 real-device
-check, macOS 27.2).
+down with it, over the pages, while the Preview keeps its insets. With the blur hidden,
+the pages showed through the lowered toolbar (RC6 real-device check, macOS 27.2). The
+color under the band over the source lies in the row of the toolbar in that window, so it
+comes down with the toolbar; the keeper puts the window color over the width of the
+Preview into that row too, right below the items. Painted in the Preview's own window
+after each move of the toolbar's window, the color came late (RC6 build 3204).
 
 The test checks that AppKit still puts a view of that class into the scroll view of a
 PDF view under a toolbar, so that a rename in a new macOS shows here, that the
 keeper hides a blur longer than the band only in the single window and shows it again
-when it fits, and that in a single window made to report full screen the band follows a
-stand-in for the toolbar's window when it is moved down and up again, without another
-layout of the Preview, and keeps its height with the menu bar always shown. The windows are never ordered on screen.
+when it fits, and that in a single window made to report full screen the window color is
+put into the row of a stand-in for the toolbar's window, below the items, over the width
+of the Preview, follows a change of that width, comes down with the window, and is taken
+away again with the toolbar hidden and out of full screen, while the band in the
+Preview's window keeps its height. A Preview of a window of its own gets none. The
+windows are never ordered on screen.
 """
 import argparse, os, subprocess, tempfile
 from pathlib import Path
@@ -34,19 +36,26 @@ MUTATIONS = {
     'pocket-kept': ('                pocket.hidden = YES;\n', ''),
     # A blur hidden once stays hidden after it fits again.
     'pocket-not-shown-again': ('            pocket.hidden = NO;\n', ''),
-    # The toolbar that came down with the menu bar is left without the window color under it.
-    'lowered-toolbar-ignored': ('    CGFloat cover = toolbarWindow ? fmax(band, TSLoweredToolbarOverScroll(scroll)) : band;\n',
-                                '    CGFloat cover = band;\n'),
-    # The scrollers start at the bottom of the band, under the lowered toolbar.
-    'scrollers-under-lowered-toolbar': ('    TSPreviewPlaceScrollers(scroll, underToolbar ? cover : 0);\n',
-                                        '    TSPreviewPlaceScrollers(scroll, underToolbar ? band : 0);\n'),
-    # The toolbar is taken as come down when it lies below the top of the screen, as it lies
-    # with the menu bar always shown in full screen, where the window starts below the menu bar.
-    'lowered-from-screen-top': ('    if (!toolbarWindow.isVisible || NSMaxY(window.frame) - NSMaxY(toolbarWindow.frame) < 0.5)\n',
-                                '    if (!toolbarWindow.isVisible || NSMaxY(window.screen.frame) - NSMaxY(toolbarWindow.frame) < 0.5)\n'),
-    # A move of the toolbar's window is not followed until the Preview is laid out again.
-    'toolbar-move-not-watched': ('                                                   name:NSWindowDidMoveNotification object:toolbarWindow];\n',
-                                 '                                                   name:@"TSNoSuchNotification" object:toolbarWindow];\n'),
+    # The toolbar's window gets no window color, and the pages show through the toolbar
+    # that came down with the menu bar.
+    'backdrop-not-placed': ('        [row addSubview:backdrop positioned:NSWindowBelow relativeTo:items];\n', '        ;\n'),
+    # The window color lies over the items of the toolbar.
+    'backdrop-over-items': ('        [row addSubview:backdrop positioned:NSWindowBelow relativeTo:items];\n',
+                            '        [row addSubview:backdrop positioned:NSWindowAbove relativeTo:items];\n'),
+    # The window color spans the whole toolbar, over the source too.
+    'backdrop-whole-row': ('    NSRect frame = NSMakeRect(NSMinX(inRow), NSMinY(row.bounds), NSWidth(inRow), NSHeight(row.bounds));\n',
+                           '    NSRect frame = row.bounds;\n'),
+    # The window color stays in the toolbar's window out of full screen or with the toolbar hidden.
+    'backdrop-kept': ('TSFullScreenToolbarRow(window, toolbarWindow, &row, &items)) {\n        [self.toolbarBackdrop removeFromSuperview];\n',
+                      'TSFullScreenToolbarRow(window, toolbarWindow, &row, &items)) {\n'),
+    # A part of a split Preview taken out of the window leaves its window color behind.
+    'backdrop-kept-after-detach': ('    if (!view.window)\n        [keeper.toolbarBackdrop removeFromSuperview];\n', ''),
+    # A Preview of a window of its own gets the window color too, where AppKit's blur covers.
+    'backdrop-in-every-window': ('    NSWindow *toolbarWindow = wanted ? TSFullScreenToolbarWindow(window) : nil;\n',
+                                 '    NSWindow *toolbarWindow = TSFullScreenToolbarWindow(window);\n'),
+    # The band in the Preview's window follows the toolbar's window down again.
+    'band-follows-toolbar-window': ('    ground.frame = scroll.isFlipped ? NSMakeRect(NSMinX(bounds), NSMinY(bounds), NSWidth(bounds), band)\n',
+                                    '    if (TSFullScreenToolbarWindow(scroll.window)) band = fmax(band, NSMaxY(scroll.window.frame) - NSMinY(TSFullScreenToolbarWindow(scroll.window).frame));\n    ground.frame = scroll.isFlipped ? NSMakeRect(NSMinX(bounds), NSMinY(bounds), NSWidth(bounds), band)\n'),
     # The blur is looked for under another name.
     'pocket-name': ('isEqualToString:@"NSScrollPocket"', 'isEqualToString:@"NSScrollPocketView"'),
 }
@@ -80,6 +89,13 @@ static BOOL fakeFullScreen;
 - (NSWindowStyleMask)styleMask { return super.styleMask | (fakeFullScreen ? NSWindowStyleMaskFullScreen : 0); }
 - (NSScreen *)screen { return fakeFullScreen ? NSScreen.screens.firstObject : super.screen; }
 @end
+// A window of its own, as the Preview window, made to report full screen in the same way.
+@interface TSTestPlainWindow : NSWindow
+@end
+@implementation TSTestPlainWindow
+- (NSWindowStyleMask)styleMask { return super.styleMask | (fakeFullScreen ? NSWindowStyleMaskFullScreen : 0); }
+- (NSScreen *)screen { return fakeFullScreen ? NSScreen.screens.firstObject : super.screen; }
+@end
 // The toolbar's own window in full screen; it is not ordered on screen.
 @interface TSTestToolbarWindow : NSWindow
 @end
@@ -87,9 +103,10 @@ static BOOL fakeFullScreen;
 - (BOOL)isVisible { return YES; }
 - (NSRect)constrainFrameRect:(NSRect)frameRect toScreen:(NSScreen *)screen { return frameRect; }
 @end
-// In full screen the views of the toolbar's items lie in the toolbar's own window. The item
-// answers with a view in a stand-in for that window while the window reports full screen;
-// AppKit's own view stays where AppKit put it.
+// In full screen the views of the toolbar's items lie in the toolbar's own window, in the
+// view of the items inside the row of the toolbar, a subview of the window's content view.
+// The item answers with a view in a stand-in for that window while the window reports full
+// screen; AppKit's own view stays where AppKit put it.
 static NSView *viewInToolbarWindow;
 @interface TSTestToolbarItem : NSToolbarItem
 @end
@@ -186,90 +203,153 @@ int main(void) {
 
         // Full screen: the toolbar lies in a window of its own at the top of the screen, and
         // comes down with the menu bar over the pages.
+        NSScreen *screen = NSScreen.screens.firstObject;
+        check(screen != nil, @"a screen is known");
+        CGFloat menuBar = 30, hiddenPart = 16;
+        TSTestToolbarWindow *toolbarWindow = [[TSTestToolbarWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, band + hiddenPart)
+            styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+        // The row lies higher than the window by the part kept for the menu bar while the
+        // toolbar is at the top, as AppKit's row lies (macOS 27.2).
+        NSView *row = [[NSView alloc] initWithFrame:NSMakeRect(0, hiddenPart, 700, band + hiddenPart)];
+        NSView *sourceColor = [[NSView alloc] initWithFrame:row.bounds];
+        NSView *items = [[NSView alloc] initWithFrame:row.bounds];
+        [toolbarWindow.contentView addSubview:row];
+        [row addSubview:sourceColor];
+        [row addSubview:items];
+        viewInToolbarWindow = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 40, 24)];
+        [items addSubview:viewInToolbarWindow];
+        NSView *(^Backdrop)(void) = ^NSView *{
+            for (NSView *view in row.subviews)
+                if ([view.className hasPrefix:@"TS"]) return view;
+            return nil;
+        };
+        NSRect (^OnScreen)(NSView *) = ^NSRect(NSView *view) {
+            return [view.window convertRectToScreen:[view convertRect:view.bounds toView:nil]];
+        };
         {
-            NSScreen *screen = NSScreen.screens.firstObject;
-            check(screen != nil, @"a screen is known");
             fakeFullScreen = YES;
             NSRect frame = window.frame;
             frame.origin.y = NSMaxY(screen.frame) - NSHeight(frame);
             [window setFrame:frame display:NO];
+            [toolbarWindow setFrameOrigin:NSMakePoint(NSMinX(frame), NSMaxY(screen.frame) - (band + hiddenPart))];
             NSToolbarItem *item = window.toolbar.items.firstObject;
             check(item.view != nil, @"the toolbar has an item with a view");
-            TSTestToolbarWindow *toolbarWindow = [[TSTestToolbarWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, band + 16)
-                styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
-            [toolbarWindow setFrameOrigin:NSMakePoint(NSMinX(frame), NSMaxY(screen.frame) - (band + 16))];
-            viewInToolbarWindow = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 40, 24)];
-            [toolbarWindow.contentView addSubview:viewInToolbarWindow];
             check(item.view.window == toolbarWindow, @"the toolbar's item lies in the toolbar's own window");
             CGFloat (^Top)(NSView *) = ^CGFloat(NSView *view) {
                 return NSMaxY(window.contentView.bounds) - NSMinY([view convertRect:view.bounds toView:nil]);
             };
-            Stretch(pockets, band + 16);
-            TSPreviewViewDidLayout(pdf);
-            check(fabs(Top(Ground(scroll)) - band) < 0.5,
-                  [NSString stringWithFormat:@"in full screen with the toolbar at the top the window color ends with the band (%.1f, band %.1f)", Top(Ground(scroll)), band]);
             NSScroller *scroller = scroll.verticalScroller;
             CGFloat (^ScrollerTop)(void) = ^CGFloat{
                 return NSMaxY(window.contentView.bounds) - NSMaxY([scroller convertRect:scroller.bounds toView:nil]);
             };
-            check(scroller && !scroller.hidden, @"the Preview has a vertical scroller");
-            check(fabs(ScrollerTop() - band) < 1.5,
-                      [NSString stringWithFormat:@"in full screen with the toolbar at the top the scroller starts at the band (%.1f)", ScrollerTop()]);
-            // The menu bar comes down: the toolbar's window moves down by its height. Only the
-            // move tells the keeper; the Preview is not laid out again.
-            CGFloat menuBar = 30;
-            [toolbarWindow setFrameOrigin:NSMakePoint(NSMinX(frame), NSMaxY(screen.frame) - menuBar - (band + 16))];
-            Pump();
-            CGFloat lowered = menuBar + band + 16;
-            check(fabs(Top(Ground(scroll)) - lowered) < 0.5,
-                  [NSString stringWithFormat:@"with the toolbar come down with the menu bar the window color reaches the bottom of the toolbar (%.1f, toolbar %.1f)", Top(Ground(scroll)), lowered]);
-            check(Ground(scroll).material == NSVisualEffectMaterialWindowBackground,
-                  @"the band under the lowered toolbar takes the window's color, as over the source");
-            for (NSView *pocket in pockets) check(pocket.hidden, @"AppKit's blur stays hidden under the lowered toolbar");
-            check(fabs(ScrollerTop() - lowered) < 1.5,
-                      [NSString stringWithFormat:@"with the toolbar come down the scroller starts at its bottom (%.1f, toolbar %.1f)", ScrollerTop(), lowered]);
-            // The menu bar goes up again.
-            [toolbarWindow setFrameOrigin:NSMakePoint(NSMinX(frame), NSMaxY(screen.frame) - (band + 16))];
-            Pump();
-            check(fabs(Top(Ground(scroll)) - band) < 0.5,
-                  [NSString stringWithFormat:@"with the toolbar back at the top the window color ends with the band again (%.1f)", Top(Ground(scroll))]);
-            check(fabs(ScrollerTop() - band) < 1.5,
-                      [NSString stringWithFormat:@"with the toolbar back at the top the scroller starts at the band again (%.1f)", ScrollerTop()]);
-            // With the menu bar always shown in full screen the window starts below the menu bar
-            // and the toolbar lies at its top: the band keeps its height.
-            {
-                NSRect below = frame;
-                below.origin.y -= menuBar;
-                [window setFrame:below display:NO];
-                [toolbarWindow setFrameOrigin:NSMakePoint(NSMinX(frame), NSMaxY(below) - (band + 16))];
-                TSPreviewViewDidLayout(pdf);
-                Pump();
-                check(fabs(Top(Ground(scroll)) - band) < 0.5,
-                      [NSString stringWithFormat:@"with the menu bar always shown the window color ends with the band (%.1f, band %.1f)", Top(Ground(scroll)), band]);
-                check(fabs(ScrollerTop() - band) < 1.5,
-                      [NSString stringWithFormat:@"with the menu bar always shown the scroller starts at the band (%.1f)", ScrollerTop()]);
-                [window setFrame:frame display:NO];
-                [toolbarWindow setFrameOrigin:NSMakePoint(NSMinX(frame), NSMaxY(screen.frame) - (band + 16))];
-                TSPreviewViewDidLayout(pdf);
-                Pump();
-            }
-            // Out of full screen a toolbar item elsewhere does not move the band.
-            fakeFullScreen = NO;
-            [toolbarWindow setFrameOrigin:NSMakePoint(NSMinX(frame), NSMaxY(screen.frame) - menuBar - (band + 16))];
+            Stretch(pockets, band + hiddenPart);
+            // The Preview takes the right part of the window, as next to the source.
+            NSRect pdfFrame = pdf.frame;
+            pdfFrame.origin.x = 260;
+            pdfFrame.size.width = 440;
+            pdf.frame = pdfFrame;
+            [window layoutIfNeeded];
             TSPreviewViewDidLayout(pdf);
             Pump();
+            NSView *backdrop = Backdrop();
+            check(backdrop != nil, @"in full screen the window color is put into the row of the toolbar's window");
+            NSUInteger at = [row.subviews indexOfObjectIdenticalTo:backdrop];
+            check(at != NSNotFound && at + 1 < row.subviews.count && row.subviews[at + 1] == items,
+                  @"the window color lies right below the items of the toolbar");
+            check([row.subviews indexOfObjectIdenticalTo:sourceColor] < at, @"the window color lies above the color AppKit puts there");
+            check(fabs(NSMinX(OnScreen(backdrop)) - NSMinX(OnScreen(scroll))) < 0.5 && fabs(NSWidth(OnScreen(backdrop)) - NSWidth(OnScreen(scroll))) < 0.5,
+                  [NSString stringWithFormat:@"the window color spans the width of the Preview (%@, Preview %@)", NSStringFromRect(OnScreen(backdrop)), NSStringFromRect(OnScreen(scroll))]);
+            check(fabs(NSMinY(backdrop.frame) - NSMinY(row.bounds)) < 0.5 && fabs(NSHeight(backdrop.frame) - NSHeight(row.bounds)) < 0.5,
+                  @"the window color fills the row from top to bottom, as the color over the source");
+            check(fabs(NSMaxY(screen.frame) - NSMinY(OnScreen(backdrop)) - band) < 0.5,
+                  [NSString stringWithFormat:@"with the toolbar at the top the window color in the toolbar's window ends with the band (%.1f)", NSMaxY(screen.frame) - NSMinY(OnScreen(backdrop))]);
+            check(fabs(Top(Ground(scroll)) - band) < 0.5,
+                  [NSString stringWithFormat:@"in full screen the window color in the Preview's window ends with the band (%.1f, band %.1f)", Top(Ground(scroll)), band]);
+            check(fabs(ScrollerTop() - band) < 1.5,
+                  [NSString stringWithFormat:@"in full screen the scroller starts at the band (%.1f)", ScrollerTop()]);
+
+            // A move of the divider changes the width of the Preview.
+            pdfFrame.origin.x = 320;
+            pdfFrame.size.width = 380;
+            pdf.frame = pdfFrame;
+            [window layoutIfNeeded];
+            TSPreviewViewDidLayout(pdf);
+            Pump();
+            check(Backdrop() == backdrop, @"the window color is kept when the Preview changes its width");
+            check(fabs(NSMinX(OnScreen(backdrop)) - NSMinX(OnScreen(scroll))) < 0.5 && fabs(NSWidth(OnScreen(backdrop)) - NSWidth(OnScreen(scroll))) < 0.5,
+                  [NSString stringWithFormat:@"the window color follows the width of the Preview (%@, Preview %@)", NSStringFromRect(OnScreen(backdrop)), NSStringFromRect(OnScreen(scroll))]);
+
+            // The menu bar comes down: the toolbar's window moves down, and AppKit moves the row
+            // down to the top of that window. The Preview is not laid out again.
+            [toolbarWindow setFrameOrigin:NSMakePoint(NSMinX(frame), NSMaxY(screen.frame) - menuBar - (band + hiddenPart))];
+            [row setFrameOrigin:NSZeroPoint];
+            Pump();
+            CGFloat lowered = menuBar + band + hiddenPart;
+            check(fabs(NSMaxY(screen.frame) - NSMinY(OnScreen(backdrop)) - lowered) < 0.5,
+                  [NSString stringWithFormat:@"the window color comes down with the toolbar to its bottom (%.1f, toolbar %.1f)", NSMaxY(screen.frame) - NSMinY(OnScreen(backdrop)), lowered]);
+            NSArray<NSView *> *lowPockets = Pockets(scroll);
+            Stretch(lowPockets, band + hiddenPart);
+            TSPreviewViewDidLayout(pdf);
+            Pump();
+            check(fabs(Top(Ground(scroll)) - band) < 0.5,
+                  [NSString stringWithFormat:@"the band in the Preview's window keeps its height under the lowered toolbar (%.1f)", Top(Ground(scroll))]);
+            check(fabs(ScrollerTop() - band) < 1.5,
+                  [NSString stringWithFormat:@"the scroller keeps its start under the lowered toolbar (%.1f)", ScrollerTop()]);
+            for (NSView *pocket in lowPockets) check(pocket.hidden, @"AppKit's blur stays hidden under the lowered toolbar");
+            [toolbarWindow setFrameOrigin:NSMakePoint(NSMinX(frame), NSMaxY(screen.frame) - (band + hiddenPart))];
+            [row setFrameOrigin:NSMakePoint(0, hiddenPart)];
+            TSPreviewViewDidLayout(pdf);
+            Pump();
+            check(Backdrop() == backdrop, @"the window color stays in the row with the toolbar back at the top");
+
+            // A part of a split Preview taken out of the window takes its window color away; it is
+            // put back when the part comes back.
+            NSView *pdfSuperview = pdf.superview;
+            [pdf removeFromSuperview];
+            [TSPreviewScrollerKeeper installInView:pdf];
+            Pump();
+            check(Backdrop() == nil, @"a Preview taken out of the window takes its window color out of the toolbar's window");
+            [pdfSuperview addSubview:pdf];
+            [TSPreviewScrollerKeeper installInView:pdf];
+            [window layoutIfNeeded];
+            TSPreviewViewDidLayout(pdf);
+            Pump();
+            check(Backdrop() != nil, @"a Preview put back into the window gets its window color again");
+
+            // The toolbar hidden in full screen: no band, no window color in the toolbar's window.
+            window.toolbar.visible = NO;
+            TSPreviewViewDidLayout(pdf);
+            Pump();
+            check(Backdrop() == nil, @"with the toolbar hidden the window color is taken out of the toolbar's window");
+            window.toolbar.visible = YES;
+            TSPreviewViewDidLayout(pdf);
+            Pump();
+            check(Backdrop() != nil, @"with the toolbar shown again the window color is put back");
+
+            // Out of full screen the toolbar goes back into the window.
+            fakeFullScreen = NO;
+            TSPreviewViewDidLayout(pdf);
+            Pump();
+            check(Backdrop() == nil && backdrop.superview == nil, @"out of full screen the window color is taken out of the toolbar's row");
             check(fabs(NSHeight(Ground(scroll).frame) - band) < 0.5, @"out of full screen the band keeps its height");
             Stretch(pockets, band);
             TSPreviewViewDidLayout(pdf);
         }
 
         NSWindow *plainWindow = nil;
-        PDFView *plain = Preview(NSWindow.class, &plainWindow);
+        PDFView *plain = Preview(TSTestPlainWindow.class, &plainWindow);
         NSScrollView *plainScroll = plain.documentView.enclosingScrollView;
         NSArray<NSView *> *plainPockets = Pockets(plainScroll);
         Stretch(plainPockets, band + 16);
         TSPreviewViewDidLayout(plain);
         for (NSView *pocket in plainPockets) check(!pocket.hidden, @"a Preview of a window of its own keeps AppKit's blur");
+        // In full screen its toolbar's window gets no window color: AppKit's blur covers there.
+        fakeFullScreen = YES;
+        TSPreviewViewDidLayout(plain);
+        Pump();
+        check(plainWindow.toolbar.items.firstObject.view.window == toolbarWindow, @"the toolbar's item of the other window lies in the stand-in toolbar's window");
+        check(Backdrop() == nil, @"a Preview of a window of its own puts no window color into the toolbar's window");
+        fakeFullScreen = NO;
         printf("PASS: %d checks of AppKit's blur under the band of the Preview\n", checks);
     }
     return 0;
