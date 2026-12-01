@@ -245,6 +245,9 @@
                 [[self overView] setMagnifiedPage: myPage];
                 [[self overView] setMagnifiedBox: self.displayBox];
                 [[self overView] setMagnifiedPaperColor: self.previewPaperColor];
+                // A pinned popup in the lens is magnified with the page under it.
+                [[self overView] setMagnifiedViewRect: [[self documentView] convertRect:
+                    TSMagnifyingGlassSourceInView(mouseLocView, NSMakeSize(magWidth, magHeight), magScale) fromView: self]];
                 [[self overView] setNeedsDisplayInRect: [[self documentView] visibleRect]];
                 
                 

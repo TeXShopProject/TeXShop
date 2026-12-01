@@ -28,6 +28,8 @@ MUTATIONS = {
                          '                  NSSize z = p.rotation % 180 ? NSMakeSize(NSHeight(r), NSWidth(r)) : r.size;\n'
                          '                  [[self overView] setMagnifiedImage: [NSImage imageWithSize:z flipped:NO drawingHandler:^BOOL(NSRect d) {\n'
                          '                      [p drawWithBox:b toContext:NSGraphicsContext.currentContext.CGContext]; return YES; }]]; }\n'),
+    # A pinned popup in the lens is shown magnified with the page under it.
+    'no-view-rect': ('                [[self overView] setMagnifiedViewRect: [[self documentView] convertRect:\n', '                if (0) [[self overView] setMagnifiedViewRect: [[self documentView] convertRect:\n'),
     # The glass follows the pointer under the toolbar (#44).
     'glass-under-toolbar': ('            if([self mouse:mouseLocView inRect:TSDocumentWindowRectBelowToolbar(self, [self visibleRect])]) {',
                             '            if([self mouse:mouseLocView inRect:[self visibleRect]]) {'),
@@ -88,11 +90,12 @@ static void Check(BOOL ok, NSString *message) {
     if (!ok) { fprintf(stderr, "FAIL: %s [%s]\n", message.UTF8String, context.UTF8String); exit(1); }
 }
 // What the glass showed last, captured as it is removed.
-static NSRect lens, shownSource; static NSBitmapImageRep *drawn; static NSUInteger glasses;
+static NSRect lens, shownSource, shownView; static NSBitmapImageRep *drawn; static NSUInteger glasses;
 static void (*originalRemove)(id, SEL);
 static void CaptureRemove(OverView *overlay, SEL selector) {
     lens = [[overlay valueForKey:@"theSelectionRect"] rectValue];
     shownSource = [[overlay valueForKey:@"magnifiedRect"] rectValue];
+    shownView = overlay.magnifiedViewRect;
     drawn = [overlay bitmapImageRepForCachingDisplayInRect:lens];
     [overlay cacheDisplayInRect:lens toBitmapImageRep:drawn];
     glasses++;
@@ -187,6 +190,11 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(fabs(NSWidth(onScreen) - 150) < .5 && fabs(NSHeight(onScreen) - 100) < .5,
               [NSString stringWithFormat:@"Lens is 150x100 on screen at any zoom (%@)", NSStringFromRect(onScreen)]);
         Check(fabs(Magnification(view, page) - 1.5) < .05, [NSString stringWithFormat:@"Glass magnifies the screen 150%% (%.2f)", Magnification(view, page)]);
+        // The part of the preview the lens shows, where a pinned popup is magnified with the page.
+        NSRect viewPart = [view convertRect:shownView fromView:view.documentView];
+        Check(fabs(NSMidX(viewPart) - formula.x) < .5 && fabs(NSMidY(viewPart) - formula.y) < .5
+              && fabs(NSWidth(viewPart) - 100) < .5 && fabs(NSHeight(viewPart) - 100 / 1.5) < .5,
+              [NSString stringWithFormat:@"The lens shows the part of the preview around the pointer (%@)", NSStringFromRect(viewPart)]);
         if ([view mouse:paper inRect:view.visibleRect]) {
             Check(Glass(view, paper, paper, 0, 1, 0) && !DarkAt(drawn, .5, .5), @"Lens centre shows paper away from the formula");
         }
