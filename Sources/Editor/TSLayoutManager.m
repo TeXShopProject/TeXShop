@@ -128,6 +128,16 @@
 
 - (void)drawGlyphsForGlyphRange:(NSRange)inGlyphRange atPoint:(NSPoint)inContainerOrigin
 {
+    [self drawGlyphsAndMarkersForGlyphRange:inGlyphRange atPoint:inContainerOrigin];
+    [TSAdvancedFindHighlights drawTextInLayoutManager:self forGlyphRange:inGlyphRange atPoint:inContainerOrigin
+                                              drawing:^(NSRange glyphs) {
+        [self drawGlyphsAndMarkersForGlyphRange:glyphs atPoint:inContainerOrigin];
+    }];
+}
+
+/// The glyphs with the markers of the invisible characters.
+- (void)drawGlyphsAndMarkersForGlyphRange:(NSRange)inGlyphRange atPoint:(NSPoint)inContainerOrigin
+{
     NSString *theCompleteStr = [[self textStorage] string];
     NSUInteger theLengthToRedraw = NSMaxRange(inGlyphRange);
     NSUInteger theGlyphIndex, theCharIndex = 0;

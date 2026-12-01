@@ -33,6 +33,13 @@ TSAdvancedFindController *_Nullable TSAdvancedFindControllerForFindMethod(void)
     [TSAdvancedFindHighlights drawInLayoutManager:self forGlyphRange:glyphsToShow atPoint:origin];
 }
 
+- (void)drawGlyphsForGlyphRange:(NSRange)glyphsToShow atPoint:(NSPoint)origin
+{
+    [super drawGlyphsForGlyphRange:glyphsToShow atPoint:origin];
+    [TSAdvancedFindHighlights drawTextInLayoutManager:self forGlyphRange:glyphsToShow atPoint:origin
+                                              drawing:^(NSRange glyphs) { [super drawGlyphsForGlyphRange:glyphs atPoint:origin]; }];
+}
+
 + (void)installInTextView:(NSTextView *)textView
 {
     NSLayoutManager *old = textView.layoutManager;

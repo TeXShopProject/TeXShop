@@ -106,8 +106,6 @@ static BOOL IsHighlightOnWhite(TestRGB c) { return c.r > 0.85 && c.g > 0.75 && c
 static BOOL IsBlue(TestRGB c) { return c.r < 0.1 && c.g < 0.1 && c.b > 0.9; }
 static BOOL IsGreen(TestRGB c) { return c.r < 0.1 && c.g > 0.9 && c.b < 0.5; }
 /// The highlight over blue: both show, the blue through the yellow.
-static BOOL IsHighlightOnBlue(TestRGB c) { return c.r > 0.25 && c.r < 0.75 && c.b > 0.3 && !IsBlue(c); }
-static BOOL IsHighlightOnGreen(TestRGB c) { return c.r > 0.25 && c.g > 0.9 && !IsGreen(c); }
 
 static void SetForeignBackground(TestDocument *document, NSRange range, NSColor *color)
 {
@@ -323,13 +321,16 @@ static void TestHighlights(void)
     NSRange first = NSMakeRange(3, 4), second = NSMakeRange(11, 4), third = NSMakeRange(24, 4), plain = NSMakeRange(19, 4);
     Check(IsWhite(BackgroundUnder(upper, first)), [NSString stringWithFormat:@"the text starts on white %@", Describe(BackgroundUnder(upper, first))]);
 
-    // (a) another feature's background under a match: both show while highlighted, the background stays after
+    // (a) another feature's background under a match: the match covers it while highlighted (opaque, as the system shows
+    // the match found), it shows beside the match, and it stays after
     SetForeignBackground(document, NSMakeRange(2, 6), NSColor.blueColor);
     controller.settings.findString = @"aaaa";
     Check([controller performAction:TSAdvancedFindActionHighlight inTextView:upper], @"Highlight All finds the matches");
     Check([TSAdvancedFindHighlights existingHighlightsForTextStorage:document.storage].ranges.count == 3, @"three highlights");
     TestRGB both = BackgroundUnder(upper, first);
-    Check(IsHighlightOnBlue(both), [NSString stringWithFormat:@"(a) the highlight and the background under it both show %@", Describe(both)]);
+    Check(IsHighlightOnWhite(both), [NSString stringWithFormat:@"(a) the highlight covers the background under it %@", Describe(both)]);
+    TestRGB beside = BackgroundUnder(upper, NSMakeRange(2, 1));
+    Check(beside.r < 0.1 && beside.g < 0.3 && beside.b > 0.9, [NSString stringWithFormat:@"(a) the background shows beside the match %@", Describe(BackgroundUnder(upper, NSMakeRange(2, 1)))]);
     Check(IsHighlightOnWhite(BackgroundUnder(upper, second)), [NSString stringWithFormat:@"a highlight on white %@", Describe(BackgroundUnder(upper, second))]);
     Check(IsWhite(BackgroundUnder(upper, plain)), @"no highlight where nothing matched");
 
@@ -342,7 +343,8 @@ static void TestHighlights(void)
 
     // (c) the background changed meanwhile: the new one is left
     SetForeignBackground(document, NSMakeRange(2, 6), NSColor.greenColor);
-    Check(IsHighlightOnGreen(BackgroundUnder(upper, first)), [NSString stringWithFormat:@"(c) the highlight over the new background %@", Describe(BackgroundUnder(upper, first))]);
+    Check(IsHighlightOnWhite(BackgroundUnder(upper, first)) && IsGreen(BackgroundUnder(upper, NSMakeRange(2, 1))),
+          [NSString stringWithFormat:@"(c) the highlight over the new background %@", Describe(BackgroundUnder(upper, first))]);
 
     // (e) both views of the split window
     Check(IsHighlightOnWhite(BackgroundUnder(lower, second)), @"(e) the other view of the split window shows the highlight");

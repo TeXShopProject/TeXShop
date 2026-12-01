@@ -296,7 +296,7 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
     NSMutableParagraphStyle *paragraph = [NSMutableParagraphStyle new];
     paragraph.lineBreakMode = NSLineBreakByTruncatingTail;
     NSDictionary *attributes = @{NSFontAttributeName: [NSFont systemFontOfSize:NSFont.systemFontSize], NSParagraphStyleAttributeName: paragraph};
-    return [results lineTextOfItem:item attributes:attributes matchColor:TSAdvancedFindHighlights.color groupColors:TSAdvancedFindResultsView.groupColors];
+    return [results lineTextOfItem:item attributes:attributes matchColor:TSAdvancedFindHighlights.listColor groupColors:TSAdvancedFindResultsView.groupColors];
 }
 
 /// Moving through the list with the arrow keys jumps to each match.
