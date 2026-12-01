@@ -286,7 +286,7 @@ static void TSInstallAdvancedFindFieldStyle(void)
 - (BOOL)applicationShouldOpenUntitledFile:(NSApplication *)sender
 {
     return TSNothingOpenShouldOpenUntitled(TSNothingOpenActionInDefaults(SUD), ^{
-        // Not a second Open dialog, nor one over a dialog that is already shown.
+        // Not a second Open dialog, nor one over a modal dialog (NSApp.modalWindow; sheets are not counted).
         if (NSApp.modalWindow == nil)
             [[NSDocumentController sharedDocumentController] openDocument:nil];
     });
