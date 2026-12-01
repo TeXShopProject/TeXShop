@@ -3985,32 +3985,16 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
     NSTextView *kept = part == scrollView ? textView2 : textView1;
     BOOL hadKeyboard = [[textView1 window] firstResponder] == textView1 || [[textView2 window] firstResponder] == textView2;
     NSRange selectedRange = [kept selectedRange];
-    // The first character at the top of the part that stays, and how far below the top it starts.
-    NSRect visible = [kept visibleRect];
-    NSUInteger topIndex = NSNotFound;
+    // The first character at the top of the part that stays, where it can be read, and how far below
+    // the top of its line that top is.
     CGFloat topOffset = 0;
-    NSLayoutManager *layout = [kept layoutManager];
-    NSTextContainer *container = [kept textContainer];
-    if (layout != nil && container != nil && [[kept string] length] > 0) {
-        NSPoint origin = [kept textContainerOrigin];
-        NSPoint top = NSMakePoint(NSMinX(visible) - origin.x, NSMinY(visible) - origin.y);
-        NSUInteger glyph = [layout glyphIndexForPoint:top inTextContainer:container];
-        topIndex = [layout characterIndexForGlyphAtIndex:glyph];
-        NSRect line = [layout lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL];
-        topOffset = NSMinY(visible) - (NSMinY(line) + origin.y);
-    }
+    NSUInteger topIndex = [TSPreviewSplitDivider topCharacterOfTextView: kept offset: &topOffset];
     [scrollView2 removeFromSuperview];
     windowIsSplit = NO;
     textView = textView1;
     [splitView adjustSubviews];
     [textView1 setSelectedRange: selectedRange];
-    if (topIndex != NSNotFound && [textView1 layoutManager] != nil) {
-        NSLayoutManager *layout1 = [textView1 layoutManager];
-        NSUInteger glyph = [layout1 glyphIndexForCharacterAtIndex:topIndex];
-        NSRect line = [layout1 lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL];
-        CGFloat y = NSMinY(line) + [textView1 textContainerOrigin].y + topOffset;
-        [textView1 scrollPoint: NSMakePoint(NSMinX([textView1 visibleRect]), y)];
-    }
+    [TSPreviewSplitDivider scrollTextView: textView1 toCharacter: topIndex offset: topOffset];
     if (hadKeyboard)
         [[textView1 window] makeFirstResponder: textView1];
     [self.sourceStatusBar selectionDidChange];

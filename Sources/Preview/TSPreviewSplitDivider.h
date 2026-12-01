@@ -37,6 +37,14 @@ NS_ASSUME_NONNULL_BEGIN
 // The smallest length a part of the split view can be dragged to: less in a small window.
 + (CGFloat)minimumLengthInSplitView:(NSSplitView *)splitView;
 
+// The first character at the top of the part of a text view that can be read (below the toolbar
+// where the text runs under it), and how far that top is below the top of its line; NSNotFound
+// when the text view shows nothing.
++ (NSUInteger)topCharacterOfTextView:(NSTextView *)textView offset:(CGFloat *)offset;
+// Scrolls a text view so that a character is at the top of the part that can be read again,
+// that far below the top of its line, as far as the text allows.
++ (void)scrollTextView:(NSTextView *)textView toCharacter:(NSUInteger)index offset:(CGFloat)offset;
+
 // Whether the resize described by a split view notification comes from the user
 // dragging a divider, and not from a window resize or from the program.
 + (BOOL)isDividerDrag:(NSNotification *)notification;
