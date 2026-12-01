@@ -210,6 +210,9 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
     if (!context || !(NSWidth(_source) > 0) || !(NSHeight(_source) > 0)) return;
     CGContextRef cg = context.CGContext;
     CGContextSaveGState(cg);
+    // The fill before turns antialiasing off; the pages are drawn smooth, as in their image.
+    CGContextSetShouldAntialias(cg, true);
+    CGContextSetInterpolationQuality(cg, kCGInterpolationHigh);
     if (context.isFlipped) {
         // Upright in a flipped view, as respectFlipped: draws the image.
         CGContextTranslateCTM(cg, 0, NSMinY(bounds) + NSMaxY(bounds));

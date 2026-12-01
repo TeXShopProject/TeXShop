@@ -38,6 +38,7 @@ MUTATIONS = {
 {
     [self drawContentWithPages:NO];'''),
     'no-strip-gap': ('Sources/Preview/TSLinkPreviewView.m', '        CGContextSetGrayFillColor(cg, 0.6, 1);\n', '        CGContextSetGrayFillColor(cg, 1, 1);\n'),
+    'aliased-pages': ('Sources/Preview/TSLinkPreviewView.m', '    CGContextSetShouldAntialias(cg, true);\n', ''),
     'reversed': (GLASS, '    for (NSView *view in overlay.superview.subviews) {', '    for (NSView *view in overlay.superview.subviews.reverseObjectEnumerator) {'),
 }
 EXPECTED = {
@@ -52,6 +53,7 @@ EXPECTED = {
     'reversed': 'a later popup covers an earlier one in the lens',
     'image-in-lens': 'the lens draws the pages of the popup, not its image again',
     'no-strip-gap': 'the lens shows the gap between the two pages of a popup',
+    'aliased-pages': 'the lens draws the pages of the popup smooth',
 }
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -88,6 +90,19 @@ static PDFPage *halfPage(NSSize size, BOOL black) {
     CGContextRef c = CGPDFContextCreate(consumer, &box, NULL);
     CGPDFContextBeginPage(c, NULL);
     if (black) { CGContextSetGrayFillColor(c, 0, 1); CGContextFillRect(c, CGRectMake(0, size.height / 2, size.width, size.height / 2)); }
+    CGPDFContextEndPage(c); CGPDFContextClose(c); CGContextRelease(c); CGDataConsumerRelease(consumer);
+    return [[[PDFDocument alloc] initWithData:data] pageAtIndex:0];
+}
+// A PDF page of `size` with a black triangle over its lower right half: a slanted edge.
+static PDFPage *slantedPage(NSSize size) {
+    NSMutableData *data = [NSMutableData data];
+    CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
+    CGRect box = CGRectMake(0, 0, size.width, size.height);
+    CGContextRef c = CGPDFContextCreate(consumer, &box, NULL);
+    CGPDFContextBeginPage(c, NULL);
+    CGContextSetGrayFillColor(c, 0, 1);
+    CGContextMoveToPoint(c, 0, 0); CGContextAddLineToPoint(c, size.width, 0); CGContextAddLineToPoint(c, size.width, size.height);
+    CGContextClosePath(c); CGContextFillPath(c);
     CGPDFContextEndPage(c); CGPDFContextClose(c); CGContextRelease(c); CGDataConsumerRelease(consumer);
     return [[[PDFDocument alloc] initWithData:data] pageAtIndex:0];
 }
@@ -257,6 +272,22 @@ int main(void) { @autoreleasepool {
     [documentView addSubview:later positioned:NSWindowAbove relativeTo:popup];
     check(at(centre, upper, 2) > .8, "a later popup covers an earlier one in the lens");
     [later removeFromSuperview];
+    // The pages are drawn smooth, as in the image on screen: a slanted edge has gray pixels.
+    {
+        TSLinkPreviewView *slanted = popupOf(@[slantedPage(size)], popup.frame);
+        [documentView addSubview:slanted positioned:NSWindowAbove relativeTo:popup];
+        place(centre);
+        NSRect lens = [documentView convertRect:NSMakeRect(centre.x - 60, centre.y - 40, 120, 80) fromView:view];
+        NSBitmapImageRep *rep = render(glass, lens, 2);
+        NSUInteger gray = 0, all = 0;
+        for (NSInteger y = 0; y < rep.pixelsHigh; y += 1) for (NSInteger x = 0; x < rep.pixelsWide; x += 1) {
+            CGFloat b = [[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.genericRGBColorSpace].brightnessComponent;
+            all++; if (b > .15 && b < .85) gray++;
+        }
+        check(gray > rep.pixelsHigh / 2, "the lens draws the pages of the popup smooth");
+        (void)all;
+        [slanted removeFromSuperview];
+    }
     // A popup of a page and the next one below it: the lens shows the gray gap between them, as
     // the popup does.
     {
