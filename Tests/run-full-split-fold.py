@@ -86,6 +86,9 @@ MUTATIONS = {
     'tab-click-does-nothing': ('TSFullSplitDivider.m', '    BOOL source = tab.source;\n    [self reveal:source];\n', '    BOOL source = tab.source;\n'),
     'tab-click-no-keyboard': ('TSFullSplitDivider.m', '    [self reveal:source];\n    if (self.focusSide)\n        self.focusSide(source);\n', '    [self reveal:source];\n'),
     'tab-drag-clicks': ('TSFullSplitDivider.m', '            [self.divider dragOutFromEdge:self.leading];\n', '            [self performClick:nil];\n'),
+    'tab-drag-never-folds-the-other-side': ('TSFullSplitDivider.m',
+        '        NSView *folded = [self sideFoldedAtPosition:x];\n',
+        '        NSView *folded = [self sideFoldedAtPosition:x];\n        if (folded != (leading ? splitView.subviews.firstObject : splitView.subviews.lastObject))\n            folded = nil;\n'),
     'tab-stays': ('TSFullSplitDivider.m', '        self.revealTabPlacement = nil;\n        [self.revealTab removeFromSuperview];\n', '        self.revealTabPlacement = nil;\n'),
     'tab-whole-rectangle': ('TSFullSplitDivider.m', '    return inside ? self : nil;\n', '    return self;\n'),
     'tab-not-named': ('TSFullSplitDivider.m', '    tab.accessibilityLabel = name;\n', ''),
@@ -780,6 +783,32 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(!PreviewFolded(tabbed) && fabs(Shared(tabbed) - SourceWidth(tabbed) - 400) < 8,
               [NSString stringWithFormat:@"a drag from the tab pulls the Preview out to the pointer (%.1f)", Shared(tabbed) - SourceWidth(tabbed)]);
         Check(Tab(tabbed) == nil, @"no tab once the Preview is out");
+        // Pulled out from the tab and on to the opposite edge in the same drag: the other side folds
+        // away there, as in a drag of the divider itself, and opens again when dragged back.
+        double before = Remembered();
+        [tabbed.fullSplitDivider fold:NO];
+        tab = Tab(tabbed);
+        NSPoint far = [Sides(tabbed) convertPoint:NSMakePoint(20, NSMidY(Sides(tabbed).bounds)) toView:nil];
+        Steps(w, from, far, 20);
+        [NSApp postEvent:MouseEvent(w, NSEventTypeLeftMouseUp, far) atStart:NO];
+        [tab mouseDown:MouseEvent(w, NSEventTypeLeftMouseDown, from)];
+        [w layoutIfNeeded];
+        Settle();
+        Check(SourceFolded(tabbed) && !PreviewFolded(tabbed) && w.firstResponder == tabbed.myPDFKitView,
+              @"a Preview pulled from its tab on to the opposite edge folds the source away there");
+        Check(Remembered() == before, @"nothing is remembered when the drag from the tab ends with the other side folded");
+        Check(Tab(tabbed) != nil && [[Tab(tabbed) valueForKey:@"leading"] boolValue], @"the folded source then has its tab at the left edge");
+        [tabbed.fullSplitDivider fold:NO];
+        tab = Tab(tabbed);
+        NSPoint back = [Sides(tabbed) convertPoint:NSMakePoint(400, NSMidY(Sides(tabbed).bounds)) toView:nil];
+        Steps(w, from, far, 20);
+        Steps(w, far, back, 20);
+        [NSApp postEvent:MouseEvent(w, NSEventTypeLeftMouseUp, back) atStart:NO];
+        [tab mouseDown:MouseEvent(w, NSEventTypeLeftMouseDown, from)];
+        [w layoutIfNeeded];
+        Settle();
+        Check(!SourceFolded(tabbed) && !PreviewFolded(tabbed) && fabs(SourceWidth(tabbed) - 400) < 8,
+              [NSString stringWithFormat:@"dragged on to the opposite edge and back, both sides are open (%.1f)", SourceWidth(tabbed)]);
     }
     // The source on the right: its tab is at the right edge.
     TSDocument *swapped = Open(1000, YES);
