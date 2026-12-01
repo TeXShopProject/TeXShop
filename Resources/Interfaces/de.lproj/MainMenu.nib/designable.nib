@@ -1342,6 +1342,12 @@
                                     <action selector="displayCommandCompletionQuickStart:" target="673" id="CcQ-St-Act"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Ausführliche Dokumentation zur Befehlsvervollständigung (Englisch)" id="CcF-Dc-Itm" identifier="TSShortcut.displayCommandCompletionDocumentation:.0">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="displayCommandCompletionDocumentation:" target="673" id="CcF-Dc-Act"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="Kommentarzeilen und versteckte Einstellungen (Englisch)" id="Pd3-3g-ohn" identifier="TSShortcut.displayCommentLines:.0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>

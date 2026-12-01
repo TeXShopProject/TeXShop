@@ -1342,6 +1342,12 @@
                                     <action selector="displayCommandCompletionQuickStart:" target="690" id="CcQ-St-Act"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Documentație completă pentru completarea comenzilor (în engleză)" id="CcF-Dc-Itm" identifier="TSShortcut.displayCommandCompletionDocumentation:.0">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="displayCommandCompletionDocumentation:" target="690" id="CcF-Dc-Act"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="Linii de comentarii și configurări ascunse (în engleză)" id="Ojz-or-SBx" identifier="TSShortcut.displayCommentLines:.0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
