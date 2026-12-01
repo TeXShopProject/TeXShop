@@ -135,6 +135,7 @@ program = r'''
 #import "TSPreviewLayout.h"
 #import "TSPreviewAppearance.h"
 #import "TSWindowTheme.h"
+#import "TSImagePageNavigation.h"
 #define MITSU_PDF 1
 static NSUserDefaults *defaults;
 #define SUD defaults
@@ -154,6 +155,7 @@ SIDES
 @end
 @interface TSDocument : NSObject <NSToolbarDelegate, NSToolbarItemValidation> { @public BOOL fileIsTex; }
 @property NSInteger documentType;
+@property id texRep;
 @property PageView *view;
 @end
 @implementation TSDocument
@@ -329,16 +331,21 @@ int main(int argc, char **argv) { @autoreleasepool {
   NSInteger previous = d.view.previous, next = d.view.next;
   for (NSToolbarItem *item in bar.items) Check([NSApp sendAction:item.action to:item.target from:item], @"Former item sends its command");
   Check(d.view.previous == previous + 1 && d.view.next == next + 1, @"Former items turn the preview page");
-  // Enabled exactly like the document arrow items: always for TeX sources, otherwise only for a PDF.
+  // Enabled exactly like the document arrow items: always for TeX sources, otherwise for a PDF and for a TIFF of
+  // several pages, shown as a PDF.
   NSArray *made = @[[d makePreviewPageItemWithItemIdentifier:current[0]], [d makePreviewPageItemWithItemIdentifier:current[1]]];
-  for (int tex = 0; tex < 2; tex++) for (NSNumber *type in @[@(isPDF), @(isJPG), @(isTIFF)]) {
-   d->fileIsTex = tex; d.documentType = type.integerValue;
+  NSView *blank = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+  NSPDFImageRep *pages = [NSPDFImageRep imageRepWithData:[blank dataWithPDFInsideRect:blank.bounds]];
+  NSBitmapImageRep *picture = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:2 pixelsHigh:2 bitsPerSample:8 samplesPerPixel:3 hasAlpha:NO isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+  Check(pages != nil, @"The probe has a PDF");
+  for (int tex = 0; tex < 2; tex++) for (NSNumber *type in @[@(isPDF), @(isJPG), @(isTIFF)]) for (id rep in @[picture, pages]) {
+   d->fileIsTex = tex; d.documentType = type.integerValue; d.texRep = rep;
    for (NSUInteger n = 0; n < 2; n++) {
-    BOOL expected = tex || type.integerValue == isPDF;
+    BOOL expected = tex || type.integerValue == isPDF || (type.integerValue == isTIFF && rep == pages);
     Check([d validateToolbarItem:bar.items[n]] == expected && [d validateToolbarItem:made[n]] == expected, @"Former and document arrow items are enabled alike");
    }
   }
-  d->fileIsTex = YES; d.documentType = isPDF;
+  d->fileIsTex = YES; d.documentType = isPDF; d.texRep = nil;
  }
  Check(checkedText == (EXPECTED_TEXT[language] ? 2 : 0), @"Exact text checked where listed");
 
@@ -427,7 +434,7 @@ with tempfile.TemporaryDirectory(prefix='TeXShop-toolbar-pages-') as tmp:
         shutil.copy(root/f'Resources/Interfaces/{language}.lproj/ToolbarItems.strings', res)
     source = tmp/'Test.m'; source.write_text(program)
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-w', *include_args(root), '-I'+str(root/'Tests'),
-                    '-framework', 'Cocoa', str(source), '-o', str(mac/'ToolbarPageTest')], check=True)
+                    '-framework', 'Cocoa', str(source), str(root/'Sources/Preview/TSImagePageNavigation.m'), '-o', str(mac/'ToolbarPageTest')], check=True)
     home = tmp/'Home'; (home/'Library/Preferences').mkdir(parents=True)
     try:
         for language in languages:

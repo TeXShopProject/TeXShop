@@ -28,6 +28,7 @@
 #import "TSPreviewAppearance.h"
 #import "TSDocument.h"
 #import "globals.h"
+#import "TSImagePageNavigation.h"
 #import <Carbon/Carbon.h>
 
 
@@ -42,6 +43,11 @@ NSPanel *pageNumberWindow = nil;
 // int imageCopyType = IMAGE_TYPE_JPEG_MEDIUM;  //koch; made this a global
 BOOL centerPage = YES; // temporary option to turn on/off the centering of the page
 NSData *draggedData;
+
+@interface MyPDFView () {
+    TSImageScrollTurn scrollTurn;
+}
+@end
 
 @implementation MyPDFView : NSView
 
@@ -805,7 +811,12 @@ failed. If you change the code below, be sure to test carefully!
 	[myStepper1 setIntegerValue:scale];
 	magSize = [self magnification];
 	[self setMagnification: magSize];
+	[self checkMagnificationItemFor: magSize];
+}
 
+// The size chosen in Preview > Magnification: Actual Size at 100%, otherwise none of the fitted sizes.
+- (void)checkMagnificationItemFor: (double)magSize
+{
 	// mitsu 1.29b
 	// uncheck menu item Preview=>Magnification
 	NSMenu *previewMenu = [[[NSApp mainMenu] itemWithTitle:
@@ -1511,6 +1522,132 @@ failed. If you change the code below, be sure to test carefully!
 	}
 }
 
+
+#pragma mark =====turning pages as in the Preview window=====
+
+// The pages of a PDF, as a TIFF of several pages is shown (TSImagePages); a picture of one page has none.
+- (BOOL)showsPages
+{
+	return ((documentType == isTeX) || (documentType == isPDF)) && [self.myRep isKindOfClass: [NSPDFImageRep class]];
+}
+
+// Single Page and Two Pages show one page or spread at a time.
+- (BOOL)showsOnePageAtATime
+{
+	return pageStyle == PDF_SINGLE_PAGE_STYLE || pageStyle == PDF_TWO_PAGE_STYLE;
+}
+
+// The page or spread after (+1) or before (-1), shown from its top going forward and from its bottom going back,
+// as in the Preview window. Nothing happens at the first or last one.
+- (void)turnPage: (NSInteger)direction
+{
+	NSInteger count = [self.myRep pageCount], current = [currentPage0 integerValue] - 1, target;
+	if (pageStyle == PDF_TWO_PAGE_STYLE)
+		target = TSImageSpreadTarget(current, count, firstPageStyle == PDF_FIRST_RIGHT, direction);
+	else {
+		current = [self.myRep currentPage];
+		target = (current + direction >= 0 && current + direction < count) ? current + direction : -1;
+	}
+	if (target < 0) return;
+	[self cleanupMarquee: YES];
+	if (pageStyle == PDF_TWO_PAGE_STYLE)
+		[self displayPage: target];
+	else {
+		[self.myRep setCurrentPage: target];
+		[currentPage0 setIntegerValue: target + 1];
+		[currentPage1 setIntegerValue: target + 1];
+		[currentPage0 display];
+	}
+	NSClipView *clip = [[self enclosingScrollView] contentView];
+	NSRect shown = clip.bounds;
+	shown.origin.y = TSImageEndY(clip.documentRect, shown.size.height, clip.isFlipped, direction > 0);
+	[self scrollClipViewTo: shown.origin];
+	[self setNeedsDisplay: YES];
+}
+
+// Whether the screen already shows the bottom (`downward`) or the top of the page, whatever its rotation.
+- (BOOL)showsEndGoingDown: (BOOL)downward
+{
+	NSClipView *clip = [[self enclosingScrollView] contentView];
+	return TSImageAtEnd(clip.bounds, clip.documentRect, clip.isFlipped, downward);
+}
+
+- (void)scrollClipViewTo: (NSPoint)origin
+{
+	NSClipView *clip = [[self enclosingScrollView] contentView];
+	origin = [clip constrainBoundsRect: (NSRect){origin, clip.bounds.size}].origin;
+	[clip scrollToPoint: origin];
+	[[self enclosingScrollView] reflectScrolledClipView: clip];
+}
+
+// Page Up and Page Down: a screen at a time; in Single Page and Two Pages, the page or spread before or after once
+// the top or bottom of the page is in view. A picture of one page goes to its top or bottom.
+- (void)pageUp: (id)sender
+{
+	if (![self showsPages]) { [self top: sender]; return; }
+	if ([self showsOnePageAtATime] && [self showsEndGoingDown: NO])
+		[self turnPage: -1];
+	else
+		[self scrollByScreens: 1];
+}
+
+- (void)pageDown: (id)sender
+{
+	if (![self showsPages]) { [self bottom: sender]; return; }
+	if ([self showsOnePageAtATime] && [self showsEndGoingDown: YES])
+		[self turnPage: 1];
+	else
+		[self scrollByScreens: -1];
+}
+
+// +1 scrolls up a screen, -1 down, keeping a little of the previous screen in view; measured on the screen, so
+// that neither the rotation nor the magnification of the view changes the step.
+- (void)scrollByScreens: (NSInteger)screens
+{
+	NSClipView *clip = [[self enclosingScrollView] contentView];
+	NSPoint origin = clip.bounds.origin;
+	CGFloat step = TSImageScreenStep(clip.bounds.size.height, VERTICAL_SCROLL_OVERLAP);
+	origin.y += ((screens < 0) == clip.isFlipped ? step : -step) * labs(screens);
+	[self scrollClipViewTo: origin];
+	if (![self showsOnePageAtATime])
+		[self updateCurrentPage];
+}
+
+// Scrolling up or down past the end of a page turns it in Single Page and Two Pages, unless "Do not turn pages by
+// scrolling" is on (NoScrollPageTurn), as in the Preview window. The end is measured before the scroll, which AppKit
+// may carry out later.
+- (void)scrollWheel: (NSEvent *)theEvent
+{
+	if ([self showsPages] && [self showsOnePageAtATime] && ![SUD boolForKey: NoScrollPageTurnKey]) {
+		CGFloat deltaY = theEvent.scrollingDeltaY;
+		NSInteger step = TSImageScrollTurnStep(&scrollTurn, theEvent.phase, theEvent.momentumPhase,
+			theEvent.hasPreciseScrollingDeltas, theEvent.scrollingDeltaX, deltaY,
+			[self showsEndGoingDown: deltaY < 0]);
+		if (step != 0) { [self turnPage: step]; return; }
+	}
+	[super scrollWheel: theEvent];
+}
+
+// A swipe (Swipe between pages in System Settings) turns a page in Single Page and Two Pages.
+- (void)swipeWithEvent: (NSEvent *)theEvent
+{
+	if (![self showsPages] || ![self showsOnePageAtATime]) {
+		[super swipeWithEvent: theEvent];
+		return;
+	}
+	// The fingers moving left (deltaX -1) bring the next page, as in Safari and Preview.
+	if (theEvent.deltaX < 0) [self turnPage: 1];
+	else if (theEvent.deltaX > 0) [self turnPage: -1];
+}
+
+// Pinching changes the magnification, as in the Preview window.
+- (void)magnifyWithEvent: (NSEvent *)theEvent
+{
+	double magSize = TSImagePinchMagnification(theMagSize, theEvent.magnification);
+	if (fabs(magSize - theMagSize) < 0.0001) return;
+	[self setMagnification: magSize];
+	[self checkMagnificationItemFor: magSize];
+}
 
 - (void) goToPage: sender
 {
