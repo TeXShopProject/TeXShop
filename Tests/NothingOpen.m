@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// When Nothing Is Open: the choice from MakeEmptyDocument, the values written, the menu, what TeXShop does, search.
+// When Nothing Else Is Open: the choice from MakeEmptyDocument, the values written, the menu, what TeXShop does, search.
 #import <Cocoa/Cocoa.h>
 #import "TSSettingsNothingOpen.h"
 #import "TSSettingsSearch.h"
