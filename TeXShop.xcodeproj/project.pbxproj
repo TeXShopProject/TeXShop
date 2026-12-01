@@ -224,6 +224,7 @@
 		4078818F0519249A006979EA /* TSDocumentController.m in Sources */ = {isa = PBXBuildFile; fileRef = 40EB71E60400BE1000000009 /* TSDocumentController.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		407881900519249A006979EA /* MyPDFView.m in Sources */ = {isa = PBXBuildFile; fileRef = 4068429B0405969B00000009 /* MyPDFView.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		7A9051C11D9E4EA1A5210063 /* TSImagePages.m in Sources */ = {isa = PBXBuildFile; fileRef = 7A9051C11D9E4EA1A5210061 /* TSImagePages.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		7A9051C11D9E4EA1A5210083 /* TSImagePageNavigation.m in Sources */ = {isa = PBXBuildFile; fileRef = 7A9051C11D9E4EA1A5210081 /* TSImagePageNavigation.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		407881920519249A006979EA /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1058C7A7FEA54F5311CA2CBB /* Cocoa.framework */; settings = {ATTRIBUTES = (Required, ); }; };
 		407881930519249A006979EA /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F506285400F4F04801000001 /* Carbon.framework */; };
 		407F694E11E65D4F00FD4359 /* TSDocument.m in Sources */ = {isa = PBXBuildFile; fileRef = 407F694D11E65D4F00FD4359 /* TSDocument.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
@@ -772,6 +773,8 @@
 		4068429B0405969B00000009 /* MyPDFView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MyPDFView.m; sourceTree = "<group>"; };
 		7A9051C11D9E4EA1A5210061 /* TSImagePages.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSImagePages.m; sourceTree = "<group>"; };
 		7A9051C11D9E4EA1A5210062 /* TSImagePages.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSImagePages.h; sourceTree = "<group>"; };
+		7A9051C11D9E4EA1A5210081 /* TSImagePageNavigation.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSImagePageNavigation.m; sourceTree = "<group>"; };
+		7A9051C11D9E4EA1A5210082 /* TSImagePageNavigation.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSImagePageNavigation.h; sourceTree = "<group>"; };
 		4068429E0405A20000000009 /* UseMitsu.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UseMitsu.h; sourceTree = "<group>"; };
 		406AB0AF136A5E03009F4D8F /* OgreKit.framework */ = {isa = PBXFileReference; name = OgreKit.framework; lastKnownFileType = wrapper.framework; path = Frameworks/OgreKit.framework; sourceTree = "<group>"; };
 		406B626C199934CF00C46D2A /* NSText-Extras.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSText-Extras.h"; sourceTree = "<group>"; };
@@ -1495,6 +1498,8 @@
 				4068429B0405969B00000009 /* MyPDFView.m */,
 				7A9051C11D9E4EA1A5210062 /* TSImagePages.h */,
 				7A9051C11D9E4EA1A5210061 /* TSImagePages.m */,
+				7A9051C11D9E4EA1A5210082 /* TSImagePageNavigation.h */,
+				7A9051C11D9E4EA1A5210081 /* TSImagePageNavigation.m */,
 				403B4238178CB65400E38A72 /* OverView.h */,
 				403B4239178CB65400E38A72 /* OverView.m */,
 				409F89CF1960A6A200D6F7AD /* ScrapPDFKitView.h */,
@@ -2431,6 +2436,7 @@
 				4078818F0519249A006979EA /* TSDocumentController.m in Sources */,
 				407881900519249A006979EA /* MyPDFView.m in Sources */,
 				7A9051C11D9E4EA1A5210063 /* TSImagePages.m in Sources */,
+				7A9051C11D9E4EA1A5210083 /* TSImagePageNavigation.m in Sources */,
 				AE9800010000000000000001 /* TSExperimentJob.m in Sources */,
 				AE9800020000000000000001 /* TSExperimentConsoleController.m in Sources */,
 				AE9800030000000000000001 /* TSConsoleOutput.m in Sources */,

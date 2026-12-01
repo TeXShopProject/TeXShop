@@ -62,6 +62,7 @@
 #import "TSPreviewAppearance.h"  // added by Terada
 #import "TSSplitToggleCue.h"
 #import "TSOlderPanelLayout.h"
+#import "TSImagePageNavigation.h"
 #import <objc/runtime.h>
 
 
@@ -2574,15 +2575,14 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 			([itemID isEqual: kPreviousPageTID]) ||
 			([itemID isEqual: kPreviousPageButtonKKTID]) ||
 			([itemID isEqual: kPreviousPageKKTID])) {
-						// TODO: Check whether we are on the first page
-						enable = (self.documentType == isPDF);
+						// A TIFF of several pages turns its pages as a PDF does.
+						enable = TSImagePagesTurnable(self.documentType, self.texRep);
 	}
 	else if	(([itemID isEqual: kNextPageButtonTID]) ||
 			([itemID isEqual: kNextPageTID]) ||
 			([itemID isEqual: kNextPageButtonKKTID]) ||
 			([itemID isEqual: kNextPageKKTID])) {
-						// TODO: Check whether we are on the last page
-						enable = (self.documentType == isPDF);
+						enable = TSImagePagesTurnable(self.documentType, self.texRep);
 	}
  
 

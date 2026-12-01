@@ -105,6 +105,8 @@ IBOutlet		id                  myStepper1;
 - (void) lastPage: sender;
 - (void) down: sender;
 - (void) bottom: sender;
+- (void)pageUp: (id)sender;
+- (void)pageDown: (id)sender;
 - (void) left: sender;
 - (void) right: sender;
 - (void) goToPage: sender;
