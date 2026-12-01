@@ -237,7 +237,6 @@
             [TSSettingsLayoutRow controls:@[@"settings.33"] kind:TSSettingsRowControls indentation:1], // docWindowPosButton
         ]],
         @"settings.9of-71-LXe": [TSSettingsLayoutGroup rows:@[
-            [TSSettingsLayoutRow controls:@[@"settings.238"] kind:TSSettingsRowControls indentation:0], // openEmptyButton
             [TSSettingsLayoutRow controls:@[@"settings.272"] kind:TSSettingsRowControls indentation:0], // externalEditorButton
         ]],
         @"settings.3LN-k2-0k6": [TSSettingsLayoutGroup rows:@[

@@ -59,7 +59,6 @@
 	IBOutlet NSButtonCell	*_lineNumberButton;			/*" connected to Line Number "*/
     IBOutlet NSButtonCell	*_tagMenuButton;			/*" connected to Line Number "*/
 	IBOutlet NSButtonCell	*_midEastButton; /*" connected to Arabic, Persian, Hebrew "*/
-	IBOutlet NSButton		*_openEmptyButton;		/*" open empty document on start "*/
 	IBOutlet NSButton		*_externalEditorButton;		/*" use external editor "*/
 	IBOutlet NSPopUpButton	*_defaultEncodeMatrix;		/*" text encoding "*/
     IBOutlet NSPopUpButton  *_openAsTabsMatrix;     /*" windows opening behavior "*/
@@ -245,6 +244,7 @@
 @property (strong) NSButton *sparklePrereleaseButton;
 @property (strong) NSButton *completionMarkKeysButton;
 @property (strong) NSPopUpButton *engineProfilePopup;
+@property (strong) NSPopUpButton *nothingOpenPopup;
 @property (strong) NSPopUpButton *quitWindowsPopup;
 @property (strong) id engineProfileWatcher;
 // The profile that the sheet asks about, shown in the menu until the sheet ends; 0 when none.
@@ -297,7 +297,6 @@
 - (IBAction)tagMenuButtonPressed:sender;
 - (IBAction)showInvisibleCharacterButtonPressed:sender; // added by Terada
 - (IBAction)midEastButtonPressed:sender;
-- (IBAction)emptyButtonPressed:sender;
 - (IBAction)externalEditorButtonPressed:sender;
 - (IBAction)encodingChanged:sender;
 - (IBAction)openAsTabsChanged:sender;
@@ -390,6 +389,7 @@
 - (IBAction)sparkleAutomaticCheck:sender;
 - (IBAction)sparkleInterval:sender;
 - (IBAction)sparklePrereleaseUpdates:(NSButton *)sender;
+- (IBAction)nothingOpenChosen:(NSPopUpButton *)sender;
 - (IBAction)quitWindowsChosen:(NSPopUpButton *)sender;
 - (void)refreshQuitWindows;
 - (IBAction)completionMarkKeysPressed:(NSButton *)sender;

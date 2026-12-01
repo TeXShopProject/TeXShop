@@ -62,6 +62,7 @@
 #import "OgreKit/OgreTextFinder.h"
 #import "TSSettingsChangeNote.h"
 #import "TSSettingsQuitWindows.h"
+#import "TSSettingsNothingOpen.h"
 #import "TextFinder.h"
 #import "TSApplication.h"
 #import "TSPreferenceLaunch.h"
@@ -280,9 +281,15 @@ static void TSInstallAdvancedFindFieldStyle(void)
 }
 
 
+// When Nothing Is Open (Settings > General): asked at launch without documents and when the Dock icon is clicked
+// while no window is open.
 - (BOOL)applicationShouldOpenUntitledFile:(NSApplication *)sender
 {
-	return [SUD boolForKey:MakeEmptyDocumentKey];
+    return TSNothingOpenShouldOpenUntitled(TSNothingOpenActionInDefaults(SUD), ^{
+        // Not a second Open dialog, nor one over a dialog that is already shown.
+        if (NSApp.modalWindow == nil)
+            [[NSDocumentController sharedDocumentController] openDocument:nil];
+    });
 }
 
 

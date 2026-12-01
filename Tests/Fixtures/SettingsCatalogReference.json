@@ -13,11 +13,10 @@
      "title": "起動と終了",
      "rows": [
       {
-       "kind": "switch",
-       "title": "起動時に新しいファイルを作成する",
-       "on": true,
+       "kind": "popup",
+       "title": "何も開かれていなければ",
        "src": [
-        "238"
+        "new:nothing-open"
        ]
       },
       {

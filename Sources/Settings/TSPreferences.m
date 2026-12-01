@@ -27,6 +27,7 @@
 #import "TSFontSupport.h"
 #import "TSPreferences+Panes.h"
 #import "TSSettingsQuitWindows.h"
+#import "TSSettingsNothingOpen.h"
 
 
 #import "UseMitsu.h"
@@ -1401,11 +1402,10 @@ This method will be called when the matrix changes. Target 0 means 'all windows 
 
 
 
-/*" Make Empty Document on Startup "*/
-- (IBAction)emptyButtonPressed:sender
+/*" When Nothing Is Open "*/
+- (IBAction)nothingOpenChosen:(NSPopUpButton *)sender
 {
-
-	[SUD setBool:[(NSCell *)sender state] forKey:MakeEmptyDocumentKey];
+    TSNothingOpenWrite(SUD, (TSNothingOpenAction)sender.selectedTag);
 }
 
 /*" Configure for External Editor "*/
