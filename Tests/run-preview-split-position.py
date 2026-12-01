@@ -627,6 +627,34 @@ int main(int argc, char **argv) { @autoreleasepool {
         check(!p.window.windowIsSplit, [name stringByAppendingString:@": an unsplit window stays as it is"]);
         [p.window close];
     }
+    if (@available(macOS 26.0, *)) {
+        // In a window whose content runs under the toolbar, the drag leaves the first part dragged away with
+        // only the band under the toolbar, the divider just below it: folded from there, the bottom part
+        // keeps its pages where they are on the screen, and nothing runs under the toolbar before the fold.
+        Preview p = makePreview(doc, 1, 3);
+        runUnderToolbar(p.window); settle(p.window);
+        scrollTo(p.first, 1, 500); settle(p.window);
+        split(p, 0);
+        NSSplitView *sv = p.window.pdfKitSplitView;
+        CGFloat band = TSDocumentWindowHiddenTop(sv);
+        CGFloat whole = NSHeight(sv.bounds) - sv.dividerThickness;
+        [sv setPosition:round(band + (whole - band) * 0.4) ofDividerAtIndex:0]; settle(p.window);
+        scrollTo(p.second, 4, 400); settle(p.window);
+        CGFloat len1 = NSHeight(p.first.frame) - band, len2 = NSHeight(p.second.frame);
+        p.window.activeView = p.second;
+        p.window.previewSplitDivider.dragStarted();
+        [sv setPosition:band ofDividerAtIndex:0]; settle(p.window);
+        check(fabs(NSHeight(p.first.frame) - band) < 0.5 && fabs(NSMinY(p.second.frame) - (band + sv.dividerThickness)) < 0.5,
+              [NSString stringWithFormat:@"full-size window: the part dragged away keeps the band until it folds (%.1f, %.1f)", NSHeight(p.first.frame), band]);
+        TSPreviewPanePlace keptPlace = TSPreviewPaneCapture(p.second);
+        NSPoint edge = TSPreviewPaneWindowEdge(p.second);
+        [p.window splitPartFolded:p.first lengthsBefore:@[@(len1), @(len2)]]; settle(p.window);
+        PDFPage *page = [doc pageAtIndex:keptPlace.pageIndex];
+        NSPoint at = [p.first convertPoint:[p.first convertPoint:keptPlace.pagePoint fromPage:page] toView:nil];
+        check(!p.window.windowIsSplit && fabs(at.y - edge.y) < 0.5,
+              [NSString stringWithFormat:@"full-size window: folded from just below the band, the pages of the bottom part stay where they are (%.2f off)", at.y - edge.y]);
+        [p.window close];
+    }
     printf("PASS: %lu checks\n", (unsigned long)checks);
     return 0;
 }}
