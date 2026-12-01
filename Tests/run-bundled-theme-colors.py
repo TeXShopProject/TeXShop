@@ -128,7 +128,9 @@ def readability_problems(themes):
     problems = []
     for name, theme in themes.items():
         background, text = theme['EditorBackground'], theme['EditorText']
-        for painted in ('EditorHighlightContent', 'EntryColor', 'EditorReverseSync'):
+        # The theme's own selection is painted behind the text too, which keeps its colors there (TSThemeSetSelectionColor).
+        own_selection = theme.get('EditorSelectionUsesSystemColor') is False
+        for painted in ('EditorHighlightContent', 'EntryColor', 'EditorReverseSync') + (('EditorSelection',) if own_selection else ()):
             if painted not in theme:
                 continue
             if contrast(text, theme[painted]) < min(4.5, 0.8 * contrast(text, background)):

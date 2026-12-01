@@ -3,6 +3,7 @@
 // the colors of the groups, live update, a large document, the list in the panel, and its layout and images in every language.
 // Built by Tests/run-advanced-find-results.py; no window is ever shown and the defaults stay in memory.
 #import <Cocoa/Cocoa.h>
+#import <PDFKit/PDFKit.h>
 #import <objc/runtime.h>
 #import "TestAppKitIsolation.h"
 #import "AdvancedFindTaskWait.h"
@@ -328,6 +329,184 @@ static void TestOverlappingHighlights(void)
     Check(SameColor(ColorDrawingLineOnly(view, NSMakeRange(12, 1)), plain) && SameColor(ColorDrawingLineOnly(view, NSMakeRange(4, 1)), lit),
           @"overlapping: its lines are plain again, the short one is still highlighted");
     [window close];
+}
+
+#pragma mark The text of the matches
+
+/// The pixels of the glyphs of `range` (in the middle of the line): how many are near `color`, of all that are not
+/// the background colors `backgrounds`.
+static NSUInteger PixelsNear(NSTextView *view, NSRange range, NSColor *color, NSUInteger *_Nullable glyphPixels, NSArray<NSColor *> *backgrounds)
+{
+    __block NSUInteger near = 0, all = 0;
+    [view.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        [view.layoutManager ensureLayoutForTextContainer:view.textContainer];
+        NSRect rect = [view.layoutManager boundingRectForGlyphRange:[view.layoutManager glyphRangeForCharacterRange:range actualCharacterRange:NULL]
+                                                    inTextContainer:view.textContainer];
+        rect = NSInsetRect(NSOffsetRect(rect, view.textContainerOrigin.x, view.textContainerOrigin.y), 1, 2);
+        [view setNeedsDisplay:YES];
+        NSBitmapImageRep *rep = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
+        [view cacheDisplayInRect:view.bounds toBitmapImageRep:rep];
+        CGFloat scale = rep.pixelsWide / NSWidth(view.bounds);
+        NSColor *target = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        for (NSInteger y = (NSInteger)(NSMinY(rect) * scale); y < (NSInteger)(NSMaxY(rect) * scale); y++)
+            for (NSInteger x = (NSInteger)(NSMinX(rect) * scale); x < (NSInteger)(NSMaxX(rect) * scale); x++) {
+                NSColor *c = [[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                BOOL background = NO;
+                for (NSColor *b in backgrounds)
+                    background = background || SameColor(c, [b colorUsingColorSpace:NSColorSpace.sRGBColorSpace]);
+                if (background)
+                    continue;
+                all++;
+                if (fabs(c.redComponent - target.redComponent) < 0.2 && fabs(c.greenComponent - target.greenComponent) < 0.2
+                    && fabs(c.blueComponent - target.blueComponent) < 0.2)
+                    near++;
+            }
+    }];
+    if (glyphPixels)
+        *glyphPixels = all;
+    return near;
+}
+
+/// A match of Highlight All is opaque, its text in matchTextColor whatever the theme, light or dark, as the system shows
+/// the match found; a group keeps the text's own color; the selection shows over a match.
+static void TestMatchText(void)
+{
+    NSUInteger beeps = 0;
+    TSAdvancedFindController *controller = MakeController(&beeps);
+    controller.settings.options = TSRegexFindDefaultOptions | TSRegexFindRegularExpression;
+    Check([TSAdvancedFindHighlights.color colorUsingColorSpace:NSColorSpace.sRGBColorSpace].alphaComponent == 1, @"the match color is opaque");
+    Check([TSAdvancedFindHighlights.listColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace].alphaComponent < 1, @"the list keeps its see-through color");
+    NSColor *red = [NSColor colorWithSRGBRed:1 green:0 blue:0 alpha:1];
+    for (NSColor *background in @[NSColor.whiteColor, [NSColor colorWithSRGBRed:0.1 green:0.1 blue:0.12 alpha:1]]) {
+        NSString *name = background == NSColor.whiteColor ? @"light" : @"dark";
+        NSString *text = @"WWW MMM WWW plain";
+        TestDocument *document = [[TestDocument alloc] initWithText:text];
+        [document.storage addAttribute:NSForegroundColorAttributeName value:red range:NSMakeRange(0, text.length)];
+        NSTextView *view = document.upper;
+        for (NSTextView *part in @[document.upper, document.lower])
+            part.backgroundColor = background;
+        NSColor *yellow = Over(view, background, @[TSAdvancedFindHighlights.color]);
+        controller.settings.findString = @"WWW";
+        Check(TSTestPerform(controller, TSAdvancedFindActionHighlight, view), @"Highlight All");
+        NSUInteger glyphs = 0;
+        NSUInteger black = PixelsNear(view, Of(@"WWW", text, 0), TSAdvancedFindHighlights.matchTextColor, &glyphs, @[yellow]);
+        NSUInteger redInMatch = PixelsNear(view, Of(@"WWW", text, 0), red, NULL, @[yellow]);
+        Check(glyphs > 20 && black * 2 > glyphs && redInMatch == 0,
+              [NSString stringWithFormat:@"%@: the text of a match is drawn in the match text color, not its own (%lu of %lu glyph pixels, %lu red)",
+               name, (unsigned long)black, (unsigned long)glyphs, (unsigned long)redInMatch]);
+        Check(SameColor(ColorAt(view, Of(@"WWW", text, 1)), yellow) && SameColor(ColorAt(document.lower, Of(@"WWW", text, 0)), yellow),
+              [NSString stringWithFormat:@"%@: the match is painted opaque in both parts (%@, expected %@)", name, ColorAt(view, Of(@"WWW", text, 1)), yellow]);
+        Check(PixelsNear(view, Of(@"MMM", text, 0), red, NULL, @[background]) > 20 && PixelsNear(view, Of(@"plain", text, 0), red, NULL, @[background]) > 20,
+              [NSString stringWithFormat:@"%@: the text outside the matches keeps its color", name]);
+        // A drawing of part of the text, from inside a match, still draws its text in the match text color
+        __block NSUInteger partBlack = 0;
+        [view.effectiveAppearance performAsCurrentDrawingAppearance:^{
+            NSLayoutManager *layout = view.layoutManager;
+            NSRange glyphRange = [layout glyphRangeForCharacterRange:NSMakeRange(1, 1) actualCharacterRange:NULL];
+            NSRect rect = [layout boundingRectForGlyphRange:glyphRange inTextContainer:view.textContainer];
+            NSImage *image = [NSImage imageWithSize:view.bounds.size flipped:YES drawingHandler:^BOOL(NSRect bounds) {
+                [background setFill];
+                NSRectFill(bounds);
+                [layout drawBackgroundForGlyphRange:glyphRange atPoint:view.textContainerOrigin];
+                [layout drawGlyphsForGlyphRange:glyphRange atPoint:view.textContainerOrigin];
+                return YES;
+            }];
+            NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:(CGImageRef _Nonnull)[image CGImageForProposedRect:NULL context:nil hints:nil]];
+            CGFloat scale = rep.pixelsWide / NSWidth(view.bounds);
+            rect = NSInsetRect(NSOffsetRect(rect, view.textContainerOrigin.x, view.textContainerOrigin.y), 0, 2);
+            for (NSInteger y = (NSInteger)(NSMinY(rect) * scale); y < (NSInteger)(NSMaxY(rect) * scale); y++)
+                for (NSInteger x = (NSInteger)(NSMinX(rect) * scale); x < (NSInteger)(NSMaxX(rect) * scale); x++) {
+                    NSColor *c = [[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                    if (c.redComponent < 0.2 && c.greenComponent < 0.2 && c.blueComponent < 0.2)
+                        partBlack++;
+                }
+        }];
+        Check(partBlack > 10, [NSString stringWithFormat:@"%@: one glyph of a match drawn alone is in the match text color (%lu)", name, (unsigned long)partBlack]);
+
+        // In a PDF (and so in print) the text of a match is in the match text color, once, on the yellow
+        NSData *pdf = [view dataWithPDFInsideRect:view.bounds];
+        NSString *pdfText = [[PDFDocument alloc] initWithData:pdf].string ?: @"";
+        NSUInteger copies = [pdfText componentsSeparatedByString:@"WWW"].count - 1;
+        Check(copies == 2, [NSString stringWithFormat:@"%@: the PDF has the text of each match once (%@)", name, pdfText]);
+        __block NSUInteger pdfBlack = 0, pdfYellow = 0, pdfRed = 0, pdfAll = 0;
+        NSPDFImageRep *pdfRep = [NSPDFImageRep imageRepWithData:pdf];
+        NSBitmapImageRep *page = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:(NSInteger)NSWidth(view.bounds) * 2 pixelsHigh:(NSInteger)NSHeight(view.bounds) * 2
+                                                                    bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+        page.size = view.bounds.size;
+        [NSGraphicsContext saveGraphicsState];
+        NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:page];
+        [NSColor.whiteColor setFill];
+        NSRectFill(view.bounds);
+        [pdfRep drawInRect:view.bounds];
+        [NSGraphicsContext restoreGraphicsState];
+        NSRect first = [view.layoutManager boundingRectForGlyphRange:[view.layoutManager glyphRangeForCharacterRange:Of(@"WWW", text, 0) actualCharacterRange:NULL]
+                                                     inTextContainer:view.textContainer];
+        first = NSInsetRect(NSOffsetRect(first, view.textContainerOrigin.x, view.textContainerOrigin.y), 1, 2);
+        for (NSInteger y = (NSInteger)(NSMinY(first) * 2); y < (NSInteger)(NSMaxY(first) * 2); y++)
+            for (NSInteger x = (NSInteger)(NSMinX(first) * 2); x < (NSInteger)(NSMaxX(first) * 2); x++) {
+                NSColor *c = [[page colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                pdfAll++;
+                if (c.redComponent < 0.2 && c.greenComponent < 0.2 && c.blueComponent < 0.2) pdfBlack++;
+                else if (c.redComponent > 0.8 && c.greenComponent > 0.8 && c.blueComponent < 0.6) pdfYellow++;
+                else if (c.redComponent > 0.7 && c.greenComponent < 0.4) pdfRed++;
+            }
+        Check(pdfBlack > 20 && pdfYellow > pdfAll / 3 && pdfRed == 0,
+              [NSString stringWithFormat:@"%@: in a PDF a match is black letters on yellow (%lu black, %lu yellow, %lu red of %lu)", name,
+               (unsigned long)pdfBlack, (unsigned long)pdfYellow, (unsigned long)pdfRed, (unsigned long)pdfAll]);
+
+        // The selection shows over a match, with the text in its own color
+        view.selectedRange = Of(@"WWW", text, 1);
+        Check(!SameColor(ColorAt(view, Of(@"WWW", text, 1)), yellow) && PixelsNear(view, Of(@"WWW", text, 1), red, NULL, @[]) > 20,
+              [NSString stringWithFormat:@"%@: the selection shows over a selected match, its text in its own color", name]);
+        Check(SameColor(ColorAt(document.lower, Of(@"WWW", text, 1)), yellow),
+              [NSString stringWithFormat:@"%@: the selection of one part does not uncover the match in the other", name]);
+        // A PDF or print shows no selection: a selected match is highlighted there
+        NSPDFImageRep *selectedPDF = [NSPDFImageRep imageRepWithData:[view dataWithPDFInsideRect:view.bounds]];
+        NSBitmapImageRep *selectedPage = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:(NSInteger)NSWidth(view.bounds) pixelsHigh:(NSInteger)NSHeight(view.bounds)
+                                                                            bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+        [NSGraphicsContext saveGraphicsState];
+        NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:selectedPage];
+        [selectedPDF drawInRect:view.bounds];
+        [NSGraphicsContext restoreGraphicsState];
+        NSRect second = [view.layoutManager boundingRectForGlyphRange:[view.layoutManager glyphRangeForCharacterRange:Of(@"WWW", text, 1) actualCharacterRange:NULL]
+                                                      inTextContainer:view.textContainer];
+        second = NSOffsetRect(second, view.textContainerOrigin.x, view.textContainerOrigin.y);
+        NSColor *underSelected = [[selectedPage colorAtX:(NSInteger)NSMidX(second) y:(NSInteger)NSMaxY(second) - 1] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        Check(underSelected.redComponent > 0.9 && underSelected.greenComponent > 0.9 && underSelected.blueComponent < 0.6, [NSString stringWithFormat:@"%@: in a PDF a selected match is highlighted (%@)", name, underSelected]);
+        view.selectedRange = NSMakeRange(1, 0);
+
+        // A group keeps the text's own color over its see-through color
+        controller.settings.findString = @"(MMM)";
+        Check(TSTestPerform(controller, TSAdvancedFindActionHighlight, view), @"Highlight All with a group");
+        Check(PixelsNear(view, Of(@"MMM", text, 0), red, NULL, @[]) > 20 && PixelsNear(view, Of(@"WWW", text, 0), red, NULL, @[background]) > 20,
+              [NSString stringWithFormat:@"%@: a group keeps the color of its text, and the old matches are gone", name]);
+        [document.window close];
+    }
+}
+
+extern NSColor *InvisibleColor;
+
+/// The marker of an invisible or control character inside a match is in the match text color too.
+static void TestMatchMarkers(void)
+{
+    NSColor *red = [NSColor colorWithSRGBRed:1 green:0 blue:0 alpha:1];
+    NSColor *saved = InvisibleColor;
+    InvisibleColor = red;
+    NSString *text = [NSString stringWithFormat:@"ab%Ccd%Cef", (unichar)1, (unichar)1];
+    TestDocument *document = [[TestDocument alloc] initWithText:text];
+    NSTextView *view = document.upper;
+    view.selectedRange = NSMakeRange(text.length, 0);
+    NSUInteger before = PixelsNear(view, NSMakeRange(2, 1), red, NULL, @[view.backgroundColor]);
+    [TSAdvancedFindHighlights highlightsForTextStorage:document.storage].ranges = @[[NSValue valueWithRange:NSMakeRange(1, 3)]];
+    NSColor *yellow = Over(view, view.backgroundColor, @[TSAdvancedFindHighlights.color]);
+    NSUInteger inMatch = PixelsNear(view, NSMakeRange(2, 1), red, NULL, @[yellow]);
+    NSUInteger black = PixelsNear(view, NSMakeRange(2, 1), TSAdvancedFindHighlights.matchTextColor, NULL, @[yellow]);
+    NSUInteger outside = PixelsNear(view, NSMakeRange(5, 1), red, NULL, @[view.backgroundColor]);
+    Check(before > 10 && inMatch == 0 && black > 10 && outside > 10,
+          [NSString stringWithFormat:@"the marker of a control character in a match is in the match text color (red before %lu, in the match %lu red and %lu black, outside %lu red)",
+           (unsigned long)before, (unsigned long)inMatch, (unsigned long)black, (unsigned long)outside]);
+    InvisibleColor = saved;
+    [document.window close];
 }
 
 /// Drawing a part of the text visits only the matches that may show there: with 100 times as many matches, the first
@@ -847,6 +1026,14 @@ static void TestPanelList(void)
     id staleLine = [list.tableView.dataSource tableView:list.tableView objectValueForTableColumn:list.tableView.tableColumns[0] row:1];
     Check([staleLine isKindOfClass:[NSAttributedString class]] && [[staleLine attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:NSColor.tertiaryLabelColor],
           @"the stale row's line number is gray too");
+    id freshText = [list.tableView.dataSource tableView:list.tableView objectValueForTableColumn:list.tableView.tableColumns.lastObject row:0];
+    __block NSColor *listMatch = nil;
+    if ([freshText isKindOfClass:[NSAttributedString class]])
+        [freshText enumerateAttribute:NSBackgroundColorAttributeName inRange:NSMakeRange(0, [freshText length]) options:0 usingBlock:^(id value, NSRange range, BOOL *stop) {
+            if (value) { listMatch = value; *stop = YES; }
+        }];
+    Check(listMatch && [listMatch isEqual:TSAdvancedFindHighlights.listColor] && listMatch.alphaComponent < 1,
+          [NSString stringWithFormat:@"a row shows its match in the see-through list color, under the text in its own color (%@)", listMatch]);
     // Live Update is a setting
     Check(list.liveUpdateBox.state == NSControlStateValueOff && !list.results.updatesLive, @"Live Update is off by default");
     [list.liveUpdateBox performClick:nil];
@@ -1134,6 +1321,8 @@ int main(int argc, const char *argv[])
             TestTypingInDocument();
             TestFindAllAction();
             TestHighlightGroups();
+            TestMatchText();
+            TestMatchMarkers();
             TestHighlightRedisplay();
             TestOverlappingHighlights();
             TestPanelList();

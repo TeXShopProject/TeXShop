@@ -164,7 +164,10 @@
         NSSize size = TSPlaceholderTokenSize(title, font);
         CGFloat height = MIN(size.height, NSHeight(line));
         NSRect pill = NSMakeRect(origin.x + NSMinX(line) + location.x, origin.y + NSMidY(line) - height / 2, size.width, height);
-        TSDrawPlaceholderToken(title, font, pill);
+        if ([TSAdvancedFindHighlights showsMatchTextAtCharacterIndex:token.location inLayoutManager:self])
+            TSDrawPlaceholderTokenWithLabelColor(title, font, pill, TSAdvancedFindHighlights.matchTextColor);
+        else
+            TSDrawPlaceholderToken(title, font, pill);
     }
 }
 

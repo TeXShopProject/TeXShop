@@ -38,6 +38,11 @@ NSSize TSPlaceholderTokenSize(NSString *title, NSFont *font)
 
 void TSDrawPlaceholderToken(NSString *title, NSFont *font, NSRect rect)
 {
+    TSDrawPlaceholderTokenWithLabelColor(title, font, rect, NSColor.labelColor);
+}
+
+void TSDrawPlaceholderTokenWithLabelColor(NSString *title, NSFont *font, NSRect rect, NSColor *labelColor)
+{
     NSFont *labelFont = TSPlaceholderTokenLabelFont(font);
     NSSize text = [title sizeWithAttributes:@{NSFontAttributeName: labelFont}];
     NSRect pill = NSInsetRect(rect, 1.5, 0.5);
@@ -49,7 +54,7 @@ void TSDrawPlaceholderToken(NSString *title, NSFont *font, NSRect rect)
     path.lineWidth = 1;
     [path stroke];
     [title drawAtPoint:NSMakePoint(NSMinX(rect) + 7, NSMinY(rect) + floor((NSHeight(rect) - text.height) / 2))
-        withAttributes:@{NSFontAttributeName: labelFont, NSForegroundColorAttributeName: NSColor.labelColor}];
+        withAttributes:@{NSFontAttributeName: labelFont, NSForegroundColorAttributeName: labelColor}];
 }
 
 NSImage *TSPlaceholderTokenImage(NSString *title, NSFont *font)

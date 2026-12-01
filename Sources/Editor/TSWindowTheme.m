@@ -36,7 +36,7 @@ NSDictionary *TSWindowThemeUsableColors(NSString *title, NSString *reserve)
 BOOL TSWindowThemeRestoreBundled(NSString *title)
 {
     if (title.length == 0) return NO;
-    NSString *bundled = TSLibraryBundledPath([[@"Themes" stringByAppendingPathComponent:title] stringByAppendingPathExtension:@"plist"]);
+    NSString *bundled = TSBundledThemePath(title);
     if (bundled == nil) return NO;
     NSString *path = [[[ColorPath stringByExpandingTildeInPath] stringByAppendingPathComponent:title] stringByAppendingPathExtension:@"plist"];
     TSLibraryRestoreMissingFile(path, bundled, TSLibraryThemeCheck());
