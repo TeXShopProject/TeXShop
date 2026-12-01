@@ -13,6 +13,10 @@ FOUNDATION_EXPORT NSDictionary<NSString *, id> *TSSettingsLaunchValues(void);
 @interface TSSettingsChangeNotes : NSObject
 @property (copy) BOOL (^hasSourceWindow)(void);
 @property (copy) BOOL (^hasPDFWindow)(void);
+/// Windows When Quitting: the choice in TeXShop's own settings (a TSQuitWindowsChoice; its launch value is remembered
+/// under NSQuitAlwaysKeepsWindows), and whether the setting for every application keeps windows.
+@property (copy) NSInteger (^quitWindowsChoice)(void);
+@property (copy) BOOL (^quitWindowsSystemKeeps)(void);
 - (instancetype)initWithDefaults:(NSUserDefaults *)defaults launchValues:(NSDictionary<NSString *, id> *)launchValues bundle:(NSBundle *)bundle;
 - (void)attachToPanes:(NSDictionary<NSString *, NSViewController *> *)panes;
 - (id)currentValueForKey:(NSString *)key;

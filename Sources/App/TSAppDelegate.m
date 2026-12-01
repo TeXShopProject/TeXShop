@@ -61,6 +61,7 @@
 
 #import "OgreKit/OgreTextFinder.h"
 #import "TSSettingsChangeNote.h"
+#import "TSSettingsQuitWindows.h"
 #import "TextFinder.h"
 #import "TSApplication.h"
 #import "TSPreferenceLaunch.h"
@@ -829,6 +830,9 @@ static void TSInstallAdvancedFindFieldStyle(void)
     // As when the hidden setting was ApplePersistence: with RestoreWindows NO, the source files are not watched either.
     activateBauerPatch = doAutoSave && [SUD boolForKey: WatchServerKey] && TSRestoresWindows();
     TSSettingsRememberLaunchValue(RestoreWindowsKey, @(TSRestoresWindows()));
+    // Windows When Quitting counts from the next launch: Settings compares with the choice made before this one.
+    TSSettingsRememberLaunchValue(TSQuitAlwaysKeepsWindowsKey,
+        @(TSQuitWindowsChoiceInDomain([SUD persistentDomainForName:NSBundle.mainBundle.bundleIdentifier ?: @"TeXShop"])));
     
 	[[TSMacroMenuController sharedInstance] loadMacros];
 	[self finishAutoCompletionConfigure];

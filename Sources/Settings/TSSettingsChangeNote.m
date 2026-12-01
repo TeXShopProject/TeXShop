@@ -3,6 +3,7 @@
 #import "TSPreferenceKey.h"
 #import "TSPrefPaneLayout.h"
 #import "globals.h"
+#import "TSSettingsQuitWindows.h"
 
 static NSMutableDictionary<NSString *, id> *launchValues;
 void TSSettingsRememberLaunchValue(NSString *key, id value) {
@@ -39,7 +40,7 @@ NSDictionary<NSString *, id> *TSSettingsLaunchValues(void) { return [launchValue
 }
 @end
 
-typedef NS_ENUM(NSUInteger, TSSettingsNoteValueKind) { TSSettingsNoteBoolean, TSSettingsNoteInteger, TSSettingsNoteDouble, TSSettingsNoteString };
+typedef NS_ENUM(NSUInteger, TSSettingsNoteValueKind) { TSSettingsNoteBoolean, TSSettingsNoteInteger, TSSettingsNoteDouble, TSSettingsNoteString, TSSettingsNoteQuitWindows };
 @interface TSSettingsNoteRule : NSObject
 @property (copy) NSString *category, *key, *row, *message;
 @property TSSettingsNoteValueKind kind;
@@ -61,6 +62,7 @@ typedef NS_ENUM(NSUInteger, TSSettingsNoteValueKind) { TSSettingsNoteBoolean, TS
     self=[super init]; if(!self)return nil;
     _defaults=defaults; _launch=[values copy]; _original=@{};
     _hasSourceWindow=^BOOL{return NO;}; _hasPDFWindow=^BOOL{return NO;};
+    _quitWindowsChoice=^NSInteger{return TSQuitWindowsSystem;}; _quitWindowsSystemKeeps=^BOOL{return NO;};
     __weak TSSettingsChangeNotes *weakSelf=self;
     TSSettingsNoteRule *(^rule)(NSString *,NSString *,NSString *,NSString *,TSSettingsNoteValueKind,BOOL,BOOL(^)(void)) = ^TSSettingsNoteRule *(NSString *category,NSString *key,NSString *row,NSString *message,TSSettingsNoteValueKind kind,BOOL restart,BOOL(^condition)(void)) {
         TSSettingsNoteRule *r=[TSSettingsNoteRule new];r.category=category;r.key=key;r.row=row;r.message=message;r.kind=kind;r.restart=restart;r.condition=condition;
@@ -68,6 +70,11 @@ typedef NS_ENUM(NSUInteger, TSSettingsNoteValueKind) { TSSettingsNoteBoolean, TS
     };
     NSString *restart=@"Takes effect after you restart TeXShop.";
     _categories=@{
+        // AppKit keeps the value it read first until TeXShop quits: a choice that changes what Command-Q does counts
+        // from the next launch. Choices that do the same with the present System Settings need no note.
+        @"general":@[rule(@"general",TSQuitAlwaysKeepsWindowsKey,@"row.catalog.general.0.2",restart,TSSettingsNoteQuitWindows,YES,^BOOL{
+            NSNumber *launch=weakSelf.launch[TSQuitAlwaysKeepsWindowsKey]; BOOL system=weakSelf.quitWindowsSystemKeeps();
+            return launch!=nil && TSQuitWindowsKeeps(launch.integerValue,system)!=TSQuitWindowsKeeps(weakSelf.quitWindowsChoice(),system);})],
         @"preview":@[rule(@"preview",PdfMagnificationKey,@"row.catalog.preview.0.2",@"Open PDFs keep their zoom. The new value applies to PDFs opened from now on.",TSSettingsNoteDouble,NO,^BOOL{return weakSelf.hasPDFWindow();})],
         @"documents":@[rule(@"documents",EncodingKey,@"row.catalog.documents.0.0",@"Currently open files retain their old encoding.",TSSettingsNoteString,NO,^BOOL{return weakSelf.hasSourceWindow();}),rule(@"documents",AutoSaveEnabledKey,@"row.catalog.documents.1.0",restart,TSSettingsNoteBoolean,YES,^BOOL{return YES;})],
         @"editor":@[rule(@"editor",FindMethodKey,@"row.catalog.editor.7.0",restart,TSSettingsNoteInteger,YES,^BOOL{return [weakSelf.launch[FindMethodKey] integerValue] == 2 || [weakSelf.defaults integerForKey:FindMethodKey] == 2;})]
@@ -86,6 +93,7 @@ typedef NS_ENUM(NSUInteger, TSSettingsNoteValueKind) { TSSettingsNoteBoolean, TS
         case TSSettingsNoteInteger:return @([self.defaults integerForKey:key]);
         case TSSettingsNoteDouble:return @([self.defaults doubleForKey:key]);
         case TSSettingsNoteString:return [self.defaults stringForKey:key] ?: @"";
+        case TSSettingsNoteQuitWindows:return @(self.quitWindowsChoice());
     }
 }
 - (NSView *)find:(NSString *)identifier inView:(NSView *)view {

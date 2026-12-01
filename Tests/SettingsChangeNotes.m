@@ -24,12 +24,13 @@ int main(int argc, char **argv) { @autoreleasepool {
     [defaults registerDefaults:initial];
     TSSettingsRememberLaunchValue(@"AutoSaveEnabled",@NO); TSSettingsRememberLaunchValue(@"AutoSaveEnabled",@YES);
     TSSettingsRememberLaunchValue(@"FindMethod",@1); TSSettingsRememberLaunchValue(@"FindMethod",@2);
+    TSSettingsRememberLaunchValue(@"NSQuitAlwaysKeepsWindows",@0);
     Check([TSSettingsLaunchValues()[@"AutoSaveEnabled"] isEqual:@NO] && [TSSettingsLaunchValues()[@"FindMethod"] isEqual:@1], @"Launch baseline is captured only once");
     NSBundle *strings=argc>1?[NSBundle bundleWithPath:[NSString stringWithUTF8String:argv[1]]]:NSBundle.mainBundle;
     Check(strings!=nil,@"Localized strings bundle exists");
     TSSettingsChangeNotes *notes=[[TSSettingsChangeNotes alloc] initWithDefaults:defaults launchValues:TSSettingsLaunchValues() bundle:strings];
     __block BOOL pdf=NO, source=NO; notes.hasPDFWindow=^BOOL{return pdf;}; notes.hasSourceWindow=^BOOL{return source;};
-    NSDictionary *rows=@{@"spelling":@[@"row.catalog.spelling.1.0"],@"preview":@[@"row.catalog.preview.0.2"],@"documents":@[@"row.catalog.documents.0.0",@"row.catalog.documents.1.0"],@"editor":@[@"row.catalog.editor.7.0"]};
+    NSDictionary *rows=@{@"general":@[@"row.catalog.general.0.2"],@"spelling":@[@"row.catalog.spelling.1.0"],@"preview":@[@"row.catalog.preview.0.2"],@"documents":@[@"row.catalog.documents.0.0",@"row.catalog.documents.1.0"],@"editor":@[@"row.catalog.editor.7.0"]};
     NSMutableDictionary *panes=[NSMutableDictionary dictionary];
     for(NSString *category in rows){
         NSViewController *pane=[NSViewController new]; NSStackView *stack=[NSStackView new]; stack.orientation=NSUserInterfaceLayoutOrientationVertical;stack.alignment=NSLayoutAttributeLeading;stack.spacing=12;
@@ -44,8 +45,12 @@ int main(int argc, char **argv) { @autoreleasepool {
         }
     }
     [notes attachToPanes:panes];[notes beginSession];
+    __block NSInteger quitChoice=0; __block BOOL systemKeeps=NO;
+    notes.quitWindowsChoice=^NSInteger{return quitChoice;}; notes.quitWindowsSystemKeeps=^BOOL{return systemKeeps;};
     TSSettingsChangeNote *zoom=Note(panes,@"preview",@"row.catalog.preview.0.2"), *encoding=Note(panes,@"documents",@"row.catalog.documents.0.0"),*autosave=Note(panes,@"documents",@"row.catalog.documents.1.0"),*find=Note(panes,@"editor",@"row.catalog.editor.7.0");
-    NSArray<TSSettingsChangeNote *> *all=@[zoom,encoding,autosave,find];
+    TSSettingsChangeNote *quit=Note(panes,@"general",@"row.catalog.general.0.2");
+    Check(quit!=nil,@"Changing what Command-Q does shows the restart note");
+    NSArray<TSSettingsChangeNote *> *all=@[zoom,encoding,autosave,find,quit];
     for(TSSettingsChangeNote *note in all) Check(note.hidden,@"Opening settings creates no warning");
     // Switching the spell checking method takes effect at once, in open documents too: it has no note.
     Check(Note(panes,@"spelling",@"row.catalog.spelling.1.0")==nil,@"The spell checking method has no note");
@@ -73,6 +78,18 @@ int main(int argc, char **argv) { @autoreleasepool {
     [notes endSession];[notes beginSession];Check(!autosave.hidden&&!find.hidden,@"Restart notes survive reopening");
     Set(notes,defaults,@"AutoSaveEnabled",@NO);Set(notes,defaults,@"FindMethod",@1);Check(autosave.hidden&&find.hidden,@"Restoring launch values clears restart notes");
     [defaults setBool:YES forKey:@"AutoSaveEnabled"];[defaults setInteger:2 forKey:@"FindMethod"];[notes valuesReplaced];Check(!autosave.hidden&&!find.hidden,@"Profile differences also need restart notes");
+    // Windows When Quitting (launched with the system choice, System Settings closing): AppKit keeps what it read first.
+    void (^Quit)(NSInteger)=^(NSInteger choice){ id previous=[notes currentValueForKey:@"NSQuitAlwaysKeepsWindows"]; quitChoice=choice; [notes recordUserChangeForKey:@"NSQuitAlwaysKeepsWindows" previousValue:previous]; };
+    Check(quit!=nil && quit.hidden,@"Windows When Quitting starts without a note");
+    Quit(2);Check(quit.hidden,@"Choices doing the same with the present System Settings need no note");
+    Quit(1);Check(!quit.hidden,@"Changing what Command-Q does shows the restart note");
+    Check([((NSTextField *)quit.arrangedSubviews.lastObject).stringValue isEqual:[strings localizedStringForKey:@"Takes effect after you restart TeXShop." value:@"MISSING" table:@"Localizable"]],@"The quit note is the restart note");
+    [notes leaveCategory];[notes endSession];[notes beginSession];Check(!quit.hidden,@"The quit note survives reopening");
+    systemKeeps=YES;[notes refreshRestartNotes];Check(quit.hidden,@"A change in System Settings changes whether the note is needed");
+    Quit(0);Check(quit.hidden,@"Returning to the launch choice clears the quit note");
+    Quit(2);Check(!quit.hidden,@"Close differs from the system choice while System Settings keeps");
+    systemKeeps=NO;[notes refreshRestartNotes];Check(quit.hidden,@"A change in System Settings changes whether the note is needed");
+    quitChoice=0;[notes refreshRestartNotes];
     TSSettingsChangeNotes *ogre=[[TSSettingsChangeNotes alloc]initWithDefaults:defaults launchValues:@{@"FindMethod":@2,@"AutoSaveEnabled":@NO} bundle:strings];
     [defaults setInteger:2 forKey:@"FindMethod"];[ogre beginSession];
     TSSettingsChangeNote *ogreNote=[[[[ogre valueForKey:@"categories"]objectForKey:@"editor"]firstObject]valueForKey:@"view"];
