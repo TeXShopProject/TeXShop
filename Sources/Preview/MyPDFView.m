@@ -1558,10 +1558,26 @@ failed. If you change the code below, be sure to test carefully!
 		[currentPage1 setIntegerValue: target + 1];
 		[currentPage0 display];
 	}
-	NSRect myBounds = [self bounds], newVisible = [self visibleRect];
-	newVisible.origin.y = direction > 0 ? NSMaxY(myBounds) - newVisible.size.height : myBounds.origin.y;
-	[self scrollRectToVisible: newVisible];
+	NSClipView *clip = [[self enclosingScrollView] contentView];
+	NSRect shown = clip.bounds;
+	shown.origin.y = TSImageEndY(clip.documentRect, shown.size.height, clip.isFlipped, direction > 0);
+	[self scrollClipViewTo: shown.origin];
 	[self setNeedsDisplay: YES];
+}
+
+// Whether the screen already shows the bottom (`downward`) or the top of the page, whatever its rotation.
+- (BOOL)showsEndGoingDown: (BOOL)downward
+{
+	NSClipView *clip = [[self enclosingScrollView] contentView];
+	return TSImageAtEnd(clip.bounds, clip.documentRect, clip.isFlipped, downward);
+}
+
+- (void)scrollClipViewTo: (NSPoint)origin
+{
+	NSClipView *clip = [[self enclosingScrollView] contentView];
+	origin = [clip constrainBoundsRect: (NSRect){origin, clip.bounds.size}].origin;
+	[clip scrollToPoint: origin];
+	[[self enclosingScrollView] reflectScrolledClipView: clip];
 }
 
 // Page Up and Page Down: a screen at a time; in Single Page and Two Pages, the page or spread before or after once
@@ -1569,7 +1585,7 @@ failed. If you change the code below, be sure to test carefully!
 - (void)pageUp: (id)sender
 {
 	if (![self showsPages]) { [self top: sender]; return; }
-	if ([self showsOnePageAtATime] && TSImageAtEnd([self visibleRect], [self bounds], NO))
+	if ([self showsOnePageAtATime] && [self showsEndGoingDown: NO])
 		[self turnPage: -1];
 	else
 		[self scrollByScreens: 1];
@@ -1578,19 +1594,21 @@ failed. If you change the code below, be sure to test carefully!
 - (void)pageDown: (id)sender
 {
 	if (![self showsPages]) { [self bottom: sender]; return; }
-	if ([self showsOnePageAtATime] && TSImageAtEnd([self visibleRect], [self bounds], YES))
+	if ([self showsOnePageAtATime] && [self showsEndGoingDown: YES])
 		[self turnPage: 1];
 	else
 		[self scrollByScreens: -1];
 }
 
-// +1 scrolls up a screen, -1 down, keeping a little of the previous screen in view.
+// +1 scrolls up a screen, -1 down, keeping a little of the previous screen in view; measured on the screen, so
+// that neither the rotation nor the magnification of the view changes the step.
 - (void)scrollByScreens: (NSInteger)screens
 {
-	NSRect myBounds = [self bounds], newVisible = [self visibleRect];
-	newVisible.origin.y += screens * (newVisible.size.height - VERTICAL_SCROLL_OVERLAP);
-	newVisible.origin.y = MAX(myBounds.origin.y, MIN(newVisible.origin.y, NSMaxY(myBounds) - newVisible.size.height));
-	[self scrollRectToVisible: newVisible];
+	NSClipView *clip = [[self enclosingScrollView] contentView];
+	NSPoint origin = clip.bounds.origin;
+	CGFloat step = TSImageScreenStep(clip.bounds.size.height, VERTICAL_SCROLL_OVERLAP);
+	origin.y += ((screens < 0) == clip.isFlipped ? step : -step) * labs(screens);
+	[self scrollClipViewTo: origin];
 	if (![self showsOnePageAtATime])
 		[self updateCurrentPage];
 }
@@ -1604,7 +1622,7 @@ failed. If you change the code below, be sure to test carefully!
 		CGFloat deltaY = theEvent.scrollingDeltaY;
 		NSInteger step = TSImageScrollTurnStep(&scrollTurn, theEvent.phase, theEvent.momentumPhase,
 			theEvent.hasPreciseScrollingDeltas, theEvent.scrollingDeltaX, deltaY,
-			TSImageAtEnd([self visibleRect], [self bounds], deltaY < 0));
+			[self showsEndGoingDown: deltaY < 0]);
 		if (step != 0) { [self turnPage: step]; return; }
 	}
 	[super scrollWheel: theEvent];

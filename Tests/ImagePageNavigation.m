@@ -33,12 +33,21 @@ int main(void)
         CHECK(TSImagePinchMagnification(0.21, -0.5) == 0.2, "Pinching stops at 20%");
         CHECK(TSImagePinchMagnification(19.9, 0.5) == 20.0, "Pinching stops at the largest magnification");
 
-        // The end of the page, measured before the scroll (unflipped: the bottom is the smallest y).
-        NSRect bounds = NSMakeRect(0, 0, 600, 800);
-        CHECK(TSImageAtEnd(NSMakeRect(0, 0, 500, 400), bounds, YES) && !TSImageAtEnd(NSMakeRect(0, 0, 500, 400), bounds, NO), "The bottom of the page is its end going down");
-        CHECK(TSImageAtEnd(NSMakeRect(0, 400, 500, 400), bounds, NO) && !TSImageAtEnd(NSMakeRect(0, 400, 500, 400), bounds, YES), "The top of the page is its end going up");
-        CHECK(!TSImageAtEnd(NSMakeRect(0, 200, 500, 400), bounds, YES) && !TSImageAtEnd(NSMakeRect(0, 200, 500, 400), bounds, NO), "The middle of the page is no end");
-        CHECK(TSImageAtEnd(NSMakeRect(0, 0, 500, 900), bounds, YES) && TSImageAtEnd(NSMakeRect(0, 0, 500, 900), bounds, NO), "A page that fits is at both ends");
+        // The end of the page on the screen, in the clip view's coordinates, measured before the scroll.
+        NSRect document = NSMakeRect(0, 0, 600, 800);
+        NSRect high = NSMakeRect(0, 400, 500, 400), low = NSMakeRect(0, 0, 500, 400), middle = NSMakeRect(0, 200, 500, 400);
+        // A flipped clip view (as the window of an image file has): the bottom of the screen is the largest y.
+        CHECK(TSImageAtEnd(high, document, YES, YES) && !TSImageAtEnd(high, document, YES, NO), "Flipped: the largest y is the bottom");
+        CHECK(TSImageAtEnd(low, document, YES, NO) && !TSImageAtEnd(low, document, YES, YES), "Flipped: the smallest y is the top");
+        CHECK(TSImageAtEnd(low, document, NO, YES) && TSImageAtEnd(high, document, NO, NO) && !TSImageAtEnd(high, document, NO, YES), "Unflipped: the smallest y is the bottom");
+        CHECK(!TSImageAtEnd(middle, document, YES, YES) && !TSImageAtEnd(middle, document, YES, NO), "The middle of the page is no end");
+        CHECK(TSImageAtEnd(NSMakeRect(0, 0, 500, 900), document, YES, YES) && TSImageAtEnd(NSMakeRect(0, 0, 500, 900), document, YES, NO), "A page that fits is at both ends");
+        // A step of Page Up or Page Down: a screen less the overlap, at least half a screen, whatever the magnification.
+        CHECK(TSImageScreenStep(400, 60) == 340, "A step is a screen less the overlap");
+        CHECK(TSImageScreenStep(40, 60) == 20 && TSImageScreenStep(100, 60) == 50, "A step is never backward nor less than half a screen");
+        // Where a turned page is shown: its top going forward, its bottom going back.
+        CHECK(TSImageEndY(document, 400, YES, YES) == 0 && TSImageEndY(document, 400, YES, NO) == 400, "Flipped: the top is the smallest y");
+        CHECK(TSImageEndY(document, 400, NO, YES) == 400 && TSImageEndY(document, 400, NO, NO) == 0, "Unflipped: the top is the largest y");
 
         // Two Pages: the spread after or before, with the first page on the left or alone on the right.
         CHECK(TSImageSpreadTarget(0, 6, NO, 1) == 2 && TSImageSpreadTarget(1, 6, NO, 1) == 2 && TSImageSpreadTarget(3, 6, NO, -1) == 0, "Spreads of two from the first page");

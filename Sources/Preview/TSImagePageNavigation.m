@@ -16,10 +16,22 @@ double TSImagePinchMagnification(double current, double pinch)
     return MAX(0.2, MIN(current * (1.0 + pinch), PDF_MAX_SCALE / 100.0));
 }
 
-BOOL TSImageAtEnd(NSRect visible, NSRect bounds, BOOL downward)
+BOOL TSImageAtEnd(NSRect visible, NSRect document, BOOL flipped, BOOL downward)
 {
-    return downward ? NSMinY(visible) <= NSMinY(bounds) + SCROLL_TOLERANCE
-                    : NSMaxY(visible) >= NSMaxY(bounds) - SCROLL_TOLERANCE;
+    // In flipped coordinates the bottom of the screen has the largest y.
+    BOOL largest = downward == flipped;
+    return largest ? NSMaxY(visible) >= NSMaxY(document) - SCROLL_TOLERANCE
+                   : NSMinY(visible) <= NSMinY(document) + SCROLL_TOLERANCE;
+}
+
+CGFloat TSImageScreenStep(CGFloat height, CGFloat overlap)
+{
+    return MAX(height - overlap, height / 2);
+}
+
+CGFloat TSImageEndY(NSRect document, CGFloat height, BOOL flipped, BOOL top)
+{
+    return top == flipped ? NSMinY(document) : NSMaxY(document) - height;
 }
 
 NSInteger TSImageSpreadTarget(NSInteger page, NSInteger count, BOOL firstRight, NSInteger direction)

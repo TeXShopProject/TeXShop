@@ -23,18 +23,22 @@ assert validate.count('enable = TSImagePagesTurnable(self.documentType, self.tex
 assert 'case NSPageUpFunctionKey: [[self.myDocument pdfView] pageUp: self]; return;' in window
 assert 'case NSPageDownFunctionKey: [[self.myDocument pdfView] pageDown: self]; return;' in window
 up, down = method(view, '- (void)pageUp: (id)sender'), method(view, '- (void)pageDown: (id)sender')
-assert '[self top: sender]' in up and 'TSImageAtEnd([self visibleRect], [self bounds], NO)' in up and '[self turnPage: -1]' in up and '[self scrollByScreens: 1]' in up
-assert '[self bottom: sender]' in down and 'TSImageAtEnd([self visibleRect], [self bounds], YES)' in down and '[self turnPage: 1]' in down and '[self scrollByScreens: -1]' in down
+assert '[self top: sender]' in up and '[self showsEndGoingDown: NO]' in up and '[self turnPage: -1]' in up and '[self scrollByScreens: 1]' in up
+assert '[self bottom: sender]' in down and '[self showsEndGoingDown: YES]' in down and '[self turnPage: 1]' in down and '[self scrollByScreens: -1]' in down
 for m in (up, down): assert '[self showsOnePageAtATime]' in m
 assert 'pageStyle == PDF_SINGLE_PAGE_STYLE || pageStyle == PDF_TWO_PAGE_STYLE' in method(view, '- (BOOL)showsOnePageAtATime')
 turn = method(view, '- (void)turnPage: (NSInteger)direction')
 assert 'TSImageSpreadTarget(current, count, firstPageStyle == PDF_FIRST_RIGHT, direction)' in turn
-assert 'newVisible.origin.y = direction > 0 ? NSMaxY(myBounds) - newVisible.size.height : myBounds.origin.y;' in turn
+assert 'shown.origin.y = TSImageEndY(clip.documentRect, shown.size.height, clip.isFlipped, direction > 0);' in turn and '[self scrollClipViewTo: shown.origin];' in turn
+# Ends and steps are measured on the screen (the clip view), whatever the rotation and the magnification of the view.
+assert 'return TSImageAtEnd(clip.bounds, clip.documentRect, clip.isFlipped, downward);' in method(view, '- (BOOL)showsEndGoingDown: (BOOL)downward')
+scroll = method(view, '- (void)scrollByScreens: (NSInteger)screens')
+assert 'TSImageScreenStep(clip.bounds.size.height, VERTICAL_SCROLL_OVERLAP)' in scroll and '(screens < 0) == clip.isFlipped ? step : -step' in scroll and 'visibleRect' not in scroll
 # Scrolling past a page turns it in Single Page and Two Pages, unless "Do not turn pages by scrolling" is on; the end
 # is measured before the scroll, and a turn does not scroll as well.
 wheel = method(view, '- (void)scrollWheel: (NSEvent *)theEvent')
 assert '![SUD boolForKey: NoScrollPageTurnKey]' in wheel and '[self showsOnePageAtATime]' in wheel
-assert 'TSImageAtEnd([self visibleRect], [self bounds], deltaY < 0)' in wheel
+assert '[self showsEndGoingDown: deltaY < 0]' in wheel
 assert 'if (step != 0) { [self turnPage: step]; return; }' in wheel and wheel.rstrip().endswith('[super scrollWheel: theEvent];')
 swipe = method(view, '- (void)swipeWithEvent: (NSEvent *)theEvent')
 assert 'if (theEvent.deltaX < 0) [self turnPage: 1];' in swipe and 'else if (theEvent.deltaX > 0) [self turnPage: -1];' in swipe
@@ -70,7 +74,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-image-page-navigation-') as dir
             ('reversed', 'return deltaY < 0 ? 1 : -1;', 'return deltaY < 0 ? -1 : 1;', 'Scrolling down past the end turns to the next page'),
             ('wheel-once', 'if (!precise && phase == NSEventPhaseNone) { state->turned = NO; state->pending = 0; }', '', 'Each notch at the end turns a page'),
             ('sideways-turns', 'if (deltaY == 0 || fabs(deltaX) > fabs(deltaY)) return 0;', 'if (deltaY == 0) return 0;', 'Scrolling sideways turns none'),
-            ('end-reversed', 'return downward ? NSMinY(visible) <= NSMinY(bounds) + SCROLL_TOLERANCE', 'return !downward ? NSMinY(visible) <= NSMinY(bounds) + SCROLL_TOLERANCE', 'The bottom of the page is its end going down'),
+            ('flip-ignored', 'BOOL largest = downward == flipped;', 'BOOL largest = !downward && flipped;', 'Flipped: the largest y is the bottom'),
+            ('step-backward', 'return MAX(height - overlap, height / 2);', 'return height - overlap;', 'A step is never backward'),
+            ('land-reversed', 'return top == flipped ? NSMinY(document) : NSMaxY(document) - height;', 'return top ? NSMinY(document) : NSMaxY(document) - height;', 'Unflipped: the top is the largest y'),
             ('spread-alone', 'NSInteger target = direction > 0 ? (first == 0 && firstRight ? 1 : first + 2)', 'NSInteger target = direction > 0 ? (first + 2)', 'The first page alone on the right'),
             ('spread-past-end', 'return (target < 0 || target >= count) ? -1 : target;', 'return target < 0 ? -1 : target;', 'No spread after the last or before the first'),
         ]:
