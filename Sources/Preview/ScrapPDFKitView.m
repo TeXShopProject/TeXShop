@@ -44,6 +44,7 @@
 #import "TSEncodingSupport.h"
 #import "TSColorSupport.h"
 #import "TSPreviewAppearance.h"
+#import "TSPreviewAutoscroll.h"
 #import "TSExperimentTheme.h"
 #import "TSMagnifyingGlass.h"
 #import "TSContentZoom.h"
@@ -737,6 +738,7 @@ NSData *TSExperimentSelectionData(PDFPage *page, NSRect rect, NSInteger type, CG
 
 - (void)mouseDown:(NSEvent *)event
 {
+    TSPreviewPoolAutoscroll(self.documentView.enclosingScrollView.contentView);
     switch (self.experimentMouseMode) {
         case NEW_MOUSE_MODE_SCROLL:
             [self clearExperimentSelection];
