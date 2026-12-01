@@ -17,7 +17,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property (strong, nullable) IBOutlet NSButton *findPanelFloatsButton;
 @property (strong, nullable) IBOutlet NSMatrix *lineSizeMatrix;
 @property (strong, nullable) IBOutlet NSPopUpButton *openAsTabsMatrix;
-@property (strong, nullable) IBOutlet NSButton *openEmptyButton;
 @property (strong, nullable) IBOutlet NSMatrix *sourceWindowPosMatrix;
 @property (strong, nullable) IBOutlet NSButtonCell *spellCheckCommands;
 @property (strong, nullable) IBOutlet NSButtonCell *spellCheckComments;

@@ -29,6 +29,8 @@ def declared_methods():
     # --keep-psfile and --distilleropts themselves.
     names.add("savePSPressed:")
     names.add("useTransparencyPressed:")
+    # Open Empty Document of the earlier window. Settings chooses When Nothing Is Open from a menu.
+    names.add("emptyButtonPressed:")
     for path in [root / 'Sources/Settings/TSPreferences.h', *sorted(root.glob('Sources/TSPreferences*.m'))]:
         text = re.sub(r'/\*.*?\*/', '', path.read_text(errors='replace'), flags=re.S)
         text = re.sub(r'//.*', '', text)
@@ -122,8 +124,9 @@ missing=set(old)-set(new)
 # (Save PostScript File), _useTransparencyButton (-dALLOWPSTRANSPARENCY) and _saveRelatedButton
 # (Save related files) were removed. EditingStyle (the menu of the theme to edit), stylePanel and styleTitle (the
 # theme name sheet) gave way to the list of themes in Settings › Themes. _syntaxColorButton (Syntax Coloring of
-# Editor) left Settings when it became the hidden setting SyntaxColoringEnabled.
-assert missing <= {'_prefsWindow','_tabView','_samplePanel','_fontTextView','_scrollButton','_distillerMatrix','_antialiasButton','_engineTextField','_alternateEngineTextField','_savePSButton','_useTransparencyButton','_saveRelatedButton','EditingStyle','stylePanel','styleTitle','_syntaxColorButton'},missing
-# 162 until Syntax Coloring left Settings.
-assert len(new)==161
+# Editor) left Settings when it became the hidden setting SyntaxColoringEnabled. _openEmptyButton (Open Empty Document)
+# gave way to the When Nothing Is Open menu built in code.
+assert missing <= {'_prefsWindow','_tabView','_samplePanel','_fontTextView','_scrollButton','_distillerMatrix','_antialiasButton','_engineTextField','_alternateEngineTextField','_savePSButton','_useTransparencyButton','_saveRelatedButton','EditingStyle','stylePanel','styleTitle','_syntaxColorButton','_openEmptyButton'},missing
+# 162 until Syntax Coloring left Settings, 161 until Open Empty Document became a menu built in code.
+assert len(new)==160
 print(f'PASS: {len(new)} used outlets each migrate exactly once into shared panes')

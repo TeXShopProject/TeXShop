@@ -40,7 +40,10 @@
 "catalog.general.0.2.note.system-closes" = "Folgt „Fenster beim Beenden einer App schließen“ unter „Schreibtisch & Dock“ in den Systemeinstellungen. Beim Beenden mit ⌥⌘Q werden alle Fenster geschlossen.";
 "catalog.general.0.2.note.system-keeps" = "Folgt „Fenster beim Beenden einer App schließen“ unter „Schreibtisch & Dock“ in den Systemeinstellungen. Beim Beenden mit ⌥⌘Q werden die Fenster beibehalten und beim nächsten Start wieder geöffnet.";
 "catalog.general.0.2.note.restore-off" = "Die versteckte Einstellung RestoreWindows ist aus, daher werden Fenster nicht wieder geöffnet.";
-"catalog.general.0.0.title" = "Beim Start leeres Dokument öffnen";
+"catalog.general.0.0.title" = "Wenn nichts geöffnet ist";
+"catalog.general.0.0.new" = "Neues Dokument erstellen";
+"catalog.general.0.0.open" = "„Öffnen“-Dialog anzeigen";
+"catalog.general.0.0.none" = "Keine Aktion";
 "catalog.general.0.1.title" = "Externen Editor benutzen";
 "catalog.general.0.1.note" = "Beim Öffnen einer Quelltextdatei nur die Vorschau anzeigen; der Quelltext wird in einem anderen Editor bearbeitet. Zum Bearbeiten in TeXShop „Zum Bearbeiten öffnen...“ wählen.";
 "group.general.1.title" = "Fenster";

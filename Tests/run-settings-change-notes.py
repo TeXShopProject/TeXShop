@@ -5,14 +5,14 @@ import argparse, subprocess, tempfile, shutil, plistlib
 from source_tree import include_args
 p=argparse.ArgumentParser();p.add_argument('--mutations',action='store_true');p.add_argument('--all-languages',action='store_true');args=p.parse_args()
 r=Path(__file__).resolve().parents[1]
-expected_failures={'find-always-restart': 'Panel and bar changes take effect without restart', 'find-ignore-launch': 'Leaving OgreKit for the standard panel needs restart', 'warning-red': 'Warning uses label text and an untinted multicolor symbol', 'announcement-priority': 'Showing a note requests a medium-priority VoiceOver announcement', 'category-clear': 'Category transition clears transient note', 'close-clear': 'Closing hides all notes', 'always-condition': 'No preview means no zoom note', 'ignore-original': 'Restoring zoom clears note', 'same-value': 'Committing the same zoom does not show a note', 'restart-category': 'Restart notes survive reopening', 'launch-overwritten': 'Launch baseline is captured only once'}
+expected_failures={'find-always-restart': 'Panel and bar changes take effect without restart', 'find-ignore-launch': 'Leaving OgreKit for the standard panel needs restart', 'warning-red': 'Warning uses label text and an untinted multicolor symbol', 'announcement-priority': 'Showing a note requests a medium-priority VoiceOver announcement', 'category-clear': 'Category transition clears transient note', 'close-clear': 'Closing hides all notes', 'always-condition': 'No preview means no zoom note', 'ignore-original': 'Restoring zoom clears note', 'same-value': 'Committing the same zoom does not show a note', 'restart-category': 'Restart notes survive reopening', 'launch-overwritten': 'Launch baseline is captured only once', 'quit-always': 'Choices doing the same with the present System Settings need no note', 'quit-no-system': 'A change in System Settings changes whether the note is needed', 'quit-no-note': 'Changing what Command-Q does shows the restart note'}
 with tempfile.TemporaryDirectory(prefix='texshop-change-notes-') as directory:
     d=Path(directory);bundle=d/'Strings.bundle';resources=bundle/'Contents/Resources';resources.mkdir(parents=True)
     (bundle/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier':'org.texshop.tests.change-notes','CFBundlePackageType':'BNDL','CFBundleDevelopmentRegion':'en','CFBundleLocalizations':['en']}))
     shutil.copytree(r/'Resources/Interfaces/Base.lproj',resources/'Base.lproj',ignore=shutil.ignore_patterns('*.xib'))
     shutil.copytree(r/'Resources/Interfaces/en.lproj',resources/'en.lproj',ignore=shutil.ignore_patterns('*.nib','TeXShopHelp','*.pdf'))
     original=r/'Sources/Settings/TSSettingsChangeNote.m'
-    command=['xcrun','clang','-fobjc-arc','-DNSAccessibilityPostNotificationWithUserInfo=TSProbeAnnouncement','-Wall','-Wextra','-Werror','-Wno-unused-parameter','-mmacosx-version-min=14.6',*include_args(r),'-I',str(r/'Tests'),'-framework','Cocoa',str(r/'Tests/SettingsChangeNotes.m'),str(original),str(r/'Sources/Settings/TSPrefPaneLayout.m'),str(r/'Sources/App/globals.m'),str(r/'Sources/Settings/TSSettingsSearch.m'),str(r/'Sources/Settings/TSSettingsCategory.m'),'-o',str(d/'probe')]
+    command=['xcrun','clang','-fobjc-arc','-DNSAccessibilityPostNotificationWithUserInfo=TSProbeAnnouncement','-Wall','-Wextra','-Werror','-Wno-unused-parameter','-mmacosx-version-min=14.6',*include_args(r),'-I',str(r/'Tests'),'-framework','Cocoa',str(r/'Tests/SettingsChangeNotes.m'),str(original),str(r/'Sources/Settings/TSSettingsQuitWindows.m'),str(r/'Sources/Settings/TSPrefPaneLayout.m'),str(r/'Sources/App/globals.m'),str(r/'Sources/Settings/TSSettingsSearch.m'),str(r/'Sources/Settings/TSSettingsCategory.m'),'-o',str(d/'probe')]
     def run(source=None, strings=bundle):
         subprocess.run([str(source) if x==str(original) and source else x for x in command],check=True)
         return subprocess.run([str(d/'probe'),str(strings)],capture_output=True,text=True,timeout=60)
@@ -29,6 +29,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-change-notes-') as directory:
             ('ignore-original','![current isEqual:original] && rule.condition()','YES && rule.condition()'),
             ('same-value','if([current isEqual:value])return;','if(NO)return;'),
             ('restart-category','[self refreshRestartNotes];',';'),
+            ('quit-always','return launch!=nil && TSQuitWindowsKeeps(launch.integerValue,system)!=TSQuitWindowsKeeps(weakSelf.quitWindowsChoice(),system);','return launch!=nil && (system || !system);'),
+            ('quit-no-system','BOOL system=weakSelf.quitWindowsSystemKeeps();','BOOL system=NO;'),
+            ('quit-no-note','TSSettingsNoteQuitWindows,YES,^BOOL{','TSSettingsNoteQuitWindows,YES,^BOOL{if(YES)return NO;'),
             ('launch-overwritten','if (launchValues[key] == nil) launchValues[key] = [value copy];','launchValues[key] = [value copy];'),
         ]
         text=original.read_text()

@@ -40,7 +40,10 @@
 "catalog.general.0.2.note.system-closes" = "跟随系统设置中“桌面与程序坞”的“退出应用程序时关闭窗口”。使用⌥⌘Q退出时，关闭所有窗口。";
 "catalog.general.0.2.note.system-keeps" = "跟随系统设置中“桌面与程序坞”的“退出应用程序时关闭窗口”。使用⌥⌘Q退出时，保留窗口并在下次启动时重新打开。";
 "catalog.general.0.2.note.restore-off" = "隐藏设置RestoreWindows已关闭，因此不会重新打开窗口。";
-"catalog.general.0.0.title" = "启动时打开空文稿";
+"catalog.general.0.0.title" = "当没有打开任何文稿时";
+"catalog.general.0.0.new" = "创建新文稿";
+"catalog.general.0.0.open" = "显示“打开”对话框";
+"catalog.general.0.0.none" = "不执行任何操作";
 "catalog.general.0.1.title" = "配置为外部编辑器";
 "catalog.general.0.1.note" = "打开源文件时只显示预览，源文件在其他编辑器中编辑。要在TeXShop中编辑，请使用“打开以编辑…”。";
 "group.general.1.title" = "窗口";

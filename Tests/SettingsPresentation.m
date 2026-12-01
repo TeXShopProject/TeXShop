@@ -43,10 +43,10 @@ int main(int argc, const char **argv) { @autoreleasepool {
     }
     ActionProbe *target=[ActionProbe new];
     NSButton *original=[NSButton checkboxWithTitle:@"Original setting" target:target action:@selector(changed:)];
-    original.identifier=@"settings.238"; original.tag=37;
+    original.identifier=@"settings.272"; original.tag=37;
     NSCell *cell=original.cell;
     NSView *row=[TSPrefPaneLayout viewForRow:[[TSSettingsControlRow alloc] initWithControls:@[original] indentation:0]];
-    NSSwitch *toggle=(NSSwitch *)Find(row,@"toggle.settings.238");
+    NSSwitch *toggle=(NSSwitch *)Find(row,@"toggle.settings.272");
     Check([toggle isKindOfClass:NSSwitch.class] && toggle.controlSize==NSControlSizeSmall,@"Boolean row uses a native small slide switch");
     Check(original.cell==cell && original.tag==37 && original.hidden && !original.isAccessibilityElement,@"Cell, tag and ownership survive presentation replacement without duplicate accessibility");
     for (NSNumber *value in @[@YES,@NO,@YES]) {

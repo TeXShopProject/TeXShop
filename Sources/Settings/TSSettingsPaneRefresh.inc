@@ -3,7 +3,7 @@
 - (void)refreshGeneralSettingsFromDefaults:(NSUserDefaults *)defaults
 {
     [_sourceWindowPosMatrix selectCellWithTag:[defaults integerForKey:DocumentWindowPosModeKey]];
-    [_openEmptyButton setState:[defaults boolForKey:MakeEmptyDocumentKey]];
+    TSNothingOpenShow(self.nothingOpenPopup, TSNothingOpenActionInDefaults(defaults), NSBundle.mainBundle);
     [_externalEditorButton setState:[defaults boolForKey:UseExternalEditorKey]];
     [_openRootFileButton setState:[defaults boolForKey:AutoOpenRootFileKey]];
     [_miniaturizeRootFileButton setState:[defaults boolForKey:MiniaturizeRootFileKey]];

@@ -40,7 +40,10 @@
 "catalog.general.0.2.note.system-closes" = "システム設定の「デスクトップとDock」にある「アプリケーションを終了するときにウインドウを閉じる」に従います。⌥⌘Qで終了すると、ウインドウをすべて閉じます。";
 "catalog.general.0.2.note.system-keeps" = "システム設定の「デスクトップとDock」にある「アプリケーションを終了するときにウインドウを閉じる」に従います。⌥⌘Qで終了すると、ウインドウを保持し、次の起動で開き直します。";
 "catalog.general.0.2.note.restore-off" = "隠し設定RestoreWindowsがオフのため、ウインドウは開き直しません。";
-"catalog.general.0.0.title" = "起動時に新しいファイルを作成する";
+"catalog.general.0.0.title" = "何も開かれていなければ";
+"catalog.general.0.0.new" = "新規書類を作成";
+"catalog.general.0.0.open" = "“開く”ダイアログを表示";
+"catalog.general.0.0.none" = "何もしない";
 "catalog.general.0.1.title" = "外部エディタでソースを編集";
 "catalog.general.0.1.note" = "ソースのファイルを開くとプレビューだけを表示し、ソースはほかのエディタで編集します。TeXShopで編集するときは、「ファイル」メニューの「開いて編集する...」を使います。";
 "group.general.1.title" = "ウインドウ";

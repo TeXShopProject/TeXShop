@@ -2,6 +2,9 @@
 // Fixed resource text grouped by visible setting; user values are never indexed.
 add(TSSettingsCategoryGeneral, @"heading.group.general.0", @"SettingsCategories", @"group.general.0.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.0.0", @"SettingsCategories", @"catalog.general.0.0.title", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.0", @"SettingsCategories", @"catalog.general.0.0.new", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.0", @"SettingsCategories", @"catalog.general.0.0.open", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.0.0", @"SettingsCategories", @"catalog.general.0.0.none", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.title", TSSettingsSearchWeightLabel);
 addFormat(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.system", @"catalog.general.0.2.system.close", TSSettingsSearchWeightChoice);
 addFormat(TSSettingsCategoryGeneral, @"row.catalog.general.0.2", @"SettingsCategories", @"catalog.general.0.2.system", @"catalog.general.0.2.system.keep", TSSettingsSearchWeightChoice);

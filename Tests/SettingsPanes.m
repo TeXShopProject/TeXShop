@@ -204,7 +204,8 @@ int main(int argc, const char **argv) { @autoreleasepool {
     // the menu of the theme to edit and the theme name sheet (its panel and field) gave way to the theme list;
     // Keep magnification, display format and split when entering full screen and Show page number in link popups of Preview were added;
     // Highlight Index Entries by Default of Editor was added; the selection color of Themes and the system color
-    // switches of the cursor and the selection were added.
-    Check(outlets == 174, @"Every typed outlet loads");
-    puts("PASS: 11 panes and 174 typed outlets");
+    // switches of the cursor and the selection were added; Open Empty Document gave way to the When Nothing Is Open
+    // menu built in code.
+    Check(outlets == 173, @"Every typed outlet loads");
+    puts("PASS: 11 panes and 173 typed outlets");
 } return 0; }

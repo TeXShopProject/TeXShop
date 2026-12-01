@@ -545,11 +545,6 @@
         "class": "TSPrefSourceController"
       },
       {
-        "ivar": "_openEmptyButton",
-        "property": "openEmptyButton",
-        "class": "TSPrefSourceController"
-      },
-      {
         "ivar": "_sourceWindowPosMatrix",
         "property": "sourceWindowPosMatrix",
         "class": "TSPrefSourceController"
@@ -2261,13 +2256,6 @@
         "kind": "view",
         "property": "action",
         "value": "currentDocumentWindowPosDefault:"
-      },
-      {
-        "key": "238.action",
-        "view": "settings.238",
-        "kind": "view",
-        "property": "action",
-        "value": "emptyButtonPressed:"
       },
       {
         "key": "272.action",
@@ -4737,13 +4725,6 @@
           "kind": "prototype",
           "property": "title",
           "value": "Radio"
-        },
-        {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
         },
         {
           "key": "31.title",
@@ -7519,13 +7500,6 @@
           "value": "Radio"
         },
         {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
-        },
-        {
           "key": "31.title",
           "view": "settings.30",
           "kind": "matrix",
@@ -10297,13 +10271,6 @@
           "kind": "prototype",
           "property": "title",
           "value": "Radio"
-        },
-        {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
         },
         {
           "key": "31.title",
@@ -13079,13 +13046,6 @@
           "value": "Radio"
         },
         {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
-        },
-        {
           "key": "31.title",
           "view": "settings.30",
           "kind": "matrix",
@@ -15857,13 +15817,6 @@
           "kind": "prototype",
           "property": "title",
           "value": "Radio"
-        },
-        {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
         },
         {
           "key": "31.title",
@@ -18639,13 +18592,6 @@
           "value": "Radio"
         },
         {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
-        },
-        {
           "key": "31.title",
           "view": "settings.30",
           "kind": "matrix",
@@ -21417,13 +21363,6 @@
           "kind": "prototype",
           "property": "title",
           "value": "Radio"
-        },
-        {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
         },
         {
           "key": "31.title",
@@ -24199,13 +24138,6 @@
           "value": "Radio"
         },
         {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
-        },
-        {
           "key": "31.title",
           "view": "settings.30",
           "kind": "matrix",
@@ -26977,13 +26909,6 @@
           "kind": "prototype",
           "property": "title",
           "value": "Radio"
-        },
-        {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
         },
         {
           "key": "31.title",
@@ -29759,13 +29684,6 @@
           "value": "Radio"
         },
         {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
-        },
-        {
           "key": "31.title",
           "view": "settings.30",
           "kind": "matrix",
@@ -32539,13 +32457,6 @@
           "value": "Radio"
         },
         {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
-        },
-        {
           "key": "31.title",
           "view": "settings.30",
           "kind": "matrix",
@@ -35317,13 +35228,6 @@
           "kind": "prototype",
           "property": "title",
           "value": "Radio"
-        },
-        {
-          "key": "875.title",
-          "view": "settings.238",
-          "kind": "cell",
-          "property": "title",
-          "value": "Open Empty Document"
         },
         {
           "key": "31.title",

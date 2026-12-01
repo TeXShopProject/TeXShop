@@ -71,7 +71,6 @@
     _findPanelFloatsButton = source.findPanelFloatsButton;
     _lineSizeMatrix = source.lineSizeMatrix;
     _openAsTabsMatrix = source.openAsTabsMatrix;
-    _openEmptyButton = source.openEmptyButton;
     _sourceWindowPosMatrix = source.sourceWindowPosMatrix;
     _spellCheckCommands = source.spellCheckCommands;
     _spellCheckComments = source.spellCheckComments;

@@ -40,7 +40,10 @@
 "catalog.general.0.2.note.system-closes" = "시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘응용 프로그램을 종료하면 윈도우 닫기’를 따릅니다. ⌥⌘Q로 종료하면 모든 윈도우를 닫습니다.";
 "catalog.general.0.2.note.system-keeps" = "시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘응용 프로그램을 종료하면 윈도우 닫기’를 따릅니다. ⌥⌘Q로 종료하면 윈도우를 유지하고 다음 실행 시 다시 엽니다.";
 "catalog.general.0.2.note.restore-off" = "숨겨진 설정 RestoreWindows가 꺼져 있어 윈도우를 다시 열지 않습니다.";
-"catalog.general.0.0.title" = "시작 시 빈 문서 열기";
+"catalog.general.0.0.title" = "아무것도 열려 있지 않을 때";
+"catalog.general.0.0.new" = "새 문서 생성";
+"catalog.general.0.0.open" = "열기 대화상자 보기";
+"catalog.general.0.0.none" = "아무것도 안 함";
 "catalog.general.0.1.title" = "외부 편집기 사용";
 "catalog.general.0.1.note" = "소스 파일을 열면 미리보기만 표시하고, 소스는 다른 편집기에서 편집합니다. TeXShop에서 편집하려면 ‘편집용으로 열기...’를 사용합니다.";
 "group.general.1.title" = "윈도우";
