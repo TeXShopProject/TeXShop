@@ -40,7 +40,7 @@
 "catalog.general.0.2.note.system-closes" = "Segue «Chiudi le finestre quando esci da un’applicazione» in Scrivania e Dock di Impostazioni di Sistema. Uscendo con ⌥⌘Q, tutte le finestre vengono chiuse.";
 "catalog.general.0.2.note.system-keeps" = "Segue «Chiudi le finestre quando esci da un’applicazione» in Scrivania e Dock di Impostazioni di Sistema. Uscendo con ⌥⌘Q, le finestre vengono mantenute e riaperte al prossimo avvio.";
 "catalog.general.0.2.note.restore-off" = "L’impostazione nascosta RestoreWindows è disattivata, quindi le finestre non vengono riaperte.";
-"catalog.general.0.0.title" = "Quando non c’è nulla di aperto";
+"catalog.general.0.0.title" = "Quando non c’è alcun documento aperto";
 "catalog.general.0.0.new" = "Crea un nuovo documento";
 "catalog.general.0.0.open" = "Mostra la finestra di dialogo Apri";
 "catalog.general.0.0.none" = "Non fare nulla";

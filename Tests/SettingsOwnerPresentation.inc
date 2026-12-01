@@ -146,7 +146,7 @@ static void CheckOwnerPresentation(TSSettingsWindowController *shell) {
     // mark switch of Keyboard, and Keep magnification, display format and split when entering full screen and Show page number in
     // link popups of Preview were added; Syntax Coloring of Editor became a hidden setting; Highlight Index Entries by
     // Default of Editor was added; the system color check boxes of the cursor and the selection of Themes were added;
-    // Open Empty Document of General became the When Nothing Is Open menu.
+    // Open Empty Document of General became the When Nothing Else Is Open menu.
     Check(expected[0] == 53 && expected[1] == 17 && expected[2] == 2, @"Reference contains fifty-three switches and two exclusive spelling choices");
     {
         // Updates: Updates to Include above Automatic Checks; the last check and Check for Updates below the cards.

@@ -42,7 +42,7 @@
 "catalog.general.0.2.note.restore-off" = "O ajuste oculto RestoreWindows está desativado, então as janelas não são reabertas.";
 "catalog.general.0.0.title" = "Quando não houver nada aberto";
 "catalog.general.0.0.new" = "Criar novo documento";
-"catalog.general.0.0.open" = "Mostrar o diálogo Abrir";
+"catalog.general.0.0.open" = "Mostrar diálogo de abertura";
 "catalog.general.0.0.none" = "Não fazer nada";
 "catalog.general.0.1.title" = "Usar editor externo";
 "catalog.general.0.1.note" = "Ao abrir um arquivo de código-fonte, mostra apenas a pré-visualização; o código-fonte é editado em outro editor. Para editá-lo no TeXShop, use Abrir para editar...";

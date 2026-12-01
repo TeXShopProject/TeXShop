@@ -281,7 +281,7 @@ static void TSInstallAdvancedFindFieldStyle(void)
 }
 
 
-// When Nothing Is Open (Settings > General): asked at launch without documents and when the Dock icon is clicked
+// When Nothing Else Is Open (Settings > General): asked at launch without documents and when the Dock icon is clicked
 // while no window is open.
 - (BOOL)applicationShouldOpenUntitledFile:(NSApplication *)sender
 {
