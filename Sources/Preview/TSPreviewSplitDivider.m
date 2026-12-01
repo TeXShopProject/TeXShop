@@ -295,6 +295,14 @@ static __weak NSSplitView *TSPressedSplitView;
     }
     TSPressedSplitView = [hit isKindOfClass:[NSSplitView class]] ? (NSSplitView *)hit : nil;
 }
+// While the mouse button is held on a divider, NSSplitView follows the pointer on every event it gets,
+// not only when the mouse moves: a trackpad that senses pressure sends a pressure event between the
+// moves, and each of them places the divider too.
++ (BOOL)isDragEvent:(nullable NSEvent *)event
+{
+    return event.type == NSEventTypeLeftMouseDragged || event.type == NSEventTypePressure;
+}
+
 + (BOOL)isDividerDrag:(NSNotification *)notification
 {
     // A resize is a divider drag when it happens during a mouse drag that started on a divider of
@@ -302,7 +310,7 @@ static __weak NSSplitView *TSPressedSplitView;
     // resizes while the user drags something else is not dragged.
     NSSplitView *splitView = notification.object;
     if (![splitView isKindOfClass:[NSSplitView class]] || splitView.window == nil || splitView.window.inLiveResize ||
-        NSApp.currentEvent.type != NSEventTypeLeftMouseDragged)
+        ![TSPreviewSplitDivider isDragEvent:NSApp.currentEvent])
         return NO;
     return TSPressedSplitView == splitView;
 }
@@ -592,8 +600,12 @@ static __weak NSSplitView *TSPressedSplitView;
 // toolbar's band.
 - (CGFloat)splitView:(NSSplitView *)splitView constrainSplitPosition:(CGFloat)proposedPosition ofSubviewAt:(NSInteger)dividerIndex
 {
+    // Every event of the drag, also the release, places the divider the same way: otherwise it jumps
+    // between where the pointer is and where it should be.
+    NSEvent *event = NSApp.currentEvent;
+    BOOL release = event.type == NSEventTypeLeftMouseUp && self.dragging;
     if (self.partFolded == nil || splitView != self.splitView || splitView.subviews.count != 2 || dividerIndex != 0 ||
-        TSPressedSplitView != splitView || NSApp.currentEvent.type != NSEventTypeLeftMouseDragged)
+        TSPressedSplitView != splitView || !([TSPreviewSplitDivider isDragEvent:event] || release))
         return proposedPosition;
     CGFloat start = TSSplitStart(splitView), shared = TSSplitSharedLength(splitView);
     CGFloat minimum = [TSPreviewSplitDivider minimumLengthInSplitView:splitView];

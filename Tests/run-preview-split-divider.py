@@ -42,7 +42,7 @@ MUTATIONS = {
     'any-press-counts': ('TSPreviewSplitDivider.m',
         '    return TSPressedSplitView == splitView;\n', '    return YES;\n'),
     'no-drag-needed': ('TSPreviewSplitDivider.m',
-        '        NSApp.currentEvent.type != NSEventTypeLeftMouseDragged)\n', '        NO)\n'),
+        '        ![TSPreviewSplitDivider isDragEvent:NSApp.currentEvent])\n', '        NO)\n'),
     'every-resize': ('TSPreviewSplitDivider.m',
         '+ (BOOL)isDividerDrag:(NSNotification *)notification\n{\n', '+ (BOOL)isDividerDrag:(NSNotification *)notification\n{\n    return YES;\n'),
     'not-installed': ('TSPreviewWindow.m',
