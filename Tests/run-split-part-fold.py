@@ -3,7 +3,9 @@
 
 A part has a minimum length of 100 points, or 150 points beside the other; in a small
 window a third of the window. Dragged on beyond it, the divider goes on half as fast as
-the pointer at first and faster towards the edge, where the part is gone, without a jump.
+the pointer at first and faster towards the edge, but never more than one and a half times
+as fast, where the part is gone, without a jump: a hand moving a little near the edge moves
+the divider only a little, and the first part under the toolbar keeps the band until it folds.
 Let go shorter than half the minimum, the part closes in a moment and folds into the
 other part, and the owner is told which part and how long both parts were when the drag
 started; let go longer, it opens to the minimum again in a moment. Dragged back before
@@ -27,8 +29,11 @@ from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args, source_file
 
 MUTATIONS = {
-    'no-stretch': ('TSPreviewSplitDivider.m', '    return length <= 0 ? 0 : round(sqrt(length * minimum));\n', '    return MAX(0, length);\n'),
-    'stops-at-the-minimum': ('TSPreviewSplitDivider.m', '    return length <= 0 ? 0 : round(sqrt(length * minimum));\n', '    return minimum;\n'),
+    'no-stretch': ('TSPreviewSplitDivider.m', '    return round(1.5 * length - 0.5 * length * length / minimum);\n', '    return MAX(0, length);\n'),
+    'stops-at-the-minimum': ('TSPreviewSplitDivider.m', '    return round(1.5 * length - 0.5 * length * length / minimum);\n', '    return minimum;\n'),
+    'jumps-at-the-edge': ('TSPreviewSplitDivider.m', '    return round(1.5 * length - 0.5 * length * length / minimum);\n', '    return round(sqrt(length * minimum));\n'),
+    'band-gone-while-dragging': ('TSPreviewSplitDivider.m', '        return start + TSSplitStretchedLength(first, minimum);\n',
+                                 '        CGFloat length = TSSplitStretchedLength(first, minimum);\n        return length > 0 ? start + length : (splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds));\n'),
     'no-stretch-at-the-end': ('TSPreviewSplitDivider.m', '    if (second < minimum)\n        return start + shared - TSSplitStretchedLength(second, minimum);\n', ''),
     'fold-at-the-minimum': ('TSPreviewSplitDivider.m', '    CGFloat target = length < minimum / 2 ? 0 : minimum;\n', '    CGFloat target = length < minimum ? 0 : minimum;\n'),
     'never-folds': ('TSPreviewSplitDivider.m', '    CGFloat target = length < minimum / 2 ? 0 : minimum;\n', '    CGFloat target = minimum;\n'),
@@ -158,6 +163,18 @@ static NSPoint At(NSSplitView *split, CGFloat position) {
 // lastSeen: where the divider is when the button is released.
 static CGFloat lastSeen;
 static void (^afterRelease)(void);
+// Every step of a drag while it is logged: where the pointer is along the split, and where the divider is.
+static NSMutableArray<NSArray<NSNumber *> *> *stepLog;
+static void LogSteps(NSSplitView *split) {
+    [NSNotificationCenter.defaultCenter addObserverForName:NSSplitViewDidResizeSubviewsNotification object:split queue:nil usingBlock:^(NSNotification *note) {
+        NSEvent *event = NSApp.currentEvent;
+        if (stepLog == nil || event.type != NSEventTypeLeftMouseDragged)
+            return;
+        NSPoint p = [split convertPoint:event.locationInWindow fromView:nil];
+        CGFloat pointer = (split.isVertical ? p.x : p.y) - split.dividerThickness / 2;
+        [stepLog addObject:@[@(pointer), @(Position(split))]];
+    }];
+}
 static void Drag(NSSplitView *split, NSArray<NSNumber *> *through) {
     NSWindow *window = split.window;
     NSPoint from = At(split, Position(split));
@@ -213,7 +230,7 @@ static TSPreviewSplitDivider *Watch(NSSplitView *split) {
 }
 static BOOL Near(CGFloat a, CGFloat b) { return fabs(a - b) < 1.5; }
 // How long a part is with the pointer that far from the edge, beyond the minimum.
-static CGFloat Stretched(CGFloat length, CGFloat minimum) { return length >= minimum ? length : length <= 0 ? 0 : round(sqrt(length * minimum)); }
+static CGFloat Stretched(CGFloat length, CGFloat minimum) { return length >= minimum ? length : length <= 0 ? 0 : round(1.5 * length - 0.5 * length * length / minimum); }
 
 // A text view that, as AppKit does to a text that runs under the toolbar, scrolls its text when the
 // drag of the divider ends.
@@ -262,6 +279,32 @@ int main(int argc, char **argv) { @autoreleasepool {
         Drag(split, @[@(minimum * 0.5)]);
         Check(Near(lastSeen, Stretched(minimum * 0.5, minimum)) && lastSeen > minimum / 2 && lastSeen < minimum,
               [NSString stringWithFormat:@"%@: halfway to the edge, the part is between half the minimum and the minimum (%.1f)", kind, lastSeen]);
+        // Moved up and down by a few points near the edge, as a hand does, the divider moves with the pointer,
+        // at most one and a half times as far, and stays between the pointer and the minimum.
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        LogSteps(split);
+        stepLog = [NSMutableArray array];
+        NSMutableArray<NSNumber *> *jitter = [NSMutableArray arrayWithObject:@(minimum * 0.3)];
+        for (NSNumber *at in @[@8, @3, @9, @1, @6, @0, @5, @2, @10, @4, @-6, @7, @2])
+            [jitter addObject:at];
+        Drag(split, jitter);
+        BOOL steady = stepLog.count > 10, between = YES;
+        CGFloat worst = 0;
+        for (NSUInteger i = 1; i < stepLog.count; i++) {
+            CGFloat moved = fabs(stepLog[i][1].doubleValue - stepLog[i - 1][1].doubleValue);
+            CGFloat pointerMoved = fabs(stepLog[i][0].doubleValue - stepLog[i - 1][0].doubleValue);
+            worst = MAX(worst, moved - 1.5 * pointerMoved);
+            if (moved > 1.5 * pointerMoved + 1.5)
+                steady = NO;
+            CGFloat pointer = stepLog[i][0].doubleValue, at = stepLog[i][1].doubleValue;
+            if (pointer < minimum && (at < pointer - 1.5 || at > minimum + 1.5))
+                between = NO;
+        }
+        NSUInteger stepCount = stepLog.count;
+        stepLog = nil;
+        Check(steady, [NSString stringWithFormat:@"%@: near the edge the divider moves no more than one and a half times the pointer (%lu steps, worst %.1f over)", kind, (unsigned long)stepCount, worst]);
+        Check(between, [NSString stringWithFormat:@"%@: and stays between the pointer and the minimum", kind]);
+        foldCalls = 0;
         // Let go shorter than half the minimum, the part closes and folds into the other.
         [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
         CGFloat before1 = Position(split), before2 = end - before1;
@@ -325,7 +368,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         Drag(split, @[@(minimum * 0.2), @250]);
         Check(Near(Position(split), 250) && foldCalls == 0, [NSString stringWithFormat:@"%@: dragged back, the part opens again (%.1f)", kind, Position(split)]);
         // Let go just longer than half the minimum, it opens to the minimum again.
-        Drag(split, @[@(minimum * 0.3)]);
+        Drag(split, @[@(minimum * 0.45)]);
         Check(lastSeen >= minimum / 2 && Near(Position(split), minimum) && foldCalls == 0,
               [NSString stringWithFormat:@"%@: just past half, it opens to the minimum (%.1f)", kind, lastSeen]);
         // The program puts the divider anywhere.
@@ -362,6 +405,18 @@ int main(int argc, char **argv) { @autoreleasepool {
         Drag(split, @[@(band + 70)]);
         Check(Near(lastSeen, band + Stretched(70, 100)) && Near(Position(split), band + 100) && foldCalls == 0,
               [NSString stringWithFormat:@"under the toolbar: the first part opens to 100 points below the band (%.1f, %.1f)", lastSeen - band, Position(split) - band]);
+        // Dragged on into the band and back, the first part keeps the band until it folds: the second part
+        // does not run under the toolbar and back.
+        [split setPosition:band + 300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        LogSteps(split);
+        stepLog = [NSMutableArray array];
+        Drag(split, @[@(band + 20), @(band - 30), @(band + 5), @(band - 10), @(band + 8), @(band - 20)]);
+        CGFloat lowest = CGFLOAT_MAX;
+        for (NSArray<NSNumber *> *step in stepLog)
+            lowest = MIN(lowest, step[1].doubleValue);
+        Check(stepLog.count > 5 && Near(lowest, band), [NSString stringWithFormat:@"under the toolbar: dragged into the band, the divider stays below it (%.1f)", lowest - band]);
+        Check(foldCalls == 1, [NSString stringWithFormat:@"under the toolbar: let go there, it folds (%d)", foldCalls]);
+        stepLog = nil; foldCalls = 0;
         [split setPosition:band + 300 ofDividerAtIndex:0]; [split.window layoutIfNeeded];
         Drag(split, @[@(band + 10)]);
         Check(foldCalls == 1 && Near(foldedLengths[0].doubleValue, 300), [NSString stringWithFormat:@"under the toolbar: it folds, its length counted below the band (%@)", foldedLengths]);
