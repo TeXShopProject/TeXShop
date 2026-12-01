@@ -1342,6 +1342,12 @@
                                     <action selector="displayCommandCompletionQuickStart:" target="671" id="CcQ-St-Act"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Documentação completa da conclusão de comandos (em inglês)" id="CcF-Dc-Itm" identifier="TSShortcut.displayCommandCompletionDocumentation:.0">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="displayCommandCompletionDocumentation:" target="671" id="CcF-Dc-Act"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="Linhas de comentário e definições ocultas (em inglês)" id="no4-PK-1TO" identifier="TSShortcut.displayCommentLines:.0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>

@@ -152,6 +152,14 @@
     [self displayFile: fileName];
 }
 
+- (IBAction)displayCommandCompletionDocumentation:sender
+{
+    NSString				*fileName;
+    
+    fileName = [[NSBundle mainBundle] pathForResource:@"Command Completion For TeXShop" ofType:@"pdf" inDirectory:@"TeXShop/CommandCompletion"];
+    [self displayFile: fileName];
+}
+
 - (IBAction)displayTipsandTricks:sender
 {
 	NSString				*fileName;
