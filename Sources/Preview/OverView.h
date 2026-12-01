@@ -30,6 +30,9 @@
 @property PDFDisplayBox magnifiedBox;
 // The paper of the lens, the preview's paper; white when nil.
 @property (strong) NSColor *magnifiedPaperColor;
+// The part of this view that the lens shows. Views lying on the pages in it, such as a pinned
+// link popup, are shown magnified over the page (TSMagnifyingGlassDrawViews); none when empty.
+@property NSRect magnifiedViewRect;
 
 // - (void) dealloc;
 - (void) setDrawRubberBand: (BOOL)value;

@@ -2,6 +2,7 @@
 #import "TSLinkPreviewGeometry.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewAppearance.h"
+#import "TSMagnifyingGlass.h"
 #import <objc/runtime.h>
 
 // Sizes on screen, independent of the preview's magnification.
@@ -76,7 +77,8 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
 
 // In a dark preview the popup inverts what it draws, as the pages are inverted, and carries no
 // filters: a filter rendered the popup below the pixels of the screen, and blurred it.
-@interface TSLinkPreviewView () <TSPreviewInvertsItself>
+// The magnifying glass shows a pinned popup magnified with the page under it.
+@interface TSLinkPreviewView () <TSPreviewInvertsItself, TSMagnifyingGlassContent>
 @end
 
 @implementation TSLinkPreviewView
@@ -191,6 +193,11 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
         TSPreviewDrawInverted(self.bounds, ^{ [self drawContent]; });
     else
         [self drawContent];
+}
+
+- (void)drawForMagnifyingGlass
+{
+    [self drawContent];
 }
 
 - (void)drawContent

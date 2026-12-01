@@ -115,8 +115,10 @@
         [[NSGraphicsContext currentContext] setShouldAntialias: NO];
         [(self.magnifiedPaperColor ?: [NSColor whiteColor]) set];
         NSRectFill(theSelectionRect);
-        if (self.magnifiedPage)
+        if (self.magnifiedPage) {
             TSMagnifyingGlassDrawPage(self.magnifiedPage, self.magnifiedBox, magnifiedRect, theSelectionRect);
+            TSMagnifyingGlassDrawViews(self, self.magnifiedViewRect, theSelectionRect);
+        }
         else {
 // changed by Terada (from this line)
         [self.magnifiedImage drawInRect: theSelectionRect fromRect: magnifiedRect operation: NSCompositingOperationSourceOver fraction: 1.0 respectFlipped: YES hints: nil ]; //NSCompositeCopy NSCompositingOperationSourceOver

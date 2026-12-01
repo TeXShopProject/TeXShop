@@ -52,13 +52,63 @@ static inline void TSMagnifyingGlassDrawPage(PDFPage *page, PDFDisplayBox box, N
     CGContextRestoreGState(cg);
 }
 
+// A view lying on the pages, such as a pinned link popup, that the glass shows magnified
+// with the page under it. It draws as its drawRect: does, in the current graphics context
+// set up for its own coordinates, but light: the glass inverts the whole lens in a dark
+// preview.
+@protocol TSMagnifyingGlassContent
+- (void)drawForMagnifyingGlass;
+@end
+
+// The part of the view, in view coordinates, that a lens of size lens magnifying scale times
+// shows around point.
+static inline NSRect TSMagnifyingGlassSourceInView(NSPoint point, NSSize lens, CGFloat scale)
+{
+    return NSMakeRect(point.x - lens.width / 2 / scale, point.y - lens.height / 2 / scale,
+                      lens.width / scale, lens.height / scale);
+}
+
+// Draws the views beside overlay, in its superview, that show in the glass (TSMagnifyingGlassContent)
+// and lie in source, the part of overlay's coordinates that the lens shows, magnified into lens,
+// in the current graphics context set up for overlay. They are drawn in the order of the
+// subviews, so a later one covers an earlier one, as on screen.
+static inline void TSMagnifyingGlassDrawViews(NSView *overlay, NSRect source, NSRect lens)
+{
+    NSGraphicsContext *context = NSGraphicsContext.currentContext;
+    if (!context || !overlay.superview || NSIsEmptyRect(source) || NSIsEmptyRect(lens)) return;
+    CGContextRef cg = context.CGContext;
+    for (NSView *view in overlay.superview.subviews) {
+        if (view == overlay || view.isHiddenOrHasHiddenAncestor
+            || ![view conformsToProtocol:@protocol(TSMagnifyingGlassContent)]) continue;
+        NSRect frame = [overlay convertRect:view.bounds fromView:view];
+        if (!NSIntersectsRect(frame, source)) continue;
+        // From the view to the overlay: its origin and its two unit steps, so that a
+        // flipped view in a view that is not flipped, or the other way, comes out upright.
+        NSPoint origin = [overlay convertPoint:NSZeroPoint fromView:view];
+        NSPoint alongX = [overlay convertPoint:NSMakePoint(1, 0) fromView:view];
+        NSPoint alongY = [overlay convertPoint:NSMakePoint(0, 1) fromView:view];
+        CGAffineTransform toOverlay = CGAffineTransformMake(alongX.x - origin.x, alongX.y - origin.y,
+                                                            alongY.x - origin.x, alongY.y - origin.y, origin.x, origin.y);
+        CGAffineTransform magnify = CGAffineTransformMakeTranslation(NSMinX(lens), NSMinY(lens));
+        magnify = CGAffineTransformScale(magnify, NSWidth(lens) / NSWidth(source), NSHeight(lens) / NSHeight(source));
+        magnify = CGAffineTransformTranslate(magnify, -NSMinX(source), -NSMinY(source));
+        CGContextSaveGState(cg);
+        CGContextClipToRect(cg, NSRectToCGRect(lens));
+        CGContextConcatCTM(cg, CGAffineTransformConcat(toOverlay, magnify));
+        [NSGraphicsContext saveGraphicsState];
+        NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:cg flipped:view.isFlipped];
+        [(id<TSMagnifyingGlassContent>)view drawForMagnifyingGlass];
+        [NSGraphicsContext restoreGraphicsState];
+        CGContextRestoreGState(cg);
+    }
+}
+
 // For a pointer at point (view coordinates): the lens in view coordinates, and the
 // part of the page, as TSMagnifyingGlassDrawPage takes it, that the lens shows.
 static inline void TSMagnifyingGlassLayout(PDFView *view, PDFPage *page, PDFDisplayBox box, NSPoint point,
                                            NSSize lens, CGFloat scale, NSRect *lensInView, NSRect *imageSource)
 {
-    NSRect source = NSMakeRect(point.x - lens.width / 2 / scale, point.y - lens.height / 2 / scale,
-                               lens.width / scale, lens.height / scale);
+    NSRect source = TSMagnifyingGlassSourceInView(point, lens, scale);
     NSRect pageSource = [view convertRect:source toPage:page];
     *imageSource = NSRectFromCGRect(CGRectApplyAffineTransform(NSRectToCGRect(pageSource), [page transformForBox:box]));
     *lensInView = NSMakeRect(point.x - lens.width / 2, point.y - lens.height / 2, lens.width, lens.height);
