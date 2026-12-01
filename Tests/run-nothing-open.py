@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""When Nothing Is Open (Settings > General): NoDocumentAction, carried over from MakeEmptyDocument, 12 languages.
+"""When Nothing Else Is Open (Settings > General): NoDocumentAction, carried over from MakeEmptyDocument, 12 languages.
 
 Memory-only: no real settings domain is written and no window or dialog is shown."""
 from pathlib import Path
@@ -48,7 +48,7 @@ reference = re.search(r'(\w+) = \{isa = PBXFileReference; lastKnownFileType = so
 build = re.search(r'(\w+) = \{isa = PBXBuildFile; fileRef = ' + reference + ';', project).group(1)
 assert project.count(build) == 2, 'TSSettingsNothingOpen.m is compiled'
 
-expected = {'Base': ('When Nothing Is Open', 'Create New Document', 'Show Open Dialog', 'Do Nothing'),
+expected = {'Base': ('When Nothing Else Is Open', 'Create New Document', 'Show Open Dialog', 'Do Nothing'),
             'ja': ('何も開かれていなければ', '新規書類を作成', '“開く”ダイアログを表示', '何もしない')}
 for language, values in expected.items():
     s = strings(language)

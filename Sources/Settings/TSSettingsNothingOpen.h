@@ -2,7 +2,7 @@
 #import <Cocoa/Cocoa.h>
 NS_ASSUME_NONNULL_BEGIN
 
-/// When Nothing Is Open in Settings > General: what TeXShop does when it starts without a document to open or
+/// When Nothing Else Is Open in Settings > General: what TeXShop does when it starts without a document to open or
 /// restore, and when its Dock icon is clicked while no window is open (AppKit asks
 /// -applicationShouldOpenUntitledFile: in both cases).
 typedef NS_ENUM(NSInteger, TSNothingOpenAction) {

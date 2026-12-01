@@ -40,7 +40,7 @@
 "catalog.general.0.2.note.system-closes" = "Suit « Fermer les fenêtres à la fermeture d’une application » dans Bureau et Dock des Réglages Système. Quitter avec ⌥⌘Q ferme toutes les fenêtres.";
 "catalog.general.0.2.note.system-keeps" = "Suit « Fermer les fenêtres à la fermeture d’une application » dans Bureau et Dock des Réglages Système. Quitter avec ⌥⌘Q garde les fenêtres et les rouvre au prochain démarrage.";
 "catalog.general.0.2.note.restore-off" = "Le réglage caché RestoreWindows est désactivé ; les fenêtres ne sont donc pas rouvertes.";
-"catalog.general.0.0.title" = "Quand rien n’est ouvert";
+"catalog.general.0.0.title" = "Quand aucune fenêtre n’est ouverte";
 "catalog.general.0.0.new" = "Créer un nouveau document";
 "catalog.general.0.0.open" = "Afficher la fenêtre Ouvrir";
 "catalog.general.0.0.none" = "Ne rien faire";

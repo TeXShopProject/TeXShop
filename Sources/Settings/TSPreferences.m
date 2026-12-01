@@ -1402,7 +1402,7 @@ This method will be called when the matrix changes. Target 0 means 'all windows 
 
 
 
-/*" When Nothing Is Open "*/
+/*" When Nothing Else Is Open "*/
 - (IBAction)nothingOpenChosen:(NSPopUpButton *)sender
 {
     TSNothingOpenWrite(SUD, (TSNothingOpenAction)sender.selectedTag);

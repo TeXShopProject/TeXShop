@@ -40,10 +40,10 @@
 "catalog.general.0.2.note.system-closes" = "Volgt ‘Sluit vensters bij het stoppen van een app’ in ‘Bureaublad en Dock’ in Systeeminstellingen. Stoppen met ⌥⌘Q sluit alle vensters.";
 "catalog.general.0.2.note.system-keeps" = "Volgt ‘Sluit vensters bij het stoppen van een app’ in ‘Bureaublad en Dock’ in Systeeminstellingen. Stoppen met ⌥⌘Q behoudt de vensters en opent ze opnieuw bij de volgende start.";
 "catalog.general.0.2.note.restore-off" = "De verborgen instelling RestoreWindows staat uit, dus vensters worden niet opnieuw geopend.";
-"catalog.general.0.0.title" = "Als er niets open is";
-"catalog.general.0.0.new" = "Nieuw document aanmaken";
-"catalog.general.0.0.open" = "Open-venster tonen";
-"catalog.general.0.0.none" = "Niets doen";
+"catalog.general.0.0.title" = "Als er niets anders open is";
+"catalog.general.0.0.new" = "Maak nieuw document";
+"catalog.general.0.0.open" = "Toon dialoogvenster open";
+"catalog.general.0.0.none" = "Doe niets";
 "catalog.general.0.1.title" = "Stel in voor externe editor";
 "catalog.general.0.1.note" = "Bij het openen van een bronbestand alleen de voorvertoning tonen; de bron bewerkt u in een andere editor. Kies Archief > Open voor bewerking... om in TeXShop te bewerken.";
 "group.general.1.title" = "Vensters";

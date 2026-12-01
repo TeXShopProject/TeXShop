@@ -287,7 +287,7 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
     NSButton *editAlternate=[NSButton buttonWithTitle:@"" target:preferences action:@selector(openEnginesFolder:)];editAlternate.identifier=@"settings.alternate-engine-edit";preferences.editAlternateEnginesButton=editAlternate;views[@"settings.alternate-engine-edit"]=editAlternate;
     NSImage *infoImage=[NSImage imageWithSystemSymbolName:@"info.circle" accessibilityDescription:nil]?:[[NSImage alloc]initWithSize:NSMakeSize(16,16)];
     NSButton *alternateInfo=[NSButton buttonWithImage:infoImage target:preferences action:@selector(showAlternateEngineInfo:)];alternateInfo.identifier=@"settings.alternate-engine-info";alternateInfo.title=@"";alternateInfo.imagePosition=NSImageOnly;alternateInfo.bordered=NO;alternateInfo.contentTintColor=NSColor.secondaryLabelColor;preferences.alternateEngineInfoButton=alternateInfo;views[@"settings.alternate-engine-info"]=alternateInfo;
-    // When Nothing Is Open; the menu is filled by -refreshGeneralSettingsFromDefaults:.
+    // When Nothing Else Is Open; the menu is filled by -refreshGeneralSettingsFromDefaults:.
     NSPopUpButton *nothingOpen=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];nothingOpen.identifier=@"settings.nothing-open";nothingOpen.target=preferences;nothingOpen.action=@selector(nothingOpenChosen:);preferences.nothingOpenPopup=nothingOpen;views[@"settings.nothing-open"]=nothingOpen;
     // Windows When Quitting; the menu is filled by -refreshQuitWindows, also when TeXShop becomes active again after
     // System Settings.
