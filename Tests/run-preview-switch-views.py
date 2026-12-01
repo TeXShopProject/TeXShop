@@ -109,7 +109,7 @@ window_methods = [last_method(window_source, s) for s in (
     '- (void) mainSplitPdfKitWindow', '- (void)switchViews\n', '- (void)switchSplitParts\n', '- (void) splitPdfKitWindow:',
     '- (void) goToKitPage: sender', '- (IBAction) takeDestinationFromOutline: (id) sender')]
 view_methods = [last_method(view_source, s) for s in (
-    '- (void)saveLocation\n', '- (void)restoreLocation\n',
+    '- (void)saveLocation\n', '- (void)saveLocationAt:', '- (void)restoreLocation\n',
     # The drawer's outline (#25).
     '- (void) showPageInOutline:', '- (IBAction) takeDestinationFromOutline: (id) sender',
     '- (NSInteger) outlineView: (NSOutlineView *) outlineView numberOfChildrenOfItem:',
@@ -224,6 +224,10 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void) releaseSplitViewPlacement;
 - (void) fitSplitViewToContent;
 @property (strong) TSPreviewSplitDivider *previewSplitDivider;
+@property (weak) NSView *foldedSplitPart;
+@property (strong) NSArray<NSNumber *> *splitLengthsBeforeFold;
+@property TSPreviewPanePlace firstPlaceAtDragStart, secondPlaceAtDragStart;
+- (void)splitPartFolded:(NSView *)part lengthsBefore:(NSArray<NSNumber *> *)lengths;
 - (void)mainSplitPdfKitWindow;
 - (void)splitPdfKitWindow:(id)sender;
 - (void)switchViews;
@@ -310,6 +314,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)turnPagesOfNewDocument;
 - (void)moveSplitToCorrectSpot:(NSInteger)index;
 - (void)saveLocation;
+- (void)saveLocationAt:(TSPreviewPanePlace)place;
 - (void)restoreLocation;
 @end
 @implementation MyPDFKitView
