@@ -63,6 +63,7 @@
 #import "TSDocumentWindowGlass.h"
 #import "TSColorSupport.h"
 #import "TSPreviewAppearance.h"  // added by Terada
+#import "TSPreviewAutoscroll.h"
 
 
 
@@ -5232,6 +5233,7 @@ if (self.myDocument.useConTeXtSyncParser)
 
  - (void) mouseDown: (NSEvent *) theEvent
 {
+    TSPreviewPoolAutoscroll(self.documentView.enclosingScrollView.contentView);
     // A pinned popup stays until Escape; an ordinary one goes away.
     if (self.handlingLink) [self killTransientLinkPreview];
     pinnedLinkPreview.selectionIsRecent = NO;

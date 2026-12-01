@@ -356,6 +356,7 @@ program = r'''
 #import "TSContentWidth.h"
 #import "TSAdvancedFindController.h"
 #import "TSPreviewAppearance.h"
+#import "TSPreviewAutoscroll.h"
 #import "TSDocumentWindowGlass.h"
 #define SUD NSUserDefaults.standardUserDefaults
 #define FlashFixKey @"flash"
