@@ -3554,9 +3554,8 @@ where it was. The item appears over links to places in the same document.
 
 \section{Swap Views}\label{Switch_Views_Unsplit_Section}
 
-\mnu{Window}\To\mnu{Swap Views} (\optkey-2) works in the Preview window, and in the source window while it is split.
-In the single window of the source and the Preview, it works on the side that has the keyboard. While the source is not
-split, it is dimmed there.
+\mnu{Window}\To\mnu{Swap Views} (\optkey-2) works in the Preview window and in the source window. In the single window
+of the source and the Preview, it works on the side that has the keyboard.
 
 In a split Preview window, it exchanges the two parts. Each part takes along its place, display format, magnification and
 pinned popup, and the sizes of the parts stay as they were.
@@ -3571,11 +3570,16 @@ two. Each view keeps its own place, display format, magnification and pinned pop
 with Fit to Window while the other shows a detail at a high magnification. To revise a passage shown in either view,
 sync from it to the source, edit, and typeset.
 
+In a source window that is not split, Swap Views changes between two views of the text in the same way. Each view keeps
+the line at its top, how far it is scrolled sideways and its selection as they were when you left it, so you can write in
+one passage and look up another with \optkey-2. Lines you add or delete above a view while it is hidden move it along, so
+it still shows the same text. The first time, the other view starts where you are.
+
 \subsection{Swap Views and Split Windows Together}\label{Independence_Split_Window_Section}
 
 The two views of a window that is not split are separate from the bottom part of a split window, so you can work with
 three views. Splitting the window makes the view shown the top part; the bottom part is a view of its own. After the
-window is unsplit, \optkey-2 still shows the other view of Swap Views.
+window is unsplit, \optkey-2 still shows the other view of Swap Views. The source works the same way.
 
 None of these changes touch the PDF file: splitting, switching views and changing the display only change how
 TeXShop shows the file.

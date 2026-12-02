@@ -2,6 +2,7 @@
 #import "TSSavedFrame.h"
 #import "TSFontSupport.h"
 #import "TSSourceStatusBar.h"
+#import "TSSourceOtherView.h"
 #import "TSTextStatisticsPopover.h"
 #import "TSFindInterface.h"
 #import "TSPreferenceKey.h"
@@ -104,6 +105,8 @@
 #define MAXNUMOFTABS 20
 
 @interface TSDocument ()
+// The other view of a source that is not split, for Swap Views (#83).
+@property (strong) TSSourceOtherView *sourceOtherView;
 // While macOS brings the windows of the document back on launch: they are then put in their place among
 // the windows by macOS, and the source is not brought in front of them (#71).
 @property BOOL loadingRestoredWindows;
@@ -3982,34 +3985,23 @@ static CGFloat TSSourcePartSeenLength(NSScrollView *part, BOOL sideBySide)
     return MAX(0, NSHeight(clip.frame) - insets.top - insets.bottom);
 }
 
-// How far a part of the split source is scrolled sideways, from the left of what can be seen of it.
-static CGFloat TSSourcePartSeenLeft(NSScrollView *part)
-{
-    NSClipView *clip = part.contentView;
-    return NSMinX(clip.bounds) + clip.contentInsets.left;
-}
-
-static void TSSourcePartScrollToSeenLeft(NSScrollView *part, CGFloat left)
-{
-    NSClipView *clip = part.contentView;
-    NSRect bounds = clip.bounds;
-    bounds.origin.x = left - clip.contentInsets.left;
-    NSPoint target = [clip constrainBoundsRect: bounds].origin;
-    if (fabs(target.x - NSMinX(clip.bounds)) < 0.5)
-        return;
-    target.y = NSMinY(clip.bounds);
-    [clip scrollToPoint: target];
-    [part reflectScrolledClipView: clip];
-}
-
-// Swap Views in the split source: the two parts change places. Each part goes to the other place as it
-// is, with the text at its top, its selection and the size that can be seen of it, and the keyboard
-// and the current line stay in it, so typing goes on where it was. Its width along the text does not
-// change, so its text is not laid out again. Swapping again gives back the first arrangement.
+// Swap Views in the source. In a split source the two parts change places. Each part goes to the other
+// place as it is, with the text at its top, its selection and the size that can be seen of it, and the
+// keyboard and the current line stay in it, so typing goes on where it was. Its width along the text does
+// not change, so its text is not laid out again. Swapping again gives back the first arrangement.
 - (void) switchSplitViews: (id)sender
 {
-    if (! windowIsSplit || scrollView.superview != splitView || scrollView2.superview != splitView ||
-        splitView.subviews.count != 2)
+    // A source that is not split: it changes between two views (TSSourceOtherView.h).
+    if (! windowIsSplit) {
+        if (scrollView.window == nil || textView1.enclosingScrollView != scrollView)
+            return;
+        if (self.sourceOtherView == nil)
+            self.sourceOtherView = [TSSourceOtherView new];
+        [self.sourceOtherView switchTextView: textView1];
+        [self.sourceStatusBar selectionDidChange];
+        return;
+    }
+    if (scrollView.superview != splitView || scrollView2.superview != splitView || splitView.subviews.count != 2)
         return;
     NSScrollView *first = (NSScrollView *)splitView.subviews[0], *second = (NSScrollView *)splitView.subviews[1];
     NSTextView *firstText = first == scrollView ? textView1 : textView2, *secondText = first == scrollView ? textView2 : textView1;
@@ -7287,11 +7279,11 @@ if (! useFullSplitWindow) {
 
 	}
 
-	// Swap Views swaps the parts of the split source, in its own window, not from the console or another
-	// window in front of it.
+	// Swap Views swaps the parts of the split source, or the two views of a source that is not split, in
+	// its own window, not from the console or another window in front of it.
 	if ([anItem action] == @selector(switchSplitViews:)) {
 		NSWindow *key = [NSApp keyWindow];
-		return windowIsSplit && key != nil && (key == textWindow || key == fullSplitWindow);
+		return key != nil && (key == textWindow || key == fullSplitWindow);
 	}
 	// forsplit
 	if ([anItem action] == @selector(splitWindow:)) {
