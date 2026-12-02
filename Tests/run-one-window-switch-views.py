@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Window > Swap Preview Views and Window > Split Window in the combined window (#83).
+"""Window > Swap Views and Window > Split Window in the combined window (#83).
 
-The combined window passes Swap Preview Views to the Preview window, which keeps the split of the
-preview there as well: the split parts change places, and an unsplit preview changes between its two
-views (#25, #60). It works only while the keyboard is on the side of the Preview, in a part or in a
-field above them; while the source has the keyboard the item is dimmed and its shortcut does nothing.
+Swap Views works on the side with the keyboard. With the keyboard on the side of the Preview, in a part
+or in a field above them, the combined window passes it to the Preview window, which keeps the split of
+the preview there as well: the split parts change places, and an unsplit preview changes between its
+two views (#25, #60). With the keyboard on the side of the source, it goes to the document, which swaps
+the parts of a split source (run-source-swap-views.py); while the source is not split the item is
+dimmed and its shortcut does nothing.
 Split Window, from the menu or its shortcuts, splits the side with the keyboard and is checked as that
 side is split: the Preview with the orientation of the item (Split Window Vertically too), or else
 the source. The production methods run unchanged in an off-screen window with stand-ins for the
@@ -21,9 +23,14 @@ MUTATIONS = {
                      '- (void)notSwitchSplitViews: (id)sender\n{\n'),
     'not-passed-on': ('combined', '    [self.myDocument.pdfKitWindow switchSplitViews: sender];\n', '    ;\n'),
     'always-parts': ('preview', '    if (self.windowIsSplit)\n', '    if (YES)\n'),
-    # Swap Preview Views is enabled and works with the keyboard in the source too, as before.
-    'swap-from-source': ('combined', '    if (! [self.myDocument fullSplitFocusIsInPreview])\n        return;\n', ''),
-    'swap-enabled-in-source': ('combined', '        return [self.myDocument fullSplitFocusIsInPreview];', '        return YES;'),
+    # Swap Views always goes to the Preview, as before.
+    'swap-always-preview': ('combined', '    if ([self.myDocument fullSplitFocusIsInPreview])\n        [self.myDocument.pdfKitWindow switchSplitViews: sender];\n    else\n        [self.myDocument switchSplitViews: sender];\n',
+                            '    [self.myDocument.pdfKitWindow switchSplitViews: sender];\n'),
+    'swap-source-not-passed-on': ('combined', '    else\n        [self.myDocument switchSplitViews: sender];\n', ''),
+    'swap-enabled-in-unsplit-source': ('combined', '        return self.isKeyWindow && ([self.myDocument fullSplitFocusIsInPreview] || [self.myDocument validateMenuItem:item]);', '        return YES;'),
+    'swap-dimmed-in-source': ('combined', '        return self.isKeyWindow && ([self.myDocument fullSplitFocusIsInPreview] || [self.myDocument validateMenuItem:item]);', '        return self.isKeyWindow && [self.myDocument fullSplitFocusIsInPreview];'),
+    # Swap Views works from the console or a panel in front of the window, as before.
+    'swap-from-another-window': ('combined', '        return self.isKeyWindow && ([self.myDocument fullSplitFocusIsInPreview] || [self.myDocument validateMenuItem:item]);', '        return ([self.myDocument fullSplitFocusIsInPreview] || [self.myDocument validateMenuItem:item]);'),
     # Split Window always splits the source, as before.
     'split-always-source': ('combined', '    if ([self.myDocument fullSplitFocusIsInPreview])\n        [self.myDocument.pdfKitWindow splitPdfKitWindow: sender];\n    else\n', ''),
     'split-state-of-source': ('combined', '    if (item.action == @selector(splitWindow:) && [self.myDocument fullSplitFocusIsInPreview])\n        return [self.myDocument.pdfKitWindow validateMenuItem:item];\n', ''),
@@ -102,7 +109,7 @@ for nib in sorted((root / 'Resources/Interfaces').glob('*.lproj/MainMenu.nib/des
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
-static int partSwitches, viewSwitches, forwards, previewSplits, sourceSplits;
+static int partSwitches, viewSwitches, forwards, previewSplits, sourceSplits, sourceSwaps;
 static id lastSender, lastSplitSender;
 @interface MyPDFKitView : NSView
 @end
@@ -150,7 +157,10 @@ FOCUS
 // As TSDocument: Split Window splits the source and is checked while it is split, Use One Window while it is on.
 - (void)splitWindow:(id)sender { sourceSplits++; lastSplitSender = sender; self.sourceSplit = ! self.sourceSplit; }
 - (void)doMove:(id)sender {}
+// As TSDocument: Swap Views swaps the parts of the source while it is split, and is enabled only then.
+- (void)switchSplitViews:(id)sender { if (self.sourceSplit) sourceSwaps++; }
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if (item.action == @selector(switchSplitViews:)) return self.sourceSplit;
     if (item.action == @selector(splitWindow:)) { item.state = self.sourceSplit ? NSControlStateValueOn : NSControlStateValueOff; return YES; }
     if (item.action == @selector(doMove:)) { item.state = self.oneWindow ? NSControlStateValueOn : NSControlStateValueOff; return YES; }
     return NO;
@@ -180,7 +190,10 @@ FOCUS
 - (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar { return @[@"LabelsSplit", @"GotoPageSplit", @"SearchKITSplit"]; }
 - (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar { return [self toolbarDefaultItemIdentifiers:toolbar]; }
 @end
+static BOOL windowInFront = YES;
 @implementation TSFullSplitWindow
+// The window is never ordered on screen; whether it is the key window is said here.
+- (BOOL)isKeyWindow { return windowInFront; }
 FORWARD
 SPLIT
 VALIDATE
@@ -228,47 +241,62 @@ int main(void) {
         w.toolbar = toolbar;
         check(toolbar.items.count == 3 && maker.searchItem && maker.pageField && maker.sourceItemField, @"the toolbar has its items");
 
-        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Swap Preview Views" action:@selector(switchSplitViews:) keyEquivalent:@"2"];
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Swap Views" action:@selector(switchSplitViews:) keyEquivalent:@"2"];
         item.keyEquivalentModifierMask = NSEventModifierFlagOption;
-        check([w respondsToSelector:@selector(switchSplitViews:)], @"the combined window answers Swap Preview Views");
+        check([w respondsToSelector:@selector(switchSplitViews:)], @"the combined window answers Swap Views");
 
         // The preview is split: the keyboard in the lower part, in the field above the parts, then in the source.
         d.pdfKitWindow.windowIsSplit = YES;
         [w makeFirstResponder:lower];
-        check([w validateMenuItem:item], @"Swap Preview Views is enabled with the keyboard in a part of the Preview");
-        check([lower tryToPerform:@selector(switchSplitViews:) with:item], @"Swap Preview Views reaches the window from the preview");
+        check([w validateMenuItem:item], @"Swap Views is enabled with the keyboard in a part of the Preview");
+        check([lower tryToPerform:@selector(switchSplitViews:) with:item], @"Swap Views reaches the window from the preview");
+        // The console or a panel in front of the window has the keyboard: the item is dimmed.
+        windowInFront = NO;
+        check(! [w validateMenuItem:item], @"Swap Views is dimmed while another window is in front");
+        windowInFront = YES;
         check(forwards == 1 && lastSender == item && partSwitches == 1 && viewSwitches == 0, @"the split parts change places");
         check([w makeFirstResponder:previewField] && [w.firstResponder isKindOfClass:[NSText class]], @"a field editor has the keyboard above the parts");
-        check([w validateMenuItem:item], @"Swap Preview Views is enabled with the keyboard in a field on the side of the Preview");
+        check([w validateMenuItem:item], @"Swap Views is enabled with the keyboard in a field on the side of the Preview");
         [w makeFirstResponder:text];
-        check(! [w validateMenuItem:item], @"Swap Preview Views is dimmed with the keyboard in the source");
+        check(! [w validateMenuItem:item], @"Swap Views is dimmed with the keyboard in the unsplit source");
         [text tryToPerform:@selector(switchSplitViews:) with:item];
-        check(forwards == 1 && partSwitches == 1, @"its shortcut does nothing with the keyboard in the source");
+        check(forwards == 1 && partSwitches == 1 && sourceSwaps == 0, @"its shortcut does nothing with the keyboard in the unsplit source");
         [w makeFirstResponder:sourceField];
-        check(! [w validateMenuItem:item], @"Swap Preview Views is dimmed with the keyboard in a field on the side of the source");
+        check(! [w validateMenuItem:item], @"Swap Views is dimmed with the keyboard in a field on the side of the unsplit source");
         [w makeFirstResponder:nil];
         check(! [w validateMenuItem:item], @"and with the keyboard nowhere");
+        // The source is split: Swap Views swaps its parts, and leaves the split Preview as it is.
+        d.sourceSplit = YES;
+        [w makeFirstResponder:text];
+        check([w validateMenuItem:item], @"Swap Views is enabled with the keyboard in the split source");
+        check([text tryToPerform:@selector(switchSplitViews:) with:item], @"Swap Views reaches the window from the source");
+        check(sourceSwaps == 1 && forwards == 1 && partSwitches == 1, @"the parts of the source change places, not those of the Preview");
+        [w makeFirstResponder:lower];
+        check([w validateMenuItem:item], @"back in the Preview it is enabled");
+        [lower tryToPerform:@selector(switchSplitViews:) with:item];
+        check(sourceSwaps == 1 && forwards == 2 && partSwitches == 2, @"and swaps the parts of the Preview, not those of the source");
+        d.sourceSplit = NO;
 
         // The search field and the page number in the toolbar over the Preview, while you type in them.
         for (NSTextField *field in @[maker.searchItem.searchField, maker.pageField]) {
             check([w makeFirstResponder:field] && [w.firstResponder isKindOfClass:[NSText class]], @"a field editor has the keyboard in the toolbar");
-            check([w validateMenuItem:item], @"Swap Preview Views is enabled while you type in a field of the toolbar over the Preview");
+            check([w validateMenuItem:item], @"Swap Views is enabled while you type in a field of the toolbar over the Preview");
         }
         [w.firstResponder tryToPerform:@selector(switchSplitViews:) with:item];
-        check(forwards == 2 && partSwitches == 2, @"and the parts change places from there");
+        check(forwards == 3 && partSwitches == 3 && sourceSwaps == 1, @"and the parts change places from there");
         [w makeFirstResponder:maker.sourceItemField];
-        check(! [w validateMenuItem:item], @"Swap Preview Views is dimmed while you type in a field of an item of the source");
+        check(! [w validateMenuItem:item], @"Swap Views is dimmed while you type in a field of an item of the unsplit source");
         [w makeFirstResponder:text];
 
         // The preview is not split: the two views of the one part (#60).
         d.pdfKitWindow.windowIsSplit = NO;
         [lower removeFromSuperview];
         [w makeFirstResponder:upper];
-        check([w validateMenuItem:item], @"Swap Preview Views is enabled in the unsplit preview");
-        check([upper tryToPerform:@selector(switchSplitViews:) with:item], @"Swap Preview Views reaches the window from the unsplit preview");
-        check(forwards == 3 && partSwitches == 2 && viewSwitches == 1, @"the unsplit preview changes to its other view");
+        check([w validateMenuItem:item], @"Swap Views is enabled in the unsplit preview");
+        check([upper tryToPerform:@selector(switchSplitViews:) with:item], @"Swap Views reaches the window from the unsplit preview");
+        check(forwards == 4 && partSwitches == 3 && viewSwitches == 1, @"the unsplit preview changes to its other view");
         [upper tryToPerform:@selector(switchSplitViews:) with:item];
-        check(forwards == 4 && viewSwitches == 2, @"and back");
+        check(forwards == 5 && viewSwitches == 2, @"and back");
 
         // Window > Split Window and Split Window Vertically split the side with the keyboard and are
         // checked as that side is split; Use One Window is checked while the document is in the combined window.

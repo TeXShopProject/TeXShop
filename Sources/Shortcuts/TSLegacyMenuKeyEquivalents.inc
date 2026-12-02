@@ -218,6 +218,11 @@ static NSString *TSLegacyFormerTitleIdentifier(NSString *title)
         // Show Syntax Color and Syntax Color expl3 Code before 6.00, in every language.
         for (NSString *former in @[@"Afficher la coloration syntaxique", @"Colorazione sintassi", @"Exibir destaque de sintaxe", @"Mostrar resaltado de sintaxis", @"Show Syntax Color", @"Syntaxhervorhebung anzeigen", @"Toggle Syntax Color", @"显示语法高亮", @"구문색상 끄기/켜기"]) map[TSLegacyComparableTitle(former)] = @"TSShortcut.toggleSyntaxColor:.14";
         for (NSString *former in @[@"Coloration syntaxique du code expl3", @"Colorazione sintassi codice expl3", @"Coloração de sintaxe do código expl3", @"Código exp da cor da sintaxe", @"Sintaxis de código expl3", @"Sintaxă Cod expl culoare", @"Syntax Color expl3 Code", @"Syntaxis Kleur expl3-code", @"expl3 구문 강조", @"expl3-Syntax farblich hervorheben"]) map[TSLegacyComparableTitle(former)] = @"TSShortcut.toggleExplColor:.0";
+        // Swap Views, named after the Preview for a while before 6.00 was released, in every language.
+        for (NSString *former in @[@"Swap Preview Views", @"Vorschauansichten vertauschen", @"Intercambiar vistas del PDF", @"Permuter les vues de la page",
+                                   @"Scambia viste dell’anteprima", @"プレビューの表示を入れ替え", @"미리보기 보기 맞바꾸기", @"Wissel voorvertoningsweergaven",
+                                   @"Trocar vistas da pré-visualização", @"Trocar visualizações da pré-visualização", @"Inversați vizualizările previzualizării", @"交换预览视图"])
+            map[TSLegacyComparableTitle(former)] = @"TSShortcut.switchSplitViews:.0";
         // Help menu titles corrected in 6.00.
         map[TSLegacyComparableTitle(@"最近使用的TeX字体")] = @"TSShortcut.displayRecentTeXFonts:.0";
         map[TSLegacyComparableTitle(@"魔术行; 隐藏设置")] = @"TSShortcut.displayCommentLines:.0";

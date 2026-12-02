@@ -166,7 +166,7 @@ static void settle(NSWindow *w) {
 - (NSPanel *)magnificationPanel;
 - (BOOL)validatePreviewLayoutItem:(NSMenuItem *)item;
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item;
-// Split Window and Swap Preview Views of the single window ask where the keyboard is; not used here.
+// Split Window and Swap Views of the single window ask where the keyboard is; not used here.
 - (BOOL)fullSplitFocusIsInPreview;
 - (id)pdfKitWindow;
 @end

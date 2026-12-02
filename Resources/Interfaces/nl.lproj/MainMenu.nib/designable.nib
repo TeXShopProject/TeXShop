@@ -1251,7 +1251,7 @@
                                     <action selector="splitWindow:" target="-1" id="JJK-WE-lwv"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Wissel voorvertoningsweergaven" keyEquivalent="2" id="AnX-8H-hby" identifier="TSShortcut.switchSplitViews:.0">
+                            <menuItem title="Wissel weergaven om" keyEquivalent="2" id="AnX-8H-hby" identifier="TSShortcut.switchSplitViews:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="switchSplitViews:" target="-1" id="Nps-7P-gWQ"/>

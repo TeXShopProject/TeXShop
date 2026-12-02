@@ -3972,6 +3972,76 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
     TSSplitToggleItemsFollowSplit();
 }
 
+// The length of a part of the split source that shows the text, along the split.
+static CGFloat TSSourcePartSeenLength(NSScrollView *part, BOOL sideBySide)
+{
+    NSClipView *clip = part.contentView;
+    NSEdgeInsets insets = clip.contentInsets;
+    if (sideBySide)
+        return MAX(0, NSWidth(clip.frame) - insets.left - insets.right);
+    return MAX(0, NSHeight(clip.frame) - insets.top - insets.bottom);
+}
+
+// How far a part of the split source is scrolled sideways, from the left of what can be seen of it.
+static CGFloat TSSourcePartSeenLeft(NSScrollView *part)
+{
+    NSClipView *clip = part.contentView;
+    return NSMinX(clip.bounds) + clip.contentInsets.left;
+}
+
+static void TSSourcePartScrollToSeenLeft(NSScrollView *part, CGFloat left)
+{
+    NSClipView *clip = part.contentView;
+    NSRect bounds = clip.bounds;
+    bounds.origin.x = left - clip.contentInsets.left;
+    NSPoint target = [clip constrainBoundsRect: bounds].origin;
+    if (fabs(target.x - NSMinX(clip.bounds)) < 0.5)
+        return;
+    target.y = NSMinY(clip.bounds);
+    [clip scrollToPoint: target];
+    [part reflectScrolledClipView: clip];
+}
+
+// Swap Views in the split source: the two parts change places. Each part goes to the other place as it
+// is, with the text at its top, its selection and the size that can be seen of it, and the keyboard
+// and the current line stay in it, so typing goes on where it was. Its width along the text does not
+// change, so its text is not laid out again. Swapping again gives back the first arrangement.
+- (void) switchSplitViews: (id)sender
+{
+    if (! windowIsSplit || scrollView.superview != splitView || scrollView2.superview != splitView ||
+        splitView.subviews.count != 2)
+        return;
+    NSScrollView *first = (NSScrollView *)splitView.subviews[0], *second = (NSScrollView *)splitView.subviews[1];
+    NSTextView *firstText = first == scrollView ? textView1 : textView2, *secondText = first == scrollView ? textView2 : textView1;
+
+    CGFloat firstOffset = 0, secondOffset = 0;
+    NSUInteger firstTop = [TSPreviewSplitDivider topCharacterOfTextView: firstText offset: &firstOffset];
+    NSUInteger secondTop = [TSPreviewSplitDivider topCharacterOfTextView: secondText offset: &secondOffset];
+    CGFloat firstLeft = TSSourcePartSeenLeft(first), secondLeft = TSSourcePartSeenLeft(second);
+
+    // The part that comes first gets, inside its frame and its insets, the length that can be seen of
+    // it now; what the first place does not show of a part, as the band under the toolbar over parts
+    // one above the other, stays with that place.
+    BOOL sideBySide = splitView.isVertical;
+    CGFloat firstFrame = sideBySide ? NSWidth(first.frame) : NSHeight(first.frame);
+    CGFloat firstSeen = TSSourcePartSeenLength(first, sideBySide), secondSeen = TSSourcePartSeenLength(second, sideBySide);
+    CGFloat start = sideBySide ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds);
+    // AppKit reorders the parts without taking them out of the window, so the keyboard stays where it is.
+    [splitView setSubviews: @[second, first]];
+    [splitView adjustSubviews];
+    [splitView setPosition: start + secondSeen + (firstFrame - firstSeen) ofDividerAtIndex: 0];
+    [splitView layoutSubtreeIfNeeded];
+
+    // The insets of a part change with its place, as the band under the toolbar and the rounded corners
+    // of the window: each shows again the text at its top and at its left.
+    [TSPreviewSplitDivider scrollTextView: firstText toCharacter: firstTop offset: firstOffset];
+    [TSPreviewSplitDivider scrollTextView: secondText toCharacter: secondTop offset: secondOffset];
+    TSSourcePartScrollToSeenLeft(first, firstLeft);
+    TSSourcePartScrollToSeenLeft(second, secondLeft);
+
+    [self.sourceStatusBar selectionDidChange];
+}
+
 // A part of the split source was dragged away and let go there: it folds into the other part, and
 // the source is no longer split, as after Split Window. The text that part showed stays where it is,
 // with its selection.
@@ -7217,6 +7287,12 @@ if (! useFullSplitWindow) {
 
 	}
 
+	// Swap Views swaps the parts of the split source, in its own window, not from the console or another
+	// window in front of it.
+	if ([anItem action] == @selector(switchSplitViews:)) {
+		NSWindow *key = [NSApp keyWindow];
+		return windowIsSplit && key != nil && (key == textWindow || key == fullSplitWindow);
+	}
 	// forsplit
 	if ([anItem action] == @selector(splitWindow:)) {
 		if (windowIsSplit)
