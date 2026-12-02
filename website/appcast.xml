@@ -27,7 +27,7 @@ If you use a 6.00 beta, RC1, RC2, RC3, RC4 or RC5 with Settings → Updates → 
 - A new annotation is selected as soon as it is made, so Edit Text…, Show Colors and Show Fonts act on it at once, and More of the annotation toolbar is available only in Edit Mode. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#49](https://github.com/TeXShopProject/TeXShop/issues/49)).
 - After TeXShop is quit with its windows kept, a source comes back in the single window or in separate windows as it was, each window comes back in front of or behind the others and minimized in the Dock as it was, and a closed Preview stays closed. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#71](https://github.com/TeXShopProject/TeXShop/issues/71)).
 - Opening a document no longer makes its windows taller each time.
-- Settings → General → Windows When Quitting chooses whether the windows are kept when TeXShop quits and open again at the next launch, or are closed, instead of following System Settings.
+- Settings → General → Windows When Quitting can keep the windows when TeXShop quits and open them again at the next launch, or close them, for TeXShop alone; by default it follows System Settings as before.
 - Settings → General → When Nothing Else Is Open chooses whether TeXShop creates a new document, shows the Open dialog or does nothing when it starts without a document to open or when its Dock icon is clicked while no window is open.
 - Fourteen new themes are based on the themes of CotEditor by 1024jp. A theme added to TeXShop in a new version also appears in the theme list of earlier users; a theme of their own with the same name is kept.
 - TeXShop → Select TeXShop as Default TeX Editor asks macOS once, so only one confirmation appears. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#86](https://github.com/TeXShopProject/TeXShop/issues/86)).
@@ -110,7 +110,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - Autosave and Versions can be turned off, the first page can be shown alone as a cover, @ can count as part of command names, expl3 and index highlighting can be on at opening, the markers for invisible characters can be chosen, the left and right arrow keys can always turn pages, the Preview can keep its magnification, display format and split in full screen, the Advanced Find panel can be kept on top, and window opacity can also be typed as a number.
 - In Settings → Preview and Settings → Editor, the settings for how a document opens are put together in one group, When a Document Opens.
 - General links to Comment Lines and Hidden Settings.
-- Settings → General → Windows When Quitting chooses whether the windows are kept when TeXShop quits and open again at the next launch, or are closed, instead of following System Settings.
+- Settings → General → Windows When Quitting can keep the windows when TeXShop quits and open them again at the next launch, or close them, for TeXShop alone; by default it follows System Settings as before.
 - Settings → General → When Nothing Else Is Open chooses whether TeXShop creates a new document, shows the Open dialog or does nothing when it starts without a document to open or when its Dock icon is clicked while no window is open.
 
 ## App icon and appearance
