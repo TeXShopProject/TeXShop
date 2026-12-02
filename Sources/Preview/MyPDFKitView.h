@@ -315,6 +315,9 @@
 // pinned popup stays with it.
 - (void)switchToOtherView;
 - (void)settlePagedScrollers;
+// The left end of the top edge of what can be read, in window coordinates: below the toolbar,
+// a bar under it and the band of a pane, where these lie over the view.
+- (NSPoint)readableTopInWindow;
 // Closes the pinned popup kept by the other view, as Link Popups and turning the pages do.
 - (void)closeOtherViewPinnedLinkPreview;
 - (void)recacheMarquee;

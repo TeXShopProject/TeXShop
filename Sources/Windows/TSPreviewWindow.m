@@ -1038,8 +1038,10 @@ static BOOL TSPreviewWindowsTerminating = NO;
     [upperView cleanupMarqueeKeepingPinnedLinkPreview];
     [lowerView cleanupMarqueeKeepingPinnedLinkPreview];
 
-    TSPreviewPanePlace upper = TSPreviewPaneCapture(upperView);
-    TSPreviewPanePlace lower = TSPreviewPaneCapture(lowerView);
+    // What can be read at the top of each part: the top part lies under the toolbar, and only
+    // its part below the band can be read, so the place goes from there to there (#83).
+    TSPreviewPanePlace upper = TSPreviewPaneCaptureAt(upperView, [upperView readableTopInWindow]);
+    TSPreviewPanePlace lower = TSPreviewPaneCaptureAt(lowerView, [lowerView readableTopInWindow]);
     NSInteger upperStyle = upperView.pageStyle, lowerStyle = lowerView.pageStyle;
     NSInteger upperFirstStyle = upperView.firstPageStyle, lowerFirstStyle = lowerView.firstPageStyle;
     NSInteger upperResize = upperView.resizeOption, lowerResize = lowerView.resizeOption;
@@ -1093,8 +1095,8 @@ static BOOL TSPreviewWindowsTerminating = NO;
     [upperView setCurrentSelection:lowerSelection];
     [lowerView setCurrentSelection:upperSelection];
 
-    TSPreviewPaneRestore(upperView, lower);
-    TSPreviewPaneRestore(lowerView, upper);
+    TSPreviewPaneRestoreAt(upperView, lower, [upperView readableTopInWindow]);
+    TSPreviewPaneRestoreAt(lowerView, upper, [lowerView readableTopInWindow]);
     [upperView fitContentWidth];
     [lowerView fitContentWidth];
 
