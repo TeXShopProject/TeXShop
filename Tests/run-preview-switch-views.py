@@ -17,6 +17,8 @@ from production_fragments import closing_brace, method, verify_embedded
 MUTATIONS = {
     # window code
     'divider-stays': ('window', '    [splitView setPosition:start + lowerExtent ofDividerAtIndex:0];\n', ''),
+    'band-counted': ('window', '    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds) + TSDocumentWindowHiddenTop(splitView);\n',
+                     '    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds);\n'),
     'magnification-stays': ('window', '            [view setMagnification:scales[i]];\n', '            ;\n'),
     'content-width-not-fitted': ('window', '    [lowerView fitContentWidth];\n', ''),
     'format-stays': ('window', '        if (view.pageStyle != styles[i]) {', '        if (NO) {'),
@@ -1224,11 +1226,21 @@ int main(int argc, char **argv) { @autoreleasepool {
                   [NSString stringWithFormat:@"under the toolbar, switch %d: the popup in view stays at its place on its page (%.1f,%.1f for %.1f,%.1f)",
                    i, NSMinX(v), NSMaxY(v), NSMinX(seenPlace), NSMaxY(seenPlace)]);
         }
-        // Hidden below the bottom edge of the top part, the popup can be seen in the larger
-        // bottom part after one switch; switching back gives it its place again, out of view.
+        // Hidden below the bottom edge of the top part, the popup stays out of view in the bottom
+        // part after one switch, which takes along the size of the top part that can be seen;
+        // switching back gives it its place again, out of view.
         [p.upper doKillPopup]; [p.lower doKillPopup];
         NSSplitView *sv = p.window.pdfKitSplitView;
         [sv setPosition:round(band + (NSHeight(sv.bounds) - band) * 0.4) ofDividerAtIndex:0]; settle(p.window);
+        // Each part takes along the size that can be seen: the band over the top part is not counted.
+        CGFloat seenUpper = NSHeight(p.upper.frame) - band, seenLower = NSHeight(p.lower.frame);
+        [p.window switchViews]; settle(p.window);
+        check(near(NSHeight(p.upper.frame) - band - seenLower) && near(NSHeight(p.lower.frame) - seenUpper),
+              [NSString stringWithFormat:@"under the toolbar: the parts change the sizes that can be seen (%.1f, %.1f for %.1f, %.1f)",
+               NSHeight(p.upper.frame) - band, NSHeight(p.lower.frame), seenLower, seenUpper]);
+        [p.window switchViews]; settle(p.window);
+        check(near(NSHeight(p.upper.frame) - band - seenUpper) && near(NSHeight(p.lower.frame) - seenLower),
+              @"under the toolbar: switching again gives back the sizes");
         scrollTo(p.upper, 1, 500); settle(p.window);
         NSRect u = inWindow(p.upper);
         [p.upper pin:NSMakeRect(NSMinX(u) + 40, NSMinY(u) - 5 - 80, 150, 80)]; settle(p.window);
@@ -1240,9 +1252,9 @@ int main(int argc, char **argv) { @autoreleasepool {
             [p.window switchViews]; settle(p.window);
             MyPDFKitView *with = i == 1 ? p.lower : p.upper;
             NSRect b = onPage(with);
-            check(with.preview == below && sameRect(b, belowPlace) && below.keeps == 0 && with.pinnedLinkPreviewIsSeen == (i == 1),
+            check(with.preview == below && sameRect(b, belowPlace) && below.keeps == 0 && !with.pinnedLinkPreviewIsSeen,
                   [NSString stringWithFormat:@"under the toolbar, switch %d: the popup hidden below stays at its place on its page, %@ (%.1f,%.1f for %.1f,%.1f)",
-                   i, i == 1 ? @"seen in the larger part" : @"out of view again", NSMinX(b), NSMaxY(b), NSMinX(belowPlace), NSMaxY(belowPlace)]);
+                   i, i == 1 ? @"out of view in a part of the same size" : @"out of view again", NSMinX(b), NSMaxY(b), NSMinX(belowPlace), NSMaxY(belowPlace)]);
         }
         // At the end of the document the parts cannot scroll as far as their places: the popups
         // still keep their places on their pages, also when a magnification that fits the page

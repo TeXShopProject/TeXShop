@@ -1056,9 +1056,10 @@ static BOOL TSPreviewWindowsTerminating = NO;
     BOOL upperActive = [responder isKindOfClass:[NSView class]] && [(NSView *)responder isDescendantOf:upperView];
     BOOL lowerActive = [responder isKindOfClass:[NSView class]] && [(NSView *)responder isDescendantOf:lowerView];
 
-    // Each part gets the size of the other one, so the divider moves to the other side.
+    // Each part gets the size of the other one, so the divider moves to the other side. The size is
+    // the one that can be seen: the band under the toolbar over the upper part is not counted.
     CGFloat lowerExtent = splitView.isVertical ? NSWidth(lowerView.frame) : NSHeight(lowerView.frame);
-    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds);
+    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds) + TSDocumentWindowHiddenTop(splitView);
     [splitView setPosition:start + lowerExtent ofDividerAtIndex:0];
     [splitView layoutSubtreeIfNeeded];
 
