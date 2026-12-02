@@ -133,9 +133,10 @@
     // Use One Window is checked: the document says so.
     if (item.action == @selector(splitWindow:) || item.action == @selector(doMove:))
         return [self.myDocument validateMenuItem:item];
-    // Swap Preview Views works on the Preview, so only while the keyboard is there.
+    // Swap Views works on the side with the keyboard: always in the Preview, in the source while it is
+    // split; not from the console or another window in front of this one.
     if (item.action == @selector(switchSplitViews:))
-        return [self.myDocument fullSplitFocusIsInPreview];
+        return self.isKeyWindow && ([self.myDocument fullSplitFocusIsInPreview] || [self.myDocument validateMenuItem:item]);
     if (item.action == @selector(displayChoicesPanel:))
         return [self.myDocument validateAnnotationBarItem: item];
     if (item.action == @selector(changePageStyle:))
@@ -153,13 +154,14 @@
     [[self myDocument] changePreviewLayout:sender];
 }
 
-// Swap Preview Views, while the keyboard is on the side of the Preview. The Preview window keeps
-// the split of the preview, also in the combined window, so it switches the parts or the views.
+// Swap Views works on the side with the keyboard. The Preview window keeps the split of the preview,
+// also in the combined window, so it swaps the parts or the views; the document swaps the parts of the source.
 - (void)switchSplitViews: (id)sender
 {
-    if (! [self.myDocument fullSplitFocusIsInPreview])
-        return;
-    [self.myDocument.pdfKitWindow switchSplitViews: sender];
+    if ([self.myDocument fullSplitFocusIsInPreview])
+        [self.myDocument.pdfKitWindow switchSplitViews: sender];
+    else
+        [self.myDocument switchSplitViews: sender];
 }
 
 

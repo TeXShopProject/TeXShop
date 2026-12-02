@@ -3552,25 +3552,30 @@ already split, the other part moves to the linked place, whichever part contains
 The part that shows the linked place becomes the active part, so the left chevron of Back/Forward takes it back to
 where it was. The item appears over links to places in the same document.
 
-\section{Swap Preview Views}\label{Switch_Views_Unsplit_Section}
+\section{Swap Views}\label{Switch_Views_Unsplit_Section}
 
-\mnu{Window}\To\mnu{Swap Preview Views} (\optkey-2) works in the Preview window, and in the single window of the
-source and the Preview while the keyboard is in the Preview. While you type in the source, it is dimmed.
+\mnu{Window}\To\mnu{Swap Views} (\optkey-2) works in the Preview window, and in the source window while it is split.
+In the single window of the source and the Preview, it works on the side that has the keyboard. While the source is not
+split, it is dimmed there.
 
-In a split window, it exchanges the two parts. Each part takes along its place, display format, magnification and
+In a split Preview window, it exchanges the two parts. Each part takes along its place, display format, magnification and
 pinned popup, and the sizes of the parts stay as they were.
 
-In a window that is not split, Swap Preview Views changes between two views of the document. Scroll to one passage you are
-working on, choose Swap Preview Views, and scroll to a second passage; from then on, \optkey-2 goes back and forth between the
+In a split source window, it exchanges the two parts in the same way. Each part takes along the line at its top, its
+selection and its size, and the keyboard goes along, so that you go on typing where you were. Choose it again to put the
+parts back.
+
+In a Preview window that is not split, Swap Views changes between two views of the document. Scroll to one passage you are
+working on, choose Swap Views, and scroll to a second passage; from then on, \optkey-2 goes back and forth between the
 two. Each view keeps its own place, display format, magnification and pinned popup, so one view can show a whole page
 with Fit to Window while the other shows a detail at a high magnification. To revise a passage shown in either view,
 sync from it to the source, edit, and typeset.
 
-\subsection{Swap Preview Views and Split Windows Together}\label{Independence_Split_Window_Section}
+\subsection{Swap Views and Split Windows Together}\label{Independence_Split_Window_Section}
 
 The two views of a window that is not split are separate from the bottom part of a split window, so you can work with
 three views. Splitting the window makes the view shown the top part; the bottom part is a view of its own. After the
-window is unsplit, \optkey-2 still shows the other view of Swap Preview Views.
+window is unsplit, \optkey-2 still shows the other view of Swap Views.
 
 None of these changes touch the PDF file: splitting, switching views and changing the display only change how
 TeXShop shows the file.
@@ -3862,7 +3867,7 @@ The drawer of the Preview window (see \cref{Drawer_Section}) counts as a separat
 \end{verbatim}
 at the desired places. Add at least the table of contents -- see the drawer of this manual -- for easier navigation.
 \item
-The Preview window has three separate views, two of them full views (see \cref{Independence_Split_Window_Section}). So you can scroll to a figure in the Preview window, choose \mnu{Window}\To\mnu{Swap Preview Views}, and scroll to the beginning of your presentation. When the time comes to show the figure, press \optkey-2 and the figure appears, with the display format and magnification you chose for it, and with a link popup you pinned there. You don't have to stop sharing and start sharing again.
+The Preview window has three separate views, two of them full views (see \cref{Independence_Split_Window_Section}). So you can scroll to a figure in the Preview window, choose \mnu{Window}\To\mnu{Swap Views}, and scroll to the beginning of your presentation. When the time comes to show the figure, press \optkey-2 and the figure appears, with the display format and magnification you chose for it, and with a link popup you pinned there. You don't have to stop sharing and start sharing again.
 \item
 The \mnu{Select Text} tool of the Mouse Mode item of the toolbar (see \cref{Preview_Mouse_Tools_Section}) is a good default for presenting. Highlighting text by selecting it works well, but can give confusing results with larger displayed formulas, so check these cases in advance.
 \end{itemize}

@@ -1252,7 +1252,7 @@
                                     <action selector="splitWindow:" target="-1" id="Lw8-hR-Fl0"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="交换预览视图" keyEquivalent="2" id="Gai-S9-yZr" identifier="TSShortcut.switchSplitViews:.0">
+                            <menuItem title="交换视图" keyEquivalent="2" id="Gai-S9-yZr" identifier="TSShortcut.switchSplitViews:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="switchSplitViews:" target="-1" id="Mmh-L6-Z1S"/>

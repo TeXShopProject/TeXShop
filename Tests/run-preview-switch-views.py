@@ -17,6 +17,10 @@ from production_fragments import closing_brace, method, verify_embedded
 MUTATIONS = {
     # window code
     'divider-stays': ('window', '    [splitView setPosition:start + lowerExtent ofDividerAtIndex:0];\n', ''),
+    'edge-insets-unscaled': ('place', '    CGFloat top = clip.isFlipped ? NSMinY(bounds) + insets.top * scaleY : NSMaxY(bounds) - insets.top * scaleY;\n',
+                             '    CGFloat top = clip.isFlipped ? NSMinY(bounds) + insets.top : NSMaxY(bounds) - insets.top;\n'),
+    'band-counted': ('window', '    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds) + TSDocumentWindowHiddenTop(splitView);\n',
+                     '    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds);\n'),
     'magnification-stays': ('window', '            [view setMagnification:scales[i]];\n', '            ;\n'),
     'content-width-not-fitted': ('window', '    [lowerView fitContentWidth];\n', ''),
     'format-stays': ('window', '        if (view.pageStyle != styles[i]) {', '        if (NO) {'),
@@ -150,7 +154,9 @@ window_text = '\n'.join(window_methods)
 view_text = '\n'.join(view_methods)
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
-    if which == 'window':
+    if which == 'place':
+        pass  # TSPreviewPanePlace.h, changed in a copy below
+    elif which == 'window':
         assert window_text.count(old) == 1, args.mutation
         window_text = window_text.replace(old, new)
     else:
@@ -1224,11 +1230,21 @@ int main(int argc, char **argv) { @autoreleasepool {
                   [NSString stringWithFormat:@"under the toolbar, switch %d: the popup in view stays at its place on its page (%.1f,%.1f for %.1f,%.1f)",
                    i, NSMinX(v), NSMaxY(v), NSMinX(seenPlace), NSMaxY(seenPlace)]);
         }
-        // Hidden below the bottom edge of the top part, the popup can be seen in the larger
-        // bottom part after one switch; switching back gives it its place again, out of view.
+        // Hidden below the bottom edge of the top part, the popup stays out of view in the bottom
+        // part after one switch, which takes along the size of the top part that can be seen;
+        // switching back gives it its place again, out of view.
         [p.upper doKillPopup]; [p.lower doKillPopup];
         NSSplitView *sv = p.window.pdfKitSplitView;
         [sv setPosition:round(band + (NSHeight(sv.bounds) - band) * 0.4) ofDividerAtIndex:0]; settle(p.window);
+        // Each part takes along the size that can be seen: the band over the top part is not counted.
+        CGFloat seenUpper = NSHeight(p.upper.frame) - band, seenLower = NSHeight(p.lower.frame);
+        [p.window switchViews]; settle(p.window);
+        check(near(NSHeight(p.upper.frame) - band - seenLower) && near(NSHeight(p.lower.frame) - seenUpper),
+              [NSString stringWithFormat:@"under the toolbar: the parts change the sizes that can be seen (%.1f, %.1f for %.1f, %.1f)",
+               NSHeight(p.upper.frame) - band, NSHeight(p.lower.frame), seenLower, seenUpper]);
+        [p.window switchViews]; settle(p.window);
+        check(near(NSHeight(p.upper.frame) - band - seenUpper) && near(NSHeight(p.lower.frame) - seenLower),
+              @"under the toolbar: switching again gives back the sizes");
         scrollTo(p.upper, 1, 500); settle(p.window);
         NSRect u = inWindow(p.upper);
         [p.upper pin:NSMakeRect(NSMinX(u) + 40, NSMinY(u) - 5 - 80, 150, 80)]; settle(p.window);
@@ -1240,9 +1256,9 @@ int main(int argc, char **argv) { @autoreleasepool {
             [p.window switchViews]; settle(p.window);
             MyPDFKitView *with = i == 1 ? p.lower : p.upper;
             NSRect b = onPage(with);
-            check(with.preview == below && sameRect(b, belowPlace) && below.keeps == 0 && with.pinnedLinkPreviewIsSeen == (i == 1),
+            check(with.preview == below && sameRect(b, belowPlace) && below.keeps == 0 && !with.pinnedLinkPreviewIsSeen,
                   [NSString stringWithFormat:@"under the toolbar, switch %d: the popup hidden below stays at its place on its page, %@ (%.1f,%.1f for %.1f,%.1f)",
-                   i, i == 1 ? @"seen in the larger part" : @"out of view again", NSMinX(b), NSMaxY(b), NSMinX(belowPlace), NSMaxY(belowPlace)]);
+                   i, i == 1 ? @"out of view in a part of the same size" : @"out of view again", NSMinX(b), NSMaxY(b), NSMinX(belowPlace), NSMaxY(belowPlace)]);
         }
         // At the end of the document the parts cannot scroll as far as their places: the popups
         // still keep their places on their pages, also when a magnification that fits the page
@@ -1268,8 +1284,26 @@ int main(int argc, char **argv) { @autoreleasepool {
                 CGFloat t = fit ? 0.5 : 0.01;
                 return fabs(NSMinX(a) - NSMinX(b)) < t && fabs(NSMaxY(a) - NSMaxY(b)) < t;
             };
+            // What can be read at the top of a part, measured in the window: the top of the part or, over
+            // the top part, the bottom of the toolbar, as a place on its page.
+            NSPoint (^seenTop)(MyPDFKitView *) = ^NSPoint(MyPDFKitView *v) {
+                NSRect r = inWindow(v);
+                NSPoint w = NSMakePoint(NSMidX(r), fmin(NSMaxY(r), NSMaxY(p.window.contentLayoutRect)) - 0.5);
+                NSPoint inView = [v convertPoint:w fromView:nil];
+                PDFPage *page = [v pageForPoint:inView nearest:YES];
+                NSPoint onIt = [v convertPoint:inView toPage:page];
+                return NSMakePoint([v.document indexForPage:page], onIt.y);
+            };
+            NSPoint upperTop = seenTop(p.upper), lowerTop = seenTop(p.lower);
+            CGFloat scale = p.upper.scaleFactor;
             for (int i = 1; i <= 2; i++) {
                 [p.window switchViews]; settle(p.window);
+                if (i == 2) {
+                    NSPoint u2 = seenTop(p.upper), l2 = seenTop(p.lower);
+                    check(u2.x == upperTop.x && fabs(u2.y - upperTop.y) * scale < 1 && l2.x == lowerTop.x && fabs(l2.y - lowerTop.y) * scale < 1,
+                          [NSString stringWithFormat:@"under the toolbar %@ at %.0f%%, switched twice: each part shows again what it showed at its top (%.0f/%.2f for %.0f/%.2f; %.0f/%.2f for %.0f/%.2f)",
+                           what, scale * 100, u2.x, u2.y, upperTop.x, upperTop.y, l2.x, l2.y, lowerTop.x, lowerTop.y]);
+                }
                 MyPDFKitView *withEnd = i == 1 ? p.lower : p.upper, *withOther = i == 1 ? p.upper : p.lower;
                 NSRect a = onPage(withEnd), b = onPage(withOther);
                 check(withEnd.preview == atEnd && close(a, endPlace) && withOther.preview == other && close(b, otherPlace),
@@ -1486,8 +1520,16 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run([pdflatex, '-interaction=batchmode', '-output-directory', str(temp), str(tex)],
                    check=True, stdout=subprocess.DEVNULL, cwd=temp)
     (temp / 'test.m').write_text(program, encoding='latin1')
+    first = []
+    if args.mutation and MUTATIONS[args.mutation][0] == 'place':
+        _, old, new = MUTATIONS[args.mutation]
+        header = (root / 'Sources/Preview/TSPreviewPanePlace.h').read_text(encoding='utf-8')
+        assert header.count(old) == 1, args.mutation
+        (temp / 'mutated').mkdir()
+        (temp / 'mutated/TSPreviewPanePlace.h').write_text(header.replace(old, new), encoding='utf-8')
+        first = ['-I', str(temp / 'mutated')]
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
-                    '-I', str(root / 'Tests'), *include_args(root),
+                    *first, '-I', str(root / 'Tests'), *include_args(root),
                     str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], check=True)
     result = subprocess.run([str(temp / 'test'), str(temp / 'doc.pdf')], capture_output=True, text=True)
     output = result.stdout + result.stderr

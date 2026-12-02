@@ -11,14 +11,17 @@ typedef struct {
     NSPoint pagePoint;
 } TSPreviewPanePlace;
 
-// The left end of the top edge of the visible area, in clip view coordinates.
+// The left end of the top edge of the visible area, in clip view coordinates. The insets of the scroll
+// view are in points of the window; the clip view is scaled with the magnification of the pages.
 static inline NSPoint TSPreviewPaneEdge(NSScrollView *scroll)
 {
     NSClipView *clip = scroll.contentView;
-    NSRect bounds = clip.bounds;
+    NSRect bounds = clip.bounds, frame = clip.frame;
     NSEdgeInsets insets = scroll.contentInsets;
-    CGFloat top = clip.isFlipped ? NSMinY(bounds) + insets.top : NSMaxY(bounds) - insets.top;
-    return NSMakePoint(NSMinX(bounds) + insets.left, top);
+    CGFloat scaleX = NSWidth(frame) > 0 ? NSWidth(bounds) / NSWidth(frame) : 1;
+    CGFloat scaleY = NSHeight(frame) > 0 ? NSHeight(bounds) / NSHeight(frame) : 1;
+    CGFloat top = clip.isFlipped ? NSMinY(bounds) + insets.top * scaleY : NSMaxY(bounds) - insets.top * scaleY;
+    return NSMakePoint(NSMinX(bounds) + insets.left * scaleX, top);
 }
 
 static inline TSPreviewPanePlace TSPreviewPaneCapture(PDFView *view)

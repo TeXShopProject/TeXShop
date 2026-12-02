@@ -1252,7 +1252,7 @@
                                     <action selector="splitWindow:" target="-1" id="XM6-LS-SoK"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Permuter les vues de la page" keyEquivalent="2" id="hGp-kJ-H5N" identifier="TSShortcut.switchSplitViews:.0">
+                            <menuItem title="Permuter les vues" keyEquivalent="2" id="hGp-kJ-H5N" identifier="TSShortcut.switchSplitViews:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="switchSplitViews:" target="-1" id="EgR-Nw-NFy"/>
