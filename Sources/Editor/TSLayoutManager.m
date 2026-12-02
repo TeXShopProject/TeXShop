@@ -85,6 +85,33 @@
 	invisibleCharactersShowing = enabled;
 }
 
+/// The baseline, from the top of the line, of a line in the font and paragraph style at charIndex: the place
+/// of the baseline of an empty line, which TextKit does not give.
+- (CGFloat)baselineOfEmptyLineAtCharacterIndex:(NSUInteger)charIndex cache:(NSMutableDictionary *)cache
+{
+    NSFont *font = [self.textStorage attribute:NSFontAttributeName atIndex:charIndex effectiveRange:NULL]
+        ?: [NSFont userFixedPitchFontOfSize:12];
+    NSParagraphStyle *style = [self.textStorage attribute:NSParagraphStyleAttributeName atIndex:charIndex effectiveRange:NULL]
+        ?: NSParagraphStyle.defaultParagraphStyle;
+    NSArray *key = @[@"empty line", font, style];
+    NSNumber *baseline = cache[key];
+    if (baseline == nil) {
+        // A space is in every font, so the line keeps the height of an empty line in this font.
+        NSTextStorage *storage = [[NSTextStorage alloc] initWithString:@" \n"
+                                                            attributes:@{NSFontAttributeName: font, NSParagraphStyleAttributeName: style}];
+        NSLayoutManager *layout = [NSLayoutManager new];
+        layout.usesFontLeading = self.usesFontLeading;
+        layout.typesetterBehavior = self.typesetterBehavior;
+        NSTextContainer *container = [[NSTextContainer alloc] initWithContainerSize:NSMakeSize(10000, 10000)];
+        [storage addLayoutManager:layout];
+        [layout addTextContainer:container];
+        [layout ensureLayoutForTextContainer:container];
+        baseline = @([layout locationForGlyphAtIndex:0].y);
+        cache[key] = baseline;
+    }
+    return baseline.doubleValue;
+}
+
 // changed by Terada (from this line): Align the marker baseline with the text baseline.
 - (void)drawInvisibleCharacter:(NSString *)marker
                atGlyphIndex:(NSUInteger)glyphIndex
@@ -107,7 +134,13 @@
     }
     NSLayoutManager *markerLayout = markerStorage.layoutManagers.firstObject;
     NSPoint textBaseline = [self locationForGlyphAtIndex:glyphIndex];
-    NSRect textLine = [self lineFragmentRectForGlyphAtIndex:glyphIndex effectiveRange:NULL];
+    NSRange lineGlyphs;
+    NSRect textLine = [self lineFragmentRectForGlyphAtIndex:glyphIndex effectiveRange:&lineGlyphs];
+    // On an empty line, the line break is the only glyph, and its location is the bottom of the
+    // line (line spacing included), not the baseline; the mark there sat lower than on lines with text.
+    NSUInteger charIndex = [self characterIndexForGlyphAtIndex:glyphIndex];
+    if (lineGlyphs.location == glyphIndex && lineGlyphs.length == 1 && [self.textStorage.string characterAtIndex:charIndex] == '\n')
+        textBaseline.y = [self baselineOfEmptyLineAtCharacterIndex:charIndex cache:cache];
     NSPoint markerBaseline = [markerLayout locationForGlyphAtIndex:0];
     NSRect markerLine = [markerLayout lineFragmentRectForGlyphAtIndex:0 effectiveRange:NULL];
     NSPoint origin = NSMakePoint(containerOrigin.x + textLine.origin.x + textBaseline.x
