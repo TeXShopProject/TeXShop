@@ -2,6 +2,7 @@
 #import "TSKeyboardShortcuts.h"
 #import "TSShortcutPaneController.h"
 #import <Carbon/Carbon.h>
+@class TSSystemShortcut;
 NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT const NSEventModifierFlags TSShortcutModifiers;
 NSString * _Nullable TSTranslateKey(CFDataRef _Nullable data, UInt16 keyCode, BOOL shifted, UInt32 keyboardType);
@@ -70,5 +71,7 @@ FOUNDATION_EXPORT NSString * const TSShortcutLearningIdentifier;
 - (BOOL)commandIsCustomized:(TSShortcutCommand *)command;
 // The macro, as its file names its key, that has the key; nil when none.
 - (nullable NSString *)macroNamingKey:(NSString *)key modifiers:(NSEventModifierFlags)flags;
+// The shortcut of macOS that takes the command's key first, so that the menu does not show it; nil when none.
+- (nullable TSSystemShortcut *)systemShortcutTakingCommand:(TSShortcutCommand *)command;
 @end
 NS_ASSUME_NONNULL_END

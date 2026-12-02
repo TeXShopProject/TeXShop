@@ -192,6 +192,9 @@
 "Cannot Be Changed" = "Neschimbabil";
 "Change in System Settings…" = "Schimbați în Configurări sistem…";
 "To change it in System Settings, choose “App Shortcuts” in the sidebar." = "Pentru a schimba în Configurări sistem, alegeți „Scurtături aplicații” în bara laterală.";
+"This shortcut does not reach TeXShop because macOS uses it for “%@”." = "Această scurtătură nu ajunge la TeXShop, deoarece macOS o folosește pentru „%@”.";
+"This shortcut does not reach TeXShop because macOS uses it." = "Această scurtătură nu ajunge la TeXShop, deoarece macOS o folosește.";
+"To change it in System Settings, choose “%@” in the sidebar." = "Pentru a schimba în Configurări sistem, alegeți „%@” în bara laterală.";
 "Inactive for this key" = "Inactiv pentru această tastă";
 "No command uses this key." = "Nicio comandă nu folosește această tastă.";
 "Filter Shortcuts" = "Filtrați scurtăturile";

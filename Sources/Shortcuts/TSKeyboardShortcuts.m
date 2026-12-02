@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSShortcutInternal.h"
+#import "TSSystemShortcuts.h"
 NSNotificationName const TSRebuildMacrosNotification = @"TSRebuildMacros";
 NSNotificationName const TSMacroShortcutsChangedNotification = @"TSMacroShortcutsChanged";
 @interface TSKeyboardShortcuts ()
@@ -55,6 +56,8 @@ void TSGiveFullScreenGlobeKey(NSMenu *menu)
     self.store = [[TSShortcutStore alloc] initWithMenu:menu defaults:NSUserDefaults.standardUserDefaults];
     self.store.macroProvider = self.macroProvider;
     [self observeMenuChanges];
+    // Back from System Settings, a shortcut of macOS turned on or off gives its key to the menu or takes it.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshForSystemShortcuts) name:NSApplicationDidBecomeActiveNotification object:nil];
     [self refreshMenuAndMacros];
 }
 - (void)showKeyboardShortcuts:(id)sender {
@@ -133,6 +136,9 @@ void TSGiveFullScreenGlobeKey(NSMenu *menu)
 
     [[NSNotificationCenter defaultCenter] postNotificationName:TSMacroShortcutsChangedNotification object:self];
     [self noteShownKeysAfterRefresh];
+}
+- (void)refreshForSystemShortcuts {
+    if ([TSSystemShortcuts reload] && self.store != nil) [self refreshMenuAndMacros];
 }
 - (void)refreshMenuAndMacros {
     if (self.applyingMenus || self.rebuildingMacros) return;

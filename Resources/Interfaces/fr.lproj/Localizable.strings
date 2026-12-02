@@ -192,6 +192,9 @@
 "Cannot Be Changed" = "Non modifiable";
 "Change in System Settings…" = "Modifier dans Réglages Système…";
 "To change it in System Settings, choose “App Shortcuts” in the sidebar." = "Pour le modifier dans Réglages Système, choisissez « Raccourcis de l’application » dans la barre latérale.";
+"This shortcut does not reach TeXShop because macOS uses it for “%@”." = "Ce raccourci n’atteint pas TeXShop, car macOS l’utilise pour « %@ ».";
+"This shortcut does not reach TeXShop because macOS uses it." = "Ce raccourci n’atteint pas TeXShop, car macOS l’utilise.";
+"To change it in System Settings, choose “%@” in the sidebar." = "Pour le modifier dans Réglages Système, choisissez « %@ » dans la barre latérale.";
 "Inactive for this key" = "Inactif pour cette touche";
 "No command uses this key." = "Aucune commande n’utilise cette touche.";
 "Filter Shortcuts" = "Filtrer les raccourcis";

@@ -173,6 +173,9 @@
 "Cannot Be Changed" = "Cannot Be Changed";
 "Change in System Settings…" = "Change in System Settings…";
 "To change it in System Settings, choose “App Shortcuts” in the sidebar." = "To change it in System Settings, choose “App Shortcuts” in the sidebar.";
+"This shortcut does not reach TeXShop because macOS uses it for “%@”." = "This shortcut does not reach TeXShop because macOS uses it for “%@”.";
+"This shortcut does not reach TeXShop because macOS uses it." = "This shortcut does not reach TeXShop because macOS uses it.";
+"To change it in System Settings, choose “%@” in the sidebar." = "To change it in System Settings, choose “%@” in the sidebar.";
 "Inactive for this key" = "Inactive for this key";
 "No command uses this key." = "No command uses this key.";
 "Filter Shortcuts" = "Filter Shortcuts";

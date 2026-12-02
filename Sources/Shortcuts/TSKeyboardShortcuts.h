@@ -108,6 +108,8 @@ void TSGiveFullScreenGlobeKey(NSMenu * _Nullable menu);
 - (void)beginMenuRebuild;
 - (void)endMenuRebuild;
 - (void)refreshMenuAndMacros;
+/// Reads the shortcuts of macOS again and, when they changed, assigns the menus' keys again.
+- (void)refreshForSystemShortcuts;
 - (NSArray<NSDictionary<NSString *, id> *> *)conflictsForMacroShortcuts:(NSArray<NSDictionary<NSString *, id> *> *)candidates;
 - (void)showKeyboardShortcuts:(nullable id)sender;
 + (BOOL)event:(NSEvent *)event matchesAction:(SEL)action tag:(NSInteger)tag;
