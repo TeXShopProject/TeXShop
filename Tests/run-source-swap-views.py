@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Window > Swap Views in a split source (#83).
 
-The two parts of a split source change places: what each part shows, the text at its top and its
-selection, goes to the other part, with the size of the part, so the divider moves to the other side,
-one above the other and side by side. The keyboard and the current line go along, so typing goes on
-where it was; without the keyboard in either part it stays where it is. Swapping again gives back the
-first arrangement. An unsplit source stays as it is, and the document enables the item only while the
-source is split.
+The two parts of a split source change places: each part goes to the other place as it is, with the
+text at its top, its selection, how far it is scrolled sideways and the size that can be seen of it, so
+the divider moves to the other side, one above the other and side by side. The keyboard stays in the part
+that has it, so typing goes on where it was, and the part keeps its width along the text, so nothing is
+laid out again: a long text laid out only where it is shown comes back to the very same place. Swapping
+again gives back the first arrangement. An unsplit source stays as it is, and the document enables the
+item only while the source is split.
 
 TSDocument's switchSplitViews: runs unchanged on two scrolling text views over one text in a window
 that is never ordered on screen, with the production TSPreviewSplitDivider, which finds and puts back
@@ -22,19 +23,12 @@ from source_tree import include_args, source_file
 METHOD = '- (void) switchSplitViews: (id)sender'
 MUTATIONS = {
     'unsplit-swaps': ('    if (! windowIsSplit || scrollView.superview != splitView || scrollView2.superview != splitView ||\n        splitView.subviews.count != 2)\n        return;\n', ''),
-    'band-counted': ('    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds) + TSDocumentWindowHiddenTop(splitView);\n',
-                     '    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds);\n'),
-    'not-grown-to-the-text': ('            [view setFrameSize: NSMakeSize(NSWidth(view.frame), needed)];\n', '            ;\n'),
-    'laid-out-from-the-start': ('        [view.layoutManager ensureLayoutForCharacterRange: NSMakeRange(top, MIN(length - top, (NSUInteger)8192))];\n',
-                                '        [view.layoutManager ensureLayoutForCharacterRange: NSMakeRange(0, MIN(length, top + 8192))];\n'),
-    'divider-stays': ('    [splitView setPosition: start + secondExtent ofDividerAtIndex: 0];\n', ''),
-    'selections-stay': ('    [textView1 setSelectedRanges: secondSelection];\n    [textView2 setSelectedRanges: firstSelection];\n', ''),
-    'tops-stay': ('    [TSPreviewSplitDivider scrollTextView: textView1 toCharacter: secondTop offset: secondOffset];\n    [TSPreviewSplitDivider scrollTextView: textView2 toCharacter: firstTop offset: firstOffset];\n', ''),
-    'sideways-stays': ('    [firstClip scrollToPoint: NSMakePoint(secondX, firstClip.bounds.origin.y)];\n    [secondClip scrollToPoint: NSMakePoint(firstX, secondClip.bounds.origin.y)];\n', ''),
-    'keyboard-stays': ('        [window makeFirstResponder: firstActive ? textView2 : textView1];\n', '        ;\n'),
-    'keyboard-taken': ('    if (firstActive || secondActive)\n', ''),
-    'current-stays': ('    textView = current;\n', ''),
-    'line-color-left': ('    [self removeCurrentLineColor: current == textView1 ? textView2 : textView1];\n', ''),
+    'parts-stay': ('    [splitView setSubviews: @[second, first]];\n', ''),
+    'divider-stays': ('    [splitView setPosition: start + secondSeen + (firstFrame - firstSeen) ofDividerAtIndex: 0];\n', ''),
+    'band-counted': ('start + secondSeen + (firstFrame - firstSeen)', 'start + secondSeen'),
+    'frames-swapped': ('start + secondSeen + (firstFrame - firstSeen)', 'start + (sideBySide ? NSWidth(second.frame) : NSHeight(second.frame))'),
+    'tops-left': ('    [TSPreviewSplitDivider scrollTextView: firstText toCharacter: firstTop offset: firstOffset];\n    [TSPreviewSplitDivider scrollTextView: secondText toCharacter: secondTop offset: secondOffset];\n', ''),
+    'left-forgotten': ('    TSSourcePartScrollToSeenLeft(first, firstLeft);\n    TSSourcePartScrollToSeenLeft(second, secondLeft);\n', ''),
     'status-bar-left': ('    [self.sourceStatusBar selectionDidChange];\n}', '}'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -44,9 +38,14 @@ root = Path(__file__).resolve().parents[1]
 document = source_file(root, 'TSDocument.m').read_text(encoding='latin1')
 divider = source_file(root, 'TSPreviewSplitDivider.m').read_text(encoding='latin1')
 method = production_method(document, METHOD)
-SEEN = 'static CGFloat TSSourcePartSeenLength(NSScrollView *part, BOOL sideBySide)'
-seen = production_method(document, SEEN)
-fragments = [('complete method: ' + METHOD, document, method), ('complete function: TSSourcePartSeenLength', document, seen)]
+seen = '\n\n'.join(production_method(document, f) for f in (
+    'static CGFloat TSSourcePartSeenLength(NSScrollView *part, BOOL sideBySide)',
+    'static CGFloat TSSourcePartSeenLeft(NSScrollView *part)',
+    'static void TSSourcePartScrollToSeenLeft(NSScrollView *part, CGFloat left)'))
+fragments = [('complete method: ' + METHOD, document, method)] + [('complete function: ' + name, document, production_method(document, f)) for name, f in (
+    ('TSSourcePartSeenLength', 'static CGFloat TSSourcePartSeenLength(NSScrollView *part, BOOL sideBySide)'),
+    ('TSSourcePartSeenLeft', 'static CGFloat TSSourcePartSeenLeft(NSScrollView *part)'),
+    ('TSSourcePartScrollToSeenLeft', 'static void TSSourcePartScrollToSeenLeft(NSScrollView *part, CGFloat left)'))]
 if args.mutation:
     old, new = MUTATIONS[args.mutation]
     assert method.count(old) == 1, args.mutation
@@ -117,6 +116,8 @@ static CGFloat Length(NSSplitView *split, NSScrollView *part) {
     NSEdgeInsets insets = clip.contentInsets;
     return split.isVertical ? NSWidth(clip.frame) - insets.left - insets.right : NSHeight(clip.frame) - insets.top - insets.bottom;
 }
+// How far a part is scrolled sideways, from the left of what can be seen of it.
+static CGFloat Left(NSScrollView *part) { return part.contentView.bounds.origin.x + part.contentView.contentInsets.left; }
 static BOOL Near(CGFloat a, CGFloat b) { return fabs(a - b) <= 1.5; }
 
 int main(void) {
@@ -126,10 +127,11 @@ int main(void) {
         for (int variant = 0; variant < 4; variant++) {
             // One above the other, side by side, one above the other in a window whose content runs
             // under its toolbar, as the source window from macOS 26 on, and that again with parts in a
-            // frame and a space at the bottom of the second part, as when the status bar is hidden.
+            // frame. AppKit gives the parts insets by their place: the band under the toolbar to the first,
+            // and space for the rounded corners at the bottom of the window, as when the status bar is hidden.
             NSNumber *sideBySide = @(variant == 1);
             BOOL underToolbar = variant >= 2, framed = variant == 3;
-            NSString *kind = sideBySide.boolValue ? @"side by side" : framed ? @"framed under the toolbar with a space at the bottom" :
+            NSString *kind = sideBySide.boolValue ? @"side by side" : framed ? @"framed under the toolbar" :
                 underToolbar ? @"one above the other under the toolbar" : @"one above the other";
             NSWindowStyleMask mask = NSWindowStyleMaskTitled | (underToolbar ? NSWindowStyleMaskFullSizeContentView : 0);
             NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 700) styleMask:mask
@@ -154,13 +156,8 @@ int main(void) {
                 // Laid out from the start, so that the places checked here are exact; the source lays its text
                 // out where it is shown, which the long text below checks.
                 text.layoutManager.allowsNonContiguousLayout = NO;
-                if (framed) {
+                if (framed)
                     scroll.borderType = NSLineBorder;
-                    if (i == 1) {
-                        scroll.automaticallyAdjustsContentInsets = NO;
-                        scroll.contentInsets = NSEdgeInsetsMake(0, 0, 6, 0);
-                    }
-                }
                 [split addSubview:scroll];
                 scrolls[i] = scroll; texts[i] = text;
             }
@@ -195,20 +192,18 @@ int main(void) {
 
             [doc switchSplitViews:nil];
             [window layoutIfNeeded];
-            Check(split.subviews.count == 2 && split.subviews[0] == scrolls[0] && doc->windowIsSplit,
-                  [kind stringByAppendingString:@": the source stays split, its parts where they are"]);
-            Check(Near(Length(split, scrolls[0]), length1) && Near(Length(split, scrolls[1]), length0),
-                  [NSString stringWithFormat:@"%@: each part has the size of the other (%.1f, %.1f of %.1f, %.1f)", kind,
+            Check(split.subviews.count == 2 && split.subviews[0] == scrolls[1] && split.subviews[1] == scrolls[0] && doc->windowIsSplit,
+                  [kind stringByAppendingString:@": the source stays split, its parts in each other's place"]);
+            Check(Near(Length(split, scrolls[0]), length0) && Near(Length(split, scrolls[1]), length1),
+                  [NSString stringWithFormat:@"%@: each part keeps the size that can be seen of it (%.1f, %.1f of %.1f, %.1f)", kind,
                    Length(split, scrolls[0]), Length(split, scrolls[1]), length0, length1]);
-            Check(Top(texts[0]) == top1 && Top(texts[1]) == top0,
-                  [NSString stringWithFormat:@"%@: each part shows the text the other showed at its top (%lu, %lu of %lu, %lu)", kind,
+            Check(Top(texts[0]) == top0 && Top(texts[1]) == top1,
+                  [NSString stringWithFormat:@"%@: each part shows the same text at its top (%lu, %lu of %lu, %lu)", kind,
                    (unsigned long)Top(texts[0]), (unsigned long)Top(texts[1]), (unsigned long)top0, (unsigned long)top1]);
-            Check(NSEqualRanges(texts[0].selectedRange, NSMakeRange(9000, 11)) && NSEqualRanges(texts[1].selectedRange, NSMakeRange(1500, 4)),
-                  [kind stringByAppendingString:@": the selections change places"]);
-            Check(window.firstResponder == texts[1] && doc->textView == texts[1],
-                  [kind stringByAppendingString:@": the keyboard goes along to the other part"]);
-            Check(doc.uncolored.count == 1 && doc.uncolored[0] == texts[0],
-                  [kind stringByAppendingString:@": the current line leaves the part the keyboard left"]);
+            Check(NSEqualRanges(texts[0].selectedRange, NSMakeRange(1500, 4)) && NSEqualRanges(texts[1].selectedRange, NSMakeRange(9000, 11)),
+                  [kind stringByAppendingString:@": each part keeps its selection"]);
+            Check(window.firstResponder == texts[0] && doc->textView == texts[0] && doc.uncolored.count == 0,
+                  [kind stringByAppendingString:@": the keyboard stays in its part"]);
             Check(doc.sourceStatusBar.changes == 1, [kind stringByAppendingString:@": the status bar follows"]);
             Check(Near((sideBySide.boolValue ? NSWidth(scrolls[0].frame) + NSWidth(scrolls[1].frame) : NSHeight(scrolls[0].frame) + NSHeight(scrolls[1].frame)) + split.dividerThickness, sideBySide.boolValue ? NSWidth(split.bounds) : NSHeight(split.bounds)),
                   [kind stringByAppendingString:@": the parts fill the source"]);
@@ -216,23 +211,29 @@ int main(void) {
             // Swapping again gives back the first arrangement.
             [doc switchSplitViews:nil];
             [window layoutIfNeeded];
-            Check(Near(Length(split, scrolls[0]), length0) && Near(Length(split, scrolls[1]), length1) &&
+            Check(split.subviews[0] == scrolls[0] && Near(Length(split, scrolls[0]), length0) && Near(Length(split, scrolls[1]), length1) &&
                   Top(texts[0]) == top0 && Top(texts[1]) == top1 &&
                   NSEqualRanges(texts[0].selectedRange, NSMakeRange(1500, 4)) && window.firstResponder == texts[0] && doc->textView == texts[0],
                   [kind stringByAppendingString:@": swapping again gives back the first arrangement"]);
 
-            // Without the keyboard in either part, it stays where it is; the part in use still goes along.
+            // The keyboard in the second part stays there too.
+            [window makeFirstResponder:texts[1]];
+            [doc switchSplitViews:nil];
+            Check(window.firstResponder == texts[1], [kind stringByAppendingString:@": the keyboard in the second part stays in it"]);
+            [doc switchSplitViews:nil];
+
+            // Without the keyboard in either part, it stays where it is.
             NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 50, 20)];
             [window.contentView addSubview:field];
             [window makeFirstResponder:field];
             NSResponder *elsewhere = window.firstResponder;
             [doc switchSplitViews:nil];
-            Check(window.firstResponder == elsewhere && doc->textView == texts[1] && Top(texts[0]) == top1,
+            Check(window.firstResponder == elsewhere && split.subviews[0] == scrolls[1] && Top(texts[0]) == top0,
                   [kind stringByAppendingString:@": the keyboard outside the parts stays where it is"]);
             [doc switchSplitViews:nil];
 
             // A small first part at the end of the text: swapped there and back, it shows the same text
-            // at its top, as it can scroll as far in a part of the same size.
+            // at its top, as it keeps its size.
             [split setPosition:hidden + 100 ofDividerAtIndex:0];
             [window layoutIfNeeded];
             [texts[0] scrollRangeToVisible:NSMakeRange(storage.length, 0)];
@@ -243,21 +244,21 @@ int main(void) {
             CGFloat small = Length(split, scrolls[0]), large = Length(split, scrolls[1]);
             [doc switchSplitViews:nil];
             [window layoutIfNeeded];
-            NSUInteger movedTop = [TSPreviewSplitDivider topCharacterOfTextView:texts[1] offset:&movedOffset];
-            Check(Near(Length(split, scrolls[1]), small) && Near(Length(split, scrolls[0]), large),
-                  [NSString stringWithFormat:@"%@: at the end, the sizes change places (%.1f, %.1f of %.1f, %.1f)", kind,
+            NSUInteger movedTop = [TSPreviewSplitDivider topCharacterOfTextView:texts[0] offset:&movedOffset];
+            Check(split.subviews[1] == scrolls[0] && Near(Length(split, scrolls[0]), small) && Near(Length(split, scrolls[1]), large),
+                  [NSString stringWithFormat:@"%@: at the end, the small part goes second as it is (%.1f, %.1f of %.1f, %.1f)", kind,
                    Length(split, scrolls[0]), Length(split, scrolls[1]), small, large]);
             Check(movedTop == endTop && fabs(movedOffset - endOffset) < 1,
-                  [NSString stringWithFormat:@"%@: the end of the text goes to the other part (%lu %.1f of %lu %.1f)", kind,
+                  [NSString stringWithFormat:@"%@: the end of the text goes along to the other place (%lu %.1f of %lu %.1f)", kind,
                    (unsigned long)movedTop, movedOffset, (unsigned long)endTop, endOffset]);
             [doc switchSplitViews:nil];
             [window layoutIfNeeded];
             NSUInteger backTop = [TSPreviewSplitDivider topCharacterOfTextView:texts[0] offset:&backOffset];
-            Check(backTop == endTop && fabs(backOffset - endOffset) < 1 && Near(Length(split, scrolls[0]), small),
+            Check(split.subviews[0] == scrolls[0] && backTop == endTop && fabs(backOffset - endOffset) < 1 && Near(Length(split, scrolls[0]), small),
                   [NSString stringWithFormat:@"%@: and comes back (%lu %.1f of %lu %.1f)", kind, (unsigned long)backTop, backOffset,
                    (unsigned long)endTop, endOffset]);
 
-            // Scrolled sideways (the text does not wrap), each part takes along how far it was scrolled.
+            // Scrolled sideways (the text does not wrap), each part keeps how far it was scrolled.
             for (int i = 0; i < 2; i++) {
                 texts[i].horizontallyResizable = YES;
                 texts[i].textContainer.widthTracksTextView = NO;
@@ -269,11 +270,18 @@ int main(void) {
             [window layoutIfNeeded];
             [scrolls[0].contentView scrollToPoint:NSMakePoint(40, scrolls[0].contentView.bounds.origin.y)];
             [scrolls[1].contentView scrollToPoint:NSMakePoint(120, scrolls[1].contentView.bounds.origin.y)];
+            CGFloat left0 = Left(scrolls[0]), left1 = Left(scrolls[1]);
             [doc switchSplitViews:nil];
-            Check(Near(scrolls[0].contentView.bounds.origin.x, 120) && Near(scrolls[1].contentView.bounds.origin.x, 40),
-                  [NSString stringWithFormat:@"%@: each part takes along how far it was scrolled sideways (%.1f, %.1f)", kind,
+            [window layoutIfNeeded];
+            Check(Near(Left(scrolls[0]), left0) && Near(Left(scrolls[1]), left1),
+                  [NSString stringWithFormat:@"%@: each part keeps how far it was scrolled sideways (%.1f, %.1f of %.1f, %.1f)", kind,
+                   Left(scrolls[0]), Left(scrolls[1]), left0, left1]);
+            [doc switchSplitViews:nil];
+            [window layoutIfNeeded];
+            Check(NSEqualPoints(scrolls[0].contentView.bounds.origin, NSMakePoint(40, scrolls[0].contentView.bounds.origin.y)) &&
+                  Near(scrolls[1].contentView.bounds.origin.x, 120),
+                  [NSString stringWithFormat:@"%@: and swapped back, each part is where it was sideways (%.1f, %.1f)", kind,
                    scrolls[0].contentView.bounds.origin.x, scrolls[1].contentView.bounds.origin.x]);
-            [doc switchSplitViews:nil];
 
             // An unsplit source stays as it is.
             [scrolls[1] removeFromSuperview];
@@ -321,10 +329,22 @@ int main(void) {
             doc.sourceStatusBar = [FakeStatusBar new];
             doc.uncolored = [NSMutableArray array];
             NSUInteger before0 = texts[0].layoutManager.firstUnlaidCharacterIndex, before1 = texts[1].layoutManager.firstUnlaidCharacterIndex;
+            NSPoint origin0 = scrolls[0].contentView.bounds.origin, origin1 = scrolls[1].contentView.bounds.origin;
+            NSUInteger top0 = Top(texts[0]), top1 = Top(texts[1]);
             NSTimeInterval start = NSProcessInfo.processInfo.systemUptime;
             [doc switchSplitViews:nil];
+            [window layoutIfNeeded];
+            Check(Top(texts[0]) == top0 && Top(texts[1]) == top1 && Near(scrolls[0].contentView.bounds.origin.y, origin0.y) &&
+                  Near(scrolls[1].contentView.bounds.origin.y, origin1.y),
+                  [NSString stringWithFormat:@"a long text side by side: each part shows the very same place in the other place (%lu %lu of %lu %lu)",
+                   (unsigned long)Top(texts[0]), (unsigned long)Top(texts[1]), (unsigned long)top0, (unsigned long)top1]);
             [doc switchSplitViews:nil];
+            [window layoutIfNeeded];
             NSTimeInterval spent = NSProcessInfo.processInfo.systemUptime - start;
+            Check(Top(texts[0]) == top0 && Top(texts[1]) == top1 && NSEqualPoints(scrolls[0].contentView.bounds.origin, origin0) &&
+                  NSEqualPoints(scrolls[1].contentView.bounds.origin, origin1),
+                  [NSString stringWithFormat:@"a long text side by side: swapped there and back, each part shows the very same place (%lu %lu of %lu %lu)",
+                   (unsigned long)Top(texts[0]), (unsigned long)Top(texts[1]), (unsigned long)top0, (unsigned long)top1]);
             NSUInteger after0 = texts[0].layoutManager.firstUnlaidCharacterIndex, after1 = texts[1].layoutManager.firstUnlaidCharacterIndex;
             Check(after0 < storage.length / 4 && after1 < storage.length / 4,
                   [NSString stringWithFormat:@"a long text: the text before what the parts show is not laid out (%lu, %lu of %lu; before %lu, %lu)",
