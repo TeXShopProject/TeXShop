@@ -50,6 +50,7 @@ static const CGFloat TSSplitPartMinimumWidth = 150;
 // The divider is being put in place by the closing or opening of a part.
 @property BOOL placingPart;
 @property BOOL keepingTextTops;
+@property (strong) TSSplitDividerMark *mark;
 @end
 
 static NSClipView *TSPartClip(PDFView *view)
@@ -233,12 +234,14 @@ static CGFloat TSSplitPartLength(NSSplitView *splitView, NSView *part)
                        name:NSSplitViewWillResizeSubviewsNotification object:splitView];
         [center addObserver:self selector:@selector(splitViewDidResizeSubviews:)
                        name:NSSplitViewDidResizeSubviewsNotification object:splitView];
+        _mark = [[TSSplitDividerMark alloc] initWithSplitView:splitView];
     }
     return self;
 }
 
 - (void)dealloc
 {
+    [_mark removeFromSuperview];
     [_settleTimer invalidate];
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [NSNotificationCenter.defaultCenter removeObserver:self];
@@ -746,6 +749,168 @@ static __weak NSSplitView *TSPressedSplitView;
             continue;
         [view layoutDocumentView];
         [self restore:anchor inView:view];
+    }
+}
+
+@end
+
+// The width of each line of the mark, and the size of its grip.
+static const CGFloat TSSplitDividerMarkLine = 1;
+static const CGFloat TSSplitDividerMarkGripLength = 30;
+static const CGFloat TSSplitDividerMarkGripWidth = 3;
+
+@interface TSSplitDividerMark ()
+@property (weak) NSSplitView *splitView;
+// The parts watched for a change of frame or of being hidden: NSSplitView tells nothing when it lays
+// out its parts again for a turn of the split or for a part hidden or shown.
+@property (strong) NSArray<NSView *> *watchedParts;
+// The split view watched for a move to another view: when the sides of the single window are switched,
+// the split view of the Preview moves to another view at the same size, and no part changes its frame.
+@property (strong) NSSplitView *watchedSplitView;
+@end
+
+static void *TSSplitDividerMarkHiddenContext = &TSSplitDividerMarkHiddenContext;
+static void *TSSplitDividerMarkSuperviewContext = &TSSplitDividerMarkSuperviewContext;
+
+@implementation TSSplitDividerMark
+
+- (instancetype)initWithSplitView:(NSSplitView *)splitView
+{
+    self = [super initWithFrame:NSZeroRect];
+    if (self) {
+        _splitView = splitView;
+        self.hidden = YES;
+        // A resize of the window also moves the divider while the Preview's parts post no frame
+        // changes (a quiet resize).
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(partDidChange:)
+                                                   name:NSSplitViewDidResizeSubviewsNotification object:splitView];
+        _watchedSplitView = splitView;
+        [splitView addObserver:self forKeyPath:@"superview" options:0 context:TSSplitDividerMarkSuperviewContext];
+        [self place];
+    }
+    return self;
+}
+
+- (void)dealloc
+{
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    for (NSView *part in _watchedParts)
+        [part removeObserver:self forKeyPath:@"hidden" context:TSSplitDividerMarkHiddenContext];
+    [_watchedSplitView removeObserver:self forKeyPath:@"superview" context:TSSplitDividerMarkSuperviewContext];
+}
+
+- (void)watchParts:(NSArray<NSView *> *)parts
+{
+    if ([parts isEqualToArray:self.watchedParts ?: @[]])
+        return;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    for (NSView *part in self.watchedParts) {
+        [center removeObserver:self name:NSViewFrameDidChangeNotification object:part];
+        [part removeObserver:self forKeyPath:@"hidden" context:TSSplitDividerMarkHiddenContext];
+    }
+    self.watchedParts = [parts copy];
+    for (NSView *part in parts) {
+        [center addObserver:self selector:@selector(partDidChange:) name:NSViewFrameDidChangeNotification object:part];
+        [part addObserver:self forKeyPath:@"hidden" options:0 context:TSSplitDividerMarkHiddenContext];
+    }
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
+{
+    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext)
+        [self place];
+    else
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+}
+
+- (void)partDidChange:(NSNotification *)notification
+{
+    [self place];
+}
+
+- (BOOL)isFlipped
+{
+    return YES;
+}
+
+- (NSView *)hitTest:(NSPoint)point
+{
+    return nil;
+}
+
+- (BOOL)isAccessibilityElement
+{
+    return NO;
+}
+
+- (void)viewDidChangeEffectiveAppearance
+{
+    [super viewDidChangeEffectiveAppearance];
+    self.needsDisplay = YES;
+}
+
+- (void)place
+{
+    NSSplitView *splitView = self.splitView;
+    NSView *superview = splitView.superview;
+    NSArray<NSView *> *parts = splitView.subviews;
+    [self watchParts:parts];
+    BOOL show = superview != nil && !splitView.isHidden && parts.count == 2;
+    for (NSView *part in parts)
+        if (part.isHidden || [splitView isSubviewCollapsed:part])
+            show = NO;
+    if (!show) {
+        self.hidden = YES;
+        return;
+    }
+    if (self.superview != superview)
+        [superview addSubview:self positioned:NSWindowAbove relativeTo:splitView];
+    NSRect first = parts.firstObject.frame, second = parts.lastObject.frame, band;
+    if (splitView.isVertical)
+        band = NSMakeRect(NSMaxX(first), NSMinY(splitView.bounds), NSMinX(second) - NSMaxX(first), NSHeight(splitView.bounds));
+    else if (splitView.isFlipped)
+        band = NSMakeRect(NSMinX(splitView.bounds), NSMaxY(first), NSWidth(splitView.bounds), NSMinY(second) - NSMaxY(first));
+    else
+        band = NSMakeRect(NSMinX(splitView.bounds), NSMaxY(second), NSWidth(splitView.bounds), NSMinY(first) - NSMaxY(second));
+    if (NSWidth(band) <= 0 || NSHeight(band) <= 0) {
+        self.hidden = YES;
+        return;
+    }
+    NSRect frame = [superview convertRect:band fromView:splitView];
+    if (!NSEqualRects(frame, self.frame))
+        self.frame = frame;
+    self.hidden = NO;
+    self.needsDisplay = YES;
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    BOOL dark = [[self.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]]
+                 isEqualToString:NSAppearanceNameDarkAqua];
+    BOOL vertical = self.splitView.isVertical;
+    NSRect bounds = self.bounds;
+    [NSColor.windowBackgroundColor setFill];
+    NSRectFill(bounds);
+    CGFloat length = vertical ? NSWidth(bounds) : NSHeight(bounds);
+    CGFloat line = MIN(TSSplitDividerMarkLine, floor(length / 4));
+    void (^fill)(CGFloat, NSColor *) = ^(CGFloat at, NSColor *color) {
+        [color setFill];
+        NSRectFill(vertical ? NSMakeRect(at, NSMinY(bounds), line, NSHeight(bounds)) : NSMakeRect(NSMinX(bounds), at, NSWidth(bounds), line));
+    };
+    NSColor *outer = NSColor.blackColor;
+    NSColor *inner = [NSColor colorWithWhite:dark ? 0.8 : 1 alpha:1];
+    if (line > 0) {
+        fill(0, outer);
+        fill(line, inner);
+        fill(length - line, outer);
+        fill(length - 2 * line, inner);
+    }
+    NSRect grip = vertical ?
+        NSMakeRect(NSMidX(bounds) - TSSplitDividerMarkGripWidth / 2, NSMidY(bounds) - TSSplitDividerMarkGripLength / 2, TSSplitDividerMarkGripWidth, TSSplitDividerMarkGripLength) :
+        NSMakeRect(NSMidX(bounds) - TSSplitDividerMarkGripLength / 2, NSMidY(bounds) - TSSplitDividerMarkGripWidth / 2, TSSplitDividerMarkGripLength, TSSplitDividerMarkGripWidth);
+    if ((vertical ? NSWidth(bounds) : NSHeight(bounds)) >= TSSplitDividerMarkGripWidth + 4 * line) {
+        [[NSColor colorWithWhite:dark ? 0.62 : 0.45 alpha:1] setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:grip xRadius:TSSplitDividerMarkGripWidth / 2 yRadius:TSSplitDividerMarkGripWidth / 2] fill];
     }
 }
 
