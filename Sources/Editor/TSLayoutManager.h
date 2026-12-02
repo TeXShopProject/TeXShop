@@ -45,6 +45,8 @@
 	BOOL invisibleCharactersShowing;
 	/// Drawing the glyphs where the text of a match of Highlight All shows: in its match text color.
 	BOOL drawingMatchText;
+	/// The layouts of the markers and empty lines, kept for all the parts that Highlight All draws in one call.
+	NSMutableDictionary *markerCache;
 }
 
 @property (retain) NSArray *tabCharacters;

@@ -85,6 +85,46 @@
 	invisibleCharactersShowing = enabled;
 }
 
+/// How far the bottom of a line in the font and paragraph style at charIndex is below its baseline: an empty line
+/// has its baseline this far above its bottom, but TextKit gives its line break the bottom of the line instead.
+- (CGFloat)depthBelowBaselineOfEmptyLineAtCharacterIndex:(NSUInteger)charIndex cache:(NSMutableDictionary *)cache
+{
+    NSFont *font = [self.textStorage attribute:NSFontAttributeName atIndex:charIndex effectiveRange:NULL]
+        ?: [NSFont userFixedPitchFontOfSize:12];
+    NSParagraphStyle *style = [self.textStorage attribute:NSParagraphStyleAttributeName atIndex:charIndex effectiveRange:NULL]
+        ?: NSParagraphStyle.defaultParagraphStyle;
+    NSArray *key = @[NSNull.null, font, style];
+    NSNumber *depth = cache[key];
+    if (depth == nil) {
+        // A space is in every font, so the line keeps the height of an empty line in this font. It is measured from
+        // the bottom, which the space before a paragraph does not move.
+        NSTextStorage *storage = [[NSTextStorage alloc] initWithString:@" \n"
+                                                            attributes:@{NSFontAttributeName: font, NSParagraphStyleAttributeName: style}];
+        NSLayoutManager *layout = [NSLayoutManager new];
+        layout.usesFontLeading = self.usesFontLeading;
+        layout.typesetterBehavior = self.typesetterBehavior;
+        NSTextContainer *container = [[NSTextContainer alloc] initWithContainerSize:NSMakeSize(10000, 10000)];
+        [storage addLayoutManager:layout];
+        [layout addTextContainer:container];
+        [layout ensureLayoutForTextContainer:container];
+        NSRect line = [layout lineFragmentRectForGlyphAtIndex:0 effectiveRange:NULL];
+        depth = @(NSHeight(line) - [layout locationForGlyphAtIndex:0].y);
+        cache[key] = depth;
+    }
+    return depth.doubleValue;
+}
+
+/// Whether the line fragment has nothing but the end of the line, such as an LF or a CR LF.
+- (BOOL)isEmptyLineFragmentWithGlyphs:(NSRange)lineGlyphs
+{
+    NSRange characters = [self characterRangeForGlyphRange:lineGlyphs actualGlyphRange:NULL];
+    NSString *text = self.textStorage.string;
+    for (NSUInteger i = characters.location; i < NSMaxRange(characters); i++)
+        if (![NSCharacterSet.newlineCharacterSet characterIsMember:[text characterAtIndex:i]])
+            return NO;
+    return characters.length > 0;
+}
+
 // changed by Terada (from this line): Align the marker baseline with the text baseline.
 - (void)drawInvisibleCharacter:(NSString *)marker
                atGlyphIndex:(NSUInteger)glyphIndex
@@ -107,7 +147,13 @@
     }
     NSLayoutManager *markerLayout = markerStorage.layoutManagers.firstObject;
     NSPoint textBaseline = [self locationForGlyphAtIndex:glyphIndex];
-    NSRect textLine = [self lineFragmentRectForGlyphAtIndex:glyphIndex effectiveRange:NULL];
+    NSRange lineGlyphs;
+    NSRect textLine = [self lineFragmentRectForGlyphAtIndex:glyphIndex effectiveRange:&lineGlyphs];
+    // On an empty line, the location of the line break is the bottom of the line (line spacing included),
+    // not the baseline; the mark there sat lower than on lines with text.
+    if ([self isEmptyLineFragmentWithGlyphs:lineGlyphs])
+        textBaseline.y = NSHeight(textLine)
+            - [self depthBelowBaselineOfEmptyLineAtCharacterIndex:[self characterIndexForGlyphAtIndex:glyphIndex] cache:cache];
     NSPoint markerBaseline = [markerLayout locationForGlyphAtIndex:0];
     NSRect markerLine = [markerLayout lineFragmentRectForGlyphAtIndex:0 effectiveRange:NULL];
     NSPoint origin = NSMakePoint(containerOrigin.x + textLine.origin.x + textBaseline.x
@@ -128,11 +174,13 @@
 
 - (void)drawGlyphsForGlyphRange:(NSRange)inGlyphRange atPoint:(NSPoint)inContainerOrigin
 {
+    markerCache = [NSMutableDictionary dictionary];
     [TSAdvancedFindHighlights drawGlyphsInLayoutManager:self forGlyphRange:inGlyphRange drawing:^(NSRange glyphs, BOOL matchText) {
         self->drawingMatchText = matchText;
         [self drawGlyphsAndMarkersForGlyphRange:glyphs atPoint:inContainerOrigin];
         self->drawingMatchText = NO;
     }];
+    markerCache = nil;
 }
 
 - (void)showCGGlyphs:(const CGGlyph *)glyphs positions:(const CGPoint *)positions count:(NSInteger)glyphCount font:(NSFont *)font
@@ -151,7 +199,7 @@
     NSUInteger theGlyphIndex, theCharIndex = 0;
     unichar theCharacter;
     // changed by Terada: Follow inline font changes and reuse marker layouts during drawing.
-    NSMutableDictionary *markerCache = [NSMutableDictionary dictionary];
+    NSMutableDictionary *cache = markerCache ?: [NSMutableDictionary dictionary];
 
 	BOOL showTabCharacter = (invisibleCharactersShowing && [SUD boolForKey:showTabCharacterKey]);
 	BOOL showNewLineCharacter = (invisibleCharactersShowing && [SUD boolForKey:showNewLineCharacterKey]);
@@ -187,7 +235,7 @@
                                          NSForegroundColorAttributeName: drawingMatchText ? TSAdvancedFindHighlights.matchTextColor
                                                                                           : InvisibleColor ?: NSColor.textColor};
             [self drawInvisibleCharacter:marker atGlyphIndex:theGlyphIndex
-                         containerOrigin:inContainerOrigin attributes:attributes cache:markerCache];
+                         containerOrigin:inContainerOrigin attributes:attributes cache:cache];
         }
 	}
 	[super drawGlyphsForGlyphRange:inGlyphRange atPoint:inContainerOrigin];
