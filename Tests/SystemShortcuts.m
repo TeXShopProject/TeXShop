@@ -10,6 +10,13 @@ static int failures;
 @interface SystemMemoryDefaults : NSObject
 @property NSMutableDictionary *values;
 @end
+@interface SplitTarget : NSObject
+@property NSInteger vertical;
+@end
+@implementation SplitTarget
+- (void)verticalAction:(id)sender { self.vertical++; }
+- (void)horizontalAction:(id)sender {}
+@end
 @implementation SystemMemoryDefaults
 - (instancetype)init { if ((self = [super init])) _values = [NSMutableDictionary dictionary]; return self; }
 - (id)objectForKey:(NSString *)key { return self.values[key]; }
@@ -111,6 +118,50 @@ int main(void) { @autoreleasepool {
     system = @[@{@"code": @19, @"modifiers": @(controlKey), @"name": @"Switch to Desktop 2", @"category": @"Mission Control"}];
     [TSSystemShortcuts reload]; [store refreshMenu];
     CHECK(split.item.keyEquivalent.length == 0 && freeConflicts > 0 && [store conflictsForMacroShortcuts:macro].count == freeConflicts, "A macro meets the key macOS takes as the command's");
+
+    // An item and its Option alternate are one line of the menu only while both have the same key. When macOS takes the
+    // item's key, the alternate gives up showing its key too; that key still works and Settings keeps it, with no warning.
+    {
+        const NSEventModifierFlags opt = NSEventModifierFlagOption;
+        NSMenu *pairMenu = [[NSMenu alloc] initWithTitle:@"Main"];
+        NSMenuItem *window = [[NSMenuItem alloc] initWithTitle:@"Window" action:nil keyEquivalent:@""]; window.submenu = [[NSMenu alloc] initWithTitle:@"Window"]; [pairMenu addItem:window];
+        NSMenuItem *horizontal = Item(@"horizontal", @"2", ctrl), *vertical = Item(@"vertical", @"2", ctrl | opt), *after = Item(@"after", @"k", cmd);
+        vertical.alternate = YES;
+        SplitTarget *target = [SplitTarget new]; horizontal.target = target; vertical.target = target;
+        for (NSMenuItem *item in @[horizontal, vertical, after]) [window.submenu addItem:item];
+        system = @[@{@"code": @19, @"modifiers": @(controlKey), @"name": @"Switch to Desktop 2", @"category": @"Mission Control"}];
+        [TSSystemShortcuts reload];
+        TSShortcutStore *pairs = [[TSShortcutStore alloc] initWithMenu:pairMenu defaults:(NSUserDefaults *)[SystemMemoryDefaults new]];
+        TSShortcutCommand *verticalCommand = Command(pairs, @"vertical"), *afterCommand = Command(pairs, @"after");
+        CHECK(horizontal.keyEquivalent.length == 0 && vertical.keyEquivalent.length == 0 && vertical.isAlternate &&
+              horizontal.keyEquivalentModifierMask == ctrl && vertical.keyEquivalentModifierMask == (ctrl | opt),
+              "The alternate stays one line with the item whose key macOS takes");
+        CHECK([store systemShortcutTakingCommand:verticalCommand] == nil && [pairs systemShortcutTakingCommand:verticalCommand] == nil &&
+              [[pairs displayKeyForCommand:verticalCommand] isEqual:[TSShortcutStore displayKey:@"2" modifiers:ctrl | opt]],
+              "The alternate keeps its key in Settings, with no warning");
+        NSEvent *(^press)(NSEventModifierFlags) = ^NSEvent *(NSEventModifierFlags flags) {
+            return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags timestamp:0 windowNumber:0 context:nil
+                characters:@"2" charactersIgnoringModifiers:@"2" isARepeat:NO keyCode:19];
+        };
+        CHECK([pairs heldItemForEvent:press(ctrl | opt)] == vertical && [pairs heldItemForEvent:press(ctrl)] == nil && [pairs heldItemForEvent:press(cmd)] == nil,
+              "The alternate's key still finds it");
+        TSKeyboardShortcuts *shortcuts = [TSKeyboardShortcuts sharedController];
+        TSShortcutStore *saved = shortcuts.store;
+        [shortcuts setValue:pairs forKey:@"store"];
+        CHECK([shortcuts performHeldKey:press(ctrl | opt)] && target.vertical == 1 && ![shortcuts performHeldKey:press(ctrl)] && target.vertical == 1,
+              "The alternate's key still does its command");
+        [shortcuts setValue:saved forKey:@"store"];
+        CHECK([[pairs conflictForKey:@"2" modifiers:ctrl | opt except:afterCommand.item restoring:nil] length] > 0, "Another command cannot take the alternate's key");
+        system = @[@{@"code": @19, @"modifiers": @(controlKey | optionKey), @"name": @"Something of macOS", @"category": @"Keyboard"}];
+        [TSSystemShortcuts reload]; [pairs refreshMenu];
+        CHECK(horizontal.keyEquivalent.length == 0 && vertical.keyEquivalent.length == 0 && [pairs systemShortcutTakingCommand:Command(pairs, @"horizontal")] == nil &&
+              [pairs systemShortcutTakingCommand:verticalCommand] != nil && [pairs heldItemForEvent:press(ctrl)] == horizontal,
+              "When macOS takes the alternate's key, the item gives up showing its key too");
+        system = @[];
+        [TSSystemShortcuts reload]; [pairs refreshMenu];
+        CHECK([horizontal.keyEquivalent isEqual:@"2"] && [vertical.keyEquivalent isEqual:@"2"] && [pairs heldItemForEvent:press(ctrl | opt)] == nil,
+              "Turned off in macOS, both keys are in the menu again");
+    }
 
     // Another keyboard layout: the same shortcut of macOS is another key of TeXShop.
     CFDataRef french = Layout(@"com.apple.keylayout.French");

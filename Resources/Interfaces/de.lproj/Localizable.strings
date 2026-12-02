@@ -191,9 +191,9 @@
 "Cannot Be Changed" = "Nicht änderbar";
 "Change in System Settings…" = "In den Systemeinstellungen ändern…";
 "To change it in System Settings, choose “App Shortcuts” in the sidebar." = "Zum Ändern in den Systemeinstellungen „App-Kurzbefehle“ in der Seitenleiste wählen.";
-"This shortcut does not reach TeXShop because macOS uses it for “%@”." = "Diese Tastenkombination erreicht TeXShop nicht, weil macOS sie für „%@“ verwendet.";
-"This shortcut does not reach TeXShop because macOS uses it." = "Diese Tastenkombination erreicht TeXShop nicht, weil macOS sie verwendet.";
-"To change it in System Settings, choose “%@” in the sidebar." = "Zum Ändern in den Systemeinstellungen „%@“ in der Seitenleiste wählen.";
+"This shortcut does not reach TeXShop because macOS uses it for “%@”." = "Wird von macOS für „%@“ verwendet und erreicht TeXShop nicht.";
+"This shortcut does not reach TeXShop because macOS uses it." = "Wird von macOS verwendet und erreicht TeXShop nicht.";
+"Choose “%@” in the sidebar." = "In der Seitenleiste „%@“ wählen.";
 "Inactive for this key" = "Für diese Taste inaktiv";
 "No command uses this key." = "Kein Befehl verwendet diese Taste.";
 "Filter Shortcuts" = "Kurzbefehle filtern";

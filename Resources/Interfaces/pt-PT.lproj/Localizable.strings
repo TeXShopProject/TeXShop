@@ -191,9 +191,9 @@
 "Cannot Be Changed" = "Não alterável";
 "Change in System Settings…" = "Alterar nas Definições do Sistema…";
 "To change it in System Settings, choose “App Shortcuts” in the sidebar." = "Para alterar nas Definições do Sistema, escolha “Atalhos de aplicações” na barra lateral.";
-"This shortcut does not reach TeXShop because macOS uses it for “%@”." = "Este atalho não chega ao TeXShop porque o macOS o utiliza para “%@”.";
-"This shortcut does not reach TeXShop because macOS uses it." = "Este atalho não chega ao TeXShop porque o macOS o utiliza.";
-"To change it in System Settings, choose “%@” in the sidebar." = "Para alterar nas Definições do Sistema, escolha “%@” na barra lateral.";
+"This shortcut does not reach TeXShop because macOS uses it for “%@”." = "Utilizado pelo macOS para “%@”, não chega ao TeXShop.";
+"This shortcut does not reach TeXShop because macOS uses it." = "Utilizado pelo macOS, não chega ao TeXShop.";
+"Choose “%@” in the sidebar." = "Escolha “%@” na barra lateral.";
 "Inactive for this key" = "Inativo para esta tecla";
 "No command uses this key." = "Nenhum comando usa esta tecla.";
 "Filter Shortcuts" = "Filtrar atalhos";
