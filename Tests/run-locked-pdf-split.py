@@ -97,7 +97,7 @@ window_parts = [last_method(window_source, s) for s in (
 view_methods = [last_method(view_source, s) for s in (
     '- (void)documentDidUnlock:(NSNotification *)notification', '- (void)adoptUnlockedDocument',
     '- (void)saveLocation\n', '- (void)saveLocationAt:', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:',
-    '- (void)settlePagedScrollers\n')]
+    '- (void)settlePagedScrollers\n', '- (NSPoint)readableTopInWindow\n')]
 # reShowWithDocument: shows a new PDF this way when there was no PDF; a Preview that was closed
 # takes the usual reload since #70.
 early_start = view_source.index('    if (self.myPDFWindow.noPdfFile)\n')
