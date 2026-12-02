@@ -21,9 +21,11 @@
  */
 
 #import <AppKit/AppKit.h>
+#import "TSTestLaunchGuard.h"
 
 int main(int argc, const char *argv[]) {
 
+	TSTestLaunchGuard();
 	return NSApplicationMain(argc, argv);
 }
 
