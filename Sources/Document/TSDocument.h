@@ -649,6 +649,7 @@ enum RootCommand
 
 // forsp
 - (void) splitWindow: sender;
+- (void) switchSplitViews: (id)sender;
 - (void) splitPreviewWindow: sender;
 - (void) showHideLineNumbers: sender;
 - (void) showHideInvisibleCharacters: sender;// added by Terada

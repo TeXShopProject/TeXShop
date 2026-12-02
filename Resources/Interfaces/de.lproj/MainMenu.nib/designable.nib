@@ -1251,7 +1251,7 @@
                                     <action selector="splitWindow:" target="-1" id="2m6-4e-T8c"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Vorschauansichten vertauschen" keyEquivalent="2" id="YwJ-M3-aSX" identifier="TSShortcut.switchSplitViews:.0">
+                            <menuItem title="Ansichten vertauschen" keyEquivalent="2" id="YwJ-M3-aSX" identifier="TSShortcut.switchSplitViews:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="switchSplitViews:" target="-1" id="Hrb-x9-xOX"/>

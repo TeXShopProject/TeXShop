@@ -1253,7 +1253,7 @@
                                     <action selector="splitWindow:" target="-1" id="E5p-SB-9Ng"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Trocar visualizações da pré-visualização" keyEquivalent="2" id="DX9-SO-RSR" identifier="TSShortcut.switchSplitViews:.0">
+                            <menuItem title="Trocar visualizações" keyEquivalent="2" id="DX9-SO-RSR" identifier="TSShortcut.switchSplitViews:.0">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES"/>
                                 <connections>
                                     <action selector="switchSplitViews:" target="-1" id="36u-Bd-p4L"/>

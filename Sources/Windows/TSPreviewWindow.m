@@ -782,6 +782,10 @@ static BOOL TSPreviewWindowsTerminating = NO;
     if (anItem.action == @selector(displayChoicesPanel:))
         return [self.myDocument validateAnnotationBarItem: anItem];
     
+    // Swap Views works in this window, not from the console or another window in front of it.
+    if (anItem.action == @selector(switchSplitViews:))
+        return self.isKeyWindow;
+
 	if ([anItem action] == @selector(splitWindow:)) {
 		if (self.windowIsSplit)
 			[anItem setState:NSControlStateValueOn];
