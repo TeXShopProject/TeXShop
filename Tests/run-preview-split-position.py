@@ -46,7 +46,8 @@ splitter = last_method(window_source, '- (void) splitPdfKitWindow:')
 # A part dragged away folds into the other: the window unsplits.
 folded = last_method(window_source, '- (void) splitPartFolded: (NSView *)part lengthsBefore:')
 view_methods = [last_method(view_source, s) for s in (
-    '- (void)saveLocation\n', '- (void)saveLocationAt:', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:')]
+    '- (void)saveLocation\n', '- (void)saveLocationAt:', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:',
+    '- (void)settlePagedScrollers\n')]
 fragments = [('complete method: ' + text.split('\n')[0], source, text)
              for source, text in [(window_source, place), (window_source, split), (window_source, switch), (window_source, parts), (window_source, splitter), (window_source, folded)]
              + [(view_source, m) for m in view_methods]]
