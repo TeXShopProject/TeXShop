@@ -174,11 +174,13 @@
 
 - (void)drawGlyphsForGlyphRange:(NSRange)inGlyphRange atPoint:(NSPoint)inContainerOrigin
 {
+    markerCache = [NSMutableDictionary dictionary];
     [TSAdvancedFindHighlights drawGlyphsInLayoutManager:self forGlyphRange:inGlyphRange drawing:^(NSRange glyphs, BOOL matchText) {
         self->drawingMatchText = matchText;
         [self drawGlyphsAndMarkersForGlyphRange:glyphs atPoint:inContainerOrigin];
         self->drawingMatchText = NO;
     }];
+    markerCache = nil;
 }
 
 - (void)showCGGlyphs:(const CGGlyph *)glyphs positions:(const CGPoint *)positions count:(NSInteger)glyphCount font:(NSFont *)font
@@ -197,7 +199,7 @@
     NSUInteger theGlyphIndex, theCharIndex = 0;
     unichar theCharacter;
     // changed by Terada: Follow inline font changes and reuse marker layouts during drawing.
-    NSMutableDictionary *markerCache = [NSMutableDictionary dictionary];
+    NSMutableDictionary *cache = markerCache ?: [NSMutableDictionary dictionary];
 
 	BOOL showTabCharacter = (invisibleCharactersShowing && [SUD boolForKey:showTabCharacterKey]);
 	BOOL showNewLineCharacter = (invisibleCharactersShowing && [SUD boolForKey:showNewLineCharacterKey]);
@@ -233,7 +235,7 @@
                                          NSForegroundColorAttributeName: drawingMatchText ? TSAdvancedFindHighlights.matchTextColor
                                                                                           : InvisibleColor ?: NSColor.textColor};
             [self drawInvisibleCharacter:marker atGlyphIndex:theGlyphIndex
-                         containerOrigin:inContainerOrigin attributes:attributes cache:markerCache];
+                         containerOrigin:inContainerOrigin attributes:attributes cache:cache];
         }
 	}
 	[super drawGlyphsForGlyphRange:inGlyphRange atPoint:inContainerOrigin];
