@@ -42,8 +42,8 @@ int main(int argc, const char **argv) {
     NSArray *values=@[@0,@1,@2,@3,@(-1),@99,@"junk"];
     for (int variant=0;variant<10;variant++) {
       // Verify every variant, but keep a clean image of the final, mixed selection.
-      image=[[NSImage alloc]initWithSize:NSMakeSize(760,1200)];
-      [image lockFocusFlipped:YES];[NSColor.whiteColor setFill];NSRectFill(NSMakeRect(0,0,760,1200));
+      image=[[NSImage alloc]initWithSize:NSMakeSize(760,2700)];
+      [image lockFocusFlipped:YES];[NSColor.whiteColor setFill];NSRectFill(NSMakeRect(0,0,760,2700));
       for (int i=0;i<5;i++) {
         NSInteger selected[4];
         for (NSUInteger kind=0;kind<keys.count;kind++) {
@@ -57,15 +57,19 @@ int main(int argc, const char **argv) {
         NSFont *font=[NSFont fontWithName:(@[@"Menlo-Regular", @"HiraginoSans-W3", @"Osaka-Mono", @"Courier", @"SFMono-Regular"][i]) size:14+6*i];
         if (!font && i==4) font=[NSFont monospacedSystemFontOfSize:14+6*i weight:NSFontWeightRegular];
         Check(font!=nil,@"Test font is available");
-        NSMutableParagraphStyle *style=[NSMutableParagraphStyle new];style.lineSpacing=3*i;style.firstLineHeadIndent=11;
-        NSString *text=@"ABC あいう　XYZ \t終わり\n次の行　 xyz\n";
+        NSMutableParagraphStyle *style=[NSMutableParagraphStyle new];style.lineSpacing=3*i;style.paragraphSpacingBefore=2*i;style.firstLineHeadIndent=11;
+        NSString *text=@"ABC あいう　XYZ \t終わり\n次の行　 xyz\nxyz \n\n\r\n\n";
         NSTextStorage *storage=[[NSTextStorage alloc]initWithString:text attributes:@{NSFontAttributeName:font,NSForegroundColorAttributeName:NSColor.blackColor,NSParagraphStyleAttributeName:style}];
         [storage addAttribute:NSFontAttributeName value:[NSFont systemFontOfSize:font.pointSize+5] range:NSMakeRange(7,1)];
         TSLayoutManager *layout=[TSLayoutManager new];[layout setInvisibleCharactersEnabled:YES];
-        NSTextContainer *container=[[NSTextContainer alloc]initWithContainerSize:NSMakeSize(690,220)];
+        NSTextContainer *container=[[NSTextContainer alloc]initWithContainerSize:NSMakeSize(690,520)];
         [storage addLayoutManager:layout];[layout addTextContainer:container];[layout ensureLayoutForTextContainer:container];
-        NSPoint origin=NSMakePoint(23+i*3,20+i*230);
+        NSPoint origin=NSMakePoint(23+i*3,20+i*530);
         NSRange laidOut=[layout glyphRangeForTextContainer:container];
+        // An empty line has its baseline as far above its bottom as a line with text in the same font, not at its bottom.
+        NSUInteger plainGlyph=[layout glyphIndexForCharacterAtIndex:[text rangeOfString:@"\nxyz"].location+1];
+        CGFloat plainDepth=NSHeight([layout lineFragmentRectForGlyphAtIndex:plainGlyph effectiveRange:NULL])-[layout locationForGlyphAtIndex:plainGlyph].y;
+        NSUInteger emptyLines=0;
         for(NSUInteger g=0;g<layout.numberOfGlyphs;g++) {
             NSUInteger c=[layout characterIndexForGlyphAtIndex:g];unichar ch=[text characterAtIndex:c];
             if(ch==' '||ch=='\t'||ch=='\n'||ch==0x3000) {
@@ -73,11 +77,17 @@ int main(int argc, const char **argv) {
                 NSInteger kind = ch==' ' ? 0 : ch==0x3000 ? 1 : ch=='\n' ? 2 : 3;
                 NSArray *markers=choices[kind];
                 [expectedMarkers addObject:markers[selected[kind]]];
-                NSPoint base=[layout locationForGlyphAtIndex:g];NSRect line=[layout lineFragmentRectForGlyphAtIndex:g effectiveRange:NULL];
-                Check(origin.y+NSMaxY(line)<=1200,@"Glyph line fits the evidence image");
+                NSRange lineGlyphs;NSPoint base=[layout locationForGlyphAtIndex:g];NSRect line=[layout lineFragmentRectForGlyphAtIndex:g effectiveRange:&lineGlyphs];
+                NSString *lineText=[text substringWithRange:[layout characterRangeForGlyphRange:lineGlyphs actualGlyphRange:NULL]];
+                if(ch=='\n' && ([lineText isEqual:@"\n"] || [lineText isEqual:@"\r\n"])) {
+                    Check(fabs(base.y-NSHeight(line))<0.01,@"TextKit still puts the line break of an empty line at the bottom of the line");
+                    base.y=NSHeight(line)-plainDepth; emptyLines++;
+                }
+                Check(origin.y+NSMaxY(line)<=2700,@"Glyph line fits the evidence image");
                 [expected addObject:[NSValue valueWithPoint:NSMakePoint(origin.x+line.origin.x+base.x,origin.y+line.origin.y+base.y)]];
             }
         }
+        Check(emptyLines==3,@"Every empty line, LF and CR LF, was verified");
         [layout drawGlyphsForGlyphRange:NSMakeRange(0,layout.numberOfGlyphs) atPoint:origin];
         Check(expected.count==0,@"Every invisible marker was verified");
       }
@@ -86,6 +96,6 @@ int main(int argc, const char **argv) {
     NSBitmapImageRep *rep=[NSBitmapImageRep imageRepWithData:image.TIFFRepresentation];
     [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:[NSString stringWithUTF8String:argv[1]] atomically:YES];
     [[NSData dataWithBytes:rep.bitmapData length:rep.bytesPerRow * rep.pixelsHigh] writeToFile:[[NSString stringWithUTF8String:argv[1]] stringByAppendingString:@".pixels"] atomically:YES];
-    printf("PASS: %lu marker baselines (five fonts, all candidates, legacy/extended/invalid values, mixed font, line spacing, nonzero origins)\n",(unsigned long)verified);
+    printf("PASS: %lu marker baselines (five fonts, all candidates, legacy/extended/invalid values, mixed font, line spacing, nonzero origins, empty LF and CR LF lines)\n",(unsigned long)verified);
  }
 }
