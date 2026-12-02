@@ -3511,6 +3511,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         [self setupMagnificationStyle];
     }
     resizeOption = savedResizeOption;
+    [self settlePagedScrollers];
     if (page && [self.document indexForPage:page] != NSNotFound) {
         // currentDestination can belong to the previous page at the bottom of
         // a continuous view or to the left page of a spread.
@@ -3631,6 +3632,11 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         
         resizeOption = newResizeOption;
         [self setupMagnificationStyle];
+        if (self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp) {
+            TSPreviewPanePlace place = TSPreviewPaneCapture(self);
+            [self settlePagedScrollers];
+            TSPreviewPaneRestore(self, place);
+        }
         
         /*
          if (resizeOption == PDF_ACTUAL_SIZE)
@@ -9857,6 +9863,7 @@ else
             [self setMagnification:otherViewScale];
         }
         resizeOption = otherViewResizeOption;
+        [self settlePagedScrollers];
         // The selection shown when the PDF was shown again can still be in the PDF shown before.
         [self setCurrentSelection:TSSelectionInDocument(otherViewSelection, self.document)];
         TSPreviewPaneRestore(self, otherViewPlace);
@@ -9892,6 +9899,23 @@ else
 
     [self scaleChanged:nil];
     [self.myDocument updatePreviewLayoutControls];
+}
+
+// PDFKit decides whether a display of single or two pages has a vertical scroll bar when its display
+// mode is set, from the magnification then. A scroll bar for another magnification could stay after
+// switching views, a new display format or a new magnification: always shown, it moves the pages
+// sideways, and the same view would be shown elsewhere when it comes back. The display mode is set
+// again with the magnification the view now has.
+- (void)settlePagedScrollers
+{
+    PDFDisplayMode mode = self.displayMode;
+    if (mode == kPDFDisplaySinglePage)
+        [self setDisplayMode:kPDFDisplaySinglePageContinuous];
+    else if (mode == kPDFDisplayTwoUp)
+        [self setDisplayMode:kPDFDisplayTwoUpContinuous];
+    else
+        return;
+    [self setDisplayMode:mode];
 }
 
 // Another PDF, as after typesetting: the selection and the pinned popup of the other view
