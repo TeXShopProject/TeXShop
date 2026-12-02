@@ -64,7 +64,7 @@ view_methods = [last_method(view_source, s) for s in (
     '- (PDFDestination *)internalLinkDestinationAtPoint:',
     '- (void)splitWindowWithLink: (id)sender',
     # Splitting (#23) and the active view (#25, #14), as in run-preview-switch-views.py.
-    '- (void)saveLocation\n', '- (void)saveLocationAt:', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:',
+    '- (void)saveLocation\n', '- (void)saveLocationAt:', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:', '- (void)settlePagedScrollers\n',
     '- (BOOL)hasPinnedLinkPreview\n', '- (TSLinkPreviewView *)detachPinnedLinkPreviewWithWindowFrame:',
     '- (BOOL)placePinnedLinkPreview:', '- (void)attachPinnedLinkPreview:', '- (void)keepPinnedLinkPreviewInView\n', '- (void)closePinnedLinkPreview\n', '- (void)keepPinnedLinkPreviewThroughMove\n', '- (BOOL)beginKeepingPinnedLinkPreviewOnPage\n', '- (void)endKeepingPinnedLinkPreviewOnPage:',
     '- (void)setMagnification: (double)magnification', '- (void) scaleChanged: (NSNotification *) notification',
@@ -198,6 +198,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property BOOL oldUsed, doScroll; @property NSRect oldVisibleRect; @property NSInteger oldIndex;
 @property NSInteger marqueeCleanups;
 - (void)moveSplitToCorrectSpot:(NSInteger)index;
+- (void)settlePagedScrollers;
 - (void)saveLocation;
 - (void)saveLocationAt:(TSPreviewPanePlace)place;
 - (void)restoreLocation;

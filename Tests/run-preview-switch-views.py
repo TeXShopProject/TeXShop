@@ -57,6 +57,12 @@ MUTATIONS = {
     'outline-kept-before-first': ('view', '\t\t[_outlineView deselectAll: nil];\n', ''),
     'outline-click-not-kept': ('view', '\t\t\tnewlySelectedRow = oldRow;\n', '\t\t\t;\n'),
     # Switch Views in a window that is not split (#60).
+    # Scroll bars always shown (#83): the display mode is set again with the magnification.
+    'paged-scrollers-left': ('view', '        [self settlePagedScrollers];\n        // The selection shown', '        // The selection shown'),
+    'split-paged-scrollers-left': ('window', '    [upperView settlePagedScrollers];\n    [lowerView settlePagedScrollers];\n', ''),
+    'layout-paged-scrollers-left': ('layout', '    [self settlePagedScrollers];\n    if (page && ', '    if (page && '),
+    'size-paged-scrollers-left': ('layout', '            [self settlePagedScrollers];\n            TSPreviewPaneRestore(self, place);\n', ''),
+    'size-place-not-kept': ('layout', '            TSPreviewPaneRestore(self, place);\n', ''),
     'unsplit-format-shared': ('view', '        if (pageStyle != otherViewPageStyle) {', '        if (NO) {'),
     'unsplit-magnification-shared': ('view', '            [self setMagnification:otherViewScale];\n', '            ;\n'),
     'unsplit-fit-lost': ('view', '        if (otherViewAutoScales)\n', '        if (NO)\n'),
@@ -121,7 +127,7 @@ view_methods = [last_method(view_source, s) for s in (
     '- (id) outlineView: (NSOutlineView *) outlineView objectValueForTableColumn:', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:',
     '- (BOOL)hasPinnedLinkPreview\n',
     # Switch Views in a window that is not split (#60).
-    'static PDFSelection *TSSelectionInDocument(', '- (void)switchToOtherView\n',
+    'static PDFSelection *TSSelectionInDocument(', '- (void)switchToOtherView\n', '- (void)settlePagedScrollers\n',
     '- (void)otherViewDocumentChanged:', '- (void)closeOtherViewPinnedLinkPreview\n', '- (void) linkPopupsChanged\n',
     # Turning the pages (#81).
     'static BOOL TSLinkPreviewTouchesPages(', 'static NSInteger TSQuarterTurns(', '- (MyPDFKitView *)rotationOwner\n',
@@ -152,16 +158,34 @@ fragments = [('complete method: ' + text.split('\n')[0], source, text)
              for source, texts in ((window_source, window_methods), (view_source, view_methods)) for text in texts]
 window_text = '\n'.join(window_methods)
 view_text = '\n'.join(view_methods)
+# A new display format or magnification sets the display mode again too (#83).
+layout_text = '\n'.join(last_method(view_source, m) for m in ('- (void)performPreviewLayoutChange:', '- (void)changePDFViewSizeTo:'))
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
     if which == 'place':
         pass  # TSPreviewPanePlace.h, changed in a copy below
+    elif which == 'layout':
+        assert layout_text.count(old) == 1, args.mutation
+        layout_text = layout_text.replace(old, new)
     elif which == 'window':
         assert window_text.count(old) == 1, args.mutation
         window_text = window_text.replace(old, new)
     else:
         assert view_text.count(old) == 1, args.mutation
         view_text = view_text.replace(old, new)
+
+
+# The display mode is set again once the magnification is set, before the place is put back (#83).
+def _settled(text, before, call, after):
+    return call in text and text.index(before) < text.index(call) < text.index(after)
+if not _settled(view_text, '[self setMagnification:otherViewScale];', '[self settlePagedScrollers];', 'TSPreviewPaneRestore(self, otherViewPlace);'):
+    sys.exit('FAIL: switchToOtherView sets the display mode again after the magnification, before the place')
+if not _settled(window_text, '[view setMagnification:scales[i]];', '[upperView settlePagedScrollers];\n    [lowerView settlePagedScrollers];', 'TSPreviewPaneRestore(upperView, lower);'):
+    sys.exit('FAIL: switchSplitParts sets the display mode again after the magnification, before the places')
+if not _settled(layout_text, '        [self setupMagnificationStyle];\n    }', '    [self settlePagedScrollers];\n    if (page && ', '[super goToDestination:destination]'):
+    sys.exit('FAIL: a new display format sets the display mode again after the magnification, before the place')
+if not _settled(layout_text, 'TSPreviewPaneCapture(self);', '            [self settlePagedScrollers];\n            TSPreviewPaneRestore(self, place);', '        item = [menu itemWithTag: resizeOption];'):
+    sys.exit('FAIL: a new magnification sets the display mode again, keeping the place')
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -305,6 +329,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property BOOL setsContentWidthSideways;
 - (void)fitContentWidth;
 - (void)switchToOtherView;
+- (void)settlePagedScrollers;
 - (void)closeOtherViewPinnedLinkPreview;
 - (void)changePDFViewSizeTo:(NSInteger)option;
 - (void)linkPopupsChanged;
@@ -1000,6 +1025,56 @@ int main(int argc, char **argv) { @autoreleasepool {
         scrollToTop(p.upper, 5); settle(p.window);
         checkOutline(p, ov, [name stringByAppendingString:@", unsplit and scrolled"], marked);
         [p.window close];
+    }
+    {   // Scroll bars that are always shown, as with a mouse: a view of single pages that fit the window
+        // has no vertical scroll bar, and gets none back from the other view, whose larger pages had one,
+        // so its pages stay where they were sideways (#60, #83). PDFKit keeps such a scroll bar only in a
+        // window on screen; here the display mode set again keeps the place and the display mode.
+        for (int split = 0; split < 1; split++) {
+            NSString *name = @"not split, scroll bars always shown";
+            Preview p = makePreview(doc, NO);
+            if (!split) [p.window splitPdfKitWindow:nil];
+            settle(p.window);
+            MyPDFKitView *v = p.upper, *w = p.lower;
+            for (MyPDFKitView *view in @[v, w]) view.documentView.enclosingScrollView.scrollerStyle = NSScrollerStyleLegacy;
+            NSScrollView *scroll = v.documentView.enclosingScrollView;
+            [v setPageStyle:PDF_SINGLE_PAGE_STYLE]; [v setupPageStyle];
+            [v setResizeOption:NEW_PDF_FIT_TO_WINDOW]; [v setAutoScales:YES];
+            [v goToPage:[doc pageAtIndex:2]]; settle(p.window);
+            [v setDisplayMode:kPDFDisplaySinglePageContinuous]; [v setupPageStyle]; settle(p.window);
+            BOOL bar = scroll.hasVerticalScroller && !scroll.verticalScroller.isHidden;
+            CGFloat width = NSWidth(scroll.contentView.frame);
+            TSPreviewPanePlace place = topOf(v);
+            check(!bar, describe(name, @"fixture: single pages that fit the window have no vertical scroll bar"));
+            MyPDFKitView *other = split ? w : v;
+            if (split) {
+                [w setPageStyle:PDF_TWO_PAGE_STYLE]; [w setupPageStyle];
+                [w setResizeOption:NEW_PDF_FIT_TO_NONE]; [w setAutoScales:NO]; [w setMagnification:2.2];
+                [w goToPage:[doc pageAtIndex:4]]; settle(p.window);
+            } else {
+                [p.window switchViews]; settle(p.window);
+                [v setPageStyle:PDF_TWO_PAGE_STYLE]; [v setupPageStyle];
+                [v setResizeOption:NEW_PDF_FIT_TO_NONE]; [v setAutoScales:NO]; [v setMagnification:2.2];
+                [v goToPage:[doc pageAtIndex:4]]; settle(p.window);
+            }
+            NSScrollView *otherScroll = other.documentView.enclosingScrollView;
+            check(otherScroll.hasVerticalScroller && !otherScroll.verticalScroller.isHidden,
+                  describe(name, @"fixture: the other view's large pages have a vertical scroll bar"));
+            for (int round = 0; round < 2; round++) {
+                [p.window switchViews]; settle(p.window);
+                // The view with the single pages is now the other part, or shown again.
+                MyPDFKitView *shown = split ? w : v;
+                NSScrollView *shownScroll = shown.documentView.enclosingScrollView;
+                TSPreviewPanePlace now = topOf(shown);
+                BOOL shownBar = shownScroll.hasVerticalScroller && !shownScroll.verticalScroller.isHidden;
+                check(!shownBar && near(NSWidth(shownScroll.contentView.frame) - width) && now.pageIndex == place.pageIndex &&
+                      fabs(now.pagePoint.x - place.pagePoint.x) < 0.5 && fabs(now.pagePoint.y - place.pagePoint.y) < 0.5,
+                      describe(name, [NSString stringWithFormat:@"round %d: the single pages come back without a scroll bar, where they were (bar %d, width %.1f of %.1f, x %.1f of %.1f)",
+                                      round, shownBar, NSWidth(shownScroll.contentView.frame), width, now.pagePoint.x, place.pagePoint.x]));
+                [p.window switchViews]; settle(p.window);
+            }
+            [p.window close];
+        }
     }
     {   // Switch Views in a window that is not split changes between two views, each with its own
         // place, display format, magnification, selection and pinned popup (#60).

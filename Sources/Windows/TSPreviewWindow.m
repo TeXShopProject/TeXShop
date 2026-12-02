@@ -1088,6 +1088,8 @@ static BOOL TSPreviewWindowsTerminating = NO;
             [view setMagnification:scales[i]];
         }
     }
+    [upperView settlePagedScrollers];
+    [lowerView settlePagedScrollers];
     [upperView setCurrentSelection:lowerSelection];
     [lowerView setCurrentSelection:upperSelection];
 
