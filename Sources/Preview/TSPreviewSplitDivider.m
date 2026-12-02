@@ -631,6 +631,10 @@ static __weak NSSplitView *TSPressedSplitView;
 - (void)dragEnded
 {
     self.dragging = NO;
+    // The press is over. A trackpad that senses pressure sends a last pressure event after the button is
+    // let go: the part closing or opening, or the parts split again, are not a drag of the divider.
+    if (TSPressedSplitView == self.splitView)
+        TSPressedSplitView = nil;
     // AppKit has moved the text of the parts that show the source at the end of the drag.
     [self keepTextTops];
     NSSplitView *splitView = self.splitView;
