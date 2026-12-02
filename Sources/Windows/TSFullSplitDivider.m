@@ -55,6 +55,7 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 @property (weak) NSView *sourceView;
 @property BOOL restoring;
 @property (strong) TSFullSplitEdgeHandle *edgeHandle;
+@property (strong) TSSplitDividerMark *mark;
 @property (strong, nullable) TSFullSplitRevealTab *revealTab;
 @property (strong) NSArray<NSLayoutConstraint *> *revealTabPlacement;
 @property TSFullSplitFold lastFold;
@@ -329,6 +330,7 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
         [center addObserver:self selector:@selector(splitViewDidResizeSubviews:)
                        name:NSSplitViewDidResizeSubviewsNotification object:splitView];
         _lastFold = [self fold];
+        _mark = [[TSSplitDividerMark alloc] initWithSplitView:splitView];
         [self placeEdgeHandle];
     }
     return self;
@@ -342,6 +344,7 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
     if (_pressMonitor != nil)
         [NSEvent removeMonitor:_pressMonitor];
     [_edgeHandle removeFromSuperview];
+    [_mark removeFromSuperview];
     [NSLayoutConstraint deactivateConstraints:_revealTabPlacement ?: @[]];
     [_revealTab removeFromSuperview];
 }
