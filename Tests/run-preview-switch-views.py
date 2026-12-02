@@ -17,8 +17,6 @@ from production_fragments import closing_brace, method, verify_embedded
 MUTATIONS = {
     # window code
     'divider-stays': ('window', '    [splitView setPosition:start + lowerExtent ofDividerAtIndex:0];\n', ''),
-    'edge-insets-unscaled': ('place', '    CGFloat top = clip.isFlipped ? NSMinY(bounds) + insets.top * scaleY : NSMaxY(bounds) - insets.top * scaleY;\n',
-                             '    CGFloat top = clip.isFlipped ? NSMinY(bounds) + insets.top : NSMaxY(bounds) - insets.top;\n'),
     'band-counted': ('window', '    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds) + TSDocumentWindowHiddenTop(splitView);\n',
                      '    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds);\n'),
     'magnification-stays': ('window', '            [view setMagnification:scales[i]];\n', '            ;\n'),
@@ -43,7 +41,11 @@ MUTATIONS = {
                               'theFrame1 = [self.myPDFKitView frame];\n                theFrame2 = [self.myPDFKitView2 frame];\n                // The height'),
     # view code
     'search-not-followed': ('view', '\t[self resetSearchDelegate];\n\t// The drawer', '\t// The drawer'),
-    'places-not-swapped': ('window', '    TSPreviewPaneRestore(upperView, lower);\n    TSPreviewPaneRestore(lowerView, upper);\n', ''),
+    'places-not-swapped': ('window', '    TSPreviewPaneRestoreAt(upperView, lower, [upperView readableTopInWindow]);\n    TSPreviewPaneRestoreAt(lowerView, upper, [lowerView readableTopInWindow]);\n', ''),
+    # The place goes from below the bands to below the bands (#83 RC6).
+    'swap-at-pane-edge': ('window', '    TSPreviewPaneRestoreAt(upperView, lower, [upperView readableTopInWindow]);\n', '    TSPreviewPaneRestore(upperView, lower);\n'),
+    'swap-taken-at-pane-edge': ('window', 'TSPreviewPanePlace lower = TSPreviewPaneCaptureAt(lowerView, [lowerView readableTopInWindow]);', 'TSPreviewPanePlace lower = TSPreviewPaneCapture(lowerView);'),
+    'readable-top-in-band': ('view', '    return NSIsEmptyRect(seen) ? edge : NSMakePoint(edge.x, NSMaxY(seen));\n', '    return edge;\n'),
     # The page number field (#14).
     'page-count-cached': ('view', '\tNSInteger pageCount = (NSInteger)[[self document] pageCount];\n', '\tNSInteger pageCount = totalPages;\n'),
     'page-field-not-followed': ('view', '\tif (activePage)\n\t\t[self displayPageChange:', '\tif (NO)\n\t\t[self displayPageChange:'),
@@ -126,8 +128,10 @@ view_methods = [last_method(view_source, s) for s in (
     '- (id) outlineView: (NSOutlineView *) outlineView child:', '- (BOOL) outlineView: (NSOutlineView *) outlineView isItemExpandable:',
     '- (id) outlineView: (NSOutlineView *) outlineView objectValueForTableColumn:', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:',
     '- (BOOL)hasPinnedLinkPreview\n',
+    # The band under the toolbar sets the top inset of each part when it is laid out (#83 RC6).
+    '- (void)layout\n',
     # Switch Views in a window that is not split (#60).
-    'static PDFSelection *TSSelectionInDocument(', '- (void)switchToOtherView\n', '- (void)settlePagedScrollers\n',
+    'static PDFSelection *TSSelectionInDocument(', '- (void)switchToOtherView\n', '- (void)settlePagedScrollers\n', '- (NSPoint)readableTopInWindow\n',
     '- (void)otherViewDocumentChanged:', '- (void)closeOtherViewPinnedLinkPreview\n', '- (void) linkPopupsChanged\n',
     # Turning the pages (#81).
     'static BOOL TSLinkPreviewTouchesPages(', 'static NSInteger TSQuarterTurns(', '- (MyPDFKitView *)rotationOwner\n',
@@ -180,7 +184,7 @@ def _settled(text, before, call, after):
     return call in text and text.index(before) < text.index(call) < text.index(after)
 if not _settled(view_text, '[self setMagnification:otherViewScale];', '[self settlePagedScrollers];', 'TSPreviewPaneRestore(self, otherViewPlace);'):
     sys.exit('FAIL: switchToOtherView sets the display mode again after the magnification, before the place')
-if not _settled(window_text, '[view setMagnification:scales[i]];', '[upperView settlePagedScrollers];\n    [lowerView settlePagedScrollers];', 'TSPreviewPaneRestore(upperView, lower);'):
+if not _settled(window_text, '[view setMagnification:scales[i]];', '[upperView settlePagedScrollers];\n    [lowerView settlePagedScrollers];', '    [upperView fitContentWidth];'):
     sys.exit('FAIL: switchSplitParts sets the display mode again after the magnification, before the places')
 if not _settled(layout_text, '        [self setupMagnificationStyle];\n    }', '    [self settlePagedScrollers];\n    if (page && ', '[super goToDestination:destination]'):
     sys.exit('FAIL: a new display format sets the display mode again after the magnification, before the place')
@@ -1388,6 +1392,97 @@ int main(int argc, char **argv) { @autoreleasepool {
         }
         [p.upper doKillPopup]; [p.lower doKillPopup];
         [p.window close];
+        // What can be read at the top of each part, right below the toolbar, a bar under it (the
+        // annotation toolbar) and the band of a pane, goes to the top of what can be read in the
+        // other part, at different magnifications, so that nothing is hidden under the band and
+        // nothing hidden under it comes out (#83 RC6).
+        for (int side = 0; side < 2; side++) for (int bar = 0; bar < 3; bar++) for (int mags = 0; mags < 3; mags++) {
+            Preview q = makePreview(doc, side == 1);
+            for (MyPDFKitView *v in @[q.upper, q.lower]) [TSPreviewScrollerKeeper installInView:v];
+            NSTitlebarAccessoryViewController *accessory = nil;
+            if (bar == 1) {
+                accessory = [NSTitlebarAccessoryViewController new];
+                accessory.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 900, 34)];
+                accessory.layoutAttribute = NSLayoutAttributeBottom;
+                [q.window addTitlebarAccessoryViewController:accessory];
+            } else if (bar == 2)
+                TSDocumentWindowSetPaneBand(q.window.pdfKitSplitView, 34);
+            settle(q.window);
+            CGFloat pairs[3][2] = {{0.64, 2.5}, {2.5, 0.64}, {1.0, 1.0}};
+            for (MyPDFKitView *v in @[q.upper, q.lower]) {
+                [v setResizeOption:NEW_PDF_FIT_TO_NONE]; [v setAutoScales:NO];
+                [v setMagnification:pairs[mags][v == q.upper ? 0 : 1]];
+            }
+            settle(q.window);
+            scrollTo(q.upper, 3, 400); scrollTo(q.lower, 6, 300); settle(q.window);
+            NSString *what = [NSString stringWithFormat:@"%@%@, %.0f%% over %.0f%%", side ? @"side by side" : @"top and bottom",
+                              bar == 1 ? @", with a bar under the toolbar" : bar == 2 ? @", with a band over the pane" : @"",
+                              pairs[mags][0] * 100, pairs[mags][1] * 100];
+            // The page and the place on it at the top of what can be read, near the left edge.
+            NSPoint (^readTop)(MyPDFKitView *) = ^NSPoint(MyPDFKitView *v) {
+                NSRect r = [v convertRect:TSDocumentWindowRectBelowToolbar(v, v.bounds) toView:nil];
+                NSPoint inView = [v convertPoint:NSMakePoint(NSMinX(r) + 30, NSMaxY(r) - 0.25) fromView:nil];
+                PDFPage *page = [v pageForPoint:inView nearest:YES];
+                return NSMakePoint([v.document indexForPage:page], [v convertPoint:inView toPage:page].y);
+            };
+            CGFloat hidden = NSHeight(q.upper.bounds) - NSHeight(TSDocumentWindowRectBelowToolbar(q.upper, q.upper.bounds));
+            if (!side) check(hidden > (bar ? 50 : 20), describe(what, [NSString stringWithFormat:@"fixture: %.1f points of the top part are under the bands", hidden]));
+            NSPoint upperTop = readTop(q.upper), lowerTop = readTop(q.lower);
+            for (int i = 1; i <= 2; i++) {
+                [q.window switchViews]; settle(q.window);
+                NSPoint u = readTop(q.upper), l = readTop(q.lower);
+                NSPoint wantU = i == 1 ? lowerTop : upperTop, wantL = i == 1 ? upperTop : lowerTop;
+                check(u.x == wantU.x && fabs(u.y - wantU.y) * q.upper.scaleFactor < 1 && l.x == wantL.x && fabs(l.y - wantL.y) * q.lower.scaleFactor < 1,
+                      describe(what, [NSString stringWithFormat:@"switch %d: the top of what can be read moves to the other part (%.0f/%.1f for %.0f/%.1f; %.0f/%.1f for %.0f/%.1f)",
+                               i, u.x, u.y, wantU.x, wantU.y, l.x, l.y, wantL.x, wantL.y]));
+            }
+            if (accessory) [q.window removeTitlebarAccessoryViewControllerAtIndex:0];
+            [q.window close];
+        }
+        // The same for the two views of a window that is not split.
+        for (int bar = 0; bar < 3; bar++) for (int mags = 0; mags < 3; mags++) {
+            Preview q = makePreview(doc, NO);
+            [q.window splitPdfKitWindow:nil]; settle(q.window);
+            MyPDFKitView *v = q.upper;
+            [TSPreviewScrollerKeeper installInView:v];
+            check(!q.window.windowIsSplit && v.window == q.window, @"not split: fixture");
+            NSTitlebarAccessoryViewController *accessory = nil;
+            if (bar == 1) {
+                accessory = [NSTitlebarAccessoryViewController new];
+                accessory.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 900, 34)];
+                accessory.layoutAttribute = NSLayoutAttributeBottom;
+                [q.window addTitlebarAccessoryViewController:accessory];
+            } else if (bar == 2)
+                TSDocumentWindowSetPaneBand(q.window.pdfKitSplitView, 34);
+            settle(q.window);
+            CGFloat pairs[3][2] = {{0.64, 2.5}, {2.5, 0.64}, {1.0, 1.0}};
+            NSPoint (^readTop)(void) = ^NSPoint(void) {
+                NSRect r = [v convertRect:TSDocumentWindowRectBelowToolbar(v, v.bounds) toView:nil];
+                NSPoint inView = [v convertPoint:NSMakePoint(NSMinX(r) + 30, NSMaxY(r) - 0.25) fromView:nil];
+                PDFPage *page = [v pageForPoint:inView nearest:YES];
+                return NSMakePoint([v.document indexForPage:page], [v convertPoint:inView toPage:page].y);
+            };
+            [v setResizeOption:NEW_PDF_FIT_TO_NONE]; [v setAutoScales:NO];
+            [v setMagnification:pairs[mags][1]]; settle(q.window);
+            scrollTo(v, 6, 300); settle(q.window);
+            NSPoint hiddenTop = readTop();
+            [q.window switchViews]; settle(q.window);
+            [v setResizeOption:NEW_PDF_FIT_TO_NONE]; [v setAutoScales:NO];
+            [v setMagnification:pairs[mags][0]]; settle(q.window);
+            scrollTo(v, 3, 400); settle(q.window);
+            NSPoint shownTop = readTop();
+            NSString *what = [NSString stringWithFormat:@"not split%@, %.0f%% and %.0f%%",
+                              bar == 1 ? @", with a bar under the toolbar" : bar == 2 ? @", with a band over the pane" : @"",
+                              pairs[mags][0] * 100, pairs[mags][1] * 100];
+            for (int i = 1; i <= 2; i++) {
+                [q.window switchViews]; settle(q.window);
+                NSPoint t = readTop(), want = i == 1 ? hiddenTop : shownTop;
+                check(t.x == want.x && fabs(t.y - want.y) * v.scaleFactor < 1,
+                      describe(what, [NSString stringWithFormat:@"switch %d: the view comes back with the same top below the bands (%.0f/%.1f for %.0f/%.1f)", i, t.x, t.y, want.x, want.y]));
+            }
+            if (accessory) [q.window removeTitlebarAccessoryViewControllerAtIndex:0];
+            [q.window close];
+        }
         underToolbar = NO;
     }
     {   // Rotate Page turns the page shown, with the page beside it in two-page display; Rotate All

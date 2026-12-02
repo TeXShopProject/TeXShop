@@ -9906,6 +9906,19 @@ else
 // switching views, a new display format or a new magnification: always shown, it moves the pages
 // sideways, and the same view would be shown elsewhere when it comes back. The display mode is set
 // again with the magnification the view now has.
+// The top inset of the scroll view does not tell this: it is the band divided by the magnification
+// above unit scale, and a new magnification does not set it until the view is laid out again.
+// The place at the top of a view that is switched was put that much under the band (#83).
+- (NSPoint)readableTopInWindow
+{
+    NSClipView *clip = self.documentView.enclosingScrollView.contentView;
+    NSPoint edge = TSPreviewPaneWindowEdge(self);
+    if (!clip)
+        return edge;
+    NSRect seen = [clip convertRect:TSDocumentWindowRectBelowToolbar(clip, clip.bounds) toView:nil];
+    return NSIsEmptyRect(seen) ? edge : NSMakePoint(edge.x, NSMaxY(seen));
+}
+
 - (void)settlePagedScrollers
 {
     PDFDisplayMode mode = self.displayMode;
