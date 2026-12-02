@@ -61,4 +61,17 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
+// Drawn over the divider of a split view with two parts, so that it can be seen on a page of any
+// color: on each edge a black line next to the part and a light line next to the band, and a grip
+// in the middle. Every color is far from black or from white, so one of the two lines stands out.
+// It takes no clicks: the split view under it still tracks the divider. Hidden while a part is
+// folded away or hidden.
+@interface TSSplitDividerMark : NSView
+- (instancetype)initWithSplitView:(NSSplitView *)splitView;
+- (instancetype)initWithFrame:(NSRect)frameRect NS_UNAVAILABLE;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
+// Puts the mark over the divider again, or hides it.
+- (void)place;
+@end
+
 NS_ASSUME_NONNULL_END
