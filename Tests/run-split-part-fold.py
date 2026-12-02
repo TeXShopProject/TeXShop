@@ -49,6 +49,8 @@ MUTATIONS = {
     'fixed-minimum': ('TSPreviewSplitDivider.m', '    return MAX(0, MIN(minimum, floor(TSSplitSharedLength(splitView) / 3)));\n', '    return minimum;\n'),
     'program-held': ('TSPreviewSplitDivider.m', '        TSPressedSplitView != splitView || !([TSPreviewSplitDivider isDragEvent:event] || release))\n',
                      '        NO)\n'),
+    # The press is never over: the last pressure event of a trackpad after letting go is a drag.
+    'press-kept': ('TSPreviewSplitDivider.m', '    if (TSPressedSplitView == self.splitView)\n        TSPressedSplitView = nil;\n', ''),
     'pressure-unheld': ('TSPreviewSplitDivider.m', '    return event.type == NSEventTypeLeftMouseDragged || event.type == NSEventTypePressure;\n',
                         '    return event.type == NSEventTypeLeftMouseDragged;\n'),
     'release-unheld': ('TSPreviewSplitDivider.m', '    BOOL release = event.type == NSEventTypeLeftMouseUp && self.dragging;\n', '    BOOL release = NO;\n'),
@@ -212,6 +214,18 @@ static NSEvent *NextEvent(NSApplication *app, SEL _cmd, NSEventMask mask, NSDate
 }
 // Where the button is released, when not where the last move went.
 static CGFloat releaseAt = NAN;
+// After the button is let go, a trackpad that senses pressure sends one more pressure event: it is the
+// event of the application while the part closes or opens, and while the program moves the divider.
+static void LastPressure(NSSplitView *split) {
+    NSWindow *window = split.window;
+    pressureSplit = split;
+    [NSApp postEvent:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDragged location:At(split, Position(split)) modifierFlags:0
+                                       timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:window.windowNumber
+                                         context:nil eventNumber:0 clickCount:0 pressure:TSPressureMark] atStart:YES];
+    [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES];
+    pressureSplit = nil;
+}
+static BOOL withLastPressure;
 static void Drag(NSSplitView *split, NSArray<NSNumber *> *through) {
     NSWindow *window = split.window;
     NSPoint from = At(split, Position(split));
@@ -236,6 +250,8 @@ static void Drag(NSSplitView *split, NSArray<NSNumber *> *through) {
     ((void (*)(id, SEL, NSPoint, NSWindow *))objc_msgSend)(NSClassFromString(@"TSPreviewSplitDivider"), @selector(notePressAt:inWindow:), from, window);
     [split mouseDown:MouseEvent(window, NSEventTypeLeftMouseDown, from, 1)];
     lastSeen = Position(split);
+    if (withLastPressure)
+        LastPressure(split);
     if (afterRelease)
         afterRelease();
     // The part closes or opens in a moment.
@@ -434,6 +450,31 @@ int main(int argc, char **argv) { @autoreleasepool {
               [NSString stringWithFormat:@"%@: let go, the first part closes and folds into the other (%.1f)", kind, Position(split)]);
         Check(foldedLengths.count == 2 && Near(foldedLengths[0].doubleValue, before1) && Near(foldedLengths[1].doubleValue, before2),
               [NSString stringWithFormat:@"%@: with the lengths before the drag (%@)", kind, foldedLengths]);
+        // With the last pressure event of a trackpad after the button is let go, the part closing is not a
+        // new drag: the lengths are still those before the drag, and split again, the parts are as before.
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
+        withLastPressure = YES;
+        Drag(split, @[@(minimum * 0.2)]);
+        withLastPressure = NO;
+        Check(foldCalls == 1 && foldedLengths.count == 2 && Near(foldedLengths[0].doubleValue, before1) && Near(foldedLengths[1].doubleValue, before2),
+              [NSString stringWithFormat:@"%@: with the last pressure event after letting go, still the lengths before the drag (%@)", kind, [foldedLengths componentsJoinedByString:@", "]]);
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
+        withLastPressure = YES;
+        Drag(split, @[@(end - minimum * 0.2)]);
+        withLastPressure = NO;
+        Check(foldCalls == 1 && foldedLengths.count == 2 && Near(foldedLengths[0].doubleValue, before1) && Near(foldedLengths[1].doubleValue, before2),
+              [NSString stringWithFormat:@"%@: at the other end too (%@)", kind, [foldedLengths componentsJoinedByString:@", "]]);
+        // After a drag, with that event still the event of the application, the program moves the divider
+        // near the edge: that is not a drag, and the part neither closes nor folds.
+        [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
+        withLastPressure = YES;
+        Drag(split, @[@250]);
+        withLastPressure = NO;
+        LastPressure(split);
+        [split setPosition:round(minimum * 0.2) ofDividerAtIndex:0]; [split.window layoutIfNeeded];
+        Settle(); Settle(); Settle(); Settle(); Settle(); Settle();
+        Check(foldCalls == 0 && Near(Position(split), round(minimum * 0.2)),
+              [NSString stringWithFormat:@"%@: after the drag, the program moves the divider with the last pressure event, and nothing folds (%.1f)", kind, Position(split)]);
         [split setPosition:300 ofDividerAtIndex:0]; [split.window layoutIfNeeded]; foldCalls = 0;
         Drag(split, @[@(-20)]);
         Check(Near(lastSeen, 0) && foldCalls == 1, [NSString stringWithFormat:@"%@: at the edge the part is gone, and folds (%.1f)", kind, lastSeen]);
