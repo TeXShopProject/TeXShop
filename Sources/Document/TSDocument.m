@@ -3972,6 +3972,16 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
     TSSplitToggleItemsFollowSplit();
 }
 
+// The length of a part of the split source that shows the text, along the split.
+static CGFloat TSSourcePartSeenLength(NSScrollView *part, BOOL sideBySide)
+{
+    NSClipView *clip = part.contentView;
+    NSEdgeInsets insets = clip.contentInsets;
+    if (sideBySide)
+        return MAX(0, NSWidth(clip.frame) - insets.left - insets.right);
+    return MAX(0, NSHeight(clip.frame) - insets.top - insets.bottom);
+}
+
 // Swap Views in the split source: the two parts change places. What each part shows, its top line and
 // its selection, goes to the other part, with the size of the part, so the divider moves to the other
 // side. The keyboard goes along, so typing goes on where it was. Swapping again gives back the first
@@ -3992,26 +4002,33 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
     CGFloat firstX = scrollView.contentView.bounds.origin.x, secondX = scrollView2.contentView.bounds.origin.x;
     NSArray<NSValue *> *firstSelection = [textView1 selectedRanges], *secondSelection = [textView2 selectedRanges];
 
-    // Each part gets the size of the other one, as it can be seen: the band under the toolbar over the
-    // first of parts one above the other is not counted.
-    NSView *second = splitView.subviews[1];
-    CGFloat secondExtent = splitView.isVertical ? NSWidth(second.frame) : NSHeight(second.frame);
-    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds) + TSDocumentWindowHiddenTop(splitView);
-    [splitView setPosition: start + secondExtent ofDividerAtIndex: 0];
+    // Each part gets the size of the other one as it can be seen, inside its frame and its insets, as
+    // the band under the toolbar over the first of parts one above the other or the space over the
+    // status bar. What a part does not show of its frame stays with it.
+    BOOL sideBySide = splitView.isVertical;
+    CGFloat firstFrame = sideBySide ? NSWidth(scrollView.frame) : NSHeight(scrollView.frame);
+    CGFloat firstSeen = TSSourcePartSeenLength(scrollView, sideBySide), secondSeen = TSSourcePartSeenLength(scrollView2, sideBySide);
+    CGFloat start = sideBySide ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds);
+    [splitView setPosition: start + secondSeen + (firstFrame - firstSeen) ofDividerAtIndex: 0];
     [splitView layoutSubtreeIfNeeded];
 
     [textView1 setSelectedRanges: secondSelection];
     [textView2 setSelectedRanges: firstSelection];
-    // Each part is laid out at its new size as far as the text it now shows at its top, and grows to
-    // the text, so that it can scroll there, also at the end of the text.
+    // Each part is laid out at its new size from the text it now shows at its top, as far as a part can
+    // show, and grows to the text laid out, so that it can scroll there, also at the end of the text.
+    // The text before it is laid out only as far as the source lays out its text anyway.
     NSUInteger length = textView1.string.length;
     NSTextView *views[2] = {textView1, textView2};
     NSUInteger tops[2] = {secondTop, firstTop};
     for (int i = 0; i < 2; i++) {
         if (tops[i] == NSNotFound || length == 0)
             continue;
-        [views[i].layoutManager ensureLayoutForCharacterRange: NSMakeRange(0, MIN(tops[i] + 1, length))];
-        [views[i] sizeToFit];
+        NSTextView *view = views[i];
+        NSUInteger top = MIN(tops[i], length - 1);
+        [view.layoutManager ensureLayoutForCharacterRange: NSMakeRange(top, MIN(length - top, (NSUInteger)8192))];
+        CGFloat needed = NSMaxY([view.layoutManager usedRectForTextContainer: view.textContainer]) + 2 * view.textContainerInset.height;
+        if (view.isVerticallyResizable && NSHeight(view.frame) < needed)
+            [view setFrameSize: NSMakeSize(NSWidth(view.frame), needed)];
     }
     [TSPreviewSplitDivider scrollTextView: textView1 toCharacter: secondTop offset: secondOffset];
     [TSPreviewSplitDivider scrollTextView: textView2 toCharacter: firstTop offset: firstOffset];

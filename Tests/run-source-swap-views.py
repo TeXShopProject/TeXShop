@@ -24,7 +24,9 @@ MUTATIONS = {
     'unsplit-swaps': ('    if (! windowIsSplit || scrollView.superview != splitView || scrollView2.superview != splitView ||\n        splitView.subviews.count != 2)\n        return;\n', ''),
     'band-counted': ('    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds) + TSDocumentWindowHiddenTop(splitView);\n',
                      '    CGFloat start = splitView.isVertical ? NSMinX(splitView.bounds) : NSMinY(splitView.bounds);\n'),
-    'not-grown-to-the-text': ('        [views[i] sizeToFit];\n', ''),
+    'not-grown-to-the-text': ('            [view setFrameSize: NSMakeSize(NSWidth(view.frame), needed)];\n', '            ;\n'),
+    'laid-out-from-the-start': ('        [view.layoutManager ensureLayoutForCharacterRange: NSMakeRange(top, MIN(length - top, (NSUInteger)8192))];\n',
+                                '        [view.layoutManager ensureLayoutForCharacterRange: NSMakeRange(0, MIN(length, top + 8192))];\n'),
     'divider-stays': ('    [splitView setPosition: start + secondExtent ofDividerAtIndex: 0];\n', ''),
     'selections-stay': ('    [textView1 setSelectedRanges: secondSelection];\n    [textView2 setSelectedRanges: firstSelection];\n', ''),
     'tops-stay': ('    [TSPreviewSplitDivider scrollTextView: textView1 toCharacter: secondTop offset: secondOffset];\n    [TSPreviewSplitDivider scrollTextView: textView2 toCharacter: firstTop offset: firstOffset];\n', ''),
@@ -42,7 +44,9 @@ root = Path(__file__).resolve().parents[1]
 document = source_file(root, 'TSDocument.m').read_text(encoding='latin1')
 divider = source_file(root, 'TSPreviewSplitDivider.m').read_text(encoding='latin1')
 method = production_method(document, METHOD)
-fragments = [('complete method: ' + METHOD, document, method)]
+SEEN = 'static CGFloat TSSourcePartSeenLength(NSScrollView *part, BOOL sideBySide)'
+seen = production_method(document, SEEN)
+fragments = [('complete method: ' + METHOD, document, method), ('complete function: TSSourcePartSeenLength', document, seen)]
 if args.mutation:
     old, new = MUTATIONS[args.mutation]
     assert method.count(old) == 1, args.mutation
@@ -86,6 +90,8 @@ static void Check(BOOL ok, NSString *name) { checks++; if (!ok) { printf("FAIL: 
 - (void)selectionDidChange { self.changes++; }
 @end
 
+SEEN_FUNCTION
+
 // The source of TSDocument, with the instance variables the production method uses.
 @interface TSDocument : NSObject
 {
@@ -104,12 +110,12 @@ METHOD
 @end
 
 static NSUInteger Top(NSTextView *text) { return [TSPreviewSplitDivider topCharacterOfTextView:text offset:NULL]; }
-// The length of a part that can be seen: the band under the toolbar over the first of parts one above
-// the other is not counted, as when the source is split.
-static CGFloat Length(NSSplitView *split, NSView *part) {
-    if (split.isVertical)
-        return NSWidth(part.frame);
-    return NSHeight(part.frame) - (part == split.subviews.firstObject ? TSDocumentWindowHiddenTop(split) : 0);
+// The length of a part that can be seen along the split: its clip view without the insets that AppKit
+// and the window give it, as the band under the toolbar and the corner at the bottom of the window.
+static CGFloat Length(NSSplitView *split, NSScrollView *part) {
+    NSClipView *clip = part.contentView;
+    NSEdgeInsets insets = clip.contentInsets;
+    return split.isVertical ? NSWidth(clip.frame) - insets.left - insets.right : NSHeight(clip.frame) - insets.top - insets.bottom;
 }
 static BOOL Near(CGFloat a, CGFloat b) { return fabs(a - b) <= 1.5; }
 
@@ -117,12 +123,14 @@ int main(void) {
     @autoreleasepool {
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
-        for (int variant = 0; variant < 3; variant++) {
-            // One above the other, side by side, and one above the other in a window whose content runs
-            // under its toolbar, as the source window from macOS 26 on.
+        for (int variant = 0; variant < 4; variant++) {
+            // One above the other, side by side, one above the other in a window whose content runs
+            // under its toolbar, as the source window from macOS 26 on, and that again with parts in a
+            // frame and a space at the bottom of the second part, as when the status bar is hidden.
             NSNumber *sideBySide = @(variant == 1);
-            BOOL underToolbar = variant == 2;
-            NSString *kind = sideBySide.boolValue ? @"side by side" : underToolbar ? @"one above the other under the toolbar" : @"one above the other";
+            BOOL underToolbar = variant >= 2, framed = variant == 3;
+            NSString *kind = sideBySide.boolValue ? @"side by side" : framed ? @"framed under the toolbar with a space at the bottom" :
+                underToolbar ? @"one above the other under the toolbar" : @"one above the other";
             NSWindowStyleMask mask = NSWindowStyleMaskTitled | (underToolbar ? NSWindowStyleMaskFullSizeContentView : 0);
             NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 700) styleMask:mask
                                                              backing:NSBackingStoreBuffered defer:NO];
@@ -143,13 +151,23 @@ int main(void) {
                 scroll.frame = split.bounds;
                 NSTextView *text = scroll.documentView;
                 [text.layoutManager replaceTextStorage:storage];
+                // Laid out from the start, so that the places checked here are exact; the source lays its text
+                // out where it is shown, which the long text below checks.
+                text.layoutManager.allowsNonContiguousLayout = NO;
+                if (framed) {
+                    scroll.borderType = NSLineBorder;
+                    if (i == 1) {
+                        scroll.automaticallyAdjustsContentInsets = NO;
+                        scroll.contentInsets = NSEdgeInsetsMake(0, 0, 6, 0);
+                    }
+                }
                 [split addSubview:scroll];
                 scrolls[i] = scroll; texts[i] = text;
             }
             [split adjustSubviews];
             [window layoutIfNeeded];
             CGFloat hidden = sideBySide.boolValue ? 0 : TSDocumentWindowHiddenTop(split);
-            if (underToolbar)
+            if (underToolbar && ! framed)
                 Check(hidden > 20, [NSString stringWithFormat:@"%@: the first part reaches under the toolbar (%.1f)", kind, hidden]);
             CGFloat whole = sideBySide.boolValue ? NSWidth(split.bounds) : NSHeight(split.bounds) - hidden;
             [split setPosition:hidden + (sideBySide.boolValue ? 300 : 200) ofDividerAtIndex:0];
@@ -192,7 +210,7 @@ int main(void) {
             Check(doc.uncolored.count == 1 && doc.uncolored[0] == texts[0],
                   [kind stringByAppendingString:@": the current line leaves the part the keyboard left"]);
             Check(doc.sourceStatusBar.changes == 1, [kind stringByAppendingString:@": the status bar follows"]);
-            Check(Near(Length(split, scrolls[0]) + Length(split, scrolls[1]) + split.dividerThickness, whole),
+            Check(Near((sideBySide.boolValue ? NSWidth(scrolls[0].frame) + NSWidth(scrolls[1].frame) : NSHeight(scrolls[0].frame) + NSHeight(scrolls[1].frame)) + split.dividerThickness, sideBySide.boolValue ? NSWidth(split.bounds) : NSHeight(split.bounds)),
                   [kind stringByAppendingString:@": the parts fill the source"]);
 
             // Swapping again gives back the first arrangement.
@@ -268,13 +286,59 @@ int main(void) {
                   NSEqualRanges(texts[0].selectedRange, selection), [kind stringByAppendingString:@": an unsplit source stays as it is"]);
             [window close];
         }
+        {   // A long text, laid out where it is shown, as TSTextView does: swapping parts far into it lays out
+            // only what they show, not the text before it, and takes no time to speak of.
+            NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 700) styleMask:NSWindowStyleMaskTitled
+                                                             backing:NSBackingStoreBuffered defer:NO];
+            window.releasedWhenClosed = NO;
+            NSSplitView *split = [[NSSplitView alloc] initWithFrame:window.contentView.bounds];
+            split.vertical = YES;
+            [window.contentView addSubview:split];
+            NSTextStorage *storage = [NSTextStorage new];
+            NSMutableString *string = [NSMutableString string];
+            for (int i = 0; i < 100000; i++) [string appendFormat:@"Line %d of a long source, with words enough to be wrapped in a narrow part.\n", i];
+            [storage replaceCharactersInRange:NSMakeRange(0, 0) withString:string];
+            NSScrollView *scrolls[2]; NSTextView *texts[2];
+            for (int i = 0; i < 2; i++) {
+                NSScrollView *scroll = [NSTextView scrollableTextView];
+                scroll.frame = split.bounds;
+                NSTextView *text = scroll.documentView;
+                text.layoutManager.allowsNonContiguousLayout = YES;
+                [text.layoutManager replaceTextStorage:storage];
+                [split addSubview:scroll];
+                scrolls[i] = scroll; texts[i] = text;
+            }
+            [split adjustSubviews];
+            [split setPosition:250 ofDividerAtIndex:0];
+            [window layoutIfNeeded];
+            [texts[0] scrollRangeToVisible:NSMakeRange(storage.length - 10, 0)];
+            [texts[1] scrollRangeToVisible:NSMakeRange(storage.length / 2, 0)];
+            [window makeFirstResponder:texts[0]];
+            TSDocument *doc = [TSDocument new];
+            doc->scrollView = scrolls[0]; doc->scrollView2 = scrolls[1];
+            doc->textView1 = texts[0]; doc->textView2 = texts[1]; doc->textView = texts[0];
+            doc->splitView = split; doc->windowIsSplit = YES;
+            doc.sourceStatusBar = [FakeStatusBar new];
+            doc.uncolored = [NSMutableArray array];
+            NSUInteger before0 = texts[0].layoutManager.firstUnlaidCharacterIndex, before1 = texts[1].layoutManager.firstUnlaidCharacterIndex;
+            NSTimeInterval start = NSProcessInfo.processInfo.systemUptime;
+            [doc switchSplitViews:nil];
+            [doc switchSplitViews:nil];
+            NSTimeInterval spent = NSProcessInfo.processInfo.systemUptime - start;
+            NSUInteger after0 = texts[0].layoutManager.firstUnlaidCharacterIndex, after1 = texts[1].layoutManager.firstUnlaidCharacterIndex;
+            Check(after0 < storage.length / 4 && after1 < storage.length / 4,
+                  [NSString stringWithFormat:@"a long text: the text before what the parts show is not laid out (%lu, %lu of %lu; before %lu, %lu)",
+                   (unsigned long)after0, (unsigned long)after1, (unsigned long)storage.length, (unsigned long)before0, (unsigned long)before1]);
+            Check(spent < 0.5, [NSString stringWithFormat:@"a long text: swapping there and back takes %.3f seconds", spent]);
+            [window close];
+        }
         if (failures) return 1;
         printf("PASS: %d checks\n", checks);
     }
     return 0;
 }
 '''
-program = program.replace('METHOD', method)
+program = program.replace('SEEN_FUNCTION', seen).replace('METHOD', method)
 if not args.mutation:
     verify_embedded(program, fragments)
 
