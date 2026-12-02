@@ -1352,7 +1352,7 @@ int main(int argc,char **argv){@autoreleasepool{
     REQUIRE(!NSIntersectsRect(line,buttons) && !NSIntersectsRect(line,[translated.table.enclosingScrollView convertRect:translated.table.enclosingScrollView.bounds toView:translated.view]));
    }
    [translated updateStatus];
-   translated.systemSettingsArrow.hidden=NO;translated.systemSettingsLink.hidden=NO;translated.systemSettingsGuide.hidden=NO;[translated viewDidLayout];[translated.view layoutSubtreeIfNeeded];
+   translated.systemSettingsArrow.hidden=NO;translated.systemSettingsLink.hidden=NO;translated.systemSettingsGuide.hidden=NO;translated.guideLine.hidden=NO;[translated viewDidLayout];[translated.view layoutSubtreeIfNeeded];
    NSRect linkLine=[translated.systemSettingsLink convertRect:translated.systemSettingsLink.bounds toView:translated.view];
    NSRect guideLine=[translated.systemSettingsGuide convertRect:translated.systemSettingsGuide.bounds toView:translated.view];
    NSRect buttonLine=[translated.selectionButtons[0] convertRect:translated.selectionButtons[0].bounds toView:translated.view];
@@ -1360,6 +1360,36 @@ int main(int argc,char **argv){@autoreleasepool{
    RequireSystemSettingsLine(translated);
    REQUIRE(!NSIntersectsRect(linkLine,buttonLine) && !NSIntersectsRect(guideLine,buttonLine));
    REQUIRE(NSHeight(guideLine)+.5>=translated.systemSettingsGuide.intrinsicContentSize.height);
+   // A key macOS takes: the warning with the widest name of a shortcut of macOS that has a Command or Control key by
+   // default is one line, and the guide with the widest group of System Settings, the arrow and the link the next.
+   {
+    NSDictionary *small=@{NSFontAttributeName:[NSFont systemFontOfSize:NSFont.smallSystemFontSize]};
+    NSString *(^widest)(NSString *)=^NSString *(NSString *key){NSString *found=@"";for(NSString *text in [NSLocalizedString(key,@"") componentsSeparatedByString:@"\n"])if([text sizeWithAttributes:small].width>[found sizeWithAttributes:small].width)found=text;return found;};
+    NSString *name=widest(@"__system_names"),*group=widest(@"__system_groups");
+    REQUIRE(name.length>10 && group.length>4);
+    translated.statusText.stringValue=[NSString stringWithFormat:NSLocalizedString(@"This shortcut does not reach TeXShop because macOS uses it for “%@”.",@""),name];
+    translated.status.arrangedSubviews[0].hidden=NO;
+    translated.systemSettingsGuide.stringValue=[NSString stringWithFormat:NSLocalizedString(@"Choose “%@” in the sidebar.",@""),group];
+    [translated placeSystemSettingsLinkAfterGuide:YES];
+    translated.systemSettingsArrow.hidden=NO;translated.systemSettingsLink.hidden=NO;translated.systemSettingsGuide.hidden=NO;translated.guideLine.hidden=NO;
+    [translated updateLineWidths];[translated.view layoutSubtreeIfNeeded];[translated viewDidLayout];[translated.view layoutSubtreeIfNeeded];
+    for(NSTextField *words in @[translated.statusText,translated.systemSettingsGuide]){
+     CGFloat single=[words.cell cellSizeForBounds:NSMakeRect(0,0,CGFLOAT_MAX,CGFLOAT_MAX)].height;
+     CGFloat needed=[words.cell cellSizeForBounds:NSMakeRect(0,0,NSWidth(words.bounds),CGFLOAT_MAX)].height;
+     if(!(needed<=single+.5 && NSHeight(words.bounds)<=single+.5))fprintf(stderr,"%s: %s wraps (%.0f wide)\n",language.UTF8String,words.stringValue.UTF8String,NSWidth(words.bounds));
+     REQUIRE(needed<=single+.5 && NSHeight(words.bounds)<=single+.5);
+     REQUIRE(NSContainsRect(NSInsetRect(translated.view.bounds,-.5,-.5),[words convertRect:words.bounds toView:translated.view]));
+    }
+    NSRect guideWords=[translated.systemSettingsGuide convertRect:translated.systemSettingsGuide.bounds toView:translated.view];
+    NSRect arrowWords=[translated.systemSettingsArrow convertRect:translated.systemSettingsArrow.bounds toView:translated.view];
+    NSRect linkWords=[translated.systemSettingsLink convertRect:translated.systemSettingsLink.bounds toView:translated.view];
+    NSRect statusWords=[translated.statusText convertRect:translated.statusText.bounds toView:translated.view];
+    REQUIRE(NSMinX(arrowWords)+.5>=NSMaxX(guideWords) && NSMinX(linkWords)+.5>=NSMaxX(arrowWords));
+    REQUIRE(NSMaxY(arrowWords)>NSMidY(guideWords) && NSMinY(arrowWords)<NSMidY(guideWords) && NSMaxY(linkWords)>NSMidY(guideWords) && NSMinY(linkWords)<NSMidY(guideWords));
+    REQUIRE(NSContainsRect(NSInsetRect(translated.view.bounds,-.5,-.5),linkWords) && !NSIntersectsRect(statusWords,guideWords));
+    REQUIRE(!NSIntersectsRect(NSUnionRect(guideWords,linkWords),[translated.selectionButtons[0] convertRect:translated.selectionButtons[0].bounds toView:translated.view]));
+    [translated placeSystemSettingsLinkAfterGuide:NO];
+   }
    [translated updateStatus];
    NSView *cell=translated.recordingCell;cell.frame=NSMakeRect(0,0,translated.table.tableColumns[1].width,translated.table.rowHeight);[cell layoutSubtreeIfNeeded];
    translated.recorder.shortcut=@"⌃⌥⇧⌘F12";[cell layoutSubtreeIfNeeded];

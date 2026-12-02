@@ -30,14 +30,16 @@ assert 'return [self inactiveReasonForMatch:match] ?: [self systemReasonForComma
 status = method(pane, '- (void)updateStatus')
 assert 'if (system != nil) error = [self systemReasonForCommand:command];' in status
 assert 'system != nil || (error == nil && self.editingCommand == nil && [self selectedRowCannotChange])' in status
-assert 'NSLocalizedString(@"To change it in System Settings, choose “%@” in the sidebar.", @""), system.category' in status
+assert 'NSLocalizedString(@"Choose “%@” in the sidebar.", @""), system.category' in status
+# The warning has its line; the guide, the arrow and the link the next (run-shortcut-pane.py measures them).
+assert '[self placeSystemSettingsLinkAfterGuide:system != nil && showGuide];' in status
 assert 'self.recorder.removeButton.hidden = shown.key.length == 0;' in pane
 for text in ['This shortcut does not reach TeXShop because macOS uses it for “%@”.', 'This shortcut does not reach TeXShop because macOS uses it.']:
     assert f'NSLocalizedString(@"{text}", @"")' in pane
 
 # The three strings in every language, with the placeholder kept.
 keys = ['This shortcut does not reach TeXShop because macOS uses it for “%@”.', 'This shortcut does not reach TeXShop because macOS uses it.',
-        'To change it in System Settings, choose “%@” in the sidebar.']
+        'Choose “%@” in the sidebar.']
 languages = sorted(l.parent.name for l in (root / 'Resources/Interfaces').glob('*.lproj/Localizable.strings') if 'To change it in System Settings, choose “App Shortcuts” in the sidebar.' in l.read_text())
 assert len(languages) == 12, languages
 for language in languages:
@@ -46,8 +48,9 @@ for language in languages:
         assert key in strings and strings[key].count('%@') == key.count('%@'), (language, key)
     assert 'TeXShop' in strings[keys[0]] and 'macOS' in strings[keys[0]], language
 ja = json.loads(subprocess.run(['plutil', '-convert', 'json', '-o', '-', str(root / 'Resources/Interfaces/ja.lproj/Localizable.strings')], check=True, capture_output=True).stdout)
-assert ja[keys[0]] == 'このキーはmacOSの「%@」と重なっているため、TeXShopには届きません。'
-assert ja[keys[2]] == 'システム設定で変えるときは、サイドバーで「%@」を選びます。'
+assert ja[keys[0]] == 'macOSの「%@」と重なるため、TeXShopに届きません。'
+assert ja[keys[2]] == 'サイドバーで「%@」を選びます。'
+assert not any('To change it in System Settings, choose “%@” in the sidebar.' in (root / 'Resources/Interfaces' / l / 'Localizable.strings').read_text() for l in languages)
 
 with tempfile.TemporaryDirectory(prefix='texshop-system-shortcuts-') as td:
     d = Path(td); production = production_source(root)
@@ -67,12 +70,17 @@ with tempfile.TemporaryDirectory(prefix='texshop-system-shortcuts-') as td:
             ('saved-ignored', '            if (found || saved[number.stringValue] || [item[@"enabled"] isEqual:@NO]) return;', '            if (found || [item[@"enabled"] isEqual:@NO]) return;', 'A shortcut given another key no longer has its default'),
             ('windows-counted', '        if ([english[1] isEqual:@"Windows"]) continue;', '', 'Only turned-on shortcuts that System Settings names count'),
             ('disabled-counted', "        if (![hotKey isKindOfClass:NSDictionary.class] || ![hotKey[(__bridge NSString *)kHISymbolicHotKeyEnabled] boolValue]) continue;", "        if (![hotKey isKindOfClass:NSDictionary.class]) continue;", 'Only turned-on shortcuts that System Settings names count'),
-            ('menu-keeps-key', '        command.item.keyEquivalent = @"";\n    }\n    self.systemTaken = taken;', '    }\n    self.systemTaken = taken;', 'The menu does not show a key macOS takes'),
+            ('menu-keeps-key', '        [takenKeys setObject:command.item.keyEquivalent forKey:command.item];\n        command.item.keyEquivalent = @"";\n', '        [takenKeys setObject:command.item.keyEquivalent forKey:command.item];\n', 'The menu does not show a key macOS takes'),
             ('settings-loses-key', '    if (held != nil) return held;', '', 'Settings keeps the key as the command\'s'),
             ('key-not-reserved', '        if (item.keyEquivalent.length == 0 && ![self.systemTaken objectForKey:item]) { return; }', '        if (item.keyEquivalent.length == 0) { return; }', 'Another command cannot take the key the command keeps'),
             ('change-unseen', '    return ![previous.entries isEqual:entries] || ![previous.layout isEqual:current.layout];', '    return ![previous.layout isEqual:current.layout];', 'Turning the shortcut of macOS off is a change'),
             ('layout-unseen', '    return ![previous.entries isEqual:entries] || ![previous.layout isEqual:current.layout];', '    return ![previous.entries isEqual:entries];', 'Another keyboard layout is a change'),
             ('layout-cached', '    else if (![TSCurrentSystemShortcuts.layout isEqual:layout]) TSCurrentSystemShortcuts = [self shortcutsFromEntries:TSCurrentSystemShortcuts.entries];', '', 'Back on the US layout without reading macOS again'),
+            ('alternate-shown', '            partner.keyEquivalent = @"";\n', '', 'The alternate stays one line with the item whose key macOS takes'),
+            ('item-before-alternate', '        while (first > 0 && [menu itemAtIndex:first].isAlternate) first--;\n', '', 'When macOS takes the alternate\'s key, the item gives up showing its key too'),
+            ('held-key-dead', '        if (held.lastObject == NSNull.null && !item.keyEquivalent.length && [pressed containsObject:held.firstObject]) return item;', '', 'The alternate\'s key still finds it'),
+            ('held-warns', '    return [shortcut isKindOfClass:TSSystemShortcut.class] ? shortcut : nil;', '    return shortcut;', 'The alternate keeps its key in Settings, with no warning'),
+            ('monitor-skips', '    return [NSApp sendAction:item.action to:item.target from:item];', '    return NO;', 'The alternate\'s key still does its command'),
             ('macro-misses-taken', '        if (item.submenu || item.action == TSMacroAction() || (!item.keyEquivalent.length && !taken)) return;', '        if (item.submenu || item.action == TSMacroAction() || !item.keyEquivalent.length) return;', 'A macro meets the key macOS takes as the command\'s'),
         ]:
             assert production.count(old) == 1, (name, production.count(old))

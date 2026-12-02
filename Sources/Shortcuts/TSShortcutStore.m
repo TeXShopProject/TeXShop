@@ -32,7 +32,9 @@ static NSString * const TSFullScreenCommandID = @"TSShortcut.toggleFullScreen:.0
 @property (nullable) NSMenuItem *learningHolder;
 @property (nullable, copy) NSString *learningLayout;
 @property NSMutableArray<void (^)(BOOL)> *learningCompletions;
-// Items whose key a shortcut of macOS takes first: the key the item would show and that shortcut.
+// Items whose key a shortcut of macOS takes first: the key the item would show and that shortcut. An Option
+// alternate of such an item, or the item such an alternate belongs to, is here too with NSNull for the shortcut:
+// its key still works (TSKeyboardShortcuts), but the menu does not show it, or the two would not be one line.
 @property NSMapTable<NSMenuItem *, NSArray *> *systemTaken;
 @end
 // Commands whose default key is only a proposal: they take it only when no other menu
@@ -556,6 +558,7 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
     // A key that a turned-on shortcut of macOS has never reaches TeXShop: the menu does not show it, while
     // Settings › Keyboard keeps it as the command's key and says which shortcut of macOS has it.
     NSMapTable<NSMenuItem *, NSArray *> *taken = [NSMapTable strongToStrongObjectsMapTable];
+    NSMapTable<NSMenuItem *, NSString *> *takenKeys = [NSMapTable strongToStrongObjectsMapTable];
     TSSystemShortcuts *system = TSSystemShortcuts.current;
     for (TSShortcutCommand *command in self.commands) {
         if (command.managedBySystem || !command.item.keyEquivalent.length) continue;
@@ -563,14 +566,46 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
         TSSystemShortcut *shortcut = [system shortcutForKey:shown.key modifiers:shown.modifiers];
         if (!shortcut) continue;
         [taken setObject:@[shown, shortcut] forKey:command.item];
+        [takenKeys setObject:command.item.keyEquivalent forKey:command.item];
         command.item.keyEquivalent = @"";
+    }
+    // AppKit makes an item and its Option alternate one line only while both have the same key: with no key on
+    // one of them, both show at all times. The other items of that line give up showing their key too.
+    for (NSMenuItem *item in takenKeys) {
+        NSMenu *menu = item.menu;
+        NSInteger first = [menu indexOfItem:item];
+        if (first < 0) continue;
+        while (first > 0 && [menu itemAtIndex:first].isAlternate) first--;
+        NSInteger last = first;
+        while (last + 1 < menu.numberOfItems && [menu itemAtIndex:last + 1].isAlternate) last++;
+        for (NSInteger index = first; index <= last; index++) {
+            NSMenuItem *partner = [menu itemAtIndex:index];
+            if (partner == item || [taken objectForKey:partner] || !partner.keyEquivalent.length ||
+                [partner.keyEquivalent caseInsensitiveCompare:[takenKeys objectForKey:item]] != NSOrderedSame) continue;
+            TSShortcutCommand *command = nil;
+            for (TSShortcutCommand *candidate in self.commands) if (candidate.item == partner) { command = candidate; break; }
+            // Only a command gets its key back when the menu is applied again.
+            if (!command || command.managedBySystem) continue;
+            [taken setObject:@[[self shownBindingForCommand:command], NSNull.null] forKey:partner];
+            partner.keyEquivalent = @"";
+        }
     }
     self.systemTaken = taken;
     [self resumeLearning];
 }
 - (nullable TSSystemShortcut *)systemShortcutTakingCommand:(TSShortcutCommand *)command {
     if (command.item.keyEquivalent.length) return nil;
-    return [self.systemTaken objectForKey:command.item].lastObject;
+    id shortcut = [self.systemTaken objectForKey:command.item].lastObject;
+    return [shortcut isKindOfClass:TSSystemShortcut.class] ? shortcut : nil;
+}
+- (nullable NSMenuItem *)heldItemForEvent:(NSEvent *)event {
+    if (!self.systemTaken.count) return nil;
+    NSArray<TSShortcutBinding *> *pressed = TSEventBindings(event, nil);
+    for (NSMenuItem *item in self.systemTaken) {
+        NSArray *held = [self.systemTaken objectForKey:item];
+        if (held.lastObject == NSNull.null && !item.keyEquivalent.length && [pressed containsObject:held.firstObject]) return item;
+    }
+    return nil;
 }
 // Only the effective menu bindings reserve keys. AppKit-inserted commands
 // participate while present; only those TSFindCommandID names can be customized.

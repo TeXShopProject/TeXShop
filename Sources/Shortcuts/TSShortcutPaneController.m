@@ -163,6 +163,9 @@ typedef NS_ENUM(NSInteger, TSShortcutSearchMode) {
 @property NSTextField *systemSettingsArrow;
 @property NSTextField *systemSettingsLink;
 @property NSTextField *systemSettingsGuide;
+// The guide's line. For a key macOS takes, the arrow and the link follow the guide, so the warning has its line to itself.
+@property NSStackView *guideLine;
+@property BOOL linkFollowsGuide;
 @property (nullable) NSString *capturedKey;
 @property (copy) NSArray<TSShortcutBinding *> *capturedBindings;
 @property NSEventModifierFlags capturedModifiers;
@@ -294,8 +297,16 @@ typedef NS_ENUM(NSInteger, TSShortcutSearchMode) {
     [self.status setCustomSpacing:8 afterView:self.systemSettingsArrow];
     [self.status setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
     [self.statusText setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
+    // The words are no wider than the list allows (updateLineWidths); the hugging line must not squeeze them further.
+    [self.statusText setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     // Hidden rows leave this column the height of the status line alone.
-    NSStackView *statusColumn = [NSStackView stackViewWithViews:@[self.status, self.systemSettingsGuide]];
+    self.guideLine = [NSStackView stackViewWithViews:@[]];
+    self.guideLine.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    self.guideLine.alignment = NSLayoutAttributeFirstBaseline;
+    self.guideLine.identifier = @"shortcut.system-settings-guide-line";
+    [self.guideLine addView:self.systemSettingsGuide inGravity:NSStackViewGravityCenter];
+    self.guideLine.hidden = YES;
+    NSStackView *statusColumn = [NSStackView stackViewWithViews:@[self.status, self.guideLine]];
     statusColumn.orientation = NSUserInterfaceLayoutOrientationVertical;
     statusColumn.alignment = NSLayoutAttributeCenterX;
     statusColumn.spacing = 2;
@@ -1160,15 +1171,38 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
     guide.alignment = NSTextAlignmentCenter;
     guide.preferredMaxLayoutWidth = 640;
     guide.hidden = YES;
-    [guide setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [guide setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     return guide;
 }
 - (void)viewDidLayout {
     [super viewDidLayout];
     if (self.systemSettingsGuide == nil || self.commandsView == nil) { return; }
+    [self updateLineWidths];
+}
+// Each line under the list is as wide as the list allows: the words wrap only when that width is not enough,
+// not because the arrow and the link sit beside them.
+- (void)updateLineWidths {
+    if (self.systemSettingsGuide == nil || self.commandsView == nil) { return; }
     CGFloat width = NSWidth(self.commandsView.bounds) - 24;
-    if (width > 80 && fabs(self.systemSettingsGuide.preferredMaxLayoutWidth - width) > 0.5)
-        self.systemSettingsGuide.preferredMaxLayoutWidth = width;
+    if (width <= 80) return;
+    CGFloat link = 8 + self.systemSettingsArrow.intrinsicContentSize.width + 8 + self.systemSettingsLink.intrinsicContentSize.width;
+    NSView *mark = self.status.arrangedSubviews.firstObject;
+    CGFloat words = width - (mark.hidden ? 0 : mark.intrinsicContentSize.width + self.status.spacing)
+        - (self.systemSettingsLink.hidden || self.linkFollowsGuide ? 0 : link);
+    CGFloat guide = width - (self.linkFollowsGuide ? link : 0);
+    if (fabs(self.statusText.preferredMaxLayoutWidth - words) > 0.5) self.statusText.preferredMaxLayoutWidth = words;
+    if (fabs(self.systemSettingsGuide.preferredMaxLayoutWidth - guide) > 0.5) self.systemSettingsGuide.preferredMaxLayoutWidth = guide;
+}
+// The arrow and the link follow the status words, or the guide.
+- (void)placeSystemSettingsLinkAfterGuide:(BOOL)afterGuide {
+    if (self.linkFollowsGuide == afterGuide) return;
+    self.linkFollowsGuide = afterGuide;
+    NSStackView *from = afterGuide ? self.status : self.guideLine, *to = afterGuide ? self.guideLine : self.status;
+    for (NSView *view in @[self.systemSettingsArrow, self.systemSettingsLink]) [from removeView:view];
+    NSView *before = afterGuide ? self.systemSettingsGuide : self.statusText;
+    for (NSView *view in @[self.systemSettingsArrow, self.systemSettingsLink]) [to addView:view inGravity:NSStackViewGravityCenter];
+    [to setCustomSpacing:8 afterView:before];
+    [to setCustomSpacing:8 afterView:self.systemSettingsArrow];
 }
 // The line under the list: why a recorded key was refused, that the selected function-search or
 // key-search row cannot be changed, or otherwise the selected command's default.
@@ -1193,13 +1227,16 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
     BOOL showSystemSettings = self.systemSettingsLink != nil && (system != nil || (error == nil && self.editingCommand == nil && [self selectedRowCannotChange]));
     // The guide names where System Settings has the shortcut: the group of the shortcut of macOS, or App Shortcuts.
     NSString *guide = system == nil ? NSLocalizedString(@"To change it in System Settings, choose “App Shortcuts” in the sidebar.", @"")
-        : system.category.length ? [NSString stringWithFormat:NSLocalizedString(@"To change it in System Settings, choose “%@” in the sidebar.", @""), system.category] : nil;
+        : system.category.length ? [NSString stringWithFormat:NSLocalizedString(@"Choose “%@” in the sidebar.", @""), system.category] : nil;
     if (guide != nil && ![self.systemSettingsGuide.stringValue isEqual:guide]) self.systemSettingsGuide.stringValue = guide;
     BOOL showGuide = showSystemSettings && guide != nil;
     BOOL guideChanges = self.systemSettingsGuide.hidden == showGuide;
     self.systemSettingsArrow.hidden = !showSystemSettings;
     self.systemSettingsLink.hidden = !showSystemSettings;
     self.systemSettingsGuide.hidden = !showGuide;
+    self.guideLine.hidden = !showGuide;
+    [self placeSystemSettingsLinkAfterGuide:system != nil && showGuide];
+    [self updateLineWidths];
     // The guide makes the list shorter or taller. A selected row in sight stays in sight when the list
     // takes its new height, as the arrow keys leave it at the edge of the list, as in Finder's list view.
     self.keepSelectionThroughResize = guideChanges;

@@ -13,6 +13,7 @@ NSNotificationName const TSMacroShortcutsChangedNotification = @"TSMacroShortcut
 @property BOOL layoutRefreshPending;
 @property BOOL settleCheckPending;
 @property NSUInteger settleRounds;
+@property (nullable) id heldKeyMonitor;
 @end
 
 void TSGiveFullScreenGlobeKey(NSMenu *menu)
@@ -58,7 +59,21 @@ void TSGiveFullScreenGlobeKey(NSMenu *menu)
     [self observeMenuChanges];
     // Back from System Settings, a shortcut of macOS turned on or off gives its key to the menu or takes it.
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshForSystemShortcuts) name:NSApplicationDidBecomeActiveNotification object:nil];
+    __weak TSKeyboardShortcuts *weakSelf = self;
+    self.heldKeyMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *event) {
+        return [weakSelf performHeldKey:event] ? nil : event;
+    }];
     [self refreshMenuAndMacros];
+}
+// A key the menu does not show only to keep an item one line with its Option alternate still does the item's
+// command, after the key window, as the menu's keys come.
+- (BOOL)performHeldKey:(NSEvent *)event {
+    NSMenuItem *item = [self.store heldItemForEvent:event];
+    if (item == nil || NSApp.modalWindow != nil) return NO;
+    if ([NSApp.keyWindow performKeyEquivalent:event]) return YES;
+    [item.menu update];
+    if (!item.enabled || item.action == NULL) return NO;
+    return [NSApp sendAction:item.action to:item.target from:item];
 }
 - (void)showKeyboardShortcuts:(id)sender {
     if (self.showSettings == nil) { return; }

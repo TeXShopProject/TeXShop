@@ -189,9 +189,9 @@
 "Cannot Be Changed" = "Niet wijzigbaar";
 "Change in System Settings…" = "Wijzigen in Systeeminstellingen…";
 "To change it in System Settings, choose “App Shortcuts” in the sidebar." = "Om dit in Systeeminstellingen te wijzigen, kies je ‘Apps’ in de navigatiekolom.";
-"This shortcut does not reach TeXShop because macOS uses it for “%@”." = "Deze toetscombinatie bereikt TeXShop niet, omdat macOS deze gebruikt voor ‘%@’.";
-"This shortcut does not reach TeXShop because macOS uses it." = "Deze toetscombinatie bereikt TeXShop niet, omdat macOS deze gebruikt.";
-"To change it in System Settings, choose “%@” in the sidebar." = "Om dit in Systeeminstellingen te wijzigen, kies je ‘%@’ in de navigatiekolom.";
+"This shortcut does not reach TeXShop because macOS uses it for “%@”." = "Wordt door macOS gebruikt voor ‘%@’ en bereikt TeXShop niet.";
+"This shortcut does not reach TeXShop because macOS uses it." = "Wordt door macOS gebruikt en bereikt TeXShop niet.";
+"Choose “%@” in the sidebar." = "Kies ‘%@’ in de navigatiekolom.";
 "Inactive for this key" = "Inactief voor deze toets";
 "No command uses this key." = "Geen commando gebruikt deze toets.";
 "Filter Shortcuts" = "Filter toetscombinaties";
