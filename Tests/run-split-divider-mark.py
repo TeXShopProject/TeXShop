@@ -17,7 +17,8 @@ MUTATIONS = {
     'no-mark': ('TSPreviewSplitDivider.m', '        _mark = [[TSSplitDividerMark alloc] initWithSplitView:splitView];\n', ''),
     'mark-stays': ('TSPreviewSplitDivider.m', '        [center addObserver:self selector:@selector(partDidChange:) name:NSViewFrameDidChangeNotification object:part];\n', ''),
     'resize-unwatched': ('TSPreviewSplitDivider.m', '        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(partDidChange:)\n                                                   name:NSSplitViewDidResizeSubviewsNotification object:splitView];\n', ''),
-    'hidden-unwatched': ('TSPreviewSplitDivider.m', '    if (context == TSSplitDividerMarkHiddenContext)\n        [self place];\n', '    if (context == TSSplitDividerMarkHiddenContext)\n        ;\n'),
+    'superview-unwatched': ('TSPreviewSplitDivider.m', '    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext)\n        [self place];\n', '    if (context == TSSplitDividerMarkSuperviewContext)\n        return;\n    if (context == TSSplitDividerMarkHiddenContext)\n        [self place];\n'),
+    'hidden-unwatched': ('TSPreviewSplitDivider.m', '    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext)\n        [self place];\n', '    if (context == TSSplitDividerMarkHiddenContext)\n        return;\n    if (context == TSSplitDividerMarkSuperviewContext)\n        [self place];\n'),
     'shown-when-folded': ('TSPreviewSplitDivider.m', '        if (part.isHidden || [splitView isSubviewCollapsed:part])\n            show = NO;\n', ''),
     'takes-clicks': ('TSPreviewSplitDivider.m', '- (NSView *)hitTest:(NSPoint)point\n{\n    return nil;\n}\n', ''),
     'black-only': ('TSPreviewSplitDivider.m', '    NSColor *inner = [NSColor colorWithWhite:dark ? 0.8 : 1 alpha:1];\n', '    NSColor *inner = outer;\n'),
@@ -204,6 +205,22 @@ int main(int argc, char **argv) { @autoreleasepool {
         two.hidden = NO; [split adjustSubviews];
         Check(Over(split), [kind stringByAppendingString:@": the mark is back when the part is shown again"]);
 
+        // Moved to another view at the same size, as the Preview when the sides of the single window are
+        // switched: no part changes its frame, and the mark still goes along.
+        NSView *same = [[NSView alloc] initWithFrame:container.bounds];
+        [container addSubview:same];
+        NSRect kept = split.frame;
+        [split removeFromSuperview];
+        Check(MarkOf(split) == nil || MarkOf(split).isHidden || ![MarkOf(split).superview.subviews containsObject:split],
+              [kind stringByAppendingString:@": taken out of its view, the split view leaves no mark behind"]);
+        Check([container.subviews indexOfObjectPassingTest:^BOOL(NSView *v, NSUInteger i, BOOL *stop) {
+                  return [v isKindOfClass:TSSplitDividerMark.class] && !v.isHidden; }] == NSNotFound,
+              [kind stringByAppendingString:@": no mark is left shown where the split view was"]);
+        [same addSubview:split];
+        split.frame = kept;
+        Check(MarkOf(split) != nil && Over(split), [kind stringByAppendingString:@": the mark follows the split view into another view at the same size"]);
+        Check(MarkOf(split) && [same.subviews indexOfObject:MarkOf(split)] > [same.subviews indexOfObject:split],
+              [kind stringByAppendingString:@": the mark is over the parts in the other view"]);
         // The split view moved to another view takes the mark with it.
         NSView *other = [[NSView alloc] initWithFrame:container.bounds];
         [container addSubview:other];

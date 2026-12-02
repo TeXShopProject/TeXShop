@@ -764,9 +764,13 @@ static const CGFloat TSSplitDividerMarkGripWidth = 3;
 // The parts watched for a change of frame or of being hidden: NSSplitView tells nothing when it lays
 // out its parts again for a turn of the split or for a part hidden or shown.
 @property (strong) NSArray<NSView *> *watchedParts;
+// The split view watched for a move to another view: when the sides of the single window are switched,
+// the split view of the Preview moves to another view at the same size, and no part changes its frame.
+@property (strong) NSSplitView *watchedSplitView;
 @end
 
 static void *TSSplitDividerMarkHiddenContext = &TSSplitDividerMarkHiddenContext;
+static void *TSSplitDividerMarkSuperviewContext = &TSSplitDividerMarkSuperviewContext;
 
 @implementation TSSplitDividerMark
 
@@ -780,6 +784,8 @@ static void *TSSplitDividerMarkHiddenContext = &TSSplitDividerMarkHiddenContext;
         // changes (a quiet resize).
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(partDidChange:)
                                                    name:NSSplitViewDidResizeSubviewsNotification object:splitView];
+        _watchedSplitView = splitView;
+        [splitView addObserver:self forKeyPath:@"superview" options:0 context:TSSplitDividerMarkSuperviewContext];
         [self place];
     }
     return self;
@@ -790,6 +796,7 @@ static void *TSSplitDividerMarkHiddenContext = &TSSplitDividerMarkHiddenContext;
     [NSNotificationCenter.defaultCenter removeObserver:self];
     for (NSView *part in _watchedParts)
         [part removeObserver:self forKeyPath:@"hidden" context:TSSplitDividerMarkHiddenContext];
+    [_watchedSplitView removeObserver:self forKeyPath:@"superview" context:TSSplitDividerMarkSuperviewContext];
 }
 
 - (void)watchParts:(NSArray<NSView *> *)parts
@@ -810,7 +817,7 @@ static void *TSSplitDividerMarkHiddenContext = &TSSplitDividerMarkHiddenContext;
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
 {
-    if (context == TSSplitDividerMarkHiddenContext)
+    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext)
         [self place];
     else
         [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
