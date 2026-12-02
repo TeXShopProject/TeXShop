@@ -43,8 +43,11 @@ MUTATIONS = {
     'other-selection-lost': ('header', '        if (ranges.count > 0)\n            [textView setSelectedRanges:', '        if (NO)\n            [textView setSelectedRanges:'),
     'other-left-lost': ('header', '        TSSourcePartScrollToSeenLeft(part, _left);\n', ''),
     'edits-not-followed': ('header', '            name: NSTextStorageDidProcessEditingNotification object: storage];', '            name: @"TestNothing" object: storage];'),
-    'edited-selection-not-followed': ('header', '    _selection = selection;\n}', '}'),
-    'deleted-place-kept': ('header', '    if (index > edited.location)\n        return edited.location;\n', ''),
+    'edited-selection-not-followed': ('header', '    _selection = selection;\n    [self noteTextAround: text];\n}', '    [self noteTextAround: text];\n}'),
+    'deleted-place-kept': ('header', '    return edited.location;\n}', '    return MIN(index, text.length);\n}'),
+    'replaced-around-lost': ('header', '    if (index >= oldEnd)\n        return (NSUInteger)MAX(0, (NSInteger)index + change);\n', '    if (YES)\n        return index >= oldEnd ? (NSUInteger)MAX(0, (NSInteger)index + change) : edited.location;\n'),
+    'around-not-renewed': ('header', '    _selection = selection;\n    [self noteTextAround: text];\n', '    _selection = selection;\n'),
+    'around-nearest-lost': ('header', '                if (distance < best) {', '                if (NO) {'),
     'kept-for-other-text': ('header', '    if (_kept && storage == _storage && top != NSNotFound) {', '    if (_kept && top != NSNotFound) {'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -376,6 +379,56 @@ int main(void) {
             Check(NSMinY(topLine) == NSMinY(cutLine) && NSMaxRange(t.selectedRange) <= storage.length,
                   [NSString stringWithFormat:@"%@, not split: text taken away at the top of the hidden view, it shows the line where it was (%lu, %.1f of %.1f)", kind,
                    (unsigned long)now, NSMinY(topLine), NSMinY(cutLine)]);
+            [doc switchSplitViews:nil];
+            // Replacements made together far before and far after the hidden view, as by Replace All, and the
+            // whole text read again, as after Revert or a change made elsewhere: the edit reported runs from the
+            // first change to the last, over the hidden view, which is found again by the text around it.
+            {   // Of the places with the text around it, the nearest to where it was; text around it changed
+                // while it was hidden is noted again.
+                NSString *text = @"0123456789 the same words here | the same words here | the same words here 0123456789";
+                NSUInteger second = [text rangeOfString:@"| the same"].location + 2;
+                Check(TSSourceFindPlace(text, NSMakeRange(0, text.length), 0, second + 1, @"", @"the same words") == second &&
+                      TSSourceFindPlace(text, NSMakeRange(0, text.length), 0, second - 1, @"", @"the same words") == second,
+                      @"not split: of the places with the text around it, the nearest is taken");
+                NSUInteger keptTop = Top(t);
+                [doc switchSplitViews:nil];
+                // Letters near it on both sides, not line ends, so the lines stay as they are.
+                for (NSNumber *near in @[@(keptTop - 12), @(keptTop + 12)]) {
+                    NSUInteger at = near.unsignedIntegerValue;
+                    while ([storage.string characterAtIndex:at] == '\n') at++;
+                    [storage replaceCharactersInRange:NSMakeRange(at, 1) withString:@"#"];
+                }
+                NSMutableString *read = [storage.string mutableCopy];
+                [read replaceCharactersInRange:NSMakeRange(read.length - 60, 4) withString:@"wxyz"];
+                [[storage mutableString] setString:read];
+                [doc switchSplitViews:nil];
+                Check(Top(t) == keptTop, [NSString stringWithFormat:@"%@, not split: the text around the hidden view, changed while it was hidden, is noted again (%lu of %lu)", kind,
+                      (unsigned long)Top(t), (unsigned long)keptTop]);
+            }
+            for (int kindOfEdit = 0; kindOfEdit < 4; kindOfEdit++) {
+                NSUInteger keptTop = Top(t); NSArray *keptSelection = t.selectedRanges;
+                [doc switchSplitViews:nil];
+                NSInteger shift = (kindOfEdit == 1 || kindOfEdit == 3) ? 3 : 0;
+                if (kindOfEdit < 2) {
+                    [storage beginEditing];
+                    [storage replaceCharactersInRange:NSMakeRange(storage.length - 60, 4) withString:@"WXYZ"];
+                    [storage replaceCharactersInRange:NSMakeRange(20, 4) withString:shift ? @"ABCDEFG" : @"ABCD"];
+                    [storage endEditing];
+                } else {
+                    NSMutableString *read = [storage.string mutableCopy];
+                    [read replaceCharactersInRange:NSMakeRange(read.length - 60, 4) withString:@"wxyz"];
+                    if (shift) [read insertString:@"New" atIndex:5];
+                    [[storage mutableString] setString:read];
+                }
+                [doc switchSplitViews:nil];
+                NSMutableArray *expected = [NSMutableArray array];
+                for (NSValue *v in keptSelection)
+                    [expected addObject:[NSValue valueWithRange:NSMakeRange(v.rangeValue.location + shift, v.rangeValue.length)]];
+                Check(Top(t) == keptTop + shift && [t.selectedRanges isEqualToArray:expected],
+                      [NSString stringWithFormat:@"%@, not split: %@ keeps the hidden view at its text (%lu of %lu, %@ of %@)", kind,
+                       @[@"Replace All", @"Replace All changing lengths before it", @"the text read again", @"the text read again with text added before it"][kindOfEdit],
+                       (unsigned long)Top(t), (unsigned long)(keptTop + shift), t.selectedRanges, expected]);
+            }
             [doc switchSplitViews:nil];
             // Another text, as after Revert: the next swap starts again from what is shown.
             NSTextStorage *other = [[NSTextStorage alloc] initWithString:storage.string];

@@ -7,7 +7,8 @@
 // A source that is not split shows one of two views of its text, each with the line at its top, how far
 // it is scrolled sideways and its selection, kept as they were just before the view was hidden. The
 // first time, the other view starts from what is shown. Editing the text while a view is hidden moves
-// what it keeps along with the text, as the text moves.
+// what it keeps along with the text, as the text moves, also when the text is replaced around it, as by
+// Replace All or Revert.
 //
 // Included once, by TSDocument.m, and by the tests.
 #import <Cocoa/Cocoa.h>
@@ -33,16 +34,72 @@ static void TSSourcePartScrollToSeenLeft(NSScrollView *part, CGFloat left)
     [part reflectScrolledClipView: clip];
 }
 
+
+// The text around a place, to find the place again in text replaced around it.
+static const NSUInteger TSSourceAnchorLength = 48;
+
 // Where a place in the text goes when the characters in edited, which were changed in length, replaced
-// others: after them it moves along, and in the text replaced it goes to its start.
-static NSUInteger TSSourceIndexAfterEdit(NSUInteger index, NSRange edited, NSInteger change)
+// others. A place inside the text replaced is found again by the text around it when that text is still there:
+// several replacements made together, as by Replace All, or the whole text read again, as after
+// Revert, report one edit from the first change to the last. Of the places where the text around it
+// is found, the nearest one to where it was is taken; otherwise it goes to the start of the edit.
+static NSUInteger TSSourceFindPlace(NSString *text, NSRange edited, NSInteger change, NSUInteger index,
+    NSString *before, NSString *after)
 {
+    // Before the edit it stays, and after it it moves along.
     NSUInteger oldEnd = (NSUInteger)MAX(0, (NSInteger)NSMaxRange(edited) - change);
+    if (index <= edited.location)
+        return index;
     if (index >= oldEnd)
         return (NSUInteger)MAX(0, (NSInteger)index + change);
-    if (index > edited.location)
-        return edited.location;
-    return index;
+    NSUInteger length = text.length;
+    NSUInteger start = edited.location >= before.length ? edited.location - before.length : 0;
+    NSUInteger end = MIN(length, NSMaxRange(edited) + after.length);
+    NSUInteger guess = MIN(index, NSMaxRange(edited));
+    NSArray<NSArray *> *tries = @[@[[before stringByAppendingString: after], @(before.length)],
+                                  @[after, @0], @[before, @(before.length)]];
+    for (NSArray *try in tries) {
+        NSString *wanted = try[0];
+        NSUInteger offset = [try[1] unsignedIntegerValue];
+        if (wanted.length < 8)
+            continue;
+        NSUInteger near = NSNotFound, best = NSUIntegerMax;
+        // The nearest occurrence at or after the guess, and the nearest before it.
+        NSUInteger from = MAX(start, MIN(guess >= offset ? guess - offset : 0, end));
+        NSRange found = [text rangeOfString: wanted options: NSLiteralSearch range: NSMakeRange(from, end - from)];
+        if (found.location != NSNotFound) {
+            near = found.location + offset;
+            best = near >= guess ? near - guess : guess - near;
+        }
+        NSUInteger upTo = MIN(end, from + wanted.length);
+        if (upTo > start) {
+            found = [text rangeOfString: wanted options: NSLiteralSearch | NSBackwardsSearch range: NSMakeRange(start, upTo - start)];
+            if (found.location != NSNotFound) {
+                NSUInteger place = found.location + offset;
+                NSUInteger distance = place >= guess ? place - guess : guess - place;
+                if (distance < best) {
+                    near = place;
+                    best = distance;
+                }
+            }
+        }
+        if (near != NSNotFound)
+            return near;
+    }
+    return edited.location;
+}
+
+static NSString *TSSourceTextBefore(NSString *text, NSUInteger index)
+{
+    index = MIN(index, text.length);
+    NSUInteger from = index >= TSSourceAnchorLength ? index - TSSourceAnchorLength : 0;
+    return [text substringWithRange: NSMakeRange(from, index - from)];
+}
+
+static NSString *TSSourceTextAfter(NSString *text, NSUInteger index)
+{
+    index = MIN(index, text.length);
+    return [text substringWithRange: NSMakeRange(index, MIN(TSSourceAnchorLength, text.length - index))];
 }
 
 @interface TSSourceOtherView : NSObject
@@ -56,11 +113,36 @@ static NSUInteger TSSourceIndexAfterEdit(NSUInteger index, NSRange edited, NSInt
     CGFloat _offset, _left;
     NSArray<NSValue *> *_selection;
     __weak NSTextStorage *_storage;
+    // The text around the top and around both ends of each selected range, in that order.
+    NSMutableArray<NSString *> *_around;
 }
 
 - (void)dealloc
 {
     [[NSNotificationCenter defaultCenter] removeObserver: self];
+}
+
+// The text around the places kept, to find them again after an edit around them.
+- (void)noteTextAround: (NSString *)text
+{
+    _around = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *places = [NSMutableArray arrayWithObject: @(_top)];
+    for (NSValue *value in _selection) {
+        [places addObject: @(value.rangeValue.location)];
+        [places addObject: @(NSMaxRange(value.rangeValue))];
+    }
+    for (NSNumber *place in places) {
+        [_around addObject: TSSourceTextBefore(text, place.unsignedIntegerValue)];
+        [_around addObject: TSSourceTextAfter(text, place.unsignedIntegerValue)];
+    }
+}
+
+- (NSUInteger)place: (NSUInteger)index number: (NSUInteger)number afterEdit: (NSRange)edited change: (NSInteger)change
+    inText: (NSString *)text
+{
+    NSString *before = 2 * number + 1 < _around.count ? _around[2 * number] : @"";
+    NSString *after = 2 * number + 1 < _around.count ? _around[2 * number + 1] : @"";
+    return TSSourceFindPlace(text, edited, change, index, before, after);
 }
 
 // The text changed while this view was hidden.
@@ -71,15 +153,19 @@ static NSUInteger TSSourceIndexAfterEdit(NSUInteger index, NSRange edited, NSInt
         return;
     NSRange edited = storage.editedRange;
     NSInteger change = storage.changeInLength;
-    _top = TSSourceIndexAfterEdit(_top, edited, change);
+    NSString *text = storage.string;
+    _top = [self place: _top number: 0 afterEdit: edited change: change inText: text];
     NSMutableArray<NSValue *> *selection = [NSMutableArray arrayWithCapacity: _selection.count];
+    NSUInteger number = 1;
     for (NSValue *value in _selection) {
         NSRange range = value.rangeValue;
-        NSUInteger start = TSSourceIndexAfterEdit(range.location, edited, change);
-        NSUInteger end = MAX(start, TSSourceIndexAfterEdit(NSMaxRange(range), edited, change));
+        NSUInteger start = [self place: range.location number: number afterEdit: edited change: change inText: text];
+        NSUInteger end = MAX(start, [self place: NSMaxRange(range) number: number + 1 afterEdit: edited change: change inText: text]);
         [selection addObject: [NSValue valueWithRange: NSMakeRange(start, end - start)]];
+        number += 2;
     }
     _selection = selection;
+    [self noteTextAround: text];
 }
 
 // The view shown and the other view change places. The text view and the keyboard stay as they are.
@@ -94,7 +180,7 @@ static NSUInteger TSSourceIndexAfterEdit(NSUInteger index, NSRange edited, NSInt
     CGFloat left = TSSourcePartSeenLeft(part);
     NSArray<NSValue *> *selection = textView.selectedRanges;
 
-    // The other view comes back, unless it was kept for another text, as before the document was reverted.
+    // The other view comes back, unless it was kept for another text.
     if (_kept && storage == _storage && top != NSNotFound) {
         NSUInteger length = storage.length;
         NSMutableArray<NSValue *> *ranges = [NSMutableArray arrayWithCapacity: _selection.count];
@@ -120,5 +206,6 @@ static NSUInteger TSSourceIndexAfterEdit(NSUInteger index, NSRange edited, NSInt
     _left = left;
     _selection = selection;
     _storage = storage;
+    [self noteTextAround: storage.string];
 }
 @end
