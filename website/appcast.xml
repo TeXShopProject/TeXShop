@@ -3,32 +3,50 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
-      <title>TeXShop 6.00 RC5</title>
-      <pubDate>Sat, 28 Nov 2026 08:57:55 +0000</pubDate>
-      <sparkle:version>2879</sparkle:version>
-      <sparkle:shortVersionString>6.00 RC5</sparkle:shortVersionString>
+      <title>TeXShop 6.00 RC6</title>
+      <pubDate>Wed, 02 Dec 2026 09:47:20 +0000</pubDate>
+      <sparkle:version>3264</sparkle:version>
+      <sparkle:shortVersionString>6.00 RC6</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <sparkle:channel>prerelease</sparkle:channel>
-      <description xml:lang="en" sparkle:format="markdown">This is the fifth **release candidate** of TeXShop 6.00, for testing before the release. TeXShop 5.59 remains the current release. Please keep a copy of 5.59 if you depend on TeXShop for daily work. See [What's New in TeXShop 6](https://texshop.app/whats-new.html) for an overview.
+      <description xml:lang="en" sparkle:format="markdown">This is the sixth **release candidate** of TeXShop 6.00, for testing before the release. TeXShop 5.59 remains the current release. Please keep a copy of 5.59 if you depend on TeXShop for daily work. See [What's New in TeXShop 6](https://texshop.app/whats-new.html) for an overview.
 
 ## Installation
 
-If you use a 6.00 beta, RC1, RC2, RC3 or RC4 with Settings → Updates → “Update to prereleases when available” on, TeXShop offers this release candidate through its automatic updates. Otherwise download `TeXShop-6.00-RC5.zip`, extract it, and copy `TeXShop.app` to Applications (replacing 5.59, an earlier beta, RC1, RC2, RC3 or RC4), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+If you use a 6.00 beta, RC1, RC2, RC3, RC4 or RC5 with Settings → Updates → “Update to prereleases when available” on, TeXShop offers this release candidate through its automatic updates. Otherwise download `TeXShop-6.00-RC6.zip`, extract it, and copy `TeXShop.app` to Applications (replacing 5.59, an earlier beta, RC1, RC2, RC3, RC4 or RC5), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
 
-## Changes since RC4
+## Changes since RC5
 
-- After TeXShop is quit with its windows kept, each Preview window comes back with its mouse tool too. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#71](https://github.com/TeXShopProject/TeXShop/issues/71)).
-- In a magnified Preview, a link target or an outline entry of the drawer is shown below the toolbar instead of behind it, and Back, Forward and a change of the page layout keep the place. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#78](https://github.com/TeXShopProject/TeXShop/issues/78)).
-- The drawer follows the Light or Dark choice of the Appearance item in the Preview toolbar. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#79](https://github.com/TeXShopProject/TeXShop/issues/79)).
-- On macOS 26 and later, the toolbar of the single window is divided at the divider between the source and the Preview, as in Mail, and both are seen blurred under it. Reported by [MaartenS11](https://github.com/MaartenS11) ([#74](https://github.com/TeXShopProject/TeXShop/issues/74)).
-- On macOS 26 and later, the tools of the annotation toolbar sit on glass, as the items of the toolbar do. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#49](https://github.com/TeXShopProject/TeXShop/issues/49)).
-- The New from Stationery panel has a modern design.
-- The single window of the source and the Preview can show the full path in its title too, with its own Show Full Path toolbar item.
-- Changing “Source position in the combined window” in Settings → General changes the sides of every open single window at once.
-- The bundled latexmk is updated to 4.90, provided by Herbert Schulz, and the Help menu opens the French Command Completion Quick Start when TeXShop is shown in French.
-- Pasted text gets LF line endings, the key bindings for pasting and, in the Japanese modes, the yen sign or backslash of the mode again, as before RC4.
-- The buttons of the console show their whole titles in German, French, Korean, Portuguese (Portugal) and Romanian.
-- The messages shown when a .dvi, .ps or .eps file cannot be converted to PDF are in the language TeXShop is shown in.
+- Preview › Rotate Page View Clockwise and Rotate Page View Counterclockwise (Option-C and Option-Command-C) turn the page shown, and Rotate All Page Views Clockwise and Rotate All Page Views Counterclockwise turn every page. Only the view turns; the PDF file does not change. Undo and Redo turn the pages back while the Preview is in front, and Fit to Content Width fits turned pages too. The pages stay turned after typesetting and at the next launch. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#81](https://github.com/TeXShopProject/TeXShop/issues/81)).
+- Window › Swap Views also swaps the two parts of a split source, each with the line at its top and its selection, and in a source that is not split it changes between two views of the text. In the single window of the source and the Preview, Swap Views and Window › Split Window work on the side that has the keyboard. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#83](https://github.com/TeXShopProject/TeXShop/issues/83)).
+- Source › Theme gives a document a theme of its own until its windows close, and the same menu can be added to the toolbar as the Theme item. A document with a theme of its own keeps its own Appearance of the Preview. The two themes of Settings → Themes are now the default themes of Light and Dark Mode. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#84](https://github.com/TeXShopProject/TeXShop/issues/84)).
+- Window › Use One Window is a single item with a checkmark that puts the source and the Preview in one window or back in separate windows, and Split Window shows its checkmark in the single window too.
+- In the single window, dragging the divider close to an edge folds that side away, as in the sidebar of Finder; click the tab at that edge, drag the tab or the divider back, press Command-1, or go to that side with SyncTeX, an error, a tag, a label, the outline or a search to open it again.
+- The parts of a split Preview or source shrink slowly below about 100 points high, or 150 points wide side by side, faster toward the edge, and come back to that size when let go at half of it or more; let go smaller, or at the edge, to unsplit the window, keeping the part you can see. Dragging the divider of a split source keeps the lines at the top of each part. The dividers of split windows have a line on each edge and a grip in the middle, and can be seen on pages of any color.
+- In the single window, the annotation toolbar is shown over the Preview side only. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#82](https://github.com/TeXShopProject/TeXShop/issues/82)).
+- A new annotation is selected as soon as it is made, so Edit Text…, Show Colors and Show Fonts act on it at once, and More of the annotation toolbar is available only in Edit Mode. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#49](https://github.com/TeXShopProject/TeXShop/issues/49)).
+- After TeXShop is quit with its windows kept, a source comes back in the single window or in separate windows as it was, each window comes back in front of or behind the others and minimized in the Dock as it was, and a closed Preview stays closed. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#71](https://github.com/TeXShopProject/TeXShop/issues/71)).
+- Opening a document no longer makes its windows taller each time.
+- Settings → General → Windows When Quitting chooses whether the windows are kept when TeXShop quits and open again at the next launch, or are closed, instead of following System Settings.
+- Settings → General → When Nothing Else Is Open chooses whether TeXShop creates a new document, shows the Open dialog or does nothing when it starts without a document to open or when its Dock icon is clicked while no window is open.
+- Fourteen new themes are based on the themes of CotEditor by 1024jp. A theme added to TeXShop in a new version also appears in the theme list of earlier users; a theme of their own with the same name is kept.
+- TeXShop → Select TeXShop as Default TeX Editor asks macOS once, so only one confirmation appears. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#86](https://github.com/TeXShopProject/TeXShop/issues/86)).
+- A menu shortcut that macOS itself uses, such as Control-2 for Switch to Desktop 2, is no longer shown in the menu, where it never worked; Settings → Keyboard keeps it for the command and says which shortcut of macOS has it.
+- The hidden setting ApplePersistence is now RestoreWindows. A value written under the old name is carried over once.
+- In a magnified Preview, the first page no longer stops partly under the toolbar after a scroll with two fingers past the top. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#80](https://github.com/TeXShopProject/TeXShop/issues/80)).
+- In a magnified Preview, the vertical scroller and the top of its knob stay below the toolbar. Reported by [Seiji Zenitani](https://github.com/zenitani) ([#85](https://github.com/TeXShopProject/TeXShop/issues/85)).
+- After leaving full screen, the first page of the Preview no longer stops partly under the toolbar. In full screen, the toolbar of the single window that comes down with the menu bar no longer shows the page through it on the Preview side.
+- Link popups and the magnifying glass are sharp in a dark Preview.
+- When the pointer goes from one link straight on to another link touching it, as in a table of contents, the next link shows its own popup.
+- The magnifying glass magnifies pinned link previews along with the page under them.
+- When invisible characters are shown, the line break mark of a line with nothing else on it is at the same level as on lines with text, instead of lower.
+- Selecting text in the Preview by dragging past its edge, so that the pages scroll, no longer makes TeXShop use more and more memory until the mouse button is released.
+- The Magnification item of the single window shows its field and arrows when it is added from Customize Toolbar.
+- The window of an image file has one pair of page buttons, the toolbar items that act on a picture, and the Appearance item of the Preview. A TIFF of several pages shows and prints all its pages.
+- Choosing a search result in the drawer of the Preview brings the result into view, also when it is lower on the page already shown. Reported by Bruno Voisin.
+- The Text Statistics popover becomes small again when its options are hidden.
+- The contents page of each help chapter lists its pages once. The English and French Command Completion Quick Starts are revised by Herbert Schulz and Bruno Voisin. The full document on command completion, by Herbert Schulz, is rewritten for TeXShop 6, and the Help menu opens it as Command Completion Full Documentation; it is in English.
+- The Manual keeps the history sections and the Fermat chapter of earlier manuals in an appendix.
 
 ## All changes in TeXShop 6.00
 TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell checking, pinned link previews, a new Settings window and a status bar, and fixes many problems.
@@ -55,11 +73,12 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 ## Preview
 
 - Link previews are easier to read and show the page number at the lower right, which Settings can turn off; pin one with the Option key, and turn previews on or off with the Control key. Suggested and reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#7](https://github.com/TeXShopProject/TeXShop/issues/7), [#10](https://github.com/TeXShopProject/TeXShop/issues/10), [#12](https://github.com/TeXShopProject/TeXShop/issues/12), [#14](https://github.com/TeXShopProject/TeXShop/issues/14), [#17](https://github.com/TeXShopProject/TeXShop/issues/17), [#30](https://github.com/TeXShopProject/TeXShop/issues/30), [#35](https://github.com/TeXShopProject/TeXShop/issues/35)).
-- In a split Preview window, show a link’s target in the other part or switch the two parts; after unsplitting, the part you were using stays, and the pages usually stay in place on the screen when MultiPage display is first split into a top and a bottom part. In a window that is not split, Switch Views changes between two views, each with its own magnification, display format and pinned link popup. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#14](https://github.com/TeXShopProject/TeXShop/issues/14), [#25](https://github.com/TeXShopProject/TeXShop/issues/25), [#31](https://github.com/TeXShopProject/TeXShop/issues/31), [#52](https://github.com/TeXShopProject/TeXShop/issues/52), [#60](https://github.com/TeXShopProject/TeXShop/issues/60), [#66](https://github.com/TeXShopProject/TeXShop/issues/66)). The single window opens with the divider where it was last, suggested by [Felix Finster](https://github.com/felix-finster) ([#26](https://github.com/TeXShopProject/TeXShop/issues/26)).
+- In a split Preview window, show a link’s target in the other part or switch the two parts; after unsplitting, the part you were using stays, and the pages usually stay in place on the screen when MultiPage display is first split into a top and a bottom part. In a Preview window that is not split, Swap Views changes between two views, each with its own magnification, display format and pinned link popup. Swap Views also swaps the two parts of a split source, each with the line at its top and its selection, and in a source that is not split it changes between two views of the text. In the single window of the source and the Preview, Swap Views and Split Window work on the side that has the keyboard. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#14](https://github.com/TeXShopProject/TeXShop/issues/14), [#25](https://github.com/TeXShopProject/TeXShop/issues/25), [#31](https://github.com/TeXShopProject/TeXShop/issues/31), [#52](https://github.com/TeXShopProject/TeXShop/issues/52), [#60](https://github.com/TeXShopProject/TeXShop/issues/60), [#66](https://github.com/TeXShopProject/TeXShop/issues/66), [#83](https://github.com/TeXShopProject/TeXShop/issues/83)). The single window opens with the divider where it was last, suggested by [Felix Finster](https://github.com/felix-finster) ([#26](https://github.com/TeXShopProject/TeXShop/issues/26)). Neither side of the single window can be dragged narrower than about 150 points; drag the divider close to the edge to fold that side away, as the sidebar of a Finder window, and click the tab at that edge, drag the tab or the divider out, or press Command-1 to bring it back. The parts of a split Preview or source shrink slowly below about 100 points high or 150 points wide side by side, faster toward the edge, and come back to that size when let go at half of it or more; let go smaller, or at the edge, to unsplit the window, keeping the part you can see. The dividers of split windows have a line on each edge and a grip in the middle, and can be seen on pages of any color.
 - Annotate with an annotation toolbar under the toolbar of the Preview window (Preview › Show Annotation Toolbar). Its tools work on the document of that window, also in the window that shows the source and the Preview. Its tools are easy to see. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#49](https://github.com/TeXShopProject/TeXShop/issues/49)).
 - Zoom to Content Width and Fit to Content Width, scrolling that does not turn pages and a magnifying glass at any magnification are added, and the outline in the drawer stays as it was after typesetting. Suggested and reported by [Uwe Schmock](https://github.com/Uwe-Schmock) and [svb-bit](https://github.com/svb-bit) ([#9](https://github.com/TeXShopProject/TeXShop/issues/9), [#19](https://github.com/TeXShopProject/TeXShop/issues/19), [#33](https://github.com/TeXShopProject/TeXShop/issues/33)). When another application such as latexmk rewrites the PDF, the preview is updated at the same place. Press Return in the drawer to go to the entry chosen with the keyboard, suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#61](https://github.com/TeXShopProject/TeXShop/issues/61)).
 - The preview toolbar has the icons of Apple’s Preview, tool tips and page layout menus; click the word next to its magnification field to open the Magnification menu. Suggested by Bruno Voisin and [Uwe Schmock](https://github.com/Uwe-Schmock) ([#28](https://github.com/TeXShopProject/TeXShop/issues/28), [#34](https://github.com/TeXShopProject/TeXShop/issues/34), [#54](https://github.com/TeXShopProject/TeXShop/issues/54)).
 - Print from the Preview as Apple’s Preview does: with Auto Rotate and Scale to Fit in the print panel, each page is turned and made to fit the paper. Suggested by Bruno Voisin.
+- Turn the page shown with Preview › Rotate Page View Clockwise and Rotate Page View Counterclockwise, together with the page beside it in two-page display; Rotate All Page Views Clockwise and Rotate All Page Views Counterclockwise turn every page. The page shown stays in view, and the pages stay turned after typesetting and at the next launch. Only the view turns, not the PDF file, and after a click on the pages Edit › Undo and Redo undo and redo a turn. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#81](https://github.com/TeXShopProject/TeXShop/issues/81)).
 
 ## Editing
 
@@ -85,11 +104,14 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - The index program and MetaPost can be set.
 - Change the shortcut of any menu command and the key bindings in Settings → Keyboard; Duplicate and Close All, which macOS adds to the File menu, can also be changed. Reported by [Herb Schulz](https://github.com/herbs) ([#46](https://github.com/TeXShopProject/TeXShop/issues/46)).
 - The shortcuts you changed are shown in bold in Settings → Keyboard, and a filter button narrows the list to the shortcuts you changed, or to those with or without a key. Suggested by [marquinho78](https://github.com/marquinho78) ([#76](https://github.com/TeXShopProject/TeXShop/issues/76)).
+- A menu shortcut that macOS itself uses, such as Control-2 for Switch to Desktop 2, is no longer shown in the menu, where it never worked; Settings → Keyboard keeps it for the command and says which shortcut of macOS has it.
 - Settings → Updates can include betas. The keyboard shortcut of Quit works while the message that TeXShop is up to date is shown. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#68](https://github.com/TeXShopProject/TeXShop/issues/68)).
 - Changing “Source position in the combined window” in Settings → General changes the sides of every open single window at once.
 - Autosave and Versions can be turned off, the first page can be shown alone as a cover, @ can count as part of command names, expl3 and index highlighting can be on at opening, the markers for invisible characters can be chosen, the left and right arrow keys can always turn pages, the Preview can keep its magnification, display format and split in full screen, the Advanced Find panel can be kept on top, and window opacity can also be typed as a number.
 - In Settings → Preview and Settings → Editor, the settings for how a document opens are put together in one group, When a Document Opens.
 - General links to Comment Lines and Hidden Settings.
+- Settings → General → Windows When Quitting chooses whether the windows are kept when TeXShop quits and open again at the next launch, or are closed, instead of following System Settings.
+- Settings → General → When Nothing Else Is Open chooses whether TeXShop creates a new document, shows the Open dialog or does nothing when it starts without a document to open or when its Dock icon is clicked while no window is open.
 
 ## App icon and appearance
 
@@ -101,6 +123,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - Fourteen new themes are based on the themes of CotEditor by 1024jp. A theme added to TeXShop in a new version also appears in the theme list of earlier users; a theme of their own with the same name is kept.
 - Settings → Themes lists the themes: add, duplicate, rename, delete, restore, export and import them there.
 - Settings → Themes can set the color of the selection, and the cursor and the selection can use the system color.
+- Source → Theme gives a document a theme of its own until its windows close, and the same menu can be added to the toolbar. Such a document also has its own choice of light or dark pages in the Appearance item of its Preview. The two themes of Settings → Themes are the default themes of Light and Dark Mode. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#84](https://github.com/TeXShopProject/TeXShop/issues/84)).
 - The New from Stationery panel has a modern design.
 
 ## Changes in behavior from earlier versions
@@ -114,6 +137,8 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - **Themes:** colors are saved as soon as they change, and the themes to edit are chosen in their list.
 - **Typesetting settings:** Default Command is now Typeset New Documents With, and Command to use is now Engine File.
 - **Arrow keys in the preview:** in single-page and two-page layouts, the Up and Down Arrow keys scroll within the page instead of turning it. Suggested by [svb-bit](https://github.com/svb-bit) ([#9](https://github.com/TeXShopProject/TeXShop/issues/9)).
+- **Rotation shortcuts:** Option-C and Option-Command-C turn the page shown (Rotate Page View Clockwise and Rotate Page View Counterclockwise). Rotate All Page Views Clockwise and Rotate All Page Views Counterclockwise turn every page, as Rotate Clockwise and Rotate Counterclockwise did, and have no shortcut; set one in Settings → Keyboard.
+- **Use One Window:** Window › Use One Window turns the single window of the source and the Preview on and off, and is checked while it is on; Use Separate Windows is gone.
 - **Menu shortcuts set in macOS:** shortcuts for TeXShop made in macOS System Settings may need to be set again in Settings → Keyboard.
 - **Macro shortcuts:** macro shortcuts are set in the list of the Macro Editor.
 - **Shortcuts that cannot be changed:** TeXShop shows which menu items cannot be changed, and how to change them in System Settings.
@@ -137,6 +162,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - **Line endings:** opening a file with Windows or other line endings tells you that they were changed to LF.
 - **Statistics:** Edit › Statistics… opens Text Statistics in the status bar.
 - **Bundled macro names:** bundled macros get names that tell their use. Macros that you did not edit get the new names when TeXShop is updated, and keep their shortcuts. A shortcut set for an old name in System Settings must be set again for the new name.
+- **Reopening windows:** the hidden setting ApplePersistence is now RestoreWindows. A value written under the old name is carried over once.
 
 ## Fixes: typesetting and the console
 
@@ -155,7 +181,9 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - On macOS 27, Page Up and Page Down turn the page again in single-page and two-page layouts.
 - Clicking an entry of the outline in the drawer goes to its page again after the Preview window is closed and opened again, and after a new document is typeset for the first time. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#59](https://github.com/TeXShopProject/TeXShop/issues/59)).
 - A closed Preview window opens again at the same place, with Command-1 or after typesetting, and with its pinned link previews if the PDF has not changed. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#70](https://github.com/TeXShopProject/TeXShop/issues/70)).
-- When TeXShop is quit with its windows kept, a PDF opened by itself is opened again the next time TeXShop starts, and each Preview window comes back as before, with its drawer, its open sections, its scroll position and its mouse tool. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#71](https://github.com/TeXShopProject/TeXShop/issues/71)).
+- When TeXShop is quit with its windows kept, a PDF opened by itself is opened again the next time TeXShop starts, and each Preview window comes back as before, with its drawer, its open sections, its scroll position and its mouse tool, and a source comes back in the single window or in separate windows, as it was, with each window in front of or behind the others and minimized in the Dock as it was, and with its Preview closed if it was. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#71](https://github.com/TeXShopProject/TeXShop/issues/71)).
+- Opening a document no longer makes the Preview window, the source window or the single window of the source and the Preview taller each time.
+- Choosing a search result in the drawer of the Preview brings the result into view, also when it is lower on the page already shown. Reported by Bruno Voisin.
 - Fit to Content Width fits a long document in one step. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#62](https://github.com/TeXShopProject/TeXShop/issues/62)).
 - Fix the Find commands so they use the search of the Preview while it is active.
 - Fix Preview pages that were drawn under the toolbar on macOS 26 and later.
@@ -177,11 +205,13 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 ## Fixes: editing and other
 
 - Fix the coloring and display of the source: a line break in a comment and an unclosed argument no longer upset the colors, a form feed no longer hides the rest of the document, and a `% !TEX spellcheck` line no longer changes the language of other documents. Long documents are faster to show and edit. Reported in part by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#16](https://github.com/TeXShopProject/TeXShop/issues/16)).
-- Splitting the source in the single window divides it evenly, the Home URL of the HTML window works, and a crash in the Matrix panel is fixed.
+- Splitting the source in the single window divides it evenly and Window › Split Window is checked there, the Home URL of the HTML window works, and a crash in the Matrix panel is fixed.
 - On macOS 26 and later, the end of the toolbar no longer jumps back and forth at some window width.
 - On macOS 26, the default set at the bottom of the sheet that changes the toolbar no longer grows and shows twice when clicked. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#48](https://github.com/TeXShopProject/TeXShop/issues/48)).
+- The Magnification item that you add to the toolbar of the single window shows its field and arrows, instead of an empty frame. In the window of an image file, the arrows of the Magnification item change the magnification, the page buttons and the Mouse Mode item look like those of the Preview window, and the Appearance item shows the image light or dark. Its toolbar shows Magnification, Mouse Mode, Appearance and Print by default and no longer offers the typesetting items, the macros or the sync marks. A TIFF of several pages shows all its pages, as a PDF does, and prints them all.
 - When a file of TeXShop in ~/Library/TeXShop, such as the macros, the LaTeX panel or the themes, is missing or damaged, TeXShop replaces it with its own copy without an error message; the damaged file is kept in a folder of ~/Library/TeXShop.
 - In fonts without a fixed width, a tab in the source is no longer about twice the Tab Size set in Settings.
+- When invisible characters are shown, the line break mark of a line with nothing else on it is at the same level as on lines with text, instead of lower.
 - Fix the highlight of brackets: it no longer ends too early when you type one after another, it stays when you scroll, resize the window or change themes, and brackets typed with a Japanese input method get the highlight only once confirmed.
 - Undo now works after you insert a mark or remove one, and by default, Windows or other line endings in text you paste are changed to LF.
 - Fix a crash when a setting or file that TeXShop reads is missing or damaged, such as a font that was removed or a damaged macros file, or when you sync from a page without SyncTeX information. The Previous Page and Next Page buttons of an image window turn its pages.
@@ -224,8 +254,8 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - Update the bundled latexmk to 4.90, provided by Herbert Schulz.
 - TeXShop can be built from an extracted source archive again ([#4](https://github.com/TeXShopProject/TeXShop/issues/4)).
 - Remove files and code that TeXShop did not use from the application and its source.</description>
-      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.00-rc.5</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.00-rc.5/TeXShop-6.00-RC5.zip" length="76119836" type="application/octet-stream" sparkle:edSignature="Q5yhu25xtNrOzwKVvgK0M5vmL0UK4qlLgMGV4L8k8JOZhaCv07MCkx8w1+knyX9lShtHAM8frdVr6fCLN33/CQ=="></enclosure>
+      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.00-rc.6</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.00-rc.6/TeXShop-6.00-RC6.zip" length="76962453" type="application/octet-stream" sparkle:edSignature="8TI6+062nGspuCWFgD9gpyxm5oM9TH32oR/0oKEfzwr7JnGroumgEab5bead3Lv2O5Wp1ogSQYvcrHXzchhtAw=="></enclosure>
     </item>
     <item>
       <title>TeXShop 5.59</title>
@@ -241,6 +271,6 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: kLD5u1oAK390GQCWyvHPeUFlH5U064SPLV6SAFz4yG+kEzZbYpCaUe+/KEQN8+r9TqHdAfoDDr90DH/HZg9jCg==
-length: 34665
+edSignature: MyTtsFxof8e/JFWhbsRzkoS/8f5Dh7P/3raR3v1/MtlgU6SbYeEUlYK6zP8WiNBaJVHu/t0RKiNUiZ5rr1TfAg==
+length: 44837
 -->
