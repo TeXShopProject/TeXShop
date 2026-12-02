@@ -46,12 +46,12 @@ static const NSUInteger TSSourceAnchorLength = 48;
 static NSUInteger TSSourceFindPlace(NSString *text, NSRange edited, NSInteger change, NSUInteger index,
     NSString *before, NSString *after)
 {
-    // Before the edit it stays, and after it it moves along.
+    // After the edit it moves along, also where text was only added, and before it it stays.
     NSUInteger oldEnd = (NSUInteger)MAX(0, (NSInteger)NSMaxRange(edited) - change);
-    if (index <= edited.location)
-        return index;
     if (index >= oldEnd)
         return (NSUInteger)MAX(0, (NSInteger)index + change);
+    if (index <= edited.location)
+        return index;
     NSUInteger length = text.length;
     NSUInteger start = edited.location >= before.length ? edited.location - before.length : 0;
     NSUInteger end = MIN(length, NSMaxRange(edited) + after.length);

@@ -45,9 +45,10 @@ MUTATIONS = {
     'edits-not-followed': ('header', '            name: NSTextStorageDidProcessEditingNotification object: storage];', '            name: @"TestNothing" object: storage];'),
     'edited-selection-not-followed': ('header', '    _selection = selection;\n    [self noteTextAround: text];\n}', '    [self noteTextAround: text];\n}'),
     'deleted-place-kept': ('header', '    return edited.location;\n}', '    return MIN(index, text.length);\n}'),
-    'replaced-around-lost': ('header', '    if (index >= oldEnd)\n        return (NSUInteger)MAX(0, (NSInteger)index + change);\n', '    if (YES)\n        return index >= oldEnd ? (NSUInteger)MAX(0, (NSInteger)index + change) : edited.location;\n'),
+    'replaced-around-lost': ('header', '    if (index <= edited.location)\n        return index;\n', '    if (YES)\n        return index <= edited.location ? index : edited.location;\n'),
     'around-not-renewed': ('header', '    _selection = selection;\n    [self noteTextAround: text];\n', '    _selection = selection;\n'),
     'around-nearest-lost': ('header', '                if (distance < best) {', '                if (NO) {'),
+    'insertion-stays': ('header', '    if (index >= oldEnd)\n        return (NSUInteger)MAX(0, (NSInteger)index + change);\n    if (index <= edited.location)\n        return index;\n', '    if (index <= edited.location)\n        return index;\n    if (index >= oldEnd)\n        return (NSUInteger)MAX(0, (NSInteger)index + change);\n'),
     'kept-for-other-text': ('header', '    if (_kept && storage == _storage && top != NSNotFound) {', '    if (_kept && top != NSNotFound) {'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -383,6 +384,30 @@ int main(void) {
             // Replacements made together far before and far after the hidden view, as by Replace All, and the
             // whole text read again, as after Revert or a change made elsewhere: the edit reported runs from the
             // first change to the last, over the hidden view, which is found again by the text around it.
+            {   // Text added where the hidden selection starts goes before it; a line end taken away just before
+                // it and put back, as by Undo, leaves it as it was; text added at the end of the text where
+                // the hidden insertion point is goes before it.
+                NSArray *keptSelection = t.selectedRanges;
+                NSUInteger start = t.selectedRange.location;
+                [doc switchSplitViews:nil];
+                [storage replaceCharactersInRange:NSMakeRange(start, 0) withString:@"new\n"];
+                [storage replaceCharactersInRange:NSMakeRange(start - 1, 1) withString:@""];
+                [storage replaceCharactersInRange:NSMakeRange(start - 1, 0) withString:@"\n"];
+                [doc switchSplitViews:nil];
+                NSMutableArray *expected = [NSMutableArray array];
+                for (NSValue *v in keptSelection)
+                    [expected addObject:[NSValue valueWithRange:NSMakeRange(v.rangeValue.location + 4, v.rangeValue.length)]];
+                Check([t.selectedRanges isEqualToArray:expected],
+                      [NSString stringWithFormat:@"%@, not split: text added where the hidden selection starts goes before it (%@ of %@)", kind, t.selectedRanges, expected]);
+                [storage replaceCharactersInRange:NSMakeRange(start, 4) withString:@""];
+                [t setSelectedRange:NSMakeRange(storage.length, 0)];
+                [doc switchSplitViews:nil];
+                [storage replaceCharactersInRange:NSMakeRange(storage.length, 0) withString:@"more"];
+                [doc switchSplitViews:nil];
+                Check(NSEqualRanges(t.selectedRange, NSMakeRange(storage.length, 0)),
+                      [NSString stringWithFormat:@"%@, not split: text added at the end goes before the hidden insertion point there (%@)", kind, NSStringFromRange(t.selectedRange)]);
+                [storage replaceCharactersInRange:NSMakeRange(storage.length - 4, 4) withString:@""];
+            }
             {   // Of the places with the text around it, the nearest to where it was; text around it changed
                 // while it was hidden is noted again.
                 NSString *text = @"0123456789 the same words here | the same words here | the same words here 0123456789";
