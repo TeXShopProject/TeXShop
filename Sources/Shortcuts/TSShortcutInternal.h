@@ -73,5 +73,7 @@ FOUNDATION_EXPORT NSString * const TSShortcutLearningIdentifier;
 - (nullable NSString *)macroNamingKey:(NSString *)key modifiers:(NSEventModifierFlags)flags;
 // The shortcut of macOS that takes the command's key first, so that the menu does not show it; nil when none.
 - (nullable TSSystemShortcut *)systemShortcutTakingCommand:(TSShortcutCommand *)command;
+// The item whose key the menu does not show to keep it one line with its Option alternate, for this key press.
+- (nullable NSMenuItem *)heldItemForEvent:(NSEvent *)event;
 @end
 NS_ASSUME_NONNULL_END
