@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Shortcuts of macOS that take a TeXShop command's key: read from macOS (fixtures here, never the Mac's own),
+left out of the menu while Settings › Keyboard keeps the key and says which shortcut of macOS has it.
+
+No TeXShop launch, real preference writes or input-source selection changes; nothing is shown on screen."""
+from pathlib import Path
+from shortcut_sources import production_source
+from source_tree import include_args
+import argparse, json, re, subprocess, tempfile
+
+p = argparse.ArgumentParser(); p.add_argument('--mutations', action='store_true'); args = p.parse_args()
+root = Path(__file__).resolve().parents[1]
+read = lambda path: (root / path).read_text(encoding='utf-8', errors='replace')
+pane, store, delegate, keyboard = read('Sources/Shortcuts/TSShortcutPaneController.m'), read('Sources/Shortcuts/TSShortcutStore.m'), read('Sources/App/TSAppDelegate.m'), read('Sources/Shortcuts/TSKeyboardShortcuts.m')
+
+def method(text, head):
+    start = text.index(head); return text[start:text.index('\n}\n', start)]
+
+# Only the application reads the shortcuts of macOS, at launch; tests and other tools see none.
+launch = method(delegate, '- (void)applicationDidFinishLaunching:')
+assert launch.index('[TSSystemShortcuts useSystemShortcuts];') < launch.index('startAfterLaunchWithConfiguration:')
+# Back from System Settings, and when Settings opens, the shortcuts are read again and the menus follow.
+assert 'selector:@selector(refreshForSystemShortcuts) name:NSApplicationDidBecomeActiveNotification' in keyboard
+assert 'if ([TSSystemShortcuts reload] && self.store != nil) [self refreshMenuAndMacros];' in keyboard
+assert '- (void)viewWillAppear { [super viewWillAppear]; [self.shortcuts refreshForSystemShortcuts]; }' in pane
+# Settings › Keyboard: the warning line under the command, in the list and in key search, and the status line with
+# the link to System Settings and the group to choose there.
+assert 'return reason != nil ? [self cellWithLabel:label warning:reason] : label;' in pane
+assert 'return [self inactiveReasonForMatch:match] ?: [self systemReasonForCommand:match.command];' in pane
+status = method(pane, '- (void)updateStatus')
+assert 'if (system != nil) error = [self systemReasonForCommand:command];' in status
+assert 'system != nil || (error == nil && self.editingCommand == nil && [self selectedRowCannotChange])' in status
+assert 'NSLocalizedString(@"To change it in System Settings, choose “%@” in the sidebar.", @""), system.category' in status
+assert 'self.recorder.removeButton.hidden = shown.key.length == 0;' in pane
+for text in ['This shortcut does not reach TeXShop because macOS uses it for “%@”.', 'This shortcut does not reach TeXShop because macOS uses it.']:
+    assert f'NSLocalizedString(@"{text}", @"")' in pane
+
+# The three strings in every language, with the placeholder kept.
+keys = ['This shortcut does not reach TeXShop because macOS uses it for “%@”.', 'This shortcut does not reach TeXShop because macOS uses it.',
+        'To change it in System Settings, choose “%@” in the sidebar.']
+languages = sorted(l.parent.name for l in (root / 'Resources/Interfaces').glob('*.lproj/Localizable.strings') if 'To change it in System Settings, choose “App Shortcuts” in the sidebar.' in l.read_text())
+assert len(languages) == 12, languages
+for language in languages:
+    strings = json.loads(subprocess.run(['plutil', '-convert', 'json', '-o', '-', str(root / 'Resources/Interfaces' / language / 'Localizable.strings')], check=True, capture_output=True).stdout)
+    for key in keys:
+        assert key in strings and strings[key].count('%@') == key.count('%@'), (language, key)
+    assert 'TeXShop' in strings[keys[0]] and 'macOS' in strings[keys[0]], language
+ja = json.loads(subprocess.run(['plutil', '-convert', 'json', '-o', '-', str(root / 'Resources/Interfaces/ja.lproj/Localizable.strings')], check=True, capture_output=True).stdout)
+assert ja[keys[0]] == 'このキーはmacOSの「%@」と重なっているため、TeXShopには届きません。'
+assert ja[keys[2]] == 'システム設定で変えるときは、サイドバーで「%@」を選びます。'
+
+with tempfile.TemporaryDirectory(prefix='texshop-system-shortcuts-') as td:
+    d = Path(td); production = production_source(root)
+
+    def run(text):
+        (d / 'TSKeyboardShortcuts.m').write_text(text)
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Carbon', '-I', td, *include_args(root), '-I', str(root / 'Tests'),
+                        str(root / 'Tests/SystemShortcuts.m'), str(root / 'Sources/Settings/TSPrefPaneLayout.m'), '-o', str(d / 'probe')], check=True)
+        return subprocess.run([str(d / 'probe')], capture_output=True, text=True, timeout=120)
+
+    result = run(production); print(result.stdout.strip(), result.stderr.strip()); assert result.returncode == 0
+    if args.mutations:
+        for name, old, new, failure in [
+            ('control-as-command', '((modifiers & controlKey) ? NSEventModifierFlagControl : 0)', '((modifiers & controlKey) ? NSEventModifierFlagCommand : 0)', 'Control-2 of macOS is the key ⌃2 of a menu item'),
+            ('no-layout-spellings', '    return TSEventBindings(event, plain);', '    return @[TSBinding(ignoring, flags)];', 'Shift-Command-/ is also ⌘? on a US layout'),
+            ('globe-character-counts', '    if (carbonModifiers & TSCarbonGlobe) return @[];', '', 'A character key with the Globe key takes no key of TeXShop'),
+            ('saved-ignored', '            if (found || saved[number.stringValue] || [item[@"enabled"] isEqual:@NO]) return;', '            if (found || [item[@"enabled"] isEqual:@NO]) return;', 'A shortcut given another key no longer has its default'),
+            ('windows-counted', '        if ([english[1] isEqual:@"Windows"]) continue;', '', 'Only turned-on shortcuts that System Settings names count'),
+            ('disabled-counted', "        if (![hotKey isKindOfClass:NSDictionary.class] || ![hotKey[(__bridge NSString *)kHISymbolicHotKeyEnabled] boolValue]) continue;", "        if (![hotKey isKindOfClass:NSDictionary.class]) continue;", 'Only turned-on shortcuts that System Settings names count'),
+            ('menu-keeps-key', '        command.item.keyEquivalent = @"";\n    }\n    self.systemTaken = taken;', '    }\n    self.systemTaken = taken;', 'The menu does not show a key macOS takes'),
+            ('settings-loses-key', '    if (held != nil) return held;', '', 'Settings keeps the key as the command\'s'),
+            ('key-not-reserved', '        if (item.keyEquivalent.length == 0 && ![self.systemTaken objectForKey:item]) { return; }', '        if (item.keyEquivalent.length == 0) { return; }', 'Another command cannot take the key the command keeps'),
+            ('change-unseen', '    BOOL changed = ![TSCurrentSystemShortcuts.entries isEqual:entries];', '    BOOL changed = NO;', 'Turning the shortcut of macOS off is a change'),
+        ]:
+            assert production.count(old) == 1, (name, production.count(old))
+            result = run(production.replace(old, new))
+            assert result.returncode and 'FAIL: ' + failure in result.stderr, (name, result.stdout, result.stderr)
+            print('DETECTED', name, flush=True)
+        assert run(production).returncode == 0; print('NORMAL CONTROL')
+print('system shortcuts: OK')

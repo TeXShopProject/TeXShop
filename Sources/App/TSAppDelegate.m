@@ -63,6 +63,7 @@
 #import "TSSettingsChangeNote.h"
 #import "TSSettingsQuitWindows.h"
 #import "TSSettingsNothingOpen.h"
+#import "TSSystemShortcuts.h"
 #import "TextFinder.h"
 #import "TSApplication.h"
 #import "TSPreferenceLaunch.h"
@@ -268,6 +269,8 @@ static void TSInstallAdvancedFindFieldStyle(void)
         // The commands of the Advanced Find panel join AppKit's Find submenu while it is the find method.
         [TSAdvancedFindMenu startFollowingFindMethod];
     });
+    // A key that a turned-on shortcut of macOS has never reaches TeXShop's menus (TSSystemShortcuts).
+    [TSSystemShortcuts useSystemShortcuts];
     [[TSKeyboardShortcuts sharedController] startAfterLaunchWithConfiguration:^(TSKeyboardShortcuts *shortcuts) {
         shortcuts.showSettings = ^{ [[TSPreferences sharedInstance] showKeyboardSettings:nil]; };
         shortcuts.macroProvider = ^{ return [[TSMacroMenuController sharedInstance] shortcutEntries]; };

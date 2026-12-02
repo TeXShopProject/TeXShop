@@ -1,0 +1,107 @@
+// Runs against production code with in-memory preferences and no visible windows: shortcuts of macOS that take a
+// TeXShop command's key (TSSystemShortcuts), as read and as the menu and Settings › Keyboard follow them.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wnullability-completeness"
+#import "TSKeyboardShortcuts.m"
+#pragma clang diagnostic pop
+#import "TestAppKitIsolation.h"
+static int failures;
+#define CHECK(cond, name) do { if (!(cond)) { fprintf(stderr, "FAIL: %s\n", name); failures++; } } while (0)
+@interface SystemMemoryDefaults : NSObject
+@property NSMutableDictionary *values;
+@end
+@implementation SystemMemoryDefaults
+- (instancetype)init { if ((self = [super init])) _values = [NSMutableDictionary dictionary]; return self; }
+- (id)objectForKey:(NSString *)key { return self.values[key]; }
+- (void)setObject:(id)value forKey:(NSString *)key { self.values[key] = value; }
+- (void)removeObjectForKey:(NSString *)key { [self.values removeObjectForKey:key]; }
+@end
+static CFDataRef Layout(NSString *identifier) {
+    NSArray *list = CFBridgingRelease(TISCreateInputSourceList((__bridge CFDictionaryRef)@{(__bridge NSString *)kTISPropertyInputSourceID: identifier}, true));
+    return list.count ? TISGetInputSourceProperty((__bridge TISInputSourceRef)list.firstObject, kTISPropertyUnicodeKeyLayoutData) : NULL;
+}
+static UInt32 KeyboardType(PhysicalKeyboardLayoutType wanted) {
+    for (UInt32 type = 0; type < 256; type++) if (KBGetLayoutType((SInt16)type) == wanted) return type;
+    return 0;
+}
+static NSMenuItem *Item(NSString *ident, NSString *key, NSEventModifierFlags flags) {
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:ident action:NSSelectorFromString([ident stringByAppendingString:@"Action:"]) keyEquivalent:@""];
+    item.identifier = [NSString stringWithFormat:@"TSShortcut.%@:.0", ident]; item.keyEquivalentModifierMask = flags; item.keyEquivalent = key;
+    return item;
+}
+static TSShortcutCommand *Command(TSShortcutStore *store, NSString *name) {
+    for (TSShortcutCommand *command in store.commands) if ([command.item.title isEqual:name]) return command;
+    return nil;
+}
+int main(void) { @autoreleasepool {
+    TSInstallAppKitIsolation(); [NSApplication sharedApplication];
+    const NSEventModifierFlags ctrl = NSEventModifierFlagControl, cmd = NSEventModifierFlagCommand, shift = NSEventModifierFlagShift;
+    CFDataRef us = Layout(@"com.apple.keylayout.US");
+    UInt32 ansi = KeyboardType(kKeyboardANSI), jis = KeyboardType(kKeyboardJIS);
+    CHECK(us != NULL, "The US layout is at hand");
+
+    // Keys of macOS as menu items give them.
+    CHECK([TSSystemShortcutBindings(19, controlKey, us, ansi) containsObject:TSBinding(@"2", ctrl)], "Control-2 of macOS is the key ⌃2 of a menu item");
+    CHECK(![TSSystemShortcutBindings(19, controlKey, us, ansi) containsObject:TSBinding(@"2", cmd)], "Control is not Command");
+    CHECK([TSSystemShortcutBindings(44, cmdKey | shiftKey, us, ansi) containsObject:TSBinding(@"?", cmd)], "Shift-Command-/ is also ⌘? on a US layout");
+    CHECK([TSSystemShortcutBindings(19, cmdKey | shiftKey, us, ansi) containsObject:TSBinding(@"@", cmd)], "Shift-Command-2 is ⌘@ on a US keyboard");
+    CHECK([TSSystemShortcutBindings(19, cmdKey | shiftKey, us, jis) containsObject:TSBinding(@"\"", cmd)], "Shift-Command-2 is ⌘\" on a JIS keyboard");
+    unichar f1 = NSF1FunctionKey, left = NSLeftArrowFunctionKey;
+    CHECK([TSSystemShortcutBindings(122, controlKey, us, ansi) containsObject:TSBinding([NSString stringWithCharacters:&f1 length:1], ctrl)], "Control-F1 is a function key");
+    CHECK([TSSystemShortcutBindings(123, controlKey | (1 << 17), us, ansi) containsObject:TSBinding([NSString stringWithCharacters:&left length:1], ctrl)], "The Globe key of an arrow changes nothing");
+    CHECK(TSSystemShortcutBindings(8, controlKey | (1 << 17), us, ansi).count == 0, "A character key with the Globe key takes no key of TeXShop");
+    CHECK(TSSystemShortcutBindings(65535, controlKey, us, ansi).count == 0, "A shortcut without a key takes none");
+
+    // System Settings' tables and the saved keys name a shortcut; window management and unnamed ones do not count.
+    NSArray *tables = @[@{@"items": @[@{@"name": @"DO_NOT_LOCALIZE: Expose and Spaces", @"elements": @[
+            @{@"name": @"DO_NOT_LOCALIZE: Move to next space", @"key": @124, @"modifier": @262144, @"sybmolichotkey": @81}]},
+        @{@"name": @"DO_NOT_LOCALIZE: Windows", @"elements": @[@{@"name": @"DO_NOT_LOCALIZE: General", @"elements": @[
+            @{@"name": @"DO_NOT_LOCALIZE: Minimize", @"key": @46, @"modifier": @1048576, @"sybmolichotkey": @233}]}]}]},
+        @{@"items": @[@{@"name": @"DO_NOT_LOCALIZE: Switch to Space 2", @"key": @19, @"modifier": @262144, @"sybmolichotkey": @119},
+                      @{@"name": @"DO_NOT_LOCALIZE: Switch to Space 3", @"key": @20, @"modifier": @262144, @"sybmolichotkey": @120}],
+          @"category": @"Expose and Spaces"}];
+    NSDictionary *saved = @{@"120": @{@"enabled": @YES, @"value": @{@"parameters": @[@65535, @21, @262144]}}};
+    CHECK([TSSystemShortcutNumber(19, controlKey, saved, tables) isEqual:@119], "A default key names its shortcut");
+    CHECK(TSSystemShortcutNumber(20, controlKey, saved, tables) == nil, "A shortcut given another key no longer has its default");
+    CHECK([TSSystemShortcutNumber(21, controlKey, saved, tables) isEqual:@120], "A saved key names its shortcut");
+    NSString *(^localize)(NSString *) = ^NSString *(NSString *english) {
+        return @{@"Switch to Space 2": @"デスクトップ2へ切り替え", @"Expose and Spaces": @"Mission Control", @"Minimize": @"しまう"}[english];
+    };
+    NSDictionary *(^hot)(UInt16, UInt32, BOOL) = ^NSDictionary *(UInt16 code, UInt32 modifiers, BOOL enabled) {
+        return @{(__bridge NSString *)kHISymbolicHotKeyCode: @(code), (__bridge NSString *)kHISymbolicHotKeyModifiers: @(modifiers), (__bridge NSString *)kHISymbolicHotKeyEnabled: @(enabled)};
+    };
+    NSArray *entries = TSSystemShortcutEntriesFrom(@[hot(19, controlKey, YES), hot(46, cmdKey, YES), hot(3, cmdKey | shiftKey, YES), hot(21, controlKey, NO), hot(65535, 0, YES)], saved, tables, localize);
+    CHECK(entries.count == 1, "Only turned-on shortcuts that System Settings names count, and not window management");
+    CHECK([entries.firstObject[@"name"] isEqual:@"デスクトップ2へ切り替え"] && [entries.firstObject[@"category"] isEqual:@"Mission Control"], "A shortcut has the name and group System Settings shows");
+    NSArray *unnamed = TSSystemShortcutEntriesFrom(@[hot(3, cmdKey | shiftKey, YES)], @{}, @[], localize);
+    CHECK(unnamed.count == 1 && unnamed.firstObject[@"name"] == nil, "Without System Settings' tables every turned-on shortcut counts, without a name");
+
+    // The menu: the key macOS takes is not shown; Settings keeps it as the command's key; it comes back.
+    __block NSArray *system = @[@{@"code": @19, @"modifiers": @(controlKey), @"name": @"Switch to Desktop 2", @"category": @"Mission Control"}];
+    [TSSystemShortcuts setEntriesProvider:^NSArray *{ return system; }];
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Main"];
+    NSMenuItem *top = [[NSMenuItem alloc] initWithTitle:@"Window" action:nil keyEquivalent:@""]; top.submenu = [[NSMenu alloc] initWithTitle:@"Window"]; [menu addItem:top];
+    for (NSMenuItem *item in @[Item(@"split", @"2", ctrl), Item(@"other", @"k", cmd), Item(@"third", @"j", cmd)]) [top.submenu addItem:item];
+    SystemMemoryDefaults *defaults = [SystemMemoryDefaults new];
+    TSShortcutStore *store = [[TSShortcutStore alloc] initWithMenu:menu defaults:(NSUserDefaults *)defaults];
+    TSShortcutCommand *split = Command(store, @"split"), *other = Command(store, @"other");
+    CHECK(split.item.keyEquivalent.length == 0, "The menu does not show a key macOS takes");
+    CHECK([[store displayKeyForCommand:split] isEqual:[TSShortcutStore displayKey:@"2" modifiers:ctrl]], "Settings keeps the key as the command's");
+    CHECK([[store systemShortcutTakingCommand:split].name isEqual:@"Switch to Desktop 2"], "Settings knows which shortcut of macOS takes it");
+    CHECK([other.item.keyEquivalent isEqual:@"k"] && [store systemShortcutTakingCommand:other] == nil, "Other keys stay in the menu");
+    CHECK([[store conflictForKey:@"2" modifiers:ctrl except:other.item restoring:nil] length] > 0, "Another command cannot take the key the command keeps");
+    NSString *recorded = [store setKey:@"j" modifiers:ctrl forCommand:other];
+    CHECK(recorded == nil, "A key macOS does not take is recorded");
+    system = @[@{@"code": @19, @"modifiers": @(controlKey), @"name": @"Switch to Desktop 2", @"category": @"Mission Control"},
+               @{@"code": @38, @"modifiers": @(controlKey)}];
+    [TSSystemShortcuts reload]; [store refreshMenu];
+    CHECK(other.item.keyEquivalent.length == 0 && [store systemShortcutTakingCommand:other] != nil && [store systemShortcutTakingCommand:other].name == nil, "A recorded key macOS takes leaves the menu too, without a name");
+    CHECK([store.overrides[other.commandID] isEqual:TSBinding(@"j", ctrl)], "The recorded key stays saved");
+    system = @[];
+    CHECK([TSSystemShortcuts reload], "Turning the shortcut of macOS off is a change");
+    [store refreshMenu];
+    CHECK([split.item.keyEquivalent isEqual:@"2"] && split.item.keyEquivalentModifierMask == ctrl, "Turned off in macOS, the key is in the menu again");
+    CHECK([other.item.keyEquivalent isEqual:@"j"] && [store systemShortcutTakingCommand:split] == nil, "Every key comes back");
+    CHECK(![TSSystemShortcuts reload], "Reading the same shortcuts again is no change");
+    printf("system shortcuts: %d failures\n", failures);
+} return failures ? 1 : 0; }
