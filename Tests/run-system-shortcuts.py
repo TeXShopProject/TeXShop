@@ -70,7 +70,10 @@ with tempfile.TemporaryDirectory(prefix='texshop-system-shortcuts-') as td:
             ('menu-keeps-key', '        command.item.keyEquivalent = @"";\n    }\n    self.systemTaken = taken;', '    }\n    self.systemTaken = taken;', 'The menu does not show a key macOS takes'),
             ('settings-loses-key', '    if (held != nil) return held;', '', 'Settings keeps the key as the command\'s'),
             ('key-not-reserved', '        if (item.keyEquivalent.length == 0 && ![self.systemTaken objectForKey:item]) { return; }', '        if (item.keyEquivalent.length == 0) { return; }', 'Another command cannot take the key the command keeps'),
-            ('change-unseen', '    BOOL changed = ![TSCurrentSystemShortcuts.entries isEqual:entries];', '    BOOL changed = NO;', 'Turning the shortcut of macOS off is a change'),
+            ('change-unseen', '    return ![previous.entries isEqual:entries] || ![previous.layout isEqual:current.layout];', '    return ![previous.layout isEqual:current.layout];', 'Turning the shortcut of macOS off is a change'),
+            ('layout-unseen', '    return ![previous.entries isEqual:entries] || ![previous.layout isEqual:current.layout];', '    return ![previous.entries isEqual:entries];', 'Another keyboard layout is a change'),
+            ('layout-cached', '    else if (![TSCurrentSystemShortcuts.layout isEqual:layout]) TSCurrentSystemShortcuts = [self shortcutsFromEntries:TSCurrentSystemShortcuts.entries];', '', 'Back on the US layout without reading macOS again'),
+            ('macro-misses-taken', '        if (item.submenu || item.action == TSMacroAction() || (!item.keyEquivalent.length && !taken)) return;', '        if (item.submenu || item.action == TSMacroAction() || !item.keyEquivalent.length) return;', 'A macro meets the key macOS takes as the command\'s'),
         ]:
             assert production.count(old) == 1, (name, production.count(old))
             result = run(production.replace(old, new))

@@ -174,14 +174,43 @@ NSArray<NSDictionary *> *TSSystemShortcutEntries(void) {
 @interface TSSystemShortcuts ()
 @property (nonatomic, copy) NSArray<NSDictionary *> *entries;
 @property (nonatomic, copy) NSArray<TSSystemShortcut *> *shortcuts;
+// The keyboard layout the keys were read on: another layout reads them again (+current).
+@property (nonatomic, copy) NSString *layout;
 @end
 static NSArray<NSDictionary *> * (^TSSystemEntriesProvider)(void);
+static void (^TSSystemLayoutProvider)(NSString **, CFDataRef *, UInt32 *);
 static BOOL TSReadsSystemShortcuts;
 static TSSystemShortcuts *TSCurrentSystemShortcuts;
 @implementation TSSystemShortcuts
 + (instancetype)current {
+    NSString *layout = nil; CFDataRef data = NULL; UInt32 type = 0;
+    [self currentLayout:&layout data:&data type:&type];
+    // The same shortcuts of macOS are other keys of TeXShop on another keyboard layout.
     if (!TSCurrentSystemShortcuts) [self reload];
+    else if (![TSCurrentSystemShortcuts.layout isEqual:layout]) TSCurrentSystemShortcuts = [self shortcutsFromEntries:TSCurrentSystemShortcuts.entries];
     return TSCurrentSystemShortcuts;
+}
++ (void)setLayoutProvider:(void (^)(NSString **, CFDataRef *, UInt32 *))provider { TSSystemLayoutProvider = [provider copy]; }
++ (void)currentLayout:(NSString **)layout data:(CFDataRef *)data type:(UInt32 *)type {
+    if (TSSystemLayoutProvider) { TSSystemLayoutProvider(layout, data, type); return; }
+    *layout = TSKeyboardLayoutID();
+    TISInputSourceRef source = TISCopyCurrentKeyboardLayoutInputSource();
+    // The layout data lives as long as the input sources do; the source itself is let go here.
+    *data = source ? TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) : NULL;
+    *type = LMGetKbdType();
+    if (source) CFRelease(source);
+}
++ (TSSystemShortcuts *)shortcutsFromEntries:(NSArray<NSDictionary *> *)entries {
+    NSString *layout = nil; CFDataRef data = NULL; UInt32 type = 0;
+    [self currentLayout:&layout data:&data type:&type];
+    NSMutableArray *shortcuts = [NSMutableArray array];
+    for (NSDictionary *entry in entries) {
+        NSArray *bindings = TSSystemShortcutBindings([entry[@"code"] unsignedShortValue], [entry[@"modifiers"] unsignedIntValue], data, type);
+        if (bindings.count) [shortcuts addObject:[[TSSystemShortcut alloc] initWithName:entry[@"name"] category:entry[@"category"] bindings:bindings]];
+    }
+    TSSystemShortcuts *made = [TSSystemShortcuts new];
+    made.entries = entries; made.shortcuts = shortcuts; made.layout = layout ?: @"";
+    return made;
 }
 + (void)useSystemShortcuts { TSReadsSystemShortcuts = YES; [self reload]; }
 + (void)setEntriesProvider:(NSArray<NSDictionary *> * (^)(void))provider {
@@ -190,19 +219,10 @@ static TSSystemShortcuts *TSCurrentSystemShortcuts;
 }
 + (BOOL)reload {
     NSArray *entries = TSSystemEntriesProvider ? TSSystemEntriesProvider() : TSReadsSystemShortcuts ? TSSystemShortcutEntries() : @[];
-    TISInputSourceRef source = TISCopyCurrentKeyboardLayoutInputSource();
-    CFDataRef layout = source ? TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) : NULL;
-    NSMutableArray *shortcuts = [NSMutableArray array];
-    for (NSDictionary *entry in entries) {
-        NSArray *bindings = TSSystemShortcutBindings([entry[@"code"] unsignedShortValue], [entry[@"modifiers"] unsignedIntValue], layout, LMGetKbdType());
-        if (bindings.count) [shortcuts addObject:[[TSSystemShortcut alloc] initWithName:entry[@"name"] category:entry[@"category"] bindings:bindings]];
-    }
-    if (source) CFRelease(source);
-    BOOL changed = ![TSCurrentSystemShortcuts.entries isEqual:entries];
-    TSSystemShortcuts *current = [TSSystemShortcuts new];
-    current.entries = entries; current.shortcuts = shortcuts;
+    TSSystemShortcuts *previous = TSCurrentSystemShortcuts, *current = [self shortcutsFromEntries:entries];
     TSCurrentSystemShortcuts = current;
-    return changed;
+    // A change of the shortcuts of macOS, or of the keys they are on this keyboard layout.
+    return ![previous.entries isEqual:entries] || ![previous.layout isEqual:current.layout];
 }
 - (TSSystemShortcut *)shortcutForKey:(NSString *)key modifiers:(NSEventModifierFlags)flags {
     if (!key.length) return nil;

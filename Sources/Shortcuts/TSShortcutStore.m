@@ -590,8 +590,11 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
     NSMutableArray *result = [NSMutableArray array];
     TSVisitMenu(menu, @"", ^(NSMenuItem *item, NSString *path) {
         if (item.hidden && !item.allowsKeyEquivalentWhenHidden) return;
-        if (item.submenu || item.action == TSMacroAction() || !item.keyEquivalent.length) return;
+        // A key macOS takes first stays the command's: macros meet it as they do when the menu shows it.
+        BOOL taken = store.menu == menu && [store.systemTaken objectForKey:item] != nil;
+        if (item.submenu || item.action == TSMacroAction() || (!item.keyEquivalent.length && !taken)) return;
         NSMutableOrderedSet<TSShortcutBinding *> *bindings = [NSMutableOrderedSet orderedSetWithObject:TSShownBinding(item)];
+        if (taken) [bindings addObject:[store.systemTaken objectForKey:item].firstObject];
         NSSet *previous = [known objectForKey:item];
         if (previous) [bindings addObjectsFromArray:previous.allObjects];
         else [bindings addObject:TSGivenBinding(item)];

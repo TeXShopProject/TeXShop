@@ -23,7 +23,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Entries as +systemEntries makes them: @{@"code": virtual key code, @"modifiers": Carbon modifiers,
 /// @"name"/@"category": optional}. nil goes back to the default.
 + (void)setEntriesProvider:(NSArray<NSDictionary *> * (^ _Nullable)(void))provider;
-/// Reads the shortcuts again; YES when they differ from those read before.
+/// The keyboard layout whose keys the shortcuts are on: its identifier, key layout data and keyboard type. nil goes
+/// back to the current input source (for tests).
++ (void)setLayoutProvider:(void (^ _Nullable)(NSString * _Nullable * _Nonnull, CFDataRef _Nullable * _Nonnull, UInt32 * _Nonnull))provider;
+/// Reads the shortcuts again; YES when they, or the keyboard layout they were read on, differ from those before.
 + (BOOL)reload;
 /// The shortcut of macOS that a menu item with this key would never get; nil when none.
 - (nullable TSSystemShortcut *)shortcutForKey:(NSString *)key modifiers:(NSEventModifierFlags)flags;

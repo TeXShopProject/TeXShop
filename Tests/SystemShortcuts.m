@@ -103,5 +103,32 @@ int main(void) { @autoreleasepool {
     CHECK([split.item.keyEquivalent isEqual:@"2"] && split.item.keyEquivalentModifierMask == ctrl, "Turned off in macOS, the key is in the menu again");
     CHECK([other.item.keyEquivalent isEqual:@"j"] && [store systemShortcutTakingCommand:split] == nil, "Every key comes back");
     CHECK(![TSSystemShortcuts reload], "Reading the same shortcuts again is no change");
+
+    // Macros meet a key macOS takes as the command's, as they do while the menu shows it.
+    [[TSKeyboardShortcuts sharedController] setValue:store forKey:@"store"];
+    NSArray *macro = @[@{@"path": @"Macros › Two", @"key": @"2", @"modifiers": @(ctrl)}];
+    NSUInteger freeConflicts = [store conflictsForMacroShortcuts:macro].count;
+    system = @[@{@"code": @19, @"modifiers": @(controlKey), @"name": @"Switch to Desktop 2", @"category": @"Mission Control"}];
+    [TSSystemShortcuts reload]; [store refreshMenu];
+    CHECK(split.item.keyEquivalent.length == 0 && freeConflicts > 0 && [store conflictsForMacroShortcuts:macro].count == freeConflicts, "A macro meets the key macOS takes as the command's");
+
+    // Another keyboard layout: the same shortcut of macOS is another key of TeXShop.
+    CFDataRef french = Layout(@"com.apple.keylayout.French");
+    CHECK(french != NULL, "The French layout is at hand");
+    __block NSString *layoutName = @"US"; __block CFDataRef layoutData = us;
+    [TSSystemShortcuts setLayoutProvider:^(NSString **name, CFDataRef *data, UInt32 *type) { *name = layoutName; *data = layoutData; *type = ansi; }];
+    TSShortcutCommand *third = Command(store, @"third");
+    CHECK([store setKey:@"a" modifiers:ctrl forCommand:other] == nil && [store setKey:@"q" modifiers:ctrl forCommand:third] == nil, "Control-A and Control-Q are recorded");
+    system = @[@{@"code": @0, @"modifiers": @(controlKey), @"name": @"Switch to Desktop 2"}];
+    [TSSystemShortcuts reload]; [store refreshMenu];
+    CHECK(other.item.keyEquivalent.length == 0 && [third.item.keyEquivalent isEqual:@"q"], "On a US layout the first key of the row is A");
+    layoutName = @"French"; layoutData = french;
+    CHECK([TSSystemShortcuts reload], "Another keyboard layout is a change");
+    [store refreshMenu];
+    CHECK([other.item.keyEquivalent isEqual:@"a"] && third.item.keyEquivalent.length == 0, "On a French layout the same key is Q");
+    layoutName = @"US"; layoutData = us;
+    [store refreshMenu];
+    CHECK(other.item.keyEquivalent.length == 0 && [third.item.keyEquivalent isEqual:@"q"], "Back on the US layout without reading macOS again, the menu follows the layout");
+    [TSSystemShortcuts setLayoutProvider:nil];
     printf("system shortcuts: %d failures\n", failures);
 } return failures ? 1 : 0; }
