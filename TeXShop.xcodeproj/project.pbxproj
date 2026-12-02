@@ -347,6 +347,7 @@
 		7A4C2E91B03D5F6A18C0E201 /* TSShortcutKeyRecorder.m in Sources */ = {isa = PBXBuildFile; fileRef = 7A4C2E91B03D5F6A18C0E202 /* TSShortcutKeyRecorder.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		6557BE8AC597BF69E384ECD7 = {isa = PBXBuildFile; fileRef = 3F36D4D0A156D4E499455DB0; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		74D2A5947C2DD85F835BB9DE = {isa = PBXBuildFile; fileRef = 9F49BE4A6403EFC7BED1FE8F; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
+		7A9051C11D9E4EA1A5210093 = {isa = PBXBuildFile; fileRef = 7A9051C11D9E4EA1A5210091; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		8CD3CD5CE098B44C82C78055 = {isa = PBXBuildFile; fileRef = 7A5D3AFB511E81E0D1A4BA2D; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		6B0B0109B658522DFA2140E9 = {isa = PBXBuildFile; fileRef = FD8A3D5420C9AFA5596D2537; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		5DA0EA3040F181A5BCB9F158 = {isa = PBXBuildFile; fileRef = 990A808007D20F765F7FE0C6; };
@@ -1160,6 +1161,8 @@
 		197586F0A4601BC5C8BCBB2E = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSShortcutPaneController.m; sourceTree = "<group>"; };
 		3F36D4D0A156D4E499455DB0 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSShortcutSearch.m; sourceTree = "<group>"; };
 		9F49BE4A6403EFC7BED1FE8F = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSShortcutStore.m; sourceTree = "<group>"; };
+		7A9051C11D9E4EA1A5210091 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSystemShortcuts.m; sourceTree = "<group>"; };
+		7A9051C11D9E4EA1A5210092 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSystemShortcuts.h; sourceTree = "<group>"; };
 		7A5D3AFB511E81E0D1A4BA2D = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSShortcutUtilities.m; sourceTree = "<group>"; };
 		2EB5A58F0470E139A9CBD9FE = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSShortcutInternal.h; sourceTree = "<group>"; };
 		64C0EB54C63BE7688986FD9F = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "TSPreferences+Panes.h"; sourceTree = "<group>"; };
@@ -1610,6 +1613,8 @@
 				7A4C2E91B03D5F6A18C0E202 /* TSShortcutKeyRecorder.m */,
 				3F36D4D0A156D4E499455DB0 /* TSShortcutSearch.m */,
 				9F49BE4A6403EFC7BED1FE8F /* TSShortcutStore.m */,
+				7A9051C11D9E4EA1A5210092 /* TSSystemShortcuts.h */,
+				7A9051C11D9E4EA1A5210091 /* TSSystemShortcuts.m */,
 				7A5D3AFB511E81E0D1A4BA2D /* TSShortcutUtilities.m */,
 			);
 			path = Shortcuts;
@@ -2375,6 +2380,7 @@
 				7A4C2E91B03D5F6A18C0E201 /* TSShortcutKeyRecorder.m in Sources */,
 				6557BE8AC597BF69E384ECD7,
 				74D2A5947C2DD85F835BB9DE,
+				7A9051C11D9E4EA1A5210093,
 				8CD3CD5CE098B44C82C78055,
 				6B0B0109B658522DFA2140E9,
 

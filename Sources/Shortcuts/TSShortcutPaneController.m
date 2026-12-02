@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSShortcutInternal.h"
+#import "TSSystemShortcuts.h"
 #import "TSPreferenceKey.h"
 #import "TSPrefPaneLayout.h"
 #import "TSSettingsSearchText.h"
@@ -187,6 +188,8 @@ typedef NS_ENUM(NSInteger, TSShortcutSearchMode) {
 - (NSWindow *)window { return self.viewIfLoaded.window; }
 - (void)shortcutsChanged:(NSNotification *)notification { self.store = self.shortcuts.store; if (self.isViewLoaded) { [self reloadCommands]; } }
 - (void)refreshMenuAndMacros { [self.shortcuts refreshMenuAndMacros]; }
+// Settings shows the shortcuts of macOS as they are when it opens.
+- (void)viewWillAppear { [super viewWillAppear]; [self.shortcuts refreshForSystemShortcuts]; }
 - (NSButton *)button:(NSString *)title action:(SEL)action {
     return [NSButton buttonWithTitle:NSLocalizedString(title, @"") target:self action:action];
 }
@@ -729,12 +732,29 @@ static NSString * const TSCompletionMarkKeysRowID = @"row.catalog.keyboard.1.3";
     }
     return NSLocalizedString(@"Inactive for this key", @"");
 }
+// Why a command's key never reaches TeXShop: a turned-on shortcut of macOS has it. nil when none does.
+- (nullable NSString *)systemReasonForCommand:(nullable TSShortcutCommand *)command {
+    if (command == nil) return nil;
+    TSSystemShortcut *shortcut = [self.store systemShortcutTakingCommand:(TSShortcutCommand *_Nonnull)command];
+    if (shortcut == nil) return nil;
+    return shortcut.name.length ? [NSString stringWithFormat:NSLocalizedString(@"This shortcut does not reach TeXShop because macOS uses it for “%@”.", @""), shortcut.name]
+        : NSLocalizedString(@"This shortcut does not reach TeXShop because macOS uses it.", @"");
+}
+// The warning under a row: why a key-search match does not run, or which shortcut of macOS takes a command's key.
+- (nullable NSString *)warningAtRow:(NSInteger)row {
+    if (self.searchingByKey && self.searchEvent != nil) {
+        TSShortcutMatch *match = [self matchAtRow:row];
+        return [self inactiveReasonForMatch:match] ?: [self systemReasonForCommand:match.command];
+    }
+    return [self systemReasonForCommand:[self functionRowAtIndex:row].command];
+}
 // Ordinary rows draw their text 2pt inside the cell; the warning row lines up with them.
 static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSShortcutWarningBottom = 4;
 // The same warning line the settings window shows elsewhere: yellow triangle, small label-colored text.
 - (NSStackView *)warningWithText:(NSString *)text { return TSShortcutWarningLine(text); }
 - (CGFloat)tableView:(NSTableView *)tableView heightOfRow:(NSInteger)row {
-    NSString *reason = self.searchingByKey && self.searchEvent != nil ? [self inactiveReasonForMatch:[self matchAtRow:row]] : nil;
+    if (self.searchingByKey && self.searchEvent != nil && row == [self macroHeaderRow]) { return tableView.rowHeight; }
+    NSString *reason = [self warningAtRow:row];
     if (reason == nil) { return tableView.rowHeight; }
     NSStackView *warning = [self warningWithText:reason];
     NSTextField *note = (NSTextField *)warning.arrangedSubviews[1];
@@ -747,7 +767,7 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
     return ceil(path.intrinsicContentSize.height + TSShortcutWarningGap + height + TSShortcutWarningBottom + tableView.intercellSpacing.height);
 }
 - (void)tableViewColumnDidResize:(NSNotification *)notification {
-    if (!self.searchingByKey || self.searchEvent == nil || self.table.numberOfRows == 0) { return; }
+    if (self.table.numberOfRows == 0) { return; }
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
         context.duration = 0;
         [self.table noteHeightOfRowsWithIndexesChanged:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, (NSUInteger)self.table.numberOfRows)]];
@@ -762,7 +782,7 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
         TSShortcutBinding *shown = [self shownBindingForMatch:match];
         NSString *key = shown.key;
         NSEventModifierFlags flags = shown.modifiers;
-        NSString *reason = [self inactiveReasonForMatch:match];
+        NSString *reason = [self warningAtRow:row];
         BOOL isCommand = [column.identifier isEqualToString:@"command"];
         if (!isCommand && match.command != nil && match.command == self.editingCommand) { return self.recordingCell; }
         TSShortcutCommand *matchCommand = match.command;
@@ -776,19 +796,7 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
         if (matchCommand != nil) [self markCustomShortcut:label command:matchCommand];
         if (unchangeable) label.textColor = NSColor.disabledControlTextColor;
         if (!isCommand || reason == nil) { return label; }
-        NSView *cell = [NSView new]; cell.identifier = @"shortcut.inactive-command";
-        NSStackView *warning = [self warningWithText:reason];
-        label.translatesAutoresizingMaskIntoConstraints = NO;
-        [label setContentCompressionResistancePriority:249 forOrientation:NSLayoutConstraintOrientationHorizontal];
-        [cell addSubview:label]; [cell addSubview:warning];
-        [NSLayoutConstraint activateConstraints:@[
-            [label.topAnchor constraintEqualToAnchor:cell.topAnchor],
-            [label.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:TSShortcutWarningIndent],
-            [label.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor],
-            [warning.topAnchor constraintEqualToAnchor:label.bottomAnchor constant:TSShortcutWarningGap],
-            [warning.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:TSShortcutWarningIndent],
-            [warning.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor]]];
-        return cell;
+        return [self cellWithLabel:label warning:reason];
     }
     TSShortcutFunctionRow *functionRow = [self functionRowAtIndex:row];
     if (functionRow == nil) { return nil; }
@@ -812,7 +820,24 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
     [self markCustomShortcut:label command:command];
     label.lineBreakMode = NSLineBreakByTruncatingMiddle;
     label.toolTip = command.path;
-    return label;
+    NSString *reason = isCommand ? [self systemReasonForCommand:command] : nil;
+    return reason != nil ? [self cellWithLabel:label warning:reason] : label;
+}
+// A command's name with the warning line under it.
+- (NSView *)cellWithLabel:(NSTextField *)label warning:(NSString *)reason {
+    NSView *cell = [NSView new]; cell.identifier = @"shortcut.inactive-command";
+    NSStackView *warning = [self warningWithText:reason];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    [label setContentCompressionResistancePriority:249 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [cell addSubview:label]; [cell addSubview:warning];
+    [NSLayoutConstraint activateConstraints:@[
+        [label.topAnchor constraintEqualToAnchor:cell.topAnchor],
+        [label.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:TSShortcutWarningIndent],
+        [label.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor],
+        [warning.topAnchor constraintEqualToAnchor:label.bottomAnchor constant:TSShortcutWarningGap],
+        [warning.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:TSShortcutWarningIndent],
+        [warning.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor]]];
+    return cell;
 }
 // A custom shortcut is bold with the name of its command, in the full list too.
 - (void)markCustomShortcut:(NSTextField *)label command:(TSShortcutCommand *)command {
@@ -1080,7 +1105,7 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
     NSString *current = shown.key.length ? [TSShortcutStore displayKey:shown.key modifiers:shown.modifiers] : @"";
     NSString *captured = self.capturedKey;
     self.recorder.shortcut = captured != nil ? [TSShortcutStore displayKey:captured modifiers:self.capturedModifiers] : current;
-    self.recorder.removeButton.hidden = command.item.keyEquivalent.length == 0;
+    self.recorder.removeButton.hidden = shown.key.length == 0;
     self.recordingWarning.hidden = self.recordingError == nil;
 }
 // Keyboard Shortcuts opens from this anchor. App Shortcuts is a section inside that window and has no anchor:
@@ -1151,6 +1176,9 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
     if (self.statusText == nil) { return; }
     NSString *error = self.editingCommand != nil ? self.recordingError : nil;
     TSShortcutCommand *command = self.editingCommand ?: [self selectedCommand];
+    // The key of the selected command, or the key just recorded, that a shortcut of macOS takes first.
+    TSSystemShortcut *system = error == nil && command != nil ? [self.store systemShortcutTakingCommand:command] : nil;
+    if (system != nil) error = [self systemReasonForCommand:command];
     NSString *text = error;
     if (text == nil && self.editingCommand == nil && [self selectedRowCannotChange])
         text = NSLocalizedString(@"Cannot Be Changed", @"");
@@ -1162,11 +1190,16 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
     // A blank line keeps the list and the buttons where they are.
     self.statusText.stringValue = text.length ? text : @" ";
     self.status.arrangedSubviews[0].hidden = error == nil;
-    BOOL showSystemSettings = self.systemSettingsLink != nil && error == nil && self.editingCommand == nil && [self selectedRowCannotChange];
-    BOOL guideChanges = self.systemSettingsGuide.hidden == showSystemSettings;
+    BOOL showSystemSettings = self.systemSettingsLink != nil && (system != nil || (error == nil && self.editingCommand == nil && [self selectedRowCannotChange]));
+    // The guide names where System Settings has the shortcut: the group of the shortcut of macOS, or App Shortcuts.
+    NSString *guide = system == nil ? NSLocalizedString(@"To change it in System Settings, choose “App Shortcuts” in the sidebar.", @"")
+        : system.category.length ? [NSString stringWithFormat:NSLocalizedString(@"To change it in System Settings, choose “%@” in the sidebar.", @""), system.category] : nil;
+    if (guide != nil && ![self.systemSettingsGuide.stringValue isEqual:guide]) self.systemSettingsGuide.stringValue = guide;
+    BOOL showGuide = showSystemSettings && guide != nil;
+    BOOL guideChanges = self.systemSettingsGuide.hidden == showGuide;
     self.systemSettingsArrow.hidden = !showSystemSettings;
     self.systemSettingsLink.hidden = !showSystemSettings;
-    self.systemSettingsGuide.hidden = !showSystemSettings;
+    self.systemSettingsGuide.hidden = !showGuide;
     // The guide makes the list shorter or taller. A selected row in sight stays in sight when the list
     // takes its new height, as the arrow keys leave it at the edge of the list, as in Finder's list view.
     self.keepSelectionThroughResize = guideChanges;
