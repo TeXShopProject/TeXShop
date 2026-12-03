@@ -918,7 +918,7 @@ A sheet then lists, under \mnu{Values to Set}, the values the profile sets and m
    \label{fig:EngineProfileSheet}
 \end{figure}
 
-The menu shows the profile all of whose values are set now, or \mnu{Custom} as soon as any of these values is changed, in Settings or elsewhere. To return to the values of a profile, choose it again, even when the menu shows it.
+The menu shows the profile all of whose values are set now, or \mnu{Custom} as soon as any of these values other than key bindings is changed, in Settings or elsewhere. Turning key bindings on or off does not change which profile the menu shows. To return to the values of a profile, choose it again, even when the menu shows it.
 
 When TeXShop starts for the first time, it asks for the paths to \TeX\ and Ghostscript (see \cref{sec:typesetting-paths}) and then for an engine profile. It suggests LuaLaTeX (Japanese) when Japanese is the first preferred language of macOS, and pdfLaTeX otherwise.
 
@@ -975,7 +975,7 @@ pLaTeX + dvipdfmx & pbibtex & mendex & pmpost\\
 \end{tabular}
 \end{center}
 
-The \mnu{kpsewhich} command, which \mnu{File}\To\mnu{Open Style File} uses to find a file, becomes \verb|kpsewhich -progname=| followed by \verb|latex|, \verb|xelatex|, \verb|lualatex|, \verb|platex| or \verb|uplatex|, according to the profile; for example, the XeLaTeX profile sets \verb|kpsewhich -progname=xelatex|. The pLaTeX + dvipdfmx profile turns on \mnu{Convert to otf Package \textbackslash UTF / \textbackslash CID} in the \mnu{Japanese pLaTeX} group, and every other profile turns it off. The Japanese profiles also set UTF-8 as the encoding of new documents, set the spelling dictionary to automatic language detection, and turn on UTF-8-MAC conversion. Every other setting stays as it is.
+The \mnu{kpsewhich} command, which \mnu{File}\To\mnu{Open Style File} uses to find a file, becomes \verb|kpsewhich -progname=| followed by \verb|latex|, \verb|xelatex|, \verb|lualatex|, \verb|platex| or \verb|uplatex|, according to the profile; for example, the XeLaTeX profile sets \verb|kpsewhich -progname=xelatex|. The pLaTeX + dvipdfmx profile turns on \mnu{Convert to otf Package \textbackslash UTF / \textbackslash CID} in the \mnu{Japanese pLaTeX} group, and every other profile turns it off. The Japanese profiles also set UTF-8 as the encoding of new documents, set the spelling dictionary to automatic language detection, turn on UTF-8-MAC conversion, and turn on key bindings. Every other setting stays as it is.
 
 \section{Choosing the Program}\label{sec:choosing-program}
 

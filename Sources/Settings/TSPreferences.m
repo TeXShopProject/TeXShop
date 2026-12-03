@@ -968,7 +968,7 @@ NSArray<NSString *> *TSAlternateEngineInfoLines(NSMenu *mainMenu)
 //==============================================================================
 
 // The profile menu of Settings > Typesetting shows the profile all of whose settings are set
-// now, or Custom when none is.
+// now, key bindings aside, or Custom when none is.
 // Every setting some profile writes, as stored now.
 static NSDictionary<TSPreferenceKey, id> *TSEngineProfileSettingsNow(NSUserDefaults *defaults)
 {
@@ -1025,7 +1025,7 @@ static NSDictionary<TSPreferenceKey, id> *TSEngineProfileSettingsNow(NSUserDefau
 // Choosing a profile in the menu asks at once whether to apply it, with latexmk or without, and
 // lists what it sets; a value turned off in the list keeps the setting in use. The paths are set
 // apart, with Detect Paths. Cancel changes nothing, and the menu shows the settings again, as it
-// does after Apply: Custom when a value was turned off.
+// does after Apply: Custom when a value other than key bindings was turned off.
 - (IBAction)applyEngineProfile:(id)sender
 {
     // Read the choice first: committing a command being edited refreshes the menu.

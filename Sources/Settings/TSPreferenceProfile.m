@@ -143,8 +143,8 @@ static TSEngineProfile TSEngineProfileMatchingSettingsBut(NSUserDefaults *defaul
             for (NSNumber *form in @[@NO, @YES]) {
                 NSDictionary *values = TSEngineProfileValues(number.integerValue, form.boolValue);
                 BOOL same = YES;
-                // Every value the profile writes decides, the settings that go with the commands too:
-                // a change to any of them makes the settings Custom.
+                // Every value the profile writes decides, the settings that go with the commands too,
+                // except key bindings: a change to any other of them makes the settings Custom.
                 for (NSString *key in values)
                     if (TSEngineProfileKeyDecidesMatch(key) && ![ignored isEqualToString:key] && !TSEngineProfileSame([defaults objectForKey:key], values[key])) { same = NO; break; }
                 if (!same) continue;
