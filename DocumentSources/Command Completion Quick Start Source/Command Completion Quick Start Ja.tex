@@ -1,0 +1,330 @@
+% !TEX TS-program = LuaLaTeX
+% !TEX encoding = UTF-8 Unicode
+% 日本語訳。原文は同じフォルダの Command Completion Quick Start.tex（Herbert Schulz）。
+\documentclass[11pt,letterpaper]{ltjsarticle}
+\usepackage[haranoaji]{luatexja-preset}
+% 欧文は原文の Fourier・Bera に近い Erewhon と DejaVu を使う
+\usepackage{fourier-otf}
+\setsansfont{DejaVu Sans}[Scale=0.85]
+\setmonofont{DejaVu Sans Mono}[Scale=0.85]
+% マークとメモの記号 •‹› は欧文フォントで組む
+\ltjdefcharrange{9}{"2022, "2039, "203A}
+\ltjsetparameter{jacharrange={-9}}
+
+\usepackage[letterpaper,body={6.0in,9.5in},vmarginratio=1:1]{geometry}
+
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[colorlinks, urlcolor=darkgray, linkcolor=darkgray]{hyperref}
+
+\usepackage{booktabs}
+
+% キーの表記
+\newcommand{\optkey}{Option}
+\newcommand{\ctlkey}{Control}
+\newcommand{\cmdkey}{Command}
+\newcommand{\esckey}{Esc}
+\newcommand{\tabkey}{Tab}
+\newcommand{\shiftkey}{Shift}
+\newcommand{\keyplus}{＋}
+
+\newcommand{\mnu}[1]{「#1」}
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcommand{\To}{→}
+
+% verbatim の中で | をコマンド文字にして、色付きの項目を入れられるようにする
+\usepackage{verbatim}
+\makeatletter
+\addto@hook\every@verbatim{\catcode`|=0}
+\makeatother
+
+% verbatim に入れる色付きの項目（選択されたマークとメモ）
+\setlength{\fboxsep}{0pt}
+\newcommand{\selmark}{\colorbox{cyan}{\rule[-0.5ex]{0ex}{2.1ex}\texttt{•}}}
+\newcommand{\selcombwra}{\colorbox{cyan}{\rule[-0.5ex]{0ex}{2.1ex}\texttt{•‹placement: r,R,l,L,i,I,o,O›}}}
+\newcommand{\selcomrulewidth}{\colorbox{cyan}{\rule[-0.5ex]{0ex}{2.1ex}\texttt{•‹width›}}}
+\newcommand{\selcomrulelift}{\colorbox{cyan}{\rule[-0.5ex]{0ex}{2.1ex}\texttt{•‹lift›}}}
+
+\newcommand{\TS}{\textsf{\TeX Shop}}
+\newcommand{\CCT}{\texttt{CommandCompletion.txt}}
+
+\title{\TS\ 6以降のコマンド補完\\クイックスタートガイド}
+\author{Herbert Schulz\\\small\href{mailto:herbs2@mac.com}{herbs2@mac.com}}
+\date{2026/11/18（日本語訳 2026/12/03）}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\section*{はじめに}
+
+\LaTeX のマークアップはかなり冗長です。何をするのかが読めばわかるのは良いことですが、書くのは少々面倒です。コマンド補完を使うと、数文字を入力して「呼び出すキー」を押すだけで、環境やコマンドをまるごと入力できます（呼び出すキーは初期設定では \esckey です。\mnu{TeXShop}\To\mnu{設定}\To\mnu{キーボード}で \tabkey に変えられます）。
+
+引数のあるコマンドには、ふつう引数ごとにマーク（\texttt{•}）が入ります。次の引数へは\mnu{編集}\To\mnu{マーク}\To\mnu{次のマークへ移動}（\ctlkey\keyplus\cmdkey\keyplus F［または \optkey\keyplus 呼び出すキー］）で移ります。このときマークが選択されるので、そのまま入力すればマークが消えて、入力した内容に置き換わります。最後の節には、\TS に最初から用意されているコマンドと略語の一覧があります。詳しい説明書は \path{~/Library/TeXShop/CommandCompletion/} フォルダにあります（英語）。その日本語訳は\mnu{ヘルプ}\To\mnu{コマンド補完詳細ドキュメント}で開けます。\path{~/Library/TeXShop} フォルダは、\mnu{TeXShop}メニューのコマンドで開けます。
+
+\section*{使いかた}
+
+多くのコマンドや環境は、コマンドの先頭部分か、コマンドや環境の略語を使って簡単に補完できます。以下はその手始めとなるほんの一部の例です。
+
+略語はかなりたくさんありますが、いつも使うものをいくつか覚え、ほかは必要になったときに少しずつ覚えていけば十分です。また、呼び出すキーを何度か押すと、同じコマンドや環境の、オプションの数などが違う形が次々に出てきます。
+
+\subsection*{コマンドの補完}
+
+多くのコマンドは、途中まで入力して呼び出すキーを押せば補完できます。さらに呼び出すキーを押すと、オプション引数の数が違う形が出てきます。たとえば、新しい行で \verb|\sec| と入力して呼び出すキーを押すと
+\begin{verbatim}
+\section{|selmark}
+\end{verbatim}
+になり、もう一度押すと、コマンドの *付きの形
+\begin{verbatim}
+\section*{|selmark}
+\end{verbatim}
+になり、最後にもう一度押すと、オプション引数の付いた形
+\begin{verbatim}
+\section[|selmark]{•}
+\end{verbatim}
+になります。
+
+\subsection*{略語}
+
+コマンドを途中まで入力して補完するほかに、略語もたくさんあります。略語は、まるごと置き換えるための短い覚えやすい語です。
+
+環境の略語はすべて「\texttt{b}」で始まります。\cmd{itemize} 環境をまるごと入力するには、\verb|\bite| とだけ書いた行で呼び出すキーを押します。すると
+\begin{verbatim}
+\begin{itemize}
+\item
+|selmark
+\end{itemize}•
+\end{verbatim}
+になります。最後にもマークが付くので、環境の終わりへ簡単に移動できます。項目を増やすには \verb|\it| と入力して呼び出すキーを押します。すると
+\begin{verbatim}
+\item
+|selmark
+\end{verbatim}
+になり、すぐに文章を入力できます。
+
+\verb|\section| コマンドのほか、それより下の階層の見出しコマンドにも略語があります。\verb|\ssec| と入力して呼び出すキーを押すと
+\begin{verbatim}
+\subsection{|selmark}
+\end{verbatim}
+になり、続けて呼び出すキーを押すと、*付きの形、最後にオプション引数の付いた形になります。
+
+最後の例として、\verb|\tt| と入力して呼び出すキーを押すと \verb|\texttt{|\selmark\verb|}| コマンドになり、もう一度押すと宣言 \verb|\ttfamily| になります。ほかのフォント変更コマンドも同様です。
+
+\subsection*{メモ}
+
+よく使うコマンドの引数は簡単に覚えられますが、めったに使わないコマンドの引数は忘れてしまいがちです。そういうコマンドこそ、メモを付けるのにうってつけです。たとえば \verb|\rule| コマンドの引数の順番です。\verb|\rul| と入力して呼び出すキーを押すと
+\begin{verbatim}
+\rule{|selcomrulewidth}{•‹height›}
+\end{verbatim}
+になり、もう一度押すと、オプション引数の付いた形
+\begin{verbatim}
+\rule[|selcomrulelift]{•‹width›}{•‹height›}
+\end{verbatim}
+になります。もう一つの例は、\texttt{wrapfig} パッケージの \texttt{wrapfigure} 環境です。この環境には、オプション引数の数や位置が違う形がいくつもあります。メモの付いた形を見るには、空の行で \verb|\bwr| と入力して呼び出すキーを押します。すると
+\begin{verbatim}
+\begin{wrapfigure}{|selcombwra}{•‹width›}
+•
+\end{wrapfigure}•
+\end{verbatim}
+になり、続けて呼び出すキーを押すと、オプション引数の付いた形が出てきます。
+
+\section*{でも \cmd{\textbackslash} が入力しにくい}
+
+キーボードの言語によっては、「\verb|\|」を直接入力しにくいことがあります。たとえばフランス語のキーボードでは、何回かキーを押さなければなりません。でも大丈夫です。たいていの場合、略語やコマンドの先頭部分は「\verb|\|」で始まらなくてもよく、「空白文字」（行の先頭、スペース、タブ）の後ろにあればよいのです。つまり、
+\begin{verbatim}
+\sec
+\end{verbatim}
+と入力して呼び出すキーを押して
+\begin{verbatim}
+\section{|selmark}
+\end{verbatim}
+にする代わりに、行の先頭で
+\begin{verbatim}
+sec
+\end{verbatim}
+と入力して呼び出すキーを押しても、同じコマンドになります。
+
+同じように、\verb|tt| と入力して呼び出すキーを押すと、前にスペースがあるので \verb|\texttt{|\selmark\verb|}| になります。ただし \verb|`tt| ではうまく\emph{いきません}。\verb|tt| の前が「空白文字」では\emph{ない}からです。この場合は \verb|`\tt| と入力する必要があります。これを楽にするいちばん簡単な方法は、「\verb|\|」を入力するだけのマクロを作り、\cmdkey を使った簡単なキーの組み合わせを割り当てることです。
+
+\section*{例のとおりにならないときは}
+
+ここでの例のとおりにならないときは、\path{~/Library/TeXShop/CommandCompletion/} フォルダを \TS に新しくさせる必要があるかもしれません。このフォルダは、\mnu{TeXShop}メニューの\mnu{\textasciitilde/Library/TeXShopを開く}コマンドで開けます。\path{~/Library/TeXShop/} からこのフォルダを削除して、\TS を起動し直してください。
+
+\section*{用意されているコマンドと環境の一覧}
+
+この節には、\CCT に用意されているコマンドと略語を、もれなく（と願っています）挙げています。一覧は「環境」「コマンドと宣言」「ギリシャ文字」に分けています。略語の先頭部分を入力すると、入力した部分に一致する最初のものから検索が始まり、続けて \esckey を押すと、一致するものがなくなるまで一覧を下っていきます。たとえば \texttt{be} と入力して \esckey を押していくと、\texttt{benu}、\texttt{benuo}、\texttt{bequ}、\texttt{bequs}、\texttt{beqn}、\texttt{beqns} の順に一致し、そのあと元の \texttt{be} に戻ります。略語の文字を増やせば、\esckey を押す回数が少なくて済むことがあります。実際には、\CCT ファイルでは「コマンドと宣言」の一部が「環境」の間に散らばっているので、ときどきほかの項目が出てくることもあります。一覧には、通常の補完（コマンドの先頭部分による補完）と、略語の「\verb"\"」付きの形は載せていません。
+
+\textbf{もう一度注意：この一覧を見ると、少し気後れするかもしれません。これらの略語を全部「暗記」する必要はありません。必要になったものから、最小限だけ覚えてください。また、略語ごとの変化形は、\esckey を続けて押すと出てきます。たとえば図\ref{fig:sec}を見てください。}
+\begin{figure}\centering
+\makebox[\textwidth]{
+\includegraphics[width=3in]{figs/startsec}
+\hfill\includegraphics[width=3in]{figs/sec}}
+\makebox[\textwidth]{
+\includegraphics[width=3in]{figs/secs}
+\hfill\includegraphics[width=3in]{figs/seco}}
+\caption{最初に \texttt{sec} と入力し、\esckey を続けて押したときの、最初から最後（元に戻る直前）までの結果。\texttt{最初}\(\to\)\texttt{sec}\(\to\)\texttt{secs}\(\to\)\texttt{seco} の順に対応します。}
+\label{fig:sec}
+\end{figure}
+
+\subsection*{環境の略語}
+
+表\ref{tbl:environments}（\pageref{tbl:environments}ページ）は、\CCT に用意されている、いろいろな環境の略語の一覧です。縦に並んだ（ほぼ）同じ名前の環境は、オプション引数の数や配置の違い、または *付きの形に対応しています。同じ環境に略語が二つ以上あることもあります。
+
+\subsection*{コマンドと宣言}
+
+環境と同じように、オプションや *付きの形による変化形がたくさんあり、同じコマンドに略語が二つ以上あることもあります。表\ref{tbl:commands}（\pageref{tbl:commands}ページ）を見てください。
+
+\subsection*{ギリシャ文字}
+
+ギリシャ文字の略語は表\ref{tbl:greek}（\pageref{tbl:greek}ページ）にあります。文章の中に入れるための「\texttt{dx}」で始まる形（「\texttt{x}」だけではないもの）もあります。\texttt{dxa} と入力して \esckey を押すと、ソースには \verb'\(\alpha\)' が入り、タイプセットした文章では \(\alpha\) になります。この文中数式用の「\texttt{d}」付きの形は、表には載せていません。
+
+\begin{table}[!h]
+\small
+\centering
+\caption{\CCT に用意されている環境の略語}
+\label{tbl:environments}
+\vspace{10pt}
+\begin{tabular}{llll}
+\textbf{略語} & \textbf{環境} & \textbf{略語} & \textbf{環境} \\
+\cmidrule[0.5pt](lr){1-1} \cmidrule[0.5pt](lr){2-2} \cmidrule[0.5pt](lr){3-3} \cmidrule[0.5pt](lr){4-4}\\
+barr      & array       & blett   & letter \\
+babs      & abstract    & blist   & list \\
+bali      & align       & bminp   & minipage \\
+balis     & align*      & bminpo  & minipage \\
+baliat    & alignat     & bmult   & multline \\
+baliats   & alignat*    & bmults  & multline* \\
+balied    & aligned     & bpict   & picture \\
+baliedat  & alignedat   & bpmat   & pmatrix \\
+baliedato & alignedat   & bquot   & quotation \\
+bapp      & appendix    & bquo    & quote \\
+bbmat     & bmatrix     & bsplit  & split \\
+bcase     & cases       & bsubeq  & subequations \\
+bcent     & center      & btab    & tabular \\
+bcenum    & compactenum & btabs   & tabular* \\
+bcenumo   & compactenum & btabx   & tabularx \\
+bcitem    & compactitem & btabl   & table \\
+bcitemo   & compactitem & btablo  & table \\
+bdes      & description & btabls  & table* \\
+benu      & enumerate   & btablso & table* \\
+benuo     & enumerate   & btbl    & table \\
+bequ      & equation    & btblo   & table \\
+bequs     & equation*   & btbls   & table* \\
+beqn      & eqnarray    & btblso  & table* \\
+beqns     & eqnarray*   & btabb   & tabbing \\
+bfig      & figure      & bbib    & thebibliography \\
+bfigo     & figure      & bindex  & theindex \\
+bframe    & frame       & btheo   & theorem \\
+bframeo   & frame       & btitpg  & titlepage \\
+bflalig   & flalign     & btrivl  & trivlist \\
+bflaligs  & flalign*    & bvarw   & varwidth \\
+bfll      & flushleft   & bverb   & verbatim \\
+bflr      & flushright  & bvers   & verse \\
+bgath     & gather      & bwrap   & wrapfigure \\
+bgaths    & gather*     & bwrapo  & wrapfigure \\
+bgathed   & gathered    & bwrapo2 & wrapfigure \\
+bgathedo  & gathered    & bwrapoo & wrapfigure \\
+bite      & itemize     &         & \\
+biteo     & itemize     &         & \\
+\end{tabular}
+\end{table}
+
+\begin{table}[!h]
+\small
+\centering
+\caption{\CCT のコマンドと宣言}
+\label{tbl:commands}
+\vspace{10pt}
+\fontsize{10}{11.4}\selectfont
+\makebox[\textwidth]{%
+\begin{tabular}{llllll}
+\textbf{略語} & \textbf{コマンド} & \textbf{略語} & \textbf{コマンド} & \textbf{略語} & \textbf{コマンド} \\
+\cmidrule[0.5pt](lr){1-1} \cmidrule[0.5pt](lr){2-2} \cmidrule[0.5pt](lr){3-3} \cmidrule[0.5pt](lr){4-4} \cmidrule[0.5pt](lr){5-5} \cmidrule[0.5pt](lr){6-6}
+\texttt{-{}-}    & textendash        & midr       & midrule        & renewcomo       & renewcommand \\
+\texttt{-{}-{}-} & textemdash        & mnorm      & mathnormal     & renewcomoo      & renewcommand \\
+\texttt{-{}-{}-} & textemdash＋空白  & msf        & mathsf         & rncm            & renewcommand \\
+adlen            & addtolength       & mtt        & mathtt         & rnewc           & renewcommand \\
+adcount          & addtocounter      & mit        & mathit         & rncmo           & renewcommand \\
+bf               & textbf            & midr       & midrule        & rnewcoo         & renewcommand \\
+bfd              & bfseries          & mnorm      & mathnormal     & rncmoo          & renewcommand \\
+biblio           & bibliography      & mdd        & mdseries       & rmc             & rmfamily \\
+bibstyle         & bibliographystyle & mbox       & mbox           & rbox            & raisebox \\
+botr             & bottomrule        & makebox    & makebox        & rboxo           & raisebox \\
+bibitem          & bibitem           & mboxo      & makebox        & rboxoo          & raisebox \\
+bibitemo         & bibitem           & makebox    & makebox        & sec             & section \\
+center           & centering         & mboxoo     & makebox        & secs            & section* \\
+chap             & chapter           & mpar       & marginpar      & seco            & section \\
+cmidr            & cmidrule          & multic     & multicolumn    & ssec            & subsection \\
+cmidro           & cmidrule          & ncol       & 空白\&空白     & ssecs           & subsection* \\
+em               & emph              & ncm        & newcommand     & sseco           & subsection \\
+emd              & em                & newc       & newcommand     & sssec           & subsubsection \\
+foot             & footnote          & ncmo       & newcommand     & sssecs          & subsubsection* \\
+frac             & frac              & newco      & newcommand     & ssseco          & subsubsection \\
+fbox             & fbox              & ncmoo      & newcommand     & spar            & subparagraph \\
+fboxo            & framebox          & newcoo     & newcommand     & spars           & subparagraph* \\
+fboxoo           & framebox          & nct        & newcolumntype  & sparo           & subparagraph \\
+geometry         & geometry          & newct      & newcolumntype  & setl            & setlength \\
+hw               & headwidth         & newpg      & newpage        & stcount         & stepcounter \\
+hw2tw            & headw\(=\)textw   & npg        & newpage        & sf              & textsf \\
+href             & href              & nline      & newline        & sfd             & sffamily \\
+item             & item              & newlin     & newline        & sc              & textsc \\
+ito              & item              & nlen       & newlength      & scd             & scshape \\
+incg             & includegraphics   & newlen     & newlength      & sl              & textsl \\
+incgo            & includegraphics   & nenv       & newenvironment & sld             & slshape \\
+it               & textit            & newenv     & newenvironment & sqrt            & sqrt \\
+itd              & itshape           & nenvo      & newenvironment & sqrto           & sqrt \\
+latex            & LaTeX             & newenvo    & newenvironment & tt              & texttt \\
+latexs           & LaTeX＋空白       & nenvoo     & newenvironment & ttd             & ttfamily \\
+latexe           & LaTeXe            & newenvoo   & newenvironment & tw              & textwidth \\
+latexes          & LaTeXe＋空白      & pgref      & pageref        & tex             & TeX \\
+label            & label             & par        & paragraph      & texs            & TeX＋空白 \\
+lbl              & label             & pars       & paragraph*     & tilde           & textasciitilde \\
+lettrine         & lettrine          & paro       & paragraph      & topr            & toprule \\
+lettrineo        & lettrine          & pgs        & pagestyle      & toc             & tableofcontents \\
+listf            & listoffigures     & parbox     & parbox         & tableofcontents & tableofcontents \\
+listt            & listoftables      & parboxo    & parbox         & tpgs            & thispagestyle \\
+rule             & rule              & parboxoo   & parbox         & thispagestyle   & thispagestyle \\
+ruleo            & rule              & parboxooo  & parbox         & up              & textup \\
+mbf              & mathbf            & pbox       & parbox         & upd             & upshape \\
+mrm              & mathrm            & pboxo      & parbox         & url             & url \\
+mcal             & mathcal           & pboxoo     & parbox         & usep            & usepackage \\
+msf              & mathsf            & pboxooo    & parbox         & usepo           & usepackage \\
+mtt              & mathtt            & ref        & ref            & verb            & verb \\
+mit              & mathit            & renewcom   & renewcommand   & verb2           & verb \\
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[!h]
+\small
+\centering
+\caption{\CCT のギリシャ文字。「\texttt{d}」付きの形は載せていません。}
+\label{tbl:greek}
+\vspace{10pt}
+\begin{tabular}{llll}
+\textbf{略語} & \textbf{コマンド} & \textbf{略語} & \textbf{コマンド} \\
+\cmidrule[0.5pt](lr){1-1} \cmidrule[0.5pt](lr){2-2} \cmidrule[0.5pt](lr){3-3} \cmidrule[0.5pt](lr){4-4}
+xa  & alpha      & xph  & phi \\
+xb  & beta       & xcph & Phi \\
+xch & chi        & xvph & varphi \\
+xd  & delta      & xps  & psi \\
+xcd & Delta      & xcps & Psi \\
+xe  & epsilon    & xs   & sigma \\
+xve & varepsilon & xcs  & Sigma \\
+xet & eta        & xvs  & varsigma \\
+xg  & gamma      & xz   & zeta \\
+xcg & Gamma      & xr   & rho \\
+xio & iota       & xvr  & varrho \\
+xl  & lambda     & xt   & tau \\
+xcl & Lambda     & xth  & theta \\
+xm  & mu         & xcth & Theta \\
+xn  & nu         & xvth & vartheta \\
+xo  & omega      & xu   & upsilon \\
+xco & Omega      & xcu  & Upsilon \\
+xp  & pi         & xx   & xi \\
+xcp & Pi         & xcx  & Xi \\
+xvp & varpi      &      & \\
+\end{tabular}
+\end{table}
+
+
+\end{document}

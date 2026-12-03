@@ -1,0 +1,403 @@
+% !TEX TS-program = LuaLaTeX
+% !TEX encoding = UTF-8 Unicode
+% 日本語訳。原文は同じフォルダの CommandCompletion4TeXShop.tex（Herbert Schulz）。
+\documentclass[11pt,letterpaper]{ltjsarticle}
+\usepackage[haranoaji]{luatexja-preset}
+% 欧文は原文の Fourier・Bera に近い Erewhon と DejaVu を使う
+\usepackage{fourier-otf}
+\setsansfont{DejaVu Sans}[Scale=0.85]
+\setmonofont{DejaVu Sans Mono}[Scale=0.85]
+% マークとメモの記号 •‹› は欧文フォントで組む
+\ltjdefcharrange{9}{"2022, "2039, "203A}
+\ltjsetparameter{jacharrange={-9}}
+
+\usepackage[letterpaper,body={6.0in,9.5in},vmarginratio=1:1]{geometry}
+
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[colorlinks, urlcolor=darkgray, linkcolor=darkgray]{hyperref}
+
+% キーの表記
+\newcommand{\optkey}{Option}
+\newcommand{\ctlkey}{Control}
+\newcommand{\cmdkey}{Command}
+\newcommand{\esckey}{Esc}
+\newcommand{\tabkey}{Tab}
+\newcommand{\shiftkey}{Shift}
+\newcommand{\keyplus}{＋}
+
+\newcommand{\mnu}[1]{「#1」}
+\newcommand{\cmd}[1]{\textsf{#1}}
+\newcommand{\To}{→}
+
+\pagestyle{plain}
+
+\usepackage{booktabs}
+\usepackage{array}
+
+% verbatim の中で | をコマンド文字にして、色付きの項目を入れられるようにする
+\usepackage{verbatim}
+\makeatletter
+\addto@hook\every@verbatim{\catcode`|=0}
+\makeatother
+
+% verbatim に入れる色付きの項目（選択されたマークとメモ）
+\setlength{\fboxsep}{0pt}
+\newcommand{\selmark}{\colorbox{cyan}{\rule[-0.5ex]{0ex}{2.1ex}\texttt{•}}}
+\newcommand{\selcombwra}{\colorbox{cyan}{\rule[-0.5ex]{0ex}{2.1ex}\texttt{•‹placement: r,R,l,L,i,I,o,O›}}}
+\newcommand{\selcomrule}{\colorbox{cyan}{\rule[-0.5ex]{0ex}{2.1ex}\texttt{•‹lift›}}}
+
+\newcommand{\fastex}{\textsf{Fas\kern-.15em\TeX}}
+\newcommand{\TS}{\textsf{\TeX Shop}}
+\newcommand{\CCT}{\textsf{CommandCompletion.txt}}
+
+\title{\TS\ 6以降で\\コマンド補完を使う}
+\author{Herbert Schulz\\\small\href{mailto:herbs2@mac.com}{herbs2@mac.com}}
+\date{2026/12/01（日本語訳 2026/12/03）}
+
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\section{はじめに}
+
+\LaTeX のマークアップはかなり冗長です。何をするのかが読めばわかるのは良いことですが、書くのは少々面倒です。
+
+\TS のコマンド補完を使うと、多くのコマンドや環境を簡単な略語で入力し、「呼び出すキー」を押して、コマンドや環境の構造をまるごと展開できます（呼び出すキーは初期設定では \esckey です。\mnu{TeXShop}\To\mnu{設定}の\mnu{キーボード}で \tabkey に変えられます。この文書では、呼び出すキーを引き続き \esckey と書きます）。展開されたコマンドの引数には、「マーク」（•）という目印が入ります。マークへ移動して選択するメニューコマンドとキーボードショートカットがあるので、すべての引数を楽に入力できます。
+
+\section{\TS\ 6以降のコマンド補完のメニュー項目}
+
+この節では、\TS\ 6以降のコマンド補完に関係するメニュー項目を、特に\mnu{マーク}サブメニューを中心に説明します。
+
+\subsection{\mnu{編集}\To\mnu{マーク}サブメニュー}
+
+\mnu{編集}\To\mnu{マーク}サブメニューには、マークとメモを探し、そこへ移動して選択するコマンドがあります。コマンドは表\ref{tbl:menu}（\pageref{tbl:menu}ページ）のとおりです。
+\begin{table}
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.5cm}l>{\raggedright\arraybackslash}p{4.8cm}}
+{\bfseries メニュー項目} & {\bfseries ショートカット} & {\bfseries 働き} \\
+\cmidrule[0.5pt](lr){1-1} \cmidrule[0.5pt](lr){2-2} \cmidrule[0.5pt](lr){3-3}
+マークを挿入 & \cmdkey\keyplus 8 & 挿入ポイントにマークを置きます。\CCT で新しい補完を作るとき、引数などに印を付けるのに使います。 \\
+メモ付きマークを挿入 & \ctlkey\keyplus\cmdkey\keyplus 8 & 挿入ポイントにメモのひな形「•‹›」を置き、挿入ポイントを「›」の前にします。\CCT でメモを作るときに便利です。 \\
+次のマークへ移動 & \ctlkey\keyplus\cmdkey\keyplus F & 次のマークやメモへ移動して選択します。 \\
+次のマークへ移動して削除 & \ctlkey\keyplus\optkey\keyplus\cmdkey\keyplus F & 次のマークやメモへ移動して選択し、マークを削除します。環境が入れ子になっているとき、内側の環境の終わりにあるマークを自動的に削除するのに特に便利です。 \\
+前のマークへ移動 & \ctlkey\keyplus\cmdkey\keyplus G & \mnu{次のマークへ移動}と同じですが、後ろ向きに探します。 \\
+前のマークへ移動して削除 & \ctlkey\keyplus\optkey\keyplus\cmdkey\keyplus G & \mnu{次のマークへ移動して削除}と同じですが、後ろ向きに探します。 \\
+\end{tabular}
+\caption{\TS\ 6以降の\mnu{編集}\To\mnu{マーク}サブメニューのコマンド}
+\label{tbl:menu}
+\end{table}
+「…して削除」の付いた検索コマンドは、\optkey キーを押しているときだけメニューに表示されます。
+
+\mnu{メモ付きマークを挿入}と\mnu{マークを挿入}は、新しいコマンド補完や\cmd{キーバインド}を作るときに使います。\mnu{マークを挿入}コマンドがあるのは、\TS のキーバインド機能（以前の名前は Auto Complete）を使っていると、ふだん「•」を入力するキー（\textsc{US}キーボード配列では \optkey\keyplus 8）を押したとき、書類に \texttt{\textbackslash bullet} が入ってしまうからです。\mnu{メモ付きマークを挿入}コマンドは、マークの後ろに左右のギュメ（•‹›）を入れ、挿入ポイントをギュメの間に置きます。\mnu{マーク}メニューの初期状態は図\ref{fig:marks}（\pageref{fig:marks}ページ）のとおりです。
+\begin{figure}
+\centering\includegraphics[width=5.5in]{figs/NewMarksMenu.png}
+\caption{\TS\ 6以降の\mnu{編集}\To\mnu{マーク}サブメニュー（ダークモード、英語表示）}
+\label{fig:marks}
+\end{figure}
+
+\subsection{\TS\ 2.36以降の追加のショートカット}
+
+\mnu{次のマークへ移動}・\mnu{前のマークへ移動}には \ctlkey\keyplus\cmdkey\keyplus F・G のほか、\TS\ 2.36からは \optkey\keyplus\esckey・\ctlkey\keyplus\esckey も使えます。この機能は、\mnu{TeXShop}\To\mnu{設定}の\mnu{キーボード}でオン・オフできます。
+
+\subsection{\mnu{ソース}\To\mnu{コマンド補完リストに追加}コマンド（\shiftkey\keyplus\cmdkey\keyplus W）}
+
+このコマンドは、\CCT ファイルに新しい項目を加えるのに使います。新しいコマンドなどの文字列を加えるには、それを選択してこのコマンドを実行します。選択した部分がリストの末尾に加わります。初期設定ではリストを末尾から探すので、加えた項目は、リストに前からあるコマンドより先に見つかります。\CCT への追加について詳しくは、\ref{addingwords}節（\pageref{addingwords}ページ）を見てください。
+
+\section{使いかた}
+
+\subsection{コマンド補完}
+
+コマンド補完の典型的な使いかたは、環境を入力することです。\verb|\b| と入力して \esckey を押すと、\verb|\begin{| になるはずです。続けて環境の名前を入力し始めます。たとえば \verb|eq| と入力して \esckey を押すと
+\begin{verbatim}
+\begin{equation}
+|selmark
+\end{equation}•
+\end{verbatim}
+になり、さらに \esckey を押すと \texttt{eqnarray}、続いてその *付きの形になります。カーソルの位置に数式を入力したら、\mnu{編集}\To\mnu{マーク}\To\mnu{次のマークへ移動}コマンドを実行します。カーソルは次の「\texttt{•}」（この場合は環境の終わり）へ移動してそれを選択するので、そのまま続きの文章を入力できます。
+
+複数の引数をとるコマンドにも便利です。たとえば、オプション引数の付いた新しいコマンドを定義するには、\verb|\new| または \verb|\newc| と入力して \esckey を\emph{3回}押します。すると
+\begin{verbatim}
+\newcommand{|selmark}[•][•]{•}
+\end{verbatim}
+になり、最初のマークが選択されています。新しいコマンドの名前を入力したら、\mnu{次のマークへ移動}コマンドで次の引数へ移動し、同じように続けます。
+
+\subsection{略語}
+
+コマンド補完のほかに、コマンドの略語もたくさんあります。いちばんの違いは、略語がコマンド名の先頭部分とは限らないことです。たとえば\emph{行の先頭で}（またはほかの\cmd{語の区切り文字}\footnote{\cmd{語の区切り文字}は、スペース、タブ、改行、ピリオド、コンマ、セミコロン、コロン、\{、\}、(、)、\textbackslash\ です（\textbackslash\ は実際には\cmd{TeXのコマンド文字}で、環境によって違うことがあります）。}の後ろで）\texttt{benu} と入力して \esckey を押すと、番号付きリストの環境がまるごと入力されます。
+\begin{verbatim}
+\begin{enumerate}
+\item
+|selmark
+\end{enumerate}•
+\end{verbatim}
+期待どおりです。このような略語は、多くの環境や見出しコマンドにあります。オプション引数が一つ以上ある形と *付きの形の名前は、それぞれ「\texttt{o}」（一つ以上）と「\texttt{s}」で終わります。たとえば、新しい行の先頭で \texttt{sec} と入力して \esckey を2回押すか、\texttt{secs} と入力して \esckey を1回押すと、\verb|\section*{|\selmark\verb|}| になります。ちなみに、最初の項目の文章を入力したあと、新しい行で \texttt{it} と入力して \esckey を押すと、もう一つの \verb|\item| ができ、その下の行に選択されたマークが入ります。さらに \esckey を押していくと、\verb|\item[|\selmark\verb|]|（次の行にマーク）、\verb|\textit{|\selmark\verb|}|、最後に \verb|\itshape| になり、そのあと元の \texttt{it} に戻ります。
+
+略語の前には、必ず\cmd{語の区切り文字}のどれかがなければなりません。そうでないと、うまく置き換わりません。環境や見出しコマンドはふつう新しい行で始めるので問題になりませんが、ほかの略語では問題になることがあります。そのため、多くの略語には「\verb|\|」付きの形もあります。たとえば \texttt{\`{}tt} と入力して \esckey を押してもうまく展開されません。「\texttt{\`{}}」は\cmd{語の区切り文字}ではないからです。一方 \texttt{\`{}\textbackslash tt} と入力して \esckey を押すと \texttt{\`{}\textbackslash texttt\{\selmark\}} に展開され、もう一度 \esckey を押すと宣言 \texttt{\`{}\textbackslash ttfamily} になります\footnote{\texttt{bf}、\texttt{sf}、\texttt{sc} などにも同様の略語があります。数式用の形は前に \texttt{m} が付きます。たとえば \texttt{mbf} と入力して \esckey を押すと \texttt{\textbackslash mathbf\{\selmark\}} になります。}。
+
+ギリシャ文字や、文中数式にしたギリシャ文字の多くにも、次の規則で略語があります。
+\begin{enumerate}
+\item
+ギリシャ文字の略語はすべて、「\texttt{x}」と、その文字を表す記号で始まります。たとえば \verb|xa| または \verb|\xa|\footnote{ギリシャ文字の略語にはすべて \texttt{\textbackslash} 付きの形があります。}と入力して \esckey を押すと \verb|\alpha| になります。
+\item
+いくつかのギリシャ文字の \texttt{var} の付く形は、「\texttt{xv}」と、その文字を表す記号で始まります。たとえば \texttt{xth} は \verb|\theta| になり、\verb|xvth| と入力して \esckey を押すと \verb|\vartheta| になります。
+\item
+いくつかの文字の大文字は「\texttt{xc}」で入力します。たとえば \verb|xg| は \verb|\gamma| に、\verb|xcg| は \verb|\Gamma| になります。
+\item
+最後に、前に「\texttt{d}」を付けると、そのギリシャ文字を文中数式として入力します。たとえば \verb|dxcd| は \verb|\(\Delta\)| になります。
+\end{enumerate}
+
+略語も、コマンド補完と同じように補完され、一致するものを順にたどります。たとえば、新しい行で略語 \texttt{newcoo}（末尾の「\texttt{oo}」に注意）と入力して \esckey を押すか、\texttt{newc} と入力して \esckey を3回押すと、どちらも \verb|\newcommand{|\selmark\verb|}[•][•]{•}|、つまりオプション引数が二つある \verb|\newcommand| になります。別の略語があるコマンドもあります。たとえば \texttt{ncm} は \texttt{newc} と同じ結果になります。
+
+\CCT ファイルにひととおり目を通して、どんな略語があるかを見ておくことをおすすめします。「\kern-1.7pt\texttt{:=}」を含む行はすべて略語です。もちろん、自分に合うように略語を変えたり、加えたり、削除したりできます。\TS\ 6以降では、\mnu{TeXShop}\To\mnu{設定}の\mnu{キーボード}から \CCT ファイルを開けます。
+
+\subsection{メモ}
+
+よく使うコマンドの引数は簡単に覚えられますが、めったに使わないコマンドの引数は忘れてしまいがちです。そういうコマンドこそ、メモを付けるのにうってつけです。たとえば \verb|\rule| コマンドの引数の順番です。\verb|\rul| と入力して \esckey を2回押すと、オプション引数の付いた形 \verb|\rule[|\selcomrule\verb|]{•‹width›}{•‹height›}| になります\footnote{\CCT ファイルでは \texttt{\textbackslash rule[\#INS\#•‹lift›\#INS\#]\{•‹width›\}\{•‹height›\}} と書かれています。}。もう一つの例は、\texttt{wrapfig} パッケージの \texttt{wrapfigure} 環境です。この環境には、オプション引数の数や位置が違う形がいくつもあります。メモの付いた形を見るには、空の行で \texttt{bwr} と入力して \esckey を押します。すると
+\begin{verbatim}
+\begin{wrapfigure}{|selcombwra}{•‹width›}
+•
+\end{wrapfigure}•
+\end{verbatim}
+になり、続けて \esckey を押すと、オプション引数の付いた形が出てきます。
+
+\subsection{そのほかの環境}
+
+\CCT ファイルにない環境も、よく使うのなら加えることができますが、ときどき使うだけなら別の方法があります。補完のしくみには、環境を補完する方法が組み込まれています。まず \verb|\b| と入力して \esckey を押して \verb|\begin{| にし、環境の名前と閉じ括弧 \texttt{\}} を入力してから、もう一度 \esckey を押します。すると、対応する環境名の付いた閉じの \verb|\end{}| が別の行に入ります。
+
+\section{\CCT の略語}
+
+この節には、最新の \CCT に用意されている略語を、もれなく（と願っています）挙げています。一覧は「環境」「コマンドと宣言」「ギリシャ文字」に分けています。略語の先頭部分を入力すると、入力した部分に一致する最初のものから検索が始まり、続けて \esckey を押すと、一致するものがなくなるまで一覧を下っていきます。たとえば \texttt{be} と入力して \esckey を押していくと、\texttt{benu}、\texttt{benuo}、\texttt{bequ}、\texttt{bequs}、\texttt{beqn}、\texttt{beqns} の順に一致し、そのあと元の \texttt{be} に戻ります。略語の文字を増やせば、\esckey を押す回数が少なくて済むことがあります。実際には、\CCT ファイルでは「コマンドと宣言」の一部が「環境」の間に散らばっているので、ときどきほかの項目が出てくることもあります。一覧には、通常の補完（コマンドの先頭部分による補完）と、略語の「\verb"\"」付きの形は載せていません。
+
+\textbf{注意：この一覧を見ると、少し気後れするかもしれません。これらの略語を全部「暗記」する必要はありません。必要になったものから、最小限だけ覚えてください。また、略語ごとの変化形は、\esckey を続けて押すと出てきます。たとえば図\ref{fig:sec}を見てください。}
+\begin{figure}\centering
+\makebox[\textwidth]{
+\fbox{\includegraphics[width=3in]{figs/startsec}}
+\hfill\fbox{\includegraphics[width=3in]{figs/sec}}}
+\makebox[\textwidth]{
+\fbox{\includegraphics[width=3in]{figs/secs}}
+\hfill\fbox{\includegraphics[width=3in]{figs/seco}}}
+\caption{最初に \texttt{sec} と入力し、\esckey を続けて押したときの、最初から最後（元に戻る直前）までの結果。\textsf{最初}\To\textsf{sec}\To\textsf{secs}\To\textsf{seco} の順に対応します。}
+\label{fig:sec}
+\end{figure}
+
+\subsection{環境の略語}
+
+表\ref{tbl:environments}（\pageref{tbl:environments}ページ）は、\CCT ファイルに用意されている、いろいろな環境の略語の一覧です。縦に並んだ同じ名前の環境は、オプション引数の数や配置の違い、または *付きの形に対応しています。同じ環境に略語が二つ以上あることもあります。
+
+\subsection{コマンドと宣言}
+
+環境と同じように、オプションや *付きの形による変化形がたくさんあり、同じコマンドに略語が二つ以上あることもあります。表\ref{tbl:commands}（\pageref{tbl:commands}ページ）を見てください。
+
+\subsection{ギリシャ文字}
+
+ギリシャ文字の略語は表\ref{tbl:greek}（\pageref{tbl:greek}ページ）にあります。文中数式用の「\texttt{d}」付きの形は載せていません。
+
+\section{\CCT に加える}
+
+\subsection{手早く加える}\label{addingwords}
+
+手早く加えるには、略語とコマンドを書類の中に1行で書き、\mnu{ソース}\To\mnu{コマンド補完リストに追加}（\shiftkey\keyplus\cmdkey\keyplus W）コマンドで \CCT ファイルの末尾に加えます（末尾に加えた項目は、「一致する」ほかの略語より\emph{先に}見つかります）。
+
+「語」の中の改行は \texttt{\#RET\#} に置き換え、挿入ポイント（カーソル）の位置は \texttt{\#INS\#} で指定します。\texttt{\#INS\#} は二つまで書くことができ、二つ書くと、補完したときにその間の文字列が選択されます。
+
+たとえば \cmd{myenv} という環境を定義していて、オプション引数のない形とある形があるとします。その場合は次の行を書きます。
+\begin{verbatim}
+bmyenvo:=\begin{myenv}[#INS#•#INS#]#RET#•#RET#\end{myenv}•
+bmyenv:=\begin{myenv}#RET##INS#•#INS##RET#\end{myenv}•
+\end{verbatim}
+（改行はすべて \verb|#RET#| に置き換え、各行の最初の引数は \verb|#INS#•#INS#|、ほかの引数は単に \verb|•|（\cmdkey\keyplus 8）と書いています。）両方の行を選択して、\mnu{ソース}\To\mnu{コマンド補完リストに追加}コマンドを実行します。上の行は \CCT ファイルの\emph{末尾}に写されます。ファイルは末尾から前へ向かって探すので、オプション引数のある形を先に書いておくと、2番目に見つかります。なお、これらの行を \CCT に加えたら、書類からは削除してください。これで、新しい行に \cmd{bmy} と入力して \esckey を押すと
+\begin{verbatim}
+\begin{myenv}
+|selmark
+\end{myenv}•
+\end{verbatim}
+になり、もう一度 \esckey を押すと、オプション引数のある形
+\begin{verbatim}
+\begin{myenv}[|selmark]
+•
+\end{myenv}•
+\end{verbatim}
+になります。期待どおりです。
+
+\subsection{本格的に加える}
+
+\CCT に項目を加えるなら、その構造について知っておくべきことがいくつかあります。
+\begin{itemize}
+\item
+環境にはそれぞれ三つの項目があります。先頭の \verb|\begin| を除いた補完（つまり先頭が「\texttt{\{}」と環境名で始まるもの）と、バックスラッシュ（\verb|\|）なしの略語、同じ略語のバックスラッシュ付きの形の二つの略語です。コマンドにはもっと多くの形があることもあります。コマンド全体と略語（複数のこともあります）を、それぞれ先頭の \verb|\| あり・なしで用意します。
+\item
+略語の末尾を少しずつ変えた変化形も、すべて加えておくとよいでしょう。私は、オプション引数（\texttt{o}ptional argument）が一つある形には末尾に「\texttt{o}」、二つある形には「\texttt{oo}」、コマンドの *付きの形（\texttt{s}tarred form）には「\texttt{s}」などを付けています。
+\item
+ファイルの中で似た項目をどの順に並べるかによって、見つかる順番は大きく変わります。\emph{後ろ}に置いた項目ほど\emph{先に}見つかります（ファイルは後ろから探されます）。たとえば、\verb|\b| と入力して \esckey を押したときに出てくる項目の順番は、\CCT ファイルの中で一致する項目の並び順だけで決まります。
+\item
+いちばん便利にするには、コマンドの各引数の中にマーク\footnote{\mnu{編集}\To\mnu{マーク}メニューの\mnu{マークを挿入}（\cmdkey\keyplus 8）を使います。}を置きます。最初の引数は二つの \verb|#INS#| で囲み、選択された状態で出てくるようにします。引数にメモを入れたいときは、メモのひな形\footnote{\mnu{編集}\To\mnu{マーク}メニューの\mnu{メモ付きマークを挿入}（\ctlkey\keyplus\cmdkey\keyplus 8）を使います。}を入れて、中身を書き込みます。
+\end{itemize}
+例は \CCT ファイルの中を見てみることをおすすめします。
+
+\section{少し歴史を}
+
+歴史に興味がなければ、この節は読み飛ばしてかまいません。
+
+\cmd{Mac OS X TeX} メーリングリスト\footnote{<\url{mailto:MacOSX-TeX-on@email.esm.psu.edu}> にメールを送ると購読できます。}の親切な人たちの助けを借りて、\TS\ v1.34 のコマンド補完を活かすための \CCT ファイルと、それに関連する AppleScript マクロが作られました。用意された補完と略語には、コマンドの引数の目印として、また環境の終わりへ簡単に移動するために、マーク\footnote{以前は Tab と呼んでいました。}と呼ぶ黒丸「\texttt{•}」がよく入っています。マークへ前後に移動するのはマクロ\footnote{最初の \CCT ファイル、マクロ、説明書は、今も <\url{https://herbs.github.io}> で \cmd{CommandCompletion.zip} として入手できます。}で行っていました。マクロはマークへ移動して、マークを選択したり削除したりしました。略語の多くは、\cmd{TypeIt4Me}\footnote{Riccardo Ettore による \cmd{TypeIt4Me} は、現在は環境設定パネルで、OS~X のほとんどのプログラムで略語を置き換えられます。「辞書」をアプリケーションごとに分けることもできます。詳しくは \cmd{TypeIt4Me} の Web ページ <\url{http://www.typeit4me.com/}> を見てください。}で使われていた \fastex\footnote{\fastex は Filip G. Machi、Jerrold E. Marsden、Wendy G. McKay が開発しました。詳しくは \fastex の Web ページ <\url{http://www.cds.caltech.edu/~fastex/}> を見てください。}の略語集を参考にしました。
+
+\TS のバージョン2.30以降には、Hugh Neary と Will Robertson の発案による、コマンド補完を組み込んで強化した版が入っています。もう AppleScript マクロは必要なく、補完の引数に短いメモを付けられるようになりました。
+
+\TS\ 2.36では、コマンド補完の呼び出すキーを \tabkey と \esckey とで切り替えられるようになりました。当時は\mnu{TeXShop}\To\mnu{環境設定}\To\mnu{ソース}の\mnu{Command Completion Triggered By:}で切り替えました。\TS\ 6以降ではこれが変わり、\mnu{TeXShop}\To\mnu{設定}の\mnu{キーボード}で、コマンド補完の呼び出すキーに \tabkey を選びます。呼び出すキーを \tabkey にしているなら、この文書の \esckey は \tabkey と読み替えてください。
+
+\TS\ 2.38以降のコマンド補完は、字下げを保ちます。これは、コマンド補完を使う人から特に要望の多かった機能でした。
+
+コマンド補完に残っていた唯一の既知の不具合、つまり \CCT ファイルを探す向きがランダムに入れ替わるように見える不具合は、\TS\ 3.35でようやく解消されました。
+
+\section{足りないもの}
+
+どんな提案でも歓迎します。今後のコマンド補完のコードに取り入れることを検討します。
+
+\vspace{5pt plus 2pt minus 1pt}\noindent
+ぜひ使ってみてください。気に入っていただけるとうれしいです。
+
+\begin{table}
+\small
+\centering
+\begin{tabular}{llll}
+\textbf{略語} & \textbf{環境} & \textbf{略語} & \textbf{環境} \\
+\cmidrule[0.5pt](lr){1-1} \cmidrule[0.5pt](lr){2-2} \cmidrule[0.5pt](lr){3-3} \cmidrule[0.5pt](lr){4-4}
+barr      & array       & blett   & letter \\
+babs      & abstract    & blist   & list \\
+bali      & align       & bminp   & minipage \\
+balis     & align*      & bminpo  & minipage \\
+baliat    & alignat     & bmult   & multline \\
+baliats   & alignat*    & bmults  & multline* \\
+balied    & aligned     & bpict   & picture \\
+baliedat  & alignedat   & bpmat   & pmatrix \\
+baliedato & alignedat   & bquot   & quotation \\
+bapp      & appendix    & bquo    & quote \\
+bbmat     & bmatrix     & bsplit  & split \\
+bcase     & cases       & bsubeq  & subequations \\
+bcent     & center      & btab    & tabular \\
+bcenum    & compactenum & btabs   & tabular* \\
+bcenumo   & compactenum & btabx   & tabularx \\
+bcitem    & compactitem & btabl   & table \\
+bcitemo   & compactitem & btablo  & table \\
+bdes      & description & btabls  & table* \\
+benu      & enumerate   & btablso & table* \\
+benuo     & enumerate   & btbl    & table \\
+bequ      & equation    & btblo   & table \\
+bequs     & equation*   & btbls   & table* \\
+beqn      & eqnarray    & btblso  & table* \\
+beqns     & eqnarray*   & btabb   & tabbing \\
+bfig      & figure      & bbib    & thebibliography \\
+bfigo     & figure      & bindex  & theindex \\
+bframe    & frame       & btheo   & theorem \\
+bframeo   & frame       & btitpg  & titlepage \\
+bflalig   & flalign     & btrivl  & trivlist \\
+bflaligs  & flalign*    & bvarw   & varwidth \\
+bfll      & flushleft   & bverb   & verbatim \\
+bflr      & flushright  & bvers   & verse \\
+bgath     & gather      & bwrap   & wrapfigure \\
+bgaths    & gather*     & bwrapo  & wrapfigure \\
+bgathed   & gathered    & bwrapo2 & wrapfigure \\
+bgathedo  & gathered    & bwrapoo & wrapfigure \\
+bite      & itemize     &         & \\
+biteo     & itemize     &         & \\
+\end{tabular}
+\caption{\CCT に用意されている環境の略語}
+\label{tbl:environments}
+\end{table}
+
+\begin{table}
+\centering
+\fontsize{10}{11.4}\selectfont
+\makebox[\textwidth]{%
+\begin{tabular}{llllll}
+\textbf{略語} & \textbf{コマンド} & \textbf{略語} & \textbf{コマンド} & \textbf{略語} & \textbf{コマンド} \\
+\cmidrule[0.5pt](lr){1-1} \cmidrule[0.5pt](lr){2-2} \cmidrule[0.5pt](lr){3-3} \cmidrule[0.5pt](lr){4-4} \cmidrule[0.5pt](lr){5-5} \cmidrule[0.5pt](lr){6-6}
+\texttt{-{}-}    & textendash        & midr       & midrule        & renewcomo       & renewcommand \\
+\texttt{-{}-{}-} & textemdash        & mnorm      & mathnormal     & renewcomoo      & renewcommand \\
+\texttt{-{}-{}-} & textemdash＋空白  & msf        & mathsf         & rncm            & renewcommand \\
+adlen            & addtolength       & mtt        & mathtt         & rnewc           & renewcommand \\
+adcount          & addtocounter      & mit        & mathit         & rncmo           & renewcommand \\
+bf               & textbf            & midr       & midrule        & rnewcoo         & renewcommand \\
+bfd              & bfseries          & mnorm      & mathnormal     & rncmoo          & renewcommand \\
+biblio           & bibliography      & mdd        & mdseries       & rmc             & rmfamily \\
+bibstyle         & bibliographystyle & mbox       & mbox           & rbox            & raisebox \\
+botr             & bottomrule        & makebox    & makebox        & rboxo           & raisebox \\
+bibitem          & bibitem           & mboxo      & makebox        & rboxoo          & raisebox \\
+bibitemo         & bibitem           & makebox    & makebox        & sec             & section \\
+center           & centering         & mboxoo     & makebox        & secs            & section \\
+chap             & chapter           & mpar       & marginpar      & seco            & section \\
+cmidr            & cmidrule          & multic     & multicolumn    & ssec            & subsection \\
+cmidro           & cmidrule          & ncol       & 空白\&空白     & ssecs           & subsection* \\
+em               & emph              & ncm        & newcommand     & sseco           & subsection \\
+emd              & em                & newc       & newcommand     & sssec           & subsubsection \\
+foot             & footnote          & ncmo       & newcommand     & sssecs          & subsubsection* \\
+frac             & frac              & newco      & newcommand     & ssseco          & subsubsection \\
+fbox             & fbox              & ncmoo      & newcommand     & spar            & subparagraph \\
+fboxo            & framebox          & newcoo     & newcommand     & spars           & subparagraph* \\
+fboxoo           & framebox          & nct        & newcolumntype  & sparo           & subparagraph \\
+geometry         & geometry          & newct      & newcolumntype  & setl            & setlength \\
+hw               & headwidth         & newpg      & newpage        & stcount         & stepcounter \\
+hw2tw            & headw\(=\)textw   & npg        & newpage        & sf              & textsf \\
+href             & href              & nline      & newline        & sfd             & sffamily \\
+item             & item              & newlin     & newline        & sc              & textsc \\
+ito              & item              & nlen       & newlength      & scd             & scshape \\
+incg             & includegraphics   & newlen     & newlength      & sl              & textsl \\
+incgo            & includegraphics   & nenv       & newenvironment & sld             & slshape \\
+it               & textit            & newenv     & newenvironment & sqrt            & sqrt \\
+itd              & itshape           & nenvo      & newenvironment & sqrto           & sqrt \\
+latex            & LaTeX             & newenvo    & newenvironment & tt              & texttt \\
+latexs           & LaTeX＋空白       & nenvoo     & newenvironment & ttd             & ttfamily \\
+latexe           & LaTeXe            & newenvoo   & newenvironment & tw              & textwidth \\
+latexes          & LaTeXe＋空白      & pgref      & pageref        & tex             & TeX \\
+label            & label             & par        & paragraph      & texs            & TeX＋空白 \\
+lbl              & label             & pars       & paragraph*     & tilde           & textasciitilde \\
+lettrine         & lettrine          & paro       & paragraph      & topr            & toprule \\
+lettrineo        & lettrine          & pgs        & pagestyle      & toc             & tableofcontents \\
+listf            & listoffigures     & parbox     & parbox         & tableofcontents & tableofcontents \\
+listt            & listoftables      & parboxo    & parbox         & tpgs            & thispagestyle \\
+rule             & rule              & parboxoo   & parbox         & thispagestyle   & thispagestyle \\
+ruleo            & rule              & parboxooo  & parbox         & up              & textup \\
+mbf              & mathbf            & pbox       & parbox         & upd             & upshape \\
+mrm              & mathrm            & pboxo      & parbox         & url             & url \\
+mcal             & mathcal           & pboxoo     & parbox         & usep            & usepackage \\
+msf              & mathsf            & pboxooo    & parbox         & usepo           & usepackage \\
+mtt              & mathtt            & ref        & ref            & verb            & verb \\
+mit              & mathit            & renewcom   & renewcommand   & verb2           & verb \\
+\end{tabular}
+}
+\caption{\CCT のコマンドと宣言}
+\label{tbl:commands}
+\end{table}
+
+\begin{table}\small\centering
+\begin{tabular}{llll}
+\textbf{略語} & \textbf{コマンド} & \textbf{略語} & \textbf{コマンド} \\
+\cmidrule[0.5pt](lr){1-1} \cmidrule[0.5pt](lr){2-2} \cmidrule[0.5pt](lr){3-3} \cmidrule[0.5pt](lr){4-4}
+xa  & alpha      & xvp  & varpi \\
+xb  & beta       & xph  & phi \\
+xch & chi        & xcph & Phi \\
+xd  & delta      & xvph & varphi \\
+xcd & Delta      & xps  & psi \\
+xe  & epsilon    & xcps & Psi \\
+xve & varepsilon & xs   & sigma \\
+xet & eta        & xcs  & Sigma \\
+xg  & gamma      & xvs  & varsigma \\
+xcg & Gamma      & xz   & zeta \\
+xio & iota       & xr   & rho \\
+xk  & kappa      & xvr  & varrho \\
+xl  & lambda     & xt   & tau \\
+xcl & Lambda     & xth  & theta \\
+xm  & mu         & xcth & Theta \\
+xn  & nu         & xvth & vartheta \\
+xo  & omega      & xu   & upsilon \\
+xco & Omega      & xcu  & Upsilon \\
+xp  & pi         & xx   & xi \\
+xcp & Pi         & xcx  & Xi \\
+\end{tabular}
+\caption{\CCT のギリシャ文字。「\texttt{d}」付きの形は載せていません。}
+\label{tbl:greek}
+\end{table}
+
+\end{document}
