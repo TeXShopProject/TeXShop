@@ -107,6 +107,7 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
         self.experimentConsole.typesetHandler = ^{ [weakSelf typesetScrap:nil]; };
         self.experimentConsole.returnHandler = ^{ [weakSelf activateExperimentWindow]; };
         self.experimentConsole.themeColors = ^NSDictionary *(BOOL dark) { return [weakSelf themeColorsForDark:dark]; };
+        self.experimentConsole.lowerCandidates = ^NSArray<NSWindow *> *{ return [TSDocument experimentConsoleLowerCandidates]; };
         [self.experimentConsole updateConsoleColors:nil];
     }
     return self.experimentConsole;
@@ -474,6 +475,7 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
     NSString        *userEngine;
     NSString        *tempPath;
     NSString        *theProgramWithFlags;
+    BOOL            keepsClosed = NO;
     
     
     env = [self environmentWithNewPath: additionalPath];
@@ -545,12 +547,14 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
             tempPath = [EnginePath stringByExpandingTildeInPath];
             enginePath = [[[tempPath stringByAppendingString:@"/"] stringByAppendingString: userEngine] stringByAppendingString:@".engine"];
             [args addObject: sourcePath];
+            // As for the source window (TSDocument-Jobs).
+            keepsClosed = [[NSString stringWithContentsOfFile:enginePath encoding:NSISOLatin9StringEncoding error:NULL] containsString:@"!TEX-noConsole"];
             }
 
     __weak TSDocument *weakSelf = self;
+    // Show Console in the console returns to the window typesetting began in, when typesetting makes the console key.
     TSExperimentConsoleController *console = [self ensureExperimentConsole];
-    if (!console.isWindowLoaded || NSApp.keyWindow != console.window)
-        console.returnWindow = NSApp.keyWindow;
+    console.keepsClosedAtStart = keepsClosed;
     [console startExecutable:enginePath ?: @"" arguments:args environment:env
                   directory:[fileURL URLByDeletingLastPathComponent]
                    encoding:self.scrapEffectiveEncoding title:scrapWindow.title ?: @"TeXShop"

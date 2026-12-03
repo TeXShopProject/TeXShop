@@ -32,6 +32,8 @@
 
 #import "TSWindowManager.h"
 #import "TSEncodingSupport.h"
+#import "TSConsoleWindow.h"
+#import "TSConsoleWaitDetector.h"
 
 
 @implementation TSDocument (Console)
@@ -46,5 +48,134 @@
  - (NSSize)windowWillResize:(NSWindow *)window toSize:(NSSize)proposedFrameSize;
 
 */
+
++ (NSArray<TSDocument *> *)consoleDocuments
+{
+    NSMutableArray<TSDocument *> *documents = [NSMutableArray array];
+    for (id document in [[NSDocumentController sharedDocumentController] documents])
+        if ([document isKindOfClass:[TSDocument class]])
+            [documents addObject:document];
+    return documents;
+}
+
++ (void)installConsoleReturnTracker
+{
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        [TSConsoleReturnTracker sharedTracker].isReturnWindow = ^BOOL(NSWindow *window) {
+            for (TSDocument *document in [TSDocument consoleDocuments])
+                if ([document isConsoleReturnWindow:window])
+                    return YES;
+            return NO;
+        };
+    });
+}
+
+// The source, Preview, combined window and log, and the Experiment panels.
+- (BOOL)isConsoleReturnWindow:(NSWindow *)window
+{
+    return window != nil && (window == textWindow || window == self.pdfKitWindow || window == fullSplitWindow ||
+                             window == self.logWindow || window == scrapWindow || window == scrapPDFWindow);
+}
+
++ (NSArray<NSWindow *> *)consoleLowerCandidates
+{
+    NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
+    for (TSDocument *document in [self consoleDocuments])
+        for (NSWindow *window in @[document->textWindow ?: NSNull.null, document.pdfKitWindow ?: NSNull.null,
+                                   document->fullSplitWindow ?: NSNull.null, document.logWindow ?: NSNull.null])
+            if ((id)window != NSNull.null)
+                [windows addObject:window];
+    return windows;
+}
+
++ (NSArray<NSWindow *> *)experimentConsoleLowerCandidates
+{
+    NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
+    for (TSDocument *document in [self consoleDocuments])
+        for (NSWindow *window in @[document->scrapWindow ?: NSNull.null, document->scrapPDFWindow ?: NSNull.null])
+            if ((id)window != NSNull.null)
+                [windows addObject:window];
+    return windows;
+}
+
+// Makes the console key; Show Console in it then returns to origin.
+- (void)makeConsoleKeyReturningTo:(NSWindow *)origin
+{
+    self.consolePendingReturnWindow = (origin == outputWindow) ? nil : origin;
+    [outputWindow makeKeyAndOrderFront: self];
+    self.consolePendingReturnWindow = nil;
+}
+
+// Show Console returns to the window the console was made key from, or else, as when the console
+// is clicked, to the window that was key last among those it returns to.
+- (void)consoleDidBecomeKey
+{
+    self.consoleReturnWindow = self.consolePendingReturnWindow ?: [TSConsoleReturnTracker sharedTracker].lastWindow;
+    self.consolePendingReturnWindow = nil;
+}
+
+- (void)beginConsoleRun
+{
+    [self endConsoleRun];
+    self.consoleRunBehavior = TSConsoleBehaviorFromValue([SUD integerForKey: ConsoleBehaviorKey]);
+    __weak TSDocument *weakSelf = self;
+    self.consoleWaitDetector = [[TSConsoleWaitDetector alloc] initWithHandler:^(TSConsoleWaitDetector *detector, TSConsoleWait wait) {
+        [weakSelf consoleRun:detector waits:wait];
+    }];
+}
+
+- (void)consoleRunStartedTask:(NSTask *)task
+{
+    if (self.consoleWaitTask != nil)
+        return;
+    self.consoleWaitTask = task;
+    [self.consoleWaitDetector startWithProcess:task.processIdentifier];
+}
+
+- (void)consoleRunTaskEnded:(NSTask *)task
+{
+    if (task != nil && task == self.consoleWaitTask)
+        [self.consoleWaitDetector stop];
+}
+
+- (void)endConsoleRun
+{
+    self.consoleRunGeneration++;
+    [self.consoleWaitDetector stop];
+    self.consoleWaitDetector = nil;
+    self.consoleWaitTask = nil;
+}
+
+- (void)consoleRun:(TSConsoleWaitDetector *)detector waits:(TSConsoleWait)wait
+{
+    if (detector != self.consoleWaitDetector || [outputWindow isKeyWindow])
+        return;
+    TSConsoleShowing showing = TSConsoleShowingForWait(NO, (TSConsoleBehavior)self.consoleRunBehavior, wait);
+    if (showing == TSConsoleShowAsKey)
+        [self makeConsoleKeyReturningTo: [NSApp keyWindow]];
+    else if (showing == TSConsoleShowInFront)
+        [outputWindow orderFront: self];
+}
+
+// Show Without Changing Focus: the console comes to the front without the keyboard, and is put back
+// behind the frontmost document window a moment later, unless it is needed by then.
+- (void)showConsoleKeepingFocus
+{
+    if ([NSApp keyWindow] == outputWindow)
+        return;
+    [outputWindow orderFront: self];
+    TSConsoleWindow *console = [outputWindow isKindOfClass:[TSConsoleWindow class]] ? (TSConsoleWindow *)outputWindow : nil;
+    NSUInteger generation = self.consoleRunGeneration, keyCount = console.keyCount, hideCount = console.hideCount;
+    __weak TSDocument *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(TSConsoleLowerDelay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        TSDocument *document = weakSelf;
+        if (document == nil || console == nil || document->outputWindow != console || document.consoleRunGeneration != generation ||
+            console.keyCount != keyCount || console.hideCount != hideCount || ! [console isVisible] || [console isKeyWindow] ||
+            document.consoleWaitDetector.state != TSConsoleNotWaiting)
+            return;
+        TSConsoleLower(console, [TSDocument consoleLowerCandidates]);
+    });
+}
 
 @end

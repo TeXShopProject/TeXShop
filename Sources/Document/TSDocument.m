@@ -59,6 +59,7 @@
 #import "MyPDFKitView.h"
 
 #import "TSConsoleOutput.h"
+#import "TSConsoleWaitDetector.h"
 #import "globals.h"
 #import "GlobalData.h"
 
@@ -309,6 +310,7 @@ withDarkColors = NO;
 	//id result = [super init];
     id result = [super init];
     self = result;
+    [TSDocument installConsoleReturnTracker];
     
     self.docUseAnnotationMenu = NO;
 	
@@ -8391,6 +8393,8 @@ if (! useFullSplitWindow) {
 // Show a piece of TeX output in the console and look in it for errors.
 - (void)showConsoleOutputData: (NSData *)myData
 {
+    // The run that wrote this output; a later run has a detector of its own.
+    TSConsoleWaitDetector *detector = self.consoleWaitDetector;
     dispatch_async(process_queue, ^{
                 NSString        *newOutput, *numberOutput, *searchString, *tempString, *loopString;
                 NSRange        myRange, lineRange, searchRange, testRange, errorRange, pathRange, searchDotsRange, mainRange;
@@ -8494,9 +8498,8 @@ if (! useFullSplitWindow) {
                             // end of new code
                             // -----------
                             
+                            // The console comes forward when TeX waits (TSConsoleWaitDetector).
                             self->errorNumber++;
-                            [self->outputWindow performSelectorOnMainThread:@selector(makeKeyAndOrderFront:)
-                                                                withObject:self waitUntilDone:NO];
                         }
                     }
                 }
@@ -8506,6 +8509,7 @@ if (! useFullSplitWindow) {
                 self->typesetStart = YES;
                 TSAppendConsoleOutput(self->outputText, newOutput,
                     self->consoleCleanStart ? nil : [NSColor redColor]);
+                [detector receiveOutput: newOutput];
                 });
     //        [newOutput release];
             });
@@ -11225,9 +11229,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 		return;
 	if ([self checkRootFile_forTask: RootForConsole])
 		return;	
-	NSWindow *origin = [NSApp keyWindow];
-	self.consoleReturnWindow = (origin == outputWindow) ? nil : origin;
-	[outputWindow makeKeyAndOrderFront: self];
+	[self makeConsoleKeyReturningTo: [NSApp keyWindow]];
 }
 
 - (void)returnFromConsole

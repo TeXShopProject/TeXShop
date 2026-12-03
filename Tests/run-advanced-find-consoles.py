@@ -112,6 +112,13 @@ TYPESET = r'''
 // The start of a typesetting in the console (-[TSDocument completeSaveFinished] in Sources/Typesetting/TSDocument-Jobs.m),
 // taken verbatim.
 #import <Cocoa/Cocoa.h>
+// The run of the console begins here too; the console stub does nothing with it.
+@interface NSObject (TestConsoleRun)
+- (void)beginConsoleRun;
+@end
+@implementation NSObject (TestConsoleRun)
+- (void)beginConsoleRun { }
+@end
 void TestStartTypesetting(NSTextView *outputText, id self)
 {
     BOOL consoleCleanStart = NO, typesetStart = YES;
@@ -194,7 +201,7 @@ def build(tmp, sources):
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-w', '-I', str(tmp), '-I', str(sources),
                     *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa', '-framework', 'PDFKit', '-framework', 'Quartz',
                     str(root / 'Tests/AdvancedFindConsoles.m'), str(tmp / 'console.m'), str(tmp / 'document.m'), str(tmp / 'typeset.m'), str(tmp / 'keys.m'),
-                    str(root / 'Sources/Typesetting/TSExperimentJob.m'), str(root / 'Sources/Typesetting/TSConsoleOutput.m'), *finds,
+                    str(root / 'Sources/Typesetting/TSExperimentJob.m'), str(root / 'Sources/Typesetting/TSConsoleWaitDetector.m'), str(root / 'Sources/Typesetting/TSConsoleOutput.m'), *finds,
                     *(str(p) for p in advanced_find_syntax_sources(root) if p.name != 'TSColorSupportStub.m'),
                     '-o', str(probe)], check=True)
     return probe

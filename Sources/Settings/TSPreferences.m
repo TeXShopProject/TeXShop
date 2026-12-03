@@ -56,6 +56,7 @@
 #import "TSAppDelegate.h" // mitsu 1.29 (O)
 #import "TSDocument.h"
 #import "TSConsoleWindow.h"
+#import "TSConsoleWaitDetector.h"
 #ifdef USESPARKLE
     #import "TSSparkleController.h"
 #endif

@@ -5,6 +5,8 @@
 @property (nonatomic, copy) void (^outputHandler)(NSData *data);
 @property (nonatomic, copy) void (^completionHandler)(int status);
 @property (nonatomic, readonly, getter=isActive) BOOL active;
+// The process started, 0 before it starts or when it could not start.
+@property (nonatomic, readonly) pid_t processIdentifier;
 - (BOOL)startExecutable:(NSString *)path arguments:(NSArray<NSString *> *)arguments
            environment:(NSDictionary<NSString *, NSString *> *)environment
              directory:(NSURL *)directory error:(NSError **)error;

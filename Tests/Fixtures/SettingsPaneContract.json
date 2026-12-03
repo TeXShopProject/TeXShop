@@ -924,6 +924,15 @@
         "value": 1,
         "row": 1,
         "column": 0
+      },
+      {
+        "key": "Y7c-Cn-K2f.tag",
+        "view": "settings.777",
+        "kind": "matrix",
+        "property": "tag",
+        "value": 2,
+        "row": 2,
+        "column": 0
       }
     ],
     "EditorActions": [
@@ -2989,7 +2998,8 @@
           "766.title": "Arbitrary Resize",
           "906.title": "Set ...",
           "PqO-5d-lRv.title": "All consoles start at fixed position",
-          "830.title": "always"
+          "830.title": "always",
+          "Y7c-Cn-K2f.title": "Show Without Changing Focus"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "by Character",
@@ -3104,6 +3114,15 @@
           "property": "title",
           "value": "when error occurs",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "Show Without Changing Focus",
+          "row": 2,
           "column": 0
         },
         {
@@ -5762,7 +5781,8 @@
           "766.title": "Beliebig verändern",
           "906.title": "Auswählen …",
           "PqO-5d-lRv.title": "Fenster immer an fester Position",
-          "830.title": "Immer"
+          "830.title": "Immer",
+          "Y7c-Cn-K2f.title": "Ohne Fokuswechsel anzeigen"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "nach Zeichen",
@@ -5877,6 +5897,15 @@
           "property": "title",
           "value": "Nur bei Fehlern",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "Ohne Fokuswechsel anzeigen",
+          "row": 2,
           "column": 0
         },
         {
@@ -8535,7 +8564,8 @@
           "766.title": "Cambio sin restricciones",
           "906.title": "Elegir...",
           "PqO-5d-lRv.title": "Comenzar con posición fija",
-          "830.title": "Siempre"
+          "830.title": "Siempre",
+          "Y7c-Cn-K2f.title": "Mostrar sin mover el foco"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "Por caracteres",
@@ -8650,6 +8680,15 @@
           "property": "title",
           "value": "Si aparecen errores",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "Mostrar sin mover el foco",
+          "row": 2,
           "column": 0
         },
         {
@@ -11308,7 +11347,8 @@
           "766.title": "Redimensionnement arbitraire",
           "906.title": "Choisir ...",
           "PqO-5d-lRv.title": "Choisir une position fixe",
-          "830.title": "toujours"
+          "830.title": "toujours",
+          "Y7c-Cn-K2f.title": "afficher sans déplacer la cible"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "par caractère",
@@ -11423,6 +11463,15 @@
           "property": "title",
           "value": "en cas d'erreur",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "afficher sans déplacer la cible",
+          "row": 2,
           "column": 0
         },
         {
@@ -14081,7 +14130,8 @@
           "766.title": "Arbitrario",
           "906.title": "Imposta…",
           "PqO-5d-lRv.title": "Posizione predefinita",
-          "830.title": "Sempre"
+          "830.title": "Sempre",
+          "Y7c-Cn-K2f.title": "Mostra senza spostare il punto di inserimento"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "A fine carattere",
@@ -14196,6 +14246,15 @@
           "property": "title",
           "value": "In caso di errore",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "Mostra senza spostare il punto di inserimento",
+          "row": 2,
           "column": 0
         },
         {
@@ -16854,7 +16913,8 @@
           "766.title": "任意の方向",
           "906.title": "設定...",
           "PqO-5d-lRv.title": "いつも同じ位置で開く",
-          "830.title": "常に表示"
+          "830.title": "常に表示",
+          "Y7c-Cn-K2f.title": "表示して入力先はそのまま"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "文字単位で",
@@ -16969,6 +17029,15 @@
           "property": "title",
           "value": "エラーがあったとき表示",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "表示して入力先はそのまま",
+          "row": 2,
           "column": 0
         },
         {
@@ -19627,7 +19696,8 @@
           "766.title": "자유롭게 크기 조절",
           "906.title": "설정...",
           "PqO-5d-lRv.title": "항상 같은 위치에서 열기",
-          "830.title": "항상 표시"
+          "830.title": "항상 표시",
+          "Y7c-Cn-K2f.title": "초점을 이동하지 않고 표시"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "글자 기준",
@@ -19742,6 +19812,15 @@
           "property": "title",
           "value": "오류 발생 시 표시",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "초점을 이동하지 않고 표시",
+          "row": 2,
           "column": 0
         },
         {
@@ -22400,7 +22479,8 @@
           "766.title": "Willekeurig vergroten/verkleinen",
           "906.title": "Stel in...",
           "PqO-5d-lRv.title": "Alle consoles openen op vaste positie",
-          "830.title": "altijd"
+          "830.title": "altijd",
+          "Y7c-Cn-K2f.title": "tonen zonder focus te verplaatsen"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "Per teken",
@@ -22515,6 +22595,15 @@
           "property": "title",
           "value": "als er een fout optreedt",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "tonen zonder focus te verplaatsen",
+          "row": 2,
           "column": 0
         },
         {
@@ -25173,7 +25262,8 @@
           "766.title": "Redimensionar livremente",
           "906.title": "Definir…",
           "PqO-5d-lRv.title": "Abrir sempre numa posição fixa",
-          "830.title": "sempre"
+          "830.title": "sempre",
+          "Y7c-Cn-K2f.title": "mostrar sem mover o foco"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "Por carácter",
@@ -25288,6 +25378,15 @@
           "property": "title",
           "value": "em caso de erros",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "mostrar sem mover o foco",
+          "row": 2,
           "column": 0
         },
         {
@@ -27946,7 +28045,8 @@
           "766.title": "Redimensionar arbitrariamente",
           "906.title": "Escolher...",
           "PqO-5d-lRv.title": "Abrir sempre em uma posição fixa",
-          "830.title": "sempre"
+          "830.title": "sempre",
+          "Y7c-Cn-K2f.title": "mostrar sem mover o foco"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "por Caracter",
@@ -28061,6 +28161,15 @@
           "property": "title",
           "value": "em caso de erros",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "mostrar sem mover o foco",
+          "row": 2,
           "column": 0
         },
         {
@@ -30719,7 +30828,8 @@
           "766.title": "Redimensionare liberă",
           "906.title": "Alegeți…",
           "PqO-5d-lRv.title": "Toate consolele apar la poziția fixată",
-          "830.title": "întotdeauna"
+          "830.title": "întotdeauna",
+          "Y7c-Cn-K2f.title": "afișare fără mutarea focalizării"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "După caracter",
@@ -30834,6 +30944,15 @@
           "property": "title",
           "value": "la apariția unei erori",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "afișare fără mutarea focalizării",
+          "row": 2,
           "column": 0
         },
         {
@@ -33492,7 +33611,8 @@
           "766.title": "任意调整",
           "906.title": "设置…",
           "PqO-5d-lRv.title": "所有控制台从固定位置打开",
-          "830.title": "一直显示"
+          "830.title": "一直显示",
+          "Y7c-Cn-K2f.title": "显示但不移动焦点"
         },
         "SettingsEditor": {
           "UXo-9g-NNW.title": "按字符",
@@ -33607,6 +33727,15 @@
           "property": "title",
           "value": "出现错误时显示",
           "row": 1,
+          "column": 0
+        },
+        {
+          "key": "Y7c-Cn-K2f.title",
+          "view": "settings.777",
+          "kind": "matrix",
+          "property": "title",
+          "value": "显示但不移动焦点",
+          "row": 2,
           "column": 0
         },
         {

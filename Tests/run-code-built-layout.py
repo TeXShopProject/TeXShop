@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-code-built-layout-') as tmp:
                                                  # The keys of globals.m that the list reads; globals.h clashes with the console stubs.
                                                  'extern NSString *DefaultScriptKey, *LatexCommandKey, *TexCommandKey, *LatexGSCommandKey, *TexGSCommandKey, '
                                                  '*KpsetoolKey, *BibTeXengineKey, *MakeIndexEngineKey, *MetaPostEngineKey, *ptexUtfOutputEnabledKey, *EncodingKey, '
-                                                 '*AutomaticUTF8MACtoUTF8ConversionKey, *spellingAutomaticDefaultKey, *spellingLanguageDefaultKey;\n' + engine)
+                                                 '*AutomaticUTF8MACtoUTF8ConversionKey, *spellingAutomaticDefaultKey, *spellingLanguageDefaultKey, *AutoCompleteEnabledKey;\n' + engine)
     (tmp / 'SizeWindow.inc').write_text(size_window + '\n')
     (tmp / 'ShortcutConflictsAlert.inc').write_text(conflicts)
     (tmp / 'LearnedWordsAlert.inc').write_text(learned)
@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-code-built-layout-') as tmp:
     binary = tmp / 'CodeBuiltLayout'
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'PDFKit', '-framework', 'WebKit', '-framework', 'Quartz',
                     '-I', str(tmp), '-I', str(root / 'Tests'), *include_args(root), str(program),
-                    str(root / 'Sources/Typesetting/TSExperimentJob.m'), str(root / 'Sources/Typesetting/TSConsoleOutput.m'),
+                    str(root / 'Sources/Typesetting/TSExperimentJob.m'), str(root / 'Sources/Typesetting/TSConsoleWaitDetector.m'), str(root / 'Sources/Typesetting/TSConsoleOutput.m'),
                     str(root / 'Sources/Settings/TSPreferenceProfile.m'), str(root / 'Sources/App/globals.m'), str(root / 'Sources/Typesetting/TSEnginePathDiscovery.m'),
                     *advanced_find_sources(root, tmp), '-o', str(binary)], check=True)
     extra = []

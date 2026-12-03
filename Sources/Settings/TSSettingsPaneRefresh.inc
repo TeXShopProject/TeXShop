@@ -277,7 +277,7 @@
 - (void)refreshConsoleSettingsFromDefaults:(NSUserDefaults *)defaults
 {
     [self updateConsoleFontTextField];
-    [_consoleMatrix selectCellWithTag:[defaults integerForKey:ConsoleBehaviorKey]];
+    [_consoleMatrix selectCellWithTag:TSConsoleBehaviorFromValue([defaults integerForKey:ConsoleBehaviorKey])];
     [_macroButton setState:[defaults boolForKey:SameFontForMacroKey]];
     if ([defaults boolForKey:ConsoleWidthResizeKey] == YES)
         [_consoleResizeMatrix selectCellWithTag:0];

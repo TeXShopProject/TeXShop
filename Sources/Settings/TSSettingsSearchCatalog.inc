@@ -323,6 +323,7 @@ add(TSSettingsCategoryConsole, @"row.catalog.console.1.1", @"SettingsConsole", @
 add(TSSettingsCategoryConsole, @"row.catalog.console.1.1", @"SettingsConsole", @"766.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryConsole, @"row.catalog.console.1.0", @"SettingsConsole", @"830.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryConsole, @"row.catalog.console.1.0", @"SettingsConsole", @"831.title", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryConsole, @"row.catalog.console.1.0", @"SettingsConsole", @"Y7c-Cn-K2f.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.2.2", @"SettingsConsole", @"PqO-5d-lRv.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.2.2", @"SettingsConsole", @"ga2-ik-lSC.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.5.4", @"SettingsEditor", @"inv-954-item-0.title", TSSettingsSearchWeightChoice);
