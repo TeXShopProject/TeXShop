@@ -49,7 +49,7 @@
 <tr><td>pLaTeX + dvipdfmx</td><td>platex, daarna dvipdfmx</td><td>pbibtex, mendex, pmpost</td></tr>
 <tr><td>LuaLaTeX (Japans)</td><td>lualatex</td><td>upbibtex, upmendex, mpost</td></tr>
 </table>
-<p>De Japanse profielen stellen ook UTF-8 in als codering voor nieuwe documenten, zetten het woordenboek voor de spellingcontrole op automatische taalherkenning en zetten ‘UTF-8-MAC automatisch omzetten naar UTF-8’ aan. pLaTeX + dvipdfmx zet ook ‘Omzetten naar \UTF / \CID van het otf-pakket’ aan, en elk ander profiel zet het uit. Voordat u bevestigt, toont een venster de waarden die het profiel instelt.</p>
+<p>De Japanse profielen stellen ook UTF-8 in als codering voor nieuwe documenten, zetten het woordenboek voor de spellingcontrole op automatische taalherkenning en zetten ‘UTF-8-MAC automatisch omzetten naar UTF-8’ aan. Ook zetten ze toetsbindingen aan, zodat de ¥-toets van een Japans toetsenbord een backslash typt. pLaTeX + dvipdfmx zet ook ‘Omzetten naar \UTF / \CID van het otf-pakket’ aan, en elk ander profiel zet het uit. Voordat u bevestigt, toont een venster de waarden die het profiel instelt.</p>
 
 <h2>Tekens buiten JIS X 0208 met pLaTeX</h2>
 <p>pTeX leest UTF-8-bronnen, maar kent intern alleen de tekens van JIS X 0208, zodat andere tekens, zoals 鷗 in 森鷗外, verloren gaan. Het pakket otf drukt ze af met commando’s als <code>\UTF{9DD7}</code>. Met de instelling ‘Omzetten naar \UTF / \CID van het otf-pakket’ in de groep ‘Japans pLaTeX’ van Instellingen › Zetten kunt u deze tekens gewoon typen:</p>
@@ -76,7 +76,7 @@
 <h2>Het yenteken en de backslash</h2>
 <p>Op Japanse toetsenborden typt de toets op de plaats van de backslash het yenteken ¥, terwijl TeX-commando’s met de backslash \ beginnen.</p>
 <ul>
-<li>Met UTF-8, de codering die de Japanse profielen instellen, zijn ¥ en \ verschillende tekens en worden beide behouden. Zet Bron › Toetsbindingen aan voor het document: de lijst met toetsbindingen die bij TeXShop hoort, maakt van een getypte ¥ een \, en omdat de kolom ‘Plak’ ervan is aangevinkt, ook van de ¥ in tekst die in de bron wordt geplakt. Zie <a href="basic_autocompletion.htm">Toetsbindingen</a>.</li>
+<li>Met UTF-8, de codering die de Japanse profielen instellen, zijn ¥ en \ verschillende tekens en worden beide behouden. De Japanse profielen zetten ook toetsbindingen aan; staan ze uit, zet dan Bron › Toetsbindingen aan voor het document: de lijst met toetsbindingen die bij TeXShop hoort, maakt van een getypte ¥ een \, en omdat de kolom ‘Plak’ ervan is aangevinkt, ook van de ¥ in tekst die in de bron wordt geplakt. Zie <a href="basic_autocompletion.htm">Toetsbindingen</a>.</li>
 <li>Als de codering voor nieuwe documenten een van de Japanse coderingen is, zet TeXShop tijdens het typen en plakken ¥ en \ in elkaar om. Bij Japans (Mac OS, ShiftJIS ¥) en Japans (Shift JIS X0213) toont het bronvenster het TeX-commandoteken als ¥; bij de andere Japanse coderingen als \.</li>
 <li>Wanneer een bestand in een Japanse codering wordt bewaard, worden de backslash en de tilde altijd geschreven als de bytes 0x5C en 0x7E, die TeX verwacht.</li>
 </ul>

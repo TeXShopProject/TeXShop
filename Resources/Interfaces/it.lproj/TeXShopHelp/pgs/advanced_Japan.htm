@@ -49,7 +49,7 @@
 <tr><td>pLaTeX + dvipdfmx</td><td>platex, poi dvipdfmx</td><td>pbibtex, mendex, pmpost</td></tr>
 <tr><td>LuaLaTeX (giapponese)</td><td>lualatex</td><td>upbibtex, upmendex, mpost</td></tr>
 </table>
-<p>I profili giapponesi impostano anche UTF-8 come codifica dei nuovi documenti, impostano il dizionario ortografico sul rilevamento automatico della lingua e attivano «Converti automaticamente UTF-8-MAC in UTF-8». pLaTeX + dvipdfmx attiva inoltre «Converti in \UTF / \CID del pacchetto otf», mentre tutti gli altri profili la disattivano. Prima della conferma, un foglio elenca i valori impostati dal profilo.</p>
+<p>I profili giapponesi impostano anche UTF-8 come codifica dei nuovi documenti, impostano il dizionario ortografico sul rilevamento automatico della lingua e attivano «Converti automaticamente UTF-8-MAC in UTF-8». Attivano anche le associazioni dei tasti, così che il tasto ¥ di una tastiera giapponese inserisca una barra rovesciata. pLaTeX + dvipdfmx attiva inoltre «Converti in \UTF / \CID del pacchetto otf», mentre tutti gli altri profili la disattivano. Prima della conferma, un foglio elenca i valori impostati dal profilo.</p>
 
 <h2>Caratteri esterni a JIS X 0208 con pLaTeX</h2>
 <p>pTeX legge sorgenti in UTF-8, ma internamente conosce solo i caratteri di JIS X 0208, quindi gli altri caratteri, come 鷗 in 森鷗外, vanno persi. Il pacchetto otf li stampa con comandi come <code>\UTF{9DD7}</code>. L’impostazione «Converti in \UTF / \CID del pacchetto otf» nel gruppo «pLaTeX giapponese» di Impostazioni › Compilazione ti permette di digitare questi caratteri così come sono:</p>
@@ -76,7 +76,7 @@
 <h2>Il segno dello yen e la barra rovesciata</h2>
 <p>Sulle tastiere giapponesi il tasto che si trova al posto della barra rovesciata digita il segno dello yen ¥, mentre i comandi TeX iniziano con la barra rovesciata \.</p>
 <ul>
-<li>Con UTF-8, la codifica impostata dai profili giapponesi, ¥ e \ sono caratteri diversi e vengono mantenuti entrambi. Attiva Sorgente › Associazioni dei tasti per il documento: l’elenco delle associazioni dei tasti fornito con TeXShop trasforma un ¥ digitato in \ e, poiché la sua colonna «Incolla» è selezionata, anche il ¥ nel testo incollato nel sorgente. Consulta <a href="basic_autocompletion.htm">Associazioni dei tasti</a>.</li>
+<li>Con UTF-8, la codifica impostata dai profili giapponesi, ¥ e \ sono caratteri diversi e vengono mantenuti entrambi. I profili giapponesi attivano anche le associazioni dei tasti; se sono disattivate, attiva Sorgente › Associazioni dei tasti per il documento: l’elenco delle associazioni dei tasti fornito con TeXShop trasforma un ¥ digitato in \ e, poiché la sua colonna «Incolla» è selezionata, anche il ¥ nel testo incollato nel sorgente. Consulta <a href="basic_autocompletion.htm">Associazioni dei tasti</a>.</li>
 <li>Quando la codifica dei nuovi documenti è una delle codifiche giapponesi, TeXShop converte tra ¥ e \ mentre digiti e incolli. Con Giapponese (Mac OS, ShiftJIS ¥) e Giapponese (Shift JIS X0213), la finestra sorgente mostra il carattere dei comandi TeX come ¥; con le altre codifiche giapponesi mostra \.</li>
 <li>Quando un file viene salvato in una codifica giapponese, la barra rovesciata e la tilde vengono sempre scritte come i byte 0x5C e 0x7E, che TeX si aspetta.</li>
 </ul>

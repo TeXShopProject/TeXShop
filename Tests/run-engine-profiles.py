@@ -40,7 +40,8 @@ def expected(profile, latexmk):
               'TexCommand' if direct else 'TexGSCommand': tex, 'BibTeXengine': bib,
               'MakeIndexEngine': index, 'MetaPostEngine': metapost, 'Kpsetool': kpsewhich, 'ptexUtfOutput': profile == 6}
     if profile in JAPANESE:
-        values.update({'Encoding': 'UTF-8 Unicode', 'AutomaticUTF8MACtoUTF8Conversion': True, 'SpellingAutomaticDefault': True, 'SpellingLanguageDefault': ' '})
+        values.update({'Encoding': 'UTF-8 Unicode', 'AutomaticUTF8MACtoUTF8Conversion': True, 'SpellingAutomaticDefault': True, 'SpellingLanguageDefault': ' ',
+                       'AutoCompleteEnabled': True})
     return values
 
 
@@ -92,6 +93,17 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSDictionary *own = TSEngineProfileValues(p.integerValue, mk.boolValue);
         for (NSString *key in own) {
             id saved = d.values[key];
+            // Key bindings, which the Japanese profiles turn on, do not decide: off, the settings are the profile still.
+            if ([key isEqualToString:@"AutoCompleteEnabled"]) {
+                check(!TSEngineProfileKeyDecidesMatch(key) && TSEngineProfileIsJapanese(p.integerValue), @"only the Japanese profiles write key bindings, which do not decide");
+                d.values[key] = @NO;
+                check(TSEngineProfileMatchingSettings(d, NULL) == p.integerValue, [NSString stringWithFormat:@"profile %@ with key bindings off is the profile still", p]);
+                [d.values removeObjectForKey:key];
+                check(TSEngineProfileMatchingSettings(d, NULL) == p.integerValue, [NSString stringWithFormat:@"profile %@ with the factory key bindings is the profile still", p]);
+                d.values[key] = saved;
+                continue;
+            }
+            check(TSEngineProfileKeyDecidesMatch(key), [NSString stringWithFormat:@"%@ decides the match", key]);
             id other = [own[key] isKindOfClass:NSString.class] ? [own[key] stringByAppendingString:@"x"] : @(![own[key] boolValue] + ([own[key] integerValue] > 1 ? 7 : 0));
             d.values[key] = other;
             check(TSEngineProfileMatchingSettings(d, NULL) == 0, [NSString stringWithFormat:@"profile %@ with another %@ is Custom", p, key]);
@@ -131,6 +143,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSMutableSet *all = [NSMutableSet set];
     for (NSArray<NSNumber *> *section in TSEngineProfileMenuSections()) for (NSNumber *p in section) for (NSNumber *mk in @[@NO, @YES])
         [all addObjectsFromArray:TSEngineProfileValues(p.integerValue, mk.boolValue).allKeys];
+    check([all containsObject:@"AutoCompleteEnabled"], @"a profile writes key bindings");
+    [all removeObject:@"AutoCompleteEnabled"];
     check([[NSSet setWithArray:TSEngineProfileKeys()] isEqualToSet:all] && TSEngineProfileKeys().count == all.count, [NSString stringWithFormat:@"watched keys: %@", TSEngineProfileKeys()]);
     for (NSString *key in @[@"MakeIndexEngine", @"MetaPostEngine", @"BibTeXengine", @"Encoding", @"ptexUtfOutput", @"SpellingLanguageDefault", @"AutomaticUTF8MACtoUTF8Conversion"])
         check([TSEngineProfileKeys() containsObject:key], [NSString stringWithFormat:@"%@ is watched", key]);
@@ -319,7 +333,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         check(TSEngineProfileMatchingSettings(d, &mkNow) == 7 && mkNow, @"after the move, the earlier upLaTeX user is upLaTeX + dvipdfmx with latexmk");
     }
     if (failures) return 1;
-    puts("PASS: 8 profiles x 2 forms write exactly their keys; matching, apply, latexmk in use, first-launch language choice, the earlier factory engine file and the one-time kpsewhich move");
+    puts("PASS: 8 profiles x 2 forms write exactly their keys; matching, apply, latexmk in use, first-launch language choice, key bindings that do not decide, the earlier factory engine file and the one-time kpsewhich move");
 } return 0; }
 '''
 
@@ -339,10 +353,15 @@ MUTATIONS = {
     'no index command': ('    values[MakeIndexEngineKey] = row[5];\n', ''),
     'MetaPost command from the index column': ('    values[MetaPostEngineKey] = row[6];', '    values[MetaPostEngineKey] = row[5];'),
     'upLaTeX latexmk with mendex': ('-e \\"$bibtex=q/upbibtex/\\" -e \\"$makeindex=q/upmendex/\\" %@', '-e \\"$bibtex=q/upbibtex/\\" -e \\"$makeindex=q/mendex/\\" %@'),
-    'match only the commands': ('                for (NSString *key in values)\n                    if (![ignored isEqualToString:key] && !TSEngineProfileSame',
+    'match only the commands': ('                for (NSString *key in values)\n                    if (TSEngineProfileKeyDecidesMatch(key) && ![ignored isEqualToString:key] && !TSEngineProfileSame',
                                 '                for (NSString *key in @[DefaultScriptKey, LatexCommandKey, TexCommandKey, LatexGSCommandKey, TexGSCommandKey, BibTeXengineKey])\n                    if (values[key] != nil && !TSEngineProfileSame'),
-    'index command not watched': ('[keys addObjectsFromArray:[TSEngineProfileValues(profile.integerValue, form.boolValue).allKeys sortedArrayUsingSelector:@selector(compare:)]];',
-                                  '{ NSMutableArray *k = [[TSEngineProfileValues(profile.integerValue, form.boolValue).allKeys sortedArrayUsingSelector:@selector(compare:)] mutableCopy]; [k removeObject:MakeIndexEngineKey]; [keys addObjectsFromArray:k]; }'),
+    'index command not watched': ('if (TSEngineProfileKeyDecidesMatch(key)) [keys addObject:key];', 'if (TSEngineProfileKeyDecidesMatch(key) && ![key isEqualToString:MakeIndexEngineKey]) [keys addObject:key];'),
+    'key bindings watched': ('if (TSEngineProfileKeyDecidesMatch(key)) [keys addObject:key];', '[keys addObject:key];'),
+    'key bindings decide': ('    return ![key isEqualToString:AutoCompleteEnabledKey];', '    return YES;'),
+    'nothing decides but the commands': ('    return ![key isEqualToString:AutoCompleteEnabledKey];', '    return ![key isEqualToString:AutoCompleteEnabledKey] && ![key isEqualToString:EncodingKey];'),
+    'no key bindings': ('        values[AutoCompleteEnabledKey] = @YES;\n', ''),
+    'key bindings off': ('        values[AutoCompleteEnabledKey] = @YES;', '        values[AutoCompleteEnabledKey] = @NO;'),
+    'match checks key bindings': ('if (TSEngineProfileKeyDecidesMatch(key) && ![ignored', 'if (![ignored'),
     'watcher calls for every key': ('        if (_pending) return;\n', ''),
     'watcher off the main queue': ('    dispatch_async(dispatch_get_main_queue(), ^{', '    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{'),
     'match only one form': ("for (NSNumber *form in @[@NO, @YES]) {", "for (NSNumber *form in @[@NO]) {"),
@@ -364,7 +383,7 @@ MUTATIONS = {
     'kpsewhich not written': ('    values[KpsetoolKey] = [@"kpsewhich -progname=" stringByAppendingString:row[7]];\n', ''),
     'kpsewhich with -format=tex': ('[@"kpsewhich -progname=" stringByAppendingString:row[7]]', '[[@"kpsewhich -progname=" stringByAppendingString:row[7]] stringByAppendingString:@" -format=tex"]'),
     'upLaTeX finds files as pLaTeX': ('@"upmpost", @"uplatex"]', '@"upmpost", @"platex"]'),
-    'kpsewhich does not decide': ('if (![ignored isEqualToString:key] && !TSEngineProfileSame', 'if (![KpsetoolKey isEqualToString:key] && !TSEngineProfileSame'),
+    'kpsewhich does not decide': ('![ignored isEqualToString:key] && !TSEngineProfileSame', '![KpsetoolKey isEqualToString:key] && !TSEngineProfileSame'),
     'kpsewhich moved at every launch': ('    if ([done respondsToSelector:@selector(boolValue)] && [done boolValue]) return;\n', '    (void)done;\n'),
     'kpsewhich typed by hand moved': ('    if (factory) {\n', '    if (YES || factory) {\n'),
     'earlier factory kpsewhich kept': ('        } else if (earlier)\n            [defaults removeObjectForKey:KpsetoolKey];\n', '        }\n'),

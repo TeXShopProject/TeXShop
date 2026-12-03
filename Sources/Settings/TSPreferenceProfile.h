@@ -29,13 +29,16 @@ FOUNDATION_EXPORT NSDictionary<TSPreferenceKey, id> *TSEngineProfileValues(TSEng
 /// Whether a stored setting has the value a profile writes: a stored "NO" is the same switch as NO, and blanks
 /// around a command do not count.
 FOUNDATION_EXPORT BOOL TSEngineProfileSame(id _Nullable value, id _Nullable expected);
-/// The profile all of whose values the settings have now, or TSEngineProfileNone (Custom).
+/// Whether the stored value of a key that profiles write decides which profile the settings match. Key bindings,
+/// which the Japanese profiles turn on, do not: turning them off afterwards keeps the profile.
+FOUNDATION_EXPORT BOOL TSEngineProfileKeyDecidesMatch(TSPreferenceKey key);
+/// The profile all of whose values the settings have now, key bindings aside, or TSEngineProfileNone (Custom).
 /// *latexmk tells which of its two forms they match.
 FOUNDATION_EXPORT TSEngineProfile TSEngineProfileMatchingSettings(NSUserDefaults *defaults, BOOL * _Nullable latexmk);
 /// Whether the settings run latexmk now: the form of the matching profile, or, for commands
 /// typed by hand, whether the LaTeX command of the default method starts with latexmk.
 FOUNDATION_EXPORT BOOL TSEngineProfileSettingsUseLatexmk(NSUserDefaults *defaults);
-/// Every key that some profile writes, in either form.
+/// Every key that some profile writes, in either form, and that decides the match.
 FOUNDATION_EXPORT NSArray<TSPreferenceKey> *TSEngineProfileKeys(void);
 /// Calls the handler on the main queue, once for a burst of changes, after any key of
 /// TSEngineProfileKeys changes in the defaults, also from another process. Stops when released.

@@ -49,7 +49,7 @@
 <tr><td>pLaTeX + dvipdfmx</td><td>platex y luego dvipdfmx</td><td>pbibtex, mendex, pmpost</td></tr>
 <tr><td>LuaLaTeX (japonés)</td><td>lualatex</td><td>upbibtex, upmendex, mpost</td></tr>
 </table>
-<p>Los perfiles japoneses también establecen UTF-8 como codificación de los documentos nuevos, ajustan el diccionario ortográfico a la detección automática del idioma y activan «Convertir automáticamente UTF-8-MAC a UTF-8». pLaTeX + dvipdfmx activa además «Convertir a \UTF / \CID del paquete otf», y todos los demás perfiles lo desactivan. Antes de confirmar, una hoja muestra los valores que establece el perfil.</p>
+<p>Los perfiles japoneses también establecen UTF-8 como codificación de los documentos nuevos, ajustan el diccionario ortográfico a la detección automática del idioma y activan «Convertir automáticamente UTF-8-MAC a UTF-8». También activan las combinaciones de teclas, para que la tecla ¥ de un teclado japonés escriba una barra invertida. pLaTeX + dvipdfmx activa además «Convertir a \UTF / \CID del paquete otf», y todos los demás perfiles lo desactivan. Antes de confirmar, una hoja muestra los valores que establece el perfil.</p>
 
 <h2>Caracteres fuera de JIS X 0208 con pLaTeX</h2>
 <p>pTeX lee código fuente en UTF-8, pero internamente solo conoce los caracteres de JIS X 0208, de modo que los demás caracteres, como 鷗 en 森鷗外, se pierden. El paquete otf los imprime con comandos como <code>\UTF{9DD7}</code>. El ajuste «Convertir a \UTF / \CID del paquete otf» del grupo «pLaTeX japonés» de Ajustes › Composición permite escribir estos caracteres tal cual:</p>
@@ -76,7 +76,7 @@
 <h2>El signo del yen y la barra invertida</h2>
 <p>En los teclados japoneses, la tecla situada en el lugar de la barra invertida escribe el signo del yen ¥, mientras que los comandos de TeX empiezan con la barra invertida \.</p>
 <ul>
-<li>Con UTF-8, la codificación que establecen los perfiles japoneses, ¥ y \ son caracteres distintos y ambos se conservan. Active Código › Combinaciones de teclas para el documento: la lista de combinaciones de teclas que incluye TeXShop convierte un ¥ escrito en \ y, como su columna «Pegar» está marcada, también el ¥ del texto pegado en el archivo fuente. Consulte <a href="basic_autocompletion.htm">Combinaciones de teclas</a>.</li>
+<li>Con UTF-8, la codificación que establecen los perfiles japoneses, ¥ y \ son caracteres distintos y ambos se conservan. Los perfiles japoneses también activan las combinaciones de teclas; si están desactivadas, active Código › Combinaciones de teclas para el documento: la lista de combinaciones de teclas que incluye TeXShop convierte un ¥ escrito en \ y, como su columna «Pegar» está marcada, también el ¥ del texto pegado en el archivo fuente. Consulte <a href="basic_autocompletion.htm">Combinaciones de teclas</a>.</li>
 <li>Cuando la codificación de los documentos nuevos es una de las codificaciones japonesas, TeXShop convierte entre ¥ y \ al escribir y al pegar. Con Japonés (Mac OS, ShiftJIS ¥) y Japonés (Shift JIS X0213), la ventana de código muestra el carácter de comando de TeX como ¥; con las demás codificaciones japonesas, lo muestra como \.</li>
 <li>Al guardar un archivo en una codificación japonesa, la barra invertida y la tilde se escriben siempre como los bytes 0x5C y 0x7E, que es lo que TeX espera.</li>
 </ul>

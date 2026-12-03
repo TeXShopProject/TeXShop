@@ -122,7 +122,7 @@ typedef NS_CLOSED_ENUM(NSUInteger, TSSettingsFontDestination) {
 static CGFloat const TSEngineProfileListWidth = 450, TSEngineProfileListNameWidth = 200, TSEngineProfileListDotWidth = 12;
 
 // One row: the name of the setting, the value shown, whether the value is a command, whether applying the profile
-// changes the setting, and the keys the row writes. In Settings order: Typesetting, then Documents and Spelling for
+// changes the setting, and the keys the row writes. In Settings order: Typesetting, then Documents, Spelling and Keyboard for
 // the Japanese profiles. The names are short forms of those in Settings, each on one line.
 static NSArray<NSArray *> *TSEngineProfileListRows(TSEngineProfile profile, BOOL latexmk, NSUserDefaults *settings)
 {
@@ -162,6 +162,9 @@ static NSArray<NSArray *> *TSEngineProfileListRows(TSEngineProfile profile, BOOL
         [rows addObject:@[NSLocalizedString(@"Engine profile row: Dictionary", @"Engine profile list: Dictionary of Settings > Spelling"), NSLocalizedString(@"Automatic Language", @""), @NO,
                           @(settings != nil && ![settings boolForKey:spellingAutomaticDefaultKey]), @[spellingAutomaticDefaultKey, spellingLanguageDefaultKey]]];
     }
+    if (values[AutoCompleteEnabledKey] != nil)
+        add(NSLocalizedString(@"Engine profile row: Key Bindings", @"Engine profile list: Key Bindings of Settings > Keyboard"),
+            onOff(AutoCompleteEnabledKey), NO, AutoCompleteEnabledKey);
     return rows;
 }
 
@@ -219,8 +222,11 @@ static CGFloat const TSEngineProfileListDotRaise = 1.5;
 
 - (BOOL)keepsChangedValues
 {
-    for (NSUInteger i = 0; i < _rows.count; i++)
-        if ([_rows[i][3] boolValue] && ![self rowIsSet:i]) return YES;
+    // Only values that decide the match count: key bindings left off keep the profile.
+    for (NSUInteger i = 0; i < _rows.count; i++) {
+        if (![_rows[i][3] boolValue] || [self rowIsSet:i]) continue;
+        for (TSPreferenceKey key in _rows[i][4]) if (TSEngineProfileKeyDecidesMatch(key)) return YES;
+    }
     return NO;
 }
 
@@ -962,8 +968,8 @@ NSArray<NSString *> *TSAlternateEngineInfoLines(NSMenu *mainMenu)
 //==============================================================================
 
 // The profile menu of Settings > Typesetting shows the profile all of whose settings are set
-// now, or Custom when none is.
-// Every setting some profile writes, as stored now.
+// now, key bindings aside, or Custom when none is.
+// Every setting some profile writes and that decides the match, as stored now.
 static NSDictionary<TSPreferenceKey, id> *TSEngineProfileSettingsNow(NSUserDefaults *defaults)
 {
     NSMutableDictionary *settings = [NSMutableDictionary dictionary];
@@ -1019,7 +1025,7 @@ static NSDictionary<TSPreferenceKey, id> *TSEngineProfileSettingsNow(NSUserDefau
 // Choosing a profile in the menu asks at once whether to apply it, with latexmk or without, and
 // lists what it sets; a value turned off in the list keeps the setting in use. The paths are set
 // apart, with Detect Paths. Cancel changes nothing, and the menu shows the settings again, as it
-// does after Apply: Custom when a value was turned off.
+// does after Apply: Custom when a value other than key bindings was turned off.
 - (IBAction)applyEngineProfile:(id)sender
 {
     // Read the choice first: committing a command being edited refreshes the menu.
@@ -1034,7 +1040,8 @@ static NSDictionary<TSPreferenceKey, id> *TSEngineProfileSettingsNow(NSUserDefau
     TSEngineProfileSheet *sheet = [[TSEngineProfileSheet alloc] initWithProfile:profile latexmk:TSEngineProfileSettingsUseLatexmk(SUD) settings:SUD];
     [sheet beginSheetForWindow:_prefsWindow completionHandler:^(NSModalResponse response) {
         self.engineProfileAsked = TSEngineProfileNone;
-        // The list leaves out the values turned off; with one of them turned off, the menu shows Custom.
+        // The list leaves out the values turned off; with one of them other than key bindings turned off,
+        // the menu shows Custom.
         if (response == NSModalResponseOK && !self.endingPreferences) {
             [self applyEngineProfileValues:sheet.valuesToApply];
             self.engineProfileLeftSettings = sheet.list.keepsChangedValues ? TSEngineProfileSettingsNow(SUD) : nil;
