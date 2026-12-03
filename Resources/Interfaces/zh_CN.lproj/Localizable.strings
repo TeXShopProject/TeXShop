@@ -366,6 +366,7 @@
 "Engine profile row: New Document Encoding" = "新文稿的编码";
 "Engine profile row: UTF-8-MAC Conversion" = "UTF-8-MAC自动转换";
 "Engine profile row: Dictionary" = "词典";
+"Engine profile row: Key Bindings" = "按键绑定";
 "Detect Paths" = "自动检测路径";
 "%@ (Not Found)" = "%@（未找到）";
 "%1$@ (%2$@)" = "%1$@（%2$@）";

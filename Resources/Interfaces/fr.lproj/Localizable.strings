@@ -369,6 +369,7 @@
 "Engine profile row: New Document Encoding" = "Encodage des nouveaux documents";
 "Engine profile row: UTF-8-MAC Conversion" = "Conversion UTF-8-MAC";
 "Engine profile row: Dictionary" = "Dictionnaire";
+"Engine profile row: Key Bindings" = "Raccourcis de saisie";
 "Detect Paths" = "Détecter les chemins";
 "%@ (Not Found)" = "%@ (introuvable)";
 "%1$@ (%2$@)" = "%1$@ (%2$@)";

@@ -107,8 +107,16 @@ NSDictionary<TSPreferenceKey, id> *TSEngineProfileValues(TSEngineProfile profile
         // stored as the Settings choice of Automatic stores it.
         values[spellingAutomaticDefaultKey] = @YES;
         values[spellingLanguageDefaultKey] = @" ";
+        // Key bindings on, so that the ¥ key of a Japanese keyboard types a backslash. Applying the profile turns
+        // them on, but they do not decide which profile the settings match (TSEngineProfileKeyDecidesMatch).
+        values[AutoCompleteEnabledKey] = @YES;
     }
     return values;
+}
+
+BOOL TSEngineProfileKeyDecidesMatch(TSPreferenceKey key)
+{
+    return ![key isEqualToString:AutoCompleteEnabledKey];
 }
 
 // Equal in meaning: a stored "NO" is the same switch as @NO, and blanks around a command and the
@@ -127,7 +135,7 @@ BOOL TSEngineProfileSame(id value, id expected)
             isEqualToString:TSTeXCommandWithOneHyphenOptions([expected stringByTrimmingCharactersInSet:blank])];
 }
 
-// The profile all of whose values but those of the ignored key the settings have now.
+// The profile all of whose values but key bindings and the ignored key the settings have now.
 static TSEngineProfile TSEngineProfileMatchingSettingsBut(NSUserDefaults *defaults, TSPreferenceKey _Nullable ignored, BOOL *latexmk)
 {
     for (NSArray<NSNumber *> *section in TSEngineProfileMenuSections())
@@ -135,10 +143,10 @@ static TSEngineProfile TSEngineProfileMatchingSettingsBut(NSUserDefaults *defaul
             for (NSNumber *form in @[@NO, @YES]) {
                 NSDictionary *values = TSEngineProfileValues(number.integerValue, form.boolValue);
                 BOOL same = YES;
-                // Every value the profile writes decides, the settings that go with the commands too:
-                // a change to any of them makes the settings Custom.
+                // Every value the profile writes decides, the settings that go with the commands too,
+                // except key bindings: a change to any other of them makes the settings Custom.
                 for (NSString *key in values)
-                    if (![ignored isEqualToString:key] && !TSEngineProfileSame([defaults objectForKey:key], values[key])) { same = NO; break; }
+                    if (TSEngineProfileKeyDecidesMatch(key) && ![ignored isEqualToString:key] && !TSEngineProfileSame([defaults objectForKey:key], values[key])) { same = NO; break; }
                 if (!same) continue;
                 if (latexmk != NULL) *latexmk = form.boolValue;
                 return number.integerValue;
@@ -167,7 +175,8 @@ NSArray<TSPreferenceKey> *TSEngineProfileKeys(void)
     for (NSArray<NSNumber *> *section in TSEngineProfileMenuSections())
         for (NSNumber *profile in section)
             for (NSNumber *form in @[@NO, @YES])
-                [keys addObjectsFromArray:[TSEngineProfileValues(profile.integerValue, form.boolValue).allKeys sortedArrayUsingSelector:@selector(compare:)]];
+                for (TSPreferenceKey key in [TSEngineProfileValues(profile.integerValue, form.boolValue).allKeys sortedArrayUsingSelector:@selector(compare:)])
+                    if (TSEngineProfileKeyDecidesMatch(key)) [keys addObject:key];
     return keys.array;
 }
 

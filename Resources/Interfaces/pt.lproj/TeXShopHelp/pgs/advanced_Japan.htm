@@ -49,7 +49,7 @@
 <tr><td>pLaTeX + dvipdfmx</td><td>platex e depois dvipdfmx</td><td>pbibtex, mendex, pmpost</td></tr>
 <tr><td>LuaLaTeX (japonês)</td><td>lualatex</td><td>upbibtex, upmendex, mpost</td></tr>
 </table>
-<p>Os perfis japoneses também definem UTF-8 como codificação dos novos documentos, definem o dicionário ortográfico como detecção automática do idioma e ativam “Converter automaticamente UTF-8-MAC para UTF-8”. pLaTeX + dvipdfmx também ativa “Converter para \UTF / \CID do pacote otf”, e todos os outros perfis o desativam. Uma folha lista os valores que o perfil define antes de você confirmar.</p>
+<p>Os perfis japoneses também definem UTF-8 como codificação dos novos documentos, definem o dicionário ortográfico como detecção automática do idioma e ativam “Converter automaticamente UTF-8-MAC para UTF-8”. Também ativam as associações de teclas, para que a tecla ¥ de um teclado japonês digite uma barra invertida. pLaTeX + dvipdfmx também ativa “Converter para \UTF / \CID do pacote otf”, e todos os outros perfis o desativam. Uma folha lista os valores que o perfil define antes de você confirmar.</p>
 
 <h2>Caracteres fora do JIS X 0208 com o pLaTeX</h2>
 <p>O pTeX lê código-fonte em UTF-8, mas internamente conhece apenas os caracteres do JIS X 0208; por isso, outros caracteres, como 鷗 em 森鷗外, se perdem. O pacote otf os imprime com comandos como <code>\UTF{9DD7}</code>. O ajuste “Converter para \UTF / \CID do pacote otf”, no grupo “pLaTeX japonês” de Ajustes › Composição, permite digitar esses caracteres como eles são:</p>
@@ -76,7 +76,7 @@
 <h2>O sinal de iene e a barra invertida</h2>
 <p>Nos teclados japoneses, a tecla no lugar da barra invertida digita o sinal de iene ¥, enquanto os comandos do TeX começam com a barra invertida \.</p>
 <ul>
-<li>Com o UTF-8, a codificação que os perfis japoneses definem, ¥ e \ são caracteres diferentes, e ambos são mantidos. Ative Código-fonte › Associações de teclas para o documento: a lista de associações de teclas que vem com o TeXShop transforma um ¥ digitado em \ e, como a sua coluna Colar está marcada, também o ¥ do texto colado no código-fonte. Consulte <a href="basic_autocompletion.htm">Associações de teclas</a>.</li>
+<li>Com o UTF-8, a codificação que os perfis japoneses definem, ¥ e \ são caracteres diferentes, e ambos são mantidos. Os perfis japoneses também ativam as associações de teclas; se estiverem desativadas, ative Código-fonte › Associações de teclas para o documento: a lista de associações de teclas que vem com o TeXShop transforma um ¥ digitado em \ e, como a sua coluna Colar está marcada, também o ¥ do texto colado no código-fonte. Consulte <a href="basic_autocompletion.htm">Associações de teclas</a>.</li>
 <li>Quando a codificação dos novos documentos é uma das codificações japonesas, o TeXShop converte entre ¥ e \ enquanto você digita e cola. Com Japonês (Mac OS, ShiftJIS ¥) e Japonês (Shift JIS X0213), a janela do código-fonte mostra o caractere de comando do TeX como ¥; com as outras codificações japonesas, mostra \.</li>
 <li>Quando um arquivo é salvo em uma codificação japonesa, a barra invertida e o til são sempre gravados como os bytes 0x5C e 0x7E, que o TeX espera.</li>
 </ul>

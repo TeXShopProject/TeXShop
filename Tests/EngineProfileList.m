@@ -183,7 +183,7 @@ int main(int argc, char **argv) { @autoreleasepool {
                 ChooseLatexmk(sheet, on.boolValue); [states addObject:State(sheet)];
                 NSDictionary *keys = Keys(sheet);
                 // Values turned off: the first two that change; latexmk chosen the other way and back; then every one
-                // off, and the first turned on again. Each step says which rows it clicked.
+                // off, the first turned on again, every one on, and the last off. Each step says which rows it clicked.
                 NSMutableArray *steps = [NSMutableArray array];
                 if ([input[@"stepLanguages"] containsObject:Language]) {
                     NSArray *rows = Sorted(Boxes(sheet));
@@ -199,6 +199,15 @@ int main(int argc, char **argv) { @autoreleasepool {
                     NSArray *again = rows.count ? @[rows[0]] : @[];
                     for (NSNumber *r in again) [Boxes(sheet)[r] performClick:nil];
                     [steps addObject:@{@"clicked": again, @"state": State(sheet), @"keys": Keys(sheet)}];
+                    // Every value on again, then only the last turned off: for the Japanese profiles, key bindings,
+                    // which do not decide the match.
+                    NSMutableArray *back = [NSMutableArray array];
+                    boxes = Boxes(sheet);
+                    for (NSNumber *r in Sorted(boxes)) if ([(NSButton *)boxes[r] state] == NSControlStateValueOff) { [back addObject:r]; [boxes[r] performClick:nil]; }
+                    [steps addObject:@{@"clicked": back, @"state": State(sheet), @"keys": Keys(sheet)}];
+                    NSArray *last = rows.count ? @[rows.lastObject] : @[];
+                    for (NSNumber *r in last) [Boxes(sheet)[r] performClick:nil];
+                    [steps addObject:@{@"clicked": last, @"state": State(sheet), @"keys": Keys(sheet)}];
                 }
                 [sheets addObject:@{@"scenario": name, @"profile": profile, @"latexmk": on, @"states": states, @"steps": steps, @"keys": keys}];
             }

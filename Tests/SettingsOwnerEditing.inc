@@ -279,7 +279,7 @@ static void CheckOwnerEditing(TSPreferences *owner, TSSettingsWindowController *
     NSString *(^listValue)(NSInteger)=^NSString *(NSInteger row){return [[(NSTextField *)[listRows() cellAtColumnIndex:3 rowIndex:row].contentView stringValue] stringByReplacingOccurrencesOfString:@"\u2060" withString:@""];};
     BOOL (^listMarked)(NSInteger)=^BOOL(NSInteger row){return [[listRows() cellAtColumnIndex:2 rowIndex:row].contentView.identifier isEqual:@"settings.engine-profile-list.changes"] && [[listRows() cellAtColumnIndex:0 rowIndex:row].contentView isKindOfClass:NSButton.class];};
     NSDictionary *upValues=TSEngineProfileValues(TSEngineProfileUpLaTeXDvipdfmx,latexmk.selectedSegment==1);
-    Check(profileList!=nil && latexmk.target==profileList && listRows().numberOfRows==11,@"The sheet lists the eleven settings a Japanese profile sets, and latexmk belongs to the list");
+    Check(profileList!=nil && latexmk.target==profileList && listRows().numberOfRows==12,@"The sheet lists the twelve settings a Japanese profile sets, and latexmk belongs to the list");
     Check([listValue(2) isEqual:upValues[LatexGSCommandKey]] && [listValue(3) isEqual:@"kpsewhich -progname=uplatex"] && listMarked(3)==![[TSIsolatedAppKitDefaults stringForKey:KpsetoolKey] isEqual:@"kpsewhich -progname=uplatex"]
           && [listValue(6) isEqual:@"upmpost"] && !listMarked(6) && listMarked(5)==![[TSIsolatedAppKitDefaults stringForKey:MakeIndexEngineKey] isEqual:@"upmendex"],
           @"The list shows the profile's values and marks those that differ from the settings in use, not from the factory settings");
@@ -318,6 +318,15 @@ static void CheckOwnerEditing(TSPreferences *owner, TSSettingsWindowController *
     Check([[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:profileCommand] && latexGS.currentEditor==nil && [latexGS.stringValue isEqual:profileCommand],@"Profile application releases the pre-application editor");
     Check([[TSIsolatedAppKitDefaults stringForKey:TetexBinPath] ?: @"" isEqual:texPath ?: @""] && [[TSIsolatedAppKitDefaults stringForKey:GSBinPath] ?: @"" isEqual:gsPath ?: @""],@"Applying a profile leaves the paths to Detect Paths");
     Check(profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx && [TSIsolatedAppKitDefaults integerForKey:tabsKey]==22,@"The applied profile is shown and other settings stay");
+    // A Japanese profile turns key bindings on; turned off afterwards, they leave the profile in the menu.
+    Check([TSIsolatedAppKitDefaults boolForKey:AutoCompleteEnabledKey],@"A Japanese profile turns key bindings on");
+    [TSIsolatedAppKitDefaults setBool:NO forKey:AutoCompleteEnabledKey];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+    [owner performSelector:NSSelectorFromString(@"refreshEngineProfileFromDefaults:") withObject:TSIsolatedAppKitDefaults];
+#pragma clang diagnostic pop
+    Check(profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx,@"Key bindings turned off after a Japanese profile leave the profile in the menu");
+    [TSIsolatedAppKitDefaults setBool:YES forKey:AutoCompleteEnabledKey];
     [shell selectCategoryIdentifier:TSSettingsCategoryGeneral];
     Check([[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:profileCommand],@"Later navigation cannot restore the pre-profile text");
     // A value turned off in the list keeps the setting in use; the others are written, and the menu shows Custom at once.
