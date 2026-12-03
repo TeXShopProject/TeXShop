@@ -264,6 +264,9 @@ for(NSString *key in enu)
     if (! fileIsTex)
 		return;
 
+	// "Return to the original window" brings the keyboard back here when the Preview is updated.
+	[self recordTypesetReturn];
+
 	useTempEngine = YES;
 	tempEngine = type;
 
@@ -342,6 +345,9 @@ for(NSString *key in enu)
 
 	if (! fileIsTex)
 		return;
+
+	// "Return to the original window" brings the keyboard back here when the Preview is updated.
+	[self recordTypesetReturn];
 
 	typesetContinuously = continuous;
 
@@ -2148,6 +2154,72 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 // end change
 }
 
+// The keyboard is in this window and part of it when typesetting begins. A field being edited
+// stands for its field editor. A root typeset for another file keeps the place handed over by that file.
+- (void) recordTypesetReturn
+{
+    if (self.typesetReturnHandedOver) {
+        self.typesetReturnHandedOver = NO;
+        return;
+    }
+    NSWindow *window = [NSApp keyWindow];
+    NSResponder *responder = window.firstResponder;
+    if ([responder isKindOfClass: [NSTextView class]] && [(NSTextView *)responder isFieldEditor]
+        && [[(NSTextView *)responder delegate] isKindOfClass: [NSResponder class]])
+        responder = (NSResponder *)[(NSTextView *)responder delegate];
+    [self setTypesetReturnWindow: window responder: responder];
+}
+
+- (void) setTypesetReturnWindow:(NSWindow *)window responder:(NSResponder *)responder
+{
+    self.typesetReturnWindow = window;
+    self.typesetReturnResponder = responder;
+}
+
+// This document is typeset as the root of the other one: the keyboard returns to where typesetting
+// began in the other one, also through a root of this root.
+- (void) takeTypesetReturnFrom:(TSDocument *)document
+{
+    [self setTypesetReturnWindow: document.typesetReturnWindow responder: document.typesetReturnResponder];
+    self.typesetReturnHandedOver = YES;
+}
+
+// The windows typesetting returns to, as in separate windows: those with the source, the console and the log.
+- (BOOL) holdsTypesetReturnWindow:(NSWindow *)window
+{
+    return window != nil && (window == textWindow || window == fullSplitWindow || window == outputWindow || window == self.logWindow);
+}
+
+// "Return to the original window" in the single window: the keyboard goes back to where it was when
+// typesetting began, the source or the Preview in one of their parts, or the console or the log, also of
+// the file typeset with this one as its root.
+- (BOOL) returnAfterTypesetInFullSplitWindow
+{
+    if ([SUD integerForKey: BringFrontOnTypesetKey] != 2)
+        return NO;
+    NSWindow *window = self.typesetReturnWindow;
+    if (window == nil || ! [window isVisible])
+        return NO;
+    TSDocument *owner = [self holdsTypesetReturnWindow: window] ? self : nil;
+    for (id document in [[NSDocumentController sharedDocumentController] documents])
+        if (owner == nil && [document isKindOfClass: [TSDocument class]] && [(TSDocument *)document holdsTypesetReturnWindow: window])
+            owner = document;
+    if (owner == nil)
+        return NO;
+    if (window != fullSplitWindow)
+        [window makeKeyAndOrderFront: self];
+    NSResponder *responder = self.typesetReturnResponder;
+    if ([responder isKindOfClass: [NSView class]] && [(NSView *)responder window] == window
+        && ! [(NSView *)responder isHiddenOrHasHiddenAncestor] && [window makeFirstResponder: responder])
+        return YES;
+    // A part that is hidden or no longer in the window, such as the lower part of a source that was
+    // unsplit, does not take the keyboard. In a single window the Preview takes it instead, or the
+    // source when the Preview is folded away.
+    if (window == [owner fullSplitWindow])
+        [window makeFirstResponder: [owner.fullSplitDivider isFolded: NO] ? [owner textView] : owner.myPDFKitView];
+    return YES;
+}
+
 - (void) doTypeset: sender;
 
  {
@@ -2532,7 +2604,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                         if (front) {
                             [fullSplitWindow makeKeyAndOrderFront: self];
                             // A Preview folded away stays folded and does not take the keyboard.
-                            if (! [self.fullSplitDivider isFolded: NO])
+                            if (! [self returnAfterTypesetInFullSplitWindow] && ! [self.fullSplitDivider isFolded: NO])
                                 [fullSplitWindow makeFirstResponder:self.myPDFKitView];
                         }
                         {
@@ -2710,7 +2782,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                         if (front) {
                             [fullSplitWindow makeKeyAndOrderFront: self];
                             // A Preview folded away stays folded and does not take the keyboard.
-                            if (! [self.fullSplitDivider isFolded: NO])
+                            if (! [self returnAfterTypesetInFullSplitWindow] && ! [self.fullSplitDivider isFolded: NO])
                                 [fullSplitWindow makeFirstResponder:self.myPDFKitView];
                         }
                         {

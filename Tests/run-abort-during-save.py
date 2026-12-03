@@ -88,6 +88,7 @@ static void RecordSheet(id delegate, SEL selector, void *info)
 - (BOOL)experimentHasKeyWindow { return NO; }
 - (void)killRunningTasks { Record(@"jobs stopped"); }
 - (void)fixMacroMenu {}
+- (void)recordTypesetReturn {}
 - (void)checkFileLinksA {}
 - (void)RescanMagicComments:(id)sender {}
 - (NSString *)windowNibName { return @"TSDocument"; }
