@@ -20,7 +20,7 @@ program = r'''
 @property NSInteger state, showCount, removeCount, releaseCount, releaseBeforeRemove, placeBeforeShow;
 @property Node *shownBy;
 @property NSRect frame;
-@property id parentWindow, window, child;
+@property id parentWindow, window, child, firstResponder;
 @property Node *pdfKitSplitView;
 @property BOOL previewClosed, hidden;
 - (NSRect)bounds;
@@ -82,8 +82,13 @@ static Defaults *defaults;
 - (BOOL)canUseOneWindow;
 - (void)doSeparateWindows:(id)sender;
 - (void)annotationBarFollowWindowChange;
+- (void)fullSplitKeyboardMovedTo:(id)responder;
+- (void)showActivePart;
 @end
 @implementation Document
+// The line along the part with the keyboard is checked in run-active-part-frame.py (#89).
+- (void)fullSplitKeyboardMovedTo:(id)responder {}
+- (void)showActivePart {}
 - (void)addWindowController:(id)controller {}
 // Window > Use One Window chosen again separates the windows (doSeparateWindows: has its own tests).
 - (void)doSeparateWindows:(id)sender { self.separations++; }

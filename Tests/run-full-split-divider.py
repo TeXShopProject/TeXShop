@@ -91,6 +91,13 @@ static NSMutableDictionary *outlets;
 }
 @property (strong) TSFullSplitDivider *fullSplitDivider;
 @end
+@interface TSDocument (ActivePartStandIn)
+- (void)showActivePart;
+@end
+@implementation TSDocument (ActivePartStandIn)
+// The line along the part with the keyboard is checked in run-active-part-frame.py (#89).
+- (void)showActivePart {}
+@end
 @implementation TSDocument
 - (void)setValue:(id)value forUndefinedKey:(NSString *)key { if (value) outlets[key] = value; }
 // What the divider calls back; run-full-split-fold.py tests them.

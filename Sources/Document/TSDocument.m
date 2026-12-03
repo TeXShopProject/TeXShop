@@ -3895,6 +3895,7 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
 		lastCursorLocation = [textView selectedRange].location;
 		[self matchBracesForSelectionInTextView:nil];
 	}
+	[self showActivePart];
 }
 
 - (void) splitPreviewWindow: sender
@@ -3974,6 +3975,7 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
         [self removeCurrentLineColor:textView2];
 	}
 	[self.sourceStatusBar selectionDidChange];
+    [self showActivePart];
     TSSplitToggleItemsFollowSplit();
 }
 
@@ -4062,6 +4064,7 @@ static CGFloat TSSourcePartSeenLength(NSScrollView *part, BOOL sideBySide)
     if (hadKeyboard)
         [[textView1 window] makeFirstResponder: textView1];
     [self.sourceStatusBar selectionDidChange];
+    [self showActivePart];
     TSSplitToggleItemsFollowSplit();
 }
 
@@ -12294,6 +12297,9 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
             self.pdfKitWindow.previewClosed = NO;
             [myDrawer setParentWindow: fullSplitWindow];
             [self annotationBarFollowWindowChange];
+            // The parts of both sides now count together.
+            [self fullSplitKeyboardMovedTo: fullSplitWindow.firstResponder];
+            [self showActivePart];
             // [self setWindow: fullSplitWindow];
             
             
@@ -12355,7 +12361,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
         __weak TSDocument *weakSelf = self;
         self.fullSplitDivider.focusSide = ^(BOOL source) { [weakSelf focusFullSplitSide: source]; };
         // A side folded away comes back folded on the next launch.
-        self.fullSplitDivider.foldChanged = ^{ [weakSelf invalidateRestorableState]; };
+        self.fullSplitDivider.foldChanged = ^{ [weakSelf invalidateRestorableState]; [weakSelf showActivePart]; };
     }
     [self.fullSplitDivider restore];
 }
@@ -12419,6 +12425,53 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     return [view isDescendantOf: preview];
 }
 
+// The single window: the side whose part now has the keyboard, kept while the keyboard is
+// outside the parts, as in the drawer or in a field of the toolbar (#89).
+- (void) fullSplitKeyboardMovedTo: (NSResponder *)responder
+{
+    if (! useFullSplitWindow || fullSplitWindow == nil || ! [responder isKindOfClass: [NSView class]])
+        return;
+    NSView *view = (NSView *)responder, *preview = self.pdfKitWindow.pdfKitSplitView;
+    if (preview != nil && [view isDescendantOf: preview])
+        self.fullSplitKeyboardInPreview = YES;
+    else if ([view isDescendantOf: splitView])
+        self.fullSplitKeyboardInPreview = NO;
+    else
+        return;
+    [self showActivePart];
+}
+
+// The line along the part that last had the keyboard, in each window of the document with a
+// split part: the source window, the Preview window (#14), and the single window, where the parts
+// of the source and of the Preview count together and a side folded away has none (#89).
+- (void) showActivePart
+{
+    TSPreviewWindow *preview = self.pdfKitWindow;
+    NSMutableArray<NSView *> *sourceParts = [NSMutableArray array];
+    for (NSTextView *part in @[textView1 ?: (id)NSNull.null, textView2 ?: (id)NSNull.null])
+        if ([part isKindOfClass: [NSTextView class]] && part.enclosingScrollView != nil)
+            [sourceParts addObject: part.enclosingScrollView];
+    NSView *sourceActive = textView.enclosingScrollView;
+    if (! useFullSplitWindow || fullSplitWindow == nil) {
+        [preview showActivePartOfPreview];
+        TSShowActivePartLines(sourceParts, sourceActive, windowIsSplit, self);
+        return;
+    }
+    BOOL sourceShown = ! [self.fullSplitDivider isFolded: YES], previewShown = ! [self.fullSplitDivider isFolded: NO];
+    BOOL split = (sourceShown && windowIsSplit) || (previewShown && preview.windowIsSplit);
+    BOOL inPreview = self.fullSplitKeyboardInPreview;
+    if (inPreview && ! previewShown)
+        inPreview = NO;
+    else if (! inPreview && ! sourceShown)
+        inPreview = YES;
+    NSMutableArray<NSView *> *parts = [sourceParts mutableCopy];
+    for (PDFView *view in @[preview.myPDFKitView ?: (id)NSNull.null, preview.myPDFKitView2 ?: (id)NSNull.null])
+        if ([view isKindOfClass: [PDFView class]])
+            [parts addObject: view];
+    NSView *active = inPreview ? (preview.activeView ?: preview.myPDFKitView) : sourceActive;
+    TSShowActivePartLines(parts, active, split, self);
+}
+
 - (void) doSeparateWindows: (id)sender;
 {
 
@@ -12444,6 +12497,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
             [myDrawer setParentWindow: self.pdfKitWindow];
             [self removeWindowController: self.splitController];
             [self annotationBarFollowWindowChange];
+            [self showActivePart];
             // [self setWindow: textWindow];
         }
 }
