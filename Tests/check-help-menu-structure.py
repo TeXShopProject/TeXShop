@@ -45,7 +45,11 @@ ENGLISH_ONLY = {'displayThisRelease', 'displayChanges', 'displayTeXLiveDocumenta
                 'displayGettingStartedLatex'}
 # Documents a language has in its own words (TeX Live Documentation of pt-PT falls back to pt).
 OWN = {'es': {'displayTeXLiveDocumentation'}, 'pt': {'displayTeXLiveDocumentation'}, 'pt-PT': {'displayTeXLiveDocumentation'},
-       'fr': {'displayTeXLiveDocumentation', 'displayFileEncoding', 'displayTipsandTricks', 'displayCommandCompletionQuickStart'}}
+       'fr': {'displayTeXLiveDocumentation', 'displayFileEncoding', 'displayTipsandTricks', 'displayCommandCompletionQuickStart'},
+       'ja': {'displayCommandCompletionQuickStart', 'displayCommandCompletionDocumentation'}}
+# Translations the Help menu opens from <lang>.lproj, under the name the English document has there.
+TRANSLATIONS = {'ja': ['Command Completion Quick Start.pdf', 'Command Completion For TeXShop.pdf'],
+                'fr': ['Command Completion Quick Start.pdf']}
 MUTATIONS = {
     # The supplements item comes back in Base.
     'supplements': ('Resources/Interfaces/Base.lproj/MainMenu.nib/designable.nib',
@@ -59,8 +63,18 @@ MUTATIONS = {
     'mark-on-own': ('Resources/Interfaces/fr.lproj/MainMenu.nib/designable.nib', 'title="Trucs et astuces pour TeXShop"', 'title="Trucs et astuces pour TeXShop (en anglais)"'),
     # The English menu marks a document as English.
     'mark-in-english': ('Resources/Interfaces/Base.lproj/MainMenu.nib/designable.nib', 'title="TeXShop Manual"', 'title="TeXShop Manual (English)"'),
-    # Japanese loses the English mark on the command completion quick start.
-    'quickstart-mark-missing': ('Resources/Interfaces/ja.lproj/MainMenu.nib/designable.nib', 'title="コマンド補完クイックスタート（英語）"', 'title="コマンド補完クイックスタート"'),
+    # Korean loses the English mark on the command completion quick start.
+    'quickstart-mark-missing': ('Resources/Interfaces/ko.lproj/MainMenu.nib/designable.nib', 'title="명령어 완성 빠른 시작 (영문)"', 'title="명령어 완성 빠른 시작"'),
+    # Japanese marks its own full document on command completion as English.
+    'ja-full-marked': ('Resources/Interfaces/ja.lproj/MainMenu.nib/designable.nib', 'title="コマンド補完詳細ドキュメント"', 'title="コマンド補完詳細ドキュメント（英語）"'),
+    # The full document is looked up only in the TeXShop folder, so the Japanese translation is never opened.
+    'full-no-translation': ('Sources/App/HelpDocuments.m', 'pathForResource:@"Command Completion For TeXShop" ofType:@"pdf"];', 'pathForResource:@"Command Completion For TeXShop" ofType:@"pdf" inDirectory:@"TeXShop/CommandCompletion"];'),
+    # The project does not copy the Japanese full document.
+    'ja-full-not-copied': ('TeXShop.xcodeproj/project.pbxproj', 'path = "ja.lproj/Command Completion For TeXShop.pdf"', 'path = "ja.lproj/Command Completion For TeXShop (old).pdf"'),
+    # The Japanese full document has its file reference but is left out of the Resources build phase.
+    'ja-full-not-in-resources': ('TeXShop.xcodeproj/project.pbxproj', '\t\t\t\tC0C0C009C0C0C0C0C0C0C0C0 /* Command Completion For TeXShop.pdf in Resources */,\n', ''),
+    # The Japanese quick start leaves its variant group.
+    'ja-quick-start-not-in-group': ('TeXShop.xcodeproj/project.pbxproj', '\t\t\t\tC0C0C006C0C0C0C0C0C0C0C0 /* ja */,\n', ''),
     # French takes the full document on command completion for its own, though it is in English.
     'fr-full-unmarked': ('Resources/Interfaces/fr.lproj/MainMenu.nib/designable.nib', 'title="Documentation complète de la complétion des commandes (en anglais)"', 'title="Documentation complète de la complétion des commandes"'),
     # The full document item is not connected to its action.
@@ -124,6 +138,20 @@ def help_menu(text):
     return lists, titles, submenus, head
 
 
+def copied(project, lang, name):
+    """The project copies <lang>.lproj/<name>: a file reference with that path is in a variant group named <name>,
+    and a build file of that group is in the Resources build phase."""
+    ref = re.search(r'\t\t(\w{24}) /\* [^*]+ \*/ = \{isa = PBXFileReference;[^\n]*path = "' + re.escape(f'{lang}.lproj/{name}') + '";', project)
+    if not ref:
+        return False
+    group = re.search(r'\t\t(\w{24}) /\* ' + re.escape(name) + r' \*/ = \{\n\t\t\tisa = PBXVariantGroup;\n\t\t\tchildren = \(\n((?:\t\t\t\t\w{24} /\* [^*]+ \*/,\n)*)', project)
+    if not group or ref.group(1) not in group.group(2):
+        return False
+    builds = re.findall(r'\t\t(\w{24}) /\* [^*]+ in Resources \*/ = \{isa = PBXBuildFile; fileRef = ' + group.group(1) + r' ', project)
+    phases = re.findall(r'isa = PBXResourcesBuildPhase;.*?files = \((.*?)\);', project, re.S)
+    return any(b in phase for b in builds for phase in phases)
+
+
 def run(overrides):
     for nib in sorted((root / 'Resources/Interfaces').glob('*.lproj/MainMenu.nib/designable.nib')):
         name = nib.relative_to(root).as_posix()
@@ -157,7 +185,19 @@ def run(overrides):
             check(marked == wanted, f'{lang}: {selector} {"needs" if wanted else "must not have"} the English mark: {title!r}')
             others = [m for l, m in MARK.items() if m != MARK[lang] and title.endswith(m)]
             check(not others, f'{lang}: {selector} has the mark of another language: {title!r}')
-    sources = (root / 'Sources/App/HelpDocuments.m').read_text() + (root / 'Sources/App/HelpDocuments.h').read_text()
+    sources = (overrides.get('Sources/App/HelpDocuments.m') or (root / 'Sources/App/HelpDocuments.m').read_text()) + (root / 'Sources/App/HelpDocuments.h').read_text()
+    project = overrides.get('TeXShop.xcodeproj/project.pbxproj') or (root / 'TeXShop.xcodeproj/project.pbxproj').read_text()
+    # The full document is looked up first in the language TeXShop runs in, then in the TeXShop folder.
+    check('pathForResource:@"Command Completion For TeXShop" ofType:@"pdf"];' in sources,
+          'the full document on command completion is looked up in the language TeXShop runs in first')
+    for lang, names in TRANSLATIONS.items():
+        for name in names:
+            check((root / f'Resources/Interfaces/{lang}.lproj/{name}').is_file(), f'{lang}.lproj has {name}')
+            check(copied(project, lang, name), f'the project copies {lang}.lproj/{name}')
+    # No other language has a translation the Help menu would open in place of the English document.
+    for path in (root / 'Resources/Interfaces').glob('*.lproj/Command Completion*.pdf'):
+        lang = path.parent.name[:-6]
+        check(lang in ('Base', 'en') or path.name in TRANSLATIONS.get(lang, []), f'{path.relative_to(root)} is not a known translation')
     spell = overrides.get('Sources/Editor/TSSpellSupport.m') or (root / 'Sources/Editor/TSSpellSupport.m').read_text()
     check('showSpellCheckingHelp' not in spell and 'SpellCheckingHelp' not in spell, 'spell checking has no Help menu item or window of its own')
     check(not list((root / 'Resources/TeXShop/SpellCheck').glob('SpellCheckingHelp*.html')), 'the separate spell checking help pages are removed')
