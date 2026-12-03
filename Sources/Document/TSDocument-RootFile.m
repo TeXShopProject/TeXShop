@@ -112,6 +112,8 @@
 													   @"Path Name: %@",nameString);
 						}
 					}
+					// The keyboard returns to this file after the root is typeset, not to the root.
+					[obj setTypesetReturnWindow: self.typesetReturnWindow responder: self.typesetReturnResponder];
 				} else if (task == RootForOpening) {
 					/* This section was moved lower down for version 2.40
 					 
@@ -185,6 +187,8 @@
 											   @"Path Name: %@",nameString);
 				}
 			}
+			// The keyboard returns to this file after the root is typeset, not to the root.
+			[obj setTypesetReturnWindow: self.typesetReturnWindow responder: self.typesetReturnResponder];
 		} else if (task == RootForOpening) {
 			// added by Terada (from this line) // This was moved here for version 2.40
 			/*
