@@ -49,7 +49,7 @@
 <tr><td>pLaTeX + dvipdfmx</td><td>platex, puis dvipdfmx</td><td>pbibtex, mendex, pmpost</td></tr>
 <tr><td>LuaLaTeX (japonais)</td><td>lualatex</td><td>upbibtex, upmendex, mpost</td></tr>
 </table>
-<p>Les profils japonais règlent aussi UTF-8 comme encodage des nouveaux documents, règlent le dictionnaire d’orthographe sur « Automatique par langue » et activent « Convertir automatiquement UTF-8-MAC en UTF-8 ». pLaTeX + dvipdfmx active en outre « Convertir en \UTF / \CID du paquet otf », et tous les autres profils le désactivent. Une zone de dialogue liste les valeurs que le profil règle avant que vous confirmiez.</p>
+<p>Les profils japonais règlent aussi UTF-8 comme encodage des nouveaux documents, règlent le dictionnaire d’orthographe sur « Automatique par langue » et activent « Convertir automatiquement UTF-8-MAC en UTF-8 ». Ils activent aussi les raccourcis de saisie, pour que la touche ¥ d’un clavier japonais saisisse une barre oblique inverse. pLaTeX + dvipdfmx active en outre « Convertir en \UTF / \CID du paquet otf », et tous les autres profils le désactivent. Une zone de dialogue liste les valeurs que le profil règle avant que vous confirmiez.</p>
 
 <h2>Caractères hors JIS X 0208 avec pLaTeX</h2>
 <p>pTeX lit des sources en UTF-8, mais il ne connaît en interne que les caractères de JIS X 0208 ; les autres caractères, comme 鷗 dans 森鷗外, sont donc perdus. Le paquet otf les imprime avec des commandes comme <code>\UTF{9DD7}</code>. Le réglage « Convertir en \UTF / \CID du paquet otf » du groupe « pLaTeX japonais » de Réglages › Composition vous permet de saisir ces caractères tels quels :</p>
@@ -76,7 +76,7 @@
 <h2>Le symbole yen et la barre oblique inverse</h2>
 <p>Sur les claviers japonais, la touche située à l’emplacement de la barre oblique inverse produit le symbole yen ¥, alors que les commandes TeX commencent par la barre oblique inverse \.</p>
 <ul>
-<li>En UTF-8, l’encodage que règlent les profils japonais, ¥ et \ sont des caractères différents et tous deux sont conservés. Activez Source › Raccourcis de saisie pour le document : la liste des raccourcis de saisie fournie avec TeXShop transforme un ¥ saisi en \ et, comme sa colonne « Coller » est cochée, également le ¥ d’un texte collé dans la source. Consultez <a href="basic_autocompletion.htm">Raccourcis de saisie</a>.</li>
+<li>En UTF-8, l’encodage que règlent les profils japonais, ¥ et \ sont des caractères différents et tous deux sont conservés. Les profils japonais activent aussi les raccourcis de saisie ; s’ils sont désactivés, activez Source › Raccourcis de saisie pour le document : la liste des raccourcis de saisie fournie avec TeXShop transforme un ¥ saisi en \ et, comme sa colonne « Coller » est cochée, également le ¥ d’un texte collé dans la source. Consultez <a href="basic_autocompletion.htm">Raccourcis de saisie</a>.</li>
 <li>Lorsque l’encodage des nouveaux documents est l’un des encodages japonais, TeXShop convertit entre ¥ et \ à la saisie et au collage. Avec Japonais (Mac OS, ShiftJIS ¥) et Japonais (Shift JIS X0213), la fenêtre source affiche le caractère de commande de TeX sous la forme ¥ ; avec les autres encodages japonais, elle affiche \.</li>
 <li>Lorsqu’un fichier est enregistré dans un encodage japonais, la barre oblique inverse et le tilde sont toujours écrits sous la forme des octets 0x5C et 0x7E, qu’attend TeX.</li>
 </ul>

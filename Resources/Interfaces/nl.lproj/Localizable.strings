@@ -369,6 +369,7 @@
 "Engine profile row: New Document Encoding" = "Codering nieuwe documenten";
 "Engine profile row: UTF-8-MAC Conversion" = "UTF-8-MAC-omzetting";
 "Engine profile row: Dictionary" = "Woordenboek";
+"Engine profile row: Key Bindings" = "Toetsbindingen";
 "Detect Paths" = "Paden detecteren";
 "%@ (Not Found)" = "%@ (niet gevonden)";
 "%1$@ (%2$@)" = "%1$@ (%2$@)";

@@ -729,8 +729,8 @@ int main(int argc,char **argv){@autoreleasepool{
  Check(profiles.selectedTag==TSEngineProfileNone && [profiles.titleOfSelectedItem isEqual:NSLocalizedString(@"Custom",@"")] && !profiles.selectedItem.enabled,@"A typed command shows Custom, which cannot be chosen");
  NSUInteger untagged=0;for(NSMenuItem *item in profiles.itemArray)if(item.tag==TSEngineProfileNone)untagged++;
  Check(untagged==1 && profiles.selectedItem.tag==TSEngineProfileNone && !profiles.selectedItem.isSeparatorItem && !profiles.selectedItem.isSectionHeader,@"Only Custom answers to no profile; separators and the heading answer to none");
- // Every setting a profile writes decides: one changed value shows Custom at once, wherever it is changed,
- // and putting it back shows the profile again.
+ // Every setting a profile writes but key bindings decides: one changed value shows Custom at once, wherever it is
+ // changed, and putting it back shows the profile again.
  void (^drainProfiles)(void)=^{for(int i=0;i<5;i++)[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];};
  for(NSNumber *profile in @[@(TSEngineProfilePdfLaTeX),@(TSEngineProfileUpLaTeXDvipdfmx),@(TSEngineProfilePLaTeXDvipdfmx)]){
   NSDictionary *values=TSEngineProfileValues(profile.integerValue,NO);
@@ -740,7 +740,10 @@ int main(int argc,char **argv){@autoreleasepool{
    id saved=[TSIsolatedAppKitDefaults objectForKey:key];
    id other=[values[key] isKindOfClass:NSString.class]?[values[key] stringByAppendingString:@"-other"]:@(![values[key] boolValue]+([values[key] integerValue]>1?7:0));
    [TSIsolatedAppKitDefaults setObject:other forKey:key];drainProfiles();
-   Check(profiles.selectedTag==TSEngineProfileNone && [profiles.titleOfSelectedItem isEqual:NSLocalizedString(@"Custom",@"")],[NSString stringWithFormat:@"Changing %@ of %@ elsewhere shows Custom",key,profile]);
+   // Key bindings, which the Japanese profiles turn on, do not decide: the profile stays.
+   BOOL decides=TSEngineProfileKeyDecidesMatch(key);
+   Check(decides ? profiles.selectedTag==TSEngineProfileNone && [profiles.titleOfSelectedItem isEqual:NSLocalizedString(@"Custom",@"")] : profiles.selectedTag==profile.integerValue,
+         [NSString stringWithFormat:@"Changing %@ of %@ elsewhere shows %@",key,profile,decides?@"Custom":@"the profile still"]);
    [TSIsolatedAppKitDefaults setObject:saved forKey:key];drainProfiles();
    Check(profiles.selectedTag==profile.integerValue && profiles.numberOfItems==8+2+1,[NSString stringWithFormat:@"Putting %@ of %@ back shows the profile again",key,profile]);
   }

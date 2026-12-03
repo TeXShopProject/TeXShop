@@ -49,7 +49,7 @@
 <tr><td>pLaTeX + dvipdfmx</td><td>platex, apoi dvipdfmx</td><td>pbibtex, mendex, pmpost</td></tr>
 <tr><td>LuaLaTeX (japoneză)</td><td>lualatex</td><td>upbibtex, upmendex, mpost</td></tr>
 </table>
-<p>Profilurile japoneze setează și UTF-8 drept codificare a documentelor noi, setează dicționarul ortografic la detectarea automată a limbii și activează „Convertiți automat UTF-8-MAC în UTF-8”. pLaTeX + dvipdfmx activează în plus „Conversie în \UTF / \CID din pachetul otf”, iar toate celelalte profiluri o dezactivează. Înainte să confirmați, o foaie listează valorile pe care le setează profilul.</p>
+<p>Profilurile japoneze setează și UTF-8 drept codificare a documentelor noi, setează dicționarul ortografic la detectarea automată a limbii și activează „Convertiți automat UTF-8-MAC în UTF-8”. De asemenea, activează asocierile de taste, astfel încât tasta ¥ a unei tastaturi japoneze să introducă o bară oblică inversă. pLaTeX + dvipdfmx activează în plus „Conversie în \UTF / \CID din pachetul otf”, iar toate celelalte profiluri o dezactivează. Înainte să confirmați, o foaie listează valorile pe care le setează profilul.</p>
 
 <h2>Caractere din afara JIS X 0208 cu pLaTeX</h2>
 <p>pTeX citește surse UTF-8, dar intern cunoaște numai caracterele din JIS X 0208, așa că alte caractere, precum 鷗 din 森鷗外, se pierd. Pachetul otf le tipărește cu comenzi ca <code>\UTF{9DD7}</code>. Configurarea „Conversie în \UTF / \CID din pachetul otf” din grupul „pLaTeX japonez” din Configurări › Compilare vă permite să tastați aceste caractere așa cum sunt:</p>
@@ -76,7 +76,7 @@
 <h2>Semnul yen și bara oblică inversă</h2>
 <p>Pe tastaturile japoneze, tasta aflată în locul barei oblice inverse tastează semnul yen ¥, în timp ce comenzile TeX încep cu bara oblică inversă \.</p>
 <ul>
-<li>Cu UTF-8, codificarea setată de profilurile japoneze, ¥ și \ sunt caractere diferite și ambele se păstrează. Activați Sursă › Asocieri de taste pentru document: lista de asocieri de taste livrată cu TeXShop transformă un ¥ tastat în \ și, deoarece coloana „Lipiți” este bifată, și ¥ din textul lipit în sursă. Consultați <a href="basic_autocompletion.htm">Asocieri de taste</a>.</li>
+<li>Cu UTF-8, codificarea setată de profilurile japoneze, ¥ și \ sunt caractere diferite și ambele se păstrează. Profilurile japoneze activează și asocierile de taste; dacă sunt dezactivate, activați Sursă › Asocieri de taste pentru document: lista de asocieri de taste livrată cu TeXShop transformă un ¥ tastat în \ și, deoarece coloana „Lipiți” este bifată, și ¥ din textul lipit în sursă. Consultați <a href="basic_autocompletion.htm">Asocieri de taste</a>.</li>
 <li>Când codificarea documentelor noi este una dintre codificările japoneze, TeXShop convertește între ¥ și \ pe măsură ce tastați și lipiți. Cu „Japoneză (Mac OS, ShiftJIS ¥)” și „Japoneză (Shift JIS X0213)”, fereastra sursă arată caracterul de comandă TeX ca ¥; cu celelalte codificări japoneze arată \.</li>
 <li>Când un fișier este salvat într-o codificare japoneză, bara oblică inversă și tilda sunt scrise întotdeauna ca octeții 0x5C și 0x7E, pe care îi așteaptă TeX.</li>
 </ul>

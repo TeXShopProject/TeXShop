@@ -369,6 +369,7 @@
 "Engine profile row: New Document Encoding" = "Codificarea documentelor noi";
 "Engine profile row: UTF-8-MAC Conversion" = "Conversie UTF-8-MAC";
 "Engine profile row: Dictionary" = "Dicționar";
+"Engine profile row: Key Bindings" = "Asocieri de taste";
 "Detect Paths" = "Detectați căile";
 "%@ (Not Found)" = "%@ (negăsit)";
 "%1$@ (%2$@)" = "%1$@ (%2$@)";

@@ -4,10 +4,10 @@ list of what a profile sets (TSEngineProfileSheet and TSEngineProfileList in TSP
 
 For every profile, both forms and every language, the list must name the settings with their short names, each on one
 line, in Settings order, with the value the profile writes: the method by its name in Settings, commands in a
-monospaced font, switches On or Off, and for the Japanese profiles the encoding, the UTF-8-MAC conversion and the
-dictionary. In the sheet each value that differs from the settings in use has a small checkbox before its name, on at
+monospaced font, switches On or Off, and for the Japanese profiles the encoding, the UTF-8-MAC conversion, the
+dictionary and key bindings. In the sheet each value that differs from the settings in use has a small checkbox before its name, on at
 first, and a dot before the value; the other rows are dimmed. A value turned off is gray and struck through, its dot
-faint, and is left out of what OK writes; it stays off when latexmk is chosen the other way. With every value that
+faint, and is left out of what OK writes (key bindings left off keep the profile, as they do not decide the match); it stays off when latexmk is chosen the other way. With every value that
 changes turned off, OK cannot be chosen, by Return either. On first launch nothing is marked. The latexmk choice, and
 the profile menu on first launch, replace the list at once, and the window follows its height. OK is the default
 button at the bottom right, Cancel beside it on Escape; names, dots and values line up, and no text is cut.
@@ -32,7 +32,9 @@ TABLE, JAPANESE = _table_source['TABLE'], _table_source['JAPANESE']
 MENU = [1, 2, 3, 4, 5, 6, 7, 8]
 FIRST_LAUNCH = [1, 2, 3, 4, 5, 7, 6]
 ROW_NAMES = ['Typesetting Method', 'plain TeX', 'LaTeX', 'kpsewhich', 'BibTeX Engine', 'Index Program', 'MetaPost', 'Convert to \\UTF / \\CID',
-             'New Document Encoding', 'UTF-8-MAC Conversion', 'Dictionary']
+             'New Document Encoding', 'UTF-8-MAC Conversion', 'Dictionary', 'Key Bindings']
+# Keys a profile writes that do not decide which profile the settings match: turned off, they keep the profile.
+NOT_DECIDING = {'AutoCompleteEnabled'}
 NAME_LIMIT = 200
 
 LANGUAGES = sorted(p.stem for p in INTERFACES.glob('*.lproj') if p.stem != 'en' and ((p / 'Localizable.strings').exists() or p.stem == 'Base'))
@@ -61,7 +63,8 @@ def profile_values(profile, latexmk):
               'TexCommand' if direct else 'TexGSCommand': tex, 'Kpsetool': kpsewhich, 'BibTeXengine': bib, 'MakeIndexEngine': index,
               'MetaPostEngine': metapost, 'ptexUtfOutput': profile == 6}
     if profile in JAPANESE:
-        values.update({'Encoding': 'UTF-8 Unicode', 'AutomaticUTF8MACtoUTF8Conversion': True, 'SpellingAutomaticDefault': True, 'SpellingLanguageDefault': ' '})
+        values.update({'Encoding': 'UTF-8 Unicode', 'AutomaticUTF8MACtoUTF8Conversion': True, 'SpellingAutomaticDefault': True, 'SpellingLanguageDefault': ' ',
+                       'AutoCompleteEnabled': True})
     return values
 
 
@@ -72,7 +75,7 @@ SCENARIOS = {
     'upLaTeX applied': profile_values(7, False),
     'by hand': {'DefaultScript': '101', 'BibTeXengine': ' biber ', 'ptexUtfOutput': 'YES', 'SpellingAutomaticDefault': False,
                 'Encoding': 'ShiftJIS', 'AutomaticUTF8MACtoUTF8Conversion': 'NO', 'MakeIndexEngine': 'makeindex ',
-                'LatexGSCommand': '  ' + TABLE[4][1] + ' ', 'TexCommand': 'pdftex'},
+                'LatexGSCommand': '  ' + TABLE[4][1] + ' ', 'TexCommand': 'pdftex', 'AutoCompleteEnabled': 'YES'},
 }
 SCENARIO_LANGUAGES = {'factory': LANGUAGES, 'upLaTeX applied': ['Base', 'ja'], 'by hand': ['Base', 'ja', 'de']}
 
@@ -115,7 +118,8 @@ def expected_rows(language, profile, latexmk, current):
         automatic = None if current is None else not truthy(current.get('SpellingAutomaticDefault', FACTORY.get('SpellingAutomaticDefault')))
         rows += [(name(8), encodings['UTF-8 Unicode'], False, mark('Encoding'), ['Encoding']),
                  (name(9), words['On'], False, mark('AutomaticUTF8MACtoUTF8Conversion'), ['AutomaticUTF8MACtoUTF8Conversion']),
-                 (name(10), words['Automatic Language'], False, automatic, ['SpellingAutomaticDefault', 'SpellingLanguageDefault'])]
+                 (name(10), words['Automatic Language'], False, automatic, ['SpellingAutomaticDefault', 'SpellingLanguageDefault']),
+                 (name(11), words['On'], False, mark('AutoCompleteEnabled'), ['AutoCompleteEnabled'])]
     return rows
 
 
@@ -230,7 +234,7 @@ def check_state(problems, where, language, state, profile, latexmk, current, kep
     if state['toApply'] != applies:
         problems.append(f'{where}: OK writes {sorted(state["toApply"])}, expected {sorted(applies)}')
     changing = [set(keys) for (_, _, _, marked, keys) in want if marked]
-    if state['keeps'] != any(keys & kept for keys in changing):
+    if state['keeps'] != any((keys - NOT_DECIDING) & kept for keys in changing):
         problems.append(f'{where}: the sheet {"keeps" if state["keeps"] else "does not keep"} a value that changes, with {sorted(kept)} turned off')
     enabled = not changing or any(not (keys & kept) for keys in changing)
     if state['okEnabled'] != enabled:
@@ -343,7 +347,9 @@ MUTATIONS = {
     'values turned off still written': ('    [values removeObjectsForKeys:_kept.allObjects];\n', ''),
     'values turned off forgotten with latexmk': ('    _latexmk = sender.selectedSegment == 1;', '    _latexmk = sender.selectedSegment == 1; [_kept removeAllObjects];'),
     'checkboxes always on': ('check.state = [_kept intersectsSet:[NSSet setWithArray:row[4]]] ? NSControlStateValueOff : NSControlStateValueOn;', 'check.state = NSControlStateValueOn;'),
-    'turning a value off not told': ('        if ([_rows[i][3] boolValue] && ![self rowIsSet:i]) return YES;\n', ''),
+    'turning a value off not told': ('        if (![_rows[i][3] boolValue] || [self rowIsSet:i]) continue;\n', '        continue;\n'),
+    'key bindings left off make Custom': ('        for (TSPreferenceKey key in _rows[i][4]) if (TSEngineProfileKeyDecidesMatch(key)) return YES;', '        return YES;'),
+    'no key bindings row': ('    if (values[AutoCompleteEnabledKey] != nil)\n', '    if (NO)\n'),
     'OK always enabled': ('    self.applyButton.enabled = set || !changes;', '    self.applyButton.enabled = YES;'),
     'OK not on Return': ('    _window.defaultButtonCell = _okButton.cell;\n', '    _window.defaultButtonCell = nil; _okButton.keyEquivalent = @"";\n'),
     'Cancel not on Escape': ('    _cancelButton.keyEquivalent = @"\\e";\n', ''),

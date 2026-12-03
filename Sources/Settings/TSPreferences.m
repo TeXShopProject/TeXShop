@@ -122,7 +122,7 @@ typedef NS_CLOSED_ENUM(NSUInteger, TSSettingsFontDestination) {
 static CGFloat const TSEngineProfileListWidth = 450, TSEngineProfileListNameWidth = 200, TSEngineProfileListDotWidth = 12;
 
 // One row: the name of the setting, the value shown, whether the value is a command, whether applying the profile
-// changes the setting, and the keys the row writes. In Settings order: Typesetting, then Documents and Spelling for
+// changes the setting, and the keys the row writes. In Settings order: Typesetting, then Documents, Spelling and Keyboard for
 // the Japanese profiles. The names are short forms of those in Settings, each on one line.
 static NSArray<NSArray *> *TSEngineProfileListRows(TSEngineProfile profile, BOOL latexmk, NSUserDefaults *settings)
 {
@@ -162,6 +162,9 @@ static NSArray<NSArray *> *TSEngineProfileListRows(TSEngineProfile profile, BOOL
         [rows addObject:@[NSLocalizedString(@"Engine profile row: Dictionary", @"Engine profile list: Dictionary of Settings > Spelling"), NSLocalizedString(@"Automatic Language", @""), @NO,
                           @(settings != nil && ![settings boolForKey:spellingAutomaticDefaultKey]), @[spellingAutomaticDefaultKey, spellingLanguageDefaultKey]]];
     }
+    if (values[AutoCompleteEnabledKey] != nil)
+        add(NSLocalizedString(@"Engine profile row: Key Bindings", @"Engine profile list: Key Bindings of Settings > Keyboard"),
+            onOff(AutoCompleteEnabledKey), NO, AutoCompleteEnabledKey);
     return rows;
 }
 
@@ -219,8 +222,11 @@ static CGFloat const TSEngineProfileListDotRaise = 1.5;
 
 - (BOOL)keepsChangedValues
 {
-    for (NSUInteger i = 0; i < _rows.count; i++)
-        if ([_rows[i][3] boolValue] && ![self rowIsSet:i]) return YES;
+    // Only values that decide the match count: key bindings left off keep the profile.
+    for (NSUInteger i = 0; i < _rows.count; i++) {
+        if (![_rows[i][3] boolValue] || [self rowIsSet:i]) continue;
+        for (TSPreferenceKey key in _rows[i][4]) if (TSEngineProfileKeyDecidesMatch(key)) return YES;
+    }
     return NO;
 }
 

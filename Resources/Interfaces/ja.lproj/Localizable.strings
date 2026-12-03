@@ -384,6 +384,7 @@
 "Engine profile row: New Document Encoding" = "新規書類のエンコーディング";
 "Engine profile row: UTF-8-MAC Conversion" = "UTF-8-MACの自動変換";
 "Engine profile row: Dictionary" = "辞書";
+"Engine profile row: Key Bindings" = "キーバインド";
 "Detect Paths" = "パスの自動検出";
 "%@ (Not Found)" = "%@（見つかりません）";
 "%1$@ (%2$@)" = "%1$@（%2$@）";

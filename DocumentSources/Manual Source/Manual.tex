@@ -1717,7 +1717,7 @@ This sample only shows the idea: it takes these keys away from their usual comma
 
 Key bindings make a typed character insert other text. With the list that comes with TeXShop, typing \verb|^| gives \verb|^{}| with the insertion point between the braces, typing \verb|"| gives the \TeX\ quotes \verb|``''| around the insertion point, and typing \"a gives \verb|\"a|. A key binding can also put the selected text inside: select a word and type \verb|^| to get \verb|^{word}|.
 
-Key bindings are off at first. Turn on \mnu{Use key bindings (default for new documents)} in the \mnu{Keyboard} category of TeXShop Settings to have them on in every document you open. \mnu{Source}\To\mnu{Key Bindings} turns them on or off for the document in front, for example to type a character that has a key binding as itself; the \mnu{KeyBindings} item, which can be added to the toolbar, does the same.
+Key bindings are off at first; choosing a Japanese profile in \mnu{Settings}\To\mnu{Typesetting}\To\mnu{Engine Profile} turns them on. Turn on \mnu{Use key bindings (default for new documents)} in the \mnu{Keyboard} category of TeXShop Settings to have them on in every document you open. \mnu{Source}\To\mnu{Key Bindings} turns them on or off for the document in front, for example to type a character that has a key binding as itself; the \mnu{KeyBindings} item, which can be added to the toolbar, does the same.
 
 \begin{figure}[htbp]
 \centering
@@ -4468,7 +4468,7 @@ pLaTeX + dvipdfmx & platex, then dvipdfmx & pbibtex, mendex, pmpost \\
 
 LuaLaTeX (Japanese) is the profile that TeXShop suggests when it starts for the first time on a Mac whose first preferred language is Japanese.
 
-The Japanese profiles also set UTF-8 as the encoding for new documents, set the spelling dictionary to automatic language detection, and turn on \mnu{Automatically convert UTF-8-MAC to UTF-8}. pLaTeX + dvipdfmx also turns on \mnu{Convert to otf Package \textbackslash UTF / \textbackslash CID}, and every other profile turns it off. A sheet lists the values the profile sets before you confirm.
+The Japanese profiles also set UTF-8 as the encoding for new documents, set the spelling dictionary to automatic language detection, and turn on \mnu{Automatically convert UTF-8-MAC to UTF-8}. They also turn on key bindings, so that the \textyen\ key of a Japanese keyboard types a backslash. pLaTeX + dvipdfmx also turns on \mnu{Convert to otf Package \textbackslash UTF / \textbackslash CID}, and every other profile turns it off. A sheet lists the values the profile sets before you confirm.
 
 \subsection{Characters outside JIS X 0208 with pLaTeX}
 
@@ -4491,7 +4491,7 @@ Decomposed text often comes from file names, which HFS+ disks store in decompose
 
 On Japanese keyboards the key at the place of the backslash types the yen sign \textyen, while \TeX\ commands begin with the backslash \textbackslash.
 
-With UTF-8, the encoding the Japanese profiles set, \textyen\ and \textbackslash\ are different characters and both are kept, also in pasted text and when the otf conversion is on. Turn on \mnu{Source}\To\mnu{Key Bindings} for the document: the key binding list that comes with TeXShop turns a typed \textyen\ into \textbackslash, and, because its \mnu{Paste} column is checked, also the \textyen\ in text pasted into the source (see \cref{KeyBindingsSection}). If your key binding list was made with an earlier version of TeXShop, give \textyen\ the output \textbackslash\ in the list and check \mnu{Paste}.
+With UTF-8, the encoding the Japanese profiles set, \textyen\ and \textbackslash\ are different characters and both are kept, also in pasted text and when the otf conversion is on. The Japanese profiles also turn on key bindings; when they are off, turn on \mnu{Source}\To\mnu{Key Bindings} for the document: the key binding list that comes with TeXShop turns a typed \textyen\ into \textbackslash, and, because its \mnu{Paste} column is checked, also the \textyen\ in text pasted into the source (see \cref{KeyBindingsSection}). If your key binding list was made with an earlier version of TeXShop, give \textyen\ the output \textbackslash\ in the list and check \mnu{Paste}.
 
 When the encoding for new documents is one of the Japanese encodings, TeXShop converts between \textyen\ and \textbackslash\ as you type and paste. With Japanese (Mac OS, ShiftJIS \textyen) and Japanese (Shift JIS X0213), the source window shows the \TeX\ command character as \textyen; with the other Japanese encodings it shows \textbackslash. When a file is saved in a Japanese encoding, the backslash and the tilde are always written as the bytes 0x5C and 0x7E, which \TeX\ expects.
 
