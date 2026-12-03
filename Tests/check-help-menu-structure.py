@@ -71,6 +71,10 @@ MUTATIONS = {
     'full-no-translation': ('Sources/App/HelpDocuments.m', 'pathForResource:@"Command Completion For TeXShop" ofType:@"pdf"];', 'pathForResource:@"Command Completion For TeXShop" ofType:@"pdf" inDirectory:@"TeXShop/CommandCompletion"];'),
     # The project does not copy the Japanese full document.
     'ja-full-not-copied': ('TeXShop.xcodeproj/project.pbxproj', 'path = "ja.lproj/Command Completion For TeXShop.pdf"', 'path = "ja.lproj/Command Completion For TeXShop (old).pdf"'),
+    # The Japanese full document has its file reference but is left out of the Resources build phase.
+    'ja-full-not-in-resources': ('TeXShop.xcodeproj/project.pbxproj', '\t\t\t\tC0C0C009C0C0C0C0C0C0C0C0 /* Command Completion For TeXShop.pdf in Resources */,\n', ''),
+    # The Japanese quick start leaves its variant group.
+    'ja-quick-start-not-in-group': ('TeXShop.xcodeproj/project.pbxproj', '\t\t\t\tC0C0C006C0C0C0C0C0C0C0C0 /* ja */,\n', ''),
     # French takes the full document on command completion for its own, though it is in English.
     'fr-full-unmarked': ('Resources/Interfaces/fr.lproj/MainMenu.nib/designable.nib', 'title="Documentation complète de la complétion des commandes (en anglais)"', 'title="Documentation complète de la complétion des commandes"'),
     # The full document item is not connected to its action.
@@ -134,6 +138,20 @@ def help_menu(text):
     return lists, titles, submenus, head
 
 
+def copied(project, lang, name):
+    """The project copies <lang>.lproj/<name>: a file reference with that path is in a variant group named <name>,
+    and a build file of that group is in the Resources build phase."""
+    ref = re.search(r'\t\t(\w{24}) /\* [^*]+ \*/ = \{isa = PBXFileReference;[^\n]*path = "' + re.escape(f'{lang}.lproj/{name}') + '";', project)
+    if not ref:
+        return False
+    group = re.search(r'\t\t(\w{24}) /\* ' + re.escape(name) + r' \*/ = \{\n\t\t\tisa = PBXVariantGroup;\n\t\t\tchildren = \(\n((?:\t\t\t\t\w{24} /\* [^*]+ \*/,\n)*)', project)
+    if not group or ref.group(1) not in group.group(2):
+        return False
+    builds = re.findall(r'\t\t(\w{24}) /\* [^*]+ in Resources \*/ = \{isa = PBXBuildFile; fileRef = ' + group.group(1) + r' ', project)
+    phases = re.findall(r'isa = PBXResourcesBuildPhase;.*?files = \((.*?)\);', project, re.S)
+    return any(b in phase for b in builds for phase in phases)
+
+
 def run(overrides):
     for nib in sorted((root / 'Resources/Interfaces').glob('*.lproj/MainMenu.nib/designable.nib')):
         name = nib.relative_to(root).as_posix()
@@ -175,7 +193,7 @@ def run(overrides):
     for lang, names in TRANSLATIONS.items():
         for name in names:
             check((root / f'Resources/Interfaces/{lang}.lproj/{name}').is_file(), f'{lang}.lproj has {name}')
-            check(f'path = "{lang}.lproj/{name}"' in project, f'the project copies {lang}.lproj/{name}')
+            check(copied(project, lang, name), f'the project copies {lang}.lproj/{name}')
     # No other language has a translation the Help menu would open in place of the English document.
     for path in (root / 'Resources/Interfaces').glob('*.lproj/Command Completion*.pdf'):
         lang = path.parent.name[:-6]

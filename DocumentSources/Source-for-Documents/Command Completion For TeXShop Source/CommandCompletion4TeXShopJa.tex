@@ -189,11 +189,11 @@
 
 \subsection{コマンドと宣言}
 
-環境と同じように、オプションや *付きの形による変化形がたくさんあり、同じコマンドに略語が二つ以上あることもあります。表\ref{tbl:commands}（\pageref{tbl:commands}ページ）を見てください。
+環境と同じように、オプションや *付きの形による変化形がたくさんあり、同じコマンドに略語が二つ以上あることもあります。表\ref{tbl:commands}（\pageref{tbl:commands}ページ）を見てください。（訳注：原文の表を、同梱の \CCT に合わせて直しています。\texttt{secs} は \texttt{section*} とし、同梱の \CCT にない略語 label は除きました。\verb|\label| は、略語 \texttt{lbl} か、\verb|\lab| などコマンドの先頭部分から入力できます。）
 
 \subsection{ギリシャ文字}
 
-ギリシャ文字の略語は表\ref{tbl:greek}（\pageref{tbl:greek}ページ）にあります。文中数式用の「\texttt{d}」付きの形は載せていません。
+ギリシャ文字の略語は表\ref{tbl:greek}（\pageref{tbl:greek}ページ）にあります。文中数式用の「\texttt{d}」付きの形は載せていません（訳注：原文の表にある \texttt{xk}（kappa）は、同梱の \CCT にないので除きました）。
 
 \section{\CCT に加える}
 
@@ -326,7 +326,7 @@ bibstyle         & bibliographystyle & mbox       & mbox           & rbox       
 botr             & bottomrule        & makebox    & makebox        & rboxo           & raisebox \\
 bibitem          & bibitem           & mboxo      & makebox        & rboxoo          & raisebox \\
 bibitemo         & bibitem           & makebox    & makebox        & sec             & section \\
-center           & centering         & mboxoo     & makebox        & secs            & section \\
+center           & centering         & mboxoo     & makebox        & secs            & section* \\
 chap             & chapter           & mpar       & marginpar      & seco            & section \\
 cmidr            & cmidrule          & multic     & multicolumn    & ssec            & subsection \\
 cmidro           & cmidrule          & ncol       & 空白\&空白     & ssecs           & subsection* \\
@@ -351,7 +351,7 @@ latex            & LaTeX             & newenvo    & newenvironment & tt         
 latexs           & LaTeX＋空白       & nenvoo     & newenvironment & ttd             & ttfamily \\
 latexe           & LaTeXe            & newenvoo   & newenvironment & tw              & textwidth \\
 latexes          & LaTeXe＋空白      & pgref      & pageref        & tex             & TeX \\
-label            & label             & par        & paragraph      & texs            & TeX＋空白 \\
+                 &                   & par        & paragraph      & texs            & TeX＋空白 \\
 lbl              & label             & pars       & paragraph*     & tilde           & textasciitilde \\
 lettrine         & lettrine          & paro       & paragraph      & topr            & toprule \\
 lettrineo        & lettrine          & pgs        & pagestyle      & toc             & tableofcontents \\
@@ -386,7 +386,7 @@ xet & eta        & xcs  & Sigma \\
 xg  & gamma      & xvs  & varsigma \\
 xcg & Gamma      & xz   & zeta \\
 xio & iota       & xr   & rho \\
-xk  & kappa      & xvr  & varrho \\
+    &            & xvr  & varrho \\
 xl  & lambda     & xt   & tau \\
 xcl & Lambda     & xth  & theta \\
 xm  & mu         & xcth & Theta \\
