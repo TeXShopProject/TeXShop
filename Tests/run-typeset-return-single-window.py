@@ -29,17 +29,20 @@ MUTATIONS = {
     'script-no-record': ('jobs', '\t[self recordTypesetReturn];\n\n\tuseTempEngine = YES;', '\n\tuseTempEngine = YES;'),
     'handed-over-overwritten': ('jobs', '    if (self.typesetReturnHandedOver) {\n        self.typesetReturnHandedOver = NO;\n        return;\n    }\n', ''),
     'hand-over-stays': ('root', '[obj setTypesetReturnHandedOver: NO];', ';'),
-    'detached-part': ('jobs', ' && [(NSView *)responder window] == window\n', '\n'),
-    'folded-no-source': ('jobs', '        [window makeFirstResponder: textView];\n        return YES;\n', '        return NO;\n'),
     'pref-ignored': ('jobs', '    if ([SUD integerForKey: BringFrontOnTypesetKey] != 2)\n        return NO;\n', ''),
     'no-return-call': ('jobs', '! [self returnAfterTypesetInFullSplitWindow] && ', ''),
-    'any-window': ('jobs', '    if (! known)\n        return NO;\n', ''),
+    'any-window': ('jobs', '    if (owner == nil)\n        return NO;\n', ''),
     'closed-window': ('jobs', '    if (window == nil || ! [window isVisible])\n', '    if (window == nil)\n'),
-    'console-not-front': ('jobs', '    [window makeKeyAndOrderFront: self];\n    if (usable)\n', '    if (usable)\n'),
-    'no-responder': ('jobs', '        if (usable && [window makeFirstResponder: responder])\n            return YES;\n', ''),
-    'hidden-responder': ('jobs', '\n        && ! [(NSView *)responder isHiddenOrHasHiddenAncestor];', ';'),
+    'console-not-front': ('jobs', '    if (window != fullSplitWindow)\n        [window makeKeyAndOrderFront: self];\n', ''),
+    'no-responder': ('jobs', ' && [window makeFirstResponder: responder])\n        return YES;\n', ')\n        return YES;\n'),
+    'hidden-responder': ('jobs', '\n        && ! [(NSView *)responder isHiddenOrHasHiddenAncestor] && ', '\n        && '),
+    'detached-part': ('jobs', ' && [(NSView *)responder window] == window\n', '\n'),
+    'folded-no-source': ('jobs', '[owner.fullSplitDivider isFolded: NO] ? [owner textView] : owner.myPDFKitView', 'owner.myPDFKitView'),
+    'no-fallback': ('jobs', '    if (window == [owner fullSplitWindow])\n        [window makeFirstResponder: ', '    if (NO)\n        [window makeFirstResponder: '),
+    'fallback-own-window-only': ('jobs', '    if (window == [owner fullSplitWindow])\n', '    if (window == fullSplitWindow)\n'),
+    'fallback-own-parts': ('jobs', '[owner.fullSplitDivider isFolded: NO] ? [owner textView] : owner.myPDFKitView', '[self.fullSplitDivider isFolded: NO] ? textView : self.myPDFKitView'),
     'field-editor': ('jobs', '        responder = (NSResponder *)[(NSTextView *)responder delegate];\n', '        ;\n'),
-    'only-own-windows': ('jobs', '            known = [(TSDocument *)document holdsTypesetReturnWindow: window];\n', '            ;\n'),
+    'only-own-windows': ('jobs', '            owner = document;\n', '            ;\n'),
     'root-not-handed': ('root', '[obj takeTypesetReturnFrom: self];', ';'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -151,6 +154,8 @@ static NSMutableArray<NSWindow *> *gFronted;
 }
 @property BOOL typesetReturnHandedOver, fileIsTex;
 @property TSDocument *root;
+- (id)fullSplitWindow;
+- (id)textView;
 @property NSWindow *logWindow;
 @property (weak) NSWindow *typesetReturnWindow;
 @property (weak) NSResponder *typesetReturnResponder;
@@ -160,6 +165,8 @@ static NSMutableArray<NSWindow *> *gFronted;
 @property NSTextField *consoleField;
 @end
 @implementation TSDocument
+- (id)fullSplitWindow { return fullSplitWindow; }
+- (id)textView { return textView; }
 METHODS
 // One of the two places that show the new PDF in the single window.
 - (void)previewUpdated
@@ -345,6 +352,29 @@ int main(void) { @autoreleasepool {
     CHECK(child->fullSplitWindow.firstResponder == child.textView2, "the keyboard returns to the part of the file typeset from");
     CHECK(full.firstResponder != d.textView1, "the root does not take the keyboard into its own source");
     CHECK(! d.typesetReturnHandedOver, "the hand-over ends when the root has been asked to typeset");
+
+    // The file typeset from was unsplit while its root was typeset: its Preview takes the keyboard, or its
+    // source when its Preview is folded away.
+    for (int folded = 0; folded < 2; folded++) {
+        child.fullSplitDivider.previewFolded = folded;
+        NSScrollView *childLower = child.textView2.enclosingScrollView;
+        NSView *childSource = childLower.superview;
+        gKey = child->fullSplitWindow;
+        [child->fullSplitWindow makeFirstResponder:child.textView2];
+        [child recordTypesetReturn];
+        [child typesetRoot:d];
+        [childLower removeFromSuperview];
+        [child->fullSplitWindow makeFirstResponder:nil];
+        gKey = nil; [gFronted removeAllObjects];
+        [d previewUpdated];
+        CHECK(gKey == child->fullSplitWindow
+              && child->fullSplitWindow.firstResponder == (folded ? (NSResponder *)child.textView1 : (NSResponder *)child.myPDFKitView),
+              folded ? "the file typeset from, unsplit, with its Preview folded away gives the keyboard to its source"
+                     : "the file typeset from, unsplit, gives the keyboard to its Preview");
+        CHECK(full.firstResponder != d.myPDFKitView && full.firstResponder != d.textView1, "the root keeps out of it");
+        [childSource addSubview:childLower];
+    }
+    child.fullSplitDivider.previewFolded = NO;
 
     // Later the root is typeset from its own source: it returns to its own source.
     begin(d, full, d.textView1);

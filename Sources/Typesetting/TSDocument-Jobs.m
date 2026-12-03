@@ -2200,29 +2200,23 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     NSWindow *window = self.typesetReturnWindow;
     if (window == nil || ! [window isVisible])
         return NO;
-    BOOL known = [self holdsTypesetReturnWindow: window];
+    TSDocument *owner = [self holdsTypesetReturnWindow: window] ? self : nil;
     for (id document in [[NSDocumentController sharedDocumentController] documents])
-        if (! known && [document isKindOfClass: [TSDocument class]])
-            known = [(TSDocument *)document holdsTypesetReturnWindow: window];
-    if (! known)
+        if (owner == nil && [document isKindOfClass: [TSDocument class]] && [(TSDocument *)document holdsTypesetReturnWindow: window])
+            owner = document;
+    if (owner == nil)
         return NO;
-    // A part that is hidden or no longer in the window, such as the lower part of a source that was
-    // unsplit, does not take the keyboard; in the single window the Preview takes it instead, or the
-    // source when the Preview is folded away.
+    if (window != fullSplitWindow)
+        [window makeKeyAndOrderFront: self];
     NSResponder *responder = self.typesetReturnResponder;
-    BOOL usable = [responder isKindOfClass: [NSView class]] && [(NSView *)responder window] == window
-        && ! [(NSView *)responder isHiddenOrHasHiddenAncestor];
-    if (window == fullSplitWindow) {
-        if (usable && [window makeFirstResponder: responder])
-            return YES;
-        if (! [self.fullSplitDivider isFolded: NO])
-            return NO;
-        [window makeFirstResponder: textView];
+    if ([responder isKindOfClass: [NSView class]] && [(NSView *)responder window] == window
+        && ! [(NSView *)responder isHiddenOrHasHiddenAncestor] && [window makeFirstResponder: responder])
         return YES;
-    }
-    [window makeKeyAndOrderFront: self];
-    if (usable)
-        [window makeFirstResponder: responder];
+    // A part that is hidden or no longer in the window, such as the lower part of a source that was
+    // unsplit, does not take the keyboard. In a single window the Preview takes it instead, or the
+    // source when the Preview is folded away.
+    if (window == [owner fullSplitWindow])
+        [window makeFirstResponder: [owner.fullSplitDivider isFolded: NO] ? [owner textView] : owner.myPDFKitView];
     return YES;
 }
 
