@@ -156,7 +156,10 @@
 {
     NSString				*fileName;
     
-    fileName = [[NSBundle mainBundle] pathForResource:@"Command Completion For TeXShop" ofType:@"pdf" inDirectory:@"TeXShop/CommandCompletion"];
+    // A translation in the language TeXShop runs in (ja.lproj) comes first; other languages open the English document.
+    fileName = [[NSBundle mainBundle] pathForResource:@"Command Completion For TeXShop" ofType:@"pdf"];
+    if (fileName == nil)
+        fileName = [[NSBundle mainBundle] pathForResource:@"Command Completion For TeXShop" ofType:@"pdf" inDirectory:@"TeXShop/CommandCompletion"];
     [self displayFile: fileName];
 }
 
