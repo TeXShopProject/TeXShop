@@ -53,15 +53,21 @@
 extern NSPanel *pageNumberWindow;
 
 
-// In a split window, the part that the toolbar and the Preview menu work with has a
-// thin line in the accent color along its inside edges, like a focus ring, while the
-// window is key (#14). The line lies above the PDF and lets every click through.
-@interface TSPreviewActivePartLine : NSView
+// In a window with a split part, the part that last had the keyboard has a thin line in
+// the accent color along its inside edges, like a focus ring, while the window is key: in
+// a split Preview the part that the toolbar and the Preview menu work with (#14), in a
+// split source the part being typed in, and in the single window any of its parts (#89).
+// The line lies above the part and lets every click through.
+@interface TSActivePartLine : NSView
 @property (nonatomic) BOOL shown;
-@property (weak) TSPreviewWindow *previewWindow;
+@property (weak) id<TSActivePartLineOwner> owner;
+// Along a part that lays out its own subviews, as the scroll view of a source part: the line
+// takes the part's frame below the toolbar itself, and follows the part's size (#89).
+@property (nonatomic) BOOL placedByFrame;
+- (void)placeInPart;
 @end
 
-@implementation TSPreviewActivePartLine
+@implementation TSActivePartLine
 
 - (NSView *)hitTest:(NSPoint)point
 {
@@ -93,6 +99,69 @@ extern NSPanel *pageNumberWindow;
     [line stroke];
 }
 
+// The part's bounds below the toolbar, when the content runs under it. Constraints on a subview
+// of a scroll view would take part in the layout of the split view around it and change the
+// sizes of its parts, so the frame is set here.
+- (void)placeInPart
+{
+    NSView *part = self.superview;
+    if (!self.placedByFrame || part == nil)
+        return;
+    // Only the top, as along a part of the Preview: the sides and the bottom follow the part.
+    NSRect frame = part.bounds;
+    CGFloat top = MIN(MAX(0, part.safeAreaInsets.top), NSHeight(frame));
+    if (part.isFlipped)
+        frame.origin.y += top;
+    frame.size.height -= top;
+    if (!NSEqualRects(self.frame, frame))
+        self.frame = frame;
+}
+
+- (void)setPlacedByFrame:(BOOL)placedByFrame
+{
+    _placedByFrame = placedByFrame;
+    [self listenToPart];
+    [self placeInPart];
+}
+
+- (void)listenToPart
+{
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center removeObserver: self name: NSViewFrameDidChangeNotification object: nil];
+    [center removeObserver: self name: NSWindowDidResizeNotification object: nil];
+    NSView *part = self.superview;
+    if (!self.placedByFrame || part == nil || self.window == nil)
+        return;
+    part.postsFrameChangedNotifications = YES;
+    [center addObserver: self selector: @selector(partChanged:) name: NSViewFrameDidChangeNotification object: part];
+    // The toolbar over the part can change without the part changing its size.
+    [center addObserver: self selector: @selector(partChanged:) name: NSWindowDidResizeNotification object: self.window];
+}
+
+- (void)partChanged:(NSNotification *)notification
+{
+    [self placeInPart];
+}
+
+- (void)resizeWithOldSuperviewSize:(NSSize)oldSize
+{
+    [super resizeWithOldSuperviewSize: oldSize];
+    [self placeInPart];
+}
+
+- (void)viewWillDraw
+{
+    [self placeInPart];
+    [super viewWillDraw];
+}
+
+- (void)viewDidMoveToSuperview
+{
+    [super viewDidMoveToSuperview];
+    [self listenToPart];
+    [self placeInPart];
+}
+
 - (void)viewWillMoveToWindow:(NSWindow *)newWindow
 {
     [[NSNotificationCenter defaultCenter] removeObserver: self];
@@ -106,12 +175,14 @@ extern NSPanel *pageNumberWindow;
     for (NSNotificationName name in @[NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification])
         [center addObserver: self selector: @selector(keyWindowChanged:) name: name object: self.window];
     [center addObserver: self selector: @selector(accentColorChanged:) name: NSSystemColorsDidChangeNotification object: nil];
-    [self.previewWindow showActivePart];
+    [self listenToPart];
+    [self placeInPart];
+    [self.owner showActivePart];
 }
 
 - (void)keyWindowChanged:(NSNotification *)notification
 {
-    [self.previewWindow showActivePart];
+    [self.owner showActivePart];
 }
 
 - (void)accentColorChanged:(NSNotification *)notification
@@ -179,15 +250,22 @@ extern NSPanel *pageNumberWindow;
 }
 
 // The line along a part, put on top of the part's own subviews.
-static TSPreviewActivePartLine *TSActivePartLineInView(TSPreviewWindow *window, PDFView *view)
+static TSActivePartLine *TSActivePartLineInView(NSView *view, id<TSActivePartLineOwner> owner)
 {
-    TSPreviewActivePartLine *line = nil;
+    TSActivePartLine *line = nil;
     for (NSView *subview in view.subviews)
-        if ([subview isKindOfClass: [TSPreviewActivePartLine class]])
-            line = (TSPreviewActivePartLine *)subview;
+        if ([subview isKindOfClass: [TSActivePartLine class]])
+            line = (TSActivePartLine *)subview;
     if (!line) {
-        line = [[TSPreviewActivePartLine alloc] initWithFrame: view.bounds];
-        line.previewWindow = window;
+        line = [[TSActivePartLine alloc] initWithFrame: view.bounds];
+        line.owner = owner;
+        if ([view isKindOfClass: [NSScrollView class]]) {
+            // A part of the source (#89): no constraints in the scroll view, see placeInPart.
+            line.autoresizingMask = NSViewNotSizable;
+            [view addSubview: line positioned: NSWindowAbove relativeTo: nil];
+            line.placedByFrame = YES;
+            return line;
+        }
         line.translatesAutoresizingMaskIntoConstraints = NO;
         [view addSubview: line positioned: NSWindowAbove relativeTo: nil];
         [NSLayoutConstraint activateConstraints: @[
@@ -198,22 +276,45 @@ static TSPreviewActivePartLine *TSActivePartLineInView(TSPreviewWindow *window, 
             [line.bottomAnchor constraintEqualToAnchor: view.bottomAnchor]]];
     } else if (view.subviews.lastObject != line)
         [view addSubview: line positioned: NSWindowAbove relativeTo: nil];
+    line.owner = owner;
+    [line placeInPart];
     return line;
 }
 
+void TSShowActivePartLines(NSArray<NSView *> *parts, NSView *active, BOOL split, id<TSActivePartLineOwner> owner)
+{
+    for (NSView *part in parts) {
+        if (![part isKindOfClass: [NSView class]])
+            continue;
+        BOOL shown = split && part == active && part.window.isKeyWindow;
+        TSActivePartLine *line = nil;
+        for (NSView *subview in part.subviews)
+            if ([subview isKindOfClass: [TSActivePartLine class]])
+                line = (TSActivePartLine *)subview;
+        // Every part of a window with a split part has the line, shown or not, so that it hears
+        // the window become key.
+        if (shown || split || line)
+            TSActivePartLineInView(part, owner).shown = shown;
+    }
+}
+
+// The document decides for the parts of all its windows (#89); a window without one, for its own.
 - (void)showActivePart
 {
-    for (PDFView *view in @[self.myPDFKitView ?: NSNull.null, self.myPDFKitView2 ?: NSNull.null]) {
-        if (![view isKindOfClass: [PDFView class]])
-            continue;
-        BOOL shown = self.windowIsSplit && view == self.activeView && view.window.isKeyWindow;
-        TSPreviewActivePartLine *line = nil;
-        for (NSView *subview in view.subviews)
-            if ([subview isKindOfClass: [TSPreviewActivePartLine class]])
-                line = (TSPreviewActivePartLine *)subview;
-        if (shown || line)
-            TSActivePartLineInView(self, view).shown = shown;
-    }
+    TSDocument *document = self.myDocument;
+    if (document != nil)
+        [document showActivePart];
+    else
+        [self showActivePartOfPreview];
+}
+
+- (void)showActivePartOfPreview
+{
+    NSMutableArray<NSView *> *parts = [NSMutableArray array];
+    for (PDFView *view in @[self.myPDFKitView ?: NSNull.null, self.myPDFKitView2 ?: NSNull.null])
+        if ([view isKindOfClass: [PDFView class]])
+            [parts addObject: view];
+    TSShowActivePartLines(parts, self.activeView, self.windowIsSplit, self);
 }
 
 - (void)close

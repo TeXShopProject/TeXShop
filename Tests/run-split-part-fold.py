@@ -63,8 +63,8 @@ MUTATIONS = {
     'source-stays-split': ('TSDocument.m', '    [scrollView2 removeFromSuperview];\n    windowIsSplit = NO;\n    textView = textView1;\n    [splitView adjustSubviews];\n',
                            '    [splitView adjustSubviews];\n'),
     'source-keyboard-lost': ('TSDocument.m', '    if (hadKeyboard)\n        [[textView1 window] makeFirstResponder: textView1];\n', ''),
-    'source-button-stays': ('TSDocument.m', '    [self.sourceStatusBar selectionDidChange];\n    TSSplitToggleItemsFollowSplit();\n}\n\n- (void)registerForNotifications',
-                            '    [self.sourceStatusBar selectionDidChange];\n}\n\n- (void)registerForNotifications'),
+    'source-button-stays': ('TSDocument.m', '    [self showActivePart];\n    TSSplitToggleItemsFollowSplit();\n}\n\n- (void)registerForNotifications',
+                            '    [self showActivePart];\n}\n\n- (void)registerForNotifications'),
     'source-resplit-even': ('TSDocument.m', '\t\tif (lengths.count == 2 && self.sourceSplitFoldedSideBySide == [splitView isVertical])\n', '\t\tif (NO)\n'),
     'source-lengths-kept': ('TSDocument.m', '\t\tself.sourceSplitLengthsBeforeFold = nil;\n', ''),
     'source-orientation-ignored': ('TSDocument.m', '\t\tif (lengths.count == 2 && self.sourceSplitFoldedSideBySide == [splitView isVertical])\n', '\t\tif (lengths.count == 2)\n'),
@@ -140,6 +140,13 @@ static void TSSplitToggleItemsFollowSplit(void) { toggleFollows++; }
 @property (strong) FakeStatusBar *sourceStatusBar;
 @property (strong) NSArray<NSNumber *> *sourceSplitLengthsBeforeFold;
 @property BOOL sourceSplitFoldedSideBySide;
+@end
+@interface TSDocument (ActivePartStandIn)
+- (void)showActivePart;
+@end
+@implementation TSDocument (ActivePartStandIn)
+// The line along the part with the keyboard is checked in run-active-part-frame.py (#89).
+- (void)showActivePart {}
 @end
 @implementation TSDocument
 - (void)removeCurrentLineColor:(NSTextView *)view {}

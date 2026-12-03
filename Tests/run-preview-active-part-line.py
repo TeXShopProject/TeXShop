@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Check the line along the active part of a split Preview window.
 
-Compiles the production TSPreviewActivePartLine class and the TSPreviewWindow
-methods that show it with a stand-in window and two PDF views. The active part has
+Compiles the production TSActivePartLine class and the TSPreviewWindow
+methods that show it with a stand-in window and two PDF views, as for a Preview
+window without a document (run-active-part-frame.py covers the document's choice). The active part has
 a 2-point line in the accent color along its inside edges while the window is split
 and key; the other part, an unsplit window and a window that is not key show none.
 The line follows the active part, the window's key state and the part's size, stays
@@ -28,27 +29,26 @@ def span(first, last):
     fragments.append(('statements:' + first, source, fragment))
     return fragment
 
-line_class = span('@interface TSPreviewActivePartLine : NSView', '''    [[NSNotificationCenter defaultCenter] removeObserver: self];
+line_class = span('@interface TSActivePartLine : NSView', '''    [[NSNotificationCenter defaultCenter] removeObserver: self];
 }
 
 @end''')
-methods = span('- (void)setActiveView:(PDFView *)activeView', '''            TSActivePartLineInView(self, view).shown = shown;
-    }
+methods = span('- (void)setActiveView:(PDFView *)activeView', '''    TSShowActivePartLines(parts, self.activeView, self.windowIsSplit, self);
 }''')
 
 # The properties keep their names; the setters show the line.
 assert '@property (nonatomic)   BOOL            windowIsSplit;' in header
 assert '@property (nonatomic, retain) PDFView   *activeView;' in header
-assert source.index('@interface TSPreviewActivePartLine') < source.index('@implementation TSPreviewWindow\n')
+assert source.index('@interface TSActivePartLine') < source.index('@implementation TSPreviewWindow\n')
 
 if args.mutation == 'no-key-check':
-    old = 'view == self.activeView && view.window.isKeyWindow;'
+    old = 'part == active && part.window.isKeyWindow;'
     assert methods.count(old) == 1
-    methods = methods.replace(old, 'view == self.activeView;')
+    methods = methods.replace(old, 'part == active;')
 elif args.mutation == 'no-split-check':
-    old = 'BOOL shown = self.windowIsSplit && view == self.activeView'
+    old = 'BOOL shown = split && part == active'
     assert methods.count(old) == 1
-    methods = methods.replace(old, 'BOOL shown = view == self.activeView')
+    methods = methods.replace(old, 'BOOL shown = part == active')
 elif args.mutation == 'line-below':
     old = '    } else if (view.subviews.lastObject != line)\n        [view addSubview: line positioned: NSWindowAbove relativeTo: nil];'
     assert methods.count(old) == 1
@@ -75,13 +75,24 @@ program = r'''
 #import <PDFKit/PDFKit.h>
 #import "TestAppKitIsolation.h"
 
-@interface TSPreviewWindow : NSWindow
+@protocol TSActivePartLineOwner <NSObject>
+- (void)showActivePart;
+@end
+@interface TSDocument : NSObject <TSActivePartLineOwner>
+@end
+@implementation TSDocument
+- (void)showActivePart {}
+@end
+
+@interface TSPreviewWindow : NSWindow <TSActivePartLineOwner>
+@property (retain) TSDocument *myDocument;
 @property (nonatomic) BOOL windowIsSplit;
 @property (nonatomic, retain) PDFView *activeView;
 @property (retain) PDFView *myPDFKitView;
 @property (retain) PDFView *myPDFKitView2;
 @property BOOL testKey;
 - (void)showActivePart;
+- (void)showActivePartOfPreview;
 @end
 
 LINECLASS
@@ -93,8 +104,8 @@ METHODS
 
 static NSUInteger checks;
 static void Check(BOOL ok, NSString *message) { checks++; if (!ok) { fprintf(stderr, "FAIL: %s\n", message.UTF8String); exit(1); } }
-static TSPreviewActivePartLine *Line(PDFView *view) {
-    for (NSView *subview in view.subviews) if ([subview isKindOfClass:[TSPreviewActivePartLine class]]) return (TSPreviewActivePartLine *)subview;
+static TSActivePartLine *Line(PDFView *view) {
+    for (NSView *subview in view.subviews) if ([subview isKindOfClass:[TSActivePartLine class]]) return (TSActivePartLine *)subview;
     return nil;
 }
 static BOOL Shown(PDFView *view) { return Line(view).shown; }

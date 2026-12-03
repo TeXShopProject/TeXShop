@@ -673,6 +673,9 @@
     if (self.myDocument != nil)
         aResponder = [self.myDocument fullSplitResponderFor: aResponder];
     result = [super makeFirstResponder:aResponder];
+    // The line along the part with the keyboard follows it between the sides (#89).
+    if (result)
+        [self.myDocument fullSplitKeyboardMovedTo: aResponder];
     // FIXME: This is kind of ugly...
     if (result && [[aResponder className] isEqualTo:@"TSTextView"]) {
         [self.myDocument setTextView:aResponder];
