@@ -351,7 +351,7 @@ static NSRegularExpression *TSExperimentFileLineError(void)
     if (self.runBehavior == TSConsoleShowAlways) {
         if ([SUD boolForKey:BringPdfFrontOnTypesetKey]) [self makeKeyReturningTo:origin];
         else [self.window orderFront:nil];
-    } else if (self.runBehavior == TSConsoleShowKeepingFocus)
+    } else if (self.runBehavior == TSConsoleShowKeepingFocus && !self.keepsClosedAtStart)
         [self showKeepingFocusFrom:origin];
     NSUInteger generation = self.generation;
     TSExperimentJob *job = [[TSExperimentJob alloc] init];

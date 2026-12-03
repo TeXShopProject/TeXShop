@@ -13,6 +13,8 @@ import tempfile
 from source_tree import source_file
 
 MUTATIONS = {
+    'no-console-marker': ('typesetFile', '    console.keepsClosedAtStart = keepsClosed;\n', ''),
+    'console-marker-kept': ('typesetFile', '    BOOL            keepsClosed = NO;', '    BOOL            keepsClosed = YES;'),
     'inactive-pdf': ('typesetFile', 'if (!document) return;',
                      'if (!document || !document->scrapWindow.isVisible) return;'),
     'scrap-kill-normal': ('typesetFile', '    env = [self environmentWithNewPath: additionalPath];',
@@ -151,6 +153,8 @@ static NSUInteger shownWindows;
 #define SUD Defaults.shared
 static NSString *LatexScriptCommandKey = @"personal", *LatexCommandKey = @"pdf", *LatexGSCommandKey = @"dvi";
 static NSString *EnginePath = @"/custom-engines";
+// Set at launch by TSAppDelegate.
+static NSStringEncoding NSISOLatin9StringEncoding = 0x8000020f;
 static BOOL g_canRegisterCommandCompletion;
 @interface Manager : NSObject
 @property (copy) NSString *CommandCompletionPath;
@@ -183,6 +187,8 @@ enum { TSNoByteOrderMark };
 @property (strong) Node *window, *returnWindow;
 @property NSUInteger starts, invalidations;
 @property NSStringEncoding encoding;
+// !TEX-noConsole of the engine, as the console had it when the job started.
+@property BOOL keepsClosedAtStart, keptClosed;
 @property (copy) NSString *executable, *source, *title;
 @property (copy) NSArray *arguments;
 @property (copy) NSDictionary *environment;
@@ -198,7 +204,7 @@ enum { TSNoByteOrderMark };
 - (void)startExecutable:(NSString *)exe arguments:(NSArray *)args environment:(NSDictionary *)env
               directory:(NSURL *)directory encoding:(NSStringEncoding)encoding title:(NSString *)title
              completion:(void (^)(NSURL *))completion {
-    self.starts++; self.executable = exe; self.arguments = args; self.environment = env;
+    self.starts++; self.keptClosed = self.keepsClosedAtStart; self.executable = exe; self.arguments = args; self.environment = env;
     self.directory = directory; self.encoding = encoding; self.title = title; self.completion = completion;
     self.source = [[NSString alloc] initWithData:[NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:@"file.tex"]] encoding:encoding];
 }
@@ -456,7 +462,33 @@ int main(void) { @autoreleasepool {
     [d typesetScrap:nil];
     Check([d.experimentConsole.executable isEqualToString:@"/custom-engines/lualatex.engine"], @"magic engine directive takes priority");
     Check(d.experimentConsole.encoding == NSUTF8StringEncoding, @"magic encoding directive takes priority");
+    Check(!d.experimentConsole.keptClosed, @"an engine file that cannot be read does not keep the console closed");
     RemoveOutput(d.experimentConsole);
+    // !TEX-noConsole in the engine file reaches the console, as for the source window; other engines do not have it.
+    {
+        NSString *saved = EnginePath;
+        NSString *engines = [NSTemporaryDirectory() stringByAppendingPathComponent:@"engines-no-console"];
+        [[NSFileManager defaultManager] createDirectoryAtPath:engines withIntermediateDirectories:YES attributes:nil error:NULL];
+        [@"#!/bin/sh\n# !TEX-noConsole\nlualatex \"$1\"\n" writeToFile:[engines stringByAppendingPathComponent:@"lualatex.engine"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        [@"#!/bin/sh\nxelatex \"$1\"\n" writeToFile:[engines stringByAppendingPathComponent:@"xelatex.engine"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        EnginePath = engines;
+        Document *marked = D(); marked.textView.string = @"% !TEX program = lualatex\n\\begin{document}";
+        [marked typesetScrap:nil];
+        Check(marked.experimentConsole.starts == 1 && marked.experimentConsole.keptClosed, @"!TEX-noConsole of the engine keeps the console closed at the start");
+        RemoveOutput(marked.experimentConsole);
+        Document *plain = D(); plain.textView.string = @"% !TEX program = xelatex\n\\begin{document}";
+        plain.experimentConsole.keepsClosedAtStart = YES;
+        [plain typesetScrap:nil];
+        Check(plain.experimentConsole.starts == 1 && !plain.experimentConsole.keptClosed, @"an engine without !TEX-noConsole shows the console");
+        RemoveOutput(plain.experimentConsole);
+        Document *latex = D(); latex.textView.string = @"\\begin{document}";
+        latex.experimentConsole.keepsClosedAtStart = YES;
+        [latex typesetScrap:nil];
+        Check(latex.experimentConsole.starts == 1 && !latex.experimentConsole.keptClosed, @"LaTeX of Settings shows the console");
+        RemoveOutput(latex.experimentConsole);
+        [[NSFileManager defaultManager] removeItemAtPath:engines error:NULL];
+        EnginePath = saved;
+    }
     // Closing the Experiment source invalidates only its console/job and preview.
     d = D(); Console *c = [d ensureExperimentConsole]; normal = NormalState(d);
     [d windowWillClose:[NSNotification notificationWithName:@"close" object:d->outputWindow]];

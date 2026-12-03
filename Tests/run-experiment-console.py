@@ -14,7 +14,7 @@ parser.add_argument("--mutation", choices=["no-window-load", "no-yen-filter", "n
                                            "no-floating", "no-error-front", "no-prompt", "front-always", "prompt-no-wait", "echo-scanned",
                                            "no-red-echo", "red-output-not-kept", "red-kept-next-run", "red-always", "red-stop-message", "stop-takes-first-color",
                                            "keep-focus-no-lower", "keep-focus-ignores-click", "keep-focus-ignores-hide",
-                                           "keep-focus-ignores-generation", "keep-focus-takes-key", "return-to-start"])
+                                           "keep-focus-ignores-generation", "keep-focus-takes-key", "return-to-start", "keep-focus-ignores-marker"])
 parser.add_argument("--artifacts", type=Path, help="Save headless light/dark console previews")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
@@ -86,6 +86,9 @@ elif args.mutation == "keep-focus-ignores-hide":
 elif args.mutation == "keep-focus-ignores-generation":
     assert "controller.generation != generation || " in controller
     controller = controller.replace("controller.generation != generation || ", "", 1)
+elif args.mutation == "keep-focus-ignores-marker":
+    assert " && !self.keepsClosedAtStart)" in controller
+    controller = controller.replace(" && !self.keepsClosedAtStart)", ")", 1)
 elif args.mutation == "keep-focus-takes-key":
     assert "        [self showKeepingFocusFrom:origin];" in controller
     controller = controller.replace("        [self showKeepingFocusFrom:origin];", "        [self makeKeyReturningTo:origin];", 1)
@@ -482,6 +485,18 @@ int main(void) { @autoreleasepool {
     waitSeconds(0.9);
     check(relativeOrders == orders && console.window.isKeyWindow, @"keep focus: started from the console, nothing moves");
     check(waitFor(^BOOL{ return !console.job.active; }), @"keep focus: self job ends");
+    // !TEX-noConsole: nothing at the start, and nothing put back; a wait of TeX still shows the console in front.
+    [console.window orderOut:nil]; [sourcePanel makeKeyAndOrderFront:nil]; orders = relativeOrders; dir = directory();
+    console.keepsClosedAtStart = YES;
+    [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"printf '! Undefined control sequence.\\nl.3 \\\\foo\\n? '; read line"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Marked" completion:nil];
+    check(!console.window.isVisible && sourcePanel.isKeyWindow, @"keep focus with !TEX-noConsole: not shown at the start");
+    waitSeconds(0.8);
+    check(relativeOrders == orders, @"keep focus with !TEX-noConsole: nothing put back");
+    check(waitFor(^BOOL{ return console.window.isVisible; }), @"keep focus with !TEX-noConsole: a wait shows the console");
+    check(stack.lastObject == console.window && sourcePanel.isKeyWindow, @"keep focus with !TEX-noConsole: in front at the wait, keyboard unchanged");
+    [console sendLine:@""];
+    check(waitFor(^BOOL{ return !console.job.active; }), @"keep focus with !TEX-noConsole: job ends");
+    console.keepsClosedAtStart = NO;
     // Without the console made key at the start, a click on it returns to the panel moved to since.
     consoleBehavior = 1;
     [console.window orderOut:nil]; [sourcePanel makeKeyAndOrderFront:nil]; dir = directory();

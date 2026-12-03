@@ -475,6 +475,7 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
     NSString        *userEngine;
     NSString        *tempPath;
     NSString        *theProgramWithFlags;
+    BOOL            keepsClosed = NO;
     
     
     env = [self environmentWithNewPath: additionalPath];
@@ -546,11 +547,14 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
             tempPath = [EnginePath stringByExpandingTildeInPath];
             enginePath = [[[tempPath stringByAppendingString:@"/"] stringByAppendingString: userEngine] stringByAppendingString:@".engine"];
             [args addObject: sourcePath];
+            // As for the source window (TSDocument-Jobs).
+            keepsClosed = [[NSString stringWithContentsOfFile:enginePath encoding:NSISOLatin9StringEncoding error:NULL] containsString:@"!TEX-noConsole"];
             }
 
     __weak TSDocument *weakSelf = self;
     // Show Console in the console returns to the window typesetting began in, when typesetting makes the console key.
     TSExperimentConsoleController *console = [self ensureExperimentConsole];
+    console.keepsClosedAtStart = keepsClosed;
     [console startExecutable:enginePath ?: @"" arguments:args environment:env
                   directory:[fileURL URLByDeletingLastPathComponent]
                    encoding:self.scrapEffectiveEncoding title:scrapWindow.title ?: @"TeXShop"
