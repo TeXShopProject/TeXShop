@@ -61,6 +61,10 @@ extern NSPanel *pageNumberWindow;
 @interface TSActivePartLine : NSView
 @property (nonatomic) BOOL shown;
 @property (weak) id<TSActivePartLineOwner> owner;
+// Along a part that lays out its own subviews, as the scroll view of a source part: the line
+// takes the part's frame below the toolbar itself, and follows the part's size (#89).
+@property (nonatomic) BOOL placedByFrame;
+- (void)placeInPart;
 @end
 
 @implementation TSActivePartLine
@@ -95,6 +99,69 @@ extern NSPanel *pageNumberWindow;
     [line stroke];
 }
 
+// The part's bounds below the toolbar, when the content runs under it. Constraints on a subview
+// of a scroll view would take part in the layout of the split view around it and change the
+// sizes of its parts, so the frame is set here.
+- (void)placeInPart
+{
+    NSView *part = self.superview;
+    if (!self.placedByFrame || part == nil)
+        return;
+    // Only the top, as along a part of the Preview: the sides and the bottom follow the part.
+    NSRect frame = part.bounds;
+    CGFloat top = MIN(MAX(0, part.safeAreaInsets.top), NSHeight(frame));
+    if (part.isFlipped)
+        frame.origin.y += top;
+    frame.size.height -= top;
+    if (!NSEqualRects(self.frame, frame))
+        self.frame = frame;
+}
+
+- (void)setPlacedByFrame:(BOOL)placedByFrame
+{
+    _placedByFrame = placedByFrame;
+    [self listenToPart];
+    [self placeInPart];
+}
+
+- (void)listenToPart
+{
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center removeObserver: self name: NSViewFrameDidChangeNotification object: nil];
+    [center removeObserver: self name: NSWindowDidResizeNotification object: nil];
+    NSView *part = self.superview;
+    if (!self.placedByFrame || part == nil || self.window == nil)
+        return;
+    part.postsFrameChangedNotifications = YES;
+    [center addObserver: self selector: @selector(partChanged:) name: NSViewFrameDidChangeNotification object: part];
+    // The toolbar over the part can change without the part changing its size.
+    [center addObserver: self selector: @selector(partChanged:) name: NSWindowDidResizeNotification object: self.window];
+}
+
+- (void)partChanged:(NSNotification *)notification
+{
+    [self placeInPart];
+}
+
+- (void)resizeWithOldSuperviewSize:(NSSize)oldSize
+{
+    [super resizeWithOldSuperviewSize: oldSize];
+    [self placeInPart];
+}
+
+- (void)viewWillDraw
+{
+    [self placeInPart];
+    [super viewWillDraw];
+}
+
+- (void)viewDidMoveToSuperview
+{
+    [super viewDidMoveToSuperview];
+    [self listenToPart];
+    [self placeInPart];
+}
+
 - (void)viewWillMoveToWindow:(NSWindow *)newWindow
 {
     [[NSNotificationCenter defaultCenter] removeObserver: self];
@@ -108,6 +175,8 @@ extern NSPanel *pageNumberWindow;
     for (NSNotificationName name in @[NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification])
         [center addObserver: self selector: @selector(keyWindowChanged:) name: name object: self.window];
     [center addObserver: self selector: @selector(accentColorChanged:) name: NSSystemColorsDidChangeNotification object: nil];
+    [self listenToPart];
+    [self placeInPart];
     [self.owner showActivePart];
 }
 
@@ -190,6 +259,13 @@ static TSActivePartLine *TSActivePartLineInView(NSView *view, id<TSActivePartLin
     if (!line) {
         line = [[TSActivePartLine alloc] initWithFrame: view.bounds];
         line.owner = owner;
+        if ([view isKindOfClass: [NSScrollView class]]) {
+            // A part of the source (#89): no constraints in the scroll view, see placeInPart.
+            line.autoresizingMask = NSViewNotSizable;
+            [view addSubview: line positioned: NSWindowAbove relativeTo: nil];
+            line.placedByFrame = YES;
+            return line;
+        }
         line.translatesAutoresizingMaskIntoConstraints = NO;
         [view addSubview: line positioned: NSWindowAbove relativeTo: nil];
         [NSLayoutConstraint activateConstraints: @[
@@ -201,6 +277,7 @@ static TSActivePartLine *TSActivePartLineInView(NSView *view, id<TSActivePartLin
     } else if (view.subviews.lastObject != line)
         [view addSubview: line positioned: NSWindowAbove relativeTo: nil];
     line.owner = owner;
+    [line placeInPart];
     return line;
 }
 

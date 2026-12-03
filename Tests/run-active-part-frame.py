@@ -20,7 +20,8 @@ from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args
 
 MUTATIONS = ['preview-split-only', 'no-side-record', 'folded-side-counts', 'no-source-lines',
-             'no-first-responder-hook', 'no-text-view-hook', 'keyboard-in-field-clears']
+             'no-first-responder-hook', 'no-text-view-hook', 'keyboard-in-field-clears',
+             'source-constraints', 'frame-not-followed', 'source-under-toolbar']
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=MUTATIONS)
 args = parser.parse_args()
@@ -85,6 +86,19 @@ elif args.mutation == 'no-first-responder-hook':
     first_responder = mutate(first_responder, '        [self.myDocument fullSplitKeyboardMovedTo: aResponder];', '        ;')
 elif args.mutation == 'no-text-view-hook':
     set_text_view = mutate(set_text_view, '	[self showActivePart];\n}', '}')
+elif args.mutation == 'source-constraints':
+    line_functions = mutate(line_functions, 'if ([view isKindOfClass: [NSScrollView class]]) {', 'if (NO) {')
+elif args.mutation == 'frame-not-followed':
+    line_class = mutate(line_class, '''- (void)partChanged:(NSNotification *)notification
+{
+    [self placeInPart];
+}''', '''- (void)partChanged:(NSNotification *)notification
+{
+}''')
+    line_class = mutate(line_class, '''    [super resizeWithOldSuperviewSize: oldSize];
+    [self placeInPart];''', '''    [super resizeWithOldSuperviewSize: oldSize];''')
+elif args.mutation == 'source-under-toolbar':
+    line_class = mutate(line_class, 'CGFloat top = MIN(MAX(0, part.safeAreaInsets.top), NSHeight(frame));', 'CGFloat top = 0;')
 elif args.mutation == 'keyboard-in-field-clears':
     moved_to = mutate(moved_to, '''    else
         return;
@@ -219,6 +233,73 @@ static NSScrollView *SourcePart(NSString *name, NSTextView **text) {
     return scroll;
 }
 
+// The line along a source part lies on the part below the title bar and the toolbar, follows its
+// size, and does not change the sizes of the parts of the split view (#89).
+static NSRect Expected(NSScrollView *part) {
+    NSRect frame = part.bounds; CGFloat top = MIN(MAX(0, part.safeAreaInsets.top), NSHeight(frame));
+    if (part.isFlipped) frame.origin.y += top;
+    frame.size.height -= top;
+    return frame;
+}
+typedef struct { KeyWindow *window; NSSplitView *split; NSScrollView *first, *second; } SourceWindow;
+static SourceWindow MakeSourceWindow(void) {
+    SourceWindow w;
+    w.window = [[KeyWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 640)
+        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing:NSBackingStoreBuffered defer:NO];
+    w.window.releasedWhenClosed = NO; w.window.testKey = YES; w.window.titlebarAppearsTransparent = YES;
+    w.split = [[NSSplitView alloc] initWithFrame:w.window.contentView.bounds];
+    w.split.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [w.window.contentView addSubview:w.split];
+    NSTextView *t;
+    w.first = SourcePart(@"g1", &t); w.second = SourcePart(@"g2", &t);
+    for (NSScrollView *v in @[w.first, w.second]) { v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; v.hasVerticalScroller = YES; [w.split addSubview:v]; }
+    [w.split adjustSubviews]; [w.split setPosition:NSHeight(w.split.bounds) / 2 ofDividerAtIndex:0];
+    [w.window layoutIfNeeded];
+    return w;
+}
+static void Settle(SourceWindow w) { [w.window layoutIfNeeded]; [w.window.contentView layoutSubtreeIfNeeded]; [w.window displayIfNeeded]; }
+static void CheckGeometry(SourceWindow w, SourceWindow control, NSString *when) {
+    Settle(w); Settle(control);
+    for (NSScrollView *part in @[w.first, w.second]) {
+        TSActivePartLine *line = Line(part);
+        Check(line != nil && NSEqualRects(line.frame, Expected(part)), [NSString stringWithFormat:@"%@: the line of %@ lies on the part below the title bar: %@, part %@ (top inset %.1f)",
+              when, part.identifier, NSStringFromRect(line.frame), NSStringFromRect(Expected(part)), part.safeAreaInsets.top]);
+        Check(part.subviews.lastObject == line, [NSString stringWithFormat:@"%@: the line of %@ is above the part's own views", when, part.identifier]);
+    }
+    Check(fabs(NSHeight(w.first.frame) - NSHeight(control.first.frame)) < 0.5 && fabs(NSHeight(w.second.frame) - NSHeight(control.second.frame)) < 0.5
+          && fabs(NSWidth(w.first.frame) - NSWidth(control.first.frame)) < 0.5,
+          [NSString stringWithFormat:@"%@: the lines do not change the parts: %@ / %@, without lines %@ / %@", when,
+           NSStringFromRect(w.first.frame), NSStringFromRect(w.second.frame), NSStringFromRect(control.first.frame), NSStringFromRect(control.second.frame)]);
+}
+@interface GeometryOwner : NSObject <TSActivePartLineOwner>
+@property SourceWindow source;
+@end
+@implementation GeometryOwner
+- (void)showActivePart { TSShowActivePartLines(@[self.source.first, self.source.second], self.source.first, YES, self); }
+@end
+static void SourceGeometry(void) {
+    SourceWindow w = MakeSourceWindow(), control = MakeSourceWindow();
+    GeometryOwner *owner = [GeometryOwner new]; owner.source = w;
+    Check(w.first.safeAreaInsets.top > 10, [NSString stringWithFormat:@"The upper source part runs under the title bar (top inset %.1f)", w.first.safeAreaInsets.top]);
+    [owner showActivePart];
+    Check(Line(w.first).shown && !Line(w.second).shown, @"Geometry window: the line on the upper part");
+    CheckGeometry(w, control, @"Split");
+    for (int i = 0; i < 2; i++) { SourceWindow v = i ? control : w; [v.split setPosition:220 ofDividerAtIndex:0]; }
+    CheckGeometry(w, control, @"Divider moved");
+    for (int i = 0; i < 2; i++) { SourceWindow v = i ? control : w; [v.window setFrame:NSMakeRect(40, 40, 820, 700) display:NO]; }
+    CheckGeometry(w, control, @"Window wider");
+    for (int i = 0; i < 2; i++) { SourceWindow v = i ? control : w; [v.window setFrame:NSMakeRect(40, 40, 480, 560) display:NO]; }
+    CheckGeometry(w, control, @"Window narrower");
+    // Line numbers and the find bar come after the line; the line stays above them.
+    for (int i = 0; i < 2; i++) { SourceWindow v = i ? control : w;
+        NSRulerView *ruler = [[NSRulerView alloc] initWithScrollView:v.first orientation:NSVerticalRuler]; ruler.ruleThickness = 40;
+        v.first.verticalRulerView = ruler; v.first.hasVerticalRuler = YES; v.first.rulersVisible = YES;
+        v.first.findBarView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 30)]; v.first.findBarVisible = YES; [v.first tile];
+    }
+    CheckGeometry(w, control, @"Line numbers and find bar");
+    [w.window close]; [control.window close];
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation(); [NSApplication sharedApplication];
     TSDocument *doc = [TSDocument new];
@@ -320,6 +401,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check(Lined().length > 0, @"The single window becomes key again: the line is back");
 
     [sourceWindow close]; [previewWindow close]; [single close];
+    SourceGeometry();
     printf("PASS: %lu checks\n", (unsigned long)checks);
     return 0;
 }}
