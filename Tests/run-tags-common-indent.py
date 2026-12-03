@@ -109,8 +109,9 @@ static NSArray<NSString *> *Titles(TSDocument *d, NSString *source, BOOL context
     for (NSInteger i = 1; i < d->stags.numberOfItems; i++) [items addObject:[d->stags itemAtIndex:i]];
     [items addObjectsFromArray:bar.itemArray];
     BOOL wired = YES;
-    for (NSMenuItem *item in items) wired = wired && item.target == d && item.action == @selector(doTag:) && [item.representedObject isKindOfClass:NSString.class];
-    Check(wired, @"every item of the three menus goes to doTag: of the document with its line");
+    for (NSMenuItem *item in items) wired = wired && item.target == d && item.action == @selector(doTag:) && [item.representedObject isKindOfClass:NSString.class]
+        && [[source componentsSeparatedByString:@"\n"] containsObject:[item.representedObject stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet]];
+    Check(wired, @"every item of the three menus goes to doTag: of the document with a line of the source");
     return a;
 }
 

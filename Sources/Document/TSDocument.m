@@ -5857,7 +5857,7 @@ static NSUInteger TSTagIndentOfHeading(NSString *heading)
         [newItem setTag: lineNumber];
         [newItem setTitle: titleString];
         [newItem setRepresentedObject: line];
-        
+
         anItem = [[NSMenuItem alloc] initWithTitle: titleString action: @selector(doTag:) keyEquivalent: @""];
         [anItem setTarget: self];
         [anItem setTag: lineNumber];
