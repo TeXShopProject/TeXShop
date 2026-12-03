@@ -37,6 +37,13 @@ static void Require(NSString *what, BOOL ok) { if (!ok) { printf("FAIL %s\n", wh
 @property NSInteger colorized;
 @property (strong) id sourceStatusBar; // the status bar under the source; nil here
 @end
+@interface TSDocument (ActivePartStandIn)
+- (void)showActivePart;
+@end
+@implementation TSDocument (ActivePartStandIn)
+// The line along the part with the keyboard is checked in run-active-part-frame.py (#89).
+- (void)showActivePart {}
+@end
 @implementation TSDocument
 - (void)setValue:(id)value forUndefinedKey:(NSString *)key {}
 - (void)applyExperimentInvisibleCharacters {}

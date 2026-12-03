@@ -98,7 +98,7 @@ enum RootCommand
 @class NoodleLineNumberView;
 // END FIX RULER SCROLL
 
-@interface TSDocument : NSDocument <NSTextViewDelegate, NSToolbarDelegate, NSWindowDelegate, NSMenuDelegate>
+@interface TSDocument : NSDocument <NSTextViewDelegate, NSToolbarDelegate, NSWindowDelegate, NSMenuDelegate, TSActivePartLineOwner>
 {
 	IBOutlet NSTextView			*textView1;
 	IBOutlet NSTextView			*textView2;
@@ -625,6 +625,7 @@ enum RootCommand
 @property (strong) TSPreviewSplitDivider *sourceSplitDivider; // the minimum length of the two parts of the source, and folding one away
 @property (strong) NSArray<NSNumber *> *sourceSplitLengthsBeforeFold; // the parts before one was dragged away, for the next split
 @property BOOL sourceSplitFoldedSideBySide; // whether those parts were side by side
+@property BOOL fullSplitKeyboardInPreview; // the single window: the Preview side, not the source, last had the keyboard in a part (#89)
 
 // The status bar under the source; it moves with the source between the windows.
 @property (strong) TSSourceStatusBar *sourceStatusBar;
@@ -860,6 +861,8 @@ enum RootCommand
 - (NSResponder *) fullSplitResponderFor: (NSResponder *)responder;
 // The single window: the keyboard is on the side of the Preview.
 - (BOOL) fullSplitFocusIsInPreview;
+- (void) fullSplitKeyboardMovedTo: (NSResponder *)responder;
+- (void) showActivePart; // the line along the part that last had the keyboard, in each window with a split part (#89)
 - (void) makeWindowControllers;
 - (void) runPageLayout:sender;
 - (NSSearchField *) pdfKitSearchField;

@@ -283,6 +283,13 @@ static NSMutableDictionary *outlets;
 @property (strong) FakeStatusBar *sourceStatusBar;
 @property NSInteger invalidations;
 @end
+@interface TSDocument (ActivePartStandIn)
+- (void)showActivePart;
+@end
+@implementation TSDocument (ActivePartStandIn)
+// The line along the part with the keyboard is checked in run-active-part-frame.py (#89).
+- (void)showActivePart {}
+@end
 @implementation TSDocument
 - (void)setValue:(id)value forUndefinedKey:(NSString *)key { if (value) outlets[key] = value; }
 - (void)invalidateRestorableState { self.invalidations++; }

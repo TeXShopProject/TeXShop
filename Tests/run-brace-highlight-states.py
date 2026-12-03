@@ -435,6 +435,13 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
     return [[TSSyntaxColorScheme alloc] initWithAttributes:roles activeLineAttributes:doc.EntryColorAttribute ?: @{}
                                   braceHighlightAttributes:@{} contentHighlightAttributes:@{}];
 }
+@interface TSDocument (ActivePartStandIn)
+- (void)showActivePart;
+@end
+@implementation TSDocument (ActivePartStandIn)
+// The line along the part with the keyboard is checked in run-active-part-frame.py (#89).
+- (void)showActivePart {}
+@end
 @implementation TSDocument
 // Source > Theme (Issue #84): the stand-in has no theme of its own.
 - (NSDictionary *)themeColorsForDark:(BOOL)dark { return dark ? darkColors : liteColors; }

@@ -31,6 +31,14 @@
 @class TSDocument;
 @class TSPreviewSplitDivider;
 
+// Whoever decides which part of a window has the line along it (#14, #89).
+@protocol TSActivePartLineOwner <NSObject>
+- (void)showActivePart;
+@end
+
+// The line along the part `active` among `parts`, shown while `split` and the part's window is key.
+void TSShowActivePartLines(NSArray<NSView *> *parts, NSView *active, BOOL split, id<TSActivePartLineOwner> owner);
+
 // The identifier of the Preview window of a PDF opened by itself, which macOS restores on the next
 // launch (#71); a source restores its Preview with its own window.
 extern NSUserInterfaceItemIdentifier const TSPreviewWindowRestorationIdentifier;
@@ -39,7 +47,7 @@ extern NSUserInterfaceItemIdentifier const TSPreviewWindowRestorationIdentifier;
 extern NSUserInterfaceItemIdentifier const TSPreviewWindowOfSourceRestorationIdentifier;
 extern NSUserInterfaceItemIdentifier const TSFullSplitWindowRestorationIdentifier;
 
-@interface TSPreviewWindow : NSWindow <NSWindowRestoration>
+@interface TSPreviewWindow : NSWindow <NSWindowRestoration, TSActivePartLineOwner>
 {
 //	TSDocument	*myDocument;
 //	BOOL		windowIsSplit;
@@ -165,7 +173,8 @@ extern NSUserInterfaceItemIdentifier const TSFullSplitWindowRestorationIdentifie
 - (IBAction) convertTiff:(id)sender;
 
 - (BOOL)windowIsSplit;
-- (void)showActivePart; // the line along the active part of a split window (#14)
+- (void)showActivePart; // the line along the active part of a split window (#14), decided by the document (#89)
+- (void)showActivePartOfPreview; // the same, among the parts of the Preview only
 
 // The state of the Preview kept for the next launch of TeXShop (#71): split or not and how, the
 // part in use, the Two-Page Arrangement chosen, and the display of each part.

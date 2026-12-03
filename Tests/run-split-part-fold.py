@@ -141,6 +141,13 @@ static void TSSplitToggleItemsFollowSplit(void) { toggleFollows++; }
 @property (strong) NSArray<NSNumber *> *sourceSplitLengthsBeforeFold;
 @property BOOL sourceSplitFoldedSideBySide;
 @end
+@interface TSDocument (ActivePartStandIn)
+- (void)showActivePart;
+@end
+@implementation TSDocument (ActivePartStandIn)
+// The line along the part with the keyboard is checked in run-active-part-frame.py (#89).
+- (void)showActivePart {}
+@end
 @implementation TSDocument
 - (void)removeCurrentLineColor:(NSTextView *)view {}
 METHOD

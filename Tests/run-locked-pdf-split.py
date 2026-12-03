@@ -83,12 +83,11 @@ def span(first, last):
     return window_source[start:end]
 
 # The line along the active part of a split window (#14), with the setters that show it.
-line_class = span('@interface TSPreviewActivePartLine : NSView', '''    [[NSNotificationCenter defaultCenter] removeObserver: self];
+line_class = span('@interface TSActivePartLine : NSView', '''    [[NSNotificationCenter defaultCenter] removeObserver: self];
 }
 
 @end''')
-line_methods = span('- (void)setActiveView:(PDFView *)activeView', '''            TSActivePartLineInView(self, view).shown = shown;
-    }
+line_methods = span('- (void)setActiveView:(PDFView *)activeView', '''    TSShowActivePartLines(parts, self.activeView, self.windowIsSplit, self);
 }''')
 window_parts = [last_method(window_source, s) for s in (
     'static void TSPreviewPlacePartByFrame(NSView *part)', '- (void) mainSplitPdfKitWindow', '- (void) splitPdfKitWindow:',
@@ -137,6 +136,12 @@ static NSEventModifierFlags currentFlags(id s, SEL c) { return flags; }
 // The split toolbar buttons are checked in run-split-toggle-option.py.
 static void TSSplitToggleItemsFollowSplit(void) {}
 @class TestHost, TSPreviewWindow;
+@protocol TSActivePartLineOwner <NSObject>
+- (void)showActivePart;
+@end
+@interface NSObject (TSActivePartOfPreview)
+- (void)showActivePartOfPreview;
+@end
 @interface TSLinkPreviewView : NSView @end
 @implementation TSLinkPreviewView @end
 @interface MyPDFKitView : PDFView <PDFDocumentDelegate> {
@@ -168,20 +173,25 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (BOOL)previewDisplaysAsBook;
 - (BOOL)previewDisplaysRTL;
 - (void)updatePreviewLayoutControls;
+- (void)showActivePart;
 @end
+@compatibility_alias TSDocument TestHost;
 @implementation TestHost
+// The document's choice of the part with the line is checked in run-active-part-frame.py (#89).
+- (void)showActivePart { [(id)self.pdfKitWindow showActivePartOfPreview]; }
 - (void)annotationPartWillCollapse:(id)view {}
 - (BOOL)previewDisplaysAsBook { return NO; }
 - (BOOL)previewDisplaysRTL { return NO; }
 - (void)updatePreviewLayoutControls { self.layoutControlUpdates++; }
 @end
-@interface TSPreviewWindow : NSWindow
+@interface TSPreviewWindow : NSWindow <TSActivePartLineOwner>
 @property (strong) TestHost *myDocument;
 @property BOOL firstTime, horizontal, noPdfFile, previewClosed;
 @property (nonatomic) BOOL windowIsSplit;
 @property (nonatomic, retain) PDFView *activeView;
 @property PDFView *myPDFKitView, *myPDFKitView2;
 - (void)showActivePart;
+- (void)showActivePartOfPreview;
 @property NSSplitView *pdfKitSplitView;
 @property (strong) NSArray<NSLayoutConstraint *> *splitViewPlacement;
 @property NSEdgeInsets splitViewOutsets;
