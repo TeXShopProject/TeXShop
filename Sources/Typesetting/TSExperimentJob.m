@@ -22,6 +22,7 @@
 
 @implementation TSExperimentJob
 - (BOOL)isActive { return self.launched && !self.finished; }
+- (pid_t)processIdentifier { return self.launched ? self.task.processIdentifier : 0; }
 
 - (void)closeHandles
 {

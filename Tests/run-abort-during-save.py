@@ -87,6 +87,7 @@ static void RecordSheet(id delegate, SEL selector, void *info)
 - (BOOL)isDocumentEdited { return self.edited; }
 - (BOOL)experimentHasKeyWindow { return NO; }
 - (void)killRunningTasks { Record(@"jobs stopped"); }
+- (void)endConsoleRun {}
 - (void)fixMacroMenu {}
 - (void)recordTypesetReturn {}
 - (void)checkFileLinksA {}

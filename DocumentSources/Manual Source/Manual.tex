@@ -844,7 +844,7 @@ An engine profile sets all the commands that one way of typesetting needs. Choos
 
 {\bf Font} \mnu{Console Font} sets the font of the console; with \mnu{Use Also for Macro Editor} on, the Macro Editor uses it too.
 
-{\bf Actions} \mnu{Show console} is \mnu{always}, so the console appears whenever typesetting starts, or \mnu{when error occurs}. \mnu{Console Resize} chooses whether the console can be resized freely or only vertically. Its position is set in the General category.
+{\bf Actions} \mnu{Show console} is \mnu{always}, so the console appears whenever typesetting starts, \mnu{when error occurs}, or \mnu{Show Without Changing Focus}, so the console shows briefly when typesetting starts while you keep typing where you were (\cref{ConsoleSection}). \mnu{Console Resize} chooses whether the console can be resized freely or only vertically. Its position is set in the General category.
 
 \section{Preview}\label{sec:SettingsPreview}
 
@@ -2825,7 +2825,7 @@ The source panel shows text as the source window does, with the same font, tabs,
 
 The toolbar of the preview panel has the mouse tools of the Preview window: Scroll, Select Text, Magnify and Select PDF (\cref{Preview_Mouse_Tools_Section}). With Select PDF, draw a rectangle and copy it in the format chosen in \mnu{Preview}\To\mnu{Copy Format}. Beside the tools are Zoom Out, Zoom In, Zoom to Content, which enlarges the typeset part of the page to fill the panel, and Zoom to Content Width, which makes the typeset part as wide as the panel and shows its top at the top of the panel. The panel also scrolls and zooms with the mouse and with trackpad gestures.
 
-The output of typesetting appears in a console of its own, the Experiment console. It comes to the front when typesetting starts; click a panel to bring that panel forward again. \cmdkey-0 (\mnu{File}\To\mnu{Show Console}) in a panel brings the Experiment console forward, and pressing it again returns to the panel. If the \mnu{Console} category of TeXShop Settings is set to show the console only when an error occurs, the Experiment console stays hidden until \TeX\ reports an error or waits for input.
+The output of typesetting appears in a console of its own, the Experiment console. It comes to the front when typesetting starts; click a panel to bring that panel forward again. \cmdkey-0 (\mnu{File}\To\mnu{Show Console}) in a panel brings the Experiment console forward, and pressing it again returns to the panel. If the \mnu{Console} category of TeXShop Settings is set to show the console only when an error occurs, the Experiment console stays hidden until \TeX\ reports an error or waits for input. With \mnu{Show Without Changing Focus}, the Experiment console comes to the front when typesetting starts and goes back behind the panel in front a moment later; the panel you were typing in keeps the keyboard.
 
 The panels and the Experiment console float above the document windows. They are named after the document, and can be moved and resized; TeXShop remembers their sizes and places. Close a panel with its close button or \cmdkey-W.
 
@@ -3651,8 +3651,13 @@ Japanese encoding uses packages written in UTF-8, is shown correctly.
 
 \mnu{File}\To\mnu{Show Console} (\cmdkey-0) brings forward the console of the document in front; for a file of a
 project with a root file, that is the console of the root file. Pressing \cmdkey-0 again in the console returns to the
-window from which the console was called, or to the source window. This is like \cmdkey-1, which switches between the
-source and the Preview.
+window from which the console was called. When you clicked into the console, or it came forward because \TeX\ waits
+for an answer, \cmdkey-0 returns to the source, Preview or log window you used last, of any document. If that window is
+gone, it returns to the source window. This is like \cmdkey-1, which switches between the source and the Preview.
+
+When \TeX\ stops and waits for an answer, the console comes forward, also when \TeX\ does not show one of its usual
+prompts, such as \texttt{?}: TeXShop notices that nothing has been written for a while and that \TeX\ is not
+working. What happens then depends on \mnu{Show console} below.
 
 The \mnu{Console} category of Settings has these items:
 \begin{description}
@@ -3660,7 +3665,10 @@ The \mnu{Console} category of Settings has these items:
 too.
 \item[\mnu{Show console}] \mnu{always} brings the console in front of the other windows during and after typesetting;
 \mnu{when error occurs} keeps it behind the source and Preview windows and brings it forward only when \TeX\ stops at
-an error.
+an error. With these two, the console also takes the keyboard when \TeX\ waits at one of its prompts, so that you can
+answer at once. \mnu{Show Without Changing Focus} brings the console to the front when typesetting starts and puts it
+back behind the window you were using a moment later; the keyboard stays where it was, also when \TeX\ waits. Click the
+console, or press \cmdkey-0, to answer.
 \item[\mnu{Console Resize}] \mnu{Arbitrary Resize} or \mnu{Vertical Resize Only}. Many engines write lines of a fixed
 length; make the console a little wider than these lines with Arbitrary Resize, then choose Vertical Resize Only so
 that the width cannot change by accident.

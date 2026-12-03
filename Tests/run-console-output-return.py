@@ -91,6 +91,7 @@ prefix = r'''
 #import "TSColorSupport.h"
 #import "TSEncodingSupport.h"
 #import "TSConsoleOutput.h"
+#import "TSConsoleWaitDetector.h"
 typedef enum { kNoFilterMode = 0, kMacJapaneseFilterMode = 1, kOtherJapaneseFilterMode = 2 } TSFilterMode;
 static TSFilterMode g_shouldFilter = kNoFilterMode;
 static NSString *yenString = @"\u00a5";
@@ -109,6 +110,7 @@ static NSDictionary *darkColors;
 @end
 @interface TestDefaults : NSObject
 - (BOOL)boolForKey:(NSString *)key;
+- (NSInteger)integerForKey:(NSString *)key;
 - (NSString *)stringForKey:(NSString *)key;
 - (float)floatForKey:(NSString *)key;
 @end
@@ -116,6 +118,7 @@ static NSDictionary *darkColors;
 - (NSString *)stringForKey:(NSString *)key { return @"Menlo"; }
 - (float)floatForKey:(NSString *)key { return 12; }
 - (BOOL)boolForKey:(NSString *)key { return [key isEqualToString:@"ConsoleBehavior"] ? NO : YES; }
+- (NSInteger)integerForKey:(NSString *)key { return 0; }
 @end
 #define SUD ((TestDefaults *)[TestDefaults new])
 #define SourceColorChangedNotification @"SourceColorChanged"
@@ -147,6 +150,7 @@ probe = r'''
 @property (retain) NSFileHandle *writeHandle;
 @property (retain) NSPipe *inputPipe;
 @property (strong) TSConsoleOutputReturn *consoleOutputReturn;
+@property (strong) TSConsoleWaitDetector *consoleWaitDetector;
 @property (strong) NSTask *task;
 @property (strong) NSMutableString *received;
 @end
@@ -494,7 +498,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-console-output-return-') as tmp
     jsrc.write_text(job)
     (Path(tmp) / 'TSConsoleOutput.h').write_text(header)
     subprocess.run(['xcrun', 'clang', '-I', tmp, '-I', str(root / 'Tests'), '-w', '-fobjc-arc', '-framework', 'Cocoa',
-                    f'-DTEXBIN="{texbin}"', *include_args(root), str(src), str(dsrc), str(jsrc), *advanced_find_sources(root, tmp), '-o', str(exe)], check=True)
+                    f'-DTEXBIN="{texbin}"', *include_args(root), str(src), str(dsrc), str(jsrc), str(root / 'Sources/Typesetting/TSConsoleWaitDetector.m'), *advanced_find_sources(root, tmp), '-o', str(exe)], check=True)
     home = Path(tmp) / 'home'
     (home / 'Library' / 'Preferences').mkdir(parents=True)
     env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))

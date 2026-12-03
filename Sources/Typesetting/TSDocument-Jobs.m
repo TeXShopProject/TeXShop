@@ -37,6 +37,7 @@
 #import "MyPDFKitView.h"
 
 #import "TSConsoleOutput.h"
+#import "TSConsoleWaitDetector.h"
 #import "globals.h"
 
 #import "TSWindowManager.h"
@@ -220,6 +221,8 @@ for(NSString *key in enu)
 		necessary because otherwise the source file will be open when the
 		system tries to save a new version. If the source file is open,
 		NSDocument makes a backup in /tmp which is never removed. */
+
+	[self endConsoleRun];
 
 	if (self.texTask != nil) {
 		[self stopJobTask: self.texTask];
@@ -1480,6 +1483,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
         return FALSE;
     }
     [self recordProcessGroupOfTask: task];
+    [self consoleRunStartedTask: task];
         return TRUE;
 }
 
@@ -1557,6 +1561,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 		self.writeHandle = [self.inputPipe fileHandleForWriting];
 		
 		consoleCleanStart = YES;
+		[self beginConsoleRun];
 		[outputText setSelectable: YES];
 		[outputText selectAll:self];
 		[outputText replaceCharactersInRange: [outputText selectedRange] withString:@""];
@@ -1573,12 +1578,15 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 		
 		
 		[self showConsoleTitleForPath: imagePath];
-		if ([SUD boolForKey:ConsoleBehaviorKey]) {
+		if (self.consoleRunBehavior == TSConsoleShowOnError) {
 			if (![outputWindow isVisible])
 				[outputWindow orderBack: self];
 				// BOOL front = [SUD boolForKey: BringPdfFrontOnTypesetKey];
 				//if (front)
 				//		[outputWindow makeKeyWindow];
+		} else if (self.consoleRunBehavior == TSConsoleShowKeepingFocus) {
+			if (! KeepConsoleClosed)
+				[self showConsoleKeepingFocus];
 		} else if (! KeepConsoleClosed)
             {
 			if ([SUD boolForKey: BringPdfFrontOnTypesetKey])
@@ -2337,6 +2345,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 		NSBeep();
 		return NO;
 	}
+	[self.consoleWaitDetector inputSent];
 	// added by mitsu --(L) reflect tex input and clear tex input field in console window
 	BOOL redOutput = [SUD boolForKey: RedConsoleAfterErrorKey];
 	TSAppendConsoleOutput(outputText, command, redOutput ? [NSColor redColor] : nil);
@@ -2366,6 +2375,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     {
         // NSLog(@"option pressed in abort");
         TSAppendConsoleOutput(outputText, @"\nConsole output killed.\n", nil);
+        [self endConsoleRun];
         
         [self.readHandle closeFile];
         self.readHandle = nil;
@@ -2438,6 +2448,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     // The task has exited and is being cleaned up; its process group must
     // not be signalled later.
     [self forgetProcessGroupOfTask: theTask];
+    [self consoleRunTaskEnded: theTask];
     if (theTask != nil){
         if (MainLogs)
             NSLog(@"%@", theTask.launchPath);

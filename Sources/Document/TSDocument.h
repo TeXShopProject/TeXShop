@@ -39,6 +39,7 @@
 @class TSFileChangeMonitor;
 @class TSExperimentConsoleController;
 @class TSConsoleOutputReturn;
+@class TSConsoleWaitDetector;
 @class TSFullSplitDivider, TSPreviewSplitDivider;
 @class TSSourceStatusBar;
 @class TSTextStatisticsPopover;
@@ -543,6 +544,14 @@ enum RootCommand
 @property (copy)    NSString                    *consoleTitlePath;
 @property (copy)    NSString                    *imageTitlePath;
 @property (weak)    NSWindow                    *consoleReturnWindow;
+// Where Show Console returns, for the console made key by TeXShop itself; used once, when it becomes key.
+@property (weak)    NSWindow                    *consolePendingReturnWindow;
+// The run whose output the console shows: how it waits, its first process, its Show Console setting,
+// and a number that changes when another run begins, when it is stopped and when the document closes.
+@property (strong)  TSConsoleWaitDetector       *consoleWaitDetector;
+@property (weak)    NSTask                      *consoleWaitTask;
+@property           NSInteger                   consoleRunBehavior;
+@property           NSUInteger                  consoleRunGeneration;
 // The window and the part of it that had the keyboard when a typesetting job of this document began.
 @property (weak)    NSWindow                    *typesetReturnWindow;
 @property (weak)    NSResponder                 *typesetReturnResponder;
@@ -1136,6 +1145,24 @@ enum RootCommand
  - (NSSize)windowWillResize:(NSWindow *)window toSize:(NSSize)proposedFrameSize;
 */
 
+// Show Console returns from a console to these windows of any document.
++ (void)installConsoleReturnTracker;
+- (BOOL)isConsoleReturnWindow:(NSWindow *)window;
+// The windows of all documents the console, or the Experiment console, is put back behind.
++ (NSArray<NSWindow *> *)consoleLowerCandidates;
++ (NSArray<NSWindow *> *)experimentConsoleLowerCandidates;
+- (void)makeConsoleKeyReturningTo:(NSWindow *)origin;
+- (void)consoleDidBecomeKey;
+// A run begins: a new detector, and Show Console as it is now.
+- (void)beginConsoleRun;
+// Its first process has started.
+- (void)consoleRunStartedTask:(NSTask *)task;
+// A task has ended: the detector stops when it is the first process of the run.
+- (void)consoleRunTaskEnded:(NSTask *)task;
+// Another run begins, the run is stopped, or the document closes.
+- (void)endConsoleRun;
+// The console at the start of a run with Show Without Changing Focus.
+- (void)showConsoleKeepingFocus;
 @end
 
 @interface TSDocument (Scrap)

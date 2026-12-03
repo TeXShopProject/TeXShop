@@ -6,6 +6,7 @@
 #import "TSColorSupport.h"
 #import "TSExperimentTheme.h"
 #import "TSAdvancedFindTextView.h"
+#import "TSConsoleWaitDetector.h"
 
 @interface TSExperimentConsoleController (Colors)
 - (void)updateConsoleColors:(NSNotification *)notification;
@@ -41,23 +42,25 @@ static NSRegularExpression *TSExperimentFileLineError(void)
     return expression;
 }
 
-// The line TeX has written when it waits for the user: "?" after an error, "*" or "**" for more input,
-// or "Enter file name:" when a file is missing. It counts only when no output follows it.
-static BOOL TSExperimentIsPrompt(NSString *line)
-{
-    return [line isEqualToString:@"?"] || [line isEqualToString:@"*"] || [line isEqualToString:@"**"] ||
-        [line hasSuffix:@"Enter file name:"];
-}
+@interface TSExperimentConsoleController (Return)
+- (void)consoleDidBecomeKey;
+@end
 
 @interface TSExperimentConsoleWindow : NSPanel
 @property (nonatomic, weak) TSExperimentConsoleController *controller;
+// Counted so that putting the console back after typesetting began can tell whether it was made key,
+// or closed, meanwhile.
+@property (nonatomic) NSUInteger keyCount, hideCount;
 @end
 @implementation TSExperimentConsoleWindow
 - (void)displayConsole:(id)sender { [self.controller toggleFromWindow:self]; }
 - (void)associatedWindow:(id)sender { [self.controller toggleFromWindow:self]; }
 - (void)doTypeset:(id)sender { if (self.controller.typesetHandler) self.controller.typesetHandler(); }
 - (void)abort:(id)sender { [self.controller abort:sender]; }
+- (void)becomeKeyWindow { [super becomeKeyWindow]; self.keyCount++; [self.controller consoleDidBecomeKey]; }
 - (void)resignKeyWindow { [super resignKeyWindow]; self.controller.returnWindow = nil; }
+- (void)orderOut:(id)sender { self.hideCount++; [super orderOut:sender]; }
+- (void)close { self.hideCount++; [super close]; }
 @end
 
 @interface TSExperimentConsoleController ()
@@ -72,7 +75,11 @@ static BOOL TSExperimentIsPrompt(NSString *line)
 @property (nonatomic) NSStringEncoding encoding;
 @property (nonatomic) NSUInteger generation;
 @property (nonatomic, copy) NSString *engineLine;
-@property (nonatomic) NSUInteger outputCount;
+// Show Console as it was when the job started.
+@property (nonatomic) TSConsoleBehavior runBehavior;
+@property (nonatomic, strong) TSConsoleWaitDetector *detector;
+// Where Show Console returns, for the console made key by this console itself; used once.
+@property (nonatomic, weak) NSWindow *pendingReturnWindow;
 // RedConsoleAfterError, as in the console of a document: after a line is typed to answer TeX,
 // the line and the rest of the output of that run are red.
 @property (nonatomic) BOOL redOutput;
@@ -204,21 +211,45 @@ static BOOL TSExperimentIsPrompt(NSString *line)
         [self.outputText scrollRangeToVisible:NSMakeRange(self.outputText.string.length, 0)];
 }
 
-- (void)showForError
+// Makes the console key; Show Console then returns to origin.
+- (void)makeKeyReturningTo:(NSWindow *)origin
 {
     if (self.window.isKeyWindow) return;
-    NSWindow *origin = NSApp.keyWindow;
-    if (origin && origin != self.window) self.returnWindow = origin;
+    self.pendingReturnWindow = origin != self.window ? origin : nil;
     [self.window makeKeyAndOrderFront:nil];
+    self.pendingReturnWindow = nil;
 }
 
-// Output of the running job. When the console is shown only for errors, an error line
-// or a prompt at which TeX stops brings it to the front. Only the engine's output is read:
-// engineLine is the line TeX is still writing, without the lines typed in the console.
+// Show Console returns to the window this console was made key from, or else to the window
+// that was key last among those it returns to, as when the console is clicked.
+- (void)consoleDidBecomeKey
+{
+    self.returnWindow = self.pendingReturnWindow ?: [TSConsoleReturnTracker sharedTracker].lastWindow;
+    self.pendingReturnWindow = nil;
+}
+
+- (void)showForError
+{
+    [self makeKeyReturningTo:NSApp.keyWindow];
+}
+
+- (void)show:(TSConsoleShowing)showing
+{
+    if (self.window.isKeyWindow) return;
+    if (showing == TSConsoleShowAsKey)
+        [self showForError];
+    else if (showing == TSConsoleShowInFront)
+        [self.window orderFront:nil];
+}
+
+// Output of the running job. Only the engine's output is read: engineLine is the line TeX is
+// still writing, without the lines typed in the console. When the console is shown only for
+// errors, an error line brings it to the front also when TeX goes on; a wait of TeX is found
+// by the detector.
 - (void)appendOutput:(NSString *)text
 {
     [self appendText:text];
-    self.outputCount++;
+    [self.detector receiveOutput:text];
     NSString *output = [(self.engineLine ?: @"") stringByAppendingString:text];
     BOOL error = NO;
     NSRange lastBreak = [output rangeOfString:@"\n" options:NSBackwardsSearch];
@@ -227,19 +258,32 @@ static BOOL TSExperimentIsPrompt(NSString *line)
         output = [output substringFromIndex:NSMaxRange(lastBreak)];
     }
     self.engineLine = output;
-    if (!self.job || ![SUD boolForKey:ConsoleBehaviorKey]) return;
-    if (error) {
-        [self showForError];
-        return;
-    }
-    if (!TSExperimentIsPrompt([output stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet])) return;
-    // Output arrives in pieces, so "*" or "?" may begin an ordinary line. Wait to see whether TeX stops.
-    NSUInteger count = self.outputCount, generation = self.generation;
+    if (self.job && error)
+        [self show:TSConsoleShowingForFileLineError(YES, self.runBehavior)];
+}
+
+- (void)job:(TSConsoleWaitDetector *)detector waits:(TSConsoleWait)wait
+{
+    if (detector != self.detector || !self.job) return;
+    [self show:TSConsoleShowingForWait(YES, self.runBehavior, wait)];
+}
+
+// Show Without Changing Focus: the console comes to the front without the keyboard, and is put
+// back behind the frontmost Experiment panel a moment later, unless it is needed by then.
+- (void)showKeepingFocusFrom:(NSWindow *)origin
+{
+    if (origin == self.window) return;
+    TSExperimentConsoleWindow *window = (TSExperimentConsoleWindow *)self.window;
+    [window orderFront:nil];
+    NSUInteger generation = self.generation, keyCount = window.keyCount, hideCount = window.hideCount;
     __weak TSExperimentConsoleController *weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(TSConsoleLowerDelay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         TSExperimentConsoleController *controller = weakSelf;
-        if (controller && controller.generation == generation && controller.outputCount == count && controller.job.active)
-            [controller showForError];
+        TSExperimentConsoleWindow *console = (TSExperimentConsoleWindow *)controller.window;
+        if (!controller || controller.generation != generation || console.keyCount != keyCount || console.hideCount != hideCount ||
+            !console.isVisible || console.isKeyWindow || controller.detector.state != TSConsoleNotWaiting)
+            return;
+        TSConsoleLower(console, controller.lowerCandidates ? controller.lowerCandidates() : @[]);
     });
 }
 
@@ -287,6 +331,7 @@ static BOOL TSExperimentIsPrompt(NSString *line)
              directory:(NSURL *)directory encoding:(NSStringEncoding)encoding title:(NSString *)title
             completion:(void (^)(NSURL *))completion
 {
+    NSWindow *origin = NSApp.keyWindow;
     [self abort:nil];
     self.directory = directory;
     self.encoding = encoding;
@@ -302,10 +347,12 @@ static BOOL TSExperimentIsPrompt(NSString *line)
     [self.window makeFirstResponder:self.commandField];
     // When the console is shown only for errors, it stays as it is until an error.
     // Ordering it back would still put it above the document's windows.
-    if (![SUD boolForKey:ConsoleBehaviorKey]) {
-        if ([SUD boolForKey:BringPdfFrontOnTypesetKey]) [self.window makeKeyAndOrderFront:nil];
+    self.runBehavior = TSConsoleBehaviorFromValue([SUD integerForKey:ConsoleBehaviorKey]);
+    if (self.runBehavior == TSConsoleShowAlways) {
+        if ([SUD boolForKey:BringPdfFrontOnTypesetKey]) [self makeKeyReturningTo:origin];
         else [self.window orderFront:nil];
-    }
+    } else if (self.runBehavior == TSConsoleShowKeepingFocus && !self.keepsClosedAtStart)
+        [self showKeepingFocusFrom:origin];
     NSUInteger generation = self.generation;
     TSExperimentJob *job = [[TSExperimentJob alloc] init];
     self.job = job;
@@ -317,6 +364,7 @@ static BOOL TSExperimentIsPrompt(NSString *line)
     job.completionHandler = ^(int status) {
         TSExperimentConsoleController *controller = weakSelf;
         if (!controller || controller.generation != generation) return;
+        [controller.detector stop];
         [controller appendData:nil atEnd:YES];
         controller.commandField.enabled = NO;
         controller.stopButton.enabled = NO;
@@ -324,14 +372,20 @@ static BOOL TSExperimentIsPrompt(NSString *line)
             completion([directory URLByAppendingPathComponent:@"file.pdf"]);
         [controller removeDirectory];
     };
+    self.detector = [[TSConsoleWaitDetector alloc] initWithHandler:^(TSConsoleWaitDetector *detector, TSConsoleWait wait) {
+        [weakSelf job:detector waits:wait];
+    }];
     NSError *error = nil;
     if (![job startExecutable:path arguments:arguments environment:environment directory:directory error:&error]) {
+        [self.detector stop];
         [self appendText:[NSString stringWithFormat:@"%@\n", error.localizedDescription ?: NSLocalizedString(@"Typesetting engine cannot be found.", nil)]];
         self.commandField.enabled = NO;
         self.stopButton.enabled = NO;
         [self removeDirectory];
-        [self.window makeKeyAndOrderFront:nil];
+        [self makeKeyReturningTo:origin];
+        return;
     }
+    [self.detector startWithProcess:job.processIdentifier];
 }
 
 - (void)sendCommand:(id)sender
@@ -354,7 +408,7 @@ static BOOL TSExperimentIsPrompt(NSString *line)
         [self appendText:displayCommand];
         // TeX continues at the start of a line, and is no longer waiting.
         self.engineLine = @"";
-        self.outputCount++;
+        [self.detector inputSent];
         return YES;
     }
     NSBeep();
@@ -369,15 +423,15 @@ static BOOL TSExperimentIsPrompt(NSString *line)
         self.returnWindow = nil;
         if (target != self.window && (target.isVisible || target.isMiniaturized)) [target makeKeyAndOrderFront:nil];
         else if (self.returnHandler) self.returnHandler();
-    } else {
-        self.returnWindow = origin;
-        [self.window makeKeyAndOrderFront:nil];
-    }
+    } else
+        [self makeKeyReturningTo:origin];
 }
 
 - (void)abort:(id)sender
 {
     self.generation++;
+    [self.detector stop];
+    self.detector = nil;
     BOOL active = self.job.active;
     [self.job cancel];
     self.job = nil;
@@ -405,6 +459,7 @@ static BOOL TSExperimentIsPrompt(NSString *line)
 - (void)dealloc
 {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [_detector stop];
     [_job cancel];
     if (_directory) [[NSFileManager defaultManager] removeItemAtURL:_directory error:NULL];
 }

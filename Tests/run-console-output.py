@@ -75,6 +75,16 @@ program = r'''
 // The console helper of TSConsoleOutput.h, reduced to the probe's text calls.
 #define TSAppendConsoleOutput(view, text, color) do { [(view) replaceCharactersInRange:[(view) selectedRange] withString:(text)]; if (color) [(view) setTextColor:(color) range:NSMakeRange(0, 0)]; } while (0)
 #define NUMBEROFERRORS 20
+// The wait detector (run-console-wait-detector.py) only hears the output here.
+@interface TSConsoleWaitDetector : NSObject
+@property NSMutableString *heard;
+- (void)receiveOutput:(NSString *)text;
+- (void)inputSent;
+@end
+@implementation TSConsoleWaitDetector
+- (void)receiveOutput:(NSString *)text { if (!self.heard) self.heard = [NSMutableString string]; [self.heard appendString:text]; }
+- (void)inputSent { }
+@end
 typedef enum { kNoFilterMode = 0, kMacJapaneseFilterMode = 1, kOtherJapaneseFilterMode = 2 } TSFilterMode;
 static TSFilterMode g_shouldFilter = kNoFilterMode;
 typedef enum { TSNoByteOrderMark = 0, TSUTF8ByteOrderMark, TSUTF16BigEndianByteOrderMark, TSUTF16LittleEndianByteOrderMark } TSByteOrderMark;
@@ -144,6 +154,7 @@ static BOOL TSWriteConsoleInput(FakeHandle *handle, NSData *data, NSError **erro
 }
 @property id readHandle, texloganalyserHandle, inputPipe;
 @property FakeHandle *writeHandle;
+@property TSConsoleWaitDetector *consoleWaitDetector;
 @property NSTextView *logTextView;
 @property BOOL automaticCorrection;
 @property NSInteger numberingCorrection;
@@ -338,6 +349,28 @@ int main(int argc, char **argv) { @autoreleasepool {
                 check(ok, [NSString stringWithFormat:@"console input in %s (%s, typed %s) is 5C ... 7E", docs[i].name,
                                filter ? "yen mode" : "backslash mode", yen ? "yen" : "backslash"]);
             }
+    // The wait detector hears all of TeX's output, however it is divided, and the errors of
+    // a run are still counted up to NUMBEROFERRORS: the 20th and 21st prompts reach it too.
+    g_shouldFilter = kNoFilterMode;
+    NSData *errorPrompt = B("! Undefined control sequence.\nl.7 \\foo\n? ");
+    for (NSUInteger width = 1; width <= 7; width++) {
+        Probe *e = P(utf8); FakeHandle *eh = [FakeHandle new];
+        e.consoleWaitDetector = [TSConsoleWaitDetector new];
+        e->makeError = YES; e->errorNumber = 19;
+        for (NSUInteger i = 0; i < errorPrompt.length; i += width)
+            feed(e, eh, [errorPrompt subdataWithRange:NSMakeRange(i, MIN(width, errorPrompt.length - i))]);
+        run(0.4); drain(e);
+        check([e.consoleWaitDetector.heard isEqualToString:shown(e)] && [e.consoleWaitDetector.heard hasSuffix:@"\n? "],
+              [NSString stringWithFormat:@"the detector hears the output in pieces of %lu bytes", (unsigned long)width]);
+    }
+    Probe *e = P(utf8); FakeHandle *eh = [FakeHandle new];
+    e.consoleWaitDetector = [TSConsoleWaitDetector new];
+    e->makeError = YES; e->errorNumber = 19;
+    feed(e, eh, errorPrompt);
+    check(e->errorNumber == 20 && e->errorLine[19] == 7 && [e->errorText[19] hasPrefix:@"\\foo"], @"the 20th error is recorded");
+    feed(e, eh, B("! Undefined control sequence.\nl.9 \\bar\n? "));
+    check(e->errorNumber == 20 && e->errorLine[19] == 7, @"the 21st error is not recorded");
+    check([e.consoleWaitDetector.heard hasSuffix:@"l.9 \\bar\n? "], @"the 21st prompt reaches the detector");
     return failures ? 1 : 0;
 }}
 '''

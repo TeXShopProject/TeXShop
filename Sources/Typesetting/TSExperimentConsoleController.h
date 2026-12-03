@@ -3,7 +3,13 @@
 @interface TSExperimentConsoleController : NSWindowController
 @property (nonatomic, copy) void (^typesetHandler)(void);
 @property (nonatomic, copy) void (^returnHandler)(void);
+// Where Show Console in the console returns while the console is key.
 @property (nonatomic, weak) NSWindow *returnWindow;
+// The Experiment panels of all documents, among which the console is put back with Show Without Changing Focus.
+@property (nonatomic, copy) NSArray<NSWindow *> *(^lowerCandidates)(void);
+// The engine of the next run has !TEX-noConsole: Show Without Changing Focus does not show the console
+// when typesetting starts. A wait still shows it.
+@property (nonatomic) BOOL keepsClosedAtStart;
 /// The output, read-only; nil until the window is loaded.
 @property (nonatomic, readonly) NSTextView *outputText;
 // The theme of the document that owns Experiment (Source › Theme); nil: that of Settings.
