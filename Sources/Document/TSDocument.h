@@ -546,6 +546,7 @@ enum RootCommand
 // The window and the part of it that had the keyboard when a typesetting job of this document began.
 @property (weak)    NSWindow                    *typesetReturnWindow;
 @property (weak)    NSResponder                 *typesetReturnResponder;
+@property            BOOL                        typesetReturnHandedOver;
 
 @property (retain)   MySelection         *mSelection;
 @property (retain)   NSTextStorage       *textStorage;
@@ -1031,6 +1032,7 @@ enum RootCommand
 - (void) doJob:(NSInteger)type withError:(BOOL)error runContinuously:(BOOL)continuous;
 - (void) setTypesetReturnWindow:(NSWindow *)window responder:(NSResponder *)responder;
 - (BOOL) holdsTypesetReturnWindow:(NSWindow *)window;
+- (void) takeTypesetReturnFrom:(TSDocument *)document;
 - (void) doJobForScript:(NSInteger)type withError:(BOOL)error runContinuously:(BOOL)continuous;
 - (void) doTypesetEE: sender;
 

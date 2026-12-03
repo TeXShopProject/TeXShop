@@ -94,6 +94,8 @@
 				} else if (task == RootForTexing) {
 					// Command-1 in the root preview returns to the file typeset from.
 					[obj setCallingWindow: textWindow];
+					// The keyboard returns to the file typesetting began in, not to the root.
+					[obj takeTypesetReturnFrom: self];
 					// FIXME: The following code block exists twice in this function
   
 					theEngine = useTempEngine ? tempEngine : whichEngine;
@@ -112,8 +114,7 @@
 													   @"Path Name: %@",nameString);
 						}
 					}
-					// The keyboard returns to this file after the root is typeset, not to the root.
-					[obj setTypesetReturnWindow: self.typesetReturnWindow responder: self.typesetReturnResponder];
+					[obj setTypesetReturnHandedOver: NO];
 				} else if (task == RootForOpening) {
 					/* This section was moved lower down for version 2.40
 					 
@@ -171,6 +172,8 @@
 		} else if (task == RootForTexing) {
 			// FIXME: The following code block exists twice in this function
 */
+			// The keyboard returns to the file typesetting began in, not to the root.
+			[obj takeTypesetReturnFrom: self];
 			theEngine = useTempEngine ? tempEngine : whichEngine;
 			if (whichEngine >= UserEngine) {
 				[obj doUser:whichEngine];
@@ -187,8 +190,7 @@
 											   @"Path Name: %@",nameString);
 				}
 			}
-			// The keyboard returns to this file after the root is typeset, not to the root.
-			[obj setTypesetReturnWindow: self.typesetReturnWindow responder: self.typesetReturnResponder];
+			[obj setTypesetReturnHandedOver: NO];
 		} else if (task == RootForOpening) {
 			// added by Terada (from this line) // This was moved here for version 2.40
 			/*

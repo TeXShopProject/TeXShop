@@ -264,6 +264,9 @@ for(NSString *key in enu)
     if (! fileIsTex)
 		return;
 
+	// "Return to the original window" brings the keyboard back here when the Preview is updated.
+	[self recordTypesetReturn];
+
 	useTempEngine = YES;
 	tempEngine = type;
 
@@ -2152,9 +2155,13 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 }
 
 // The keyboard is in this window and part of it when typesetting begins. A field being edited
-// stands for its field editor.
+// stands for its field editor. A root typeset for another file keeps the place handed over by that file.
 - (void) recordTypesetReturn
 {
+    if (self.typesetReturnHandedOver) {
+        self.typesetReturnHandedOver = NO;
+        return;
+    }
     NSWindow *window = [NSApp keyWindow];
     NSResponder *responder = window.firstResponder;
     if ([responder isKindOfClass: [NSTextView class]] && [(NSTextView *)responder isFieldEditor]
@@ -2167,6 +2174,14 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 {
     self.typesetReturnWindow = window;
     self.typesetReturnResponder = responder;
+}
+
+// This document is typeset as the root of the other one: the keyboard returns to where typesetting
+// began in the other one, also through a root of this root.
+- (void) takeTypesetReturnFrom:(TSDocument *)document
+{
+    [self setTypesetReturnWindow: document.typesetReturnWindow responder: document.typesetReturnResponder];
+    self.typesetReturnHandedOver = YES;
 }
 
 // The windows typesetting returns to, as in separate windows: those with the source, the console and the log.
@@ -2191,10 +2206,22 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
             known = [(TSDocument *)document holdsTypesetReturnWindow: window];
     if (! known)
         return NO;
-    if (window != fullSplitWindow)
-        [window makeKeyAndOrderFront: self];
+    // A part that is hidden or no longer in the window, such as the lower part of a source that was
+    // unsplit, does not take the keyboard; in the single window the Preview takes it instead, or the
+    // source when the Preview is folded away.
     NSResponder *responder = self.typesetReturnResponder;
-    if ([responder isKindOfClass: [NSView class]] && ! [(NSView *)responder isHiddenOrHasHiddenAncestor])
+    BOOL usable = [responder isKindOfClass: [NSView class]] && [(NSView *)responder window] == window
+        && ! [(NSView *)responder isHiddenOrHasHiddenAncestor];
+    if (window == fullSplitWindow) {
+        if (usable && [window makeFirstResponder: responder])
+            return YES;
+        if (! [self.fullSplitDivider isFolded: NO])
+            return NO;
+        [window makeFirstResponder: textView];
+        return YES;
+    }
+    [window makeKeyAndOrderFront: self];
+    if (usable)
         [window makeFirstResponder: responder];
     return YES;
 }

@@ -5,16 +5,18 @@ When the Preview is updated after typesetting, the single window comes forward a
 back to where it was when the job began: the source, in the part of a split source it was in, the
 Preview, or a field of the window. A job begun in the console or the log returns to that window, as
 with separate windows. A file typeset as the root of another one returns to the window of that other
-file. Where the keyboard was is no longer there (the window was closed, the part is hidden, or it was
-a window of no document, such as Settings), the Preview takes the keyboard as before, unless it is
-folded away. With "Activate Preview" the Preview takes the keyboard as before.
+file, also through a root of that root. Where the keyboard was is no longer there (the window was
+closed, the part is hidden or was taken out of the window when the source was unsplit, or it was a
+window of no document, such as Settings), the Preview takes the keyboard as before, or the source when
+the Preview is folded away. With "Activate Preview" the Preview takes the keyboard as before.
 
 The production methods -recordTypesetReturn, -setTypesetReturnWindow:responder:,
--holdsTypesetReturnWindow: and -returnAfterTypesetInFullSplitWindow of TSDocument-Jobs.m, the
-statements of the place that shows the new PDF in the single window, and the statement that hands
-the place over to the root in TSDocument-RootFile.m run on a probe document with real windows and
-views, which are never ordered on screen. The calls from -doJob:, from both root branches, and the
-unchanged separate-window code are checked in the sources. --mutation=NAME undoes one part, and the
+-takeTypesetReturnFrom:, -holdsTypesetReturnWindow: and -returnAfterTypesetInFullSplitWindow of
+TSDocument-Jobs.m, the statements of the place that shows the new PDF in the single window, and the
+statements that hand the place over to the root in TSDocument-RootFile.m run on probe documents with
+real windows and views, which are never ordered on screen. The calls from -doJob: and
+-doJobForScript:, from both root branches, and the unchanged separate-window code are checked in the
+sources. --mutation=NAME undoes one part, and the
 test must then fail.
 """
 import argparse, os, re, subprocess, sys, tempfile
@@ -23,17 +25,22 @@ from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args
 
 MUTATIONS = {
-    'no-record': ('jobs', '\t[self recordTypesetReturn];\n', ''),
+    'no-record': ('jobs', '\t[self recordTypesetReturn];\n\n\ttypesetContinuously = continuous;', '\n\ttypesetContinuously = continuous;'),
+    'script-no-record': ('jobs', '\t[self recordTypesetReturn];\n\n\tuseTempEngine = YES;', '\n\tuseTempEngine = YES;'),
+    'handed-over-overwritten': ('jobs', '    if (self.typesetReturnHandedOver) {\n        self.typesetReturnHandedOver = NO;\n        return;\n    }\n', ''),
+    'hand-over-stays': ('root', '[obj setTypesetReturnHandedOver: NO];', ';'),
+    'detached-part': ('jobs', ' && [(NSView *)responder window] == window\n', '\n'),
+    'folded-no-source': ('jobs', '        [window makeFirstResponder: textView];\n        return YES;\n', '        return NO;\n'),
     'pref-ignored': ('jobs', '    if ([SUD integerForKey: BringFrontOnTypesetKey] != 2)\n        return NO;\n', ''),
     'no-return-call': ('jobs', '! [self returnAfterTypesetInFullSplitWindow] && ', ''),
     'any-window': ('jobs', '    if (! known)\n        return NO;\n', ''),
     'closed-window': ('jobs', '    if (window == nil || ! [window isVisible])\n', '    if (window == nil)\n'),
-    'console-not-front': ('jobs', '    if (window != fullSplitWindow)\n        [window makeKeyAndOrderFront: self];\n', ''),
-    'no-responder': ('jobs', '        [window makeFirstResponder: responder];\n', '        ;\n'),
-    'hidden-responder': ('jobs', ' && ! [(NSView *)responder isHiddenOrHasHiddenAncestor])', ')'),
+    'console-not-front': ('jobs', '    [window makeKeyAndOrderFront: self];\n    if (usable)\n', '    if (usable)\n'),
+    'no-responder': ('jobs', '        if (usable && [window makeFirstResponder: responder])\n            return YES;\n', ''),
+    'hidden-responder': ('jobs', '\n        && ! [(NSView *)responder isHiddenOrHasHiddenAncestor];', ';'),
     'field-editor': ('jobs', '        responder = (NSResponder *)[(NSTextView *)responder delegate];\n', '        ;\n'),
     'only-own-windows': ('jobs', '            known = [(TSDocument *)document holdsTypesetReturnWindow: window];\n', '            ;\n'),
-    'root-not-handed': ('root', '[obj setTypesetReturnWindow: self.typesetReturnWindow responder: self.typesetReturnResponder];', ';'),
+    'root-not-handed': ('root', '[obj takeTypesetReturnFrom: self];', ';'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -62,6 +69,10 @@ do_job = production_method(compiled(jobs), '- (void) doJob:(NSInteger)type withE
 record = do_job.find('[self recordTypesetReturn];')
 check(record >= 0 and record < do_job.index('[self killRunningTasks];') and record < do_job.index('saveDocumentWithDelegate'),
       'each typesetting job records where the keyboard is, before it saves the document')
+script_job = production_method(compiled(jobs), '- (void) doJobForScript:(NSInteger)type withError:(BOOL)error runContinuously:(BOOL)continuous\n')
+record = script_job.find('[self recordTypesetReturn];')
+check(record >= 0 and record < script_job.index('[self killRunningTasks];') and record < script_job.index('saveDocumentWithDelegate'),
+      'each job of a script or of the LaTeX toolbar button records where the keyboard is, before it saves the document')
 # Both places that show the new PDF in the single window return the keyboard.
 finish = ('                        if (front) {\n'
           '                            [fullSplitWindow makeKeyAndOrderFront: self];\n'
@@ -81,18 +92,21 @@ check(original['jobs'].count('''                        myFrontOnTypeset = [SUD 
                                 [self.textWindow makeKeyAndOrderFront: self];
 ''') == 1 and '        WindowAfterTypeset = [NSApplication.sharedApplication keyWindow];\n' in original['jobs'],
       'separate windows return as before')
-# Both root branches hand the place over after the root was asked to typeset.
-hand_over = '[obj setTypesetReturnWindow: self.typesetReturnWindow responder: self.typesetReturnResponder];'
+# Both root branches hand the place over before the root is asked to typeset, and end the hand-over after.
+hand_over, hand_over_end = '[obj takeTypesetReturnFrom: self];', '[obj setTypesetReturnHandedOver: NO];'
 branches = re.findall(r'task == RootForTexing\) \{(.*?)\} else if \(task == RootForOpening\)', compiled(rootfile), re.S)
-check(len(branches) == 2 and all(hand_over in b and b.index(hand_over) > b.rindex('[obj doLatex1:nil]') for b in branches),
+check(len(branches) == 2 and all(hand_over in b and b.index(hand_over) < b.index('[obj doUser:whichEngine]')
+                                 and hand_over_end in b and b.index(hand_over_end) > b.rindex('[obj doLatex1:nil]') for b in branches),
       'a file typeset as the root of another returns to the other file, in both root branches')
 
 fragments = [('complete method: ' + sig, jobs, production_method(jobs, sig)) for sig in (
     '- (void) recordTypesetReturn\n', '- (void) setTypesetReturnWindow:(NSWindow *)window responder:(NSResponder *)responder\n',
+    '- (void) takeTypesetReturnFrom:(TSDocument *)document\n',
     '- (BOOL) holdsTypesetReturnWindow:(NSWindow *)window\n', '- (BOOL) returnAfterTypesetInFullSplitWindow\n')]
 methods = '\n'.join(f for _, _, f in fragments)
 # The root hand-over runs as written; without it (mutation) the probe does nothing.
 handed = hand_over if hand_over in rootfile else ';'
+handed_end = hand_over_end if hand_over_end in rootfile else ';'
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -133,7 +147,10 @@ static NSMutableArray<NSWindow *> *gFronted;
 @interface TSDocument : NSObject {
 @public
     NSWindow *textWindow, *fullSplitWindow, *outputWindow;
+    NSTextView *textView;
 }
+@property BOOL typesetReturnHandedOver, fileIsTex;
+@property TSDocument *root;
 @property NSWindow *logWindow;
 @property (weak) NSWindow *typesetReturnWindow;
 @property (weak) NSResponder *typesetReturnResponder;
@@ -152,8 +169,19 @@ FINISH}
 // The branch of -checkRootFile:forTask: that has the root obj typeset.
 - (void)typesetRoot:(TSDocument *)obj
 {
-    [obj recordTypesetReturn];
     HANDED
+    [obj doJob];
+    HANDED_END
+}
+// -doJob: as far as it matters here: it records, and when the file has a root, its save (finished at
+// once for a saved document) has the root typeset.
+- (void)doJob
+{
+    if (! self.fileIsTex)
+        return;
+    [self recordTypesetReturn];
+    if (self.root)
+        [self typesetRoot:self.root];
 }
 @end
 
@@ -175,7 +203,12 @@ static TSDocument *document(void) {
     NSView *source = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 400)];
     d.textView1 = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 200, 300, 200)];
     d.textView2 = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
-    [source addSubview:d.textView1]; [source addSubview:d.textView2];
+    // The lower part of a split source, in its own scroll view as -splitWindow: makes it.
+    NSScrollView *lower = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
+    lower.documentView = d.textView2;
+    [source addSubview:d.textView1]; [source addSubview:lower];
+    d->textView = d.textView1;
+    d.fileIsTex = YES;
     d.myPDFKitView = [[TestPDFView alloc] initWithFrame:NSMakeRect(300, 0, 300, 400)];
     [full.contentView addSubview:source]; [full.contentView addSubview:d.myPDFKitView];
     d.consoleField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 300, 22)];
@@ -255,21 +288,29 @@ int main(void) { @autoreleasepool {
     CHECK(gFronted.count == 1 && full.firstResponder == d.myPDFKitView, "a window closed while TeX ran is not brought back");
     ((TestWindow *)d.logWindow).shown = YES;
 
-    // The part was hidden while TeX ran (the source was unsplit).
+    // The part was hidden while TeX ran.
     begin(d, full, d.textView2);
     d.textView2.hidden = YES;
     [d previewUpdated];
-    CHECK(full.firstResponder != d.textView2, "a hidden part does not take the keyboard");
+    CHECK(full.firstResponder == d.myPDFKitView, "a hidden part does not take the keyboard; the Preview takes it");
     d.textView2.hidden = NO;
 
-    // The part moved to another window while TeX ran.
+    // The source was unsplit while TeX ran: the lower part is taken out of the window, as -splitWindow:
+    // takes out its scroll view, and is kept.
+    NSScrollView *lower = d.textView2.enclosingScrollView;
+    NSView *source = lower.superview;
     begin(d, full, d.textView2);
-    [d.textView2 removeFromSuperview];
-    [settings.contentView addSubview:d.textView2];
+    [lower removeFromSuperview];
+    [full makeFirstResponder:d.textView1];
+    [full makeFirstResponder:nil];
     [d previewUpdated];
-    CHECK(settings.firstResponder != d.textView2 && full.firstResponder != d.textView2, "a part now in another window does not take the keyboard");
-    [d.textView2 removeFromSuperview];
-    [d.textView1.superview addSubview:d.textView2];
+    CHECK(full.firstResponder == d.myPDFKitView, "after the source was unsplit the Preview takes the keyboard");
+    d.fullSplitDivider.previewFolded = YES;
+    begin(d, full, d.textView2);
+    [d previewUpdated];
+    CHECK(full.firstResponder == d.textView1, "after the source was unsplit, with the Preview folded away, the source takes the keyboard");
+    d.fullSplitDivider.previewFolded = NO;
+    [source addSubview:lower];
 
     // "Activate Preview": the Preview takes the keyboard as before, also with the Preview folded it stays out.
     setting(0);
@@ -283,11 +324,12 @@ int main(void) { @autoreleasepool {
     d.fullSplitDivider.previewFolded = NO;
 
     // A file typeset as the root of another file, both in the single window: the root window comes
-    // forward, and the keyboard returns to the other file. The root records itself first, as when
-    // TeXShop opens it to typeset it.
+    // forward, and the keyboard returns to the other file, although the root window is key while the
+    // root starts, as when TeXShop opens the root to typeset it.
     setting(2);
     TSDocument *child = document();
     gDocuments = @[d, child];
+    child.root = d;
     gKey = child->fullSplitWindow;
     [child->fullSplitWindow makeFirstResponder:child.textView2];
     [child recordTypesetReturn];
@@ -302,6 +344,45 @@ int main(void) { @autoreleasepool {
           "the root comes forward and the window of the file typeset from takes the keyboard back");
     CHECK(child->fullSplitWindow.firstResponder == child.textView2, "the keyboard returns to the part of the file typeset from");
     CHECK(full.firstResponder != d.textView1, "the root does not take the keyboard into its own source");
+    CHECK(! d.typesetReturnHandedOver, "the hand-over ends when the root has been asked to typeset");
+
+    // Later the root is typeset from its own source: it returns to its own source.
+    begin(d, full, d.textView1);
+    [d previewUpdated];
+    CHECK(full.firstResponder == d.textView1, "a root typeset from its own source afterwards returns to its own source");
+
+    // A root that does not start (not a TeX file) does not keep the hand-over for its next own typesetting.
+    d.fileIsTex = NO;
+    gKey = child->fullSplitWindow;
+    [child->fullSplitWindow makeFirstResponder:child.textView2];
+    [child recordTypesetReturn];
+    [child typesetRoot:d];
+    d.fileIsTex = YES;
+    gKey = full;
+    [full makeFirstResponder:d.textView1];
+    [d doJob];
+    [full makeFirstResponder:nil];
+    gKey = nil; [gFronted removeAllObjects];
+    [d previewUpdated];
+    CHECK(gKey == full && full.firstResponder == d.textView1, "a root that did not start records its own next typesetting");
+
+    // A root of a root: A has B as root, B has C. B is typeset for A and has C typeset for itself at
+    // once; C returns to A.
+    TSDocument *a = document(), *b = document(), *c = document();
+    a.root = b; b.root = c;
+    gDocuments = @[a, b, c];
+    gKey = a->fullSplitWindow;
+    [a->fullSplitWindow makeFirstResponder:a.textView2];
+    [a recordTypesetReturn];
+    gKey = b->fullSplitWindow;    // B was opened to be typeset
+    [b->fullSplitWindow makeFirstResponder:b.textView1];
+    [a typesetRoot:b];
+    [a->fullSplitWindow makeFirstResponder:nil];
+    gKey = nil; [gFronted removeAllObjects];
+    [c previewUpdated];
+    CHECK(gKey == a->fullSplitWindow && a->fullSplitWindow.firstResponder == a.textView2,
+          "the root of a root returns to the file typesetting began in");
+    CHECK(! b.typesetReturnHandedOver && ! c.typesetReturnHandedOver, "the hand-overs end on the way back");
 
     // The same from a file in separate windows.
     TSDocument *separate = document();
@@ -309,6 +390,7 @@ int main(void) { @autoreleasepool {
     ((TestWindow *)separate->fullSplitWindow).shown = NO;
     NSTextView *separateText = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
     [separate->textWindow.contentView addSubview:separateText];
+    separate.root = d;
     gDocuments = @[d, separate];
     gKey = separate->textWindow;
     [separate->textWindow makeFirstResponder:separateText];
@@ -324,7 +406,7 @@ int main(void) { @autoreleasepool {
     puts("PASS: Return to the original window brings the keyboard back in the single window");
 } return 0; }
 '''
-program = program.replace('METHODS', methods).replace('FINISH', mutated_finish).replace('HANDED', handed)
+program = program.replace('METHODS', methods).replace('FINISH', mutated_finish).replace('HANDED_END', handed_end).replace('HANDED', handed)
 verify_embedded(program, fragments)
 
 with tempfile.TemporaryDirectory(prefix='texshop-typeset-return-') as tmp:
