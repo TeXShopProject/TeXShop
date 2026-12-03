@@ -104,6 +104,13 @@ static NSArray<NSString *> *Titles(TSDocument *d, NSString *source, BOOL context
     for (NSInteger i = 1; i < d->stags.numberOfItems; i++) [b addObject:[d->stags itemAtIndex:i].title];
     for (NSMenuItem *item in bar.itemArray) [c addObject:item.title];
     Check([a isEqual:b] && [a isEqual:c], [NSString stringWithFormat:@"the three menus are the same: %@ / %@ / %@", a, b, c]);
+    NSMutableArray<NSMenuItem *> *items = [NSMutableArray array];
+    for (NSInteger i = 1; i < d->tags.numberOfItems; i++) [items addObject:[d->tags itemAtIndex:i]];
+    for (NSInteger i = 1; i < d->stags.numberOfItems; i++) [items addObject:[d->stags itemAtIndex:i]];
+    [items addObjectsFromArray:bar.itemArray];
+    BOOL wired = YES;
+    for (NSMenuItem *item in items) wired = wired && item.target == d && item.action == @selector(doTag:) && [item.representedObject isKindOfClass:NSString.class];
+    Check(wired, @"every item of the three menus goes to doTag: of the document with its line");
     return a;
 }
 
@@ -117,6 +124,7 @@ static void Expect(TSDocument *d, NSString *what, NSString *source, BOOL context
 }
 
 int main(int argc, const char *argv[]) { @autoreleasepool {
+    TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
     NSMenu *main = [NSMenu new]; NSMenuItem *tagsItem = [main addItemWithTitle:@"Tags" action:NULL keyEquivalent:@""];
     tagsItem.submenu = [[NSMenu alloc] initWithTitle:@"Tags"]; NSApp.mainMenu = main;
