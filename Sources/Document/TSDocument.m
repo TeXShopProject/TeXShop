@@ -5622,6 +5622,19 @@ if ( ! skipTextWindow) {
     [self setupTags1];
 }
 
+// The number of spaces that begin the heading TeXShop puts before a tag, which shows its level.
+static NSUInteger TSTagIndentOfHeading(NSString *heading)
+{
+    NSUInteger count = 0;
+    while (count < heading.length && [heading characterAtIndex: count] == ' ')
+        count++;
+    return count;
+}
+
+// The tags are indented by level with spaces, the lines with "%:" the deepest. The spaces all the
+// tags of the document begin with are left out, so that the menu starts at its left edge, also when
+// it holds only "%:" lines or no chapter. Only the spaces TeXShop puts are counted, never those of
+// the text of a tag.
 - (void) setupTags1
 {
     NSString    *text;
@@ -5636,6 +5649,8 @@ if ( ! skipTextWindow) {
     NSString    *commentTab = @"                ";
     NSInteger  xmlTag;
     NSString   *line, *titleString, *nextLine, *extraString, *aString;
+    NSUInteger  indent;
+    NSMutableArray<NSArray *> *found = [NSMutableArray array]; // title, indent, line number, line
     
     
     tagLocation = 0;
@@ -5676,6 +5691,7 @@ if ( ! skipTextWindow) {
             nameRange.length = end - start;
             line = [text substringWithRange: nameRange];
             titleString = 0;
+            indent = 0;
           
             if (self.fileIsXML)
                 
@@ -5706,6 +5722,7 @@ if ( ! skipTextWindow) {
                  if (xmlTag >= 0)
                 {
                     titleString = [g_taggedXMLTagSections objectAtIndex:xmlTag];
+                    indent = TSTagIndentOfHeading(titleString);
                     nextLine = [self getNextLineForText:text ofLength:length fromLocation: &tempLocation];
                     xmlNoParameter = false;
                     if (nextLine)
@@ -5742,6 +5759,7 @@ if ( ! skipTextWindow) {
             // Lines starting with '%:' are added to the tags menu.
             if ([line hasPrefix:@"%:"]) {
                 titleString = [commentTab stringByAppendingString: [line substringFromIndex:2]];
+                indent = [commentTab length];
             }
             // Scan for lines containing a chapter/section/... command (any listed in g_taggedTeXSections).
             // To short-circuit the search, we only consider lines that start with a backslash (or yen) symbol.
@@ -5770,6 +5788,7 @@ if ( ! skipTextWindow) {
                         
                         titleString = [line substringFromIndex: [tag length]];
                         tag = [g_taggedTagSections objectAtIndex:i];
+                        indent = TSTagIndentOfHeading(tag);
                         
                         // Next we scan for braces. Note that a section command could
                         // span more than one line, have embedded comments etc.. We can't
@@ -5809,36 +5828,42 @@ if ( ! skipTextWindow) {
             // level, and append new items to a submenu on the last previous
             // item which had a lower level... So sections would be subitems
             // of chapters, etc.
-            if (titleString) {
-                // Add new menu item. We do *not* use addItemWithTitle since that would
-                // overwrite any existing item with the same title.
-                [tags addItemWithTitle: @""];
-                [stags addItemWithTitle: @""];
-                newItem = [tags lastItem];
-                [newItem setAction: @selector(doTag:)];
-                [newItem setTarget: self];
-                [newItem setTag: lineNumber];
-                [newItem setTitle: titleString];
-                [newItem setRepresentedObject: line];
-                newItem = [stags lastItem];
-                [newItem setAction: @selector(doTag:)];
-                [newItem setTarget: self];
-                [newItem setTag: lineNumber];
-                [newItem setTitle: titleString];
-                [newItem setRepresentedObject: line];
-                
-                NSMenu *tagsMenu = [[[NSApp mainMenu] itemWithTitle:
-                                     NSLocalizedString(@"Tags", @"Tags")] submenu];
-                anItem = [[NSMenuItem alloc] initWithTitle: titleString action: @selector(doTag:) keyEquivalent: @""];
-                [anItem setTarget: self];
-                [anItem setTag: lineNumber];
-                [anItem setRepresentedObject: line];
-                [tagsMenu addItem: anItem];
-            }
+            if (titleString)
+                [found addObject: @[titleString, @(indent), @(lineNumber), line]];
         }
     }
     
+    // The spaces all tags begin with are left out.
+    NSUInteger common = NSUIntegerMax;
+    for (NSArray *entry in found)
+        common = MIN(common, [entry[1] unsignedIntegerValue]);
+    for (NSArray *entry in found) {
+        titleString = [entry[0] substringFromIndex: common];
+        lineNumber = [entry[2] unsignedIntegerValue];
+        line = entry[3];
+        // Add new menu item. We do *not* use addItemWithTitle since that would
+        // overwrite any existing item with the same title.
+        [tags addItemWithTitle: @""];
+        [stags addItemWithTitle: @""];
+        newItem = [tags lastItem];
+        [newItem setAction: @selector(doTag:)];
+        [newItem setTarget: self];
+        [newItem setTag: lineNumber];
+        [newItem setTitle: titleString];
+        [newItem setRepresentedObject: line];
+        newItem = [stags lastItem];
+        [newItem setAction: @selector(doTag:)];
+        [newItem setTarget: self];
+        [newItem setTag: lineNumber];
+        [newItem setTitle: titleString];
+        [newItem setRepresentedObject: line];
 
+        anItem = [[NSMenuItem alloc] initWithTitle: titleString action: @selector(doTag:) keyEquivalent: @""];
+        [anItem setTarget: self];
+        [anItem setTag: lineNumber];
+        [anItem setRepresentedObject: line];
+        [tagsMenu addItem: anItem];
+    }
 }
 
 
