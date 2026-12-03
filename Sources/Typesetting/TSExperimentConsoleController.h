@@ -3,7 +3,10 @@
 @interface TSExperimentConsoleController : NSWindowController
 @property (nonatomic, copy) void (^typesetHandler)(void);
 @property (nonatomic, copy) void (^returnHandler)(void);
+// Where Show Console in the console returns while the console is key.
 @property (nonatomic, weak) NSWindow *returnWindow;
+// The Experiment panels of all documents, among which the console is put back with Show Without Changing Focus.
+@property (nonatomic, copy) NSArray<NSWindow *> *(^lowerCandidates)(void);
 /// The output, read-only; nil until the window is loaded.
 @property (nonatomic, readonly) NSTextView *outputText;
 // The theme of the document that owns Experiment (Source › Theme); nil: that of Settings.

@@ -72,10 +72,29 @@
 	[self.myDocument displayConsole: sender];
 }
 
+- (void)becomeKeyWindow
+{
+	[super becomeKeyWindow];
+	self.keyCount++;
+	[self.myDocument consoleDidBecomeKey];
+}
+
 - (void)resignKeyWindow
 {
 	[super resignKeyWindow];
 	[self.myDocument consoleDidResignKey];
+}
+
+- (void)orderOut:(id)sender
+{
+	self.hideCount++;
+	[super orderOut:sender];
+}
+
+- (void)close
+{
+	self.hideCount++;
+	[super close];
 }
 
 - (void)associatedWindow: (id)sender

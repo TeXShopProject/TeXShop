@@ -186,11 +186,16 @@ static int probe_kill(pid_t pid, int sig) {
 - (NSDictionary *)environmentForSubTask;
 - (void)checkATaskStatusFromTerminationRoutine:(id)task;
 - (void)fixMacroMenu;
+- (void)consoleRunStartedTask:(NSTask *)task;
+- (void)endConsoleRun;
 @end
 
 @implementation Probe
 - (void)checkATaskStatusFromTerminationRoutine:(id)task { }
 - (void)fixMacroMenu { }
+// The console's watch of a run for waits is tried in its own tests.
+- (void)consoleRunStartedTask:(NSTask *)task { }
+- (void)endConsoleRun { }
 - (void)showTexdocAlert:(NSArray *)texts { self.helpAlert = texts; }
 ENVIRONMENT
 SCRAP_ENVIRONMENT

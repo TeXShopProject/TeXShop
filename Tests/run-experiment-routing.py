@@ -29,6 +29,9 @@ route = method("TSDocument-Scrap.m", "- (BOOL)experimentHasKeyWindow")
 typeset = method("TSDocument-Jobs.m", "- (void) doTypeset: sender;")
 abort = method("TSDocument-Jobs.m", "- (void)abort:(id)sender")
 toggle = method("TSExperimentConsoleController.m", "- (void)toggleFromWindow:")
+# Show Console makes the console key through these, and it learns where to return when it becomes key.
+toggle += method("TSExperimentConsoleController.m", "- (void)makeKeyReturningTo:")
+toggle += method("TSExperimentConsoleController.m", "- (void)consoleDidBecomeKey\n")
 
 if args.mutation == "visible-route":
     route = route.replace(".isKeyWindow", ".isVisible")
@@ -68,14 +71,26 @@ static Window *routingKeyWindow;
 @interface Window : NSObject
 @property BOOL isVisible, isMiniaturized;
 @property (copy) NSString *name;
+// The console this window is, which hears when it becomes key.
+@property (weak) id owner;
 - (BOOL)isKeyWindow;
 - (void)makeKeyAndOrderFront:(id)sender;
 @end
 @implementation Window
 - (BOOL)isKeyWindow { return routingKeyWindow == self; }
 - (void)makeKeyAndOrderFront:(id)sender {
+    BOOL became = routingKeyWindow != self;
     routingKeyWindow = self; self.isVisible = YES; self.isMiniaturized = NO;
+    if (became && self.owner) [self.owner performSelector:@selector(consoleDidBecomeKey)];
 }
+@end
+// No window has been key before the console in these checks.
+@interface TSConsoleReturnTracker : NSObject
++ (instancetype)sharedTracker;
+@property (weak) Window *lastWindow;
+@end
+@implementation TSConsoleReturnTracker
++ (instancetype)sharedTracker { static TSConsoleReturnTracker *t; if (!t) t = [TSConsoleReturnTracker new]; return t; }
 @end
 #define NSWindow Window
 @interface Event : NSObject
@@ -129,6 +144,7 @@ enum { TexEngine, LatexEngine, MetapostEngine, UserEngine = 10 };
 @property BOOL isWindowLoaded;
 @property (strong) Window *window;
 @property (weak) Window *returnWindow;
+@property (weak) Window *pendingReturnWindow;
 @property (copy) void (^returnHandler)(void);
 @property NSUInteger aborts;
 - (void)abort:(id)sender;
@@ -167,6 +183,7 @@ TOGGLE
 - (void)trashAUXFilesAggressively:(BOOL)aggressive { self.auxiliaryRemovals++; self.aggressiveRemoval = aggressive; }
 - (void)doJob:(NSInteger)engine withError:(BOOL)error runContinuously:(BOOL)continuous { self.regularJobs++; }
 - (void)killRunningTasks { self.cancellations++; }
+- (void)endConsoleRun { }
 ROUTE
 TYPESET
 ABORT
@@ -224,7 +241,7 @@ int main(void) { @autoreleasepool {
     d = D(); routingKeyWindow = d.experimentConsole.window; d.experimentConsole.isWindowLoaded = NO;
     Check(!d.experimentHasKeyWindow, @"an unloaded console is not an active Experiment window");
 
-    Console *c = [Console new]; c.window = W(@"console");
+    Console *c = [Console new]; c.window = W(@"console"); c.window.owner = c;
     Window *source = W(@"source"), *preview = W(@"preview");
     __block NSUInteger fallbacks = 0;
     c.returnHandler = ^{ fallbacks++; [source makeKeyAndOrderFront:nil]; };

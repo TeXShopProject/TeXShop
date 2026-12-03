@@ -12,7 +12,9 @@ from source_tree import include_args
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--mutation", choices=["no-window-load", "no-yen-filter", "no-appearance-hook", "stale-child-appearance", "no-console-alpha",
                                            "no-floating", "no-error-front", "no-prompt", "front-always", "prompt-no-wait", "echo-scanned",
-                                           "no-red-echo", "red-output-not-kept", "red-kept-next-run", "red-always", "red-stop-message", "stop-takes-first-color"])
+                                           "no-red-echo", "red-output-not-kept", "red-kept-next-run", "red-always", "red-stop-message", "stop-takes-first-color",
+                                           "keep-focus-no-lower", "keep-focus-ignores-click", "keep-focus-ignores-hide",
+                                           "keep-focus-ignores-generation", "keep-focus-takes-key", "return-to-start"])
 parser.add_argument("--artifacts", type=Path, help="Save headless light/dark console previews")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
@@ -37,19 +39,20 @@ elif args.mutation == "no-error-front":
     assert "if (self.window.isKeyWindow) return;" in controller
     controller = controller.replace("if (self.window.isKeyWindow) return;", "return;", 1)
 elif args.mutation == "no-prompt":
-    prompt = "if (!TSExperimentIsPrompt([output stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet])) return;"
+    prompt = "    [self show:TSConsoleShowingForWait(YES, self.runBehavior, wait)];"
     assert prompt in controller
-    controller = controller.replace(prompt, "return;", 1)
+    controller = controller.replace(prompt, "", 1)
 elif args.mutation == "front-always":
-    assert "if (!self.job || ![SUD boolForKey:ConsoleBehaviorKey]) return;" in controller
-    controller = controller.replace("if (!self.job || ![SUD boolForKey:ConsoleBehaviorKey]) return;", "if (!self.job) return;", 1)
+    assert "    if (self.job && error)\n" in controller
+    controller = controller.replace("    if (self.job && error)\n", "    if (self.job)\n", 1)
 elif args.mutation == "prompt-no-wait":
-    assert "controller.outputCount == count && " in controller
-    controller = controller.replace("controller.outputCount == count && ", "", 1)
+    # The wait is told at once, without the detector.
+    assert "    [self.detector receiveOutput:text];\n" in controller
+    controller = controller.replace("    [self.detector receiveOutput:text];\n", "    [self.detector receiveOutput:text]; if (self.job) [self show:TSConsoleShowingForWait(YES, self.runBehavior, TSConsoleCertainWait)];\n", 1)
 elif args.mutation == "echo-scanned":
-    echo = "        self.engineLine = @\"\";\n        self.outputCount++;"
+    echo = "        self.engineLine = @\"\";\n        [self.detector inputSent];"
     assert echo in controller
-    controller = controller.replace(echo, "        self.engineLine = [self.engineLine stringByAppendingString:displayCommand];\n        self.outputCount++;", 1)
+    controller = controller.replace(echo, "        self.engineLine = [self.engineLine stringByAppendingString:displayCommand];\n        [self.detector inputSent];", 1)
 elif args.mutation == "no-red-echo":
     red = "        if ([SUD boolForKey:RedConsoleAfterErrorKey])\n            self.redOutput = YES;\n        [self appendText:displayCommand];"
     assert red in controller
@@ -71,6 +74,24 @@ elif args.mutation == "stop-takes-first-color":
 elif args.mutation == "red-always":
     assert "if ([SUD boolForKey:RedConsoleAfterErrorKey])" in controller
     controller = controller.replace("if ([SUD boolForKey:RedConsoleAfterErrorKey])", "if (YES)", 1)
+if args.mutation == "keep-focus-no-lower":
+    assert "        TSConsoleLower(console, " in controller
+    controller = controller.replace("        TSConsoleLower(console, ", "        if (NO) TSConsoleLower(console, ", 1)
+elif args.mutation == "keep-focus-ignores-click":
+    assert "console.keyCount != keyCount || " in controller
+    controller = controller.replace("console.keyCount != keyCount || ", "", 1)
+elif args.mutation == "keep-focus-ignores-hide":
+    assert "console.hideCount != hideCount ||" in controller
+    controller = controller.replace("console.hideCount != hideCount ||", "", 1)
+elif args.mutation == "keep-focus-ignores-generation":
+    assert "controller.generation != generation || " in controller
+    controller = controller.replace("controller.generation != generation || ", "", 1)
+elif args.mutation == "keep-focus-takes-key":
+    assert "        [self showKeepingFocusFrom:origin];" in controller
+    controller = controller.replace("        [self showKeepingFocusFrom:origin];", "        [self makeKeyReturningTo:origin];", 1)
+elif args.mutation == "return-to-start":
+    assert "self.returnWindow = self.pendingReturnWindow ?: [TSConsoleReturnTracker sharedTracker].lastWindow;" in controller
+    controller = controller.replace("self.returnWindow = self.pendingReturnWindow ?: [TSConsoleReturnTracker sharedTracker].lastWindow;", "if (self.pendingReturnWindow) self.returnWindow = self.pendingReturnWindow;", 1)
 if args.mutation == "no-console-alpha":
     controller = controller.replace('self.window.alphaValue = TSThemeWindowAlpha(theme, TSThemeConsoleAlphaKey);', '')
 prefix = console_prefix(root)
@@ -99,6 +120,7 @@ static void ModelKey(NSWindow *window) {
     if (modelKey == window) return;
     NSWindow *old = modelKey; modelKey = window;
     [old resignKeyWindow];
+    [window becomeKeyWindow];
 }
 static void ModelMakeKeyAndOrderFront(NSWindow *self, SEL _cmd, id sender) { frontCount++; ModelOrder(self, YES); ModelKey(self); }
 static void ModelOrderFront(NSWindow *self, SEL _cmd, id sender) { ModelOrder(self, YES); }
@@ -108,6 +130,21 @@ static void ModelClose(NSWindow *self, SEL _cmd) { ModelOrderOut(self, _cmd, nil
 static BOOL ModelIsVisible(NSWindow *self, SEL _cmd) { return [stack containsObject:self]; }
 static BOOL ModelIsKey(NSWindow *self, SEL _cmd) { return modelKey == self; }
 static NSWindow *ModelAppKey(NSApplication *self, SEL _cmd) { return modelKey; }
+// Front to back from 0, as AppKit counts; every ordered window is on the active space.
+static NSInteger ModelOrderedIndex(NSWindow *self, SEL _cmd) {
+    NSUInteger i = [stack indexOfObject:self];
+    return i == NSNotFound ? -1 : (NSInteger)(stack.count - 1 - i);
+}
+static BOOL ModelOnActiveSpace(NSWindow *self, SEL _cmd) { return [stack containsObject:self]; }
+static NSInteger ModelWindowNumber(NSWindow *self, SEL _cmd) { return (NSInteger)((uintptr_t)(__bridge void *)self >> 4); }
+static NSUInteger relativeOrders;
+static void ModelOrderRelative(NSWindow *self, SEL _cmd, NSWindowOrderingMode mode, NSInteger number) {
+    relativeOrders++;
+    [stack removeObject:self];
+    for (NSUInteger i = 0; i < stack.count; i++)
+        if (ModelWindowNumber(stack[i], _cmd) == number) { [stack insertObject:self atIndex:mode == NSWindowBelow ? i : i + 1]; return; }
+    fprintf(stderr, "FAIL: ordered relative to a window that is not ordered\n"); exit(1);
+}
 static void InstallWindowModel(void) {
     stack = [NSMutableArray array];
     struct { Class c; SEL s; IMP i; } replacements[] = {
@@ -118,6 +155,10 @@ static void InstallWindowModel(void) {
         {NSWindow.class, @selector(isVisible), (IMP)ModelIsVisible},
         {NSWindow.class, @selector(isKeyWindow), (IMP)ModelIsKey},
         {NSApplication.class, @selector(keyWindow), (IMP)ModelAppKey},
+        {NSWindow.class, @selector(orderedIndex), (IMP)ModelOrderedIndex},
+        {NSWindow.class, @selector(isOnActiveSpace), (IMP)ModelOnActiveSpace},
+        {NSWindow.class, @selector(windowNumber), (IMP)ModelWindowNumber},
+        {NSWindow.class, @selector(orderWindow:relativeTo:), (IMP)ModelOrderRelative},
     };
     for (size_t i = 0; i < sizeof replacements / sizeof replacements[0]; i++)
         TSReplaceTestMethod(class_getInstanceMethod(replacements[i].c, replacements[i].s), replacements[i].i);
@@ -324,9 +365,13 @@ int main(void) { @autoreleasepool {
     [text makeKeyAndOrderFront:nil]; [documentConsole orderFront:nil];
     [sourcePanel makeKeyAndOrderFront:nil]; [outputPanel orderFront:nil];
     check(above(sourcePanel, documentConsole) && above(outputPanel, sourcePanel), @"model stacks the panels over the document");
+    // As TSDocument installs it: the Experiment panels and the document's windows are returned to.
+    [TSConsoleReturnTracker sharedTracker].isReturnWindow = ^BOOL(NSWindow *window) {
+        return window == sourcePanel || window == outputPanel || window == text;
+    };
     // Typesetting with "always" brings the console in front of both panels.
     behind = NO; dir = directory(); completed = NO;
-    console.returnWindow = sourcePanel;
+    console.returnWindow = nil;
     [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"printf '[1]\\n'; printf '! Undefined control sequence.\\nl.3 \\\\foo\\n? '; read line"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Order" completion:^(NSURL *pdf) { completed = YES; }];
     check(stack.lastObject == console.window && console.window.isKeyWindow, @"console comes in front of the panels when typesetting starts");
     check(above(console.window, outputPanel) && above(console.window, text), @"console is above panels and document");
@@ -346,7 +391,7 @@ int main(void) { @autoreleasepool {
     check(waitFor(^BOOL{ return !console.job.active; }), @"always: job ends");
     // "When error occurs": the console stays hidden until TeX stops with an error prompt.
     behind = YES; [console.window orderOut:nil]; [sourcePanel makeKeyAndOrderFront:nil];
-    console.returnWindow = sourcePanel; dir = directory(); NSUInteger fronts = frontCount;
+    console.returnWindow = nil; dir = directory(); NSUInteger fronts = frontCount;
     [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"printf 'Package: babel 2026/01/01 v3.0\\n(./file.aux) [1] [2'; sleep 0.3; printf ']\\n! Undefined control sequence.\\nl.3 \\\\foo\\n? '; read line"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Prompt" completion:nil];
     check(waitFor(^BOOL{ return [console.outputText.string containsString:@"[2"]; }), @"error-only: output before the error");
     check(!console.window.isVisible && frontCount == fronts, @"error-only: ordinary output keeps the console hidden");
@@ -381,18 +426,84 @@ int main(void) { @autoreleasepool {
     [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"printf 'Document Class: article 2024/06/29 v1.4n\\nWhy?\\n?x\\n*\\nOutput written on file.pdf (2 pages, 1234 bytes).\\nTranscript written on file.log.\\n'"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Clean" completion:nil];
     check(waitFor(^BOOL{ return !console.job.active; }), @"error-only: clean job ends");
     check(!console.window.isVisible && frontCount == fronts, @"error-only: clean output keeps the console hidden");
+    // Show Without Changing Focus: the console comes in front without the keyboard and goes just below the
+    // frontmost panel 0.7 seconds later.
+    console.lowerCandidates = ^NSArray<NSWindow *> *{ return @[sourcePanel, outputPanel]; };
+    consoleBehavior = 2;
+    [console.window orderOut:nil]; [outputPanel orderFront:nil]; [sourcePanel makeKeyAndOrderFront:nil];
+    NSUInteger orders = relativeOrders; fronts = frontCount; dir = directory();
+    [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"printf 'This is pdfTeX\\n'; sleep 1.5"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Keep" completion:nil];
+    check(stack.lastObject == console.window && sourcePanel.isKeyWindow && frontCount == fronts, @"keep focus: console in front, the panel keeps the keyboard");
+    waitSeconds(0.5);
+    check(stack.lastObject == console.window && relativeOrders == orders, @"keep focus: still in front before 0.7 seconds");
+    waitSeconds(0.4);
+    check(relativeOrders == orders + 1 && stack.lastObject == sourcePanel && [stack indexOfObject:console.window] + 1 == [stack indexOfObject:sourcePanel],
+          @"keep focus: put just below the frontmost panel");
+    check(sourcePanel.isKeyWindow && above(console.window, text), @"keep focus: keyboard unchanged, console above the document");
+    check(waitFor(^BOOL{ return !console.job.active; }), @"keep focus: job ends");
+    // A click on the console before 0.7 seconds keeps it in front; Command-0 then returns to the panel left.
+    [console.window orderOut:nil]; [sourcePanel makeKeyAndOrderFront:nil]; orders = relativeOrders; dir = directory();
+    [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"printf 'x\\n'; sleep 1.2"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Click" completion:nil];
+    waitSeconds(0.3);
+    [console.window makeKeyAndOrderFront:nil];
+    [console toggleFromWindow:console.window];
+    check(sourcePanel.isKeyWindow, @"keep focus: Command-0 from the clicked console returns to the panel");
+    // The console was key once since it was shown: it is left where it is, also after the keyboard went back.
+    [console.window orderFront:nil];
+    waitSeconds(0.6);
+    check(relativeOrders == orders && stack.lastObject == console.window, @"keep focus: a console that was key is not put back");
+    check(waitFor(^BOOL{ return !console.job.active; }), @"keep focus: clicked job ends");
+    // Hidden before 0.7 seconds: nothing is ordered.
+    [sourcePanel makeKeyAndOrderFront:nil]; orders = relativeOrders; dir = directory();
+    [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"sleep 1.2"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Hide" completion:nil];
+    waitSeconds(0.3); [console.window orderOut:nil]; waitSeconds(0.1); [console.window orderFront:nil]; waitSeconds(0.5);
+    check(relativeOrders == orders && stack.lastObject == console.window, @"keep focus: a console hidden and shown again is not put back");
+    check(waitFor(^BOOL{ return !console.job.active; }), @"keep focus: hidden job ends");
+    // Typesetting again before 0.7 seconds: only the new run puts the console back, once.
+    [sourcePanel makeKeyAndOrderFront:nil]; orders = relativeOrders; dir = directory();
+    [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"sleep 1.5"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Again" completion:nil];
+    waitSeconds(0.4); dir = directory();
+    [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"sleep 1.5"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Again" completion:nil];
+    waitSeconds(0.45);
+    check(relativeOrders == orders && stack.lastObject == console.window, @"keep focus: the replaced run does not put the console back");
+    waitSeconds(0.45);
+    check(relativeOrders == orders + 1 && stack.lastObject == sourcePanel, @"keep focus: the new run puts it back");
+    check(waitFor(^BOOL{ return !console.job.active; }), @"keep focus: second job ends");
+    // A wait of TeX brings the console in front again, without the keyboard.
+    [sourcePanel makeKeyAndOrderFront:nil]; dir = directory();
+    [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"printf '! Undefined control sequence.\\nl.3 \\\\foo\\n? '; read line"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Wait" completion:nil];
+    waitSeconds(1.5);
+    check(stack.lastObject == console.window && sourcePanel.isKeyWindow, @"keep focus: a wait shows the console in front, keyboard unchanged");
+    [console sendLine:@""];
+    check(waitFor(^BOOL{ return !console.job.active; }), @"keep focus: wait job ends");
+    // Typesetting from the console itself leaves its place alone.
+    [console.window makeKeyAndOrderFront:nil]; orders = relativeOrders; dir = directory();
+    [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"sleep 1"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Self" completion:nil];
+    waitSeconds(0.9);
+    check(relativeOrders == orders && console.window.isKeyWindow, @"keep focus: started from the console, nothing moves");
+    check(waitFor(^BOOL{ return !console.job.active; }), @"keep focus: self job ends");
+    // Without the console made key at the start, a click on it returns to the panel moved to since.
+    consoleBehavior = 1;
+    [console.window orderOut:nil]; [sourcePanel makeKeyAndOrderFront:nil]; dir = directory();
+    [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"sleep 0.6"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Moved" completion:nil];
+    [outputPanel makeKeyAndOrderFront:nil];
+    [console.window makeKeyAndOrderFront:nil];
+    [console toggleFromWindow:console.window];
+    check(outputPanel.isKeyWindow, @"Command-0 from a clicked console returns to the panel moved to, not where typesetting began");
+    check(waitFor(^BOOL{ return !console.job.active; }), @"moved: job ends");
+    consoleBehavior = -1;
     // Closing the source/document invalidates callbacks and cancels the independent job.
     dir = directory(); completed = NO;
     [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"sleep 10"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Sample" completion:^(NSURL *pdf) { completed = YES; }];
     [console invalidate];
     check(!console.window.isVisible && !exists(dir) && !console.job && !completed, @"invalidate closes and cleans only this Experiment");
-    puts("PASS: real controller input/output, console order with the floating Experiment panels, error-only console, output decoding, completion, replacement, failed launch and close cleanup (production AppKit controls, no displayed windows)");
+    puts("PASS: real controller input/output, console order with the floating Experiment panels, error-only console, output decoding, completion, replacement, failed launch and close cleanup, Show Without Changing Focus and Command-0 after a click (production AppKit controls, no displayed windows)");
 } return 0; }
 '''
 with tempfile.TemporaryDirectory(prefix='texshop-experiment-console-') as tmp:
     src, exe = Path(tmp) / 'test.m', Path(tmp) / 'test'
     src.write_text(prefix + controller + tests)
-    subprocess.run(['xcrun', 'clang', '-I', str(root/'Tests'), '-w', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit', '-framework', 'WebKit', '-framework', 'Quartz', *include_args(root), str(src), str(root / 'Sources/Typesetting/TSExperimentJob.m'), str(root / 'Sources/Typesetting/TSConsoleOutput.m'), *advanced_find_sources(root, tmp), '-o', str(exe)], check=True)
+    subprocess.run(['xcrun', 'clang', '-I', str(root/'Tests'), '-w', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit', '-framework', 'WebKit', '-framework', 'Quartz', *include_args(root), str(src), str(root / 'Sources/Typesetting/TSExperimentJob.m'), str(root / 'Sources/Typesetting/TSConsoleWaitDetector.m'), str(root / 'Sources/Typesetting/TSConsoleOutput.m'), *advanced_find_sources(root, tmp), '-o', str(exe)], check=True)
     (Path(tmp)/'home'/'Library'/'Preferences').mkdir(parents=True)
     env = dict(os.environ, HOME=str(Path(tmp)/'home'), CFFIXED_USER_HOME=str(Path(tmp)/'home'),
                TSDOCUMENT_NIB=str(root / 'Resources/Interfaces/Base.lproj/TSDocument.nib/keyedobjects.nib'))

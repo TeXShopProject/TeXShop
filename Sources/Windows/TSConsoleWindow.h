@@ -34,6 +34,10 @@
 
 @property           BOOL        firstResize;
 @property (weak)  TSDocument   *myDocument;
+// Counted so that putting the console back after typesetting began can tell whether it was made key,
+// or closed, meanwhile.
+@property           NSUInteger  keyCount;
+@property           NSUInteger  hideCount;
 
 - (void) doChooseMethod: sender;
 - (void) doError: sender;

@@ -10,6 +10,11 @@ def cut(text, start, end):
     return text[a:text.index(end, a)]
 
 
+def detector_source(root):
+    """The wait detector the consoles share; the controller is compiled with it."""
+    return str(Path(root) / 'Sources/Typesetting/TSConsoleWaitDetector.m')
+
+
 def controller_source(root):
     return (Path(root) / 'Sources/Typesetting/TSExperimentConsoleController.m').read_text().replace('#import "TSEncodingSupport.h"', '').replace('#import "globals.h"', '')
 
@@ -44,9 +49,12 @@ static NSDictionary *darkColors;
 - (NSColor *)opaqueColorForKey:(NSString *)key fromDictionary:(NSDictionary *)theme isWindowDark:(BOOL)dark
 { return theme[key] ?: (dark ? NSColor.blackColor : NSColor.whiteColor); }
 @end
+// Show Console: behind is "when error occurs"; consoleBehavior, when not negative, is the value read.
 static BOOL behind, redAfterError;
+static NSInteger consoleBehavior = -1;
 @interface TestDefaults : NSObject
 - (BOOL)boolForKey:(NSString *)key;
+- (NSInteger)integerForKey:(NSString *)key;
 - (NSString *)stringForKey:(NSString *)key;
 - (float)floatForKey:(NSString *)key;
 @end
@@ -56,7 +64,12 @@ static BOOL behind, redAfterError;
 - (BOOL)boolForKey:(NSString *)key
 {
     if ([key isEqualToString:@"RedConsoleAfterError"]) return redAfterError;
-    return [key isEqualToString:@"ConsoleBehavior"] ? behind : YES;
+    return [key isEqualToString:@"ConsoleBehavior"] ? [self integerForKey:key] != 0 : YES;
+}
+- (NSInteger)integerForKey:(NSString *)key
+{
+    if ([key isEqualToString:@"ConsoleBehavior"]) return consoleBehavior >= 0 ? consoleBehavior : behind;
+    return 0;
 }
 @end
 #define SUD ((TestDefaults *)[TestDefaults new])
