@@ -969,7 +969,7 @@ NSArray<NSString *> *TSAlternateEngineInfoLines(NSMenu *mainMenu)
 
 // The profile menu of Settings > Typesetting shows the profile all of whose settings are set
 // now, key bindings aside, or Custom when none is.
-// Every setting some profile writes, as stored now.
+// Every setting some profile writes and that decides the match, as stored now.
 static NSDictionary<TSPreferenceKey, id> *TSEngineProfileSettingsNow(NSUserDefaults *defaults)
 {
     NSMutableDictionary *settings = [NSMutableDictionary dictionary];
@@ -1040,7 +1040,8 @@ static NSDictionary<TSPreferenceKey, id> *TSEngineProfileSettingsNow(NSUserDefau
     TSEngineProfileSheet *sheet = [[TSEngineProfileSheet alloc] initWithProfile:profile latexmk:TSEngineProfileSettingsUseLatexmk(SUD) settings:SUD];
     [sheet beginSheetForWindow:_prefsWindow completionHandler:^(NSModalResponse response) {
         self.engineProfileAsked = TSEngineProfileNone;
-        // The list leaves out the values turned off; with one of them turned off, the menu shows Custom.
+        // The list leaves out the values turned off; with one of them other than key bindings turned off,
+        // the menu shows Custom.
         if (response == NSModalResponseOK && !self.endingPreferences) {
             [self applyEngineProfileValues:sheet.valuesToApply];
             self.engineProfileLeftSettings = sheet.list.keepsChangedValues ? TSEngineProfileSettingsNow(SUD) : nil;

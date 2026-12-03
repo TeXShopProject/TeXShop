@@ -32,7 +32,7 @@ FOUNDATION_EXPORT BOOL TSEngineProfileSame(id _Nullable value, id _Nullable expe
 /// Whether the stored value of a key that profiles write decides which profile the settings match. Key bindings,
 /// which the Japanese profiles turn on, do not: turning them off afterwards keeps the profile.
 FOUNDATION_EXPORT BOOL TSEngineProfileKeyDecidesMatch(TSPreferenceKey key);
-/// The profile all of whose values the settings have now, or TSEngineProfileNone (Custom).
+/// The profile all of whose values the settings have now, key bindings aside, or TSEngineProfileNone (Custom).
 /// *latexmk tells which of its two forms they match.
 FOUNDATION_EXPORT TSEngineProfile TSEngineProfileMatchingSettings(NSUserDefaults *defaults, BOOL * _Nullable latexmk);
 /// Whether the settings run latexmk now: the form of the matching profile, or, for commands

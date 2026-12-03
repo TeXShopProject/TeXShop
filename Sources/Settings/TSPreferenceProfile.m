@@ -135,7 +135,7 @@ BOOL TSEngineProfileSame(id value, id expected)
             isEqualToString:TSTeXCommandWithOneHyphenOptions([expected stringByTrimmingCharactersInSet:blank])];
 }
 
-// The profile all of whose values but those of the ignored key the settings have now.
+// The profile all of whose values but key bindings and the ignored key the settings have now.
 static TSEngineProfile TSEngineProfileMatchingSettingsBut(NSUserDefaults *defaults, TSPreferenceKey _Nullable ignored, BOOL *latexmk)
 {
     for (NSArray<NSNumber *> *section in TSEngineProfileMenuSections())
