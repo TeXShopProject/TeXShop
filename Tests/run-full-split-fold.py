@@ -13,12 +13,13 @@ shows that side itself (SyncTeX, a jump to an error, a tag, a label, the outline
 the search of the Preview, Advanced Find). Typesetting alone does not open it. The
 toolbar item that follows the divider on macOS 26 and later can still be made. Folding is not remembered for other
 windows; it comes back when TeXShop restores the window, and it stays with its
-side when the source and the Preview change sides.
+side when the source and the Preview change sides. In a split Preview the keyboard
+goes to the part used last, unless it has been dragged out of sight (#88).
 
 The production TSFullSplitDivider runs unchanged, with TSDocument's methods
 restoreFullSplitDivider, focusFullSplitSide:, revealFullSplitSide:,
-revealFullSplitSideOfView:, fullSplitResponderFor:, doAssociatedWindow and
-followSourceSideInFullSplitWindow, on the window of the
+revealFullSplitSideOfView:, fullSplitResponderFor:, fullSplitPreviewPart,
+doAssociatedWindow and followSourceSideInFullSplitWindow, on the window of the
 compiled TSDocument nib, which is never ordered on screen. The divider is dragged
 through NSSplitView's own tracking, and out of the leading edge through the
 handle TSFullSplitDivider puts there. The calls from SyncTeX, from the error
@@ -118,7 +119,25 @@ MUTATIONS = {
     'command-1-from-a-field': ('TSDocument.m',
         '    if ([self.fullSplitDivider isFolded: NO])\n        toPreview = YES;\n', '    if (NO)\n        toPreview = YES;\n'),
     'keyboard-into-folded': ('TSDocument.m',
-        '    if ([self.fullSplitDivider isFolded: YES] && [view isDescendantOf: splitView])\n        return (NSResponder *)self.myPDFKitView ?: responder;\n', ''),
+        '    if ([self.fullSplitDivider isFolded: YES] && [view isDescendantOf: splitView])\n        return (NSResponder *)[self fullSplitPreviewPart] ?: responder;\n', ''),
+    # The part of a split Preview that takes the keyboard (#88).
+    'preview-first-part': ('TSDocument.m',
+        '    MyPDFKitView *used = self.pdfKitWindow.activeView == second ? second : first;\n',
+        '    MyPDFKitView *used = first;\n'),
+    'hidden-part-kept': ('TSDocument.m',
+        '    if (! TSPreviewPaneCapture(used).valid && TSPreviewPaneCapture(other).valid)\n        return other;\n', ''),
+    'hidden-part-always-left': ('TSDocument.m',
+        '    if (! TSPreviewPaneCapture(used).valid && TSPreviewPaneCapture(other).valid)\n',
+        '    if (! TSPreviewPaneCapture(used).valid)\n'),
+    'unsplit-second-part': ('TSDocument.m',
+        '    if (! self.pdfKitWindow.windowIsSplit || second == nil || second.window != first.window)\n',
+        '    if (second == nil || second.window != first.window)\n'),
+    'command-1-first-part': ('TSDocument.m',
+        '        [fullSplitWindow makeFirstResponder: [self fullSplitPreviewPart]];\n',
+        '        [fullSplitWindow makeFirstResponder: self.myPDFKitView];\n'),
+    'fold-focus-first-part': ('TSDocument.m',
+        '(NSResponder *)textView : (NSResponder *)[self fullSplitPreviewPart]];\n',
+        '(NSResponder *)textView : (NSResponder *)self.myPDFKitView];\n'),
     'window-lets-keyboard-in': ('TSFullSplitWindow.m',
         '        aResponder = [self.myDocument fullSplitResponderFor: aResponder];\n', '        ;\n'),
     'tag-folded': ('TSDocument.m',
@@ -133,8 +152,10 @@ MUTATIONS = {
     'sync-to-preview-folded': ('TSDocument-SyncTeX.m',
         '\telse\n\t    [self revealFullSplitSide: NO];\n', ''),
     'typeset-keyboard-to-folded': ('TSDocument-Jobs.m',
-        '                            if (! [self returnAfterTypesetInFullSplitWindow] && ! [self.fullSplitDivider isFolded: NO])\n                                [fullSplitWindow makeFirstResponder:self.myPDFKitView];\n',
-        '                            if (! [self returnAfterTypesetInFullSplitWindow])\n                                [fullSplitWindow makeFirstResponder:self.myPDFKitView];\n', 1),
+        '                            if (! [self returnAfterTypesetInFullSplitWindow] && ! [self.fullSplitDivider isFolded: NO])\n                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n',
+        '                            if (! [self returnAfterTypesetInFullSplitWindow])\n                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n', 1),
+    'typeset-first-part': ('TSDocument-Jobs.m',
+        '[fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];', '[fullSplitWindow makeFirstResponder:self.myPDFKitView];', 1),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -192,8 +213,8 @@ check(len(re.findall(r'if \(! \[self\.myDocument useFullSplitWindow\]\)\s*\[myTe
       'the search sync of MyPDFKitView opens a folded source in the single window, at both of its places')
 jobs = text['TSDocument-Jobs.m']
 check(len(re.findall(r'\[fullSplitWindow makeKeyAndOrderFront: self\];\s*(?://[^\n]*\s*)?if \(! \[self returnAfterTypesetInFullSplitWindow\] && ! \[self\.fullSplitDivider isFolded: NO\]\)\s*'
-                     r'\[fullSplitWindow makeFirstResponder:self\.myPDFKitView\];', jobs)) == 2,
-      'typesetting does not give the keyboard to a folded Preview, at both of its places')
+                     r'\[fullSplitWindow makeFirstResponder:\[self fullSplitPreviewPart\]\];', jobs)) == 2,
+      'typesetting does not give the keyboard to a folded Preview, and gives it to the part of the Preview used last, at both of its places')
 check('[self revealFullSplitSide' not in jobs, 'typesetting alone does not open a folded side')
 encode = production_method(document, '- (void)encodeRestorableStateWithCoder:(NSCoder *)coder')
 check(re.search(r'if \(useFullSplitWindow\) \{[^}]*\[coder encodeInteger: folded forKey:@"TSFullSplitFoldedSide"\];\s*'
@@ -239,7 +260,8 @@ check(re.search(r'-\s*\([^)]*\)\s*_[A-Za-z]', divider_source) is None and '_lead
 
 methods = ['- (void) restoreFullSplitDivider', '- (void) focusFullSplitSide: (BOOL)source', '- (void) revealFullSplitSide: (BOOL)source',
            '- (void) doAssociatedWindow', '- (void) followSourceSideInFullSplitWindow',
-           '- (void) revealFullSplitSideOfView: (NSView *)view', '- (NSResponder *) fullSplitResponderFor: (NSResponder *)responder']
+           '- (void) revealFullSplitSideOfView: (NSView *)view', '- (NSResponder *) fullSplitResponderFor: (NSResponder *)responder',
+           '- (NSView *) fullSplitPreviewPart']
 extracted = {m: production_method(document, m) for m in methods}
 fragments = [('complete method:' + m, original['TSDocument.m'], production_method(original['TSDocument.m'], m)) for m in methods]
 
@@ -251,11 +273,22 @@ program = r'''
 #import "TestAppKitIsolation.h"
 #import "TSFullSplitDivider.h"
 #import "globals.h"
+#import "TSPreviewPanePlace.h"
 static int failures;
 static void Check(BOOL ok, NSString *name) { if (!ok) { printf("FAIL: %s\n", name.UTF8String); failures++; } }
 
 @interface FakePreviewWindow : NSObject
 @property NSView *pdfKitSplitView;
+@property BOOL windowIsSplit;
+@property (weak) PDFView *activeView;
+@end
+static FakePreviewWindow *currentPreviewWindow;
+// A part of the Preview becomes the active view when it takes the keyboard, as in TeXShop.
+@interface MyPDFKitView : PDFView
+@end
+@implementation MyPDFKitView
+- (BOOL)acceptsFirstResponder { return YES; }
+- (BOOL)becomeFirstResponder { currentPreviewWindow.activeView = self; return [super becomeFirstResponder]; }
 @end
 @implementation FakePreviewWindow
 - (void)releaseSplitViewPlacement {}
@@ -279,6 +312,7 @@ static NSMutableDictionary *outlets;
 }
 @property (strong) TSFullSplitDivider *fullSplitDivider;
 @property (strong) id myPDFKitView;
+@property (strong) id myPDFKitView2;
 @property (strong) FakePreviewWindow *pdfKitWindow;
 @property (strong) FakeStatusBar *sourceStatusBar;
 @property NSInteger invalidations;
@@ -431,13 +465,44 @@ static TSDocument *Open(CGFloat width, BOOL sourceOnRight) {
     return doc;
 }
 
+// The Preview of a document split into two parts, one above the other or side by side, each a
+// view of the PDF that takes the keyboard, as splitPdfKitWindow: leaves it.
+static NSSplitView *SplitPreview(TSDocument *doc, BOOL sideBySide) {
+    NSView *side = [doc.myPDFKitView superview];
+    [doc.myPDFKitView removeFromSuperview];
+    NSSplitView *parts = [[NSSplitView alloc] initWithFrame:side.bounds];
+    parts.vertical = sideBySide;
+    parts.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    PDFDocument *pdf = [PDFDocument new];
+    for (NSUInteger i = 0; i < 3; i++)
+        [pdf insertPage:[PDFPage new] atIndex:i];
+    NSMutableArray *views = [NSMutableArray array];
+    for (NSUInteger i = 0; i < 2; i++) {
+        MyPDFKitView *part = [[MyPDFKitView alloc] initWithFrame:side.bounds];
+        part.document = pdf;
+        [parts addSubview:part];
+        [views addObject:part];
+    }
+    [side addSubview:parts];
+    [parts adjustSubviews];
+    doc.myPDFKitView = views[0];
+    doc.myPDFKitView2 = views[1];
+    doc.pdfKitWindow.pdfKitSplitView = parts;
+    doc.pdfKitWindow.windowIsSplit = YES;
+    doc.pdfKitWindow.activeView = views[0];
+    currentPreviewWindow = doc.pdfKitWindow;
+    [parts.window layoutIfNeeded];
+    Settle();
+    return parts;
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
     for (NSString *name in @[@"TSConsoleWindow", @"TSFullSplitWindow", @"TSHTMLWindow", @"TSLogWindow",
                              @"TSPreviewWindow", @"TSTextEditorWindow"]) Register(name, NSWindow.class);
     Register(@"MyPDFView", NSView.class);
-    Register(@"MyPDFKitView", PDFView.class); Register(@"ScrapPDFKitView", PDFView.class);
+    Register(@"ScrapPDFKitView", PDFView.class);
     Register(@"TSTextView", NSTextView.class); Register(@"ScrapTextView", NSTextView.class);
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     nibData = [NSData dataWithContentsOfFile:@(argv[1])];
@@ -817,6 +882,71 @@ int main(int argc, char **argv) { @autoreleasepool {
     [swapped->fullSplitWindow layoutIfNeeded];
     Check(tab != nil && ![[tab valueForKey:@"leading"] boolValue] && Near(NSMaxX(tab.frame), NSMaxX(Sides(swapped).frame)),
           @"a folded source on the right has its tab at the right edge");
+
+    // A split Preview: Command-1 gives the keyboard back to the part used last, as in a split
+    // source, one above the other and side by side (#88).
+    for (NSNumber *sideBySide in @[@NO, @YES]) {
+        NSString *how = sideBySide.boolValue ? @"side by side" : @"one above the other";
+        TSDocument *split = Open(1400, NO);
+        NSSplitView *parts = SplitPreview(split, sideBySide.boolValue);
+        NSWindow *w = split->fullSplitWindow;
+        MyPDFKitView *first = split.myPDFKitView, *second = split.myPDFKitView2;
+        Check(TSPreviewPaneCapture(first).valid && TSPreviewPaneCapture(second).valid, @"(both parts show the PDF)");
+        Check([w makeFirstResponder:second] && split.pdfKitWindow.activeView == second, @"(the second part takes the keyboard)");
+        [split doAssociatedWindow];
+        Check(w.firstResponder == split->textView, [NSString stringWithFormat:@"Source <=> Preview from the second part goes to the source (%@)", how]);
+        [split doAssociatedWindow];
+        Check(w.firstResponder == second, [NSString stringWithFormat:@"Source <=> Preview twice gives the keyboard back to the second part (%@)", how]);
+        [w makeFirstResponder:first];
+        [split doAssociatedWindow];
+        [split doAssociatedWindow];
+        Check(w.firstResponder == first, [NSString stringWithFormat:@"Source <=> Preview twice gives the keyboard back to the first part (%@)", how]);
+        // A folded Preview opens with the part used last.
+        [w makeFirstResponder:second];
+        [w makeFirstResponder:split->textView];
+        [split.fullSplitDivider fold:NO];
+        [split doAssociatedWindow];
+        Check(!PreviewFolded(split) && w.firstResponder == second, [NSString stringWithFormat:@"a folded Preview opens with the part used last (%@)", how]);
+        // A source folding away gives the keyboard to the part used last, and none goes into it.
+        [w makeFirstResponder:split->textView];
+        [split.fullSplitDivider fold:YES];
+        Check(SourceFolded(split) && w.firstResponder == second, [NSString stringWithFormat:@"a source folding away gives the keyboard to the part used last (%@)", how]);
+        Check([split fullSplitResponderFor:split->textView] == second, [NSString stringWithFormat:@"the keyboard meant for a folded source goes to the part used last (%@)", how]);
+        [split revealFullSplitSide:YES];
+        // The part used last dragged out of sight: the part in sight takes the keyboard.
+        [w makeFirstResponder:second];
+        [w makeFirstResponder:split->textView];
+        [parts setPosition:(sideBySide.boolValue ? NSWidth(parts.bounds) : NSHeight(parts.bounds)) ofDividerAtIndex:0];
+        [w layoutIfNeeded];
+        Check(!TSPreviewPaneCapture(second).valid && TSPreviewPaneCapture(first).valid, @"(the second part is out of sight)");
+        [split doAssociatedWindow];
+        Check(w.firstResponder == first, [NSString stringWithFormat:@"with the part used last out of sight, the part in sight takes the keyboard (%@)", how]);
+        // Both parts in sight again: the second, used last, takes it.
+        [parts setPosition:(sideBySide.boolValue ? NSWidth(parts.bounds) : NSHeight(parts.bounds)) / 2 ofDividerAtIndex:0];
+        [w layoutIfNeeded];
+        [w makeFirstResponder:second];
+        [w makeFirstResponder:split->textView];
+        // The first part out of sight while the second was used last changes nothing.
+        [parts setPosition:0 ofDividerAtIndex:0];
+        [w layoutIfNeeded];
+        [split doAssociatedWindow];
+        Check(w.firstResponder == second, [NSString stringWithFormat:@"the part used last keeps the keyboard when the other one is out of sight (%@)", how]);
+        // Neither part showing anything, as before the first typesetting: the part used last takes it.
+        PDFDocument *pdf = first.document;
+        first.document = nil;
+        second.document = nil;
+        [w makeFirstResponder:split->textView];
+        [split doAssociatedWindow];
+        Check(w.firstResponder == second, [NSString stringWithFormat:@"with nothing in either part, the part used last takes the keyboard (%@)", how]);
+        first.document = pdf;
+        second.document = pdf;
+        // Not split any more: the Preview's view takes it, whatever part was used last.
+        [w makeFirstResponder:split->textView];
+        split.pdfKitWindow.windowIsSplit = NO;
+        split.pdfKitWindow.activeView = second;
+        [split doAssociatedWindow];
+        Check(w.firstResponder == first, [NSString stringWithFormat:@"an unsplit Preview takes the keyboard in its view (%@)", how]);
+    }
 
     if (failures) return 1;
     printf("PASS: the sides of the single window fold away and open again\n");

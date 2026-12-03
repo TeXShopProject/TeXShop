@@ -94,6 +94,7 @@
 #import "TSPreviewAppearance.h"  // added by Terada
 #import "TSFullSplitDivider.h"
 #import "TSPreviewSplitDivider.h"
+#import "TSPreviewPanePlace.h"
 #import "TSAdvancedFindPanelController.h"
 #import "TSWindowTheme.h"
 #import "TSRootFileResolver.h"
@@ -12364,7 +12365,22 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 {
     if (! useFullSplitWindow || fullSplitWindow == nil)
         return;
-    [fullSplitWindow makeFirstResponder: source ? (NSResponder *)textView : (NSResponder *)self.myPDFKitView];
+    [fullSplitWindow makeFirstResponder: source ? (NSResponder *)textView : (NSResponder *)[self fullSplitPreviewPart]];
+}
+
+// The single window: the part of the Preview that takes the keyboard on its side. In a split
+// Preview it is the part used last, as in a split source; the other part takes it only when
+// the part used last has been dragged out of sight and the other part has not (#88).
+- (NSView *) fullSplitPreviewPart
+{
+    MyPDFKitView *first = self.myPDFKitView, *second = self.myPDFKitView2;
+    if (! self.pdfKitWindow.windowIsSplit || second == nil || second.window != first.window)
+        return first;
+    MyPDFKitView *used = self.pdfKitWindow.activeView == second ? second : first;
+    MyPDFKitView *other = used == first ? second : first;
+    if (! TSPreviewPaneCapture(used).valid && TSPreviewPaneCapture(other).valid)
+        return other;
+    return used;
 }
 
 - (void) revealFullSplitSide: (BOOL)source
@@ -12392,7 +12408,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
         return responder;
     NSView *view = (NSView *)responder, *preview = self.pdfKitWindow.pdfKitSplitView;
     if ([self.fullSplitDivider isFolded: YES] && [view isDescendantOf: splitView])
-        return (NSResponder *)self.myPDFKitView ?: responder;
+        return (NSResponder *)[self fullSplitPreviewPart] ?: responder;
     if ([self.fullSplitDivider isFolded: NO] && preview != nil && [view isDescendantOf: preview])
         return textView ?: responder;
     return responder;
@@ -12456,7 +12472,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
         toPreview = NO;
     [self revealFullSplitSide: ! toPreview];
     if (toPreview)
-        [fullSplitWindow makeFirstResponder: self.myPDFKitView];
+        [fullSplitWindow makeFirstResponder: [self fullSplitPreviewPart]];
     else
         [fullSplitWindow makeFirstResponder: textView];
         
