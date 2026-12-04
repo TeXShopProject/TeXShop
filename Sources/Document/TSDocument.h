@@ -868,6 +868,7 @@ enum RootCommand
 - (void) revealFullSplitSide: (BOOL)source;
 - (void) revealFullSplitSideOfView: (NSView *)view;
 - (NSResponder *) fullSplitResponderFor: (NSResponder *)responder;
+- (NSView *) fullSplitPreviewPart;
 // The single window: the keyboard is on the side of the Preview.
 - (BOOL) fullSplitFocusIsInPreview;
 - (void) fullSplitKeyboardMovedTo: (NSResponder *)responder;
