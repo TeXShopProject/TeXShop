@@ -2221,10 +2221,10 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
         && ! [(NSView *)responder isHiddenOrHasHiddenAncestor] && [window makeFirstResponder: responder])
         return YES;
     // A part that is hidden or no longer in the window, such as the lower part of a source that was
-    // unsplit, does not take the keyboard. In a single window the Preview takes it instead, or the
-    // source when the Preview is folded away.
+    // unsplit, does not take the keyboard. In a single window the Preview takes it instead, in the part
+    // used last, or the source when the Preview is folded away.
     if (window == [owner fullSplitWindow])
-        [window makeFirstResponder: [owner.fullSplitDivider isFolded: NO] ? [owner textView] : owner.myPDFKitView];
+        [window makeFirstResponder: [owner.fullSplitDivider isFolded: NO] ? [owner textView] : [owner fullSplitPreviewPart]];
     return YES;
 }
 
@@ -2616,7 +2616,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                             [fullSplitWindow makeKeyAndOrderFront: self];
                             // A Preview folded away stays folded and does not take the keyboard.
                             if (! [self returnAfterTypesetInFullSplitWindow] && ! [self.fullSplitDivider isFolded: NO])
-                                [fullSplitWindow makeFirstResponder:self.myPDFKitView];
+                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];
                         }
                         {
                             if (self.useOldSyncParser)
@@ -2794,7 +2794,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                             [fullSplitWindow makeKeyAndOrderFront: self];
                             // A Preview folded away stays folded and does not take the keyboard.
                             if (! [self returnAfterTypesetInFullSplitWindow] && ! [self.fullSplitDivider isFolded: NO])
-                                [fullSplitWindow makeFirstResponder:self.myPDFKitView];
+                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];
                         }
                         {
                             if (self.useOldSyncParser)

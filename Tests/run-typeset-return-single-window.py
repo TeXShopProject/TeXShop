@@ -37,10 +37,10 @@ MUTATIONS = {
     'no-responder': ('jobs', ' && [window makeFirstResponder: responder])\n        return YES;\n', ')\n        return YES;\n'),
     'hidden-responder': ('jobs', '\n        && ! [(NSView *)responder isHiddenOrHasHiddenAncestor] && ', '\n        && '),
     'detached-part': ('jobs', ' && [(NSView *)responder window] == window\n', '\n'),
-    'folded-no-source': ('jobs', '[owner.fullSplitDivider isFolded: NO] ? [owner textView] : owner.myPDFKitView', 'owner.myPDFKitView'),
+    'folded-no-source': ('jobs', '[owner.fullSplitDivider isFolded: NO] ? [owner textView] : [owner fullSplitPreviewPart]', '[owner fullSplitPreviewPart]'),
     'no-fallback': ('jobs', '    if (window == [owner fullSplitWindow])\n        [window makeFirstResponder: ', '    if (NO)\n        [window makeFirstResponder: '),
     'fallback-own-window-only': ('jobs', '    if (window == [owner fullSplitWindow])\n', '    if (window == fullSplitWindow)\n'),
-    'fallback-own-parts': ('jobs', '[owner.fullSplitDivider isFolded: NO] ? [owner textView] : owner.myPDFKitView', '[self.fullSplitDivider isFolded: NO] ? textView : self.myPDFKitView'),
+    'fallback-own-parts': ('jobs', '[owner.fullSplitDivider isFolded: NO] ? [owner textView] : [owner fullSplitPreviewPart]', '[self.fullSplitDivider isFolded: NO] ? textView : [self fullSplitPreviewPart]'),
     'field-editor': ('jobs', '        responder = (NSResponder *)[(NSTextView *)responder delegate];\n', '        ;\n'),
     'only-own-windows': ('jobs', '            owner = document;\n', '            ;\n'),
     'root-not-handed': ('root', '[obj takeTypesetReturnFrom: self];', ';'),
@@ -81,7 +81,7 @@ finish = ('                        if (front) {\n'
           '                            [fullSplitWindow makeKeyAndOrderFront: self];\n'
           '                            // A Preview folded away stays folded and does not take the keyboard.\n'
           '                            if (! [self returnAfterTypesetInFullSplitWindow] && ! [self.fullSplitDivider isFolded: NO])\n'
-          '                                [fullSplitWindow makeFirstResponder:self.myPDFKitView];\n'
+          '                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n'
           '                        }\n')
 mutated_finish = finish if args.mutation != 'no-return-call' else finish.replace(MUTATIONS['no-return-call'][1], '')
 # The second, older copy is commented out; it is kept the same.
@@ -167,6 +167,9 @@ static NSMutableArray<NSWindow *> *gFronted;
 @implementation TSDocument
 - (id)fullSplitWindow { return fullSplitWindow; }
 - (id)textView { return textView; }
+// The Preview here is not split: its one part takes the keyboard (the parts of a split Preview are
+// checked in run-full-split-fold.py).
+- (NSView *)fullSplitPreviewPart { return self.myPDFKitView; }
 METHODS
 // One of the two places that show the new PDF in the single window.
 - (void)previewUpdated
