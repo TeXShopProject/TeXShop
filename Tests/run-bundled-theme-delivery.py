@@ -59,8 +59,8 @@ MUTATIONS = {
     'the repair of a theme in use takes its name for TeXShop\'s': (REPAIR, '        NSString *bundled = TSBundledThemePath(name);', '        NSString *bundled = TSLibraryBundledPath(relative);'),
     'the names of the user\'s own are not read from the record': (REPAIR, '    return title.length > 0 && TSLibraryThemeNamesContain(TSBundledThemesRecord(directory)[TSBundledThemesUsersOwnKey], title);',
                                                                 '    return NO;'),
-    'the theme list lists the record': (LIST, '    NSData *data = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:@".BundledThemes.plist"]];',
-                                        '    NSData *data = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:@"BundledThemes.plist"]];'),
+    'the theme list lists the record': (LIST, '    NSURL *recordURL = [directory URLByAppendingPathComponent:@".BundledThemes.plist"];',
+                                        '    NSURL *recordURL = [directory URLByAppendingPathComponent:@"BundledThemes.plist"];'),
 }
 
 PROBE = r'''

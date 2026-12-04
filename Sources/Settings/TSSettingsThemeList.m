@@ -159,7 +159,9 @@ static CGFloat TSThemeListInset(NSTableView *table)
 // Unicode form.
 static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 {
-    NSData *data = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:@".BundledThemes.plist"]];
+    NSURL *recordURL = [directory URLByAppendingPathComponent:@".BundledThemes.plist"];
+    if (recordURL == nil) return NO;
+    NSData *data = [NSData dataWithContentsOfURL:recordURL];
     id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
     id names = [record isKindOfClass:NSDictionary.class] ? record[@"UsersOwn"] : nil;
     if (![names isKindOfClass:NSArray.class]) return NO;

@@ -585,6 +585,8 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
     // AppKit makes an item and its Option alternate one line only while both have the same key: with no key on
     // one of them, both show at all times. The other items of that line give up showing their key too.
     for (NSMenuItem *item in takenKeys) {
+        NSString *takenKey = [takenKeys objectForKey:item];
+        if (takenKey == nil) continue;
         NSMenu *menu = item.menu;
         NSInteger first = [menu indexOfItem:item];
         if (first < 0) continue;
@@ -594,7 +596,7 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
         for (NSInteger index = first; index <= last; index++) {
             NSMenuItem *partner = [menu itemAtIndex:index];
             if (partner == item || [taken objectForKey:partner] || !partner.keyEquivalent.length ||
-                [partner.keyEquivalent caseInsensitiveCompare:[takenKeys objectForKey:item]] != NSOrderedSame) continue;
+                [partner.keyEquivalent caseInsensitiveCompare:takenKey] != NSOrderedSame) continue;
             TSShortcutCommand *command = nil;
             for (TSShortcutCommand *candidate in self.commands) if (candidate.item == partner) { command = candidate; break; }
             // Only a command gets its key back when the menu is applied again.
@@ -638,10 +640,11 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
     TSVisitMenu(menu, @"", ^(NSMenuItem *item, NSString *path) {
         if (item.hidden && !item.allowsKeyEquivalentWhenHidden) return;
         // A key macOS takes first stays the command's: macros meet it as they do when the menu shows it.
-        BOOL taken = store.menu == menu && [store.systemTaken objectForKey:item] != nil;
+        TSSystemTakenKey *takenKey = store.menu == menu ? [store.systemTaken objectForKey:item] : nil;
+        BOOL taken = takenKey != nil;
         if (item.submenu || item.action == TSMacroAction() || (!item.keyEquivalent.length && !taken)) return;
         NSMutableOrderedSet<TSShortcutBinding *> *bindings = [NSMutableOrderedSet orderedSetWithObject:TSShownBinding(item)];
-        if (taken) [bindings addObject:[store.systemTaken objectForKey:item].binding];
+        if (takenKey != nil) [bindings addObject:takenKey.binding];
         NSSet *previous = [known objectForKey:item];
         if (previous) [bindings addObjectsFromArray:previous.allObjects];
         else [bindings addObject:TSGivenBinding(item)];
