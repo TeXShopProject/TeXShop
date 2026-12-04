@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""The ? of the sheet that changes the encoding from the status bar opens the section
+"change_encoding" of TeXShop's own help book, not the Mac User Guide (#90). The alert is
+built by the production lines of -[TSDocument statusBarChoseEncoding:], verified byte for
+byte, with the production TSHelpAnchor.m; its help button is clicked in a window that is
+never shown. Every alert in Sources that shows a help button goes through TSHelpAnchor, and
+nothing opens a help anchor in every book (inBook:nil). With --mutation NAME the test must fail.
+"""
+import argparse, os, plistlib, re, subprocess, tempfile
+from pathlib import Path
+from source_tree import include_args, source_file
+
+MUTATIONS = ['no-delegate', 'nil-book', 'direct-alert', 'wrong-anchor']
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--mutation', choices=MUTATIONS)
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+document = source_file(root, 'TSDocument.m').read_text(encoding='utf-8')
+helper = source_file(root, 'TSHelpAnchor.m').read_text(encoding='utf-8')
+
+
+def mutate(text, old, new):
+    assert text.count(old) == 1, args.mutation
+    return text.replace(old, new)
+
+
+if args.mutation == 'no-delegate':
+    helper = mutate(helper, '    alert.delegate = [self sharedInstance];\n', '')
+elif args.mutation == 'nil-book':
+    helper = mutate(helper, 'openHelpAnchor:anchor inBook:[self helpBookName]];', 'openHelpAnchor:anchor inBook:nil];')
+elif args.mutation == 'direct-alert':
+    document = mutate(document, '\t\t[TSHelpAnchor showHelpButtonInAlert: alert anchor: @"change_encoding"];\n',
+                      '\t\talert.showsHelp = YES;\n\t\talert.helpAnchor = @"change_encoding";\n')
+elif args.mutation == 'wrong-anchor':
+    document = mutate(document, 'anchor: @"change_encoding"];', 'anchor: @"encoding"];')
+
+failures = []
+# Every help button of an alert goes through TSHelpAnchor; no anchor is opened in every book.
+sources = {p: p.read_text(encoding='utf-8', errors='replace') for p in (root / 'Sources').rglob('*') if p.suffix in ('.m', '.mm', '.swift')}
+sources[source_file(root, 'TSDocument.m')] = document
+sources[source_file(root, 'TSHelpAnchor.m')] = helper
+for path, text in sorted(sources.items()):
+    if path.name == 'TSHelpAnchor.m':
+        continue
+    for pattern in (r'\.showsHelp\s*=\s*YES', r'setShowsHelp:\s*YES', r'\.helpAnchor\s*=', r'setHelpAnchor:', r'inBook:\s*nil'):
+        for match in re.finditer(pattern, text):
+            line = text.count('\n', 0, match.start()) + 1
+            failures.append(f'{path.relative_to(root)}:{line}: {match.group(0)} outside TSHelpAnchor')
+if re.search(r'inBook:\s*nil', helper):
+    failures.append('TSHelpAnchor.m opens an anchor in every help book')
+
+# The production lines that build the sheet, from NSAlert creation to the help button.
+start = document.find('\t\tNSAlert *alert = [[NSAlert alloc] init];\n\t\talert.messageText = NSLocalizedString(@"Change Text Encoding"')
+end = document.find('\t\t[alert beginSheetModalForWindow: window', start)
+assert start >= 0 and end > start, 'the encoding sheet in -[TSDocument statusBarChoseEncoding:]'
+alert_lines = document[start:end]
+book = plistlib.loads((root / 'Resources/Info.plist').read_bytes())['CFBundleHelpBookName']
+harness = (root / 'Tests/EncodingHelpAnchor.m').read_text(encoding='utf-8')
+harness = harness.replace('@@PRODUCTION_ALERT@@', alert_lines).replace('@@BOOK@@', book)
+assert alert_lines in harness
+
+with tempfile.TemporaryDirectory(prefix='texshop-encoding-help-') as folder:
+    temp = Path(folder)
+    (temp / 'TSHelpAnchor.m').write_text(helper, encoding='utf-8')
+    (temp / 'test.m').write_text(harness, encoding='utf-8')
+    with open(temp / 'Info.plist', 'wb') as f:
+        plistlib.dump({'CFBundleIdentifier': 'org.texshop.tests.encoding-help-anchor', 'CFBundleHelpBookName': book}, f)
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-I', folder, *include_args(root), '-I', str(root / 'Tests'),
+                    '-framework', 'Cocoa', '-sectcreate', '__TEXT', '__info_plist', str(temp / 'Info.plist'),
+                    str(temp / 'test.m'), str(temp / 'TSHelpAnchor.m'), '-o', str(temp / 'test')], check=True)
+    home = temp / 'home'
+    (home / 'Library/Preferences').mkdir(parents=True)
+    result = subprocess.run([str(temp / 'test')], capture_output=True, text=True, timeout=120,
+                            env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temp) + '/'))
+    if result.returncode:
+        failures.append('probe: ' + (result.stdout + result.stderr).strip())
+    output = result.stdout
+
+if args.mutation:
+    assert failures, f'mutation not detected: {args.mutation}\n{output}'
+    print(f'PASS: detected mutation {args.mutation}: {failures[-1].splitlines()[-1]}')
+elif failures:
+    raise SystemExit('FAIL:\n  ' + '\n  '.join(failures))
+else:
+    print(output, end='')

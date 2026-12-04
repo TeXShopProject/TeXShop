@@ -91,6 +91,7 @@
 #import <objc/message.h>
 #import <sys/stat.h>
 #import "TSExternalPDFReload.h"
+#import "TSHelpAnchor.h"
 #import "TSSourceFormatRanges.h"
 #import "TSPreviewAppearance.h"  // added by Terada
 #import "TSFullSplitDivider.h"
@@ -4125,8 +4126,7 @@ else {
 		[alert addButtonWithTitle: NSLocalizedString(@"Encoding Change: Reinterpret", @"button: read the file again in the encoding")];
 		NSButton *cancel = [alert addButtonWithTitle: NSLocalizedString(@"Cancel", @"Cancel")];
 		cancel.keyEquivalent = @"\e";
-		alert.showsHelp = YES;
-		alert.helpAnchor = @"change_encoding";
+		[TSHelpAnchor showHelpButtonInAlert: alert anchor: @"change_encoding"];
 		[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) {
 			if (response == NSAlertFirstButtonReturn)
 				[self convertToEncoding: encoding window: window completion: finish];
