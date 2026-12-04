@@ -861,11 +861,19 @@ static void TestPanel(NSString *_Nullable imageDirectory)
         note(@"alpha", nil, regex, TSRegexReplacementSyntaxICU);
         note(@"beta", @"b", text, TSRegexReplacementSyntaxICU);
         note(@"beta", @"b", text, TSRegexReplacementSyntaxOgreKit);
+        note(@"gamma", nil, text | TSRegexFindDotMatchesLineSeparators, TSRegexReplacementSyntaxICU);
+        note(@"gamma", nil, text, TSRegexReplacementSyntaxICU);
         NSMenu *menu = [panel historyMenuForField:0 width:300 settings:pair];
-        // Latest first: beta OgreKit, beta ICU, alpha without, alpha with whole words
-        NSView *betaOgre = menu.itemArray[1].view, *betaICU = menu.itemArray[2].view, *alphaPlain = menu.itemArray[3].view, *alphaWhole = menu.itemArray[4].view;
+        // Latest first: gamma without, gamma with . matching line breaks, beta OgreKit, beta ICU, alpha without, alpha with whole words
+        NSView *gammaPlain = menu.itemArray[1].view, *gammaDot = menu.itemArray[2].view;
+        NSView *betaOgre = menu.itemArray[3].view, *betaICU = menu.itemArray[4].view, *alphaPlain = menu.itemArray[5].view, *alphaWhole = menu.itemArray[6].view;
+        NSString *dot = L(@"AdvancedFind.DotMatchesLineSeparators", @". matches line breaks");
+        Check(![gammaPlain.toolTip isEqualToString:gammaDot.toolTip] && ![gammaPlain.accessibilityHelp ?: @"" isEqualToString:gammaDot.accessibilityHelp ?: @""]
+              && ![gammaPlain.toolTip containsString:dot]
+              && [gammaDot.toolTip containsString:[NSString stringWithFormat:@"%@: %@", L(@"AdvancedFind.Section.Regex", @"Regular Expression"), dot]],
+              [NSString stringWithFormat:@"a text search names the regular expression options it keeps, under their section (%@)", gammaDot.toolTip]);
         NSString *wholeWord = L(@"AdvancedFind.WholeWord", @"Match whole words only");
-        Check(pair.recentSearches.count == 4 && ![alphaPlain.toolTip isEqualToString:alphaWhole.toolTip] && ![betaOgre.toolTip isEqualToString:betaICU.toolTip]
+        Check(pair.recentSearches.count == 6 && ![alphaPlain.toolTip isEqualToString:alphaWhole.toolTip] && ![betaOgre.toolTip isEqualToString:betaICU.toolTip]
               && ![alphaPlain.accessibilityHelp ?: @"" isEqualToString:alphaWhole.accessibilityHelp ?: @""]
               && ![betaOgre.accessibilityHelp ?: @"" isEqualToString:betaICU.accessibilityHelp ?: @""],
               [NSString stringWithFormat:@"searches that differ only in the values kept for the other kind of search are told apart (%@ | %@)", alphaPlain.toolTip, alphaWhole.toolTip]);
