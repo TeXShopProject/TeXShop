@@ -36,6 +36,7 @@ METHODS = [
     '- (void) finishRestoringSourceSplit: (BOOL)split share: (double)share first: (NSDictionary *)first second: (NSDictionary *)second',
     '- (void) callNotification: (NSNotification *) notification',
     '- (void) setTextView: (id)aView',
+    '\n- (void)textViewDidChangeSelection:(NSNotification *)inNotification',
 ]
 FORWARD = '- (void)invalidateRestorableState'
 MUTATIONS = {
@@ -45,15 +46,14 @@ MUTATIONS = {
     'swapped-parts-not-sized': ('restoreSourceStateWithCoder:', '        [splitView setSubviews: @[scrollView2, scrollView]];\n        [splitView adjustSubviews];\n', '        [splitView setSubviews: @[scrollView2, scrollView]];\n'),
     'divider-lost': ('finishRestoringSourceSplit:', '            TSDocumentWindowSplitInShares(splitView, share, 1 - share);\n', '            ;\n'),
     'band-counted': ('encodeSourceStateWithCoder:', 'NSHeight(parts[0].frame) - TSDocumentWindowHiddenTop(splitView)', 'NSHeight(parts[0].frame)'),
-    'second-place-lost': ('finishRestoringSourceSplit:', '    if (split && windowIsSplit)\n        [self restoreSourcePart: textView2 place: second];\n    if (! self.sourceColorsPutOn)', '    if (! self.sourceColorsPutOn)'),
-    'first-place-lost': ('finishRestoringSourceSplit:', '    [self restoreSourcePart: textView1 place: first];\n    if (split && windowIsSplit)\n        [self restoreSourcePart: textView2 place: second];\n    if (! self.sourceColorsPutOn)', '    if (split && windowIsSplit)\n        [self restoreSourcePart: textView2 place: second];\n    if (! self.sourceColorsPutOn)'),
+    'second-place-lost': ('finishRestoringSourceSplit:', '    if (split && windowIsSplit)\n        [self restoreSourcePart: textView2 place: second];\n    if (window != nil) {', '    if (window != nil) {'),
+    'first-place-lost': ('finishRestoringSourceSplit:', '    [self restoreSourcePart: textView1 place: first];\n    if (split && windowIsSplit)\n        [self restoreSourcePart: textView2 place: second];\n    if (window != nil) {', '    if (split && windowIsSplit)\n        [self restoreSourcePart: textView2 place: second];\n    if (window != nil) {'),
     'top-offset-lost': ('restoreSourcePart:', 'offset: isfinite(offset) ? offset : 0];', 'offset: 0];'),
     'left-lost': ('restoreSourcePart:', '        TSSourcePartScrollToSeenLeft(scroll, MAX(0, left.doubleValue));\n', '        ;\n'),
     'left-end-skipped': ('restoreSourcePart:', 'if (left != nil && isfinite(left.doubleValue))', 'if (left != nil && isfinite(left.doubleValue) && left.doubleValue > 0)'),
     'colors-over-typing': ('finishRestoringSourceSplit:', 'if (document == nil || ! [document->textView1.string isEqualToString: restoredText]', 'if (document == nil'),
     'colors-length-only': ('finishRestoringSourceSplit:', '! [document->textView1.string isEqualToString: restoredText]', 'document->textView1.string.length != restoredText.length'),
-    'colors-over-selection': ('finishRestoringSourceSplit:', '                || ! NSEqualRanges(document->textView1.selectedRange, firstSelection)\n', ''),
-    'colors-over-second-selection': ('finishRestoringSourceSplit:', '\n                || ! NSEqualRanges(document->textView2.selectedRange, secondSelection)', ''),
+    'colors-after-new-selection': ('textViewDidChangeSelection:', '\t\tself.sourcePlacesAfterColors = nil;\n', ''),
     'source-part-under-preview-lost': ('finishRestoringSourceSplit:', '        [self setTextView: secondPart ? textView2 : textView1];\n', '        ;\n'),
     'skip-text-window-restored': ('restoreSourceStateWithCoder:', 'if (skipTextWindow || textView1 == nil', 'if (textView1 == nil'),
     'selection-lost': ('restoreSourcePart:', '        [part setSelectedRange: NSMakeRange(start, end - start)];\n', '        ;\n'),
@@ -101,7 +101,7 @@ for name, signature in [('Swap Views', '- (void) switchSplitViews: (id)sender'),
                         ('the keyboard between the sides of the single window', '- (void) fullSplitKeyboardMovedTo: (NSResponder *)responder')]:
     check('[self invalidateRestorableState];' in production_method(document, signature), name + ' renews the state of the source')
 selection = production_method(document, '\n- (void)textViewDidChangeSelection:(NSNotification *)inNotification')
-check('\tif ([inNotification object] == textView1 || [inNotification object] == textView2)\n\t\t[self invalidateRestorableState];' in selection,
+check('\tif ([inNotification object] == textView1 || [inNotification object] == textView2) {\n\t\t[self invalidateRestorableState];' in selection,
       'a new selection in the source renews its state')
 for observed in ['[scrollView contentView]', '[scrollView2 contentView]']:
     check('selector:@selector(sourceStateChanged:)\n\t\t\t\t\t\t\t\t\t\t\t\t name:NSViewBoundsDidChangeNotification\n\t\t\t\t\t\t\t\t\t\t\t   object:' + observed + ']' in document,
@@ -162,6 +162,8 @@ static void TSSplitToggleItemsFollowSplit(void) { toggles++; }
 - (void)invalidateRestorableState { self.invalidations++; }
 - (NSView *)fullSplitPreviewPart { return self.previewPart; }
 - (void)matchBracesForSelectionInTextView:(NSTextView *)view {}
+- (void)colorAfterMarkedTextEnds {}
+- (NSTextView *)textView { return textView; }
 METHODS
 @end
 
@@ -238,6 +240,8 @@ static TSDocument *Source(BOOL underToolbar, BOOL oneWindow, NSString *text) {
     doc->scrollView = scrolls[0]; doc->scrollView2 = scrolls[1];
     doc->textView1 = texts[0]; doc->textView2 = texts[1]; doc->textView = texts[0];
     doc->splitView = split;
+    // As setupTextView: makes the document the delegate of both parts.
+    texts[0].delegate = (id)doc; texts[1].delegate = (id)doc;
     doc.sourceStatusBar = [FakeStatusBar new];
     [window makeFirstResponder:texts[0]];
     for (int i = 0; i < 2; i++) {
@@ -303,8 +307,11 @@ int main(void) {
             BOOL sideBySide = variant == 1 || variant == 3, underToolbar = variant == 2, swapped = variant == 3, oneWindow = variant == 4;
             NSString *kind = @[@"one above the other", @"side by side", @"one above the other under the toolbar", @"side by side, swapped", @"single window, keyboard in the Preview"][variant];
             TSDocument *before = Source(underToolbar, oneWindow, text);
+            // Counted without the selections, which renew the state too.
+            before->textView1.delegate = nil; before->textView2.delegate = nil;
             int unsplit = before.invalidations;
             [before splitSourceSideBySide:sideBySide];
+            before->textView1.delegate = (id)before; before->textView2.delegate = (id)before;
             Check(before->windowIsSplit && before->splitView.isVertical == sideBySide, [kind stringByAppendingString:@": split"]);
             Check(before.invalidations > unsplit, [kind stringByAppendingString:@": Split Window renews the state"]);
             NSSplitView *split = before->splitView;
@@ -436,10 +443,35 @@ int main(void) {
             Check(again->textView1.string.length == text.length && Same(PlaceOf(again->textView1), edited),
                   [NSString stringWithFormat:@"retyped before the colors: the part stays where it is (%@, was %@)", Describe(PlaceOf(again->textView1)), Describe(edited)]);
 
-            // The text changed after the selection, as by Replace All: the part stays where it is.
+            // A character typed and taken back with Backspace, and a character deleted and typed again:
+            // the text and the insertion point are as they were, and the part stays where the typing put it.
+            for (int undo = 0; undo < 2; undo++) {
+                TSDocument *back = Source(NO, NO, text);
+                Restore(back, atInsertion);
+                [back->textView1 scrollPoint:NSMakePoint(0, 100)];
+                if (undo == 0) {
+                    [back->textView1 insertText:@"x" replacementRange:back->textView1.selectedRange];
+                    [back->textView1 deleteBackward:nil];
+                } else {
+                    NSString *gone = [back->textView1.string substringWithRange:NSMakeRange(8999, 1)];
+                    [back->textView1 deleteBackward:nil];
+                    [back->textView1 insertText:gone replacementRange:back->textView1.selectedRange];
+                }
+                Place typed = PlaceOf(back->textView1);
+                Check([back->textView1.string isEqualToString:text] && NSEqualRanges(back->textView1.selectedRange, NSMakeRange(9000, 0)),
+                      undo == 0 ? @"typed and taken back: the text as it was" : @"deleted and typed again: the text as it was");
+                [back callNotification:nil];
+                Check(Same(PlaceOf(back->textView1), typed), [NSString stringWithFormat:@"%@ before the colors: the part stays where it is (%@, was %@)",
+                      undo == 0 ? @"typed and taken back" : @"deleted and typed again", Describe(PlaceOf(back->textView1)), Describe(typed)]);
+            }
+
+            // The text changed after the selection, as by Replace All, to a text as long: the part stays
+            // where it is.
             TSDocument *replaced = Source(NO, NO, text);
             Restore(replaced, state);
-            [replaced->textView1.textStorage replaceCharactersInRange:NSMakeRange(8000, 0) withString:@"more text\n"];
+            NSRange word = [replaced->textView1.string rangeOfString:@"Line" options:0 range:NSMakeRange(8000, 200)];
+            [replaced->textView1.textStorage replaceCharactersInRange:word withString:@"LINE"];
+            Check(NSEqualRanges(replaced->textView1.selectedRange, NSMakeRange(5000, 20)) && replaced.sourcePlacesAfterColors != nil, @"changed before the colors: no selection changed");
             [replaced->textView1 scrollPoint:NSMakePoint(0, 100)];
             Place moved = PlaceOf(replaced->textView1);
             [replaced callNotification:nil];

@@ -344,6 +344,7 @@ extern NSColor *InvisibleColor;
 @property (getter=textSelectionYellow) BOOL textSelectionYellow;
 @property (strong) TSSyntaxColorScheme *syntaxColorScheme;
 @property (strong) NSTextStorage *textStorage;
+@property (copy) void (^sourcePlacesAfterColors)(void);
 @property (strong) NSTextView *textView;
 @property (strong) NSScrollView *logScrollView;
 @property (strong) NoodleLineNumberView *lineNumberView1, *lineNumberView2, *logLineNumberView;

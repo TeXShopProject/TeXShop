@@ -1185,42 +1185,38 @@ withDarkColors = NO;
     [self restoreSourcePart: textView1 place: first];
     if (split && windowIsSplit)
         [self restoreSourcePart: textView2 place: second];
+    if (window != nil) {
+        NSResponder *responder = window.firstResponder;
+        BOOL inSource = responder == textView1 || responder == textView2;
+        if (keyboardInPreview && useFullSplitWindow && window == fullSplitWindow) {
+            NSView *part = [self fullSplitPreviewPart];
+            if (part != nil)
+                [window makeFirstResponder: part];
+        } else if (inSource || (useFullSplitWindow && window == fullSplitWindow)) {
+            // The part of the source that had the keyboard.
+            [window makeFirstResponder: (secondInUse && windowIsSplit) ? textView2 : textView1];
+        }
+        [self showActivePart];
+    }
     if (! self.sourceColorsPutOn) {
-        // Only the places, and only while the text and the selections are as restored: what is typed
-        // or selected before the colors stays.
+        // Only the places, and only until the selection of a part changes, as it does with every key
+        // typed: what is typed or selected before the colors stays (see textViewDidChangeSelection:).
         NSMutableDictionary *firstPlace = [first mutableCopy];
         [firstPlace removeObjectForKey: @"selection"];
         NSMutableDictionary *secondPlace = [second mutableCopy];
         [secondPlace removeObjectForKey: @"selection"];
-        // A copy of the text as restored: an edit that leaves its length as it was is an edit too.
+        // A copy of the text as restored, for an edit that moves no selection, as Replace All.
         NSString *restoredText = [textView1.string copy];
-        NSRange firstSelection = textView1.selectedRange;
-        NSRange secondSelection = textView2.selectedRange;
         __weak TSDocument *weakSelf = self;
         self.sourcePlacesAfterColors = ^{
             TSDocument *document = weakSelf;
-            if (document == nil || ! [document->textView1.string isEqualToString: restoredText]
-                || ! NSEqualRanges(document->textView1.selectedRange, firstSelection)
-                || ! NSEqualRanges(document->textView2.selectedRange, secondSelection))
+            if (document == nil || ! [document->textView1.string isEqualToString: restoredText])
                 return;
             [document restoreSourcePart: document->textView1 place: firstPlace];
             if (split && document->windowIsSplit)
                 [document restoreSourcePart: document->textView2 place: secondPlace];
         };
     }
-    if (window == nil)
-        return;
-    NSResponder *responder = window.firstResponder;
-    BOOL inSource = responder == textView1 || responder == textView2;
-    if (keyboardInPreview && useFullSplitWindow && window == fullSplitWindow) {
-        NSView *part = [self fullSplitPreviewPart];
-        if (part != nil)
-            [window makeFirstResponder: part];
-    } else if (inSource || (useFullSplitWindow && window == fullSplitWindow)) {
-        // The part of the source that had the keyboard.
-        [window makeFirstResponder: (secondInUse && windowIsSplit) ? textView2 : textView1];
-    }
-    [self showActivePart];
 }
 
 
@@ -1631,12 +1627,12 @@ static void TSAddContextCopyOfSubmenu(NSMenu *contextMenu, SEL action)
 
 - (void) callNotification: (NSNotification *) notification
 {
-    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification object: self userInfo: nil];
     // The colors lay the text out again, and AppKit then scrolls a part to its selection: the places
     // of the parts restored on launch are put back once more (#71).
-    self.sourceColorsPutOn = YES;
     void (^places)(void) = self.sourcePlacesAfterColors;
     self.sourcePlacesAfterColors = nil;
+    self.sourceColorsPutOn = YES;
+    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification object: self userInfo: nil];
     if (places != nil)
         places();
 }
@@ -6480,8 +6476,11 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
 {
 	[self colorAfterMarkedTextEnds];
 	// The selection of each part of the source is kept for the next launch (#71).
-	if ([inNotification object] == textView1 || [inNotification object] == textView2)
+	if ([inNotification object] == textView1 || [inNotification object] == textView2) {
 		[self invalidateRestorableState];
+		// Typed or selected in the source before the colors: its parts stay where they are.
+		self.sourcePlacesAfterColors = nil;
+	}
 	// When the text changes, the other half of a split window reports its selection too.
 	// Braces follow the half being edited; that report would only reset their highlight.
 	if ([inNotification object] != nil && [inNotification object] != [self textView])
