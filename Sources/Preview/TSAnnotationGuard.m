@@ -224,6 +224,7 @@ BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url)
         _shownName = @"";
         _fileName = @"";
         _forbiddenURLs = @[];
+        _cancellable = YES;
     }
     return self;
 }
@@ -253,32 +254,35 @@ TSAnnotationGuardResult TSAnnotationGuardRun(PDFDocument *model, TSAnnotationTok
     TSAnnotationSetBusy(model, YES);
     TSAnnotationGuardResult result = TSAnnotationGuardCancelled;
     @try {
-        TSAnnotationAnswer answer = [ui askToSaveAnnotationsOf:target.shownName];
-        if (answer == TSAnnotationAnswerDontSave) {
-            TSAnnotationApproveDiscard(model, token);
-            result = TSAnnotationGuardDiscardApproved;
-        } else if (answer == TSAnnotationAnswerSave) {
-            NSString *name = target.fileName;
-            NSURL *directory = target.directory;
-            for (;;) {
-                NSURL *url = [ui chooseURLWithName:name inDirectory:directory];
-                if (url == nil)
+        // An action that cannot be cancelled asks again until the annotations are saved or let go.
+        NSString *name = target.fileName;
+        NSURL *directory = target.directory;
+        do {
+            TSAnnotationAnswer answer = [ui askToSaveAnnotationsOf:target.shownName cancellable:target.cancellable];
+            if (answer == TSAnnotationAnswerDontSave) {
+                TSAnnotationApproveDiscard(model, token);
+                result = TSAnnotationGuardDiscardApproved;
+            } else if (answer == TSAnnotationAnswerSave) {
+                for (;;) {
+                    NSURL *url = [ui chooseURLWithName:name inDirectory:directory];
+                    if (url == nil)
+                        break;
+                    name = url.lastPathComponent;
+                    directory = url.URLByDeletingLastPathComponent;
+                    if (TSURLIsForbidden(url, target.forbiddenURLs)) {
+                        [ui reportForbiddenURL:url];
+                        continue;
+                    }
+                    if (TSAnnotationWriteAllPages(model, url)) {
+                        target.savedURL = url;
+                        // Edits made while the panel was up are still unsaved: ask again.
+                        result = TSAnnotationMayDiscard(model, token) ? TSAnnotationGuardContinue : TSAnnotationGuardCancelled;
+                    } else
+                        [ui reportFailureToWriteURL:url];
                     break;
-                name = url.lastPathComponent;
-                directory = url.URLByDeletingLastPathComponent;
-                if (TSURLIsForbidden(url, target.forbiddenURLs)) {
-                    [ui reportForbiddenURL:url];
-                    continue;
                 }
-                if (TSAnnotationWriteAllPages(model, url)) {
-                    target.savedURL = url;
-                    // Edits made while the panel was up are still unsaved: ask again.
-                    result = TSAnnotationMayDiscard(model, token) ? TSAnnotationGuardContinue : TSAnnotationGuardCancelled;
-                } else
-                    [ui reportFailureToWriteURL:url];
-                break;
             }
-        }
+        } while (!target.cancellable && result == TSAnnotationGuardCancelled);
     }
     @finally {
         TSAnnotationSetBusy(model, NO);

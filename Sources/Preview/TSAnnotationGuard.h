@@ -88,7 +88,8 @@ static inline BOOL TSAnnotationGuardGoesOn(TSAnnotationGuardResult result)
 }
 
 @protocol TSAnnotationGuardUI <NSObject>
-- (TSAnnotationAnswer)askToSaveAnnotationsOf:(NSString *)name;
+// Without cancellable, the question offers only Save and Don't Save.
+- (TSAnnotationAnswer)askToSaveAnnotationsOf:(NSString *)name cancellable:(BOOL)cancellable;
 // nil when the user cancels.
 - (nullable NSURL *)chooseURLWithName:(NSString *)name inDirectory:(nullable NSURL *)directory;
 // The chosen file is one the action would replace or remove.
@@ -103,6 +104,7 @@ static inline BOOL TSAnnotationGuardGoesOn(TSAnnotationGuardResult result)
 @property (copy, nullable) NSURL *directory;
 @property (copy) NSArray<NSURL *> *forbiddenURLs;  // files the action would replace
 @property (copy, nullable) NSURL *savedURL;         // set when the save succeeded
+@property BOOL cancellable;                         // NO: the action goes on whatever happens; YES by default
 @end
 
 // Asks if the PDF is unsaved, and saves it when asked to. Synchronous: the question and the

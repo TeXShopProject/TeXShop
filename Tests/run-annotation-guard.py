@@ -11,7 +11,8 @@ alert and the save panel, and real PDFs and files in a private folder. Checks:
   and can be taken back by that action only; nothing is discarded while the question is up;
 - a typeset run's lock: only its owner unlocks it;
 - the question: Save, Don't Save, Cancel; the save panel cancelled; a file typesetting replaces
-  refused and the panel shown again; a write that fails; an edit made while the panel was up; no one
+  refused and the panel shown again; a write that fails; an edit made while the panel was up; an
+  action that cannot be cancelled (no Cancel, asked again until saved or let go); no one
   to ask; a question already up; a saved PDF, which asks nothing;
 - the document: the text being edited goes in first; the PDF beside a source cannot be chosen, a PDF
   opened by itself may be saved over its own file; the names proposed; the pages with annotations
@@ -37,7 +38,8 @@ guard = (root / 'Sources/Preview/TSAnnotationGuard.m').read_text(encoding='utf-8
 category = (root / 'Sources/Document/TSDocument-AnnotationGuard.m').read_text(encoding='utf-8')
 names = ['- (NSArray<NSURL *> *)annotationForbiddenURLs', '- (NSString *)annotationShownName',
          '- (NSURL *)annotationDefaultDirectory', '- (NSString *)annotationDefaultNameWithSuffix:',
-         '- (void)noteAnnotationSaveToURL:', '- (TSAnnotationGuardResult)guardAnnotationsWithToken:',
+         '- (void)noteAnnotationSaveToURL:', '- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive\n{',
+         '- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive cancellable:',
          '- (BOOL)annotationModelMayBeDiscardedWithToken:', '- (void)revokeAnnotationDiscardWithToken:',
          '- (void)saveAnnotationsOfModel:']
 names += ['- (BOOL)keepAnnotatedPDFAfterTypesetAtPath:', '- (void)endTypesetAnnotationLock']
@@ -63,15 +65,16 @@ static int failures;
 @property NSMutableArray *answers, *choices;
 @property NSMutableArray<NSString *> *log;
 @property NSUInteger asked, panels, forbidden, failed;
+@property BOOL lastCancellable;
 @property (copy) NSString *lastName;
 @property (copy) NSURL *lastDirectory;
 @property (copy) void (^duringPanel)(void);
 @end
 @implementation User
 - (instancetype)init { if ((self = [super init])) { _answers = [NSMutableArray array]; _choices = [NSMutableArray array]; _log = [NSMutableArray array]; } return self; }
-- (TSAnnotationAnswer)askToSaveAnnotationsOf:(NSString *)name
+- (TSAnnotationAnswer)askToSaveAnnotationsOf:(NSString *)name cancellable:(BOOL)cancellable
 {
-    self.asked++; [self.log addObject:@"asked"];
+    self.asked++; self.lastCancellable = cancellable; [self.log addObject:@"asked"];
     NSNumber *a = self.answers.firstObject; if (a) [self.answers removeObjectAtIndex:0];
     return a ? (TSAnnotationAnswer)a.integerValue : TSAnnotationAnswerCancel;
 }
@@ -217,6 +220,20 @@ static void TestQuestion(void)
     [user.answers addObject:@(TSAnnotationAnswerCancel)];
     CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenClose, YES, Target(@[]), user) == TSAnnotationGuardCancelled && TSAnnotationIsDirty(m), "Cancel keeps the PDF unsaved");
     CHECK(!TSAnnotationIsBusy(m), "the question is over");
+    CHECK(user.lastCancellable, "the question offers Cancel");
+
+    // An action that cannot be cancelled: no Cancel; the save panel cancelled or a failed write asks again.
+    TSAnnotationSaveTarget *fixed = Target(@[]);
+    fixed.cancellable = NO;
+    NSUInteger askedBefore = user.asked;
+    [user.answers addObjectsFromArray:@[@(TSAnnotationAnswerSave), @(TSAnnotationAnswerSave), @(TSAnnotationAnswerDontSave)]];
+    [user.choices addObjectsFromArray:@[NSNull.null, In(@"missing/folder/x.pdf")]];
+    CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenQuit, YES, fixed, user) == TSAnnotationGuardDiscardApproved
+          && user.asked == askedBefore + 3 && !user.lastCancellable && TSAnnotationMayDiscard(m, TSAnnotationTokenQuit),
+          "cannot be cancelled: asked without Cancel until saved or let go");
+    TSAnnotationRevokeDiscard(m, TSAnnotationTokenQuit);
+    CHECK(user.failed == 1, "the failed write is reported");
+    user.failed = 0;
 
     [user.answers addObject:@(TSAnnotationAnswerDontSave)];
     CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenQuit, YES, Target(@[]), user) == TSAnnotationGuardDiscardApproved, "Don't Save goes on");
@@ -451,6 +468,8 @@ if '--mutations' in sys.argv:
         'any action takes it back': (G, 'if (state != nil && state.discardToken == token && token != TSAnnotationTokenNone)', 'if (state != nil)'),
         'an older save takes back a later one': (G, '    if (generation > state.savedGeneration)\n', ''),
         'any run unlocks': (G, '    if (state != nil && state.lockOwner == owner)\n', '    if (state != nil)\n'),
+        'Cancel offered when it cannot be': (G, 'askToSaveAnnotationsOf:target.shownName cancellable:target.cancellable]', 'askToSaveAnnotationsOf:target.shownName cancellable:YES]'),
+        'asked once when it cannot be cancelled': (G, '        } while (!target.cancellable && result == TSAnnotationGuardCancelled);', '        } while (NO);'),
         'no one to ask discards': (G, '    if (!interactive)\n        return TSAnnotationGuardRefused;\n', '    if (!interactive)\n        return TSAnnotationGuardContinue;\n'),
         'asked while busy': (G, '    if (TSAnnotationIsBusy(model))\n        return TSAnnotationGuardRefused;\n    if (TSAnnotationMayDiscard', '    if (TSAnnotationMayDiscard'),
         'replaced file allowed': (G, '                if (TSURLIsForbidden(url, target.forbiddenURLs)) {', '                if (NO) {'),

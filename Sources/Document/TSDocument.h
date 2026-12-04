@@ -1042,6 +1042,8 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 @property (nonatomic) BOOL annotationPDFUpdatePending;
 // Asks, if the PDF is unsaved, before the action with this token discards it. Modal.
 - (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive;
+// Without cancellable, Cancel is not offered: the annotations are saved or let go.
+- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive cancellable:(BOOL)cancellable;
 // Whether the action with this token may replace or close the PDF now.
 - (BOOL)annotationModelMayBeDiscardedWithToken:(TSAnnotationToken)token;
 // Unsaved annotations, or text being typed for one.

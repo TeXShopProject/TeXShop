@@ -27,7 +27,7 @@
 
 @implementation TSAnnotationGuardPanels
 
-- (TSAnnotationAnswer)askToSaveAnnotationsOf:(NSString *)name
+- (TSAnnotationAnswer)askToSaveAnnotationsOf:(NSString *)name cancellable:(BOOL)cancellable
 {
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"Do you want to save the changes you made to the annotations of “%@”?",
@@ -36,7 +36,7 @@
     alert.informativeText = NSLocalizedString(@"Your changes will be lost if you don’t save them.",
                                               @"Asked before changes made to annotations are lost");
     NSButton *save = [alert addButtonWithTitle:NSLocalizedString(@"Save…", @"Saves the annotations before they are lost")];
-    NSButton *cancel = [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"Cancel")];
+    NSButton *cancel = cancellable ? [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"Cancel")] : nil;
     NSButton *dontSave = [alert addButtonWithTitle:NSLocalizedString(@"Don't Save", @"Don't Save")];
     save.keyEquivalent = @"\r";
     cancel.keyEquivalent = @"\033";
@@ -46,7 +46,7 @@
     NSModalResponse response = [alert runModal];
     if (response == NSAlertFirstButtonReturn)
         return TSAnnotationAnswerSave;
-    if (response == NSAlertThirdButtonReturn)
+    if (response == (cancellable ? NSAlertThirdButtonReturn : NSAlertSecondButtonReturn))
         return TSAnnotationAnswerDontSave;
     // Cancel, and any other way the alert ends.
     return TSAnnotationAnswerCancel;
@@ -215,6 +215,11 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
 
 - (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive
 {
+    return [self guardAnnotationsWithToken:token interactive:interactive cancellable:YES];
+}
+
+- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive cancellable:(BOOL)cancellable
+{
     PDFDocument *model = self.annotationModel;
     if (model == nil)
         return TSAnnotationGuardContinue;
@@ -230,6 +235,7 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
     target.fileName = _annotationSaveURL.lastPathComponent ?: [self annotationDefaultNameWithSuffix:@"-Annotated"];
     target.directory = _annotationSaveURL.URLByDeletingLastPathComponent ?: [self annotationDefaultDirectory];
     target.forbiddenURLs = [self annotationForbiddenURLs];
+    target.cancellable = cancellable;
     TSAnnotationGuardResult result = TSAnnotationGuardRun(model, token, interactive, target, TSAnnotationGuardUI());
     if (target.savedURL)
         [self noteAnnotationSaveToURL:target.savedURL];

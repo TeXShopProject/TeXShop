@@ -297,8 +297,9 @@ static BOOL TSReviewingForQuit;
                         didReviewAllSelector:(SEL)didReviewAllSelector contextInfo:(void *)contextInfo
 {
     BOOL goOn = YES;
+    // Quitting that cannot be cancelled asks without Cancel.
     for (TSDocument *document in [self documentsWithUnsavedAnnotations])
-        if (! TSAnnotationGuardGoesOn([document guardAnnotationsWithToken: TSAnnotationTokenQuit interactive: YES]) && cancellable) {
+        if (! TSAnnotationGuardGoesOn([document guardAnnotationsWithToken: TSAnnotationTokenQuit interactive: YES cancellable: cancellable]) && cancellable) {
             goOn = NO;
             break;
         }
