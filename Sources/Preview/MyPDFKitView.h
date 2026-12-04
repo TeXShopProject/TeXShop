@@ -31,6 +31,7 @@
 #import "HideView.h"
 #import "synctex_parser.h"
 #import "TSPreviewPanePlace.h"
+#import "TSAnnotationBar.h"
 
 @class TSOutlineExpansion;
 @class TSLinkPreviewView;
@@ -432,7 +433,7 @@
 @end
 
 
-@interface MyPDFKitView (Annotations)
+@interface MyPDFKitView (Annotations) <TSAnnotationSelecting>
 - (void)strikeoutAnnotation: (id)sender;
 - (void)highlightAnnotation: (id)sender;
 - (void)underlineAnnotation: (id)sender;

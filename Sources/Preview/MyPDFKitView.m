@@ -75,7 +75,7 @@
 
 
 
-@interface MyPDFKitView () <TSSplitDividerColors>
+@interface MyPDFKitView () <TSSplitDividerColors, PDFDocumentDelegate, TSContentWidthMeasuring>
 @property (atomic, strong, readwrite) NSColor *previewPaperColor;
 @end
 
@@ -1182,7 +1182,7 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
      [scurrentPage display];
      [currentPage1 display];
     
-	[[self document] setDelegate: (id<PDFDocumentDelegate>)self];
+	[[self document] setDelegate: self];
     
     // either set page 
     
@@ -1902,7 +1902,7 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
         [self setDocument:pdfDoc];
         if (oldDoc != pdfDoc) oldDoc.delegate = nil;
         // As for any PDF shown: the part hears when the PDF is unlocked with its password (#55).
-        [[self document] setDelegate: (id<PDFDocumentDelegate>)self];
+        [[self document] setDelegate: self];
         [self shareDocumentWithSecondView];
 
         totalPages = [[self document] pageCount];
@@ -2035,7 +2035,7 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
     
   
 
-    [[self document] setDelegate: (id<PDFDocumentDelegate>)self];
+    [[self document] setDelegate: self];
     totalPages = [[self document] pageCount];
     [totalPage setIntegerValue:totalPages];
     [stotalPage setIntegerValue:totalPages];
@@ -4038,7 +4038,8 @@ TeXShop supports search through the drawer in the Preview Window using sample co
     id responder = field.window.firstResponder;
     if ([responder isKindOfClass:[NSTextView class]]) {
         NSTextView *editor = responder;
-        if (editor.isFieldEditor && editor.delegate == (id)field)
+        id<NSObject> delegate = editor.delegate;
+        if (editor.isFieldEditor && delegate == field)
             return editor.string.length ? editor.string : nil;
     }
     if (field.stringValue.length)

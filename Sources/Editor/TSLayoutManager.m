@@ -93,7 +93,8 @@
         ?: [NSFont userFixedPitchFontOfSize:12];
     NSParagraphStyle *style = [self.textStorage attribute:NSParagraphStyleAttributeName atIndex:charIndex effectiveRange:NULL]
         ?: NSParagraphStyle.defaultParagraphStyle;
-    NSArray *key = @[NSNull.null, font, style];
+    // The keys of the markers (below) start with the marker, which is never empty.
+    NSArray *key = @[@"", font, style];
     NSNumber *depth = cache[key];
     if (depth == nil) {
         // A space is in every font, so the line keeps the height of an empty line in this font. It is measured from
@@ -133,7 +134,8 @@
                       cache:(NSMutableDictionary *)cache
 {
     if (marker.length == 0) return;
-    NSArray *key = @[marker, attributes[NSFontAttributeName], attributes[NSForegroundColorAttributeName] ?: NSNull.null];
+    NSColor *color = attributes[NSForegroundColorAttributeName];
+    NSArray *key = color ? @[marker, attributes[NSFontAttributeName], color] : @[marker, attributes[NSFontAttributeName]];
     NSTextStorage *markerStorage = cache[key];
     if (markerStorage == nil) {
         markerStorage = [[NSTextStorage alloc] initWithString:marker attributes:attributes];

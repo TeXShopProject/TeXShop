@@ -75,8 +75,11 @@ static void TSChangedRange(NSString *old, NSString *new, NSRange *oldRange, NSRa
     [textView.textStorage replaceCharactersInRange:oldRange withString:replacement];
     [textView didChangeText];
     [textView.undoManager setActionName:TSLocalized(@"MultipleReplace.Action", @"Multiple Replace")];
-    if (result.selectedRanges.count > 0)
-        textView.selectedRanges = (NSArray<NSValue *> *_Nonnull)result.selectedRanges;
+    NSArray<NSValue *> *_Nullable carets = result.selectedRanges;
+    if (carets != nil && carets.count > 0) {
+        NSArray<NSValue *> *ranges = carets;
+        textView.selectedRanges = ranges;
+    }
 }
 
 - (NSUInteger)highlightMultipleReplace:(TSRegexMultipleReplace *)set inTextView:(NSTextView *)textView inSelection:(BOOL)inSelection

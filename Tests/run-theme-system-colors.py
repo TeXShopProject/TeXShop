@@ -370,7 +370,7 @@ if '--mutations' in sys.argv:
         'switches counted as entries': ('store', '            if ([key isEqual:@"Title"] || TSThemeIsSystemColorSwitch(key)) continue;', '            if ([key isEqual:@"Title"]) continue;'),
         'no system selection': ('readers', '        return NSColor.selectedTextBackgroundColor;\n', ''),
         'the part in use given back its color': ('end', 'self.reverseSyncTextView ?: [self textView]', '[self textView]'),
-        'the marked part recolored by a theme': ('loop', ' && !([self textSelectionYellow] && view == self.reverseSyncTextView)', ''),
+        'the marked part recolored by a theme': ('loop', 'if (!([self textSelectionYellow] && view == self.reverseSyncTextView))', 'if (YES)'),
         'the marked part not kept': ('yellow', '_reverseSyncTextView = value ? textView : nil;', '(void)value;'),
         'an earlier mark left': ('yellow', '\t\tTSThemeSetSelectionColor(marked, self.sourceSelectionColor);\n', '\t\t;\n'),
         'the system text color under a theme selection': ('header', '        [attributes removeObjectForKey:NSForegroundColorAttributeName];', '        ;'),

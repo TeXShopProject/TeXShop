@@ -61,7 +61,7 @@ static const NSInteger TSExperimentToolModes[] = {
     NEW_MOUSE_MODE_SCROLL, NEW_MOUSE_MODE_SELECT_TEXT, NEW_MOUSE_MODE_MAG_GLASS, NEW_MOUSE_MODE_SELECT_PDF };
 static const NSInteger TSExperimentToolCount = 4;
 
-@interface ScrapPDFKitView ()
+@interface ScrapPDFKitView () <PDFDocumentDelegate>
 @property (nonatomic) BOOL experimentViewReady;
 @property (nonatomic) BOOL updatingExperimentAppearance;
 @property (nonatomic, strong) NSToolbar *experimentToolbar;
@@ -384,7 +384,7 @@ static const NSInteger TSExperimentToolCount = 4;
     }
     
     
-	[[self document] setDelegate: (id<PDFDocumentDelegate>)self];
+	[[self document] setDelegate: self];
      NSEnableScreenUpdates();
 	[self display]; //this is needed outside disableFlushWindow when the user does not bring the window forward
     

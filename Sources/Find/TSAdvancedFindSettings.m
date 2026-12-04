@@ -106,9 +106,15 @@ static BOOL TSIsLaterRecord(id item)
     if (![object isKindOfClass:[TSAdvancedFindRecentSearch class]])
         return NO;
     TSAdvancedFindRecentSearch *other = object;
+    // Optional strings compare as in Swift: equal when both are absent, or both present and equal.
+    NSString *_Nullable replace = self.replaceString, *_Nullable otherReplace = other.replaceString;
+    BOOL sameReplacement = replace == nil && otherReplace == nil;
+    if (replace != nil && otherReplace != nil) {
+        NSString *mine = replace, *theirs = otherReplace;
+        sameReplacement = [mine isEqualToString:theirs];
+    }
     return [self.findString isEqualToString:other.findString] && self.options == other.options
-        && self.replacementSyntax == other.replacementSyntax
-        && (self.replaceString ? (other.replaceString && [self.replaceString isEqualToString:other.replaceString]) : !other.replaceString);
+        && self.replacementSyntax == other.replacementSyntax && sameReplacement;
 }
 
 - (NSUInteger)hash { return self.findString.hash ^ self.replaceString.hash ^ self.options; }

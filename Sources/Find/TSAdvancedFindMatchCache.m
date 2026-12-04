@@ -64,7 +64,11 @@ static const NSUInteger TSMatchCacheSize = 4;
     [self.keys addObject:key];
     self.entries[key] = [matches copy];
     while (self.keys.count > TSMatchCacheSize) {
-        [self.entries removeObjectForKey:(NSString *_Nonnull)self.keys.firstObject];
+        NSString *_Nullable oldest = self.keys.firstObject;
+        if (oldest != nil) {
+            NSString *key = oldest;
+            [self.entries removeObjectForKey:key];
+        }
         [self.keys removeObjectAtIndex:0];
     }
 }

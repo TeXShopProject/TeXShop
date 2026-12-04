@@ -53,8 +53,13 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     [[NSNotificationCenter defaultCenter] removeObserver: self name: NSApplicationDidBecomeActiveNotification object: nil];
     [[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(themesMayHaveChangedOutside:) name: NSApplicationDidBecomeActiveNotification object: nil];
     // The theme of the window's appearance is edited first.
-    NSString *editing = [self settingsWindowIsDark] ? self.darkThemeTitle : self.lightThemeTitle;
-    self.editingThemeTitle = (editing != nil ? [store existingTitleForTitle:(NSString *_Nonnull)editing] : nil) ?: [store titles].firstObject;
+    NSString *_Nullable editing = [self settingsWindowIsDark] ? self.darkThemeTitle : self.lightThemeTitle;
+    NSString *_Nullable existingEditing = nil;
+    if (editing != nil) {
+        NSString *chosen = editing;
+        existingEditing = [store existingTitleForTitle:chosen];
+    }
+    self.editingThemeTitle = existingEditing ?: [store titles].firstObject;
     [self loadEditingTheme];
     [self.themeList reload];
 }
@@ -68,15 +73,26 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
         if (!(self->_prefsWindow.visible || self->_prefsWindow.miniaturized)) return;
         [self fillThemeMenus];
         TSThemeFileStore *store = [self themeStore];
-        NSString *editing = self.editingThemeTitle;
+        NSString *_Nullable editingOrNil = self.editingThemeTitle;
         // The theme being edited is gone (another is edited), or its file is not what was last saved here (it was
         // put back or changed outside): the wells show the file, and none of them stays active for the color panel.
-        if (editing == nil || [store existingTitleForTitle:(NSString *_Nonnull)editing] == nil) {
-            NSString *mode = [self settingsWindowIsDark] ? self.darkThemeTitle : self.lightThemeTitle;
-            self.editingThemeTitle = (mode != nil ? [store existingTitleForTitle:(NSString *_Nonnull)mode] : nil) ?: [store titles].firstObject;
+        BOOL gone = YES, changedOutside = NO;
+        if (editingOrNil != nil) {
+            NSString *editing = editingOrNil;
+            gone = [store existingTitleForTitle:editing] == nil;
+            changedOutside = !gone && ![[store readTitle:editing] isEqual:self.lastSavedEditingColors];
+        }
+        if (gone) {
+            NSString *_Nullable mode = [self settingsWindowIsDark] ? self.darkThemeTitle : self.lightThemeTitle;
+            NSString *_Nullable existingMode = nil;
+            if (mode != nil) {
+                NSString *chosen = mode;
+                existingMode = [store existingTitleForTitle:chosen];
+            }
+            self.editingThemeTitle = existingMode ?: [store titles].firstObject;
             [self deactivatePreferenceColorWells];
             [self loadEditingTheme];
-        } else if (![[store readTitle:(NSString *_Nonnull)editing] isEqual:self.lastSavedEditingColors]) {
+        } else if (changedOutside) {
             [self deactivatePreferenceColorWells];
             [self loadEditingTheme];
         }
@@ -104,17 +120,21 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
 // The wells show the colors of the theme chosen in the list.
 - (void)loadEditingTheme
 {
-    NSString *title = self.editingThemeTitle;
-    // A theme chosen in a list read before it was renamed or deleted elsewhere: the list says so and edits another.
-    if (title != nil && [[self themeStore] existingTitleForTitle:(NSString *_Nonnull)title] == nil && self.themeList != nil) {
-        [self.themeList themeWentMissing:(NSString *_Nonnull)title];
-        return;
-    }
-    NSDictionary<NSString *, id> *saved = title == nil ? nil : [[self themeStore] readTitle:(NSString *_Nonnull)title];
-    // A theme that cannot be read as one is not edited: the list says so and edits another.
-    if (title != nil && saved == nil && self.themeList != nil) {
-        [self.themeList themeCannotBeRead:(NSString *_Nonnull)title];
-        return;
+    NSString *_Nullable titleOrNil = self.editingThemeTitle;
+    NSDictionary<NSString *, id> *_Nullable saved = nil;
+    if (titleOrNil != nil) {
+        NSString *title = titleOrNil;
+        // A theme chosen in a list read before it was renamed or deleted elsewhere: the list says so and edits another.
+        if ([[self themeStore] existingTitleForTitle:title] == nil && self.themeList != nil) {
+            [self.themeList themeWentMissing:title];
+            return;
+        }
+        saved = [[self themeStore] readTitle:title];
+        // A theme that cannot be read as one is not edited: the list says so and edits another.
+        if (saved == nil && self.themeList != nil) {
+            [self.themeList themeCannotBeRead:title];
+            return;
+        }
     }
     EditingColors = [saved mutableCopy];
     self.lastSavedEditingColors = saved;
@@ -341,10 +361,13 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     self.lastSavedEditingColors = written;
     // Renamed elsewhere in case only: the theme is edited under the name it now has.
     NSString *current = [written[@"Title"] isKindOfClass:NSString.class] ? written[@"Title"] : nil;
-    if (current != nil && ![current isEqualToString:title] && [[[self themeStore] existingTitleForTitle:title] isEqualToString:(NSString *_Nonnull)current]) {
-        [self themeListDidChangeTitle:title to:current];
-        title = (NSString *_Nonnull)current;
-        [self.themeList reload];
+    if (current != nil) {
+        NSString *renamed = current;
+        if (![renamed isEqualToString:title] && [[[self themeStore] existingTitleForTitle:title] isEqualToString:renamed]) {
+            [self themeListDidChangeTitle:title to:renamed];
+            title = renamed;
+            [self.themeList reload];
+        }
     }
     // A bundled theme changed here is marked at once.
     [self.themeList refreshTitle:title];
@@ -431,9 +454,16 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     EditingColors[switchKey] = @(on);
     TSColorSupport *colorSupport = [TSColorSupport sharedInstance];
     if (!on && [colorKey isEqualToString: TSThemeSelectionKey] && [colorSupport colorFromDictionary: EditingColors andKey: colorKey] == nil) {
-        NSString *title = self.editingThemeTitle;
-        NSString *bundledPath = title.length ? TSBundledThemePath((NSString *_Nonnull)title) : nil;
-        NSDictionary *bundled = bundledPath ? [NSDictionary dictionaryWithContentsOfFile: (NSString *_Nonnull)bundledPath] : nil;
+        NSString *_Nullable title = self.editingThemeTitle;
+        NSDictionary *_Nullable bundled = nil;
+        if (title.length) {
+            NSString *themeTitle = title;
+            NSString *_Nullable bundledPath = TSBundledThemePath(themeTitle);
+            if (bundledPath) {
+                NSString *path = bundledPath;
+                bundled = [NSDictionary dictionaryWithContentsOfFile: path];
+            }
+        }
         if ([colorSupport colorFromDictionary: bundled andKey: colorKey] != nil) {
             NSArray *color = bundled[colorKey];
             EditingColors[colorKey] = @[color[0], color[1], color[2], @1];
@@ -1134,8 +1164,16 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     // the cursor and the selection, which a theme of a title only has once one of them is changed here). A file of other
     // settings put in a theme's place, or a theme with a color TeXShop cannot read, is not edited or written into.
     NSString *lite = TSLibraryBundledPath(@"Themes/LiteTheme.plist") ?: [store.directory URLByAppendingPathComponent:@"LiteTheme.plist"].path;
-    NSData *referenceData = lite != nil ? [NSData dataWithContentsOfFile:(NSString *_Nonnull)lite] : nil;
-    NSDictionary *reference = referenceData != nil ? [NSPropertyListSerialization propertyListWithData:(NSData *_Nonnull)referenceData options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+    NSData *_Nullable referenceData = nil;
+    if (lite != nil) {
+        NSString *litePath = lite;
+        referenceData = [NSData dataWithContentsOfFile:litePath];
+    }
+    NSDictionary *_Nullable reference = nil;
+    if (referenceData != nil) {
+        NSData *data = referenceData;
+        reference = [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL];
+    }
     if (![reference isKindOfClass:NSDictionary.class]) reference = nil;
     store.acceptsColors = ^BOOL(NSDictionary<NSString *, id> *colors) {
         NSData *data = [NSPropertyListSerialization dataWithPropertyList:colors format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL];

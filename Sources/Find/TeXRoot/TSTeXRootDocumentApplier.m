@@ -39,8 +39,12 @@ static NSArray<TSRegexFindReplacement *> *TSTakingBack(NSArray<TSRegexFindReplac
 static void TSRegisterChanges(NSUndoManager *undo, NSTextView *view, NSArray<TSRegexFindReplacement *> *changes,
                               NSArray<TSRegexFindReplacement *> *inverse, NSString *name)
 {
+    NSTextStorage *_Nullable target = view.textStorage;
+    if (target == nil)
+        return;
+    NSTextStorage *targetStorage = target;
     __weak NSTextView *weakView = view;
-    [undo registerUndoWithTarget:(NSTextStorage *_Nonnull)view.textStorage handler:^(NSTextStorage *storage) {
+    [undo registerUndoWithTarget:targetStorage handler:^(NSTextStorage *storage) {
         NSTextView *textView = weakView;
         NSUndoManager *manager = textView.undoManager;
         if (!textView || textView.textStorage != storage || !manager)
@@ -299,7 +303,7 @@ static void TSRegisterChanges(NSUndoManager *undo, NSTextView *view, NSArray<TSR
     NSTextView *view = self.textView;
     NSTextStorage *storage = view.textStorage;
     if (self.takingBack && storage) {
-        [self text:(NSTextStorage *_Nonnull)storage isOriginal:^(BOOL same) {
+        [self text:storage isOriginal:^(BOOL same) {
             if (!same || self.changedUnexpectedly) {
                 [self.textView.undoManager removeAllActions];
                 [self endWithOutcome:TSTeXRootApplyOutcomePartial reason:self.changedUnexpectedly ? TSTeXRootApplyReasonUnexpectedChange : self.takingBackReason];
@@ -394,7 +398,7 @@ static void TSRegisterChanges(NSUndoManager *undo, NSTextView *view, NSArray<TSR
     for (NSURL *url in files) {
         NSString *path = url.URLByResolvingSymlinksInPath.path.stringByStandardizingPath;
         if (path)
-            [paths addObject:(NSString *_Nonnull)path];
+            [paths addObject:path];
     }
     TSProjectPaths = files ? paths : nil;
 }
@@ -404,7 +408,7 @@ static void TSRegisterChanges(NSUndoManager *undo, NSTextView *view, NSArray<TSR
     NSString *path = url.URLByResolvingSymlinksInPath.path.stringByStandardizingPath;
     if (!path || !TSAppliers.count || !TSProjectPaths)
         return NO;
-    return [TSProjectPaths containsObject:(NSString *_Nonnull)path];
+    return [TSProjectPaths containsObject:path];
 }
 
 + (BOOL)locksTextStorage:(nullable NSTextStorage *)storage

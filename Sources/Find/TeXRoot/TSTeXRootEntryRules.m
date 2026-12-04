@@ -68,7 +68,7 @@ static BOOL TSIsTeXFile(NSURL *url)
     dispatch_async(self.queue, ^{
         NSURL *root = nil;
         TSTeXRootEntryState state = [self stateForDocumentURL:copied text:loader() allowingSourceDoc:allowsSourceDoc jobNameToken:token rootURL:&root];
-        TSTeXRootProblem problem = root ? [TSTeXRootProjectCollector problemWithRootURL:(NSURL *_Nonnull)root] : TSTeXRootProblemNone;
+        TSTeXRootProblem problem = root ? [TSTeXRootProjectCollector problemWithRootURL:root] : TSTeXRootProblemNone;
         dispatch_async(dispatch_get_main_queue(), ^{ completion(state, root, problem); });
     });
 }

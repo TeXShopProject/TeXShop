@@ -161,7 +161,7 @@ static NSStringEncoding TSLatin9Encoding(void)
 
 #pragma mark - Collector
 
-static id _Nullable TSTeXRootIdentifier(NSURL *url)
+static id<NSObject, NSCopying> _Nullable TSTeXRootIdentifier(NSURL *url)
 {
     id identifier = nil;
     if (![url getResourceValue:&identifier forKey:NSURLFileResourceIdentifierKey error:NULL])
@@ -379,7 +379,7 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
 /// piece at a time). Every line break the editor would see in ASCII text is CR or LF, so the first 20 lines lie
 /// within the first 20 CR/LF line breaks. When the bytes read are not plain ASCII, the decision is left to a full,
 /// proper reading (TSTeXRootJudgementReadFully).
-- (TSTeXRootJudgement)judgeHandle:(NSFileHandle *)handle url:(NSURL *)url rootIdentifier:(id)rootIdentifier
+- (TSTeXRootJudgement)judgeHandle:(NSFileHandle *)handle url:(NSURL *)url rootIdentifier:(id<NSObject, NSCopying>)rootIdentifier
                             error:(NSError **)outError
 {
     NSMutableData *head = [NSMutableData data];
@@ -417,7 +417,7 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
 /// The file is streamed from where the head ended. Before that occurrence, a NUL or ESC (where ASCII bytes may not
 /// mean ASCII letters) or a byte from 0x80 just before it or on its line leaves the decision to a full reading.
 - (TSTeXRootJudgement)judgeSourceDocInHandle:(NSFileHandle *)handle head:(NSData *)head atEnd:(BOOL)atEnd url:(NSURL *)url
-                              rootIdentifier:(id)rootIdentifier error:(NSError **)outError
+                              rootIdentifier:(id<NSObject, NSCopying>)rootIdentifier error:(NSError **)outError
 {
     static const char marker[] = "%SourceDoc ";
     const NSUInteger markerLength = sizeof marker - 1;
@@ -501,7 +501,7 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
 }
 
 /// The file of an open document, or of a file read from the disk with the round-trip check, its hash and attributes.
-- (TSTeXRootProjectFile *)fileAtURL:(NSURL *)url identifier:(nullable id)identifier openText:(nullable NSString *)openText
+- (TSTeXRootProjectFile *)fileAtURL:(NSURL *)url identifier:(nullable id<NSObject, NSCopying>)identifier openText:(nullable NSString *)openText
                                data:(nullable NSData *)data
 {
     TSTeXRootProjectFile *file = [[TSTeXRootProjectFile alloc] initPrivate];
@@ -534,31 +534,35 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
 }
 
 /// Whether `text`, the text of `url`, names the root.
-- (BOOL)text:(NSString *)text ofURL:(NSURL *)url namesRoot:(id)rootIdentifier
+- (BOOL)text:(NSString *)text ofURL:(NSURL *)url namesRoot:(id<NSObject, NSCopying>)rootIdentifier
 {
     TSRootFileSpecifier *specifier = [TSRootFileResolver specifierInSource:text allowingSourceDoc:_allowsSourceDoc];
     return specifier != nil && [self specifier:specifier ofURL:url namesRoot:rootIdentifier];
 }
 
 /// Whether the root named by `specifier` in `url` is the root, compared by identity.
-- (BOOL)specifier:(TSRootFileSpecifier *)specifier ofURL:(NSURL *)url namesRoot:(id)rootIdentifier
+- (BOOL)specifier:(TSRootFileSpecifier *)specifier ofURL:(NSURL *)url namesRoot:(id<NSObject, NSCopying>)rootIdentifier
 {
     NSString *path = url.path;
     NSString *rootPath = [TSRootFileResolver pathForName:specifier.value homePath:path.stringByDeletingLastPathComponent
                                                  jobName:path.lastPathComponent.stringByDeletingPathExtension
                                             jobNameToken:_jobNameToken];
-    id namedRoot = TSTeXRootIdentifier([NSURL fileURLWithPath:rootPath]);
+    id<NSObject, NSCopying> namedRoot = TSTeXRootIdentifier([NSURL fileURLWithPath:rootPath]);
     return namedRoot != nil && [namedRoot isEqual:rootIdentifier];
 }
 
 /// The file at `url` when it belongs to the project; nil otherwise or when it could not be read (then recorded).
 /// A file on the disk that does not belong is decoded only for this decision and dropped at once; its full text,
 /// its round trip and its hash are made only for files that belong.
-- (nullable TSTeXRootProjectFile *)projectFileAtURL:(NSURL *)url identifier:(nullable id)identifier
-                                       rootIdentifier:(id)rootIdentifier
+- (nullable TSTeXRootProjectFile *)projectFileAtURL:(NSURL *)url identifier:(nullable id<NSObject, NSCopying>)identifier
+                                       rootIdentifier:(id<NSObject, NSCopying>)rootIdentifier
                                            unreadable:(NSMutableArray<TSTeXRootUnreadableItem *> *)unreadable
 {
-    NSString *openText = identifier ? self.openDocumentTexts[(id<NSCopying>)identifier] : nil;
+    NSString *openText = nil;
+    if (identifier != nil) {
+        id<NSObject, NSCopying> key = identifier;
+        openText = self.openDocumentTexts[key];
+    }
     if (openText)
         return [self text:openText ofURL:url namesRoot:rootIdentifier]
             ? [self fileAtURL:url identifier:identifier openText:openText data:nil] : nil;
@@ -611,7 +615,7 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
         self.failure = TSTeXRootCollectionFailureRootProblem;
         return nil;
     }
-    id rootIdentifier = TSTeXRootIdentifier(_rootURL);
+    id<NSObject, NSCopying> rootIdentifier = TSTeXRootIdentifier(_rootURL);
     if (rootIdentifier == nil) {
         self.failure = TSTeXRootCollectionFailureRootIdentity;
         return nil;
@@ -640,7 +644,7 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
 
     NSMutableArray<TSTeXRootProjectFile *> *others = [NSMutableArray array];
     // A file with several names (a hard link) is listed once, under the name that sorts first.
-    NSMutableDictionary<id, TSTeXRootProjectFile *> *byIdentifier = [NSMutableDictionary dictionary];
+    NSMutableDictionary<id<NSObject, NSCopying>, TSTeXRootProjectFile *> *byIdentifier = [NSMutableDictionary dictionary];
     NSArray<NSURLResourceKey> *keys = @[NSURLIsDirectoryKey, NSURLIsSymbolicLinkKey, NSURLIsRegularFileKey];
     NSDirectoryEnumerator<NSURL *> *enumerator =
         [NSFileManager.defaultManager enumeratorAtURL:_folderURL includingPropertiesForKeys:keys options:0
@@ -676,7 +680,7 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
         if (self.progressHandler && files % 50 == 0)
             self.progressHandler(folders, files, currentFolder);
 
-        id identifier = TSTeXRootIdentifier(url);
+        id<NSObject, NSCopying> identifier = TSTeXRootIdentifier(url);
         if (identifier != nil && [identifier isEqual:rootIdentifier])
             continue;   // The root itself (or another name of it) is already listed.
         TSTeXRootProjectFile *file = [self projectFileAtURL:url identifier:identifier rootIdentifier:rootIdentifier

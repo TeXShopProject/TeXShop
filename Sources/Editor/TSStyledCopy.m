@@ -82,10 +82,12 @@ NSAttributedString *TSStyledCopyString(NSAttributedString *text, NSArray<NSValue
             NSDictionary<NSAttributedStringKey, id> *shown = roles[@(role)];
             if (!shown) {
                 NSMutableDictionary<NSAttributedStringKey, id> *attributes = [NSMutableDictionary dictionary];
-                [[[scheme attributesForRole:role] dictionaryWithValuesForKeys:keys] enumerateKeysAndObjectsUsingBlock:^(NSAttributedStringKey key, id value, BOOL *stop) {
-                    if (value != NSNull.null)
+                NSDictionary<NSAttributedStringKey, id> *all = [scheme attributesForRole:role];
+                for (NSAttributedStringKey key in keys) {
+                    id value = all[key];
+                    if (value)
                         attributes[key] = value;
-                }];
+                }
                 shown = roles[@(role)] = [attributes copy];
             }
             if (shown.count == 0)

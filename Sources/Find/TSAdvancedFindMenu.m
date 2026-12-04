@@ -67,7 +67,12 @@ static NSMenu *_Nullable TSAppKitFindSubmenu(NSMenu *menu)
     for (NSMenuItem *item in menu.itemArray) {
         if (item.action == @selector(performFindPanelAction:) && item.tag == NSFindPanelActionShowFindPanel)
             return menu;
-        NSMenu *found = item.submenu ? TSAppKitFindSubmenu((NSMenu *_Nonnull)item.submenu) : nil;
+        NSMenu *_Nullable submenu = item.submenu;
+        NSMenu *_Nullable found = nil;
+        if (submenu != nil) {
+            NSMenu *inner = submenu;
+            found = TSAppKitFindSubmenu(inner);
+        }
         if (found)
             return found;
     }
@@ -173,10 +178,12 @@ static NSInteger TSIndexAfterFindPanelAction(NSMenu *menu, NSInteger tag)
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         void (^update)(NSNotification *_Nullable) = ^(NSNotification *_Nullable notification) {
-            NSMenu *mainMenu = NSApp.mainMenu;
-            if (mainMenu)
-                [TSAdvancedFindMenu updateMainMenu:(NSMenu *_Nonnull)mainMenu
+            NSMenu *_Nullable mainMenu = NSApp.mainMenu;
+            if (mainMenu != nil) {
+                NSMenu *menu = mainMenu;
+                [TSAdvancedFindMenu updateMainMenu:menu
                                         findMethod:[NSUserDefaults.standardUserDefaults integerForKey:TSFindMethodKey]];
+            }
         };
         [NSNotificationCenter.defaultCenter addObserverForName:TSFindMethodChangedNotification object:nil queue:nil usingBlock:update];
         update(nil);

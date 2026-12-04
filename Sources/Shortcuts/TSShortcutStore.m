@@ -7,6 +7,19 @@ static NSString * const TSFullScreenCommandID = @"TSShortcut.toggleFullScreen:.0
 @property (nonatomic, readwrite, copy) NSString *path;
 @property (nonatomic, readwrite) BOOL managedBySystem;
 @end
+// An item whose key a shortcut of macOS takes first: the key the item would show, and that shortcut (nil for an
+// Option alternate of such an item, or the item such an alternate belongs to).
+@interface TSSystemTakenKey : NSObject
+@property (readonly) TSShortcutBinding *binding;
+@property (readonly, nullable) TSSystemShortcut *shortcut;
+- (instancetype)initWithBinding:(TSShortcutBinding *)binding shortcut:(nullable TSSystemShortcut *)shortcut;
+@end
+@implementation TSSystemTakenKey
+- (instancetype)initWithBinding:(TSShortcutBinding *)binding shortcut:(nullable TSSystemShortcut *)shortcut {
+    if ((self = [super init])) { _binding = binding; _shortcut = shortcut; }
+    return self;
+}
+@end
 @interface TSShortcutStore ()
 @property NSMenu *menu;
 @property NSUserDefaults *defaults;
@@ -33,9 +46,9 @@ static NSString * const TSFullScreenCommandID = @"TSShortcut.toggleFullScreen:.0
 @property (nullable, copy) NSString *learningLayout;
 @property NSMutableArray<void (^)(BOOL)> *learningCompletions;
 // Items whose key a shortcut of macOS takes first: the key the item would show and that shortcut. An Option
-// alternate of such an item, or the item such an alternate belongs to, is here too with NSNull for the shortcut:
+// alternate of such an item, or the item such an alternate belongs to, is here too with no shortcut:
 // its key still works (TSKeyboardShortcuts), but the menu does not show it, or the two would not be one line.
-@property NSMapTable<NSMenuItem *, NSArray *> *systemTaken;
+@property NSMapTable<NSMenuItem *, TSSystemTakenKey *> *systemTaken;
 @end
 // Commands whose default key is only a proposal: they take it only when no other menu
 // command (with its key as resolved) and no macro (as its file names it) has it, and
@@ -225,8 +238,8 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
 }
 - (TSShortcutBinding *)shownBindingForCommand:(TSShortcutCommand *)command {
     // A key macOS takes first is still the command's key, which the menu does not show.
-    NSArray *taken = command.item.keyEquivalent.length ? nil : [self.systemTaken objectForKey:command.item];
-    TSShortcutBinding *held = taken.firstObject;
+    TSSystemTakenKey *taken = command.item.keyEquivalent.length ? nil : [self.systemTaken objectForKey:command.item];
+    TSShortcutBinding *held = taken.binding;
     if (held != nil) return held;
     if (!command.item.keyEquivalent.length || ![self commandHoldsDefault:command]) return TSShownBinding(command.item);
     return [self shownDefaultForCommand:command];
@@ -557,7 +570,7 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
     self.unavailableCommands = unavailable.array;
     // A key that a turned-on shortcut of macOS has never reaches TeXShop: the menu does not show it, while
     // Settings › Keyboard keeps it as the command's key and says which shortcut of macOS has it.
-    NSMapTable<NSMenuItem *, NSArray *> *taken = [NSMapTable strongToStrongObjectsMapTable];
+    NSMapTable<NSMenuItem *, TSSystemTakenKey *> *taken = [NSMapTable strongToStrongObjectsMapTable];
     NSMapTable<NSMenuItem *, NSString *> *takenKeys = [NSMapTable strongToStrongObjectsMapTable];
     TSSystemShortcuts *system = TSSystemShortcuts.current;
     for (TSShortcutCommand *command in self.commands) {
@@ -565,13 +578,15 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
         TSShortcutBinding *shown = [self shownBindingForCommand:command];
         TSSystemShortcut *shortcut = [system shortcutForKey:shown.key modifiers:shown.modifiers];
         if (!shortcut) continue;
-        [taken setObject:@[shown, shortcut] forKey:command.item];
+        [taken setObject:[[TSSystemTakenKey alloc] initWithBinding:shown shortcut:shortcut] forKey:command.item];
         [takenKeys setObject:command.item.keyEquivalent forKey:command.item];
         command.item.keyEquivalent = @"";
     }
     // AppKit makes an item and its Option alternate one line only while both have the same key: with no key on
     // one of them, both show at all times. The other items of that line give up showing their key too.
     for (NSMenuItem *item in takenKeys) {
+        NSString *takenKey = [takenKeys objectForKey:item];
+        if (takenKey == nil) continue;
         NSMenu *menu = item.menu;
         NSInteger first = [menu indexOfItem:item];
         if (first < 0) continue;
@@ -581,12 +596,12 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
         for (NSInteger index = first; index <= last; index++) {
             NSMenuItem *partner = [menu itemAtIndex:index];
             if (partner == item || [taken objectForKey:partner] || !partner.keyEquivalent.length ||
-                [partner.keyEquivalent caseInsensitiveCompare:[takenKeys objectForKey:item]] != NSOrderedSame) continue;
+                [partner.keyEquivalent caseInsensitiveCompare:takenKey] != NSOrderedSame) continue;
             TSShortcutCommand *command = nil;
             for (TSShortcutCommand *candidate in self.commands) if (candidate.item == partner) { command = candidate; break; }
             // Only a command gets its key back when the menu is applied again.
             if (!command || command.managedBySystem) continue;
-            [taken setObject:@[[self shownBindingForCommand:command], NSNull.null] forKey:partner];
+            [taken setObject:[[TSSystemTakenKey alloc] initWithBinding:[self shownBindingForCommand:command] shortcut:nil] forKey:partner];
             partner.keyEquivalent = @"";
         }
     }
@@ -595,15 +610,14 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
 }
 - (nullable TSSystemShortcut *)systemShortcutTakingCommand:(TSShortcutCommand *)command {
     if (command.item.keyEquivalent.length) return nil;
-    id shortcut = [self.systemTaken objectForKey:command.item].lastObject;
-    return [shortcut isKindOfClass:TSSystemShortcut.class] ? shortcut : nil;
+    return [self.systemTaken objectForKey:command.item].shortcut;
 }
 - (nullable NSMenuItem *)heldItemForEvent:(NSEvent *)event {
     if (!self.systemTaken.count) return nil;
     NSArray<TSShortcutBinding *> *pressed = TSEventBindings(event, nil);
     for (NSMenuItem *item in self.systemTaken) {
-        NSArray *held = [self.systemTaken objectForKey:item];
-        if (held.lastObject == NSNull.null && !item.keyEquivalent.length && [pressed containsObject:held.firstObject]) return item;
+        TSSystemTakenKey *held = [self.systemTaken objectForKey:item];
+        if (held != nil && held.shortcut == nil && !item.keyEquivalent.length && [pressed containsObject:held.binding]) return item;
     }
     return nil;
 }
@@ -626,10 +640,11 @@ static NSArray<NSNumber *> *TSLayoutKeyVariants(void) {
     TSVisitMenu(menu, @"", ^(NSMenuItem *item, NSString *path) {
         if (item.hidden && !item.allowsKeyEquivalentWhenHidden) return;
         // A key macOS takes first stays the command's: macros meet it as they do when the menu shows it.
-        BOOL taken = store.menu == menu && [store.systemTaken objectForKey:item] != nil;
+        TSSystemTakenKey *takenKey = store.menu == menu ? [store.systemTaken objectForKey:item] : nil;
+        BOOL taken = takenKey != nil;
         if (item.submenu || item.action == TSMacroAction() || (!item.keyEquivalent.length && !taken)) return;
         NSMutableOrderedSet<TSShortcutBinding *> *bindings = [NSMutableOrderedSet orderedSetWithObject:TSShownBinding(item)];
-        if (taken) [bindings addObject:[store.systemTaken objectForKey:item].firstObject];
+        if (takenKey != nil) [bindings addObject:takenKey.binding];
         NSSet *previous = [known objectForKey:item];
         if (previous) [bindings addObjectsFromArray:previous.allObjects];
         else [bindings addObject:TSGivenBinding(item)];

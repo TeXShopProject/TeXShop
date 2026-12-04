@@ -30,11 +30,12 @@
         [[NSNotificationCenter defaultCenter] removeObserver:self.readObserver];
         self.readObserver = nil;
     }
-    for (NSFileHandle *handle in @[self.input.fileHandleForWriting ?: NSNull.null,
-                                   self.output.fileHandleForReading ?: NSNull.null]) {
-        if ((id)handle != NSNull.null) {
-            @try { [handle closeFile]; } @catch (NSException *exception) { }
-        }
+    NSMutableArray<NSFileHandle *> *handles = [NSMutableArray array];
+    NSFileHandle *writing = self.input.fileHandleForWriting, *reading = self.output.fileHandleForReading;
+    if (writing) [handles addObject:writing];
+    if (reading) [handles addObject:reading];
+    for (NSFileHandle *handle in handles) {
+        @try { [handle closeFile]; } @catch (NSException *exception) { }
     }
     self.input = nil;
     self.output = nil;

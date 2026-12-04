@@ -67,7 +67,7 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 // end addition
 
 // The Advanced Find panel acts on the source that had the focus last.
-@interface TSTextView () <TSAdvancedFindTarget, TSSplitDividerColors>
+@interface TSTextView () <TSAdvancedFindTarget, TSSplitDividerColors, TSTeXAwareTextView>
 @end
 
 @implementation TSTextView

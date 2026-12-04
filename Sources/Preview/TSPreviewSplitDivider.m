@@ -784,10 +784,15 @@ static NSArray<NSColor *> *TSPartColors(NSView *part)
         [queue removeObjectAtIndex:0];
         if (view.isHidden)
             continue;
-        if ([view conformsToProtocol:@protocol(TSSplitDividerColors)])
-            return [(id<TSSplitDividerColors>)view splitDividerBackgroundColors];
-        if ([view isKindOfClass:[NSTextView class]] && ((NSTextView *)view).drawsBackground && ((NSTextView *)view).backgroundColor)
-            return @[((NSTextView *)view).backgroundColor];
+        if ([view conformsToProtocol:@protocol(TSSplitDividerColors)]) {
+            id<TSSplitDividerColors> colored = (id<TSSplitDividerColors>)view; // Swift: view as? TSSplitDividerColors
+            return [colored splitDividerBackgroundColors];
+        }
+        if ([view isKindOfClass:[NSTextView class]]) {
+            NSTextView *textView = (NSTextView *)view; // Swift: view as? NSTextView
+            if (textView.drawsBackground && textView.backgroundColor)
+                return @[textView.backgroundColor];
+        }
         [queue addObjectsFromArray:view.subviews];
     }
     return @[];

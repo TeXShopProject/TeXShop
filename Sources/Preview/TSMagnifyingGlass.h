@@ -80,6 +80,7 @@ static inline void TSMagnifyingGlassDrawViews(NSView *overlay, NSRect source, NS
     for (NSView *view in overlay.superview.subviews) {
         if (view == overlay || view.isHiddenOrHasHiddenAncestor
             || ![view conformsToProtocol:@protocol(TSMagnifyingGlassContent)]) continue;
+        id<TSMagnifyingGlassContent> content = (id<TSMagnifyingGlassContent>)view; // Swift: view as? TSMagnifyingGlassContent
         NSRect frame = [overlay convertRect:view.bounds fromView:view];
         if (!NSIntersectsRect(frame, source)) continue;
         // From the view to the overlay: its origin and its two unit steps, so that a
@@ -97,7 +98,7 @@ static inline void TSMagnifyingGlassDrawViews(NSView *overlay, NSRect source, NS
         CGContextConcatCTM(cg, CGAffineTransformConcat(toOverlay, magnify));
         [NSGraphicsContext saveGraphicsState];
         NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:cg flipped:view.isFlipped];
-        [(id<TSMagnifyingGlassContent>)view drawForMagnifyingGlass];
+        [content drawForMagnifyingGlass];
         [NSGraphicsContext restoreGraphicsState];
         CGContextRestoreGState(cg);
     }

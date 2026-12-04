@@ -80,6 +80,30 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
 - (NSString *)accessibilityLabel { return self.spokenLabel ?: [super accessibilityLabel]; }
 @end
 
+/// One side of an item's whole change: its text, highlight and colors, as the row shows them.
+@interface TSTeXRootWholeChangePart : NSObject
+@property (nonatomic, readonly) BOOL after;
+@property (nonatomic, readonly, copy) NSString *text;
+@property (nonatomic, readonly) NSRange highlight;
+@property (nonatomic, readonly, nullable) NSColor *color;
+@property (nonatomic, readonly) NSColor *textColor;
+- (instancetype)initAfter:(BOOL)after text:(NSString *)text highlight:(NSRange)highlight color:(nullable NSColor *)color textColor:(NSColor *)textColor;
+@end
+
+@implementation TSTeXRootWholeChangePart
+- (instancetype)initAfter:(BOOL)after text:(NSString *)text highlight:(NSRange)highlight color:(nullable NSColor *)color textColor:(NSColor *)textColor
+{
+    if (!(self = [super init]))
+        return nil;
+    _after = after;
+    _text = [text copy];
+    _highlight = highlight;
+    _color = color;
+    _textColor = textColor;
+    return self;
+}
+@end
+
 @interface TSTeXRootSearchResultsList ()
 @property (nonatomic, readonly) TSTeXRootSearchModel *model;
 @property (nonatomic, readwrite) NSScrollView *scrollView;
@@ -324,13 +348,16 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
     NSMutableAttributedString *shown = [[NSMutableAttributedString alloc] initWithString:text attributes:base];
     if (NSMaxRange(highlight) > text.length) // never, as the items are made; kept inside the text all the same
         highlight = NSMakeRange(MIN(highlight.location, text.length), 0);
-    if (color && highlight.length > 0)
-        [shown addAttribute:NSBackgroundColorAttributeName value:(NSColor *_Nonnull)color range:highlight];
+    if (color && highlight.length > 0) {
+        NSColor *background = color;
+        [shown addAttribute:NSBackgroundColorAttributeName value:background range:highlight];
+    }
     NSUInteger lineStart = 0;
     [text getLineStart:&lineStart end:NULL contentsEnd:NULL forRange:NSMakeRange(highlight.location, 0)];
     NSUInteger mark = highlight.location;
     if (color && highlight.length == 0) {
-        NSDictionary *markAttributes = @{NSFontAttributeName: self.font, NSForegroundColorAttributeName: [(NSColor *_Nonnull)color colorWithAlphaComponent:1],
+        NSColor *markColor = color;
+        NSDictionary *markAttributes = @{NSFontAttributeName: self.font, NSForegroundColorAttributeName: [markColor colorWithAlphaComponent:1],
                                          NSParagraphStyleAttributeName: paragraph};
         [shown insertAttributedString:[[NSAttributedString alloc] initWithString:@"▏" attributes:markAttributes] atIndex:mark];
     }
@@ -600,8 +627,11 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
             if (![self.model isItemIncluded:entry inFile:file])
                 allOn = NO;
     }
-    for (TSTeXRootSearchFileResult *file in byFile)
-        [self.model setItems:(NSArray *_Nonnull)[byFile objectForKey:file] inFile:file included:!allOn];
+    for (TSTeXRootSearchFileResult *file in byFile) {
+        NSArray<TSTeXRootSearchItem *> *items = [byFile objectForKey:file];
+        if (items)
+            [self.model setItems:items inFile:file included:!allOn];
+    }
     NSRange visible = [self.tableView rowsInRect:self.tableView.visibleRect];
     NSMutableIndexSet *shown = [NSMutableIndexSet indexSet];
     [changed enumerateIndexesInRange:visible options:0 usingBlock:^(NSUInteger row, BOOL *stop) { [shown addIndex:row]; }];
@@ -630,32 +660,37 @@ static NSAttributedString *TSWholeText(NSString *text, NSRange highlight, NSColo
     NSMutableAttributedString *whole = [[NSMutableAttributedString alloc] initWithString:text attributes:base];
     if (NSMaxRange(highlight) > text.length)
         highlight = NSMakeRange(MIN(highlight.location, text.length), 0);
-    if (color && highlight.length > 0)
-        [whole addAttribute:NSBackgroundColorAttributeName value:(NSColor *_Nonnull)color range:highlight];
-    if (color && highlight.length == 0)
+    if (color && highlight.length > 0) {
+        NSColor *background = color;
+        [whole addAttribute:NSBackgroundColorAttributeName value:background range:highlight];
+    }
+    if (color && highlight.length == 0) {
+        NSColor *markColor = color;
         [whole insertAttributedString:[[NSAttributedString alloc] initWithString:@"\u258F" attributes:@{
-            NSFontAttributeName: font, NSForegroundColorAttributeName: [(NSColor *_Nonnull)color colorWithAlphaComponent:1], NSParagraphStyleAttributeName: paragraph}]
+            NSFontAttributeName: font, NSForegroundColorAttributeName: [markColor colorWithAlphaComponent:1], NSParagraphStyleAttributeName: paragraph}]
                               atIndex:highlight.location];
+    }
     return whole;
 }
 
 /// What the whole change of an item shows, decided on the main thread: for before and after, the text, its highlight
 /// and colors, as the row shows them.
-- (NSArray<NSArray *> *)wholeChangePartsOfItem:(TSTeXRootSearchItem *)item inFile:(TSTeXRootSearchFileResult *)file
+- (NSArray<TSTeXRootWholeChangePart *> *)wholeChangePartsOfItem:(TSTeXRootSearchItem *)item inFile:(TSTeXRootSearchFileResult *)file
 {
     BOOL replacing = self.model.mode != TSTeXRootSearchModeFind;
     BOOL replaceable = replacing && file.searchOnlyReason == TSTeXRootSearchOnlyReasonNone;
     BOOL on = replaceable && [self.model isItemIncluded:item inFile:file];
     NSColor *muted = NSColor.secondaryLabelColor;
-    NSNull *none = [NSNull null];
-    NSMutableArray<NSArray *> *parts = [NSMutableArray array];
+    NSMutableArray<TSTeXRootWholeChangePart *> *parts = [NSMutableArray array];
     NSColor *beforeColor = !replacing ? [NSColor.systemYellowColor colorWithAlphaComponent:0.45] : on ? [NSColor.systemRedColor colorWithAlphaComponent:0.25] : nil;
-    [parts addObject:@[@NO, item.beforeText, [NSValue valueWithRange:item.beforeHighlight], beforeColor ?: none, replaceable && !on ? muted : NSColor.labelColor]];
+    [parts addObject:[[TSTeXRootWholeChangePart alloc] initAfter:NO text:item.beforeText highlight:item.beforeHighlight color:beforeColor
+                                                       textColor:replaceable && !on ? muted : NSColor.labelColor]];
     if (replaceable) {
         if (on)
-            [parts addObject:@[@YES, item.afterText ?: @"", [NSValue valueWithRange:item.afterHighlight], [NSColor.systemGreenColor colorWithAlphaComponent:0.3], NSColor.labelColor]];
+            [parts addObject:[[TSTeXRootWholeChangePart alloc] initAfter:YES text:item.afterText ?: @"" highlight:item.afterHighlight
+                                                                   color:[NSColor.systemGreenColor colorWithAlphaComponent:0.3] textColor:NSColor.labelColor]];
         else
-            [parts addObject:@[@YES, item.beforeText, [NSValue valueWithRange:item.beforeHighlight], none, muted]];
+            [parts addObject:[[TSTeXRootWholeChangePart alloc] initAfter:YES text:item.beforeText highlight:item.beforeHighlight color:nil textColor:muted]];
     }
     return parts;
 }
@@ -707,7 +742,7 @@ static NSAttributedString *TSWholeText(NSString *text, NSRange highlight, NSColo
         completion(nil);
         return;
     }
-    NSArray<NSArray *> *parts = [self wholeChangePartsOfItem:object inFile:file];
+    NSArray<TSTeXRootWholeChangePart *> *parts = [self wholeChangePartsOfItem:object inFile:file];
     NSFont *font = self.font;
     NSTimeInterval delay = TSWholeChangeTestDelay;
     __weak typeof(self) weakSelf = self;
@@ -715,8 +750,8 @@ static NSAttributedString *TSWholeText(NSString *text, NSRange highlight, NSColo
         if (delay > 0)
             usleep((useconds_t)(delay * 1000000));
         NSMutableArray<NSArray *> *texts = [NSMutableArray array];
-        for (NSArray *part in parts)
-            [texts addObject:@[part[0], TSWholeText(part[1], [part[2] rangeValue], part[3] == [NSNull null] ? nil : part[3], part[4], font)]];
+        for (TSTeXRootWholeChangePart *part in parts)
+            [texts addObject:@[@(part.after), TSWholeText(part.text, part.highlight, part.color, part.textColor, font)]];
         dispatch_async(dispatch_get_main_queue(), ^{
             completion(weakSelf ? [weakSelf wholeChangeViewControllerWithTexts:texts] : nil);
         });
@@ -730,8 +765,8 @@ static NSAttributedString *TSWholeText(NSString *text, NSRange highlight, NSColo
     if (![object isKindOfClass:[TSTeXRootSearchItem class]] || !file)
         return nil;
     NSMutableArray<NSArray *> *texts = [NSMutableArray array];
-    for (NSArray *part in [self wholeChangePartsOfItem:object inFile:file])
-        [texts addObject:@[part[0], TSWholeText(part[1], [part[2] rangeValue], part[3] == [NSNull null] ? nil : part[3], part[4], self.font)]];
+    for (TSTeXRootWholeChangePart *part in [self wholeChangePartsOfItem:object inFile:file])
+        [texts addObject:@[@(part.after), TSWholeText(part.text, part.highlight, part.color, part.textColor, self.font)]];
     return [self wholeChangeViewControllerWithTexts:texts];
 }
 

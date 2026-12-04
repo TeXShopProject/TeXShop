@@ -252,6 +252,7 @@ static inline void TSPreviewDrawInverted(NSRect rect, void (NS_NOESCAPE ^draw)(v
 // is screened over the page instead, which shows it as it was shown on a light page that was
 // then inverted. The compositing PDFKit set is kept and given back to a light preview.
 #define TSPreviewSelectionCompositingKey sel_getUid("tsPreviewSelectionCompositing")
+#define TSPreviewSelectionCompositingKeptKey sel_getUid("tsPreviewSelectionCompositingKept")
 #define TSPreviewEffectFiltersKey sel_getUid("tsPreviewEffectFilters")
 static void TSPreparePreviewSelectionLayers(CALayer *layer, NSArray *filters, int depth) {
     BOOL invert = filters.count > 0;
@@ -265,11 +266,14 @@ static void TSPreparePreviewSelectionLayers(CALayer *layer, NSArray *filters, in
         // The effect layer with filters is drawn as a group of its own, so whatever PDFKit sets
         // on the layers inside (it multiplies them, and sets that again when the page is zoomed)
         // gives the selection's own colors there. Those are inverted and screened over the page.
-        id kept = objc_getAssociatedObject(sublayer, TSPreviewSelectionCompositingKey);
+        BOOL kept = objc_getAssociatedObject(sublayer, TSPreviewSelectionCompositingKeptKey) != nil;
         BOOL added = objc_getAssociatedObject(sublayer, TSPreviewEffectFiltersKey) != nil;
         if (invert) {
-            if (!kept) objc_setAssociatedObject(sublayer, TSPreviewSelectionCompositingKey,
-                sublayer.compositingFilter ?: NSNull.null, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (!kept) {
+                objc_setAssociatedObject(sublayer, TSPreviewSelectionCompositingKey,
+                    sublayer.compositingFilter, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                objc_setAssociatedObject(sublayer, TSPreviewSelectionCompositingKeptKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
             if (!sublayer.filters.count) {
                 sublayer.filters = filters;
                 objc_setAssociatedObject(sublayer, TSPreviewEffectFiltersKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -282,8 +286,9 @@ static void TSPreparePreviewSelectionLayers(CALayer *layer, NSArray *filters, in
                 objc_setAssociatedObject(sublayer, TSPreviewEffectFiltersKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
             if (kept) {
-                sublayer.compositingFilter = kept == NSNull.null ? nil : kept;
+                sublayer.compositingFilter = objc_getAssociatedObject(sublayer, TSPreviewSelectionCompositingKey);
                 objc_setAssociatedObject(sublayer, TSPreviewSelectionCompositingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                objc_setAssociatedObject(sublayer, TSPreviewSelectionCompositingKeptKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
         }
     }

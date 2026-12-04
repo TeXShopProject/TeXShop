@@ -395,12 +395,14 @@ typedef NS_ENUM(NSInteger, TSShortcutSearchMode) {
     if (self.searchingByKey && self.searchEvent != nil) {
         TSShortcutMatch *match = [self matchAtRow:row];
         if (match == nil) return nil;
-        if (match.command != nil) return [@"key.command:" stringByAppendingString:match.command.commandID];
+        TSShortcutCommand *matchCommand = match.command;
+        if (matchCommand != nil) return [@"key.command:" stringByAppendingString:matchCommand.commandID];
         return [(match.macro != nil ? @"key.macro:" : @"key.item:") stringByAppendingString:match.path];
     }
     TSShortcutFunctionRow *functionRow = [self functionRowAtIndex:row];
     if (functionRow == nil) return nil;
-    if (functionRow.command != nil) return [@"function.command:" stringByAppendingString:functionRow.command.commandID];
+    TSShortcutCommand *rowCommand = functionRow.command;
+    if (rowCommand != nil) return [@"function.command:" stringByAppendingString:rowCommand.commandID];
     return [@"function.item:" stringByAppendingString:functionRow.path];
 }
 - (nullable NSString *)selectionKeyAtRow:(NSInteger)row {
@@ -411,8 +413,9 @@ typedef NS_ENUM(NSInteger, TSShortcutSearchMode) {
         if ([[self rowIdentityAtRow:other] isEqualToString:identity]) earlier++;
     return [identity stringByAppendingFormat:@"#%lu", (unsigned long)earlier];
 }
-- (NSInteger)rowForSelectionKey:(nullable NSString *)key {
-    if (key == nil) return -1;
+- (NSInteger)rowForSelectionKey:(nullable NSString *)selectionKey {
+    if (selectionKey == nil) return -1;
+    NSString *key = selectionKey;
     NSCountedSet<NSString *> *seen = [NSCountedSet set];
     for (NSInteger row = 0; row < self.table.numberOfRows; row++) {
         NSString *identity = [self rowIdentityAtRow:row];
@@ -730,7 +733,8 @@ static NSString * const TSCompletionMarkKeysRowID = @"row.catalog.keyboard.1.3";
 // Why a key-search match does not run for the searched key; nil for the match that runs.
 - (NSString *)inactiveReasonForMatch:(TSShortcutMatch *)match {
     if (match == nil || match.winner) { return nil; }
-    if (match.macro && ![TSShortcutStore isAllowedKey:match.macro.key modifiers:match.macro.modifiers])
+    TSShortcutMacro *matchMacro = match.macro;
+    if (matchMacro != nil && ![TSShortcutStore isAllowedKey:matchMacro.key modifiers:matchMacro.modifiers])
         return [TSShortcutStore reasonForMacroConflict:@{@"refused":@YES}];
     for (TSShortcutMatch *owner in self.searchMatches) {
         if (!owner.winner) continue;
@@ -745,8 +749,10 @@ static NSString * const TSCompletionMarkKeysRowID = @"row.catalog.keyboard.1.3";
 }
 // Why a command's key never reaches TeXShop: a turned-on shortcut of macOS has it. nil when none does.
 - (nullable NSString *)systemReasonForCommand:(nullable TSShortcutCommand *)command {
-    if (command == nil) return nil;
-    TSSystemShortcut *shortcut = [self.store systemShortcutTakingCommand:(TSShortcutCommand *_Nonnull)command];
+    TSShortcutCommand *_Nullable commandOrNil = command;
+    if (commandOrNil == nil) return nil;
+    TSShortcutCommand *taking = commandOrNil;
+    TSSystemShortcut *shortcut = [self.store systemShortcutTakingCommand:taking];
     if (shortcut == nil) return nil;
     return shortcut.name.length ? [NSString stringWithFormat:NSLocalizedString(@"This shortcut does not reach TeXShop because macOS uses it for “%@”.", @""), shortcut.name]
         : NSLocalizedString(@"This shortcut does not reach TeXShop because macOS uses it.", @"");
@@ -815,7 +821,8 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
     BOOL isCommand = [column.identifier isEqualToString:@"command"];
     // A menu item with no command is dimmed, like a command whose shortcut macOS keeps, and is not recorded.
     if (command == nil) {
-        TSShortcutBinding *shown = functionRow.item != nil ? TSShownBinding(functionRow.item) : TSBinding(@"", 0);
+        NSMenuItem *rowItem = functionRow.item;
+        TSShortcutBinding *shown = rowItem != nil ? TSShownBinding(rowItem) : TSBinding(@"", 0);
         NSString *fixedText = isCommand ? functionRow.path : [TSShortcutStore displayKey:shown.key modifiers:shown.modifiers];
         NSTextField *fixed = [NSTextField labelWithString:fixedText];
         fixed.textColor = NSColor.disabledControlTextColor;

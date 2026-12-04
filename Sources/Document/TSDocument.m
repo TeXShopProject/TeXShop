@@ -1727,8 +1727,12 @@ static void TSAddContextCopyOfSubmenu(NSMenu *contextMenu, SEL action)
 
 	[super windowControllerDidLoadNib:aController];
 	// Older nibs put OK and Cancel edge to edge; space them as the guidelines describe.
-	for (NSWindow *panel in @[linePanel ?: (id)NSNull.null, projectPanel ?: (id)NSNull.null, extensionPanel ?: (id)NSNull.null])
-		if ([panel isKindOfClass:NSWindow.class]) TSLayoutDialogButtonRow(panel);
+	NSMutableArray<NSWindow *> *dialogPanels = [NSMutableArray array];
+	if (linePanel) [dialogPanels addObject:linePanel];
+	if (projectPanel) [dialogPanels addObject:projectPanel];
+	if (extensionPanel) [dialogPanels addObject:extensionPanel];
+	for (NSWindow *panel in dialogPanels)
+		TSLayoutDialogButtonRow(panel);
 	if (self.logWindow) TSLayoutLogWindow(self.logWindow);
 
     // Terada: Create WebKit views on the running OS instead of archiving OS-specific internals in nibs.
@@ -3505,9 +3509,10 @@ else {
 - (NSArray *)sourceViewStates
 {
 	NSMutableArray *states = [NSMutableArray array];
-	for (NSTextView *view in @[textView1 ?: (id)[NSNull null], textView2 ?: (id)[NSNull null]]) {
-		if (![view isKindOfClass:[NSTextView class]])
-			continue;
+	NSMutableArray<NSTextView *> *views = [NSMutableArray array];
+	if (textView1) [views addObject:textView1];
+	if (textView2) [views addObject:textView2];
+	for (NSTextView *view in views) {
 		NSRect visible = [view visibleRect];
 		NSLayoutManager *layout = [view layoutManager];
 		NSTextContainer *container = [view textContainer];
@@ -13221,9 +13226,14 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 {
     TSPreviewWindow *preview = self.pdfKitWindow;
     NSMutableArray<NSView *> *sourceParts = [NSMutableArray array];
-    for (NSTextView *part in @[textView1 ?: (id)NSNull.null, textView2 ?: (id)NSNull.null])
-        if ([part isKindOfClass: [NSTextView class]] && part.enclosingScrollView != nil)
-            [sourceParts addObject: part.enclosingScrollView];
+    NSMutableArray<NSTextView *> *sourceViews = [NSMutableArray array];
+    if (textView1) [sourceViews addObject: textView1];
+    if (textView2) [sourceViews addObject: textView2];
+    for (NSTextView *part in sourceViews) {
+        NSScrollView *scroll = part.enclosingScrollView;
+        if (scroll != nil)
+            [sourceParts addObject: scroll];
+    }
     NSView *sourceActive = textView.enclosingScrollView;
     if (! useFullSplitWindow || fullSplitWindow == nil) {
         [preview showActivePartOfPreview];
@@ -13238,9 +13248,9 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     else if (! inPreview && ! sourceShown)
         inPreview = YES;
     NSMutableArray<NSView *> *parts = [sourceParts mutableCopy];
-    for (PDFView *view in @[preview.myPDFKitView ?: (id)NSNull.null, preview.myPDFKitView2 ?: (id)NSNull.null])
-        if ([view isKindOfClass: [PDFView class]])
-            [parts addObject: view];
+    PDFView *firstPart = preview.myPDFKitView, *secondPart = preview.myPDFKitView2;
+    if (firstPart) [parts addObject: firstPart];
+    if (secondPart) [parts addObject: secondPart];
     NSView *active = inPreview ? (preview.activeView ?: preview.myPDFKitView) : sourceActive;
     TSShowActivePartLines(parts, active, split, self);
 }

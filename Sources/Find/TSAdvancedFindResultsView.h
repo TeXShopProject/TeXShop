@@ -5,6 +5,12 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// A window that can open the part that holds a view, when that part is folded away (TSFullSplitWindow).
+NS_SWIFT_NAME(RevealsSideOfView)
+@protocol TSRevealsSideOfView <NSObject>
+- (void)revealSideOfView:(NSView *)view;
+@end
+
 /// The list of the matches of a "Find All", shown in the panel under the options, as CotEditor does: a header with a
 /// button that closes the list, the count and the find string, then the line and the matched text of each match.
 /// A click on a row (or the arrow keys) jumps to the match: it is selected, scrolled to and flashed in the document;

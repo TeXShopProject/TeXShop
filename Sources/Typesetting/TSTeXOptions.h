@@ -24,7 +24,8 @@
 // The value of a word made by the functions below; every word they make has one.
 static inline NSString *TSTeXWordValue(NSDictionary *word)
 {
-    return (NSString * _Nonnull)word[TSTeXArgumentValue];
+    NSString *value = word[TSTeXArgumentValue];
+    return value;
 }
 
 static inline NSArray<NSNumber *> *TSTeXOffsets(NSUInteger from, NSUInteger count)

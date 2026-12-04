@@ -53,7 +53,7 @@ program = r'''
 #define REQUIRE(x, what) do { if (!(x)) { printf("FAIL: %s\n", what); exit(1); } } while (0)
 
 // The document's source: TeX-aware or not, as -[TSTextView usesTeXAwareSpellChecking] decides.
-@interface TSTextView : NSTextView
+@interface TSTextView : NSTextView <TSTeXAwareTextView>
 @property BOOL texAware;
 - (BOOL)usesTeXAwareSpellChecking;
 - (TSSpellMask *)spellMaskForCheckingRange:(NSRange)range;
@@ -73,7 +73,7 @@ program = r'''
 DELEGATE
 @end
 
-@interface ScrapTextView : NSTextView
+@interface ScrapTextView : NSTextView <TSTeXAwareTextView>
 @property (weak) TSDocument *document;
 @end
 @implementation ScrapTextView

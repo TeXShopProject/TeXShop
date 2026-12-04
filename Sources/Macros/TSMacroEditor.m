@@ -533,8 +533,12 @@ static const NSSize TSMacroContentsInset = {8, 8};
             view.hidden = YES;
         }
         CGFloat below = 0;
-        for (NSView *view in @[self.insertPlaceholderButton ?: NSNull.null, self.placeholdersButton ?: NSNull.null])
-            if ([view isKindOfClass:NSView.class]) below = MAX(below, NSMaxY(view.frame));
+        NSMutableArray<NSView *> *placeholderButtons = [NSMutableArray array];
+        NSView *insertButton = self.insertPlaceholderButton, *listButton = self.placeholdersButton;
+        if (insertButton != nil) [placeholderButtons addObject:insertButton];
+        if (listButton != nil) [placeholderButtons addObject:listButton];
+        for (NSView *view in placeholderButtons)
+            below = MAX(below, NSMaxY(view.frame));
         NSRect line = NSMakeRect(0, below + TSMacroContentsLineGap, width, 1);
         NSBox *rule = [[NSBox alloc] initWithFrame:line];
         rule.boxType = NSBoxSeparator;

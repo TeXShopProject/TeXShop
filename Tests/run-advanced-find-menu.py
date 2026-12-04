@@ -41,9 +41,10 @@ MUTATIONS = {
         'TSCommandItem(TSAdvancedFindActionSelectAll, "", 0)', 'TSCommandItem(TSAdvancedFindActionReplaceAll, "", 0)'),
     'the replacing commands come after Multiple Replace': ('TSAdvancedFindMenu.m', '        index = multiple;\n', '        index = multiple + 2;\n'),
     'OgreKit\'s menu gets the commands': ('TSAdvancedFindMenu.m',
-        '        if (item.action == @selector(performFindPanelAction:) && item.tag == NSFindPanelActionShowFindPanel)\n            return menu;\n        NSMenu *found = item.submenu ? TSAppKitFindSubmenu',
-        '        if ((item.action == @selector(performFindPanelAction:) && item.tag == NSFindPanelActionShowFindPanel) || item.action == NSSelectorFromString(@"showFindPanel:"))\n            return menu;\n        NSMenu *found = item.submenu ? TSAppKitFindSubmenu'),
-    'a title reads another key': ('TSAdvancedFindMenu.m', '@"AdvancedFind.Menu.ReplaceAll"', '@"AdvancedFind.ReplaceAll"'),
+        '        if (item.action == @selector(performFindPanelAction:) && item.tag == NSFindPanelActionShowFindPanel)\n            return menu;\n',
+        '        if ((item.action == @selector(performFindPanelAction:) && item.tag == NSFindPanelActionShowFindPanel) || item.action == NSSelectorFromString(@"showFindPanel:"))\n            return menu;\n'),
+    # AdvancedFind.ReplaceAll (the panel's button) reads the same as the menu's in every language: read a key that differs.
+    'a title reads another key': ('TSAdvancedFindMenu.m', '@"AdvancedFind.Menu.ReplaceAll"', '@"AdvancedFind.Menu.Replace"'),
     'the commands have no identifier': ('TSAdvancedFindMenu.m', '    item.identifier = TSCommandIdentifier(action);\n', ''),
     'switching away takes out the menu\'s own Find and Replace…': ('TSAdvancedFindMenu.m',
         '        if ([item.representedObject isEqual:TSAddedItemMark])', '        if ([item.representedObject isEqual:TSAddedItemMark] || [item.identifier isEqualToString:@"TSShortcut.performTextFinderAction:.12"])'),

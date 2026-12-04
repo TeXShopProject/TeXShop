@@ -389,12 +389,12 @@ int main(void) { @autoreleasepool {
 
 MUTATIONS = {
     'open documents first': ('TSTeXRootReplace.m', 'plan.files = [onDisk arrayByAddingObjectsFromArray:open];', 'plan.files = [open arrayByAddingObjectsFromArray:onDisk];'),
-    'the content is not compared': ('TSTeXRootReplace.m', '            && now.sha256 && [now.sha256 isEqualToData:(NSData *_Nonnull)planned.originalSHA256]\n', '\n'),
-    'check 3 is skipped': ('TSTeXRootReplace.m', 'if (!current || ![[TSTeXRootProjectCollector sha256OfData:current] isEqualToData:(NSData *_Nonnull)file.originalSHA256]) {', 'if (!current) {'),
+    'the content is not compared': ('TSTeXRootReplace.m', '            && now.sha256 && [now.sha256 isEqual:planned.originalSHA256]\n', '\n'),
+    'check 3 is skipped': ('TSTeXRootReplace.m', 'if (!current || ![[TSTeXRootProjectCollector sha256OfData:current] isEqual:file.originalSHA256]) {', 'if (!current) {'),
     'attributes are not required': ('TSTeXRootReplace.m', 'if (self.failsCopyingAttributes || !TSCopyAttributes(url, temporary, NO, &problem)) {', 'if (NO) {'),
     'the backup reuses a folder': ('TSTeXRootReplace.m', '        else if (errno != EEXIST) {', '        else if (errno == EEXIST) {\n            made = url;\n        } else {'),
     'a failed backup is left': ('TSTeXRootReplace.m', '        [manager removeItemAtURL:made error:NULL];\n', ''),
-    'the backup takes changed bytes': ('TSTeXRootReplace.m', '            if (data && ![[TSTeXRootProjectCollector sha256OfData:data] isEqualToData:(NSData *_Nonnull)file.originalSHA256]) {', '            if (NO) {'),
+    'the backup takes changed bytes': ('TSTeXRootReplace.m', '            if (data && ![[TSTeXRootProjectCollector sha256OfData:data] isEqual:file.originalSHA256]) {', '            if (NO) {'),
     'the text is not read back': ('TSTeXRootReplace.m', '|| !reading.decodedStrictly || ![reading.text isEqualToString:file.replacedText]) {', ') {'),
     'ranges do not move': ('TSTeXRootReplace.m', 'shift += (NSInteger)replacements[next].string.length - (NSInteger)replaced.length;', 'shift += 0;'),
     'empty ranges never overlap': ('TSTeXRootReplace.m', '        return a.location >= b.location && a.location <= NSMaxRange(b);', '        return NO;'),

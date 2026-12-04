@@ -24,8 +24,9 @@
 
 - (NSArray<TSTeXRootProjectFile *> *)files
 {
-    if (self.file)
-        return @[(TSTeXRootProjectFile *_Nonnull)self.file];
+    TSTeXRootProjectFile *file = self.file;
+    if (file)
+        return @[file];
     NSMutableArray<TSTeXRootProjectFile *> *files = [NSMutableArray array];
     for (TSTeXRootTreeNode *child in self.children)
         [files addObjectsFromArray:[child files]];
@@ -233,8 +234,10 @@
 
 - (id)outlineView:(NSOutlineView *)outlineView child:(NSInteger)index ofItem:(nullable id)item
 {
-    if (!item)
-        return (TSTeXRootTreeNode *_Nonnull)self.root;
+    if (!item) {
+        TSTeXRootTreeNode *root = self.root;
+        return root ?: [TSTeXRootTreeNode new]; // never asked without a root: it has no children then
+    }
     return ((TSTeXRootTreeNode *)item).children[(NSUInteger)index];
 }
 
@@ -264,9 +267,10 @@
 
 - (TSTeXRootSearchOnlyReason)reasonOfNode:(TSTeXRootTreeNode *)node
 {
-    if (!node.file || self.model.mode == TSTeXRootSearchModeFind)
+    TSTeXRootProjectFile *file = node.file;
+    if (!file || self.model.mode == TSTeXRootSearchModeFind)
         return TSTeXRootSearchOnlyReasonNone;
-    return [self.model searchOnlyReasonOfFile:(TSTeXRootProjectFile *_Nonnull)node.file];
+    return [self.model searchOnlyReasonOfFile:file];
 }
 
 - (void)configureCell:(TSTeXRootTreeCell *)cell node:(TSTeXRootTreeNode *)node

@@ -15,6 +15,38 @@ static BOOL TSIsBoolean(id value)
     return CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID();
 }
 
+/// YES for a missing value or a JSON null, which Swift's decodeIfPresent reads as nil.
+static BOOL TSIsMissing(id _Nullable value)
+{
+    return value == nil || [value isKindOfClass:[NSNull class]];
+}
+
+/// An optional boolean as Swift's decodeIfPresent reads a Bool: nil when missing or null; anything but true or false
+/// turns `valid` to NO.
+static NSNumber *_Nullable TSOptionalBoolean(id _Nullable value, BOOL *valid)
+{
+    if (TSIsMissing(value))
+        return nil;
+    if (!TSIsBoolean(value)) {
+        *valid = NO;
+        return nil;
+    }
+    return value;
+}
+
+/// An optional string as Swift's decodeIfPresent reads a String: nil when missing or null; anything but a string turns
+/// `valid` to NO.
+static NSString *_Nullable TSOptionalString(id _Nullable value, BOOL *valid)
+{
+    if (TSIsMissing(value))
+        return nil;
+    if (![value isKindOfClass:[NSString class]]) {
+        *valid = NO;
+        return nil;
+    }
+    return value;
+}
+
 @implementation TSRegexReplacementRule
 
 - (instancetype)initWithFindString:(NSString *)findString replaceString:(NSString *)replaceString
@@ -37,23 +69,21 @@ static BOOL TSIsBoolean(id value)
     if (![object isKindOfClass:[NSDictionary class]])
         return nil;
     id find = object[TSRuleFindKey], replace = object[TSRuleReplaceKey];
-    id regex = object[TSRuleRegexKey], ignoresCase = object[TSRuleIgnoresCaseKey], enabled = object[TSRuleEnabledKey];
-    id note = object[TSRuleNoteKey];
     if (![find isKindOfClass:[NSString class]] || ![replace isKindOfClass:[NSString class]])
         return nil;
     // A null optional value counts as missing, as in Swift's decodeIfPresent.
-    if (regex == (id)kCFNull) regex = nil;
-    if (ignoresCase == (id)kCFNull) ignoresCase = nil;
-    if (enabled == (id)kCFNull) enabled = nil;
-    if (note == (id)kCFNull) note = nil;
-    if ((regex && !TSIsBoolean(regex)) || (ignoresCase && !TSIsBoolean(ignoresCase)) || (enabled && !TSIsBoolean(enabled))
-        || (note && ![note isKindOfClass:[NSString class]]))
+    BOOL valid = YES;
+    NSNumber *_Nullable regex = TSOptionalBoolean(object[TSRuleRegexKey], &valid);
+    NSNumber *_Nullable ignoresCase = TSOptionalBoolean(object[TSRuleIgnoresCaseKey], &valid);
+    NSNumber *_Nullable enabled = TSOptionalBoolean(object[TSRuleEnabledKey], &valid);
+    NSString *_Nullable note = TSOptionalString(object[TSRuleNoteKey], &valid);
+    if (!valid)
         return nil;
     return [self initWithFindString:find
                       replaceString:replace
-              usesRegularExpression:[regex boolValue]
-                        ignoresCase:[ignoresCase boolValue]
-                            enabled:enabled ? [enabled boolValue] : YES
+              usesRegularExpression:regex.boolValue
+                        ignoresCase:ignoresCase.boolValue
+                            enabled:enabled ? enabled.boolValue : YES
                                note:note];
 }
 
@@ -78,10 +108,11 @@ static BOOL TSIsBoolean(id value)
 
 static BOOL TSLiterallyEqual(NSString *_Nullable a, NSString *_Nullable b)
 {
-    if (!a || !b)
+    if (a == nil || b == nil)
         return a == b;
+    NSString *left = a, *right = b;
     // Literal comparison: canonically equivalent strings can match differently.
-    return [a compare:(NSString *_Nonnull)b options:NSLiteralSearch] == NSOrderedSame;
+    return [left compare:right options:NSLiteralSearch] == NSOrderedSame;
 }
 
 - (BOOL)isEqual:(id)object

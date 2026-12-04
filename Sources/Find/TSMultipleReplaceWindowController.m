@@ -314,11 +314,15 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (void)showSetNamed:(nullable NSString *)name
 {
-    NSString *shown = self.selectedSetName;
-    if (name && shown && [shown isEqualToString:(NSString *_Nonnull)name] && self.ruleTable.set)
-        return;
+    NSString *_Nullable shown = self.selectedSetName;
     NSError *error = nil;
-    TSRegexMultipleReplace *set = name ? [self.library setNamed:(NSString *_Nonnull)name error:&error] : nil;
+    TSRegexMultipleReplace *_Nullable set = nil;
+    if (name != nil) {
+        NSString *wanted = name;
+        if (shown && [shown isEqualToString:wanted] && self.ruleTable.set)
+            return;
+        set = [self.library setNamed:wanted error:&error];
+    }
     self.selectedSetName = set ? name : nil;
     self.ruleTable.set = set;
     [self showStatus:error ? error.localizedDescription : @"" error:error != nil];
@@ -343,7 +347,12 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (void)showProblems
 {
-    NSDictionary<NSNumber *, NSError *> *problems = self.ruleTable.set ? TSMultipleReplaceProblems((TSRegexMultipleReplace *_Nonnull)self.ruleTable.set) : @{};
+    TSRegexMultipleReplace *_Nullable shown = self.ruleTable.set;
+    NSDictionary<NSNumber *, NSError *> *problems = @{};
+    if (shown != nil) {
+        TSRegexMultipleReplace *set = shown;
+        problems = TSMultipleReplaceProblems(set);
+    }
     if (problems.count == 0) {
         [self showStatus:@"" error:NO];
         return;
@@ -458,7 +467,11 @@ static const CGFloat TSSidebarWidth = 240;
     save.nameFieldStringValue = [name stringByAppendingPathExtension:TSMultipleReplaceLibrary.fileExtension] ?: name;
     [save beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {
         NSError *error = nil;
-        if (response == NSModalResponseOK && save.URL && ![self.library exportSetNamed:name toURL:(NSURL *_Nonnull)save.URL error:&error])
+        NSURL *_Nullable chosen = save.URL;
+        if (response != NSModalResponseOK || chosen == nil)
+            return;
+        NSURL *url = chosen;
+        if (![self.library exportSetNamed:name toURL:url error:&error])
             [self showStatus:error.localizedDescription error:YES];
     }];
 }
