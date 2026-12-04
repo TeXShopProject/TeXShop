@@ -117,7 +117,7 @@ check(typeset.index('if (! useFullSplitWindow)', start - 200) > start,
 check(code(document).count('[self showPreviewTitleForPath:') >= 6 and '[self showImageTitleForPath:' not in code(document)
       and code(document).count('[pdfWindow setTitle: [[[self fileURL] path] lastPathComponent]];') == 2,
       'opening and updating name the Preview window through the document; pictures keep the file name')
-body = method(document, '- (void)refreshPDFAndBringFront:(BOOL)front')
+body = method(document, '- (BOOL)refreshPDFAndBringFront:(BOOL)front interactive:(BOOL)interactive orderWindow:(BOOL)orderWindow')
 check('pdfPath = [self previewPDFPath];' in body
       and 'if ([self documentIsPDF])\n\t\treturn [[self fileURL] path];' in method(document, '- (NSString *)previewPDFPath'),
       'a PDF opened by itself is read again from the document\'s own file')

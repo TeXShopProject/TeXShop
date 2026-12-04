@@ -39,6 +39,8 @@ typedef NS_ENUM(NSInteger, TSAnnotationTextFinish) {
 
 /// Saving is about to start: what is shown goes into the annotation first.
 - (void)commitBeforeSaving;
+/// Text typed into the popover for an annotation of this PDF and not written into it yet.
+- (BOOL)hasUncommittedTextForDocument:(PDFDocument *)document;
 /// The view's PDF was replaced, or the view stops being a part of the Preview.
 - (void)discardIfBoundToView:(PDFView *)view;
 /// The annotation is about to be removed from its page.

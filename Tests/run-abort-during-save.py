@@ -75,6 +75,9 @@ static void RecordSheet(id delegate, SEL selector, void *info)
     BOOL typesetRequestFromAlternate, warningGiven, omitShellEscape, withLatex, lastAlternate, lastOneEngine;
     NSInteger theScript;
     id outputText, textWindow;
+    // Issue #92: options of the request, taken when it is made.
+    BOOL _typesetMayAskNext, _typesetMayAsk, _trashAUXForNextRequest, _trashAUXNextPDF, _trashAUXPDF;
+    NSUInteger _trashAUXRequest;
 }
 @property id readHandle, inputPipe, experimentConsole;
 @property NSMutableArray *pendingSaves;
@@ -248,8 +251,10 @@ int main(int argc, char **argv) { @autoreleasepool {
         // A save that fails, or that is cancelled, starts nothing; the next Typeset starts, with its own engine.
         [events removeAllObjects];
         [p doJobForScript:BibtexEngine withError:NO runContinuously:NO];
+        p->taskDone = NO;
         FinishSaving(p, 0, NO);
-        REQUIRE(Started() == 0 && !p->useTempEngine);
+        // A script waiting with taskdone goes on (Issue #92).
+        REQUIRE(Started() == 0 && !p->useTempEngine && p->taskDone);
         [p doJob:LatexEngine withError:NO runContinuously:NO];
         Finish(p, 0);
         REQUIRE(Started() == 1 && [events containsObject:@"started Typeset"]);
@@ -317,6 +322,7 @@ if '--mutations' in sys.argv:
         'Abort not recorded': ('abort', '    abortedTypesetRequest = typesetRequest;\n', ''),
         'Alternate carried over': ('job', '\tfromAlternate = NO;\n', ''),
         'a failed save starts the job': ('save', 'if (request == abortedTypesetRequest || ! didSave) {', 'if (request == abortedTypesetRequest) {'),
+        'a script waits after a failed save': ('save', '        taskDone = YES;\n        return;\n    }\n    [self RescanMagicComments', '        return;\n    }\n    [self RescanMagicComments'),
         'the answer goes on after an Abort': ('sheet', 'if (request != typesetRequest || request == abortedTypesetRequest)', 'if (request != typesetRequest)'),
         'the answer of a replaced Typeset goes on': ('sheet', 'if (request != typesetRequest || request == abortedTypesetRequest)', 'if (request == abortedTypesetRequest)'),
     }

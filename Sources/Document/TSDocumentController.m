@@ -267,7 +267,7 @@ static BOOL TSReviewingForQuit;
 {
     NSMutableArray<TSDocument *> *documents = [NSMutableArray array];
     for (NSDocument *document in [self documents])
-        if ([document isKindOfClass: [TSDocument class]] && TSAnnotationIsDirty([(TSDocument *)document annotationModel]))
+        if ([document isKindOfClass: [TSDocument class]] && [(TSDocument *)document annotationsUnsaved])
             [documents addObject: (TSDocument *)document];
     return documents;
 }

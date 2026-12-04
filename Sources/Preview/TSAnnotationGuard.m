@@ -5,6 +5,8 @@
 
 #import "TSAnnotationGuard.h"
 #import <objc/runtime.h>
+#include <sys/stat.h>
+#include <errno.h>
 
 const TSAnnotationToken TSAnnotationTokenNone = 0;
 const TSAnnotationToken TSAnnotationTokenClose = 1;
@@ -175,8 +177,13 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
     NSMutableArray<NSURL *> *existing = [NSMutableArray array];
     for (NSURL *file in protectedFiles) {
         NSURL *fresh = TSFreshFileURL(file);
-        if (![fresh checkResourceIsReachableAndReturnError:NULL])
-            continue;
+        // Gone: nothing to keep. Any other reason it cannot be looked at: nothing may be removed.
+        struct stat info;
+        if (lstat(fresh.fileSystemRepresentation, &info) != 0) {
+            if (errno == ENOENT || errno == ENOTDIR)
+                continue;
+            return NO;
+        }
         id identifier = nil;
         if (![fresh getResourceValue:&identifier forKey:NSURLFileResourceIdentifierKey error:NULL] || identifier == nil)
             return NO;

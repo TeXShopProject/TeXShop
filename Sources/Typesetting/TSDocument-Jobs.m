@@ -861,6 +861,8 @@ static NSString *const TSDvipsConversionScript =
     if (request == abortedTypesetRequest || ! didSave) {
         useTempEngine = NO;
         fromMenu = NO;
+        // Nothing starts: a script waiting with taskdone goes on.
+        taskDone = YES;
         return;
     }
     [self RescanMagicComments: self];
@@ -1290,6 +1292,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
         NSLog(@"Typesetting stopped by an exception: %@: %@", [exception name], [exception reason]);
         useTempEngine = NO;
         fromMenu = NO;
+        taskDone = YES;
+        if (self.texTask == nil)
+            [self endTypesetAnnotationLock];
     }
 }
 
@@ -2003,6 +2008,8 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 			break;
 			
 		case NSAlertOtherReturn:
+			// Nothing starts: a script waiting with taskdone goes on.
+			taskDone = YES;
 			break;
 	}
 }
@@ -2559,7 +2566,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                 endDate = [myAttributes objectForKey:NSFileModificationDate];
                 // A PDF with unsaved annotations is kept: the new one is shown when they are dealt with (Issue #92).
                 BOOL pdfChanged = (self.startDate == nil) || ! [self.startDate isEqualToDate: endDate] || self.annotationPDFUpdatePending;
-                if (pdfChanged && [self keepAnnotatedPDFAfterTypeset])
+                if (pdfChanged && [self keepAnnotatedPDFAfterTypesetAtPath: imagePath])
                     alreadyFound = YES;
                 else if (pdfChanged) {
                     alreadyFound = YES;
@@ -2787,7 +2794,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 				myAttributes = [[NSFileManager defaultManager] attributesOfItemAtPath: imagePath error:NULL];
 				endDate = [myAttributes objectForKey:NSFileModificationDate];
 				BOOL pdfChanged = (self.startDate == nil) || ! [self.startDate isEqualToDate: endDate] || self.annotationPDFUpdatePending;
-				if (pdfChanged && [self keepAnnotatedPDFAfterTypeset])
+				if (pdfChanged && [self keepAnnotatedPDFAfterTypesetAtPath: imagePath])
 					alreadyFound = YES;
 				else if (pdfChanged) {
 					alreadyFound = YES;

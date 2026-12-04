@@ -87,6 +87,17 @@
 
 @end
 
+// A PDF with pages, before the one with unsaved annotations is given up for it.
+static BOOL TSAnnotationPDFIsReadable(NSString *path)
+{
+    CGPDFDocumentRef document = path ? CGPDFDocumentCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path]) : NULL;
+    if (document == NULL)
+        return NO;
+    BOOL readable = CGPDFDocumentGetNumberOfPages(document) > 0;
+    CGPDFDocumentRelease(document);
+    return readable;
+}
+
 // Tests put their own answers in place of the panels.
 static id<TSAnnotationGuardUI> TSAnnotationGuardUIInUse;
 
@@ -118,8 +129,11 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
 - (void)document:(NSDocument *)document shouldClose:(BOOL)shouldClose contextInfo:(void *)contextInfo
 {
     TSDocument *host = self.document;
-    if (shouldClose && host && ![host annotationModelMayBeDiscardedWithToken:self.token])
+    // Annotations changed meanwhile, as while the text was asked to be saved: they are not lost.
+    if (shouldClose && host && ![host annotationModelMayBeDiscardedWithToken:self.token]) {
+        NSBeep();
         shouldClose = NO;
+    }
     if (!shouldClose)
         [host revokeAnnotationDiscardWithToken:self.token];
     if (self.delegate && self.selector)
@@ -225,7 +239,12 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
 - (BOOL)annotationModelMayBeDiscardedWithToken:(TSAnnotationToken)token
 {
     PDFDocument *model = self.annotationModel;
-    return !TSAnnotationIsBusy(model) && TSAnnotationMayDiscard(model, token);
+    return !TSAnnotationIsBusy(model) && TSAnnotationMayDiscard(model, token) && ![self annotationTextPending];
+}
+
+- (BOOL)annotationsUnsaved
+{
+    return TSAnnotationIsDirty(self.annotationModel) || [self annotationTextPending];
 }
 
 - (void)revokeAnnotationDiscardWithToken:(TSAnnotationToken)token
@@ -346,7 +365,19 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
         [self refuseScriptCommandForAnnotations:command];
         return;
     }
-    [self refreshPDFAndBringFront:front interactive:interactive];
+    if (TSAnnotationEditingLockOwner(model) != TSAnnotationTokenNone) {
+        [self refuseScriptCommandForAnnotations:command];
+        return;
+    }
+    // Not read because the annotations were kept: the script is told.
+    if (![self refreshPDFAndBringFront:front interactive:interactive] && [self annotationsUnsaved])
+        [self refuseScriptCommandForAnnotations:command];
+}
+
+- (void)readPendingAnnotatedPDF
+{
+    if (_annotationPDFUpdatePending)
+        [self refreshPDFAndBringFront:NO interactive:YES orderWindow:![self useFullSplitWindow]];
 }
 
 // close saving no: the script lets the annotations go. Otherwise they are asked about.
@@ -418,13 +449,15 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
 
 // The run ended: whether its PDF is shown. A PDF that may not be discarded stays, and the new
 // one is shown after the next question (Command-1, or the next typeset run).
-- (BOOL)keepAnnotatedPDFAfterTypeset
+- (BOOL)keepAnnotatedPDFAfterTypesetAtPath:(NSString *)path
 {
     PDFDocument *model = self.annotationModel;
-    if (!TSAnnotationIsBusy(model) && TSAnnotationMayDiscard(model, TSAnnotationTokenForTypeset(typesetRequest))) {
+    if (!TSAnnotationIsBusy(model) && TSAnnotationMayDiscard(model, TSAnnotationTokenForTypeset(typesetRequest))
+        && (!TSAnnotationIsDirty(model) || TSAnnotationPDFIsReadable(path))) {
         _annotationPDFUpdatePending = NO;
         return NO;
     }
+    // Unsaved annotations are not given up for a PDF that cannot be shown.
     _annotationPDFUpdatePending = YES;
     return YES;
 }

@@ -39,7 +39,8 @@ MUTATIONS = {
         '    if (window == _attachedWindow || TSIsSharedPanel(window) || window == _textPopover.view.window)\n        return;\n    _ownsColorPanel = _ownsFontPanel = NO;\n',
         '    return;\n'),
     'no-binding-check': ('TSAnnotationTextPopover.m',
-        '                 && [self changed] && [self bindingIsValid];\n', '                 && [self changed];\n'),
+        '                 && [self changed] && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);\n',
+        '                 && [self changed] && TSAnnotationEditingAllowed(_boundDocument);\n'),
     'hide-keeps-edit-mode': ('TSDocument-AnnotationBar.m',
         '    if (window == nil)\n        return;\n    [self setAnnotationEditMode:NO];\n', '    if (window == nil)\n        return;\n'),
     'no-minimum-width': ('TSAnnotationBar.m', '    minSize.width = MAX(minSize.width, _compactWidth);\n', ''),
@@ -55,6 +56,9 @@ MUTATIONS = {
         '- (void)removeStreams:(id)sender\n{\n    if (!_host.annotationEditMode)\n        return;\n', '- (void)removeStreams:(id)sender\n{\n'),
     'no-update-after-tool': ('TSAnnotationBar.m', '    // The new annotation is selected: Edit Text follows at once.\n    [self updateControls];\n', ''),
     'close-discards-first': None,
+    'popover-while-locked': ('TSAnnotationTextPopover.m', '    if (!TSAnnotationEditingAllowed(view.document)) {\n', '    if (NO) {\n'),
+    'write-while-locked': ('TSAnnotationTextPopover.m', ' && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);', ' && [self bindingIsValid];'),
+    'pending-text-unseen': ('TSAnnotationTextPopover.m', '    return self.shown && document != nil && _boundDocument == document && [self changed];', '    return NO;'),
     'commit-is-no-edit': ('TSAnnotationTextPopover.m', '        TSAnnotationNoteEdit(_boundDocument);\n', ''),
     'close-discards-text': ('TSDocument-AnnotationBar.m', '    [_annotationBar.textPopover commitBeforeSaving];\n    [self setAnnotationEditMode:NO];\n', '    [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self setAnnotationEditMode:NO];\n'),
     'bar-spans-one-window': ('TSDocument-AnnotationBar.m',
@@ -669,6 +673,21 @@ static void TestPopover(void) {
     open(a, first);
     [popover.okButton performClick:nil];
     Check(TSAnnotationEditGeneration(first.document) == generation + 1, @"OK with nothing changed is no edit");
+
+    // Text typed and not yet put in counts as unsaved (Issue #92).
+    open(a, first);
+    Check(![popover hasUncommittedTextForDocument:first.document], @"an unchanged popover holds no text");
+    popover.textView.string = @"Typed";
+    Check([popover hasUncommittedTextForDocument:first.document] && ![popover hasUncommittedTextForDocument:MakeDocument()],
+          @"changed text in the popover is unsaved, for its own PDF only");
+    // While typesetting may replace the PDF, the text is not put in, and the popover does not open.
+    TSAnnotationLockEditing(first.document, 16);
+    [popover.okButton performClick:nil];
+    Check(!popover.shown && [a.contents isEqual:@"New text"] && TSAnnotationEditGeneration(first.document) == generation + 1,
+          @"OK while typesetting writes nothing");
+    open(a, first);
+    Check(!popover.shown, @"the popover does not open while typesetting");
+    TSAnnotationUnlockEditing(first.document, 16);
 
     open(a, first); popover.textView.string = @"Escaped";
     [popover finishWithReason:TSAnnotationTextFinishCancel];

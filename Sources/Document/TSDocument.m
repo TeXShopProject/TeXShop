@@ -8107,7 +8107,7 @@ if (! useFullSplitWindow) {
 - (BOOL)annotationsKeepPDF
 {
     PDFDocument *model = self.annotationModel;
-    return TSAnnotationIsDirty(model) || !TSAnnotationEditingAllowed(model);
+    return TSAnnotationIsDirty(model) || !TSAnnotationEditingAllowed(model) || [self annotationTextPending];
 }
 
 - (BOOL)externalPDFReloadBlocked
@@ -8276,8 +8276,13 @@ if (! useFullSplitWindow) {
 	[self refreshPDFAndBringFront: front interactive: YES];
 }
 
-// NO: the PDF was not read again.
 - (BOOL)refreshPDFAndBringFront:(BOOL)front interactive:(BOOL)interactive
+{
+	return [self refreshPDFAndBringFront: front interactive: interactive orderWindow: YES];
+}
+
+// NO: the PDF was not read again. Without orderWindow, the Preview window is left where it is.
+- (BOOL)refreshPDFAndBringFront:(BOOL)front interactive:(BOOL)interactive orderWindow:(BOOL)orderWindow
 {
 	NSPDFImageRep	*tempRep;
 	NSString		*pdfPath = [self previewPDFPath];
@@ -8285,6 +8290,12 @@ if (! useFullSplitWindow) {
 
 	if (! [[NSFileManager defaultManager] fileExistsAtPath: pdfPath])
 		return NO;
+	// Typesetting that will replace the PDF runs: it is not read now, and it stays locked (Issue #92).
+	if (TSAnnotationEditingLockOwner(self.annotationModel) != TSAnnotationTokenNone) {
+		if (interactive)
+			NSBeep();
+		return NO;
+	}
 	// Unsaved annotations are asked about first (Issue #92).
 	if (! TSAnnotationGuardGoesOn([self guardAnnotationsWithToken: TSAnnotationTokenRefresh interactive: interactive]))
 		return NO;
@@ -8308,7 +8319,7 @@ if (! useFullSplitWindow) {
 			[self.pdfKitWindow setRepresentedFilename: pdfPath];
 			[self showPreviewTitleForPath: pdfPath];
 				[self fillLogWindowIfVisible];
-			if ((front) || (![self.pdfKitWindow isVisible])) {
+			if (orderWindow && ((front) || (![self.pdfKitWindow isVisible]))) {
 				[[NSApplication sharedApplication] activateIgnoringOtherApps: YES];
 				[self.pdfKitWindow makeKeyAndOrderFront: self];
 			}
@@ -12561,6 +12572,9 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
         toPreview = YES;
     else if ([self.fullSplitDivider isFolded: YES])
         toPreview = NO;
+    // A PDF kept for its unsaved annotations after typesetting is replaced now, after asking (Issue #92).
+    if (toPreview)
+        [self readPendingAnnotatedPDF];
     [self revealFullSplitSide: ! toPreview];
     if (toPreview)
         [fullSplitWindow makeFirstResponder: [self fullSplitPreviewPart]];

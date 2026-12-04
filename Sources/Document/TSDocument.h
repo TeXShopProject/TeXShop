@@ -802,6 +802,7 @@ enum RootCommand
 - (void)takeOwnTextFileKindOfURL:(NSURL *)url;
 - (void) refreshPDFAndBringFront: (BOOL)front;
 - (BOOL) refreshPDFAndBringFront: (BOOL)front interactive: (BOOL)interactive;
+- (BOOL) refreshPDFAndBringFront: (BOOL)front interactive: (BOOL)interactive orderWindow: (BOOL)orderWindow;
 - (void)notePDFLoadedAtPath:(NSString *)path signature:(NSString *)signature changeTime:(NSString *)changeTime;
 - (BOOL)externalPDFChecksAllowed;
 - (void) refreshTEXT;
@@ -1024,6 +1025,8 @@ enum RootCommand
 // The second part of the Preview stops being shown.
 - (void)annotationPartWillCollapse:(PDFView *)view;
 - (void)annotationsWillBeSaved;
+// Text being typed for an annotation of the Preview's PDF, not in the annotation yet.
+- (BOOL)annotationTextPending;
 - (void)annotationWillBeRemoved:(PDFAnnotation *)annotation;
 - (void)annotationViewDocumentChanged:(NSNotification *)notification;
 @end
@@ -1041,6 +1044,10 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive;
 // Whether the action with this token may replace or close the PDF now.
 - (BOOL)annotationModelMayBeDiscardedWithToken:(TSAnnotationToken)token;
+// Unsaved annotations, or text being typed for one.
+- (BOOL)annotationsUnsaved;
+// A PDF kept after typesetting for its unsaved annotations: asks, and reads the new one.
+- (void)readPendingAnnotatedPDF;
 - (void)revokeAnnotationDiscardWithToken:(TSAnnotationToken)token;
 // Toolbar › Save Annotations…: all the pages, or the pages with annotations (`output`).
 - (void)saveAnnotationsOfModel:(PDFDocument *)model output:(PDFDocument *)output allPages:(BOOL)allPages;
@@ -1056,7 +1063,7 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void)takeTypesetRequestOptionsFrom:(TSDocument *)document;
 - (BOOL)typesetMayReplacePreviewWithEngine:(NSInteger)engine;
 - (BOOL)annotationsLetTypesetStart;
-- (BOOL)keepAnnotatedPDFAfterTypeset;
+- (BOOL)keepAnnotatedPDFAfterTypesetAtPath:(NSString *)path;
 - (void)endTypesetAnnotationLock;
 // AppleScript
 - (BOOL)annotationScriptCommand:(NSScriptCommand *)command mayTypesetWithEngine:(NSInteger)engine;

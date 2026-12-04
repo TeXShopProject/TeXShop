@@ -17,7 +17,13 @@ alert and the save panel, and real PDFs and files in a private folder. Checks:
   opened by itself may be saved over its own file; the names proposed; the pages with annotations
   are an export, which leaves the PDF unsaved; the files saved to are remembered;
 - Trash Aux: files the annotations were saved to, and folders that hold them, stay, also through
-  a symbolic link or another case; nothing is trashed when such a file cannot be identified.
+  a symbolic link or another case; nothing is trashed when such a file cannot be identified or
+  looked at (a folder that cannot be read).
+- after typesetting: only a PDF that can be shown replaces unsaved annotations, and only with the
+  Don't Save of that run; the end of a run unlocks only its own lock and takes its Don't Save back;
+- reading the PDF again (production refreshPDFAndBringFront:interactive:orderWindow:): not while a
+  run will replace it, nothing asked then; otherwise only after asking, and the answer is used up;
+- text typed in the popover and not yet put in keeps the PDF from being discarded.
 
 --mutations breaks each rule in turn; every mutation must make the test fail.
 """
@@ -34,11 +40,19 @@ names = ['- (NSArray<NSURL *> *)annotationForbiddenURLs', '- (NSString *)annotat
          '- (void)noteAnnotationSaveToURL:', '- (TSAnnotationGuardResult)guardAnnotationsWithToken:',
          '- (BOOL)annotationModelMayBeDiscardedWithToken:', '- (void)revokeAnnotationDiscardWithToken:',
          '- (void)saveAnnotationsOfModel:']
+names += ['- (BOOL)keepAnnotatedPDFAfterTypesetAtPath:', '- (void)endTypesetAnnotationLock']
 methods = [method(category, n) for n in names]
 fragments = [(n, category, m) for n, m in zip(names, methods)]
+# Whether a PDF typesetting wrote can be shown, and reading the PDF again (Issue #92, second audit).
+readable = method(category, 'static BOOL TSAnnotationPDFIsReadable(NSString *path)')
+document_source = (root / 'Sources/Document/TSDocument.m').read_text(encoding='utf-8')
+refresh = method(document_source, '- (BOOL)refreshPDFAndBringFront:(BOOL)front interactive:(BOOL)interactive orderWindow:(BOOL)orderWindow')
+fragments += [('TSAnnotationPDFIsReadable', category, readable), ('refreshPDFAndBringFront:interactive:orderWindow:', document_source, refresh)]
+methods += [refresh]
 
 PROGRAM = r'''
 #import <Cocoa/Cocoa.h>
+#include <sys/stat.h>
 #import "TestAppKitIsolation.h"
 #import "TSAnnotationGuard.h"
 static int failures;
@@ -77,20 +91,47 @@ static NSURL *cloneURL;
 static NSURL *TSExternalPDFCloneURL(PDFDocument *model) { return cloneURL; }
 
 // The document, reduced to what the save methods use.
+READABLE
+// The Preview, for reading the PDF again: what it was asked to show is recorded, nothing is on screen.
+@interface Part : NSObject
+@property (copy) NSString *shownPath;
+@property PDFDocument *document;
+@end
+@implementation Part
+- (void)reShowWithPath:(NSString *)path { self.shownPath = path; }
+- (void)prepareSecond {}
+- (void)reShowForSecond {}
+@end
+@interface PreviewWindow : NSObject
+@property BOOL windowIsSplit;
+@property (getter=isVisible) BOOL visible;
+@end
+@implementation PreviewWindow
+- (void)setRepresentedFilename:(NSString *)name {}
+- (void)makeKeyAndOrderFront:(id)sender { abort(); }
+@end
 @interface TSDocument : NSObject {
 @public
     NSMutableArray<NSURL *> *_annotationRescueURLs;
     NSURL *_annotationSaveURL, *_annotationExportURL;
+    NSUInteger typesetRequest;
+    BOOL _annotationPDFUpdatePending, _pdfRefreshTryAgain, PDFfromKit;
 }
+@property BOOL annotationPDFUpdatePending;
+@property Part *myPDFKitView, *myPDFKitView2;
+@property PreviewWindow *pdfKitWindow;
 @property PDFDocument *annotationModel;
 @property (copy) NSString *pdfPath, *displayName;
-@property BOOL isPDF;
+@property BOOL isPDF, textPending;
 @property NSUInteger externalPDFGeneration, commits;
 @property (copy) NSString *externalPDFPendingSignature;
 @end
 @implementation TSDocument
 - (NSString *)previewPDFPath { return self.pdfPath; }
 - (BOOL)documentIsPDF { return self.isPDF; }
+- (BOOL)annotationTextPending { return self.textPending; }
+- (void)showPreviewTitleForPath:(NSString *)path {}
+- (void)fillLogWindowIfVisible {}
 - (void)annotationsWillBeSaved { self.commits++; [user.log addObject:@"committed"]; if (self.annotationModel) TSAnnotationNoteEdit(self.annotationModel); }
 METHODS
 @end
@@ -280,11 +321,93 @@ static void TestDocument(void)
     CHECK(TSAnnotationFilterProtected(candidates, @[rescue], &kept), "the rescue file is identified");
     CHECK([kept isEqual:(@[In(@"t/main.log").path, same.path])], "the rescue file and the folder that holds it stay; another file of that name goes");
     CHECK(TSAnnotationFilterProtected(candidates, @[In(@"t/gone.pdf")], &kept) && kept.count == candidates.count, "a rescue file that is gone protects nothing");
+    CHECK(TSAnnotationFilterProtected(candidates, @[In(@"t/main.log/x.pdf")], &kept) && kept.count == candidates.count, "a rescue path through a file protects nothing");
+    // A rescue file in a folder that cannot be read: it may be there, so nothing is trashed.
+    NSURL *closed = In(@"t/closed");
+    Touch(In(@"t/closed/rescue.pdf"));
+    chmod(closed.fileSystemRepresentation, 0);
+    kept = @[@"untouched"];
+    BOOL told = TSAnnotationFilterProtected(candidates, @[In(@"t/closed/rescue.pdf")], &kept);
+    chmod(closed.fileSystemRepresentation, 0755);
+    CHECK(!told && kept == nil, "a rescue file that cannot be looked at keeps everything");
     CHECK(TSAnnotationSameFile(In(@"t/link/rescue.pdf"), rescue) && TSAnnotationDirectoryHoldsFile(In(@"t"), rescue)
           && !TSAnnotationDirectoryHoldsFile(rescue, rescue), "same file and holding folder");
     // A PDF typesetting has not written yet is the same file under another case of its name.
     CHECK(TSAnnotationSameFile(In(@"t/new/Out.pdf"), In(@"t/new/./out.PDF")) && !TSAnnotationSameFile(In(@"t/new/Out.pdf"), In(@"t/new/Out2.pdf")),
           "a file not written yet is told by its name");
+    // Don't Save lets the close go on, but not text typed in the open popover since (Issue #92, F1).
+    user = [User new];
+    d = [TSDocument new];
+    d.annotationModel = MakePDF();
+    d.pdfPath = In(@"pending/main.pdf").path; d.displayName = @"main.tex";
+    TSAnnotationNoteEdit(d.annotationModel);
+    [user.answers addObject:@(TSAnnotationAnswerDontSave)];
+    CHECK([d guardAnnotationsWithToken:TSAnnotationTokenClose interactive:YES] == TSAnnotationGuardDiscardApproved
+          && [d annotationModelMayBeDiscardedWithToken:TSAnnotationTokenClose], "Don't Save lets the close discard the PDF");
+    d.textPending = YES;
+    CHECK(![d annotationModelMayBeDiscardedWithToken:TSAnnotationTokenClose], "text not yet put in keeps the PDF");
+    d.textPending = NO;
+    [d revokeAnnotationDiscardWithToken:TSAnnotationTokenClose];
+    CHECK(![d annotationModelMayBeDiscardedWithToken:TSAnnotationTokenClose], "taken back, the PDF is kept");
+}
+
+// After typesetting, and when the PDF is read again (Issue #92).
+static void TestTypesetAndRefresh(void)
+{
+    user = [User new];
+    TSDocument *d = [TSDocument new];
+    d.annotationModel = MakePDF();
+    d.pdfPath = In(@"r/main.pdf").path; d.displayName = @"main.tex";
+    Touch(In(@"r/empty.pdf"));
+    CHECK([MakePDF() writeToURL:In(@"r/main.pdf")], "the new PDF is written");
+    d->typesetRequest = 7;
+    TSAnnotationToken typeset = TSAnnotationTokenForTypeset(7);
+    // Don't Save for this run: a PDF that can be shown replaces the annotations; an empty or damaged one does not.
+    TSAnnotationNoteEdit(d.annotationModel);
+    [user.answers addObject:@(TSAnnotationAnswerDontSave)];
+    [d guardAnnotationsWithToken:typeset interactive:YES];
+    CHECK([d keepAnnotatedPDFAfterTypesetAtPath:In(@"r/empty.pdf").path] && d.annotationPDFUpdatePending,
+          "an empty PDF does not replace unsaved annotations");
+    CHECK([d keepAnnotatedPDFAfterTypesetAtPath:In(@"r/missing.pdf").path], "a missing PDF does not replace them");
+    CHECK(![d keepAnnotatedPDFAfterTypesetAtPath:In(@"r/main.pdf").path] && !d.annotationPDFUpdatePending,
+          "a PDF that can be shown replaces them");
+    // Another run's answer does not count.
+    d->typesetRequest = 8;
+    CHECK([d keepAnnotatedPDFAfterTypesetAtPath:In(@"r/main.pdf").path], "Don't Save was for another run");
+    // Saved annotations: the new PDF is shown, whatever it is.
+    CHECK(TSAnnotationWriteAllPages(d.annotationModel, In(@"r/saved.pdf")), "the annotations are saved");
+    CHECK(![d keepAnnotatedPDFAfterTypesetAtPath:In(@"r/empty.pdf").path], "nothing unsaved: the PDF is replaced");
+
+    // The end of a run unlocks only a run's lock, and takes its Don't Save back.
+    TSAnnotationNoteEdit(d.annotationModel);
+    [user.answers addObject:@(TSAnnotationAnswerDontSave)];
+    [d guardAnnotationsWithToken:typeset interactive:YES];
+    TSAnnotationLockEditing(d.annotationModel, typeset);
+    [d endTypesetAnnotationLock];
+    CHECK(TSAnnotationEditingAllowed(d.annotationModel) && !TSAnnotationMayDiscard(d.annotationModel, typeset), "the end of a run unlocks and takes Don't Save back");
+    TSAnnotationLockEditing(d.annotationModel, TSAnnotationTokenRefresh);
+    [d endTypesetAnnotationLock];
+    CHECK(!TSAnnotationEditingAllowed(d.annotationModel), "the end of a run leaves another lock");
+    TSAnnotationUnlockEditing(d.annotationModel, TSAnnotationTokenRefresh);
+
+    // Reading the PDF again: not while a run will replace it, and not before asking.
+    d.myPDFKitView = [Part new]; d.myPDFKitView2 = [Part new]; d.pdfKitWindow = [PreviewWindow new];
+    d.pdfKitWindow.visible = YES;
+    TSAnnotationLockEditing(d.annotationModel, typeset);
+    NSUInteger asked = user.asked;
+    [user.answers addObject:@(TSAnnotationAnswerDontSave)];
+    CHECK(![d refreshPDFAndBringFront:NO interactive:YES orderWindow:NO] && d.myPDFKitView.shownPath == nil && user.asked == asked,
+          "a run will replace the PDF: it is not read, and nothing is asked");
+    [user.answers removeAllObjects];
+    CHECK(TSAnnotationEditingLockOwner(d.annotationModel) == typeset, "the run keeps its lock");
+    TSAnnotationUnlockEditing(d.annotationModel, typeset);
+    CHECK(![d refreshPDFAndBringFront:NO interactive:NO orderWindow:NO] && d.myPDFKitView.shownPath == nil,
+          "no one to ask: unsaved annotations are kept");
+    [user.answers addObject:@(TSAnnotationAnswerDontSave)];
+    d.annotationPDFUpdatePending = YES;
+    CHECK([d refreshPDFAndBringFront:NO interactive:YES orderWindow:NO] && [d.myPDFKitView.shownPath isEqual:d.pdfPath]
+          && !d.annotationPDFUpdatePending && !TSAnnotationMayDiscard(d.annotationModel, TSAnnotationTokenRefresh),
+          "Don't Save: the PDF is read, and the answer is used up");
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
@@ -293,14 +416,15 @@ int main(int argc, char **argv) { @autoreleasepool {
     TestState();
     TestQuestion();
     TestDocument();
+    TestTypesetAndRefresh();
     if (failures) return 1;
     printf("PASS: unsaved annotations are asked about, saved where asked, and kept from Trash Aux\n");
 } return 0; }
 '''
 
 
-def run(guard_text, methods_text, label):
-    program = PROGRAM.replace('METHODS', '\n'.join(methods_text))
+def run(guard_text, methods_text, label, readable_text=readable):
+    program = PROGRAM.replace('METHODS', '\n'.join(methods_text)).replace('READABLE', readable_text)
     with tempfile.TemporaryDirectory(prefix='texshop-annotation-guard-') as tmp:
         tmp = Path(tmp)
         (tmp / 'test.m').write_text(program, encoding='utf-8')
@@ -319,7 +443,7 @@ if result.returncode:
     print(result.stderr, end='')
     raise SystemExit('FAIL: the question about unsaved annotations')
 if '--mutations' in sys.argv:
-    G, M = 'guard', 'methods'
+    G, M, R = 'guard', 'methods', 'readable'
     mutations = {
         'Don\'t Save for any action': (G, '    return token != TSAnnotationTokenNone && state.discardToken == token\n        && state.discardGeneration == state.editGeneration;',
                                        '    return state.discardToken != TSAnnotationTokenNone;'),
@@ -331,25 +455,37 @@ if '--mutations' in sys.argv:
         'asked while busy': (G, '    if (TSAnnotationIsBusy(model))\n        return TSAnnotationGuardRefused;\n    if (TSAnnotationMayDiscard', '    if (TSAnnotationMayDiscard'),
         'replaced file allowed': (G, '                if (TSURLIsForbidden(url, target.forbiddenURLs)) {', '                if (NO) {'),
         'edits while asked': (G, '    TSAnnotationSetBusy(model, YES);\n    TSAnnotationGuardResult result', '    TSAnnotationGuardResult result'),
+        'unreadable rescue file skipped': (G, '            if (errno == ENOENT || errno == ENOTDIR)\n                continue;\n            return NO;', '            continue;'),
         'holding folder trashed': (G, ' || TSAnnotationDirectoryHoldsFile(candidate, file)) {', ') {'),
         'case or link not followed': (G, '    NSArray<NSString *> *ca = TSResolvedComponents(a), *cb = TSResolvedComponents(b);\n    return ca.count == cb.count && TSSameComponents(ca, cb, ca.count);',
                                       '    return [a.path isEqual:b.path];'),
+        'pending text discarded': (M, ' && ![self annotationTextPending]', ''),
         'no commit first': (M, '    [self annotationsWillBeSaved];\n', ''),
         'source PDF allowed': (M, '    if (path && ![self documentIsPDF])\n        [urls addObject:', '    if (NO)\n        [urls addObject:'),
         'export saves the PDF': (M, 'BOOL written = allPages ? TSAnnotationWriteAllPages(model, url) : [output writeToURL:url];',
                                  'BOOL written = TSAnnotationWriteAllPages(model, url);'),
         'rescue file forgotten': (M, '    if (!known)\n        [_annotationRescueURLs addObject:url];\n', ''),
         'stale external change loaded': (M, '        self.externalPDFGeneration = self.externalPDFGeneration + 1;\n', ''),
+        'an empty PDF replaces annotations': (R, '{\n    CGPDFDocumentRef document', '{\n    return YES;\n    CGPDFDocumentRef document'),
+        'the readable check ignored': (M, ' && (!TSAnnotationIsDirty(model) || TSAnnotationPDFIsReadable(path))) {', ') {'),
+        'any run\'s answer replaces': (M, ' && TSAnnotationMayDiscard(model, TSAnnotationTokenForTypeset(typesetRequest))', ''),
+        'the end of a run keeps Don\'t Save': (M, '        TSAnnotationRevokeDiscard(model, owner);\n', ''),
+        'the end of a run unlocks any lock': (M, '    if (owner >= TSAnnotationTokenForTypeset(0)) {', '    if (owner != TSAnnotationTokenNone) {'),
+        'read while a run will replace it': (M, '\tif (TSAnnotationEditingLockOwner(self.annotationModel) != TSAnnotationTokenNone) {', '\tif (NO) {'),
+        'read without asking': (M, '\tif (! TSAnnotationGuardGoesOn([self guardAnnotationsWithToken: TSAnnotationTokenRefresh interactive: interactive]))\n\t\treturn NO;\n', ''),
+        'Don\'t Save kept after reading': (M, '\t[self revokeAnnotationDiscardWithToken: TSAnnotationTokenRefresh];\n\treturn read;', '\treturn read;'),
     }
     for name, (where, before, after) in mutations.items():
-        g, ms = guard, list(methods)
+        g, ms, rd = guard, list(methods), readable
         if where == G:
             assert g.count(before) == 1, name; g = g.replace(before, after)
+        elif where == R:
+            assert rd.count(before) == 1, name; rd = rd.replace(before, after)
         else:
             hits = [i for i, m in enumerate(ms) if before in m]
             assert len(hits) == 1 and ms[hits[0]].count(before) == 1, name
             ms[hits[0]] = ms[hits[0]].replace(before, after)
-        r = run(g, ms, name)
+        r = run(g, ms, name, rd)
         assert r.returncode and 'FAIL' in r.stderr, (name, r.stdout, r.stderr)
         print('DETECTED', name, '-', r.stderr.strip().splitlines()[0])
 print('PASS: run-annotation-guard')

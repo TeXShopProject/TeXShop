@@ -216,6 +216,11 @@
     [_annotationBar.textPopover discardIfBoundToView:view];
 }
 
+- (BOOL)annotationTextPending
+{
+    return [_annotationBar.textPopover hasUncommittedTextForDocument:self.myPDFKitView.document];
+}
+
 - (void)annotationsWillBeSaved
 {
     [_annotationBar.textPopover commitBeforeSaving];

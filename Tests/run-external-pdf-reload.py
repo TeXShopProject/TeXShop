@@ -28,7 +28,8 @@ controller+='\n'+'\n'.join(method(s,x) for x in ['- (void)finishExternalPDFCheck
 controller=controller.replace('TSExternalPDFSnapshot(', 'CountedSnapshot(')
 mutations={
  'annotationdirty': ('return TSAnnotationIsDirty(model) ||', 'return'),
- 'annotationlock': ('|| !TSAnnotationEditingAllowed(model);', ';'),
+ 'annotationlock': ('|| !TSAnnotationEditingAllowed(model) ||', '||'),
+ 'annotationtext': (' || [self annotationTextPending];', ';'),
  'inline': ('dispatch_async(self.externalPDFQueue, ^{', 'RunInline(^{'),
  'generation': ('generation == self.externalPDFGeneration && ', ''),
  'taskdone': ('return ![self externalPDFChecksAllowed] || ', 'return ![self externalPDFChecksAllowed] || !taskDone || '),
@@ -100,6 +101,7 @@ static void Saved(PDFDocument *d) { TSAnnotationNoteFullSave(d, TSAnnotationEdit
 @property NSTask *texTask;
 @property BOOL useOldSyncParser, useConTeXtSyncParser;
 @property (readonly) PDFDocument *annotationModel;
+@property BOOL textPending;
 @property NSInteger documentType;
 @property NSString *externalPDFLoadedSignature,*externalPDFPendingSignature,*externalPDFLoadedChangeTime,*shownPDFSignature,*shownPDFChangeTime;
 @property TSExternalPDFContent *externalPDFLoadedContent;
@@ -122,6 +124,7 @@ static void Saved(PDFDocument *d) { TSAnnotationNoteFullSave(d, TSAnnotationEdit
 @end
 @implementation TSDocument
 - (PDFDocument *)annotationModel {return self.myPDFKitView.document;}
+- (BOOL)annotationTextPending {return self.textPending;}
 - (void)showPreviewTitleForPath:(NSString *)path {}
 - (void)allocateSyncScanner {}
 - (void)allocateSyncScannerOld {}
@@ -233,6 +236,7 @@ int main(int argc,char **argv){@autoreleasepool{
  old=d.myPDFKitView.document;[[NSFileManager defaultManager]removeItemAtPath:path error:NULL];StablePoll(d);Check(d.myPDFKitView.document==old,@"Deleted PDF retains display");[changed writeToFile:path atomically:YES];StablePoll(d);Check(d.myPDFKitView.document!=old,@"Recreation reload");
  old=d.myPDFKitView.document;Unsaved(old);[first writeToFile:path atomically:YES];StablePoll(d);Check(d.myPDFKitView.document==old,@"Protect annotations");Saved(old);
  TSAnnotationLockEditing(old,99);StablePoll(d);Check(d.myPDFKitView.document==old,@"A typeset run that will replace the PDF blocks reload");TSAnnotationUnlockEditing(old,99);
+ d.textPending=YES;StablePoll(d);Check(d.myPDFKitView.document==old,@"Text typed in the popover and not yet put in blocks reload (Issue #92)");d.textPending=NO;
  TSAnnotationSetBusy(old,YES);StablePoll(d);Check(d.myPDFKitView.document==old,@"The question about annotations blocks reload");TSAnnotationSetBusy(old,NO);
  NSTask *job=[NSTask new];job.executableURL=[NSURL fileURLWithPath:@"/bin/sleep"];job.arguments=@[@"3"];
  [job launchAndReturnError:NULL];d.texTask=job;StablePoll(d);Check(d.myPDFKitView.document==old,@"Real running typesetter blocks reload");

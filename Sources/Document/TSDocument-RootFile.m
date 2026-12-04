@@ -87,6 +87,7 @@
 				} else if (task == RootForSwitchWindow) {
 					[obj setCallingWindow: textWindow];
                     if (usingFullSplitWindow) {
+                        [obj readPendingAnnotatedPDF];
                         [[(TSDocument*)obj fullSplitWindow] makeKeyAndOrderFront:nil];
                     } else {
                         [obj bringPdfWindowFront];
