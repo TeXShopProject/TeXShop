@@ -2,7 +2,9 @@
 """The ? of the sheet that changes the encoding from the status bar opens the section
 "change_encoding" of TeXShop's own help book, not the Mac User Guide (#90), and not the book of
 another TeXShop with the same title: the book is named by helpd's identifier "<book name>*<version>"
-after the books of the bundle are registered. The alert is
+after the books of the bundle are registered. The application registers them when it has finished
+launching; a section asked for before that registers them and opens when helpd has had time for them,
+and a refused registration is tried again. The alert is
 built by the production lines of -[TSDocument statusBarChoseEncoding:], verified byte for
 byte, with the production TSHelpAnchor.m; its help button is clicked in a window that is
 never shown. Every alert in Sources that shows a help button goes through TSHelpAnchor, every
@@ -13,7 +15,7 @@ import argparse, os, plistlib, re, subprocess, tempfile
 from pathlib import Path
 from source_tree import include_args, source_file
 
-MUTATIONS = ['no-delegate', 'nil-book', 'direct-alert', 'wrong-anchor', 'title-only', 'no-register', 'mark-direct', 'texroot-direct']
+MUTATIONS = ['no-delegate', 'nil-book', 'direct-alert', 'wrong-anchor', 'title-only', 'no-register', 'mark-direct', 'texroot-direct', 'no-wait', 'register-once', 'register-always', 'no-launch-register']
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=MUTATIONS)
 args = parser.parse_args()
@@ -22,6 +24,7 @@ document = source_file(root, 'TSDocument.m').read_text(encoding='utf-8')
 helper = source_file(root, 'TSHelpAnchor.m').read_text(encoding='utf-8')
 mark_menu = source_file(root, 'TSMarkMenu.m').read_text(encoding='utf-8')
 texroot = source_file(root, 'TSTeXRootSearchEntry.m').read_text(encoding='utf-8')
+delegate = source_file(root, 'TSAppDelegate.m').read_text(encoding='utf-8')
 
 
 def mutate(text, old, new):
@@ -32,7 +35,7 @@ def mutate(text, old, new):
 if args.mutation == 'no-delegate':
     helper = mutate(helper, '    alert.delegate = [self sharedInstance];\n', '')
 elif args.mutation == 'nil-book':
-    helper = mutate(helper, 'openHelpAnchor:anchor inBook:[self helpBookIdentifierForBundle:bundle]];', 'openHelpAnchor:anchor inBook:nil];')
+    helper = mutate(helper, 'NSString *book = [self helpBookIdentifierForBundle:NSBundle.mainBundle];', 'NSString *book = nil;')
 elif args.mutation == 'direct-alert':
     document = mutate(document, '\t\t[TSHelpAnchor showHelpButtonInAlert: alert anchor: @"change_encoding"];\n',
                       '\t\talert.showsHelp = YES;\n\t\talert.helpAnchor = @"change_encoding";\n')
@@ -41,7 +44,16 @@ elif args.mutation == 'wrong-anchor':
 elif args.mutation == 'title-only':
     helper = mutate(helper, 'return [NSString stringWithFormat:@"%@*%@", name, version];', 'return name;')
 elif args.mutation == 'no-register':
-    helper = mutate(helper, '    [manager registerBooksInBundle:bundle];\n', '')
+    helper = mutate(helper, '    [self registerHelpBooks];\n    NSString *book', '    NSString *book')
+elif args.mutation == 'no-wait':
+    helper = mutate(helper, '    if (wait <= 0) {', '    if (YES) {')
+elif args.mutation == 'register-once':
+    helper = mutate(helper, '    if (TSHelpBooksRegistered == nil && [NSHelpManager.sharedHelpManager registerBooksInBundle:NSBundle.mainBundle])\n        TSHelpBooksRegistered = [NSDate date];',
+                    '    if (TSHelpBooksRegistered == nil) {\n        [NSHelpManager.sharedHelpManager registerBooksInBundle:NSBundle.mainBundle];\n        TSHelpBooksRegistered = [NSDate date];\n    }')
+elif args.mutation == 'register-always':
+    helper = mutate(helper, 'if (TSHelpBooksRegistered == nil && [NSHelpManager', 'if ([NSHelpManager')
+elif args.mutation == 'no-launch-register':
+    delegate = mutate(delegate, '    dispatch_async(dispatch_get_main_queue(), ^{ [TSHelpAnchor registerHelpBooks]; });\n', '')
 elif args.mutation == 'mark-direct':
     mark_menu = mutate(mark_menu, '[TSHelpAnchor openAnchor:@"marks"];',
                        '[NSHelpManager.sharedHelpManager openHelpAnchor:@"marks" inBook:[bundle objectForInfoDictionaryKey:@"CFBundleHelpBookName"]];')
@@ -56,6 +68,7 @@ sources[source_file(root, 'TSDocument.m')] = document
 sources[source_file(root, 'TSHelpAnchor.m')] = helper
 sources[source_file(root, 'TSMarkMenu.m')] = mark_menu
 sources[source_file(root, 'TSTeXRootSearchEntry.m')] = texroot
+sources[source_file(root, 'TSAppDelegate.m')] = delegate
 for path, text in sorted(sources.items()):
     if path.name == 'TSHelpAnchor.m':
         continue
@@ -68,6 +81,11 @@ if re.search(r'inBook:\s*nil', helper):
 for name, text, anchor in (('TSMarkMenu.m', mark_menu, 'marks'), ('TSTeXRootSearchEntry.m', texroot, 'texroot_search')):
     if f'[TSHelpAnchor openAnchor:@"{anchor}"];' not in text:
         failures.append(f'{name} does not open {anchor} with TSHelpAnchor')
+# The books are registered when the application has finished launching.
+launch = delegate[delegate.index('- (void)applicationDidFinishLaunching:'):]
+launch = launch[:launch.index('\n}\n')]
+if '[TSHelpAnchor registerHelpBooks]' not in launch:
+    failures.append('TSAppDelegate.m does not register the help books when the application has finished launching')
 
 # The production lines that build the sheet, from NSAlert creation to the help button.
 start = document.find('\t\tNSAlert *alert = [[NSAlert alloc] init];\n\t\talert.messageText = NSLocalizedString(@"Change Text Encoding"')

@@ -9,8 +9,9 @@ NS_ASSUME_NONNULL_BEGIN
 // The book is named by helpd's identifier, "<CFBundleHelpBookName>*<CFBundleShortVersionString>",
 // not by its title alone: every TeXShop (another version, the in-house build) registers a book
 // with the same title, and helpd looks an anchor up in one of them only, often a book without
-// the anchor. The bundle's books are registered first, so the identifier is known also the first
-// time help is asked for after an update.
+// the anchor. helpd knows the identifier only once the books of this version are registered, which
+// takes it a moment after the first launch of an update; the application registers them when it has
+// finished launching, and an anchor asked for before that waits for the registration.
 @interface TSHelpAnchor : NSObject <NSAlertDelegate>
 + (instancetype)sharedInstance;
 // CFBundleHelpBookName of the main bundle.
@@ -18,7 +19,10 @@ NS_ASSUME_NONNULL_BEGIN
 // helpd's identifier of the help book of bundle: "<CFBundleHelpBookName>*<CFBundleShortVersionString>",
 // or the book name alone when the bundle has no version.
 + (nullable NSString *)helpBookIdentifierForBundle:(NSBundle *)bundle;
-// Opens anchor in TeXShop's help book.
+// Registers the help books of the main bundle with helpd, until a registration succeeds.
++ (void)registerHelpBooks;
+// Opens anchor in TeXShop's help book: at once when the books have been registered for a while,
+// otherwise after registering them and giving helpd that while.
 + (void)openAnchor:(NSString *)anchor;
 // Shows the help button of alert; clicking it opens anchor in TeXShop's help book.
 // Replaces the alert's delegate.

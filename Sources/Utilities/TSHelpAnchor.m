@@ -27,13 +27,31 @@
     return [NSString stringWithFormat:@"%@*%@", name, version];
 }
 
+// When the books of the main bundle were registered; nil until a registration succeeds.
+static NSDate *TSHelpBooksRegistered;
+// How long helpd may take to copy and index the books of a version it has not seen: from no time
+// to more than 1.5 seconds on macOS 14 to 26. The application registers them when it has finished
+// launching, so this matters only for a section asked for within this time.
+static const NSTimeInterval TSHelpBookRegistrationTime = 3;
+
++ (void)registerHelpBooks
+{
+    if (TSHelpBooksRegistered == nil && [NSHelpManager.sharedHelpManager registerBooksInBundle:NSBundle.mainBundle])
+        TSHelpBooksRegistered = [NSDate date];
+}
+
 + (void)openAnchor:(NSString *)anchor
 {
-    NSHelpManager *manager = NSHelpManager.sharedHelpManager;
-    NSBundle *bundle = NSBundle.mainBundle;
-    // Until the books of this version are registered, helpd does not know the identifier.
-    [manager registerBooksInBundle:bundle];
-    [manager openHelpAnchor:anchor inBook:[self helpBookIdentifierForBundle:bundle]];
+    [self registerHelpBooks];
+    NSString *book = [self helpBookIdentifierForBundle:NSBundle.mainBundle];
+    NSTimeInterval wait = TSHelpBooksRegistered ? TSHelpBookRegistrationTime + TSHelpBooksRegistered.timeIntervalSinceNow : 0;
+    if (wait <= 0) {
+        [NSHelpManager.sharedHelpManager openHelpAnchor:anchor inBook:book];
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [NSHelpManager.sharedHelpManager openHelpAnchor:anchor inBook:book];
+    });
 }
 
 + (void)showHelpButtonInAlert:(NSAlert *)alert anchor:(NSString *)anchor
