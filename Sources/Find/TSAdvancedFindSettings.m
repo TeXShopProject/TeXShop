@@ -108,7 +108,7 @@ static BOOL TSIsLaterRecord(id item)
     TSAdvancedFindRecentSearch *other = object;
     return [self.findString isEqualToString:other.findString] && self.options == other.options
         && self.replacementSyntax == other.replacementSyntax
-        && (self.replaceString ? [self.replaceString isEqualToString:other.replaceString ?: (id)NSNull.null] : !other.replaceString);
+        && (self.replaceString ? (other.replaceString && [self.replaceString isEqualToString:other.replaceString]) : !other.replaceString);
 }
 
 - (NSUInteger)hash { return self.findString.hash ^ self.replaceString.hash ^ self.options; }
