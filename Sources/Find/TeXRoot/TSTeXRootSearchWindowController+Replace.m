@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Replace All of the window "Find in TeX Sources" (spec §2.5): check 1 and the confirmation sheet, the run, and the
+// Replace All of the window "Find in TeX Sources with the Same Root File" (spec §2.5): check 1 and the confirmation sheet, the run, and the
 // report.
 #import "TSTeXRootSearchWindowController+Private.h"
 

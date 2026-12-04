@@ -254,7 +254,7 @@
 "TeXRootSearch.Status.Stopped" = "Stopped";
 "TeXRootSearch.Status.ToReplace" = "To replace: %1$lu · Files: %2$lu";
 "TeXRootSearch.Stop" = "Stop";
-"TeXRootSearch.Title" = "Find in TeX Sources";
+"TeXRootSearch.Title" = "Find in TeX Sources with the Same Root File";
 "TeXRootSearch.Unreadable.File" = "The file could not be read.";
 "TeXRootSearch.Unreadable.Folder" = "The folder could not be opened.";
 "TeXRootSearch.UnreadableButton" = "Files not read: %lu";

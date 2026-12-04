@@ -602,7 +602,7 @@ withDarkColors = NO;
 
 #pragma mark Replace All in the TeX sources of a root
 
-// While a Replace All of the window "Find in TeX Sources" puts its replacements in this document's text, a part at a
+// While a Replace All of the window "Find in TeX Sources with the Same Root File" puts its replacements in this document's text, a part at a
 // time, the text is neither saved, closed, reverted nor typeset: the request is refused at once, never held or waited
 // for on the main thread (Issue #45, spec §2.5.3a).
 - (BOOL)isBeingReplacedIn

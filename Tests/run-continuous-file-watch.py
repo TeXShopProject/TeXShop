@@ -106,7 +106,7 @@ int main(int argc,char **argv) {@autoreleasepool {
   Check([d.observed isEqual:@"USER EDIT"],@"unsaved edits preserved");
   d.dirty=NO;Pump(2.5);Check([d.observed isEqual:@"complete"],@"pending event retried without a second write");
  } else if([mode isEqualToString:@"replacing"]) {
-  // Replace All of Find in TeX Sources is putting its replacements in the text (Issue #45): the reload waits.
+  // Replace All of Find in TeX Sources with the Same Root File is putting its replacements in the text (Issue #45): the reload waits.
   d.replacing=YES;d.observed=@"BEING REPLACED";Write(path,@"atomic",@"complete");Pump(.5);
   Check([d.observed isEqual:@"BEING REPLACED"],@"no reload while Replace All replaces in the text");
   d.replacing=NO;Pump(2.5);Check([d.observed isEqual:@"complete"],@"the reload follows once it is done");

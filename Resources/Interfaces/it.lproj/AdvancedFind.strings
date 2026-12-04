@@ -254,7 +254,7 @@
 "TeXRootSearch.Status.Stopped" = "Interrotto";
 "TeXRootSearch.Status.ToReplace" = "Da sostituire: %1$lu · File: %2$lu";
 "TeXRootSearch.Stop" = "Interrompi";
-"TeXRootSearch.Title" = "Cerca nei sorgenti TeX";
+"TeXRootSearch.Title" = "Cerca nei sorgenti TeX con lo stesso file principale";
 "TeXRootSearch.Unreadable.File" = "Impossibile leggere il file.";
 "TeXRootSearch.Unreadable.Folder" = "Impossibile aprire la cartella.";
 "TeXRootSearch.UnreadableButton" = "File non letti: %lu";

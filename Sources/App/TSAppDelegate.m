@@ -170,7 +170,7 @@ static void TSInstallAdvancedFindFieldStyle(void)
 */
 
 
-// A Replace All of "Find in TeX Sources" that is putting its replacements in an open document finishes first, without
+// A Replace All of "Find in TeX Sources with the Same Root File" that is putting its replacements in an open document finishes first, without
 // holding the main thread; the answer is given when it ends, however it ends (Issue #45, spec §2.5.3a).
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender
 {
