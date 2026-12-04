@@ -79,7 +79,7 @@ static void RecordSheet(id delegate, SEL selector, void *info)
     BOOL _typesetMayAskNext, _typesetMayAsk, _trashAUXForNextRequest, _trashAUXNextPDF, _trashAUXPDF;
     NSUInteger _trashAUXRequest;
 }
-@property id readHandle, inputPipe, experimentConsole;
+@property id readHandle, inputPipe, experimentConsole, texTask;
 @property NSMutableArray *pendingSaves;
 @property BOOL edited, automaticCorrection;
 @property NSInteger numberingCorrection;

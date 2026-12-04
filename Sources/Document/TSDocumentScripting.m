@@ -388,8 +388,7 @@
 
 - (id)handleTaskDoneCommand:(NSScriptCommand*)command
 {
-	NSNumber *theResult = [NSNumber numberWithBool:taskDone];
-	return theResult;
+	return [self answerTaskDoneCommand:command];
 }
 
 - (id)handleGotoLineCommand:(NSScriptCommand*)command

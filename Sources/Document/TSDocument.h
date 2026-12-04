@@ -138,6 +138,10 @@ enum RootCommand
     // Whether the typeset request may ask a question (NO for a script that may not interact).
     BOOL                        _typesetMayAskNext;
     BOOL                        _typesetMayAsk;
+    // A script's typeset request: the document that answers taskdone for it (a root file typesets
+    // for its chapters), and whether it did not start because of unsaved annotations (Issue #92).
+    __weak TSDocument           *_taskDoneDocument;
+    BOOL                        _typesetRefusedForAnnotations;
     
     
     IBOutlet    NSWindow        *fullSplitWindow;
@@ -1063,6 +1067,8 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
                                      ahead:(void (^)(id delegate, SEL selector, void *contextInfo))ahead;
 // Typesetting
 - (void)takeTypesetRequestOptionsFrom:(TSDocument *)document;
+// taskdone: from the root file that typesets for this file, with an error when unsaved annotations kept it from starting.
+- (id)answerTaskDoneCommand:(NSScriptCommand *)command;
 - (BOOL)typesetMayReplacePreviewWithEngine:(NSInteger)engine;
 - (BOOL)annotationsLetTypesetStart;
 - (BOOL)keepAnnotatedPDFAfterTypesetAtPath:(NSString *)path;

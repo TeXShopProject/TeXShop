@@ -354,8 +354,11 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
 {
     BOOL interactive = TSAnnotationScriptMayInteract(command);
     PDFDocument *model = self.annotationModel;
+    // A new request: taskdone answers for it alone.
+    _taskDoneDocument = nil;
+    _typesetRefusedForAnnotations = NO;
     if ([self typesetMayReplacePreviewWithEngine:engine]
-        && (TSAnnotationIsBusy(model) || (!interactive && TSAnnotationIsDirty(model)))) {
+        && (TSAnnotationIsBusy(model) || (!interactive && [self annotationsUnsaved]))) {
         [self refuseScriptCommandForAnnotations:command];
         return NO;
     }
@@ -414,6 +417,25 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
     _trashAUXNextPDF = document->_trashAUXPDF;
     _typesetMayAskNext = document->_typesetMayAsk;
     document->_trashAUXRequest = 0;
+    // A script waits for the file it asked: from now on this document answers its taskdone.
+    if (!document->taskDone) {
+        taskDone = NO;
+        _typesetRefusedForAnnotations = NO;
+        document->_taskDoneDocument = self;
+        document->taskDone = YES;
+    }
+}
+
+- (id)answerTaskDoneCommand:(NSScriptCommand *)command
+{
+    TSDocument *document = _taskDoneDocument ?: self;
+    BOOL done = document->taskDone;
+    // A request that did not start because of unsaved annotations ends with an error, once.
+    if (done && document->_typesetRefusedForAnnotations) {
+        document->_typesetRefusedForAnnotations = NO;
+        [document refuseScriptCommandForAnnotations:command];
+    }
+    return @(done);
 }
 
 // BibTeX and MakeIndex leave the PDF alone; every other engine may write it.

@@ -265,12 +265,17 @@ for(NSString *key in enu)
 	// (Issue #45).
 	if ([self isBeingReplacedIn] || [TSTeXRootReplaceGuard isApplyingInProjectOfURL:self.fileURL]) {
 		NSBeep();
+		// Nothing starts: a script waiting with taskdone goes on.
+		if (self.texTask == nil)
+			taskDone = YES;
 		return;
 	}
     SEL saveFinished;
     
-    if (! fileIsTex)
+    if (! fileIsTex) {
+		taskDone = YES;
 		return;
+	}
 
 	// "Return to the original window" brings the keyboard back here when the Preview is updated.
 	[self recordTypesetReturn];
@@ -352,14 +357,19 @@ for(NSString *key in enu)
 	// (Issue #45).
 	if ([self isBeingReplacedIn] || [TSTeXRootReplaceGuard isApplyingInProjectOfURL:self.fileURL]) {
 		NSBeep();
+		// Nothing starts: a script waiting with taskdone goes on.
+		if (self.texTask == nil)
+			taskDone = YES;
 		return;
 	}
 	SEL		saveFinished;
 
 	useTempEngine = NO;
 
-	if (! fileIsTex)
+	if (! fileIsTex) {
+		taskDone = YES;
 		return;
+	}
 
 	// "Return to the original window" brings the keyboard back here when the Preview is updated.
 	[self recordTypesetReturn];
@@ -1532,6 +1542,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     if (! [self annotationsLetTypesetStart]) {
         useTempEngine = NO;
         fromMenu = NO;
+        // A script waiting with taskdone is told why nothing started.
+        if (! taskDone)
+            _typesetRefusedForAnnotations = YES;
         taskDone = YES;
         return;
     }

@@ -8316,6 +8316,13 @@ if (! useFullSplitWindow) {
 				[self.myPDFKitView2 setDocument: [self.myPDFKitView document]];
 				[self.myPDFKitView2 reShowForSecond];
 			}
+			// SyncTeX follows the PDF read, as after typesetting.
+			if (!_externalEditor && self.documentType != isPDF) {
+				if (self.useOldSyncParser)
+					[self allocateSyncScannerOld];
+				else if (! self.useConTeXtSyncParser)
+					[self allocateSyncScanner];
+			}
 			[self.pdfKitWindow setRepresentedFilename: pdfPath];
 			[self showPreviewTitleForPath: pdfPath];
 				[self fillLogWindowIfVisible];
