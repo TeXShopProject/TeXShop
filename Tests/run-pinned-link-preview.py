@@ -546,6 +546,8 @@ DOCUMENTMETHODS
 - (TSLinkPreviewView *)preview { return pinnedLinkPreview ?: linkPreview; }
 - (TSLinkPreviewView *)transientPreview { return linkPreview; }
 - (BOOL)globalLongTerm { return pinnedLinkPreview != nil; }
+// The page number box has its own test, run-page-number-correction.py.
+- (void)displayPageChange:(NSInteger)pageNumber {}
 - (void)setupPageStyle {}
 - (void)setupMagnificationStyle {}
 // Fit to Content Width has its own test, run-fit-content-width.py.

@@ -3425,12 +3425,11 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 	if (myPage > pageCount)
 		myPage = pageCount;
 
-	[currentPage0 setIntegerValue:myPage];
-    [scurrentPage setIntegerValue:myPage];
-	[currentPage1 setIntegerValue:myPage];
-	[currentPage0 display];
-    [scurrentPage display];
-    
+	// The page number fields show the page as they do after any change of page: with the
+	// numbering correction, and front matter pages with "#". Written here, they stay right
+	// when the page does not change and no notification comes.
+	[self displayPageChange: myPage - 1];
+
 	[[self window] makeFirstResponder: currentPage0];
 
 	myPage = myPage - 1;

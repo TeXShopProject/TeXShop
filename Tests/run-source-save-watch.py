@@ -193,6 +193,7 @@ static void ExtWrite(NSString *path, NSString *text, int how){
 - (void)watchFile:(NSString *)path;
 - (void)cancelWatchFile;
 - (void)readPreviewArrangementFromData:(NSData *)data;
+- (void)readNumberingCorrectionFromData:(NSData *)data;
 - (BOOL)isBeingReplacedIn;
 @end
 // TeXShop's own text files are not opened in these tests (run-texshop-own-files.py).
@@ -218,6 +219,8 @@ BOOL g_canRegisterCommandCompletion;
 - (NSTextStorage *)storage { return _textStorage; }
 - (void)setupTags {}
 - (void)readPreviewArrangementFromData:(NSData *)data {}
+// The page numbering correction has its own test, run-numbering-correction-comment.py.
+- (void)readNumberingCorrectionFromData:(NSData *)data {}
 - (void)colorizeAll { if(gThrowOnColorize>0 && --gThrowOnColorize==0){ gThrown++; [NSException raise:@"TSProbeException" format:@"colorize"]; } }
 - (BOOL)doNotReadSource { return NO; }
 - (NSStringEncoding)encodingForUnmarkedData:(NSData *)d URL:(NSURL *)u { return _encoding; }

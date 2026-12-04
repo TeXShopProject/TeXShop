@@ -176,6 +176,8 @@ HELPERS
 - (void)refreshPreviewTitle {}
 - (void)cancelWatchFile {}
 - (void)readPreviewArrangementFromData:(NSData *)data {}
+// The page numbering correction has its own test, run-numbering-correction-comment.py.
+- (void)readNumberingCorrectionFromData:(NSData *)data {}
 - (NSInteger)lineEndingNoticeForText:(NSString *)text URL:(NSURL *)url { return 0; }
 - (NSStringEncoding)encodingForUnmarkedData:(NSData *)data URL:(NSURL *)url { return NSISOLatin1StringEncoding; }
 // The magic comment scan: an IsoLatin or MacOSRoman magic comment in the first lines names it.
