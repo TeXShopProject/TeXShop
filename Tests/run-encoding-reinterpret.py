@@ -9,7 +9,7 @@ The reinterpretation is also run against a coordinated writer in another process
 autosaving in place, and with the counts of activities and file accesses; the Change Encoding menu item and the Save
 panel's encoding run through their production methods too. Use --mutation to check that the test notices a broken rule.
 """
-import argparse, re, subprocess, sys, tempfile
+import argparse, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
 MUTATIONS = {
@@ -51,7 +51,7 @@ MUTATIONS = {
     # File access ends before an error is shown.
     'access-done': ('\t\t\tfileAccessDone();\n\t\t\tif (done)\n\t\t\t\tcompletion();', '\t\t\tif (done) {\n\t\t\t\tfileAccessDone();\n\t\t\t\tcompletion(); }'),
     # Autosaving waits while an encoding chosen in the status bar is converted or reinterpreted.
-    'autosave-waits': ('    if (_choosingEncoding) {\n', '    if (NO) {\n'),
+    'autosave-waits': ('waits = _choosingEncoding && _presenterSaves == 0;', 'waits = NO;'),
     # The menu item restores the encoding the sheet set while it was open.
     'menu-temp': [('            self->_tempencoding = self->_encoding;\n            void (^finish)(void) = ^{', '            void (^finish)(void) = ^{'),
                   ('                self->_tempencoding = self->_encoding;\n                [self updateEncodingInStatusBar];\n                activityDone();',
@@ -60,12 +60,19 @@ MUTATIONS = {
     # The check for characters an encoding cannot hold uses the text a save writes (modified NFC, \\UTF output).
     'raw-compatibility': ('NSString *text = [self sourceTextForSavingInEncoding: encoding ptexOutput: NULL];', 'NSString *text = [_textStorage string];'),
     # A save another process's coordination asks for is declined while an encoding is chosen.
-    'presenter-decline': ('    if (_choosingEncoding) {\n        completionHandler(', '    if (NO) {\n        completionHandler('),
+    'presenter-decline': ('        declined = _choosingEncoding;\n', '        declined = NO;\n'),
+    # A save request accepted outside the choice is counted until it ends; one left counted would let a later autosave
+    # write the changes being discarded.
+    'no-decrement': ('            self->_presenterSaves--;\n', ''),
+    # The choice is marked and read under one lock, from the main thread and the file presenter queue.
+    'unlocked-flag': ('        declined = _choosingEncoding;\n        if (!declined)\n            _presenterSaves++;\n    }',
+                      '        if (!_choosingEncoding)\n            _presenterSaves++;\n    }\n    declined = _choosingEncoding;'),
     # As in the second version of #90: the save asked for is not declined and waits for the choice, and so does the writer.
-    'presenter-deferred': [('    if (_choosingEncoding) {\n        completionHandler(', '    if (NO) {\n        completionHandler('),
-                           ('    if (_choosingEncoding && !forPresenter) {', '    if (_choosingEncoding) {')],
+    'presenter-deferred': [('        declined = _choosingEncoding;\n', '        declined = NO;\n'),
+                           ('waits = _choosingEncoding && _presenterSaves == 0;', 'waits = _choosingEncoding;')],
     'save-panel': ('\tif (absoluteURL != nil)\n\t\t[self takeEncoding: _tempencoding];', '\tif (absoluteURL != nil)\n\t\t_encoding = _tempencoding;'),
 }
+STRESS_MUTATIONS = {'unlocked-flag'}
 parser = argparse.ArgumentParser()
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 parser.add_argument('--all-mutations', action='store_true', help='check that every mutation fails')
@@ -142,6 +149,7 @@ PROGRAM = r'''
 #import "NSString-CharacterConversion.h"
 NSInteger g_texChar = '\\';
 #import <sys/stat.h>
+#import <stdatomic.h>
 #import <objc/message.h>
 #import "TestAppKitIsolation.h"
 #import "TSSourceMagicComments.h"
@@ -175,7 +183,7 @@ static NSMutableArray *gPanels;
 // Alerts are recorded and answered with the index of a button, in order.
 static NSMutableArray *gAlerts, *gAnswers;
 // Activities and file accesses the document starts and ends.
-static NSInteger gActivitiesStarted, gActivitiesEnded, gAccessesStarted, gAccessesEnded, gBeeps;
+static _Atomic(NSInteger) gActivitiesStarted, gActivitiesEnded, gAccessesStarted, gAccessesEnded, gBeeps;
 @class TSFakeAlert;
 static void (^gOnAlert)(TSFakeAlert *);
 static BOOL (^gReadyToAnswer)(TSFakeAlert *);
@@ -388,11 +396,11 @@ METHODS
 // A document saved in place as it is edited.
 @interface TSAutosavingDocument : TSDocument
 @end
-static NSInteger gPresenterSaveRequests;
+static _Atomic(NSInteger) gPresenterSaveRequests;
 @implementation TSAutosavingDocument
 + (BOOL)autosavesInPlace { return YES; }
 - (void)savePresentedItemChangesWithCompletionHandler:(void (^)(NSError *))handler {
- @synchronized (TSAutosavingDocument.class) { gPresenterSaveRequests++; }
+ gPresenterSaveRequests++;
  [super savePresentedItemChangesWithCompletionHandler:handler];
 }
 @end
@@ -498,6 +506,18 @@ int main(int argc, char **argv) { @autoreleasepool {
   }];
   return written ? 0 : 1;
  }
+ // Another process that reads the file under file coordination, count times: the document is asked to save first.
+ if (argc == 4 && !strcmp(argv[1], "read-coordinated")) {
+  for (int n = 0; n < atoi(argv[3]); n++) { @autoreleasepool {
+   NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+   NSError *error = nil;
+   [coordinator coordinateReadingItemAtURL:[NSURL fileURLWithPath:@(argv[2])] options:0 error:&error byAccessor:^(NSURL *url) {
+    [NSData dataWithContentsOfURL:url];
+   }];
+   usleep(1000);
+  }}
+  return 0;
+ }
  // Another process that writes for merging: the document is asked to save first.
  if (argc == 4 && !strcmp(argv[1], "write-merging")) {
   NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
@@ -518,6 +538,27 @@ int main(int argc, char **argv) { @autoreleasepool {
  gTool = @(argv[0]);
  gOldDate = [NSDate dateWithTimeIntervalSince1970:1577836800];
  NSStringEncoding L9 = NSISOLatin9StringEncoding;
+
+ // Under ThreadSanitizer: another process reads the file under coordination again and again, which asks the document to
+ // save on the file presenter queue, while the main thread starts and cancels choices.
+ if (argc > 2 && !strcmp(argv[2], "stress")) {
+  TSDocument *d = OpenAs(TSAutosavingDocument.class, @"stress.tex", Latin1("cafe\n"), L1);
+  [[NSDocumentController sharedDocumentController] addDocument:d];
+  NSTask *reader = [NSTask new];
+  reader.executableURL = [NSURL fileURLWithPath:gTool];
+  reader.arguments = @[@"read-coordinated", PathFor(@"stress.tex"), @"1500"];
+  [reader launchAndReturnError:NULL];
+  int choices = 0;
+  while (reader.running && choices < 300) { Choose(d, MR, @[@2]); choices++; }
+  for (int i = 0; i < 3000 && reader.running; i++) Pump(.01);
+  Pump(.2);
+  Check(!reader.running && reader.terminationStatus == 0, @"stress: the reader ends");
+  Check(gPresenterSaveRequests > 0, @"stress: the document is asked to save");
+  Check(d->_presenterSaves == 0 && !d->_choosingEncoding, @"stress: nothing is left counted or marked");
+  [[NSDocumentController sharedDocumentController] removeDocument:d];
+  printf("stress: %d choices, %ld save requests, %d checks, %d failures\n", choices, (long)gPresenterSaveRequests, gChecks, gFailures);
+  return gFailures ? 1 : 0;
+ }
 
  // Rules A-E and the status bar.
  {
@@ -904,6 +945,38 @@ int main(int argc, char **argv) { @autoreleasepool {
         @"Save panel: a failed save leaves the chosen encoding, with no reinterpretation");
  }
 
+ // A save request accepted before the choice ends and leaves nothing counted: a later autosave during the unsaved
+ // changes sheet still waits, and the changes discarded are not written.
+ {
+  NSData *bytes = Latin1("caf\xE9\n");
+  TSDocument *d = OpenAs(TSAutosavingDocument.class, @"preflight.tex", bytes, L1);
+  [[NSDocumentController sharedDocumentController] addDocument:d];
+  gPresenterSaveRequests = 0;
+  NSTask *reader = [NSTask new];
+  reader.executableURL = [NSURL fileURLWithPath:gTool];
+  reader.arguments = @[@"read-coordinated", PathFor(@"preflight.tex"), @"1"];
+  [reader launchAndReturnError:NULL];
+  for (int i = 0; i < 500 && reader.running; i++) Pump(.01);
+  Pump(.2);
+  Check(!reader.running && reader.terminationStatus == 0 && gPresenterSaveRequests > 0 && d->_presenterSaves == 0,
+        [NSString stringWithFormat:@"preflight: the save asked for by a reader is accepted and ends (requests %ld, counted %ld)",
+         (long)gPresenterSaveRequests, (long)d->_presenterSaves]);
+  [[NSDocumentController sharedDocumentController] removeDocument:d];
+  [d->_textStorage replaceCharactersInRange:NSMakeRange(0, 0) withString:@"typed "];
+  [d updateChangeCount:NSChangeDone];
+  __block BOOL ended = NO;
+  gOnAlert = ^(TSFakeAlert *alert) {
+   if (![alert.messageText isEqual:@"The document has unsaved changes."]) return;
+   gOnAlert = nil;
+   [d autosaveWithImplicitCancellability:YES completionHandler:^(NSError *error) { ended = YES; }];
+  };
+  Choose(d, MR, @[@1, @0]);
+  gOnAlert = nil;
+  for (int i = 0; i < 500 && !ended; i++) Pump(.01);
+  Check(ended && [[NSData dataWithContentsOfFile:PathFor(@"preflight.tex")] isEqual:bytes] &&
+        [Text(d) isEqual:[[NSString alloc] initWithData:bytes encoding:MR]], @"preflight: the autosave during the sheet still waits");
+ }
+
  // A writer in another process that merges asks the document to save first. While the encoding is chosen, the request
  // is declined: nothing waits for the other, and the changes being discarded are not written.
  for (int discard = 1; discard >= 0; discard--) {
@@ -926,7 +999,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     writer.arguments = @[@"write-merging", PathFor(name), @"version B\n"];
     [writer launchAndReturnError:NULL];
    }
-   @synchronized (TSAutosavingDocument.class) { asked = gPresenterSaveRequests > 0; }
+   asked = gPresenterSaveRequests > 0;
    return asked;
   };
   Choose(d, MR, discard ? @[@1, @0] : @[@1, @1]);
@@ -1004,8 +1077,26 @@ def run(mutation):
         if compiled.returncode:
             print(compiled.stderr[-6000:])
             raise SystemExit('compile failed')
-        result = subprocess.run([str(out / 'test'), str(out / 'files')], capture_output=True, text=True, timeout=120)
-        return result
+        result = subprocess.run([str(out / 'test'), str(out / 'files')], capture_output=True, text=True, timeout=180)
+        if result.returncode or (mutation and mutation not in STRESS_MUTATIONS):
+            return result
+        # The same program under ThreadSanitizer, in its stress mode.
+        command = compiled.args[:]
+        command[command.index('-o') + 1] = str(out / 'test-tsan')
+        command[2:2] = ['-g', '-fsanitize=thread']
+        compiled = subprocess.run(command, capture_output=True, text=True)
+        if compiled.returncode:
+            print(compiled.stderr[-6000:])
+            raise SystemExit('compile failed (ThreadSanitizer)')
+        (out / 'stress').mkdir()
+        stress = subprocess.run([str(out / 'test-tsan'), str(out / 'stress'), 'stress'], capture_output=True, text=True, timeout=600,
+                                env=dict(os.environ, TSAN_OPTIONS='halt_on_error=1 abort_on_error=0 exitcode=66'))
+        races = 'ThreadSanitizer' in stress.stderr
+        if stress.returncode or races:
+            report = stress.stderr[stress.stderr.find('WARNING: ThreadSanitizer'):][:3000] if races else stress.stderr[-3000:]
+            return subprocess.CompletedProcess(result.args, 1, result.stdout + stress.stdout,
+                                               result.stderr + 'FAIL: stress under ThreadSanitizer\n' + report)
+        return subprocess.CompletedProcess(result.args, 0, result.stdout + stress.stdout, result.stderr)
 
 if args.all_mutations:
     survivors = []
@@ -1023,5 +1114,5 @@ if r.returncode == 0:
     print('PASS: status bar encoding: rules A-E, convert (untitled, lossy, Undo), sheet, reinterpret (clean, failure, '
           'magic comment, unsaved changes, missing file), reload, rule D, coordinated and uncoordinated writers, '
           'merging writer, autosave, activity and file access counts, Change Encoding menu, Save panel, compatibility with '
-          'modified NFC and \\UTF output')
+          'modified NFC and \\UTF output, save requests from file coordination under ThreadSanitizer')
 sys.exit(r.returncode)

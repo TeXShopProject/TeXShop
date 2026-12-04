@@ -703,12 +703,12 @@ withDarkColors = NO;
     // While an encoding chosen in the status bar is converted or reinterpreted, autosaving waits until that has ended:
     // autosaving waits only for file access, and would otherwise write the changes the user is discarding (Issue #90).
     // A save another process's file coordination asked for does not wait: that process holds the file meanwhile, and
-    // the reinterpretation waits for it.
-    BOOL forPresenter;
+    // the reinterpretation waits for it. The two are read under the lock they are changed under, from any thread.
+    BOOL waits;
     @synchronized (self) {
-        forPresenter = (_presenterSaves > 0);
+        waits = _choosingEncoding && _presenterSaves == 0;
     }
-    if (_choosingEncoding && !forPresenter) {
+    if (waits) {
         [self performActivityWithSynchronousWaiting:NO usingBlock:^(void (^activityDone)(void)) {
             [self continueActivityUsingBlock:^{
                 [super autosaveWithImplicitCancellability:autosavingIsImplicitlyCancellable completionHandler:^(NSError *errorOrNil) {
@@ -727,12 +727,16 @@ withDarkColors = NO;
 // discarding, and waiting for the choice would keep both waiting for each other (Issue #90).
 - (void)savePresentedItemChangesWithCompletionHandler:(void (^)(NSError *errorOrNil))completionHandler
 {
-    if (_choosingEncoding) {
+    // Called on the file presenter queue: deciding and counting happen under the lock the choice is marked under.
+    BOOL declined;
+    @synchronized (self) {
+        declined = _choosingEncoding;
+        if (!declined)
+            _presenterSaves++;
+    }
+    if (declined) {
         completionHandler([NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]);
         return;
-    }
-    @synchronized (self) {
-        _presenterSaves++;
     }
     [super savePresentedItemChangesWithCompletionHandler:^(NSError *errorOrNil) {
         @synchronized (self) {
@@ -4117,12 +4121,17 @@ else {
 	}
 	[self performActivityWithSynchronousWaiting: YES usingBlock: ^(void (^activityDone)(void)) {
 		__block BOOL finished = NO;
-		self->_choosingEncoding = YES;
+		// Read on the file presenter queue too (savePresentedItemChangesWithCompletionHandler:).
+		@synchronized (self) {
+			self->_choosingEncoding = YES;
+		}
 		void (^finish)(void) = ^{
 			if (finished)
 				return;
 			finished = YES;
-			self->_choosingEncoding = NO;
+			@synchronized (self) {
+				self->_choosingEncoding = NO;
+			}
 			[self updateEncodingInStatusBar];
 			activityDone();
 		};
