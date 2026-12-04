@@ -360,7 +360,8 @@
     [self loadStrings];
     [self loadOptions];
     [self reloadSetsChoosing:setName];
-    TSRegexMultipleReplace *set = self.setName ? [self.library setNamed:(NSString *_Nonnull)self.setName error:NULL] : nil;
+    NSString *chosen = self.setName;
+    TSRegexMultipleReplace *set = chosen ? [self.library setNamed:chosen error:NULL] : nil;
     [model setMode:mode findString:settings.findString replaceString:settings.replaceString options:settings.options
             syntax:settings.replacementSyntax multipleReplace:set];
     [self showMode:mode];
@@ -396,8 +397,9 @@
 {
     TSTeXRootSearchMode mode = (TSTeXRootSearchMode)sender.selectedSegment;
     [self showMode:mode];
-    if (mode == TSTeXRootSearchModeMultipleReplace && !self.model.multipleReplace && self.setName)
-        self.model.multipleReplace = [self.library setNamed:(NSString *_Nonnull)self.setName error:NULL];
+    NSString *name = self.setName;
+    if (mode == TSTeXRootSearchModeMultipleReplace && !self.model.multipleReplace && name)
+        self.model.multipleReplace = [self.library setNamed:name error:NULL];
     self.model.mode = mode;
 }
 
@@ -497,13 +499,13 @@
 {
     NSArray<NSString *> *names = self.library.setNames;
     NSString *chosen = name ?: self.setName;
-    if (chosen && ![names containsObject:(NSString *_Nonnull)chosen])
+    if (chosen && ![names containsObject:chosen])
         chosen = nil;
     chosen = chosen ?: names.firstObject;
     [self.setPopUp removeAllItems];
     [self.setPopUp addItemsWithTitles:names];
     if (chosen)
-        [self.setPopUp selectItemWithTitle:(NSString *_Nonnull)chosen];
+        [self.setPopUp selectItemWithTitle:chosen];
     self.setPopUp.enabled = names.count > 0;
     self.editSetButton.enabled = chosen != nil;
     self.setName = chosen;
@@ -512,7 +514,8 @@
 
 - (void)updateRuleCount
 {
-    TSRegexMultipleReplace *set = self.setName ? [self.library setNamed:(NSString *_Nonnull)self.setName error:NULL] : nil;
+    NSString *name = self.setName;
+    TSRegexMultipleReplace *set = name ? [self.library setNamed:name error:NULL] : nil;
     NSUInteger enabled = 0;
     for (TSRegexReplacementRule *rule in set.rules)
         if (rule.enabled)
@@ -525,20 +528,23 @@
     self.setName = sender.titleOfSelectedItem;
     self.editSetButton.enabled = self.setName != nil;
     [self updateRuleCount];
-    self.model.multipleReplace = self.setName ? [self.library setNamed:(NSString *_Nonnull)self.setName error:NULL] : nil;
+    NSString *name = self.setName;
+    self.model.multipleReplace = name ? [self.library setNamed:name error:NULL] : nil;
 }
 
 /// A set was saved (edited in the Multiple Replace window), renamed or removed.
 - (void)libraryDidChange:(NSNotification *)notification
 {
     [self reloadSetsChoosing:self.setName];
-    self.model.multipleReplace = self.setName ? [self.library setNamed:(NSString *_Nonnull)self.setName error:NULL] : nil;
+    NSString *name = self.setName;
+    self.model.multipleReplace = name ? [self.library setNamed:name error:NULL] : nil;
 }
 
 - (void)editSet:(id)sender
 {
-    if (self.setName && self.editSetHandler)
-        self.editSetHandler((NSString *_Nonnull)self.setName);
+    NSString *name = self.setName;
+    if (name && self.editSetHandler)
+        self.editSetHandler(name);
 }
 
 #pragma mark Popovers
@@ -752,8 +758,9 @@
     if (model.activity == TSTeXRootSearchActivityCollecting)
         return [NSString stringWithFormat:TSLocalized(@"TeXRootSearch.Status.Collecting", @"%1$lu folders, %2$lu files / %3$@"),
                 (unsigned long)model.collectedFolders, (unsigned long)model.collectedFiles, model.currentFolder.lastPathComponent ?: @""];
-    if (model.eventMessage.length)
-        return (NSString *_Nonnull)model.eventMessage;
+    NSString *message = model.eventMessage;
+    if (message.length)
+        return message;
     if (model.stopped)
         return TSLocalized(@"TeXRootSearch.Status.Stopped", @"Stopped");
     if (model.collectionFailure != TSTeXRootCollectionFailureNone && model.collectionFailure != TSTeXRootCollectionFailureCancelled) {

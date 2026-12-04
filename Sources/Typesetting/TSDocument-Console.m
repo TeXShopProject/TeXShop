@@ -81,21 +81,25 @@
 + (NSArray<NSWindow *> *)consoleLowerCandidates
 {
     NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
-    for (TSDocument *document in [self consoleDocuments])
-        for (NSWindow *window in @[document->textWindow ?: NSNull.null, document.pdfKitWindow ?: NSNull.null,
-                                   document->fullSplitWindow ?: NSNull.null, document.logWindow ?: NSNull.null])
-            if ((id)window != NSNull.null)
-                [windows addObject:window];
+    for (TSDocument *document in [self consoleDocuments]) {
+        NSWindow *textWindow = document->textWindow, *previewWindow = document.pdfKitWindow;
+        NSWindow *fullSplitWindow = document->fullSplitWindow, *logWindow = document.logWindow;
+        if (textWindow) [windows addObject:textWindow];
+        if (previewWindow) [windows addObject:previewWindow];
+        if (fullSplitWindow) [windows addObject:fullSplitWindow];
+        if (logWindow) [windows addObject:logWindow];
+    }
     return windows;
 }
 
 + (NSArray<NSWindow *> *)experimentConsoleLowerCandidates
 {
     NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
-    for (TSDocument *document in [self consoleDocuments])
-        for (NSWindow *window in @[document->scrapWindow ?: NSNull.null, document->scrapPDFWindow ?: NSNull.null])
-            if ((id)window != NSNull.null)
-                [windows addObject:window];
+    for (TSDocument *document in [self consoleDocuments]) {
+        NSWindow *scrapWindow = document->scrapWindow, *scrapPDFWindow = document->scrapPDFWindow;
+        if (scrapWindow) [windows addObject:scrapWindow];
+        if (scrapPDFWindow) [windows addObject:scrapPDFWindow];
+    }
     return windows;
 }
 

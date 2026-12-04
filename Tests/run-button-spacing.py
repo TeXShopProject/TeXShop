@@ -15,7 +15,7 @@ parser.add_argument('--report', action='store_true', help='print findings withou
 args = parser.parse_args()
 # The application applies the same layout where it loads each window.
 production = {
-    'Sources/Document/TSDocument.m': 'for (NSWindow *panel in @[linePanel ?: (id)NSNull.null, projectPanel ?: (id)NSNull.null, extensionPanel ?: (id)NSNull.null])\n\t\tif ([panel isKindOfClass:NSWindow.class]) TSLayoutDialogButtonRow(panel);',
+    'Sources/Document/TSDocument.m': 'if (linePanel) [dialogPanels addObject:linePanel];\n\tif (projectPanel) [dialogPanels addObject:projectPanel];\n\tif (extensionPanel) [dialogPanels addObject:extensionPanel];\n\tfor (NSWindow *panel in dialogPanels)\n\t\tTSLayoutDialogButtonRow(panel);',
     'Sources/App/HelpDocuments.m': 'if (packageHelpPanel) TSLayoutDialogButtonRow(packageHelpPanel);\n\tif (openStyleFilePanel) TSLayoutDialogButtonRow(openStyleFilePanel);',
     'Sources/Editor/TextFinder.m': 'TSLayoutBottomActionRow([findTextField window]);',
 }

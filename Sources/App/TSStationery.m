@@ -59,8 +59,9 @@ static NSUserInterfaceItemIdentifier const TSStationeryDescriptionColumn = @"Des
 }
 - (void)endPreviewPanelControl:(QLPreviewPanel *)panel
 {
-	if (panel.dataSource == (id)self.stationery) panel.dataSource = nil;
-	if (panel.delegate == (id)self.stationery) panel.delegate = nil;
+	TSStationery *stationery = self.stationery;
+	if (panel.dataSource == stationery) panel.dataSource = nil;
+	if (panel.delegate == stationery) panel.delegate = nil;
 }
 @end
 
@@ -490,7 +491,7 @@ static NSString *TSStationeryOneLine(NSString *text)
 {
 	if (![QLPreviewPanel sharedPreviewPanelExists]) return NO;
 	QLPreviewPanel *panel = [QLPreviewPanel sharedPreviewPanel];
-	return panel.visible && panel.dataSource == (id)self;
+	return panel.visible && panel.dataSource == self;
 }
 
 // Quick Look of a stationery goes with the panel.

@@ -39,7 +39,7 @@ program=r'''
 - (NSRange)checkSpellingOfString:(NSString *)s startingAt:(NSInteger)start language:(NSString *)language
                           wrap:(BOOL)wrap inSpellDocumentWithTag:(NSInteger)tag wordCount:(NSInteger *)count { return NSMakeRange(NSNotFound,0); }
 @end
-@interface ProbeView:NSTextView { __weak TSSpellMask *_spellMask; }
+@interface ProbeView:NSTextView <TSTeXAwareTextView> { __weak TSSpellMask *_spellMask; }
 - (TSSpellMask *)spellMask;
 - (TSSpellMask *)spellMaskForCheckingRange:(NSRange)range;
 - (TSSpellMask *)freshSpellMask;

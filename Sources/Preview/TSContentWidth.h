@@ -27,6 +27,11 @@ TSContentInkStatus TSContentInkMeasure(PDFPage *page, PDFDisplayBox box, CGFloat
 // CGPDFPageGetDrawingTransform. page is the caller's, and is not retained.
 TSContentInkStatus TSContentInkMeasureCG(CGPDFPageRef page, PDFDisplayBox box, CGFloat resolutionLimit, NSRect *ink);
 
+// The preview view (MyPDFKitView) adopts this: a change to the ink of its document asks it to measure again.
+@protocol TSContentWidthMeasuring <NSObject>
+- (void)measureContentLater;
+@end
+
 // The store lives with the document. Jobs and views on the main thread are its only callers.
 // One symbol, so a test and TSContentWidth.m share the store.
 extern const char TSContentWidthStateKey;

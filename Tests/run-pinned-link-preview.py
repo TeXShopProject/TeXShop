@@ -461,7 +461,7 @@ DOCUMENTMETHODS
 @end
 @implementation TestPreviewWindow
 @end
-@interface MyPDFKitView : PDFView {
+@interface MyPDFKitView : PDFView <TSContentWidthMeasuring> {
     NSInteger mouseMode, currentMouseMode;
     NSInteger pageIndexForMark, scaleMag;
     id myScale, myScale1, smyScale, myStepper, smyStepper, myStepper1, currentPage0, scurrentPage, currentPage1;

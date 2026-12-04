@@ -79,7 +79,7 @@ check('    [_mark removeFromSuperview];\n' in full, 'the single window takes its
 # background, and says when the theme changes.
 pdf = text['MyPDFKitView.m']
 method = re.search(r'- \(NSArray<NSColor \*> \*\)splitDividerBackgroundColors\n\{(.*?)\n\}', pdf, re.S)
-check(re.search(r'@interface MyPDFKitView \(\) <TSSplitDividerColors>', pdf), 'the Preview tells the divider its colors')
+check(re.search(r'@interface MyPDFKitView \(\) <[^>]*TSSplitDividerColors', pdf), 'the Preview tells the divider its colors')
 check(method and 'TSPreviewShouldInvert' in method.group(1) and 'inverted ? TSPreviewInvertedColor(NSColor.whiteColor) : shown' in method.group(1),
       'the Preview tells its paper as the luminosity filter shows it when its pages are shown dark')
 check(method and re.search(r'self\.backgroundColor.*?\[colors addObject:inverted \? TSPreviewInvertedColor\(backdrop\) : backdrop\]', method.group(1), re.S),

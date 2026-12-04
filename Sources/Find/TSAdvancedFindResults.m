@@ -174,7 +174,11 @@ static const NSUInteger TSBeforeLength = 30, TSShownLength = 250;
         TSRegexTextFind *find = [[TSRegexTextFind alloc] initWithString:string pattern:pattern lineEnding:lineEnding
                                                          selectedRanges:selection inSelection:inSelection error:NULL];
         // An emptied scope finds nothing.
-        NSArray<TSAdvancedFindResultItem *> *items = find ? [TSAdvancedFindResults itemsOfFind:(TSRegexTextFind *_Nonnull)find cancellation:isCancelled progress:nil] : @[];
+        NSArray<TSAdvancedFindResultItem *> *_Nullable items = @[];
+        if (find != nil) {
+            TSRegexTextFind *textFind = find;
+            items = [TSAdvancedFindResults itemsOfFind:textFind cancellation:isCancelled progress:nil];
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
             TSAdvancedFindResults *results = weakSelf;
             if (!items || !results || results.searchGeneration != generation || results.editCount != edits)

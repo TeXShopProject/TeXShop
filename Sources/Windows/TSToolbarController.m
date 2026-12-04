@@ -532,9 +532,12 @@ static void TSKeepToolbarViewSize(NSView *view)
 - (void) showMouseToolInToolbars: (NSInteger)tool
 {
     // The single window (fullSplitWindow) has the tool in its own toolbar.
-    for (NSWindow *window in @[ self.pdfKitWindow ?: [NSNull null], [self textWindow] ?: [NSNull null],
-                                (NSWindow *)self.fullSplitWindow ?: [NSNull null] ]) {
-        if (![window isKindOfClass: [NSWindow class]]) continue;
+    NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
+    NSWindow *previewWindow = self.pdfKitWindow, *sourceWindow = [self textWindow], *combinedWindow = self.fullSplitWindow;
+    if (previewWindow) [windows addObject:previewWindow];
+    if (sourceWindow) [windows addObject:sourceWindow];
+    if (combinedWindow) [windows addObject:combinedWindow];
+    for (NSWindow *window in windows) {
         for (NSToolbarItem *item in window.toolbar.items) {
             if ([item.view isKindOfClass: [NSSegmentedControl class]] &&
                 ([item.itemIdentifier isEqual: kMouseModeKKTID] || [item.itemIdentifier isEqual: skMouseModeTID]))
@@ -731,9 +734,11 @@ else
 {
     // Each toolbar belongs to this document; no application-global target lookup.
     MyPDFKitView *view = [self pdfKitView];
-    for (NSWindow *window in @[(NSWindow *)self.pdfKitWindow ?: NSNull.null,
-                               (NSWindow *)self.fullSplitWindow ?: NSNull.null]) {
-        if (![window isKindOfClass:NSWindow.class]) continue;
+    NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
+    NSWindow *previewWindow = self.pdfKitWindow, *combinedWindow = self.fullSplitWindow;
+    if (previewWindow) [windows addObject:previewWindow];
+    if (combinedWindow) [windows addObject:combinedWindow];
+    for (NSWindow *window in windows) {
         for (NSToolbarItem *item in window.toolbar.items) {
             if ([item isKindOfClass:[TSBackForwardToolbarItem class]]) {
                 [item validate];
@@ -889,9 +894,12 @@ if (@available(macOS 11.0, *))
         }
     }
 // added by Terada (until this line)
-    for (NSWindow *window in @[(NSWindow *)self.pdfKitWindow ?: NSNull.null,
-                               (NSWindow *)self.fullSplitWindow ?: NSNull.null]) {
-        if (![window isKindOfClass:NSWindow.class] || !window.toolbar) continue;
+    NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
+    NSWindow *previewWindow = self.pdfKitWindow, *combinedWindow = self.fullSplitWindow;
+    if (previewWindow) [windows addObject:previewWindow];
+    if (combinedWindow) [windows addObject:combinedWindow];
+    for (NSWindow *window in windows) {
+        if (!window.toolbar) continue;
         NSToolbar *toolbar = window.toolbar;
         NSString *key = [@"TSPreviewLayoutControlsInstalled-" stringByAppendingString:toolbar.identifier];
         if (![SUD boolForKey:key]) {
@@ -909,9 +917,13 @@ if (@available(macOS 11.0, *))
     TSDocumentWindowPrepareTrio((NSWindow *)[self textWindow], (NSWindow *)self.pdfKitWindow, (NSWindow *)[self fullSplitWindow]);
     // From now on AppKit saves these windows as they are made: with their content under the toolbar on
     // macOS 26 and later (#71).
-    for (NSWindow *window in @[(NSWindow *)[self textWindow] ?: NSNull.null, (NSWindow *)self.pdfKitWindow ?: NSNull.null,
-                               (NSWindow *)[self fullSplitWindow] ?: NSNull.null]) {
-        if (! [window isKindOfClass: NSWindow.class] || window.frameAutosaveName.length == 0)
+    NSMutableArray<NSWindow *> *windowsToSave = [NSMutableArray array];
+    NSWindow *savedSource = [self textWindow], *savedPreview = self.pdfKitWindow, *savedCombined = [self fullSplitWindow];
+    if (savedSource) [windowsToSave addObject:savedSource];
+    if (savedPreview) [windowsToSave addObject:savedPreview];
+    if (savedCombined) [windowsToSave addObject:savedCombined];
+    for (NSWindow *window in windowsToSave) {
+        if (window.frameAutosaveName.length == 0)
             continue;
         [window saveFrameUsingName: window.frameAutosaveName];
         TSNoteSavedFrame([@"NSWindow Frame " stringByAppendingString: window.frameAutosaveName], window);

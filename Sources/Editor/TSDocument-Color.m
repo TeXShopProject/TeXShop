@@ -172,8 +172,11 @@
     
     // The selection; a view the reverse sync has marked keeps its mark until the next click or key.
     self.sourceSelectionColor = [[TSColorSupport sharedInstance] selectionColorFromDictionary: colorDictionary isWindowDark: withDarkColors];
-    for (NSTextView *view in @[textView1 ?: (id)NSNull.null, textView2 ?: (id)NSNull.null]) {
-        if ([view isKindOfClass: NSTextView.class] && !([self textSelectionYellow] && view == self.reverseSyncTextView))
+    NSMutableArray<NSTextView *> *views = [NSMutableArray array];
+    if (textView1) [views addObject: textView1];
+    if (textView2) [views addObject: textView2];
+    for (NSTextView *view in views) {
+        if (!([self textSelectionYellow] && view == self.reverseSyncTextView))
             [self applySourceSelectionColorToTextView: view];
     }
     

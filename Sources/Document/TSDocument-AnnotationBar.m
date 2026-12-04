@@ -274,8 +274,13 @@
     TSDocumentWindowPlaceDrawers(window);
     // The band changes without a change of the size of the parts, and they are not laid out
     // again: their top insets and scrollers follow the band here (#85).
-    for (MyPDFKitView *part in @[first ?: (id)NSNull.null, second ?: (id)NSNull.null])
-        if ([part isKindOfClass:[PDFView class]] && part.window == window)
+    NSMutableArray<MyPDFKitView *> *parts = [NSMutableArray array];
+    if (first)
+        [parts addObject:first];
+    if (second)
+        [parts addObject:second];
+    for (MyPDFKitView *part in parts)
+        if (part.window == window)
             TSPreviewViewDidLayout(part);
     if (keepFirst)
         TSPreviewPaneRestore(first, firstPlace);

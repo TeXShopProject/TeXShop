@@ -34,6 +34,10 @@
 #import "TSSpellSupport.h"
 #import "TSStyledCopy.h"
 
+// TeX-aware spelling follows the source (see -usesTeXAwareSpellChecking).
+@interface ScrapTextView () <TSTeXAwareTextView>
+@end
+
 @implementation ScrapTextView
 
 - (void)updateExperimentColors:(NSNotification *)notification

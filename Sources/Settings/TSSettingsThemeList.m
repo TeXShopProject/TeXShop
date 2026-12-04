@@ -265,8 +265,16 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     self.titles = [self.store titles];
     [self.tableView reloadData];
     self.reloading = NO;
-    if (select != nil && [self.titles containsObject:(NSString *_Nonnull)select]) [self selectTitle:(NSString *_Nonnull)select];
-    else [self reload];
+    NSString *_Nullable chosen = select;
+    BOOL selected = NO;
+    if (chosen != nil) {
+        NSString *title = chosen;
+        if ([self.titles containsObject:title]) {
+            [self selectTitle:title];
+            selected = YES;
+        }
+    }
+    if (!selected) [self reload];
     [self updateButtons];
 }
 
@@ -319,7 +327,11 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     [self.owner themeListShowError:[NSString stringWithFormat:self.text(@"theme.list.notTheme"), title]];
     NSString *next = nil;
     NSMutableArray<NSString *> *candidates = [NSMutableArray array];
-    if (self.owner.lightThemeTitle != nil) [candidates addObject:(NSString *_Nonnull)self.owner.lightThemeTitle];
+    NSString *_Nullable lightTitle = self.owner.lightThemeTitle;
+    if (lightTitle != nil) {
+        NSString *light = lightTitle;
+        [candidates addObject:light];
+    }
     [candidates addObjectsFromArray:[self.store titles]];
     for (NSString *candidate in candidates)
         if (![candidate isEqualToString:title] && [self.store readTitle:candidate] != nil) { next = candidate; break; }
@@ -430,12 +442,17 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     // elsewhere, or without a color) is not offered, and the reason is told.
     NSURL *source = [self.store URLForTitle:title];
     NSError *readError = nil;
-    NSData *data = source != nil ? [NSData dataWithContentsOfURL:(NSURL *_Nonnull)source options:0 error:&readError] : nil;
-    if (data == nil) {
+    NSData *_Nullable dataOrNil = nil;
+    if (source != nil) {
+        NSURL *sourceURL = source;
+        dataOrNil = [NSData dataWithContentsOfURL:sourceURL options:0 error:&readError];
+    }
+    if (dataOrNil == nil) {
         [self showError:readError ?: [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadNoSuchFileError userInfo:@{NSFilePathErrorKey: title}] title:title];
         return;
     }
-    if ([self.store readTitle:title] == nil || ![self exportable:(NSData *_Nonnull)data]) {
+    NSData *data = dataOrNil;
+    if ([self.store readTitle:title] == nil || ![self exportable:data]) {
         [self.owner themeListShowError:[NSString stringWithFormat:self.text(@"theme.list.notTheme"), title]];
         return;
     }

@@ -1340,7 +1340,7 @@ static void TSInstallAdvancedFindFieldStyle(void)
 - (void)openCommandCompletionList: (id)sender
 {
       
-	 [(TSDocumentController *)[NSDocumentController sharedDocumentController] openOwnTextFileAtURL:
+	 [[TSDocumentController sharedTeXShopController] openOwnTextFileAtURL:
        [NSURL fileURLWithPath:[[GlobalData sharedGlobalData].CommandCompletionPath stringByStandardizingPath]]
                                                                    completionHandler: ^(NSDocument *document) {
                                                                        if (document != nil) {

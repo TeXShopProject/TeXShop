@@ -745,8 +745,10 @@ static NSString * const TSCompletionMarkKeysRowID = @"row.catalog.keyboard.1.3";
 }
 // Why a command's key never reaches TeXShop: a turned-on shortcut of macOS has it. nil when none does.
 - (nullable NSString *)systemReasonForCommand:(nullable TSShortcutCommand *)command {
-    if (command == nil) return nil;
-    TSSystemShortcut *shortcut = [self.store systemShortcutTakingCommand:(TSShortcutCommand *_Nonnull)command];
+    TSShortcutCommand *_Nullable commandOrNil = command;
+    if (commandOrNil == nil) return nil;
+    TSShortcutCommand *taking = commandOrNil;
+    TSSystemShortcut *shortcut = [self.store systemShortcutTakingCommand:taking];
     if (shortcut == nil) return nil;
     return shortcut.name.length ? [NSString stringWithFormat:NSLocalizedString(@"This shortcut does not reach TeXShop because macOS uses it for “%@”.", @""), shortcut.name]
         : NSLocalizedString(@"This shortcut does not reach TeXShop because macOS uses it.", @"");

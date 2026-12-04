@@ -28,7 +28,7 @@ NS_SWIFT_NAME(AdvancedFindCheatSheet)
 - (void)fitToContent;
 
 /// ICU's user guide on regular expressions.
-@property (class, nonatomic, readonly) NSURL *icuGuideURL;
+@property (class, nonatomic, readonly, nullable) NSURL *icuGuideURL;
 
 @end
 

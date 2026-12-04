@@ -34,7 +34,7 @@
     [self endResultsTransition:NO];
     NSWindowFrameAutosaveName name = self.window.frameAutosaveName;
     if (name.length > 0)
-        [self.window saveFrameUsingName:(NSWindowFrameAutosaveName _Nonnull)name];
+        [self.window saveFrameUsingName:name];
 }
 
 - (void)hideResults

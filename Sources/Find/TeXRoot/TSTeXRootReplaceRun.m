@@ -21,8 +21,8 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
         if (file && then.isOpen)
             same = file.isOpen && [file.text isEqualToString:then.text];
         else if (file)
-            same = !file.isOpen && file.sha256 && then.sha256 && [file.sha256 isEqualToData:(NSData *_Nonnull)then.sha256] && file.size == then.size
-                && (file.modificationDate == then.modificationDate || [file.modificationDate isEqualToDate:(NSDate *_Nonnull)then.modificationDate]);
+            same = !file.isOpen && file.sha256 && then.sha256 && [file.sha256 isEqual:then.sha256] && file.size == then.size
+                && (file.modificationDate == then.modificationDate || [file.modificationDate isEqual:then.modificationDate]);
         if (!same)
             [changed addObject:then.relativePath];
     }
@@ -200,9 +200,9 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
     [TSTeXRootReplaceGuard setProjectFiles:projectFiles];
     dispatch_async(self.queue, ^{
         if (prepare && collector)
-            prepare((TSTeXRootProjectCollector *_Nonnull)collector);
+            prepare(collector);
         TSTeXRootProject *now = [collector collect];
-        NSArray<NSString *> *changed = now ? TSTeXRootChangedFiles(listed, (TSTeXRootProject *_Nonnull)now, ^BOOL(TSTeXRootProjectFile *file) {
+        NSArray<NSString *> *changed = now ? TSTeXRootChangedFiles(listed, now, ^BOOL(TSTeXRootProjectFile *file) {
             return [included containsObject:file.identifier];
         }) : @[listed.rootFile.relativePath ?: @""];
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -241,7 +241,7 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
         // Made read-only meanwhile (the list was made while it could be edited): it is not replaced in, and is never
         // made editable here (Codex 4b F7).
         if (!main.isEditable)
-            [self.notEditable addObject:(NSTextStorage *_Nonnull)storage];
+            [self.notEditable addObject:storage];
         for (NSLayoutManager *layout in storage.layoutManagers)
             for (NSTextContainer *container in layout.textContainers) {
                 NSTextView *view = container.textView;
@@ -283,7 +283,7 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
     dispatch_async(self.queue, ^{
         NSError *error = nil;
         NSArray<NSString *> *notes = nil;
-        NSURL *made = [TSTeXRootBackup backUpPlan:plan inFolder:(NSURL *_Nonnull)folder date:date
+        NSURL *made = [TSTeXRootBackup backUpPlan:plan inFolder:folder date:date
                                  openDocumentData:^NSData *(TSTeXRootReplaceFile *file, BOOL *usedUTF8) {
             NSData *_Nullable (^encode)(BOOL *) = [encoders objectForKey:file];
             return encode ? encode(usedUTF8) : nil;
@@ -383,7 +383,8 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
     // replaced in (Codex 4b F8).
     if (!approved || view.textStorage != approved)
         view = nil;
-    if (view && [self.notEditable containsObject:(NSTextStorage *_Nonnull)view.textStorage]) {
+    NSTextStorage *viewStorage = view.textStorage;
+    if (viewStorage && [self.notEditable containsObject:viewStorage]) {
         [self.records addObject:[[TSTeXRootReplaceRecord alloc] initWithFile:file status:TSTeXRootReplaceStatusNotApplied reason:TSTeXRootReplaceReasonNotEditable error:nil]];
         [self applyToOpenDocumentAtIndex:index + 1];
         return;

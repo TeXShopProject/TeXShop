@@ -85,9 +85,9 @@ typedef NS_ENUM(NSUInteger, TSSettingsNoteValueKind) { TSSettingsNoteBoolean, TS
     for(NSArray<TSSettingsNoteRule *> *rules in self.categories.allValues)for(TSSettingsNoteRule *rule in rules)if([rule.key isEqual:key])return rule;
     return nil;
 }
-- (id)currentValueForKey:(NSString *)key {
+- (nullable id)currentValueForKey:(NSString *)key {
     TSSettingsNoteRule *rule=[self ruleForKey:key];
-    if(rule==nil)return [self.defaults objectForKey:key] ?: NSNull.null;
+    if(rule==nil)return [self.defaults objectForKey:key];
     switch(rule.kind){
         case TSSettingsNoteBoolean:return @([self.defaults boolForKey:key]);
         case TSSettingsNoteInteger:return @([self.defaults integerForKey:key]);
@@ -127,7 +127,7 @@ typedef NS_ENUM(NSUInteger, TSSettingsNoteValueKind) { TSSettingsNoteBoolean, TS
         [rule.view setShown:show announce:YES];
     }
 }
-- (void)recordUserChangeForKey:(NSString *)key previousValue:(id)value {
+- (void)recordUserChangeForKey:(NSString *)key previousValue:(nullable id)value {
     TSSettingsNoteRule *rule=[self ruleForKey:key];if(rule==nil || !self.open)return;
     id current=[self currentValueForKey:key];
     if([current isEqual:value])return;

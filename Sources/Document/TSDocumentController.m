@@ -214,6 +214,14 @@
 }
 */
 
++ (TSDocumentController *)sharedTeXShopController
+{
+	NSDocumentController *shared = NSDocumentController.sharedDocumentController;
+	if (![shared isKindOfClass:TSDocumentController.class])
+		return nil;
+	return (TSDocumentController *)shared; // Swift: shared as? TSDocumentController
+}
+
 - (void)openOwnTextFileAtURL:(NSURL *)url completionHandler:(void (^)(NSDocument *document))completionHandler
 {
 	// A symbolic link is opened as the file it points to: its type is the link's own.

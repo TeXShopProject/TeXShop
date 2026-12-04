@@ -14,8 +14,9 @@ static NSString * const TSSnapshotName = @"snapshot.pdf";
 
 // Track only this process's private directories, including documents retained at exit.
 static NSMutableSet<NSString *> *TSSnapshotDirectories;
-// Snapshot parent directory per volume; NSNull marks volumes read in place.
-static NSMutableDictionary<NSNumber *, id> *TSSnapshotParents;
+// Snapshot parent directory per volume, and the volumes read in place (both under the lock of TSSnapshotParents).
+static NSMutableDictionary<NSNumber *, NSString *> *TSSnapshotParents;
+static NSMutableSet<NSNumber *> *TSSnapshotVolumesReadInPlace;
 static void TSCleanupPDFSnapshots(void)
 {
     @autoreleasepool {
@@ -64,10 +65,14 @@ static BOOL TSSameDirectory(NSString *first, NSString *second)
 // directory on the PDF's own volume once, without holding the lock during I/O.
 static NSString *TSSnapshotParent(NSString *path, dev_t device)
 {
-    id parent;
-    @synchronized (TSSnapshotParents) { parent = TSSnapshotParents[@(device)]; }
-    if (parent) return parent == NSNull.null ? nil : parent;
-    parent = NSNull.null;
+    NSString *parent;
+    BOOL readInPlace;
+    @synchronized (TSSnapshotParents) {
+        parent = TSSnapshotParents[@(device)];
+        readInPlace = [TSSnapshotVolumesReadInPlace containsObject:@(device)];
+    }
+    if (parent) return parent;
+    if (readInPlace) return nil;
     NSFileManager *files = [NSFileManager defaultManager];
     NSURL *url = [NSURL fileURLWithPath:path];
     NSNumber *clones = nil;
@@ -88,8 +93,16 @@ static NSString *TSSnapshotParent(NSString *path, dev_t device)
             parent = candidate;
         }
     }
-    @synchronized (TSSnapshotParents) { TSSnapshotParents[@(device)] = parent; }
-    return parent == NSNull.null ? nil : parent;
+    @synchronized (TSSnapshotParents) {
+        if (parent) {
+            TSSnapshotParents[@(device)] = parent;
+            [TSSnapshotVolumesReadInPlace removeObject:@(device)];
+        } else {
+            [TSSnapshotParents removeObjectForKey:@(device)];
+            [TSSnapshotVolumesReadInPlace addObject:@(device)];
+        }
+    }
+    return parent;
 }
 
 static NSString *TSCreateSnapshotDirectory(NSString *path, dev_t device)
@@ -176,6 +189,7 @@ static PDFDocument *TSPDFSnapshot(NSString *path, NSString *signature, BOOL allo
     dispatch_once(&once, ^{
         TSSnapshotDirectories = [NSMutableSet new];
         TSSnapshotParents = [NSMutableDictionary new];
+        TSSnapshotVolumesReadInPlace = [NSMutableSet new];
         atexit(TSCleanupPDFSnapshots);
     });
     // COPYFILE_CLONE_FORCE clones symlinks themselves. Resolve the source first while

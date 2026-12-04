@@ -155,8 +155,12 @@ static BOOL TSThemeIsRegularFile(NSURL *url)
 }
 - (BOOL)hasTitle:(NSString *)title except:(nullable NSString *)except
 {
+    NSString *_Nullable exceptedOrNil = except;
     for (NSString *existing in [self takenTitles]) {
-        if (except != nil && [existing isEqualToString:(NSString *_Nonnull)except]) continue;
+        if (exceptedOrNil != nil) {
+            NSString *excepted = exceptedOrNil;
+            if ([existing isEqualToString:excepted]) continue;
+        }
         if ([existing compare:title options:NSCaseInsensitiveSearch] == NSOrderedSame) return YES;
     }
     return NO;

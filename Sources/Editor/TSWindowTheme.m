@@ -56,10 +56,10 @@ void TSWindowThemeFillMenu(NSMenu *menu)
     // A menu that already lists these themes is left as it is: every change of the main menu has the keyboard
     // shortcuts and the macros looked at again.
     NSArray<NSString *> *titles = TSWindowThemeTitles();
-    NSMutableArray *listed = [NSMutableArray array];
-    for (NSInteger i = first + 1; i < last; i++)
-        [listed addObject:[menu itemAtIndex:i].representedObject ?: NSNull.null];
-    if ([listed isEqualToArray:titles])
+    BOOL listed = (NSUInteger)(last - first - 1) == titles.count;
+    for (NSInteger i = first + 1; listed && i < last; i++)
+        listed = [titles[(NSUInteger)(i - first - 1)] isEqual:[menu itemAtIndex:i].representedObject];
+    if (listed)
         return;
     for (NSInteger i = last - 1; i > first; i--)
         [menu removeItemAtIndex:i];

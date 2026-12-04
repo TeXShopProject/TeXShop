@@ -204,11 +204,12 @@ void TSDocumentWindowPrepare(NSWindow *window)
 
 void TSDocumentWindowPrepareTrio(NSWindow *textWindow, NSWindow *previewWindow, NSWindow *combinedWindow)
 {
-    for (NSWindow *window in @[textWindow ?: (id)NSNull.null, previewWindow ?: (id)NSNull.null, combinedWindow ?: (id)NSNull.null]) {
-        if (![window isKindOfClass:[NSWindow class]])
-            continue;
+    NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
+    if (textWindow) [windows addObject:textWindow];
+    if (previewWindow) [windows addObject:previewWindow];
+    if (combinedWindow) [windows addObject:combinedWindow];
+    for (NSWindow *window in windows)
         TSDocumentWindowPrepare(window);
-    }
 }
 
 NSNotificationName const TSDocumentWindowBandDidChangeNotification = @"TSDocumentWindowBandDidChangeNotification";

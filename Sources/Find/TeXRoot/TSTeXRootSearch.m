@@ -171,10 +171,11 @@ static NSUInteger TSContentsEnd(NSString *text)
     NSMutableString *result = [NSMutableString stringWithCapacity:text.length];
     __block NSUInteger location = 0;
     [self.items enumerateObjectsUsingBlock:^(TSTeXRootSearchItem *item, NSUInteger index, BOOL *stop) {
-        if (!item.replacement || ![indexes containsIndex:index])
+        NSString *replacement = item.replacement;
+        if (!replacement || ![indexes containsIndex:index])
             return;
         [result appendString:[text substringWithRange:NSMakeRange(location, item.range.location - location)]];
-        [result appendString:(NSString *_Nonnull)item.replacement];
+        [result appendString:replacement];
         location = NSMaxRange(item.range);
     }];
     [result appendString:[text substringFromIndex:location]];
@@ -575,8 +576,9 @@ static TSTeXRootSearchItem *TSMatchItem(NSString *text, NSRange match, NSString 
     if (!replacement)
         return [[TSTeXRootSearchItem alloc] initWithRange:match replacement:nil lineNumber:lineNumber
                                                beforeText:before beforeHighlight:beforeHighlight afterText:nil afterHighlight:NSMakeRange(0, 0)];
+    NSString *replacementString = replacement;
     NSMutableString *after = [[text substringWithRange:NSMakeRange(start, match.location - start)] mutableCopy];
-    [after appendString:(NSString *_Nonnull)replacement];
+    [after appendString:replacementString];
     [after appendString:[text substringWithRange:NSMakeRange(matchEnd, textEnd - matchEnd)]];
     NSRange afterHighlight = NSMakeRange(match.location - start, replacement.length);
     return [[TSTeXRootSearchItem alloc] initWithRange:match replacement:replacement lineNumber:lineNumber
@@ -624,8 +626,10 @@ static TSTeXRootSearchItem *TSMatchItem(NSString *text, NSRange match, NSString 
 /// the line ending of the line where the match starts in `text`.
 + (NSString *)replacement:(NSString *)replacement atIndex:(NSUInteger)index inText:(NSString *)text source:(TSTeXRootSearchSource *)source
 {
-    if (source.openDocument)
-        return source.lineEnding ? TSRegexStringByReplacingLineEndings(replacement, (NSString *_Nonnull)source.lineEnding) : replacement;
+    if (source.openDocument) {
+        NSString *lineEnding = source.lineEnding;
+        return lineEnding ? TSRegexStringByReplacingLineEndings(replacement, lineEnding) : replacement;
+    }
     return TSRegexStringByReplacingLineEndings(replacement, [self lineEndingAtIndex:index inText:text]);
 }
 
@@ -690,14 +694,21 @@ static TSTeXRootSearchItem *TSMatchItem(NSString *text, NSRange match, NSString 
 {
     NSString *text = source.text;
     NSString *lineEnding = [self findLineEndingOfSource:source];
-    NSString *findString = lineEnding ? TSRegexStringByReplacingLineEndings((NSString *_Nonnull)query.findString, (NSString *_Nonnull)lineEnding)
-                                      : (NSString *_Nonnull)query.findString;
+    NSString *queryFindString = query.findString;
+    if (!queryFindString)
+        return @[];
+    NSString *findString = lineEnding ? TSRegexStringByReplacingLineEndings(queryFindString, lineEnding) : queryFindString;
     TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:findString options:query.options error:NULL];
     if (!pattern)
         return @[];
     BOOL replaces = query.mode == TSTeXRootSearchModeReplace;
-    TSRegexReplacementTemplate *template = replaces ? [[TSRegexReplacementTemplate alloc] initWithString:(NSString *_Nonnull)query.replaceString
-                                                                                                  pattern:pattern syntax:query.replacementSyntax] : nil;
+    TSRegexReplacementTemplate *template = nil;
+    if (replaces) {
+        NSString *replaceString = query.replaceString;
+        if (!replaceString)
+            return @[];
+        template = [[TSRegexReplacementTemplate alloc] initWithString:replaceString pattern:pattern syntax:query.replacementSyntax];
+    }
     NSMutableArray<NSValue *> *ranges = [NSMutableArray array];
     NSMutableArray<NSString *> *replacements = [NSMutableArray array];
     __block NSUInteger location = 0;
@@ -744,7 +755,7 @@ static TSTeXRootSearchItem *TSMatchItem(NSString *text, NSRange match, NSString 
 + (nullable NSString *)applyRulesToSource:(TSTeXRootSearchSource *)source query:(TSTeXRootSearchQuery *)query
                                   regions:(NSData *_Nullable *_Nonnull)regions cancellation:(BOOL (^)(void))cancellation
 {
-    TSRegexMultipleReplace *set = (TSRegexMultipleReplace *_Nonnull)query.multipleReplace;
+    TSRegexMultipleReplace *_Nullable set = query.multipleReplace;
     NSString *lineEnding = [self findLineEndingOfSource:source];
     NSString *current = source.text;
     NSData *parts = [NSData data];
@@ -753,7 +764,7 @@ static TSTeXRootSearchItem *TSMatchItem(NSString *text, NSRange match, NSString 
             return nil;
         if (!rule.enabled)
             continue;
-        NSString *findString = lineEnding ? TSRegexStringByReplacingLineEndings(rule.findString, (NSString *_Nonnull)lineEnding) : rule.findString;
+        NSString *findString = lineEnding ? TSRegexStringByReplacingLineEndings(rule.findString, lineEnding) : rule.findString;
         TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:findString options:[set optionsForRule:rule] error:NULL];
         if (!pattern)
             continue;
@@ -795,7 +806,7 @@ static TSTeXRootSearchItem *TSMatchItem(NSString *text, NSRange match, NSString 
     if (!final)
         return nil;
     NSString *text = source.text;
-    NSData *windowData = TSWindowsOfRegions((NSData *_Nonnull)regions, final);
+    NSData *windowData = TSWindowsOfRegions(regions, final);
     const TSTeXRootWindow *windows = windowData.bytes;
     NSUInteger windowCount = windowData.length / sizeof(TSTeXRootWindow);
     NSMutableArray<TSTeXRootSearchItem *> *items = [NSMutableArray array];
