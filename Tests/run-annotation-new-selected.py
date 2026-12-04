@@ -13,7 +13,8 @@ make one annotation:
 - with no page to put it on (no pages, or no document), nothing is selected;
 - with nothing selected, it goes to the middle of what can be seen, on the page there, inside that page
   (also scrolled to another page, zoomed in near a page corner, on a page turned by 90 degrees, and on a page
-  smaller than the annotation, which is then made as small as the page).
+  smaller than the annotation, which is then made as small as the page; a note stays inside a 24-point
+  page when the PDF is read again).
 
 --mutation NAME breaks a production line, and the checks must fail:
   no-select (the new annotation is not selected), no-page-check (selected without a page),
@@ -21,7 +22,8 @@ make one annotation:
   typesetting may replace the PDF), edit-not-noted (the new annotation does not count as unsaved),
   fixed-place (a fixed place on the page shown), shown-page (the page shown, not the page in the
   middle), not-inside (not kept inside the page), whole-view (the middle of the whole part, under the bars),
-  no-shrink (not made smaller on a page smaller than the annotation).
+  no-shrink (not made smaller on a page smaller than the annotation), small-note (a note smaller than PDFKit
+  reads it back, partly off a small page after the PDF is read again).
 """
 import re, subprocess, sys, tempfile
 from pathlib import Path
@@ -47,6 +49,8 @@ MUTATIONS = {
     'shown-page': ('    return page ?: self.currentPage;\n', '    return self.currentPage;\n'),
     'not-inside': ('    origin.x = fmax(NSMinX(box), fmin(origin.x, NSMaxX(box) - size.width));\n    origin.y = fmax(NSMinY(box), fmin(origin.y, NSMaxY(box) - size.height));\n', ''),
     'no-shrink': ('    size.width = fmin(size.width, NSWidth(box));\n    size.height = fmin(size.height, NSHeight(box));\n', ''),
+    'small-note': ('        theBounds.size.width = 24.0; theBounds.size.height = 24.0;\n        theBounds = [self boundsForNewAnnotationOfSize:',
+                   '        theBounds.size.width = 20.0; theBounds.size.height = 20.0;\n        theBounds = [self boundsForNewAnnotationOfSize:'),
     'whole-view': ('    NSRect seen = NSIntersectionRect(self.bounds, self.safeAreaRect);\n', '    NSRect seen = self.bounds;\n'),
     'no-reflect': ('            [self selectAnnotation: theAnnotation];\n            [self reflectFont];\n',
                    '            [self selectAnnotation: theAnnotation];\n'),
@@ -54,7 +58,7 @@ MUTATIONS = {
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
 if mutation:
     old, new = MUTATIONS[mutation]
-    expected = 1 if mutation in ('fixed-place', 'shown-page', 'not-inside', 'whole-view', 'no-shrink') else 8
+    expected = 1 if mutation in ('fixed-place', 'shown-page', 'not-inside', 'whole-view', 'no-shrink', 'small-note') else 8
     assert tools.count(old) == expected, (mutation, tools.count(old))
     tools = tools.replace(old, new)
 
@@ -245,6 +249,25 @@ int main(void) { @autoreleasepool {
                   [NSString stringWithFormat:@"%@ on a page smaller than the annotation keeps it inside the page (%@ in %@)", name,
                    made ? NSStringFromRect(made.bounds) : @"nothing", NSStringFromRect(tinyBox)]);
         }
+        // A note on a page just large enough for it (24 by 24 points) is still inside the page when the
+        // saved PDF is read again, which gives a note 24 by 24 points.
+        PDFDocument *square = [PDFDocument new];
+        PDFPage *least = [[PDFPage alloc] initWithImage:image];
+        [least setBounds:NSMakeRect(80, 110, 24, 24) forBox:kPDFDisplayBoxCropBox];
+        [square insertPage:least atIndex:0];
+        seen.document = square;
+        [seen layoutDocumentView];
+        [seen deSelectAll];
+        ((void (*)(id, SEL, id))objc_msgSend)(seen, NSSelectorFromString(@"popupAnnotation:"), nil);
+        least.annotations.lastObject.contents = @"note";
+        PDFDocument *again = [[PDFDocument alloc] initWithData:[square dataRepresentation]];
+        PDFPage *readPage = [again pageAtIndex:0];
+        PDFAnnotation *read = nil;
+        for (PDFAnnotation *a in readPage.annotations)
+            if ([a.type isEqualToString:@"Text"]) read = a;
+        Check(read != nil && NSContainsRect([readPage boundsForBox:kPDFDisplayBoxCropBox], read.bounds),
+              [NSString stringWithFormat:@"a note on a 24-point page is inside the page when the PDF is read again (%@)",
+               read ? NSStringFromRect(read.bounds) : @"nothing"]);
     }
 
     if (failures) { printf("%d failures\n", failures); return 1; }

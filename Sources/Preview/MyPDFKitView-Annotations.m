@@ -675,13 +675,15 @@ BOOL    annotationsFound;
         
         theBounds = [theSelection boundsForPage: thePage];
         
-        theBounds.size.width = 20.0; theBounds.size.height = 20.0;
+        theBounds.size.width = 24.0; theBounds.size.height = 24.0;
     }
     
     else
     {
+        // The size PDFKit gives a note when it reads the PDF again, keeping the top left corner:
+        // a smaller note placed at the bottom or right edge of a page would be partly off it then.
         thePage = [self pageForNewAnnotation];
-        theBounds.size.width = 20.00; theBounds.size.height = 20.0;
+        theBounds.size.width = 24.0; theBounds.size.height = 24.0;
         theBounds = [self boundsForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
     
