@@ -176,8 +176,12 @@ int main(int argc, char **argv) { @autoreleasepool {
     expect(@"Return again after 0#", 0, @"1#");
     typeAndReturn(box, @"-5");
     expect(@"-5 typed", 0, @"1#");
+    returnAgain(box);
+    expect(@"Return again after -5", 0, @"1#");
     typeAndReturn(box, @"-1#");
     expect(@"-1# typed", 0, @"1#");
+    returnAgain(box);
+    expect(@"Return again after -1#", 0, @"1#");
     // The box of the single window, shared by both parts of a split, and the page number panel.
     typeAndReturn(view->scurrentPage, @"3#");
     expect(@"3# typed in the single window", 2, @"3#");

@@ -2507,6 +2507,20 @@ in other code when an external editor is being used. */
 }
 
 
+// The page numbering correction of the document being opened or reloaded, never of an
+// inserted template: the same reading as Rescan Magic Comments. The data is read as
+// dataEncoding: reads it for magic comments.
+- (void)readNumberingCorrectionFromData:(NSData *)data
+{
+    NSString *source = nil;
+    TSByteOrderMark mark = [TSEncodingSupport byteOrderMarkOfData: data];
+    if (mark == TSUTF16BigEndianByteOrderMark || mark == TSUTF16LittleEndianByteOrderMark)
+        source = [[NSString alloc] initWithData: data encoding: NSUnicodeStringEncoding];
+    if (! source)
+        source = [[NSString alloc] initWithData: data encoding: NSISOLatin9StringEncoding];
+    [self readNumberingCorrectionFromText: source];
+}
+
 // Parse only the document being opened/reloaded, never an inserted template.
 - (void)readPreviewArrangementFromData:(NSData *)data
 {
@@ -2691,8 +2705,6 @@ in other code when an external editor is being used. */
             if (parserRange.location != NSNotFound)
                 self.useAlternatePath = YES;
     }
-    // The page numbering correction: the same reading as Rescan Magic Comments.
-    [self readNumberingCorrectionFromText: firstBytes];
         
     if (self.useConTeXtSyncParser)
         self.useOldSyncParser = NO;
@@ -2962,6 +2974,7 @@ in other code when an external editor is being used. */
 	} else if (! _encodingFromMagicComment)
 		_encoding = _tempencoding = encodingWasChosen ? chosenEncoding : [self encodingForUnmarkedData: myData URL: absoluteURL];
     [self readPreviewArrangementFromData:myData];
+    [self readNumberingCorrectionFromData:myData];
     
 /*
 

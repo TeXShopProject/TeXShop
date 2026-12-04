@@ -9,12 +9,15 @@ the same way:
   line turned the log back on, so a document opened again with an older log used the log.
 - A comment that did not start its line ("  % !TEX numberingCorrection = 3") read past the end
   of the line and raised an exception, which stopped typesetting.
+- Inserting a template read the template's comments, and set the correction of the document
+  from the template; the correction is now read only when the document itself is read.
 
 Stand-ins, and what they hide:
-- TestDocument has only the two properties, the file URL and the encoding; reading a file is
-  checked by the statement in dataEncoding: that hands the text to the shared reader, not by
-  the whole method.
-- TSEncodingSupport reads the log as UTF-8."""
+- TestDocument has only the two properties, the file URL and the encoding. Reading a file is
+  readNumberingCorrectionFromData:, with the statement of readFromURL:ofType:error: that calls
+  it checked as text; that dataEncoding: (also used for templates) and doTemplate: leave the
+  correction alone is checked as text too.
+- TSEncodingSupport reads the log as UTF-8 and finds the byte order mark as the app does."""
 from pathlib import Path
 import argparse
 import subprocess
@@ -32,6 +35,11 @@ MUTATIONS = {
                      '[line substringWithRange: NSMakeRange(parserRange.location + 29, line.length - parserRange.length)]'),
     # A comment without a number counts.
     'empty-counts': ('length] == 0)\n            continue;\n', 'length] == 0 && NO)\n            continue;\n'),
+    # Spaces and tabs alone are taken as 0.
+    'whitespace-only-counts': ('[NSCharacterSet whitespaceAndNewlineCharacterSet]', '[NSCharacterSet newlineCharacterSet]'),
+    # A UTF-16 file is read byte by byte.
+    'no-utf16': ('    if (mark == TSUTF16BigEndianByteOrderMark || mark == TSUTF16LittleEndianByteOrderMark)\n        source =',
+                 '    if (NO)\n        source ='),
     # Only the first 3 lines are read.
     'three-lines': ('(linesTested < 20)', '(linesTested < 3)'),
 }
@@ -45,29 +53,44 @@ signatures = ('- (void)readNumberingCorrectionFromText: (NSString *)text', '- (v
               '- (void)checkLogFile\n')
 methods = [method(source, s) for s in signatures]
 fragments = [('complete method: ' + s.strip(), source, m) for s, m in zip(signatures, methods)]
-# Reading a file hands its text to the same reader, and sets the correction nowhere else.
-encoding_method = method(source, '- (NSStringEncoding)dataEncoding:(NSData *)theData {')
-call = '    [self readNumberingCorrectionFromText: firstBytes];\n'
-assert encoding_method.count(call) == 1, 'dataEncoding: reads the correction with the shared reader'
-assert 'numberingCorrection' not in encoding_method.replace(call, '').replace('readNumberingCorrectionFromText', ''), \
-    'dataEncoding: sets the correction only through the shared reader'
-assert 'automaticCorrection' not in encoding_method, 'dataEncoding: sets the log switch only through the shared reader'
+signatures += ('- (void)readNumberingCorrectionFromData:(NSData *)data',)
+methods.append(method(source, signatures[-1]))
+fragments.append(('complete method: ' + signatures[-1], source, methods[-1]))
+# Reading the document calls the reader; checking the encoding of a template does not.
+read_method = method(source, '- (BOOL)readFromURL: (NSURL *)absoluteURL ofType: (NSString *)typeName error: (NSError **)outError {')
+assert read_method.count('    [self readNumberingCorrectionFromData:myData];\n') == 1, 'reading the document reads the correction'
+for name, text in (('dataEncoding:', method(source, '- (NSStringEncoding)dataEncoding:(NSData *)theData {')),
+                   ('doTemplate:', method(source, '- (void) doTemplate: sender'))):
+    assert 'umberingCorrection' not in text and 'automaticCorrection' not in text, name + ' leaves the correction alone'
 if args.mutation:
     old, new = MUTATIONS[args.mutation]
-    assert methods[0].count(old) == 1, args.mutation
-    methods[0] = methods[0].replace(old, new)
+    assert sum(m.count(old) for m in methods) == 1, args.mutation
+    methods[:] = [m.replace(old, new) for m in methods]
 
 program = r'''
 #import <Foundation/Foundation.h>
+// As TeXShop sets it at launch (TSAppDelegate).
+static NSStringEncoding NSISOLatin9StringEncoding;
 static NSUInteger checks;
 static void check(BOOL ok, NSString *message) {
     checks++;
     if (!ok) { fprintf(stderr, "FAIL: %s\n", message.UTF8String); exit(1); }
 }
+typedef NS_ENUM(NSInteger, TSByteOrderMark) {
+    TSNoByteOrderMark = 0, TSUTF8ByteOrderMark, TSUTF16BigEndianByteOrderMark, TSUTF16LittleEndianByteOrderMark
+};
 @interface TSEncodingSupport : NSObject
 + (NSString *)displayStringForData:(NSData *)data encoding:(NSStringEncoding)encoding;
++ (TSByteOrderMark)byteOrderMarkOfData:(NSData *)data;
 @end
 @implementation TSEncodingSupport
++ (TSByteOrderMark)byteOrderMarkOfData:(NSData *)data
+{
+    const unsigned char *bytes = data.bytes;
+    if (data.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) return TSUTF16BigEndianByteOrderMark;
+    if (data.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) return TSUTF16LittleEndianByteOrderMark;
+    return TSNoByteOrderMark;
+}
 + (NSString *)displayStringForData:(NSData *)data encoding:(NSStringEncoding)encoding
 { return [[NSString alloc] initWithData: data encoding: NSUTF8StringEncoding]; }
 @end
@@ -84,17 +107,18 @@ static void check(BOOL ok, NSString *message) {
 @property (strong) NSURL *fileURL;
 @property (strong) TestTextView *textView;
 - (void)readNumberingCorrectionFromText: (NSString *)text;
+- (void)readNumberingCorrectionFromData:(NSData *)data;
 @end
 @implementation TestDocument
 METHODS
 @end
 
 static NSString *folder;
-// Reading a file (dataEncoding: hands its text to the reader), then the log as on opening.
-static TestDocument *opened(NSString *text, NSString *log) {
+// Reading a file, then the log as on opening.
+static TestDocument *openedData(NSString *text, NSData *data, NSString *log) {
     TestDocument *document = [TestDocument new];
     NSString *path = [folder stringByAppendingPathComponent: @"doc.tex"];
-    [text writeToFile: path atomically: YES encoding: NSUTF8StringEncoding error: nil];
+    [data writeToFile: path atomically: YES];
     NSString *logPath = [folder stringByAppendingPathComponent: @"doc.log"];
     [[NSFileManager defaultManager] removeItemAtPath: logPath error: nil];
     if (log)
@@ -102,9 +126,12 @@ static TestDocument *opened(NSString *text, NSString *log) {
     document.fileURL = [NSURL fileURLWithPath: path];
     document.textView = [TestTextView new];
     document.textView.string = text;
-    [document readNumberingCorrectionFromText: text];
+    [document readNumberingCorrectionFromData: [NSData dataWithContentsOfFile: path]];
     [document checkLogFile];
     return document;
+}
+static TestDocument *opened(NSString *text, NSString *log) {
+    return openedData(text, [text dataUsingEncoding: NSUTF8StringEncoding], log);
 }
 static void expect(NSString *what, NSString *text, NSString *log, NSInteger correction, BOOL automatic) {
     TestDocument *document = opened(text, log);
@@ -121,6 +148,7 @@ static void expect(NSString *what, NSString *text, NSString *log, NSInteger corr
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
+    NSISOLatin9StringEncoding = CFStringConvertEncodingToNSStringEncoding(kCFStringEncodingISOLatin9);
     folder = [NSString stringWithUTF8String: argv[1]];
     NSString *log = @"This is pdfTeX\nStart of main material: 5.\n";
     NSString *body = @"\\documentclass{book}\n\\begin{document}Hello\\end{document}\n";
@@ -141,6 +169,19 @@ int main(int argc, char **argv) { @autoreleasepool {
     expect(@"comment on line 20", [long20 stringByAppendingString: @"% !TEX numberingCorrection = 3\n"], log, 3, NO);
     expect(@"comment on line 21", [long20 stringByAppendingString: @"%\n% !TEX numberingCorrection = 3\n"], log, 4, YES);
     expect(@"Windows line ends", @"% !TEX numberingCorrection = 3\r\n\\documentclass{book}\r\n", log, 3, NO);
+    expect(@"comment with only spaces and a tab", [@"% !TEX numberingCorrection =  \t \n" stringByAppendingString: body], log, 4, YES);
+    expect(@"comment with only spaces after a comment of 3", [NSString stringWithFormat: @"%@%@%@",
+           @"% !TEX numberingCorrection = 3\n", @"% !TEX numberingCorrection =  \t \n", body], log, 3, NO);
+    // UTF-16 files are read in UTF-16, as for the other magic comments.
+    NSString *text16 = [@"  % !TEX numberingCorrection = 3\n" stringByAppendingString: body];
+    for (NSNumber *encoding in @[@(NSUTF16LittleEndianStringEncoding), @(NSUTF16BigEndianStringEncoding)]) {
+        BOOL little = encoding.unsignedIntegerValue == NSUTF16LittleEndianStringEncoding;
+        NSMutableData *data = [NSMutableData dataWithBytes: (little ? "\xFF\xFE" : "\xFE\xFF") length: 2];
+        [data appendData: [text16 dataUsingEncoding: encoding.unsignedIntegerValue]];
+        TestDocument *document = openedData(text16, data, log);
+        check(document.numberingCorrection == 3 && !document.automaticCorrection,
+              little ? @"UTF-16 little endian file: correction 3" : @"UTF-16 big endian file: correction 3");
+    }
     printf("PASS: %lu checks\n", (unsigned long)checks);
     return 0;
 }}
