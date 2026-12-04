@@ -39,6 +39,9 @@ MUTATIONS = {
     'no-backdrop': ('MyPDFKitView.m', '        if (backdrop)\n            [colors addObject:inverted ? TSPreviewInvertedColor(backdrop) : backdrop];\n', ''),
     'dark-paper-as-is': ('MyPDFKitView.m', '        [colors addObject:inverted ? TSPreviewInvertedColor(NSColor.whiteColor) : shown];\n', '        [colors addObject:shown];\n'),
     'flash-followed': ('TSTextView.m', '    NSColor *color = self.document.sourceThemeBackgroundColor ?: self.backgroundColor;\n', '    NSColor *color = self.backgroundColor;\n'),
+    'gutter-in-window-look': ('MyPDFKitView.m', '    NSAppearance *gutter = TSPreviewGutterIsAqua(self, inverted)\n', '    NSAppearance *gutter = NO\n'),
+    'inversion-identity': ('TSPreviewAppearance.h', 'static inline NSColor *TSPreviewInvertedColor(NSColor *color) {\n', 'static inline NSColor *TSPreviewInvertedColor(NSColor *color) {\n    return color;\n'),
+    'corners-overflow': ('TSPreviewSplitDivider.m', '    NSRectClip([self convertRect:self.splitView.bounds fromView:self.splitView]);\n', ''),
     'no-grip': ('TSPreviewSplitDivider.m', '        [[NSBezierPath bezierPathWithRoundedRect:grip xRadius:', '        if (0) [[NSBezierPath bezierPathWithRoundedRect:grip xRadius:'),
     'stays-in-old-view': ('TSPreviewSplitDivider.m', '    if (self.superview != superview)\n        [superview addSubview:self positioned:NSWindowAbove relativeTo:splitView];\n',
                           '    if (self.superview == nil)\n        [superview addSubview:self positioned:NSWindowAbove relativeTo:splitView];\n'),
@@ -50,7 +53,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-names = ('TSPreviewSplitDivider.m', 'TSFullSplitDivider.m', 'MyPDFKitView.m', 'TSDocument-Color.m', 'TSTextView.m')
+names = ('TSPreviewSplitDivider.m', 'TSFullSplitDivider.m', 'MyPDFKitView.m', 'TSDocument-Color.m', 'TSTextView.m', 'TSPreviewAppearance.h')
 original = {name: source_file(root, name).read_text(encoding='latin1') for name in names}
 text = dict(original)
 if args.mutation:
@@ -94,6 +97,7 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSPreviewSplitDivider.h"
+#import "TSPreviewAppearance.h"
 #import <objc/runtime.h>
 static int failures, checks;
 static void Check(BOOL ok, NSString *name) { checks++; if (!ok) { printf("FAIL: %s\n", name.UTF8String); failures++; } }
@@ -105,6 +109,16 @@ static void Check(BOOL ok, NSString *name) { checks++; if (!ok) { printf("FAIL: 
 @implementation Part
 - (void)drawRect:(NSRect)r { [self.color setFill]; NSRectFill(self.bounds); }
 - (NSArray<NSColor *> *)splitDividerBackgroundColors { return [@[self.color] arrayByAddingObjectsFromArray:self.more ?: @[]]; }
+@end
+
+// A Preview with the production -splitDividerBackgroundColors.
+@interface PreviewPart : PDFView <TSSplitDividerColors>
+@property (strong) NSColor *previewPaperColor;
+@property NSInteger mode;
+@end
+@implementation PreviewPart
+- (NSInteger)previewAppearanceMode { return self.mode; }
+@@PREVIEW_COLORS@@
 @end
 
 static TSSplitDividerMark *MarkOf(NSSplitView *split)
@@ -221,6 +235,88 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(subtle == sets, [NSString stringWithFormat:@"the band is no darker than it needs to be (%d of %d)", subtle, sets]);
         Check(grip == 256, [NSString stringWithFormat:@"the grip stands 3:1 from a band of any gray (%d of 256)", grip]);
     }
+    // The Preview tells its paper and the backdrop between its pages as they are drawn, in light and dark
+    // windows with the pages shown light, dark or as the system: the backdrop as its pixels when the pages
+    // are shown light, and both dark through the luminosity filter when the pages are shown dark.
+    {
+        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 400) styleMask:NSWindowStyleMaskTitled
+                                                         backing:NSBackingStoreBuffered defer:NO];
+        window.releasedWhenClosed = NO;
+        PreviewPart *preview = [[PreviewPart alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)];
+        window.contentView = preview;
+        NSImage *white = [NSImage imageWithSize:NSMakeSize(100, 100) flipped:NO drawingHandler:^BOOL(NSRect r) {
+            [NSColor.whiteColor setFill]; NSRectFill(r); return YES; }];
+        PDFDocument *document = [[PDFDocument alloc] init];
+        [document insertPage:[[PDFPage alloc] initWithImage:white] atIndex:0];
+        preview.document = document;
+        preview.displayMode = kPDFDisplaySinglePage;
+        preview.autoScales = NO;
+        preview.scaleFactor = 0.5;
+        int shownLight = 0, light = 0, shownDark = 0, dark = 0;
+        for (NSString *system in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
+            for (NSNumber *mode in @[@(TSPreviewAppearanceLight), @(TSPreviewAppearanceDark), @(TSPreviewAppearanceSystem)]) {
+                NSApp.appearance = window.appearance = [NSAppearance appearanceNamed:system];
+                BOOL inverted = TSPreviewShouldInvert(mode.integerValue, NSApp.effectiveAppearance);
+                preview.mode = mode.integerValue;
+                TSApplyPreviewInversion(preview.documentView.enclosingScrollView, inverted);
+                [preview layoutSubtreeIfNeeded];
+                NSArray<NSColor *> *colors = [preview splitDividerBackgroundColors];
+                if (!inverted) {
+                    light++;
+                    NSColor *gutter = Pixel(Snapshot(preview), preview, NSMakePoint(8, 392));
+                    if (colors.count == 2 && Same(colors[0], NSColor.whiteColor) && Same(colors[1], gutter)) shownLight++;
+                    else printf("note: %s mode %ld: told %s, gutter drawn %s\n", system.UTF8String, (long)mode.integerValue,
+                                colors.description.UTF8String, gutter.description.UTF8String);
+                } else {
+                    dark++;
+                    if (colors.count == 2 && Lum(colors[0]) < 0.05 && Lum(colors[1]) < 0.12) shownDark++;
+                }
+            }
+        NSApp.appearance = nil;
+        Check(light == 3 && shownLight == light, [NSString stringWithFormat:@"the Preview tells its paper and the backdrop drawn around its pages when they are shown light (%d of %d)", shownLight, light]);
+        Check(dark == 3 && shownDark == dark, [NSString stringWithFormat:@"the Preview tells its paper and backdrop as they are shown dark (%d of %d)", shownDark, dark]);
+        [window close];
+    }
+
+    // A part folded nearly away draws nothing of the divider outside the split view, such as on the status
+    // bar beside the source.
+    for (NSNumber *vertical in @[@NO, @YES]) {
+        BOOL v = vertical.boolValue;
+        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 600) styleMask:NSWindowStyleMaskTitled
+                                                         backing:NSBackingStoreBuffered defer:NO];
+        window.releasedWhenClosed = NO;
+        NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 700, 600)];
+        window.contentView = container;
+        Part *bar = [[Part alloc] initWithFrame:v ? NSMakeRect(672, 0, 28, 600) : NSMakeRect(0, 0, 700, 28)];
+        bar.color = Gray(90);
+        [container addSubview:bar];
+        NSSplitView *split = [[NSSplitView alloc] initWithFrame:v ? NSMakeRect(0, 0, 672, 600) : NSMakeRect(0, 28, 700, 572)];
+        split.vertical = v;
+        split.dividerStyle = NSSplitViewDividerStyleThick;
+        Part *one = [[Part alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)], *two = [[Part alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)];
+        one.color = two.color = NSColor.whiteColor;
+        [split addSubview:one]; [split addSubview:two];
+        [container addSubview:split];
+        [split adjustSubviews];
+        TSPreviewSplitDivider *divider = [[TSPreviewSplitDivider alloc] initWithSplitView:split];
+        CGFloat length = v ? NSWidth(split.bounds) : NSHeight(split.bounds);
+        [split setPosition:length - split.dividerThickness - 3 ofDividerAtIndex:0];
+        NSBitmapImageRep *bitmap = Snapshot(container);
+        int outside = 0, kept = 0;
+        for (CGFloat a = 0.5; a < 12; a += 1)
+            for (CGFloat c = 0.5; c < 10; c += 1)
+                for (int end = 0; end < 2; end++) {
+                    CGFloat along = end ? (v ? 600 : 700) - a : a;
+                    NSPoint p = v ? NSMakePoint(672 + c, along) : NSMakePoint(along, 28 - c);
+                    outside++;
+                    if (Same(Pixel(bitmap, container, p), Gray(90))) kept++;
+                }
+        Check(!MarkOf(split).isHidden && kept == outside, [NSString stringWithFormat:@"%@: a part folded nearly away leaves the view beside the split view as it was (%d of %d)",
+                                                           v ? @"side by side" : @"top and bottom", kept, outside]);
+        divider = nil;
+        [window close];
+    }
+
     for (NSNumber *vertical in @[@NO, @YES]) {
         BOOL v = vertical.boolValue;
         TSSplitDividerMark *leftMark = nil;
@@ -381,9 +477,11 @@ int main(int argc, char **argv) { @autoreleasepool {
 
 with tempfile.TemporaryDirectory(prefix='texshop-split-divider-mark-') as tmp:
     tmp = Path(tmp)
-    (tmp / 'probe.m').write_text(program, encoding='latin1')
+    preview = re.search(r'- \(NSArray<NSColor \*> \*\)splitDividerBackgroundColors\n\{.*?\n\}\n', text['MyPDFKitView.m'], re.S)
+    (tmp / 'probe.m').write_text(program.replace('@@PREVIEW_COLORS@@', preview.group(0) if preview else ''), encoding='latin1')
+    (tmp / 'TSPreviewAppearance.h').write_text(text['TSPreviewAppearance.h'], encoding='latin1')
     (tmp / 'TSPreviewSplitDivider.m').write_text(text['TSPreviewSplitDivider.m'], encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', *include_args(root),
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-I', str(tmp), *include_args(root),
                     '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(tmp / 'TSPreviewSplitDivider.m'),
                     str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'),
                     '-o', str(tmp / 'probe')], check=True)

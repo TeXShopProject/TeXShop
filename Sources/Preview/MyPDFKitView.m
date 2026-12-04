@@ -10230,14 +10230,17 @@ else
     [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:self];
 }
 
-// The paper and the backdrop between the pages, as they are shown: through the luminosity filter
-// when the pages are shown dark.
+// The paper and the backdrop between the pages, as they are shown: the backdrop in the appearance
+// its view is drawn in (TSApplyPreviewInversion), and both through the luminosity filter when the
+// pages are shown dark.
 - (NSArray<NSColor *> *)splitDividerBackgroundColors
 {
     NSColor *paper = self.previewPaperColor;
     BOOL inverted = TSPreviewShouldInvert([self previewAppearanceMode], NSApp.effectiveAppearance);
+    NSAppearance *gutter = TSPreviewGutterIsAqua(self, inverted)
+        ? [NSAppearance appearanceNamed:NSAppearanceNameAqua] : self.effectiveAppearance;
     NSMutableArray<NSColor *> *colors = [NSMutableArray array];
-    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+    [gutter performAsCurrentDrawingAppearance:^{
         NSColor *shown = paper ?: NSColor.whiteColor;
         NSColor *backdrop = [self.backgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
         [colors addObject:inverted ? TSPreviewInvertedColor(NSColor.whiteColor) : shown];

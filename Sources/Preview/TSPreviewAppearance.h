@@ -369,6 +369,12 @@ static inline BOOL TSPreviewFullScreenChromeIsDark(NSView *view) {
     return view.window != nil && objc_getAssociatedObject(view.window, TSPreviewFullScreenDarkKey) != nil;
 }
 
+// The gutter around the pages is drawn in Aqua, and inverted when the pages are; only full
+// screen with pages that are not inverted leaves it on the dark window.
+static inline BOOL TSPreviewGutterIsAqua(NSView *view, BOOL invert) {
+    return invert || !TSPreviewFullScreenChromeIsDark(view);
+}
+
 static inline void TSPreviewMatchScrollerKnob(NSScrollView *scrollView, BOOL invert) {
     NSScrollerKnobStyle style = invert ? NSScrollerKnobStyleLight : NSScrollerKnobStyleDark;
     scrollView.scrollerKnobStyle = style;
@@ -412,7 +418,7 @@ static inline void TSApplyPreviewInversion(NSScrollView *scrollView, BOOL invert
         // Full screen keeps this view on the dark window. The pages stay as they were.
         // An inverted preview still draws the view light and inverts it: clearing the
         // appearance as well would invert the dark view back toward light.
-        if (TSPreviewFullScreenChromeIsDark(scrollView) && !invert) {
+        if (!TSPreviewGutterIsAqua(scrollView, invert)) {
             subview.appearance = nil;
             subview.contentFilters = @[];
         } else {

@@ -1001,6 +1001,9 @@ static const double TSSplitGripContrast = 3;
             }
     }];
     NSColor *bandColor = [TSSplitDividerMark bandColorBesideColors:colors];
+    // The mark is a sibling of the split view: while a part is folded away and thinner than the
+    // corners, nothing is drawn outside the split view, such as on the status bar below the source.
+    NSRectClip([self convertRect:self.splitView.bounds fromView:self.splitView]);
     [bandColor setFill];
     NSRectFill(rect(0, r, along, thickness));
     // At each end of the divider, the corners of the parts beside it are rounded off in the band's color.
