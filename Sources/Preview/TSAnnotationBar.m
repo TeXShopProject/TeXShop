@@ -17,28 +17,6 @@ static const CGFloat TSAnnotationGlassHeight = 32;
 static const CGFloat TSAnnotationGlassInset = 6;
 static const CGFloat TSAnnotationGlassGap = 8;
 
-// The parts of the Preview answer with the annotation selected for editing, and take the
-// actions the bar sends them (MyPDFKitView-Annotations.m).
-@protocol TSAnnotationSelecting
-- (nullable PDFAnnotation *)selectedAnnotationForEditing;
-@optional
-- (void)strikeoutAnnotation:(nullable id)sender;
-- (void)highlightAnnotation:(nullable id)sender;
-- (void)underlineAnnotation:(nullable id)sender;
-- (void)squareAnnotation:(nullable id)sender;
-- (void)bsquareAnnotation:(nullable id)sender;
-- (void)circleAnnotation:(nullable id)sender;
-- (void)bcircleAnnotation:(nullable id)sender;
-- (void)arrowAnnotation:(nullable id)sender;
-- (void)textAnnotation:(nullable id)sender;
-- (void)btextAnnotation:(nullable id)sender;
-- (void)popupAnnotation:(nullable id)sender;
-- (void)showColorPanel:(nullable id)sender;
-- (void)showFontPanel:(nullable id)sender;
-- (void)removeStreams:(nullable id)sender;
-- (void)saveAnnotations:(nullable id)sender;
-@end
-
 static const NSUInteger TSAnnotationToolsCount = 11;
 
 NSUInteger TSAnnotationToolCount(void)
@@ -751,9 +729,10 @@ static BOOL TSIsSharedPanel(NSWindow *window)
 - (PDFAnnotation *)selectedTextAnnotation
 {
     PDFView *view = [_host annotationTargetView];
-    if (!view || ![view respondsToSelector:@selector(selectedAnnotationForEditing)])
+    if (![view conformsToProtocol:@protocol(TSAnnotationSelecting)])
         return nil;
-    PDFAnnotation *annotation = [(id<TSAnnotationSelecting>)view selectedAnnotationForEditing];
+    id<TSAnnotationSelecting> selecting = (id<TSAnnotationSelecting>)view; // Swift: view as? TSAnnotationSelecting
+    PDFAnnotation *annotation = [selecting selectedAnnotationForEditing];
     return [TSAnnotationTextPopover canEditAnnotation:annotation] ? annotation : nil;
 }
 
@@ -800,7 +779,11 @@ static BOOL TSIsSharedPanel(NSWindow *window)
         return;
     [_host performAnnotationCommand:@selector(showColorPanel:)];
     PDFView *view = [_host annotationTargetView];
-    PDFAnnotation *annotation = [view respondsToSelector:@selector(selectedAnnotationForEditing)] ? [(id<TSAnnotationSelecting>)view selectedAnnotationForEditing] : nil;
+    PDFAnnotation *annotation = nil;
+    if ([view conformsToProtocol:@protocol(TSAnnotationSelecting)]) {
+        id<TSAnnotationSelecting> selecting = (id<TSAnnotationSelecting>)view; // Swift: view as? TSAnnotationSelecting
+        annotation = [selecting selectedAnnotationForEditing];
+    }
     if (annotation.color)
         [NSColorPanel sharedColorPanel].color = annotation.color;
     _ownsColorPanel = YES;

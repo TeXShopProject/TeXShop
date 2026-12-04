@@ -25,7 +25,7 @@ static char TSOpenDocumentsSnapshotKey;
 @property (nonatomic, copy) NSURL *url;
 /// The identity of its file, found on the background queue when the files are collected (nil until then): the main
 /// thread never waits for the file system to tell it (spec §2.9).
-@property (nonatomic, strong, nullable) id identifier;
+@property (nonatomic, strong, nullable) id<NSObject, NSCopying> identifier;
 @property (nonatomic, weak) NSTextStorage *storage;
 @end
 
@@ -71,8 +71,9 @@ static char TSOpenDocumentsSnapshotKey;
                 return;
             if ([item.identifier isEqualToString:@"TSShortcut.showMultipleReplace:.0"] || item.action == @selector(centerSelectionInVisibleArea:))
                 findMenu = menu;
-            if (item.submenu)
-                [menus addObject:(NSMenu *_Nonnull)item.submenu];
+            NSMenu *submenu = item.submenu;
+            if (submenu)
+                [menus addObject:submenu];
         }
     }
     if (!findMenu)
@@ -104,8 +105,9 @@ static char TSOpenDocumentsSnapshotKey;
 
 - (TSTeXRootSearchWindowController *)windowController
 {
-    if (!self.madeWindowController) {
-        TSTeXRootSearchWindowController *controller = [[TSTeXRootSearchWindowController alloc] initWithFindController:self.findController library:self.library];
+    TSTeXRootSearchWindowController *controller = self.madeWindowController;
+    if (!controller) {
+        controller = [[TSTeXRootSearchWindowController alloc] initWithFindController:self.findController library:self.library];
         __weak typeof(self) weakSelf = self;
         controller.showItemHandler = ^(TSTeXRootSearchFileResult *file, TSTeXRootSearchItem *item, BOOL front) { [weakSelf showItem:item inFile:file front:front]; };
         controller.openHelpHandler = ^{
@@ -127,7 +129,7 @@ static char TSOpenDocumentsSnapshotKey;
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(applicationDidUpdate:) name:NSApplicationDidUpdateNotification object:nil];
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(projectTextDidChange:) name:NSTextStorageDidProcessEditingNotification object:nil];
     }
-    return (TSTeXRootSearchWindowController *_Nonnull)self.madeWindowController;
+    return controller;
 }
 
 #pragma mark States and titles
@@ -137,7 +139,7 @@ static char TSOpenDocumentsSnapshotKey;
 {
     NSTextView *view = TSAdvancedFindController.targetTextView;
     NSWindow *window = view.window ?: NSApp.mainWindow;
-    NSDocument *document = window ? [NSDocumentController.sharedDocumentController documentForWindow:(NSWindow *_Nonnull)window] : nil;
+    NSDocument *document = window ? [NSDocumentController.sharedDocumentController documentForWindow:window] : nil;
     return [document isKindOfClass:[TSDocument class]] ? (TSDocument *)document : nil;
 }
 
@@ -152,8 +154,8 @@ static char TSOpenDocumentsSnapshotKey;
     NSURL *url = document.fileURL;
     TSTeXRootSourceCodec *codec = [self makeCodec];
     return ^NSString *{
-        NSData *data = url ? [NSData dataWithContentsOfURL:(NSURL *_Nonnull)url] : nil;
-        return data ? [codec readData:(NSData *_Nonnull)data url:(NSURL *_Nonnull)url verifyingRoundTrip:NO].text : nil;
+        NSData *data = url ? [NSData dataWithContentsOfURL:url] : nil;
+        return data ? [codec readData:data url:url verifyingRoundTrip:NO].text : nil;
     };
 }
 
@@ -165,9 +167,9 @@ static char TSOpenDocumentsSnapshotKey;
     if (!document)
         return TSTeXRootEntryStateNoDocument;
     BOOL allows = [SUD boolForKey:UseOldHeadingCommandsKey];
-    if (!document.externalEditor || !document.fileURL || ![document.fileURL.pathExtension isEqualToString:@"tex"])
-        return [TSTeXRootEntryRules menuStateForDocumentURL:document.fileURL text:document.externalEditor ? nil : document.textStorage.string allowingSourceDoc:allows];
-    NSURL *url = (NSURL *_Nonnull)document.fileURL;
+    NSURL *url = document.fileURL;
+    if (!document.externalEditor || !url || ![url.pathExtension isEqualToString:@"tex"])
+        return [TSTeXRootEntryRules menuStateForDocumentURL:url text:document.externalEditor ? nil : document.textStorage.string allowingSourceDoc:allows];
     NSNumber *known = self.externalStates[url];
     if (![self.pendingExternalStates containsObject:url]) {
         [self.pendingExternalStates addObject:url];
@@ -228,7 +230,7 @@ static char TSOpenDocumentsSnapshotKey;
     NSUInteger request = ++self.openRequest;
     __weak typeof(self) weakSelf = self;
     __weak TSDocument *weakDocument = document;
-    [TSTeXRootEntryRules resolveRootForDocumentURL:(NSURL *_Nonnull)documentURL textLoader:[self textLoaderOfDocument:document]
+    [TSTeXRootEntryRules resolveRootForDocumentURL:documentURL textLoader:[self textLoaderOfDocument:document]
                                  allowingSourceDoc:[SUD boolForKey:UseOldHeadingCommandsKey]
                                       jobNameToken:[document filterBackslashes:@"\\jobname"] ?: @"\\jobname"
                                         completion:^(TSTeXRootEntryState state, NSURL *rootURL, TSTeXRootProblem problem) {
@@ -250,7 +252,7 @@ static char TSOpenDocumentsSnapshotKey;
             alert.informativeText = rootURL.path ?: @"";
             NSWindow *window = NSApp.keyWindow ?: [weakDocument textWindow];
             if (window)
-                [alert beginSheetModalForWindow:(NSWindow *_Nonnull)window completionHandler:nil];
+                [alert beginSheetModalForWindow:window completionHandler:nil];
             else
                 [alert runModal];
             return;
@@ -258,7 +260,7 @@ static char TSOpenDocumentsSnapshotKey;
         TSTeXRootSearchWindowController *controller = entry.windowController;
         controller.mentionsSourceDoc = [SUD boolForKey:UseOldHeadingCommandsKey];
         [entry refreshOpenDocuments];
-        [controller openForRootURL:(NSURL *_Nonnull)rootURL environment:[entry makeEnvironment] mode:mode setName:name];
+        [controller openForRootURL:rootURL environment:[entry makeEnvironment] mode:mode setName:name];
         [controller showWindow:sender];
     }];
 }
@@ -276,7 +278,7 @@ static char TSOpenDocumentsSnapshotKey;
         // As -[TSDocument dataEncoding:] and -encodingForUnmarkedData:URL: choose it for a file opened anew.
         NSString *name = [TSSourceMagicComments encodingNameInHeaderText:[TSSourceMagicComments headerTextOfData:data] allowingOldHeading:useOld];
         if (name)
-            return [support stringEncodingForKey:(NSString *_Nonnull)name];
+            return [support stringEncodingForKey:name];
         return detects ? [support detectedEncodingForData:data fileURL:url preferredEncoding:preferred] : preferred;
     } textForEditing:^NSString *(NSString *text, NSStringEncoding encoding) {
         return [support textForEditing:text encoding:encoding];
@@ -300,12 +302,13 @@ static char TSOpenDocumentsSnapshotKey;
 {
     NSMutableArray *signature = [NSMutableArray array];
     for (NSDocument *document in NSDocumentController.sharedDocumentController.documents) {
-        if (![document isKindOfClass:[TSDocument class]] || !document.fileURL)
+        NSURL *url = document.fileURL;
+        if (![document isKindOfClass:[TSDocument class]] || !url)
             continue;
         TSDocument *source = (TSDocument *)document;
         if (source.externalEditor || !source.textStorage)
             continue;
-        [signature addObject:@[[NSValue valueWithNonretainedObject:source], (NSURL *_Nonnull)source.fileURL]];
+        [signature addObject:@[[NSValue valueWithNonretainedObject:source], url]];
     }
     return signature;
 }
@@ -317,19 +320,20 @@ static char TSOpenDocumentsSnapshotKey;
     NSMutableArray<TSTeXRootOpenDocument *> *open = [NSMutableArray array];
     NSMutableArray *editable = [NSMutableArray array];
     for (NSDocument *document in NSDocumentController.sharedDocumentController.documents) {
-        if (![document isKindOfClass:[TSDocument class]] || !document.fileURL)
+        NSURL *url = document.fileURL;
+        if (![document isKindOfClass:[TSDocument class]] || !url)
             continue;
         TSDocument *source = (TSDocument *)document;
         if (source.externalEditor || !source.textStorage)
             continue;
         TSTeXRootOpenDocument *entry = nil;
         for (TSTeXRootOpenDocument *known in self.openDocuments)
-            if (known.document == source && [known.url isEqual:source.fileURL])
+            if (known.document == source && [known.url isEqual:url])
                 entry = known;
         if (!entry) {
             entry = [TSTeXRootOpenDocument new];
             entry.document = source;
-            entry.url = (NSURL *_Nonnull)source.fileURL;
+            entry.url = url;
         }
         entry.storage = source.textStorage;
         [open addObject:entry];
@@ -447,11 +451,13 @@ static char TSOpenDocumentsSnapshotKey;
     TSTeXRootSearchModel *model = self.madeWindowController.model;
     if (!model.project || !(storage.editedMask & NSTextStorageEditedCharacters) || TSTeXRootReplaceGuard.isRunning)
         return;
-    for (TSTeXRootOpenDocument *open in self.openDocuments)
-        if (open.storage == storage && open.identifier) {
-            [model textDidChangeForFileWithIdentifier:(id _Nonnull)open.identifier];
+    for (TSTeXRootOpenDocument *open in self.openDocuments) {
+        id<NSObject, NSCopying> identifier = open.identifier;
+        if (open.storage == storage && identifier) {
+            [model textDidChangeForFileWithIdentifier:identifier];
             return;
         }
+    }
 }
 
 #pragma mark Replace All
@@ -525,7 +531,7 @@ static char TSOpenDocumentsSnapshotKey;
             line++;
         }
         NSString *lineEnding = [SUD boolForKey:ConvertLFKey] ? @"\n" : nil;
-        NSUInteger length = lineEnding ? TSRegexStringByReplacingLineEndings(matched, (NSString *_Nonnull)lineEnding).length : matched.length;
+        NSUInteger length = lineEnding ? TSRegexStringByReplacingLineEndings(matched, lineEnding).length : matched.length;
         range = NSMakeRange(start + column, length);
     }
     if (NSMaxRange(range) > text.length) {
@@ -546,11 +552,13 @@ static char TSOpenDocumentsSnapshotKey;
 
 - (void)showItem:(TSTeXRootSearchItem *)item inFile:(TSTeXRootSearchFileResult *)file front:(BOOL)front
 {
-    for (TSTeXRootOpenDocument *open in [self openDocumentsWithIdentifier:file.source.file.identifier])
-        if (open.document) {
-            [self selectItem:item inFile:file document:(TSDocument *_Nonnull)open.document front:front];
+    for (TSTeXRootOpenDocument *open in [self openDocumentsWithIdentifier:file.source.file.identifier]) {
+        TSDocument *document = open.document;
+        if (document) {
+            [self selectItem:item inFile:file document:document front:front];
             return;
         }
+    }
     __weak typeof(self) weakSelf = self;
     [NSDocumentController.sharedDocumentController openDocumentWithContentsOfURL:file.source.file.url display:YES
                                                                completionHandler:^(NSDocument *document, BOOL alreadyOpen, NSError *error) {

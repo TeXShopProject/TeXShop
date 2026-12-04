@@ -15,6 +15,28 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class TSAnnotationTextPopover;
 
+// The parts of the Preview answer with the annotation selected for editing, and take the
+// actions the bar sends them (MyPDFKitView-Annotations.m).
+@protocol TSAnnotationSelecting <NSObject>
+- (nullable PDFAnnotation *)selectedAnnotationForEditing;
+@optional
+- (void)strikeoutAnnotation:(nullable id)sender;
+- (void)highlightAnnotation:(nullable id)sender;
+- (void)underlineAnnotation:(nullable id)sender;
+- (void)squareAnnotation:(nullable id)sender;
+- (void)bsquareAnnotation:(nullable id)sender;
+- (void)circleAnnotation:(nullable id)sender;
+- (void)bcircleAnnotation:(nullable id)sender;
+- (void)arrowAnnotation:(nullable id)sender;
+- (void)textAnnotation:(nullable id)sender;
+- (void)btextAnnotation:(nullable id)sender;
+- (void)popupAnnotation:(nullable id)sender;
+- (void)showColorPanel:(nullable id)sender;
+- (void)showFontPanel:(nullable id)sender;
+- (void)removeStreams:(nullable id)sender;
+- (void)saveAnnotations:(nullable id)sender;
+@end
+
 /// The document whose window shows the bar.
 @protocol TSAnnotationBarHost <NSObject>
 /// Edit mode of the document's Preview: both parts of a split Preview are in it or out of it.

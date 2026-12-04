@@ -112,7 +112,7 @@ static void settle(NSWindow *w) {
 @implementation TestDocument
 - (void)updatePreviewLayoutControls {}
 @end
-@interface MyPDFKitView : PDFView {
+@interface MyPDFKitView : PDFView <TSContentWidthMeasuring> {
     BOOL _fittingContentWidth, _measuringContent, _pdfViewReady;
     NSInteger resizeOption;
     NSView *pinnedLinkPreview;

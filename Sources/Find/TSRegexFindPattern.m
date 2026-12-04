@@ -220,8 +220,8 @@ static inline BOOL TSIsQuickCharacter(unichar c)
 @property (nonatomic, readonly, nullable) NSRegularExpression *regex;
 /// The words to look for in plain text; one word unless whitespace delimits them.
 @property (nonatomic, readonly, copy) NSArray<NSString *> *words;
-/// For each word, its quick form, or NSNull; empty unless the comparison is the plain one.
-@property (nonatomic, readonly, copy) NSArray *quickWords;
+/// The quick form of each word that has one, by the word's index; empty unless the comparison is the plain one.
+@property (nonatomic, readonly, copy) NSDictionary<NSNumber *, TSQuickWord *> *quickWords;
 @end
 
 @implementation TSRegexFindPattern
@@ -288,7 +288,7 @@ static inline BOOL TSIsQuickCharacter(unichar c)
         // From the lexer: not a (?<name> inside a class, a comment or \Q…\E, nor any with the pattern read literally.
         _captureGroupNames = [[TSRegexPatternLexer alloc] initWithString:normalized options:options].groupNames;
         _words = @[];
-        _quickWords = @[];
+        _quickWords = @{};
     } else {
         _captureGroupNames = @[];
         if (options & TSRegexFindDelimitByWhitespace) {
@@ -305,10 +305,10 @@ static inline BOOL TSIsQuickCharacter(unichar c)
         } else {
             _words = @[normalized];
         }
-        NSMutableArray *quickWords = [NSMutableArray array];
+        NSMutableDictionary<NSNumber *, TSQuickWord *> *quickWords = [NSMutableDictionary dictionary];
         if ([TSRegexFindPattern compareOptions:options] == 0)
-            for (NSString *word in _words)
-                [quickWords addObject:[TSQuickWord quickWordWithString:word] ?: NSNull.null];
+            for (NSUInteger i = 0; i < _words.count; i++)
+                quickWords[@(i)] = [TSQuickWord quickWordWithString:_words[i]];
         _quickWords = quickWords;
     }
     return self;
@@ -446,25 +446,28 @@ static inline BOOL TSIsQuickCharacter(unichar c)
     const unichar *chars = CFStringGetCharactersPtr((__bridge CFStringRef)string);
     NSUInteger base = 0;
     NSMutableData *copy = nil;
-    NSMutableArray *quick = [NSMutableArray arrayWithCapacity:count];
+    // The quick form of each word that can use it in the range, by the word's index.
+    NSMutableDictionary<NSNumber *, TSQuickWord *> *quick = [NSMutableDictionary dictionaryWithCapacity:count];
     for (NSUInteger i = 0; i < count; i++) {
-        TSQuickWord *word = i < self.quickWords.count ? self.quickWords[i] : nil;
-        if (![word isKindOfClass:[TSQuickWord class]]) {
-            [quick addObject:NSNull.null];
+        TSQuickWord *_Nullable quickWord = self.quickWords[@(i)];
+        if (quickWord == nil)
             continue;
-        }
+        TSQuickWord *word = quickWord;
         if (!chars) {
             copy = [NSMutableData dataWithLength:range.length * sizeof(unichar)];
             [string getCharacters:copy.mutableBytes range:range];
             chars = copy.bytes;
             base = range.location;
         }
-        [quick addObject:(word->_others || word->_astralOthers || word->_hasDigit) && [word hasOthersIn:chars + (range.location - base) length:range.length] ? NSNull.null : word];
+        if (!((word->_others || word->_astralOthers || word->_hasDigit) && [word hasOthersIn:chars + (range.location - base) length:range.length]))
+            quick[@(i)] = word;
     }
     NSRange (^find)(NSUInteger, NSUInteger) = ^NSRange(NSUInteger i, NSUInteger from) {
-        TSQuickWord *word = quick[i];
-        if ([word isKindOfClass:[TSQuickWord class]])
+        TSQuickWord *_Nullable quickWord = quick[@(i)];
+        if (quickWord != nil) {
+            TSQuickWord *word = quickWord;
             return [self rangeOfQuickWord:word word:self.words[i] inString:string chars:chars base:base from:from limit:limit];
+        }
         return [self rangeOfWord:self.words[i] inString:string from:from limit:limit compare:compare];
     };
     NSRange next[count];

@@ -61,9 +61,10 @@ static const TSSyntaxRoleThemeKey TSSyntaxRoleThemeKeys[] = {
 
 static NSDictionary<NSAttributedStringKey, id> *TSSyntaxAttributes(NSAttributedStringKey key, NSColor *_Nullable color)
 {
-    if (color == nil)
+    NSColor *shown = color;
+    if (shown == nil)
         return @{};
-    return @{key: (NSColor *_Nonnull)color};
+    return @{key: shown};
 }
 
 static NSColor *_Nullable TSSyntaxThemeColor(NSDictionary *theme, const TSSyntaxRoleThemeKey *entry, BOOL dark)

@@ -54,7 +54,7 @@ MUTATIONS = {
     'no-outline': ('view', '    [self setupOutline];\n    PDFView *activePart', '    PDFView *activePart'),
     'no-content-width': ('view', '    if (resizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH)\n        [self fitContentWidth];\n', ''),
     # A PDF shown when there was no PDF at first does not tell the part it was unlocked.
-    'no-pdf-no-delegate': ('early', '        [[self document] setDelegate: (id<PDFDocumentDelegate>)self];\n', ''),
+    'no-pdf-no-delegate': ('early', '        [[self document] setDelegate: self];\n', ''),
     # A PDF shown when there was no PDF at first leaves the drawer's outline empty (#59).
     'no-pdf-no-outline': ('early', '        [self setupOutline];\n', ''),
     # The page is marked before the outline of the unlocked PDF is read (#59).

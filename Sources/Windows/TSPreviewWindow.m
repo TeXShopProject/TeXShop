@@ -335,9 +335,9 @@ void TSShowActivePartLines(NSArray<NSView *> *parts, NSView *active, BOOL split,
 - (void)showActivePartOfPreview
 {
     NSMutableArray<NSView *> *parts = [NSMutableArray array];
-    for (PDFView *view in @[self.myPDFKitView ?: NSNull.null, self.myPDFKitView2 ?: NSNull.null])
-        if ([view isKindOfClass: [PDFView class]])
-            [parts addObject: view];
+    PDFView *firstPart = self.myPDFKitView, *secondPart = self.myPDFKitView2;
+    if (firstPart) [parts addObject: firstPart];
+    if (secondPart) [parts addObject: secondPart];
     TSShowActivePartLines(parts, self.activeView, self.windowIsSplit, self);
 }
 

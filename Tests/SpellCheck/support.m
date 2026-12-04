@@ -5,6 +5,7 @@
 #import <objc/runtime.h>
 #import "TSSpellSupport.h"
 #import "TSSpellExclusions.h"
+#import "TSOwnTextFileOpening.h"
 #import "SessionChecker.h"
 
 static NSMutableArray<NSString *> *sAsked;
@@ -33,7 +34,7 @@ static NSMutableArray<NSString *> *sChecked;
 }
 @end
 // TeXShop's document controller, as far as opening the rules file needs it: nothing is opened.
-@interface RulesOpeningController : NSDocumentController
+@interface RulesOpeningController : NSDocumentController <TSOwnTextFileOpening>
 @property (copy) NSString *openedPath;
 @property BOOL displayed;
 @end

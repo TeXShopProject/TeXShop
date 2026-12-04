@@ -974,11 +974,11 @@ NSArray<NSString *> *TSAlternateEngineInfoLines(NSMenu *mainMenu)
 
 // The profile menu of Settings > Typesetting shows the profile all of whose settings are set
 // now, key bindings aside, or Custom when none is.
-// Every setting some profile writes and that decides the match, as stored now.
+// Every setting some profile writes and that decides the match, as stored now (one not set is absent).
 static NSDictionary<TSPreferenceKey, id> *TSEngineProfileSettingsNow(NSUserDefaults *defaults)
 {
     NSMutableDictionary *settings = [NSMutableDictionary dictionary];
-    for (TSPreferenceKey key in TSEngineProfileKeys()) settings[key] = [defaults objectForKey:key] ?: NSNull.null;
+    for (TSPreferenceKey key in TSEngineProfileKeys()) settings[key] = [defaults objectForKey:key];
     return settings;
 }
 
@@ -2904,7 +2904,7 @@ A tag of 0 means "no", a tag of 1 means "yes".
     if (field == nil) return YES;
     TSPreferenceInput *rule = [self.inputRules objectForKey:field];
     if (rule == nil) return YES;
-    id previousNoteValue = [self.settingsChangeNotes currentValueForKey:rule.key] ?: NSNull.null;
+    id _Nullable previousNoteValue = [self.settingsChangeNotes currentValueForKey:rule.key];
     BOOL valid = [self.inputEditing commitField:field rule:rule defaults:SUD reflect:reflect sender:self];
     if (valid && !self.endingPreferences) [self.settingsChangeNotes recordUserChangeForKey:rule.key previousValue:previousNoteValue];
     if (!valid && showError) [self presentInputErrorForField:field];

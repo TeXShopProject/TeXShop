@@ -28,10 +28,15 @@
 #import "globals.h"
 #import "TSDocumentController.h"
 #import "MyPDFKitView.h"
+#import "TSAdvancedFindResultsView.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewTitlePathMenu.h"
 
 
+
+// The list of Advanced Find opens the source when it is folded away.
+@interface TSFullSplitWindow () <TSRevealsSideOfView>
+@end
 
 @implementation TSFullSplitWindow : NSWindow
 

@@ -81,7 +81,10 @@ static __weak id<TSTeXRootSearchActions> TSTeXRootSearchTarget;
 /// The console and the log may be edited, but show TeX's output: nothing is replaced in them.
 static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
 {
-    return [textView respondsToSelector:@selector(refusesReplacing)] && [(id<TSAdvancedFindTarget>)textView refusesReplacing];
+    if (![textView isKindOfClass:TSAdvancedFindTextView.class])
+        return NO;
+    TSAdvancedFindTextView *findTextView = (TSAdvancedFindTextView *)textView; // Swift: textView as? TSAdvancedFindTextView
+    return findTextView.refusesReplacing;
 }
 
 - (BOOL)validateAction:(TSAdvancedFindAction)action forTextView:(NSTextView *)textView
@@ -370,8 +373,10 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
     [storage endEditing];
     [textView didChangeText];
     [textView.undoManager setActionName:actionName];
-    if (selectedRanges.count > 0)
-        textView.selectedRanges = (NSArray<NSValue *> *_Nonnull)selectedRanges;
+    if (selectedRanges != nil && selectedRanges.count > 0) {
+        NSArray<NSValue *> *ranges = selectedRanges;
+        textView.selectedRanges = ranges;
+    }
     return YES;
 }
 

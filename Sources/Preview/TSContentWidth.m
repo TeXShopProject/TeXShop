@@ -8,11 +8,6 @@
 #import <stdatomic.h>
 #import <string.h>
 
-// The preview view implements this. The header is not imported here.
-@protocol TSContentWidthMeasuring <NSObject>
-- (void)measureContentLater;
-@end
-
 const char TSContentWidthStateKey = 0;
 
 // Set while annotations are only being read or a page is being drawn, so PDFKit filling
@@ -331,8 +326,10 @@ void TSContentWidthNoteAnnotationChange(PDFDocument *document)
     // page and miss ink that is only in memory, so this document stays on PDFKit.
     TSContentWidthAdvance(document, YES);
     for (PDFView *view in TSContentWidthViews.allObjects) {
-        if (view.document == document && [view respondsToSelector:@selector(measureContentLater)])
-            [(id<TSContentWidthMeasuring>)view measureContentLater];
+        if (view.document != document || ![view conformsToProtocol:@protocol(TSContentWidthMeasuring)])
+            continue;
+        id<TSContentWidthMeasuring> measuring = (id<TSContentWidthMeasuring>)view; // Swift: view as? TSContentWidthMeasuring
+        [measuring measureContentLater];
     }
 }
 
@@ -348,8 +345,10 @@ void TSContentWidthNoteDrawingDiverged(PDFDocument *document)
     TSContentWidthSuppressNotes = suppressed;
     if (suppressed) return;
     for (PDFView *view in TSContentWidthViews.allObjects) {
-        if (view.document == document && [view respondsToSelector:@selector(measureContentLater)])
-            [(id<TSContentWidthMeasuring>)view measureContentLater];
+        if (view.document != document || ![view conformsToProtocol:@protocol(TSContentWidthMeasuring)])
+            continue;
+        id<TSContentWidthMeasuring> measuring = (id<TSContentWidthMeasuring>)view; // Swift: view as? TSContentWidthMeasuring
+        [measuring measureContentLater];
     }
 }
 

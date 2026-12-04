@@ -38,7 +38,11 @@ static NSUInteger TSReplaceRequest;
         self.alertPresenter(alert, handler);
         return;
     }
-    [alert beginSheetModalForWindow:(NSWindow *_Nonnull)self.window completionHandler:handler];
+    NSWindow *window = self.window;
+    if (window)
+        [alert beginSheetModalForWindow:window completionHandler:handler];
+    else
+        handler([alert runModal]);
 }
 
 /// The names of files, as a list in the user's language ("a.tex, b.tex and c.tex").
@@ -74,13 +78,14 @@ static NSUInteger TSReplaceRequest;
 {
     TSTeXRootSearchModel *model = self.model;
     TSTeXRootSourceCodec *codec = model.environment.codec;
-    if (!model || !model.canReplaceAll || self.replacing || TSTeXRootReplaceGuard.isRunning || !model.project || !codec) {
+    TSTeXRootProject *project = model.project;
+    if (!model || !model.canReplaceAll || self.replacing || TSTeXRootReplaceGuard.isRunning || !project || !codec) {
         NSBeep();
         return;
     }
     TSTeXRootApproval *approval = [TSTeXRootApproval new];
     approval.model = model;
-    approval.listed = (TSTeXRootProject *_Nonnull)model.project;
+    approval.listed = project;
     approval.results = model.results;
     approval.isItemIncluded = [model inclusionSnapshot];
     NSMutableSet *filesOn = [NSMutableSet set];
@@ -107,7 +112,7 @@ static NSUInteger TSReplaceRequest;
         TSTeXRootProject *now = [collector collect];
         NSError *error = nil;
         TSTeXRootReplacePlan *plan = [TSTeXRootReplacePlan planWithResults:approval.results isIncluded:approval.isItemIncluded codec:codec error:&error];
-        NSArray<NSString *> *changed = now ? TSTeXRootChangedFiles(approval.listed, (TSTeXRootProject *_Nonnull)now, ^BOOL(TSTeXRootProjectFile *file) {
+        NSArray<NSString *> *changed = now ? TSTeXRootChangedFiles(approval.listed, now, ^BOOL(TSTeXRootProjectFile *file) {
             return [filesOn containsObject:file.identifier];
         }) : @[approval.listed.rootURL.lastPathComponent ?: @""];
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -124,7 +129,7 @@ static NSUInteger TSReplaceRequest;
                 [controller endReplacingWithFailure:error];
                 return;
             }
-            [controller confirmApproval:approval codec:(TSTeXRootSourceCodec *_Nonnull)codec];
+            [controller confirmApproval:approval codec:codec];
         });
     });
 }
@@ -160,7 +165,9 @@ static NSUInteger TSReplaceRequest;
 /// The confirmation sheet (decision 29): Cancel is the default button; Replace is marked as destructive.
 - (void)confirmApproval:(TSTeXRootApproval *)approval codec:(TSTeXRootSourceCodec *)codec
 {
-    TSTeXRootReplacePlan *plan = (TSTeXRootReplacePlan *_Nonnull)approval.plan;
+    TSTeXRootReplacePlan *plan = approval.plan;
+    if (!plan)
+        return;
     // What is approved is the text storage of each open document now (Codex 4b F8).
     NSMapTable<TSTeXRootReplaceFile *, NSTextStorage *> *storages = [NSMapTable strongToWeakObjectsMapTable];
     for (TSTeXRootReplaceFile *file in plan.files) {
@@ -206,7 +213,10 @@ static NSUInteger TSReplaceRequest;
 - (void)runApproval:(TSTeXRootApproval *)approval codec:(TSTeXRootSourceCodec *)codec
 {
     TSTeXRootSearchModel *model = approval.model;
-    TSTeXRootReplaceRun *run = [[TSTeXRootReplaceRun alloc] initWithPlan:(TSTeXRootReplacePlan *_Nonnull)approval.plan listedProject:approval.listed codec:codec];
+    TSTeXRootReplacePlan *plan = approval.plan;
+    if (!plan)
+        return;
+    TSTeXRootReplaceRun *run = [[TSTeXRootReplaceRun alloc] initWithPlan:plan listedProject:approval.listed codec:codec];
     if (self.backupBox.state == NSControlStateValueOn)
         run.backupFolder = approval.listed.folderURL;
     TSTeXRootSearchEnvironment *environment = model.environment;
@@ -215,11 +225,13 @@ static NSUInteger TSReplaceRequest;
     run.prepareCollector = environment.prepareCollector;
     NSSet *filesOn = approval.filesOn;
     run.isIncluded = ^BOOL(TSTeXRootProjectFile *file) { return [filesOn containsObject:file.identifier]; };
-    if (self.textViewForFile)
-        run.textViewForFile = (NSTextView *_Nullable (^_Nonnull)(TSTeXRootReplaceFile *))self.textViewForFile;
+    NSTextView *_Nullable (^textViewForFile)(TSTeXRootReplaceFile *) = self.textViewForFile;
+    if (textViewForFile)
+        run.textViewForFile = textViewForFile;
     run.approvedTextStorages = approval.storages;
-    if (self.backupEncoderForOpenDocument)
-        run.backupEncoderForOpenDocument = (NSData *_Nullable (^_Nonnull (^_Nonnull)(TSTeXRootReplaceFile *))(BOOL *))self.backupEncoderForOpenDocument;
+    NSData *_Nullable (^_Nonnull (^backupEncoder)(TSTeXRootReplaceFile *))(BOOL *) = self.backupEncoderForOpenDocument;
+    if (backupEncoder)
+        run.backupEncoderForOpenDocument = backupEncoder;
     run.actionName = TSLocalized(@"AdvancedFind.ReplaceAllAction", @"Replace All");
     self.run = run;
     if (self.runMade)
@@ -238,13 +250,14 @@ static NSUInteger TSReplaceRequest;
         [self showChangedFiles:report.changedFiles];
         return;
     }
-    if (report.backupError) {
+    NSError *backupError = report.backupError;
+    if (backupError) {
         self.replacing = NO;
         [self updateFromModel];
         NSAlert *alert = [NSAlert new];
         alert.alertStyle = NSAlertStyleWarning;
         alert.messageText = TSLocalized(@"TeXRootSearch.BackupFailed.Title", @"The backup could not be saved");
-        NSError *error = (NSError *_Nonnull)report.backupError;
+        NSError *error = backupError;
         NSURL *url = error.userInfo[NSURLErrorKey];
         NSString *reason = [self reasonOfError:error];
         NSString *what = url ? [NSString stringWithFormat:TSLocalized(@"TeXRootSearch.Report.FileReason", @"%1$@ (%2$@)"), [self pathOfURL:url], reason] : reason;
@@ -393,7 +406,7 @@ static NSUInteger TSReplaceRequest;
         [lines addObject:[NSString stringWithFormat:TSLocalized(@"TeXRootSearch.Report.NotReplaced", @"Not replaced: %@"), [self listOfPaths:notReplaced]]];
     NSURL *backup = report.backupFolder;
     if (backup)
-        [lines addObject:[NSString stringWithFormat:TSLocalized(@"TeXRootSearch.Report.Backup", @"Backup: %@"), [self pathOfURL:(NSURL *_Nonnull)backup]]];
+        [lines addObject:[NSString stringWithFormat:TSLocalized(@"TeXRootSearch.Report.Backup", @"Backup: %@"), [self pathOfURL:backup]]];
     if (report.backupNotes.count)
         [lines addObject:[NSString stringWithFormat:TSLocalized(@"TeXRootSearch.Report.BackupUTF8", @"Backed up in UTF-8: %@"), [self listOfPaths:report.backupNotes]]];
     [self setText:[lines componentsJoinedByString:@"\n"] ofAlert:alert];
@@ -410,7 +423,7 @@ static NSUInteger TSReplaceRequest;
     __weak typeof(self) weakSelf = self;
     [self presentAlert:alert answer:^(NSModalResponse response) {
         if (finder && response == finder) {
-            [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[(NSURL *_Nonnull)backup]];
+            [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[backup]];
         } else if (original && response == original) {
             // The texts as approved, kept until now (spec §2.5.3a).
             for (TSTeXRootReplaceFile *file in partlyFiles)

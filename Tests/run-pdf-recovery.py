@@ -86,7 +86,7 @@ static NSInteger screenUpdates=0;
 static BOOL TSPreviewWindowsTerminating = NO;
 WINDOW_METHODS
 @end
-@interface RecoveryView:PDFView {
+@interface RecoveryView:PDFView <TSContentWidthMeasuring> {
     BOOL _pdfViewReady;
     BOOL _editMode,protectFind,downOverLink,showSync,fromTypesetOrQuit,firstTimeSave;
     NSInteger pageStyle,firstPageStyle,resizeOption;

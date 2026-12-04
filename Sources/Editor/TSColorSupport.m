@@ -722,9 +722,13 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
     if (chain == nil)
         return builtIn;
     // The choice depends only on the theme's colors of the group and the mode: it is made once for them.
-    NSMutableArray *signature = [NSMutableArray arrayWithObjects: @(mode), chain[1], nil];
-    for (NSString *key in chain)
-        [signature addObject: (key.length ? [theDictionary objectForKey: key] : nil) ?: NSNull.null];
+    NSMutableDictionary<NSString *, id> *themeColors = [NSMutableDictionary dictionary];
+    for (NSString *key in chain) {
+        id value = key.length ? [theDictionary objectForKey: key] : nil;
+        if (value != nil)
+            themeColors[key] = value;
+    }
+    NSArray *signature = @[@(mode), chain[1], [themeColors copy]];
     static NSMutableDictionary<NSArray *, NSArray<NSColor *> *> *chosen;
     @synchronized (TSColorSupport.class) {
         if (chosen == nil || chosen.count > 256)

@@ -87,9 +87,9 @@ static const CGFloat TSDescriptionWidth = 170;
 
 @implementation TSAdvancedFindCheatSheet
 
-+ (NSURL *)icuGuideURL
++ (nullable NSURL *)icuGuideURL
 {
-    return (NSURL *_Nonnull)[NSURL URLWithString:@"https://unicode-org.github.io/icu/userguide/strings/regexp.html"];
+    return [NSURL URLWithString:@"https://unicode-org.github.io/icu/userguide/strings/regexp.html"];
 }
 
 - (instancetype)initWithReplacementSyntax:(TSRegexReplacementSyntax)syntax
@@ -381,7 +381,11 @@ static const CGFloat TSDescriptionWidth = 170;
 
 - (void)openICUGuide:(id)sender
 {
-    [NSWorkspace.sharedWorkspace openURL:TSAdvancedFindCheatSheet.icuGuideURL];
+    NSURL *_Nullable guideURL = TSAdvancedFindCheatSheet.icuGuideURL;
+    if (guideURL != nil) {
+        NSURL *url = guideURL;
+        [NSWorkspace.sharedWorkspace openURL:url];
+    }
 }
 
 @end

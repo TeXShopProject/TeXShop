@@ -55,9 +55,10 @@ static NSError *TSReplaceError(TSTeXRootReplaceError code, NSURL *_Nullable url,
         NSMutableIndexSet *indexes = [NSMutableIndexSet indexSet];
         NSMutableArray<TSRegexFindReplacement *> *replacements = [NSMutableArray array];
         [result.items enumerateObjectsUsingBlock:^(TSTeXRootSearchItem *item, NSUInteger index, BOOL *stop) {
-            if (item.replacement && isIncluded(item, result)) {
+            NSString *replacement = item.replacement;
+            if (replacement && isIncluded(item, result)) {
                 [indexes addIndex:index];
-                [replacements addObject:[[TSRegexFindReplacement alloc] initWithRange:item.range string:(NSString *_Nonnull)item.replacement]];
+                [replacements addObject:[[TSRegexFindReplacement alloc] initWithRange:item.range string:replacement]];
             }
         }];
         if (indexes.count == 0)
@@ -122,8 +123,8 @@ static NSError *TSReplaceError(TSTeXRootReplaceError code, NSURL *_Nullable url,
         // Still one that can be replaced in: a file that got another name (a hard link), became read-only or locked
         // since is not written, though its content is the same (spec §2.5.2).
         BOOL same = now && !now.isOpen && now.searchOnlyReason == TSTeXRootSearchOnlyReasonNone
-            && now.sha256 && [now.sha256 isEqualToData:(NSData *_Nonnull)planned.originalSHA256]
-            && now.size == then.size && (now.modificationDate == then.modificationDate || [now.modificationDate isEqualToDate:(NSDate *_Nonnull)then.modificationDate]);
+            && now.sha256 && [now.sha256 isEqual:planned.originalSHA256]
+            && now.size == then.size && (now.modificationDate == then.modificationDate || [now.modificationDate isEqual:then.modificationDate]);
         if (!same)
             [changed addObject:planned];
     }
@@ -149,7 +150,10 @@ static BOOL TSStillReplaceable(NSURL *url)
 static BOOL TSCopyAttributes(NSURL *source, NSURL *target, BOOL keepsModificationDate, NSError **error)
 {
     NSFileManager *manager = NSFileManager.defaultManager;
-    NSDictionary *attributes = [manager attributesOfItemAtPath:(NSString *_Nonnull)source.path error:error];
+    NSString *sourcePath = source.path, *targetPath = target.path;
+    if (!sourcePath || !targetPath)
+        return NO;
+    NSDictionary *attributes = [manager attributesOfItemAtPath:sourcePath error:error];
     if (!attributes)
         return NO;
     NSMutableDictionary *copied = [NSMutableDictionary dictionary];
@@ -158,7 +162,7 @@ static BOOL TSCopyAttributes(NSURL *source, NSURL *target, BOOL keepsModificatio
             copied[key] = attributes[key];
     if (keepsModificationDate && attributes[NSFileModificationDate])
         copied[NSFileModificationDate] = attributes[NSFileModificationDate];
-    if (![manager setAttributes:copied ofItemAtPath:(NSString *_Nonnull)target.path error:error])
+    if (![manager setAttributes:copied ofItemAtPath:targetPath error:error])
         return NO;
     const char *from = source.fileSystemRepresentation, *to = target.fileSystemRepresentation;
     ssize_t size = listxattr(from, NULL, 0, XATTR_NOFOLLOW);
@@ -243,7 +247,8 @@ static BOOL TSCopyAttributes(NSURL *source, NSURL *target, BOOL keepsModificatio
             break;
         }
         NSURL *target = [made URLByAppendingPathComponent:file.file.relativePath isDirectory:NO];
-        if (![manager createDirectoryAtURL:(NSURL *_Nonnull)target.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:&problem]) {
+        NSURL *folder = target.URLByDeletingLastPathComponent;
+        if (!folder || ![manager createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:&problem]) {
             failure = TSReplaceError(TSTeXRootReplaceErrorBackup, file.file.url, problem);
             break;
         }
@@ -256,7 +261,7 @@ static BOOL TSCopyAttributes(NSURL *source, NSURL *target, BOOL keepsModificatio
         } else {
             // The bytes approved, read now: what the backup keeps is what is about to be replaced.
             data = [NSData dataWithContentsOfURL:file.file.url options:NSDataReadingUncached error:&problem];
-            if (data && ![[TSTeXRootProjectCollector sha256OfData:data] isEqualToData:(NSData *_Nonnull)file.originalSHA256]) {
+            if (data && ![[TSTeXRootProjectCollector sha256OfData:data] isEqual:file.originalSHA256]) {
                 failure = TSReplaceError(TSTeXRootReplaceErrorChanged, file.file.url, nil);
                 break;
             }
@@ -341,7 +346,7 @@ static BOOL TSCopyAttributes(NSURL *source, NSURL *target, BOOL keepsModificatio
         // Check 3 of §2.5.1: the file is still the one approved, read right before it is replaced.
         NSError *readError = nil;
         NSData *current = [NSData dataWithContentsOfURL:writing options:NSDataReadingUncached error:&readError];
-        if (!current || ![[TSTeXRootProjectCollector sha256OfData:current] isEqualToData:(NSData *_Nonnull)file.originalSHA256]) {
+        if (!current || ![[TSTeXRootProjectCollector sha256OfData:current] isEqual:file.originalSHA256]) {
             failure = TSReplaceError(TSTeXRootReplaceErrorChanged, url, readError);
             return;
         }
@@ -360,7 +365,7 @@ static BOOL TSCopyAttributes(NSURL *source, NSURL *target, BOOL keepsModificatio
     }
     // Read back strictly: the bytes written, and the text they read as, are those meant.
     NSData *written = [NSData dataWithContentsOfURL:url options:NSDataReadingUncached error:&problem];
-    TSTeXRootSourceReading *reading = written ? [self.codec readData:(NSData *_Nonnull)written url:url verifyingRoundTrip:NO] : nil;
+    TSTeXRootSourceReading *reading = written ? [self.codec readData:written url:url verifyingRoundTrip:NO] : nil;
     if (!written || ![written isEqualToData:data] || !reading.decodedStrictly || ![reading.text isEqualToString:file.replacedText]) {
         if (error)
             *error = TSReplaceError(TSTeXRootReplaceErrorVerification, url, problem);

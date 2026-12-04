@@ -178,7 +178,7 @@ static void checkInk(NSString *name, PDFPage *page, CGPDFPageRef cg, PDFDisplayB
 @interface TSExternalPDFDocument : PDFDocument
 @property (copy) NSString *snapshotDirectory;
 @end
-@interface ProbeView : PDFView
+@interface ProbeView : PDFView <TSContentWidthMeasuring>
 @property NSUInteger later;
 @end
 @implementation ProbeView

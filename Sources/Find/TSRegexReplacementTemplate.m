@@ -166,7 +166,7 @@ static void TSOgreKitPieces(NSString *s, NS_NOESCAPE TSRegexReplacementPieceBloc
                 if (numeric)
                     block(TSRegexReplacementPieceGroup, range, @"", (NSUInteger)name.integerValue);
                 else
-                    block(TSRegexReplacementPieceNamedGroup, range, (NSString *_Nonnull)name, 0);
+                    block(TSRegexReplacementPieceNamedGroup, range, name, 0);
             } else {
                 block(TSRegexReplacementPieceEscape, range, @"g", 0);
             }

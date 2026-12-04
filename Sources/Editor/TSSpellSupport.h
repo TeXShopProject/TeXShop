@@ -17,6 +17,11 @@
 
 @class TSSpellMask;
 
+// Text views that can check spelling TeX-aware (TSTextView, ScrapTextView).
+@protocol TSTeXAwareTextView <NSObject>
+- (BOOL)usesTeXAwareSpellChecking;
+@end
+
 @interface TSSpellSupport : NSObject
 
 /*" Find the next misspelled word after the selection in `textView` (wrapping

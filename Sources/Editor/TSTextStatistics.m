@@ -455,7 +455,7 @@ static void TSRemoveFile(NSURL *_Nullable file)
         if (detex && !atomic_load(&run->cancelled)) {
             state = TSTextStatisticsDetexFailed;
             NSData *data = [text dataUsingEncoding:encoding allowLossyConversion:YES] ?: [text dataUsingEncoding:NSUTF8StringEncoding];
-            if ([data writeToURL:(NSURL *_Nonnull)file atomically:NO]) {
+            if (file && [data writeToURL:file atomically:NO]) {
                 NSTask *task = [NSTask new];
                 task.executableURL = detex;
                 task.arguments = @[file.path ?: name];
@@ -545,8 +545,9 @@ static void TSRemoveFile(NSURL *_Nullable file)
         TSStatusBarCancel cancel = ^BOOL{ return atomic_load(&run->cancelled); };
         // With the options of the status bar, the characters are those counted already.
         done.sourceCharacters = options.isDefault ? source.characters : TSCharacterCountWithOptions(text, options, cancel);
-        if (done.textString)
-            done.textCharacters = options.isDefault ? body.characters : TSCharacterCountWithOptions((NSString *_Nonnull)done.textString, options, cancel);
+        NSString *textString = done.textString;
+        if (textString)
+            done.textCharacters = options.isDefault ? body.characters : TSCharacterCountWithOptions(textString, options, cancel);
         if (atomic_load(&run->cancelled))
             return;
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -580,8 +581,9 @@ static void TSRemoveFile(NSURL *_Nullable file)
         done.sourceString = result.sourceString;
         done.textString = result.textString;
         done.sourceCharacters = options.isDefault ? result.source.characters : TSCharacterCountWithOptions(result.sourceString, options, cancel);
-        if (done.textString)
-            done.textCharacters = options.isDefault ? result.text.characters : TSCharacterCountWithOptions((NSString *_Nonnull)done.textString, options, cancel);
+        NSString *textString = done.textString;
+        if (textString)
+            done.textCharacters = options.isDefault ? result.text.characters : TSCharacterCountWithOptions(textString, options, cancel);
         if (atomic_load(&run->cancelled))
             return;
         dispatch_async(dispatch_get_main_queue(), ^{

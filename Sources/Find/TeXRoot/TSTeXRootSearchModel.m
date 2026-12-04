@@ -12,9 +12,11 @@ NSUInteger TSTeXRootSearchShownLines(NSString *_Nullable text)
         const unichar characters[] = {'\n', '\r', 0x0085, 0x2028, 0x2029};
         breaks = [NSCharacterSet characterSetWithCharactersInString:[NSString stringWithCharacters:characters length:5]];
     });
+    if (!text)
+        return 1;
     NSUInteger length = text.length, lines = 1, location = 0;
     while (lines <= TSTeXRootSearchMaximumShownLines) {
-        NSRange found = [(NSString *_Nonnull)text rangeOfCharacterFromSet:breaks options:NSLiteralSearch range:NSMakeRange(location, length - location)];
+        NSRange found = [text rangeOfCharacterFromSet:breaks options:NSLiteralSearch range:NSMakeRange(location, length - location)];
         if (found.location == NSNotFound)
             break;
         location = NSMaxRange(found);
@@ -34,8 +36,8 @@ NSUInteger TSTeXRootSearchShownLines(NSString *_Nullable text)
     if (!(self = [super init]))
         return nil;
     _collectorForRoot = ^TSTeXRootProjectCollector *(NSURL *rootURL) {
-        [NSException raise:NSInternalInconsistencyException format:@"No collector for %@", rootURL];
-        return (TSTeXRootProjectCollector *_Nonnull)nil;
+        @throw [NSException exceptionWithName:NSInternalInconsistencyException
+                                       reason:[NSString stringWithFormat:@"No collector for %@", rootURL] userInfo:nil];
     };
     _sourcesForFiles = ^NSArray<TSTeXRootSearchSource *> *(NSArray<TSTeXRootProjectFile *> *files) {
         NSMutableArray<TSTeXRootSearchSource *> *sources = [NSMutableArray array];
@@ -292,11 +294,13 @@ NSUInteger TSTeXRootSearchShownLines(NSString *_Nullable text)
             return self.findString.length ? [TSTeXRootSearchQuery replaceQueryWithString:self.findString replacement:self.replaceString
                                                                                  options:self.options syntax:self.replacementSyntax error:error] : nil;
         case TSTeXRootSearchModeMultipleReplace: {
-            if (!self.multipleReplace)
+            TSRegexMultipleReplace *set = self.multipleReplace;
+            if (!set)
                 return nil;
-            TSTeXRootSearchQuery *query = [TSTeXRootSearchQuery multipleReplaceQueryWithSet:(TSRegexMultipleReplace *_Nonnull)self.multipleReplace];
-            if (error && query.ruleErrors.count > 0)
-                *error = query.ruleErrors[(NSNumber *_Nonnull)[query.ruleErrors.allKeys sortedArrayUsingSelector:@selector(compare:)].firstObject];
+            TSTeXRootSearchQuery *query = [TSTeXRootSearchQuery multipleReplaceQueryWithSet:set];
+            NSNumber *first = [query.ruleErrors.allKeys sortedArrayUsingSelector:@selector(compare:)].firstObject;
+            if (error && first)
+                *error = query.ruleErrors[first];
             return query;
         }
     }
@@ -411,7 +415,7 @@ static NSData *TSShownLinesOfFile(TSTeXRootSearchFileResult *file, TSTeXRootSear
             NSData *lines = file ? TSShownLinesOfFile(file, query.mode) : nil;
             if (file) {
                 found[source.file.identifier] = file;
-                [foundLines setObject:(NSData *_Nonnull)lines forKey:file];
+                [foundLines setObject:lines forKey:file];
             }
             if (streams && file)
                 dispatch_async(dispatch_get_main_queue(), ^{

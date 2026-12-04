@@ -23,8 +23,9 @@
  */
 
 #import <Cocoa/Cocoa.h>
+#import "TSOwnTextFileOpening.h"
 
-@interface TSDocumentController : NSDocumentController
+@interface TSDocumentController : NSDocumentController <TSOwnTextFileOpening>
 {
 	NSView				*encodingView;
 	NSPopUpButton		*encodingMenu;
@@ -40,9 +41,8 @@
 - (NSStringEncoding)encoding;
 // The encoding chosen in the Open dialog for url, if one was chosen; it is used once.
 - (BOOL)takeEncoding:(NSStringEncoding *)encoding chosenForURL:(NSURL *)url;
-// Opens one of TeXShop's own text files (the command completion file, the spell checking rules)
-// for editing: the file a symbolic link points to, and not a copy open for preview only.
-- (void)openOwnTextFileAtURL:(NSURL *)url completionHandler:(void (^)(NSDocument *document))completionHandler;
+// The shared document controller when it is TeXShop's (MainMenu makes it so); nil otherwise.
++ (TSDocumentController *)sharedTeXShopController;
 - (void)noteNewRecentDocument:(NSDocument *)aDocument;
 - (void)listDocument:(BOOL)value;
 // Quitting asks about unsaved annotations: while the documents are reviewed, closing one uses

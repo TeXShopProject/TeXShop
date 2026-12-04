@@ -59,8 +59,8 @@ MUTATIONS = {
     'the repair of a theme in use takes its name for TeXShop\'s': (REPAIR, '        NSString *bundled = TSBundledThemePath(name);', '        NSString *bundled = TSLibraryBundledPath(relative);'),
     'the names of the user\'s own are not read from the record': (REPAIR, '    return title.length > 0 && TSLibraryThemeNamesContain(TSBundledThemesRecord(directory)[TSBundledThemesUsersOwnKey], title);',
                                                                 '    return NO;'),
-    'the theme list lists the record': (LIST, '    NSData *data = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:@".BundledThemes.plist"]];',
-                                        '    NSData *data = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:@"BundledThemes.plist"]];'),
+    'the theme list lists the record': (LIST, '    NSURL *recordURL = [directory URLByAppendingPathComponent:@".BundledThemes.plist"];',
+                                        '    NSURL *recordURL = [directory URLByAppendingPathComponent:@"BundledThemes.plist"];'),
 }
 
 PROBE = r'''
@@ -278,7 +278,7 @@ def source_problems(text):
     if 'TSBundledThemesRecord(directory)' not in launch or 'TSBundledThemesRecordName' not in launch or 'NSUserDefaults' in launch:
         problems.append('the lists are not kept in the record of the Themes folder at launch')
     for path, needle in ((REPAIR, 'NSString *bundled = TSBundledThemePath(name);'), (SUPPORT, 'NSString *bundledLite = TSBundledThemePath(lite);'),
-                         (WINDOWTHEME, 'NSString *bundled = TSBundledThemePath(title);'), (PREFCOLOR, 'TSBundledThemePath((NSString *_Nonnull)title)')):
+                         (WINDOWTHEME, 'NSString *bundled = TSBundledThemePath(title);'), (PREFCOLOR, 'TSBundledThemePath(themeTitle)')):
         if needle not in text[path]:
             problems.append(f'{path} does not take the theme of TeXShop through TSBundledThemePath')
     # No other place looks a theme up by its name inside TeXShop, except the Lite and Dark themes (a new theme starts

@@ -12,17 +12,9 @@
 
 #import "TSSpellSupport.h"
 #import "TSSpellExclusions.h"
+#import "TSOwnTextFileOpening.h"
 #import <objc/runtime.h>
 
-// Text views that can check spelling TeX-aware (TSTextView, ScrapTextView).
-@protocol TSTeXAwareTextView
-- (BOOL)usesTeXAwareSpellChecking;
-@end
-
-// TeXShop's document controller (TSDocumentController), which opens TeXShop's own text files for editing.
-@protocol TSOwnTextFileOpening <NSObject>
-- (void)openOwnTextFileAtURL:(NSURL *)url completionHandler:(void (^)(NSDocument *document))completionHandler;
-@end
 
 // Data for the list of learned words in the "Forget Learned Words" sheet.
 @interface TSLearnedWordsList : NSObject <NSTableViewDataSource>
@@ -110,11 +102,12 @@
             }
             if (!found) found = prefixed;
         }
-        known = @[@(same), found ?: [NSNull null]];
+        // The language found, if any, follows the answer whether it is the document's language.
+        known = found ? @[@(same), found] : @[@(same)];
         cache[key] = known;
     }
     *isDocument = [known[0] boolValue];
-    return [known[1] isKindOfClass:[NSString class]] ? known[1] : nil;
+    return known.count > 1 ? known[1] : nil;
 }
 
 // The first misspelling at or after `from` in the masked text. Text marked as
@@ -725,8 +718,11 @@ static NSTextView *FrontTextView(void)
     NSTextView *tv = FrontTextView();
     // Only the words the spell checker is given can have been learned from
     // this document: with TeX-aware spelling, those of the masked text.
-    BOOL masked = [tv respondsToSelector:@selector(usesTeXAwareSpellChecking)] &&
-                  [(id<TSTeXAwareTextView>)tv usesTeXAwareSpellChecking];
+    BOOL masked = NO;
+    if ([tv conformsToProtocol:@protocol(TSTeXAwareTextView)]) {
+        id<TSTeXAwareTextView> texAware = (id<TSTeXAwareTextView>)tv; // Swift: tv as? TSTeXAwareTextView
+        masked = [texAware usesTeXAwareSpellChecking];
+    }
     [self forgetLearnedWordsFoundInText:tv.string masked:masked];
 }
 
@@ -828,12 +824,13 @@ static NSAlert *TSLearnedWordsAlert(NSString *language, id<NSTableViewDataSource
     NSString *path = [TSSpellExclusions userRulesPath];
     if (![[NSFileManager defaultManager] fileExistsAtPath:path]) return;
     NSURL *url = [NSURL fileURLWithPath:path];
-    id<TSOwnTextFileOpening> controller = (id)[NSDocumentController sharedDocumentController];
-    if ([controller respondsToSelector:@selector(openOwnTextFileAtURL:completionHandler:)])
-        [controller openOwnTextFileAtURL:url completionHandler:nil];
-    else
-        [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:url display:YES
-                                                                     completionHandler:^(NSDocument *document, BOOL wasOpen, NSError *error) {}];
+    NSDocumentController *controller = [NSDocumentController sharedDocumentController];
+    if ([controller conformsToProtocol:@protocol(TSOwnTextFileOpening)]) {
+        id<TSOwnTextFileOpening> opener = (id<TSOwnTextFileOpening>)controller; // Swift: controller as? TSOwnTextFileOpening
+        [opener openOwnTextFileAtURL:url completionHandler:nil];
+    } else
+        [controller openDocumentWithContentsOfURL:url display:YES
+                                completionHandler:^(NSDocument *document, BOOL wasOpen, NSError *error) {}];
 }
 
 static NSMenuItem *FindMenuItemWithAction(NSMenu *menu, SEL action)
@@ -1054,8 +1051,10 @@ static NSTimeInterval sPauseDelay = 0.5;
     for (NSLayoutManager *layoutManager in storage.layoutManagers)
         for (NSTextContainer *container in layoutManager.textContainers) {
             NSTextView *view = container.textView;
-            if ([view respondsToSelector:@selector(usesTeXAwareSpellChecking)] &&
-                [(id<TSTeXAwareTextView>)view usesTeXAwareSpellChecking])
+            if (![view conformsToProtocol:@protocol(TSTeXAwareTextView)])
+                continue;
+            id<TSTeXAwareTextView> texAware = (id<TSTeXAwareTextView>)view; // Swift: view as? TSTeXAwareTextView
+            if ([texAware usesTeXAwareSpellChecking])
                 [views addObject:view];
         }
     for (NSValue *value in ranges) {

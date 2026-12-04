@@ -167,8 +167,12 @@ NSString *TSRegexStringByReplacingLineEndings(NSString *string, NSString *lineEn
 
 - (NSString *)normalizedLineEndings:(NSString *)text
 {
-    NSString *lineEnding = self.lineEnding;
-    return lineEnding ? TSRegexStringByReplacingLineEndings(text, (NSString *_Nonnull)lineEnding) : text;
+    NSString *_Nullable lineEnding = self.lineEnding;
+    if (lineEnding != nil) {
+        NSString *ending = lineEnding;
+        return TSRegexStringByReplacingLineEndings(text, ending);
+    }
+    return text;
 }
 
 - (nullable TSRegexFindReplacement *)replacementInSelectionWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate

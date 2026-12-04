@@ -51,7 +51,7 @@ MUTATIONS = {
     'a backup in UTF-8 is not told when all is replaced': ('TSTeXRootSearchWindowController+Replace.m', '            if (!report.allApplied || report.backupNotes.count)', '            if (!report.allApplied)'),
     # "the confirmation says the panel's Replace" is gone: since each command has one name in each language (11-24),
     # TeXRootSearch.Confirm.Replace and AdvancedFind.Replace are the same text everywhere, so the mutation changed nothing.
-    'every file is guarded from typesetting': ('TSTeXRootDocumentApplier.m', '    return [TSProjectPaths containsObject:(NSString *_Nonnull)path];', '    return YES;'),
+    'every file is guarded from typesetting': ('TSTeXRootDocumentApplier.m', '    return [TSProjectPaths containsObject:path];', '    return YES;'),
     'the backup is made on the main thread': ('TSTeXRootReplaceRun.m', '    dispatch_async(self.queue, ^{\n        NSError *error = nil;', '    ((void (^)(dispatch_queue_t, dispatch_block_t))^(dispatch_queue_t q, dispatch_block_t b) { b(); })(self.queue, ^{\n        NSError *error = nil;'),
     'a document opened again is replaced in': ('TSTeXRootReplaceRun.m', '    if (!approved || view.textStorage != approved)\n        view = nil;\n', ''),
     'the text storage approved is not kept': ('TSTeXRootSearchWindowController+Replace.m', '    run.approvedTextStorages = approval.storages;\n', ''),

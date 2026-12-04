@@ -43,7 +43,7 @@ MUTATIONS = {
     'unusable-compared': ('window', '    NSDictionary *fileLite = TSWindowThemeUsableColors(lite, @"LiteTheme");', '    NSDictionary *fileLite = [NSDictionary dictionaryWithContentsOfFile: [[[ColorPath stringByExpandingTildeInPath] stringByAppendingPathComponent: lite] stringByAppendingPathExtension: @"plist"]];'),
     'unusable-not-replaced': ('theme', '        return reservePath ? [NSDictionary dictionaryWithContentsOfFile:reservePath] : nil;', '        return nil;'),
     'deleted-keeps-defaults': ('window', '    [[TSColorSupport sharedInstance] initializeColors];\n    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification', '    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification'),
-    'fill-always': ('theme', '    if ([listed isEqualToArray:titles])\n        return;\n', ''),
+    'fill-always': ('theme', '    if (listed)\n        return;\n', ''),
     'fill-keeps-old': ('theme', '    for (NSInteger i = last - 1; i > first; i--)\n        [menu removeItemAtIndex:i];\n', ''),
     'no-menu-delegate': ('theme', '    standard.menu.delegate = TSWindowThemeMenuDelegate();\n', ''),
     'appearance-not-own': ('window', '        self.ownPreviewAppearance = @([SUD integerForKey: TSPreviewAppearanceModeKey]);\n', ''),

@@ -43,7 +43,7 @@ static NSWindow *documentWindow;
 @implementation PanelWindow
 - (BOOL)canBecomeMainWindow { return YES; }
 @end
-@interface PanelTextView : NSTextView
+@interface PanelTextView : NSTextView <TSTeXAwareTextView>
 @property BOOL texAware;
 @end
 @implementation PanelTextView

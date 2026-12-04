@@ -381,9 +381,23 @@ static BOOL TSUnsignedValueOfNumberText(NSString *text, uint64_t *result)
 /// Reads an option number of the settings as Swift's JSONDecoder reads a UInt. Booleans are refused.
 static BOOL TSUnsignedValue(id value, NSString *_Nullable text, uint64_t *result)
 {
-    if (![value isKindOfClass:[NSNumber class]] || TSIsBooleanValue(value) || !text)
+    if (![value isKindOfClass:[NSNumber class]] || TSIsBooleanValue(value) || text == nil)
         return NO;
-    return TSUnsignedValueOfNumberText((NSString *_Nonnull)text, result);
+    NSString *numberText = text;
+    return TSUnsignedValueOfNumberText(numberText, result);
+}
+
+/// Reads an optional boolean of the settings as Swift's decodeIfPresent reads a Bool: nil when it is missing or a JSON
+/// null; anything but true or false turns `valid` to NO.
+static NSNumber *_Nullable TSOptionalBooleanValue(id _Nullable value, BOOL *valid)
+{
+    if (value == nil || [value isKindOfClass:[NSNull class]])
+        return nil;
+    if (!TSIsBooleanValue(value)) {
+        *valid = NO;
+        return nil;
+    }
+    return value;
 }
 
 static NSError *TSDefinitionError(NSString *description)
@@ -466,15 +480,15 @@ static NSError *TSDefinitionError(NSString *description)
         [rules addObject:rule];
     }
     id textual = settings[TSSettingsTextualKey], regex = settings[TSSettingsRegexKey];
-    id wholeWord = settings[TSSettingsWholeWordKey], unescapes = settings[TSSettingsUnescapesKey];
+    BOOL booleansValid = YES;
+    NSNumber *_Nullable wholeWord = TSOptionalBooleanValue(settings[TSSettingsWholeWordKey], &booleansValid);
+    NSNumber *_Nullable unescapes = TSOptionalBooleanValue(settings[TSSettingsUnescapesKey], &booleansValid);
     id syntax = settings[TSSettingsSyntaxKey];
     id yen = settings[TSSettingsYenKey], empty = settings[TSSettingsEmptyKey], words = settings[TSSettingsWordsKey];
-    if (wholeWord == (id)kCFNull) wholeWord = nil;
-    if (unescapes == (id)kCFNull) unescapes = nil;
     uint64_t compareValue = 0, regexValue = 0;
     NSDictionary<NSString *, NSString *> *texts = TSSettingsTexts(data);
     if (!TSUnsignedValue(textual, texts[TSSettingsTextualKey], &compareValue) || !TSUnsignedValue(regex, texts[TSSettingsRegexKey], &regexValue)
-        || (wholeWord && !TSIsBooleanValue(wholeWord)) || (unescapes && !TSIsBooleanValue(unescapes))) {
+        || !booleansValid) {
         if (error)
             *error = TSDefinitionError(NSLocalizedStringFromTable(@"The settings of the replacement definition are not valid.", @"AdvancedFindEngine", @"The settings of a multiple replacement definition are not valid."));
         return nil;
@@ -488,7 +502,7 @@ static NSError *TSDefinitionError(NSString *description)
     if (compare & NSLiteralSearch) textualOptions |= TSRegexFindLiteral;
     if (compare & NSDiacriticInsensitiveSearch) textualOptions |= TSRegexFindIgnoreDiacritics;
     if (compare & NSWidthInsensitiveSearch) textualOptions |= TSRegexFindIgnoreWidth;
-    if ([wholeWord boolValue]) textualOptions |= TSRegexFindWholeWord;
+    if (wholeWord.boolValue) textualOptions |= TSRegexFindWholeWord;
     if (regexOptions & NSRegularExpressionCaseInsensitive) regularExpressionOptions |= TSRegexFindIgnoreCase;
     if (regexOptions & NSRegularExpressionAllowCommentsAndWhitespace) regularExpressionOptions |= TSRegexFindAllowCommentsAndWhitespace;
     if (regexOptions & NSRegularExpressionDotMatchesLineSeparators) regularExpressionOptions |= TSRegexFindDotMatchesLineSeparators;
@@ -497,7 +511,7 @@ static NSError *TSDefinitionError(NSString *description)
     if (regexOptions & NSRegularExpressionIgnoreMetacharacters) regularExpressionOptions |= TSRegexFindIgnoreMetacharacters;
     if (regexOptions & NSRegularExpressionUseUnixLineSeparators) regularExpressionOptions |= TSRegexFindUseUnixLineSeparators;
     // CotEditor reads a missing value as NO, though a new set unescapes.
-    if ([unescapes boolValue]) regularExpressionOptions |= TSRegexFindUnescapesReplacement;
+    if (unescapes.boolValue) regularExpressionOptions |= TSRegexFindUnescapesReplacement;
     // TeXShop's own keys: anything but true is NO, so that CotEditor's files mean what they mean in CotEditor.
     if (TSIsBooleanValue(yen) && [yen boolValue]) textualOptions |= TSRegexFindYenIsBackslash;
     if (TSIsBooleanValue(empty) && [empty boolValue]) regularExpressionOptions |= TSRegexFindIgnoreEmptyMatches;
@@ -603,7 +617,11 @@ static NSError *TSDefinitionError(NSString *description)
                                selectedRanges:(NSArray<NSValue *> *)selectedRanges inSelection:(BOOL)inSelection
                                    lineEnding:(nullable NSString *)lineEnding error:(NSError **)error
 {
-    NSString *findString = lineEnding ? TSRegexStringByReplacingLineEndings(rule.findString, (NSString *_Nonnull)lineEnding) : rule.findString;
+    NSString *findString = rule.findString;
+    if (lineEnding != nil) {
+        NSString *ending = lineEnding;
+        findString = TSRegexStringByReplacingLineEndings(findString, ending);
+    }
     TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:findString options:[self optionsForRule:rule] error:error];
     if (!pattern)
         return nil;

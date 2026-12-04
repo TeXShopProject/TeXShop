@@ -29,7 +29,7 @@ MUTATIONS = {
     'no-between': ('TSPreviewSplitDivider.m', '    if (darkest / 0.05 >= MAX(lightest, sqrt(best)))\n', '    if (darkest / 0.05 >= MAX(lightest, 0))\n'),
     'band-too-dark': ('TSPreviewSplitDivider.m', 'static const double TSSplitBandContrast = 1.5;', 'static const double TSSplitBandContrast = 3;'),
     'first-color-only': ('TSPreviewSplitDivider.m', '            for (NSColor *color in TSPartColors(part)) {\n', '            for (NSColor *color in [TSPartColors(part) subarrayWithRange:NSMakeRange(0, MIN(1, TSPartColors(part).count))]) {\n'),
-    'no-text-view': ('TSPreviewSplitDivider.m', '            return @[((NSTextView *)view).backgroundColor];\n', '            return @[];\n'),
+    'no-text-view': ('TSPreviewSplitDivider.m', '                return @[textView.backgroundColor];\n', '                return @[];\n'),
     'faint-grip': ('TSPreviewSplitDivider.m', 'static const double TSSplitGripContrast = 3;', 'static const double TSSplitGripContrast = 1.3;'),
     'small-grip': ('TSPreviewSplitDivider.m', 'static const CGFloat TSSplitDividerMarkGripLength = 44;', 'static const CGFloat TSSplitDividerMarkGripLength = 30;'),
     'no-corners': ('TSPreviewSplitDivider.m', '            [path fill];\n', ''),
@@ -79,7 +79,7 @@ check('    [_mark removeFromSuperview];\n' in full, 'the single window takes its
 # background, and says when the theme changes.
 pdf = text['MyPDFKitView.m']
 method = re.search(r'- \(NSArray<NSColor \*> \*\)splitDividerBackgroundColors\n\{(.*?)\n\}', pdf, re.S)
-check(re.search(r'@interface MyPDFKitView \(\) <TSSplitDividerColors>', pdf), 'the Preview tells the divider its colors')
+check(re.search(r'@interface MyPDFKitView \(\) <[^>]*TSSplitDividerColors', pdf), 'the Preview tells the divider its colors')
 check(method and 'TSPreviewShouldInvert' in method.group(1) and 'inverted ? TSPreviewInvertedColor(NSColor.whiteColor) : shown' in method.group(1),
       'the Preview tells its paper as the luminosity filter shows it when its pages are shown dark')
 check(method and re.search(r'self\.backgroundColor.*?\[colors addObject:inverted \? TSPreviewInvertedColor\(backdrop\) : backdrop\]', method.group(1), re.S),

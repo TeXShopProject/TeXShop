@@ -740,7 +740,7 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
     } completion:^(TSRegexReplaceAllResult *_Nullable found) {
         if (!found)
             return;
-        TSRegexReplaceAllResult *result = (TSRegexReplaceAllResult *_Nonnull)found;
+        TSRegexReplaceAllResult *result = found;
         if (result.numberOfMatches == 0) {
             self.beepHandler();
             [self report:TSLocalized(@"AdvancedFind.NotFound", @"Not found") isError:NO];
@@ -819,7 +819,7 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
     } completion:^(NSArray<TSAdvancedFindResultItem *> *_Nullable listed, NSArray<TSAdvancedFindTextEdit *> *edits) {
         if (!listed)
             return;
-        NSArray<TSAdvancedFindResultItem *> *items = (NSArray<TSAdvancedFindResultItem *> *_Nonnull)listed;
+        NSArray<TSAdvancedFindResultItem *> *items = listed;
         if (items.count == 0) {
             self.beepHandler();
             [self report:TSLocalized(@"AdvancedFind.NotFound", @"Not found") isError:NO];

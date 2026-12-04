@@ -16,7 +16,12 @@ static NSMenu *_Nullable TSFindSubmenu(NSMenu *menu)
         if ((item.action == @selector(performFindPanelAction:) && item.tag == NSFindPanelActionShowFindPanel)
             || item.action == NSSelectorFromString(@"showFindPanel:"))
             return menu;
-        NSMenu *found = item.submenu ? TSFindSubmenu((NSMenu *_Nonnull)item.submenu) : nil;
+        NSMenu *_Nullable submenu = item.submenu;
+        NSMenu *_Nullable found = nil;
+        if (submenu != nil) {
+            NSMenu *inner = submenu;
+            found = TSFindSubmenu(inner);
+        }
         if (found)
             return found;
     }
@@ -62,9 +67,14 @@ static NSMenu *_Nullable TSFindSubmenu(NSMenu *menu)
 
 - (TSMultipleReplaceWindowController *)windowController
 {
-    if (!self.madeWindowController)
-        self.madeWindowController = [[TSMultipleReplaceWindowController alloc] initWithFindController:self.findController library:self.library];
-    return (TSMultipleReplaceWindowController *_Nonnull)self.madeWindowController;
+    TSMultipleReplaceWindowController *_Nullable made = self.madeWindowController;
+    if (made != nil) {
+        TSMultipleReplaceWindowController *controller = made;
+        return controller;
+    }
+    TSMultipleReplaceWindowController *controller = [[TSMultipleReplaceWindowController alloc] initWithFindController:self.findController library:self.library];
+    self.madeWindowController = controller;
+    return controller;
 }
 
 - (void)addItemsToMenu:(NSMenu *)findMenu
@@ -104,8 +114,11 @@ static NSMenu *_Nullable TSFindSubmenu(NSMenu *menu)
     if (item.action == @selector(applySet:)) {
         if (item.submenu)
             return self.library.setNames.count > 0;
-        NSTextView *target = TSAdvancedFindController.targetTextView;
-        return target && [self.findController validateAction:TSAdvancedFindActionReplaceAll forTextView:(NSTextView *_Nonnull)target];
+        NSTextView *_Nullable target = TSAdvancedFindController.targetTextView;
+        if (target == nil)
+            return NO;
+        NSTextView *textView = target;
+        return [self.findController validateAction:TSAdvancedFindActionReplaceAll forTextView:textView];
     }
     return YES;
 }
@@ -119,14 +132,16 @@ static NSMenu *_Nullable TSFindSubmenu(NSMenu *menu)
 - (IBAction)applySet:(nullable id)sender
 {
     NSString *name = [sender respondsToSelector:@selector(representedObject)] ? [sender representedObject] : nil;
-    NSTextView *target = TSAdvancedFindController.targetTextView;
+    NSTextView *_Nullable target = TSAdvancedFindController.targetTextView;
     NSError *error = nil;
-    TSRegexMultipleReplace *set = [name isKindOfClass:[NSString class]] ? [self.library setNamed:name error:&error] : nil;
-    if (!set || !target) {
+    TSRegexMultipleReplace *_Nullable found = [name isKindOfClass:[NSString class]] ? [self.library setNamed:name error:&error] : nil;
+    if (!found || !target) {
         self.findController.beepHandler();
         return;
     }
-    [self.findController applyMultipleReplace:(TSRegexMultipleReplace *_Nonnull)set inTextView:(NSTextView *_Nonnull)target inSelection:NO completion:nil];
+    TSRegexMultipleReplace *set = found;
+    NSTextView *textView = target;
+    [self.findController applyMultipleReplace:set inTextView:textView inSelection:NO completion:nil];
 }
 
 @end

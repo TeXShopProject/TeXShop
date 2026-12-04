@@ -172,7 +172,8 @@ stub_document = r'''#import <Cocoa/Cocoa.h>
 
 stub_view = r'''#import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
-@interface MyPDFKitView : PDFView
+#import "TSAnnotationBar.h"
+@interface MyPDFKitView : PDFView <TSAnnotationSelecting>
 @property BOOL editModeValue;
 @property NSInteger applied;
 @property (strong) PDFAnnotation *selected;

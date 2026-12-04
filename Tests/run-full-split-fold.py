@@ -146,7 +146,7 @@ MUTATIONS = {
     'outline-folded': ('MyPDFKitView.m',
         '\t\t[self.window performSelector: @selector(revealSideOfView:) withObject: self];\n}', '\t\t;\n}'),
     'advanced-find-folded': ('TSAdvancedFindResultsView.m',
-        '        [(id<TSRevealsSideOfView>)textView.window revealSideOfView:textView];\n', '        ;\n'),
+        '        [revealing revealSideOfView:textView];\n', '        ;\n'),
     'sync-to-source-folded': ('TSDocument-SyncTeX.m',
         '        else\n            [newDocument revealFullSplitSide: YES];\n', ''),
     'sync-to-preview-folded': ('TSDocument-SyncTeX.m',
@@ -236,7 +236,7 @@ for name, signature, call, label in [
         ('MyPDFKitView.m', '- (IBAction) takeDestinationFromOutline: (id) sender', '[self.window performSelector: @selector(revealSideOfView:) withObject: self];', 'the outline opens a folded Preview'),
         ('MyPDFKitView.m', '- (void) tableViewSelectionDidChange: (NSNotification *) notification', '[self.window performSelector: @selector(revealSideOfView:) withObject: self];', 'a search result of the drawer opens a folded Preview'),
         ('MyPDFKitView.m', '- (void) doFindOneFullWindow: (id) sender', '[self.window performSelector: @selector(revealSideOfView:) withObject: self];', 'the toolbar search of the single window opens a folded Preview'),
-        ('TSAdvancedFindResultsView.m', '- (BOOL)showItemAtRow:(NSInteger)row', '[(id<TSRevealsSideOfView>)textView.window revealSideOfView:textView];', 'a result of Advanced Find opens a folded source'),
+        ('TSAdvancedFindResultsView.m', '- (BOOL)showItemAtRow:(NSInteger)row', '[revealing revealSideOfView:textView];', 'a result of Advanced Find opens a folded source'),
         ]:
     try:
         body = production_method(text[name], signature)

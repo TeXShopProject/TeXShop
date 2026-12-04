@@ -78,8 +78,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-system-shortcuts-') as td:
             ('layout-cached', '    else if (![TSCurrentSystemShortcuts.layout isEqual:layout]) TSCurrentSystemShortcuts = [self shortcutsFromEntries:TSCurrentSystemShortcuts.entries];', '', 'Back on the US layout without reading macOS again'),
             ('alternate-shown', '            partner.keyEquivalent = @"";\n', '', 'The alternate stays one line with the item whose key macOS takes'),
             ('item-before-alternate', '        while (first > 0 && [menu itemAtIndex:first].isAlternate) first--;\n', '', 'When macOS takes the alternate\'s key, the item gives up showing its key too'),
-            ('held-key-dead', '        if (held.lastObject == NSNull.null && !item.keyEquivalent.length && [pressed containsObject:held.firstObject]) return item;', '', 'The alternate\'s key still finds it'),
-            ('held-warns', '    return [shortcut isKindOfClass:TSSystemShortcut.class] ? shortcut : nil;', '    return shortcut;', 'The alternate keeps its key in Settings, with no warning'),
+            ('held-key-dead', '        if (held != nil && held.shortcut == nil && !item.keyEquivalent.length && [pressed containsObject:held.binding]) return item;', '', 'The alternate\'s key still finds it'),
+            ('held-warns', 'initWithBinding:[self shownBindingForCommand:command] shortcut:nil]', 'initWithBinding:[self shownBindingForCommand:command] shortcut:[taken objectForKey:item].shortcut]', 'The alternate keeps its key in Settings, with no warning'),
             ('monitor-skips', '    return [NSApp sendAction:item.action to:item.target from:item];', '    return NO;', 'The alternate\'s key still does its command'),
             ('macro-misses-taken', '        if (item.submenu || item.action == TSMacroAction() || (!item.keyEquivalent.length && !taken)) return;', '        if (item.submenu || item.action == TSMacroAction() || !item.keyEquivalent.length) return;', 'A macro meets the key macOS takes as the command\'s'),
         ]:

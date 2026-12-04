@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The approved catalog describes presentation; original controls own all values/actions.
 #include "TSSettingsCatalogLayout.inc"
-static id TSCatalogRequired(id value) { if(value==nil) [NSException raise:NSInternalInconsistencyException format:@"Incomplete settings catalog"]; return (id _Nonnull)value; }
+static id TSCatalogRequired(id value) { if(value==nil) [NSException raise:NSInternalInconsistencyException format:@"Incomplete settings catalog"]; return value; }
 static NSMutableArray<NSView *> *TSCatalogGroupPopups;
 @interface TSSettingsPaneComposer : NSObject
 + (NSDictionary<TSSettingsCategoryID, NSViewController *> *)compose:(NSArray<TSPrefPaneController *> *)panes preferences:(TSPreferences *)preferences;
@@ -271,7 +271,7 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
     NSButton *markKeys=[NSButton checkboxWithTitle:@"" target:preferences action:@selector(completionMarkKeysPressed:)];markKeys.identifier=@"settings.completion-mark-keys";preferences.completionMarkKeysButton=markKeys;views[@"settings.completion-mark-keys"]=markKeys;
     // Choosing a profile asks at once whether to apply it.
     NSPopUpButton *engineProfile=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];engineProfile.identifier=@"settings.engine-profile";engineProfile.target=preferences;engineProfile.action=@selector(applyEngineProfile:);preferences.engineProfilePopup=engineProfile;views[@"settings.engine-profile"]=engineProfile;
-    NSPopUpButton *defaultEngine=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];defaultEngine.identifier=@"settings.default-engine";defaultEngine.target=preferences;defaultEngine.action=@selector(defaultEngineChosen:);defaultEngine.menu.delegate=(id<NSMenuDelegate>)preferences;preferences.defaultEnginePopup=defaultEngine;views[@"settings.default-engine"]=defaultEngine;
+    NSPopUpButton *defaultEngine=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];defaultEngine.identifier=@"settings.default-engine";defaultEngine.target=preferences;defaultEngine.action=@selector(defaultEngineChosen:);defaultEngine.menu.delegate=preferences;preferences.defaultEnginePopup=defaultEngine;views[@"settings.default-engine"]=defaultEngine;
     // The index and MetaPost commands of the Related Tools group.
     NSArray *commandIDs=@[@"settings.makeindex-command",@"settings.metapost-command"];
     SEL commandActions[]={@selector(makeIndexEngineChanged:),@selector(metaPostEngineChanged:)};
@@ -283,7 +283,7 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
     }
     NSButton *editEngines=[NSButton buttonWithTitle:@"" target:preferences action:@selector(openEnginesFolder:)];editEngines.identifier=@"settings.default-engine-edit";preferences.editEnginesButton=editEngines;views[@"settings.default-engine-edit"]=editEngines;
     // Alternate Engine: the programs and engine files, Edit Engine List, and an info button beside its name.
-    NSPopUpButton *alternateEngine=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];alternateEngine.identifier=@"settings.alternate-engine";alternateEngine.target=preferences;alternateEngine.action=@selector(alternateEngineChosen:);alternateEngine.menu.delegate=(id<NSMenuDelegate>)preferences;preferences.alternateEnginePopup=alternateEngine;views[@"settings.alternate-engine"]=alternateEngine;
+    NSPopUpButton *alternateEngine=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];alternateEngine.identifier=@"settings.alternate-engine";alternateEngine.target=preferences;alternateEngine.action=@selector(alternateEngineChosen:);alternateEngine.menu.delegate=preferences;preferences.alternateEnginePopup=alternateEngine;views[@"settings.alternate-engine"]=alternateEngine;
     NSButton *editAlternate=[NSButton buttonWithTitle:@"" target:preferences action:@selector(openEnginesFolder:)];editAlternate.identifier=@"settings.alternate-engine-edit";preferences.editAlternateEnginesButton=editAlternate;views[@"settings.alternate-engine-edit"]=editAlternate;
     NSImage *infoImage=[NSImage imageWithSystemSymbolName:@"info.circle" accessibilityDescription:nil]?:[[NSImage alloc]initWithSize:NSMakeSize(16,16)];
     NSButton *alternateInfo=[NSButton buttonWithImage:infoImage target:preferences action:@selector(showAlternateEngineInfo:)];alternateInfo.identifier=@"settings.alternate-engine-info";alternateInfo.title=@"";alternateInfo.imagePosition=NSImageOnly;alternateInfo.bordered=NO;alternateInfo.contentTintColor=NSColor.secondaryLabelColor;preferences.alternateEngineInfoButton=alternateInfo;views[@"settings.alternate-engine-info"]=alternateInfo;
@@ -291,7 +291,7 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
     NSPopUpButton *nothingOpen=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];nothingOpen.identifier=@"settings.nothing-open";nothingOpen.target=preferences;nothingOpen.action=@selector(nothingOpenChosen:);preferences.nothingOpenPopup=nothingOpen;views[@"settings.nothing-open"]=nothingOpen;
     // Windows When Quitting; the menu is filled by -refreshQuitWindows, also when TeXShop becomes active again after
     // System Settings.
-    NSPopUpButton *quitWindows=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];quitWindows.identifier=@"settings.quit-windows";quitWindows.target=preferences;quitWindows.action=@selector(quitWindowsChosen:);quitWindows.menu.delegate=(id<NSMenuDelegate>)preferences;preferences.quitWindowsPopup=quitWindows;views[@"settings.quit-windows"]=quitWindows;
+    NSPopUpButton *quitWindows=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];quitWindows.identifier=@"settings.quit-windows";quitWindows.target=preferences;quitWindows.action=@selector(quitWindowsChosen:);quitWindows.menu.delegate=preferences;preferences.quitWindowsPopup=quitWindows;views[@"settings.quit-windows"]=quitWindows;
     __weak TSPreferences *weakPreferences=preferences;
     [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){[weakPreferences refreshQuitWindows];}];
     NSButton *prerelease=[NSButton checkboxWithTitle:@"" target:preferences action:@selector(sparklePrereleaseUpdates:)];prerelease.identifier=@"settings.sparkle-prerelease";preferences.sparklePrereleaseButton=prerelease;views[@"settings.sparkle-prerelease"]=prerelease;

@@ -5,7 +5,8 @@
 
 // Nullability applies only to the live-settings API, not the legacy nib outlets.
 NS_ASSUME_NONNULL_BEGIN
-@interface TSPreferences ()
+// The engine and quit-windows pop-up menus of the settings panes are filled by -menuNeedsUpdate:.
+@interface TSPreferences () <NSMenuDelegate>
 - (void)finishPreferencesForTermination;
 - (void)applyEffectsForPreferenceKeys:(NSSet<NSString *> *)changed;
 - (void)setAllThemeEditingEnabled:(BOOL)enabled;

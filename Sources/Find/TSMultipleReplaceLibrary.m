@@ -83,7 +83,12 @@ NSNotificationName const TSMultipleReplaceLibraryDidChangeNotification = @"TSMul
 {
     NSMutableArray<TSRegexReplacementRule *> *rules = [NSMutableArray arrayWithCapacity:sample.rules.count];
     for (TSRegexReplacementRule *rule in sample.rules) {
-        NSString *note = rule.note ? [self.samplesBundle localizedStringForKey:(NSString *_Nonnull)rule.note value:rule.note table:TSMultipleReplaceSamplesTable] : nil;
+        NSString *_Nullable ruleNote = rule.note;
+        NSString *_Nullable note = nil;
+        if (ruleNote != nil) {
+            NSString *key = ruleNote;
+            note = [self.samplesBundle localizedStringForKey:key value:key table:TSMultipleReplaceSamplesTable];
+        }
         [rules addObject:[[TSRegexReplacementRule alloc] initWithFindString:rule.findString replaceString:rule.replaceString
                                                       usesRegularExpression:rule.usesRegularExpression ignoresCase:rule.ignoresCase
                                                                     enabled:rule.enabled note:note]];
@@ -103,12 +108,13 @@ NSNotificationName const TSMultipleReplaceLibraryDidChangeNotification = @"TSMul
 - (BOOL)installSamples
 {
     NSFileManager *manager = NSFileManager.defaultManager;
-    NSURL *samples = self.samplesDirectory;
+    NSURL *_Nullable samplesDirectory = self.samplesDirectory;
     // Only into a folder that does not exist yet: an empty one means that the user removed every set.
-    if (!samples || [manager fileExistsAtPath:self.directory.path ?: @""])
+    if (!samplesDirectory || [manager fileExistsAtPath:self.directory.path ?: @""])
         return NO;
+    NSURL *samples = samplesDirectory;
     NSMutableArray<NSURL *> *files = [NSMutableArray array];
-    for (NSURL *file in [manager contentsOfDirectoryAtURL:(NSURL *_Nonnull)samples includingPropertiesForKeys:nil
+    for (NSURL *file in [manager contentsOfDirectoryAtURL:samples includingPropertiesForKeys:nil
                                                   options:NSDirectoryEnumerationSkipsHiddenFiles error:NULL] ?: @[])
         if ([file.pathExtension isEqualToString:TSMultipleReplaceLibrary.fileExtension])
             [files addObject:file];
@@ -121,16 +127,24 @@ NSNotificationName const TSMultipleReplaceLibraryDidChangeNotification = @"TSMul
         return NO;
     BOOL written = YES;
     for (NSURL *file in files) {
-        NSData *data = [NSData dataWithContentsOfURL:file];
-        TSRegexMultipleReplace *sample = data ? [[TSRegexMultipleReplace alloc] initWithJSONData:(NSData *_Nonnull)data error:NULL] : nil;
+        NSData *_Nullable data = [NSData dataWithContentsOfURL:file];
+        TSRegexMultipleReplace *_Nullable sample = nil;
+        if (data != nil) {
+            NSData *contents = data;
+            sample = [[TSRegexMultipleReplace alloc] initWithJSONData:contents error:NULL];
+        }
         // The file's name is a key (ASCII, so that any archiver unpacks the sources); the table names the set.
         NSString *key = file.URLByDeletingPathExtension.lastPathComponent ?: @"";
         NSString *name = [self.samplesBundle localizedStringForKey:key value:key table:TSMultipleReplaceSamplesTable];
         if (![TSMultipleReplaceLibrary isValidName:name])
             name = key;
         NSURL *target = [[staging URLByAppendingPathComponent:name isDirectory:NO] URLByAppendingPathExtension:TSMultipleReplaceLibrary.fileExtension];
-        if (!sample || ![TSMultipleReplaceLibrary isValidName:name]
-            || ![[self translatedSample:(TSRegexMultipleReplace *_Nonnull)sample].JSONData writeToURL:target options:NSDataWritingWithoutOverwriting error:NULL]) {
+        if (!sample || ![TSMultipleReplaceLibrary isValidName:name]) {
+            written = NO;
+            break;
+        }
+        TSRegexMultipleReplace *set = sample;
+        if (![[self translatedSample:set].JSONData writeToURL:target options:NSDataWritingWithoutOverwriting error:NULL]) {
             written = NO;
             break;
         }

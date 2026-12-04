@@ -78,8 +78,10 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     column.minWidth = fixed ? width : 60;
     column.maxWidth = fixed ? width : 2000;
     column.resizingMask = fixed ? NSTableColumnNoResizing : NSTableColumnUserResizingMask | NSTableColumnAutoresizingMask;
-    if (tipKey)
-        column.headerToolTip = TSAdvancedFindLocalized((NSString *_Nonnull)tipKey, english ?: @"");
+    if (tipKey != nil) {
+        NSString *key = tipKey;
+        column.headerToolTip = TSAdvancedFindLocalized(key, english ?: @"");
+    }
     if (fixed)
         column.headerCell.alignment = NSTextAlignmentCenter;
     [self.tableView addTableColumn:column];
@@ -90,7 +92,12 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 - (void)setSet:(nullable TSRegexMultipleReplace *)set
 {
     _set = set;
-    self.problems = set ? TSMultipleReplaceProblems((TSRegexMultipleReplace *_Nonnull)set) : @{};
+    if (set != nil) {
+        TSRegexMultipleReplace *shown = set;
+        self.problems = TSMultipleReplaceProblems(shown);
+    } else {
+        self.problems = @{};
+    }
     [self.tableView reloadData];
 }
 

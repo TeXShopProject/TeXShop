@@ -19,12 +19,12 @@ FOUNDATION_EXPORT NSDictionary<NSString *, id> *TSSettingsLaunchValues(void);
 @property (copy) BOOL (^quitWindowsSystemKeeps)(void);
 - (instancetype)initWithDefaults:(NSUserDefaults *)defaults launchValues:(NSDictionary<NSString *, id> *)launchValues bundle:(NSBundle *)bundle;
 - (void)attachToPanes:(NSDictionary<NSString *, NSViewController *> *)panes;
-- (id)currentValueForKey:(NSString *)key;
+- (nullable id)currentValueForKey:(NSString *)key;
 - (void)beginSession;
 - (void)leaveCategory;
 - (void)endSession;
 - (void)valuesReplaced;
 - (void)refreshRestartNotes;
-- (void)recordUserChangeForKey:(NSString *)key previousValue:(id)value;
+- (void)recordUserChangeForKey:(NSString *)key previousValue:(nullable id)value;
 @end
 NS_ASSUME_NONNULL_END
