@@ -1055,7 +1055,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   chflags(PathFor(name).fileSystemRepresentation, 0);
   [[NSDocumentController sharedDocumentController] removeDocument:d];
   Check(gPresenterSaveRequests == 1 && gPresenterSavesFailed == 1 && gPresenterSavesDone == 0 && gPresenterSavesDeclined == 0 &&
-        d->_presenterSaves == 0 && status != 0 && status != -2,
+        d->_presenterSaves == 0 && status == 7,
         [NSString stringWithFormat:@"locked: the save asked for is accepted and fails, and nothing is left counted (requests %ld, failed %ld, "
          "done %ld, declined %ld, counted %ld, reader %d)", (long)gPresenterSaveRequests, (long)gPresenterSavesFailed,
          (long)gPresenterSavesDone, (long)gPresenterSavesDeclined, (long)d->_presenterSaves, status]);
