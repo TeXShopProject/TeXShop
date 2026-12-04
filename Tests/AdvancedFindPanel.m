@@ -294,6 +294,12 @@ static void TestRecentSearches(void)
                                                                              replacementSyntax:TSRegexReplacementSyntaxOgreKit];
     Check(empty.isReplacement && [empty.propertyList[@"replace"] isEqualToString:@""] && [empty.propertyList[@"replacementSyntax"] isEqual:@1]
           && ![empty isEqual:search], @"a replacement by nothing is a replacement, not a search");
+    TSAdvancedFindRecentSearch *sameFind = [[TSAdvancedFindRecentSearch alloc] initWithFindString:@"a\\nb" replaceString:nil options:TSRegexFindRegularExpression
+                                                                                replacementSyntax:TSRegexReplacementSyntaxICU];
+    TSAdvancedFindRecentSearch *sameFindReplaced = [[TSAdvancedFindRecentSearch alloc] initWithFindString:@"a\\nb" replaceString:@"x" options:TSRegexFindRegularExpression
+                                                                                        replacementSyntax:TSRegexReplacementSyntaxICU];
+    Check(![sameFindReplaced isEqual:sameFind] && ![sameFind isEqual:sameFindReplaced] && ![empty isEqual:sameFind] && ![sameFind isEqual:empty],
+          @"a replacement and a search of the same string and options are not equal, compared either way");
     Check([[TSAdvancedFindRecentSearch recentSearchWithPropertyList:empty.propertyList] isEqual:empty]
           && [[TSAdvancedFindRecentSearch recentSearchWithPropertyList:plist] isEqual:search], @"a record is read back as it was");
     for (NSDictionary *bad in @[@{@"version": @2, @"find": @"x", @"options": @0}, @{@"find": @"x", @"options": @0},
@@ -343,6 +349,11 @@ static void TestRecentSearches(void)
           @"a search noted again moves to the top; another option or a replacement is another record");
     Check([settings.replaceHistory isEqualToArray:@[@"ALPHA"]], @"a replacement notes its replacement string too");
     Check([[defaults arrayForKey:@"AdvancedFindHistory"] isEqualToArray:@[@"old"]], @"the key of earlier versions is left as it is");
+    settings.findString = @"alpha";
+    settings.replaceString = @"ALPHA";
+    [settings noteSearch:[settings currentSearchReplacing:YES]];
+    Check(settings.recentSearches.count == 3 && [settings.recentSearches[0].replaceString isEqualToString:@"ALPHA"] && !settings.recentSearches[1].isReplacement,
+          @"replacing a string just searched for moves its replacement record to the top, next to the search");
     settings.findString = @"";
     [settings noteFindString];
     Check(settings.recentSearches.count == 3 && ![settings currentSearchReplacing:NO], @"an empty find string is not noted");
