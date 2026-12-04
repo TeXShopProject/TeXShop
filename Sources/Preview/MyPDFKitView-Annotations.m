@@ -198,6 +198,37 @@ BOOL    annotationsFound;
    
 }
 
+// A new annotation with nothing selected goes to the middle of what can be seen of this part of the
+// Preview, on the page there (or the page nearest to it), inside that page. A fixed place on the page
+// shown was often out of sight.
+- (PDFPage *)pageForNewAnnotation
+{
+    NSPoint middle = [self middleOfSeenArea];
+    PDFPage *page = [self pageForPoint: middle nearest: YES];
+    return page ?: self.currentPage;
+}
+
+- (NSPoint)originForNewAnnotationOfSize: (NSSize)size onPage: (PDFPage *)page
+{
+    if (page == nil)
+        return NSMakePoint(200, 200);
+    NSPoint middle = [self convertPoint: [self middleOfSeenArea] toPage: page];
+    NSRect box = [page boundsForBox: [self displayBox]];
+    NSPoint origin = NSMakePoint(middle.x - size.width / 2, middle.y - size.height / 2);
+    origin.x = fmax(NSMinX(box), fmin(origin.x, NSMaxX(box) - size.width));
+    origin.y = fmax(NSMinY(box), fmin(origin.y, NSMaxY(box) - size.height));
+    return origin;
+}
+
+// What the title bar, the toolbar and the annotation bar leave to be seen of this part.
+- (NSPoint)middleOfSeenArea
+{
+    NSRect seen = NSIntersectionRect(self.bounds, self.safeAreaRect);
+    if (NSIsEmptyRect(seen))
+        seen = self.bounds;
+    return NSMakePoint(NSMidX(seen), NSMidY(seen));
+}
+
 - (void)squareAnnotation: (id)sender
 {
     PDFSelection        *theSelection;
@@ -226,9 +257,9 @@ BOOL    annotationsFound;
     
     else
     {
-        thePage = self.currentPage;
-        theBounds.origin.x = 200; theBounds.origin.y = 200;
+        thePage = [self pageForNewAnnotation];
         theBounds.size.width = 100; theBounds.size.height = 100;
+        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
          
         theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeSquare withProperties: nil];
@@ -276,9 +307,9 @@ BOOL    annotationsFound;
     
     else
     {
-        thePage = self.currentPage;
-        theBounds.origin.x = 200; theBounds.origin.y = 200;
+        thePage = [self pageForNewAnnotation];
         theBounds.size.width = 100; theBounds.size.height = 100;
+        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
     
   
@@ -331,9 +362,9 @@ BOOL    annotationsFound;
     
     else
     {
-        thePage = self.currentPage;
-        theBounds.origin.x = 200; theBounds.origin.y = 200;
+        thePage = [self pageForNewAnnotation];
         theBounds.size.width = 100; theBounds.size.height = 100;
+        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
     
 
@@ -382,9 +413,9 @@ BOOL    annotationsFound;
     
     else
     {
-        thePage = self.currentPage;
-        theBounds.origin.x = 200; theBounds.origin.y = 200;
+        thePage = [self pageForNewAnnotation];
         theBounds.size.width = 100; theBounds.size.height = 100;
+        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
     
 
@@ -438,9 +469,9 @@ BOOL    annotationsFound;
     
     else
     {
-        thePage = self.currentPage;
-        theBounds.origin.x = 200; theBounds.origin.y = 200;
+        thePage = [self pageForNewAnnotation];
         theBounds.size.width = 100; theBounds.size.height = 100;
+        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
 
     
@@ -503,14 +534,14 @@ BOOL    annotationsFound;
     
     else
     {
-        thePage = self.currentPage;
+        thePage = [self pageForNewAnnotation];
         rotation = [thePage rotation];
-        theBounds.origin.x = 200; theBounds.origin.y = 200;
         // theBounds.size.width = 100; theBounds.size.height = 24;
         if ((rotation == 90) || (rotation == 270))
             {theBounds.size.width = 24; theBounds.size.height = 100;}
         else
         {   theBounds.size.width = 100; theBounds.size.height = 24;}
+        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
 
     selectedBounds = theBounds;
@@ -581,13 +612,13 @@ BOOL    annotationsFound;
     
     else
     {
-        thePage = self.currentPage;
+        thePage = [self pageForNewAnnotation];
         rotation = [thePage rotation];
-        theBounds.origin.x = 200; theBounds.origin.y = 200;
         if ((rotation == 90) || (rotation == 270))
             {theBounds.size.width = 24; theBounds.size.height = 100;}
         else
         {   theBounds.size.width = 100; theBounds.size.height = 24;}
+        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
     
     selectedBounds = theBounds;
@@ -646,9 +677,9 @@ BOOL    annotationsFound;
     
     else
     {
-        thePage = self.currentPage;
-        theBounds.origin.x = 200; theBounds.origin.y = 200;
+        thePage = [self pageForNewAnnotation];
         theBounds.size.width = 20.00; theBounds.size.height = 20.0;
+        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
     
     /*
