@@ -63,7 +63,7 @@ first_responder = span(window_source, '- (BOOL)makeFirstResponder:(NSResponder *
 def require_in_method(source, signature, text):
     body = production_method(source, signature)
     assert text in body, f'{signature} must contain {text!r}'
-require_in_method(document_source, '- (void) splitWindow: sender', '[self showActivePart];')
+require_in_method(document_source, '- (void) splitSourceSideBySide: (BOOL)vertical', '[self showActivePart];')
 require_in_method(document_source, '- (void) sourceSplitPartFolded: (NSView *)part lengthsBefore: (NSArray<NSNumber *> *)lengths', '[self showActivePart];')
 require_in_method(document_source, '- (void) doSeparateWindows: (id)sender;', '[self showActivePart];')
 require_in_method(document_source, '- (void) restoreFullSplitDivider', '[weakSelf showActivePart];')
@@ -196,6 +196,7 @@ PREVIEWOWNPARTS
 @end
 
 @implementation TSDocument
+- (void)invalidateRestorableState {}
 - (void)matchBracesForSelectionInTextView:(id)view {}
 - (NSResponder *)fullSplitResponderFor:(NSResponder *)responder { return responder; }
 SETTEXTVIEW

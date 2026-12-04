@@ -344,6 +344,7 @@ extern NSColor *InvisibleColor;
 @property (getter=textSelectionYellow) BOOL textSelectionYellow;
 @property (strong) TSSyntaxColorScheme *syntaxColorScheme;
 @property (strong) NSTextStorage *textStorage;
+@property (copy) void (^sourcePlacesAfterColors)(void);
 @property (strong) NSTextView *textView;
 @property (strong) NSScrollView *logScrollView;
 @property (strong) NoodleLineNumberView *lineNumberView1, *lineNumberView2, *logLineNumberView;
@@ -445,6 +446,7 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
 @implementation TSDocument
 // Source > Theme (Issue #84): the stand-in has no theme of its own.
 - (NSDictionary *)themeColorsForDark:(BOOL)dark { return dark ? darkColors : liteColors; }
+- (void)invalidateRestorableState {}
 - (NSDictionary *)reloadWindowTheme { return nil; }
 @synthesize textView = textView;
 // Made from the attributes that -changeColorsUsingDictionary: takes from the scheme it sets.

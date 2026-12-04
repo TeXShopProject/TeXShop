@@ -51,13 +51,13 @@ setup = production_method(toolbar, '- (void) setupToolbar')
 assert setup.count('TSInstallSplitToggleOptionMonitor();') == 1, 'Every document window installs the Option monitor'
 assert 'addLocalMonitorForEventsMatchingMask: NSEventMaskFlagsChanged' in cue
 assert splitter.index('[self mainSplitPdfKitWindow];') < splitter.index('TSSplitToggleItemsFollowSplit();'), 'Preview buttons follow a split'
-source_split = production_method(document, '- (void) splitWindow: sender')
+source_split = production_method(document, '- (void) splitSourceSideBySide: (BOOL)vertical')
 side_by_side = production_method(document, '- (BOOL) isSplitSideBySide')
 assert 'return windowIsSplit && [splitView isVertical];' in side_by_side, 'The source tells a side-by-side split'
 will_add = production_method(toolbar, '- (void) toolbarWillAddItem: (NSNotification *) notif')
 layout_controls = production_method(toolbar, '- (void)updatePreviewLayoutControls')
 assert layout_controls.rstrip().endswith('TSSplitToggleItemsFollowSplit();\n}'), 'The Split Preview tool tip follows a change of the display format'
-assert source_split.rstrip().endswith('TSSplitToggleItemsFollowSplit();\n}'), 'Source buttons follow a split'
+assert source_split.rstrip().endswith('TSSplitToggleItemsFollowSplit();\n    [self invalidateRestorableState];\n}'), 'Source buttons follow a split'
 for ident, action in (('kSplitID', 'splitWindow:'), ('kSplitKKTID', 'splitPreviewWindow:')):
     branch = toolbar[toolbar.index('if ([itemIdent isEqual: %s])' % ident):]
     branch = branch[:branch.index('}')]

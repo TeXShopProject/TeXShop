@@ -872,6 +872,10 @@ withDarkColors = NO;
                 [fullSplitWindow mergeAllWindows: fullSplitWindow];
         }
     }
+
+    // The split of the source and the place of each part (#71), after the move into one window, which
+    // carries the parts of the source along.
+    [self restoreSourceStateWithCoder: coder];
 }
 
 // macOS keeps the windows of a document that belong to its window controllers, and on the next launch
@@ -1029,10 +1033,190 @@ withDarkColors = NO;
         NSInteger folded = [self.fullSplitDivider isFolded: YES] ? 1 : [self.fullSplitDivider isFolded: NO] ? 2 : 0;
         [coder encodeInteger: folded forKey:@"TSFullSplitFoldedSide"];
         [coder encodeDouble: self.fullSplitDivider.openSourceFraction forKey:@"TSFullSplitOpenSourceShare"];
+        // Whether the keyboard was on the side of the Preview.
+        [coder encodeBool: self.fullSplitKeyboardInPreview forKey:@"TSFullSplitKeyboardInPreview"];
  
     }
     
-     
+    // The split of the source and the place of each part (#71).
+    [self encodeSourceStateWithCoder: coder];
+}
+
+#pragma mark - The source on the next launch (#71)
+
+// The scroll positions, the selections, the divider and the parts change the state kept for the next launch.
+- (void) sourceStateChanged: (NSNotification *)notification
+{
+    [self invalidateRestorableState];
+}
+
+// A part of the source: the character at its top, how far below the top of its line, how far it is
+// scrolled sideways, and its selection.
+- (void) encodeSourcePart: (NSTextView *)part withCoder: (NSCoder *)coder prefix: (NSString *)prefix
+{
+    NSScrollView *scroll = part.enclosingScrollView;
+    if (part == nil || scroll == nil)
+        return;
+    CGFloat offset = 0;
+    NSUInteger top = [TSPreviewSplitDivider topCharacterOfTextView: part offset: &offset];
+    if (top != NSNotFound) {
+        [coder encodeInteger: (NSInteger)top forKey: [prefix stringByAppendingString: @"Top"]];
+        [coder encodeDouble: offset forKey: [prefix stringByAppendingString: @"TopOffset"]];
+    }
+    [coder encodeDouble: TSSourcePartSeenLeft(scroll) forKey: [prefix stringByAppendingString: @"Left"]];
+    [coder encodeObject: NSStringFromRange([part selectedRange]) forKey: [prefix stringByAppendingString: @"Selection"]];
+}
+
+- (void) encodeSourceStateWithCoder: (NSCoder *)coder
+{
+    if (skipTextWindow || textView1 == nil)
+        return;
+    [self encodeSourcePart: textView1 withCoder: coder prefix: @"TSSourceFirst"];
+    NSArray<NSView *> *parts = splitView.arrangedSubviews;
+    BOOL split = windowIsSplit && scrollView2.superview == splitView && parts.count == 2;
+    [coder encodeBool: split forKey: @"TSSourceSplit"];
+    if (! split)
+        return;
+    BOOL sideBySide = splitView.isVertical;
+    [coder encodeBool: sideBySide forKey: @"TSSourceSplitSideBySide"];
+    // After Swap Views the second part comes first.
+    [coder encodeBool: parts[0] == scrollView2 forKey: @"TSSourceSplitSwapped"];
+    // The share of the part that comes first, without the band under the toolbar over parts one above
+    // the other, so that the divider keeps its place in a window of another size.
+    CGFloat one = sideBySide ? NSWidth(parts[0].frame) : NSHeight(parts[0].frame) - TSDocumentWindowHiddenTop(splitView);
+    CGFloat two = sideBySide ? NSWidth(parts[1].frame) : NSHeight(parts[1].frame);
+    one = MAX(0, one);
+    two = MAX(0, two);
+    if (one + two > 0)
+        [coder encodeDouble: one / (one + two) forKey: @"TSSourceSplitShare"];
+    [coder encodeBool: textView == textView2 forKey: @"TSSourceSecondInUse"];
+    [self encodeSourcePart: textView2 withCoder: coder prefix: @"TSSourceSecond"];
+}
+
+// What restoreSourcePart:place: puts back of a part: nil when nothing of it was kept.
+- (NSDictionary *) decodeSourcePartWithCoder: (NSCoder *)coder prefix: (NSString *)prefix
+{
+    NSString *selectionKey = [prefix stringByAppendingString: @"Selection"];
+    if (! [coder containsValueForKey: selectionKey])
+        return nil;
+    NSMutableDictionary *place = [NSMutableDictionary dictionary];
+    NSString *selection = [coder decodeObjectOfClass: [NSString class] forKey: selectionKey];
+    if ([selection isKindOfClass: [NSString class]])
+        place[@"selection"] = selection;
+    NSString *topKey = [prefix stringByAppendingString: @"Top"];
+    if ([coder containsValueForKey: topKey]) {
+        place[@"top"] = @([coder decodeIntegerForKey: topKey]);
+        place[@"offset"] = @([coder decodeDoubleForKey: [prefix stringByAppendingString: @"TopOffset"]]);
+    }
+    NSString *leftKey = [prefix stringByAppendingString: @"Left"];
+    if ([coder containsValueForKey: leftKey])
+        place[@"left"] = @([coder decodeDoubleForKey: leftKey]);
+    return place;
+}
+
+// A part shows again the text at its top and its selection, as far as the text, which may have changed
+// since, allows.
+- (void) restoreSourcePart: (NSTextView *)part place: (NSDictionary *)place
+{
+    NSScrollView *scroll = part.enclosingScrollView;
+    if (place == nil || scroll == nil)
+        return;
+    NSUInteger length = part.string.length;
+    if (place[@"selection"] != nil) {
+        NSRange range = NSRangeFromString(place[@"selection"]);
+        NSUInteger start = MIN(range.location, length);
+        NSUInteger end = MAX(start, (range.length > length - start) ? length : start + range.length);
+        [part setSelectedRange: NSMakeRange(start, end - start)];
+    }
+    NSNumber *top = place[@"top"];
+    if (top != nil && top.integerValue >= 0) {
+        CGFloat offset = [place[@"offset"] doubleValue];
+        NSUInteger index = MIN((NSUInteger)top.integerValue, length);
+        [TSPreviewSplitDivider scrollTextView: part toCharacter: index offset: isfinite(offset) ? offset : 0];
+    }
+    // Scrolled to the left end too: showing the selection may have scrolled the part sideways.
+    NSNumber *left = place[@"left"];
+    if (left != nil && isfinite(left.doubleValue))
+        TSSourcePartScrollToSeenLeft(scroll, MAX(0, left.doubleValue));
+}
+
+// The source is split again as it was, and each part shows what it showed, once the window is laid out;
+// the keyboard goes back to the part, or in the single window to the side, that had it.
+- (void) restoreSourceStateWithCoder: (NSCoder *)coder
+{
+    if (skipTextWindow || textView1 == nil || ! [coder containsValueForKey: @"TSSourceSplit"])
+        return;
+    BOOL split = [coder decodeBoolForKey: @"TSSourceSplit"] && scrollView2 != nil && textView2 != nil;
+    if (split && ! windowIsSplit)
+        [self splitSourceSideBySide: [coder decodeBoolForKey: @"TSSourceSplitSideBySide"]];
+    split = split && windowIsSplit && splitView.arrangedSubviews.count == 2;
+    if (split && [coder decodeBoolForKey: @"TSSourceSplitSwapped"] && splitView.arrangedSubviews[0] == scrollView) {
+        // As Swap Views: AppKit reorders the parts without taking them out of the window.
+        [splitView setSubviews: @[scrollView2, scrollView]];
+        [splitView adjustSubviews];
+    }
+    double share = [coder containsValueForKey: @"TSSourceSplitShare"] ? [coder decodeDoubleForKey: @"TSSourceSplitShare"] : -1;
+    BOOL secondInUse = split && [coder decodeBoolForKey: @"TSSourceSecondInUse"];
+    BOOL keyboardInPreview = useFullSplitWindow && [coder decodeBoolForKey: @"TSFullSplitKeyboardInPreview"];
+    NSDictionary *first = [self decodeSourcePartWithCoder: coder prefix: @"TSSourceFirst"];
+    NSDictionary *second = split ? [self decodeSourcePartWithCoder: coder prefix: @"TSSourceSecond"] : nil;
+    __weak TSDocument *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf finishRestoringSourceSplit: split share: share first: first second: second
+                                 secondInUse: secondInUse keyboardInPreview: keyboardInPreview];
+    });
+}
+
+- (void) finishRestoringSourceSplit: (BOOL)split share: (double)share first: (NSDictionary *)first second: (NSDictionary *)second
+                        secondInUse: (BOOL)secondInUse keyboardInPreview: (BOOL)keyboardInPreview
+{
+    NSWindow *window = splitView.window;
+    [window layoutIfNeeded];
+    if (split && windowIsSplit && splitView.arrangedSubviews.count == 2) {
+        if (share >= 0 && share <= 1)
+            TSDocumentWindowSplitInShares(splitView, share, 1 - share);
+        [splitView layoutSubtreeIfNeeded];
+    }
+    // The part of the source in use, also when the keyboard is on the side of the Preview; before the
+    // selections, as the part not in use keeps only the start of its selection.
+    BOOL secondPart = secondInUse && split && windowIsSplit;
+    if (secondPart ? textView != textView2 : textView != textView1)
+        [self setTextView: secondPart ? textView2 : textView1];
+    [self restoreSourcePart: textView1 place: first];
+    if (split && windowIsSplit)
+        [self restoreSourcePart: textView2 place: second];
+    if (window != nil) {
+        NSResponder *responder = window.firstResponder;
+        BOOL inSource = responder == textView1 || responder == textView2;
+        if (keyboardInPreview && useFullSplitWindow && window == fullSplitWindow) {
+            NSView *part = [self fullSplitPreviewPart];
+            if (part != nil)
+                [window makeFirstResponder: part];
+        } else if (inSource || (useFullSplitWindow && window == fullSplitWindow)) {
+            // The part of the source that had the keyboard.
+            [window makeFirstResponder: (secondInUse && windowIsSplit) ? textView2 : textView1];
+        }
+        [self showActivePart];
+    }
+    if (! self.sourceColorsPutOn) {
+        // Only the places, and only until the selection of a part changes, as it does with every key
+        // typed: what is typed or selected before the colors stays (see textViewDidChangeSelection:).
+        NSMutableDictionary *firstPlace = [first mutableCopy];
+        [firstPlace removeObjectForKey: @"selection"];
+        NSMutableDictionary *secondPlace = [second mutableCopy];
+        [secondPlace removeObjectForKey: @"selection"];
+        // A copy of the text as restored, for an edit that moves no selection, as Replace All.
+        NSString *restoredText = [textView1.string copy];
+        __weak TSDocument *weakSelf = self;
+        self.sourcePlacesAfterColors = ^{
+            TSDocument *document = weakSelf;
+            if (document == nil || ! [document->textView1.string isEqualToString: restoredText])
+                return;
+            [document restoreSourcePart: document->textView1 place: firstPlace];
+            if (split && document->windowIsSplit)
+                [document restoreSourcePart: document->textView2 place: secondPlace];
+        };
+    }
 }
 
 
@@ -1443,7 +1627,14 @@ static void TSAddContextCopyOfSubmenu(NSMenu *contextMenu, SEL action)
 
 - (void) callNotification: (NSNotification *) notification
 {
+    // The colors lay the text out again, and AppKit then scrolls a part to its selection: the places
+    // of the parts restored on launch are put back once more (#71).
+    void (^places)(void) = self.sourcePlacesAfterColors;
+    self.sourcePlacesAfterColors = nil;
+    self.sourceColorsPutOn = YES;
     [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification object: self userInfo: nil];
+    if (places != nil)
+        places();
 }
 
 // FIXME/TODO: Obviously windowControllerDidLoadNib is *way* too big. Need to simplify it,
@@ -3897,6 +4088,7 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
 		[self matchBracesForSelectionInTextView:nil];
 	}
 	[self showActivePart];
+	[self invalidateRestorableState];
 }
 
 - (void) splitPreviewWindow: sender
@@ -3920,15 +4112,21 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
 
 - (void) splitWindow: sender
 {
-	NSSize		newSize;
-	NSRect		theFrame;
-	NSRange		selectedRange;
-    
     BOOL vertical = ([NSEvent modifierFlags] & NSEventModifierFlagOption) != 0;
     // A customized shortcut must retain the orientation of its menu command.
     if ([sender isKindOfClass:[NSMenuItem class]] &&
         [[sender identifier] hasPrefix:@"TSShortcut.splitWindow:."])
         vertical = [[sender identifier] isEqualToString:@"TSShortcut.splitWindow:.vertical"];
+    [self splitSourceSideBySide: vertical];
+}
+
+// Split Window in the source: splits it, side by side or one part above the other, or ends the split.
+- (void) splitSourceSideBySide: (BOOL)vertical
+{
+	NSSize		newSize;
+	NSRect		theFrame;
+	NSRange		selectedRange;
+
     [splitView setVertical:vertical];
     
      
@@ -3978,6 +4176,7 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
 	[self.sourceStatusBar selectionDidChange];
     [self showActivePart];
     TSSplitToggleItemsFollowSplit();
+    [self invalidateRestorableState];
 }
 
 // The length of a part of the split source that shows the text, along the split.
@@ -4037,6 +4236,7 @@ static CGFloat TSSourcePartSeenLength(NSScrollView *part, BOOL sideBySide)
     TSSourcePartScrollToSeenLeft(second, secondLeft);
 
     [self.sourceStatusBar selectionDidChange];
+    [self invalidateRestorableState];
 }
 
 // A part of the split source was dragged away and let go there: it folds into the other part, and
@@ -4067,6 +4267,7 @@ static CGFloat TSSourcePartSeenLength(NSScrollView *part, BOOL sideBySide)
     [self.sourceStatusBar selectionDidChange];
     [self showActivePart];
     TSSplitToggleItemsFollowSplit();
+    [self invalidateRestorableState];
 }
 
 - (void)registerForNotifications
@@ -4200,6 +4401,19 @@ if ( ! skipTextWindow) {
 											 selector:@selector(viewBoundsDidChange:)
 												 name:NSViewBoundsDidChangeNotification
 											   object:[scrollView2 contentView]];
+	// The place of each part of the source and the divider between them are kept for the next launch (#71).
+	[[NSNotificationCenter defaultCenter] addObserver:self
+											 selector:@selector(sourceStateChanged:)
+												 name:NSViewBoundsDidChangeNotification
+											   object:[scrollView contentView]];
+	[[NSNotificationCenter defaultCenter] addObserver:self
+											 selector:@selector(sourceStateChanged:)
+												 name:NSViewBoundsDidChangeNotification
+											   object:[scrollView2 contentView]];
+	[[NSNotificationCenter defaultCenter] addObserver:self
+											 selector:@selector(sourceStateChanged:)
+												 name:NSSplitViewDidResizeSubviewsNotification
+											   object:splitView];
     
 	// Register for resizing
 	[[NSNotificationCenter defaultCenter] addObserver:self
@@ -6261,6 +6475,12 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
 - (void)textViewDidChangeSelection:(NSNotification *)inNotification
 {
 	[self colorAfterMarkedTextEnds];
+	// The selection of each part of the source is kept for the next launch (#71).
+	if ([inNotification object] == textView1 || [inNotification object] == textView2) {
+		[self invalidateRestorableState];
+		// Typed or selected in the source before the colors: its parts stay where they are.
+		self.sourcePlacesAfterColors = nil;
+	}
 	// When the text changes, the other half of a split window reports its selection too.
 	// Braces follow the half being edited; that report would only reset their highlight.
 	if ([inNotification object] != nil && [inNotification object] != [self textView])
@@ -12455,6 +12675,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     else
         return;
     [self showActivePart];
+    [self invalidateRestorableState];
 }
 
 // The line along the part that last had the keyboard, in each window of the document with a
