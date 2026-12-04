@@ -10,6 +10,7 @@ resized. The nib sources (designable.nib) are compiled again in a temporary dire
 and measured too, so that the two agree. Windows are never ordered on screen;
 --png DIR writes what the bar looks like in Light and Dark Mode."""
 from pathlib import Path
+from mutation_outcome import require_failed_check
 import argparse, os, re, shutil, subprocess, sys, tempfile
 
 MUTATIONS = {
@@ -132,7 +133,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-source-bar-') as tmp
     result = subprocess.run([str(tmp / 'probe'), *pairs], capture_output=True, text=True, timeout=300, env=env)
     print(result.stdout, end='')
     if args.mutation:
-        if result.returncode == 0:
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
         print(f'PASS: detected mutation {args.mutation}')
     elif result.returncode:

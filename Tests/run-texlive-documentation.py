@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from mutation_outcome import not_made, report
+from mutation_outcome import broken, not_made, report
 
 root = Path(__file__).resolve().parents[1]
 SOURCE = 'Sources/App/HelpDocuments.m'
@@ -97,8 +97,7 @@ def run(source_text, work):
     built = subprocess.run(['clang', '-fobjc-arc', '-framework', 'Cocoa', str(probe), '-o', str(app / 'Contents/MacOS/probe')],
                            capture_output=True, text=True)
     if built.returncode != 0:
-        failures.append('probe did not compile:\n' + built.stderr[-3000:])
-        return
+        broken('the probe did not compile:\n' + built.stderr[-3000:])
     env = {**os.environ, 'HOME': str(work / 'home'), 'CFFIXED_USER_HOME': str(work / 'home'), 'TMPDIR': str(work) + '/'}
     for language in languages:
         name = language[:-6]

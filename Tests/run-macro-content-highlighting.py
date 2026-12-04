@@ -6,6 +6,7 @@ unchanged into a small TSMacroEditor stand-in, with Sources/Syntax and the
 layout manager of the Advanced Find panel. The contents are made by the editor's
 own method, as loadUI makes them."""
 from pathlib import Path
+from mutation_outcome import require_failed_check
 import subprocess, sys, tempfile
 from source_tree import include_args
 
@@ -58,8 +59,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-macro-highlighting-') as tmp:
                             capture_output=True, text=True, timeout=60)
 print(result.stdout, end='')
 if mutation:
-    if result.returncode == 0:
+    if not require_failed_check(mutation, result):
         sys.exit(f'FAIL: mutation {mutation} was not detected')
-    print(f'PASS: detected mutation {mutation} ({result.stderr.strip().splitlines()[-1] if result.stderr.strip() else "crash"})')
+    print(f'PASS: detected mutation {mutation} ({(result.stderr.strip() or result.stdout.strip()).splitlines()[-1]})')
 elif result.returncode:
     sys.exit('FAIL: ' + result.stderr)

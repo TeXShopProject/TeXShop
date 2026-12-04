@@ -7,6 +7,7 @@ outline in the drawer shows the entry for the page of the active part, also of t
 In a window that is not split, Switch Views changes between two views, each with its own place,
 display format, magnification, selection and pinned link popup (#60)."""
 from pathlib import Path
+from mutation_outcome import require_failed_check
 import argparse
 import subprocess
 import sys
@@ -183,15 +184,23 @@ if args.mutation:
 
 # The display mode is set again once the magnification is set, before the place is put back (#83).
 def _settled(text, before, call, after):
-    return call in text and text.index(before) < text.index(call) < text.index(after)
+    # A mutation may take out any of the three; a missing one is a wrong order, not an error.
+    places = [text.find(part) for part in (before, call, after)]
+    return min(places) >= 0 and places[0] < places[1] < places[2]
+def _static_fail(message):
+    # With a mutation, a failed check of the sources detects it, as a failed check of the probe does.
+    if args.mutation:
+        print(f'PASS: detected mutation {args.mutation}: {message}')
+        sys.exit(0)
+    sys.exit(message)
 if not _settled(view_text, '[self setMagnification:otherViewScale];', '[self settlePagedScrollers];', 'TSPreviewPaneRestore(self, otherViewPlace);'):
-    sys.exit('FAIL: switchToOtherView sets the display mode again after the magnification, before the place')
+    _static_fail('FAIL: switchToOtherView sets the display mode again after the magnification, before the place')
 if not _settled(window_text, '[view setMagnification:scales[i]];', '[upperView settlePagedScrollers];\n    [lowerView settlePagedScrollers];', '    [upperView fitContentWidth];'):
-    sys.exit('FAIL: switchSplitParts sets the display mode again after the magnification, before the places')
+    _static_fail('FAIL: switchSplitParts sets the display mode again after the magnification, before the places')
 if not _settled(layout_text, '        [self setupMagnificationStyle];\n    }', '    [self settlePagedScrollers];\n    if (page && ', '[super goToDestination:destination]'):
-    sys.exit('FAIL: a new display format sets the display mode again after the magnification, before the place')
+    _static_fail('FAIL: a new display format sets the display mode again after the magnification, before the place')
 if not _settled(layout_text, 'TSPreviewPaneCapture(self);', '            [self settlePagedScrollers];\n            TSPreviewPaneRestore(self, place);', '        item = [menu itemWithTag: resizeOption];'):
-    sys.exit('FAIL: a new magnification sets the display mode again, keeping the place')
+    _static_fail('FAIL: a new magnification sets the display mode again, keeping the place')
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -1706,7 +1715,7 @@ with tempfile.TemporaryDirectory() as temp:
     result = subprocess.run([str(temp / 'test'), str(temp / 'doc.pdf')], capture_output=True, text=True)
     output = result.stdout + result.stderr
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
+        assert require_failed_check(args.mutation, result), 'mutation not detected: ' + args.mutation
         print('PASS: detected mutation ' + args.mutation + ': ' + output.strip().splitlines()[-1])
     else:
         print(output.strip())

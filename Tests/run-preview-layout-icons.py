@@ -7,6 +7,7 @@ test reads that data with the production parser and checks every point against t
 that each icon is that drawing, that the four differ from each other, and that they are template
 images of the toolbar's size."""
 from pathlib import Path
+from mutation_outcome import require_failed_check
 import argparse
 import subprocess
 import sys
@@ -188,7 +189,7 @@ with tempfile.TemporaryDirectory(prefix='TeXShop-layout-icons-') as tmp:
     result = subprocess.run([str(tmp / 'test')], capture_output=True, text=True)
     output = (result.stdout + result.stderr).strip()
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
+        assert require_failed_check(args.mutation, result), 'mutation not detected: ' + args.mutation
         print('PASS: detected mutation ' + args.mutation + ': ' + output.splitlines()[-1])
     else:
         print(output)

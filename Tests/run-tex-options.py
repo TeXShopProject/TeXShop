@@ -17,7 +17,7 @@ import plistlib
 import subprocess
 import sys
 import tempfile
-from mutation_outcome import not_made, report
+from mutation_outcome import BROKEN, broken, not_made, report
 
 root = Path(__file__).resolve().parents[1]
 HEADER = 'Sources/Typesetting/TSTeXOptions.h'
@@ -201,14 +201,13 @@ def run(texts):
         (tmp / 'probe.m').write_text(texts['PROBE'])
         built = subprocess.run(['clang', '-fobjc-arc', '-framework', 'Foundation', '-I', str(tmp / 'h'), str(tmp / 'probe.m'), '-o', str(tmp / 'probe')], capture_output=True, text=True)
         if built.returncode:
-            failures.append('probe did not compile: ' + built.stderr[-1500:])
-            return
+            broken('the probe did not compile: ' + built.stderr[-1500:])
         # TSTeXCommandArguments reads a command as -[TSDocument separate:into:] does.
         start = texts[JOBS].index('- (NSString *) separate: (NSString *)myEngine into:(NSMutableArray *)args')
         (tmp / 'split.m').write_text(SPLIT.replace('SEPARATE', texts[JOBS][start:texts[JOBS].index('\n}\n', start) + 3]))
         built = subprocess.run(['clang', '-fobjc-arc', '-framework', 'Foundation', '-I', str(tmp / 'h'), str(tmp / 'split.m'), '-o', str(tmp / 'split')], capture_output=True, text=True)
         if built.returncode:
-            failures.append('the comparison with separate:into: did not compile: ' + built.stderr[-1500:])
+            broken('the comparison with separate:into: did not compile: ' + built.stderr[-1500:])
         else:
             split = subprocess.run([str(tmp / 'split')], capture_output=True, text=True, timeout=60)
             failures.extend(line[6:] if line.startswith('FAIL: ') else line for line in split.stdout.splitlines())
@@ -219,7 +218,7 @@ def run(texts):
         (tmp / 'read.m').write_text(READ_PDF)
         built = subprocess.run(['clang', '-fobjc-arc', '-framework', 'PDFKit', '-framework', 'Foundation', str(tmp / 'read.m'), '-o', str(tmp / 'read')], capture_output=True, text=True)
         if WITHOUT_PDF_READER or built.returncode:
-            failures.append('the PDF reader could not be built, so Manual.pdf was not checked: ' + ('hidden by --without-pdf-reader' if WITHOUT_PDF_READER else built.stderr[-800:]))
+            broken('the PDF reader could not be built, so Manual.pdf was not checked: ' + ('hidden by --without-pdf-reader' if WITHOUT_PDF_READER else built.stderr[-800:]))
         else:
             for copy in ('DocumentSources/Manual Source/Manual.pdf', 'Resources/Interfaces/Base.lproj/Manual.pdf'):
                 read = subprocess.run([str(tmp / 'read'), str(root / copy)], capture_output=True, text=True, timeout=120)
@@ -243,8 +242,8 @@ def main():
                if not report(name, subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True))]
         # Without a PDF reader the manual cannot be read, and the harness fails rather than skip it.
         r = subprocess.run([sys.executable, __file__, '--without-pdf-reader'], capture_output=True, text=True)
-        print(('PASS: fails' if r.returncode else 'FAIL: passes') + ' without a PDF reader: ' + (r.stdout.strip().splitlines() or [''])[0])
-        if not r.returncode:
+        print(('PASS: fails' if r.returncode == BROKEN else 'FAIL: does not stop') + ' without a PDF reader: ' + ((r.stderr or r.stdout).strip().splitlines() or [''])[-1])
+        if r.returncode != BROKEN:
             bad.append('without-pdf-reader')
         sys.exit(1 if bad else 0)
     global WITHOUT_PDF_READER

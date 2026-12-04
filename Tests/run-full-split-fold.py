@@ -27,6 +27,7 @@ jumps, from typesetting and from state restoration are checked in the sources.
 """
 import argparse, os, re, subprocess, sys, tempfile
 from pathlib import Path
+from mutation_outcome import require_failed_check
 from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args, source_file
 
@@ -989,7 +990,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-full-split-fold-') as tmp:
     result = subprocess.run([str(tmp / 'probe'), str(nib)], capture_output=True, text=True, timeout=300,
                             env={**os.environ, 'CFFIXED_USER_HOME': str(home), 'TMPDIR': str(tmp) + '/'})
     print(result.stdout, end='')
-    if result.returncode:
+    if args.mutation and require_failed_check(args.mutation, result) or not args.mutation and result.returncode:
         failures.append('probe')
 
 if args.mutation:

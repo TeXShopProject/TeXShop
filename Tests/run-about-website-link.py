@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from mutation_outcome import not_made, report
+from mutation_outcome import broken, not_made, report
 
 root = Path(__file__).resolve().parents[1]
 HEADER = 'Sources/App/TSAboutCredits.h'
@@ -147,11 +147,11 @@ def run(src, work):
     built = subprocess.run(['clang', '-fobjc-arc', '-framework', 'AppKit', '-I', str(src / 'Sources/App'),
                             str(probe), '-o', str(binary)], capture_output=True, text=True)
     if built.returncode != 0:
-        failures.append('probe did not compile:\n' + built.stderr[-3000:])
-        return
+        broken('the probe did not compile:\n' + built.stderr[-3000:])
     out = subprocess.run([str(binary)] + bundles, capture_output=True, text=True, timeout=120,
                          env={**os.environ, 'HOME': str(work / 'home'), 'CFFIXED_USER_HOME': str(work / 'home'), 'TMPDIR': str(work) + '/'})
-    check(out.returncode == 0, 'probe failed: ' + out.stderr[-2000:])
+    if out.returncode != 0:
+        broken(f'the probe stopped with status {out.returncode}: ' + out.stderr[-2000:])
     rows = {}
     for line in out.stdout.splitlines():
         name, *fields = line.split('\t')

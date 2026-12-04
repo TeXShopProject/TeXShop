@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Matching-brace search used when the cursor moves next to a brace."""
 from pathlib import Path
+from mutation_outcome import replace_counted, require_failed_check
 import subprocess, sys, tempfile
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Document/TSDocument.m').read_text(encoding='latin-1')
@@ -9,7 +10,7 @@ end = source.index('\n}\n', source.index('static NSInteger TSFindMatchingBrace')
 helper = source[start:end]
 mutation = sys.argv[1] if len(sys.argv) > 1 else ''
 if mutation == 'no-limit':
-    helper = helper.replace('if (ABS(location - origin) > limit)', 'if (NO)')
+    helper = replace_counted(helper, 'if (ABS(location - origin) > limit)', 'if (NO)', mutation)
 program = r'''
 #import <Foundation/Foundation.h>
 HELPER
@@ -64,7 +65,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-brace-') as tmp:
     r = subprocess.run([str(exe)], capture_output=True, text=True)
     print(r.stdout.strip())
     if mutation:
-        if r.returncode == 0: raise SystemExit('FAIL: mutation %s was not detected' % mutation)
+        if not require_failed_check(mutation, r): raise SystemExit('FAIL: mutation %s was not detected' % mutation)
         print('detected mutation', mutation)
     elif r.returncode:
         raise SystemExit(r.stderr)

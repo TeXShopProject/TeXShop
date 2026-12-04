@@ -6,6 +6,7 @@ new lifecycle/theme methods run on NSTextView; legacy completion dependencies ar
 Defaults stay in memory, and no window uses frame autosaving, including failing mutations.
 """
 from pathlib import Path
+from mutation_outcome import replace_counted
 import argparse, os, subprocess, tempfile
 from source_tree import include_args
 from experiment_preview_source import prelude as experiment_preview_prelude, sources as experiment_preview_sources
@@ -23,9 +24,9 @@ if args.mutation == 'empty-appearance':
     assert pdf.count(old) == 1, 'empty-appearance'
     pdf = pdf.replace(old, '    return scroll;\n')
 if args.mutation == 'source-hook':
-    source = source.replace('[self updateExperimentColors:nil];', '')
+    source = replace_counted(source, '[self updateExperimentColors:nil];', '', args.mutation, 2)
 if args.mutation == 'pdf-hook':
-    pdf = pdf.replace('[self updateExperimentColors:nil];', '')
+    pdf = replace_counted(pdf, '[self updateExperimentColors:nil];', '', args.mutation, 2)
 if args.mutation == 'defaults-hook':
     old = '[center addObserver:self selector:@selector(experimentDefaultsChanged:)\n        name:NSUserDefaultsDidChangeNotification object:SUD];'
     assert pdf.count(old) == 1, 'defaults-hook'
@@ -34,24 +35,24 @@ if args.mutation == 'reload-hook':
     start, end = pdf.index('- (void)setDocument:'), pdf.index('- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowed')
     pdf = pdf[:start] + '- (void)setDocument:(PDFDocument *)document { [super setDocument:document]; }\n' + pdf[end:]
 if args.mutation == 'menu-validation':
-    pdf = pdf.replace('return [super validateMenuItem:item];', 'return YES;')
+    pdf = replace_counted(pdf, 'return [super validateMenuItem:item];', 'return YES;', args.mutation)
 if args.mutation == 'source-alpha':
-    source = source.replace('self.window.alphaValue = TSThemeWindowAlpha(theme, TSThemeSourceAlphaKey);', '')
+    source = replace_counted(source, 'self.window.alphaValue = TSThemeWindowAlpha(theme, TSThemeSourceAlphaKey);', '', args.mutation)
 if args.mutation == 'preview-alpha':
-    pdf = pdf.replace('self.window.alphaValue = TSThemeWindowAlpha(theme, TSThemePreviewAlphaKey);', '')
+    pdf = replace_counted(pdf, 'self.window.alphaValue = TSThemeWindowAlpha(theme, TSThemePreviewAlphaKey);', '', args.mutation)
 appearance = (root/'Sources/Preview/TSPreviewAppearance.h').read_text()
 if args.mutation == 'filter-gamma':
-    appearance = appearance.replace('numberWithDouble:1.6', 'numberWithDouble:1.0')
+    appearance = replace_counted(appearance, 'numberWithDouble:1.6', 'numberWithDouble:1.0', args.mutation)
 if args.mutation == 'paper-invert':
-    appearance = appearance.replace('return TSPreviewShouldInvert(mode, systemAppearance) ? nil : themeColor;', 'return themeColor;')
+    appearance = replace_counted(appearance, 'return TSPreviewShouldInvert(mode, systemAppearance) ? nil : themeColor;', 'return themeColor;', args.mutation)
 if args.mutation == 'paper-print':
-    pdf = pdf.replace('if (screen) TSFillPreviewPaper(', 'TSFillPreviewPaper(')
+    pdf = replace_counted(pdf, 'if (screen) TSFillPreviewPaper(', 'TSFillPreviewPaper(', args.mutation)
 if args.mutation == 'draw-inversion':
     old = '    if (screen && TSPreviewPagesInverted(self)) {\n'
     assert pdf.count(old) == 1, args.mutation
     pdf = pdf.replace(old, '    if (0) {\n', 1)
 if args.mutation == 'paper-lens':
-    pdf = pdf.replace('overlay.magnifiedPaperColor = self.previewPaperColor;', '')
+    pdf = replace_counted(pdf, 'overlay.magnifiedPaperColor = self.previewPaperColor;', '', args.mutation)
 if args.mutation == 'scroll-appearance':
     old = '    scrollView.appearance = nil;\n'
     assert appearance.count(old) == 1, args.mutation

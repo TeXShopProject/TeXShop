@@ -7,6 +7,7 @@ character that does not round-trip, a byte order mark, CRLF, read-only and unrea
 past line 20, an open document whose unsaved text names the root). TSSourceMagicComments, which -dataEncoding: now
 uses, is compared with the old code kept below word for word. With --mutations, five broken copies must be caught."""
 from pathlib import Path
+from mutation_outcome import require_failed_check
 import os, subprocess, sys, tempfile
 
 root = Path(__file__).resolve().parents[1]
@@ -348,7 +349,7 @@ if '--mutations' in sys.argv:
                 raise SystemExit('FAIL: mutation %s cannot be made: %d places for %r' % (name, places, a[:80]))
             target = next(n for n, t in changed.items() if a in t)
             changed[target] = changed[target].replace(a, b, 1)
-        if run(changed).returncode == 0:
+        if not require_failed_check(name, run(changed)):
             raise SystemExit('FAIL: mutation %s was not detected' % name)
         print('detected mutation', name)
 

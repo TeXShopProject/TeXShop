@@ -22,6 +22,7 @@ checked in run-one-window-switch-views.py. Nothing is shown on screen and no use
 """
 import argparse, os, re, subprocess, sys, tempfile
 from pathlib import Path
+from mutation_outcome import require_failed_check
 from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args, source_file
 
@@ -549,7 +550,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-source-swap-views-') as tmp:
     result = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=300,
                             env={**os.environ, 'CFFIXED_USER_HOME': str(home), 'TMPDIR': str(tmp) + '/'})
     print(result.stdout, end='')
-    if result.returncode:
+    if args.mutation and require_failed_check(args.mutation, result) or not args.mutation and result.returncode:
         print(result.stderr[-2000:], end='')
         failures.append('probe')
 

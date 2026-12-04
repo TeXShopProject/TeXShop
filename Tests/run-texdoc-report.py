@@ -14,7 +14,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from mutation_outcome import not_made, report
+from mutation_outcome import broken, not_made, report
 
 root = Path(__file__).resolve().parents[1]
 HEADER = 'Sources/App/TSTexdocReport.h'
@@ -136,8 +136,7 @@ def run(texts):
         built = subprocess.run(['clang', '-fobjc-arc', '-framework', 'Foundation', '-I', str(tmp / 'Sources'), str(tmp / 'probe.m'), '-o', str(tmp / 'probe')],
                                capture_output=True, text=True)
         if built.returncode:
-            failures.append('probe did not compile: ' + built.stderr[-2000:])
-            return
+            broken('the probe did not compile: ' + built.stderr[-2000:])
         out = subprocess.run([str(tmp / 'probe'), str(bin_dir)], capture_output=True, text=True, timeout=60,
                              env={**os.environ, 'HOME': str(tmp), 'CFFIXED_USER_HOME': str(tmp), 'TMPDIR': str(tmp) + '/', 'DOCS': docs}).stdout
     sections = {}

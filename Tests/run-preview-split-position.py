@@ -6,6 +6,7 @@ move nothing on the screen: the bottom part shows what was below its top edge, a
 of a pinned popup. Unsplitting while the bottom part is in use moves nothing on the screen
 either: the window shows above its pages what comes before them (#66)."""
 from pathlib import Path
+from mutation_outcome import require_failed_check
 import argparse
 import subprocess
 import sys
@@ -692,7 +693,7 @@ with tempfile.TemporaryDirectory() as temp:
     result = subprocess.run([str(temp / 'test'), str(temp / 'doc.pdf')], capture_output=True, text=True)
     output = result.stdout + result.stderr
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
+        assert require_failed_check(args.mutation, result), 'mutation not detected: ' + args.mutation
         print('PASS: detected mutation ' + args.mutation + ': ' + output.strip().splitlines()[-1])
     else:
         print(output.strip())

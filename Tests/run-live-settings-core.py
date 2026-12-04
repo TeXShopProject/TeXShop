@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate live-settings policies with memory defaults and temporary files only."""
 from pathlib import Path
+from mutation_outcome import replace_counted, require_failed_check
 import subprocess,tempfile,sys,re,plistlib
 from source_tree import include_args, source_file
 ROOT=Path(__file__).resolve().parents[1]
@@ -18,8 +19,8 @@ mutations={
 }
 if mutation:
  if mutation not in mutations:raise SystemExit('unknown mutation')
- file,old,new=mutations[mutation];assert old in sources[file];sources[file]=sources[file].replace(old,new)
- if mutation=='profile-guard':sources[file]=sources[file].replace('profileApplicationDepth--;',';')
+ file,old,new=mutations[mutation];sources[file]=replace_counted(sources[file],old,new,mutation)
+ if mutation=='profile-guard':sources[file]=replace_counted(sources[file],'profileApplicationDepth--;',';',mutation)
 program=r'''
 #import <Cocoa/Cocoa.h>
 #import "MemoryDefaults.h"
@@ -100,4 +101,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-live-core-',dir='/private/tmp')
  args=['xcrun','clang','-fobjc-arc','-Wall','-Wextra','-Werror','-Wno-unused-parameter','-Wno-deprecated-declarations','-Wnullability-completeness','-Wnullable-to-nonnull-conversion','-Wunguarded-availability-new',*include_args(ROOT),'-I',str(ROOT/'Tests'),'-framework','Cocoa',str(t/'probe.m'),*[str(t/n) for n in sources],str(ROOT/'Sources/App/globals.m'),'-o',str(t/'probe')]
  subprocess.run(args,check=True)
  themes=t/'Colors';themes.mkdir()
- subprocess.run([str(t/'probe'),str(themes)],check=True)
+ if mutation:
+  # A failed check of the probe detects the mutation; a probe that stops otherwise does not.
+  if not require_failed_check(mutation,subprocess.run([str(t/'probe'),str(themes)],capture_output=True,text=True)):raise SystemExit(f'FAIL: mutation {mutation} was not detected')
+  print(f'PASS: detected mutation {mutation}')
+ else:subprocess.run([str(t/'probe'),str(themes)],check=True)
