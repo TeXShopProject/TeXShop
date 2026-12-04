@@ -4,8 +4,10 @@
 // window that is never ordered on screen; NSHelpManager only records what it is asked.
 // The book is named by helpd's identifier "<book name>*<version>", after the books of the
 // bundle are registered: by its title alone helpd may look in another TeXShop's book. A section
-// asked for before the books were registered waits until helpd has had time for them; a failed
-// registration is tried again.
+// asked for before the books were registered waits until helpd has had time for them, counted from
+// the registration; only the section asked for last opens then. A failed registration is tried again.
+// argv[3] picks the case: "sheet" (the ? registers the books), "launch" (registered at launch, the
+// sections are asked for later) or "late" (a section asked for after the time, while the main queue was busy).
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 #import "TestAppKitIsolation.h"
@@ -56,16 +58,30 @@ static NSTimeInterval WaitForOpen(NSTimeInterval seconds)
     return -start.timeIntervalSinceNow;
 }
 
-// Clicks the help button of alert and returns what NSHelpManager was asked, until a section
-// is opened; *waited is how long that took.
-static NSArray<NSArray *> *ClickHelp(NSAlert *alert, NSTimeInterval *waited)
+// Runs the main queue for seconds.
+static void RunFor(NSTimeInterval seconds)
 {
-    [Opened removeAllObjects];
+    NSDate *end = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    while (end.timeIntervalSinceNow > 0)
+        [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+}
+
+// Clicks the help button of alert without waiting for anything.
+static void PressHelp(NSAlert *alert)
+{
     [alert layout];
     NSButton *help = HelpButton(alert.window.contentView);
     REQUIRE(help != nil);
     REQUIRE(!alert.window.isVisible);
     [help performClick:nil];
+}
+
+// Clicks the help button of alert and returns what NSHelpManager was asked, until a section
+// is opened; *waited is how long that took.
+static NSArray<NSArray *> *ClickHelp(NSAlert *alert, NSTimeInterval *waited)
+{
+    [Opened removeAllObjects];
+    PressHelp(alert);
     NSTimeInterval time = WaitForOpen(8);
     if (waited) *waited = time;
     return [Opened copy];
@@ -111,30 +127,66 @@ int main(int argc, char **argv) { @autoreleasepool {
     REQUIRE(control.count == 1 && [control[0][0] isEqual:@"change_encoding"] && control[0][1] == NSNull.null);
 
     // While helpd refuses the books, every section registers them again and opens at once.
-    NSTimeInterval waited = 0;
+    NSTimeInterval waited0 = 0;
     RegistrationSucceeds = NO;
     for (int i = 0; i < 2; i++) {
-        NSArray *opened = OpenAnchor(@"marks", &waited);
-        printf("registration refused: %s after %.2f s\n", opened.description.UTF8String, waited);
-        REQUIRE(opened.count == 2 && [opened[0] isEqual:registered] && [opened[1] isEqual:(@[@"marks", book])]);
-        REQUIRE(waited < 0.5);
+        NSArray *refused = OpenAnchor(@"marks", &waited0);
+        printf("registration refused: %s after %.2f s\n", refused.description.UTF8String, waited0);
+        REQUIRE(refused.count == 2 && [refused[0] isEqual:registered] && [refused[1] isEqual:(@[@"marks", book])]);
+        REQUIRE(waited0 < 0.5);
     }
 
-    // The production sheet, before the books were registered: they are registered, and the
-    // section opens when helpd has had the time for them.
+    // Sections asked for while helpd has time for the books: only the last one opens, once, when
+    // that time since the registration is over, and nothing is opened after it.
     RegistrationSucceeds = YES;
+    REQUIRE(argc == 4);
+    NSString *mode = @(argv[3]);
     NSAlert *alert = ProductionEncodingAlert(@"Unicode (UTF-8)");
     REQUIRE(alert.showsHelp);
     REQUIRE([alert.helpAnchor isEqualToString:@"change_encoding"]);
     REQUIRE(alert.buttons.count == 3);
-    NSArray *opened = ClickHelp(alert, &waited);
-    printf("encoding sheet: %s after %.2f s\n", opened.description.UTF8String, waited);
-    REQUIRE(opened.count == 2);
-    REQUIRE([opened[0] isEqual:registered]);
-    REQUIRE([opened[1] isEqual:(@[@"change_encoding", book])]);
-    REQUIRE(waited > 2.7 && waited < 5);
+    [Opened removeAllObjects];
+    NSDate *registeredAt = [NSDate date];
+    NSString *last = @"texroot_search";
+    if ([mode isEqual:@"sheet"]) {
+        // The ? of the production sheet registers the books; marks and texroot_search (twice) follow.
+        PressHelp(alert);
+        REQUIRE([Opened isEqual:@[registered]]);
+        RunFor(1.0);
+        [TSHelpAnchor openAnchor:@"marks"];
+        RunFor(1.2);
+        [TSHelpAnchor openAnchor:@"texroot_search"];
+        [TSHelpAnchor openAnchor:@"texroot_search"];
+    } else if ([mode isEqual:@"launch"]) {
+        // Registered when the application finished launching; the sheet's ? a second later, then
+        // texroot_search, and the ? again last.
+        [TSHelpAnchor registerHelpBooks];
+        REQUIRE([Opened isEqual:@[registered]]);
+        RunFor(1.0);
+        PressHelp(alert);
+        RunFor(1.2);
+        [TSHelpAnchor openAnchor:@"texroot_search"];
+        PressHelp(alert);
+        last = @"change_encoding";
+    } else {
+        // marks waits; the main queue is busy past the time, then texroot_search opens at once,
+        // and marks, overtaken, does not open after it.
+        REQUIRE([mode isEqual:@"late"]);
+        [TSHelpAnchor registerHelpBooks];
+        [TSHelpAnchor openAnchor:@"marks"];
+        [NSThread sleepForTimeInterval:3.3];
+        [TSHelpAnchor openAnchor:@"texroot_search"];
+        REQUIRE([Opened isEqual:(@[registered, @[@"texroot_search", book]])]);
+    }
+    WaitForOpen(8);
+    NSTimeInterval opened = -registeredAt.timeIntervalSinceNow;
+    RunFor(5 - opened);
+    printf("%s: %s, opened %.2f s after the registration\n", mode.UTF8String, Opened.description.UTF8String, opened);
+    REQUIRE([Opened isEqual:(@[registered, @[last, book]])]);
+    REQUIRE(opened > 2.7 && opened < 3.6);
 
     // Once registered, the books are not registered again, and every section opens at once.
+    NSTimeInterval waited = 0;
     for (NSString *anchor in @[@"change_encoding", @"marks", @"texroot_search"]) {
         NSArray *again = anchor == (id)@"change_encoding" ? ClickHelp(alert, &waited) : OpenAnchor(anchor, &waited);
         printf("%s: %s after %.2f s\n", anchor.UTF8String, again.description.UTF8String, waited);
@@ -146,7 +198,6 @@ int main(int argc, char **argv) { @autoreleasepool {
     REQUIRE(Opened.count == 0);
 
     // Without a version the identifier is the book name; without a book name there is none.
-    REQUIRE(argc == 3);
     NSString *unversioned = [TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[1])]];
     REQUIRE([unversioned isEqualToString:name]);
     REQUIRE([TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[2])]] == nil);
@@ -156,5 +207,5 @@ int main(int argc, char **argv) { @autoreleasepool {
     [TSHelpAnchor showHelpButtonInAlert:empty anchor:@""];
     REQUIRE([TSHelpAnchor.sharedInstance alertShowHelp:empty] == NO);
 
-    printf("PASS: the ? of the encoding sheet opens change_encoding in %s\n", book.UTF8String);
+    printf("PASS (%s): the ? of the encoding sheet opens change_encoding in %s\n", mode.UTF8String, book.UTF8String);
 } return 0; }

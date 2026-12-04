@@ -22,7 +22,8 @@ NS_ASSUME_NONNULL_BEGIN
 // Registers the help books of the main bundle with helpd, until a registration succeeds.
 + (void)registerHelpBooks;
 // Opens anchor in TeXShop's help book: at once when the books have been registered for a while,
-// otherwise after registering them and giving helpd that while.
+// otherwise after registering them and giving helpd that while. A section asked for while it waits
+// takes the place of the one asked for before, so that only the last one opens.
 + (void)openAnchor:(NSString *)anchor;
 // Shows the help button of alert; clicking it opens anchor in TeXShop's help book.
 // Replaces the alert's delegate.

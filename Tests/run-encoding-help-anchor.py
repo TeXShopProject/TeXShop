@@ -4,7 +4,8 @@
 another TeXShop with the same title: the book is named by helpd's identifier "<book name>*<version>"
 after the books of the bundle are registered. The application registers them when it has finished
 launching; a section asked for before that registers them and opens when helpd has had time for them,
-and a refused registration is tried again. The alert is
+counted from the registration, and of the sections asked for in that time only the last one opens;
+a refused registration is tried again. The alert is
 built by the production lines of -[TSDocument statusBarChoseEncoding:], verified byte for
 byte, with the production TSHelpAnchor.m; its help button is clicked in a window that is
 never shown. Every alert in Sources that shows a help button goes through TSHelpAnchor, every
@@ -15,7 +16,7 @@ import argparse, os, plistlib, re, subprocess, tempfile
 from pathlib import Path
 from source_tree import include_args, source_file
 
-MUTATIONS = ['no-delegate', 'nil-book', 'direct-alert', 'wrong-anchor', 'title-only', 'no-register', 'mark-direct', 'texroot-direct', 'no-wait', 'register-once', 'register-always', 'no-launch-register']
+MUTATIONS = ['no-delegate', 'nil-book', 'direct-alert', 'wrong-anchor', 'title-only', 'no-register', 'mark-direct', 'texroot-direct', 'no-wait', 'register-once', 'register-always', 'no-launch-register', 'open-every-wait', 'open-first-wait', 'wait-from-request', 'open-early', 'stale-after-wait']
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=MUTATIONS)
 args = parser.parse_args()
@@ -35,7 +36,7 @@ def mutate(text, old, new):
 if args.mutation == 'no-delegate':
     helper = mutate(helper, '    alert.delegate = [self sharedInstance];\n', '')
 elif args.mutation == 'nil-book':
-    helper = mutate(helper, 'NSString *book = [self helpBookIdentifierForBundle:NSBundle.mainBundle];', 'NSString *book = nil;')
+    helper = mutate(helper, 'openHelpAnchor:anchor inBook:[self helpBookIdentifierForBundle:NSBundle.mainBundle]]', 'openHelpAnchor:anchor inBook:nil]')
 elif args.mutation == 'direct-alert':
     document = mutate(document, '\t\t[TSHelpAnchor showHelpButtonInAlert: alert anchor: @"change_encoding"];\n',
                       '\t\talert.showsHelp = YES;\n\t\talert.helpAnchor = @"change_encoding";\n')
@@ -44,7 +45,7 @@ elif args.mutation == 'wrong-anchor':
 elif args.mutation == 'title-only':
     helper = mutate(helper, 'return [NSString stringWithFormat:@"%@*%@", name, version];', 'return name;')
 elif args.mutation == 'no-register':
-    helper = mutate(helper, '    [self registerHelpBooks];\n    NSString *book', '    NSString *book')
+    helper = mutate(helper, '    [self registerHelpBooks];\n    NSTimeInterval wait', '    NSTimeInterval wait')
 elif args.mutation == 'no-wait':
     helper = mutate(helper, '    if (wait <= 0) {', '    if (YES) {')
 elif args.mutation == 'register-once':
@@ -54,6 +55,18 @@ elif args.mutation == 'register-always':
     helper = mutate(helper, 'if (TSHelpBooksRegistered == nil && [NSHelpManager', 'if ([NSHelpManager')
 elif args.mutation == 'no-launch-register':
     delegate = mutate(delegate, '    dispatch_async(dispatch_get_main_queue(), ^{ [TSHelpAnchor registerHelpBooks]; });\n', '')
+elif args.mutation == 'open-every-wait':
+    # Every section asked for while waiting is opened, the earlier ones after the later ones.
+    helper = mutate(helper, '    if (alreadyWaiting)\n        return;\n', '')
+    helper = mutate(helper, '        NSString *waiting = TSWaitingHelpAnchor;\n', '        NSString *waiting = anchor;\n')
+elif args.mutation == 'open-first-wait':
+    helper = mutate(helper, '    TSWaitingHelpAnchor = [anchor copy];\n', '    if (!alreadyWaiting) TSWaitingHelpAnchor = [anchor copy];\n')
+elif args.mutation == 'wait-from-request':
+    helper = mutate(helper, '(int64_t)(wait * NSEC_PER_SEC)', '(int64_t)(TSHelpBookRegistrationTime * NSEC_PER_SEC)')
+elif args.mutation == 'open-early':
+    helper = mutate(helper, '    if (wait <= 0) {', '    if (wait <= 1) {')
+elif args.mutation == 'stale-after-wait':
+    helper = mutate(helper, '        TSWaitingHelpAnchor = nil;\n        [NSHelpManager', '        [NSHelpManager')
 elif args.mutation == 'mark-direct':
     mark_menu = mutate(mark_menu, '[TSHelpAnchor openAnchor:@"marks"];',
                        '[NSHelpManager.sharedHelpManager openHelpAnchor:@"marks" inBook:[bundle objectForInfoDictionaryKey:@"CFBundleHelpBookName"]];')
@@ -116,15 +129,22 @@ with tempfile.TemporaryDirectory(prefix='texshop-encoding-help-') as folder:
                     str(temp / 'test.m'), str(temp / 'TSHelpAnchor.m'), '-o', str(temp / 'test')], check=True)
     home = temp / 'home'
     (home / 'Library/Preferences').mkdir(parents=True)
-    result = subprocess.run([str(temp / 'test'), str(temp / 'Plain.bundle'), str(temp / 'NoBook.bundle')], capture_output=True, text=True, timeout=120,
-                            env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temp) + '/'))
-    if result.returncode:
-        failures.append('probe: ' + (result.stdout + result.stderr).strip())
-    output = result.stdout
+    # The three cases run at the same time, each in its own process (the registration is per process).
+    cases = {mode: subprocess.Popen([str(temp / 'test'), str(temp / 'Plain.bundle'), str(temp / 'NoBook.bundle'), mode],
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                    env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temp) + '/'))
+             for mode in ('sheet', 'launch', 'late')}
+    output = ''
+    for mode, process in cases.items():
+        out, _ = process.communicate(timeout=120)
+        output += out
+        if process.returncode:
+            failures.append(f'probe ({mode}): ' + out.strip().replace('FAIL:', f'FAIL ({mode}):'))
 
 if args.mutation:
     assert failures, f'mutation not detected: {args.mutation}\n{output}'
-    print(f'PASS: detected mutation {args.mutation}: {failures[-1].splitlines()[-1]}')
+    reasons = [line for failure in failures for line in failure.splitlines() if 'FAIL' in line or not failure.startswith('probe')]
+    print(f'PASS: detected mutation {args.mutation}: {"; ".join(reasons or [failures[-1].splitlines()[-1]])}')
 elif failures:
     raise SystemExit('FAIL:\n  ' + '\n  '.join(failures))
 else:

@@ -40,17 +40,28 @@ static const NSTimeInterval TSHelpBookRegistrationTime = 3;
         TSHelpBooksRegistered = [NSDate date];
 }
 
+// The section asked for last while helpd still has time for the books; nil when none waits.
+// Only this one is opened when that time is over: a later request replaces it.
+static NSString *TSWaitingHelpAnchor;
+
 + (void)openAnchor:(NSString *)anchor
 {
     [self registerHelpBooks];
-    NSString *book = [self helpBookIdentifierForBundle:NSBundle.mainBundle];
     NSTimeInterval wait = TSHelpBooksRegistered ? TSHelpBookRegistrationTime + TSHelpBooksRegistered.timeIntervalSinceNow : 0;
     if (wait <= 0) {
-        [NSHelpManager.sharedHelpManager openHelpAnchor:anchor inBook:book];
+        TSWaitingHelpAnchor = nil;
+        [NSHelpManager.sharedHelpManager openHelpAnchor:anchor inBook:[self helpBookIdentifierForBundle:NSBundle.mainBundle]];
         return;
     }
+    BOOL alreadyWaiting = TSWaitingHelpAnchor != nil;
+    TSWaitingHelpAnchor = [anchor copy];
+    if (alreadyWaiting)
+        return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [NSHelpManager.sharedHelpManager openHelpAnchor:anchor inBook:book];
+        NSString *waiting = TSWaitingHelpAnchor;
+        TSWaitingHelpAnchor = nil;
+        if (waiting != nil)
+            [NSHelpManager.sharedHelpManager openHelpAnchor:waiting inBook:[TSHelpAnchor helpBookIdentifierForBundle:NSBundle.mainBundle]];
     });
 }
 
