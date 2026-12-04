@@ -21,7 +21,7 @@ import json
 import shutil
 import subprocess
 import sys
-from mutation_outcome import not_made, report as report_mutation
+from mutation_outcome import broken, not_made, report as report_mutation
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
@@ -60,6 +60,15 @@ MUTATIONS = {
     'extra-glyph': 'a line has one glyph more',
     'unknown-variant': 'a variant of ajmacros is not the known one',
 }
+
+
+def tool(what, argv, **options):
+    """Runs a program the checks need; one that fails stops the test as broken, not failed."""
+    result = subprocess.run(argv, capture_output=True, **options)
+    if result.returncode:
+        stderr = result.stderr if isinstance(result.stderr, str) else result.stderr.decode(errors='replace')
+        broken(f'{what} ended with status {result.returncode}: {stderr[-500:]}')
+    return result
 
 
 def pdf_cids(path):
@@ -119,7 +128,7 @@ def main():
         tmp = Path(tmp)
         probe = module.build(tmp, root / 'Sources/Find', root / 'Sources/Utilities')
         targets_file = tmp / 'targets.txt'
-        subprocess.run([str(probe), 'targets', '-', str(targets_file)], check=True, capture_output=True)
+        tool('the probe (targets)', [str(probe), 'targets', '-', str(targets_file)])
         targets = targets_file.read_text().split('\n')
         kinds = notes()
         # One line for each character: in the middle of the line and at its end.
@@ -127,7 +136,7 @@ def main():
         original = tmp / 'original.txt'
         original.write_text(body)
         converted = tmp / 'converted.txt'
-        subprocess.run([str(probe), 'apply', str(TO_MACROS), str(original), str(converted)], check=True, capture_output=True)
+        tool('the probe (apply)', [str(probe), 'apply', str(TO_MACROS), str(original), str(converted)])
         latex = converted.read_text()
         if mutation in ('wrong-glyph', 'extra-glyph'):
             places = latex.count('a\\ajMaru{1}b')
@@ -143,6 +152,10 @@ def main():
                                 capture_output=True, text=True, errors='replace')
         log = (tmp / 'samples.log').read_text(errors='replace') if (tmp / 'samples.log').exists() else result.stdout
         errors = [l for l in log.splitlines() if l.startswith('!')]
+        # upLaTeX that stops with a TeX error has typeset the samples wrongly; one that stops otherwise (a
+        # signal, or a status without an error in the log) has not typeset them at all.
+        if result.returncode and (result.returncode < 0 or not errors):
+            broken(f'upLaTeX ended with status {result.returncode} without a TeX error: {result.stdout[-500:]}')
         warnings = [l for l in log.splitlines() if 'Warning' in l or 'Missing character' in l]
         failed = False
         report = {'characters': len(targets)}
@@ -158,9 +171,12 @@ def main():
         if not failed:
             print(f'PASS: upLaTeX typesets the {len(targets)} characters converted by the sample, in the middle and at the end of lines, '
                   f'with no error, no warning and no missing character')
-        subprocess.run([str(dvipdfmx), 'samples.dvi'], cwd=tmp, capture_output=True, check=not failed)
+        if failed:
+            subprocess.run([str(dvipdfmx), 'samples.dvi'], cwd=tmp, capture_output=True)
+        else:
+            tool('dvipdfmx', [str(dvipdfmx), 'samples.dvi'], cwd=tmp)
         if mutation == 'no-pdf':
-            (tmp / 'samples.pdf').unlink()
+            (tmp / 'samples.pdf').unlink(missing_ok=True)
         variants = dict(KNOWN_VARIANTS)
         if mutation == 'unknown-variant':
             variants['\u20AC'] = 9354
@@ -169,7 +185,7 @@ def main():
         # content streams are the Adobe-Japan1 CIDs themselves: two glyphs per line (in the middle and at the end),
         # each the CID that Hiragino draws for the character, or the variant that ajmacros is known to use.
         cids_file = tmp / 'cids.txt'
-        subprocess.run([str(probe), 'cids', str(targets_file), str(cids_file)], check=True, capture_output=True)
+        tool('the probe (cids)', [str(probe), 'cids', str(targets_file), str(cids_file)])
         expected = [int(c) for c in cids_file.read_text().split('\n')]
         pdf = tmp / 'samples.pdf'
         if not pdf.exists():
@@ -204,7 +220,7 @@ def main():
 
         # 3. The reverse set gives the document back, but for the % at the ends of lines.
         back = tmp / 'back.txt'
-        subprocess.run([str(probe), 'apply', str(TO_CHARACTERS), str(converted), str(back)], check=True, capture_output=True)
+        tool('the probe (apply back)', [str(probe), 'apply', str(TO_CHARACTERS), str(converted), str(back)])
         lines, again = body.split('\n'), back.read_text().split('\n')
         differ = [(o, b) for o, b in zip(lines, again) if o != b and not (b.endswith('%') and b[:-1] == o)]
         with_percent = sum(1 for o, b in zip(lines, again) if o != b and b.endswith('%') and b[:-1] == o)

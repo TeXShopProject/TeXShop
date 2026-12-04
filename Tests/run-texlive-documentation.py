@@ -159,8 +159,11 @@ def links():
     for pdf in sorted(INTERFACES.glob('*.lproj/TeXLiveDocumentation.pdf')):
         out = subprocess.run([qpdf, '--qdf', '--object-streams=disable', str(pdf), '-'], capture_output=True)
         data = out.stdout
-        uris = re.findall(rb'/URI \(([^)]*)\)', data)
         name = pdf.relative_to(root)
+        # qpdf ends with 3 when it only warns. A qpdf that could not read the PDF gives no links to check.
+        if out.returncode not in (0, 3) or not data.startswith(b'%PDF'):
+            broken(f'qpdf could not read {name} (status {out.returncode}): {out.stderr.decode(errors="replace")[-500:]}')
+        uris = re.findall(rb'/URI \(([^)]*)\)', data)
         check(len(uris) >= 10, f'{name}: {len(uris)} links')
         check(not any(u.startswith(b'file:') for u in uris), f'{name}: links to installed files')
         check(b'https://texdoc.org' in uris, f'{name}: links to texdoc.org')
