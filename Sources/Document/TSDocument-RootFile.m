@@ -95,7 +95,8 @@
 					// Command-1 in the root preview returns to the file typeset from.
 					[obj setCallingWindow: textWindow];
 					// The keyboard returns to the file typesetting began in, not to the root.
-					[obj takeTypesetReturnFrom: self];
+					[obj takeTypesetRequestOptionsFrom: self];
+			[obj takeTypesetReturnFrom: self];
 					// FIXME: The following code block exists twice in this function
   
 					theEngine = useTempEngine ? tempEngine : whichEngine;
@@ -173,6 +174,7 @@
 			// FIXME: The following code block exists twice in this function
 */
 			// The keyboard returns to the file typesetting began in, not to the root.
+			[obj takeTypesetRequestOptionsFrom: self];
 			[obj takeTypesetReturnFrom: self];
 			theEngine = useTempEngine ? tempEngine : whichEngine;
 			if (whichEngine >= UserEngine) {

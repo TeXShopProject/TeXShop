@@ -939,8 +939,6 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
 		alpha: 1];
 	*/
     
-    fromTypesetOrQuit = NO; // NO if SaveAnnotationsCalledDirectly
-    firstTimeSave = YES;
 
 }
 

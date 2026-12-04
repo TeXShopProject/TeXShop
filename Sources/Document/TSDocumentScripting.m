@@ -225,6 +225,8 @@
 
 - (id)handleLatexCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:LatexEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:LatexEngine withError:YES runContinuously:YES];
 
@@ -233,6 +235,8 @@
 
 - (id)handleLatexInteractiveCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:LatexEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:LatexEngine withError:YES runContinuously:NO];
 
@@ -241,6 +245,8 @@
 
 - (id)handleTexCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:TexEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:TexEngine withError:YES runContinuously:YES];
 
@@ -249,6 +255,8 @@
 
 - (id)handleTexInteractiveCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:TexEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:TexEngine withError:YES runContinuously:NO];
 
@@ -257,6 +265,8 @@
 
 - (id)handleBibtexCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:BibtexEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:BibtexEngine withError:YES runContinuously:YES];
 
@@ -265,6 +275,8 @@
 
 - (id)handleBibtexInteractiveCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:BibtexEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:BibtexEngine withError:YES runContinuously:NO];
 
@@ -274,6 +286,8 @@
 /*
 - (id)handleContextCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:ContextEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:ContextEngine withError:YES runContinuously:YES];
 
@@ -282,6 +296,8 @@
 
 - (id)handleContextInteractiveCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:ContextEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:ContextEngine withError:YES runContinuously:NO];
 
@@ -291,6 +307,8 @@
 
 - (id)handleMetapostCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:MetapostEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:MetapostEngine withError:YES runContinuously:YES];
 
@@ -299,6 +317,8 @@
 
 - (id)handleMetapostInteractiveCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:MetapostEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:MetapostEngine withError:YES runContinuously:NO];
 
@@ -307,6 +327,8 @@
 
 - (id)handleMakeindexCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:IndexEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:IndexEngine withError:YES runContinuously:YES];
 
@@ -315,6 +337,8 @@
 
 - (id)handleMakeindexInteractiveCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:IndexEngine])
+		return nil;
 	taskDone = NO;
 	[self doJobForScript:IndexEngine withError:YES runContinuously:NO];
 
@@ -323,6 +347,8 @@
 
 - (id)handleTypesetCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:whichEngine])
+		return nil;
 	taskDone = NO;
 	[self doTypesetForScriptContinuously:YES];
 
@@ -331,6 +357,8 @@
 
 - (id)handleTypesetInteractiveCommand:(NSScriptCommand*)command
 {
+	if (! [self annotationScriptCommand:command mayTypesetWithEngine:whichEngine])
+		return nil;
 	taskDone = NO;
 	[self doTypesetForScriptContinuously:NO];
 
@@ -339,14 +367,14 @@
 
 - (id)handleRefreshPDFCommand:(NSScriptCommand*)command
 {
-	[self refreshPDFAndBringFront: YES];
+	[self refreshPDFForScriptCommand: command front: YES];
 
 	return nil;
 }
 
 - (id)handleRefreshPDFBackgroundCommand:(NSScriptCommand*)command
 {
-	[self refreshPDFAndBringFront: NO];
+	[self refreshPDFForScriptCommand: command front: NO];
 
 	return nil;
 }

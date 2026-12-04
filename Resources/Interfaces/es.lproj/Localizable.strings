@@ -621,3 +621,16 @@
 "Show Source" = "Mostrar el código";
 /* Tab at the edge of the single window, over the Preview folded away */
 "Show Preview" = "Mostrar el PDF";
+
+/* Asked before typesetting, closing or quitting loses changes made to annotations (#92) */
+"Do you want to save the changes you made to the annotations of “%@”?" = "¿Desea guardar los cambios realizados en las anotaciones de «%@»?";
+/* Asked before changes made to annotations are lost (#92) */
+"Your changes will be lost if you don’t save them." = "Si no los guarda, se perderán los cambios.";
+/* Saves the annotations before they are lost (#92) */
+"Save…" = "Guardar…";
+/* The annotations cannot be saved to the PDF that typesetting writes (#92) */
+"“%@” is replaced when the document is typeset. Save the annotations with another name." = "«%@» se sustituye al componer el documento. Guarde las anotaciones con otro nombre.";
+/* Writing the annotated PDF failed (#92) */
+"The annotations could not be saved to “%@”." = "No se han podido guardar las anotaciones en «%@».";
+/* A script asked for an action that would lose unsaved annotations (#92) */
+"The annotations of “%@” are not saved." = "Las anotaciones de «%@» no se han guardado.";

@@ -112,7 +112,6 @@
     }
     _annotationEditMode = on;
     if (on) {
-        self.annotationsExist = YES;
         // Edit mode is shown and left with the bar.
         if (_annotationBar.attachedWindow == nil)
             [self showAnnotationBar];
@@ -150,7 +149,7 @@
     [self setAnnotationEditMode:NO];
     [bar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];
     [bar closeSharedPanelsIfOwned];
-    // annotationsExist stays: the guard rails still ask to save before typesetting or closing.
+    // Unsaved annotations stay unsaved: they are still asked about before they are lost.
     [self keepPreviewPlaceInWindow:window while:^{
         [self placeAnnotationBarInWindow:nil pane:nil];
     }];
@@ -205,7 +204,8 @@
     NSWindow *attached = _annotationBar.attachedWindow;
     if (attached == nil || (window != nil && window != attached))
         return;
-    [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];
+    // The PDF stays open with its unsaved annotations: the text being edited is kept in it.
+    [_annotationBar.textPopover commitBeforeSaving];
     [self setAnnotationEditMode:NO];
     [_annotationBar closeSharedPanelsIfOwned];
     [self placeAnnotationBarInWindow:nil pane:nil];

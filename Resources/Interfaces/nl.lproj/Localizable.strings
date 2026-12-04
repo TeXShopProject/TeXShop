@@ -621,3 +621,16 @@
 "Show Source" = "Toon bron";
 /* Tab at the edge of the single window, over the Preview folded away */
 "Show Preview" = "Toon voorvertoning";
+
+/* Asked before typesetting, closing or quitting loses changes made to annotations (#92) */
+"Do you want to save the changes you made to the annotations of “%@”?" = "Wilt u de wijzigingen in de annotaties van ‘%@’ bewaren?";
+/* Asked before changes made to annotations are lost (#92) */
+"Your changes will be lost if you don’t save them." = "Als u de wijzigingen niet bewaart, gaan ze verloren.";
+/* Saves the annotations before they are lost (#92) */
+"Save…" = "Bewaar…";
+/* The annotations cannot be saved to the PDF that typesetting writes (#92) */
+"“%@” is replaced when the document is typeset. Save the annotations with another name." = "‘%@’ wordt vervangen als het document wordt gezet. Bewaar de annotaties onder een andere naam.";
+/* Writing the annotated PDF failed (#92) */
+"The annotations could not be saved to “%@”." = "De annotaties konden niet in ‘%@’ worden bewaard.";
+/* A script asked for an action that would lose unsaved annotations (#92) */
+"The annotations of “%@” are not saved." = "De annotaties van ‘%@’ zijn niet bewaard.";

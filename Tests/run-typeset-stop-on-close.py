@@ -77,7 +77,7 @@ static NSString *DraggedImagePath;
     BOOL fileIsTex, _closingDocument;
     NSInteger _ownTextFile;
 }
-@property BOOL replacing, annotationsExist;
+@property BOOL replacing;
 @property (copy) NSString *label;
 @property TSExperimentConsoleController *experimentConsole;
 @property Recorder *sourceStatusBar, *textStatistics, *pdfKitWindow, *logWindow;
@@ -98,7 +98,6 @@ enum { TSOwnTextFileNone = 0, TSOwnTextFileSpellingRules, TSOwnTextFileCommandCo
 - (void)closeExperiment { Record(@"Experiment closed"); }
 - (void)cancelWatchFile {}
 - (void)stopExternalPDFObservation {}
-- (void)callSaveAnnotations { Record([self.label stringByAppendingString:@" annotations saved"]); }
 - (void)annotationWindowWillClose:(id)sender {}
 CLOSE
 @end
@@ -145,10 +144,9 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *folder = [NSString stringWithUTF8String:argv[1]];
     DraggedImagePath = [folder stringByAppendingPathComponent:@"texshop_image"];
     TSDocument *b = Document(@"b"), *c = Document(@"c");
-    c.annotationsExist = YES;
     [TSDocumentController sharedDocumentController].documents = @[b, c];
     [[Delegate new] applicationWillTerminate:[NSNotification notificationWithName:NSApplicationWillTerminateNotification object:nil]];
-    REQUIRE([events containsObject:@"b jobs stopped"] && [events containsObject:@"c jobs stopped"] && [events containsObject:@"c annotations saved"]);
+    REQUIRE([events containsObject:@"b jobs stopped"] && [events containsObject:@"c jobs stopped"]);
     REQUIRE(![events containsObject:@"document closed"]);
     printf("PASS: quitting stops the typesetting jobs of every document\n");
     // Quitting while an Experiment job runs: its process is gone when quitting is done.

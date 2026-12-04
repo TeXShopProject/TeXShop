@@ -4,6 +4,7 @@
  */
 
 #import "TSAnnotationTextPopover.h"
+#import "TSAnnotationGuard.h"
 
 @interface TSAnnotationTextPopover () <NSPopoverDelegate, NSTextViewDelegate>
 @end
@@ -223,6 +224,7 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
         PDFAnnotation *annotation = _boundAnnotation;
         annotation.contents = [_textView.string copy];
         annotation.alignment = TSAlignmentForSegment(_alignmentControl.selectedSegment);
+        TSAnnotationNoteEdit(_boundDocument);
         [_boundView setNeedsDisplay:YES];
     }
     NSPopover *popover = _popover;

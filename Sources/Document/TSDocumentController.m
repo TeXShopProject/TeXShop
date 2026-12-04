@@ -28,6 +28,8 @@
 #import "TSOlderPanelLayout.h"
 #import "TSEncodingSupport.h"
 #import "TSDocument.h"
+#import "TSAnnotationGuard.h"
+#import <objc/message.h>
 
 @implementation TSDocumentController : NSDocumentController
 
@@ -250,6 +252,81 @@
 			if (completionHandler)
 				completionHandler(document);
 		}];
+}
+
+#pragma mark Unsaved annotations when quitting (Issue #92)
+
+static BOOL TSReviewingForQuit;
+
++ (BOOL)reviewingForQuit
+{
+    return TSReviewingForQuit;
+}
+
+- (NSArray<TSDocument *> *)documentsWithUnsavedAnnotations
+{
+    NSMutableArray<TSDocument *> *documents = [NSMutableArray array];
+    for (NSDocument *document in [self documents])
+        if ([document isKindOfClass: [TSDocument class]] && TSAnnotationIsDirty([(TSDocument *)document annotationModel]))
+            [documents addObject: (TSDocument *)document];
+    return documents;
+}
+
+- (BOOL)hasEditedDocuments
+{
+    return [super hasEditedDocuments] || [self documentsWithUnsavedAnnotations].count > 0;
+}
+
+- (BOOL)annotationsMayBeDiscardedOnQuit
+{
+    for (TSDocument *document in [self documentsWithUnsavedAnnotations])
+        if (! [document annotationModelMayBeDiscardedWithToken: TSAnnotationTokenQuit])
+            return NO;
+    return YES;
+}
+
+- (void)revokeAnnotationDiscardsForQuit
+{
+    for (NSDocument *document in [self documents])
+        if ([document isKindOfClass: [TSDocument class]])
+            [(TSDocument *)document revokeAnnotationDiscardWithToken: TSAnnotationTokenQuit];
+}
+
+// Each PDF with unsaved annotations is asked about first, then the unsaved text as before.
+- (void)reviewUnsavedDocumentsWithAlertTitle:(NSString *)title cancellable:(BOOL)cancellable delegate:(id)delegate
+                        didReviewAllSelector:(SEL)didReviewAllSelector contextInfo:(void *)contextInfo
+{
+    BOOL goOn = YES;
+    for (TSDocument *document in [self documentsWithUnsavedAnnotations])
+        if (! TSAnnotationGuardGoesOn([document guardAnnotationsWithToken: TSAnnotationTokenQuit interactive: YES]) && cancellable) {
+            goOn = NO;
+            break;
+        }
+    if (goOn && [super hasEditedDocuments]) {
+        TSReviewingForQuit = YES;
+        __weak TSDocumentController *weakSelf = self;
+        void (^answer)(BOOL) = ^(BOOL didReviewAll) {
+            TSReviewingForQuit = NO;
+            if (! didReviewAll)
+                [weakSelf revokeAnnotationDiscardsForQuit];
+            if (delegate && didReviewAllSelector)
+                ((void (*)(id, SEL, NSDocumentController *, BOOL, void *))objc_msgSend)(delegate, didReviewAllSelector, self, didReviewAll, contextInfo);
+        };
+        [super reviewUnsavedDocumentsWithAlertTitle: title cancellable: cancellable delegate: self
+                               didReviewAllSelector: @selector(documentController:didReviewAll:contextInfo:)
+                                        contextInfo: (void *)CFBridgingRetain(answer)];
+        return;
+    }
+    if (! goOn)
+        [self revokeAnnotationDiscardsForQuit];
+    if (delegate && didReviewAllSelector)
+        ((void (*)(id, SEL, NSDocumentController *, BOOL, void *))objc_msgSend)(delegate, didReviewAllSelector, self, goOn, contextInfo);
+}
+
+- (void)documentController:(NSDocumentController *)controller didReviewAll:(BOOL)didReviewAll contextInfo:(void *)contextInfo
+{
+    void (^answer)(BOOL) = CFBridgingRelease(contextInfo);
+    answer(didReviewAll);
 }
 
 @end

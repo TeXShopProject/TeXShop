@@ -40,14 +40,14 @@ elif args.mutation == "late-route":
     assert guard, "Experiment guard not found"
     block = guard.group(0)
     typeset = typeset.replace(block, "", 1)
-    marker = "[self callSaveAnnotations];"
+    marker = "self.directRootCommand = YES;"
     assert marker in typeset
     typeset = typeset.replace(marker, marker + "\n" + block, 1)
 elif args.mutation == "abort-route":
     abort = abort.replace("if ([self experimentHasKeyWindow])", "if (NO)", 1)
 elif args.mutation == "aggressive-trash":
-    assert "[self trashAUXFilesAggressively:NO];" in typeset
-    typeset = typeset.replace("[self trashAUXFilesAggressively:NO];", "[self trashAUXFilesAggressively:YES];", 1)
+    assert "_trashAUXForNextRequest = YES;" in typeset
+    typeset = typeset.replace("_trashAUXForNextRequest = YES;", "_trashAUXForNextRequest = NO;", 1)
 elif args.mutation == "self-target":
     assert "target != self.window &&" in toggle
     toggle = toggle.replace("target != self.window &&", "", 1)
@@ -103,7 +103,7 @@ static Window *routingKeyWindow;
 @end
 #define NSEvent Event
 enum { NSEventModifierFlagDeviceIndependentFlagsMask = 0xffff0000,
-       NSAlternateKeyMask = 1 << 19, NSEventModifierFlagOption = 1 << 19 };
+       NSAlternateKeyMask = 1 << 19, NSEventModifierFlagOption = 1 << 19, NSEventModifierFlagShift = 1 << 17 };
 @interface Application : NSObject
 + (instancetype)sharedApplication;
 - (Window *)keyWindow;
@@ -157,20 +157,19 @@ TOGGLE
 @interface Document : NSObject {
 @public
     Window *scrapWindow, *scrapPDFWindow, *WindowAfterTypeset;
-    BOOL fromMenu, doAbort, fileIsTex, taskDone;
+    BOOL fromMenu, doAbort, fileIsTex, taskDone, _trashAUXForNextRequest, _trashAUXNextPDF;
     NSUInteger typesetRequest, abortedTypesetRequest;
     NSInteger whichEngine;
     Output *outputText;
 }
-@property BOOL annotationsExist, directRootCommand;
+@property BOOL directRootCommand;
 @property (strong) Console *experimentConsole;
 @property (strong) id inputPipe;
 @property (strong) NSFileHandle *readHandle;
-@property NSUInteger regularJobs, experimentJobs, cancellations, annotationSaves, auxiliaryRemovals;
+@property NSUInteger regularJobs, experimentJobs, cancellations, auxiliaryRemovals;
 @property BOOL aggressiveRemoval;
 - (BOOL)experimentHasKeyWindow;
 - (void)typesetScrap:(id)sender;
-- (void)callSaveAnnotations;
 - (void)trashAUXFilesAggressively:(BOOL)aggressive;
 - (void)doJob:(NSInteger)engine withError:(BOOL)error runContinuously:(BOOL)continuous;
 - (void)killRunningTasks;
@@ -179,7 +178,6 @@ TOGGLE
 @end
 @implementation Document
 - (void)typesetScrap:(id)sender { self.experimentJobs++; }
-- (void)callSaveAnnotations { self.annotationSaves++; }
 - (void)trashAUXFilesAggressively:(BOOL)aggressive { self.auxiliaryRemovals++; self.aggressiveRemoval = aggressive; }
 - (void)doJob:(NSInteger)engine withError:(BOOL)error runContinuously:(BOOL)continuous { self.regularJobs++; }
 - (void)killRunningTasks { self.cancellations++; }
@@ -200,7 +198,7 @@ static Document *D(void) {
     Document *d = [Document new]; d->scrapWindow = W(@"experiment source");
     d->scrapPDFWindow = W(@"experiment PDF"); d->WindowAfterTypeset = W(@"normal return sentinel");
     d->fileIsTex = YES; d->fromMenu = YES; d->whichEngine = LatexEngine;
-    d->outputText = [Output new]; d.annotationsExist = YES; d.inputPipe = [NSObject new];
+    d->outputText = [Output new]; d.inputPipe = [NSObject new];
     d.experimentConsole = [Console new]; d.experimentConsole.isWindowLoaded = YES;
     d.experimentConsole.window = W(@"experiment console"); return d;
 }
@@ -211,7 +209,6 @@ int main(void) { @autoreleasepool {
         Check(!d.experimentHasKeyWindow, @"visible Experiment does not claim a normal window");
         [d doTypeset:nil];
         Check(d.regularJobs == 1 && d.experimentJobs == 0, @"normal window typesets the normal document");
-        Check(d.annotationSaves == 1 && !d.annotationsExist, @"normal path retains annotation saving");
         Check(d->WindowAfterTypeset == routingKeyWindow && !d->fromMenu, @"normal path retains post-typeset window selection");
     }
     for (NSUInteger which = 0; which < 3; which++) {
@@ -221,7 +218,7 @@ int main(void) { @autoreleasepool {
         Check(d.experimentHasKeyWindow, @"each Experiment window is recognized");
         [d doTypeset:nil];
         Check(d.experimentJobs == 1 && d.regularJobs == 0, @"Experiment window routes only to Experiment");
-        Check(d.annotationsExist && d.annotationSaves == 0, @"Experiment typesetting does not save ordinary annotations");
+        Check(!d->_trashAUXForNextRequest, @"Experiment typesetting asks nothing of the ordinary run");
         Check(d->WindowAfterTypeset == normalReturn && d->fromMenu, @"Experiment preserves normal typeset routing state");
         Check(d.inputPipe == normalInput, @"Experiment typesetting preserves ordinary input ownership");
         [d abort:@"stop"];
@@ -229,11 +226,15 @@ int main(void) { @autoreleasepool {
         Check(!d->doAbort && !d->taskDone && d->outputText.edits == 0 && d.inputPipe == normalInput,
               @"Experiment abort preserves ordinary console and completion state");
     }
-    // Trash Aux & Typeset (the sender's tag -2) trashes the files of the document alone.
+    // Trash Aux & Typeset (the sender's tag -2): the run trashes the files when it starts, after unsaved
+    // annotations were asked about (Issue #92); nothing is trashed before.
     Document *t = D(); routingKeyWindow = W(@"normal source");
     [t doTypeset:[TrashSender new]];
-    Check(t.auxiliaryRemovals == 1 && !t.aggressiveRemoval && t.regularJobs == 1,
-          @"Trash Aux & Typeset trashes the files of the document, then typesets");
+    Check(t->_trashAUXForNextRequest && !t->_trashAUXNextPDF && t.auxiliaryRemovals == 0 && t.regularJobs == 1,
+          @"Trash Aux & Typeset asks the run to trash the files, then typesets");
+    Document *u = D(); routingKeyWindow = W(@"normal source");
+    [u doTypeset:nil];
+    Check(!u->_trashAUXForNextRequest && u.regularJobs == 1, @"Typeset alone trashes nothing");
     Document *d = D(); routingKeyWindow = W(@"normal source");
     [d abort:@"stop"];
     Check(d.cancellations == 1 && d.experimentConsole.aborts == 0, @"normal abort leaves Experiment running");

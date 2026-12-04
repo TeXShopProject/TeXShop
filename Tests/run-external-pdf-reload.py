@@ -21,12 +21,14 @@ methods='\n'.join(method(s,x) for x in ['- (void)reShowWithPath:', '- (void)reSh
 fixture=fixture.replace('METHODS',methods.replace('MyPDFKitView *weakSelf', 'RecoveryView *weakSelf'))
 fixture=fixture.replace('@implementation TestWindow', '@implementation TestWindow\n- (void)setRepresentedFilename:(NSString *)s {}\n- (void)setTitle:(NSString *)s {}\n- (void)makeKeyAndOrderFront:(id)sender {[self orderWindow:NSWindowAbove relativeTo:0];}')
 s=(root/'Sources/Document/TSDocument.m').read_text()
-controller='\n'.join(method(s,x) for x in ['- (NSString *)externalPDFPath','- (BOOL)externalPDFChecksAllowed','- (BOOL)externalPDFObservationEnabled','- (void)externalPDFPreviewActivated:','- (void)followExternalPDFChange','- (void)stopFollowingExternalPDF', '- (void)externalPDFSettingsChanged:', '- (void)configureExternalPDFObservation','- (void)stopExternalPDFObservation','- (void)startExternalPDFObservation','- (void)notePDFLoadedAtPath:', '- (void)acceptExternalPDFAtPath:', '- (void)prepareExternalPDFContent', '- (BOOL)externalPDFReloadBlocked'])
+controller='\n'.join(method(s,x) for x in ['- (NSString *)externalPDFPath','- (BOOL)externalPDFChecksAllowed','- (BOOL)externalPDFObservationEnabled','- (void)externalPDFPreviewActivated:','- (void)followExternalPDFChange','- (void)stopFollowingExternalPDF', '- (void)externalPDFSettingsChanged:', '- (void)configureExternalPDFObservation','- (void)stopExternalPDFObservation','- (void)startExternalPDFObservation','- (void)notePDFLoadedAtPath:', '- (void)acceptExternalPDFAtPath:', '- (void)prepareExternalPDFContent', '- (BOOL)annotationsKeepPDF', '- (BOOL)externalPDFReloadBlocked'])
 # Count and optionally stall the file checks made by the polling path only.
 controller+='\n'+'\n'.join(method(s,x) for x in ['- (void)refreshPDFWindow:','- (void)checkExternalPDF:']).replace('TSExternalPDFState(', 'CheckedState(')
 controller+='\n'+'\n'.join(method(s,x) for x in ['- (void)finishExternalPDFCheck:', '- (void)applyExternalPDFPath:'])
 controller=controller.replace('TSExternalPDFSnapshot(', 'CountedSnapshot(')
 mutations={
+ 'annotationdirty': ('return TSAnnotationIsDirty(model) ||', 'return'),
+ 'annotationlock': ('|| !TSAnnotationEditingAllowed(model);', ';'),
  'inline': ('dispatch_async(self.externalPDFQueue, ^{', 'RunInline(^{'),
  'generation': ('generation == self.externalPDFGeneration && ', ''),
  'taskdone': ('return ![self externalPDFChecksAllowed] || ', 'return ![self externalPDFChecksAllowed] || !taskDone || '),
@@ -63,6 +65,7 @@ if mutation in mutations:
     old,new=mutations[mutation]; assert old in controller; controller=controller.replace(old,new)
 program=fixture+r'''
 #import "TSExternalPDFReload.h"
+#import "TSAnnotationGuard.h"
 #import "TSPreviewAppearance.h"
 #import "TSPreferenceProfile.h"
 #include <stdatomic.h>
@@ -81,6 +84,9 @@ static NSString *CheckedState(NSString *p, NSString **changeTime) {
  return TSExternalPDFState(p,changeTime);
 }
 static void RunInline(dispatch_block_t block) { block(); }
+// Unsaved annotations, then saved (Issue #92).
+static void Unsaved(PDFDocument *d) { TSAnnotationNoteEdit(d); }
+static void Saved(PDFDocument *d) { TSAnnotationNoteFullSave(d, TSAnnotationEditGeneration(d)); }
 #define PdfRefreshKey @"PdfRefresh"
 #define PdfFileRefreshKey @"PdfFileRefresh"
 #define isPDF 2
@@ -92,7 +98,8 @@ static void RunInline(dispatch_block_t block) { block(); }
 @property RecoveryView *myPDFKitView,*myPDFKitView2;
 @property TestWindow *pdfKitWindow;
 @property NSTask *texTask;
-@property BOOL annotationsExist, useOldSyncParser, useConTeXtSyncParser;
+@property BOOL useOldSyncParser, useConTeXtSyncParser;
+@property (readonly) PDFDocument *annotationModel;
 @property NSInteger documentType;
 @property NSString *externalPDFLoadedSignature,*externalPDFPendingSignature,*externalPDFLoadedChangeTime,*shownPDFSignature,*shownPDFChangeTime;
 @property TSExternalPDFContent *externalPDFLoadedContent;
@@ -114,6 +121,7 @@ static void RunInline(dispatch_block_t block) { block(); }
 - (void)showPreviewTitleForPath:(NSString *)path;
 @end
 @implementation TSDocument
+- (PDFDocument *)annotationModel {return self.myPDFKitView.document;}
 - (void)showPreviewTitleForPath:(NSString *)path {}
 - (void)allocateSyncScanner {}
 - (void)allocateSyncScannerOld {}
@@ -223,7 +231,9 @@ int main(int argc,char **argv){@autoreleasepool{
 
  [first writeToFile:path atomically:NO];StablePoll(d);Check(d.myPDFKitView.document!=old,@"Partial to valid recovery");SamePosition(d.myPDFKitView,one,@"recovered");
  old=d.myPDFKitView.document;[[NSFileManager defaultManager]removeItemAtPath:path error:NULL];StablePoll(d);Check(d.myPDFKitView.document==old,@"Deleted PDF retains display");[changed writeToFile:path atomically:YES];StablePoll(d);Check(d.myPDFKitView.document!=old,@"Recreation reload");
- old=d.myPDFKitView.document;d.annotationsExist=YES;[first writeToFile:path atomically:YES];StablePoll(d);Check(d.myPDFKitView.document==old,@"Protect annotations");d.annotationsExist=NO;
+ old=d.myPDFKitView.document;Unsaved(old);[first writeToFile:path atomically:YES];StablePoll(d);Check(d.myPDFKitView.document==old,@"Protect annotations");Saved(old);
+ TSAnnotationLockEditing(old,99);StablePoll(d);Check(d.myPDFKitView.document==old,@"A typeset run that will replace the PDF blocks reload");TSAnnotationUnlockEditing(old,99);
+ TSAnnotationSetBusy(old,YES);StablePoll(d);Check(d.myPDFKitView.document==old,@"The question about annotations blocks reload");TSAnnotationSetBusy(old,NO);
  NSTask *job=[NSTask new];job.executableURL=[NSURL fileURLWithPath:@"/bin/sleep"];job.arguments=@[@"3"];
  [job launchAndReturnError:NULL];d.texTask=job;StablePoll(d);Check(d.myPDFKitView.document==old,@"Real running typesetter blocks reload");
  [job terminate];[job waitUntilExit];d.texTask=nil;
@@ -444,7 +454,7 @@ int main(int argc,char **argv){@autoreleasepool{
  r.externalPDFFollowDeadline=0;Pump(1.3);Check(r.externalPDFFollowTimer==nil,@"Off: following ends at its deadline");
  // What blocks timer reloads blocks reloads on returning.
  old=v.document;[first writeToFile:pdf atomically:YES];
- r.annotationsExist=YES;Return(NSApp);Check(v.document==old,@"Off: unsaved annotations are protected");r.annotationsExist=NO;
+ Unsaved(old);Return(NSApp);Check(v.document==old,@"Off: unsaved annotations are protected");Saved(old);
  NSTask *job=[NSTask new];job.executableURL=[NSURL fileURLWithPath:@"/bin/sleep"];job.arguments=@[@"3"];
  [job launchAndReturnError:NULL];r.texTask=job;Return(NSApp);Check(v.document==old,@"Off: typesetting in TeXShop blocks the reload");
  [job terminate];[job waitUntilExit];r.texTask=nil;
@@ -550,5 +560,5 @@ with tempfile.TemporaryDirectory(prefix='texshop-external-pdf-') as td:
   assert header.count(old)==1 and header.count('%lld:%ld", path')==1
   (p/'TSExternalPDFReload.h').write_text(header.replace(old,'info->st_mtimespec.tv_nsec, (long long)info->st_ctimespec.tv_sec, info->st_ctimespec.tv_nsec];').replace('%lld:%ld", path','%lld:%ld:%lld:%ld", path'))
  elif mutation and mutation not in mutations: raise SystemExit('unknown mutation')
- subprocess.run(['xcrun','clang','-I',str(root/'Tests'),'-w','-fobjc-arc','-framework','Cocoa','-framework','Quartz','-framework','PDFKit',*include_args(root),str(p/'test.m'),str(root/'Sources/Preview/HideView.m'),str(root/'Sources/Settings/TSPreferenceProfile.m'),str(root/'Sources/App/globals.m'),str(snapshot),str(root/'Sources/Preview/TSPreviewScrollerKeeper.m'),str(root/'Sources/Preview/TSContentWidth.m'),'-o',str(p/'test')],check=True)
+ subprocess.run(['xcrun','clang','-I',str(root/'Tests'),'-w','-fobjc-arc','-framework','Cocoa','-framework','Quartz','-framework','PDFKit',*include_args(root),str(p/'test.m'),str(root/'Sources/Preview/HideView.m'),str(root/'Sources/Settings/TSPreferenceProfile.m'),str(root/'Sources/App/globals.m'),str(snapshot),str(root/'Sources/Preview/TSPreviewScrollerKeeper.m'),str(root/'Sources/Preview/TSContentWidth.m'),str(root/'Sources/Preview/TSAnnotationGuard.m'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test'),td]+(['--ltr'] if '--ltr' in sys.argv else []),env=dict(os.environ,CFFIXED_USER_HOME=str(p/'home')),check=True)

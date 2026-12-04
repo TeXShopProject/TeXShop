@@ -1,0 +1,442 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/*
+ * TSDocument-AnnotationGuard.m
+ *
+ * The question asked before an action would lose the unsaved annotations of the Preview's
+ * PDF, and the saves of the annotation toolbar (Issue #92). See TSAnnotationGuard.h.
+ */
+
+#import "TSDocument.h"
+#import "MyPDFKitView.h"
+#import "TSAnnotationTextPopover.h"
+#import "TSExternalPDFReload.h"
+#import "globals.h"
+#import <objc/message.h>
+
+// Kept in TSDocument.m.
+@interface TSDocument (ExternalPDFState)
+- (NSUInteger)externalPDFGeneration;
+- (void)setExternalPDFGeneration:(NSUInteger)generation;
+- (void)setExternalPDFPendingSignature:(NSString *)signature;
+- (NSString *)previewPDFPath;
+@end
+
+// The question and the save panel, modal for the application.
+@interface TSAnnotationGuardPanels : NSObject <TSAnnotationGuardUI>
+@end
+
+@implementation TSAnnotationGuardPanels
+
+- (TSAnnotationAnswer)askToSaveAnnotationsOf:(NSString *)name
+{
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"Do you want to save the changes you made to the annotations of “%@”?",
+                                                                     @"Asked before typesetting, closing or quitting loses changes made to annotations; %@ is the name of the PDF"),
+                         name];
+    alert.informativeText = NSLocalizedString(@"Your changes will be lost if you don’t save them.",
+                                              @"Asked before changes made to annotations are lost");
+    NSButton *save = [alert addButtonWithTitle:NSLocalizedString(@"Save…", @"Saves the annotations before they are lost")];
+    NSButton *cancel = [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"Cancel")];
+    NSButton *dontSave = [alert addButtonWithTitle:NSLocalizedString(@"Don't Save", @"Don't Save")];
+    save.keyEquivalent = @"\r";
+    cancel.keyEquivalent = @"\033";
+    dontSave.keyEquivalent = @"d";
+    dontSave.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+    dontSave.hasDestructiveAction = YES;
+    NSModalResponse response = [alert runModal];
+    if (response == NSAlertFirstButtonReturn)
+        return TSAnnotationAnswerSave;
+    if (response == NSAlertThirdButtonReturn)
+        return TSAnnotationAnswerDontSave;
+    // Cancel, and any other way the alert ends.
+    return TSAnnotationAnswerCancel;
+}
+
+- (NSURL *)chooseURLWithName:(NSString *)name inDirectory:(NSURL *)directory
+{
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.allowedContentTypes = @[UTTypePDF];
+    panel.nameFieldStringValue = name;
+    if (directory)
+        panel.directoryURL = directory;
+    NSURL *url = [panel runModal] == NSModalResponseOK ? panel.URL : nil;
+    [panel orderOut:nil];
+    return url;
+}
+
+- (void)reportForbiddenURL:(NSURL *)url
+{
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"“%@” is replaced when the document is typeset. Save the annotations with another name.",
+                                                                     @"The annotations cannot be saved to the PDF that typesetting writes; %@ is its name"),
+                         url.lastPathComponent];
+    [alert addButtonWithTitle:NSLocalizedString(@"OK", @"OK")];
+    [alert runModal];
+}
+
+- (void)reportFailureToWriteURL:(NSURL *)url
+{
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.alertStyle = NSAlertStyleWarning;
+    alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"The annotations could not be saved to “%@”.",
+                                                                     @"Writing the annotated PDF failed; %@ is the name of the file"),
+                         url.lastPathComponent];
+    [alert addButtonWithTitle:NSLocalizedString(@"OK", @"OK")];
+    [alert runModal];
+}
+
+@end
+
+// Tests put their own answers in place of the panels.
+static id<TSAnnotationGuardUI> TSAnnotationGuardUIInUse;
+
+void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui)
+{
+    TSAnnotationGuardUIInUse = ui;
+}
+
+static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
+{
+    if (TSAnnotationGuardUIInUse == nil)
+        TSAnnotationGuardUIInUse = [[TSAnnotationGuardPanels alloc] init];
+    return TSAnnotationGuardUIInUse;
+}
+
+
+// Passed to NSDocument in place of the caller of canCloseDocumentWithDelegate:...: "Don't Save"
+// is taken back when the close does not happen, or when the PDF changed meanwhile.
+@interface TSAnnotationCloseReply : NSObject
+@property (weak) TSDocument *document;
+@property (strong) id delegate;
+@property SEL selector;
+@property void *contextInfo;
+@property TSAnnotationToken token;
+@end
+
+@implementation TSAnnotationCloseReply
+
+- (void)document:(NSDocument *)document shouldClose:(BOOL)shouldClose contextInfo:(void *)contextInfo
+{
+    TSDocument *host = self.document;
+    if (shouldClose && host && ![host annotationModelMayBeDiscardedWithToken:self.token])
+        shouldClose = NO;
+    if (!shouldClose)
+        [host revokeAnnotationDiscardWithToken:self.token];
+    if (self.delegate && self.selector)
+        ((void (*)(id, SEL, NSDocument *, BOOL, void *))objc_msgSend)(self.delegate, self.selector, document, shouldClose, self.contextInfo);
+    CFBridgingRelease((__bridge CFTypeRef)self);
+}
+
+@end
+
+@implementation TSDocument (AnnotationGuard)
+
+- (PDFDocument *)annotationModel
+{
+    PDFView *view = self.myPDFKitView;
+    return [view isKindOfClass:[MyPDFKitView class]] ? view.document : nil;
+}
+
+- (BOOL)annotationPDFUpdatePending
+{
+    return _annotationPDFUpdatePending;
+}
+
+- (void)setAnnotationPDFUpdatePending:(BOOL)pending
+{
+    _annotationPDFUpdatePending = pending;
+}
+
+// The PDF that typesetting writes: saving the annotations over it would lose them at once.
+- (NSArray<NSURL *> *)annotationForbiddenURLs
+{
+    NSMutableArray<NSURL *> *urls = [NSMutableArray array];
+    NSString *path = [self previewPDFPath];
+    if (path && ![self documentIsPDF])
+        [urls addObject:[NSURL fileURLWithPath:path]];
+    // The private copy the PDF is read from is never written.
+    NSURL *clone = TSExternalPDFCloneURL(self.annotationModel);
+    if (clone)
+        [urls addObject:clone];
+    return urls;
+}
+
+- (NSString *)annotationShownName
+{
+    NSString *path = [self previewPDFPath];
+    return path.lastPathComponent ?: self.displayName;
+}
+
+- (NSURL *)annotationDefaultDirectory
+{
+    NSString *path = [self previewPDFPath];
+    return path ? [NSURL fileURLWithPath:path.stringByDeletingLastPathComponent isDirectory:YES] : nil;
+}
+
+- (NSString *)annotationDefaultNameWithSuffix:(NSString *)suffix
+{
+    NSString *base = [self annotationShownName].stringByDeletingPathExtension;
+    return [[base stringByAppendingString:suffix] stringByAppendingPathExtension:@"pdf"];
+}
+
+- (void)noteAnnotationSaveToURL:(NSURL *)url
+{
+    if (_annotationRescueURLs == nil)
+        _annotationRescueURLs = [NSMutableArray array];
+    BOOL known = NO;
+    for (NSURL *other in _annotationRescueURLs)
+        if (TSAnnotationSameFile(other, url))
+            known = YES;
+    if (!known)
+        [_annotationRescueURLs addObject:url];
+    _annotationSaveURL = url;
+    // A PDF opened by itself saved over its own file: what was read from the file before is
+    // not shown over the saved annotations.
+    NSString *path = [self previewPDFPath];
+    if ([self documentIsPDF] && path && TSAnnotationSameFile(url, [NSURL fileURLWithPath:path])) {
+        self.externalPDFGeneration = self.externalPDFGeneration + 1;
+        self.externalPDFPendingSignature = nil;
+    }
+}
+
+- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive
+{
+    PDFDocument *model = self.annotationModel;
+    if (model == nil)
+        return TSAnnotationGuardContinue;
+    if (TSAnnotationIsBusy(model)) {
+        if (interactive)
+            NSBeep();
+        return TSAnnotationGuardRefused;
+    }
+    // The text being edited goes into its annotation first: it is kept whatever is chosen.
+    [self annotationsWillBeSaved];
+    TSAnnotationSaveTarget *target = [[TSAnnotationSaveTarget alloc] init];
+    target.shownName = [self annotationShownName];
+    target.fileName = _annotationSaveURL.lastPathComponent ?: [self annotationDefaultNameWithSuffix:@"-Annotated"];
+    target.directory = _annotationSaveURL.URLByDeletingLastPathComponent ?: [self annotationDefaultDirectory];
+    target.forbiddenURLs = [self annotationForbiddenURLs];
+    TSAnnotationGuardResult result = TSAnnotationGuardRun(model, token, interactive, target, TSAnnotationGuardUI());
+    if (target.savedURL)
+        [self noteAnnotationSaveToURL:target.savedURL];
+    return result;
+}
+
+- (BOOL)annotationModelMayBeDiscardedWithToken:(TSAnnotationToken)token
+{
+    PDFDocument *model = self.annotationModel;
+    return !TSAnnotationIsBusy(model) && TSAnnotationMayDiscard(model, token);
+}
+
+- (void)revokeAnnotationDiscardWithToken:(TSAnnotationToken)token
+{
+    TSAnnotationRevokeDiscard(self.annotationModel, token);
+}
+
+- (void)saveAnnotationsOfModel:(PDFDocument *)model output:(PDFDocument *)output allPages:(BOOL)allPages
+{
+    id<TSAnnotationGuardUI> ui = TSAnnotationGuardUI();
+    NSURL *last = allPages ? _annotationSaveURL : _annotationExportURL;
+    NSString *name = last.lastPathComponent ?: [self annotationDefaultNameWithSuffix:allPages ? @"-Annotated" : @"-AnnotatedPages"];
+    NSURL *directory = last.URLByDeletingLastPathComponent ?: [self annotationDefaultDirectory];
+    NSArray<NSURL *> *forbidden = [self annotationForbiddenURLs];
+    TSAnnotationSetBusy(model, YES);
+    @try {
+        for (;;) {
+            NSURL *url = [ui chooseURLWithName:name inDirectory:directory];
+            if (url == nil)
+                return;
+            name = url.lastPathComponent;
+            directory = url.URLByDeletingLastPathComponent;
+            BOOL refused = NO;
+            for (NSURL *other in forbidden)
+                if (TSAnnotationSameFile(url, other))
+                    refused = YES;
+            if (refused) {
+                [ui reportForbiddenURL:url];
+                continue;
+            }
+            // The pages with annotations are an export: the PDF stays unsaved.
+            BOOL written = allPages ? TSAnnotationWriteAllPages(model, url) : [output writeToURL:url];
+            if (!written) {
+                [ui reportFailureToWriteURL:url];
+                return;
+            }
+            if (allPages)
+                [self noteAnnotationSaveToURL:url];
+            else
+                _annotationExportURL = url;
+            return;
+        }
+    }
+    @finally {
+        TSAnnotationSetBusy(model, NO);
+    }
+}
+
++ (NSArray<NSURL *> *)annotationProtectedFiles
+{
+    NSMutableArray<NSURL *> *files = [NSMutableArray array];
+    for (NSDocument *document in [[NSDocumentController sharedDocumentController] documents])
+        if ([document isKindOfClass:[TSDocument class]] && ((TSDocument *)document)->_annotationRescueURLs)
+            [files addObjectsFromArray:((TSDocument *)document)->_annotationRescueURLs];
+    return files;
+}
+
+- (void)annotationGuardedCloseWithDelegate:(id)delegate shouldCloseSelector:(SEL)shouldCloseSelector
+                               contextInfo:(void *)contextInfo
+                                     token:(TSAnnotationToken)token
+                               interactive:(BOOL)interactive
+                                     ahead:(void (^)(id delegate, SEL selector, void *contextInfo))ahead
+{
+    if (!TSAnnotationGuardGoesOn([self guardAnnotationsWithToken:token interactive:interactive])) {
+        if (delegate && shouldCloseSelector)
+            ((void (*)(id, SEL, NSDocument *, BOOL, void *))objc_msgSend)(delegate, shouldCloseSelector, self, NO, contextInfo);
+        return;
+    }
+    TSAnnotationCloseReply *reply = [[TSAnnotationCloseReply alloc] init];
+    reply.document = self;
+    reply.delegate = delegate;
+    reply.selector = shouldCloseSelector;
+    reply.contextInfo = contextInfo;
+    reply.token = token;
+    // Kept until NSDocument answers.
+    CFBridgingRetain(reply);
+    ahead(reply, @selector(document:shouldClose:contextInfo:), NULL);
+}
+
+#pragma mark AppleScript
+
+// Whether a script command may show the question: not when its sender said it may not
+// interact. Commands sent within TeXShop (macros) carry no level and may.
+static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
+{
+    NSAppleEventDescriptor *level = [command.appleEvent attributeDescriptorForKeyword:keyInteractLevelAttr];
+    if (level == nil)
+        return YES;
+    return (level.int32Value & 0x30) != kAENeverInteract;
+}
+
+- (void)refuseScriptCommandForAnnotations:(NSScriptCommand *)command
+{
+    command.scriptErrorNumber = errAEEventFailed;
+    command.scriptErrorString = [NSString stringWithFormat:NSLocalizedString(@"The annotations of “%@” are not saved.",
+                                                                             @"A script asked for an action that would lose unsaved annotations; %@ is the name of the PDF"),
+                                 [self annotationShownName]];
+}
+
+- (BOOL)annotationScriptCommand:(NSScriptCommand *)command mayTypesetWithEngine:(NSInteger)engine
+{
+    BOOL interactive = TSAnnotationScriptMayInteract(command);
+    PDFDocument *model = self.annotationModel;
+    if ([self typesetMayReplacePreviewWithEngine:engine]
+        && (TSAnnotationIsBusy(model) || (!interactive && TSAnnotationIsDirty(model)))) {
+        [self refuseScriptCommandForAnnotations:command];
+        return NO;
+    }
+    _typesetMayAskNext = interactive;
+    return YES;
+}
+
+- (void)refreshPDFForScriptCommand:(NSScriptCommand *)command front:(BOOL)front
+{
+    BOOL interactive = TSAnnotationScriptMayInteract(command);
+    PDFDocument *model = self.annotationModel;
+    if (TSAnnotationIsBusy(model) || (!interactive && TSAnnotationIsDirty(model))) {
+        [self refuseScriptCommandForAnnotations:command];
+        return;
+    }
+    [self refreshPDFAndBringFront:front interactive:interactive];
+}
+
+// close saving no: the script lets the annotations go. Otherwise they are asked about.
+- (id)handleCloseScriptCommand:(NSCloseCommand *)command
+{
+    PDFDocument *model = self.annotationModel;
+    if (TSAnnotationIsBusy(model)) {
+        [self refuseScriptCommandForAnnotations:command];
+        return nil;
+    }
+    if (command.saveOptions == NSSaveOptionsNo) {
+        if (TSAnnotationIsDirty(model))
+            TSAnnotationApproveDiscard(model, TSAnnotationTokenClose);
+    } else if (!TSAnnotationGuardGoesOn([self guardAnnotationsWithToken:TSAnnotationTokenClose
+                                                            interactive:TSAnnotationScriptMayInteract(command)])) {
+        [self refuseScriptCommandForAnnotations:command];
+        return nil;
+    }
+    return [super handleCloseScriptCommand:command];
+}
+
+#pragma mark Typesetting
+
+// A root file typesets for the file that asked: what was asked goes along with the request.
+- (void)takeTypesetRequestOptionsFrom:(TSDocument *)document
+{
+    _trashAUXForNextRequest = document->_trashAUXRequest != 0;
+    _trashAUXNextPDF = document->_trashAUXPDF;
+    _typesetMayAskNext = document->_typesetMayAsk;
+    document->_trashAUXRequest = 0;
+}
+
+// BibTeX and MakeIndex leave the PDF alone; every other engine may write it.
+- (BOOL)typesetMayReplacePreviewWithEngine:(NSInteger)engine
+{
+    return engine != BibtexEngine && engine != IndexEngine;
+}
+
+// Asks before the PDF is replaced, keeps it from being edited until the run ends, then trashes
+// the files Trash Aux & Typeset asked for. NO: the request goes no further.
+- (BOOL)annotationsLetTypesetStart
+{
+    NSInteger engine = useTempEngine ? tempEngine : whichEngine;
+    BOOL trash = _trashAUXRequest != 0;
+    _trashAUXRequest = 0;
+    TSAnnotationToken token = TSAnnotationTokenForTypeset(typesetRequest);
+    PDFDocument *model = self.annotationModel;
+    BOOL locked = NO;
+    if (model && [self typesetMayReplacePreviewWithEngine:engine]) {
+        if (!TSAnnotationGuardGoesOn([self guardAnnotationsWithToken:token interactive:_typesetMayAsk]))
+            return NO;
+        TSAnnotationLockEditing(model, token);
+        locked = YES;
+    }
+    if (trash) {
+        _trashAUXPDFOverride = _trashAUXPDF ? 1 : 0;
+        BOOL trashed = [self trashAUXFilesAggressively:NO];
+        _trashAUXPDFOverride = -1;
+        if (!trashed) {
+            if (locked) {
+                TSAnnotationUnlockEditing(model, token);
+                TSAnnotationRevokeDiscard(model, token);
+            }
+            return NO;
+        }
+    }
+    return YES;
+}
+
+// The run ended: whether its PDF is shown. A PDF that may not be discarded stays, and the new
+// one is shown after the next question (Command-1, or the next typeset run).
+- (BOOL)keepAnnotatedPDFAfterTypeset
+{
+    PDFDocument *model = self.annotationModel;
+    if (!TSAnnotationIsBusy(model) && TSAnnotationMayDiscard(model, TSAnnotationTokenForTypeset(typesetRequest))) {
+        _annotationPDFUpdatePending = NO;
+        return NO;
+    }
+    _annotationPDFUpdatePending = YES;
+    return YES;
+}
+
+- (void)endTypesetAnnotationLock
+{
+    PDFDocument *model = self.annotationModel;
+    TSAnnotationToken owner = TSAnnotationEditingLockOwner(model);
+    if (owner >= TSAnnotationTokenForTypeset(0)) {
+        TSAnnotationUnlockEditing(model, owner);
+        TSAnnotationRevokeDiscard(model, owner);
+    }
+}
+
+@end

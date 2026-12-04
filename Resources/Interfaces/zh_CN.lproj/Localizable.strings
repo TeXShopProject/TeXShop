@@ -618,3 +618,16 @@
 "Show Source" = "显示源代码";
 /* Tab at the edge of the single window, over the Preview folded away */
 "Show Preview" = "显示预览";
+
+/* Asked before typesetting, closing or quitting loses changes made to annotations (#92) */
+"Do you want to save the changes you made to the annotations of “%@”?" = "要存储对“%@”的批注所做的更改吗？";
+/* Asked before changes made to annotations are lost (#92) */
+"Your changes will be lost if you don’t save them." = "如果不存储，你的更改将会丢失。";
+/* Saves the annotations before they are lost (#92) */
+"Save…" = "存储…";
+/* The annotations cannot be saved to the PDF that typesetting writes (#92) */
+"“%@” is replaced when the document is typeset. Save the annotations with another name." = "排版文稿时会替换“%@”。请以其他名称存储批注。";
+/* Writing the annotated PDF failed (#92) */
+"The annotations could not be saved to “%@”." = "无法将批注存储到“%@”。";
+/* A script asked for an action that would lose unsaved annotations (#92) */
+"The annotations of “%@” are not saved." = "“%@”的批注尚未存储。";

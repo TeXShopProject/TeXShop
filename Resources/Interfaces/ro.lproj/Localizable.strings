@@ -621,3 +621,16 @@
 "Show Source" = "Afișați sursa";
 /* Tab at the edge of the single window, over the Preview folded away */
 "Show Preview" = "Afișați previzualizarea";
+
+/* Asked before typesetting, closing or quitting loses changes made to annotations (#92) */
+"Do you want to save the changes you made to the annotations of “%@”?" = "Doriți să salvați modificările făcute adnotărilor din „%@”?";
+/* Asked before changes made to annotations are lost (#92) */
+"Your changes will be lost if you don’t save them." = "Modificările se vor pierde dacă nu le salvați.";
+/* Saves the annotations before they are lost (#92) */
+"Save…" = "Salvați…";
+/* The annotations cannot be saved to the PDF that typesetting writes (#92) */
+"“%@” is replaced when the document is typeset. Save the annotations with another name." = "„%@” este înlocuit la compilarea documentului. Salvați adnotările cu alt nume.";
+/* Writing the annotated PDF failed (#92) */
+"The annotations could not be saved to “%@”." = "Adnotările nu au putut fi salvate în „%@”.";
+/* A script asked for an action that would lose unsaved annotations (#92) */
+"The annotations of “%@” are not saved." = "Adnotările din „%@” nu sunt salvate.";

@@ -151,11 +151,7 @@
     NSRect         selectedBounds;
     PDFPage        *selectedPage;
     BOOL           withBorder;
-    BOOL           fromTypesetOrQuit; // NO if SaveAnnotationsCalledDirectly
     BOOL           annotationsFound;
-    BOOL           firstTimeSave;
-    NSString       *nameValue;
-    NSURL          *locationURL;
 
     
 	
@@ -472,7 +468,8 @@
 - (BOOL) annotationEditMode;
 - (PDFAnnotation *) selectedAnnotationForEditing;
 - (void) saveAnnotations: (id)sender;
-- (void)callSaveAnnotations;
+- (BOOL) annotationEditAllowed;
+- (void) noteAnnotationEdit;
 - (void) toggleEditMode: (id)sender;
 
 - (BOOL)annotationDrawPage: (PDFPage *)page;

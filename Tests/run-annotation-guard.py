@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""The question asked before unsaved annotations are lost (Issue #92), with production code and
+nothing on screen.
+
+Compiles the production TSAnnotationGuard.m and the document's save methods (from
+TSDocument-AnnotationGuard.m, verbatim, in a stand-in document) with a scripted user in place of the
+alert and the save panel, and real PDFs and files in a private folder. Checks:
+- the state of a PDF: unsaved after an edit, saved after all its pages were written; a save that
+  started earlier does not take back a later one;
+- "Don't Save" lets only the action it was given for discard the PDF, only until the PDF changes,
+  and can be taken back by that action only; nothing is discarded while the question is up;
+- a typeset run's lock: only its owner unlocks it;
+- the question: Save, Don't Save, Cancel; the save panel cancelled; a file typesetting replaces
+  refused and the panel shown again; a write that fails; an edit made while the panel was up; no one
+  to ask; a question already up; a saved PDF, which asks nothing;
+- the document: the text being edited goes in first; the PDF beside a source cannot be chosen, a PDF
+  opened by itself may be saved over its own file; the names proposed; the pages with annotations
+  are an export, which leaves the PDF unsaved; the files saved to are remembered;
+- Trash Aux: files the annotations were saved to, and folders that hold them, stay, also through
+  a symbolic link or another case; nothing is trashed when such a file cannot be identified.
+
+--mutations breaks each rule in turn; every mutation must make the test fail.
+"""
+from pathlib import Path
+import subprocess, sys, tempfile
+from production_fragments import method, verify_embedded
+from source_tree import include_args
+
+root = Path(__file__).resolve().parents[1]
+guard = (root / 'Sources/Preview/TSAnnotationGuard.m').read_text(encoding='utf-8')
+category = (root / 'Sources/Document/TSDocument-AnnotationGuard.m').read_text(encoding='utf-8')
+names = ['- (NSArray<NSURL *> *)annotationForbiddenURLs', '- (NSString *)annotationShownName',
+         '- (NSURL *)annotationDefaultDirectory', '- (NSString *)annotationDefaultNameWithSuffix:',
+         '- (void)noteAnnotationSaveToURL:', '- (TSAnnotationGuardResult)guardAnnotationsWithToken:',
+         '- (BOOL)annotationModelMayBeDiscardedWithToken:', '- (void)revokeAnnotationDiscardWithToken:',
+         '- (void)saveAnnotationsOfModel:']
+methods = [method(category, n) for n in names]
+fragments = [(n, category, m) for n, m in zip(names, methods)]
+
+PROGRAM = r'''
+#import <Cocoa/Cocoa.h>
+#import "TestAppKitIsolation.h"
+#import "TSAnnotationGuard.h"
+static int failures;
+#define CHECK(c, m) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, m); failures++; } } while (0)
+
+// The user, scripted: the answers to the question and the files chosen in the save panel, in order.
+@interface User : NSObject <TSAnnotationGuardUI>
+@property NSMutableArray *answers, *choices;
+@property NSMutableArray<NSString *> *log;
+@property NSUInteger asked, panels, forbidden, failed;
+@property (copy) NSString *lastName;
+@property (copy) NSURL *lastDirectory;
+@property (copy) void (^duringPanel)(void);
+@end
+@implementation User
+- (instancetype)init { if ((self = [super init])) { _answers = [NSMutableArray array]; _choices = [NSMutableArray array]; _log = [NSMutableArray array]; } return self; }
+- (TSAnnotationAnswer)askToSaveAnnotationsOf:(NSString *)name
+{
+    self.asked++; [self.log addObject:@"asked"];
+    NSNumber *a = self.answers.firstObject; if (a) [self.answers removeObjectAtIndex:0];
+    return a ? (TSAnnotationAnswer)a.integerValue : TSAnnotationAnswerCancel;
+}
+- (NSURL *)chooseURLWithName:(NSString *)name inDirectory:(NSURL *)directory
+{
+    self.panels++; self.lastName = name; self.lastDirectory = directory;
+    if (self.duringPanel) { self.duringPanel(); self.duringPanel = nil; }
+    id c = self.choices.firstObject; if (c) [self.choices removeObjectAtIndex:0];
+    return [c isKindOfClass:[NSURL class]] ? c : nil;
+}
+- (void)reportForbiddenURL:(NSURL *)url { self.forbidden++; }
+- (void)reportFailureToWriteURL:(NSURL *)url { self.failed++; }
+@end
+static User *user;
+static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void) { return user; }
+static NSURL *cloneURL;
+static NSURL *TSExternalPDFCloneURL(PDFDocument *model) { return cloneURL; }
+
+// The document, reduced to what the save methods use.
+@interface TSDocument : NSObject {
+@public
+    NSMutableArray<NSURL *> *_annotationRescueURLs;
+    NSURL *_annotationSaveURL, *_annotationExportURL;
+}
+@property PDFDocument *annotationModel;
+@property (copy) NSString *pdfPath, *displayName;
+@property BOOL isPDF;
+@property NSUInteger externalPDFGeneration, commits;
+@property (copy) NSString *externalPDFPendingSignature;
+@end
+@implementation TSDocument
+- (NSString *)previewPDFPath { return self.pdfPath; }
+- (BOOL)documentIsPDF { return self.isPDF; }
+- (void)annotationsWillBeSaved { self.commits++; [user.log addObject:@"committed"]; if (self.annotationModel) TSAnnotationNoteEdit(self.annotationModel); }
+METHODS
+@end
+
+static PDFDocument *MakePDF(void)
+{
+    NSMutableData *data = [NSMutableData data];
+    CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
+    CGRect box = CGRectMake(0, 0, 200, 200);
+    CGContextRef context = CGPDFContextCreate(consumer, &box, NULL);
+    for (int i = 0; i < 2; i++) { CGPDFContextBeginPage(context, NULL); CGPDFContextEndPage(context); }
+    CGPDFContextClose(context); CGContextRelease(context); CGDataConsumerRelease(consumer);
+    return [[PDFDocument alloc] initWithData:data];
+}
+static NSURL *folder;
+static NSURL *In(NSString *path) { return [folder URLByAppendingPathComponent:path]; }
+static void Touch(NSURL *url) {
+    [NSFileManager.defaultManager createDirectoryAtURL:url.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:NULL];
+    [[NSData data] writeToURL:url atomically:NO];
+}
+static BOOL Exists(NSURL *url) { return [NSFileManager.defaultManager fileExistsAtPath:url.path]; }
+
+static void TestState(void)
+{
+    PDFDocument *m = MakePDF();
+    CHECK(!TSAnnotationIsDirty(m) && TSAnnotationMayDiscard(m, TSAnnotationTokenNone), "a PDF nobody edited is saved");
+    TSAnnotationNoteEdit(m);
+    CHECK(TSAnnotationIsDirty(m), "an edit makes the PDF unsaved");
+    CHECK(!TSAnnotationMayDiscard(m, TSAnnotationTokenClose) && !TSAnnotationMayDiscard(m, TSAnnotationTokenNone), "an unsaved PDF may not be discarded");
+    NSUInteger early = TSAnnotationEditGeneration(m);
+    TSAnnotationNoteEdit(m);
+    TSAnnotationNoteFullSave(m, TSAnnotationEditGeneration(m));
+    CHECK(!TSAnnotationIsDirty(m), "writing all pages saves the PDF");
+    TSAnnotationNoteFullSave(m, early);
+    CHECK(!TSAnnotationIsDirty(m), "a save that started earlier does not take back a later one");
+
+    TSAnnotationNoteEdit(m);
+    TSAnnotationApproveDiscard(m, TSAnnotationTokenClose);
+    CHECK(TSAnnotationMayDiscard(m, TSAnnotationTokenClose), "Don't Save lets its action discard the PDF");
+    CHECK(!TSAnnotationMayDiscard(m, TSAnnotationTokenQuit) && !TSAnnotationMayDiscard(m, TSAnnotationTokenForTypeset(1)), "only that action");
+    CHECK(TSAnnotationIsDirty(m), "Don't Save leaves the PDF unsaved until it is discarded");
+    TSAnnotationRevokeDiscard(m, TSAnnotationTokenQuit);
+    CHECK(TSAnnotationMayDiscard(m, TSAnnotationTokenClose), "another action cannot take it back");
+    TSAnnotationRevokeDiscard(m, TSAnnotationTokenClose);
+    CHECK(!TSAnnotationMayDiscard(m, TSAnnotationTokenClose), "the action that stops takes it back");
+    TSAnnotationApproveDiscard(m, TSAnnotationTokenClose);
+    TSAnnotationNoteEdit(m);
+    CHECK(!TSAnnotationMayDiscard(m, TSAnnotationTokenClose), "an edit after Don't Save is not let go");
+    TSAnnotationApproveDiscard(m, TSAnnotationTokenNone);
+    CHECK(!TSAnnotationMayDiscard(m, TSAnnotationTokenNone), "a reload nobody asked for never discards an unsaved PDF");
+
+    TSAnnotationToken run = TSAnnotationTokenForTypeset(7), other = TSAnnotationTokenForTypeset(8);
+    CHECK(run != other && run != TSAnnotationTokenClose && run != TSAnnotationTokenQuit && run != TSAnnotationTokenRefresh, "every run has its own token");
+    TSAnnotationLockEditing(m, run);
+    CHECK(!TSAnnotationEditingAllowed(m), "a run that will replace the PDF locks it");
+    TSAnnotationUnlockEditing(m, other);
+    CHECK(!TSAnnotationEditingAllowed(m) && TSAnnotationEditingLockOwner(m) == run, "another run does not unlock it");
+    TSAnnotationUnlockEditing(m, run);
+    CHECK(TSAnnotationEditingAllowed(m), "its owner unlocks it");
+    TSAnnotationSetBusy(m, YES);
+    CHECK(!TSAnnotationEditingAllowed(m), "no edits while the question is up");
+    TSAnnotationSetBusy(m, NO);
+}
+
+static TSAnnotationSaveTarget *Target(NSArray<NSURL *> *forbidden)
+{
+    TSAnnotationSaveTarget *t = [TSAnnotationSaveTarget new];
+    t.shownName = @"main.pdf"; t.fileName = @"main-Annotated.pdf"; t.directory = folder; t.forbiddenURLs = forbidden;
+    return t;
+}
+
+static void TestQuestion(void)
+{
+    PDFDocument *m = MakePDF();
+    user = [User new];
+    CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenClose, YES, Target(@[]), user) == TSAnnotationGuardContinue && user.asked == 0, "a saved PDF asks nothing");
+    TSAnnotationNoteEdit(m);
+    CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenClose, NO, Target(@[]), user) == TSAnnotationGuardRefused && user.asked == 0, "no one to ask: refused, not discarded");
+    TSAnnotationSetBusy(m, YES);
+    CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenClose, YES, Target(@[]), user) == TSAnnotationGuardRefused && user.asked == 0, "a question already up: refused");
+    TSAnnotationSetBusy(m, NO);
+
+    [user.answers addObject:@(TSAnnotationAnswerCancel)];
+    CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenClose, YES, Target(@[]), user) == TSAnnotationGuardCancelled && TSAnnotationIsDirty(m), "Cancel keeps the PDF unsaved");
+    CHECK(!TSAnnotationIsBusy(m), "the question is over");
+
+    [user.answers addObject:@(TSAnnotationAnswerDontSave)];
+    CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenQuit, YES, Target(@[]), user) == TSAnnotationGuardDiscardApproved, "Don't Save goes on");
+    CHECK(TSAnnotationMayDiscard(m, TSAnnotationTokenQuit) && !TSAnnotationMayDiscard(m, TSAnnotationTokenClose), "for quitting only");
+    NSUInteger asked = user.asked;
+    CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenQuit, YES, Target(@[]), user) == TSAnnotationGuardContinue && user.asked == asked, "the same action is not asked twice");
+    TSAnnotationRevokeDiscard(m, TSAnnotationTokenQuit);
+
+    // Save: the panel cancelled.
+    [user.answers addObject:@(TSAnnotationAnswerSave)];
+    CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenClose, YES, Target(@[]), user) == TSAnnotationGuardCancelled && TSAnnotationIsDirty(m), "the save panel cancelled cancels the action");
+    // A file the action replaces: refused, and the panel is shown again with that name.
+    NSURL *generated = In(@"main.pdf"), *rescue = In(@"Rescue.pdf");
+    [[NSData data] writeToURL:generated atomically:NO];
+    [user.answers addObject:@(TSAnnotationAnswerSave)];
+    [user.choices addObjectsFromArray:@[In(@"./MAIN.pdf"), rescue]];
+    TSAnnotationSaveTarget *t = Target(@[generated]);
+    NSUInteger panels = user.panels;
+    CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenClose, YES, t, user) == TSAnnotationGuardContinue, "a save goes on");
+    CHECK(user.forbidden == 1 && user.panels == panels + 2, "the PDF typesetting writes is refused, also in another case");
+    CHECK(!TSAnnotationIsDirty(m) && Exists(rescue) && [t.savedURL isEqual:rescue], "the PDF is saved where the user chose");
+    CHECK([[[NSData alloc] initWithContentsOfURL:generated] length] == 0, "the PDF typesetting writes is untouched");
+    // A write that fails.
+    TSAnnotationNoteEdit(m);
+    [user.answers addObject:@(TSAnnotationAnswerSave)];
+    [user.choices addObject:In(@"missing-folder/x.pdf")];
+    CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenClose, YES, Target(@[]), user) == TSAnnotationGuardCancelled && user.failed == 1 && TSAnnotationIsDirty(m), "a failed write is reported and cancels");
+    // While the question and the panel are up, the PDF cannot be edited, and other actions are refused.
+    [user.answers addObject:@(TSAnnotationAnswerSave)];
+    [user.choices addObject:In(@"During.pdf")];
+    __block BOOL editable = YES, refused = NO;
+    user.duringPanel = ^{ editable = TSAnnotationEditingAllowed(m); refused = TSAnnotationGuardRun(m, TSAnnotationTokenQuit, YES, Target(@[]), user) == TSAnnotationGuardRefused; };
+    CHECK(TSAnnotationGuardRun(m, TSAnnotationTokenClose, YES, Target(@[]), user) == TSAnnotationGuardContinue && !editable && refused, "no edits and no other question while the panel is up");
+}
+
+static void TestDocument(void)
+{
+    user = [User new];
+    TSDocument *d = [TSDocument new];
+    d.annotationModel = MakePDF();
+    d.pdfPath = In(@"doc/main.pdf").path; d.displayName = @"main.tex";
+    Touch(In(@"doc/main.pdf"));
+    // Closing asks once; the text being edited goes in first.
+    [user.answers addObject:@(TSAnnotationAnswerSave)];
+    [user.choices addObjectsFromArray:@[In(@"doc/main.pdf"), In(@"doc/kept.pdf")]];
+    TSAnnotationGuardResult r = [d guardAnnotationsWithToken:TSAnnotationTokenClose interactive:YES];
+    CHECK([user.log.firstObject isEqual:@"committed"] && user.asked == 1, "the text being edited goes in before the question");
+    CHECK(r == TSAnnotationGuardContinue && user.forbidden == 1, "the PDF beside the source cannot be chosen");
+    CHECK([user.lastName isEqual:@"main.pdf"], "the panel comes back with the name chosen");
+    CHECK(d->_annotationRescueURLs.count == 1 && [d->_annotationSaveURL isEqual:In(@"doc/kept.pdf")], "the file saved to is remembered");
+    // The next save proposes that file.
+    TSAnnotationNoteEdit(d.annotationModel);
+    [user.answers addObject:@(TSAnnotationAnswerCancel)];
+    [d guardAnnotationsWithToken:TSAnnotationTokenClose interactive:YES];
+    TSAnnotationNoteEdit(d.annotationModel);
+    [user.answers addObject:@(TSAnnotationAnswerSave)];
+    [d guardAnnotationsWithToken:TSAnnotationTokenClose interactive:YES];
+    CHECK([user.lastName isEqual:@"kept.pdf"], "the file saved to last is proposed");
+
+    // Save Annotations…: all pages, then the pages with annotations, each with its own name.
+    TSDocument *e = [TSDocument new];
+    e.annotationModel = MakePDF(); e.pdfPath = In(@"e/paper.pdf").path; e.displayName = @"paper.tex";
+    Touch(In(@"e/paper.pdf"));
+    TSAnnotationNoteEdit(e.annotationModel);
+    [user.choices addObject:In(@"e/full.pdf")];
+    [e saveAnnotationsOfModel:e.annotationModel output:e.annotationModel allPages:YES];
+    CHECK([user.lastName isEqual:@"paper-Annotated.pdf"] && [user.lastDirectory.path isEqual:In(@"e").path], "all pages: name and folder proposed");
+    CHECK(Exists(In(@"e/full.pdf")) && !TSAnnotationIsDirty(e.annotationModel), "all pages saved: the PDF is saved");
+    TSAnnotationNoteEdit(e.annotationModel);
+    PDFDocument *pages = MakePDF();
+    [user.choices addObject:In(@"e/pages.pdf")];
+    [e saveAnnotationsOfModel:e.annotationModel output:pages allPages:NO];
+    CHECK([user.lastName isEqual:@"paper-AnnotatedPages.pdf"], "the pages with annotations: their own name");
+    CHECK(Exists(In(@"e/pages.pdf")) && TSAnnotationIsDirty(e.annotationModel), "an export leaves the PDF unsaved");
+    CHECK(e->_annotationRescueURLs.count == 1, "an export is not a rescue file");
+    [user.choices addObject:In(@"e/full.pdf")];
+    [e saveAnnotationsOfModel:e.annotationModel output:e.annotationModel allPages:YES];
+    CHECK([user.lastName isEqual:@"full.pdf"], "all pages remembers its own file");
+    CHECK(!TSAnnotationIsBusy(e.annotationModel), "nothing stays busy");
+
+    // A PDF opened by itself may be saved over its own file; its private copy never.
+    TSDocument *p = [TSDocument new];
+    p.annotationModel = MakePDF(); p.isPDF = YES; p.pdfPath = In(@"p/own.pdf").path; p.displayName = @"own.pdf";
+    Touch(In(@"p/own.pdf")); Touch(In(@"p/clone.pdf"));
+    cloneURL = In(@"p/clone.pdf");
+    p.externalPDFPendingSignature = @"seen"; p.externalPDFGeneration = 4;
+    TSAnnotationNoteEdit(p.annotationModel);
+    [user.choices addObjectsFromArray:@[In(@"p/clone.pdf"), In(@"p/own.pdf")]];
+    NSUInteger forbidden = user.forbidden;
+    [p saveAnnotationsOfModel:p.annotationModel output:p.annotationModel allPages:YES];
+    CHECK(user.forbidden == forbidden + 1, "the private copy cannot be chosen");
+    CHECK(!TSAnnotationIsDirty(p.annotationModel) && [[NSData dataWithContentsOfURL:In(@"p/own.pdf")] length] > 0, "the PDF is saved over its own file");
+    CHECK(p.externalPDFGeneration == 5 && p.externalPDFPendingSignature == nil, "a change of the file seen before is not loaded over it");
+    cloneURL = nil;
+
+    // Trash Aux keeps the files saved to and the folders that hold them.
+    NSURL *rescue = In(@"t/main.aux/rescue.pdf"), *same = In(@"t/other/rescue.pdf");
+    Touch(rescue); Touch(same); Touch(In(@"t/main.log"));
+    [NSFileManager.defaultManager createSymbolicLinkAtURL:In(@"t/link") withDestinationURL:In(@"t/main.aux") error:NULL];
+    NSArray<NSString *> *kept = nil;
+    NSArray *candidates = @[In(@"t/main.aux").path, In(@"t/main.log").path, same.path, In(@"t/MAIN.AUX/rescue.pdf").path, In(@"t/link/rescue.pdf").path];
+    CHECK(TSAnnotationFilterProtected(candidates, @[rescue], &kept), "the rescue file is identified");
+    CHECK([kept isEqual:(@[In(@"t/main.log").path, same.path])], "the rescue file and the folder that holds it stay; another file of that name goes");
+    CHECK(TSAnnotationFilterProtected(candidates, @[In(@"t/gone.pdf")], &kept) && kept.count == candidates.count, "a rescue file that is gone protects nothing");
+    CHECK(TSAnnotationSameFile(In(@"t/link/rescue.pdf"), rescue) && TSAnnotationDirectoryHoldsFile(In(@"t"), rescue)
+          && !TSAnnotationDirectoryHoldsFile(rescue, rescue), "same file and holding folder");
+    // A PDF typesetting has not written yet is the same file under another case of its name.
+    CHECK(TSAnnotationSameFile(In(@"t/new/Out.pdf"), In(@"t/new/./out.PDF")) && !TSAnnotationSameFile(In(@"t/new/Out.pdf"), In(@"t/new/Out2.pdf")),
+          "a file not written yet is told by its name");
+}
+
+int main(int argc, char **argv) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    folder = [NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[1]] isDirectory:YES];
+    TestState();
+    TestQuestion();
+    TestDocument();
+    if (failures) return 1;
+    printf("PASS: unsaved annotations are asked about, saved where asked, and kept from Trash Aux\n");
+} return 0; }
+'''
+
+
+def run(guard_text, methods_text, label):
+    program = PROGRAM.replace('METHODS', '\n'.join(methods_text))
+    with tempfile.TemporaryDirectory(prefix='texshop-annotation-guard-') as tmp:
+        tmp = Path(tmp)
+        (tmp / 'test.m').write_text(program, encoding='utf-8')
+        (tmp / 'TSAnnotationGuard.m').write_text(guard_text, encoding='utf-8')
+        (tmp / 'files').mkdir()
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-I', str(root / 'Tests'),
+                        *include_args(root), str(tmp / 'test.m'), str(tmp / 'TSAnnotationGuard.m'), '-o', str(tmp / 'test')], check=True)
+        if label == 'production':
+            verify_embedded(program, fragments)
+        return subprocess.run([str(tmp / 'test'), str((tmp / 'files').resolve())], capture_output=True, text=True, timeout=120)
+
+
+result = run(guard, methods, 'production')
+print(result.stdout, end='')
+if result.returncode:
+    print(result.stderr, end='')
+    raise SystemExit('FAIL: the question about unsaved annotations')
+if '--mutations' in sys.argv:
+    G, M = 'guard', 'methods'
+    mutations = {
+        'Don\'t Save for any action': (G, '    return token != TSAnnotationTokenNone && state.discardToken == token\n        && state.discardGeneration == state.editGeneration;',
+                                       '    return state.discardToken != TSAnnotationTokenNone;'),
+        'an edit after Don\'t Save is let go': (G, '        && state.discardGeneration == state.editGeneration;', ';'),
+        'any action takes it back': (G, 'if (state != nil && state.discardToken == token && token != TSAnnotationTokenNone)', 'if (state != nil)'),
+        'an older save takes back a later one': (G, '    if (generation > state.savedGeneration)\n', ''),
+        'any run unlocks': (G, '    if (state != nil && state.lockOwner == owner)\n', '    if (state != nil)\n'),
+        'no one to ask discards': (G, '    if (!interactive)\n        return TSAnnotationGuardRefused;\n', '    if (!interactive)\n        return TSAnnotationGuardContinue;\n'),
+        'asked while busy': (G, '    if (TSAnnotationIsBusy(model))\n        return TSAnnotationGuardRefused;\n    if (TSAnnotationMayDiscard', '    if (TSAnnotationMayDiscard'),
+        'replaced file allowed': (G, '                if (TSURLIsForbidden(url, target.forbiddenURLs)) {', '                if (NO) {'),
+        'edits while asked': (G, '    TSAnnotationSetBusy(model, YES);\n    TSAnnotationGuardResult result', '    TSAnnotationGuardResult result'),
+        'holding folder trashed': (G, ' || TSAnnotationDirectoryHoldsFile(candidate, file)) {', ') {'),
+        'case or link not followed': (G, '    NSArray<NSString *> *ca = TSResolvedComponents(a), *cb = TSResolvedComponents(b);\n    return ca.count == cb.count && TSSameComponents(ca, cb, ca.count);',
+                                      '    return [a.path isEqual:b.path];'),
+        'no commit first': (M, '    [self annotationsWillBeSaved];\n', ''),
+        'source PDF allowed': (M, '    if (path && ![self documentIsPDF])\n        [urls addObject:', '    if (NO)\n        [urls addObject:'),
+        'export saves the PDF': (M, 'BOOL written = allPages ? TSAnnotationWriteAllPages(model, url) : [output writeToURL:url];',
+                                 'BOOL written = TSAnnotationWriteAllPages(model, url);'),
+        'rescue file forgotten': (M, '    if (!known)\n        [_annotationRescueURLs addObject:url];\n', ''),
+        'stale external change loaded': (M, '        self.externalPDFGeneration = self.externalPDFGeneration + 1;\n', ''),
+    }
+    for name, (where, before, after) in mutations.items():
+        g, ms = guard, list(methods)
+        if where == G:
+            assert g.count(before) == 1, name; g = g.replace(before, after)
+        else:
+            hits = [i for i, m in enumerate(ms) if before in m]
+            assert len(hits) == 1 and ms[hits[0]].count(before) == 1, name
+            ms[hits[0]] = ms[hits[0]].replace(before, after)
+        r = run(g, ms, name)
+        assert r.returncode and 'FAIL' in r.stderr, (name, r.stdout, r.stderr)
+        print('DETECTED', name, '-', r.stderr.strip().splitlines()[0])
+print('PASS: run-annotation-guard')

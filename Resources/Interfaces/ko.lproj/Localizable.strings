@@ -621,3 +621,16 @@
 "Show Source" = "소스 보기";
 /* Tab at the edge of the single window, over the Preview folded away */
 "Show Preview" = "미리보기 보기";
+
+/* Asked before typesetting, closing or quitting loses changes made to annotations (#92) */
+"Do you want to save the changes you made to the annotations of “%@”?" = "“%@”의 주석에 대한 변경 사항을 저장하시겠습니까?";
+/* Asked before changes made to annotations are lost (#92) */
+"Your changes will be lost if you don’t save them." = "저장하지 않으면 변경 사항이 손실됩니다.";
+/* Saves the annotations before they are lost (#92) */
+"Save…" = "저장…";
+/* The annotations cannot be saved to the PDF that typesetting writes (#92) */
+"“%@” is replaced when the document is typeset. Save the annotations with another name." = "“%@”은(는) 조판할 때 대치됩니다. 주석을 다른 이름으로 저장하십시오.";
+/* Writing the annotated PDF failed (#92) */
+"The annotations could not be saved to “%@”." = "주석을 “%@”에 저장할 수 없습니다.";
+/* A script asked for an action that would lose unsaved annotations (#92) */
+"The annotations of “%@” are not saved." = "“%@”의 주석이 저장되지 않았습니다.";
