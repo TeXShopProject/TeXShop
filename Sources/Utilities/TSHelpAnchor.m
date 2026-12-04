@@ -15,6 +15,8 @@
 static NSString *_Nullable TSInfoString(NSBundle *bundle, NSString *key)
 {
     id value = [bundle objectForInfoDictionaryKey:key];
+    if (value == nil)
+        return nil;
     if (![value isKindOfClass:NSString.class])
         return nil;
     NSString *string = value;  // Swift: value as? String

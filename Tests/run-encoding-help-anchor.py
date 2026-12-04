@@ -136,11 +136,11 @@ with tempfile.TemporaryDirectory(prefix='texshop-encoding-help-') as folder:
                     str(temp / 'test.m'), str(temp / 'TSHelpAnchor.m'), '-o', str(temp / 'test')], check=True)
     home = temp / 'home'
     (home / 'Library/Preferences').mkdir(parents=True)
-    # The three cases run at the same time, each in its own process (the registration is per process).
+    # The four cases run at the same time, each in its own process (the registration is per process).
     cases = {mode: subprocess.Popen([str(temp / 'test'), mode, *(str(temp / name) for name, _ in bundles)],
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                     env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temp) + '/'))
-             for mode in ('sheet', 'launch', 'late')}
+             for mode in ('sheet', 'launch', 'late', 'late-long')}
     output = ''
     for mode, process in cases.items():
         out, _ = process.communicate(timeout=120)

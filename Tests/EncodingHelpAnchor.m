@@ -7,7 +7,7 @@
 // asked for before the books were registered waits until helpd has had time for them, counted from
 // the registration; only the section asked for last opens then. A failed registration is tried again.
 // argv[1] picks the case: "sheet" (the ? registers the books), "launch" (registered at launch, the
-// sections are asked for later) or "late" (a section asked for after the time, while the main queue was busy).
+// sections are asked for later), "late" (a section asked for after the time, while the main queue was busy) or "late-long" (busy for longer).
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 #import "TestAppKitIsolation.h"
@@ -35,13 +35,17 @@ static void RecordFindString(id receiver, SEL selector, NSString *_Nullable quer
     [Opened addObject:@[@"find", query, book ?: EveryBook]];
 }
 
-static NSButton *HelpButton(NSView *view)
+static NSButton *_Nullable HelpButton(NSView *view)
 {
-    if ([view isKindOfClass:NSButton.class] && ((NSButton *)view).bezelStyle == NSBezelStyleHelpButton)
-        return (NSButton *)view;
+    if ([view isKindOfClass:NSButton.class]) {
+        NSButton *button = (NSButton *)view;  // Swift: view as? NSButton
+        if (button.bezelStyle == NSBezelStyleHelpButton)
+            return button;
+    }
     for (NSView *sub in view.subviews) {
         NSButton *found = HelpButton(sub);
-        if (found) return found;
+        if (found != nil)
+            return found;
     }
     return nil;
 }
@@ -75,7 +79,9 @@ static void RunFor(NSTimeInterval seconds)
 static void PressHelp(NSAlert *alert)
 {
     [alert layout];
-    NSButton *help = HelpButton(alert.window.contentView);
+    NSView *content = alert.window.contentView;
+    REQUIRE(content != nil);
+    NSButton *help = HelpButton(content);
     REQUIRE(help != nil);
     REQUIRE(!alert.window.isVisible);
     [help performClick:nil];
@@ -150,7 +156,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *mode = @(argv[1]);
     NSAlert *alert = ProductionEncodingAlert(@"Unicode (UTF-8)");
     REQUIRE(alert.showsHelp);
-    REQUIRE([alert.helpAnchor isEqualToString:@"change_encoding"]);
+    NSString *alertAnchor = alert.helpAnchor;
+    REQUIRE(alertAnchor != nil && [alertAnchor isEqualToString:@"change_encoding"]);
     REQUIRE(alert.buttons.count == 3);
     [Opened removeAllObjects];
     NSDate *registeredAt = [NSDate date];
@@ -178,21 +185,25 @@ int main(int argc, char **argv) { @autoreleasepool {
     } else {
         // marks waits; the main queue is busy past the time, then texroot_search opens at once,
         // and marks, overtaken, does not open after it.
-        REQUIRE([mode isEqualToString:@"late"]);
+        // "late-long" is busy longer than the 5 seconds the others are watched.
+        REQUIRE([mode isEqualToString:@"late"] || [mode isEqualToString:@"late-long"]);
         [TSHelpAnchor registerHelpBooks];
         [TSHelpAnchor openAnchor:@"marks"];
-        [NSThread sleepForTimeInterval:3.3];
+        [NSThread sleepForTimeInterval:[mode isEqualToString:@"late"] ? 3.3 : 5.2];
         [TSHelpAnchor openAnchor:@"texroot_search"];
         REQUIRE([Opened isEqual:(@[registered, @[@"texroot_search", book]])]);
     }
+    BOOL late = [mode hasPrefix:@"late"];
     WaitForOpen(8);
     NSTimeInterval opened = -registeredAt.timeIntervalSinceNow;
-    RunFor(5 - opened);
+    // Watched until 5 seconds after the registration, and for 2 seconds after a late section opened,
+    // so that a section left waiting would open while watched.
+    RunFor(late ? 2 : 5 - opened);
     printf("%s: %s, opened %.2f s after the registration\n", mode.UTF8String, Opened.description.UTF8String, opened);
     REQUIRE([Opened isEqual:(@[registered, @[last, book]])]);
     // In "late" texroot_search opened as soon as the main queue was free (checked above), however
     // long that took; the others open when the time since the registration is over.
-    if (![mode isEqualToString:@"late"])
+    if (!late)
         REQUIRE(opened > 2.7 && opened < 3.6);
 
     // Once registered, the books are not registered again, and every section opens at once.
@@ -209,12 +220,18 @@ int main(int argc, char **argv) { @autoreleasepool {
 
     // Without a version (or with one that is not a string) the identifier is the book name; without
     // a book name (or with an empty one) there is none.
-    NSString *unversioned = [TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[2])]];
+    NSMutableArray<NSBundle *> *bundles = [NSMutableArray array];
+    for (int i = 2; i < 6; i++) {
+        NSBundle *bundle = [NSBundle bundleWithPath:@(argv[i])];
+        REQUIRE(bundle != nil);
+        [bundles addObject:bundle];
+    }
+    NSString *unversioned = [TSHelpAnchor helpBookIdentifierForBundle:bundles[0]];
     REQUIRE(unversioned != nil && [unversioned isEqualToString:name]);
-    REQUIRE([TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[3])]] == nil);
-    NSString *numeric = [TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[4])]];
+    REQUIRE([TSHelpAnchor helpBookIdentifierForBundle:bundles[1]] == nil);
+    NSString *numeric = [TSHelpAnchor helpBookIdentifierForBundle:bundles[2]];
     REQUIRE(numeric != nil && [numeric isEqualToString:name]);
-    REQUIRE([TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[5])]] == nil);
+    REQUIRE([TSHelpAnchor helpBookIdentifierForBundle:bundles[3]] == nil);
 
     // An alert of the helper without an anchor leaves it to AppKit.
     NSAlert *empty = [NSAlert new];
