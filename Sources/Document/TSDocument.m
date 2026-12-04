@@ -702,6 +702,21 @@ withDarkColors = NO;
     }];
 }
 
+// Closing the single window of the source and the Preview closes the document, so its unsaved
+// annotations and text are asked about first, as when the source window closes. AppKit asks only
+// when the last window controller closes, and the hidden source window keeps its own. Cancel keeps
+// the window open.
+- (void)shouldCloseWindowController:(NSWindowController *)windowController delegate:(id)delegate
+                shouldCloseSelector:(SEL)shouldCloseSelector contextInfo:(void *)contextInfo
+{
+    if (windowController != nil && windowController == self.splitController && ! windowController.shouldCloseDocument
+        && [self.windowControllers containsObject: windowController]) {
+        [self canCloseDocumentWithDelegate:delegate shouldCloseSelector:shouldCloseSelector contextInfo:contextInfo];
+        return;
+    }
+    [super shouldCloseWindowController:windowController delegate:delegate shouldCloseSelector:shouldCloseSelector contextInfo:contextInfo];
+}
+
 // Cancelled: AppKit tries again later.
 - (void)autosaveWithImplicitCancellability:(BOOL)autosavingIsImplicitlyCancellable completionHandler:(void (^)(NSError *errorOrNil))completionHandler
 {

@@ -14,7 +14,9 @@ category (with stand-ins for TSDocument, MyPDFKitView and TSPreviewWindow) and c
   hit area and the area below it, the minimum size of the window kept, the side changed with
   Switch Sides, and groups of tools moved into » where the side is narrow;
 - the text popover: what commits and what discards (spec §3.6.3), the binding to the annotation,
-  that a commit is an edit of the PDF, and that closing the bar's window keeps the text (Issue #92);
+  that a commit is an edit of the PDF, and that closing the bar's window keeps the text (Issue #92):
+  also Close (Command-W) typed in the popover, which closes the window the annotation is in, the
+  popover closed by AppKit itself, and the Preview moving to another window;
 - the color and font panels: closed by the bar only while they still serve its document (§3.7);
 - on macOS 26 and later, the controls on pieces of glass grouped as in the toolbar, over the soft
   scroll edge, so pages behind the bar show blurred around them and do not hide its icons.
@@ -60,6 +62,13 @@ MUTATIONS = {
     'write-while-locked': ('TSAnnotationTextPopover.m', ' && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);', ' && [self bindingIsValid];'),
     'pending-text-unseen': ('TSAnnotationTextPopover.m', '    return self.shown && document != nil && _boundDocument == document && [self changed];', '    return NO;'),
     'commit-is-no-edit': ('TSAnnotationTextPopover.m', '        TSAnnotationNoteEdit(_boundDocument);\n', ''),
+    'command-w-closes-popover-only': ('TSAnnotationTextPopover.m', '    if (window != nil)\n        [window performClose:sender];\n', ''),
+    'command-w-discards': ('TSAnnotationTextPopover.m', '    NSWindow *window = _boundView.window;\n    [self commitBeforeSaving];\n',
+                           '    NSWindow *window = _boundView.window;\n    [self finishWithReason:TSAnnotationTextFinishDiscard];\n'),
+    'appkit-close-discards': ('TSAnnotationTextPopover.m', '    if (notification.object == _popover)\n        [self finishWithReason:TSAnnotationTextFinishCommit];\n',
+                              '    if (notification.object == _popover)\n        [self finishWithReason:TSAnnotationTextFinishDiscard];\n'),
+    'move-discards-text': ('TSDocument-AnnotationBar.m', '    [bar.textPopover commitBeforeSaving];\n    [self placeAnnotationBarInWindow:nil pane:nil];\n',
+                           '    [bar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self placeAnnotationBarInWindow:nil pane:nil];\n'),
     'close-discards-text': ('TSDocument-AnnotationBar.m', '    [_annotationBar.textPopover commitBeforeSaving];\n    [self setAnnotationEditMode:NO];\n', '    [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self setAnnotationEditMode:NO];\n'),
     'bar-spans-one-window': ('TSDocument-AnnotationBar.m',
         '    return side.window == [self fullSplitWindow] ? side : nil;\n', '    return nil;\n'),
@@ -118,8 +127,9 @@ preview_close = method_body('TSPreviewWindow.m', '- (void)close\n{')
 if 'callSaveAnnotations' in preview_close or 'annotationsExist' in preview_close:
     order_problems.append('the Preview window still saves the annotations while it closes')
 for window in ('TSPreviewWindow.m', 'TSHTMLWindow.m'):
-    perform = method_body(window, '- (void)performClose:(id)sender\n{')
-    if not perform.index('guardAnnotationsWithToken:') < perform.index('[super performClose:sender];\n    if (self.isVisible)'):
+    # Asked where the close button and Close both ask (run-pdf-window-close-asks.py runs it).
+    should = method_body(window, '- (BOOL)windowShouldClose:(NSWindow *)sender\n{')
+    if 'guardAnnotationsWithToken:TSAnnotationTokenClose' not in should:
         order_problems.append(window + ' closes a PDF opened by itself before asking about its annotations')
 split_close = method_body('TSFullSplitWindow.m', '- (void)close\n{\n')
 if not split_close.index('[[self.myDocument textWindow] close]') < split_close.index('annotationWindowWillClose: self]'):
@@ -140,6 +150,7 @@ stub_document = r'''#import <Cocoa/Cocoa.h>
 @property (nonatomic, strong) PDFView *activeView;
 @property (weak) NSSplitView *pdfKitSplitView;
 @property NSInteger placements;
+@property NSInteger closeRequests;
 - (void)placeSplitViewForToolbar;
 @end
 @interface TSDocument : NSObject {
@@ -207,6 +218,8 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 
 @implementation TSPreviewWindow
 - (void)placeSplitViewForToolbar { self.placements++; }
+// Close is recorded, not done.
+- (void)performClose:(id)sender { self.closeRequests++; }
 @end
 @implementation TSDocument
 - (BOOL)useFullSplitWindow { return self.oneWindowShown; }
@@ -749,6 +762,38 @@ static void TestPopover(void) {
     [document annotationWindowWillClose:nil];
     Check(!popover.shown && [kept.contents isEqual:@"Kept when the window closes"], @"closing the window keeps the text being edited");
     [document showAnnotationBar]; [document setAnnotationEditMode:YES];
+
+    // Close (Command-W) typed in the popover goes to the popover first (it is in the responder chain
+    // before the popover's own window, which would only close the popover): the text goes in, and
+    // the window the annotation is in is asked to close (Issue #92).
+    PDFAnnotation *commandW = AddText(page, @"Before Command-W");
+    open(commandW, first); popover.textView.string = @"Kept by Command-W";
+    NSInteger requests = preview.closeRequests;
+    // Sent up the responder chain from the field typed in, as the menu item sends it.
+    Check([popover.textView tryToPerform:@selector(performClose:) with:nil], @"Close typed in the popover reaches the popover");
+    Check(!popover.shown && [commandW.contents isEqual:@"Kept by Command-W"], @"Close typed in the popover keeps the text");
+    Check(preview.closeRequests == requests + 1, @"Close typed in the popover closes the window the annotation is in");
+
+    // AppKit closing the popover by itself (its window hidden, a sheet on it): the text is kept.
+    PDFAnnotation *byItself = AddText(page, @"Before AppKit");
+    open(byItself, first); popover.textView.string = @"Kept when AppKit closes it";
+    [(id<NSPopoverDelegate>)popover popoverDidClose:[NSNotification notificationWithName:NSPopoverDidCloseNotification object:[popover valueForKey:@"popover"]]];
+    Check(!popover.shown && [byItself.contents isEqual:@"Kept when AppKit closes it"], @"the popover closed by AppKit keeps the text");
+    open(byItself, first); popover.textView.string = @"Escaped again";
+    [popover finishWithReason:TSAnnotationTextFinishCancel];
+    Check([byItself.contents isEqual:@"Kept when AppKit closes it"], @"Escape still writes nothing");
+
+    // The Preview moving to the window that shows the source too, and back: the text is kept.
+    PDFAnnotation *moving = AddText(page, @"Before moving");
+    open(moving, first); popover.textView.string = @"Kept when the Preview moves";
+    document.oneWindow = MakeWindow(NSMakeRect(0, 0, 900, 600));
+    document.oneWindowShown = YES;
+    [document annotationBarFollowWindowChange];
+    Check(!popover.shown && [moving.contents isEqual:@"Kept when the Preview moves"] && bar.attachedWindow == document.oneWindow,
+          @"the Preview moving to another window keeps the text being edited");
+    document.oneWindowShown = NO;
+    [document annotationBarFollowWindowChange];
+    [document.oneWindow close]; document.oneWindow = nil;
 
     // The binding: a removed annotation, a replaced PDF.
     open(a, first); popover.textView.string = @"Removed";
