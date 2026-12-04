@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-console-small-panels-') as tmp:
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'AVKit', '-framework', 'WebKit',
                     '-I', str(root / 'Tests'), *include_args(root), str(root / 'Tests/ConsoleAndSmallPanels.m'),
                     str(root / 'Sources/Windows/TSDialogButtonLayout.m'), str(root / 'Sources/Windows/TSOlderPanelLayout.m'),
-                    str(root / 'Sources/Editor/TSMarkMenu.m'), '-o', str(binary)], check=True)
+                    str(root / 'Sources/Editor/TSMarkMenu.m'), str(root / 'Sources/Utilities/TSHelpAnchor.m'), '-o', str(binary)], check=True)
     home = tmp / 'home'
     (home / 'Library/Preferences').mkdir(parents=True)
     result = subprocess.run([str(binary), *(f'{nib.parent.parent.stem}={nib}' for nib in nibs)], capture_output=True, text=True, timeout=600,

@@ -69,6 +69,7 @@
 #import "TSPreferenceLaunch.h"
 #import "TSMultipleReplaceMenu.h"
 #import "TSTeXRootSearchEntry.h"
+#import "TSHelpAnchor.h"
 #import "TSAdvancedFindMenu.h"
 #import "TSSourceStatusBar.h"
 #import "TSAdvancedFindFieldStyle.h"
@@ -288,6 +289,8 @@ static void TSInstallAdvancedFindFieldStyle(void)
     if (self.shouldDiscoverEnginePaths) {
         [[TSPreferences sharedInstance] discoverInitialEnginePaths];
     }
+    // helpd needs a moment for the help books of a version it has not seen, before their sections open.
+    dispatch_async(dispatch_get_main_queue(), ^{ [TSHelpAnchor registerHelpBooks]; });
 }
 
 

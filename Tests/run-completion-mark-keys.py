@@ -99,7 +99,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-completion-keys-') as folder:
     (temp / 'TSPreferenceKey.h').write_text(preference_key)
     (temp / 'test.m').write_text(harness)
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-I', folder, *include_args(root), '-I', str(root / 'Tests'),
-                    '-framework', 'Cocoa', '-framework', 'Carbon', str(temp / 'test.m'), str(temp / 'TSMarkMenu.m'),
+                    '-framework', 'Cocoa', '-framework', 'Carbon', str(temp / 'test.m'), str(temp / 'TSMarkMenu.m'), str(source_file(root, 'TSHelpAnchor.m')),
                     *companion_sources(root), '-o', str(temp / 'test')], check=True)
     (temp / 'home/Library/Preferences').mkdir(parents=True)
     result = subprocess.run([str(temp / 'test')], capture_output=True, text=True, timeout=120,
