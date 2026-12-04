@@ -57,6 +57,13 @@ MUTATIONS = {
                   ('                self->_tempencoding = self->_encoding;\n                [self updateEncodingInStatusBar];\n                activityDone();',
                    '                [self updateEncodingInStatusBar];\n                activityDone();')],
     # Saving with another encoding chosen in the Save panel ends a reinterpretation.
+    # The check for characters an encoding cannot hold uses the text a save writes (modified NFC, \\UTF output).
+    'raw-compatibility': ('NSString *text = [self sourceTextForSavingInEncoding: encoding ptexOutput: NULL];', 'NSString *text = [_textStorage string];'),
+    # A save another process's coordination asks for is declined while an encoding is chosen.
+    'presenter-decline': ('    if (_choosingEncoding) {\n        completionHandler(', '    if (NO) {\n        completionHandler('),
+    # As in the second version of #90: the save asked for is not declined and waits for the choice, and so does the writer.
+    'presenter-deferred': [('    if (_choosingEncoding) {\n        completionHandler(', '    if (NO) {\n        completionHandler('),
+                           ('    if (_choosingEncoding && !forPresenter) {', '    if (_choosingEncoding) {')],
     'save-panel': ('\tif (absoluteURL != nil)\n\t\t[self takeEncoding: _tempencoding];', '\tif (absoluteURL != nil)\n\t\t_encoding = _tempencoding;'),
 }
 parser = argparse.ArgumentParser()
@@ -107,7 +114,7 @@ def encoding_support():
                                     '- (BOOL)listsEncoding:', '- (NSString *)menuNameForStringEncoding:',
                                     '- (NSString *)keyForStringEncoding:', '- (NSString *)localizedNameForKey:',
                                     '- (NSString *)localizedNameForStringEncoding:', '+ (TSByteOrderMark)byteOrderMarkOfData:',
-                                    '- (BOOL)ptexUtfOutputCheck:')]
+                                    '- (BOOL)ptexUtfOutputCheck:', '- (NSString *)ptexUtfOutputText:')]
     saving = cut(s, 'static BOOL TSReadsBackslashAsYen', '- (BOOL)ptexUtfOutputCheck:')
     return table + '''
 @implementation TSEncodingSupport
@@ -127,12 +134,13 @@ def encoding_support():
  return shared;
 }
 - (NSStringEncoding)defaultEncoding { return NSUTF8StringEncoding; }
-// The \\UTF output has its own test (run-ptex-utf-output.py); it is off here.
-- (NSString *)ptexUtfOutputText:(NSTextView *)view { return view.string; }
 ''' + '\n'.join(methods) + '\n' + saving + '\n@end\n'
 
 PROGRAM = r'''
 #import <Cocoa/Cocoa.h>
+#import "NSString-Extras.h"
+#import "NSString-CharacterConversion.h"
+NSInteger g_texChar = '\\';
 #import <sys/stat.h>
 #import <objc/message.h>
 #import "TestAppKitIsolation.h"
@@ -170,6 +178,7 @@ static NSMutableArray *gAlerts, *gAnswers;
 static NSInteger gActivitiesStarted, gActivitiesEnded, gAccessesStarted, gAccessesEnded, gBeeps;
 @class TSFakeAlert;
 static void (^gOnAlert)(TSFakeAlert *);
+static BOOL (^gReadyToAnswer)(TSFakeAlert *);
 // Called while the text is read (inside readFromURL:) and once it has been replaced (setupTags after the revert).
 static void (^gDuringRead)(void), (^gAfterReplace)(void);
 #define NSBeep() (gBeeps++)
@@ -213,7 +222,19 @@ static NSMutableArray *gPresentedErrors;
 }
 - (void)beginSheetModalForWindow:(NSWindow *)window completionHandler:(void (^)(NSModalResponse))handler {
  self.sheet = (window != nil);
- dispatch_async(dispatch_get_main_queue(), ^{ handler([self answer]); });
+ // The sheet stays open, with the main queue free, until the test is ready to answer it.
+ __block void (^attempt)(void);
+ __block int tries = 0;
+ attempt = ^{
+  BOOL (^ready)(TSFakeAlert *) = gReadyToAnswer;
+  if (ready && !ready(self) && ++tries < 500) {
+   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_MSEC), dispatch_get_main_queue(), attempt);
+   return;
+  }
+  handler([self answer]);
+  attempt = nil;
+ };
+ dispatch_async(dispatch_get_main_queue(), attempt);
 }
 - (NSModalResponse)runModal { return [self answer]; }
 @end
@@ -263,15 +284,7 @@ typedef NS_ENUM(NSInteger, TSByteOrderMark) { TSNoByteOrderMark = 0, TSUTF8ByteO
 @end
 ENCODING_SUPPORT
 
-// These sources have no \UTF commands, and line endings are not converted.
-@interface NSString (TSProbe)
-- (NSString *)stringByDecodingUTFCommandsForReading;
-- (NSString *)normalizedStringWithModifiedNFC;
-@end
-@implementation NSString (TSProbe)
-- (NSString *)stringByDecodingUTFCommandsForReading { return self; }
-- (NSString *)normalizedStringWithModifiedNFC { return self; }
-@end
+// Line endings are not converted.
 enum { OgreLfNewlineCharacter = 0 };
 @interface OGRegularExpression : NSObject
 + (NSString *)replaceNewlineCharactersInString:(NSString *)s withCharacter:(int)c;
@@ -302,6 +315,7 @@ static NSStringEncoding gUnmarked;
  NSTextView *textView, *textView1, *textView2;
  NSTextStorage *_textStorage;
  BOOL _choosingEncoding;
+ NSInteger _presenterSaves;
  NSStringEncoding _encoding, _tempencoding, _badEncoding, _unreadableEncoding, _reinterpretedEncoding, _forcedReadEncoding,
   _sourceMarkEncoding, _savingOwnTextEncoding;
  BOOL _readsWithoutEncodingName;
@@ -374,8 +388,13 @@ METHODS
 // A document saved in place as it is edited.
 @interface TSAutosavingDocument : TSDocument
 @end
+static NSInteger gPresenterSaveRequests;
 @implementation TSAutosavingDocument
 + (BOOL)autosavesInPlace { return YES; }
+- (void)savePresentedItemChangesWithCompletionHandler:(void (^)(NSError *))handler {
+ @synchronized (TSAutosavingDocument.class) { gPresenterSaveRequests++; }
+ [super savePresentedItemChangesWithCompletionHandler:handler];
+}
 @end
 @interface TSSaveWaiter : NSObject
 @property BOOL ended, saved;
@@ -478,6 +497,17 @@ int main(int argc, char **argv) { @autoreleasepool {
    written = [[NSData dataWithBytes:argv[3] length:strlen(argv[3])] writeToURL:url atomically:NO];
   }];
   return written ? 0 : 1;
+ }
+ // Another process that writes for merging: the document is asked to save first.
+ if (argc == 4 && !strcmp(argv[1], "write-merging")) {
+  NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+  __block BOOL written = NO;
+  NSError *error = nil;
+  [coordinator coordinateWritingItemAtURL:[NSURL fileURLWithPath:@(argv[2])] options:NSFileCoordinatorWritingForMerging error:&error
+                               byAccessor:^(NSURL *url) {
+   written = [[NSData dataWithBytes:argv[3] length:strlen(argv[3])] writeToURL:url atomically:NO];
+  }];
+  return written ? 0 : 3;
  }
  TSInstallAppKitIsolation();
  [NSApplication sharedApplication];
@@ -874,6 +904,83 @@ int main(int argc, char **argv) { @autoreleasepool {
         @"Save panel: a failed save leaves the chosen encoding, with no reinterpretation");
  }
 
+ // A writer in another process that merges asks the document to save first. While the encoding is chosen, the request
+ // is declined: nothing waits for the other, and the changes being discarded are not written.
+ for (int discard = 1; discard >= 0; discard--) {
+  NSData *bytes = Latin1("caf\xE9\n");
+  NSString *name = discard ? @"merging-discard.tex" : @"merging-cancel.tex";
+  TSDocument *d = OpenAs(TSAutosavingDocument.class, name, bytes, L1);
+  [[NSDocumentController sharedDocumentController] addDocument:d];
+  Check([[NSFileCoordinator filePresenters] containsObject:d], @"merging writer: the document presents its file");
+  [d->_textStorage replaceCharactersInRange:NSMakeRange(0, 0) withString:@"typed "];
+  [d updateChangeCount:NSChangeDone];
+  __block NSTask *writer = nil;
+  __block BOOL asked = NO;
+  gPresenterSaveRequests = 0;
+  // While the unsaved changes sheet is open, the writer starts; the sheet is answered once the document was asked to save.
+  gReadyToAnswer = ^BOOL(TSFakeAlert *alert) {
+   if (![alert.messageText isEqual:@"The document has unsaved changes."]) return YES;
+   if (!writer) {
+    writer = [NSTask new];
+    writer.executableURL = [NSURL fileURLWithPath:gTool];
+    writer.arguments = @[@"write-merging", PathFor(name), @"version B\n"];
+    [writer launchAndReturnError:NULL];
+   }
+   @synchronized (TSAutosavingDocument.class) { asked = gPresenterSaveRequests > 0; }
+   return asked;
+  };
+  Choose(d, MR, discard ? @[@1, @0] : @[@1, @1]);
+  gReadyToAnswer = nil;
+  for (int i = 0; i < 500 && writer.running; i++) Pump(.01);
+  Pump(.2);
+  NSString *what = discard ? @"merging writer, Discard Changes" : @"merging writer, Cancel";
+  Check(asked, [what stringByAppendingString:@": the document is asked to save"]);
+  Check(gActivitiesStarted == gActivitiesEnded && !d->_choosingEncoding, [what stringByAppendingString:@": the choice ends"]);
+  Check(writer && !writer.running, [what stringByAppendingString:@": the writer ends"]);
+  NSData *disk = [NSData dataWithContentsOfFile:PathFor(name)];
+  Check(![disk isEqual:Latin1("typed caf\xE9\n")], [what stringByAppendingString:@": the changes are not saved for the writer"]);
+  if (discard)
+   Check([Text(d) isEqual:[[NSString alloc] initWithData:bytes encoding:MR]] && d->_encoding == MR && !d.isDocumentEdited,
+         [NSString stringWithFormat:@"%@: the file is reinterpreted (%@)", what, Text(d)]);
+  else
+   Check([Text(d) hasPrefix:@"typed "] && d.isDocumentEdited && d->_encoding == L1, [what stringByAppendingString:@": the changes stay"]);
+  if (writer.running) [writer terminate];
+  [[NSDocumentController sharedDocumentController] removeDocument:d];
+ }
+
+ // The check for characters an encoding cannot hold uses the text a save writes.
+ {
+  NSStringEncoding sjis = NSShiftJISStringEncoding;
+  gPreferences[ptexUtfOutputEnabledKey] = @NO;
+  TSDocument *k = Untitled(@"\u30A6\u3099\n", U8);
+  gPreferences[AutomaticUTF8MACtoUTF8ConversionKey] = @NO;
+  Check(![k sourceCanBeSavedInEncoding:sjis], @"compatibility: a combining voiced mark without modified NFC is lost in Shift JIS");
+  Choose(k, sjis, @[@1]);
+  Check(gAlerts.count == 1 && k->_encoding == U8, @"compatibility: without modified NFC, converting warns");
+  gPreferences[AutomaticUTF8MACtoUTF8ConversionKey] = @YES;
+  Check([k sourceCanBeSavedInEncoding:sjis], @"compatibility: with modified NFC it becomes one character Shift JIS has");
+  Choose(k, sjis, @[]);
+  Check(gAlerts.count == 0 && k->_encoding == sjis, @"compatibility: with modified NFC, converting does not warn");
+  gPreferences[AutomaticUTF8MACtoUTF8ConversionKey] = @NO;
+  gPreferences[ptexUtfOutputEnabledKey] = @YES;
+  TSDocument *p = Untitled(@"\u65E5\u672C\u00E9\n", U8);
+  [p->textView setSelectedRange:NSMakeRange(1, 1)];
+  Check(![p sourceCanBeSavedInEncoding:NSASCIIStringEncoding], @"compatibility: with \\UTF output, Japanese still cannot be ASCII");
+  Check([p sourceCanBeSavedInEncoding:sjis], @"compatibility: with \\UTF output, e-acute becomes a command Shift JIS holds");
+  Check([Text(p) isEqual:@"\u65E5\u672C\u00E9\n"] && p->_encoding == U8 && NSEqualRanges(p->textView.selectedRange, NSMakeRange(1, 1)) &&
+        !p.undoManager.canUndo, @"compatibility: the check leaves the text, selection, encoding and Undo alone");
+  Choose(p, sjis, @[]);
+  Check(gAlerts.count == 0 && p->_encoding == sjis, @"compatibility: with \\UTF output, converting to Shift JIS does not warn");
+  Check([Saved(p) isEqual:[@"\u65E5\u672C\\UTF{00E9}%\n" dataUsingEncoding:sjis]],
+        [NSString stringWithFormat:@"compatibility: saved with \\UTF output (%@)", [[NSString alloc] initWithData:Saved(p) encoding:sjis]]);
+  gPreferences[AutomaticUTF8MACtoUTF8ConversionKey] = @YES;
+  TSDocument *c = Untitled(@"e\u0301x", U8);
+  Check([Saved(c) isEqual:[@"\\CID{201}x" dataUsingEncoding:U8]],
+        [NSString stringWithFormat:@"compatibility: saving rewrites before normalizing (%@)", [[NSString alloc] initWithData:Saved(c) encoding:U8]]);
+  gPreferences[AutomaticUTF8MACtoUTF8ConversionKey] = @NO;
+  gPreferences[ptexUtfOutputEnabledKey] = @NO;
+ }
+
  printf("%d checks, %d failures\n", gChecks, gFailures);
  return gFailures ? 1 : 0;
 }}
@@ -885,10 +992,14 @@ def run(mutation):
         program = PROGRAM.replace('ENCODING_SUPPORT', encoding_support()).replace('METHODS', document_methods(mutation))
         (out / 'test.m').write_text(program, encoding='latin1')
         (out / 'files').mkdir()
-        compiled = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-objc-method-access', '-framework', 'Cocoa',
-                                   '-I', str(REPO / 'Tests'), '-I', str(REPO / 'Sources/Document'),
+        utilities = REPO / 'Sources/Utilities'
+        folders = [arg for folder in sorted((REPO / 'Sources').iterdir()) if folder.is_dir() for arg in ('-I', str(folder))]
+        compiled = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-objc-method-access', '-framework', 'Cocoa', '-framework', 'CoreText',
+                                   '-I', str(REPO / 'Tests'), *folders,
                                    str(out / 'test.m'), str(REPO / 'Sources/Document/TSSourceMagicComments.m'),
-                                   str(REPO / 'Sources/Document/TSFileChangeMonitor.m'), '-o', str(out / 'test')],
+                                   str(REPO / 'Sources/Document/TSFileChangeMonitor.m'),
+                                   *[str(utilities / f) for f in ('NSString-CharacterConversion.m', 'NSString-Extras.m', 'NSMutableString-Extras.m')],
+                                   '-o', str(out / 'test')],
                                   capture_output=True, text=True)
         if compiled.returncode:
             print(compiled.stderr[-6000:])
@@ -911,5 +1022,6 @@ sys.stderr.write(r.stderr)
 if r.returncode == 0:
     print('PASS: status bar encoding: rules A-E, convert (untitled, lossy, Undo), sheet, reinterpret (clean, failure, '
           'magic comment, unsaved changes, missing file), reload, rule D, coordinated and uncoordinated writers, '
-          'autosave, activity and file access counts, Change Encoding menu, Save panel')
+          'merging writer, autosave, activity and file access counts, Change Encoding menu, Save panel, compatibility with '
+          'modified NFC and \\UTF output')
 sys.exit(r.returncode)

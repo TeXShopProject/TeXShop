@@ -702,7 +702,13 @@ withDarkColors = NO;
     }
     // While an encoding chosen in the status bar is converted or reinterpreted, autosaving waits until that has ended:
     // autosaving waits only for file access, and would otherwise write the changes the user is discarding (Issue #90).
-    if (_choosingEncoding) {
+    // A save another process's file coordination asked for does not wait: that process holds the file meanwhile, and
+    // the reinterpretation waits for it.
+    BOOL forPresenter;
+    @synchronized (self) {
+        forPresenter = (_presenterSaves > 0);
+    }
+    if (_choosingEncoding && !forPresenter) {
         [self performActivityWithSynchronousWaiting:NO usingBlock:^(void (^activityDone)(void)) {
             [self continueActivityUsingBlock:^{
                 [super autosaveWithImplicitCancellability:autosavingIsImplicitlyCancellable completionHandler:^(NSError *errorOrNil) {
@@ -714,6 +720,26 @@ withDarkColors = NO;
         return;
     }
     [super autosaveWithImplicitCancellability:autosavingIsImplicitlyCancellable completionHandler:completionHandler];
+}
+
+// Another process that writes the file for merging asks the document to save first. While an encoding chosen in the
+// status bar is converted or reinterpreted, the request is declined: saving then could write changes the user is
+// discarding, and waiting for the choice would keep both waiting for each other (Issue #90).
+- (void)savePresentedItemChangesWithCompletionHandler:(void (^)(NSError *errorOrNil))completionHandler
+{
+    if (_choosingEncoding) {
+        completionHandler([NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]);
+        return;
+    }
+    @synchronized (self) {
+        _presenterSaves++;
+    }
+    [super savePresentedItemChangesWithCompletionHandler:^(NSError *errorOrNil) {
+        @synchronized (self) {
+            self->_presenterSaves--;
+        }
+        completionHandler(errorOrNil);
+    }];
 }
 
 + (BOOL)autosavesInPlace

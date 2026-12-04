@@ -376,6 +376,7 @@ enum RootCommand
 	NSStringEncoding    _reinterpretedEncoding;	// the encoding the user chose to reinterpret the file in, 0 for none; when not 0, it is _encoding
 	NSStringEncoding    _forcedReadEncoding;	// while reinterpreting: the encoding the file is read in
 	BOOL                _choosingEncoding;	// while an encoding chosen in the status bar is converted or reinterpreted
+	NSInteger           _presenterSaves;	// saves another process's file coordination asked for, not yet ended
 	BOOL                _readsWithoutEncodingName;	// while reading in a forced encoding: dataEncoding: leaves the encoding magic comment alone
 	NSUInteger          _encodingHeaderEnd;	// where the first 20 lines ended when the encoding in the status bar was last found
 	NSInteger           _openingNoticeAttempts;	// times the notices about the opened file waited for a window
