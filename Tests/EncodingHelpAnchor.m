@@ -190,7 +190,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     RunFor(5 - opened);
     printf("%s: %s, opened %.2f s after the registration\n", mode.UTF8String, Opened.description.UTF8String, opened);
     REQUIRE([Opened isEqual:(@[registered, @[last, book]])]);
-    REQUIRE(opened > 2.7 && opened < 3.6);
+    // In "late" texroot_search opened as soon as the main queue was free (checked above), however
+    // long that took; the others open when the time since the registration is over.
+    if (![mode isEqualToString:@"late"])
+        REQUIRE(opened > 2.7 && opened < 3.6);
 
     // Once registered, the books are not registered again, and every section opens at once.
     NSTimeInterval waited = 0;
