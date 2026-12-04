@@ -60,6 +60,10 @@ NSRect TSDocumentWindowRectBelowToolbar(NSView * _Nullable view, NSRect rect);
 // below the band instead. 0 takes the band away.
 void TSDocumentWindowSetPaneBand(NSView *pane, CGFloat height);
 
+// Posted with the window when the band of one of its panes is set. The pane's safe area
+// can follow only once the window is laid out.
+extern NSNotificationName const TSDocumentWindowBandDidChangeNotification;
+
 // The height of the bands of the view and the panes that hold it, or 0.
 CGFloat TSDocumentWindowPaneBand(NSView * _Nullable view);
 

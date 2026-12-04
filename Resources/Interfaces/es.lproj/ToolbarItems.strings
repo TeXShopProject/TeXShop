@@ -101,6 +101,11 @@ tiLabelSplitKIT				= "Dividir ventana";
 tiPaletteLabelSplitKIT		= "Dividir ventana";
 tiToolTipSplitKIT			= "Alterar división de ventana. Para dividir verticalmente, hacer clic pulsando la tecla Opción.";
 "tiToolTipSplitKITContinuous" = "Alterar división de ventana. Para dividir verticalmente, hacer clic pulsando la tecla Opción; para continuar las páginas abajo, hacer clic pulsando la tecla Mayúsculas.";
+/* In the single window, which has both buttons */
+tiLabelSplitOneWindow = "Dividir código";
+tiPaletteLabelSplitOneWindow = "Dividir código";
+tiLabelSplitKITOneWindow = "Dividir vista previa";
+tiPaletteLabelSplitKITOneWindow = "Dividir vista previa";
 
 tiLabelMacros				= "Macros";
 tiPaletteLabelMacros			= "Macros";

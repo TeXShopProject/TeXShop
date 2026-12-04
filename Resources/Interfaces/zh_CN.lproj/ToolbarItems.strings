@@ -120,6 +120,11 @@
     tiToolTipSplit = "切换窗口分割；按住Option键点按以垂直分割";
     tiToolTipSplitKIT = "切换窗口分割；按住Option键点按以垂直分割";
     "tiToolTipSplitKITContinuous" = "切换窗口分割；按住Option键点按以垂直分割，按住Shift键点按以在下方接续显示页面";
+    /* In the single window, which has both buttons */
+    tiLabelSplitOneWindow = "分割源代码";
+    tiPaletteLabelSplitOneWindow = "分割源代码";
+    tiLabelSplitKITOneWindow = "分割预览";
+    tiPaletteLabelSplitKITOneWindow = "分割预览";
     tiToolTipSyncMarks = "\U663e\U793a\U540c\U6b65\U6807\U8bb0";
     tiToolTipSyncMarksKIT = "\U663e\U793a\U540c\U6b65\U6807\U8bb0";
     tiToolTipTags = "选择要滚动到的标签";

@@ -105,6 +105,11 @@ tiLabelSplitKIT				= "ウインドウ分割";
 tiPaletteLabelSplitKIT		= "ウインドウ分割";
 tiToolTipSplitKIT			= "ウインドウを分割表示します。縦に分割するにはOption+クリックします";
 "tiToolTipSplitKITContinuous" = "ウインドウを分割表示します。縦に分割するにはOption+クリック、上の続きを下に表示するにはShift+クリックします";
+/* In the single window, which has both buttons */
+tiLabelSplitOneWindow = "ソースを分割";
+tiPaletteLabelSplitOneWindow = "ソースを分割";
+tiLabelSplitKITOneWindow = "プレビューを分割";
+tiPaletteLabelSplitKITOneWindow = "プレビューを分割";
 
 tiLabelMacros				= "マクロ";
 tiPaletteLabelMacros			= "マクロ";
