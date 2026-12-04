@@ -133,7 +133,7 @@ static NSMenuItem *TSItemWithAction(NSMenu *menu, SEL action)
 {
     NSBundle *bundle = NSBundle.mainBundle;
     NSURL *page = [TSMarkMenu markHelpPageForLocalization:bundle.preferredLocalizations.firstObject ?: @"en" inBundle:bundle];
-    if (page) {
+    if (page != nil) {
         [NSWorkspace.sharedWorkspace openURL:page];
         return;
     }

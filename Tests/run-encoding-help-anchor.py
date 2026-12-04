@@ -16,7 +16,7 @@ import argparse, os, plistlib, re, subprocess, tempfile
 from pathlib import Path
 from source_tree import include_args, source_file
 
-MUTATIONS = ['no-delegate', 'nil-book', 'direct-alert', 'wrong-anchor', 'title-only', 'no-register', 'mark-direct', 'texroot-direct', 'no-wait', 'register-once', 'register-always', 'no-launch-register', 'open-every-wait', 'open-first-wait', 'wait-from-request', 'open-early', 'stale-after-wait']
+MUTATIONS = ['no-delegate', 'nil-book', 'direct-alert', 'wrong-anchor', 'title-only', 'no-register', 'mark-direct', 'texroot-direct', 'no-wait', 'register-once', 'register-always', 'no-launch-register', 'open-every-wait', 'open-first-wait', 'wait-from-request', 'open-early', 'stale-after-wait', 'any-info-value']
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=MUTATIONS)
 args = parser.parse_args()
@@ -36,7 +36,7 @@ def mutate(text, old, new):
 if args.mutation == 'no-delegate':
     helper = mutate(helper, '    alert.delegate = [self sharedInstance];\n', '')
 elif args.mutation == 'nil-book':
-    helper = mutate(helper, 'openHelpAnchor:anchor inBook:[self helpBookIdentifierForBundle:NSBundle.mainBundle]]', 'openHelpAnchor:anchor inBook:nil]')
+    helper = mutate(helper, 'openHelpAnchor:anchor inBook:book]', 'openHelpAnchor:anchor inBook:nil]')
 elif args.mutation == 'direct-alert':
     document = mutate(document, '\t\t[TSHelpAnchor showHelpButtonInAlert: alert anchor: @"change_encoding"];\n',
                       '\t\talert.showsHelp = YES;\n\t\talert.helpAnchor = @"change_encoding";\n')
@@ -45,14 +45,14 @@ elif args.mutation == 'wrong-anchor':
 elif args.mutation == 'title-only':
     helper = mutate(helper, 'return [NSString stringWithFormat:@"%@*%@", name, version];', 'return name;')
 elif args.mutation == 'no-register':
-    helper = mutate(helper, '    [self registerHelpBooks];\n    NSTimeInterval wait', '    NSTimeInterval wait')
+    helper = mutate(helper, '    [self registerHelpBooks];\n    NSDate *registered', '    NSDate *registered')
 elif args.mutation == 'no-wait':
     helper = mutate(helper, '    if (wait <= 0) {', '    if (YES) {')
 elif args.mutation == 'register-once':
-    helper = mutate(helper, '    if (TSHelpBooksRegistered == nil && [NSHelpManager.sharedHelpManager registerBooksInBundle:NSBundle.mainBundle])\n        TSHelpBooksRegistered = [NSDate date];',
-                    '    if (TSHelpBooksRegistered == nil) {\n        [NSHelpManager.sharedHelpManager registerBooksInBundle:NSBundle.mainBundle];\n        TSHelpBooksRegistered = [NSDate date];\n    }')
+    helper = mutate(helper, '    if (![NSHelpManager.sharedHelpManager registerBooksInBundle:NSBundle.mainBundle])\n        return;\n',
+                    '    [NSHelpManager.sharedHelpManager registerBooksInBundle:NSBundle.mainBundle];\n')
 elif args.mutation == 'register-always':
-    helper = mutate(helper, 'if (TSHelpBooksRegistered == nil && [NSHelpManager', 'if ([NSHelpManager')
+    helper = mutate(helper, '    if (TSHelpBooksRegistered != nil)\n        return;\n', '')
 elif args.mutation == 'no-launch-register':
     delegate = mutate(delegate, '    dispatch_async(dispatch_get_main_queue(), ^{ [TSHelpAnchor registerHelpBooks]; });\n', '')
 elif args.mutation == 'open-every-wait':
@@ -66,7 +66,11 @@ elif args.mutation == 'wait-from-request':
 elif args.mutation == 'open-early':
     helper = mutate(helper, '    if (wait <= 0) {', '    if (wait <= 1) {')
 elif args.mutation == 'stale-after-wait':
-    helper = mutate(helper, '        TSWaitingHelpAnchor = nil;\n        [NSHelpManager', '        [NSHelpManager')
+    helper = mutate(helper, '        TSWaitingHelpAnchor = nil;\n        TSOpenAnchorInBook(anchor);', '        TSOpenAnchorInBook(anchor);')
+elif args.mutation == 'any-info-value':
+    # An Info.plist value that is not a string, or an empty one, is taken as it is.
+    helper = mutate(helper, '    if (![value isKindOfClass:NSString.class])\n        return nil;\n', '')
+    helper = mutate(helper, '    if (string.length == 0)\n        return nil;\n', '')
 elif args.mutation == 'mark-direct':
     mark_menu = mutate(mark_menu, '[TSHelpAnchor openAnchor:@"marks"];',
                        '[NSHelpManager.sharedHelpManager openHelpAnchor:@"marks" inBook:[bundle objectForInfoDictionaryKey:@"CFBundleHelpBookName"]];')
@@ -119,8 +123,11 @@ with tempfile.TemporaryDirectory(prefix='texshop-encoding-help-') as folder:
     with open(temp / 'Info.plist', 'wb') as f:
         plistlib.dump({'CFBundleIdentifier': 'org.texshop.tests.encoding-help-anchor', 'CFBundleHelpBookName': book,
                        'CFBundleShortVersionString': version}, f)
-    # Bundles without a version and without a book name.
-    for name, keys in (('Plain.bundle', {'CFBundleHelpBookName': book}), ('NoBook.bundle', {'CFBundleShortVersionString': version})):
+    # Bundles without a version, without a book name, with a version that is not a string and with an empty book name.
+    bundles = (('Plain.bundle', {'CFBundleHelpBookName': book}), ('NoBook.bundle', {'CFBundleShortVersionString': version}),
+               ('Numeric.bundle', {'CFBundleHelpBookName': book, 'CFBundleShortVersionString': 600}),
+               ('EmptyName.bundle', {'CFBundleHelpBookName': '', 'CFBundleShortVersionString': version}))
+    for name, keys in bundles:
         (temp / name / 'Contents').mkdir(parents=True)
         with open(temp / name / 'Contents/Info.plist', 'wb') as f:
             plistlib.dump({'CFBundleIdentifier': 'org.texshop.tests.' + name.lower(), **keys}, f)
@@ -130,7 +137,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-encoding-help-') as folder:
     home = temp / 'home'
     (home / 'Library/Preferences').mkdir(parents=True)
     # The three cases run at the same time, each in its own process (the registration is per process).
-    cases = {mode: subprocess.Popen([str(temp / 'test'), str(temp / 'Plain.bundle'), str(temp / 'NoBook.bundle'), mode],
+    cases = {mode: subprocess.Popen([str(temp / 'test'), mode, *(str(temp / name) for name, _ in bundles)],
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                     env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temp) + '/'))
              for mode in ('sheet', 'launch', 'late')}

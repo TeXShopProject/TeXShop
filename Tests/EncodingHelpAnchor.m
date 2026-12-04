@@ -6,7 +6,7 @@
 // bundle are registered: by its title alone helpd may look in another TeXShop's book. A section
 // asked for before the books were registered waits until helpd has had time for them, counted from
 // the registration; only the section asked for last opens then. A failed registration is tried again.
-// argv[3] picks the case: "sheet" (the ? registers the books), "launch" (registered at launch, the
+// argv[1] picks the case: "sheet" (the ? registers the books), "launch" (registered at launch, the
 // sections are asked for later) or "late" (a section asked for after the time, while the main queue was busy).
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
@@ -14,20 +14,25 @@
 #import "TSHelpAnchor.h"
 #define REQUIRE(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL: line %d: %s\n", __LINE__, #__VA_ARGS__); exit(1); } } while (0)
 
-static NSMutableArray<NSArray *> *Opened;
-static void RecordOpenHelpAnchor(id receiver, SEL selector, NSString *anchor, NSString *book)
+// What NSHelpManager was asked, in order: @[anchor, book], @[@"register", bundle path] or
+// @[@"find", query, book]. A nil book, which looks in every help book, is recorded as EveryBook.
+static NSMutableArray<NSArray<NSString *> *> *Opened;
+static NSString *const EveryBook = @"<every help book>";
+static void RecordOpenHelpAnchor(id receiver, SEL selector, NSString *_Nullable anchor, NSString *_Nullable book)
 {
-    [Opened addObject:@[anchor ?: (id)NSNull.null, book ?: (id)NSNull.null]];
+    REQUIRE(anchor != nil);
+    [Opened addObject:@[anchor, book ?: EveryBook]];
 }
 static BOOL RegistrationSucceeds;
 static BOOL RecordRegisterBooks(id receiver, SEL selector, NSBundle *bundle)
 {
-    [Opened addObject:@[@"register", bundle.bundlePath ?: (id)NSNull.null]];
+    [Opened addObject:@[@"register", bundle.bundlePath]];
     return RegistrationSucceeds;
 }
-static void RecordFindString(id receiver, SEL selector, NSString *query, NSString *book)
+static void RecordFindString(id receiver, SEL selector, NSString *_Nullable query, NSString *_Nullable book)
 {
-    [Opened addObject:@[@"find", query ?: (id)NSNull.null, book ?: (id)NSNull.null]];
+    REQUIRE(query != nil);
+    [Opened addObject:@[@"find", query, book ?: EveryBook]];
 }
 
 static NSButton *HelpButton(NSView *view)
@@ -44,7 +49,7 @@ static NSButton *HelpButton(NSView *view)
 static BOOL HasOpened(void)
 {
     for (NSArray *entry in Opened)
-        if (![entry[0] isEqual:@"register"] && ![entry[0] isEqual:@"find"])
+        if (![entry[0] isEqualToString:@"register"] && ![entry[0] isEqualToString:@"find"])
             return YES;
     return NO;
 }
@@ -114,8 +119,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *name = @"@@BOOK@@";
     NSString *book = @"@@BOOK@@*@@VERSION@@";
     NSArray *registered = @[@"register", NSBundle.mainBundle.bundlePath];
-    REQUIRE([TSHelpAnchor.helpBookName isEqualToString:name]);
-    REQUIRE([[TSHelpAnchor helpBookIdentifierForBundle:NSBundle.mainBundle] isEqualToString:book]);
+    NSString *bookName = TSHelpAnchor.helpBookName;
+    REQUIRE(bookName != nil && [bookName isEqualToString:name]);
+    NSString *identifier = [TSHelpAnchor helpBookIdentifierForBundle:NSBundle.mainBundle];
+    REQUIRE(identifier != nil && [identifier isEqualToString:book]);
 
     // AppKit's own route, without a delegate: the anchor goes to every help book (nil),
     // which is how the sheet showed the Mac User Guide.
@@ -124,7 +131,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     plain.helpAnchor = @"change_encoding";
     NSArray *control = ClickHelp(plain, NULL);
     printf("without delegate: %s\n", control.description.UTF8String);
-    REQUIRE(control.count == 1 && [control[0][0] isEqual:@"change_encoding"] && control[0][1] == NSNull.null);
+    REQUIRE(control.count == 1 && [control[0][0] isEqualToString:@"change_encoding"] && [control[0][1] isEqualToString:EveryBook]);
 
     // While helpd refuses the books, every section registers them again and opens at once.
     NSTimeInterval waited0 = 0;
@@ -139,8 +146,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     // Sections asked for while helpd has time for the books: only the last one opens, once, when
     // that time since the registration is over, and nothing is opened after it.
     RegistrationSucceeds = YES;
-    REQUIRE(argc == 4);
-    NSString *mode = @(argv[3]);
+    REQUIRE(argc == 6);
+    NSString *mode = @(argv[1]);
     NSAlert *alert = ProductionEncodingAlert(@"Unicode (UTF-8)");
     REQUIRE(alert.showsHelp);
     REQUIRE([alert.helpAnchor isEqualToString:@"change_encoding"]);
@@ -148,7 +155,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [Opened removeAllObjects];
     NSDate *registeredAt = [NSDate date];
     NSString *last = @"texroot_search";
-    if ([mode isEqual:@"sheet"]) {
+    if ([mode isEqualToString:@"sheet"]) {
         // The ? of the production sheet registers the books; marks and texroot_search (twice) follow.
         PressHelp(alert);
         REQUIRE([Opened isEqual:@[registered]]);
@@ -157,7 +164,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         RunFor(1.2);
         [TSHelpAnchor openAnchor:@"texroot_search"];
         [TSHelpAnchor openAnchor:@"texroot_search"];
-    } else if ([mode isEqual:@"launch"]) {
+    } else if ([mode isEqualToString:@"launch"]) {
         // Registered when the application finished launching; the sheet's ? a second later, then
         // texroot_search, and the ? again last.
         [TSHelpAnchor registerHelpBooks];
@@ -171,7 +178,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     } else {
         // marks waits; the main queue is busy past the time, then texroot_search opens at once,
         // and marks, overtaken, does not open after it.
-        REQUIRE([mode isEqual:@"late"]);
+        REQUIRE([mode isEqualToString:@"late"]);
         [TSHelpAnchor registerHelpBooks];
         [TSHelpAnchor openAnchor:@"marks"];
         [NSThread sleepForTimeInterval:3.3];
@@ -188,7 +195,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     // Once registered, the books are not registered again, and every section opens at once.
     NSTimeInterval waited = 0;
     for (NSString *anchor in @[@"change_encoding", @"marks", @"texroot_search"]) {
-        NSArray *again = anchor == (id)@"change_encoding" ? ClickHelp(alert, &waited) : OpenAnchor(anchor, &waited);
+        NSArray *again = [anchor isEqualToString:@"change_encoding"] ? ClickHelp(alert, &waited) : OpenAnchor(anchor, &waited);
         printf("%s: %s after %.2f s\n", anchor.UTF8String, again.description.UTF8String, waited);
         REQUIRE(again.count == 1 && [again[0] isEqual:(@[anchor, book])]);
         REQUIRE(waited < 0.5);
@@ -197,10 +204,14 @@ int main(int argc, char **argv) { @autoreleasepool {
     [TSHelpAnchor registerHelpBooks];
     REQUIRE(Opened.count == 0);
 
-    // Without a version the identifier is the book name; without a book name there is none.
-    NSString *unversioned = [TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[1])]];
-    REQUIRE([unversioned isEqualToString:name]);
-    REQUIRE([TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[2])]] == nil);
+    // Without a version (or with one that is not a string) the identifier is the book name; without
+    // a book name (or with an empty one) there is none.
+    NSString *unversioned = [TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[2])]];
+    REQUIRE(unversioned != nil && [unversioned isEqualToString:name]);
+    REQUIRE([TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[3])]] == nil);
+    NSString *numeric = [TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[4])]];
+    REQUIRE(numeric != nil && [numeric isEqualToString:name]);
+    REQUIRE([TSHelpAnchor helpBookIdentifierForBundle:[NSBundle bundleWithPath:@(argv[5])]] == nil);
 
     // An alert of the helper without an anchor leaves it to AppKit.
     NSAlert *empty = [NSAlert new];
