@@ -640,3 +640,15 @@
 "Text Encoding" = "Textcodierung";
 "The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”." = "Die Datei konnte nicht mit %@-Codierung geöffnet werden, da diese nicht in dieser Codierung abgespeichert wurde. Um sie in einer anderen Codierung neu zu lesen, wählen Sie die Codierung in der Statusleiste und klicken Sie auf „Neu interpretieren“.";
 "The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar." = "Die Datei konnte nicht mit %@-Codierung geöffnet werden, da diese nicht in dieser Codierung abgespeichert wurde. Um sie in einer anderen Codierung neu zu lesen, wählen Sie die Codierung in der Statusleiste und klicken Sie auf „Neu interpretieren“. Die Statusleiste können Sie mit Quelltext > Statusleiste einblenden einblenden.";
+/* Asked before typesetting, closing or quitting loses changes made to annotations (#92) */
+"Do you want to save the changes you made to the annotations of “%@”?" = "Sollen die Änderungen an den Anmerkungen von „%@“ gesichert werden?";
+/* Asked before changes made to annotations are lost (#92) */
+"Your changes will be lost if you don’t save them." = "Deine Änderungen gehen verloren, wenn du sie nicht sicherst.";
+/* Saves the annotations before they are lost (#92) */
+"Save…" = "Sichern …";
+/* The annotations cannot be saved to the PDF that typesetting writes (#92) */
+"“%@” is replaced when the document is typeset. Save the annotations with another name." = "„%@“ wird beim Setzen ersetzt. Sichere die Anmerkungen unter einem anderen Namen.";
+/* Writing the annotated PDF failed (#92) */
+"The annotations could not be saved to “%@”." = "Die Anmerkungen konnten nicht in „%@“ gesichert werden.";
+/* A script asked for an action that would lose unsaved annotations (#92) */
+"The annotations of “%@” are not saved." = "Die Anmerkungen von „%@“ sind nicht gesichert.";

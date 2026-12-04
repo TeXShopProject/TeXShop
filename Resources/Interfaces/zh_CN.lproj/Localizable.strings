@@ -637,3 +637,15 @@
 "Text Encoding" = "文本编码";
 "The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”." = "该文件无法以%@编码打开，因为它并未以此编码保存。若要以其他编码重新读取，请在状态栏的编码中选择，然后点按“再次解释”。";
 "The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar." = "该文件无法以%@编码打开，因为它并未以此编码保存。若要以其他编码重新读取，请在状态栏的编码中选择，然后点按“再次解释”。可以通过源代码 > 显示状态栏来显示状态栏。";
+/* Asked before typesetting, closing or quitting loses changes made to annotations (#92) */
+"Do you want to save the changes you made to the annotations of “%@”?" = "要存储对“%@”的批注所做的更改吗？";
+/* Asked before changes made to annotations are lost (#92) */
+"Your changes will be lost if you don’t save them." = "如果不存储，你的更改将会丢失。";
+/* Saves the annotations before they are lost (#92) */
+"Save…" = "存储…";
+/* The annotations cannot be saved to the PDF that typesetting writes (#92) */
+"“%@” is replaced when the document is typeset. Save the annotations with another name." = "排版文稿时会替换“%@”。请以其他名称存储批注。";
+/* Writing the annotated PDF failed (#92) */
+"The annotations could not be saved to “%@”." = "无法将批注存储到“%@”。";
+/* A script asked for an action that would lose unsaved annotations (#92) */
+"The annotations of “%@” are not saved." = "“%@”的批注尚未存储。";

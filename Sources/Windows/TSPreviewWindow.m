@@ -317,15 +317,25 @@ void TSShowActivePartLines(NSArray<NSView *> *parts, NSView *active, BOOL split,
     TSShowActivePartLines(parts, self.activeView, self.windowIsSplit, self);
 }
 
+// A PDF opened by itself closes with this window: unsaved annotations are asked about here.
+- (void)performClose:(id)sender
+{
+    TSDocument *document = self.myDocument;
+    if (![document skipTextWindow]) {
+        [super performClose:sender];
+        return;
+    }
+    if (!TSAnnotationGuardGoesOn([document guardAnnotationsWithToken:TSAnnotationTokenClose interactive:YES]))
+        return;
+    [super performClose:sender];
+    if (self.isVisible)
+        [document revokeAnnotationDiscardWithToken:TSAnnotationTokenClose];
+}
+
 - (void)close
 {
     TSDocument *theDocument = self.myDocument;
     
-    if (theDocument.annotationsExist)
-        {
-        theDocument.annotationsExist = NO;
-        [theDocument callSaveAnnotations];
-        }
     [theDocument annotationWindowWillClose: self];
     
 //	[self.myPDFKitView setDocument: nil];

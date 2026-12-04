@@ -640,3 +640,15 @@
 "Text Encoding" = "Codificação de Texto";
 "The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”." = "O arquivo não pode ser aberto com a codificação %@ por que este não foi salvo com esta mesma codificação. Para lê-lo novamente em outra codificação, escolha a codificação na barra de estado e clique em “Reinterpretar”.";
 "The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar." = "O arquivo não pode ser aberto com a codificação %@ por que este não foi salvo com esta mesma codificação. Para lê-lo novamente em outra codificação, escolha a codificação na barra de estado e clique em “Reinterpretar”. Você pode mostrar a barra de estado com Código-fonte > Mostrar Barra de Estado.";
+/* Asked before typesetting, closing or quitting loses changes made to annotations (#92) */
+"Do you want to save the changes you made to the annotations of “%@”?" = "Deseja salvar as alterações feitas nas anotações de “%@”?";
+/* Asked before changes made to annotations are lost (#92) */
+"Your changes will be lost if you don’t save them." = "Suas alterações serão perdidas se você não salvá-las.";
+/* Saves the annotations before they are lost (#92) */
+"Save…" = "Salvar…";
+/* The annotations cannot be saved to the PDF that typesetting writes (#92) */
+"“%@” is replaced when the document is typeset. Save the annotations with another name." = "“%@” é substituído quando o documento é composto. Salve as anotações com outro nome.";
+/* Writing the annotated PDF failed (#92) */
+"The annotations could not be saved to “%@”." = "Não foi possível salvar as anotações em “%@”.";
+/* A script asked for an action that would lose unsaved annotations (#92) */
+"The annotations of “%@” are not saved." = "As anotações de “%@” não foram salvas.";

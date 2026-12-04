@@ -380,8 +380,10 @@ withDarkColors = NO;
         self.syncWithOvals = 1;
     else
         self.syncWithOvals = 0;
-    self.annotationsExist = NO;
     _annotationSaveAllPages = YES;
+    _typesetMayAskNext = YES;
+    _typesetMayAsk = YES;
+    _trashAUXPDFOverride = -1;
     
  	tagLine = NO;
 	self.texRep = nil;
@@ -690,7 +692,13 @@ withDarkColors = NO;
             ((void (*)(id, SEL, NSDocument *, BOOL, void *))objc_msgSend)(delegate, shouldCloseSelector, self, NO, contextInfo);
         return;
     }
-    [super canCloseDocumentWithDelegate:delegate shouldCloseSelector:shouldCloseSelector contextInfo:contextInfo];
+    // Unsaved annotations are asked about first, then unsaved text as usual.
+    [self annotationGuardedCloseWithDelegate:delegate shouldCloseSelector:shouldCloseSelector contextInfo:contextInfo
+                                       token:[TSDocumentController reviewingForQuit] ? TSAnnotationTokenQuit : TSAnnotationTokenClose
+                                 interactive:YES
+                                       ahead:^(id reply, SEL selector, void *info) {
+        [super canCloseDocumentWithDelegate:reply shouldCloseSelector:selector contextInfo:info];
+    }];
 }
 
 // Cancelled: AppKit tries again later.
@@ -3809,12 +3817,7 @@ else {
     [self closeExperiment];
     [self cancelWatchFile];
     [self stopExternalPDFObservation];
-    if (self.annotationsExist)
-        {
-        self.annotationsExist = NO;
-        [self callSaveAnnotations];
-        }
-    
+
     [self.myPDFKitView breakConnections];
     [self.myPDFKitView2 breakConnections];
 	
@@ -8083,8 +8086,11 @@ if (! useFullSplitWindow) {
 			return;
 		//if ([self myTeXRep] != nil)
 		if ([self fromKit]){
-			if ([self.pdfKitWindow isVisible])
-				[self.pdfKitWindow makeKeyAndOrderFront: self];
+			if ([self.pdfKitWindow isVisible]) {
+				// A PDF kept for its unsaved annotations after typesetting is replaced now, after asking (Issue #92).
+				if (! self.annotationPDFUpdatePending || ! [self refreshPDFAndBringFront: YES interactive: YES])
+					[self.pdfKitWindow makeKeyAndOrderFront: self];
+			}
 			else if ([self closedPreviewShowsPDFOnDisk]) {
 				// The Preview comes back as it was closed: at its place, with its pinned popups (#70).
 				[[NSApplication sharedApplication] activateIgnoringOtherApps: YES];
@@ -8785,10 +8791,17 @@ if (! useFullSplitWindow) {
 
 // Do not compete with typesetting or discard locally edited PDF annotations.
 // taskDone can stay NO after an AppleScript command that starts no job.
+// Unsaved annotations, the question about them, or a typeset run that will replace the PDF.
+- (BOOL)annotationsKeepPDF
+{
+    PDFDocument *model = self.annotationModel;
+    return TSAnnotationIsDirty(model) || !TSAnnotationEditingAllowed(model) || [self annotationTextPending];
+}
+
 - (BOOL)externalPDFReloadBlocked
 {
     return ![self externalPDFChecksAllowed] || self.texTask.running ||
-        self.annotationsExist || self.myPDFKitView.document.isFinding ||
+        [self annotationsKeepPDF] || self.myPDFKitView.document.isFinding ||
         self.myPDFKitView2.document.isFinding || (self.pdfKitWindow.previewClosed && !_externalEditor);
 }
 
@@ -8948,10 +8961,33 @@ if (! useFullSplitWindow) {
 // rewritten to use this code
 - (void)refreshPDFAndBringFront:(BOOL)front
 {
+	[self refreshPDFAndBringFront: front interactive: YES];
+}
+
+- (BOOL)refreshPDFAndBringFront:(BOOL)front interactive:(BOOL)interactive
+{
+	return [self refreshPDFAndBringFront: front interactive: interactive orderWindow: YES];
+}
+
+// NO: the PDF was not read again. Without orderWindow, the Preview window is left where it is.
+- (BOOL)refreshPDFAndBringFront:(BOOL)front interactive:(BOOL)interactive orderWindow:(BOOL)orderWindow
+{
 	NSPDFImageRep	*tempRep;
 	NSString		*pdfPath = [self previewPDFPath];
+	BOOL			read = NO;
 
-	if ([[NSFileManager defaultManager] fileExistsAtPath: pdfPath]) {
+	if (! [[NSFileManager defaultManager] fileExistsAtPath: pdfPath])
+		return NO;
+	// Typesetting that will replace the PDF runs: it is not read now, and it stays locked (Issue #92).
+	if (TSAnnotationEditingLockOwner(self.annotationModel) != TSAnnotationTokenNone) {
+		if (interactive)
+			NSBeep();
+		return NO;
+	}
+	// Unsaved annotations are asked about first (Issue #92).
+	if (! TSAnnotationGuardGoesOn([self guardAnnotationsWithToken: TSAnnotationTokenRefresh interactive: interactive]))
+		return NO;
+	if ([self annotationModelMayBeDiscardedWithToken: TSAnnotationTokenRefresh]) {
 		tempRep = (NSPDFImageRep *)[NSPDFImageRep imageRepWithContentsOfFile: pdfPath];
 		if ((tempRep == nil) || ([tempRep pageCount] == 0)) {
 			// Loading the PDF failed for some reason (e.g. maybe it is still being written),
@@ -8968,16 +9004,26 @@ if (! useFullSplitWindow) {
 				[self.myPDFKitView2 setDocument: [self.myPDFKitView document]];
 				[self.myPDFKitView2 reShowForSecond];
 			}
+			// SyncTeX follows the PDF read, as after typesetting.
+			if (!_externalEditor && self.documentType != isPDF) {
+				if (self.useOldSyncParser)
+					[self allocateSyncScannerOld];
+				else if (! self.useConTeXtSyncParser)
+					[self allocateSyncScanner];
+			}
 			[self.pdfKitWindow setRepresentedFilename: pdfPath];
 			[self showPreviewTitleForPath: pdfPath];
 				[self fillLogWindowIfVisible];
-			if ((front) || (![self.pdfKitWindow isVisible])) {
+			if (orderWindow && ((front) || (![self.pdfKitWindow isVisible]))) {
 				[[NSApplication sharedApplication] activateIgnoringOtherApps: YES];
 				[self.pdfKitWindow makeKeyAndOrderFront: self];
 			}
-			
+			self.annotationPDFUpdatePending = NO;
+			read = YES;
 		}
 	}
+	[self revokeAnnotationDiscardWithToken: TSAnnotationTokenRefresh];
+	return read;
 }
 
 // the next routine is used by applescript
@@ -9919,12 +9965,6 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     [self.myPDFKitView saveAnnotations:sender];
 }
 
-- (IBAction) callSaveAnnotations;
-{
-    
-    [self.myPDFKitView callSaveAnnotations];
-}
-
 - (IBAction) setEditMode: sender;
 {
     [self.myPDFKitView setEditMode:sender];
@@ -10701,7 +10741,8 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 
 // Trash Aux & Typeset is chosen with Option held (Option-Command-T), so it asks for the
 // files of the document alone instead of reading the keys.
-- (void)trashAUXFilesAggressively:(BOOL)aggressive
+// NO: nothing was trashed, because files the annotations were saved to could not be told apart.
+- (BOOL)trashAUXFilesAggressively:(BOOL)aggressive
 {
 	NSString        *theSource;
     
@@ -10710,22 +10751,22 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 		aggressiveTrash = YES;
 	
 	if (! fileIsTex)
-		return;
+		return YES;
 	
 	theSource = [[self textView] string];
 	if ([self checkMasterFile:theSource forTask:RootForTrashAUX])
-		return;
+		return YES;
 	if ([self fileURL] == nil)
-		return;
+		return YES;
 	if ([self checkRootFile_forTask:RootForTrashAUX])
-		return;
-	[self trashAUX];
+		return YES;
+	return [self trashAUX];
 }
 
-- (void)trashAUXWithAggressiveness:(BOOL)aggressive
+- (BOOL)trashAUXWithAggressiveness:(BOOL)aggressive
 {
 	aggressiveTrash = aggressive;
-	[self trashAUX];
+	return [self trashAUX];
 }
 
 /*
@@ -10844,7 +10885,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 }
 */
 
-- (void)trashAUX
+- (BOOL)trashAUX
 {
 	NSString                *path;
 	NSString                *extension;
@@ -10859,10 +10900,10 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     NSURL                   *pathURL, *theURL;
     
 	if (! fileIsTex)
-		return;
+		return YES;
 	
 	if ([self fileURL] == nil)
-		return;
+		return YES;
     
 	
 	path = [[[self fileURL] path] stringByDeletingLastPathComponent];
@@ -10883,7 +10924,10 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 	
 	pathsToBeMoved = [NSMutableArray arrayWithCapacity: 20];
 	
-	if ((GetCurrentKeyModifiers() & shiftKey) != 0)
+	// Trash Aux & Typeset decided when it was chosen (Issue #92).
+	if (_trashAUXPDFOverride >= 0)
+		trashPDF = _trashAUXPDFOverride != 0;
+	else if ((GetCurrentKeyModifiers() & shiftKey) != 0)
 		trashPDF = YES;
 	else
 		trashPDF = NO;
@@ -10983,6 +11027,15 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 		
 	}
     
+    // Files the annotations were saved to stay, and so do the folders that hold them; when one of
+    // them cannot be told apart from the others, nothing is trashed (Issue #92).
+    NSArray<NSString *> *kept = nil;
+    if (! TSAnnotationFilterProtected(pathsToBeMoved, [TSDocument annotationProtectedFiles], &kept)) {
+        NSBeep();
+        return NO;
+    }
+    pathsToBeMoved = [kept mutableCopy];
+
     fileToBeMoved = [NSMutableArray arrayWithCapacity: 1];
     [fileToBeMoved addObject:@""];
 
@@ -11010,7 +11063,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
         
      
      }
-	
+	return YES;
 }
 
 - (void) showSyncMarks: sender
@@ -13215,6 +13268,9 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
         toPreview = YES;
     else if ([self.fullSplitDivider isFolded: YES])
         toPreview = NO;
+    // A PDF kept for its unsaved annotations after typesetting is replaced now, after asking (Issue #92).
+    if (toPreview)
+        [self readPendingAnnotatedPDF];
     [self revealFullSplitSide: ! toPreview];
     if (toPreview)
         [fullSplitWindow makeFirstResponder: [self fullSplitPreviewPart]];

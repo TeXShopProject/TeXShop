@@ -223,6 +223,8 @@ for(NSString *key in enu)
 		NSDocument makes a backup in /tmp which is never removed. */
 
 	[self endConsoleRun];
+	[self endTypesetAnnotationLock];
+	[self endScriptTypesetRunRefusedForAnnotations:NO];
 
 	if (self.texTask != nil) {
 		[self stopJobTask: self.texTask];
@@ -256,16 +258,28 @@ for(NSString *key in enu)
 	// Typeset › Alternate asks for this request only, also when it does not start.
 	BOOL alternate = fromAlternate;
 	fromAlternate = NO;
+	// So do Trash Aux & Typeset and whether unsaved annotations may be asked about (Issue #92).
+	BOOL mayAsk = _typesetMayAskNext, trash = _trashAUXForNextRequest, trashPDF = _trashAUXNextPDF;
+	_typesetMayAskNext = YES;
+	_trashAUXForNextRequest = NO;
+	TSScriptTypesetRequest *scriptRequest = [self takeNextScriptTypesetRequest];
 	// Typesetting saves the documents: not while a Replace All puts its replacements in this one or in one of its root
 	// (Issue #45).
 	if ([self isBeingReplacedIn] || [TSTeXRootReplaceGuard isApplyingInProjectOfURL:self.fileURL]) {
 		NSBeep();
+		// Nothing starts: a script waiting with taskdone goes on.
+		if (self.texTask == nil)
+			taskDone = YES;
+		[self endScriptTypesetRequest:scriptRequest];
 		return;
 	}
     SEL saveFinished;
     
-    if (! fileIsTex)
+    if (! fileIsTex) {
+		taskDone = YES;
+		[self endScriptTypesetRequest:scriptRequest];
 		return;
+	}
 
 	// "Return to the original window" brings the keyboard back here when the Preview is updated.
 	[self recordTypesetReturn];
@@ -278,7 +292,11 @@ for(NSString *key in enu)
 	[self killRunningTasks];
 	// A new request: the saves of earlier ones no longer start anything (saveFinished:).
 	void *request = (void *)(uintptr_t)(++typesetRequest);
+	[self beginScriptTypesetRun:scriptRequest];
 	typesetRequestFromAlternate = alternate;
+	_typesetMayAsk = mayAsk;
+	_trashAUXRequest = trash;
+	_trashAUXPDF = trashPDF;
 
 	errorNumber = 0;
 	whichError = 0;
@@ -336,18 +354,30 @@ for(NSString *key in enu)
 	// Typeset › Alternate asks for this request only, also when it does not start.
 	BOOL alternate = fromAlternate;
 	fromAlternate = NO;
+	// So do Trash Aux & Typeset and whether unsaved annotations may be asked about (Issue #92).
+	BOOL mayAsk = _typesetMayAskNext, trash = _trashAUXForNextRequest, trashPDF = _trashAUXNextPDF;
+	_typesetMayAskNext = YES;
+	_trashAUXForNextRequest = NO;
+	TSScriptTypesetRequest *scriptRequest = [self takeNextScriptTypesetRequest];
 	// Typesetting saves the documents: not while a Replace All puts its replacements in this one or in one of its root
 	// (Issue #45).
 	if ([self isBeingReplacedIn] || [TSTeXRootReplaceGuard isApplyingInProjectOfURL:self.fileURL]) {
 		NSBeep();
+		// Nothing starts: a script waiting with taskdone goes on.
+		if (self.texTask == nil)
+			taskDone = YES;
+		[self endScriptTypesetRequest:scriptRequest];
 		return;
 	}
 	SEL		saveFinished;
 
 	useTempEngine = NO;
 
-	if (! fileIsTex)
+	if (! fileIsTex) {
+		taskDone = YES;
+		[self endScriptTypesetRequest:scriptRequest];
 		return;
+	}
 
 	// "Return to the original window" brings the keyboard back here when the Preview is updated.
 	[self recordTypesetReturn];
@@ -357,7 +387,11 @@ for(NSString *key in enu)
 	[self killRunningTasks];
 	// A new request: the saves of earlier ones no longer start anything (saveFinished:).
 	void *request = (void *)(uintptr_t)(++typesetRequest);
+	[self beginScriptTypesetRun:scriptRequest];
 	typesetRequestFromAlternate = alternate;
+	_typesetMayAsk = mayAsk;
+	_trashAUXRequest = trash;
+	_trashAUXPDF = trashPDF;
 
 	errorNumber = 0;
 	whichError = 0;
@@ -846,6 +880,9 @@ static NSString *const TSDvipsConversionScript =
     if (request == abortedTypesetRequest || ! didSave) {
         useTempEngine = NO;
         fromMenu = NO;
+        // Nothing starts: a script waiting with taskdone goes on.
+        taskDone = YES;
+        [self endScriptTypesetRunRefusedForAnnotations:NO];
         return;
     }
     [self RescanMagicComments: self];
@@ -1275,6 +1312,11 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
         NSLog(@"Typesetting stopped by an exception: %@: %@", [exception name], [exception reason]);
         useTempEngine = NO;
         fromMenu = NO;
+        taskDone = YES;
+        if (self.texTask == nil) {
+            [self endTypesetAnnotationLock];
+            [self endScriptTypesetRunRefusedForAnnotations:NO];
+        }
     }
 }
 
@@ -1507,6 +1549,16 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     self.PreviewType = 0;
     
 	whichEngineLocal = useTempEngine ? tempEngine : whichEngine;
+
+    // Unsaved annotations are asked about before files are trashed or the PDF is replaced (Issue #92).
+    if (! [self annotationsLetTypesetStart]) {
+        useTempEngine = NO;
+        fromMenu = NO;
+        taskDone = YES;
+        // A script waiting with taskdone is told why nothing started.
+        [self endScriptTypesetRunRefusedForAnnotations:YES];
+        return;
+    }
     
     if (whichEngineLocal >= UserEngine)
     {
@@ -1955,6 +2007,18 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 			 }
 			}
 	useTempEngine = NO;
+	// No job started: the PDF may be edited again.
+	if (self.texTask == nil)
+		[self endTypesetAnnotationLock];
+	// A script waits for BibTeX and MakeIndex as well, until their tasks end.
+	if (! [self typesetRunHasTask])
+		[self endScriptTypesetRunRefusedForAnnotations:NO];
+}
+
+// Whether a task of the run in progress is still to end: TeX, BibTeX, MakeIndex or MetaFont.
+- (BOOL)typesetRunHasTask
+{
+	return self.texTask != nil || self.bibTask != nil || self.indexTask != nil || self.metaFontTask != nil;
 }
 
 
@@ -1977,6 +2041,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 			break;
 			
 		case NSAlertOtherReturn:
+			// Nothing starts: a script waiting with taskdone goes on.
+			taskDone = YES;
+			[self endScriptTypesetRunRefusedForAnnotations:NO];
 			break;
 	}
 }
@@ -2236,13 +2303,6 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
         return;
     }
 
-   if (self.annotationsExist)
-   {
-       self.annotationsExist = NO;
-       [self callSaveAnnotations];
-   }
-       
-     
     NSInteger prefValue = [SUD integerForKey: BringFrontOnTypesetKey];
     if (prefValue == 2)
         WindowAfterTypeset = [NSApplication.sharedApplication keyWindow];
@@ -2261,8 +2321,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
         (modifiers == NSEventModifierFlagOption)
         )
    {
-        [self trashAUXFilesAggressively:NO];
-       
+        // Trashed when typesetting starts, after unsaved annotations were asked about (Issue #92).
+        _trashAUXForNextRequest = YES;
+        _trashAUXNextPDF = ([NSEvent modifierFlags] & NSEventModifierFlagShift) != 0;
    }
 
    
@@ -2496,6 +2557,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                 //            [self.metaFontTask release];
                 self.metaFontTask = nil;
             }
+            // The run of BibTeX, MakeIndex or MetaFont is over: a script waiting for it goes on.
+            if (! [self typesetRunHasTask])
+                [self endScriptTypesetRunRefusedForAnnotations:NO];
         }
     
     if (theTask == self.backwardSyncTask)
@@ -2537,7 +2601,11 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
             if ([[NSFileManager defaultManager] fileExistsAtPath: imagePath]) {
                 myAttributes = [[NSFileManager defaultManager] attributesOfItemAtPath: imagePath error:NULL];
                 endDate = [myAttributes objectForKey:NSFileModificationDate];
-                if ((self.startDate == nil) || ! [self.startDate isEqualToDate: endDate]) {
+                // A PDF with unsaved annotations is kept: the new one is shown when they are dealt with (Issue #92).
+                BOOL pdfChanged = (self.startDate == nil) || ! [self.startDate isEqualToDate: endDate] || self.annotationPDFUpdatePending;
+                if (pdfChanged && [self keepAnnotatedPDFAfterTypesetAtPath: imagePath])
+                    alreadyFound = YES;
+                else if (pdfChanged) {
                     alreadyFound = YES;
                     PDFfromKit = YES;
                     BOOL split = self.pdfKitWindow.windowIsSplit;
@@ -2690,6 +2758,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
         
     }
     self.PreviewType = 0;
+    // The typeset run is over: the PDF may be edited again, and a script waiting for it goes on.
+    [self endTypesetAnnotationLock];
+    [self endScriptTypesetRunRefusedForAnnotations:NO];
 }
 
 - (void)checkATaskStatus:(NSNotification *)aNotification
@@ -2760,7 +2831,10 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 			if ([[NSFileManager defaultManager] fileExistsAtPath: imagePath]) {
 				myAttributes = [[NSFileManager defaultManager] attributesOfItemAtPath: imagePath error:NULL];
 				endDate = [myAttributes objectForKey:NSFileModificationDate];
-				if ((self.startDate == nil) || ! [self.startDate isEqualToDate: endDate]) {
+				BOOL pdfChanged = (self.startDate == nil) || ! [self.startDate isEqualToDate: endDate] || self.annotationPDFUpdatePending;
+				if (pdfChanged && [self keepAnnotatedPDFAfterTypesetAtPath: imagePath])
+					alreadyFound = YES;
+				else if (pdfChanged) {
 					alreadyFound = YES;
 					PDFfromKit = YES;
 					BOOL split = self.pdfKitWindow.windowIsSplit;

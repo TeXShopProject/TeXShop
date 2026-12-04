@@ -4,6 +4,7 @@
  */
 
 #import "TSAnnotationTextPopover.h"
+#import "TSAnnotationGuard.h"
 
 @interface TSAnnotationTextPopover () <NSPopoverDelegate, NSTextViewDelegate>
 @end
@@ -119,6 +120,11 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
 {
     if (self.shown)
         [self finishWithReason:TSAnnotationTextFinishCommit];
+    // Not while unsaved annotations are asked about, nor while typesetting will replace the PDF (Issue #92).
+    if (!TSAnnotationEditingAllowed(view.document)) {
+        NSBeep();
+        return;
+    }
     [self view];
     _boundView = view;
     _boundAnnotation = annotation;
@@ -217,12 +223,13 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     }
     [self stopMonitor];
     BOOL write = (reason == TSAnnotationTextFinishCommit || reason == TSAnnotationTextFinishOutsideClick)
-                 && [self changed] && [self bindingIsValid];
+                 && [self changed] && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);
     // The one place where the popover writes into an annotation.
     if (write) {
         PDFAnnotation *annotation = _boundAnnotation;
         annotation.contents = [_textView.string copy];
         annotation.alignment = TSAlignmentForSegment(_alignmentControl.selectedSegment);
+        TSAnnotationNoteEdit(_boundDocument);
         [_boundView setNeedsDisplay:YES];
     }
     NSPopover *popover = _popover;
@@ -237,6 +244,11 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
 {
     if (self.shown)
         [self finishWithReason:TSAnnotationTextFinishCommit];
+}
+
+- (BOOL)hasUncommittedTextForDocument:(PDFDocument *)document
+{
+    return self.shown && document != nil && _boundDocument == document && [self changed];
 }
 
 - (void)discardIfBoundToView:(PDFView *)view

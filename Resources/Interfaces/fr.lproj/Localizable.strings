@@ -640,3 +640,15 @@
 "Text Encoding" = "Encodage du texte";
 "The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”." = "Le fichier n'a pu être ouvert avec l'encodage %@ parce qu’il n’a pas été enregistré avec celui-ci. Pour le relire dans un autre encodage, choisissez l’encodage dans la barre d’état et cliquez sur « Réinterpréter ».";
 "The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar." = "Le fichier n'a pu être ouvert avec l'encodage %@ parce qu’il n’a pas été enregistré avec celui-ci. Pour le relire dans un autre encodage, choisissez l’encodage dans la barre d’état et cliquez sur « Réinterpréter ». Vous pouvez afficher la barre d’état avec Source > Afficher la barre d’état.";
+/* Asked before typesetting, closing or quitting loses changes made to annotations (#92) */
+"Do you want to save the changes you made to the annotations of “%@”?" = "Voulez-vous enregistrer les modifications apportées aux annotations de « %@ » ?";
+/* Asked before changes made to annotations are lost (#92) */
+"Your changes will be lost if you don’t save them." = "Vos modifications seront perdues si vous ne les enregistrez pas.";
+/* Saves the annotations before they are lost (#92) */
+"Save…" = "Enregistrer…";
+/* The annotations cannot be saved to the PDF that typesetting writes (#92) */
+"“%@” is replaced when the document is typeset. Save the annotations with another name." = "« %@ » est remplacé lors de la composition. Enregistrez les annotations sous un autre nom.";
+/* Writing the annotated PDF failed (#92) */
+"The annotations could not be saved to “%@”." = "Impossible d’enregistrer les annotations dans « %@ ».";
+/* A script asked for an action that would lose unsaved annotations (#92) */
+"The annotations of “%@” are not saved." = "Les annotations de « %@ » ne sont pas enregistrées.";

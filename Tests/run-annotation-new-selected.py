@@ -9,11 +9,13 @@ make one annotation:
 - the annotation selected before is no longer selected;
 - the font panel, when it is open, shows the font of a new text annotation (as reflectFont does for a click);
 - outside edit mode nothing is added and the selection does not change;
+- while typesetting may replace the PDF nothing is added; each annotation made is an unsaved edit (Issue #92);
 - with no page to put it on (no pages, or no document), nothing is selected.
 
 --mutation NAME breaks a production line, and the checks must fail:
   no-select (the new annotation is not selected), no-page-check (selected without a page),
-  no-reflect (the font panel keeps the old font).
+  no-reflect (the font panel keeps the old font), edit-while-locked (an annotation is made while
+  typesetting may replace the PDF), edit-not-noted (the new annotation does not count as unsaved).
 """
 import re, subprocess, sys, tempfile
 from pathlib import Path
@@ -33,6 +35,8 @@ MUTATIONS = {
     'no-select': ('            [self selectAnnotation: theAnnotation];\n', ''),
     'no-page-check': ('        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked\n',
                       '        if (YES)\n'),
+    'edit-while-locked': ('if (! [self annotationEditAllowed])\n', 'if (NO)\n'),
+    'edit-not-noted': ('[self noteAnnotationEdit];', ';'),
     'no-reflect': ('            [self selectAnnotation: theAnnotation];\n            [self reflectFont];\n',
                    '            [self selectAnnotation: theAnnotation];\n'),
 }
@@ -70,10 +74,15 @@ static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
+@property BOOL editLocked;
+@property NSUInteger edits;
 - (void)selectAnnotation:(PDFAnnotation *)annotation;
 - (void)deSelectAll;
 @end
 @implementation Probe
+// Issue #92: no annotation is made while typesetting may replace the PDF; each one made is an edit.
+- (BOOL)annotationEditAllowed { return !self.editLocked; }
+- (void)noteAnnotationEdit { self.edits++; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
@@ -106,10 +115,18 @@ int main(void) { @autoreleasepool {
         ((void (*)(id, SEL, id))objc_msgSend)(view, tool, nil);
         Check(page.annotations.count == count && view->_activeAnnotation == before,
               [NSString stringWithFormat:@"%@ outside edit mode adds nothing and keeps the selection", tools[i]]);
-        // In edit mode: the new annotation is the selected one.
+        // In edit mode while typesetting may replace the PDF: nothing is made (Issue #92).
         view->_editMode = YES;
+        view.editLocked = YES;
+        NSUInteger edits = view.edits;
+        ((void (*)(id, SEL, id))objc_msgSend)(view, tool, nil);
+        Check(page.annotations.count == count && view.edits == edits && view->_activeAnnotation == before,
+              [NSString stringWithFormat:@"%@ while editing is locked adds nothing", tools[i]]);
+        view.editLocked = NO;
+        // In edit mode: the new annotation is the selected one, and the PDF has an unsaved edit.
         ((void (*)(id, SEL, id))objc_msgSend)(view, tool, nil);
         PDFAnnotation *made = page.annotations.lastObject;
+        Check(view.edits == edits + 1, [NSString stringWithFormat:@"%@: the new annotation is an unsaved edit", tools[i]]);
         Check(page.annotations.count == count + 1 && made != before && [made.type isEqualToString:types[i]],
               [NSString stringWithFormat:@"%@ adds one %@ annotation (%@)", tools[i], types[i], made.type]);
         Check(view->_activeAnnotation == made && view->_activeAnnotation != before,

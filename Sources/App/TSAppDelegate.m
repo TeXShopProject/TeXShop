@@ -174,12 +174,24 @@ static void TSInstallAdvancedFindFieldStyle(void)
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender
 {
     // The same question as closing the macro editor. Return to Editing cancels quitting.
-    if (![[TSMacroEditor sharedInstance] prepareMacrosBeforeTermination])
+    TSDocumentController *controller = [TSDocumentController sharedDocumentController];
+    if (![[TSMacroEditor sharedInstance] prepareMacrosBeforeTermination]) {
+        [controller revokeAnnotationDiscardsForQuit];
         return NSTerminateCancel;
+    }
+    // Annotations changed after they were asked about, or never asked about (Issue #92).
+    if (![controller annotationsMayBeDiscardedOnQuit]) {
+        NSBeep();
+        [controller revokeAnnotationDiscardsForQuit];
+        return NSTerminateCancel;
+    }
     if (![TSTeXRootReplaceGuard isApplying])
         return NSTerminateNow;
     [TSTeXRootReplaceGuard performWhenNotApplying:^{
-        [NSApp replyToApplicationShouldTerminate:YES];
+        BOOL quit = [controller annotationsMayBeDiscardedOnQuit];
+        if (!quit)
+            [controller revokeAnnotationDiscardsForQuit];
+        [NSApp replyToApplicationShouldTerminate:quit];
     }];
     return NSTerminateLater;
 }
@@ -211,11 +223,6 @@ static void TSInstallAdvancedFindFieldStyle(void)
             [aDocument killRunningTasks];
         if ([aDocument respondsToSelector:@selector(experimentConsole)])
             [aDocument.experimentConsole abort:nil];
-        if (aDocument.annotationsExist)
-            {
-            aDocument.annotationsExist = NO;
-            [aDocument callSaveAnnotations];
-            }
 
         i++;
         }

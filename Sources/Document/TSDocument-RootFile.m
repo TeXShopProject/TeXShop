@@ -87,6 +87,7 @@
 				} else if (task == RootForSwitchWindow) {
 					[obj setCallingWindow: textWindow];
                     if (usingFullSplitWindow) {
+                        [obj readPendingAnnotatedPDF];
                         [[(TSDocument*)obj fullSplitWindow] makeKeyAndOrderFront:nil];
                     } else {
                         [obj bringPdfWindowFront];
@@ -95,7 +96,8 @@
 					// Command-1 in the root preview returns to the file typeset from.
 					[obj setCallingWindow: textWindow];
 					// The keyboard returns to the file typesetting began in, not to the root.
-					[obj takeTypesetReturnFrom: self];
+					[obj takeTypesetRequestOptionsFrom: self];
+			[obj takeTypesetReturnFrom: self];
 					// FIXME: The following code block exists twice in this function
   
 					theEngine = useTempEngine ? tempEngine : whichEngine;
@@ -173,6 +175,7 @@
 			// FIXME: The following code block exists twice in this function
 */
 			// The keyboard returns to the file typesetting began in, not to the root.
+			[obj takeTypesetRequestOptionsFrom: self];
 			[obj takeTypesetReturnFrom: self];
 			theEngine = useTempEngine ? tempEngine : whichEngine;
 			if (whichEngine >= UserEngine) {
@@ -220,6 +223,11 @@
 		return YES;
 	} else {
 		[self reportMissingRootFile: nameString forTask: task];
+		// Nothing is typeset: a script waiting for it goes on.
+		if (task == RootForTexing) {
+			taskDone = YES;
+			[self endScriptTypesetRunRefusedForAnnotations:NO];
+		}
 	}
         return YES;
 }

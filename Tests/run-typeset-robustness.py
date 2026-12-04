@@ -119,6 +119,7 @@ static int alertCount;
 #define TSAppendConsoleOutput(view, text, color) [(view) replaceCharactersInRange:[(view) selectedRange] withString:(text)]
 
 // Preferences backed by a dictionary, standing in for NSUserDefaults.
+@class TSScriptTypesetRequest;
 @interface ProbePreferences : NSObject
 @property NSMutableDictionary *values;
 @end
@@ -188,9 +189,15 @@ static int probe_kill(pid_t pid, int sig) {
 - (void)fixMacroMenu;
 - (void)consoleRunStartedTask:(NSTask *)task;
 - (void)endConsoleRun;
+- (void)endTypesetAnnotationLock;
+- (void)endScriptTypesetRunRefusedForAnnotations:(BOOL)refused;
+@property NSUInteger annotationUnlocks, scriptRunsEnded;
 @end
 
 @implementation Probe
+// Issue #92: the end of a run lets the annotations be edited again; checked in run-annotation-guard.py.
+- (void)endTypesetAnnotationLock { self.annotationUnlocks++; }
+- (void)endScriptTypesetRunRefusedForAnnotations:(BOOL)refused { self.scriptRunsEnded++; }
 - (void)checkATaskStatusFromTerminationRoutine:(id)task { }
 - (void)fixMacroMenu { }
 // The console's watch of a run for waits is tried in its own tests.
@@ -379,8 +386,11 @@ int main(int argc, char **argv) {
             CHECK(@"killRunningTasks with unlaunched bib, index and MetaFont tasks", {
                 [killCalls removeAllObjects];
                 p.bibTask = [NSTask new]; p.indexTask = [NSTask new]; p.metaFontTask = [NSTask new];
+                NSUInteger unlocks = p.annotationUnlocks, ended = p.scriptRunsEnded;
                 [p killRunningTasks];
-                ok = p.bibTask == nil && p.indexTask == nil && p.metaFontTask == nil && killCalls.count == 0;
+                // Stopping the run lets the annotations be edited again (Issue #92).
+                ok = p.bibTask == nil && p.indexTask == nil && p.metaFontTask == nil && killCalls.count == 0
+                    && p.annotationUnlocks == unlocks + 1 && p.scriptRunsEnded == ended + 1;
             });
 
             // killRunningTasks must stop a running TeX task (Abort, new typesetting job).

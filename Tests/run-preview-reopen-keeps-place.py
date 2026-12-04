@@ -28,7 +28,7 @@ from source_tree import include_args
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=['always-reload', 'ignores-change', 'ignores-missing-pdf', 'locked-not-noted', 'locked-not-taken', 'locked-not-shown',
-                                           'changed-on-load-noted'])
+                                           'changed-on-load-noted', 'pending-ignored'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Document/TSDocument.m').read_text(encoding='utf-8')
@@ -46,6 +46,7 @@ mutations = {
     'locked-not-taken': (3, ' || self.myPDFKitView.document.isLocked', ''),
     'locked-not-noted': (3, '    BOOL unchanged = signature && ', '    BOOL unchanged = signature && self.myPDFKitView.document.pageCount && '),
     'locked-not-shown': (1, ' && self.myPDFKitView.document != nil', ' && self.myPDFKitView.document.pageCount > 0'),
+    'pending-ignored': (0, 'if (! self.annotationPDFUpdatePending || ', 'if (YES || '),
     'changed-on-load-noted': (3, '    self.shownPDFSignature = unchanged ? signature : nil;', '    self.shownPDFSignature = signature;'),
 }
 texts = [f for _, _, f in fragments]
@@ -97,7 +98,7 @@ program = r'''
 @property (copy) NSString *shownPDFSignature, *shownPDFChangeTime, *externalPDFPendingSignature;
 @property NSInteger externalPDFGeneration, accepted;
 @property (strong) NSURL *fileURL;
-@property BOOL documentIsPDF, readingShowsPDF;
+@property BOOL documentIsPDF, readingShowsPDF, annotationPDFUpdatePending;
 @property NSInteger reloads;
 @end
 
@@ -113,6 +114,12 @@ program = r'''
 - (void)refreshPDFAndBringFront:(BOOL)front {
     self.reloads++;
     if (self.readingShowsPDF) [self.pdfKitWindow makeKeyAndOrderFront:self];
+}
+// The PDF kept for its unsaved annotations after typesetting (Issue #92): read after asking.
+- (BOOL)refreshPDFAndBringFront:(BOOL)front interactive:(BOOL)interactive {
+    self.reloads++;
+    [self.pdfKitWindow makeKeyAndOrderFront:self];
+    return YES;
 }
 METHODS
 @end
@@ -209,6 +216,11 @@ int main(void) { @autoreleasepool {
     // Command-1 on a Preview that is open only brings it front.
     [d bringPdfWindowFront];
     check(d.reloads == 0 && d.pdfKitWindow.frontings == 2 && app.activations == 1, @"open Preview: ordered front only");
+    // A PDF kept after typesetting for its unsaved annotations is read now (Issue #92).
+    d.annotationPDFUpdatePending = YES;
+    [d bringPdfWindowFront];
+    check(d.reloads == 1 && d.pdfKitWindow.frontings == 3, @"open Preview with a newer PDF kept back: the PDF is read");
+    d.annotationPDFUpdatePending = NO;
 
     // The PDF changed while the Preview was closed: it is read again.
     d = closedPreview(directory, @"changed.tex", NO);
