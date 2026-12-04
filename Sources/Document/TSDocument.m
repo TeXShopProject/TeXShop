@@ -1192,13 +1192,14 @@ withDarkColors = NO;
         [firstPlace removeObjectForKey: @"selection"];
         NSMutableDictionary *secondPlace = [second mutableCopy];
         [secondPlace removeObjectForKey: @"selection"];
-        NSUInteger length = textView1.string.length;
+        // A copy of the text as restored: an edit that leaves its length as it was is an edit too.
+        NSString *restoredText = [textView1.string copy];
         NSRange firstSelection = textView1.selectedRange;
         NSRange secondSelection = textView2.selectedRange;
         __weak TSDocument *weakSelf = self;
         self.sourcePlacesAfterColors = ^{
             TSDocument *document = weakSelf;
-            if (document == nil || document->textView1.string.length != length
+            if (document == nil || ! [document->textView1.string isEqualToString: restoredText]
                 || ! NSEqualRanges(document->textView1.selectedRange, firstSelection)
                 || ! NSEqualRanges(document->textView2.selectedRange, secondSelection))
                 return;

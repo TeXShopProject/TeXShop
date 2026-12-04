@@ -50,8 +50,10 @@ MUTATIONS = {
     'top-offset-lost': ('restoreSourcePart:', 'offset: isfinite(offset) ? offset : 0];', 'offset: 0];'),
     'left-lost': ('restoreSourcePart:', '        TSSourcePartScrollToSeenLeft(scroll, MAX(0, left.doubleValue));\n', '        ;\n'),
     'left-end-skipped': ('restoreSourcePart:', 'if (left != nil && isfinite(left.doubleValue))', 'if (left != nil && isfinite(left.doubleValue) && left.doubleValue > 0)'),
-    'colors-over-typing': ('finishRestoringSourceSplit:', 'if (document == nil || document->textView1.string.length != length', 'if (document == nil'),
+    'colors-over-typing': ('finishRestoringSourceSplit:', 'if (document == nil || ! [document->textView1.string isEqualToString: restoredText]', 'if (document == nil'),
+    'colors-length-only': ('finishRestoringSourceSplit:', '! [document->textView1.string isEqualToString: restoredText]', 'document->textView1.string.length != restoredText.length'),
     'colors-over-selection': ('finishRestoringSourceSplit:', '                || ! NSEqualRanges(document->textView1.selectedRange, firstSelection)\n', ''),
+    'colors-over-second-selection': ('finishRestoringSourceSplit:', '\n                || ! NSEqualRanges(document->textView2.selectedRange, secondSelection)', ''),
     'source-part-under-preview-lost': ('finishRestoringSourceSplit:', '        [self setTextView: secondPart ? textView2 : textView1];\n', '        ;\n'),
     'skip-text-window-restored': ('restoreSourceStateWithCoder:', 'if (skipTextWindow || textView1 == nil', 'if (textView1 == nil'),
     'selection-lost': ('restoreSourcePart:', '        [part setSelectedRange: NSMakeRange(start, end - start)];\n', '        ;\n'),
@@ -416,6 +418,24 @@ int main(void) {
             [selected callNotification:nil];
             Check(Same(PlaceOf(selected->textView1), chosen), @"selected before the colors: the new selection and the part stay");
 
+            // A character deleted and another typed in its place: the text is as long as it was, the
+            // insertion point where it was, and the part stays where the typing put it.
+            TSDocument *retyped = Source(NO, NO, text);
+            Restore(retyped, state);
+            [retyped->textView1 setSelectedRange:NSMakeRange(9000, 0)];
+            // Scrolled elsewhere, the insertion point kept.
+            [retyped->textView1 scrollPoint:NSMakePoint(0, 20000.5)];
+            NSData *atInsertion = Encoded(retyped, nil);
+            TSDocument *again = Source(NO, NO, text);
+            Restore(again, atInsertion);
+            [again->textView1 scrollPoint:NSMakePoint(0, 100)];
+            [again->textView1 deleteBackward:nil];
+            [again->textView1 insertText:@"X" replacementRange:again->textView1.selectedRange];
+            Place edited = PlaceOf(again->textView1);
+            [again callNotification:nil];
+            Check(again->textView1.string.length == text.length && Same(PlaceOf(again->textView1), edited),
+                  [NSString stringWithFormat:@"retyped before the colors: the part stays where it is (%@, was %@)", Describe(PlaceOf(again->textView1)), Describe(edited)]);
+
             // The text changed after the selection, as by Replace All: the part stays where it is.
             TSDocument *replaced = Source(NO, NO, text);
             Restore(replaced, state);
@@ -444,6 +464,20 @@ int main(void) {
             Check(Left(after->textView1) > leftEnd + 100, @"left end: the selection scrolled the part sideways");
             Restore(after, state);
             Check(fabs(Left(after->textView1) - leftEnd) < 1, [NSString stringWithFormat:@"left end: back at the left end (%.1f, was %.1f)", Left(after->textView1), leftEnd]);
+        }
+        {   // Split: a new selection in the second part only, before the colors: the parts stay.
+            TSDocument *before = Source(NO, NO, text);
+            [before splitSourceSideBySide:NO];
+            [before->textView2 setSelectedRange:NSMakeRange(3000, 2)];
+            [before->textView2 scrollRangeToVisible:NSMakeRange(3000, 2)];
+            NSData *state = Encoded(before, nil);
+            TSDocument *after = Source(NO, NO, text);
+            Restore(after, state);
+            [after->textView2 setSelectedRange:NSMakeRange(20000, 4)];
+            [after->textView2 scrollRangeToVisible:NSMakeRange(20000, 4)];
+            Place chosen = PlaceOf(after->textView2);
+            [after callNotification:nil];
+            Check(Same(PlaceOf(after->textView2), chosen), @"selected in the second part before the colors: the part stays");
         }
         {   // A window without a source: nothing of the source is restored.
             TSDocument *before = Source(NO, NO, text);
