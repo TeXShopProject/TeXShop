@@ -29,7 +29,7 @@ MUTATIONS = {
     'no-between': ('TSPreviewSplitDivider.m', '    if (darkest / 0.05 >= MAX(lightest, sqrt(best)))\n', '    if (darkest / 0.05 >= MAX(lightest, 0))\n'),
     'band-too-dark': ('TSPreviewSplitDivider.m', 'static const double TSSplitBandContrast = 1.5;', 'static const double TSSplitBandContrast = 3;'),
     'first-color-only': ('TSPreviewSplitDivider.m', '            for (NSColor *color in TSPartColors(part)) {\n', '            for (NSColor *color in [TSPartColors(part) subarrayWithRange:NSMakeRange(0, MIN(1, TSPartColors(part).count))]) {\n'),
-    'no-text-view': ('TSPreviewSplitDivider.m', '            return @[((NSTextView *)view).backgroundColor];\n', '            return @[];\n'),
+    'no-text-view': ('TSPreviewSplitDivider.m', '                return @[textView.backgroundColor];\n', '                return @[];\n'),
     'faint-grip': ('TSPreviewSplitDivider.m', 'static const double TSSplitGripContrast = 3;', 'static const double TSSplitGripContrast = 1.3;'),
     'small-grip': ('TSPreviewSplitDivider.m', 'static const CGFloat TSSplitDividerMarkGripLength = 44;', 'static const CGFloat TSSplitDividerMarkGripLength = 30;'),
     'no-corners': ('TSPreviewSplitDivider.m', '            [path fill];\n', ''),

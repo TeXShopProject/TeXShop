@@ -33,7 +33,7 @@ static inline BOOL TSStyledCopyAction(SEL _Nullable action, BOOL *_Nullable dark
     };
     if (!action)
         return NO;
-    SEL given = (SEL _Nonnull)action;
+    SEL given = action;
     for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++)
         if (sel_isEqual(given, sel_registerName(commands[i].name))) {
             if (dark)
