@@ -35,6 +35,7 @@ METHODS = [
     '- (void) restoreSourceStateWithCoder: (NSCoder *)coder',
     '- (void) finishRestoringSourceSplit: (BOOL)split share: (double)share first: (NSDictionary *)first second: (NSDictionary *)second',
     '- (void) callNotification: (NSNotification *) notification',
+    '- (void) setTextView: (id)aView',
 ]
 FORWARD = '- (void)invalidateRestorableState'
 MUTATIONS = {
@@ -47,7 +48,12 @@ MUTATIONS = {
     'second-place-lost': ('finishRestoringSourceSplit:', '    if (split && windowIsSplit)\n        [self restoreSourcePart: textView2 place: second];\n    if (! self.sourceColorsPutOn)', '    if (! self.sourceColorsPutOn)'),
     'first-place-lost': ('finishRestoringSourceSplit:', '    [self restoreSourcePart: textView1 place: first];\n    if (split && windowIsSplit)\n        [self restoreSourcePart: textView2 place: second];\n    if (! self.sourceColorsPutOn)', '    if (split && windowIsSplit)\n        [self restoreSourcePart: textView2 place: second];\n    if (! self.sourceColorsPutOn)'),
     'top-offset-lost': ('restoreSourcePart:', 'offset: isfinite(offset) ? offset : 0];', 'offset: 0];'),
-    'left-lost': ('restoreSourcePart:', '        TSSourcePartScrollToSeenLeft(scroll, left);\n', '        ;\n'),
+    'left-lost': ('restoreSourcePart:', '        TSSourcePartScrollToSeenLeft(scroll, MAX(0, left.doubleValue));\n', '        ;\n'),
+    'left-end-skipped': ('restoreSourcePart:', 'if (left != nil && isfinite(left.doubleValue))', 'if (left != nil && isfinite(left.doubleValue) && left.doubleValue > 0)'),
+    'colors-over-typing': ('finishRestoringSourceSplit:', 'if (document == nil || document->textView1.string.length != length', 'if (document == nil'),
+    'colors-over-selection': ('finishRestoringSourceSplit:', '                || ! NSEqualRanges(document->textView1.selectedRange, firstSelection)\n', ''),
+    'source-part-under-preview-lost': ('finishRestoringSourceSplit:', '        [self setTextView: secondPart ? textView2 : textView1];\n', '        ;\n'),
+    'skip-text-window-restored': ('restoreSourceStateWithCoder:', 'if (skipTextWindow || textView1 == nil', 'if (textView1 == nil'),
     'selection-lost': ('restoreSourcePart:', '        [part setSelectedRange: NSMakeRange(start, end - start)];\n', '        ;\n'),
     'keyboard-part-lost': ('finishRestoringSourceSplit:', '(secondInUse && windowIsSplit) ? textView2 : textView1', 'textView1'),
     'preview-keyboard-lost': ('finishRestoringSourceSplit:', '    if (keyboardInPreview && useFullSplitWindow && window == fullSplitWindow) {', '    if (NO) {'),
@@ -133,6 +139,7 @@ static void TSSplitToggleItemsFollowSplit(void) { toggles++; }
 {
 @public
     BOOL windowIsSplit, useFullSplitWindow, skipTextWindow;
+    NSUInteger lastCursorLocation;
     NSScrollView *scrollView, *scrollView2;
     NSTextView *textView1, *textView2, *textView;
     NSSplitView *splitView;
@@ -152,8 +159,7 @@ static void TSSplitToggleItemsFollowSplit(void) { toggles++; }
 - (void)showActivePart {}
 - (void)invalidateRestorableState { self.invalidations++; }
 - (NSView *)fullSplitPreviewPart { return self.previewPart; }
-// As the source's text views: the window tells the document which part has the keyboard.
-- (void)setTextView:(NSTextView *)view { textView = view; }
+- (void)matchBracesForSelectionInTextView:(NSTextView *)view {}
 METHODS
 @end
 
@@ -251,7 +257,13 @@ static void Restore(TSDocument *doc, NSData *data) {
     coder.requiresSecureCoding = YES;
     [doc restoreSourceStateWithCoder:coder];
     [coder finishDecoding];
-    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+    // The rest is put back on the main queue: wait until a block queued after it has run.
+    __block BOOL done = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{ done = YES; });
+    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:30];
+    while (! done && [limit timeIntervalSinceNow] > 0)
+        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
 }
 static NSUInteger Top(NSTextView *view, CGFloat *offset) { return [TSPreviewSplitDivider topCharacterOfTextView:view offset:offset]; }
 static CGFloat Left(NSTextView *view) { NSClipView *clip = view.enclosingScrollView.contentView; return NSMinX(clip.bounds) + clip.contentInsets.left; }
@@ -289,9 +301,10 @@ int main(void) {
             BOOL sideBySide = variant == 1 || variant == 3, underToolbar = variant == 2, swapped = variant == 3, oneWindow = variant == 4;
             NSString *kind = @[@"one above the other", @"side by side", @"one above the other under the toolbar", @"side by side, swapped", @"single window, keyboard in the Preview"][variant];
             TSDocument *before = Source(underToolbar, oneWindow, text);
+            int unsplit = before.invalidations;
             [before splitSourceSideBySide:sideBySide];
             Check(before->windowIsSplit && before->splitView.isVertical == sideBySide, [kind stringByAppendingString:@": split"]);
-            Check(before.invalidations > 0, [kind stringByAppendingString:@": Split Window renews the state"]);
+            Check(before.invalidations > unsplit, [kind stringByAppendingString:@": Split Window renews the state"]);
             NSSplitView *split = before->splitView;
             CGFloat whole = (sideBySide ? NSWidth(split.bounds) : NSHeight(split.bounds) - TSDocumentWindowHiddenTop(split)) - split.dividerThickness;
             [split setPosition:(sideBySide ? 0 : TSDocumentWindowHiddenTop(split)) + round(whole * 0.3) ofDividerAtIndex:0];
@@ -304,6 +317,9 @@ int main(void) {
             [two setSelectedRange:NSMakeRange(LineStart(two, 300) + 2, 5)];
             [two scrollPoint:NSMakePoint(70, 4100.25)];
             if (oneWindow) {
+                // Typed in the second part of the source, then in the Preview.
+                [before setTextView:two];
+                [two setSelectedRange:NSMakeRange(LineStart(two, 300) + 2, 5)];
                 [before->fullSplitWindow makeFirstResponder:before.previewPart];
                 before.fullSplitKeyboardInPreview = YES;
             } else
@@ -328,8 +344,11 @@ int main(void) {
             Check(Same(firstAgain, first), [NSString stringWithFormat:@"%@: the first part as it was (%@, was %@)", kind, Describe(firstAgain), Describe(first)]);
             Check(Same(secondAgain, second), [NSString stringWithFormat:@"%@: the second part as it was (%@, was %@)", kind, Describe(secondAgain), Describe(second)]);
             NSWindow *window = after->textView1.window;
-            if (oneWindow)
+            if (oneWindow) {
                 Check(window.firstResponder == after.previewPart, [kind stringByAppendingString:@": the keyboard on the side of the Preview again"]);
+                // Back in the source, as when the side of the Preview is folded: the part used last.
+                Check(after->textView == after->textView2, [kind stringByAppendingString:@": the source keeps the part used last"]);
+            }
             else
                 Check(window.firstResponder == after->textView2 && after->textView == after->textView2, [kind stringByAppendingString:@": the keyboard in the part that had it"]);
 
@@ -371,6 +390,69 @@ int main(void) {
             Restore(earlier, old.encodedData);
             Check(! earlier->windowIsSplit && NSEqualRanges(earlier->textView1.selectedRange, NSMakeRange(7, 0)) && earlier.sourcePlacesAfterColors == nil,
                   @"a state of an earlier version: the source is left as it opened");
+        }
+        {   // Typed in before the colors: what was typed and selected stays, and the part is not moved.
+            TSDocument *before = Source(NO, NO, text);
+            [before->textView1 setSelectedRange:NSMakeRange(5000, 20)];
+            [before->textView1 scrollPoint:NSMakePoint(0, 3000.5)];
+            NSData *state = Encoded(before, nil);
+            TSDocument *after = Source(NO, NO, text);
+            Restore(after, state);
+            [after->textView1 setSelectedRange:NSMakeRange(9000, 0)];
+            [after->textView1 insertText:@"x" replacementRange:NSMakeRange(9000, 0)];
+            [after->textView1 scrollRangeToVisible:after->textView1.selectedRange];
+            Place typed = PlaceOf(after->textView1);
+            [after callNotification:nil];
+            Check(NSEqualRanges(after->textView1.selectedRange, NSMakeRange(9001, 0)), [NSString stringWithFormat:@"typed before the colors: the insertion point stays (%@)", NSStringFromRange(after->textView1.selectedRange)]);
+            Check(Same(PlaceOf(after->textView1), typed), @"typed before the colors: the part stays where it is");
+            Check(after.sourcePlacesAfterColors == nil, @"typed before the colors: nothing is left waiting");
+
+            // Only selected, nothing typed: the selection stays too.
+            TSDocument *selected = Source(NO, NO, text);
+            Restore(selected, state);
+            [selected->textView1 setSelectedRange:NSMakeRange(100, 3)];
+            [selected->textView1 scrollRangeToVisible:NSMakeRange(100, 3)];
+            Place chosen = PlaceOf(selected->textView1);
+            [selected callNotification:nil];
+            Check(Same(PlaceOf(selected->textView1), chosen), @"selected before the colors: the new selection and the part stay");
+
+            // The text changed after the selection, as by Replace All: the part stays where it is.
+            TSDocument *replaced = Source(NO, NO, text);
+            Restore(replaced, state);
+            [replaced->textView1.textStorage replaceCharactersInRange:NSMakeRange(8000, 0) withString:@"more text\n"];
+            [replaced->textView1 scrollPoint:NSMakePoint(0, 100)];
+            Place moved = PlaceOf(replaced->textView1);
+            [replaced callNotification:nil];
+            Check(Same(PlaceOf(replaced->textView1), moved), @"changed before the colors: the part stays where it is");
+        }
+        {   // Scrolled back to the left end with the insertion point far to the right: the left end comes
+            // back, though the selection scrolled the part sideways before.
+            NSMutableString *wide = [NSMutableString stringWithString:text];
+            NSMutableString *line = [NSMutableString string];
+            for (int i = 0; i < 1000; i++) [line appendString:@"w"];
+            [wide insertString:[line stringByAppendingString:@"\n"] atIndex:0];
+            TSDocument *before = Source(NO, YES, wide);
+            [before->textView1 setSelectedRange:NSMakeRange(900, 0)];
+            [before->textView1 scrollRangeToVisible:NSMakeRange(900, 0)];
+            TSSourcePartScrollToSeenLeft(before->scrollView, 0);
+            CGFloat leftEnd = Left(before->textView1);
+            NSData *state = Encoded(before, nil);
+            TSDocument *after = Source(NO, YES, wide);
+            // As the single window puts back its selection first.
+            [after->textView1 setSelectedRange:NSMakeRange(900, 0)];
+            [after->textView1 scrollRangeToVisible:NSMakeRange(900, 0)];
+            Check(Left(after->textView1) > leftEnd + 100, @"left end: the selection scrolled the part sideways");
+            Restore(after, state);
+            Check(fabs(Left(after->textView1) - leftEnd) < 1, [NSString stringWithFormat:@"left end: back at the left end (%.1f, was %.1f)", Left(after->textView1), leftEnd]);
+        }
+        {   // A window without a source: nothing of the source is restored.
+            TSDocument *before = Source(NO, NO, text);
+            [before splitSourceSideBySide:NO];
+            NSData *state = Encoded(before, nil);
+            TSDocument *after = Source(NO, NO, text);
+            after->skipTextWindow = YES;
+            Restore(after, state);
+            Check(! after->windowIsSplit && after.sourcePlacesAfterColors == nil, @"no source window: nothing restored");
         }
         {   // The keyboard elsewhere in the source window, as in the find field of the status bar: it stays there.
             TSDocument *before = Source(NO, NO, text);

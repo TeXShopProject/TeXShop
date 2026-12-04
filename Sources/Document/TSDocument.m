@@ -1108,7 +1108,9 @@ withDarkColors = NO;
         place[@"top"] = @([coder decodeIntegerForKey: topKey]);
         place[@"offset"] = @([coder decodeDoubleForKey: [prefix stringByAppendingString: @"TopOffset"]]);
     }
-    place[@"left"] = @([coder decodeDoubleForKey: [prefix stringByAppendingString: @"Left"]]);
+    NSString *leftKey = [prefix stringByAppendingString: @"Left"];
+    if ([coder containsValueForKey: leftKey])
+        place[@"left"] = @([coder decodeDoubleForKey: leftKey]);
     return place;
 }
 
@@ -1132,9 +1134,10 @@ withDarkColors = NO;
         NSUInteger index = MIN((NSUInteger)top.integerValue, length);
         [TSPreviewSplitDivider scrollTextView: part toCharacter: index offset: isfinite(offset) ? offset : 0];
     }
-    CGFloat left = [place[@"left"] doubleValue];
-    if (isfinite(left) && left > 0)
-        TSSourcePartScrollToSeenLeft(scroll, left);
+    // Scrolled to the left end too: showing the selection may have scrolled the part sideways.
+    NSNumber *left = place[@"left"];
+    if (left != nil && isfinite(left.doubleValue))
+        TSSourcePartScrollToSeenLeft(scroll, MAX(0, left.doubleValue));
 }
 
 // The source is split again as it was, and each part shows what it showed, once the window is laid out;
@@ -1174,18 +1177,34 @@ withDarkColors = NO;
             TSDocumentWindowSplitInShares(splitView, share, 1 - share);
         [splitView layoutSubtreeIfNeeded];
     }
+    // The part of the source in use, also when the keyboard is on the side of the Preview; before the
+    // selections, as the part not in use keeps only the start of its selection.
+    BOOL secondPart = secondInUse && split && windowIsSplit;
+    if (secondPart ? textView != textView2 : textView != textView1)
+        [self setTextView: secondPart ? textView2 : textView1];
     [self restoreSourcePart: textView1 place: first];
     if (split && windowIsSplit)
         [self restoreSourcePart: textView2 place: second];
     if (! self.sourceColorsPutOn) {
+        // Only the places, and only while the text and the selections are as restored: what is typed
+        // or selected before the colors stays.
+        NSMutableDictionary *firstPlace = [first mutableCopy];
+        [firstPlace removeObjectForKey: @"selection"];
+        NSMutableDictionary *secondPlace = [second mutableCopy];
+        [secondPlace removeObjectForKey: @"selection"];
+        NSUInteger length = textView1.string.length;
+        NSRange firstSelection = textView1.selectedRange;
+        NSRange secondSelection = textView2.selectedRange;
         __weak TSDocument *weakSelf = self;
         self.sourcePlacesAfterColors = ^{
             TSDocument *document = weakSelf;
-            if (document == nil)
+            if (document == nil || document->textView1.string.length != length
+                || ! NSEqualRanges(document->textView1.selectedRange, firstSelection)
+                || ! NSEqualRanges(document->textView2.selectedRange, secondSelection))
                 return;
-            [document restoreSourcePart: document->textView1 place: first];
+            [document restoreSourcePart: document->textView1 place: firstPlace];
             if (split && document->windowIsSplit)
-                [document restoreSourcePart: document->textView2 place: second];
+                [document restoreSourcePart: document->textView2 place: secondPlace];
         };
     }
     if (window == nil)
