@@ -223,6 +223,11 @@
 		return YES;
 	} else {
 		[self reportMissingRootFile: nameString forTask: task];
+		// Nothing is typeset: a script waiting for it goes on.
+		if (task == RootForTexing) {
+			taskDone = YES;
+			[self endScriptTypesetRunRefusedForAnnotations:NO];
+		}
 	}
         return YES;
 }

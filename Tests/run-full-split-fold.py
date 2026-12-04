@@ -329,6 +329,8 @@ static NSMutableDictionary *outlets;
 - (void)invalidateRestorableState { self.invalidations++; }
 - (void)keepSidesInFullSplitToolbar {}
 - (void)annotationBarFollowWindowChange {}
+// A PDF kept back for its unsaved annotations is read when the Preview is reached (Issue #92); checked in run-annotation-guard.py.
+- (void)readPendingAnnotatedPDF {}
 METHODS
 @end
 @interface TrackingToolbar : NSObject <NSToolbarDelegate>

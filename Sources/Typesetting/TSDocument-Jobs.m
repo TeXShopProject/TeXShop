@@ -2008,10 +2008,17 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 			}
 	useTempEngine = NO;
 	// No job started: the PDF may be edited again.
-	if (self.texTask == nil) {
+	if (self.texTask == nil)
 		[self endTypesetAnnotationLock];
+	// A script waits for BibTeX and MakeIndex as well, until their tasks end.
+	if (! [self typesetRunHasTask])
 		[self endScriptTypesetRunRefusedForAnnotations:NO];
-	}
+}
+
+// Whether a task of the run in progress is still to end: TeX, BibTeX, MakeIndex or MetaFont.
+- (BOOL)typesetRunHasTask
+{
+	return self.texTask != nil || self.bibTask != nil || self.indexTask != nil || self.metaFontTask != nil;
 }
 
 
@@ -2550,6 +2557,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                 //            [self.metaFontTask release];
                 self.metaFontTask = nil;
             }
+            // The run of BibTeX, MakeIndex or MetaFont is over: a script waiting for it goes on.
+            if (! [self typesetRunHasTask])
+                [self endScriptTypesetRunRefusedForAnnotations:NO];
         }
     
     if (theTask == self.backwardSyncTask)

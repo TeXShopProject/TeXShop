@@ -1142,6 +1142,8 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (BOOL) getWillClose;
 - (void) setWillClose: (BOOL)value;
 - (void) killRunningTasks;
+// Whether a task of the run in progress is still to end: TeX, BibTeX, MakeIndex or MetaFont.
+- (BOOL)typesetRunHasTask;
 - (NSString *) separate: (NSString *)myEngine into:(NSMutableArray *)args;
 
 @end
