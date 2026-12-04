@@ -208,16 +208,19 @@ BOOL    annotationsFound;
     return page ?: self.currentPage;
 }
 
-- (NSPoint)originForNewAnnotationOfSize: (NSSize)size onPage: (PDFPage *)page
+// On a page smaller than the annotation, the annotation is made as small as the page.
+- (NSRect)boundsForNewAnnotationOfSize: (NSSize)size onPage: (PDFPage *)page
 {
     if (page == nil)
-        return NSMakePoint(200, 200);
+        return (NSRect){NSMakePoint(200, 200), size};
     NSPoint middle = [self convertPoint: [self middleOfSeenArea] toPage: page];
     NSRect box = [page boundsForBox: [self displayBox]];
+    size.width = fmin(size.width, NSWidth(box));
+    size.height = fmin(size.height, NSHeight(box));
     NSPoint origin = NSMakePoint(middle.x - size.width / 2, middle.y - size.height / 2);
     origin.x = fmax(NSMinX(box), fmin(origin.x, NSMaxX(box) - size.width));
     origin.y = fmax(NSMinY(box), fmin(origin.y, NSMaxY(box) - size.height));
-    return origin;
+    return (NSRect){origin, size};
 }
 
 // What the title bar, the toolbar and the annotation bar leave to be seen of this part.
@@ -259,7 +262,7 @@ BOOL    annotationsFound;
     {
         thePage = [self pageForNewAnnotation];
         theBounds.size.width = 100; theBounds.size.height = 100;
-        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
+        theBounds = [self boundsForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
          
         theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeSquare withProperties: nil];
@@ -309,7 +312,7 @@ BOOL    annotationsFound;
     {
         thePage = [self pageForNewAnnotation];
         theBounds.size.width = 100; theBounds.size.height = 100;
-        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
+        theBounds = [self boundsForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
     
   
@@ -364,7 +367,7 @@ BOOL    annotationsFound;
     {
         thePage = [self pageForNewAnnotation];
         theBounds.size.width = 100; theBounds.size.height = 100;
-        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
+        theBounds = [self boundsForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
     
 
@@ -415,7 +418,7 @@ BOOL    annotationsFound;
     {
         thePage = [self pageForNewAnnotation];
         theBounds.size.width = 100; theBounds.size.height = 100;
-        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
+        theBounds = [self boundsForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
     
 
@@ -471,7 +474,7 @@ BOOL    annotationsFound;
     {
         thePage = [self pageForNewAnnotation];
         theBounds.size.width = 100; theBounds.size.height = 100;
-        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
+        theBounds = [self boundsForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
 
     
@@ -541,7 +544,7 @@ BOOL    annotationsFound;
             {theBounds.size.width = 24; theBounds.size.height = 100;}
         else
         {   theBounds.size.width = 100; theBounds.size.height = 24;}
-        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
+        theBounds = [self boundsForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
 
     selectedBounds = theBounds;
@@ -618,7 +621,7 @@ BOOL    annotationsFound;
             {theBounds.size.width = 24; theBounds.size.height = 100;}
         else
         {   theBounds.size.width = 100; theBounds.size.height = 24;}
-        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
+        theBounds = [self boundsForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
     
     selectedBounds = theBounds;
@@ -679,7 +682,7 @@ BOOL    annotationsFound;
     {
         thePage = [self pageForNewAnnotation];
         theBounds.size.width = 20.00; theBounds.size.height = 20.0;
-        theBounds.origin = [self originForNewAnnotationOfSize: theBounds.size onPage: thePage];
+        theBounds = [self boundsForNewAnnotationOfSize: theBounds.size onPage: thePage];
      }
     
     /*

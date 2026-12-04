@@ -12,14 +12,16 @@ make one annotation:
 - while typesetting may replace the PDF nothing is added; each annotation made is an unsaved edit (Issue #92);
 - with no page to put it on (no pages, or no document), nothing is selected;
 - with nothing selected, it goes to the middle of what can be seen, on the page there, inside that page
-  (also scrolled to another page, zoomed in near a page corner, and on a page turned by 90 degrees).
+  (also scrolled to another page, zoomed in near a page corner, on a page turned by 90 degrees, and on a page
+  smaller than the annotation, which is then made as small as the page).
 
 --mutation NAME breaks a production line, and the checks must fail:
   no-select (the new annotation is not selected), no-page-check (selected without a page),
   no-reflect (the font panel keeps the old font), edit-while-locked (an annotation is made while
   typesetting may replace the PDF), edit-not-noted (the new annotation does not count as unsaved),
   fixed-place (a fixed place on the page shown), shown-page (the page shown, not the page in the
-  middle), not-inside (not kept inside the page), whole-view (the middle of the whole part, under the bars).
+  middle), not-inside (not kept inside the page), whole-view (the middle of the whole part, under the bars),
+  no-shrink (not made smaller on a page smaller than the annotation).
 """
 import re, subprocess, sys, tempfile
 from pathlib import Path
@@ -44,6 +46,7 @@ MUTATIONS = {
     'fixed-place': ('    NSPoint middle = [self convertPoint: [self middleOfSeenArea] toPage: page];\n', '    NSPoint middle = NSMakePoint(250, 250);\n'),
     'shown-page': ('    return page ?: self.currentPage;\n', '    return self.currentPage;\n'),
     'not-inside': ('    origin.x = fmax(NSMinX(box), fmin(origin.x, NSMaxX(box) - size.width));\n    origin.y = fmax(NSMinY(box), fmin(origin.y, NSMaxY(box) - size.height));\n', ''),
+    'no-shrink': ('    size.width = fmin(size.width, NSWidth(box));\n    size.height = fmin(size.height, NSHeight(box));\n', ''),
     'whole-view': ('    NSRect seen = NSIntersectionRect(self.bounds, self.safeAreaRect);\n', '    NSRect seen = self.bounds;\n'),
     'no-reflect': ('            [self selectAnnotation: theAnnotation];\n            [self reflectFont];\n',
                    '            [self selectAnnotation: theAnnotation];\n'),
@@ -51,7 +54,7 @@ MUTATIONS = {
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
 if mutation:
     old, new = MUTATIONS[mutation]
-    expected = 1 if mutation in ('fixed-place', 'shown-page', 'not-inside', 'whole-view') else 8
+    expected = 1 if mutation in ('fixed-place', 'shown-page', 'not-inside', 'whole-view', 'no-shrink') else 8
     assert tools.count(old) == expected, (mutation, tools.count(old))
     tools = tools.replace(old, new)
 
@@ -223,6 +226,24 @@ int main(void) { @autoreleasepool {
             PDFAnnotation *made = first.annotations.lastObject;
             Check(made.page == first && NSContainsRect(firstBox, made.bounds),
                   [NSString stringWithFormat:@"%@ zoomed in near a corner keeps the new annotation inside the page (%@)", name, NSStringFromRect(made.bounds)]);
+        }
+        // A page smaller than the annotation (a cropped figure, 60 by 40 points): the annotation is made as small as the page.
+        PDFDocument *small = [PDFDocument new];
+        PDFPage *tiny = [[PDFPage alloc] initWithImage:image];
+        [tiny setBounds:NSMakeRect(80, 110, 60, 40) forBox:kPDFDisplayBoxCropBox];
+        [small insertPage:tiny atIndex:0];
+        seen.document = small;
+        seen.displayBox = kPDFDisplayBoxCropBox;
+        seen.scaleFactor = 1;
+        [seen layoutDocumentView];
+        NSRect tinyBox = [tiny boundsForBox:kPDFDisplayBoxCropBox];
+        for (NSString *name in tools) {
+            [seen deSelectAll];
+            ((void (*)(id, SEL, id))objc_msgSend)(seen, NSSelectorFromString(name), nil);
+            PDFAnnotation *made = tiny.annotations.lastObject;
+            Check(made.page == tiny && NSContainsRect(tinyBox, made.bounds) && NSWidth(made.bounds) > 0 && NSHeight(made.bounds) > 0,
+                  [NSString stringWithFormat:@"%@ on a page smaller than the annotation keeps it inside the page (%@ in %@)", name,
+                   made ? NSStringFromRect(made.bounds) : @"nothing", NSStringFromRect(tinyBox)]);
         }
     }
 
