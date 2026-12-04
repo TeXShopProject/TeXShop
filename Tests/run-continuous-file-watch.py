@@ -60,6 +60,8 @@ static void TSRecordOwnTextFileKind(NSURL *url, TSOwnTextFileKind kind) {}
 @end
 @implementation TSDocument
 - (void)takeOwnTextFileKindOfURL:(NSURL *)url {}
+// The encoding setter has its own test (run-encoding-reinterpret.py).
+- (void)takeEncoding:(NSStringEncoding)encoding {_encoding=_tempencoding=encoding;}
 WATCH
 REVERT
 - (void)setupTags {}

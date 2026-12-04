@@ -47,7 +47,7 @@
 
 <h2>Opening files</h2>
 <p>When a file without an encoding line (see below) is opened, TeXShop detects its encoding. A byte order mark identifies UTF-8 and UTF-16 files. A file of ASCII characters only is read in the encoding for new documents. Otherwise TeXShop uses the encoding that the program which saved the file recorded with it, when macOS has kept this information, and then tries UTF-8, and then the encodings of your languages and the encoding for new documents. An encoding that the source declares, for instance with <code>\usepackage[latin9]{inputenc}</code>, is used as a hint.</p>
-<p>Detection is a guess and works best with files that contain a fair amount of text. If it chooses the wrong encoding, close the file without saving, open it again with File › Open…, press Options in the Open dialog, and choose the encoding in its menu; the encoding chosen there is used for the files opened at that time, and the document keeps it. The menu first shows the encoding for new documents; left at that encoding, it does not count as a choice, and the encoding is detected as usual. Then add an encoding line to the file so that it always opens correctly. Detection can be turned off with the hidden setting</p>
+<p>Detection is a guess and works best with files that contain a fair amount of text. If it chooses the wrong encoding, choose the right one with the encoding in the status bar and click Reinterpret; see <a href="#change_encoding">Changing the encoding of a document</a>. You can also close the file without saving, open it again with File › Open…, press Options in the Open dialog, and choose the encoding in its menu; the encoding chosen there is used for the files opened at that time, and the document keeps it. The menu first shows the encoding for new documents; left at that encoding, it does not count as a choice, and the encoding is detected as usual. Then add an encoding line to the file so that it always opens correctly. Detection can be turned off with the hidden setting</p>
 <pre>defaults write TeXShop EncodingAutoDetection NO</pre>
 <p>Files are then read in the encoding for new documents.</p>
 
@@ -55,7 +55,7 @@
 <p>A line in one of the first twenty lines of a source file fixes its encoding for reading and for saving, overriding everything else:</p>
 <pre>% !TEX encoding = UTF-8 Unicode</pre>
 <p>Write the line as shown, with one space before the equals sign; <code>%!TEX encoding =</code>, without the space after <code>%</code>, is read too. The name must be written exactly as in the table below. The Set Encoding… macro in the Macros menu inserts the line for you, with a list of encodings to choose from. The names that TeXworks uses, such as <code>UTF-8</code> or <code>ISO 8859-1</code>, are also understood.</p>
-<p>If the line names an encoding that TeXShop does not know, TeXShop reads the file as UTF-8 and says so. If the line names UTF-8 but the file is not valid UTF-8, TeXShop reports it and opens the file in ISO Latin 9, which reads any file; saving it without changing the line writes the same bytes back, so nothing is lost. To open a file without applying its encoding line, hold down Option while it opens.</p>
+<p>If the line names an encoding that TeXShop does not know, TeXShop reads the file as UTF-8 and says so. If the line names UTF-8 but the file is not valid UTF-8, TeXShop reports it and opens the file in ISO Latin 9, which reads any file; saving it without changing the line writes the same bytes back, so nothing is lost. To read it in its right encoding, choose that encoding with the encoding in the status bar and click Reinterpret. To open a file without applying its encoding line, hold down Option while it opens.</p>
 <table>
 <tr><th>Name in the encoding line</th><th>Name in menus</th></tr>
 <tr><td><code>UTF-8 Unicode</code></td><td>Unicode (UTF-8)</td></tr>
@@ -91,8 +91,16 @@
 <tr><td><code>Ascii</code></td><td>Ascii</td></tr>
 </table>
 
+<h2><a name="change_encoding"></a>Changing the encoding of a document</h2>
+<p>The status bar under the source shows the encoding in which the document is saved. Click it and choose another encoding. A document that has never been saved is then saved in the chosen encoding. For a saved document, TeXShop asks whether to convert or reinterpret it:</p>
+<ul>
+<li><strong>Convert</strong> keeps the text and saves it in the chosen encoding from then on. If the text has characters that the encoding cannot represent, TeXShop says so first; these characters are substituted or deleted when the document is saved. Edit › Undo undoes the conversion.</li>
+<li><strong>Reinterpret</strong> reads the file on disk again in the chosen encoding. Use it when the text looks garbled because the file was read in the wrong encoding. Changes not yet written to disk are lost; when the document was saved automatically, the changes saved that way are in the file and are kept. Reinterpreting does not write to the file, so as long as you have neither saved the document nor changed the file, and the encoding can still be chosen, you can reinterpret it again in the encoding it had.</li>
+</ul>
+<p>When the file has an encoding line, the line normally decides: the encoding is shown but cannot be chosen; edit the line to change it. When the file could not be opened in the encoding the line names and was opened in ISO Latin 9, the encoding can be chosen, so that the file can be read in its right encoding.</p>
+
 <h2>Saving in another encoding</h2>
-<p>To choose the encoding when saving, turn on Settings › Documents and Saving › Encoding › Show Encoding in Save Dialog; the Save dialog then has an encoding menu. Edit › Transformations › Change Encoding chooses the encoding in which the open document is saved from then on. If the file has an encoding line, the line decides; edit the line instead. TeXShop keeps the byte order mark of a UTF-8 file and the byte order of a UTF-16 file.</p>
+<p>To choose the encoding when saving, turn on Settings › Documents and Saving › Encoding › Show Encoding in Save Dialog; the Save dialog then has an encoding menu. Edit › Transformations › Change Encoding chooses the encoding in which the open document is saved from then on, as Convert does with the encoding in the status bar (see below). If the file has an encoding line, the line decides; edit the line instead. TeXShop keeps the byte order mark of a UTF-8 file and the byte order of a UTF-16 file.</p>
 <p>Converting a file to another encoding loses every character that the new encoding cannot represent, and reading a file in the wrong encoding and saving it replaces its characters for good. Keep a copy of the original. The command line program <code>iconv</code> converts files without changing the original. The document “File Encoding and TeXShop” in the Help menu discusses these questions in more detail.</p>
 
 <h2>Right-to-left languages</h2>

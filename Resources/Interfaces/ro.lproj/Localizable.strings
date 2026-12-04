@@ -61,7 +61,6 @@
 "%@ does not exist." = "%@ nu există.";
 "%@ does not have the executable bit set." = "%@ nu are setat bitul de executare.";
 "This file was opened with IsoLatin9 encoding." = "Acest fișier a fost deschis cu codificarea IsoLatin9.";
-"The file could not be opened with %@ encoding because it was not saved with that encoding. If you wish to open in another encoding, close the window and open again." = "Fișierul nu a putut fi deschis cu codificarea %@ deoarece nu a fost salvat cu această codificare. Dacă doriți să-l deschideți cu altă codificare, închideți fereastra și deschideți-l din nou.";
 "Error" = "Eroare";
 "This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead." = "Această versiune de TeXShop necesită Mac OS X 10.4 sau o versiune ulterioară. Folosiți TeXShop 1.37.";
 "Hard Wrap" = "Împărțire fixă";
@@ -621,3 +620,23 @@
 "Show Source" = "Afișați sursa";
 /* Tab at the edge of the single window, over the Preview folded away */
 "Show Preview" = "Afișați previzualizarea";
+
+/* Issue #90: the encoding in the status bar */
+"Change Text Encoding" = "Schimbarea codificării textului";
+"Do you want to convert or reinterpret this document using “%@”?" = "Doriți să convertiți sau să reinterpretați acest document folosind „%@”?";
+"Encoding Change: Convert" = "Convertiți";
+"Encoding Change: Reinterpret" = "Reinterpretați";
+"The document contains characters incompatible with “%@”." = "Documentul conține caractere incompatibile cu „%@”.";
+"Incompatible characters are substituted or deleted when saving." = "Caracterele incompatibile sunt înlocuite sau șterse la salvare.";
+"Lossy Encoding: Change Encoding" = "Schimbați codificarea";
+"The document has unsaved changes." = "Documentul are modificări nesalvate.";
+"Do you want to discard the changes and reopen the document using “%@”?" = "Sigur doriți să abandonați modificările și să redeschideți documentul folosind „%@”?";
+"Reinterpret: Discard Changes" = "Abandonați modificările";
+"The document doesn’t have a file to reinterpret." = "Documentul nu are un fișier de reinterpretat.";
+"The document could not be reinterpreted using text encoding “%@”." = "Documentul nu a putut fi reinterpretat folosind codificarea textului „%@”.";
+"The document may have been saved using a different text encoding, or it may not be a text file." = "Este posibil ca documentul să fi fost salvat folosind o altă codificare a textului sau să nu fie un fișier text.";
+"The encoding specified by “%@” in the file differs from the selected encoding." = "Codificarea indicată de „%@” în fișier diferă de codificarea selectată.";
+"Undo: Change Encoding" = "Schimbați codificarea";
+"Text Encoding" = "Codificarea textului";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”." = "Fișierul nu a putut fi deschis cu codificarea %@ deoarece nu a fost salvat cu această codificare. Pentru a-l citi din nou cu altă codificare, alegeți codificarea în bara de stare și faceți clic pe „Reinterpretați”.";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar." = "Fișierul nu a putut fi deschis cu codificarea %@ deoarece nu a fost salvat cu această codificare. Pentru a-l citi din nou cu altă codificare, alegeți codificarea în bara de stare și faceți clic pe „Reinterpretați”. Puteți afișa bara de stare cu Sursă > Afișați bara de stare.";

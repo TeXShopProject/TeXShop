@@ -49,6 +49,11 @@ typedef NS_ENUM(NSInteger, TSByteOrderMark) {
 - (NSStringEncoding)defaultEncoding;
 - (NSStringEncoding)stringEncodingForKey: (NSString *)key;
 - (BOOL)knowsEncodingKey: (NSString *)key;
+// What stringEncodingForKey: gives, without its alert: known is NO when the name is unknown and the default (UTF-8) is given.
+- (NSStringEncoding)encodingForKey: (NSString *)key known: (BOOL *)known;
+- (BOOL)listsEncoding: (NSStringEncoding)encoding;
+// The name the encoding menus show for encoding; the system's name, with no alert, for one not in them.
+- (NSString *)menuNameForStringEncoding: (NSStringEncoding)encoding;
 - (NSString *)keyForStringEncoding: (NSStringEncoding)encoding;
 - (NSString *)localizedNameForKey: (NSString *)key;
 - (NSString *)localizedNameForStringEncoding: (NSStringEncoding)encoding;
@@ -86,6 +91,8 @@ typedef NS_ENUM(NSInteger, TSByteOrderMark) {
 
 - (BOOL)ptexUtfOutputCheck: (NSString *)dataString withEncoding: (NSStringEncoding)enc;
 - (NSData *)ptexUtfOutput: (NSTextView *)dataView withEncoding: (NSStringEncoding)enc;
+// The text ptexUtfOutput:withEncoding: writes, before -dataForText:encoding:byteOrderMark: turns it into bytes.
+- (NSString *)ptexUtfOutputText: (NSTextView *)dataView;
 @end
 
 NSMutableString *filterBackslashToYen(NSString *aString);

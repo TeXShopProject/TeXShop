@@ -27,6 +27,7 @@ import argparse, json, os, random, subprocess, sys, tempfile
 from pathlib import Path
 from source_tree import include_args, source_file
 from production_fragments import method, verify_embedded
+from encoding_menu_fixture import encoding_menu_fixture
 
 LANGUAGES = ['Base', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt', 'pt-PT', 'ro', 'zh_CN']
 STRINGS = {  # Lines, Characters, Words, Location, Line, Column, item format, Show Status Bar
@@ -64,6 +65,19 @@ MUTATIONS = {
     'no-tool-tip': ('TSSourceStatusBar.m', '        self.toolTip = tip;\n', '        ;\n'),
     # Show Status Bar changes the default but not the bars already open.
     'open-bars-unchanged': ('TSSourceStatusBar.m', '    if (source)\n        [self placeBelowView:source];\n', ''),
+    # The encoding pop-up button as wide as the longest name in the menu (Issue #90).
+    'encoding-widest': ('TSSourceStatusBar.m', '    [self sizePopUpToTitle:popUp.titleOfSelectedItem ?: title];\n', '    [popUp sizeToFit];\n'),
+    # The button takes its room before the encoding.
+    'encoding-after-button': ('TSSourceStatusBar.m', '    BOOL popUpFits = self.encodingTitle && popUp + TSSizeGap <= room;\n',
+                              '    BOOL popUpFits = self.encodingTitle && popUp + TSSizeGap + ceil(NSWidth(self.button.frame)) + TSSizeGap <= room;\n'),
+    # The encoding left out is not in the tool tip.
+    'encoding-tool-tip': ('TSSourceStatusBar.m', '    if (encodingLeftOut)\n        [lines addObject:self.encodingTitle];\n', ''),
+    # The pop-up button shows the encoding chosen before the document has changed it.
+    'encoding-reselect': ('TSSourceStatusBar.m', '    if (index >= 0)\n        [sender selectItemAtIndex:index];\n', ''),
+    # The hidden item of an encoding not in the menu stays after a listed one.
+    'encoding-extra-kept': ('TSSourceStatusBar.m', '    if (extra)\n        [popUp.menu removeItem:extra];\n', ''),
+    # A bar put in a window does not ask for the encoding.
+    'encoding-not-asked': ('TSSourceStatusBar.m', '    if (self.updateEncoding)\n        self.updateEncoding();\n', ''),
 }
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -267,6 +281,18 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @interface TSTextEditorWindow : NSWindow @end @implementation TSTextEditorWindow @end
 @interface TSFullSplitWindow : NSWindow @end @implementation TSFullSplitWindow @end
 
+// The encoding menu of the status bar is the production one (Issue #90), with its localized names.
+ENCODINGMENU
+@implementation EncodingMenuFixture (Shared)
++ (instancetype)sharedInstance { static id shared; if (!shared) shared = [self new]; return shared; }
+@end
+#define TSEncodingSupport EncodingMenuFixture
+// What the document tells the bar: the encoding, whether it is listed, whether it can be chosen.
+static NSStringEncoding gBarEncoding = NSUTF8StringEncoding;
+static NSString *gBarTitle = @"";
+static BOOL gBarListed = YES, gBarEnabled = YES;
+static NSMutableArray<NSNumber *> *gChosen;
+
 @interface TSDocument : NSObject
 {
 @public
@@ -306,6 +332,10 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)invalidateRestorableState {}
 - (id)textView { return textView; }
 - (void)matchBracesForSelectionInTextView:(NSTextView *)aTextView {}
+// The encoding rules and sheets of the document have their own test (run-encoding-reinterpret.py).
+- (void)statusBarChoseEncoding:(NSStringEncoding)encoding { [gChosen addObject:@(encoding)]; }
+- (void)encodingDidChange { [self.sourceStatusBar setEncoding:gBarEncoding title:gBarTitle listed:gBarListed enabled:gBarEnabled]; }
+- (void)sourceTextDidProcessEditingForEncoding:(NSNotification *)notification {}
 - (void)installStatusBar {
 INSTALL}
 - (void)moveSourceToSides:(BOOL)interchange {
@@ -394,14 +424,17 @@ static void CheckPlaced(TSDocument *doc, NSString *where) {
 // from the end, never cut.
 static void CheckFits(TSSourceStatusBar *bar, NSString *where, BOOL all) {
     NSArray *shown = bar.visibleItems, *every = bar.allItems;
-    BOOL prefix = shown.count >= 1 && [every subarrayWithRange:NSMakeRange(0, shown.count)].count == shown.count
-        && [[every subarrayWithRange:NSMakeRange(0, shown.count)] isEqual:shown];
-    Check(prefix && (!all || (shown.count == 6 && (bar.fileSize == nil || bar.visibleFileSize != nil) && bar.statisticsButton != nil)),
+    BOOL prefix = shown.count <= every.count && [[every subarrayWithRange:NSMakeRange(0, shown.count)] isEqual:shown]
+        && (shown.count >= 1 || bar.encodingPopUp || bar.statisticsButton);
+    Check(prefix && (!all || (shown.count == 6 && (bar.fileSize == nil || bar.visibleFileSize != nil) && bar.statisticsButton != nil && bar.encodingPopUp != nil)),
           [NSString stringWithFormat:@"%@: %@ (%@ of %@, %.0f wide)", where, all ? @"all six items and the file size fit" : @"whole items from the left",
            [shown componentsJoinedByString:@" | "], [every componentsJoinedByString:@" | "], NSWidth(bar.bounds)]);
     if (!all && shown.count < 6) printf("NOTE: %s: %lu of 6 items fit\n", where.UTF8String, (unsigned long)shown.count);
-    NSString *tip = [every componentsJoinedByString:@"\n"];
-    Check(shown.count < every.count ? [bar.toolTip isEqual:tip] : bar.toolTip == nil,
+    NSMutableArray *lines = [NSMutableArray array];
+    if (shown.count < every.count) [lines addObjectsFromArray:every];
+    if (bar.encodingTitle && !bar.encodingPopUp) [lines addObject:bar.encodingTitle];
+    NSString *tip = [lines componentsJoinedByString:@"\n"];
+    Check(lines.count ? [bar.toolTip isEqual:tip] : bar.toolTip == nil,
           [NSString stringWithFormat:@"%@: the tool tip lists every item only when some are left out (%@)", where, bar.toolTip]);
 }
 static NSString *Item(NSArray *labels, NSString *format, NSUInteger i, NSString *value) {
@@ -473,6 +506,107 @@ static void Perf(void) {
     }
 }
 
+static NSInteger TagIndex(NSPopUpButton *p, NSInteger tag) { return [p indexOfItemWithTag:tag]; }
+// The encoding pop-up button: the production menu, the checked encoding, its place, an encoding not in the menu,
+// choosing, a disabled one, and what is left out first as the bar narrows (Issue #90).
+static void CheckEncoding(TSDocument *doc, NSString *tag) {
+    TSSourceStatusBar *bar = doc.sourceStatusBar;
+    NSPopUpButton *p = bar.encodingPopUp;
+    NSUInteger count = [EncodingMenuFixture sharedInstance].availableEncodingsNames.count;
+    Check(p != nil && p.numberOfItems == (NSInteger)count && p.selectedTag == (NSInteger)NSUTF8StringEncoding && p.selectedItem.state == NSControlStateValueOn
+          && [bar.encodingTitle isEqual:p.selectedItem.title] && [bar.encodingTitle isEqual:[[EncodingMenuFixture sharedInstance] localizedNameForKey:@"UTF-8 Unicode"]],
+          [NSString stringWithFormat:@"the encoding menu, UTF-8 checked (%@, %ld items)%@", bar.encodingTitle, (long)p.numberOfItems, tag]);
+    Check(p.enabled && !p.bordered && p.showsBorderOnlyWhileMouseInside && p.font.pointSize == [bar.statisticsButton.font pointSize],
+          [@"the pop-up button is borderless and in the bar's font" stringByAppendingString:tag]);
+    NSString *label = p.accessibilityLabel;
+    Check(label.length > 0 && ([tag containsString:@"Base"] || ![label isEqual:@"Text Encoding"]),
+          [NSString stringWithFormat:@"the pop-up button has a translated accessibility label (%@)%@", label, tag]);
+    Check([bar.accessibilityValue containsString:bar.encodingTitle], [@"the bar's accessibility value names the encoding" stringByAppendingString:tag]);
+    NSRect frame = p.frame, button = bar.statisticsButton.frame;
+    Check(NSMaxX(button) <= NSMinX(frame) + 0.5 && NSMaxX(frame) <= NSWidth(bar.bounds) && NSMinY(frame) >= -0.5 && NSMaxY(frame) <= NSHeight(bar.bounds) + 0.5,
+          [NSString stringWithFormat:@"the pop-up button is after the button, inside the bar (%@ after %@ in %@)%@",
+           NSStringFromRect(frame), NSStringFromRect(button), NSStringFromRect(bar.bounds), tag]);
+    // An encoding not in the menu: a hidden item shows its name; it goes again with a listed one.
+    gBarEncoding = NSUTF32StringEncoding; gBarTitle = @"Unicode (UTF-32)"; gBarListed = NO;
+    [doc encodingDidChange];
+    NSMenuItem *extra = [p.menu itemWithTag:-1];
+    Check(extra.hidden && p.selectedItem == extra && [bar.encodingTitle isEqual:@"Unicode (UTF-32)"] && p.numberOfItems == (NSInteger)count + 1,
+          [@"an encoding not in the menu is shown by a hidden item" stringByAppendingString:tag]);
+    gBarEncoding = NSUTF8StringEncoding; gBarTitle = @""; gBarListed = YES;
+    [doc encodingDidChange];
+    Check([p.menu itemWithTag:-1] == nil && p.numberOfItems == (NSInteger)count && p.selectedTag == (NSInteger)NSUTF8StringEncoding,
+          [@"the hidden item goes with a listed encoding" stringByAppendingString:tag]);
+    // Choosing: the document is told after the menu closes; the button keeps the encoding until the document changes it.
+    gChosen = [NSMutableArray array];
+    NSInteger latin = TagIndex(p, (NSInteger)NSISOLatin1StringEncoding);
+    [p selectItemAtIndex:latin];
+    [NSApp sendAction:p.action to:p.target from:p];
+    Check(p.selectedTag == (NSInteger)NSUTF8StringEncoding && gChosen.count == 0, [@"choosing waits for the menu to close and keeps the encoding shown" stringByAppendingString:tag]);
+    for (int i = 0; i < 500 && gChosen.count == 0; i++)
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+    Check([gChosen isEqual:@[@(NSISOLatin1StringEncoding)]], [@"the document is told the encoding chosen" stringByAppendingString:tag]);
+    [p selectItemAtIndex:TagIndex(p, (NSInteger)NSUTF8StringEncoding)];
+    [NSApp sendAction:p.action to:p.target from:p];
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    Check(gChosen.count == 1, [@"choosing the encoding shown tells nothing" stringByAppendingString:tag]);
+    gBarEnabled = NO; [doc encodingDidChange];
+    Check(!p.enabled && bar.encodingPopUp == p, [@"a fixed encoding is shown disabled" stringByAppendingString:tag]);
+    gBarEnabled = YES; [doc encodingDidChange];
+    // Room is taken from the right: the file size, the encoding, the button, then the items from the left; each that
+    // does not fit whole is left out, so a shorter one after it may still fit. The test works this out by itself, at
+    // every width down to a very narrow bar, and compares.
+    NSWindow *window = doc->textWindow;
+    NSRect saved = window.frame;
+    NSFont *font = [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
+    CGFloat padding = 12, sizeGap = 16, itemGap = 10;
+    if (@available(macOS 26.0, *)) padding = 16;
+    NSString *sizeText = bar.visibleFileSize;
+    CGFloat sizeWidth = sizeText ? ceil([sizeText sizeWithAttributes:@{NSFontAttributeName: font}].width) : 0;
+    CGFloat popUpWidth = ceil(NSWidth(p.frame)), buttonWidth = ceil(NSWidth(bar.statisticsButton.frame));
+    BOOL agrees = YES, seenNoPopUp = NO, seenOnlyButton = NO;
+    for (CGFloat width = 1000; width >= 60; width -= 5) {
+        [window setFrame:NSMakeRect(NSMinX(saved), NSMinY(saved), width, NSHeight(saved)) display:NO];
+        CGFloat room = NSWidth(bar.bounds) - 2 * padding;
+        BOOL size = sizeText && sizeWidth <= room;
+        if (size) room -= sizeWidth + sizeGap;
+        BOOL popUp = popUpWidth + sizeGap <= room;
+        if (popUp) room -= popUpWidth + sizeGap;
+        BOOL button = buttonWidth + sizeGap <= room;
+        if (button) room -= buttonWidth + sizeGap;
+        NSUInteger items = 0; CGFloat used = 0;
+        for (NSString *item in bar.allItems) {
+            CGFloat w = ceil([item sizeWithAttributes:@{NSFontAttributeName: font}].width) + (items ? itemGap : 0);
+            if (used + w > room) break;
+            used += w; items++;
+        }
+        BOOL same = size == (bar.visibleFileSize != nil) && popUp == (bar.encodingPopUp != nil) && button == (bar.statisticsButton != nil)
+            && items == bar.visibleItems.count;
+        if (!same && agrees) {
+            agrees = NO;
+            printf("AT %.0f: expected size %d encoding %d button %d items %lu; shown %d %d %d %lu\n", NSWidth(bar.bounds), size, popUp, button,
+                   (unsigned long)items, bar.visibleFileSize != nil, bar.encodingPopUp != nil, bar.statisticsButton != nil, (unsigned long)bar.visibleItems.count);
+        }
+        if (bar.encodingPopUp) {
+            NSRect f = bar.encodingPopUp.frame;
+            if (NSMaxX(f) > NSWidth(bar.bounds) - padding - (size ? sizeWidth + sizeGap : 0) + 0.5) agrees = NO;
+            if (bar.statisticsButton && NSMaxX(bar.statisticsButton.frame) > NSMinX(f) - sizeGap + 0.5) agrees = NO;
+        }
+        if (!popUp && !seenNoPopUp) {
+            seenNoPopUp = YES;
+            CheckFits(bar, [NSString stringWithFormat:@"the encoding left out at %.0f points%@", width, tag], NO);
+            Check([bar.toolTip hasSuffix:[@"\n" stringByAppendingString:bar.encodingTitle]] || [bar.toolTip isEqual:bar.encodingTitle],
+                  [@"the tool tip names the encoding left out, last" stringByAppendingString:tag]);
+            Check([bar.accessibilityValue containsString:bar.encodingTitle], [@"the accessibility value still names it" stringByAppendingString:tag]);
+        }
+        if (!popUp && button) seenOnlyButton = YES;
+    }
+    Check(agrees && seenNoPopUp, [@"the file size, the encoding, the button and the items take the room by the rule, at every width" stringByAppendingString:tag]);
+    if (seenOnlyButton) printf("NOTE: %s: at some widths the shorter button fits where the encoding does not\n", tag.UTF8String);
+    [window setFrame:saved display:NO];
+    Check(bar.encodingPopUp != nil, [@"the encoding comes back when there is room" stringByAppendingString:tag]);
+    printf("ENCODING: %s: the pop-up button is %.0f points wide (%s)\n", tag.UTF8String, NSWidth(p.frame), bar.encodingTitle.UTF8String);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
@@ -539,13 +673,16 @@ int main(int argc, char **argv) { @autoreleasepool {
     CGFloat least = 0;
     for (CGFloat width = 1000; width >= 300; width -= 10) {
         [wide->textWindow setFrame:NSMakeRect(NSMinX(nibFrame), NSMinY(nibFrame), width, NSHeight(nibFrame)) display:NO];
-        if (wide.sourceStatusBar.visibleItems.count == 6 && wide.sourceStatusBar.statisticsButton && wide.sourceStatusBar.visibleFileSize) least = width; else break;
+        if (wide.sourceStatusBar.visibleItems.count == 6 && wide.sourceStatusBar.statisticsButton && wide.sourceStatusBar.encodingPopUp
+            && wide.sourceStatusBar.visibleFileSize) least = width; else break;
     }
-    printf("WIDTH: %s: every item, the button and the file size fit from %.0f points of window width (the nib's window is %.0f)\n",
+    printf("WIDTH: %s: every item, the button, the encoding and the file size fit from %.0f points of window width (the nib's window is %.0f)\n",
            lang.UTF8String, least, NSWidth(nibFrame));
-    Check(least > 0 && least <= 780, [NSString stringWithFormat:@"every item fits a source window of 780 points (from %.0f)%@", least, tag]);
-    [wide->textWindow setFrame:NSMakeRect(NSMinX(nibFrame), NSMinY(nibFrame), 780, NSHeight(nibFrame)) display:NO];
-    CheckFits(wide.sourceStatusBar, [@"a source window of 780 points" stringByAppendingString:tag], YES);
+    // The encoding (Issue #90) takes its room before the items: 780 points held everything before it, 820 now.
+    Check(least > 0 && least <= 820, [NSString stringWithFormat:@"every item fits a source window of 820 points (from %.0f)%@", least, tag]);
+    [wide->textWindow setFrame:NSMakeRect(NSMinX(nibFrame), NSMinY(nibFrame), 820, NSHeight(nibFrame)) display:NO];
+    CheckFits(wide.sourceStatusBar, [@"a source window of 820 points" stringByAppendingString:tag], YES);
+    CheckEncoding(wide, tag);
     [wide->textWindow setFrame:nibFrame display:NO];
     if (images) Save(wide->textWindow, [NSString stringWithFormat:@"%@-02-source", lang]);
 
@@ -578,7 +715,8 @@ int main(int argc, char **argv) { @autoreleasepool {
         [both moveSourceToSides:interchange.boolValue];
         NSView *pdf = both.myPDFKitView.superview; [pdf removeFromSuperview];
         NSView *other = interchange.boolValue ? both->leftView : both->rightView; [other addSubview:pdf]; pdf.frame = other.bounds;
-        [both->fullSplitWindow setFrame:NSMakeRect(40, 40, 1600, 700) display:NO];
+        // As wide as a source window of 820 points on each side (see above).
+        [both->fullSplitWindow setFrame:NSMakeRect(40, 40, 1680, 700) display:NO];
         both->useFullSplitWindow = YES;
         Settle(both->fullSplitWindow);
         NSString *where = [NSString stringWithFormat:@"the window that shows both, source on the %@%@", interchange.boolValue ? @"right" : @"left", tag];
@@ -608,6 +746,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     for (TSDocument *d in @[doc, wide]) {
         NSView *parent = d->splitView.superview;
         Check(d.sourceStatusBar.superview == nil && NSEqualRects(d->splitView.frame, parent.bounds), [@"hiding takes every open bar away, the source fills the window" stringByAppendingString:tag]);
+        Check(d.sourceStatusBar.encodingPopUp == nil, [@"a hidden bar shows no encoding" stringByAppendingString:tag]);
     }
     Check([app validateMenuItem:item] && item.state == NSControlStateValueOff, [@"the item is unchecked while the bars are hidden" stringByAppendingString:tag]);
     TSDocument *later = Open(@"later");
@@ -618,6 +757,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check([NSUserDefaults.standardUserDefaults boolForKey:@"ShowStatusBar"] && item.state == NSControlStateValueOff && [app validateMenuItem:item] && item.state == NSControlStateValueOn,
           [@"showing again is kept, and the item is checked again" stringByAppendingString:tag]);
     for (TSDocument *d in @[doc, wide, later]) CheckPlaced(d, [@"showing again puts every bar back" stringByAppendingString:tag]);
+    Check(later.sourceStatusBar.encodingPopUp != nil && later.sourceStatusBar.encodingTitle != nil,
+          [@"a bar shown again asks for the encoding" stringByAppendingString:tag]);
     WaitForCount(doc.sourceStatusBar);
     Check(doc.sourceStatusBar.counts.characters == 6, [@"a bar shown again counts what was typed while hidden" stringByAppendingString:tag]);
 
@@ -628,7 +769,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     program = (program.replace('INSTALL', fragments['install']).replace('MOVE', fragments['move']).replace('SEPARATE', fragments['separate'])
                .replace('SPLITMETHOD', fragments['split'] + '\n' + fragments['splitside']).replace('SETTEXTMETHOD', fragments['settext'])
                .replace('FILEDATEMETHOD', fragments['filedate'].replace('[super setFileModificationDate:date];', ''))
-               .replace('TOGGLEMETHOD', fragments['toggle']).replace('VALIDATEMETHOD', fragments['validate']))
+               .replace('TOGGLEMETHOD', fragments['toggle']).replace('VALIDATEMETHOD', fragments['validate'])
+               .replace('ENCODINGMENU', encoding_menu_fixture(root)))
     if not args.mutation:
         checked = [(k, document if k not in ('toggle', 'validate') else text['TSAppDelegate.m'], v) for k, v in originals.items() if k != 'filedate']
         verify_embedded(program, checked)
@@ -640,6 +782,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         folder = 'en' if lang == 'Base' else lang
         (tmp / f'{folder}.lproj').mkdir(exist_ok=True)
         (tmp / f'{folder}.lproj/Localizable.strings').write_bytes((root / f'Resources/Interfaces/{folder}.lproj/Localizable.strings').read_bytes())
+        (tmp / f'{folder}.lproj/Encodings.strings').write_bytes((root / f'Resources/Interfaces/{folder}.lproj/Encodings.strings').read_bytes())
     env = dict(os.environ)
     if args.images:
         args.images.mkdir(parents=True, exist_ok=True)

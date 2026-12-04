@@ -339,7 +339,8 @@ menu of macOS, for example by Mail.
 \end{description}
 
 The status bar under the source shows the number of lines, characters and words in the document, and in the
-selection when there is one; the location, line and column of the insertion point; and the size of the saved file.
+selection when there is one; the location, line and column of the insertion point; the encoding in which the document
+is saved; and the size of the saved file. Click the encoding to choose another one (\cref{sec:ChangingEncoding}).
 Click \mnu{Text Statistics\ldots} in the status bar to count the words of the text without the \LaTeX\ commands
 (\cref{CountingWordsSection}). \mnu{Source}\To\mnu{Show Status Bar} shows or hides the status bar.
 
@@ -1466,7 +1467,9 @@ is used as a hint. Detection is a guess and works best for files that contain a 
 \end{verbatim}
 Files without an encoding line are then read in the encoding for new documents.
 
-{\bf The Open dialog} If detection chooses the wrong encoding, close the file without saving it and open it again with \mnu{File}\To\mnu{Open\ldots}. Click \mnu{Options} in the Open dialog to show its encoding menu, and choose the encoding; it applies to the files you open from the dialog. Left at the encoding for new documents, the menu lets TeXShop detect the encoding of each file. Then add an encoding line to the file, so that it always opens correctly.
+{\bf Reading again in another encoding} If detection chooses the wrong encoding, choose the right one with the encoding in the status bar and click \mnu{Reinterpret} (\cref{sec:ChangingEncoding}).
+
+{\bf The Open dialog} You can also close the file without saving it and open it again with \mnu{File}\To\mnu{Open\ldots}. Click \mnu{Options} in the Open dialog to show its encoding menu, and choose the encoding; it applies to the files you open from the dialog. Left at the encoding for new documents, the menu lets TeXShop detect the encoding of each file. Then add an encoding line to the file, so that it always opens correctly.
 
 {\bf Line endings} Files written on Windows end lines with a carriage return and a line feed (CRLF), and files from very old Macintosh systems with a carriage return (CR). When TeXShop opens such a file, or a file that mixes line endings, it changes all line endings to line feeds (LF), the line endings of macOS, and a notice tells you so, since the file will be saved with LF line endings. Check \mnu{Don’t show again for this document} in the notice to stop it for that file. Line endings in text you paste are changed to LF as well. The hidden setting \texttt{ConvertLF} turns both conversions off (\cref{chap:hidden-settings}).
 
@@ -1480,7 +1483,7 @@ A magic comment line among the first 20 lines of a source file fixes the encodin
 \end{verbatim}
 Write the line exactly in this form: \verb|% !TEX|, one space on each side of the equals sign, and the name of the encoding exactly as in the left column of \cref{tab:Encodings}, including capitalization. The easy way is \mnu{Macros}\To\mnu{Set Encoding…}: it lists the encodings and writes the line at the top of the source, replacing an earlier one. The names that TeXworks uses, such as \texttt{UTF-8}, \texttt{ISO 8859-1} or \texttt{Shift-JIS}, are also understood.
 
-If the line names an encoding that TeXShop does not know, TeXShop says so and reads the file as UTF-8. If the line names UTF-8 but the file is not valid UTF-8, TeXShop reports it and opens the file in ISO Latin 9, which can read any file; saving it without changing the line writes the same bytes back, so nothing is lost. To open a file without applying its encoding line, hold down \optkey\ while it opens.
+If the line names an encoding that TeXShop does not know, TeXShop says so and reads the file as UTF-8. If the line names UTF-8 but the file is not valid UTF-8, TeXShop reports it and opens the file in ISO Latin 9, which can read any file; saving it without changing the line writes the same bytes back, so nothing is lost. To read it in its right encoding, choose that encoding with the encoding in the status bar and click \mnu{Reinterpret} (\cref{sec:ChangingEncoding}). To open a file without applying its encoding line, hold down \optkey\ while it opens.
 
 \begin{table}[htbp]
 \centering
@@ -1527,14 +1530,24 @@ Name in the encoding line & Name in the menus \\
 
 \section{Saving in Another Encoding}
 
-A document is saved in the encoding it was opened with. There are two ways to choose another encoding:
+A document is saved in the encoding it was opened with. There are three ways to choose another encoding:
 \begin{itemize}
+\item click the encoding in the status bar under the source and choose another one (\cref{sec:ChangingEncoding});
 \item turn on \mnu{Show Encoding in Save Dialog} in the Documents and Saving category of Settings; the Save dialog then has an encoding menu, and the encoding chosen there is used for that save and from then on;
 \item \mnu{Edit}\To\mnu{Transformations}\To\mnu{Change Encoding} chooses the encoding in which the open document is saved from then on.
 \end{itemize}
 If the file has an encoding line naming an encoding that TeXShop knows, the line decides, and the menu in the Save dialog shows that encoding and cannot be changed; edit the line instead.
 
 TeXShop keeps the byte order mark of a UTF-8 file and the byte order of a UTF-16 file when it saves the file. Encoding lines are also recognized in UTF-16 files.
+
+\section{Changing the Encoding of a Document}\label{sec:ChangingEncoding}
+
+The status bar under the source (\cref{CountingWordsSection}) shows the encoding in which the document is saved. Click it and choose another encoding. A document that has never been saved is then saved in the chosen encoding. For a saved document, TeXShop asks whether to convert or reinterpret it:
+\begin{description}
+\item[\mnu{Convert}] keeps the text and saves it in the chosen encoding from then on, as \mnu{Edit}\To\mnu{Transformations}\To\mnu{Change Encoding} does. If the text has characters that the encoding cannot represent, TeXShop says so first; these characters are substituted or deleted when the document is saved. \mnu{Edit}\To\mnu{Undo} undoes the conversion.
+\item[\mnu{Reinterpret}] reads the file on disk again in the chosen encoding. Use it when the text looks garbled because the file was read in the wrong encoding. Changes not yet written to disk are lost: TeXShop asks first when the document has unsaved changes. When the document was saved automatically, the changes saved that way are in the file and are kept. Reinterpreting does not write to the file, so as long as you have neither saved the document nor changed the file, and the encoding can still be chosen, you can reinterpret it again in the encoding it had. If the file cannot be read in the chosen encoding, or its encoding line names another encoding, TeXShop says so and leaves the document as it was.
+\end{description}
+When the file has an encoding line (\cref{sec:EncodingLine}), the line normally decides: the encoding is shown but cannot be chosen, and \mnu{Change Encoding} is dimmed; edit the line to change the encoding. When the file could not be opened in the encoding the line names and was opened in ISO Latin 9, the encoding can be chosen, so that the file can be read in its right encoding; it is then saved in the encoding it was read in. The encoding of TeXShop's own files in \verb|~/Library/TeXShop| cannot be chosen either.
 
 \section{Converting Files}
 
@@ -1899,7 +1912,7 @@ The same conversions between Unicode characters and \texttt{ajmacros} are availa
 
 \section{The Status Bar and Text Statistics}\label{CountingWordsSection}
 
-The status bar under the source (\cref{fig:StatusBar}) shows, from the left, the number of \mnu{Lines}, \mnu{Characters} and \mnu{Words} in the document, each followed in parentheses by the number in the selection when text is selected; then the \mnu{Location}, \mnu{Line} and \mnu{Column} of the insertion point; and at the right the size of the saved file. The numbers follow the text as you type. Characters are counted as they are seen, so an accented letter or an emoji counts as one, and \LaTeX\ commands are counted as they are written. Words are found as in other Mac applications. \mnu{Source}\To\mnu{Show Status Bar} shows or hides the status bar in all source windows at once.
+The status bar under the source (\cref{fig:StatusBar}) shows, from the left, the number of \mnu{Lines}, \mnu{Characters} and \mnu{Words} in the document, each followed in parentheses by the number in the selection when text is selected; then the \mnu{Location}, \mnu{Line} and \mnu{Column} of the insertion point; and at the right the encoding in which the document is saved and the size of the saved file. Click the encoding to convert the document to another encoding or to read its file again in another encoding (\cref{sec:ChangingEncoding}). The numbers follow the text as you type. Characters are counted as they are seen, so an accented letter or an emoji counts as one, and \LaTeX\ commands are counted as they are written. Words are found as in other Mac applications. \mnu{Source}\To\mnu{Show Status Bar} shows or hides the status bar in all source windows at once.
 
 \begin{figure}[htbp]
 \centering
