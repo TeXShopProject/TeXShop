@@ -1945,7 +1945,7 @@ The options are the same for all documents and are kept when TeXShop quits; the 
 % ===== 13-find.tex
 \chapter{Find and Replace}\label{FindChapter}
 
-TeXShop finds and replaces text in the source with the Advanced Find Panel. The panel finds plain text or regular expressions, lists all matches, highlights them in the text, and replaces them one by one or all at once. Two more tools are built on it: Multiple Replace applies a saved list of replacements in one step (\cref{MultipleReplaceSection}), and Find in TeX Sources finds and replaces in all the files of a document split into chapter files (\cref{TeXRootSearchSection}).
+TeXShop finds and replaces text in the source with the Advanced Find Panel. The panel finds plain text or regular expressions, lists all matches, highlights them in the text, and replaces them one by one or all at once. Two more tools are built on it: Multiple Replace applies a saved list of replacements in one step (\cref{MultipleReplaceSection}), and the window Find in TeX Sources with the Same Root File finds and replaces in all the files of a document split into chapter files (\cref{TeXRootSearchSection}).
 
 The commands for finding are in the submenu \mnu{Edit}\To\mnu{Find}. This chapter is about finding text in the source. Finding text in the typeset document is described with the Preview window (\cref{PreviewChapter}). TeXShop can also use other find interfaces instead of the Advanced Find Panel (\cref{FindInterfaceSection}).
 
@@ -1991,7 +1991,7 @@ Type the text to find in the upper field and the replacement in the lower one. B
 
 While you type in the find field, the panel already selects the next match in the source. (The hidden setting \texttt{IncrementalSearch} turns this off; see \cref{chap:hidden-settings}.) The right end of the find field shows the result, for example ``3 of 12'' for the position of the current match, or ``Not found''. The button with a cross at the right end empties the field.
 
-The icon with a small arrow at the left of the find field opens the list of recent searches. Each one keeps the find string, the options and, for a replacement, the replacement string below it; the boxes \mnu{Aa} (case is matched) and \mnu{.*} (regular expression) at the right are framed when that option was on, and the tooltip shows the other options. Choose one to put its strings and options back; a search without a replacement empties the replacement field. Choosing replaces nothing, and the panel does not search until you do; an open window \mnu{Find in TeX Sources} lists the matches of the conditions put back. The tooltip also shows the options a search keeps for the other kind of search, used if you switch to it. A search is listed when you search, a replacement only once something has been replaced. The icon at the left of the replacement field lists the recent replacement strings; choose one to put it into the replacement field. \mnu{Clear Recent Searches} or \mnu{Clear Recent Replacements} at the end of each list removes it. How many are kept, from none to 200, is set with \mnu{Recent searches kept} in the \mnu{Find} group of the \mnu{Editor} category of TeXShop Settings; the window \mnu{Find in TeX Sources} shares these lists. Each of the two lists keeps that many, and a smaller number removes the oldest at once. The recent find strings of versions before 6.00 are not carried over.
+The icon with a small arrow at the left of the find field opens the list of recent searches. Each one keeps the find string, the options and, for a replacement, the replacement string below it; the boxes \mnu{Aa} (case is matched) and \mnu{.*} (regular expression) at the right are framed when that option was on, and the tooltip shows the other options. Choose one to put its strings and options back; a search without a replacement empties the replacement field. Choosing replaces nothing, and the panel does not search until you do; an open window \mnu{Find in TeX Sources with the Same Root File} lists the matches of the conditions put back. The tooltip also shows the options a search keeps for the other kind of search, used if you switch to it. A search is listed when you search, a replacement only once something has been replaced. The icon at the left of the replacement field lists the recent replacement strings; choose one to put it into the replacement field. \mnu{Clear Recent Searches} or \mnu{Clear Recent Replacements} at the end of each list removes it. How many are kept, from none to 200, is set with \mnu{Recent searches kept} in the \mnu{Find} group of the \mnu{Editor} category of TeXShop Settings; the window \mnu{Find in TeX Sources with the Same Root File} shares these lists. Each of the two lists keeps that many, and a smaller number removes the oldest at once. The recent find strings of versions before 6.00 are not carried over.
 
 The fields use a monospaced font at about the size of the source font, so that \verb+|+ and \verb+l+ or \verb+0+ and \verb+O+ are not confused, and the colors of the current theme (\cref{ThemesChapter}). With \mnu{Regular expression} off, the text in them is colored as \TeX\ is in the source. With \mnu{Regular expression} on, they show the parts of a pattern in colors of their own: character classes, repetitions, groups, escapes, anchors and references. A mistake, such as a group that is not closed or a reference in the replacement to a group the pattern does not have, is red and underlined; what the OgreKit Find Panel would read differently is orange with a dotted underline. The line below the options explains the first mark and says how many more there are. In the find field, when the insertion point is right after a parenthesis or a square bracket of the pattern, its partner is shown briefly, and a double-click on one selects the pair with what is between.
 
@@ -2160,7 +2160,7 @@ TeXShop comes with two sample sets, \mnu{Unicode Characters \(\to\) ajmacros} an
 
 \section{Finding in All Files of a Project}\label{TeXRootSearchSection}
 
-A long document is often split into a root file and chapter files (\cref{chap:projects}). The Find in TeX Sources window finds and replaces in all these files at once: for example, to rename a label used in several chapters, to see every place where a command is used, or to apply a Multiple Replace set to the whole book. Files that are not open are searched and changed too.
+A long document is often split into a root file and chapter files (\cref{chap:projects}). The window Find in TeX Sources with the Same Root File finds and replaces in all these files at once: for example, to rename a label used in several chapters, to see every place where a command is used, or to apply a Multiple Replace set to the whole book. Files that are not open are searched and changed too.
 
 \subsection{Which Files Belong to the Project}
 
@@ -2190,7 +2190,7 @@ Suppose a short book on Fourier series is kept in these files:
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=4.7in]{Graphics/manual-texroot-find.png}
-\caption{Find in TeX Sources: one label in all the files of a book}
+\caption{Find in TeX Sources with the Same Root File: one label in all the files of a book}
 \label{fig:TeXRootSearch}
 \end{figure}
 
@@ -2204,7 +2204,7 @@ Suppose a short book on Fourier series is kept in these files:
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=4.7in]{Graphics/manual-texroot-replace.png}
-\caption{The Replace mode of Find in TeX Sources}
+\caption{The Replace mode of Find in TeX Sources with the Same Root File}
 \label{fig:TeXRootReplace}
 \end{figure}
 
@@ -2261,7 +2261,7 @@ The pop-up menu \mnu{Find interface}, in the \mnu{Find} group of the \mnu{Editor
 \end{description}
 Switching among the Apple Find Panel, the Apple Find Bar and the Advanced Find Panel takes effect immediately. Switching to or from the OgreKit Find Panel requires restarting TeXShop.
 
-With the other interfaces, the commands of the panel, such as \mnu{Find All} and \mnu{Highlight All}, are not in the \mnu{Find} submenu. Multiple Replace and Find in TeX Sources stay there and work as described above.
+With the other interfaces, the commands of the panel, such as \mnu{Find All} and \mnu{Highlight All}, are not in the \mnu{Find} submenu. Multiple Replace and Find in TeX Sources with the Same Root File stay there and work as described above.
 
 % ===== 14-macros.tex
 \chapter{Macros}\label{MacrosChapter}

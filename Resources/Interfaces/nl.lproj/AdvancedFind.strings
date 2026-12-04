@@ -254,7 +254,7 @@
 "TeXRootSearch.Status.Stopped" = "Gestopt";
 "TeXRootSearch.Status.ToReplace" = "Te vervangen: %1$lu · Bestanden: %2$lu";
 "TeXRootSearch.Stop" = "Stoppen";
-"TeXRootSearch.Title" = "Zoek in TeX-bronnen";
+"TeXRootSearch.Title" = "Zoeken in TeX-bronnen met hetzelfde hoofdbestand";
 "TeXRootSearch.Unreadable.File" = "Het bestand kon niet worden gelezen.";
 "TeXRootSearch.Unreadable.Folder" = "De map kon niet worden geopend.";
 "TeXRootSearch.UnreadableButton" = "Niet gelezen bestanden: %lu";

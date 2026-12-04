@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replace All of the window "Find in TeX Sources" (Tests/TeXRootReplaceWindow.m, Issue #45 spec §2.5, §2.9): check 1
+"""Replace All of the window "Find in TeX Sources with the Same Root File" (Tests/TeXRootReplaceWindow.m, Issue #45 spec §2.5, §2.9): check 1
 and the confirmation sheet, check 2, the backup, the files on the disk, the open documents a part at a time with one
 Undo, stopping, the report and its buttons, the controls while it runs, and the guard TSDocument asks. Nothing is
 displayed; the defaults stay in memory.

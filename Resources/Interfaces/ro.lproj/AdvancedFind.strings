@@ -254,7 +254,7 @@
 "TeXRootSearch.Status.Stopped" = "Oprit";
 "TeXRootSearch.Status.ToReplace" = "De înlocuit: %1$lu · Fișiere: %2$lu";
 "TeXRootSearch.Stop" = "Opriți";
-"TeXRootSearch.Title" = "Căutați în sursele TeX";
+"TeXRootSearch.Title" = "Căutare în sursele TeX cu același fișier principal";
 "TeXRootSearch.Unreadable.File" = "Fișierul nu a putut fi citit.";
 "TeXRootSearch.Unreadable.Folder" = "Dosarul nu a putut fi deschis.";
 "TeXRootSearch.UnreadableButton" = "Fișiere necitite: %lu";

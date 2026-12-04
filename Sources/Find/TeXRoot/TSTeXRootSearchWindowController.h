@@ -12,7 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// The user default of "Save backups" beside Replace All; on when it was never set.
 static NSString *const TSTeXRootSearchSavesBackupsKey = @"TeXRootSearchSavesBackups";
 
-/// The window "Find in TeX Sources" (spec §2.7): one for the application, tied to the root it was last opened for.
+/// The window "Find in TeX Sources with the Same Root File" (spec §2.7): one for the application, tied to the root it was last opened for.
 /// From the top: the modes, the root's name and ↻; the line that says what is searched, with ?; the find and
 /// replacement fields and the options shared with the Advanced Find panel (or, for Multiple Replace, the set); the
 /// tree of the files on the left and the results on the right; and the line of the progress, ■, the status, the

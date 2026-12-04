@@ -254,7 +254,7 @@
 "TeXRootSearch.Status.Stopped" = "已停止";
 "TeXRootSearch.Status.ToReplace" = "%2$lu个文件中要替换%1$lu处";
 "TeXRootSearch.Stop" = "停止";
-"TeXRootSearch.Title" = "在TeX源文件中查找";
+"TeXRootSearch.Title" = "在根文件相同的TeX源文件中查找";
 "TeXRootSearch.Unreadable.File" = "无法读取文件。";
 "TeXRootSearch.Unreadable.Folder" = "无法打开文件夹。";
 "TeXRootSearch.UnreadableButton" = "未能读取的文件：%lu";

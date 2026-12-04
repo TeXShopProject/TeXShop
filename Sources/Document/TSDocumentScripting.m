@@ -82,7 +82,7 @@
 //
 // -----------------------------------------------------------------------------
 
-/// AppleScript does not change a text while a Replace All of "Find in TeX Sources" replaces in it (Issue #45, spec
+/// AppleScript does not change a text while a Replace All of "Find in TeX Sources with the Same Root File" replaces in it (Issue #45, spec
 /// §2.5.1a): the command fails with an error.
 - (BOOL)refusesScriptedChange
 {

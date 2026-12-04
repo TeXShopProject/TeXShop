@@ -2926,7 +2926,7 @@ static BOOL launchBibDeskAndOpenURLs(NSArray *fileURLs)
 }
 
 
-// Undo and Redo do not reach a text that a Replace All of "Find in TeX Sources" is replacing in (Issue #45, spec
+// Undo and Redo do not reach a text that a Replace All of "Find in TeX Sources with the Same Root File" is replacing in (Issue #45, spec
 // §2.5.1a). NSTextView does not answer them (the window does): only then does this view, which disables them.
 - (BOOL)respondsToSelector:(SEL)selector
 {
