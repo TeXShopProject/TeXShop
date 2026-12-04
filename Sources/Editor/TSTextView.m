@@ -33,6 +33,7 @@
 #import "TSStyledCopy.h"
 #import "TSAdvancedFindTextView.h"
 #import "MyPDFKitView.h"
+#import "TSPreviewSplitDivider.h"
 #import "TSWindowManager.h" // mitsu 1.29 (T2)
 #import "TSEncodingSupport.h"
 #import "TSPreferences.h"
@@ -66,10 +67,17 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 // end addition
 
 // The Advanced Find panel acts on the source that had the focus last.
-@interface TSTextView () <TSAdvancedFindTarget>
+@interface TSTextView () <TSAdvancedFindTarget, TSSplitDividerColors>
 @end
 
 @implementation TSTextView
+
+// The background of the theme, not a flash of the background that may be showing (#93).
+- (NSArray<NSColor *> *)splitDividerBackgroundColors
+{
+    NSColor *color = self.document.sourceThemeBackgroundColor ?: self.backgroundColor;
+    return color ? @[color] : @[];
+}
 // added by Terada (- (void)awakeFromNib)
 - (void)awakeFromNib
 {

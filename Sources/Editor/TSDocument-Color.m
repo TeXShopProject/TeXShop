@@ -28,6 +28,7 @@
 #import "TSSyntaxColorScheme.h"
 #import "TSThemeAlpha.h"
 #import "MyPDFKitView.h"
+#import "TSPreviewSplitDivider.h"
 
 
 @implementation TSDocument (Color)
@@ -89,6 +90,8 @@
     // [textView2 setTextColor: myTextColor];
     [textView1 setBackgroundColor: myBackgroundColor];
     [textView2 setBackgroundColor: myBackgroundColor];
+    self.sourceThemeBackgroundColor = myBackgroundColor;
+    [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:self];
     
     /*
      NSParagraphStyle         *    paraStyle            = [NSParagraphStyle defaultParagraphStyle];
