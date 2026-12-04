@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 "1080.title" = "Panoul de căutare OgreKit (vechi)";
 "adv-Fd-Pnl.title" = "Panou de căutare avansată (recomandat)";
+"find-history-none.title" = "Niciuna";
+"find-history-10.title" = "10";
+"find-history-20.title" = "20";
+"find-history-50.title" = "50";
+"find-history-100.title" = "100";
+"find-history-200.title" = "200";
 "31.title" = "Toate ferestrele apar la poziția fixată";
 "32.title" = "Rețineți ultima poziție la închidere";
 "582.title" = "Panoul de căutare Apple";

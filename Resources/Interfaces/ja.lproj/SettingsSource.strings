@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 "1080.title" = "OgreKit検索パネル（レガシー）";
 "adv-Fd-Pnl.title" = "詳細検索パネル（推奨）";
+"find-history-none.title" = "残さない";
+"find-history-10.title" = "10";
+"find-history-20.title" = "20";
+"find-history-50.title" = "50";
+"find-history-100.title" = "100";
+"find-history-200.title" = "200";
 "31.title" = "いつも同じ位置で開く";
 "32.title" = "閉じたときの位置を保存";
 "582.title" = "Apple標準検索パネル";

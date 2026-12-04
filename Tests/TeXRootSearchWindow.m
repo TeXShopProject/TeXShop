@@ -430,6 +430,11 @@ static BOOL WritePNG(NSView *view, NSAppearance *appearance, NSString *path)
     return written;
 }
 
+/// Return in a field of the window.
+@interface TSTeXRootSearchWindowController (Return)
+- (IBAction)advancedFindNext:(nullable id)sender;
+@end
+
 static void TestWindow(NSString *images)
 {
     TSAdvancedFindController *controller = MakeController();
@@ -472,6 +477,34 @@ static void TestWindow(NSString *images)
     window.findField.string = @"eq:main";
     [NSNotificationCenter.defaultCenter postNotificationName:NSTextDidChangeNotification object:window.findField];
     Check([controller.settings.findString isEqualToString:@"eq:main"] && [model.findString isEqualToString:@"eq:main"], @"typing here sets the shared string");
+    Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation; }, 30);
+
+    // The recent searches (#94): Return notes the search; a recent search chosen changes the search once, and only
+    // with what the mode uses.
+    [window advancedFindNext:nil]; // Return in the find field
+    TSAdvancedFindRecentSearch *noted = controller.settings.recentSearches.firstObject;
+    Check(controller.settings.recentSearches.count == 1 && [noted.findString isEqualToString:@"eq:main"] && !noted.isReplacement,
+          @"Return notes the search, not the replacement");
+    NSUInteger generation = model.generation;
+    [controller.settings restoreRecentSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"eq:main" replaceString:@"eq:other" options:0
+                                                                                  replacementSyntax:TSRegexReplacementSyntaxOgreKit]];
+    Check(model.generation == generation && [model.replaceString isEqualToString:@"eq:other"] && model.replacementSyntax == TSRegexReplacementSyntaxOgreKit,
+          @"in Find mode a replacement string put back is kept without a new search");
+    [controller.settings restoreRecentSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"lem:a" replaceString:nil
+                                                                                            options:TSRegexFindIgnoreCase replacementSyntax:TSRegexReplacementSyntaxICU]];
+    Check(model.generation == generation + 1 && [model.findString isEqualToString:@"lem:a"] && model.options == TSRegexFindIgnoreCase
+          && [window.findField.string isEqualToString:@"lem:a"] && window.ignoreCaseBox.state == NSControlStateValueOn,
+          @"a search put back changes the search once, and the window shows it");
+    model.mode = TSTeXRootSearchModeMultipleReplace;
+    [window advancedFindNext:nil]; // Return in the find field
+    Check(controller.settings.recentSearches.count == 1, @"Return in Multiple Replace mode notes nothing");
+    generation = model.generation;
+    controller.settings.options = 0;
+    [controller.settings restoreRecentSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"eq:main" replaceString:@"eq:central" options:0
+                                                                                  replacementSyntax:TSRegexReplacementSyntaxICU]];
+    Check(model.generation == generation, @"in Multiple Replace mode a recent search does not search again");
+    model.mode = TSTeXRootSearchModeFind;
+    [controller.settings clearHistories];
     Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation; }, 30);
 
     // Replace mode: the second field, Replace All after the search.

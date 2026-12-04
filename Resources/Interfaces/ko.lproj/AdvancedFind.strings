@@ -103,6 +103,8 @@
 "AdvancedFind.OptionsTitle" = "찾기 옵션";
 "AdvancedFind.Position" = "%2$lu개 중 %1$lu번째";
 "AdvancedFind.Previous" = "이전";
+"AdvancedFind.RecentSearch.Empty" = "(비어 있음)";
+"AdvancedFind.RecentSearch.MatchCase" = "대/소문자 구분";
 "AdvancedFind.RegularExpression" = "정규 표현식";
 "AdvancedFind.Replace" = "대치";
 "AdvancedFind.ReplaceAction" = "대치";

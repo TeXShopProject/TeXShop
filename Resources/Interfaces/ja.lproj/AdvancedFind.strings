@@ -103,6 +103,8 @@
 "AdvancedFind.OptionsTitle" = "その他のオプション";
 "AdvancedFind.Position" = "%2$lu件中%1$lu件目";
 "AdvancedFind.Previous" = "前を検索";
+"AdvancedFind.RecentSearch.Empty" = "（空）";
+"AdvancedFind.RecentSearch.MatchCase" = "大文字と小文字を区別";
 "AdvancedFind.RegularExpression" = "正規表現";
 "AdvancedFind.Replace" = "置換";
 "AdvancedFind.ReplaceAction" = "置換";

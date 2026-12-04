@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 "1080.title" = "Panel de búsquedas de OgreKit (heredado)";
 "adv-Fd-Pnl.title" = "Panel de búsqueda avanzada (recomendado)";
+"find-history-none.title" = "Ninguna";
+"find-history-10.title" = "10";
+"find-history-20.title" = "20";
+"find-history-50.title" = "50";
+"find-history-100.title" = "100";
+"find-history-200.title" = "200";
 "31.title" = "Comenzar con posición fija";
 "32.title" = "Conservar la última posición";
 "582.title" = "Panel de búsquedas de Apple";

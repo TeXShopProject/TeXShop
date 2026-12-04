@@ -419,6 +419,8 @@
     TSRegexFindOptions options = self.findController.settings.options;
     self.regexBox.state = (options & TSRegexFindRegularExpression) ? NSControlStateValueOn : NSControlStateValueOff;
     self.ignoreCaseBox.state = (options & TSRegexFindIgnoreCase) ? NSControlStateValueOn : NSControlStateValueOff;
+    TSRegexReplacementSyntax syntax = self.findController.settings.replacementSyntax;
+    [self.optionsForm reloadTextualOptions:options regularExpressionOptions:options replacementSyntax:syntax];
     self.optionsForm.usesRegularExpression = (options & TSRegexFindRegularExpression) != 0;
 }
 
@@ -428,10 +430,9 @@
     [self loadStrings];
     [self loadOptions];
     TSAdvancedFindSettings *settings = self.findController.settings;
-    self.model.findString = settings.findString;
-    self.model.replaceString = settings.replaceString;
-    self.model.options = settings.options;
-    self.model.replacementSyntax = settings.replacementSyntax;
+    // A recent search changes the strings and the options at once: one new search, not one for each.
+    [self.model setFindString:settings.findString replaceString:settings.replaceString options:settings.options
+                       syntax:settings.replacementSyntax];
 }
 
 - (void)textDidChange:(NSNotification *)notification
@@ -445,12 +446,12 @@
         settings.replaceString = self.replaceFieldView.string;
 }
 
-/// Return in a field: search now, without the pause; the strings go into the recent strings.
+/// Return in a field: search now, without the pause; the search goes into the recent searches. A replacement goes
+/// there once it has been made.
 - (IBAction)advancedFindNext:(nullable id)sender
 {
-    [self.findController.settings noteFindString];
-    if (self.model.mode == TSTeXRootSearchModeReplace)
-        [self.findController.settings noteReplaceString];
+    if (self.model.mode != TSTeXRootSearchModeMultipleReplace)
+        [self.findController.settings noteFindString];
     [self.model searchNow];
 }
 
@@ -465,8 +466,8 @@
 
 - (void)showHistory:(NSButton *)sender
 {
-    // The panel's menu: choosing a string sets the shared string, which comes back here.
-    NSMenu *menu = [TSAdvancedFindPanelController.sharedPanelController historyMenuForField:sender.tag];
+    // The panel's menu: choosing a search sets the shared strings and options, which come back here.
+    NSMenu *menu = [TSAdvancedFindPanelController.sharedPanelController historyMenuForField:sender.tag width:NSWidth(self.findBox.frame) settings:self.findController.settings];
     [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSHeight(sender.bounds) + 4) inView:sender];
 }
 

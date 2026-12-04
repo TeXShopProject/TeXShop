@@ -42,6 +42,7 @@
 	IBOutlet NSMatrix		*_commandCompletionMatrix; /* select ESCAPE or TAB */
 	IBOutlet NSMatrix       *_findMatrix;                   /* connected to Find Panel */
 	IBOutlet NSButton       *_findPanelFloatsButton;
+	IBOutlet NSPopUpButton  *_findHistoryLimitPopup;
     IBOutlet NSMatrix       *_lineSizeMatrix;               /* connected to Line Number Size */
     IBOutlet NSMatrix       *_wrapMatrix;                    /* connected to Wrap Panel */
 
@@ -308,6 +309,7 @@
 - (IBAction)commandCompletionChanged:sender;
 - (IBAction)findPanelChanged:sender;
 - (IBAction)findPanelFloatsChanged:(NSButton *)sender;
+- (IBAction)findHistoryLimitChanged:(NSPopUpButton *)sender;
 - (IBAction)lineSizeChanged:sender;
 - (IBAction)wrapPanelChanged:sender;
 

@@ -114,6 +114,7 @@ add(TSSettingsCategoryEditor, @"row.catalog.editor.6.3", @"SettingsCategories", 
 add(TSSettingsCategoryEditor, @"heading.group.editor.7", @"SettingsCategories", @"group.editor.7.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.7.0", @"SettingsCategories", @"catalog.editor.7.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.7.1", @"SettingsCategories", @"catalog.editor.7.1.title", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryEditor, @"row.catalog.editor.7.2", @"SettingsCategories", @"catalog.editor.7.2.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryEditor, @"heading.group.editor.8", @"SettingsCategories", @"group.editor.8.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.8.0", @"SettingsCategories", @"catalog.editor.8.0.choice.0", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.8.0", @"SettingsCategories", @"catalog.editor.8.0.choice.1", TSSettingsSearchWeightChoice);
@@ -353,6 +354,12 @@ add(TSSettingsCategoryEditor, @"row.catalog.editor.7.0", @"SettingsSource", @"10
 add(TSSettingsCategoryEditor, @"row.catalog.editor.7.0", @"SettingsSource", @"582.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.7.0", @"SettingsSource", @"583.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.7.0", @"SettingsSource", @"adv-Fd-Pnl.title", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryEditor, @"row.catalog.editor.7.2", @"SettingsSource", @"find-history-none.title", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryEditor, @"row.catalog.editor.7.2", @"SettingsSource", @"find-history-10.title", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryEditor, @"row.catalog.editor.7.2", @"SettingsSource", @"find-history-20.title", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryEditor, @"row.catalog.editor.7.2", @"SettingsSource", @"find-history-50.title", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryEditor, @"row.catalog.editor.7.2", @"SettingsSource", @"find-history-100.title", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryEditor, @"row.catalog.editor.7.2", @"SettingsSource", @"find-history-200.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsSource", @"Mo3-zf-BYT.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsSource", @"aI9-3B-vVE.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsSource", @"ypQ-Gc-HUa.title", TSSettingsSearchWeightChoice);

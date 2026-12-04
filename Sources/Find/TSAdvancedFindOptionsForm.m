@@ -50,6 +50,57 @@ static NSString *const TSSyntax = @"replacementSyntax";
     return options;
 }
 
+/// The titles of the check boxes of `items` that `options` turns on, after the title of their section.
+static NSString *_Nullable TSSectionLine(NSString *key, NSString *english, const TSOptionItem *items, size_t count, TSRegexFindOptions options)
+{
+    NSMutableArray<NSString *> *titles = [NSMutableArray array];
+    for (size_t i = 0; i < count; i++)
+        if (options & items[i].option)
+            [titles addObject:TSAdvancedFindLocalized(items[i].key, items[i].english)];
+    if (titles.count == 0)
+        return nil;
+    return [NSString stringWithFormat:@"%@: %@", TSAdvancedFindLocalized(key, english), [titles componentsJoinedByString:@", "]];
+}
+
++ (NSArray<NSString *> *)descriptionsOfOptions:(TSRegexFindOptions)options replacementSyntax:(TSRegexReplacementSyntax)syntax
+                                   showsSyntax:(BOOL)showsSyntax
+{
+    static const TSOptionItem TSRegexOnlyItems[] = {
+        {TSRegexFindIgnoreMetacharacters, @"AdvancedFind.IgnoreMetacharacters", @"Treat the find pattern literally"},
+        {TSRegexFindDotMatchesLineSeparators, @"AdvancedFind.DotMatchesLineSeparators", @". matches line breaks"},
+        {TSRegexFindAnchorsMatchLines, @"AdvancedFind.AnchorsMatchLines", @"^ and $ match at each line"},
+        {TSRegexFindUseUnixLineSeparators, @"AdvancedFind.UseUnixLineSeparators", @"Only Unix line breaks (LF) end lines"},
+        {TSRegexFindAllowCommentsAndWhitespace, @"AdvancedFind.Extended", @"Ignore spaces and # comments in the pattern"},
+        {TSRegexFindUnicodeWordBoundaries, @"AdvancedFind.UnicodeWordBoundaries", @"Use Unicode word boundaries"},
+        {TSRegexFindIgnoreEmptyMatches, @"AdvancedFind.IgnoreEmptyMatches", @"Ignore empty matches"},
+        {TSRegexFindUnescapesReplacement, @"AdvancedFind.Unescapes", @"Read \\n, \\t and other escapes in the replacement"},
+    };
+    static const TSOptionItem TSCommonItems[] = {{TSRegexFindYenIsBackslash, @"AdvancedFind.YenIsBackslash", @"Treat ¥ as \\"}};
+    NSString *text = TSSectionLine(@"AdvancedFind.Section.Text", @"Text Search", TSTextItems, sizeof TSTextItems / sizeof TSTextItems[0], options);
+    NSString *regex = TSSectionLine(@"AdvancedFind.Section.Regex", @"Regular Expression", TSRegexOnlyItems,
+                                    sizeof TSRegexOnlyItems / sizeof TSRegexOnlyItems[0], options);
+    NSString *syntaxLine = nil;
+    if (showsSyntax) {
+        NSString *name = syntax == TSRegexReplacementSyntaxOgreKit ? TSAdvancedFindLocalized(@"AdvancedFind.Syntax.OgreKit", @"OgreKit (\\1)")
+                                                                   : TSAdvancedFindLocalized(@"AdvancedFind.Syntax.ICU", @"ICU ($1)");
+        syntaxLine = [NSString stringWithFormat:@"%@ %@", TSAdvancedFindLocalized(@"AdvancedFind.SyntaxLabel", @"Replacement syntax:"), name];
+    }
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    // The kind of search the options make comes first; the other kind's values are kept for when it is chosen.
+    if (options & TSRegexFindRegularExpression) {
+        if (regex) [lines addObject:regex];
+        if (syntaxLine) [lines addObject:syntaxLine];
+        if (text) [lines addObject:text];
+    } else {
+        if (text) [lines addObject:text];
+        if (regex) [lines addObject:regex];
+        if (syntaxLine) [lines addObject:syntaxLine];
+    }
+    NSString *common = TSSectionLine(@"AdvancedFind.Section.Common", @"Both", TSCommonItems, 1, options);
+    if (common) [lines addObject:common];
+    return lines;
+}
+
 - (instancetype)initWithStyle:(TSAdvancedFindOptionsFormStyle)style textualOptions:(TSRegexFindOptions)textualOptions
      regularExpressionOptions:(TSRegexFindOptions)regularExpressionOptions replacementSyntax:(TSRegexReplacementSyntax)replacementSyntax
 {
@@ -184,6 +235,26 @@ static NSString *const TSSyntax = @"replacementSyntax";
         [stack insertArrangedSubview:row atIndex:index++];
     }
     [self spaceSectionsOf:stack];
+}
+
+- (void)reloadTextualOptions:(TSRegexFindOptions)textualOptions regularExpressionOptions:(TSRegexFindOptions)regularExpressionOptions
+           replacementSyntax:(TSRegexReplacementSyntax)replacementSyntax
+{
+    self.textualOptions = textualOptions;
+    self.regularExpressionOptions = regularExpressionOptions;
+    self.replacementSyntax = replacementSyntax;
+    for (NSControl *control in self.controls) {
+        NSString *side = control.identifier;
+        if ([side isEqualToString:TSSyntax]) {
+            [(NSPopUpButton *)control selectItemAtIndex:replacementSyntax == TSRegexReplacementSyntaxOgreKit ? 1 : 0];
+            continue;
+        }
+        TSRegexFindOptions bit = (TSRegexFindOptions)control.tag;
+        TSRegexFindOptions options = [side isEqualToString:TSSideText] ? textualOptions
+            : [side isEqualToString:TSSideBoth] ? textualOptions | regularExpressionOptions : regularExpressionOptions;
+        ((NSButton *)control).state = (options & bit) ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    [self updateEnabled];
 }
 
 - (void)setUsesRegularExpression:(BOOL)usesRegularExpression

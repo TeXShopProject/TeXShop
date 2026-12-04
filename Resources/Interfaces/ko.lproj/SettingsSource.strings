@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 "1080.title" = "OgreKit 찾기 패널(레거시)";
 "adv-Fd-Pnl.title" = "고급 찾기 패널(권장)";
+"find-history-none.title" = "저장 안 함";
+"find-history-10.title" = "10";
+"find-history-20.title" = "20";
+"find-history-50.title" = "50";
+"find-history-100.title" = "100";
+"find-history-200.title" = "200";
 "31.title" = "항상 같은 위치에서 열기";
 "32.title" = "닫을 때 위치 저장";
 "582.title" = "Apple 표준 찾기 패널";

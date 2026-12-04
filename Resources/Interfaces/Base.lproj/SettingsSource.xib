@@ -21,6 +21,7 @@
         <outlet property="externalEditorButton" destination="272" id="274" />
         <outlet property="findMatrix" destination="581" id="586" />
         <outlet property="findPanelFloatsButton" destination="find-panel-floats-button" id="find-panel-floats-outlet" />
+        <outlet property="findHistoryLimitPopup" destination="find-history-limit-popup" id="find-history-limit-outlet" />
         <outlet property="lineSizeMatrix" destination="yo8-RP-pZK" id="cVE-T9-51X" />
         <outlet property="openAsTabsMatrix" destination="M7m-FU-qKi" id="hBZ-Kc-cvo" />
         <outlet property="sourceWindowPosMatrix" destination="30" id="83" />
@@ -405,6 +406,27 @@
                   <action selector="findPanelFloatsChanged:" target="-2" id="find-panel-floats-action" />
                 </connections>
               </button>
+              <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="find-history-limit-popup" identifier="settings.find-history-limit-popup">
+                <rect key="frame" x="16" y="9" width="100" height="25" />
+                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
+                <popUpButtonCell key="cell" type="push" title="20" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" tag="20" imageScaling="proportionallyDown" inset="2" selectedItem="find-history-20" id="find-history-limit-cell">
+                  <behavior key="behavior" lightByBackground="YES" lightByGray="YES" />
+                  <font key="font" metaFont="message" />
+                  <menu key="menu" id="find-history-limit-menu">
+                    <items>
+                      <menuItem title="None" id="find-history-none" />
+                      <menuItem title="10" tag="10" id="find-history-10" />
+                      <menuItem title="20" state="on" tag="20" id="find-history-20" />
+                      <menuItem title="50" tag="50" id="find-history-50" />
+                      <menuItem title="100" tag="100" id="find-history-100" />
+                      <menuItem title="200" tag="200" id="find-history-200" />
+                    </items>
+                  </menu>
+                </popUpButtonCell>
+                <connections>
+                  <action selector="findHistoryLimitChanged:" target="-2" id="find-history-limit-action" />
+                </connections>
+              </popUpButton>
             </subviews>
           </view>
           <font key="titleFont" metaFont="system" />

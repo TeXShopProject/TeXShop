@@ -40,6 +40,15 @@ NS_SWIFT_NAME(AdvancedFindOptionsForm)
 - (void)addSectionTitle:(NSString *)title rows:(NSArray<NSView *> *)rows;
 /// Puts a title over the form (centered, as CotEditor's options) and rows without a section title under it
 /// (the panel's "wrap around" and so on).
+/// Shows other options, as when the form was made, without calling the change handler: the options were changed
+/// elsewhere (a recent search was chosen).
+- (void)reloadTextualOptions:(TSRegexFindOptions)textualOptions regularExpressionOptions:(TSRegexFindOptions)regularExpressionOptions
+           replacementSyntax:(TSRegexReplacementSyntax)replacementSyntax;
+/// The options that `options` turns on, one line for each section of the form ("Text Search: Match whole words
+/// only, …"), the section of the kind of search it makes first, then the replacement syntax if `showsSyntax`.
+/// Both kinds are described: a recent search keeps the options of the kind it does not use as well.
++ (NSArray<NSString *> *)descriptionsOfOptions:(TSRegexFindOptions)options replacementSyntax:(TSRegexReplacementSyntax)syntax
+                                   showsSyntax:(BOOL)showsSyntax;
 - (void)insertTitle:(NSString *)title rows:(NSArray<NSView *> *)rows;
 
 @end

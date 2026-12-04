@@ -23,6 +23,8 @@ KEYS = ['FindAll', 'FindAllTip', 'Results.Close', 'Results.Count', 'Results.Find
         'Results.CountStale', 'Results.Text']
 
 MUTATIONS = {
+    'Find All notes nothing in the recent searches (#94)': ('TSAdvancedFindController+Tasks.m', '    [self.settings noteFindString];\n    NSString *findString', '    NSString *findString'),
+
     'the list does not follow edits': ('TSAdvancedFindResults.m',
         '    [self followEditFrom:edited.location to:(NSUInteger)((NSInteger)b2 - storage.changeInLength) newEnd:b2];\n', ''),
     'edits are taken after processing (the widened range)': ('TSAdvancedFindResults.m',

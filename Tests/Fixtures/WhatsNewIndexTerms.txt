@@ -94,8 +94,10 @@
 86a
 9
 90
+94
 a
 a11y
+aa
 ability
 about
 above
@@ -1006,7 +1008,6 @@ lines
 link
 linkcolor
 linked
-linking
 linkpopups
 links
 link’s
@@ -1869,7 +1870,6 @@ under
 underfull
 underline
 underlying
-understand
 undesirable
 undo
 unexpected

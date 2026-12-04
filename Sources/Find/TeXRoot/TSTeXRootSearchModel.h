@@ -85,6 +85,9 @@ NS_SWIFT_NAME(TeXRootSearchModel)
 @property (nonatomic) TSRegexReplacementSyntax replacementSyntax;
 @property (nonatomic, strong, nullable) TSRegexMultipleReplace *multipleReplace;
 /// Sets every condition at once (opening the window), with one change of generation.
+/// Sets the strings and the options at once: the search conditions change once, and only when one of them differs.
+- (void)setFindString:(NSString *)findString replaceString:(NSString *)replaceString
+              options:(TSRegexFindOptions)options syntax:(TSRegexReplacementSyntax)syntax;
 - (void)setMode:(TSTeXRootSearchMode)mode findString:(NSString *)findString replaceString:(NSString *)replaceString
         options:(TSRegexFindOptions)options syntax:(TSRegexReplacementSyntax)syntax multipleReplace:(nullable TSRegexMultipleReplace *)set;
 /// Searches now, without waiting for the pause (Return in a field).

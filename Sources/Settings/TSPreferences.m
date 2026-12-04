@@ -39,6 +39,7 @@
 #import "TSPreferenceProfile.h"
 #import "TSPreferenceInput.h"
 #import "TSAdvancedFindSettings.h"
+#import "TSAdvancedFindController.h"
 #import "TSSourceFormatRanges.h"
 #import "TSColorSupport.h"
 #import "TSInvisibleCharacters.h"
@@ -62,6 +63,9 @@
 #endif
 
 //#import "MyPDFView.h" // mitsu 1.29 (O)
+
+// The item of the find history popup that shows a number not among the choices.
+static NSUserInterfaceItemIdentifier const TSSettingsFindHistoryOtherItem = @"settings.find-history-limit.other";
 
 // SUD reads the domain named by the bundle identifier, so whole-domain writes
 // must target that same domain. A fixed @"TeXShop" overwrote the official
@@ -1381,6 +1385,33 @@ This method will be called when the matrix changes. Target 0 means 'all windows 
 - (IBAction)findPanelFloatsChanged:(NSButton *)sender
 {
     [SUD setBool:sender.state == NSControlStateValueOn forKey:TSAdvancedFindPanelFloatsKey];
+}
+
+// The number of recent searches kept by the Advanced Find panel and the window of the TeX sources of a root.
+// The settings of the panel write it and drop at once what is now beyond it.
+- (IBAction)findHistoryLimitChanged:(NSPopUpButton *)sender
+{
+    TSAdvancedFindController.sharedController.settings.historyLimit = (NSUInteger)MAX(sender.selectedTag, 0);
+    [self showFindHistoryLimitFromDefaults:SUD];
+}
+
+// Selects the stored number of recent searches. A number that is not one of the choices (written with defaults
+// write) gets an item of its own, which goes away once a choice is made.
+- (void)showFindHistoryLimitFromDefaults:(NSUserDefaults *)defaults
+{
+    NSPopUpButton *popup = _findHistoryLimitPopup;
+    if (popup == nil) return;
+    NSUInteger limit = TSAdvancedFindNormalizedHistoryLimit([defaults objectForKey:TSAdvancedFindHistoryLimitKey]);
+    for (NSMenuItem *item in popup.itemArray.copy)
+        if ([item.identifier isEqual:TSSettingsFindHistoryOtherItem]) [popup.menu removeItem:item];
+    if ([popup selectItemWithTag:(NSInteger)limit]) return;
+    NSMenuItem *other = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"%lu", (unsigned long)limit] action:NULL keyEquivalent:@""];
+    other.tag = (NSInteger)limit;
+    other.identifier = TSSettingsFindHistoryOtherItem;
+    NSInteger index = 0;
+    while (index < popup.numberOfItems && [popup itemAtIndex:index].tag < other.tag) index++;
+    [popup.menu insertItem:other atIndex:index];
+    [popup selectItem:other];
 }
 
 /*" Set Line Number Size"*/

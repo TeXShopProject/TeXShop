@@ -15,6 +15,8 @@
 @property (nonatomic, copy) NSSet *filesOn;
 @property (nonatomic, strong, nullable) TSTeXRootReplacePlan *plan;
 @property (nonatomic) NSUInteger request;
+/// The replacement as the recent searches list it, made when Replace All is pressed; nil for a multiple replacement.
+@property (nonatomic, strong, nullable) TSAdvancedFindRecentSearch *search;
 /// The text storage of each open document of the plan when the confirmation is shown.
 @property (nonatomic, strong, nullable) NSMapTable<TSTeXRootReplaceFile *, NSTextStorage *> *storages;
 @end
@@ -87,6 +89,8 @@ static NSUInteger TSReplaceRequest;
             [filesOn addObject:file.identifier];
     approval.filesOn = filesOn;
     approval.request = ++TSReplaceRequest;
+    if (model.mode == TSTeXRootSearchModeReplace)
+        approval.search = [self.findController.settings currentSearchReplacing:YES];
     self.replacing = YES;
     [self updateFromModel];
 
@@ -249,6 +253,9 @@ static NSUInteger TSReplaceRequest;
         [self presentAlert:alert answer:nil];
         return;
     }
+    // Only a replacement that was made somewhere goes into the recent searches.
+    if (report.numberOfAppliedItems > 0)
+        [self.findController.settings noteSearch:approval.search];
     // Where the items that were off are in the files replaced in (spec §2.6), worked out on a background queue.
     NSMutableDictionary<NSString *, TSTeXRootSearchFileResult *> *resultByPath = [NSMutableDictionary dictionary];
     for (TSTeXRootSearchFileResult *result in approval.results)

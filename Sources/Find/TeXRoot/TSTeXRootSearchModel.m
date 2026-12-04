@@ -211,6 +211,22 @@ NSUInteger TSTeXRootSearchShownLines(NSString *_Nullable text)
         [self conditionsChanged];
 }
 
+- (void)setFindString:(NSString *)findString replaceString:(NSString *)replaceString
+              options:(TSRegexFindOptions)options syntax:(TSRegexReplacementSyntax)syntax
+{
+    // Only what the search of the current mode uses: the replacement string and its syntax count for a replacement,
+    // and a multiple replacement uses none of them, so its results and the items turned off stay.
+    BOOL single = self.mode != TSTeXRootSearchModeMultipleReplace;
+    BOOL changes = (single && (![_findString isEqualToString:findString] || _options != options))
+        || (self.mode == TSTeXRootSearchModeReplace && (![_replaceString isEqualToString:replaceString] || _replacementSyntax != syntax));
+    _findString = [findString copy];
+    _replaceString = [replaceString copy];
+    _options = options;
+    _replacementSyntax = syntax;
+    if (changes)
+        [self conditionsChanged];
+}
+
 - (void)setMode:(TSTeXRootSearchMode)mode findString:(NSString *)findString replaceString:(NSString *)replaceString
         options:(TSRegexFindOptions)options syntax:(TSRegexReplacementSyntax)syntax multipleReplace:(nullable TSRegexMultipleReplace *)set
 {

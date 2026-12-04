@@ -42,6 +42,9 @@ NS_SWIFT_NAME(AdvancedFindPanelController)
 - (void)reloadFromSettings;
 /// The menu of recent strings of a field (0: find, 1: replace).
 - (NSMenu *)historyMenuForField:(NSInteger)tag;
+/// The same menu of other settings (those of the window of the TeX sources of a root), its recent searches as wide
+/// as `width` (the find field that shows it).
+- (NSMenu *)historyMenuForField:(NSInteger)tag width:(CGFloat)width settings:(TSAdvancedFindSettings *)settings;
 /// The content of the "More Options" popover, made for the current settings.
 - (NSView *)makeOptionsView;
 /// Brings the buttons up to date with the target text view now (as after each event).

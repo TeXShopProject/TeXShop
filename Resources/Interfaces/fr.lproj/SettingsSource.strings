@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 "1080.title" = "Palette OgreKit (ancienne)";
 "adv-Fd-Pnl.title" = "Palette de recherche avancée (recommandée)";
+"find-history-none.title" = "Aucune";
+"find-history-10.title" = "10";
+"find-history-20.title" = "20";
+"find-history-50.title" = "50";
+"find-history-100.title" = "100";
+"find-history-200.title" = "200";
 "31.title" = "Choisir une position fixe";
 "32.title" = "Conserver la dernière position";
 "582.title" = "Palette Apple";

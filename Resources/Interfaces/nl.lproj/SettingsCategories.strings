@@ -135,6 +135,7 @@
 "group.editor.7.title" = "Zoeken";
 "catalog.editor.7.0.title" = "Zoekinterface";
 "catalog.editor.7.1.title" = "Houd het geavanceerde zoekpaneel op de voorgrond";
+"catalog.editor.7.2.title" = "Aantal recente zoekopdrachten";
 
 "group.editor.8.title" = "XML-tags in de taglijst";
 "catalog.editor.8.0.choice.0" = "chapter";

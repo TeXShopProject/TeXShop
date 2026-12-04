@@ -103,6 +103,8 @@
 "AdvancedFind.OptionsTitle" = "Zoekopties";
 "AdvancedFind.Position" = "%1$lu van %2$lu";
 "AdvancedFind.Previous" = "Vorige";
+"AdvancedFind.RecentSearch.Empty" = "(leeg)";
+"AdvancedFind.RecentSearch.MatchCase" = "Hoofdlettergevoelig";
 "AdvancedFind.RegularExpression" = "Reguliere expressie";
 "AdvancedFind.Replace" = "Vervang";
 "AdvancedFind.ReplaceAction" = "Vervangen";

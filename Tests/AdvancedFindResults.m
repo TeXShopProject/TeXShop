@@ -913,7 +913,7 @@ static void TestFindAllAction(void)
           @"Find All hands its list to the panel");
     Check([status isEqualToString:[NSString stringWithFormat:TSAdvancedFindLocalized(@"AdvancedFind.Found", @"%lu found"), 2UL]] && !isError, @"and reports the count");
     Check([TSAdvancedFindHighlights existingHighlightsForTextStorage:document.storage].ranges.count == 0, @"Find All does not highlight, as in OgreKit");
-    Check([settings.findHistory.firstObject isEqualToString:@"one"], @"the find string goes into the history");
+    Check([settings.recentSearches.firstObject.findString isEqualToString:@"one"] && !settings.recentSearches.firstObject.isReplacement, @"Find All notes the search in the recent searches");
     // In the selection, and the line ending of the document in a pattern over lines
     settings.options = TSRegexFindDefaultOptions | TSRegexFindRegularExpression;
     controller.lineEndingHandler = ^NSString *(NSTextView *view) { return @"\r\n"; };
