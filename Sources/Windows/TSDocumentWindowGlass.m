@@ -211,6 +211,8 @@ void TSDocumentWindowPrepareTrio(NSWindow *textWindow, NSWindow *previewWindow, 
     }
 }
 
+NSNotificationName const TSDocumentWindowBandDidChangeNotification = @"TSDocumentWindowBandDidChangeNotification";
+
 void TSDocumentWindowSetPaneBand(NSView *pane, CGFloat height)
 {
     height = MAX(0, height);
@@ -231,6 +233,7 @@ void TSDocumentWindowSetPaneBand(NSView *pane, CGFloat height)
         [panes addObject:pane];
     else
         [panes removeObject:pane];
+    [NSNotificationCenter.defaultCenter postNotificationName:TSDocumentWindowBandDidChangeNotification object:window];
 }
 
 CGFloat TSDocumentWindowPaneBand(NSView *view)

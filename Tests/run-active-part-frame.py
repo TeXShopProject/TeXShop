@@ -13,6 +13,15 @@ the window is key:
 - the single window, when the source or the Preview is split: any of its three or four
   parts, an unsplit side included; the line stays on the last part while the keyboard is
   outside the parts; a side folded away has none and does not count as split.
+
+The line lies exactly along the area of its part that can be seen: below the title bar, the
+toolbar and the band of the Preview side, and inside the window, so that all four sides show.
+It follows the part at once, without waiting for a layout pass: in a source window and in a
+window like the Preview window (the split view 2 points below its bottom edge), with the parts
+one above the other, either part in use, the divider dragged (the Preview parts post no frame
+changes then), the window resized, the parts side by side below the toolbar and back, the
+toolbar hidden, the band of the annotation toolbar over the Preview side, and a split view
+that reaches past the side that holds it and clips it.
 """
 import argparse, subprocess, sys, tempfile
 from pathlib import Path
@@ -21,7 +30,8 @@ from source_tree import include_args
 
 MUTATIONS = ['preview-split-only', 'no-side-record', 'folded-side-counts', 'no-source-lines',
              'no-first-responder-hook', 'no-text-view-hook', 'keyboard-in-field-clears',
-             'source-constraints', 'frame-not-followed', 'source-under-toolbar']
+             'preview-constraints', 'frame-not-followed', 'under-toolbar', 'past-holder',
+             'no-split-resize-hook', 'no-band-hook', 'not-above-subviews', 'no-toolbar-hook']
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=MUTATIONS)
 args = parser.parse_args()
@@ -29,6 +39,7 @@ root = Path(__file__).resolve().parents[1]
 preview_source = (root/'Sources/Windows/TSPreviewWindow.m').read_text()
 document_source = (root/'Sources/Document/TSDocument.m').read_text()
 window_source = (root/'Sources/Windows/TSFullSplitWindow.m').read_text()
+glass = root/'Sources/Windows/TSDocumentWindowGlass.m'
 
 fragments = []
 def span(source, first, last):
@@ -41,7 +52,7 @@ def method(source, signature):
     fragments.append(('method:' + signature, source, fragment))
     return fragment
 
-line_class = span(preview_source, '@interface TSActivePartLine : NSView', '''    [[NSNotificationCenter defaultCenter] removeObserver: self];
+line_class = span(preview_source, '@interface TSActivePartLine : NSView', '''    [self stopWatchingWindow];
 }
 
 @end''')
@@ -85,9 +96,45 @@ elif args.mutation == 'no-source-lines':
 elif args.mutation == 'no-first-responder-hook':
     first_responder = mutate(first_responder, '        [self.myDocument fullSplitKeyboardMovedTo: aResponder];', '        ;')
 elif args.mutation == 'no-text-view-hook':
-    set_text_view = mutate(set_text_view, '	[self showActivePart];\n}', '}')
-elif args.mutation == 'source-constraints':
-    line_functions = mutate(line_functions, 'if ([view isKindOfClass: [NSScrollView class]]) {', 'if (NO) {')
+    set_text_view = mutate(set_text_view, '	[self showActivePart];\n', '')
+elif args.mutation == 'preview-constraints':
+    # The line held by constraints to the part, below its safe area, as before.
+    line_functions = mutate(line_functions, '''        [view addSubview: line positioned: NSWindowAbove relativeTo: nil];
+    } else if''', '''        if ([view isKindOfClass: [NSScrollView class]]) {
+            [view addSubview: line positioned: NSWindowAbove relativeTo: nil];
+        } else {
+            line.translatesAutoresizingMaskIntoConstraints = NO;
+            line.constrained = YES;
+            [view addSubview: line positioned: NSWindowAbove relativeTo: nil];
+            [NSLayoutConstraint activateConstraints: @[
+                [line.leadingAnchor constraintEqualToAnchor: view.leadingAnchor],
+                [line.trailingAnchor constraintEqualToAnchor: view.trailingAnchor],
+                [line.topAnchor constraintEqualToAnchor: view.safeAreaLayoutGuide.topAnchor],
+                [line.bottomAnchor constraintEqualToAnchor: view.bottomAnchor]]];
+        }
+    } else if''')
+    line_class = mutate(line_class, '''@property (weak) id<TSActivePartLineOwner> owner;''', '''@property (weak) id<TSActivePartLineOwner> owner;
+@property BOOL constrained;''')
+    line_class = mutate(line_class, '''    if (part == nil)
+        return;
+    NSRect frame = NSZeroRect;''', '''    if (part == nil || self.constrained)
+        return;
+    NSRect frame = NSZeroRect;''')
+elif args.mutation == 'under-toolbar':
+    line_class = mutate(line_class, 'frame = TSDocumentWindowRectBelowToolbar(part, part.visibleRect);', 'frame = part.visibleRect;')
+elif args.mutation == 'past-holder':
+    line_class = mutate(line_class, 'frame = TSDocumentWindowRectBelowToolbar(part, part.visibleRect);', 'frame = TSDocumentWindowRectBelowToolbar(part, part.bounds);')
+elif args.mutation == 'no-split-resize-hook':
+    line_class = mutate(line_class, '''        [center addObserver: self selector: @selector(partChanged:) name: NSSplitViewDidResizeSubviewsNotification object: part.superview];''', '        ;')
+elif args.mutation == 'no-band-hook':
+    line_class = mutate(line_class, '''    [center addObserver: self selector: @selector(bandChanged:) name: TSDocumentWindowBandDidChangeNotification object: self.window];''', '')
+elif args.mutation == 'no-toolbar-hook':
+    line_class = mutate(line_class, '''    if (context == TSActivePartLineLayoutRectContext)
+        [self placeInPart];''', '''    if (context == TSActivePartLineLayoutRectContext)
+        ;''')
+elif args.mutation == 'not-above-subviews':
+    line_functions = mutate(line_functions, '''    } else if (view.subviews.lastObject != line)
+        [view addSubview: line positioned: NSWindowAbove relativeTo: nil];''', '    }')
 elif args.mutation == 'frame-not-followed':
     line_class = mutate(line_class, '''- (void)partChanged:(NSNotification *)notification
 {
@@ -97,8 +144,6 @@ elif args.mutation == 'frame-not-followed':
 }''')
     line_class = mutate(line_class, '''    [super resizeWithOldSuperviewSize: oldSize];
     [self placeInPart];''', '''    [super resizeWithOldSuperviewSize: oldSize];''')
-elif args.mutation == 'source-under-toolbar':
-    line_class = mutate(line_class, 'CGFloat top = MIN(MAX(0, part.safeAreaInsets.top), NSHeight(frame));', 'CGFloat top = 0;')
 elif args.mutation == 'keyboard-in-field-clears':
     moved_to = mutate(moved_to, '''    else
         return;
@@ -110,6 +155,7 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 #import "TestAppKitIsolation.h"
+#import "TSDocumentWindowGlass.h"
 
 @protocol TSActivePartLineOwner <NSObject>
 - (void)showActivePart;
@@ -234,13 +280,25 @@ static NSScrollView *SourcePart(NSString *name, NSTextView **text) {
     return scroll;
 }
 
-// The line along a source part lies on the part below the title bar and the toolbar, follows its
-// size, and does not change the sizes of the parts of the split view (#89).
-static NSRect Expected(NSScrollView *part) {
-    NSRect frame = part.bounds; CGFloat top = MIN(MAX(0, part.safeAreaInsets.top), NSHeight(frame));
-    if (part.isFlipped) frame.origin.y += top;
-    frame.size.height -= top;
-    return frame;
+// The line lies on the area of its part that can be seen, worked out here in the window's
+// coordinates: inside every view that holds the part, below the title bar and the toolbar, and
+// below the band of the pane that holds it (#89).
+static CGFloat Band;           // the band of the pane in the test, if any
+static NSView *BandPane;
+static NSRect Expected(NSView *part) {
+    NSRect seen = [part convertRect:part.bounds toView:nil];
+    for (NSView *up = part.superview; up != nil; up = up.superview)
+        seen = NSIntersectionRect(seen, [up convertRect:up.bounds toView:nil]);
+    NSWindow *window = part.window;
+    CGFloat top = NSMaxY(window.contentLayoutRect);
+    if (BandPane != nil && [part isDescendantOf:BandPane])
+        top -= Band;
+    if (NSMaxY(seen) > top) seen.size.height = MAX(0, top - NSMinY(seen));
+    if (NSIsEmptyRect(seen)) return NSZeroRect;
+    return [part convertRect:seen fromView:nil];
+}
+static BOOL Near(NSRect a, NSRect b) {
+    return fabs(NSMinX(a) - NSMinX(b)) < 0.5 && fabs(NSMinY(a) - NSMinY(b)) < 0.5 && fabs(NSMaxX(a) - NSMaxX(b)) < 0.5 && fabs(NSMaxY(a) - NSMaxY(b)) < 0.5;
 }
 typedef struct { KeyWindow *window; NSSplitView *split; NSScrollView *first, *second; } SourceWindow;
 static SourceWindow MakeSourceWindow(void) {
@@ -263,7 +321,7 @@ static void CheckGeometry(SourceWindow w, SourceWindow control, NSString *when) 
     Settle(w); Settle(control);
     for (NSScrollView *part in @[w.first, w.second]) {
         TSActivePartLine *line = Line(part);
-        Check(line != nil && NSEqualRects(line.frame, Expected(part)), [NSString stringWithFormat:@"%@: the line of %@ lies on the part below the title bar: %@, part %@ (top inset %.1f)",
+        Check(line != nil && Near(line.frame, Expected(part)), [NSString stringWithFormat:@"%@: the line of %@ lies on the part below the title bar: %@, part %@ (top inset %.1f)",
               when, part.identifier, NSStringFromRect(line.frame), NSStringFromRect(Expected(part)), part.safeAreaInsets.top]);
         Check(part.subviews.lastObject == line, [NSString stringWithFormat:@"%@: the line of %@ is above the part's own views", when, part.identifier]);
     }
@@ -299,6 +357,169 @@ static void SourceGeometry(void) {
     }
     CheckGeometry(w, control, @"Line numbers and find bar");
     [w.window close]; [control.window close];
+}
+
+// A window like the Preview window, or the Preview side of the single window: a toolbar, the
+// content under it, the split view 2 points below the bottom edge as in the nib, and parts that
+// lay out their own subviews.
+@interface PreviewToolbar : NSObject <NSToolbarDelegate> @end
+@implementation PreviewToolbar
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)identifier willBeInsertedIntoToolbar:(BOOL)flag {
+    NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:identifier]; item.label = @"Item";
+    item.view = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 40, 28)]; return item;
+}
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar { return @[@"item"]; }
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar { return @[@"item"]; }
+@end
+static PDFDocument *PreviewDocument(void) {
+    NSMutableData *data = [NSMutableData data];
+    CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
+    CGRect box = CGRectMake(0, 0, 612, 792);
+    CGContextRef context = CGPDFContextCreate(consumer, &box, NULL);
+    for (int i = 0; i < 3; i++) { CGContextBeginPage(context, &box); CGContextEndPage(context); }
+    CGPDFContextClose(context); CGContextRelease(context); CGDataConsumerRelease(consumer);
+    return [[PDFDocument alloc] initWithData:data];
+}
+@interface PreviewOwner : NSObject <TSActivePartLineOwner>
+@property (retain) NSArray<NSView *> *parts;
+@property (weak) NSView *active;
+@end
+@implementation PreviewOwner
+- (void)showActivePart { TSShowActivePartLines(self.parts, self.active, YES, self); }
+@end
+static void CheckPreview(PreviewOwner *owner, NSString *when) {
+    for (NSView *part in owner.parts) {
+        TSActivePartLine *line = Line(part);
+        NSRect expected = Expected(part), inWindow = [part convertRect:line.frame toView:nil];
+        Check(line != nil && Near(line.frame, expected), [NSString stringWithFormat:@"%@: the line of %@ lies along the part that can be seen: %@ in the window, expected %@ (part %@, below %.1f)",
+              when, part.identifier, NSStringFromRect(inWindow), NSStringFromRect([part convertRect:expected toView:nil]),
+              NSStringFromRect([part convertRect:part.bounds toView:nil]), NSMaxY(part.window.contentLayoutRect)]);
+        Check(part.subviews.lastObject == line, [NSString stringWithFormat:@"%@: the line of %@ is above the part's own views", when, part.identifier]);
+        Check(line.shown == (part == owner.active), [NSString stringWithFormat:@"%@: only the part in use shows its line", when]);
+    }
+}
+static void PreviewGeometry(BOOL single) {
+    KeyWindow *window = [[KeyWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 760)
+        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskClosable | NSWindowStyleMaskFullSizeContentView backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO; window.testKey = YES;
+    PreviewToolbar *toolbarDelegate = [PreviewToolbar new];
+    NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"PreviewGeometry"]; toolbar.delegate = toolbarDelegate; window.toolbar = toolbar;
+    NSView *content = window.contentView, *host = content;
+    if (single) {
+        // The Preview side of the single window, to the right of the source side.
+        host = [[NSView alloc] initWithFrame:NSMakeRect(300, 0, 400, NSHeight(content.bounds))];
+        host.autoresizingMask = NSViewMinXMargin | NSViewHeightSizable;
+        [content addSubview:host];
+    }
+    NSRect splitFrame = single ? host.bounds : NSMakeRect(0, -2, NSWidth(host.bounds), NSHeight(host.bounds) + 2);
+    NSSplitView *split = [[NSSplitView alloc] initWithFrame:splitFrame];
+    split.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; split.dividerStyle = NSSplitViewDividerStyleThin;
+    [host addSubview:split];
+    PDFDocument *document = PreviewDocument();
+    NSMutableArray *parts = [NSMutableArray array];
+    for (NSString *name in @[@"upper", @"lower"]) {
+        PDFView *part = [[PDFView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(split.bounds), 300)];
+        part.identifier = name; part.autoresizesSubviews = NO; part.wantsLayer = YES; part.document = document;
+        part.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [split addSubview:part]; [parts addObject:part];
+    }
+    [split adjustSubviews];
+    [window layoutIfNeeded];
+    PreviewOwner *owner = [PreviewOwner new]; owner.parts = parts; owner.active = parts[0];
+    NSString *(^name)(NSString *) = ^(NSString *what) { return [NSString stringWithFormat:@"%@: %@", single ? @"Preview side of the single window" : @"Preview window", what]; };
+    Check(((NSView *)parts[0]).safeAreaInsets.top > 10, name(@"the upper part runs under the toolbar"));
+    [owner showActivePart];
+    CheckPreview(owner, name(@"one above the other, upper part in use"));
+    NSView *upper = parts[0];
+    Check(NSMaxY([upper convertRect:Line(upper).frame toView:nil]) <= NSMaxY(window.contentLayoutRect) + 0.5, name(@"the line of the upper part stays below the toolbar"));
+    owner.active = parts[1]; [owner showActivePart];
+    CheckPreview(owner, name(@"lower part in use"));
+    if (!single)
+        Check(NSMinY([parts[1] convertRect:Line(parts[1]).frame toView:nil]) >= -0.5, name(@"the bottom side of the line is inside the window"));
+
+    // The divider dragged: the parts post no frame changes while it is dragged (TSPreviewSplitDivider).
+    for (NSView *part in parts) part.postsFrameChangedNotifications = NO;
+    [split setPosition:200 ofDividerAtIndex:0];
+    CheckPreview(owner, name(@"divider dragged, before the window is laid out"));
+    for (NSView *part in parts) part.postsFrameChangedNotifications = YES;
+    owner.active = parts[0]; [owner showActivePart];
+    [split setPosition:60 ofDividerAtIndex:0];
+    CheckPreview(owner, name(@"upper part lower than the toolbar band"));
+    [split setPosition:380 ofDividerAtIndex:0];
+    [window setFrame:NSMakeRect(40, 40, 900, 820) display:NO];
+    CheckPreview(owner, name(@"window larger, before the window is laid out"));
+    [window setFrame:NSMakeRect(40, 40, 620, 600) display:NO];
+    CheckPreview(owner, name(@"window smaller"));
+
+    // Side by side: in the Preview window the split view goes below the toolbar (placeSplitViewForToolbar).
+    split.vertical = YES; [split adjustSubviews];
+    CheckPreview(owner, name(@"side by side, before the split view is placed"));
+    NSArray *placement = nil;
+    if (!single) {
+        split.translatesAutoresizingMaskIntoConstraints = NO;
+        placement = @[[split.topAnchor constraintEqualToAnchor:host.safeAreaLayoutGuide.topAnchor],
+                      [split.leadingAnchor constraintEqualToAnchor:host.leadingAnchor],
+                      [split.trailingAnchor constraintEqualToAnchor:host.trailingAnchor],
+                      [split.bottomAnchor constraintEqualToAnchor:host.bottomAnchor constant:2]];
+        [NSLayoutConstraint activateConstraints:placement];
+        [host layoutSubtreeIfNeeded];
+    }
+    CheckPreview(owner, name(@"side by side below the toolbar, left part in use"));
+    owner.active = parts[1]; [owner showActivePart];
+    CheckPreview(owner, name(@"side by side, right part in use"));
+    [window setFrame:NSMakeRect(40, 40, 760, 700) display:NO];
+    [window layoutIfNeeded];
+    CheckPreview(owner, name(@"side by side, window resized"));
+    // Back to one above the other.
+    if (placement) {
+        [NSLayoutConstraint deactivateConstraints:placement];
+        split.translatesAutoresizingMaskIntoConstraints = YES;
+        split.frame = NSMakeRect(0, -2, NSWidth(host.bounds), NSHeight(host.bounds) + 2);
+    }
+    split.vertical = NO; [split adjustSubviews];
+    CheckPreview(owner, name(@"one above the other again"));
+
+    // The toolbar hidden and shown.
+    toolbar.visible = NO;
+    CheckPreview(owner, name(@"toolbar hidden"));
+    toolbar.visible = YES;
+    CheckPreview(owner, name(@"toolbar shown again"));
+
+    // The band of the annotation toolbar over the Preview side.
+    if (single) {
+        owner.active = parts[0]; [owner showActivePart];
+        BandPane = host; Band = 30;
+        TSDocumentWindowSetPaneBand(host, Band);
+        [window layoutIfNeeded];
+        [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+        CheckPreview(owner, name(@"annotation toolbar band shown"));
+        Band = 0;
+        TSDocumentWindowSetPaneBand(host, 0);
+        [window layoutIfNeeded];
+        [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+        CheckPreview(owner, name(@"annotation toolbar band hidden"));
+        BandPane = nil;
+    }
+
+    // A split view that reaches past the side that holds it and clips it: the line stays
+    // inside the side.
+    if (single) {
+        NSRect side = host.frame;
+        host.clipsToBounds = YES;
+        host.frame = NSMakeRect(NSMinX(side), NSMinY(side), NSWidth(side) - 60, NSHeight(side));
+        split.frame = NSMakeRect(0, 0, NSWidth(host.bounds) + 20, NSHeight(host.bounds));
+        CheckPreview(owner, name(@"split view reaching past its side"));
+        Check(NSMaxX([parts[0] convertRect:Line(parts[0]).frame toView:nil]) <= NSMaxX([host convertRect:host.bounds toView:nil]) + 0.5,
+              name(@"the right side of the line is inside the side that holds the part"));
+        host.frame = side; split.frame = host.bounds; host.clipsToBounds = NO;
+        CheckPreview(owner, name(@"split view back in its side"));
+    }
+
+    // A view PDFKit puts in the part later goes below the line once the line is shown again.
+    [parts[0] addSubview:[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)]];
+    [owner showActivePart];
+    CheckPreview(owner, name(@"a view added to the part"));
+    [window close];
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
@@ -403,6 +624,8 @@ int main(int argc, char **argv) { @autoreleasepool {
 
     [sourceWindow close]; [previewWindow close]; [single close];
     SourceGeometry();
+    PreviewGeometry(NO);
+    PreviewGeometry(YES);
     printf("PASS: %lu checks\n", (unsigned long)checks);
     return 0;
 }}
@@ -416,8 +639,8 @@ if not args.mutation:
 with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     (temp/'test.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-objc-property-no-attribute', '-framework', 'Cocoa', '-framework', 'PDFKit', '-I', str(root/'Tests'),
-                    *include_args(root), str(temp/'test.m'), '-o', str(temp/'test')], check=True)
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-objc-property-no-attribute', '-Wno-deprecated-declarations', '-framework', 'Cocoa', '-framework', 'PDFKit', '-I', str(root/'Tests'),
+                    *include_args(root), str(temp/'test.m'), str(glass), '-o', str(temp/'test')], check=True)
     result = subprocess.run([str(temp/'test')], capture_output=True, text=True)
     output = (result.stdout + result.stderr).strip()
     if args.mutation:

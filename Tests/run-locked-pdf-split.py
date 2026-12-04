@@ -83,7 +83,7 @@ def span(first, last):
     return window_source[start:end]
 
 # The line along the active part of a split window (#14), with the setters that show it.
-line_class = span('@interface TSActivePartLine : NSView', '''    [[NSNotificationCenter defaultCenter] removeObserver: self];
+line_class = span('@interface TSActivePartLine : NSView', '''    [self stopWatchingWindow];
 }
 
 @end''')
