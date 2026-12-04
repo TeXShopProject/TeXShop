@@ -208,7 +208,9 @@ for signature, call in (('- (void) goBack:sender', 'TSPreviewHistoryPlaceToTop(s
     assert call in method(preview, signature), signature
 assert method(preview, '- (void)scrollSelectionToVisible:(id)sender').count('[self revealSelectionBelowToolbar];') == 2, 'both ways of showing a result'
 split_method = method(text['TSDocument.m'], '- (void) splitWindow: sender')
-fragments = [('complete method: splitWindow:', text['TSDocument.m'], split_method)]
+side_method = method(text['TSDocument.m'], '- (void) splitSourceSideBySide: (BOOL)vertical')
+fragments = [('complete method: splitWindow:', text['TSDocument.m'], split_method), ('complete method: splitSourceSideBySide:', text['TSDocument.m'], side_method)]
+split_method = split_method + '\n' + side_method
 if args.mutation:
     name, old, new = MUTATIONS[args.mutation]
     target = split_method if name == 'TSDocument.m' else text[name]
@@ -263,6 +265,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @implementation TSDocument
 - (void)setValue:(id)value forUndefinedKey:(NSString *)key {}
 - (void)removeCurrentLineColor:(id)view {}
+- (void)invalidateRestorableState {}
 SPLITMETHOD
 @end
 static void Register(NSString *name, Class base) {

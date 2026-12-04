@@ -635,6 +635,9 @@ enum RootCommand
 @property (strong) NSArray<NSNumber *> *sourceSplitLengthsBeforeFold; // the parts before one was dragged away, for the next split
 @property BOOL sourceSplitFoldedSideBySide; // whether those parts were side by side
 @property BOOL fullSplitKeyboardInPreview; // the single window: the Preview side, not the source, last had the keyboard in a part (#89)
+// The places of the parts of the source kept for the next launch, put back again once the colors are on (#71).
+@property (copy) void (^sourcePlacesAfterColors)(void);
+@property BOOL sourceColorsPutOn;
 
 // The status bar under the source; it moves with the source between the windows.
 @property (strong) TSSourceStatusBar *sourceStatusBar;
@@ -672,6 +675,7 @@ enum RootCommand
 - (void)resetBackgroundColor:(id)sender;
 - (BOOL) isSplit;
 - (BOOL) isSplitSideBySide;
+- (void) splitSourceSideBySide: (BOOL)vertical;
 
 // endforsplit
 - (id) magnificationPanel;
