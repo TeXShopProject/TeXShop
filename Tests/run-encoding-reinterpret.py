@@ -265,6 +265,14 @@ static NSMutableArray *gPresentedErrors;
 - (NSModalResponse)runModal { return [self answer]; }
 @end
 #define NSAlert TSFakeAlert
+// TSHelpAnchor gives the recorded alert its help button as it does a real one; that the button opens TeXShop's
+// help book is run-encoding-help-anchor.py.
+@interface TSHelpAnchor : NSObject
++ (void)showHelpButtonInAlert:(NSAlert *)alert anchor:(NSString *)anchor;
+@end
+@implementation TSHelpAnchor
++ (void)showHelpButtonInAlert:(NSAlert *)alert anchor:(NSString *)anchor { alert.showsHelp = YES; alert.helpAnchor = anchor; }
+@end
 
 @interface TSSourceStatusBar : NSView
 @property NSStringEncoding shownEncoding;

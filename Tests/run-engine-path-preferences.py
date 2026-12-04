@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as td:
     sheet = source[source.index('// BEGIN engine profile list'):source.index('// END engine profile list')]
     (td / 'EngineProfileSheet.h').write_text('extern NSString *DefaultScriptKey, *LatexCommandKey, *TexCommandKey, *LatexGSCommandKey, *TexGSCommandKey, '
                                             '*KpsetoolKey, *BibTeXengineKey, *MakeIndexEngineKey, *MetaPostEngineKey, *ptexUtfOutputEnabledKey, *EncodingKey, '
-                                            '*AutomaticUTF8MACtoUTF8ConversionKey, *spellingAutomaticDefaultKey, *spellingLanguageDefaultKey;\n' + sheet)
+                                            '*AutomaticUTF8MACtoUTF8ConversionKey, *spellingAutomaticDefaultKey, *spellingLanguageDefaultKey, *AutoCompleteEnabledKey;\n' + sheet)
     exe = td / 'EnginePathPreferences'
     subprocess.run(['clang', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(td), *include_args(root),
                     str(root / 'Tests/EnginePathPreferences.m'), str(source_file(root, 'TSPreferenceProfile.m')), str(source_file(root, 'globals.m')),

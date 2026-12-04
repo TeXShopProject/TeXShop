@@ -29,7 +29,7 @@ def span(first, last):
     fragments.append(('statements:' + first, source, fragment))
     return fragment
 
-line_class = span('@interface TSActivePartLine : NSView', '''    [[NSNotificationCenter defaultCenter] removeObserver: self];
+line_class = span('@interface TSActivePartLine : NSView', '''    [self stopWatchingWindow];
 }
 
 @end''')
@@ -54,9 +54,9 @@ elif args.mutation == 'line-below':
     assert methods.count(old) == 1
     methods = methods.replace(old, '    }')
 elif args.mutation == 'line-under-toolbar':
-    old = '[line.topAnchor constraintEqualToAnchor: view.safeAreaLayoutGuide.topAnchor]'
-    assert methods.count(old) == 1
-    methods = methods.replace(old, '[line.topAnchor constraintEqualToAnchor: view.topAnchor]')
+    old = 'frame = TSDocumentWindowRectBelowToolbar(part, part.visibleRect);'
+    assert line_class.count(old) == 1
+    line_class = line_class.replace(old, 'frame = part.visibleRect;')
 elif args.mutation == 'no-resign-observer':
     old = '@[NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification]'
     assert line_class.count(old) == 1
@@ -66,14 +66,20 @@ elif args.mutation == 'drawn-in-pdf':
     assert line_class.count(old) == 1
     line_class = line_class.replace(old, 'if (!self.shown)')
 elif args.mutation == 'fixed-size':
-    old = '            [line.bottomAnchor constraintEqualToAnchor: view.bottomAnchor]]];'
-    assert methods.count(old) == 1
-    methods = methods.replace(old, '            [line.widthAnchor constraintEqualToConstant: NSWidth(view.bounds)], [line.heightAnchor constraintEqualToConstant: NSHeight(view.bounds)]]];')
+    old = '''- (void)partChanged:(NSNotification *)notification
+{
+    [self placeInPart];
+}'''
+    assert line_class.count(old) == 1
+    line_class = line_class.replace(old, '''- (void)partChanged:(NSNotification *)notification
+{
+}''')
 
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 #import "TestAppKitIsolation.h"
+#import "TSDocumentWindowGlass.h"
 
 @protocol TSActivePartLineOwner <NSObject>
 - (void)showActivePart;
@@ -260,8 +266,8 @@ if not args.mutation:
 with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     (temp/'test.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit', '-I', str(root/'Tests'),
-                    *include_args(root), str(temp/'test.m'), '-o', str(temp/'test')], check=True)
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-deprecated-declarations', '-framework', 'Cocoa', '-framework', 'PDFKit', '-I', str(root/'Tests'),
+                    *include_args(root), str(temp/'test.m'), str(root/'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp/'test')], check=True)
     result = subprocess.run([str(temp/'test')], capture_output=True, text=True)
     output = (result.stdout + result.stderr).strip()
     if args.mutation:

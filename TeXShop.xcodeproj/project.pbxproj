@@ -164,6 +164,7 @@
 		406AB0B1136A5E1C009F4D8F /* OgreKit.framework in CopyFiles */ = {isa = PBXBuildFile; fileRef = 406AB0AF136A5E03009F4D8F /* OgreKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		406B626E199934D000C46D2A /* NSText-Extras.h in Headers */ = {isa = PBXBuildFile; fileRef = 406B626C199934CF00C46D2A /* NSText-Extras.h */; };
 		406B626F199934D000C46D2A /* NSText-Extras.m in Sources */ = {isa = PBXBuildFile; fileRef = 406B626D199934D000C46D2A /* NSText-Extras.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		A90E00000000000000000001 /* TSHelpAnchor.m in Sources */ = {isa = PBXBuildFile; fileRef = A90E00000000000000000002 /* TSHelpAnchor.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		407622742207340F00FB6C80 /* MyPDFKitView-TextMate.m in Sources */ = {isa = PBXBuildFile; fileRef = 407622732207340F00FB6C80 /* MyPDFKitView-TextMate.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		4076227622075CE200FB6C80 /* MyPDFKitView-ExternalEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = 4076227522075CE200FB6C80 /* MyPDFKitView-ExternalEditor.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		40770A9F195F1AB700A67050 /* TSDocument-Scrap.m in Sources */ = {isa = PBXBuildFile; fileRef = 40770A9E195F1AB700A67050 /* TSDocument-Scrap.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
@@ -786,6 +787,8 @@
 		406AB0AF136A5E03009F4D8F /* OgreKit.framework */ = {isa = PBXFileReference; name = OgreKit.framework; lastKnownFileType = wrapper.framework; path = Frameworks/OgreKit.framework; sourceTree = "<group>"; };
 		406B626C199934CF00C46D2A /* NSText-Extras.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSText-Extras.h"; sourceTree = "<group>"; };
 		406B626D199934D000C46D2A /* NSText-Extras.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSText-Extras.m"; sourceTree = "<group>"; };
+		A90E00000000000000000002 /* TSHelpAnchor.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSHelpAnchor.m; sourceTree = "<group>"; };
+		A90E00000000000000000003 /* TSHelpAnchor.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSHelpAnchor.h; sourceTree = "<group>"; };
 		407622732207340F00FB6C80 /* MyPDFKitView-TextMate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "MyPDFKitView-TextMate.m"; sourceTree = "<group>"; };
 		4076227522075CE200FB6C80 /* MyPDFKitView-ExternalEditor.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "MyPDFKitView-ExternalEditor.m"; sourceTree = "<group>"; };
 		40770A9E195F1AB700A67050 /* TSDocument-Scrap.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "TSDocument-Scrap.m"; sourceTree = "<group>"; };
@@ -1697,6 +1700,8 @@
 				5217898508A7FAD600FC1D44 /* NSString-Extras.m */,
 				406B626C199934CF00C46D2A /* NSText-Extras.h */,
 				406B626D199934D000C46D2A /* NSText-Extras.m */,
+				A90E00000000000000000003 /* TSHelpAnchor.h */,
+				A90E00000000000000000002 /* TSHelpAnchor.m */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -2545,6 +2550,7 @@
 				A6625D53553E040AB0754A5E /* TSPreviewScrollerKeeper.m in Sources */,
 				40BCDA531FF9589200AAC575 /* TSWindowController.m in Sources */,
 				406B626F199934D000C46D2A /* NSText-Extras.m in Sources */,
+				A90E00000000000000000001 /* TSHelpAnchor.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

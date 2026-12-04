@@ -101,6 +101,11 @@ tiLabelSplitKIT				= "Geteilte Vorschau";
 tiPaletteLabelSplitKIT		= "Geteilte Vorschau";
 tiToolTipSplitKIT			= "Geteilte Vorschau umschalten. Option-Taste-Klicken teilt vertikal.";
 "tiToolTipSplitKITContinuous" = "Geteilte Vorschau umschalten. Option-Taste-Klicken teilt vertikal, Umschalttaste-Klicken setzt die Seiten unten fort.";
+/* In the single window, which has both buttons */
+tiLabelSplitOneWindow = "Geteilter Quelltext";
+tiPaletteLabelSplitOneWindow = "Geteilter Quelltext";
+tiLabelSplitKITOneWindow = "Geteilte Vorschau";
+tiPaletteLabelSplitKITOneWindow = "Geteilte Vorschau";
 
 tiLabelMacros				= "Makros";
 tiPaletteLabelMacros			= "Makros";

@@ -101,6 +101,11 @@ tiLabelSplitKIT				= "Splits voorvertoning";
 tiPaletteLabelSplitKIT		= "Splits voorvertoning";
 tiToolTipSplitKIT			= "Splits de voorvertoning of hef de splitsing op; Option-klik om verticaal te splitsen";
 "tiToolTipSplitKITContinuous" = "Splits de voorvertoning of hef de splitsing op; Option-klik om verticaal te splitsen, Shift-klik om de pagina’s onderaan te laten doorlopen";
+/* In the single window, which has both buttons */
+tiLabelSplitOneWindow = "Splits bron";
+tiPaletteLabelSplitOneWindow = "Splits bron";
+tiLabelSplitKITOneWindow = "Splits voorvertoning";
+tiPaletteLabelSplitKITOneWindow = "Splits voorvertoning";
 
 tiLabelMacros				= "Macro’s";
 tiPaletteLabelMacros			= "Macro’s";

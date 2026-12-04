@@ -1124,6 +1124,18 @@ static BOOL TSIsPreviewPageButtonKey(NSString *itemKey)
             [toolbar removeItemAtIndex: index];
 }
 
+// The single window has a button to split the source and one to split the Preview: there
+// their names say which side they split. Elsewhere each window has only its own.
+static NSToolbarItem *TSSplitItemNamedForWindow(NSToolbarItem *item, NSToolbar *toolbar)
+{
+    if (item == nil || ! [toolbar.identifier isEqual: kFullWindowToolbarIdentifier])
+        return item;
+    NSString *key = [item.itemIdentifier stringByAppendingString: @"OneWindow"];
+    item.label = NSLocalizedStringFromTable([@"tiLabel" stringByAppendingString: key], @"ToolbarItems", item.label);
+    item.paletteLabel = NSLocalizedStringFromTable([@"tiPaletteLabel" stringByAppendingString: key], @"ToolbarItems", item.label);
+    return item;
+}
+
 - (NSToolbarItem *) toolbar: (NSToolbar *)toolbar itemForItemIdentifier: (NSString *) itemIdent willBeInsertedIntoToolbar:(BOOL) willBeInserted {
 	// Required delegate method   Given an item identifier, self method returns an item
 	// The toolbar will use self method to obtain toolbar items that can be displayed in the customization sheet, or in the toolbar itself
@@ -1278,12 +1290,12 @@ static BOOL TSIsPreviewPageButtonKey(NSString *itemKey)
 
 	if ([itemIdent isEqual: kSplitID]) {
         
-        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"rectangle.split.1x2" accessibility: @"Split Window" imageName:@"split1" newImageName:@"fakesplit" target:self action:@selector(splitWindow:)];
+        return TSSplitItemNamedForWindow([self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"rectangle.split.1x2" accessibility: @"Split Window" imageName:@"split1" newImageName:@"fakesplit" target:self action:@selector(splitWindow:)], toolbar);
     }
     
 if ([itemIdent isEqual: kSplitKKTID]) {
     
-    return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"rectangle.split.1x2" accessibility: @"Split Preview Window" imageName:@"split1" newImageName:@"fakesplit" target:self action:@selector(splitPreviewWindow:)];
+    return TSSplitItemNamedForWindow([self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"rectangle.split.1x2" accessibility: @"Split Preview Window" imageName:@"split1" newImageName:@"fakesplit" target:self action:@selector(splitPreviewWindow:)], toolbar);
 }
    
     /*

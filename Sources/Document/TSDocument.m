@@ -91,6 +91,7 @@
 #import <objc/message.h>
 #import <sys/stat.h>
 #import "TSExternalPDFReload.h"
+#import "TSHelpAnchor.h"
 #import "TSSourceFormatRanges.h"
 #import "TSPreviewAppearance.h"  // added by Terada
 #import "TSFullSplitDivider.h"
@@ -699,6 +700,21 @@ withDarkColors = NO;
                                        ahead:^(id reply, SEL selector, void *info) {
         [super canCloseDocumentWithDelegate:reply shouldCloseSelector:selector contextInfo:info];
     }];
+}
+
+// Closing the single window of the source and the Preview closes the document, so its unsaved
+// annotations and text are asked about first, as when the source window closes. AppKit asks only
+// when the last window controller closes, and the hidden source window keeps its own. Cancel keeps
+// the window open.
+- (void)shouldCloseWindowController:(NSWindowController *)windowController delegate:(id)delegate
+                shouldCloseSelector:(SEL)shouldCloseSelector contextInfo:(void *)contextInfo
+{
+    if (windowController != nil && windowController == self.splitController && ! windowController.shouldCloseDocument
+        && [self.windowControllers containsObject: windowController]) {
+        [self canCloseDocumentWithDelegate:delegate shouldCloseSelector:shouldCloseSelector contextInfo:contextInfo];
+        return;
+    }
+    [super shouldCloseWindowController:windowController delegate:delegate shouldCloseSelector:shouldCloseSelector contextInfo:contextInfo];
 }
 
 // Cancelled: AppKit tries again later.
@@ -4125,8 +4141,7 @@ else {
 		[alert addButtonWithTitle: NSLocalizedString(@"Encoding Change: Reinterpret", @"button: read the file again in the encoding")];
 		NSButton *cancel = [alert addButtonWithTitle: NSLocalizedString(@"Cancel", @"Cancel")];
 		cancel.keyEquivalent = @"\e";
-		alert.showsHelp = YES;
-		alert.helpAnchor = @"change_encoding";
+		[TSHelpAnchor showHelpButtonInAlert: alert anchor: @"change_encoding"];
 		[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) {
 			if (response == NSAlertFirstButtonReturn)
 				[self convertToEncoding: encoding window: window completion: finish];

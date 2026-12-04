@@ -101,6 +101,11 @@ tiLabelSplitKIT				= "Scindați fereastra";
 tiPaletteLabelSplitKIT		= "Scindați fereastra";
 tiToolTipSplitKIT			= "Comutați scindarea previzualizării; faceți Opțiune-clic pentru a scinda vertical";
 "tiToolTipSplitKITContinuous" = "Comutați scindarea previzualizării; faceți Opțiune-clic pentru a scinda vertical, Shift-clic pentru a continua paginile dedesubt";
+/* In the single window, which has both buttons */
+tiLabelSplitOneWindow = "Scindați sursa";
+tiPaletteLabelSplitOneWindow = "Scindați sursa";
+tiLabelSplitKITOneWindow = "Scindați previzualizarea";
+tiPaletteLabelSplitKITOneWindow = "Scindați previzualizarea";
 
 tiLabelMacros				= "Macro";
 tiPaletteLabelMacros			= "Macro";
