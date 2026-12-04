@@ -50,7 +50,7 @@ methods = (cut('- (BOOL)readFromURL: (NSURL *)absoluteURL', '- (BOOL)writeToURL:
     + method('- (void)setUpEncodingMenuInSavePanel: (NSPopUpButton *)menu')
     + method('- (BOOL)isCommandCompletionFile'))
 # The text a save writes and the encoding setter (Issue #90).
-for signature in ('- (NSString *)sourceTextForSavingWithPTeXOutput:', '- (void)takeEncoding: (NSStringEncoding)encoding'):
+for signature in ('- (NSString *)sourceTextForSavingInEncoding:', '- (void)takeEncoding: (NSStringEncoding)encoding'):
     if signature in s:
         methods += method(signature)
 def mutate(text, old, new):

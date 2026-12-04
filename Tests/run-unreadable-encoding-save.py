@@ -16,7 +16,7 @@ def method(signature):
     a = s.index(signature); return s[a:s.index('\n}\n', a)+3]
 methods = method('- (NSString *)encodingNameInMagicComment') + method('- (NSData *)serializedSourceOfType:(NSString *)typeName error:(NSError **)outError {') + method('- (void)takeMagicCommentEncoding:')
 # The text a save writes and the encoding setter (Issue #90).
-for signature in ('- (NSString *)sourceTextForSavingWithPTeXOutput:', '- (void)takeEncoding: (NSStringEncoding)encoding'):
+for signature in ('- (NSString *)sourceTextForSavingInEncoding:', '- (void)takeEncoding: (NSStringEncoding)encoding'):
     if signature in s:
         methods += method(signature)
 if mutation == 'unreadable':

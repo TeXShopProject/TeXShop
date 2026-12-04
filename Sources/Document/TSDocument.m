@@ -700,6 +700,19 @@ withDarkColors = NO;
         completionHandler([NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]);
         return;
     }
+    // While an encoding chosen in the status bar is converted or reinterpreted, autosaving waits until that has ended:
+    // autosaving waits only for file access, and would otherwise write the changes the user is discarding (Issue #90).
+    if (_choosingEncoding) {
+        [self performActivityWithSynchronousWaiting:NO usingBlock:^(void (^activityDone)(void)) {
+            [self continueActivityUsingBlock:^{
+                [super autosaveWithImplicitCancellability:autosavingIsImplicitlyCancellable completionHandler:^(NSError *errorOrNil) {
+                    activityDone();
+                    completionHandler(errorOrNil);
+                }];
+            }];
+        }];
+        return;
+    }
     [super autosaveWithImplicitCancellability:autosavingIsImplicitlyCancellable completionHandler:completionHandler];
 }
 
@@ -2629,7 +2642,7 @@ in other code when an external editor is being used. */
 
 
 	BOOL ptexOutput;
-	NSString *text = [self sourceTextForSavingWithPTeXOutput: &ptexOutput];
+	NSString *text = [self sourceTextForSavingInEncoding: _encoding ptexOutput: &ptexOutput];
 	// The \UTF output has no byte order mark.
 	return [[TSEncodingSupport sharedInstance] dataForText: text encoding: _encoding
 		byteOrderMark: (! ptexOutput && _encoding == _sourceMarkEncoding) ? _sourceByteOrderMark : TSNoByteOrderMark];
@@ -2639,14 +2652,14 @@ in other code when an external editor is being used. */
 // AutomaticUTF8MACtoUTF8Conversion in modified NFC, and with ptexUtfOutputEnabled, when it has characters ISO-2022-JP
 // cannot hold, with them written as \UTF and \CID commands (ptexOutput is then YES). Converting the encoding asks
 // whether this text can be written in the new encoding (Issue #90).
-- (NSString *)sourceTextForSavingWithPTeXOutput: (BOOL *)ptexOutput
+- (NSString *)sourceTextForSavingInEncoding: (NSStringEncoding)encoding ptexOutput: (BOOL *)ptexOutput
 {
 	// zenitani 1.35 (C) --- utf.sty output
 	NSString *text = [_textStorage string];
 	if ([SUD boolForKey:AutomaticUTF8MACtoUTF8ConversionKey])
 		text = [text normalizedStringWithModifiedNFC];
 	BOOL ptex = [SUD boolForKey:ptexUtfOutputEnabledKey] &&
-		[[TSEncodingSupport sharedInstance] ptexUtfOutputCheck: text withEncoding: _encoding];
+		[[TSEncodingSupport sharedInstance] ptexUtfOutputCheck: text withEncoding: encoding];
 	if (ptexOutput)
 		*ptexOutput = ptex;
 	// The \UTF output is made from the text as it is shown, which it normalizes itself afterwards.
@@ -4078,10 +4091,12 @@ else {
 	}
 	[self performActivityWithSynchronousWaiting: YES usingBlock: ^(void (^activityDone)(void)) {
 		__block BOOL finished = NO;
+		self->_choosingEncoding = YES;
 		void (^finish)(void) = ^{
 			if (finished)
 				return;
 			finished = YES;
+			self->_choosingEncoding = NO;
 			[self updateEncodingInStatusBar];
 			activityDone();
 		};
@@ -4117,16 +4132,7 @@ else {
 // YES when the text the next save writes holds no character the encoding cannot write.
 - (BOOL)sourceCanBeSavedInEncoding: (NSStringEncoding)encoding
 {
-	NSStringEncoding old = _encoding;
-	BOOL ptexOutput;
-	// The \UTF output is chosen by the text, not by the encoding; the encoding is only read by the check.
-	_encoding = encoding;
-	NSString *text;
-	@try {
-		text = [self sourceTextForSavingWithPTeXOutput: &ptexOutput];
-	} @finally {
-		_encoding = old;
-	}
+	NSString *text = [self sourceTextForSavingInEncoding: encoding ptexOutput: NULL];
 	return [[[TSEncodingSupport sharedInstance] textForSaving: text encoding: encoding] canBeConvertedToEncoding: encoding];
 }
 
@@ -4224,8 +4230,8 @@ else {
 	}];
 }
 
-// Reads the file once, under file coordination, and puts its text in the document read in encoding. Alerts come after
-// file access has ended.
+// Reads the file once and puts its text in the document read in encoding, all under one coordinated read. Alerts come
+// after file access and file coordination have ended.
 - (void)readFileInEncoding: (NSStringEncoding)encoding window: (NSWindow *)window completion: (void (^)(void))completion
 {
 	NSURL *url = [self fileURL];
@@ -4233,19 +4239,13 @@ else {
 		void (^work)(void) = ^{
 			NSError *error = nil;
 			NSString *information = nil;
-			BOOL failed = NO;
-			NSData *data = [self coordinatedSourceDataAtURL: url modificationDate: NULL fingerprint: NULL error: &error
-											   reinterpreting: encoding information: &information];
-			if (! data)
-				failed = YES;
+			BOOL done = [self reinterpretFileAtURL: url encoding: encoding error: &error information: &information];
 			fileAccessDone();
-			if (! failed) {
+			if (done)
 				completion();
-				return;
-			}
-			if (information)
+			else if (information)
 				[self showReinterpretFailureForEncoding: encoding information: information window: window completion: completion];
-			else if (error) {
+			else {
 				NSAlert *alert = [NSAlert alertWithError: error];
 				if (window)
 					[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) { completion(); }];
@@ -4253,8 +4253,7 @@ else {
 					[alert runModal];
 					completion();
 				}
-			} else
-				completion();
+			}
 		};
 		if ([NSThread isMainThread])
 			work();
@@ -4263,73 +4262,92 @@ else {
 	}];
 }
 
-// Reads the bytes, their fingerprint and modification date of the file at once, under file coordination, checks that
-// they read in encoding and that their header does not decide another encoding, and puts the text in the document.
-// Returns the data on success; otherwise nil with *information (the second line of the failure alert) or *error.
-- (NSData *)coordinatedSourceDataAtURL: (NSURL *)url modificationDate: (NSDate **)dateOut fingerprint: (NSData **)fingerprintOut
-								 error: (NSError **)outError reinterpreting: (NSStringEncoding)encoding information: (NSString **)information
+// Under one coordinated read: reads the bytes and their modification date, checks that they read in encoding and that
+// their header does not decide another encoding, and puts the text in the document. A coordinated writer waits until
+// the document holds the text read. Returns NO with *information (the second line of the failure alert) or *error.
+- (BOOL)reinterpretFileAtURL: (NSURL *)url encoding: (NSStringEncoding)encoding error: (NSError **)outError
+				 information: (NSString **)information
 {
-	__block NSData *data = nil;
-	__block NSDate *date = nil;
-	__block NSError *readError = nil;
-	NSError *coordinationError = nil;
-	BOOL missing = (url == nil);
+	__block BOOL done = NO, missing = (url == nil);
+	__block NSError *failure = nil;
+	__block NSString *reason = nil;
 	if (url) {
+		NSError *coordinationError = nil;
+		__block BOOL accessed = NO;
 		NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter: self];
 		[coordinator coordinateReadingItemAtURL: url options: 0 error: &coordinationError byAccessor: ^(NSURL *readURL) {
+			accessed = YES;
 			NSURL *fresh = [NSURL fileURLWithPath: readURL.path];
 			id value = nil;
+			NSDate *date = nil;
 			if ([fresh getResourceValue: &value forKey: NSURLContentModificationDateKey error: NULL])
 				date = value;
-			data = [NSData dataWithContentsOfURL: fresh options: 0 error: &readError];
+			NSError *readError = nil;
+			NSData *data = [NSData dataWithContentsOfURL: fresh options: 0 error: &readError];
+			if (! data) {
+				if (! readError || [self isMissingFileError: readError])
+					missing = YES;
+				else
+					failure = readError;
+				return;
+			}
+			reason = [self reinterpretFailureForData: data encoding: encoding];
+			if (reason)
+				return;
+			NSError *revertError = nil;
+			done = [self takeReinterpretedData: data fingerprint: TSSourceFingerprint(data) modificationDate: date
+									  encoding: encoding error: &revertError];
+			if (! done)
+				failure = revertError;
 		}];
-		if (! data) {
-			NSError *error = readError ?: coordinationError;
-			if (! error || ([error.domain isEqualToString: NSCocoaErrorDomain] &&
-							(error.code == NSFileReadNoSuchFileError || error.code == NSFileNoSuchFileError)))
+		if (! accessed) {
+			if (! coordinationError || [self isMissingFileError: coordinationError])
 				missing = YES;
-			else if (outError)
-				*outError = error;
+			else
+				failure = coordinationError;
 		}
 	}
-	if (missing) {
-		if (information)
-			*information = nil;
-		if (outError)
-			*outError = [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileReadNoSuchFileError userInfo: @{
-				NSLocalizedDescriptionKey: NSLocalizedString(@"The document doesn’t have a file to reinterpret.",
-					@"error when the file of the document to reinterpret is missing")}];
-		return nil;
-	}
-	if (! data)
-		return nil;
-	if (! [[NSString alloc] initWithData: data encoding: encoding]) {
-		if (information)
-			*information = NSLocalizedString(@"The document may have been saved using a different text encoding, or it may not be a text file.",
-				@"alert when reinterpreting fails");
-		return nil;
-	}
-	NSString *line = nil;
-	TSEncodingChoice choice = [self encodingChoiceForData: data encoding: encoding line: &line];
-	if (! TSEncodingChoiceAllowsReading(choice, encoding, YES)) {
-		if (information)
-			*information = [NSString stringWithFormat: NSLocalizedString(@"The encoding specified by “%@” in the file differs from the selected encoding.",
-				@"alert when reinterpreting fails because of the encoding magic comment; %@ is its line"), line ?: @""];
-		return nil;
-	}
-	NSData *fingerprint = TSSourceFingerprint(data);
-	if (dateOut)
-		*dateOut = date;
-	if (fingerprintOut)
-		*fingerprintOut = fingerprint;
-	[self takeReinterpretedData: data fingerprint: fingerprint modificationDate: date encoding: encoding];
-	return data;
+	if (done)
+		return YES;
+	if (information)
+		*information = reason;
+	if (reason)
+		return NO;
+	if (missing)
+		failure = [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileReadNoSuchFileError userInfo: @{
+			NSLocalizedDescriptionKey: NSLocalizedString(@"The document doesn’t have a file to reinterpret.",
+				@"error when the file of the document to reinterpret is missing")}];
+	if (outError)
+		*outError = failure ?: [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileReadUnknownError userInfo: nil];
+	return NO;
 }
 
-// Puts the text of data, read in encoding, in the document, as an external change is read again.
-- (void)takeReinterpretedData: (NSData *)data fingerprint: (NSData *)fingerprint modificationDate: (NSDate *)date
-					 encoding: (NSStringEncoding)encoding
+- (BOOL)isMissingFileError: (NSError *)error
 {
+	return [error.domain isEqualToString: NSCocoaErrorDomain] &&
+		(error.code == NSFileReadNoSuchFileError || error.code == NSFileNoSuchFileError);
+}
+
+// nil when data reads in encoding and its header leaves encoding; otherwise the second line of the failure alert.
+- (NSString *)reinterpretFailureForData: (NSData *)data encoding: (NSStringEncoding)encoding
+{
+	if (! [[NSString alloc] initWithData: data encoding: encoding])
+		return NSLocalizedString(@"The document may have been saved using a different text encoding, or it may not be a text file.",
+			@"alert when reinterpreting fails");
+	NSString *line = nil;
+	TSEncodingChoice choice = [self encodingChoiceForData: data encoding: encoding line: &line];
+	if (! TSEncodingChoiceAllowsReading(choice, encoding, YES))
+		return [NSString stringWithFormat: NSLocalizedString(@"The encoding specified by “%@” in the file differs from the selected encoding.",
+			@"alert when reinterpreting fails because of the encoding magic comment; %@ is its line"), line ?: @""];
+	return nil;
+}
+
+// Puts the text of data, read in encoding, in the document, as an external change is read again. The document keeps
+// the modification date of data, so that a later version of the file is still a change it has not taken.
+- (BOOL)takeReinterpretedData: (NSData *)data fingerprint: (NSData *)fingerprint modificationDate: (NSDate *)date
+					 encoding: (NSStringEncoding)encoding error: (NSError **)outError
+{
+	BOOL done = NO;
 	sourceReloadData = data;
 	sourceReloadFingerprint = fingerprint;
 	_forcedReadEncoding = encoding;
@@ -4337,8 +4355,8 @@ else {
 		@synchronized (self) {
 			sourceExternalWriteFinished = NO;
 		}
-		NSError *error = nil;
-		if ([self revertToContentsOfURL: [self fileURL] ofType: [self fileType] error: &error] && date)
+		done = [self revertToContentsOfURL: [self fileURL] ofType: [self fileType] error: outError];
+		if (done && date)
 			[self setFileModificationDate: date];
 	} @finally {
 		sourceReloadData = nil;
@@ -4346,8 +4364,8 @@ else {
 		_forcedReadEncoding = 0;
 	}
 	[self encodingDidChange];
+	return done;
 }
-
 
 - (NSStringEncoding) encoding
 {
