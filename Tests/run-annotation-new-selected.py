@@ -10,12 +10,20 @@ make one annotation:
 - the font panel, when it is open, shows the font of a new text annotation (as reflectFont does for a click);
 - outside edit mode nothing is added and the selection does not change;
 - while typesetting may replace the PDF nothing is added; each annotation made is an unsaved edit (Issue #92);
-- with no page to put it on (no pages, or no document), nothing is selected.
+- with no page to put it on (no pages, or no document), nothing is selected;
+- with nothing selected, it goes to the middle of what can be seen, on the page there, inside that page
+  (also scrolled to another page, zoomed in near a page corner, on a page turned by 90 degrees, and on a page
+  smaller than the annotation, which is then made as small as the page; a note stays inside a 24-point
+  page when the PDF is read again).
 
 --mutation NAME breaks a production line, and the checks must fail:
   no-select (the new annotation is not selected), no-page-check (selected without a page),
   no-reflect (the font panel keeps the old font), edit-while-locked (an annotation is made while
-  typesetting may replace the PDF), edit-not-noted (the new annotation does not count as unsaved).
+  typesetting may replace the PDF), edit-not-noted (the new annotation does not count as unsaved),
+  fixed-place (a fixed place on the page shown), shown-page (the page shown, not the page in the
+  middle), not-inside (not kept inside the page), whole-view (the middle of the whole part, under the bars),
+  no-shrink (not made smaller on a page smaller than the annotation), small-note (a note smaller than PDFKit
+  reads it back, partly off a small page after the PDF is read again).
 """
 import re, subprocess, sys, tempfile
 from pathlib import Path
@@ -27,7 +35,7 @@ def between(start, end):
     a = s.index(start)
     return s[a:s.index(end, a)]
 
-tools = between('- (void)squareAnnotation: (id)sender', '/*\n- (void)popupAnnotation')
+tools = between('// A new annotation with nothing selected goes to the middle', '/*\n- (void)popupAnnotation')
 select = between('- (void) selectAnnotation: (PDFAnnotation *) annotation', '- (void) annotationChanged')
 rect = between('static NSRect RectPlusScale', '\n}\n') + '\n}\n'
 reflect = between('- (void) reflectFont', '// ----------------------------------------------------------------------------------------------------------- changeFont')
@@ -37,13 +45,21 @@ MUTATIONS = {
                       '        if (YES)\n'),
     'edit-while-locked': ('if (! [self annotationEditAllowed])\n', 'if (NO)\n'),
     'edit-not-noted': ('[self noteAnnotationEdit];', ';'),
+    'fixed-place': ('    NSPoint middle = [self convertPoint: [self middleOfSeenArea] toPage: page];\n', '    NSPoint middle = NSMakePoint(250, 250);\n'),
+    'shown-page': ('    return page ?: self.currentPage;\n', '    return self.currentPage;\n'),
+    'not-inside': ('    origin.x = fmax(NSMinX(box), fmin(origin.x, NSMaxX(box) - size.width));\n    origin.y = fmax(NSMinY(box), fmin(origin.y, NSMaxY(box) - size.height));\n', ''),
+    'no-shrink': ('    size.width = fmin(size.width, NSWidth(box));\n    size.height = fmin(size.height, NSHeight(box));\n', ''),
+    'small-note': ('        theBounds.size.width = 24.0; theBounds.size.height = 24.0;\n        theBounds = [self boundsForNewAnnotationOfSize:',
+                   '        theBounds.size.width = 20.0; theBounds.size.height = 20.0;\n        theBounds = [self boundsForNewAnnotationOfSize:'),
+    'whole-view': ('    NSRect seen = NSIntersectionRect(self.bounds, self.safeAreaRect);\n', '    NSRect seen = self.bounds;\n'),
     'no-reflect': ('            [self selectAnnotation: theAnnotation];\n            [self reflectFont];\n',
                    '            [self selectAnnotation: theAnnotation];\n'),
 }
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
 if mutation:
     old, new = MUTATIONS[mutation]
-    assert tools.count(old) == 8, (mutation, tools.count(old))
+    expected = 1 if mutation in ('fixed-place', 'shown-page', 'not-inside', 'whole-view', 'no-shrink', 'small-note') else 8
+    assert tools.count(old) == expected, (mutation, tools.count(old))
     tools = tools.replace(old, new)
 
 source = r'''#import <Cocoa/Cocoa.h>
@@ -76,10 +92,13 @@ static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL
 @property(strong) NSWindow *myPDFWindow;
 @property BOOL editLocked;
 @property NSUInteger edits;
+@property CGFloat band;
 - (void)selectAnnotation:(PDFAnnotation *)annotation;
 - (void)deSelectAll;
 @end
 @implementation Probe
+// A band (title bar, toolbar, annotation bar) over the top of the part, when the test sets one.
+- (NSRect)safeAreaRect { NSRect r = self.bounds; r.size.height -= self.band; return r; }
 // Issue #92: no annotation is made while typesetting may replace the PDF; each one made is an edit.
 - (BOOL)annotationEditAllowed { return !self.editLocked; }
 - (void)noteAnnotationEdit { self.edits++; }
@@ -157,8 +176,102 @@ int main(void) { @autoreleasepool {
         }
     }
 
+    // With nothing selected: the middle of what can be seen, on the page there, inside the page.
+    {
+        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 800) styleMask:NSWindowStyleMaskTitled
+                                                         backing:NSBackingStoreBuffered defer:YES];
+        Probe *seen = [[Probe alloc] initWithFrame:NSMakeRect(0, 0, 600, 800)];
+        window.contentView = seen;
+        seen.myDocument = [Owner new];
+        PDFDocument *pages = [PDFDocument new];
+        for (int i = 0; i < 4; i++) {
+            PDFPage *p = [[PDFPage alloc] initWithImage:image];
+            if (i == 3) p.rotation = 90;
+            [pages insertPage:p atIndex:i];
+        }
+        seen.document = pages;
+        seen.displayMode = kPDFDisplaySinglePageContinuous;
+        seen.autoScales = NO;
+        seen.scaleFactor = 0.5;
+        seen->_editMode = YES;
+        seen.band = 100;
+        [seen layoutDocumentView];
+        for (int pageIndex = 0; pageIndex < 4; pageIndex++) {
+            PDFPage *target = [pages pageAtIndex:pageIndex];
+            [seen goToPage:target];
+            [seen layoutDocumentView];
+            NSRect area = seen.safeAreaRect;
+            NSPoint middle = NSMakePoint(NSMidX(area), NSMidY(area));
+            PDFPage *there = [seen pageForPoint:middle nearest:YES];
+            for (NSString *name in tools) {
+                [seen deSelectAll];
+                [seen clearSelection];
+                ((void (*)(id, SEL, id))objc_msgSend)(seen, NSSelectorFromString(name), nil);
+                PDFAnnotation *made = there.annotations.lastObject;
+                NSPoint centre = [seen convertPoint:middle toPage:there];
+                NSRect box = [there boundsForBox:seen.displayBox];
+                BOOL onPage = made != nil && made.page == there;
+                BOOL inside = onPage && NSContainsRect(box, made.bounds);
+                BOOL centred = onPage && fabs(NSMidX(made.bounds) - centre.x) < 0.5 && fabs(NSMidY(made.bounds) - centre.y) < 0.5;
+                Check(onPage && inside && centred,
+                      [NSString stringWithFormat:@"%@ with nothing selected on page %d goes to the middle of what can be seen (%@ on %@, middle %@)",
+                       name, pageIndex + 1, made ? NSStringFromRect(made.bounds) : @"nothing", made.page.label, NSStringFromPoint(centre)]);
+            }
+        }
+        // Zoomed in near the top left corner of the first page: the middle is near the edge; the annotation stays inside.
+        seen.scaleFactor = 8;
+        PDFPage *first = [pages pageAtIndex:0];
+        NSRect firstBox = [first boundsForBox:seen.displayBox];
+        [seen goToRect:NSMakeRect(NSMinX(firstBox), NSMaxY(firstBox) - 2, 2, 2) onPage:first];
+        [seen layoutDocumentView];
+        for (NSString *name in tools) {
+            [seen deSelectAll];
+            ((void (*)(id, SEL, id))objc_msgSend)(seen, NSSelectorFromString(name), nil);
+            PDFAnnotation *made = first.annotations.lastObject;
+            Check(made.page == first && NSContainsRect(firstBox, made.bounds),
+                  [NSString stringWithFormat:@"%@ zoomed in near a corner keeps the new annotation inside the page (%@)", name, NSStringFromRect(made.bounds)]);
+        }
+        // A page smaller than the annotation (a cropped figure, 60 by 40 points): the annotation is made as small as the page.
+        PDFDocument *small = [PDFDocument new];
+        PDFPage *tiny = [[PDFPage alloc] initWithImage:image];
+        [tiny setBounds:NSMakeRect(80, 110, 60, 40) forBox:kPDFDisplayBoxCropBox];
+        [small insertPage:tiny atIndex:0];
+        seen.document = small;
+        seen.displayBox = kPDFDisplayBoxCropBox;
+        seen.scaleFactor = 1;
+        [seen layoutDocumentView];
+        NSRect tinyBox = [tiny boundsForBox:kPDFDisplayBoxCropBox];
+        for (NSString *name in tools) {
+            [seen deSelectAll];
+            ((void (*)(id, SEL, id))objc_msgSend)(seen, NSSelectorFromString(name), nil);
+            PDFAnnotation *made = tiny.annotations.lastObject;
+            Check(made.page == tiny && NSContainsRect(tinyBox, made.bounds) && NSWidth(made.bounds) > 0 && NSHeight(made.bounds) > 0,
+                  [NSString stringWithFormat:@"%@ on a page smaller than the annotation keeps it inside the page (%@ in %@)", name,
+                   made ? NSStringFromRect(made.bounds) : @"nothing", NSStringFromRect(tinyBox)]);
+        }
+        // A note on a page just large enough for it (24 by 24 points) is still inside the page when the
+        // saved PDF is read again, which gives a note 24 by 24 points.
+        PDFDocument *square = [PDFDocument new];
+        PDFPage *least = [[PDFPage alloc] initWithImage:image];
+        [least setBounds:NSMakeRect(80, 110, 24, 24) forBox:kPDFDisplayBoxCropBox];
+        [square insertPage:least atIndex:0];
+        seen.document = square;
+        [seen layoutDocumentView];
+        [seen deSelectAll];
+        ((void (*)(id, SEL, id))objc_msgSend)(seen, NSSelectorFromString(@"popupAnnotation:"), nil);
+        least.annotations.lastObject.contents = @"note";
+        PDFDocument *again = [[PDFDocument alloc] initWithData:[square dataRepresentation]];
+        PDFPage *readPage = [again pageAtIndex:0];
+        PDFAnnotation *read = nil;
+        for (PDFAnnotation *a in readPage.annotations)
+            if ([a.type isEqualToString:@"Text"]) read = a;
+        Check(read != nil && NSContainsRect([readPage boundsForBox:kPDFDisplayBoxCropBox], read.bounds),
+              [NSString stringWithFormat:@"a note on a 24-point page is inside the page when the PDF is read again (%@)",
+               read ? NSStringFromRect(read.bounds) : @"nothing"]);
+    }
+
     if (failures) { printf("%d failures\n", failures); return 1; }
-    puts("PASS: the eight one-annotation tools select what they make in edit mode, the font panel follows, nothing without a page or outside edit mode");
+    puts("PASS: the eight one-annotation tools select what they make in edit mode, the font panel follows, nothing without a page or outside edit mode, and with nothing selected they place it in the middle of what can be seen");
 } return 0; }
 '''
 with tempfile.TemporaryDirectory(prefix='texshop-annotation-select-') as tmp:
