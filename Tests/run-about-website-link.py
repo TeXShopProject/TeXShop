@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import not_made, report
 
 root = Path(__file__).resolve().parents[1]
 HEADER = 'Sources/App/TSAboutCredits.h'
@@ -205,21 +206,16 @@ def mutate(src, name):
     path, old, new = MUTATIONS[name]
     file = src / path
     text = file.read_text()
-    if old not in text:
-        raise SystemExit(f'mutation {name}: text not found in {path}')
+    if text.count(old) != 1:
+        not_made(name, f'{text.count(old)} places for the text to change in {path}')
     file.write_text(text.replace(old, new, 1))
 
 
 def main():
     args = sys.argv[1:]
     if args == ['--mutations']:
-        bad = []
-        for name in MUTATIONS:
-            r = subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True)
-            ok = r.returncode != 0
-            print(('PASS: detected' if ok else 'FAIL: missed') + f' mutation {name}: ' + (r.stdout.strip().splitlines() or [''])[0])
-            if not ok:
-                bad.append(name)
+        bad = [name for name in MUTATIONS
+               if not report(name, subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True))]
         sys.exit(1 if bad else 0)
     with tempfile.TemporaryDirectory(prefix='about-link-') as tmp:
         work = Path(tmp)

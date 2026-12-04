@@ -21,6 +21,7 @@ import json
 import shutil
 import subprocess
 import sys
+from mutation_outcome import not_made, report as report_mutation
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
@@ -102,11 +103,11 @@ def main():
     parser.add_argument('--mutations', action='store_true', help='check that each mutation makes this test fail')
     args = parser.parse_args()
     if args.mutations:
-        for name in sorted(MUTATIONS):
-            result = subprocess.run([sys.executable, __file__, '--tex', str(args.tex), '--mutation', name], capture_output=True, text=True)
-            if result.returncode == 0:
-                sys.exit(f'FAIL: mutation {name!r} was not detected')
-            print(f'PASS: detected mutation {name!r}')
+        bad = [name for name in sorted(MUTATIONS)
+               if not report_mutation(name, subprocess.run([sys.executable, __file__, '--tex', str(args.tex), '--mutation', name],
+                                                  capture_output=True, text=True))]
+        if bad:
+            sys.exit(1)
         return
     mutation = args.mutation or ''
     uplatex, dvipdfmx = args.tex / 'uplatex', args.tex / 'dvipdfmx'
@@ -128,6 +129,10 @@ def main():
         converted = tmp / 'converted.txt'
         subprocess.run([str(probe), 'apply', str(TO_MACROS), str(original), str(converted)], check=True, capture_output=True)
         latex = converted.read_text()
+        if mutation in ('wrong-glyph', 'extra-glyph'):
+            places = latex.count('a\\ajMaru{1}b')
+            if places != 1:
+                not_made(mutation, f'{places} places for the circled 1 in the converted text')
         if mutation == 'wrong-glyph':
             latex = latex.replace('a\\ajMaru{1}b', 'a\\ajMaru{2}b', 1)
         elif mutation == 'extra-glyph':

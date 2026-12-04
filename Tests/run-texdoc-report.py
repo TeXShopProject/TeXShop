@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import not_made, report
 
 root = Path(__file__).resolve().parents[1]
 HEADER = 'Sources/App/TSTexdocReport.h'
@@ -22,9 +23,9 @@ MUTATIONS = {
     # Status 3 is reported as a failure of texdoc, without the folders searched.
     'not-found-as-failure': (HEADER, 'static const int TSTexdocNothingFound = 3;', 'static const int TSTexdocNothingFound = 99;'),
     # The folders are not listed.
-    'no-folders': (HEADER, 'arrayByAddingObjectsFromArray:folders ?: @[]]', 'arrayByAddingObjectsFromArray:@[]]'),
+    'no-folders': (HEADER, '[[@[set] arrayByAddingObjectsFromArray:existing]', '[[@[set] arrayByAddingObjectsFromArray:@[]]'),
     # The kpathsea marks stay in the listed folders.
-    'marks-kept': (HEADER, 'NSString *folder = indexOnly ? [entry substringFromIndex:2] : entry;', 'NSString *folder = entry;'),
+    'marks-kept': (HEADER, 'NSString *folder = marked ? [entry substringFromIndex:2] : entry;', 'NSString *folder = entry;'),
     # A folder searched only through its ls-R index is shown like the others.
     'index-unmarked': (HEADER, '    BOOL mixed = indexOnly > 0 && indexOnly < listed.count;', '    BOOL mixed = NO;'),
     # texdoc's whole output is shown again.
@@ -185,18 +186,14 @@ def run(texts):
 def main():
     args = sys.argv[1:]
     if args == ['--mutations']:
-        bad = []
-        for name in MUTATIONS:
-            r = subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True)
-            print(('PASS: detected' if r.returncode else 'FAIL: missed') + f' mutation {name}: ' + (r.stdout.strip().splitlines() or [''])[0])
-            if not r.returncode:
-                bad.append(name)
+        bad = [name for name in MUTATIONS
+               if not report(name, subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True))]
         sys.exit(1 if bad else 0)
     texts = {path: (root / path).read_text(encoding='utf-8') for path in (HEADER, SOURCE)}
     if args[:1] == ['--mutation']:
         path, old, new = MUTATIONS[args[1]]
         if texts[path].count(old) != 1:
-            sys.exit(f'mutation {args[1]}: text not found')
+            not_made(args[1], f'{texts[path].count(old)} places for the text to change in {path}')
         texts[path] = texts[path].replace(old, new)
     run(texts)
     if failures:

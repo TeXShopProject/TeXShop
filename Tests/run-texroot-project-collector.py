@@ -318,7 +318,8 @@ MUTATIONS = {
     'whole-head-gate': ('if (!TSTeXRootPlainASCII(lines.bytes, lines.length))', 'if (!TSTeXRootPlainASCII(head.bytes, head.length))'),
     'inner-no-cancel': ('                if (self.cancelled)\n                    return TSTeXRootJudgementNo;\n                NSData *piece = [handle readDataUpToLength:TSTeXRootReadPiece error:outError];', '                NSData *piece = [handle readDataUpToLength:TSTeXRootReadPiece error:outError];'),
     'trust-ascii': ('                    belongs = [self text:judging.text ofURL:url namesRoot:rootIdentifier];', '                    belongs = YES;'),
-    'magic-order': ('[line rangeOfString:@"%!TEX encoding ="];\n        NSUInteger offset = 16;', '[line rangeOfString:@"% !TEX encoding ="];\n        NSUInteger offset = 17;'),
+    # The first marker looked for is the spaced one, with its offset: %!TEX encoding is never found.
+    'magic-order': ('[line rangeOfString:@"%!TEX encoding ="];\n        *offset = 16;', '[line rangeOfString:@"% !TEX encoding ="];\n        *offset = 17;'),
 }
 
 def run(texts):
@@ -341,6 +342,10 @@ if '--mutations' in sys.argv:
     for name, edits in MUTATIONS.items():
         changed = dict(sources)
         for a, b in (edits if isinstance(edits, list) else [edits]):
+            # The text to change is in exactly one place of the sources; otherwise the mutation cannot be made.
+            places = sum(t.count(a) for t in changed.values())
+            if places != 1:
+                raise SystemExit('FAIL: mutation %s cannot be made: %d places for %r' % (name, places, a[:80]))
             target = next(n for n, t in changed.items() if a in t)
             changed[target] = changed[target].replace(a, b, 1)
         if run(changed).returncode == 0:

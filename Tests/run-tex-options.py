@@ -17,6 +17,7 @@ import plistlib
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import not_made, report
 
 root = Path(__file__).resolve().parents[1]
 HEADER = 'Sources/Typesetting/TSTeXOptions.h'
@@ -45,7 +46,7 @@ MUTATIONS = {
     # Quotes inside latexmk's commands are not read as a shell reads them.
     'shell-quotes-ignored': (HEADER, "        if (quote == 0 && (c == '\"' || c == '\\''))", "        if (NO)"),
     # env -S is split at blanks with its quotes kept.
-    'env-split-raw': (HEADER, '                for (NSDictionary *w in TSTeXShellWords(string, NSMakeRange(0, string.length)))\n                    [inner addObject:w[TSTeXArgumentValue]];',
+    'env-split-raw': (HEADER, '                for (NSDictionary *w in TSTeXShellWords(string, NSMakeRange(0, string.length)))\n                    [inner addObject:TSTeXWordValue(w)];',
                       '                [inner addObjectsFromArray:[string componentsSeparatedByString:@" "]];'),
     # DVI LuaTeX is not seen as LuaTeX.
     'dvilua-ignored': (HEADER, ' || [program hasPrefix:@"dvilua"]', ''),
@@ -238,14 +239,8 @@ def run(texts):
 def main():
     args = sys.argv[1:]
     if args == ['--mutations']:
-        bad = []
-        for name in MUTATIONS:
-            r = subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True)
-            # A mutation whose text is not in the source changes nothing; that is a fault of the harness, not a detection.
-            unapplied = 'text not found' in r.stderr
-            print(('FAIL: not applied' if unapplied else 'PASS: detected' if r.returncode else 'FAIL: missed') + f' mutation {name}: ' + (r.stdout.strip().splitlines() or [''])[0])
-            if unapplied or not r.returncode:
-                bad.append(name)
+        bad = [name for name in MUTATIONS
+               if not report(name, subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True))]
         # Without a PDF reader the manual cannot be read, and the harness fails rather than skip it.
         r = subprocess.run([sys.executable, __file__, '--without-pdf-reader'], capture_output=True, text=True)
         print(('PASS: fails' if r.returncode else 'FAIL: passes') + ' without a PDF reader: ' + (r.stdout.strip().splitlines() or [''])[0])
@@ -260,7 +255,7 @@ def main():
     if args[:1] == ['--mutation']:
         path, old, new = MUTATIONS[args[1]]
         if texts[path].count(old) != 1:
-            sys.exit(f'mutation {args[1]}: text not found')
+            not_made(args[1], f'{texts[path].count(old)} places for the text to change in {path}')
         texts[path] = texts[path].replace(old, new)
     run(texts)
     if failures:

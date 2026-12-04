@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import not_made, report
 
 root = Path(__file__).resolve().parents[1]
 SOURCE = 'Sources/App/HelpDocuments.m'
@@ -21,7 +22,8 @@ INTERFACES = root / 'Resources/Interfaces'
 
 MUTATIONS = {
     # No fallback: languages without a copy find nothing again.
-    'no-fallback': ('    if (fileName == nil)\n        fileName =', '    if (NO)\n        fileName ='),
+    'no-fallback': ('    if (fileName == nil)\n        fileName = [[NSBundle mainBundle] pathForResource:@"TeXLiveDocumentation"',
+                    '    if (NO)\n        fileName = [[NSBundle mainBundle] pathForResource:@"TeXLiveDocumentation"'),
     # The fallback opens another translation instead of the English document.
     'french-fallback': ('inDirectory:nil forLocalization:@"en"]', 'inDirectory:nil forLocalization:@"fr"]'),
     # The English document always wins, also where a translation exists.
@@ -166,13 +168,8 @@ def links():
 def main():
     args = sys.argv[1:]
     if args == ['--mutations']:
-        bad = []
-        for name in MUTATIONS:
-            r = subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True)
-            ok = r.returncode != 0
-            print(('PASS: detected' if ok else 'FAIL: missed') + f' mutation {name}: ' + (r.stdout.strip().splitlines() or [''])[0])
-            if not ok:
-                bad.append(name)
+        bad = [name for name in MUTATIONS
+               if not report(name, subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True))]
         sys.exit(1 if bad else 0)
     text = (root / SOURCE).read_text()
     overrides = {}
@@ -180,8 +177,8 @@ def main():
         mutation = MUTATIONS[args[1]]
         path, old, new = mutation if len(mutation) == 3 else (SOURCE, *mutation)
         original = text if path == SOURCE else (root / path).read_text(encoding='utf-8')
-        if old not in original:
-            raise SystemExit(f'mutation {args[1]}: text not found')
+        if original.count(old) != 1:
+            not_made(args[1], f'{original.count(old)} places for the text to change in {path}')
         if path == SOURCE:
             text = original.replace(old, new, 1)
         else:
