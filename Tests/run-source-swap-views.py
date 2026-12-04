@@ -127,6 +127,7 @@ SEEN_FUNCTION
 @end
 @implementation TSDocument
 - (void)removeCurrentLineColor:(NSTextView *)view { [self.uncolored addObject:view]; }
+- (void)invalidateRestorableState {}
 METHOD
 @end
 

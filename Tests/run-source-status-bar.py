@@ -88,6 +88,7 @@ fragments = {
     'move': span(document, '            [splitView removeFromSuperview];\n            if (interchange) {\n', '            [self.sourceStatusBar placeBelowView: splitView];\n'),
     'separate': span(document, '            useFullSplitWindow = NO;\n            [splitView removeFromSuperview];\n', '            [self.sourceStatusBar placeBelowView: splitView];\n'),
     'split': method(document, '- (void) splitWindow: sender'),
+    'splitside': method(document, '- (void) splitSourceSideBySide: (BOOL)vertical'),
     'settext': method(document, '- (void) setTextView: (id)aView'),
     'filedate': method(document, '- (void)setFileModificationDate:(NSDate *)date'),
     'toggle': method(text['TSAppDelegate.m'], '- (IBAction)toggleStatusBar:(id)sender'),
@@ -302,6 +303,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @implementation TSDocument
 - (void)setValue:(id)value forUndefinedKey:(NSString *)key {}
 - (void)removeCurrentLineColor:(id)view {}
+- (void)invalidateRestorableState {}
 - (id)textView { return textView; }
 - (void)matchBracesForSelectionInTextView:(NSTextView *)aTextView {}
 - (void)installStatusBar {
@@ -624,7 +626,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 } return 0; }
 '''
     program = (program.replace('INSTALL', fragments['install']).replace('MOVE', fragments['move']).replace('SEPARATE', fragments['separate'])
-               .replace('SPLITMETHOD', fragments['split']).replace('SETTEXTMETHOD', fragments['settext'])
+               .replace('SPLITMETHOD', fragments['split'] + '\n' + fragments['splitside']).replace('SETTEXTMETHOD', fragments['settext'])
                .replace('FILEDATEMETHOD', fragments['filedate'].replace('[super setFileModificationDate:date];', ''))
                .replace('TOGGLEMETHOD', fragments['toggle']).replace('VALIDATEMETHOD', fragments['validate']))
     if not args.mutation:

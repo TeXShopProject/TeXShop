@@ -49,6 +49,7 @@ static void Require(NSString *what, BOOL ok) { if (!ok) { printf("FAIL %s\n", wh
 - (void)applyExperimentInvisibleCharacters {}
 - (void)colorizeAll { self.colorized++; }
 - (void)matchBracesForSelectionInTextView:(NSTextView *)aTextView {} // brace highlight: not this test's subject
+- (void)invalidateRestorableState {}
 //@@TSDocument methods@@
 @end
 

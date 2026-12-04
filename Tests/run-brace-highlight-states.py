@@ -445,6 +445,7 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
 @implementation TSDocument
 // Source > Theme (Issue #84): the stand-in has no theme of its own.
 - (NSDictionary *)themeColorsForDark:(BOOL)dark { return dark ? darkColors : liteColors; }
+- (void)invalidateRestorableState {}
 - (NSDictionary *)reloadWindowTheme { return nil; }
 @synthesize textView = textView;
 // Made from the attributes that -changeColorsUsingDictionary: takes from the scheme it sets.

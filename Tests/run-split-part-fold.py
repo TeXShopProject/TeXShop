@@ -104,9 +104,9 @@ divider_source = re.sub(r'/\*.*?\*/', '', text['TSPreviewSplitDivider.m'], flags
 check(re.search(r'-\s*\([^)]*\)\s*_[A-Za-z]', divider_source) is None, 'the divider uses no private method names of AppKit')
 
 folded_method = production_method(document, '- (void) sourceSplitPartFolded: (NSView *)part')
-split_method = production_method(document, '- (void) splitWindow: sender')
+split_method = production_method(document, '- (void) splitWindow: sender') + '\n' + production_method(document, '- (void) splitSourceSideBySide: (BOOL)vertical')
 fragments = [('complete method: ' + m, original['TSDocument.m'], production_method(original['TSDocument.m'], m))
-             for m in ('- (void) sourceSplitPartFolded: (NSView *)part', '- (void) splitWindow: sender')]
+             for m in ('- (void) sourceSplitPartFolded: (NSView *)part', '- (void) splitWindow: sender', '- (void) splitSourceSideBySide: (BOOL)vertical')]
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -150,6 +150,7 @@ static void TSSplitToggleItemsFollowSplit(void) { toggleFollows++; }
 @end
 @implementation TSDocument
 - (void)removeCurrentLineColor:(NSTextView *)view {}
+- (void)invalidateRestorableState {}
 METHOD
 SPLITMETHOD
 @end

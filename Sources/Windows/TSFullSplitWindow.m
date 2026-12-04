@@ -218,6 +218,18 @@
     [self.myDocument doMove: sender];
 }
 
+// The state of the single window is kept with its document, as that of the Preview window (#71): what
+// renews the window's state, as a change in the Preview, renews the document's as well.
+- (void)invalidateRestorableState
+{
+    static BOOL forwarding = NO;
+    [super invalidateRestorableState];
+    if (forwarding) return;
+    forwarding = YES;
+    [self.myDocument invalidateRestorableState];
+    forwarding = NO;
+}
+
 - (void)doSeparateWindows: (id)sender
 {
     [self.myDocument doSeparateWindows: sender];
