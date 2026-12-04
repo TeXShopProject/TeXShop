@@ -118,8 +118,9 @@ preview_close = method_body('TSPreviewWindow.m', '- (void)close\n{')
 if 'callSaveAnnotations' in preview_close or 'annotationsExist' in preview_close:
     order_problems.append('the Preview window still saves the annotations while it closes')
 for window in ('TSPreviewWindow.m', 'TSHTMLWindow.m'):
-    perform = method_body(window, '- (void)performClose:(id)sender\n{')
-    if not perform.index('guardAnnotationsWithToken:') < perform.index('[super performClose:sender];\n    if (self.isVisible)'):
+    # Asked where the close button and Close both ask (run-pdf-window-close-asks.py runs it).
+    should = method_body(window, '- (BOOL)windowShouldClose:(NSWindow *)sender\n{')
+    if 'guardAnnotationsWithToken:TSAnnotationTokenClose' not in should:
         order_problems.append(window + ' closes a PDF opened by itself before asking about its annotations')
 split_close = method_body('TSFullSplitWindow.m', '- (void)close\n{\n')
 if not split_close.index('[[self.myDocument textWindow] close]') < split_close.index('annotationWindowWillClose: self]'):

@@ -317,18 +317,22 @@ void TSShowActivePartLines(NSArray<NSView *> *parts, NSView *active, BOOL split,
     TSShowActivePartLines(parts, self.activeView, self.windowIsSplit, self);
 }
 
-// A PDF opened by itself closes with this window: unsaved annotations are asked about here.
+// A PDF opened by itself closes with this window: unsaved annotations are asked about here. The
+// close button does not send performClose:; it and performClose: both ask the window (it has no
+// delegate) whether it should close.
+- (BOOL)windowShouldClose:(NSWindow *)sender
+{
+    TSDocument *document = self.myDocument;
+    if (![document skipTextWindow])
+        return YES;
+    return TSAnnotationGuardGoesOn([document guardAnnotationsWithToken:TSAnnotationTokenClose interactive:YES]);
+}
+
 - (void)performClose:(id)sender
 {
     TSDocument *document = self.myDocument;
-    if (![document skipTextWindow]) {
-        [super performClose:sender];
-        return;
-    }
-    if (!TSAnnotationGuardGoesOn([document guardAnnotationsWithToken:TSAnnotationTokenClose interactive:YES]))
-        return;
     [super performClose:sender];
-    if (self.isVisible)
+    if ([document skipTextWindow] && self.isVisible)
         [document revokeAnnotationDiscardWithToken:TSAnnotationTokenClose];
 }
 
