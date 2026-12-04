@@ -256,6 +256,7 @@
         @"settings.M4W-gm-CJz": [TSSettingsLayoutGroup rows:@[
             [TSSettingsLayoutRow controls:@[@"settings.581"] kind:TSSettingsRowControls indentation:0], // findMatrix
             [TSSettingsLayoutRow controls:@[@"settings.find-panel-floats-button"] kind:TSSettingsRowControls indentation:0], // findPanelFloatsButton
+            [TSSettingsLayoutRow controls:@[@"settings.find-history-limit-popup"] kind:TSSettingsRowControls indentation:0], // findHistoryLimitPopup
         ]],
         @"settings.Ri9-vJ-bJO": [TSSettingsLayoutGroup rows:@[
             [TSSettingsLayoutRow controls:@[@"settings.M7m-FU-qKi"] kind:TSSettingsRowControls indentation:0], // openAsTabsMatrix

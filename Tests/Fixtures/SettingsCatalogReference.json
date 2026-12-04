@@ -713,6 +713,22 @@
        "src": [
         "find-panel-floats-button"
        ]
+      },
+      {
+       "kind": "popup",
+       "title": "検索履歴の件数",
+       "choices": [
+        "残さない",
+        "10",
+        "20",
+        "50",
+        "100",
+        "200"
+       ],
+       "selected": 2,
+       "src": [
+        "find-history-limit-popup"
+       ]
       }
      ]
     },

@@ -103,6 +103,8 @@
 "AdvancedFind.OptionsTitle" = "查找选项";
 "AdvancedFind.Position" = "第%1$lu个，共%2$lu个";
 "AdvancedFind.Previous" = "上一个";
+"AdvancedFind.RecentSearch.Empty" = "（空）";
+"AdvancedFind.RecentSearch.MatchCase" = "区分大小写";
 "AdvancedFind.RegularExpression" = "正则表达式";
 "AdvancedFind.Replace" = "替换";
 "AdvancedFind.ReplaceAction" = "替换";

@@ -135,6 +135,7 @@
 "group.editor.7.title" = "Busca";
 "catalog.editor.7.0.title" = "Interface de busca";
 "catalog.editor.7.1.title" = "Manter o painel de busca avançada em primeiro plano";
+"catalog.editor.7.2.title" = "Buscas recentes mantidas";
 
 "group.editor.8.title" = "Tags XML na lista de etiquetas";
 "catalog.editor.8.0.choice.0" = "chapter";

@@ -241,6 +241,8 @@ static void TestReplaceAll(void)
           @"Cancel is the default button, Replace is destructive and has no key");
     Check([Read(@"chapters/one.tex") isEqualToString:one] && [Documents[@"chapters/two.tex"].view.string isEqualToString:twoText] && !window.replacing
           && ![NSFileManager.defaultManager fileExistsAtPath:PathOf(@"TeXShop Backups")], @"Cancel replaces nothing and saves no backup");
+    TSAdvancedFindSettings *settings = window.findController.settings;
+    Check(settings.recentSearches.count == 0 && settings.replaceHistory.count == 0, @"a cancelled Replace All goes into no recent searches (#94)");
 
     // Replace.
     Answer = nil;
@@ -264,6 +266,9 @@ static void TestReplaceAll(void)
     Spin(^BOOL { return Idle(window) && model.numberOfCollections >= 2; }, 60);
     window.runMade = nil;
     Check(Alerts.count == 1, [NSString stringWithFormat:@"only the confirmation is shown when every file was replaced in (%lu sheets)", (unsigned long)Alerts.count]);
+    TSAdvancedFindRecentSearch *noted = settings.recentSearches.firstObject;
+    Check(settings.recentSearches.count == 1 && [noted.findString isEqualToString:@"eq:main"] && [noted.replaceString isEqualToString:@"eq:central"]
+          && noted.options == 0 && [settings.replaceHistory isEqualToArray:@[@"eq:central"]], @"the replacement made goes into the recent searches (#94)");
     Check([Read(@"chapters/one.tex") isEqualToString:Replaced(one)] && [Read(@"thesis.tex") isEqualToString:Replaced(thesis)]
           && [Read(@"auxiliary/conventions.tex") isEqualToString:Replaced(conventions)], @"the files on the disk are replaced in");
     NSString *expected = [twoText stringByReplacingOccurrencesOfString:@"\\eqref{eq:main}" withString:@"\\eqref{eq:central}"];

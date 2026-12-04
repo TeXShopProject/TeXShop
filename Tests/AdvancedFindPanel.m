@@ -255,19 +255,189 @@ static void TestController(void)
           @"finding works in a read-only text view");
     view.editable = YES;
 
-    // History and its limit (the hidden setting AdvancedFindHistoryLimit)
+    // The limit of the histories (AdvancedFindHistoryLimit, Settings > Source > Find Panel)
     TSMemoryDefaults *defaults = [TSMemoryDefaults new];
-    [defaults setInteger:2 forKey:@"AdvancedFindHistoryLimit"];
     TSAdvancedFindSettings *limited = [[TSAdvancedFindSettings alloc] initWithDefaults:defaults findPasteboard:nil];
+    Check(limited.historyLimit == 20, @"the history limit is 20 by default");
+    [defaults setInteger:2 forKey:@"AdvancedFindHistoryLimit"];
     for (NSString *word in @[@"one", @"two", @"three"]) {
         limited.findString = word;
         [limited noteFindString];
     }
-    Check([limited.findHistory isEqualToArray:@[@"three", @"two"]], @"the history keeps the latest, up to AdvancedFindHistoryLimit");
+    Check([[limited.recentSearches valueForKey:@"findString"] isEqualToArray:@[@"three", @"two"]], @"the recent searches keep the latest, up to AdvancedFindHistoryLimit");
     [defaults setInteger:1000 forKey:@"AdvancedFindHistoryLimit"];
-    Check(limited.historyLimit == 100, @"the history limit is at most 100");
+    Check(limited.historyLimit == 200, @"the history limit is at most 200");
+    [defaults setInteger:-3 forKey:@"AdvancedFindHistoryLimit"];
+    Check(limited.historyLimit == 0 && limited.recentSearches.count == 0, @"a negative limit keeps nothing");
+    [defaults setObject:@"x" forKey:@"AdvancedFindHistoryLimit"];
+    Check(limited.historyLimit == 0, @"a limit that is no number keeps nothing");
+    [defaults setObject:@[@1] forKey:@"AdvancedFindHistoryLimit"];
+    Check(limited.historyLimit == 20, @"a limit of another type is the default");
     [defaults removeObjectForKey:@"AdvancedFindHistoryLimit"];
-    Check(limited.historyLimit == 20, @"the history limit is 20 by default");
+}
+
+@interface ReplaceAllVeto : NSObject <NSTextViewDelegate>
+@end
+
+/// The recent searches of #94: a search or a replacement with its options, noted when it has succeeded.
+static void TestRecentSearches(void)
+{
+    // The record and its property list
+    TSAdvancedFindRecentSearch *search = [[TSAdvancedFindRecentSearch alloc] initWithFindString:@"a\nb" replaceString:nil
+                                                                                        options:TSRegexFindRegularExpression | (1UL << 20)
+                                                                              replacementSyntax:TSRegexReplacementSyntaxOgreKit];
+    Check(search.options == TSRegexFindRegularExpression && search.replacementSyntax == TSRegexReplacementSyntaxICU && !search.isReplacement,
+          @"a search keeps only the known options, and no syntax");
+    NSDictionary *plist = search.propertyList;
+    Check([plist isEqual:@{@"version": @1, @"find": @"a\nb", @"options": @(TSRegexFindRegularExpression)}], @"a search is stored without a replacement");
+    TSAdvancedFindRecentSearch *empty = [[TSAdvancedFindRecentSearch alloc] initWithFindString:@"a\\nb" replaceString:@"" options:TSRegexFindRegularExpression
+                                                                             replacementSyntax:TSRegexReplacementSyntaxOgreKit];
+    Check(empty.isReplacement && [empty.propertyList[@"replace"] isEqualToString:@""] && [empty.propertyList[@"replacementSyntax"] isEqual:@1]
+          && ![empty isEqual:search], @"a replacement by nothing is a replacement, not a search");
+    Check([[TSAdvancedFindRecentSearch recentSearchWithPropertyList:empty.propertyList] isEqual:empty]
+          && [[TSAdvancedFindRecentSearch recentSearchWithPropertyList:plist] isEqual:search], @"a record is read back as it was");
+    for (NSDictionary *bad in @[@{@"version": @2, @"find": @"x", @"options": @0}, @{@"find": @"x", @"options": @0},
+                                @{@"version": @1, @"find": @"", @"options": @0}, @{@"version": @1, @"find": @3, @"options": @0},
+                                @{@"version": @1, @"find": @"x"}, @{@"version": @1, @"find": @"x", @"options": @"0"},
+                                @{@"version": @1, @"find": @"x", @"options": @0, @"replace": @4},
+                                @{@"version": @1, @"find": @"x", @"options": @0, @"replace": @"y", @"replacementSyntax": @7},
+                                @{@"version": @1, @"find": @"x", @"options": @0, @"replace": @"y", @"replacementSyntax": @"1"},
+                                @{@"version": @1, @"find": @"x", @"options": @0, @"replace": @"y"},
+                                @{@"version": @1, @"find": @"x", @"options": @0, @"replacementSyntax": @0},
+                                @{@"version": @YES, @"find": @"x", @"options": @0}, @{@"version": @1, @"find": @"x", @"options": @1.5},
+                                @{@"version": @1, @"find": @"x", @"options": @(-1)}])
+        Check(![TSAdvancedFindRecentSearch recentSearchWithPropertyList:bad], [NSString stringWithFormat:@"no record from %@", bad]);
+    Check(![TSAdvancedFindRecentSearch recentSearchWithPropertyList:@"x"], @"no record from a string (the histories before 6.00)");
+
+    // Noting: the same search moves to the top, options and replacements make other records
+    TSMemoryDefaults *defaults = [TSMemoryDefaults new];
+    [defaults setObject:@[@"old"] forKey:@"AdvancedFindHistory"];
+    TSAdvancedFindSettings *settings = [[TSAdvancedFindSettings alloc] initWithDefaults:defaults findPasteboard:nil];
+    Check(settings.recentSearches.count == 0, @"the strings of earlier versions are not read");
+    settings.options = TSRegexFindDefaultOptions;
+    settings.findString = @"alpha";
+    settings.replaceString = @"ALPHA";
+    [settings noteFindString];
+    [settings noteSearch:[settings currentSearchReplacing:YES]];
+    settings.options = TSRegexFindDefaultOptions | TSRegexFindRegularExpression;
+    [settings noteFindString];
+    settings.options = TSRegexFindDefaultOptions;
+    [settings noteFindString];
+    NSArray<TSAdvancedFindRecentSearch *> *recent = settings.recentSearches;
+    Check(recent.count == 3 && !recent[0].isReplacement && recent[0].options == TSRegexFindDefaultOptions
+          && (recent[1].options & TSRegexFindRegularExpression) && [recent[2].replaceString isEqualToString:@"ALPHA"],
+          @"a search noted again moves to the top; another option or a replacement is another record");
+    Check([settings.replaceHistory isEqualToArray:@[@"ALPHA"]], @"a replacement notes its replacement string too");
+    Check([[defaults arrayForKey:@"AdvancedFindHistory"] isEqualToArray:@[@"old"]], @"the key of earlier versions is left as it is");
+    settings.findString = @"";
+    [settings noteFindString];
+    Check(settings.recentSearches.count == 3 && ![settings currentSearchReplacing:NO], @"an empty find string is not noted");
+    settings.findString = @"beta";
+    settings.replaceString = @"";
+    [settings noteSearch:[settings currentSearchReplacing:YES]];
+    Check(settings.recentSearches[0].isReplacement && settings.replaceHistory.count == 1, @"a replacement by nothing is noted, its empty string not");
+
+    // Clearing: what started before is not noted after
+    TSAdvancedFindRecentSearch *started = [settings currentSearchReplacing:YES];
+    [settings clearFindHistory];
+    [settings noteSearch:started];
+    Check(settings.recentSearches.count == 0, @"a search that started before Clear Recent Searches is not noted after it");
+    settings.replaceString = @"G";
+    started = [settings currentSearchReplacing:YES];
+    [settings clearReplaceHistory];
+    [settings noteSearch:started];
+    Check(settings.recentSearches.count == 1 && settings.replaceHistory.count == 0, @"clearing the replacement strings keeps the recent searches going");
+    [settings noteSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"x" replaceString:nil options:0 replacementSyntax:0]];
+    Check(settings.recentSearches.count == 1, @"only a search made by the settings is noted");
+
+    // The limit trims both lists at once
+    for (NSString *word in @[@"c", @"d", @"e"]) {
+        settings.findString = word;
+        settings.replaceString = [word uppercaseString];
+        [settings noteSearch:[settings currentSearchReplacing:YES]];
+    }
+    settings.historyLimit = 2;
+    Check([defaults arrayForKey:@"AdvancedFindRecentSearches"].count == 2 && [defaults arrayForKey:@"AdvancedFindReplaceHistory"].count == 2
+          && [defaults integerForKey:@"AdvancedFindHistoryLimit"] == 2, @"a smaller limit drops the older records at once");
+    settings.historyLimit = 0;
+    settings.findString = @"f";
+    [settings noteFindString];
+    Check([defaults arrayForKey:@"AdvancedFindRecentSearches"].count == 0 && settings.recentSearches.count == 0, @"with 0 nothing is kept");
+    TSAdvancedFindRecentSearch *startedAtZero = [settings currentSearchReplacing:YES];
+    settings.historyLimit = 20;
+    [settings noteSearch:startedAtZero];
+    Check(settings.recentSearches.count == 0, @"what started with nothing kept is not noted when the limit goes up before it ends");
+    started = [settings currentSearchReplacing:YES];
+    settings.historyLimit = 0;
+    settings.historyLimit = 20;
+    [settings noteSearch:started];
+    Check(settings.recentSearches.count == 0 && settings.replaceHistory.count == 0, @"what was running when the limit went to 0 is not noted");
+    settings.historyLimit = 500;
+    Check(settings.historyLimit == 200, @"the limit set is at most 200");
+
+    // Putting a recent search back: one notification, every option
+    TSAdvancedFindRecentSearch *replacement = [[TSAdvancedFindRecentSearch alloc] initWithFindString:@"(x)" replaceString:@"\\1"
+        options:TSRegexFindRegularExpression | TSRegexFindWholeWord | TSRegexFindUnescapesReplacement replacementSyntax:TSRegexReplacementSyntaxOgreKit];
+    __block NSUInteger notes = 0;
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:TSAdvancedFindSettingsDidChangeNotification object:settings queue:nil
+                                                              usingBlock:^(NSNotification *note) { notes++; }];
+    [settings restoreRecentSearch:replacement];
+    Check(notes == 1 && [settings.findString isEqualToString:@"(x)"] && [settings.replaceString isEqualToString:@"\\1"]
+          && settings.options == replacement.options && settings.replacementSyntax == TSRegexReplacementSyntaxOgreKit,
+          @"a replacement puts back the strings, all its options and its syntax, with one notification");
+    TSAdvancedFindRecentSearch *plain = [[TSAdvancedFindRecentSearch alloc] initWithFindString:@"word" replaceString:nil options:TSRegexFindIgnoreCase
+                                                                             replacementSyntax:TSRegexReplacementSyntaxICU];
+    [settings restoreRecentSearch:plain];
+    Check(notes == 2 && settings.replaceString.length == 0 && settings.options == TSRegexFindIgnoreCase
+          && settings.replacementSyntax == TSRegexReplacementSyntaxOgreKit, @"a search empties the replacement field and keeps the syntax");
+    [settings restoreRecentSearch:plain];
+    Check(notes == 2, @"no notification when nothing changes");
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
+
+    // When the controller notes: only what succeeded, as it was when it started
+    NSUInteger beeps = 0;
+    TSAdvancedFindController *controller = MakeController([TSMemoryDefaults new], &beeps);
+    TSAdvancedFindSettings *s = controller.settings;
+    TestDocument *document = [[TestDocument alloc] initWithText:@"alpha beta alpha gamma alpha"];
+    NSTextView *view = document.upper;
+    s.options = TSRegexFindDefaultOptions;
+    s.findString = @"alpha";
+    s.replaceString = @"A";
+    view.selectedRange = NSMakeRange(6, 4);
+    [controller performAction:TSAdvancedFindActionReplace inTextView:view];
+    Check(s.recentSearches.count == 0 && s.replaceHistory.count == 0, @"Replace on a selection that is no match notes nothing");
+    view.selectedRange = NSMakeRange(0, 5);
+    [controller performAction:TSAdvancedFindActionReplace inTextView:view];
+    Check(s.recentSearches.count == 1 && s.recentSearches[0].isReplacement && [s.replaceHistory isEqualToArray:@[@"A"]], @"a replacement made is noted");
+    [s clearHistories];
+    [document.storage replaceCharactersInRange:NSMakeRange(0, document.storage.length) withString:@"alpha beta alpha gamma alpha"];
+    view.selectedRange = NSMakeRange(11, 5); // the second "alpha"
+    [controller performAction:TSAdvancedFindActionReplaceAndFind inTextView:view];
+    Check(s.recentSearches.count == 1 && s.recentSearches[0].isReplacement, @"Replace & Find notes the replacement, not the search after it");
+    [s clearHistories];
+    view.selectedRange = NSMakeRange(0, 0);
+    [controller performAction:TSAdvancedFindActionReplaceAndFind inTextView:view];
+    Check(s.recentSearches.count == 1 && !s.recentSearches[0].isReplacement, @"Replace & Find without a match selected notes the search");
+    [s clearHistories];
+    s.findString = @"zzz";
+    [controller performAction:TSAdvancedFindActionNext inTextView:view];
+    Check(s.recentSearches.count == 1 && !s.recentSearches[0].isReplacement, @"Find Next notes the search, found or not, as before");
+    [s clearHistories];
+    TSTestPerform(controller, TSAdvancedFindActionReplaceAll, view);
+    Check(s.recentSearches.count == 0 && s.replaceHistory.count == 0, @"Replace All that finds nothing notes nothing");
+    s.findString = @"alpha";
+    s.replaceString = @"Ω";
+    s.options = TSRegexFindDefaultOptions | TSRegexFindWholeWord;
+    TSTestPerform(controller, TSAdvancedFindActionReplaceAll, view);
+    Check(s.recentSearches.count == 1 && [s.recentSearches[0].replaceString isEqualToString:@"Ω"] && (s.recentSearches[0].options & TSRegexFindWholeWord)
+          && [view.string containsString:@"Ω"], @"Replace All that replaced notes the replacement with its options");
+    [view.undoManager undo];
+    [s clearHistories];
+    ReplaceAllVeto *veto = [ReplaceAllVeto new];
+    view.delegate = veto;
+    TSTestPerform(controller, TSAdvancedFindActionReplaceAll, view);
+    view.delegate = nil;
+    Check(s.recentSearches.count == 0, @"Replace All that the text view refused notes nothing");
 }
 
 #pragma mark Routing
@@ -616,6 +786,51 @@ static void TestPanel(NSString *_Nullable imageDirectory)
     [settings noteFindString];
     NSMenu *history = [panel historyMenuForField:0];
     Check([history.itemArray[1].title isEqualToString:@"(a)"] && history.itemArray.lastObject.enabled, @"the find history and its clear item");
+    // A recent search is an item with a view: its find string, replacement, and options in the tooltip
+    [settings clearHistories];
+    settings.options = TSRegexFindDefaultOptions | TSRegexFindRegularExpression | TSRegexFindDotMatchesLineSeparators;
+    settings.findString = @"a\r\nb";
+    settings.replaceString = @"";
+    settings.replacementSyntax = TSRegexReplacementSyntaxOgreKit;
+    [settings noteSearch:[settings currentSearchReplacing:YES]];
+    settings.options = TSRegexFindDefaultOptions | TSRegexFindIgnoreCase;
+    settings.findString = @"plain";
+    [settings noteFindString];
+    history = [panel historyMenuForField:0];
+    NSMenuItem *plainItem = history.itemArray[1], *replaceItem = history.itemArray[2];
+    Check(history.itemArray.count == 5 && [plainItem.title isEqualToString:@"plain"] && [replaceItem.title isEqualToString:@"a⏎b"],
+          [NSString stringWithFormat:@"the recent searches, latest first; CRLF is one ⏎ (%@)", [history.itemArray valueForKey:@"title"]]);
+    Check(plainItem.view && replaceItem.view && NSHeight(replaceItem.view.frame) > NSHeight(plainItem.view.frame)
+          && NSWidth(plainItem.view.frame) >= 200, @"each has a view; a replacement takes two lines");
+    NSString *tip = replaceItem.view.toolTip;
+    Check([tip hasPrefix:@"a\r\nb\n→ "] && [tip containsString:L(@"AdvancedFind.RecentSearch.Empty", @"(empty)")]
+          && [tip containsString:L(@"AdvancedFind.DotMatchesLineSeparators", @". matches line breaks")]
+          && [tip containsString:L(@"AdvancedFind.Syntax.OgreKit", @"OgreKit (\\1)")], @"the tooltip has the whole strings, the other options and the syntax");
+    NSString *spoken = replaceItem.view.accessibilityLabel;
+    Check([spoken containsString:L(@"AdvancedFind.RecentSearch.MatchCase", @"Match case")] && [spoken containsString:L(@"AdvancedFind.RegularExpression", @"Regular expression")]
+          && ![plainItem.view.accessibilityLabel containsString:L(@"AdvancedFind.RecentSearch.MatchCase", @"Match case")], @"VoiceOver reads the two options that are on");
+    // Choosing puts the search back, and nothing is noted
+    settings.replaceString = @"keep?";
+    [history performActionForItemAtIndex:1];
+    Check([settings.findString isEqualToString:@"plain"] && settings.replaceString.length == 0 && settings.options == (TSRegexFindDefaultOptions | TSRegexFindIgnoreCase)
+          && [panel.findField.string isEqualToString:@"plain"] && panel.optionBoxes[1].state == NSControlStateValueOn,
+          @"choosing a search puts back its find string and options and empties the replacement field");
+    [history performActionForItemAtIndex:2];
+    Check([settings.findString isEqualToString:@"a\r\nb"] && settings.replaceString.length == 0 && settings.replacementSyntax == TSRegexReplacementSyntaxOgreKit
+          && (settings.options & TSRegexFindDotMatchesLineSeparators) && panel.optionBoxes[0].state == NSControlStateValueOn,
+          @"choosing a replacement puts back its strings, options and syntax");
+    Check([settings.recentSearches.firstObject.findString isEqualToString:@"plain"], @"choosing does not change the order");
+    // The replacement field's menu stays a list of strings, and changes only that field
+    settings.replaceString = @"R1";
+    [settings noteSearch:[settings currentSearchReplacing:YES]];
+    NSMenu *replaceMenu = [panel historyMenuForField:1];
+    settings.replaceString = @"";
+    [replaceMenu performActionForItemAtIndex:1];
+    Check(!replaceMenu.itemArray[1].view && [settings.replaceString isEqualToString:@"R1"] && [settings.findString isEqualToString:@"a\r\nb"],
+          @"a recent replacement string goes into the replacement field only");
+    NSMenu *again = [panel historyMenuForField:0];
+    [again performActionForItemAtIndex:again.numberOfItems - 1];
+    Check(settings.recentSearches.count == 0 && settings.replaceHistory.count == 1, @"Clear Recent Searches clears the recent searches only");
     Check(!panel.window.isVisible, @"the panel is never shown");
 
     // Layout: every control inside, titles not cut, at the normal and the smallest size, in this language
@@ -856,8 +1071,6 @@ static BOOL MakeScrolledSource(NSString *text, BOOL clipping, CGFloat clipX, NST
 }
 
 /// Refuses every change. A real document's delegate accepts them; this is the refused replacement.
-@interface ReplaceAllVeto : NSObject <NSTextViewDelegate>
-@end
 @implementation ReplaceAllVeto
 - (BOOL)textView:(NSTextView *)view shouldChangeTextInRanges:(NSArray<NSValue *> *)ranges replacementStrings:(NSArray<NSString *> *)strings
 {
@@ -2394,6 +2607,7 @@ int main(int argc, const char *argv[])
         method_setImplementation(class_getClassMethod(TSAdvancedFindController.class, @selector(sharedController)), (IMP)SharedControllerForTests);
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"behavior"]) {
             TestController();
+            TestRecentSearches();
             TestRouting();
             TestHighlights();
             TestPanelLevel();

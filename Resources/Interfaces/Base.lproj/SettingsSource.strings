@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 "1080.title" = "OgreKit Find Panel (Legacy)";
 "adv-Fd-Pnl.title" = "Advanced Find Panel (recommended)";
+"find-history-none.title" = "None";
+"find-history-10.title" = "10";
+"find-history-20.title" = "20";
+"find-history-50.title" = "50";
+"find-history-100.title" = "100";
+"find-history-200.title" = "200";
 "31.title" = "All windows start at fixed position";
 "32.title" = "Remember last position on close";
 "582.title" = "Apple Find Panel";

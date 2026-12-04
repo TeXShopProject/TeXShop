@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 "1080.title" = "OgreKit-zoekpaneel (verouderd)";
 "adv-Fd-Pnl.title" = "Geavanceerd zoekpaneel (aanbevolen)";
+"find-history-none.title" = "Geen";
+"find-history-10.title" = "10";
+"find-history-20.title" = "20";
+"find-history-50.title" = "50";
+"find-history-100.title" = "100";
+"find-history-200.title" = "200";
 "31.title" = "Alle vensters openen op vaste positie";
 "32.title" = "Onthoud laatste positie bij sluiten";
 "582.title" = "Apple-zoekpaneel";

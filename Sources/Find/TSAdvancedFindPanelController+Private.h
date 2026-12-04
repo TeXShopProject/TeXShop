@@ -74,6 +74,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)updateModeControls;
 - (void)optionsDidChange;
 - (void)loadStrings;
+- (void)loadOptions;
 /// Colors the fields as the engine reads them (+Coloring): starts following their edits, the theme and the window's
 /// light or dark appearance. After the boxes are made.
 - (void)setUpFieldColoring;

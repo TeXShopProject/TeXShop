@@ -50,6 +50,22 @@ static NSString *const TSSyntax = @"replacementSyntax";
     return options;
 }
 
++ (NSArray<NSString *> *)titlesOfOptions:(TSRegexFindOptions)options
+{
+    NSMutableArray<NSString *> *titles = [NSMutableArray array];
+    BOOL regex = (options & TSRegexFindRegularExpression) != 0;
+    const TSOptionItem *items = regex ? TSRegexItems : TSTextItems;
+    size_t count = regex ? sizeof TSRegexItems / sizeof TSRegexItems[0] : sizeof TSTextItems / sizeof TSTextItems[0];
+    for (size_t i = 0; i < count; i++)
+        if (options & items[i].option)
+            [titles addObject:TSAdvancedFindLocalized(items[i].key, items[i].english)];
+    if (regex && (options & TSRegexFindUnescapesReplacement))
+        [titles addObject:TSAdvancedFindLocalized(@"AdvancedFind.Unescapes", @"Read \\n, \\t and other escapes in the replacement")];
+    if (options & TSRegexFindYenIsBackslash)
+        [titles addObject:TSAdvancedFindLocalized(@"AdvancedFind.YenIsBackslash", @"Treat ¥ as \\")];
+    return titles;
+}
+
 - (instancetype)initWithStyle:(TSAdvancedFindOptionsFormStyle)style textualOptions:(TSRegexFindOptions)textualOptions
      regularExpressionOptions:(TSRegexFindOptions)regularExpressionOptions replacementSyntax:(TSRegexReplacementSyntax)replacementSyntax
 {
@@ -184,6 +200,26 @@ static NSString *const TSSyntax = @"replacementSyntax";
         [stack insertArrangedSubview:row atIndex:index++];
     }
     [self spaceSectionsOf:stack];
+}
+
+- (void)reloadTextualOptions:(TSRegexFindOptions)textualOptions regularExpressionOptions:(TSRegexFindOptions)regularExpressionOptions
+           replacementSyntax:(TSRegexReplacementSyntax)replacementSyntax
+{
+    self.textualOptions = textualOptions;
+    self.regularExpressionOptions = regularExpressionOptions;
+    self.replacementSyntax = replacementSyntax;
+    for (NSControl *control in self.controls) {
+        NSString *side = control.identifier;
+        if ([side isEqualToString:TSSyntax]) {
+            [(NSPopUpButton *)control selectItemAtIndex:replacementSyntax == TSRegexReplacementSyntaxOgreKit ? 1 : 0];
+            continue;
+        }
+        TSRegexFindOptions bit = (TSRegexFindOptions)control.tag;
+        TSRegexFindOptions options = [side isEqualToString:TSSideText] ? textualOptions
+            : [side isEqualToString:TSSideBoth] ? textualOptions | regularExpressionOptions : regularExpressionOptions;
+        ((NSButton *)control).state = (options & bit) ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    [self updateEnabled];
 }
 
 - (void)setUsesRegularExpression:(BOOL)usesRegularExpression
