@@ -16,9 +16,24 @@
     return [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleHelpBookName"];
 }
 
++ (NSString *)helpBookIdentifierForBundle:(NSBundle *)bundle
+{
+    NSString *name = [bundle objectForInfoDictionaryKey:@"CFBundleHelpBookName"];
+    NSString *version = [bundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+    if (name.length == 0)
+        return nil;
+    if (![version isKindOfClass:NSString.class] || version.length == 0)
+        return name;
+    return [NSString stringWithFormat:@"%@*%@", name, version];
+}
+
 + (void)openAnchor:(NSString *)anchor
 {
-    [NSHelpManager.sharedHelpManager openHelpAnchor:anchor inBook:[self helpBookName]];
+    NSHelpManager *manager = NSHelpManager.sharedHelpManager;
+    NSBundle *bundle = NSBundle.mainBundle;
+    // Until the books of this version are registered, helpd does not know the identifier.
+    [manager registerBooksInBundle:bundle];
+    [manager openHelpAnchor:anchor inBook:[self helpBookIdentifierForBundle:bundle]];
 }
 
 + (void)showHelpButtonInAlert:(NSAlert *)alert anchor:(NSString *)anchor

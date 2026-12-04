@@ -71,7 +71,7 @@ def run(inc, menu_source):
         (tmp / 'TSMarkMenu.m').write_text(menu_source)
         binary = tmp / 'test'
         subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(tmp), '-I', str(root / 'Tests'), *include_args(root),
-                        str(root / 'Tests/MarkMenu.m'), str(tmp / 'TSMarkMenu.m'), '-o', str(binary)], check=True)
+                        str(root / 'Tests/MarkMenu.m'), str(tmp / 'TSMarkMenu.m'), str(root / 'Sources/Utilities/TSHelpAnchor.m'), '-o', str(binary)], check=True)
         nibs = sorted(str(p) for p in (root / 'Resources/Interfaces').glob('*.lproj/MainMenu.nib/keyedobjects.nib'))
         assert len(nibs) == 12, nibs
         # A bundle with the page of every help book; How to Use Marks opens the English one in a language without a book.
