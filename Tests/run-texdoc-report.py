@@ -137,8 +137,15 @@ def run(texts):
                                capture_output=True, text=True)
         if built.returncode:
             broken('the probe did not compile: ' + built.stderr[-2000:])
-        out = subprocess.run([str(tmp / 'probe'), str(bin_dir)], capture_output=True, text=True, timeout=60,
-                             env={**os.environ, 'HOME': str(tmp), 'CFFIXED_USER_HOME': str(tmp), 'TMPDIR': str(tmp) + '/', 'DOCS': docs}).stdout
+        ran = subprocess.run([str(tmp / 'probe'), str(bin_dir)], capture_output=True, text=True, timeout=60,
+                             env={**os.environ, 'HOME': str(tmp), 'CFFIXED_USER_HOME': str(tmp), 'TMPDIR': str(tmp) + '/', 'DOCS': docs})
+        # The probe only prints what the helpers give; the checks below judge it. A probe that ends badly
+        # has given nothing to check.
+        if ran.returncode:
+            broken(f'the probe ended with status {ran.returncode}: {ran.stderr[-500:]}')
+        if not ran.stdout.startswith('installation='):
+            broken(f'the probe printed nothing to check: {ran.stdout[:200]!r} {ran.stderr[-500:]!r}')
+        out = ran.stdout
     sections = {}
     for chunk in out.split('== ')[1:]:
         name, rest = chunk.split('\n', 1)

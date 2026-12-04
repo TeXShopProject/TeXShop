@@ -11,13 +11,14 @@ TSTeXCommandArguments with -[TSDocument separate:into:] taken from TSDocument-Jo
 compiled against Sources/Typesetting/TSTeXOptions.h checks the helpers; static checks cover
 TSDocument-Jobs.m and the factory defaults; both copies of Manual.pdf are read with PDFKit, which is
 required (--without-pdf-reader shows that the harness then fails). With --mutation NAME the
-harness runs mutated sources and must fail; --mutations runs them all."""
+harness runs mutated sources and must fail; --mutations runs them all. A probe or reader that ends
+without a failed check stops the harness as broken, not failed (--silent-probe shows it)."""
 from pathlib import Path
 import plistlib
 import subprocess
 import sys
 import tempfile
-from mutation_outcome import BROKEN, broken, not_made, report
+from mutation_outcome import BROKEN, broken, not_made, probe_check_failed, report
 
 root = Path(__file__).resolve().parents[1]
 HEADER = 'Sources/Typesetting/TSTeXOptions.h'
@@ -57,8 +58,6 @@ MUTATIONS = {
     # The confirmation looks for --shell-escape only.
     'confirmation-old': (JOBS, '		if (! TSTeXCommandHasShellEscape(myEngine))\n			warningGiven = YES;',
                          '		if ([myEngine rangeOfString:@"--shell-escape"].location == NSNotFound)\n			warningGiven = YES;'),
-    # The probe ends badly without printing anything.
-    'probe-silent-exit': ('PROBE', '    return failures ? 1 : 0;', '    return 7;'),
     # A script run adds --interaction for every engine.
     'interaction-two': (JOBS, '[myEngine stringByAppendingFormat:@" %@interaction=nonstopmode ", TSTeXOptionDashes(myEngine)]',
                         '[myEngine stringByAppendingString:@" --interaction=nonstopmode "]'),
@@ -78,6 +77,8 @@ int main(void) {
         for (NSString *c in @[@"pdflatex -file-line-error -synctex=1", @"  pdflatex  a   b ", @"prog \"a b\" c \"d\"", @"bibtex \"", @"bibtex \" x\"",
                               @"pdflatex -output-directory=\"Sample --file-line-error records\"", @"pdflatex \"-output-directory=Sample  --x  records\" y",
                               @"latexmk -e \"$pdflatex=q/pdflatex  -shell-escape/\"", @"a \"b \"c d\" e", @"a \"\" b", @"a \"open never closed", @"\"quoted program\" x", @""]) {
+            // An exception raised while a command is read is a failed check of that command.
+            @try {
             NSMutableArray *args = [NSMutableArray array];
             NSString *program = [s separate:c into:args];
             NSArray *mine = TSTeXCommandArguments(c);
@@ -92,6 +93,9 @@ int main(void) {
                     unichar at = [c characterAtIndex:[offsets[i] unsignedIntegerValue]];
                     if (at != [v characterAtIndex:i]) { printf("FAIL: %s: character %lu of %s is not where it is said to be\n", c.UTF8String, (unsigned long)i, v.UTF8String); failures++; break; }
                 }
+            }
+            } @catch (NSException *e) {
+                printf("FAIL: %s: reading it raised %s\n", c.UTF8String, e.reason.UTF8String); failures++;
             }
         }
     }
@@ -117,6 +121,8 @@ PROBE = r'''
 static int failures = 0;
 static void check(BOOL ok, NSString *what) { if (!ok) { printf("FAIL: %s\n", what.UTF8String); failures++; } }
 int main(void) {
+    // An exception raised by a helper is a failed check.
+    @try {
     @autoreleasepool {
         for (NSString *c in @[@"pdflatex -shell-escape -file-line-error", @"pdflatex --shell-escape", @"xelatex -file-line-error -shell-escape",
                               @"latexmk -pdf -e \"$pdflatex=q/pdflatex -shell-escape/\"", @"pdflatex \"-shell-escape\" x"])
@@ -169,6 +175,9 @@ int main(void) {
         for (NSString *c in @[@"env -S 'lualatex' x", @"env -S 'lualatex -x' y", @"env -S TEXINPUTS=.\\_lualatex x", @"dviluatex x", @"dvilualatex x", @"dvilualatex-dev x"])
             check([TSTeXOptionDashes(c) isEqualToString:@"--"], [NSString stringWithFormat:@"two hyphens (env -S read as a shell does, DVI LuaTeX): %@", c]);
     }
+    } @catch (NSException *e) {
+        check(NO, [NSString stringWithFormat:@"a helper raised %@", e.reason]);
+    }
     return failures ? 1 : 0;
 }
 '''
@@ -210,9 +219,7 @@ def run(texts):
             broken('the comparison with separate:into: did not compile: ' + built.stderr[-1500:])
         else:
             split = subprocess.run([str(tmp / 'split')], capture_output=True, text=True, timeout=60)
-            failures.extend(line[6:] if line.startswith('FAIL: ') else line for line in split.stdout.splitlines())
-            if split.returncode and not split.stdout.strip():
-                failures.append(f'the comparison with separate:into: ended with status {split.returncode}')
+            probe_failures('the comparison with separate:into:', split)
         # The manual writes LuaTeX's form with two ASCII hyphens (TeX would join -- into a dash), in both copies. PDFKit reads
         # the text, as Preview would; a reader that cannot be built or run fails the harness instead of skipping the check.
         (tmp / 'read.m').write_text(READ_PDF)
@@ -222,17 +229,26 @@ def run(texts):
         else:
             for copy in ('DocumentSources/Manual Source/Manual.pdf', 'Resources/Interfaces/Base.lproj/Manual.pdf'):
                 read = subprocess.run([str(tmp / 'read'), str(root / copy)], capture_output=True, text=True, timeout=120)
+                if read.returncode:
+                    broken(f'the PDF reader could not read {copy} (status {read.returncode}): {read.stderr[-500:]}')
                 text = ' '.join(read.stdout.split())
-                check(read.returncode == 0 and 'LuaTeX writes them with two (--file-line-error)' in text,
-                      f'{copy}: LuaTeX writes them with two (--file-line-error), in ASCII (reader status {read.returncode})')
+                check('LuaTeX writes them with two (--file-line-error)' in text,
+                      f'{copy}: LuaTeX writes them with two (--file-line-error), in ASCII')
         out = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=60)
-        for line in out.stdout.splitlines():
-            failures.append(line[6:] if line.startswith('FAIL: ') else line)
-        # A probe that ends badly without a word fails too.
-        if out.returncode != 0 and not out.stdout.strip():
-            failures.append(f'the probe ended with status {out.returncode}: {out.stderr[-500:]}')
-        if out.returncode == 0 and out.stdout.strip():
-            failures.append('the probe printed failures but ended with status 0')
+        probe_failures('the probe', out)
+
+
+def probe_failures(what, result):
+    """Adds the FAIL lines of a probe that ended because its checks failed. A probe that ends with
+    another status, or without a FAIL line, stops the harness as broken: its checks did not run."""
+    lines = result.stdout.splitlines()
+    if result.returncode == 0:
+        if lines:
+            failures.append(f'{what} printed {lines[0]!r} but ended with status 0')
+        return
+    if result.returncode != 1 or not probe_check_failed(result):
+        broken(f'{what} ended with status {result.returncode} without a failed check: {(result.stdout + result.stderr)[-500:]}')
+    failures.extend(line[6:] if line.startswith('FAIL: ') else line for line in lines)
 
 
 def main():
@@ -245,12 +261,23 @@ def main():
         print(('PASS: fails' if r.returncode == BROKEN else 'FAIL: does not stop') + ' without a PDF reader: ' + ((r.stderr or r.stdout).strip().splitlines() or [''])[-1])
         if r.returncode != BROKEN:
             bad.append('without-pdf-reader')
+        # A probe that ends without a failed check stops the harness as broken; it is not a detection.
+        r = subprocess.run([sys.executable, __file__, '--silent-probe'], capture_output=True, text=True)
+        print(('PASS: stops as broken' if r.returncode == BROKEN else f'FAIL: does not stop as broken (status {r.returncode})')
+              + ' when the probe ends silently: ' + ((r.stderr or r.stdout).strip().splitlines() or [''])[-1])
+        if r.returncode != BROKEN:
+            bad.append('silent-probe')
         sys.exit(1 if bad else 0)
     global WITHOUT_PDF_READER
     if args == ['--without-pdf-reader']:
         WITHOUT_PDF_READER, args = True, []
     texts = {p: (root / p).read_text(encoding='utf-8') for p in (HEADER, JOBS)}
     texts['PROBE'] = PROBE
+    if args == ['--silent-probe']:
+        args = []
+        if PROBE.count('    return failures ? 1 : 0;') != 1:
+            not_made('silent-probe', 'the end of the probe is not in one place')
+        texts['PROBE'] = PROBE.replace('    return failures ? 1 : 0;', '    return 7;')
     if args[:1] == ['--mutation']:
         path, old, new = MUTATIONS[args[1]]
         if texts[path].count(old) != 1:

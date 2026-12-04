@@ -106,6 +106,8 @@ def run(source_text, work):
         out = subprocess.run([str(app / 'Contents/MacOS/probe'), '-AppleLanguages', f'({name})'],
                              capture_output=True, text=True, timeout=60, env=env)
         line = out.stdout.strip()
+        if out.returncode:
+            broken(f'{name}: the probe ended with status {out.returncode}: {out.stderr[-500:]}')
         if '\t' not in line:
             failures.append(f'{name}: probe printed {line!r} {out.stderr[-500:]!r}')
             continue
