@@ -105,6 +105,11 @@ tiLabelSplitKIT				= "Split Preview";
 tiPaletteLabelSplitKIT		= "Split Preview";
 tiToolTipSplitKIT			= "Toggle preview split; Option-click to split vertically";
 "tiToolTipSplitKITContinuous" = "Toggle preview split; Option-click to split vertically, Shift-click to continue the pages below";
+/* In the single window, which has both buttons */
+tiLabelSplitOneWindow = "Split Source";
+tiPaletteLabelSplitOneWindow = "Split Source";
+tiLabelSplitKITOneWindow = "Split Preview";
+tiPaletteLabelSplitKITOneWindow = "Split Preview";
 
 tiLabelMacros				= "Macros";
 tiPaletteLabelMacros		= "Macros";
