@@ -5,7 +5,7 @@ Builds the production TSAnnotationBar, TSAnnotationTextPopover and TSDocument's 
 category (with stand-ins for TSDocument, MyPDFKitView and TSPreviewWindow) and checks:
 - the bar in every language: both layouts, their widths (the narrow one at most 480 points, or 560 with the glass pieces of macOS 26),
   labels that fit, names for VoiceOver, the order of the » menu;
-- edit mode: one way in and out for the document, both parts of the Preview, annotationsExist,
+- edit mode: one way in and out for the document, both parts of the Preview,
   the annotation menu, the bar shown while in edit mode, More and Remove Image Streams only in edit mode;
 - the part the tools act on, the Preview menu item, moving between the Preview window and the
   window that shows both, closing a window;
@@ -13,7 +13,8 @@ category (with stand-ins for TSDocument, MyPDFKitView and TSPreviewWindow) and c
   not in the title bar, its band in that side's safe area (and gone with the bar), the toolbar's
   hit area and the area below it, the minimum size of the window kept, the side changed with
   Switch Sides, and groups of tools moved into » where the side is narrow;
-- the text popover: what commits and what discards (spec §3.6.3), the binding to the annotation;
+- the text popover: what commits and what discards (spec §3.6.3), the binding to the annotation,
+  that a commit is an edit of the PDF, and that closing the bar's window keeps the text (Issue #92);
 - the color and font panels: closed by the bar only while they still serve its document (§3.7);
 - on macOS 26 and later, the controls on pieces of glass grouped as in the toolbar, over the soft
   scroll edge, so pages behind the bar show blurred around them and do not hide its icons.
@@ -38,7 +39,8 @@ MUTATIONS = {
         '    if (window == _attachedWindow || TSIsSharedPanel(window) || window == _textPopover.view.window)\n        return;\n    _ownsColorPanel = _ownsFontPanel = NO;\n',
         '    return;\n'),
     'no-binding-check': ('TSAnnotationTextPopover.m',
-        '                 && [self changed] && [self bindingIsValid];\n', '                 && [self changed];\n'),
+        '                 && [self changed] && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);\n',
+        '                 && [self changed] && TSAnnotationEditingAllowed(_boundDocument);\n'),
     'hide-keeps-edit-mode': ('TSDocument-AnnotationBar.m',
         '    if (window == nil)\n        return;\n    [self setAnnotationEditMode:NO];\n', '    if (window == nil)\n        return;\n'),
     'no-minimum-width': ('TSAnnotationBar.m', '    minSize.width = MAX(minSize.width, _compactWidth);\n', ''),
@@ -54,6 +56,11 @@ MUTATIONS = {
         '- (void)removeStreams:(id)sender\n{\n    if (!_host.annotationEditMode)\n        return;\n', '- (void)removeStreams:(id)sender\n{\n'),
     'no-update-after-tool': ('TSAnnotationBar.m', '    // The new annotation is selected: Edit Text follows at once.\n    [self updateControls];\n', ''),
     'close-discards-first': None,
+    'popover-while-locked': ('TSAnnotationTextPopover.m', '    if (!TSAnnotationEditingAllowed(view.document)) {\n', '    if (NO) {\n'),
+    'write-while-locked': ('TSAnnotationTextPopover.m', ' && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);', ' && [self bindingIsValid];'),
+    'pending-text-unseen': ('TSAnnotationTextPopover.m', '    return self.shown && document != nil && _boundDocument == document && [self changed];', '    return NO;'),
+    'commit-is-no-edit': ('TSAnnotationTextPopover.m', '        TSAnnotationNoteEdit(_boundDocument);\n', ''),
+    'close-discards-text': ('TSDocument-AnnotationBar.m', '    [_annotationBar.textPopover commitBeforeSaving];\n    [self setAnnotationEditMode:NO];\n', '    [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self setAnnotationEditMode:NO];\n'),
     'bar-spans-one-window': ('TSDocument-AnnotationBar.m',
         '    return side.window == [self fullSplitWindow] ? side : nil;\n', '    return nil;\n'),
     'no-pane-band': ('TSAnnotationBar.m', '    TSDocumentWindowSetPaneBand(pane, TSAnnotationBarHeight);\n', ''),
@@ -83,29 +90,37 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 names = ['TSAnnotationBar.h', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.h', 'TSAnnotationTextPopover.m',
          'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.h', 'TSDocumentWindowGlass.m', 'TSPreviewPanePlace.h',
-         'TSPreviewScrollerKeeper.h', 'TSPreviewScrollerKeeper.m']
+         'TSPreviewScrollerKeeper.h', 'TSPreviewScrollerKeeper.m', 'TSAnnotationGuard.h', 'TSAnnotationGuard.m']
 text = {n: source_file(root, n).read_text(encoding='utf-8') for n in names}
 if args.mutation and MUTATIONS[args.mutation]:
     n, old, new = MUTATIONS[args.mutation]
     assert text[n].count(old) == 1, args.mutation
     text[n] = text[n].replace(old, new)
 
-# Closing a window asks to save unsaved annotations (committing the text being edited) before the
-# annotation toolbar is taken off, which drops the text (spec §3.6.3); the shared color and font
-# panels are closed by the toolbar only (spec §3.7).
+# Unsaved annotations are asked about before a document or a PDF opened by itself closes, not
+# while it closes (Issue #92): -close and the Preview window's -close save nothing, and closing the
+# window keeps the text being edited. The shared color and font panels are closed by the toolbar
+# only (spec §3.7).
 def method_body(name, start):
     t = source_file(root, name).read_text(encoding='utf-8')
     a = t.index(start)
     return t[a:t.index('\n}\n', a)]
 order_problems = []
 document_close = method_body('TSDocument.m', '- (void)close\n{')
-if not document_close.index('[self callSaveAnnotations]') < document_close.index('[self annotationWindowWillClose: nil]'):
-    order_problems.append('TSDocument close takes the toolbar off before it saves the annotations')
+if 'callSaveAnnotations' in document_close or 'annotationsExist' in document_close:
+    order_problems.append('TSDocument close still saves the annotations itself')
 if 'sharedColorPanel] close' in document_close or 'sharedFontPanel] close' in document_close:
     order_problems.append('TSDocument close closes the shared color or font panel itself')
+can_close = method_body('TSDocument.m', '- (void)canCloseDocumentWithDelegate:')
+if not can_close.index('annotationGuardedCloseWithDelegate') < can_close.index('[super canCloseDocumentWithDelegate:'):
+    order_problems.append('closing a document does not ask about the annotations before the text')
 preview_close = method_body('TSPreviewWindow.m', '- (void)close\n{')
-if not preview_close.index('callSaveAnnotations]') < preview_close.index('annotationWindowWillClose: self]'):
-    order_problems.append('the Preview window takes the toolbar off before it saves the annotations')
+if 'callSaveAnnotations' in preview_close or 'annotationsExist' in preview_close:
+    order_problems.append('the Preview window still saves the annotations while it closes')
+for window in ('TSPreviewWindow.m', 'TSHTMLWindow.m'):
+    perform = method_body(window, '- (void)performClose:(id)sender\n{')
+    if not perform.index('guardAnnotationsWithToken:') < perform.index('[super performClose:sender];\n    if (self.isVisible)'):
+        order_problems.append(window + ' closes a PDF opened by itself before asking about its annotations')
 split_close = method_body('TSFullSplitWindow.m', '- (void)close\n{\n')
 if not split_close.index('[[self.myDocument textWindow] close]') < split_close.index('annotationWindowWillClose: self]'):
     order_problems.append('the one window takes the toolbar off before the document asks to save')
@@ -138,7 +153,6 @@ stub_document = r'''#import <Cocoa/Cocoa.h>
 @property (strong) TSPreviewWindow *pdfKitWindow;
 @property (strong) NSWindow *oneWindow;
 @property BOOL oneWindowShown;
-@property BOOL annotationsExist;
 @property BOOL docUseAnnotationMenu;
 - (BOOL)useFullSplitWindow;
 - (id)fullSplitWindow;
@@ -160,6 +174,7 @@ stub_view = r'''#import <Cocoa/Cocoa.h>
 
 program = r'''
 #import "TestAppKitIsolation.h"
+#import "TSAnnotationGuard.h"
 #import "TSDocument.h"
 #import "MyPDFKitView.h"
 #import "TSAnnotationBar.h"
@@ -352,7 +367,7 @@ static void TestEditModeAndTargets(void) {
     [document setAnnotationEditMode:YES];
     Check(document.annotationEditMode && first.editModeValue && second.editModeValue, @"edit mode reaches both parts");
     Check(first.applied == 1 && second.applied == 1, @"each part is told once");
-    Check(document.annotationsExist && document.docUseAnnotationMenu, @"edit mode arms the guard rails and the annotation menu");
+    Check(document.docUseAnnotationMenu && !TSAnnotationIsDirty(first.document), @"edit mode shows the annotation menu; the PDF is not changed by it");
     TSAnnotationBar *bar = document.annotationBar;
     Check(bar.attachedWindow == preview && [preview.titlebarAccessoryViewControllers containsObject:bar], @"edit mode shows the bar in the Preview window");
     Check(preview.minSize.width >= bar.compactWidth && preview.contentMinSize.width >= bar.compactWidth && NSWidth(preview.frame) >= bar.compactWidth,
@@ -391,10 +406,9 @@ static void TestEditModeAndTargets(void) {
     [document setAnnotationEditMode:YES];
     Check(first.applied == 1 && second.applied == 1, @"no change, no calls");
     Check(bar.editModeButton.state == NSControlStateValueOn, @"the switch shows edit mode");
-    // Out of edit mode: both parts; annotationsExist stays; the bar stays.
+    // Out of edit mode: both parts; the bar stays.
     [document setAnnotationEditMode:NO];
     Check(!first.editModeValue && !second.editModeValue && !document.docUseAnnotationMenu, @"run mode reaches both parts and the menu");
-    Check(document.annotationsExist, @"leaving edit mode keeps the guard rails armed");
     Check(bar.attachedWindow == preview && bar.editModeButton.state == NSControlStateValueOff, @"the bar stays, showing run mode");
     for (NSButton *tool in bar.toolButtons) Check(!tool.enabled, @"tools are off in run mode");
     Check(!bar.textButton.enabled && !bar.colorButton.enabled, @"color, font and text are off in run mode");
@@ -458,12 +472,11 @@ static void TestEditModeAndTargets(void) {
     [source close];
     [document validateAnnotationBarItem:item];
     Check([item.title isEqual:@"Hide Annotation Toolbar"], @"the menu item hides the shown bar");
-    // Hiding: run mode, the bar goes, annotationsExist stays, the minimum size comes back.
+    // Hiding: run mode, the bar goes, the minimum size comes back.
     [document displayChoicesPanel:item];
     Check(!document.annotationEditMode && !first.editModeValue && !second.editModeValue, @"hiding the bar leaves edit mode");
     Check(bar.attachedWindow == nil && ![preview.titlebarAccessoryViewControllers containsObject:bar], @"hiding takes the bar off the window");
     Check(preview.minSize.width == originalMin.width, @"hiding gives the window its minimum width back");
-    Check(document.annotationsExist, @"hiding keeps the guard rails armed");
     [document validateAnnotationBarItem:item];
     Check([item.title isEqual:@"Show Annotation Toolbar"], @"the menu item shows the hidden bar");
     [document displayChoicesPanel:item];
@@ -620,7 +633,6 @@ static void TestEditModeAndTargets(void) {
     Check(bar.attachedWindow == preview && document.annotationEditMode, @"another window closing changes nothing");
     [document annotationWindowWillClose:preview];
     Check(bar.attachedWindow == nil && !document.annotationEditMode, @"the bar's window closing ends edit mode");
-    Check(document.annotationsExist, @"closing keeps annotationsExist for the guard rails");
 
     // A narrow window gets wider when the bar is shown.
     NSRect frame = preview.frame; frame.size.width = 250; [preview setFrame:frame display:NO];
@@ -654,8 +666,28 @@ static void TestPopover(void) {
     open(a, first);
     Check(popover.shown && [popover.textView.string isEqual:@"Old text"] && popover.alignmentControl.selectedSegment == 1, @"the popover shows the text and its alignment");
     popover.textView.string = @"New text"; popover.alignmentControl.selectedSegment = 0;
+    NSUInteger generation = TSAnnotationEditGeneration(first.document);
     [popover.okButton performClick:nil];
     Check(!popover.shown && [a.contents isEqual:@"New text"] && a.alignment == NSTextAlignmentLeft, @"OK writes the text and the alignment");
+    Check(TSAnnotationEditGeneration(first.document) == generation + 1 && TSAnnotationIsDirty(first.document), @"the text written is an unsaved edit of the PDF");
+    open(a, first);
+    [popover.okButton performClick:nil];
+    Check(TSAnnotationEditGeneration(first.document) == generation + 1, @"OK with nothing changed is no edit");
+
+    // Text typed and not yet put in counts as unsaved (Issue #92).
+    open(a, first);
+    Check(![popover hasUncommittedTextForDocument:first.document], @"an unchanged popover holds no text");
+    popover.textView.string = @"Typed";
+    Check([popover hasUncommittedTextForDocument:first.document] && ![popover hasUncommittedTextForDocument:MakeDocument()],
+          @"changed text in the popover is unsaved, for its own PDF only");
+    // While typesetting may replace the PDF, the text is not put in, and the popover does not open.
+    TSAnnotationLockEditing(first.document, 16);
+    [popover.okButton performClick:nil];
+    Check(!popover.shown && [a.contents isEqual:@"New text"] && TSAnnotationEditGeneration(first.document) == generation + 1,
+          @"OK while typesetting writes nothing");
+    open(a, first);
+    Check(!popover.shown, @"the popover does not open while typesetting");
+    TSAnnotationUnlockEditing(first.document, 16);
 
     open(a, first); popover.textView.string = @"Escaped";
     [popover finishWithReason:TSAnnotationTextFinishCancel];
@@ -709,6 +741,13 @@ static void TestPopover(void) {
         if ([TSAnnotationTextPopover canEditAnnotation:x] && [x.contents isEqual:@"Pending saved text"] && x.alignment == NSTextAlignmentRight) found = YES;
     Check(found, @"closing after saving keeps the text being edited in the saved PDF");
     [NSFileManager.defaultManager removeItemAtURL:saved error:nil];
+    [document showAnnotationBar]; [document setAnnotationEditMode:YES];
+
+    // Closing the bar's window while the PDF stays open keeps the text being edited in it.
+    PDFAnnotation *kept = AddText(page, @"Before");
+    open(kept, first); popover.textView.string = @"Kept when the window closes";
+    [document annotationWindowWillClose:nil];
+    Check(!popover.shown && [kept.contents isEqual:@"Kept when the window closes"], @"closing the window keeps the text being edited");
     [document showAnnotationBar]; [document setAnnotationEditMode:YES];
 
     // The binding: a removed annotation, a replaced PDF.
@@ -807,7 +846,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-annotation-toolbar-') as tmp:
     (tmp / 'MyPDFKitView.h').write_text(stub_view, encoding='utf-8')
     (tmp / 'probe.m').write_text(program, encoding='utf-8')
     sources = [tmp / n for n in ('probe.m', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.m', 'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.m',
-                                 'TSPreviewScrollerKeeper.m')]
+                                 'TSPreviewScrollerKeeper.m', 'TSAnnotationGuard.m')]
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-framework', 'Cocoa', '-framework', 'Quartz',
                     '-I', str(tmp), '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')], check=True)
     if args.images:

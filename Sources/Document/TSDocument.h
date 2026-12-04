@@ -35,6 +35,7 @@
 #import "CustomModalWindowController.h"
 #import "TSColorSupport.h"
 #import "TSAnnotationBar.h"
+#import "TSAnnotationGuard.h"
 
 @class TSFileChangeMonitor;
 @class TSExperimentConsoleController;
@@ -99,6 +100,8 @@ enum RootCommand
 @class NoodleLineNumberView;
 // END FIX RULER SCROLL
 
+@class TSScriptTypesetRequest;
+
 @interface TSDocument : NSDocument <NSTextViewDelegate, NSToolbarDelegate, NSWindowDelegate, NSMenuDelegate, TSActivePartLineOwner>
 {
 	IBOutlet NSTextView			*textView1;
@@ -122,6 +125,27 @@ enum RootCommand
     TSAnnotationBar             *_annotationBar;
     BOOL                        _annotationEditMode;
     BOOL                        _annotationSaveAllPages;
+    // Unsaved annotations (Issue #92); see TSDocument-AnnotationGuard.m.
+    NSMutableArray<NSURL *>     *_annotationRescueURLs;
+    NSURL                       *_annotationSaveURL;
+    NSURL                       *_annotationExportURL;
+    BOOL                        _annotationPDFUpdatePending;
+    // Trash Aux & Typeset: asked for the next typeset request, done for this request once
+    // the annotations allow it, with the keys held when it was chosen.
+    BOOL                        _trashAUXForNextRequest;
+    BOOL                        _trashAUXNextPDF;
+    NSUInteger                  _trashAUXRequest;
+    BOOL                        _trashAUXPDF;
+    NSInteger                   _trashAUXPDFOverride;
+    // Whether the typeset request may ask a question (NO for a script that may not interact).
+    BOOL                        _typesetMayAskNext;
+    BOOL                        _typesetMayAsk;
+    // Typeset requests of scripts (Issue #92): the last one asked here, which taskdone answers for;
+    // the one the next run takes (from a script here, or from a chapter this root file typesets
+    // for); and the one of the run in progress.
+    TSScriptTypesetRequest      *_scriptRequest;
+    TSScriptTypesetRequest      *_scriptRequestNext;
+    TSScriptTypesetRequest      *_scriptRequestRun;
     
     
     IBOutlet    NSWindow        *fullSplitWindow;
@@ -508,7 +532,6 @@ enum RootCommand
 @property           BOOL                coloringWaitsForMarkedText;
 @property           BOOL                blockCursor;
 @property           BOOL                docUseAnnotationMenu;
-@property           BOOL                annotationsExist;
 // Set once -close has begun: AppKit then closes each window of the document itself.
 @property (readonly) BOOL                closingDocument;
 
@@ -697,7 +720,6 @@ enum RootCommand
 - (void) showStatistics: sender;
 
 - (IBAction) saveAnnotations: sender;
-- (IBAction) callSaveAnnotations;
 - (IBAction) setEditMode: sender;
 - (IBAction) removeStreams: sender;
 - (IBAction) showColorPanel: sender;
@@ -799,6 +821,8 @@ enum RootCommand
 - (NSStringEncoding)ownTextEncodingForKind:(NSInteger)kind;
 - (void)takeOwnTextFileKindOfURL:(NSURL *)url;
 - (void) refreshPDFAndBringFront: (BOOL)front;
+- (BOOL) refreshPDFAndBringFront: (BOOL)front interactive: (BOOL)interactive;
+- (BOOL) refreshPDFAndBringFront: (BOOL)front interactive: (BOOL)interactive orderWindow: (BOOL)orderWindow;
 - (void)notePDFLoadedAtPath:(NSString *)path signature:(NSString *)signature changeTime:(NSString *)changeTime;
 - (BOOL)externalPDFChecksAllowed;
 - (void) refreshTEXT;
@@ -818,9 +842,9 @@ enum RootCommand
 - (void)doPreviewSyncWithFilename:(NSString *)fileName andLine:(NSInteger)line andCharacterIndex:(NSUInteger)idx andTextView:(id)aTextView;
 - (BOOL)doNewPreviewSyncWithFilename:(NSString *)fileName andLine:(NSInteger)line andCharacterIndex:(NSUInteger)idx andTextView:(id)aTextView;
 - (void)trashAUXFiles: sender;
-- (void)trashAUXFilesAggressively:(BOOL)aggressive;
-- (void)trashAUXWithAggressiveness:(BOOL)aggressive;
-- (void)trashAUX;
+- (BOOL)trashAUXFilesAggressively:(BOOL)aggressive;
+- (BOOL)trashAUXWithAggressiveness:(BOOL)aggressive;
+- (BOOL)trashAUX;
 - (void)tryBadEncodingDialog: (NSWindow *)theWindow;
 - (BOOL)fromKit;
 - (BOOL)revertToContentsOfURL:(NSURL *)absoluteURL ofType:(NSString *)typeName error:(NSError **)outError;
@@ -1021,8 +1045,60 @@ enum RootCommand
 // The second part of the Preview stops being shown.
 - (void)annotationPartWillCollapse:(PDFView *)view;
 - (void)annotationsWillBeSaved;
+// Text being typed for an annotation of the Preview's PDF, not in the annotation yet.
+- (BOOL)annotationTextPending;
 - (void)annotationWillBeRemoved:(PDFAnnotation *)annotation;
 - (void)annotationViewDocumentChanged:(NSNotification *)notification;
+@end
+
+// Unsaved annotations and the question asked before an action would lose them (Issue #92);
+// see TSDocument-AnnotationGuard.m.
+// Tests answer the question and the save panel in place of the user.
+void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
+
+@interface TSDocument (AnnotationGuard)
+// The PDF the annotations are made in: the one the Preview shows.
+@property (nonatomic, readonly) PDFDocument *annotationModel;
+@property (nonatomic) BOOL annotationPDFUpdatePending;
+// Asks, if the PDF is unsaved, before the action with this token discards it. Modal.
+- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive;
+// Without cancellable, Cancel is not offered: the annotations are saved or let go.
+- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive cancellable:(BOOL)cancellable;
+// Whether the action with this token may replace or close the PDF now.
+- (BOOL)annotationModelMayBeDiscardedWithToken:(TSAnnotationToken)token;
+// Unsaved annotations, or text being typed for one.
+- (BOOL)annotationsUnsaved;
+// A PDF kept after typesetting for its unsaved annotations: asks, and reads the new one.
+- (void)readPendingAnnotatedPDF;
+- (void)revokeAnnotationDiscardWithToken:(TSAnnotationToken)token;
+// Toolbar › Save Annotations…: all the pages, or the pages with annotations (`output`).
+- (void)saveAnnotationsOfModel:(PDFDocument *)model output:(PDFDocument *)output allPages:(BOOL)allPages;
+// The files the annotations were saved to, in every open document: Trash Aux leaves them.
++ (NSArray<NSURL *> *)annotationProtectedFiles;
+// Asks first; then `ahead` passes the given reply on to NSDocument, whose answer reaches `delegate`.
+- (void)annotationGuardedCloseWithDelegate:(id)delegate shouldCloseSelector:(SEL)shouldCloseSelector
+                               contextInfo:(void *)contextInfo
+                                     token:(TSAnnotationToken)token
+                               interactive:(BOOL)interactive
+                                     ahead:(void (^)(id delegate, SEL selector, void *contextInfo))ahead;
+// Typesetting
+- (void)takeTypesetRequestOptionsFrom:(TSDocument *)document;
+// taskdone: whether the last typeset request of a script here has ended, also when a root file
+// typesets for this file; an error, once, when unsaved annotations kept it from starting.
+- (id)answerTaskDoneCommand:(NSScriptCommand *)command;
+// The request the next run takes, and the run it belongs to; the end of a run, or of a request
+// that did not start.
+- (TSScriptTypesetRequest *)takeNextScriptTypesetRequest;
+- (void)endScriptTypesetRequest:(TSScriptTypesetRequest *)request;
+- (void)beginScriptTypesetRun:(TSScriptTypesetRequest *)request;
+- (void)endScriptTypesetRunRefusedForAnnotations:(BOOL)refused;
+- (BOOL)typesetMayReplacePreviewWithEngine:(NSInteger)engine;
+- (BOOL)annotationsLetTypesetStart;
+- (BOOL)keepAnnotatedPDFAfterTypesetAtPath:(NSString *)path;
+- (void)endTypesetAnnotationLock;
+// AppleScript
+- (BOOL)annotationScriptCommand:(NSScriptCommand *)command mayTypesetWithEngine:(NSInteger)engine;
+- (void)refreshPDFForScriptCommand:(NSScriptCommand *)command front:(BOOL)front;
 @end
 
 @interface TSDocument (JobProcessing)
@@ -1078,6 +1154,8 @@ enum RootCommand
 - (BOOL) getWillClose;
 - (void) setWillClose: (BOOL)value;
 - (void) killRunningTasks;
+// Whether a task of the run in progress is still to end: TeX, BibTeX, MakeIndex or MetaFont.
+- (BOOL)typesetRunHasTask;
 - (NSString *) separate: (NSString *)myEngine into:(NSMutableArray *)args;
 
 @end

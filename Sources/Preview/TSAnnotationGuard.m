@@ -1,0 +1,291 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/*
+ * TSAnnotationGuard.m
+ */
+
+#import "TSAnnotationGuard.h"
+#import <objc/runtime.h>
+#include <sys/stat.h>
+#include <errno.h>
+
+const TSAnnotationToken TSAnnotationTokenNone = 0;
+const TSAnnotationToken TSAnnotationTokenClose = 1;
+const TSAnnotationToken TSAnnotationTokenQuit = 2;
+const TSAnnotationToken TSAnnotationTokenRefresh = 3;
+static const TSAnnotationToken TSAnnotationTokenTypesetBase = 16;
+
+TSAnnotationToken TSAnnotationTokenForTypeset(NSUInteger request)
+{
+    return TSAnnotationTokenTypesetBase + request;
+}
+
+#pragma mark The state of a PDF
+
+@interface TSAnnotationState : NSObject
+@property NSUInteger editGeneration;
+@property NSUInteger savedGeneration;
+@property TSAnnotationToken discardToken;
+@property NSUInteger discardGeneration;
+@property BOOL busy;
+@property TSAnnotationToken lockOwner;
+@end
+
+@implementation TSAnnotationState
+@end
+
+static char TSAnnotationStateKey;
+
+static TSAnnotationState *TSStateOf(PDFDocument *model, BOOL create)
+{
+    if (model == nil)
+        return nil;
+    TSAnnotationState *state = objc_getAssociatedObject(model, &TSAnnotationStateKey);
+    if (state == nil && create) {
+        state = [[TSAnnotationState alloc] init];
+        objc_setAssociatedObject(model, &TSAnnotationStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return state;
+}
+
+void TSAnnotationNoteEdit(PDFDocument *model)
+{
+    TSAnnotationState *state = TSStateOf(model, YES);
+    state.editGeneration += 1;
+}
+
+NSUInteger TSAnnotationEditGeneration(PDFDocument *model)
+{
+    return TSStateOf(model, NO).editGeneration;
+}
+
+BOOL TSAnnotationIsDirty(PDFDocument *model)
+{
+    TSAnnotationState *state = TSStateOf(model, NO);
+    return state != nil && state.editGeneration != state.savedGeneration;
+}
+
+void TSAnnotationNoteFullSave(PDFDocument *model, NSUInteger generation)
+{
+    TSAnnotationState *state = TSStateOf(model, YES);
+    // A save started earlier does not take back a later one.
+    if (generation > state.savedGeneration)
+        state.savedGeneration = generation;
+}
+
+void TSAnnotationApproveDiscard(PDFDocument *model, TSAnnotationToken token)
+{
+    TSAnnotationState *state = TSStateOf(model, YES);
+    state.discardToken = token;
+    state.discardGeneration = state.editGeneration;
+}
+
+void TSAnnotationRevokeDiscard(PDFDocument *model, TSAnnotationToken token)
+{
+    TSAnnotationState *state = TSStateOf(model, NO);
+    if (state != nil && state.discardToken == token && token != TSAnnotationTokenNone)
+        state.discardToken = TSAnnotationTokenNone;
+}
+
+BOOL TSAnnotationMayDiscard(PDFDocument *model, TSAnnotationToken token)
+{
+    TSAnnotationState *state = TSStateOf(model, NO);
+    if (state == nil || state.editGeneration == state.savedGeneration)
+        return YES;
+    return token != TSAnnotationTokenNone && state.discardToken == token
+        && state.discardGeneration == state.editGeneration;
+}
+
+BOOL TSAnnotationIsBusy(PDFDocument *model)
+{
+    return TSStateOf(model, NO).busy;
+}
+
+void TSAnnotationSetBusy(PDFDocument *model, BOOL busy)
+{
+    TSStateOf(model, YES).busy = busy;
+}
+
+void TSAnnotationLockEditing(PDFDocument *model, TSAnnotationToken owner)
+{
+    TSStateOf(model, YES).lockOwner = owner;
+}
+
+void TSAnnotationUnlockEditing(PDFDocument *model, TSAnnotationToken owner)
+{
+    TSAnnotationState *state = TSStateOf(model, NO);
+    if (state != nil && state.lockOwner == owner)
+        state.lockOwner = TSAnnotationTokenNone;
+}
+
+TSAnnotationToken TSAnnotationEditingLockOwner(PDFDocument *model)
+{
+    return TSStateOf(model, NO).lockOwner;
+}
+
+BOOL TSAnnotationEditingAllowed(PDFDocument *model)
+{
+    TSAnnotationState *state = TSStateOf(model, NO);
+    return state == nil || (!state.busy && state.lockOwner == TSAnnotationTokenNone);
+}
+
+#pragma mark Files
+
+// A new URL each time: NSURL keeps the resource values it read.
+static NSURL *TSFreshFileURL(NSURL *url)
+{
+    return [NSURL fileURLWithPath:url.path];
+}
+
+static NSArray<NSString *> *TSResolvedComponents(NSURL *url)
+{
+    NSURL *standard = TSFreshFileURL(url).URLByStandardizingPath;
+    NSURL *resolved = standard.URLByResolvingSymlinksInPath ?: standard;
+    return resolved.pathComponents;
+}
+
+// Volumes may ignore case: names that differ only in case count as the same, which keeps more.
+static BOOL TSSameComponents(NSArray<NSString *> *a, NSArray<NSString *> *b, NSUInteger count)
+{
+    for (NSUInteger i = 0; i < count; i++)
+        if ([a[i] compare:b[i] options:NSCaseInsensitiveSearch] != NSOrderedSame)
+            return NO;
+    return YES;
+}
+
+BOOL TSAnnotationSameFile(NSURL *a, NSURL *b)
+{
+    id first = nil, second = nil;
+    NSURL *freshA = TSFreshFileURL(a), *freshB = TSFreshFileURL(b);
+    if ([freshA getResourceValue:&first forKey:NSURLFileResourceIdentifierKey error:NULL] && first
+        && [freshB getResourceValue:&second forKey:NSURLFileResourceIdentifierKey error:NULL] && second
+        && [first isEqual:second])
+        return YES;
+    NSArray<NSString *> *ca = TSResolvedComponents(a), *cb = TSResolvedComponents(b);
+    return ca.count == cb.count && TSSameComponents(ca, cb, ca.count);
+}
+
+BOOL TSAnnotationDirectoryHoldsFile(NSURL *directory, NSURL *file)
+{
+    NSArray<NSString *> *cd = TSResolvedComponents(directory), *cf = TSResolvedComponents(file);
+    return cd.count < cf.count && TSSameComponents(cd, cf, cd.count);
+}
+
+BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL *> *protectedFiles,
+                                 NSArray<NSString *> **kept)
+{
+    *kept = nil;
+    NSMutableArray<NSURL *> *existing = [NSMutableArray array];
+    for (NSURL *file in protectedFiles) {
+        NSURL *fresh = TSFreshFileURL(file);
+        // Gone: nothing to keep. Any other reason it cannot be looked at: nothing may be removed.
+        struct stat info;
+        if (lstat(fresh.fileSystemRepresentation, &info) != 0) {
+            if (errno == ENOENT || errno == ENOTDIR)
+                continue;
+            return NO;
+        }
+        id identifier = nil;
+        if (![fresh getResourceValue:&identifier forKey:NSURLFileResourceIdentifierKey error:NULL] || identifier == nil)
+            return NO;
+        [existing addObject:fresh];
+    }
+    NSMutableArray<NSString *> *result = [NSMutableArray arrayWithCapacity:candidates.count];
+    for (NSString *path in candidates) {
+        NSURL *candidate = [NSURL fileURLWithPath:path];
+        BOOL protect = NO;
+        for (NSURL *file in existing)
+            if (TSAnnotationSameFile(candidate, file) || TSAnnotationDirectoryHoldsFile(candidate, file)) {
+                protect = YES;
+                break;
+            }
+        if (!protect)
+            [result addObject:path];
+    }
+    *kept = result;
+    return YES;
+}
+
+BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url)
+{
+    NSUInteger generation = TSAnnotationEditGeneration(model);
+    if (![model writeToURL:url])
+        return NO;
+    TSAnnotationNoteFullSave(model, generation);
+    return YES;
+}
+
+#pragma mark The question
+
+@implementation TSAnnotationSaveTarget
+
+- (instancetype)init
+{
+    if ((self = [super init])) {
+        _shownName = @"";
+        _fileName = @"";
+        _forbiddenURLs = @[];
+        _cancellable = YES;
+    }
+    return self;
+}
+
+@end
+
+static BOOL TSURLIsForbidden(NSURL *url, NSArray<NSURL *> *forbidden)
+{
+    for (NSURL *other in forbidden)
+        if (TSAnnotationSameFile(url, other))
+            return YES;
+    return NO;
+}
+
+TSAnnotationGuardResult TSAnnotationGuardRun(PDFDocument *model, TSAnnotationToken token, BOOL interactive,
+                                             TSAnnotationSaveTarget *target, id<TSAnnotationGuardUI> ui)
+{
+    if (model == nil)
+        return TSAnnotationGuardContinue;
+    if (TSAnnotationIsBusy(model))
+        return TSAnnotationGuardRefused;
+    if (TSAnnotationMayDiscard(model, token))
+        return TSAnnotationGuardContinue;
+    if (!interactive)
+        return TSAnnotationGuardRefused;
+
+    TSAnnotationSetBusy(model, YES);
+    TSAnnotationGuardResult result = TSAnnotationGuardCancelled;
+    @try {
+        // An action that cannot be cancelled asks again until the annotations are saved or let go.
+        NSString *name = target.fileName;
+        NSURL *directory = target.directory;
+        do {
+            TSAnnotationAnswer answer = [ui askToSaveAnnotationsOf:target.shownName cancellable:target.cancellable];
+            if (answer == TSAnnotationAnswerDontSave) {
+                TSAnnotationApproveDiscard(model, token);
+                result = TSAnnotationGuardDiscardApproved;
+            } else if (answer == TSAnnotationAnswerSave) {
+                for (;;) {
+                    NSURL *url = [ui chooseURLWithName:name inDirectory:directory];
+                    if (url == nil)
+                        break;
+                    name = url.lastPathComponent;
+                    directory = url.URLByDeletingLastPathComponent;
+                    if (TSURLIsForbidden(url, target.forbiddenURLs)) {
+                        [ui reportForbiddenURL:url];
+                        continue;
+                    }
+                    if (TSAnnotationWriteAllPages(model, url)) {
+                        target.savedURL = url;
+                        // Edits made while the panel was up are still unsaved: ask again.
+                        result = TSAnnotationMayDiscard(model, token) ? TSAnnotationGuardContinue : TSAnnotationGuardCancelled;
+                    } else
+                        [ui reportFailureToWriteURL:url];
+                    break;
+                }
+            }
+        } while (!target.cancellable && result == TSAnnotationGuardCancelled);
+    }
+    @finally {
+        TSAnnotationSetBusy(model, NO);
+    }
+    return result;
+}

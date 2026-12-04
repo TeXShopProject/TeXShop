@@ -9,31 +9,35 @@ root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Document/TSDocument.m').read_text(encoding='latin-1')
 jobs = (root / 'Sources/Typesetting/TSDocument-Jobs.m').read_text(encoding='latin-1')
 rootfile = (root / 'Sources/Document/TSDocument-RootFile.m').read_text(encoding='latin-1')
+guardsrc = (root / 'Sources/Document/TSDocument-AnnotationGuard.m').read_text(encoding='utf-8')
 
 def method(text, signature):
     start = text.index(signature)
     end = text.index('\n}\n', start) + 3
     return text[start:end]
 
-methods = (method(source, '- (void)trashAUXFiles: sender') + method(source, '- (void)trashAUXFilesAggressively:(BOOL)aggressive')
-           + method(source, '- (void)trashAUXWithAggressiveness:(BOOL)aggressive'))
+methods = (method(source, '- (void)trashAUXFiles: sender') + method(source, '- (BOOL)trashAUXFilesAggressively:(BOOL)aggressive')
+           + method(source, '- (BOOL)trashAUXWithAggressiveness:(BOOL)aggressive'))
 mutation = sys.argv[1] if len(sys.argv) > 1 else ''
 if mutation == 'setting-only-root':
     methods = methods.replace('\ttheSource = [[self textView] string];\n\tif ([self checkMasterFile',
-                              '\ttheSource = [[self textView] string];\n\tif (! [SUD boolForKey:AggressiveTrashAUXKey]) { [self trashAUX]; return; }\n\tif ([self checkMasterFile')
+                              '\ttheSource = [[self textView] string];\n\tif (! [SUD boolForKey:AggressiveTrashAUXKey]) return [self trashAUX];\n\tif ([self checkMasterFile')
 elif mutation == 'stale-flag':
     methods = methods.replace('\taggressiveTrash = aggressive;\n', '')
 elif mutation == 'plain-forward':
     rootfile = rootfile.replace('[obj trashAUXWithAggressiveness:aggressiveTrash];', '[obj trashAUX];', 1)
 elif mutation == 'typeset-reads-option':
     # Trash Aux & Typeset goes back to the menu command, which reads the Option key.
-    jobs = jobs.replace('[self trashAUXFilesAggressively:NO];', '[self trashAUXFiles:self];', 1)
+    guardsrc = guardsrc.replace('[self trashAUXFilesAggressively:NO];', '[self trashAUXFiles:self];', 1)
 elif mutation == 'setting-ignored':
     methods = methods.replace('\tif ([SUD boolForKey:AggressiveTrashAUXKey])\n\t\taggressiveTrash = YES;\n', '')
 
-# Trash Aux & Typeset (tag -2, or Option held when typesetting) asks for the document's files alone.
-typeset = jobs[jobs.index('(modifiers == NSEventModifierFlagOption)'):][:200]
-typesetPlain = '[self trashAUXFilesAggressively:NO];' in typeset
+# Trash Aux & Typeset (tag -2, or Option held when typesetting) asks for the document's files alone;
+# the files are trashed when typesetting starts, after unsaved annotations were asked about.
+typeset = jobs[jobs.index('(modifiers == NSEventModifierFlagOption)'):][:300]
+start = guardsrc[guardsrc.index('- (BOOL)annotationsLetTypesetStart'):]
+start = start[:start.index('\n}\n')]
+typesetPlain = '_trashAUXForNextRequest = YES;' in typeset and '[self trashAUXFilesAggressively:NO];' in start
 
 # Every branch of the root lookup that hands the task to the root document forwards the flag.
 forwards = rootfile.count('[obj trashAUXWithAggressiveness:aggressiveTrash];')
@@ -66,9 +70,9 @@ static FakeDefaults *Defaults(void) { static FakeDefaults *d; if (!d) d = [FakeD
 @property (strong) NSMutableArray *log;
 - (NSURL *)fileURL;
 - (NSTextView *)textView;
-- (void)trashAUX;
-- (void)trashAUXWithAggressiveness:(BOOL)aggressive;
-- (void)trashAUXFilesAggressively:(BOOL)aggressive;
+- (BOOL)trashAUX;
+- (BOOL)trashAUXWithAggressiveness:(BOOL)aggressive;
+- (BOOL)trashAUXFilesAggressively:(BOOL)aggressive;
 @end
 @implementation Doc
 - (NSURL *)fileURL { return self.url; }
@@ -81,7 +85,7 @@ static FakeDefaults *Defaults(void) { static FakeDefaults *d; if (!d) d = [FakeD
     if (FORWARDS) [obj trashAUXWithAggressiveness:aggressiveTrash]; else [obj trashAUX];
     return YES;
 }
-- (void)trashAUX { [self.log addObject:[NSString stringWithFormat:@"%@:%@", self.name, aggressiveTrash ? @"tree" : @"folder"]]; }
+- (BOOL)trashAUX { [self.log addObject:[NSString stringWithFormat:@"%@:%@", self.name, aggressiveTrash ? @"tree" : @"folder"]]; return YES; }
 METHODS
 @end
 static int failures;

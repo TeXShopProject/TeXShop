@@ -34,7 +34,6 @@
  NSRect         selectedBounds;
  PDFPage        selectedPage;
  BOOL           withBorder;
- BOOL           fromTypesetOrQuit = NO; // NO if SaveAnnotationsCalledDirectly
  BOOL           annotationsFound;
 
   
@@ -49,12 +48,13 @@
 
 #import "MyPDFKitView.h"
 #import "TSContentWidth.h"
+#import "TSAnnotationGuard.h"
+#import "TSDocument.h"
 #import "globals.h"
 
 @implementation MyPDFKitView (Annotations)
 
 
-BOOL    fromTypesetOrQuit = NO; // NO if SaveAnnotationsCalledDirectly
 BOOL    annotationsFound;
 
 
@@ -70,6 +70,8 @@ BOOL    annotationsFound;
         PDFPage             *initialPage, *thePage;
         
         if (_editMode == NO)
+            return;
+        if (! [self annotationEditAllowed])
             return;
         theSelection = self.currentSelection;
         if (theSelection != NULL)
@@ -91,6 +93,7 @@ BOOL    annotationsFound;
                              [theAnnotation setColor: [NSColor redColor]];
                              [self deSelectAll];
                              [thePage addAnnotation: theAnnotation];
+                             [self noteAnnotationEdit];
                          }
                 }
             if ([self.myDocument useFullSplitWindow])
@@ -118,6 +121,8 @@ BOOL    annotationsFound;
     
     if (_editMode == NO)
         return;
+    if (! [self annotationEditAllowed])
+        return;
     theSelection = self.currentSelection;
     if (theSelection != NULL)
     {
@@ -137,6 +142,7 @@ BOOL    annotationsFound;
                          theAnnotation = [[PDFAnnotation alloc] initWithBounds: [aSelection boundsForPage: thePage] forType: PDFAnnotationSubtypeHighlight withProperties: nil];
                          [self deSelectAll];
                         [thePage addAnnotation: theAnnotation];
+                        [self noteAnnotationEdit];
                      }
             }
         if ([self.myDocument useFullSplitWindow])
@@ -157,6 +163,8 @@ BOOL    annotationsFound;
     PDFPage             *initialPage, *thePage;
     
     if (_editMode == NO)
+        return;
+    if (! [self annotationEditAllowed])
         return;
     
     theSelection = self.currentSelection;
@@ -179,6 +187,7 @@ BOOL    annotationsFound;
                          [theAnnotation setColor: [NSColor redColor]];
                          [self deSelectAll];
                          [thePage addAnnotation: theAnnotation];
+                         [self noteAnnotationEdit];
                      }
             }
         if ([self.myDocument useFullSplitWindow])
@@ -198,6 +207,8 @@ BOOL    annotationsFound;
     NSRect              theBounds;
     
     if (_editMode == NO)
+        return;
+    if (! [self annotationEditAllowed])
         return;
     
     theSelection = self.currentSelection;
@@ -223,6 +234,7 @@ BOOL    annotationsFound;
         theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeSquare withProperties: nil];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        [self noteAnnotationEdit];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -245,6 +257,8 @@ BOOL    annotationsFound;
     NSRect              theBounds;
     
     if (_editMode == NO)
+        return;
+    if (! [self annotationEditAllowed])
         return;
     
     theSelection = self.currentSelection;
@@ -274,6 +288,7 @@ BOOL    annotationsFound;
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        [self noteAnnotationEdit];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -297,6 +312,8 @@ BOOL    annotationsFound;
     NSRect              theBounds;
     
     if (_editMode == NO)
+        return;
+    if (! [self annotationEditAllowed])
         return;
     
     theSelection = self.currentSelection;
@@ -323,6 +340,7 @@ BOOL    annotationsFound;
          theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeCircle withProperties: nil];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        [self noteAnnotationEdit];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -345,6 +363,8 @@ BOOL    annotationsFound;
     NSRect              theBounds;
     
     if (_editMode == NO)
+        return;
+    if (! [self annotationEditAllowed])
         return;
     
     theSelection = self.currentSelection;
@@ -373,6 +393,7 @@ BOOL    annotationsFound;
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        [self noteAnnotationEdit];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -398,6 +419,8 @@ BOOL    annotationsFound;
     NSRect              theBounds;
     
     if (_editMode == NO)
+        return;
+    if (! [self annotationEditAllowed])
         return;
     
     theSelection = self.currentSelection;
@@ -429,6 +452,7 @@ BOOL    annotationsFound;
         [theAnnotation setEndPoint: NSMakePoint(theBounds.size.width, theBounds.size.height)];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        [self noteAnnotationEdit];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -454,6 +478,8 @@ BOOL    annotationsFound;
     NSInteger           rotation;
     
     if (_editMode == NO)
+        return;
+    if (! [self annotationEditAllowed])
         return;
     
     theSelection = self.currentSelection;
@@ -503,6 +529,7 @@ BOOL    annotationsFound;
         [theAnnotation setFontColor: [NSColor redColor]];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        [self noteAnnotationEdit];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -529,6 +556,8 @@ BOOL    annotationsFound;
     NSInteger           rotation;
     
     if (_editMode == NO)
+        return;
+    if (! [self annotationEditAllowed])
         return;
     
     theSelection = self.currentSelection;
@@ -573,6 +602,7 @@ BOOL    annotationsFound;
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
+        [self noteAnnotationEdit];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -595,6 +625,8 @@ BOOL    annotationsFound;
     NSRect              theBounds;
     
     if (_editMode == NO)
+        return;
+    if (! [self annotationEditAllowed])
         return;
     
     [self deSelectAll];
@@ -658,6 +690,7 @@ BOOL    annotationsFound;
         [self delete: theAnnotation.popup];
         
         [thePage  addAnnotation: theAnnotation];
+        [self noteAnnotationEdit];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -683,6 +716,8 @@ BOOL    annotationsFound;
     NSRect              theBounds;
     
     if (_editMode == NO)
+        return;
+    if (! [self annotationEditAllowed])
         return;
     
     [self deSelectAll];
@@ -717,6 +752,7 @@ BOOL    annotationsFound;
         [self delete: theAnnotation.popup];
         
         [thePage  addAnnotation: theAnnotation];
+        [self noteAnnotationEdit];
         [thePage removeAnnotation: theAnnotation.popup];
     if ([self.myDocument useFullSplitWindow])
         [ [self.myDocument fullSplitWindow] makeKeyAndOrderFront:self];
@@ -877,6 +913,8 @@ BOOL    annotationsFound;
 
 - (void) removeStreams: (id)sender
 {
+    if (! [self annotationEditAllowed])
+        return;
     // Walk array of annotations.
       NSArray           *annotations;
       NSUInteger        annotCount;
@@ -892,6 +930,8 @@ BOOL    annotationsFound;
           theAnnotation = [annotations objectAtIndex: i];
           [theAnnotation removeAllAppearanceStreams];
       }
+      if (annotCount > 0)
+          [self noteAnnotationEdit];
 
     
     [self setNeedsDisplay: YES];
@@ -984,133 +1024,35 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 }
 
 
-- (void)callSaveAnnotations
-{
-    // The text being edited goes into the annotation before anything is saved.
-    [self.myDocument annotationsWillBeSaved];
-    self.myDocument.annotationsExist = NO;
-    fromTypesetOrQuit = YES;
-    [self saveAnnotations: self];
-}
-
-
+// Annotation toolbar › Save Annotations…. With All Pages the PDF is saved: it is no longer
+// unsaved (Issue #92). Otherwise the pages with annotations are exported, and the PDF stays
+// unsaved. The edit mode and the selection stay as they are, whatever happens.
 - (void) saveAnnotations: (id)sender
 {
-    NSSavePanel     *panel;
-    NSString    *filePath;
-    NSString    *rawPath;
-    NSString    *writePath, *writeDirectory, *writeName;
-    PDFDocument *theDocument;
-    BOOL    doFullSave;
-    NSURL   *myURL;
-    BOOL    mustSaveAnnotations;
-    BOOL    mustDoFullSave;
-    
+    PDFDocument *model = [self document];
+    if (model == nil || [self.myDocument fileURL] == nil)
+        return;
+    if (TSAnnotationIsBusy(model)) {
+        NSBeep();
+        return;
+    }
     // The text being edited goes into the annotation before anything is saved.
     [self.myDocument annotationsWillBeSaved];
-    
-    if (fromTypesetOrQuit)
-        mustDoFullSave = YES;
-    else
-        mustDoFullSave = NO;
-    
-    mustSaveAnnotations = YES;
-    /* later decided to save all
-    if (fromTypesetOrQuit)
-        mustSaveAnnotations = NO;
-    else
-        mustSaveAnnotations = YES;
-    */
-    fromTypesetOrQuit = NO;
-    
-     
-    annotationsFound = NO;
-    
-    // Retain unsaved annotations if the panel is cancelled.
-    
-    [self.myDocument setAnnotationEditMode: NO];
-    
-    [self deSelectAll];
-    
-    filePath = [[self.myDocument fileURL] path];
-    
-    // now we bring up the panel
-    
-    
-    if (filePath)
-    {
-        doFullSave = self.myDocument.annotationSaveAllPages;
-        
-        if (mustDoFullSave)
-            doFullSave = YES;
-        
-        rawPath = [filePath stringByDeletingPathExtension];
-        writePath = [[rawPath stringByAppendingString:@"-Annotated"] stringByAppendingPathExtension:@"pdf"];
-        /*
-         if (doFullSave)
-        {
-            writePath = [[rawPath stringByAppendingString:@"-Annotated"] stringByAppendingPathExtension:@"pdf"];
-        }
-        else
-        {
-            writePath = [[rawPath stringByAppendingString:@"-AnnotatedPages"] stringByAppendingPathExtension:@"pdf"];
-        }
-        */
-        writeName = [writePath lastPathComponent];
-          
-        panel = [NSSavePanel savePanel];
-        [panel setAllowedFileTypes: @[ @"pdf" ]];
-        writeDirectory = [filePath stringByDeletingLastPathComponent];
-        myURL = [NSURL fileURLWithPath: writeDirectory isDirectory:YES];
-        
-        if (firstTimeSave)
-        {
-            [panel setNameFieldStringValue: writeName];
-            nameValue = [panel nameFieldStringValue];
-            [panel setDirectoryURL: myURL];
-            locationURL = myURL;
-            firstTimeSave = NO;
-        }
-        else
-        {
-            [panel setNameFieldStringValue: nameValue];
-            [panel setDirectoryURL: locationURL];
-        }
-        
-        
-        theDocument = self.document;
-        
-         
-        if (! doFullSave)
-        {
-            theDocument =  [self constructOutput];
-        }
-        // this section handles the case when the user asked only for annotated pages and none exist
-        if ((! annotationsFound) && (! doFullSave ) && ( mustSaveAnnotations))
-        {
+    BOOL allPages = self.myDocument.annotationSaveAllPages;
+    PDFDocument *output = model;
+    if (! allPages) {
+        annotationsFound = NO;
+        output = [self constructOutput];
+        if (! annotationsFound) {
             NSAlert *alert = [[NSAlert alloc] init];
-            [alert addButtonWithTitle:@"OK"];
+            [alert addButtonWithTitle:NSLocalizedString(@"OK", @"OK")];
             [alert setMessageText:NSLocalizedString(@"PDF File Has No Annotations",@"PDF File Has No Annotations")];
             [alert setAlertStyle:NSAlertStyleInformational];
-            if ([alert runModal] == NSAlertFirstButtonReturn) {
-                self.myDocument.annotationsExist = NO;
-                return;
-            }
+            [alert runModal];
+            return;
         }
-            // better tp bring up a panel saying as much
-            
-        if (( annotationsFound) || ( doFullSave ))
-        {
-            if ([panel runModal] == NSModalResponseOK)
-            {
-                if ([theDocument writeToURL:[panel URL]])
-                    self.myDocument.annotationsExist = NO;
-                nameValue = [panel nameFieldStringValue];
-                locationURL = [panel directoryURL];
-           }
-        }
-        }
-   
+    }
+    [self.myDocument saveAnnotationsOfModel: model output: output allPages: allPages];
 }
 
 
@@ -1604,6 +1546,9 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     else
     {
         _mouseDownInAnnotation = YES;
+        // Selecting is allowed; moving and resizing are not while the PDF may not be edited.
+        if (! TSAnnotationEditingAllowed([self document]))
+            NSBeep();
         
         // Hit-test for resize box.
         
@@ -1651,6 +1596,8 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         _mouseDownInAnnotation = NO;
     
     // Handle link-edit mode.
+    if (_mouseDownInAnnotation && ! TSAnnotationEditingAllowed([self document]))
+        return YES;
     if (_mouseDownInAnnotation)
     {
         NSRect        newBounds;
@@ -1677,6 +1624,7 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
                 
         // Where is annotation now?
         currentBounds = [_activeAnnotation bounds];
+        NSPoint wasEndPoint = [self isArrow: _activeAnnotation] ? [_activeAnnotation endPoint] : NSZeroPoint;
         
         // Mouse in display view coordinates.
         mouseLoc = [self convertPoint: [theEvent locationInWindow] fromView: NULL];
@@ -1851,6 +1799,9 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         
         // Call our method to handle updating annotation geometry.
         [self annotationChanged];
+        if (! NSEqualRects(newBounds, currentBounds) ||
+            ([self isArrow: _activeAnnotation] && ! NSEqualPoints([_activeAnnotation endPoint], wasEndPoint)))
+            [self noteAnnotationEdit];
         
         // Force redraw.
         dirtyRect = NSUnionRect(currentBounds, newBounds);
@@ -1984,10 +1935,13 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 {
     if (_activeAnnotation != NULL)
     {
+        if (! [self annotationEditAllowed])
+            return;
         // Text being edited for it is dropped.
         [self.myDocument annotationWillBeRemoved: _activeAnnotation];
         // Remove annotation from page.
         [[_activeAnnotation page] removeAnnotation: _activeAnnotation];
+        [self noteAnnotationEdit];
         _activeAnnotation = NULL;
         
         // Lazy, redraw entire view.
@@ -2072,8 +2026,13 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     
     if ([type isEqualToString:PDFAnnotationSubtypeFreeText])
     {
+        if (! [self annotationEditAllowed])
+            return;
         newFont = [sender convertFont: [_activeAnnotation font]];
-        [_activeAnnotation setFont: newFont];
+        if (! [newFont isEqual: [_activeAnnotation font]]) {
+            [_activeAnnotation setFont: newFont];
+            [self noteAnnotationEdit];
+        }
         TSContentWidthNoteAnnotationChange(_activeAnnotation.page.document);
     }
     
@@ -2111,6 +2070,9 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     modifiers = ([NSEvent modifierFlags] & NSEventModifierFlagDeviceIndependentFlagsMask);
     optionPressed = (modifiers == NSEventModifierFlagOption);
     
+    if (! [self annotationEditAllowed])
+        return;
+    
     theColor = [(NSColorPanel *)sender color];
     
   
@@ -2120,10 +2082,15 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         (([type isEqualToString:PDFAnnotationSubtypeFreeText]) ||
          ([type isEqualToString:PDFAnnotationSubtypeText])))
     {
-        [_activeAnnotation setFontColor: theColor];
+        if (! [theColor isEqual: [_activeAnnotation fontColor]]) {
+            [_activeAnnotation setFontColor: theColor];
+            [self noteAnnotationEdit];
+        }
     }
-    else
+    else if (! [theColor isEqual: [_activeAnnotation color]]) {
         [_activeAnnotation setColor: theColor];
+        [self noteAnnotationEdit];
+    }
     TSContentWidthNoteAnnotationChange(_activeAnnotation.page.document);
 
     // Lazy.
@@ -2360,6 +2327,20 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 - (void)endTheSheetWithOK:(id)sender __attribute__((ibaction)) {
 }
 
+
+// Edits are refused while a typeset run may replace the PDF, or while its question is up (Issue #92).
+- (BOOL) annotationEditAllowed
+{
+    if (TSAnnotationEditingAllowed([self document]))
+        return YES;
+    NSBeep();
+    return NO;
+}
+
+- (void) noteAnnotationEdit
+{
+    TSAnnotationNoteEdit([self document]);
+}
 
 @end
 

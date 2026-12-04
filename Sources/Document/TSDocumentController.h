@@ -45,6 +45,11 @@
 - (void)openOwnTextFileAtURL:(NSURL *)url completionHandler:(void (^)(NSDocument *document))completionHandler;
 - (void)noteNewRecentDocument:(NSDocument *)aDocument;
 - (void)listDocument:(BOOL)value;
+// Quitting asks about unsaved annotations: while the documents are reviewed, closing one uses
+// the answer given for quitting.
++ (BOOL)reviewingForQuit;
+- (BOOL)annotationsMayBeDiscardedOnQuit;
+- (void)revokeAnnotationDiscardsForQuit;
 // - (id)openDocumentWithContentsOfURL:(NSURL *)absoluteURL display:(BOOL)displayDocument error:(NSError **)outError; // Support Stationery bit?
 
 @end

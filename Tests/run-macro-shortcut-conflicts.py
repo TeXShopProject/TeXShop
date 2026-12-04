@@ -33,7 +33,8 @@ parts = {
 def quit_gate_inc(delegate_text):
     start = delegate_text.index('- (NSApplicationTerminateReply)applicationShouldTerminate:')
     method = delegate_text[start:delegate_text.index('- (void)applicationWillTerminate:', start)]
-    ask = 'if (![[TSMacroEditor sharedInstance] prepareMacrosBeforeTermination])\n        return NSTerminateCancel;'
+    ask = ('if (![[TSMacroEditor sharedInstance] prepareMacrosBeforeTermination]) {\n'
+           '        [controller revokeAnnotationDiscardsForQuit];\n        return NSTerminateCancel;\n    }')
     replace = 'if (![TSTeXRootReplaceGuard isApplying])'
     # The ask has to win before Replace All decides whether quitting waits.
     if ask in method and replace in method and method.index(ask) < method.index(replace):
@@ -140,7 +141,7 @@ if '--mutations' in sys.argv:
         'closing stays quiet after a write failure': [(e, '    [self reflectChangesInEditor:YES];\n    reviewPending = NO;\n    reportedWriteFailure = NO;\n    if (![self autosaveMacroEdits]) return NO;\n', '    [self reflectChangesInEditor:YES];\n    reviewPending = NO;\n    if (![self autosaveMacroEdits]) return NO;\n')],
         'a successful save leaves the next failure quiet': [(e, '\t\tdataTouched = NO;\n\t\tsaved = YES;\n\t\treportedWriteFailure = NO;\n', '\t\tdataTouched = NO;\n\t\tsaved = YES;\n')],
         'quit notification keeps a displaced key': [(e, '    for (NSDictionary *conflict in changed) {\n        [nodes[[conflict[@"index"] unsignedIntegerValue]] setKey:@""];\n    }\n', '')],
-        'applicationShouldTerminate does not ask': [('TSAppDelegate.m', '    if (![[TSMacroEditor sharedInstance] prepareMacrosBeforeTermination])\n        return NSTerminateCancel;\n', '')],
+        'applicationShouldTerminate does not ask': [('TSAppDelegate.m', '    if (![[TSMacroEditor sharedInstance] prepareMacrosBeforeTermination]) {\n        [controller revokeAnnotationDiscardsForQuit];\n        return NSTerminateCancel;\n    }\n', '')],
         'pending shortcut is not saved': [(e, '    [self updatePendingShortcutStatus];\n    [self reflectChangesInEditor:YES];\n    [self autosaveMacroEdits];\n', '    [self updatePendingShortcutStatus];\n    [self reflectChangesInEditor:YES];\n')],
         'name edit is not saved': [(e, '\tnameTouched = YES;\n\t[self reflectChangesInEditor: YES];\n\t[self autosaveMacroEdits];\n', '\tnameTouched = YES;\n\t[self reflectChangesInEditor: YES];\n')],
         'content edit is not saved': [(e, '\t\tcontentTouched = NO;\n\t}\n\t[self autosaveMacroEdits];\n', '\t\tcontentTouched = NO;\n\t}\n')],
