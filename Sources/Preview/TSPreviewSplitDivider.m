@@ -754,10 +754,11 @@ static __weak NSSplitView *TSPressedSplitView;
 
 @end
 
-// The width of each line of the mark, and the size of its grip.
-static const CGFloat TSSplitDividerMarkLine = 1;
-static const CGFloat TSSplitDividerMarkGripLength = 30;
-static const CGFloat TSSplitDividerMarkGripWidth = 3;
+// The size of the grip of the mark.
+static const CGFloat TSSplitDividerMarkGripLength = 44;
+static const CGFloat TSSplitDividerMarkGripWidth = 5;
+// The radius of the rounded corners of the parts at the ends of the divider.
+static const CGFloat TSSplitDividerMarkCorner = 10;
 
 @interface TSSplitDividerMark ()
 @property (weak) NSSplitView *splitView;
@@ -772,7 +773,89 @@ static const CGFloat TSSplitDividerMarkGripWidth = 3;
 static void *TSSplitDividerMarkHiddenContext = &TSSplitDividerMarkHiddenContext;
 static void *TSSplitDividerMarkSuperviewContext = &TSSplitDividerMarkSuperviewContext;
 
+
+// The colors a part shows: those of the first view in it that tells them, or else the background of
+// its first text view. Hidden views are passed over.
+static NSArray<NSColor *> *TSPartColors(NSView *part)
+{
+    NSMutableArray<NSView *> *queue = [NSMutableArray arrayWithObject:part];
+    while (queue.count) {
+        NSView *view = queue.firstObject;
+        [queue removeObjectAtIndex:0];
+        if (view.isHidden)
+            continue;
+        if ([view conformsToProtocol:@protocol(TSSplitDividerColors)])
+            return [(id<TSSplitDividerColors>)view splitDividerBackgroundColors];
+        if ([view isKindOfClass:[NSTextView class]] && ((NSTextView *)view).drawsBackground && ((NSTextView *)view).backgroundColor)
+            return @[((NSTextView *)view).backgroundColor];
+        [queue addObjectsFromArray:view.subviews];
+    }
+    return @[];
+}
+
+// The relative luminance of a color, as in WCAG.
+static double TSLuminance(NSColor *color)
+{
+    NSColor *c = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    if (!c)
+        return 1;
+    double v[3] = { c.redComponent, c.greenComponent, c.blueComponent }, l[3];
+    for (int i = 0; i < 3; i++)
+        l[i] = v[i] <= 0.04045 ? v[i] / 12.92 : pow((v[i] + 0.055) / 1.055, 2.4);
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+}
+
+static NSColor *TSGrayOfLuminance(double l)
+{
+    l = MAX(0, MIN(1, l));
+    double v = l <= 0.0031308 ? 12.92 * l : 1.055 * pow(l, 1 / 2.4) - 0.055;
+    return [NSColor colorWithSRGBRed:v green:v blue:v alpha:1];
+}
+
+// How far the band is from every color the parts show, and the grip from the band, as contrast ratios.
+static const double TSSplitBandContrast = 1.5;
+static const double TSSplitGripContrast = 3;
+
 @implementation TSSplitDividerMark
+
+// Darker than every color, as the dark band between the windows of Split View; where no gray is dark
+// enough, lighter than all; else as far as can be from the nearest color: black, white, or between the
+// two colors farthest apart.
++ (NSColor *)bandColorBesideColors:(NSArray<NSColor *> *)colors
+{
+    NSMutableArray<NSNumber *> *levels = [NSMutableArray array];
+    for (NSColor *color in colors)
+        [levels addObject:@(TSLuminance(color) + 0.05)];
+    if (levels.count == 0)
+        [levels addObject:@(TSLuminance(NSColor.windowBackgroundColor) + 0.05)];
+    [levels sortUsingSelector:@selector(compare:)];
+    double t = TSSplitBandContrast, low = levels.firstObject.doubleValue, high = levels.lastObject.doubleValue;
+    if (low / t >= 0.05)
+        return TSGrayOfLuminance(low / t - 0.05);
+    if (high * t <= 1.05)
+        return TSGrayOfLuminance(high * t - 0.05);
+    // Else the gray farthest from the nearest color.
+    double best = 0, between = 0;
+    for (NSUInteger i = 0; i + 1 < levels.count; i++) {
+        double a = levels[i].doubleValue, b = levels[i + 1].doubleValue;
+        if (b / a > best) {
+            best = b / a;
+            between = sqrt(a * b);
+        }
+    }
+    double darkest = low, lightest = 1.05 / high;
+    if (darkest / 0.05 >= MAX(lightest, sqrt(best)))
+        return TSGrayOfLuminance(0);
+    if (lightest >= sqrt(best))
+        return TSGrayOfLuminance(1);
+    return TSGrayOfLuminance(between - 0.05);
+}
+
++ (NSColor *)gripColorOnBand:(NSColor *)band
+{
+    double l = TSLuminance(band) + 0.05;
+    return TSGrayOfLuminance(l / TSSplitGripContrast >= 0.05 ? l / TSSplitGripContrast - 0.05 : MIN(1.05, l * TSSplitGripContrast) - 0.05);
+}
 
 - (instancetype)initWithSplitView:(NSSplitView *)splitView
 {
@@ -786,6 +869,8 @@ static void *TSSplitDividerMarkSuperviewContext = &TSSplitDividerMarkSuperviewCo
                                                    name:NSSplitViewDidResizeSubviewsNotification object:splitView];
         _watchedSplitView = splitView;
         [splitView addObserver:self forKeyPath:@"superview" options:0 context:TSSplitDividerMarkSuperviewContext];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(colorsDidChange:)
+                                                   name:TSSplitDividerColorsDidChangeNotification object:nil];
         [self place];
     }
     return self;
@@ -843,6 +928,11 @@ static void *TSSplitDividerMarkSuperviewContext = &TSSplitDividerMarkSuperviewCo
     return NO;
 }
 
+- (void)colorsDidChange:(NSNotification *)notification
+{
+    self.needsDisplay = YES;
+}
+
 - (void)viewDidChangeEffectiveAppearance
 {
     [super viewDidChangeEffectiveAppearance];
@@ -876,6 +966,8 @@ static void *TSSplitDividerMarkSuperviewContext = &TSSplitDividerMarkSuperviewCo
         self.hidden = YES;
         return;
     }
+    // The mark reaches into the parts by the radius of their corners, for the rounded corners at the ends.
+    band = splitView.isVertical ? NSInsetRect(band, -TSSplitDividerMarkCorner, 0) : NSInsetRect(band, 0, -TSSplitDividerMarkCorner);
     NSRect frame = [superview convertRect:band fromView:splitView];
     if (!NSEqualRects(frame, self.frame))
         self.frame = frame;
@@ -885,31 +977,55 @@ static void *TSSplitDividerMarkSuperviewContext = &TSSplitDividerMarkSuperviewCo
 
 - (void)drawRect:(NSRect)dirtyRect
 {
-    BOOL dark = [[self.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]]
-                 isEqualToString:NSAppearanceNameDarkAqua];
     BOOL vertical = self.splitView.isVertical;
     NSRect bounds = self.bounds;
-    [NSColor.windowBackgroundColor setFill];
-    NSRectFill(bounds);
-    CGFloat length = vertical ? NSWidth(bounds) : NSHeight(bounds);
-    CGFloat line = MIN(TSSplitDividerMarkLine, floor(length / 4));
-    void (^fill)(CGFloat, NSColor *) = ^(CGFloat at, NSColor *color) {
-        [color setFill];
-        NSRectFill(vertical ? NSMakeRect(at, NSMinY(bounds), line, NSHeight(bounds)) : NSMakeRect(NSMinX(bounds), at, NSWidth(bounds), line));
+    CGFloat r = TSSplitDividerMarkCorner;
+    CGFloat along = vertical ? NSHeight(bounds) : NSWidth(bounds);
+    CGFloat across = vertical ? NSWidth(bounds) : NSHeight(bounds);
+    CGFloat thickness = across - 2 * r;
+    if (thickness <= 0)
+        return;
+    // A rectangle given along and across the divider.
+    NSRect (^rect)(CGFloat, CGFloat, CGFloat, CGFloat) = ^NSRect(CGFloat a, CGFloat c, CGFloat la, CGFloat lc) {
+        return vertical ? NSMakeRect(c, a, lc, la) : NSMakeRect(a, c, la, lc);
     };
-    NSColor *outer = NSColor.blackColor;
-    NSColor *inner = [NSColor colorWithWhite:dark ? 0.8 : 1 alpha:1];
-    if (line > 0) {
-        fill(0, outer);
-        fill(line, inner);
-        fill(length - line, outer);
-        fill(length - 2 * line, inner);
-    }
+    // The band, apart from every color the two parts show.
+    __block NSMutableArray<NSColor *> *colors = [NSMutableArray array];
+    NSArray<NSView *> *parts = self.splitView.subviews;
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        for (NSView *part in parts)
+            for (NSColor *color in TSPartColors(part)) {
+                NSColor *resolved = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                if (resolved)
+                    [colors addObject:resolved];
+            }
+    }];
+    NSColor *bandColor = [TSSplitDividerMark bandColorBesideColors:colors];
+    // The mark is a sibling of the split view: while a part is folded away and thinner than the
+    // corners, nothing is drawn outside the split view, such as on the status bar below the source.
+    NSRectClip([self convertRect:self.splitView.bounds fromView:self.splitView]);
+    [bandColor setFill];
+    NSRectFill(rect(0, r, along, thickness));
+    // At each end of the divider, the corners of the parts beside it are rounded off in the band's color.
+    CGFloat radius = MIN(r, along / 2);
+    for (int end = 0; end < 2; end++)
+        for (int side = 0; side < 2; side++) {
+            NSRect square = rect(end ? along - radius : 0, side ? r + thickness : r - radius, radius, radius);
+            CGFloat ca = end ? along - radius : radius, cc = side ? r + thickness + radius : r - radius;
+            NSPoint center = vertical ? NSMakePoint(cc, ca) : NSMakePoint(ca, cc);
+            NSBezierPath *path = [NSBezierPath bezierPathWithRect:square];
+            [path appendBezierPathWithOvalInRect:NSMakeRect(center.x - radius, center.y - radius, 2 * radius, 2 * radius)];
+            path.windingRule = NSWindingRuleEvenOdd;
+            [NSGraphicsContext saveGraphicsState];
+            NSRectClip(square);
+            [path fill];
+            [NSGraphicsContext restoreGraphicsState];
+        }
     NSRect grip = vertical ?
         NSMakeRect(NSMidX(bounds) - TSSplitDividerMarkGripWidth / 2, NSMidY(bounds) - TSSplitDividerMarkGripLength / 2, TSSplitDividerMarkGripWidth, TSSplitDividerMarkGripLength) :
         NSMakeRect(NSMidX(bounds) - TSSplitDividerMarkGripLength / 2, NSMidY(bounds) - TSSplitDividerMarkGripWidth / 2, TSSplitDividerMarkGripLength, TSSplitDividerMarkGripWidth);
-    if ((vertical ? NSWidth(bounds) : NSHeight(bounds)) >= TSSplitDividerMarkGripWidth + 4 * line) {
-        [[NSColor colorWithWhite:dark ? 0.62 : 0.45 alpha:1] setFill];
+    if (thickness >= TSSplitDividerMarkGripWidth + 2) {
+        [[TSSplitDividerMark gripColorOnBand:bandColor] setFill];
         [[NSBezierPath bezierPathWithRoundedRect:grip xRadius:TSSplitDividerMarkGripWidth / 2 yRadius:TSSplitDividerMarkGripWidth / 2] fill];
     }
 }

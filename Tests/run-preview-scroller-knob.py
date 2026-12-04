@@ -24,7 +24,7 @@ MUTATIONS = {
     ),
     'fullscreen-gutter-stays-light': (
         'TSPreviewAppearance.h',
-        '        if (TSPreviewFullScreenChromeIsDark(scrollView) && !invert) {\n'
+        '        if (!TSPreviewGutterIsAqua(scrollView, invert)) {\n'
         '            subview.appearance = nil;\n'
         '            subview.contentFilters = @[];\n'
         '        } else {\n'

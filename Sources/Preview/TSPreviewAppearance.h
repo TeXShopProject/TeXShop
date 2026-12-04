@@ -119,6 +119,27 @@ static inline NSArray *TSPreviewInversionFilters(void) {
     return filters;
 }
 
+// A color as the luminosity filter shows it, as Core Image renders it by default (white comes out
+// #2D2D2D on macOS 27). Used for the band of a divider beside a Preview shown dark (#93).
+static inline NSColor *TSPreviewInvertedColor(NSColor *color) {
+    NSColor *srgb = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    if (!srgb) return color;
+    CIImage *image = [[CIImage imageWithColor:[[CIColor alloc] initWithColor:srgb]] imageByCroppingToRect:CGRectMake(0, 0, 1, 1)];
+    for (CIFilter *filter in TSPreviewInversionFilters()) {
+        [filter setValue:image forKey:kCIInputImageKey];
+        image = filter.outputImage;
+    }
+    static CIContext *context;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ context = [CIContext contextWithOptions:nil]; });
+    uint8_t pixel[4] = {0, 0, 0, 255};
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    if (image)
+        [context render:image toBitmap:pixel rowBytes:4 bounds:CGRectMake(0, 0, 1, 1) format:kCIFormatRGBA8 colorSpace:space];
+    CGColorSpaceRelease(space);
+    return [NSColor colorWithSRGBRed:pixel[0] / 255.0 green:pixel[1] / 255.0 blue:pixel[2] / 255.0 alpha:1];
+}
+
 // NSScrollPocket and the backdrop behind it fill the band under the title bar.
 // On macOS 26 and later, where the preview runs under the toolbar, AppKit copies
 // the scroll view's appearance onto that title bar. The pocket has to keep the
@@ -348,6 +369,12 @@ static inline BOOL TSPreviewFullScreenChromeIsDark(NSView *view) {
     return view.window != nil && objc_getAssociatedObject(view.window, TSPreviewFullScreenDarkKey) != nil;
 }
 
+// The gutter around the pages is drawn in Aqua, and inverted when the pages are; only full
+// screen with pages that are not inverted leaves it on the dark window.
+static inline BOOL TSPreviewGutterIsAqua(NSView *view, BOOL invert) {
+    return invert || !TSPreviewFullScreenChromeIsDark(view);
+}
+
 static inline void TSPreviewMatchScrollerKnob(NSScrollView *scrollView, BOOL invert) {
     NSScrollerKnobStyle style = invert ? NSScrollerKnobStyleLight : NSScrollerKnobStyleDark;
     scrollView.scrollerKnobStyle = style;
@@ -391,7 +418,7 @@ static inline void TSApplyPreviewInversion(NSScrollView *scrollView, BOOL invert
         // Full screen keeps this view on the dark window. The pages stay as they were.
         // An inverted preview still draws the view light and inverts it: clearing the
         // appearance as well would invert the dark view back toward light.
-        if (TSPreviewFullScreenChromeIsDark(scrollView) && !invert) {
+        if (!TSPreviewGutterIsAqua(scrollView, invert)) {
             subview.appearance = nil;
             subview.contentFilters = @[];
         } else {

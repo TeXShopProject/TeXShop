@@ -80,6 +80,7 @@ program = r'''
 #import <Quartz/Quartz.h>
 #import "TestAppKitIsolation.h"
 #import "TSPDFScreenRendering.h"
+#import "TSPreviewSplitDivider.h"
 #define MOJAVEORHIGHER 1
 APPEARANCE
 @interface MemoryDefaults : NSUserDefaults

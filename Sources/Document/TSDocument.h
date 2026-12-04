@@ -861,6 +861,9 @@ enum RootCommand
 @property (weak, readonly) NSTextView *reverseSyncTextView;
 // The color of the selection in the source (the theme's, or the system's: TSColorSupport), set with the theme's colors.
 @property (strong) NSColor *sourceSelectionColor;
+// The background the theme gives the source, which a flash of the background leaves alone; the divider
+// of a split source is set apart from it (#93).
+@property (strong) NSColor *sourceThemeBackgroundColor;
 // The theme of this document's windows chosen in Source › Theme, and its colors; nil while they follow Settings.
 @property (copy) NSString *windowThemeTitle;
 @property (strong) NSDictionary *windowThemeColors;

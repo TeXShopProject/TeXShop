@@ -314,6 +314,7 @@ static NSMutableArray<NSString *> *indicators, *flashSelections;
 NSColor *ReverseSyncColor, *ImageForegroundColor, *ImageBackgroundColor, *PreviewDirectSyncColor;
 extern NSColor *InvisibleColor;
 #import "TSThemeAlpha.h"
+#import "TSPreviewSplitDivider.h"
 @interface TSDocument : NSObject {
     @public
     BOOL tagLine, fileIsTex, isLoading, firstTime, lineNumbersShowing, invisibleCharactersShowing, showIndexColor,
@@ -340,6 +341,8 @@ extern NSColor *InvisibleColor;
 @property BOOL blockCursor, fileIsXML, syntaxColor, syntaxcolorEntry, useExplColor, coloringWaitsForMarkedText;
 // The selection of the source and the view marked by a reverse sync (TSDocument).
 @property (strong) NSColor *sourceSelectionColor;
+// The background of the theme, which the split dividers read (TSDocument).
+@property (strong) NSColor *sourceThemeBackgroundColor;
 @property (weak) NSTextView *reverseSyncTextView;
 @property (getter=textSelectionYellow) BOOL textSelectionYellow;
 @property (strong) TSSyntaxColorScheme *syntaxColorScheme;
