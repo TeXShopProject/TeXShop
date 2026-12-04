@@ -16,7 +16,7 @@ from source_tree import source_file
 MUTATIONS = {
     'not-allowed': ('TSToolbarController.m', '                    skAutoCompleteID,\n                    skShowFullPathID,\n', '                    skAutoCompleteID,\n'),
     'not-allowed-without-sharing': ('TSToolbarController.m', ' \t\t\t\t\tskAutoCompleteID,\n                    skShowFullPathID,\n', ' \t\t\t\t\tskAutoCompleteID,\n'),
-    'preview-side': ('TSToolbarController.m', 'kSplitID, skAutoCompleteID, skShowFullPathID, nil]', 'kSplitID, skAutoCompleteID, nil]'),
+    'preview-side': ('TSToolbarController.m', 'kSplitID, skAutoCompleteID, skShowFullPathID, TSWindowThemeToolbarID, nil]', 'kSplitID, skAutoCompleteID, TSWindowThemeToolbarID, nil]'),
     'shares-source-button': ('TSToolbarController.m', 'customView:[self showFullPathSplitButton]]', 'customView:showFullPathButton]'),
     'own-labels': ('TSToolbarController.m', 'key:kShowFullPathID\n\t\t\t\t\t\t\t\t\t\t\t\t   customView:[self showFullPathSplitButton]]',
                    'key:itemIdent\n\t\t\t\t\t\t\t\t\t\t\t\t   customView:[self showFullPathSplitButton]]'),

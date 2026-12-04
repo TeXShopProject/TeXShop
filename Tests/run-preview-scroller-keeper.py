@@ -48,8 +48,9 @@ MUTATIONS = {
         '    return magnification > 1 ? top * magnification : top;\n',
         '    return top * magnification;\n'),
     # The Preview views do not use the keeper.
-    'not-installed': ('MyPDFKitView.m', '    [super setDocument:document];\n    [TSPreviewScrollerKeeper installInView:self];\n',
-        '    [super setDocument:document];\n'),
+    # Setting a document does not install the keeper (the call in viewDidMoveToWindow stays).
+    'not-installed': ('MyPDFKitView.m', '    TSPreviewSetDocument(self, ^{ [super setDocument:document]; });\n    [TSPreviewScrollerKeeper installInView:self];\n',
+        '    TSPreviewSetDocument(self, ^{ [super setDocument:document]; });\n'),
     'scale-not-kept': ('MyPDFKitView.m', '    TSPreviewChangeScale(self, ^{ [super setScaleFactor: scale]; });\n',
         '    [super setScaleFactor: scale];\n'),
 }

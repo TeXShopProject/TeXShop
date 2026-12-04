@@ -17,8 +17,11 @@ MUTATIONS = {
     'regular-button': ('Base', ' controlSize="small" borderStyle="border"', ' borderStyle="border"'),
     'clipped-title': ('ja', 'x="175" y="5" width="81" height="20"', 'x="196" y="5" width="60" height="20"'),
     'near-corner': ('fr', 'x="182" y="5" width="74" height="20"', 'x="194" y="5" width="74" height="20"'),
-    'fixed-button': ('de', 'flexibleMinX="YES" flexibleMaxY="YES"/>\n                        <buttonCell key="cell" type="push" title="Compila"',
-                     'flexibleMaxY="YES"/>\n                        <buttonCell key="cell" type="push" title="Compila"'),
+    # The German Typeset button of the Experiment source (id Cgj-nm-nhy) does not follow the right edge.
+    'fixed-button': ('de', 'id="Cgj-nm-nhy">\n                        <rect key="frame" x="192" y="5" width="64" height="20"/>\n'
+                           '                        <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMaxY="YES"/>\n',
+                     'id="Cgj-nm-nhy">\n                        <rect key="frame" x="192" y="5" width="64" height="20"/>\n'
+                     '                        <autoresizingMask key="autoresizingMask" flexibleMaxY="YES"/>\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))

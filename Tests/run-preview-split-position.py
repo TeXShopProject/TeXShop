@@ -54,7 +54,7 @@ fragments = [('complete method: ' + text.split('\n')[0], source, text)
 
 for problem, old, new in (
         ('first-not-restored', 'TSPreviewPaneRestore(firstView, firstTop);', ''),
-        ('switch-not-swapped', 'TSPreviewPaneRestore(upperView, lower);', 'TSPreviewPaneRestore(upperView, upper);'),
+        ('switch-not-swapped', 'TSPreviewPaneRestoreAt(upperView, lower, [upperView readableTopInWindow]);', 'TSPreviewPaneRestoreAt(upperView, upper, [upperView readableTopInWindow]);'),
         ('shift-not-same', 'TSPreviewPaneRestore(secondView, firstTop);', ';'),
         ('second-not-saved', '[secondView saveLocation];', ''),
         # A part dragged away: the part in use stays, not the one that can be seen.
@@ -83,23 +83,23 @@ for problem, old, new in (
         ('bottom-stays-single-page', '    BOOL staysBelow = keepsSecondPart && self.horizontal &&\n        (secondView.displayMode == kPDFDisplaySinglePageContinuous || secondView.displayMode == kPDFDisplayTwoUpContinuous);',
          '    BOOL staysBelow = keepsSecondPart && self.horizontal;'),
         ('popups-pulled-in', '    if (! continuesBelow)\n        [self keepPinnedLinkPreviewsInView];', '    [self keepPinnedLinkPreviewsInView];'),
-        ('restore-before-layout', '    [self.pdfKitSplitView adjustSubviews];\n    [self.pdfKitSplitView layoutSubtreeIfNeeded];\n    TSPreviewPaneRestore', '    TSPreviewPaneRestore')):
+        ('restore-before-layout', '    [self.pdfKitSplitView adjustSubviews];\n    [self.pdfKitSplitView layoutSubtreeIfNeeded];\n    // Only at the same magnification', '    // Only at the same magnification')):
     if args.mutation == problem:
-        assert split.count(old) + parts.count(old) + folded.count(old) >= 1, problem
+        assert split.count(old) + parts.count(old) + folded.count(old) == 1, problem
         split, parts, folded = split.replace(old, new), parts.replace(old, new), folded.replace(old, new)
 if args.mutation == 'deferred-restore':
     # Putting the place back once more later undoes what the user did in between.
-    old = '    TSPreviewPaneRestore(firstView, firstTop);\n    if (self.windowIsSplit)'
+    old = '    else\n        TSPreviewPaneRestore(firstView, firstTop);\n'
     assert split.count(old) == 1
-    split = split.replace(old, '    TSPreviewPaneRestore(firstView, firstTop);\n'
-                          '    dispatch_async(dispatch_get_main_queue(), ^{ TSPreviewPaneRestore(firstView, firstTop); });\n    if (self.windowIsSplit)')
-    old = '    TSPreviewPaneRestore(lowerView, upper);\n'
+    split = split.replace(old, '    else {\n        TSPreviewPaneRestore(firstView, firstTop);\n'
+                          '        dispatch_async(dispatch_get_main_queue(), ^{ TSPreviewPaneRestore(firstView, firstTop); });\n    }\n')
+    old = '    TSPreviewPaneRestoreAt(lowerView, upper, [lowerView readableTopInWindow]);\n'
     assert parts.count(old) == 1
-    parts = parts.replace(old, old + '    dispatch_async(dispatch_get_main_queue(), ^{ TSPreviewPaneRestore(upperView, lower); });\n')
+    parts = parts.replace(old, old + '    dispatch_async(dispatch_get_main_queue(), ^{ TSPreviewPaneRestoreAt(upperView, lower, [upperView readableTopInWindow]); });\n')
 if args.mutation == 'edge-ignores-flip':
-    old = 'CGFloat top = clip.isFlipped ? NSMinY(bounds) + insets.top : NSMaxY(bounds) - insets.top;'
+    old = 'CGFloat top = clip.isFlipped ? NSMinY(bounds) + insets.top * scaleY : NSMaxY(bounds) - insets.top * scaleY;'
     assert header_source.count(old) == 1
-    header_source = header_source.replace(old, 'CGFloat top = NSMaxY(bounds) - insets.top;')
+    header_source = header_source.replace(old, 'CGFloat top = NSMaxY(bounds) - insets.top * scaleY;')
 
 program = r'''
 #import <Cocoa/Cocoa.h>

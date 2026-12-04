@@ -40,10 +40,16 @@ MUTATIONS = {
         'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 495;\n', 'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 999;\n'),
     'minimum-too-weak': ('TSFullSplitDivider.m',
         'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 495;\n', 'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 240;\n'),
+    # A drag of the divider folds a side at another width than half its minimum; a drag out of
+    # the edge still uses the shared half.
     'fold-at-the-minimum': ('TSFullSplitDivider.m',
-        '    CGFloat proposed = pointer - self.grabOffset, half = minimum / 2;\n', '    CGFloat proposed = pointer - self.grabOffset, half = minimum;\n'),
+        '    NSView *side = [self sideFoldedAtPosition:pointer - self.grabOffset];\n',
+        '    CGFloat proposed = pointer - self.grabOffset, half = minimum;\n'
+        '    NSView *side = proposed < half ? splitView.subviews.firstObject : proposed > [self sharedWidth] - half ? splitView.subviews.lastObject : nil;\n'),
     'fold-only-at-the-edge': ('TSFullSplitDivider.m',
-        '    CGFloat proposed = pointer - self.grabOffset, half = minimum / 2;\n', '    CGFloat proposed = pointer - self.grabOffset, half = 10;\n'),
+        '    NSView *side = [self sideFoldedAtPosition:pointer - self.grabOffset];\n',
+        '    CGFloat proposed = pointer - self.grabOffset, half = 10;\n'
+        '    NSView *side = proposed < half ? splitView.subviews.firstObject : proposed > [self sharedWidth] - half ? splitView.subviews.lastObject : nil;\n'),
     'narrow-window-minimum-fixed': ('TSFullSplitDivider.m',
         '            width.constant = minimum;\n', '            ;\n'),
     'delegate-again': ('TSFullSplitDivider.m',
@@ -54,8 +60,12 @@ MUTATIONS = {
         '        ? offset : thickness / 2;\n', '        ? thickness / 2 : thickness / 2;\n'),
     'press-not-watched': ('TSFullSplitDivider.m',
         '            [weakSelf notePress:event];\n', ''),
+    # The side dragged out of its edge opens at once, however near the edge the pointer is.
     'edge-opens-at-once': ('TSFullSplitDivider.m',
-        '        if (width < minimum / 2) {\n', '        if (width < 0) {\n'),
+        '        NSView *folded = [self sideFoldedAtPosition:x];\n',
+        '        NSView *folded = [self sideFoldedAtPosition:x];\n'
+        '        if (folded == (leading ? splitView.subviews.firstObject : splitView.subviews.lastObject))\n'
+        '            folded = nil;\n'),
 
     'fold-remembered': ('TSFullSplitDivider.m',
         '                [self putBackRememberedShare];\n                if (self.shareAtDragStart > 0)\n',

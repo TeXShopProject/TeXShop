@@ -56,14 +56,19 @@ if args.mutation == 'scroll-appearance':
     old = '    scrollView.appearance = nil;\n'
     assert appearance.count(old) == 1, args.mutation
     appearance = appearance.replace(old, '    scrollView.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];\n', 1)
-elif args.mutation == 'bar-appearance':
-    old = '            subview.appearance = nil;\n'
+elif args.mutation in ('bar-appearance', 'bar-filters'):
+    # Only the branch of the scroll bars, the clip and the pocket; the band and the gutter keep theirs.
+    old = ('            // onto an overlay scroller, so the bar would leave the system appearance.\n'
+           '            subview.appearance = nil;\n'
+           '            subview.contentFilters = @[];\n')
+    new = ('            // onto an overlay scroller, so the bar would leave the system appearance.\n'
+           '            subview.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];\n'
+           '            subview.contentFilters = @[];\n') if args.mutation == 'bar-appearance' else (
+           '            // onto an overlay scroller, so the bar would leave the system appearance.\n'
+           '            subview.appearance = nil;\n'
+           '            subview.contentFilters = TSPreviewInversionFilters();\n')
     assert appearance.count(old) == 1, args.mutation
-    appearance = appearance.replace(old, '            subview.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];\n', 1)
-elif args.mutation == 'bar-filters':
-    old = '            subview.contentFilters = @[];\n'
-    assert appearance.count(old) == 1, args.mutation
-    appearance = appearance.replace(old, '            subview.contentFilters = TSPreviewInversionFilters();\n', 1)
+    appearance = appearance.replace(old, new, 1)
 elif args.mutation == 'document-filters':
     # The 6.00 beta 4 filters on the document view: views there are magnified, and the pages blur.
     old = '    documentView.contentFilters = @[];\n'

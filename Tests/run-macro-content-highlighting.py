@@ -21,8 +21,8 @@ SYNTAX = {p.name: p.read_text(encoding='utf-8') for p in (ROOT / 'Sources/Syntax
 MUTATIONS = {
     'no-follow': ('editor', '        [self.contentHighlighter followEdits];\n', ''),
     'ignores-setting': ('editor', 'if (![SUD boolForKey:SyntaxColoringEnabledKey]) {', 'if (NO) {'),
-    # The contents get a plain layout manager, which does not draw the Advanced Find highlights.
-    'plain-layout-manager': ('editor', 'NSLayoutManager *layout = [[TSAdvancedFindLayoutManager alloc] init];',
+    # The contents get a plain layout manager, which does not draw the highlights of the contents.
+    'plain-layout-manager': ('editor', 'NSLayoutManager *layout = [[TSMacroContentLayoutManager alloc] init];',
                              'NSLayoutManager *layout = [[NSLayoutManager alloc] init];'),
     'theme-not-followed': ('editor', '        self.contentHighlighter.scheme = scheme;\n', ''),
     'fullwidth-switch-ignored': ('editor', '[SUD boolForKey:HighlightFullwidthSymbolsKey] && ', ''),

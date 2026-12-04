@@ -27,7 +27,9 @@ MUTATIONS = {
     # A carriage return is not a separator (#65 audit).
     # The menu items show their images also on macOS 27, where AppKit usually hides them.
     'menu-images-hidden-on-27': ('if (@available(macOS 27.0, *)) choice.preferredImageVisibility = NSMenuItemImageVisibilityVisible;', ''),
-    'menu-without-images': ('            choice.image = TSPreviewLayoutImage(tag);\n', ''),
+    # The Page Layout menu shows no images; the arrangement menu keeps its own.
+    'menu-without-images': ('        choice.image = layout ? TSPreviewLayoutImage(tag) : TSPreviewArrangementImage(tag, NO, NO);\n',
+                            '        choice.image = layout ? nil : TSPreviewArrangementImage(tag, NO, NO);\n'),
     'cr-not-separator': ('@" ,\\n\\r\\t\\f"', '@" ,\\n\\t"'),
     # Command letters read together: a close followed at once by a move is lost (#65 audit).
     'commands-read-together': ('        unichar next = [data characterAtIndex:scanner.scanLocation];\n        if ([commands characterIsMember:next]) {\n            command = next;\n            scanner.scanLocation += 1;',

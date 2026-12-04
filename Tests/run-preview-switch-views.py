@@ -68,7 +68,9 @@ MUTATIONS = {
     'unsplit-format-shared': ('view', '        if (pageStyle != otherViewPageStyle) {', '        if (NO) {'),
     'unsplit-magnification-shared': ('view', '            [self setMagnification:otherViewScale];\n', '            ;\n'),
     'unsplit-fit-lost': ('view', '        if (otherViewAutoScales)\n', '        if (NO)\n'),
-    'unsplit-resize-lost': ('view', '        resizeOption = otherViewResizeOption;\n        // The selection shown', '        // The selection shown'),
+    # The resize option set again after the magnification (which sets its own) is not; the one
+    # set before the magnification stays.
+    'unsplit-resize-lost': ('view', '        resizeOption = otherViewResizeOption;\n        [self settlePagedScrollers];\n', '        [self settlePagedScrollers];\n'),
     'unsplit-place-lost': ('view', '        [self setCurrentSelection:TSSelectionInDocument(otherViewSelection, self.document)];\n        TSPreviewPaneRestore(self, otherViewPlace);\n', '        [self setCurrentSelection:TSSelectionInDocument(otherViewSelection, self.document)];\n'),
     'unsplit-selection-shared': ('view', '        [self setCurrentSelection:TSSelectionInDocument(otherViewSelection, self.document)];\n', ''),
     'unsplit-popup-shared': ('view', '    TSLinkPreviewView *popup = [self detachPinnedLinkPreviewWithWindowFrame:&popupFrame];\n', '    TSLinkPreviewView *popup = nil;\n'),

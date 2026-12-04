@@ -34,7 +34,8 @@ MUTATIONS = {
     'frames-swapped': ('method', 'start + secondSeen + (firstFrame - firstSeen)', 'start + (sideBySide ? NSWidth(second.frame) : NSHeight(second.frame))'),
     'tops-left': ('method', '    [TSPreviewSplitDivider scrollTextView: firstText toCharacter: firstTop offset: firstOffset];\n    [TSPreviewSplitDivider scrollTextView: secondText toCharacter: secondTop offset: secondOffset];\n', ''),
     'left-forgotten': ('method', '    TSSourcePartScrollToSeenLeft(first, firstLeft);\n    TSSourcePartScrollToSeenLeft(second, secondLeft);\n', ''),
-    'status-bar-left': ('method', '    [self.sourceStatusBar selectionDidChange];\n}', '}'),
+    'status-bar-left': ('method', '    TSSourcePartScrollToSeenLeft(second, secondLeft);\n\n    [self.sourceStatusBar selectionDidChange];\n',
+                        '    TSSourcePartScrollToSeenLeft(second, secondLeft);\n\n'),
     # A source that is not split (TSSourceOtherView.h).
     'unsplit-ignored': ('method', '        [self.sourceOtherView switchTextView: textView1];\n', ''),
     'unsplit-status-bar-left': ('method', '        [self.sourceOtherView switchTextView: textView1];\n        [self.sourceStatusBar selectionDidChange];\n', '        [self.sourceOtherView switchTextView: textView1];\n'),
