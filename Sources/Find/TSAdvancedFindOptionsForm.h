@@ -44,9 +44,11 @@ NS_SWIFT_NAME(AdvancedFindOptionsForm)
 /// elsewhere (a recent search was chosen).
 - (void)reloadTextualOptions:(TSRegexFindOptions)textualOptions regularExpressionOptions:(TSRegexFindOptions)regularExpressionOptions
            replacementSyntax:(TSRegexReplacementSyntax)replacementSyntax;
-/// The titles of the check boxes that `options` turns on, of the kind of search it makes (text or regular
-/// expression, plus "Treat ¥ as \\"), as the form shows them.
-+ (NSArray<NSString *> *)titlesOfOptions:(TSRegexFindOptions)options;
+/// The options that `options` turns on, one line for each section of the form ("Text Search: Match whole words
+/// only, …"), the section of the kind of search it makes first, then the replacement syntax if `showsSyntax`.
+/// Both kinds are described: a recent search keeps the options of the kind it does not use as well.
++ (NSArray<NSString *> *)descriptionsOfOptions:(TSRegexFindOptions)options replacementSyntax:(TSRegexReplacementSyntax)syntax
+                                   showsSyntax:(BOOL)showsSyntax;
 - (void)insertTitle:(NSString *)title rows:(NSArray<NSView *> *)rows;
 
 @end

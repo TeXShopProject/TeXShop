@@ -305,7 +305,8 @@ static void TestRecentSearches(void)
                                 @{@"version": @1, @"find": @"x", @"options": @0, @"replace": @"y"},
                                 @{@"version": @1, @"find": @"x", @"options": @0, @"replacementSyntax": @0},
                                 @{@"version": @YES, @"find": @"x", @"options": @0}, @{@"version": @1, @"find": @"x", @"options": @1.5},
-                                @{@"version": @1, @"find": @"x", @"options": @(-1)}])
+                                @{@"version": @1, @"find": @"x", @"options": @(-1)}, @{@"version": @1, @"find": @"x", @"options": @1.0},
+                                @{@"version": @1, @"find": @"x", @"options": @(INFINITY)}, @{@"version": @1.0, @"find": @"x", @"options": @0}])
         Check(![TSAdvancedFindRecentSearch recentSearchWithPropertyList:bad], [NSString stringWithFormat:@"no record from %@", bad]);
     Check(![TSAdvancedFindRecentSearch recentSearchWithPropertyList:@"x"], @"no record from a string (the histories before 6.00)");
 
@@ -314,6 +315,19 @@ static void TestRecentSearches(void)
     [defaults setObject:@[@"old"] forKey:@"AdvancedFindHistory"];
     TSAdvancedFindSettings *settings = [[TSAdvancedFindSettings alloc] initWithDefaults:defaults findPasteboard:nil];
     Check(settings.recentSearches.count == 0, @"the strings of earlier versions are not read");
+    {
+        // What a later version stored stays when this version notes a search or keeps fewer
+        NSDictionary *later = @{@"version": @2, @"find": @"future", @"options": @0, @"scope": @"all"};
+        TSMemoryDefaults *mixed = [TSMemoryDefaults new];
+        [mixed setObject:@[later, @{@"version": @1, @"find": @"now", @"options": @0}] forKey:@"AdvancedFindRecentSearches"];
+        TSAdvancedFindSettings *kept = [[TSAdvancedFindSettings alloc] initWithDefaults:mixed findPasteboard:nil];
+        kept.findString = @"next";
+        [kept noteFindString];
+        kept.historyLimit = 1;
+        NSArray *stored = [mixed arrayForKey:@"AdvancedFindRecentSearches"];
+        Check(kept.recentSearches.count == 1 && [kept.recentSearches[0].findString isEqualToString:@"next"] && [stored containsObject:later]
+              && [stored.lastObject isEqual:later], [NSString stringWithFormat:@"a record of a later version is not read, and stays after noting and trimming (%@)", stored]);
+    }
     settings.options = TSRegexFindDefaultOptions;
     settings.findString = @"alpha";
     settings.replaceString = @"ALPHA";
@@ -432,6 +446,28 @@ static void TestRecentSearches(void)
     Check(s.recentSearches.count == 1 && [s.recentSearches[0].replaceString isEqualToString:@"Ω"] && (s.recentSearches[0].options & TSRegexFindWholeWord)
           && [view.string containsString:@"Ω"], @"Replace All that replaced notes the replacement with its options");
     [view.undoManager undo];
+    // Replace All notes the conditions it started with, not those of the fields when it ends (#94 audit)
+    [s clearHistories];
+    s.replaceString = @"Ψ";
+    s.replacementSyntax = TSRegexReplacementSyntaxICU;
+    [controller performAction:TSAdvancedFindActionReplaceAll inTextView:view];
+    BOOL running = controller.runningTask != nil;
+    s.findString = @"other";
+    s.replaceString = @"changed";
+    s.options = TSRegexFindDefaultOptions | TSRegexFindRegularExpression;
+    s.replacementSyntax = TSRegexReplacementSyntaxOgreKit;
+    TSTestWaitForTask(controller, 60);
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    TSAdvancedFindRecentSearch *noted = s.recentSearches.firstObject;
+    Check(running && s.recentSearches.count == 1 && [noted.findString isEqualToString:@"alpha"] && [noted.replaceString isEqualToString:@"Ψ"]
+          && (noted.options & TSRegexFindWholeWord) && !(noted.options & TSRegexFindRegularExpression) && noted.replacementSyntax == TSRegexReplacementSyntaxICU
+          && [s.replaceHistory isEqualToArray:@[@"Ψ"]] && [view.string containsString:@"Ψ"],
+          @"Replace All notes the fields and options it started with, though they changed while it ran");
+    [view.undoManager undo];
+    s.findString = @"alpha";
+    s.replaceString = @"Ω";
+    s.options = TSRegexFindDefaultOptions | TSRegexFindWholeWord;
+    s.replacementSyntax = TSRegexReplacementSyntaxICU;
     [s clearHistories];
     ReplaceAllVeto *veto = [ReplaceAllVeto new];
     view.delegate = veto;
@@ -809,6 +845,35 @@ static void TestPanel(NSString *_Nullable imageDirectory)
     NSString *spoken = replaceItem.view.accessibilityLabel;
     Check([spoken containsString:L(@"AdvancedFind.RecentSearch.MatchCase", @"Match case")] && [spoken containsString:L(@"AdvancedFind.RegularExpression", @"Regular expression")]
           && ![plainItem.view.accessibilityLabel containsString:L(@"AdvancedFind.RecentSearch.MatchCase", @"Match case")], @"VoiceOver reads the two options that are on");
+    {
+        // Two searches that differ only in what the other kind of search keeps (#94 audit 1) are told apart
+        TSAdvancedFindSettings *pair = [[TSAdvancedFindSettings alloc] initWithDefaults:[TSMemoryDefaults new] findPasteboard:[NSPasteboard pasteboardWithUniqueName]];
+        void (^note)(NSString *, NSString *, TSRegexFindOptions, TSRegexReplacementSyntax) = ^(NSString *find, NSString *replace, TSRegexFindOptions options, TSRegexReplacementSyntax syntax) {
+            pair.options = options;
+            pair.findString = find;
+            pair.replaceString = replace ?: @"";
+            pair.replacementSyntax = syntax;
+            [pair noteSearch:[pair currentSearchReplacing:replace != nil]];
+        };
+        TSRegexFindOptions regex = (TSRegexFindDefaultOptions | TSRegexFindRegularExpression) & ~TSRegexFindWholeWord;
+        TSRegexFindOptions text = TSRegexFindDefaultOptions & ~(TSRegexFindRegularExpression | TSRegexFindDotMatchesLineSeparators);
+        note(@"alpha", nil, regex | TSRegexFindWholeWord, TSRegexReplacementSyntaxICU);
+        note(@"alpha", nil, regex, TSRegexReplacementSyntaxICU);
+        note(@"beta", @"b", text, TSRegexReplacementSyntaxICU);
+        note(@"beta", @"b", text, TSRegexReplacementSyntaxOgreKit);
+        NSMenu *menu = [panel historyMenuForField:0 width:300 settings:pair];
+        // Latest first: beta OgreKit, beta ICU, alpha without, alpha with whole words
+        NSView *betaOgre = menu.itemArray[1].view, *betaICU = menu.itemArray[2].view, *alphaPlain = menu.itemArray[3].view, *alphaWhole = menu.itemArray[4].view;
+        NSString *wholeWord = L(@"AdvancedFind.WholeWord", @"Match whole words only");
+        Check(pair.recentSearches.count == 4 && ![alphaPlain.toolTip isEqualToString:alphaWhole.toolTip] && ![betaOgre.toolTip isEqualToString:betaICU.toolTip]
+              && ![alphaPlain.accessibilityHelp ?: @"" isEqualToString:alphaWhole.accessibilityHelp ?: @""]
+              && ![betaOgre.accessibilityHelp ?: @"" isEqualToString:betaICU.accessibilityHelp ?: @""],
+              [NSString stringWithFormat:@"searches that differ only in the values kept for the other kind of search are told apart (%@ | %@)", alphaPlain.toolTip, alphaWhole.toolTip]);
+        Check(![alphaPlain.toolTip containsString:wholeWord]
+              && [alphaWhole.toolTip containsString:[NSString stringWithFormat:@"%@: %@", L(@"AdvancedFind.Section.Text", @"Text Search"), wholeWord]]
+              && [betaOgre.toolTip containsString:L(@"AdvancedFind.Syntax.OgreKit", @"OgreKit (\\1)")] && [betaICU.toolTip containsString:L(@"AdvancedFind.Syntax.ICU", @"ICU ($1)")],
+              [NSString stringWithFormat:@"the values kept for the other kind are under its section, and a replacement names its syntax (%@ | %@)", alphaWhole.toolTip, betaOgre.toolTip]);
+    }
     // Choosing puts the search back, and nothing is noted
     settings.replaceString = @"keep?";
     [history performActionForItemAtIndex:1];

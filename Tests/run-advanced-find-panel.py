@@ -90,8 +90,8 @@ MUTATIONS = {
         'NSString *replaceString = search.replaceString ?: @"";', 'NSString *replaceString = search.replaceString ?: _replaceString;'),
     'a record keeps unknown option bits': ('TSAdvancedFindSettings.m', '_options = options & TSAdvancedFindRecordedOptions;', '_options = options;'),
     'a record reads a Boolean as an integer': ('TSAdvancedFindSettings.m',
-        'if (![value isKindOfClass:[NSNumber class]] || CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID())',
-        'if (![value isKindOfClass:[NSNumber class]])'),
+        'return [value isKindOfClass:[NSNumber class]] && CFGetTypeID((__bridge CFTypeRef)value) != CFBooleanGetTypeID()',
+        'return [value isKindOfClass:[NSNumber class]]'),
     'a search with a syntax is read': ('TSAdvancedFindSettings.m',
         'if ((replace == nil) != (syntax == nil) || (replace && ![replace isKindOfClass:[NSString class]]))',
         'if (replace && ![replace isKindOfClass:[NSString class]])'),
@@ -102,6 +102,19 @@ MUTATIONS = {
         '    [self.settings restoreRecentSearch:search];', '    self.settings.findString = search.findString;'),
     'the tooltip leaves out the other options': ('TSAdvancedFindPanelController+History.m',
         '        [tip addObjectsFromArray:TSOtherConditions(search)];\n', ''),
+    # #94 audit, round 1
+    'the tooltip describes only the kind of search in use': ('TSAdvancedFindOptionsForm.m',
+        '    if (options & TSRegexFindRegularExpression) {\n        if (regex) [lines addObject:regex];\n        if (syntaxLine) [lines addObject:syntaxLine];\n        if (text) [lines addObject:text];',
+        '    if (options & TSRegexFindRegularExpression) {\n        if (regex) [lines addObject:regex];\n        if (syntaxLine) [lines addObject:syntaxLine];\n        text = nil;'),
+    'the syntax of a text replacement is not described': ('TSAdvancedFindOptionsForm.m',
+        '        if (regex) [lines addObject:regex];\n        if (syntaxLine) [lines addObject:syntaxLine];\n    }',
+        '        if (regex) [lines addObject:regex];\n    }'),
+    'a record of a later version is dropped': ('TSAdvancedFindSettings.m', '        if (TSIsLaterRecord(item))\n', '        if (NO)\n'),
+    'Replace All notes the fields as they are when it ends': ('TSAdvancedFindController+Tasks.m',
+        '        [self.settings noteSearch:search];\n        NSUndoManager *undo = textView.undoManager;',
+        '        [self.settings noteSearch:[self.settings currentSearchReplacing:YES]];\n        NSUndoManager *undo = textView.undoManager;'),
+    'a floating-point number is read as an option': ('TSAdvancedFindSettings.m',
+        '        && !CFNumberIsFloatType((__bridge CFNumberRef)value);', ';'),
 }
 
 

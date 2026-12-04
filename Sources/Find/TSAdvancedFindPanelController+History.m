@@ -14,17 +14,12 @@ static NSString *TSHistoryLine(NSString *string)
     return line;
 }
 
-/// What a recent search keeps beyond its strings and the two options its icons show: the other options and the
-/// syntax of a replacement, one line each, for the tooltip and VoiceOver.
+/// What a recent search keeps beyond its strings and the two options its icons show: the other options of both
+/// kinds of search, a section a line, and the syntax of a replacement, for the tooltip and VoiceOver.
 static NSArray<NSString *> *TSOtherConditions(TSAdvancedFindRecentSearch *search)
 {
-    NSMutableArray<NSString *> *lines = [[TSAdvancedFindOptionsForm titlesOfOptions:search.options] mutableCopy];
-    if (search.isReplacement && (search.options & TSRegexFindRegularExpression)) {
-        NSString *syntax = search.replacementSyntax == TSRegexReplacementSyntaxOgreKit ? TSLocalized(@"AdvancedFind.Syntax.OgreKit", @"OgreKit (\\1)")
-                                                                                     : TSLocalized(@"AdvancedFind.Syntax.ICU", @"ICU ($1)");
-        [lines addObject:[NSString stringWithFormat:@"%@ %@", TSLocalized(@"AdvancedFind.SyntaxLabel", @"Replacement syntax:"), syntax]];
-    }
-    return lines;
+    return [TSAdvancedFindOptionsForm descriptionsOfOptions:search.options replacementSyntax:search.replacementSyntax
+                                                showsSyntax:search.isReplacement];
 }
 
 /// One recent search in the find field's menu: the find string, under it the replacement string of a replacement,
@@ -209,7 +204,7 @@ static const CGFloat TSRecentLeft = 14, TSRecentRight = 10, TSBadgeWidth = 24, T
 - (nullable NSString *)accessibilityHelp
 {
     NSArray<NSString *> *others = TSOtherConditions(self.search);
-    return others.count > 0 ? [others componentsJoinedByString:@", "] : nil;
+    return others.count > 0 ? [others componentsJoinedByString:@"\n"] : nil;
 }
 
 - (NSArray *)accessibilityChildren { return @[]; }

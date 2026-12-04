@@ -50,20 +50,55 @@ static NSString *const TSSyntax = @"replacementSyntax";
     return options;
 }
 
-+ (NSArray<NSString *> *)titlesOfOptions:(TSRegexFindOptions)options
+/// The titles of the check boxes of `items` that `options` turns on, after the title of their section.
+static NSString *_Nullable TSSectionLine(NSString *key, NSString *english, const TSOptionItem *items, size_t count, TSRegexFindOptions options)
 {
     NSMutableArray<NSString *> *titles = [NSMutableArray array];
-    BOOL regex = (options & TSRegexFindRegularExpression) != 0;
-    const TSOptionItem *items = regex ? TSRegexItems : TSTextItems;
-    size_t count = regex ? sizeof TSRegexItems / sizeof TSRegexItems[0] : sizeof TSTextItems / sizeof TSTextItems[0];
     for (size_t i = 0; i < count; i++)
         if (options & items[i].option)
             [titles addObject:TSAdvancedFindLocalized(items[i].key, items[i].english)];
-    if (regex && (options & TSRegexFindUnescapesReplacement))
-        [titles addObject:TSAdvancedFindLocalized(@"AdvancedFind.Unescapes", @"Read \\n, \\t and other escapes in the replacement")];
-    if (options & TSRegexFindYenIsBackslash)
-        [titles addObject:TSAdvancedFindLocalized(@"AdvancedFind.YenIsBackslash", @"Treat ¥ as \\")];
-    return titles;
+    if (titles.count == 0)
+        return nil;
+    return [NSString stringWithFormat:@"%@: %@", TSAdvancedFindLocalized(key, english), [titles componentsJoinedByString:@", "]];
+}
+
++ (NSArray<NSString *> *)descriptionsOfOptions:(TSRegexFindOptions)options replacementSyntax:(TSRegexReplacementSyntax)syntax
+                                   showsSyntax:(BOOL)showsSyntax
+{
+    static const TSOptionItem TSRegexOnlyItems[] = {
+        {TSRegexFindIgnoreMetacharacters, @"AdvancedFind.IgnoreMetacharacters", @"Treat the find pattern literally"},
+        {TSRegexFindDotMatchesLineSeparators, @"AdvancedFind.DotMatchesLineSeparators", @". matches line breaks"},
+        {TSRegexFindAnchorsMatchLines, @"AdvancedFind.AnchorsMatchLines", @"^ and $ match at each line"},
+        {TSRegexFindUseUnixLineSeparators, @"AdvancedFind.UseUnixLineSeparators", @"Only Unix line breaks (LF) end lines"},
+        {TSRegexFindAllowCommentsAndWhitespace, @"AdvancedFind.Extended", @"Ignore spaces and # comments in the pattern"},
+        {TSRegexFindUnicodeWordBoundaries, @"AdvancedFind.UnicodeWordBoundaries", @"Use Unicode word boundaries"},
+        {TSRegexFindIgnoreEmptyMatches, @"AdvancedFind.IgnoreEmptyMatches", @"Ignore empty matches"},
+        {TSRegexFindUnescapesReplacement, @"AdvancedFind.Unescapes", @"Read \\n, \\t and other escapes in the replacement"},
+    };
+    static const TSOptionItem TSCommonItems[] = {{TSRegexFindYenIsBackslash, @"AdvancedFind.YenIsBackslash", @"Treat ¥ as \\"}};
+    NSString *text = TSSectionLine(@"AdvancedFind.Section.Text", @"Text Search", TSTextItems, sizeof TSTextItems / sizeof TSTextItems[0], options);
+    NSString *regex = TSSectionLine(@"AdvancedFind.Section.Regex", @"Regular Expression", TSRegexOnlyItems,
+                                    sizeof TSRegexOnlyItems / sizeof TSRegexOnlyItems[0], options);
+    NSString *syntaxLine = nil;
+    if (showsSyntax) {
+        NSString *name = syntax == TSRegexReplacementSyntaxOgreKit ? TSAdvancedFindLocalized(@"AdvancedFind.Syntax.OgreKit", @"OgreKit (\\1)")
+                                                                   : TSAdvancedFindLocalized(@"AdvancedFind.Syntax.ICU", @"ICU ($1)");
+        syntaxLine = [NSString stringWithFormat:@"%@ %@", TSAdvancedFindLocalized(@"AdvancedFind.SyntaxLabel", @"Replacement syntax:"), name];
+    }
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    // The kind of search the options make comes first; the other kind's values are kept for when it is chosen.
+    if (options & TSRegexFindRegularExpression) {
+        if (regex) [lines addObject:regex];
+        if (syntaxLine) [lines addObject:syntaxLine];
+        if (text) [lines addObject:text];
+    } else {
+        if (text) [lines addObject:text];
+        if (regex) [lines addObject:regex];
+        if (syntaxLine) [lines addObject:syntaxLine];
+    }
+    NSString *common = TSSectionLine(@"AdvancedFind.Section.Common", @"Both", TSCommonItems, 1, options);
+    if (common) [lines addObject:common];
+    return lines;
 }
 
 - (instancetype)initWithStyle:(TSAdvancedFindOptionsFormStyle)style textualOptions:(TSRegexFindOptions)textualOptions

@@ -32,12 +32,11 @@ static NSString *const TSRecentSearchReplaceKey = @"replace";
 static NSString *const TSRecentSearchOptionsKey = @"options";
 static NSString *const TSRecentSearchSyntaxKey = @"replacementSyntax";
 
-/// An integer stored as a number: not a Boolean, not a fraction.
+/// A number of an integer type, as this version stores it: not a Boolean, not a floating-point number.
 static BOOL TSIsInteger(id value)
 {
-    if (![value isKindOfClass:[NSNumber class]] || CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID())
-        return NO;
-    return !CFNumberIsFloatType((__bridge CFNumberRef)value) || [value doubleValue] == floor([value doubleValue]);
+    return [value isKindOfClass:[NSNumber class]] && CFGetTypeID((__bridge CFTypeRef)value) != CFBooleanGetTypeID()
+        && !CFNumberIsFloatType((__bridge CFNumberRef)value);
 }
 
 /// A dictionary that a later version may have stored (a version above 1): kept as it is, not read.
