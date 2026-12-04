@@ -50,6 +50,8 @@ MUTATIONS = {
     'no-index': lambda tables, books: books['es']['indexes'].pop('.helpindex'),
     # The Korean Core Spotlight index lacks the anchor of How to Use Marks.
     'missing-anchor': lambda tables, books: books['ko']['anchors']['.cshelpindex'].discard('marks'),
+    # The Japanese Help Viewer index lacks the anchor of the ? of the sheet that changes the encoding.
+    'missing-encoding-anchor': lambda tables, books: books['ja']['anchors']['.helpindex'].discard('change_encoding'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -62,10 +64,11 @@ if folder_name != 'TeXShopHelp':
     failures.append(f"Info.plist: CFBundleHelpBookFolder is {folder_name!r}, not 'TeXShopHelp'")
     folder_name = 'TeXShopHelp'
 
-# The anchors that the application opens (Edit › Marks › How to Use Marks…, the ? of TEX-root find, …).
+# The anchors that the application opens (Edit › Marks › How to Use Marks…, the ? of TEX-root find, the ? of
+# the sheet that changes the encoding, …), directly or through TSHelpAnchor.
 sources = '\n'.join(p.read_text(encoding='utf-8', errors='replace') for p in (ROOT / 'Sources').rglob('*.m'))
-wanted_anchors = set(re.findall(r'openHelpAnchor:@"([^"]+)"', sources))
-assert {'marks', 'texroot_search'} <= wanted_anchors, sorted(wanted_anchors)
+wanted_anchors = set(re.findall(r'(?:openHelpAnchor|openAnchor|anchor):\s*@"([^"]+)"', sources))
+assert {'marks', 'texroot_search', 'change_encoding'} <= wanted_anchors, sorted(wanted_anchors)
 
 lprojs = sorted(p for p in INTERFACES.glob('*.lproj') if p.name != 'Base.lproj')
 tables, books = {}, {}
