@@ -675,7 +675,7 @@ BOOL    annotationsFound;
         
         theBounds = [theSelection boundsForPage: thePage];
         
-        theBounds.size.width = 24.0; theBounds.size.height = 24.0;
+        theBounds.size.width = 20.0; theBounds.size.height = 20.0;
     }
     
     else
