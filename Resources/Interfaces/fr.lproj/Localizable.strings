@@ -61,7 +61,6 @@
 "%@ does not exist." = "%@ n'existe pas.";
 "%@ does not have the executable bit set." = "%@ ne possède pas le bit d'exécution activé.";
 "This file was opened with IsoLatin9 encoding." = "Ce fichier a été ouvert avec l'encodage IsoLatin9.";
-"The file could not be opened with %@ encoding because it was not saved with that encoding. If you wish to open in another encoding, close the window and open again." = "Le fichier n'a pu être ouvert avec l'encodage %@ parce qu’il n’a pas été enregistré avec celui-ci. Si vous souhaitez l’ouvrir dans un autre encodage, fermez la fenêtre et rouvrez-le.";
 "Error" = "Erreur";
 "This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead." = "Cette version de TeXShop requiert Mac OS X 10.4 ou plus. Utilisez plutôt TeXShop 1.37.";
 "Hard Wrap" = "Enrouler";
@@ -621,3 +620,23 @@
 "Show Source" = "Afficher la source";
 /* Tab at the edge of the single window, over the Preview folded away */
 "Show Preview" = "Afficher l’aperçu";
+
+/* Issue #90: the encoding in the status bar */
+"Change Text Encoding" = "Modification de l’encodage du texte";
+"Do you want to convert or reinterpret this document using “%@”?" = "Voulez-vous convertir le document ou bien le réinterpréter en utilisant « %@ » ?";
+"Encoding Change: Convert" = "Convertir";
+"Encoding Change: Reinterpret" = "Réinterpréter";
+"The document contains characters incompatible with “%@”." = "Le document contient des caractères incompatibles avec « %@ ».";
+"Incompatible characters are substituted or deleted when saving." = "Les caractères incompatibles sont soit remplacés, soit supprimés lors de l’enregistrement.";
+"Lossy Encoding: Change Encoding" = "Changer l’encodage";
+"The document has unsaved changes." = "Le document contient des modifications non enregistrées.";
+"Do you want to discard the changes and reopen the document using “%@”?" = "Voulez-vous vraiment éliminer vos modifications et rouvrir le document en utilisant « %@ » ?";
+"Reinterpret: Discard Changes" = "Annuler les modifications";
+"The document doesn’t have a file to reinterpret." = "Le document n’a pas de fichier à réinterpréter.";
+"The document could not be reinterpreted using text encoding “%@”." = "Le document n’a pas pu être réinterprété en utilisant l’encodage « %@ ».";
+"The document may have been saved using a different text encoding, or it may not be a text file." = "Le document a peut-être été enregistré dans un encodage différent, ou bien il ne s’agit pas d’un fichier texte.";
+"The encoding specified by “%@” in the file differs from the selected encoding." = "L’encodage indiqué par « %@ » dans le fichier diffère de l’encodage choisi.";
+"Undo: Change Encoding" = "Changer l’encodage";
+"Text Encoding" = "Encodage du texte";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”." = "Le fichier n'a pu être ouvert avec l'encodage %@ parce qu’il n’a pas été enregistré avec celui-ci. Pour le relire dans un autre encodage, choisissez l’encodage dans la barre d’état et cliquez sur « Réinterpréter ».";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar." = "Le fichier n'a pu être ouvert avec l'encodage %@ parce qu’il n’a pas été enregistré avec celui-ci. Pour le relire dans un autre encodage, choisissez l’encodage dans la barre d’état et cliquez sur « Réinterpréter ». Vous pouvez afficher la barre d’état avec Source > Afficher la barre d’état.";

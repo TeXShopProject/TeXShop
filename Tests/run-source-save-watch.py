@@ -185,7 +185,8 @@ static void ExtWrite(NSString *path, NSString *text, int how){
  NSStringEncoding _ownTextEncoding, _savingOwnTextEncoding;
  BOOL _duplicating;
  NSInteger _sourceByteOrderMark, _lineEndingNotice;
- NSStringEncoding _sourceMarkEncoding, _unreadableEncoding;
+ NSStringEncoding _sourceMarkEncoding, _unreadableEncoding, _reinterpretedEncoding, _forcedReadEncoding;
+ BOOL _readsWithoutEncodingName;
 }
 @property NSUInteger reads;
 @property (readonly) NSTextStorage *storage;
@@ -224,6 +225,9 @@ BOOL g_canRegisterCommandCompletion;
 - (void)colorizeAll { if(gThrowOnColorize>0 && --gThrowOnColorize==0){ gThrown++; [NSException raise:@"TSProbeException" format:@"colorize"]; } }
 - (BOOL)doNotReadSource { return NO; }
 - (NSStringEncoding)encodingForUnmarkedData:(NSData *)d URL:(NSURL *)u { return _encoding; }
+// Choosing the encoding has its own test (run-encoding-reinterpret.py); nothing is reinterpreted here.
+- (BOOL)keepsReinterpretedEncodingForData:(NSData *)d { return NO; }
+- (void)takeEncoding:(NSStringEncoding)e { _encoding=_tempencoding=e; }
 - (NSInteger)lineEndingNoticeForText:(NSString *)text URL:(NSURL *)url { return 0; }
 - (NSStringEncoding)dataEncoding:(NSData *)d {
  self.reads++;

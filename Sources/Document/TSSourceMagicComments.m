@@ -19,7 +19,8 @@ static NSStringEncoding TSLatin9Encoding(void)
     return text ?: @"";
 }
 
-+ (nullable NSString *)encodingNameInHeaderText:(NSString *)headerText allowingOldHeading:(BOOL)allowsOldHeading
+// The line with the first encoding marker in the first 20 lines and the marker's range and length in it, or nil.
+static NSString *TSEncodingMarkerLine(NSString *headerText, BOOL allowsOldHeading, NSRange *markerRange, NSUInteger *offset)
 {
     NSUInteger length = headerText.length;
     NSRange lineProbe = NSMakeRange(0, 1);
@@ -32,24 +33,75 @@ static NSStringEncoding TSLatin9Encoding(void)
 
         NSString *line = [headerText substringWithRange:NSMakeRange(start, end - start)];
         NSRange marker = [line rangeOfString:@"%!TEX encoding ="];
-        NSUInteger offset = 16;
+        *offset = 16;
         if (marker.location == NSNotFound) {
             marker = [line rangeOfString:@"% !TEX encoding ="];
-            offset = 17;
+            *offset = 17;
         }
         if (marker.location == NSNotFound && allowsOldHeading) {
             marker = [line rangeOfString:@"%&encoding="];
-            offset = 11;
+            *offset = 11;
         }
         if (marker.location == NSNotFound)
             continue;
-        NSUInteger valueStart = marker.location + offset;
-        if (valueStart >= line.length)
-            return nil;
-        return [[line substringFromIndex:valueStart]
-                stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        *markerRange = marker;
+        return line;
     }
     return nil;
 }
 
++ (nullable NSString *)encodingNameInHeaderText:(NSString *)headerText allowingOldHeading:(BOOL)allowsOldHeading
+{
+    NSRange marker;
+    NSUInteger offset;
+    NSString *line = TSEncodingMarkerLine(headerText, allowsOldHeading, &marker, &offset);
+    if (line == nil)
+        return nil;
+    NSUInteger valueStart = marker.location + offset;
+    if (valueStart >= line.length)
+        return nil;
+    return [[line substringFromIndex:valueStart]
+            stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+}
+
++ (nullable NSString *)encodingLineInHeaderText:(NSString *)headerText allowingOldHeading:(BOOL)allowsOldHeading
+{
+    if ([self encodingNameInHeaderText:headerText allowingOldHeading:allowsOldHeading] == nil)
+        return nil;
+    NSRange marker;
+    NSUInteger offset;
+    NSString *line = TSEncodingMarkerLine(headerText, allowsOldHeading, &marker, &offset);
+    return [[line substringFromIndex:marker.location]
+            stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+}
+
 @end
+
+TSEncodingChoice TSEncodingChoiceMake(BOOL ownTextFile, NSStringEncoding ownTextEncoding, BOOL hasComment, BOOL known,
+                                      NSStringEncoding resolved, NSStringEncoding current, NSStringEncoding unreadable)
+{
+    if (ownTextFile)
+        return (TSEncodingChoice){TSEncodingRuleOwnTextFile, ownTextEncoding, YES};
+    if (! hasComment)
+        return (TSEncodingChoice){TSEncodingRuleNoComment, current, NO};
+    // takeMagicCommentEncoding: leaves the encoding alone when the name gives the encoding the file could not be
+    // read in, whether the name is known or not (an unknown one gives UTF-8).
+    if (unreadable != 0 && resolved == unreadable)
+        return (TSEncodingChoice){TSEncodingRuleUnreadableComment, current, NO};
+    return (TSEncodingChoice){known ? TSEncodingRuleComment : TSEncodingRuleUnknownComment, resolved, YES};
+}
+
+BOOL TSEncodingChoiceAllowsReading(TSEncodingChoice choice, NSStringEncoding chosen, BOOL allowsSameComment)
+{
+    switch (choice.rule) {
+        case TSEncodingRuleNoComment:
+        case TSEncodingRuleUnreadableComment:
+            return YES;
+        case TSEncodingRuleComment:
+        case TSEncodingRuleUnknownComment:
+            return allowsSameComment && choice.encoding == chosen;
+        case TSEncodingRuleOwnTextFile:
+            return NO;
+    }
+    return NO;
+}

@@ -700,7 +700,50 @@ withDarkColors = NO;
         completionHandler([NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]);
         return;
     }
+    // While an encoding chosen in the status bar is converted or reinterpreted, autosaving waits until that has ended:
+    // autosaving waits only for file access, and would otherwise write the changes the user is discarding (Issue #90).
+    // A save another process's file coordination asked for does not wait: that process holds the file meanwhile, and
+    // the reinterpretation waits for it. The two are read under the lock they are changed under, from any thread.
+    BOOL waits;
+    @synchronized (self) {
+        waits = _choosingEncoding && _presenterSaves == 0;
+    }
+    if (waits) {
+        [self performActivityWithSynchronousWaiting:NO usingBlock:^(void (^activityDone)(void)) {
+            [self continueActivityUsingBlock:^{
+                [super autosaveWithImplicitCancellability:autosavingIsImplicitlyCancellable completionHandler:^(NSError *errorOrNil) {
+                    activityDone();
+                    completionHandler(errorOrNil);
+                }];
+            }];
+        }];
+        return;
+    }
     [super autosaveWithImplicitCancellability:autosavingIsImplicitlyCancellable completionHandler:completionHandler];
+}
+
+// Another process that writes the file for merging asks the document to save first. While an encoding chosen in the
+// status bar is converted or reinterpreted, the request is declined: saving then could write changes the user is
+// discarding, and waiting for the choice would keep both waiting for each other (Issue #90).
+- (void)savePresentedItemChangesWithCompletionHandler:(void (^)(NSError *errorOrNil))completionHandler
+{
+    // Called on the file presenter queue: deciding and counting happen under the lock the choice is marked under.
+    BOOL declined;
+    @synchronized (self) {
+        declined = _choosingEncoding;
+        if (!declined)
+            _presenterSaves++;
+    }
+    if (declined) {
+        completionHandler([NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]);
+        return;
+    }
+    [super savePresentedItemChangesWithCompletionHandler:^(NSError *errorOrNil) {
+        @synchronized (self) {
+            self->_presenterSaves--;
+        }
+        completionHandler(errorOrNil);
+    }];
 }
 
 + (BOOL)autosavesInPlace
@@ -1925,6 +1968,18 @@ if (! skipTextWindow) {
     __weak TSDocument *weakDocument = self;
     self.sourceStatusBar = [[TSSourceStatusBar alloc] initWithTextStorage:_textStorage textViews:@[textView1, textView2]
                                                            activeTextView:^NSTextView *{ return [weakDocument textView]; }];
+    // The encoding the source is saved in, which can be chosen there (Issue #90).
+    self.sourceStatusBar.encodingMenu = ^NSArray<NSMenuItem *> *{
+        NSMenu *menu = [[NSMenu alloc] init];
+        [[TSEncodingSupport sharedInstance] addEncodingsToMenu: menu withTarget: nil action: NULL];
+        NSArray *items = [menu.itemArray copy];
+        [menu removeAllItems];
+        return items;
+    };
+    self.sourceStatusBar.chooseEncoding = ^(NSStringEncoding encoding) { [weakDocument statusBarChoseEncoding: encoding]; };
+    self.sourceStatusBar.updateEncoding = ^{ [weakDocument encodingDidChange]; };
+    [[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(sourceTextDidProcessEditingForEncoding:)
+                                                 name: NSTextStorageDidProcessEditingNotification object: _textStorage];
     [self.sourceStatusBar placeBelowView:splitView];
     [self.sourceStatusBar fileDidChangeAtURL:[self fileURL]];
     // The two parts of the split source stop at a minimum length; one dragged away folds into the other.
@@ -2384,7 +2439,7 @@ if (! skipTextWindow) {
 - (void)saveToURL:(NSURL *)absoluteURL ofType: (NSString *)typeName forSaveOperation:(NSSaveOperationType)saveOperation delegate:(id)delegate didSaveSelector:(SEL)didSaveSelector contextInfo:(void *)contextInfo
 {
 	if (absoluteURL != nil)
-		_encoding = _tempencoding;
+		[self takeEncoding: _tempencoding];
 	[super saveToURL: absoluteURL ofType:typeName forSaveOperation: saveOperation delegate: delegate didSaveSelector: didSaveSelector contextInfo: contextInfo];
 }
 
@@ -2616,23 +2671,29 @@ in other code when an external editor is being used. */
 
 
 
+	BOOL ptexOutput;
+	NSString *text = [self sourceTextForSavingInEncoding: _encoding ptexOutput: &ptexOutput];
+	// The \UTF output has no byte order mark.
+	return [[TSEncodingSupport sharedInstance] dataForText: text encoding: _encoding
+		byteOrderMark: (! ptexOutput && _encoding == _sourceMarkEncoding) ? _sourceByteOrderMark : TSNoByteOrderMark];
+}
+
+// The text a save writes, before -[TSEncodingSupport dataForText:encoding:byteOrderMark:] turns it into bytes: with
+// AutomaticUTF8MACtoUTF8Conversion in modified NFC, and with ptexUtfOutputEnabled, when it has characters ISO-2022-JP
+// cannot hold, with them written as \UTF and \CID commands (ptexOutput is then YES). Converting the encoding asks
+// whether this text can be written in the new encoding (Issue #90).
+- (NSString *)sourceTextForSavingInEncoding: (NSStringEncoding)encoding ptexOutput: (BOOL *)ptexOutput
+{
 	// zenitani 1.35 (C) --- utf.sty output
-	if ( [SUD boolForKey:AutomaticUTF8MACtoUTF8ConversionKey] ) {
-		if( [SUD boolForKey:ptexUtfOutputEnabledKey] &&
-				[[TSEncodingSupport sharedInstance] ptexUtfOutputCheck: [[_textStorage string] normalizedStringWithModifiedNFC] withEncoding: _encoding] ) { // modified by Terada
-			return [[TSEncodingSupport sharedInstance] ptexUtfOutput: textView withEncoding: _encoding];
-		} else 
-			return [[TSEncodingSupport sharedInstance] dataForText: [[_textStorage string] normalizedStringWithModifiedNFC] encoding: _encoding
-				byteOrderMark: (_encoding == _sourceMarkEncoding) ? _sourceByteOrderMark : TSNoByteOrderMark]; // modified by Terada
-		}
-	else {
-		if( [SUD boolForKey:ptexUtfOutputEnabledKey] &&
-		   [[TSEncodingSupport sharedInstance] ptexUtfOutputCheck: [_textStorage string]  withEncoding: _encoding] ) { // original code
-				return [[TSEncodingSupport sharedInstance] ptexUtfOutput: textView withEncoding: _encoding];
-		} else 
-			return [[TSEncodingSupport sharedInstance] dataForText: [_textStorage string] encoding: _encoding
-				byteOrderMark: (_encoding == _sourceMarkEncoding) ? _sourceByteOrderMark : TSNoByteOrderMark]; // original code
-	}
+	NSString *text = [_textStorage string];
+	if ([SUD boolForKey:AutomaticUTF8MACtoUTF8ConversionKey])
+		text = [text normalizedStringWithModifiedNFC];
+	BOOL ptex = [SUD boolForKey:ptexUtfOutputEnabledKey] &&
+		[[TSEncodingSupport sharedInstance] ptexUtfOutputCheck: text withEncoding: encoding];
+	if (ptexOutput)
+		*ptexOutput = ptex;
+	// The \UTF output is made from the text as it is shown, which it normalizes itself afterwards.
+	return ptex ? [[TSEncodingSupport sharedInstance] ptexUtfOutputText: textView] : text;
 }
 
 // The magic comment names the encoding the file is saved in, except when the file could not
@@ -2645,7 +2706,9 @@ in other code when an external editor is being used. */
 	if (_unreadableEncoding && encoding == _unreadableEncoding)
 		return;
 	_unreadableEncoding = 0;
-	_encoding = _tempencoding = encoding;
+	// The file is now saved as the magic comment says; an encoding it was reinterpreted in no longer holds.
+	_reinterpretedEncoding = 0;
+	[self takeEncoding: encoding];
 }
 
 // the next routine looks at a line of text after tabRange, checking for (name1, name2, name3, ...), storing these
@@ -2942,7 +3005,8 @@ in other code when an external editor is being used. */
     
 	
 	// FIXME: Unify this with the code in dataRepresentationOfType:
-	if ((GetCurrentKeyModifiers() & optionKey) == 0) {
+	// A file read in an encoding the user chose (Issue #90) leaves the name alone, and gives no alert for an unknown one.
+	if ((GetCurrentKeyModifiers() & optionKey) == 0 && ! _readsWithoutEncodingName) {
 		encodingString = [TSSourceMagicComments encodingNameInHeaderText: firstBytes
 		                                              allowingOldHeading: [SUD boolForKey:UseOldHeadingCommandsKey]];
 		if (encodingString) {
@@ -3065,7 +3129,7 @@ in other code when an external editor is being used. */
         if (becomesFile) {
             sourceAcceptedFingerprint = sourceWrittenFingerprint;
             if (_savingOwnTextEncoding != 0)
-                _encoding = _tempencoding = _savingOwnTextEncoding;
+                [self takeEncoding: _savingOwnTextEncoding];
             [self takeOwnTextFileKindOfURL:url];
         }
         // The command completion list follows what was just written to a command completion
@@ -3144,7 +3208,24 @@ in other code when an external editor is being used. */
     [self watchFile:([self fileURL] ?: absoluteURL).path]; // Register before reading.
 	myData = sourceReloadData ?: [NSData dataWithContentsOfURL:absoluteURL options:0 error:outError];
     if (!myData) return NO;
-	_encoding = _tempencoding = [self dataEncoding: myData];
+	// The encoding is decided here and taken below, once the text is read: taking a provisional one would end a
+	// reinterpretation (Issue #90). Reinterpreting reads the file in the encoding the user chose; reading a
+	// reinterpreted document again keeps that encoding while the new data has no magic comment that decides another
+	// one and reads in it.
+	NSStringEncoding forcedEncoding = _forcedReadEncoding;
+	if (forcedEncoding == 0 && _reinterpretedEncoding != 0) {
+		if (_hasReadSource && [self keepsReinterpretedEncodingForData: myData])
+			forcedEncoding = _reinterpretedEncoding;
+		else
+			_reinterpretedEncoding = 0;
+	}
+	NSStringEncoding encoding;
+	_readsWithoutEncodingName = (forcedEncoding != 0);
+	@try {
+		encoding = [self dataEncoding: myData];
+	} @finally {
+		_readsWithoutEncodingName = NO;
+	}
 	// An encoding chosen in the Open dialog is used once, for this file; a magic comment still wins.
 	// Reading a document again, as for a reload, is not the opening it was chosen for.
 	NSStringEncoding chosenEncoding;
@@ -3159,11 +3240,14 @@ in other code when an external editor is being used. */
 		g_canRegisterCommandCompletion = NO;
 	if (_ownTextFile != TSOwnTextFileNone) {
 		_encodingFromMagicComment = NO;
+		forcedEncoding = 0;
 		BOOL utf8 = [[NSString alloc] initWithData: myData encoding: NSUTF8StringEncoding] != nil;
-		_encoding = _tempencoding = (utf8 || _ownTextFile == TSOwnTextFileSpellingRules) ?
+		encoding = (utf8 || _ownTextFile == TSOwnTextFileSpellingRules) ?
 			NSUTF8StringEncoding : [[TSEncodingSupport sharedInstance] defaultEncoding];
-	} else if (! _encodingFromMagicComment)
-		_encoding = _tempencoding = encodingWasChosen ? chosenEncoding : [self encodingForUnmarkedData: myData URL: absoluteURL];
+	} else if (forcedEncoding != 0)
+		encoding = forcedEncoding;
+	else if (! _encodingFromMagicComment)
+		encoding = encodingWasChosen ? chosenEncoding : [self encodingForUnmarkedData: myData URL: absoluteURL];
     [self readPreviewArrangementFromData:myData];
     [self readNumberingCorrectionFromData:myData];
     
@@ -3220,17 +3304,26 @@ in other code when an external editor is being used. */
 
 
 	NSString *content;
-	content = [[NSString alloc] initWithData:myData encoding:_encoding] ;
+	content = [[NSString alloc] initWithData:myData encoding:encoding] ;
 	if (!content) {
-		_badEncoding = _encoding;
+		_badEncoding = encoding;
 		showBadEncodingDialog = YES;
 		content = [[NSString alloc] initWithData:myData encoding:NSISOLatin9StringEncoding] ;
 		// The text is Latin 9 now; saving it in the old encoding would garble the whole file.
-		_unreadableEncoding = _encoding;
-		_encoding = _tempencoding = NSISOLatin9StringEncoding;
+		_unreadableEncoding = encoding;
+		[self takeEncoding: NSISOLatin9StringEncoding];
     }
-	else
-		_unreadableEncoding = 0;
+	else {
+		// An encoding the user chose keeps the record of the encoding a magic comment named and could not read
+		// the file in, so the file is still saved in the encoding it is read in (Issue #90).
+		if (forcedEncoding == 0)
+			_unreadableEncoding = 0;
+		[self takeEncoding: encoding];
+		if (_forcedReadEncoding != 0 && forcedEncoding == _forcedReadEncoding) {
+			_reinterpretedEncoding = encoding;
+			showBadEncodingDialog = NO;
+		}
+	}
 	_sourceByteOrderMark = [TSEncodingSupport byteOrderMarkOfData: myData];
 	_sourceMarkEncoding = _encoding;
     
@@ -3872,9 +3965,9 @@ else {
     _tempencoding = _encoding;
 }
 
+// Done in the Convert Encoding sheet: the sheet's completion converts to _tempencoding (Issue #90).
 - (void) activateTempEncoding
 {
-    _encoding = _tempencoding;
 }
 
 - (void) chooseTempEncoding: sender
@@ -3882,6 +3975,405 @@ else {
 	_tempencoding = [[sender selectedCell] tag];
 }
 
+#pragma mark Encoding in the status bar (Issue #90)
+
+// Every change of _encoding goes through here, except reinterpreting and undoing a conversion, which set the
+// reinterpreted encoding with it: an encoding the file was reinterpreted in holds only while it is the encoding.
+- (void)takeEncoding: (NSStringEncoding)encoding
+{
+	if (encoding != _reinterpretedEncoding)
+		_reinterpretedEncoding = 0;
+	_encoding = _tempencoding = encoding;
+	[self encodingDidChange];
+}
+
+// The rule that decides the encoding the next save writes in (as serializedSourceOfType: without the Option key), for
+// the header of the text being edited, with no alert and no change.
+- (TSEncodingChoice)encodingChoice
+{
+	BOOL own = (_ownTextFile != TSOwnTextFileNone);
+	NSString *name = own ? nil : [self encodingNameInMagicComment];
+	BOOL known = YES;
+	NSStringEncoding resolved = name ? [[TSEncodingSupport sharedInstance] encodingForKey: name known: &known] : 0;
+	return TSEncodingChoiceMake(own, own ? [self ownTextEncodingForKind: _ownTextFile] : 0, name != nil, known, resolved,
+								_encoding, _unreadableEncoding);
+}
+
+// The same rule for the header of data read from the file. The reinterpreted encoding stands for the document's.
+- (TSEncodingChoice)encodingChoiceForData: (NSData *)data encoding: (NSStringEncoding)current line: (NSString **)line
+{
+	NSString *header = [TSSourceMagicComments headerTextOfData: data];
+	BOOL old = [SUD boolForKey: UseOldHeadingCommandsKey];
+	NSString *name = [TSSourceMagicComments encodingNameInHeaderText: header allowingOldHeading: old];
+	if (line)
+		*line = [TSSourceMagicComments encodingLineInHeaderText: header allowingOldHeading: old];
+	BOOL known = YES;
+	NSStringEncoding resolved = name ? [[TSEncodingSupport sharedInstance] encodingForKey: name known: &known] : 0;
+	return TSEncodingChoiceMake(NO, 0, name != nil, known, resolved, current, _unreadableEncoding);
+}
+
+// Reading a reinterpreted document again keeps its encoding when the new data has no magic comment that decides another
+// encoding and reads in it.
+- (BOOL)keepsReinterpretedEncodingForData: (NSData *)data
+{
+	if (_ownTextFile != TSOwnTextFileNone)
+		return NO;
+	TSEncodingChoice choice = [self encodingChoiceForData: data encoding: _reinterpretedEncoding line: NULL];
+	return TSEncodingChoiceAllowsReading(choice, _reinterpretedEncoding, NO) &&
+		[[NSString alloc] initWithData: data encoding: _reinterpretedEncoding] != nil;
+}
+
+// The window the sheets about the encoding go to.
+- (NSWindow *)encodingSheetWindow
+{
+	return useFullSplitWindow ? fullSplitWindow : textWindow;
+}
+
+#pragma mark Showing
+
+- (void)encodingDidChange
+{
+	if (! [NSThread isMainThread]) {
+		dispatch_async(dispatch_get_main_queue(), ^{ [self encodingDidChange]; });
+		return;
+	}
+	[NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(updateEncodingInStatusBar) object: nil];
+	[self performSelector: @selector(updateEncodingInStatusBar) withObject: nil afterDelay: 0 inModes: @[NSRunLoopCommonModes]];
+}
+
+// The status bar shows the encoding of the next save; it is found again while the bar is shown.
+- (void)updateEncodingInStatusBar
+{
+	[NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(updateEncodingInStatusBar) object: nil];
+	TSSourceStatusBar *bar = self.sourceStatusBar;
+	if (! bar.superview)
+		return;
+	TSEncodingChoice choice = [self encodingChoice];
+	_encodingHeaderEnd = [self encodingHeaderEnd];
+	TSEncodingSupport *support = [TSEncodingSupport sharedInstance];
+	[bar setEncoding: choice.encoding title: [support menuNameForStringEncoding: choice.encoding]
+			  listed: [support listsEncoding: choice.encoding] enabled: ! choice.fixed];
+}
+
+// The end of the first 20 lines, which hold the encoding magic comment.
+- (NSUInteger)encodingHeaderEnd
+{
+	NSString *text = [_textStorage string];
+	NSUInteger length = [text length], location = 0;
+	for (NSInteger lines = 0; location < length && lines < 20; lines++) {
+		NSUInteger end;
+		[text getLineStart: NULL end: &end contentsEnd: NULL forRange: NSMakeRange(location, 0)];
+		location = end;
+	}
+	return location;
+}
+
+// Typing in the first 20 lines may change the magic comment; the encoding is found again a moment after typing stops.
+- (void)sourceTextDidProcessEditingForEncoding: (NSNotification *)notification
+{
+	if (! ([_textStorage editedMask] & NSTextStorageEditedCharacters))
+		return;
+	if ([_textStorage editedRange].location > _encodingHeaderEnd)
+		return;
+	if (! self.sourceStatusBar.superview)
+		return;
+	[NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(updateEncodingInStatusBar) object: nil];
+	[self performSelector: @selector(updateEncodingInStatusBar) withObject: nil afterDelay: 0.3 inModes: @[NSRunLoopCommonModes]];
+}
+
+#pragma mark Choosing
+
+// An encoding chosen in the status bar: converted at once in a document never saved, otherwise converted or
+// reinterpreted as the user says.
+- (void)statusBarChoseEncoding: (NSStringEncoding)encoding
+{
+	TSEncodingChoice choice = [self encodingChoice];
+	if (choice.fixed || encoding == choice.encoding) {
+		[self updateEncodingInStatusBar];
+		return;
+	}
+	[self performActivityWithSynchronousWaiting: YES usingBlock: ^(void (^activityDone)(void)) {
+		__block BOOL finished = NO;
+		// Read on the file presenter queue too (savePresentedItemChangesWithCompletionHandler:).
+		@synchronized (self) {
+			self->_choosingEncoding = YES;
+		}
+		void (^finish)(void) = ^{
+			if (finished)
+				return;
+			finished = YES;
+			@synchronized (self) {
+				self->_choosingEncoding = NO;
+			}
+			[self updateEncodingInStatusBar];
+			activityDone();
+		};
+		NSWindow *window = [self encodingSheetWindow];
+		if ([self fileURL] == nil || ! window) {
+			[self convertToEncoding: encoding window: window completion: finish];
+			return;
+		}
+		NSString *name = [[TSEncodingSupport sharedInstance] menuNameForStringEncoding: encoding];
+		NSAlert *alert = [[NSAlert alloc] init];
+		alert.messageText = NSLocalizedString(@"Change Text Encoding", @"title of the sheet that asks whether to convert or reinterpret");
+		alert.informativeText = [NSString stringWithFormat: NSLocalizedString(@"Do you want to convert or reinterpret this document using “%@”?",
+			@"sheet that asks whether to convert or reinterpret; %@ is the encoding"), name];
+		[alert addButtonWithTitle: NSLocalizedString(@"Encoding Change: Convert", @"button: convert the document to the encoding")];
+		[alert addButtonWithTitle: NSLocalizedString(@"Encoding Change: Reinterpret", @"button: read the file again in the encoding")];
+		NSButton *cancel = [alert addButtonWithTitle: NSLocalizedString(@"Cancel", @"Cancel")];
+		cancel.keyEquivalent = @"\e";
+		alert.showsHelp = YES;
+		alert.helpAnchor = @"change_encoding";
+		[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) {
+			if (response == NSAlertFirstButtonReturn)
+				[self convertToEncoding: encoding window: window completion: finish];
+			else if (response == NSAlertSecondButtonReturn)
+				[self reinterpretInEncoding: encoding window: window completion: finish];
+			else
+				finish();
+		}];
+	}];
+}
+
+#pragma mark Converting
+
+// YES when the text the next save writes holds no character the encoding cannot write.
+- (BOOL)sourceCanBeSavedInEncoding: (NSStringEncoding)encoding
+{
+	NSString *text = [self sourceTextForSavingInEncoding: encoding ptexOutput: NULL];
+	return [[[TSEncodingSupport sharedInstance] textForSaving: text encoding: encoding] canBeConvertedToEncoding: encoding];
+}
+
+// The document is saved in encoding from now on; the text stays. When the text has characters encoding cannot hold,
+// the user is told first.
+- (void)convertToEncoding: (NSStringEncoding)encoding window: (NSWindow *)window completion: (void (^)(void))completion
+{
+	if ([self sourceCanBeSavedInEncoding: encoding]) {
+		[self setEncodingUndoably: encoding reinterpreted: 0];
+		completion();
+		return;
+	}
+	NSString *name = [[TSEncodingSupport sharedInstance] menuNameForStringEncoding: encoding];
+	NSAlert *alert = [[NSAlert alloc] init];
+	alert.messageText = [NSString stringWithFormat: NSLocalizedString(@"The document contains characters incompatible with “%@”.",
+		@"alert when converting to an encoding that cannot hold every character; %@ is the encoding"), name];
+	alert.informativeText = NSLocalizedString(@"Incompatible characters are substituted or deleted when saving.",
+		@"alert when converting to an encoding that cannot hold every character");
+	[alert addButtonWithTitle: NSLocalizedString(@"Lossy Encoding: Change Encoding", @"button: convert although some characters are lost")];
+	NSButton *cancel = [alert addButtonWithTitle: NSLocalizedString(@"Cancel", @"Cancel")];
+	cancel.keyEquivalent = @"\e";
+	void (^answer)(NSModalResponse) = ^(NSModalResponse response) {
+		if (response == NSAlertFirstButtonReturn)
+			[self setEncodingUndoably: encoding reinterpreted: 0];
+		completion();
+	};
+	if (window)
+		[alert beginSheetModalForWindow: window completionHandler: answer];
+	else
+		answer([alert runModal]);
+}
+
+// Sets the encoding (and the reinterpreted encoding) so that Undo sets them back. The text is not changed; the document
+// counts the change as an edit, from the undo registration.
+- (void)setEncodingUndoably: (NSStringEncoding)encoding reinterpreted: (NSStringEncoding)reinterpreted
+{
+	NSUndoManager *manager = [textView undoManager] ?: [self undoManager];
+	[textView1 breakUndoCoalescing];
+	[textView2 breakUndoCoalescing];
+	[[manager prepareWithInvocationTarget: self] setEncodingUndoably: _encoding reinterpreted: _reinterpretedEncoding];
+	[manager setActionName: NSLocalizedString(@"Undo: Change Encoding", @"undo action name: converting the encoding of the document, as the Change Encoding menu item")];
+	_encoding = _tempencoding = encoding;
+	_reinterpretedEncoding = reinterpreted;
+	[textView1 breakUndoCoalescing];
+	[textView2 breakUndoCoalescing];
+	[self encodingDidChange];
+}
+
+#pragma mark Reinterpreting
+
+// An alert for a reinterpretation that did not happen, as CotEditor shows it.
+- (void)showReinterpretFailureForEncoding: (NSStringEncoding)encoding information: (NSString *)information
+								   window: (NSWindow *)window completion: (void (^)(void))completion
+{
+	NSString *name = [[TSEncodingSupport sharedInstance] menuNameForStringEncoding: encoding];
+	NSAlert *alert = [[NSAlert alloc] init];
+	alert.alertStyle = NSAlertStyleCritical;
+	alert.messageText = [NSString stringWithFormat: NSLocalizedString(@"The document could not be reinterpreted using text encoding “%@”.",
+		@"alert when reinterpreting fails; %@ is the encoding"), name];
+	alert.informativeText = information;
+	[alert addButtonWithTitle: NSLocalizedString(@"OK", @"OK")];
+	if (window)
+		[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) { completion(); }];
+	else {
+		[alert runModal];
+		completion();
+	}
+}
+
+// Reads the file again in encoding, after asking whether to discard unsaved changes.
+- (void)reinterpretInEncoding: (NSStringEncoding)encoding window: (NSWindow *)window completion: (void (^)(void))completion
+{
+	if (! ([self isDocumentEdited] || [self hasUnautosavedChanges])) {
+		[self readFileInEncoding: encoding window: window completion: completion];
+		return;
+	}
+	NSString *name = [[TSEncodingSupport sharedInstance] menuNameForStringEncoding: encoding];
+	NSAlert *alert = [[NSAlert alloc] init];
+	alert.messageText = NSLocalizedString(@"The document has unsaved changes.", @"sheet before reinterpreting an edited document");
+	alert.informativeText = [NSString stringWithFormat: NSLocalizedString(@"Do you want to discard the changes and reopen the document using “%@”?",
+		@"sheet before reinterpreting an edited document; %@ is the encoding"), name];
+	NSButton *discard = [alert addButtonWithTitle: NSLocalizedString(@"Reinterpret: Discard Changes", @"button: discard the unsaved changes and reinterpret")];
+	NSButton *cancel = [alert addButtonWithTitle: NSLocalizedString(@"Cancel", @"Cancel")];
+	// As in CotEditor, Return does not discard the changes.
+	discard.keyEquivalent = @"";
+	discard.hasDestructiveAction = YES;
+	cancel.keyEquivalent = @"\e";
+	// The changes are lost: the warning triangle with the application icon, as when reinterpreting fails.
+	alert.alertStyle = NSAlertStyleCritical;
+	[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) {
+		if (response == NSAlertFirstButtonReturn)
+			[self readFileInEncoding: encoding window: window completion: completion];
+		else
+			completion();
+	}];
+}
+
+// Reads the file once and puts its text in the document read in encoding, all under one coordinated read. Alerts come
+// after file access and file coordination have ended.
+- (void)readFileInEncoding: (NSStringEncoding)encoding window: (NSWindow *)window completion: (void (^)(void))completion
+{
+	NSURL *url = [self fileURL];
+	[self performAsynchronousFileAccessUsingBlock: ^(void (^fileAccessDone)(void)) {
+		void (^work)(void) = ^{
+			NSError *error = nil;
+			NSString *information = nil;
+			BOOL done = [self reinterpretFileAtURL: url encoding: encoding error: &error information: &information];
+			fileAccessDone();
+			if (done)
+				completion();
+			else if (information)
+				[self showReinterpretFailureForEncoding: encoding information: information window: window completion: completion];
+			else {
+				NSAlert *alert = [NSAlert alertWithError: error];
+				if (window)
+					[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) { completion(); }];
+				else {
+					[alert runModal];
+					completion();
+				}
+			}
+		};
+		if ([NSThread isMainThread])
+			work();
+		else
+			dispatch_async(dispatch_get_main_queue(), work);
+	}];
+}
+
+// Under one coordinated read: reads the bytes and their modification date, checks that they read in encoding and that
+// their header does not decide another encoding, and puts the text in the document. A coordinated writer waits until
+// the document holds the text read. Returns NO with *information (the second line of the failure alert) or *error.
+- (BOOL)reinterpretFileAtURL: (NSURL *)url encoding: (NSStringEncoding)encoding error: (NSError **)outError
+				 information: (NSString **)information
+{
+	__block BOOL done = NO, missing = (url == nil);
+	__block NSError *failure = nil;
+	__block NSString *reason = nil;
+	if (url) {
+		NSError *coordinationError = nil;
+		__block BOOL accessed = NO;
+		NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter: self];
+		[coordinator coordinateReadingItemAtURL: url options: 0 error: &coordinationError byAccessor: ^(NSURL *readURL) {
+			accessed = YES;
+			NSURL *fresh = [NSURL fileURLWithPath: readURL.path];
+			id value = nil;
+			NSDate *date = nil;
+			if ([fresh getResourceValue: &value forKey: NSURLContentModificationDateKey error: NULL])
+				date = value;
+			NSError *readError = nil;
+			NSData *data = [NSData dataWithContentsOfURL: fresh options: 0 error: &readError];
+			if (! data) {
+				if (! readError || [self isMissingFileError: readError])
+					missing = YES;
+				else
+					failure = readError;
+				return;
+			}
+			reason = [self reinterpretFailureForData: data encoding: encoding];
+			if (reason)
+				return;
+			NSError *revertError = nil;
+			done = [self takeReinterpretedData: data fingerprint: TSSourceFingerprint(data) modificationDate: date
+									  encoding: encoding error: &revertError];
+			if (! done)
+				failure = revertError;
+		}];
+		if (! accessed) {
+			if (! coordinationError || [self isMissingFileError: coordinationError])
+				missing = YES;
+			else
+				failure = coordinationError;
+		}
+	}
+	if (done)
+		return YES;
+	if (information)
+		*information = reason;
+	if (reason)
+		return NO;
+	if (missing)
+		failure = [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileReadNoSuchFileError userInfo: @{
+			NSLocalizedDescriptionKey: NSLocalizedString(@"The document doesn’t have a file to reinterpret.",
+				@"error when the file of the document to reinterpret is missing")}];
+	if (outError)
+		*outError = failure ?: [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileReadUnknownError userInfo: nil];
+	return NO;
+}
+
+- (BOOL)isMissingFileError: (NSError *)error
+{
+	return [error.domain isEqualToString: NSCocoaErrorDomain] &&
+		(error.code == NSFileReadNoSuchFileError || error.code == NSFileNoSuchFileError);
+}
+
+// nil when data reads in encoding and its header leaves encoding; otherwise the second line of the failure alert.
+- (NSString *)reinterpretFailureForData: (NSData *)data encoding: (NSStringEncoding)encoding
+{
+	if (! [[NSString alloc] initWithData: data encoding: encoding])
+		return NSLocalizedString(@"The document may have been saved using a different text encoding, or it may not be a text file.",
+			@"alert when reinterpreting fails");
+	NSString *line = nil;
+	TSEncodingChoice choice = [self encodingChoiceForData: data encoding: encoding line: &line];
+	if (! TSEncodingChoiceAllowsReading(choice, encoding, YES))
+		return [NSString stringWithFormat: NSLocalizedString(@"The encoding specified by “%@” in the file differs from the selected encoding.",
+			@"alert when reinterpreting fails because of the encoding magic comment; %@ is its line"), line ?: @""];
+	return nil;
+}
+
+// Puts the text of data, read in encoding, in the document, as an external change is read again. The document keeps
+// the modification date of data, so that a later version of the file is still a change it has not taken.
+- (BOOL)takeReinterpretedData: (NSData *)data fingerprint: (NSData *)fingerprint modificationDate: (NSDate *)date
+					 encoding: (NSStringEncoding)encoding error: (NSError **)outError
+{
+	BOOL done = NO;
+	sourceReloadData = data;
+	sourceReloadFingerprint = fingerprint;
+	_forcedReadEncoding = encoding;
+	@try {
+		@synchronized (self) {
+			sourceExternalWriteFinished = NO;
+		}
+		done = [self revertToContentsOfURL: [self fileURL] ofType: [self fileType] error: outError];
+		if (done && date)
+			[self setFileModificationDate: date];
+	} @finally {
+		sourceReloadData = nil;
+		sourceReloadFingerprint = nil;
+		_forcedReadEncoding = 0;
+	}
+	[self encodingDidChange];
+	return done;
+}
 
 - (NSStringEncoding) encoding
 {
@@ -3982,10 +4474,15 @@ static const char *TSLineEndingNoticeAttribute = "org.texshop.line-ending-notice
 	_openingNoticeAttempts = 0;
 	if (showBadEncodingDialog) {
 		NSString *theEncoding = [[TSEncodingSupport sharedInstance] localizedNameForStringEncoding: _badEncoding];
+		// The file is read again in another encoding with Reinterpret, from the encoding in the status bar (Issue #90).
+		NSString *format = TSSourceStatusBar.shown ?
+			NSLocalizedString(@"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”.",
+							  @"sheet after a file was read in Latin 9; %@ is the encoding that could not read it") :
+			NSLocalizedString(@"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar.",
+							  @"sheet after a file was read in Latin 9 while the status bar is hidden; %@ is the encoding that could not read it");
+		NSString *message = [NSString stringWithFormat: format, theEncoding];
 		NSBeginAlertSheet(NSLocalizedString(@"This file was opened with IsoLatin9 encoding.", @"This file was opened with IsoLatin9 encoding."),
-						  nil, nil, nil, window, nil, nil, nil, nil,
-						  NSLocalizedString(@"The file could not be opened with %@ encoding because it was not saved with that encoding. If you wish to open in another encoding, close the window and open again.",
-											@"The file could not be opened with %@ encoding because it was not saved with that encoding. If you wish to open in another encoding, close the window and open again."), theEncoding);
+						  nil, nil, nil, window, nil, nil, nil, nil, @"%@", message);
 		showBadEncodingDialog = FALSE;
 		// A line ending notice follows when this sheet is closed.
 		if (_lineEndingNotice)
@@ -5314,39 +5811,36 @@ if ( ! skipTextWindow) {
 
 - (void) changeEncoding: sender
 {
-//    NSLog(@"got here");
-    NSWindow    *theWindow;
-     
-    self.encodingWindowController = [[CustomModalWindowController alloc] initWithWindowNibName:@"CustomModalWindowController"];
-    
-    [self.encodingWindowController initializeEncodingMatrix: self];
-
-    if (self.useFullSplitWindow)
-        theWindow = self.fullSplitWindow;
-    else
-        theWindow = self.textWindow;
-     
-    // self.textWindow
-    [theWindow beginSheet:self.encodingWindowController.window  completionHandler:^(NSModalResponse returnCode) {
-          //  NSLog(@"Sheet closed");
-            
-            switch (returnCode) {
-                case NSModalResponseOK:
-                  //  NSLog(@"Done button tapped in Custom Sheet");
-                    break;
-                case NSModalResponseCancel:
-                  //  NSLog(@"Cancel button tapped in Custom Sheet");
-                    break;
-                    
-                default:
-                    break;
-            }
-            
-            self.encodingWindowController = nil;
-        }];
-
-        
+    NSWindow *theWindow = [self encodingSheetWindow];
+    if ([self encodingChoice].fixed || ! theWindow) {
+        NSBeep();
+        return;
     }
+    // From the sheet to the end of the conversion, saving waits (Issue #90).
+    [self performActivityWithSynchronousWaiting: YES usingBlock: ^(void (^activityDone)(void)) {
+        self.encodingWindowController = [[CustomModalWindowController alloc] initWithWindowNibName:@"CustomModalWindowController"];
+        [self.encodingWindowController initializeEncodingMatrix: self];
+        [theWindow beginSheet:self.encodingWindowController.window completionHandler:^(NSModalResponse returnCode) {
+            self.encodingWindowController = nil;
+            // The sheet sets _tempencoding while an encoding is chosen in it; the document keeps its encoding
+            // until it is converted.
+            NSStringEncoding chosen = self->_tempencoding;
+            self->_tempencoding = self->_encoding;
+            void (^finish)(void) = ^{
+                self->_tempencoding = self->_encoding;
+                [self updateEncodingInStatusBar];
+                activityDone();
+            };
+            TSEncodingChoice choice = [self encodingChoice];
+            if (returnCode != NSModalResponseOK || choice.fixed || chosen == choice.encoding) {
+                finish();
+                return;
+            }
+            // This item only converts; it does not ask whether to reinterpret.
+            [self convertToEncoding: chosen window: theWindow completion: finish];
+        }];
+    }];
+}
 
 
 
@@ -7431,8 +7925,9 @@ if (! useFullSplitWindow) {
         anItem.state = useFullSplitWindow ? NSControlStateValueOn : NSControlStateValueOff;
         return useFullSplitWindow || [self canUseOneWindow];
     }
-    // TeXShop's own text files are written in what TeXShop reads; their encoding is not chosen.
-    if (anItem.action == @selector(changeEncoding:) && _ownTextFile != TSOwnTextFileNone)
+    // TeXShop's own text files are written in what TeXShop reads, and a magic comment decides the encoding of a
+    // source; the encoding is then not chosen (Issue #90).
+    if (anItem.action == @selector(changeEncoding:) && [self encodingChoice].fixed)
         return NO;
     if (anItem.action == @selector(toggleLinkPopups:)) {
         anItem.state = self.linkPopups ? NSControlStateValueOn : NSControlStateValueOff;

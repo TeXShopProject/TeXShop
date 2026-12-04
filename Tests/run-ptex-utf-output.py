@@ -12,6 +12,10 @@ root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/App/TSEncodingSupport.m').read_text()
 start = source.index('- (NSData *)ptexUtfOutput:')
 method = source[start:source.index('\n}\n', start) + 3]
+# The text of the output, which ptexUtfOutput:withEncoding: turns into bytes (Issue #90).
+if '- (NSString *)ptexUtfOutputText:' in source:
+    start = source.index('- (NSString *)ptexUtfOutputText:')
+    method += source[start:source.index('\n}\n', start) + 3]
 
 program = r'''
 #import <Cocoa/Cocoa.h>

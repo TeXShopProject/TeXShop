@@ -36,6 +36,9 @@ static const CGFloat TSSizeGap = 16;
 @property (nonatomic) BOOL contentNeedsCount, waiting, stopped;
 @property (nonatomic) NSUInteger contentVersion;
 @property (nonatomic, strong) NSButton *button;
+@property (nonatomic, strong) NSPopUpButton *popUp;
+@property (nonatomic, readwrite, nullable) NSString *encodingTitle;
+@property (nonatomic) NSStringEncoding encoding;
 @end
 
 @implementation TSSourceStatusBar
@@ -103,8 +106,85 @@ static NSFont *TSBarFont(void);
         _button.contentTintColor = NSColor.labelColor;
         [_button sizeToFit];
         [self addSubview:_button];
+        // The encoding, a borderless pop-up button like the button (Issue #90). It is left out until it has a title.
+        _popUp = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+        _popUp.bordered = NO;
+        _popUp.showsBorderOnlyWhileMouseInside = YES;
+        _popUp.font = TSBarFont();
+        _popUp.controlSize = NSControlSizeSmall;
+        _popUp.target = self;
+        _popUp.action = @selector(encodingChosen:);
+        _popUp.hidden = YES;
+        _popUp.accessibilityLabel = NSLocalizedString(@"Text Encoding", @"status bar: accessibility label of the encoding pop-up button");
+        [self addSubview:_popUp];
     }
     return self;
+}
+
+#pragma mark Encoding
+
+- (void)setEncoding:(NSStringEncoding)encoding title:(NSString *)title listed:(BOOL)listed enabled:(BOOL)enabled
+{
+    NSPopUpButton *popUp = self.popUp;
+    if (popUp.numberOfItems == 0 && self.encodingMenu)
+        for (NSMenuItem *item in self.encodingMenu())
+            [popUp.menu addItem:item];
+    // An encoding not in the menu is shown by a hidden item, which is not checked where it can be seen.
+    NSMenuItem *extra = [popUp.menu itemWithTag:-1];
+    if (extra)
+        [popUp.menu removeItem:extra];
+    NSInteger index = listed ? [popUp indexOfItemWithTag:(NSInteger)encoding] : -1;
+    if (index < 0) {
+        extra = [[NSMenuItem alloc] initWithTitle:title action:NULL keyEquivalent:@""];
+        extra.tag = -1;
+        extra.hidden = YES;
+        [popUp.menu addItem:extra];
+        index = popUp.numberOfItems - 1;
+    }
+    [popUp selectItemAtIndex:index];
+    popUp.enabled = enabled;
+    [self sizePopUpToTitle:popUp.titleOfSelectedItem ?: title];
+    self.encoding = encoding;
+    self.encodingTitle = popUp.titleOfSelectedItem ?: title;
+    self.needsDisplay = YES;
+    [self updateAccessibility];
+    [self updateToolTip];
+    [self placeButton];
+}
+
+// As wide as the encoding shown, not as the longest name in the menu, as CotEditor's.
+- (void)sizePopUpToTitle:(NSString *)title
+{
+    NSPopUpButton *popUp = self.popUp;
+    // The size Auto Layout gives a pop-up button that holds only this title: the title and the arrows.
+    NSPopUpButton *measure = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    measure.bordered = NO;
+    measure.controlSize = popUp.controlSize;
+    measure.font = popUp.font;
+    [measure addItemWithTitle:title];
+    NSSize size = measure.intrinsicContentSize;
+    [popUp setFrameSize:NSMakeSize(ceil(size.width), ceil(size.height))];
+}
+
+- (void)encodingChosen:(NSPopUpButton *)sender
+{
+    NSInteger tag = sender.selectedTag;
+    // The button shows what the document says; the document tells it once the encoding has changed.
+    NSInteger index = [sender indexOfItemWithTag:(NSInteger)self.encoding];
+    if (index < 0)
+        index = [sender indexOfItemWithTag:-1];
+    if (index >= 0)
+        [sender selectItemAtIndex:index];
+    if (tag < 0 || (NSStringEncoding)tag == self.encoding || !self.chooseEncoding)
+        return;
+    void (^choose)(NSStringEncoding) = self.chooseEncoding;
+    // After the menu has closed, so that sheets come on a window that is not tracking a menu.
+    dispatch_async(dispatch_get_main_queue(), ^{ choose((NSStringEncoding)tag); });
+}
+
+- (nullable NSPopUpButton *)encodingPopUp
+{
+    return self.superview && !self.popUp.hidden ? self.popUp : nil;
 }
 
 - (void)openStatistics:(id)sender
@@ -157,6 +237,8 @@ static NSFont *TSBarFont(void);
     sourceView.frame = source;
     self.needsDisplay = YES;
     [self invalidateContent];
+    if (self.updateEncoding)
+        self.updateEncoding();
 }
 
 - (void)shownDidChange:(NSNotification *)notification
@@ -391,29 +473,43 @@ static NSAttributedString *TSItem(NSString *label, NSString *value)
 // left out, with all after it, rather than cut.
 - (NSArray<NSAttributedString *> *)fittingItems:(NSAttributedString *_Nullable *_Nullable)fileSize
 {
-    return [self fittingItems:fileSize buttonX:NULL];
+    return [self fittingItems:fileSize buttonX:NULL popUpX:NULL];
 }
 
+// From the right: the file size, the encoding, the button, then the items from the left; each that does not fit is
+// left out.
 - (NSArray<NSAttributedString *> *)fittingItems:(NSAttributedString *_Nullable *_Nullable)fileSize buttonX:(CGFloat *)buttonX
+                                         popUpX:(CGFloat *)popUpX
 {
     CGFloat padding = TSEdgePadding();
     CGFloat room = NSWidth(self.bounds) - 2 * padding;
+    CGFloat right = NSWidth(self.bounds) - padding;
     NSAttributedString *size = [self fileSizeItem];
     if (size) {
-        if (ceil(size.size.width) <= room)
+        if (ceil(size.size.width) <= room) {
             room -= ceil(size.size.width) + TSSizeGap;
-        else
+            right -= ceil(size.size.width) + TSSizeGap;
+        } else
             size = nil;
     }
     if (fileSize)
         *fileSize = size;
-    // The button keeps its place before the file size while there is room for it.
+    // The encoding comes before the file size while there is room for it (Issue #90).
+    CGFloat popUp = self.encodingTitle ? ceil(NSWidth(self.popUp.frame)) : 0;
+    BOOL popUpFits = self.encodingTitle && popUp + TSSizeGap <= room;
+    if (popUpFits) {
+        room -= popUp + TSSizeGap;
+        right -= popUp + TSSizeGap;
+    }
+    if (popUpX)
+        *popUpX = popUpFits ? right + TSSizeGap : -1;
+    // The button keeps its place before them while there is room for it.
     CGFloat button = ceil(NSWidth(self.button.frame));
     BOOL buttonFits = button + TSSizeGap <= room;
     if (buttonFits)
         room -= button + TSSizeGap;
     if (buttonX)
-        *buttonX = buttonFits ? NSWidth(self.bounds) - padding - (size ? ceil(size.size.width) + TSSizeGap : 0) - button : -1;
+        *buttonX = buttonFits ? right - button : -1;
     NSMutableArray<NSAttributedString *> *fitting = [NSMutableArray array];
     CGFloat used = 0;
     for (NSAttributedString *item in [self items]) {
@@ -478,26 +574,46 @@ static NSAttributedString *TSItem(NSString *label, NSString *value)
     [self placeButton];
 }
 
-// The button sits before the file size, centered on the text's line; it goes when there is no room for it.
+// The button and the encoding sit before the file size, centered on the text's line; each goes when there is no room
+// for it.
 - (void)placeButton
 {
-    CGFloat x = -1;
-    [self fittingItems:NULL buttonX:&x];
-    self.button.hidden = x < 0;
+    CGFloat x = -1, popUpX = -1;
+    [self fittingItems:NULL buttonX:&x popUpX:&popUpX];
+    [self placeControl:self.button atX:x];
+    [self placeControl:self.popUp atX:popUpX];
+}
+
+- (void)placeControl:(NSControl *)control atX:(CGFloat)x
+{
+    control.hidden = x < 0;
     if (x < 0)
         return;
-    NSRect frame = self.button.frame;
+    NSRect frame = control.frame;
     CGFloat scale = self.window.backingScaleFactor > 0 ? self.window.backingScaleFactor : 2;
     CGFloat line = 1 / scale;
     frame.origin = NSMakePoint(x, floor((NSHeight(self.bounds) - line - NSHeight(frame)) / 2) + (self.isFlipped ? line : 0));
-    self.button.frame = frame;
+    control.frame = frame;
 }
 
-// When the bar is too narrow for every item, its tool tip lists them all.
+- (BOOL)encodingIsLeftOut
+{
+    CGFloat x = -1;
+    [self fittingItems:NULL buttonX:NULL popUpX:&x];
+    return self.encodingTitle && x < 0;
+}
+
+// When the bar is too narrow for every item, its tool tip lists them all, and the encoding last when it is left out.
 - (void)updateToolTip
 {
     NSArray<NSString *> *all = self.allItems;
-    NSString *tip = self.visibleItems.count < all.count ? [all componentsJoinedByString:@"\n"] : nil;
+    BOOL encodingLeftOut = [self encodingIsLeftOut];
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    if (self.visibleItems.count < all.count)
+        [lines addObjectsFromArray:all];
+    if (encodingLeftOut)
+        [lines addObject:self.encodingTitle];
+    NSString *tip = lines.count ? [lines componentsJoinedByString:@"\n"] : nil;
     if (tip != self.toolTip && ![tip isEqual:self.toolTip])
         self.toolTip = tip;
 }
@@ -517,6 +633,8 @@ static NSAttributedString *TSItem(NSString *label, NSString *value)
 - (void)updateAccessibility
 {
     NSMutableArray<NSString *> *parts = [[self allItems] mutableCopy];
+    if (self.encodingTitle)
+        [parts addObject:self.encodingTitle];
     NSString *size = [self fileSizeItem].string;
     if (size)
         [parts addObject:size];

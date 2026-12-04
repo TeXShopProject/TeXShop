@@ -340,38 +340,55 @@ static TSEncoding _availableTexworksEncodings[] = {
 
 - (NSStringEncoding)stringEncodingForKey: (NSString *)key
 {
+	BOOL known;
+	NSStringEncoding encoding = [self encodingForKey: key known: &known];
+	// If the encoding is unknown, use the default encoding in our list (UTF-8).
+	if (! known)
+		NSRunAlertPanel(NSLocalizedString(@"Error", @"Error"),
+						NSLocalizedString(@"Unknown encoding; using UTF-8.", @"Unknown encoding; using UTF-8."),
+						nil, nil, nil);
+	return encoding;
+}
 
+// What stringEncodingForKey: gives for key, without its alert for an unknown name: the encoding of
+// a TeXShop or TeXworks name, or the default encoding in our list (UTF-8) with known set to NO.
+- (NSStringEncoding)encodingForKey: (NSString *)key known: (BOOL *)known
+{
 	NSInteger i;
-	for (i = 0; i < ARRAYSIZE(_availableEncodings); ++i) {
-//		if ([key isEqualToString:_availableEncodings[i].name])
-        if ([key isEqualToString:self.availableEncodingsNames[i]])
+	if (known)
+		*known = YES;
+	for (i = 0; i < ARRAYSIZE(_availableEncodings); ++i)
+		if ([key isEqualToString:self.availableEncodingsNames[i]])
 			return _availableEncodings[i].nsEnc;
-	}
-    
-    NSLog(@"no TeXShop code");
-
-    for (i = 0; i < ARRAYSIZE(_availableTexworksEncodings); ++i) {
-        //		if ([key isEqualToString:_availableEncodings[i].name])
-        if ([key isEqualToString:self.availableTexworksEncodingNames[i]])
-            return _availableTexworksEncodings[i].nsEnc;
-    }
-
-    
+	for (i = 0; i < ARRAYSIZE(_availableTexworksEncodings); ++i)
+		if ([key isEqualToString:self.availableTexworksEncodingNames[i]])
+			return _availableTexworksEncodings[i].nsEnc;
 	// In 2.18, the old name CentralEurRoman was changed to the new name Mac Central European Roman
 	// Unfortunately, members of Mathematical Institute of Silesian University in Opava, Czech Republic, Europe had
 	// hundreds of documents with encoding set by %!TEX encoding = CentralEurRoman
 	// We special case that name for those folks!
-	if ([key isEqualToString: @"CentralEurRoman"]) 
-			return CFStringConvertEncodingToNSStringEncoding(kCFStringEncodingMacCentralEurRoman);
+	if ([key isEqualToString: @"CentralEurRoman"])
+		return CFStringConvertEncodingToNSStringEncoding(kCFStringEncodingMacCentralEurRoman);
+	if (known)
+		*known = NO;
+	return _availableEncodings[self.defaultEncodingNumber].nsEnc;
+}
 
+// YES if encoding is in the encoding menus.
+- (BOOL)listsEncoding: (NSStringEncoding)encoding
+{
+	for (NSInteger i = 0; i < ARRAYSIZE(_availableEncodings); ++i)
+		if (_availableEncodings[i].nsEnc == encoding)
+			return YES;
+	return NO;
+}
 
-	// If the encoding is unknown, use the default encoding in our list (UTF-8).
-    NSRunAlertPanel(NSLocalizedString(@"Error", @"Error"),
-                    NSLocalizedString(@"Unknown encoding; using UTF-8.", @"Unknown encoding; using UTF-8."),
-                    nil, nil, nil);
-
-    return _availableEncodings[self.defaultEncodingNumber].nsEnc;
-	// return _availableEncodings[0].nsEnc;
+// The name of encoding as the encoding menus show it; an encoding not in them gets the system's name, with no alert.
+- (NSString *)menuNameForStringEncoding: (NSStringEncoding)encoding
+{
+	if ([self listsEncoding: encoding])
+		return [self localizedNameForStringEncoding: encoding];
+	return [NSString localizedNameOfStringEncoding: encoding];
 }
 
 - (NSString *)keyForStringEncoding: (NSStringEncoding)encoding
@@ -1266,6 +1283,13 @@ static NSString *TSTextForSaving(NSString *text, NSStringEncoding encoding)
 
 - (NSData *)ptexUtfOutput: (NSTextView *)dataView withEncoding: (NSStringEncoding)enc
 {
+	return [self dataForText:[self ptexUtfOutputText: dataView] encoding:enc byteOrderMark:TSNoByteOrderMark];
+}
+
+// The text of dataView with the characters ISO-2022-JP cannot hold written as \UTF and \CID commands, as
+// ptexUtfOutput:withEncoding: writes it before it is turned into bytes.
+- (NSString *)ptexUtfOutputText: (NSTextView *)dataView
+{
 	NSString *dataString;
 	
     dataString = [dataView string];
@@ -1363,7 +1387,7 @@ static NSString *TSTextForSaving(NSString *text, NSStringEncoding encoding)
     if ( [SUD boolForKey:AutomaticUTF8MACtoUTF8ConversionKey] )
         newString = [NSMutableString stringWithString:[newString normalizedStringWithModifiedNFC]];
     
-	return [self dataForText:newString encoding:enc byteOrderMark:TSNoByteOrderMark];
+	return newString;
 }
 // end 1.35 (C)
 
