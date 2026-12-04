@@ -62,8 +62,9 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // Drawn over the divider of a split view with two parts, so that it can be seen on a page of any
-// color: on each edge a black line next to the part and a light line next to the band, and a grip
-// in the middle. Every color is far from black or from white, so one of the two lines stands out.
+// color: a gray line on each edge and a grip of the same gray in the middle, on a band of the
+// window's background color. A page far from that color is set off by the band, and a page close
+// to it by the gray lines.
 // It takes no clicks: the split view under it still tracks the divider. Hidden while a part is
 // folded away or hidden.
 @interface TSSplitDividerMark : NSView

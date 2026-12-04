@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
 The divider of a split Preview, of a split source and of the single window can be seen on a page
-of any color: TSSplitDividerMark lies over the divider with a black line and a light line on each
-edge, and a grip in the middle. The split views are real NSSplitViews with TSPreviewSplitDivider
+of any color: TSSplitDividerMark lies over the divider with a gray line on each edge and a grip of
+the same gray in the middle, on a band of the window's background color; the lines stand out from a
+page of that color without being as hard as black (#93). The split views are real NSSplitViews with TSPreviewSplitDivider
 in windows that are never ordered on screen; the mark is drawn into a bitmap in light and dark
 appearance next to parts of many colors. The mark follows the divider when it moves, when the
 split turns side by side, when the window changes its size and when the split view moves to
@@ -21,8 +22,10 @@ MUTATIONS = {
     'hidden-unwatched': ('TSPreviewSplitDivider.m', '    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext)\n        [self place];\n', '    if (context == TSSplitDividerMarkHiddenContext)\n        return;\n    if (context == TSSplitDividerMarkSuperviewContext)\n        [self place];\n'),
     'shown-when-folded': ('TSPreviewSplitDivider.m', '        if (part.isHidden || [splitView isSubviewCollapsed:part])\n            show = NO;\n', ''),
     'takes-clicks': ('TSPreviewSplitDivider.m', '- (NSView *)hitTest:(NSPoint)point\n{\n    return nil;\n}\n', ''),
-    'black-only': ('TSPreviewSplitDivider.m', '    NSColor *inner = [NSColor colorWithWhite:dark ? 0.8 : 1 alpha:1];\n', '    NSColor *inner = outer;\n'),
-    'light-only': ('TSPreviewSplitDivider.m', '    NSColor *outer = NSColor.blackColor;\n', '    NSColor *outer = [NSColor colorWithWhite:dark ? 0.8 : 1 alpha:1];\n'),
+    'black-edge': ('TSPreviewSplitDivider.m', '    NSColor *gray = [NSColor colorWithWhite:dark ? 0.62 : 0.45 alpha:1];\n', '    NSColor *gray = NSColor.blackColor;\n'),
+    'faint-edge': ('TSPreviewSplitDivider.m', '    NSColor *gray = [NSColor colorWithWhite:dark ? 0.62 : 0.45 alpha:1];\n', '    NSColor *gray = [NSColor colorWithWhite:dark ? 0.3 : 0.85 alpha:1];\n'),
+    'no-edge': ('TSPreviewSplitDivider.m', '        fill(0, gray);\n        fill(length - line, gray);\n', ''),
+    'one-edge': ('TSPreviewSplitDivider.m', '        fill(length - line, gray);\n', ''),
     'no-grip': ('TSPreviewSplitDivider.m', '        [[NSBezierPath bezierPathWithRoundedRect:grip xRadius:', '        if (0) [[NSBezierPath bezierPathWithRoundedRect:grip xRadius:'),
     'stays-in-old-view': ('TSPreviewSplitDivider.m', '    if (self.superview != superview)\n        [superview addSubview:self positioned:NSWindowAbove relativeTo:splitView];\n',
                           '    if (self.superview == nil)\n        [superview addSubview:self positioned:NSWindowAbove relativeTo:splitView];\n'),
@@ -149,7 +152,9 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSView *hit = [container hitTest:NSMakePoint(NSMidX(band), NSMidY(band))];
         Check(hit == split, [kind stringByAppendingString:@": a press on the divider goes to the split view"]);
 
-        // On a page of any color, one of the lines on each edge stands out from the part.
+        // On a page of any color, the band or the line on each edge stands out from the part: the band
+        // from a page far from the window's background color, the line from a page close to it. The
+        // line is not as hard as black on a page of the band's color (#93).
         for (NSString *appearance in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]) {
             BOOL dark = appearance == NSAppearanceNameDarkAqua;
             window.appearance = [NSAppearance appearanceNamed:appearance];
@@ -159,7 +164,7 @@ int main(int argc, char **argv) { @autoreleasepool {
             [colors addObject:[NSColor colorWithSRGBRed:40 / 255.0 green:80 / 255.0 blue:160 / 255.0 alpha:1]];
             [colors addObject:[NSColor colorWithSRGBRed:251 / 255.0 green:251 / 255.0 blue:243 / 255.0 alpha:1]];
             [colors addObject:NSColor.windowBackgroundColor];
-            double worst = 99;
+            double worst = 99, onBand = 99;
             BOOL grip = YES;
             for (NSColor *color in colors) {
                 one.color = color; two.color = color;
@@ -185,13 +190,16 @@ int main(int argc, char **argv) { @autoreleasepool {
                         best = MAX(best, Contrast(c, partColor));
                     }
                     worst = MIN(worst, best);
+                    if (color == NSColor.windowBackgroundColor)
+                        onBand = MIN(onBand, best);
                 }
                 NSColor *middle = at(NSMidX(b), NSMidY(b)), *beside = v ? at(NSMidX(b), NSMidY(b) + 40) : at(NSMidX(b) + 40, NSMidY(b));
                 if (Contrast(middle, beside) < 1.5)
                     grip = NO;
             }
             NSString *name = [NSString stringWithFormat:@"%@, %@", kind, dark ? @"dark" : @"light"];
-            Check(worst >= (dark ? 3.5 : 4.5), [NSString stringWithFormat:@"%@: a line of the divider stands out from a part of any color (%.2f)", name, worst]);
+            Check(worst >= 2, [NSString stringWithFormat:@"%@: the divider stands out from a part of any color (%.2f)", name, worst]);
+            Check(onBand >= 3 && onBand <= 10, [NSString stringWithFormat:@"%@: on a part of the band's color, the lines stand out but are not as hard as black (%.2f)", name, onBand]);
             Check(grip, [name stringByAppendingString:@": the divider has a grip in the middle"]);
         }
         window.appearance = nil;

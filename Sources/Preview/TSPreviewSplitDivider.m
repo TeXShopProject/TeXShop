@@ -897,19 +897,16 @@ static void *TSSplitDividerMarkSuperviewContext = &TSSplitDividerMarkSuperviewCo
         [color setFill];
         NSRectFill(vertical ? NSMakeRect(at, NSMinY(bounds), line, NSHeight(bounds)) : NSMakeRect(NSMinX(bounds), at, NSWidth(bounds), line));
     };
-    NSColor *outer = NSColor.blackColor;
-    NSColor *inner = [NSColor colorWithWhite:dark ? 0.8 : 1 alpha:1];
+    NSColor *gray = [NSColor colorWithWhite:dark ? 0.62 : 0.45 alpha:1];
     if (line > 0) {
-        fill(0, outer);
-        fill(line, inner);
-        fill(length - line, outer);
-        fill(length - 2 * line, inner);
+        fill(0, gray);
+        fill(length - line, gray);
     }
     NSRect grip = vertical ?
         NSMakeRect(NSMidX(bounds) - TSSplitDividerMarkGripWidth / 2, NSMidY(bounds) - TSSplitDividerMarkGripLength / 2, TSSplitDividerMarkGripWidth, TSSplitDividerMarkGripLength) :
         NSMakeRect(NSMidX(bounds) - TSSplitDividerMarkGripLength / 2, NSMidY(bounds) - TSSplitDividerMarkGripWidth / 2, TSSplitDividerMarkGripLength, TSSplitDividerMarkGripWidth);
-    if ((vertical ? NSWidth(bounds) : NSHeight(bounds)) >= TSSplitDividerMarkGripWidth + 4 * line) {
-        [[NSColor colorWithWhite:dark ? 0.62 : 0.45 alpha:1] setFill];
+    if ((vertical ? NSWidth(bounds) : NSHeight(bounds)) >= TSSplitDividerMarkGripWidth + 2 * line) {
+        [gray setFill];
         [[NSBezierPath bezierPathWithRoundedRect:grip xRadius:TSSplitDividerMarkGripWidth / 2 yRadius:TSSplitDividerMarkGripWidth / 2] fill];
     }
 }
