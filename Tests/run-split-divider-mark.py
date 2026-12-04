@@ -41,6 +41,7 @@ MUTATIONS = {
     'flash-followed': ('TSTextView.m', '    NSColor *color = self.document.sourceThemeBackgroundColor ?: self.backgroundColor;\n', '    NSColor *color = self.backgroundColor;\n'),
     'gutter-in-window-look': ('MyPDFKitView.m', '    NSAppearance *gutter = TSPreviewGutterIsAqua(self, inverted)\n', '    NSAppearance *gutter = NO\n'),
     'inversion-identity': ('TSPreviewAppearance.h', 'static inline NSColor *TSPreviewInvertedColor(NSColor *color) {\n', 'static inline NSColor *TSPreviewInvertedColor(NSColor *color) {\n    return color;\n'),
+    'fullscreen-gutter-light': ('TSPreviewAppearance.h', '    return invert || !TSPreviewFullScreenChromeIsDark(view);\n', '    return YES;\n'),
     'corners-overflow': ('TSPreviewSplitDivider.m', '    NSRectClip([self convertRect:self.splitView.bounds fromView:self.splitView]);\n', ''),
     'no-grip': ('TSPreviewSplitDivider.m', '        [[NSBezierPath bezierPathWithRoundedRect:grip xRadius:', '        if (0) [[NSBezierPath bezierPathWithRoundedRect:grip xRadius:'),
     'stays-in-old-view': ('TSPreviewSplitDivider.m', '    if (self.superview != superview)\n        [superview addSubview:self positioned:NSWindowAbove relativeTo:splitView];\n',
@@ -272,6 +273,30 @@ int main(int argc, char **argv) { @autoreleasepool {
                     if (colors.count == 2 && Lum(colors[0]) < 0.05 && Lum(colors[1]) < 0.12) shownDark++;
                 }
             }
+        // In full screen the backdrop of pages shown light stays on the dark window, drawn as a material a
+        // little darker than its color: the Preview tells a dark backdrop, and the band chosen from what it
+        // tells is apart from the paper and from the backdrop as drawn. Out of full screen, as before.
+        for (NSString *system in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]) {
+            NSApp.appearance = [NSAppearance appearanceNamed:system];
+            preview.mode = TSPreviewAppearanceLight;
+            TSPreviewUseDarkFullScreenChrome(window, YES);
+            TSApplyPreviewInversion(preview.documentView.enclosingScrollView, NO);
+            [preview layoutSubtreeIfNeeded];
+            NSArray<NSColor *> *colors = [preview splitDividerBackgroundColors];
+            NSColor *gutter = Pixel(Snapshot(preview), preview, NSMakePoint(8, 392));
+            NSColor *band = [TSSplitDividerMark bandColorBesideColors:colors];
+            Check(colors.count == 2 && Same(colors[0], NSColor.whiteColor) && Lum(colors[1]) < 0.05 && Lum(gutter) < 0.05
+                  && Contrast(band, gutter) >= 1.49 && Contrast(band, NSColor.whiteColor) >= 1.49,
+                  [NSString stringWithFormat:@"%@: in full screen the band is apart from the paper and the dark backdrop as drawn", system]);
+            TSPreviewUseDarkFullScreenChrome(window, NO);
+            window.appearance = [NSAppearance appearanceNamed:system];
+            TSApplyPreviewInversion(preview.documentView.enclosingScrollView, NO);
+            [preview layoutSubtreeIfNeeded];
+            colors = [preview splitDividerBackgroundColors];
+            gutter = Pixel(Snapshot(preview), preview, NSMakePoint(8, 392));
+            Check(colors.count == 2 && Same(colors[1], gutter),
+                  [NSString stringWithFormat:@"%@: out of full screen the Preview tells the backdrop as drawn again", system]);
+        }
         NSApp.appearance = nil;
         Check(light == 3 && shownLight == light, [NSString stringWithFormat:@"the Preview tells its paper and the backdrop drawn around its pages when they are shown light (%d of %d)", shownLight, light]);
         Check(dark == 3 && shownDark == dark, [NSString stringWithFormat:@"the Preview tells its paper and backdrop as they are shown dark (%d of %d)", shownDark, dark]);

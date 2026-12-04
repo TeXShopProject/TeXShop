@@ -10233,6 +10233,9 @@ else
 // The paper and the backdrop between the pages, as they are shown: the backdrop in the appearance
 // its view is drawn in (TSApplyPreviewInversion), and both through the luminosity filter when the
 // pages are shown dark.
+// In full screen with pages shown light, PDFKit draws the backdrop as a dark material, a little
+// darker than its color (#141414 for #282828 off screen on macOS 27); the band stays apart from
+// both, so the color stands for the material.
 - (NSArray<NSColor *> *)splitDividerBackgroundColors
 {
     NSColor *paper = self.previewPaperColor;
