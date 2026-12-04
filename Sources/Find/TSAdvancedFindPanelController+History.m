@@ -52,8 +52,10 @@ static const CGFloat TSRecentLeft = 14, TSRecentRight = 10, TSBadgeWidth = 24, T
 
 + (NSString *)replacementLine:(TSAdvancedFindRecentSearch *)search
 {
-    NSString *replace = search.replaceString.length > 0 ? TSHistoryLine((NSString *_Nonnull)search.replaceString)
-                                                        : TSLocalized(@"AdvancedFind.RecentSearch.Empty", @"(empty)");
+    NSString *_Nullable replaceString = search.replaceString;
+    NSString *replace = TSLocalized(@"AdvancedFind.RecentSearch.Empty", @"(empty)");
+    if (replaceString != nil && replaceString.length > 0)
+        replace = TSHistoryLine(replaceString);
     return [@"→ " stringByAppendingString:replace];
 }
 
@@ -78,9 +80,11 @@ static const CGFloat TSRecentLeft = 14, TSRecentRight = 10, TSBadgeWidth = 24, T
         _content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         [self addSubview:_content];
         NSMutableArray<NSString *> *tip = [NSMutableArray arrayWithObject:search.findString];
-        if (search.isReplacement)
-            [tip addObject:[@"→ " stringByAppendingString:search.replaceString.length > 0 ? (NSString *_Nonnull)search.replaceString
-                                                                                          : TSLocalized(@"AdvancedFind.RecentSearch.Empty", @"(empty)")]];
+        NSString *_Nullable replaceString = search.replaceString;
+        if (replaceString != nil) {
+            NSString *shown = replaceString.length > 0 ? replaceString : TSLocalized(@"AdvancedFind.RecentSearch.Empty", @"(empty)");
+            [tip addObject:[@"→ " stringByAppendingString:shown]];
+        }
         [tip addObjectsFromArray:TSOtherConditions(search)];
         self.toolTip = [tip componentsJoinedByString:@"\n"];
     }

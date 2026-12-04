@@ -294,6 +294,18 @@ static void TestRecentSearches(void)
                                                                              replacementSyntax:TSRegexReplacementSyntaxOgreKit];
     Check(empty.isReplacement && [empty.propertyList[@"replace"] isEqualToString:@""] && [empty.propertyList[@"replacementSyntax"] isEqual:@1]
           && ![empty isEqual:search], @"a replacement by nothing is a replacement, not a search");
+    // Short strings as a text field gives them (copies of a mutable string, tagged pointers on macOS): a tagged string raises
+    // on isEqualToString: of a non-string, where a constant string answers NO, which hid the crash of Replace All (#94).
+    NSString *typedFind = [NSMutableString stringWithString:@"word"];
+    NSString *typedReplace = [NSMutableString stringWithString:@"term"];
+    TSAdvancedFindRecentSearch *sameFind = [[TSAdvancedFindRecentSearch alloc] initWithFindString:[typedFind copy] replaceString:nil
+                                                                                options:TSRegexFindRegularExpression
+                                                                      replacementSyntax:TSRegexReplacementSyntaxICU];
+    TSAdvancedFindRecentSearch *sameFindReplaced = [[TSAdvancedFindRecentSearch alloc] initWithFindString:[typedFind copy] replaceString:[typedReplace copy]
+                                                                                        options:TSRegexFindRegularExpression
+                                                                              replacementSyntax:TSRegexReplacementSyntaxICU];
+    Check(![sameFindReplaced isEqual:sameFind] && ![sameFind isEqual:sameFindReplaced] && ![empty isEqual:sameFind] && ![sameFind isEqual:empty],
+          @"a replacement and a search of the same string and options are not equal, compared either way");
     Check([[TSAdvancedFindRecentSearch recentSearchWithPropertyList:empty.propertyList] isEqual:empty]
           && [[TSAdvancedFindRecentSearch recentSearchWithPropertyList:plist] isEqual:search], @"a record is read back as it was");
     for (NSDictionary *bad in @[@{@"version": @2, @"find": @"x", @"options": @0}, @{@"find": @"x", @"options": @0},
@@ -343,13 +355,21 @@ static void TestRecentSearches(void)
           @"a search noted again moves to the top; another option or a replacement is another record");
     Check([settings.replaceHistory isEqualToArray:@[@"ALPHA"]], @"a replacement notes its replacement string too");
     Check([[defaults arrayForKey:@"AdvancedFindHistory"] isEqualToArray:@[@"old"]], @"the key of earlier versions is left as it is");
+    settings.findString = [[NSMutableString stringWithString:@"alpha"] copy];
+    settings.replaceString = [[NSMutableString stringWithString:@"ALPHA2"] copy];
+    [settings noteSearch:[settings currentSearchReplacing:YES]];
+    settings.replaceString = @"ALPHA";
+    [settings noteSearch:[settings currentSearchReplacing:YES]];
+    Check(settings.recentSearches.count == 4 && [settings.recentSearches[0].replaceString isEqualToString:@"ALPHA"]
+          && [settings.recentSearches[1].replaceString isEqualToString:@"ALPHA2"] && !settings.recentSearches[2].isReplacement,
+          @"replacing a string just searched for notes the replacement above the search, and the same replacement moves to the top");
     settings.findString = @"";
     [settings noteFindString];
-    Check(settings.recentSearches.count == 3 && ![settings currentSearchReplacing:NO], @"an empty find string is not noted");
+    Check(settings.recentSearches.count == 4 && ![settings currentSearchReplacing:NO], @"an empty find string is not noted");
     settings.findString = @"beta";
     settings.replaceString = @"";
     [settings noteSearch:[settings currentSearchReplacing:YES]];
-    Check(settings.recentSearches[0].isReplacement && settings.replaceHistory.count == 1, @"a replacement by nothing is noted, its empty string not");
+    Check(settings.recentSearches[0].isReplacement && settings.replaceHistory.count == 2, @"a replacement by nothing is noted, its empty string not");
 
     // Clearing: what started before is not noted after
     TSAdvancedFindRecentSearch *started = [settings currentSearchReplacing:YES];
