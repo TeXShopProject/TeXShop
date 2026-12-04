@@ -51,6 +51,16 @@ MUTATIONS = {
     'top-offset-lost': ('restoreSourcePart:', 'offset: isfinite(offset) ? offset : 0];', 'offset: 0];'),
     'left-lost': ('restoreSourcePart:', '        TSSourcePartScrollToSeenLeft(scroll, MAX(0, left.doubleValue));\n', '        ;\n'),
     'left-end-skipped': ('restoreSourcePart:', 'if (left != nil && isfinite(left.doubleValue))', 'if (left != nil && isfinite(left.doubleValue) && left.doubleValue > 0)'),
+    'colors-taken-after-posting': ('callNotification:', '''    void (^places)(void) = self.sourcePlacesAfterColors;
+    self.sourcePlacesAfterColors = nil;
+    self.sourceColorsPutOn = YES;
+    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification object: self userInfo: nil];
+''', '''    [[NSNotificationCenter defaultCenter] postNotificationName: SourceColorChangedNotification object: self userInfo: nil];
+    void (^places)(void) = self.sourcePlacesAfterColors;
+    self.sourcePlacesAfterColors = nil;
+    self.sourceColorsPutOn = YES;
+'''),
+    'colors-kept-when-colored': ('finishRestoringSourceSplit:', '    if (! self.sourceColorsPutOn) {', '    if (YES) {'),
     'colors-over-typing': ('finishRestoringSourceSplit:', 'if (document == nil || ! [document->textView1.string isEqualToString: restoredText]', 'if (document == nil'),
     'colors-length-only': ('finishRestoringSourceSplit:', '! [document->textView1.string isEqualToString: restoredText]', 'document->textView1.string.length != restoredText.length'),
     'colors-after-new-selection': ('textViewDidChangeSelection:', '\t\tself.sourcePlacesAfterColors = nil;\n', ''),
@@ -365,7 +375,16 @@ int main(void) {
             // they come back to their places, once.
             [after->textView1 scrollPoint:NSMakePoint(0, 900)];
             [after->textView2 scrollPoint:NSMakePoint(0, 2000)];
+            // While the colors are put on, what they do to the selections does not drop the places.
+            __block BOOL takenFirst = NO;
+            id observer = [[NSNotificationCenter defaultCenter] addObserverForName:SourceColorChangedNotification object:after queue:nil usingBlock:^(NSNotification *note) {
+                takenFirst = after.sourcePlacesAfterColors == nil && after.sourceColorsPutOn;
+                [after->textView1 setSelectedRange:after->textView1.selectedRange];
+                [[NSNotificationCenter defaultCenter] postNotificationName:NSTextViewDidChangeSelectionNotification object:after->textView1];
+            }];
             [after callNotification:nil];
+            [[NSNotificationCenter defaultCenter] removeObserver:observer];
+            Check(takenFirst, [kind stringByAppendingString:@": the places are taken before the colors are put on"]);
             Check(Same(PlaceOf(after->textView1), first) && Same(PlaceOf(after->textView2), second),
                   [kind stringByAppendingString:@": after the colors, the parts are back at their places"]);
             [after->textView2 scrollPoint:NSMakePoint(0, 2000)];
@@ -510,6 +529,19 @@ int main(void) {
             Place chosen = PlaceOf(after->textView2);
             [after callNotification:nil];
             Check(Same(PlaceOf(after->textView2), chosen), @"selected in the second part before the colors: the part stays");
+        }
+        {   // Restored after the colors are on, as a source opened later: nothing waits for them.
+            TSDocument *before = Source(NO, NO, text);
+            [before->textView1 setSelectedRange:NSMakeRange(5000, 20)];
+            [before->textView1 scrollPoint:NSMakePoint(0, 3000.5)];
+            NSData *state = Encoded(before, nil);
+            TSDocument *after = Source(NO, NO, text);
+            after.sourceColorsPutOn = YES;
+            Restore(after, state);
+            [after->textView1 scrollPoint:NSMakePoint(0, 100)];
+            Place scrolled = PlaceOf(after->textView1);
+            [after callNotification:nil];
+            Check(after.sourcePlacesAfterColors == nil && Same(PlaceOf(after->textView1), scrolled), @"restored after the colors: later colors leave the part where it is");
         }
         {   // A window without a source: nothing of the source is restored.
             TSDocument *before = Source(NO, NO, text);
