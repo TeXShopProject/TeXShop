@@ -7,7 +7,9 @@ own book in <lang>.lproj/TeXShopHelp, named by CFBundleHelpBookFolder in Info.pl
 InfoPlist.strings sends a language to the book of another one with CFBundleHelpBookFolder any more.
 CFBundleHelpBookName must be the AppleTitle of the book, or Help Viewer does not open it. Each book
 has its two indexes (.helpindex and .cshelpindex, built by Scripts/build-help-indexes.sh), and both
-have every anchor that the application opens with -[NSHelpManager openHelpAnchor:inBook:].
+have every anchor that the application opens with -[NSHelpManager openHelpAnchor:inBook:]. TSHelpAnchor
+names the book by helpd's identifier "<CFBundleHelpBookName>*<CFBundleShortVersionString>", so
+Info.plist has a version, and neither part contains the "*" that separates them.
 With --mutation NAME the check runs on a mutated copy and must fail.
 """
 from pathlib import Path
@@ -42,6 +44,10 @@ MUTATIONS = {
     'redirected-to-english': lambda tables, books: tables['fr'].__setitem__('CFBundleHelpBookFolder', '../en.lproj/TeXShopHelp'),
     # Japanese, which always had its own book, is redirected too.
     'own-book-redirected': lambda tables, books: tables['ja'].__setitem__('CFBundleHelpBookFolder', '../en.lproj/TeXShopHelp'),
+    # The Korean book name contains the separator of the book identifier.
+    'star-in-name': lambda tables, books: tables['ko'].__setitem__('CFBundleHelpBookName', 'TeXShop*Help'),
+    # The German strings change the version that names the book.
+    'localized-version': lambda tables, books: tables['de'].__setitem__('CFBundleShortVersionString', '6.00 (de)'),
     # The book name differs from the AppleTitle of the Chinese book.
     'wrong-name': lambda tables, books: tables['zh_CN'].__setitem__('CFBundleHelpBookName', 'TeXShop 帮助'),
     # Romanian has no book.
@@ -63,6 +69,9 @@ folder_name = info.get('CFBundleHelpBookFolder')
 if folder_name != 'TeXShopHelp':
     failures.append(f"Info.plist: CFBundleHelpBookFolder is {folder_name!r}, not 'TeXShopHelp'")
     folder_name = 'TeXShopHelp'
+version = info.get('CFBundleShortVersionString')
+if not isinstance(version, str) or not version or '*' in version:
+    failures.append(f"Info.plist: CFBundleShortVersionString {version!r} cannot name the help book of this version")
 
 # The anchors that the application opens (Edit › Marks › How to Use Marks…, the ? of TEX-root find, the ? of
 # the sheet that changes the encoding, …), directly or through TSHelpAnchor.
@@ -101,6 +110,10 @@ def check(tables, books):
             continue
         book = books[lang]
         name, title = table.get('CFBundleHelpBookName'), apple_title(book['path'])
+        if name and '*' in name:
+            found.append(f'{lang}: CFBundleHelpBookName {name!r} contains "*", which separates the version in the book identifier')
+        if 'CFBundleShortVersionString' in table:
+            found.append(f'{lang}: InfoPlist.strings changes CFBundleShortVersionString, a part of the book identifier')
         if name != title:
             found.append(f'{lang}: CFBundleHelpBookName {name!r} differs from the AppleTitle {title!r} of {book["path"].relative_to(INTERFACES)}')
         for suffix in ('.helpindex', '.cshelpindex'):
