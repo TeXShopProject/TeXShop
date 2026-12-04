@@ -63,6 +63,10 @@ MUTATIONS = {
     'presenter-decline': ('        declined = _choosingEncoding;\n', '        declined = NO;\n'),
     # A save request accepted outside the choice is counted until it ends; one left counted would let a later autosave
     # write the changes being discarded.
+    # Outside the choice, a save request is accepted: a reader then reads the file.
+    'always-decline': ('        declined = _choosingEncoding;\n', '        declined = YES;\n'),
+    # A save request accepted before the choice began calls an autosave that does not wait for the choice.
+    'no-bypass': ('waits = _choosingEncoding && _presenterSaves == 0;', 'waits = _choosingEncoding;'),
     'no-decrement': ('            self->_presenterSaves--;\n', ''),
     # The choice is marked and read under one lock, from the main thread and the file presenter queue.
     'unlocked-flag': ('        declined = _choosingEncoding;\n        if (!declined)\n            _presenterSaves++;\n    }',
@@ -105,6 +109,10 @@ def document_methods(mutation):
                      ' NSStringEncoding theEncoding = _encoding;\n _encodingFromMagicComment = NO;\n' + tail)
     menu = cut(s, '- (void) changeEncoding: sender', '#pragma mark Templates')
     autosave = cut(s, '// Cancelled: AppKit tries again later.\n- (void)autosaveWithImplicitCancellability:', '+ (BOOL)autosavesInPlace')
+    gate = '    [super savePresentedItemChangesWithCompletionHandler:^(NSError *errorOrNil) {'
+    if autosave.count(gate) != 1:
+        raise SystemExit(f'gate: replacement count {autosave.count(gate)}')
+    autosave = autosave.replace(gate, '    TSPresenterGate();\n' + gate)
     save = cut(s, '- (void)saveToURL:(NSURL *)absoluteURL ofType: (NSString *)typeName forSaveOperation:(NSSaveOperationType)saveOperation delegate:',
                '// A magic comment decides the encoding the file is saved in')
     return '\n'.join([read, revert, section, saving, data_encoding, menu, save, autosave])
@@ -187,6 +195,14 @@ static _Atomic(NSInteger) gActivitiesStarted, gActivitiesEnded, gAccessesStarted
 @class TSFakeAlert;
 static void (^gOnAlert)(TSFakeAlert *);
 static BOOL (^gReadyToAnswer)(TSFakeAlert *);
+static _Atomic(BOOL) gGateArmed, gGateReached;
+static dispatch_semaphore_t gGate;
+static void TSPresenterGate(void) {
+ if (!gGateArmed) return;
+ gGateArmed = NO;
+ gGateReached = YES;
+ dispatch_semaphore_wait(gGate, dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC));
+}
 // Called while the text is read (inside readFromURL:) and once it has been replaced (setupTags after the revert).
 static void (^gDuringRead)(void), (^gAfterReplace)(void);
 #define NSBeep() (gBeeps++)
@@ -396,12 +412,15 @@ METHODS
 // A document saved in place as it is edited.
 @interface TSAutosavingDocument : TSDocument
 @end
-static _Atomic(NSInteger) gPresenterSaveRequests;
+static _Atomic(NSInteger) gPresenterSaveRequests, gPresenterSavesDeclined, gPresenterSavesDone;
 @implementation TSAutosavingDocument
 + (BOOL)autosavesInPlace { return YES; }
 - (void)savePresentedItemChangesWithCompletionHandler:(void (^)(NSError *))handler {
  gPresenterSaveRequests++;
- [super savePresentedItemChangesWithCompletionHandler:handler];
+ [super savePresentedItemChangesWithCompletionHandler:^(NSError *error) {
+  if (error.code == NSUserCancelledError) gPresenterSavesDeclined++; else if (!error) gPresenterSavesDone++;
+  handler(error);
+ }];
 }
 @end
 @interface TSSaveWaiter : NSObject
@@ -518,6 +537,19 @@ int main(int argc, char **argv) { @autoreleasepool {
   }}
   return 0;
  }
+ // A reader that must read the file: its save request is accepted.
+ if (argc == 3 && !strcmp(argv[1], "read-strict")) {
+  NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+  __block int accessed = 0;
+  __block NSData *data = nil;
+  NSError *error = nil;
+  [coordinator coordinateReadingItemAtURL:[NSURL fileURLWithPath:@(argv[2])] options:0 error:&error byAccessor:^(NSURL *url) {
+   accessed++;
+   data = [NSData dataWithContentsOfURL:url];
+  }];
+  if (accessed != 1 || error || data.length == 0) { fprintf(stderr, "reader: accessed %d, error %s\n", accessed, error.description.UTF8String); return 7; }
+  return 0;
+ }
  // Another process that writes for merging: the document is asked to save first.
  if (argc == 4 && !strcmp(argv[1], "write-merging")) {
   NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
@@ -553,10 +585,13 @@ int main(int argc, char **argv) { @autoreleasepool {
   for (int i = 0; i < 3000 && reader.running; i++) Pump(.01);
   Pump(.2);
   Check(!reader.running && reader.terminationStatus == 0, @"stress: the reader ends");
-  Check(gPresenterSaveRequests > 0, @"stress: the document is asked to save");
+  Check(gPresenterSavesDeclined > 0 && gPresenterSavesDone > 0 && gPresenterSavesDeclined + gPresenterSavesDone == gPresenterSaveRequests,
+        [NSString stringWithFormat:@"stress: save requests come both during choices (declined %ld) and between them (done %ld)",
+         (long)gPresenterSavesDeclined, (long)gPresenterSavesDone]);
   Check(d->_presenterSaves == 0 && !d->_choosingEncoding, @"stress: nothing is left counted or marked");
   [[NSDocumentController sharedDocumentController] removeDocument:d];
-  printf("stress: %d choices, %ld save requests, %d checks, %d failures\n", choices, (long)gPresenterSaveRequests, gChecks, gFailures);
+  printf("stress: %d choices, %ld save requests (%ld declined), %d checks, %d failures\n", choices, (long)gPresenterSaveRequests,
+         (long)gPresenterSavesDeclined, gChecks, gFailures);
   return gFailures ? 1 : 0;
  }
 
@@ -947,20 +982,23 @@ int main(int argc, char **argv) { @autoreleasepool {
 
  // A save request accepted before the choice ends and leaves nothing counted: a later autosave during the unsaved
  // changes sheet still waits, and the changes discarded are not written.
- {
+ for (int cancellable = 0; cancellable < 2; cancellable++) {
   NSData *bytes = Latin1("caf\xE9\n");
-  TSDocument *d = OpenAs(TSAutosavingDocument.class, @"preflight.tex", bytes, L1);
+  NSString *name = cancellable ? @"preflight-timer.tex" : @"preflight.tex";
+  TSDocument *d = OpenAs(TSAutosavingDocument.class, name, bytes, L1);
   [[NSDocumentController sharedDocumentController] addDocument:d];
-  gPresenterSaveRequests = 0;
+  gPresenterSaveRequests = gPresenterSavesDeclined = gPresenterSavesDone = 0;
   NSTask *reader = [NSTask new];
   reader.executableURL = [NSURL fileURLWithPath:gTool];
-  reader.arguments = @[@"read-coordinated", PathFor(@"preflight.tex"), @"1"];
+  reader.arguments = @[@"read-strict", PathFor(name)];
   [reader launchAndReturnError:NULL];
   for (int i = 0; i < 500 && reader.running; i++) Pump(.01);
   Pump(.2);
-  Check(!reader.running && reader.terminationStatus == 0 && gPresenterSaveRequests > 0 && d->_presenterSaves == 0,
-        [NSString stringWithFormat:@"preflight: the save asked for by a reader is accepted and ends (requests %ld, counted %ld)",
-         (long)gPresenterSaveRequests, (long)d->_presenterSaves]);
+  Check(!reader.running && reader.terminationStatus == 0 && gPresenterSaveRequests == 1 && gPresenterSavesDone == 1 &&
+        gPresenterSavesDeclined == 0 && d->_presenterSaves == 0,
+        [NSString stringWithFormat:@"preflight: the save asked for by a reader is accepted and ends, and the reader reads (status %d, "
+         "requests %ld, done %ld, declined %ld, counted %ld)", reader.terminationStatus, (long)gPresenterSaveRequests,
+         (long)gPresenterSavesDone, (long)gPresenterSavesDeclined, (long)d->_presenterSaves]);
   [[NSDocumentController sharedDocumentController] removeDocument:d];
   [d->_textStorage replaceCharactersInRange:NSMakeRange(0, 0) withString:@"typed "];
   [d updateChangeCount:NSChangeDone];
@@ -968,13 +1006,53 @@ int main(int argc, char **argv) { @autoreleasepool {
   gOnAlert = ^(TSFakeAlert *alert) {
    if (![alert.messageText isEqual:@"The document has unsaved changes."]) return;
    gOnAlert = nil;
-   [d autosaveWithImplicitCancellability:YES completionHandler:^(NSError *error) { ended = YES; }];
+   [d autosaveWithImplicitCancellability:cancellable completionHandler:^(NSError *error) { ended = YES; }];
   };
   Choose(d, MR, @[@1, @0]);
   gOnAlert = nil;
   for (int i = 0; i < 500 && !ended; i++) Pump(.01);
-  Check(ended && [[NSData dataWithContentsOfFile:PathFor(@"preflight.tex")] isEqual:bytes] &&
+  Check(ended && [[NSData dataWithContentsOfFile:PathFor(name)] isEqual:bytes] &&
         [Text(d) isEqual:[[NSString alloc] initWithData:bytes encoding:MR]], @"preflight: the autosave during the sheet still waits");
+ }
+
+ // A save request accepted just before a choice begins: the autosave it calls runs during the choice without waiting
+ // for it, so the reader that asked ends while the first sheet is still open.
+ {
+  NSData *bytes = Latin1("caf\xE9\n");
+  TSDocument *d = OpenAs(TSAutosavingDocument.class, @"gate.tex", bytes, L1);
+  [[NSDocumentController sharedDocumentController] addDocument:d];
+  [d->_textStorage replaceCharactersInRange:NSMakeRange(0, 0) withString:@"typed "];
+  [d updateChangeCount:NSChangeDone];
+  gPresenterSaveRequests = gPresenterSavesDeclined = gPresenterSavesDone = 0;
+  gGate = dispatch_semaphore_create(0);
+  gGateReached = NO;
+  gGateArmed = YES;
+  NSTask *reader = [NSTask new];
+  reader.executableURL = [NSURL fileURLWithPath:gTool];
+  reader.arguments = @[@"read-strict", PathFor(@"gate.tex")];
+  [reader launchAndReturnError:NULL];
+  for (int i = 0; i < 500 && !gGateReached; i++) Pump(.01);
+  Check(gGateReached, @"gate: the save request is accepted and held before it saves");
+  __block BOOL released = NO, readBeforeAnswer = NO;
+  gReadyToAnswer = ^BOOL(TSFakeAlert *alert) {
+   if (!released) { released = YES; dispatch_semaphore_signal(gGate); }
+   readBeforeAnswer = !reader.running;
+   return readBeforeAnswer;
+  };
+  Begin(@[@2]);
+  [d statusBarChoseEncoding:MR];
+  WaitForChoice(d);
+  gReadyToAnswer = nil;
+  if (!released) dispatch_semaphore_signal(gGate);
+  for (int i = 0; i < 500 && reader.running; i++) Pump(.01);
+  Pump(.2);
+  Check(readBeforeAnswer, @"gate: the autosave of an accepted request does not wait for the choice; the reader ends while the sheet is open");
+  Check(!reader.running && reader.terminationStatus == 0 && gPresenterSavesDone == 1 && d->_presenterSaves == 0 && !d->_choosingEncoding,
+        [NSString stringWithFormat:@"gate: the reader reads; nothing is left counted (status %d, done %ld, counted %ld)",
+         reader.terminationStatus, (long)gPresenterSavesDone, (long)d->_presenterSaves]);
+  Check([[NSData dataWithContentsOfFile:PathFor(@"gate.tex")] isEqual:Latin1("typed caf\xE9\n")] && d->_encoding == L1,
+        @"gate: the save asked for before the choice writes the changes; Cancel keeps the encoding");
+  [[NSDocumentController sharedDocumentController] removeDocument:d];
  }
 
  // A writer in another process that merges asks the document to save first. While the encoding is chosen, the request

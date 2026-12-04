@@ -542,7 +542,8 @@ static void CheckEncoding(TSDocument *doc, NSString *tag) {
     [p selectItemAtIndex:latin];
     [NSApp sendAction:p.action to:p.target from:p];
     Check(p.selectedTag == (NSInteger)NSUTF8StringEncoding && gChosen.count == 0, [@"choosing waits for the menu to close and keeps the encoding shown" stringByAppendingString:tag]);
-    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    for (int i = 0; i < 500 && gChosen.count == 0; i++)
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
     Check([gChosen isEqual:@[@(NSISOLatin1StringEncoding)]], [@"the document is told the encoding chosen" stringByAppendingString:tag]);
     [p selectItemAtIndex:TagIndex(p, (NSInteger)NSUTF8StringEncoding)];
     [NSApp sendAction:p.action to:p.target from:p];
