@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSMarkMenu.h"
+#import "TSHelpAnchor.h"
 
 static NSMenuItem *TSItemWithSubmenuAction(NSMenu *menu, SEL action)
 {
@@ -132,12 +133,11 @@ static NSMenuItem *TSItemWithAction(NSMenu *menu, SEL action)
 {
     NSBundle *bundle = NSBundle.mainBundle;
     NSURL *page = [TSMarkMenu markHelpPageForLocalization:bundle.preferredLocalizations.firstObject ?: @"en" inBundle:bundle];
-    if (page) {
+    if (page != nil) {
         [NSWorkspace.sharedWorkspace openURL:page];
         return;
     }
-    NSString *book = [bundle objectForInfoDictionaryKey:@"CFBundleHelpBookName"];
-    [NSHelpManager.sharedHelpManager openHelpAnchor:@"marks" inBook:book];
+    [TSHelpAnchor openAnchor:@"marks"];
 }
 
 @end

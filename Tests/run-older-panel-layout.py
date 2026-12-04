@@ -154,7 +154,7 @@ def run_runtime(base, tmp):
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'AVKit', '-framework', 'Quartz', '-framework', 'Carbon',
                     '-I', str(base / 'Tests'), *include_args(base), str(base / 'Tests/OlderPanelLayout.m'),
                     str(base / 'Sources/Windows/TSDialogButtonLayout.m'), str(base / 'Sources/Windows/TSOlderPanelLayout.m'),
-                    str(base / 'Sources/Editor/TSMarkMenu.m'), '-o', str(binary)], check=True)
+                    str(base / 'Sources/Editor/TSMarkMenu.m'), str(base / 'Sources/Utilities/TSHelpAnchor.m'), '-o', str(binary)], check=True)
     return subprocess.run([str(binary), *entries], capture_output=True, text=True, timeout=900)
 
 

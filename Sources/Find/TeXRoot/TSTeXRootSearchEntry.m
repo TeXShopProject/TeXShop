@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSTeXRootSearchEntry.h"
+#import "TSHelpAnchor.h"
 #import "TSDocument.h"
 #import "TSEncodingSupport.h"
 #import "TSRootFileResolver.h"
@@ -110,8 +111,7 @@ static char TSOpenDocumentsSnapshotKey;
         __weak typeof(self) weakSelf = self;
         controller.showItemHandler = ^(TSTeXRootSearchFileResult *file, TSTeXRootSearchItem *item, BOOL front) { [weakSelf showItem:item inFile:file front:front]; };
         controller.openHelpHandler = ^{
-            NSString *book = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleHelpBookName"];
-            [NSHelpManager.sharedHelpManager openHelpAnchor:@"texroot_search" inBook:book];
+            [TSHelpAnchor openAnchor:@"texroot_search"];
         };
         controller.editSetHandler = ^(NSString *name) {
             TSMultipleReplaceWindowController *window = TSMultipleReplaceMenu.sharedMenu.windowController;
