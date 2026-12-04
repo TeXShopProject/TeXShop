@@ -26,8 +26,9 @@ alert and the save panel, and real PDFs and files in a private folder. Checks:
   run will replace it, nothing asked then; otherwise only after asking, and the answer is used up;
 - text typed in the popover and not yet put in keeps the PDF from being discarded;
 - SyncTeX follows a PDF read again (not for a PDF opened by itself);
-- taskdone of a script's request: a root file typesetting for the file asked answers it, and a
-  request refused because of unsaved annotations ends with an error, once.
+- taskdone of a script's request, per request: the request goes with a chapter's run to its root
+  file and ends with that run; one refused because of unsaved annotations ends with an error, once,
+  to the file asked only; other chapters, the root's own requests and later runs do not change it.
 
 --mutations breaks each rule in turn; every mutation must make the test fail.
 """
@@ -55,10 +56,14 @@ refresh = method(document_source, '- (BOOL)refreshPDFAndBringFront:(BOOL)front i
 fragments += [('TSAnnotationPDFIsReadable', category, readable), ('refreshPDFAndBringFront:interactive:orderWindow:', document_source, refresh)]
 methods += [refresh]
 # taskdone of a script's typeset request, also when a root file typesets for the file asked.
-script_names = ['- (void)takeTypesetRequestOptionsFrom:', '- (id)answerTaskDoneCommand:', '- (void)refuseScriptCommandForAnnotations:']
+script_names = ['- (void)takeTypesetRequestOptionsFrom:', '- (id)answerTaskDoneCommand:', '- (TSScriptTypesetRequest *)takeNextScriptTypesetRequest',
+                '- (void)endScriptTypesetRequest:', '- (void)beginScriptTypesetRun:', '- (void)endScriptTypesetRunRefusedForAnnotations:']
 script_methods = [method(category, n) for n in script_names]
 fragments += [(n, category, m) for n, m in zip(script_names, script_methods)]
 methods += script_methods
+request_class = category[category.index('@interface TSScriptTypesetRequest : NSObject'):]
+request_class = request_class[:request_class.index('@implementation TSScriptTypesetRequest\n@end\n') + len('@implementation TSScriptTypesetRequest\n@end\n')]
+fragments += [('TSScriptTypesetRequest', category, request_class)]
 jobs_source = (root / 'Sources/Typesetting/TSDocument-Jobs.m').read_text(encoding='utf-8')
 start = jobs_source.index('    if (! [self annotationsLetTypesetStart]) {')
 refused = jobs_source[start:jobs_source.index('        return;\n    }\n', start) + len('        return;\n    }\n')]
@@ -127,6 +132,7 @@ READABLE
 - (void)makeKeyAndOrderFront:(id)sender { abort(); }
 @end
 enum { isTeX = 1, isPDF = 2 };
+REQUESTCLASS
 // A script command: only its error is looked at.
 @interface Command : NSObject
 @property NSInteger scriptErrorNumber;
@@ -140,10 +146,10 @@ enum { isTeX = 1, isPDF = 2 };
     NSURL *_annotationSaveURL, *_annotationExportURL;
     NSUInteger typesetRequest;
     BOOL _annotationPDFUpdatePending, _pdfRefreshTryAgain, PDFfromKit, _externalEditor;
-    BOOL taskDone, useTempEngine, fromMenu, _typesetRefusedForAnnotations, startRefused;
+    BOOL taskDone, useTempEngine, fromMenu, startRefused;
     BOOL _trashAUXForNextRequest, _trashAUXNextPDF, _trashAUXPDF, _typesetMayAskNext, _typesetMayAsk;
     NSUInteger _trashAUXRequest;
-    __weak TSDocument *_taskDoneDocument;
+    TSScriptTypesetRequest *_scriptRequest, *_scriptRequestNext, *_scriptRequestRun;
 }
 @property NSInteger documentType;
 @property BOOL useOldSyncParser, useConTeXtSyncParser;
@@ -467,38 +473,92 @@ static void TestTypesetAndRefresh(void)
     CHECK([d refreshPDFAndBringFront:NO interactive:YES orderWindow:NO] && d.syncScans == 101, "a PDF opened by itself has no SyncTeX to follow");
 }
 
-// taskdone for a script's typeset request (Issue #92, second audit).
+// taskdone for a script's typeset request (Issue #92, second and third audits).
+// A script asks a document to typeset: as annotationScriptCommand:mayTypesetWithEngine: and doJobForScript: do.
+static void ScriptAsks(TSDocument *d)
+{
+    d->taskDone = NO;
+    d->_scriptRequest = [TSScriptTypesetRequest new];
+    d->_scriptRequestNext = d->_scriptRequest;
+    [d beginScriptTypesetRun:[d takeNextScriptTypesetRequest]];
+}
+// A GUI request: no script request; a new run ends the one before (killRunningTasks).
+static void RunStarts(TSDocument *d)
+{
+    TSScriptTypesetRequest *next = [d takeNextScriptTypesetRequest];
+    [d endScriptTypesetRunRefusedForAnnotations:NO];
+    [d beginScriptTypesetRun:next];
+}
+// A chapter's run goes to its root file, which starts its own run (TSDocument-RootFile.m, doJob:).
+static void GoesToRoot(TSDocument *chapter, TSDocument *rootDocument)
+{
+    [rootDocument takeTypesetRequestOptionsFrom:chapter];
+    RunStarts(rootDocument);
+}
+static BOOL Done(TSDocument *d, BOOL error)
+{
+    Command *c = [Command new];
+    BOOL done = [[d answerTaskDoneCommand:c] boolValue];
+    return done && (error ? (c.scriptErrorNumber != 0 && [c.scriptErrorString containsString:@"main.pdf"]) : c.scriptErrorNumber == 0);
+}
+static BOOL Waiting(TSDocument *d)
+{
+    Command *c = [Command new];
+    return ![[d answerTaskDoneCommand:c] boolValue] && c.scriptErrorNumber == 0;
+}
+
 static void TestTaskDone(void)
 {
-    TSDocument *child = [TSDocument new], *rootDocument = [TSDocument new];
+    TSDocument *a = [TSDocument new], *b = [TSDocument new], *rootDocument = [TSDocument new];
     rootDocument.annotationModel = MakePDF(); rootDocument.pdfPath = In(@"td/main.pdf").path;
-    Command *c = [Command new];
-    // A GUI request from the chapter: the root's taskdone is not touched, the chapter answers for itself.
-    child->taskDone = YES; rootDocument->taskDone = YES;
-    [rootDocument takeTypesetRequestOptionsFrom:child];
-    CHECK([[child answerTaskDoneCommand:c] boolValue] && child->_taskDoneDocument == nil, "a request not from a script changes nothing");
-    // A script asked the chapter: the root answers from now on, and a refusal ends with an error, once.
-    child->taskDone = NO;
-    [rootDocument takeTypesetRequestOptionsFrom:child];
-    CHECK(![[child answerTaskDoneCommand:c] boolValue] && c.scriptErrorNumber == 0, "the root file's run is waited for");
+    a->taskDone = b->taskDone = rootDocument->taskDone = YES;
+    // No script request: taskdone as before.
+    CHECK(Done(a, NO), "no request: taskdone as before");
+    // Two chapters refused at the same root: each is told, once, in any order.
+    ScriptAsks(a); GoesToRoot(a, rootDocument);
+    CHECK(Waiting(a), "the root file's run is waited for");
     rootDocument->startRefused = YES;
     [rootDocument typesetStartsUnlessRefused];
-    CHECK([[child answerTaskDoneCommand:c] boolValue] && c.scriptErrorNumber != 0 && c.scriptErrorString.length,
-          "the root refused because of unsaved annotations: taskdone of the chapter ends with an error");
-    Command *again = [Command new];
-    CHECK([[child answerTaskDoneCommand:again] boolValue] && again.scriptErrorNumber == 0, "the error is reported once");
-    // A run that starts: no error.
-    child->taskDone = NO; rootDocument->startRefused = NO;
-    [rootDocument takeTypesetRequestOptionsFrom:child];
+    ScriptAsks(b); GoesToRoot(b, rootDocument);
     [rootDocument typesetStartsUnlessRefused];
-    rootDocument->taskDone = YES;
-    Command *ok = [Command new];
-    CHECK([[child answerTaskDoneCommand:ok] boolValue] && ok.scriptErrorNumber == 0, "a run that started ends without an error");
-    // A GUI request refused: no error for a later script.
+    CHECK(Done(b, YES) && Done(a, YES), "two chapters refused: each taskdone ends with an error");
+    CHECK(Done(a, NO) && Done(b, NO), "the error is reported once");
+    // The root's own taskdone does not take a chapter's error; a run asked later does not change it.
+    ScriptAsks(a); GoesToRoot(a, rootDocument);
+    [rootDocument typesetStartsUnlessRefused];
+    CHECK(Done(rootDocument, NO), "the root's taskdone does not take a chapter's error");
+    rootDocument->startRefused = NO;
+    ScriptAsks(rootDocument);
+    RunStarts(b); GoesToRoot(b, rootDocument);
+    CHECK(Done(a, YES), "later requests keep a refusal not yet reported");
+    // A run that starts: waited for, then done without an error; a later refusal goes to its own request.
+    ScriptAsks(a); GoesToRoot(a, rootDocument);
+    [rootDocument typesetStartsUnlessRefused];
+    CHECK(Waiting(a), "a run that started is waited for");
+    RunStarts(a);
+    CHECK(Waiting(a), "a new run of the chapter itself does not end the root file's run for the script");
+    [rootDocument endScriptTypesetRunRefusedForAnnotations:NO];
+    CHECK(Done(a, NO), "a run that ended: done without an error");
+    rootDocument->startRefused = YES;
+    ScriptAsks(b); GoesToRoot(b, rootDocument);
+    [rootDocument typesetStartsUnlessRefused];
+    CHECK(Done(a, NO) && Done(b, YES), "a later refusal goes to the request refused only");
+    // A request replaced by a later one ends without an error.
+    rootDocument->startRefused = NO;
+    ScriptAsks(a); GoesToRoot(a, rootDocument);
+    RunStarts(rootDocument);
+    CHECK(Done(a, NO), "a replaced request ends without an error");
+    // A request that does not start at all ends.
+    ScriptAsks(a);
+    TSScriptTypesetRequest *asked = a->_scriptRequest;
+    a->_scriptRequestNext = asked; a->_scriptRequestRun = nil;
+    [a endScriptTypesetRequest:[a takeNextScriptTypesetRequest]];
+    CHECK(Done(a, NO), "a request that did not start ends");
+    // A GUI run refused: nothing for a later script.
+    RunStarts(rootDocument);
     rootDocument->startRefused = YES;
     [rootDocument typesetStartsUnlessRefused];
-    Command *later = [Command new];
-    CHECK([[rootDocument answerTaskDoneCommand:later] boolValue] && later.scriptErrorNumber == 0, "a refusal nobody waited for is not reported");
+    CHECK(Done(rootDocument, NO), "a refusal nobody waited for is not reported");
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
@@ -516,7 +576,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 
 
 def run(guard_text, methods_text, label, readable_text=readable):
-    program = PROGRAM.replace('METHODS', '\n'.join(methods_text)).replace('READABLE', readable_text)
+    program = PROGRAM.replace('METHODS', '\n'.join(methods_text)).replace('READABLE', readable_text).replace('REQUESTCLASS', request_class)
     with tempfile.TemporaryDirectory(prefix='texshop-annotation-guard-') as tmp:
         tmp = Path(tmp)
         (tmp / 'test.m').write_text(program, encoding='utf-8')
@@ -568,11 +628,12 @@ if '--mutations' in sys.argv:
         'read while a run will replace it': (M, '\tif (TSAnnotationEditingLockOwner(self.annotationModel) != TSAnnotationTokenNone) {', '\tif (NO) {'),
         'read without asking': (M, '\tif (! TSAnnotationGuardGoesOn([self guardAnnotationsWithToken: TSAnnotationTokenRefresh interactive: interactive]))\n\t\treturn NO;\n', ''),
         'SyncTeX not followed': (M, '\t\t\t\t\t[self allocateSyncScanner];\n', '\t\t\t\t\t;\n'),
-        'chapter answers taskdone itself': (M, '        document->_taskDoneDocument = self;\n', ''),
-        'refusal not reported': (M, '        [document refuseScriptCommandForAnnotations:command];\n', ''),
-        'refusal reported every time': (M, '        document->_typesetRefusedForAnnotations = NO;\n        [document', '        [document'),
-        'refusal not recorded': (M, '        if (! taskDone)\n            _typesetRefusedForAnnotations = YES;\n', ''),
-        'GUI refusal recorded': (M, '        if (! taskDone)\n            _typesetRefusedForAnnotations = YES;\n', '        _typesetRefusedForAnnotations = YES;\n'),
+        'chapter request not passed on': (M, '    _scriptRequestNext = document->_scriptRequestRun;\n', ''),
+        'chapter keeps its run': (M, '    document->_scriptRequestRun = nil;\n', ''),
+        'refusal not reported': (M, '        command.scriptErrorNumber = errAEEventFailed;\n', ''),
+        'refusal reported every time': (M, ' && !request.reported) {', ') {'),
+        'refusal not recorded': (M, '    [self endScriptTypesetRunRefusedForAnnotations:YES];\n', '    [self endScriptTypesetRunRefusedForAnnotations:NO];\n'),
+        'request not started never ends': (M, '{\n    request.done = YES;\n}', '{\n}'),
         'Don\'t Save kept after reading': (M, '\t[self revokeAnnotationDiscardWithToken: TSAnnotationTokenRefresh];\n\treturn read;', '\treturn read;'),
     }
     for name, (where, before, after) in mutations.items():

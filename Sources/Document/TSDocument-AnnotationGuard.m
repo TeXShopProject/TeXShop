@@ -25,6 +25,16 @@
 @interface TSAnnotationGuardPanels : NSObject <TSAnnotationGuardUI>
 @end
 
+// A typeset request of a script: whether it has ended, and the PDF whose unsaved annotations kept
+// it from starting.
+@interface TSScriptTypesetRequest : NSObject
+@property BOOL done, reported;
+@property (copy) NSString *refusedName;
+@end
+
+@implementation TSScriptTypesetRequest
+@end
+
 @implementation TSAnnotationGuardPanels
 
 - (TSAnnotationAnswer)askToSaveAnnotationsOf:(NSString *)name cancellable:(BOOL)cancellable
@@ -354,15 +364,15 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
 {
     BOOL interactive = TSAnnotationScriptMayInteract(command);
     PDFDocument *model = self.annotationModel;
-    // A new request: taskdone answers for it alone.
-    _taskDoneDocument = nil;
-    _typesetRefusedForAnnotations = NO;
     if ([self typesetMayReplacePreviewWithEngine:engine]
         && (TSAnnotationIsBusy(model) || (!interactive && [self annotationsUnsaved]))) {
         [self refuseScriptCommandForAnnotations:command];
         return NO;
     }
     _typesetMayAskNext = interactive;
+    // A new request: taskdone answers for it alone.
+    _scriptRequest = [[TSScriptTypesetRequest alloc] init];
+    _scriptRequestNext = _scriptRequest;
     return YES;
 }
 
@@ -417,25 +427,51 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
     _trashAUXNextPDF = document->_trashAUXPDF;
     _typesetMayAskNext = document->_typesetMayAsk;
     document->_trashAUXRequest = 0;
-    // A script waits for the file it asked: from now on this document answers its taskdone.
-    if (!document->taskDone) {
-        taskDone = NO;
-        _typesetRefusedForAnnotations = NO;
-        document->_taskDoneDocument = self;
-        document->taskDone = YES;
-    }
+    // A script's request goes along: it ends with the run of this root file.
+    _scriptRequestNext = document->_scriptRequestRun;
+    document->_scriptRequestRun = nil;
 }
 
 - (id)answerTaskDoneCommand:(NSScriptCommand *)command
 {
-    TSDocument *document = _taskDoneDocument ?: self;
-    BOOL done = document->taskDone;
+    TSScriptTypesetRequest *request = _scriptRequest;
+    if (request == nil)
+        return @(taskDone);
     // A request that did not start because of unsaved annotations ends with an error, once.
-    if (done && document->_typesetRefusedForAnnotations) {
-        document->_typesetRefusedForAnnotations = NO;
-        [document refuseScriptCommandForAnnotations:command];
+    if (request.done && request.refusedName != nil && !request.reported) {
+        request.reported = YES;
+        command.scriptErrorNumber = errAEEventFailed;
+        command.scriptErrorString = [NSString stringWithFormat:NSLocalizedString(@"The annotations of “%@” are not saved.",
+                                                                                 @"A script asked for an action that would lose unsaved annotations; %@ is the name of the PDF"),
+                                     request.refusedName];
     }
-    return @(done);
+    return @(request.done);
+}
+
+- (TSScriptTypesetRequest *)takeNextScriptTypesetRequest
+{
+    TSScriptTypesetRequest *request = _scriptRequestNext;
+    _scriptRequestNext = nil;
+    return request;
+}
+
+- (void)endScriptTypesetRequest:(TSScriptTypesetRequest *)request
+{
+    request.done = YES;
+}
+
+- (void)beginScriptTypesetRun:(TSScriptTypesetRequest *)request
+{
+    _scriptRequestRun = request;
+}
+
+- (void)endScriptTypesetRunRefusedForAnnotations:(BOOL)refused
+{
+    TSScriptTypesetRequest *request = _scriptRequestRun;
+    _scriptRequestRun = nil;
+    if (refused)
+        request.refusedName = [self annotationShownName];
+    request.done = YES;
 }
 
 // BibTeX and MakeIndex leave the PDF alone; every other engine may write it.

@@ -224,6 +224,7 @@ for(NSString *key in enu)
 
 	[self endConsoleRun];
 	[self endTypesetAnnotationLock];
+	[self endScriptTypesetRunRefusedForAnnotations:NO];
 
 	if (self.texTask != nil) {
 		[self stopJobTask: self.texTask];
@@ -261,6 +262,7 @@ for(NSString *key in enu)
 	BOOL mayAsk = _typesetMayAskNext, trash = _trashAUXForNextRequest, trashPDF = _trashAUXNextPDF;
 	_typesetMayAskNext = YES;
 	_trashAUXForNextRequest = NO;
+	TSScriptTypesetRequest *scriptRequest = [self takeNextScriptTypesetRequest];
 	// Typesetting saves the documents: not while a Replace All puts its replacements in this one or in one of its root
 	// (Issue #45).
 	if ([self isBeingReplacedIn] || [TSTeXRootReplaceGuard isApplyingInProjectOfURL:self.fileURL]) {
@@ -268,12 +270,14 @@ for(NSString *key in enu)
 		// Nothing starts: a script waiting with taskdone goes on.
 		if (self.texTask == nil)
 			taskDone = YES;
+		[self endScriptTypesetRequest:scriptRequest];
 		return;
 	}
     SEL saveFinished;
     
     if (! fileIsTex) {
 		taskDone = YES;
+		[self endScriptTypesetRequest:scriptRequest];
 		return;
 	}
 
@@ -288,6 +292,7 @@ for(NSString *key in enu)
 	[self killRunningTasks];
 	// A new request: the saves of earlier ones no longer start anything (saveFinished:).
 	void *request = (void *)(uintptr_t)(++typesetRequest);
+	[self beginScriptTypesetRun:scriptRequest];
 	typesetRequestFromAlternate = alternate;
 	_typesetMayAsk = mayAsk;
 	_trashAUXRequest = trash;
@@ -353,6 +358,7 @@ for(NSString *key in enu)
 	BOOL mayAsk = _typesetMayAskNext, trash = _trashAUXForNextRequest, trashPDF = _trashAUXNextPDF;
 	_typesetMayAskNext = YES;
 	_trashAUXForNextRequest = NO;
+	TSScriptTypesetRequest *scriptRequest = [self takeNextScriptTypesetRequest];
 	// Typesetting saves the documents: not while a Replace All puts its replacements in this one or in one of its root
 	// (Issue #45).
 	if ([self isBeingReplacedIn] || [TSTeXRootReplaceGuard isApplyingInProjectOfURL:self.fileURL]) {
@@ -360,6 +366,7 @@ for(NSString *key in enu)
 		// Nothing starts: a script waiting with taskdone goes on.
 		if (self.texTask == nil)
 			taskDone = YES;
+		[self endScriptTypesetRequest:scriptRequest];
 		return;
 	}
 	SEL		saveFinished;
@@ -368,6 +375,7 @@ for(NSString *key in enu)
 
 	if (! fileIsTex) {
 		taskDone = YES;
+		[self endScriptTypesetRequest:scriptRequest];
 		return;
 	}
 
@@ -379,6 +387,7 @@ for(NSString *key in enu)
 	[self killRunningTasks];
 	// A new request: the saves of earlier ones no longer start anything (saveFinished:).
 	void *request = (void *)(uintptr_t)(++typesetRequest);
+	[self beginScriptTypesetRun:scriptRequest];
 	typesetRequestFromAlternate = alternate;
 	_typesetMayAsk = mayAsk;
 	_trashAUXRequest = trash;
@@ -873,6 +882,7 @@ static NSString *const TSDvipsConversionScript =
         fromMenu = NO;
         // Nothing starts: a script waiting with taskdone goes on.
         taskDone = YES;
+        [self endScriptTypesetRunRefusedForAnnotations:NO];
         return;
     }
     [self RescanMagicComments: self];
@@ -1303,8 +1313,10 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
         useTempEngine = NO;
         fromMenu = NO;
         taskDone = YES;
-        if (self.texTask == nil)
+        if (self.texTask == nil) {
             [self endTypesetAnnotationLock];
+            [self endScriptTypesetRunRefusedForAnnotations:NO];
+        }
     }
 }
 
@@ -1542,10 +1554,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     if (! [self annotationsLetTypesetStart]) {
         useTempEngine = NO;
         fromMenu = NO;
-        // A script waiting with taskdone is told why nothing started.
-        if (! taskDone)
-            _typesetRefusedForAnnotations = YES;
         taskDone = YES;
+        // A script waiting with taskdone is told why nothing started.
+        [self endScriptTypesetRunRefusedForAnnotations:YES];
         return;
     }
     
@@ -1997,8 +2008,10 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 			}
 	useTempEngine = NO;
 	// No job started: the PDF may be edited again.
-	if (self.texTask == nil)
+	if (self.texTask == nil) {
 		[self endTypesetAnnotationLock];
+		[self endScriptTypesetRunRefusedForAnnotations:NO];
+	}
 }
 
 
@@ -2023,6 +2036,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 		case NSAlertOtherReturn:
 			// Nothing starts: a script waiting with taskdone goes on.
 			taskDone = YES;
+			[self endScriptTypesetRunRefusedForAnnotations:NO];
 			break;
 	}
 }
@@ -2734,8 +2748,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
         
     }
     self.PreviewType = 0;
-    // The typeset run is over: the PDF may be edited again.
+    // The typeset run is over: the PDF may be edited again, and a script waiting for it goes on.
     [self endTypesetAnnotationLock];
+    [self endScriptTypesetRunRefusedForAnnotations:NO];
 }
 
 - (void)checkATaskStatus:(NSNotification *)aNotification

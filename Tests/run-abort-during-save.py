@@ -67,6 +67,7 @@ static void RecordSheet(id delegate, SEL selector, void *info)
 + (instancetype)sharedInstance { return [self new]; }
 - (void)checkProgramMenuItem:(NSInteger)engine checked:(BOOL)checked {}
 @end
+@class TSScriptTypesetRequest;
 @interface Probe : NSObject {
 @public
     BOOL fileIsTex, useTempEngine, typesetContinuously, makeError, doAutoSave, _externalEditor, doAbort, taskDone, fromAlternate, fromMenu;
@@ -82,6 +83,7 @@ static void RecordSheet(id delegate, SEL selector, void *info)
 @property id readHandle, inputPipe, experimentConsole, texTask;
 @property NSMutableArray *pendingSaves;
 @property BOOL edited, automaticCorrection;
+@property NSUInteger scriptRunsEnded;
 @property NSInteger numberingCorrection;
 @end
 @implementation Probe
@@ -123,6 +125,11 @@ SAVE
     lastOneEngine = useTempEngine;
 SHELL
 }
+// Issue #92: a script's request ends with its run; checked in run-annotation-guard.py.
+- (id)takeNextScriptTypesetRequest { return nil; }
+- (void)beginScriptTypesetRun:(id)request {}
+- (void)endScriptTypesetRequest:(id)request {}
+- (void)endScriptTypesetRunRefusedForAnnotations:(BOOL)refused { self.scriptRunsEnded++; }
 - (void)completeSaveFinished
 {
     Record([NSString stringWithFormat:@"started %@%@", lastOneEngine ? @"one engine" : @"Typeset", lastAlternate ? @" (Alternate)" : @""]);
@@ -252,9 +259,10 @@ int main(int argc, char **argv) { @autoreleasepool {
         [events removeAllObjects];
         [p doJobForScript:BibtexEngine withError:NO runContinuously:NO];
         p->taskDone = NO;
+        NSUInteger ended = p.scriptRunsEnded;
         FinishSaving(p, 0, NO);
         // A script waiting with taskdone goes on (Issue #92).
-        REQUIRE(Started() == 0 && !p->useTempEngine && p->taskDone);
+        REQUIRE(Started() == 0 && !p->useTempEngine && p->taskDone && p.scriptRunsEnded == ended + 1);
         [p doJob:LatexEngine withError:NO runContinuously:NO];
         Finish(p, 0);
         REQUIRE(Started() == 1 && [events containsObject:@"started Typeset"]);
@@ -322,7 +330,8 @@ if '--mutations' in sys.argv:
         'Abort not recorded': ('abort', '    abortedTypesetRequest = typesetRequest;\n', ''),
         'Alternate carried over': ('job', '\tfromAlternate = NO;\n', ''),
         'a failed save starts the job': ('save', 'if (request == abortedTypesetRequest || ! didSave) {', 'if (request == abortedTypesetRequest) {'),
-        'a script waits after a failed save': ('save', '        taskDone = YES;\n        return;\n    }\n    [self RescanMagicComments', '        return;\n    }\n    [self RescanMagicComments'),
+        'the request of a failed save never ends': ('save', '        [self endScriptTypesetRunRefusedForAnnotations:NO];\n        return;\n    }\n    [self RescanMagicComments', '        return;\n    }\n    [self RescanMagicComments'),
+        'a script waits after a failed save': ('save', '        taskDone = YES;\n        [self endScriptTypesetRunRefusedForAnnotations:NO];\n', '        [self endScriptTypesetRunRefusedForAnnotations:NO];\n'),
         'the answer goes on after an Abort': ('sheet', 'if (request != typesetRequest || request == abortedTypesetRequest)', 'if (request != typesetRequest)'),
         'the answer of a replaced Typeset goes on': ('sheet', 'if (request != typesetRequest || request == abortedTypesetRequest)', 'if (request == abortedTypesetRequest)'),
     }

@@ -100,6 +100,8 @@ enum RootCommand
 @class NoodleLineNumberView;
 // END FIX RULER SCROLL
 
+@class TSScriptTypesetRequest;
+
 @interface TSDocument : NSDocument <NSTextViewDelegate, NSToolbarDelegate, NSWindowDelegate, NSMenuDelegate, TSActivePartLineOwner>
 {
 	IBOutlet NSTextView			*textView1;
@@ -138,10 +140,12 @@ enum RootCommand
     // Whether the typeset request may ask a question (NO for a script that may not interact).
     BOOL                        _typesetMayAskNext;
     BOOL                        _typesetMayAsk;
-    // A script's typeset request: the document that answers taskdone for it (a root file typesets
-    // for its chapters), and whether it did not start because of unsaved annotations (Issue #92).
-    __weak TSDocument           *_taskDoneDocument;
-    BOOL                        _typesetRefusedForAnnotations;
+    // Typeset requests of scripts (Issue #92): the last one asked here, which taskdone answers for;
+    // the one the next run takes (from a script here, or from a chapter this root file typesets
+    // for); and the one of the run in progress.
+    TSScriptTypesetRequest      *_scriptRequest;
+    TSScriptTypesetRequest      *_scriptRequestNext;
+    TSScriptTypesetRequest      *_scriptRequestRun;
     
     
     IBOutlet    NSWindow        *fullSplitWindow;
@@ -1067,8 +1071,15 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
                                      ahead:(void (^)(id delegate, SEL selector, void *contextInfo))ahead;
 // Typesetting
 - (void)takeTypesetRequestOptionsFrom:(TSDocument *)document;
-// taskdone: from the root file that typesets for this file, with an error when unsaved annotations kept it from starting.
+// taskdone: whether the last typeset request of a script here has ended, also when a root file
+// typesets for this file; an error, once, when unsaved annotations kept it from starting.
 - (id)answerTaskDoneCommand:(NSScriptCommand *)command;
+// The request the next run takes, and the run it belongs to; the end of a run, or of a request
+// that did not start.
+- (TSScriptTypesetRequest *)takeNextScriptTypesetRequest;
+- (void)endScriptTypesetRequest:(TSScriptTypesetRequest *)request;
+- (void)beginScriptTypesetRun:(TSScriptTypesetRequest *)request;
+- (void)endScriptTypesetRunRefusedForAnnotations:(BOOL)refused;
 - (BOOL)typesetMayReplacePreviewWithEngine:(NSInteger)engine;
 - (BOOL)annotationsLetTypesetStart;
 - (BOOL)keepAnnotatedPDFAfterTypesetAtPath:(NSString *)path;
