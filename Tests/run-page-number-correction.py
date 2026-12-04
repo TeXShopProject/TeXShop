@@ -36,6 +36,8 @@ MUTATIONS = {
                         '\t[currentPage0 setIntegerValue:myPage];\n\t[scurrentPage setIntegerValue:myPage];\n\t[currentPage1 setIntegerValue:myPage];\n'),
     # The box shows pages without the correction.
     'no-correction-shown': ('- (void) displayPageChange:', '    newValue = newPageIndex - self.myDocument.numberingCorrection;\n', '    newValue = newPageIndex;\n'),
+    # A number before the first page is not taken as the first page.
+    'lower-bound-missing': ('- (void) goToKitPageNumber:', '\tif (myPage < 1)\n\t\tmyPage = 1;\n', ''),
     # A number with "#" is corrected too.
     'hash-ignored': ('- (NSInteger) getModifiedValue:', '    if ([tempModifier containsString: @"#"])\n        revisedPage = tempPage;\n    else\n        revisedPage',
                      '    revisedPage'),
@@ -167,6 +169,15 @@ int main(int argc, char **argv) { @autoreleasepool {
     expect(@"99 typed", 7, @"5");
     returnAgain(box);
     expect(@"Return again after 99", 7, @"5");
+    // Before the first page: the first page, shown with "#".
+    typeAndReturn(box, @"0#");
+    expect(@"0# typed", 0, @"1#");
+    returnAgain(box);
+    expect(@"Return again after 0#", 0, @"1#");
+    typeAndReturn(box, @"-5");
+    expect(@"-5 typed", 0, @"1#");
+    typeAndReturn(box, @"-1#");
+    expect(@"-1# typed", 0, @"1#");
     // The box of the single window, shared by both parts of a split, and the page number panel.
     typeAndReturn(view->scurrentPage, @"3#");
     expect(@"3# typed in the single window", 2, @"3#");

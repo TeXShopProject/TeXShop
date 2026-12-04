@@ -2546,8 +2546,8 @@ in other code when an external editor is being used. */
 }
 
 - (NSStringEncoding)dataEncoding:(NSData *)theData {
-	NSString            *firstBytes, *encodingString, *testString, *spellcheckString, *numberingString;
-	NSRange             myRange, theRange, spellcheckRange, tabRange, pdfRange, parserRange, numberingRange;
+	NSString            *firstBytes, *encodingString, *testString, *spellcheckString;
+	NSRange             myRange, theRange, spellcheckRange, tabRange, pdfRange, parserRange;
 	NSUInteger          length, start, end;
 	BOOL                done;
 	NSInteger           linesTested, offset;
@@ -2672,8 +2672,6 @@ in other code when an external editor is being used. */
     myRange.location = 0;
     myRange.length = 1;
     
-    self.numberingCorrection = 0;
-    
     while ((myRange.location < length) && (!done) && (linesTested < 20)) {
         [firstBytes getLineStart: &start end: &end contentsEnd: nil forRange: myRange];
         myRange.location = end;
@@ -2692,32 +2690,9 @@ in other code when an external editor is being used. */
         parserRange = [testString rangeOfString:@"% !TEX useAlternatePath"];
             if (parserRange.location != NSNotFound)
                 self.useAlternatePath = YES;
-       // parserRange = [testString rangeOfString:@"% !TEX numberingCorrection Automatic"];
-       // if (parserRange.location != NSNotFound)
-       //     self.automaticCorrection = YES;
-       // else
-            parserRange = [testString rangeOfString:@"% !TEX numberingCorrection = "];
-            if (parserRange.location != NSNotFound)
-            {
-                self.automaticCorrection = NO;
-                numberingRange.location = parserRange.location + 29;
-                // NSLog(@"start %d", parserRange.length);
-                // NSLog(testString);
-                numberingRange.length = (testString.length - parserRange.length);
-                // NSLog(@"we have %d", numberingRange.length);
-                if (numberingRange.length > 0)
-                    {
-                    numberingString = [testString substringWithRange: numberingRange];
-                    self.numberingCorrection = [numberingString integerValue];
-                    }
-                else
-                    self.numberingCorrection = 0;
-                
-            }
-            else
-                self.automaticCorrection = YES;
-        
     }
+    // The page numbering correction: the same reading as Rescan Magic Comments.
+    [self readNumberingCorrectionFromText: firstBytes];
         
     if (self.useConTeXtSyncParser)
         self.useOldSyncParser = NO;
@@ -2906,55 +2881,40 @@ in other code when an external editor is being used. */
 
 //END PATCH
 
+// The page numbering correction of the Preview from "% !TEX numberingCorrection = n" in the
+// first 20 lines; the last such line counts. Without it, the correction is read from the log
+// ("Start of main material:"). The number is read from just after the comment, wherever the
+// comment starts on its line.
+- (void)readNumberingCorrectionFromText: (NSString *)text
+{
+    NSString        *marker = @"% !TEX numberingCorrection = ";
+    NSUInteger      length, start, end;
+    NSInteger       linesTested = 0;
+    NSRange         lineRange = NSMakeRange(0, 1), parserRange;
+    BOOL            found = NO;
+
+    self.numberingCorrection = 0;
+    length = [text length];
+    while ((lineRange.location < length) && (linesTested < 20)) {
+        [text getLineStart: &start end: &end contentsEnd: nil forRange: lineRange];
+        lineRange = NSMakeRange(end, 1);
+        linesTested++;
+        NSString *line = [text substringWithRange: NSMakeRange(start, end - start)];
+        parserRange = [line rangeOfString: marker];
+        if (parserRange.location == NSNotFound)
+            continue;
+        NSString *numberingString = [line substringFromIndex: NSMaxRange(parserRange)];
+        if ([[numberingString stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]] length] == 0)
+            continue;
+        self.numberingCorrection = [numberingString integerValue];
+        found = YES;
+    }
+    self.automaticCorrection = ! found;
+}
+
 - (void)RescanMagicComments:sender
 {
-    NSString        *firstBytes, *testString, *numberingString;
-    NSUInteger      length, start, end;
-    BOOL            done, found;
-    NSInteger       linesTested;
-    NSRange         myRange, theRange, parserRange, numberingRange;
-    
-    self.numberingCorrection = 0;
-    self.automaticCorrection = NO;
-    
-    firstBytes = [self.textView string];
-    
-    length = [firstBytes length];
- 
-    done = NO;
-    found = NO;
-    linesTested = 0;
-    myRange.location = 0;
-    myRange.length = 1;
-    
-    while ((myRange.location < length) && (!done) && (linesTested < 20)) {
-        [firstBytes getLineStart: &start end: &end contentsEnd: nil forRange: myRange];
-        myRange.location = end;
-        myRange.length = 1;
-        linesTested++;
-        
-        theRange.location = start; theRange.length = (end - start);
-        testString = [firstBytes substringWithRange: theRange];
-        // parserRange = [testString rangeOfString:@"% !TEX numberingCorrection Automatic"];
-        // if (parserRange.location != NSNotFound)
-        //    self.automaticCorrection = YES;
-        parserRange = [testString rangeOfString:@"% !TEX numberingCorrection = "];
-            if (parserRange.location != NSNotFound)
-            {
-                numberingRange.location = parserRange.location + 29;
-                numberingRange.length = (testString.length - parserRange.length);
-                if (numberingRange.length > 0)
-                {
-                    numberingString = [testString substringWithRange: numberingRange];
-                    self.numberingCorrection = [numberingString integerValue];
-                    found = YES;
-                }
-            }
-            
-    }
-    
-    if (! found)
-        self.automaticCorrection = YES;
+    [self readNumberingCorrectionFromText: [self.textView string]];
 }
 
 // The encoding of a file without an encoding magic comment. When the file is read again,

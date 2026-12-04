@@ -705,6 +705,7 @@ enum RootCommand
 - (IBAction)toggleIndexColor:sender;
 - (IBAction)toggleBlockCursor:sender;
 - (IBAction)RescanMagicComments:sender;
+- (void)readNumberingCorrectionFromText:(NSString *)text;
 - (IBAction)endTheSheetWithOK:(id)sender;
 - (IBAction)endTheSheetWithCancel:(id)sender;
 
