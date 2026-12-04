@@ -254,7 +254,7 @@
 "TeXRootSearch.Status.Stopped" = "停止しました";
 "TeXRootSearch.Status.ToReplace" = "置換する%1$lu件（%2$luファイル）";
 "TeXRootSearch.Stop" = "停止";
-"TeXRootSearch.Title" = "TeXソースの検索と置換";
+"TeXRootSearch.Title" = "同じルートファイルを持つTeXソースの検索と置換";
 "TeXRootSearch.Unreadable.File" = "ファイルを読めませんでした。";
 "TeXRootSearch.Unreadable.Folder" = "フォルダを開けませんでした。";
 "TeXRootSearch.UnreadableButton" = "読めなかったファイル：%lu";

@@ -33,7 +33,7 @@
                                                    styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
                                                              | NSWindowStyleMaskMiniaturizable
                                                      backing:NSBackingStoreBuffered defer:YES];
-    window.title = TSLocalized(@"TeXRootSearch.Title", @"Find in TeX Sources");
+    window.title = TSLocalized(@"TeXRootSearch.Title", @"Find in TeX Sources with the Same Root File");
     window.contentMinSize = NSMakeSize(720, 420);
     window.releasedWhenClosed = NO;
     if (!(self = [super initWithWindow:window]))

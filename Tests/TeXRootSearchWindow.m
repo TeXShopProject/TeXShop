@@ -786,8 +786,25 @@ static void TestLanguage(void)
     for (NSString *text in @[window.window.title, window.explanationLabel.stringValue, window.rootLabel.stringValue, window.statusField.stringValue,
                              [window.modeControl labelForSegment:0], window.unreadableButton.title])
         Check(![text containsString:@"TeXRootSearch."] && text.length > 0, [NSString stringWithFormat:@"%@: a string is missing (%@)", language, text]);
-    if (![language hasPrefix:@"en"])
-        Check(![window.window.title isEqualToString:@"Find in TeX Sources"], [language stringByAppendingString:@": the title is translated"]);
+    // The title names what is searched: the TeX sources that have the same root file, in the word the help of each language uses.
+    NSDictionary<NSString *, NSString *> *titles = @{
+        @"en": @"Find in TeX Sources with the Same Root File",
+        @"de": @"In TeX-Quellen mit derselben Hauptdatei suchen",
+        @"es": @"Buscar en fuentes TeX con el mismo archivo raíz",
+        @"fr": @"Rechercher dans les sources TeX ayant le même fichier racine",
+        @"it": @"Cerca nei sorgenti TeX con lo stesso file principale",
+        @"ja": @"同じルートファイルを持つTeXソースの検索と置換",
+        @"ko": @"같은 루트 파일을 가진 TeX 소스에서 찾기",
+        @"nl": @"Zoeken in TeX-bronnen met hetzelfde hoofdbestand",
+        @"pt": @"Buscar nas Fontes TeX com o Mesmo Arquivo Principal",
+        @"pt-PT": @"Procurar nas fontes TeX com o mesmo ficheiro principal",
+        @"ro": @"Căutare în sursele TeX cu același fișier principal",
+        @"zh_CN": @"在根文件相同的TeX源文件中查找",
+    };
+    NSString *expectedTitle = titles[language];
+    Check(expectedTitle != nil && [window.window.title isEqualToString:expectedTitle],
+          [NSString stringWithFormat:@"%@: the title is %@", language, window.window.title]);
+    Check(!window.window.excludedFromWindowsMenu, [language stringByAppendingString:@": the Window menu lists the window by its title"]);
     [window.window setContentSize:NSMakeSize(720, 420)];
     Check(LabelFits(window.explanationLabel), [language stringByAppendingString:@": the line that says what is searched is never cut"]);
     for (TSTeXRootEntryState state = TSTeXRootEntryStateNoDocument; state <= TSTeXRootEntryStateRoot; state++)

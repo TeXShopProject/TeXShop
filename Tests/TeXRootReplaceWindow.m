@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Replace All of the window "Find in TeX Sources" (Issue #45, spec §2.5, §2.9): check 1 and the confirmation sheet,
+// Replace All of the window "Find in TeX Sources with the Same Root File" (Issue #45, spec §2.5, §2.9): check 1 and the confirmation sheet,
 // check 2, the backup, the files on the disk, the open documents a part at a time with one Undo, stopping, the
 // report, the controls while it runs, the guard TSDocument asks, and the main thread kept free. Open documents are
 // text views with an undo manager. Built by Tests/run-texroot-replace-window.py; nothing is shown and the defaults

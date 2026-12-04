@@ -70,7 +70,7 @@
 <p>打开带有 root 行的章节文件时，TeXShop 也会打开根文件及其预览窗口。“设置”>“通用”>“项目根文件”中有两个项目控制这一行为：“打开文稿时打开根文件”用于打开或关闭这一功能；“最小化打开的根文件窗口”会把根文件的源代码窗口最小化到程序坞中，因为在处理某一章时很少编辑根文件。</p>
 
 <h2>在整个项目中查找和替换</h2>
-<p>要一次搜索项目中的所有文件，请在某个章节文件中选取“编辑”>“查找”>“在 TEX root 相同的 TeX 源文件中查找…”，或者在根文件中选取“在以此文件为 TEX root 的 TeX 源文件中查找…”。它会搜索根文件，以及根文件所在文件夹及其下层中在前 20 行用 root 行指定该根文件的 <code>.tex</code> 文件。请参阅<a href="basic_texrootsearch.htm">在 TeX 源文件中查找</a>和<a href="basic_find.htm">查找和替换</a>。</p>
+<p>要一次搜索项目中的所有文件，请在某个章节文件中选取“编辑”>“查找”>“在 TEX root 相同的 TeX 源文件中查找…”，或者在根文件中选取“在以此文件为 TEX root 的 TeX 源文件中查找…”。它会搜索根文件，以及根文件所在文件夹及其下层中在前 20 行用 root 行指定该根文件的 <code>.tex</code> 文件。请参阅<a href="basic_texrootsearch.htm">在根文件相同的 TeX 源文件中查找</a>和<a href="basic_find.htm">查找和替换</a>。</p>
 
 <h2>在 .texshop 文件中指定根文件</h2>
 <p>章节文件旁边扩展名为 <code>.texshop</code> 的文件（例如 <code>two.tex</code> 对应的 <code>two.texshop</code>）也可以指定根文件，TeXShop 仍然会读取它。没有任何菜单命令会创建这样的文件；请使用 <code>% !TEX root</code> 行，它会随源文件一起移动。</p>
