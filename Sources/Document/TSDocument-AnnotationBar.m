@@ -192,7 +192,8 @@
     NSView *pane = [self annotationBarPane];
     if (window == old && bar.attachedPane == pane)
         return;
-    [bar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];
+    // The Preview moves to another window with its PDF: the text being edited is kept in it.
+    [bar.textPopover commitBeforeSaving];
     [self placeAnnotationBarInWindow:nil pane:nil];
     [self keepPreviewPlaceInWindow:window while:^{
         [self placeAnnotationBarInWindow:window pane:pane];

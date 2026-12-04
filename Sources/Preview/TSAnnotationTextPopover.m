@@ -287,11 +287,23 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     return NO;
 }
 
-// The popover can still close by itself (its window closing, for example): nothing is written then.
+// Close (Command-W) while the text is typed closes the window the annotation is in, as it does
+// elsewhere; the popover's own window would only close the popover. The text goes in first.
+- (void)performClose:(id)sender
+{
+    NSWindow *window = _boundView.window;
+    [self commitBeforeSaving];
+    if (window != nil)
+        [window performClose:sender];
+}
+
+// AppKit can still close the popover by itself (its window hidden or closing, a sheet shown on it,
+// the place it hangs from gone): the text typed is kept as if clicked away. What drops the text
+// (Escape, leaving edit mode, another PDF in the part) has finished the popover before.
 - (void)popoverDidClose:(NSNotification *)notification
 {
     if (notification.object == _popover)
-        [self finishWithReason:TSAnnotationTextFinishDiscard];
+        [self finishWithReason:TSAnnotationTextFinishCommit];
 }
 
 - (void)dealloc
