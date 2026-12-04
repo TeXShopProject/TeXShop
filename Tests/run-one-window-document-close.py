@@ -7,6 +7,12 @@ as well: both controllers went away in one step, and AppKit then read index 0 of
 threw. Closing the document (AppleScript's close, NSDocumentController's closeAllDocumentsWithDelegate:)
 threw, and the document stayed in the list of documents with no window, so opening its file again showed
 nothing. The close button, Window > Close All and Quit close the windows first and never threw. A document that is closing now closes the source window itself, after the single window.
+Closing the single window closes the document, so it asks first, as closing the source window does (Issue #92):
+AppKit asks only when the last window controller closes, and the hidden source window kept its own, so the
+single window closed with no question about unsaved annotations or text. The close button and Close
+(performClose:) now ask once; Cancel keeps the window and the document open. The production
+-[TSDocument shouldCloseWindowController:delegate:shouldCloseSelector:contextInfo:] runs with a scripted
+answer in place of -canCloseDocumentWithDelegate:..., which asks about the annotations and then the text.
 The production -[TSDocument close] and -[TSFullSplitWindow close] run unchanged with a real NSDocument,
 NSDocumentController and NSWindowControllers, and stand-ins for everything else. Nothing is shown on
 screen and no user settings are read.
@@ -20,6 +26,7 @@ MUTATIONS = {
     'source-closed-anyway': ('window', '    if (! self.myDocument.closingDocument)\n        [[self.myDocument textWindow] close];\n',
                              '    [[self.myDocument textWindow] close];\n'),
     'never-marked': ('document', '    _closingDocument = YES;\n', ''),
+    'single-window-not-asked': ('should', '        [self canCloseDocumentWithDelegate:delegate shouldCloseSelector:shouldCloseSelector contextInfo:contextInfo];\n        return;\n', ''),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -34,8 +41,10 @@ def fail(message):
 
 window_close = production_method(window_source, '- (void)close\n{\n    self.wasClosed = YES;')
 document_close = production_method(document_source, '- (void)close\n{')
+should_close = production_method(document_source, '- (void)shouldCloseWindowController:(NSWindowController *)windowController delegate:(id)delegate')
 fragments = [('complete method:close (single window)', window_source, window_close),
-             ('complete method:close (document)', document_source, document_close)]
+             ('complete method:close (document)', document_source, document_close),
+             ('complete method:shouldCloseWindowController:delegate:shouldCloseSelector:contextInfo:', document_source, should_close)]
 if '@property (readonly) BOOL                closingDocument;' not in source_file(root, 'TSDocument.h').read_text(encoding='utf-8'):
     fail('TSDocument declares closingDocument')
 # The document is marked once it really closes: not when a Replace All refuses the close.
@@ -47,6 +56,7 @@ if not guard < mark < ends:
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
+#import <objc/message.h>
 typedef NS_ENUM(NSInteger, TSOwnTextFile) { TSOwnTextFileNone, TSOwnTextFileCommandCompletion };
 static int bodies, checks;
 static void check(BOOL ok, NSString *message) { checks++; if (!ok) { fprintf(stderr, "FAIL: %s\n", message.UTF8String); exit(1); } }
@@ -102,6 +112,9 @@ static void check(BOOL ok, NSString *message) { checks++; if (!ok) { fprintf(std
 @property TSTextEditorWindow *textWindow;
 @property TSFullSplitWindow *fullSplitWindow;
 @property NSWindowController *standardController, *splitController;
+// The scripted answers to the question asked before the document closes (YES: close), and how often it was asked.
+@property NSMutableArray<NSNumber *> *answers;
+@property NSInteger asks;
 @end
 @implementation TSDocument
 - (BOOL)isBeingReplacedIn { return NO; }
@@ -114,6 +127,20 @@ static void check(BOOL ok, NSString *message) { checks++; if (!ok) { fprintf(std
 - (void)setCallingWindow:(id)window {}
 - (BOOL)readFromData:(NSData *)data ofType:(NSString *)type error:(NSError **)error { return YES; }
 DOCUMENT_CLOSE
+// Stands in for the production question (annotations, then text): answers as scripted, YES when nothing is.
+- (void)canCloseDocumentWithDelegate:(id)delegate shouldCloseSelector:(SEL)shouldCloseSelector contextInfo:(void *)contextInfo
+{
+    self.asks++;
+    BOOL answer = self.answers.count ? self.answers.firstObject.boolValue : YES;
+    if (self.answers.count) [self.answers removeObjectAtIndex:0];
+    if (answer) {
+        [super canCloseDocumentWithDelegate:delegate shouldCloseSelector:shouldCloseSelector contextInfo:contextInfo];
+        return;
+    }
+    if (delegate && shouldCloseSelector)
+        ((void (*)(id, SEL, NSDocument *, BOOL, void *))objc_msgSend)(delegate, shouldCloseSelector, self, NO, contextInfo);
+}
+SHOULD_CLOSE
 @end
 @implementation TSFullSplitWindow
 WINDOW_CLOSE
@@ -128,6 +155,7 @@ static NSWindow *makeWindow(Class c) {
 // As makeWindowControllers, then Use One Window (doMove:) when one is YES.
 static TSDocument *openDocument(BOOL one) {
     TSDocument *d = [TSDocument new];
+    d.answers = [NSMutableArray array];
     [NSDocumentController.sharedDocumentController addDocument:d];
     d.textWindow = (TSTextEditorWindow *)makeWindow(TSTextEditorWindow.class);
     d.fullSplitWindow = (TSFullSplitWindow *)makeWindow(TSFullSplitWindow.class);
@@ -138,6 +166,11 @@ static TSDocument *openDocument(BOOL one) {
     if (one)
         [d addWindowController:d.splitController];
     return d;
+}
+// What the close button sends: not performClose: (Issue #92).
+static void pressCloseButton(NSWindow *window) {
+    NSButton *button = [window standardWindowButton:NSWindowCloseButton];
+    [NSApp sendAction:button.action to:button.target from:button];
 }
 static void expectClosed(TSDocument *d, BOOL one, NSString *path, void (^close)(void)) {
     int before = bodies;
@@ -162,7 +195,23 @@ int main(void) {
         TSDocument *d = openDocument(YES);
         expectClosed(d, YES, @"close", ^{ [d close]; });
         d = openDocument(YES);
-        expectClosed(d, YES, @"the close button of the single window", ^{ [d.fullSplitWindow performClose:nil]; });
+        expectClosed(d, YES, @"Close in the single window", ^{ [d.fullSplitWindow performClose:nil]; });
+        check(d.asks == 1, [NSString stringWithFormat:@"Close in the single window asks once before the document closes (%ld)", (long)d.asks]);
+        d = openDocument(YES);
+        expectClosed(d, YES, @"the close button of the single window", ^{ pressCloseButton(d.fullSplitWindow); });
+        check(d.asks == 1, [NSString stringWithFormat:@"the close button of the single window asks once (%ld)", (long)d.asks]);
+        // Cancel: the single window, its source window and the document stay.
+        for (NSString *path in @[@"Close", @"the close button"]) {
+            d = openDocument(YES);
+            [d.answers addObject:@NO];
+            if ([path isEqual:@"Close"]) [d.fullSplitWindow performClose:nil]; else pressCloseButton(d.fullSplitWindow);
+            [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+            check(d.asks == 1, [path stringByAppendingString:@" in the single window asks before closing"]);
+            check(!d.fullSplitWindow.wasClosed && !d.textWindow.wasClosed && !d.closingDocument && d.windowControllers.count == 2
+                  && [NSDocumentController.sharedDocumentController.documents containsObject:d],
+                  [path stringByAppendingString:@" cancelled keeps the single window and the document open"]);
+            expectClosed(d, YES, [path stringByAppendingString:@" again after Cancel"], ^{ pressCloseButton(d.fullSplitWindow); });
+        }
         d = openDocument(YES);
         TSDocument *other = openDocument(NO);
         expectClosed(d, YES, @"closeAllDocumentsWithDelegate:", ^{
@@ -178,6 +227,10 @@ int main(void) {
         // Separate windows, and the single window again after Use Separate Windows.
         d = openDocument(NO);
         expectClosed(d, NO, @"close in separate windows", ^{ [d close]; });
+        // The source window asks as before, once.
+        d = openDocument(NO);
+        expectClosed(d, NO, @"the close button of the source window", ^{ pressCloseButton(d.textWindow); });
+        check(d.asks == 1, [NSString stringWithFormat:@"the source window asks once (%ld)", (long)d.asks]);
         d = openDocument(YES);
         [d removeWindowController:d.splitController];
         [d addWindowController:d.splitController];
@@ -187,12 +240,12 @@ int main(void) {
     return 0;
 }
 '''
-texts = {'window': window_close, 'document': document_close}
+texts = {'window': window_close, 'document': document_close, 'should': should_close}
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
     assert texts[which].count(old) == 1, args.mutation
     texts[which] = texts[which].replace(old, new)
-program = program.replace('WINDOW_CLOSE', texts['window']).replace('DOCUMENT_CLOSE', texts['document'])
+program = program.replace('WINDOW_CLOSE', texts['window']).replace('DOCUMENT_CLOSE', texts['document']).replace('SHOULD_CLOSE', texts['should'])
 if not args.mutation:
     verify_embedded(program, fragments)
 with tempfile.TemporaryDirectory(prefix='texshop-one-window-close-') as directory:
