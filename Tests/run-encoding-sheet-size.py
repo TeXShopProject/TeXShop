@@ -34,6 +34,7 @@ STUBS = {
 - (void)activateTempEncoding;
 - (void)chooseTempEncoding:(id)sender;
 - (NSStringEncoding)currentDocumentEncoding;
+- (NSStringEncoding)temporaryEncoding;
 @end
 ''',
     'TSTextEditorWindow.h': '''#import <Cocoa/Cocoa.h>
@@ -58,6 +59,7 @@ PROBE = r'''
 - (void)activateTempEncoding {}
 - (void)chooseTempEncoding:(id)sender {}
 - (NSStringEncoding)currentDocumentEncoding { return NSUTF8StringEncoding; }
+- (NSStringEncoding)temporaryEncoding { return NSUTF8StringEncoding; }
 @end
 @implementation TSTextEditorWindow
 - (id)document { return nil; }

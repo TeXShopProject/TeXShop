@@ -54,8 +54,9 @@
     
 //  NSLog(@"The current encoding is %ld", currentEncoding);
     
-    currentEncoding = [[TSEncodingSupport sharedInstance] defaultEncoding];
+    // The sheet starts at the encoding the document is saved in (Issue #90).
     [myDocument initializeTempEncoding];
+    currentEncoding = [myDocument temporaryEncoding];
     
 //    NSLog(@"The current encoding is %ld", currentEncoding);
 

@@ -61,7 +61,6 @@
 "%@ does not exist." = "%@이(가) 존재하지 않습니다.";
 "%@ does not have the executable bit set." = "%@에 실행 권한 비트가 설정되어 있지 않습니다.";
 "This file was opened with IsoLatin9 encoding." = "이 파일은 IsoLatin9 인코딩으로 열렸습니다.";
-"The file could not be opened with %@ encoding because it was not saved with that encoding. If you wish to open in another encoding, close the window and open again." = "이 파일은 %@ 인코딩으로 저장되지 않았기 때문에 해당 인코딩으로 열 수 없습니다. 다른 인코딩으로 열려면 윈도우를 닫은 다음 다시 여십시오.";
 "Error" = "오류";
 "This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead." = "이 버전의 TeXShop을 사용하려면 Mac OS X 10.4 이상이 필요합니다. 대신 TeXShop 1.37을 사용하십시오.";
 "Hard Wrap" = "줄바꿈 삽입";
@@ -621,3 +620,23 @@
 "Show Source" = "소스 보기";
 /* Tab at the edge of the single window, over the Preview folded away */
 "Show Preview" = "미리보기 보기";
+
+/* Issue #90: the encoding in the status bar */
+"Change Text Encoding" = "텍스트 인코딩 변경";
+"Do you want to convert or reinterpret this document using “%@”?" = "이 문서를 ‘%@’(으)로 변환 또는 재해석하시겠습니까?";
+"Encoding Change: Convert" = "변환";
+"Encoding Change: Reinterpret" = "재해석";
+"The document contains characters incompatible with “%@”." = "문서가 ‘%@’ 인코딩과 호환되지 않는 문자를 포함합니다.";
+"Incompatible characters are substituted or deleted when saving." = "호환되지 않는 문자는 저장하면 대체되거나 삭제됩니다.";
+"Lossy Encoding: Change Encoding" = "인코딩 변경";
+"The document has unsaved changes." = "문서에 저장하지 않은 변경 사항이 있습니다.";
+"Do you want to discard the changes and reopen the document using “%@”?" = "저장하지 않은 변경 사항을 폐기하고 문서를 ‘%@’ 인코딩으로 다시 열겠습니까?";
+"Reinterpret: Discard Changes" = "변경 사항 폐기";
+"The document doesn’t have a file to reinterpret." = "문서에 재해석할 파일이 없습니다.";
+"The document could not be reinterpreted using text encoding “%@”." = "문서를 텍스트 인코딩 ‘%@’을(를) 이용하여 재해석할 수 없습니다.";
+"The document may have been saved using a different text encoding, or it may not be a text file." = "문서가 다른 텍스트 인코딩을 이용해 저장되었거나, 텍스트 파일이 아닌 것 같습니다.";
+"The encoding specified by “%@” in the file differs from the selected encoding." = "파일 안의 ‘%@’에서 지정한 인코딩이 선택한 인코딩과 다릅니다.";
+"Undo: Change Encoding" = "인코딩 변경";
+"Text Encoding" = "텍스트 인코딩";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”." = "이 파일은 %@ 인코딩으로 저장되지 않았기 때문에 해당 인코딩으로 열 수 없습니다. 다른 인코딩으로 다시 읽으려면 상태 막대의 인코딩에서 선택한 다음 ‘재해석’을 클릭하십시오.";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar." = "이 파일은 %@ 인코딩으로 저장되지 않았기 때문에 해당 인코딩으로 열 수 없습니다. 다른 인코딩으로 다시 읽으려면 상태 막대의 인코딩에서 선택한 다음 ‘재해석’을 클릭하십시오. 상태 막대는 소스 > 상태 막대 보기로 표시할 수 있습니다.";

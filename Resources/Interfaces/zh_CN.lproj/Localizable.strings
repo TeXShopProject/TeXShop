@@ -55,7 +55,6 @@
     "Sync Marks" = "\U540c\U6b65\U6807\U8bb0";
     Tags = "标签";
     Template = "\U6a21\U677f";
-    "The file could not be opened with %@ encoding because it was not saved with that encoding. If you wish to open in another encoding, close the window and open again." = "该文件无法以%@编码打开，因为它并未以此编码保存。如果你想以其他编码打开，请关闭窗口再打开。";
     "The file encoding changed; characters can be lost if the wrong encoding is used." = "\U6587\U4ef6\U7f16\U7801\U5df2\U66f4\U6539\Uff0c\U5982\U679c\U4f7f\U7528\U9519\U8bef\U7684\U7f16\U7801\U5c06\U4f1a\U5bfc\U81f4\U5b57\U7b26\U4e22\U5931\U3002";
     "The source LaTeX document cannot be found." = "找不到LaTeX源文稿。";
     "This file was opened with IsoLatin9 encoding." = "\U672c\U6587\U4ef6\U4ee5IsoLatin9\U897f\U6587\U7f16\U7801\U6253\U5f00\U3002";
@@ -618,3 +617,23 @@
 "Show Source" = "显示源代码";
 /* Tab at the edge of the single window, over the Preview folded away */
 "Show Preview" = "显示预览";
+
+/* Issue #90: the encoding in the status bar */
+"Change Text Encoding" = "更改文本编码";
+"Do you want to convert or reinterpret this document using “%@”?" = "要使用“%@”转换或再次解释此文稿吗？";
+"Encoding Change: Convert" = "转换";
+"Encoding Change: Reinterpret" = "再次解释";
+"The document contains characters incompatible with “%@”." = "文稿中包含与“%@”编码不兼容的字符。";
+"Incompatible characters are substituted or deleted when saving." = "保存时将替换或删除不兼容的字符。";
+"Lossy Encoding: Change Encoding" = "更改编码";
+"The document has unsaved changes." = "该文稿中含有未保存的更改。";
+"Do you want to discard the changes and reopen the document using “%@”?" = "确定放弃你的更改并使用“%@”编码重新打开文稿吗？";
+"Reinterpret: Discard Changes" = "放弃更改";
+"The document doesn’t have a file to reinterpret." = "该文稿没有用来再次解释的文件。";
+"The document could not be reinterpreted using text encoding “%@”." = "文稿无法使用“%@”编码再次解释。";
+"The document may have been saved using a different text encoding, or it may not be a text file." = "该文稿可能已使用了不同的文本编码来保存，或者可能不是文本文件。";
+"The encoding specified by “%@” in the file differs from the selected encoding." = "文件中“%@”指定的编码与所选编码不同。";
+"Undo: Change Encoding" = "更改编码";
+"Text Encoding" = "文本编码";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”." = "该文件无法以%@编码打开，因为它并未以此编码保存。若要以其他编码重新读取，请在状态栏的编码中选择，然后点按“再次解释”。";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar." = "该文件无法以%@编码打开，因为它并未以此编码保存。若要以其他编码重新读取，请在状态栏的编码中选择，然后点按“再次解释”。可以通过源代码 > 显示状态栏来显示状态栏。";

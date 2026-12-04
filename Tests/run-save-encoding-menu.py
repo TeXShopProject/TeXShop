@@ -98,6 +98,8 @@ static FakeDefaults *gDefaults;
 enum { TSOwnTextFileNone = 0, TSOwnTextFileSpellingRules, TSOwnTextFileCommandCompletion };
 @implementation TSDocument
 - (NSStringEncoding)ownTextEncodingForKind:(NSInteger)kind { return NSUTF8StringEncoding; }
+// The encoding setter has its own test (run-encoding-reinterpret.py).
+- (void)takeEncoding:(NSStringEncoding)encoding { _encoding = _tempencoding = encoding; }
 + (BOOL)autosavesInPlace { return YES; }
 + (NSArray *)writableTypes { return @[@"public.plain-text"]; }
 + (NSArray *)readableTypes { return @[@"public.plain-text"]; }

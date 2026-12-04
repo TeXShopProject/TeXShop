@@ -49,6 +49,10 @@ methods = (cut('- (BOOL)readFromURL: (NSURL *)absoluteURL', '- (BOOL)writeToURL:
     + method('- (void)setFileURL:(NSURL *)url')
     + method('- (void)setUpEncodingMenuInSavePanel: (NSPopUpButton *)menu')
     + method('- (BOOL)isCommandCompletionFile'))
+# The text a save writes and the encoding setter (Issue #90).
+for signature in ('- (NSString *)sourceTextForSavingWithPTeXOutput:', '- (void)takeEncoding: (NSStringEncoding)encoding'):
+    if signature in s:
+        methods += method(signature)
 def mutate(text, old, new):
     assert text.count(old) == 1, old; return text.replace(old, new)
 if mutation == 'own-read':
@@ -121,6 +125,7 @@ static NSString *gRulesPath;
 + (NSString *)userRulesPath { return gRulesPath; }
 @end
 @interface TSEncodingSupport : NSObject
+- (NSString *)ptexUtfOutputText:(NSTextView *)v;
 @end
 @implementation TSEncodingSupport
 + (instancetype)sharedInstance { static id shared; if (!shared) shared = [self new]; return shared; }
@@ -138,6 +143,7 @@ static NSString *gRulesPath;
 - (NSString *)textForEditing:(NSString *)text encoding:(NSStringEncoding)encoding { gConversions++; return text; }
 - (BOOL)ptexUtfOutputCheck:(NSString *)s withEncoding:(NSStringEncoding)e { return NO; }
 - (NSData *)ptexUtfOutput:(NSTextView *)v withEncoding:(NSStringEncoding)e { return nil; }
+- (NSString *)ptexUtfOutputText:(NSTextView *)v { return v.string; }
 - (NSData *)dataForText:(NSString *)text encoding:(NSStringEncoding)encoding byteOrderMark:(TSByteOrderMark)mark {
     gConversions++; return [text dataUsingEncoding:encoding allowLossyConversion:YES];
 }
@@ -160,7 +166,8 @@ static NSData *TSSourceFingerprint(NSData *data) { return data; }
 @interface TSDocument : NSDocument {
 @public
     NSTextStorage *_textStorage; NSTextView *textView;
-    NSStringEncoding _encoding, _tempencoding, _badEncoding, _sourceMarkEncoding, _unreadableEncoding;
+    NSStringEncoding _encoding, _tempencoding, _badEncoding, _sourceMarkEncoding, _unreadableEncoding, _reinterpretedEncoding, _forcedReadEncoding;
+    BOOL _readsWithoutEncodingName;
     NSInteger _sourceByteOrderMark, _lineEndingNotice, _ownTextFile, _savingOwnTextFile;
     NSStringEncoding _savingOwnTextEncoding;
     BOOL _externalEditor, _encodingFromMagicComment, _hasReadSource, showBadEncodingDialog, isLoading, firstTime, sourceSaving, _duplicating;
@@ -178,6 +185,9 @@ HELPERS
 - (void)readPreviewArrangementFromData:(NSData *)data {}
 - (NSInteger)lineEndingNoticeForText:(NSString *)text URL:(NSURL *)url { return 0; }
 - (NSStringEncoding)encodingForUnmarkedData:(NSData *)data URL:(NSURL *)url { return NSISOLatin1StringEncoding; }
+// Reinterpreting has its own test (run-encoding-reinterpret.py); nothing is reinterpreted here.
+- (BOOL)keepsReinterpretedEncodingForData:(NSData *)data { return NO; }
+- (void)encodingDidChange {}
 // The magic comment scan: an IsoLatin or MacOSRoman magic comment in the first lines names it.
 - (NSStringEncoding)dataEncoding:(NSData *)data {
     NSString *head = [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding];

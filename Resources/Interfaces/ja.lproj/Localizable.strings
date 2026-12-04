@@ -61,7 +61,6 @@
 "%@ does not exist." = "%@ が見つかりません。";
 "%@ does not have the executable bit set." = "%@ に実行権限がセットされていません。";
 "This file was opened with IsoLatin9 encoding." = "このファイルはIsoLatin9エンコーディングで開かれました。";
-"The file could not be opened with %@ encoding because it was not saved with that encoding. If you wish to open in another encoding, close the window and open again." = "エンコーディングが違うため、ファイルを %@ エンコーディングで開くことができませんでした。ファイルを他のエンコーディングで開きたい場合は、ウインドウを閉じてもう一度開いてください。";
 "Error" = "エラー";
 "This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead." = "このバージョンのTeXShopが動作するためにはMac OS X 10.4以上が必要です。代わりにTeXShop 1.37をお使いください。";
 "Hard Wrap" = "改行を挿入";
@@ -629,3 +628,23 @@
 "Show Source" = "ソースを表示";
 /* Tab at the edge of the single window, over the Preview folded away */
 "Show Preview" = "プレビューを表示";
+
+/* Issue #90: the encoding in the status bar */
+"Change Text Encoding" = "テキストエンコーディングの変更";
+"Do you want to convert or reinterpret this document using “%@”?" = "“%@”を使って書類を変換または再解釈しますか?";
+"Encoding Change: Convert" = "変換";
+"Encoding Change: Reinterpret" = "再解釈";
+"The document contains characters incompatible with “%@”." = "書類に“%@”と互換性のない文字が含まれています。";
+"Incompatible characters are substituted or deleted when saving." = "互換性のない文字は保存時に代替または削除されます。";
+"Lossy Encoding: Change Encoding" = "エンコーディングを変更";
+"The document has unsaved changes." = "この書類の変更内容は保存されていません。";
+"Do you want to discard the changes and reopen the document using “%@”?" = "変更を破棄して、“%@”で書類を開き直してもよろしいですか?";
+"Reinterpret: Discard Changes" = "変更内容を破棄";
+"The document doesn’t have a file to reinterpret." = "再解釈をするファイルがありません。";
+"The document could not be reinterpreted using text encoding “%@”." = "テキストエンコーディング“%@”で書類を再解釈できませんでした。";
+"The document may have been saved using a different text encoding, or it may not be a text file." = "この書類は、別のテキストエンコーディングで保存されているか、テキストファイルでない可能性があります。";
+"The encoding specified by “%@” in the file differs from the selected encoding." = "ファイル内の“%@”によるエンコーディング指定が、選んだエンコーディングと異なります。";
+"Undo: Change Encoding" = "エンコーディングを変換";
+"Text Encoding" = "テキストエンコーディング";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”." = "エンコーディングが異なるため、ファイルを %@ エンコーディングで開くことができませんでした。別のエンコーディングで読み直すには、ステータスバーのエンコーディングで選び、“再解釈”をクリックしてください。";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar." = "エンコーディングが異なるため、ファイルを %@ エンコーディングで開くことができませんでした。別のエンコーディングで読み直すには、ステータスバーのエンコーディングで選び、“再解釈”をクリックしてください。ステータスバーは“ソース”＞“ステータスバーを表示”で表示できます。";

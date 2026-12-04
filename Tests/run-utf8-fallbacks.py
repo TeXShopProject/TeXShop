@@ -28,8 +28,11 @@ program = r'''
 + (NSString *)displayStringForData:(NSData *)data encoding:(NSStringEncoding)encoding;
 + (NSUInteger)lengthOfIncompleteCharacterAtEndOfData:(NSData *)data encoding:(NSStringEncoding)encoding;
 - (NSStringEncoding)stringEncodingForKey:(NSString *)key;
+- (NSString *)localizedNameForStringEncoding:(NSStringEncoding)encoding;
 @end
 @implementation TSEncodingSupport
+// The names of the encoding menus are not used here.
+- (NSString *)localizedNameForStringEncoding:(NSStringEncoding)encoding { return @""; }
 TABLE
 + (void)initialize {
     for (NSInteger i = 0; i < ARRAYSIZE(_availableEncodings); ++i)

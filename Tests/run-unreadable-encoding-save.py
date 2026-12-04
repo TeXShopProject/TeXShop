@@ -15,6 +15,10 @@ s = (root/'Sources/Document/TSDocument.m').read_text(encoding='latin1')
 def method(signature):
     a = s.index(signature); return s[a:s.index('\n}\n', a)+3]
 methods = method('- (NSString *)encodingNameInMagicComment') + method('- (NSData *)serializedSourceOfType:(NSString *)typeName error:(NSError **)outError {') + method('- (void)takeMagicCommentEncoding:')
+# The text a save writes and the encoding setter (Issue #90).
+for signature in ('- (NSString *)sourceTextForSavingWithPTeXOutput:', '- (void)takeEncoding: (NSStringEncoding)encoding'):
+    if signature in s:
+        methods += method(signature)
 if mutation == 'unreadable':
     old = '\tif (_unreadableEncoding && encoding == _unreadableEncoding)\n\t\treturn;\n'
     assert old in methods; methods = methods.replace(old, '')
@@ -49,6 +53,7 @@ static FakeDefaults *gDefaults;
 - (NSStringEncoding)stringEncodingForKey:(NSString *)key;
 - (BOOL)ptexUtfOutputCheck:(NSString *)s withEncoding:(NSStringEncoding)e;
 - (NSData *)ptexUtfOutput:(NSTextView *)v withEncoding:(NSStringEncoding)e;
+- (NSString *)ptexUtfOutputText:(NSTextView *)v;
 - (NSData *)dataForText:(NSString *)text encoding:(NSStringEncoding)encoding byteOrderMark:(TSByteOrderMark)mark;
 @end
 @implementation TSEncodingSupport
@@ -60,6 +65,7 @@ static FakeDefaults *gDefaults;
 }
 - (BOOL)ptexUtfOutputCheck:(NSString *)s withEncoding:(NSStringEncoding)e { return NO; }
 - (NSData *)ptexUtfOutput:(NSTextView *)v withEncoding:(NSStringEncoding)e { return nil; }
+- (NSString *)ptexUtfOutputText:(NSTextView *)v { return v.string; }
 - (NSData *)dataForText:(NSString *)text encoding:(NSStringEncoding)encoding byteOrderMark:(TSByteOrderMark)mark {
     return [text dataUsingEncoding:encoding allowLossyConversion:YES];
 }
@@ -67,7 +73,7 @@ static FakeDefaults *gDefaults;
 @interface TSDocument : NSObject {
 @public
     NSTextStorage *_textStorage; NSTextView *textView;
-    NSStringEncoding _encoding, _tempencoding, _sourceMarkEncoding, _unreadableEncoding;
+    NSStringEncoding _encoding, _tempencoding, _sourceMarkEncoding, _unreadableEncoding, _reinterpretedEncoding;
     NSInteger _sourceByteOrderMark;
     NSInteger _ownTextFile, _savingOwnTextFile;
     NSStringEncoding _ownTextEncoding, _savingOwnTextEncoding;
@@ -75,6 +81,8 @@ static FakeDefaults *gDefaults;
 @end
 @implementation TSDocument
 - (NSStringEncoding)ownTextEncodingForKind:(NSInteger)kind { return NSUTF8StringEncoding; }
+// The status bar is not shown here (run-source-status-bar.py).
+- (void)encodingDidChange {}
 METHODS
 @end
 static void check(BOOL v, const char *m) { if (!v) { fprintf(stderr, "FAIL %s\n", m); exit(1); } }

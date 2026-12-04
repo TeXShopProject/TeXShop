@@ -61,7 +61,6 @@
 "%@ does not exist." = "%@ non esiste.";
 "%@ does not have the executable bit set." = "%@ non ha il permesso di esecuzione.";
 "This file was opened with IsoLatin9 encoding." = "Questo file è stato aperto con la codifica IsoLatin9.";
-"The file could not be opened with %@ encoding because it was not saved with that encoding. If you wish to open in another encoding, close the window and open again." = "Impossibile aprire il file con la codifica %@ perché non è stato salvato con questa codifica. Per aprirlo con un’altra codifica, chiudi la finestra e aprilo di nuovo.";
 "Error" = "Errore";
 "This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead." = "Questa versione di TeXShop richiede Mac OS X 10.4 o versione successiva. Usa invece TeXShop 1.37.";
 "Hard Wrap" = "A capo forzato";
@@ -621,3 +620,23 @@
 "Show Source" = "Mostra sorgente";
 /* Tab at the edge of the single window, over the Preview folded away */
 "Show Preview" = "Mostra anteprima";
+
+/* Issue #90: the encoding in the status bar */
+"Change Text Encoding" = "Cambio codifica testo";
+"Do you want to convert or reinterpret this document using “%@”?" = "Vuoi convertire o reinterpretare questo documento usando «%@»?";
+"Encoding Change: Convert" = "Converti";
+"Encoding Change: Reinterpret" = "Reinterpreta";
+"The document contains characters incompatible with “%@”." = "Il documento contiene caratteri non compatibili con la codifica «%@».";
+"Incompatible characters are substituted or deleted when saving." = "Il salvataggio cancellerà o sostituirà i caratteri non compatibili.";
+"Lossy Encoding: Change Encoding" = "Cambia codifica";
+"The document has unsaved changes." = "Il documento ha delle modifiche non salvate.";
+"Do you want to discard the changes and reopen the document using “%@”?" = "Vuoi annullare le modifiche e riaprire il documento usando «%@»?";
+"Reinterpret: Discard Changes" = "Non salvare le modifiche";
+"The document doesn’t have a file to reinterpret." = "Il documento non ha un file da reinterpretare.";
+"The document could not be reinterpreted using text encoding “%@”." = "Non è stato possibile reinterpretare il documento con la codifica «%@».";
+"The document may have been saved using a different text encoding, or it may not be a text file." = "Il documento potrebbe essere stato salvato usando una codifica di testo diversa, o potrebbe non essere un file di testo.";
+"The encoding specified by “%@” in the file differs from the selected encoding." = "La codifica indicata da «%@» nel file è diversa dalla codifica scelta.";
+"Undo: Change Encoding" = "Cambia codifica";
+"Text Encoding" = "Codifica testo";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”." = "Impossibile aprire il file con la codifica %@ perché non è stato salvato con questa codifica. Per rileggerlo con un’altra codifica, scegli la codifica nella barra di stato e fai clic su «Reinterpreta».";
+"The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar." = "Impossibile aprire il file con la codifica %@ perché non è stato salvato con questa codifica. Per rileggerlo con un’altra codifica, scegli la codifica nella barra di stato e fai clic su «Reinterpreta». Puoi mostrare la barra di stato con Sorgente > Mostra la barra di stato.";

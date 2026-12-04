@@ -56,9 +56,20 @@ static NSMutableArray *gSheets;   // "window:kind" for each sheet asked for
     [gSheets addObject:[window.name stringByAppendingString:@":line-endings"]]; window.attachedSheet = self;
 }
 @end
+static NSString *gEncodingMessage;
 static void NSBeginAlertSheet(NSString *title, id d, id a, id o, WindowStandIn *window, id dl, SEL s1, SEL s2, void *c, NSString *msg, ...) {
+    va_list list; va_start(list, msg); gEncodingMessage = [[NSString alloc] initWithFormat:msg arguments:list]; va_end(list);
     [gSheets addObject:[window.name stringByAppendingString:@":encoding"]]; window.attachedSheet = @"sheet";
 }
+// The encoding notice points to the status bar, and says how to show it while it is hidden (Issue #90).
+@interface TSSourceStatusBar : NSObject
+@property (class) BOOL shown;
+@end
+static BOOL gBarShown = YES;
+@implementation TSSourceStatusBar
++ (BOOL)shown { return gBarShown; }
++ (void)setShown:(BOOL)shown { gBarShown = shown; }
+@end
 @interface TSEncodingSupport : NSObject
 + (instancetype)sharedInstance;
 - (NSString *)localizedNameForStringEncoding:(NSStringEncoding)e;
@@ -127,6 +138,14 @@ int main(void) { @autoreleasepool {
     d->textWindow.attachedSheet = nil;
     runFor(0.7);
     check([gSheets isEqual:@[@"source:encoding", @"source:line-endings"]] && d->_lineEndingNotice == 0, @"the line ending notice follows the encoding notice");
+    check([gEncodingMessage hasPrefix:@"The file could not be opened with UTF-8 encoding"] && [gEncodingMessage hasSuffix:@"click \u201CReinterpret\u201D."],
+          @"the encoding notice points to Reinterpret in the status bar");
+    [gSheets removeAllObjects];
+    TSSourceStatusBar.shown = NO;
+    d = document(NO, 0, YES);
+    [d->textWindow makeKeyAndOrderFront:nil];
+    check([gSheets isEqual:@[@"source:encoding"]] && [gEncodingMessage hasSuffix:@"You can show the status bar with Source > Show Status Bar."],
+          @"with the status bar hidden, the notice says how to show it");
     fprintf(stderr, "PASS: notices about an opened file go to the window on screen, one after another\n");
 }}
 '''.replace('NOTICES', notices).replace('WINDOW', window)
