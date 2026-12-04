@@ -353,6 +353,7 @@ static NSStringEncoding gUnmarked;
 @property (strong) TSSourceStatusBar *sourceStatusBar;
 @property (strong) CustomModalWindowController *encodingWindowController;
 - (void)setTemporaryEncodingForTest:(NSStringEncoding)encoding;
+- (void)readNumberingCorrectionFromData:(NSData *)data;
 @end
 @implementation TSDocument
 + (BOOL)autosavesInPlace { return NO; }
@@ -371,6 +372,7 @@ static NSStringEncoding gUnmarked;
 - (BOOL)doNotReadSource { return NO; }
 - (BOOL)isBeingReplacedIn { return NO; }
 - (void)watchFile:(NSString *)path {}
+- (void)readNumberingCorrectionFromData:(NSData *)data {}
 - (void)readPreviewArrangementFromData:(NSData *)data { void (^hook)(void) = gDuringRead; if (hook) hook(); }
 - (NSInteger)lineEndingNoticeForText:(NSString *)text URL:(NSURL *)url { return 0; }
 - (NSStringEncoding)encodingForUnmarkedData:(NSData *)data URL:(NSURL *)url { return gUnmarked; }
