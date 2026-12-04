@@ -68,6 +68,7 @@ PROGRAM = r'''
 #import <Cocoa/Cocoa.h>
 #import "TSThemeAlpha.h"
 #import "TSThemeSystemColor.h"
+#import "TSPreviewSplitDivider.h"
 #define MOJAVEORHIGHER
 BOOL atLeastMojave = YES;
 NSDictionary *liteColors, *darkColors, *highlightBracesColorDict, *highlightContentColorDict;
@@ -121,6 +122,7 @@ NSColor *PreviewBackgroundColor, *ReverseSyncColor, *InvisibleColor, *ImageForeg
 @property (strong) FakePDFView *myPDFKitView, *myPDFKitView2;
 // The selection of the source and the view marked by a reverse sync (TSDocument).
 @property (strong) NSColor *sourceSelectionColor;
+@property (strong) NSColor *sourceThemeBackgroundColor;
 @property (weak) NSTextView *reverseSyncTextView;
 @property (getter=textSelectionYellow) BOOL textSelectionYellow;
 @end

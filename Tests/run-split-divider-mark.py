@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """
-The divider of a split Preview, of a split source and of the single window can be seen on a page
-of any color: TSSplitDividerMark lies over the divider with a gray line on each edge and a grip of
-the same gray in the middle, on a band of the window's background color; the lines stand out from a
-page of that color without being as hard as black (#93). The split views are real NSSplitViews with TSPreviewSplitDivider
-in windows that are never ordered on screen; the mark is drawn into a bitmap in light and dark
-appearance next to parts of many colors. The mark follows the divider when it moves, when the
-split turns side by side, when the window changes its size and when the split view moves to
-another view; it hides while a part is hidden and takes no clicks. The single window's hookup is
-checked in the sources.
+The divider of a split Preview, of a split source and of the single window can be seen as on iPadOS
+and macOS (#93): TSSplitDividerMark lies over the divider with a band of a gray set apart from every
+color the parts tell (the background of the source, the paper and the backdrop of the Preview), darker
+than all of them where it can be, the corners of the parts rounded off at its ends, and a grip in the
+middle. The band is chosen for every gray and pair of grays, and drawn into an sRGB bitmap next to
+parts of many colors, read back as raw pixels. It is drawn again when a source or a Preview says
+its colors changed. The split views are real NSSplitViews with TSPreviewSplitDivider in windows that
+are never ordered on screen. The mark follows the divider when it moves, when the split turns side by
+side, when the window changes its size and when the split view moves to another view; it hides while
+a part is hidden and takes no clicks. The single window's hookup, and where the source and the
+Preview tell their colors, are checked in the sources.
 """
 import argparse, os, re, subprocess, sys, tempfile
 from pathlib import Path
@@ -22,10 +24,21 @@ MUTATIONS = {
     'hidden-unwatched': ('TSPreviewSplitDivider.m', '    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext)\n        [self place];\n', '    if (context == TSSplitDividerMarkHiddenContext)\n        return;\n    if (context == TSSplitDividerMarkSuperviewContext)\n        [self place];\n'),
     'shown-when-folded': ('TSPreviewSplitDivider.m', '        if (part.isHidden || [splitView isSubviewCollapsed:part])\n            show = NO;\n', ''),
     'takes-clicks': ('TSPreviewSplitDivider.m', '- (NSView *)hitTest:(NSPoint)point\n{\n    return nil;\n}\n', ''),
-    'black-edge': ('TSPreviewSplitDivider.m', '    NSColor *gray = [NSColor colorWithWhite:dark ? 0.62 : 0.45 alpha:1];\n', '    NSColor *gray = NSColor.blackColor;\n'),
-    'faint-edge': ('TSPreviewSplitDivider.m', '    NSColor *gray = [NSColor colorWithWhite:dark ? 0.62 : 0.45 alpha:1];\n', '    NSColor *gray = [NSColor colorWithWhite:dark ? 0.3 : 0.85 alpha:1];\n'),
-    'no-edge': ('TSPreviewSplitDivider.m', '        fill(0, gray);\n        fill(length - line, gray);\n', ''),
-    'one-edge': ('TSPreviewSplitDivider.m', '        fill(length - line, gray);\n', ''),
+    'window-band': ('TSPreviewSplitDivider.m', '    NSColor *bandColor = [TSSplitDividerMark bandColorBesideColors:colors];\n', '    NSColor *bandColor = NSColor.windowBackgroundColor;\n'),
+    'lighter-first': ('TSPreviewSplitDivider.m', '    if (low / t >= 0.05)\n        return TSGrayOfLuminance(low / t - 0.05);\n', ''),
+    'no-between': ('TSPreviewSplitDivider.m', '    if (darkest / 0.05 >= MAX(lightest, sqrt(best)))\n', '    if (darkest / 0.05 >= MAX(lightest, 0))\n'),
+    'band-too-dark': ('TSPreviewSplitDivider.m', 'static const double TSSplitBandContrast = 1.5;', 'static const double TSSplitBandContrast = 3;'),
+    'first-color-only': ('TSPreviewSplitDivider.m', '            for (NSColor *color in TSPartColors(part)) {\n', '            for (NSColor *color in [TSPartColors(part) subarrayWithRange:NSMakeRange(0, MIN(1, TSPartColors(part).count))]) {\n'),
+    'no-text-view': ('TSPreviewSplitDivider.m', '            return @[((NSTextView *)view).backgroundColor];\n', '            return @[];\n'),
+    'faint-grip': ('TSPreviewSplitDivider.m', 'static const double TSSplitGripContrast = 3;', 'static const double TSSplitGripContrast = 1.3;'),
+    'small-grip': ('TSPreviewSplitDivider.m', 'static const CGFloat TSSplitDividerMarkGripLength = 44;', 'static const CGFloat TSSplitDividerMarkGripLength = 30;'),
+    'no-corners': ('TSPreviewSplitDivider.m', '            [path fill];\n', ''),
+    'colors-unheard': ('TSPreviewSplitDivider.m', '        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(colorsDidChange:)\n                                                   name:TSSplitDividerColorsDidChangeNotification object:nil];\n', ''),
+    'paper-unposted': ('MyPDFKitView.m', '    TSRedrawPreviewPages(self);\n    [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:self];\n', '    TSRedrawPreviewPages(self);\n'),
+    'theme-unposted': ('TSDocument-Color.m', '    [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:self];\n', ''),
+    'no-backdrop': ('MyPDFKitView.m', '        if (backdrop)\n            [colors addObject:inverted ? TSPreviewInvertedColor(backdrop) : backdrop];\n', ''),
+    'dark-paper-as-is': ('MyPDFKitView.m', '        [colors addObject:inverted ? TSPreviewInvertedColor(NSColor.whiteColor) : shown];\n', '        [colors addObject:shown];\n'),
+    'flash-followed': ('TSTextView.m', '    NSColor *color = self.document.sourceThemeBackgroundColor ?: self.backgroundColor;\n', '    NSColor *color = self.backgroundColor;\n'),
     'no-grip': ('TSPreviewSplitDivider.m', '        [[NSBezierPath bezierPathWithRoundedRect:grip xRadius:', '        if (0) [[NSBezierPath bezierPathWithRoundedRect:grip xRadius:'),
     'stays-in-old-view': ('TSPreviewSplitDivider.m', '    if (self.superview != superview)\n        [superview addSubview:self positioned:NSWindowAbove relativeTo:splitView];\n',
                           '    if (self.superview == nil)\n        [superview addSubview:self positioned:NSWindowAbove relativeTo:splitView];\n'),
@@ -37,7 +50,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-names = ('TSPreviewSplitDivider.m', 'TSFullSplitDivider.m')
+names = ('TSPreviewSplitDivider.m', 'TSFullSplitDivider.m', 'MyPDFKitView.m', 'TSDocument-Color.m', 'TSTextView.m')
 original = {name: source_file(root, name).read_text(encoding='latin1') for name in names}
 text = dict(original)
 if args.mutation:
@@ -57,18 +70,41 @@ check(re.search(r'_lastFold = \[self fold\];\s*_mark = \[\[TSSplitDividerMark al
       'the divider of the single window has the mark')
 check('    [_mark removeFromSuperview];\n' in full, 'the single window takes its mark away with its divider')
 
+# The Preview tells its paper and its backdrop, through the luminosity filter when its pages are shown dark,
+# and says when its paper changes; the source tells the background of its theme, not a flash of the
+# background, and says when the theme changes.
+pdf = text['MyPDFKitView.m']
+method = re.search(r'- \(NSArray<NSColor \*> \*\)splitDividerBackgroundColors\n\{(.*?)\n\}', pdf, re.S)
+check(re.search(r'@interface MyPDFKitView \(\) <TSSplitDividerColors>', pdf), 'the Preview tells the divider its colors')
+check(method and 'TSPreviewShouldInvert' in method.group(1) and 'inverted ? TSPreviewInvertedColor(NSColor.whiteColor) : shown' in method.group(1),
+      'the Preview tells its paper as the luminosity filter shows it when its pages are shown dark')
+check(method and re.search(r'self\.backgroundColor.*?\[colors addObject:inverted \? TSPreviewInvertedColor\(backdrop\) : backdrop\]', method.group(1), re.S),
+      'the Preview tells the backdrop between its pages too')
+check(re.search(r'self\.previewPaperColor = paper;\s*TSRedrawPreviewPages\(self\);\s*\[NSNotificationCenter\.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification', pdf),
+      'the Preview says when its paper changes')
+color = text['TSDocument-Color.m']
+check(re.search(r'\[textView2 setBackgroundColor: myBackgroundColor\];\s*self\.sourceThemeBackgroundColor = myBackgroundColor;\s*\[NSNotificationCenter\.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification', color),
+      'a change of theme keeps the background of the source and says so')
+tv = text['TSTextView.m']
+check(re.search(r'@interface TSTextView \(\) <[^>]*TSSplitDividerColors', tv), 'the source tells the divider its colors')
+check('    NSColor *color = self.document.sourceThemeBackgroundColor ?: self.backgroundColor;\n' in tv,
+      'the source tells the background of its theme, not a flash of the background')
+
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSPreviewSplitDivider.h"
+#import <objc/runtime.h>
 static int failures, checks;
 static void Check(BOOL ok, NSString *name) { checks++; if (!ok) { printf("FAIL: %s\n", name.UTF8String); failures++; } }
 
-@interface Part : NSView
+@interface Part : NSView <TSSplitDividerColors>
 @property (strong) NSColor *color;
+@property (strong) NSArray<NSColor *> *more;
 @end
 @implementation Part
 - (void)drawRect:(NSRect)r { [self.color setFill]; NSRectFill(self.bounds); }
+- (NSArray<NSColor *> *)splitDividerBackgroundColors { return [@[self.color] arrayByAddingObjectsFromArray:self.more ?: @[]]; }
 @end
 
 static TSSplitDividerMark *MarkOf(NSSplitView *split)
@@ -89,7 +125,10 @@ static NSRect Band(NSSplitView *split)
 static BOOL Over(NSSplitView *split)
 {
     TSSplitDividerMark *mark = MarkOf(split);
-    return mark && !mark.isHidden && NSEqualRects(mark.frame, Band(split));
+    NSRect band = Band(split);
+    // The mark reaches into the parts by the radius of their rounded corners.
+    band = split.isVertical ? NSInsetRect(band, -10, 0) : NSInsetRect(band, 0, -10);
+    return mark && !mark.isHidden && NSEqualRects(mark.frame, band);
 }
 static double Lum(NSColor *c)
 {
@@ -104,9 +143,84 @@ static double Contrast(NSColor *a, NSColor *b)
     return (MAX(x, y) + 0.05) / (MIN(x, y) + 0.05);
 }
 
+static NSColor *Gray(int g) { return [NSColor colorWithSRGBRed:g / 255.0 green:g / 255.0 blue:g / 255.0 alpha:1]; }
+// The smallest contrast of a color with any of colors.
+static double Nearest(NSColor *c, NSArray<NSColor *> *colors)
+{
+    double n = 99;
+    for (NSColor *o in colors) n = MIN(n, Contrast(c, o));
+    return n;
+}
+// Drawn into an sRGB bitmap and read back as raw pixels, so that what is compared is what was drawn.
+static NSBitmapImageRep *Snapshot(NSView *view)
+{
+    NSBitmapImageRep *rep = [[view bitmapImageRepForCachingDisplayInRect:view.bounds] bitmapImageRepByRetaggingWithColorSpace:NSColorSpace.sRGBColorSpace];
+    [view cacheDisplayInRect:view.bounds toBitmapImageRep:rep];
+    return rep;
+}
+static NSColor *Pixel(NSBitmapImageRep *rep, NSView *view, NSPoint p)
+{
+    NSUInteger px[5] = {0, 0, 0, 255, 255};
+    CGFloat sx = rep.pixelsWide / NSWidth(view.bounds), sy = rep.pixelsHigh / NSHeight(view.bounds);
+    [rep getPixel:px atX:(NSInteger)floor(p.x * sx) y:(NSInteger)floor((NSHeight(view.bounds) - p.y) * sy)];
+    return [NSColor colorWithSRGBRed:px[0] / 255.0 green:px[1] / 255.0 blue:px[2] / 255.0 alpha:1];
+}
+static BOOL Same(NSColor *a, NSColor *b)
+{
+    a = [a colorUsingColorSpace:NSColorSpace.sRGBColorSpace]; b = [b colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    return fabs(a.redComponent - b.redComponent) <= 2.5 / 255 && fabs(a.greenComponent - b.greenComponent) <= 2.5 / 255 && fabs(a.blueComponent - b.blueComponent) <= 2.5 / 255;
+}
+
+// How often a mark is asked to be drawn again.
+static int redisplays;
+static void CountRedisplays(void)
+{
+    IMP original = [NSView instanceMethodForSelector:@selector(setNeedsDisplay:)];
+    class_addMethod(TSSplitDividerMark.class, @selector(setNeedsDisplay:), imp_implementationWithBlock(^(NSView *view, BOOL flag) {
+        if (flag) redisplays++;
+        ((void (*)(id, SEL, BOOL))original)(view, @selector(setNeedsDisplay:), flag);
+    }), "v@:c");
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    CountRedisplays();
+
+    // The band for every gray, every pair of grays and a page with its backdrop: at least 1.5:1 from
+    // every color when some gray can be, else as far as the best gray; darker than every color where a
+    // gray 1.5:1 darker exists, and then no darker than that; the grip 3:1 from the band.
+    {
+        NSMutableArray<NSColor *> *grays = [NSMutableArray array];
+        for (int g = 0; g <= 255; g++) [grays addObject:Gray(g)];
+        int far = 0, darker = 0, subtle = 0, grip = 0, sets = 0;
+        double worstFar = 99;
+        NSMutableArray<NSArray<NSColor *> *> *cases = [NSMutableArray array];
+        for (int a = 0; a <= 255; a++) [cases addObject:@[Gray(a)]];
+        for (int a = 0; a <= 255; a += 3) for (int b = a; b <= 255; b += 3) [cases addObject:@[Gray(a), Gray(b)]];
+        [cases addObject:@[NSColor.whiteColor, Gray(246)]];
+        [cases addObject:@[NSColor.whiteColor, Gray(45), Gray(74)]];
+        [cases addObject:@[[NSColor colorWithSRGBRed:1 green:244 / 255.0 blue:196 / 255.0 alpha:1], Gray(52), [NSColor colorWithSRGBRed:30 / 255.0 green:42 / 255.0 blue:68 / 255.0 alpha:1]]];
+        for (NSArray<NSColor *> *colors in cases) {
+            sets++;
+            NSColor *band = [TSSplitDividerMark bandColorBesideColors:colors];
+            double got = Nearest(band, colors), best = 0;
+            for (NSColor *g in grays) best = MAX(best, Nearest(g, colors));
+            if (got >= MIN(1.49, best - 0.03)) far++;
+            else worstFar = MIN(worstFar, got);
+            double lowest = 1;
+            for (NSColor *c in colors) lowest = MIN(lowest, Lum(c));
+            if ((lowest + 0.05) / 1.5 - 0.05 >= 0.002) {
+                if (Lum(band) < lowest) darker++;
+                if (Nearest(band, colors) <= 1.6) subtle++;
+            } else { darker++; subtle++; }
+        }
+        for (NSColor *g in grays) if (Contrast([TSSplitDividerMark gripColorOnBand:g], g) >= 2.95) grip++;
+        Check(far == sets, [NSString stringWithFormat:@"the band is 1.5:1 from every color the parts show, or as far as any gray (%d of %d, worst %.2f)", far, sets, worstFar]);
+        Check(darker == sets, [NSString stringWithFormat:@"the band is darker than every color where a gray can be (%d of %d)", darker, sets]);
+        Check(subtle == sets, [NSString stringWithFormat:@"the band is no darker than it needs to be (%d of %d)", subtle, sets]);
+        Check(grip == 256, [NSString stringWithFormat:@"the grip stands 3:1 from a band of any gray (%d of 256)", grip]);
+    }
     for (NSNumber *vertical in @[@NO, @YES]) {
         BOOL v = vertical.boolValue;
         TSSplitDividerMark *leftMark = nil;
@@ -152,55 +266,70 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSView *hit = [container hitTest:NSMakePoint(NSMidX(band), NSMidY(band))];
         Check(hit == split, [kind stringByAppendingString:@": a press on the divider goes to the split view"]);
 
-        // On a page of any color, the band or the line on each edge stands out from the part: the band
-        // from a page far from the window's background color, the line from a page close to it. The
-        // line is not as hard as black on a page of the band's color (#93).
+        // Drawn: the band in the gray chosen for the colors the parts tell, the grip on it, the corners of the
+        // parts rounded off at both ends of the divider and the edges straight beyond them. Text views tell
+        // their background. A change of the colors told is drawn when a source or a Preview says so.
         for (NSString *appearance in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]) {
             BOOL dark = appearance == NSAppearanceNameDarkAqua;
             window.appearance = [NSAppearance appearanceNamed:appearance];
-            NSMutableArray<NSColor *> *colors = [NSMutableArray array];
-            for (int g = 0; g <= 255; g += 15)
-                [colors addObject:[NSColor colorWithSRGBRed:g / 255.0 green:g / 255.0 blue:g / 255.0 alpha:1]];
-            [colors addObject:[NSColor colorWithSRGBRed:40 / 255.0 green:80 / 255.0 blue:160 / 255.0 alpha:1]];
-            [colors addObject:[NSColor colorWithSRGBRed:251 / 255.0 green:251 / 255.0 blue:243 / 255.0 alpha:1]];
-            [colors addObject:NSColor.windowBackgroundColor];
-            double worst = 99, onBand = 99;
-            BOOL grip = YES;
-            for (NSColor *color in colors) {
-                one.color = color; two.color = color;
-                [window.contentView layoutSubtreeIfNeeded];
-                NSRect bounds = container.bounds;
-                NSBitmapImageRep *rep = [container bitmapImageRepForCachingDisplayInRect:bounds];
-                [container cacheDisplayInRect:bounds toBitmapImageRep:rep];
-                CGFloat sx = rep.pixelsWide / NSWidth(bounds), sy = rep.pixelsHigh / NSHeight(bounds);
-                NSRect b = Band(split);
-                NSColor *(^at)(CGFloat, CGFloat) = ^NSColor *(CGFloat x, CGFloat y) {
-                    return [rep colorAtX:(NSInteger)floor(x * sx) y:(NSInteger)floor((NSHeight(bounds) - y) * sy)];
-                };
-                NSColor *partColor = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-                [NSAppearance setCurrentAppearance:window.effectiveAppearance];
-                partColor = [partColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-                // Across the divider a fifth of the way along it, away from the grip, one side then the other.
-                for (int side = 0; side < 2; side++) {
-                    double best = 1;
-                    CGFloat across = v ? NSWidth(b) : NSHeight(b);
-                    for (CGFloat t = 0.25; t < across / 2; t += 0.5) {
-                        CGFloat d = side ? across - t : t;
-                        NSColor *c = v ? at(NSMinX(b) + d, NSMinY(b) + NSHeight(b) / 5) : at(NSMinX(b) + NSWidth(b) / 5, NSMinY(b) + d);
-                        best = MAX(best, Contrast(c, partColor));
-                    }
-                    worst = MIN(worst, best);
-                    if (color == NSColor.windowBackgroundColor)
-                        onBand = MIN(onBand, best);
-                }
-                NSColor *middle = at(NSMidX(b), NSMidY(b)), *beside = v ? at(NSMidX(b), NSMidY(b) + 40) : at(NSMidX(b) + 40, NSMidY(b));
-                if (Contrast(middle, beside) < 1.5)
-                    grip = NO;
-            }
             NSString *name = [NSString stringWithFormat:@"%@, %@", kind, dark ? @"dark" : @"light"];
-            Check(worst >= 2, [NSString stringWithFormat:@"%@: the divider stands out from a part of any color (%.2f)", name, worst]);
-            Check(onBand >= 3 && onBand <= 10, [NSString stringWithFormat:@"%@: on a part of the band's color, the lines stand out but are not as hard as black (%.2f)", name, onBand]);
-            Check(grip, [name stringByAppendingString:@": the divider has a grip in the middle"]);
+            int drawn = 0, gripDrawn = 0, corners = 0, straight = 0, read = 0, total = 0;
+            NSArray *pairs = @[@[Gray(255), Gray(255)], @[Gray(255), Gray(45)], @[Gray(30), Gray(30)], @[Gray(0), Gray(0)],
+                               @[Gray(200), Gray(120)], @[[NSColor colorWithSRGBRed:1 green:244 / 255.0 blue:196 / 255.0 alpha:1], Gray(52)]];
+            for (NSArray<NSColor *> *pair in pairs) {
+                total++;
+                one.color = pair[0]; two.color = pair[1]; one.more = @[Gray(246)]; two.more = nil;
+                [window.contentView layoutSubtreeIfNeeded];
+                NSBitmapImageRep *bitmap = Snapshot(container);
+                NSRect b = Band(split);
+                CGFloat along = v ? NSHeight(b) : NSWidth(b), across = v ? NSWidth(b) : NSHeight(b);
+                NSPoint (^at)(CGFloat, CGFloat) = ^NSPoint(CGFloat a, CGFloat c) {
+                    return v ? NSMakePoint(NSMinX(b) + c, NSMinY(b) + a) : NSMakePoint(NSMinX(b) + a, NSMinY(b) + c);
+                };
+                NSColor *band = [TSSplitDividerMark bandColorBesideColors:@[pair[0], Gray(246), pair[1]]];
+                if (Same(Pixel(bitmap, container, at(along / 5, across / 2)), band)) drawn++;
+                if (Same(Pixel(bitmap, container, at(along / 2, across / 2)), [TSSplitDividerMark gripColorOnBand:band])
+                    && Same(Pixel(bitmap, container, at(along / 2 - 20, across / 2)), [TSSplitDividerMark gripColorOnBand:band])) gripDrawn++;
+                // The parts beside the divider read back as drawn.
+                NSColor *before = Pixel(bitmap, container, at(along / 5, -30)), *after = Pixel(bitmap, container, at(along / 5, across + 30));
+                if ((Same(before, pair[0]) && Same(after, pair[1])) || (Same(before, pair[1]) && Same(after, pair[0]))) read++;
+                // At each end, the corner of each part is the band's; ten points along, the part again.
+                BOOL round = YES, flat = YES;
+                for (int end = 0; end < 2; end++)
+                    for (int side = 0; side < 2; side++) {
+                        CGFloat a = end ? along - 1 : 1, c = side ? across + 1 : -1;
+                        if (!Same(Pixel(bitmap, container, at(a, c)), band)) round = NO;
+                        CGFloat a2 = end ? along - 14 : 14;
+                        NSColor *part = Pixel(bitmap, container, at(along / 5, side ? across + 30 : -30));
+                        if (!Same(Pixel(bitmap, container, at(a2, side ? across + 1 : -1)), part)) flat = NO;
+                    }
+                if (round) corners++;
+                if (flat) straight++;
+            }
+            Check(read == total, [name stringByAppendingString:@": the parts read back in the colors they were drawn in"]);
+            Check(drawn == total, [NSString stringWithFormat:@"%@: the band is drawn in the gray for the colors the parts tell (%d of %d)", name, drawn, total]);
+            Check(gripDrawn == total, [NSString stringWithFormat:@"%@: a grip about 44 points long in the gray for the band (%d of %d)", name, gripDrawn, total]);
+            Check(corners == total, [NSString stringWithFormat:@"%@: the corners of the parts are rounded off at both ends (%d of %d)", name, corners, total]);
+            Check(straight == total, [NSString stringWithFormat:@"%@: the edges of the parts are straight beyond the corners (%d of %d)", name, straight, total]);
+
+            // A part that is a text view in a scroll view tells its background.
+            NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:two.frame];
+            NSTextView *text = [[NSTextView alloc] initWithFrame:scroll.bounds];
+            text.backgroundColor = Gray(200); scroll.documentView = text;
+            one.color = Gray(10); one.more = nil;
+            [split replaceSubview:two with:scroll]; [split adjustSubviews];
+            NSBitmapImageRep *bitmap = Snapshot(container);
+            NSRect b = Band(split);
+            NSPoint mid = v ? NSMakePoint(NSMidX(b), NSMinY(b) + NSHeight(b) / 5) : NSMakePoint(NSMinX(b) + NSWidth(b) / 5, NSMidY(b));
+            Check(Same(Pixel(bitmap, container, mid), [TSSplitDividerMark bandColorBesideColors:@[Gray(10), Gray(200)]]) &&
+                  !Same([TSSplitDividerMark bandColorBesideColors:@[Gray(10), Gray(200)]], [TSSplitDividerMark bandColorBesideColors:@[Gray(10)]]),
+                  [name stringByAppendingString:@": the band is set apart from the background of a text view"]);
+            [split replaceSubview:scroll with:two]; [split adjustSubviews];
+
+            // Told of a change, the mark is drawn again.
+            int before = redisplays;
+            [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:nil];
+            Check(redisplays > before, [name stringByAppendingString:@": the mark is drawn again when the colors of a part change"]);
         }
         window.appearance = nil;
 

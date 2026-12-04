@@ -47,6 +47,7 @@ PROGRAM = r'''
 #import "TestAppKitIsolation.h"
 #import "TSThemeAlpha.h"
 #import "TSThemeSystemColor.h"
+#import "TSPreviewSplitDivider.h"
 #define REQUIRE(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL %s %d: %s\n", mode, __LINE__, #__VA_ARGS__); exit(1); } } while (0)
 static const char *mode = "";
 NSDictionary *liteColors, *darkColors;
@@ -73,6 +74,7 @@ __SCHEME__
     NSTextView *textView1, *textView2, *outputText;
 }
 @property NSTextView *logTextView;
+@property (strong) NSColor *sourceThemeBackgroundColor;
 @end
 @implementation Document
 - (void)applyDictionary:(NSDictionary *)colorDictionary dark:(BOOL)withDarkColors

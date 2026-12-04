@@ -63,6 +63,7 @@
 #import "TSDocumentWindowGlass.h"
 #import "TSColorSupport.h"
 #import "TSPreviewAppearance.h"  // added by Terada
+#import "TSPreviewSplitDivider.h"
 #import "TSPreviewAutoscroll.h"
 
 
@@ -74,7 +75,7 @@
 
 
 
-@interface MyPDFKitView ()
+@interface MyPDFKitView () <TSSplitDividerColors>
 @property (atomic, strong, readwrite) NSColor *previewPaperColor;
 @end
 
@@ -10226,6 +10227,24 @@ else
     if (old == paper || [old isEqual:paper]) return;
     self.previewPaperColor = paper;
     TSRedrawPreviewPages(self);
+    [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:self];
+}
+
+// The paper and the backdrop between the pages, as they are shown: through the luminosity filter
+// when the pages are shown dark.
+- (NSArray<NSColor *> *)splitDividerBackgroundColors
+{
+    NSColor *paper = self.previewPaperColor;
+    BOOL inverted = TSPreviewShouldInvert([self previewAppearanceMode], NSApp.effectiveAppearance);
+    NSMutableArray<NSColor *> *colors = [NSMutableArray array];
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        NSColor *shown = paper ?: NSColor.whiteColor;
+        NSColor *backdrop = [self.backgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        [colors addObject:inverted ? TSPreviewInvertedColor(NSColor.whiteColor) : shown];
+        if (backdrop)
+            [colors addObject:inverted ? TSPreviewInvertedColor(backdrop) : backdrop];
+    }];
+    return colors;
 }
 
 // The drawer follows the Appearance toolbar item: Light and Dark set it, System leaves it to

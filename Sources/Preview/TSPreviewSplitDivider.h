@@ -61,10 +61,19 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
-// Drawn over the divider of a split view with two parts, so that it can be seen on a page of any
-// color: a gray line on each edge and a grip of the same gray in the middle, on a band of the
-// window's background color. A page far from that color is set off by the band, and a page close
-// to it by the gray lines.
+// A view in a part of a split view that shows the source or pages: the colors it shows most, its
+// background or its paper first, for the band of the divider beside it (#93).
+@protocol TSSplitDividerColors
+- (NSArray<NSColor *> *)splitDividerBackgroundColors;
+@end
+
+// Posted when a source or a Preview changes the colors it tells the divider beside it.
+static NSString * const TSSplitDividerColorsDidChangeNotification = @"TSSplitDividerColorsDidChange";
+
+// Drawn over the divider of a split view with two parts, so that it can be seen as on iPadOS and
+// macOS: a band of a gray set apart from what the parts show (the background of the source, the
+// paper and the backdrop of the Preview, as the theme and the Appearance menu make them), the corners
+// of the parts rounded off at its ends, and a grip in the middle.
 // It takes no clicks: the split view under it still tracks the divider. Hidden while a part is
 // folded away or hidden.
 @interface TSSplitDividerMark : NSView
@@ -73,6 +82,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 // Puts the mark over the divider again, or hides it.
 - (void)place;
+// The gray of the band beside parts that show these colors, and that of the grip on it.
++ (NSColor *)bandColorBesideColors:(NSArray<NSColor *> *)colors;
++ (NSColor *)gripColorOnBand:(NSColor *)band;
 @end
 
 NS_ASSUME_NONNULL_END
