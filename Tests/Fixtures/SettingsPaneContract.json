@@ -545,6 +545,11 @@
         "class": "TSPrefSourceController"
       },
       {
+        "ivar": "_findHistoryLimitPopup",
+        "property": "findHistoryLimitPopup",
+        "class": "TSPrefSourceController"
+      },
+      {
         "ivar": "_sourceWindowPosMatrix",
         "property": "sourceWindowPosMatrix",
         "class": "TSPrefSourceController"
@@ -2371,6 +2376,13 @@
         "value": "findPanelFloatsChanged:"
       },
       {
+        "key": "find-history-limit-popup.action",
+        "view": "settings.find-history-limit-popup",
+        "kind": "view",
+        "property": "action",
+        "value": "findHistoryLimitChanged:"
+      },
+      {
         "key": "M7m-FU-qKi.action",
         "view": "settings.M7m-FU-qKi",
         "kind": "view",
@@ -2493,6 +2505,54 @@
         "value": 2,
         "row": 3,
         "column": 0
+      },
+      {
+        "key": "find-history-none.tag",
+        "view": "settings.find-history-limit-popup",
+        "kind": "menuItem",
+        "property": "tag",
+        "value": 0,
+        "index": 0
+      },
+      {
+        "key": "find-history-10.tag",
+        "view": "settings.find-history-limit-popup",
+        "kind": "menuItem",
+        "property": "tag",
+        "value": 10,
+        "index": 1
+      },
+      {
+        "key": "find-history-20.tag",
+        "view": "settings.find-history-limit-popup",
+        "kind": "menuItem",
+        "property": "tag",
+        "value": 20,
+        "index": 2
+      },
+      {
+        "key": "find-history-50.tag",
+        "view": "settings.find-history-limit-popup",
+        "kind": "menuItem",
+        "property": "tag",
+        "value": 50,
+        "index": 3
+      },
+      {
+        "key": "find-history-100.tag",
+        "view": "settings.find-history-limit-popup",
+        "kind": "menuItem",
+        "property": "tag",
+        "value": 100,
+        "index": 4
+      },
+      {
+        "key": "find-history-200.tag",
+        "view": "settings.find-history-limit-popup",
+        "kind": "menuItem",
+        "property": "tag",
+        "value": 200,
+        "index": 5
       },
       {
         "key": "Xrb-Fe-9cg.tag",
@@ -3090,7 +3150,13 @@
           "ypQ-Gc-HUa.title": "Always",
           "1080.title": "OgreKit Find Panel (Legacy)",
           "32.title": "Remember last position on close",
-          "adv-Fd-Pnl.title": "Advanced Find Panel (recommended)"
+          "adv-Fd-Pnl.title": "Advanced Find Panel (recommended)",
+          "find-history-none.title": "None",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "Via DVI",
@@ -4980,6 +5046,54 @@
           "value": "Keep the Advanced Find panel on top"
         },
         {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "None",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
+        },
+        {
           "key": "1080.title",
           "view": "settings.581",
           "kind": "matrix",
@@ -5873,7 +5987,13 @@
           "ypQ-Gc-HUa.title": "Immer",
           "1080.title": "OgreKit-Suchmaske (veraltet)",
           "32.title": "Zuletzt benutzte Position merken",
-          "adv-Fd-Pnl.title": "Erweiterte Suchmaske (empfohlen)"
+          "adv-Fd-Pnl.title": "Erweiterte Suchmaske (empfohlen)",
+          "find-history-none.title": "Keine",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "Über DVI",
@@ -7763,6 +7883,54 @@
           "value": "Keep the Advanced Find panel on top"
         },
         {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "Keine",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
+        },
+        {
           "key": "1080.title",
           "view": "settings.581",
           "kind": "matrix",
@@ -8656,7 +8824,13 @@
           "ypQ-Gc-HUa.title": "Siempre",
           "1080.title": "Panel de búsquedas de OgreKit (heredado)",
           "32.title": "Conservar la última posición",
-          "adv-Fd-Pnl.title": "Panel de búsqueda avanzada (recomendado)"
+          "adv-Fd-Pnl.title": "Panel de búsqueda avanzada (recomendado)",
+          "find-history-none.title": "Ninguna",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "Vía DVI",
@@ -10546,6 +10720,54 @@
           "value": "Keep the Advanced Find panel on top"
         },
         {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "Ninguna",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
+        },
+        {
           "key": "1080.title",
           "view": "settings.581",
           "kind": "matrix",
@@ -11439,7 +11661,13 @@
           "ypQ-Gc-HUa.title": "Toujours",
           "1080.title": "Palette OgreKit (ancienne)",
           "32.title": "Conserver la dernière position",
-          "adv-Fd-Pnl.title": "Palette de recherche avancée (recommandée)"
+          "adv-Fd-Pnl.title": "Palette de recherche avancée (recommandée)",
+          "find-history-none.title": "Aucune",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "Via DVI",
@@ -13329,6 +13557,54 @@
           "value": "Keep the Advanced Find panel on top"
         },
         {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "Aucune",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
+        },
+        {
           "key": "1080.title",
           "view": "settings.581",
           "kind": "matrix",
@@ -14222,7 +14498,13 @@
           "ypQ-Gc-HUa.title": "Sempre",
           "1080.title": "Pannello di ricerca OgreKit (obsoleto)",
           "32.title": "Conserva l'ultima posizione",
-          "adv-Fd-Pnl.title": "Pannello di ricerca avanzata (consigliato)"
+          "adv-Fd-Pnl.title": "Pannello di ricerca avanzata (consigliato)",
+          "find-history-none.title": "Nessuna",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "Tramite DVI",
@@ -16112,6 +16394,54 @@
           "value": "Keep the Advanced Find panel on top"
         },
         {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "Nessuna",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
+        },
+        {
           "key": "1080.title",
           "view": "settings.581",
           "kind": "matrix",
@@ -17005,7 +17335,13 @@
           "ypQ-Gc-HUa.title": "すべて",
           "1080.title": "OgreKit検索パネル（レガシー）",
           "32.title": "閉じたときの位置を保存",
-          "adv-Fd-Pnl.title": "詳細検索パネル（推奨）"
+          "adv-Fd-Pnl.title": "詳細検索パネル（推奨）",
+          "find-history-none.title": "残さない",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "DVI経由",
@@ -18895,6 +19231,54 @@
           "value": "Keep the Advanced Find panel on top"
         },
         {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "残さない",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
+        },
+        {
           "key": "1080.title",
           "view": "settings.581",
           "kind": "matrix",
@@ -19788,7 +20172,13 @@
           "ypQ-Gc-HUa.title": "항상",
           "1080.title": "OgreKit 찾기 패널(레거시)",
           "32.title": "닫을 때 위치 저장",
-          "adv-Fd-Pnl.title": "고급 찾기 패널(권장)"
+          "adv-Fd-Pnl.title": "고급 찾기 패널(권장)",
+          "find-history-none.title": "저장 안 함",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "DVI 경유",
@@ -21678,6 +22068,54 @@
           "value": "Keep the Advanced Find panel on top"
         },
         {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "저장 안 함",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
+        },
+        {
           "key": "1080.title",
           "view": "settings.581",
           "kind": "matrix",
@@ -22571,7 +23009,13 @@
           "ypQ-Gc-HUa.title": "Altijd",
           "1080.title": "OgreKit-zoekpaneel (verouderd)",
           "32.title": "Onthoud laatste positie bij sluiten",
-          "adv-Fd-Pnl.title": "Geavanceerd zoekpaneel (aanbevolen)"
+          "adv-Fd-Pnl.title": "Geavanceerd zoekpaneel (aanbevolen)",
+          "find-history-none.title": "Geen",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "Via DVI",
@@ -24461,6 +24905,54 @@
           "value": "Keep the Advanced Find panel on top"
         },
         {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "Geen",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
+        },
+        {
           "key": "1080.title",
           "view": "settings.581",
           "kind": "matrix",
@@ -25354,7 +25846,13 @@
           "ypQ-Gc-HUa.title": "Sempre",
           "1080.title": "Painel de pesquisa OgreKit (legado)",
           "32.title": "Lembrar a última posição",
-          "adv-Fd-Pnl.title": "Painel de pesquisa avançada (recomendado)"
+          "adv-Fd-Pnl.title": "Painel de pesquisa avançada (recomendado)",
+          "find-history-none.title": "Nenhuma",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "Via DVI",
@@ -27244,6 +27742,54 @@
           "value": "Keep the Advanced Find panel on top"
         },
         {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "Nenhuma",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
+        },
+        {
           "key": "1080.title",
           "view": "settings.581",
           "kind": "matrix",
@@ -28137,7 +28683,13 @@
           "ypQ-Gc-HUa.title": "Sempre",
           "1080.title": "Painel de busca OgreKit (legado)",
           "32.title": "Lembrar-se da última posição",
-          "adv-Fd-Pnl.title": "Painel de busca avançada (recomendado)"
+          "adv-Fd-Pnl.title": "Painel de busca avançada (recomendado)",
+          "find-history-none.title": "Nenhuma",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "Via DVI",
@@ -30027,6 +30579,54 @@
           "value": "Keep the Advanced Find panel on top"
         },
         {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "Nenhuma",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
+        },
+        {
           "key": "1080.title",
           "view": "settings.581",
           "kind": "matrix",
@@ -30920,7 +31520,13 @@
           "ypQ-Gc-HUa.title": "Întotdeauna",
           "1080.title": "Panoul de căutare OgreKit (vechi)",
           "32.title": "Rețineți ultima poziție la închidere",
-          "adv-Fd-Pnl.title": "Panou de căutare avansată (recomandat)"
+          "adv-Fd-Pnl.title": "Panou de căutare avansată (recomandat)",
+          "find-history-none.title": "Niciuna",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "Prin DVI",
@@ -32810,6 +33416,54 @@
           "value": "Keep the Advanced Find panel on top"
         },
         {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "Niciuna",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
+        },
+        {
           "key": "1080.title",
           "view": "settings.581",
           "kind": "matrix",
@@ -33703,7 +34357,13 @@
           "ypQ-Gc-HUa.title": "始终",
           "1080.title": "OgreKit查找面板（旧版）",
           "32.title": "关闭时记住上一次位置",
-          "adv-Fd-Pnl.title": "高级查找面板（推荐）"
+          "adv-Fd-Pnl.title": "高级查找面板（推荐）",
+          "find-history-none.title": "不保留",
+          "find-history-10.title": "10",
+          "find-history-20.title": "20",
+          "find-history-50.title": "50",
+          "find-history-100.title": "100",
+          "find-history-200.title": "200"
         },
         "SettingsTypesetting": {
           "187.title": "经由DVI",
@@ -35591,6 +36251,54 @@
           "kind": "cell",
           "property": "title",
           "value": "Keep the Advanced Find panel on top"
+        },
+        {
+          "key": "find-history-none.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "不保留",
+          "index": 0
+        },
+        {
+          "key": "find-history-10.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "10",
+          "index": 1
+        },
+        {
+          "key": "find-history-20.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "20",
+          "index": 2
+        },
+        {
+          "key": "find-history-50.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "50",
+          "index": 3
+        },
+        {
+          "key": "find-history-100.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "100",
+          "index": 4
+        },
+        {
+          "key": "find-history-200.title",
+          "view": "settings.find-history-limit-popup",
+          "kind": "menuItem",
+          "property": "title",
+          "value": "200",
+          "index": 5
         },
         {
           "key": "1080.title",

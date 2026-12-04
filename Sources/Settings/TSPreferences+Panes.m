@@ -69,6 +69,7 @@
     _externalEditorButton = source.externalEditorButton;
     _findMatrix = source.findMatrix;
     _findPanelFloatsButton = source.findPanelFloatsButton;
+    _findHistoryLimitPopup = source.findHistoryLimitPopup;
     _lineSizeMatrix = source.lineSizeMatrix;
     _openAsTabsMatrix = source.openAsTabsMatrix;
     _sourceWindowPosMatrix = source.sourceWindowPosMatrix;

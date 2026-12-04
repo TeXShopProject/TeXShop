@@ -347,6 +347,9 @@ static TSAdvancedFindPanelController *TSSharedPanelController;
     self.ignoreCaseBox.state = (settings.options & TSRegexFindIgnoreCase) ? NSControlStateValueOn : NSControlStateValueOff;
     self.wrapBox.state = settings.wraps ? NSControlStateValueOn : NSControlStateValueOff;
     self.inSelectionBox.state = settings.inSelection ? NSControlStateValueOn : NSControlStateValueOff;
+    // An open options popover shows the options too (a recent search may have changed them all).
+    [self.optionsForm reloadTextualOptions:settings.options regularExpressionOptions:settings.options replacementSyntax:settings.replacementSyntax];
+    [self updateModeControls];
     [self validatePattern];
     [self updateCheatSheet];
 }

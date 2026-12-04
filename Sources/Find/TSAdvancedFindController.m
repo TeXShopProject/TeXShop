@@ -145,9 +145,13 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
         case TSAdvancedFindActionReplaceAndFind:
             // One beep at most: a selection that is not a match is left as it is, and only the search for the next
             // match beeps when there is none. An invalid find string beeps once and stops there.
-            if (![self replaceInTextView:textView quietly:YES] && ![self textFindForTextView:textView inSelection:NO quiet:YES])
-                return [self textFindForTextView:textView inSelection:NO quiet:NO] != nil;
-            return [self findForward:YES inTextView:textView includingSelection:NO];
+            // A replacement is noted as a replacement only; the search for the next match that follows it is not noted.
+            {
+                BOOL replaced = [self replaceInTextView:textView quietly:YES];
+                if (!replaced && ![self textFindForTextView:textView inSelection:NO quiet:YES])
+                    return [self textFindForTextView:textView inSelection:NO quiet:NO] != nil;
+                return [self findForward:YES inTextView:textView includingSelection:NO quiet:NO notes:!replaced];
+            }
         case TSAdvancedFindActionReplaceAll:
             return [self replaceAllInTextView:textView inSelection:self.settings.inSelection];
         case TSAdvancedFindActionReplaceAllInSelection:
@@ -243,6 +247,13 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
 
 - (BOOL)findForward:(BOOL)forward inTextView:(NSTextView *)textView includingSelection:(BOOL)includingSelection quiet:(BOOL)quiet
 {
+    return [self findForward:forward inTextView:textView includingSelection:includingSelection quiet:quiet notes:!quiet];
+}
+
+/// `notes`: the search goes into the recent searches.
+- (BOOL)findForward:(BOOL)forward inTextView:(NSTextView *)textView includingSelection:(BOOL)includingSelection quiet:(BOOL)quiet notes:(BOOL)notes
+{
+    TSAdvancedFindRecentSearch *search = notes ? [self.settings currentSearchReplacing:NO] : nil;
     // Next and previous always search the whole text; "in selection" applies to the actions on all matches.
     TSRegexTextFind *find = [self textFindForTextView:textView inSelection:NO quiet:quiet];
     if (!find)
@@ -256,8 +267,7 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
     NSArray<NSValue *> *matches = [self matchesOfFind:find inTextView:textView];
     BOOL wrapped = NO;
     NSRange found = [find nextMatchInRanges:matches forward:forward includingSelection:includingSelection wraps:self.settings.wraps wrapped:&wrapped];
-    if (!quiet)
-        [self.settings noteFindString];
+    [self.settings noteSearch:search];
     if (found.location == NSNotFound) {
         if (!quiet)
             self.beepHandler();
@@ -374,12 +384,12 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
 /// string is invalid (Replace & Find goes on to find).
 - (BOOL)replaceInTextView:(NSTextView *)textView quietly:(BOOL)quietly
 {
+    TSAdvancedFindRecentSearch *search = [self.settings currentSearchReplacing:YES];
     TSRegexTextFind *find = [self textFindForTextView:textView inSelection:NO quiet:quietly];
     if (!find)
         return NO;
     TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:self.settings.replaceString pattern:find.pattern syntax:self.settings.replacementSyntax];
     TSRegexFindReplacement *replacement = [find replacementInSelectionWithTemplate:template];
-    [self.settings noteReplaceString];
     if (!replacement) {
         if (!quietly)
             self.beepHandler();
@@ -388,8 +398,10 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
     NSRange selection = NSMakeRange(replacement.range.location, replacement.string.length);
     BOOL done = [self applyReplacements:@[replacement] toTextView:textView selectedRanges:@[[NSValue valueWithRange:selection]]
                              actionName:TSLocalized(@"AdvancedFind.ReplaceAction", @"Replace")];
-    if (done)
+    if (done) {
+        [self.settings noteSearch:search]; // only a replacement that was made goes into the recent searches
         [textView scrollRangeToVisible:selection];
+    }
     return done;
 }
 

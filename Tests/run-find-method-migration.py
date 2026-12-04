@@ -169,7 +169,7 @@ int main(int argc, const char *argv[])
                 Check(Launch(with(both, @{FindMethodKey: method, @"AdvancedFindReplacementSyntax": way})) == 3 && Syntax() == [way integerValue],
                       [NSString stringWithFormat:@"the chosen way %@ stays for an earlier user of %@", way, method]);
             }
-        Check(Launch(with(both, @{FindMethodKey: @2, @"AdvancedFindOptions": @5, @"AdvancedFindHistory": @[@"x"]})) == 3 && Syntax() == Ogre
+        Check(Launch(with(both, @{FindMethodKey: @2, @"AdvancedFindOptions": @5, @"AdvancedFindRecentSearches": @[@{@"version": @1, @"find": @"x", @"options": @0}]})) == 3 && Syntax() == Ogre
               && [SUD integerForKey:@"AdvancedFindOptions"] == 5, @"an OgreKit user who tried the panel without choosing a way: the OgreKit way, the panel's settings kept");
 
         // After the switch, a method chosen again stays at the next launches
@@ -210,6 +210,7 @@ int main(int argc, const char *argv[])
         Check(Relaunch() == 2 && Syntax() == ICU, @"OgreKit chosen after a reset stays at the next launch");
 
         // Every engine profile, in both forms, keeps the find method, the mark and the panel's own settings
+        NSDictionary *search = @{@"version": @1, @"find": @"x", @"options": @0};
         for (NSArray<NSNumber *> *section in TSEngineProfileMenuSections())
             for (NSNumber *profile in section)
                 for (NSNumber *latexmk in @[@NO, @YES])
@@ -217,13 +218,13 @@ int main(int argc, const char *argv[])
                         Launch(with(both, @{FindMethodKey: @2}));
                         [SUD setInteger:method.integerValue forKey:FindMethodKey];
                         [SUD setObject:@5 forKey:@"AdvancedFindOptions"];
-                        [SUD setObject:@[@"x"] forKey:@"AdvancedFindHistory"];
-                        [SUD setObject:@3 forKey:@"AdvancedFindHistoryLimit"];
+                        [SUD setObject:@[search] forKey:@"AdvancedFindRecentSearches"];
+                        [SUD setObject:@37 forKey:@"AdvancedFindHistoryLimit"];
                         TSEngineProfileApply(SUD, TSEngineProfileValues(profile.integerValue, latexmk.boolValue));
                         Check([SUD integerForKey:FindMethodKey] == method.integerValue && Syntax() == Ogre,
                               [NSString stringWithFormat:@"profile %@ keeps the find method %@ and the way of replacing", profile, method]);
-                        Check([SUD integerForKey:@"AdvancedFindOptions"] == 5 && [[SUD arrayForKey:@"AdvancedFindHistory"] isEqual:@[@"x"]]
-                              && [SUD integerForKey:@"AdvancedFindHistoryLimit"] == 3, @"a profile keeps the panel's own settings");
+                        Check([SUD integerForKey:@"AdvancedFindOptions"] == 5 && [[SUD arrayForKey:@"AdvancedFindRecentSearches"] isEqual:@[search]]
+                              && [SUD integerForKey:@"AdvancedFindHistoryLimit"] == 37, @"a profile keeps the panel's own settings");
                         Check(Relaunch() == method.integerValue && Syntax() == Ogre,
                               [NSString stringWithFormat:@"after profile %@, the next launch keeps the find method %@", profile, method]);
                     }

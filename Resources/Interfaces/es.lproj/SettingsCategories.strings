@@ -135,6 +135,7 @@
 "group.editor.7.title" = "Búsqueda";
 "catalog.editor.7.0.title" = "Interfaz de búsqueda";
 "catalog.editor.7.1.title" = "Mantener el panel de búsqueda avanzada en primer plano";
+"catalog.editor.7.2.title" = "Búsquedas recientes guardadas";
 
 "group.editor.8.title" = "Etiquetas XML en la lista de marcas";
 "catalog.editor.8.0.choice.0" = "chapter";

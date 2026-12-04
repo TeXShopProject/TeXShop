@@ -726,7 +726,8 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
         return NO; // already beeped and reported
     TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:self.settings.replaceString pattern:find.pattern
                                                                                          syntax:self.settings.replacementSyntax];
-    [self.settings noteReplaceString];
+    // Made now, noted once the replacements have been made: a change of the fields meanwhile is not noted.
+    TSAdvancedFindRecentSearch *search = [self.settings currentSearchReplacing:YES];
     NSString *searching = TSLocalized(@"AdvancedFind.Searching", @"Searching…");
     NSString *format = TSLocalized(@"AdvancedFind.SearchingCount", @"Searching… %lu");
     [self runTaskNamed:TSLocalized(@"AdvancedFind.ReplaceAll", @"Replace All") inTextView:textView work:^id _Nullable(TSAdvancedFindTask *task) {
@@ -767,6 +768,7 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
             TSPopClipHold();
             return; // Nothing was registered, so a refused change leaves the redo stack as it was (#72).
         }
+        [self.settings noteSearch:search];
         NSUndoManager *undo = textView.undoManager;
         if (undo && result.replacements.count > 0) {
             // Inside the group the text change opened, so it is the same undo step. It runs before the text is put

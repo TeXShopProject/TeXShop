@@ -103,6 +103,8 @@
 "AdvancedFind.OptionsTitle" = "Opțiuni de căutare";
 "AdvancedFind.Position" = "%1$lu din %2$lu";
 "AdvancedFind.Previous" = "Anterior";
+"AdvancedFind.RecentSearch.Empty" = "(gol)";
+"AdvancedFind.RecentSearch.MatchCase" = "Potrivire majuscule/minuscule";
 "AdvancedFind.RegularExpression" = "Expresie regulată";
 "AdvancedFind.Replace" = "Înlocuiți";
 "AdvancedFind.ReplaceAction" = "Înlocuire";

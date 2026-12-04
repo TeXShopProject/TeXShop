@@ -103,6 +103,8 @@
 "AdvancedFind.OptionsTitle" = "Options de recherche";
 "AdvancedFind.Position" = "%1$lu sur %2$lu";
 "AdvancedFind.Previous" = "Précédent";
+"AdvancedFind.RecentSearch.Empty" = "(vide)";
+"AdvancedFind.RecentSearch.MatchCase" = "Respecter la casse";
 "AdvancedFind.RegularExpression" = "Expression régulière";
 "AdvancedFind.Replace" = "Remplacer";
 "AdvancedFind.ReplaceAction" = "Remplacer";

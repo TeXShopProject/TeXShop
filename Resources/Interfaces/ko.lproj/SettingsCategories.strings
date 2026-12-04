@@ -135,6 +135,7 @@
 "group.editor.7.title" = "찾기";
 "catalog.editor.7.0.title" = "찾기 인터페이스";
 "catalog.editor.7.1.title" = "고급 찾기 패널을 항상 맨 앞에 표시";
+"catalog.editor.7.2.title" = "최근 검색 기록 개수";
 
 "group.editor.8.title" = "태그 목록의 XML 태그";
 "catalog.editor.8.0.choice.0" = "chapter";

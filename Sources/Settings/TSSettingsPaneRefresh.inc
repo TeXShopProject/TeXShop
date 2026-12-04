@@ -100,6 +100,7 @@
     NSInteger findMethod = [defaults integerForKey:FindMethodKey];
     [_findMatrix selectCellWithTag:(findMethod >= 0 && findMethod <= 3 ? findMethod : 0)];
     [_findPanelFloatsButton setState:[defaults boolForKey:TSAdvancedFindPanelFloatsKey] ? NSControlStateValueOn : NSControlStateValueOff];
+    [self showFindHistoryLimitFromDefaults:defaults];
     if ([defaults integerForKey:LineNumberSizeKey] == 0)
         [_lineSizeMatrix selectCellWithTag:0];
     else if ([defaults integerForKey:LineNumberSizeKey] == 1)

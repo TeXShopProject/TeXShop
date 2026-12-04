@@ -69,6 +69,44 @@ static void CheckOwnerEffects(TSPreferences *owner, NSDictionary *factory, NSDic
     Check(floats.state==NSControlStateValueOn,@"The switch shows the stored value");
     expectedFind=3;[methods selectCellWithTag:3];[owner findPanelChanged:methods];[floats performClick:nil];
     Check(![TSIsolatedAppKitDefaults boolForKey:TSAdvancedFindPanelFloatsKey],@"The switch clears the setting");
+    // The number of recent searches kept: usable whatever the find interface; a choice writes the setting the
+    // Advanced Find settings read and drops the older searches at once.
+    NSPopUpButton *history=[owner valueForKey:@"findHistoryLimitPopup"];
+    NSArray *historyTags=@[@0,@10,@20,@50,@100,@200];
+    NSArray *(^tags)(void)=^NSArray *{NSMutableArray *list=[NSMutableArray array];for(NSMenuItem *item in history.itemArray)[list addObject:@(item.tag)];return list;};
+    void (^choose)(NSInteger)=^(NSInteger tag){Check([history selectItemWithTag:tag],@"The history menu has the choice");[history sendAction:history.action to:history.target];};
+    Check(history!=nil && history.action==@selector(findHistoryLimitChanged:) && [tags() isEqual:historyTags],[NSString stringWithFormat:@"The history menu offers None, 10, 20, 50, 100 and 200: %@",tags()]);
+    Check([history.itemArray.firstObject.title isEqual:[NSBundle.mainBundle localizedStringForKey:@"find-history-none.title" value:@"?" table:@"SettingsSource"]],@"None is in the language of Settings");
+    for(NSNumber *method in @[@0,@1,@2,@3]){
+        expectedFind=method.integerValue;[methods selectCellWithTag:expectedFind];[owner findPanelChanged:methods];
+        Check(history.enabled,[NSString stringWithFormat:@"The history menu is usable with find interface %@",method]);
+    }
+    [TSIsolatedAppKitDefaults removeObjectForKey:@"AdvancedFindHistoryLimit"];[owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];
+    Check(history.selectedTag==20 && [history.titleOfSelectedItem isEqual:@"20"],@"Without a setting the history menu shows 20");
+    NSMutableArray *searches=[NSMutableArray array];
+    for(NSUInteger index=0;index<30;index++)[searches addObject:@{@"version":@1,@"find":[NSString stringWithFormat:@"s%lu",(unsigned long)index],@"options":@0}];
+    [TSIsolatedAppKitDefaults setInteger:200 forKey:@"AdvancedFindHistoryLimit"];
+    [TSIsolatedAppKitDefaults setObject:searches forKey:@"AdvancedFindRecentSearches"];
+    choose(50);
+    Check([TSIsolatedAppKitDefaults integerForKey:@"AdvancedFindHistoryLimit"]==50 && [[TSIsolatedAppKitDefaults arrayForKey:@"AdvancedFindRecentSearches"] count]==30,@"Choosing 50 writes 50 and keeps the 30 searches");
+    choose(10);
+    NSArray *kept=[TSIsolatedAppKitDefaults arrayForKey:@"AdvancedFindRecentSearches"];
+    Check([TSIsolatedAppKitDefaults integerForKey:@"AdvancedFindHistoryLimit"]==10 && kept.count==10 && [kept.firstObject[@"find"] isEqual:@"s0"],[NSString stringWithFormat:@"Choosing 10 keeps the 10 latest searches: %@",kept]);
+    choose(0);
+    Check([TSIsolatedAppKitDefaults objectForKey:@"AdvancedFindHistoryLimit"]!=nil && [TSIsolatedAppKitDefaults integerForKey:@"AdvancedFindHistoryLimit"]==0 && [[TSIsolatedAppKitDefaults arrayForKey:@"AdvancedFindRecentSearches"] count]==0,@"None writes 0 and drops the recent searches");
+    [owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];
+    Check(history.selectedTag==0 && history.indexOfSelectedItem==0,@"The history menu shows None");
+    // A number set with defaults write shows as an item of its own, in its place, until a choice is made.
+    [TSIsolatedAppKitDefaults setInteger:37 forKey:@"AdvancedFindHistoryLimit"];[owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];
+    Check([history.titleOfSelectedItem isEqual:@"37"] && history.selectedTag==37 && [tags() isEqual:@[@0,@10,@20,@37,@50,@100,@200]],[NSString stringWithFormat:@"A stored 37 is shown as 37: %@",tags()]);
+    [owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];
+    Check(history.numberOfItems==7,@"Showing 37 again does not add a second item");
+    [TSIsolatedAppKitDefaults setInteger:500 forKey:@"AdvancedFindHistoryLimit"];[owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];
+    Check(history.selectedTag==200 && [tags() isEqual:historyTags],@"A number beyond the maximum is shown as 200, without the item of 37");
+    [TSIsolatedAppKitDefaults setInteger:37 forKey:@"AdvancedFindHistoryLimit"];[owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];
+    choose(100);
+    Check([TSIsolatedAppKitDefaults integerForKey:@"AdvancedFindHistoryLimit"]==100 && history.selectedTag==100 && [tags() isEqual:historyTags],@"Choosing 100 after 37 writes 100 and removes the item of 37");
+    [TSIsolatedAppKitDefaults removeObjectForKey:@"AdvancedFindHistoryLimit"];[TSIsolatedAppKitDefaults removeObjectForKey:@"AdvancedFindRecentSearches"];
     // Highlight Fullwidth Letters and Symbols: on in the factory defaults; the switch writes the setting that syntax
     // coloring reads and has every open window colored again, once for each change.
     NSButton *fullwidth=[owner valueForKey:@"highlightFullwidthSymbolsButton"];

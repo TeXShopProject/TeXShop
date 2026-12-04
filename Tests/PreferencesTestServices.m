@@ -4,6 +4,7 @@
 // services deliberately raise an unrecognized-selector exception if reached.
 #import <Cocoa/Cocoa.h>
 #import "TSPreferenceProfile.h"
+#import "TSAdvancedFindSettings.h"
 #define INERT_CLASS(Name, Parent) @interface Name : Parent @end @implementation Name @end
 INERT_CLASS(TSConsoleWindow,NSWindow)
 INERT_CLASS(TSDocument,NSObject)
@@ -26,6 +27,15 @@ INERT_CLASS(TSShortcutPaneController,NSViewController)
 + (id)sharedController { return nil; }
 @end
 NSNotificationName const TSSparkleUpdateCheckDidFinishNotification = @"TSSparkleUpdateCheckDidFinishNotification";
+// The Advanced Find controller as Settings reaches it: the real settings, on the test's standard defaults.
+@interface TSAdvancedFindController : NSObject
+@property (class, nonatomic, readonly) TSAdvancedFindController *sharedController;
+@property (nonatomic, readonly) TSAdvancedFindSettings *settings;
+@end
+@implementation TSAdvancedFindController
++ (TSAdvancedFindController *)sharedController { static TSAdvancedFindController *shared; if(!shared)shared=[self new]; return shared; }
+- (TSAdvancedFindSettings *)settings { return [[TSAdvancedFindSettings alloc] initWithDefaults:NSUserDefaults.standardUserDefaults findPasteboard:nil]; }
+@end
 #ifndef TS_TEST_REAL_SHORTCUTS
 @interface TSKeyboardShortcuts : NSObject
 + (id)sharedController;
