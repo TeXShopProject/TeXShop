@@ -652,3 +652,5 @@
 "The annotations could not be saved to “%@”." = "주석을 “%@”에 저장할 수 없습니다.";
 /* A script asked for an action that would lose unsaved annotations (#92) */
 "The annotations of “%@” are not saved." = "“%@”의 주석이 저장되지 않았습니다.";
+/* What a new text annotation says at first, as in Preview (Issue #92) */
+"Text of a new text annotation" = "텍스트";

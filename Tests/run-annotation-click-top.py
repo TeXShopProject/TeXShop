@@ -7,10 +7,13 @@ specialPointInRect: of MyPDFKitView-Annotations.m into a PDFView stand-in and ch
   one made last, which is drawn on top and seen, not the one hidden under it, so Edit Text shows
   and changes the text seen;
 - a click on a part of the lower annotation that the upper one does not cover still selects the lower one;
-- a click outside both selects nothing; outside edit mode a click selects nothing.
+- a click outside both selects nothing; outside edit mode a click selects nothing;
+- a new text annotation says at first what Preview's new text box says, in each of the 12 languages
+  (Preview 11.0 on macOS 27.2, Localizable.loctable, key FreeTextAnnotationDefaultContents).
 
 --mutation NAME breaks a production line, and the checks must fail:
-  bottom-first (annotations are tried from the bottom, as up to 6.00).
+  bottom-first (annotations are tried from the bottom, as up to 6.00),
+  test-text (a new text annotation says a fixed English text, as up to 6.00).
 """
 import subprocess, sys, tempfile
 from pathlib import Path
@@ -31,12 +34,30 @@ click = between('- (BOOL)annotationMouseDown: (NSEvent *)theEvent', '// --------
 
 MUTATIONS = {
     'bottom-first': ('    for (i = numAnnotations - 1; i >= 0; i--)\n', '    for (i = 0; i < numAnnotations; i++)\n'),
+    'test-text': ('    return NSLocalizedString(@"Text of a new text annotation", ', '    return @"Strange, world"; (void)NSLocalizedString(@"Text of a new text annotation", '),
 }
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
 if mutation:
     old, new = MUTATIONS[mutation]
-    assert click.count(old) == 1, mutation
+    assert (click + tools).count(old) == 1, mutation
     click = click.replace(old, new)
+    tools = tools.replace(old, new)
+
+# Preview's first text of a new text box, per language of TeXShop (Preview 11.0, macOS 27.2).
+PREVIEW = {'en': 'Text', 'de': 'Text', 'es': 'Texto', 'fr': 'Texte', 'it': 'Testo', 'ja': 'テキスト', 'ko': '텍스트',
+           'nl': 'Tekst', 'pt': 'Texto', 'pt-PT': 'Texto', 'ro': 'Text', 'zh_CN': '文本'}
+strings_failures = []
+for language, word in PREVIEW.items():
+    path = root / f'Resources/Interfaces/{language}.lproj/Localizable.strings'
+    text = path.read_text(encoding='utf-8')
+    line = f'"Text of a new text annotation" = "{word}";'
+    if text.count(line) != 1 or text.count('"Text of a new text annotation"') != 1:
+        strings_failures.append(f'{language}: no single line {line}')
+languages = sorted(p.parent.name[:-6] for p in (root / 'Resources/Interfaces').glob('*.lproj/Localizable.strings'))
+if sorted(PREVIEW) != languages:
+    strings_failures.append(f'the languages with Localizable.strings are {languages}')
+for f in strings_failures:
+    print('FAIL:', f)
 
 source = r'''#import <Cocoa/Cocoa.h>
 #import <Quartz/Quartz.h>
@@ -115,19 +136,21 @@ int main(void) { @autoreleasepool {
     PDFAnnotation *under = page.annotations.lastObject;
     [view btextAnnotation:nil];
     PDFAnnotation *over = page.annotations.lastObject;
-    Check(under != over && [under.contents isEqual:@"Strange, world"] && [over.contents isEqual:@"Hello, world"],
-          @"Text and Bordered Text make two text annotations");
+    // Both say what Preview's new text box says (NSLocalizedString gives the key without the app's bundle).
+    Check(under != over && [under.contents isEqual:@"Text of a new text annotation"] && [over.contents isEqual:@"Text of a new text annotation"],
+          [NSString stringWithFormat:@"Text and Bordered Text make two text annotations with the localized first text (%@, %@)", under.contents, over.contents]);
+    Check(under.color.alphaComponent == 0 && over.color.alphaComponent > 0, @"the lower one is the plain text, the upper one has a background");
     Check(NSEqualRects(under.bounds, over.bounds), @"the two new annotations lie in the same spot");
     [view deSelectAll];
     NSPoint middle = NSMakePoint(NSMidX(over.bounds), NSMidY(over.bounds));
     PDFAnnotation *picked = Click(view, page, middle);
-    Check(picked == over, [NSString stringWithFormat:@"a click selects the annotation seen on top (%@)", picked.contents]);
+    Check(picked == over, [NSString stringWithFormat:@"a click selects the annotation seen on top (%@)", picked == under ? @"the hidden one" : @"another"]);
 
     // The lower one where nothing covers it.
     NSRect lower = under.bounds; lower.origin.y -= 40; lower.size.height += 40; under.bounds = lower;
     [view deSelectAll];
     picked = Click(view, page, NSMakePoint(NSMidX(lower), NSMinY(lower) + 5));
-    Check(picked == under, [NSString stringWithFormat:@"a click on the uncovered part of the lower annotation selects it (%@)", picked.contents]);
+    Check(picked == under, @"a click on the uncovered part of the lower annotation selects it");
     [view deSelectAll];
     picked = Click(view, page, middle);
     Check(picked == over, @"where both lie, the upper one is still selected");
@@ -140,7 +163,7 @@ int main(void) { @autoreleasepool {
     Check(picked == nil, @"outside edit mode a click selects nothing");
 
     if (failures) { printf("%d failures\n", failures); return 1; }
-    puts("PASS: a click selects the annotation seen on top, the lower one where it is not covered, nothing outside them or outside edit mode");
+    puts("PASS: a click selects the annotation seen on top, the lower one where it is not covered, nothing outside them or outside edit mode; a new text annotation says what Preview says");
 } return 0; }
 '''
 with tempfile.TemporaryDirectory(prefix='texshop-annotation-click-') as tmp:
@@ -149,6 +172,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-annotation-click-') as tmp:
     subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-fobjc-arc', '-Wno-unused-variable', '-Wno-objc-method-access',
                     '-framework', 'Cocoa', '-framework', 'Quartz', str(p / 'main.m'), '-o', str(p / 'probe')], check=True)
     rc = subprocess.run([str(p / 'probe')], timeout=30, env={'TMPDIR': tmp, 'HOME': tmp, 'PATH': '/usr/bin:/bin'}).returncode
+    rc = rc or (1 if strings_failures else 0)
     if mutation:
         print(f'mutation {mutation}: ' + ('detected' if rc else 'NOT detected'))
         sys.exit(0 if rc else 1)

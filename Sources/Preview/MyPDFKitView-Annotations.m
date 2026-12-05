@@ -208,6 +208,12 @@ BOOL    annotationsFound;
     return page ?: self.currentPage;
 }
 
+// What a new text annotation says at first: the word Preview uses, in the language of the menus.
+static NSString *TSNewTextAnnotationContents(void)
+{
+    return NSLocalizedString(@"Text of a new text annotation", @"What a new text annotation says at first, as in Preview (Issue #92)");
+}
+
 // On a page smaller than the annotation, the annotation is made as small as the page.
 - (NSRect)boundsForNewAnnotationOfSize: (NSSize)size onPage: (PDFPage *)page
 {
@@ -559,7 +565,7 @@ BOOL    annotationsFound;
         theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeFreeText withProperties: nil];
         [theAnnotation setColor: [NSColor clearColor]];
         [theAnnotation setAlignment: NSTextAlignmentCenter];
-        [theAnnotation setContents: @"Strange, world"];
+        [theAnnotation setContents: TSNewTextAnnotationContents()];
         [theAnnotation setFontColor: [NSColor redColor]];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];
@@ -632,7 +638,7 @@ BOOL    annotationsFound;
 
         theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeFreeText withProperties: nil];
         [theAnnotation setAlignment: NSTextAlignmentCenter];  // could be Left, Center, Right
-        [theAnnotation setContents: @"Hello, world"];
+        [theAnnotation setContents: TSNewTextAnnotationContents()];
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
         [thePage  addAnnotation: theAnnotation];

@@ -649,3 +649,5 @@
 "The annotations could not be saved to “%@”." = "无法将批注存储到“%@”。";
 /* A script asked for an action that would lose unsaved annotations (#92) */
 "The annotations of “%@” are not saved." = "“%@”的批注尚未存储。";
+/* What a new text annotation says at first, as in Preview (Issue #92) */
+"Text of a new text annotation" = "文本";
