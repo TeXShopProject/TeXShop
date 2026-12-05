@@ -25,6 +25,7 @@ test program, built for macOS 14 and later, to run it on other systems.
 """
 import argparse, subprocess, sys, tempfile
 from pathlib import Path
+from mutation_outcome import require_failed_check
 from source_tree import include_args, source_file
 
 MUTATIONS = {
@@ -48,8 +49,9 @@ MUTATIONS = {
         '    return magnification > 1 ? top * magnification : top;\n',
         '    return top * magnification;\n'),
     # The Preview views do not use the keeper.
-    'not-installed': ('MyPDFKitView.m', '    [super setDocument:document];\n    [TSPreviewScrollerKeeper installInView:self];\n',
-        '    [super setDocument:document];\n'),
+    # Setting a document does not install the keeper (the call in viewDidMoveToWindow stays).
+    'not-installed': ('MyPDFKitView.m', '    TSPreviewSetDocument(self, ^{ [super setDocument:document]; });\n    [TSPreviewScrollerKeeper installInView:self];\n',
+        '    TSPreviewSetDocument(self, ^{ [super setDocument:document]; });\n'),
     'scale-not-kept': ('MyPDFKitView.m', '    TSPreviewChangeScale(self, ^{ [super setScaleFactor: scale]; });\n',
         '    [super setScaleFactor: scale];\n'),
 }
@@ -448,7 +450,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-preview-scroller-') as tmp:
     for model in ('sources', 'unflipped', 'system', 'overlay'):
         result = subprocess.run([str(tmp / 'probe'), model], capture_output=True, text=True, timeout=300)
         print(result.stdout, end='')
-        if result.returncode:
+        if args.mutation and require_failed_check(args.mutation, result) or not args.mutation and result.returncode:
             if not args.mutation:
                 print(result.stderr)
             failed = True

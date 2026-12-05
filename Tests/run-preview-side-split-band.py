@@ -19,7 +19,8 @@ full-size content view that is never ordered on screen. The test checks:
 - a split view in another window, as in the combined window, is left to that window;
 - the production call sites: mainSplitPdfKitWindow places the split view when it splits
   and when it unsplits; moving the Preview into the combined window hands the split view
-  back first, and moving it back places it again.
+  back first, and moving it back hands it back from its side of the combined window and
+  places it again.
 """
 import argparse, os, subprocess, sys, tempfile
 from pathlib import Path
@@ -28,25 +29,25 @@ from production_fragments import method, verify_embedded
 
 MUTATIONS = {
     # The parts side by side start at the top of the window, under the toolbar.
-    'side-under-toolbar': ('place', '[split.topAnchor constraintEqualToAnchor: content.safeAreaLayoutGuide.topAnchor]',
-                           '[split.topAnchor constraintEqualToAnchor: content.topAnchor]'),
+    'side-under-toolbar': ('place', '[split.topAnchor constraintEqualToAnchor: host.safeAreaLayoutGuide.topAnchor]',
+                           '[split.topAnchor constraintEqualToAnchor: host.topAnchor]'),
     # Parts one above the other also start below the toolbar.
     'stacked-below': ('place', ' && self.windowIsSplit && split.isVertical;', ' && self.windowIsSplit;'),
     # A window whose content does not run under the toolbar gets the placement too.
-    'any-window': ('place', ' && (self.styleMask & NSWindowStyleMaskFullSizeContentView) && self.windowIsSplit', ' && self.windowIsSplit'),
+    'any-window': ('place', '    BOOL below = fullSize && self.windowIsSplit && split.isVertical;\n', '    BOOL below = self.windowIsSplit && split.isVertical;\n'),
     # The split view keeps the size it had below the toolbar after unsplitting.
     'frame-not-given-back': ('release', '    [self fitSplitViewToContent];\n', ''),
     # The split view gets the content view's bounds back, without its 2 points below the bottom edge.
     'outsets-lost': ('release', '    NSEdgeInsets outsets = self.splitViewOutsets;\n    split.frame', '    NSEdgeInsets outsets = NSEdgeInsetsMake(0, 0, 0, 0);\n    split.frame'),
     # Back from the combined window, the split view keeps the content view's bounds.
     # Back from the combined window, the parts side by side take the bounds they were given as their frame: 0 points below.
-    'outsets-taken-again': ('place', '    if (! self.splitViewOutsetsTaken) {', '    if (YES) {'),
+    'outsets-taken-again': ('place', '    if (ownWindow && ! self.splitViewOutsetsTaken) {', '    if (ownWindow) {'),
     # The outsets of an earlier split side by side are used after one part came back with the bounds.
-    'outsets-kept': ('place', '        if (here)\n            self.splitViewOutsetsTaken = NO;\n', ''),
+    'outsets-kept': ('place', '        if (ownWindow)\n            self.splitViewOutsetsTaken = NO;\n', ''),
     # Below the toolbar the split view ends at the bottom edge of the window.
-    'bottom-outset-lost': ('place', 'constraintEqualToAnchor: content.bottomAnchor constant: outsets.bottom]', 'constraintEqualToAnchor: content.bottomAnchor]'),
+    'bottom-outset-lost': ('place', 'constraintEqualToAnchor: host.bottomAnchor constant: outsets.bottom]', 'constraintEqualToAnchor: host.bottomAnchor]'),
     # A split view in another window is placed against the Preview window's content view.
-    'other-window': ('place', 'BOOL here = split != nil && split.superview == content;', 'BOOL here = split != nil;'),
+    'other-window': ('place', '    NSView *host = split.superview;\n', '    NSView *host = self.contentView;\n'),
     # Splitting leaves the split view where it is.
     'split-not-placed': ('main', '        // Side by side, the parts start below the toolbar before they are given their pages.\n        [self placeSplitViewForToolbar];\n', ''),
     # Unsplitting leaves the split view below the toolbar.
@@ -54,7 +55,9 @@ MUTATIONS = {
     # Before macOS 26 the Preview runs on under the annotation toolbar over its side of the combined window.
     'pane-band-ignored': ('place', '    if (host != nil && ! fullSize && TSDocumentWindowPaneBand(host) > 0)\n        below = YES;\n', ''),
     # Moving into the combined window keeps the constraints of the Preview window.
-    'move-not-released': ('document', '            [self.pdfKitWindow releaseSplitViewPlacement];\n', ''),
+    'move-not-released': ('move', '            [self.pdfKitWindow releaseSplitViewPlacement];\n', ''),
+    # Moving back keeps the constraints of the side of the combined window.
+    'back-not-released': ('separate', '            [self.pdfKitWindow releaseSplitViewPlacement];\n', ''),
     # Moving back leaves the parts side by side under the toolbar.
     'back-not-placed': ('document', '            // Parts side by side start below the toolbar of the Preview window again.\n            [self.pdfKitWindow placeSplitViewForToolbar];\n', ''),
 }
@@ -85,6 +88,9 @@ unsplit_site = ('        [self.myPDFKitView2 removeFromSuperview];\n'
                 '        [self placeSplitViewForToolbar];\n')
 move_site = ('            [self.pdfKitWindow releaseSplitViewPlacement];\n'
              '            [self.pdfKitWindow.pdfKitSplitView removeFromSuperview];\n')
+release_back_site = ('            [self.pdfKitWindow releaseSplitViewPlacement];\n'
+                     '            [self.pdfKitWindow.pdfKitSplitView removeFromSuperview];\n'
+                     '            [[self.pdfKitWindow contentView] addSubview: self.pdfKitWindow.pdfKitSplitView];\n')
 back_site = ('            [self.pdfKitWindow.pdfKitSplitView setFrame: [[self.pdfKitWindow contentView] bounds]];\n'
              '            // Parts side by side start below the toolbar of the Preview window again.\n'
              '            [self.pdfKitWindow placeSplitViewForToolbar];\n')
@@ -97,6 +103,10 @@ if args.mutation:
         assert release.count(old) == 1, args.mutation; release = release.replace(old, new)
     elif where == 'main':
         assert main.count(old) == 1, args.mutation; main = main.replace(old, new)
+    elif where == 'move':
+        assert move.count(old) == 1, args.mutation; move = move.replace(old, new)
+    elif where == 'separate':
+        assert separate.count(old) == 1, args.mutation; separate = separate.replace(old, new)
     else:
         assert (move + separate).count(old) == 1, args.mutation
         move = move.replace(old, new); separate = separate.replace(old, new)
@@ -108,6 +118,7 @@ def site(text, fragment, label):
 site(main, split_site, 'splitting places the split view after the second part is added')
 site(main, unsplit_site, 'unsplitting places the split view after the second part is removed')
 site(move, move_site, 'moving into the combined window hands the split view back before it leaves')
+site(separate, release_back_site, 'moving back hands the split view back from its side of the combined window before it leaves')
 site(separate, back_site, 'moving back gives the split view the bounds, as in RC1, and places it again')
 # Splitting places the split view before the second part gets its pages and magnification.
 if not site_failures:

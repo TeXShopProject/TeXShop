@@ -25,6 +25,7 @@ run-preview-split-position.py; the hookups are checked in the sources here.
 """
 import argparse, os, re, subprocess, sys, tempfile
 from pathlib import Path
+from mutation_outcome import require_failed_check
 from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args, source_file
 
@@ -55,16 +56,25 @@ MUTATIONS = {
                         '    return event.type == NSEventTypeLeftMouseDragged;\n'),
     'release-unheld': ('TSPreviewSplitDivider.m', '    BOOL release = event.type == NSEventTypeLeftMouseUp && self.dragging;\n', '    BOOL release = NO;\n'),
     'not-told': ('TSPreviewSplitDivider.m', '        folded(isFirst ? splitView.subviews.firstObject : splitView.subviews.lastObject, before);\n', '        ;\n'),
+    # The lengths of the parts are taken again at every step of a drag, so the owner is told the
+    # lengths of the last step instead of those before the drag.
     'told-every-step': ('TSPreviewSplitDivider.m', '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n',
-                        '    if (drag && splitView.subviews.count == 2) {\n'),
+                        '    if (drag && self.dragging && splitView.subviews.count == 2)\n'
+                        '        self.lengthsAtDragStart = @[@(TSSplitPartLength(splitView, splitView.subviews.firstObject)),\n'
+                        '                                    @(TSSplitPartLength(splitView, splitView.subviews.lastObject))];\n'
+                        '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n'),
+    # The owner is told that a drag starts at every step of it.
+    'drag-start-every-step': ('TSPreviewSplitDivider.m', '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n',
+                              '    if (drag && self.dragging && self.dragStarted)\n        self.dragStarted();\n'
+                              '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n'),
     'double-click-folds': ('TSPreviewSplitDivider.m', '- (BOOL)splitView:(NSSplitView *)splitView shouldCollapseSubview:(NSView *)subview forDoubleClickOnDividerAtIndex:(NSInteger)dividerIndex\n{\n    return NO;\n}\n', ''),
     'source-top-lost': ('TSDocument.m', '    [TSPreviewSplitDivider scrollTextView: textView1 toCharacter: topIndex offset: topOffset];\n', ''),
     'source-selection-lost': ('TSDocument.m', '    [textView1 setSelectedRange: selectedRange];\n    [TSPreviewSplitDivider', '    [TSPreviewSplitDivider'),
     'source-stays-split': ('TSDocument.m', '    [scrollView2 removeFromSuperview];\n    windowIsSplit = NO;\n    textView = textView1;\n    [splitView adjustSubviews];\n',
                            '    [splitView adjustSubviews];\n'),
     'source-keyboard-lost': ('TSDocument.m', '    if (hadKeyboard)\n        [[textView1 window] makeFirstResponder: textView1];\n', ''),
-    'source-button-stays': ('TSDocument.m', '    [self showActivePart];\n    TSSplitToggleItemsFollowSplit();\n}\n\n- (void)registerForNotifications',
-                            '    [self showActivePart];\n}\n\n- (void)registerForNotifications'),
+    'source-button-stays': ('TSDocument.m', '    [self showActivePart];\n    TSSplitToggleItemsFollowSplit();\n    [self invalidateRestorableState];\n}\n\n- (void)registerForNotifications',
+                            '    [self showActivePart];\n    [self invalidateRestorableState];\n}\n\n- (void)registerForNotifications'),
     'source-resplit-even': ('TSDocument.m', '\t\tif (lengths.count == 2 && self.sourceSplitFoldedSideBySide == [splitView isVertical])\n', '\t\tif (NO)\n'),
     'source-lengths-kept': ('TSDocument.m', '\t\tself.sourceSplitLengthsBeforeFold = nil;\n', ''),
     'source-orientation-ignored': ('TSDocument.m', '\t\tif (lengths.count == 2 && self.sourceSplitFoldedSideBySide == [splitView isVertical])\n', '\t\tif (lengths.count == 2)\n'),
@@ -746,7 +756,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-split-part-fold-') as tmp:
     result = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=300,
                             env={**os.environ, 'CFFIXED_USER_HOME': str(home), 'TMPDIR': str(tmp) + '/'})
     print(result.stdout, end='')
-    if result.returncode:
+    if args.mutation and require_failed_check(args.mutation, result) or not args.mutation and result.returncode:
         print(result.stderr[-2000:], end='')
         failures.append('probe')
 

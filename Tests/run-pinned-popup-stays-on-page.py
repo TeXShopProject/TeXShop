@@ -28,7 +28,8 @@ MUTATIONS = {
                           '    NSPoint corner = NSMakePoint(NSMidX(frame), NSMidY(frame));\n'),
     'page-under-lower-corner': ('    NSPoint corner = NSMakePoint(NSMinX(frame), preview.isFlipped ? NSMinY(frame) : NSMaxY(frame));\n',
                                 '    NSPoint corner = NSMakePoint(NSMinX(frame), preview.isFlipped ? NSMaxY(frame) : NSMinY(frame));\n'),
-    'hidden-page-placed': ('        && ![preview.visiblePages containsObject:page]) return NO;\n', ') {}\n'),
+    # The popup is placed on its page even when the page is not shown; the place is not kept.
+    'hidden-page-placed': ('        && ![preview.visiblePages containsObject:page]) {\n', '        && NO) {\n'),
     'stale-place': ('    PDFPage *page = _placePage;\n    _placePage = nil;\n', '    PDFPage *page = _placePage;\n'),
 }
 EXPECTED = {

@@ -88,8 +88,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-shortcuts-') as td:
             'drop a shortcut saved under the old Italian File Encoding identifier': (
                 '    [self adoptRenamedCommands];\n', ''),
             'leave AppKit-added Duplicate and Close All out of the list': (
-                'if (action == @selector(duplicateDocument:) || action == NSSelectorFromString(@"closeAll:"))',
-                'if (NO)'),
+                'if (action == @selector(duplicateDocument:) || action == NSSelectorFromString(@"closeAll:")\n        || action == NSSelectorFromString(@"toggleTabOverview:"))',
+                'if (action == NSSelectorFromString(@"toggleTabOverview:"))'),
             'let Save As take a saved shortcut while AppKit keeps ⌥⇧⌘S': (
                 'if (self.overrides[command.commandID] && !command.managedBySystem) [active addObject:command.commandID];',
                 'if (self.overrides[command.commandID]) [active addObject:command.commandID];'),

@@ -7,6 +7,7 @@ test reads that data with the production parser and checks every point against t
 that each icon is that drawing, that the four differ from each other, and that they are template
 images of the toolbar's size."""
 from pathlib import Path
+from mutation_outcome import require_failed_check
 import argparse
 import subprocess
 import sys
@@ -27,7 +28,9 @@ MUTATIONS = {
     # A carriage return is not a separator (#65 audit).
     # The menu items show their images also on macOS 27, where AppKit usually hides them.
     'menu-images-hidden-on-27': ('if (@available(macOS 27.0, *)) choice.preferredImageVisibility = NSMenuItemImageVisibilityVisible;', ''),
-    'menu-without-images': ('            choice.image = TSPreviewLayoutImage(tag);\n', ''),
+    # The Page Layout menu shows no images; the arrangement menu keeps its own.
+    'menu-without-images': ('        choice.image = layout ? TSPreviewLayoutImage(tag) : TSPreviewArrangementImage(tag, NO, NO);\n',
+                            '        choice.image = layout ? nil : TSPreviewArrangementImage(tag, NO, NO);\n'),
     'cr-not-separator': ('@" ,\\n\\r\\t\\f"', '@" ,\\n\\t"'),
     # Command letters read together: a close followed at once by a move is lost (#65 audit).
     'commands-read-together': ('        unichar next = [data characterAtIndex:scanner.scanLocation];\n        if ([commands characterIsMember:next]) {\n            command = next;\n            scanner.scanLocation += 1;',
@@ -186,7 +189,7 @@ with tempfile.TemporaryDirectory(prefix='TeXShop-layout-icons-') as tmp:
     result = subprocess.run([str(tmp / 'test')], capture_output=True, text=True)
     output = (result.stdout + result.stderr).strip()
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
+        assert require_failed_check(args.mutation, result), 'mutation not detected: ' + args.mutation
         print('PASS: detected mutation ' + args.mutation + ': ' + output.splitlines()[-1])
     else:
         print(output)

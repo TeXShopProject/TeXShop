@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, not_made, report
 
 root = Path(__file__).resolve().parents[1]
 HEADER = 'Sources/App/TSAboutCredits.h'
@@ -146,11 +147,11 @@ def run(src, work):
     built = subprocess.run(['clang', '-fobjc-arc', '-framework', 'AppKit', '-I', str(src / 'Sources/App'),
                             str(probe), '-o', str(binary)], capture_output=True, text=True)
     if built.returncode != 0:
-        failures.append('probe did not compile:\n' + built.stderr[-3000:])
-        return
+        broken('the probe did not compile:\n' + built.stderr[-3000:])
     out = subprocess.run([str(binary)] + bundles, capture_output=True, text=True, timeout=120,
                          env={**os.environ, 'HOME': str(work / 'home'), 'CFFIXED_USER_HOME': str(work / 'home'), 'TMPDIR': str(work) + '/'})
-    check(out.returncode == 0, 'probe failed: ' + out.stderr[-2000:])
+    if out.returncode != 0:
+        broken(f'the probe stopped with status {out.returncode}: ' + out.stderr[-2000:])
     rows = {}
     for line in out.stdout.splitlines():
         name, *fields = line.split('\t')
@@ -205,21 +206,16 @@ def mutate(src, name):
     path, old, new = MUTATIONS[name]
     file = src / path
     text = file.read_text()
-    if old not in text:
-        raise SystemExit(f'mutation {name}: text not found in {path}')
+    if text.count(old) != 1:
+        not_made(name, f'{text.count(old)} places for the text to change in {path}')
     file.write_text(text.replace(old, new, 1))
 
 
 def main():
     args = sys.argv[1:]
     if args == ['--mutations']:
-        bad = []
-        for name in MUTATIONS:
-            r = subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True)
-            ok = r.returncode != 0
-            print(('PASS: detected' if ok else 'FAIL: missed') + f' mutation {name}: ' + (r.stdout.strip().splitlines() or [''])[0])
-            if not ok:
-                bad.append(name)
+        bad = [name for name in MUTATIONS
+               if not report(name, subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True))]
         sys.exit(1 if bad else 0)
     with tempfile.TemporaryDirectory(prefix='about-link-') as tmp:
         work = Path(tmp)

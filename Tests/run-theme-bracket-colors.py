@@ -3,6 +3,7 @@
 in both the document and the Preferences color wells, which show the theme
 being edited rather than the applied one."""
 from pathlib import Path
+from mutation_outcome import not_made, replace_counted, require_failed_check
 import plistlib, re, subprocess, sys, tempfile
 root = Path(__file__).resolve().parents[1]
 
@@ -34,13 +35,26 @@ wells = re.search(r'^[ \t]*markerParenColorWell\.color = .*?^[ \t]*markerSquareC
 fragments=[('complete method:'+m.split('{')[0],support,m) for m in methods]+[('document scheme',document_source,creation),('document bracket assignments',document_source,document),('color scheme',scheme_source,scheme),('editing helper',prefs,helper),('editing wells',prefs,wells)]
 mutation = sys.argv[1] if len(sys.argv) > 1 else ''
 if mutation == 'no-fallback':
-    methods = [m.replace('theColorArray = [theDictionary objectForKey: @"SyntaxMarker"];', ';') for m in methods]
+    # The SyntaxMarker color is not taken when the bracket key has none.
+    old = 'theColorArray = color([theDictionary objectForKey: @"SyntaxMarker"]);'
+    if sum(m.count(old) for m in methods) != 1:
+        not_made(mutation, f'{sum(m.count(old) for m in methods)} places for {old!r}')
+    methods = [m.replace(old, ';') for m in methods]
 elif mutation == 'no-well-fallback':
-    methods = [m.replace('[self colorArrayFromDictionary: theDictionary andKey: theKey]', '[theDictionary objectForKey: theKey]')
-               if m.startswith('- (NSColor *)colorForKey:') else m for m in methods]
+    # The color wells read the bracket key alone: without SyntaxMarker, also where the color drawn
+    # for a key without its own is chosen, they go to the built-in color.
+    edits = [('[self colorArrayFromDictionary: theDictionary andKey: theKey]', '[theDictionary objectForKey: theKey]'),
+             ('    return [self opaqueColorForKey: theKey fromDictionary: theDictionary isWindowDark: mode];\n',
+              '    return mode ? [self darkColorWithKey: theKey] : [self liteColorWithKey: theKey];\n')]
+    well_methods = [m for m in methods if m.startswith('- (NSColor *)colorForKey: (NSString *)theKey fromDictionary:')]
+    if len(well_methods) != 1:
+        not_made(mutation, f'{len(well_methods)} methods colorForKey:fromDictionary:isWindowDark:')
+    changed = well_methods[0]
+    for old, new in edits:
+        changed = replace_counted(changed, old, new, mutation)
+    methods = [changed if m is well_methods[0] else m for m in methods]
 elif mutation == 'wells-read-applied-theme':
-    assert 'fromDictionary: EditingColors' in helper
-    helper = helper.replace('fromDictionary: EditingColors', 'fromDictionary: (withDarkColors ? darkColors : liteColors)')
+    helper = replace_counted(helper, 'fromDictionary: EditingColors', 'fromDictionary: (withDarkColors ? darkColors : liteColors)', mutation)
 elif mutation == 'no-default':
     assert scheme.count('case TSSyntaxThemeFallbackBuiltIn:\n            return dark ?') == 1
     scheme = scheme.replace('case TSSyntaxThemeFallbackBuiltIn:\n            return dark ?', 'case TSSyntaxThemeFallbackBuiltIn:\n            return nil;\n            return dark ?')
@@ -151,7 +165,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-theme-') as tmp:
     r = subprocess.run([str(tmp / 'test')] + themes, capture_output=True, text=True)
     print(r.stdout.strip())
     if mutation:
-        if r.returncode == 0: raise SystemExit('FAIL: mutation %s was not detected' % mutation)
+        if not require_failed_check(mutation, r): raise SystemExit('FAIL: mutation %s was not detected' % mutation)
         print('detected mutation', mutation)
     elif r.returncode: raise SystemExit(r.stderr or 'FAIL')
     else: print('PASS: document and color wells use the edited bracket key, then SyntaxMarker, then the built-in default')

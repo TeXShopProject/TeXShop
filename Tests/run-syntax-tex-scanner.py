@@ -10,6 +10,7 @@ to scan again are whole lines. (What the tokens look like in the source is
 checked by run-syntax-coloring-golden.py.)
 """
 from pathlib import Path
+from mutation_outcome import replace_counted, require_failed_check
 import subprocess, sys, tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,25 +19,25 @@ LAYER1 = ['TSSyntaxScanner.m', 'TSSyntaxTeXOptions.m', 'TSSyntaxTeXScanner.m', '
 mutation = sys.argv[1] if len(sys.argv) > 1 else ''
 sources = {name: (SYNTAX / name).read_text(encoding='utf-8') for name in LAYER1}
 if mutation == 'copy-shares-values':
-    sources['TSSyntaxTeXOptions.m'] = sources['TSSyntaxTeXOptions.m'].replace(
+    sources['TSSyntaxTeXOptions.m'] = replace_counted(sources['TSSyntaxTeXOptions.m'],
         '    TSMutableSyntaxTeXOptions *copy = [TSMutableSyntaxTeXOptions new];\n    [self copyValuesTo:copy];\n    return copy;',
-        '    return (id)self;')
+        '    return (id)self;', mutation)
 elif mutation == 'yen-ignored':
-    sources['TSSyntaxTeXScanner.m'] = sources['TSSyntaxTeXScanner.m'].replace('else if (c == texCharacter) {', "else if (c == '\\\\' && texCharacter) {")
+    sources['TSSyntaxTeXScanner.m'] = replace_counted(sources['TSSyntaxTeXScanner.m'], 'else if (c == texCharacter) {', "else if (c == '\\\\' && texCharacter) {", mutation)
 elif mutation == 'unclosed-argument-swallows':
     old = '    if (notDone)\n        *location = start;\n'
-    assert sources['TSSyntaxTeXScanner.m'].count(old) == 2
-    sources['TSSyntaxTeXScanner.m'] = sources['TSSyntaxTeXScanner.m'].replace(old, '    (void)start;\n')
+    sources['TSSyntaxTeXScanner.m'] = replace_counted(sources['TSSyntaxTeXScanner.m'], old, '    (void)start;\n', mutation, 2)
 elif mutation == 'stale-fourth-letter':
-    sources['TSSyntaxTeXScanner.m'] = sources['TSSyntaxTeXScanner.m'].replace(
-        '                first = second = third = fourth = 0;\n', '').replace('if (command.length > 4)\n                    fourth', 'if (command.length > 5)\n                    fourth')
+    sources['TSSyntaxTeXScanner.m'] = replace_counted(replace_counted(sources['TSSyntaxTeXScanner.m'],
+        '                first = second = third = fourth = 0;\n', '', mutation),
+        'if (command.length > 4)\n                    fourth', 'if (command.length > 5)\n                    fourth', mutation)
 elif mutation == 'spelling-after-unclosed-argument':
-    sources['TSSyntaxTeXScanner.m'] = sources['TSSyntaxTeXScanner.m'].replace(
-        'else if (argumentClosed && options.excludesParametersFromSpelling &&', 'else if ((argumentClosed || YES) && options.excludesParametersFromSpelling &&')
+    sources['TSSyntaxTeXScanner.m'] = replace_counted(sources['TSSyntaxTeXScanner.m'],
+        'else if (argumentClosed && options.excludesParametersFromSpelling &&', 'else if ((argumentClosed || YES) && options.excludesParametersFromSpelling &&', mutation)
 elif mutation == 'shares-commands':
-    sources['TSSyntaxTeXOptions.m'] = sources['TSSyntaxTeXOptions.m'].replace(
+    sources['TSSyntaxTeXOptions.m'] = replace_counted(sources['TSSyntaxTeXOptions.m'],
         '_commandsWithUncheckedParameters = [[NSArray alloc] initWithArray:commands copyItems:YES];',
-        '_commandsWithUncheckedParameters = [commands copy];')
+        '_commandsWithUncheckedParameters = [commands copy];', mutation)
 elif mutation:
     sys.exit('unknown mutation ' + mutation)
 
@@ -176,7 +177,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-tex-scanner-') as tmp:
     result = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True)
 print(result.stdout, end='')
 if mutation:
-    if result.returncode == 0:
+    if not require_failed_check(mutation, result):
         sys.exit(f'FAIL: mutation {mutation} was not detected')
     print(f'PASS: detected mutation {mutation}')
 elif result.returncode:

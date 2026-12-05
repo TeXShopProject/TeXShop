@@ -2,6 +2,7 @@
 """Show Console in the console returns to the window it was shown from, or, when the console was
 clicked or made key by a wait, to the window that was key last among those it returns to."""
 from pathlib import Path
+from mutation_outcome import replace_counted, require_failed_check
 import subprocess, sys, tempfile
 
 root = Path(__file__).resolve().parents[1]
@@ -27,15 +28,16 @@ tracker = tracker.replace('[window isKindOfClass:[NSWindow class]] && ', '')
 
 if mutation := (sys.argv[1] if len(sys.argv) > 1 else ''):
     if mutation == 'no-return':
-        methods = methods.replace('if ([outputWindow isKeyWindow]) {', 'if (NO) {')
+        methods = replace_counted(methods, 'if ([outputWindow isKeyWindow]) {', 'if (NO) {', mutation)
     elif mutation == 'no-tracker':
-        methods = methods.replace('?: [TSConsoleReturnTracker sharedTracker].lastWindow', '')
+        methods = replace_counted(methods, '?: [TSConsoleReturnTracker sharedTracker].lastWindow', '', mutation)
     elif mutation == 'pending-kept':
-        methods = methods.replace('self.consolePendingReturnWindow = nil;\n}', '}')
+        # The window to return to is kept after it was used: in both places that clear it.
+        methods = replace_counted(methods, 'self.consolePendingReturnWindow = nil;\n}', '}', mutation, 2)
     elif mutation == 'track-everything':
-        tracker = tracker.replace('self.isReturnWindow(window)', 'YES')
+        tracker = replace_counted(tracker, 'self.isReturnWindow(window)', 'YES', mutation)
     elif mutation == 'no-scrap':
-        methods = methods.replace(' || window == scrapWindow', '')
+        methods = replace_counted(methods, ' || window == scrapWindow', '', mutation)
     else:
         raise SystemExit('unknown mutation ' + mutation)
 resign = method(tail, '- (void)resignKeyWindow')
@@ -194,7 +196,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-console-return-') as tmp:
     subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', str(src), '-o', str(exe)], check=True)
     r = subprocess.run([str(exe)], capture_output=True, text=True)
     if mutation:
-        if r.returncode == 0: raise SystemExit('FAIL: mutation %s was not detected' % mutation)
+        if not require_failed_check(mutation, r): raise SystemExit('FAIL: mutation %s was not detected' % mutation)
         print('detected mutation', mutation)
     else:
         if r.returncode: raise SystemExit(r.stdout + r.stderr)

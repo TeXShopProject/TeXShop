@@ -10,6 +10,7 @@ import argparse
 import re
 import subprocess
 import sys
+from mutation_outcome import not_made, report
 
 MUTATIONS = {
     'find-one-ignores-shift': (
@@ -95,16 +96,20 @@ if args.mutation:
         if found < 0:
             break
         end = text.find('\n}\n', found)
-        assert end > found, args.mutation
+        if end < found:
+            not_made(args.mutation, f'{signature!r} has no end in {name}')
         end += 1
         body = text[found:end]
         if old in body:
-            assert chosen is None, args.mutation
+            if chosen is not None:
+                not_made(args.mutation, f'more than one {signature!r} in {name} has the text to change')
             chosen = (found, end, body)
         start = end
-    assert chosen is not None, args.mutation
+    if chosen is None:
+        not_made(args.mutation, f'no {signature!r} in {name} has the text to change')
     found, end, body = chosen
-    assert body.count(old) == 1, (args.mutation, body.count(old))
+    if body.count(old) != 1:
+        not_made(args.mutation, f'{body.count(old)} places for the text to change in {signature!r}')
     sources[name] = text[:found] + body.replace(old, new, 1) + text[end:]
 
 def code(text):
@@ -253,9 +258,7 @@ print('PASS: Preview Find uses the toolbar and the drawer, and the source editor
 
 if args.mutation:
     sys.exit(0)
-for name in MUTATIONS:
-    result = subprocess.run([sys.executable, __file__, '--mutation', name], cwd=root)
-    if result.returncode == 0:
-        print('MISSED', name, file=sys.stderr)
-        sys.exit(1)
-    print('DETECTED', name)
+missed = [name for name in MUTATIONS
+          if not report(name, subprocess.run([sys.executable, __file__, '--mutation', name], cwd=root, capture_output=True, text=True))]
+if missed:
+    sys.exit(1)
