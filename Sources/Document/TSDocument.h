@@ -1276,6 +1276,7 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void) tryScrap:(id)sender;
 - (void) refreshExperimentTitles;
 - (IBAction) typesetScrap:(id)sender;
+- (void)showExperimentPreviewAfterTypesetReturningTo:(NSWindow *)origin;
 // - (void)checkScrapTaskStatus:(NSNotification *)notification;
 
 // NSWindowDelegate methods
