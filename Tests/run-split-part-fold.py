@@ -56,10 +56,17 @@ MUTATIONS = {
                         '    return event.type == NSEventTypeLeftMouseDragged;\n'),
     'release-unheld': ('TSPreviewSplitDivider.m', '    BOOL release = event.type == NSEventTypeLeftMouseUp && self.dragging;\n', '    BOOL release = NO;\n'),
     'not-told': ('TSPreviewSplitDivider.m', '        folded(isFirst ? splitView.subviews.firstObject : splitView.subviews.lastObject, before);\n', '        ;\n'),
-    # The owner is told that a drag starts at every step of it.
+    # The lengths of the parts are taken again at every step of a drag, so the owner is told the
+    # lengths of the last step instead of those before the drag.
     'told-every-step': ('TSPreviewSplitDivider.m', '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n',
-                        '    if (drag && self.dragging && self.dragStarted)\n        self.dragStarted();\n'
+                        '    if (drag && self.dragging && splitView.subviews.count == 2)\n'
+                        '        self.lengthsAtDragStart = @[@(TSSplitPartLength(splitView, splitView.subviews.firstObject)),\n'
+                        '                                    @(TSSplitPartLength(splitView, splitView.subviews.lastObject))];\n'
                         '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n'),
+    # The owner is told that a drag starts at every step of it.
+    'drag-start-every-step': ('TSPreviewSplitDivider.m', '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n',
+                              '    if (drag && self.dragging && self.dragStarted)\n        self.dragStarted();\n'
+                              '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n'),
     'double-click-folds': ('TSPreviewSplitDivider.m', '- (BOOL)splitView:(NSSplitView *)splitView shouldCollapseSubview:(NSView *)subview forDoubleClickOnDividerAtIndex:(NSInteger)dividerIndex\n{\n    return NO;\n}\n', ''),
     'source-top-lost': ('TSDocument.m', '    [TSPreviewSplitDivider scrollTextView: textView1 toCharacter: topIndex offset: topOffset];\n', ''),
     'source-selection-lost': ('TSDocument.m', '    [textView1 setSelectedRange: selectedRange];\n    [TSPreviewSplitDivider', '    [TSPreviewSplitDivider'),
