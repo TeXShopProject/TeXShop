@@ -2,11 +2,13 @@
 // The window of the TeX sources of a root (Issue #45, spec §2.7): the model (collecting, generations, the pause,
 // stopping, files and items on or off), the window (modes, shared strings, status, Replace All, the question mark,
 // files not read), the tree and the list (checks, marks, highlights, VoiceOver labels), the entry rules, the panel's
-// and the Multiple Replace window's items, and the main thread kept free. Built by Tests/run-texroot-search-window.py;
+// and the Multiple Replace window's items, the key kept on the list while a clicked file opens, and the main thread
+// kept free. Built by Tests/run-texroot-search-window.py;
 // nothing is shown and the defaults stay in memory.
 #import "TestAppKitIsolation.h"
 #import "TSTeXRootSearchWindowController.h"
 #import "TSTeXRootEntryRules.h"
+#import "TSTeXRootSearchKeyKeeper.h"
 #import "TSAdvancedFindPanelController.h"
 #import "TSMultipleReplaceWindowController.h"
 #import "TSRegexMultipleReplace.h"
@@ -1106,6 +1108,189 @@ static void TestMainThread(void)
     DelayRunsAtOnce = NO;
 }
 
+#pragma mark The key kept on the list while a file opens
+
+static NSDate *KeeperNow;
+static BOOL KeeperListShown;
+static NSWindow *KeeperKey;
+static NSUInteger KeeperGives;
+
+static NSWindow *KeeperWindow(void)
+{
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled
+                                                     backing:NSBackingStoreBuffered defer:YES];
+    window.releasedWhenClosed = NO;
+    return window;
+}
+
+static TSTeXRootSearchKeyKeeper *Keeper(NSWindow *list)
+{
+    TSTeXRootSearchKeyKeeper *keeper = [[TSTeXRootSearchKeyKeeper alloc] initWithListWindow:list];
+    keeper.clock = ^NSDate *{ return KeeperNow; };
+    keeper.listWindowIsShown = ^BOOL(NSWindow *window) { return KeeperListShown; };
+    keeper.currentKeyWindow = ^NSWindow *_Nullable { return KeeperKey; };
+    keeper.giveKeyBack = ^(NSWindow *window) {
+        KeeperGives++;
+        KeeperKey = window;
+    };
+    KeeperNow = [NSDate dateWithTimeIntervalSinceReferenceDate:1000];
+    KeeperListShown = YES;
+    KeeperKey = list;
+    KeeperGives = 0;
+    return keeper;
+}
+
+/// The window takes the key (as AppKit tells it), and the main queue runs.
+static void KeeperTakeKey(NSWindow *window)
+{
+    KeeperKey = window;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeKeyNotification object:window];
+    Spin(^BOOL { return NO; }, 0.05);
+}
+
+static void TestKeyKeeper(void)
+{
+    NSWindow *list = KeeperWindow(), *source = KeeperWindow(), *other = KeeperWindow(), *second = KeeperWindow();
+    BOOL (^isSource)(NSWindow *) = ^BOOL(NSWindow *window) { return window == source; };
+
+    // A click on an item of a closed file: it opens with its window key; the key goes back to the list.
+    TSTeXRootSearchKeyKeeper *keeper = Keeper(list);
+    NSUInteger choice = [keeper beginChoiceInFront:NO];
+    KeeperKey = source;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    Spin(^BOOL { return KeeperKey == list; }, 1);
+    Check(KeeperKey == list && KeeperGives == 1 && keeper.keeping, @"the key goes back to the list when a clicked file opens");
+    // TeXShop brings the document's windows forward again later (up to a second): the key goes back again.
+    KeeperNow = [KeeperNow dateByAddingTimeInterval:1.2];
+    KeeperTakeKey(source);
+    Check(KeeperKey == list && KeeperGives == 2, @"the key goes back when the opened file's window takes it again");
+    // Another window is not the opened file's.
+    KeeperTakeKey(other);
+    Check(KeeperKey == other && KeeperGives == 2, @"another window keeps the key it takes");
+    // After the interval, the opened file's window keeps the key.
+    KeeperKey = list;
+    KeeperNow = [KeeperNow dateByAddingTimeInterval:1.0];
+    KeeperTakeKey(source);
+    Check(KeeperKey == source && KeeperGives == 2 && !keeper.keeping, @"the key is kept only for a while after the file opened");
+
+    // The key taken again before the main queue runs: given back only from the window that still has it.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    KeeperKey = source;
+    [keeper windowDidBecomeKey:source];
+    KeeperKey = other;
+    Spin(^BOOL { return NO; }, 0.05);
+    Check(KeeperKey == other && KeeperGives == 0, @"the key is not taken from a window that took it meanwhile");
+
+    // A double click (in front) after the click: the file's window keeps the key.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper beginChoiceInFront:YES];
+    KeeperKey = source;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    Spin(^BOOL { return NO; }, 0.05);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"a double click while the file opens leaves the key to it");
+    // ... also once the keeping began.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [keeper beginChoiceInFront:YES];
+    KeeperTakeKey(source);
+    Check(KeeperKey == source && KeeperGives == 0, @"a double click ends the keeping");
+
+    // Another click in the list (an open file's item) while the first file opens: the first is still kept.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper beginChoiceInFront:NO];
+    [keeper mouseDownInWindow:list];
+    KeeperKey = source;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    Spin(^BOOL { return KeeperKey == list; }, 1);
+    Check(KeeperKey == list && KeeperGives == 1, @"a later click in the list keeps the key on it");
+    // Two files opened one after the other: both are kept.
+    NSUInteger next = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:next opened:^BOOL(NSWindow *window) { return window == second; }];
+    KeeperTakeKey(second);
+    KeeperTakeKey(source);
+    Check(KeeperKey == list && KeeperGives == 3, @"the windows of two files opened are both kept");
+
+    // A click in another window ends the keeping, also before the file opened.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [keeper mouseDownInWindow:source];
+    KeeperTakeKey(source);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"a click in the opened file's window keeps the key there");
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper mouseDownInWindow:other];
+    KeeperKey = source;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    Spin(^BOOL { return NO; }, 0.05);
+    Check(KeeperKey == source && KeeperGives == 0, @"a click elsewhere while the file opens leaves the key to it");
+
+    // The list's window closed: nothing is given back to it.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:list];
+    KeeperTakeKey(source);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"the closing of the list's window ends the keeping");
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    KeeperListShown = NO;
+    KeeperKey = source;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    Spin(^BOOL { return NO; }, 0.05);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"a list's window not on screen does not take the key");
+    // A command of a menu (also with its key) that leaves the key in another window ends the keeping: a window
+    // chosen in the Window menu, a new document. One that leaves the key on the list (Copy) does not.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [keeper menuDidSendAction];
+    Check(keeper.keeping, @"a menu command that leaves the key on the list keeps the keeping");
+    KeeperKey = source;
+    [keeper windowDidBecomeKey:source];
+    [keeper menuDidSendAction];
+    Spin(^BOOL { return NO; }, 0.05);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"a window chosen with a menu command keeps the key");
+    // Command-` ends it too; Command-Y in the list does not.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [keeper keyDownWithKeyCode:16 modifierFlags:NSEventModifierFlagCommand];
+    Check(keeper.keeping, @"Command-Y in the list keeps the keeping");
+    [keeper keyDownWithKeyCode:50 modifierFlags:NSEventModifierFlagCommand | NSEventModifierFlagShift];
+    KeeperTakeKey(source);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"Command-` ends the keeping");
+    // Another application made active ends it.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidResignActiveNotification object:NSApp];
+    Check(!keeper.keeping, @"another application made active ends the keeping");
+    // A window that becomes one of the file's only after it took the key (added to its tabs): given back.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    __block BOOL tabbed = NO;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:^BOOL(NSWindow *window) { return window == source || (tabbed && window == other); }];
+    KeeperKey = other;
+    [keeper windowDidBecomeKey:other];
+    tabbed = YES;
+    Spin(^BOOL { return KeeperKey == list; }, 1);
+    Check(KeeperKey == list && KeeperGives == 1, @"a window added to the opened file's tabs gives the key back");
+
+    // The list's own window is never given back to itself.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:^BOOL(NSWindow *window) { return YES; }];
+    KeeperTakeKey(list);
+    Check(KeeperGives == 0, @"the list's window is not given the key from itself");
+    keeper = nil;
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
@@ -1122,6 +1307,7 @@ int main(int argc, const char *argv[])
             TestModel();
             TestWindow(images);
             TestEntry();
+            TestKeyKeeper();
         } else if ([mode isEqualToString:@"language"]) {
             TestLanguage();
         } else if ([mode isEqualToString:@"main-thread"]) {
