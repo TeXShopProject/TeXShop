@@ -1395,60 +1395,21 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     if (MainLogs)
         NSLog(@"got to using termination Handler");
         
+    // The handler reads nothing from the task's output. That pipe is the console's: what the task
+    // printed last, as TeX does all at once after an answer in the console, reaches the console
+    // through writeTexOutput:, also after the task has ended.
     task.terminationHandler = ^(NSTask *myTask){
-    
-        id stdoutString = nil;
-        id stderrString = nil;
-    @try {
-        id stdoutData = [[myTask.standardOutput fileHandleForReading] readDataToEndOfFile];
-        stdoutString = [[NSString alloc] initWithData:stdoutData encoding:NSUTF8StringEncoding];
-        id stderrData = [[myTask.standardError fileHandleForReading] readDataToEndOfFile];
-        stderrString = [[NSString alloc] initWithData:stderrData encoding:NSUTF8StringEncoding];
-        }
-    @catch (NSException *exception) {
-            ;
-            }
-    @finally {
-            ;
-        }
         int theReason = (int)myTask.terminationReason;
         int theStatus = [myTask terminationStatus];
         if (DisplayLogs)
             NSLog(@"The status is %d:", theStatus);
         self->doAbort = NO;
-        
-        
-        if (myTask.terminationReason == NSTaskTerminationReasonExit && myTask.terminationStatus == 0)
-            ;
-        else
-            {
-            id cmd = [NSMutableArray arrayWithObject:myTask.launchPath];
-            [cmd addObjectsFromArray:myTask.arguments];
-            cmd = [cmd componentsJoinedByString:@" "];
-            NSString *mainString = [NSString stringWithFormat:@"Failed executing: %@.", cmd];
-            if (DisplayLogs)
-                NSLog(@"%@", mainString);
-              if (DisplayLogs)
-                NSLog(@"The status is %d.", [myTask terminationStatus]);
-                
-            if (! (stdoutString == nil)) {
-                NSString *aString = [NSString stringWithFormat: @"Standard output: %@.", stdoutString];
-                if (DisplayLogs)
-                   NSLog(@"%@", aString);
-                }
-            
-            if (! (stderrString == nil)) {
-                NSString *bString = [NSString stringWithFormat: @"Standard error: %@.", stderrString];
-                if (DisplayLogs)
-                    NSLog(@"%@", bString);
-                }
-            
-                
-            NSString *cString = [NSString stringWithFormat: @"Termination Reason: %d.", theReason];
-            if (DisplayLogs)
-                NSLog(@"%@", cString);
-            
-            }
+        if ((theReason != NSTaskTerminationReasonExit || theStatus != 0) && DisplayLogs) {
+            NSMutableArray *cmd = [NSMutableArray arrayWithObject: myTask.launchPath ?: @""];
+            [cmd addObjectsFromArray: myTask.arguments ?: @[]];
+            NSLog(@"Failed executing: %@.", [cmd componentsJoinedByString: @" "]);
+            NSLog(@"Termination Reason: %d.", theReason);
+        }
          
         [self performSelectorOnMainThread: @selector(checkATaskStatusFromTerminationRoutine:) withObject:myTask waitUntilDone:NO];
     };
