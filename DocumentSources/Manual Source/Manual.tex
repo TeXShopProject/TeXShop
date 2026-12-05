@@ -991,21 +991,21 @@ in one of its first twenty lines. The form \verb|% !TEX TS-program =| is read th
 
 \begin{center}
 \begin{tabular}{ll}
-\verb|pdflatex| & \LaTeX, Direct PDF\\
-\verb|latex| & \LaTeX, Via DVI\\
-\verb|personallatex| & \LaTeX, Personal Script\\
-\verb|pdftex| & plain \TeX, Direct PDF\\
-\verb|tex| & plain \TeX, Via DVI\\
-\verb|personaltex| & plain \TeX, Personal Script\\
-\verb|bibtex| & BibTeX\\
-\verb|makeindex| & MakeIndex\\
+\verb|pdftex| & plain \TeX\ (Direct PDF)\\
+\verb|pdflatex| & \LaTeX\ (Direct PDF)\\
+\verb|tex| & plain \TeX\ (Via DVI)\\
+\verb|latex| & \LaTeX\ (Via DVI)\\
+\verb|personaltex| & plain \TeX\ program (Personal Script)\\
+\verb|personallatex| & \LaTeX\ program (Personal Script)\\
+\verb|bibtex| & BibTeX Engine\\
+\verb|makeindex| & Index Program\\
 \verb|metapost| & MetaPost\\
 \end{tabular}
 \end{center}
 
 Do not give an engine file one of these names. \Cref{sec:typesetting-with-engine} says more about the line and the \mnu{Set Typesetting Program…} macro that writes it.
 
-These names choose a group of commands in \mnu{Settings}\To\mnu{Typesetting}, not a program. An engine profile (\cref{sec:configuring-typesetting}) sets the commands of either Direct PDF or Via DVI, not both. With the upLaTeX + dvipdfmx profile, \verb|latex| typesets with upLaTeX, while \verb|pdflatex| runs the Direct PDF command, which the profile leaves as it was; with the LuaLaTeX profile, \verb|pdflatex| typesets with LuaLaTeX. A name that is neither an engine file nor one of these names is ignored, and the document is typeset with the program chosen in the toolbar: \verb|uplatex|, for instance, works only if you add an engine file named \path{uplatex.engine}. The info button beside \mnu{Typeset New Documents With} in \mnu{Settings}\To\mnu{Typesetting} explains the line with examples and lists these names.
+Each built-in name runs the command of the field of \mnu{Settings}\To\mnu{Typesetting} that the table shows, in the order the fields appear there. In a file whose \verb|% !TEX root| line names another file as the root file, a \verb|% !TEX TS-program| line is not used; the line in the root file is used. The info button beside \mnu{Typeset New Documents With} in \mnu{Settings}\To\mnu{Typesetting} shows these names with their fields and some of the engine files that come with TeXShop.
 
 \section{Direct PDF and Via DVI}\label{sec:direct-pdf-via-dvi}
 

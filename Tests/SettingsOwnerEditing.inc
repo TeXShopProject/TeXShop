@@ -154,31 +154,40 @@ static void CheckOwnerProgramLineInfo(TSPreferences *owner, TSSettingsWindowCont
     NSArray<NSArray<NSString *> *> *items=TSProgramLineInfoItems();
     NSMutableArray<NSString *> *names=[NSMutableArray array];NSMutableDictionary<NSString *,NSString *> *meanings=[NSMutableDictionary dictionary];
     NSMutableString *all=[NSMutableString string];
-    for(NSArray<NSString *> *item in items){
+    NSUInteger separators=0;NSMutableArray<NSString *> *afterSeparators=[NSMutableArray array];
+    for(NSUInteger i=0;i<items.count;i++){NSArray<NSString *> *item=items[i];
+        if([item[0] isEqual:@"separator"]){separators++;Check(item.count==1 && i+1<items.count,@"A separator stands between parts");if(i+1<items.count)[afterSeparators addObject:items[i+1][1]];continue;}
         Check([@[@"heading",@"section",@"text",@"code",@"name"] containsObject:item[0]] && item.count==([item[0] isEqual:@"name"]?3:2) && item[1].length>0 && ![item[1] isEqual:@"?"],[NSString stringWithFormat:@"A line of the info: %@",item]);
         if([item[0] isEqual:@"name"]){[names addObject:item[1]];meanings[item[1]]=item[2];}
         [all appendFormat:@"%@\n",[item componentsJoinedByString:@" "]];
     }
     Check([items.firstObject[0] isEqual:@"heading"] && [items.firstObject[1] containsString:@"% !TEX TS-program"],@"The info begins with a heading that names the line");
-    Check([names isEqual:@[@"lualatex",@"xelatex",@"pdflatexmk",@"pdflatex",@"latex",@"personallatex",@"pdftex",@"tex",@"personaltex",@"bibtex",@"makeindex",@"metapost"]],[NSString stringWithFormat:@"Engine files, then every built-in name: %@",names]);
-    Check([meanings[@"lualatex"] isEqual:@"LuaLaTeX.engine"] && [meanings[@"xelatex"] isEqual:@"XeLaTeX.engine"] && [meanings[@"pdflatexmk"] isEqual:@"pdflatexmk.engine"],@"An engine file is named without .engine and in lower case");
-    NSString *(^place)(NSString *,NSString *)=^NSString *(NSString *group,NSString *row){return [NSString stringWithFormat:NSLocalizedString(@"%1$@ › %2$@",nil),table(group),table(row)];};
-    NSDictionary *expected=@{@"pdflatex":place(@"group.typesetting.4.title",@"catalog.typesetting.4.1.title"),@"pdftex":place(@"group.typesetting.4.title",@"catalog.typesetting.4.0.title"),
-        @"latex":place(@"group.typesetting.5.title",@"catalog.typesetting.5.1.title"),@"tex":place(@"group.typesetting.5.title",@"catalog.typesetting.5.0.title"),
-        @"personallatex":place(@"group.typesetting.6.title",@"catalog.typesetting.6.1.title"),@"personaltex":place(@"group.typesetting.6.title",@"catalog.typesetting.6.0.title"),
-        @"bibtex":place(@"group.typesetting.8.title",@"catalog.typesetting.8.1.title"),@"makeindex":place(@"group.typesetting.8.title",@"catalog.typesetting.8.2.title"),@"metapost":place(@"group.typesetting.8.title",@"catalog.typesetting.8.3.title")};
+    Check(separators==3 && [afterSeparators isEqual:@[NSLocalizedString(@"Built-in names",nil),NSLocalizedString(@"Engine files",nil),NSLocalizedString(@"Root files",nil)]],
+          [NSString stringWithFormat:@"A line comes before the built-in names, the engine files and root files: %@",afterSeparators]);
+    Check([names isEqual:@[@"pdftex",@"pdflatex",@"tex",@"latex",@"personaltex",@"personallatex",@"bibtex",@"makeindex",@"metapost",@"lualatex",@"xelatex",@"xetex",@"pdflatexmk"]],[NSString stringWithFormat:@"Every built-in name in the order of the fields, then engine files: %@",names]);
+    for(NSString *file in @[@"LuaLaTeX.engine",@"XeLaTeX.engine",@"XeTeX.engine",@"pdflatexmk.engine"]){
+        Check([meanings[file.stringByDeletingPathExtension.lowercaseString] isEqual:file],[NSString stringWithFormat:@"%@ is named without .engine and in lower case",file]);
+    }
+    NSString *(^field)(NSString *,NSString *)=^NSString *(NSString *row,NSString *group){return [NSString stringWithFormat:NSLocalizedString(@"%1$@ (%2$@)",nil),table(row),table(group)];};
+    NSDictionary *expected=@{@"pdftex":field(@"catalog.typesetting.4.0.title",@"group.typesetting.4.title"),@"pdflatex":field(@"catalog.typesetting.4.1.title",@"group.typesetting.4.title"),
+        @"tex":field(@"catalog.typesetting.5.0.title",@"group.typesetting.5.title"),@"latex":field(@"catalog.typesetting.5.1.title",@"group.typesetting.5.title"),
+        @"personaltex":field(@"catalog.typesetting.6.0.title",@"group.typesetting.6.title"),@"personallatex":field(@"catalog.typesetting.6.1.title",@"group.typesetting.6.title"),
+        @"bibtex":table(@"catalog.typesetting.8.1.title"),@"makeindex":table(@"catalog.typesetting.8.2.title"),@"metapost":table(@"catalog.typesetting.8.3.title")};
     for(NSString *key in expected)Check([meanings[key] isEqual:expected[key]],[NSString stringWithFormat:@"%@ runs the command of %@, not %@",key,expected[key],meanings[key]]);
     NSString *typesetting=[NSString stringWithFormat:NSLocalizedString(@"%1$@ › %2$@",nil),NSLocalizedString(@"Settings",nil),table(@"typesetting")];
-    Check([all containsString:@"% !TEX TS-program = lualatex"] && [all containsString:@"% !TEX program = lualatex"] && [all containsString:typesetting] && [all containsString:@"Set Typesetting Program…"] && [all containsString:@"~/Library/TeXShop/Engines"]
-          && [all containsString:@"upLaTeX + dvipdfmx"] && [all containsString:table(@"group.typesetting.4.title")] && [all containsString:table(@"group.typesetting.5.title")] && [all containsString:@"uplatex.engine"] && [all containsString:@"% !TEX root"] && [all containsString:@"20"],
-          [NSString stringWithFormat:@"The info has the example line, the other form, where the commands and engine files are, the profiles, a name that is not known, and root files:\n%@",all]);
+    Check([all containsString:@"% !TEX TS-program = lualatex"] && [all containsString:typesetting] && [all containsString:@"Engines"] && [all containsString:@"% !TEX root"] && [all containsString:@"20"]
+          && ![all containsString:@"Set Typesetting Program"] && ![all containsString:@"uplatex"] && ![all containsString:@"% !TEX program"],
+          [NSString stringWithFormat:@"The info has the example line, where the commands and engine files are, and root files, and no macro, unknown name or other form:\n%@",all]);
     // The popover: one view for each line, the names in one grid, each text whole in both appearances.
     NSViewController *controller=[owner programLineInfoController];
     NSStackView *content=(NSStackView *)controller.view;
-    NSGridView *grid=(NSGridView *)Find(content,@"settings.program-line-info.names");
     Check([content.identifier isEqual:@"settings.program-line-info.content"] && content.edgeInsets.left>=16 && content.edgeInsets.right>=16,@"The popover keeps its margins");
-    NSUInteger gridCount=0;for(NSView *view in content.arrangedSubviews)if([view isKindOfClass:NSGridView.class])gridCount++;
-    Check(gridCount==2 && content.arrangedSubviews.count==items.count-names.count+gridCount && grid.numberOfRows==3,[NSString stringWithFormat:@"The engine files and the built-in names each make one grid: %lu views",(unsigned long)content.arrangedSubviews.count]);
+    NSMutableArray<NSGridView *> *grids=[NSMutableArray array];NSUInteger lines=0;
+    for(NSView *view in content.arrangedSubviews){if([view isKindOfClass:NSGridView.class])[grids addObject:(NSGridView *)view];
+        if([view isKindOfClass:NSBox.class] && ((NSBox *)view).boxType==NSBoxSeparator)lines++;}
+    Check(grids.count==2 && lines==separators && content.arrangedSubviews.count==items.count-names.count+grids.count && grids[0].numberOfRows==9 && grids[1].numberOfRows==4
+          && [grids[0].identifier isEqual:@"settings.program-line-info.names"] && [grids[1].identifier isEqual:@"settings.program-line-info.names"],
+          [NSString stringWithFormat:@"The built-in names and the engine files each make one grid, with a line before each part: %lu views",(unsigned long)content.arrangedSubviews.count]);
     NSWindow *host=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,600,900) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:YES];
     host.releasedWhenClosed=NO;
     for(NSAppearanceName appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
@@ -186,7 +195,9 @@ static void CheckOwnerProgramLineInfo(TSPreferences *owner, TSSettingsWindowCont
         NSViewController *shown=[owner programLineInfoController];NSStackView *view=(NSStackView *)shown.view;
         host.contentView=[[NSView alloc] initWithFrame:NSMakeRect(0,0,600,900)];
         [host.contentView addSubview:view];view.frame=(NSRect){NSZeroPoint,shown.preferredContentSize};[host.contentView layoutSubtreeIfNeeded];
-        Check(shown.preferredContentSize.width>=400+32 && shown.preferredContentSize.width<=480 && shown.preferredContentSize.height>=view.fittingSize.height && shown.preferredContentSize.height<=760,[NSString stringWithFormat:@"The popover fits on a small screen: %@",NSStringFromSize(shown.preferredContentSize)]);
+        Check(shown.preferredContentSize.width>=440+32 && shown.preferredContentSize.width<=480 && shown.preferredContentSize.height>=view.fittingSize.height && shown.preferredContentSize.height<=760,[NSString stringWithFormat:@"The popover fits on a small screen: %@",NSStringFromSize(shown.preferredContentSize)]);
+        NSRect infoInWindow=[info convertRect:info.bounds toView:nil];
+        Check(NSMinY(infoInWindow)-13-shown.preferredContentSize.height>=0,[NSString stringWithFormat:@"%@: the popover, %@ below its arrow, stays within the Settings window, %.0f points below the button",appearance,NSStringFromSize(shown.preferredContentSize),NSMinY(infoInWindow)]);
         NSMutableArray<NSView *> *pending=[NSMutableArray arrayWithObject:view];NSUInteger labels=0;
         while(pending.count){NSView *v=pending.lastObject;[pending removeLastObject];[pending addObjectsFromArray:v.subviews];
             if(![v isKindOfClass:NSTextField.class])continue;
@@ -199,8 +210,11 @@ static void CheckOwnerProgramLineInfo(TSPreferences *owner, TSSettingsWindowCont
             NSColor *color=label.textColor;
             Check([color isEqual:NSColor.labelColor] || [color isEqual:NSColor.secondaryLabelColor],@"Text in the popover takes the colors of the appearance");
         }
-        Check([[(NSTextField *)view.arrangedSubviews[3] stringValue] containsString:@"%\u00A0!\u2060TEX program"],@"A line break never parts % !TEX in a paragraph");
-        Check(labels==items.count+names.count,[NSString stringWithFormat:@"Every line and every name is a label: %lu",(unsigned long)labels]);
+        Check([view.arrangedSubviews.lastObject isKindOfClass:NSTextField.class] && [[(NSTextField *)view.arrangedSubviews.lastObject stringValue] containsString:@"%\u00A0!\u2060TEX root"]
+              && [[(NSTextField *)view.arrangedSubviews.lastObject stringValue] containsString:@"%\u00A0!\u2060TEX TS-\u2060program"],@"A line break never parts % !TEX or TS-program in a paragraph");
+        for(NSView *v in view.arrangedSubviews)if([v isKindOfClass:NSBox.class])
+            Check(fabs(NSWidth(v.frame)-(NSWidth(view.bounds)-content.edgeInsets.left-content.edgeInsets.right))<1,[NSString stringWithFormat:@"%@: a separator spans the text: %@",appearance,NSStringFromRect(v.frame)]);
+        Check(labels==items.count-separators+names.count,[NSString stringWithFormat:@"Every line and every name is a label: %lu",(unsigned long)labels]);
         [view removeFromSuperview];
     }
     [host close];

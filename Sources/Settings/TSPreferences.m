@@ -948,57 +948,50 @@ NSArray<NSString *> *TSAlternateEngineInfoLines(NSMenu *mainMenu)
     [popover showRelativeToRect:sender.bounds ofView:sender preferredEdge:NSRectEdgeMaxY];
 }
 
-// A place in the Typesetting category of Settings, by the titles the category shows: the group, then the row.
-static NSString *TSProgramLineSettingsPlace(NSString *group, NSString *row)
-{
-    NSBundle *bundle = NSBundle.mainBundle;
-    return [NSString stringWithFormat:NSLocalizedString(@"%1$@ › %2$@", @"A setting in the Typesetting category of Settings: the group, then the row"),
-            [bundle localizedStringForKey:group value:@"" table:@"SettingsCategories"],
-            [bundle localizedStringForKey:row value:@"" table:@"SettingsCategories"]];
-}
-
 // What the info button of Typeset New Documents With says: how a line among the first 20 lines of a document names the
 // engine that typesets it, read as -saveFinished:didSave:contextInfo: reads it. Each item is its kind and its text:
-// "heading", "section", "text", "code", or "name" with the name and what it runs as a third element.
+// "heading", "section", "text", "code", "separator" (no text), or "name" with the name and what it runs as a third element.
 NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void);
 NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
 {
     NSBundle *bundle = NSBundle.mainBundle;
-    NSString *directPDF = [bundle localizedStringForKey:@"group.typesetting.4.title" value:@"" table:@"SettingsCategories"];
-    NSString *viaDVI = [bundle localizedStringForKey:@"group.typesetting.5.title" value:@"" table:@"SettingsCategories"];
     NSMutableArray<NSArray<NSString *> *> *items = [NSMutableArray array];
     [items addObject:@[@"heading", NSLocalizedString(@"The % !TEX TS-program line", @"Heading of the info about the line that names the engine of a document")]];
-    [items addObject:@[@"text", NSLocalizedString(@"To typeset a document always with one engine, write a line like this in one of its first 20 lines:", @"")]];
+    [items addObject:@[@"text", NSLocalizedString(@"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows.", @"")]];
     [items addObject:@[@"code", @"% !TEX TS-program = lualatex"]];
-    [items addObject:@[@"text", NSLocalizedString(@"Typeset then uses this engine instead of the one chosen in the toolbar. % !TEX program = lualatex means the same. Keep the space before the equals sign; upper and lower case in the name do not matter. Macros › Set Typesetting Program… writes the line for you.", @"")]];
-    [items addObject:@[@"section", NSLocalizedString(@"Engine files", @"")]];
-    [items addObject:@[@"text", NSLocalizedString(@"The name of an engine file in ~/Library/TeXShop/Engines, without .engine, as the menu beside Typeset lists it. For example:", @"")]];
-    for (NSString *engine in @[@"LuaLaTeX", @"XeLaTeX", @"pdflatexmk"])
-        [items addObject:@[@"name", engine.lowercaseString, [engine stringByAppendingPathExtension:@"engine"]]];
+    [items addObject:@[@"separator"]];
     [items addObject:@[@"section", NSLocalizedString(@"Built-in names", @"")]];
     NSString *typesetting = [NSString stringWithFormat:NSLocalizedString(@"%1$@ › %2$@", @"A setting in the Typesetting category of Settings: the group, then the row"),
                              NSLocalizedString(@"Settings", @"The Settings window, as the first step of a path to a setting"),
                              [bundle localizedStringForKey:@"typesetting" value:@"" table:@"SettingsCategories"]];
-    [items addObject:@[@"text", [NSString stringWithFormat:NSLocalizedString(@"These names run the commands of %@:", @"%@ is Settings › Typesetting"), typesetting]]];
-    // The names that -saveFinished:didSave:contextInfo: knows, and the rows of the commands they run.
+    [items addObject:@[@"text", [NSString stringWithFormat:NSLocalizedString(@"These run the commands of these fields in %@.", @"%@ is Settings › Typesetting"), typesetting]]];
+    // The names that -saveFinished:didSave:contextInfo: knows, in the order of the fields of the commands they run, and
+    // those fields: the row, then the group when the row alone does not tell the method.
     NSArray<NSArray<NSString *> *> *builtIn = @[
-        @[@"pdflatex", @"group.typesetting.4.title", @"catalog.typesetting.4.1.title"],
-        @[@"latex", @"group.typesetting.5.title", @"catalog.typesetting.5.1.title"],
-        @[@"personallatex", @"group.typesetting.6.title", @"catalog.typesetting.6.1.title"],
-        @[@"pdftex", @"group.typesetting.4.title", @"catalog.typesetting.4.0.title"],
-        @[@"tex", @"group.typesetting.5.title", @"catalog.typesetting.5.0.title"],
-        @[@"personaltex", @"group.typesetting.6.title", @"catalog.typesetting.6.0.title"],
-        @[@"bibtex", @"group.typesetting.8.title", @"catalog.typesetting.8.1.title"],
-        @[@"makeindex", @"group.typesetting.8.title", @"catalog.typesetting.8.2.title"],
-        @[@"metapost", @"group.typesetting.8.title", @"catalog.typesetting.8.3.title"]];
-    for (NSArray<NSString *> *name in builtIn)
-        [items addObject:@[@"name", name[0], TSProgramLineSettingsPlace(name[1], name[2])]];
-    [items addObject:@[@"section", NSLocalizedString(@"With an engine profile", @"")]];
-    [items addObject:@[@"text", [NSString stringWithFormat:NSLocalizedString(@"A profile sets the commands of %1$@ or of %2$@, not both. With upLaTeX + dvipdfmx, latex typesets with upLaTeX, while pdflatex runs the command of %1$@, which the profile leaves as it was.", @"%1$@ and %2$@ are the groups Direct PDF and Via DVI"), directPDF, viaDVI]]];
-    [items addObject:@[@"section", NSLocalizedString(@"Other names", @"")]];
-    [items addObject:@[@"text", NSLocalizedString(@"A line with any other name is ignored, and the engine chosen in the toolbar is used. For example, uplatex works only if you add an engine file named uplatex.engine.", @"")]];
+        @[@"pdftex", @"catalog.typesetting.4.0.title", @"group.typesetting.4.title"],
+        @[@"pdflatex", @"catalog.typesetting.4.1.title", @"group.typesetting.4.title"],
+        @[@"tex", @"catalog.typesetting.5.0.title", @"group.typesetting.5.title"],
+        @[@"latex", @"catalog.typesetting.5.1.title", @"group.typesetting.5.title"],
+        @[@"personaltex", @"catalog.typesetting.6.0.title", @"group.typesetting.6.title"],
+        @[@"personallatex", @"catalog.typesetting.6.1.title", @"group.typesetting.6.title"],
+        @[@"bibtex", @"catalog.typesetting.8.1.title"],
+        @[@"makeindex", @"catalog.typesetting.8.2.title"],
+        @[@"metapost", @"catalog.typesetting.8.3.title"]];
+    for (NSArray<NSString *> *name in builtIn) {
+        NSString *field = [bundle localizedStringForKey:name[1] value:@"" table:@"SettingsCategories"];
+        if (name.count > 2)
+            field = [NSString stringWithFormat:NSLocalizedString(@"%1$@ (%2$@)", @""), field,
+                     [bundle localizedStringForKey:name[2] value:@"" table:@"SettingsCategories"]];
+        [items addObject:@[@"name", name[0], field]];
+    }
+    [items addObject:@[@"separator"]];
+    [items addObject:@[@"section", NSLocalizedString(@"Engine files", @"")]];
+    [items addObject:@[@"text", NSLocalizedString(@"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:", @"")]];
+    for (NSString *engine in @[@"LuaLaTeX", @"XeLaTeX", @"XeTeX", @"pdflatexmk"])
+        [items addObject:@[@"name", engine.lowercaseString, [engine stringByAppendingPathExtension:@"engine"]]];
+    [items addObject:@[@"separator"]];
     [items addObject:@[@"section", NSLocalizedString(@"Root files", @"")]];
-    [items addObject:@[@"text", NSLocalizedString(@"Typesetting a file that has a % !TEX root line typesets the root file, with the line of the root file. Put the line in the root file.", @"")]];
+    [items addObject:@[@"text", NSLocalizedString(@"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used.", @"")]];
     return items;
 }
 
@@ -1006,10 +999,10 @@ NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
 // beside what it runs.
 - (NSViewController *)programLineInfoController
 {
-    CGFloat const width = 400, nameWidth = 110;
+    CGFloat const width = 440, nameWidth = 110;
     NSStackView *stack = [NSStackView stackViewWithViews:@[]];
-    stack.orientation = NSUserInterfaceLayoutOrientationVertical; stack.alignment = NSLayoutAttributeLeading; stack.spacing = 8;
-    stack.edgeInsets = NSEdgeInsetsMake(14, 16, 16, 16); stack.identifier = @"settings.program-line-info.content";
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical; stack.alignment = NSLayoutAttributeLeading; stack.spacing = 6;
+    stack.edgeInsets = NSEdgeInsetsMake(12, 16, 14, 16); stack.identifier = @"settings.program-line-info.content";
     NSFont *small = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     NSFont *mono = [NSFont monospacedSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
     NSGridView *names = nil;
@@ -1023,7 +1016,7 @@ NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
             if (names == nil) {
                 names = [NSGridView gridViewWithViews:@[]];
                 names.identifier = @"settings.program-line-info.names";
-                names.rowSpacing = 3; names.columnSpacing = 0;
+                names.rowSpacing = 1; names.columnSpacing = 0;
                 [stack addArrangedSubview:names];
             }
             [names addRowWithViews:@[name, meaning]];
@@ -1032,15 +1025,24 @@ NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
             continue;
         }
         names = nil;
-        // A line break never parts "% !TEX" in a paragraph.
-        NSString *string = [kind isEqual:@"code"] ? item[1] : [item[1] stringByReplacingOccurrencesOfString:@"% !TEX" withString:@"%\u00A0!\u2060TEX"];
+        if ([kind isEqual:@"separator"]) {
+            NSBox *line = [NSBox new];
+            line.boxType = NSBoxSeparator;
+            [line.widthAnchor constraintEqualToConstant:width].active = YES;
+            // The line stands between parts, with more space around it than between the paragraphs of a part.
+            if (stack.arrangedSubviews.count > 0) [stack setCustomSpacing:10 afterView:stack.arrangedSubviews.lastObject];
+            [stack addArrangedSubview:line];
+            [stack setCustomSpacing:10 afterView:line];
+            continue;
+        }
+        // A line break never parts "% !TEX" or "TS-program" in a paragraph.
+        NSString *string = [kind isEqual:@"code"] ? item[1] : [[item[1] stringByReplacingOccurrencesOfString:@"% !TEX" withString:@"%\u00A0!\u2060TEX"]
+                                                               stringByReplacingOccurrencesOfString:@"TS-program" withString:@"TS-\u2060program"];
         NSTextField *text = [kind isEqual:@"code"] ? [NSTextField labelWithString:string] : [NSTextField wrappingLabelWithString:string];
         if ([kind isEqual:@"heading"]) {
             text.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize]; text.textColor = NSColor.labelColor;
         } else if ([kind isEqual:@"section"]) {
             text.font = [NSFont boldSystemFontOfSize:NSFont.smallSystemFontSize]; text.textColor = NSColor.labelColor;
-            // A section begins with more space above it than the paragraphs within it.
-            if (stack.arrangedSubviews.count > 0) [stack setCustomSpacing:14 afterView:stack.arrangedSubviews.lastObject];
         } else if ([kind isEqual:@"code"]) {
             text.font = mono; text.textColor = NSColor.labelColor; text.selectable = YES;
         } else {

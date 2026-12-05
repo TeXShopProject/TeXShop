@@ -39,11 +39,15 @@ assert lines, 'typesetting reads a limited number of lines'
 preferences = (root / 'Sources/Settings/TSPreferences.m').read_text()
 items = preferences[preferences.index('NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)\n{'):]
 items = items[:items.index('\n}\n')]
-listed = re.findall(r'@\[@"([a-z]+)", @"group\.typesetting\.', items)
+listed = re.findall(r'@\[@"([a-z]+)", @"catalog\.typesetting\.', items)
 assert len(listed) == len(set(listed)), f'each name once: {listed}'
 if sorted(listed) != sorted(set(known)):
     sys.exit(f'FAIL: the info lists {sorted(listed)}, typesetting knows {sorted(set(known))}')
 english = (root / 'Resources/Interfaces/en.lproj/Localizable.strings').read_text()
-assert f'one of its first {lines.group(1)} lines' in items and f'one of its first {lines.group(1)} lines' in english, \
+assert f'one of the first {lines.group(1)} lines' in items and f'one of the first {lines.group(1)} lines' in english, \
     f'the info says that typesetting reads the first {lines.group(1)} lines'
-print(f'PASS: the info lists the {len(listed)} names that typesetting knows, and the first {lines.group(1)} lines')
+examples = re.findall(r'for \(NSString \*engine in @\[([^\]]*)\]\)', items)
+assert len(examples) == 1, 'the info gives examples of engine files'
+for engine in re.findall(r'@"([^"]+)"', examples[0]):
+    assert (root / 'Resources/TeXShop/Engines' / f'{engine}.engine').is_file(), f'{engine}.engine comes with TeXShop'
+print(f'PASS: the info lists the {len(listed)} names that typesetting knows, the first {lines.group(1)} lines, and engine files that come with TeXShop')

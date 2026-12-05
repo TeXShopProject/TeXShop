@@ -381,18 +381,13 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "“%1$@”>“%2$@”";
 "The % !TEX TS-program line" = "% !TEX TS-program 行";
-"To typeset a document always with one engine, write a line like this in one of its first 20 lines:" = "要让文稿总是用同一个引擎排版，请在它的前 20 行中的某一行写下这样一行：";
-"Typeset then uses this engine instead of the one chosen in the toolbar. % !TEX program = lualatex means the same. Keep the space before the equals sign; upper and lower case in the name do not matter. Macros › Set Typesetting Program… writes the line for you." = "排版时就会用这个引擎，而不用工具栏中选择的引擎。写成 % !TEX program = lualatex 也一样。等号前面的空格不能省略；名称不区分大小写。“宏”>“Set Typesetting Program…”可以为你写入这一行。";
-"Engine files" = "引擎文件";
-"The name of an engine file in ~/Library/TeXShop/Engines, without .engine, as the menu beside Typeset lists it. For example:" = "写 ~/Library/TeXShop/Engines 中引擎文件的名称，不带 .engine，也就是“排版”旁边的菜单中列出的名称。例如：";
+"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows." = "在文稿前 20 行中的任意一行写下这一行，无论工具栏中选的是什么，该文稿都会用这里指定的程序排版。";
 "Built-in names" = "内置名称";
-"These names run the commands of %@:" = "下面这些名称运行%@中的命令：";
-"With an engine profile" = "使用引擎配置时";
-"A profile sets the commands of %1$@ or of %2$@, not both. With upLaTeX + dvipdfmx, latex typesets with upLaTeX, while pdflatex runs the command of %1$@, which the profile leaves as it was." = "配置只设置“%1$@”或“%2$@”其中一方的命令。使用 upLaTeX + dvipdfmx 时，latex 用 upLaTeX 排版，而 pdflatex 运行“%1$@”的命令，配置不会改变这条命令。";
-"Other names" = "其他名称";
-"A line with any other name is ignored, and the engine chosen in the toolbar is used. For example, uplatex works only if you add an engine file named uplatex.engine." = "写了其他名称的行会被忽略，并使用工具栏中选择的引擎。例如，只有添加了名为 uplatex.engine 的引擎文件，uplatex 才能使用。";
+"These run the commands of these fields in %@." = "这些名称运行%@中以下各栏的命令。";
+"Engine files" = "引擎文件";
+"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:" = "Engines 文件夹中文件的名称，去掉 .engine。TeXShop 附带的一些例子：";
 "Root files" = "根文件";
-"Typesetting a file that has a % !TEX root line typesets the root file, with the line of the root file. Put the line in the root file." = "排版带有 % !TEX root 行的文件时，会按根文件中的行排版根文件。请把这一行写在根文件中。";
+"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "在用 % !TEX root 行把另一个文件设为根文件的文件中，即使写了 % !TEX TS-program 行也不会被使用。使用的是根文件中写的行。";
 "Choose an Engine Profile" = "选择引擎配置";
 
 /* The status bar under the source */

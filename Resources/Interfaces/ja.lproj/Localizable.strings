@@ -399,18 +399,13 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "「%1$@」→「%2$@」";
 "The % !TEX TS-program line" = "% !TEX TS-program の行";
-"To typeset a document always with one engine, write a line like this in one of its first 20 lines:" = "書類をいつも同じエンジンでタイプセットするには、最初の20行のどこかに次のような行を書きます。";
-"Typeset then uses this engine instead of the one chosen in the toolbar. % !TEX program = lualatex means the same. Keep the space before the equals sign; upper and lower case in the name do not matter. Macros › Set Typesetting Program… writes the line for you." = "タイプセットすると、ツールバーで選ばれているものではなく、このエンジンが使われます。% !TEX program = lualatex と書いても同じです。等号の前の空白は省けません。名前の大文字と小文字は区別されません。「マクロ」→「Set Typesetting Program…」でこの行を書き込めます。";
+"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows." = "書類の最初の20行のどこかに次の行を書くと、ツールバーの選択にかかわらず、その書類はこの名前のものでタイプセットされます。";
+"Built-in names" = "決まった名前";
+"These run the commands of these fields in %@." = "%@の次の欄のコマンドが動きます。";
 "Engine files" = "エンジンファイル";
-"The name of an engine file in ~/Library/TeXShop/Engines, without .engine, as the menu beside Typeset lists it. For example:" = "~/Library/TeXShop/Engines にあるエンジンファイルの名前を、.engine を除いて書きます。「タイプセット」の横のメニューに並ぶ名前です。例：";
-"Built-in names" = "内蔵の名前";
-"These names run the commands of %@:" = "次の名前は、%@のコマンドを使います。";
-"With an engine profile" = "エンジンのプロファイルを使っているとき";
-"A profile sets the commands of %1$@ or of %2$@, not both. With upLaTeX + dvipdfmx, latex typesets with upLaTeX, while pdflatex runs the command of %1$@, which the profile leaves as it was." = "プロファイルが設定するのは、「%1$@」と「%2$@」のどちらか一方のコマンドだけです。upLaTeX + dvipdfmx では、latex で upLaTeX が動きます。pdflatex では「%1$@」のコマンドが動きますが、これはプロファイルが変えないまま残っているものです。";
-"Other names" = "ほかの名前";
-"A line with any other name is ignored, and the engine chosen in the toolbar is used. For example, uplatex works only if you add an engine file named uplatex.engine." = "ほかの名前を書いた行は無視され、ツールバーで選ばれているエンジンが使われます。たとえば uplatex は、uplatex.engine というエンジンファイルを作らないかぎり使えません。";
+"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:" = "Engines フォルダのファイル名から .engine を除いた名前です。TeXShop に付いているものの例：";
 "Root files" = "ルートファイル";
-"Typesetting a file that has a % !TEX root line typesets the root file, with the line of the root file. Put the line in the root file." = "% !TEX root の行のあるファイルでタイプセットすると、ルートファイルが、ルートファイルの行に従ってタイプセットされます。この行はルートファイルに書きます。";
+"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "% !TEX root の行でほかのファイルをルートファイルにしているファイルでは、% !TEX TS-program の行を書いても使われません。ルートファイルに書いた行が使われます。";
 "Choose an Engine Profile" = "エンジンのプロファイルを選択";
 
 /* The status bar under the source */

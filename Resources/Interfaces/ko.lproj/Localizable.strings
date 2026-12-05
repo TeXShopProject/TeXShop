@@ -384,18 +384,13 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "% !TEX TS-program 줄";
-"To typeset a document always with one engine, write a line like this in one of its first 20 lines:" = "문서를 항상 같은 엔진으로 조판하려면, 문서의 처음 20줄 중 한 곳에 다음과 같은 줄을 씁니다.";
-"Typeset then uses this engine instead of the one chosen in the toolbar. % !TEX program = lualatex means the same. Keep the space before the equals sign; upper and lower case in the name do not matter. Macros › Set Typesetting Program… writes the line for you." = "그러면 조판할 때 도구 막대에서 선택한 엔진 대신 이 엔진이 사용됩니다. % !TEX program = lualatex라고 써도 같습니다. 등호 앞의 공백은 생략할 수 없습니다. 이름의 대소문자는 구별하지 않습니다. 매크로 › Set Typesetting Program…으로 이 줄을 넣을 수 있습니다.";
-"Engine files" = "엔진 파일";
-"The name of an engine file in ~/Library/TeXShop/Engines, without .engine, as the menu beside Typeset lists it. For example:" = "~/Library/TeXShop/Engines에 있는 엔진 파일의 이름을 .engine 없이 씁니다. 조판 옆의 메뉴에 나열되는 이름입니다. 예:";
+"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows." = "문서의 처음 20줄 중 한 곳에 이 줄을 쓰면, 도구 막대의 선택과 관계없이 그 문서는 이 이름의 프로그램으로 조판됩니다.";
 "Built-in names" = "내장 이름";
-"These names run the commands of %@:" = "다음 이름은 %@의 명령을 실행합니다.";
-"With an engine profile" = "엔진 프로파일을 사용할 때";
-"A profile sets the commands of %1$@ or of %2$@, not both. With upLaTeX + dvipdfmx, latex typesets with upLaTeX, while pdflatex runs the command of %1$@, which the profile leaves as it was." = "프로파일은 ‘%1$@’과 ‘%2$@’ 중 한쪽의 명령만 설정합니다. upLaTeX + dvipdfmx에서는 latex로 upLaTeX가 실행되고, pdflatex로는 프로파일이 바꾸지 않은 ‘%1$@’의 명령이 실행됩니다.";
-"Other names" = "그 밖의 이름";
-"A line with any other name is ignored, and the engine chosen in the toolbar is used. For example, uplatex works only if you add an engine file named uplatex.engine." = "그 밖의 이름을 쓴 줄은 무시되고, 도구 막대에서 선택한 엔진이 사용됩니다. 예를 들어 uplatex는 uplatex.engine이라는 엔진 파일을 추가하지 않으면 사용할 수 없습니다.";
+"These run the commands of these fields in %@." = "이 이름들은 %@의 다음 항목에 있는 명령을 실행합니다.";
+"Engine files" = "엔진 파일";
+"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:" = "Engines 폴더에 있는 파일의 이름에서 .engine을 뺀 것입니다. TeXShop에 포함된 것의 예:";
 "Root files" = "루트 파일";
-"Typesetting a file that has a % !TEX root line typesets the root file, with the line of the root file. Put the line in the root file." = "% !TEX root 줄이 있는 파일을 조판하면, 루트 파일이 루트 파일의 줄에 따라 조판됩니다. 이 줄은 루트 파일에 씁니다.";
+"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "% !TEX root 줄로 다른 파일을 루트 파일로 지정한 파일에서는 % !TEX TS-program 줄을 써도 사용되지 않습니다. 루트 파일에 쓴 줄이 사용됩니다.";
 "Choose an Engine Profile" = "엔진 프로파일 선택";
 
 /* The status bar under the source */

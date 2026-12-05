@@ -380,18 +380,13 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "The % !TEX TS-program line";
-"To typeset a document always with one engine, write a line like this in one of its first 20 lines:" = "To typeset a document always with one engine, write a line like this in one of its first 20 lines:";
-"Typeset then uses this engine instead of the one chosen in the toolbar. % !TEX program = lualatex means the same. Keep the space before the equals sign; upper and lower case in the name do not matter. Macros › Set Typesetting Program… writes the line for you." = "Typeset then uses this engine instead of the one chosen in the toolbar. % !TEX program = lualatex means the same. Keep the space before the equals sign; upper and lower case in the name do not matter. Macros › Set Typesetting Program… writes the line for you.";
-"Engine files" = "Engine files";
-"The name of an engine file in ~/Library/TeXShop/Engines, without .engine, as the menu beside Typeset lists it. For example:" = "The name of an engine file in ~/Library/TeXShop/Engines, without .engine, as the menu beside Typeset lists it. For example:";
+"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows." = "Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows.";
 "Built-in names" = "Built-in names";
-"These names run the commands of %@:" = "These names run the commands of %@:";
-"With an engine profile" = "With an engine profile";
-"A profile sets the commands of %1$@ or of %2$@, not both. With upLaTeX + dvipdfmx, latex typesets with upLaTeX, while pdflatex runs the command of %1$@, which the profile leaves as it was." = "A profile sets the commands of %1$@ or of %2$@, not both. With upLaTeX + dvipdfmx, latex typesets with upLaTeX, while pdflatex runs the command of %1$@, which the profile leaves as it was.";
-"Other names" = "Other names";
-"A line with any other name is ignored, and the engine chosen in the toolbar is used. For example, uplatex works only if you add an engine file named uplatex.engine." = "A line with any other name is ignored, and the engine chosen in the toolbar is used. For example, uplatex works only if you add an engine file named uplatex.engine.";
+"These run the commands of these fields in %@." = "These run the commands of these fields in %@.";
+"Engine files" = "Engine files";
+"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:" = "The name of a file in the Engines folder, without .engine. Some that come with TeXShop:";
 "Root files" = "Root files";
-"Typesetting a file that has a % !TEX root line typesets the root file, with the line of the root file. Put the line in the root file." = "Typesetting a file that has a % !TEX root line typesets the root file, with the line of the root file. Put the line in the root file.";
+"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used.";
 "Choose an Engine Profile" = "Choose an Engine Profile";
 
 /* The status bar under the source */

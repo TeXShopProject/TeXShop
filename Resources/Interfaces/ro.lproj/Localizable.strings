@@ -384,18 +384,13 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "Linia % !TEX TS-program";
-"To typeset a document always with one engine, write a line like this in one of its first 20 lines:" = "Pentru a compila un document mereu cu același motor, scrieți o linie ca aceasta într-una dintre primele sale 20 de linii:";
-"Typeset then uses this engine instead of the one chosen in the toolbar. % !TEX program = lualatex means the same. Keep the space before the equals sign; upper and lower case in the name do not matter. Macros › Set Typesetting Program… writes the line for you." = "Compilare folosește atunci acest motor în locul celui ales în bara de instrumente. % !TEX program = lualatex înseamnă același lucru. Păstrați spațiul dinaintea semnului egal; literele mari și mici din nume nu contează. Macro › Set Typesetting Program… scrie linia pentru dvs.";
-"Engine files" = "Fișiere de motor";
-"The name of an engine file in ~/Library/TeXShop/Engines, without .engine, as the menu beside Typeset lists it. For example:" = "Numele unui fișier de motor din ~/Library/TeXShop/Engines, fără .engine, așa cum îl arată meniul de lângă Compilare. De exemplu:";
+"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows." = "Scrieți această linie într-una dintre primele 20 de linii ale unui document, iar documentul va fi compilat cu programul numit, indiferent ce arată bara de instrumente.";
 "Built-in names" = "Nume integrate";
-"These names run the commands of %@:" = "Aceste nume rulează comenzile din %@:";
-"With an engine profile" = "Cu un profil al motorului";
-"A profile sets the commands of %1$@ or of %2$@, not both. With upLaTeX + dvipdfmx, latex typesets with upLaTeX, while pdflatex runs the command of %1$@, which the profile leaves as it was." = "Un profil setează comenzile din „%1$@” sau din „%2$@”, nu pe ambele. Cu upLaTeX + dvipdfmx, latex compilează cu upLaTeX, iar pdflatex rulează comanda din „%1$@”, pe care profilul o lasă cum era.";
-"Other names" = "Alte nume";
-"A line with any other name is ignored, and the engine chosen in the toolbar is used. For example, uplatex works only if you add an engine file named uplatex.engine." = "O linie cu orice alt nume este ignorată și se folosește motorul ales în bara de instrumente. De exemplu, uplatex funcționează doar dacă adăugați un fișier de motor numit uplatex.engine.";
+"These run the commands of these fields in %@." = "Aceste nume rulează comenzile acestor câmpuri din %@.";
+"Engine files" = "Fișiere de motor";
+"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:" = "Numele unui fișier din dosarul Engines, fără .engine. Câteva care vin cu TeXShop:";
 "Root files" = "Fișiere rădăcină";
-"Typesetting a file that has a % !TEX root line typesets the root file, with the line of the root file. Put the line in the root file." = "Compilarea unui fișier care are o linie % !TEX root compilează fișierul rădăcină, după linia fișierului rădăcină. Scrieți linia în fișierul rădăcină.";
+"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "Într-un fișier a cărui linie % !TEX root numește alt fișier drept fișier rădăcină, o linie % !TEX TS-program nu se folosește. Se folosește linia din fișierul rădăcină.";
 "Choose an Engine Profile" = "Alegeți un profil al motorului";
 
 /* The status bar under the source */
