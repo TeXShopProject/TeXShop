@@ -43,6 +43,7 @@
 #import "TSWindowManager.h"
 #import "TSEncodingSupport.h"
 #include "TSGhostscriptCheck.inc"
+#include "TSMissingProgram.inc"
 
 
 @implementation TSDocument (JobProcessing)
@@ -1369,7 +1370,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 	if (filename == nil || [filename length] == 0 || isExecutable == FALSE) {
         NSBeginAlertSheet(NSLocalizedString(@"Can't find required tool.", @"Can't find required tool."),
                           nil, nil, nil, [textView window], nil, nil, nil, nil, @"%@",
-                          NSLocalizedString(@"Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths.", @"TeX was not found"));
+                          TSMissingProgramAdvice(leafname, filename));
         return FALSE;
     }
 	

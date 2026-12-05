@@ -53,6 +53,7 @@
 "Currently open files retain their old encoding." = "I file attualmente aperti mantengono la propria codifica.";
 "Drag && Drop" = "Trascinamento";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Installa la versione più recente di TeX Live o MacTeX. Poi, in Impostazioni > Compilazione, scegli un profilo in «Profilo del motore», quindi scegli «Rileva percorsi».";
+"%@ was not found. Correct the command in Settings > Typesetting." = "%@ non è stato trovato. Correggi il comando in Impostazioni > Compilazione.";
 "Can't find required tool." = "Impossibile trovare lo strumento richiesto.";
 "Typesetting engine cannot be found." = "Impossibile trovare il motore di compilazione.";
 "The source LaTeX document cannot be found." = "Impossibile trovare il documento sorgente LaTeX.";

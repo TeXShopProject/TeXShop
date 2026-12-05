@@ -53,6 +53,7 @@
 "Currently open files retain their old encoding." = "Fișierele deschise în prezent își păstrează vechea codificare.";
 "Drag && Drop" = "Tragere și plasare";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Instalați cea mai recentă versiune de TeX Live sau MacTeX. Apoi, în Configurări > Compilare, alegeți un profil din „Profilul motorului” și după aceea alegeți „Detectați căile”.";
+"%@ was not found. Correct the command in Settings > Typesetting." = "%@ nu a fost găsit. Corectați comanda în Configurări > Compilare.";
 "Can't find required tool." = "Instrumentul necesar nu a fost găsit.";
 "Typesetting engine cannot be found." = "Motorul de compilare nu a fost găsit.";
 "The source LaTeX document cannot be found." = "Documentul LaTeX sursă nu a fost găsit.";
