@@ -974,7 +974,7 @@ static NSString *TSNewTextAnnotationContents(void)
       }
       if (annotCount > 0)
       {
-          [self noteAnnotationEdit];
+          TSAnnotationNoteEdit([self document]);
           [self annotationAppearanceChanged: [annotations firstObject]];
       }
 
@@ -2414,16 +2414,34 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     NSUInteger index = [annotations indexOfObjectIdenticalTo: annotation];
     if (index == NSNotFound)
         return;
-    NSArray<PDFAnnotation *> *again = [annotations subarrayWithRange: NSMakeRange(index, [annotations count] - index)];
-    for (PDFAnnotation *each in again)
-        [page removeAnnotation: each];
-    for (PDFAnnotation *each in again)
+    // Taken off, it is drawn anew when put back; so is every annotation over it, which goes back too, in
+    // the order the page had. A note takes its popup off with it, wherever that is: what is left is
+    // what has not moved.
+    [page removeAnnotation: annotation];
+    NSUInteger kept;
+    for (;;)
+    {
+        NSArray<PDFAnnotation *> *now = [[page annotations] copy];
+        kept = 0;
+        while (kept < [now count] && kept < [annotations count] && now[kept] == annotations[kept])
+            kept++;
+        if (kept == [now count])
+            break;
+        for (NSUInteger i = kept; i < [now count]; i++)
+            [page removeAnnotation: now[i]];
+    }
+    for (NSUInteger i = kept; i < [annotations count]; i++)
+    {
+        PDFAnnotation *each = annotations[i];
         [page addAnnotation: each];
-    // PDFKit puts the popup of a note on the page with it: one the page did not have (TeXShop takes it
-    // off a new note) is taken off again.
-    for (PDFAnnotation *each in [[page annotations] copy])
-        if ([annotations indexOfObjectIdenticalTo: each] == NSNotFound)
-            [page removeAnnotation: each];
+        // PDFKit puts a note's popup on the page with it: the popup goes back to its own place, or,
+        // when the page did not have it (TeXShop takes it off a new note), stays off.
+        NSArray<PDFAnnotation *> *added = [[page annotations] copy];
+        NSUInteger at = [added indexOfObjectIdenticalTo: each];
+        if (at != NSNotFound)
+            for (NSUInteger j = at + 1; j < [added count]; j++)
+                [page removeAnnotation: added[j]];
+    }
     // A part that has it selected marks it where it is now.
     [first setNeedsDisplay: YES];
     [second setNeedsDisplay: YES];

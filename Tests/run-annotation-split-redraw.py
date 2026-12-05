@@ -19,8 +19,9 @@ checks, in the top part, in the bottom part, and with the Preview not split:
   selection stays;
 - split, the other part is drawn again too, so its own mark of a selected annotation follows it;
 - a note (Text) keeps its page as it was: the popup TeXShop takes off a new note does not come back
-  when the note, or one under it, is put again, and a note read with its popup on the page keeps it
-  there once, in its place;
+  when the note, or one under it, is put again, and a note read with its popup on the page (right
+  after it, after another annotation, or before it) keeps it there once, in its place, after a drag
+  and Remove Image Streams;
 - Remove Image Streams with nothing selected puts the page's annotations again when split.
 
 --mutation NAME breaks a production line, and the checks must fail:
@@ -29,8 +30,9 @@ checks, in the top part, in the bottom part, and with the Preview not split:
   when the drag ends), popover-no-redraw (the popover does not ask for it), only-the-one (only the
   changed annotation is put again, and it comes on top of those drawn over it), no-mark-redraw (a
   part that has the annotation selected keeps its mark where the annotation was), popup-comes-back
-  (the popup of a new note comes back on the page), streams-one-part (Remove Image Streams is drawn
-  in one part only).
+  (the popup of a new note comes back on the page), popup-not-in-place (a popup the page had stays
+  where PDFKit puts it), only-from-the-changed-one (a popup below the changed annotation, taken off
+  with its note, is not put back), streams-one-part (Remove Image Streams is drawn in one part only).
 """
 import subprocess, sys, tempfile
 from mutation_outcome import broken, not_made, require_failed_check, replace_counted
@@ -49,8 +51,10 @@ MUTATIONS = {
     'redraw-while-dragging': ('s', '    if (_activeAnnotation && ! _dragging)\n', '    if (_activeAnnotation)\n'),
     'no-redraw-after-drag': ('s', '            if (dragged && _activeAnnotation)\n', '            if (NO && dragged && _activeAnnotation)\n'),
     'popover-no-redraw': ('popover', '            [(id<TSAnnotationSelecting>)view annotationAppearanceChanged:annotation];', '            ;'),
-    'only-the-one': ('s', 'NSMakeRange(index, [annotations count] - index)', 'NSMakeRange(index, 1)'),
-    'popup-comes-back': ('s', '    for (PDFAnnotation *each in [[page annotations] copy])\n        if ([annotations indexOfObjectIdenticalTo: each] == NSNotFound)\n            [page removeAnnotation: each];\n', ''),
+    'popup-comes-back': ('s', '            for (NSUInteger j = at + 1; j < [added count]; j++)\n                [page removeAnnotation: added[j]];', '            ;'),
+    'popup-not-in-place': ('s', '            for (NSUInteger j = at + 1; j < [added count]; j++)\n                [page removeAnnotation: added[j]];', '            for (NSUInteger j = at + 1; j < [added count]; j++)\n                if ([annotations indexOfObjectIdenticalTo: added[j]] == NSNotFound) [page removeAnnotation: added[j]];'),
+    'only-the-one': ('s', '        if (kept == [now count])\n            break;\n        for (NSUInteger i = kept; i < [now count]; i++)\n            [page removeAnnotation: now[i]];\n', '        break;\n'),
+    'only-from-the-changed-one': ('s', '            [page removeAnnotation: now[i]];\n    }\n', '            [page removeAnnotation: now[i]];\n        break;\n    }\n'),
     'streams-one-part': ('s', '          [self annotationAppearanceChanged: [annotations firstObject]];\n', ''),
     'no-mark-redraw': ('s', '    [first setNeedsDisplay: YES];\n    [second setNeedsDisplay: YES];\n', ''),
 }
@@ -175,7 +179,7 @@ static NSString *Same(NSArray *before, NSArray *after)
 static NSString *Names(PDFPage *page)
 {
     NSMutableArray *names = [NSMutableArray array];
-    for (PDFAnnotation *a in page.annotations) [names addObject:a.userName ?: @"?"];
+    for (PDFAnnotation *a in page.annotations) [names addObject:[a.type isEqual:@"Popup"] ? @"popup" : (a.userName ?: @"?")];
     return [names componentsJoinedByString:@","];
 }
 
@@ -297,6 +301,56 @@ static void RunCase(NSString *name, BOOL split, BOOL secondShowsPDFOutOfWindow, 
     Drag(view, page, under, 10, 10);
     differs = Same(before, page.annotations);
     Check(differs == nil, [NSString stringWithFormat:@"%@: a note read with its popup keeps it on the page once, in its place (%@: %@)", name, differs, Names(page)]);
+
+    // Notes read with their popup on the page, the popup right after the note, after another annotation,
+    // or before the note: dragging the lowest annotation or the one over the popup, and Remove Image Streams (nothing selected, or
+    // the one over the popup selected) leave the page's annotations in the order they were.
+    NSArray *orders = @[@"under,note,popup,over", @"under,note,over,popup", @"under,popup,over,note"];
+    NSArray *actions = @[@"drag", @"drag over", @"streams", @"streams with over selected"];
+    for (NSString *order in orders)
+        for (NSString *action in actions) {
+            PDFDocument *read = [PDFDocument new];
+            [read insertPage:[[PDFPage alloc] initWithImage:image] atIndex:0];
+            PDFPage *onPage = [read pageAtIndex:0];
+            PDFAnnotation *low = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(80, 300, 100, 50) forType:PDFAnnotationSubtypeFreeText withProperties:nil];
+            low.userName = @"under"; low.contents = @"under";
+            PDFAnnotation *noteRead = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(400, 100, 24, 24) forType:PDFAnnotationSubtypeText withProperties:nil];
+            noteRead.userName = @"note";
+            PDFAnnotation *popupRead = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(300, 300, 150, 60) forType:PDFAnnotationSubtypePopup withProperties:nil];
+            popupRead.bounds = NSMakeRect(380, 300, 150, 60);
+            popupRead.userName = @"popup";
+            noteRead.popup = popupRead;
+            PDFAnnotation *high = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(250, 300, 150, 60) forType:PDFAnnotationSubtypeFreeText withProperties:nil];
+            high.userName = @"over"; high.contents = @"over";
+            [onPage addAnnotation:low];
+            if ([order hasPrefix:@"under,popup"]) {
+                [onPage addAnnotation:popupRead]; [onPage addAnnotation:high]; [onPage addAnnotation:noteRead];
+            } else {
+                [onPage addAnnotation:noteRead];
+                if ([order hasSuffix:@"over,popup"]) { [onPage removeAnnotation:popupRead]; [onPage addAnnotation:high]; [onPage addAnnotation:popupRead]; }
+                else [onPage addAnnotation:high];
+            }
+            NSString *what = [NSString stringWithFormat:@"%@, %@, %@", name, order, action];
+            Check([Names(onPage) isEqual:order], [NSString stringWithFormat:@"%@: the page is set up (%@)", what, Names(onPage)]);
+            first.document = read;
+            if (split || secondShowsPDFOutOfWindow) second.document = read;
+            [view deSelectAll];
+            NSArray *was = [onPage.annotations copy];
+            if ([action isEqual:@"drag"])
+                Drag(view, onPage, low, 10, 10);
+            else if ([action isEqual:@"drag over"])
+                Drag(view, onPage, high, -10, -10);
+            else {
+                if ([action hasSuffix:@"selected"]) [view selectAnnotation:high];
+                [view goToPage:onPage];
+                [view removeStreams:nil];
+            }
+            NSString *moved = Same(was, onPage.annotations);
+            Check(moved == nil && noteRead.popup == popupRead,
+                  [NSString stringWithFormat:@"%@: the annotations stay in their order (%@: %@)", what, moved, Names(onPage)]);
+        }
+    first.document = document;
+    if (split || secondShowsPDFOutOfWindow) second.document = document;
 
     // Remove Image Streams with nothing selected.
     [view deSelectAll];
