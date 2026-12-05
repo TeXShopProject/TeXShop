@@ -135,8 +135,8 @@ BOOL TSEngineProfileSame(id value, id expected)
             isEqualToString:TSTeXCommandWithOneHyphenOptions([expected stringByTrimmingCharactersInSet:blank])];
 }
 
-// The profile all of whose values but key bindings and the ignored key the settings have now.
-static TSEngineProfile TSEngineProfileMatchingSettingsBut(NSUserDefaults *defaults, TSPreferenceKey _Nullable ignored, BOOL *latexmk)
+// The profile all of whose values but key bindings and the ignored key the settings have, each read with valueOf.
+static TSEngineProfile TSEngineProfileMatchingValues(id _Nullable (^valueOf)(TSPreferenceKey key), TSPreferenceKey _Nullable ignored, BOOL *latexmk)
 {
     for (NSArray<NSNumber *> *section in TSEngineProfileMenuSections())
         for (NSNumber *number in section)
@@ -146,7 +146,7 @@ static TSEngineProfile TSEngineProfileMatchingSettingsBut(NSUserDefaults *defaul
                 // Every value the profile writes decides, the settings that go with the commands too,
                 // except key bindings: a change to any other of them makes the settings Custom.
                 for (NSString *key in values)
-                    if (TSEngineProfileKeyDecidesMatch(key) && ![ignored isEqualToString:key] && !TSEngineProfileSame([defaults objectForKey:key], values[key])) { same = NO; break; }
+                    if (TSEngineProfileKeyDecidesMatch(key) && ![ignored isEqualToString:key] && !TSEngineProfileSame(valueOf(key), values[key])) { same = NO; break; }
                 if (!same) continue;
                 if (latexmk != NULL) *latexmk = form.boolValue;
                 return number.integerValue;
@@ -155,9 +155,20 @@ static TSEngineProfile TSEngineProfileMatchingSettingsBut(NSUserDefaults *defaul
     return TSEngineProfileNone;
 }
 
+// The profile all of whose values but key bindings and the ignored key the settings have now.
+static TSEngineProfile TSEngineProfileMatchingSettingsBut(NSUserDefaults *defaults, TSPreferenceKey _Nullable ignored, BOOL *latexmk)
+{
+    return TSEngineProfileMatchingValues(^id _Nullable (TSPreferenceKey key) { return [defaults objectForKey:key]; }, ignored, latexmk);
+}
+
 TSEngineProfile TSEngineProfileMatchingSettings(NSUserDefaults *defaults, BOOL *latexmk)
 {
     return TSEngineProfileMatchingSettingsBut(defaults, nil, latexmk);
+}
+
+TSEngineProfile TSEngineProfileMatchingSettingsReplacing(NSUserDefaults *defaults, TSPreferenceKey replaced, id _Nullable value, BOOL *latexmk)
+{
+    return TSEngineProfileMatchingValues(^id _Nullable (TSPreferenceKey key) { return [key isEqualToString:replaced] ? value : [defaults objectForKey:key]; }, nil, latexmk);
 }
 
 BOOL TSEngineProfileSettingsUseLatexmk(NSUserDefaults *defaults)
