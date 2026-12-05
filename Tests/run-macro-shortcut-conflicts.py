@@ -91,8 +91,8 @@ if '--mutations' in sys.argv:
         'Cancel removes the menu shortcut': [(e, '!= NSAlertFirstButtonReturn) return;\n    if (![self clearMenuShortcutWithID', '!= NSAlertSecondButtonReturn) return;\n    if (![self clearMenuShortcutWithID')],
         'restore ignores macro confirmation refusal': [(k, 'if (strongSelf == nil || !accepted) { return; }', 'if (strongSelf == nil) { return; }')],
         'save closes the editor': [(e, '[self autosaveMacroEdits]; // stay open\n', '[self autosaveMacroEdits]; [window close]; // stay open\n')],
-        'conflictForKey counts macro items (macros block custom keys in the UI)': [(k, 'if (item == excluded || item.submenu != nil || item.action == TSMacroAction() || item.keyEquivalent.length == 0) { return; }', 'if (item == excluded || item.submenu != nil || item.keyEquivalent.length == 0) { return; }')],
-        'menuBindings includes installed macro items': [(k, 'if (item.hidden && !item.allowsKeyEquivalentWhenHidden) return;\n        if (item.submenu || item.action == TSMacroAction() || !item.keyEquivalent.length) return;', 'if (item.hidden && !item.allowsKeyEquivalentWhenHidden) return;\n        if (item.submenu || !item.keyEquivalent.length) return;')],
+        'conflictForKey counts macro items (macros block custom keys in the UI)': [(k, 'if (item == excluded || item.submenu != nil || item.action == TSMacroAction()) { return; }', 'if (item == excluded || item.submenu != nil) { return; }')],
+        'menuBindings includes installed macro items': [(k, 'if (item.submenu || item.action == TSMacroAction() || (!item.keyEquivalent.length && !taken)) return;', 'if (item.submenu || (!item.keyEquivalent.length && !taken)) return;')],
         'no clearing of command keys before applying (transient duplicates)': [(k, '    for (TSShortcutCommand *command in changing) command.item.keyEquivalent = @"";\n', '')],
         'refreshMenuAndMacros does not rebuild macros': [(k, '        [[NSNotificationCenter defaultCenter] postNotificationName:TSRebuildMacrosNotification object:self];\n', '')],
         'menuStructureChanged ignores reentrancy guards': [(k, 'if (menu != NSApp.mainMenu || self.menuRefreshPending || self.applyingMenus || self.rebuildingMacros) return;', 'if (menu != NSApp.mainMenu || self.menuRefreshPending) return;')],
@@ -151,6 +151,19 @@ if '--mutations' in sys.argv:
         'selection change is not saved': [(e, '\t[self endShortcutRecordingUnlessSelected];\n\t[self reflectChangesInEditor: NO];\n\t[self autosaveMacroEdits];\n', '\t[self endShortcutRecordingUnlessSelected];\n\t[self reflectChangesInEditor: NO];\n')],
         'list change is not saved': [(e, '    [self refreshShortcutConflicts];\n\t[self autosaveMacroEdits];\n', '    [self refreshShortcutConflicts];\n')],
     }
+    # Check every replacement source first, so one stale mutation does not hide the ones after it.
+    stale = []
+    for name, changes in cases.items():
+        sources = dict(parts)
+        sources['TSKeyboardShortcuts.m'] = production_source(root)
+        for filename, before, after in changes:
+            count = sources[filename].count(before)
+            if count != 1:
+                stale.append(f'{name}: {filename} has {count} matches for {before!r}')
+                break
+            sources[filename] = sources[filename].replace(before, after)
+    if stale:
+        sys.exit('Mutation sources do not match exactly once:\n  ' + '\n  '.join(stale))
     for name, changes in cases.items():
         if "--shift-only" not in sys.argv or name=="ignore Shift on both comparison sides": run_case(name, changes)
 for lang in ('en', 'ja'):
