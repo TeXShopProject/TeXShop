@@ -3,6 +3,19 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@implementation TSTeXRootSearchOpenedDocument
+
+- (instancetype)initWithDocument:(NSObject *)document windows:(NSArray<NSWindow *> *)windows
+{
+    if (!(self = [super init]))
+        return nil;
+    _document = document;
+    _windows = [windows copy];
+    return self;
+}
+
+@end
+
 /// The windows of a file opened for a choice, kept from the key until `deadline`.
 @interface TSTeXRootSearchKeptWindows : NSObject
 @property (nonatomic, copy) BOOL (^opened)(NSWindow *window);
@@ -20,6 +33,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong) NSMutableArray<TSTeXRootSearchKeptWindows *> *kept;
 /// The event monitors, removed with the keeper.
 @property (nonatomic, strong) NSMutableArray<id> *monitors;
+/// Puts the windows kept behind the list while they are kept.
+@property (nonatomic, strong, nullable) NSTimer *orderTimer;
 @end
 
 @implementation TSTeXRootSearchKeyKeeper
@@ -30,11 +45,18 @@ NS_ASSUME_NONNULL_BEGIN
         return nil;
     _listWindow = listWindow;
     _interval = 2.0;
+    _orderInterval = 0.1;
     _kept = [NSMutableArray array];
     _clock = ^NSDate *{ return [NSDate date]; };
     _listWindowIsShown = ^BOOL(NSWindow *window) { return window.isVisible && !window.isMiniaturized; };
     _currentKeyWindow = ^NSWindow *_Nullable { return NSApp.keyWindow; };
     _giveKeyBack = ^(NSWindow *window) { [window makeKeyWindow]; };
+    _windowsFrontToBack = ^NSArray<NSWindow *> * {
+        return [NSApp.orderedWindows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSWindow *window, NSDictionary *bindings) {
+            return window.isVisible;
+        }]];
+    };
+    _orderBehindList = ^(NSWindow *window, NSWindow *list) { [window orderWindow:NSWindowBelow relativeTo:list.windowNumber]; };
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(someWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:nil];
     [center addObserver:self selector:@selector(listWindowWillClose:) name:NSWindowWillCloseNotification object:listWindow];
@@ -63,6 +85,49 @@ NS_ASSUME_NONNULL_BEGIN
     [NSNotificationCenter.defaultCenter removeObserver:self];
     for (id monitor in _monitors)
         [NSEvent removeMonitor:monitor];
+    [_orderTimer invalidate];
+}
+
++ (BOOL)window:(NSWindow *)window isAmong:(NSArray<NSWindow *> *)windows tabs:(NSArray<NSWindow *> *_Nullable (^)(NSWindow *window))tabs
+{
+    for (NSWindow *own in windows)
+        if (own == window || [tabs(own) containsObject:window])
+            return YES;
+    return NO;
+}
+
++ (BOOL)window:(NSWindow *)window ofOpened:(NSArray<TSTeXRootSearchOpenedDocument *> *)opened
+         later:(NSArray<TSTeXRootSearchOpenedDocument *> *)later tabs:(NSArray<NSWindow *> *_Nullable (^)(NSWindow *window))tabs
+     opensRoot:(BOOL (^)(NSObject *document, NSObject *root))opensRoot
+{
+    NSMutableArray<NSWindow *> *openedWindows = [NSMutableArray array];
+    for (TSTeXRootSearchOpenedDocument *document in opened)
+        [openedWindows addObjectsFromArray:document.windows];
+    NSMutableArray<NSWindow *> *owned = [openedWindows mutableCopy];
+    NSMutableArray<TSTeXRootSearchOpenedDocument *> *counted = [opened mutableCopy];
+    NSMutableArray<TSTeXRootSearchOpenedDocument *> *rest = [later mutableCopy];
+    // A document added to the tabs of the documents opened counts, and so does the root it opened (and so on).
+    BOOL added = YES;
+    while (added) {
+        added = NO;
+        for (TSTeXRootSearchOpenedDocument *document in [rest copy]) {
+            BOOL tabbed = NO;
+            for (NSWindow *own in document.windows)
+                if ([self window:own isAmong:openedWindows tabs:tabs])
+                    tabbed = YES;
+            BOOL root = NO;
+            for (TSTeXRootSearchOpenedDocument *other in counted)
+                if (other != document && opensRoot(other.document, document.document))
+                    root = YES;
+            if (tabbed || root) {
+                [owned addObjectsFromArray:document.windows];
+                [counted addObject:document];
+                [rest removeObject:document];
+                added = YES;
+            }
+        }
+    }
+    return [self window:window isAmong:owned tabs:tabs];
 }
 
 - (NSUInteger)beginChoiceInFront:(BOOL)front
@@ -77,6 +142,8 @@ NS_ASSUME_NONNULL_BEGIN
 {
     self.endedChoice = self.lastChoice;
     [self.kept removeAllObjects];
+    [self.orderTimer invalidate];
+    self.orderTimer = nil;
 }
 
 - (void)removeExpired
@@ -105,7 +172,53 @@ NS_ASSUME_NONNULL_BEGIN
     NSWindow *key = self.currentKeyWindow();
     if (key)
         [self windowDidBecomeKey:key];
+    [self keepWindowsBehindList];
+    [self startOrderTimer];
 }
+
+/// A window ordered front without the key (a Preview, a window added to the tabs) is told by no notification, nor by
+/// the list's occlusion when it covers only part of it.
+- (void)startOrderTimer
+{
+    if (self.orderTimer)
+        return;
+    __weak typeof(self) weakSelf = self;
+    NSTimer *timer = [NSTimer timerWithTimeInterval:self.orderInterval repeats:YES block:^(NSTimer *fired) {
+        typeof(self) keeper = weakSelf;
+        if (!keeper || !keeper.keeping) {
+            [fired invalidate];
+            if (keeper.orderTimer == fired)
+                keeper.orderTimer = nil;
+            return;
+        }
+        [keeper keepWindowsBehindList];
+    }];
+    [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+    self.orderTimer = timer;
+}
+
+- (void)keepWindowsBehindList
+{
+    NSWindow *list = self.listWindow;
+    if (!list || !self.keeping || !self.listWindowIsShown(list))
+        return;
+    NSMutableArray<NSWindow *> *inFront = [NSMutableArray array];
+    BOOL listFound = NO;
+    for (NSWindow *window in self.windowsFrontToBack()) {
+        if (window == list) {
+            listFound = YES;
+            break;
+        }
+        if ([self keepsWindow:window])
+            [inFront addObject:window];
+    }
+    if (!listFound)
+        return;
+    // The one nearest to the list first, so that they keep their order behind it.
+    for (NSWindow *window in inFront.reverseObjectEnumerator)
+        self.orderBehindList(window, list);
+}
+
 
 /// Whether the window is one of a file opened for a choice still kept.
 - (BOOL)keepsWindow:(NSWindow *)window
@@ -138,6 +251,7 @@ NS_ASSUME_NONNULL_BEGIN
             return;
         }
         keeper.giveKeyBack(list);
+        [keeper keepWindowsBehindList];
     });
 }
 
