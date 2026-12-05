@@ -575,6 +575,27 @@ static void CheckOwnerEditing(TSPreferences *owner, TSSettingsWindowController *
     [shell.window makeFirstResponder:nil];
     Check(profileChoice.selectedTag==TSEngineProfileNone && [owner valueForKey:@"engineProfileLeftSettings"]!=nil,@"Saving the same command keeps the settings left by a profile");
     [owner setValue:nil forKey:@"engineProfileLeftSettings"];
+    // Undo and Redo in the field change its text without a text-change notification: the menu follows them too, and
+    // the text undone is what is saved.
+    [owner applyEngineProfileValues:TSEngineProfileValues(TSEngineProfileUpLaTeXDvipdfmx,NO)];
+    [latexGS selectText:nil];
+    NSTextView *undoEditor=(NSTextView *)latexGS.currentEditor;
+    Check([undoEditor isKindOfClass:NSTextView.class] && undoEditor.allowsUndo && undoEditor.undoManager!=nil,@"The field editor of a command undoes");
+    [undoEditor insertText:@"x" replacementRange:NSMakeRange(undoEditor.string.length,0)];
+    Check([undoEditor.string isEqual:[upCommand stringByAppendingString:@"x"]] && profileChoice.selectedTag==TSEngineProfileNone,@"Typing a character into the field editor shows Custom");
+    [undoEditor tryToPerform:@selector(undo:) with:nil];
+    Check([undoEditor.string isEqual:upCommand] && profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx,[NSString stringWithFormat:@"Undo in the field shows the profile again: %@",shownTitle()]);
+    [undoEditor tryToPerform:@selector(redo:) with:nil];
+    Check([undoEditor.string isEqual:[upCommand stringByAppendingString:@"x"]] && profileChoice.selectedTag==TSEngineProfileNone,[NSString stringWithFormat:@"Redo in the field shows Custom again: %@",shownTitle()]);
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:upCommand],@"Undo and Redo save nothing");
+    // Saved on leaving Settings, then undone in the field still being edited: leaving again saves the text undone.
+    resignKey();becomeKey();
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:[upCommand stringByAppendingString:@"x"]] && latexGS.currentEditor==undoEditor && profileChoice.selectedTag==TSEngineProfileNone,@"Leaving Settings saves the text redone");
+    [undoEditor tryToPerform:@selector(undo:) with:nil];
+    Check([undoEditor.string isEqual:upCommand] && profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx,[NSString stringWithFormat:@"Undo after a save shows the profile of the text undone: %@",shownTitle()]);
+    resignKey();
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:upCommand] && profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx,@"Undo after a save is saved on leaving again");
+    [shell.window makeFirstResponder:nil];
     TSIsolatedAppKitDefaults.values = [saved mutableCopy];
     [owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];
     [shell beginSession];

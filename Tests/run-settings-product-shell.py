@@ -240,6 +240,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp:
      ('profile-typing-restore-stale','TSPreferences.m','            [strongSelf refreshEngineProfileFromDefaults:SUD];\n','','Restore This Field shows the profile again: Custom'),
      ('profile-typing-empty-default','TSPreferenceInput.m','    if ([self leavesDefaultForValue:value inDefaults:defaults]) return [defaults volatileDomainForName:NSRegistrationDomain][self.key];\n','','An empty kpsewhich field counts as its default while it is typed: Custom'),
      ('profile-typing-left-forgotten','TSPreferences.m','    if (left != nil && [shown isEqual:left]) return TSEngineProfileNone;\n','','Typing a command and typing it back keeps Custom for settings left by a profile'),
+     ('profile-typing-undo-ignored','TSPreferences.m','        [center addObserver:self selector:@selector(preferenceFieldUndoneOrRedone:) name:name object:nil];','        (void)center;','Undo in the field shows the profile again: Custom'),
+     ('profile-typing-undo-unmarked','TSPreferences.m','    [self controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:field]];\n}','    [self refreshEngineProfileFromDefaults:SUD];\n}','Undo after a save shows the profile of the text undone: Custom'),
+     ('profile-typing-undo-other-window','TSPreferences.m','    if (notification.object != editor.undoManager || ![editor.delegate isKindOfClass:NSControl.class]) return;','    if (notification.object == editor.undoManager || ![editor.delegate isKindOfClass:NSControl.class]) return;','Undo in the field shows the profile again: Custom'),
     ]
     cases=[]
     for name,file,old,new,message in typing:cases.append((name,file,old,new));expected[name]=message

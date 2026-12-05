@@ -2847,6 +2847,11 @@ A tag of 0 means "no", a tag of 1 means "yes".
 {
     self.inputRules = [NSMapTable strongToStrongObjectsMapTable];
     self.inputEditing = [TSPreferenceEditing new];
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    for (NSNotificationName name in @[NSUndoManagerDidUndoChangeNotification, NSUndoManagerDidRedoChangeNotification]) {
+        [center removeObserver:self name:name object:nil];
+        [center addObserver:self selector:@selector(preferenceFieldUndoneOrRedone:) name:name object:nil];
+    }
     [self addPreferenceField:tabIndentField rule:[[TSPreferenceInput alloc] initWithKey:tabsKey
         kind:TSPreferenceInputInteger minimum:TSTabWidthRange.minimum maximum:TSTabWidthRange.maximum allowsEmpty:NO notification:TSPreferenceNotificationForKey(tabsKey)]];
     [self addPreferenceField:firstParagraphIndentField rule:[[TSPreferenceInput alloc] initWithKey:SourceFirstLineHeadIndentKey
@@ -2949,6 +2954,19 @@ A tag of 0 means "no", a tag of 1 means "yes".
     // The profile menu follows a command as it is typed; it is saved as before.
     TSPreferenceInput *rule = [self.inputRules objectForKey:notification.object];
     if (rule != nil && [TSEngineProfileKeys() containsObject:rule.key]) [self refreshEngineProfileFromDefaults:SUD];
+}
+
+// Undo and Redo change the text of the field being typed in without telling its delegate: the field counts as edited,
+// as typing does, so that it is saved as typing is, and the profile menu follows its text.
+- (void)preferenceFieldUndoneOrRedone:(NSNotification *)notification
+{
+    NSResponder *responder = _prefsWindow.firstResponder;
+    if (self.endingPreferences || ![responder isKindOfClass:NSText.class]) return;
+    NSText *editor = (NSText *)responder;
+    if (notification.object != editor.undoManager || ![editor.delegate isKindOfClass:NSControl.class]) return;
+    NSControl *field = (NSControl *)editor.delegate;
+    if (field.currentEditor != editor || [self.inputRules objectForKey:field] == nil) return;
+    [self controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:field]];
 }
 
 - (BOOL)control:(NSControl *)control textShouldEndEditing:(NSText *)editor
