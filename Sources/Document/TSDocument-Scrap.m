@@ -106,6 +106,7 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
         __weak TSDocument *weakSelf = self;
         self.experimentConsole.typesetHandler = ^{ [weakSelf typesetScrap:nil]; };
         self.experimentConsole.returnHandler = ^{ [weakSelf activateExperimentWindow]; };
+        self.experimentConsole.acceptsReturnWindow = ^BOOL(NSWindow *window) { return [weakSelf isConsoleReturnCandidate:window]; };
         self.experimentConsole.themeColors = ^NSDictionary *(BOOL dark) { return [weakSelf themeColorsForDark:dark]; };
         self.experimentConsole.lowerCandidates = ^NSArray<NSWindow *> *{ return [TSDocument experimentConsoleLowerCandidates]; };
         [self.experimentConsole updateConsoleColors:nil];

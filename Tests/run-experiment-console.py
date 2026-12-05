@@ -14,7 +14,8 @@ parser.add_argument("--mutation", choices=["no-window-load", "no-yen-filter", "n
                                            "no-floating", "no-error-front", "no-prompt", "front-always", "prompt-no-wait", "echo-scanned",
                                            "no-red-echo", "red-output-not-kept", "red-kept-next-run", "red-always", "red-stop-message", "stop-takes-first-color",
                                            "keep-focus-no-lower", "keep-focus-ignores-click", "keep-focus-ignores-hide",
-                                           "keep-focus-ignores-generation", "keep-focus-takes-key", "return-to-start", "keep-focus-ignores-marker"])
+                                           "keep-focus-ignores-generation", "keep-focus-takes-key", "return-to-start", "return-to-any-document",
+                                           "keep-focus-ignores-marker"])
 parser.add_argument("--artifacts", type=Path, help="Save headless light/dark console previews")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
@@ -93,8 +94,12 @@ elif args.mutation == "keep-focus-takes-key":
     assert "        [self showKeepingFocusFrom:origin];" in controller
     controller = controller.replace("        [self showKeepingFocusFrom:origin];", "        [self makeKeyReturningTo:origin];", 1)
 elif args.mutation == "return-to-start":
-    assert "self.returnWindow = self.pendingReturnWindow ?: [TSConsoleReturnTracker sharedTracker].lastWindow;" in controller
-    controller = controller.replace("self.returnWindow = self.pendingReturnWindow ?: [TSConsoleReturnTracker sharedTracker].lastWindow;", "if (self.pendingReturnWindow) self.returnWindow = self.pendingReturnWindow;", 1)
+    returning = "self.returnWindow = TSConsoleReturnWindow(self.pendingReturnWindow, ^BOOL(NSWindow *window) {\n        return accepts != nil && accepts(window);\n    });"
+    assert controller.count(returning) == 1
+    controller = controller.replace(returning, "if (self.pendingReturnWindow) self.returnWindow = self.pendingReturnWindow;", 1)
+elif args.mutation == "return-to-any-document":
+    assert controller.count("return accepts != nil && accepts(window);") == 1
+    controller = controller.replace("return accepts != nil && accepts(window);", "return YES;", 1)
 if args.mutation == "no-console-alpha":
     controller = controller.replace('self.window.alphaValue = TSThemeWindowAlpha(theme, TSThemeConsoleAlphaKey);', '')
 prefix = console_prefix(root)
@@ -369,7 +374,15 @@ int main(void) { @autoreleasepool {
     [sourcePanel makeKeyAndOrderFront:nil]; [outputPanel orderFront:nil];
     check(above(sourcePanel, documentConsole) && above(outputPanel, sourcePanel), @"model stacks the panels over the document");
     // As TSDocument installs it: the Experiment panels and the document's windows are returned to.
+    // The source of another document, from a second copy of the nib.
+    NSArray *otherObjects = nil;
+    check([nib instantiateWithOwner:nil topLevelObjects:&otherObjects], @"TSDocument nib loads again");
+    NSWindow *otherText = documentWindow(otherObjects, @"Tex");
     [TSConsoleReturnTracker sharedTracker].isReturnWindow = ^BOOL(NSWindow *window) {
+        return window == sourcePanel || window == outputPanel || window == text || window == otherText;
+    };
+    // As TSDocument sets it: only the windows of this document (and of files naming it as root).
+    console.acceptsReturnWindow = ^BOOL(NSWindow *window) {
         return window == sourcePanel || window == outputPanel || window == text;
     };
     // Typesetting with "always" brings the console in front of both panels.
@@ -506,13 +519,19 @@ int main(void) { @autoreleasepool {
     [console toggleFromWindow:console.window];
     check(outputPanel.isKeyWindow, @"Command-0 from a clicked console returns to the panel moved to, not where typesetting began");
     check(waitFor(^BOOL{ return !console.job.active; }), @"moved: job ends");
+    // A window of another document used since is not returned to.
+    [otherText makeKeyAndOrderFront:nil];
+    [console.window makeKeyAndOrderFront:nil];
+    [console toggleFromWindow:console.window];
+    check(outputPanel.isKeyWindow, @"Command-0 from a clicked console skips the window of another document");
+    [otherText orderOut:nil];
     consoleBehavior = -1;
     // Closing the source/document invalidates callbacks and cancels the independent job.
     dir = directory(); completed = NO;
     [console startExecutable:@"/bin/sh" arguments:@[@"-c", @"sleep 10"] environment:@{@"PATH":@"/usr/bin:/bin"} directory:dir encoding:NSUTF8StringEncoding title:@"Sample" completion:^(NSURL *pdf) { completed = YES; }];
     [console invalidate];
     check(!console.window.isVisible && !exists(dir) && !console.job && !completed, @"invalidate closes and cleans only this Experiment");
-    puts("PASS: real controller input/output, console order with the floating Experiment panels, error-only console, output decoding, completion, replacement, failed launch and close cleanup, Show Without Changing Focus and Command-0 after a click (production AppKit controls, no displayed windows)");
+    puts("PASS: real controller input/output, console order with the floating Experiment panels, error-only console, output decoding, completion, replacement, failed launch and close cleanup, Show Without Changing Focus and Command-0 after a click, not to another document (production AppKit controls, no displayed windows)");
 } return 0; }
 '''
 with tempfile.TemporaryDirectory(prefix='texshop-experiment-console-') as tmp:

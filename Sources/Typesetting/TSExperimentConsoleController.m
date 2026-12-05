@@ -221,10 +221,14 @@ static NSRegularExpression *TSExperimentFileLineError(void)
 }
 
 // Show Console returns to the window this console was made key from, or else to the window
-// that was key last among those it returns to, as when the console is clicked.
+// that was key last among those it returns to, as when the console is clicked. Either way only
+// to a window acceptsReturnWindow takes.
 - (void)consoleDidBecomeKey
 {
-    self.returnWindow = self.pendingReturnWindow ?: [TSConsoleReturnTracker sharedTracker].lastWindow;
+    BOOL (^accepts)(NSWindow *) = self.acceptsReturnWindow;
+    self.returnWindow = TSConsoleReturnWindow(self.pendingReturnWindow, ^BOOL(NSWindow *window) {
+        return accepts != nil && accepts(window);
+    });
     self.pendingReturnWindow = nil;
 }
 
@@ -453,6 +457,7 @@ static NSRegularExpression *TSExperimentFileLineError(void)
     [self abort:nil];
     self.typesetHandler = nil;
     self.returnHandler = nil;
+    self.acceptsReturnWindow = nil;
     self.returnWindow = nil;
     [self close];
 }
