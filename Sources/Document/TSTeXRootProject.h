@@ -148,7 +148,8 @@ NS_SWIFT_NAME(TeXRootProjectCollector)
 /// small ones to check that the pieces add up to the whole).
 + (NSData *)sha256OfData:(NSData *)data pieceLength:(NSUInteger)pieceLength;
 /// Whether the file at `url` can be written: NO when it is read only, locked or without permission. Read from the
-/// disk each time, never from values the URL cached; YES when there is no file there.
+/// disk each time, never from values the URL cached, for the file a symbolic link leads to; YES when there is no file
+/// there, NO when it cannot be told (a folder on the way that cannot be entered).
 + (BOOL)canWriteFileAtURL:(NSURL *)url;
 
 - (instancetype)initWithRootURL:(NSURL *)rootURL codec:(TSTeXRootSourceCodec *)codec

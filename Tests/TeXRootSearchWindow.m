@@ -931,6 +931,31 @@ static void TestEntry(void)
     [manager setAttributes:@{NSFileImmutable: @NO} ofItemAtPath:lockedPath error:NULL];
     Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone,
           @"unlocked: it can be replaced in again");
+    // Opened through a symbolic link: the file it leads to decides.
+    NSString *linkPath = [Folder stringByAppendingPathComponent:@"link.tex"];
+    [manager createSymbolicLinkAtPath:linkPath withDestinationPath:lockedPath error:NULL];
+    NSURL *link = [NSURL fileURLWithPath:linkPath];
+    [manager setAttributes:@{NSFilePosixPermissions: @0444} ofItemAtPath:lockedPath error:NULL];
+    BOOL linkReadOnly = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:link numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    [manager setAttributes:@{NSFilePosixPermissions: @0644} ofItemAtPath:lockedPath error:NULL];
+    [manager setAttributes:@{NSFileImmutable: @YES} ofItemAtPath:lockedPath error:NULL];
+    BOOL linkLocked = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:link numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    [manager setAttributes:@{NSFileImmutable: @NO} ofItemAtPath:lockedPath error:NULL];
+    BOOL linkFree = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:link numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone;
+    [manager removeItemAtPath:linkPath error:NULL];
+    Check(linkReadOnly && linkLocked && linkFree, @"a document opened through a symbolic link: the file it leads to is read only or locked, or not");
+
+    // A folder on the way that cannot be entered: it cannot be told, so it is not written.
+    NSString *closedFolder = [Folder stringByAppendingPathComponent:@"closed"];
+    [manager createDirectoryAtPath:closedFolder withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *inside = [closedFolder stringByAppendingPathComponent:@"inside.tex"];
+    [@"x\n" writeToFile:inside atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    [manager setAttributes:@{NSFilePosixPermissions: @0000} ofItemAtPath:closedFolder error:NULL];
+    BOOL closedNotWritable = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:[NSURL fileURLWithPath:inside] numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    [manager setAttributes:@{NSFilePosixPermissions: @0755} ofItemAtPath:closedFolder error:NULL];
+    [manager removeItemAtPath:closedFolder error:NULL];
+    Check(closedNotWritable, @"a file in a folder that cannot be entered: search only (not taken for a file removed)");
+
     [manager removeItemAtPath:lockedPath error:NULL];
     Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone,
           @"no file there (removed since it was opened): not told as a file that cannot be written");

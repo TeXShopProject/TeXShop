@@ -2,6 +2,7 @@
 #import "TSTeXRootProject.h"
 #import "TSRootFileResolver.h"
 #import <CommonCrypto/CommonDigest.h>
+#include <sys/stat.h>
 #include <stdlib.h>
 
 static NSString *const TSTeXRootBackupFolderName = @"TeXShop Backups";
@@ -242,10 +243,14 @@ static const NSUInteger TSTeXRootHashPiece = 1u << 30;
     NSString *path = url.path;
     if (!path.length)
         return YES;
-    NSURL *fresh = [NSURL fileURLWithPath:path];
+    // The file itself, not a symbolic link to it (a document may be opened through one).
+    NSString *resolved = [NSURL fileURLWithPath:path].URLByResolvingSymlinksInPath.path ?: path;
+    // No file there (removed since): YES. A folder that cannot be entered, or any other error: NO.
+    struct stat status;
+    if (stat(resolved.fileSystemRepresentation, &status) != 0)
+        return errno == ENOENT;
+    NSURL *fresh = [NSURL fileURLWithPath:resolved];
     [fresh removeAllCachedResourceValues];
-    if (![fresh checkResourceIsReachableAndReturnError:NULL])
-        return YES;
     NSDictionary *values = [fresh resourceValuesForKeys:@[NSURLIsWritableKey, NSURLIsUserImmutableKey] error:NULL];
     return values && [values[NSURLIsWritableKey] boolValue] && ![values[NSURLIsUserImmutableKey] boolValue];
 }
