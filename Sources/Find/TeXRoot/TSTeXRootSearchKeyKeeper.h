@@ -3,16 +3,14 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// A document opened, or open, while a file chosen in the list opens: its windows, its file and the root its file
-/// names (nil if none), both with their symbolic links resolved.
+/// A document opened, or open, while a file chosen in the list opens: the document and its windows.
 NS_SWIFT_NAME(TeXRootSearchOpenedDocument)
 @interface TSTeXRootSearchOpenedDocument : NSObject
-- (instancetype)initWithWindows:(NSArray<NSWindow *> *)windows fileURL:(nullable NSURL *)fileURL rootURL:(nullable NSURL *)rootURL NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithDocument:(NSObject *)document windows:(NSArray<NSWindow *> *)windows NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
+@property (nonatomic, strong, readonly) NSObject *document;
 @property (nonatomic, copy, readonly) NSArray<NSWindow *> *windows;
-@property (nonatomic, copy, readonly, nullable) NSURL *fileURL;
-@property (nonatomic, copy, readonly, nullable) NSURL *rootURL;
 @end
 
 /// Keeps the key on the window of the list of the TeX sources of a root while a file chosen there with a click or
@@ -54,10 +52,11 @@ NS_SWIFT_NAME(TeXRootSearchKeyKeeper)
 
 /// Whether the window is one of the documents opened for a choice (`opened`) or one of their tabs, or one of a
 /// document opened after them (`later`) that TeXShop added to their tabs a second after they opened
-/// (`% !TEX useTabs`), or that is the root of such a document (opened with it), with all its windows (its Preview in
-/// a window of its own). `tabs` gives the tabs of a window.
+/// (`% !TEX useTabs`), or that such a document opens as its root, with all its windows (its Preview in a window of its
+/// own). `tabs` gives the tabs of a window; `opensRoot` whether a document opens another as its root when it opens.
 + (BOOL)window:(NSWindow *)window ofOpened:(NSArray<TSTeXRootSearchOpenedDocument *> *)opened
-         later:(NSArray<TSTeXRootSearchOpenedDocument *> *)later tabs:(NSArray<NSWindow *> *_Nullable (^)(NSWindow *window))tabs;
+         later:(NSArray<TSTeXRootSearchOpenedDocument *> *)later tabs:(NSArray<NSWindow *> *_Nullable (^)(NSWindow *window))tabs
+     opensRoot:(BOOL (^)(NSObject *document, NSObject *root))opensRoot;
 
 /// What the keeper follows; called by its own observers, and by the tests.
 - (void)windowDidBecomeKey:(NSWindow *)window;

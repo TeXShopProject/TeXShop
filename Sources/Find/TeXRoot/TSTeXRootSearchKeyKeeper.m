@@ -5,13 +5,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 @implementation TSTeXRootSearchOpenedDocument
 
-- (instancetype)initWithWindows:(NSArray<NSWindow *> *)windows fileURL:(nullable NSURL *)fileURL rootURL:(nullable NSURL *)rootURL
+- (instancetype)initWithDocument:(NSObject *)document windows:(NSArray<NSWindow *> *)windows
 {
     if (!(self = [super init]))
         return nil;
+    _document = document;
     _windows = [windows copy];
-    _fileURL = [fileURL copy];
-    _rootURL = [rootURL copy];
     return self;
 }
 
@@ -99,6 +98,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 + (BOOL)window:(NSWindow *)window ofOpened:(NSArray<TSTeXRootSearchOpenedDocument *> *)opened
          later:(NSArray<TSTeXRootSearchOpenedDocument *> *)later tabs:(NSArray<NSWindow *> *_Nullable (^)(NSWindow *window))tabs
+     opensRoot:(BOOL (^)(NSObject *document, NSObject *root))opensRoot
 {
     NSMutableArray<NSWindow *> *openedWindows = [NSMutableArray array];
     for (TSTeXRootSearchOpenedDocument *document in opened)
@@ -117,7 +117,7 @@ NS_ASSUME_NONNULL_BEGIN
                     tabbed = YES;
             BOOL root = NO;
             for (TSTeXRootSearchOpenedDocument *other in counted)
-                if (document.fileURL && other.rootURL && [document.fileURL.path isEqual:other.rootURL.path] && other != document)
+                if (other != document && opensRoot(other.document, document.document))
                     root = YES;
             if (tabbed || root) {
                 [owned addObjectsFromArray:document.windows];
