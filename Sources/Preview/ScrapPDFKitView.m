@@ -44,6 +44,7 @@
 #import "TSEncodingSupport.h"
 #import "TSColorSupport.h"
 #import "TSPreviewAppearance.h"
+#import "TSPreviewWindowFocus.h"
 #import "TSPreviewAutoscroll.h"
 #import "TSExperimentTheme.h"
 #import "TSMagnifyingGlass.h"
@@ -170,6 +171,7 @@ static const NSInteger TSExperimentToolCount = 4;
 - (void)viewDidMoveToWindow
 {
     [super viewDidMoveToWindow];
+    TSPreviewFollowOwnWindowFocus(self);
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center removeObserver:self name:SourceColorChangedNotification object:nil];
     [center removeObserver:self name:NSUserDefaultsDidChangeNotification object:SUD];
