@@ -63,6 +63,7 @@
 #import "TSDocumentWindowGlass.h"
 #import "TSColorSupport.h"
 #import "TSPreviewAppearance.h"  // added by Terada
+#import "TSPreviewWindowFocus.h"
 #import "TSPreviewSplitDivider.h"
 #import "TSPreviewAutoscroll.h"
 
@@ -10305,6 +10306,7 @@ else
         TSPreviewViewDidLayout(self);
     [self observePreviewAppearance];
     [self updateDarkModeInversion];
+    TSPreviewFollowOwnWindowFocus(self);
 }
 
 - (void)viewDidChangeEffectiveAppearance
