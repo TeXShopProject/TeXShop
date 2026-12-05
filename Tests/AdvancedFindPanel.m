@@ -913,6 +913,61 @@ static void TestPanel(NSString *_Nullable imageDirectory)
           && (settings.options & TSRegexFindDotMatchesLineSeparators) && panel.optionBoxes[0].state == NSControlStateValueOn,
           @"choosing a replacement puts back its strings, options and syntax");
     Check([settings.recentSearches.firstObject.findString isEqualToString:@"plain"], @"choosing does not change the order");
+    {
+        // Return and Enter choose the recent search the menu highlights, as a click does; with nothing highlighted, or
+        // on another item, they do nothing (#94, found on a real machine: a menu does not choose an item with a view)
+        NSEvent *(^key)(NSString *, unsigned short) = ^NSEvent *(NSString *characters, unsigned short code) {
+            return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil
+                                  characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:code];
+        };
+        NSEvent *returnKey = key(@"\r", 36), *enterKey = key([NSString stringWithFormat:@"%C", (unichar)NSEnterCharacter], 76);
+        void (^reset)(void) = ^{
+            settings.options = TSRegexFindDefaultOptions;
+            settings.findString = @"typed";
+            settings.replaceString = @"kept";
+            [panel reloadFromSettings];
+        };
+        BOOL (^untouched)(void) = ^BOOL {
+            return [settings.findString isEqualToString:@"typed"] && [settings.replaceString isEqualToString:@"kept"] && [panel.findField.string isEqualToString:@"typed"];
+        };
+        reset();
+        NSMenu *keys = [panel historyMenuForField:0];
+        id<NSMenuDelegate> delegate = keys.delegate;
+        NSView *first = keys.itemArray[1].view, *second = keys.itemArray[2].view;
+        Check(!first.acceptsFirstResponder && !second.acceptsFirstResponder, @"with nothing highlighted no recent search takes the keys, so the menu opens with nothing highlighted");
+        [first keyDown:returnKey];
+        [second keyDown:enterKey];
+        Check(untouched(), @"Return and Enter choose nothing when nothing is highlighted");
+        [delegate menu:keys willHighlightItem:keys.itemArray[1]];
+        Check(first.acceptsFirstResponder && !second.acceptsFirstResponder, @"the highlighted recent search takes the keys");
+        [second keyDown:returnKey];
+        Check(untouched(), @"Return chooses nothing in an item that is not highlighted");
+        [first keyDown:returnKey];
+        Check([settings.findString isEqualToString:@"plain"] && settings.replaceString.length == 0 && settings.options == (TSRegexFindDefaultOptions | TSRegexFindIgnoreCase)
+              && [panel.findField.string isEqualToString:@"plain"] && panel.optionBoxes[1].state == NSControlStateValueOn
+              && [settings.recentSearches.firstObject.findString isEqualToString:@"plain"] && settings.recentSearches.count == 2,
+              @"Return in the highlighted recent search puts it back as a click does, and notes nothing");
+        reset();
+        keys = [panel historyMenuForField:0];
+        delegate = keys.delegate;
+        [delegate menu:keys willHighlightItem:keys.itemArray[2]];
+        [keys.itemArray[2].view keyDown:enterKey];
+        Check([settings.findString isEqualToString:@"a\r\nb"] && settings.replaceString.length == 0 && settings.replacementSyntax == TSRegexReplacementSyntaxOgreKit
+              && (settings.options & TSRegexFindDotMatchesLineSeparators), @"Enter on the keypad chooses the highlighted recent search too");
+        reset();
+        keys = [panel historyMenuForField:0];
+        delegate = keys.delegate;
+        [delegate menu:keys willHighlightItem:keys.itemArray[1]];
+        [delegate menu:keys willHighlightItem:keys.itemArray.lastObject]; // Clear Recent Searches, an item without a view
+        [keys.itemArray[1].view keyDown:returnKey];
+        Check(untouched() && !keys.itemArray[1].view.acceptsFirstResponder && settings.recentSearches.count == 2,
+              @"Return chooses nothing once the highlight has moved to an item without a view");
+        [delegate menu:keys willHighlightItem:keys.itemArray[1]];
+        [delegate menuDidClose:keys];
+        [keys.itemArray[1].view keyDown:returnKey];
+        Check(untouched(), @"Return chooses nothing once the menu has closed");
+        [history performActionForItemAtIndex:2]; // back to the search the checks below start from
+    }
     // The replacement field's menu stays a list of strings, and changes only that field
     settings.replaceString = @"R1";
     [settings noteSearch:[settings currentSearchReplacing:YES]];

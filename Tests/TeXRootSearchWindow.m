@@ -485,6 +485,23 @@ static void TestWindow(NSString *images)
     TSAdvancedFindRecentSearch *noted = controller.settings.recentSearches.firstObject;
     Check(controller.settings.recentSearches.count == 1 && [noted.findString isEqualToString:@"eq:main"] && !noted.isReplacement,
           @"Return notes the search, not the replacement");
+    {
+        // The window's menu of recent searches is the panel's: Return chooses the highlighted search, as a click does,
+        // and nothing without a highlight (#94)
+        NSMenu *menu = [TSAdvancedFindPanelController.sharedPanelController historyMenuForField:0 width:300 settings:controller.settings];
+        NSView *row = menu.itemArray[1].view;
+        NSEvent *returnKey = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil
+                                            characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36];
+        controller.settings.findString = @"typed";
+        [row keyDown:returnKey];
+        Check([controller.settings.findString isEqualToString:@"typed"] && [window.findField.string isEqualToString:@"typed"],
+              @"Return in the menu of recent searches chooses nothing when nothing is highlighted");
+        [menu.delegate menu:menu willHighlightItem:menu.itemArray[1]];
+        [row keyDown:returnKey];
+        Check([controller.settings.findString isEqualToString:@"eq:main"] && [window.findField.string isEqualToString:@"eq:main"]
+              && controller.settings.recentSearches.count == 1, @"Return in the menu of recent searches puts back the highlighted search here");
+        Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation; }, 30);
+    }
     NSUInteger generation = model.generation;
     [controller.settings restoreRecentSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"eq:main" replaceString:@"eq:other" options:0
                                                                                   replacementSyntax:TSRegexReplacementSyntaxOgreKit]];
