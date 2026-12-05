@@ -973,7 +973,10 @@ static NSString *TSNewTextAnnotationContents(void)
           [theAnnotation removeAllAppearanceStreams];
       }
       if (annotCount > 0)
+      {
           [self noteAnnotationEdit];
+          [self annotationAppearanceChanged: [annotations firstObject]];
+      }
 
     
     [self setNeedsDisplay: YES];
@@ -2407,7 +2410,7 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     if (first == nil || second == nil || first == second || [first document] != document || [second document] != document
         || [first window] == nil || [second window] == nil)
         return;
-    NSArray<PDFAnnotation *> *annotations = [page annotations];
+    NSArray<PDFAnnotation *> *annotations = [[page annotations] copy];
     NSUInteger index = [annotations indexOfObjectIdenticalTo: annotation];
     if (index == NSNotFound)
         return;
@@ -2416,6 +2419,11 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         [page removeAnnotation: each];
     for (PDFAnnotation *each in again)
         [page addAnnotation: each];
+    // PDFKit puts the popup of a note on the page with it: one the page did not have (TeXShop takes it
+    // off a new note) is taken off again.
+    for (PDFAnnotation *each in [[page annotations] copy])
+        if ([annotations indexOfObjectIdenticalTo: each] == NSNotFound)
+            [page removeAnnotation: each];
     // A part that has it selected marks it where it is now.
     [first setNeedsDisplay: YES];
     [second setNeedsDisplay: YES];

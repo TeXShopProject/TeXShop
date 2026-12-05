@@ -17,14 +17,20 @@ checks, in the top part, in the bottom part, and with the Preview not split:
 - not split (the second part has no PDF, or shows it but is in no window), nothing is put again;
 - the annotations drawn over the changed one are put again with it, in the same order, and the
   selection stays;
-- split, the other part is drawn again too, so its own mark of a selected annotation follows it.
+- split, the other part is drawn again too, so its own mark of a selected annotation follows it;
+- a note (Text) keeps its page as it was: the popup TeXShop takes off a new note does not come back
+  when the note, or one under it, is put again, and a note read with its popup on the page keeps it
+  there once, in its place;
+- Remove Image Streams with nothing selected puts the page's annotations again when split.
 
 --mutation NAME breaks a production line, and the checks must fail:
   no-redraw (nothing is put on the page again), redraw-unsplit (put again also when not split),
   redraw-while-dragging (put again on every move of a drag), no-redraw-after-drag (not put again
   when the drag ends), popover-no-redraw (the popover does not ask for it), only-the-one (only the
   changed annotation is put again, and it comes on top of those drawn over it), no-mark-redraw (a
-  part that has the annotation selected keeps its mark where the annotation was).
+  part that has the annotation selected keeps its mark where the annotation was), popup-comes-back
+  (the popup of a new note comes back on the page), streams-one-part (Remove Image Streams is drawn
+  in one part only).
 """
 import subprocess, sys, tempfile
 from mutation_outcome import broken, not_made, require_failed_check, replace_counted
@@ -44,6 +50,8 @@ MUTATIONS = {
     'no-redraw-after-drag': ('s', '            if (dragged && _activeAnnotation)\n', '            if (NO && dragged && _activeAnnotation)\n'),
     'popover-no-redraw': ('popover', '            [(id<TSAnnotationSelecting>)view annotationAppearanceChanged:annotation];', '            ;'),
     'only-the-one': ('s', 'NSMakeRange(index, [annotations count] - index)', 'NSMakeRange(index, 1)'),
+    'popup-comes-back': ('s', '    for (PDFAnnotation *each in [[page annotations] copy])\n        if ([annotations indexOfObjectIdenticalTo: each] == NSNotFound)\n            [page removeAnnotation: each];\n', ''),
+    'streams-one-part': ('s', '          [self annotationAppearanceChanged: [annotations firstObject]];\n', ''),
     'no-mark-redraw': ('s', '    [first setNeedsDisplay: YES];\n    [second setNeedsDisplay: YES];\n', ''),
 }
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
@@ -67,6 +75,7 @@ down = between('- (BOOL)annotationMouseDown: (NSEvent *)theEvent', '// ---------
 drag = between('- (BOOL) annotationMouseDragged: (NSEvent *)theEvent', '// ------------------------------------------------------------------------------------------------------------- mouseUp')
 up = between('- (BOOL) annotationMouseUp: (NSEvent *)theEvent', '// ------------------------------------------------------------------------------------------------------------- keyDown')
 note = between('- (void) noteAnnotationEdit', '\n@end')
+streams = between('- (void) removeStreams', '\n}\n') + '\n}\n'
 
 source = r'''#import <Cocoa/Cocoa.h>
 #import <Quartz/Quartz.h>
@@ -136,7 +145,7 @@ static void LoggedRemove(PDFPage *self, SEL _cmd, PDFAnnotation *a) { [Log addOb
 - (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)annotationChanged {}
 - (void)delete:(id)sender {}
-''' + tools + select + reflect + inside + down + drag + up + note + r'''
+''' + tools + select + reflect + inside + down + drag + up + streams + note + r'''
 @end
 
 static NSEvent *Mouse(Probe *view, NSEventType type, NSPoint pagePoint, PDFPage *page)
@@ -144,6 +153,23 @@ static NSEvent *Mouse(Probe *view, NSEventType type, NSPoint pagePoint, PDFPage 
     NSPoint point = [view convertPoint:[view convertPoint:pagePoint fromPage:page] toView:nil];
     return [NSEvent mouseEventWithType:type location:point modifierFlags:0 timestamp:0
                           windowNumber:view.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+}
+
+static void Drag(Probe *view, PDFPage *page, PDFAnnotation *a, CGFloat dx, CGFloat dy)
+{
+    NSPoint start = NSMakePoint(NSMidX(a.bounds), NSMidY(a.bounds));
+    [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, start, page)];
+    [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, NSMakePoint(start.x + dx / 2, start.y + dy / 2), page)];
+    [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, NSMakePoint(start.x + dx, start.y + dy), page)];
+    [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, NSMakePoint(start.x + dx, start.y + dy), page)];
+}
+
+static NSString *Same(NSArray *before, NSArray *after)
+{
+    if (before.count != after.count) return [NSString stringWithFormat:@"%lu -> %lu annotations", (unsigned long)before.count, (unsigned long)after.count];
+    for (NSUInteger i = 0; i < before.count; i++)
+        if (before[i] != after[i]) return [NSString stringWithFormat:@"annotation %lu differs", (unsigned long)i];
+    return nil;
 }
 
 static NSString *Names(PDFPage *page)
@@ -238,6 +264,50 @@ static void RunCase(NSString *name, BOOL split, BOOL secondShowsPDFOutOfWindow, 
           [NSString stringWithFormat:@"%@: after the drag, put again: '%@', expected '%@'", name, [Log componentsJoinedByString:@" "], expected]);
     Check([Names(page) isEqual:@"under,middle,over"] && view->_activeAnnotation == under,
           [NSString stringWithFormat:@"%@: the order and the selection stay (%@)", name, Names(page)]);
+
+    // A new note: TeXShop takes its popup off the page; putting it again does not bring the popup back.
+    [view deSelectAll];
+    [view popupAnnotation:nil];
+    PDFAnnotation *note = page.annotations.lastObject;
+    note.userName = @"note";
+    NSRect noteBounds = note.bounds; noteBounds.origin.y -= 300; note.bounds = noteBounds;
+    Check([note.type isEqual:@"Text"] && note.popup != nil && [page.annotations indexOfObjectIdenticalTo:note.popup] == NSNotFound,
+          [NSString stringWithFormat:@"%@: a new note has a popup that is not on the page", name]);
+    NSArray *before = [page.annotations copy];
+    [view deSelectAll];
+    Drag(view, page, note, 20, -20);
+    NSString *differs = Same(before, page.annotations);
+    Check(differs == nil, [NSString stringWithFormat:@"%@: dragging a note leaves the page's annotations as they were (%@: %@)", name, differs, Names(page)]);
+    [view deSelectAll];
+    Drag(view, page, under, 10, 10);
+    differs = Same(before, page.annotations);
+    Check(differs == nil, [NSString stringWithFormat:@"%@: dragging an annotation under a note leaves the popup off the page (%@: %@)", name, differs, Names(page)]);
+
+    // A note read with its popup on the page keeps it there, once, in its place.
+    PDFAnnotation *read = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(400, 100, 24, 24) forType:PDFAnnotationSubtypeText withProperties:nil];
+    read.userName = @"read";
+    PDFAnnotation *popup = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(430, 100, 120, 60) forType:PDFAnnotationSubtypePopup withProperties:nil];
+    popup.userName = @"popup";
+    read.popup = popup;
+    [page addAnnotation:read];
+    if ([page.annotations indexOfObjectIdenticalTo:popup] == NSNotFound)
+        [page addAnnotation:popup];
+    before = [page.annotations copy];
+    [view deSelectAll];
+    Drag(view, page, under, 10, 10);
+    differs = Same(before, page.annotations);
+    Check(differs == nil, [NSString stringWithFormat:@"%@: a note read with its popup keeps it on the page once, in its place (%@: %@)", name, differs, Names(page)]);
+
+    // Remove Image Streams with nothing selected.
+    [view deSelectAll];
+    [view goToPage:page];
+    [Log removeAllObjects];
+    [view removeStreams:nil];
+    BOOL putAgain = [Log containsObject:@"-under"] && [Log containsObject:@"+under"];
+    Check(split ? putAgain : Log.count == 0,
+          [NSString stringWithFormat:@"%@: Remove Image Streams puts the page's annotations again %@ (%@)", name, split ? @"while split" : @"never when not split", [Log componentsJoinedByString:@" "]]);
+    differs = Same(before, page.annotations);
+    Check(differs == nil, [NSString stringWithFormat:@"%@: Remove Image Streams leaves the page's annotations as they were (%@)", name, differs]);
     [window close];
 }
 
