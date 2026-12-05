@@ -16,7 +16,8 @@ category (with stand-ins for TSDocument, MyPDFKitView and TSPreviewWindow) and c
 - the text popover: what commits and what discards (spec §3.6.3), the binding to the annotation,
   that a commit is an edit of the PDF, and that closing the bar's window keeps the text (Issue #92):
   also Close (Command-W) typed in the popover, which closes the window the annotation is in, the
-  popover closed by AppKit itself, and the Preview moving to another window;
+  popover closed by AppKit itself, and the Preview moving to another window; the window closing with the bar
+  leaves no band under the toolbar when it is shown again;
 - the color and font panels: closed by the bar only while they still serve its document (§3.7);
 - on macOS 26 and later, the controls on pieces of glass grouped as in the toolbar, over the soft
   scroll edge, so pages behind the bar show blurred around them and do not hide its icons.
@@ -92,6 +93,10 @@ MUTATIONS = {
     'bar-draws-outside': ('TSAnnotationBar.m', '    view.clipsToBounds = YES;\n', ''),
     # Taking the bar off or putting it back leaves the Preview's top inset and scroller at the old band (#85).
     'band-change-not-placed': ('TSDocument-AnnotationBar.m', '            TSPreviewViewDidLayout(part);\n', '            ;\n'),
+    # The window closing takes the bar off without placing the Preview again: a band stays under the toolbar (Issue #92).
+    'close-band-not-placed': ('TSDocument-AnnotationBar.m',
+        '    [self keepPreviewPlaceInWindow:attached while:^{\n        [self placeAnnotationBarInWindow:nil pane:nil];\n    }];\n}\n',
+        '    [self placeAnnotationBarInWindow:nil pane:nil];\n}\n'),
     'keeper-ignores-pane-band': ('TSPreviewScrollerKeeper.m', '        band += fmax(0, up.additionalSafeAreaInsets.top);\n', ''),
 }
 
@@ -632,6 +637,19 @@ static void TestEditModeAndTargets(void) {
                   [NSString stringWithFormat:@"%@ the bar, the Preview's top inset and scroller follow the band (%.1f, scroller %.1f, line %.1f)",
                    shown.boolValue ? @"after putting back" : @"after taking off", scroll.contentInsets.top * mag, NSMaxY(bar), line]);
         }
+        // The window closing takes the bar off too: shown again at the same size, the window is not
+        // laid out again, and the Preview under the toolbar must already follow the band (Issue #92).
+        [document annotationWindowWillClose:nil];
+        {
+            CGFloat mag = scroll.magnification > 1 ? scroll.magnification : 1;
+            NSScroller *scroller = scroll.verticalScroller;
+            NSRect bar = [scroller convertRect:scroller.bounds toView:nil];
+            CGFloat line = NSHeight([one.contentView frame]) - toolbar;
+            Check(fabs(scroll.contentInsets.top * mag - toolbar) < 1 && fabs(NSMaxY(bar) - line) < 1.5,
+                  [NSString stringWithFormat:@"after its window closes with the bar, the Preview's top inset and scroller follow the band (%.1f, scroller %.1f, line %.1f)",
+                   scroll.contentInsets.top * mag, NSMaxY(bar), line]);
+        }
+        [document showAnnotationBar];
         [document setAnnotationEditMode:YES];
         preview.windowIsSplit = wasSplit;
         first.scaleFactor = 1;
@@ -649,8 +667,31 @@ static void TestEditModeAndTargets(void) {
     // Closing another window does nothing; closing the bar's window leaves edit mode and takes the bar off.
     [document annotationWindowWillClose:one];
     Check(bar.attachedWindow == preview && document.annotationEditMode, @"another window closing changes nothing");
+    // The Preview window with the bar under its toolbar, its content under the toolbar: closing it
+    // places the Preview again for the band without the bar, as it is shown again at the same size (Issue #92).
+    NSScrollView *previewScroll = nil;
+    CGFloat previewInsetWithBar = 0;
+    if (@available(macOS 26.0, *)) {
+        preview.styleMask |= NSWindowStyleMaskFullSizeContentView;
+        [preview.contentView layoutSubtreeIfNeeded];
+        NSMutableArray *queue = [NSMutableArray arrayWithObject:first];
+        while (queue.count && !previewScroll) { NSView *v = queue.firstObject; [queue removeObjectAtIndex:0]; if ([v isKindOfClass:NSScrollView.class]) previewScroll = (NSScrollView *)v; else [queue addObjectsFromArray:v.subviews]; }
+        [TSPreviewScrollerKeeper installInView:first];
+        TSPreviewViewDidLayout(first);
+        previewInsetWithBar = previewScroll.contentInsets.top * (previewScroll.magnification > 1 ? previewScroll.magnification : 1);
+        Check(previewScroll != nil && first.window == preview && previewInsetWithBar >= NSHeight(barFrame), @"the Preview window's part counts the bar in its top inset");
+    }
     [document annotationWindowWillClose:preview];
     Check(bar.attachedWindow == nil && !document.annotationEditMode, @"the bar's window closing ends edit mode");
+    if (@available(macOS 26.0, *)) {
+        CGFloat mag = previewScroll.magnification > 1 ? previewScroll.magnification : 1;
+        CGFloat after = previewScroll.contentInsets.top * mag;
+        Check(previewScroll != nil && fabs(previewInsetWithBar - after - NSHeight(barFrame)) < 1,
+              [NSString stringWithFormat:@"after the Preview window closes with the bar, its top inset loses the bar (%.1f before, %.1f after, bar %.1f)",
+               previewInsetWithBar, after, NSHeight(barFrame)]);
+        preview.styleMask &= ~NSWindowStyleMaskFullSizeContentView;
+        TSPreviewViewDidLayout(first);
+    }
 
     // A narrow window gets wider when the bar is shown.
     NSRect frame = preview.frame; frame.size.width = 250; [preview setFrame:frame display:NO];

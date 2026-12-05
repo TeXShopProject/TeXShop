@@ -652,3 +652,5 @@
 "The annotations could not be saved to “%@”." = "Impossible d’enregistrer les annotations dans « %@ ».";
 /* A script asked for an action that would lose unsaved annotations (#92) */
 "The annotations of “%@” are not saved." = "Les annotations de « %@ » ne sont pas enregistrées.";
+/* What a new text annotation says at first, as in Preview (Issue #92) */
+"Text of a new text annotation" = "Texte";

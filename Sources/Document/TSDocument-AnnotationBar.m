@@ -209,7 +209,11 @@
     [_annotationBar.textPopover commitBeforeSaving];
     [self setAnnotationEditMode:NO];
     [_annotationBar closeSharedPanelsIfOwned];
-    [self placeAnnotationBarInWindow:nil pane:nil];
+    // As when the bar is hidden: the Preview follows the band it leaves, also under the toolbar,
+    // where the window shows it again at the same size.
+    [self keepPreviewPlaceInWindow:attached while:^{
+        [self placeAnnotationBarInWindow:nil pane:nil];
+    }];
 }
 
 - (void)annotationPartWillCollapse:(PDFView *)view
