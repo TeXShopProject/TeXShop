@@ -16,8 +16,10 @@ after loading them (ProductionLayout.inc):
 
 Static part:
   * the application calls these functions where it loads the nibs;
-  * the alerts that forget learned words, restore all shortcuts or replace a
-    theme mark that button as destructive;
+  * the alerts that forget learned words, restore all shortcuts, move a theme
+    or a stationery to the Trash, remove a menu shortcut or assign a shortcut
+    used by macros do not mark a button as destructive (the user chose the
+    action; Human Interface Guidelines, Alerts), and give Cancel Escape;
   * the OgreKit Find panel sources name no font, use no bold title bar font,
     no square history pop-ups and no fixed gray text;
   * the sources and Interface Builder files use no square or textured bezel
@@ -48,11 +50,19 @@ PRODUCTION = {
     'Sources/Preview/MyPDFKitView.m': ['TSFitLabelsBeforePopUps(self.imageTypeView);'],
     'Sources/Preview/MyPDFView.m': ['TSFitLabelsBeforePopUps(imageTypeView);'],
 }
-DESTRUCTIVE = {
-    'Sources/Editor/TSSpellSupport.m': '[alert addButtonWithTitle:NSLocalizedString(@"Forget Selected", @"")].hasDestructiveAction = YES;',
-    'Sources/Shortcuts/TSShortcutPaneController.m': '[alert addButtonWithTitle:NSLocalizedString(@"Restore All", @"")].hasDestructiveAction = YES;',
-    'Sources/Settings/TSSettingsThemeList.m': '[alert addButtonWithTitle:self.text(@"theme.list.moveToTrash")].hasDestructiveAction = YES;',
+# Confirmations of what the user chose: the action first (the default button, on the trailing side), Cancel with Escape.
+CHOSEN = {
+    'Sources/Editor/TSSpellSupport.m': ['[alert addButtonWithTitle:NSLocalizedString(@"Forget Selected", @"")];\n    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")].keyEquivalent = @"\\e";'],
+    'Sources/Shortcuts/TSShortcutPaneController.m': ['[alert addButtonWithTitle:NSLocalizedString(@"Restore All", @"")]; [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")].keyEquivalent = @"\\e";',
+                                                     '[alert addButtonWithTitle:NSLocalizedString(@"Assign", @"")];\n    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")].keyEquivalent = @"\\e";',
+                                                     'completion(response == NSAlertFirstButtonReturn && unchanged);'],
+    'Sources/Settings/TSSettingsThemeList.m': ['[alert addButtonWithTitle:self.text(@"theme.list.moveToTrash")];\n    [alert addButtonWithTitle:self.text(@"theme.list.cancel")].keyEquivalent = @"\\e";'],
+    'Sources/App/TSStationery.m': ['[alert addButtonWithTitle:NSLocalizedString(@"Move to Trash", @"File > New from Stationery: removes the stationery")];\n\t[alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"Cancel")].keyEquivalent = @"\\e";'],
+    'Sources/Macros/TSMacroEditor.m': ['[alert addButtonWithTitle:NSLocalizedString(@"OK", @"")];\n    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")].keyEquivalent = @"\\e";\n    return TSRunShortcutAlert(alert);',
+                                       'fromMenuItem:other[@"path"]] != NSAlertFirstButtonReturn) return;'],
 }
+# Only these confirm an action the user did not choose (a change discarded on the way): their button stays red.
+DESTRUCTIVE_ALLOWED = {'Sources/Document/TSDocument.m': 1, 'Sources/Document/TSDocument-AnnotationGuard.m': 1}
 OLD_BEZELS = re.compile(r'NSBezelStyle(ShadowlessSquare|SmallSquare|TexturedSquare|RoundRect|TexturedRounded|ThickSquare|ThickerSquare)\b'
                         r'|NS(ShadowlessSquare|SmallSquare|TexturedSquare|RoundRect|TexturedRounded|ThickSquare|ThickerSquare)BezelStyle\b')
 # Uses that other work on those windows replaces; each is counted per file.
@@ -76,9 +86,14 @@ def static_problems(base):
     for path, calls in PRODUCTION.items():
         text = (base / path).read_text(encoding='utf-8', errors='replace')
         problems += [f'{path} does not call {call}' for call in calls if call not in text]
-    for path, line in DESTRUCTIVE.items():
-        if line not in (base / path).read_text(encoding='utf-8', errors='replace'):
-            problems.append(f'{path}: the button is not marked destructive: {line}')
+    for path, lines in CHOSEN.items():
+        text = (base / path).read_text(encoding='utf-8', errors='replace')
+        problems += [f'{path}: the confirmation is not as the Human Interface Guidelines ask: {line}' for line in lines if line not in text]
+    for path in sorted((base / 'Sources').rglob('*.m')):
+        count = path.read_text(encoding='utf-8', errors='replace').count('hasDestructiveAction = YES')
+        relative = str(path.relative_to(base))
+        if count > DESTRUCTIVE_ALLOWED.get(relative, 0):
+            problems.append(f'{relative}: a button marked destructive ({count}); only an action the user did not choose is red')
     popup = (base / 'Sources/Preview/TSLinkPreviewView.m').read_text(encoding='utf-8')
     if 'NSFrameRect(bounds)' in popup or '[[NSBezierPath bezierPathWithRoundedRect:bounds xRadius:radius yRadius:radius] addClip];' not in popup:
         problems.append('Sources/Preview/TSLinkPreviewView.m draws a square popup')
@@ -179,7 +194,10 @@ MUTATIONS = {
     'small Encoding label': ('Sources/Windows/TSOlderPanelLayout.m', 'nearest.font = [NSFont systemFontOfSize:popUp.font.pointSize ?: NSFont.systemFontSize];', 'nearest.font = [NSFont systemFontOfSize:11];'),
     'bold OgreKit button': ('3rdparty/OgreKit-2.1.12-FindPanel/de.lproj/OgreAdvancedFindPanel.xib', '<font key="font" metaFont="smallSystem"/>',
                             '<font key="font" metaFont="titleBar" size="12" textStyle="headline"/>'),
-    'not destructive': ('Sources/Settings/TSSettingsThemeList.m', '.hasDestructiveAction = YES;', ';'),
+    'theme trash red again': ('Sources/Settings/TSSettingsThemeList.m', '[alert addButtonWithTitle:self.text(@"theme.list.moveToTrash")];', '[alert addButtonWithTitle:self.text(@"theme.list.moveToTrash")].hasDestructiveAction = YES;'),
+    'stationery Cancel without Escape': ('Sources/App/TSStationery.m', '[alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"Cancel")].keyEquivalent = @"\\e";', '[alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"Cancel")];'),
+    'Assign after Cancel': ('Sources/Shortcuts/TSShortcutPaneController.m', '[alert addButtonWithTitle:NSLocalizedString(@"Assign", @"")];\n    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")].keyEquivalent = @"\\e";', '[alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")];\n    [alert addButtonWithTitle:NSLocalizedString(@"Assign", @"")];'),
+    'a new red button': ('Sources/Editor/TSSpellSupport.m', '[alert addButtonWithTitle:NSLocalizedString(@"Forget Selected", @"")];', '[alert addButtonWithTitle:NSLocalizedString(@"Forget Selected", @"")].hasDestructiveAction = YES;'),
     'new square bezel': ('Sources/Find/TSAdvancedFindProgressSheet.m', '_cancelButton.bordered = NO;', '_cancelButton.bordered = NO; _cancelButton.bezelStyle = NSBezelStyleShadowlessSquare;'),
     'square link popup': ('Sources/Preview/TSLinkPreviewView.m', '[edge stroke];', '[edge stroke]; NSFrameRect(bounds);'),
     'gray link popup edge': ('Sources/Preview/TSLinkPreviewView.m', '[[NSColor blackColor] setStroke];', '[[NSColor colorWithWhite:0 alpha:0.35] setStroke];'),
@@ -198,7 +216,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-older-panels-') as tmp:
         print('FAIL', p) if not p.startswith('FAIL') else None
     if problems:
         sys.exit(f'FAIL: {len(problems)} problems')
-    print('PASS: older panels, notices, accessory labels, lists, destructive buttons, OgreKit Find panel sources and bezel styles')
+    print('PASS: older panels, notices, accessory labels, lists, confirmations of chosen actions, OgreKit Find panel sources and bezel styles')
     if args.mutations:
         missed = []
         for name, (path, old, new) in MUTATIONS.items():

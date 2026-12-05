@@ -408,8 +408,9 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     if (title == nil || [self isBundledTitle:title]) return;
     NSAlert *alert = [NSAlert new];
     alert.messageText = [NSString stringWithFormat:self.text(@"theme.list.deleteQuestion"), title];
-    [alert addButtonWithTitle:self.text(@"theme.list.moveToTrash")].hasDestructiveAction = YES;
-    [alert addButtonWithTitle:self.text(@"theme.list.cancel")];
+    // The user chose to delete: Move to Trash is the default button, not red (Human Interface Guidelines, Alerts).
+    [alert addButtonWithTitle:self.text(@"theme.list.moveToTrash")];
+    [alert addButtonWithTitle:self.text(@"theme.list.cancel")].keyEquivalent = @"\e";
     void (^answer)(NSModalResponse) = ^(NSModalResponse response) {
         if (response != NSAlertFirstButtonReturn) return;
         [self trashTitle:title];

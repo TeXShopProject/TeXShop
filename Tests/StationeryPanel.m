@@ -350,7 +350,10 @@ static void Behavior(NSString *work) {
     Check(s.minusButton.enabled, @"- is enabled with a stationery selected");
     LastAlert = nil;
     [s removeSelectedStationery:nil];
-    Check(LastAlert && [LastAlert.messageText containsString:@"“A”"] && LastAlert.buttons.count == 2 && LastAlert.buttons[0].hasDestructiveAction, @"- asks before moving the stationery to the Trash");
+    Check(LastAlert && [LastAlert.messageText containsString:@"“A”"] && LastAlert.buttons.count == 2, @"- asks before moving the stationery to the Trash");
+    // The user chose it: Move to Trash is the default button (Return), not red; Cancel has Escape.
+    Check([LastAlert.buttons[0].keyEquivalent isEqualToString:@"\r"] && !LastAlert.buttons[0].hasDestructiveAction && !LastAlert.buttons[1].hasDestructiveAction
+          && [LastAlert.buttons[1].keyEquivalent isEqualToString:@"\e"], @"Move to Trash is the default button and not red; Cancel has Escape");
     AlertHandler(NSAlertSecondButtonReturn);
     Check([fm fileExistsAtPath:[folder stringByAppendingPathComponent:@"A.tex"]], @"Cancel keeps the stationery");
     for (NSNumber *flags in @[@0, @(NSEventModifierFlagCommand)]) {
