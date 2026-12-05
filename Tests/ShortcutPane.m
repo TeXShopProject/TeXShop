@@ -910,6 +910,10 @@ int main(int argc,char **argv){@autoreleasepool{
    // The ⊖ is drawn, and the field looks the same whether the row is emphasized or not.
    REQUIRE(ink>=40);REQUIRE(changed==0);
    rowView.emphasized=NO;content.wantsLayer=layered;}
+  // The field is the one element with the key; the key's text is not a second one, the remove button is.
+  {NSArray *children=NSAccessibilityUnignoredChildren(pane.recorder.accessibilityChildren ?: @[]);
+   BOOL hasButton=NO;for(id child in children) if(child==pane.recorder.removeButton || child==pane.recorder.removeButton.cell) hasButton=YES;
+   REQUIRE(pane.recorder.isAccessibilityElement && ![children containsObject:pane.recorder.label] && ![children containsObject:pane.recorder.label.cell] && hasButton);}
   NSDictionary *saved=[TSIsolatedAppKitDefaults.values copy];
   // Escape ends recording, keeps the shortcut and gives the list the focus.
   REQUIRE([shell.window performKeyEquivalent:Event(@"\033",0,53)]);

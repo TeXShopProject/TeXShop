@@ -51,7 +51,9 @@ static const CGFloat TSRecorderTextInset = 4, TSRecorderTextGap = 2, TSRecorderR
     _shortcut = @"";
     _label = [TSShortcutFieldText labelWithString:@""];
     _label.alignment = NSTextAlignmentCenter; _label.lineBreakMode = NSLineBreakByTruncatingMiddle;
-    _label.accessibilityElement = NO; _label.identifier = @"shortcut.recorder-text";
+    // The field itself is the element and has the key as its value. The label's cell is an element
+    // of its own, whatever the view's flag says.
+    _label.accessibilityElement = NO; _label.cell.accessibilityElement = NO; _label.identifier = @"shortcut.recorder-text";
     NSString *remove = NSLocalizedString(@"Remove Shortcut", @"");
     NSImage *minus = [NSImage imageWithSystemSymbolName:@"minus.circle.fill" accessibilityDescription:remove] ?: [NSImage new];
     _removeButton = [TSShortcutRemoveButton buttonWithImage:minus target:nil action:NULL];
