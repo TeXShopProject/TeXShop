@@ -150,6 +150,7 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
     _storageOfFile = [NSMapTable strongToWeakObjectsMapTable];
     _isIncluded = ^BOOL(TSTeXRootProjectFile *file) { return YES; };
     _textViewForFile = ^NSTextView *_Nullable(TSTeXRootReplaceFile *file) { return nil; };
+    _documentURLForFile = ^NSURL *_Nullable(TSTeXRootReplaceFile *file) { return file.file.url; };
     _backupEncoderForOpenDocument = ^NSData *_Nullable (^(TSTeXRootReplaceFile *file))(BOOL *) {
         NSString *text = file.originalText;
         return ^NSData *_Nullable(BOOL *usedUTF8) { return [text dataUsingEncoding:NSUTF8StringEncoding]; };
@@ -386,6 +387,14 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
     NSTextStorage *viewStorage = view.textStorage;
     if (viewStorage && [self.notEditable containsObject:viewStorage]) {
         [self.records addObject:[[TSTeXRootReplaceRecord alloc] initWithFile:file status:TSTeXRootReplaceStatusNotApplied reason:TSTeXRootReplaceReasonNotEditable error:nil]];
+        [self applyToOpenDocumentAtIndex:index + 1];
+        return;
+    }
+    // Its file locked or made read-only since the list was made, or the way the document saves to it closed: the
+    // document is not changed, as it could not be saved (asked now, just before it would be replaced in).
+    NSURL *saveURL = viewStorage ? (self.documentURLForFile(file) ?: file.file.url) : nil;
+    if (saveURL && ![TSTeXRootProjectCollector canWriteFileAtURL:(NSURL *)saveURL]) {
+        [self.records addObject:[[TSTeXRootReplaceRecord alloc] initWithFile:file status:TSTeXRootReplaceStatusNotApplied reason:TSTeXRootReplaceReasonNotWritable error:nil]];
         [self applyToOpenDocumentAtIndex:index + 1];
         return;
     }

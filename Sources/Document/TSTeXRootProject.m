@@ -2,6 +2,8 @@
 #import "TSTeXRootProject.h"
 #import "TSRootFileResolver.h"
 #import <CommonCrypto/CommonDigest.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <stdlib.h>
 
 static NSString *const TSTeXRootBackupFolderName = @"TeXShop Backups";
@@ -234,6 +236,23 @@ static const NSUInteger TSTeXRootHashPiece = 1u << 30;
 + (NSData *)sha256OfData:(NSData *)data pieceLength:(NSUInteger)pieceLength
 {
     return TSTeXRootSHA256(data, MAX(pieceLength, (NSUInteger)1));
+}
+
++ (BOOL)canWriteFileAtURL:(NSURL *)url
+{
+    NSString *path = url.path;
+    if (!path.length)
+        return YES;
+    // Asked of the system now, along the path as it is written (through each folder named, ".." and symbolic links
+    // included, to the file a link leads to): nothing is cached. No file there (removed since): YES. A folder that
+    // cannot be entered, or any other error: NO.
+    const char *name = path.fileSystemRepresentation;
+    struct stat status;
+    if (stat(name, &status) != 0)
+        return errno == ENOENT;
+    if (status.st_flags & (UF_IMMUTABLE | SF_IMMUTABLE))
+        return NO; // locked
+    return access(name, W_OK) == 0;
 }
 
 + (BOOL)isCandidateName:(NSString *)name
@@ -519,8 +538,7 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
     file.sha256 = TSTeXRootSHA256((NSData *)data, TSTeXRootHashPiece);
     file.size = data.length;
 
-    NSDictionary *values = [url resourceValuesForKeys:@[NSURLContentModificationDateKey, NSURLLinkCountKey,
-                                                        NSURLIsWritableKey, NSURLIsUserImmutableKey] error:NULL];
+    NSDictionary *values = [url resourceValuesForKeys:@[NSURLContentModificationDateKey, NSURLLinkCountKey] error:NULL];
     file.modificationDate = values[NSURLContentModificationDateKey];
     if (!reading.decodedStrictly)
         file.searchOnlyReason = TSTeXRootSearchOnlyReasonUndecodable;
@@ -528,7 +546,7 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
         file.searchOnlyReason = TSTeXRootSearchOnlyReasonRoundTrip;
     else if ([values[NSURLLinkCountKey] integerValue] > 1)
         file.searchOnlyReason = TSTeXRootSearchOnlyReasonHardLink;
-    else if (![values[NSURLIsWritableKey] boolValue] || [values[NSURLIsUserImmutableKey] boolValue])
+    else if (![TSTeXRootProjectCollector canWriteFileAtURL:url])
         file.searchOnlyReason = TSTeXRootSearchOnlyReasonNotWritable;
     return file;
 }

@@ -30,6 +30,9 @@ typedef NS_ENUM(NSInteger, TSTeXRootReplaceReason) {
     TSTeXRootReplaceReasonUnexpectedChange,
     /// Writing the file failed: `error` (TSTeXRootReplaceErrorDomain) says how.
     TSTeXRootReplaceReasonError,
+    /// The open document's file could no longer be written just before it would be replaced in (read only, locked, no
+    /// permission, or a folder on the way the document saves through that cannot be entered).
+    TSTeXRootReplaceReasonNotWritable,
 } NS_SWIFT_NAME(TeXRootReplaceReason);
 
 NS_SWIFT_NAME(TeXRootReplaceRecord)
@@ -93,6 +96,9 @@ NS_SWIFT_NAME(TeXRootReplaceRun)
 @property (nonatomic, copy) BOOL (^isIncluded)(TSTeXRootProjectFile *file);
 /// The text view of an open document of the plan, nil when it is closed (main thread).
 @property (nonatomic, copy) NSTextView *_Nullable (^textViewForFile)(TSTeXRootReplaceFile *file);
+/// The URL an open document of the plan saves to (main thread); by default the file's own URL. It may name the file
+/// another way (a symbolic link, "..") than the URL the file was collected with.
+@property (nonatomic, copy) NSURL *_Nullable (^documentURLForFile)(TSTeXRootReplaceFile *file);
 /// The text storage of each open document of the plan when Replace All was approved (the confirmation sheet). Only
 /// that text storage is replaced in: a document opened again since (another text storage, even with the same text) is
 /// not (spec §2.5.1a). When nil, those of the start of the run stand.
