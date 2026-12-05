@@ -149,6 +149,8 @@
     // The annotation as it was when the mouse went down on it, for Undo of the drag.
     TSAnnotationLook *_dragLook;
     NSUInteger      _dragContent;
+    PDFAnnotation   *_dragAnnotation;
+    NSUInteger      _dragEditContent;
     BOOL            _resizing;
     BOOL           _resizeLineUsingEnd;
     BOOL            _resizeLineUsingStart;
@@ -477,6 +479,7 @@
 - (void) noteAnnotationEdit;
 - (void) annotationAppearanceChanged: (PDFAnnotation *) annotation;
 - (void) putNewAnnotation: (PDFAnnotation *) annotation onPage: (PDFPage *) page withoutPopup: (BOOL) withoutPopup;
+- (BOOL) annotationDragUnderway;
 - (void) annotationTextChanged: (PDFAnnotation *) annotation from: (TSAnnotationLook *) before content: (NSUInteger) contentBefore;
 - (void) toggleEditMode: (id)sender;
 

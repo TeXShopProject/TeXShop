@@ -131,6 +131,8 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
     BOOL _resizeLineUsingStart;
     TSAnnotationLook *_dragLook;
     NSUInteger _dragContent;
+    PDFAnnotation *_dragAnnotation;
+    NSUInteger _dragEditContent;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;

@@ -119,16 +119,17 @@ static BOOL TSIsFreeText(PDFAnnotation *annotation)
         annotation.quadrilateralPoints = self.quadrilateralPoints;
     if (!TSSame(now.contents, self.contents))
         annotation.contents = self.contents;
+    // An item that was not set is not set again: no color is the clear color PDFKit reads back as none.
     if (self.freeText && now.freeText) {
         if (now.alignment != self.alignment)
             annotation.alignment = self.alignment;
-        if (self.font && !TSSame(now.font, self.font))
+        if (!TSSame(now.font, self.font))
             annotation.font = self.font;
     }
-    if (self.textColor && now.textColor && self.fontColor && !TSSame(now.fontColor, self.fontColor))
+    if (self.textColor && now.textColor && !TSSame(now.fontColor, self.fontColor))
         annotation.fontColor = self.fontColor;
-    if (self.color && !TSSame(now.color, self.color))
-        annotation.color = self.color;
+    if (!TSSame(now.color, self.color))
+        annotation.color = self.color ?: NSColor.clearColor;
     if (self.interior && now.interior && !TSSame(now.interiorColor, self.interiorColor))
         annotation.interiorColor = self.interiorColor;
 }

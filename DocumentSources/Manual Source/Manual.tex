@@ -3798,7 +3798,7 @@ When \mnu{All Pages} is checked, the whole PDF file is saved, with or without an
 
 \subsection{Protection Against Losing Annotations}
 
-Annotations changed since the whole PDF file was last saved are unsaved. Before TeXShop typesets the document again, closes its Preview window, closes the document, quits or reads the PDF file again, it asks whether to save them. \mnu{Save} opens the Save dialog; this save always writes the whole PDF file, whatever the setting of \mnu{All Pages}. \mnu{Don't Save} goes on and the changes are lost; \mnu{Cancel} stops the action. Saving with \mnu{All Pages} unchecked does not count as saving the annotations.
+Annotations changed since the whole PDF file was last saved are unsaved. Before TeXShop typesets the document again, closes its Preview window, closes the document, quits or reloads the PDF file when you ask it to, it asks whether to save them. \mnu{Save} opens the Save dialog; this save always writes the whole PDF file, whatever the setting of \mnu{All Pages}. \mnu{Don't Save} goes on and the changes are lost; \mnu{Cancel} stops the action. Saving with \mnu{All Pages} unchecked does not count as saving the annotations. While annotations, or the text being typed for one, are unsaved, the Preview is not reloaded when another program changes the PDF file, and TeXShop does not ask.
 
 Annotations taken back with Undo or Redo to how they were last saved count as saved, and TeXShop does not ask; any other Undo or Redo makes them unsaved.
 

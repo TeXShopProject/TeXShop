@@ -1581,13 +1581,18 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     
     if (_activeAnnotation == NULL)
     {
+        _dragLook = nil;
+        _dragAnnotation = nil;
         return NO;
     }
     else
     {
         _mouseDownInAnnotation = YES;
+        // The drag is one action, of this annotation, whatever is selected when it ends.
+        _dragAnnotation = _activeAnnotation;
         _dragLook = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
         _dragContent = TSAnnotationContent([self document]);
+        _dragEditContent = _dragContent;
         // Selecting is allowed; moving and resizing are not while the PDF may not be edited.
         if (! TSAnnotationEditingAllowed([self document]))
             NSBeep();
@@ -1843,7 +1848,10 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         [self annotationChanged];
         if (! NSEqualRects(newBounds, currentBounds) ||
             ([self isArrow: _activeAnnotation] && ! NSEqualPoints([_activeAnnotation endPoint], wasEndPoint)))
+        {
             [self noteAnnotationEdit];
+            _dragEditContent = TSAnnotationContent([self document]);
+        }
         
         // Force redraw.
         dirtyRect = NSUnionRect(currentBounds, newBounds);
@@ -1881,12 +1889,21 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
                 [self annotationAppearanceChanged: _activeAnnotation];
             // One action for the drag, from the mouse going down to going up.
             TSAnnotationLook *before = _dragLook;
+            PDFAnnotation *moved = _dragAnnotation;
             _dragLook = nil;
-            if (dragged && _activeAnnotation && before)
+            _dragAnnotation = nil;
+            if (dragged && [moved page] && before)
             {
-                TSAnnotationLook *after = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
-                TSAnnotationHistoryRecordChange(self, _activeAnnotation, before,
-                    [after differsOnlyInPlaceFrom: before] ? TSAnnotationChangeMove : TSAnnotationChangeResize, _dragContent);
+                TSAnnotationLook *after = [TSAnnotationLook lookOfAnnotation: moved];
+                if ([after isEqualToLook: before])
+                {
+                    // Taken back to where it was: as before the drag, unless something else changed meanwhile.
+                    if (_dragEditContent != _dragContent && TSAnnotationContent([self document]) == _dragEditContent)
+                        TSAnnotationRestoreContent([self document], _dragContent);
+                }
+                else
+                    TSAnnotationHistoryRecordChange(self, moved, before,
+                        [after differsOnlyInPlaceFrom: before] ? TSAnnotationChangeMove : TSAnnotationChangeResize, _dragContent);
             }
             return YES;
         }
@@ -2360,6 +2377,9 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         
         if (! [self isArrow: theAnnotation])
             return;
+        // Already with its start at the origin (selected again, or put back by Undo): nothing to do.
+        if (NSEqualPoints(theAnnotation.startPoint, NSZeroPoint))
+            return;
         
         oldStartPoint = theAnnotation.startPoint;
         oldEndPoint = theAnnotation.endPoint;
@@ -2460,6 +2480,12 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 - (void) annotationTextChanged: (PDFAnnotation *) annotation from: (TSAnnotationLook *) before content: (NSUInteger) contentBefore
 {
     TSAnnotationHistoryRecordChange(self, annotation, before, TSAnnotationChangeText, contentBefore);
+}
+
+// The mouse went down on an annotation and has not gone up: Undo and Redo wait until the drag ends.
+- (BOOL) annotationDragUnderway
+{
+    return _mouseDownInAnnotation && _dragLook != nil;
 }
 
 - (NSUndoManager *) annotationUndoManager

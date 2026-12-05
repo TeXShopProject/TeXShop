@@ -363,6 +363,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)undo:(id)sender;
 - (void)redo:(id)sender;
 - (BOOL)mayUndoOrRedo:(BOOL)redo;
+- (BOOL)annotationDragUnderway;
 - (void)undoOrRedo:(BOOL)redo;
 - (void)turnPagesOfNewDocument;
 - (void)moveSplitToCorrectSpot:(NSInteger)index;
@@ -373,6 +374,8 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @implementation MyPDFKitView
 // The state kept for the next launch of TeXShop has its own test, run-preview-restore-state.py.
 - (void)previewStateChanged {}
+// Annotations are not dragged here; Undo and Redo of the annotations have their own test, run-annotation-undo.py.
+- (BOOL)annotationDragUnderway { return NO; }
 - (TSLinkPreviewView *)preview { return pinnedLinkPreview ?: linkPreview; }
 - (NSInteger)pageStyle { return pageStyle; }
 - (NSInteger)firstPageStyle { return firstPageStyle; }

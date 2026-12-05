@@ -2474,9 +2474,13 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     // A PDF no part shows any more, after a typeset run or a reload: Undo and Redo of its
     // annotations leave the history.
     NSMutableArray<PDFDocument *> *shown = [NSMutableArray array];
-    for (PDFView *part in @[self, (PDFView *)self.myDocument.myPDFKitView ?: self, (PDFView *)self.myDocument.myPDFKitView2 ?: self])
+    for (PDFView *part in @[self, (PDFView *)self.myDocument.myPDFKitView ?: self, (PDFView *)self.myDocument.myPDFKitView2 ?: self]) {
+        // Not while an annotation is being dragged: the drag becomes one action when it ends.
+        if ([part isKindOfClass:[MyPDFKitView class]] && [(MyPDFKitView *)part annotationDragUnderway])
+            return NO;
         if (part.document)
             [shown addObject:part.document];
+    }
     TSAnnotationHistoryForgetAllBut(undo, shown);
     if (!(redo ? undo.canRedo : undo.canUndo))
         return NO;

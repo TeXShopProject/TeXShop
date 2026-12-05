@@ -102,6 +102,8 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
     BOOL _resizing;
     TSAnnotationLook *_dragLook;
     NSUInteger _dragContent;
+    PDFAnnotation *_dragAnnotation;
+    NSUInteger _dragEditContent;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;

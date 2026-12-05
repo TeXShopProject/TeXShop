@@ -47,7 +47,7 @@ MUTATIONS = {
     'coalesce-always': ('TSAnnotationHistory.m', 'now - marker.lastChangeTime < 1.0', 'now - marker.lastChangeTime < 1000.0'),
     'back-at-end': ('TSAnnotationHistory.m', '            [order insertObject:each atIndex:at];\n', '            [order addObject:each];\n'),
     'popup-not-coming': ('TSAnnotationHistory.m', '        return @[annotation, popup];\n', '        return @[annotation];\n'),
-    'look-without-color': ('TSAnnotationHistory.m', '    if (self.color && !TSSame(now.color, self.color))\n', '    if (NO)\n'),
+    'look-without-color': ('TSAnnotationHistory.m', '    if (!TSSame(now.color, self.color))\n', '    if (NO)\n'),
     'dirty-by-generation': ('TSAnnotationGuard.m', '    return state != nil && state.content != state.savedContent;\n',
                             '    return state != nil && state.editGeneration != state.savedGeneration;\n'),
     'restore-keeps-generation': ('TSAnnotationGuard.m', '    TSAnnotationSetContent(state, content);\n', '    state.content = content;\n'),
@@ -55,7 +55,12 @@ MUTATIONS = {
     'text-kept': ('s', '    [self.myDocument annotationWillBeRemoved: annotation];\n    for (MyPDFKitView *part', '    for (MyPDFKitView *part'),
     'not-selected-after': ('s', '    if (document == [self document])\n        [self selectAnnotation: annotation];\n', ''),
     'streams-kept': ('s', '          TSAnnotationHistoryForget([self annotationUndoManager], [self document]);\n', ''),
-    'drag-not-recorded': ('s', '                TSAnnotationHistoryRecordChange(self, _activeAnnotation, before,', '                if (0) TSAnnotationHistoryRecordChange(self, _activeAnnotation, before,'),
+    'drag-not-recorded': ('s', '                    TSAnnotationHistoryRecordChange(self, moved, before,', '                    if (0) TSAnnotationHistoryRecordChange(self, moved, before,'),
+    'drag-undo-allowed': ('kit', '        if ([part isKindOfClass:[MyPDFKitView class]] && [(MyPDFKitView *)part annotationDragUnderway])\n            return NO;\n', ''),
+    'arrow-specialized-again': ('s', '        if (NSEqualPoints(theAnnotation.startPoint, NSZeroPoint))\n            return;\n', ''),
+    'no-color-kept': ('TSAnnotationHistory.m', '    if (!TSSame(now.color, self.color))\n        annotation.color = self.color ?: NSColor.clearColor;\n',
+                      '    if (self.color && !TSSame(now.color, self.color))\n        annotation.color = self.color;\n'),
+    'return-drag-unsaved': ('s', '                        TSAnnotationRestoreContent([self document], _dragContent);\n', '                        ;\n'),
     'delete-not-recorded': ('s', '            TSAnnotationHistoryRecordDelete(self, removed, page, order, contentBefore);\n', ''),
     'add-not-recorded': ('s', '        TSAnnotationHistoryRecordAdd(self, annotation, contentBefore);\n', '        ;\n'),
     'text-not-recorded': ('TSAnnotationTextPopover.m', '            [(id<TSAnnotationSelecting>)view annotationTextChanged:annotation from:before content:contentBefore];', ';'),
@@ -86,6 +91,7 @@ up = between(s, '- (BOOL) annotationMouseUp: (NSEvent *)theEvent', '// ---------
 delete = between(s, '- (void) delete: (id) sender', '\n}\n') + '\n}\n'
 font = between(s, '- (void) changeFont: (id) sender', '\n}\n') + '\n}\n'
 color = between(s, '- (void) changeColor: (id) sender', '\n}\n') + '\n}\n'
+arrows = between(s, '- (void)normalizeArrowAnnotation:', '// The routine below reverses') + between(s, '- (void)specializeArrowAnnotation:', '- (void)endTheSheetWithOK')
 thumb = between(s, '- (NSRect) resizeThumbForRect: (NSRect) inRect rotation:', '- (NSRect) resizeThumbForRectSmall')
 streams = between(s, '- (void) removeStreams', '\n}\n') + '\n}\n'
 allowed = between(s, '- (BOOL) annotationEditAllowed', '\n}\n') + '\n}\n'
@@ -158,6 +164,8 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
     BOOL _resizeLineUsingStart;
     TSAnnotationLook *_dragLook;
     NSUInteger _dragContent;
+    PDFAnnotation *_dragAnnotation;
+    NSUInteger _dragEditContent;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
@@ -176,13 +184,11 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 - (BOOL)isTextLine:(PDFAnnotation *)a { return NO; }
 - (BOOL)isCircleOrSquare:(PDFAnnotation *)a { return NO; }
 - (NSRect)lineEndRectFromBounds:(NSRect)bounds { return NSZeroRect; }
-- (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
-- (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)annotationChanged {}
 - (BOOL)validateUndoItem:(NSMenuItem *)anItem {
 ''' + menu + r'''
 }
-''' + tools + select + reflect + inside + down + drag + up + delete + font + color + thumb + streams + allowed + note + undo + r'''
+''' + tools + select + reflect + inside + down + drag + up + delete + font + color + arrows + thumb + streams + allowed + note + undo + r'''
 @end
 
 // The Colors and Fonts panels, as the senders of changeColor: and changeFont:.
@@ -476,6 +482,66 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     NSUInteger count = page.annotations.count;
     Undo();
     C(turned == 2 && page.annotations.count == count, @"Undo then turns the page back and leaves the old PDF alone");
+
+    // On the new PDF: a text annotation without a background.
+    PDFPage *fresh = [next pageAtIndex:0];
+    Act(undo, ^{ [view deSelectAll]; [view textAnnotation:nil]; });
+    PDFAnnotation *T = fresh.annotations.lastObject;
+    T.bounds = NSMakeRect(200, 300, 100, 25);
+    NSColor *none = T.color;
+    TSAnnotationNoteFullSave(next, TSAnnotationEditGeneration(next));
+    [view selectAnnotation:T];
+    panel.color = NSColor.blueColor;
+    Act(undo, ^{ [view changeColor:(id)panel]; });
+    C(T.color.alphaComponent > 0 && TSAnnotationIsDirty(next), @"a text annotation without a background gets one (%@)", T.color);
+    Undo();
+    C((T.color == nil || T.color.alphaComponent == 0) && !TSAnnotationIsDirty(next), @"Undo takes the background away again (%@, was %@), and it is saved", T.color, none);
+    Redo();
+    C(T.color.alphaComponent > 0 && TSAnnotationIsDirty(next), @"Redo gives it the background again (%@)", T.color);
+    Undo();
+
+    // Undo while an annotation is dragged waits for the drag to end.
+    [view deSelectAll];
+    NSRect tWas = T.bounds;
+    NSPoint grab = NSMakePoint(NSMidX(tWas), NSMidY(tWas));
+    NSPoint away = NSMakePoint(grab.x + 40, grab.y - 30);
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grab, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, away, fresh)]; });
+    NSString *during = Title(actor, NO);
+    beeps = 0;
+    Undo();
+    C([during hasPrefix:@"off"] && beeps == 1 && !NSEqualRects(T.bounds, tWas) && TSAnnotationIsDirty(next),
+      @"while an annotation is dragged, Undo is off and changes nothing (%@, %d beeps)", during, beeps);
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, away, fresh)]; });
+    C([Title(actor, NO) isEqual:@"Undo Move Annotation"], @"once the drag ends, Edit says '%@'", Title(actor, NO));
+    Undo();
+    C(NSEqualRects(T.bounds, tWas) && !TSAnnotationIsDirty(next), @"Undo then puts it back, saved (%@)", NSStringFromRect(T.bounds));
+
+    // A drag back to where it started changes nothing.
+    NSString *undoTitle = Title(actor, NO);
+    [view deSelectAll];
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grab, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, away, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, grab, fresh)]; });
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, grab, fresh)]; });
+    C(NSEqualRects(T.bounds, tWas) && !TSAnnotationIsDirty(next) && [Title(actor, NO) isEqual:undoTitle],
+      @"a drag back to its start leaves it saved and adds no action (%@, %@)", NSStringFromRect(T.bounds), Title(actor, NO));
+
+    // An arrow pointing to the left keeps its ends when its color is undone.
+    PDFAnnotation *arrow = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(80, 100, 100, 50) forType:PDFAnnotationSubtypeLine withProperties:nil];
+    arrow.startPoint = NSMakePoint(100, 0); arrow.endPoint = NSMakePoint(0, 50);
+    [fresh addAnnotation:arrow];
+    [view selectAnnotation:arrow];
+    NSPoint (^End)(BOOL) = ^NSPoint(BOOL start) { NSPoint p = start ? arrow.startPoint : arrow.endPoint; return NSMakePoint(arrow.bounds.origin.x + p.x, arrow.bounds.origin.y + p.y); };
+    NSPoint from = End(YES), to = End(NO);
+    TSAnnotationNoteFullSave(next, TSAnnotationEditGeneration(next));
+    panel.color = NSColor.redColor;
+    Act(undo, ^{ [view changeColor:(id)panel]; });
+    Undo();
+    C(NSEqualPoints(End(YES), from) && NSEqualPoints(End(NO), to) && !TSAnnotationIsDirty(next),
+      @"Undo of an arrow's color leaves its ends (%@ -> %@, was %@ -> %@), saved", NSStringFromPoint(End(YES)), NSStringFromPoint(End(NO)), NSStringFromPoint(from), NSStringFromPoint(to));
+    Redo();
+    C(NSEqualPoints(End(YES), from) && NSEqualPoints(End(NO), to), @"Redo too");
 
     [window close];
 }
