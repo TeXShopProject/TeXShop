@@ -7,8 +7,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Return opens to show its item (Issue #45), as it stays there when the file is open already. TeXShop makes a
 /// document's windows key when it opens and again up to a second later, so for `interval` after the file opened, the
 /// key goes back to the list each time one of its windows takes it.
-/// A choice brought to the front (a double click), a click in another window and the closing of the list's window
-/// end the keeping of every choice made before.
+/// A choice brought to the front (a double click), a click in another window, a command of a menu or Command-` that
+/// leaves the key elsewhere, another application made active and the closing of the list's window end the keeping of
+/// every choice made before.
 NS_SWIFT_NAME(TeXRootSearchKeyKeeper)
 @interface TSTeXRootSearchKeyKeeper : NSObject
 
@@ -35,6 +36,8 @@ NS_SWIFT_NAME(TeXRootSearchKeyKeeper)
 /// What the keeper follows; called by its own observers, and by the tests.
 - (void)windowDidBecomeKey:(NSWindow *)window;
 - (void)mouseDownInWindow:(nullable NSWindow *)window;
+- (void)menuDidSendAction;
+- (void)keyDownWithKeyCode:(unsigned short)keyCode modifierFlags:(NSEventModifierFlags)flags;
 
 /// For the tests: the time, whether the list's window is on screen, the key window, and how the key is given back.
 @property (nonatomic, copy) NSDate *(^clock)(void);

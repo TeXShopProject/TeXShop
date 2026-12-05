@@ -554,13 +554,32 @@ static char TSOpenDocumentsSnapshotKey;
 }
 
 /// The windows of a document, its sheets and panels left out.
-+ (BOOL)window:(NSWindow *)window belongsToDocument:(TSDocument *)document
++ (NSArray<NSWindow *> *)windowsOfDocument:(TSDocument *)document
 {
-    if (window == [document textWindow] || window == [document fullSplitWindow] || window == document.pdfKitWindow)
-        return YES;
-    for (NSWindowController *controller in document.windowControllers)
-        if (controller.window == window)
-            return YES;
+    NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
+    NSWindow *text = [document textWindow], *oneWindow = [document fullSplitWindow], *preview = document.pdfKitWindow;
+    if (text)
+        [windows addObject:text];
+    if (oneWindow)
+        [windows addObject:oneWindow];
+    if (preview)
+        [windows addObject:preview];
+    for (NSWindowController *controller in document.windowControllers) {
+        NSWindow *window = controller.window;
+        if (window)
+            [windows addObject:window];
+    }
+    return windows;
+}
+
+/// Whether the window is one of the documents', or a tab of one of their windows (TeXShop adds the windows of other
+/// documents to a source's tabs, opening them if needed, a second after it opens).
++ (BOOL)window:(NSWindow *)window belongsToDocuments:(NSArray<TSDocument *> *)documents
+{
+    for (TSDocument *document in documents)
+        for (NSWindow *own in [self windowsOfDocument:document])
+            if (own == window || [own.tabbedWindows containsObject:window])
+                return YES;
     return NO;
 }
 
@@ -578,7 +597,7 @@ static char TSOpenDocumentsSnapshotKey;
         }
     }
     // Opened, the file's windows take the key; when it was chosen with a click or Return, the key goes back to the
-    // list as when the file is open (also from a root this file opens: the documents not open now).
+    // list as when the file is open (also from the documents opened with it, like its root).
     NSHashTable<NSDocument *> *openBefore = [NSHashTable weakObjectsHashTable];
     for (NSDocument *document in NSDocumentController.sharedDocumentController.documents)
         [openBefore addObject:document];
@@ -592,16 +611,13 @@ static char TSOpenDocumentsSnapshotKey;
         [entry selectItem:item inFile:file document:opened front:front];
         if (front)
             return;
-        __weak TSDocument *weakOpened = opened;
+        NSHashTable<TSDocument *> *openedWith = [NSHashTable weakObjectsHashTable];
+        [openedWith addObject:opened];
+        for (NSDocument *other in NSDocumentController.sharedDocumentController.documents)
+            if ([other isKindOfClass:[TSDocument class]] && ![openBefore containsObject:other])
+                [openedWith addObject:(TSDocument *)other];
         [entry.keyKeeper keepKeyFromWindowsOfChoice:choice opened:^BOOL(NSWindow *window) {
-            TSDocument *chosen = weakOpened;
-            if (chosen && [TSTeXRootSearchEntry window:window belongsToDocument:chosen])
-                return YES;
-            for (NSDocument *other in NSDocumentController.sharedDocumentController.documents)
-                if (other != chosen && [other isKindOfClass:[TSDocument class]] && ![openBefore containsObject:other]
-                    && [TSTeXRootSearchEntry window:window belongsToDocument:(TSDocument *)other])
-                    return YES;
-            return NO;
+            return [TSTeXRootSearchEntry window:window belongsToDocuments:openedWith.allObjects];
         }];
     }];
 }

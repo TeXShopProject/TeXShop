@@ -1244,6 +1244,44 @@ static void TestKeyKeeper(void)
     [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
     Spin(^BOOL { return NO; }, 0.05);
     Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"a list's window not on screen does not take the key");
+    // A command of a menu (also with its key) that leaves the key in another window ends the keeping: a window
+    // chosen in the Window menu, a new document. One that leaves the key on the list (Copy) does not.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [keeper menuDidSendAction];
+    Check(keeper.keeping, @"a menu command that leaves the key on the list keeps the keeping");
+    KeeperKey = source;
+    [keeper windowDidBecomeKey:source];
+    [keeper menuDidSendAction];
+    Spin(^BOOL { return NO; }, 0.05);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"a window chosen with a menu command keeps the key");
+    // Command-` ends it too; Command-Y in the list does not.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [keeper keyDownWithKeyCode:16 modifierFlags:NSEventModifierFlagCommand];
+    Check(keeper.keeping, @"Command-Y in the list keeps the keeping");
+    [keeper keyDownWithKeyCode:50 modifierFlags:NSEventModifierFlagCommand | NSEventModifierFlagShift];
+    KeeperTakeKey(source);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"Command-` ends the keeping");
+    // Another application made active ends it.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidResignActiveNotification object:NSApp];
+    Check(!keeper.keeping, @"another application made active ends the keeping");
+    // A window that becomes one of the file's only after it took the key (added to its tabs): given back.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    __block BOOL tabbed = NO;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:^BOOL(NSWindow *window) { return window == source || (tabbed && window == other); }];
+    KeeperKey = other;
+    [keeper windowDidBecomeKey:other];
+    tabbed = YES;
+    Spin(^BOOL { return KeeperKey == list; }, 1);
+    Check(KeeperKey == list && KeeperGives == 1, @"a window added to the opened file's tabs gives the key back");
+
     // The list's own window is never given back to itself.
     keeper = Keeper(list);
     choice = [keeper beginChoiceInFront:NO];

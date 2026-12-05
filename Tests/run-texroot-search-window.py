@@ -60,6 +60,9 @@ MUTATIONS = {
     'the key is kept for good': ('TSTeXRootSearchKeyKeeper.m', 'return [kept.deadline compare:now] != NSOrderedDescending;', 'return NO;'),
     'a click in another window does not end the keeping': ('TSTeXRootSearchKeyKeeper.m', '    if (window && window == self.listWindow)\n        return;', '    return;'),
     'an overtaken choice is kept': ('TSTeXRootSearchKeyKeeper.m', '    if (choice <= self.endedChoice)\n        return;\n', ''),
+    'a menu command that leaves the key elsewhere is undone': ('TSTeXRootSearchKeyKeeper.m', '    if (key && key != self.listWindow)\n        [self stopKeeping];', '    (void)key;'),
+    'Command-` is undone': ('TSTeXRootSearchKeyKeeper.m', '    if (keyCode == 50 && (flags & NSEventModifierFlagCommand))\n        [self stopKeeping];', '    (void)keyCode;'),
+    'the window is judged before AppKit has finished': ('TSTeXRootSearchKeyKeeper.m', '    if (!self.keeping)\n        return;\n    // Decided', '    if (![self keepsWindow:window])\n        return;\n    // Decided'),
     '.TEX counts as .tex': ('TSTeXRootEntryRules.m', 'return [url.pathExtension isEqualToString:@"tex"];', 'return [url.pathExtension.lowercaseString isEqualToString:@"tex"];'),
 }
 
