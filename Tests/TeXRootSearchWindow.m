@@ -800,10 +800,10 @@ static void TestWindowWithoutSets(void)
     TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory];
     TSTeXRootSearchWindowController *window = [[TSTeXRootSearchWindowController alloc] initWithFindController:controller library:library];
     __block NSUInteger edits = 0;
-    __block BOOL namedSet = NO;
+    __block NSString *editedName = nil;
     window.editSetHandler = ^(NSString *_Nullable name) {
         edits++;
-        namedSet = name != nil;
+        editedName = name;
     };
     DelayRunsAtOnce = YES;
     [window openForRootURL:RootURL() environment:Environment() mode:TSTeXRootSearchModeMultipleReplace setName:nil];
@@ -814,7 +814,7 @@ static void TestWindowWithoutSets(void)
           @"with no set the pop-up is empty and cannot be pressed, also after the window is brought up to date");
     Check(window.editSetButton.enabled, @"with no set Edit… can be pressed");
     [window.editSetButton sendAction:window.editSetButton.action to:window.editSetButton.target];
-    Check(edits == 1 && !namedSet, @"with no set Edit… opens the Multiple Replace window without a set");
+    Check(edits == 1 && editedName == nil, @"with no set Edit… opens the Multiple Replace window without a set");
     TSRegexReplacementRule *rule = [[TSRegexReplacementRule alloc] initWithFindString:@"\\eqref" replaceString:@"\\cref" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil];
     [library saveSet:[[TSRegexMultipleReplace alloc] initWithRules:@[rule] textualOptions:0 regularExpressionOptions:0 replacementSyntax:TSRegexReplacementSyntaxICU] named:@"New" error:NULL];
     Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation; }, 30);
@@ -824,7 +824,7 @@ static void TestWindowWithoutSets(void)
           @"a set made in the Multiple Replace window is shown and chosen");
     Check(model.numberOfItems == 3, [NSString stringWithFormat:@"the new set is searched: %lu", (unsigned long)model.numberOfItems]);
     [window.editSetButton sendAction:window.editSetButton.action to:window.editSetButton.target];
-    Check(edits == 2 && namedSet, @"Edit… then shows the chosen set");
+    Check(edits == 2 && [editedName isEqualToString:@"New"], @"Edit… then shows the chosen set");
     [window close];
     DelayRunsAtOnce = NO;
 }

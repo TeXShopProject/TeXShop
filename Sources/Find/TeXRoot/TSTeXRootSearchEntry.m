@@ -119,8 +119,10 @@ static char TSOpenDocumentsSnapshotKey;
         controller.editSetHandler = ^(NSString *_Nullable name) {
             TSMultipleReplaceWindowController *window = TSMultipleReplaceMenu.sharedMenu.windowController;
             [window reloadSets];
-            if (name)
-                [window selectSetNamed:name];
+            if (name) {
+                NSString *shown = name;
+                [window selectSetNamed:shown];
+            }
             [window showWindow:nil];
         };
         controller.replaceAllHandler = ^(TSTeXRootSearchWindowController *window) { [window beginReplaceAll]; };
