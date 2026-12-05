@@ -10,6 +10,7 @@ outside this repository.
 """
 from pathlib import Path
 import argparse, os, subprocess, sys, tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args
 
 MUTATIONS = {
@@ -223,10 +224,19 @@ static TSContentWidthResult finish(ProbeView *view) {
     return result;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         NSString *root = [NSString stringWithUTF8String:argv[1]];
         [NSApplication sharedApplication];
+        // After NSApplication, which installs a handler of its own.
+        NSSetUncaughtExceptionHandler(FailOnException);
         NSData *data = pdfPages(@[
             @{@"media": @"[0 0 200 100]", @"rotate": @0, @"stream": @"0 g\n10 20 30 40 re f"},
             @{@"media": @"[0 0 200 100]", @"rotate": @0, @"stream": @""},
@@ -609,30 +619,27 @@ with tempfile.TemporaryDirectory() as temp:
     snapshot = (root / 'Sources/Preview/TSExternalPDFSnapshot.m').read_text()
     if args.mutation in SNAPSHOT_MUTATIONS:
         old, new = SNAPSHOT_MUTATIONS[args.mutation]
-        assert snapshot.count(old) == 1, args.mutation
-        snapshot = snapshot.replace(old, new)
+        snapshot = replace_counted(snapshot, old, new, args.mutation)
     elif args.mutation:
         old, new = MUTATIONS[args.mutation]
-        found = source.count(old)
-        expect = 2 if args.mutation == 'crop-includes-outside' else 1
-        assert found == expect, f'{args.mutation}: found {found}, wanted {expect}'
-        source = source.replace(old, new)
+        source = replace_counted(source, old, new, args.mutation, 2 if args.mutation == 'crop-includes-outside' else 1)
         if args.mutation == 'encrypted-allowed':
-            second = 'CGPDFDocumentIsEncrypted(document) || '
-            assert source.count(second) == 1, source.count(second)
-            source = source.replace(second, '')
+            source = replace_counted(source, 'CGPDFDocumentIsEncrypted(document) || ', '', args.mutation)
     (temp / 'TSContentWidth.m').write_text(source)
     (temp / 'TSExternalPDFSnapshot.m').write_text(snapshot)
     (temp / 'test.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
-                    '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'), str(temp / 'TSContentWidth.m'),
-                    str(temp / 'TSExternalPDFSnapshot.m'), '-I', str(root / 'Sources/Preview'), '-o', str(temp / 'test')], check=True)
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
+                            '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'), str(temp / 'TSContentWidth.m'),
+                            str(temp / 'TSExternalPDFSnapshot.m'), '-I', str(root / 'Sources/Preview'), '-o', str(temp / 'test')], capture_output=True, text=True)
+    if build.returncode:
+        broken('the probe did not compile: ' + build.stderr[-2000:])
     env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(work) + '/')
     result = subprocess.run([str(temp / 'test'), str(work)], capture_output=True, text=True, env=env, timeout=300)
     output = result.stdout + result.stderr
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation + '\n' + output
-        print('PASS: detected mutation ' + args.mutation + ': ' + output.strip().splitlines()[-1])
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected\n' + output)
+        print(f'PASS: detected mutation {args.mutation}: ' + next(line.strip() for line in output.splitlines() if line.lstrip().startswith('FAIL')))
     else:
         print(output.strip())
         sys.exit(result.returncode)

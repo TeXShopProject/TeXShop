@@ -48,9 +48,18 @@ static CGFloat Width(NSRange characters) {
 static NSArray<NSValue *> *Ranges(void) { Layout(); return layout.tokenRanges; }
 static void Type(NSString *text) { [view insertText:text replacementRange:view.selectedRange]; }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
 
     // Which occurrences are tokens: the ones the macro replaces.
     REQUIRE([Tokens(@"\\begin{#SEL#}#INS# #INS# #PASTE# •‹note #SEL#› • #FILEPATH#") isEqual:(@[@"7:#SEL#", @"13:#INS#", @"25:#PASTE#", @"33:•", @"40:#SEL#", @"47:•"])]);

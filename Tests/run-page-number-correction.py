@@ -28,6 +28,7 @@ import argparse
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from production_fragments import method, verify_embedded
 
 MUTATIONS = {
@@ -57,8 +58,7 @@ fragments = [('complete method: ' + s, view_source, m) for s, m in zip(signature
 if args.mutation:
     where, old, new = MUTATIONS[args.mutation]
     i = next(i for i, s in enumerate(signatures) if s.startswith(where))
-    assert view_methods[i].count(old) == 1, args.mutation
-    view_methods[i] = view_methods[i].replace(old, new)
+    view_methods[i] = replace_counted(view_methods[i], old, new, args.mutation)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -120,9 +120,18 @@ static void expect(NSString *what, NSInteger index, NSString *shown) {
         check([field.stringValue isEqual: shown], [NSString stringWithFormat:@"%@: the box shows %@, not %@", what, shown, field.stringValue]);
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     PDFDocument *pdf = [[PDFDocument alloc] init];
     for (NSInteger i = 0; i < 8; i++)   // iii front matter pages and 5 of the main material
         [pdf insertPage: [[PDFPage alloc] init] atIndex: i];
@@ -218,13 +227,19 @@ if not args.mutation:
 with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     (temp / 'test.m').write_text(program, encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'PDFKit',
-                    '-I', str(root / 'Tests'), str(temp / 'test.m'), '-o', str(temp / 'test')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'PDFKit',
+                            '-I', str(root / 'Tests'), str(temp / 'test.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     result = subprocess.run([str(temp / 'test')], capture_output=True, text=True)
     output = result.stdout + result.stderr
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
-        print('PASS: detected mutation ' + args.mutation + ': ' + output.strip().splitlines()[-1])
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
     else:
         print(output.strip())
+        if result.returncode and not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
         sys.exit(result.returncode)

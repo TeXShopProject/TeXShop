@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 from source_tree import include_args, source_file
+from mutation_outcome import broken, probe_check_failed, replace_counted
 
 root = Path(__file__).resolve().parents[1]
 interfaces = root / 'Resources/Interfaces'
@@ -108,37 +109,53 @@ with tempfile.TemporaryDirectory(prefix='texshop-glyph-popover-') as tmp:
     if args.mutation:
         mutation = MUTATIONS[args.mutation]
         name, old, new = mutation if len(mutation) == 3 else ('TSGlyphPopoverController.m', *mutation)
-        assert sources[name].count(old) == 1, args.mutation
-        sources[name] = sources[name].replace(old, new)
+        sources[name] = replace_counted(sources[name], old, new, args.mutation)
     for name, source in sources.items():
         (tmp / name).write_text(source)
     binary = tmp / 'GlyphPopover'
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-licucore',
-                    '-I', str(root / 'Tests'), *include_args(root), str(root / 'Tests/GlyphPopover.m'), str(tmp / 'TSGlyphPopoverController.m'),
-                    str(tmp / 'TSUnicodeBlockNames.m'), str(source_file(root, 'TSStatusBarCounting.m')), str(source_file(root, 'NSString-Extras.m')), '-o', str(binary)], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-licucore',
+                            '-I', str(root / 'Tests'), *include_args(root), str(root / 'Tests/GlyphPopover.m'), str(tmp / 'TSGlyphPopoverController.m'),
+                            str(tmp / 'TSUnicodeBlockNames.m'), str(source_file(root, 'TSStatusBarCounting.m')), str(source_file(root, 'NSString-Extras.m')), '-o', str(binary)],
+                           capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     home = tmp / 'home'
     (home / 'Library/Preferences').mkdir(parents=True)
     env = {**os.environ, 'HOME': str(home), 'CFFIXED_USER_HOME': str(home)}
 
     # The block names, for every block of ICU, every language and every table.
-    broken = tmp / 'broken'
-    broken.mkdir()
-    (broken / 'garbage.loctable').write_bytes(b'\x00\x01 not a property list')
-    (broken / 'array.loctable').write_bytes(plistlib.dumps(['en', 'ja'], fmt=plistlib.FMT_BINARY))
-    (broken / 'values.loctable').write_bytes(plistlib.dumps({'ja': {'Basic Latin': 3, 'Hiragana': ''}, 'de': ['Basic Latin'], 'en': 'x'}, fmt=plistlib.FMT_BINARY))
+    damaged = tmp / 'broken'
+    damaged.mkdir()
+    (damaged / 'garbage.loctable').write_bytes(b'\x00\x01 not a property list')
+    (damaged / 'array.loctable').write_bytes(plistlib.dumps(['en', 'ja'], fmt=plistlib.FMT_BINARY))
+    (damaged / 'values.loctable').write_bytes(plistlib.dumps({'ja': {'Basic Latin': 3, 'Hiragana': ''}, 'de': ['Basic Latin'], 'en': 'x'}, fmt=plistlib.FMT_BINARY))
     tables = ([SYSTEM_TABLE] if SYSTEM_TABLE.exists() else []) + [Path(p) for p in args.tables]
-    others = [broken / 'garbage.loctable', broken / 'array.loctable', broken / 'values.loctable', tmp / 'missing.loctable']
+    others = [damaged / 'garbage.loctable', damaged / 'array.loctable', damaged / 'values.loctable', tmp / 'missing.loctable']
     block_failures = 0
+    # The FAIL lines of the checks made here, in Python.
+    fail_lines = []
+
+    def fail(line):
+        print(line)
+        fail_lines.append(line)
+
+    def stopped(what, out):
+        """Stops the test as broken when a run of the probe ended without a failed check (a signal, or a
+        status without a FAIL line); an exception raised by the code under test is a FAIL line."""
+        if out.returncode and not probe_check_failed(out):
+            broken(f'{what} ended with status {out.returncode} without a failed check: {(out.stdout + out.stderr)[-500:]}')
 
     def dump(table, language):
         out = subprocess.run([str(binary), '--dump-blocks', str(table), language], capture_output=True, text=True, timeout=120, env=env)
+        stopped(f'the probe (--dump-blocks {table.name} {language})', out)
         if out.returncode:
+            print(out.stdout[-500:], end='')
             return None
         return json.loads(out.stdout)
 
     english = dump(tmp / 'missing.loctable', 'en') or {}
     if len(english) < 300 or any(k != v for k, v in english.items()):
-        print(f'FAIL: without a table every block is shown by its English name ({len(english)} blocks)')
+        fail(f'FAIL: without a table every block is shown by its English name ({len(english)} blocks)')
         block_failures += 1
     for table in tables + others:
         for language in languages:
@@ -146,7 +163,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-glyph-popover-') as tmp:
             want = expected_names(table, language, english)
             if shown != want:
                 bad = [n for n in want if (shown or {}).get(n) != want[n]]
-                print(f'FAIL: {table.name} {language}: {len(bad)} block names differ, such as {bad[:3]}' if shown is not None else f'FAIL: {table.name} {language}: crashed')
+                fail(f'FAIL: {table.name} {language}: {len(bad)} block names differ, such as {bad[:3]}' if shown is not None else f'FAIL: {table.name} {language}: an exception was raised')
                 block_failures += 1
         if table in tables:
             for language in ('ja', 'de', 'pt', 'pt-PT', 'ro', 'zh_CN'):
@@ -158,8 +175,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-glyph-popover-') as tmp:
         copy = tmp / 'once.loctable'
         copy.write_bytes(SYSTEM_TABLE.read_bytes())
         out = subprocess.run([str(binary), '--read-once', str(copy)], capture_output=True, text=True, timeout=120, env=env)
+        stopped('the probe (--read-once)', out)
         if out.returncode or out.stdout.strip() != 'read once':
-            print(f'FAIL: the table is read once: {out.stdout.strip()} {out.stderr[-300:]}')
+            fail(f'FAIL: the table is read once: {out.stdout.strip()} {out.stderr[-300:]}')
             block_failures += 1
     # The check after an update of macOS (Scripts/check-unicode-block-titles.py): 0 for a good table, 1 for a table
     # that is missing, broken, without a language of TeXShop, or with names of another kind or none in a language.
@@ -168,10 +186,10 @@ with tempfile.TemporaryDirectory(prefix='texshop-glyph-popover-') as tmp:
         def variant(name, change):
             table = json.loads(json.dumps(good))
             change(table)
-            (broken / name).write_bytes(plistlib.dumps(table, fmt=plistlib.FMT_BINARY))
-            return broken / name
-        checker_cases = [(SYSTEM_TABLE, 0), (tmp / 'missing.loctable', 1), (broken / 'garbage.loctable', 1), (broken / 'array.loctable', 1),
-                         (broken / 'values.loctable', 1),
+            (damaged / name).write_bytes(plistlib.dumps(table, fmt=plistlib.FMT_BINARY))
+            return damaged / name
+        checker_cases = [(SYSTEM_TABLE, 0), (tmp / 'missing.loctable', 1), (damaged / 'garbage.loctable', 1), (damaged / 'array.loctable', 1),
+                         (damaged / 'values.loctable', 1),
                          (variant('bad-value.loctable', lambda t: t.update(ja={k: {'new_format': v} for k, v in t['ja'].items()})), 1),
                          (variant('empty-japanese.loctable', lambda t: t.update(ja={})), 1),
                          (variant('no-romanian.loctable', lambda t: t.pop('ro')), 1),
@@ -180,11 +198,14 @@ with tempfile.TemporaryDirectory(prefix='texshop-glyph-popover-') as tmp:
                          (variant('no-japanese-hiragana.loctable', lambda t: t['ja'].pop('Hiragana')), 1)]
         for table, status in checker_cases:
             out = subprocess.run([sys.executable, str(root / 'Scripts/check-unicode-block-titles.py'), str(table)], capture_output=True, text=True, timeout=300)
+            # A traceback ends the script with 1 too, without checking the table.
+            if out.returncode < 0 or 'Traceback' in out.stderr:
+                broken(f'check-unicode-block-titles.py {table.name} stopped with an error: {out.stderr[-500:]}')
             if out.returncode != status:
-                print(f'FAIL: check-unicode-block-titles.py {table.name} ends with {out.returncode}, not {status}: {out.stdout[-400:]}')
+                fail(f'FAIL: check-unicode-block-titles.py {table.name} ends with {out.returncode}, not {status}: {out.stdout[-400:]}')
                 block_failures += 1
     if block_failures:
-        print(f'FAIL: {block_failures} block name checks')
+        fail(f'FAIL: {block_failures} block name checks')
 
     # The popover in each language, with the names this Mac's table gives.
     entries = []
@@ -197,14 +218,15 @@ with tempfile.TemporaryDirectory(prefix='texshop-glyph-popover-') as tmp:
         Path(args.images).mkdir(parents=True, exist_ok=True)
         extra = ['--images', str(Path(args.images).resolve())]
     result = subprocess.run([str(binary), *extra, *entries], capture_output=True, text=True, timeout=900, env=env)
-    if block_failures and not result.returncode:
-        result.returncode = 1
     print(result.stdout[-20000:], end='')
     if result.returncode and not result.stdout.strip():
         print(result.stderr[-3000:], file=sys.stderr)
+    stopped('the probe', result)
+    fail_lines += [line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL')]
+    failed = bool(block_failures or result.returncode)
     if args.mutation:
-        if result.returncode == 0:
-            sys.exit(f'FAIL: the mutation {args.mutation} was not detected')
-        print(f'PASS: the mutation {args.mutation} is detected')
+        if not failed:
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        print(f'PASS: detected mutation {args.mutation}: {fail_lines[0]}')
         sys.exit(0)
-    sys.exit(result.returncode)
+    sys.exit(1 if failed else 0)

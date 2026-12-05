@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from source_tree import include_args, advanced_find_syntax_sources
 
 root = Path(__file__).resolve().parents[1]
@@ -87,17 +88,40 @@ def build(tmp, sources):
 <key>CFBundleExecutable</key><string>probe</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleLocalizations</key><array>{localizations}</array></dict></plist>''')
     probe = app / 'Contents/MacOS/probe'
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter',
-                    '-Wno-deprecated-declarations', '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'),
-                    '-framework', 'Cocoa', str(root / 'Tests/MultipleReplace.m'), *map(str, sorted(sources.glob('*.m'))),
-                    *(str(path) for path in advanced_find_syntax_sources(root) if not (sources / path.name).exists()),
-                    '-o', str(probe)], check=True)
+    compile_probe(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter',
+                   '-Wno-deprecated-declarations', '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'),
+                   '-framework', 'Cocoa', str(root / 'Tests/MultipleReplace.m'), *map(str, sorted(sources.glob('*.m'))),
+                   *(str(path) for path in advanced_find_syntax_sources(root) if not (sources / path.name).exists()),
+                   '-o', str(probe)])
     return probe
+
+
+def compile_probe(argv):
+    """Compiles a probe; one that does not compile stops the test as broken, not failed."""
+    result = subprocess.run(argv, capture_output=True, text=True)
+    if result.returncode:
+        broken('the probe did not compile: ' + result.stderr[-2000:])
+
+
+def first_failure(results):
+    """The first FAIL line of the probes' output."""
+    return next(line.strip() for r in results for line in (r.stdout + r.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+
+
+def detected(name, results):
+    """Whether a check failed in one of the runs with the mutation `name`. When none did, a run that stopped
+    without a failed check (a signal, an error) ends the test as broken: a crash is not a detection."""
+    if any(probe_check_failed(r) for r in results):
+        return True
+    return any([require_failed_check(name, r) for r in results])
 
 
 def run(probe, mode, language='en', images=None):
     command = [str(probe), mode, *([str(images)] if images else []), '-AppleLanguages', f'({language})']
-    return subprocess.run(command, capture_output=True, text=True, timeout=120)
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        broken(f'the probe ({mode}, {language}) did not end within 120 seconds')
 
 
 def copy_sources(tmp):
@@ -134,8 +158,9 @@ def main():
         shortcuts = (root / 'Sources/Shortcuts/TSKeyboardShortcuts.m').read_text(encoding='latin1')
         if not check_launch_order(delegate, shortcuts):
             sys.exit('FAIL: the Multiple Replace items join the Find submenu after OgreKit and before the shortcuts are read')
-        moved = delegate.replace('    dispatch_async(dispatch_get_main_queue(), ^{\n        NSString *directory', '    if (1) {\n        NSString *directory', 1)
-        if moved == delegate or check_launch_order(moved, shortcuts):
+        moved = replace_counted(delegate, '    dispatch_async(dispatch_get_main_queue(), ^{\n        NSString *directory', '    if (1) {\n        NSString *directory',
+                                'the install is not queued')
+        if check_launch_order(moved, shortcuts):
             sys.exit('FAIL: the launch order check does not notice an install that is not queued')
         print('PASS: launch order (after OgreKit, before the shortcuts are read)')
         probe = build(tmp, copy_sources(tmp))
@@ -156,15 +181,12 @@ def main():
                 with tempfile.TemporaryDirectory(prefix='texshop-multiple-replace-mutation-') as mtmp:
                     mtmp = Path(mtmp)
                     sources = copy_sources(mtmp)
-                    text = (sources / file).read_text()
-                    if text.count(old) != 1:
-                        sys.exit(f'FAIL: mutation {name!r} does not apply')
-                    (sources / file).write_text(text.replace(old, new))
+                    (sources / file).write_text(replace_counted((sources / file).read_text(), old, new, name))
                     mprobe = build(mtmp, sources)
                     results = [run(mprobe, 'behavior'), run(mprobe, 'layout')]
-                    if all(r.returncode == 0 for r in results):
+                    if not detected(name, results):
                         sys.exit(f'FAIL: mutation {name!r} was not detected')
-                    print(f'PASS: detected mutation {name!r}')
+                    print(f'PASS: detected mutation {name!r}: {first_failure(results)}')
     print('PASS: multiple replacement')
 
 

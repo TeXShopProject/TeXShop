@@ -29,15 +29,17 @@ Stand-ins, and what they hide:
   it is locked; it counts none in the reporter's PDF, whose cross-reference table is
   compressed. The page count fields start at 0, as with the reporter's PDF.
 
-Not covered here: in these windows, AppKit places the parts of a split made while the PDF is
-locked by their frames by itself, which it does not in a window on the screen. Splitting
-before the password is typed, and the constraints the split view kept, were checked in a
-window on the screen (macOS 26.6.2)."""
+- In these windows, AppKit places the parts of a split made while the PDF is locked by their
+  frames by itself, which it does not in a window on the screen. Before that split, the part
+  is placed by constraints in the split view, as PDFKit places it on the screen; splitting
+  before the password is typed, and the constraints the split view kept, were also checked
+  in a window on the screen (macOS 26.6.2)."""
 from pathlib import Path
 import argparse
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, not_made, replace_counted, require_failed_check
 from source_tree import include_args
 from production_fragments import closing_brace, method, verify_embedded
 
@@ -108,11 +110,12 @@ fragments += [('complete method: ' + text.split('\n')[0], source, text)
 if args.mutation:
     where, old, new = MUTATIONS[args.mutation]
     if where == 'early':
-        assert early.count(old) == 1, args.mutation
-        early = early.replace(old, new)
+        early = replace_counted(early, old, new, args.mutation)
     else:
         texts = window_parts if where == 'window' else view_methods
-        assert sum(t.count(old) for t in texts) == 1, args.mutation
+        found = sum(t.count(old) for t in texts)
+        if found != 1:
+            not_made(args.mutation, f'{found} places, not 1, for {old[:80]!r}')
         texts[:] = [t.replace(old, new) for t in texts]
 
 program = r'''
@@ -324,6 +327,16 @@ static Preview makePreview(NSURL *url, BOOL underToolbar, NSInteger resizeOption
     return (Preview){w, host, a, b};
 }
 static void split(Preview p) { [p.window splitPdfKitWindow:nil]; settle(p.window); }
+// A part placed by constraints in the split view, as PDFKit places one with its password field
+// in a window on the screen.
+static void placeByConstraints(PDFView *part) {
+    NSView *sv = part.superview;
+    part.translatesAutoresizingMaskIntoConstraints = NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [part.leadingAnchor constraintEqualToAnchor:sv.leadingAnchor], [part.trailingAnchor constraintEqualToAnchor:sv.trailingAnchor],
+        [part.topAnchor constraintEqualToAnchor:sv.topAnchor], [part.bottomAnchor constraintEqualToAnchor:sv.bottomAnchor]]];
+    settle(part.window);
+}
 static void resize(Preview p, CGFloat width, CGFloat height) {
     NSRect f = p.window.frame; f.size = NSMakeSize(width, height);
     [p.window setFrame:f display:NO]; settle(p.window);
@@ -379,9 +392,18 @@ static void checkUnlocked(Preview p, NSString *when, NSArray<MyPDFKitView *> *pa
     }
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     method_setImplementation(class_getClassMethod(NSEvent.class, @selector(modifierFlags)), (IMP)currentFlags);
     NSURL *plain = [NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[1]]];
     NSURL *locked = [NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[2]]];
@@ -411,6 +433,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         {   // Split before the password is typed: each part shows the field until it is typed in one.
             NSString *name = [@"split, then unlocked, " stringByAppendingString:window];
             Preview p = makePreview(locked, underToolbar.boolValue, NEW_PDF_FIT_TO_CONTENT_WIDTH);
+            placeByConstraints(p.first);
             split(p); checkFilled(p, [name stringByAppendingString:@", split while locked"]);
             check(passwordFieldShown(p.first) && passwordFieldShown(p.second), [name stringByAppendingString:@": both parts show the password field"]);
             split(p); checkFilled(p, [name stringByAppendingString:@", unsplit while locked"]);
@@ -485,17 +508,21 @@ with tempfile.TemporaryDirectory() as temp:
                    '\n\\end{document}\n')
     pdflatex = next((p for p in ('/Applications/TeXLive/2026/bin/universal-darwin/pdflatex', '/Library/TeX/texbin/pdflatex')
                      if Path(p).exists()), 'pdflatex')
-    subprocess.run([pdflatex, '-interaction=batchmode', '-output-directory', str(temp), str(tex)],
-                   check=True, stdout=subprocess.DEVNULL, cwd=temp)
+    if subprocess.run([pdflatex, '-interaction=batchmode', '-output-directory', str(temp), str(tex)],
+                      stdout=subprocess.DEVNULL, cwd=temp).returncode:
+        broken('pdflatex could not typeset the test document')
     (temp / 'test.m').write_text(program, encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
-                    '-I', str(temp), '-I', str(root / 'Tests'), *include_args(root),
-                    str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], check=True)
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
+                            '-I', str(temp), '-I', str(root / 'Tests'), *include_args(root),
+                            str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
+    if build.returncode:
+        broken('the probe did not compile: ' + build.stderr[-2000:])
     result = subprocess.run([str(temp / 'test'), str(temp / 'doc.pdf'), str(temp / 'locked.pdf')], capture_output=True, text=True)
     output = result.stdout + result.stderr
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
-        print('PASS: detected mutation ' + args.mutation + ': ' + output.strip().splitlines()[-1])
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        print(f'PASS: detected mutation {args.mutation}: ' + next(line.strip() for line in output.splitlines() if line.lstrip().startswith('FAIL')))
     else:
         print(output.strip())
         sys.exit(result.returncode)

@@ -13,6 +13,7 @@ scanned without an exception and starts with a comment.
 """
 from pathlib import Path
 import json, plistlib, subprocess, sys, tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 
 ROOT = Path(__file__).resolve().parents[1]
 SYNTAX = ROOT / 'Sources/Syntax'
@@ -34,8 +35,7 @@ MUTATIONS = {
 }
 if mutation:
     name, old, new = MUTATIONS[mutation]
-    assert sources[name].count(old) == 1, mutation
-    sources[name] = sources[name].replace(old, new)
+    sources[name] = replace_counted(sources[name], old, new, mutation)
 
 # The bundled AppleScript macros.
 macros = []
@@ -91,7 +91,14 @@ static void Expect(NSString *text, NSString *expected, NSString *name)
     if (![tokens isEqual:expected]) printf("  got:      %s\n  expected: %s\n", tokens.UTF8String, expected.UTF8String);
     Check([tokens isEqual:expected], name);
 }
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
 int main(int argc, char **argv) { @autoreleasepool {
+    NSSetUncaughtExceptionHandler(FailOnException);
     // TeX macros: the rules of the source, then marks, then their placeholders.
     Expect(@"\\begin{#SEL#}#INS#\\end{x}#INS#",
            @"\\begin:command {:curly }:curly \\end:command {:curly }:curly #SEL#:placeholder #INS#:placeholder",
@@ -148,14 +155,22 @@ with tempfile.TemporaryDirectory(prefix='texshop-macro-scanners-') as tmp:
     (tmp / 'probe.m').write_text(PROGRAM, encoding='utf-8')
     (tmp / 'macros.json').write_text(json.dumps(macros), encoding='utf-8')
     # Foundation only: AppKit is neither included nor linked.
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Werror', '-framework', 'Foundation', '-I', str(tmp),
-                    str(tmp / 'probe.m'), *[str(tmp / name) for name in sources], '-o', str(tmp / 'probe')], check=True)
-    assert 'AppKit' not in subprocess.run(['otool', '-L', str(tmp / 'probe')], capture_output=True, text=True).stdout
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Werror', '-framework', 'Foundation', '-I', str(tmp),
+                            str(tmp / 'probe.m'), *[str(tmp / name) for name in sources], '-o', str(tmp / 'probe')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
+    linked = subprocess.run(['otool', '-L', str(tmp / 'probe')], capture_output=True, text=True)
+    if linked.returncode:
+        broken('otool could not read the probe: ' + linked.stderr[-500:])
+    if 'AppKit' in linked.stdout:
+        sys.exit('FAIL: the scanners link AppKit')
     result = subprocess.run([str(tmp / 'probe'), str(tmp / 'macros.json')], capture_output=True, text=True, timeout=120)
 print(result.stdout, end='')
+print(result.stderr, end='', file=sys.stderr)
 if mutation:
-    if result.returncode == 0:
+    if not require_failed_check(mutation, result):
         sys.exit(f'FAIL: mutation {mutation} was not detected')
-    print(f'PASS: detected mutation {mutation}')
+    first = next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+    print(f'PASS: detected mutation {mutation}: {first.strip()}')
 elif result.returncode:
     sys.exit('FAIL: ' + result.stderr)

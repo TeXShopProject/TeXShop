@@ -4,6 +4,7 @@
 Option is held; only AggressiveTrashAUX makes it sweep the folder tree."""
 from pathlib import Path
 import re, subprocess, sys, tempfile
+from mutation_outcome import broken, not_made, probe_check_failed, replace_counted, require_failed_check
 
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Document/TSDocument.m').read_text(encoding='latin-1')
@@ -20,17 +21,21 @@ methods = (method(source, '- (void)trashAUXFiles: sender') + method(source, '- (
            + method(source, '- (BOOL)trashAUXWithAggressiveness:(BOOL)aggressive'))
 mutation = sys.argv[1] if len(sys.argv) > 1 else ''
 if mutation == 'setting-only-root':
-    methods = methods.replace('\ttheSource = [[self textView] string];\n\tif ([self checkMasterFile',
-                              '\ttheSource = [[self textView] string];\n\tif (! [SUD boolForKey:AggressiveTrashAUXKey]) return [self trashAUX];\n\tif ([self checkMasterFile')
+    methods = replace_counted(methods, '\ttheSource = [[self textView] string];\n\tif ([self checkMasterFile',
+                              '\ttheSource = [[self textView] string];\n\tif (! [SUD boolForKey:AggressiveTrashAUXKey]) return [self trashAUX];\n\tif ([self checkMasterFile', mutation)
 elif mutation == 'stale-flag':
-    methods = methods.replace('\taggressiveTrash = aggressive;\n', '')
+    # The root document trashes with the flag of its last own Trash Aux, not the one handed over to it.
+    methods = replace_counted(methods, '\taggressiveTrash = aggressive;\n\treturn [self trashAUX];', '\treturn [self trashAUX];', mutation)
 elif mutation == 'plain-forward':
-    rootfile = rootfile.replace('[obj trashAUXWithAggressiveness:aggressiveTrash];', '[obj trashAUX];', 1)
+    # The first of the three branches that hand the task to the root (the one indented five tabs) forwards a plain Trash Aux.
+    rootfile = replace_counted(rootfile, '\t\t\t\t\t[obj trashAUXWithAggressiveness:aggressiveTrash];', '\t\t\t\t\t[obj trashAUX];', mutation)
 elif mutation == 'typeset-reads-option':
     # Trash Aux & Typeset goes back to the menu command, which reads the Option key.
-    guardsrc = guardsrc.replace('[self trashAUXFilesAggressively:NO];', '[self trashAUXFiles:self];', 1)
+    guardsrc = replace_counted(guardsrc, '[self trashAUXFilesAggressively:NO];', '[self trashAUXFiles:self];', mutation)
 elif mutation == 'setting-ignored':
-    methods = methods.replace('\tif ([SUD boolForKey:AggressiveTrashAUXKey])\n\t\taggressiveTrash = YES;\n', '')
+    methods = replace_counted(methods, '\tif ([SUD boolForKey:AggressiveTrashAUXKey])\n\t\taggressiveTrash = YES;\n', '', mutation)
+elif mutation:
+    not_made(mutation, 'no such mutation')
 
 # Trash Aux & Typeset (tag -2, or Option held when typesetting) asks for the document's files alone;
 # the files are trashed when typesetting starts, after unsaved annotations were asked about.
@@ -93,7 +98,15 @@ static void Expect(NSString *label, NSArray *log, NSArray *want)
 {
     if (![log isEqualToArray:want]) { failures++; printf("FAIL %s: %s\n", label.UTF8String, [log description].UTF8String); }
 }
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
+    NSSetUncaughtExceptionHandler(FailOnException);
     NSMutableArray *log = [NSMutableArray array];
     Doc *rootDoc = [Doc new]; rootDoc.name = @"root"; rootDoc.log = log; rootDoc->fileIsTex = YES; rootDoc.url = [NSURL fileURLWithPath:@"/tmp/book/book.tex"];
     Doc *chapter = [Doc new]; chapter.name = @"chapter"; chapter.log = log; chapter->fileIsTex = YES; chapter.url = [NSURL fileURLWithPath:@"/tmp/book/ch/ch1.tex"];
@@ -134,11 +147,16 @@ int main(void) { @autoreleasepool {
 with tempfile.TemporaryDirectory(prefix='texshop-trash-aux-root-') as tmp:
     src, exe = Path(tmp) / 'test.m', Path(tmp) / 'test'
     src.write_text(program)
-    subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', str(src), '-o', str(exe)], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', str(src), '-o', str(exe)], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     r = subprocess.run([str(exe)], capture_output=True, text=True)
     if mutation:
-        if r.returncode == 0: raise SystemExit('FAIL: mutation %s was not detected' % mutation)
-        print('detected mutation', mutation)
+        if not require_failed_check(mutation, r): raise SystemExit('FAIL: mutation %s was not detected' % mutation)
+        first = next(line.strip() for line in (r.stdout + r.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {mutation}: {first}')
     else:
+        if r.returncode and not probe_check_failed(r):
+            broken(f'the probe stopped without a failed check (status {r.returncode}): {(r.stdout + r.stderr)[-500:]}')
         if r.returncode: raise SystemExit(r.stdout + r.stderr)
         print('PASS: chapter files go to the root with and without Option or AggressiveTrashAUX; the Option tree sweep reaches the root; single, untitled and non-TeX documents; Trash Aux & Typeset trashes the document\'s files with Option held, the tree only with AggressiveTrashAUX')

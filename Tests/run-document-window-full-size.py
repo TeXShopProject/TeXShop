@@ -53,6 +53,7 @@ import argparse, subprocess, sys, tempfile
 from pathlib import Path
 from source_tree import include_args, source_file
 from production_fragments import method, verify_embedded
+from mutation_outcome import broken, replace_counted, require_failed_check
 
 MUTATIONS = {
     # The windows keep their content below the toolbar.
@@ -213,12 +214,10 @@ fragments = [('complete method: splitWindow:', text['TSDocument.m'], split_metho
 split_method = split_method + '\n' + side_method
 if args.mutation:
     name, old, new = MUTATIONS[args.mutation]
-    target = split_method if name == 'TSDocument.m' else text[name]
-    assert target.count(old) == 1, args.mutation
     if name == 'TSDocument.m':
-        split_method = split_method.replace(old, new)
+        split_method = replace_counted(split_method, old, new, args.mutation)
     else:
-        text[name] = text[name].replace(old, new)
+        text[name] = replace_counted(text[name], old, new, args.mutation)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -425,9 +424,18 @@ static NSColor *DrawerEdge(NSDrawer *drawer) {
     return [[rep colorAtX:3 y:rep.pixelsHigh / 2] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     toolbarDelegate = [GlassToolbar new];
     for (NSString *name in @[@"TSConsoleWindow", @"TSFullSplitWindow", @"TSHTMLWindow", @"TSLogWindow",
                              @"TSPreviewWindow", @"TSTextEditorWindow"]) Register(name, NSWindow.class);
@@ -816,6 +824,11 @@ int main(int argc, char **argv) { @autoreleasepool {
         Settle(pw);
         TSPreviewViewDidLayout(pv);
         [pv setScaleFactor:0.8];
+        TSPreviewViewDidLayout(pv);
+        // Before AppKit lays the window out again, which may set the insets itself.
+        Check(fabs(previewScroll.contentView.contentInsets.top - previewScroll.contentInsets.top / previewScroll.magnification) < 0.5,
+              [NSString stringWithFormat:@"from twice the scale to 0.8 the clip view has AppKit's top inset again at once (%.1f, %.1f)%@",
+               previewScroll.contentView.contentInsets.top, previewScroll.contentInsets.top / previewScroll.magnification, nibName]);
         Settle(pw);
         TSPreviewViewDidLayout(pv);
         Check(fabs(previewScroll.contentView.contentInsets.top - previewScroll.contentInsets.top / previewScroll.magnification) < 0.5,
@@ -1010,15 +1023,18 @@ with tempfile.TemporaryDirectory(prefix='texshop-full-size-') as tmp:
                    + '\\section{Two}' + ' '.join(['More text.'] * 600) + '\\end{document}\n')
     pdflatex = next((p for p in ('/Applications/TeXLive/2026/bin/universal-darwin/pdflatex', '/Library/TeX/texbin/pdflatex')
                      if Path(p).exists()), 'pdflatex')
-    subprocess.run([pdflatex, '-interaction=batchmode', '-output-directory', str(tmp), str(tex)],
-                   check=True, stdout=subprocess.DEVNULL, cwd=tmp)
+    if subprocess.run([pdflatex, '-interaction=batchmode', '-output-directory', str(tmp), str(tex)],
+                      stdout=subprocess.DEVNULL, cwd=tmp).returncode:
+        broken('pdflatex could not typeset the test document')
     (tmp / 'probe.m').write_text(program, encoding='latin1')
     (tmp / 'TSDocumentWindowGlass.m').write_text(text['TSDocumentWindowGlass.m'], encoding='latin1')
     (tmp / 'TSPreviewScrollerKeeper.m').write_text(text['TSPreviewScrollerKeeper.m'], encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit', *include_args(root),
-                    '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(tmp / 'TSDocumentWindowGlass.m'),
-                    str(tmp / 'TSPreviewScrollerKeeper.m'),
-                    '-o', str(tmp / 'probe')], check=True)
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit', *include_args(root),
+                            '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(tmp / 'TSDocumentWindowGlass.m'),
+                            str(tmp / 'TSPreviewScrollerKeeper.m'),
+                            '-o', str(tmp / 'probe')], capture_output=True, text=True)
+    if build.returncode:
+        broken('the probe did not compile: ' + build.stderr[-2000:])
     env = None
     if args.images:
         import os
@@ -1027,9 +1043,10 @@ with tempfile.TemporaryDirectory(prefix='texshop-full-size-') as tmp:
     result = subprocess.run([str(tmp / 'probe'), str(tmp / 'doc.pdf'), *nibs], capture_output=True, text=True, timeout=600, env=env)
     print(result.stdout, end='')
     if args.mutation:
-        if result.returncode == 0:
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-        print(f'PASS: detected mutation {args.mutation}')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
     elif result.returncode:
         print(result.stderr[-3000:])
         sys.exit('FAIL')

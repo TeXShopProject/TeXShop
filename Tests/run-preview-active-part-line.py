@@ -11,6 +11,7 @@ above the part's own subviews and lets clicks through. Nothing is shown on scree
 and no user settings are read.
 """
 import argparse, subprocess, sys, tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from pathlib import Path
 from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args
@@ -43,37 +44,30 @@ assert source.index('@interface TSActivePartLine') < source.index('@implementati
 
 if args.mutation == 'no-key-check':
     old = 'part == active && part.window.isKeyWindow;'
-    assert methods.count(old) == 1
-    methods = methods.replace(old, 'part == active;')
+    methods = replace_counted(methods, old, 'part == active;', args.mutation)
 elif args.mutation == 'no-split-check':
     old = 'BOOL shown = split && part == active'
-    assert methods.count(old) == 1
-    methods = methods.replace(old, 'BOOL shown = part == active')
+    methods = replace_counted(methods, old, 'BOOL shown = part == active', args.mutation)
 elif args.mutation == 'line-below':
     old = '    } else if (view.subviews.lastObject != line)\n        [view addSubview: line positioned: NSWindowAbove relativeTo: nil];'
-    assert methods.count(old) == 1
-    methods = methods.replace(old, '    }')
+    methods = replace_counted(methods, old, '    }', args.mutation)
 elif args.mutation == 'line-under-toolbar':
     old = 'frame = TSDocumentWindowRectBelowToolbar(part, part.visibleRect);'
-    assert line_class.count(old) == 1
-    line_class = line_class.replace(old, 'frame = part.visibleRect;')
+    line_class = replace_counted(line_class, old, 'frame = part.visibleRect;', args.mutation)
 elif args.mutation == 'no-resign-observer':
     old = '@[NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification]'
-    assert line_class.count(old) == 1
-    line_class = line_class.replace(old, '@[NSWindowDidBecomeKeyNotification]')
+    line_class = replace_counted(line_class, old, '@[NSWindowDidBecomeKeyNotification]', args.mutation)
 elif args.mutation == 'drawn-in-pdf':
     old = 'if (!self.shown || ![NSGraphicsContext currentContextDrawingToScreen])'
-    assert line_class.count(old) == 1
-    line_class = line_class.replace(old, 'if (!self.shown)')
+    line_class = replace_counted(line_class, old, 'if (!self.shown)', args.mutation)
 elif args.mutation == 'fixed-size':
     old = '''- (void)partChanged:(NSNotification *)notification
 {
     [self placeInPart];
 }'''
-    assert line_class.count(old) == 1
-    line_class = line_class.replace(old, '''- (void)partChanged:(NSNotification *)notification
+    line_class = replace_counted(line_class, old, '''- (void)partChanged:(NSNotification *)notification
 {
-}''')
+}''', args.mutation)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -132,8 +126,17 @@ static NSBitmapImageRep *Drawn(NSView *view) {
 }
 @end
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation(); [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     TSPreviewWindow *w = [[TSPreviewWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 800) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     w.releasedWhenClosed = NO;
     NSSplitView *split = [[NSSplitView alloc] initWithFrame:w.contentView.bounds];
@@ -266,13 +269,19 @@ if not args.mutation:
 with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     (temp/'test.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-deprecated-declarations', '-framework', 'Cocoa', '-framework', 'PDFKit', '-I', str(root/'Tests'),
-                    *include_args(root), str(temp/'test.m'), str(root/'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp/'test')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-deprecated-declarations', '-framework', 'Cocoa', '-framework', 'PDFKit', '-I', str(root/'Tests'),
+                            *include_args(root), str(temp/'test.m'), str(root/'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp/'test')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     result = subprocess.run([str(temp/'test')], capture_output=True, text=True)
     output = (result.stdout + result.stderr).strip()
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
-        print('PASS: detected mutation ' + args.mutation + ': ' + output.splitlines()[-1])
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
     else:
         print(output)
+        if result.returncode and not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
         sys.exit(result.returncode)

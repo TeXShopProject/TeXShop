@@ -14,6 +14,7 @@ in every book (inBook:nil). With --mutation NAME the test must fail.
 """
 import argparse, os, plistlib, re, subprocess, tempfile
 from pathlib import Path
+from mutation_outcome import broken, probe_check_failed, replace_counted
 from source_tree import include_args, source_file
 
 MUTATIONS = ['no-delegate', 'nil-book', 'direct-alert', 'wrong-anchor', 'title-only', 'no-register', 'mark-direct', 'texroot-direct', 'no-wait', 'register-once', 'register-always', 'no-launch-register', 'open-every-wait', 'open-first-wait', 'wait-from-request', 'open-early', 'stale-after-wait', 'any-info-value']
@@ -29,8 +30,7 @@ delegate = source_file(root, 'TSAppDelegate.m').read_text(encoding='utf-8')
 
 
 def mutate(text, old, new):
-    assert text.count(old) == 1, args.mutation
-    return text.replace(old, new)
+    return replace_counted(text, old, new, args.mutation)
 
 
 if args.mutation == 'no-delegate':
@@ -107,7 +107,8 @@ if '[TSHelpAnchor registerHelpBooks]' not in launch:
 # The production lines that build the sheet, from NSAlert creation to the help button.
 start = document.find('\t\tNSAlert *alert = [[NSAlert alloc] init];\n\t\talert.messageText = NSLocalizedString(@"Change Text Encoding"')
 end = document.find('\t\t[alert beginSheetModalForWindow: window', start)
-assert start >= 0 and end > start, 'the encoding sheet in -[TSDocument statusBarChoseEncoding:]'
+if start < 0 or end <= start:
+    broken('the encoding sheet is not found in -[TSDocument statusBarChoseEncoding:]')
 alert_lines = document[start:end]
 info = plistlib.loads((root / 'Resources/Info.plist').read_bytes())
 book, version = info['CFBundleHelpBookName'], info['CFBundleShortVersionString']
@@ -131,9 +132,11 @@ with tempfile.TemporaryDirectory(prefix='texshop-encoding-help-') as folder:
         (temp / name / 'Contents').mkdir(parents=True)
         with open(temp / name / 'Contents/Info.plist', 'wb') as f:
             plistlib.dump({'CFBundleIdentifier': 'org.texshop.tests.' + name.lower(), **keys}, f)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-I', folder, *include_args(root), '-I', str(root / 'Tests'),
-                    '-framework', 'Cocoa', '-sectcreate', '__TEXT', '__info_plist', str(temp / 'Info.plist'),
-                    str(temp / 'test.m'), str(temp / 'TSHelpAnchor.m'), '-o', str(temp / 'test')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-I', folder, *include_args(root), '-I', str(root / 'Tests'),
+                            '-framework', 'Cocoa', '-sectcreate', '__TEXT', '__info_plist', str(temp / 'Info.plist'),
+                            str(temp / 'test.m'), str(temp / 'TSHelpAnchor.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     home = temp / 'home'
     (home / 'Library/Preferences').mkdir(parents=True)
     # The four cases run at the same time, each in its own process (the registration is per process).
@@ -145,14 +148,23 @@ with tempfile.TemporaryDirectory(prefix='texshop-encoding-help-') as folder:
     for mode, process in cases.items():
         out, _ = process.communicate(timeout=120)
         output += out
+        # A probe that stops without a failed check (a signal, no FAIL line) has not run its checks.
+        if process.returncode and not probe_check_failed(subprocess.CompletedProcess(process.args, process.returncode, out, '')):
+            broken(f'the probe ({mode}) stopped without a failed check (status {process.returncode}): {out.strip()[-500:]}')
         if process.returncode:
             failures.append(f'probe ({mode}): ' + out.strip().replace('FAIL:', f'FAIL ({mode}):'))
 
+# Every failed check is a FAIL line.
+fail_lines = [line[line.index('FAIL'):].strip() if 'FAIL' in line else 'FAIL: ' + line.strip()
+              for failure in failures for line in failure.splitlines()
+              if 'FAIL' in line or not failure.startswith('probe')]
 if args.mutation:
-    assert failures, f'mutation not detected: {args.mutation}\n{output}'
-    reasons = [line for failure in failures for line in failure.splitlines() if 'FAIL' in line or not failure.startswith('probe')]
-    print(f'PASS: detected mutation {args.mutation}: {"; ".join(reasons or [failures[-1].splitlines()[-1]])}')
+    if not failures:
+        print(output, end='')
+        raise SystemExit(f'FAIL: mutation {args.mutation} was not detected')
+    print(f'PASS: detected mutation {args.mutation}: {fail_lines[0]}')
 elif failures:
-    raise SystemExit('FAIL:\n  ' + '\n  '.join(failures))
+    print('\n'.join(fail_lines))
+    raise SystemExit(1)
 else:
     print(output, end='')

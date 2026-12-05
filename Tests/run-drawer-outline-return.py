@@ -18,7 +18,9 @@ import argparse
 import os
 import re
 import subprocess
+import sys
 import tempfile
+from mutation_outcome import broken, not_made, probe_check_failed, replace_counted, require_failed_check
 from pathlib import Path
 from production_fragments import method, objc_class, verify_embedded
 from source_tree import include_args, source_file
@@ -31,13 +33,9 @@ source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
 klass = objc_class(source, 'TSDrawerOutlineView')
 fragments = [('class: TSDrawerOutlineView', source, klass)]
 if args.mutation == 'no-enter':
-    old = ' || c == NSEnterCharacter'
-    assert klass.count(old) == 1
-    klass = klass.replace(old, '')
+    klass = replace_counted(klass, ' || c == NSEnterCharacter', '', args.mutation)
 if args.mutation == 'any-modifier':
-    old = 'if (modifiers == 0 && '
-    assert klass.count(old) == 1
-    klass = klass.replace(old, 'if (')
+    klass = replace_counted(klass, 'if (modifiers == 0 && ', 'if (', args.mutation)
 
 # The nib: the outline view in the drawer itself (not a cell inside it) sends takeDestinationFromOutline: to the
 # Preview window (TSPreviewWindow). Return sends the outline view's own action, so its own connection is checked,
@@ -46,6 +44,7 @@ import xml.etree.ElementTree as ElementTree
 def check_nibs():
     nibs = sorted((root / 'Resources/Interfaces').glob('*.lproj/TSDocument.nib/designable.nib'))
     assert len(nibs) >= 12, 'TSDocument nibs not found'
+    made = 0
     for nib in nibs:
         tree = ElementTree.parse(nib)
         if args.mutation == 'nib-no-direct-action' and nib.parent.parent.name == 'Base.lproj':
@@ -54,20 +53,24 @@ def check_nibs():
                 for connections in outline_view.findall('connections'):
                     for action in connections.findall('action'):
                         connections.remove(action)
+                        made += 1
         if args.mutation == 'nib-no-class' and nib.parent.parent.name == 'Base.lproj':
             for outline_view in tree.iter('outlineView'):
-                outline_view.attrib.pop('customClass', None)
+                made += outline_view.attrib.pop('customClass', None) is not None
         if args.mutation == 'nib-other-window' and nib.parent.parent.name == 'Base.lproj':
             # The outline sends its own action to the other TSPreviewWindow of the nib; the cell inside it does not change.
-            owner = next(o for o in tree.iter('customObject') if o.get('id') == '-2')
-            preview = next(o.get('destination') for c in owner.findall('connections') for o in c.findall('outlet')
-                           if o.get('property') == 'pdfKitWindow')
-            other = next(w.get('id') for w in tree.iter('window')
-                         if w.get('customClass') == 'TSPreviewWindow' and w.get('id') != preview)
+            owner = next((o for o in tree.iter('customObject') if o.get('id') == '-2'), None)
+            preview = owner is not None and next((o.get('destination') for c in owner.findall('connections') for o in c.findall('outlet')
+                                                  if o.get('property') == 'pdfKitWindow'), None)
+            other = next((w.get('id') for w in tree.iter('window')
+                          if w.get('customClass') == 'TSPreviewWindow' and w.get('id') != preview), None)
+            if not preview or other is None:
+                not_made(args.mutation, 'the Base nib has no other TSPreviewWindow than pdfKitWindow')
             for outline_view in tree.iter('outlineView'):
                 for connections in outline_view.findall('connections'):
                     for action in connections.findall('action'):
                         action.set('target', other)
+                        made += 1
         outline_views = [o for o in tree.iter('outlineView') if o.findall('tableColumns')]
         assert len(outline_views) == 1, f'{nib}: the drawer outline is not the one outline view'
         outline_view = outline_views[0]
@@ -90,16 +93,23 @@ def check_nibs():
         assert windows.get(preview[0]) is not None and windows[preview[0]].get('customClass') == 'TSPreviewWindow', \
             f'{nib}: pdfKitWindow is not a TSPreviewWindow'
         assert actions[0].get('target') == preview[0], f'{nib}: the drawer outline does not send its action to pdfKitWindow'
+    if args.mutation in ('nib-no-class', 'nib-no-direct-action', 'nib-other-window') and made != 1:
+        not_made(args.mutation, f'{made} places, not 1, changed in the Base nib')
     return nibs
 
 if args.mutation in ('nib-no-class', 'nib-no-direct-action', 'nib-other-window'):
+    # A mutation that leaves the nibs passing (with the mutation made in one place) is not detected.
     try:
         check_nibs()
     except AssertionError as error:
-        print(f'PASS: detected mutation {args.mutation}: {error}')
+        print(f'FAIL: {error}')
+        print(f'PASS: detected mutation {args.mutation}: FAIL: {error}')
         raise SystemExit(0)
-    raise SystemExit(f'mutation {args.mutation} was not detected')
-nibs = check_nibs()
+    raise SystemExit(f'FAIL: mutation {args.mutation} was not detected')
+try:
+    nibs = check_nibs()
+except AssertionError as error:
+    sys.exit(f'FAIL: {error}')
 window = source_file(root, 'TSPreviewWindow.m').read_text(encoding='latin1')
 assert '[(MyPDFKitView *)self.activeView takeDestinationFromOutline: sender];' in method(window, '- (IBAction) takeDestinationFromOutline: (id) sender'), \
     'the Preview window does not pass the outline action to the part in use'
@@ -133,8 +143,17 @@ static NSEvent *Key(NSString *characters, unsigned short code, NSEventModifierFl
 }
 static void Check(BOOL ok, NSString *what) { if (!ok) { fprintf(stderr, "FAIL: %s\n", what.UTF8String); exit(1); } }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     // NSOutlineView's own handling (a beep for Return) is replaced by a counter.
     class_replaceMethod([NSOutlineView class], @selector(keyDown:), (IMP)PassedOn, "v@:@");
 
@@ -190,16 +209,22 @@ verify_embedded(program, fragments if not args.mutation else [])
 with tempfile.TemporaryDirectory(prefix='texshop-drawer-return-') as directory:
     temp = Path(directory)
     (temp / 'test.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa',
-                    *include_args(root), str(temp / 'test.m'), '-o', str(temp / 'test')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa',
+                            *include_args(root), str(temp / 'test.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     home = temp / 'home'
     (home / 'Library' / 'Preferences').mkdir(parents=True)
     environment = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temp))
     result = subprocess.run([str(temp / 'test')], timeout=120, env=environment, capture_output=True, text=True)
     print(result.stdout, end='')
+    print(result.stderr, end='', file=sys.stderr)
     if args.mutation:
-        assert result.returncode != 0, f'mutation {args.mutation} was not detected'
-        print(f'PASS: detected mutation {args.mutation}: {result.stderr.strip()}')
-    else:
-        print(result.stderr, end='')
-        result.check_returncode()
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
+    elif result.returncode:
+        if not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
+        sys.exit(1)

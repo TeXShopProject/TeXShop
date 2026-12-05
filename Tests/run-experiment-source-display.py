@@ -12,6 +12,7 @@ the real TSLayoutManager and NoodleLineNumberView. Windows are never ordered on 
 a window subclass only reports itself visible. Preferences stay in memory."""
 from pathlib import Path
 import argparse, re, subprocess, sys, tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args, source_file
 
 SYNTAX = 'Sources/Editor/TSDocument-Syntax.m'
@@ -55,8 +56,10 @@ MUTATIONS = {
         '\t[self applyExperimentInvisibleCharacters];\n', ''),
     'no-line-number-hook': (DOCUMENT,
         '\t[self applyExperimentLineNumbers];\n', ''),
+    # Highlight Index Entries colors the document's source again, but not the Experiment source.
     'no-index-color-hook': (DOCUMENT,
-        '    [self colorizeVisibleAreaInTextView:textView2];\n    [self colorizeExperimentSource];\n', '    [self colorizeVisibleAreaInTextView:textView2];\n'),
+        '    if (self.syntaxColor)\n        [self reColor:nil];\n}',
+        '    if (self.syntaxColor) {\n        [self colorizeVisibleAreaInTextView:textView1];\n        [self colorizeVisibleAreaInTextView:textView2];\n    }\n}'),
     'no-block-cursor-hook': (DOCUMENT,
         '    [self cursorMoved: textView];\n    [self refreshExperimentCurrentLine];\n }', '    [self cursorMoved: textView];\n }'),
     'sync-skips-line-numbers': (EXPERIMENT,
@@ -81,8 +84,7 @@ root = Path(__file__).resolve().parents[1]
 text = {path: (root / path).read_text(encoding='latin1') for path in (SYNTAX, EXPERIMENT, DOCUMENT, SCRAP_VIEW, SCRAP, XML, TEXT_VIEW)}
 if args.mutation:
     path, old, new = MUTATIONS[args.mutation]
-    assert text[path].count(old) == 1, args.mutation
-    text[path] = text[path].replace(old, new)
+    text[path] = replace_counted(text[path], old, new, args.mutation)
 
 
 def method(source, signature):
@@ -406,9 +408,18 @@ static NSMenuItem *Item(NSInteger tag) {
     return item;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     Check(@@TRY_SCRAP_SYNCS@@, "opening the Experiment window applies the source display settings");
     indicators = [NSMutableArray array]; flashSelections = [NSMutableArray array]; drawnMarkers = [NSMutableArray array];
     Method draw = class_getInstanceMethod(TSLayoutManager.class, @selector(drawInvisibleCharacter:atGlyphIndex:containerOrigin:attributes:cache:));
@@ -748,14 +759,18 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-display-') as tmp:
     sources = [tmp / 'probe.m', tmp / 'keys.m', source_file(root, 'TSLayoutManager.m'), source_file(root, 'TSAdvancedFindHighlights.m'), source_file(root, 'NoodleLineNumberView.m'),
                source_file(root, 'NoodleLineNumberMarker.m'), source_file(root, 'NSText-Extras.m'),
                *sorted((root / 'Sources/Syntax').glob('*.m')), source_file(root, 'TSMacroContentKind.m')]
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(root),
-                    '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(root),
+                            '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     result = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=120)
     print(result.stdout, end='')
     if args.mutation:
-        if result.returncode == 0:
+        print(result.stderr, end='', file=sys.stderr)
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-        print(f'PASS: detected mutation {args.mutation}')
+        first = next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first.strip()}')
     elif result.returncode:
         print(result.stderr)
         sys.exit('FAIL')

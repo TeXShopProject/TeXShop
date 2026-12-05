@@ -12,6 +12,7 @@ narrower or wider view fits again; the same magnification set again keeps the mo
 leaves it."""
 from pathlib import Path
 import argparse, subprocess, sys, tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args
 from production_fragments import method, verify_embedded
 
@@ -75,8 +76,7 @@ view_text = '\n'.join(view_methods)
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
     text = zoom_text if which == 'zoom' else view_text
-    assert text.count(old) == 1, args.mutation
-    text = text.replace(old, new)
+    text = replace_counted(text, old, new, args.mutation)
     if which == 'zoom': zoom_text = text
     else: view_text = text
 
@@ -282,9 +282,18 @@ static NSRect contentClip(PDFView *view) {
     return [clipOf(view) convertRect:TSContentFitRectInView(view, all) fromView:view];
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
 
     // Pages one below the other: all pages, the wide one included, fill the width, from
     // anywhere in the document, and stay so as the pages go by.
@@ -838,15 +847,18 @@ if not args.mutation:
 with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     (temp / 'test.m').write_text(program, encoding='utf-8')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
-                    '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'),
-                    str(root / 'Sources/Preview/TSContentWidth.m'), str(root / 'Sources/Preview/TSExternalPDFSnapshot.m'),
-                    str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), '-o', str(temp / 'test')], check=True)
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
+                            '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'),
+                            str(root / 'Sources/Preview/TSContentWidth.m'), str(root / 'Sources/Preview/TSExternalPDFSnapshot.m'),
+                            str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
+    if build.returncode:
+        broken('the probe did not compile: ' + build.stderr[-2000:])
     result = subprocess.run([str(temp / 'test')], capture_output=True, text=True, timeout=600)
     output = result.stdout + result.stderr
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
-        print('PASS: detected mutation ' + args.mutation + ': ' + output.strip().splitlines()[-1])
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        print(f'PASS: detected mutation {args.mutation}: ' + next(line.strip() for line in output.splitlines() if line.lstrip().startswith('FAIL')))
     else:
         print(output.strip())
         sys.exit(result.returncode)

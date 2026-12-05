@@ -17,6 +17,7 @@ composed through the NSTextInputClient methods that input methods call. Windows 
 never ordered on screen. Preferences stay in memory."""
 from pathlib import Path
 import argparse, re, subprocess, sys, tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args, source_file, factory_default
 
 SYNTAX = 'Sources/Editor/TSDocument-Syntax.m'
@@ -28,16 +29,19 @@ XML = 'Sources/Document/TSDocument-XML.m'
 TEXT_VIEW = 'Sources/Editor/TSTextView.m'
 
 MUTATIONS = {
+    # Coloring of a range does not wait while text is composed.
     'no-colorize-wait': (SYNTAX,
-        '    if ([self coloringWaitsForMarkedTextIn:aTextView])\n        return;\n\n    colorExpl3', '    colorExpl3'),
+        '    NSTimeInterval    theTime;\n    \n    if ([self coloringWaitsForMarkedTextIn:aTextView])\n        return;\n', '    NSTimeInterval    theTime;\n    \n'),
     'no-visible-area-wait': (SYNTAX,
         '    if ([self coloringWaitsForMarkedTextIn:aTextView])\n        return;\n    \n    // Nov 5, 2024. Koch.', '    \n    // Nov 5, 2024. Koch.'),
     'no-active-line-wait': (SYNTAX,
         'if (self.syntaxcolorEntry && ![self coloringWaitsForMarkedTextIn:aTextView])', 'if (self.syntaxcolorEntry)'),
     'wait-only-in-this-view': (SYNTAX,
         '    if (!aTextView || !TSTextStorageHasMarkedText(aTextView.textStorage))', '    if (!aTextView.hasMarkedText)'),
+    # The document's source is not colored when the composed text ends with a change of the selection.
     'no-color-after-selection': (DOCUMENT,
-        '\t[self colorAfterMarkedTextEnds];\n\t// When the text changes', '\t// When the text changes'),
+        '- (void)textViewDidChangeSelection:(NSNotification *)inNotification\n{\n\t[self colorAfterMarkedTextEnds];\n',
+        '- (void)textViewDidChangeSelection:(NSNotification *)inNotification\n{\n'),
     'no-experiment-color-after-selection': (EXPERIMENT,
         '    [self colorAfterMarkedTextEnds];\n    if ([self experimentSourceShown])', '    if ([self experimentSourceShown])'),
     'color-while-source-composes': (SYNTAX,
@@ -59,8 +63,7 @@ root = Path(__file__).resolve().parents[1]
 text = {path: (root / path).read_text(encoding='latin1') for path in (SYNTAX, EXPERIMENT, DOCUMENT, SCRAP_VIEW, SCRAP, XML, TEXT_VIEW)}
 if args.mutation:
     path, old, new = MUTATIONS[args.mutation]
-    assert text[path].count(old) == 1, args.mutation
-    text[path] = text[path].replace(old, new)
+    text[path] = replace_counted(text[path], old, new, args.mutation)
 
 
 def method(source, signature):
@@ -405,11 +408,20 @@ static NSMutableString *Source(void) {
     return source;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
     // The factory default of Highlight Fullwidth Letters and Symbols (on), as TSAppDelegate registers it.
     [SUD registerDefaults:@{HighlightFullwidthSymbolsKey: @@FULLWIDTH_FACTORY@@}];
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     indicators = [NSMutableArray array]; flashSelections = [NSMutableArray array];
     FlashColor = NSColor.orangeColor; ThemeBackground = NSColor.whiteColor; XMLColor = NSColor.brownColor;
     NSColor *commandColor = NSColor.blueColor, *commentColor = NSColor.redColor, *entryColor = NSColor.yellowColor;
@@ -673,14 +685,18 @@ with tempfile.TemporaryDirectory(prefix='texshop-marked-text-coloring-') as tmp:
     sources = [tmp / 'probe.m', tmp / 'keys.m', source_file(root, 'TSLayoutManager.m'), source_file(root, 'TSAdvancedFindHighlights.m'), source_file(root, 'NoodleLineNumberView.m'),
                source_file(root, 'NoodleLineNumberMarker.m'), source_file(root, 'NSText-Extras.m'),
                *sorted((root / 'Sources/Syntax').glob('*.m')), source_file(root, 'TSMacroContentKind.m')]
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(root),
-                    '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(root),
+                            '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     result = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=120)
     print(result.stdout, end='')
     if args.mutation:
-        if result.returncode == 0:
+        print(result.stderr, end='', file=sys.stderr)
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-        print(f'PASS: detected mutation {args.mutation}')
+        first = next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first.strip()}')
     elif result.returncode:
         print(result.stderr)
         sys.exit('FAIL')
