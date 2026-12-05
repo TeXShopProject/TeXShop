@@ -14,8 +14,20 @@
 }
 @end
 
-// The remove button stands on the field's own background, not on the row's: a selected row in a
-// list that has the focus would have it drawn white on the white field.
+// The key and the remove button stand on the field's own background, not on the row's: a selected
+// row in a list that has the focus would have them drawn white on the white field.
+@interface TSShortcutFieldTextCell : NSTextFieldCell
+@end
+@implementation TSShortcutFieldTextCell
+- (NSBackgroundStyle)backgroundStyle { return NSBackgroundStyleNormal; }
+- (void)setBackgroundStyle:(NSBackgroundStyle)backgroundStyle { [super setBackgroundStyle:NSBackgroundStyleNormal]; }
+- (NSBackgroundStyle)interiorBackgroundStyle { return NSBackgroundStyleNormal; }
+@end
+@interface TSShortcutFieldText : NSTextField
+@end
+@implementation TSShortcutFieldText
++ (Class)cellClass { return TSShortcutFieldTextCell.class; }
+@end
 @interface TSShortcutRemoveButtonCell : NSButtonCell
 @end
 @implementation TSShortcutRemoveButtonCell
@@ -37,7 +49,7 @@ static const CGFloat TSRecorderTextInset = 4, TSRecorderTextGap = 2, TSRecorderR
     self = [super initWithFrame:frame];
     if (self == nil) { return nil; }
     _shortcut = @"";
-    _label = [NSTextField labelWithString:@""];
+    _label = [TSShortcutFieldText labelWithString:@""];
     _label.alignment = NSTextAlignmentCenter; _label.lineBreakMode = NSLineBreakByTruncatingMiddle;
     _label.accessibilityElement = NO; _label.identifier = @"shortcut.recorder-text";
     NSString *remove = NSLocalizedString(@"Remove Shortcut", @"");

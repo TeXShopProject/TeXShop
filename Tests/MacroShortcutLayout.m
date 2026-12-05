@@ -484,9 +484,10 @@ static void CheckRecording(TSMacroEditor *owner) {
     REQUIRE(recording(macro) && [recorder.shortcut isEqual:@"⇧⌘M"] && !recorder.removeButton.hidden && cell.warning.hidden);
     REQUIRE(owner.shortcutStatusMark.hidden && owner.shortcutStatus.stringValue.length==0 && [Shown(rows,row) isEqual:@""]);
     CheckRecordingCell(owner,row);
-    // The field lies on the list, not in a row; the ⊖ of the field is drawn in its own color even when told it stands on a selected row.
-    [recorder.removeButton.cell setBackgroundStyle:NSBackgroundStyleEmphasized];
+    // The field lies on the list, not in a row; its key and ⊖ are drawn in their own colors even when told it stands on a selected row.
+    [recorder.removeButton.cell setBackgroundStyle:NSBackgroundStyleEmphasized]; [recorder.label.cell setBackgroundStyle:NSBackgroundStyleEmphasized];
     REQUIRE(cell.superview==rows && recorder.removeButton.cell.backgroundStyle==NSBackgroundStyleNormal && recorder.removeButton.cell.interiorBackgroundStyle==NSBackgroundStyleNormal);
+    REQUIRE(recorder.label.cell.backgroundStyle==NSBackgroundStyleNormal && recorder.label.cell.interiorBackgroundStyle==NSBackgroundStyleNormal);
     REQUIRE([recorder.accessibilityRole isEqual:NSAccessibilityTextFieldRole] && [recorder.accessibilityLabel isEqual:NSLocalizedString(@"Change Shortcut",@"")] && [recorder.accessibilityValue isEqual:@"⇧⌘M"] && [recorder.accessibilityHelp isEqual:NSLocalizedString(@"Press a key",@"")]);
     REQUIRE([recorder.removeButton.toolTip isEqual:NSLocalizedString(@"Remove Shortcut",@"")] && recorder.removeButton.refusesFirstResponder);
     // Escape ends it and keeps the shortcut; the list is focused again, the window stays open.

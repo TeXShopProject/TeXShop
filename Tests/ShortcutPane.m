@@ -891,19 +891,24 @@ int main(int argc,char **argv){@autoreleasepool{
   NSString *firstShown=[TSShortcutStore displayKey:@"k" modifiers:C];
   REQUIRE([pane.recorder.shortcut isEqual:firstShown] && [pane.recorder.accessibilityValue isEqual:firstShown] && !pane.recorder.removeButton.hidden && pane.recordingWarning.hidden);
   // The selected row of the list with the focus is drawn for a dark background, and AppKit has its controls drawn
-  // white. The remove button stands on the white field: it stays drawn in its own color, in front of the field,
-  // clear of the key, also once the window is layer-backed as on screen.
-  {NSButton *rb=pane.recorder.removeButton;NSView *content=shell.window.contentView;BOOL layered=content.wantsLayer;content.wantsLayer=YES;
-   NSTableRowView *rowView=[pane.table rowViewAtRow:firstRow makeIfNecessary:NO];REQUIRE(rowView.selected);rowView.emphasized=YES;
-   [shell.window display];[pane.table layoutSubtreeIfNeeded];
+  // white. The key and the remove button stand on the white field: they stay drawn in their own colors, the button in
+  // front of the field and clear of the key, also once the window is layer-backed as on screen.
+  {NSButton *rb=pane.recorder.removeButton;NSTextField *keyText=pane.recorder.label;NSView *content=shell.window.contentView;BOOL layered=content.wantsLayer;content.wantsLayer=YES;
+   NSTableRowView *rowView=[pane.table rowViewAtRow:firstRow makeIfNecessary:NO];REQUIRE(rowView.selected);
+   NSBitmapImageRep *(^drawn)(void)=^NSBitmapImageRep *{[shell.window display];[pane.table layoutSubtreeIfNeeded];
+     NSBitmapImageRep *rep=[pane.recorder bitmapImageRepForCachingDisplayInRect:pane.recorder.bounds];[pane.recorder cacheDisplayInRect:pane.recorder.bounds toBitmapImageRep:rep];return rep;};
+   rowView.emphasized=NO;NSBitmapImageRep *plain=drawn();rowView.emphasized=YES;NSBitmapImageRep *rep=drawn();
    REQUIRE(rowView.interiorBackgroundStyle==NSBackgroundStyleEmphasized);
    REQUIRE(rb.cell.backgroundStyle==NSBackgroundStyleNormal && rb.cell.interiorBackgroundStyle==NSBackgroundStyleNormal);
-   REQUIRE(!rb.isHiddenOrHasHiddenAncestor && rb.alphaValue==1 && pane.recorder.subviews.lastObject==rb && NSContainsRect(pane.recorder.bounds,[rb alignmentRectForFrame:rb.frame]) && NSMaxX(pane.recorder.label.frame)<=NSMinX(rb.frame)+.5);
-   NSBitmapImageRep *rep=[pane.recorder bitmapImageRepForCachingDisplayInRect:pane.recorder.bounds];[pane.recorder cacheDisplayInRect:pane.recorder.bounds toBitmapImageRep:rep];
-   NSUInteger ink=0;CGFloat scale=rep.pixelsWide/NSWidth(pane.recorder.bounds);
-   for(NSInteger y=0;y<rep.pixelsHigh;y++)for(NSInteger x=(NSInteger)(NSMinX(rb.frame)*scale);x<(NSInteger)(NSMaxX(rb.frame)*scale)&&x<rep.pixelsWide;x++)
-     if([[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace].brightnessComponent<.8)ink++;
-   REQUIRE(ink>=40);
+   REQUIRE(keyText.cell.backgroundStyle==NSBackgroundStyleNormal && keyText.cell.interiorBackgroundStyle==NSBackgroundStyleNormal);
+   REQUIRE(!rb.isHiddenOrHasHiddenAncestor && rb.alphaValue==1 && pane.recorder.subviews.lastObject==rb && NSContainsRect(pane.recorder.bounds,[rb alignmentRectForFrame:rb.frame]) && NSMaxX(keyText.frame)<=NSMinX(rb.frame)+.5);
+   CGFloat scale=rep.pixelsWide/NSWidth(pane.recorder.bounds);NSUInteger ink=0,changed=0;
+   for(NSInteger y=0;y<rep.pixelsHigh;y++)for(NSInteger x=0;x<rep.pixelsWide;x++){
+     NSColor *now=[[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace],*before=[[plain colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+     if(x>=NSMinX(rb.frame)*scale && x<NSMaxX(rb.frame)*scale && now.brightnessComponent<.8)ink++;
+     if(fabs(now.redComponent-before.redComponent)+fabs(now.greenComponent-before.greenComponent)+fabs(now.blueComponent-before.blueComponent)>.03)changed++;}
+   // The ⊖ is drawn, and the field looks the same whether the row is emphasized or not.
+   REQUIRE(ink>=40);REQUIRE(changed==0);
    rowView.emphasized=NO;content.wantsLayer=layered;}
   NSDictionary *saved=[TSIsolatedAppKitDefaults.values copy];
   // Escape ends recording, keeps the shortcut and gives the list the focus.
