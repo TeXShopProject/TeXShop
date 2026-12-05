@@ -145,10 +145,19 @@ static CGFloat Length(NSSplitView *split, NSScrollView *part) {
 static CGFloat Left(NSScrollView *part) { return part.contentView.bounds.origin.x + part.contentView.contentInsets.left; }
 static BOOL Near(CGFloat a, CGFloat b) { return fabs(a - b) <= 1.5; }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) {
     @autoreleasepool {
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
+        // After NSApplication, which installs a handler of its own.
+        NSSetUncaughtExceptionHandler(FailOnException);
         for (int variant = 0; variant < 4; variant++) {
             // One above the other, side by side, one above the other in a window whose content runs
             // under its toolbar, as the source window from macOS 26 on, and that again with parts in a

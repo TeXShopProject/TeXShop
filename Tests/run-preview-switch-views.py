@@ -87,7 +87,7 @@ MUTATIONS = {
     'rotate-place-lost': ('view', '        TSPreviewPaneRestoreToPoint(part, place, &middle);\n', ''),
     'rotate-closes-every-popup': ('view', 'TSLinkPreviewTouchesPages(part->pinnedLinkPreview, [part pinnedLinkPreviewPlacePage], turned)', 'YES'),
     'rotate-keeps-popup-on-turned-page': ('view', 'TSLinkPreviewTouchesPages(part->pinnedLinkPreview, [part pinnedLinkPreviewPlacePage], turned)', 'NO'),
-    'rotate-all-drops-single': ('view', '    [owner setRotation:all pages:pageTurns];\n', '    [owner setRotation:all pages:onlyCurrent ? pageTurns : @{}];\n'),
+    'rotate-all-drops-single': ('view', '    [self turnPagesTo:all pages:pageTurns\n', '    [self turnPagesTo:all pages:onlyCurrent ? pageTurns : @{}\n'),
     'typeset-other-part-not-laid-out': ('view', '    if (second && second != self && second.document == document) [second layoutDocumentView];\n}\n', '}\n'),
     'typeset-not-turned': ('view', '        NSInteger turn = [self userRotationOfPageAtIndex:i];\n        if (turn) {', '        NSInteger turn = [self userRotationOfPageAtIndex:i];\n        if (NO) {'),
     'rotate-not-undoable': ('view', '    [undo registerUndoWithTarget:owner handler:^(MyPDFKitView *target) {\n        [target turnPagesTo:allBefore pages:pagesBefore actionName:actionName];\n    }];\n', ''),

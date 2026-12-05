@@ -56,8 +56,10 @@ MUTATIONS = {
                         '    return event.type == NSEventTypeLeftMouseDragged;\n'),
     'release-unheld': ('TSPreviewSplitDivider.m', '    BOOL release = event.type == NSEventTypeLeftMouseUp && self.dragging;\n', '    BOOL release = NO;\n'),
     'not-told': ('TSPreviewSplitDivider.m', '        folded(isFirst ? splitView.subviews.firstObject : splitView.subviews.lastObject, before);\n', '        ;\n'),
+    # The owner is told that a drag starts at every step of it.
     'told-every-step': ('TSPreviewSplitDivider.m', '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n',
-                        '    if (drag && splitView.subviews.count == 2) {\n'),
+                        '    if (drag && self.dragging && self.dragStarted)\n        self.dragStarted();\n'
+                        '    if (drag && !self.dragging && splitView.subviews.count == 2) {\n'),
     'double-click-folds': ('TSPreviewSplitDivider.m', '- (BOOL)splitView:(NSSplitView *)splitView shouldCollapseSubview:(NSView *)subview forDoubleClickOnDividerAtIndex:(NSInteger)dividerIndex\n{\n    return NO;\n}\n', ''),
     'source-top-lost': ('TSDocument.m', '    [TSPreviewSplitDivider scrollTextView: textView1 toCharacter: topIndex offset: topOffset];\n', ''),
     'source-selection-lost': ('TSDocument.m', '    [textView1 setSelectedRange: selectedRange];\n    [TSPreviewSplitDivider', '    [TSPreviewSplitDivider'),
