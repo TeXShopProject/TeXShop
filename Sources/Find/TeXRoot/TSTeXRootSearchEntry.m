@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSTeXRootSearchEntry.h"
+#import "TSTeXRootSearchKeyKeeper.h"
 #import "TSHelpAnchor.h"
 #import "TSDocument.h"
 #import "TSEncodingSupport.h"
@@ -45,6 +46,8 @@ static char TSOpenDocumentsSnapshotKey;
 @property (nonatomic, strong) NSMutableSet<NSURL *> *pendingExternalStates;
 /// Moves on with each choice of an item: only the last one opens the window.
 @property (nonatomic) NSUInteger openRequest;
+/// Keeps the key on the window while a file chosen in its list opens (made with the window).
+@property (nonatomic, strong, nullable) TSTeXRootSearchKeyKeeper *keyKeeper;
 
 @end
 
@@ -550,8 +553,23 @@ static char TSOpenDocumentsSnapshotKey;
         [view showFindIndicatorForRange:range];
 }
 
+/// The windows of a document, its sheets and panels left out.
++ (BOOL)window:(NSWindow *)window belongsToDocument:(TSDocument *)document
+{
+    if (window == [document textWindow] || window == [document fullSplitWindow] || window == document.pdfKitWindow)
+        return YES;
+    for (NSWindowController *controller in document.windowControllers)
+        if (controller.window == window)
+            return YES;
+    return NO;
+}
+
 - (void)showItem:(TSTeXRootSearchItem *)item inFile:(TSTeXRootSearchFileResult *)file front:(BOOL)front
 {
+    NSWindow *listWindow = self.madeWindowController.window;
+    if (listWindow && self.keyKeeper.listWindow != listWindow)
+        self.keyKeeper = [[TSTeXRootSearchKeyKeeper alloc] initWithListWindow:listWindow];
+    NSUInteger choice = [self.keyKeeper beginChoiceInFront:front];
     for (TSTeXRootOpenDocument *open in [self openDocumentsWithIdentifier:file.source.file.identifier]) {
         TSDocument *document = open.document;
         if (document) {
@@ -559,11 +577,32 @@ static char TSOpenDocumentsSnapshotKey;
             return;
         }
     }
+    // Opened, the file's windows take the key; when it was chosen with a click or Return, the key goes back to the
+    // list as when the file is open (also from a root this file opens: the documents not open now).
+    NSHashTable<NSDocument *> *openBefore = [NSHashTable weakObjectsHashTable];
+    for (NSDocument *document in NSDocumentController.sharedDocumentController.documents)
+        [openBefore addObject:document];
     __weak typeof(self) weakSelf = self;
     [NSDocumentController.sharedDocumentController openDocumentWithContentsOfURL:file.source.file.url display:YES
                                                                completionHandler:^(NSDocument *document, BOOL alreadyOpen, NSError *error) {
-        if ([document isKindOfClass:[TSDocument class]])
-            [weakSelf selectItem:item inFile:file document:(TSDocument *)document front:front];
+        typeof(self) entry = weakSelf;
+        if (!entry || ![document isKindOfClass:[TSDocument class]])
+            return;
+        TSDocument *opened = (TSDocument *)document;
+        [entry selectItem:item inFile:file document:opened front:front];
+        if (front)
+            return;
+        __weak TSDocument *weakOpened = opened;
+        [entry.keyKeeper keepKeyFromWindowsOfChoice:choice opened:^BOOL(NSWindow *window) {
+            TSDocument *chosen = weakOpened;
+            if (chosen && [TSTeXRootSearchEntry window:window belongsToDocument:chosen])
+                return YES;
+            for (NSDocument *other in NSDocumentController.sharedDocumentController.documents)
+                if (other != chosen && [other isKindOfClass:[TSDocument class]] && ![openBefore containsObject:other]
+                    && [TSTeXRootSearchEntry window:window belongsToDocument:(TSDocument *)other])
+                    return YES;
+            return NO;
+        }];
     }];
 }
 
