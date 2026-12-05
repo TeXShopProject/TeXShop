@@ -47,7 +47,7 @@ MUTATIONS = {
     'Escape in check 1 is ignored': ('TSTeXRootSearchWindowController+Replace.m', '    TSReplaceRequest++;\n    self.replacing = NO;', '    self.replacing = NO;'),
     'the controls stay enabled': ('TSTeXRootSearchWindowController+Replace.m', '    BOOL free = !self.replacing && self.model != nil;', '    BOOL free = self.model != nil;'),
     'the window closes meanwhile': ('TSTeXRootSearchWindowController.m', '    if (!self.replacing)\n        return YES;\n    NSBeep();', '    return YES;\n    NSBeep();'),
-    'a failed file does not stop the rest': ('TSTeXRootReplaceRun.m', '                failed = YES;\n                break;', '                failed = YES;'),
+    'a failed file does not stop the rest': ('TSTeXRootReplaceRun.m', '                failed = YES;\n                break;\n            }\n            if (written)', '                failed = YES;\n            }\n            if (written)'),
     'the original text is not offered': ('TSTeXRootSearchWindowController+Replace.m', '    if (partlyFiles.count && self.openTextHandler) {', '    if (NO) {'),
     'parts of any size': ('TSTeXRootDocumentApplier.m', '    _maximumReplacements = 1000;\n    _maximumCharacters = 50000;', '    _maximumReplacements = 100000000;\n    _maximumCharacters = 100000000;', 'main-thread'),
     'a long string in one insert': ('TSTeXRootDocumentApplier.m', '        if (take > self.maximumCharacters) {', '        if (NO) {', 'main-thread'),
