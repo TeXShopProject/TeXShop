@@ -6,6 +6,7 @@
 - (void)windowDidResignKey:(NSNotification *)notification;
 - (void)windowDidBecomeKey:(NSNotification *)notification;
 - (void)refreshTypesettingSettingsFromDefaults:(NSUserDefaults *)defaults;
+- (void)refreshEngineProfileFromDefaults:(NSUserDefaults *)defaults;
 - (void)menuNeedsUpdate:(NSMenu *)menu;
 - (void)refreshAlternateEngineFromDefaults:(NSUserDefaults *)defaults;
 - (NSViewController *)alternateEngineInfoController;
@@ -507,6 +508,93 @@ static void CheckOwnerEditing(TSPreferences *owner, TSSettingsWindowController *
     resignKey();becomeKey();Check(ownerAlertCount==alerts+2,@"Leaving again with the entry still invalid warns again on coming back");
     FinishOwnerAlert(NSAlertSecondButtonReturn);
     Check([latex.stringValue isEqual:latexSaved] && [[TSIsolatedAppKitDefaults stringForKey:LatexCommandKey] isEqual:latexSaved],@"Restore This Field shows the saved command");
+    [shell.window makeFirstResponder:nil];
+    // The profile menu follows a command as it is typed, before it is saved: one character changed shows Custom, and
+    // typing the profile's command again shows the profile. Saving stays with Return, leaving the field or Settings.
+    NSString *(^shownTitle)(void)=^NSString *{return profileChoice.titleOfSelectedItem ?: @"";};
+    NSString *customTitle=NSLocalizedString(@"Custom",@"");
+    // Typing on in the field being edited, without leaving it.
+    void (^retype)(NSTextField *,NSString *)=^(NSTextField *field,NSString *text){
+        Check(field.currentEditor!=nil,@"The field is still being typed in");
+        field.currentEditor.string=text;[owner controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:field]];
+    };
+    [owner applyEngineProfileValues:TSEngineProfileValues(TSEngineProfileUpLaTeXDvipdfmx,NO)];
+    NSString *upCommand=TSEngineProfileValues(TSEngineProfileUpLaTeXDvipdfmx,NO)[LatexGSCommandKey];
+    Check(profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx && [[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:upCommand],@"The upLaTeX profile is applied before typing");
+    EditOwnerField(owner,latexGS,[upCommand stringByAppendingString:@"x"]);
+    Check(profileChoice.selectedTag==TSEngineProfileNone && [shownTitle() isEqual:customTitle] && [[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:upCommand] && latexGS.currentEditor!=nil,
+          [NSString stringWithFormat:@"One character typed into a profile's command shows Custom at once, before it is saved: %@",shownTitle()]);
+    retype(latexGS,[NSString stringWithFormat:@"  %@ ",upCommand]);
+    Check(profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx && [[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:upCommand],
+          [NSString stringWithFormat:@"Typing the profile's command again shows the profile again, as the match counts it: %@",shownTitle()]);
+    EditOwnerField(owner,script,@"script-typed");
+    Check(profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx,@"A field that sets no profile's value leaves the menu");
+    [shell.window makeFirstResponder:nil];
+    // Saved changed, the menu stays Custom; typing the profile's command shows the profile before it is saved.
+    [shell.window makeFirstResponder:nil];
+    EditOwnerField(owner,latexGS,@"my-uplatex");[shell.window makeFirstResponder:nil];
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:@"my-uplatex"] && profileChoice.selectedTag==TSEngineProfileNone,@"A changed command saved shows Custom");
+    EditOwnerField(owner,latexGS,upCommand);
+    Check(profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx && [[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:@"my-uplatex"],
+          [NSString stringWithFormat:@"Typing the profile's command over a saved change shows the profile before it is saved: %@",shownTitle()]);
+    // Closing Settings saves what the menu shows.
+    Check([owner windowShouldClose:shell.window] && [[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:upCommand] && profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx,@"Closing Settings saves the command the menu followed");
+    EditOwnerField(owner,latexGS,@"closing-uplatex");
+    Check(profileChoice.selectedTag==TSEngineProfileNone && [owner windowShouldClose:shell.window] && [[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:@"closing-uplatex"] && profileChoice.selectedTag==TSEngineProfileNone,@"Closing Settings while the menu shows Custom saves the command typed");
+    [owner applyEngineProfileValues:TSEngineProfileValues(TSEngineProfileUpLaTeXDvipdfmx,NO)];
+    // A command that cannot be saved shows Custom; leaving Settings does not save it, and Restore This Field shows the
+    // profile again.
+    EditOwnerField(owner,latexGS,@" ");alerts=ownerAlertCount;
+    Check(profileChoice.selectedTag==TSEngineProfileNone,@"An empty command shows Custom while it is typed");
+    resignKey();
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:upCommand] && profileChoice.selectedTag==TSEngineProfileNone && ownerAlertCount==alerts,@"Leaving Settings with an empty command saves nothing and keeps Custom for the text typed");
+    becomeKey();
+    Check(ownerAlertCount==alerts+1,@"Coming back warns about the empty command");
+    FinishOwnerAlert(NSAlertSecondButtonReturn);
+    Check([latexGS.stringValue isEqual:upCommand] && profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx,[NSString stringWithFormat:@"Restore This Field shows the profile again: %@",shownTitle()]);
+    [shell.window makeFirstResponder:nil];
+    // kpsewhich: an empty field stands for its default, and the menu counts it so.
+    NSTextField *kpsetool=[owner valueForKey:@"kpsetoolField"];
+    [owner applyEngineProfileValues:TSEngineProfileValues(TSEngineProfilePdfLaTeX,NO)];
+    NSString *pdfKpsetool=TSEngineProfileValues(TSEngineProfilePdfLaTeX,NO)[KpsetoolKey];
+    Check([TSIsolatedAppKitDefaults.fallbacks[KpsetoolKey] isEqual:pdfKpsetool] && profileChoice.selectedTag==TSEngineProfilePdfLaTeX,@"The pdfLaTeX profile uses the default kpsewhich command");
+    EditOwnerField(owner,kpsetool,@"kpsewhich -progname=xelatex");
+    Check(profileChoice.selectedTag==TSEngineProfileNone,@"Another kpsewhich command typed shows Custom");
+    retype(kpsetool,@"");
+    Check(profileChoice.selectedTag==TSEngineProfilePdfLaTeX,[NSString stringWithFormat:@"An empty kpsewhich field counts as its default while it is typed: %@",shownTitle()]);
+    [shell.window makeFirstResponder:nil];
+    // Settings left by a profile applied with a value turned off stay Custom while a command is typed and typed back.
+    [owner applyEngineProfileValues:TSEngineProfileValues(TSEngineProfileUpLaTeXDvipdfmx,NO)];
+    NSMutableDictionary *leftSettings=[NSMutableDictionary dictionary];
+    for(TSPreferenceKey key in TSEngineProfileKeys()) leftSettings[key]=[TSIsolatedAppKitDefaults objectForKey:key];
+    [owner setValue:leftSettings forKey:@"engineProfileLeftSettings"];
+    [owner refreshEngineProfileFromDefaults:TSIsolatedAppKitDefaults];
+    Check(profileChoice.selectedTag==TSEngineProfileNone,@"Settings left by a profile with a value turned off show Custom");
+    EditOwnerField(owner,latexGS,@"left-uplatex");retype(latexGS,upCommand);
+    Check(profileChoice.selectedTag==TSEngineProfileNone,@"Typing a command and typing it back keeps Custom for settings left by a profile");
+    [shell.window makeFirstResponder:nil];
+    Check(profileChoice.selectedTag==TSEngineProfileNone && [owner valueForKey:@"engineProfileLeftSettings"]!=nil,@"Saving the same command keeps the settings left by a profile");
+    [owner setValue:nil forKey:@"engineProfileLeftSettings"];
+    // Undo and Redo in the field change its text without a text-change notification: the menu follows them too, and
+    // the text undone is what is saved.
+    [owner applyEngineProfileValues:TSEngineProfileValues(TSEngineProfileUpLaTeXDvipdfmx,NO)];
+    [latexGS selectText:nil];
+    NSTextView *undoEditor=(NSTextView *)latexGS.currentEditor;
+    Check([undoEditor isKindOfClass:NSTextView.class] && undoEditor.allowsUndo && undoEditor.undoManager!=nil,@"The field editor of a command undoes");
+    [undoEditor insertText:@"x" replacementRange:NSMakeRange(undoEditor.string.length,0)];
+    Check([undoEditor.string isEqual:[upCommand stringByAppendingString:@"x"]] && profileChoice.selectedTag==TSEngineProfileNone,@"Typing a character into the field editor shows Custom");
+    [undoEditor tryToPerform:@selector(undo:) with:nil];
+    Check([undoEditor.string isEqual:upCommand] && profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx,[NSString stringWithFormat:@"Undo in the field shows the profile again: %@",shownTitle()]);
+    [undoEditor tryToPerform:@selector(redo:) with:nil];
+    Check([undoEditor.string isEqual:[upCommand stringByAppendingString:@"x"]] && profileChoice.selectedTag==TSEngineProfileNone,[NSString stringWithFormat:@"Redo in the field shows Custom again: %@",shownTitle()]);
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:upCommand],@"Undo and Redo save nothing");
+    // Saved on leaving Settings, then undone in the field still being edited: leaving again saves the text undone.
+    resignKey();becomeKey();
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:[upCommand stringByAppendingString:@"x"]] && latexGS.currentEditor==undoEditor && profileChoice.selectedTag==TSEngineProfileNone,@"Leaving Settings saves the text redone");
+    [undoEditor tryToPerform:@selector(undo:) with:nil];
+    Check([undoEditor.string isEqual:upCommand] && profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx,[NSString stringWithFormat:@"Undo after a save shows the profile of the text undone: %@",shownTitle()]);
+    resignKey();
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:upCommand] && profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx,@"Undo after a save is saved on leaving again");
     [shell.window makeFirstResponder:nil];
     TSIsolatedAppKitDefaults.values = [saved mutableCopy];
     [owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];

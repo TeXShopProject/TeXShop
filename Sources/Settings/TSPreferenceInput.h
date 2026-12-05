@@ -35,6 +35,9 @@ typedef NS_ENUM(NSInteger, TSPreferenceInputKind) {
 - (nullable TSPreferenceInputValue *)validatedValue:(NSString *)text;
 // Stores the value and returns whether the effective value changed.
 - (BOOL)storeValue:(TSPreferenceInputValue *)value inDefaults:(NSUserDefaults *)defaults;
+// What the defaults give for the key once the value is stored, without storing it: the registered default when the
+// value stands for it.
+- (nullable id)objectAfterStoringValue:(TSPreferenceInputValue *)value inDefaults:(NSUserDefaults *)defaults;
 - (NSString *)displayStringFromDefaults:(NSUserDefaults *)defaults;
 - (NSString *)displayStringForValue:(nullable TSPreferenceInputValue *)value;
 @end

@@ -51,15 +51,25 @@ NSString *TSPreferenceTextBesideDefault(NSUserDefaults *defaults, TSPreferenceKe
     if (self != nil) _restoresDefaultWhenEmpty = YES;
     return self;
 }
-- (BOOL)storeValue:(TSPreferenceInputValue *)value inDefaults:(NSUserDefaults *)defaults
+// Whether storing value removes the value set, so that the registered default applies.
+- (BOOL)leavesDefaultForValue:(TSPreferenceInputValue *)value inDefaults:(NSUserDefaults *)defaults
 {
     NSString *text = value.textValue;
-    if (!self.restoresDefaultWhenEmpty || (text.length > 0 && ![text isEqualToString:TSPreferenceRegisteredText(defaults, self.key) ?: @""]))
+    return self.restoresDefaultWhenEmpty && (text.length == 0 || [text isEqualToString:TSPreferenceRegisteredText(defaults, self.key) ?: @""]);
+}
+- (BOOL)storeValue:(TSPreferenceInputValue *)value inDefaults:(NSUserDefaults *)defaults
+{
+    if (![self leavesDefaultForValue:value inDefaults:defaults])
         return [value storeInDefaults:defaults forKey:self.key];
     id before = [defaults objectForKey:self.key];
     [defaults removeObjectForKey:self.key];
     id after = [defaults objectForKey:self.key];
     return !(before == after || [before isEqual:after]);
+}
+- (nullable id)objectAfterStoringValue:(TSPreferenceInputValue *)value inDefaults:(NSUserDefaults *)defaults
+{
+    if ([self leavesDefaultForValue:value inDefaults:defaults]) return [defaults volatileDomainForName:NSRegistrationDomain][self.key];
+    return value.textValue ?: value.numberValue;
 }
 - (nullable TSPreferenceInputValue *)validatedValue:(NSString *)text
 {
