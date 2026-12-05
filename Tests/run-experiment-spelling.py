@@ -17,9 +17,10 @@ source and records what reaches NSTextView. No window, panel or alert is shown,
 and preferences stay in memory.
 """
 from pathlib import Path
-import argparse, os, shutil, subprocess, tempfile
+import argparse, os, shutil, subprocess, sys, tempfile
 from source_tree import include_args
 from production_fragments import method, verify_embedded
+from mutation_outcome import broken, not_made, replace_counted, require_failed_check
 
 root = Path(__file__).resolve().parents[1]
 SCRAP = 'Sources/Editor/ScrapTextView.m'
@@ -39,7 +40,7 @@ MUTATIONS = {
     # TeX-aware always, whatever the document's source does.
     'always-aware': (uses, '- (BOOL)usesTeXAwareSpellChecking\n{\n    return YES;\n}'),
     # The mask is asked, but its answer is not used.
-    'mask-ignored': (set_state, set_state.replace('value = 0;', ';')),
+    'mask-ignored': (set_state, set_state.replace('value = 0;', ';', 1) if set_state.count('value = 0;') == 1 else set_state),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -117,9 +118,18 @@ static NSArray<NSString *> *MarkedBySettingState(NSTextView *view)
 
 static NSString *Joined(NSArray<NSString *> *words) { return [words componentsJoinedByString:@" "]; }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     Method set = class_getInstanceMethod(NSTextView.class, @selector(setSpellingState:range:));
     sSetSpellingState = method_setImplementation(set, (IMP)RecordSpellingState);
 
@@ -174,8 +184,9 @@ verify_embedded(program, [('complete method: Experiment usesTeXAwareSpellCheckin
                           ('complete method: document shouldSetSpellingState', document, delegate)])
 if args.mutation:
     old, new = MUTATIONS[args.mutation]
-    assert old != new and program.count(old) == 1, args.mutation
-    program = program.replace(old, new)
+    if old == new:
+        not_made(args.mutation, 'the mutated text is the same as the original')
+    program = replace_counted(program, old, new, args.mutation)
 
 with tempfile.TemporaryDirectory(prefix='texshop-experiment-spelling-') as td:
     t = Path(td)
@@ -183,14 +194,20 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-spelling-') as td:
     rules = t/'SpellingExclusions.txt'
     shutil.copyfile(root/'Resources/TeXShop/SpellCheck/SpellingExclusions.txt', rules)
     (t/'probe.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-DTSSPELL_STANDALONE_TEST', '-I', str(root/'Tests'),
-                    *include_args(root), '-framework', 'Cocoa', str(t/'probe.m'),
-                    str(root/'Sources/Editor/TSSpellSupport.m'), str(root/'Sources/Editor/TSSpellExclusions.m'), str(root/'Sources/App/TSLibraryRepair.m'),
-                    '-o', str(t/'probe')], check=True)
-    result = subprocess.run([str(t/'probe')], env=dict(os.environ, HOME=str(t), TSSPELL_RULES=str(rules)), timeout=60)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-DTSSPELL_STANDALONE_TEST', '-I', str(root/'Tests'),
+                            *include_args(root), '-framework', 'Cocoa', str(t/'probe.m'),
+                            str(root/'Sources/Editor/TSSpellSupport.m'), str(root/'Sources/Editor/TSSpellExclusions.m'), str(root/'Sources/App/TSLibraryRepair.m'),
+                            '-o', str(t/'probe')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
+    result = subprocess.run([str(t/'probe')], env=dict(os.environ, HOME=str(t), TSSPELL_RULES=str(rules)), timeout=60,
+                            capture_output=True, text=True)
+    print(result.stdout, end='')
+    print(result.stderr, end='', file=sys.stderr)
     if args.mutation:
-        if result.returncode == 0:
+        if not require_failed_check(args.mutation, result):
             raise SystemExit('FAIL: mutation %s was not detected' % args.mutation)
-        print('PASS: mutation %s detected (exit %d).' % (args.mutation, result.returncode))
+        first = next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print('PASS: detected mutation %s: %s' % (args.mutation, first.strip()))
         raise SystemExit(0)
     raise SystemExit(result.returncode)

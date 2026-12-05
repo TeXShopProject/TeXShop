@@ -23,6 +23,7 @@ import argparse
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, not_made, probe_check_failed, require_failed_check
 from production_fragments import method, verify_embedded
 
 MUTATIONS = {
@@ -64,7 +65,8 @@ for name, text in (('dataEncoding:', method(source, '- (NSStringEncoding)dataEnc
     assert 'umberingCorrection' not in text and 'automaticCorrection' not in text, name + ' leaves the correction alone'
 if args.mutation:
     old, new = MUTATIONS[args.mutation]
-    assert sum(m.count(old) for m in methods) == 1, args.mutation
+    if sum(m.count(old) for m in methods) != 1:
+        not_made(args.mutation, f'{sum(m.count(old) for m in methods)} places, not 1, in the methods')
     methods[:] = [m.replace(old, new) for m in methods]
 
 program = r'''
@@ -147,7 +149,15 @@ static void expect(NSString *what, NSString *text, NSString *log, NSInteger corr
           [NSString stringWithFormat: @"%@ after Rescan Magic Comments: correction %ld (not %ld)", what, (long)correction, (long)document.numberingCorrection]);
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
+    NSSetUncaughtExceptionHandler(FailOnException);
     NSISOLatin9StringEncoding = CFStringConvertEncodingToNSStringEncoding(kCFStringEncodingISOLatin9);
     folder = [NSString stringWithUTF8String: argv[1]];
     NSString *log = @"This is pdfTeX\nStart of main material: 5.\n";
@@ -192,13 +202,19 @@ if not args.mutation:
 with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     (temp / 'test.m').write_text(program, encoding='utf-8')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Foundation', str(temp / 'test.m'),
-                    '-o', str(temp / 'test')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Foundation', str(temp / 'test.m'),
+                            '-o', str(temp / 'test')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     result = subprocess.run([str(temp / 'test'), str(temp)], capture_output=True, text=True)
     output = result.stdout + result.stderr
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
-        print('PASS: detected mutation ' + args.mutation + ': ' + output.strip().splitlines()[-1])
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
     else:
         print(output.strip())
+        if result.returncode and not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
         sys.exit(result.returncode)

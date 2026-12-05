@@ -27,6 +27,7 @@ category (with stand-ins for TSDocument, MyPDFKitView and TSPreviewWindow) and c
 """
 import argparse, re, subprocess, sys, tempfile
 from pathlib import Path
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import source_file
 
 MUTATIONS = {
@@ -57,7 +58,10 @@ MUTATIONS = {
     'streams-sent-in-run-mode': ('TSAnnotationBar.m',
         '- (void)removeStreams:(id)sender\n{\n    if (!_host.annotationEditMode)\n        return;\n', '- (void)removeStreams:(id)sender\n{\n'),
     'no-update-after-tool': ('TSAnnotationBar.m', '    // The new annotation is selected: Edit Text follows at once.\n    [self updateControls];\n', ''),
-    'close-discards-first': None,
+    # The one window takes the annotation toolbar off before the document asks to save the annotations.
+    'close-discards-first': ('TSFullSplitWindow.m',
+        '    if (! self.myDocument.closingDocument)\n        [[self.myDocument textWindow] close];\n    [self.myDocument annotationWindowWillClose: self];\n',
+        '    [self.myDocument annotationWindowWillClose: self];\n    if (! self.myDocument.closingDocument)\n        [[self.myDocument textWindow] close];\n'),
     'popover-while-locked': ('TSAnnotationTextPopover.m', '    if (!TSAnnotationEditingAllowed(view.document)) {\n', '    if (NO) {\n'),
     'write-while-locked': ('TSAnnotationTextPopover.m', ' && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);', ' && [self bindingIsValid];'),
     'pending-text-unseen': ('TSAnnotationTextPopover.m', '    return self.shown && document != nil && _boundDocument == document && [self changed];', '    return NO;'),
@@ -101,17 +105,20 @@ names = ['TSAnnotationBar.h', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.h', 
          'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.h', 'TSDocumentWindowGlass.m', 'TSPreviewPanePlace.h',
          'TSPreviewScrollerKeeper.h', 'TSPreviewScrollerKeeper.m', 'TSAnnotationGuard.h', 'TSAnnotationGuard.m']
 text = {n: source_file(root, n).read_text(encoding='utf-8') for n in names}
-if args.mutation and MUTATIONS[args.mutation]:
+# The sources whose order of calls is read below.
+order_text = {n: source_file(root, n).read_text(encoding='utf-8')
+              for n in ('TSDocument.m', 'TSPreviewWindow.m', 'TSHTMLWindow.m', 'TSFullSplitWindow.m')}
+if args.mutation:
     n, old, new = MUTATIONS[args.mutation]
-    assert text[n].count(old) == 1, args.mutation
-    text[n] = text[n].replace(old, new)
+    where = text if n in text else order_text
+    where[n] = replace_counted(where[n], old, new, args.mutation)
 
 # Unsaved annotations are asked about before a document or a PDF opened by itself closes, not
 # while it closes (Issue #92): -close and the Preview window's -close save nothing, and closing the
 # window keeps the text being edited. The shared color and font panels are closed by the toolbar
 # only (spec §3.7).
 def method_body(name, start):
-    t = source_file(root, name).read_text(encoding='utf-8')
+    t = order_text[name]
     a = t.index(start)
     return t[a:t.index('\n}\n', a)]
 order_problems = []
@@ -134,9 +141,6 @@ for window in ('TSPreviewWindow.m', 'TSHTMLWindow.m'):
 split_close = method_body('TSFullSplitWindow.m', '- (void)close\n{\n')
 if not split_close.index('[[self.myDocument textWindow] close]') < split_close.index('annotationWindowWillClose: self]'):
     order_problems.append('the one window takes the toolbar off before the document asks to save')
-if args.mutation == 'close-discards-first':
-    order_problems.append('mutation')
-
 # The category's interface comes from the production header.
 header = source_file(root, 'TSDocument.h').read_text(encoding='utf-8')
 a = header.index('@interface TSDocument (AnnotationBar) <TSAnnotationBarHost>')
@@ -863,10 +867,19 @@ static void TestSharedPanels(void) {
     [preview close]; [other close];
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
+        // After NSApplication, which installs a handler of its own.
+        NSSetUncaughtExceptionHandler(FailOnException);
         OriginalLocalized = method_setImplementation(class_getInstanceMethod(NSBundle.class, @selector(localizedStringForKey:value:table:)), (IMP)TSTestLocalized);
         method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(keyWindow)), (IMP)TSTestKeyWindow);
         NSString *interfaces = @(argv[1]);
@@ -893,8 +906,11 @@ with tempfile.TemporaryDirectory(prefix='texshop-annotation-toolbar-') as tmp:
     (tmp / 'probe.m').write_text(program, encoding='utf-8')
     sources = [tmp / n for n in ('probe.m', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.m', 'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.m',
                                  'TSPreviewScrollerKeeper.m', 'TSAnnotationGuard.m')]
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-framework', 'Cocoa', '-framework', 'Quartz',
-                    '-I', str(tmp), '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')], check=True)
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-framework', 'Cocoa', '-framework', 'Quartz',
+                            '-I', str(tmp), '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')],
+                           capture_output=True, text=True)
+    if build.returncode:
+        broken('the probe did not compile: ' + build.stderr[-2000:])
     if args.images:
         args.images.mkdir(parents=True, exist_ok=True)
     if order_problems:
@@ -904,10 +920,12 @@ with tempfile.TemporaryDirectory(prefix='texshop-annotation-toolbar-') as tmp:
     print(result.stdout, end='')
     if result.returncode and not args.mutation:
         print(result.stderr[-3000:], end='')
-    failed = result.returncode != 0 or bool(order_problems)
     if args.mutation:
-        if not failed:
+        # The order of the calls is checked here, the rest by the probe.
+        if not require_failed_check(args.mutation, result) and not order_problems:
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-        print(f'PASS: detected mutation {args.mutation}')
-    elif failed:
+        first = next(line.strip() for line in ['FAIL: ' + p for p in order_problems] + (result.stdout + result.stderr).splitlines()
+                     if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
+    elif result.returncode or order_problems:
         sys.exit(1)

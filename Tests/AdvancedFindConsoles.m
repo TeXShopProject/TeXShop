@@ -496,6 +496,9 @@ static BOOL StartGatedReplacing(NSTextView *view, BOOL multiple)
 /// Lets the work go on and waits for the end of the task. YES when it ended.
 static BOOL FinishGatedFindAll(void)
 {
+    // No gate: the task was not started (a check before has failed), so none ends.
+    if (!SearchGate)
+        return NO;
     dispatch_semaphore_signal(SearchGate);
     BOOL ended = TSTestWaitForTask(TestShared, 60);
     SearchGate = nil;
@@ -779,11 +782,20 @@ static void WriteImages(NSString *nibPath, NSString *directory, TSExperimentCons
 
 #pragma mark Main
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
+        // After NSApplication, which installs a handler of its own.
+        NSSetUncaughtExceptionHandler(FailOnException);
         keptNibObjects = [NSMutableArray array];
         TestVisibleWindows = [NSHashTable weakObjectsHashTable];
         TSAdvancedFindSettings *settings = [[TSAdvancedFindSettings alloc] initWithDefaults:[TSMemoryDefaults new] findPasteboard:[NSPasteboard pasteboardWithUniqueName]];

@@ -13,6 +13,7 @@ or written to the settings, and every file is made in a folder of its own.
 --mutation=NAME undoes one part, and the test must then fail."""
 from pathlib import Path
 import argparse, os, shutil, subprocess, sys, tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 
 MUTATIONS = {
     'prompt-without-cpu': ('if (cpu == TSConsoleCPUValid && hasPromptWindow && promptWindowCPU < TSConsolePromptCPULimit)', 'if (YES)'),
@@ -39,8 +40,7 @@ TEXBIN = Path(os.environ.get('TEXBIN', '/Applications/TeXLive/2026/bin/universal
 detector = (root / 'Sources/Typesetting/TSConsoleWaitDetector.m').read_text()
 if args.mutation:
     old, new = MUTATIONS[args.mutation]
-    assert old in detector, old
-    detector = detector.replace(old, new, 1)
+    detector = replace_counted(detector, old, new, args.mutation)
 
 HELPER = r'''
 #include <stdio.h>
@@ -593,8 +593,17 @@ static void returning(void) {
     tracker.isReturnWindow = nil;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation(); [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     helperPath = [NSString stringWithUTF8String:argv[1]];
     prompts(); lastLine(); judge(); behavior(); tracker(); sampler(); lowering(); returning(); detectorTimers(); schedule();
     if (failures) return 1;
@@ -607,10 +616,12 @@ with tempfile.TemporaryDirectory(prefix='texshop-console-wait-detector-') as tmp
     (tmp / 'helper.c').write_text(HELPER)
     (tmp / 'TSConsoleWaitDetector.m').write_text(detector)
     (tmp / 'test.m').write_text(TEST)
-    subprocess.run(['xcrun', 'clang', '-w', '-O0', str(tmp / 'helper.c'), '-o', str(tmp / 'helper')], check=True)
-    subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-DTS_CONSOLE_WAIT_TEST', '-I', str(root / 'Tests'),
-                    '-I', str(root / 'Sources/Typesetting'), '-framework', 'Cocoa',
-                    str(tmp / 'test.m'), str(tmp / 'TSConsoleWaitDetector.m'), '-o', str(tmp / 'test')], check=True)
+    for built in (subprocess.run(['xcrun', 'clang', '-w', '-O0', str(tmp / 'helper.c'), '-o', str(tmp / 'helper')], capture_output=True, text=True),
+                  subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-DTS_CONSOLE_WAIT_TEST', '-I', str(root / 'Tests'),
+                                  '-I', str(root / 'Sources/Typesetting'), '-framework', 'Cocoa',
+                                  str(tmp / 'test.m'), str(tmp / 'TSConsoleWaitDetector.m'), '-o', str(tmp / 'test')], capture_output=True, text=True)):
+        if built.returncode:
+            broken('the probe did not compile: ' + built.stderr[-1500:])
     home = tmp / 'home'
     (home / 'Library/Preferences').mkdir(parents=True)
     env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(tmp) + '/')
@@ -621,10 +632,13 @@ with tempfile.TemporaryDirectory(prefix='texshop-console-wait-detector-') as tmp
         print('note: no TeX in', TEXBIN, '- the TeX schedule checks are skipped')
     result = subprocess.run([str(tmp / 'test'), str(tmp / 'helper')], env=env, capture_output=True, text=True, timeout=120)
     if args.mutation:
-        if result.returncode == 0:
-            raise SystemExit('FAIL: mutation %s was not detected' % args.mutation)
-        print('PASS: detected', args.mutation)
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
     else:
         if result.returncode:
+            if not probe_check_failed(result):
+                broken(f'the probe stopped without a failed check (status {result.returncode}): {(result.stdout + result.stderr)[-500:]}')
             raise SystemExit(result.stdout + result.stderr)
         print(result.stdout.strip())

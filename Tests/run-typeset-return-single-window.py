@@ -26,6 +26,7 @@ sources. --mutation=NAME undoes one part, and the
 test must then fail.
 """
 import argparse, os, re, subprocess, sys, tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from pathlib import Path
 from production_fragments import closing_brace, method as production_method, verify_embedded
 from source_tree import include_args
@@ -54,6 +55,9 @@ MUTATIONS = {
     'separate-not-marked': ('jobs', '    self.typesetReturnFromOtherFile = self.typesetReturnHandedOver;\n', ''),
     'separate-mark-sticks': ('jobs', '    self.typesetReturnFromOtherFile = self.typesetReturnHandedOver;\n', '    if (self.typesetReturnHandedOver)\n        self.typesetReturnFromOtherFile = YES;\n'),
 }
+# Mutations made in more than one place: both root branches, and the place that shows the new PDF
+# together with its older copy, commented out, which the checks keep the same.
+PLACES = {'hand-over-stays': 2, 'root-not-handed': 2, 'no-return-call': 2}
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
@@ -63,8 +67,7 @@ original = {'jobs': (root / 'Sources/Typesetting/TSDocument-Jobs.m').read_text(e
 text = dict(original)
 if args.mutation:
     name, old, new = MUTATIONS[args.mutation]
-    assert old in text[name], args.mutation
-    text[name] = text[name].replace(old, new)
+    text[name] = replace_counted(text[name], old, new, args.mutation, PLACES.get(args.mutation, 1))
 jobs, rootfile = text['jobs'], text['root']
 
 failures = []
@@ -278,9 +281,18 @@ static void begin(TSDocument *d, NSWindow *w, NSResponder *r) {
     [gFronted removeAllObjects];
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(keyWindow)), (IMP)TestKeyWindow);
     method_setImplementation(class_getInstanceMethod(NSDocumentController.class, @selector(documents)), (IMP)TestDocuments);
     gFronted = [NSMutableArray new];
@@ -571,18 +583,23 @@ verify_embedded(program, fragments)
 with tempfile.TemporaryDirectory(prefix='texshop-typeset-return-') as tmp:
     src, exe = Path(tmp) / 'test.m', Path(tmp) / 'test'
     src.write_text(program)
-    subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-w', '-fobjc-arc', '-framework', 'Cocoa',
-                    str(src), '-o', str(exe)], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-w', '-fobjc-arc', '-framework', 'Cocoa',
+                            str(src), '-o', str(exe)], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     home = Path(tmp) / 'home'
     (home / 'Library' / 'Preferences').mkdir(parents=True)
     env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=tmp + '/')
     result = subprocess.run([str(exe)], env=env, capture_output=True, text=True, timeout=120)
     out = result.stdout + result.stderr
     if args.mutation:
-        if result.returncode == 0 and not failures:
-            raise SystemExit(f'mutation {args.mutation} was not detected\n' + out)
-        lines = [l for l in out.splitlines() if l.startswith('FAIL:')] + ['FAIL: ' + f for f in failures]
-        print('PASS: detected', args.mutation, '-', lines[0] if lines else f'exit {result.returncode}')
+        # The checks of the sources print their FAIL lines here; the probe's own must end it with a failed check.
+        probe_failed = require_failed_check(args.mutation, result)
+        if not probe_failed and not failures:
+            print(out, end='')
+            raise SystemExit(f'FAIL: mutation {args.mutation} was not detected')
+        lines = ['FAIL: ' + f for f in failures] + [l for l in out.splitlines() if l.startswith('FAIL')]
+        print(f'PASS: detected mutation {args.mutation}: {lines[0]}')
     else:
         if result.returncode or failures:
             raise SystemExit(f'exit {result.returncode}\n' + out)

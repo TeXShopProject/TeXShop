@@ -17,6 +17,7 @@ of the test with a Japanese name, and the test checks that all the images were w
 everything else there alone."""
 from pathlib import Path
 import argparse, os, re, shutil, subprocess, sys, tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 
 LANGUAGES = ['Base', 'de', 'es', 'fr', 'it', 'ja', 'nl', 'pt', 'ro']
 MUTATIONS = {
@@ -125,9 +126,18 @@ static NSString *Measure(NSString *label, NSWindow *window) {
     }
     return Layout(buttons);
 }
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     NSString *png = getenv("TS_OGRE_PNG") ? [NSString stringWithUTF8String:getenv("TS_OGRE_PNG")] : nil;
     NSMutableDictionary *layouts = [NSMutableDictionary dictionary];
     for (int i = 1; i + 2 < argc; i += 3) {
@@ -177,20 +187,22 @@ with tempfile.TemporaryDirectory(prefix='texshop-ogrekit-find-panel-') as tmp:
         source = (sources / f'{language}.lproj/OgreAdvancedFindPanel.xib').read_text(encoding='utf-8')
         if args.mutation in MUTATIONS and MUTATIONS[args.mutation][0] == language:
             _, old, new = MUTATIONS[args.mutation]
-            assert source.count(old) == 1, args.mutation
-            source = source.replace(old, new)
+            source = replace_counted(source, old, new, args.mutation)
         xib, out = tmp / f'{language}.xib', tmp / f'{language}.nib'
         xib.write_text(source, encoding='utf-8')
-        subprocess.run(['xcrun', 'ibtool', '--compile', str(out), str(xib)], check=True, stdout=subprocess.DEVNULL)
+        compiled_nib = subprocess.run(['xcrun', 'ibtool', '--compile', str(out), str(xib)], capture_output=True, text=True)
+        if compiled_nib.returncode:
+            broken(f'ibtool could not compile the {language} panel: ' + (compiled_nib.stderr or compiled_nib.stdout)[-1500:])
         if args.mutation in (None, 'stale-framework', 'ascii-image-path', 'clear-target'):
             triples += [language, 'framework', str(nib_dir / 'keyedobjects.nib')]
         triples += [language, 'source', str(out / 'keyedobjects.nib' if out.is_dir() else out)]
     if args.mutation == 'ascii-image-path':
-        assert program.count(IMAGE_PATH) == 1
-        program = program.replace(IMAGE_PATH, ASCII_IMAGE_PATH)
+        program = replace_counted(program, IMAGE_PATH, ASCII_IMAGE_PATH, args.mutation)
     (tmp / 'probe.m').write_text(program, encoding='utf-8')
-    subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Tests'),
-                    '-F', str(frameworks), '-framework', 'OgreKit', str(tmp / 'probe.m'), '-o', str(tmp / 'probe')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Tests'),
+                            '-F', str(frameworks), '-framework', 'OgreKit', str(tmp / 'probe.m'), '-o', str(tmp / 'probe')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     (tmp / 'home/Library/Preferences').mkdir(parents=True)
     env = dict(os.environ, HOME=str(tmp / 'home'), CFFIXED_USER_HOME=str(tmp / 'home'), DYLD_FRAMEWORK_PATH=str(frameworks))
     # The panels are drawn into a folder of this test with a Japanese name, and only the
@@ -201,11 +213,14 @@ with tempfile.TemporaryDirectory(prefix='texshop-ogrekit-find-panel-') as tmp:
     result = subprocess.run([str(tmp / 'probe'), *triples], capture_output=True, text=True, timeout=300, env=env)
     print(result.stdout, end='')
     if args.mutation and args.mutation != 'clear-target':
-        if result.returncode == 0:
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-        print(f'PASS: detected mutation {args.mutation}')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
     elif result.returncode:
         print(result.stderr[-3000:])
+        if not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
         sys.exit('FAIL')
     else:
         missing = [language for language in LANGUAGES
@@ -231,7 +246,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-ogrekit-find-panel-') as tmp:
             if left_alone:
                 sys.exit('FAIL: mutation clear-target was not detected')
             print('FAIL: copying the images changed another image')
-            print('PASS: detected mutation clear-target')
+            print('PASS: detected mutation clear-target: FAIL: copying the images changed another image')
         elif not left_alone:
             sys.exit(f'FAIL: copying the images changed another image in {target.name}')
         else:

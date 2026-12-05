@@ -5,7 +5,9 @@ import argparse
 import os
 import re
 import subprocess
+import sys
 import tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from source_tree import include_args, source_file
 
 MUTATIONS = {
@@ -42,22 +44,28 @@ with tempfile.TemporaryDirectory(prefix='texshop-outline-expansion-') as directo
     if args.mutation:
         text = implementation.read_text()
         old, new = MUTATIONS[args.mutation]
-        assert text.count(old) == 1, args.mutation
+        text = replace_counted(text, old, new, args.mutation)
         implementation = Path(directory) / 'TSOutlineExpansion.m'
-        implementation.write_text(text.replace(old, new))
+        implementation.write_text(text)
     executable = Path(directory) / 'probe'
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz',
-                    '-I', str(root / 'Tests'), *include_args(root), str(implementation), str(root / 'Tests/OutlineExpansion.m'),
-                    '-o', str(executable)], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz',
+                            '-I', str(root / 'Tests'), *include_args(root), str(implementation), str(root / 'Tests/OutlineExpansion.m'),
+                            '-o', str(executable)], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     home = Path(directory) / 'home'
     (home / 'Library/Preferences').mkdir(parents=True)
     env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))
     result = subprocess.run([str(executable), str(root / 'DocumentSources/Manual Source/Manual.pdf')],
                             capture_output=True, text=True, env=env, timeout=120)
     print(result.stdout, end='')
+    print(result.stderr, end='', file=sys.stderr)
     if args.mutation:
-        assert result.returncode != 0, 'mutation %s was not detected' % args.mutation
-        print('PASS: detected mutation %s' % args.mutation)
-    else:
-        print(result.stderr, end='')
-        result.check_returncode()
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
+    elif result.returncode:
+        if not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
+        sys.exit(1)

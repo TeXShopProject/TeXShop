@@ -7,6 +7,7 @@ from the sources and compiled with the real TSConsoleWaitDetector.m. No window i
 ordering methods are replaced by a model of the window list."""
 from pathlib import Path
 import argparse, os, subprocess, sys, tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -50,12 +51,10 @@ typeset_mutations = {
 }
 if args.mutation in mutations:
     old, new = mutations[args.mutation]
-    assert methods.count(old) == 1, args.mutation
-    methods = methods.replace(old, new)
+    methods = replace_counted(methods, old, new, args.mutation)
 elif args.mutation in typeset_mutations:
     old, new = typeset_mutations[args.mutation]
-    assert typeset_start.count(old) == 1, args.mutation
-    typeset_start = typeset_start.replace(old, new)
+    typeset_start = replace_counted(typeset_start, old, new, args.mutation)
 elif args.mutation:
     raise SystemExit('unknown mutation ' + args.mutation)
 
@@ -173,10 +172,19 @@ static NSTask *Sleeper(void) {
     return task;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
     // Settings stay in memory.
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     stack = [NSMutableArray array]; offSpace = [NSMutableSet set];
     Replace(NSWindow.class, @selector(makeKeyAndOrderFront:), (IMP)ModelMakeKeyAndOrderFront);
     Replace(NSWindow.class, @selector(orderFront:), (IMP)ModelOrderFront);
@@ -367,16 +375,21 @@ with tempfile.TemporaryDirectory(prefix='texshop-console-keep-focus-') as tmp:
     (home / 'Library/Preferences').mkdir(parents=True)
     src, exe = tmp / 'test.m', tmp / 'test'
     src.write_text(program)
-    subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Sources/Typesetting'), '-I', str(root / 'Tests'),
-                    str(src), str(root / 'Sources/Typesetting/TSConsoleWaitDetector.m'), '-o', str(exe)], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Sources/Typesetting'), '-I', str(root / 'Tests'),
+                            str(src), str(root / 'Sources/Typesetting/TSConsoleWaitDetector.m'), '-o', str(exe)], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))
     r = subprocess.run([str(exe)], env=env, capture_output=True, text=True, timeout=120)
     if args.mutation:
-        if r.returncode == 0:
-            raise SystemExit('FAIL: mutation %s was not detected' % args.mutation)
-        print('detected mutation', args.mutation)
+        if not require_failed_check(args.mutation, r):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        first = next(line.strip() for line in (r.stdout + r.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
     else:
         if r.returncode:
+            if not probe_check_failed(r):
+                broken(f'the probe stopped without a failed check (status {r.returncode}): {(r.stdout + r.stderr)[-500:]}')
             raise SystemExit(r.stdout + r.stderr)
         print('PASS: console at the start for 0, 1 and 2 with and without !TEX-noConsole, putting it back after 0.7 seconds '
               'and what stops it, candidates, waits for each choice, choice fixed per run, the first task watched, Command-0 after clicks')

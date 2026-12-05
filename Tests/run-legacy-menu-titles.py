@@ -9,6 +9,7 @@ writes must be up to date. Mutations: without the table, without the ellipsis ru
 """
 from pathlib import Path
 import json, shutil, subprocess, sys, tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from source_tree import include_args
 
 r = Path(__file__).resolve().parents[1]
@@ -29,8 +30,17 @@ static NSArray *Reach(NSMenu *main, NSArray<NSString *> *former)
     }
     return @[@[item.identifier ?: @"", path]];
 }
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation(); [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     NSArray *cases = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:@(argv[1])] options:0 error:nil];
     NSDictionary *nibs = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:@(argv[2])] options:0 error:nil];
     NSMutableDictionary *menus = [NSMutableDictionary dictionary];
@@ -75,13 +85,17 @@ def run(td, sources, label):
     program.write_text(PROBE)
     # The probe uses the lookup, not TSApplyLegacyMenuKeys, and a mutation may leave a function unused.
     unused = ['-Wno-unused-function']
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wextra', '-Wno-unused-parameter', '-Werror', *unused, '-I', str(sources),
-                    *include_args(r), '-I', str(r / 'Tests'), '-framework', 'Cocoa', str(program), '-o', str(probe)], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wextra', '-Wno-unused-parameter', '-Werror', *unused, '-I', str(sources),
+                            *include_args(r), '-I', str(r / 'Tests'), '-framework', 'Cocoa', str(program), '-o', str(probe)], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     return subprocess.run([str(probe), str(Path(td) / 'cases.json'), str(Path(td) / 'nibs.json')], capture_output=True, text=True)
 
 
 with tempfile.TemporaryDirectory(prefix='texshop-legacy-titles-') as td:
-    subprocess.run([sys.executable, str(r / 'Scripts/update-legacy-menu-titles.py'), '--check', '--cases', str(Path(td) / 'cases.json')], check=True)
+    listed = subprocess.run([sys.executable, str(r / 'Scripts/update-legacy-menu-titles.py'), '--check', '--cases', str(Path(td) / 'cases.json')])
+    if listed.returncode:
+        sys.exit('FAIL: Scripts/update-legacy-menu-titles.py --check failed')
     cases = json.loads((Path(td) / 'cases.json').read_text())
     # The renames this check is for are among the cases.
     def has(language, former, current):
@@ -100,6 +114,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-legacy-titles-') as td:
     # AppKit logs that the Function modifier of KeyEquivalents.plist keys is ignored; leave that out.
     print(result.stdout + ''.join(l for l in result.stderr.splitlines(True) if 'NSEventModifierFlagFunction' not in l), end='')
     if result.returncode:
+        if not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
         sys.exit('FAIL: former titles do not all reach their items')
     print('PASS: former menu titles of 5.59, 6.00 RC2 and 6.00 RC5 reach the same items in 12 languages')
     if '--no-mutations' not in sys.argv:
@@ -109,14 +125,20 @@ with tempfile.TemporaryDirectory(prefix='texshop-legacy-titles-') as td:
             'no-ellipsis': (main_inc, 'title = [ellipsis stringByReplacingMatchesInString:title options:0 range:NSMakeRange(0, title.length) withTemplate:@"\\u2026"];', '(void)ellipsis;'),
             'stale-table': (table, '        @[@"Fonte", @"TSShortcut.doCommentOrIndent:.1"],\n', ''),
         }
+        missed = []
         for label, (name, old, new) in mutations.items():
             mutated = Path(td) / label
             mutated.mkdir()
             for f in (main_inc, table):
                 shutil.copy2(shortcuts / f, mutated / f)
             text = (mutated / name).read_text(encoding='utf-8')
-            assert text.count(old) == 1, (label, old)
-            (mutated / name).write_text(text.replace(old, new), encoding='utf-8')
+            (mutated / name).write_text(replace_counted(text, old, new, label), encoding='utf-8')
             result = run(td, mutated, label)
-            assert result.returncode != 0, f'mutation {label} was not detected'
-            print(f'PASS: mutation {label} detected ({result.stdout.strip().splitlines()[-1]})')
+            if not require_failed_check(label, result):
+                print(f'FAIL: mutation {label} was not detected')
+                missed.append(label)
+                continue
+            first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+            print(f'PASS: detected mutation {label}: {first}')
+        if missed:
+            sys.exit(1)

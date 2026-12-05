@@ -27,6 +27,7 @@ import argparse, subprocess, sys, tempfile
 from pathlib import Path
 from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args
+from mutation_outcome import broken, replace_counted, require_failed_check
 
 MUTATIONS = ['preview-split-only', 'no-side-record', 'folded-side-counts', 'no-source-lines',
              'no-first-responder-hook', 'no-text-view-hook', 'keyboard-in-field-clears',
@@ -83,8 +84,7 @@ assert document_source.count('''            // The parts of both sides now count
             [self showActivePart];''') == 1, 'Entering the single window shows the line'
 
 def mutate(text, old, new):
-    assert text.count(old) == 1, old
-    return text.replace(old, new)
+    return replace_counted(text, old, new, args.mutation)
 if args.mutation == 'preview-split-only':
     document_show = mutate(document_show, 'BOOL split = (sourceShown && windowIsSplit) || (previewShown && preview.windowIsSplit);', 'BOOL split = previewShown && preview.windowIsSplit;')
 elif args.mutation == 'no-side-record':
@@ -522,8 +522,17 @@ static void PreviewGeometry(BOOL single) {
     [window close];
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation(); [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     TSDocument *doc = [TSDocument new];
     TSPreviewWindow *preview = [TSPreviewWindow new];
     preview.myDocument = doc; doc.pdfKitWindow = preview;
@@ -639,13 +648,18 @@ if not args.mutation:
 with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     (temp/'test.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-objc-property-no-attribute', '-Wno-deprecated-declarations', '-framework', 'Cocoa', '-framework', 'PDFKit', '-I', str(root/'Tests'),
-                    *include_args(root), str(temp/'test.m'), str(glass), '-o', str(temp/'test')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-objc-property-no-attribute', '-Wno-deprecated-declarations', '-framework', 'Cocoa', '-framework', 'PDFKit', '-I', str(root/'Tests'),
+                            *include_args(root), str(temp/'test.m'), str(glass), '-o', str(temp/'test')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     result = subprocess.run([str(temp/'test')], capture_output=True, text=True)
     output = (result.stdout + result.stderr).strip()
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
-        print('PASS: detected mutation ' + args.mutation + ': ' + output.splitlines()[-1])
+        print(output)
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        first = next(line for line in output.splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first.strip()}')
     else:
         print(output)
         sys.exit(result.returncode)

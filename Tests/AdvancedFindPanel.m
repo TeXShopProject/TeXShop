@@ -2771,11 +2771,20 @@ static void TestSameLengthKeepsScreen(void)
 
 #pragma mark Main
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
+        // After NSApplication, which installs a handler of its own.
+        NSSetUncaughtExceptionHandler(FailOnException);
         NSString *mode = argc > 1 ? @(argv[1]) : @"all";
         NSString *images = argc > 2 && argv[2][0] != '-' ? @(argv[2]) : nil; // not the -AppleLanguages that follows
         TestSharedController = MakeController([TSMemoryDefaults new], &TestSharedBeeps);

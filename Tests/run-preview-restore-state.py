@@ -21,8 +21,10 @@ checked on macOS 26 and 15 with the real application.
 import argparse
 import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+from mutation_outcome import broken, replace_counted, require_failed_check
 from production_fragments import closing_brace, method, verify_embedded
 from source_tree import include_args
 
@@ -122,15 +124,12 @@ popup_source = (root / 'Sources/Preview/TSLinkPreviewView.m').read_text(encoding
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
     if which == 'popup':
-        assert popup_source.count(old) == 1, args.mutation
-        popup_source = popup_source.replace(old, new)
+        popup_source = replace_counted(popup_source, old, new, args.mutation)
     elif which == 'window':
         for o, n in (zip(old, new) if isinstance(old, list) else [(old, new)]):
-            assert window_text.count(o) == 1, args.mutation
-            window_text = window_text.replace(o, n)
+            window_text = replace_counted(window_text, o, n, args.mutation)
     else:
-        assert view_text.count(old) == 1, args.mutation
-        view_text = view_text.replace(old, new)
+        view_text = replace_counted(view_text, old, new, args.mutation)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -466,9 +465,18 @@ static NSString *popupPlace(MyPDFKitView *v, TSLinkPreviewView *popup) {
             NSMinX(r), NSMinY(r), NSWidth(r), NSHeight(r)];
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     PDFDocument *pdf = book(7);
 
     for (NSNumber *sideBySide in @[@NO, @YES]) {
@@ -1002,18 +1010,21 @@ with tempfile.TemporaryDirectory(prefix='texshop-restore-state-') as directory:
     (temp / 'test.m').write_text(program, encoding='latin1')
     # The popup class compiles from the source tree's include paths; a mutation changes this copy only.
     (temp / 'TSLinkPreviewView.m').write_text(popup_source, encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
-                    '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'),
-                    str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Preview/TSOutlineExpansion.m'), str(temp / 'TSLinkPreviewView.m'),
-                    str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], check=True)
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
+                            '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'),
+                            str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Preview/TSOutlineExpansion.m'), str(temp / 'TSLinkPreviewView.m'),
+                            str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
+    if build.returncode:
+        broken('the probe did not compile: ' + build.stderr[-2000:])
     home = temp / 'home'
     (home / 'Library' / 'Preferences').mkdir(parents=True)
     environment = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temp))
     result = subprocess.run([str(temp / 'test')], timeout=120, env=environment, capture_output=True, text=True)
     output = (result.stdout + result.stderr).strip()
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
-        print('PASS: detected mutation ' + args.mutation + ': ' + output.splitlines()[-1])
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        print(f'PASS: detected mutation {args.mutation}: ' + next(line.strip() for line in output.splitlines() if line.lstrip().startswith('FAIL')))
     else:
         print(output)
         result.check_returncode()

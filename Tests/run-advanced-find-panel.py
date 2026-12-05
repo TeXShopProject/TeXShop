@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from source_tree import include_args, source_file, advanced_find_syntax_sources
 
 root = Path(__file__).resolve().parents[1]
@@ -153,6 +154,12 @@ static NSString *FindMethodKey = @"FindMethod", *ConvertLFKey = @"ConvertLF";
 static BOOL g_canRegisterCommandCompletion = NO;
 static int failures;
 static void Check(BOOL ok, const char *what) { if (!ok) { fprintf(stderr, "FAIL: %s\n", what); failures++; } }
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
 // Copy with Style is validated before the find menu; its commands are checked by run-styled-copy.py.
 #import "TSStyledCopy.h"
 @interface RoutingTextView : NSTextView
@@ -177,6 +184,8 @@ int main(void)
     @autoreleasepool {
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
+        // After NSApplication, which installs a handler of its own.
+        NSSetUncaughtExceptionHandler(FailOnException);
         performed = [NSMutableArray array];
         method_setImplementation(class_getInstanceMethod(TSAdvancedFindController.class, @selector(performAction:inTextView:)), (IMP)RecordPerform);
         method_setImplementation(class_getInstanceMethod(NSTextView.class, @selector(performFindPanelAction:)), (IMP)RecordTextViewFind);
@@ -248,22 +257,46 @@ def build(tmp, sources):
     probe = app / 'Contents/MacOS/probe'
     (tmp / 'routing.m').write_text(ROUTING.replace('METHODS', text_view_methods((sources / 'TSTextView.m').read_text(encoding='latin1'))))
     finds = [str(p) for p in sorted(sources.glob('*.m')) if p.name not in ('TSLayoutManager.m', 'TSTextView.m', 'ScrapTextView.m')] + list(map(str, advanced_find_syntax_sources(root)))
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter', '-Wno-unused-function',
-                    '-Wno-undeclared-selector', '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa',
-                    str(tmp / 'routing.m'), *finds, '-o', str(app / 'Contents/MacOS/routing')], check=True)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter',
-                    '-Wno-deprecated-declarations', '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'),
-                    '-framework', 'Cocoa', str(root / 'Tests/AdvancedFindPanel.m'), str(tmp / 'keys.m'),
-                    *map(str, sorted(p for p in sources.glob('*.m') if p.name not in ('TSTextView.m', 'ScrapTextView.m'))), *map(str, advanced_find_syntax_sources(root)),
-                    '-o', str(probe)], check=True)
+    compile_probe(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter', '-Wno-unused-function',
+                   '-Wno-undeclared-selector', '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa',
+                   str(tmp / 'routing.m'), *finds, '-o', str(app / 'Contents/MacOS/routing')])
+    compile_probe(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter',
+                   '-Wno-deprecated-declarations', '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'),
+                   '-framework', 'Cocoa', str(root / 'Tests/AdvancedFindPanel.m'), str(tmp / 'keys.m'),
+                   *map(str, sorted(p for p in sources.glob('*.m') if p.name not in ('TSTextView.m', 'ScrapTextView.m'))), *map(str, advanced_find_syntax_sources(root)),
+                   '-o', str(probe)])
     return probe
 
 
+def compile_probe(argv):
+    """Compiles a probe; one that does not compile stops the test as broken, not failed."""
+    result = subprocess.run(argv, capture_output=True, text=True)
+    if result.returncode:
+        broken('the probe did not compile: ' + result.stderr[-2000:])
+
+
+def first_failure(results):
+    """The first FAIL line of a probe that failed a check."""
+    return next(line.strip() for r in results if probe_check_failed(r)
+                for line in (r.stdout + r.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+
+
+def detected(name, results):
+    """Whether a check failed in one of the runs with the mutation `name`. When none did, a run that stopped
+    without a failed check (a signal, an error) ends the test as broken: a crash is not a detection."""
+    if any(probe_check_failed(r) for r in results):
+        return True
+    return any([require_failed_check(name, r) for r in results])
+
+
 def run(probe, mode, language='en', images=None):
-    if mode == 'routing':
-        return subprocess.run([str(probe.with_name('routing'))], capture_output=True, text=True, timeout=120)
     command = [str(probe), mode, *([str(images)] if images else []), '-AppleLanguages', f'({language})']
-    return subprocess.run(command, capture_output=True, text=True, timeout=120)
+    if mode == 'routing':
+        command = [str(probe.with_name('routing'))]
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        broken(f'the probe ({mode}, {language}) did not end within 120 seconds')
 
 
 def copy_sources(tmp):
@@ -292,22 +325,21 @@ def static_checks(sources):
 
 
 def check_mutation(name):
-    """Breaks one rule in a copy of the sources; a line that starts with PASS when the test notices."""
+    """Breaks one rule in a copy of the sources; a line that starts with PASS when a check of the test fails.
+    A mutation that cannot be made, or a probe that does not build or stops without a failed check, ends the test."""
     file, old, new = MUTATIONS[name]
     with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-mutation-') as mtmp:
         mtmp = Path(mtmp)
         sources = copy_sources(mtmp)
-        text = (sources / file).read_text()
-        if text.count(old) != 1:
-            return f'FAIL: mutation {name!r} does not apply'
-        (sources / file).write_text(text.replace(old, new))
-        if static_checks(sources):
-            return f'PASS: detected mutation {name!r}'
+        (sources / file).write_text(replace_counted((sources / file).read_text(), old, new, name))
+        problems = static_checks(sources)
+        if problems:
+            return f'PASS: detected mutation {name!r}: {problems[0]}'
         mprobe = build(mtmp, sources)
         results = [run(mprobe, 'behavior'), run(mprobe, 'routing'), run(mprobe, 'panel')]
-        if all(r.returncode == 0 for r in results):
+        if not detected(name, results):
             return f'FAIL: mutation {name!r} was not detected'
-        return f'PASS: detected mutation {name!r}'
+        return f'PASS: detected mutation {name!r}: {first_failure(results)}'
 
 
 def main():

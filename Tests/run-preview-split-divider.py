@@ -24,6 +24,7 @@ with the drags and the mouse-up queued as events for the window.
 """
 import argparse, subprocess, sys, tempfile
 from pathlib import Path
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args, source_file
 
 MUTATIONS = {
@@ -84,8 +85,7 @@ root = Path(__file__).resolve().parents[1]
 text = {name: source_file(root, name).read_text(encoding='latin1') for name in ('TSPreviewSplitDivider.m', 'TSPreviewWindow.m')}
 if args.mutation:
     name, old, new = MUTATIONS[args.mutation]
-    assert text[name].count(old) == 1, args.mutation
-    text[name] = text[name].replace(old, new)
+    text[name] = replace_counted(text[name], old, new, args.mutation)
 
 # The Preview window installs the divider keeper whenever it splits or unsplits.
 window = text['TSPreviewWindow.m']
@@ -285,9 +285,18 @@ static NSEdgeInsets TransientInsets(NSScrollView *self, SEL _cmd) {
 static NSEvent *CurrentEvent;
 static NSEvent *TestCurrentEvent(id application, SEL selector) { return CurrentEvent; }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     nativeInsets = (NSEdgeInsets (*)(id, SEL))method_setImplementation(
         class_getInstanceMethod(NSScrollView.class, @selector(contentInsets)), (IMP)TransientInsets);
     Check(INSTALLED, @"the Preview window installs the divider keeper when it splits");
@@ -653,9 +662,11 @@ with tempfile.TemporaryDirectory(prefix='texshop-preview-split-') as tmp:
     tmp = Path(tmp)
     (tmp / 'probe.m').write_text(program, encoding='latin1')
     (tmp / 'TSPreviewSplitDivider.m').write_text(text['TSPreviewSplitDivider.m'], encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-framework', 'Cocoa', '-framework', 'Quartz', *include_args(root),
-                    '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(tmp / 'TSPreviewSplitDivider.m'), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'),
-                    '-o', str(tmp / 'probe')], check=True)
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-framework', 'Cocoa', '-framework', 'Quartz', *include_args(root),
+                            '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(tmp / 'TSPreviewSplitDivider.m'), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'),
+                            '-o', str(tmp / 'probe')], capture_output=True, text=True)
+    if build.returncode:
+        broken('the probe did not compile: ' + build.stderr[-2000:])
     if args.binary:
         import shutil
         shutil.copy2(tmp / 'probe', args.binary)
@@ -663,9 +674,10 @@ with tempfile.TemporaryDirectory(prefix='texshop-preview-split-') as tmp:
     result = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=300)
     print(result.stdout, end='')
     if args.mutation:
-        if result.returncode == 0:
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-        print(f'PASS: detected mutation {args.mutation}')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
     elif result.returncode:
         print(result.stderr)
         sys.exit('FAIL')

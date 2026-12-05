@@ -12,6 +12,7 @@ half must take the same paragraph style, which the Experiment source copies from
 use. Preferences stay in memory."""
 from pathlib import Path
 import argparse, re, subprocess, sys, tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args, source_file
 
 DOCUMENT = 'Sources/Document/TSDocument.m'
@@ -57,8 +58,7 @@ root = Path(__file__).resolve().parents[1]
 text = {path: (root / path).read_text(encoding='latin1') for path in (DOCUMENT, TEXT_VIEW)}
 if args.mutation:
     path, old, new = MUTATIONS[args.mutation]
-    assert text[path].count(old) == 1, args.mutation
-    text[path] = text[path].replace(old, new)
+    text[path] = replace_counted(text[path], old, new, args.mutation)
 
 
 def method(source, signature):
@@ -181,8 +181,16 @@ static void CheckLayout(NSTextView *view, NSInteger spaces, NSString *path, NSSt
           afterLong, ys[4].doubleValue, lineYs[4].doubleValue, interval, label]);
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
+    NSSetUncaughtExceptionHandler(FailOnException);
     NSMutableArray<NSFont *> *fonts = [NSMutableArray array];
     for (NSString *name in @[@"Helvetica", @"HiraginoSans-W3", @"Osaka", @"TimesNewRomanPSMT", @"Avenir-Book",
                              @"Menlo-Regular", @"CourierNewPSMT", @"Osaka-Mono"]) {
@@ -341,15 +349,19 @@ for name, value in replacements.items():
 with tempfile.TemporaryDirectory(prefix='texshop-tab-width-') as tmp:
     tmp = Path(tmp)
     (tmp / 'probe.m').write_text(program, encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(root),
-                    '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(source_file(root, 'NSText-Extras.m')),
-                    '-o', str(tmp / 'probe')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(root),
+                            '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(source_file(root, 'NSText-Extras.m')),
+                            '-o', str(tmp / 'probe')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     result = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=300)
     print(result.stdout, end='')
     if args.mutation:
-        if result.returncode == 0:
+        print(result.stderr, end='', file=sys.stderr)
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-        print(f'PASS: detected mutation {args.mutation}')
+        first = next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first.strip()}')
     elif result.returncode:
         print(result.stderr)
         sys.exit('FAIL')

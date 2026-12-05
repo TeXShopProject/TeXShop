@@ -15,6 +15,7 @@ own tracking: a mouse-down on the divider, with the drag and the mouse-up queued
 as events for the window.
 """
 import argparse, re, subprocess, sys, tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from pathlib import Path
 from source_tree import include_args, source_file
 
@@ -48,8 +49,7 @@ names = ('TSFullSplitDivider.m', 'TSPreviewSplitDivider.m', 'TSDocument.m')
 text = {name: source_file(root, name).read_text(encoding='latin1') for name in names}
 if args.mutation:
     name, old, new = MUTATIONS[args.mutation]
-    assert text[name].count(old) == 1, args.mutation
-    text[name] = text[name].replace(old, new)
+    text[name] = replace_counted(text[name], old, new, args.mutation)
 
 document = text['TSDocument.m']
 def method(selector):
@@ -180,9 +180,18 @@ static CGFloat SourceShare(TSDocument *doc) {
 static double Remembered(void) { return [NSUserDefaults.standardUserDefaults doubleForKey:FullSplitSourceFractionKey]; }
 static BOOL Near(double a, double b) { return fabs(a - b) < 0.006; }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     Check(RESTORED_ON_MOVE, @"opening the combined window puts the divider in place after the frame and before showing it");
     Check(RESTORED_WITH_STATE, @"a combined window restored at launch puts the divider in place after its frame");
     for (NSString *name in @[@"TSConsoleWindow", @"TSFullSplitWindow", @"TSHTMLWindow", @"TSLogWindow",
@@ -301,15 +310,21 @@ with tempfile.TemporaryDirectory(prefix='texshop-full-split-') as tmp:
     (tmp / 'probe.m').write_text(program, encoding='latin1')
     for name in ('TSFullSplitDivider.m', 'TSPreviewSplitDivider.m'):
         (tmp / name).write_text(text[name], encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', *include_args(root),
-                    '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(tmp / 'TSFullSplitDivider.m'),
-                    str(tmp / 'TSPreviewSplitDivider.m'), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(source_file(root, 'globals.m')), '-o', str(tmp / 'probe')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', *include_args(root),
+                            '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(tmp / 'TSFullSplitDivider.m'),
+                            str(tmp / 'TSPreviewSplitDivider.m'), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(source_file(root, 'globals.m')), '-o', str(tmp / 'probe')],
+                           capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     result = subprocess.run([str(tmp / 'probe'), *nibs], capture_output=True, text=True, timeout=300)
     print(result.stdout, end='')
     if args.mutation:
-        if result.returncode == 0:
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-        print(f'PASS: detected mutation {args.mutation}')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
     elif result.returncode:
         print(result.stderr)
+        if not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
         sys.exit('FAIL')

@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, not_made, probe_check_failed, replace_counted, require_failed_check
 from source_tree import include_args
 
 root = Path(__file__).resolve().parents[1]
@@ -49,16 +50,37 @@ def build(tmp, find, utilities):
 <key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleLocalizations</key><array>{localizations}</array></dict></plist>''')
     probe = app / 'Contents/MacOS/probe'
     engine = sorted(find.glob('TSRegex*.m')) + [find / 'TSMultipleReplaceLibrary.m']
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter',
-                    '-Wno-deprecated-declarations', '-I', str(find), '-I', str(utilities), *include_args(root), '-I', str(root / 'Tests'),
-                    '-framework', 'Cocoa', '-framework', 'CoreText', str(root / 'Tests/MultipleReplaceSamples.m'),
-                    *map(str, engine), *(str(utilities / name) for name in UTILITIES), '-o', str(probe)], check=True)
+    compile_probe(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter',
+                   '-Wno-deprecated-declarations', '-I', str(find), '-I', str(utilities), *include_args(root), '-I', str(root / 'Tests'),
+                   '-framework', 'Cocoa', '-framework', 'CoreText', str(root / 'Tests/MultipleReplaceSamples.m'),
+                   *map(str, engine), *(str(utilities / name) for name in UTILITIES), '-o', str(probe)])
     return probe
+
+
+def compile_probe(argv):
+    """Compiles a probe; one that does not compile stops the test as broken, not failed."""
+    result = subprocess.run(argv, capture_output=True, text=True)
+    if result.returncode:
+        broken('the probe did not compile: ' + result.stderr[-2000:])
 
 
 def run(probe, mode, directory, language='en', stop_at_failure=False):
     environment = dict(os.environ, TS_SAMPLES_STOP_AT_FAILURE='1') if stop_at_failure else None
-    return subprocess.run([str(probe), mode, str(directory), '-AppleLanguages', f'({language})'], capture_output=True, text=True, timeout=1200, env=environment)
+    try:
+        return subprocess.run([str(probe), mode, str(directory), '-AppleLanguages', f'({language})'], capture_output=True, text=True, timeout=1200, env=environment)
+    except subprocess.TimeoutExpired:
+        broken(f'the probe ({mode}, {language}) did not end within 1200 seconds')
+
+
+def check_failed(result, mutation=None):
+    """Whether the probe failed one of its checks. A probe that stopped without a failed check (a signal, another
+    status without a FAIL line) ends the test as broken, with a mutation or without."""
+    if mutation:
+        return require_failed_check(mutation, result)
+    if result.returncode and not probe_check_failed(result):
+        lines = [line for line in (result.stdout + result.stderr).splitlines() if line.strip()]
+        broken(f'the probe stopped without a failed check (status {result.returncode}): {lines[-1] if lines else "no output"}')
+    return result.returncode != 0
 
 
 def copy_sources(tmp):
@@ -76,13 +98,13 @@ def sample_files(directory):
     return sorted(p.name for p in directory.glob('*.json'))
 
 
-def generated_matches(probe, tmp, samples):
+def generated_matches(probe, tmp, samples, mutation=None):
     """The samples are what the generator makes from the conversions now."""
     out = tmp / 'generated'
     if out.exists():
         shutil.rmtree(out)
     result = run(probe, 'generate', out)
-    if result.returncode:
+    if check_failed(result, mutation):
         print(result.stdout + result.stderr, end='')
         return False
     if sample_files(out) != sample_files(samples):
@@ -96,7 +118,10 @@ def generated_matches(probe, tmp, samples):
 
 
 def strings(path):
-    return json.loads(subprocess.check_output(['plutil', '-convert', 'json', '-o', '-', str(path)]))
+    result = subprocess.run(['plutil', '-convert', 'json', '-o', '-', str(path)], capture_output=True, text=True)
+    if result.returncode:
+        broken(f'plutil cannot read {path}: {result.stderr.strip()}')
+    return json.loads(result.stdout)
 
 
 def check_tables(samples, interfaces):
@@ -143,15 +168,15 @@ def check_bundling(project, menu):
     return ok
 
 
-def check_all(probe, tmp, samples, interfaces, project, menu, quiet=False):
+def check_all(probe, tmp, samples, interfaces, project, menu, quiet=False, mutation=None):
     """Every check, the slow equivalence last; stops at the first that fails. A list of what failed."""
-    if not generated_matches(probe, tmp, samples):
+    if not generated_matches(probe, tmp, samples, mutation):
         return ['generated']
     for language in LANGUAGES:
         result = run(probe, 'install', samples, language)
         if not quiet or result.returncode:
             print(result.stdout + result.stderr, end='')
-        if result.returncode:
+        if check_failed(result, mutation):
             return [f'install {language}']
     if not check_tables(samples, interfaces):
         return ['tables']
@@ -160,18 +185,21 @@ def check_all(probe, tmp, samples, interfaces, project, menu, quiet=False):
     result = run(probe, 'equivalence', samples, stop_at_failure=quiet)
     if not quiet or result.returncode:
         print(result.stdout + result.stderr, end='')
-    return ['equivalence'] if result.returncode else []
+    return ['equivalence'] if check_failed(result, mutation) else []
 
 
-def mutate_json(samples, tmp, name, change):
-    """A copy of the samples with one file changed."""
+def mutate_json(samples, tmp, name, change, mutation):
+    """A copy of the samples with one file changed; a change that leaves the rules as they are is not made."""
     copy = tmp / 'mutated-samples'
     if copy.exists():
         shutil.rmtree(copy)
     shutil.copytree(samples, copy)
     path = copy / f'{name}.json'
     data = json.loads(path.read_text())
+    before = json.dumps(data['replacements'])
     change(data['replacements'])
+    if json.dumps(data['replacements']) == before:
+        not_made(mutation, f'the rules of {name}.json are not changed')
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2))
     return copy
 
@@ -272,34 +300,42 @@ def main():
             sys.exit(f'FAIL: {", ".join(failed)}')
         if args.mutations:
             for name, (file, change, expected) in JSON_MUTATIONS.items():
-                mutated = mutate_json(SAMPLES, tmp, file, change)
+                mutated = mutate_json(SAMPLES, tmp, file, change, name)
                 if expected == 'tables':
                     caught = not check_tables(mutated, interfaces)
                 else:
-                    caught = run(probe, expected, mutated, stop_at_failure=True).returncode != 0
+                    result = run(probe, expected, mutated, stop_at_failure=True)
+                    caught = require_failed_check(name, result)
+                    if caught:
+                        print(next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL')))
                 if not caught:
                     sys.exit(f'FAIL: mutation {name!r} was not detected')
                 print(f'PASS: detected mutation {name!r}')
             kept = tmp / 'with-duplicates'
             environment = dict(os.environ, TS_SAMPLES_KEEP_DUPLICATES='1')
-            subprocess.run([str(probe), 'generate', str(kept)], capture_output=True, text=True, timeout=600, env=environment, check=True)
+            result = subprocess.run([str(probe), 'generate', str(kept)], capture_output=True, text=True, timeout=600, env=environment)
+            if result.returncode:
+                broken(f'the generator keeping the duplicates ended with status {result.returncode}: {result.stdout[-500:]}{result.stderr[-500:]}')
             if sample_files(kept) != sample_files(SAMPLES) or all((kept / n).read_bytes() == (SAMPLES / n).read_bytes() for n in sample_files(kept)) \
-                    or run(probe, 'equivalence', kept, stop_at_failure=True).returncode == 0:
+                    or not require_failed_check('the duplicates are not left out', run(probe, 'equivalence', kept, stop_at_failure=True)):
                 sys.exit('FAIL: mutation \'the duplicates are not left out\' was not detected')
             print('PASS: detected mutation \'the duplicates are not left out\'')
             missing = tmp / 'missing-tables'
             shutil.copytree(interfaces, missing, ignore=shutil.ignore_patterns('*.nib', 'TeXShopHelp', '*.pdf', '*.rtf'))
             table = missing / 'fr.lproj/MultipleReplaceSamples.strings'
-            table.write_text(table.read_text().replace('"Roman numerals" = "Chiffres romains";', '"Roman numerals" = "Roman numerals";'))
+            table.write_text(replace_counted(table.read_text(), '"Roman numerals" = "Chiffres romains";', '"Roman numerals" = "Roman numerals";',
+                                             'an untranslated note'))
             if check_tables(SAMPLES, missing):
                 sys.exit('FAIL: mutation \'an untranslated note\' was not detected')
             print('PASS: detected mutation \'an untranslated note\'')
+            not_copied, places = re.subn(r'\n\t+\w{24} /\* MultipleReplaceSamples in Resources \*/,', '', project)
+            if places != 1:
+                not_made('the folder is not copied', f'{places} places for the folder in the build phase')
             for name, mutated_project, mutated_menu in [
-                    ('the folder is not copied', re.sub(r'\n\t+\w{24} /\* MultipleReplaceSamples in Resources \*/,', '', project, count=1), menu),
-                    ('a language is missing', project.replace('path = ro.lproj/MultipleReplaceSamples.strings;', 'path = ro.lproj/Missing.strings;'), menu),
-                    ('the menu has no samples', project, menu.replace('library.samplesDirectory = ', '(void)'))]:
-                if mutated_project == project and mutated_menu == menu:
-                    sys.exit(f'FAIL: mutation {name!r} does not apply')
+                    ('the folder is not copied', not_copied, menu),
+                    ('a language is missing', replace_counted(project, 'path = ro.lproj/MultipleReplaceSamples.strings;', 'path = ro.lproj/Missing.strings;',
+                                                              'a language is missing'), menu),
+                    ('the menu has no samples', project, replace_counted(menu, 'library.samplesDirectory = ', '(void)', 'the menu has no samples'))]:
                 if check_bundling(mutated_project, mutated_menu):
                     sys.exit(f'FAIL: mutation {name!r} was not detected')
                 print(f'PASS: detected mutation {name!r}')
@@ -308,14 +344,12 @@ def main():
                     mtmp = Path(mtmp)
                     find, utilities = copy_sources(mtmp)
                     path = (find if where == 'find' else utilities) / file
-                    text = path.read_text()
-                    if text.count(old) != 1:
-                        sys.exit(f'FAIL: mutation {name!r} does not apply')
-                    path.write_text(text.replace(old, new))
+                    path.write_text(replace_counted(path.read_text(), old, new, name))
                     mprobe = build(mtmp, find, utilities)
-                    if not check_all(mprobe, mtmp, SAMPLES, interfaces, project, menu, quiet=True):
+                    failed = check_all(mprobe, mtmp, SAMPLES, interfaces, project, menu, quiet=True, mutation=name)
+                    if not failed:
                         sys.exit(f'FAIL: mutation {name!r} was not detected')
-                    print(f'PASS: detected mutation {name!r}')
+                    print(f'PASS: detected mutation {name!r} ({", ".join(failed)})')
     print('PASS: multiple replacement samples')
 
 

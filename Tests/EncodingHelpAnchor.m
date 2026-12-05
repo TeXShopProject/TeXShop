@@ -114,9 +114,18 @@ static NSAlert *ProductionEncodingAlert(NSString *name)
     return alert;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     Opened = [NSMutableArray array];
     Class manager = NSHelpManager.class;
     method_setImplementation(class_getInstanceMethod(manager, @selector(openHelpAnchor:inBook:)), (IMP)RecordOpenHelpAnchor);

@@ -650,7 +650,15 @@ static void testPinnedInteraction(void) {
         previous=panned;
     }
 }
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, const char **argv) { @autoreleasepool {
+    NSSetUncaughtExceptionHandler(FailOnException);
     NSRect source, output;
     require(TSLinkPreviewRects(NSMakeSize(418.431,637.609), NSMakePoint(91.009,598.328), NSZeroRect,
         NSMakeRect(0,0,418.431,637.609), NSMakePoint(396,500), YES, NO, YES, NO, &source,&output), "reported example");

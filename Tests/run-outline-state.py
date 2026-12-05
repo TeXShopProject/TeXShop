@@ -10,7 +10,9 @@ their labels.
 import argparse
 import os
 import subprocess
+import sys
 import tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from pathlib import Path
 from production_fragments import method, verify_embedded
 from source_tree import include_args, source_file
@@ -30,8 +32,7 @@ methods = '\n'.join(fragments)
 expansion = source_file(root, 'TSOutlineExpansion.m').read_text()
 if args.mutation == 'no-restore':
     old = '    [outlineView reloadData];\n    [self expandRememberedChildrenOf:nil];\n'
-    assert expansion.count(old) == 1
-    expansion = expansion.replace(old, '    [outlineView reloadData];\n')
+    expansion = replace_counted(expansion, old, '    [outlineView reloadData];\n', args.mutation)
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
@@ -108,7 +109,15 @@ static OutlineHarness *makeHarness(NSScrollView **scroll) {
     return h;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
+    NSSetUncaughtExceptionHandler(FailOnException);
     [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"UseOutline": @YES}];
 
     // First load, no outline at all, and an outline appearing later: nothing to restore, nothing may crash.
@@ -193,17 +202,23 @@ with tempfile.TemporaryDirectory(prefix='texshop-outline-') as directory:
     temp = Path(directory)
     (temp / 'test.m').write_text(program)
     (temp / 'TSOutlineExpansion.m').write_text(expansion)
-    subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa',
-                    '-framework', 'PDFKit', '-framework', 'Quartz', *include_args(root), str(temp / 'test.m'),
-                    str(temp / 'TSOutlineExpansion.m'), '-o', str(temp / 'test')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa',
+                            '-framework', 'PDFKit', '-framework', 'Quartz', *include_args(root), str(temp / 'test.m'),
+                            str(temp / 'TSOutlineExpansion.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     home = temp / 'home'
     (home / 'Library' / 'Preferences').mkdir(parents=True)
     environment = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))
     result = subprocess.run([str(temp / 'test')], timeout=120, env=environment, capture_output=True, text=True)
     print(result.stdout, end='')
+    print(result.stderr, end='', file=sys.stderr)
     if args.mutation:
-        assert result.returncode != 0, f'mutation {args.mutation} was not detected'
-        print(f'PASS: detected mutation {args.mutation}: {result.stderr.strip()}')
-    else:
-        print(result.stderr, end='')
-        result.check_returncode()
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
+    elif result.returncode:
+        if not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
+        sys.exit(1)
