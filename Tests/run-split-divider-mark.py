@@ -32,7 +32,7 @@ MUTATIONS = {
     'no-text-view': ('TSPreviewSplitDivider.m', '                return @[textView.backgroundColor];\n', '                return @[];\n'),
     'faint-grip': ('TSPreviewSplitDivider.m', 'static const double TSSplitGripContrast = 3;', 'static const double TSSplitGripContrast = 1.3;'),
     'small-grip': ('TSPreviewSplitDivider.m', 'static const CGFloat TSSplitDividerMarkGripLength = 44;', 'static const CGFloat TSSplitDividerMarkGripLength = 30;'),
-    'no-corners': ('TSPreviewSplitDivider.m', '            [path fill];\n', ''),
+    'no-corners': ('TSPreviewSplitDivider.m', '        [path fill];\n', ''),
     'colors-unheard': ('TSPreviewSplitDivider.m', '        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(colorsDidChange:)\n                                                   name:TSSplitDividerColorsDidChangeNotification object:nil];\n', ''),
     'paper-unposted': ('MyPDFKitView.m', '    TSRedrawPreviewPages(self);\n    [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:self];\n', '    TSRedrawPreviewPages(self);\n'),
     'theme-unposted': ('TSDocument-Color.m', '    [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:self];\n', ''),

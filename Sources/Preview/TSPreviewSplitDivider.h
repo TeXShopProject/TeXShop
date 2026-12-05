@@ -70,13 +70,21 @@ NS_ASSUME_NONNULL_BEGIN
 // Posted when a source or a Preview changes the colors it tells the divider beside it.
 static NSString * const TSSplitDividerColorsDidChangeNotification = @"TSSplitDividerColorsDidChange";
 
+// A view drawn over the parts of a split view that rounds off some of their corners by painting over
+// them, as the mark of a divider does. The line along the part in use follows those corners.
+@protocol TSPartCornerRounding <NSObject>
+// Each corner it rounds off, in the coordinates of the window: the corner of the part, and the center of
+// the circle that the rounding follows. None while the view is hidden or in no window.
+- (void)enumerateRoundedCornersInWindow:(void (NS_NOESCAPE ^)(NSPoint corner, NSPoint center))block;
+@end
+
 // Drawn over the divider of a split view with two parts, so that it can be seen as on iPadOS and
 // macOS: a band of a gray set apart from what the parts show (the background of the source, the
 // paper and the backdrop of the Preview, as the theme and the Appearance menu make them), the corners
 // of the parts rounded off at its ends, and a grip in the middle.
 // It takes no clicks: the split view under it still tracks the divider. Hidden while a part is
 // folded away or hidden.
-@interface TSSplitDividerMark : NSView
+@interface TSSplitDividerMark : NSView <TSPartCornerRounding>
 - (instancetype)initWithSplitView:(NSSplitView *)splitView;
 - (instancetype)initWithFrame:(NSRect)frameRect NS_UNAVAILABLE;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
