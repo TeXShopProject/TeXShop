@@ -377,6 +377,22 @@
 "No key is assigned." = "未指定按键。";
 "Typesets once with this engine instead of the one chosen in the toolbar." = "仅此一次用此引擎代替工具栏中所选的引擎进行排版。";
 "A % !TEX TS-program line at the top of the document takes precedence." = "文稿开头有 % !TEX TS-program行时，以该行为准。";
+
+/* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
+"%1$@ › %2$@" = "“%1$@”>“%2$@”";
+"The % !TEX TS-program line" = "% !TEX TS-program 行";
+"To typeset a document always with one engine, write a line like this in one of its first 20 lines:" = "要让文稿总是用同一个引擎排版，请在它的前 20 行中的某一行写下这样一行：";
+"Typeset then uses this engine instead of the one chosen in the toolbar. % !TEX program = lualatex means the same. Keep the space before the equals sign; upper and lower case in the name do not matter. Macros › Set Typesetting Program… writes the line for you." = "排版时就会用这个引擎，而不用工具栏中选择的引擎。写成 % !TEX program = lualatex 也一样。等号前面的空格不能省略；名称不区分大小写。“宏”>“Set Typesetting Program…”可以为你写入这一行。";
+"Engine files" = "引擎文件";
+"The name of an engine file in ~/Library/TeXShop/Engines, without .engine, as the menu beside Typeset lists it. For example:" = "写 ~/Library/TeXShop/Engines 中引擎文件的名称，不带 .engine，也就是“排版”旁边的菜单中列出的名称。例如：";
+"Built-in names" = "内置名称";
+"These names run the commands of %@:" = "下面这些名称运行%@中的命令：";
+"With an engine profile" = "使用引擎配置时";
+"A profile sets the commands of %1$@ or of %2$@, not both. With upLaTeX + dvipdfmx, latex typesets with upLaTeX, while pdflatex runs the command of %1$@, which the profile leaves as it was." = "配置只设置“%1$@”或“%2$@”其中一方的命令。使用 upLaTeX + dvipdfmx 时，latex 用 upLaTeX 排版，而 pdflatex 运行“%1$@”的命令，配置不会改变这条命令。";
+"Other names" = "其他名称";
+"A line with any other name is ignored, and the engine chosen in the toolbar is used. For example, uplatex works only if you add an engine file named uplatex.engine." = "写了其他名称的行会被忽略，并使用工具栏中选择的引擎。例如，只有添加了名为 uplatex.engine 的引擎文件，uplatex 才能使用。";
+"Root files" = "根文件";
+"Typesetting a file that has a % !TEX root line typesets the root file, with the line of the root file. Put the line in the root file." = "排版带有 % !TEX root 行的文件时，会按根文件中的行排版根文件。请把这一行写在根文件中。";
 "Choose an Engine Profile" = "选择引擎配置";
 
 /* The status bar under the source */

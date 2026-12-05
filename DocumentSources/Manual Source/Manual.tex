@@ -826,7 +826,7 @@ The Typesetting category (\cref{fig:SettingsTypesetting}) is described in detail
    \label{fig:SettingsTypesetting}
 \end{figure}
 
-{\bf Engine} \mnu{Engine Profile} sets up typesetting for one engine in one step; see below. \mnu{Typeset New Documents With} is what the toolbar selects beside the Typeset button when a document opens; a \verb|% !TEX program| line in the document takes precedence. \mnu{Engine File} is the engine used when Engine File is chosen there. \mnu{Typesetting Method} is Direct PDF, Via DVI or Personal Script, and \mnu{Alternate Engine} is the engine used by \mnu{Typeset}\To\mnu{Typeset with Alternate Engine}. The \mnu{Edit Engine List\ldots} buttons beside the two engine menus open the folder of engine files.
+{\bf Engine} \mnu{Engine Profile} sets up typesetting for one engine in one step; see below. \mnu{Typeset New Documents With} is what the toolbar selects beside the Typeset button when a document opens; a \verb|% !TEX program| line in the document takes precedence. The info button beside its name explains that line (\cref{sec:choosing-program}). \mnu{Engine File} is the engine used when Engine File is chosen there. \mnu{Typesetting Method} is Direct PDF, Via DVI or Personal Script, and \mnu{Alternate Engine} is the engine used by \mnu{Typeset}\To\mnu{Typeset with Alternate Engine}. The \mnu{Edit Engine List\ldots} buttons beside the two engine menus open the folder of engine files.
 
 {\bf After Typesetting} chooses which window comes forward when typesetting ends: \mnu{Bring Preview Forward}, \mnu{Continue Editing}, or \mnu{Show Preview and Return to Original Window}.
 
@@ -1004,6 +1004,8 @@ in one of its first twenty lines. The form \verb|% !TEX TS-program =| is read th
 \end{center}
 
 Do not give an engine file one of these names. \Cref{sec:typesetting-with-engine} says more about the line and the \mnu{Set Typesetting Program…} macro that writes it.
+
+These names choose a group of commands in \mnu{Settings}\To\mnu{Typesetting}, not a program. An engine profile (\cref{sec:configuring-typesetting}) sets the commands of either Direct PDF or Via DVI, not both. With the upLaTeX + dvipdfmx profile, \verb|latex| typesets with upLaTeX, while \verb|pdflatex| runs the Direct PDF command, which the profile leaves as it was; with the LuaLaTeX profile, \verb|pdflatex| typesets with LuaLaTeX. A name that is neither an engine file nor one of these names is ignored, and the document is typeset with the program chosen in the toolbar: \verb|uplatex|, for instance, works only if you add an engine file named \path{uplatex.engine}. The info button beside \mnu{Typeset New Documents With} in \mnu{Settings}\To\mnu{Typesetting} explains the line with examples and lists these names.
 
 \section{Direct PDF and Via DVI}\label{sec:direct-pdf-via-dvi}
 

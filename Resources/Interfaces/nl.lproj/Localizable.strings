@@ -380,6 +380,22 @@
 "No key is assigned." = "Er is geen toets toegewezen.";
 "Typesets once with this engine instead of the one chosen in the toolbar." = "Zet één keer met deze engine in plaats van de engine die in de knoppenbalk is gekozen.";
 "A % !TEX TS-program line at the top of the document takes precedence." = "Een regel % !TEX TS-program bovenaan het document gaat voor.";
+
+/* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
+"%1$@ › %2$@" = "%1$@ › %2$@";
+"The % !TEX TS-program line" = "De regel % !TEX TS-program";
+"To typeset a document always with one engine, write a line like this in one of its first 20 lines:" = "Om een document altijd met dezelfde engine te zetten, schrijft u een regel zoals deze in een van de eerste 20 regels:";
+"Typeset then uses this engine instead of the one chosen in the toolbar. % !TEX program = lualatex means the same. Keep the space before the equals sign; upper and lower case in the name do not matter. Macros › Set Typesetting Program… writes the line for you." = "Zet gebruikt dan deze engine in plaats van de engine die in de knoppenbalk is gekozen. % !TEX program = lualatex betekent hetzelfde. Laat de spatie vóór het isgelijkteken staan; hoofdletters en kleine letters in de naam maken niet uit. Macro’s › Set Typesetting Program… schrijft de regel voor u.";
+"Engine files" = "Enginebestanden";
+"The name of an engine file in ~/Library/TeXShop/Engines, without .engine, as the menu beside Typeset lists it. For example:" = "De naam van een enginebestand in ~/Library/TeXShop/Engines, zonder .engine, zoals het menu naast Zet hem toont. Bijvoorbeeld:";
+"Built-in names" = "Ingebouwde namen";
+"These names run the commands of %@:" = "Deze namen voeren de opdrachten van %@ uit:";
+"With an engine profile" = "Met een engineprofiel";
+"A profile sets the commands of %1$@ or of %2$@, not both. With upLaTeX + dvipdfmx, latex typesets with upLaTeX, while pdflatex runs the command of %1$@, which the profile leaves as it was." = "Een profiel stelt de opdrachten van ‘%1$@’ of van ‘%2$@’ in, niet van beide. Met upLaTeX + dvipdfmx zet latex met upLaTeX, terwijl pdflatex de opdracht van ‘%1$@’ uitvoert, die het profiel laat zoals hij was.";
+"Other names" = "Andere namen";
+"A line with any other name is ignored, and the engine chosen in the toolbar is used. For example, uplatex works only if you add an engine file named uplatex.engine." = "Een regel met een andere naam wordt genegeerd en de engine die in de knoppenbalk is gekozen wordt gebruikt. Zo werkt uplatex alleen als u een enginebestand met de naam uplatex.engine toevoegt.";
+"Root files" = "Hoofdbestanden";
+"Typesetting a file that has a % !TEX root line typesets the root file, with the line of the root file. Put the line in the root file." = "Als u een bestand met een regel % !TEX root zet, wordt het hoofdbestand gezet, volgens de regel van het hoofdbestand. Schrijf de regel in het hoofdbestand.";
 "Choose an Engine Profile" = "Kies een engineprofiel";
 
 /* The status bar under the source */

@@ -277,6 +277,7 @@
 "catalog.typesetting.0.4.search" = "Define os comandos de composição, o comando kpsewhich, o motor BibTeX, o programa de índice, o MetaPost e a conversão para \\UTF / \\CID do pacote otf. Os perfis japoneses também definem UTF-8 como codificação dos novos documentos, o dicionário e a conversão de UTF-8-MAC.";
 "catalog.typesetting.0.0.title" = "Compor documentos novos com";
 "catalog.typesetting.0.0.note" = "O que a barra de ferramentas escolhe ao lado de Compor quando um documento é aberto. Uma linha % !TEX TS-program no documento tem prioridade.";
+"catalog.typesetting.0.0.info" = "Sobre a linha % !TEX TS-program";
 "catalog.typesetting.0.1.title" = "Arquivo de motor";
 "catalog.typesetting.0.1.note" = "Usado quando Arquivo de motor é escolhido acima.";
 "catalog.typesetting.0.1.button" = "Editar a lista de motores…";

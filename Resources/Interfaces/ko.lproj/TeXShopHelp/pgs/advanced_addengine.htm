@@ -47,6 +47,7 @@
 <p>문서를 특정 엔진으로 조판하게 하려면 문서의 처음 20줄 안에 다음과 같은 줄을 넣습니다.</p>
 <pre>% !TEX program = XeLaTeX</pre>
 <p>이름은 엔진 파일의 이름에서 <code>.engine</code>을 뺀 것입니다. <code>tex</code>와 <code>latex</code>는 plain TeX와 LaTeX를 DVI 경유로, <code>pdftex</code>와 <code>pdflatex</code>는 PDF 직접 생성으로 조판합니다. 이 줄은 도구 막대, 설정, 조판 › 대체 엔진으로 조판보다 우선합니다. <code>% !TEX TS-program =</code> 형식도 같은 뜻으로 읽습니다. 이 줄은 위에 보인 그대로, 등호 양쪽에 공백을 하나씩 두고 쓰십시오. 매크로 메뉴의 Set Typesetting Program… 매크로는 목록에서 엔진 이름을 고르게 하여 이 줄을 대신 넣어 줍니다. 루트 파일이 있는 프로젝트에서는 루트 파일에만 이 줄이 있으면 됩니다.</p>
+<p>엔진 프로파일은 ‘PDF 직접 생성’과 ‘DVI 경유’ 중 한쪽의 명령만 설정합니다. upLaTeX + dvipdfmx 프로파일에서는 <code>latex</code>로 upLaTeX가 실행되고, <code>pdflatex</code>로는 프로파일이 바꾸지 않은 ‘PDF 직접 생성’의 명령이 실행됩니다. 엔진 파일의 이름도 내장 이름도 아닌 이름을 쓴 줄은 무시되고, 도구 막대에서 선택한 엔진으로 조판됩니다. 예를 들어 <code>uplatex</code>는 uplatex.engine이라는 엔진 파일을 추가하지 않으면 사용할 수 없습니다. 설정 › 조판 › 새 문서 조판 옆의 정보 버튼을 누르면 이 줄의 작성법이 예와 함께 표시되고 내장 이름을 모두 볼 수 있습니다.</p>
 <p>조판 › 대체 엔진으로 조판(<kbd>⌃⌥⌘T</kbd>)은 도구 막대의 선택을 바꾸지 않고, 설정 › 조판 › 엔진 › 대체 엔진에 지정된 엔진(기본값은 pdflatexmk)으로 한 번 조판합니다. 조판 메뉴에서는 Control 키와 Option 키를 누르고 있는 동안 조판 항목 대신 이 항목이 나타납니다. 평소에는 빠르게 한 번만 조판하고, 가끔 latexmk로 완전하게 조판하는 문서에 알맞습니다.</p>
 
 <h2>엔진 만들기</h2>

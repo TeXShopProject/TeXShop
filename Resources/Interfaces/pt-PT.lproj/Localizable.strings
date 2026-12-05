@@ -380,6 +380,22 @@
 "No key is assigned." = "Nenhuma tecla atribuída.";
 "Typesets once with this engine instead of the one chosen in the toolbar." = "Compõe uma vez com este motor em vez do escolhido na barra de ferramentas.";
 "A % !TEX TS-program line at the top of the document takes precedence." = "Uma linha % !TEX TS-program no início do documento tem prioridade.";
+
+/* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
+"%1$@ › %2$@" = "%1$@ › %2$@";
+"The % !TEX TS-program line" = "A linha % !TEX TS-program";
+"To typeset a document always with one engine, write a line like this in one of its first 20 lines:" = "Para compor um documento sempre com o mesmo motor, escreva uma linha como esta numa das suas 20 primeiras linhas:";
+"Typeset then uses this engine instead of the one chosen in the toolbar. % !TEX program = lualatex means the same. Keep the space before the equals sign; upper and lower case in the name do not matter. Macros › Set Typesetting Program… writes the line for you." = "Compor passa então a utilizar este motor em vez do escolhido na barra de ferramentas. % !TEX program = lualatex significa o mesmo. Mantenha o espaço antes do sinal de igual; maiúsculas e minúsculas no nome não importam. Macros › Set Typesetting Program… escreve a linha por si.";
+"Engine files" = "Ficheiros de motor";
+"The name of an engine file in ~/Library/TeXShop/Engines, without .engine, as the menu beside Typeset lists it. For example:" = "O nome de um ficheiro de motor em ~/Library/TeXShop/Engines, sem .engine, tal como o menu ao lado de Compor o mostra. Por exemplo:";
+"Built-in names" = "Nomes integrados";
+"These names run the commands of %@:" = "Estes nomes executam os comandos de %@:";
+"With an engine profile" = "Com um perfil do motor";
+"A profile sets the commands of %1$@ or of %2$@, not both. With upLaTeX + dvipdfmx, latex typesets with upLaTeX, while pdflatex runs the command of %1$@, which the profile leaves as it was." = "Um perfil define os comandos de “%1$@” ou de “%2$@”, não de ambos. Com upLaTeX + dvipdfmx, latex compõe com upLaTeX, enquanto pdflatex executa o comando de “%1$@”, que o perfil deixa como estava.";
+"Other names" = "Outros nomes";
+"A line with any other name is ignored, and the engine chosen in the toolbar is used. For example, uplatex works only if you add an engine file named uplatex.engine." = "Uma linha com qualquer outro nome é ignorada, e é utilizado o motor escolhido na barra de ferramentas. Por exemplo, uplatex só funciona se adicionar um ficheiro de motor chamado uplatex.engine.";
+"Root files" = "Ficheiros raiz";
+"Typesetting a file that has a % !TEX root line typesets the root file, with the line of the root file. Put the line in the root file." = "Compor um ficheiro que tem uma linha % !TEX root compõe o ficheiro raiz, segundo a linha do ficheiro raiz. Escreva a linha no ficheiro raiz.";
 "Choose an Engine Profile" = "Escolher um perfil do motor";
 
 /* The status bar under the source */
