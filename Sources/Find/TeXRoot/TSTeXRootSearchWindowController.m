@@ -9,6 +9,8 @@
 
 #define TSLocalized TSAdvancedFindLocalized
 
+static void *TSTeXRootFieldAppearanceContext = &TSTeXRootFieldAppearanceContext;
+
 /// The window's fields: Escape and ⌘. stop a long task, as anywhere in the window, rather than completing the word.
 @interface TSTeXRootSearchFieldView : TSAdvancedFindFieldView
 @end
@@ -47,11 +49,17 @@
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(settingsDidChange:) name:TSAdvancedFindSettingsDidChangeNotification object:findController.settings];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(libraryDidChange:) name:TSMultipleReplaceLibraryDidChangeNotification object:library];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(fieldStyleDidChange:) name:TSAdvancedFindFieldStyleDidChangeNotification object:nil];
+    // The fields follow the light or dark appearance of the application or of the window, also while the window is
+    // closed: the same controller opens it again.
+    [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:TSTeXRootFieldAppearanceContext];
+    [window addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:TSTeXRootFieldAppearanceContext];
     return self;
 }
 
 - (void)dealloc
 {
+    [NSApp removeObserver:self forKeyPath:@"effectiveAppearance" context:TSTeXRootFieldAppearanceContext];
+    [self.window removeObserver:self forKeyPath:@"effectiveAppearance" context:TSTeXRootFieldAppearanceContext];
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
@@ -305,17 +313,35 @@
         field.backgroundColor = style.backgroundColor ?: NSColor.textBackgroundColor;
     }
     self.findBox.fillColor = self.replaceBox.fillColor = style.backgroundColor;
-    if (style.fieldAppearance)
-        self.findBox.appearance = self.replaceBox.appearance = style.fieldAppearance;
+    // A style without a background gives the boxes back the window's appearance.
+    self.findBox.appearance = self.replaceBox.appearance = style.fieldAppearance;
     if (self.resultsList) {
+        // The same rows again, in the new font and colors: the rows chosen stay chosen (⌘Y, Return and Space act on them).
+        NSTableView *table = self.resultsList.tableView;
+        NSIndexSet *selected = table.selectedRowIndexes;
+        NSInteger rows = table.numberOfRows, last = table.selectedRow;
         self.resultsList.font = [NSFont monospacedSystemFontOfSize:MIN(style.fieldFont.pointSize, 14) weight:NSFontWeightRegular];
         [self.resultsList reload];
+        if (selected.count > 0 && table.numberOfRows == rows) {
+            [table selectRowIndexes:selected byExtendingSelection:NO];
+            // The row chosen last is chosen last again: Return and ⌘Y act on it.
+            [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)last] byExtendingSelection:YES];
+        }
     }
 }
 
 - (void)fieldStyleDidChange:(NSNotification *)notification
 {
     [self applyFieldStyle];
+}
+
+- (void)observeValueForKeyPath:(nullable NSString *)keyPath ofObject:(nullable id)object change:(nullable NSDictionary<NSKeyValueChangeKey, id> *)change
+                       context:(nullable void *)context
+{
+    if (context == TSTeXRootFieldAppearanceContext)
+        [self applyFieldStyle];
+    else
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
 }
 
 #pragma mark Opening
