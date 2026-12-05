@@ -513,6 +513,7 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"TeXShop Hilfspalette…", @"TSShortcut.showHelp:.0"],
         @[@"TeXShop Manual", @"TSShortcut.displayManual:.0"],
         @[@"TeXShop 도움말 패널…", @"TSShortcut.showHelp:.0"],
+        @[@"TeXShopを既定のTeXエディタにする", @"TSShortcut.makeDefaultEditor:.0"],
         @[@"TeXShopを隠す", @"TSShortcut.hide:.0"],
         @[@"TeXShopヘルプパネル…", @"TSShortcut.showHelp:.0"],
         @[@"TeXShop帮助面板…", @"TSShortcut.showHelp:.0"],

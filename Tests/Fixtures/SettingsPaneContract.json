@@ -17315,7 +17315,7 @@
           "45.title": "閉じたときの位置を保存",
           "637.title": "実際のサイズ",
           "vOt-2m-d2s.title": "1つのウインドウに統合",
-          "113.ibShadowedToolTip": "新しく開くPDFの既定倍率です。",
+          "113.ibShadowedToolTip": "新しく開くPDFのデフォルトの倍率です。",
           "Fc6-Pp-tH1.title": "内容の幅に合わせる"
         },
         "SettingsSource": {
@@ -18822,7 +18822,7 @@
           "view": "settings.113",
           "kind": "view",
           "property": "toolTip",
-          "value": "新しく開くPDFの既定倍率です。"
+          "value": "新しく開くPDFのデフォルトの倍率です。"
         },
         {
           "key": "preview-cover-cell.title",

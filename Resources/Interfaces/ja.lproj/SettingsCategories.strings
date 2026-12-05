@@ -22,7 +22,7 @@
 "spelling.summary" = "スペルチェックと、LaTeXの構文を考慮するスペルチェックを設定します。";
 "appearance.summary" = "配色のテーマを選び、編集します。";
 "preview.summary" = "PDFのプレビューの表示と操作を設定します。";
-"typesetting.summary" = "エンジンのプロファイル、既定のエンジンとスクリプト、TeX・Ghostscriptの場所、各エンジンのコマンドを設定します。";
+"typesetting.summary" = "エンジンのプロファイル、デフォルトのエンジンとスクリプト、TeX・Ghostscriptの場所、各エンジンのコマンドを設定します。";
 "console.summary" = "タイプセットの出力を表示するコンソールを設定します。";
 "keyboard.summary" = "キーバインド、コマンド補完、メニューのショートカットを設定します。";
 "updates.summary" = "TeXShopのアップデートを確認する方法を設定します。";
@@ -104,8 +104,8 @@
 "catalog.editor.2.2.note" = "ヘブライ文字やアラビア文字で始まる行を右寄せで表示します。シンタックスハイライトがオンのときに働きます。";
 "group.editor.3.title" = "シンタックスハイライト";
 "catalog.editor.3.0.title" = "@ をコマンド名の一部と見なす";
-"catalog.editor.3.1.title" = "expl3コードを既定でハイライト";
-"catalog.editor.3.3.title" = "索引を既定でハイライト";
+"catalog.editor.3.1.title" = "expl3コードをデフォルトでハイライト";
+"catalog.editor.3.3.title" = "索引をデフォルトでハイライト";
 "catalog.editor.3.3.former" = "索引の色づけ";
 "catalog.editor.3.2.title" = "全角英数記号を強調";
 "group.editor.4.title" = "括弧の対応";
@@ -162,9 +162,9 @@
 "catalog.spelling.1.4.title" = "特定のコマンド引数を対象外にする";
 "catalog.spelling.1.5.title" = "コメントを対象外にする";
 "group.appearance.0.title" = "テーマ";
-"catalog.appearance.0.0.title" = "ライトモード時の既定のテーマ";
+"catalog.appearance.0.0.title" = "ライトモード時のデフォルトのテーマ";
 "catalog.appearance.0.0.former" = "";
-"catalog.appearance.0.1.title" = "ダークモード時の既定のテーマ";
+"catalog.appearance.0.1.title" = "ダークモード時のデフォルトのテーマ";
 "group.appearance.1.title" = "テーマの編集";
 "theme.list.add" = "新規テーマ";
 "theme.list.remove" = "テーマをゴミ箱に入れる";
