@@ -299,7 +299,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
         print('SKIP: no pdflatex for the typesetting checks')
         raise SystemExit(0)
     texdir = str(Path(tex).parent)
-    # Long lines unbroken, so that the file TeX reads at an error can be told from its output.
+    # Long lines unbroken, so that the file of an error is whole in TeX's output.
     env = dict(os.environ, PATH=texdir + ':' + os.environ.get('PATH', ''), TEXINPUTS=f'.:{doc}:', max_print_line='100000')
     # The document, typeset twice, writes a real .aux with hyperref, \include and a bibliography.
     (doc / 'chapters' / 'a.tex').write_text('Chapter text.\\label{inchapter}\n')
@@ -327,23 +327,14 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
             (exp / name).unlink(missing_ok=True)
 
     def first_error(output):
-        """The first TeX error in `output`, and the file TeX was reading then."""
-        files = []
-        for match in re.finditer(r'\(([^()\s]*)|\)|^! .*$', output, re.M):
-            token = match.group(0)
-            if token.startswith('!'):
-                return token, files[-1] if files else None
-            if token == ')':
-                if files:
-                    files.pop()
-            else:
-                files.append(match.group(1))
-        return None, None
+        """The first error TeX printed in `output`: with -file-line-error it starts with the file TeX was
+        reading and the line, as `<file>:<line>: <message>`; other errors start with `!`."""
+        return next((line for line in output.splitlines() if line.startswith('!') or re.search(r':\d+: ', line)), None)
 
     first_runs = []
 
     def typeset(program, *options):
-        result = subprocess.run([shutil.which(program, path=texdir), '-interaction=nonstopmode', *options, 'file.tex'],
+        result = subprocess.run([shutil.which(program, path=texdir), '-interaction=nonstopmode', '-file-line-error', *options, 'file.tex'],
                                 cwd=exp, env=env, capture_output=True, text=True, timeout=240)
         # A TeX error is a failed check; TeX killed by a signal has not typeset at all.
         if result.returncode < 0:
@@ -359,7 +350,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
         fragment('Plain.', preamble=preamble, read=False)
         plain = typeset(program)
         if plain.returncode:
-            broken(f'{program} cannot typeset a fragment without the .aux: {first_error(plain.stdout)[0] or plain.stdout[-500:]}')
+            broken(f'{program} cannot typeset a fragment without the .aux: {first_error(plain.stdout) or plain.stdout[-500:]}')
     first_runs.clear()
 
     def log():
@@ -409,9 +400,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
         print(line)
         if args.mutation == 'aux-catcode':
             # The mistake shows where TeX reads the copy of the document's .aux, not anywhere else.
-            error, reading = first_error(first_runs[0].stdout) if first_runs else (None, None)
-            if not first_runs or not first_runs[0].returncode or not (reading or '').endswith('/TeXShop-document.aux'):
-                broken(f'with the mutation aux-catcode TeX did not stop in the copy of the document\'s .aux: {error} in {reading}')
+            error = first_error(first_runs[0].stdout) if first_runs else None
+            if not first_runs or not first_runs[0].returncode or not (error or '').startswith(str(exp / 'TeXShop-document.aux') + ':'):
+                broken(f'with the mutation aux-catcode TeX did not stop in the copy of the document\'s .aux: {error}')
             print(f'PASS: detected mutation aux-catcode: {line} ({error})')
             raise SystemExit(0)
         raise SystemExit(1)
