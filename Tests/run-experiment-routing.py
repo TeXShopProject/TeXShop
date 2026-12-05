@@ -13,7 +13,7 @@ from source_tree import source_file
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("root", nargs="?", type=Path, default=Path(__file__).resolve().parents[1])
-parser.add_argument("--mutation", choices=["visible-route", "late-route", "abort-route", "self-target", "aggressive-trash"])
+parser.add_argument("--mutation", choices=["visible-route", "late-route", "abort-route", "self-target", "aggressive-trash", "accepts-any"])
 args = parser.parse_args()
 
 
@@ -48,6 +48,9 @@ elif args.mutation == "abort-route":
 elif args.mutation == "aggressive-trash":
     assert "_trashAUXForNextRequest = YES;" in typeset
     typeset = typeset.replace("_trashAUXForNextRequest = YES;", "_trashAUXForNextRequest = NO;", 1)
+elif args.mutation == "accepts-any":
+    assert toggle.count("return accepts != nil && accepts(window);") == 1
+    toggle = toggle.replace("return accepts != nil && accepts(window);", "return YES;", 1)
 elif args.mutation == "self-target":
     assert "target != self.window &&" in toggle
     toggle = toggle.replace("target != self.window &&", "", 1)
@@ -92,6 +95,12 @@ static Window *routingKeyWindow;
 @implementation TSConsoleReturnTracker
 + (instancetype)sharedTracker { static TSConsoleReturnTracker *t; if (!t) t = [TSConsoleReturnTracker new]; return t; }
 @end
+// As TSConsoleWaitDetector.m, with the one window the tracker keeps here.
+static Window *TSConsoleReturnWindow(Window *origin, BOOL (^accepts)(Window *window)) {
+    if (origin != nil && accepts(origin)) return origin;
+    Window *last = [TSConsoleReturnTracker sharedTracker].lastWindow;
+    return last != nil && accepts(last) ? last : nil;
+}
 #define NSWindow Window
 @interface Event : NSObject
 + (NSUInteger)modifierFlags;
@@ -145,6 +154,7 @@ enum { TexEngine, LatexEngine, MetapostEngine, UserEngine = 10 };
 @property (strong) Window *window;
 @property (weak) Window *returnWindow;
 @property (weak) Window *pendingReturnWindow;
+@property (copy) BOOL (^acceptsReturnWindow)(Window *window);
 @property (copy) void (^returnHandler)(void);
 @property NSUInteger aborts;
 - (void)abort:(id)sender;
@@ -246,6 +256,13 @@ int main(void) { @autoreleasepool {
     Window *source = W(@"source"), *preview = W(@"preview");
     __block NSUInteger fallbacks = 0;
     c.returnHandler = ^{ fallbacks++; [source makeKeyAndOrderFront:nil]; };
+    Window *other = W(@"another document");
+    c.acceptsReturnWindow = ^BOOL(Window *window) { return window == source || window == preview; };
+    routingKeyWindow = other; [c toggleFromWindow:other];
+    Check(routingKeyWindow == c.window && c.returnWindow == nil, @"shown from another document: not returned to");
+    [c toggleFromWindow:c.window];
+    Check(routingKeyWindow == source && fallbacks == 1, @"no window of its own: the Experiment source");
+    fallbacks = 0;
     for (Window *origin in @[source, preview]) {
         routingKeyWindow = origin; [c toggleFromWindow:origin];
         Check(routingKeyWindow == c.window && c.returnWindow == origin, @"show console remembers its caller");

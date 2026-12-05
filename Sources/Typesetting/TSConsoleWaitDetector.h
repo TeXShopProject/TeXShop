@@ -136,15 +136,22 @@ TSConsoleShowing TSConsoleShowingForFileLineError(BOOL experiment, TSConsoleBeha
 - (void)stop;
 @end
 
-// The window that was key last among those a console returns to with Show Console: the source, Preview,
-// combined window and log of any document, and the Experiment panels. Consoles, Settings and other
-// panels leave it as it is.
+// The windows a console may return to with Show Console, in the order they were last key: the source,
+// Preview, combined window and log of any document, and the Experiment panels. Consoles, Settings and
+// other panels are not kept.
 @interface TSConsoleReturnTracker : NSObject
 + (TSConsoleReturnTracker *)sharedTracker;
+// The window that was key last among them.
 @property (nonatomic, weak, readonly, nullable) NSWindow *lastWindow;
 @property (nonatomic, copy, nullable) BOOL (^isReturnWindow)(NSWindow *window);
 - (void)windowResignedKey:(NSWindow *)window;
+// The window that was key last among those test accepts; nil: none.
+- (nullable NSWindow *)lastWindowPassingTest:(BOOL (NS_NOESCAPE ^)(NSWindow *window))test;
 @end
+
+// Where Show Console in a console returns: origin, the window the console was made key from, when
+// accepts takes it, or else the window accepts takes that was key last. nil: none.
+NSWindow *_Nullable TSConsoleReturnWindow(NSWindow *_Nullable origin, BOOL (NS_NOESCAPE ^accepts)(NSWindow *window));
 
 // The window the console is put just below: the frontmost visible candidate, not minimized, on the
 // active space and at the level of the console. nil: none.

@@ -458,8 +458,12 @@ static NSArray<NSNumber *> *TSProcessTree(pid_t root)
 #pragma mark - Where Show Console returns
 
 @interface TSConsoleReturnTracker ()
-@property (nonatomic, weak, readwrite) NSWindow *lastWindow;
+// Weak, the window key last first.
+@property (nonatomic, strong) NSPointerArray *windows;
 @end
+
+// Enough for the windows of the documents one works with.
+static const NSUInteger TSConsoleReturnTrackerLimit = 64;
 
 @implementation TSConsoleReturnTracker
 + (TSConsoleReturnTracker *)sharedTracker
@@ -475,12 +479,47 @@ static NSArray<NSNumber *> *TSProcessTree(pid_t root)
     return tracker;
 }
 
+- (instancetype)init
+{
+    self = [super init];
+    if (self != nil)
+        _windows = [NSPointerArray weakObjectsPointerArray];
+    return self;
+}
+
 - (void)windowResignedKey:(NSWindow *)window
 {
-    if ([window isKindOfClass:[NSWindow class]] && self.isReturnWindow && self.isReturnWindow(window))
-        self.lastWindow = window;
+    if (![window isKindOfClass:[NSWindow class]] || self.isReturnWindow == nil || !self.isReturnWindow(window))
+        return;
+    // Rebuilt from the windows still there, so that windows that are gone leave no gaps.
+    NSPointerArray *windows = [NSPointerArray weakObjectsPointerArray];
+    [windows addPointer:(__bridge void *)window];
+    for (NSWindow *earlier in self.windows.allObjects)
+        if (earlier != window && windows.count < TSConsoleReturnTrackerLimit)
+            [windows addPointer:(__bridge void *)earlier];
+    self.windows = windows;
+}
+
+- (nullable NSWindow *)lastWindowPassingTest:(BOOL (NS_NOESCAPE ^)(NSWindow *window))test
+{
+    for (NSWindow *window in self.windows.allObjects)
+        if (test(window))
+            return window;
+    return nil;
+}
+
+- (nullable NSWindow *)lastWindow
+{
+    return [self lastWindowPassingTest:^BOOL(NSWindow *window) { return YES; }];
 }
 @end
+
+NSWindow *TSConsoleReturnWindow(NSWindow *origin, BOOL (NS_NOESCAPE ^accepts)(NSWindow *window))
+{
+    if (origin != nil && accepts(origin))
+        return origin;
+    return [[TSConsoleReturnTracker sharedTracker] lastWindowPassingTest:accepts];
+}
 
 #pragma mark - Putting the console back
 
