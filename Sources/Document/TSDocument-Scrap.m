@@ -553,6 +553,8 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
             }
 
     __weak TSDocument *weakSelf = self;
+    // The Experiment window typesetting began in, which "Show Preview and return" gives the keyboard back to.
+    __weak NSWindow *origin = NSApp.keyWindow;
     // Show Console in the console returns to the window typesetting began in, when typesetting makes the console key.
     TSExperimentConsoleController *console = [self ensureExperimentConsole];
     console.keepsClosedAtStart = keepsClosed;
@@ -564,10 +566,25 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
         if (!document) return;
         if (![[NSFileManager defaultManager] fileExistsAtPath:pdfURL.path]) return;
         [document->scrapPDFKitView reShowWithPath:pdfURL.path];
-        [document->scrapPDFWindow setHidesOnDeactivate:YES];
-        [document->scrapPDFWindow makeKeyAndOrderFront:nil];
+        [document showExperimentPreviewAfterTypesetReturningTo:origin];
         [document->scrapPDFKitView didShowOutputWindow];
     }];
+}
+
+// After Typesetting, as when a document is typeset in separate windows: the Preview comes to the front
+// and takes the keyboard, or with Continue Editing only when it is not shown yet. "Show Preview and
+// return" then gives the keyboard back to the Experiment window typesetting began in, the source or
+// the console, where the selection is as it was. A console closed meanwhile is not opened again.
+- (void)showExperimentPreviewAfterTypesetReturningTo:(NSWindow *)origin
+{
+    [scrapPDFWindow setHidesOnDeactivate:YES];
+    if ([SUD boolForKey:BringPdfFrontOnTypesetKey] || ![scrapPDFWindow isVisible])
+        [scrapPDFWindow makeKeyAndOrderFront:nil];
+    if ([SUD integerForKey:BringFrontOnTypesetKey] != 2 || origin == nil)
+        return;
+    BOOL console = self.experimentConsole.isWindowLoaded && origin == self.experimentConsole.window && [origin isVisible];
+    if (origin == scrapWindow || console)
+        [origin makeKeyAndOrderFront:nil];
 }
 
 @end

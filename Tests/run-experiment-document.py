@@ -33,8 +33,8 @@ MUTATIONS = {
                               'theHeader = [theSource substringToIndex:[theSource lineRangeForRange:NSMakeRange(0, beginDoc.location - 1)].length];'),
     'scrap-script-self': ('typesetScrap', 'self.scrapScript = theDocument->whichScript;',
                          'self.scrapScript = whichScript;'),
-    'pdf-top-before-show': ('typesetFile', '        [document->scrapPDFWindow makeKeyAndOrderFront:nil];\n        [document->scrapPDFKitView didShowOutputWindow];',
-                            '        [document->scrapPDFKitView didShowOutputWindow];\n        [document->scrapPDFWindow makeKeyAndOrderFront:nil];'),
+    'pdf-top-before-show': ('typesetFile', '        [document showExperimentPreviewAfterTypesetReturningTo:origin];\n        [document->scrapPDFKitView didShowOutputWindow];',
+                            '        [document->scrapPDFKitView didShowOutputWindow];\n        [document showExperimentPreviewAfterTypesetReturningTo:origin];'),
     'pdf-top-missing': ('typesetFile', '        [document->scrapPDFKitView didShowOutputWindow];\n', ''),
     # plain TeX, MetaPost and ConTeXt cannot typeset an Experiment, also when named by a
     # "% !TEX program" line; an engine of ~/Library/TeXShop/Engines keeps its name.
@@ -59,7 +59,8 @@ def method(filename, signature):
 methods = {name: method('TSDocument-Scrap.m', sig) for name, sig in [
     ('typesetFile', '- (void)typesetFile:'), ('typesetScrap', '- (IBAction) typesetScrap:'),
     ('windowWillClose', '- (void)windowWillClose:'), ('closeExperiment', '- (void)closeExperiment'),
-    ('getFilePath', '- (NSString *)getFilePath'), ('searchFile', '- (void)searchFile:')]}
+    ('getFilePath', '- (NSString *)getFilePath'), ('searchFile', '- (void)searchFile:'),
+    ('afterTypeset', '- (void)showExperimentPreviewAfterTypesetReturningTo:')]}
 methods['close'] = method('TSDocument.m', '- (void)close\n')
 # The engine of an Experiment and the constants it uses, from the product sources
 scrap = source_file(args.root, 'TSDocument-Scrap.m').read_text(errors='replace')
@@ -145,11 +146,17 @@ static NSUInteger shownWindows;
 @interface Defaults : NSObject
 + (instancetype)shared;
 - (NSString *)stringForKey:(NSString *)key;
+- (BOOL)boolForKey:(NSString *)key;
+- (NSInteger)integerForKey:(NSString *)key;
 @end
 @implementation Defaults
 + (instancetype)shared { static Defaults *d; if (!d) d = [Defaults new]; return d; }
 - (NSString *)stringForKey:(NSString *)key { return [@"/engine/" stringByAppendingString:key]; }
+// After Typesetting: Activate Preview (run-experiment-after-typeset.py checks each choice).
+- (BOOL)boolForKey:(NSString *)key { return YES; }
+- (NSInteger)integerForKey:(NSString *)key { return 0; }
 @end
+static NSString *BringPdfFrontOnTypesetKey = @"BringPdfFrontOnTypeset", *BringFrontOnTypesetKey = @"BringFrontOnTypeset";
 #define SUD Defaults.shared
 static NSString *LatexScriptCommandKey = @"personal", *LatexCommandKey = @"pdf", *LatexGSCommandKey = @"dvi";
 static NSString *EnginePath = @"/custom-engines";
@@ -260,6 +267,7 @@ static BOOL auxCopied;
 - (void)searchFile:(NSString *)source;
 - (void)windowWillClose:(NSNotification *)notification;
 - (void)closeExperiment;
+- (void)showExperimentPreviewAfterTypesetReturningTo:(Node *)origin;
 - (BOOL)isBeingReplacedIn;
 - (Console *)ensureExperimentConsole;
 - (NSDictionary *)environmentWithNewPath:(NSString *)path;
@@ -276,6 +284,7 @@ static BOOL auxCopied;
 @end
 #define TSDocument Document
 #define NSDocument Document
+#define NSWindow Node
 static NSUInteger spellingDefaultsApplied;
 @implementation Document
 + (void)applySpellingDefaultUnlessDocumentIsMain { spellingDefaultsApplied++; }
