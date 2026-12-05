@@ -980,6 +980,45 @@ static const double TSSplitGripContrast = 3;
     self.needsDisplay = YES;
 }
 
+// A rectangle of the mark given along and across the divider.
+static NSRect TSSplitDividerMarkRect(BOOL vertical, CGFloat a, CGFloat c, CGFloat la, CGFloat lc)
+{
+    return vertical ? NSMakeRect(c, a, lc, la) : NSMakeRect(a, c, la, lc);
+}
+
+// The corners of the parts that the mark rounds off at each end of the divider, in its own coordinates:
+// the square at the corner, which the mark paints but for the circle around `center`.
+- (void)enumerateCornerSquares:(void (NS_NOESCAPE ^)(NSRect square, NSPoint center, CGFloat radius))block
+{
+    BOOL vertical = self.splitView.isVertical;
+    NSRect bounds = self.bounds;
+    CGFloat r = TSSplitDividerMarkCorner;
+    CGFloat along = vertical ? NSHeight(bounds) : NSWidth(bounds);
+    CGFloat across = vertical ? NSWidth(bounds) : NSHeight(bounds);
+    CGFloat thickness = across - 2 * r;
+    if (thickness <= 0)
+        return;
+    CGFloat radius = MIN(r, along / 2);
+    for (int end = 0; end < 2; end++)
+        for (int side = 0; side < 2; side++) {
+            NSRect square = TSSplitDividerMarkRect(vertical, end ? along - radius : 0, side ? r + thickness : r - radius, radius, radius);
+            CGFloat ca = end ? along - radius : radius, cc = side ? r + thickness + radius : r - radius;
+            block(square, vertical ? NSMakePoint(cc, ca) : NSMakePoint(ca, cc), radius);
+        }
+}
+
+- (void)enumerateRoundedCornersInWindow:(void (NS_NOESCAPE ^)(NSPoint corner, NSPoint center))block
+{
+    if (self.isHiddenOrHasHiddenAncestor || self.window == nil)
+        return;
+    [self enumerateCornerSquares:^(NSRect square, NSPoint center, CGFloat radius) {
+        // The corner of the part is the corner of the square away from the circle.
+        NSPoint corner = NSMakePoint(center.x < NSMidX(square) ? NSMaxX(square) : NSMinX(square),
+                                     center.y < NSMidY(square) ? NSMaxY(square) : NSMinY(square));
+        block([self convertPoint:corner toView:nil], [self convertPoint:center toView:nil]);
+    }];
+}
+
 - (void)drawRect:(NSRect)dirtyRect
 {
     BOOL vertical = self.splitView.isVertical;
@@ -990,10 +1029,6 @@ static const double TSSplitGripContrast = 3;
     CGFloat thickness = across - 2 * r;
     if (thickness <= 0)
         return;
-    // A rectangle given along and across the divider.
-    NSRect (^rect)(CGFloat, CGFloat, CGFloat, CGFloat) = ^NSRect(CGFloat a, CGFloat c, CGFloat la, CGFloat lc) {
-        return vertical ? NSMakeRect(c, a, lc, la) : NSMakeRect(a, c, la, lc);
-    };
     // The band, apart from every color the two parts show.
     __block NSMutableArray<NSColor *> *colors = [NSMutableArray array];
     NSArray<NSView *> *parts = self.splitView.subviews;
@@ -1010,22 +1045,17 @@ static const double TSSplitGripContrast = 3;
     // corners, nothing is drawn outside the split view, such as on the status bar below the source.
     NSRectClip([self convertRect:self.splitView.bounds fromView:self.splitView]);
     [bandColor setFill];
-    NSRectFill(rect(0, r, along, thickness));
+    NSRectFill(TSSplitDividerMarkRect(vertical, 0, r, along, thickness));
     // At each end of the divider, the corners of the parts beside it are rounded off in the band's color.
-    CGFloat radius = MIN(r, along / 2);
-    for (int end = 0; end < 2; end++)
-        for (int side = 0; side < 2; side++) {
-            NSRect square = rect(end ? along - radius : 0, side ? r + thickness : r - radius, radius, radius);
-            CGFloat ca = end ? along - radius : radius, cc = side ? r + thickness + radius : r - radius;
-            NSPoint center = vertical ? NSMakePoint(cc, ca) : NSMakePoint(ca, cc);
-            NSBezierPath *path = [NSBezierPath bezierPathWithRect:square];
-            [path appendBezierPathWithOvalInRect:NSMakeRect(center.x - radius, center.y - radius, 2 * radius, 2 * radius)];
-            path.windingRule = NSWindingRuleEvenOdd;
-            [NSGraphicsContext saveGraphicsState];
-            NSRectClip(square);
-            [path fill];
-            [NSGraphicsContext restoreGraphicsState];
-        }
+    [self enumerateCornerSquares:^(NSRect square, NSPoint center, CGFloat radius) {
+        NSBezierPath *path = [NSBezierPath bezierPathWithRect:square];
+        [path appendBezierPathWithOvalInRect:NSMakeRect(center.x - radius, center.y - radius, 2 * radius, 2 * radius)];
+        path.windingRule = NSWindingRuleEvenOdd;
+        [NSGraphicsContext saveGraphicsState];
+        NSRectClip(square);
+        [path fill];
+        [NSGraphicsContext restoreGraphicsState];
+    }];
     NSRect grip = vertical ?
         NSMakeRect(NSMidX(bounds) - TSSplitDividerMarkGripWidth / 2, NSMidY(bounds) - TSSplitDividerMarkGripLength / 2, TSSplitDividerMarkGripWidth, TSSplitDividerMarkGripLength) :
         NSMakeRect(NSMidX(bounds) - TSSplitDividerMarkGripLength / 2, NSMidY(bounds) - TSSplitDividerMarkGripWidth / 2, TSSplitDividerMarkGripLength, TSSplitDividerMarkGripWidth);

@@ -45,6 +45,12 @@ CGFloat TSDocumentWindowHiddenTop(NSView *view);
 // them, not to the view under them. NO in a window whose content does not run under them.
 BOOL TSDocumentWindowPointIsUnderToolbar(NSWindow * _Nullable window, NSPoint point);
 
+// The radius of the rounded bottom corners of a window on macOS 26 and later, which cut off what its
+// views draw there along continuous curves, as a layer with continuous corners: what the window tells on
+// macOS 27 and later, 16 points on macOS 26 (measured). 0 in full screen, for no window, and on
+// earlier systems, where the corners are rounded too but AppKit does not tell how.
+CGFloat TSDocumentWindowCornerRadius(NSWindow * _Nullable window);
+
 // The part of a rectangle of a view, in the view's coordinates, that does not lie under
 // the title bar and the toolbar. The rectangle itself in a window whose content does
 // not run under them, and for a view that is in no window.

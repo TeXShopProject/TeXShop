@@ -64,6 +64,8 @@ extern NSPanel *pageNumberWindow;
 // The window whose area below the toolbar the line follows: the toolbar can be hidden or
 // shown without the window changing its size.
 @property (unsafe_unretained, nullable) NSWindow *watchedWindow;
+// Where the line was last placed in its window.
+@property NSPoint originInWindow;
 - (void)placeInPart;
 @end
 
@@ -89,16 +91,108 @@ static void *TSActivePartLineLayoutRectContext = &TSActivePartLineLayoutRectCont
     self.needsDisplay = YES;
 }
 
+// A rectangle with continuous corners of the radius, as a layer with continuous corners has them
+// (kCACornerCurveContinuous): each corner leaves its sides 1.52866483 times the radius from the corner.
++ (NSBezierPath *)continuousRoundedRect:(NSRect)rect radius:(CGFloat)radius
+{
+    static const CGFloat reach = 1.52866483;
+    CGFloat r = MAX(0, MIN(radius, MIN(NSWidth(rect), NSHeight(rect)) / 2 / reach));
+    NSBezierPath *path = [NSBezierPath bezierPath];
+    // Each corner, and the directions from it back along the side the path comes from and into the rectangle.
+    NSPoint corners[4] = { {NSMaxX(rect), NSMinY(rect)}, {NSMaxX(rect), NSMaxY(rect)}, {NSMinX(rect), NSMaxY(rect)}, {NSMinX(rect), NSMinY(rect)} };
+    NSPoint backs[4] = { {-1, 0}, {0, -1}, {1, 0}, {0, 1} }, intos[4] = { {0, 1}, {-1, 0}, {0, -1}, {1, 0} };
+    for (int i = 0; i < 4; i++) {
+        NSPoint corner = corners[i], along = backs[i], inward = intos[i];
+        NSPoint (^point)(CGFloat, CGFloat) = ^NSPoint(CGFloat x, CGFloat y) {
+            return NSMakePoint(corner.x + (x * along.x + y * inward.x) * r, corner.y + (x * along.y + y * inward.y) * r);
+        };
+        if (i == 0)
+            [path moveToPoint: point(reach, 0)];
+        else
+            [path lineToPoint: point(reach, 0)];
+        [path curveToPoint: point(0.66993427, 0.06549600) controlPoint1: point(1.08849323, 0) controlPoint2: point(0.86840689, 0)];
+        [path lineToPoint: point(0.63149399, 0.07491100)];
+        [path curveToPoint: point(0.07491176, 0.63149399) controlPoint1: point(0.37282392, 0.16905899) controlPoint2: point(0.16906013, 0.37282401)];
+        [path curveToPoint: point(0, reach) controlPoint1: point(0, 0.86840701) controlPoint2: point(0, 1.08849299)];
+    }
+    [path closePath];
+    return path;
+}
+
+// What the window shows, in the line's coordinates, where the window rounds off its corners (macOS 26
+// and later); nil where it does not.
+- (nullable NSBezierPath *)windowShape
+{
+    NSWindow *window = self.window;
+    CGFloat radius = TSDocumentWindowCornerRadius(window);
+    if (window == nil || radius <= 0)
+        return nil;
+    NSRect frame = [self convertRect: NSMakeRect(0, 0, NSWidth(window.frame), NSHeight(window.frame)) fromView: nil];
+    return [TSActivePartLine continuousRoundedRect: frame radius: radius];
+}
+
+// The pieces of the line's frame that the marks of dividers paint over to round off the corners of the
+// parts, in the line's coordinates.
+- (NSArray<NSBezierPath *> *)roundedOffCorners
+{
+    NSMutableArray<NSBezierPath *> *pieces = [NSMutableArray array];
+    if (self.window == nil)
+        return pieces;
+    NSRect bounds = self.bounds;
+    // The mark of a divider lies beside its split view, which holds the part or a view that holds it.
+    for (NSView *view = self.superview; view.superview != nil; view = view.superview)
+        for (NSView *sibling in view.superview.subviews) {
+            if (![sibling conformsToProtocol: @protocol(TSPartCornerRounding)])
+                continue;
+            [(id<TSPartCornerRounding>)sibling enumerateRoundedCornersInWindow: ^(NSPoint cornerInWindow, NSPoint centerInWindow) {
+                NSPoint corner = [self convertPoint: cornerInWindow fromView: nil], center = [self convertPoint: centerInWindow fromView: nil];
+                NSRect square = NSMakeRect(MIN(corner.x, center.x), MIN(corner.y, center.y), fabs(center.x - corner.x), fabs(center.y - corner.y));
+                if (NSIsEmptyRect(square) || !NSIntersectsRect(square, bounds))
+                    return;
+                // From the corner along one side, round to the other side, and back to the corner.
+                NSBezierPath *piece = [NSBezierPath bezierPath];
+                [piece moveToPoint: corner];
+                [piece lineToPoint: NSMakePoint(center.x, corner.y)];
+                [piece appendBezierPathWithArcFromPoint: corner toPoint: NSMakePoint(corner.x, center.y) radius: NSWidth(square)];
+                [piece closePath];
+                [pieces addObject: piece];
+            }];
+        }
+    return pieces;
+}
+
 - (void)drawRect:(NSRect)dirtyRect
 {
     // Only on the screen: not in a PDF made from the view, for instance when a
     // selection on a rotated page is dragged out, nor when the view is printed.
     if (!self.shown || ![NSGraphicsContext currentContextDrawingToScreen])
         return;
-    NSBezierPath *line = [NSBezierPath bezierPathWithRect: NSInsetRect(self.bounds, 1, 1)];
-    line.lineWidth = 2;
+    // The line lies along the inside of what can be seen of the part, 2 points wide: along its sides, and
+    // around the corners that the window and the marks of dividers round off, so that it is not cut off
+    // there (#93). Each edge is drawn 4 points wide, half of it inside what can be seen.
+    NSRect bounds = self.bounds;
+    NSBezierPath *window = [self windowShape];
+    NSArray<NSBezierPath *> *pieces = [self roundedOffCorners];
+    NSMutableArray<NSBezierPath *> *edges = [NSMutableArray arrayWithObject: [NSBezierPath bezierPathWithRect: bounds]];
+    [NSGraphicsContext saveGraphicsState];
+    NSRectClip(bounds);
+    if (window != nil) {
+        [window addClip];
+        [edges addObject: window];
+    }
+    for (NSBezierPath *piece in pieces) {
+        NSBezierPath *outside = [NSBezierPath bezierPathWithRect: NSInsetRect(bounds, -1, -1)];
+        [outside appendBezierPath: piece];
+        outside.windingRule = NSWindingRuleEvenOdd;
+        [outside addClip];
+        [edges addObject: piece];
+    }
     [[NSColor controlAccentColor] setStroke];
-    [line stroke];
+    for (NSBezierPath *edge in edges) {
+        edge.lineWidth = 4;
+        [edge stroke];
+    }
+    [NSGraphicsContext restoreGraphicsState];
 }
 
 // The area of the part that can be seen: below the toolbar and the band of its pane, and
@@ -121,6 +215,13 @@ static void *TSActivePartLineLayoutRectContext = &TSActivePartLineLayoutRectCont
     }
     if (!NSEqualRects(self.frame, frame))
         self.frame = frame;
+    // The corners of the window and of the dividers follow where the line lies in the window, which can
+    // change while its frame in the part stays the same.
+    NSPoint origin = self.window != nil ? [self convertPoint: NSZeroPoint toView: nil] : NSZeroPoint;
+    if (!NSEqualPoints(origin, self.originInWindow)) {
+        self.originInWindow = origin;
+        self.needsDisplay = YES;
+    }
 }
 
 - (void)listenToPart

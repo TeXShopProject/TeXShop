@@ -288,6 +288,19 @@ BOOL TSDocumentWindowPointIsUnderToolbar(NSWindow *window, NSPoint point)
     return point.y >= NSMaxY(window.contentLayoutRect);
 }
 
+CGFloat TSDocumentWindowCornerRadius(NSWindow *window)
+{
+    if (window == nil || (window.styleMask & NSWindowStyleMaskFullScreen))
+        return 0;
+    if (@available(macOS 27.0, *)) {
+        NSViewCornerRadii *radii = window.contentView.superview.effectiveCornerRadii;
+        return radii ? MAX(radii.bottomLeft, radii.bottomRight) : 0;
+    }
+    if (@available(macOS 26.0, *))
+        return 16;
+    return 0;
+}
+
 NSRect TSDocumentWindowRectBelowToolbar(NSView *view, NSRect rect)
 {
     NSWindow *window = view.window;
