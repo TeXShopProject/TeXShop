@@ -471,6 +471,7 @@
 - (void) saveAnnotations: (id)sender;
 - (BOOL) annotationEditAllowed;
 - (void) noteAnnotationEdit;
+- (void) annotationAppearanceChanged: (PDFAnnotation *) annotation;
 - (void) toggleEditMode: (id)sender;
 
 - (BOOL)annotationDrawPage: (PDFPage *)page;

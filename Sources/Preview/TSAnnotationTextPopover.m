@@ -5,6 +5,7 @@
 
 #import "TSAnnotationTextPopover.h"
 #import "TSAnnotationGuard.h"
+#import "TSAnnotationBar.h"
 
 @interface TSAnnotationTextPopover () <NSPopoverDelegate, NSTextViewDelegate>
 @end
@@ -230,7 +231,10 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
         annotation.contents = [_textView.string copy];
         annotation.alignment = TSAlignmentForSegment(_alignmentControl.selectedSegment);
         TSAnnotationNoteEdit(_boundDocument);
-        [_boundView setNeedsDisplay:YES];
+        PDFView *view = _boundView;
+        if ([view conformsToProtocol:@protocol(TSAnnotationSelecting)] && [view respondsToSelector:@selector(annotationAppearanceChanged:)])
+            [(id<TSAnnotationSelecting>)view annotationAppearanceChanged:annotation]; // Swift: (view as? TSAnnotationSelecting)?.annotationAppearanceChanged?(annotation)
+        [view setNeedsDisplay:YES];
     }
     NSPopover *popover = _popover;
     _popover = nil;
