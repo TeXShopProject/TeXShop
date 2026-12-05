@@ -77,6 +77,9 @@ MUTATIONS = {
                                                      '        if (selected.count > 0 && table.numberOfRows == rows) {', '        if (NO) {'),
     'the row chosen last is not chosen last again': ('TSTeXRootSearchWindowController.m',
                                                      '            [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)last] byExtendingSelection:YES];\n', ''),
+    'an open document of a file that cannot be written is replaced in': ('TSTeXRootEntryRules.m', '    if (![TSTeXRootProjectCollector canWriteFileAtURL:url])\n        return TSTeXRootSearchOnlyReasonNotWritable;\n', ''),
+    'whether a file can be written is read from the cache': ('TSTeXRootProject.m', '    NSURL *fresh = [NSURL fileURLWithPath:path];\n    [fresh removeAllCachedResourceValues];', '    NSURL *fresh = url;'),
+    'a file removed since it was opened cannot be written': ('TSTeXRootProject.m', '    if (![fresh checkResourceIsReachableAndReturnError:NULL])\n        return YES;', '    if (![fresh checkResourceIsReachableAndReturnError:NULL])\n        return NO;'),
     '.TEX counts as .tex': ('TSTeXRootEntryRules.m', 'return [url.pathExtension isEqualToString:@"tex"];', 'return [url.pathExtension.lowercaseString isEqualToString:@"tex"];'),
 }
 

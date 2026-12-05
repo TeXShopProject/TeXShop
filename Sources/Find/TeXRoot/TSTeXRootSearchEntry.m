@@ -417,8 +417,8 @@ static char TSOpenDocumentsSnapshotKey;
                 continue;
             }
             NSTextView *view = [first.document textView];
-            TSTeXRootSearchOnlyReason reason = open.count > 1 ? TSTeXRootSearchOnlyReasonOpenTwice
-                                             : !view.isEditable ? TSTeXRootSearchOnlyReasonNotEditable : TSTeXRootSearchOnlyReasonNone;
+            TSTeXRootSearchOnlyReason reason = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:first.url numberOfDocuments:open.count
+                                                                                              editable:view.isEditable];
             [sources addObject:[[TSTeXRootSearchSource alloc] initWithFile:file openDocumentText:[storage.string copy] lineEnding:lineEnding searchOnlyReason:reason]];
         }
         return sources;

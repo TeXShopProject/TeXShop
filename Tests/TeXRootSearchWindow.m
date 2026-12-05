@@ -907,6 +907,34 @@ static void TestEntry(void)
     Check([TSTeXRootProjectCollector problemWithRootURL:[NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@"missing.tex"]]] == TSTeXRootProblemMissing
           && [[TSTeXRootEntryRules messageForProblem:TSTeXRootProblemMissing] containsString:@"TEX root"], @"a missing root is warned of");
 
+    // An open document: search only when its file cannot be written (read only, locked), read from the disk each time
+    // (not from the values its URL cached), so that unlocking it and collecting again lets it be replaced in.
+    NSString *lockedPath = [Folder stringByAppendingPathComponent:@"locked.tex"];
+    [@"x\n" writeToFile:lockedPath atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    NSURL *locked = [NSURL fileURLWithPath:lockedPath];
+    NSNumber *cached = nil;
+    [locked getResourceValue:&cached forKey:NSURLIsWritableKey error:NULL];
+    [locked getResourceValue:&cached forKey:NSURLIsUserImmutableKey error:NULL];
+    NSFileManager *manager = NSFileManager.defaultManager;
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone
+          && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:NO] == TSTeXRootSearchOnlyReasonNotEditable
+          && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:2 editable:YES] == TSTeXRootSearchOnlyReasonOpenTwice,
+          @"an open document whose file can be written: replaced in when it can be edited");
+    [manager setAttributes:@{NSFilePosixPermissions: @0444} ofItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable
+          && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:NO] == TSTeXRootSearchOnlyReasonNotWritable,
+          @"an open document whose file was made read only: search only, as a file that cannot be written (not the URL's cached value)");
+    [manager setAttributes:@{NSFilePosixPermissions: @0644} ofItemAtPath:lockedPath error:NULL];
+    [manager setAttributes:@{NSFileImmutable: @YES} ofItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable,
+          @"an open document whose file is locked: search only");
+    [manager setAttributes:@{NSFileImmutable: @NO} ofItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone,
+          @"unlocked: it can be replaced in again");
+    [manager removeItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone,
+          @"no file there (removed since it was opened): not told as a file that cannot be written");
+
     // The menus decide from the text alone; choosing an item reads and checks on a background queue (Codex 3b F2).
     NSURL *nowhere = [NSURL fileURLWithPath:@"/nonexistent/folder/child.tex"];
     Check([TSTeXRootEntryRules menuStateForDocumentURL:nowhere text:@"% !TEX root = main.tex\n" allowingSourceDoc:NO] == TSTeXRootEntryStateChild

@@ -389,6 +389,13 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
         [self applyToOpenDocumentAtIndex:index + 1];
         return;
     }
+    // Its file locked or made read-only since the list was made: the document is not changed, as it could not be
+    // saved (read from the disk now, just before it would be replaced in).
+    if (viewStorage && ![TSTeXRootProjectCollector canWriteFileAtURL:file.file.url]) {
+        [self.records addObject:[[TSTeXRootReplaceRecord alloc] initWithFile:file status:TSTeXRootReplaceStatusNotApplied reason:TSTeXRootReplaceReasonNotWritable error:nil]];
+        [self applyToOpenDocumentAtIndex:index + 1];
+        return;
+    }
     if (!view) {
         [self.records addObject:[[TSTeXRootReplaceRecord alloc] initWithFile:file status:TSTeXRootReplaceStatusNotApplied reason:TSTeXRootReplaceReasonChanged error:nil]];
         [self applyToOpenDocumentAtIndex:index + 1];

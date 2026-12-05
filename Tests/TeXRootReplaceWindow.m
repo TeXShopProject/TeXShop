@@ -8,6 +8,7 @@
 #import "TSTeXRootSearchWindowController.h"
 #import "TSTeXRootDocumentApplier.h"
 #import "TSTeXRootReplaceRun.h"
+#import "TSTeXRootEntryRules.h"
 #include <sys/stat.h>
 
 static int failures;
@@ -130,8 +131,10 @@ static TSTeXRootSearchEnvironment *Environment(void)
         NSMutableArray *sources = [NSMutableArray array];
         for (TSTeXRootProjectFile *file in files) {
             TestDocument *document = Documents[file.relativePath];
+            // As TeXShop decides it for an open document (TSTeXRootSearchEntry).
+            TSTeXRootSearchOnlyReason reason = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:file.url numberOfDocuments:1 editable:document.view.isEditable];
             [sources addObject:document ? [[TSTeXRootSearchSource alloc] initWithFile:file openDocumentText:[document.view.string copy] lineEnding:@"\n"
-                                                                     searchOnlyReason:document.view.isEditable ? TSTeXRootSearchOnlyReasonNone : TSTeXRootSearchOnlyReasonNotEditable]
+                                                                     searchOnlyReason:reason]
                                         : [[TSTeXRootSearchSource alloc] initWithFile:file]];
         }
         return sources;
@@ -612,6 +615,68 @@ static void TestFailures(void)
     Check(OpenedTexts.count == 1 && [OpenedTexts.firstObject isEqualToString:approved], @"\"Open the Original Text in a New Document\" opens the text as approved");
 }
 
+#pragma mark A file that cannot be written
+
+static void SetLocked(NSString *relative, BOOL readOnly, BOOL immutable)
+{
+    [NSFileManager.defaultManager setAttributes:@{NSFileImmutable: @NO} ofItemAtPath:PathOf(relative) error:NULL];
+    [NSFileManager.defaultManager setAttributes:@{NSFilePosixPermissions: readOnly ? @0444 : @0644} ofItemAtPath:PathOf(relative) error:NULL];
+    if (immutable)
+        [NSFileManager.defaultManager setAttributes:@{NSFileImmutable: @YES} ofItemAtPath:PathOf(relative) error:NULL];
+}
+
+static void TestNotWritableOpenDocument(void)
+{
+    // An open document whose file is read only, or locked (as the Finder and the document's Lock do), is search only
+    // like a file that is not open: Replace All leaves it as it is.
+    for (NSUInteger variant = 0; variant < 2; variant++) {
+        MakeProject();
+        Alerts = [NSMutableArray array];
+        SetLocked(@"chapters/two.tex", variant == 0, variant == 1);
+        TSTeXRootSearchWindowController *window = OpenWindow(NO);
+        TSTeXRootSearchModel *model = window.model;
+        TestDocument *two = Documents[@"chapters/two.tex"];
+        NSString *twoText = [two.view.string copy];
+        TSTeXRootSearchFileResult *result = ResultOf(model, @"chapters/two.tex");
+        Check(result.searchOnlyReason == TSTeXRootSearchOnlyReasonNotWritable && ![model isItemIncluded:result.items[0] inFile:result]
+              && [model searchOnlyReasonOfFile:result.source.file] == TSTeXRootSearchOnlyReasonNotWritable,
+              [NSString stringWithFormat:@"an open document whose file is %@ is search only, as the file that cannot be written", variant ? @"locked" : @"read only"]);
+        [window replaceAll:nil];
+        Spin(^BOOL { return Alerts.count >= 1 && Idle(window); }, 60);
+        Check([two.view.string isEqualToString:twoText] && [Read(@"chapters/one.tex") containsString:@"eq:central"],
+              @"Replace All leaves the document of a file that cannot be written as it is, and replaces in the others");
+
+        // Unlocked (the document's Unlock, or the Finder), then ↻: it can be replaced in again.
+        SetLocked(@"chapters/two.tex", NO, NO);
+        [window collectAgain:nil];
+        Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.project && model.resultGeneration == model.generation; }, 30);
+        result = ResultOf(model, @"chapters/two.tex");
+        Check(result.searchOnlyReason == TSTeXRootSearchOnlyReasonNone && [model isItemIncluded:result.items[0] inFile:result],
+              @"unlocked, then collected again: the document can be replaced in");
+    }
+
+    // Locked while the confirmation is shown (after the list was made): not replaced in, and the report says why.
+    MakeProject();
+    Alerts = [NSMutableArray array];
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    TestDocument *two = Documents[@"chapters/two.tex"];
+    NSString *twoText = [two.view.string copy];
+    Answer = ^NSModalResponse(NSAlert *alert) {
+        if (alert.buttons.count > 1 && alert.buttons[1].hasDestructiveAction) {
+            SetLocked(@"chapters/two.tex", NO, YES);
+            return NSAlertSecondButtonReturn;
+        }
+        return NSAlertFirstButtonReturn;
+    };
+    [window replaceAll:nil];
+    Spin(^BOOL { return Alerts.count >= 2 && Idle(window); }, 60);
+    Answer = nil;
+    Check([two.view.string isEqualToString:twoText] && two.view.isEditable && [Alerts.lastObject.messageText isEqualToString:@"Some files could not be replaced in"]
+          && [Alerts.lastObject.informativeText containsString:@"Not replaced: chapters/two.tex (it could not be written)"],
+          [NSString stringWithFormat:@"locked meanwhile: not replaced in, and told (%@)", Alerts.lastObject.informativeText]);
+    SetLocked(@"chapters/two.tex", NO, NO);
+}
+
 #pragma mark Codex 4b round 1
 
 static void TestRoundOne(void)
@@ -933,6 +998,7 @@ int main(int argc, const char *argv[])
             TestChecks();
             TestFailures();
             TestRoundOne();
+            TestNotWritableOpenDocument();
         } else if ([mode isEqualToString:@"main-thread"]) {
             TestMainThread();
             TestWholeLinesMainThread();
@@ -940,6 +1006,7 @@ int main(int argc, const char *argv[])
             TestLanguage();
         }
         if (Folder) {
+            SetLocked(@"chapters/two.tex", NO, NO);
             [NSFileManager.defaultManager setAttributes:@{NSFilePosixPermissions: @0755} ofItemAtPath:PathOf(@"TeXShop Backups") error:NULL];
             [NSFileManager.defaultManager removeItemAtPath:Folder error:NULL];
         }

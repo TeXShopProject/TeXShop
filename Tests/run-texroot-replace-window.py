@@ -67,6 +67,7 @@ MUTATIONS = {
     'the whole change leaves out a joined line': ('TSTeXRootSearch.m', '        if (NSMaxRange(items[last].range) == end && end > contentsEnd && end < text.length)', '        if (NO)'),
     'the whole change starts inside a CRLF': ('TSTeXRootSearch.m', "        if (before == '\\r' && firstCharacter == '\\n') {", '        if (NO) {'),
     'the whole change leaves out the empty match at the end': ('TSTeXRootSearch.m', ' || (end == text.length && NSMaxRange(items[last].range) == end)', ''),
+    'a document whose file was locked meanwhile is replaced in': ('TSTeXRootReplaceRun.m', '    if (viewStorage && ![TSTeXRootProjectCollector canWriteFileAtURL:file.file.url]) {', '    if (NO) {'),
     'a document made read-only is replaced in': ('TSTeXRootReplaceRun.m', '        if (!main.isEditable)\n            [self.notEditable addObject:', '        if (NO)\n            [self.notEditable addObject:'),
 }
 

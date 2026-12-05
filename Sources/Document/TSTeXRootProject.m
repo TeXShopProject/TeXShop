@@ -236,6 +236,20 @@ static const NSUInteger TSTeXRootHashPiece = 1u << 30;
     return TSTeXRootSHA256(data, MAX(pieceLength, (NSUInteger)1));
 }
 
++ (BOOL)canWriteFileAtURL:(NSURL *)url
+{
+    // A URL of its own, whose resource values are all read now: a file locked or unlocked since is seen as it is.
+    NSString *path = url.path;
+    if (!path.length)
+        return YES;
+    NSURL *fresh = [NSURL fileURLWithPath:path];
+    [fresh removeAllCachedResourceValues];
+    if (![fresh checkResourceIsReachableAndReturnError:NULL])
+        return YES;
+    NSDictionary *values = [fresh resourceValuesForKeys:@[NSURLIsWritableKey, NSURLIsUserImmutableKey] error:NULL];
+    return values && [values[NSURLIsWritableKey] boolValue] && ![values[NSURLIsUserImmutableKey] boolValue];
+}
+
 + (BOOL)isCandidateName:(NSString *)name
 {
     return [name.pathExtension isEqualToString:@"tex"] && name.length > 4;
@@ -519,8 +533,7 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
     file.sha256 = TSTeXRootSHA256((NSData *)data, TSTeXRootHashPiece);
     file.size = data.length;
 
-    NSDictionary *values = [url resourceValuesForKeys:@[NSURLContentModificationDateKey, NSURLLinkCountKey,
-                                                        NSURLIsWritableKey, NSURLIsUserImmutableKey] error:NULL];
+    NSDictionary *values = [url resourceValuesForKeys:@[NSURLContentModificationDateKey, NSURLLinkCountKey] error:NULL];
     file.modificationDate = values[NSURLContentModificationDateKey];
     if (!reading.decodedStrictly)
         file.searchOnlyReason = TSTeXRootSearchOnlyReasonUndecodable;
@@ -528,7 +541,7 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
         file.searchOnlyReason = TSTeXRootSearchOnlyReasonRoundTrip;
     else if ([values[NSURLLinkCountKey] integerValue] > 1)
         file.searchOnlyReason = TSTeXRootSearchOnlyReasonHardLink;
-    else if (![values[NSURLIsWritableKey] boolValue] || [values[NSURLIsUserImmutableKey] boolValue])
+    else if (![TSTeXRootProjectCollector canWriteFileAtURL:url])
         file.searchOnlyReason = TSTeXRootSearchOnlyReasonNotWritable;
     return file;
 }

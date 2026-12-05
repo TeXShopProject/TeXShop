@@ -147,6 +147,9 @@ NS_SWIFT_NAME(TeXRootProjectCollector)
 /// The same, given to CommonCrypto in pieces of at most `pieceLength` bytes (the real pieces are 1 GiB; a test uses
 /// small ones to check that the pieces add up to the whole).
 + (NSData *)sha256OfData:(NSData *)data pieceLength:(NSUInteger)pieceLength;
+/// Whether the file at `url` can be written: NO when it is read only, locked or without permission. Read from the
+/// disk each time, never from values the URL cached; YES when there is no file there.
++ (BOOL)canWriteFileAtURL:(NSURL *)url;
 
 - (instancetype)initWithRootURL:(NSURL *)rootURL codec:(TSTeXRootSourceCodec *)codec
               allowsSourceDoc:(BOOL)allowsSourceDoc jobNameToken:(NSString *)jobNameToken NS_DESIGNATED_INITIALIZER;

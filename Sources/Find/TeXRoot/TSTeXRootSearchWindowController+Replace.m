@@ -360,6 +360,8 @@ static NSUInteger TSReplaceRequest;
             return TSLocalized(@"TeXRootSearch.Outcome.DocumentChanged", @"the document was closed or edited");
         case TSTeXRootReplaceReasonNotEditable:
             return TSLocalized(@"TeXRootSearch.Outcome.NotEditable", @"the document could not be edited");
+        case TSTeXRootReplaceReasonNotWritable:
+            return TSLocalized(@"TeXRootSearch.Outcome.Write", @"it could not be written");
         case TSTeXRootReplaceReasonRefused:
             return TSLocalized(@"TeXRootSearch.Outcome.Refused", @"the document did not accept the change");
         case TSTeXRootReplaceReasonUnexpectedChange:
