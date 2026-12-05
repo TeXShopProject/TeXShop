@@ -973,7 +973,10 @@ static NSString *TSNewTextAnnotationContents(void)
           [theAnnotation removeAllAppearanceStreams];
       }
       if (annotCount > 0)
-          [self noteAnnotationEdit];
+      {
+          TSAnnotationNoteEdit([self document]);
+          [self annotationAppearanceChanged: [annotations firstObject]];
+      }
 
     
     [self setNeedsDisplay: YES];
@@ -1871,12 +1874,16 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         if (([[self document] isLocked]) || (_editMode == NO))
             return NO;
         
+        BOOL dragged = _dragging;
         _dragging = NO;
         
         // Handle link-edit mode.
         if (_mouseDownInAnnotation)
         {
             _mouseDownInAnnotation = NO;
+            // Moved or resized: every part of a split Preview draws it at its new place.
+            if (dragged && _activeAnnotation)
+                [self annotationAppearanceChanged: _activeAnnotation];
             return YES;
         }
         else
@@ -2384,6 +2391,60 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 - (void) noteAnnotationEdit
 {
     TSAnnotationNoteEdit([self document]);
+    // A drag is drawn again in every part once it ends (annotationMouseUp:).
+    if (_activeAnnotation && ! _dragging)
+        [self annotationAppearanceChanged: _activeAnnotation];
+}
+
+// PDFKit draws a change to an annotation (its text, place, size, color) in only one of the views that
+// show its PDF; the other keeps drawing it as it was. While the Preview is split, both parts show this
+// PDF: the annotation, and those drawn over it, are put on its page again, which every part draws anew.
+- (void) annotationAppearanceChanged: (PDFAnnotation *) annotation
+{
+    PDFPage *page = [annotation page];
+    PDFDocument *document = [page document];
+    if (page == nil || document == nil || document != [self document])
+        return;
+    PDFView *first = [self.myDocument myPDFKitView];
+    PDFView *second = [self.myDocument myPDFKitView2];
+    if (first == nil || second == nil || first == second || [first document] != document || [second document] != document
+        || [first window] == nil || [second window] == nil)
+        return;
+    NSArray<PDFAnnotation *> *annotations = [[page annotations] copy];
+    NSUInteger index = [annotations indexOfObjectIdenticalTo: annotation];
+    if (index == NSNotFound)
+        return;
+    // Taken off, it is drawn anew when put back; so is every annotation over it, which goes back too, in
+    // the order the page had. A note takes its popup off with it, wherever that is: what is left is
+    // what has not moved.
+    [page removeAnnotation: annotation];
+    NSUInteger kept;
+    for (;;)
+    {
+        NSArray<PDFAnnotation *> *now = [[page annotations] copy];
+        kept = 0;
+        while (kept < [now count] && kept < [annotations count] && now[kept] == annotations[kept])
+            kept++;
+        if (kept == [now count])
+            break;
+        for (NSUInteger i = kept; i < [now count]; i++)
+            [page removeAnnotation: now[i]];
+    }
+    for (NSUInteger i = kept; i < [annotations count]; i++)
+    {
+        PDFAnnotation *each = annotations[i];
+        [page addAnnotation: each];
+        // PDFKit puts a note's popup on the page with it: the popup goes back to its own place, or,
+        // when the page did not have it (TeXShop takes it off a new note), stays off.
+        NSArray<PDFAnnotation *> *added = [[page annotations] copy];
+        NSUInteger at = [added indexOfObjectIdenticalTo: each];
+        if (at != NSNotFound)
+            for (NSUInteger j = at + 1; j < [added count]; j++)
+                [page removeAnnotation: added[j]];
+    }
+    // A part that has it selected marks it where it is now.
+    [first setNeedsDisplay: YES];
+    [second setNeedsDisplay: YES];
 }
 
 @end
