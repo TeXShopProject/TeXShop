@@ -152,17 +152,20 @@ def main():
                                 capture_output=True, text=True, errors='replace')
         log = (tmp / 'samples.log').read_text(errors='replace') if (tmp / 'samples.log').exists() else result.stdout
         errors = [l for l in log.splitlines() if l.startswith('!')]
-        # upLaTeX that stops with a TeX error has typeset the samples wrongly; one that stops otherwise (a
-        # signal, or a status without an error in the log) has not typeset them at all.
-        if result.returncode and (result.returncode < 0 or not errors):
-            broken(f'upLaTeX ended with status {result.returncode} without a TeX error: {result.stdout[-500:]}')
+        # upLaTeX that stops with a TeX error in the samples has typeset them wrongly. One that stops otherwise
+        # (a signal, a status without an error in the log, or a class, package or font file it cannot find) has
+        # not typeset them at all. No mutation makes the samples wrong for TeX: each one is checked in the PDF,
+        # so with a mutation upLaTeX must typeset them.
+        typeset = result.returncode == 0 and not errors
+        if not typeset and (result.returncode <= 0 or not errors or any('not found' in e for e in errors) or mutation):
+            broken(f'upLaTeX ended with status {result.returncode} without typesetting the samples: {(errors or [result.stdout[-500:]])[:5]}')
         warnings = [l for l in log.splitlines() if 'Warning' in l or 'Missing character' in l]
         failed = False
         report = {'characters': len(targets)}
         if len(targets) < 600 or '' in targets:
             print(f'FAIL: the menu converts {len(targets)} characters; the tables have more than 600')
             failed = True
-        if result.returncode or errors:
+        if not typeset:
             print(f'FAIL: upLaTeX stops: {errors[:5]}')
             failed = True
         if warnings:
@@ -171,12 +174,12 @@ def main():
         if not failed:
             print(f'PASS: upLaTeX typesets the {len(targets)} characters converted by the sample, in the middle and at the end of lines, '
                   f'with no error, no warning and no missing character')
-        if failed:
-            subprocess.run([str(dvipdfmx), 'samples.dvi'], cwd=tmp, capture_output=True)
-        else:
+        # A DVI that upLaTeX wrote must become a PDF, whatever the checks above found; after a TeX error in
+        # the samples there is no DVI, and the missing PDF fails below.
+        if typeset:
             tool('dvipdfmx', [str(dvipdfmx), 'samples.dvi'], cwd=tmp)
         if mutation == 'no-pdf':
-            (tmp / 'samples.pdf').unlink(missing_ok=True)
+            (tmp / 'samples.pdf').unlink()
         variants = dict(KNOWN_VARIANTS)
         if mutation == 'unknown-variant':
             variants['\u20AC'] = 9354
