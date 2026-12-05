@@ -156,6 +156,7 @@ program = r'''
 #import <PDFKit/PDFKit.h>
 #import "TestAppKitIsolation.h"
 #import "TSDocumentWindowGlass.h"
+#import "TSPreviewSplitDivider.h"
 
 @protocol TSActivePartLineOwner <NSObject>
 - (void)showActivePart;
