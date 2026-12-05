@@ -95,6 +95,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp:
     ('history-inactive-key','TSSettingsWindowController.m','if (controller != nil && self.isKeyWindow && self.attachedSheet == nil)', 'if (controller != nil && self.attachedSheet == nil)'),
     ('sidebar-wrap','TSSettingsSidebarRow.m','label.maximumNumberOfLines = 2;','label.maximumNumberOfLines = 1;'),
     ('wrap-note','TSSettingsCatalogLayout.inc','@"id": @"catalog.editor.0.5", @"kind": @"popup", @"title": @"catalog.editor.0.5.title", @"note": @""','@"id": @"catalog.editor.0.5", @"kind": @"popup", @"title": @"catalog.editor.0.5.title", @"note": @"catalog.editor.0.4.title"'),
+    ('summary-one-line','TSPrefPaneLayout.m','description.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];','description.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize]; description.maximumNumberOfLines = 1; description.stringValue = [summary stringByPaddingToLength:summary.length * 4 withString:summary startingAtIndex:0];'),
     ('even-columns-unpinned','TSPrefPaneLayout.m','|| [content.layoutGuides indexOfObjectPassingTest:','&& [content.layoutGuides indexOfObjectPassingTest:'),
     ('opening-group-missing','TSSettingsCatalogLayout.inc','@{@"id": @"group.preview.6", @"title": @"group.preview.6.title"','@{@"id": @"group.preview.7", @"title": @"group.preview.6.title"'),
    ])

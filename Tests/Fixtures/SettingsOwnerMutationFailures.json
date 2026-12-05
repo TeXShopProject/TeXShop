@@ -20,6 +20,7 @@
   "profile-dock": "Dock selection is prepared before change notifications",
   "shared-restore-value": "Restore uses this field's empty value, never the prior tab width",
   "wrap-note": "row.catalog.editor.0.5 is in the group of what a document starts with, without a note",
+  "summary-one-line": "Whole row text shows in",
   "even-columns-unpinned": "Theme color columns share the width of the card at width 1040",
   "opening-group-missing": "preview starts with the group of what a document starts with",
   "XML-Chapter": "XML value is saved before one menu refresh",

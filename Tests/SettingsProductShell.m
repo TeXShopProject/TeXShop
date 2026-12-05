@@ -115,10 +115,10 @@ static void CheckSpellingDictionary(TSPreferences *owner,NSPopUpButton *dictiona
  puts("PASS: dictionary language names, stored identifiers, automatic choice, earlier stored values and missing dictionaries");
 }
 static NSView *Find(NSView *view,NSString *identifier){if([view.identifier isEqual:identifier])return view;for(NSView *child in view.subviews){NSView *found=Find(child,identifier);if(found)return found;}return nil;}
-// Every row name and note shows its whole text: as tall as the same text wraps at its width, inside the pane.
+// Every row name and note, and the category summary, shows its whole text: as tall as the same text wraps at its width, inside the pane.
 static void CheckCatalogTextFits(NSView *view,NSView *pane,NSString *category){
  if(view.hidden)return;
- if([view isKindOfClass:NSTextField.class] && ([view.identifier isEqual:@"label.catalog-row"] || [view.identifier isEqual:@"note.catalog-row"]) && [(NSTextField *)view stringValue].length){
+ if([view isKindOfClass:NSTextField.class] && ([view.identifier isEqual:@"label.catalog-row"] || [view.identifier isEqual:@"note.catalog-row"] || [view.identifier isEqual:@"category.description"]) && [(NSTextField *)view stringValue].length){
   NSTextField *field=(NSTextField *)view;NSTextField *measure=[NSTextField wrappingLabelWithString:field.stringValue];measure.font=field.font;
   CGFloat needed=ceil([measure.cell cellSizeForBounds:NSMakeRect(0,0,NSWidth(field.bounds),CGFLOAT_MAX)].height);
   NSRect frame=[field convertRect:field.bounds toView:pane];
