@@ -105,6 +105,8 @@ int main(void) { @autoreleasepool {
     TSDocument *both = Doc(@"both.tex", @"% !TEX root = 4-loop.tex\n"); Project(@"both.texshop", @"main.tex\n");
     TSDocument *selfNamed = Doc(@"self.tex", @"% !TEX root = self.tex\n");
     TSDocument *selfProject = Doc(@"selfp.tex", @"% !TEX root = selfp.tex\n"); Project(@"selfp.texshop", @"main.tex\n");
+    TSDocument *selfBoth = Doc(@"selfb.tex", @"% !TEX root = selfb.tex\n"); Project(@"selfb.texshop", @"selfb.tex\n");
+    TSDocument *selfSidecar = Doc(@"selfs.tex", @"No comment.\n"); Project(@"selfs.texshop", @"selfs.tex\n");
     TSDocument *old = Doc(@"old.tex", @"%SourceDoc main.tex\nx\n");
     TSDocument *empty = Doc(@"empty.tex", @"%SourceDoc \n");
     TSDocument *untitled = [TSDocument new]; untitled.textStorage = [[NSTextStorage alloc] initWithString:@"% !TEX root = main.tex\n"];
@@ -123,6 +125,8 @@ int main(void) { @autoreleasepool {
     // Show Console finds this file itself open for "% !TEX root" and goes on to .texshop.
     Expect(@"naming itself, .texshop names main", selfProject, main, YES);
     Expect(@"naming itself with .texshop is still not its own child", selfProject, selfProject, NO);
+    Expect(@"naming itself in the text and in .texshop: not its own child", selfBoth, selfBoth, NO);
+    Expect(@"naming itself in .texshop: not its own child", selfSidecar, selfSidecar, NO);
     Expect(@"%SourceDoc ignored while UseOldHeadingCommands is off", old, main, NO);
     [SUD setBool:YES forKey:UseOldHeadingCommandsKey];
     Expect(@"%SourceDoc read while UseOldHeadingCommands is on", old, main, YES);
