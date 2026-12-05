@@ -125,6 +125,10 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
 @property (nonatomic, strong, nullable) TSTeXRootDocumentApplier *applier;
 /// The collector of check 2 while it runs.
 @property (nonatomic, strong, nullable) TSTeXRootProjectCollector *checkCollector;
+/// The files as check 2 found them: whether a file still belongs is asked again right before it is replaced in.
+@property (nonatomic, strong, nullable) TSTeXRootProject *checked;
+/// The root each open document of the plan names, read in its text off the main thread at check 2.
+@property (nonatomic, strong, nullable) NSMapTable<TSTeXRootReplaceFile *, TSRootFileSpecifier *> *specifiers;
 /// The text storages whose view could not be edited when the run began: not replaced in (spec §2.5.1a).
 @property (nonatomic, strong) NSHashTable<NSTextStorage *> *notEditable;
 /// The text storage each open document of the plan is replaced in: the one approved (Codex 4b F8).
@@ -195,6 +199,7 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
     void (^prepare)(TSTeXRootProjectCollector *) = self.prepareCollector;
     self.checkCollector = collector;
     TSTeXRootProject *listed = self.listed;
+    NSArray<TSTeXRootReplaceFile *> *planFiles = self.plan.files;
     NSMutableArray<NSURL *> *projectFiles = [NSMutableArray array];
     for (TSTeXRootProjectFile *file in listed.files)
         [projectFiles addObject:file.url];
@@ -206,10 +211,18 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
         NSArray<NSString *> *changed = now ? TSTeXRootChangedFiles(listed, now, ^BOOL(TSTeXRootProjectFile *file) {
             return [included containsObject:file.identifier];
         }) : @[listed.rootFile.relativePath ?: @""];
+        NSMapTable<TSTeXRootReplaceFile *, TSRootFileSpecifier *> *specifiers = [NSMapTable strongToStrongObjectsMapTable];
+        for (TSTeXRootReplaceFile *file in planFiles) {
+            TSRootFileSpecifier *specifier = file.openDocument && now ? [now rootSpecifierInText:file.originalText] : nil;
+            if (specifier)
+                [specifiers setObject:specifier forKey:file];
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
             if (self.checkCollector != collector || !self.running)
                 return; // stopped meanwhile: already reported
             self.checkCollector = nil;
+            self.checked = now;
+            self.specifiers = specifiers;
             if (changed.count) {
                 self.report.changedFiles = changed;
                 [self finish];
@@ -320,6 +333,7 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
     NSArray<TSTeXRootReplaceFile *> *files = self.plan.files;
     TSTeXRootDiskWriter *writer = self.writer;
     void (^written)(TSTeXRootReplaceFile *) = self.fileWritten;
+    TSTeXRootProject *checked = self.checked;
     __weak typeof(self) weakSelf = self;
     dispatch_async(self.queue, ^{
         NSMutableArray<TSTeXRootReplaceRecord *> *records = [NSMutableArray array];
@@ -329,6 +343,15 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
                 break; // the files on the disk come first
             if (weakSelf.stopRequested) {
                 stopped = YES;
+                break;
+            }
+            // The root moved, or another name of it that the file names gone or parted from it since check 2: the
+            // file no longer belongs, so nothing more is replaced in.
+            if (checked && ![checked stillHasFile:file.file text:file.originalText]) {
+                NSError *error = [NSError errorWithDomain:TSTeXRootReplaceErrorDomain code:TSTeXRootReplaceErrorChanged
+                                                 userInfo:@{NSURLErrorKey: file.file.url}];
+                [records addObject:[[TSTeXRootReplaceRecord alloc] initWithFile:file status:TSTeXRootReplaceStatusFailed reason:TSTeXRootReplaceReasonError error:error]];
+                failed = YES;
                 break;
             }
             NSError *error = nil;
@@ -378,6 +401,18 @@ NSArray<NSString *> *TSTeXRootChangedFiles(TSTeXRootProject *listed, TSTeXRootPr
         return;
     }
     TSTeXRootReplaceFile *file = files[index];
+    // The root moved, or another name of it that the document names gone or parted from it since check 2 or while
+    // the documents before were replaced in: the document no longer belongs, so nothing more is replaced in (asked
+    // now, as the file's lock below).
+    TSTeXRootProject *checked = self.checked;
+    if (checked && ![checked stillHasFile:file.file specifier:[self.specifiers objectForKey:file]]) {
+        NSError *error = [NSError errorWithDomain:TSTeXRootReplaceErrorDomain code:TSTeXRootReplaceErrorChanged
+                                         userInfo:@{NSURLErrorKey: file.file.url}];
+        [self.records addObject:[[TSTeXRootReplaceRecord alloc] initWithFile:file status:TSTeXRootReplaceStatusFailed reason:TSTeXRootReplaceReasonError error:error]];
+        [self markRestFrom:index + 1 reason:TSTeXRootReplaceReasonAfterFailure];
+        [self finish];
+        return;
+    }
     NSTextView *view = self.textViewForFile(file);
     NSTextStorage *approved = [self.storageOfFile objectForKey:file];
     // The document approved, in the text storage approved: one opened again since, whatever its text, is not

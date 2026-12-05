@@ -90,7 +90,7 @@ NS_SWIFT_NAME(TeXRootReplaceRun)
 @property (nonatomic, copy, nullable) NSURL *backupFolder;
 /// The collector of check 2, made on the main thread (it takes the open documents' texts); Stop cancels it.
 @property (nonatomic, copy) TSTeXRootProjectCollector *_Nullable (^makeCollector)(void);
-/// Called on a background queue before the collector collects (the open documents' files identified).
+/// Called on a background queue before the collector collects.
 @property (nonatomic, copy, nullable) void (^prepareCollector)(TSTeXRootProjectCollector *collector);
 /// The files of the listed project that are on in the tree (main thread, when check 2 starts).
 @property (nonatomic, copy) BOOL (^isIncluded)(TSTeXRootProjectFile *file);

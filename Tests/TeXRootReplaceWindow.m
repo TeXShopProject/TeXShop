@@ -9,7 +9,9 @@
 #import "TSTeXRootDocumentApplier.h"
 #import "TSTeXRootReplaceRun.h"
 #import "TSTeXRootEntryRules.h"
+#import "TSRootFileResolver.h"
 #include <sys/stat.h>
+#import <objc/runtime.h>
 
 static int failures;
 static void Check(BOOL ok, NSString *name)
@@ -52,6 +54,8 @@ static NSTimeInterval LongestPause(void (^start)(void), BOOL (^done)(void))
 @interface TestDocument : NSObject <NSTextViewDelegate>
 @property (nonatomic, strong) NSTextView *view;
 @property (nonatomic, strong) NSUndoManager *undo;
+/// The identity of its file as the collector found it, kept while it is open (as TeXShop keeps it).
+@property (nonatomic, strong, nullable) id<NSObject, NSCopying> identifier;
 @end
 
 @implementation TestDocument
@@ -107,6 +111,26 @@ static id Identity(NSString *relative)
     return identifier;
 }
 
+/// The open document of a file of the project, found as TeXShop finds it: by the identity found for its file.
+static NSArray<TestDocument *> *DocumentsOf(TSTeXRootProjectFile *file)
+{
+    NSMutableArray<TestDocument *> *found = [NSMutableArray array];
+    for (NSString *relative in [Documents.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+        TestDocument *document = Documents[relative];
+        if (document.identifier && [document.identifier isEqual:file.identifier])
+            [found addObject:document];
+    }
+    return found;
+}
+
+static TestDocument *DocumentOf(TSTeXRootProjectFile *file)
+{
+    return DocumentsOf(file).firstObject;
+}
+
+/// Called once on the collecting thread before the files of the root's folder are listed (then cleared).
+static void (^BeforeListing)(void);
+
 /// The environment of TeXShop, with the documents above: their texts are taken when the files are collected.
 static TSTeXRootSearchEnvironment *Environment(void)
 {
@@ -116,23 +140,47 @@ static TSTeXRootSearchEnvironment *Environment(void)
         if (OnCollect)
             OnCollect();
         TSTeXRootProjectCollector *collector = [[TSTeXRootProjectCollector alloc] initWithRootURL:rootURL codec:Codec() allowsSourceDoc:NO jobNameToken:@"\\jobname"];
-        NSMutableDictionary *texts = [NSMutableDictionary dictionary];
-        for (NSString *relative in Documents)
-            texts[Identity(relative)] = [Documents[relative].view.string copy];
-        collector.openDocumentTexts = texts;
+        // As TeXShop gives them: each text with its file and the identity found for it before.
+        NSMutableArray<TSTeXRootOpenText *> *texts = [NSMutableArray array];
+        NSMutableArray<TestDocument *> *documents = [NSMutableArray array];
+        for (NSString *relative in Documents) {
+            TestDocument *document = Documents[relative];
+            [texts addObject:[[TSTeXRootOpenText alloc] initWithURL:[NSURL fileURLWithPath:PathOf(relative)] text:[document.view.string copy]
+                                                         identifier:document.identifier]];
+            [documents addObject:document];
+        }
+        [collector setOpenTexts:texts identitiesHandler:^{
+            [texts enumerateObjectsUsingBlock:^(TSTeXRootOpenText *text, NSUInteger index, BOOL *stop) {
+                documents[index].identifier = text.identifier;
+            }];
+        }];
         [Collectors addObject:collector];
         return collector;
     };
     environment.prepareCollector = ^(TSTeXRootProjectCollector *collector) {
         if (PrepareDelay)
             usleep(PrepareDelay);
+        // Set here, after the window's model has set its own (which it still gets).
+        void (^progress)(NSUInteger, NSUInteger, NSString *) = collector.progressHandler;
+        collector.progressHandler = ^(NSUInteger folders, NSUInteger files, NSString *folder) {
+            void (^before)(void) = nil;
+            @synchronized (Collectors) {
+                before = BeforeListing;
+                BeforeListing = nil;
+            }
+            if (before)
+                before();
+            if (progress)
+                progress(folders, files, folder);
+        };
     };
     environment.sourcesForFiles = ^NSArray<TSTeXRootSearchSource *> *(NSArray<TSTeXRootProjectFile *> *files) {
         NSMutableArray *sources = [NSMutableArray array];
         for (TSTeXRootProjectFile *file in files) {
-            TestDocument *document = Documents[file.relativePath];
-            // As TeXShop decides it for an open document (TSTeXRootSearchEntry).
-            TSTeXRootSearchOnlyReason reason = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:file.url numberOfDocuments:1 editable:document.view.isEditable];
+            // As TeXShop decides it for an open document (TSTeXRootSearchEntry): a file shown by two documents is only searched.
+            NSArray<TestDocument *> *open = DocumentsOf(file);
+            TestDocument *document = open.firstObject;
+            TSTeXRootSearchOnlyReason reason = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:file.url numberOfDocuments:open.count editable:document.view.isEditable];
             [sources addObject:document ? [[TSTeXRootSearchSource alloc] initWithFile:file openDocumentText:[document.view.string copy] lineEnding:@"\n"
                                                                      searchOnlyReason:reason]
                                         : [[TSTeXRootSearchSource alloc] initWithFile:file]];
@@ -195,7 +243,7 @@ static TSTeXRootSearchWindowController *OpenWindowFinding(BOOL backups, NSString
     TSTeXRootSearchWindowController *window = [[TSTeXRootSearchWindowController alloc] initWithFindController:controller
                                                                                                        library:[[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory]];
     window.replaceAllHandler = ^(TSTeXRootSearchWindowController *c) { [c beginReplaceAll]; };
-    window.textViewForFile = ^NSTextView *(TSTeXRootReplaceFile *file) { return Documents[file.file.relativePath].view; };
+    window.textViewForFile = ^NSTextView *(TSTeXRootReplaceFile *file) { return DocumentOf(file.file).view; };
     window.documentURLForFile = ^NSURL *(TSTeXRootReplaceFile *file) { return DocumentURLs[file.file.relativePath] ?: file.file.url; };
     window.openTextHandler = ^(NSString *text) { [OpenedTexts addObject:text]; };
     // As a sheet: answered in a later turn of the run loop.
@@ -521,6 +569,512 @@ static void TestChecks(void)
     [window cancelOperation:nil];
     Spin(^BOOL { return NO; }, 0.5);
     Check(!window.replacing && Alerts.count == 0 && [Read(@"chapters/one.tex") isEqualToString:one], @"Escape during check 1: no sheet, nothing replaced");
+}
+
+#pragma mark An open document saved
+
+/// Saving a document safely writes a new file, which has another identity.
+static void Save(NSString *relative)
+{
+    [Documents[relative].view.string writeToFile:PathOf(relative) atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+}
+
+/// An open document replaced in is saved afterwards (TeXShop autosaves it in place), then the files are searched
+/// again with other conditions and a match turned off: the next Replace All goes on, as the document's text is the one
+/// listed (6.00 RC6, #45). An open document edited after its save is still a change.
+static void TestSavedOpenDocument(void)
+{
+    MakeProject();
+    Alerts = [NSMutableArray array];
+    Answer = nil;
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    TSTeXRootSearchModel *model = window.model;
+    TestDocument *two = Documents[@"chapters/two.tex"];
+    [window replaceAll:nil];
+    Spin(^BOOL { return Idle(window) && model.numberOfCollections >= 2 && ![two.view.string containsString:@"eq:main"]; }, 60);
+    Check(Alerts.count == 1 && [Read(@"chapters/one.tex") containsString:@"eq:central"], @"saved document: the first Replace All replaces");
+    id before = Identity(@"chapters/two.tex");
+    Save(@"chapters/two.tex");
+    Check(before && ![Identity(@"chapters/two.tex") isEqual:before], @"saved document: the save gives the file another identity");
+
+    // Other conditions: searched again, and the files are not collected again.
+    NSUInteger collections = model.numberOfCollections;
+    model.findString = @"eq:central";
+    model.replaceString = @"eq:third";
+    Spin(^BOOL { return Idle(window) && model.canReplaceAll && model.numberOfItems == 6; }, 30);
+    TSTeXRootSearchFileResult *result = ResultOf(model, @"chapters/two.tex");
+    Check(model.numberOfCollections == collections && result.items.count == 2, @"saved document: searched again with the list made before the save");
+    if (result.items.count == 2)
+        [model setItems:@[result.items[1]] inFile:result included:NO];
+    Spin(^BOOL { return model.canReplaceAll; }, 5);
+    [Alerts removeAllObjects];
+    [window replaceAll:nil];
+    Spin(^BOOL { return Alerts.count >= 1 && Idle(window) && model.numberOfCollections > collections; }, 60);
+    Check(Alerts.count == 1 && [Alerts[0].messageText isEqualToString:@"Replace 5 matches in 4 files?"],
+          [NSString stringWithFormat:@"saved document: the second Replace All is confirmed, not refused: %@ / %@", Alerts.firstObject.messageText, Alerts.firstObject.informativeText]);
+    Check([two.view.string containsString:@"\\eqref{eq:third}"] && [two.view.string containsString:@"eq:central again"]
+          && [Read(@"chapters/one.tex") containsString:@"eq:third"], [@"saved document: replaced in, the match off left: " stringByAppendingString:two.view.string]);
+
+    // Saved again and listed with its new identity kept: found and checked as before.
+    Save(@"chapters/two.tex");
+    collections = model.numberOfCollections;
+    model.findString = @"eq:";
+    model.replaceString = @"EQ:";
+    Spin(^BOOL { return Idle(window) && model.canReplaceAll; }, 30);
+    [Alerts removeAllObjects];
+    NSTextStorage *storage = two.view.textStorage;
+    [storage replaceCharactersInRange:NSMakeRange(storage.length, 0) withString:@"typed"];
+    NSString *one = Read(@"chapters/one.tex");
+    [window replaceAll:nil];
+    Spin(^BOOL { return Alerts.count >= 1 && Idle(window) && model.numberOfCollections > collections; }, 60);
+    Check(Alerts.count == 1 && [Alerts[0].informativeText isEqualToString:@"chapters/two.tex changed. The list was made again."] && [Read(@"chapters/one.tex") isEqualToString:one],
+          [@"saved document: typed in after the save, it is a change: " stringByAppendingString:Alerts.firstObject.informativeText ?: @""]);
+}
+
+/// A document open on a file outside the root's folder that is a hard link of a file of the project: the file is
+/// listed as a file on the disk (only searched while it has two names), never as the document. Saved apart, the file
+/// is replaced on the disk, not in the document.
+static void TestHardLinkWrittenApart(void)
+{
+    MakeProject();
+    NSString *outside = [NSString stringWithFormat:@"../%@-outside.tex", NSUUID.UUID.UUIDString];
+    Write(outside, [NSString stringWithFormat:@"%% !TEX root = %@\nsee eq:main outside\n", PathOf(@"thesis.tex")]);
+    link(PathOf(outside).fileSystemRepresentation, PathOf(@"chapters/link.tex").fileSystemRepresentation);
+    TestDocument *document = Open(outside);
+    Alerts = [NSMutableArray array];
+    Answer = nil;
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    TSTeXRootSearchModel *model = window.model;
+    TSTeXRootSearchFileResult *linked = ResultOf(model, @"chapters/link.tex");
+    Check(!document.identifier && linked && !linked.source.isOpenDocument && linked.source.searchOnlyReason == TSTeXRootSearchOnlyReasonHardLink,
+          @"hard link: the linked file is read from the disk and only searched");
+    Save(outside);
+    Check(![Identity(outside) isEqual:Identity(@"chapters/link.tex")], @"hard link: written apart");
+    NSUInteger collections = model.numberOfCollections;
+    [model collect];
+    Spin(^BOOL { return Idle(window) && model.numberOfCollections > collections && model.canReplaceAll; }, 30);
+    TSTeXRootSearchFileResult *link = ResultOf(model, @"chapters/link.tex");
+    Check(!link.source.isOpenDocument && !document.identifier && !DocumentOf(link.source.file),
+          @"hard link written apart: the linked file is read from the disk, and the document is not taken for it");
+    [window replaceAll:nil];
+    Spin(^BOOL { return Alerts.count >= 1 && Idle(window) && model.numberOfCollections > collections + 1; }, 60);
+    Check([Read(@"chapters/link.tex") containsString:@"eq:central"] && [document.view.string containsString:@"eq:main"],
+          [@"hard link written apart: the file is replaced in, not the document: " stringByAppendingString:document.view.string]);
+    [NSFileManager.defaultManager removeItemAtPath:PathOf(outside) error:NULL];
+}
+
+/// An open document saved while check 1 collects the files, after its file was identified and before the folder is
+/// listed: its text is the one listed, so Replace All goes on to the confirmation.
+static void TestSavedDuringCheck(void)
+{
+    MakeProject();
+    Alerts = [NSMutableArray array];
+    Answer = nil;
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    TSTeXRootSearchModel *model = window.model;
+    id before = Identity(@"chapters/two.tex");
+    __block BOOL saved = NO;
+    BeforeListing = ^{
+        dispatch_sync(dispatch_get_main_queue(), ^{ Save(@"chapters/two.tex"); });
+        saved = YES;
+    };
+    [window replaceAll:nil];
+    Spin(^BOOL { return Alerts.count >= 1 && Idle(window); }, 60);
+    BeforeListing = nil;
+    Check(saved && ![Identity(@"chapters/two.tex") isEqual:before], @"saved during check 1: saved after the file was identified");
+    Check([Alerts.firstObject.messageText hasPrefix:@"Replace "], [NSString stringWithFormat:@"saved during check 1: confirmed, not refused: %@ / %@",
+                                                                   Alerts.firstObject.messageText, Alerts.firstObject.informativeText]);
+}
+
+/// Another name of an open document's file in the folder (a hard link), written apart by a save, and a new name of the
+/// file saved: the listed name of the saved file is the document's, and the old file, changed on the disk, is only that
+/// file. Replacing in it alone changes it on the disk, not the document.
+static void TestHardLinksInFolder(void)
+{
+    MakeProject();
+    link(PathOf(@"chapters/two.tex").fileSystemRepresentation, PathOf(@"chapters/original.tex").fileSystemRepresentation);
+    Alerts = [NSMutableArray array];
+    Answer = nil;
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    TSTeXRootSearchModel *model = window.model;
+    TestDocument *two = Documents[@"chapters/two.tex"];
+    Save(@"chapters/two.tex");
+    link(PathOf(@"chapters/two.tex").fileSystemRepresentation, PathOf(@"chapters/aaa.tex").fileSystemRepresentation);
+    Write(@"chapters/original.tex", @"% !TEX root = ../thesis.tex\nCLOSED eq:main disk text\n");
+    NSUInteger collections = model.numberOfCollections;
+    [model collect];
+    Spin(^BOOL { return Idle(window) && model.numberOfCollections > collections && model.canReplaceAll; }, 30);
+    TSTeXRootSearchFileResult *original = ResultOf(model, @"chapters/original.tex"), *result = ResultOf(model, @"chapters/two.tex");
+    Check(original && !original.source.isOpenDocument && !DocumentOf(original.source.file) && result.source.isOpenDocument
+          && DocumentOf(result.source.file) == two && !ResultOf(model, @"chapters/aaa.tex"),
+          @"hard links in the folder: two.tex is the document's, original.tex the disk's, aaa.tex not listed");
+    NSMutableArray<TSTeXRootProjectFile *> *others = [NSMutableArray array];
+    for (TSTeXRootProjectFile *file in model.project.files)
+        if (![file.relativePath isEqualToString:@"chapters/original.tex"])
+            [others addObject:file];
+    [model setFiles:others included:NO];
+    Spin(^BOOL { return model.canReplaceAll; }, 5);
+    NSString *text = [two.view.string copy];
+    [window replaceAll:nil];
+    Spin(^BOOL { return Alerts.count >= 1 && Idle(window) && model.numberOfCollections > collections + 1; }, 60);
+    Check([Read(@"chapters/original.tex") containsString:@"CLOSED eq:central"] && [two.view.string isEqualToString:text],
+          [NSString stringWithFormat:@"hard links in the folder: original.tex is replaced on the disk, the document is left: %@", Alerts.firstObject.informativeText]);
+}
+
+/// Two names of one file open in two documents, after one was saved: one name is listed, shown by both documents, so
+/// it is only searched.
+static void TestTwoNamesOpen(void)
+{
+    MakeProject();
+    Alerts = [NSMutableArray array];
+    Answer = nil;
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    TSTeXRootSearchModel *model = window.model;
+    Save(@"chapters/two.tex");
+    link(PathOf(@"chapters/two.tex").fileSystemRepresentation, PathOf(@"chapters/aaa.tex").fileSystemRepresentation);
+    Open(@"chapters/aaa.tex");
+    NSUInteger collections = model.numberOfCollections;
+    [model collect];
+    Spin(^BOOL { return Idle(window) && model.numberOfCollections > collections; }, 30);
+    TSTeXRootSearchFileResult *result = ResultOf(model, @"chapters/aaa.tex");
+    Check(result && !ResultOf(model, @"chapters/two.tex") && DocumentsOf(result.source.file).count == 2
+          && result.source.searchOnlyReason == TSTeXRootSearchOnlyReasonOpenTwice,
+          [NSString stringWithFormat:@"two names open: one is listed, shown by both documents, only searched (%lu documents)",
+                                     (unsigned long)DocumentsOf(result.source.file).count]);
+}
+
+/// While the files are collected, an open document is saved, which writes it apart from another name of its file in
+/// the folder, and that other file gets a text of its own: it is not taken for the document.
+static void TestHardLinkWrittenApartWhileCollecting(void)
+{
+    MakeProject();
+    link(PathOf(@"chapters/two.tex").fileSystemRepresentation, PathOf(@"chapters/aaa.tex").fileSystemRepresentation);
+    Alerts = [NSMutableArray array];
+    Answer = nil;
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    TSTeXRootSearchModel *model = window.model;
+    __block BOOL saved = NO;
+    BeforeListing = ^{
+        dispatch_sync(dispatch_get_main_queue(), ^{
+            Save(@"chapters/two.tex");
+            Write(@"chapters/aaa.tex", @"a file of its own, naming no root\n");
+        });
+        saved = YES;
+    };
+    NSUInteger collections = model.numberOfCollections;
+    [model collect];
+    Spin(^BOOL { return Idle(window) && model.numberOfCollections > collections; }, 30);
+    BeforeListing = nil;
+    TSTeXRootSearchFileResult *result = ResultOf(model, @"chapters/two.tex");
+    Check(saved && !ResultOf(model, @"chapters/aaa.tex") && result.source.isOpenDocument && result.items.count == 2,
+          @"written apart while collecting: aaa.tex is not listed with the document's text, two.tex is the document's");
+}
+
+/// The open root saved while check 1 collects the files: the files that name it still do.
+static void TestRootSavedDuringCheck(void)
+{
+    MakeProject();
+    Open(@"thesis.tex");
+    Alerts = [NSMutableArray array];
+    Answer = nil;
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    id before = Identity(@"thesis.tex");
+    __block BOOL saved = NO;
+    BeforeListing = ^{
+        dispatch_sync(dispatch_get_main_queue(), ^{ Save(@"thesis.tex"); });
+        saved = YES;
+    };
+    [window replaceAll:nil];
+    Spin(^BOOL { return Alerts.count >= 1 && Idle(window); }, 60);
+    BeforeListing = nil;
+    Check(saved && ![Identity(@"thesis.tex") isEqual:before] && [Alerts.firstObject.messageText hasPrefix:@"Replace "],
+          [NSString stringWithFormat:@"root saved during check 1: confirmed, not refused: %@ / %@", Alerts.firstObject.messageText, Alerts.firstObject.informativeText]);
+}
+
+/// The root and another name of it (a hard link), and a file that names that other name: the root is saved while the
+/// files are collected, which writes the two names apart. The file that names the old name no longer belongs, and the
+/// old name, which names the root by its path, now belongs as a file of its own.
+static void TestRootLinkWrittenApartWhileCollecting(void)
+{
+    MakeProject();
+    Write(@"thesis.tex", @"% !TEX root = thesis.tex\nroot eq:main\n");
+    Open(@"thesis.tex");
+    link(PathOf(@"thesis.tex").fileSystemRepresentation, PathOf(@"old-root.tex").fileSystemRepresentation);
+    Write(@"chapters/old-child.tex", @"% !TEX root = ../old-root.tex\nold child eq:main\n");
+    Alerts = [NSMutableArray array];
+    Answer = nil;
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    TSTeXRootSearchModel *model = window.model;
+    Check(ResultOf(model, @"chapters/old-child.tex") != nil && ResultOf(model, @"old-root.tex") == nil,
+          @"root link: the file naming the other name belongs before the save");
+    NSString *text = [Documents[@"thesis.tex"].view.string copy];
+    __block BOOL saved = NO;
+    BeforeListing = ^{
+        dispatch_sync(dispatch_get_main_queue(), ^{ Save(@"thesis.tex"); });
+        saved = YES;
+    };
+    NSUInteger collections = model.numberOfCollections;
+    [model collect];
+    Spin(^BOOL { return saved && Idle(window) && model.numberOfCollections > collections; }, 30);
+    BeforeListing = nil;
+    Check(![Identity(@"thesis.tex") isEqual:Identity(@"old-root.tex")] && [Documents[@"thesis.tex"].view.string isEqual:text],
+          @"root link: the save writes the two names apart and keeps the text");
+    Check(ResultOf(model, @"chapters/old-child.tex") == nil, @"root link: the file naming the old name no longer belongs");
+    Check(ResultOf(model, @"old-root.tex") != nil, @"root link: the old name, which names the root, belongs");
+}
+
+/// The identity of the root, as check 2 reads it last: the root is saved right after, when a save is armed.
+static IMP ReadRootIdentity;
+static BOOL SaveRootAfterRead;
+static NSUInteger RootReads;
+static id ReadRootIdentityThenSave(id self, SEL selector)
+{
+    id identity = ((id (*)(id, SEL))ReadRootIdentity)(self, selector);
+    if (SaveRootAfterRead && ++RootReads == 2) {   // the read at the end of collecting, not the one at the start
+        SaveRootAfterRead = NO;
+        dispatch_sync(dispatch_get_main_queue(), ^{ Save(@"thesis.tex"); });
+    }
+    return identity;
+}
+
+/// As TestRootLinkWrittenApartWhileCollecting, but the root is saved after check 2 has read its identity the last
+/// time: no file is replaced in, as a file of the plan may name the root's other name, which no longer is the root.
+static void TestRootLinkWrittenApartAfterCheck(void)
+{
+    MakeProject();
+    Write(@"thesis.tex", @"% !TEX root = thesis.tex\nroot eq:main\n");
+    Open(@"thesis.tex");
+    link(PathOf(@"thesis.tex").fileSystemRepresentation, PathOf(@"old-root.tex").fileSystemRepresentation);
+    Write(@"chapters/old-child.tex", @"% !TEX root = ../old-root.tex\nold child eq:main\n");
+    Alerts = [NSMutableArray array];
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    Check(ResultOf(window.model, @"chapters/old-child.tex") != nil, @"root link after check 2: the file naming the other name belongs");
+    NSString *child = Read(@"chapters/old-child.tex"), *one = Read(@"chapters/one.tex");
+    id before = Identity(@"thesis.tex");
+    Method method = class_getInstanceMethod(TSTeXRootProjectCollector.class, NSSelectorFromString(@"currentRootIdentifier"));
+    ReadRootIdentity = method_setImplementation(method, (IMP)ReadRootIdentityThenSave);
+    Answer = ^NSModalResponse(NSAlert *alert) {
+        if (!IsConfirmation(alert))
+            return NSAlertFirstButtonReturn;
+        RootReads = 0;
+        SaveRootAfterRead = YES;
+        return ReplaceAnswer;
+    };
+    [window replaceAll:nil];
+    Spin(^BOOL { return Alerts.count >= 2 && Idle(window); }, 60);
+    method_setImplementation(method, ReadRootIdentity);
+    SaveRootAfterRead = NO;
+    Answer = nil;
+    Check(![Identity(@"thesis.tex") isEqual:before], @"root link after check 2: the root was saved");
+    Check([Read(@"chapters/old-child.tex") isEqual:child] && [Read(@"chapters/one.tex") isEqual:one],
+          @"root link after check 2: no file is replaced in");
+}
+
+typedef NS_ENUM(NSInteger, RootChange) {
+    RootSaved,               // the root saved; the later document names it by its path
+    RootSavedFromItsLink,    // the root saved; the later document names another name of it (a hard link)
+    RootMoved,               // the root moved away
+    RootLinkRemoved,         // the other name (a hard link) the later document names removed
+    RootSymbolicLinkMoved,   // the symbolic link the later document names pointed to another file
+};
+
+/// The root, open, is changed on the disk while the open documents are replaced in, after chapters/two.tex has
+/// begun. A later open document that no longer belongs then is not replaced in; when it still belongs (the root only
+/// saved), every document is replaced in.
+static void TestRootChangedBetweenOpenDocuments(RootChange change)
+{
+    MakeProject();
+    Write(@"thesis.tex", @"% !TEX root = thesis.tex\nroot without matches\n");
+    Open(@"thesis.tex");
+    NSString *named = change == RootSaved || change == RootMoved ? @"thesis.tex" : @"old-root.tex";
+    if (change == RootSymbolicLinkMoved) {
+        Write(@"different.tex", @"another file, which names no root\n");
+        symlink("thesis.tex", PathOf(@"old-root.tex").fileSystemRepresentation);
+    } else if (![named isEqualToString:@"thesis.tex"]) {
+        link(PathOf(@"thesis.tex").fileSystemRepresentation, PathOf(@"old-root.tex").fileSystemRepresentation);
+    }
+    Write(@"chapters/zzz-child.tex", [NSString stringWithFormat:@"%% !TEX root = ../%@\nlater child eq:main\n", named]);
+    TestDocument *child = Open(@"chapters/zzz-child.tex");
+    NSString *before = [child.view.string copy];
+    Alerts = [NSMutableArray array];
+    Answer = nil;
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    NSString *label = [NSString stringWithFormat:@"root changed between documents (%ld)", (long)change];
+    Check(ResultOf(window.model, @"chapters/zzz-child.tex").source.isOpenDocument, [label stringByAppendingString:@": the later child belongs"]);
+    __block BOOL changed = NO;
+    __block TSTeXRootReplaceRun *made = nil;
+    window.runMade = ^(TSTeXRootReplaceRun *run) {
+        made = run;
+        run.applierMade = ^(TSTeXRootDocumentApplier *applier) {
+            if (changed || applier.textView != Documents[@"chapters/two.tex"].view)
+                return;
+            changed = YES;
+            switch (change) {
+                case RootSaved:
+                case RootSavedFromItsLink:
+                    Save(@"thesis.tex");
+                    break;
+                case RootMoved:
+                    rename(PathOf(@"thesis.tex").fileSystemRepresentation, PathOf(@"moved-root.tex").fileSystemRepresentation);
+                    break;
+                case RootLinkRemoved:
+                    unlink(PathOf(@"old-root.tex").fileSystemRepresentation);
+                    break;
+                case RootSymbolicLinkMoved:
+                    unlink(PathOf(@"old-root.tex").fileSystemRepresentation);
+                    symlink("different.tex", PathOf(@"old-root.tex").fileSystemRepresentation);
+                    break;
+            }
+        };
+    };
+    [window beginReplaceAll];
+    Spin(^BOOL { return changed && Idle(window) && Alerts.count >= 2; }, 60);
+    window.runMade = nil;
+    made.applierMade = nil;
+    TSTeXRootReplaceReport *report = [made valueForKey:@"report"];
+    Check(changed && [Documents[@"chapters/two.tex"].view.string containsString:@"eq:central"],
+          [label stringByAppendingString:@": the document begun is replaced in"]);
+    if (change == RootSaved)
+        Check(![child.view.string isEqual:before] && report.allApplied,
+              [NSString stringWithFormat:@"%@: the child, which still belongs, is replaced in (%@)", label, child.view.string]);
+    else
+        Check([child.view.string isEqual:before] && !report.allApplied,
+              [NSString stringWithFormat:@"%@: the child, which no longer belongs, is not replaced in (%@)", label, child.view.string]);
+}
+
+/// The root a file names is read in its whole text (the old "%SourceDoc " may be at its end): while Replace All
+/// runs, never on the main thread, so that a long open document does not hold it.
+static IMP ReadSpecifier;
+static BOOL WatchMainReads;
+static NSUInteger MainReads;
+static id ReadSpecifierCounted(id self, SEL selector, NSString *source, BOOL allowingSourceDoc)
+{
+    if (WatchMainReads && NSThread.isMainThread)
+        MainReads++;
+    return ((id (*)(id, SEL, NSString *, BOOL))ReadSpecifier)(self, selector, source, allowingSourceDoc);
+}
+
+static void TestRootNotReadOnMainThread(void)
+{
+    MakeProject();
+    TestDocument *two = Documents[@"chapters/two.tex"];
+    Alerts = [NSMutableArray array];
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    Method method = class_getClassMethod(TSRootFileResolver.class, @selector(specifierInSource:allowingSourceDoc:));
+    ReadSpecifier = method_setImplementation(method, (IMP)ReadSpecifierCounted);
+    MainReads = 0;
+    Answer = ^NSModalResponse(NSAlert *alert) {
+        if (!IsConfirmation(alert))
+            return NSAlertFirstButtonReturn;
+        WatchMainReads = YES;
+        return ReplaceAnswer;
+    };
+    [window replaceAll:nil];
+    Spin(^BOOL { return Alerts.count >= 2 && Idle(window); }, 60);
+    WatchMainReads = NO;
+    method_setImplementation(method, ReadSpecifier);
+    Answer = nil;
+    Check([two.view.string containsString:@"eq:central"] && MainReads == 0,
+          [NSString stringWithFormat:@"the root an open document names is not read on the main thread while replacing (%lu)", (unsigned long)MainReads]);
+}
+
+/// A file of the project open, and a hard link of it outside the root's folder: the document is saved, which writes
+/// them apart, then the link is opened. The two documents show two files, so neither is taken for the other, nor for
+/// a file open twice.
+static void TestHardLinkOpenedAfterSave(void)
+{
+    MakeProject();
+    NSString *outside = [NSString stringWithFormat:@"../%@-outside.tex", NSUUID.UUID.UUIDString];
+    link(PathOf(@"chapters/two.tex").fileSystemRepresentation, PathOf(outside).fileSystemRepresentation);
+    Alerts = [NSMutableArray array];
+    Answer = nil;
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    TSTeXRootSearchModel *model = window.model;
+    TestDocument *two = Documents[@"chapters/two.tex"];
+    Save(@"chapters/two.tex");
+    Write(outside, @"another text, which names no root\n");
+    TestDocument *other = Open(outside);
+    Check(![Identity(outside) isEqual:Identity(@"chapters/two.tex")], @"hard link opened after the save: written apart");
+    NSUInteger collections = model.numberOfCollections;
+    [model collect];
+    Spin(^BOOL { return Idle(window) && model.numberOfCollections > collections; }, 30);
+    TSTeXRootSearchFileResult *result = ResultOf(model, @"chapters/two.tex");
+    NSArray<TestDocument *> *documents = DocumentsOf(result.source.file);
+    Check(documents.count == 1 && documents.firstObject == two && result.source.isOpenDocument
+          && result.source.searchOnlyReason == TSTeXRootSearchOnlyReasonNone && ![other.identifier isEqual:two.identifier],
+          [NSString stringWithFormat:@"hard link opened after the save: two.tex is shown by its own document only (%lu documents, reason %ld)",
+                                     (unsigned long)documents.count, (long)result.source.searchOnlyReason]);
+    [NSFileManager.defaultManager removeItemAtPath:PathOf(outside) error:NULL];
+}
+
+/// A collector given texts and the handler of their identities.
+static TSTeXRootProjectCollector *Collector(NSArray<TSTeXRootOpenText *> *texts, NSUInteger *handled)
+{
+    TSTeXRootProjectCollector *collector = [[TSTeXRootProjectCollector alloc] initWithRootURL:[NSURL fileURLWithPath:PathOf(@"thesis.tex")] codec:Codec()
+                                                                              allowsSourceDoc:NO jobNameToken:@"\\jobname"];
+    [collector setOpenTexts:texts identitiesHandler:^{ (*handled)++; }];
+    return collector;
+}
+
+static TSTeXRootOpenText *Text(NSString *relative, id<NSObject, NSCopying> identifier)
+{
+    return [[TSTeXRootOpenText alloc] initWithURL:[NSURL fileURLWithPath:PathOf(relative)] text:Read(relative) identifier:identifier];
+}
+
+static NSDictionary<NSString *, TSTeXRootProjectFile *> *FilesOf(TSTeXRootProject *project)
+{
+    NSMutableDictionary<NSString *, TSTeXRootProjectFile *> *files = [NSMutableDictionary dictionary];
+    for (TSTeXRootProjectFile *file in project.files)
+        files[file.relativePath] = file;
+    return files;
+}
+
+/// The identity a collector gives an open document's file: the one given, kept after a save; the one it has now when
+/// none was given, or when another file of the project has the one given (a file system that numbers files again,
+/// two documents given the same). The identities are taken on the main thread, not those of a cancelled collection
+/// nor those of an older one after a newer.
+static void TestKeptIdentities(void)
+{
+    MakeProject();
+    NSData *kept = [@"kept identity" dataUsingEncoding:NSUTF8StringEncoding];
+    TSTeXRootOpenText *keptText = Text(@"chapters/two.tex", kept), *rootText = Text(@"thesis.tex", nil);
+    TSTeXRootOpenText *taken = Text(@"chapters/one.tex", Identity(@"chapters/three.tex"));
+    NSUInteger handled = 0;
+    TSTeXRootProjectCollector *collector = Collector(@[keptText, rootText, taken], &handled);
+    NSDictionary<NSString *, TSTeXRootProjectFile *> *files = FilesOf([collector collect]);
+    Check(handled == 0, @"identities: not taken on the collecting thread");
+    Spin(^BOOL { return handled > 0; }, 5);
+    Check(handled == 1, @"identities: taken once, on the main thread");
+    Check([files[@"chapters/two.tex"].identifier isEqual:kept] && files[@"chapters/two.tex"].isOpen && [keptText.identifier isEqual:kept],
+          @"identities: an open document's file keeps the identity given");
+    Check([files[@"thesis.tex"].identifier isEqual:Identity(@"thesis.tex")] && [rootText.identifier isEqual:Identity(@"thesis.tex")] && files[@"thesis.tex"].isOpen,
+          @"identities: none given: the one the file has now");
+    Check([files[@"chapters/one.tex"].identifier isEqual:Identity(@"chapters/one.tex")] && [taken.identifier isEqual:Identity(@"chapters/one.tex")]
+          && [files[@"chapters/three.tex"].identifier isEqual:Identity(@"chapters/three.tex")],
+          @"identities: one that a file on the disk has is not kept");
+
+    // Two documents given the same identity: neither keeps it.
+    TSTeXRootOpenText *first = Text(@"chapters/one.tex", kept), *second = Text(@"auxiliary/conventions.tex", kept);
+    handled = 0;
+    files = FilesOf([Collector(@[first, second], &handled) collect]);
+    Check([files[@"chapters/one.tex"].identifier isEqual:Identity(@"chapters/one.tex")] && [first.identifier isEqual:Identity(@"chapters/one.tex")]
+          && [files[@"auxiliary/conventions.tex"].identifier isEqual:Identity(@"auxiliary/conventions.tex")]
+          && [second.identifier isEqual:Identity(@"auxiliary/conventions.tex")], @"identities: one given twice is kept by neither");
+    Spin(^BOOL { return handled > 0; }, 5);
+
+    // An older collection ending after a newer one, and a cancelled one: their identities are not taken.
+    NSUInteger older = 0, newer = 0, cancelled = 0;
+    TSTeXRootProjectCollector *olderCollector = Collector(@[Text(@"chapters/two.tex", nil)], &older);
+    TSTeXRootProjectCollector *newerCollector = Collector(@[Text(@"chapters/two.tex", nil)], &newer);
+    TSTeXRootProjectCollector *cancelledCollector = Collector(@[Text(@"chapters/two.tex", nil)], &cancelled);
+    [cancelledCollector cancel];
+    Check([cancelledCollector collect] == nil, @"identities: a cancelled collection gives nothing");
+    [newerCollector collect];
+    Spin(^BOOL { return newer > 0; }, 5);
+    [olderCollector collect];
+    Spin(^BOOL { return NO; }, 0.3);
+    Check(newer == 1 && older == 0 && cancelled == 0, [NSString stringWithFormat:@"identities: newer taken %lu, older %lu, cancelled %lu",
+                                                                              (unsigned long)newer, (unsigned long)older, (unsigned long)cancelled]);
 }
 
 #pragma mark Failures and stops
@@ -1029,6 +1583,23 @@ int main(int argc, const char *argv[])
             TestFailures();
             TestRoundOne();
             TestNotWritableOpenDocument();
+            TestSavedOpenDocument();
+            TestHardLinkWrittenApart();
+            TestSavedDuringCheck();
+            TestHardLinkOpenedAfterSave();
+            TestHardLinksInFolder();
+            TestTwoNamesOpen();
+            TestHardLinkWrittenApartWhileCollecting();
+            TestRootSavedDuringCheck();
+            TestRootLinkWrittenApartWhileCollecting();
+            TestRootLinkWrittenApartAfterCheck();
+            TestRootChangedBetweenOpenDocuments(RootSaved);
+            TestRootChangedBetweenOpenDocuments(RootSavedFromItsLink);
+            TestRootChangedBetweenOpenDocuments(RootMoved);
+            TestRootChangedBetweenOpenDocuments(RootLinkRemoved);
+            TestRootChangedBetweenOpenDocuments(RootSymbolicLinkMoved);
+            TestRootNotReadOnMainThread();
+            TestKeptIdentities();
         } else if ([mode isEqualToString:@"main-thread"]) {
             TestMainThread();
             TestWholeLinesMainThread();

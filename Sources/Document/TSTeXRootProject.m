@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSTeXRootProject.h"
+#include <stdatomic.h>
 #import "TSRootFileResolver.h"
 #import <CommonCrypto/CommonDigest.h>
 #include <sys/stat.h>
@@ -155,10 +156,44 @@ static NSStringEncoding TSLatin9Encoding(void)
 @property (nonatomic, readwrite, nullable) TSTeXRootProjectFile *rootFile;
 @property (nonatomic, readwrite, copy) NSArray<TSTeXRootProjectFile *> *files;
 @property (nonatomic, readwrite, copy) NSArray<TSTeXRootUnreadableItem *> *unreadableItems;
+/// How the files were taken for the project (the collector's settings).
+@property (nonatomic) BOOL allowsSourceDoc;
+@property (nonatomic, copy) NSString *jobNameToken;
 @end
 
+static id<NSObject, NSCopying> _Nullable TSTeXRootIdentifier(NSURL *url);
+static BOOL TSTeXRootSpecifierNamesRoot(TSRootFileSpecifier *specifier, NSURL *url, NSURL *rootURL,
+                                        id<NSObject, NSCopying> rootIdentifier, NSString *jobNameToken);
+
 @implementation TSTeXRootProject
-- (instancetype)initPrivate { return [super init]; }
+- (instancetype)initPrivate
+{
+    self = [super init];
+    if (self)
+        _jobNameToken = @"";
+    return self;
+}
+
+- (BOOL)stillHasFile:(TSTeXRootProjectFile *)file text:(NSString *)text
+{
+    return [self stillHasFile:file specifier:file.isRoot ? nil : [self rootSpecifierInText:text]];
+}
+
+- (nullable TSRootFileSpecifier *)rootSpecifierInText:(NSString *)text
+{
+    return [TSRootFileResolver specifierInSource:text allowingSourceDoc:self.allowsSourceDoc];
+}
+
+- (BOOL)stillHasFile:(TSTeXRootProjectFile *)file specifier:(nullable TSRootFileSpecifier *)specifier
+{
+    NSString *rootPath = self.rootURL.path;
+    id<NSObject, NSCopying> root = rootPath ? TSTeXRootIdentifier([NSURL fileURLWithPath:rootPath]) : nil;
+    if (root == nil)
+        return NO;   // the root is no longer at its path
+    if (file.isRoot)
+        return YES;
+    return specifier != nil && TSTeXRootSpecifierNamesRoot(specifier, file.url, self.rootURL, root, self.jobNameToken);
+}
 @end
 
 #pragma mark - Collector
@@ -170,6 +205,26 @@ static id<NSObject, NSCopying> _Nullable TSTeXRootIdentifier(NSURL *url)
         return nil;
     return identifier;
 }
+
+@interface TSTeXRootOpenText ()
+@property (nonatomic, readwrite, nullable) id<NSObject, NSCopying> identifier;
+/// The identity given (kept from before).
+@property (nonatomic, strong, nullable) id<NSObject, NSCopying> givenIdentifier;
+@end
+
+@implementation TSTeXRootOpenText
+
+- (instancetype)initWithURL:(NSURL *)url text:(NSString *)text identifier:(nullable id<NSObject, NSCopying>)identifier
+{
+    if ((self = [super init])) {
+        _url = [url copy];
+        _text = [text copy];
+        _givenIdentifier = identifier;
+    }
+    return self;
+}
+
+@end
 
 /// The real path, with every symbolic link resolved and "/private" kept (unlike -stringByResolvingSymlinksInPath).
 static NSString *TSTeXRootRealPath(NSString *path)
@@ -201,7 +256,14 @@ static NSData *TSTeXRootSHA256(NSData *data, NSUInteger pieceLength)
 
 static const NSUInteger TSTeXRootHashPiece = 1u << 30;
 
+/// The order in which collectors were given open texts, and the last one whose identities were taken (main thread).
+static atomic_ulong TSOpenTextsSerial;
+static unsigned long TSOpenTextsTaken;
+
 @interface TSTeXRootProjectCollector ()
+@property (nonatomic, readwrite, copy) NSArray<TSTeXRootOpenText *> *openTexts;
+@property (nonatomic, copy, nullable) void (^identitiesHandler)(void);
+@property (nonatomic) unsigned long openTextsSerial;
 @property (atomic, readwrite, getter=isCancelled) BOOL cancelled;
 @property (nonatomic, readwrite) TSTeXRootCollectionFailure failure;
 @property (nonatomic, readwrite) TSTeXRootProblem rootProblem;
@@ -214,6 +276,14 @@ static const NSUInteger TSTeXRootHashPiece = 1u << 30;
     BOOL _allowsSourceDoc;
     NSString *_jobNameToken;
     NSFileCoordinator *_currentCoordinator;  // guarded by self
+    // While collecting: the texts of `openDocumentTexts` by identity; the open texts by the real path of their files;
+    // the files given a kept identity, with the one they have now; and the file each open text was taken for.
+    NSDictionary<id<NSCopying>, NSString *> *_texts;
+    NSDictionary<NSString *, NSArray<TSTeXRootOpenText *> *> *_openByPath;
+    NSMapTable<TSTeXRootProjectFile *, id<NSObject, NSCopying>> *_keptFiles;
+    NSMapTable<TSTeXRootOpenText *, TSTeXRootProjectFile *> *_boundFiles;
+    // The file listed in place of another name of the same file (a hard link).
+    NSMapTable<TSTeXRootProjectFile *, TSTeXRootProjectFile *> *_listedInstead;
 }
 
 + (TSTeXRootProblem)problemWithRootURL:(NSURL *)rootURL
@@ -270,8 +340,16 @@ static const NSUInteger TSTeXRootHashPiece = 1u << 30;
         _allowsSourceDoc = allowsSourceDoc;
         _jobNameToken = [jobNameToken copy];
         _openDocumentTexts = @{};
+        _openTexts = @[];
     }
     return self;
+}
+
+- (void)setOpenTexts:(NSArray<TSTeXRootOpenText *> *)texts identitiesHandler:(nullable void (^)(void))handler
+{
+    self.openTexts = texts;
+    self.identitiesHandler = handler;
+    self.openTextsSerial = atomic_fetch_add(&TSOpenTextsSerial, 1) + 1;
 }
 
 - (void)cancel
@@ -519,15 +597,40 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
     }
 }
 
+/// The open texts whose documents show the file at `url`: by its path, whatever file is there now (a document saved
+/// safely writes a new file, which has another identity). Another name of the same file (a hard link) is not theirs.
+- (NSArray<TSTeXRootOpenText *> *)openTextsForURL:(NSURL *)url
+{
+    NSString *path = url.path;
+    return (path ? _openByPath[path] : nil) ?: @[];
+}
+
+/// The text of an open document for the file at `url`, from `opens` or `openDocumentTexts`.
+- (nullable NSString *)openTextOf:(NSArray<TSTeXRootOpenText *> *)opens identifier:(nullable id<NSObject, NSCopying>)identifier
+{
+    TSTeXRootOpenText *open = opens.firstObject;
+    if (open)
+        return open.text;
+    return identifier ? _texts[(id<NSCopying>)identifier] : nil;
+}
+
 /// The file of an open document, or of a file read from the disk with the round-trip check, its hash and attributes.
 - (TSTeXRootProjectFile *)fileAtURL:(NSURL *)url identifier:(nullable id<NSObject, NSCopying>)identifier openText:(nullable NSString *)openText
-                               data:(nullable NSData *)data
+                              opens:(NSArray<TSTeXRootOpenText *> *)opens data:(nullable NSData *)data
 {
     TSTeXRootProjectFile *file = [[TSTeXRootProjectFile alloc] initPrivate];
     file.url = url;
     file.relativePath = [self relativePathOfURL:url];
     file.identifier = identifier;
     if (openText) {
+        // An open document's file keeps the identity it was found with before (a save gave it another one).
+        id<NSObject, NSCopying> given = opens.firstObject.givenIdentifier;
+        if (given && identifier && ![given isEqual:identifier]) {
+            [_keptFiles setObject:(id<NSObject, NSCopying>)identifier forKey:file];
+            file.identifier = given;
+        }
+        for (TSTeXRootOpenText *open in opens)
+            [_boundFiles setObject:file forKey:open];
         file.isOpen = YES;
         file.text = openText;
         return file;
@@ -558,15 +661,28 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
     return specifier != nil && [self specifier:specifier ofURL:url namesRoot:rootIdentifier];
 }
 
-/// Whether the root named by `specifier` in `url` is the root, compared by identity.
-- (BOOL)specifier:(TSRootFileSpecifier *)specifier ofURL:(NSURL *)url namesRoot:(id<NSObject, NSCopying>)rootIdentifier
+/// Whether the root named by `specifier` in `url` is the root `rootURL`, whose identity is `rootIdentifier`.
+static BOOL TSTeXRootSpecifierNamesRoot(TSRootFileSpecifier *specifier, NSURL *url, NSURL *rootURL,
+                                        id<NSObject, NSCopying> rootIdentifier, NSString *jobNameToken)
 {
     NSString *path = url.path;
     NSString *rootPath = [TSRootFileResolver pathForName:specifier.value homePath:path.stringByDeletingLastPathComponent
                                                  jobName:path.lastPathComponent.stringByDeletingPathExtension
-                                            jobNameToken:_jobNameToken];
+                                            jobNameToken:jobNameToken];
+    if (!rootPath)
+        return NO;
+    // The root's own path names it, though a save gave it another identity while collecting.
+    NSString *ownPath = rootURL.path;
+    if (ownPath && [TSTeXRootRealPath(rootPath) isEqualToString:ownPath])
+        return YES;
     id<NSObject, NSCopying> namedRoot = TSTeXRootIdentifier([NSURL fileURLWithPath:rootPath]);
     return namedRoot != nil && [namedRoot isEqual:rootIdentifier];
+}
+
+/// Whether the root named by `specifier` in `url` is the root, compared by identity.
+- (BOOL)specifier:(TSRootFileSpecifier *)specifier ofURL:(NSURL *)url namesRoot:(id<NSObject, NSCopying>)rootIdentifier
+{
+    return TSTeXRootSpecifierNamesRoot(specifier, url, _rootURL, rootIdentifier, _jobNameToken);
 }
 
 /// The file at `url` when it belongs to the project; nil otherwise or when it could not be read (then recorded).
@@ -576,14 +692,11 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
                                        rootIdentifier:(id<NSObject, NSCopying>)rootIdentifier
                                            unreadable:(NSMutableArray<TSTeXRootUnreadableItem *> *)unreadable
 {
-    NSString *openText = nil;
-    if (identifier != nil) {
-        id<NSObject, NSCopying> key = identifier;
-        openText = self.openDocumentTexts[key];
-    }
+    NSArray<TSTeXRootOpenText *> *opens = [self openTextsForURL:url];
+    NSString *openText = [self openTextOf:opens identifier:identifier];
     if (openText)
         return [self text:openText ofURL:url namesRoot:rootIdentifier]
-            ? [self fileAtURL:url identifier:identifier openText:openText data:nil] : nil;
+            ? [self fileAtURL:url identifier:identifier openText:openText opens:opens data:nil] : nil;
     // The head decides (and, with the old setting, a streamed search for "%SourceDoc "); only a file that belongs, or
     // one whose head is not plain ASCII, is read whole. A file that does not belong is decoded only for this decision.
     __block NSData *data = nil;
@@ -620,10 +733,106 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
             [self addUnreadable:url reason:TSTeXRootUnreadableReasonFile error:readError ?: coordinationError to:unreadable];
         return nil;
     }
-    return belongs ? [self fileAtURL:url identifier:identifier openText:nil data:(NSData *)data] : nil;
+    return belongs ? [self fileAtURL:url identifier:identifier openText:nil opens:@[] data:(NSData *)data] : nil;
 }
 
 - (nullable TSTeXRootProject *)collect
+{
+    // The open documents' files are found by their real paths, on the collecting thread (spec §2.9).
+    NSMutableDictionary<NSString *, NSMutableArray<TSTeXRootOpenText *> *> *byPath = [NSMutableDictionary dictionary];
+    for (TSTeXRootOpenText *open in self.openTexts) {
+        NSString *path = open.url.path;
+        if (!path)
+            continue;
+        NSString *real = TSTeXRootRealPath(path);
+        NSMutableArray<TSTeXRootOpenText *> *opens = byPath[real] ?: [NSMutableArray array];
+        [opens addObject:open];
+        byPath[real] = opens;
+    }
+    _texts = self.openDocumentTexts;
+    _openByPath = byPath;
+    _keptFiles = [NSMapTable strongToStrongObjectsMapTable];
+    _boundFiles = [NSMapTable strongToStrongObjectsMapTable];
+    _listedInstead = [NSMapTable strongToStrongObjectsMapTable];
+    TSTeXRootProject *project = [self collectFiles];
+    // Each open text has the identity of the file of the project it was taken for, or of the name of the same file
+    // listed instead (two documents then show one file); none when it was taken for none.
+    NSSet<TSTeXRootProjectFile *> *listed = [NSSet setWithArray:project.files ?: @[]];
+    for (TSTeXRootOpenText *open in self.openTexts) {
+        TSTeXRootProjectFile *file = [_boundFiles objectForKey:open];
+        while (file && ![listed containsObject:file])
+            file = [_listedInstead objectForKey:file];
+        open.identifier = file.identifier;
+    }
+    _texts = nil;
+    _openByPath = nil;
+    _keptFiles = nil;
+    _boundFiles = nil;
+    _listedInstead = nil;
+    void (^handler)(void) = self.identitiesHandler;
+    if (handler && project && !self.cancelled) {
+        unsigned long serial = self.openTextsSerial;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (serial < TSOpenTextsTaken)
+                return; // a newer collection's identities were taken
+            TSOpenTextsTaken = serial;
+            handler();
+        });
+    }
+    return project;
+}
+
+/// Keeps an identity kept only where no other file of the project has it (a hard link written apart, a file system
+/// that gives a new file the number of a file deleted, two documents given the same): no two files have the same.
+- (void)dropKeptIdentitiesOfOtherFilesIn:(NSArray<TSTeXRootProjectFile *> *)files
+{
+    NSMutableSet<TSTeXRootProjectFile *> *dropped = [NSMutableSet set];
+    BOOL dropping = YES;
+    while (dropping) {
+        dropping = NO;
+        NSCountedSet *identifiers = [NSCountedSet set];
+        for (TSTeXRootProjectFile *file in files) {
+            id identifier = file.identifier;
+            if (identifier)
+                [identifiers addObject:identifier];
+        }
+        for (TSTeXRootProjectFile *file in files) {
+            id<NSObject, NSCopying> current = [_keptFiles objectForKey:file];
+            if (current && ![dropped containsObject:file] && [identifiers countForObject:file.identifier] > 1) {
+                file.identifier = current;
+                [dropped addObject:file];
+                dropping = YES;
+            }
+        }
+    }
+}
+
+/// The identity the root has now; a new URL, so that no value kept from before is read.
+- (nullable id<NSObject, NSCopying>)currentRootIdentifier
+{
+    NSString *path = _rootURL.path;
+    return path ? TSTeXRootIdentifier([NSURL fileURLWithPath:path]) : nil;
+}
+
+/// Collects again when the root was saved while collecting: another name the root had (a hard link) is then a file
+/// of its own, and the files were taken for the project by the identity the root had before.
+- (nullable TSTeXRootProject *)collectFiles
+{
+    for (NSUInteger attempt = 0; ; attempt++) {
+        id<NSObject, NSCopying> rootIdentifier = nil;
+        TSTeXRootProject *project = [self collectFilesOnce:&rootIdentifier];
+        if (project == nil || attempt >= 3)
+            return project;
+        id<NSObject, NSCopying> now = [self currentRootIdentifier];
+        if (now == nil || [now isEqual:rootIdentifier])
+            return project;
+        [_keptFiles removeAllObjects];
+        [_boundFiles removeAllObjects];
+        [_listedInstead removeAllObjects];
+    }
+}
+
+- (nullable TSTeXRootProject *)collectFilesOnce:(id<NSObject, NSCopying> _Nullable * _Nonnull)rootIdentifierOut
 {
     NSMutableArray<TSTeXRootUnreadableItem *> *unreadable = [NSMutableArray array];
     self.failure = TSTeXRootCollectionFailureNone;
@@ -633,23 +842,25 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
         self.failure = TSTeXRootCollectionFailureRootProblem;
         return nil;
     }
-    id<NSObject, NSCopying> rootIdentifier = TSTeXRootIdentifier(_rootURL);
+    id<NSObject, NSCopying> rootIdentifier = [self currentRootIdentifier];
     if (rootIdentifier == nil) {
         self.failure = TSTeXRootCollectionFailureRootIdentity;
         return nil;
     }
+    *rootIdentifierOut = rootIdentifier;
 
     // The root is listed whether or not it names itself; when it cannot be read it is recorded and left out, and
     // the files that name it are still collected.
     TSTeXRootProjectFile *root = nil;
-    NSString *rootOpenText = self.openDocumentTexts[rootIdentifier];
+    NSArray<TSTeXRootOpenText *> *rootOpens = [self openTextsForURL:_rootURL];
+    NSString *rootOpenText = [self openTextOf:rootOpens identifier:rootIdentifier];
     if (rootOpenText)
-        root = [self fileAtURL:_rootURL identifier:rootIdentifier openText:rootOpenText data:nil];
+        root = [self fileAtURL:_rootURL identifier:rootIdentifier openText:rootOpenText opens:rootOpens data:nil];
     else {
         NSError *error = nil;
         NSData *data = [self coordinatedDataAtURL:_rootURL error:&error];
         if (data)
-            root = [self fileAtURL:_rootURL identifier:rootIdentifier openText:nil data:data];
+            root = [self fileAtURL:_rootURL identifier:rootIdentifier openText:nil opens:@[] data:data];
         else if (!self.cancelled)
             [self addUnreadable:_rootURL reason:TSTeXRootUnreadableReasonFile error:error to:unreadable];
     }
@@ -675,6 +886,7 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
     if (self.progressHandler)
         self.progressHandler(folders, files, currentFolder);
 
+    NSString *rootPath = _rootURL.path;
     for (NSURL *url in enumerator) @autoreleasepool {
         if (self.cancelled)
             break;
@@ -699,7 +911,8 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
             self.progressHandler(folders, files, currentFolder);
 
         id<NSObject, NSCopying> identifier = TSTeXRootIdentifier(url);
-        if (identifier != nil && [identifier isEqual:rootIdentifier])
+        NSString *path = url.path;
+        if ((identifier != nil && [identifier isEqual:rootIdentifier]) || (path && rootPath && [path isEqualToString:rootPath]))
             continue;   // The root itself (or another name of it) is already listed.
         TSTeXRootProjectFile *file = [self projectFileAtURL:url identifier:identifier rootIdentifier:rootIdentifier
                                                  unreadable:unreadable];
@@ -707,9 +920,15 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
             continue;
         TSTeXRootProjectFile *same = identifier ? byIdentifier[identifier] : nil;
         if (same != nil) {
-            if ([file.relativePath localizedStandardCompare:same.relativePath] == NSOrderedAscending) {
+            // The name an open document shows goes first, then the one that sorts first.
+            BOOL first = file.isOpen != same.isOpen ? file.isOpen
+                                                    : [file.relativePath localizedStandardCompare:same.relativePath] == NSOrderedAscending;
+            if (first) {
                 [others replaceObjectAtIndex:[others indexOfObjectIdenticalTo:same] withObject:file];
                 byIdentifier[identifier] = file;
+                [_listedInstead setObject:file forKey:same];
+            } else {
+                [_listedInstead setObject:same forKey:file];
             }
             continue;
         }
@@ -729,9 +948,12 @@ typedef NS_ENUM(NSInteger, TSTeXRootJudgement) {
     }];
     TSTeXRootProject *project = [[TSTeXRootProject alloc] initPrivate];
     project.rootURL = _rootURL;
+    project.allowsSourceDoc = _allowsSourceDoc;
+    project.jobNameToken = _jobNameToken;
     project.folderURL = _folderURL;
     project.rootFile = root;
     project.files = root ? [@[root] arrayByAddingObjectsFromArray:others] : [others copy];
+    [self dropKeptIdentitiesOfOtherFilesIn:project.files];
     project.unreadableItems = unreadable;
     return project;
 }
