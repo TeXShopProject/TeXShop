@@ -6,7 +6,8 @@
 // kept free. Built by Tests/run-texroot-search-window.py;
 // nothing is shown and the defaults stay in memory.
 #import "TestAppKitIsolation.h"
-#import "TSTeXRootSearchWindowController.h"
+#import "TSTeXRootSearchWindowController+Private.h"
+#import "TSAdvancedFindFieldStyle.h"
 #import "TSTeXRootEntryRules.h"
 #import "TSTeXRootSearchKeyKeeper.h"
 #import "TSAdvancedFindPanelController.h"
@@ -1329,6 +1330,103 @@ static void TestKeyKeeper(void)
     keeper = nil;
 }
 
+#pragma mark Light and dark
+
+static NSColor *RGB(CGFloat r, CGFloat g, CGFloat b) { return [NSColor colorWithSRGBRed:r green:g blue:b alpha:1]; }
+
+static BOOL SameRGB(NSColor *_Nullable a, NSColor *_Nullable b)
+{
+    NSColor *x = [a colorUsingColorSpace:NSColorSpace.sRGBColorSpace], *y = [b colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    return x && y && fabs(x.redComponent - y.redComponent) < 0.01 && fabs(x.greenComponent - y.greenComponent) < 0.01
+           && fabs(x.blueComponent - y.blueComponent) < 0.01;
+}
+
+/// Both fields and both boxes are in the colors given, and the boxes' appearance is that of the background.
+static void CheckFieldColors(TSTeXRootSearchWindowController *window, NSColor *text, NSColor *background, NSColor *insertion,
+                             NSColor *selection, BOOL dark, NSString *label)
+{
+    for (TSAdvancedFindFieldView *field in @[window.findFieldView, window.replaceFieldView]) {
+        Check(SameRGB(field.textColor, text), [label stringByAppendingString:@": the text color of a field"]);
+        Check(SameRGB(field.backgroundColor, background), [label stringByAppendingString:@": the background of a field"]);
+        Check(SameRGB(field.insertionPointColor, insertion), [label stringByAppendingString:@": the insertion point of a field"]);
+        Check(SameRGB(field.selectedTextAttributes[NSBackgroundColorAttributeName], selection), [label stringByAppendingString:@": the selection of a field"]);
+    }
+    for (TSAdvancedFindInputBox *box in @[window.findBox, window.replaceBox]) {
+        Check(SameRGB(box.fillColor, background), [label stringByAppendingString:@": the fill of a box"]);
+        Check(box.appearance && TSAdvancedFindAppearanceIsDark(box.appearance) == dark, [label stringByAppendingString:@": the appearance of a box"]);
+    }
+}
+
+/// The fields follow the light or dark appearance of the application (System Settings) and of the window at once,
+/// as those of the Advanced Find panel and of the Multiple Replace window do; also while the window is closed.
+static void TestFieldAppearance(void)
+{
+    NSColor *lightText = RGB(0.1, 0.2, 0.5), *lightBackground = RGB(1, 0.957, 0.769), *lightInsertion = RGB(0.8, 0.1, 0.1), *lightSelection = RGB(0.7, 0.85, 1);
+    NSColor *darkText = RGB(0.576, 0.631, 0.631), *darkBackground = RGB(0, 0.169, 0.212), *darkInsertion = RGB(0.9, 0.9, 0.2), *darkSelection = RGB(0.2, 0.3, 0.5);
+    __block BOOL lightHasBackground = YES;
+    TSAdvancedFindFieldStyle *_Nullable (^saved)(BOOL) = TSAdvancedFindFieldStyle.provider;
+    TSAdvancedFindFieldStyle.provider = ^TSAdvancedFindFieldStyle *_Nullable (BOOL dark) {
+        return [[TSAdvancedFindFieldStyle alloc] initWithScheme:nil texOptions:[TSSyntaxTeXOptions new] font:nil textColor:dark ? darkText : lightText
+                                                backgroundColor:dark ? darkBackground : lightHasBackground ? lightBackground : nil
+                                            insertionPointColor:dark ? darkInsertion : lightInsertion selectionColor:dark ? darkSelection : lightSelection];
+    };
+    NSAppearance *before = NSApp.appearance;
+    NSAppearance *aqua = [NSAppearance appearanceNamed:NSAppearanceNameAqua], *darkAqua = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    NSApp.appearance = darkAqua;
+    TSAdvancedFindController *controller = MakeController();
+    NSURL *libraryDirectory = [NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@".sets"] isDirectory:YES];
+    TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory];
+    TSTeXRootSearchWindowController *window = [[TSTeXRootSearchWindowController alloc] initWithFindController:controller library:library];
+    DelayRunsAtOnce = YES;
+    [window openForRootURL:RootURL() environment:Environment() mode:TSTeXRootSearchModeReplace setName:nil];
+    Spin(^BOOL { return window.model.activity == TSTeXRootSearchActivityIdle; }, 30);
+    CheckFieldColors(window, darkText, darkBackground, darkInsertion, darkSelection, YES, @"opened dark");
+
+    // System Settings turns light, then dark again (build 3435: the dark navy stayed).
+    NSApp.appearance = aqua;
+    CheckFieldColors(window, lightText, lightBackground, lightInsertion, lightSelection, NO, @"the application turns light");
+    NSApp.appearance = darkAqua;
+    CheckFieldColors(window, darkText, darkBackground, darkInsertion, darkSelection, YES, @"the application turns dark again");
+
+    // The window's own appearance comes first, and the application's changes leave it.
+    window.window.appearance = aqua;
+    CheckFieldColors(window, lightText, lightBackground, lightInsertion, lightSelection, NO, @"the window is made light in a dark application");
+    NSApp.appearance = aqua;
+    NSApp.appearance = darkAqua;
+    CheckFieldColors(window, lightText, lightBackground, lightInsertion, lightSelection, NO, @"a light window stays light");
+    window.window.appearance = nil;
+    CheckFieldColors(window, darkText, darkBackground, darkInsertion, darkSelection, YES, @"the window follows the application again");
+
+    // Closed, the appearance changes; opened again, the fields are in the new one.
+    [window close];
+    NSApp.appearance = aqua;
+    [window openForRootURL:RootURL() environment:Environment() mode:TSTeXRootSearchModeFind setName:nil];
+    Spin(^BOOL { return window.model.activity == TSTeXRootSearchActivityIdle; }, 30);
+    CheckFieldColors(window, lightText, lightBackground, lightInsertion, lightSelection, NO, @"opened again after the application turned light");
+
+    // A light style without a background: the boxes are not left dark.
+    NSApp.appearance = darkAqua;
+    lightHasBackground = NO;
+    NSApp.appearance = aqua;
+    Check(window.findBox.appearance == nil && window.replaceBox.appearance == nil,
+          @"a style without a background gives the boxes the window's appearance");
+    Check(window.findBox.fillColor == nil, @"a style without a background leaves no dark fill");
+    lightHasBackground = YES;
+    [window close];
+
+    // A controller that goes away stops observing: the appearance changes afterwards without a crash.
+    __weak TSTeXRootSearchWindowController *gone = nil;
+    @autoreleasepool {
+        gone = [[TSTeXRootSearchWindowController alloc] initWithFindController:MakeController() library:library];
+    }
+    Check(gone == nil, @"a window controller no longer used goes away");
+    NSApp.appearance = darkAqua;
+    NSApp.appearance = aqua;
+
+    NSApp.appearance = before;
+    TSAdvancedFindFieldStyle.provider = saved;
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
@@ -1345,6 +1443,7 @@ int main(int argc, const char *argv[])
             TestModel();
             TestWindow(images);
             TestWindowWithoutSets();
+            TestFieldAppearance();
             TestEntry();
             TestKeyKeeper();
         } else if ([mode isEqualToString:@"language"]) {

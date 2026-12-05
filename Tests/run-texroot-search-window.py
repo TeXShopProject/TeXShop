@@ -67,6 +67,12 @@ MUTATIONS = {
                                         '    if (self.setName && self.editSetHandler)\n        self.editSetHandler(self.setName);'),
     'Edit… is gray with no set': ('TSTeXRootSearchWindowController+Replace.m', '    self.editSetButton.enabled = free;', '    self.editSetButton.enabled = free && self.setName != nil;'),
     'the empty set pop-up can be pressed': ('TSTeXRootSearchWindowController+Replace.m', 'self.setPopUp.enabled = free && self.setPopUp.numberOfItems > 0;', 'self.setPopUp.enabled = free;'),
+    'the fields ignore the appearance': ('TSTeXRootSearchWindowController.m', '    if (context == TSTeXRootFieldAppearanceContext)\n        [self applyFieldStyle];',
+                                         '    if (context == TSTeXRootFieldAppearanceContext)\n        ;'),
+    'the boxes keep a dark appearance': ('TSTeXRootSearchWindowController.m', '    self.findBox.appearance = self.replaceBox.appearance = style.fieldAppearance;',
+                                         '    if (style.fieldAppearance)\n        self.findBox.appearance = self.replaceBox.appearance = style.fieldAppearance;'),
+    'the window\'s own appearance is not followed': ('TSTeXRootSearchWindowController.m',
+                                                    '    [window addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:TSTeXRootFieldAppearanceContext];\n', ''),
     '.TEX counts as .tex': ('TSTeXRootEntryRules.m', 'return [url.pathExtension isEqualToString:@"tex"];', 'return [url.pathExtension.lowercaseString isEqualToString:@"tex"];'),
 }
 
