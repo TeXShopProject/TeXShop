@@ -30,7 +30,8 @@ typedef NS_ENUM(NSInteger, TSTeXRootReplaceReason) {
     TSTeXRootReplaceReasonUnexpectedChange,
     /// Writing the file failed: `error` (TSTeXRootReplaceErrorDomain) says how.
     TSTeXRootReplaceReasonError,
-    /// The open document's file could no longer be written when the run began (read only, locked, no permission).
+    /// The open document's file could no longer be written just before it would be replaced in (read only, locked, no
+    /// permission, or a folder on the way the document saves through that cannot be entered).
     TSTeXRootReplaceReasonNotWritable,
 } NS_SWIFT_NAME(TeXRootReplaceReason);
 

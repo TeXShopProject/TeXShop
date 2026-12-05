@@ -240,7 +240,6 @@ static const NSUInteger TSTeXRootHashPiece = 1u << 30;
 
 + (BOOL)canWriteFileAtURL:(NSURL *)url
 {
-    // A URL of its own, whose resource values are all read now: a file locked or unlocked since is seen as it is.
     NSString *path = url.path;
     if (!path.length)
         return YES;
