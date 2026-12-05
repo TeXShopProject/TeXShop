@@ -74,7 +74,9 @@ MUTATIONS = {
     'the window\'s own appearance is not followed': ('TSTeXRootSearchWindowController.m',
                                                     '    [window addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:TSTeXRootFieldAppearanceContext];\n', ''),
     'the rows chosen are lost with the appearance': ('TSTeXRootSearchWindowController.m',
-                                                     '            [table selectRowIndexes:selected byExtendingSelection:NO];\n', '            ;\n'),
+                                                     '        if (selected.count > 0 && table.numberOfRows == rows) {', '        if (NO) {'),
+    'the row chosen last is not chosen last again': ('TSTeXRootSearchWindowController.m',
+                                                     '            [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)last] byExtendingSelection:YES];\n', ''),
     '.TEX counts as .tex': ('TSTeXRootEntryRules.m', 'return [url.pathExtension isEqualToString:@"tex"];', 'return [url.pathExtension.lowercaseString isEqualToString:@"tex"];'),
 }
 

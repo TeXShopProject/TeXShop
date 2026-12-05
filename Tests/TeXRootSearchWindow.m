@@ -1396,6 +1396,18 @@ static void TestFieldAppearance(void)
     Check([table.selectedRowIndexes isEqualToIndexSet:chosen] && table.numberOfRows == rows, @"the rows chosen stay chosen when the application turns light");
     NSApp.appearance = darkAqua;
     Check([table.selectedRowIndexes isEqualToIndexSet:chosen], @"the rows chosen stay chosen when the application turns dark again");
+    // Chosen upwards, the row chosen last (the one Return and ⌘Y act on) is not the highest: it stays the last.
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:YES];
+    Check(table.selectedRow == 1, @"the row chosen last is row 1");
+    NSApp.appearance = aqua;
+    Check(table.selectedRow == 1 && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the application turns light");
+    window.window.appearance = darkAqua;
+    Check(table.selectedRow == 1 && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the window turns dark");
+    window.window.appearance = nil;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    Check(table.selectedRow == 1 && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the theme changes");
+    NSApp.appearance = darkAqua;
     [table deselectAll:nil];
 
     // System Settings turns light, then dark again (build 3435: the dark navy stayed).

@@ -319,11 +319,14 @@ static void *TSTeXRootFieldAppearanceContext = &TSTeXRootFieldAppearanceContext;
         // The same rows again, in the new font and colors: the rows chosen stay chosen (⌘Y, Return and Space act on them).
         NSTableView *table = self.resultsList.tableView;
         NSIndexSet *selected = table.selectedRowIndexes;
-        NSInteger rows = table.numberOfRows;
+        NSInteger rows = table.numberOfRows, last = table.selectedRow;
         self.resultsList.font = [NSFont monospacedSystemFontOfSize:MIN(style.fieldFont.pointSize, 14) weight:NSFontWeightRegular];
         [self.resultsList reload];
-        if (selected.count > 0 && table.numberOfRows == rows)
+        if (selected.count > 0 && table.numberOfRows == rows) {
             [table selectRowIndexes:selected byExtendingSelection:NO];
+            // The row chosen last is chosen last again: Return and ⌘Y act on it.
+            [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)last] byExtendingSelection:YES];
+        }
     }
 }
 
