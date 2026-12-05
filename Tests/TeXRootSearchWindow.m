@@ -1365,24 +1365,37 @@ static void TestKeyKeeperOrder(NSWindow *list, NSWindow *source, NSWindow *other
     keeper = nil;
 }
 
+static TSTeXRootSearchOpenedDocument *OpenedDocument(NSArray<NSWindow *> *windows, NSString *file, NSString *_Nullable root)
+{
+    return [[TSTeXRootSearchOpenedDocument alloc] initWithWindows:windows fileURL:[NSURL fileURLWithPath:file]
+                                                          rootURL:root ? [NSURL fileURLWithPath:root] : nil];
+}
+
 /// The windows of a file opened for a choice: its own, its tabs, and those of a document opened after it that TeXShop
-/// added to its tabs (its Preview too), not those of a document opened otherwise nor the other windows of a document
-/// open before that is in its tabs.
+/// added to its tabs (its Preview too) and of the root that one opened, not those of a document opened otherwise
+/// (nor its root) nor the other windows of a document open before that is in its tabs.
 static void TestKeyKeeperOpenedWindows(void)
 {
     NSWindow *source = KeeperWindow(), *preview = KeeperWindow(), *tabbedSource = KeeperWindow(), *tabbedPreview = KeeperWindow();
     NSWindow *otherSource = KeeperWindow(), *otherPreview = KeeperWindow(), *beforeSource = KeeperWindow(), *beforePreview = KeeperWindow();
+    NSWindow *rootSource = KeeperWindow(), *rootPreview = KeeperWindow(), *otherRootSource = KeeperWindow();
     NSArray<NSWindow *> *_Nullable (^tabs)(NSWindow *) = ^NSArray<NSWindow *> *_Nullable (NSWindow *window) {
         return window == source ? @[source, tabbedSource, beforeSource] : nil;
     };
-    NSArray<NSArray<NSWindow *> *> *opened = @[@[source, preview]];
-    NSArray<NSArray<NSWindow *> *> *later = @[@[otherSource, otherPreview], @[tabbedSource, tabbedPreview]];
+    // A.tex opened; a second later B.tex (root R.tex) opened into its tabs, and R.tex opened by B; U.tex opened
+    // otherwise with its root V.tex. R comes before B, as the documents may be listed.
+    NSArray<TSTeXRootSearchOpenedDocument *> *opened = @[OpenedDocument(@[source, preview], @"/p/A.tex", nil)];
+    NSArray<TSTeXRootSearchOpenedDocument *> *later = @[OpenedDocument(@[rootSource, rootPreview], @"/p/R.tex", nil),
+                                                         OpenedDocument(@[otherSource, otherPreview], @"/p/U.tex", @"/p/V.tex"),
+                                                         OpenedDocument(@[otherRootSource], @"/p/V.tex", nil),
+                                                         OpenedDocument(@[tabbedSource, tabbedPreview], @"/p/B.tex", @"/p/R.tex")];
     BOOL (^of)(NSWindow *) = ^BOOL(NSWindow *window) {
         return [TSTeXRootSearchKeyKeeper window:window ofOpened:opened later:later tabs:tabs];
     };
     Check(of(source) && of(preview), @"the opened file's windows are its");
     Check(of(tabbedSource) && of(tabbedPreview), @"a document opened later into the file's tabs is its, with its Preview");
-    Check(!of(otherSource) && !of(otherPreview), @"a document opened later otherwise is not the file's");
+    Check(of(rootSource) && of(rootPreview), @"the root opened by a document opened later into the file's tabs is the file's");
+    Check(!of(otherSource) && !of(otherPreview) && !of(otherRootSource), @"a document opened later otherwise, and its root, are not the file's");
     Check(of(beforeSource) && !of(beforePreview), @"of a document open before, only the window in the file's tabs is the file's");
 }
 

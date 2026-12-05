@@ -593,18 +593,43 @@ static char TSOpenDocumentsSnapshotKey;
     return windows;
 }
 
+/// A document for the keeper: its windows, its file and the root its text names, read once (`roots`).
+- (TSTeXRootSearchOpenedDocument *)openedDocument:(TSDocument *)document roots:(NSMapTable<TSDocument *, NSURL *> *)roots
+{
+    NSURL *file = document.fileURL.URLByResolvingSymlinksInPath;
+    NSURL *root = [roots objectForKey:document];
+    NSTextView *view = [document textView];
+    NSString *text = view.string;
+    if (!root && file && text.length > 0) {
+        NSURL *named = nil;
+        TSTeXRootEntryState state = [TSTeXRootEntryRules stateForDocumentURL:file text:text
+                                                           allowingSourceDoc:[SUD boolForKey:UseOldHeadingCommandsKey]
+                                                                jobNameToken:[document filterBackslashes:@"\\jobname"] ?: @"\\jobname"
+                                                                     rootURL:&named];
+        // The document itself when it names no root (read again while its text is not loaded yet).
+        NSURL *found = file;
+        if (state == TSTeXRootEntryStateChild && named)
+            found = named.URLByResolvingSymlinksInPath;
+        [roots setObject:found forKey:document];
+        root = found;
+    }
+    return [[TSTeXRootSearchOpenedDocument alloc] initWithWindows:[TSTeXRootSearchEntry windowsOfDocument:document] fileURL:file
+                                                          rootURL:[root.path isEqual:file.path] ? nil : root];
+}
+
 /// Whether the window is one of the documents opened for a choice, or of their tabs, or of a document opened after
 /// them that TeXShop added to their tabs (it adds the windows of other documents to a source's tabs, opening them if
-/// needed, a second after it opens), with its other windows.
-+ (BOOL)window:(NSWindow *)window ofOpened:(NSArray<TSDocument *> *)opened openBefore:(NSHashTable<NSDocument *> *)openBefore
+/// needed, a second after it opens) or the root that one opened, with its other windows.
+- (BOOL)window:(NSWindow *)window ofOpened:(NSArray<TSDocument *> *)opened openBefore:(NSHashTable<NSDocument *> *)openBefore
+         roots:(NSMapTable<TSDocument *, NSURL *> *)roots
 {
-    NSMutableArray<NSArray<NSWindow *> *> *openedWindows = [NSMutableArray array], *laterWindows = [NSMutableArray array];
+    NSMutableArray<TSTeXRootSearchOpenedDocument *> *openedDocuments = [NSMutableArray array], *laterDocuments = [NSMutableArray array];
     for (TSDocument *document in opened)
-        [openedWindows addObject:[self windowsOfDocument:document]];
+        [openedDocuments addObject:[self openedDocument:document roots:roots]];
     for (NSDocument *document in NSDocumentController.sharedDocumentController.documents)
         if ([document isKindOfClass:[TSDocument class]] && ![openBefore containsObject:document] && ![opened containsObject:(TSDocument *)document])
-            [laterWindows addObject:[self windowsOfDocument:(TSDocument *)document]];
-    return [TSTeXRootSearchKeyKeeper window:window ofOpened:openedWindows later:laterWindows
+            [laterDocuments addObject:[self openedDocument:(TSDocument *)document roots:roots]];
+    return [TSTeXRootSearchKeyKeeper window:window ofOpened:openedDocuments later:laterDocuments
                                        tabs:^NSArray<NSWindow *> *_Nullable (NSWindow *own) { return own.tabbedWindows; }];
 }
 
@@ -642,8 +667,11 @@ static char TSOpenDocumentsSnapshotKey;
         for (NSDocument *other in NSDocumentController.sharedDocumentController.documents)
             if ([other isKindOfClass:[TSDocument class]] && ![openBefore containsObject:other])
                 [openedWith addObject:(TSDocument *)other];
+        NSMapTable<TSDocument *, NSURL *> *roots = [NSMapTable weakToStrongObjectsMapTable];
+        __weak TSTeXRootSearchEntry *weakEntry = entry;
         [entry.keyKeeper keepKeyFromWindowsOfChoice:choice opened:^BOOL(NSWindow *window) {
-            return [TSTeXRootSearchEntry window:window ofOpened:openedWith.allObjects openBefore:openBefore];
+            TSTeXRootSearchEntry *strongEntry = weakEntry;
+            return strongEntry && [strongEntry window:window ofOpened:openedWith.allObjects openBefore:openBefore roots:roots];
         }];
     }];
 }

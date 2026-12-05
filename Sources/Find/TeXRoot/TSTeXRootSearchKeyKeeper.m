@@ -3,6 +3,20 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@implementation TSTeXRootSearchOpenedDocument
+
+- (instancetype)initWithWindows:(NSArray<NSWindow *> *)windows fileURL:(nullable NSURL *)fileURL rootURL:(nullable NSURL *)rootURL
+{
+    if (!(self = [super init]))
+        return nil;
+    _windows = [windows copy];
+    _fileURL = [fileURL copy];
+    _rootURL = [rootURL copy];
+    return self;
+}
+
+@end
+
 /// The windows of a file opened for a choice, kept from the key until `deadline`.
 @interface TSTeXRootSearchKeptWindows : NSObject
 @property (nonatomic, copy) BOOL (^opened)(NSWindow *window);
@@ -83,18 +97,33 @@ NS_ASSUME_NONNULL_BEGIN
     return NO;
 }
 
-+ (BOOL)window:(NSWindow *)window ofOpened:(NSArray<NSArray<NSWindow *> *> *)opened later:(NSArray<NSArray<NSWindow *> *> *)later
-          tabs:(NSArray<NSWindow *> *_Nullable (^)(NSWindow *window))tabs
++ (BOOL)window:(NSWindow *)window ofOpened:(NSArray<TSTeXRootSearchOpenedDocument *> *)opened
+         later:(NSArray<TSTeXRootSearchOpenedDocument *> *)later tabs:(NSArray<NSWindow *> *_Nullable (^)(NSWindow *window))tabs
 {
     NSMutableArray<NSWindow *> *openedWindows = [NSMutableArray array];
-    for (NSArray<NSWindow *> *windows in opened)
-        [openedWindows addObjectsFromArray:windows];
+    for (TSTeXRootSearchOpenedDocument *document in opened)
+        [openedWindows addObjectsFromArray:document.windows];
     NSMutableArray<NSWindow *> *owned = [openedWindows mutableCopy];
-    for (NSArray<NSWindow *> *windows in later) {
-        for (NSWindow *own in windows) {
-            if ([self window:own isAmong:openedWindows tabs:tabs]) {
-                [owned addObjectsFromArray:windows];
-                break;
+    NSMutableArray<TSTeXRootSearchOpenedDocument *> *counted = [opened mutableCopy];
+    NSMutableArray<TSTeXRootSearchOpenedDocument *> *rest = [later mutableCopy];
+    // A document added to the tabs of the documents opened counts, and so does the root it opened (and so on).
+    BOOL added = YES;
+    while (added) {
+        added = NO;
+        for (TSTeXRootSearchOpenedDocument *document in [rest copy]) {
+            BOOL tabbed = NO;
+            for (NSWindow *own in document.windows)
+                if ([self window:own isAmong:openedWindows tabs:tabs])
+                    tabbed = YES;
+            BOOL root = NO;
+            for (TSTeXRootSearchOpenedDocument *other in counted)
+                if (document.fileURL && other.rootURL && [document.fileURL.path isEqual:other.rootURL.path] && other != document)
+                    root = YES;
+            if (tabbed || root) {
+                [owned addObjectsFromArray:document.windows];
+                [counted addObject:document];
+                [rest removeObject:document];
+                added = YES;
             }
         }
     }
