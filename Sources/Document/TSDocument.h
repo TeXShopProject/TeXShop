@@ -585,6 +585,8 @@ enum RootCommand
 @property (weak)    NSWindow                    *typesetReturnWindow;
 @property (weak)    NSResponder                 *typesetReturnResponder;
 @property            BOOL                        typesetReturnHandedOver;
+// The running job is this document typeset as the root of another file, which the keyboard returns to.
+@property            BOOL                        typesetReturnFromOtherFile;
 
 @property (retain)   MySelection         *mSelection;
 @property (retain)   NSTextStorage       *textStorage;

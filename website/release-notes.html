@@ -132,6 +132,7 @@
 <li>Fix problems with the console and typesetting: console output can be copied while TeX runs, broken characters in console output and logs are shown correctly, Command-1 returns to the file typeset with <code>% !TEX root</code>, stopping no longer hangs when a typesetting tool cannot start, TeXShop tells you when the root file cannot be found, and the tools for pictures, MetaPost and texloganalyser work when the TeX or Ghostscript folder has a space in its path.</li>
 <li>Typesetting is stopped when its document is closed or when you quit TeXShop, and it no longer starts when the save before it fails, when you cancel that save, or when you stop it during that save.</li>
 <li>With the default settings, Trash Aux &amp; Typeset moves only the auxiliary files of the document to the Trash; holding Option for its shortcut no longer makes it trash those of the whole folder, which a hidden setting listed in Comment Lines and Hidden Settings still does.</li>
+<li>With Show Preview and Return to Original Window in separate windows, typesetting a file that has <code>% !TEX root</code> returns to the source window of that file and the part of it you were in, instead of going to the source window or the Preview of the root file.</li>
 </ul>
 <h3 id="v6.00-fixes-preview">Fixes: preview</h3>
 <ul>

@@ -10,9 +10,15 @@ closed, the part is hidden or was taken out of the window when the source was un
 window of no document, such as Settings), the Preview takes the keyboard as before, or the source when
 the Preview is folded away. With "Activate Preview" the Preview takes the keyboard as before.
 
+In separate windows a root typeset for another file returns, after its Preview window was updated, to
+the source window of that other file and the part of it the keyboard was in, whether the root was open
+or was opened to be typeset; it no longer goes to the source window of the root. A file typeset from
+its own windows returns as before (WindowAfterTypeset).
+
 The production methods -recordTypesetReturn, -setTypesetReturnWindow:responder:,
--takeTypesetReturnFrom:, -holdsTypesetReturnWindow: and -returnAfterTypesetInFullSplitWindow of
-TSDocument-Jobs.m, the statements of the place that shows the new PDF in the single window, and the
+-takeTypesetReturnFrom:, -holdsTypesetReturnWindow: and -returnAfterTypeset of
+TSDocument-Jobs.m, the statements of the place that shows the new PDF in the single window and in
+separate windows, and the
 statements that hand the place over to the root in TSDocument-RootFile.m run on probe documents with
 real windows and views, which are never ordered on screen. The calls from -doJob: and
 -doJobForScript:, from both root branches, and the unchanged separate-window code are checked in the
@@ -21,7 +27,7 @@ test must then fail.
 """
 import argparse, os, re, subprocess, sys, tempfile
 from pathlib import Path
-from production_fragments import method as production_method, verify_embedded
+from production_fragments import closing_brace, method as production_method, verify_embedded
 from source_tree import include_args
 
 MUTATIONS = {
@@ -30,7 +36,7 @@ MUTATIONS = {
     'handed-over-overwritten': ('jobs', '    if (self.typesetReturnHandedOver) {\n        self.typesetReturnHandedOver = NO;\n        return;\n    }\n', ''),
     'hand-over-stays': ('root', '[obj setTypesetReturnHandedOver: NO];', ';'),
     'pref-ignored': ('jobs', '    if ([SUD integerForKey: BringFrontOnTypesetKey] != 2)\n        return NO;\n', ''),
-    'no-return-call': ('jobs', '! [self returnAfterTypesetInFullSplitWindow] && ', ''),
+    'no-return-call': ('jobs', '! [self returnAfterTypeset] && ', ''),
     'any-window': ('jobs', '    if (owner == nil)\n        return NO;\n', ''),
     'closed-window': ('jobs', '    if (window == nil || ! [window isVisible])\n', '    if (window == nil)\n'),
     'console-not-front': ('jobs', '    if (window != fullSplitWindow)\n        [window makeKeyAndOrderFront: self];\n', ''),
@@ -44,6 +50,9 @@ MUTATIONS = {
     'field-editor': ('jobs', '        responder = (NSResponder *)[(NSTextView *)responder delegate];\n', '        ;\n'),
     'only-own-windows': ('jobs', '            owner = document;\n', '            ;\n'),
     'root-not-handed': ('root', '[obj takeTypesetReturnFrom: self];', ';'),
+    'separate-no-return': ('jobs', '                            if (self.typesetReturnFromOtherFile)\n                                [self returnAfterTypeset];\n\n                            else if (WindowAfterTypeset == textWindow)', '                            if (WindowAfterTypeset == textWindow)'),
+    'separate-not-marked': ('jobs', '    self.typesetReturnFromOtherFile = self.typesetReturnHandedOver;\n', ''),
+    'separate-mark-sticks': ('jobs', '    self.typesetReturnFromOtherFile = self.typesetReturnHandedOver;\n', '    if (self.typesetReturnHandedOver)\n        self.typesetReturnFromOtherFile = YES;\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -80,21 +89,22 @@ check(record >= 0 and record < script_job.index('[self killRunningTasks];') and 
 finish = ('                        if (front) {\n'
           '                            [fullSplitWindow makeKeyAndOrderFront: self];\n'
           '                            // A Preview folded away stays folded and does not take the keyboard.\n'
-          '                            if (! [self returnAfterTypesetInFullSplitWindow] && ! [self.fullSplitDivider isFolded: NO])\n'
+          '                            if (! [self returnAfterTypeset] && ! [self.fullSplitDivider isFolded: NO])\n'
           '                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n'
           '                        }\n')
 mutated_finish = finish if args.mutation != 'no-return-call' else finish.replace(MUTATIONS['no-return-call'][1], '')
 # The second, older copy is commented out; it is kept the same.
 check(jobs.count(mutated_finish) == 2 and compiled(jobs).count(mutated_finish) == 1,
       'the place that shows the new PDF in the single window returns the keyboard')
-# Separate windows keep their own code.
-check(original['jobs'].count('''                        myFrontOnTypeset = [SUD integerForKey: BringFrontOnTypesetKey];
-                        if (myFrontOnTypeset == 2)
-                        {
-                            if (WindowAfterTypeset == textWindow)
-                                [self.textWindow makeKeyAndOrderFront: self];
-''') == 1 and '        WindowAfterTypeset = [NSApplication.sharedApplication keyWindow];\n' in original['jobs'],
-      'separate windows return as before')
+# Separate windows: a file typeset from its own windows still records its window with Command-T.
+check('        WindowAfterTypeset = [NSApplication.sharedApplication keyWindow];\n'
+      in production_method(compiled(original['jobs']), '- (void) doTypeset: sender;\n'),
+      'separate windows record the window of their own typesetting as before')
+# The place that shows the new PDF in separate windows: the Preview window comes forward, then the
+# keyboard returns. It runs as written in the probe.
+separate_start = jobs.index('                        front = [SUD boolForKey: BringPdfFrontOnTypesetKey];\n                        if (front || (! [self.pdfKitWindow isVisible]))\n')
+separate_if = jobs.index('                        if (myFrontOnTypeset == 2)\n', separate_start)
+separate_finish = jobs[separate_start:closing_brace(jobs, jobs.index('{', separate_if))] + '\n'
 # Both root branches hand the place over before the root is asked to typeset, and end the hand-over after.
 hand_over, hand_over_end = '[obj takeTypesetReturnFrom: self];', '[obj setTypesetReturnHandedOver: NO];'
 branches = re.findall(r'task == RootForTexing\) \{(.*?)\} else if \(task == RootForOpening\)', compiled(rootfile), re.S)
@@ -105,8 +115,9 @@ check(len(branches) == 2 and all(hand_over in b and b.index(hand_over) < b.index
 fragments = [('complete method: ' + sig, jobs, production_method(jobs, sig)) for sig in (
     '- (void) recordTypesetReturn\n', '- (void) setTypesetReturnWindow:(NSWindow *)window responder:(NSResponder *)responder\n',
     '- (void) takeTypesetReturnFrom:(TSDocument *)document\n',
-    '- (BOOL) holdsTypesetReturnWindow:(NSWindow *)window\n', '- (BOOL) returnAfterTypesetInFullSplitWindow\n')]
+    '- (BOOL) holdsTypesetReturnWindow:(NSWindow *)window\n', '- (BOOL) returnAfterTypeset\n')]
 methods = '\n'.join(f for _, _, f in fragments)
+fragments.append(('separate windows: the new PDF is shown', jobs, separate_finish))
 # The root hand-over runs as written; without it (mutation) the probe does nothing.
 handed = hand_over if hand_over in rootfile else ';'
 handed_end = hand_over_end if hand_over_end in rootfile else ';'
@@ -151,8 +162,11 @@ static NSMutableArray<NSWindow *> *gFronted;
 @public
     NSWindow *textWindow, *fullSplitWindow, *outputWindow;
     NSTextView *textView;
+    NSWindow *WindowAfterTypeset;
 }
-@property BOOL typesetReturnHandedOver, fileIsTex;
+@property BOOL typesetReturnHandedOver, typesetReturnFromOtherFile, fileIsTex;
+@property BOOL useOldSyncParser, useConTeXtSyncParser;
+@property NSWindow *pdfKitWindow;
 @property TSDocument *root;
 - (id)fullSplitWindow;
 - (id)textView;
@@ -167,6 +181,9 @@ static NSMutableArray<NSWindow *> *gFronted;
 @implementation TSDocument
 - (id)fullSplitWindow { return fullSplitWindow; }
 - (id)textView { return textView; }
+- (NSWindow *)textWindow { return textWindow; }
+- (void)allocateSyncScanner { }
+- (void)allocateSyncScannerOld { }
 // The Preview here is not split: its one part takes the keyboard (the parts of a split Preview are
 // checked in run-full-split-fold.py).
 - (NSView *)fullSplitPreviewPart { return self.myPDFKitView; }
@@ -176,6 +193,12 @@ METHODS
 {
     BOOL front = [SUD boolForKey: BringPdfFrontOnTypesetKey];
 FINISH}
+// The place that shows the new PDF in separate windows.
+- (void)previewUpdatedInSeparateWindows
+{
+    BOOL front;
+    NSInteger myFrontOnTypeset;
+SEPARATE}
 // The branch of -checkRootFile:forTask: that has the root obj typeset.
 - (void)typesetRoot:(TSDocument *)obj
 {
@@ -223,6 +246,21 @@ static TSDocument *document(void) {
     [full.contentView addSubview:source]; [full.contentView addSubview:d.myPDFKitView];
     d.consoleField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 300, 22)];
     [d->outputWindow.contentView addSubview:d.consoleField];
+    return d;
+}
+// A document in separate windows: a source window with a split source, a Preview window, the console
+// and the log.
+static TSDocument *separateDocument(void) {
+    TSDocument *d = document();
+    ((TestWindow *)d->fullSplitWindow).shown = NO;
+    d->fullSplitWindow = nil;
+    ((TestWindow *)d->textWindow).shown = YES;
+    NSView *source = d.textView1.superview;
+    [source removeFromSuperview];
+    [d->textWindow.contentView addSubview:source];
+    d.pdfKitWindow = window();
+    [d.myPDFKitView removeFromSuperview];
+    [d.pdfKitWindow.contentView addSubview:d.myPDFKitView];
     return d;
 }
 static void setting(NSInteger value) {
@@ -435,11 +473,99 @@ int main(void) { @autoreleasepool {
     CHECK(gKey == separate->textWindow && separate->textWindow.firstResponder == separateText,
           "a root in the single window returns to the source window of a file in separate windows");
 
+    // Separate windows. The child chap has the root main, both in separate windows, and Command-T is
+    // pressed in the lower part of the split source of chap. main was typeset before from its own source
+    // window, so its WindowAfterTypeset is that window.
+    setting(2);
+    TSDocument *main = separateDocument(), *chap = separateDocument();
+    chap.root = main;
+    gDocuments = @[main, chap];
+    main->WindowAfterTypeset = main->textWindow;
+    gKey = chap->textWindow;
+    [chap->textWindow makeFirstResponder:chap.textView2];
+    [chap doJob];
+    [chap->textWindow makeFirstResponder:nil];
+    gKey = main.pdfKitWindow; [gFronted removeAllObjects];
+    [main previewUpdatedInSeparateWindows];
+    CHECK(gFronted.count == 2 && gFronted[0] == main.pdfKitWindow && gFronted[1] == chap->textWindow && gKey == chap->textWindow,
+          "separate windows: the Preview of the root comes forward, then the source window of the child takes the keyboard");
+    CHECK(chap->textWindow.firstResponder == chap.textView2, "separate windows: the keyboard returns to the part of the child it was in");
+    CHECK(! [gFronted containsObject:main->textWindow], "separate windows: the source window of the root is not brought forward");
+
+    // The root was closed and is opened to be typeset: it has no WindowAfterTypeset, and its source window
+    // is key while it starts. The upper part of chap takes the keyboard back.
+    TSDocument *reopened = separateDocument();
+    chap.root = reopened;
+    gDocuments = @[reopened, chap];
+    gKey = chap->textWindow;
+    [chap->textWindow makeFirstResponder:chap.textView1];
+    [chap recordTypesetReturn];
+    gKey = reopened->textWindow;
+    [reopened->textWindow makeFirstResponder:reopened.textView1];
+    [chap typesetRoot:reopened];
+    [chap->textWindow makeFirstResponder:nil];
+    gKey = reopened.pdfKitWindow; [gFronted removeAllObjects];
+    [reopened previewUpdatedInSeparateWindows];
+    CHECK(gKey == chap->textWindow && chap->textWindow.firstResponder == chap.textView1,
+          "separate windows: a root opened to be typeset returns to the child, not leaving the keyboard in its Preview");
+
+    // The source window of chap was closed while TeX ran: the Preview of the root keeps the keyboard,
+    // the source window of the root does not take it.
+    chap.root = main;
+    gDocuments = @[main, chap];
+    gKey = chap->textWindow;
+    [chap->textWindow makeFirstResponder:chap.textView2];
+    [chap doJob];
+    ((TestWindow *)chap->textWindow).shown = NO;
+    gKey = main.pdfKitWindow; [gFronted removeAllObjects];
+    [main previewUpdatedInSeparateWindows];
+    CHECK(gFronted.count == 1 && gKey == main.pdfKitWindow, "separate windows: with the child closed the Preview of the root keeps the keyboard");
+    ((TestWindow *)chap->textWindow).shown = YES;
+
+    // main typeset from the lower part of its own source window afterwards, and the upper part clicked
+    // while TeX ran: as before, its own source window comes back as it is.
+    begin(main, main->textWindow, main.textView2);
+    [main->textWindow makeFirstResponder:main.textView1];
+    gKey = main.pdfKitWindow;
+    [main previewUpdatedInSeparateWindows];
+    CHECK(gFronted.count == 2 && gFronted[1] == main->textWindow && gKey == main->textWindow
+          && main->textWindow.firstResponder == main.textView1,
+          "separate windows: a root typeset from its own source window afterwards returns to that window as before");
+    // From its console, as before.
+    main->WindowAfterTypeset = main->outputWindow;
+    begin(main, main->outputWindow, main.consoleField);
+    gKey = main.pdfKitWindow;
+    [main previewUpdatedInSeparateWindows];
+    CHECK(gFronted.count == 2 && gFronted[1] == main->outputWindow, "separate windows: a job begun in the console returns to the console as before");
+    // From its Preview window, as before: the Preview keeps the keyboard.
+    main->WindowAfterTypeset = main.pdfKitWindow;
+    begin(main, main.pdfKitWindow, main.myPDFKitView);
+    gKey = main.pdfKitWindow;
+    [main previewUpdatedInSeparateWindows];
+    CHECK(gFronted.count == 1 && gKey == main.pdfKitWindow, "separate windows: a job begun in the Preview stays in the Preview as before");
+    main->WindowAfterTypeset = main->textWindow;
+
+    // "Activate Preview" and "Continue editing" are unchanged for a child: the Preview comes forward and
+    // keeps the keyboard, or nothing comes forward.
+    for (NSInteger value = 0; value < 2; value++) {
+        setting(value);
+        gKey = chap->textWindow;
+        [chap->textWindow makeFirstResponder:chap.textView2];
+        [chap doJob];
+        gKey = chap->textWindow; [gFronted removeAllObjects];
+        [main previewUpdatedInSeparateWindows];
+        CHECK(value == 0 ? (gFronted.count == 1 && gFronted[0] == main.pdfKitWindow && gKey == main.pdfKitWindow)
+                         : (gFronted.count == 0 && gKey == chap->textWindow),
+              value == 0 ? "separate windows: Activate Preview leaves the keyboard in the Preview of the root"
+                         : "separate windows: Continue editing brings nothing forward");
+    }
+    setting(2);
+
     if (failures) return 1;
-    puts("PASS: Return to the original window brings the keyboard back in the single window");
+    puts("PASS: Return to the original window brings the keyboard back in the single window and in separate windows");
 } return 0; }
 '''
-program = program.replace('METHODS', methods).replace('FINISH', mutated_finish).replace('HANDED_END', handed_end).replace('HANDED', handed)
+program = program.replace('METHODS', methods).replace('SEPARATE', separate_finish).replace('FINISH', mutated_finish).replace('HANDED_END', handed_end).replace('HANDED', handed)
 verify_embedded(program, fragments)
 
 with tempfile.TemporaryDirectory(prefix='texshop-typeset-return-') as tmp:
