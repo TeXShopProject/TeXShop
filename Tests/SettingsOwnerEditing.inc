@@ -3,6 +3,8 @@
 @interface TSPreferences (EditingRegression)
 - (BOOL)windowShouldClose:(NSWindow *)window;
 - (BOOL)finishPreferenceEditing:(BOOL)showError;
+- (void)windowDidResignKey:(NSNotification *)notification;
+- (void)windowDidBecomeKey:(NSNotification *)notification;
 - (void)refreshTypesettingSettingsFromDefaults:(NSUserDefaults *)defaults;
 - (void)menuNeedsUpdate:(NSMenu *)menu;
 - (void)refreshAlternateEngineFromDefaults:(NSUserDefaults *)defaults;
@@ -466,6 +468,46 @@ static void CheckOwnerEditing(TSPreferences *owner, TSSettingsWindowController *
         }
         [TSIsolatedAppKitDefaults removeObjectForKey:key];
     }
+    // Going from Settings to a document saves the field being typed in, as Return does, and the field stays in
+    // editing; a value that cannot be saved is warned about when Settings is key again, not on a window not in front.
+    void (^resignKey)(void)=^{[owner windowDidResignKey:[NSNotification notificationWithName:NSWindowDidResignKeyNotification object:shell.window]];};
+    void (^becomeKey)(void)=^{[owner windowDidBecomeKey:[NSNotification notificationWithName:NSWindowDidBecomeKeyNotification object:shell.window]];};
+    [shell selectCategoryIdentifier:TSSettingsCategoryTypesetting];
+    NSTextField *script=[owner valueForKey:@"latexScriptCommandTextField"],*latex=[owner valueForKey:@"latexCommandTextField"];
+    [TSIsolatedAppKitDefaults setObject:@"old-script" forKey:LatexScriptCommandKey];[owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];
+    EditOwnerField(owner,script,@"new-script --flag");script.currentEditor.selectedRange=NSMakeRange(3,2);
+    alerts=ownerAlertCount;resignKey();
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexScriptCommandKey] isEqual:@"new-script --flag"] && ownerAlertCount==alerts,@"Leaving Settings saves the field being typed in without a warning");
+    Check(script.currentEditor!=nil && [script.currentEditor.string isEqual:@"new-script --flag"] && NSEqualRanges(script.currentEditor.selectedRange,NSMakeRange(3,2)),@"The saved field stays in editing with its selection");
+    becomeKey();
+    Check(ownerAlertCount==alerts && script.currentEditor!=nil,@"Coming back to a saved field shows no warning");
+    [script.currentEditor insertText:@"X"];[owner controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:script]];
+    resignKey();
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexScriptCommandKey] isEqual:@"newXcript --flag"],@"Typing on after coming back is saved on leaving again");
+    [shell.window makeFirstResponder:nil];
+    // A command typed by hand is saved with its consequences: the profile menu follows it.
+    [owner applyEngineProfileValues:TSEngineProfileValues(TSEngineProfileUpLaTeXDvipdfmx,YES)];
+    Check(profileChoice.selectedTag==TSEngineProfileUpLaTeXDvipdfmx,@"The menu shows the profile applied before leaving");
+    EditOwnerField(owner,latexGS,@"my-latex-on-leaving");resignKey();
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexGSCommandKey] isEqual:@"my-latex-on-leaving"] && TSEngineProfileMatchingSettings(TSIsolatedAppKitDefaults,NULL)!=TSEngineProfileUpLaTeXDvipdfmx && profileChoice.selectedTag==TSEngineProfileMatchingSettings(TSIsolatedAppKitDefaults,NULL),@"A command saved on leaving Settings updates the profile menu");
+    [shell.window makeFirstResponder:nil];
+    NSString *latexSaved=[TSIsolatedAppKitDefaults stringForKey:LatexCommandKey];
+    Check(latexSaved.length>0,@"A LaTeX program is set");
+    // An empty LaTeX program cannot be saved: nothing is stored, the field keeps what was typed, and the warning waits.
+    EditOwnerField(owner,latex,@"");alerts=ownerAlertCount;resignKey();
+    Check([[TSIsolatedAppKitDefaults stringForKey:LatexCommandKey] isEqual:latexSaved] && ownerAlertCount==alerts,@"An invalid field is not saved and no warning is shown while Settings is not key");
+    Check(latex.currentEditor!=nil && [latex.currentEditor.string isEqual:@""],@"An invalid field stays in editing as typed");
+    becomeKey();
+    Check(ownerAlertCount==alerts+1 && [[owner valueForKey:@"inputErrorPresented"]boolValue],@"The warning is shown when Settings is key again");
+    // The warning sheet takes the key window from Settings: that leaves no second warning behind.
+    resignKey();FinishOwnerAlert(NSAlertFirstButtonReturn);becomeKey();
+    Check(ownerAlertCount==alerts+1 && latex.currentEditor!=nil && [latex.currentEditor.string isEqual:@""],@"The warning sheet leaves no second warning, and Continue Editing keeps the entry");
+    becomeKey();
+    Check(ownerAlertCount==alerts+1,@"The warning is shown once for one leaving");
+    resignKey();becomeKey();Check(ownerAlertCount==alerts+2,@"Leaving again with the entry still invalid warns again on coming back");
+    FinishOwnerAlert(NSAlertSecondButtonReturn);
+    Check([latex.stringValue isEqual:latexSaved] && [[TSIsolatedAppKitDefaults stringForKey:LatexCommandKey] isEqual:latexSaved],@"Restore This Field shows the saved command");
+    [shell.window makeFirstResponder:nil];
     TSIsolatedAppKitDefaults.values = [saved mutableCopy];
     [owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];
     [shell beginSession];
