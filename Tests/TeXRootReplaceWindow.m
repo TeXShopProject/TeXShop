@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Replace All of the window "Find in TeX Sources with the Same Root File" (Issue #45, spec §2.5, §2.9): check 1 and the confirmation sheet,
 // check 2, the backup, the files on the disk, the open documents a part at a time with one Undo, stopping, the
-// report, the controls while it runs, the guard TSDocument asks, and the main thread kept free. Open documents are
-// text views with an undo manager. Built by Tests/run-texroot-replace-window.py; nothing is shown and the defaults
-// stay in memory.
+// report, the controls while it runs, the guard TSDocument asks, Show All Lines against the file Replace All leaves,
+// and the main thread kept free. Open documents are text views with an undo manager. Built by
+// Tests/run-texroot-replace-window.py; nothing is shown and the defaults stay in memory.
 #import "TestAppKitIsolation.h"
 #import "TSTeXRootSearchWindowController.h"
 #import "TSTeXRootDocumentApplier.h"
@@ -171,12 +171,12 @@ static NSMutableArray<NSAlert *> *Alerts;
 static NSModalResponse (^Answer)(NSAlert *alert);
 static NSMutableArray<NSString *> *OpenedTexts;
 
-static TSTeXRootSearchWindowController *OpenWindow(BOOL backups)
+static TSTeXRootSearchWindowController *OpenWindowFinding(BOOL backups, NSString *find, NSString *replace, TSRegexFindOptions options)
 {
     TSAdvancedFindController *controller = MakeController();
-    controller.settings.findString = @"eq:main";
-    controller.settings.replaceString = @"eq:central";
-    controller.settings.options = 0;
+    controller.settings.findString = find;
+    controller.settings.replaceString = replace;
+    controller.settings.options = options;
     NSURL *libraryDirectory = [NSURL fileURLWithPath:PathOf(@".sets") isDirectory:YES];
     TSTeXRootSearchWindowController *window = [[TSTeXRootSearchWindowController alloc] initWithFindController:controller
                                                                                                        library:[[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory]];
@@ -194,6 +194,11 @@ static TSTeXRootSearchWindowController *OpenWindow(BOOL backups)
     TSTeXRootSearchModel *model = window.model;
     Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.project && model.resultGeneration == model.generation && model.canReplaceAll; }, 30);
     return window;
+}
+
+static TSTeXRootSearchWindowController *OpenWindow(BOOL backups)
+{
+    return OpenWindowFinding(backups, @"eq:main", @"eq:central", 0);
 }
 
 static BOOL Idle(TSTeXRootSearchWindowController *window)
@@ -295,6 +300,135 @@ static void TestReplaceAll(void)
     Check([document.view.string isEqualToString:twoText] && document.undo.canRedo, @"Undo takes the replacements back");
     [document.undo redo];
     Check([document.view.string isEqualToString:expected], @"Redo puts them in again");
+}
+
+#pragma mark Show All Lines
+
+/// The text view of one side of a whole change ("Before" or "After").
+static NSTextView *_Nullable WholeSide(NSViewController *_Nullable controller, NSString *label)
+{
+    NSMutableArray<NSView *> *views = controller ? [NSMutableArray arrayWithObject:controller.view] : [NSMutableArray array];
+    while (views.count) {
+        NSView *view = views.lastObject;
+        [views removeLastObject];
+        if ([view isKindOfClass:[NSTextView class]] && [view.accessibilityLabel isEqualToString:label])
+            return (NSTextView *)view;
+        [views addObjectsFromArray:view.subviews];
+    }
+    return nil;
+}
+
+/// How the `occurrence`-th `piece` (from 0) is marked in a side: "on" (a background), "off" (dimmed, underlined with
+/// dots), or "plain".
+static NSString *MarkOf(NSTextView *_Nullable view, NSString *piece, NSUInteger occurrence)
+{
+    NSString *text = view.string ?: @"";
+    NSRange range = NSMakeRange(0, 0);
+    NSUInteger from = 0;
+    for (NSUInteger k = 0; k <= occurrence; k++) {
+        range = [text rangeOfString:piece options:0 range:NSMakeRange(from, text.length - from)];
+        if (range.location == NSNotFound)
+            return @"missing";
+        from = NSMaxRange(range);
+    }
+    NSDictionary *attributes = [view.textStorage attributesAtIndex:range.location effectiveRange:NULL];
+    BOOL background = attributes[NSBackgroundColorAttributeName] != nil, dotted = [attributes[NSUnderlineStyleAttributeName] integerValue] != 0;
+    return background && !dotted ? @"on" : dotted && !background ? @"off" : !background && !dotted ? @"plain" : @"both";
+}
+
+/// The before and after sides of the whole change of an item, as shown.
+static NSArray<NSString *> *WholeOf(TSTeXRootSearchWindowController *window, TSTeXRootSearchItem *item, NSTextView *_Nullable *_Nullable before,
+                                    NSTextView *_Nullable *_Nullable after)
+{
+    NSViewController *controller = [window.resultsList wholeChangeViewControllerForRow:[window.resultsList rowOfObject:item]];
+    NSTextView *left = WholeSide(controller, @"Before"), *right = WholeSide(controller, @"After");
+    if (before)
+        *before = left;
+    if (after)
+        *after = right;
+    return @[left.string ?: @"(none)", right.string ?: @"(none)"];
+}
+
+/// `lines` stand as whole lines in `text`: somewhere they start where a line starts, and end where a line's contents
+/// or the line itself ends (CR, LF, CRLF, NEL, U+2028 and U+2029 alike, never inside a CRLF).
+static BOOL HasLines(NSString *text, NSString *lines)
+{
+    for (NSUInteger from = 0; from <= text.length;) {
+        NSRange found = [text rangeOfString:lines options:NSLiteralSearch range:NSMakeRange(from, text.length - from)];
+        if (found.location == NSNotFound)
+            return NO;
+        NSUInteger start = 0, lastEnd = 0, lastContentsEnd = 0;
+        [text getLineStart:&start end:NULL contentsEnd:NULL forRange:NSMakeRange(found.location, 0)];
+        [text getLineStart:NULL end:&lastEnd contentsEnd:&lastContentsEnd forRange:NSMakeRange(MAX(NSMaxRange(found), (NSUInteger)1) - 1, 0)];
+        if (start == found.location && (NSMaxRange(found) == lastEnd || NSMaxRange(found) == lastContentsEnd))
+            return YES;
+        from = found.location + 1;
+    }
+    return NO;
+}
+
+/// The whole change (⌘Y) shows the whole lines of an item as Replace All leaves them: every match on in them replaced,
+/// the matches off left (and dimmed), whichever row it is asked from, the same text as the file after Replace All.
+static void TestWholeLines(void)
+{
+    NSString *head = @"% !TEX root = ../thesis.tex\n";
+    struct { NSString *find, *replace; TSRegexFindOptions options; NSString *text; NSArray<NSNumber *> *off; NSArray<NSArray<NSString *> *> *expected; } cases[] = {
+        // On, off, on in a line, then a line with one match.
+        {@"eq:main", @"eq:central", 0, @"A eq:main B eq:main C eq:main D\nonly eq:main here\nend\n", @[@1],
+         @[@[@"A eq:main B eq:main C eq:main D", @"A eq:central B eq:main C eq:central D"], @[@"A eq:main B eq:main C eq:main D", @"A eq:central B eq:main C eq:central D"],
+           @[@"A eq:main B eq:main C eq:main D", @"A eq:central B eq:main C eq:central D"], @[@"only eq:main here", @"only eq:central here"]]},
+        // Back references, case ignored; the second match off.
+        {@"([a-z]+)=([a-z]+)", @"$2=$1", TSRegexFindRegularExpression | TSRegexFindIgnoreCase, @"x=Y p=Q m=N\nsolo=One\n", @[@1],
+         @[@[@"x=Y p=Q m=N", @"Y=x p=Q N=m"], @[@"x=Y p=Q m=N", @"Y=x p=Q N=m"], @[@"x=Y p=Q m=N", @"Y=x p=Q N=m"], @[@"solo=One", @"One=solo"]]},
+        // A line break replaced joins the next line; the last match off keeps its line break.
+        {@",\n", @", ", 0, @"first,\nsecond,\nthird\n", @[@1],
+         @[@[@"first,\nsecond,\nthird", @"first, second,\nthird"], @[@"first,\nsecond,\nthird", @"first, second,\nthird"]]},
+        // The last line break replaced, and an empty match at the end of the text after it (a thin mark before).
+        {@"(?<=a)\\n|\\z", @"X", TSRegexFindRegularExpression, @"a\n", @[],
+         @[@[@"a\n\u258F", @"aXX"], @[@"a\n\u258F", @"aXX"]]},
+        // An LF put in at the start of a line that follows a lone CR: the two make one CRLF, so the line before is taken in.
+        {@"qq", @"\nX", 0, @"a\rqq\n", @[],
+         @[@[@"a\rqq", @"a\r\nX"]]},
+    };
+    for (size_t c = 0; c < sizeof cases / sizeof cases[0]; c++) {
+        MakeProject();
+        Alerts = [NSMutableArray array];
+        Write(@"chapters/lines.tex", [head stringByAppendingString:cases[c].text]);
+        TSTeXRootSearchWindowController *window = OpenWindowFinding(NO, cases[c].find, cases[c].replace, cases[c].options);
+        TSTeXRootSearchModel *model = window.model;
+        TSTeXRootSearchFileResult *lines = ResultOf(model, @"chapters/lines.tex");
+        NSArray<NSArray<NSString *> *> *expected = cases[c].expected;
+        Check(lines.items.count == expected.count, [NSString stringWithFormat:@"case %zu: %lu matches", c, (unsigned long)lines.items.count]);
+        if (lines.items.count != expected.count)
+            continue;
+        NSMutableArray<TSTeXRootSearchItem *> *off = [NSMutableArray array];
+        for (NSNumber *k in cases[c].off)
+            [off addObject:lines.items[k.unsignedIntegerValue]];
+        [model setItems:off inFile:lines included:NO];
+        [window updateFromModel];
+        NSMutableArray<NSString *> *shownAfter = [NSMutableArray array];
+        for (NSUInteger k = 0; k < lines.items.count; k++) {
+            NSArray<NSString *> *shown = WholeOf(window, lines.items[k], NULL, NULL);
+            [shownAfter addObject:shown[1]];
+            Check([shown isEqualToArray:expected[k]], [NSString stringWithFormat:@"case %zu, item %lu (%@): the whole lines before and after: %@ / %@",
+                                                       c, (unsigned long)k, [cases[c].off containsObject:@(k)] ? @"off" : @"on", shown[0], shown[1]]);
+        }
+        if (c == 0) {
+            // Asked from the row that is off: the matches on are marked, the one off is dimmed, before and after.
+            NSTextView *before = nil, *after = nil;
+            WholeOf(window, lines.items[1], &before, &after);
+            NSString *marks = [@[MarkOf(before, @"eq:main", 0), MarkOf(before, @"eq:main", 1), MarkOf(before, @"eq:main", 2),
+                                 MarkOf(after, @"eq:central", 0), MarkOf(after, @"eq:main", 0), MarkOf(after, @"eq:central", 1),
+                                 MarkOf(after, @" B ", 0)] componentsJoinedByString:@" "];
+            Check([marks isEqualToString:@"on off on on off on plain"], [@"the marks of the matches on and off: " stringByAppendingString:marks]);
+        }
+        // Replace All: the file has the lines the whole change showed.
+        [window replaceAll:nil];
+        Spin(^BOOL { return Idle(window) && model.numberOfCollections >= 2; }, 60);
+        NSString *replaced = Read(@"chapters/lines.tex");
+        for (NSString *after in shownAfter)
+            Check(HasLines(replaced, after), [NSString stringWithFormat:@"case %zu: Replace All leaves the lines shown: %@ in %@", c, after, replaced]);
+    }
 }
 
 #pragma mark Checks 1 and 2
@@ -610,6 +744,46 @@ static void TestRoundOne(void)
 
 #pragma mark The main thread
 
+/// Show All Lines of a match in a line with 2,000 matches, every other one off, keeps the main thread free. (Each item of
+/// the list keeps the lines it touches, so many more matches in one line make the search itself long.)
+static void TestWholeLinesMainThread(void)
+{
+    MakeProject();
+    NSMutableString *line = [NSMutableString stringWithString:@"% !TEX root = ../thesis.tex\n"];
+    for (NSUInteger k = 0; k < 2000; k++)
+        [line appendString:@"eq:main and "];
+    [line appendString:@"\n"];
+    Write(@"chapters/long.tex", line);
+    Alerts = [NSMutableArray array];
+    TSTeXRootSearchWindowController *window = OpenWindow(NO);
+    TSTeXRootSearchModel *model = window.model;
+    TSTeXRootSearchFileResult *file = ResultOf(model, @"chapters/long.tex");
+    Check(file != nil, [NSString stringWithFormat:@"the long line is listed (%lu matches, limit reached %d)", (unsigned long)model.numberOfItems, model.reachedLimit]);
+    if (!file)
+        return;
+    NSMutableArray<TSTeXRootSearchItem *> *off = [NSMutableArray array];
+    for (NSUInteger k = 1; k < file.items.count; k += 2)
+        [off addObject:file.items[k]];
+    [model setItems:off inFile:file included:NO];
+    [window updateFromModel];
+    // The list lays out its rows (each with the whole line) in the turns that follow: not what is measured here.
+    NSDate *settled = [NSDate dateWithTimeIntervalSinceNow:1.5];
+    Spin(^BOOL { return settled.timeIntervalSinceNow < 0; }, 2);
+    NSInteger row = [window.resultsList rowOfObject:file.items.lastObject];
+    __block NSViewController *made = nil;
+    __block BOOL finished = NO;
+    NSTimeInterval pause = LongestPause(^{
+        [window.resultsList makeWholeChangeViewControllerForRow:row completion:^(NSViewController *controller) {
+            made = controller;
+            finished = YES;
+        }];
+    }, ^BOOL { return finished; });
+    NSString *after = WholeSide(made, @"After").string;
+    printf("main thread: Show All Lines of a line with %lu matches: longest pause %.0f ms\n", (unsigned long)file.items.count, pause * 1000);
+    Check(file.items.count == 2000 && after.length == 24000 + 1000 * 3 && pause < 0.1,
+          [NSString stringWithFormat:@"Show All Lines of a line with 2,000 matches keeps the main thread free (%lu characters after)", (unsigned long)after.length]);
+}
+
 static void TestMainThread(void)
 {
     // A 10 MB open document with 100,000 matches, and a file on the disk with a 2 MB insertion (spec §2.9).
@@ -726,11 +900,13 @@ int main(int argc, const char *argv[])
         NSString *mode = argc > 1 ? @(argv[1]) : @"behavior";
         if ([mode isEqualToString:@"behavior"]) {
             TestReplaceAll();
+            TestWholeLines();
             TestChecks();
             TestFailures();
             TestRoundOne();
         } else if ([mode isEqualToString:@"main-thread"]) {
             TestMainThread();
+            TestWholeLinesMainThread();
         } else if ([mode isEqualToString:@"language"]) {
             TestLanguage();
         }
