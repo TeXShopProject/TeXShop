@@ -1545,7 +1545,9 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     
     newActiveAnnotation = NULL;
     
-    for (i = 0; i < numAnnotations; i++)
+    // From the top: the annotation drawn last is the one seen and clicked. New annotations are
+    // placed in the same spot, so one may lie hidden under another.
+    for (i = numAnnotations - 1; i >= 0; i--)
     {
         NSRect        annotationBounds;
         

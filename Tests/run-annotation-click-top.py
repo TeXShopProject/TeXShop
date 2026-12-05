@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""A click selects the annotation that is seen (Issue #92), with the production code and nothing on screen.
+
+Builds the production Text and Bordered Text tools, annotationMouseDown:, selectAnnotation: and
+specialPointInRect: of MyPDFKitView-Annotations.m into a PDFView stand-in and checks:
+- two new text annotations made one after the other lie in the same spot; a click there selects the
+  one made last, which is drawn on top and seen, not the one hidden under it, so Edit Text shows
+  and changes the text seen;
+- a click on a part of the lower annotation that the upper one does not cover still selects the lower one;
+- a click outside both selects nothing; outside edit mode a click selects nothing.
+
+--mutation NAME breaks a production line, and the checks must fail:
+  bottom-first (annotations are tried from the bottom, as up to 6.00).
+"""
+import subprocess, sys, tempfile
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+s = (root / 'Sources/Preview/MyPDFKitView-Annotations.m').read_text(encoding='utf-8')
+
+def between(start, end):
+    a = s.index(start)
+    return s[a:s.index(end, a)]
+
+tools = between('// A new annotation with nothing selected goes to the middle', '/*\n- (void)popupAnnotation')
+select = between('- (void) selectAnnotation: (PDFAnnotation *) annotation', '- (void) annotationChanged')
+rect = between('static NSRect RectPlusScale', '\n}\n') + '\n}\n'
+reflect = between('- (void) reflectFont', '// ----------------------------------------------------------------------------------------------------------- changeFont')
+inside = between('- (BOOL) specialPointInRect: (NSPoint)point : (NSRect)bounds', '- (void) setEditMode: (id)sender')
+click = between('- (BOOL)annotationMouseDown: (NSEvent *)theEvent', '// -------------------------------------------------------------------------------------------------------- mouseDragged')
+
+MUTATIONS = {
+    'bottom-first': ('    for (i = numAnnotations - 1; i >= 0; i--)\n', '    for (i = 0; i < numAnnotations; i++)\n'),
+}
+mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
+if mutation:
+    old, new = MUTATIONS[mutation]
+    assert click.count(old) == 1, mutation
+    click = click.replace(old, new)
+
+source = r'''#import <Cocoa/Cocoa.h>
+#import <Quartz/Quartz.h>
+#import "TestAppKitIsolation.h"
+#define ARROWMOD 0
+static int failures;
+static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
+static BOOL TSAnnotationEditingAllowed(PDFDocument *document) { return YES; }
+@interface Owner : NSObject
+- (BOOL)useFullSplitWindow;
+- (NSWindow *)fullSplitWindow;
+@end
+@implementation Owner
+- (BOOL)useFullSplitWindow { return NO; }
+- (NSWindow *)fullSplitWindow { return nil; }
+@end
+''' + rect + r'''
+@interface Probe : PDFView {
+@public
+    PDFAnnotation *_activeAnnotation;
+    NSRect _wasBounds;
+    NSPoint _wasPoint;
+    BOOL _editMode;
+    NSRect selectedBounds;
+    PDFPage *selectedPage;
+    BOOL withBorder;
+    NSPoint _mouseDownLoc;
+    NSPoint _clickDelta;
+    BOOL _mouseDownInAnnotation;
+    BOOL _resizing;
+}
+@property(strong) Owner *myDocument;
+@property(strong) NSWindow *myPDFWindow;
+- (void)selectAnnotation:(PDFAnnotation *)annotation;
+- (void)deSelectAll;
+@end
+@implementation Probe
+- (NSRect)safeAreaRect { return self.bounds; }
+- (BOOL)annotationEditAllowed { return YES; }
+- (void)noteAnnotationEdit {}
+- (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
+- (BOOL)isPopup:(PDFAnnotation *)a { return [a.type isEqualToString:@"Text"]; }
+- (NSRect)lineEndRectFromBounds:(NSRect)bounds { return NSZeroRect; }
+- (NSRect)resizeThumbForRect:(NSRect)rect rotation:(int)rotation { return NSZeroRect; }
+- (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
+- (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
+- (void)delete:(id)sender {}
+''' + tools + select + reflect + inside + click + r'''
+@end
+
+static PDFAnnotation *Click(Probe *view, PDFPage *page, NSPoint pagePoint)
+{
+    NSPoint point = [view convertPoint:pagePoint fromPage:page];
+    NSEvent *event = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:point modifierFlags:0 timestamp:0
+                                    windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1];
+    [view annotationMouseDown:event];
+    return view->_activeAnnotation;
+}
+
+int main(void) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    [NSApplication sharedApplication];
+    Probe *view = [[Probe alloc] initWithFrame:NSMakeRect(0, 0, 600, 800)];
+    view.myDocument = [Owner new];
+    PDFDocument *document = [PDFDocument new];
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(600, 800)];
+    [image lockFocus]; [NSColor.whiteColor set]; NSRectFill(NSMakeRect(0, 0, 600, 800)); [image unlockFocus];
+    [document insertPage:[[PDFPage alloc] initWithImage:image] atIndex:0];
+    view.document = document;
+    [view layoutDocumentView];
+    PDFPage *page = [document pageAtIndex:0];
+    view->_editMode = YES;
+
+    // Text, then Bordered Text: the second covers the first in the same spot.
+    [view textAnnotation:nil];
+    PDFAnnotation *under = page.annotations.lastObject;
+    [view btextAnnotation:nil];
+    PDFAnnotation *over = page.annotations.lastObject;
+    Check(under != over && [under.contents isEqual:@"Strange, world"] && [over.contents isEqual:@"Hello, world"],
+          @"Text and Bordered Text make two text annotations");
+    Check(NSEqualRects(under.bounds, over.bounds), @"the two new annotations lie in the same spot");
+    [view deSelectAll];
+    NSPoint middle = NSMakePoint(NSMidX(over.bounds), NSMidY(over.bounds));
+    PDFAnnotation *picked = Click(view, page, middle);
+    Check(picked == over, [NSString stringWithFormat:@"a click selects the annotation seen on top (%@)", picked.contents]);
+
+    // The lower one where nothing covers it.
+    NSRect lower = under.bounds; lower.origin.y -= 40; lower.size.height += 40; under.bounds = lower;
+    [view deSelectAll];
+    picked = Click(view, page, NSMakePoint(NSMidX(lower), NSMinY(lower) + 5));
+    Check(picked == under, [NSString stringWithFormat:@"a click on the uncovered part of the lower annotation selects it (%@)", picked.contents]);
+    [view deSelectAll];
+    picked = Click(view, page, middle);
+    Check(picked == over, @"where both lie, the upper one is still selected");
+
+    [view deSelectAll];
+    picked = Click(view, page, NSMakePoint(20, 20));
+    Check(picked == nil, @"a click outside both selects nothing");
+    view->_editMode = NO;
+    picked = Click(view, page, middle);
+    Check(picked == nil, @"outside edit mode a click selects nothing");
+
+    if (failures) { printf("%d failures\n", failures); return 1; }
+    puts("PASS: a click selects the annotation seen on top, the lower one where it is not covered, nothing outside them or outside edit mode");
+} return 0; }
+'''
+with tempfile.TemporaryDirectory(prefix='texshop-annotation-click-') as tmp:
+    p = Path(tmp)
+    (p / 'main.m').write_text(source, encoding='utf-8')
+    subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-fobjc-arc', '-Wno-unused-variable', '-Wno-objc-method-access',
+                    '-framework', 'Cocoa', '-framework', 'Quartz', str(p / 'main.m'), '-o', str(p / 'probe')], check=True)
+    rc = subprocess.run([str(p / 'probe')], timeout=30, env={'TMPDIR': tmp, 'HOME': tmp, 'PATH': '/usr/bin:/bin'}).returncode
+    if mutation:
+        print(f'mutation {mutation}: ' + ('detected' if rc else 'NOT detected'))
+        sys.exit(0 if rc else 1)
+    sys.exit(rc)
