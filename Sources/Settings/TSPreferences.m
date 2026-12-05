@@ -1032,7 +1032,9 @@ NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
             continue;
         }
         names = nil;
-        NSTextField *text = [kind isEqual:@"code"] ? [NSTextField labelWithString:item[1]] : [NSTextField wrappingLabelWithString:item[1]];
+        // A line break never parts "% !TEX" in a paragraph.
+        NSString *string = [kind isEqual:@"code"] ? item[1] : [item[1] stringByReplacingOccurrencesOfString:@"% !TEX" withString:@"%\u00A0!\u2060TEX"];
+        NSTextField *text = [kind isEqual:@"code"] ? [NSTextField labelWithString:string] : [NSTextField wrappingLabelWithString:string];
         if ([kind isEqual:@"heading"]) {
             text.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize]; text.textColor = NSColor.labelColor;
         } else if ([kind isEqual:@"section"]) {

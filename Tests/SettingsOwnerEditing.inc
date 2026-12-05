@@ -199,6 +199,7 @@ static void CheckOwnerProgramLineInfo(TSPreferences *owner, TSSettingsWindowCont
             NSColor *color=label.textColor;
             Check([color isEqual:NSColor.labelColor] || [color isEqual:NSColor.secondaryLabelColor],@"Text in the popover takes the colors of the appearance");
         }
+        Check([[(NSTextField *)view.arrangedSubviews[3] stringValue] containsString:@"%\u00A0!\u2060TEX program"],@"A line break never parts % !TEX in a paragraph");
         Check(labels==items.count+names.count,[NSString stringWithFormat:@"Every line and every name is a label: %lu",(unsigned long)labels]);
         [view removeFromSuperview];
     }
