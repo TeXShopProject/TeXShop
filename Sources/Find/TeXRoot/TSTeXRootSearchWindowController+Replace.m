@@ -162,7 +162,9 @@ static NSUInteger TSReplaceRequest;
     [self presentAlert:alert answer:nil];
 }
 
-/// The confirmation sheet (decision 29): Cancel is the default button; Replace is marked as destructive.
+/// The confirmation sheet, as the Human Interface Guidelines ask: Replace is the default button (Return) on the trailing
+/// side, Cancel (Escape) is on its leading side. Replace is not marked destructive, since the user chose it. Any answer
+/// but Replace, the window closing included, replaces nothing.
 - (void)confirmApproval:(TSTeXRootApproval *)approval codec:(TSTeXRootSourceCodec *)codec
 {
     TSTeXRootReplacePlan *plan = approval.plan;
@@ -189,17 +191,16 @@ static NSUInteger TSReplaceRequest;
     if (unreadable > 0)
         [lines addObject:[NSString stringWithFormat:TSLocalized(@"TeXRootSearch.UnreadableButton", @"Files not read: %lu"), (unsigned long)unreadable]];
     alert.informativeText = [lines componentsJoinedByString:@"\n"];
-    NSButton *cancel = [alert addButtonWithTitle:TSLocalized(@"AdvancedFind.Cancel", @"Cancel")];
-    cancel.keyEquivalent = @"\r";
     NSButton *replace = [alert addButtonWithTitle:TSLocalized(@"TeXRootSearch.Confirm.Replace", @"Replace")];
-    replace.keyEquivalent = @"";
-    replace.hasDestructiveAction = YES;
+    replace.keyEquivalent = @"\r";
+    NSButton *cancel = [alert addButtonWithTitle:TSLocalized(@"AdvancedFind.Cancel", @"Cancel")];
+    cancel.keyEquivalent = @"\e";
     __weak typeof(self) weakSelf = self;
     [self presentAlert:alert answer:^(NSModalResponse response) {
         typeof(self) controller = weakSelf;
         if (!controller)
             return;
-        if (response != NSAlertSecondButtonReturn || approval.request != TSReplaceRequest || controller.model != approval.model) {
+        if (response != NSAlertFirstButtonReturn || approval.request != TSReplaceRequest || controller.model != approval.model) {
             controller.replacing = NO;
             [controller updateFromModel];
             return;

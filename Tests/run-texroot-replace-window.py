@@ -25,8 +25,12 @@ DOCUMENT = ['TSTeXRootProject.m', 'TSRootFileResolver.m', 'TSSourceMagicComments
 
 
 MUTATIONS = {
-    'Return presses Replace': ('TSTeXRootSearchWindowController+Replace.m', '    cancel.keyEquivalent = @"\\r";\n', ''),
-    'Replace is not marked destructive': ('TSTeXRootSearchWindowController+Replace.m', '    replace.hasDestructiveAction = YES;\n', ''),
+    'Cancel is the default button': ('TSTeXRootSearchWindowController+Replace.m', '    replace.keyEquivalent = @"\\r";\n    NSButton *cancel = [alert addButtonWithTitle:TSLocalized(@"AdvancedFind.Cancel", @"Cancel")];\n    cancel.keyEquivalent = @"\\e";\n', '    replace.keyEquivalent = @"";\n    NSButton *cancel = [alert addButtonWithTitle:TSLocalized(@"AdvancedFind.Cancel", @"Cancel")];\n    cancel.keyEquivalent = @"\\r";\n'),
+    'Escape does not press Cancel': ('TSTeXRootSearchWindowController+Replace.m', '    cancel.keyEquivalent = @"\\e";\n', ''),
+    'Replace is red': ('TSTeXRootSearchWindowController+Replace.m', '    replace.keyEquivalent = @"\\r";\n', '    replace.keyEquivalent = @"\\r";\n    replace.hasDestructiveAction = YES;\n'),
+    'Cancel comes first as before': ('TSTeXRootSearchWindowController+Replace.m', '    NSButton *replace = [alert addButtonWithTitle:TSLocalized(@"TeXRootSearch.Confirm.Replace", @"Replace")];\n    replace.keyEquivalent = @"\\r";\n    NSButton *cancel = [alert addButtonWithTitle:TSLocalized(@"AdvancedFind.Cancel", @"Cancel")];\n    cancel.keyEquivalent = @"\\e";\n', '    NSButton *cancel = [alert addButtonWithTitle:TSLocalized(@"AdvancedFind.Cancel", @"Cancel")];\n    cancel.keyEquivalent = @"\\e";\n    NSButton *replace = [alert addButtonWithTitle:TSLocalized(@"TeXRootSearch.Confirm.Replace", @"Replace")];\n    replace.keyEquivalent = @"\\r";\n'),
+    'the second button replaces': ('TSTeXRootSearchWindowController+Replace.m', '        if (response != NSAlertFirstButtonReturn || approval.request', '        if (response != NSAlertSecondButtonReturn || approval.request'),
+    'any answer but Cancel replaces': ('TSTeXRootSearchWindowController+Replace.m', '        if (response != NSAlertFirstButtonReturn || approval.request', '        if (response == NSAlertSecondButtonReturn || approval.request'),
     'check 1 is skipped': ('TSTeXRootSearchWindowController+Replace.m', '            if (changed.count) {\n                [controller showChangedFiles:changed];', '            if (NO) {\n                [controller showChangedFiles:changed];'),
     'check 2 is skipped': ('TSTeXRootReplaceRun.m', '            if (changed.count) {\n                self.report.changedFiles = changed;', '            if (NO) {\n                self.report.changedFiles = changed;'),
     'a file added is not seen': ('TSTeXRootReplaceRun.m', '            [changed addObject:file.relativePath];\n    return changed.array;', '            ;\n    return changed.array;'),

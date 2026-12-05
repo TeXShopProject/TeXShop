@@ -171,6 +171,14 @@ static NSMutableArray<NSAlert *> *Alerts;
 static NSModalResponse (^Answer)(NSAlert *alert);
 static NSMutableArray<NSString *> *OpenedTexts;
 
+/// The confirmation of Replace All: Replace first (the default button, on the trailing side), then Cancel.
+static BOOL IsConfirmation(NSAlert *alert)
+{
+    return alert.buttons.count == 2 && [alert.buttons[0].title isEqualToString:TSAdvancedFindLocalized(@"TeXRootSearch.Confirm.Replace", @"")]
+        && [alert.buttons[1].title isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.Cancel", @"")];
+}
+static const NSModalResponse ReplaceAnswer = NSAlertFirstButtonReturn, CancelAnswer = NSAlertSecondButtonReturn;
+
 static TSTeXRootSearchWindowController *OpenWindowFinding(BOOL backups, NSString *find, NSString *replace, TSRegexFindOptions options)
 {
     TSAdvancedFindController *controller = MakeController();
@@ -186,7 +194,7 @@ static TSTeXRootSearchWindowController *OpenWindowFinding(BOOL backups, NSString
     // As a sheet: answered in a later turn of the run loop.
     window.alertPresenter = ^(NSAlert *alert, void (^answer)(NSModalResponse)) {
         [Alerts addObject:alert];
-        NSModalResponse response = Answer ? Answer(alert) : (alert.buttons.count > 1 && alert.buttons[1].hasDestructiveAction ? NSAlertSecondButtonReturn : NSAlertFirstButtonReturn);
+        NSModalResponse response = Answer ? Answer(alert) : (IsConfirmation(alert) ? ReplaceAnswer : NSAlertFirstButtonReturn);
         dispatch_async(dispatch_get_main_queue(), ^{ answer(response); });
     };
     [window openForRootURL:[NSURL fileURLWithPath:PathOf(@"thesis.tex")] environment:Environment() mode:TSTeXRootSearchModeReplace setName:nil];
@@ -234,18 +242,35 @@ static void TestReplaceAll(void)
     NSString *twoText = [Documents[@"chapters/two.tex"].view.string copy];
 
     // Cancel: nothing.
-    Answer = ^NSModalResponse(NSAlert *alert) { return NSAlertFirstButtonReturn; };
+    Answer = ^NSModalResponse(NSAlert *alert) { return CancelAnswer; };
     [window replaceAll:nil];
     Spin(^BOOL { return Alerts.count == 1 && Idle(window); }, 30);
     NSAlert *confirm = Alerts.firstObject;
     Check([confirm.messageText isEqualToString:@"Replace 5 matches in 4 files?"]
           && [confirm.informativeText isEqualToString:@"3 files that are not open will be changed on the disk. You can’t undo this action."],
           [NSString stringWithFormat:@"the confirmation: %@ / %@", confirm.messageText, confirm.informativeText]);
-    Check([confirm.buttons[0].keyEquivalent isEqualToString:@"\r"] && confirm.buttons[1].keyEquivalent.length == 0 && confirm.buttons[1].hasDestructiveAction
-          && [confirm.buttons[0].title isEqualToString:@"Cancel"] && [confirm.buttons[1].title isEqualToString:@"Replace"],
-          @"Cancel is the default button, Replace is destructive and has no key");
+    // As the Human Interface Guidelines ask: Replace is the first button (the default, on the trailing side) with Return,
+    // Cancel the second (on its leading side) with Escape; Replace is not red, since the user chose it.
+    Check(IsConfirmation(confirm) && [confirm.buttons[0].title isEqualToString:@"Replace"] && [confirm.buttons[1].title isEqualToString:@"Cancel"],
+          [NSString stringWithFormat:@"the buttons in order: Replace, Cancel (%@)", [[confirm.buttons valueForKey:@"title"] componentsJoinedByString:@", "]]);
+    Check([confirm.buttons[0].keyEquivalent isEqualToString:@"\r"] && confirm.buttons[0].keyEquivalentModifierMask == 0
+          && [confirm.buttons[1].keyEquivalent isEqualToString:@"\e"] && confirm.buttons[1].keyEquivalentModifierMask == 0,
+          @"Return presses Replace, Escape presses Cancel");
+    Check(!confirm.buttons[0].hasDestructiveAction && !confirm.buttons[1].hasDestructiveAction, @"Replace is not marked destructive");
+    Check(confirm.alertStyle == NSAlertStyleWarning, @"the confirmation keeps the warning style");
     Check([Read(@"chapters/one.tex") isEqualToString:one] && [Documents[@"chapters/two.tex"].view.string isEqualToString:twoText] && !window.replacing
           && ![NSFileManager.defaultManager fileExistsAtPath:PathOf(@"TeXShop Backups")], @"Cancel replaces nothing and saves no backup");
+    // Escape, the window closing and any other answer but Replace (the first button) replace nothing either.
+    for (NSNumber *other in @[@(NSModalResponseCancel), @(NSModalResponseAbort), @(NSModalResponseStop), @(NSModalResponseOK), @(NSAlertThirdButtonReturn)]) {
+        [Alerts removeAllObjects];
+        Answer = ^NSModalResponse(NSAlert *alert) { return IsConfirmation(alert) ? other.integerValue : NSAlertFirstButtonReturn; };
+        [window replaceAll:nil];
+        Spin(^BOOL { return Alerts.count >= 1 && Idle(window); }, 30);
+        Check(Alerts.count == 1 && IsConfirmation(Alerts.firstObject) && [Read(@"chapters/one.tex") isEqualToString:one]
+              && [Documents[@"chapters/two.tex"].view.string isEqualToString:twoText] && !window.replacing && window.replaceAllButton.enabled,
+              [NSString stringWithFormat:@"the answer %ld replaces nothing", (long)other.integerValue]);
+    }
+    Answer = ^NSModalResponse(NSAlert *alert) { return CancelAnswer; };
     TSAdvancedFindSettings *settings = window.findController.settings;
     Check(settings.recentSearches.count == 0 && settings.replaceHistory.count == 0, @"a cancelled Replace All goes into no recent searches (#94)");
 
@@ -470,7 +495,7 @@ static void TestChecks(void)
     Answer = ^NSModalResponse(NSAlert *alert) {
         if (alert.buttons.count > 1) {
             Write(@"auxiliary/conventions.tex", @"% !TEX root = ../thesis.tex\nchanged meanwhile\n");
-            return NSAlertSecondButtonReturn;
+            return ReplaceAnswer;
         }
         return NSAlertFirstButtonReturn;
     };
@@ -571,7 +596,7 @@ static void TestFailures(void)
           [NSString stringWithFormat:@"changed meanwhile: %@", report.informativeText]);
     // The report's second button opens the text as approved.
     [Alerts removeAllObjects];
-    Answer = ^NSModalResponse(NSAlert *alert) { return NSAlertSecondButtonReturn; }; // Replace, then the report's second button
+    Answer = ^NSModalResponse(NSAlert *alert) { return IsConfirmation(alert) ? ReplaceAnswer : NSAlertSecondButtonReturn; }; // Replace, then the report's second button
     Spin(^BOOL { return Idle(window) && model.canReplaceAll; }, 30);
     window.runMade = ^(TSTeXRootReplaceRun *run) {
         run.applierMade = ^(TSTeXRootDocumentApplier *applier) {
@@ -599,9 +624,9 @@ static void TestRoundOne(void)
     TestDocument *two = Documents[@"chapters/two.tex"];
     NSString *twoText = [two.view.string copy];
     Answer = ^NSModalResponse(NSAlert *alert) {
-        if (alert.buttons.count > 1 && alert.buttons[1].hasDestructiveAction) {
+        if (IsConfirmation(alert)) {
             two.view.editable = NO;
-            return NSAlertSecondButtonReturn;
+            return ReplaceAnswer;
         }
         return NSAlertFirstButtonReturn;
     };
@@ -626,12 +651,12 @@ static void TestRoundOne(void)
             reopened.view.editable = variant == 1;
         };
         Answer = ^NSModalResponse(NSAlert *alert) {
-            if (alert.buttons.count > 1 && alert.buttons[1].hasDestructiveAction) {
+            if (IsConfirmation(alert)) {
                 if (variant < 2)
                     reopen();
                 else
                     OnCollect = ^{ if (!reopened) { reopen(); reopened.view.editable = YES; } };
-                return NSAlertSecondButtonReturn;
+                return ReplaceAnswer;
             }
             return NSAlertFirstButtonReturn;
         };
@@ -679,7 +704,7 @@ static void TestRoundOne(void)
     NSString *one = Read(@"chapters/one.tex");
     Answer = ^NSModalResponse(NSAlert *alert) {
         PrepareDelay = 2000000;
-        return alert.buttons.count > 1 ? NSAlertSecondButtonReturn : NSAlertFirstButtonReturn;
+        return IsConfirmation(alert) ? ReplaceAnswer : NSAlertFirstButtonReturn;
     };
     [window replaceAll:nil];
     Spin(^BOOL { return window.run != nil; }, 30);
@@ -872,17 +897,21 @@ static void TestLanguage(void)
         for (NSString *text in @[title, disk, done])
             Check(![text containsString:@"%"] && [text containsString:n.stringValue] && text.length > 4, [NSString stringWithFormat:@"%@ with %lu", text, count]);
     }
-    // The confirmation's button as the sheet shows it: in Japanese 「置換」 (decision 29), not the panel's 「置き換え」.
+    // The confirmation's buttons as the sheet shows them: in Japanese 「置換」 then 「キャンセル」.
     MakeProject();
     Alerts = [NSMutableArray array];
-    Answer = ^NSModalResponse(NSAlert *alert) { return NSAlertFirstButtonReturn; };
+    Answer = ^NSModalResponse(NSAlert *alert) { return IsConfirmation(alert) ? CancelAnswer : NSAlertFirstButtonReturn; };
     TSTeXRootSearchWindowController *window = OpenWindow(NO);
     [window replaceAll:nil];
     Spin(^BOOL { return Alerts.count >= 1 && Idle(window); }, 30);
     Answer = nil;
     NSString *language = NSBundle.mainBundle.preferredLocalizations.firstObject;
-    Check(Alerts.firstObject.buttons.count == 2 && [Alerts.firstObject.buttons[1].title isEqualToString:TSAdvancedFindLocalized(@"TeXRootSearch.Confirm.Replace", @"")]
-          && (![language isEqualToString:@"ja"] || [Alerts.firstObject.buttons[1].title isEqualToString:@"置換"]), [@"the confirmation's button: " stringByAppendingString:Alerts.firstObject.buttons.lastObject.title ?: @""]);
+    Check(IsConfirmation(Alerts.firstObject) && Alerts.firstObject.buttons[0].title.length && Alerts.firstObject.buttons[1].title.length
+          && ![Alerts.firstObject.buttons[0].title isEqualToString:Alerts.firstObject.buttons[1].title]
+          && (![language isEqualToString:@"ja"] || ([Alerts.firstObject.buttons[0].title isEqualToString:@"置換"] && [Alerts.firstObject.buttons[1].title isEqualToString:@"キャンセル"])),
+          [@"the confirmation's buttons: " stringByAppendingString:[[Alerts.firstObject.buttons valueForKey:@"title"] componentsJoinedByString:@", "] ?: @""]);
+    Check([Alerts.firstObject.buttons[0].keyEquivalent isEqualToString:@"\r"] && [Alerts.firstObject.buttons[1].keyEquivalent isEqualToString:@"\e"],
+          [@"Return and Escape in " stringByAppendingString:language ?: @""]);
     if ([language isEqualToString:@"en"]) {
         Check([[NSString localizedStringWithFormat:TSAdvancedFindLocalized(@"TeXRootSearch.Confirm.Title", @""), 1UL, 1UL] isEqualToString:@"Replace 1 match in 1 file?"]
               && [[NSString localizedStringWithFormat:TSAdvancedFindLocalized(@"TeXRootSearch.Confirm.Disk", @""), 1UL] hasPrefix:@"1 file that is not open will be changed"]
