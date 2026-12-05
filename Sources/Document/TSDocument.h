@@ -1145,6 +1145,7 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void)checkATaskStatusFromTerminationRoutine: (NSTask *)theTask;
 
 - (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine;
+- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand: (BOOL)usersOwnCommand;
 
 - (void) completeSaveFinished;
 - (void) autosaveFinished: (NSDocument *)doc didSave:(BOOL)didSave contextInfo:(void *)contextInfo;

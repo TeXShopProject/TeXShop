@@ -53,7 +53,7 @@
 "Currently open files retain their old encoding." = "Currently open files retain their old encoding.";
 "Drag && Drop" = "Drag && Drop";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths.";
-"%@ was not found. Correct the command in Settings > Typesetting." = "%@ was not found. Correct the command in Settings > Typesetting.";
+"%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX." = "%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX.";
 "Can't find required tool." = "Can't find required tool.";
 "Typesetting engine cannot be found." = "Typesetting engine cannot be found.";
 "The source LaTeX document cannot be found." = "The source LaTeX document cannot be found.";

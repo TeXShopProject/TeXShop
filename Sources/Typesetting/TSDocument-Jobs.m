@@ -1323,6 +1323,12 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 
 - (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine
 {
+    return [self startTask:task running:leafname withArgs:args inDirectoryContaining:sourcePath withEngine:theEngine usersOwnCommand:NO];
+}
+
+// usersOwnCommand: the command is a Personal Script, which the engine profiles do not set.
+- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand: (BOOL)usersOwnCommand
+{
 	BOOL            isFile;
 	BOOL            isExecutable;
     NSURL           *myFileURL, *myCurrentDirectoryURL;
@@ -1368,16 +1374,9 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 	else
 		isExecutable = [[NSFileManager defaultManager] isExecutableFileAtPath: filename];
 	if (filename == nil || [filename length] == 0 || isExecutable == FALSE) {
-        // The programs of the Personal Scripts, read as the typesetting reads them.
-        NSMutableArray<NSString *> *personalPrograms = [NSMutableArray array];
-        for (NSString *key in @[LatexScriptCommandKey, TexScriptCommandKey]) {
-            NSString *program = [self separate:[[SUD stringForKey:key] stringByExpandingTildeInPath] into:[NSMutableArray array]];
-            if (program.length > 0)
-                [personalPrograms addObject:program];
-        }
         NSBeginAlertSheet(NSLocalizedString(@"Can't find required tool.", @"Can't find required tool."),
                           nil, nil, nil, [textView window], nil, nil, nil, nil, @"%@",
-                          TSMissingProgramAdvice(leafname, filename, personalPrograms));
+                          TSMissingProgramAdvice(leafname, filename, usersOwnCommand));
         return FALSE;
     }
 	
@@ -1665,6 +1664,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 				}
 			} else
      */
+            BOOL personalScriptCommand = NO;
             if (whichEngineLocal == MetapostEngine) {
 				NSString* mpEngineString = @"metapostwrap";
 				enginePath = [[NSBundle mainBundle] pathForResource:mpEngineString ofType:nil inDirectory:@"Shellscripts"];
@@ -1732,7 +1732,8 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 								myEngine = [[SUD stringForKey:LatexCommandKey] stringByExpandingTildeInPath]; // 1.35 (D)
 							else
 								myEngine = [[SUD stringForKey:TexCommandKey] stringByExpandingTildeInPath]; // 1.35 (D)
-						}
+						} else
+							personalScriptCommand = YES;
 							
 						break;
 						
@@ -1780,7 +1781,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 			NSArray *ghostscriptFolders = (theScript == kTypesetViaGhostScript) ? TSGhostscriptFoldersForCommand(enginePath, args) : nil;
 			if ((ghostscriptFolders != nil) && ! [self ghostscriptIsAvailableAlsoIn: ghostscriptFolders]) {
 				self.texTask = nil;
-			} else if ([self startTask: self.texTask running: enginePath withArgs: args inDirectoryContaining: sourcePath withEngine:whichEngineLocal] == FALSE) {
+			} else if ([self startTask: self.texTask running: enginePath withArgs: args inDirectoryContaining: sourcePath withEngine:whichEngineLocal usersOwnCommand:personalScriptCommand] == FALSE) {
 		//		[self.inputPipe release];
 		//		[self.outputPipe release];
 		//		[self.texTask release];

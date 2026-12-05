@@ -53,7 +53,7 @@
 "Currently open files retain their old encoding." = "Arquivos abertos continuarão a manter a codificação antiga.";
 "Drag && Drop" = "Arrastar && Soltar";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Instale a versão mais recente do TeX Live ou do MacTeX. Depois, em Ajustes > Composição, escolha um perfil em “Perfil do motor” e, em seguida, escolha “Detectar caminhos”.";
-"%@ was not found. Correct the command in Settings > Typesetting." = "%@ não foi encontrado. Corrija o comando em Ajustes > Composição.";
+"%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX." = "%@ não foi encontrado. Corrija o comando em Ajustes > Composição ou instale a versão mais recente do TeX Live ou do MacTeX.";
 "Can't find required tool." = "Não foi possível encontrar a ferramenta necessária.";
 "Typesetting engine cannot be found." = "O motor de composição não foi encontrado.";
 "The source LaTeX document cannot be found." = "O fonte do documento LaTeX não pode ser encontrado.";

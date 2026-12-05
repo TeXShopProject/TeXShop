@@ -52,7 +52,7 @@
 "Currently open files retain their old encoding." = "Gerade geöffnete Dateien behalten ihre alte Codierung.";
 "Drag && Drop" = "Drag && Drop";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Installieren Sie die neueste Version von TeX Live oder MacTeX. Wählen Sie danach unter Einstellungen > Satz ein Profil unter „Engine-Profil“ und dann „Pfade erkennen“.";
-"%@ was not found. Correct the command in Settings > Typesetting." = "%@ wurde nicht gefunden. Korrigieren Sie den Befehl unter Einstellungen > Satz.";
+"%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX." = "%@ wurde nicht gefunden. Korrigieren Sie den Befehl unter Einstellungen > Satz oder installieren Sie die neueste Version von TeX Live oder MacTeX.";
 "Can't find required tool." = "Das benötigte Hilfsprogramm kann nicht gefunden werden.";
 "Typesetting engine cannot be found." = "Das Satzprogramm kann nicht gefunden werden.";
 "The source LaTeX document cannot be found." = "Das LaTeX-Quelldokument kann nicht gefunden werden.";

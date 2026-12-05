@@ -53,7 +53,7 @@
 "Currently open files retain their old encoding." = "Les fichiers déjà ouverts gardent leurs encodages.";
 "Drag && Drop" = "Glisser && Déposer";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Installez la dernière version de TeX Live ou de MacTeX. Ensuite, dans Réglages > Composition, choisissez un profil dans « Profil du moteur », puis choisissez « Détecter les chemins ».";
-"%@ was not found. Correct the command in Settings > Typesetting." = "%@ est introuvable. Corrigez la commande dans Réglages > Composition.";
+"%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX." = "%@ est introuvable. Corrigez la commande dans Réglages > Composition ou installez la dernière version de TeX Live ou de MacTeX.";
 "Can't find required tool." = "Impossible de trouver l’outil requis.";
 "Typesetting engine cannot be found." = "Le moteur TeX n'a pas été trouvé.";
 "The source LaTeX document cannot be found." = "Le document source LaTeX est introuvable.";
