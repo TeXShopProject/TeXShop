@@ -27,6 +27,7 @@ jumps, from typesetting and from state restoration are checked in the sources.
 """
 import argparse, os, re, subprocess, sys, tempfile
 from pathlib import Path
+from mutation_outcome import require_failed_check
 from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args, source_file
 
@@ -40,10 +41,16 @@ MUTATIONS = {
         'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 495;\n', 'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 999;\n'),
     'minimum-too-weak': ('TSFullSplitDivider.m',
         'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 495;\n', 'static const NSLayoutPriority TSFullSplitMinimumWidthPriority = 240;\n'),
+    # A drag of the divider folds a side at another width than half its minimum; a drag out of
+    # the edge still uses the shared half.
     'fold-at-the-minimum': ('TSFullSplitDivider.m',
-        '    CGFloat proposed = pointer - self.grabOffset, half = minimum / 2;\n', '    CGFloat proposed = pointer - self.grabOffset, half = minimum;\n'),
+        '    NSView *side = [self sideFoldedAtPosition:pointer - self.grabOffset];\n',
+        '    CGFloat proposed = pointer - self.grabOffset, half = minimum;\n'
+        '    NSView *side = proposed < half ? splitView.subviews.firstObject : proposed > [self sharedWidth] - half ? splitView.subviews.lastObject : nil;\n'),
     'fold-only-at-the-edge': ('TSFullSplitDivider.m',
-        '    CGFloat proposed = pointer - self.grabOffset, half = minimum / 2;\n', '    CGFloat proposed = pointer - self.grabOffset, half = 10;\n'),
+        '    NSView *side = [self sideFoldedAtPosition:pointer - self.grabOffset];\n',
+        '    CGFloat proposed = pointer - self.grabOffset, half = 10;\n'
+        '    NSView *side = proposed < half ? splitView.subviews.firstObject : proposed > [self sharedWidth] - half ? splitView.subviews.lastObject : nil;\n'),
     'narrow-window-minimum-fixed': ('TSFullSplitDivider.m',
         '            width.constant = minimum;\n', '            ;\n'),
     'delegate-again': ('TSFullSplitDivider.m',
@@ -54,8 +61,12 @@ MUTATIONS = {
         '        ? offset : thickness / 2;\n', '        ? thickness / 2 : thickness / 2;\n'),
     'press-not-watched': ('TSFullSplitDivider.m',
         '            [weakSelf notePress:event];\n', ''),
+    # The side dragged out of its edge opens at once, however near the edge the pointer is.
     'edge-opens-at-once': ('TSFullSplitDivider.m',
-        '        if (width < minimum / 2) {\n', '        if (width < 0) {\n'),
+        '        NSView *folded = [self sideFoldedAtPosition:x];\n',
+        '        NSView *folded = [self sideFoldedAtPosition:x];\n'
+        '        if (folded == (leading ? splitView.subviews.firstObject : splitView.subviews.lastObject))\n'
+        '            folded = nil;\n'),
 
     'fold-remembered': ('TSFullSplitDivider.m',
         '                [self putBackRememberedShare];\n                if (self.shareAtDragStart > 0)\n',
@@ -505,9 +516,18 @@ static NSSplitView *SplitPreview(TSDocument *doc, BOOL sideBySide) {
     return parts;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     for (NSString *name in @[@"TSConsoleWindow", @"TSFullSplitWindow", @"TSHTMLWindow", @"TSLogWindow",
                              @"TSPreviewWindow", @"TSTextEditorWindow"]) Register(name, NSWindow.class);
     Register(@"MyPDFView", NSView.class);
@@ -979,7 +999,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-full-split-fold-') as tmp:
     result = subprocess.run([str(tmp / 'probe'), str(nib)], capture_output=True, text=True, timeout=300,
                             env={**os.environ, 'CFFIXED_USER_HOME': str(home), 'TMPDIR': str(tmp) + '/'})
     print(result.stdout, end='')
-    if result.returncode:
+    if args.mutation and require_failed_check(args.mutation, result) or not args.mutation and result.returncode:
         failures.append('probe')
 
 if args.mutation:

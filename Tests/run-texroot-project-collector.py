@@ -7,6 +7,7 @@ character that does not round-trip, a byte order mark, CRLF, read-only and unrea
 past line 20, an open document whose unsaved text names the root). TSSourceMagicComments, which -dataEncoding: now
 uses, is compared with the old code kept below word for word. With --mutations, five broken copies must be caught."""
 from pathlib import Path
+from mutation_outcome import require_failed_check
 import os, subprocess, sys, tempfile
 
 root = Path(__file__).resolve().parents[1]
@@ -318,7 +319,8 @@ MUTATIONS = {
     'whole-head-gate': ('if (!TSTeXRootPlainASCII(lines.bytes, lines.length))', 'if (!TSTeXRootPlainASCII(head.bytes, head.length))'),
     'inner-no-cancel': ('                if (self.cancelled)\n                    return TSTeXRootJudgementNo;\n                NSData *piece = [handle readDataUpToLength:TSTeXRootReadPiece error:outError];', '                NSData *piece = [handle readDataUpToLength:TSTeXRootReadPiece error:outError];'),
     'trust-ascii': ('                    belongs = [self text:judging.text ofURL:url namesRoot:rootIdentifier];', '                    belongs = YES;'),
-    'magic-order': ('[line rangeOfString:@"%!TEX encoding ="];\n        NSUInteger offset = 16;', '[line rangeOfString:@"% !TEX encoding ="];\n        NSUInteger offset = 17;'),
+    # The first marker looked for is the spaced one, with its offset: %!TEX encoding is never found.
+    'magic-order': ('[line rangeOfString:@"%!TEX encoding ="];\n        *offset = 16;', '[line rangeOfString:@"% !TEX encoding ="];\n        *offset = 17;'),
 }
 
 def run(texts):
@@ -341,9 +343,13 @@ if '--mutations' in sys.argv:
     for name, edits in MUTATIONS.items():
         changed = dict(sources)
         for a, b in (edits if isinstance(edits, list) else [edits]):
+            # The text to change is in exactly one place of the sources; otherwise the mutation cannot be made.
+            places = sum(t.count(a) for t in changed.values())
+            if places != 1:
+                raise SystemExit('FAIL: mutation %s cannot be made: %d places for %r' % (name, places, a[:80]))
             target = next(n for n, t in changed.items() if a in t)
             changed[target] = changed[target].replace(a, b, 1)
-        if run(changed).returncode == 0:
+        if not require_failed_check(name, run(changed)):
             raise SystemExit('FAIL: mutation %s was not detected' % name)
         print('detected mutation', name)
 

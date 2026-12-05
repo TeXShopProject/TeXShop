@@ -47,8 +47,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-pdf-printing-') as td:
     source = root/'Sources/Preview/TSPDFPrinting.m'
     if mutation:
         text = source.read_text()
-        old, new = {'no-rotate': ('settings[TSPDFPrintAutoRotateKey] = @YES;', 'settings[TSPDFPrintAutoRotateKey] = @NO;'),
-                    'actual-size': ('settings[TSPDFPrintScalingModeKey] = @(kPDFPrintPageScaleToFit);', 'settings[TSPDFPrintScalingModeKey] = @(kPDFPrintPageScaleNone);'),
+        # The defaults before the first print (the choices kept from a print are still taken).
+        old, new = {'no-rotate': ('settings[TSPDFPrintAutoRotateKey] = kept[TSPDFPrintAutoRotateKey] ?: @YES;', 'settings[TSPDFPrintAutoRotateKey] = kept[TSPDFPrintAutoRotateKey] ?: @NO;'),
+                    'actual-size': ('settings[TSPDFPrintScalingModeKey] = kept[TSPDFPrintScalingModeKey] ?: @(kPDFPrintPageScaleToFit);', 'settings[TSPDFPrintScalingModeKey] = kept[TSPDFPrintScalingModeKey] ?: @(kPDFPrintPageScaleNone);'),
                     'first-page-rotation': ('if ((first.rotation / 90) % 2)', 'if (0)'),
                     'shared-info': ('NSPrintInfo *printInfo = [documentPrintInfo copy];', 'NSPrintInfo *printInfo = documentPrintInfo;'),
                     'document-print-info': ('    objc_setAssociatedObject(document,', '    document.printInfo = [document.printInfo copy]; [document.printInfo.dictionary addEntriesFromDictionary:kept];\n    objc_setAssociatedObject(document,'),
@@ -57,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-pdf-printing-') as td:
                     'spool-after-save': ('    if (savedBefore && ! savedAfter)\n        return NO;', ''),
                     'empty-field': ('if (sender.objectValue == nil || sender.integerValue < 1) {', 'if (0) {'),
                     'summary-kvo': ('+ (NSSet<NSString *> *)keyPathsForValuesAffectingLocalizedSummaryItems', '+ (NSSet<NSString *> *)unusedKeyPaths')}[mutation]
-        assert old in text; source = t/'TSPDFPrinting.m'; source.write_text(text.replace(old, new))
+        assert text.count(old) == 1, mutation; source = t/'TSPDFPrinting.m'; source.write_text(text.replace(old, new))
     make_pdf(t/'mixed.pdf', MIXED); make_pdf(t/'rotated-first.pdf', ROTATED_FIRST)
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit', *include_args(root), '-I', str(root/'Tests'),
                     str(root/'Tests/PDFPrinting.m'), str(source), '-o', str(t/'probe')], check=True)

@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, not_made, report
 
 root = Path(__file__).resolve().parents[1]
 SOURCE = 'Sources/App/HelpDocuments.m'
@@ -21,7 +22,8 @@ INTERFACES = root / 'Resources/Interfaces'
 
 MUTATIONS = {
     # No fallback: languages without a copy find nothing again.
-    'no-fallback': ('    if (fileName == nil)\n        fileName =', '    if (NO)\n        fileName ='),
+    'no-fallback': ('    if (fileName == nil)\n        fileName = [[NSBundle mainBundle] pathForResource:@"TeXLiveDocumentation"',
+                    '    if (NO)\n        fileName = [[NSBundle mainBundle] pathForResource:@"TeXLiveDocumentation"'),
     # The fallback opens another translation instead of the English document.
     'french-fallback': ('inDirectory:nil forLocalization:@"en"]', 'inDirectory:nil forLocalization:@"fr"]'),
     # The English document always wins, also where a translation exists.
@@ -95,8 +97,7 @@ def run(source_text, work):
     built = subprocess.run(['clang', '-fobjc-arc', '-framework', 'Cocoa', str(probe), '-o', str(app / 'Contents/MacOS/probe')],
                            capture_output=True, text=True)
     if built.returncode != 0:
-        failures.append('probe did not compile:\n' + built.stderr[-3000:])
-        return
+        broken('the probe did not compile:\n' + built.stderr[-3000:])
     env = {**os.environ, 'HOME': str(work / 'home'), 'CFFIXED_USER_HOME': str(work / 'home'), 'TMPDIR': str(work) + '/'}
     for language in languages:
         name = language[:-6]
@@ -105,6 +106,8 @@ def run(source_text, work):
         out = subprocess.run([str(app / 'Contents/MacOS/probe'), '-AppleLanguages', f'({name})'],
                              capture_output=True, text=True, timeout=60, env=env)
         line = out.stdout.strip()
+        if out.returncode:
+            broken(f'{name}: the probe ended with status {out.returncode}: {out.stderr[-500:]}')
         if '\t' not in line:
             failures.append(f'{name}: probe printed {line!r} {out.stderr[-500:]!r}')
             continue
@@ -156,8 +159,11 @@ def links():
     for pdf in sorted(INTERFACES.glob('*.lproj/TeXLiveDocumentation.pdf')):
         out = subprocess.run([qpdf, '--qdf', '--object-streams=disable', str(pdf), '-'], capture_output=True)
         data = out.stdout
-        uris = re.findall(rb'/URI \(([^)]*)\)', data)
         name = pdf.relative_to(root)
+        # qpdf ends with 3 when it only warns. A qpdf that could not read the PDF gives no links to check.
+        if out.returncode not in (0, 3) or not data.startswith(b'%PDF'):
+            broken(f'qpdf could not read {name} (status {out.returncode}): {out.stderr.decode(errors="replace")[-500:]}')
+        uris = re.findall(rb'/URI \(([^)]*)\)', data)
         check(len(uris) >= 10, f'{name}: {len(uris)} links')
         check(not any(u.startswith(b'file:') for u in uris), f'{name}: links to installed files')
         check(b'https://texdoc.org' in uris, f'{name}: links to texdoc.org')
@@ -166,13 +172,8 @@ def links():
 def main():
     args = sys.argv[1:]
     if args == ['--mutations']:
-        bad = []
-        for name in MUTATIONS:
-            r = subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True)
-            ok = r.returncode != 0
-            print(('PASS: detected' if ok else 'FAIL: missed') + f' mutation {name}: ' + (r.stdout.strip().splitlines() or [''])[0])
-            if not ok:
-                bad.append(name)
+        bad = [name for name in MUTATIONS
+               if not report(name, subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True))]
         sys.exit(1 if bad else 0)
     text = (root / SOURCE).read_text()
     overrides = {}
@@ -180,8 +181,8 @@ def main():
         mutation = MUTATIONS[args[1]]
         path, old, new = mutation if len(mutation) == 3 else (SOURCE, *mutation)
         original = text if path == SOURCE else (root / path).read_text(encoding='utf-8')
-        if old not in original:
-            raise SystemExit(f'mutation {args[1]}: text not found')
+        if original.count(old) != 1:
+            not_made(args[1], f'{original.count(old)} places for the text to change in {path}')
         if path == SOURCE:
             text = original.replace(old, new, 1)
         else:

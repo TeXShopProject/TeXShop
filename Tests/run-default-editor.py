@@ -2,6 +2,7 @@
 """Make Default Editor asks the system once, for the content type that .tex files get (issue #86:
 one confirmation for each content type that lists .tex was too many)."""
 from pathlib import Path
+from mutation_outcome import replace_counted, require_failed_check
 import subprocess, sys, tempfile
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/App/TSAppDelegate.m').read_text(encoding='latin-1')
@@ -9,13 +10,15 @@ start = source.index('- (void)makeDefaultEditor:(id)sender;')
 method = source[start:source.index('\n}\n', start) + 3]
 if 'LSSetDefaultRoleHandlerForContentType' in source:
     raise SystemExit('FAIL: the deprecated LaunchServices call is still used')
-method = method.replace('[[NSWorkspace sharedWorkspace] setDefaultApplicationAtURL:', '[StubWorkspace() setDefaultApplicationAtURL:')
-method = method.replace('[NSApp presentError: error];', 'Presented(error);')
+# The probe answers for NSWorkspace and NSApp: each call is replaced once, or the probe would ask the system.
+for old, new in (('[[NSWorkspace sharedWorkspace] setDefaultApplicationAtURL:', '[StubWorkspace() setDefaultApplicationAtURL:'),
+                 ('[NSApp presentError: error];', 'Presented(error);')):
+    assert method.count(old) == 1, old
+    method = method.replace(old, new)
 mutation = sys.argv[1] if len(sys.argv) > 1 else ''
 def mutate(a, b):
     global method
-    assert method.count(a) == 1, a
-    method = method.replace(a, b)
+    method = replace_counted(method, a, b, mutation)
 if mutation == 'fixed-type':
     mutate('[UTType typeWithFilenameExtension: @"tex"]', '[UTType typeWithIdentifier: @"edu.uo.texshop.tex"]')
 elif mutation == 'every-type':
@@ -67,7 +70,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-default-') as tmp:
     r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
     print(r.stdout.strip())
     if mutation:
-        if r.returncode == 0: raise SystemExit('FAIL: mutation %s was not detected' % mutation)
+        if not require_failed_check(mutation, r): raise SystemExit('FAIL: mutation %s was not detected' % mutation)
         print('detected mutation', mutation)
     elif r.returncode: raise SystemExit(r.stderr or 'FAIL')
     else: print('PASS: one request, for the content type of .tex files, for this application; failures other than cancelling are reported')

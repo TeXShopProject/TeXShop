@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from mutation_outcome import not_made, report
 
 root = Path(__file__).resolve().parents[1]
 TOP = ['showHelp', 'displayManual', 'displayGettingStartedTeXShop', '-', 'displayCommandCompletionQuickStart', 'displayCommandCompletionDocumentation',
@@ -51,10 +52,10 @@ OWN = {'es': {'displayTeXLiveDocumentation'}, 'pt': {'displayTeXLiveDocumentatio
 TRANSLATIONS = {'ja': ['Command Completion Quick Start.pdf', 'Command Completion For TeXShop.pdf'],
                 'fr': ['Command Completion Quick Start.pdf']}
 MUTATIONS = {
-    # The supplements item comes back in Base.
+    # The supplements item comes back in Base, after All Symbol Tables in the Short Course submenu.
     'supplements': ('Resources/Interfaces/Base.lproj/MainMenu.nib/designable.nib',
-                    '<menuItem isSeparatorItem="YES" id="GrC-00-Sep"/>',
-                    '<menuItem isSeparatorItem="YES" id="GrC-00-Sep"/>\n<menuItem title="Short Course Supplements" id="719" identifier="TSShortcut.supplementsToDesktop:.0"><connections><action selector="supplementsToDesktop:" target="705" id="778"/></connections></menuItem>'),
+                    '<menuItem isSeparatorItem="YES" id="GrC-03-Sep"/>',
+                    '<menuItem title="Short Course Supplements" id="719" identifier="TSShortcut.supplementsToDesktop:.0"><connections><action selector="supplementsToDesktop:" target="705" id="778"/></connections></menuItem>\n<menuItem isSeparatorItem="YES" id="GrC-03-Sep"/>'),
     # Japanese loses the English mark on Changes.
     'mark-missing': ('Resources/Interfaces/ja.lproj/MainMenu.nib/designable.nib', 'title="更新履歴（英語）"', 'title="更新履歴"'),
     # French marks its own command completion quick start as English.
@@ -110,7 +111,11 @@ def check(ok, message):
 def help_menu(text):
     """{'TOP', 'OLDER', 'SHORT'}: items as selectors or '-' ('OLDER'/'SHORT' for the submenus), {selector: title},
     {'OLDER'/'SHORT': submenu title}, and the attributes of the Help menu."""
-    a = text.index('systemMenu="help"')
+    # A menu that is no longer the application Help menu is still found by TeXShop Help, its first
+    # item, so that the check of its systemMenu attribute fails.
+    a = text.find('systemMenu="help"')
+    if a < 0:
+        a = text.index('<action selector="showHelp:"')
     start = text.rfind('<menu key="submenu"', 0, a)
     head = text[start:text.index('>', start)]
     end = text.index('</menu>\n                </menuItem>\n            </items>', a)
@@ -220,19 +225,15 @@ def run(overrides):
 def main():
     args = sys.argv[1:]
     if args == ['--mutations']:
-        bad = []
-        for name in MUTATIONS:
-            r = subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True)
-            print(('PASS: detected' if r.returncode else 'FAIL: missed') + f' mutation {name}: ' + (r.stdout.strip().splitlines() or [''])[0])
-            if not r.returncode:
-                bad.append(name)
+        bad = [name for name in MUTATIONS
+               if not report(name, subprocess.run([sys.executable, __file__, '--mutation', name], capture_output=True, text=True))]
         sys.exit(1 if bad else 0)
     overrides = {}
     if args[:1] == ['--mutation']:
         path, old, new = MUTATIONS[args[1]]
         text = (root / path).read_text(encoding='utf-8')
-        if old not in text:
-            sys.exit(f'mutation {args[1]}: text not found')
+        if text.count(old) != 1:
+            not_made(args[1], f'{text.count(old)} places for the text to change in {path}')
         overrides[path] = text.replace(old, new, 1)
     run(overrides)
     if failures:

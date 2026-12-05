@@ -48,9 +48,11 @@ if args.mutation in engine_mutations:
     old,new=engine_mutations[args.mutation]
     assert engine.count(old)==1,args.mutation
     engine=engine.replace(old,new)
+# The package patterns that the document below defines itself are read as user patterns.
 if args.mutation=='package-pattern-as-skip-pattern':
-    assert rules_text.count('\npackage-pattern  ')==3
-    rules_text=rules_text.replace('\npackage-pattern  ','\nskip-pattern  ')
+    for rule in ('{}[]  fancypagestyle','[]{}[][]  rowcolor columncolor','[]{}[]{}[]  multirow'):
+        assert rules_text.count('\npackage-pattern  '+rule+'\n')==1,rule
+        rules_text=rules_text.replace('\npackage-pattern  '+rule+'\n','\nskip-pattern  '+rule+'\n')
 # \newtheoremstyle has nine arguments, none of them prose.
 if args.mutation=='newtheoremstyle-one-arg':
     assert rules_text.count('\nskip-args  9  newtheoremstyle\n')==1

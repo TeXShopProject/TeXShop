@@ -22,6 +22,7 @@ checked in run-one-window-switch-views.py. Nothing is shown on screen and no use
 """
 import argparse, os, re, subprocess, sys, tempfile
 from pathlib import Path
+from mutation_outcome import require_failed_check
 from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args, source_file
 
@@ -34,7 +35,8 @@ MUTATIONS = {
     'frames-swapped': ('method', 'start + secondSeen + (firstFrame - firstSeen)', 'start + (sideBySide ? NSWidth(second.frame) : NSHeight(second.frame))'),
     'tops-left': ('method', '    [TSPreviewSplitDivider scrollTextView: firstText toCharacter: firstTop offset: firstOffset];\n    [TSPreviewSplitDivider scrollTextView: secondText toCharacter: secondTop offset: secondOffset];\n', ''),
     'left-forgotten': ('method', '    TSSourcePartScrollToSeenLeft(first, firstLeft);\n    TSSourcePartScrollToSeenLeft(second, secondLeft);\n', ''),
-    'status-bar-left': ('method', '    [self.sourceStatusBar selectionDidChange];\n}', '}'),
+    'status-bar-left': ('method', '    TSSourcePartScrollToSeenLeft(second, secondLeft);\n\n    [self.sourceStatusBar selectionDidChange];\n',
+                        '    TSSourcePartScrollToSeenLeft(second, secondLeft);\n\n'),
     # A source that is not split (TSSourceOtherView.h).
     'unsplit-ignored': ('method', '        [self.sourceOtherView switchTextView: textView1];\n', ''),
     'unsplit-status-bar-left': ('method', '        [self.sourceOtherView switchTextView: textView1];\n        [self.sourceStatusBar selectionDidChange];\n', '        [self.sourceOtherView switchTextView: textView1];\n'),
@@ -143,10 +145,19 @@ static CGFloat Length(NSSplitView *split, NSScrollView *part) {
 static CGFloat Left(NSScrollView *part) { return part.contentView.bounds.origin.x + part.contentView.contentInsets.left; }
 static BOOL Near(CGFloat a, CGFloat b) { return fabs(a - b) <= 1.5; }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) {
     @autoreleasepool {
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
+        // After NSApplication, which installs a handler of its own.
+        NSSetUncaughtExceptionHandler(FailOnException);
         for (int variant = 0; variant < 4; variant++) {
             // One above the other, side by side, one above the other in a window whose content runs
             // under its toolbar, as the source window from macOS 26 on, and that again with parts in a
@@ -548,7 +559,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-source-swap-views-') as tmp:
     result = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=300,
                             env={**os.environ, 'CFFIXED_USER_HOME': str(home), 'TMPDIR': str(tmp) + '/'})
     print(result.stdout, end='')
-    if result.returncode:
+    if args.mutation and require_failed_check(args.mutation, result) or not args.mutation and result.returncode:
         print(result.stderr[-2000:], end='')
         failures.append('probe')
 

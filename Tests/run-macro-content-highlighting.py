@@ -6,6 +6,7 @@ unchanged into a small TSMacroEditor stand-in, with Sources/Syntax and the
 layout manager of the Advanced Find panel. The contents are made by the editor's
 own method, as loadUI makes them."""
 from pathlib import Path
+from mutation_outcome import require_failed_check
 import subprocess, sys, tempfile
 from source_tree import include_args
 
@@ -21,8 +22,8 @@ SYNTAX = {p.name: p.read_text(encoding='utf-8') for p in (ROOT / 'Sources/Syntax
 MUTATIONS = {
     'no-follow': ('editor', '        [self.contentHighlighter followEdits];\n', ''),
     'ignores-setting': ('editor', 'if (![SUD boolForKey:SyntaxColoringEnabledKey]) {', 'if (NO) {'),
-    # The contents get a plain layout manager, which does not draw the Advanced Find highlights.
-    'plain-layout-manager': ('editor', 'NSLayoutManager *layout = [[TSAdvancedFindLayoutManager alloc] init];',
+    # The contents get a plain layout manager, which does not draw the highlights of the contents.
+    'plain-layout-manager': ('editor', 'NSLayoutManager *layout = [[TSMacroContentLayoutManager alloc] init];',
                              'NSLayoutManager *layout = [[NSLayoutManager alloc] init];'),
     'theme-not-followed': ('editor', '        self.contentHighlighter.scheme = scheme;\n', ''),
     'fullwidth-switch-ignored': ('editor', '[SUD boolForKey:HighlightFullwidthSymbolsKey] && ', ''),
@@ -58,8 +59,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-macro-highlighting-') as tmp:
                             capture_output=True, text=True, timeout=60)
 print(result.stdout, end='')
 if mutation:
-    if result.returncode == 0:
+    if not require_failed_check(mutation, result):
         sys.exit(f'FAIL: mutation {mutation} was not detected')
-    print(f'PASS: detected mutation {mutation} ({result.stderr.strip().splitlines()[-1] if result.stderr.strip() else "crash"})')
+    print(f'PASS: detected mutation {mutation} ({(result.stderr.strip() or result.stdout.strip()).splitlines()[-1]})')
 elif result.returncode:
     sys.exit('FAIL: ' + result.stderr)

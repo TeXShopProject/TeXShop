@@ -10,6 +10,7 @@ resized. The nib sources (designable.nib) are compiled again in a temporary dire
 and measured too, so that the two agree. Windows are never ordered on screen;
 --png DIR writes what the bar looks like in Light and Dark Mode."""
 from pathlib import Path
+from mutation_outcome import require_failed_check
 import argparse, os, re, shutil, subprocess, sys, tempfile
 
 MUTATIONS = {
@@ -17,8 +18,11 @@ MUTATIONS = {
     'regular-button': ('Base', ' controlSize="small" borderStyle="border"', ' borderStyle="border"'),
     'clipped-title': ('ja', 'x="175" y="5" width="81" height="20"', 'x="196" y="5" width="60" height="20"'),
     'near-corner': ('fr', 'x="182" y="5" width="74" height="20"', 'x="194" y="5" width="74" height="20"'),
-    'fixed-button': ('de', 'flexibleMinX="YES" flexibleMaxY="YES"/>\n                        <buttonCell key="cell" type="push" title="Compila"',
-                     'flexibleMaxY="YES"/>\n                        <buttonCell key="cell" type="push" title="Compila"'),
+    # The German Typeset button of the Experiment source (id Cgj-nm-nhy) does not follow the right edge.
+    'fixed-button': ('de', 'id="Cgj-nm-nhy">\n                        <rect key="frame" x="192" y="5" width="64" height="20"/>\n'
+                           '                        <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMaxY="YES"/>\n',
+                     'id="Cgj-nm-nhy">\n                        <rect key="frame" x="192" y="5" width="64" height="20"/>\n'
+                     '                        <autoresizingMask key="autoresizingMask" flexibleMaxY="YES"/>\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -129,7 +133,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-source-bar-') as tmp
     result = subprocess.run([str(tmp / 'probe'), *pairs], capture_output=True, text=True, timeout=300, env=env)
     print(result.stdout, end='')
     if args.mutation:
-        if result.returncode == 0:
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
         print(f'PASS: detected mutation {args.mutation}')
     elif result.returncode:
