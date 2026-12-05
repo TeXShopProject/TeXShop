@@ -5,8 +5,10 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT TSPreferenceKey const TSMenuShortcutOverridesKey;
 FOUNDATION_EXPORT NSNotificationName const TSRebuildMacrosNotification;
 FOUNDATION_EXPORT NSNotificationName const TSMacroShortcutsChangedNotification;
-// First button is the safe choice for both Return and Escape.
+// Runs the alert modally. Escape presses the button whose key equivalent is Escape, or else the first button
+// (the safe choice of an alert that has no Cancel button).
 NSModalResponse TSRunShortcutAlert(NSAlert *alert);
+NSModalResponse TSShortcutAlertEscapeResponse(NSAlert *alert);
 
 /// A key and its modifiers as menus show them, such as ⌃⌥⌘T; an em dash when there is no key.
 /// Inline, so that a view showing a menu item's key needs no shortcut store.

@@ -670,8 +670,11 @@ int main(int argc,char **argv){@autoreleasepool{
  NSMenuItem *macroItem=Item(@"Live macro",@"z",C);macroItem.action=@selector(doMacro:);macroItem.identifier=nil;[menu addItem:macroItem];
  coordinator.rebuildingMacros=NO;
  __block BOOL accepted=NO;[pane confirmMacrosUsingKey:@"z" modifiers:C completion:^(BOOL value){accepted=value;}];
- REQUIRE(sheetParent==shell.window && sheetReply!=nil && !accepted);sheetReply(NSAlertFirstButtonReturn);REQUIRE(!accepted);
- [pane confirmMacrosUsingKey:@"z" modifiers:C completion:^(BOOL value){accepted=value;}];sheetReply(NSAlertSecondButtonReturn);REQUIRE(accepted);
+ REQUIRE(sheetParent==shell.window && sheetReply!=nil && !accepted);sheetReply(NSAlertSecondButtonReturn);REQUIRE(!accepted); // Cancel
+ [pane confirmMacrosUsingKey:@"z" modifiers:C completion:^(BOOL value){accepted=value;}];sheetReply(NSAlertFirstButtonReturn);REQUIRE(accepted); // Assign
+ for(NSNumber *other in @[@(NSModalResponseCancel),@(NSModalResponseAbort),@(NSModalResponseStop),@(NSAlertThirdButtonReturn)]){
+  accepted=YES;[pane confirmMacrosUsingKey:@"z" modifiers:C completion:^(BOOL value){accepted=value;}];sheetReply(other.integerValue);REQUIRE(!accepted);
+ }
  [pane restoreAll:nil];REQUIRE(sheetParent==shell.window && sheetReply!=nil);
  sheetParent=nil;
  IMP showError=class_getMethodImplementation(TSShortcutPaneController.class,@selector(showError:));
@@ -684,16 +687,16 @@ int main(int argc,char **argv){@autoreleasepool{
   if(change==0)pane.editingCommand=coordinator.store.commands.lastObject;
   if(change==1)pane.capturedKey=@"v";
   if(change==2)pane.capturedModifiers=C|S;
-  sheetReply(NSAlertSecondButtonReturn);
+  sheetReply(NSAlertFirstButtonReturn);
   REQUIRE([TSIsolatedAppKitDefaults.values isEqual:before] && [first.keyEquivalent isEqual:originalKey]);
   [pane endRecording];
  }
  // The macro reservation is checked again when the asynchronous reply arrives.
  accepted=NO;sheetReply=nil;[pane confirmMacrosUsingKey:@"z" modifiers:C completion:^(BOOL value){accepted=value;}];REQUIRE(sheetReply!=nil);
- macroItem.keyEquivalent=@"v";sheetReply(NSAlertSecondButtonReturn);REQUIRE(!accepted);macroItem.keyEquivalent=@"z";
+ macroItem.keyEquivalent=@"v";sheetReply(NSAlertFirstButtonReturn);REQUIRE(!accepted);macroItem.keyEquivalent=@"z";
  // An unchanged confirmation still applies the requested shortcut normally and ends recording.
  pane.editingCommand=firstCommand;pane.capturedKey=@"z";pane.capturedModifiers=C;pane.capturedBindings=nil;
- sheetReply=nil;[pane applyCapturedShortcut:nil];REQUIRE(sheetReply!=nil);sheetReply(NSAlertSecondButtonReturn);
+ sheetReply=nil;[pane applyCapturedShortcut:nil];REQUIRE(sheetReply!=nil);sheetReply(NSAlertFirstButtonReturn);
  REQUIRE([first.keyEquivalent isEqual:@"z"] && pane.editingCommand==nil);
  puts("PASS: confirmations are asynchronous sheets attached to Settings");
  // Custom shortcuts (#76): bold in every list; the filter lists them, keeps one restored to its default
@@ -931,10 +934,10 @@ int main(int argc,char **argv){@autoreleasepool{
   [pane beginRecordingAtRow:secondRow];sheetReply=nil;sheetParent=nil;
   fixtureCharacters=@"z";[shell.window performKeyEquivalent:Event(@"z",C,6)];
   REQUIRE(sheetReply!=nil && sheetParent==shell.window && pane.editingCommand==secondCommand && [second.keyEquivalent isEqual:@"y"]);
-  sheetReply(NSAlertFirstButtonReturn);REQUIRE(pane.editingCommand==nil && [second.keyEquivalent isEqual:@"y"]);
+  sheetReply(NSAlertSecondButtonReturn);REQUIRE(pane.editingCommand==nil && [second.keyEquivalent isEqual:@"y"]);
   [pane beginRecordingAtRow:secondRow];sheetReply=nil;
   fixtureCharacters=@"z";[shell.window performKeyEquivalent:Event(@"z",C,6)];REQUIRE(sheetReply!=nil);
-  sheetReply(NSAlertSecondButtonReturn);REQUIRE(pane.editingCommand==nil && [second.keyEquivalent isEqual:@"z"]);
+  sheetReply(NSAlertFirstButtonReturn);REQUIRE(pane.editingCommand==nil && [second.keyEquivalent isEqual:@"z"]);
   // Delete while recording removes the shortcut; so does the button in the field.
   [pane beginRecordingAtRow:secondRow];fixtureCharacters=@"\177";[shell.window keyDown:Event(@"\177",0,51)];
   REQUIRE(pane.editingCommand==nil && second.keyEquivalent.length==0);
@@ -1148,7 +1151,7 @@ int main(int argc,char **argv){@autoreleasepool{
    // Without fn the fullwidth comma records as any key; key search then finds ⌃⌘， and not 🌐︎⌃⌘，, as for B.
    {
     [pane beginRecordingAtRow:[pane rowForCommand:firstCommand]];sheetReply=nil;fixtureCharacters=@"\uFF0C";
-    [shell.window performKeyEquivalent:Event(@"\uFF0C",C|K,43)];if(sheetReply)sheetReply(NSAlertSecondButtonReturn);
+    [shell.window performKeyEquivalent:Event(@"\uFF0C",C|K,43)];if(sheetReply)sheetReply(NSAlertFirstButtonReturn);
     REQUIRE(pane.editingCommand==nil && pane.recordingError==nil && [TSShownBinding(first) isEqual:TSBinding(@"\uFF0C",C|K)]);
     NSUInteger plainHits=search(@"\uFF0C",C|K,43).count,globeHits=search(@"\uFF0C",C|K|G,43).count;
     printf("Recorded ctrl+cmd+U+FF0C -> search hits %lu, with fn %lu\n",(unsigned long)plainHits,(unsigned long)globeHits);
@@ -1175,7 +1178,7 @@ int main(int argc,char **argv){@autoreleasepool{
    for(size_t i=0;i<sizeof keys/sizeof *keys;i++){
     [pane beginRecordingAtRow:[pane rowForCommand:firstCommand]];REQUIRE(pane.editingCommand==firstCommand);
     sheetReply=nil;fixtureCharacters=keys[i].c;[shell.window performKeyEquivalent:Event(keys[i].c,keys[i].flags,keys[i].code)];
-    if(sheetReply)sheetReply(NSAlertSecondButtonReturn);
+    if(sheetReply)sheetReply(NSAlertFirstButtonReturn);
     NSDictionary *stored=TSIsolatedAppKitDefaults.values[TSMenuShortcutOverridesKey][firstCommand.commandID];
     NSArray<TSShortcutMatch *> *hits=search(keys[i].c,keys[i].flags,keys[i].code);
     printf("Recorded %s -> stored %s, search hits %lu\n",[TSShortcutStore displayKey:keys[i].key modifiers:keys[i].saved].UTF8String,stored?[TSShortcutStore displayKey:stored[@"key"] modifiers:[stored[@"modifiers"] unsignedIntegerValue]].UTF8String:"(none)",(unsigned long)hits.count);
