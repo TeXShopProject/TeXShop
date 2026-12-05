@@ -78,6 +78,18 @@
                              window == self.logWindow || window == scrapWindow || window == scrapPDFWindow);
 }
 
+- (BOOL)isConsoleReturnCandidate:(NSWindow *)window
+{
+    if (window == nil)
+        return NO;
+    if ([self isConsoleReturnWindow:window])
+        return YES;
+    for (TSDocument *document in [TSDocument consoleDocuments])
+        if (document != self && [document isConsoleReturnWindow:window])
+            return [document namesRootDocument:self];
+    return NO;
+}
+
 + (NSArray<NSWindow *> *)consoleLowerCandidates
 {
     NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
@@ -112,10 +124,13 @@
 }
 
 // Show Console returns to the window the console was made key from, or else, as when the console
-// is clicked, to the window that was key last among those it returns to.
+// is clicked or comes forward for a wait, to the window that was key last among those it returns to.
+// Either way only to a window of this document or of a file that names it as root.
 - (void)consoleDidBecomeKey
 {
-    self.consoleReturnWindow = self.consolePendingReturnWindow ?: [TSConsoleReturnTracker sharedTracker].lastWindow;
+    self.consoleReturnWindow = TSConsoleReturnWindow(self.consolePendingReturnWindow, ^BOOL(NSWindow *window) {
+        return [self isConsoleReturnCandidate:window];
+    });
     self.consolePendingReturnWindow = nil;
 }
 

@@ -5,6 +5,8 @@
 @property (nonatomic, copy) void (^returnHandler)(void);
 // Where Show Console in the console returns while the console is key.
 @property (nonatomic, weak) NSWindow *returnWindow;
+// The windows Show Console in the console returns to; nil: none, and the return handler is used.
+@property (nonatomic, copy) BOOL (^acceptsReturnWindow)(NSWindow *window);
 // The Experiment panels of all documents, among which the console is put back with Show Without Changing Focus.
 @property (nonatomic, copy) NSArray<NSWindow *> *(^lowerCandidates)(void);
 // The engine of the next run has !TEX-noConsole: Show Without Changing Focus does not show the console

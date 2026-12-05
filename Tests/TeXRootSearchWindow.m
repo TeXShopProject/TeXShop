@@ -2,11 +2,14 @@
 // The window of the TeX sources of a root (Issue #45, spec §2.7): the model (collecting, generations, the pause,
 // stopping, files and items on or off), the window (modes, shared strings, status, Replace All, the question mark,
 // files not read), the tree and the list (checks, marks, highlights, VoiceOver labels), the entry rules, the panel's
-// and the Multiple Replace window's items, and the main thread kept free. Built by Tests/run-texroot-search-window.py;
+// and the Multiple Replace window's items, the key kept on the list while a clicked file opens, and the main thread
+// kept free. Built by Tests/run-texroot-search-window.py;
 // nothing is shown and the defaults stay in memory.
 #import "TestAppKitIsolation.h"
-#import "TSTeXRootSearchWindowController.h"
+#import "TSTeXRootSearchWindowController+Private.h"
+#import "TSAdvancedFindFieldStyle.h"
 #import "TSTeXRootEntryRules.h"
+#import "TSTeXRootSearchKeyKeeper.h"
 #import "TSAdvancedFindPanelController.h"
 #import "TSMultipleReplaceWindowController.h"
 #import "TSRegexMultipleReplace.h"
@@ -485,6 +488,23 @@ static void TestWindow(NSString *images)
     TSAdvancedFindRecentSearch *noted = controller.settings.recentSearches.firstObject;
     Check(controller.settings.recentSearches.count == 1 && [noted.findString isEqualToString:@"eq:main"] && !noted.isReplacement,
           @"Return notes the search, not the replacement");
+    {
+        // The window's menu of recent searches is the panel's: Return chooses the highlighted search, as a click does,
+        // and nothing without a highlight (#94)
+        NSMenu *menu = [TSAdvancedFindPanelController.sharedPanelController historyMenuForField:0 width:300 settings:controller.settings];
+        NSView *row = menu.itemArray[1].view;
+        NSEvent *returnKey = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil
+                                            characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36];
+        controller.settings.findString = @"typed";
+        [row keyDown:returnKey];
+        Check([controller.settings.findString isEqualToString:@"typed"] && [window.findField.string isEqualToString:@"typed"],
+              @"Return in the menu of recent searches chooses nothing when nothing is highlighted");
+        [menu.delegate menu:menu willHighlightItem:menu.itemArray[1]];
+        [row keyDown:returnKey];
+        Check([controller.settings.findString isEqualToString:@"eq:main"] && [window.findField.string isEqualToString:@"eq:main"]
+              && controller.settings.recentSearches.count == 1, @"Return in the menu of recent searches puts back the highlighted search here");
+        Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation; }, 30);
+    }
     NSUInteger generation = model.generation;
     [controller.settings restoreRecentSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"eq:main" replaceString:@"eq:other" options:0
                                                                                   replacementSyntax:TSRegexReplacementSyntaxOgreKit]];
@@ -772,6 +792,44 @@ static void TestWindow(NSString *images)
 }
 
 /// Every language: the strings are found, the line that says what is searched is whole.
+/// Multiple Replace mode with no set yet: the empty pop-up cannot be pressed, Edit… still opens the Multiple Replace
+/// window (no name), and a set made there is shown, chosen and searched.
+static void TestWindowWithoutSets(void)
+{
+    TSAdvancedFindController *controller = MakeController();
+    NSURL *libraryDirectory = [NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@".no-sets"] isDirectory:YES];
+    TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory];
+    TSTeXRootSearchWindowController *window = [[TSTeXRootSearchWindowController alloc] initWithFindController:controller library:library];
+    __block NSUInteger edits = 0;
+    __block NSString *editedName = nil;
+    window.editSetHandler = ^(NSString *_Nullable name) {
+        edits++;
+        editedName = name;
+    };
+    DelayRunsAtOnce = YES;
+    [window openForRootURL:RootURL() environment:Environment() mode:TSTeXRootSearchModeMultipleReplace setName:nil];
+    TSTeXRootSearchModel *model = window.model;
+    Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.project; }, 30);
+    [window updateFromModel];
+    Check(!window.setRow.hidden && window.setPopUp.numberOfItems == 0 && !window.setPopUp.enabled,
+          @"with no set the pop-up is empty and cannot be pressed, also after the window is brought up to date");
+    Check(window.editSetButton.enabled, @"with no set Edit… can be pressed");
+    [window.editSetButton sendAction:window.editSetButton.action to:window.editSetButton.target];
+    Check(edits == 1 && editedName == nil, @"with no set Edit… opens the Multiple Replace window without a set");
+    TSRegexReplacementRule *rule = [[TSRegexReplacementRule alloc] initWithFindString:@"\\eqref" replaceString:@"\\cref" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil];
+    [library saveSet:[[TSRegexMultipleReplace alloc] initWithRules:@[rule] textualOptions:0 regularExpressionOptions:0 replacementSyntax:TSRegexReplacementSyntaxICU] named:@"New" error:NULL];
+    Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation; }, 30);
+    [window updateFromModel];
+    Check(window.setPopUp.enabled && [window.setPopUp.titleOfSelectedItem isEqualToString:@"New"] && model.multipleReplace.rules.count == 1
+          && [window.ruleCountLabel.stringValue isEqualToString:@"Rules: 1"] && window.editSetButton.enabled,
+          @"a set made in the Multiple Replace window is shown and chosen");
+    Check(model.numberOfItems == 3, [NSString stringWithFormat:@"the new set is searched: %lu", (unsigned long)model.numberOfItems]);
+    [window.editSetButton sendAction:window.editSetButton.action to:window.editSetButton.target];
+    Check(edits == 2 && [editedName isEqualToString:@"New"], @"Edit… then shows the chosen set");
+    [window close];
+    DelayRunsAtOnce = NO;
+}
+
 static void TestLanguage(void)
 {
     TSAdvancedFindController *controller = MakeController();
@@ -848,6 +906,63 @@ static void TestEntry(void)
           @"the titles of the items");
     Check([TSTeXRootProjectCollector problemWithRootURL:[NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@"missing.tex"]]] == TSTeXRootProblemMissing
           && [[TSTeXRootEntryRules messageForProblem:TSTeXRootProblemMissing] containsString:@"TEX root"], @"a missing root is warned of");
+
+    // An open document: search only when its file cannot be written (read only, locked), read from the disk each time
+    // (not from the values its URL cached), so that unlocking it and collecting again lets it be replaced in.
+    NSString *lockedPath = [Folder stringByAppendingPathComponent:@"locked.tex"];
+    [@"x\n" writeToFile:lockedPath atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    NSURL *locked = [NSURL fileURLWithPath:lockedPath];
+    NSNumber *cached = nil;
+    [locked getResourceValue:&cached forKey:NSURLIsWritableKey error:NULL];
+    [locked getResourceValue:&cached forKey:NSURLIsUserImmutableKey error:NULL];
+    NSFileManager *manager = NSFileManager.defaultManager;
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone
+          && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:NO] == TSTeXRootSearchOnlyReasonNotEditable
+          && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:2 editable:YES] == TSTeXRootSearchOnlyReasonOpenTwice,
+          @"an open document whose file can be written: replaced in when it can be edited");
+    [manager setAttributes:@{NSFilePosixPermissions: @0444} ofItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable
+          && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:NO] == TSTeXRootSearchOnlyReasonNotWritable,
+          @"an open document whose file was made read only: search only, as a file that cannot be written (not the URL's cached value)");
+    [manager setAttributes:@{NSFilePosixPermissions: @0644} ofItemAtPath:lockedPath error:NULL];
+    [manager setAttributes:@{NSFileImmutable: @YES} ofItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable,
+          @"an open document whose file is locked: search only");
+    [manager setAttributes:@{NSFileImmutable: @NO} ofItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone,
+          @"unlocked: it can be replaced in again");
+    // Opened through a symbolic link: the file it leads to decides.
+    NSString *linkPath = [Folder stringByAppendingPathComponent:@"link.tex"];
+    [manager createSymbolicLinkAtPath:linkPath withDestinationPath:lockedPath error:NULL];
+    NSURL *link = [NSURL fileURLWithPath:linkPath];
+    [manager setAttributes:@{NSFilePosixPermissions: @0444} ofItemAtPath:lockedPath error:NULL];
+    BOOL linkReadOnly = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:link numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    [manager setAttributes:@{NSFilePosixPermissions: @0644} ofItemAtPath:lockedPath error:NULL];
+    [manager setAttributes:@{NSFileImmutable: @YES} ofItemAtPath:lockedPath error:NULL];
+    BOOL linkLocked = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:link numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    [manager setAttributes:@{NSFileImmutable: @NO} ofItemAtPath:lockedPath error:NULL];
+    BOOL linkFree = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:link numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone;
+    [manager removeItemAtPath:linkPath error:NULL];
+    Check(linkReadOnly && linkLocked && linkFree, @"a document opened through a symbolic link: the file it leads to is read only or locked, or not");
+
+    // A folder on the way that cannot be entered: it cannot be told, so it is not written.
+    NSString *closedFolder = [Folder stringByAppendingPathComponent:@"closed"];
+    [manager createDirectoryAtPath:closedFolder withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *inside = [closedFolder stringByAppendingPathComponent:@"inside.tex"];
+    [@"x\n" writeToFile:inside atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    [manager setAttributes:@{NSFilePosixPermissions: @0000} ofItemAtPath:closedFolder error:NULL];
+    BOOL closedNotWritable = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:[NSURL fileURLWithPath:inside] numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    // The same folder named on the way to a file outside it ("closed/../locked.tex"): that way is closed too.
+    NSURL *detour = [NSURL fileURLWithPath:[closedFolder stringByAppendingPathComponent:@"../locked.tex"]];
+    closedNotWritable = closedNotWritable && [detour.path containsString:@"/../"]
+        && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:detour numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    [manager setAttributes:@{NSFilePosixPermissions: @0755} ofItemAtPath:closedFolder error:NULL];
+    [manager removeItemAtPath:closedFolder error:NULL];
+    Check(closedNotWritable, @"a file in a folder that cannot be entered: search only (not taken for a file removed)");
+
+    [manager removeItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone,
+          @"no file there (removed since it was opened): not told as a file that cannot be written");
 
     // The menus decide from the text alone; choosing an item reads and checks on a background queue (Codex 3b F2).
     NSURL *nowhere = [NSURL fileURLWithPath:@"/nonexistent/folder/child.tex"];
@@ -1089,6 +1204,314 @@ static void TestMainThread(void)
     DelayRunsAtOnce = NO;
 }
 
+#pragma mark The key kept on the list while a file opens
+
+static NSDate *KeeperNow;
+static BOOL KeeperListShown;
+static NSWindow *KeeperKey;
+static NSUInteger KeeperGives;
+
+static NSWindow *KeeperWindow(void)
+{
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled
+                                                     backing:NSBackingStoreBuffered defer:YES];
+    window.releasedWhenClosed = NO;
+    return window;
+}
+
+static TSTeXRootSearchKeyKeeper *Keeper(NSWindow *list)
+{
+    TSTeXRootSearchKeyKeeper *keeper = [[TSTeXRootSearchKeyKeeper alloc] initWithListWindow:list];
+    keeper.clock = ^NSDate *{ return KeeperNow; };
+    keeper.listWindowIsShown = ^BOOL(NSWindow *window) { return KeeperListShown; };
+    keeper.currentKeyWindow = ^NSWindow *_Nullable { return KeeperKey; };
+    keeper.giveKeyBack = ^(NSWindow *window) {
+        KeeperGives++;
+        KeeperKey = window;
+    };
+    KeeperNow = [NSDate dateWithTimeIntervalSinceReferenceDate:1000];
+    KeeperListShown = YES;
+    KeeperKey = list;
+    KeeperGives = 0;
+    return keeper;
+}
+
+/// The window takes the key (as AppKit tells it), and the main queue runs.
+static void KeeperTakeKey(NSWindow *window)
+{
+    KeeperKey = window;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeKeyNotification object:window];
+    Spin(^BOOL { return NO; }, 0.05);
+}
+
+static void TestKeyKeeper(void)
+{
+    NSWindow *list = KeeperWindow(), *source = KeeperWindow(), *other = KeeperWindow(), *second = KeeperWindow();
+    BOOL (^isSource)(NSWindow *) = ^BOOL(NSWindow *window) { return window == source; };
+
+    // A click on an item of a closed file: it opens with its window key; the key goes back to the list.
+    TSTeXRootSearchKeyKeeper *keeper = Keeper(list);
+    NSUInteger choice = [keeper beginChoiceInFront:NO];
+    KeeperKey = source;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    Spin(^BOOL { return KeeperKey == list; }, 1);
+    Check(KeeperKey == list && KeeperGives == 1 && keeper.keeping, @"the key goes back to the list when a clicked file opens");
+    // TeXShop brings the document's windows forward again later (up to a second): the key goes back again.
+    KeeperNow = [KeeperNow dateByAddingTimeInterval:1.2];
+    KeeperTakeKey(source);
+    Check(KeeperKey == list && KeeperGives == 2, @"the key goes back when the opened file's window takes it again");
+    // Another window is not the opened file's.
+    KeeperTakeKey(other);
+    Check(KeeperKey == other && KeeperGives == 2, @"another window keeps the key it takes");
+    // After the interval, the opened file's window keeps the key.
+    KeeperKey = list;
+    KeeperNow = [KeeperNow dateByAddingTimeInterval:1.0];
+    KeeperTakeKey(source);
+    Check(KeeperKey == source && KeeperGives == 2 && !keeper.keeping, @"the key is kept only for a while after the file opened");
+
+    // The key taken again before the main queue runs: given back only from the window that still has it.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    KeeperKey = source;
+    [keeper windowDidBecomeKey:source];
+    KeeperKey = other;
+    Spin(^BOOL { return NO; }, 0.05);
+    Check(KeeperKey == other && KeeperGives == 0, @"the key is not taken from a window that took it meanwhile");
+
+    // A double click (in front) after the click: the file's window keeps the key.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper beginChoiceInFront:YES];
+    KeeperKey = source;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    Spin(^BOOL { return NO; }, 0.05);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"a double click while the file opens leaves the key to it");
+    // ... also once the keeping began.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [keeper beginChoiceInFront:YES];
+    KeeperTakeKey(source);
+    Check(KeeperKey == source && KeeperGives == 0, @"a double click ends the keeping");
+
+    // Another click in the list (an open file's item) while the first file opens: the first is still kept.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper beginChoiceInFront:NO];
+    [keeper mouseDownInWindow:list];
+    KeeperKey = source;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    Spin(^BOOL { return KeeperKey == list; }, 1);
+    Check(KeeperKey == list && KeeperGives == 1, @"a later click in the list keeps the key on it");
+    // Two files opened one after the other: both are kept.
+    NSUInteger next = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:next opened:^BOOL(NSWindow *window) { return window == second; }];
+    KeeperTakeKey(second);
+    KeeperTakeKey(source);
+    Check(KeeperKey == list && KeeperGives == 3, @"the windows of two files opened are both kept");
+
+    // A click in another window ends the keeping, also before the file opened.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [keeper mouseDownInWindow:source];
+    KeeperTakeKey(source);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"a click in the opened file's window keeps the key there");
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper mouseDownInWindow:other];
+    KeeperKey = source;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    Spin(^BOOL { return NO; }, 0.05);
+    Check(KeeperKey == source && KeeperGives == 0, @"a click elsewhere while the file opens leaves the key to it");
+
+    // The list's window closed: nothing is given back to it.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:list];
+    KeeperTakeKey(source);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"the closing of the list's window ends the keeping");
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    KeeperListShown = NO;
+    KeeperKey = source;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    Spin(^BOOL { return NO; }, 0.05);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"a list's window not on screen does not take the key");
+    // A command of a menu (also with its key) that leaves the key in another window ends the keeping: a window
+    // chosen in the Window menu, a new document. One that leaves the key on the list (Copy) does not.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [keeper menuDidSendAction];
+    Check(keeper.keeping, @"a menu command that leaves the key on the list keeps the keeping");
+    KeeperKey = source;
+    [keeper windowDidBecomeKey:source];
+    [keeper menuDidSendAction];
+    Spin(^BOOL { return NO; }, 0.05);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"a window chosen with a menu command keeps the key");
+    // Command-` ends it too; Command-Y in the list does not.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [keeper keyDownWithKeyCode:16 modifierFlags:NSEventModifierFlagCommand];
+    Check(keeper.keeping, @"Command-Y in the list keeps the keeping");
+    [keeper keyDownWithKeyCode:50 modifierFlags:NSEventModifierFlagCommand | NSEventModifierFlagShift];
+    KeeperTakeKey(source);
+    Check(KeeperKey == source && KeeperGives == 0 && !keeper.keeping, @"Command-` ends the keeping");
+    // Another application made active ends it.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:isSource];
+    [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidResignActiveNotification object:NSApp];
+    Check(!keeper.keeping, @"another application made active ends the keeping");
+    // A window that becomes one of the file's only after it took the key (added to its tabs): given back.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    __block BOOL tabbed = NO;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:^BOOL(NSWindow *window) { return window == source || (tabbed && window == other); }];
+    KeeperKey = other;
+    [keeper windowDidBecomeKey:other];
+    tabbed = YES;
+    Spin(^BOOL { return KeeperKey == list; }, 1);
+    Check(KeeperKey == list && KeeperGives == 1, @"a window added to the opened file's tabs gives the key back");
+
+    // The list's own window is never given back to itself.
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:^BOOL(NSWindow *window) { return YES; }];
+    KeeperTakeKey(list);
+    Check(KeeperGives == 0, @"the list's window is not given the key from itself");
+    keeper = nil;
+}
+
+#pragma mark Light and dark
+
+static NSColor *RGB(CGFloat r, CGFloat g, CGFloat b) { return [NSColor colorWithSRGBRed:r green:g blue:b alpha:1]; }
+
+static BOOL SameRGB(NSColor *_Nullable a, NSColor *_Nullable b)
+{
+    NSColor *x = [a colorUsingColorSpace:NSColorSpace.sRGBColorSpace], *y = [b colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    return x && y && fabs(x.redComponent - y.redComponent) < 0.01 && fabs(x.greenComponent - y.greenComponent) < 0.01
+           && fabs(x.blueComponent - y.blueComponent) < 0.01;
+}
+
+/// Both fields and both boxes are in the colors given, and the boxes' appearance is that of the background.
+static void CheckFieldColors(TSTeXRootSearchWindowController *window, NSColor *text, NSColor *background, NSColor *insertion,
+                             NSColor *selection, BOOL dark, NSString *label)
+{
+    for (TSAdvancedFindFieldView *field in @[window.findFieldView, window.replaceFieldView]) {
+        Check(SameRGB(field.textColor, text), [label stringByAppendingString:@": the text color of a field"]);
+        Check(SameRGB(field.backgroundColor, background), [label stringByAppendingString:@": the background of a field"]);
+        Check(SameRGB(field.insertionPointColor, insertion), [label stringByAppendingString:@": the insertion point of a field"]);
+        Check(SameRGB(field.selectedTextAttributes[NSBackgroundColorAttributeName], selection), [label stringByAppendingString:@": the selection of a field"]);
+    }
+    for (TSAdvancedFindInputBox *box in @[window.findBox, window.replaceBox]) {
+        Check(SameRGB(box.fillColor, background), [label stringByAppendingString:@": the fill of a box"]);
+        Check(box.appearance && TSAdvancedFindAppearanceIsDark(box.appearance) == dark, [label stringByAppendingString:@": the appearance of a box"]);
+    }
+}
+
+/// The fields follow the light or dark appearance of the application (System Settings) and of the window at once,
+/// as those of the Advanced Find panel and of the Multiple Replace window do; also while the window is closed.
+static void TestFieldAppearance(void)
+{
+    NSColor *lightText = RGB(0.1, 0.2, 0.5), *lightBackground = RGB(1, 0.957, 0.769), *lightInsertion = RGB(0.8, 0.1, 0.1), *lightSelection = RGB(0.7, 0.85, 1);
+    NSColor *darkText = RGB(0.576, 0.631, 0.631), *darkBackground = RGB(0, 0.169, 0.212), *darkInsertion = RGB(0.9, 0.9, 0.2), *darkSelection = RGB(0.2, 0.3, 0.5);
+    __block BOOL lightHasBackground = YES;
+    TSAdvancedFindFieldStyle *_Nullable (^saved)(BOOL) = TSAdvancedFindFieldStyle.provider;
+    TSAdvancedFindFieldStyle.provider = ^TSAdvancedFindFieldStyle *_Nullable (BOOL dark) {
+        return [[TSAdvancedFindFieldStyle alloc] initWithScheme:nil texOptions:[TSSyntaxTeXOptions new] font:nil textColor:dark ? darkText : lightText
+                                                backgroundColor:dark ? darkBackground : lightHasBackground ? lightBackground : nil
+                                            insertionPointColor:dark ? darkInsertion : lightInsertion selectionColor:dark ? darkSelection : lightSelection];
+    };
+    NSAppearance *before = NSApp.appearance;
+    NSAppearance *aqua = [NSAppearance appearanceNamed:NSAppearanceNameAqua], *darkAqua = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    NSApp.appearance = darkAqua;
+    TSAdvancedFindController *controller = MakeController();
+    controller.settings.findString = @"eq:main";
+    controller.settings.replaceString = @"eq:central";
+    controller.settings.options = 0;
+    NSURL *libraryDirectory = [NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@".sets"] isDirectory:YES];
+    TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory];
+    TSTeXRootSearchWindowController *window = [[TSTeXRootSearchWindowController alloc] initWithFindController:controller library:library];
+    DelayRunsAtOnce = YES;
+    [window openForRootURL:RootURL() environment:Environment() mode:TSTeXRootSearchModeReplace setName:nil];
+    Spin(^BOOL { return window.model.activity == TSTeXRootSearchActivityIdle && window.model.project; }, 30);
+    [window updateFromModel];
+    CheckFieldColors(window, darkText, darkBackground, darkInsertion, darkSelection, YES, @"opened dark");
+
+    // The rows chosen in the list stay chosen when the appearance changes: ⌘Y, Return and Space act on them.
+    NSTableView *table = window.resultsList.tableView;
+    NSInteger rows = table.numberOfRows;
+    Check(rows > 3, @"the list has rows to choose");
+    NSIndexSet *chosen = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(1, 2)];
+    [table selectRowIndexes:chosen byExtendingSelection:NO];
+    NSApp.appearance = aqua;
+    Check([table.selectedRowIndexes isEqualToIndexSet:chosen] && table.numberOfRows == rows, @"the rows chosen stay chosen when the application turns light");
+    NSApp.appearance = darkAqua;
+    Check([table.selectedRowIndexes isEqualToIndexSet:chosen], @"the rows chosen stay chosen when the application turns dark again");
+    // Chosen upwards, the row chosen last (the one Return and ⌘Y act on) is not the highest: it stays the last.
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:YES];
+    Check(table.selectedRow == 1, @"the row chosen last is row 1");
+    NSApp.appearance = aqua;
+    Check(table.selectedRow == 1 && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the application turns light");
+    window.window.appearance = darkAqua;
+    Check(table.selectedRow == 1 && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the window turns dark");
+    window.window.appearance = nil;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    Check(table.selectedRow == 1 && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the theme changes");
+    NSApp.appearance = darkAqua;
+    [table deselectAll:nil];
+
+    // System Settings turns light, then dark again (build 3435: the dark navy stayed).
+    NSApp.appearance = aqua;
+    CheckFieldColors(window, lightText, lightBackground, lightInsertion, lightSelection, NO, @"the application turns light");
+    NSApp.appearance = darkAqua;
+    CheckFieldColors(window, darkText, darkBackground, darkInsertion, darkSelection, YES, @"the application turns dark again");
+
+    // The window's own appearance comes first, and the application's changes leave it.
+    window.window.appearance = aqua;
+    CheckFieldColors(window, lightText, lightBackground, lightInsertion, lightSelection, NO, @"the window is made light in a dark application");
+    NSApp.appearance = aqua;
+    NSApp.appearance = darkAqua;
+    CheckFieldColors(window, lightText, lightBackground, lightInsertion, lightSelection, NO, @"a light window stays light");
+    window.window.appearance = nil;
+    CheckFieldColors(window, darkText, darkBackground, darkInsertion, darkSelection, YES, @"the window follows the application again");
+
+    // Closed, the appearance changes; opened again, the fields are in the new one.
+    [window close];
+    NSApp.appearance = aqua;
+    [window openForRootURL:RootURL() environment:Environment() mode:TSTeXRootSearchModeFind setName:nil];
+    Spin(^BOOL { return window.model.activity == TSTeXRootSearchActivityIdle; }, 30);
+    CheckFieldColors(window, lightText, lightBackground, lightInsertion, lightSelection, NO, @"opened again after the application turned light");
+
+    // A light style without a background: the boxes are not left dark.
+    NSApp.appearance = darkAqua;
+    lightHasBackground = NO;
+    NSApp.appearance = aqua;
+    Check(window.findBox.appearance == nil && window.replaceBox.appearance == nil,
+          @"a style without a background gives the boxes the window's appearance");
+    Check(window.findBox.fillColor == nil, @"a style without a background leaves no dark fill");
+    lightHasBackground = YES;
+    [window close];
+
+    // A controller that goes away stops observing: the appearance changes afterwards without a crash.
+    __weak TSTeXRootSearchWindowController *gone = nil;
+    @autoreleasepool {
+        gone = [[TSTeXRootSearchWindowController alloc] initWithFindController:MakeController() library:library];
+    }
+    Check(gone == nil, @"a window controller no longer used goes away");
+    NSApp.appearance = darkAqua;
+    NSApp.appearance = aqua;
+
+    NSApp.appearance = before;
+    TSAdvancedFindFieldStyle.provider = saved;
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
@@ -1104,7 +1527,10 @@ int main(int argc, const char *argv[])
         if ([mode isEqualToString:@"behavior"]) {
             TestModel();
             TestWindow(images);
+            TestWindowWithoutSets();
+            TestFieldAppearance();
             TestEntry();
+            TestKeyKeeper();
         } else if ([mode isEqualToString:@"language"]) {
             TestLanguage();
         } else if ([mode isEqualToString:@"main-thread"]) {

@@ -5,7 +5,8 @@ Nothing is displayed; the defaults stay in memory and the pasteboards are unique
 
 --image DIR writes the panel, its options and the highlights, light and dark, in English and Japanese
 (--image-all-languages: in all 12).
---mutations breaks one rule at a time in a copy of the sources and checks that the test notices."""
+--mutations breaks one rule at a time in a copy of the sources and checks that the test notices (--mutation NAME: only
+that one; --jobs N at the same time)."""
 from pathlib import Path
 import argparse
 import re
@@ -13,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from source_tree import include_args, source_file, advanced_find_syntax_sources
 
@@ -122,6 +124,19 @@ MUTATIONS = {
         '        [self.settings noteSearch:[self.settings currentSearchReplacing:YES]];\n        NSUndoManager *undo = textView.undoManager;'),
     'a floating-point number is read as an option': ('TSAdvancedFindSettings.m',
         '        && !CFNumberIsFloatType((__bridge CFNumberRef)value);', ';'),
+    # #94: Return and Enter in the menu of recent searches
+    'Return does not choose the highlighted recent search': ('TSAdvancedFindPanelController+History.m',
+        '    if (self.selected)\n        [self chooseItem];\n}', '}'),
+    'Return chooses a recent search that is not highlighted': ('TSAdvancedFindPanelController+History.m',
+        '    if (self.selected)\n        [self chooseItem];\n}', '    [self chooseItem];\n}'),
+    'Enter on the keypad does not choose': ('TSAdvancedFindPanelController+History.m',
+        'character == NSCarriageReturnCharacter || character == NSEnterCharacter;', 'character == NSCarriageReturnCharacter;'),
+    'every recent search takes the keys, so the menu opens with one highlighted': ('TSAdvancedFindPanelController+History.m',
+        '- (BOOL)acceptsFirstResponder { return self.selected; }', '- (BOOL)acceptsFirstResponder { return YES; }'),
+    'a recent search keeps the other keys from the menu': ('TSAdvancedFindPanelController+History.m',
+        '    if (!TSIsChooseKey(event)) {\n        [super keyDown:event];\n        return;\n    }', '    if (!TSIsChooseKey(event))\n        return;'),
+    'no recent search takes the keys': ('TSAdvancedFindPanelController+History.m',
+        '- (BOOL)acceptsFirstResponder { return self.selected; }', '- (BOOL)acceptsFirstResponder { return NO; }'),
 }
 
 
@@ -261,8 +276,9 @@ def compile_probe(argv):
 
 
 def first_failure(results):
-    """The first FAIL line of the probes' output."""
-    return next(line.strip() for r in results for line in (r.stdout + r.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+    """The first FAIL line of a probe that failed a check."""
+    return next(line.strip() for r in results if probe_check_failed(r)
+                for line in (r.stdout + r.stderr).splitlines() if line.lstrip().startswith('FAIL'))
 
 
 def detected(name, results):
@@ -308,11 +324,31 @@ def static_checks(sources):
     return problems
 
 
+def check_mutation(name):
+    """Breaks one rule in a copy of the sources; a line that starts with PASS when a check of the test fails.
+    A mutation that cannot be made, or a probe that does not build or stops without a failed check, ends the test."""
+    file, old, new = MUTATIONS[name]
+    with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-mutation-') as mtmp:
+        mtmp = Path(mtmp)
+        sources = copy_sources(mtmp)
+        (sources / file).write_text(replace_counted((sources / file).read_text(), old, new, name))
+        problems = static_checks(sources)
+        if problems:
+            return f'PASS: detected mutation {name!r}: {problems[0]}'
+        mprobe = build(mtmp, sources)
+        results = [run(mprobe, 'behavior'), run(mprobe, 'routing'), run(mprobe, 'panel')]
+        if not detected(name, results):
+            return f'FAIL: mutation {name!r} was not detected'
+        return f'PASS: detected mutation {name!r}: {first_failure(results)}'
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--image', type=Path)
     parser.add_argument('--image-all-languages', action='store_true', help='images in all 12 languages, not only English, German and Japanese')
     parser.add_argument('--mutations', action='store_true')
+    parser.add_argument('--mutation', action='append', default=[], help='only this mutation (may be given more than once)')
+    parser.add_argument('--jobs', type=int, default=4, help='mutations checked at the same time')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-panel-') as tmp:
         tmp = Path(tmp)
@@ -340,21 +376,17 @@ def main():
                 sys.exit(f'FAIL: the panel in {language}')
         if args.image:
             print(f'images in {args.image}')
-        if args.mutations:
-            for name, (file, old, new) in MUTATIONS.items():
-                with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-mutation-') as mtmp:
-                    mtmp = Path(mtmp)
-                    sources = copy_sources(mtmp)
-                    (sources / file).write_text(replace_counted((sources / file).read_text(), old, new, name))
-                    problems = static_checks(sources)
-                    if problems:
-                        print(f'PASS: detected mutation {name!r}: {problems[0]}')
-                        continue
-                    mprobe = build(mtmp, sources)
-                    results = [run(mprobe, 'behavior'), run(mprobe, 'routing'), run(mprobe, 'panel')]
-                    if not detected(name, results):
-                        sys.exit(f'FAIL: mutation {name!r} was not detected')
-                    print(f'PASS: detected mutation {name!r}: {first_failure(results)}')
+        if args.mutations or args.mutation:
+            names = args.mutation or list(MUTATIONS)
+            unknown = [name for name in names if name not in MUTATIONS]
+            if unknown:
+                sys.exit(f'FAIL: no mutation named {unknown!r}')
+            with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+                outcomes = list(pool.map(check_mutation, names))
+            for line in outcomes:
+                print(line)
+            if any(line.startswith('FAIL') for line in outcomes):
+                sys.exit('FAIL: mutations')
     print('PASS: Advanced Find panel')
 
 

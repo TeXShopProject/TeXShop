@@ -163,8 +163,8 @@ MUTATIONS = {
     'sync-to-preview-folded': ('TSDocument-SyncTeX.m',
         '\telse\n\t    [self revealFullSplitSide: NO];\n', ''),
     'typeset-keyboard-to-folded': ('TSDocument-Jobs.m',
-        '                            if (! [self returnAfterTypesetInFullSplitWindow] && ! [self.fullSplitDivider isFolded: NO])\n                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n',
-        '                            if (! [self returnAfterTypesetInFullSplitWindow])\n                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n', 1),
+        '                            if (! [self returnAfterTypeset] && ! [self.fullSplitDivider isFolded: NO])\n                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n',
+        '                            if (! [self returnAfterTypeset])\n                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n', 1),
     'typeset-first-part': ('TSDocument-Jobs.m',
         '[fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];', '[fullSplitWindow makeFirstResponder:self.myPDFKitView];', 1),
 }
@@ -223,7 +223,7 @@ check(len(re.findall(r'if \(! \[self\.myDocument useFullSplitWindow\]\)\s*\[myTe
                      r'else\s*\[self\.myDocument revealFullSplitSide: YES\];', new_sync)) == 2,
       'the search sync of MyPDFKitView opens a folded source in the single window, at both of its places')
 jobs = text['TSDocument-Jobs.m']
-check(len(re.findall(r'\[fullSplitWindow makeKeyAndOrderFront: self\];\s*(?://[^\n]*\s*)?if \(! \[self returnAfterTypesetInFullSplitWindow\] && ! \[self\.fullSplitDivider isFolded: NO\]\)\s*'
+check(len(re.findall(r'\[fullSplitWindow makeKeyAndOrderFront: self\];\s*(?://[^\n]*\s*)?if \(! \[self returnAfterTypeset\] && ! \[self\.fullSplitDivider isFolded: NO\]\)\s*'
                      r'\[fullSplitWindow makeFirstResponder:\[self fullSplitPreviewPart\]\];', jobs)) == 2,
       'typesetting does not give the keyboard to a folded Preview, and gives it to the part of the Preview used last, at both of its places')
 check('[self revealFullSplitSide' not in jobs, 'typesetting alone does not open a folded side')

@@ -162,7 +162,9 @@ static NSUInteger TSReplaceRequest;
     [self presentAlert:alert answer:nil];
 }
 
-/// The confirmation sheet (decision 29): Cancel is the default button; Replace is marked as destructive.
+/// The confirmation sheet, as the Human Interface Guidelines ask: Replace is the default button (Return) on the trailing
+/// side, Cancel (Escape) is on its leading side. Replace is not marked destructive, since the user chose it. Any answer
+/// but Replace, the window closing included, replaces nothing.
 - (void)confirmApproval:(TSTeXRootApproval *)approval codec:(TSTeXRootSourceCodec *)codec
 {
     TSTeXRootReplacePlan *plan = approval.plan;
@@ -189,17 +191,16 @@ static NSUInteger TSReplaceRequest;
     if (unreadable > 0)
         [lines addObject:[NSString stringWithFormat:TSLocalized(@"TeXRootSearch.UnreadableButton", @"Files not read: %lu"), (unsigned long)unreadable]];
     alert.informativeText = [lines componentsJoinedByString:@"\n"];
-    NSButton *cancel = [alert addButtonWithTitle:TSLocalized(@"AdvancedFind.Cancel", @"Cancel")];
-    cancel.keyEquivalent = @"\r";
     NSButton *replace = [alert addButtonWithTitle:TSLocalized(@"TeXRootSearch.Confirm.Replace", @"Replace")];
-    replace.keyEquivalent = @"";
-    replace.hasDestructiveAction = YES;
+    replace.keyEquivalent = @"\r";
+    NSButton *cancel = [alert addButtonWithTitle:TSLocalized(@"AdvancedFind.Cancel", @"Cancel")];
+    cancel.keyEquivalent = @"\e";
     __weak typeof(self) weakSelf = self;
     [self presentAlert:alert answer:^(NSModalResponse response) {
         typeof(self) controller = weakSelf;
         if (!controller)
             return;
-        if (response != NSAlertSecondButtonReturn || approval.request != TSReplaceRequest || controller.model != approval.model) {
+        if (response != NSAlertFirstButtonReturn || approval.request != TSReplaceRequest || controller.model != approval.model) {
             controller.replacing = NO;
             [controller updateFromModel];
             return;
@@ -228,6 +229,9 @@ static NSUInteger TSReplaceRequest;
     NSTextView *_Nullable (^textViewForFile)(TSTeXRootReplaceFile *) = self.textViewForFile;
     if (textViewForFile)
         run.textViewForFile = textViewForFile;
+    NSURL *_Nullable (^documentURLForFile)(TSTeXRootReplaceFile *) = self.documentURLForFile;
+    if (documentURLForFile)
+        run.documentURLForFile = documentURLForFile;
     run.approvedTextStorages = approval.storages;
     NSData *_Nullable (^_Nonnull (^backupEncoder)(TSTeXRootReplaceFile *))(BOOL *) = self.backupEncoderForOpenDocument;
     if (backupEncoder)
@@ -359,6 +363,8 @@ static NSUInteger TSReplaceRequest;
             return TSLocalized(@"TeXRootSearch.Outcome.DocumentChanged", @"the document was closed or edited");
         case TSTeXRootReplaceReasonNotEditable:
             return TSLocalized(@"TeXRootSearch.Outcome.NotEditable", @"the document could not be edited");
+        case TSTeXRootReplaceReasonNotWritable:
+            return TSLocalized(@"TeXRootSearch.Outcome.Write", @"it could not be written");
         case TSTeXRootReplaceReasonRefused:
             return TSLocalized(@"TeXRootSearch.Outcome.Refused", @"the document did not accept the change");
         case TSTeXRootReplaceReasonUnexpectedChange:
@@ -463,8 +469,8 @@ static NSUInteger TSReplaceRequest;
     self.regexBox.enabled = free;
     self.ignoreCaseBox.enabled = free;
     self.moreOptionsButton.enabled = free;
-    self.setPopUp.enabled = free;
-    self.editSetButton.enabled = free;
+    self.setPopUp.enabled = free && self.setPopUp.numberOfItems > 0;
+    self.editSetButton.enabled = free; // with no set it opens the Multiple Replace window to make one
     self.backupBox.enabled = free;
     self.fileTree.outlineView.enabled = free;
     self.resultsList.tableView.enabled = free;

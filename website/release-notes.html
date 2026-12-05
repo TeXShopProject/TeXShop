@@ -132,6 +132,7 @@
 <li>Fix problems with the console and typesetting: console output can be copied while TeX runs, broken characters in console output and logs are shown correctly, Command-1 returns to the file typeset with <code>% !TEX root</code>, stopping no longer hangs when a typesetting tool cannot start, TeXShop tells you when the root file cannot be found, and the tools for pictures, MetaPost and texloganalyser work when the TeX or Ghostscript folder has a space in its path.</li>
 <li>Typesetting is stopped when its document is closed or when you quit TeXShop, and it no longer starts when the save before it fails, when you cancel that save, or when you stop it during that save.</li>
 <li>With the default settings, Trash Aux &amp; Typeset moves only the auxiliary files of the document to the Trash; holding Option for its shortcut no longer makes it trash those of the whole folder, which a hidden setting listed in Comment Lines and Hidden Settings still does.</li>
+<li>With Show Preview and Return to Original Window in separate windows, typesetting a file that has <code>% !TEX root</code> returns to the source window of that file and the part of it you were in, instead of going to the source window or the Preview of the root file.</li>
 </ul>
 <h3 id="v6.00-fixes-preview">Fixes: preview</h3>
 <ul>
@@ -153,6 +154,7 @@
 <li>In the single window, the arrow next to the document name and Command-click on the name work as in the source window. Reported by <a href="https://github.com/zenitani">Seiji Zenitani</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/77">#77</a>).</li>
 <li>In a magnified Preview, a link target or an outline entry of the drawer is shown below the toolbar instead of behind it, and Back, Forward and a change of the page layout keep the place. Reported by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/78">#78</a>).</li>
 <li>The drawer follows the Light or Dark choice of the Appearance item in the Preview toolbar. Reported by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/79">#79</a>).</li>
+<li>After switching only the PDF between Light and Dark, a text selection in the Preview in front stays blue instead of turning gray.</li>
 <li>In Dark Mode, the scroll knob stays visible on a light Preview page.</li>
 <li>Holding Command with a dead key no longer makes the Preview crash. Images in the Preview stay as before.</li>
 <li>Fix opening a PDF file whose extension is written in capital letters, such as Only.PDF.</li>

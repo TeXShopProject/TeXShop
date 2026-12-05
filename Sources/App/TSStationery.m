@@ -692,8 +692,9 @@ static NSString *TSStationeryOneLine(NSString *text)
 	NSString *file = self.fullSourceData[row];
 	NSAlert *alert = [NSAlert new];
 	alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"Move “%@” to the Trash?", @"File > New from Stationery: asked before the - button removes a stationery"), [self titleAtRow:row]];
-	[alert addButtonWithTitle:NSLocalizedString(@"Move to Trash", @"File > New from Stationery: removes the stationery")].hasDestructiveAction = YES;
-	[alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"Cancel")];
+	// The user chose to remove it: Move to Trash is the default button, not red (Human Interface Guidelines, Alerts).
+	[alert addButtonWithTitle:NSLocalizedString(@"Move to Trash", @"File > New from Stationery: removes the stationery")];
+	[alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"Cancel")].keyEquivalent = @"\e";
 	[alert beginSheetModalForWindow:self.stationeryWindow completionHandler:^(NSModalResponse response) {
 		if (response == NSAlertFirstButtonReturn) [self trashStationeryFile:file];
 	}];

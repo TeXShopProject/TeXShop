@@ -4,14 +4,15 @@ window (collecting, generations and the pause, results dropped when late, stoppi
 documents and their edits, the limit, a multiple replacement set), the window itself (modes, the strings shared with
 the panel, the status, Replace All, the question mark, the files not read, Escape), the tree and the list (three
 states, checks, highlights, Space and Return, what VoiceOver reads), the entry rules and the items of the panel and of
-the Multiple Replace window. Nothing is displayed; the defaults stay in memory.
+the Multiple Replace window, and the key kept on the list while a file chosen there with a click opens. Nothing is displayed; the defaults stay in memory.
 
 Every language: the strings are found and the line that says what is searched is never cut.
 The main thread: a 10 MB open document with 100,000 matches is listed, searched again and an item turned off without
 the main thread stopping for 100 ms or more (spec §2.9).
 
 --image DIR writes the window in its three modes and the question mark's popover, light and dark, in English and
-Japanese. --mutations breaks one rule at a time in a copy of the sources and checks that the test notices."""
+Japanese. --mutations breaks one rule at a time in a copy of the sources and checks that the test notices (--mutation NAME,
+which can be given more than once, breaks only those)."""
 from pathlib import Path
 import argparse
 import shutil
@@ -55,6 +56,32 @@ MUTATIONS = {
     'the collector is prepared on the main thread': ('TSTeXRootSearchModel.m', '    dispatch_async(self.queue, ^{\n        if (prepare)\n            prepare(collector);', '    if (prepare)\n        prepare(collector);\n    dispatch_async(self.queue, ^{', 'main-thread'),
     'the whole change is laid out all at once': ('TSTeXRootSearchResultsList.m', 'view.layoutManager.allowsNonContiguousLayout = YES;', 'view.layoutManager.allowsNonContiguousLayout = NO;', 'main-thread'),
     'a whole change of the list before is shown': ('TSTeXRootSearchResultsList.m', 'if (!list || list.wholeRequest != request || list.model.generation != generation || [list objectAtRow:row] != item)', 'if (!list)'),
+    'a double click does not end the keeping of the key': ('TSTeXRootSearchKeyKeeper.m', '    if (front)\n        [self stopKeeping];\n', ''),
+    'the key is kept for good': ('TSTeXRootSearchKeyKeeper.m', 'return [kept.deadline compare:now] != NSOrderedDescending;', 'return NO;'),
+    'a click in another window does not end the keeping': ('TSTeXRootSearchKeyKeeper.m', '    if (window && window == self.listWindow)\n        return;', '    return;'),
+    'an overtaken choice is kept': ('TSTeXRootSearchKeyKeeper.m', '    if (choice <= self.endedChoice)\n        return;\n', ''),
+    'a menu command that leaves the key elsewhere is undone': ('TSTeXRootSearchKeyKeeper.m', '    if (key && key != self.listWindow)\n        [self stopKeeping];', '    (void)key;'),
+    'Command-` is undone': ('TSTeXRootSearchKeyKeeper.m', '    if (keyCode == 50 && (flags & NSEventModifierFlagCommand))\n        [self stopKeeping];', '    (void)keyCode;'),
+    'the window is judged before AppKit has finished': ('TSTeXRootSearchKeyKeeper.m', '    if (!self.keeping)\n        return;\n    // Decided', '    if (![self keepsWindow:window])\n        return;\n    // Decided'),
+    'Edit… does nothing with no set': ('TSTeXRootSearchWindowController.m', '    if (self.editSetHandler)\n        self.editSetHandler(self.setName);',
+                                        '    if (self.setName && self.editSetHandler)\n        self.editSetHandler(self.setName);'),
+    'Edit… is gray with no set': ('TSTeXRootSearchWindowController+Replace.m', '    self.editSetButton.enabled = free;', '    self.editSetButton.enabled = free && self.setName != nil;'),
+    'the empty set pop-up can be pressed': ('TSTeXRootSearchWindowController+Replace.m', 'self.setPopUp.enabled = free && self.setPopUp.numberOfItems > 0;', 'self.setPopUp.enabled = free;'),
+    'the fields ignore the appearance': ('TSTeXRootSearchWindowController.m', '    if (context == TSTeXRootFieldAppearanceContext)\n        [self applyFieldStyle];',
+                                         '    if (context == TSTeXRootFieldAppearanceContext)\n        ;'),
+    'the boxes keep a dark appearance': ('TSTeXRootSearchWindowController.m', '    self.findBox.appearance = self.replaceBox.appearance = style.fieldAppearance;',
+                                         '    if (style.fieldAppearance)\n        self.findBox.appearance = self.replaceBox.appearance = style.fieldAppearance;'),
+    'the window\'s own appearance is not followed': ('TSTeXRootSearchWindowController.m',
+                                                    '    [window addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:TSTeXRootFieldAppearanceContext];\n', ''),
+    'the rows chosen are lost with the appearance': ('TSTeXRootSearchWindowController.m',
+                                                     '        if (selected.count > 0 && table.numberOfRows == rows) {', '        if (NO) {'),
+    'the row chosen last is not chosen last again': ('TSTeXRootSearchWindowController.m',
+                                                     '            [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)last] byExtendingSelection:YES];\n', ''),
+    'an open document of a file that cannot be written is replaced in': ('TSTeXRootEntryRules.m', '    if (![TSTeXRootProjectCollector canWriteFileAtURL:url])\n        return TSTeXRootSearchOnlyReasonNotWritable;\n', ''),
+    'a file removed since it was opened cannot be written': ('TSTeXRootProject.m', '        return errno == ENOENT;', '        return NO;'),
+    'a folder that cannot be entered is taken for a file removed': ('TSTeXRootProject.m', '        return errno == ENOENT;', '        return YES;'),
+    'the path is tidied before it is asked': ('TSTeXRootProject.m', '    const char *name = path.fileSystemRepresentation;', '    const char *name = [NSURL fileURLWithPath:path].URLByResolvingSymlinksInPath.path.fileSystemRepresentation;'),
+    'the permissions are not asked': ('TSTeXRootProject.m', '    return access(name, W_OK) == 0;', '    return YES;'),
     '.TEX counts as .tex': ('TSTeXRootEntryRules.m', 'return [url.pathExtension isEqualToString:@"tex"];', 'return [url.pathExtension.lowercaseString isEqualToString:@"tex"];'),
 }
 
@@ -106,6 +133,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--image', type=Path)
     parser.add_argument('--mutations', action='store_true')
+    parser.add_argument('--mutation', action='append', default=[])
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='texshop-texroot-window-') as tmp:
         tmp = Path(tmp)
@@ -129,9 +157,14 @@ def main():
         if failed:
             print('FAIL: the window of the TeX sources of a root')
             return 1
-        if args.mutations:
+        if args.mutations or args.mutation:
+            unknown = [name for name in args.mutation if name not in MUTATIONS]
+            if unknown:
+                print(f'unknown mutations: {unknown}')
+                return 1
+            chosen = {name: MUTATIONS[name] for name in (args.mutation or MUTATIONS)}
             survived = []
-            for name, (file, old, new, *modes) in MUTATIONS.items():
+            for name, (file, old, new, *modes) in chosen.items():
                 with tempfile.TemporaryDirectory(prefix='texshop-texroot-window-mutation-') as mtmp:
                     mtmp = Path(mtmp)
                     sources = copy_sources(mtmp)
@@ -151,7 +184,7 @@ def main():
             if survived:
                 print(f'{len(survived)} mutations survived')
                 return 1
-            print(f'PASS: all {len(MUTATIONS)} mutations caught')
+            print(f'PASS: all {len(chosen)} mutations caught')
         print('PASS: the window of the TeX sources of a root')
     return 0
 

@@ -585,6 +585,8 @@ enum RootCommand
 @property (weak)    NSWindow                    *typesetReturnWindow;
 @property (weak)    NSResponder                 *typesetReturnResponder;
 @property            BOOL                        typesetReturnHandedOver;
+// The running job is this document typeset as the root of another file, which the keyboard returns to.
+@property            BOOL                        typesetReturnFromOtherFile;
 
 @property (retain)   MySelection         *mSelection;
 @property (retain)   NSTextStorage       *textStorage;
@@ -1176,6 +1178,10 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void) checkFileLinksA;
 // End Bauer
 - (NSString *) decodeFile:(NSString *)relFile homePath:(NSString *)home job:(NSString *)jobname;
+- (NSString *)projectRootPath;   // nil: none
+- (NSString *)namedRootPath;     // nil: none
+- (BOOL)isFileAtRootPath:(NSString *)path;
+- (BOOL)namesRootDocument:(TSDocument *)root;
 
 @end
 
@@ -1246,6 +1252,9 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 // Show Console returns from a console to these windows of any document.
 + (void)installConsoleReturnTracker;
 - (BOOL)isConsoleReturnWindow:(NSWindow *)window;
+// Show Console in this document's console, or its Experiment console, returns only to these: its own
+// windows, and those of the open files that name it as their root.
+- (BOOL)isConsoleReturnCandidate:(NSWindow *)window;
 // The windows of all documents the console, or the Experiment console, is put back behind.
 + (NSArray<NSWindow *> *)consoleLowerCandidates;
 + (NSArray<NSWindow *> *)experimentConsoleLowerCandidates;

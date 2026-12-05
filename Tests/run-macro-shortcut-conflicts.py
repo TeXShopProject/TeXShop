@@ -86,10 +86,13 @@ if '--mutations' in sys.argv:
         'ignore write failure': [(e, 'if (![self saveNodes: [outlineController rootOfTree] toFile: pathStr]) return NO;', '[self saveNodes: [outlineController rootOfTree] toFile: pathStr];')],
         'do not select conflicting macro': [(e, '[outlineView selectItems:@[node] byExtendingSelection:NO];', '[outlineView selectItems:@[] byExtendingSelection:NO];')],
         'no Escape handling': [(k, 'event.keyCode == kVK_Escape', 'event.keyCode == 99')],
+        'the event monitor ignores the Escape button': [(k, '[NSApp stopModalWithCode:escape];', '[NSApp stopModalWithCode:NSAlertFirstButtonReturn];')],
+        'Escape presses the first button though Cancel has Escape': [(k, 'return NSAlertFirstButtonReturn + (NSModalResponse)index;', 'return NSAlertFirstButtonReturn;')],
+        'Cancel removes the menu shortcut': [(e, '!= NSAlertFirstButtonReturn) return;\n    if (![self clearMenuShortcutWithID', '!= NSAlertSecondButtonReturn) return;\n    if (![self clearMenuShortcutWithID')],
         'restore ignores macro confirmation refusal': [(k, 'if (strongSelf == nil || !accepted) { return; }', 'if (strongSelf == nil) { return; }')],
         'save closes the editor': [(e, '[self autosaveMacroEdits]; // stay open\n', '[self autosaveMacroEdits]; [window close]; // stay open\n')],
-        'conflictForKey counts macro items (macros block custom keys in the UI)': [(k, 'if (item == excluded || item.submenu != nil || item.action == TSMacroAction() || item.keyEquivalent.length == 0) { return; }', 'if (item == excluded || item.submenu != nil || item.keyEquivalent.length == 0) { return; }')],
-        'menuBindings includes installed macro items': [(k, 'if (item.hidden && !item.allowsKeyEquivalentWhenHidden) return;\n        if (item.submenu || item.action == TSMacroAction() || !item.keyEquivalent.length) return;', 'if (item.hidden && !item.allowsKeyEquivalentWhenHidden) return;\n        if (item.submenu || !item.keyEquivalent.length) return;')],
+        'conflictForKey counts macro items (macros block custom keys in the UI)': [(k, 'if (item == excluded || item.submenu != nil || item.action == TSMacroAction()) { return; }', 'if (item == excluded || item.submenu != nil) { return; }')],
+        'menuBindings includes installed macro items': [(k, 'if (item.submenu || item.action == TSMacroAction() || (!item.keyEquivalent.length && !taken)) return;', 'if (item.submenu || (!item.keyEquivalent.length && !taken)) return;')],
         'no clearing of command keys before applying (transient duplicates)': [(k, '    for (TSShortcutCommand *command in changing) command.item.keyEquivalent = @"";\n', '')],
         'refreshMenuAndMacros does not rebuild macros': [(k, '        [[NSNotificationCenter defaultCenter] postNotificationName:TSRebuildMacrosNotification object:self];\n', '')],
         'menuStructureChanged ignores reentrancy guards': [(k, 'if (menu != NSApp.mainMenu || self.menuRefreshPending || self.applyingMenus || self.rebuildingMacros) return;', 'if (menu != NSApp.mainMenu || self.menuRefreshPending) return;')],
@@ -126,7 +129,7 @@ if '--mutations' in sys.argv:
         'leave Shift for dead keys': [(k, 'key.length == 1 &&\n        ![key isEqual:unshifted]', 'key.length == 1 && unshifted.length == 1 &&\n        ![key isEqual:unshifted]')],
         'hidden Show All Tabs copy is not a command': [(k, '    if (![seen containsObject:@"TSShortcut.toggleTabOverview:.0"] && hiddenTabCopies.count)\n        addCommand(hiddenTabCopies[0], hiddenTabPaths[0]);\n', '')],
         'system commands can be removed': [(k, '            if (!command.managedBySystem) [removable setObject:command.commandID forKey:command.item];', '            if (YES) [removable setObject:command.commandID forKey:command.item];')],
-        'Cancel confirms removing a shortcut': [(e, '    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")];\n    [alert addButtonWithTitle:NSLocalizedString(@"OK", @"")];', '    [alert addButtonWithTitle:NSLocalizedString(@"OK", @"")];\n    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")];')],
+        'Cancel confirms removing a shortcut': [(e, '    [alert addButtonWithTitle:NSLocalizedString(@"OK", @"")];\n    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")].keyEquivalent = @"\\e";', '    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")];\n    [alert addButtonWithTitle:NSLocalizedString(@"OK", @"")];')],
         'clearing a menu shortcut does not refresh': [(e, '    NSString *error = command ? [store setKey:@"" modifiers:0 forCommand:command] : NSLocalizedString(@"This command is no longer available.", @"");\n    [[TSKeyboardShortcuts sharedController] refreshMenuAndMacros];\n', '    NSString *error = command ? [store setKey:@"" modifiers:0 forCommand:command] : NSLocalizedString(@"This command is no longer available.", @"");\n')],
         'recording still offers Remove': [(e, '    if (self.recordingItem || message.length == 0 || !self.previousItem) return nil;', '    if (message.length == 0 || !self.previousItem) return nil;')],
         'any status text offers Remove': [(e, '    if (!reason.length || ![message isEqualToString:reason]) return nil;', '    if (!reason.length) return nil;')],
@@ -148,6 +151,19 @@ if '--mutations' in sys.argv:
         'selection change is not saved': [(e, '\t[self endShortcutRecordingUnlessSelected];\n\t[self reflectChangesInEditor: NO];\n\t[self autosaveMacroEdits];\n', '\t[self endShortcutRecordingUnlessSelected];\n\t[self reflectChangesInEditor: NO];\n')],
         'list change is not saved': [(e, '    [self refreshShortcutConflicts];\n\t[self autosaveMacroEdits];\n', '    [self refreshShortcutConflicts];\n')],
     }
+    # Check every replacement source first, so one stale mutation does not hide the ones after it.
+    stale = []
+    for name, changes in cases.items():
+        sources = dict(parts)
+        sources['TSKeyboardShortcuts.m'] = production_source(root)
+        for filename, before, after in changes:
+            count = sources[filename].count(before)
+            if count != 1:
+                stale.append(f'{name}: {filename} has {count} matches for {before!r}')
+                break
+            sources[filename] = sources[filename].replace(before, after)
+    if stale:
+        sys.exit('Mutation sources do not match exactly once:\n  ' + '\n  '.join(stale))
     for name, changes in cases.items():
         if "--shift-only" not in sys.argv or name=="ignore Shift on both comparison sides": run_case(name, changes)
 for lang in ('en', 'ja'):

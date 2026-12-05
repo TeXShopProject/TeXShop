@@ -12,7 +12,7 @@ NSMutableString *filterYenToBackslash(NSString *aString) { return [aString mutab
 #import <objc/runtime.h>
 static NSEvent *(^eventMonitor)(NSEvent *);
 static NSWindow *modalTestWindow;
-static NSModalResponse modalAnswer;
+static NSModalResponse modalAnswer, expectedEscape = NSAlertFirstButtonReturn;
 static BOOL monitorRemoved;
 static id AddMonitor(id self, SEL cmd, NSEventMask mask, NSEvent *(^handler)(NSEvent *)) { eventMonitor=[handler copy]; return @"test"; }
 static void RemoveMonitor(id self, SEL cmd, id token) { monitorRemoved=YES; eventMonitor=nil; }
@@ -26,7 +26,7 @@ static void StopModal(id self, SEL cmd, NSModalResponse answer) { modalAnswer=an
     NSEvent *other=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil characters:@"x" charactersIgnoringModifiers:@"x" isARepeat:NO keyCode:7];
     REQUIRE(eventMonitor(other)==other);
     NSEvent *escape=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil characters:@"\e" charactersIgnoringModifiers:@"\e" isARepeat:NO keyCode:53];
-    REQUIRE(!eventMonitor(escape) && modalAnswer==NSAlertFirstButtonReturn);
+    REQUIRE(!eventMonitor(escape) && modalAnswer==expectedEscape);
     return modalAnswer;
 }
 @end
@@ -37,6 +37,13 @@ static void CheckEscape(void) {
     InvisibleAlert *alert=[InvisibleAlert new]; [alert addButtonWithTitle:@"Return to Editing"]; [alert addButtonWithTitle:@"Save Anyway"]; [alert addButtonWithTitle:@"Remove Keys"];
     REQUIRE([alert.buttons[0].keyEquivalent isEqual:@"\r"]);
     REQUIRE(TSRunShortcutAlert(alert)==NSAlertFirstButtonReturn && monitorRemoved);
+    // With a button whose key equivalent is Escape (Cancel on the leading side), Escape presses that button.
+    InvisibleAlert *withCancel=[InvisibleAlert new]; [withCancel addButtonWithTitle:@"OK"]; [withCancel addButtonWithTitle:@"Cancel"].keyEquivalent=@"\e";
+    REQUIRE(TSShortcutAlertEscapeResponse(withCancel)==NSAlertSecondButtonReturn && TSShortcutAlertEscapeResponse(alert)==NSAlertFirstButtonReturn);
+    // Through the event monitor of TSRunShortcutAlert, too: Escape stops the alert with Cancel's answer.
+    monitorRemoved=NO; modalAnswer=0; expectedEscape=NSAlertSecondButtonReturn;
+    REQUIRE(TSRunShortcutAlert(withCancel)==NSAlertSecondButtonReturn && monitorRemoved);
+    expectedEscape=NSAlertFirstButtonReturn;
     for(int i=0;i<4;i++) method_setImplementation(methods[i],originals[i]);
     modalTestWindow=nil;
     puts("PASS: Return is safe; Escape returns to editing and removes the temporary event monitor");
@@ -69,7 +76,8 @@ static void (^sheetCompletion)(NSModalResponse);
 static int sheetStarts, sheetDismissals;
 static NSModalResponse sheetRunModal = NSAlertFirstButtonReturn;
 static NSString *sheetMessage;
-static NSArray *sheetButtonTitles;
+static NSArray *sheetButtonTitles, *sheetButtonKeys;
+static BOOL sheetAnyDestructive;
 @interface InvisibleSheetWindow : NSWindow @end
 @implementation InvisibleSheetWindow
 - (void)orderOut:(id)sender { sheetDismissals++; }
@@ -82,8 +90,11 @@ static void CaptureSheet(id self, SEL cmd, NSWindow *window, void (^handler)(NSM
 - (NSModalResponse)runModal {
     sheetMessage=[self.messageText copy];
     NSMutableArray *titles=[NSMutableArray array];
-    for (NSButton *button in self.buttons) [titles addObject:button.title];
+    NSMutableArray *keys=[NSMutableArray array];
+    sheetAnyDestructive=NO;
+    for (NSButton *button in self.buttons) { [titles addObject:button.title]; [keys addObject:button.keyEquivalent]; sheetAnyDestructive|=button.hasDestructiveAction; }
     sheetButtonTitles=[titles copy];
+    sheetButtonKeys=[keys copy];
     return sheetRunModal;
 }
 - (void)beginSheetModalForWindow:(NSWindow *)window completionHandler:(void (^)(NSModalResponse))handler { CaptureSheet(self,_cmd,window,handler); }
@@ -595,11 +606,13 @@ int main(int argc, char **argv) { @autoreleasepool {
     [remover showShortcutStatus:findReason];
     NSDictionary *findOther=[remover removableMenuShortcutForStatus:remover.shortcutStatus.stringValue];
     REQUIRE([findOther[@"commandID"] isEqual:findCommand.commandID] && remover.removeMenuShortcutButton==nil);
-    sheetRunModal=NSAlertFirstButtonReturn;
+    sheetRunModal=NSAlertSecondButtonReturn; // Cancel
     [remover removeConflictingMenuShortcut:nil];
     NSString *question=[NSString stringWithFormat:NSLocalizedString(@"Remove the shortcut %2$@ from the menu item “%1$@”?", @""), @"Find", @"⌘F"];
     REQUIRE([sheetMessage isEqual:question] && sheetButtonTitles.count==2);
-    REQUIRE([sheetButtonTitles[0] isEqual:NSLocalizedString(@"Cancel", @"")] && [sheetButtonTitles[1] isEqual:NSLocalizedString(@"OK", @"")]);
+    // OK is the default button on the trailing side, Cancel (Escape) on its leading side; neither is red.
+    REQUIRE([sheetButtonTitles[0] isEqual:NSLocalizedString(@"OK", @"")] && [sheetButtonTitles[1] isEqual:NSLocalizedString(@"Cancel", @"")]);
+    REQUIRE([sheetButtonKeys[0] isEqual:@"\r"] && [sheetButtonKeys[1] isEqual:@"\e"] && !sheetAnyDestructive);
     REQUIRE([find.keyEquivalent isEqual:@"f"]);
     // Recording hides Remove… for a shortcut Settings can clear. A different sentence does not offer it either.
     remover.recordingItem=takesFind;
@@ -609,7 +622,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [remover showShortcutStatus:findReason];
     REQUIRE([remover removableMenuShortcutForStatus:findReason][@"commandID"]!=nil);
     REQUIRE([remover removableMenuShortcutForStatus:@"not the warning"]==nil);
-    sheetRunModal=NSAlertSecondButtonReturn;
+    sheetRunModal=NSAlertFirstButtonReturn; // OK
     [remover removeConflictingMenuShortcut:nil];
     REQUIRE(remover.conflictClearedBeforeSave);
     REQUIRE(!find.keyEquivalent.length && [remover shortcutConflictForNode:takesFind]==nil);
@@ -647,7 +660,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *probeReason=[probe shortcutConflictForNode:probeFind];
     REQUIRE([probeReason containsString:@"Find"]);
     probe.previousItem=probeFind; [probe showShortcutStatus:probeReason];
-    sheetRunModal=NSAlertSecondButtonReturn;
+    sheetRunModal=NSAlertFirstButtonReturn; // OK
     [probe removeConflictingMenuShortcut:nil];
     REQUIRE(probe.prompts==1 && reloads==probeLoads+1 && [probeFind.key isEqual:@"F"]);
     NSDictionary *written=[NSDictionary dictionaryWithContentsOfFile:plist];
@@ -672,7 +685,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [pair refreshShortcutConflicts];
     NSString *pairReason=[pair shortcutConflictForNode:pairFind];
     pair.previousItem=pairFind; [pair showShortcutStatus:pairReason];
-    sheetRunModal=NSAlertSecondButtonReturn;
+    sheetRunModal=NSAlertFirstButtonReturn; // OK
     int pairPrompts=pair.prompts;
     [pair removeConflictingMenuShortcut:nil];
     REQUIRE(pair.prompts==pairPrompts+1 && [pairFind.key isEqual:@"F"] && [pairKeep.key isEqual:@"K"]);

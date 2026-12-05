@@ -309,29 +309,70 @@
 
 - (BOOL) checkRootFile_forTask:(NSInteger)task
 {
-	NSString			*projectPath, *nameString;
-    NSStringEncoding    theEncoding;
-    
-  	projectPath = [[[[self fileURL] path] stringByDeletingPathExtension] stringByAppendingPathExtension:@"texshop"];
-	if (![[NSFileManager defaultManager] fileExistsAtPath: projectPath])
+	NSString *nameString = [self projectRootPath];
+	if (nameString == nil)
 		return NO;
-
-	NSString *projectRoot = [NSString stringWithContentsOfFile: projectPath usedEncoding: &theEncoding error:NULL]
-		?: [NSString stringWithContentsOfFile: projectPath encoding: NSISOLatin1StringEncoding error: NULL]; // written in Latin 1 before
-	projectRoot = [projectRoot stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-	if ([projectRoot length] == 0)
-		return NO;
-    
-	if ([projectRoot isAbsolutePath]) {
-		nameString = [NSString stringWithString:projectRoot];
-	} else {
-		nameString = [[[self fileURL] path] stringByDeletingLastPathComponent];
-		nameString = [[nameString stringByAppendingString:@"/"]
-                      stringByAppendingString: projectRoot];
-		nameString = [nameString stringByStandardizingPath];
-	}
-
 	return [self checkRootFile:nameString forTask:task];
+}
+
+// The root named by the .texshop file next to this one; nil: none.
+- (NSString *)projectRootPath
+{
+	NSString *documentPath = self.fileURL.path;
+	if (documentPath == nil)
+		return nil;
+	NSString *projectPath = [[documentPath stringByDeletingPathExtension] stringByAppendingPathExtension:@"texshop"];
+	if (![[NSFileManager defaultManager] fileExistsAtPath:projectPath])
+		return nil;
+
+	NSStringEncoding encoding;
+	NSString *projectRoot = [NSString stringWithContentsOfFile:projectPath usedEncoding:&encoding error:NULL]
+		?: [NSString stringWithContentsOfFile:projectPath encoding:NSISOLatin1StringEncoding error:NULL]; // written in Latin 1 before
+	projectRoot = [projectRoot stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	if (projectRoot.length == 0)
+		return nil;
+	if (projectRoot.isAbsolutePath)
+		return projectRoot;
+	return [[[documentPath stringByDeletingLastPathComponent] stringByAppendingPathComponent:projectRoot] stringByStandardizingPath];
+}
+
+// The root this file names now, as Typeset and Show Console find it: "% !TEX root" (or the old
+// "%SourceDoc "), else, also when that names this file itself, the .texshop file; nil: none.
+- (NSString *)namedRootPath
+{
+	NSString *documentPath = self.fileURL.path;
+	if (documentPath == nil)
+		return nil;
+	TSRootFileSpecifier *specifier = [TSRootFileResolver specifierInSource:self.textStorage.string
+	                                                     allowingSourceDoc:[SUD boolForKey:UseOldHeadingCommandsKey]];
+	if (specifier != nil && specifier.value.length > 0) {
+		NSString *path = [self decodeFile:specifier.value homePath:[documentPath stringByDeletingLastPathComponent]
+		                              job:[[documentPath lastPathComponent] stringByDeletingPathExtension]];
+		// -checkRootFile:forTask: finds this file open and gives up, and the .texshop file is read next.
+		if (![self isFileAtRootPath:path])
+			return path;
+	}
+	return [self projectRootPath];
+}
+
+// Whether this is the file at path, compared as -checkRootFile:forTask: finds an open root.
+- (BOOL)isFileAtRootPath:(NSString *)path
+{
+	NSString *documentPath = self.fileURL.path;
+	if (documentPath == nil)
+		return NO;
+	if ([SUD boolForKey:AutomaticUTF8MACtoUTF8ConversionKey])
+		return [[documentPath normalizedStringWithModifiedNFC] isEqualToString:[path normalizedStringWithModifiedNFC]];
+	return [documentPath isEqualToString:path];
+}
+
+// Whether this file names root as its root now.
+- (BOOL)namesRootDocument:(TSDocument *)root
+{
+	if (root == self)
+		return NO;
+	NSString *path = [self namedRootPath];
+	return path != nil && [root isFileAtRootPath:path];
 }
 
 /* Removed by Ulrich Bauer patch */

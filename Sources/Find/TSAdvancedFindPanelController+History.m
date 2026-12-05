@@ -103,7 +103,31 @@ static const CGFloat TSRecentLeft = 14, TSRecentRight = 10, TSBadgeWidth = 24, T
     self.content.needsDisplay = YES;
 }
 
-- (BOOL)acceptsFirstResponder { return NO; }
+/// Return or Enter (on the keypad), with or without modifier keys.
+static BOOL TSIsChooseKey(NSEvent *event)
+{
+    NSString *_Nullable characters = event.charactersIgnoringModifiers;
+    if (characters == nil || characters.length != 1)
+        return NO;
+    unichar character = [characters characterAtIndex:0];
+    return character == NSCarriageReturnCharacter || character == NSEnterCharacter;
+}
+
+/// A menu does not choose an item with a view when Return is pressed. While the item is highlighted, the menu makes
+/// it the first responder and gives it the keys, so it chooses itself on Return and Enter and passes the other keys
+/// on, where the menu jumps to the item the typed letters begin. When it is not highlighted it takes no keys: the
+/// menu then opens with nothing highlighted, as before.
+- (BOOL)acceptsFirstResponder { return self.selected; }
+
+- (void)keyDown:(NSEvent *)event
+{
+    if (!TSIsChooseKey(event)) {
+        [super keyDown:event];
+        return;
+    }
+    if (self.selected)
+        [self chooseItem];
+}
 
 /// The whole item takes the clicks, not its highlight or its drawing.
 - (nullable NSView *)hitTest:(NSPoint)point

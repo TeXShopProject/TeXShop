@@ -40,7 +40,8 @@ mutations = {
     'wait-stale': ('if (detector != self.consoleWaitDetector || ', 'if ('),
     'behavior-live': ('TSConsoleShowingForWait(NO, (TSConsoleBehavior)self.consoleRunBehavior, wait)',
                       'TSConsoleShowingForWait(NO, TSConsoleBehaviorFromValue([SUD integerForKey: ConsoleBehaviorKey]), wait)'),
-    'no-explicit-record': ('self.consoleReturnWindow = self.consolePendingReturnWindow ?: ', 'self.consoleReturnWindow = '),
+    'no-explicit-record': ('TSConsoleReturnWindow(self.consolePendingReturnWindow, ', 'TSConsoleReturnWindow(nil, '),
+    'any-window-returned-to': ('        return [self isConsoleReturnCandidate:window];\n', '        return YES;\n'),
     'end-keeps-detector': ('    self.consoleWaitDetector = nil;\n', ''),
     'second-task-restarts': ('    if (self.consoleWaitTask != nil)\n        return;\n', ''),
 }
@@ -77,6 +78,9 @@ static NSString *ConsoleBehaviorKey = @"ConsoleBehavior", *BringPdfFrontOnTypese
 @property NSInteger consoleRunBehavior;
 @property NSUInteger consoleRunGeneration;
 + (NSArray<NSWindow *> *)consoleLowerCandidates;
+// The windows of this document and of files naming it as root (TSDocument-Console.m; run-console-return.py).
+@property (copy) BOOL (^ownWindow)(NSWindow *window);
+- (BOOL)isConsoleReturnCandidate:(NSWindow *)window;
 - (void)consoleDidBecomeKey;
 - (void)endConsoleRun;
 - (void)showConsoleKeepingFocus;
@@ -132,6 +136,7 @@ static void Replace(Class c, SEL s, IMP i) { method_setImplementation(class_getI
 static NSArray<NSWindow *> *candidates;
 @implementation TSDocument
 + (NSArray<NSWindow *> *)consoleLowerCandidates { return candidates; }
+- (BOOL)isConsoleReturnCandidate:(NSWindow *)window { return self.ownWindow != nil && self.ownWindow(window); }
 METHODS
 - (void)startTypesettingKeepingConsoleClosed:(BOOL)KeepConsoleClosed
 {
@@ -202,6 +207,8 @@ int main(void) { @autoreleasepool {
     NSWindow *sourceB = W(NSWindow.class, @"B source", NSNormalWindowLevel);
     NSWindow *panel = W(NSPanel.class, @"Experiment", NSFloatingWindowLevel);
     candidates = @[source, preview, sourceB];
+    // A's own windows, to which its console returns; B is another document.
+    a.ownWindow = ^BOOL(NSWindow *window) { return window == source || window == preview || window == panel; };
     [TSConsoleReturnTracker sharedTracker].isReturnWindow = ^BOOL(NSWindow *window) {
         return window == source || window == preview || window == sourceB || window == panel;
     };
@@ -344,10 +351,10 @@ int main(void) { @autoreleasepool {
     check(a.consoleWaitDetector == nil && ended.isStopped, @"end of the run drops the detector");
     for (NSTask *t in @[first, second]) { [t terminate]; [t waitUntilExit]; }
 
-    // Command-0: a click into the console returns to the window key last, of any document.
+    // Command-0: a click into the console returns to the window of A key last, not to B's.
     RESET(); [preview makeKeyAndOrderFront:nil]; [sourceB makeKeyAndOrderFront:nil];
     [console makeKeyAndOrderFront:nil];
-    check(a.consoleReturnWindow == sourceB, @"A preview, B source, click A console: returns to B source");
+    check(a.consoleReturnWindow == preview, @"A preview, B source, click A console: returns to A preview");
     [panel makeKeyAndOrderFront:nil]; [consoleB makeKeyAndOrderFront:nil]; [console makeKeyAndOrderFront:nil];
     check(a.consoleReturnWindow == panel, @"another console is not returned to; the Experiment panel is");
     // The record of Show Console is used once.

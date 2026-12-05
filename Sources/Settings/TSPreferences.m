@@ -87,6 +87,8 @@ typedef NS_CLOSED_ENUM(NSUInteger, TSSettingsFontDestination) {
 @property (strong) NSMapTable<NSControl *, TSPreferenceInput *> *inputRules;
 @property (strong) TSPreferenceEditing *inputEditing;
 @property BOOL inputErrorPresented;
+// A field that could not be saved when Settings stopped being the key window; its warning waits for Settings.
+@property (weak, nullable) NSControl *inputErrorWhenKey;
 @property BOOL ownsFontPanel;
 @property BOOL endingPreferences;
 @property BOOL quittingPreferences;
@@ -678,6 +680,7 @@ Loads the .nib file if necessary, fills all the controls with the values from th
     if (![self prepareSettingsWindow]) return;
     self.endingPreferences = NO;
     self.inputErrorPresented = NO;
+    self.inputErrorWhenKey = nil;
     _prefsWindow.delegate = self;
     [self configurePreferenceInputs];
     [[TSDockIconController sharedController] installInPreferencesPane:[self.settingsController viewForCategoryIdentifier:TSSettingsCategoryGeneral]];
@@ -2946,6 +2949,30 @@ A tag of 0 means "no", a tag of 1 means "yes".
 - (void)windowWillClose:(NSNotification *)notification
 {
     if (notification.object == _prefsWindow) [self tearDownPreferenceEditing];
+}
+// Going from Settings to a document or another app saves the field being typed in, as Return does, and the field
+// stays in editing. A value that cannot be saved stays as typed, and its warning is shown when Settings is key again.
+- (void)windowDidResignKey:(NSNotification *)notification
+{
+    if (notification.object != _prefsWindow || self.endingPreferences || self.inputErrorPresented) return;
+    for (NSControl *field in self.inputRules) {
+        NSText *editor = field.currentEditor;
+        if (editor == nil) continue;
+        NSRange selection = editor.selectedRange;
+        if (![self commitPreferenceField:field showError:NO reflect:YES]) {
+            self.inputErrorWhenKey = field;
+        } else if (field.currentEditor == editor && NSMaxRange(selection) <= editor.string.length) {
+            editor.selectedRange = selection;
+        }
+    }
+}
+- (void)windowDidBecomeKey:(NSNotification *)notification
+{
+    if (notification.object != _prefsWindow || _prefsWindow.attachedSheet != nil) return;
+    NSControl *field = self.inputErrorWhenKey;
+    self.inputErrorWhenKey = nil;
+    if (field == nil || field.currentEditor == nil || self.endingPreferences) return;
+    [self commitPreferenceField:field showError:YES reflect:YES];
 }
 - (void)setAllThemeEditingEnabled:(BOOL)enabled
 {

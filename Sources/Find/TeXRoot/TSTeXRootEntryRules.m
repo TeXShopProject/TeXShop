@@ -2,6 +2,7 @@
 #import "TSTeXRootEntryRules.h"
 #import "TSRootFileResolver.h"
 #import "TSAdvancedFindController.h"
+#import "TSTeXRootSearchModel.h"
 
 #define TSLocalized TSAdvancedFindLocalized
 
@@ -80,6 +81,17 @@ static BOOL TSIsTeXFile(NSURL *url)
                         : TSLocalized(@"TeXRootSearch.Menu.FindThisRoot", @"Find in TeX Sources with This File as TEX root…");
     return applying ? TSLocalized(@"TeXRootSearch.Menu.ApplySameRoot", @"Apply to TeX Sources with the Same TEX root…")
                     : TSLocalized(@"TeXRootSearch.Menu.FindSameRoot", @"Find in TeX Sources with the Same TEX root…");
+}
+
++ (TSTeXRootSearchOnlyReason)searchOnlyReasonOfOpenDocumentAtURL:(NSURL *)url numberOfDocuments:(NSUInteger)numberOfDocuments
+                                                         editable:(BOOL)editable
+{
+    if (numberOfDocuments > 1)
+        return TSTeXRootSearchOnlyReasonOpenTwice;
+    // Open or not, a file that cannot be written is search only: the document would say so only when it is saved.
+    if (![TSTeXRootProjectCollector canWriteFileAtURL:url])
+        return TSTeXRootSearchOnlyReasonNotWritable;
+    return editable ? TSTeXRootSearchOnlyReasonNone : TSTeXRootSearchOnlyReasonNotEditable;
 }
 
 + (NSString *)messageForProblem:(TSTeXRootProblem)problem

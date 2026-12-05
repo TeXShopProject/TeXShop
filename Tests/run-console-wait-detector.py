@@ -24,7 +24,11 @@ MUTATIONS = {
     'no-rereport': ('        (self.state == TSConsolePresumedWait && wait == TSConsoleCertainWait)) {', '        NO) {'),
     'input-keeps-line': ('    self.lastLine = @"";\n    self.lineCut = NO;\n    [self startOverAt:now];', '    [self startOverAt:now];'),
     'lower-any-level': ('|| window.level != console.level)', ')'),
-    'track-every-window': ('if ([window isKindOfClass:[NSWindow class]] && self.isReturnWindow && self.isReturnWindow(window))', 'if ([window isKindOfClass:[NSWindow class]])'),
+    'track-every-window': ('if (![window isKindOfClass:[NSWindow class]] || self.isReturnWindow == nil || !self.isReturnWindow(window))', 'if (![window isKindOfClass:[NSWindow class]])'),
+    'return-origin-unchecked': ('if (origin != nil && accepts(origin))', 'if (origin != nil)'),
+    'return-last-only': ('        if (test(window))\n            return window;\n    return nil;', '        return test(window) ? window : nil;\n    return nil;'),
+    'no-return-limit': ('earlier != window && windows.count < TSConsoleReturnTrackerLimit', 'earlier != window'),
+    'return-key-again-kept-twice': ('earlier != window && windows.count', 'windows.count'),
     'unavailable-after-read': ('    else if (!sample.rootGone && !self.rootEverRead && self.cpu', '    else if (!sample.rootGone && self.cpu'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -548,6 +552,23 @@ static void returning(void) {
     check(tracker.lastWindow == panel, @"tracked: Experiment panel");
     [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidResignKeyNotification object:b];
     check(tracker.lastWindow == b, @"tracked: window of another document");
+    // The windows are kept in the order they were last key, each once.
+    check([tracker lastWindowPassingTest:^BOOL(NSWindow *w) { return w != b; }] == panel, @"history: the one before b");
+    check([tracker lastWindowPassingTest:^BOOL(NSWindow *w) { return w == a; }] == a, @"history: the first window is still kept");
+    check([tracker lastWindowPassingTest:^BOOL(NSWindow *w) { return w == settings; }] == nil, @"history: Settings was never kept");
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidResignKeyNotification object:a];
+    check(tracker.lastWindow == a, @"key again: a is the last");
+    check([tracker lastWindowPassingTest:^BOOL(NSWindow *w) { return w != a; }] == b, @"key again: a once, b before it");
+    for (int i = 0; i < 70; i++)
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidResignKeyNotification object:a];
+    check([tracker lastWindowPassingTest:^BOOL(NSWindow *w) { return w != a; }] == b, @"key many times: one place, b is kept");
+    // Show Console: the window the console was made key from when accepted, else the last accepted one.
+    BOOL (^ownA)(NSWindow *) = ^BOOL(NSWindow *w) { return w == a || w == panel; };
+    check(TSConsoleReturnWindow(panel, ownA) == panel, @"return: an accepted origin");
+    check(TSConsoleReturnWindow(b, ownA) == a, @"return: an origin of another document is not taken");
+    check(TSConsoleReturnWindow(nil, ownA) == a, @"return: no origin, the last accepted");
+    check(TSConsoleReturnWindow(settings, ^BOOL(NSWindow *w) { return w == panel; }) == panel, @"return: an earlier accepted window");
+    check(TSConsoleReturnWindow(b, ^BOOL(NSWindow *w) { return NO; }) == nil, @"return: none accepted");
     @autoreleasepool {
         TestWindow *c = W(TestWindow.class, 0, 0);
         tracker.isReturnWindow = ^BOOL(NSWindow *w) { return YES; };
@@ -556,9 +577,20 @@ static void returning(void) {
         tracker.isReturnWindow = nil;
         c = nil;
     }
-    check(tracker.lastWindow == nil, @"weak: a window that is gone is not kept");
-    [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidResignKeyNotification object:a];
-    check(tracker.lastWindow == nil, @"without a predicate nothing is tracked");
+    check(tracker.lastWindow == a, @"weak: a window that is gone is skipped");
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidResignKeyNotification object:b];
+    check(tracker.lastWindow == a, @"without a predicate nothing is tracked");
+    // A long day of windows: the oldest are let go.
+    tracker.isReturnWindow = ^BOOL(NSWindow *w) { return YES; };
+    NSMutableArray *many = [NSMutableArray array];
+    for (int i = 0; i < 70; i++) {
+        TestWindow *w = W(TestWindow.class, 0, 0); [many addObject:w];
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidResignKeyNotification object:w];
+    }
+    check([tracker lastWindowPassingTest:^BOOL(NSWindow *w) { return w == a; }] == nil, @"limit: the oldest window is let go");
+    check([tracker lastWindowPassingTest:^BOOL(NSWindow *w) { return w == many[6]; }] == many[6], @"limit: the last 64 are kept");
+    check([tracker lastWindowPassingTest:^BOOL(NSWindow *w) { return w == many[5]; }] == nil, @"limit: no more than 64");
+    tracker.isReturnWindow = nil;
 }
 
 // An exception raised by the code under test is a failed check, not a crash.
@@ -575,7 +607,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     helperPath = [NSString stringWithUTF8String:argv[1]];
     prompts(); lastLine(); judge(); behavior(); tracker(); sampler(); lowering(); returning(); detectorTimers(); schedule();
     if (failures) return 1;
-    puts("PASS: prompts and other lines, last line across pieces and input, times and CPU limits, pending/valid/unavailable CPU, invalid windows, reports, real process trees, pdfTeX and LuaTeX on the detector's schedule, detector timers, Show Console return tracking, putting the console back (no window shown)");
+    puts("PASS: prompts and other lines, last line across pieces and input, times and CPU limits, pending/valid/unavailable CPU, invalid windows, reports, real process trees, pdfTeX and LuaTeX on the detector's schedule, detector timers, Show Console return tracking (history, accepted origin, limit), putting the console back (no window shown)");
 } return 0; }
 '''
 
