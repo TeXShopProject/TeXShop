@@ -49,6 +49,7 @@
 #import "MyPDFKitView.h"
 #import "TSContentWidth.h"
 #import "TSAnnotationGuard.h"
+#import "TSAnnotationHistory.h"
 #import "TSDocument.h"
 #import "globals.h"
 
@@ -92,8 +93,7 @@ BOOL    annotationsFound;
                              theAnnotation = [[PDFAnnotation alloc] initWithBounds: [aSelection boundsForPage: thePage] forType: PDFAnnotationSubtypeStrikeOut withProperties: nil];
                              [theAnnotation setColor: [NSColor redColor]];
                              [self deSelectAll];
-                             [thePage addAnnotation: theAnnotation];
-                             [self noteAnnotationEdit];
+                             [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
                          }
                 }
             if ([self.myDocument useFullSplitWindow])
@@ -141,8 +141,7 @@ BOOL    annotationsFound;
                      {
                          theAnnotation = [[PDFAnnotation alloc] initWithBounds: [aSelection boundsForPage: thePage] forType: PDFAnnotationSubtypeHighlight withProperties: nil];
                          [self deSelectAll];
-                        [thePage addAnnotation: theAnnotation];
-                        [self noteAnnotationEdit];
+                        [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
                      }
             }
         if ([self.myDocument useFullSplitWindow])
@@ -186,8 +185,7 @@ BOOL    annotationsFound;
                          theAnnotation = [[PDFAnnotation alloc] initWithBounds: [aSelection boundsForPage: thePage] forType: PDFAnnotationSubtypeUnderline withProperties: nil];
                          [theAnnotation setColor: [NSColor redColor]];
                          [self deSelectAll];
-                         [thePage addAnnotation: theAnnotation];
-                         [self noteAnnotationEdit];
+                         [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
                      }
             }
         if ([self.myDocument useFullSplitWindow])
@@ -273,8 +271,7 @@ static NSString *TSNewTextAnnotationContents(void)
          
         theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeSquare withProperties: nil];
         [self deSelectAll];
-        [thePage  addAnnotation: theAnnotation];
-        [self noteAnnotationEdit];
+        [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -327,8 +324,7 @@ static NSString *TSNewTextAnnotationContents(void)
         [[theAnnotation border] setLineWidth: 7.0];
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
-        [thePage  addAnnotation: theAnnotation];
-        [self noteAnnotationEdit];
+        [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -379,8 +375,7 @@ static NSString *TSNewTextAnnotationContents(void)
 
          theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeCircle withProperties: nil];
         [self deSelectAll];
-        [thePage  addAnnotation: theAnnotation];
-        [self noteAnnotationEdit];
+        [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -432,8 +427,7 @@ static NSString *TSNewTextAnnotationContents(void)
         [[theAnnotation border] setLineWidth: 7.0];
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
-        [thePage  addAnnotation: theAnnotation];
-        [self noteAnnotationEdit];
+        [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -491,8 +485,7 @@ static NSString *TSNewTextAnnotationContents(void)
         [theAnnotation setStartPoint: NSMakePoint(0, 0)];
         [theAnnotation setEndPoint: NSMakePoint(theBounds.size.width, theBounds.size.height)];
         [self deSelectAll];
-        [thePage  addAnnotation: theAnnotation];
-        [self noteAnnotationEdit];
+        [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -568,8 +561,7 @@ static NSString *TSNewTextAnnotationContents(void)
         [theAnnotation setContents: TSNewTextAnnotationContents()];
         [theAnnotation setFontColor: [NSColor redColor]];
         [self deSelectAll];
-        [thePage  addAnnotation: theAnnotation];
-        [self noteAnnotationEdit];
+        [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -641,8 +633,7 @@ static NSString *TSNewTextAnnotationContents(void)
         [theAnnotation setContents: TSNewTextAnnotationContents()];
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
-        [thePage  addAnnotation: theAnnotation];
-        [self noteAnnotationEdit];
+        [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
@@ -731,14 +722,13 @@ static NSString *TSNewTextAnnotationContents(void)
         //    NSLog(@"yes, should display");
         [self delete: theAnnotation.popup];
         
-        [thePage  addAnnotation: theAnnotation];
-        [self noteAnnotationEdit];
+        // PDFKit puts the popup on the page with the note: it is taken off before the note counts as added.
+        [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: YES];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
             [self selectAnnotation: theAnnotation];
             [self reflectFont];
         }
-        [thePage removeAnnotation: theAnnotation.popup];
     if ([self.myDocument useFullSplitWindow])
         [ [self.myDocument fullSplitWindow] makeKeyAndOrderFront:self];
     else
@@ -976,6 +966,9 @@ static NSString *TSNewTextAnnotationContents(void)
       {
           TSAnnotationNoteEdit([self document]);
           [self annotationAppearanceChanged: [annotations firstObject]];
+          // The streams cannot be brought back: Undo and Redo of the annotations before would not
+          // give them as they were.
+          TSAnnotationHistoryForget([self annotationUndoManager], [self document]);
       }
 
     
@@ -1593,6 +1586,8 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     else
     {
         _mouseDownInAnnotation = YES;
+        _dragLook = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
+        _dragContent = TSAnnotationContent([self document]);
         // Selecting is allowed; moving and resizing are not while the PDF may not be edited.
         if (! TSAnnotationEditingAllowed([self document]))
             NSBeep();
@@ -1884,6 +1879,15 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
             // Moved or resized: every part of a split Preview draws it at its new place.
             if (dragged && _activeAnnotation)
                 [self annotationAppearanceChanged: _activeAnnotation];
+            // One action for the drag, from the mouse going down to going up.
+            TSAnnotationLook *before = _dragLook;
+            _dragLook = nil;
+            if (dragged && _activeAnnotation && before)
+            {
+                TSAnnotationLook *after = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
+                TSAnnotationHistoryRecordChange(self, _activeAnnotation, before,
+                    [after differsOnlyInPlaceFrom: before] ? TSAnnotationChangeMove : TSAnnotationChangeResize, _dragContent);
+            }
             return YES;
         }
         else
@@ -1991,9 +1995,15 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         // Text being edited for it is dropped.
         [self.myDocument annotationWillBeRemoved: _activeAnnotation];
         // Remove annotation from page.
-        [[_activeAnnotation page] removeAnnotation: _activeAnnotation];
-        [self noteAnnotationEdit];
+        PDFAnnotation *removed = _activeAnnotation;
+        PDFPage *page = [removed page];
+        NSArray<PDFAnnotation *> *order = [[page annotations] copy];
+        NSUInteger contentBefore = TSAnnotationContent([self document]);
+        [page removeAnnotation: removed];
         _activeAnnotation = NULL;
+        [self noteAnnotationEdit];
+        if (page != nil)
+            TSAnnotationHistoryRecordDelete(self, removed, page, order, contentBefore);
         
         // Lazy, redraw entire view.
         [self setNeedsDisplay: YES];
@@ -2081,8 +2091,11 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
             return;
         newFont = [sender convertFont: [_activeAnnotation font]];
         if (! [newFont isEqual: [_activeAnnotation font]]) {
+            TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
+            NSUInteger contentBefore = TSAnnotationContent([self document]);
             [_activeAnnotation setFont: newFont];
             [self noteAnnotationEdit];
+            TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeFont, contentBefore);
         }
         TSContentWidthNoteAnnotationChange(_activeAnnotation.page.document);
     }
@@ -2134,13 +2147,19 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
          ([type isEqualToString:PDFAnnotationSubtypeText])))
     {
         if (! [theColor isEqual: [_activeAnnotation fontColor]]) {
+            TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
+            NSUInteger contentBefore = TSAnnotationContent([self document]);
             [_activeAnnotation setFontColor: theColor];
             [self noteAnnotationEdit];
+            TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeColor, contentBefore);
         }
     }
     else if (! [theColor isEqual: [_activeAnnotation color]]) {
+        TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
+        NSUInteger contentBefore = TSAnnotationContent([self document]);
         [_activeAnnotation setColor: theColor];
         [self noteAnnotationEdit];
+        TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeColor, contentBefore);
     }
     TSContentWidthNoteAnnotationChange(_activeAnnotation.page.document);
 
@@ -2411,40 +2430,76 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         || [first window] == nil || [second window] == nil)
         return;
     NSArray<PDFAnnotation *> *annotations = [[page annotations] copy];
-    NSUInteger index = [annotations indexOfObjectIdenticalTo: annotation];
-    if (index == NSNotFound)
+    if ([annotations indexOfObjectIdenticalTo: annotation] == NSNotFound)
         return;
-    // Taken off, it is drawn anew when put back; so is every annotation over it, which goes back too, in
-    // the order the page had. A note takes its popup off with it, wherever that is: what is left is
-    // what has not moved.
+    // Taken off, it is drawn anew when put back; so is every annotation over it, which goes back too,
+    // in the order the page had.
     [page removeAnnotation: annotation];
-    NSUInteger kept;
-    for (;;)
-    {
-        NSArray<PDFAnnotation *> *now = [[page annotations] copy];
-        kept = 0;
-        while (kept < [now count] && kept < [annotations count] && now[kept] == annotations[kept])
-            kept++;
-        if (kept == [now count])
-            break;
-        for (NSUInteger i = kept; i < [now count]; i++)
-            [page removeAnnotation: now[i]];
-    }
-    for (NSUInteger i = kept; i < [annotations count]; i++)
-    {
-        PDFAnnotation *each = annotations[i];
-        [page addAnnotation: each];
-        // PDFKit puts a note's popup on the page with it: the popup goes back to its own place, or,
-        // when the page did not have it (TeXShop takes it off a new note), stays off.
-        NSArray<PDFAnnotation *> *added = [[page annotations] copy];
-        NSUInteger at = [added indexOfObjectIdenticalTo: each];
-        if (at != NSNotFound)
-            for (NSUInteger j = at + 1; j < [added count]; j++)
-                [page removeAnnotation: added[j]];
-    }
+    TSAnnotationArrangePage(page, annotations);
     // A part that has it selected marks it where it is now.
     [first setNeedsDisplay: YES];
     [second setNeedsDisplay: YES];
+}
+
+
+// ------------------------------------------------------------------------------------------------------ Undo and Redo
+
+// A new annotation goes on its page, and Undo takes it off again.
+- (void) putNewAnnotation: (PDFAnnotation *) annotation onPage: (PDFPage *) page withoutPopup: (BOOL) withoutPopup
+{
+    NSUInteger contentBefore = TSAnnotationContent([self document]);
+    [page addAnnotation: annotation];
+    if (withoutPopup && [annotation popup])
+        [page removeAnnotation: [annotation popup]];
+    [self noteAnnotationEdit];
+    if ([annotation page] != nil)
+        TSAnnotationHistoryRecordAdd(self, annotation, contentBefore);
+}
+
+// The popover wrote a new text into the annotation.
+- (void) annotationTextChanged: (PDFAnnotation *) annotation from: (TSAnnotationLook *) before content: (NSUInteger) contentBefore
+{
+    TSAnnotationHistoryRecordChange(self, annotation, before, TSAnnotationChangeText, contentBefore);
+}
+
+- (NSUndoManager *) annotationUndoManager
+{
+    return [self rotationUndoManager];
+}
+
+// Both parts of a split Preview.
+- (NSArray<MyPDFKitView *> *) annotationParts
+{
+    NSMutableArray<MyPDFKitView *> *parts = [NSMutableArray arrayWithObject: self];
+    for (PDFView *part in @[(PDFView *)[self.myDocument myPDFKitView] ?: (PDFView *)self, (PDFView *)[self.myDocument myPDFKitView2] ?: (PDFView *)self])
+        if ([part isKindOfClass: [MyPDFKitView class]] && [parts indexOfObjectIdenticalTo: (MyPDFKitView *)part] == NSNotFound)
+            [parts addObject: (MyPDFKitView *)part];
+    return parts;
+}
+
+- (void) annotationHistoryWillRemove: (PDFAnnotation *) annotation
+{
+    // Text being edited for it is dropped, as when it is deleted.
+    [self.myDocument annotationWillBeRemoved: annotation];
+    for (MyPDFKitView *part in [self annotationParts])
+        if (part->_activeAnnotation == annotation)
+        {
+            part->_activeAnnotation = NULL;
+            [part setNeedsDisplay: YES];
+        }
+}
+
+- (void) annotationHistoryShow: (PDFAnnotation *) annotation
+{
+    PDFDocument *document = [[annotation page] document];
+    if (document == nil)
+        return;
+    [self annotationAppearanceChanged: annotation];
+    TSContentWidthNoteAnnotationChange(document);
+    if (document == [self document])
+        [self selectAnnotation: annotation];
+    for (MyPDFKitView *part in [self annotationParts])
+        [part setNeedsDisplay: YES];
 }
 
 @end

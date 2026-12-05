@@ -45,6 +45,7 @@
 
 
 #import "MyPDFKitView.h"
+#import "TSAnnotationGuard.h"
 #import "TSContentZoom.h"
 #import "TSExternalPDFReload.h"
 #import "TSPreviewHorizontalPosition.h"
@@ -2453,18 +2454,48 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     [self previewStateChanged];
 }
 
-// Undo and Redo of the turns while the Preview has the focus; Undo and Redo in the source
-// stay with its text.
+// Undo and Redo of the turns and of the annotations while the Preview has the focus; Undo and
+// Redo in the source stay with its text.
 - (void)undo:(id)sender
 {
-    NSUndoManager *undo = [self rotationUndoManager];
-    if (undo.canUndo) [undo undo];
+    [self undoOrRedo:NO];
 }
 
 - (void)redo:(id)sender
 {
+    [self undoOrRedo:YES];
+}
+
+// The annotations are not changed while a typeset run may replace the PDF, or while the user is
+// asked about them or saves them.
+- (BOOL)mayUndoOrRedo:(BOOL)redo
+{
     NSUndoManager *undo = [self rotationUndoManager];
-    if (undo.canRedo) [undo redo];
+    // A PDF no part shows any more, after a typeset run or a reload: Undo and Redo of its
+    // annotations leave the history.
+    NSMutableArray<PDFDocument *> *shown = [NSMutableArray array];
+    for (PDFView *part in @[self, (PDFView *)self.myDocument.myPDFKitView ?: self, (PDFView *)self.myDocument.myPDFKitView2 ?: self])
+        if (part.document)
+            [shown addObject:part.document];
+    TSAnnotationHistoryForgetAllBut(undo, shown);
+    if (!(redo ? undo.canRedo : undo.canUndo))
+        return NO;
+    return !TSAnnotationHistoryIsNext(undo, redo) || TSAnnotationEditingAllowed(self.document);
+}
+
+- (void)undoOrRedo:(BOOL)redo
+{
+    if (![self mayUndoOrRedo:redo]) {
+        NSBeep();
+        return;
+    }
+    NSUndoManager *undo = [self rotationUndoManager];
+    TSAnnotationHistorySetActingView(self);
+    if (redo)
+        [undo redo];
+    else
+        [undo undo];
+    TSAnnotationHistorySetActingView(nil);
 }
 
 // Rotate All Page Views Clockwise and Counterclockwise.
@@ -6413,8 +6444,10 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
     if (anItem.action == @selector(undo:) || anItem.action == @selector(redo:)) {
         NSUndoManager *undo = [self rotationUndoManager];
         BOOL isUndo = anItem.action == @selector(undo:);
+        // First the history lets go of a PDF no longer shown: the item names what it will undo.
+        BOOL enabled = [self mayUndoOrRedo:!isUndo];
         anItem.title = isUndo ? undo.undoMenuItemTitle : undo.redoMenuItemTitle;
-        return isUndo ? undo.canUndo : undo.canRedo;
+        return enabled;
     }
     if (anItem.action == @selector(displayChoicesPanel:))
         return [self.myDocument validateAnnotationBarItem: anItem];

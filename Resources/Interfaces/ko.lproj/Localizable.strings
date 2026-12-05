@@ -627,6 +627,15 @@
 /* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
 "Rotate All Page Views" = "모든 페이지 보기 회전";
 
+/* Undo and Redo of the annotations in the Edit menu */
+"Add Annotation" = "주석 추가";
+"Delete Annotation" = "주석 삭제";
+"Move Annotation" = "주석 이동";
+"Resize Annotation" = "주석 크기 조절";
+"Change Annotation Text" = "주석 텍스트 변경";
+"Change Annotation Color" = "주석 색상 변경";
+"Change Annotation Font" = "주석 서체 변경";
+
 /* Tab at the edge of the single window, over the source folded away */
 "Show Source" = "소스 보기";
 /* Tab at the edge of the single window, over the Preview folded away */

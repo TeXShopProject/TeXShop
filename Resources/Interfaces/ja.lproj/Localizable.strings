@@ -635,6 +635,15 @@
 /* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
 "Rotate All Page Views" = "すべてのページの表示を回転";
 
+/* Undo and Redo of the annotations in the Edit menu */
+"Add Annotation" = "注釈を追加";
+"Delete Annotation" = "注釈を削除";
+"Move Annotation" = "注釈を移動";
+"Resize Annotation" = "注釈のサイズを変更";
+"Change Annotation Text" = "注釈のテキストを変更";
+"Change Annotation Color" = "注釈の色を変更";
+"Change Annotation Font" = "注釈のフォントを変更";
+
 /* Tab at the edge of the single window, over the source folded away */
 "Show Source" = "ソースを表示";
 /* Tab at the edge of the single window, over the Preview folded away */

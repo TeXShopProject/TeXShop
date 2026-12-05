@@ -31,6 +31,7 @@ select = between('- (void) selectAnnotation: (PDFAnnotation *) annotation', '- (
 rect = between('static NSRect RectPlusScale', '\n}\n') + '\n}\n'
 reflect = between('- (void) reflectFont', '// ----------------------------------------------------------------------------------------------------------- changeFont')
 inside = between('- (BOOL) specialPointInRect: (NSPoint)point : (NSRect)bounds', '- (void) setEditMode: (id)sender')
+put = between('// A new annotation goes on its page, and Undo takes it off again.', '// The popover wrote a new text')
 click = between('- (BOOL)annotationMouseDown: (NSEvent *)theEvent', '// -------------------------------------------------------------------------------------------------------- mouseDragged')
 
 MUTATIONS = {
@@ -76,6 +77,15 @@ static BOOL TSAnnotationEditingAllowed(PDFDocument *document) { return YES; }
 - (BOOL)useFullSplitWindow { return NO; }
 - (NSWindow *)fullSplitWindow { return nil; }
 @end
+// The undo history is checked in run-annotation-undo.py; here it records nothing.
+@interface TSAnnotationLook : NSObject
++ (instancetype)lookOfAnnotation:(PDFAnnotation *)annotation;
+@end
+@implementation TSAnnotationLook
++ (instancetype)lookOfAnnotation:(PDFAnnotation *)annotation { return [self new]; }
+@end
+static NSUInteger TSAnnotationContent(PDFDocument *document) { return 0; }
+static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSUInteger contentBefore) {}
 ''' + rect + r'''
 @interface Probe : PDFView {
 @public
@@ -90,6 +100,8 @@ static BOOL TSAnnotationEditingAllowed(PDFDocument *document) { return YES; }
     NSPoint _clickDelta;
     BOOL _mouseDownInAnnotation;
     BOOL _resizing;
+    TSAnnotationLook *_dragLook;
+    NSUInteger _dragContent;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
@@ -107,7 +119,7 @@ static BOOL TSAnnotationEditingAllowed(PDFDocument *document) { return YES; }
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)delete:(id)sender {}
-''' + tools + select + reflect + inside + click + r'''
+''' + tools + put + select + reflect + inside + click + r'''
 @end
 
 static PDFAnnotation *Click(Probe *view, PDFPage *page, NSPoint pagePoint)

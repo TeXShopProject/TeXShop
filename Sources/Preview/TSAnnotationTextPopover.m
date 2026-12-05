@@ -6,6 +6,7 @@
 #import "TSAnnotationTextPopover.h"
 #import "TSAnnotationGuard.h"
 #import "TSAnnotationBar.h"
+#import "TSAnnotationHistory.h"
 
 @interface TSAnnotationTextPopover () <NSPopoverDelegate, NSTextViewDelegate>
 @end
@@ -228,12 +229,16 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     // The one place where the popover writes into an annotation.
     if (write) {
         PDFAnnotation *annotation = _boundAnnotation;
+        TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation:annotation];
+        NSUInteger contentBefore = TSAnnotationContent(_boundDocument);
         annotation.contents = [_textView.string copy];
         annotation.alignment = TSAlignmentForSegment(_alignmentControl.selectedSegment);
         TSAnnotationNoteEdit(_boundDocument);
         PDFView *view = _boundView;
         if ([view conformsToProtocol:@protocol(TSAnnotationSelecting)] && [view respondsToSelector:@selector(annotationAppearanceChanged:)])
             [(id<TSAnnotationSelecting>)view annotationAppearanceChanged:annotation]; // Swift: (view as? TSAnnotationSelecting)?.annotationAppearanceChanged?(annotation)
+        if ([view conformsToProtocol:@protocol(TSAnnotationSelecting)] && [view respondsToSelector:@selector(annotationTextChanged:from:content:)])
+            [(id<TSAnnotationSelecting>)view annotationTextChanged:annotation from:before content:contentBefore]; // Swift: (view as? TSAnnotationSelecting)?.annotationTextChanged?(annotation, from: before, content: contentBefore)
         [view setNeedsDisplay:YES];
     }
     NSPopover *popover = _popover;

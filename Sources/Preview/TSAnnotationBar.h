@@ -17,11 +17,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 // The parts of the Preview answer with the annotation selected for editing, and take the
 // actions the bar sends them (MyPDFKitView-Annotations.m).
+@class TSAnnotationLook;
+
 @protocol TSAnnotationSelecting <NSObject>
 - (nullable PDFAnnotation *)selectedAnnotationForEditing;
 @optional
 // The annotation looks different now: every view that shows its PDF draws it again.
 - (void)annotationAppearanceChanged:(PDFAnnotation *)annotation;
+// The popover wrote a new text into the annotation, which looked like `before` (Undo brings it back).
+- (void)annotationTextChanged:(PDFAnnotation *)annotation from:(TSAnnotationLook *)before content:(NSUInteger)contentBefore;
 - (void)strikeoutAnnotation:(nullable id)sender;
 - (void)highlightAnnotation:(nullable id)sender;
 - (void)underlineAnnotation:(nullable id)sender;

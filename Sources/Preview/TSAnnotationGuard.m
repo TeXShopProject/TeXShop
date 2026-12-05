@@ -22,8 +22,15 @@ TSAnnotationToken TSAnnotationTokenForTypeset(NSUInteger request)
 #pragma mark The state of a PDF
 
 @interface TSAnnotationState : NSObject
+// Goes on with every change: an edit, an undo, a redo.
 @property NSUInteger editGeneration;
 @property NSUInteger savedGeneration;
+// The annotations as they are: a new number for each edit; Undo and Redo bring back an earlier one.
+@property NSUInteger content;
+@property NSUInteger lastContent;
+@property NSUInteger savedContent;
+// The content at each generation a save may have started at.
+@property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *contentAtGeneration;
 @property TSAnnotationToken discardToken;
 @property NSUInteger discardGeneration;
 @property BOOL busy;
@@ -47,10 +54,35 @@ static TSAnnotationState *TSStateOf(PDFDocument *model, BOOL create)
     return state;
 }
 
+static void TSAnnotationSetContent(TSAnnotationState *state, NSUInteger content)
+{
+    state.editGeneration += 1;
+    state.content = content;
+    if (state.contentAtGeneration == nil)
+        state.contentAtGeneration = [NSMutableDictionary dictionary];
+    state.contentAtGeneration[@(state.editGeneration)] = @(content);
+}
+
 void TSAnnotationNoteEdit(PDFDocument *model)
 {
     TSAnnotationState *state = TSStateOf(model, YES);
-    state.editGeneration += 1;
+    if (state == nil)
+        return;
+    state.lastContent += 1;
+    TSAnnotationSetContent(state, state.lastContent);
+}
+
+NSUInteger TSAnnotationContent(PDFDocument *model)
+{
+    return TSStateOf(model, NO).content;
+}
+
+void TSAnnotationRestoreContent(PDFDocument *model, NSUInteger content)
+{
+    TSAnnotationState *state = TSStateOf(model, YES);
+    if (state == nil)
+        return;
+    TSAnnotationSetContent(state, content);
 }
 
 NSUInteger TSAnnotationEditGeneration(PDFDocument *model)
@@ -61,15 +93,18 @@ NSUInteger TSAnnotationEditGeneration(PDFDocument *model)
 BOOL TSAnnotationIsDirty(PDFDocument *model)
 {
     TSAnnotationState *state = TSStateOf(model, NO);
-    return state != nil && state.editGeneration != state.savedGeneration;
+    return state != nil && state.content != state.savedContent;
 }
 
 void TSAnnotationNoteFullSave(PDFDocument *model, NSUInteger generation)
 {
     TSAnnotationState *state = TSStateOf(model, YES);
     // A save started earlier does not take back a later one.
-    if (generation > state.savedGeneration)
+    if (generation > state.savedGeneration) {
         state.savedGeneration = generation;
+        NSNumber *content = state.contentAtGeneration[@(generation)];
+        state.savedContent = content ? content.unsignedIntegerValue : (generation == 0 ? 0 : state.content);
+    }
 }
 
 void TSAnnotationApproveDiscard(PDFDocument *model, TSAnnotationToken token)
@@ -89,7 +124,7 @@ void TSAnnotationRevokeDiscard(PDFDocument *model, TSAnnotationToken token)
 BOOL TSAnnotationMayDiscard(PDFDocument *model, TSAnnotationToken token)
 {
     TSAnnotationState *state = TSStateOf(model, NO);
-    if (state == nil || state.editGeneration == state.savedGeneration)
+    if (state == nil || state.content == state.savedContent)
         return YES;
     return token != TSAnnotationTokenNone && state.discardToken == token
         && state.discardGeneration == state.editGeneration;

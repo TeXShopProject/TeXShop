@@ -32,6 +32,7 @@
 #import "synctex_parser.h"
 #import "TSPreviewPanePlace.h"
 #import "TSAnnotationBar.h"
+#import "TSAnnotationHistory.h"
 
 @class TSOutlineExpansion;
 @class TSLinkPreviewView;
@@ -145,6 +146,9 @@
     NSPoint        _wasPoint;
     BOOL            _mouseDownInAnnotation;
     BOOL            _dragging;
+    // The annotation as it was when the mouse went down on it, for Undo of the drag.
+    TSAnnotationLook *_dragLook;
+    NSUInteger      _dragContent;
     BOOL            _resizing;
     BOOL           _resizeLineUsingEnd;
     BOOL            _resizeLineUsingStart;
@@ -433,7 +437,7 @@
 @end
 
 
-@interface MyPDFKitView (Annotations) <TSAnnotationSelecting>
+@interface MyPDFKitView (Annotations) <TSAnnotationSelecting, TSAnnotationHistoryView>
 - (void)strikeoutAnnotation: (id)sender;
 - (void)highlightAnnotation: (id)sender;
 - (void)underlineAnnotation: (id)sender;
@@ -472,6 +476,8 @@
 - (BOOL) annotationEditAllowed;
 - (void) noteAnnotationEdit;
 - (void) annotationAppearanceChanged: (PDFAnnotation *) annotation;
+- (void) putNewAnnotation: (PDFAnnotation *) annotation onPage: (PDFPage *) page withoutPopup: (BOOL) withoutPopup;
+- (void) annotationTextChanged: (PDFAnnotation *) annotation from: (TSAnnotationLook *) before content: (NSUInteger) contentBefore;
 - (void) toggleEditMode: (id)sender;
 
 - (BOOL)annotationDrawPage: (PDFPage *)page;
