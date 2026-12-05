@@ -52,8 +52,8 @@
 "The file encoding changed; characters can be lost if the wrong encoding is used." = "A codificação do ficheiro foi alterada; podem perder-se caracteres se for usada a codificação errada.";
 "Currently open files retain their old encoding." = "Os ficheiros abertos mantêm a codificação anterior.";
 "Drag && Drop" = "Arrastar && largar";
-"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later)." = "A ligação /Library/TeX/texbin não existe. Para resolver o problema, aceda a https://tug.org/mactex e instale o MacTeX ou o Basic TeX (2015 ou posterior).";
-"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX." = "%@ não existe. O TeXShop é uma interface para o TeX, mas também é necessária uma distribuição TeX. Talvez essa distribuição não tenha sido instalada ou tenha sido removida durante uma atualização do sistema. Se for o caso, aceda a https://tug.org/mactex e siga as instruções para instalar o MacTeX ou o BasicTeX.";
+"Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Instale a versão mais recente do TeX Live ou do MacTeX. Depois, em Definições > Composição, escolha um perfil em “Perfil do motor” e, em seguida, escolha “Detetar caminhos”.";
+"%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX." = "%@ não foi encontrado. Corrija o comando em Definições > Composição ou instale a versão mais recente do TeX Live ou do MacTeX.";
 "Can't find required tool." = "Não é possível encontrar a ferramenta necessária.";
 "Typesetting engine cannot be found." = "Não é possível encontrar o motor de composição.";
 "The source LaTeX document cannot be found." = "Não é possível encontrar o documento LaTeX de origem.";

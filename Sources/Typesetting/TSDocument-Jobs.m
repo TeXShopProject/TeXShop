@@ -43,6 +43,7 @@
 #import "TSWindowManager.h"
 #import "TSEncodingSupport.h"
 #include "TSGhostscriptCheck.inc"
+#include "TSMissingProgram.inc"
 
 
 @implementation TSDocument (JobProcessing)
@@ -1322,9 +1323,14 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 
 - (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine
 {
+    return [self startTask:task running:leafname withArgs:args inDirectoryContaining:sourcePath withEngine:theEngine usersOwnCommand:NO];
+}
+
+// usersOwnCommand: the command is a Personal Script, which the engine profiles do not set.
+- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand: (BOOL)usersOwnCommand
+{
 	BOOL            isFile;
 	BOOL            isExecutable;
-    NSDictionary    *myAttributes;
     NSURL           *myFileURL, *myCurrentDirectoryURL;
     BOOL            result;
     NSError         *error = nil;
@@ -1368,40 +1374,10 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 	else
 		isExecutable = [[NSFileManager defaultManager] isExecutableFileAtPath: filename];
 	if (filename == nil || [filename length] == 0 || isExecutable == FALSE) {
-
-        
-        BOOL standardPath = NO;
-        BOOL linkBad = NO;
-         
-        NSString* binPath = [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath];
-        if ([binPath isEqualToString: @"/Library/TeX/texbin"])
-            standardPath = YES;
-        
-        NSFileManager *myManager = [NSFileManager defaultManager];
-        myAttributes = [myManager attributesOfItemAtPath: @"/Library/TeX/texbin" error: nil];
-        if (myAttributes == nil)
-            linkBad = YES;
-        else if ([myAttributes objectForKey: NSFileType ] != NSFileTypeSymbolicLink)
-            linkBad = YES;
-        
-        if (standardPath && linkBad && atLeastElCapitan)
-            {
-            NSBeginAlertSheet(NSLocalizedString(@"Can't find required tool.", @"Can't find required tool."),
-                          nil, nil, nil, [textView window], nil, nil, nil, nil,
-                          NSLocalizedString(@"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later).",
-                            @"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later)."),
-                          filename);
-                return FALSE;
-            }
-        else
-            {
-            NSBeginAlertSheet(NSLocalizedString(@"Can't find required tool.", @"Can't find required tool."),
-						  nil, nil, nil, [textView window], nil, nil, nil, nil,
-						  NSLocalizedString(@"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX.",
-                            @"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX."),
-						  filename);
-                return FALSE;
-            }
+        NSBeginAlertSheet(NSLocalizedString(@"Can't find required tool.", @"Can't find required tool."),
+                          nil, nil, nil, [textView window], nil, nil, nil, nil, @"%@",
+                          TSMissingProgramAdvice(leafname, filename, usersOwnCommand));
+        return FALSE;
     }
 	
 	// We know the executable is okay, so give it a go...
@@ -1688,6 +1664,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 				}
 			} else
      */
+            BOOL personalScriptCommand = NO;
             if (whichEngineLocal == MetapostEngine) {
 				NSString* mpEngineString = @"metapostwrap";
 				enginePath = [[NSBundle mainBundle] pathForResource:mpEngineString ofType:nil inDirectory:@"Shellscripts"];
@@ -1755,7 +1732,8 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 								myEngine = [[SUD stringForKey:LatexCommandKey] stringByExpandingTildeInPath]; // 1.35 (D)
 							else
 								myEngine = [[SUD stringForKey:TexCommandKey] stringByExpandingTildeInPath]; // 1.35 (D)
-						}
+						} else
+							personalScriptCommand = YES;
 							
 						break;
 						
@@ -1803,7 +1781,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 			NSArray *ghostscriptFolders = (theScript == kTypesetViaGhostScript) ? TSGhostscriptFoldersForCommand(enginePath, args) : nil;
 			if ((ghostscriptFolders != nil) && ! [self ghostscriptIsAvailableAlsoIn: ghostscriptFolders]) {
 				self.texTask = nil;
-			} else if ([self startTask: self.texTask running: enginePath withArgs: args inDirectoryContaining: sourcePath withEngine:whichEngineLocal] == FALSE) {
+			} else if ([self startTask: self.texTask running: enginePath withArgs: args inDirectoryContaining: sourcePath withEngine:whichEngineLocal usersOwnCommand:personalScriptCommand] == FALSE) {
 		//		[self.inputPipe release];
 		//		[self.outputPipe release];
 		//		[self.texTask release];

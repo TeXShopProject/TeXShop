@@ -52,8 +52,8 @@
 "The file encoding changed; characters can be lost if the wrong encoding is used." = "ファイルのエンコーディングが変更されました。違うエンコーディングを使うと、文字情報が失われることがあります。";
 "Currently open files retain their old encoding." = "現在開かれているファイルのエンコーディングは変更されません。";
 "Drag && Drop" = "ドラッグ＆ドロップ"; // zenitani 1.33
-"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later)." = "/Library/TeX/texbinが見つかりません。これを修正するには、https://tug.org/mactexからMacTeX / BasicTeXを再インストールし、TeX Wiki https://texwiki.texjp.org/?Macの記述を参照して日本語設定を行ってください。";
-"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX." = "%@ が見つかりません。TeXShopはTeXのフロントエンドに過ぎず、別途TeX本体のインストールが必要です。TeX本体がインストールされていないか、システムのアップグレードの際に削除された可能性があります。もしそうなら、TeX Wiki https://texwiki.texjp.org/?Macの記述を参照して、https://tug.org/mactex/ からMacTeX / BasicTeXをインストールするなどの対応をとってください。";
+"Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "TeX LiveかMacTeXの最新版をインストールしてください。そのあと、設定の「タイプセット」で「エンジンのプロファイル」からプロファイルを選び、「パスの自動検出」を選んでください。";
+"%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX." = "%@ が見つかりませんでした。設定の「タイプセット」でコマンドを直すか、TeX LiveかMacTeXの最新版をインストールしてください。";
 "Can't find required tool." = "必要なツールが見つかりません。";
 "Typesetting engine cannot be found." = "タイプセットエンジンが見つかりません。";
 "The source LaTeX document cannot be found." = "LaTeXのソースが見つかりません。";

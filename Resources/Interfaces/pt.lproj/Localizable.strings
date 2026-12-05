@@ -52,8 +52,8 @@
 "The file encoding changed; characters can be lost if the wrong encoding is used." = "A codificação do arquivo foi alterada; caracteres podem ser perdidos se uma codificação errada for usada.";
 "Currently open files retain their old encoding." = "Arquivos abertos continuarão a manter a codificação antiga.";
 "Drag && Drop" = "Arrastar && Soltar";
-"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later)." = "O link /Library/TeX/texbin não existe. Para corrigir isso vá no site https://tug.org/mactex e instale o MacTeX ou BasicTeX (2015 ou posterior).";
-"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX." = "%@ não existe. TeXShop é um aplicativo gráfico para TeX, sendo assim você precisa de uma distribuição TeX. Possivelmente essa distribuição não está instalada ou foi removida durante uma atualização do sistema. Se for isso, então vá no site https://tug.org/mactex e siga as instruções para instalar o MacTeX ou BasicTeX.";
+"Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Instale a versão mais recente do TeX Live ou do MacTeX. Depois, em Ajustes > Composição, escolha um perfil em “Perfil do motor” e, em seguida, escolha “Detectar caminhos”.";
+"%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX." = "%@ não foi encontrado. Corrija o comando em Ajustes > Composição ou instale a versão mais recente do TeX Live ou do MacTeX.";
 "Can't find required tool." = "Não foi possível encontrar a ferramenta necessária.";
 "Typesetting engine cannot be found." = "O motor de composição não foi encontrado.";
 "The source LaTeX document cannot be found." = "O fonte do documento LaTeX não pode ser encontrado.";

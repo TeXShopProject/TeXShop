@@ -52,8 +52,8 @@
 "The file encoding changed; characters can be lost if the wrong encoding is used." = "Codificarea fișierului s-a schimbat; unele caractere se pot pierde dacă se folosește o codificare greșită.";
 "Currently open files retain their old encoding." = "Fișierele deschise în prezent își păstrează vechea codificare.";
 "Drag && Drop" = "Tragere și plasare";
-"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later)." = "Legătura /Library/TeX/texbin nu există. Pentru a remedia problema, accesați https://tug.org/mactex și instalați MacTeX sau Basic TeX (2015 sau o versiune ulterioară).";
-"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX." = "%@ nu există. TeXShop este o interfață pentru TeX, dar aveți nevoie și de o distribuție TeX. Poate că o astfel de distribuție nu a fost instalată sau a fost eliminată în timpul unei actualizări de sistem. În acest caz, accesați https://tug.org/mactex și urmați instrucțiunile pentru a instala MacTeX sau BasicTeX.";
+"Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Instalați cea mai recentă versiune de TeX Live sau MacTeX. Apoi, în Configurări > Compilare, alegeți un profil din „Profilul motorului” și după aceea alegeți „Detectați căile”.";
+"%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX." = "%@ nu a fost găsit. Corectați comanda în Configurări > Compilare sau instalați cea mai recentă versiune de TeX Live sau MacTeX.";
 "Can't find required tool." = "Instrumentul necesar nu a fost găsit.";
 "Typesetting engine cannot be found." = "Motorul de compilare nu a fost găsit.";
 "The source LaTeX document cannot be found." = "Documentul LaTeX sursă nu a fost găsit.";
