@@ -41,36 +41,51 @@ if args.mutation == 'any-modifier':
 # Preview window (TSPreviewWindow). Return sends the outline view's own action, so its own connection is checked,
 # in the Base nib and in the nib of every language.
 import xml.etree.ElementTree as ElementTree
-def check_nibs():
-    nibs = sorted((root / 'Resources/Interfaces').glob('*.lproj/TSDocument.nib/designable.nib'))
-    assert len(nibs) >= 12, 'TSDocument nibs not found'
+NIB_MUTATIONS = ('nib-no-class', 'nib-no-direct-action', 'nib-other-window')
+def mutate(tree):
+    """Makes the nib mutation in the tree of the Base nib; the number of places it changed."""
     made = 0
+    if args.mutation == 'nib-no-direct-action':
+        # The outline loses its own action and keeps the one of the cell inside it.
+        for outline_view in tree.iter('outlineView'):
+            for connections in outline_view.findall('connections'):
+                for action in connections.findall('action'):
+                    connections.remove(action)
+                    made += 1
+    if args.mutation == 'nib-no-class':
+        for outline_view in tree.iter('outlineView'):
+            made += outline_view.attrib.pop('customClass', None) is not None
+    if args.mutation == 'nib-other-window':
+        # The outline sends its own action to the other TSPreviewWindow of the nib; the cell inside it does not change.
+        owner = next((o for o in tree.iter('customObject') if o.get('id') == '-2'), None)
+        preview = owner is not None and next((o.get('destination') for c in owner.findall('connections') for o in c.findall('outlet')
+                                              if o.get('property') == 'pdfKitWindow'), None)
+        other = next((w.get('id') for w in tree.iter('window')
+                      if w.get('customClass') == 'TSPreviewWindow' and w.get('id') != preview), None)
+        if not preview or other is None:
+            not_made(args.mutation, 'the Base nib has no other TSPreviewWindow than pdfKitWindow')
+        for outline_view in tree.iter('outlineView'):
+            for connections in outline_view.findall('connections'):
+                for action in connections.findall('action'):
+                    action.set('target', other)
+                    made += 1
+    return made
+
+def check_nibs():
+    # The Base nib first, so that a failed check of a mutation is one of the nib it changed.
+    nibs = sorted((root / 'Resources/Interfaces').glob('*.lproj/TSDocument.nib/designable.nib'),
+                  key=lambda nib: (nib.parent.parent.name != 'Base.lproj', str(nib)))
+    if len(nibs) < 12:
+        broken(f'{len(nibs)} TSDocument nibs found, not 12 or more')
+    based = False
     for nib in nibs:
         tree = ElementTree.parse(nib)
-        if args.mutation == 'nib-no-direct-action' and nib.parent.parent.name == 'Base.lproj':
-            # The outline loses its own action and keeps the one of the cell inside it.
-            for outline_view in tree.iter('outlineView'):
-                for connections in outline_view.findall('connections'):
-                    for action in connections.findall('action'):
-                        connections.remove(action)
-                        made += 1
-        if args.mutation == 'nib-no-class' and nib.parent.parent.name == 'Base.lproj':
-            for outline_view in tree.iter('outlineView'):
-                made += outline_view.attrib.pop('customClass', None) is not None
-        if args.mutation == 'nib-other-window' and nib.parent.parent.name == 'Base.lproj':
-            # The outline sends its own action to the other TSPreviewWindow of the nib; the cell inside it does not change.
-            owner = next((o for o in tree.iter('customObject') if o.get('id') == '-2'), None)
-            preview = owner is not None and next((o.get('destination') for c in owner.findall('connections') for o in c.findall('outlet')
-                                                  if o.get('property') == 'pdfKitWindow'), None)
-            other = next((w.get('id') for w in tree.iter('window')
-                          if w.get('customClass') == 'TSPreviewWindow' and w.get('id') != preview), None)
-            if not preview or other is None:
-                not_made(args.mutation, 'the Base nib has no other TSPreviewWindow than pdfKitWindow')
-            for outline_view in tree.iter('outlineView'):
-                for connections in outline_view.findall('connections'):
-                    for action in connections.findall('action'):
-                        action.set('target', other)
-                        made += 1
+        if args.mutation in NIB_MUTATIONS and nib.parent.parent.name == 'Base.lproj':
+            # Made in exactly one place before any check of the nib, which could fail without it.
+            made = mutate(tree)
+            if made != 1:
+                not_made(args.mutation, f'{made} places, not 1, changed in the Base nib')
+            based = True
         outline_views = [o for o in tree.iter('outlineView') if o.findall('tableColumns')]
         assert len(outline_views) == 1, f'{nib}: the drawer outline is not the one outline view'
         outline_view = outline_views[0]
@@ -93,11 +108,11 @@ def check_nibs():
         assert windows.get(preview[0]) is not None and windows[preview[0]].get('customClass') == 'TSPreviewWindow', \
             f'{nib}: pdfKitWindow is not a TSPreviewWindow'
         assert actions[0].get('target') == preview[0], f'{nib}: the drawer outline does not send its action to pdfKitWindow'
-    if args.mutation in ('nib-no-class', 'nib-no-direct-action', 'nib-other-window') and made != 1:
-        not_made(args.mutation, f'{made} places, not 1, changed in the Base nib')
+    if args.mutation in NIB_MUTATIONS and not based:
+        not_made(args.mutation, 'no Base nib')
     return nibs
 
-if args.mutation in ('nib-no-class', 'nib-no-direct-action', 'nib-other-window'):
+if args.mutation in NIB_MUTATIONS:
     # A mutation that leaves the nibs passing (with the mutation made in one place) is not detected.
     try:
         check_nibs()

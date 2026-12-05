@@ -4,8 +4,10 @@ A mutation is detected only when it was made and a check of the test then failed
 exits with 1 and prints a FAIL line, without a Python traceback. A child that cannot make the
 mutation (its text is not in exactly one place) exits with NOT_MADE; one that stops with an
 error, or passes, has not detected it either. A child whose probe could not be built or stopped
-without a failed check exits with BROKEN.
+without a failed check exits with BROKEN, and so does one in which a program it ran did not end in time.
 """
+import os
+import subprocess
 import sys
 
 # The exit status of a mutation that cannot be made.
@@ -18,6 +20,21 @@ def not_made(name, why):
     """Ends a child that cannot make the mutation `name`."""
     print(f'mutation {name} cannot be made: {why}', file=sys.stderr)
     sys.exit(NOT_MADE)
+
+
+def _timeout_is_broken(kind, value, traceback):
+    """A program that did not end in time has not failed a check: the test ends as BROKEN, whatever it
+    printed before."""
+    if issubclass(kind, subprocess.TimeoutExpired):
+        sys.stdout.flush()
+        print(f'ERROR: {value}', file=sys.stderr)
+        sys.stderr.flush()
+        os._exit(BROKEN)
+    _excepthook(kind, value, traceback)
+
+
+_excepthook = sys.excepthook
+sys.excepthook = _timeout_is_broken
 
 
 def broken(why):

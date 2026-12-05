@@ -299,7 +299,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
         print('SKIP: no pdflatex for the typesetting checks')
         raise SystemExit(0)
     texdir = str(Path(tex).parent)
-    env = dict(os.environ, PATH=texdir + ':' + os.environ.get('PATH', ''), TEXINPUTS=f'.:{doc}:')
+    # Long lines unbroken, so that the file TeX reads at an error can be told from its output.
+    env = dict(os.environ, PATH=texdir + ':' + os.environ.get('PATH', ''), TEXINPUTS=f'.:{doc}:', max_print_line='100000')
     # The document, typeset twice, writes a real .aux with hyperref, \include and a bibliography.
     (doc / 'chapters' / 'a.tex').write_text('Chapter text.\\label{inchapter}\n')
     (doc / 'main.tex').write_text('\\documentclass{article}\\usepackage{hyperref}\\begin{document}\n'
@@ -318,12 +319,28 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
     shutil.copy(doc / 'main.aux', exp / 'TeXShop-document.aux')
     before, outside_before = digest(doc), digest(outside)
 
-    def fragment(body, preamble='\\usepackage{graphicx}\\usepackage{hyperref}'):
+    def fragment(body, preamble='\\usepackage{graphicx}\\usepackage{hyperref}', read=True):
         # As typesetScrap writes it: the .aux copy is read on the line of \begin{document}.
-        line = read_aux.replace('%@', str(exp / 'TeXShop-document.aux'))
+        line = read_aux.replace('%@', str(exp / 'TeXShop-document.aux')) if read else ''
         (exp / 'file.tex').write_text('\\documentclass{article}' + preamble + '\n' + line + '\\begin{document}\n' + body + '\n\\end{document}\n')
         for name in ('file.aux', 'file.log', 'file.pdf', 'file.fls', 'file.fdb_latexmk', 'file.out'):
             (exp / name).unlink(missing_ok=True)
+
+    def first_error(output):
+        """The first TeX error in `output`, and the file TeX was reading then."""
+        files = []
+        for match in re.finditer(r'\(([^()\s]*)|\)|^! .*$', output, re.M):
+            token = match.group(0)
+            if token.startswith('!'):
+                return token, files[-1] if files else None
+            if token == ')':
+                if files:
+                    files.pop()
+            else:
+                files.append(match.group(1))
+        return None, None
+
+    first_runs = []
 
     def typeset(program, *options):
         result = subprocess.run([shutil.which(program, path=texdir), '-interaction=nonstopmode', *options, 'file.tex'],
@@ -331,7 +348,19 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
         # A TeX error is a failed check; TeX killed by a signal has not typeset at all.
         if result.returncode < 0:
             broken(f'{program} stopped with status {result.returncode}')
+        first_runs.append(result)
         return result
+
+    # The TeX programs typeset a fragment that does not read the document's .aux: a missing class,
+    # package or cache is a broken setup, not a failed check.
+    for program, preamble in (('pdflatex', '\\usepackage{graphicx}\\usepackage{hyperref}'), ('lualatex', '')):
+        if program == 'lualatex' and not shutil.which('lualatex', path=texdir):
+            continue
+        fragment('Plain.', preamble=preamble, read=False)
+        plain = typeset(program)
+        if plain.returncode:
+            broken(f'{program} cannot typeset a fragment without the .aux: {first_error(plain.stdout)[0] or plain.stdout[-500:]}')
+    first_runs.clear()
 
     def log():
         return (exp / 'file.log').read_text(errors='replace')
@@ -379,7 +408,11 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
         line = 'FAIL: ' + str(failure).splitlines()[0]
         print(line)
         if args.mutation == 'aux-catcode':
-            print(f'PASS: detected mutation aux-catcode: {line}')
+            # The mistake shows where TeX reads the copy of the document's .aux, not anywhere else.
+            error, reading = first_error(first_runs[0].stdout) if first_runs else (None, None)
+            if not first_runs or not first_runs[0].returncode or not (reading or '').endswith('/TeXShop-document.aux'):
+                broken(f'with the mutation aux-catcode TeX did not stop in the copy of the document\'s .aux: {error} in {reading}')
+            print(f'PASS: detected mutation aux-catcode: {line} ({error})')
             raise SystemExit(0)
         raise SystemExit(1)
     if args.mutation == 'aux-catcode':

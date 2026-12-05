@@ -146,7 +146,12 @@ with tempfile.TemporaryDirectory(prefix='texshop-encoding-help-') as folder:
              for mode in ('sheet', 'launch', 'late', 'late-long')}
     output = ''
     for mode, process in cases.items():
-        out, _ = process.communicate(timeout=120)
+        try:
+            out, _ = process.communicate(timeout=120)
+        except subprocess.TimeoutExpired:
+            for other in cases.values():
+                other.kill()
+            broken(f'the probe ({mode}) did not end within 120 seconds')
         output += out
         # A probe that stops without a failed check (a signal, no FAIL line) has not run its checks.
         if process.returncode and not probe_check_failed(subprocess.CompletedProcess(process.args, process.returncode, out, '')):
