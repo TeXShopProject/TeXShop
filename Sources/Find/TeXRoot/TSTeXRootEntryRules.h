@@ -46,6 +46,10 @@ NS_SWIFT_NAME(TeXRootEntryRules)
 + (NSString *)titleForState:(TSTeXRootEntryState)state applying:(BOOL)applying;
 /// The message of the warning when the root cannot be used (its path is the explanation).
 + (NSString *)messageForProblem:(TSTeXRootProblem)problem;
+/// Why an open document of the project, at `url`, can only be searched: shown in `numberOfDocuments` documents, its
+/// file cannot be written (read from the disk now, as for a file that is not open), or its text cannot be edited.
++ (TSTeXRootSearchOnlyReason)searchOnlyReasonOfOpenDocumentAtURL:(NSURL *)url numberOfDocuments:(NSUInteger)numberOfDocuments
+                                                         editable:(BOOL)editable;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 @end

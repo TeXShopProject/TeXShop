@@ -907,6 +907,63 @@ static void TestEntry(void)
     Check([TSTeXRootProjectCollector problemWithRootURL:[NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@"missing.tex"]]] == TSTeXRootProblemMissing
           && [[TSTeXRootEntryRules messageForProblem:TSTeXRootProblemMissing] containsString:@"TEX root"], @"a missing root is warned of");
 
+    // An open document: search only when its file cannot be written (read only, locked), read from the disk each time
+    // (not from the values its URL cached), so that unlocking it and collecting again lets it be replaced in.
+    NSString *lockedPath = [Folder stringByAppendingPathComponent:@"locked.tex"];
+    [@"x\n" writeToFile:lockedPath atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    NSURL *locked = [NSURL fileURLWithPath:lockedPath];
+    NSNumber *cached = nil;
+    [locked getResourceValue:&cached forKey:NSURLIsWritableKey error:NULL];
+    [locked getResourceValue:&cached forKey:NSURLIsUserImmutableKey error:NULL];
+    NSFileManager *manager = NSFileManager.defaultManager;
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone
+          && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:NO] == TSTeXRootSearchOnlyReasonNotEditable
+          && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:2 editable:YES] == TSTeXRootSearchOnlyReasonOpenTwice,
+          @"an open document whose file can be written: replaced in when it can be edited");
+    [manager setAttributes:@{NSFilePosixPermissions: @0444} ofItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable
+          && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:NO] == TSTeXRootSearchOnlyReasonNotWritable,
+          @"an open document whose file was made read only: search only, as a file that cannot be written (not the URL's cached value)");
+    [manager setAttributes:@{NSFilePosixPermissions: @0644} ofItemAtPath:lockedPath error:NULL];
+    [manager setAttributes:@{NSFileImmutable: @YES} ofItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable,
+          @"an open document whose file is locked: search only");
+    [manager setAttributes:@{NSFileImmutable: @NO} ofItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone,
+          @"unlocked: it can be replaced in again");
+    // Opened through a symbolic link: the file it leads to decides.
+    NSString *linkPath = [Folder stringByAppendingPathComponent:@"link.tex"];
+    [manager createSymbolicLinkAtPath:linkPath withDestinationPath:lockedPath error:NULL];
+    NSURL *link = [NSURL fileURLWithPath:linkPath];
+    [manager setAttributes:@{NSFilePosixPermissions: @0444} ofItemAtPath:lockedPath error:NULL];
+    BOOL linkReadOnly = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:link numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    [manager setAttributes:@{NSFilePosixPermissions: @0644} ofItemAtPath:lockedPath error:NULL];
+    [manager setAttributes:@{NSFileImmutable: @YES} ofItemAtPath:lockedPath error:NULL];
+    BOOL linkLocked = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:link numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    [manager setAttributes:@{NSFileImmutable: @NO} ofItemAtPath:lockedPath error:NULL];
+    BOOL linkFree = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:link numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone;
+    [manager removeItemAtPath:linkPath error:NULL];
+    Check(linkReadOnly && linkLocked && linkFree, @"a document opened through a symbolic link: the file it leads to is read only or locked, or not");
+
+    // A folder on the way that cannot be entered: it cannot be told, so it is not written.
+    NSString *closedFolder = [Folder stringByAppendingPathComponent:@"closed"];
+    [manager createDirectoryAtPath:closedFolder withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *inside = [closedFolder stringByAppendingPathComponent:@"inside.tex"];
+    [@"x\n" writeToFile:inside atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    [manager setAttributes:@{NSFilePosixPermissions: @0000} ofItemAtPath:closedFolder error:NULL];
+    BOOL closedNotWritable = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:[NSURL fileURLWithPath:inside] numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    // The same folder named on the way to a file outside it ("closed/../locked.tex"): that way is closed too.
+    NSURL *detour = [NSURL fileURLWithPath:[closedFolder stringByAppendingPathComponent:@"../locked.tex"]];
+    closedNotWritable = closedNotWritable && [detour.path containsString:@"/../"]
+        && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:detour numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    [manager setAttributes:@{NSFilePosixPermissions: @0755} ofItemAtPath:closedFolder error:NULL];
+    [manager removeItemAtPath:closedFolder error:NULL];
+    Check(closedNotWritable, @"a file in a folder that cannot be entered: search only (not taken for a file removed)");
+
+    [manager removeItemAtPath:lockedPath error:NULL];
+    Check([TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:locked numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNone,
+          @"no file there (removed since it was opened): not told as a file that cannot be written");
+
     // The menus decide from the text alone; choosing an item reads and checks on a background queue (Codex 3b F2).
     NSURL *nowhere = [NSURL fileURLWithPath:@"/nonexistent/folder/child.tex"];
     Check([TSTeXRootEntryRules menuStateForDocumentURL:nowhere text:@"% !TEX root = main.tex\n" allowingSourceDoc:NO] == TSTeXRootEntryStateChild

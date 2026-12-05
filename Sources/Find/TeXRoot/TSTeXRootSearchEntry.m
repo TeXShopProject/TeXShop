@@ -127,6 +127,7 @@ static char TSOpenDocumentsSnapshotKey;
         };
         controller.replaceAllHandler = ^(TSTeXRootSearchWindowController *window) { [window beginReplaceAll]; };
         controller.textViewForFile = ^NSTextView *(TSTeXRootReplaceFile *file) { return [weakSelf textViewOfOpenFile:file]; };
+        controller.documentURLForFile = ^NSURL *(TSTeXRootReplaceFile *file) { return [weakSelf documentURLOfOpenFile:file]; };
         controller.backupEncoderForOpenDocument = ^NSData *_Nullable (^(TSTeXRootReplaceFile *file))(BOOL *) {
             return [weakSelf backupEncoderOfOpenFile:file];
         };
@@ -417,8 +418,8 @@ static char TSOpenDocumentsSnapshotKey;
                 continue;
             }
             NSTextView *view = [first.document textView];
-            TSTeXRootSearchOnlyReason reason = open.count > 1 ? TSTeXRootSearchOnlyReasonOpenTwice
-                                             : !view.isEditable ? TSTeXRootSearchOnlyReasonNotEditable : TSTeXRootSearchOnlyReasonNone;
+            TSTeXRootSearchOnlyReason reason = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:first.url numberOfDocuments:open.count
+                                                                                              editable:view.isEditable];
             [sources addObject:[[TSTeXRootSearchSource alloc] initWithFile:file openDocumentText:[storage.string copy] lineEnding:lineEnding searchOnlyReason:reason]];
         }
         return sources;
@@ -475,6 +476,18 @@ static char TSOpenDocumentsSnapshotKey;
         TSDocument *document = open.document;
         if (document && !document.externalEditor && [document.fileURL isEqual:open.url])
             return [document textView];
+    }
+    return nil;
+}
+
+/// The URL the open document of a file of the plan saves to; nil when it was closed since, or now shows another file.
+- (nullable NSURL *)documentURLOfOpenFile:(TSTeXRootReplaceFile *)file
+{
+    for (TSTeXRootOpenDocument *open in [self openDocumentsWithIdentifier:file.file.identifier]) {
+        TSDocument *document = open.document;
+        NSURL *url = document.fileURL;
+        if (document && !document.externalEditor && [url isEqual:open.url])
+            return url;
     }
     return nil;
 }
