@@ -541,7 +541,12 @@ static TSTeXRootSearchEntry *TSSharedEntry;
         [view.window makeKeyAndOrderFront:nil];
         [view.window makeFirstResponder:view];
     } else if (!view.window.isVisible) {
-        [view.window orderFront:nil];
+        // Shown just behind the list, which stays in front to be used (as the windows of a file opened from it).
+        NSWindow *list = self.madeWindowController.window;
+        if (list.isVisible && !list.isMiniaturized)
+            [view.window orderWindow:NSWindowBelow relativeTo:list.windowNumber];
+        else
+            [view.window orderFront:nil];
     }
     if (view.window.isVisible)
         [view showFindIndicatorForRange:range];
@@ -566,15 +571,32 @@ static TSTeXRootSearchEntry *TSSharedEntry;
     return windows;
 }
 
-/// Whether the window is one of the documents', or a tab of one of their windows (TeXShop adds the windows of other
-/// documents to a source's tabs, opening them if needed, a second after it opens).
-+ (BOOL)window:(NSWindow *)window belongsToDocuments:(NSArray<TSDocument *> *)documents
+/// The root a document opens when it opens (-checkMasterFile:forTask: for RootForOpening, then the .texshop file);
+/// nil if none. "% !TEX root" opens it only when Settings say so, the .texshop file always.
++ (nullable NSString *)openingRootPathOfDocument:(TSDocument *)document
 {
-    for (TSDocument *document in documents)
-        for (NSWindow *own in [self windowsOfDocument:document])
-            if (own == window || [own.tabbedWindows containsObject:window])
-                return YES;
-    return NO;
+    return [SUD boolForKey:AutoOpenRootFileKey] ? [document namedRootPath] : [document projectRootPath];
+}
+
+/// Whether the window is one of the documents opened for a choice, or of their tabs, or of a document opened after
+/// them that TeXShop added to their tabs (it adds the windows of other documents to a source's tabs, opening them if
+/// needed, a second after it opens) or the root that one opened, with its other windows.
++ (BOOL)window:(NSWindow *)window ofOpened:(NSArray<TSDocument *> *)opened openBefore:(NSHashTable<NSDocument *> *)openBefore
+{
+    NSMutableArray<TSTeXRootSearchOpenedDocument *> *openedDocuments = [NSMutableArray array], *laterDocuments = [NSMutableArray array];
+    for (TSDocument *document in opened)
+        [openedDocuments addObject:[[TSTeXRootSearchOpenedDocument alloc] initWithDocument:document windows:[self windowsOfDocument:document]]];
+    for (NSDocument *document in NSDocumentController.sharedDocumentController.documents)
+        if ([document isKindOfClass:[TSDocument class]] && ![openBefore containsObject:document] && ![opened containsObject:(TSDocument *)document])
+            [laterDocuments addObject:[[TSTeXRootSearchOpenedDocument alloc] initWithDocument:document windows:[self windowsOfDocument:(TSDocument *)document]]];
+    return [TSTeXRootSearchKeyKeeper window:window ofOpened:openedDocuments later:laterDocuments
+                                       tabs:^NSArray<NSWindow *> *_Nullable (NSWindow *own) { return own.tabbedWindows; }
+                                  opensRoot:^BOOL(NSObject *document, NSObject *root) {
+        if (![document isKindOfClass:[TSDocument class]] || ![root isKindOfClass:[TSDocument class]])
+            return NO;
+        NSString *path = [TSTeXRootSearchEntry openingRootPathOfDocument:(TSDocument *)document];
+        return path && [(TSDocument *)root isFileAtRootPath:path];
+    }];
 }
 
 - (void)showItem:(TSTeXRootSearchItem *)item inFile:(TSTeXRootSearchFileResult *)file front:(BOOL)front
@@ -590,8 +612,9 @@ static TSTeXRootSearchEntry *TSSharedEntry;
             return;
         }
     }
-    // Opened, the file's windows take the key; when it was chosen with a click or Return, the key goes back to the
-    // list as when the file is open (also from the documents opened with it, like its root).
+    // Opened, the file's windows take the key and come to the front; when it was chosen with a click or Return, the
+    // key goes back to the list as when the file is open, and the windows go just behind the list (also those of the
+    // documents opened with it, like its root, the one-window window, the Preview and tabs).
     NSHashTable<NSDocument *> *openBefore = [NSHashTable weakObjectsHashTable];
     for (NSDocument *document in NSDocumentController.sharedDocumentController.documents)
         [openBefore addObject:document];
@@ -611,7 +634,7 @@ static TSTeXRootSearchEntry *TSSharedEntry;
             if ([other isKindOfClass:[TSDocument class]] && ![openBefore containsObject:other])
                 [openedWith addObject:(TSDocument *)other];
         [entry.keyKeeper keepKeyFromWindowsOfChoice:choice opened:^BOOL(NSWindow *window) {
-            return [TSTeXRootSearchEntry window:window belongsToDocuments:openedWith.allObjects];
+            return [TSTeXRootSearchEntry window:window ofOpened:openedWith.allObjects openBefore:openBefore];
         }];
     }];
 }

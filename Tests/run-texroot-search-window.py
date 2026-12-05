@@ -4,7 +4,7 @@ window (collecting, generations and the pause, results dropped when late, stoppi
 documents and their edits, the limit, a multiple replacement set), the window itself (modes, the strings shared with
 the panel, the status, Replace All, the question mark, the files not read, Escape), the tree and the list (three
 states, checks, highlights, Space and Return, what VoiceOver reads), the entry rules and the items of the panel and of
-the Multiple Replace window, and the key kept on the list while a file chosen there with a click opens. Nothing is displayed; the defaults stay in memory.
+the Multiple Replace window, and the key kept on the list while a file chosen there with a click opens, its windows put just behind the list. Nothing is displayed; the defaults stay in memory.
 
 Every language: the strings are found and the line that says what is searched is never cut.
 The main thread: a 10 MB open document with 100,000 matches is listed, searched again and an item turned off without
@@ -63,6 +63,16 @@ MUTATIONS = {
     'a menu command that leaves the key elsewhere is undone': ('TSTeXRootSearchKeyKeeper.m', '    if (key && key != self.listWindow)\n        [self stopKeeping];', '    (void)key;'),
     'Command-` is undone': ('TSTeXRootSearchKeyKeeper.m', '    if (keyCode == 50 && (flags & NSEventModifierFlagCommand))\n        [self stopKeeping];', '    (void)keyCode;'),
     'the window is judged before AppKit has finished': ('TSTeXRootSearchKeyKeeper.m', '    if (!self.keeping)\n        return;\n    // Decided', '    if (![self keepsWindow:window])\n        return;\n    // Decided'),
+    'the opened windows are left in front of the list': ('TSTeXRootSearchKeyKeeper.m', '        [self windowDidBecomeKey:key];\n    [self keepWindowsBehindList];\n', '        [self windowDidBecomeKey:key];\n'),
+    'the opened windows change their order behind the list': ('TSTeXRootSearchKeyKeeper.m', 'for (NSWindow *window in inFront.reverseObjectEnumerator)', 'for (NSWindow *window in inFront)'),
+    'the windows behind the list are moved too': ('TSTeXRootSearchKeyKeeper.m', '            listFound = YES;\n            break;', '            listFound = YES;\n            continue;'),
+    'the windows go behind a list not on screen': ('TSTeXRootSearchKeyKeeper.m', '    if (!list || !self.keeping || !self.listWindowIsShown(list))', '    if (!list || !self.keeping)'),
+    'a window given the key back stays in front': ('TSTeXRootSearchKeyKeeper.m', '        keeper.giveKeyBack(list);\n        [keeper keepWindowsBehindList];', '        keeper.giveKeyBack(list);'),
+    'a window ordered front with no notification stays in front': ('TSTeXRootSearchKeyKeeper.m', '    [self keepWindowsBehindList];\n    [self startOrderTimer];\n', '    [self keepWindowsBehindList];\n'),
+    'a document opened later into the tabs is not the file\'s': ('TSTeXRootSearchKeyKeeper.m', '                    tabbed = YES;', '                    tabbed = NO;'),
+    'every document opened later is the file\'s': ('TSTeXRootSearchKeyKeeper.m', '            if (tabbed || root) {', '            if (YES) {'),
+    'the root a later document opened is not the file\'s': ('TSTeXRootSearchKeyKeeper.m', '                    root = YES;', '                    root = NO;'),
+    'the documents opened later are looked at once': ('TSTeXRootSearchKeyKeeper.m', '                [rest removeObject:document];\n                added = YES;', '                [rest removeObject:document];'),
     'Edit… does nothing with no set': ('TSTeXRootSearchWindowController.m', '    if (self.editSetHandler)\n        self.editSetHandler(self.setName);',
                                         '    if (self.setName && self.editSetHandler)\n        self.editSetHandler(self.setName);'),
     'Edit… is gray with no set': ('TSTeXRootSearchWindowController+Replace.m', '    self.editSetButton.enabled = free;', '    self.editSetButton.enabled = free && self.setName != nil;'),
