@@ -967,7 +967,7 @@
                                                             <action selector="makeatletterChanged:" target="-2" id="QMd-yG-q7k" />
                                                         </connections>
                                                     </buttonCell>
-                                                    <buttonCell type="check" title="expl3 を既定でハイライト" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="34n-vg-K9r">
+                                                    <buttonCell type="check" title="expl3 をデフォルトでハイライト" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="34n-vg-K9r">
                                                         <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                                                         <font key="font" metaFont="system" />
                                                         <connections>
@@ -1213,7 +1213,7 @@
                                                             <action selector="magChanged:" target="-2" id="117" />
                                                         </connections>
                                                     </button>
-                                                    <textField focusRingType="none" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="113" toolTip="新しく開くPDFの既定倍率です。開いているPDFの倍率は変わりません。">
+                                                    <textField focusRingType="none" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="113" toolTip="新しく開くPDFのデフォルトの倍率です。開いているPDFの倍率は変わりません。">
                                                         <rect key="frame" x="66" y="14" width="40" height="22" />
                                                         <autoresizingMask key="autoresizingMask" />
                                                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" alignment="left" title="100" drawsBackground="YES" id="1011">

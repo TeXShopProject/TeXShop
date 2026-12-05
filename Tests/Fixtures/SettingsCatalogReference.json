@@ -491,14 +491,14 @@
       },
       {
        "kind": "switch",
-       "title": "expl3コードを既定でハイライト",
+       "title": "expl3コードをデフォルトでハイライト",
        "src": [
         "621#3"
        ]
       },
       {
        "kind": "switch",
-       "title": "索引を既定でハイライト",
+       "title": "索引をデフォルトでハイライト",
        "src": [
         "index-highlight-button"
        ]
@@ -1601,7 +1601,7 @@
    "symbol": "hammer",
    "color": "#534AB7",
    "section": 2,
-   "summary": "エンジンのプロファイル、既定のエンジンとスクリプト、TeX・Ghostscriptの場所、各エンジンのコマンドを設定します。",
+   "summary": "エンジンのプロファイル、デフォルトのエンジンとスクリプト、TeX・Ghostscriptの場所、各エンジンのコマンドを設定します。",
    "groups": [
     {
      "title": "エンジン",

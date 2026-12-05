@@ -49,7 +49,7 @@
                                     <action selector="GotoLibraryTeXShop:" target="-1" id="tpC-9k-Dcw"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="TeXShopを既定のTeXエディタにする" id="YiR-xW-KIH" identifier="TSShortcut.makeDefaultEditor:.0">
+                            <menuItem title="TeXShopをデフォルトのTeXエディタにする" id="YiR-xW-KIH" identifier="TSShortcut.makeDefaultEditor:.0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="makeDefaultEditor:" target="-1" id="JNL-uS-WgK"/>
@@ -858,7 +858,7 @@
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <menu key="submenu" title="テーマ" id="WTh-Mn-084">
                                     <items>
-                                        <menuItem title="既定のテーマ" id="WTh-Df-084" identifier="TSShortcut.useDefaultTheme:.0">
+                                        <menuItem title="デフォルトのテーマ" id="WTh-Df-084" identifier="TSShortcut.useDefaultTheme:.0">
                                             <modifierMask key="keyEquivalentModifierMask"/>
                                             <connections>
                                                 <action selector="useDefaultTheme:" target="-1" id="WTh-Da-084"/>

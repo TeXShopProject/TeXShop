@@ -30,7 +30,7 @@ MENU = {'Base': 'Highlight Index Entries', 'de': 'Indexeinträge hervorheben', '
         'pt': 'Destacar as entradas do índice', 'ro': 'Evidențiați intrările de index', 'zh_CN': '高亮索引条目'}
 SETTING = {'Base': 'Highlight Index Entries by Default', 'de': 'Indexeinträge standardmäßig hervorheben',
            'es': 'Resaltar las entradas del índice por omisión', 'fr': "Surligner les entrées d'index par défaut",
-           'it': "Evidenzia le voci dell'indice di default", 'ja': '索引を既定でハイライト', 'ko': '기본으로 색인 항목 하이라이트',
+           'it': "Evidenzia le voci dell'indice di default", 'ja': '索引をデフォルトでハイライト', 'ko': '기본으로 색인 항목 하이라이트',
            'nl': 'Indexitems standaard markeren', 'pt-PT': 'Destacar as entradas do índice por predefinição',
            'pt': 'Destacar as entradas do índice por padrão', 'ro': 'Evidențiați intrările de index implicit',
            'zh_CN': '默认高亮索引条目'}
