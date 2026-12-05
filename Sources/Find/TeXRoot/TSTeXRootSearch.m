@@ -146,6 +146,53 @@ static NSUInteger TSContentsEnd(NSString *text)
 
 #pragma mark - Results
 
+/// `span` of `text` with the items in `itemIndexes` (all inside `span`) that are in `replaced` replaced; each of these
+/// items' place in the result goes into `afterRanges`. Replace All and the whole lines of an item both come from here.
+static NSString *TSTextReplacingItems(NSString *text, NSArray<TSTeXRootSearchItem *> *items, NSRange itemIndexes, NSIndexSet *replaced,
+                                      NSRange span, NSMutableArray<NSValue *> *_Nullable afterRanges)
+{
+    NSMutableString *result = [NSMutableString stringWithCapacity:span.length];
+    NSUInteger location = span.location;
+    for (NSUInteger index = itemIndexes.location; index < NSMaxRange(itemIndexes); index++) {
+        TSTeXRootSearchItem *item = items[index];
+        NSString *replacement = [replaced containsIndex:index] ? item.replacement : nil;
+        if (!replacement && !afterRanges)
+            continue;
+        [result appendString:[text substringWithRange:NSMakeRange(location, item.range.location - location)]];
+        NSString *put = replacement ?: [text substringWithRange:item.range];
+        [afterRanges addObject:[NSValue valueWithRange:NSMakeRange(result.length, put.length)]];
+        [result appendString:put];
+        location = NSMaxRange(item.range);
+    }
+    [result appendString:[text substringWithRange:NSMakeRange(location, NSMaxRange(span) - location)]];
+    return result;
+}
+
+@interface TSTeXRootSearchLines ()
+- (instancetype)initWithBeforeText:(NSString *)beforeText afterText:(NSString *)afterText itemIndexes:(NSRange)itemIndexes
+                      beforeRanges:(NSArray<NSValue *> *)beforeRanges afterRanges:(NSArray<NSValue *> *)afterRanges
+                   replacedIndexes:(NSIndexSet *)replacedIndexes;
+@end
+
+@implementation TSTeXRootSearchLines
+
+- (instancetype)initWithBeforeText:(NSString *)beforeText afterText:(NSString *)afterText itemIndexes:(NSRange)itemIndexes
+                      beforeRanges:(NSArray<NSValue *> *)beforeRanges afterRanges:(NSArray<NSValue *> *)afterRanges
+                   replacedIndexes:(NSIndexSet *)replacedIndexes
+{
+    if (!(self = [super init]))
+        return nil;
+    _beforeText = [beforeText copy];
+    _afterText = [afterText copy];
+    _itemIndexes = itemIndexes;
+    _beforeRanges = [beforeRanges copy];
+    _afterRanges = [afterRanges copy];
+    _replacedIndexes = [replacedIndexes copy];
+    return self;
+}
+
+@end
+
 @interface TSTeXRootSearchFileResult ()
 - (instancetype)initWithSource:(TSTeXRootSearchSource *)source items:(NSArray<TSTeXRootSearchItem *> *)items
               searchOnlyReason:(TSTeXRootSearchOnlyReason)reason truncated:(BOOL)truncated;
@@ -168,18 +215,101 @@ static NSUInteger TSContentsEnd(NSString *text)
 - (NSString *)textReplacingItemsAtIndexes:(NSIndexSet *)indexes
 {
     NSString *text = self.source.text;
-    NSMutableString *result = [NSMutableString stringWithCapacity:text.length];
-    __block NSUInteger location = 0;
-    [self.items enumerateObjectsUsingBlock:^(TSTeXRootSearchItem *item, NSUInteger index, BOOL *stop) {
-        NSString *replacement = item.replacement;
-        if (!replacement || ![indexes containsIndex:index])
-            return;
-        [result appendString:[text substringWithRange:NSMakeRange(location, item.range.location - location)]];
-        [result appendString:replacement];
-        location = NSMaxRange(item.range);
-    }];
-    [result appendString:[text substringFromIndex:location]];
-    return result;
+    return TSTextReplacingItems(text, self.items, NSMakeRange(0, self.items.count), indexes, NSMakeRange(0, text.length), nil);
+}
+
+/// The character at `position` in the text with the items for which `isOn` says YES replaced, looking only at the
+/// items from `next` on (none of them starts before `position`); 0 past the end.
+static unichar TSReplacedCharacterAt(NSString *text, NSArray<TSTeXRootSearchItem *> *items, NSUInteger next,
+                                     BOOL (NS_NOESCAPE ^isOn)(NSUInteger index), NSUInteger position)
+{
+    for (NSUInteger k = next; k < items.count && items[k].range.location == position && isOn(k); k++) {
+        NSString *replacement = items[k].replacement ?: @"";
+        if (replacement.length)
+            return [replacement characterAtIndex:0];
+        position = NSMaxRange(items[k].range);
+    }
+    return position < text.length ? [text characterAtIndex:position] : 0;
+}
+
+- (TSTeXRootSearchLines *)linesAroundItemAtIndex:(NSUInteger)index replacing:(BOOL (NS_NOESCAPE ^)(TSTeXRootSearchItem *item))isReplaced
+{
+    NSString *text = self.source.text;
+    NSArray<TSTeXRootSearchItem *> *items = self.items;
+    // Whether an item is replaced, asked only of the items looked at.
+    NSMutableIndexSet *replaced = [NSMutableIndexSet indexSet], *asked = [NSMutableIndexSet indexSet];
+    BOOL (^isOn)(NSUInteger) = ^BOOL(NSUInteger k) {
+        if (![asked containsIndex:k]) {
+            [asked addIndex:k];
+            if (items[k].replacement && isReplaced(items[k]))
+                [replaced addIndex:k];
+        }
+        return [replaced containsIndex:k];
+    };
+    NSUInteger first = index, last = index;
+    // Characters the lines must also take in: a CR before them that a replaced LF joins, a line break after them
+    // that a replaced CR joins (NSNotFound: none).
+    NSUInteger lowest = NSNotFound, highest = NSNotFound;
+    BOOL keepsLineBreak = NO;
+    for (;;) {
+        NSRange covered = NSUnionRange(items[first].range, items[last].range);
+        if (lowest != NSNotFound)
+            covered = NSUnionRange(covered, NSMakeRange(lowest, 1));
+        if (highest != NSNotFound)
+            covered = NSUnionRange(covered, NSMakeRange(highest, 1));
+        NSUInteger start = 0, end = 0, contentsEnd = 0;
+        [text getLineStart:&start end:&end contentsEnd:&contentsEnd forRange:covered];
+        // A line break the last item takes joins the next line to these when it is replaced.
+        if (NSMaxRange(items[last].range) == end && end > contentsEnd && end < text.length)
+            [text getLineStart:NULL end:&end contentsEnd:&contentsEnd forRange:NSMakeRange(end, 0)];
+        BOOL widened = NO;
+        // An item before that ends in these lines, or right at their start (an empty one there, or one that takes the
+        // line break before them).
+        while (first > 0 && NSMaxRange(items[first - 1].range) >= start) {
+            first--;
+            widened = YES;
+        }
+        // An item after that starts in these lines; an empty one at the very end of the text, when these lines end
+        // there without a line break or when the last item takes the last line break.
+        while (last + 1 < items.count
+               && (items[last + 1].range.location < end
+                   || (items[last + 1].range.location == end && (end == contentsEnd || (end == text.length && NSMaxRange(items[last].range) == end))))) {
+            last++;
+            widened = YES;
+        }
+        if (widened)
+            continue;
+        NSUInteger textEnd = keepsLineBreak || NSMaxRange(items[last].range) > contentsEnd ? end : contentsEnd;
+        NSRange span = NSMakeRange(start, textEnd - start);
+        NSRange itemIndexes = NSMakeRange(first, last - first + 1);
+        for (NSUInteger k = first; k <= last; k++)
+            isOn(k);
+        NSMutableArray<NSValue *> *afterRanges = [NSMutableArray array];
+        NSString *after = TSTextReplacingItems(text, items, itemIndexes, replaced, span, afterRanges);
+        // Replaced, the lines must still start and end at line breaks: a CR left before them and an LF put in at their
+        // start make one CRLF, so the line before is taken in; a CR put in at their end and an LF after them, likewise.
+        unichar before = start > 0 ? [text characterAtIndex:start - 1] : 0;
+        unichar following = TSReplacedCharacterAt(text, items, last + 1, isOn, textEnd);
+        unichar firstCharacter = after.length ? [after characterAtIndex:0] : following;
+        unichar lastCharacter = after.length ? [after characterAtIndex:after.length - 1] : before;
+        if (before == '\r' && firstCharacter == '\n') {
+            lowest = start - 1;
+            continue;
+        }
+        if (lastCharacter == '\r' && following == '\n') {
+            if (textEnd < end)
+                keepsLineBreak = YES;
+            else
+                highest = textEnd;
+            continue;
+        }
+        NSMutableArray<NSValue *> *beforeRanges = [NSMutableArray array];
+        for (NSUInteger k = first; k <= last; k++)
+            [beforeRanges addObject:[NSValue valueWithRange:NSMakeRange(items[k].range.location - start, items[k].range.length)]];
+        NSIndexSet *replacedHere = [replaced indexesInRange:itemIndexes options:0 passingTest:^BOOL(NSUInteger k, BOOL *stop) { return YES; }];
+        return [[TSTeXRootSearchLines alloc] initWithBeforeText:[text substringWithRange:span] afterText:after itemIndexes:itemIndexes
+                                                   beforeRanges:beforeRanges afterRanges:afterRanges replacedIndexes:replacedHere];
+    }
 }
 
 @end
