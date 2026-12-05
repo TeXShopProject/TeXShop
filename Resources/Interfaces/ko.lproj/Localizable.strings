@@ -384,7 +384,7 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "% !TEX TS-program 줄";
-"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program." = "문서의 처음 20줄 중 한 곳에 이 줄을 쓰면, 그 문서는 이 이름의 프로그램으로 조판됩니다.";
+"Write this line in one of the first 20 lines of a document to name the program that typesets it." = "문서의 처음 20줄 중 한 곳에 이 줄을 쓰면, 그 문서를 조판할 프로그램을 이름으로 지정할 수 있습니다.";
 "Built-in names" = "내장 이름";
 "Each corresponds to a field in %@." = "각 이름은 %@의 다음 항목에 대응합니다.";
 "Engine files" = "엔진 파일";

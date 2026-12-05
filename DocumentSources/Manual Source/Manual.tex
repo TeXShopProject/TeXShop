@@ -1159,7 +1159,7 @@ To tie a document to an engine, put a line like this in one of its first twenty 
 \begin{verbatim}
      % !TEX program = XeLaTeX
 \end{verbatim}
-\cmdkey-T then always typesets the document with that engine. The name is the name of the engine file without \verb|.engine|; case does not matter. The names of the built-in programs, such as \verb|pdflatex| and \verb|tex|, are listed in \cref{sec:choosing-program}. The line takes precedence over the toolbar, the settings and \mnu{Typeset with Alternate Engine}. The older form \verb|% !TEX TS-program =| is read the same way. In a project with a root file, only the root file needs the line (\cref{chap:projects}).
+\cmdkey-T then always typesets the document with that engine. The name is the name of the engine file without \verb|.engine|; case does not matter. The names of the built-in programs, such as \verb|pdflatex| and \verb|tex|, are listed in \cref{sec:choosing-program}. The line takes precedence over the toolbar, the settings and \mnu{Typeset with Alternate Engine}, with the exceptions given in \cref{sec:choosing-program}. The older form \verb|% !TEX TS-program =| is read the same way. In a project with a root file, only the root file needs the line (\cref{chap:projects}).
 
 Write the line exactly as shown, with one space on each side of the equals sign. The \mnu{Set Typesetting Program…} macro in the \mnu{Macros} menu writes a program line for you: it lists the built-in programs and the engines, and puts a line in the older form, such as \verb|% !TEX TS-program = xelatex|, at the top of the document for the one you choose. It replaces an earlier \verb|% !TEX TS-program| line, but not a \verb|% !TEX program| line; delete such a line yourself, so that the document has only one program line.
 

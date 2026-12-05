@@ -380,7 +380,7 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "The % !TEX TS-program line";
-"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program." = "Write this line in one of the first 20 lines of a document, and the document is typeset with the named program.";
+"Write this line in one of the first 20 lines of a document to name the program that typesets it." = "Write this line in one of the first 20 lines of a document to name the program that typesets it.";
 "Built-in names" = "Built-in names";
 "Each corresponds to a field in %@." = "Each corresponds to a field in %@.";
 "Engine files" = "Engine files";

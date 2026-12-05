@@ -957,7 +957,7 @@ NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
     NSBundle *bundle = NSBundle.mainBundle;
     NSMutableArray<NSArray<NSString *> *> *items = [NSMutableArray array];
     [items addObject:@[@"heading", NSLocalizedString(@"The % !TEX TS-program line", @"Heading of the info about the line that names the engine of a document")]];
-    [items addObject:@[@"text", NSLocalizedString(@"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program.", @"")]];
+    [items addObject:@[@"text", NSLocalizedString(@"Write this line in one of the first 20 lines of a document to name the program that typesets it.", @"")]];
     [items addObject:@[@"code", @"% !TEX TS-program = lualatex"]];
     [items addObject:@[@"separator"]];
     [items addObject:@[@"section", NSLocalizedString(@"Built-in names", @"")]];

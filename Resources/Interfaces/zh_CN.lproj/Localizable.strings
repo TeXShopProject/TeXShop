@@ -381,7 +381,7 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "“%1$@”>“%2$@”";
 "The % !TEX TS-program line" = "% !TEX TS-program 行";
-"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program." = "在文稿前 20 行中的任意一行写下这一行，该文稿就会用这里指定的程序排版。";
+"Write this line in one of the first 20 lines of a document to name the program that typesets it." = "在文稿前 20 行中的任意一行写下这一行，即可用名称指定排版该文稿的程序。";
 "Built-in names" = "内置名称";
 "Each corresponds to a field in %@." = "每个名称对应%@中的以下一栏。";
 "Engine files" = "引擎文件";

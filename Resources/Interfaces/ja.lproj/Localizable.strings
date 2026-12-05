@@ -399,7 +399,7 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "「%1$@」→「%2$@」";
 "The % !TEX TS-program line" = "% !TEX TS-program の行";
-"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program." = "書類の最初の20行のどこかに次の行を書くと、その書類はこの名前のものでタイプセットされます。";
+"Write this line in one of the first 20 lines of a document to name the program that typesets it." = "書類の最初の20行のどこかに次の行を書くと、その書類をタイプセットするものを、名前で指定できます。";
 "Built-in names" = "決まった名前";
 "Each corresponds to a field in %@." = "%@の次の欄に対応します。";
 "Engine files" = "エンジンファイル";
