@@ -380,6 +380,17 @@
 "No key is assigned." = "Er is geen toets toegewezen.";
 "Typesets once with this engine instead of the one chosen in the toolbar." = "Zet één keer met deze engine in plaats van de engine die in de knoppenbalk is gekozen.";
 "A % !TEX TS-program line at the top of the document takes precedence." = "Een regel % !TEX TS-program bovenaan het document gaat voor.";
+
+/* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
+"%1$@ › %2$@" = "%1$@ › %2$@";
+"The % !TEX TS-program line" = "De regel % !TEX TS-program";
+"Write this line in one of the first 20 lines of a document to name the program that typesets it." = "Schrijf deze regel in een van de eerste 20 regels van een document om het programma te noemen dat het zet.";
+"Built-in names" = "Ingebouwde namen";
+"Each corresponds to a field in %@." = "Elke naam hoort bij een veld in %@.";
+"Engine files" = "Enginebestanden";
+"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "De naam van een bestand in de map Engines, zonder .engine. Voorbeelden die bij TeXShop worden meegeleverd:";
+"Root files" = "Hoofdbestanden";
+"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "In een bestand waarvan de regel % !TEX root een ander bestand als hoofdbestand opgeeft, wordt een regel % !TEX TS-program niet gebruikt. De regel in het hoofdbestand wordt gebruikt.";
 "Choose an Engine Profile" = "Kies een engineprofiel";
 
 /* The status bar under the source */

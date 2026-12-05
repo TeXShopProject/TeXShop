@@ -380,6 +380,17 @@
 "No key is assigned." = "Nenhuma tecla atribuída.";
 "Typesets once with this engine instead of the one chosen in the toolbar." = "Compõe uma vez com este motor em vez do escolhido na barra de ferramentas.";
 "A % !TEX TS-program line at the top of the document takes precedence." = "Uma linha % !TEX TS-program no início do documento tem prioridade.";
+
+/* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
+"%1$@ › %2$@" = "%1$@ › %2$@";
+"The % !TEX TS-program line" = "A linha % !TEX TS-program";
+"Write this line in one of the first 20 lines of a document to name the program that typesets it." = "Escreva esta linha numa das 20 primeiras linhas de um documento para indicar pelo nome o programa que o compõe.";
+"Built-in names" = "Nomes integrados";
+"Each corresponds to a field in %@." = "Cada nome corresponde a um campo de %@.";
+"Engine files" = "Ficheiros de motor";
+"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "O nome de um ficheiro na pasta Engines, sem .engine. Exemplos incluídos no TeXShop:";
+"Root files" = "Ficheiros raiz";
+"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "Num ficheiro cuja linha % !TEX root especifica outro ficheiro como ficheiro raiz, uma linha % !TEX TS-program não é usada. É usada a linha do ficheiro raiz.";
 "Choose an Engine Profile" = "Escolher um perfil do motor";
 
 /* The status bar under the source */

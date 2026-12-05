@@ -948,6 +948,126 @@ NSArray<NSString *> *TSAlternateEngineInfoLines(NSMenu *mainMenu)
     [popover showRelativeToRect:sender.bounds ofView:sender preferredEdge:NSRectEdgeMaxY];
 }
 
+// What the info button of Typeset New Documents With says: how a line among the first 20 lines of a document names the
+// engine that typesets it, read as -saveFinished:didSave:contextInfo: reads it. Each item is its kind and its text:
+// "heading", "section", "text", "code", "separator" (no text), or "name" with the name and what it runs as a third element.
+NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void);
+NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
+{
+    NSBundle *bundle = NSBundle.mainBundle;
+    NSMutableArray<NSArray<NSString *> *> *items = [NSMutableArray array];
+    [items addObject:@[@"heading", NSLocalizedString(@"The % !TEX TS-program line", @"Heading of the info about the line that names the engine of a document")]];
+    [items addObject:@[@"text", NSLocalizedString(@"Write this line in one of the first 20 lines of a document to name the program that typesets it.", @"")]];
+    [items addObject:@[@"code", @"% !TEX TS-program = lualatex"]];
+    [items addObject:@[@"separator"]];
+    [items addObject:@[@"section", NSLocalizedString(@"Built-in names", @"")]];
+    NSString *typesetting = [NSString stringWithFormat:NSLocalizedString(@"%1$@ › %2$@", @"A setting in the Typesetting category of Settings: the group, then the row"),
+                             NSLocalizedString(@"Settings", @"The Settings window, as the first step of a path to a setting"),
+                             [bundle localizedStringForKey:@"typesetting" value:@"" table:@"SettingsCategories"]];
+    [items addObject:@[@"text", [NSString stringWithFormat:NSLocalizedString(@"Each corresponds to a field in %@.", @"%@ is Settings › Typesetting"), typesetting]]];
+    // The names that -saveFinished:didSave:contextInfo: knows, in the order of the fields of the commands they run, and
+    // those fields: the row, then the group when the row alone does not tell the method.
+    NSArray<NSArray<NSString *> *> *builtIn = @[
+        @[@"pdftex", @"catalog.typesetting.4.0.title", @"group.typesetting.4.title"],
+        @[@"pdflatex", @"catalog.typesetting.4.1.title", @"group.typesetting.4.title"],
+        @[@"tex", @"catalog.typesetting.5.0.title", @"group.typesetting.5.title"],
+        @[@"latex", @"catalog.typesetting.5.1.title", @"group.typesetting.5.title"],
+        @[@"personaltex", @"catalog.typesetting.6.0.title", @"group.typesetting.6.title"],
+        @[@"personallatex", @"catalog.typesetting.6.1.title", @"group.typesetting.6.title"],
+        @[@"bibtex", @"catalog.typesetting.8.1.title"],
+        @[@"makeindex", @"catalog.typesetting.8.2.title"],
+        @[@"metapost", @"catalog.typesetting.8.3.title"]];
+    for (NSArray<NSString *> *name in builtIn) {
+        NSString *field = [bundle localizedStringForKey:name[1] value:@"" table:@"SettingsCategories"];
+        if (name.count > 2)
+            field = [NSString stringWithFormat:NSLocalizedString(@"%1$@ (%2$@)", @""), field,
+                     [bundle localizedStringForKey:name[2] value:@"" table:@"SettingsCategories"]];
+        [items addObject:@[@"name", name[0], field]];
+    }
+    [items addObject:@[@"separator"]];
+    [items addObject:@[@"section", NSLocalizedString(@"Engine files", @"")]];
+    [items addObject:@[@"text", NSLocalizedString(@"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:", @"")]];
+    for (NSString *engine in @[@"LuaLaTeX", @"XeLaTeX", @"XeTeX", @"pdflatexmk"])
+        [items addObject:@[@"name", engine.lowercaseString, [engine stringByAppendingPathExtension:@"engine"]]];
+    [items addObject:@[@"separator"]];
+    [items addObject:@[@"section", NSLocalizedString(@"Root files", @"")]];
+    [items addObject:@[@"text", NSLocalizedString(@"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used.", @"")]];
+    return items;
+}
+
+// The text of the info, at the width of the popover, with headings, source lines in a monospaced font, and each name
+// beside what it runs.
+- (NSViewController *)programLineInfoController
+{
+    CGFloat const width = 440, nameWidth = 110;
+    NSStackView *stack = [NSStackView stackViewWithViews:@[]];
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical; stack.alignment = NSLayoutAttributeLeading; stack.spacing = 6;
+    stack.edgeInsets = NSEdgeInsetsMake(12, 16, 14, 16); stack.identifier = @"settings.program-line-info.content";
+    NSFont *small = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    NSFont *mono = [NSFont monospacedSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
+    NSGridView *names = nil;
+    for (NSArray<NSString *> *item in TSProgramLineInfoItems()) {
+        NSString *kind = item[0];
+        if ([kind isEqual:@"name"]) {
+            NSTextField *name = [NSTextField labelWithString:item[1]];
+            name.font = mono; name.textColor = NSColor.labelColor; name.selectable = YES;
+            NSTextField *meaning = [NSTextField wrappingLabelWithString:item[2]];
+            meaning.font = small; meaning.textColor = NSColor.secondaryLabelColor; meaning.preferredMaxLayoutWidth = width - nameWidth;
+            if (names == nil) {
+                names = [NSGridView gridViewWithViews:@[]];
+                names.identifier = @"settings.program-line-info.names";
+                names.rowSpacing = 1; names.columnSpacing = 0;
+                [stack addArrangedSubview:names];
+            }
+            [names addRowWithViews:@[name, meaning]];
+            [names columnAtIndex:0].width = nameWidth;
+            [names columnAtIndex:1].width = width - nameWidth;
+            continue;
+        }
+        names = nil;
+        if ([kind isEqual:@"separator"]) {
+            NSBox *line = [NSBox new];
+            line.boxType = NSBoxSeparator;
+            [line.widthAnchor constraintEqualToConstant:width].active = YES;
+            // The line stands between parts, with more space around it than between the paragraphs of a part.
+            if (stack.arrangedSubviews.count > 0) [stack setCustomSpacing:10 afterView:stack.arrangedSubviews.lastObject];
+            [stack addArrangedSubview:line];
+            [stack setCustomSpacing:10 afterView:line];
+            continue;
+        }
+        // A line break never parts "% !TEX" or "TS-program" in a paragraph.
+        NSString *string = [kind isEqual:@"code"] ? item[1] : [[item[1] stringByReplacingOccurrencesOfString:@"% !TEX" withString:@"%\u00A0!\u2060TEX"]
+                                                               stringByReplacingOccurrencesOfString:@"TS-program" withString:@"TS-\u2060program"];
+        NSTextField *text = [kind isEqual:@"code"] ? [NSTextField labelWithString:string] : [NSTextField wrappingLabelWithString:string];
+        if ([kind isEqual:@"heading"]) {
+            text.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize]; text.textColor = NSColor.labelColor;
+        } else if ([kind isEqual:@"section"]) {
+            text.font = [NSFont boldSystemFontOfSize:NSFont.smallSystemFontSize]; text.textColor = NSColor.labelColor;
+        } else if ([kind isEqual:@"code"]) {
+            text.font = mono; text.textColor = NSColor.labelColor; text.selectable = YES;
+        } else {
+            text.font = small; text.textColor = NSColor.secondaryLabelColor;
+        }
+        if (![kind isEqual:@"code"]) {
+            text.preferredMaxLayoutWidth = width; text.selectable = NO;
+            [text.widthAnchor constraintEqualToConstant:width].active = YES;
+        }
+        [stack addArrangedSubview:text];
+    }
+    NSViewController *controller = [NSViewController new];
+    controller.view = stack;
+    controller.preferredContentSize = stack.fittingSize;
+    return controller;
+}
+
+- (IBAction)showProgramLineInfo:(NSButton *)sender
+{
+    NSPopover *popover = [NSPopover new];
+    popover.behavior = NSPopoverBehaviorTransient;
+    popover.contentViewController = [self programLineInfoController];
+    [popover showRelativeToRect:sender.bounds ofView:sender preferredEdge:NSRectEdgeMaxY];
+}
+
 - (IBAction)defaultEngineChosen:(NSPopUpButton *)sender
 {
     NSString *name = sender.selectedItem.representedObject;

@@ -277,6 +277,7 @@
 "catalog.typesetting.0.4.search" = "Sets the typesetting commands, the kpsewhich command, the BibTeX engine, the index program, MetaPost, and conversion to otf package \\UTF / \\CID. The Japanese profiles also set UTF-8 as the encoding for new documents, the dictionary, and UTF-8-MAC conversion.";
 "catalog.typesetting.0.0.title" = "Typeset New Documents With";
 "catalog.typesetting.0.0.note" = "What the toolbar selects beside Typeset when a document opens. A % !TEX TS-program line in the document takes precedence.";
+"catalog.typesetting.0.0.info" = "About the % !TEX TS-program line";
 "catalog.typesetting.0.1.title" = "Engine File";
 "catalog.typesetting.0.1.note" = "Used when Engine File is chosen above.";
 "catalog.typesetting.0.1.button" = "Edit Engine List…";

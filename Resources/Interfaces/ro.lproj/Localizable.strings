@@ -380,6 +380,17 @@
 "No key is assigned." = "Nicio tastă atribuită.";
 "Typesets once with this engine instead of the one chosen in the toolbar." = "Compilează o dată cu acest motor în locul celui ales în bara de instrumente.";
 "A % !TEX TS-program line at the top of the document takes precedence." = "O linie % !TEX TS-program la începutul documentului are prioritate.";
+
+/* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
+"%1$@ › %2$@" = "%1$@ › %2$@";
+"The % !TEX TS-program line" = "Linia % !TEX TS-program";
+"Write this line in one of the first 20 lines of a document to name the program that typesets it." = "Scrieți această linie într-una dintre primele 20 de linii ale unui document pentru a indica după nume programul care îl compilează.";
+"Built-in names" = "Nume integrate";
+"Each corresponds to a field in %@." = "Fiecare nume corespunde unui câmp din %@.";
+"Engine files" = "Fișiere de motor";
+"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Numele unui fișier din dosarul Engines, fără .engine. Exemple incluse în TeXShop:";
+"Root files" = "Fișiere rădăcină";
+"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "Într-un fișier a cărui linie % !TEX root specifică alt fișier drept fișier rădăcină, o linie % !TEX TS-program nu se folosește. Se folosește linia din fișierul rădăcină.";
 "Choose an Engine Profile" = "Alegeți un profil al motorului";
 
 /* The status bar under the source */
