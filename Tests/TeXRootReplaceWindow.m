@@ -1288,7 +1288,9 @@ static void TestRoundOne(void)
     two.view.editable = YES;
 
     // F8: the document opened again while the confirmation is shown (another text storage with the same text, read-only
-    // or editable), or during check 2 after the run locked the documents: the new one is not replaced in.
+    // or editable), or during check 2 after the run locked the documents: the new one is not replaced in. It is found by
+    // the identity of its file, as TeXShop finds it once the file is identified again, so only the text storage approved
+    // keeps it apart.
     for (NSUInteger variant = 0; variant < 3; variant++) {
         MakeProject();
         Alerts = [NSMutableArray array];
@@ -1297,6 +1299,7 @@ static void TestRoundOne(void)
         __block TestDocument *reopened = nil, *closed = Documents[@"chapters/two.tex"];
         void (^reopen)(void) = ^{
             reopened = Open(@"chapters/two.tex");
+            reopened.identifier = closed.identifier;
             reopened.view.editable = variant == 1;
         };
         Answer = ^NSModalResponse(NSAlert *alert) {
