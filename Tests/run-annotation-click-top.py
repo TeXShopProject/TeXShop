@@ -16,6 +16,7 @@ specialPointInRect: of MyPDFKitView-Annotations.m into a PDFView stand-in and ch
   test-text (a new text annotation says a fixed English text, as up to 6.00).
 """
 import subprocess, sys, tempfile
+from mutation_outcome import broken, not_made, require_failed_check
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -39,7 +40,8 @@ MUTATIONS = {
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
 if mutation:
     old, new = MUTATIONS[mutation]
-    assert (click + tools).count(old) == 1, mutation
+    if (click + tools).count(old) != 1:
+        not_made(mutation, 'its text is not in exactly one place')
     click = click.replace(old, new)
     tools = tools.replace(old, new)
 
@@ -169,11 +171,19 @@ int main(void) { @autoreleasepool {
 with tempfile.TemporaryDirectory(prefix='texshop-annotation-click-') as tmp:
     p = Path(tmp)
     (p / 'main.m').write_text(source, encoding='utf-8')
-    subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-fobjc-arc', '-Wno-unused-variable', '-Wno-objc-method-access',
-                    '-framework', 'Cocoa', '-framework', 'Quartz', str(p / 'main.m'), '-o', str(p / 'probe')], check=True)
-    rc = subprocess.run([str(p / 'probe')], timeout=30, env={'TMPDIR': tmp, 'HOME': tmp, 'PATH': '/usr/bin:/bin'}).returncode
-    rc = rc or (1 if strings_failures else 0)
+    build = subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-fobjc-arc', '-Wno-unused-variable', '-Wno-objc-method-access',
+                            '-framework', 'Cocoa', '-framework', 'Quartz', str(p / 'main.m'), '-o', str(p / 'probe')],
+                           capture_output=True, text=True)
+    if build.returncode:
+        broken('the probe did not compile: ' + build.stderr[-2000:])
+    result = subprocess.run([str(p / 'probe')], timeout=30, capture_output=True, text=True,
+                            env={'TMPDIR': tmp, 'HOME': tmp, 'CFFIXED_USER_HOME': tmp, 'PATH': '/usr/bin:/bin'})
+    print(result.stdout, end='')
     if mutation:
-        print(f'mutation {mutation}: ' + ('detected' if rc else 'NOT detected'))
-        sys.exit(0 if rc else 1)
-    sys.exit(rc)
+        if not require_failed_check(mutation, result) and not strings_failures:
+            sys.exit(f'FAIL: mutation {mutation} was not detected')
+        print(f'PASS: detected mutation {mutation}')
+        sys.exit(0)
+    if result.returncode or strings_failures:
+        print(result.stderr[-3000:], end='')
+        sys.exit(1)

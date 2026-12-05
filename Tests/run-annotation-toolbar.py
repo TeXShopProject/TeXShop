@@ -667,8 +667,31 @@ static void TestEditModeAndTargets(void) {
     // Closing another window does nothing; closing the bar's window leaves edit mode and takes the bar off.
     [document annotationWindowWillClose:one];
     Check(bar.attachedWindow == preview && document.annotationEditMode, @"another window closing changes nothing");
+    // The Preview window with the bar under its toolbar, its content under the toolbar: closing it
+    // places the Preview again for the band without the bar, as it is shown again at the same size (Issue #92).
+    NSScrollView *previewScroll = nil;
+    CGFloat previewInsetWithBar = 0;
+    if (@available(macOS 26.0, *)) {
+        preview.styleMask |= NSWindowStyleMaskFullSizeContentView;
+        [preview.contentView layoutSubtreeIfNeeded];
+        NSMutableArray *queue = [NSMutableArray arrayWithObject:first];
+        while (queue.count && !previewScroll) { NSView *v = queue.firstObject; [queue removeObjectAtIndex:0]; if ([v isKindOfClass:NSScrollView.class]) previewScroll = (NSScrollView *)v; else [queue addObjectsFromArray:v.subviews]; }
+        [TSPreviewScrollerKeeper installInView:first];
+        TSPreviewViewDidLayout(first);
+        previewInsetWithBar = previewScroll.contentInsets.top * (previewScroll.magnification > 1 ? previewScroll.magnification : 1);
+        Check(previewScroll != nil && first.window == preview && previewInsetWithBar >= NSHeight(barFrame), @"the Preview window's part counts the bar in its top inset");
+    }
     [document annotationWindowWillClose:preview];
     Check(bar.attachedWindow == nil && !document.annotationEditMode, @"the bar's window closing ends edit mode");
+    if (@available(macOS 26.0, *)) {
+        CGFloat mag = previewScroll.magnification > 1 ? previewScroll.magnification : 1;
+        CGFloat after = previewScroll.contentInsets.top * mag;
+        Check(previewScroll != nil && fabs(previewInsetWithBar - after - NSHeight(barFrame)) < 1,
+              [NSString stringWithFormat:@"after the Preview window closes with the bar, its top inset loses the bar (%.1f before, %.1f after, bar %.1f)",
+               previewInsetWithBar, after, NSHeight(barFrame)]);
+        preview.styleMask &= ~NSWindowStyleMaskFullSizeContentView;
+        TSPreviewViewDidLayout(first);
+    }
 
     // A narrow window gets wider when the bar is shown.
     NSRect frame = preview.frame; frame.size.width = 250; [preview setFrame:frame display:NO];
