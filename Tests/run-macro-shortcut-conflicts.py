@@ -86,6 +86,8 @@ if '--mutations' in sys.argv:
         'ignore write failure': [(e, 'if (![self saveNodes: [outlineController rootOfTree] toFile: pathStr]) return NO;', '[self saveNodes: [outlineController rootOfTree] toFile: pathStr];')],
         'do not select conflicting macro': [(e, '[outlineView selectItems:@[node] byExtendingSelection:NO];', '[outlineView selectItems:@[] byExtendingSelection:NO];')],
         'no Escape handling': [(k, 'event.keyCode == kVK_Escape', 'event.keyCode == 99')],
+        'Escape presses the first button though Cancel has Escape': [(k, 'return NSAlertFirstButtonReturn + (NSModalResponse)index;', 'return NSAlertFirstButtonReturn;')],
+        'Cancel removes the menu shortcut': [(e, '!= NSAlertFirstButtonReturn) return;\n    if (![self clearMenuShortcutWithID', '!= NSAlertSecondButtonReturn) return;\n    if (![self clearMenuShortcutWithID')],
         'restore ignores macro confirmation refusal': [(k, 'if (strongSelf == nil || !accepted) { return; }', 'if (strongSelf == nil) { return; }')],
         'save closes the editor': [(e, '[self autosaveMacroEdits]; // stay open\n', '[self autosaveMacroEdits]; [window close]; // stay open\n')],
         'conflictForKey counts macro items (macros block custom keys in the UI)': [(k, 'if (item == excluded || item.submenu != nil || item.action == TSMacroAction() || item.keyEquivalent.length == 0) { return; }', 'if (item == excluded || item.submenu != nil || item.keyEquivalent.length == 0) { return; }')],

@@ -904,14 +904,15 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
     NSAlert *alert = [NSAlert new];
     alert.messageText = NSLocalizedString(@"Assign a shortcut used by macros?", @"");
     alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"The following macros use this shortcut. Assigning it to the menu command will make their shortcuts inactive.\n\n%@", @""), [macros componentsJoinedByString:@"\n"]];
-    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")];
+    // Assign is the default button on the trailing side, Cancel (Escape) on its leading side (Human Interface Guidelines, Alerts).
     [alert addButtonWithTitle:NSLocalizedString(@"Assign", @"")];
+    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")].keyEquivalent = @"\e";
     __weak typeof(self) weakSelf = self;
     [alert beginSheetModalForWindow:parent completionHandler:^(NSModalResponse response) {
         TSShortcutPaneController *strongSelf = weakSelf;
         if (strongSelf == nil) { return; }
         BOOL unchanged = [[strongSelf macrosUsingBindings:bindings] isEqualToArray:macros];
-        completion(response == NSAlertSecondButtonReturn && unchanged);
+        completion(response == NSAlertFirstButtonReturn && unchanged);
     }];
 }
 - (void)removeShortcut:(id)sender {
@@ -984,7 +985,8 @@ static const CGFloat TSShortcutWarningIndent = 2, TSShortcutWarningGap = 2, TSSh
     NSArray *macros = [self.store macrosAffectedByRestoringAll];
     if (macros.count) alert.informativeText = [alert.informativeText stringByAppendingFormat:@"\n\n%@\n%@",
         NSLocalizedString(@"These macro shortcuts will become inactive:", @""), [macros componentsJoinedByString:@"\n"]];
-    [alert addButtonWithTitle:NSLocalizedString(@"Restore All", @"")].hasDestructiveAction = YES; [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")];
+    // The user chose Restore All: it is the default button, not red (Human Interface Guidelines, Alerts).
+    [alert addButtonWithTitle:NSLocalizedString(@"Restore All", @"")]; [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")].keyEquivalent = @"\e";
     __weak typeof(self) weakSelf = self;
     [alert beginSheetModalForWindow:parent completionHandler:^(NSModalResponse response) {
         TSShortcutPaneController *strongSelf = weakSelf;

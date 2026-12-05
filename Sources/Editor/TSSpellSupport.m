@@ -767,8 +767,9 @@ static NSAlert *TSLearnedWordsAlert(NSString *language, id<NSTableViewDataSource
     [wordsTable reloadData];
     scroll.documentView = wordsTable;
     alert.accessoryView = scroll;
-    [alert addButtonWithTitle:NSLocalizedString(@"Forget Selected", @"")].hasDestructiveAction = YES;
-    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")];
+    // The user chose to forget them: Forget Selected is the default button, not red (Human Interface Guidelines, Alerts).
+    [alert addButtonWithTitle:NSLocalizedString(@"Forget Selected", @"")];
+    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")].keyEquivalent = @"\e";
     *table = wordsTable;
     return alert;
 }

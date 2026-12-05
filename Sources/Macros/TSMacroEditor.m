@@ -1268,14 +1268,14 @@ static const CGFloat TSMacroRemoveShortcutGap = 8;
     label.frame = labelFrame;
     [self alignShortcutStatusMark];
 }
-// Cancel is first, so Return and Escape leave the shortcut (TSRunShortcutAlert sends Escape to
-// the first button). OK removes it.
+// OK, the default button on the trailing side, removes the shortcut; Cancel (Escape) on its leading side leaves it
+// (Human Interface Guidelines, Alerts).
 - (NSModalResponse)confirmRemovingShortcut:(NSString *)shown fromMenuItem:(NSString *)path
 {
     NSAlert *alert = [NSAlert new];
     alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"Remove the shortcut %2$@ from the menu item “%1$@”?", @""), path ?: @"", shown ?: @""];
-    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")];
     [alert addButtonWithTitle:NSLocalizedString(@"OK", @"")];
+    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")].keyEquivalent = @"\e";
     return TSRunShortcutAlert(alert);
 }
 - (BOOL)clearMenuShortcutWithID:(NSString *)commandID
@@ -1300,7 +1300,7 @@ static const CGFloat TSMacroRemoveShortcutGap = 8;
     NSDictionary *other = [self removableMenuShortcutForStatus:self.shortcutStatus.stringValue];
     if (!other) return;
     NSString *shown = [TSShortcutStore displayKey:other[@"key"] ?: @"" modifiers:[other[@"modifiers"] unsignedIntegerValue]];
-    if ([self confirmRemovingShortcut:shown fromMenuItem:other[@"path"]] != NSAlertSecondButtonReturn) return;
+    if ([self confirmRemovingShortcut:shown fromMenuItem:other[@"path"]] != NSAlertFirstButtonReturn) return;
     if (![self clearMenuShortcutWithID:other[@"commandID"]]) return;
     // The menu key is gone. Write the macro, and ask again only if another conflict remains.
     reviewPending = NO;
