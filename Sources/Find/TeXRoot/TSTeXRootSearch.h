@@ -82,6 +82,26 @@ NS_SWIFT_NAME(TeXRootSearchItem)
 + (instancetype)new NS_UNAVAILABLE;
 @end
 
+/// The whole lines around an item (Show All Lines, ⌘Y): the lines it touches, widened over every item that shares one
+/// of them and over the line a removed line break joins to them, as they are and as Replace All leaves them.
+NS_SWIFT_NAME(TeXRootSearchLines)
+@interface TSTeXRootSearchLines : NSObject
+/// The lines as they are; the last line break is left out unless an item changes it.
+@property (nonatomic, readonly, copy) NSString *beforeText;
+/// The same lines with the items chosen replaced, as `textReplacingItemsAtIndexes:` replaces them.
+@property (nonatomic, readonly, copy) NSString *afterText;
+/// The indexes in the file's items of the items in the lines (consecutive).
+@property (nonatomic, readonly) NSRange itemIndexes;
+/// For each item in the lines, in order: its range in `beforeText`, and in `afterText` what was put in (replaced) or
+/// the item itself (left as it is).
+@property (nonatomic, readonly, copy) NSArray<NSValue *> *beforeRanges;
+@property (nonatomic, readonly, copy) NSArray<NSValue *> *afterRanges;
+/// The items replaced, as indexes in the file's items.
+@property (nonatomic, readonly, copy) NSIndexSet *replacedIndexes;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
 NS_SWIFT_NAME(TeXRootSearchFileResult)
 @interface TSTeXRootSearchFileResult : NSObject
 @property (nonatomic, readonly) TSTeXRootSearchSource *source;
@@ -94,6 +114,10 @@ NS_SWIFT_NAME(TeXRootSearchFileResult)
 @property (nonatomic, readonly, getter=isTruncated) BOOL truncated;
 /// The text with the items at `indexes` replaced and the others left as they are (the replacing modes).
 - (NSString *)textReplacingItemsAtIndexes:(NSIndexSet *)indexes;
+/// The whole lines around the item at `index`, with the items for which `isReplaced` says YES replaced (the replacing
+/// modes).
+- (TSTeXRootSearchLines *)linesAroundItemAtIndex:(NSUInteger)index
+                                       replacing:(BOOL (NS_NOESCAPE ^)(TSTeXRootSearchItem *item))isReplaced;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 @end

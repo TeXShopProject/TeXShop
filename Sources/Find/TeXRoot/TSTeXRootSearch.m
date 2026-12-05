@@ -146,6 +146,53 @@ static NSUInteger TSContentsEnd(NSString *text)
 
 #pragma mark - Results
 
+/// `span` of `text` with the items in `itemIndexes` (all inside `span`) that are in `replaced` replaced; each of these
+/// items' place in the result goes into `afterRanges`. Replace All and the whole lines of an item both come from here.
+static NSString *TSTextReplacingItems(NSString *text, NSArray<TSTeXRootSearchItem *> *items, NSRange itemIndexes, NSIndexSet *replaced,
+                                      NSRange span, NSMutableArray<NSValue *> *_Nullable afterRanges)
+{
+    NSMutableString *result = [NSMutableString stringWithCapacity:span.length];
+    NSUInteger location = span.location;
+    for (NSUInteger index = itemIndexes.location; index < NSMaxRange(itemIndexes); index++) {
+        TSTeXRootSearchItem *item = items[index];
+        NSString *replacement = [replaced containsIndex:index] ? item.replacement : nil;
+        if (!replacement && !afterRanges)
+            continue;
+        [result appendString:[text substringWithRange:NSMakeRange(location, item.range.location - location)]];
+        NSString *put = replacement ?: [text substringWithRange:item.range];
+        [afterRanges addObject:[NSValue valueWithRange:NSMakeRange(result.length, put.length)]];
+        [result appendString:put];
+        location = NSMaxRange(item.range);
+    }
+    [result appendString:[text substringWithRange:NSMakeRange(location, NSMaxRange(span) - location)]];
+    return result;
+}
+
+@interface TSTeXRootSearchLines ()
+- (instancetype)initWithBeforeText:(NSString *)beforeText afterText:(NSString *)afterText itemIndexes:(NSRange)itemIndexes
+                      beforeRanges:(NSArray<NSValue *> *)beforeRanges afterRanges:(NSArray<NSValue *> *)afterRanges
+                   replacedIndexes:(NSIndexSet *)replacedIndexes;
+@end
+
+@implementation TSTeXRootSearchLines
+
+- (instancetype)initWithBeforeText:(NSString *)beforeText afterText:(NSString *)afterText itemIndexes:(NSRange)itemIndexes
+                      beforeRanges:(NSArray<NSValue *> *)beforeRanges afterRanges:(NSArray<NSValue *> *)afterRanges
+                   replacedIndexes:(NSIndexSet *)replacedIndexes
+{
+    if (!(self = [super init]))
+        return nil;
+    _beforeText = [beforeText copy];
+    _afterText = [afterText copy];
+    _itemIndexes = itemIndexes;
+    _beforeRanges = [beforeRanges copy];
+    _afterRanges = [afterRanges copy];
+    _replacedIndexes = [replacedIndexes copy];
+    return self;
+}
+
+@end
+
 @interface TSTeXRootSearchFileResult ()
 - (instancetype)initWithSource:(TSTeXRootSearchSource *)source items:(NSArray<TSTeXRootSearchItem *> *)items
               searchOnlyReason:(TSTeXRootSearchOnlyReason)reason truncated:(BOOL)truncated;
@@ -168,18 +215,50 @@ static NSUInteger TSContentsEnd(NSString *text)
 - (NSString *)textReplacingItemsAtIndexes:(NSIndexSet *)indexes
 {
     NSString *text = self.source.text;
-    NSMutableString *result = [NSMutableString stringWithCapacity:text.length];
-    __block NSUInteger location = 0;
-    [self.items enumerateObjectsUsingBlock:^(TSTeXRootSearchItem *item, NSUInteger index, BOOL *stop) {
-        NSString *replacement = item.replacement;
-        if (!replacement || ![indexes containsIndex:index])
-            return;
-        [result appendString:[text substringWithRange:NSMakeRange(location, item.range.location - location)]];
-        [result appendString:replacement];
-        location = NSMaxRange(item.range);
-    }];
-    [result appendString:[text substringFromIndex:location]];
-    return result;
+    return TSTextReplacingItems(text, self.items, NSMakeRange(0, self.items.count), indexes, NSMakeRange(0, text.length), nil);
+}
+
+- (TSTeXRootSearchLines *)linesAroundItemAtIndex:(NSUInteger)index replacing:(BOOL (NS_NOESCAPE ^)(TSTeXRootSearchItem *item))isReplaced
+{
+    NSString *text = self.source.text;
+    NSArray<TSTeXRootSearchItem *> *items = self.items;
+    NSUInteger first = index, last = index;
+    NSUInteger start = 0, end = 0, contentsEnd = 0;
+    for (;;) {
+        NSRange covered = NSUnionRange(items[first].range, items[last].range);
+        [text getLineStart:&start end:&end contentsEnd:&contentsEnd forRange:covered];
+        // A line break the last item takes joins the next line to these when it is replaced.
+        if (NSMaxRange(items[last].range) == end && end > contentsEnd && end < text.length)
+            [text getLineStart:NULL end:&end contentsEnd:&contentsEnd forRange:NSMakeRange(end, 0)];
+        BOOL widened = NO;
+        // An item before that ends in these lines, or right at their start (an empty one there, or one that takes the
+        // line break before them).
+        while (first > 0 && NSMaxRange(items[first - 1].range) >= start) {
+            first--;
+            widened = YES;
+        }
+        // An item after that starts in these lines (an empty one at the very end of a text without a last line break).
+        while (last + 1 < items.count && (items[last + 1].range.location < end || (items[last + 1].range.location == end && end == contentsEnd))) {
+            last++;
+            widened = YES;
+        }
+        if (!widened)
+            break;
+    }
+    NSUInteger textEnd = NSMaxRange(items[last].range) > contentsEnd ? end : contentsEnd;
+    NSRange span = NSMakeRange(start, textEnd - start);
+    NSRange itemIndexes = NSMakeRange(first, last - first + 1);
+    NSMutableIndexSet *replaced = [NSMutableIndexSet indexSet];
+    NSMutableArray<NSValue *> *beforeRanges = [NSMutableArray array], *afterRanges = [NSMutableArray array];
+    for (NSUInteger k = first; k <= last; k++) {
+        TSTeXRootSearchItem *item = items[k];
+        if (item.replacement && isReplaced(item))
+            [replaced addIndex:k];
+        [beforeRanges addObject:[NSValue valueWithRange:NSMakeRange(item.range.location - start, item.range.length)]];
+    }
+    NSString *after = TSTextReplacingItems(text, items, itemIndexes, replaced, span, afterRanges);
+    return [[TSTeXRootSearchLines alloc] initWithBeforeText:[text substringWithRange:span] afterText:after itemIndexes:itemIndexes
+                                               beforeRanges:beforeRanges afterRanges:afterRanges replacedIndexes:replaced];
 }
 
 @end

@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """Replace All of the window "Find in TeX Sources with the Same Root File" (Tests/TeXRootReplaceWindow.m, Issue #45 spec §2.5, §2.9): check 1
 and the confirmation sheet, check 2, the backup, the files on the disk, the open documents a part at a time with one
-Undo, stopping, the report and its buttons, the controls while it runs, and the guard TSDocument asks. Nothing is
-displayed; the defaults stay in memory.
+Undo, stopping, the report and its buttons, the controls while it runs, the guard TSDocument asks, and Show All Lines
+(the whole lines of an item as Replace All leaves them in the file). Nothing is displayed; the defaults stay in memory.
 
 The main thread: Replace All in a 10 MB open document with about 78,000 matches, stopping it half way, and a 2 MB
 insertion, without the main thread stopping for 100 ms or more (spec §2.9).
 Every language: the strings of the sheets and the status are found, with the numbers put in (plurals by .stringsdict).
---mutations breaks one rule at a time in a copy of the sources and checks that the test notices."""
+--mutations breaks one rule at a time in a copy of the sources and checks that the test notices (in parallel);
+--mutation NAME does only that one."""
 from pathlib import Path
 import argparse
 import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from source_tree import include_args, advanced_find_syntax_sources
 
@@ -55,6 +57,9 @@ MUTATIONS = {
     'the backup is made on the main thread': ('TSTeXRootReplaceRun.m', '    dispatch_async(self.queue, ^{\n        NSError *error = nil;', '    ((void (^)(dispatch_queue_t, dispatch_block_t))^(dispatch_queue_t q, dispatch_block_t b) { b(); })(self.queue, ^{\n        NSError *error = nil;'),
     'a document opened again is replaced in': ('TSTeXRootReplaceRun.m', '    if (!approved || view.textStorage != approved)\n        view = nil;\n', ''),
     'the text storage approved is not kept': ('TSTeXRootSearchWindowController+Replace.m', '    run.approvedTextStorages = approval.storages;\n', ''),
+    'the whole change shows the item alone': ('TSTeXRootSearchResultsList.m', '    if (isIncluded && mode == TSTeXRootSearchModeReplace && index != NSNotFound) {', '    if (NO) {'),
+    'the whole change replaces the matches off': ('TSTeXRootSearchResultsList.m', '            return isIncluded(each, file);', '            return YES;'),
+    'the whole change leaves out a joined line': ('TSTeXRootSearch.m', '        if (NSMaxRange(items[last].range) == end && end > contentsEnd && end < text.length)', '        if (NO)'),
     'a document made read-only is replaced in': ('TSTeXRootReplaceRun.m', '        if (!main.isEditable)\n            [self.notEditable addObject:', '        if (NO)\n            [self.notEditable addObject:'),
 }
 
@@ -106,6 +111,7 @@ def run(probe, mode, language='en', images=None, timeout=600):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--mutations', action='store_true')
+    parser.add_argument('--mutation', action='append', help='only this mutation (may be repeated)')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='texshop-texroot-replace-window-') as tmp:
         tmp = Path(tmp)
@@ -123,34 +129,45 @@ def main():
         if failed:
             print('FAIL: Replace All in the TeX sources of a root')
             return 1
-        if args.mutations:
-            survived = []
-            for name, (file, old, new, *modes) in MUTATIONS.items():
+        if args.mutations or args.mutation:
+            def check(name):
+                file, old, new, *modes = MUTATIONS[name]
                 with tempfile.TemporaryDirectory(prefix='texshop-texroot-replace-window-mutation-') as mtmp:
                     mtmp = Path(mtmp)
                     sources = copy_sources(mtmp)
                     text = (sources / file).read_text(encoding='utf-8')
                     if text.count(old) != 1:
-                        print(f'mutation {name!r}: the text to break is found {text.count(old)} times')
-                        return 1
+                        return name, f'the text to break is found {text.count(old)} times'
                     (sources / file).write_text(text.replace(old, new), encoding='utf-8')
                     mprobe, errors = build(mtmp, sources)
                     if not mprobe:
-                        print(f'mutation {name!r} does not compile:\n{errors}')
-                        return 1
+                        return name, f'does not compile:\n{errors}'
                     caught = False
                     for mode in (modes or ['behavior']):
                         try:
                             caught |= run(mprobe, mode, 'ja' if mode == 'language' else 'en', timeout=300).returncode != 0
                         except subprocess.TimeoutExpired:
                             caught = True  # a sheet answered wrongly leaves the test waiting: noticed too
-                    print(f"{'caught' if caught else 'SURVIVED'}: {name}")
-                    if not caught:
-                        survived.append(name)
-            if survived:
-                print(f'{len(survived)} mutations survived')
+                    return name, 'caught' if caught else 'SURVIVED'
+            names = args.mutation or list(MUTATIONS)
+            unknown = [name for name in names if name not in MUTATIONS]
+            if unknown:
+                print(f'no such mutation: {unknown}')
                 return 1
-            print(f'PASS: all {len(MUTATIONS)} mutations caught')
+            # In parallel; the main-thread ones alone afterwards, as they measure pauses.
+            timed = [name for name in names if 'main-thread' in MUTATIONS[name][3:]]
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                outcomes = list(pool.map(check, [name for name in names if name not in timed]))
+            outcomes += [check(name) for name in timed]
+            survived = []
+            for name, outcome in outcomes:
+                print(f'{outcome}: {name}' if outcome in ('caught', 'SURVIVED') else f'mutation {name!r}: {outcome}')
+                if outcome != 'caught':
+                    survived.append(name)
+            if survived:
+                print(f'{len(survived)} mutations survived or could not be made')
+                return 1
+            print(f'PASS: all {len(names)} mutations caught')
         print('PASS: Replace All in the TeX sources of a root')
     return 0
 
