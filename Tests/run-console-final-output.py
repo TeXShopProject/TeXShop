@@ -8,18 +8,21 @@ stopped at "? s", as if Return had done nothing (5.58 to 6.00 RC6).
 
 The production termination handler of startTask: and the production reading of the console output in
 writeTexOutput: (with availableDataOrError:) run against real processes: shell scripts that answer a
-line and then print a burst on standard output or standard error and quit, a script whose background
-child keeps the output open, and TeX (pdftex) stopped at an undefined control sequence and answered
-with s, x, an empty line and i. The main thread is kept busy while the task ends, as the app's main
-thread may be, so that the task has quit before the console reads. Checks: every line printed arrives,
-in order, after the task has ended; the end of the task is reported also while a background child
-keeps the output open. No window is made and no TeXShop setting is read. --mutation=NAME undoes one
+line and then print 2000 lines and quit, on standard output and on standard error, with a status of 0
+and of 3, with the logs of a failure off and on, three times each; a script whose background child keeps
+the output open; and TeX (pdftex) stopped at an undefined control sequence and answered with s, x, an
+empty line and i. For the scripts the main thread is kept busy until the task has quit, as the app's
+main thread may be, so that the console reads all of the answer's output after the task has ended.
+Checks: nothing after the prompt was read before the end; afterwards the console shows exactly what
+the script printed; TeX's last lines are shown; the end of the task is reported at once also while a
+background child keeps the output open. The text is ASCII (run-console-output.py covers characters
+split between pieces). No window is made and no TeXShop setting is read. --mutation=NAME undoes one
 part, and the test must then fail."""
 from pathlib import Path
 import argparse, os, subprocess, tempfile
 from source_tree import include_args
 
-MUTATIONS = ['read-at-exit', 'read-stderr-at-exit', 'no-rearm']
+MUTATIONS = ['read-at-exit', 'read-stderr-at-exit', 'no-rearm', 'read-at-exit-child-only']
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=MUTATIONS)
 args = parser.parse_args()
@@ -59,6 +62,12 @@ elif m == 'read-stderr-at-exit':
     handler = mutate(handler, 'task.terminationHandler = ^(NSTask *myTask){\n',
                      'task.terminationHandler = ^(NSTask *myTask){\n'
                      '        (void)[[myTask.standardError fileHandleForReading] readDataToEndOfFile];\n')
+elif m == 'read-at-exit-child-only':
+    # The handler of 5.58 to 6.00 RC6, met only by the script whose background child keeps the output open.
+    handler = mutate(handler, 'task.terminationHandler = ^(NSTask *myTask){\n',
+                     'task.terminationHandler = ^(NSTask *myTask){\n'
+                     '        if ([myTask.arguments.lastObject containsString:@"sleep 4 &"])\n'
+                     '            (void)[[myTask.standardOutput fileHandleForReading] readDataToEndOfFile];\n')
 elif m == 'no-rearm':
     branch = mutate(branch, '        if (! atEnd)\n            [self.readHandle waitForDataInBackgroundAndNotify];', '')
 
@@ -101,7 +110,6 @@ static void check(BOOL ok, NSString *what) {
 @property (strong) NSTask *task;
 @property (strong) NSMutableString *shown;
 @property BOOL ended;
-@property NSUInteger shownAtEnd;
 @end
 
 @implementation Probe
@@ -117,7 +125,6 @@ BRANCH
 }
 - (void)checkATaskStatusFromTerminationRoutine:(NSTask *)task
 {
-    self.shownAtEnd = self.shown.length;
     self.ended = YES;
 }
 - (void)launch:(NSString *)path arguments:(NSArray *)arguments directory:(NSString *)directory
@@ -183,16 +190,23 @@ static void burst(NSString *name, NSString *stream, int status, int round) {
     NSString *what = [NSString stringWithFormat:@"%@ (round %d)", name, round];
     check(waitFor(5, ^BOOL{ return [p.shown containsString:@"? "]; }), [what stringByAppendingString:@": prompt shown"]);
     [p send:@"s"];
-    // The main thread is busy while the script prints and quits.
-    [NSThread sleepForTimeInterval:0.6];
+    // The main thread is busy until the script has printed and quit, so that the console reads
+    // all of the output after the task has ended.
+    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:10];
+    while (p.task.isRunning && limit.timeIntervalSinceNow > 0)
+        [NSThread sleepForTimeInterval:0.01];
+    check(!p.task.isRunning, [what stringByAppendingString:@": the task has ended before the console reads"]);
+    check([p.shown isEqualToString:@"? "], [what stringByAppendingFormat:@": nothing after the prompt was shown before the task ended (%lu characters)", (unsigned long)p.shown.length]);
     check(waitFor(10, ^BOOL{ return p.ended && [p.shown containsString:@"END-OF-OUTPUT"]; }),
           [what stringByAppendingFormat:@": the output after the answer reaches the console (%lu characters shown)", (unsigned long)p.shown.length]);
-    check([p.shown containsString:@"got:[s]\nline 0\n"] && [p.shown containsString:@"line 1999\nEND-OF-OUTPUT\n"],
-          [what stringByAppendingString:@": the answer and every line, in order"]);
-    NSUInteger lines = 0;
-    for (NSString *line in [p.shown componentsSeparatedByString:@"\n"])
-        if ([line hasPrefix:@"line "]) lines++;
-    check(lines == 2000, [what stringByAppendingFormat:@": 2000 lines shown once each (%lu)", (unsigned long)lines]);
+    // Everything the script printed, each line once and in order.
+    NSMutableString *expected = [NSMutableString stringWithString:@"? got:[s]\n"];
+    for (int i = 0; i < 2000; i++)
+        [expected appendFormat:@"line %d\n", i];
+    [expected appendString:@"END-OF-OUTPUT\n"];
+    check(waitFor(5, ^BOOL{ return [p.shown isEqualToString:expected]; }),
+          [what stringByAppendingFormat:@": the console shows all of the output exactly (%lu of %lu characters)",
+           (unsigned long)p.shown.length, (unsigned long)expected.length]);
     check(p.task.terminationStatus == status, [what stringByAppendingString:@": the status of the task"]);
     [p finish];
 }
@@ -217,13 +231,16 @@ static void tex(NSString *answer, NSArray<NSString *> *expected) {
 
 int main(void) { @autoreleasepool {
     [NSApplication sharedApplication];
-    for (int round = 1; round <= 3; round++) {
-        burst(@"burst on standard output", @"", 0, round);
-        burst(@"burst on standard error", @">&2", 0, round);
-        DisplayLogs = YES;
-        burst(@"burst before a failure status", @"", 3, round);
-        DisplayLogs = NO;
-    }
+    // Standard output and standard error, a status of 0 and of 3, and the logs of a failure off and on.
+    for (int round = 1; round <= 3; round++)
+        for (NSString *stream in @[@"", @">&2"])
+            for (NSNumber *status in @[@0, @3])
+                for (NSNumber *logs in @[@NO, @YES]) {
+                    DisplayLogs = logs.boolValue;
+                    burst([NSString stringWithFormat:@"burst on standard %@, status %@, logs %@", stream.length ? @"error" : @"output",
+                           status, logs.boolValue ? @"on" : @"off"], stream, status.intValue, round);
+                }
+    DisplayLogs = NO;
 
     // A background child keeps the output open: the end of the task is reported all the same.
     Probe *p = [Probe new];
