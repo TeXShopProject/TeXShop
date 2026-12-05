@@ -2211,6 +2211,8 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 // stands for its field editor. A root typeset for another file keeps the place handed over by that file.
 - (void) recordTypesetReturn
 {
+    // Separate windows return to the place of the other file only, not to their own WindowAfterTypeset.
+    self.typesetReturnFromOtherFile = self.typesetReturnHandedOver;
     if (self.typesetReturnHandedOver) {
         self.typesetReturnHandedOver = NO;
         return;
@@ -2243,10 +2245,10 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     return window != nil && (window == textWindow || window == fullSplitWindow || window == outputWindow || window == self.logWindow);
 }
 
-// "Return to the original window" in the single window: the keyboard goes back to where it was when
-// typesetting began, the source or the Preview in one of their parts, or the console or the log, also of
-// the file typeset with this one as its root.
-- (BOOL) returnAfterTypesetInFullSplitWindow
+// "Return to the original window": the keyboard goes back to where it was when typesetting began, the
+// source or the Preview in one of their parts, or the console or the log, also of the file typeset with
+// this one as its root. In separate windows this is used for that other file only.
+- (BOOL) returnAfterTypeset
 {
     if ([SUD integerForKey: BringFrontOnTypesetKey] != 2)
         return NO;
@@ -2614,7 +2616,11 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                         myFrontOnTypeset = [SUD integerForKey: BringFrontOnTypesetKey];
                         if (myFrontOnTypeset == 2)
                         {
-                            if (WindowAfterTypeset == textWindow)
+                            // A root typeset for another file returns to the window and part of that file.
+                            if (self.typesetReturnFromOtherFile)
+                                [self returnAfterTypeset];
+
+                            else if (WindowAfterTypeset == textWindow)
                                 [self.textWindow makeKeyAndOrderFront: self];
                             
                             // else if (WindowAfterTypeset == self.pdfKitWindow)
@@ -2661,7 +2667,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                         if (front) {
                             [fullSplitWindow makeKeyAndOrderFront: self];
                             // A Preview folded away stays folded and does not take the keyboard.
-                            if (! [self returnAfterTypesetInFullSplitWindow] && ! [self.fullSplitDivider isFolded: NO])
+                            if (! [self returnAfterTypeset] && ! [self.fullSplitDivider isFolded: NO])
                                 [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];
                         }
                         {
@@ -2845,7 +2851,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
                         if (front) {
                             [fullSplitWindow makeKeyAndOrderFront: self];
                             // A Preview folded away stays folded and does not take the keyboard.
-                            if (! [self returnAfterTypesetInFullSplitWindow] && ! [self.fullSplitDivider isFolded: NO])
+                            if (! [self returnAfterTypeset] && ! [self.fullSplitDivider isFolded: NO])
                                 [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];
                         }
                         {
