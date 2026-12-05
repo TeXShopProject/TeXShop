@@ -593,15 +593,19 @@ static char TSOpenDocumentsSnapshotKey;
     return windows;
 }
 
-/// Whether the window is one of the documents', or a tab of one of their windows (TeXShop adds the windows of other
-/// documents to a source's tabs, opening them if needed, a second after it opens).
-+ (BOOL)window:(NSWindow *)window belongsToDocuments:(NSArray<TSDocument *> *)documents
+/// Whether the window is one of the documents opened for a choice, or of their tabs, or of a document opened after
+/// them that TeXShop added to their tabs (it adds the windows of other documents to a source's tabs, opening them if
+/// needed, a second after it opens), with its other windows.
++ (BOOL)window:(NSWindow *)window ofOpened:(NSArray<TSDocument *> *)opened openBefore:(NSHashTable<NSDocument *> *)openBefore
 {
-    for (TSDocument *document in documents)
-        for (NSWindow *own in [self windowsOfDocument:document])
-            if (own == window || [own.tabbedWindows containsObject:window])
-                return YES;
-    return NO;
+    NSMutableArray<NSArray<NSWindow *> *> *openedWindows = [NSMutableArray array], *laterWindows = [NSMutableArray array];
+    for (TSDocument *document in opened)
+        [openedWindows addObject:[self windowsOfDocument:document]];
+    for (NSDocument *document in NSDocumentController.sharedDocumentController.documents)
+        if ([document isKindOfClass:[TSDocument class]] && ![openBefore containsObject:document] && ![opened containsObject:(TSDocument *)document])
+            [laterWindows addObject:[self windowsOfDocument:(TSDocument *)document]];
+    return [TSTeXRootSearchKeyKeeper window:window ofOpened:openedWindows later:laterWindows
+                                       tabs:^NSArray<NSWindow *> *_Nullable (NSWindow *own) { return own.tabbedWindows; }];
 }
 
 - (void)showItem:(TSTeXRootSearchItem *)item inFile:(TSTeXRootSearchFileResult *)file front:(BOOL)front
@@ -639,7 +643,7 @@ static char TSOpenDocumentsSnapshotKey;
             if ([other isKindOfClass:[TSDocument class]] && ![openBefore containsObject:other])
                 [openedWith addObject:(TSDocument *)other];
         [entry.keyKeeper keepKeyFromWindowsOfChoice:choice opened:^BOOL(NSWindow *window) {
-            return [TSTeXRootSearchEntry window:window belongsToDocuments:openedWith.allObjects];
+            return [TSTeXRootSearchEntry window:window ofOpened:openedWith.allObjects openBefore:openBefore];
         }];
     }];
 }

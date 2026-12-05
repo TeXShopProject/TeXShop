@@ -1221,9 +1221,14 @@ static NSWindow *KeeperWindow(void)
     return window;
 }
 
+/// The keeper made last: ended when the next is made, so that it does not answer what the next one is tested with.
+static __weak TSTeXRootSearchKeyKeeper *KeeperLast;
+
 static TSTeXRootSearchKeyKeeper *Keeper(NSWindow *list)
 {
+    [KeeperLast stopKeeping];
     TSTeXRootSearchKeyKeeper *keeper = [[TSTeXRootSearchKeyKeeper alloc] initWithListWindow:list];
+    KeeperLast = keeper;
     keeper.clock = ^NSDate *{ return KeeperNow; };
     keeper.listWindowIsShown = ^BOOL(NSWindow *window) { return KeeperListShown; };
     keeper.currentKeyWindow = ^NSWindow *_Nullable { return KeeperKey; };
@@ -1280,26 +1285,28 @@ static void TestKeyKeeperOrder(NSWindow *list, NSWindow *source, NSWindow *other
     [KeeperOrder insertObject:source atIndex:0];
     KeeperTakeKey(source);
     Check(KeeperKey == list && KeeperOrderIs(@[list, source, preview, other]), @"a window of the file brought forward again goes behind the list");
-    // The Preview brought forward without the key (it becomes main): behind the list too.
+    // The Preview brought forward without the key: behind the list too, within a tenth of a second or so.
     [KeeperOrder removeObject:preview];
     [KeeperOrder insertObject:preview atIndex:0];
-    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeMainNotification object:preview];
-    Spin(^BOOL { return NO; }, 0.05);
+    Spin(^BOOL { return KeeperOrderIs(@[list, preview, source, other]); }, 1);
     Check(KeeperOrderIs(@[list, preview, source, other]), @"a window of the file brought forward without the key goes behind the list");
-    // A window that covers the list (as AppKit tells with the list's occlusion).
-    [KeeperOrder removeObject:source];
-    [KeeperOrder insertObject:source atIndex:0];
-    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:list];
-    Spin(^BOOL { return NO; }, 0.05);
-    Check(KeeperOrderIs(@[list, source, preview, other]), @"a window of the file that covers the list goes behind it");
     // After the interval, the file's windows stay where they are put.
     KeeperNow = [KeeperNow dateByAddingTimeInterval:2.0];
     [KeeperOrder removeObject:source];
     [KeeperOrder insertObject:source atIndex:0];
     [keeper keepWindowsBehindList];
-    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeMainNotification object:source];
-    Spin(^BOOL { return NO; }, 0.05);
+    Spin(^BOOL { return NO; }, 0.3);
     Check(KeeperOrderIs(@[source, list, preview, other]), @"the file's windows stay in front once the keeping ended");
+
+    // A window of the file given the key back goes behind the list at once, before the next tenth of a second.
+    keeper = Keeper(list);
+    keeper.orderInterval = 60;
+    choice = [keeper beginChoiceInFront:NO];
+    KeeperOrder = [NSMutableArray arrayWithArray:@[list, source]];
+    [keeper keepKeyFromWindowsOfChoice:choice opened:opened];
+    KeeperOrder = [NSMutableArray arrayWithArray:@[source, list]];
+    KeeperTakeKey(source);
+    Check(KeeperKey == list && KeeperOrderIs(@[list, source]), @"a window of the file that takes the key goes behind the list at once");
 
     // Other windows in front of the list, and the file's windows already behind it, stay where they are.
     keeper = Keeper(list);
@@ -1340,7 +1347,43 @@ static void TestKeyKeeperOrder(NSWindow *list, NSWindow *source, NSWindow *other
     [keeper keepKeyFromWindowsOfChoice:choice opened:opened];
     Spin(^BOOL { return NO; }, 0.05);
     Check(KeeperOrderIs(@[source, list]), @"nothing goes behind a list's window not on screen");
+
+    // A window ordered front with no notification at all (not key, not main, the list still partly seen).
+    keeper = Keeper(list);
+    choice = [keeper beginChoiceInFront:NO];
+    KeeperOrder = [NSMutableArray arrayWithArray:@[list, source, preview]];
+    KeeperKey = list;
+    [keeper keepKeyFromWindowsOfChoice:choice opened:opened];
+    KeeperOrder = [NSMutableArray arrayWithArray:@[preview, list, source]];
+    Spin(^BOOL { return KeeperOrderIs(@[list, preview, source]); }, 1);
+    Check(KeeperOrderIs(@[list, preview, source]), @"a window of the file ordered front with no notification goes behind the list");
+    // Once the keeping ended, nothing is put behind any more.
+    KeeperNow = [KeeperNow dateByAddingTimeInterval:2.0];
+    KeeperOrder = [NSMutableArray arrayWithArray:@[preview, list, source]];
+    Spin(^BOOL { return NO; }, 0.3);
+    Check(KeeperOrderIs(@[preview, list, source]), @"nothing is put behind the list once the keeping ended");
     keeper = nil;
+}
+
+/// The windows of a file opened for a choice: its own, its tabs, and those of a document opened after it that TeXShop
+/// added to its tabs (its Preview too), not those of a document opened otherwise nor the other windows of a document
+/// open before that is in its tabs.
+static void TestKeyKeeperOpenedWindows(void)
+{
+    NSWindow *source = KeeperWindow(), *preview = KeeperWindow(), *tabbedSource = KeeperWindow(), *tabbedPreview = KeeperWindow();
+    NSWindow *otherSource = KeeperWindow(), *otherPreview = KeeperWindow(), *beforeSource = KeeperWindow(), *beforePreview = KeeperWindow();
+    NSArray<NSWindow *> *_Nullable (^tabs)(NSWindow *) = ^NSArray<NSWindow *> *_Nullable (NSWindow *window) {
+        return window == source ? @[source, tabbedSource, beforeSource] : nil;
+    };
+    NSArray<NSArray<NSWindow *> *> *opened = @[@[source, preview]];
+    NSArray<NSArray<NSWindow *> *> *later = @[@[otherSource, otherPreview], @[tabbedSource, tabbedPreview]];
+    BOOL (^of)(NSWindow *) = ^BOOL(NSWindow *window) {
+        return [TSTeXRootSearchKeyKeeper window:window ofOpened:opened later:later tabs:tabs];
+    };
+    Check(of(source) && of(preview), @"the opened file's windows are its");
+    Check(of(tabbedSource) && of(tabbedPreview), @"a document opened later into the file's tabs is its, with its Preview");
+    Check(!of(otherSource) && !of(otherPreview), @"a document opened later otherwise is not the file's");
+    Check(of(beforeSource) && !of(beforePreview), @"of a document open before, only the window in the file's tabs is the file's");
 }
 
 static void TestKeyKeeper(void)
@@ -1486,6 +1529,7 @@ static void TestKeyKeeper(void)
     keeper = nil;
 
     TestKeyKeeperOrder(list, source, other, second);
+    TestKeyKeeperOpenedWindows();
 }
 
 #pragma mark Light and dark

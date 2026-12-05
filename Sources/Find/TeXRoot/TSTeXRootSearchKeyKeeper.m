@@ -20,6 +20,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong) NSMutableArray<TSTeXRootSearchKeptWindows *> *kept;
 /// The event monitors, removed with the keeper.
 @property (nonatomic, strong) NSMutableArray<id> *monitors;
+/// Puts the windows kept behind the list while they are kept.
+@property (nonatomic, strong, nullable) NSTimer *orderTimer;
 @end
 
 @implementation TSTeXRootSearchKeyKeeper
@@ -30,6 +32,7 @@ NS_ASSUME_NONNULL_BEGIN
         return nil;
     _listWindow = listWindow;
     _interval = 2.0;
+    _orderInterval = 0.1;
     _kept = [NSMutableArray array];
     _clock = ^NSDate *{ return [NSDate date]; };
     _listWindowIsShown = ^BOOL(NSWindow *window) { return window.isVisible && !window.isMiniaturized; };
@@ -46,9 +49,6 @@ NS_ASSUME_NONNULL_BEGIN
     [center addObserver:self selector:@selector(listWindowWillClose:) name:NSWindowWillCloseNotification object:listWindow];
     [center addObserver:self selector:@selector(menuDidSendAction:) name:NSMenuDidSendActionNotification object:nil];
     [center addObserver:self selector:@selector(applicationDidResignActive:) name:NSApplicationDidResignActiveNotification object:nil];
-    // A window of the file opened brought in front of the list without taking the key (the Preview, a tab added).
-    [center addObserver:self selector:@selector(someWindowDidBecomeMain:) name:NSWindowDidBecomeMainNotification object:nil];
-    [center addObserver:self selector:@selector(listWindowDidChangeOcclusion:) name:NSWindowDidChangeOcclusionStateNotification object:listWindow];
     __weak typeof(self) weakSelf = self;
     _monitors = [NSMutableArray array];
     id mouseMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown
@@ -72,6 +72,33 @@ NS_ASSUME_NONNULL_BEGIN
     [NSNotificationCenter.defaultCenter removeObserver:self];
     for (id monitor in _monitors)
         [NSEvent removeMonitor:monitor];
+    [_orderTimer invalidate];
+}
+
++ (BOOL)window:(NSWindow *)window isAmong:(NSArray<NSWindow *> *)windows tabs:(NSArray<NSWindow *> *_Nullable (^)(NSWindow *window))tabs
+{
+    for (NSWindow *own in windows)
+        if (own == window || [tabs(own) containsObject:window])
+            return YES;
+    return NO;
+}
+
++ (BOOL)window:(NSWindow *)window ofOpened:(NSArray<NSArray<NSWindow *> *> *)opened later:(NSArray<NSArray<NSWindow *> *> *)later
+          tabs:(NSArray<NSWindow *> *_Nullable (^)(NSWindow *window))tabs
+{
+    NSMutableArray<NSWindow *> *openedWindows = [NSMutableArray array];
+    for (NSArray<NSWindow *> *windows in opened)
+        [openedWindows addObjectsFromArray:windows];
+    NSMutableArray<NSWindow *> *owned = [openedWindows mutableCopy];
+    for (NSArray<NSWindow *> *windows in later) {
+        for (NSWindow *own in windows) {
+            if ([self window:own isAmong:openedWindows tabs:tabs]) {
+                [owned addObjectsFromArray:windows];
+                break;
+            }
+        }
+    }
+    return [self window:window isAmong:owned tabs:tabs];
 }
 
 - (NSUInteger)beginChoiceInFront:(BOOL)front
@@ -86,6 +113,8 @@ NS_ASSUME_NONNULL_BEGIN
 {
     self.endedChoice = self.lastChoice;
     [self.kept removeAllObjects];
+    [self.orderTimer invalidate];
+    self.orderTimer = nil;
 }
 
 - (void)removeExpired
@@ -115,6 +144,28 @@ NS_ASSUME_NONNULL_BEGIN
     if (key)
         [self windowDidBecomeKey:key];
     [self keepWindowsBehindList];
+    [self startOrderTimer];
+}
+
+/// A window ordered front without the key (a Preview, a window added to the tabs) is told by no notification, nor by
+/// the list's occlusion when it covers only part of it.
+- (void)startOrderTimer
+{
+    if (self.orderTimer)
+        return;
+    __weak typeof(self) weakSelf = self;
+    NSTimer *timer = [NSTimer timerWithTimeInterval:self.orderInterval repeats:YES block:^(NSTimer *fired) {
+        typeof(self) keeper = weakSelf;
+        if (!keeper || !keeper.keeping) {
+            [fired invalidate];
+            if (keeper.orderTimer == fired)
+                keeper.orderTimer = nil;
+            return;
+        }
+        [keeper keepWindowsBehindList];
+    }];
+    [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+    self.orderTimer = timer;
 }
 
 - (void)keepWindowsBehindList
@@ -139,16 +190,6 @@ NS_ASSUME_NONNULL_BEGIN
         self.orderBehindList(window, list);
 }
 
-/// After AppKit has finished bringing a window forward.
-- (void)keepWindowsBehindListSoon
-{
-    if (!self.keeping)
-        return;
-    __weak typeof(self) weakSelf = self;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [weakSelf keepWindowsBehindList];
-    });
-}
 
 /// Whether the window is one of a file opened for a choice still kept.
 - (BOOL)keepsWindow:(NSWindow *)window
@@ -224,16 +265,6 @@ NS_ASSUME_NONNULL_BEGIN
     NSWindow *window = notification.object;
     if ([window isKindOfClass:[NSWindow class]])
         [self windowDidBecomeKey:window];
-}
-
-- (void)someWindowDidBecomeMain:(NSNotification *)notification
-{
-    [self keepWindowsBehindListSoon];
-}
-
-- (void)listWindowDidChangeOcclusion:(NSNotification *)notification
-{
-    [self keepWindowsBehindListSoon];
 }
 
 - (void)listWindowWillClose:(NSNotification *)notification
