@@ -18,6 +18,7 @@ the display format; in the other display formats it does not. Nothing is shown o
 settings are read.
 """
 import argparse, json, re, subprocess, sys, tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from pathlib import Path
 from production_fragments import method as production_method, verify_embedded
 from source_tree import include_args
@@ -85,9 +86,12 @@ shift_words = {'en': 'Shift-click', 'de': 'Umschalttaste', 'es': 'Mayúsculas', 
                'it': 'tasto Maiuscole', 'ja': 'Shift+クリック', 'ko': 'Shift-클릭', 'nl': 'Shift-klik',
                'pt': 'tecla Shift', 'pt-PT': 'tecla Shift', 'ro': 'Shift-clic', 'zh_CN': '按住Shift键点按'}
 for language, word in option_words.items():
-    strings = subprocess.run(['plutil', '-convert', 'json', '-o', '-',
-                              str(root/'Resources/Interfaces'/(language+'.lproj')/'ToolbarItems.strings')],
-                             check=True, capture_output=True, text=True).stdout
+    converted = subprocess.run(['plutil', '-convert', 'json', '-o', '-',
+                                str(root/'Resources/Interfaces'/(language+'.lproj')/'ToolbarItems.strings')],
+                               capture_output=True, text=True)
+    if converted.returncode:
+        broken(f'plutil could not read the {language} ToolbarItems.strings: {converted.stderr[-500:]}')
+    strings = converted.stdout
     table = json.loads(strings)
     for key in ('tiToolTipSplit', 'tiToolTipSplitKIT', 'tiToolTipSplitKITContinuous'):
         assert word in table[key], 'Option-click in %s %s: %s' % (language, key, table[key])
@@ -105,83 +109,66 @@ added_last = 'TSSplitToggleItemsFollowSplit(); });\n'
 added = span(toolbar, added_first, added_last)
 assert added in will_add, 'The split branch is in toolbarWillAddItem:'
 if args.mutation == 'added-item-unturned':
-    added = added.replace('dispatch_async(dispatch_get_main_queue(), ^{ TSSplitToggleItemsFollowSplit(); });', ';')
+    added = replace_counted(added, 'dispatch_async(dispatch_get_main_queue(), ^{ TSSplitToggleItemsFollowSplit(); });', ';', args.mutation)
 elif args.mutation == 'added-item-condition-negated':
-    added = added.replace('if ([[addedItem', 'if (!([[addedItem').replace('kSplitKKTID])\n', 'kSplitKKTID]))\n')
+    added = replace_counted(added, 'if ([[addedItem', 'if (!([[addedItem', args.mutation)
+    added = replace_counted(added, 'kSplitKKTID])\n', 'kSplitKKTID]))\n', args.mutation)
 elif args.mutation == 'added-source-unturned':
     old = 'if ([[addedItem itemIdentifier] isEqual: kSplitID] || '
-    assert added.count(old) == 1
-    added = added.replace(old, 'if (')
+    added = replace_counted(added, old, 'if (', args.mutation)
 elif args.mutation == 'split-tool-tip-kept':
     old = '    if (windowIsSplit)\n        return preview ?'
-    assert header.count(old) == 1
-    header = header.replace(old, '    if (0)\n        return preview ?')
+    header = replace_counted(header, old, '    if (0)\n        return preview ?', args.mutation)
 
 if args.mutation == 'shift-tip-everywhere':
     old = '    if (preview && continuousPages)\n'
-    assert header.count(old) == 1
-    header = header.replace(old, '    if (preview)\n')
+    header = replace_counted(header, old, '    if (preview)\n', args.mutation)
 elif args.mutation == 'shift-tip-never':
     old = '    if (preview && continuousPages)\n'
-    assert header.count(old) == 1
-    header = header.replace(old, '    if (0)\n')
+    header = replace_counted(header, old, '    if (0)\n', args.mutation)
 elif args.mutation == 'shift-tip-on-source':
     old = '    if (preview && continuousPages)\n'
-    assert header.count(old) == 1
-    header = header.replace(old, '    if (continuousPages || (preview && continuousPages))\n')
+    header = replace_counted(header, old, '    if (continuousPages || (preview && continuousPages))\n', args.mutation)
 
 if args.mutation == 'split-ignored':
     old = '    if (windowIsSplit)\n        return splitSideBySide;\n'
-    assert header.count(old) == 1
-    header = header.replace(old, '')
+    header = replace_counted(header, old, '', args.mutation)
 elif args.mutation == 'split-shows-own-image':
     old = '        return splitSideBySide;'
-    assert header.count(old) == 1
-    header = header.replace(old, '        return NO;')
+    header = replace_counted(header, old, '        return NO;', args.mutation)
 elif args.mutation == 'source-orientation-ignored':
     old = ': document.isSplitSideBySide;'
-    assert cue.count(old) == 1
-    cue = cue.replace(old, ': NO;')
+    cue = replace_counted(cue, old, ': NO;', args.mutation)
 elif args.mutation == 'command-allowed':
     old = '(flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) == 0'
-    assert header.count(old) == 1
-    header = header.replace(old, '(flags & NSEventModifierFlagControl) == 0')
+    header = replace_counted(header, old, '(flags & NSEventModifierFlagControl) == 0', args.mutation)
 elif args.mutation == 'unturned':
     old = 'static NSString * const TSSplitToggleSideBySideSymbolName = @"rectangle.split.2x1";'
-    assert header.count(old) == 1
-    header = header.replace(old, 'static NSString * const TSSplitToggleSideBySideSymbolName = @"rectangle.split.1x2";')
+    header = replace_counted(header, old, 'static NSString * const TSSplitToggleSideBySideSymbolName = @"rectangle.split.1x2";', args.mutation)
 elif args.mutation == 'no-become-key':
     old = '@[NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification]'
-    assert cue.count(old) == 1
-    cue = cue.replace(old, '@[NSWindowDidResignKeyNotification]')
+    cue = replace_counted(cue, old, '@[NSWindowDidResignKeyNotification]', args.mutation)
 elif args.mutation == 'no-resign-reset':
     old = '@[NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification]'
-    assert cue.count(old) == 1
-    cue = cue.replace(old, '@[NSWindowDidBecomeKeyNotification]')
+    cue = replace_counted(cue, old, '@[NSWindowDidBecomeKeyNotification]', args.mutation)
 elif args.mutation == 'key-ignored':
     old = 'NSEventModifierFlags held = window.isKeyWindow ? flags : 0;'
-    assert cue.count(old) == 1
-    cue = cue.replace(old, 'NSEventModifierFlags held = flags;')
+    cue = replace_counted(cue, old, 'NSEventModifierFlags held = flags;', args.mutation)
 elif args.mutation == 'no-catch-up':
     old = '        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);\n'
-    assert cue.count(old) == 1
-    cue = cue.replace(old, '')
+    cue = replace_counted(cue, old, '', args.mutation)
 elif args.mutation == 'catch-up-default-mode-only':
     old = 'CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);'
-    assert cue.count(old) == 1
-    cue = cue.replace(old, 'CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopDefaultMode);')
+    cue = replace_counted(cue, old, 'CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopDefaultMode);', args.mutation)
 elif args.mutation == 'monitor-not-recorded':
     old = '        TSSplitToggleShownHeld = TSSplitToggleOptionHeld(flags);\n    }\n'
-    assert cue.count(old) == 1
-    cue = cue.replace(old, '    }\n')
+    cue = replace_counted(cue, old, '    }\n', args.mutation)
 elif args.mutation == 'no-flags-monitor':
     old = '                TSSplitToggleItemsFollow(window, event.modifierFlags);\n            return event;'
-    assert cue.count(old) == 1
-    cue = cue.replace(old, '                ;\n            return event;')
+    cue = replace_counted(cue, old, '                ;\n            return event;', args.mutation)
 elif args.mutation == 'menu-orientation-ignored':
     old = '                sideBySide = [[sender identifier] isEqualToString:@"TSShortcut.splitWindow:.vertical"];'
-    assert splitter.count(old) == 1
-    splitter = splitter.replace(old, '                ;')
+    splitter = replace_counted(splitter, old, '                ;', args.mutation)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -260,8 +247,17 @@ static void Key(KeyWindow *window, BOOL key) {
     [[NSNotificationCenter defaultCenter] postNotificationName:key ? NSWindowDidBecomeKeyNotification : NSWindowDidResignKeyNotification object:window];
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation(); [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     method_setImplementation(class_getClassMethod(NSEvent.class, @selector(modifierFlags)), (IMP)currentFlags);
     method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(keyWindow)), (IMP)currentKeyWindow);
     const NSEventModifierFlags O = NSEventModifierFlagOption, S = NSEventModifierFlagShift,
@@ -462,13 +458,19 @@ with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     (temp/'TSSplitToggleCue.h').write_text(header)
     (temp/'test.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit', '-I', str(temp), '-I', str(root/'Tests'),
-                    *include_args(root), str(temp/'test.m'), '-o', str(temp/'test')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit', '-I', str(temp), '-I', str(root/'Tests'),
+                            *include_args(root), str(temp/'test.m'), '-o', str(temp/'test')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     result = subprocess.run([str(temp/'test')], capture_output=True, text=True)
     output = (result.stdout + result.stderr).strip()
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
-        print('PASS: detected mutation ' + args.mutation + ': ' + output.splitlines()[-1])
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
     else:
         print(output)
+        if result.returncode and not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
         sys.exit(result.returncode)

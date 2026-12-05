@@ -11,6 +11,7 @@ Nothing is displayed.
 from pathlib import Path
 import argparse
 import subprocess
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 import sys
 import tempfile
 from source_tree import include_args, source_file
@@ -132,11 +133,20 @@ static TSRegexReplacementSyntax Syntax(void) { return [[TSAdvancedFindSettings a
 /// The find method and the mark are stored, not only registered.
 static BOOL Stored(NSInteger method) { return [Saved()[FindMethodKey] integerValue] == method && [Saved()[@"FindMethodSwitchedToAdvancedFind"] boolValue]; }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
+        // After NSApplication, which installs a handler of its own.
+        NSSetUncaughtExceptionHandler(FailOnException);
         NSString *path = @"/Library/TeX/texbin";
         NSDictionary *both = @{@"TSHasBeenUsed": @"YES", @"TetexBinPath": path, @"Mine": @"kept"};
         NSMutableDictionary *(^with)(NSDictionary *, NSDictionary *) = ^NSMutableDictionary *(NSDictionary *a, NSDictionary *b) {
@@ -259,11 +269,13 @@ def run(texts):
         for name in ['TSPreferenceLaunch.m', 'TSPreferenceProfile.m', 'TSAdvancedFindSettings.m', 'TSAdvancedFindSettings.h']:
             (tmp / name).write_text(texts[name])
         # The copied header comes first, so a mutated one is the one compiled.
-        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wno-unused-parameter', '-Wno-deprecated-declarations', '-Wno-unused-variable',
-                        '-I', str(tmp), *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa', str(tmp / 'probe.m'),
-                        str(tmp / 'TSPreferenceLaunch.m'), str(tmp / 'TSPreferenceProfile.m'), str(tmp / 'TSAdvancedFindSettings.m'),
-                        str(source_file(root, 'TSRegexFindOptions.m')), str(source_file(root, 'globals.m')),
-                        '-o', str(app / 'MacOS/probe')], check=True)
+        built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wno-unused-parameter', '-Wno-deprecated-declarations', '-Wno-unused-variable',
+                                '-I', str(tmp), *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa', str(tmp / 'probe.m'),
+                                str(tmp / 'TSPreferenceLaunch.m'), str(tmp / 'TSPreferenceProfile.m'), str(tmp / 'TSAdvancedFindSettings.m'),
+                                str(source_file(root, 'TSRegexFindOptions.m')), str(source_file(root, 'globals.m')),
+                                '-o', str(app / 'MacOS/probe')], capture_output=True, text=True)
+        if built.returncode:
+            broken('the probe did not compile: ' + built.stderr[-1500:])
         return subprocess.run([str(app / 'MacOS/probe')], capture_output=True, text=True, timeout=60)
 
 
@@ -277,17 +289,24 @@ def main():
     result = run(texts)
     print(result.stdout + result.stderr, end='')
     if result.returncode:
+        if not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
         sys.exit('FAIL: the find method after launch')
     if args.mutations:
+        missed = []
         for name, (file, *pairs) in MUTATIONS.items():
             mutated = dict(texts)
             for old, new in zip(pairs[::2], pairs[1::2]):
-                if mutated[file].count(old) != 1:
-                    sys.exit(f'FAIL: mutation {name!r} does not apply')
-                mutated[file] = mutated[file].replace(old, new)
-            if run(mutated).returncode == 0:
-                sys.exit(f'FAIL: mutation {name!r} was not detected')
-            print(f'PASS: detected mutation {name!r}')
+                mutated[file] = replace_counted(mutated[file], old, new, name)
+            result = run(mutated)
+            if not require_failed_check(name, result):
+                print(f'FAIL: mutation {name!r} was not detected')
+                missed.append(name)
+                continue
+            first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+            print(f'PASS: detected mutation {name!r}: {first}')
+        if missed:
+            sys.exit(1)
 
 
 if __name__ == '__main__':

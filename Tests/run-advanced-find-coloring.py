@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, not_made, probe_check_failed, replace_counted, require_failed_check
 from source_tree import include_args, source_file, advanced_find_syntax_sources
 from production_fragments import method
 
@@ -131,18 +132,41 @@ def build(tmp, sources):
         'SpaceCharacterKindKey', 'FullwidthSpaceCharacterKindKey', 'TabCharacterKindKey', 'NewLineCharacterKindKey'])
     (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\nNSColor *InvisibleColor;\nBOOL atLeastMonterey = YES, atLeastSonoma = YES;\n')
     probe = app / 'Contents/MacOS/probe'
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter',
-                    '-Wno-deprecated-declarations', '-Wno-deprecated-implementations', '-Wnullability-completeness', '-Werror=nullability-completeness',
-                    '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa',
-                    str(root / 'Tests/AdvancedFindColoring.m'), str(tmp / 'keys.m'), *map(str, sorted(sources.glob('*.m'))), str(color_support(tmp)),
-                    '-o', str(probe)], check=True)
+    compile_probe(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter',
+                   '-Wno-deprecated-declarations', '-Wno-deprecated-implementations', '-Wnullability-completeness', '-Werror=nullability-completeness',
+                   '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa',
+                   str(root / 'Tests/AdvancedFindColoring.m'), str(tmp / 'keys.m'), *map(str, sorted(sources.glob('*.m'))), str(color_support(tmp)),
+                   '-o', str(probe)])
     return probe
+
+
+def compile_probe(argv):
+    """Compiles a probe; one that does not compile stops the test as broken, not failed."""
+    result = subprocess.run(argv, capture_output=True, text=True)
+    if result.returncode:
+        broken('the probe did not compile: ' + result.stderr[-2000:])
+
+
+def first_failure(results):
+    """The first FAIL line of the probes' output."""
+    return next(line.strip() for r in results for line in (r.stdout + r.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+
+
+def detected(name, results):
+    """Whether a check failed in one of the runs with the mutation `name`. When none did, a run that stopped
+    without a failed check (a signal, an error) ends the test as broken: a crash is not a detection."""
+    if any(probe_check_failed(r) for r in results):
+        return True
+    return any([require_failed_check(name, r) for r in results])
 
 
 def run(probe, mode, language='en', images=None):
     command = [str(probe), mode, *([str(images)] if images else []), '-AppleLanguages', f'({language})']
     environment = dict(os.environ, ADVANCED_FIND_THEMES=str(root / 'Resources/TeXShop/Themes'))
-    return subprocess.run(command, capture_output=True, text=True, timeout=900, env=environment)
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=900, env=environment)
+    except subprocess.TimeoutExpired:
+        broken(f'the probe ({mode}, {language}) did not end within 900 seconds')
 
 
 def copy_sources(tmp):
@@ -237,26 +261,26 @@ def main():
                                              ('SolarizedLite has its cyan marker again', 'SolarizedLite', 'SyntaxMarker', [0.165, 0.63, 0.596, 1])]:
                 mutated = dict(themes)
                 path = f'Resources/TeXShop/Themes/{theme}'
+                if path not in themes or themes[path].get(key) == color:
+                    not_made(label, f'{path} has no other {key} to replace')
                 mutated[path] = dict(themes[path], **{key: color})
-                if not bracket_problems(mutated):
+                problems = bracket_problems(mutated)
+                if not problems:
                     sys.exit(f'FAIL: mutation {label!r} was not detected')
-                print(f'PASS: detected mutation {label!r}')
+                print(f'PASS: detected mutation {label!r}: FAIL: brackets that cannot be read on the background: {problems}')
             survivors = []
             for name, (file, old, new) in MUTATIONS.items():
                 with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-coloring-mutation-') as mtmp:
                     mtmp = Path(mtmp)
                     sources = copy_sources(mtmp)
-                    text = (sources / file).read_text()
-                    if text.count(old) != 1:
-                        sys.exit(f'FAIL: mutation {name!r} does not apply')
-                    (sources / file).write_text(text.replace(old, new))
+                    (sources / file).write_text(replace_counted((sources / file).read_text(), old, new, name))
                     mprobe = build(mtmp, sources)
                     results = [run(mprobe, 'behavior'), run(mprobe, 'layout')]
-                    if all(r.returncode == 0 for r in results):
+                    if not detected(name, results):
                         print(f'FAIL: mutation {name!r} was not detected')
                         survivors.append(name)
                     else:
-                        print(f'PASS: detected mutation {name!r}')
+                        print(f'PASS: detected mutation {name!r}: {first_failure(results)}')
             if survivors:
                 sys.exit(f'FAIL: {len(survivors)} of {len(MUTATIONS)} mutations were not detected')
             print(f'PASS: all {len(MUTATIONS)} mutations detected')

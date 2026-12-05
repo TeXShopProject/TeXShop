@@ -211,7 +211,15 @@ static int DumpBlocks(NSString *table, NSString *language) {
     return 0;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
+    NSSetUncaughtExceptionHandler(FailOnException);
     if (argc == 4 && !strcmp(argv[1], "--dump-blocks")) return DumpBlocks(@(argv[2]), @(argv[3]));
     if (argc == 3 && !strcmp(argv[1], "--read-once")) {
         // A copy of the table, removed after the first name: the second name still comes from it.
@@ -225,6 +233,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     InstallLocalizedStrings();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
     NSMutableArray<NSString *> *entries = [NSMutableArray array];
     for (int i = 1; i < argc; i++) {

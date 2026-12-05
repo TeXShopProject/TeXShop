@@ -2,6 +2,7 @@
 """Right justification while coloring must not edit the text when nothing changes."""
 from pathlib import Path
 import subprocess, sys, tempfile
+from mutation_outcome import broken, not_made, probe_check_failed, replace_counted, require_failed_check
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Editor/TSDocument-Syntax.m').read_text(encoding='latin-1')
 helper_start = source.index('static BOOL TSParagraphHasAlignment')
@@ -10,9 +11,11 @@ block_start = source.index('    if ([SUD boolForKey: RightJustifyKey]) {')
 block = source[block_start:source.index('    // NSLog(@"after Hebrew");', block_start)]
 mutation = sys.argv[1] if len(sys.argv) > 1 else ''
 if mutation == 'always-set':
-    block = block.replace('if (! TSParagraphHasAlignment([aTextView textStorage], start, wanted))', 'if (YES)')
+    block = replace_counted(block, 'if (! TSParagraphHasAlignment([aTextView textStorage], start, wanted))', 'if (YES)', mutation)
 elif mutation == 'natural-is-left':
-    helper = helper.replace('if (direction != NSWritingDirectionLeftToRight)', 'if (NO)')
+    helper = replace_counted(helper, 'if (direction != NSWritingDirectionLeftToRight)', 'if (NO)', mutation)
+elif mutation:
+    not_made(mutation, 'no such mutation (always-set, natural-is-left)')
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
@@ -31,8 +34,17 @@ static void Justify(NSTextView *aTextView, NSUInteger aLineStart, NSUInteger aLi
 BLOCK
 }
 static NSUInteger edits;
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation(); [NSApplication sharedApplication]; defaults = [Defaults new];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     NSTextView *tv = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 500, 400)];
     [tv.textStorage replaceCharactersInRange:NSMakeRange(0, 0) withString:@"\\\\section{Intro}\nשלום עולם\nplain text\nسلام\n\n"];
     [[NSNotificationCenter defaultCenter] addObserverForName:NSTextStorageDidProcessEditingNotification object:tv.textStorage queue:nil usingBlock:^(NSNotification *n) { edits++; }];
@@ -84,11 +96,17 @@ int main(void) { @autoreleasepool {
 with tempfile.TemporaryDirectory(prefix='texshop-justify-') as tmp:
     src, exe = Path(tmp) / 'test.m', Path(tmp) / 'test'
     src.write_text(program)
-    subprocess.run(['xcrun', 'clang', '-I', str(root/'Tests'), '-w', '-fobjc-arc', '-framework', 'Cocoa', str(src), '-o', str(exe)], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-I', str(root/'Tests'), '-w', '-fobjc-arc', '-framework', 'Cocoa', str(src), '-o', str(exe)], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     r = subprocess.run([str(exe)], capture_output=True, text=True)
     print(r.stdout.strip())
     if mutation:
-        if r.returncode == 0: raise SystemExit('FAIL: mutation %s was not detected' % mutation)
-        print('detected mutation', mutation)
-    elif r.returncode: raise SystemExit(r.stderr or 'FAIL')
+        if not require_failed_check(mutation, r): raise SystemExit('FAIL: mutation %s was not detected' % mutation)
+        first = next(line.strip() for line in (r.stdout + r.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {mutation}: {first}')
+    elif r.returncode:
+        if not probe_check_failed(r):
+            broken(f'the probe stopped without a failed check (status {r.returncode}): {r.stderr[-500:]}')
+        raise SystemExit(r.stderr or 'FAIL')
     else: print('PASS: right justification is applied once, honors right-to-left paragraphs, and repeated coloring leaves the text untouched')

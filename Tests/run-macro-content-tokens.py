@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess, sys, tempfile
 from source_tree import include_args, source_file
 from macro_editor_sources import PLACEHOLDER_RULES
+from mutation_outcome import broken, replace_counted, require_failed_check
 
 root = Path(__file__).resolve().parents[1]
 NAMES = ['TSMacroContentTokens.m', 'TSPlaceholderToken.m', 'TSMacroContentKind.m', *PLACEHOLDER_RULES,
@@ -30,23 +31,24 @@ MUTATIONS = {
                                                  '            TSDrawPlaceholderToken(title, font, pill);'),
 }
 
-def run(changes=None):
+def run(changes=None, mutation=None):
     with tempfile.TemporaryDirectory(prefix='texshop-macro-tokens-') as tmp:
         tmp = Path(tmp)
         sources = []
         for name in NAMES:
             path = source_file(root, name)
             if changes and changes[0] == name:
-                text = path.read_text()
-                assert text.count(changes[1]) == 1, changes
+                text = replace_counted(path.read_text(), changes[1], changes[2], mutation)
                 path = tmp / name
-                path.write_text(text.replace(changes[1], changes[2]))
+                path.write_text(text)
             sources.append(str(path))
         # The Advanced Find panel's search and replace, which set the selection of the contents.
         sources += [str(path) for path in sorted((root / 'Sources/Find').glob('TSRegex*.m'))]
         binary = tmp / 'test'
-        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.6', '-framework', 'Cocoa', '-I', str(tmp), '-I', str(root / 'Tests'),
-                        *include_args(root), str(root / 'Tests/MacroContentTokens.m'), *sources, '-o', str(binary)], check=True)
+        built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.6', '-framework', 'Cocoa', '-I', str(tmp), '-I', str(root / 'Tests'),
+                                *include_args(root), str(root / 'Tests/MacroContentTokens.m'), *sources, '-o', str(binary)], capture_output=True, text=True)
+        if built.returncode:
+            broken(f'the probe did not compile{" with the mutation " + repr(mutation) if mutation else ""}: ' + built.stderr[-1500:])
         return subprocess.run([str(binary), '-AppleLanguages', '(en)'], capture_output=True, text=True, timeout=120)
 
 result = run()
@@ -54,8 +56,14 @@ print(result.stdout, end='')
 if result.returncode:
     sys.exit('FAIL: macro tokens\n' + result.stderr)
 if '--mutations' in sys.argv:
+    missed = []
     for name, change in MUTATIONS.items():
-        result = run(change)
-        if result.returncode == 0:
-            sys.exit(f'FAIL: mutation {name!r} was not detected')
-        print(f'DETECTED: {name}: {result.stderr.strip().splitlines()[-1] if result.stderr.strip() else result.returncode}')
+        result = run(change, name)
+        if not require_failed_check(name, result):
+            print(f'FAIL: mutation {name!r} was not detected')
+            missed.append(name)
+            continue
+        first = next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {name!r}: {first.strip()}')
+    if missed:
+        sys.exit(1)

@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args, source_file, advanced_find_syntax_sources
 from experiment_console_source import prefix as console_prefix
 
@@ -198,17 +199,24 @@ def build(tmp, sources):
     (tmp / 'typeset.m').write_text(TYPESET.replace('BLOCK', typeset_start((sources / 'TSDocument-Jobs.m').read_text(encoding='latin1'))))
     probe = app / 'Contents/MacOS/probe'
     finds = [str(p) for p in sorted(sources.glob('TS*.m')) if p.name not in ('TSExperimentConsoleController.m', 'TSDocument.m', 'TSDocument-Jobs.m')]
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-w', '-I', str(tmp), '-I', str(sources),
-                    *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa', '-framework', 'PDFKit', '-framework', 'Quartz',
-                    str(root / 'Tests/AdvancedFindConsoles.m'), str(tmp / 'console.m'), str(tmp / 'document.m'), str(tmp / 'typeset.m'), str(tmp / 'keys.m'),
-                    str(root / 'Sources/Typesetting/TSExperimentJob.m'), str(root / 'Sources/Typesetting/TSConsoleWaitDetector.m'), str(root / 'Sources/Typesetting/TSConsoleOutput.m'), *finds,
-                    *(str(p) for p in advanced_find_syntax_sources(root) if p.name != 'TSColorSupportStub.m'),
-                    '-o', str(probe)], check=True)
+    compile_probe(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-w', '-I', str(tmp), '-I', str(sources),
+                   *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa', '-framework', 'PDFKit', '-framework', 'Quartz',
+                   str(root / 'Tests/AdvancedFindConsoles.m'), str(tmp / 'console.m'), str(tmp / 'document.m'), str(tmp / 'typeset.m'), str(tmp / 'keys.m'),
+                   str(root / 'Sources/Typesetting/TSExperimentJob.m'), str(root / 'Sources/Typesetting/TSConsoleWaitDetector.m'), str(root / 'Sources/Typesetting/TSConsoleOutput.m'), *finds,
+                   *(str(p) for p in advanced_find_syntax_sources(root) if p.name != 'TSColorSupportStub.m'),
+                   '-o', str(probe)])
     return probe
 
 
 def nibs():
     return [str(root / 'Resources/Interfaces' / f'{d}.lproj/TSDocument.nib/keyedobjects.nib') for d in NIB_DIRS]
+
+
+def compile_probe(argv):
+    """Compiles a probe; one that does not compile stops the test as broken, not failed."""
+    result = subprocess.run(argv, capture_output=True, text=True)
+    if result.returncode:
+        broken('the probe did not compile: ' + result.stderr[-2000:])
 
 
 def run(probe, mode, arguments, language='en'):
@@ -217,7 +225,10 @@ def run(probe, mode, arguments, language='en'):
     with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-consoles-home-') as home:
         (Path(home) / 'Library/Preferences').mkdir(parents=True)
         env = dict(os.environ, HOME=home, CFFIXED_USER_HOME=home)
-        return subprocess.run(command, capture_output=True, text=True, timeout=300, env=env)
+        try:
+            return subprocess.run(command, capture_output=True, text=True, timeout=300, env=env)
+        except subprocess.TimeoutExpired:
+            broken(f'the probe ({mode}, {language}) did not end within 300 seconds')
 
 
 def copy_sources(tmp):
@@ -265,20 +276,16 @@ def main():
                 with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-consoles-mutation-') as mtmp:
                     mtmp = Path(mtmp)
                     msources = copy_sources(mtmp)
-                    text = (msources / file).read_text(encoding='latin1')
-                    if text.count(old) != 1:
-                        sys.exit(f'FAIL: mutation {name!r} does not apply')
-                    (msources / file).write_text(text.replace(old, new), encoding='latin1')
-                    if check_sources(msources):
-                        print(f'PASS: detected mutation {name!r} (sources)')
+                    (msources / file).write_text(replace_counted((msources / file).read_text(encoding='latin1'), old, new, name), encoding='latin1')
+                    problems = check_sources(msources)
+                    if problems:
+                        print(f'PASS: detected mutation {name!r} (sources): FAIL: {problems[0]}')
                         continue
-                    try:
-                        mprobe = build(mtmp, msources)
-                    except subprocess.CalledProcessError:
-                        sys.exit(f'FAIL: mutation {name!r} does not build')
-                    if run(mprobe, 'behavior', nibs()).returncode == 0:
+                    mprobe = build(mtmp, msources)
+                    result = run(mprobe, 'behavior', nibs())
+                    if not require_failed_check(name, result):
                         sys.exit(f'FAIL: mutation {name!r} was not detected')
-                    print(f'PASS: detected mutation {name!r}')
+                    print(f'PASS: detected mutation {name!r}: {failures(result.stdout + result.stderr).splitlines()[0]}')
     print('PASS: Advanced Find panel in the console, the log and the Experiment windows')
 
 

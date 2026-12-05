@@ -119,11 +119,20 @@ static NSSplitView *MakeDrawer(OutlineSource *source, NSOutlineView **outlineOut
     return split;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv)
 {
     @autoreleasepool {
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
+        // After NSApplication, which installs a handler of its own.
+        NSSetUncaughtExceptionHandler(FailOnException);
         method_exchangeImplementations(class_getClassMethod([NSEvent class], @selector(modifierFlags)),
                                        class_getClassMethod([NSEvent class], @selector(test_modifierFlags)));
         NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 240, 120)];

@@ -9,6 +9,7 @@ on both sides, with their text further left or right on every other page, keep t
 Fit to Content Width has its own test, run-fit-content-width.py."""
 from pathlib import Path
 import argparse, re, subprocess, sys, tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args
 from production_fragments import method, verify_embedded
 
@@ -23,8 +24,9 @@ MUTATIONS = {
     'rotation-ignored': ('zoom', '    CGAffineTransform toDrawn = [page transformForBox:box];',
                          '    CGAffineTransform toDrawn = CGAffineTransformMakeTranslation(-NSMinX(bounds), -NSMinY(bounds));'),
     'one-page-in-two-up': ('zoom', '            if (beside) [pages addObject:beside];', '            if (NO) [pages addObject:beside];'),
+    # The page beside it is left out when PDFKit does not show it, as at a high magnification.
     'partner-only-if-shown': ('zoom', '            if (beside) [pages addObject:beside];',
-                              '            if (beside && [shown containsObject:beside]) [pages addObject:beside];'),
+                              '            if (beside && [view.visiblePages containsObject:beside]) [pages addObject:beside];'),
     'cover-ignored': ('zoom', '        NSInteger first = view.displaysAsBook ? 1 : 0;', '        NSInteger first = 0;'),
     'partner-by-height': ('zoom', '        NSInteger other = index < first ? -1 : ((index - first) % 2 == 0 ? index + 1 : index - 1);',
                           '        NSInteger other = index - 1;'),
@@ -83,7 +85,10 @@ print('PASS: toolbar lists and the names in %d languages' % len(list((root / 'Re
 # language. The magnification is never named like a zoom.
 import plistlib, xml.etree.ElementTree as ET
 def strings_table(path):
-    return plistlib.loads(subprocess.run(['plutil', '-convert', 'xml1', '-o', '-', str(path)], capture_output=True, check=True).stdout)
+    converted = subprocess.run(['plutil', '-convert', 'xml1', '-o', '-', str(path)], capture_output=True)
+    if converted.returncode:
+        broken(f'plutil could not read {path}: ' + converted.stderr.decode(errors='replace')[-500:])
+    return plistlib.loads(converted.stdout)
 menus = sorted((root / 'Resources/Interfaces').glob('*.lproj/MainMenu.nib/designable.nib'))
 assert len(menus) == 12, 'twelve menus'
 for nib in menus:
@@ -132,8 +137,7 @@ view_text, toolbar_text, split_text = '\n'.join(view_methods), '\n'.join(toolbar
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
     text = {'zoom': zoom_text, 'view': view_text, 'toolbar': toolbar_text, 'split': split_text}[which]
-    assert text.count(old) == 1, args.mutation
-    text = text.replace(old, new)
+    text = replace_counted(text, old, new, args.mutation)
     if which == 'zoom': zoom_text = text
     elif which == 'view': view_text = text
     elif which == 'split': split_text = text
@@ -321,9 +325,18 @@ static void show(PDFView *view, NSUInteger index) {
 static CGFloat along(NSPoint point, NSInteger rotation) { return rotation % 180 ? point.x : point.y; }
 static CGFloat across(NSPoint point, NSInteger rotation) { return rotation % 180 ? point.y : point.x; }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     // Below unit scale the top inset is in screen points. The visible area and the
     // visible size both have to use it that way; a magnified inset is in clip bounds.
     {
@@ -560,14 +573,16 @@ int main(int argc, char **argv) { @autoreleasepool {
         [p.window close];
     }
 
-    // A blank page leaves the magnification alone.
+    // A blank page leaves the magnification alone, and makes it fixed as Zoom In does.
     context = @"blank page";
     {
         Preview p = makePreview(makeDocument(0, NSZeroRect), kPDFDisplaySinglePage);
         show(p.lower, 5);
         p.lower.scaleFactor = 0.7; p.field.integerValue = 70;
+        p.lower.resizeOption = NEW_PDF_FIT_TO_CONTENT_WIDTH;
         [p.lower zoomToContentWidthOnly:YES]; [p.lower zoomToContentWidthOnly:NO]; settle(p.window);
         check(fabs(p.lower.scaleFactor - 0.7) < 0.001 && p.field.integerValue == 70, @"no change on a blank page");
+        check(p.lower.resizeOption == NEW_PDF_FIT_TO_NONE, @"a zoom on a blank page still makes the magnification fixed");
         [p.window close];
     }
 
@@ -651,14 +666,17 @@ if not args.mutation:
 with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     (temp / 'test.m').write_text(program, encoding='utf-8')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
-                    '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'),
-                    str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), '-o', str(temp / 'test')], check=True)
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
+                            '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'),
+                            str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
+    if build.returncode:
+        broken('the probe did not compile: ' + build.stderr[-2000:])
     result = subprocess.run([str(temp / 'test')], capture_output=True, text=True)
     output = result.stdout + result.stderr
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
-        print('PASS: detected mutation ' + args.mutation + ': ' + output.strip().splitlines()[-1])
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        print(f'PASS: detected mutation {args.mutation}: ' + next(line.strip() for line in output.splitlines() if line.lstrip().startswith('FAIL')))
     else:
         print(output.strip())
         sys.exit(result.returncode)

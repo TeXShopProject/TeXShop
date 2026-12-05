@@ -14,6 +14,7 @@ live theme edit. Each color must equal the one the document uses, with opacity 1
 Windows are never ordered on screen."""
 from pathlib import Path
 import argparse, os, re, subprocess, sys, tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args
 
 SUPPORT = 'Sources/Editor/TSColorSupport.m'
@@ -31,8 +32,9 @@ MUTATIONS = {
     'preview-background': (PREVIEW, 'opaqueColorForKey:@"PreviewBackground"', 'colorForKey:@"PreviewBackground"'),
     'opaque-keeps-alpha': (SUPPORT, '    NSColor *theColor = [self colorFromDictionary: theDictionary andKey: theKey];\n    if (theColor != nil)',
                            '    NSColor *theColor = [self colorAndAlphaFromDictionary: theDictionary andKey: theKey];\n    if (theColor != nil)'),
-    'no-built-in-color': (SUPPORT, '    if (theColor != nil)\n        return theColor;\n    if (mode)\n        return [self darkColorWithKey: theKey];',
-                          '    if (theColor != nil)\n        return theColor;\n    if (mode)\n        return nil;'),
+    # A dark window gets no built-in color for a key that the theme does not have.
+    'no-built-in-color': (SUPPORT, '    if (theColor != nil)\n        return theColor;\n    NSColor *builtIn = mode ? [self darkColorWithKey: theKey] : [self liteColorWithKey: theKey];\n',
+                          '    if (theColor != nil)\n        return theColor;\n    if (mode)\n        return nil;\n    NSColor *builtIn = mode ? [self darkColorWithKey: theKey] : [self liteColorWithKey: theKey];\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -41,8 +43,7 @@ root = Path(__file__).resolve().parents[1]
 text = {path: (root / path).read_text(encoding='latin-1') for path in (SUPPORT, SOURCE, CONSOLE, PREVIEW)}
 if args.mutation:
     path, old, new = MUTATIONS[args.mutation]
-    assert text[path].count(old) == 1, args.mutation
-    text[path] = text[path].replace(old, new)
+    text[path] = replace_counted(text[path], old, new, args.mutation)
 
 
 def method(source, signature):
@@ -132,9 +133,18 @@ static void CheckColors(NSString *name, NSDictionary *theme, BOOL dark, SourceFi
     }
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     SourceFixture *source = [[SourceFixture alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
     source.string = @"\\section{x}";
     NSWindow *sourceWindow = Window(source);
@@ -217,16 +227,20 @@ assert len(themes) >= 11 and any('SolarizedDark' in t.name for t in themes)
 with tempfile.TemporaryDirectory(prefix='texshop-experiment-theme-opacity-') as tmp:
     tmp = Path(tmp)
     (tmp / 'test.m').write_text(program, encoding='latin-1')
-    subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Tests'), *include_args(root),
-                    str(tmp / 'test.m'), '-o', str(tmp / 'test')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Tests'), *include_args(root),
+                            str(tmp / 'test.m'), '-o', str(tmp / 'test')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     (tmp / 'home/Library/Preferences').mkdir(parents=True)
     result = subprocess.run([str(tmp / 'test'), *map(str, themes)], capture_output=True, text=True, timeout=120,
                             env=dict(os.environ, HOME=str(tmp / 'home'), CFFIXED_USER_HOME=str(tmp / 'home')))
     print(result.stdout, end='')
     if args.mutation:
-        if result.returncode == 0:
+        print(result.stderr, end='', file=sys.stderr)
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-        print(f'PASS: detected mutation {args.mutation}')
+        first = next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first.strip()}')
     elif result.returncode:
         print(result.stderr)
         sys.exit('FAIL')

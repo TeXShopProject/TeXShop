@@ -11,6 +11,7 @@ from pathlib import Path
 import argparse
 import importlib.util
 import sys
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 
 root = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('find_method_migration', Path(__file__).with_name('run-find-method-migration.py'))
@@ -34,6 +35,8 @@ int main(int argc, const char *argv[])
     @autoreleasepool {
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
+        // After NSApplication, which installs a handler of its own (FailOnException comes with the harness).
+        NSSetUncaughtExceptionHandler(FailOnException);
         NSString *library = @"/Library/TeX/texbin";
         NSDictionary *earlier = @{@"TSHasBeenUsed": @"YES", @"TetexBinPath": library, @"FindMethodSwitchedToAdvancedFind": @YES, @"Mine": @"kept"};
         NSMutableDictionary *(^with)(NSDictionary *) = ^NSMutableDictionary *(NSDictionary *b) {
@@ -94,17 +97,24 @@ def main():
     result = run(texts)
     print(result.stdout + result.stderr, end='')
     if result.returncode:
+        if not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
         sys.exit('FAIL: retired setting values after launch')
     if args.mutations:
+        missed = []
         for name, (file, *pairs) in MUTATIONS.items():
             mutated = dict(texts)
             for old, new in zip(pairs[::2], pairs[1::2]):
-                if mutated[file].count(old) != 1:
-                    sys.exit(f'FAIL: mutation {name!r} does not apply')
-                mutated[file] = mutated[file].replace(old, new)
-            if run(mutated).returncode == 0:
-                sys.exit(f'FAIL: mutation {name!r} was not detected')
-            print(f'PASS: detected mutation {name!r}')
+                mutated[file] = replace_counted(mutated[file], old, new, name)
+            result = run(mutated)
+            if not require_failed_check(name, result):
+                print(f'FAIL: mutation {name!r} was not detected')
+                missed.append(name)
+                continue
+            first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+            print(f'PASS: detected mutation {name!r}: {first}')
+        if missed:
+            sys.exit(1)
 
 
 if __name__ == '__main__':

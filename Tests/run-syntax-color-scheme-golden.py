@@ -20,6 +20,7 @@ unchanged onto a small TSDocument stand-in. No window is created.
 """
 from pathlib import Path
 import argparse, plistlib, re, subprocess, sys, tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args
 from production_fragments import method
 
@@ -51,8 +52,7 @@ args = parser.parse_args()
 text = {path: (ROOT / path).read_text(encoding='utf-8' if path == SCHEME else 'latin1') for path in (COLOR, SUPPORT, SCHEME)}
 if args.mutation:
     path, old, new = MUTATIONS[args.mutation]
-    assert text[path].count(old) == 1, args.mutation
-    text[path] = text[path].replace(old, new)
+    text[path] = replace_counted(text[path], old, new, args.mutation)
 
 change_colors = method(text[COLOR], '- (void) changeColorsUsingDictionary: (NSDictionary *)colorDictionary')
 # The colors made by TSSyntaxColorScheme, where the document takes them from.
@@ -177,7 +177,15 @@ static BOOL SchemeIsImmutable(void)
     return YES;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, const char **argv) { @autoreleasepool {
+    NSSetUncaughtExceptionHandler(FailOnException);
     if (!SchemeIsImmutable()) {
         printf("FAIL: the scheme changed with the dictionaries it was made from\n");
         return 1;
@@ -255,13 +263,18 @@ with tempfile.TemporaryDirectory(prefix='texshop-syntax-scheme-golden-') as tmp:
     tmp = Path(tmp)
     (tmp / 'probe.m').write_text(program, encoding='utf-8')
     (tmp / 'themes.plist').write_bytes(plistlib.dumps(themes))
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(ROOT),
-                    str(tmp / 'probe.m'), '-o', str(tmp / 'probe')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(ROOT),
+                            str(tmp / 'probe.m'), '-o', str(tmp / 'probe')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     result = subprocess.run([str(tmp / 'probe'), str(tmp / 'themes.plist')], capture_output=True, text=True, timeout=120)
 if result.returncode:
     print(result.stdout, end='')
+    print(result.stderr, end='', file=sys.stderr)
     if args.mutation:
-        print(f'PASS: detected mutation {args.mutation}')
+        require_failed_check(args.mutation, result)
+        first = next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first.strip()}')
         sys.exit(0)
     sys.exit('FAIL: ' + result.stderr)
 record = f'# Syntax coloring colors of {len(themes)} themes. Rewrite with run-syntax-color-scheme-golden.py --update.\n' + result.stdout
@@ -284,7 +297,7 @@ if record != expected:
     for line in differences[:10]:
         print('FAIL: ' + line)
     if args.mutation:
-        print(f'PASS: detected mutation {args.mutation}')
+        print(f'PASS: detected mutation {args.mutation}: FAIL: {differences[0]}')
         sys.exit(0)
     sys.exit(f'FAIL: the colors of {len(differences)} entries changed')
 if args.mutation:

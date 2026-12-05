@@ -15,6 +15,7 @@ import argparse
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args
 from production_fragments import closing_brace, method, verify_embedded
 
@@ -80,11 +81,9 @@ view_text = '\n'.join(view_methods)
 if args.mutation:
     which, old, new = MUTATIONS[args.mutation]
     if which == 'window':
-        assert window_text.count(old) == 1, args.mutation
-        window_text = window_text.replace(old, new)
+        window_text = replace_counted(window_text, old, new, args.mutation)
     else:
-        assert view_text.count(old) == 1, args.mutation
-        view_text = view_text.replace(old, new)
+        view_text = replace_counted(view_text, old, new, args.mutation)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -396,9 +395,18 @@ static void checkAtTarget(PDFView *v, PDFDestination *d, NSString *name) {
                           (long)pageOf(v), (unsigned long)index, y, visible]));
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     method_setImplementation(class_getClassMethod(NSEvent.class, @selector(modifierFlags)), (IMP)currentFlags);
     PDFDocument *doc = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[1]]]];
     check(doc.pageCount >= 10, @"test document has pages");
@@ -737,17 +745,21 @@ with tempfile.TemporaryDirectory() as temp:
     pdflatex = next((p for p in ('/Applications/TeXLive/2026/bin/universal-darwin/pdflatex', '/Library/TeX/texbin/pdflatex')
                      if Path(p).exists()), 'pdflatex')
     for _ in range(2):
-        subprocess.run([pdflatex, '-interaction=batchmode', '-output-directory', str(temp), str(tex)],
-                       check=True, stdout=subprocess.DEVNULL, cwd=temp)
+        if subprocess.run([pdflatex, '-interaction=batchmode', '-output-directory', str(temp), str(tex)],
+                          stdout=subprocess.DEVNULL, cwd=temp).returncode:
+            broken('pdflatex could not typeset the test document')
     (temp / 'test.m').write_text(program, encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
-                    '-I', str(root / 'Tests'), *include_args(root),
-                    str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], check=True)
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
+                            '-I', str(root / 'Tests'), *include_args(root),
+                            str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
+    if build.returncode:
+        broken('the probe did not compile: ' + build.stderr[-2000:])
     result = subprocess.run([str(temp / 'test'), str(temp / 'doc.pdf')], capture_output=True, text=True)
     output = result.stdout + result.stderr
     if args.mutation:
-        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
-        print('PASS: detected mutation ' + args.mutation + ': ' + output.strip().splitlines()[-1])
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        print(f'PASS: detected mutation {args.mutation}: ' + next(line.strip() for line in output.splitlines() if line.lstrip().startswith('FAIL')))
     else:
         print(output.strip())
         sys.exit(result.returncode)

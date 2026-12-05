@@ -4,6 +4,7 @@ always have. The old code is kept below, word for word, as the reference; a tabl
 sources must give the same specifier and the same path. With --mutations, three broken copies must be caught."""
 from pathlib import Path
 import os, subprocess, sys, tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 
 root = Path(__file__).resolve().parents[1]
 resolver_m = (root / 'Sources/Document/TSRootFileResolver.m').read_text(encoding='utf-8')
@@ -90,7 +91,15 @@ static void Expect(NSString *src, BOOL useOld, NSString *value, NSInteger kind, 
     if (!ok) Fail([NSString stringWithFormat:@"%@: expected %@ got %@", label, Show(value), Show(s.value)]);
     Compare(src, useOld, label);
 }
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
+    NSSetUncaughtExceptionHandler(FailOnException);
     // The quirks the specification names, with their expected values.
     Expect(@"% !TEX root = main.tex\n", NO, @"main.tex", 1, @"basic");
     Expect(@"%!TEX root = main.tex\n", NO, @"main.tex", 1, @"no space before !");
@@ -182,8 +191,10 @@ def run(source_text):
         (tmp / 'TSRootFileResolver.m').write_text(source_text, encoding='utf-8')
         (tmp / 'test.m').write_text(PROGRAM.replace('REFERENCE', REFERENCE), encoding='utf-8')
         exe = tmp / 'test'
-        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wno-unused-variable', '-I', str(resolver_h),
-                        '-framework', 'Foundation', str(tmp / 'test.m'), str(tmp / 'TSRootFileResolver.m'), '-o', str(exe)], check=True)
+        built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wno-unused-variable', '-I', str(resolver_h),
+                                '-framework', 'Foundation', str(tmp / 'test.m'), str(tmp / 'TSRootFileResolver.m'), '-o', str(exe)], capture_output=True, text=True)
+        if built.returncode:
+            broken('the probe did not compile: ' + built.stderr[-1500:])
         env = dict(os.environ, TMPDIR=str(tmp) + '/')
         return subprocess.run([str(exe)], capture_output=True, text=True, timeout=300, env=env)
 
@@ -195,16 +206,22 @@ if 'return [TSRootFileResolver pathForName:relFile homePath:home jobName:jobname
     failures.append('-decodeFile:homePath:job: does not use TSRootFileResolver')
 
 if '--mutations' in sys.argv:
+    missed = []
     for name, (a, b) in MUTATIONS.items():
-        if a not in resolver_m:
-            raise SystemExit('FAIL: mutation %s does not apply' % name)
-        r = run(resolver_m.replace(a, b, 1))
-        if r.returncode == 0:
-            raise SystemExit('FAIL: mutation %s was not detected' % name)
-        print('detected mutation', name)
+        r = run(replace_counted(resolver_m, a, b, name))
+        if not require_failed_check(name, r):
+            print(f'FAIL: mutation {name} was not detected')
+            missed.append(name)
+            continue
+        first = next(line.strip() for line in (r.stdout + r.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {name}: {first}')
+    if missed:
+        raise SystemExit(1)
 
 r = run(resolver_m)
 if r.stdout.strip(): print(r.stdout.strip())
+if r.returncode and not probe_check_failed(r):
+    broken(f'the probe stopped without a failed check (status {r.returncode}): {(r.stdout + r.stderr)[-500:]}')
 if r.returncode: failures.append('the resolver differs from the old code')
 for f in failures: print('FAIL:', f)
 if failures: raise SystemExit(1)

@@ -44,6 +44,7 @@ NSTextInputClient methods that input methods call. Windows are never ordered on
 screen. Preferences stay in memory."""
 from pathlib import Path
 import argparse, plistlib, re, subprocess, sys, tempfile
+from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args, source_file
 
 SYNTAX = 'Sources/Editor/TSDocument-Syntax.m'
@@ -105,9 +106,10 @@ MUTATIONS = {
     'no-restore': (SYNTAX, '    [self restoreBraceHighlightsIn:aTextView range:colorRange];\n', ''),
     'contents-reset-without-coloring': (DOCUMENT,
         '\t\t[self colorizeVisibleAreaInTextView:textView1];\n\t\t[self colorizeVisibleAreaInTextView:textView2];\n\t}else{', '\t}else{'),
+    # The Experiment's contents reset takes the backgrounds away and does not color the source again.
     'experiment-contents-reset-without-coloring': (EXPERIMENT,
-        '                                        forCharacterRange:NSMakeRange(0, scrapTextView.string.length)];\n    [self colorizeExperimentSource];\n}',
-        '                                        forCharacterRange:NSMakeRange(0, scrapTextView.string.length)];\n}'),
+        '                                        forCharacterRange:NSMakeRange(0, scrapTextView.string.length)];\n    [self colorizeExperimentSource];\n    // Without syntax coloring',
+        '                                        forCharacterRange:NSMakeRange(0, scrapTextView.string.length)];\n    // Without syntax coloring'),
     'line-removal-wipes-fullwidth': (SYNTAX,
         '    TSRestoreFullwidthBackground(layoutManager, TSVisibleCharacterRange(aTextView));\n    [self restoreBraceHighlightsIn:aTextView range:TSVisibleCharacterRange(aTextView)];\n}', '}'),
     # Highlight Fullwidth Letters and Symbols.
@@ -115,7 +117,8 @@ MUTATIONS = {
     'syntax-off-loses-active-line': (SYNTAX, '\t\tif (self.syntaxcolorEntry) {\n\t\t\t[self cursorMoved:textView1];', '\t\tif (NO) {\n\t\t\t[self cursorMoved:textView1];'),
     'brace-reset-loses-active-line': (DOCUMENT, '\tif (self.syntaxcolorEntry && (!fileIsTex || !self.syntaxColor)) {', '\tif (NO) {'),
     'experiment-brace-reset-loses-active-line': (EXPERIMENT, '    if (self.syntaxcolorEntry && (!fileIsTex || !self.syntaxColor))\n        [self refreshExperimentCurrentLine];', ''),
-    'fullwidth-switch-ignored': (SYNTAX, '[SUD boolForKey:HighlightFullwidthSymbolsKey] &&\n        [self.syntaxColorScheme', '[self.syntaxColorScheme'),
+    # Fullwidth characters are marked whatever Highlight Fullwidth Letters and Symbols says.
+    'fullwidth-switch-ignored': (SYNTAX, '[SUD boolForKey:HighlightFullwidthSymbolsKey] &&\n        [scheme attributesForRole', '[scheme attributesForRole'),
     'fullwidth-not-posted': (EFFECTS, 'CheckParenEnabledKey, HighlightFullwidthSymbolsKey, ', 'CheckParenEnabledKey, '),
     'fullwidth-not-observed': (DOCUMENT, 'addObserver:self selector:@selector(colorizeAll)', 'addObserver:self selector:@selector(description)'),
     'fullwidth-off-by-default': (FACTORY, '<key>HighlightFullwidthSymbols</key>\n\t<string>YES</string>', '<key>HighlightFullwidthSymbols</key>\n\t<string>NO</string>'),
@@ -127,8 +130,7 @@ root = Path(__file__).resolve().parents[1]
 text = {path: (root / path).read_text(encoding='latin1') for path in (SYNTAX, EXPERIMENT, COLOR, DOCUMENT, SCRAP_VIEW, SCRAP, XML, TEXT_VIEW, EFFECTS, FACTORY)}
 if args.mutation:
     path, old, new = MUTATIONS[args.mutation]
-    assert text[path].count(old) == 1, args.mutation
-    text[path] = text[path].replace(old, new)
+    text[path] = replace_counted(text[path], old, new, args.mutation)
 
 
 def method(source, signature):
@@ -546,11 +548,20 @@ static NSMutableString *Source(void) {
     return source;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
     // The factory default of Highlight Fullwidth Letters and Symbols, as TSAppDelegate registers it.
     [SUD registerDefaults:@{HighlightFullwidthSymbolsKey: @"@@FULLWIDTH_FACTORY@@"}];
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     indicators = [NSMutableArray array]; flashSelections = [NSMutableArray array];
     FlashColor = NSColor.orangeColor; ThemeBackground = NSColor.whiteColor; XMLColor = NSColor.brownColor;
     DarkFlashColor = NSColor.brownColor; DarkBackground = NSColor.blackColor;
@@ -1518,14 +1529,18 @@ with tempfile.TemporaryDirectory(prefix='texshop-brace-highlight-states-') as tm
     sources = [tmp / 'probe.m', tmp / 'keys.m', source_file(root, 'TSLayoutManager.m'), source_file(root, 'TSAdvancedFindHighlights.m'), source_file(root, 'NoodleLineNumberView.m'),
                source_file(root, 'NoodleLineNumberMarker.m'), source_file(root, 'NSText-Extras.m'),
                *sorted((root / 'Sources/Syntax').glob('*.m')), source_file(root, 'TSMacroContentKind.m')]
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(root),
-                    '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(root),
+                            '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     result = subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=400)
     print(result.stdout, end='')
     if args.mutation:
-        if result.returncode == 0:
+        print(result.stderr, end='', file=sys.stderr)
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-        print(f'PASS: detected mutation {args.mutation}')
+        first = next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first.strip()}')
     elif result.returncode:
         print(result.stderr)
         sys.exit('FAIL')

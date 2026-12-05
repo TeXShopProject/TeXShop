@@ -20,8 +20,9 @@ the Experiment does, and every item of the document's folder is compared before
 and after.
 """
 from pathlib import Path
-import argparse, contextlib, hashlib, os, re, shutil, subprocess, tempfile
+import argparse, contextlib, hashlib, os, re, shutil, subprocess, sys, tempfile
 from source_tree import include_args
+from mutation_outcome import broken, not_made, probe_check_failed, replace_counted, require_failed_check
 
 MUTATIONS = {
     'no-clone': ('                fclonefileat(file, AT_FDCWD, to.fileSystemRepresentation, CLONE_NOOWNERCOPY) == 0)\n',
@@ -56,21 +57,27 @@ job = (root / 'Sources/Typesetting/TSExperimentJob.m').read_text()
 if args.mutation and MUTATIONS[args.mutation]:
     pairs = MUTATIONS[args.mutation]
     for old, new in zip(pairs[::2], pairs[1::2]):
-        assert job.count(old) == 1, args.mutation
-        job = job.replace(old, new)
+        job = replace_counted(job, old, new, args.mutation)
 scrap = (root / 'Sources/Document/TSDocument-Scrap.m').read_text(encoding='latin1')
 match = re.search(r'readAux = \[NSString stringWithFormat:@"((?:[^"\\]|\\.)*)",', scrap)
 assert match, 'the line that reads the .aux is found in TSDocument-Scrap.m'
 read_aux = match.group(1).replace('\\\\', '\\')
 assert read_aux.count('%@') == 1
 if args.mutation == 'aux-catcode':
-    read_aux = read_aux.replace('\\begingroup\\makeatletter', '').replace('\\endgroup', '')
+    read_aux = replace_counted(replace_counted(read_aux, '\\begingroup\\makeatletter', '', 'aux-catcode'), '\\endgroup', '', 'aux-catcode')
 
 program = r'''
 #import <Foundation/Foundation.h>
 #import "TSExperimentJob.h"
 static void check(BOOL ok, const char *message) { if (!ok) { fprintf(stderr, "FAIL: %s\n", message); exit(1); } }
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
 int main(int argc, char **argv) { @autoreleasepool {
+    NSSetUncaughtExceptionHandler(FailOnException);
     NSFileManager *fm = NSFileManager.defaultManager;
     NSURL *doc = [NSURL fileURLWithPath:@(argv[1]) isDirectory:YES], *exp = [NSURL fileURLWithPath:@(argv[2]) isDirectory:YES];
     NSString *e = exp.path;
@@ -137,7 +144,14 @@ int TSRaceLstat(const char *path, struct stat *info) {
     else { mkdir(path, 0700); symlink(outside.fileSystemRepresentation, [[victim stringByAppendingPathComponent:@"outward"] fileSystemRepresentation]); }
     return result;
 }
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
 int main(int argc, char **argv) { @autoreleasepool {
+    NSSetUncaughtExceptionHandler(FailOnException);
     NSFileManager *fm = NSFileManager.defaultManager;
     NSString *root = @(argv[1]);
     for (mode = 1; mode <= 3; mode++) {
@@ -216,18 +230,28 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
     (t / 'TSExperimentJob.m').write_text(job)
     (t / 'probe.m').write_text(program)
     exe = t / 'probe'
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Foundation', *include_args(root),
-                    str(t / 'probe.m'), str(t / 'TSExperimentJob.m'), '-o', str(exe)], check=True)
+    def compile(what, argv):
+        built = subprocess.run(argv, capture_output=True, text=True)
+        if built.returncode:
+            broken(f'{what} did not compile: ' + built.stderr[-1500:])
+
+    def detected(result):
+        """With a mutation: ends the test as detected when a check of the probe failed."""
+        if args.mutation and require_failed_check(args.mutation, result):
+            first = next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+            print(f'PASS: detected mutation {args.mutation}: {first.strip()}')
+            raise SystemExit(0)
+
+    compile('the probe', ['xcrun', 'clang', '-fobjc-arc', '-framework', 'Foundation', *include_args(root),
+                          str(t / 'probe.m'), str(t / 'TSExperimentJob.m'), '-o', str(exe)])
     (t / 'race.m').write_text(race_program)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-c', *include_args(root), '-Dlstat=TSRaceLstat',
-                    str(t / 'TSExperimentJob.m'), '-o', str(t / 'race-job.o')], check=True)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Foundation', *include_args(root),
-                    str(t / 'race.m'), str(t / 'race-job.o'), '-o', str(t / 'race')], check=True)
+    compile('TSExperimentJob.m for the race probe', ['xcrun', 'clang', '-fobjc-arc', '-c', *include_args(root), '-Dlstat=TSRaceLstat',
+                                                     str(t / 'TSExperimentJob.m'), '-o', str(t / 'race-job.o')])
+    compile('the race probe', ['xcrun', 'clang', '-fobjc-arc', '-framework', 'Foundation', *include_args(root),
+                               str(t / 'race.m'), str(t / 'race-job.o'), '-o', str(t / 'race')])
     (t / 'races').mkdir()
     race = subprocess.run([str(t / 'race'), str(t / 'races')], capture_output=True, text=True)
-    if args.mutation and race.returncode:
-        print(f'PASS: detected mutation {args.mutation}: {race.stderr.strip()}')
-        raise SystemExit(0)
+    detected(race)
     if race.returncode:
         raise SystemExit(race.stderr)
     doc, exp, crowded, other, outside = t / 'doc', t / 'exp', t / 'crowded', t / 'other', t / 'outside'
@@ -262,19 +286,21 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
     for k in range(5001):
         (crowded / f'item{k}').write_text('')
     run = subprocess.run([str(exe), str(doc), str(exp), str(crowded), str(other)], capture_output=True, text=True)
+    detected(run)
     if args.mutation and args.mutation != 'aux-catcode':
-        assert run.returncode == 1, (args.mutation, run.stdout, run.stderr)
-        print(f'PASS: detected mutation {args.mutation}: {run.stderr.strip()}')
-        raise SystemExit(0)
+        raise SystemExit(f'FAIL: mutation {args.mutation} was not detected')
     if run.returncode:
         raise SystemExit(run.stderr)
     texbin = '/Applications/TeXLive/2026/bin/universal-darwin'
     tex = shutil.which('pdflatex', path=texbin + ':' + os.environ.get('PATH', ''))
     if not tex:
+        if args.mutation:
+            broken('no pdflatex for the typesetting checks')
         print('SKIP: no pdflatex for the typesetting checks')
         raise SystemExit(0)
     texdir = str(Path(tex).parent)
-    env = dict(os.environ, PATH=texdir + ':' + os.environ.get('PATH', ''), TEXINPUTS=f'.:{doc}:')
+    # Long lines unbroken, so that the file of an error is whole in TeX's output.
+    env = dict(os.environ, PATH=texdir + ':' + os.environ.get('PATH', ''), TEXINPUTS=f'.:{doc}:', max_print_line='100000')
     # The document, typeset twice, writes a real .aux with hyperref, \include and a bibliography.
     (doc / 'chapters' / 'a.tex').write_text('Chapter text.\\label{inchapter}\n')
     (doc / 'main.tex').write_text('\\documentclass{article}\\usepackage{hyperref}\\begin{document}\n'
@@ -282,22 +308,52 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
                                   '\\begin{thebibliography}{9}\\bibitem{key} A. Author.\\end{thebibliography}\n\\end{document}\n')
     for _ in range(2):
         subprocess.run([tex, '-interaction=batchmode', 'main.tex'], cwd=doc, env=env, capture_output=True, timeout=120)
-    assert '\\@input{chapters/a.aux}' in (doc / 'main.aux').read_text(), 'the document produced a real .aux'
+    if not (doc / 'main.aux').exists() or '\\@input{chapters/a.aux}' not in (doc / 'main.aux').read_text():
+        broken('the document did not produce a real .aux')
     shutil.rmtree(exp); exp.mkdir()
-    subprocess.run([str(exe), str(doc), str(exp), str(crowded), str(other)], capture_output=True, text=True, check=True)
+    again = subprocess.run([str(exe), str(doc), str(exp), str(crowded), str(other)], capture_output=True, text=True)
+    if again.returncode:
+        if not probe_check_failed(again):
+            broken(f'the probe stopped without a failed check (status {again.returncode}): {again.stderr[-500:]}')
+        raise SystemExit(again.stderr)
     shutil.copy(doc / 'main.aux', exp / 'TeXShop-document.aux')
     before, outside_before = digest(doc), digest(outside)
 
-    def fragment(body, preamble='\\usepackage{graphicx}\\usepackage{hyperref}'):
+    def fragment(body, preamble='\\usepackage{graphicx}\\usepackage{hyperref}', read=True):
         # As typesetScrap writes it: the .aux copy is read on the line of \begin{document}.
-        line = read_aux.replace('%@', str(exp / 'TeXShop-document.aux'))
+        line = read_aux.replace('%@', str(exp / 'TeXShop-document.aux')) if read else ''
         (exp / 'file.tex').write_text('\\documentclass{article}' + preamble + '\n' + line + '\\begin{document}\n' + body + '\n\\end{document}\n')
         for name in ('file.aux', 'file.log', 'file.pdf', 'file.fls', 'file.fdb_latexmk', 'file.out'):
             (exp / name).unlink(missing_ok=True)
 
+    def first_error(output):
+        """The error TeX stopped at in `output`: with -file-line-error it starts the line with the file TeX was
+        reading and the line, as `<file>:<line>: <message>`; other errors start with `!`. Lines of files read
+        start with a parenthesis."""
+        return next((line for line in output.splitlines()
+                     if line.startswith('!') or not line.startswith(('(', ')')) and re.search(r':\d+: ', line)), None)
+
+    first_runs = []
+
     def typeset(program, *options):
-        return subprocess.run([shutil.which(program, path=texdir), '-interaction=nonstopmode', *options, 'file.tex'],
-                              cwd=exp, env=env, capture_output=True, text=True, timeout=240)
+        result = subprocess.run([shutil.which(program, path=texdir), '-interaction=nonstopmode', '-halt-on-error', '-file-line-error', *options, 'file.tex'],
+                                cwd=exp, env=env, capture_output=True, text=True, timeout=240)
+        # A TeX error is a failed check; TeX killed by a signal has not typeset at all.
+        if result.returncode < 0:
+            broken(f'{program} stopped with status {result.returncode}')
+        first_runs.append(result)
+        return result
+
+    # The TeX programs typeset a fragment that does not read the document's .aux: a missing class,
+    # package or cache is a broken setup, not a failed check.
+    for program, preamble in (('pdflatex', '\\usepackage{graphicx}\\usepackage{hyperref}'), ('lualatex', '')):
+        if program == 'lualatex' and not shutil.which('lualatex', path=texdir):
+            continue
+        fragment('Plain.', preamble=preamble, read=False)
+        plain = typeset(program)
+        if plain.returncode:
+            broken(f'{program} cannot typeset a fragment without the .aux: {first_error(plain.stdout) or plain.stdout[-500:]}')
+    first_runs.clear()
 
     def log():
         return (exp / 'file.log').read_text(errors='replace')
@@ -331,22 +387,37 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
             fragment('See \\ref{shared}, \\pageref{inchapter} and \\cite{key}. \\section{B}\\label{mine}\\ref{mine}')
             result = subprocess.run([shutil.which('latexmk', path=texdir), '-pdf', '-g', '-interaction=nonstopmode', 'file.tex'],
                                     cwd=exp, env=env, capture_output=True, text=True, timeout=240)
+            if result.returncode < 0:
+                broken(f'latexmk stopped with status {result.returncode}')
             runs = (result.stdout + result.stderr).count('Run number')
             assert result.returncode == 0 and runs >= 2, f'latexmk typesets more than once ({runs} runs):\n' + result.stdout[-1500:]
             assert 'undefined' not in log().lower(), 'references of the document resolve in the last latexmk run'
         assert digest(doc) == before, 'every item of the document\'s folder is unchanged'
 
-    if args.mutation == 'aux-catcode':
-        try:
-            typesetting_checks()
-        except AssertionError as failure:
-            print('PASS: detected mutation aux-catcode: ' + str(failure).splitlines()[0])
+    # A check of the typesetting that fails is a FAIL line.
+    try:
+        typesetting_checks()
+    except AssertionError as failure:
+        line = 'FAIL: ' + str(failure).splitlines()[0]
+        print(line)
+        if args.mutation == 'aux-catcode':
+            # The mistake shows where TeX reads the copy of the document's .aux, not anywhere else.
+            # TeX stops at its first error, which is a line that starts with the whole path of the .aux copy.
+            error = first_error(first_runs[0].stdout) if first_runs else None
+            stopped = first_runs and first_runs[0].returncode and re.search(
+                '^' + re.escape(str(exp / 'TeXShop-document.aux')) + r':\d+: ', first_runs[0].stdout, re.M)
+            if not stopped:
+                broken(f'with the mutation aux-catcode TeX did not stop in the copy of the document\'s .aux: {error}')
+            print(f'PASS: detected mutation aux-catcode: {line} ({first_runs[0].stdout[stopped.start():].splitlines()[0]})')
             raise SystemExit(0)
-        raise SystemExit('mutation aux-catcode not detected')
-    typesetting_checks()
+        raise SystemExit(1)
+    if args.mutation == 'aux-catcode':
+        raise SystemExit('FAIL: mutation aux-catcode was not detected')
     # A fragment with an error fails, so that a passing typesetting check means a clean run.
     fragment('\\errmessage{intentional error}', preamble='')
-    assert typeset('pdflatex').returncode != 0, 'a TeX error makes the typesetting check fail'
-    assert digest(doc) == before and digest(outside) == outside_before, 'modes, links and contents are unchanged'
+    if typeset('pdflatex').returncode == 0:
+        raise SystemExit('FAIL: a TeX error makes the typesetting check fail')
+    if digest(doc) != before or digest(outside) != outside_before:
+        raise SystemExit('FAIL: modes, links and contents are unchanged')
     print('PASS: Experiment clones the document\'s folder, finds ./ and \\graphicspath files, resolves references of a real .aux '
           'with pdflatex and latexmk, and TeX, Lua and shell writes leave the document\'s folder unchanged')

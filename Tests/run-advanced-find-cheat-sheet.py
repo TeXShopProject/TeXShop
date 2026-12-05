@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from source_tree import include_args, advanced_find_syntax_sources
 
 root = Path(__file__).resolve().parents[1]
@@ -61,15 +62,38 @@ def build(tmp, sources):
 <key>CFBundleExecutable</key><string>probe</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleLocalizations</key><array>{localizations}</array></dict></plist>''')
     probe = app / 'Contents/MacOS/probe'
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter',
-                    '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa',
-                    str(root / 'Tests/AdvancedFindCheatSheet.m'), *map(str, sorted(sources.glob('*.m'))), *map(str, advanced_find_syntax_sources(root)), '-o', str(probe)], check=True)
+    compile_probe(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-Wall', '-Wno-unused-parameter',
+                   '-I', str(sources), *include_args(root), '-I', str(root / 'Tests'), '-framework', 'Cocoa',
+                   str(root / 'Tests/AdvancedFindCheatSheet.m'), *map(str, sorted(sources.glob('*.m'))), *map(str, advanced_find_syntax_sources(root)), '-o', str(probe)])
     return probe
+
+
+def compile_probe(argv):
+    """Compiles a probe; one that does not compile stops the test as broken, not failed."""
+    result = subprocess.run(argv, capture_output=True, text=True)
+    if result.returncode:
+        broken('the probe did not compile: ' + result.stderr[-2000:])
+
+
+def first_failure(results):
+    """The first FAIL line of the probes' output."""
+    return next(line.strip() for r in results for line in (r.stdout + r.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+
+
+def detected(name, results):
+    """Whether a check failed in one of the runs with the mutation `name`. When none did, a run that stopped
+    without a failed check (a signal, an error) ends the test as broken: a crash is not a detection."""
+    if any(probe_check_failed(r) for r in results):
+        return True
+    return any([require_failed_check(name, r) for r in results])
 
 
 def run(probe, mode, language='en', images=None):
     command = [str(probe), mode, *([str(images)] if images else []), '-AppleLanguages', f'({language})']
-    return subprocess.run(command, capture_output=True, text=True, timeout=120)
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        broken(f'the probe ({mode}, {language}) did not end within 120 seconds')
 
 
 def copy_sources(tmp):
@@ -103,16 +127,13 @@ def main():
                 with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-cheat-sheet-mutation-') as mtmp:
                     mtmp = Path(mtmp)
                     sources = copy_sources(mtmp)
-                    text = (sources / file).read_text(encoding='utf-8')
-                    if text.count(old) != 1:
-                        sys.exit(f'FAIL: mutation {name!r} does not apply')
-                    (sources / file).write_text(text.replace(old, new), encoding='utf-8')
+                    (sources / file).write_text(replace_counted((sources / file).read_text(encoding='utf-8'), old, new, name), encoding='utf-8')
                     mprobe = build(mtmp, sources)
                     # English and German: German has the longest descriptions.
                     results = [run(mprobe, mode, language) for mode in ['table', 'sheet'] for language in ['en', 'de']]
-                    if all(r.returncode == 0 for r in results):
+                    if not detected(name, results):
                         sys.exit(f'FAIL: mutation {name!r} was not detected')
-                    print(f'PASS: detected mutation {name!r}')
+                    print(f'PASS: detected mutation {name!r}: {first_failure(results)}')
     print('PASS: Advanced Find cheat sheet')
 
 

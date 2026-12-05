@@ -19,6 +19,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from production_fragments import method, verify_embedded
 from source_tree import include_args, source_file
 
@@ -57,8 +58,7 @@ fragments = [method(view, signature) for signature in signatures]
 expansion = source_file(root, 'TSOutlineExpansion.m').read_text()
 if args.mutation:
     old, new = MUTATIONS[args.mutation]
-    assert expansion.count(old) == 1, args.mutation
-    expansion = expansion.replace(old, new)
+    expansion = replace_counted(expansion, old, new, args.mutation)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -168,9 +168,18 @@ static void Render(NSView *view, NSString *directory, NSString *label)
     view.window.appearance = nil;
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
+    // After NSApplication, which installs a handler of its own.
+    NSSetUncaughtExceptionHandler(FailOnException);
     [SUD registerDefaults:@{UseOutlineKey: @YES}];
     NSString *manual = @(argv[1]);
     const char *png = getenv("TS_DRAWER_PNG");
@@ -273,13 +282,17 @@ with tempfile.TemporaryDirectory(prefix='texshop-outline-drawer-top-') as tmp:
         pairs += [f'{locale} compiled', str(nib / 'keyedobjects.nib')]
     xib, out = tmp / 'Base.xib', tmp / 'Base.nib'
     xib.write_text((root / 'Resources/Interfaces/Base.lproj/TSDocument.nib/designable.nib').read_text(encoding='utf-8'), encoding='utf-8')
-    subprocess.run(['xcrun', 'ibtool', '--compile', str(out), str(xib)], check=True, stdout=subprocess.DEVNULL)
+    compiled_nib = subprocess.run(['xcrun', 'ibtool', '--compile', str(out), str(xib)], capture_output=True, text=True)
+    if compiled_nib.returncode:
+        broken('ibtool could not compile the Base nib: ' + (compiled_nib.stderr or compiled_nib.stdout)[-1500:])
     pairs += ['Base source', str(out / 'keyedobjects.nib' if out.is_dir() else out)]
     (tmp / 'test.m').write_text(program, encoding='utf-8')
     (tmp / 'TSOutlineExpansion.m').write_text(expansion, encoding='utf-8')
-    subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa',
-                    '-framework', 'PDFKit', '-framework', 'Quartz', '-I', str(root / 'Tests'), *include_args(root),
-                    str(tmp / 'test.m'), str(tmp / 'TSOutlineExpansion.m'), '-o', str(tmp / 'test')], check=True)
+    built = subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa',
+                            '-framework', 'PDFKit', '-framework', 'Quartz', '-I', str(root / 'Tests'), *include_args(root),
+                            str(tmp / 'test.m'), str(tmp / 'TSOutlineExpansion.m'), '-o', str(tmp / 'test')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
     (tmp / 'home/Library/Preferences').mkdir(parents=True)
     env = dict(os.environ, HOME=str(tmp / 'home'), CFFIXED_USER_HOME=str(tmp / 'home'))
     if args.png:
@@ -288,9 +301,12 @@ with tempfile.TemporaryDirectory(prefix='texshop-outline-drawer-top-') as tmp:
     result = subprocess.run([str(tmp / 'test'), str(manual), *pairs], capture_output=True, text=True, timeout=300, env=env)
     print(result.stdout, end='')
     if args.mutation:
-        if result.returncode == 0:
+        if not require_failed_check(args.mutation, result):
             sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-        print(f'PASS: detected mutation {args.mutation}')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
     elif result.returncode:
         print(result.stderr[-3000:])
+        if not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
         sys.exit('FAIL')

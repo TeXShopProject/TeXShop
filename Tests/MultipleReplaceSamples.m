@@ -604,9 +604,17 @@ static void Install(NSString *samples)
     [manager removeItemAtURL:none.URLByDeletingLastPathComponent error:NULL];
 }
 
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
+        NSSetUncaughtExceptionHandler(FailOnException);
         if (argc < 3) {
             fprintf(stderr, "usage: %s generate|equivalence|install DIR | apply SET INPUT OUTPUT | targets - OUTPUT\n", argv[0]);
             return 2;

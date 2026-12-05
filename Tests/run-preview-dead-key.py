@@ -5,6 +5,7 @@ for a PDF preview (fromKit) and for an image preview alike. The branches of the 
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import subprocess, os, sys
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 
 root = Path(__file__).resolve().parent.parent
 source = (root/'Sources/Windows/TSPreviewWindow.m').read_text(encoding='utf-8')
@@ -35,7 +36,15 @@ def probe(src):
 ''' + code + r'''
 }
 @end
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception) {
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
 int main(void) { @autoreleasepool {
+    NSSetUncaughtExceptionHandler(FailOnException);
     Probe *p = [Probe new]; int failures = 0;
     NSEvent *dead = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand
         timestamp:0 windowNumber:0 context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:33];
@@ -54,14 +63,18 @@ int main(void) { @autoreleasepool {
         p = Path(t)
         (p/'probe.m').write_text(program, encoding='utf-8')
         env = dict(os.environ, TMPDIR=t + '/')
-        subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', str(p/'probe.m'), '-o', str(p/'probe')],
-                       env=env, check=True)
+        built = subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', str(p/'probe.m'), '-o', str(p/'probe')],
+                               env=env, capture_output=True, text=True)
+        if built.returncode:
+            broken('the probe did not compile: ' + built.stderr[-1500:])
         return subprocess.run([str(p/'probe')], env=env, capture_output=True, text=True)
 
 
 result = probe(source)
 if result.returncode != 0:
     print(result.stdout + result.stderr)
+    if not probe_check_failed(result):
+        broken(f'the probe stopped without a failed check (status {result.returncode})')
     sys.exit('FAIL: a dead key in the Preview window')
 
 # Each guard is needed: taking away either one makes its preview throw.
@@ -69,9 +82,15 @@ mutations = {
     'PDF guard removed': ('NSEventModifierFlagCommand) && [[theEvent characters] length] > 0) {', 'NSEventModifierFlagCommand)) {'),
     'image guard removed': ('NSEventTypeKeyDown && [[theEvent characters] length] > 0) {', 'NSEventTypeKeyDown) {'),
 }
+missed = []
 for name, (old, new) in mutations.items():
-    assert source.count(old) == 1, name
-    if probe(source.replace(old, new)).returncode == 0:
-        sys.exit('FAIL: mutation not detected: ' + name)
-    print('DETECTED', name)
+    mutated = probe(replace_counted(source, old, new, name))
+    if not require_failed_check(name, mutated):
+        print(f'FAIL: mutation {name} was not detected')
+        missed.append(name)
+        continue
+    first = next(line.strip() for line in (mutated.stdout + mutated.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+    print(f'PASS: detected mutation {name}: {first}')
+if missed:
+    sys.exit(1)
 print('PASS: a Command key with a dead key goes through the PDF and image previews without an exception')
