@@ -20,6 +20,8 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol TSAnnotationSelecting <NSObject>
 - (nullable PDFAnnotation *)selectedAnnotationForEditing;
 @optional
+// The annotation looks different now: every view that shows its PDF draws it again.
+- (void)annotationAppearanceChanged:(PDFAnnotation *)annotation;
 - (void)strikeoutAnnotation:(nullable id)sender;
 - (void)highlightAnnotation:(nullable id)sender;
 - (void)underlineAnnotation:(nullable id)sender;

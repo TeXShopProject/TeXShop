@@ -1871,12 +1871,16 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         if (([[self document] isLocked]) || (_editMode == NO))
             return NO;
         
+        BOOL dragged = _dragging;
         _dragging = NO;
         
         // Handle link-edit mode.
         if (_mouseDownInAnnotation)
         {
             _mouseDownInAnnotation = NO;
+            // Moved or resized: every part of a split Preview draws it at its new place.
+            if (dragged && _activeAnnotation)
+                [self annotationAppearanceChanged: _activeAnnotation];
             return YES;
         }
         else
@@ -2384,6 +2388,37 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 - (void) noteAnnotationEdit
 {
     TSAnnotationNoteEdit([self document]);
+    // A drag is drawn again in every part once it ends (annotationMouseUp:).
+    if (_activeAnnotation && ! _dragging)
+        [self annotationAppearanceChanged: _activeAnnotation];
+}
+
+// PDFKit draws a change to an annotation (its text, place, size, color) in only one of the views that
+// show its PDF; the other keeps drawing it as it was. While the Preview is split, both parts show this
+// PDF: the annotation, and those drawn over it, are put on its page again, which every part draws anew.
+- (void) annotationAppearanceChanged: (PDFAnnotation *) annotation
+{
+    PDFPage *page = [annotation page];
+    PDFDocument *document = [page document];
+    if (page == nil || document == nil || document != [self document])
+        return;
+    PDFView *first = [self.myDocument myPDFKitView];
+    PDFView *second = [self.myDocument myPDFKitView2];
+    if (first == nil || second == nil || first == second || [first document] != document || [second document] != document
+        || [first window] == nil || [second window] == nil)
+        return;
+    NSArray<PDFAnnotation *> *annotations = [page annotations];
+    NSUInteger index = [annotations indexOfObjectIdenticalTo: annotation];
+    if (index == NSNotFound)
+        return;
+    NSArray<PDFAnnotation *> *again = [annotations subarrayWithRange: NSMakeRange(index, [annotations count] - index)];
+    for (PDFAnnotation *each in again)
+        [page removeAnnotation: each];
+    for (PDFAnnotation *each in again)
+        [page addAnnotation: each];
+    // A part that has it selected marks it where it is now.
+    [first setNeedsDisplay: YES];
+    [second setNeedsDisplay: YES];
 }
 
 @end
