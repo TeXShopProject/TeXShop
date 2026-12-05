@@ -52,8 +52,8 @@
 "The file encoding changed; characters can be lost if the wrong encoding is used." = "파일 인코딩이 변경되었습니다. 잘못된 인코딩을 사용하면 문자가 손실될 수 있습니다.";
 "Currently open files retain their old encoding." = "현재 열려 있는 파일은 이전 인코딩을 유지합니다.";
 "Drag && Drop" = "드래그 앤 드롭";
-"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later)." = "/Library/TeX/texbin 링크가 존재하지 않습니다. 이 문제를 해결하려면 https://tug.org/mactex 에 접속하여 MacTeX 또는 BasicTeX(2015 이상)를 설치하십시오.";
-"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX." = "%@이(가) 존재하지 않습니다. TeXShop은 TeX의 프런트엔드이므로 TeX 배포판도 필요합니다. TeX 배포판이 설치되지 않았거나 시스템 업그레이드 중에 제거되었을 수 있습니다. 그런 경우 https://tug.org/mactex 에 접속하여 안내에 따라 MacTeX 또는 BasicTeX를 설치하십시오.";
+"Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "TeX Live 또는 MacTeX의 최신 버전을 설치하십시오. 그런 다음 설정 > 조판에서 ‘엔진 프로파일’의 프로파일을 선택하고 ‘경로 자동 감지’를 선택하십시오.";
+"%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX." = "%@을(를) 찾을 수 없습니다. 설정 > 조판에서 명령을 수정하거나 TeX Live 또는 MacTeX의 최신 버전을 설치하십시오.";
 "Can't find required tool." = "필요한 도구를 찾을 수 없습니다.";
 "Typesetting engine cannot be found." = "조판 엔진을 찾을 수 없습니다.";
 "The source LaTeX document cannot be found." = "소스 LaTeX 문서를 찾을 수 없습니다.";

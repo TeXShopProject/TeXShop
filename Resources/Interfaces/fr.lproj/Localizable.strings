@@ -52,8 +52,8 @@
 "The file encoding changed; characters can be lost if the wrong encoding is used." = "L'encodage du fichier a changé ; des caractères risquent d'être perdus si le mauvais encodage est utilisé.";
 "Currently open files retain their old encoding." = "Les fichiers déjà ouverts gardent leurs encodages.";
 "Drag && Drop" = "Glisser && Déposer";
-"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later)." = "Le lien /Library/TeX/texbin n’existe pas. Pour le réparer, allez à cette adresse https://tug.org/mactex et installez MacTeX ou BasicTeX (2015 ou ultérieur).";
-"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX." = "%@ n’existe pas. TeXShop est un outil de gestion pour TeX, mais vous avez aussi besoin d’une distribution TeX. Peut-être qu’une telle distribution n’a pas été installée ou a été supprimée lors d’une mise à niveau de votre système. Si c’est le cas, allez à cette adresse https://tug.org/mactex et suivez les instructions pour installer MacTeX ou BasicTeX.";
+"Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Installez la dernière version de TeX Live ou de MacTeX. Ensuite, dans Réglages > Composition, choisissez un profil dans « Profil du moteur », puis choisissez « Détecter les chemins ».";
+"%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX." = "%@ est introuvable. Corrigez la commande dans Réglages > Composition ou installez la dernière version de TeX Live ou de MacTeX.";
 "Can't find required tool." = "Impossible de trouver l’outil requis.";
 "Typesetting engine cannot be found." = "Le moteur TeX n'a pas été trouvé.";
 "The source LaTeX document cannot be found." = "Le document source LaTeX est introuvable.";
