@@ -385,9 +385,9 @@
 "Built-in names" = "内置名称";
 "These run the commands of these fields in %@." = "这些名称运行%@中以下各栏的命令。";
 "Engine files" = "引擎文件";
-"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:" = "Engines 文件夹中文件的名称，去掉 .engine。TeXShop 附带的一些例子：";
+"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Engines 文件夹中文件的名称，去掉 .engine。TeXShop 标准附带的例子：";
 "Root files" = "根文件";
-"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "在用 % !TEX root 行把另一个文件设为根文件的文件中，即使写了 % !TEX TS-program 行也不会被使用。使用的是根文件中写的行。";
+"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "在用 % !TEX root 行把另一个文件指定为根文件的文件中，即使写了 % !TEX TS-program 行也不会被使用。使用的是根文件中写的行。";
 "Choose an Engine Profile" = "选择引擎配置";
 
 /* The status bar under the source */

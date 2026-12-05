@@ -388,9 +388,9 @@
 "Built-in names" = "Ingebouwde namen";
 "These run the commands of these fields in %@." = "Deze namen voeren de opdrachten van deze velden in %@ uit.";
 "Engine files" = "Enginebestanden";
-"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:" = "De naam van een bestand in de map Engines, zonder .engine. Enkele die bij TeXShop horen:";
+"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "De naam van een bestand in de map Engines, zonder .engine. Voorbeelden die bij TeXShop worden meegeleverd:";
 "Root files" = "Hoofdbestanden";
-"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "In een bestand waarvan de regel % !TEX root een ander bestand als hoofdbestand aanwijst, wordt een regel % !TEX TS-program niet gebruikt. De regel in het hoofdbestand wordt gebruikt.";
+"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "In een bestand waarvan de regel % !TEX root een ander bestand als hoofdbestand opgeeft, wordt een regel % !TEX TS-program niet gebruikt. De regel in het hoofdbestand wordt gebruikt.";
 "Choose an Engine Profile" = "Kies een engineprofiel";
 
 /* The status bar under the source */

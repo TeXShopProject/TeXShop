@@ -388,9 +388,9 @@
 "Built-in names" = "Nume integrate";
 "These run the commands of these fields in %@." = "Aceste nume rulează comenzile acestor câmpuri din %@.";
 "Engine files" = "Fișiere de motor";
-"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:" = "Numele unui fișier din dosarul Engines, fără .engine. Câteva care vin cu TeXShop:";
+"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Numele unui fișier din dosarul Engines, fără .engine. Exemple incluse în TeXShop:";
 "Root files" = "Fișiere rădăcină";
-"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "Într-un fișier a cărui linie % !TEX root numește alt fișier drept fișier rădăcină, o linie % !TEX TS-program nu se folosește. Se folosește linia din fișierul rădăcină.";
+"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "Într-un fișier a cărui linie % !TEX root specifică alt fișier drept fișier rădăcină, o linie % !TEX TS-program nu se folosește. Se folosește linia din fișierul rădăcină.";
 "Choose an Engine Profile" = "Alegeți un profil al motorului";
 
 /* The status bar under the source */

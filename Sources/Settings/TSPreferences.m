@@ -986,12 +986,12 @@ NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
     }
     [items addObject:@[@"separator"]];
     [items addObject:@[@"section", NSLocalizedString(@"Engine files", @"")]];
-    [items addObject:@[@"text", NSLocalizedString(@"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:", @"")]];
+    [items addObject:@[@"text", NSLocalizedString(@"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:", @"")]];
     for (NSString *engine in @[@"LuaLaTeX", @"XeLaTeX", @"XeTeX", @"pdflatexmk"])
         [items addObject:@[@"name", engine.lowercaseString, [engine stringByAppendingPathExtension:@"engine"]]];
     [items addObject:@[@"separator"]];
     [items addObject:@[@"section", NSLocalizedString(@"Root files", @"")]];
-    [items addObject:@[@"text", NSLocalizedString(@"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used.", @"")]];
+    [items addObject:@[@"text", NSLocalizedString(@"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used.", @"")]];
     return items;
 }
 

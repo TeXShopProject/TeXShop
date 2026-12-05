@@ -388,9 +388,9 @@
 "Built-in names" = "Nombres integrados";
 "These run the commands of these fields in %@." = "Estos nombres ejecutan los comandos de estos campos de %@.";
 "Engine files" = "Archivos de motor";
-"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:" = "El nombre de un archivo de la carpeta Engines, sin .engine. Algunos que vienen con TeXShop:";
+"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "El nombre de un archivo de la carpeta Engines, sin .engine. Ejemplos incluidos con TeXShop:";
 "Root files" = "Archivos raíz";
-"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "En un archivo cuya línea % !TEX root indica otro archivo como archivo raíz, no se usa una línea % !TEX TS-program. Se usa la línea del archivo raíz.";
+"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "En un archivo cuya línea % !TEX root especifica otro archivo como archivo raíz, no se usa una línea % !TEX TS-program. Se usa la línea del archivo raíz.";
 "Choose an Engine Profile" = "Elegir un perfil del motor";
 
 /* The status bar under the source */

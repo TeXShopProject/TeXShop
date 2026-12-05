@@ -388,9 +388,9 @@
 "Built-in names" = "내장 이름";
 "These run the commands of these fields in %@." = "이 이름들은 %@의 다음 항목에 있는 명령을 실행합니다.";
 "Engine files" = "엔진 파일";
-"The name of a file in the Engines folder, without .engine. Some that come with TeXShop:" = "Engines 폴더에 있는 파일의 이름에서 .engine을 뺀 것입니다. TeXShop에 포함된 것의 예:";
+"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Engines 폴더에 있는 파일의 이름에서 .engine을 뺀 것입니다. TeXShop에 기본 포함된 것의 예:";
 "Root files" = "루트 파일";
-"In a file whose % !TEX root line names another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "% !TEX root 줄로 다른 파일을 루트 파일로 지정한 파일에서는 % !TEX TS-program 줄을 써도 사용되지 않습니다. 루트 파일에 쓴 줄이 사용됩니다.";
+"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "% !TEX root 줄로 다른 파일을 루트 파일로 지정한 파일에서는 % !TEX TS-program 줄을 써도 사용되지 않습니다. 루트 파일에 쓴 줄이 사용됩니다.";
 "Choose an Engine Profile" = "엔진 프로파일 선택";
 
 /* The status bar under the source */
