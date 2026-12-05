@@ -890,6 +890,21 @@ int main(int argc,char **argv){@autoreleasepool{
   REQUIRE([pane.table viewAtColumn:shortcutColumn row:firstRow makeIfNecessary:NO]==pane.recordingCell && [pane.recorder isDescendantOf:pane.table]);
   NSString *firstShown=[TSShortcutStore displayKey:@"k" modifiers:C];
   REQUIRE([pane.recorder.shortcut isEqual:firstShown] && [pane.recorder.accessibilityValue isEqual:firstShown] && !pane.recorder.removeButton.hidden && pane.recordingWarning.hidden);
+  // The selected row of the list with the focus is drawn for a dark background, and AppKit has its controls drawn
+  // white. The remove button stands on the white field: it stays drawn in its own color, in front of the field,
+  // clear of the key, also once the window is layer-backed as on screen.
+  {NSButton *rb=pane.recorder.removeButton;NSView *content=shell.window.contentView;BOOL layered=content.wantsLayer;content.wantsLayer=YES;
+   NSTableRowView *rowView=[pane.table rowViewAtRow:firstRow makeIfNecessary:NO];REQUIRE(rowView.selected);rowView.emphasized=YES;
+   [shell.window display];[pane.table layoutSubtreeIfNeeded];
+   REQUIRE(rowView.interiorBackgroundStyle==NSBackgroundStyleEmphasized);
+   REQUIRE(rb.cell.backgroundStyle==NSBackgroundStyleNormal && rb.cell.interiorBackgroundStyle==NSBackgroundStyleNormal);
+   REQUIRE(!rb.isHiddenOrHasHiddenAncestor && rb.alphaValue==1 && pane.recorder.subviews.lastObject==rb && NSContainsRect(pane.recorder.bounds,[rb alignmentRectForFrame:rb.frame]) && NSMaxX(pane.recorder.label.frame)<=NSMinX(rb.frame)+.5);
+   NSBitmapImageRep *rep=[pane.recorder bitmapImageRepForCachingDisplayInRect:pane.recorder.bounds];[pane.recorder cacheDisplayInRect:pane.recorder.bounds toBitmapImageRep:rep];
+   NSUInteger ink=0;CGFloat scale=rep.pixelsWide/NSWidth(pane.recorder.bounds);
+   for(NSInteger y=0;y<rep.pixelsHigh;y++)for(NSInteger x=(NSInteger)(NSMinX(rb.frame)*scale);x<(NSInteger)(NSMaxX(rb.frame)*scale)&&x<rep.pixelsWide;x++)
+     if([[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace].brightnessComponent<.8)ink++;
+   REQUIRE(ink>=40);
+   rowView.emphasized=NO;content.wantsLayer=layered;}
   NSDictionary *saved=[TSIsolatedAppKitDefaults.values copy];
   // Escape ends recording, keeps the shortcut and gives the list the focus.
   REQUIRE([shell.window performKeyEquivalent:Event(@"\033",0,53)]);

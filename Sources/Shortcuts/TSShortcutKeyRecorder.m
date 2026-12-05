@@ -14,6 +14,21 @@
 }
 @end
 
+// The remove button stands on the field's own background, not on the row's: a selected row in a
+// list that has the focus would have it drawn white on the white field.
+@interface TSShortcutRemoveButtonCell : NSButtonCell
+@end
+@implementation TSShortcutRemoveButtonCell
+- (NSBackgroundStyle)backgroundStyle { return NSBackgroundStyleNormal; }
+- (void)setBackgroundStyle:(NSBackgroundStyle)backgroundStyle { [super setBackgroundStyle:NSBackgroundStyleNormal]; }
+- (NSBackgroundStyle)interiorBackgroundStyle { return NSBackgroundStyleNormal; }
+@end
+@interface TSShortcutRemoveButton : NSButton
+@end
+@implementation TSShortcutRemoveButton
++ (Class)cellClass { return TSShortcutRemoveButtonCell.class; }
+@end
+
 // The field's text 4 points from its leading edge and 2 before the remove button, which is
 // 14 points wide, 3 from the trailing edge.
 static const CGFloat TSRecorderTextInset = 4, TSRecorderTextGap = 2, TSRecorderRemoveSize = 14, TSRecorderRemoveInset = 3;
@@ -27,7 +42,7 @@ static const CGFloat TSRecorderTextInset = 4, TSRecorderTextGap = 2, TSRecorderR
     _label.accessibilityElement = NO; _label.identifier = @"shortcut.recorder-text";
     NSString *remove = NSLocalizedString(@"Remove Shortcut", @"");
     NSImage *minus = [NSImage imageWithSystemSymbolName:@"minus.circle.fill" accessibilityDescription:remove] ?: [NSImage new];
-    _removeButton = [NSButton buttonWithImage:minus target:nil action:NULL];
+    _removeButton = [TSShortcutRemoveButton buttonWithImage:minus target:nil action:NULL];
     _removeButton.bordered = NO; _removeButton.imageScaling = NSImageScaleProportionallyDown;
     _removeButton.contentTintColor = NSColor.secondaryLabelColor; _removeButton.refusesFirstResponder = YES;
     _removeButton.toolTip = remove; _removeButton.identifier = @"shortcut.recorder-remove";
