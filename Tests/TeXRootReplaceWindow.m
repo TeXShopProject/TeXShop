@@ -666,9 +666,9 @@ static void TestNotWritableOpenDocument(void)
     TestDocument *two = Documents[@"chapters/two.tex"];
     NSString *twoText = [two.view.string copy];
     Answer = ^NSModalResponse(NSAlert *alert) {
-        if (alert.buttons.count > 1 && alert.buttons[1].hasDestructiveAction) {
+        if (IsConfirmation(alert)) {
             SetLocked(@"chapters/two.tex", NO, YES);
-            return NSAlertSecondButtonReturn;
+            return ReplaceAnswer;
         }
         return NSAlertFirstButtonReturn;
     };
@@ -692,9 +692,9 @@ static void TestNotWritableOpenDocument(void)
     two = Documents[@"chapters/two.tex"];
     twoText = [two.view.string copy];
     Answer = ^NSModalResponse(NSAlert *alert) {
-        if (alert.buttons.count > 1 && alert.buttons[1].hasDestructiveAction) {
+        if (IsConfirmation(alert)) {
             [NSFileManager.defaultManager setAttributes:@{NSFilePosixPermissions: @0000} ofItemAtPath:detour error:NULL];
-            return NSAlertSecondButtonReturn;
+            return ReplaceAnswer;
         }
         return NSAlertFirstButtonReturn;
     };
