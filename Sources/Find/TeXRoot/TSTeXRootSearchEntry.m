@@ -17,15 +17,14 @@
 
 static NSString *const TSFindItemIdentifier = @"TSShortcut.showTeXRootSearch:.0";
 static TSTeXRootSearchEntry *TSSharedEntry;
-/// The open documents and their texts taken for a collector on the main thread, which its preparation takes.
-static char TSOpenDocumentsSnapshotKey;
 
 /// An open document as the window sees it: its text, the file it shows, and whether it can be edited.
 @interface TSTeXRootOpenDocument : NSObject
 @property (nonatomic, weak) TSDocument *document;
 @property (nonatomic, copy) NSURL *url;
 /// The identity of its file, found on the background queue when the files are collected (nil until then): the main
-/// thread never waits for the file system to tell it (spec §2.9).
+/// thread never waits for the file system to tell it (spec §2.9). Kept while the document stays open on the same
+/// file, though saving it gives the file another identity (TSTeXRootOpenText).
 @property (nonatomic, strong, nullable) id<NSObject, NSCopying> identifier;
 @property (nonatomic, weak) NSTextStorage *storage;
 @end
@@ -294,15 +293,6 @@ static char TSOpenDocumentsSnapshotKey;
     }];
 }
 
-+ (nullable id)identifierOfURL:(nullable NSURL *)url
-{
-    if (!url)
-        return nil;
-    id identifier = nil;
-    [url.URLByResolvingSymlinksInPath getResourceValue:&identifier forKey:NSURLFileResourceIdentifierKey error:NULL];
-    return identifier;
-}
-
 /// The open TeX documents with a file, not in the external editor mode, and their files: what tells whether the texts
 /// taken from open documents still stand. Nothing is read from the disk.
 - (NSArray *)currentSignature
@@ -376,35 +366,23 @@ static char TSOpenDocumentsSnapshotKey;
                                                                                   allowsSourceDoc:[SUD boolForKey:UseOldHeadingCommandsKey]
                                                                                      jobNameToken:[weakSelf jobNameToken]];
         [weakSelf refreshOpenDocuments];
-        // The open documents' texts are taken now; their files' identities are found before collecting (below).
-        NSMutableArray *snapshot = [NSMutableArray array];
-        for (TSTeXRootOpenDocument *open in weakSelf.openDocuments)
-            if (open.storage)
-                [snapshot addObject:@[open, [open.storage.string copy]]];
-        // Given with the collector: the background queue takes it after this (dispatch_async orders the two).
-        objc_setAssociatedObject(collector, &TSOpenDocumentsSnapshotKey, snapshot, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        return collector;
-    };
-    environment.prepareCollector = ^(TSTeXRootProjectCollector *collector) {
-        // On the background queue: the identities of the open documents' files, then their texts by identity.
-        NSArray *snapshot = objc_getAssociatedObject(collector, &TSOpenDocumentsSnapshotKey);
-        NSMutableDictionary *texts = [NSMutableDictionary dictionary];
-        NSMutableArray *found = [NSMutableArray array];
-        for (NSArray *pair in snapshot) {
-            TSTeXRootOpenDocument *open = pair[0];
-            id identifier = [TSTeXRootSearchEntry identifierOfURL:open.url];
-            if (!identifier)
+        // The open documents' texts are taken now, with the identities their files were found with; the collector
+        // identifies the files on its thread, and their identities reach the main thread before what it collected.
+        NSMutableArray<TSTeXRootOpenText *> *texts = [NSMutableArray array];
+        NSMutableArray<TSTeXRootOpenDocument *> *documents = [NSMutableArray array];
+        for (TSTeXRootOpenDocument *open in weakSelf.openDocuments) {
+            NSTextStorage *storage = open.storage;
+            if (!storage)
                 continue;
-            [found addObject:@[open, identifier]];
-            if (!texts[identifier])
-                texts[identifier] = pair[1];
+            [texts addObject:[[TSTeXRootOpenText alloc] initWithURL:open.url text:[storage.string copy] identifier:open.identifier]];
+            [documents addObject:open];
         }
-        collector.openDocumentTexts = texts;
-        // Before the collector's result reaches the main thread (the main queue keeps the order).
-        dispatch_async(dispatch_get_main_queue(), ^{
-            for (NSArray *pair in found)
-                ((TSTeXRootOpenDocument *)pair[0]).identifier = pair[1];
-        });
+        [collector setOpenTexts:texts identitiesHandler:^{
+            [texts enumerateObjectsUsingBlock:^(TSTeXRootOpenText *text, NSUInteger index, BOOL *stop) {
+                documents[index].identifier = text.identifier;
+            }];
+        }];
+        return collector;
     };
     environment.sourcesForFiles = ^NSArray<TSTeXRootSearchSource *> *(NSArray<TSTeXRootProjectFile *> *files) {
         NSMutableArray<TSTeXRootSearchSource *> *sources = [NSMutableArray array];

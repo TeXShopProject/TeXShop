@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import <Foundation/Foundation.h>
 
+@class TSRootFileSpecifier;
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// The byte order mark a source starts with.
@@ -111,6 +113,18 @@ NS_SWIFT_NAME(TeXRootProject)
 /// sorts names).
 @property (nonatomic, readonly, copy) NSArray<TSTeXRootProjectFile *> *files;
 @property (nonatomic, readonly, copy) NSArray<TSTeXRootUnreadableItem *> *unreadableItems;
+/// Whether `file`, a file of the project whose text is `text`, still belongs, as it is asked right before it is
+/// replaced in: the root is still at its path, and the root `text` names is the root, by the root's path or by the
+/// file the root is now. A save of the root keeps the files that name it; the root moved away, or another name of it
+/// (a link) gone, pointed elsewhere or written apart by a save, leaves out the files that name it so. Reads the disk;
+/// from any thread.
+- (BOOL)stillHasFile:(TSTeXRootProjectFile *)file text:(NSString *)text;
+/// The root that `text` names, read as the files were taken for the project; nil when it names none. Reads the whole
+/// text (the old "%SourceDoc " may be anywhere in it): not on the main thread for a long text.
+- (nullable TSRootFileSpecifier *)rootSpecifierInText:(NSString *)text;
+/// As stillHasFile:text:, with what `rootSpecifierInText:` read in the file's text: only paths are resolved, so it
+/// takes no longer for a long text.
+- (BOOL)stillHasFile:(TSTeXRootProjectFile *)file specifier:(nullable TSRootFileSpecifier *)specifier;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 @end
@@ -132,6 +146,23 @@ typedef NS_ENUM(NSInteger, TSTeXRootCollectionFailure) {
     /// The file system gave no identity for the root, so no file could be compared with it.
     TSTeXRootCollectionFailureRootIdentity,
 } NS_SWIFT_NAME(TeXRootCollectionFailure);
+
+/// The text of an open document, given to a collector with the file it shows.
+NS_SWIFT_NAME(TeXRootOpenText)
+@interface TSTeXRootOpenText : NSObject
+/// `identifier`: the identity the document's file was found with before, which it keeps: saving a document safely
+/// writes a new file, which has another identity, and the list made before must still know it as the same file. Nil
+/// when the file is not known yet.
+- (instancetype)initWithURL:(NSURL *)url text:(NSString *)text identifier:(nullable id<NSObject, NSCopying>)identifier NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@property (nonatomic, readonly, copy) NSURL *url;
+@property (nonatomic, readonly, copy) NSString *text;
+/// The identity of the file of the project its text was taken for: the one given, unless another file of the project
+/// has it (then the one the file has now); the one the file has now when none was given. Nil when its text was taken
+/// for no file of the project. Set on the collecting thread; read it in the collector's identities handler.
+@property (nonatomic, readonly, nullable) id<NSObject, NSCopying> identifier;
+@end
 
 /// Collects the files of a project: the root R and every .tex file in R's folder and below whose root, found as
 /// TeXShop finds it (TSRootFileResolver), is the same file as R. Foundation only; meant to run off the main thread.
@@ -159,6 +190,16 @@ NS_SWIFT_NAME(TeXRootProjectCollector)
 
 /// The texts of the open documents, by file identifier, taken on the main thread before collecting.
 @property (nonatomic, copy) NSDictionary<id<NSCopying>, NSString *> *openDocumentTexts;
+/// The texts of the open documents with their files: a file of the project is taken for a text when it is at the real
+/// path of the text's file, whatever its identity (a save gives the file another one). Another name of the same file
+/// (a hard link) is read from the disk. A text here goes before one in `openDocumentTexts` for the same file.
+@property (nonatomic, readonly, copy) NSArray<TSTeXRootOpenText *> *openTexts;
+/// Gives the texts of the open documents, on the main thread before collecting, and what takes the identities found
+/// for their files (`TSTeXRootOpenText.identifier`): `handler` is called on the main thread after `collect`, before
+/// what was collected reaches the main thread from the queue that collected it. It is not called when collecting was
+/// cancelled or gave nothing, nor once the identities of a collector given its texts later have been taken: an older
+/// collection never takes the place of a newer one.
+- (void)setOpenTexts:(NSArray<TSTeXRootOpenText *> *)texts identitiesHandler:(nullable void (^)(void))handler;
 /// Called on the collecting thread after each piece of a file is read while deciding whether it belongs (for tests,
 /// which cancel there to check that reading stops).
 @property (nonatomic, copy, nullable) void (^pieceReadHandler)(void);
