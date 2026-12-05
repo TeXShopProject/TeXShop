@@ -176,8 +176,9 @@ static void CheckOwnerProgramLineInfo(TSPreferences *owner, TSSettingsWindowCont
     for(NSString *key in expected)Check([meanings[key] isEqual:expected[key]],[NSString stringWithFormat:@"%@ runs the command of %@, not %@",key,expected[key],meanings[key]]);
     NSString *typesetting=[NSString stringWithFormat:NSLocalizedString(@"%1$@ › %2$@",nil),NSLocalizedString(@"Settings",nil),table(@"typesetting")];
     Check([all containsString:@"% !TEX TS-program = lualatex"] && [all containsString:typesetting] && [all containsString:@"Engines"] && [all containsString:@"% !TEX root"] && [all containsString:@"20"]
-          && ![all containsString:@"Set Typesetting Program"] && ![all containsString:@"uplatex"] && ![all containsString:@"% !TEX program"],
-          [NSString stringWithFormat:@"The info has the example line, where the commands and engine files are, and root files, and no macro, unknown name or other form:\n%@",all]);
+          && ![all containsString:@"Set Typesetting Program"] && ![all containsString:@"uplatex"] && ![all containsString:@"% !TEX program"]
+          && ![all containsString:@"toolbar"] && ![all containsString:@"ツールバー"] && ![all containsString:@"run the commands"] && ![all containsString:@"のコマンドが動きます"],
+          [NSString stringWithFormat:@"The info has the example line, where the fields and engine files are, and root files, and no macro, unknown name, other form, toolbar claim or claim of the command run:\n%@",all]);
     // The popover: one view for each line, the names in one grid, each text whole in both appearances.
     NSViewController *controller=[owner programLineInfoController];
     NSStackView *content=(NSStackView *)controller.view;

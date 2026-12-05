@@ -381,9 +381,9 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "“%1$@”>“%2$@”";
 "The % !TEX TS-program line" = "% !TEX TS-program 行";
-"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows." = "在文稿前 20 行中的任意一行写下这一行，无论工具栏中选的是什么，该文稿都会用这里指定的程序排版。";
+"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program." = "在文稿前 20 行中的任意一行写下这一行，该文稿就会用这里指定的程序排版。";
 "Built-in names" = "内置名称";
-"These run the commands of these fields in %@." = "这些名称运行%@中以下各栏的命令。";
+"Each corresponds to a field in %@." = "每个名称对应%@中的以下一栏。";
 "Engine files" = "引擎文件";
 "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Engines 文件夹中文件的名称，去掉 .engine。TeXShop 标准附带的例子：";
 "Root files" = "根文件";

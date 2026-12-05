@@ -384,9 +384,9 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "La riga % !TEX TS-program";
-"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows." = "Scrivi questa riga in una delle prime 20 righe di un documento e il documento verrà compilato con il programma indicato, qualunque cosa mostri la barra strumenti.";
+"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program." = "Scrivi questa riga in una delle prime 20 righe di un documento e il documento verrà compilato con il programma indicato.";
 "Built-in names" = "Nomi integrati";
-"These run the commands of these fields in %@." = "Questi nomi eseguono i comandi di questi campi in %@.";
+"Each corresponds to a field in %@." = "Ogni nome corrisponde a un campo di %@.";
 "Engine files" = "File dei motori";
 "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Il nome di un file nella cartella Engines, senza .engine. Esempi inclusi in TeXShop:";
 "Root files" = "File principali";

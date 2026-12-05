@@ -957,14 +957,14 @@ NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
     NSBundle *bundle = NSBundle.mainBundle;
     NSMutableArray<NSArray<NSString *> *> *items = [NSMutableArray array];
     [items addObject:@[@"heading", NSLocalizedString(@"The % !TEX TS-program line", @"Heading of the info about the line that names the engine of a document")]];
-    [items addObject:@[@"text", NSLocalizedString(@"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows.", @"")]];
+    [items addObject:@[@"text", NSLocalizedString(@"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program.", @"")]];
     [items addObject:@[@"code", @"% !TEX TS-program = lualatex"]];
     [items addObject:@[@"separator"]];
     [items addObject:@[@"section", NSLocalizedString(@"Built-in names", @"")]];
     NSString *typesetting = [NSString stringWithFormat:NSLocalizedString(@"%1$@ › %2$@", @"A setting in the Typesetting category of Settings: the group, then the row"),
                              NSLocalizedString(@"Settings", @"The Settings window, as the first step of a path to a setting"),
                              [bundle localizedStringForKey:@"typesetting" value:@"" table:@"SettingsCategories"]];
-    [items addObject:@[@"text", [NSString stringWithFormat:NSLocalizedString(@"These run the commands of these fields in %@.", @"%@ is Settings › Typesetting"), typesetting]]];
+    [items addObject:@[@"text", [NSString stringWithFormat:NSLocalizedString(@"Each corresponds to a field in %@.", @"%@ is Settings › Typesetting"), typesetting]]];
     // The names that -saveFinished:didSave:contextInfo: knows, in the order of the fields of the commands they run, and
     // those fields: the row, then the group when the row alone does not tell the method.
     NSArray<NSArray<NSString *> *> *builtIn = @[

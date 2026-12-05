@@ -380,9 +380,9 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "The % !TEX TS-program line";
-"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows." = "Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows.";
+"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program." = "Write this line in one of the first 20 lines of a document, and the document is typeset with the named program.";
 "Built-in names" = "Built-in names";
-"These run the commands of these fields in %@." = "These run the commands of these fields in %@.";
+"Each corresponds to a field in %@." = "Each corresponds to a field in %@.";
 "Engine files" = "Engine files";
 "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:";
 "Root files" = "Root files";

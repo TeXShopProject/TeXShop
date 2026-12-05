@@ -399,9 +399,9 @@
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "「%1$@」→「%2$@」";
 "The % !TEX TS-program line" = "% !TEX TS-program の行";
-"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program, whatever the toolbar shows." = "書類の最初の20行のどこかに次の行を書くと、ツールバーの選択にかかわらず、その書類はこの名前のものでタイプセットされます。";
+"Write this line in one of the first 20 lines of a document, and the document is typeset with the named program." = "書類の最初の20行のどこかに次の行を書くと、その書類はこの名前のものでタイプセットされます。";
 "Built-in names" = "決まった名前";
-"These run the commands of these fields in %@." = "%@の次の欄のコマンドが動きます。";
+"Each corresponds to a field in %@." = "%@の次の欄に対応します。";
 "Engine files" = "エンジンファイル";
 "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Engines フォルダのファイル名から .engine を除いた名前です。TeXShop に標準添付のものの例：";
 "Root files" = "ルートファイル";
