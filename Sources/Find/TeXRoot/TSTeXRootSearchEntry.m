@@ -563,7 +563,12 @@ static char TSOpenDocumentsSnapshotKey;
         [view.window makeKeyAndOrderFront:nil];
         [view.window makeFirstResponder:view];
     } else if (!view.window.isVisible) {
-        [view.window orderFront:nil];
+        // Shown just behind the list, which stays in front to be used (as the windows of a file opened from it).
+        NSWindow *list = self.madeWindowController.window;
+        if (list.isVisible && !list.isMiniaturized)
+            [view.window orderWindow:NSWindowBelow relativeTo:list.windowNumber];
+        else
+            [view.window orderFront:nil];
     }
     if (view.window.isVisible)
         [view showFindIndicatorForRange:range];
@@ -612,8 +617,9 @@ static char TSOpenDocumentsSnapshotKey;
             return;
         }
     }
-    // Opened, the file's windows take the key; when it was chosen with a click or Return, the key goes back to the
-    // list as when the file is open (also from the documents opened with it, like its root).
+    // Opened, the file's windows take the key and come to the front; when it was chosen with a click or Return, the
+    // key goes back to the list as when the file is open, and the windows go just behind the list (also those of the
+    // documents opened with it, like its root, the one-window window, the Preview and tabs).
     NSHashTable<NSDocument *> *openBefore = [NSHashTable weakObjectsHashTable];
     for (NSDocument *document in NSDocumentController.sharedDocumentController.documents)
         [openBefore addObject:document];
