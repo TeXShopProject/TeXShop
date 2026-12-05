@@ -1370,7 +1370,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 	if (filename == nil || [filename length] == 0 || isExecutable == FALSE) {
         NSBeginAlertSheet(NSLocalizedString(@"Can't find required tool.", @"Can't find required tool."),
                           nil, nil, nil, [textView window], nil, nil, nil, nil, @"%@",
-                          TSMissingProgramAdvice(leafname, filename));
+                          TSMissingProgramAdvice(leafname, filename, [SUD stringForKey:TetexBinPath]));
         return FALSE;
     }
 	

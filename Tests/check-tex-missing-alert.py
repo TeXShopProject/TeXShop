@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The alert shown when typesetting finds no TeX says what to do, in all twelve languages.
 
-A command named without a folder is looked for in the TeX folder of Settings: the alert asks
-for the latest TeX Live or MacTeX, then names Settings > Typesetting, the Engine Profile menu
-and Detect Paths, in that order, with the names the Settings window shows in each language.
-A command given with its path (a Personal Script, say) shows that path and asks to correct
-the command in Settings > Typesetting. The older texts (the /Library/TeX/texbin link, TeX
+A command named without a folder is looked for in the TeX folder of Settings. When that folder
+has no TeX (no kpsewhich), the alert asks for the latest TeX Live or MacTeX, then names
+Settings > Typesetting, the Engine Profile menu and Detect Paths, in that order, with the names
+the Settings window shows in each language. When TeX is there, or the command has a path (a
+Personal Script, say), the alert shows the program looked for and asks to correct the command
+in Settings > Typesetting. The older texts (the /Library/TeX/texbin link, TeX
 Wiki, MacTeX 2015) are gone from the code and from every strings file.
 
 Compiles Sources/Typesetting/TSMissingProgram.inc into a small command-line probe and runs
@@ -43,7 +44,10 @@ MUTATIONS = {
     'url-left': 'fr keeps the MacTeX web address',
     'path-as-tex': 'a command given with its path gets the TeX text',
     'tex-as-path': 'a command without a folder gets the path text',
+    'relative-path-as-name': 'a relative path like scripts/mylatex counts as a bare name',
+    'tex-folder-ignored': 'a missing bare name gets the TeX text although TeX is in the folder',
     'dead-alert': 'the alert is never shown',
+    'always-executable': 'the executable check is overridden before the alert',
     'path-key-missing': 'ko has no text for a command given with its path',
 }
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -80,9 +84,15 @@ elif args.mutation == 'code-old-key':
 elif args.mutation == 'url-left':
     tables['fr'][KEY] += ' https://tug.org/mactex'
 elif args.mutation == 'path-as-tex':
-    advice = advice.replace('[command hasPrefix:@"/"] ||', 'NO &&', 1)
+    advice = advice.replace('[command hasPrefix:@"~"] || [command containsString:@"/"]', 'NO', 1)
 elif args.mutation == 'tex-as-path':
     advice = advice.replace('BOOL givenWithPath = ', 'BOOL givenWithPath = command.length > 0 || ', 1)
+elif args.mutation == 'relative-path-as-name':
+    advice = advice.replace('[command containsString:@"/"]', '[command hasPrefix:@"/"]', 1)
+elif args.mutation == 'tex-folder-ignored':
+    advice = advice.replace('BOOL texInFolder = ', 'BOOL texInFolder = NO && ', 1)
+elif args.mutation == 'always-executable':
+    code = code.replace('\n\tif (filename == nil || [filename length] == 0 || isExecutable == FALSE) {', '\n\tisExecutable = TRUE;\n\tif (filename == nil || [filename length] == 0 || isExecutable == FALSE) {', 1)
 elif args.mutation == 'dead-alert':
     code = code.replace('isExecutable == FALSE) {\n        NSBeginAlertSheet', 'isExecutable == FALSE) {\n        if (NO) NSBeginAlertSheet', 1)
 elif args.mutation == 'path-key-missing':
@@ -100,37 +110,60 @@ check(advice.count(f'NSLocalizedString(@"{KEY}"') == 1 and advice.count(f'NSLoca
       'TSMissingProgram.inc asks for both keys once')
 for old in OLD_KEYS:
     check(old not in code and old not in advice, f'the code still holds “{old}”')
-branch = re.search(r'\n\tif \(filename == nil \|\| \[filename length\] == 0 \|\| isExecutable == FALSE\) \{\n'
+branch = re.search(r'\n\telse\n\t\tisExecutable = \[\[NSFileManager defaultManager\] isExecutableFileAtPath: filename\];\n'
+                   r'\tif \(filename == nil \|\| \[filename length\] == 0 \|\| isExecutable == FALSE\) \{\n'
                    r'        NSBeginAlertSheet\(NSLocalizedString\(@"Can\'t find required tool\.", @"Can\'t find required tool\."\),\n'
                    r'\s+nil, nil, nil, \[textView window\], nil, nil, nil, nil, @"%@",\n'
-                   r'\s+TSMissingProgramAdvice\(leafname, filename\)\);\n\s+return FALSE;\n\s+\}', code)
-check(branch is not None, 'the failed executable check shows TSMissingProgramAdvice(leafname, filename) and stops')
+                   r'\s+TSMissingProgramAdvice\(leafname, filename, \[SUD stringForKey:TetexBinPath\]\)\);\n\s+return FALSE;\n\s+\}', code)
+check(branch is not None, 'the failed executable check shows TSMissingProgramAdvice(leafname, filename, TeX folder) and stops')
 
 # The choice itself, compiled and run outside the app: NSLocalizedString gives back the key.
-PROBE = r'''
+PROBE = r"""
 #import <Foundation/Foundation.h>
 #include "TSMissingProgram.inc"
 int main(int argc, char **argv) { @autoreleasepool {
-    for (int i = 1; i + 1 < argc; i += 2) {
-        NSString *command = @(argv[i]), *program = @(argv[i + 1]);
-        printf("%s\n", TSMissingProgramAdvice([command isEqual:@"(nil)"] ? nil : command, program).UTF8String);
+    for (int i = 1; i + 2 < argc; i += 3) {
+        NSString *command = @(argv[i]), *program = @(argv[i + 1]), *folder = @(argv[i + 2]);
+        printf("%s\n", TSMissingProgramAdvice([command isEqual:@"(nil)"] ? nil : command, program, folder).UTF8String);
     }
 }}
-'''
-CASES = [('pdflatex', '/Library/TeX/texbin/pdflatex', KEY), ('ptex2pdf', '/usr/local/texlive/2026/bin/ptex2pdf', KEY),
-         ('', '', KEY), ('(nil)', '', KEY),
-         ('/Users/x/bin/mylatex', '/Users/x/bin/mylatex', PATH_KEY.replace('%@', '/Users/x/bin/mylatex')),
-         ('~/Library/TeXShop/bin/mine', '/Users/x/Library/TeXShop/bin/mine', PATH_KEY.replace('%@', '/Users/x/Library/TeXShop/bin/mine'))]
+"""
+def path_text(program):
+    return PATH_KEY.replace('%@', program)
 with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
+    folders = {'tex': temp / 'tex', 'none': temp / 'none', 'noexec': temp / 'noexec', 'missing': temp / 'missing'}
+    for name in ('tex', 'none', 'noexec'):
+        folders[name].mkdir()
+    (folders['tex'] / 'kpsewhich').write_text('#!/bin/sh\n'); (folders['tex'] / 'kpsewhich').chmod(0o755)
+    (folders['noexec'] / 'kpsewhich').write_text('#!/bin/sh\n'); (folders['noexec'] / 'kpsewhich').chmod(0o644)
+    F = {name: str(folder) for name, folder in folders.items()}
+    F[''] = ''
+    CASES = [
+        # No TeX in the folder of Settings: install TeX, choose a profile, Detect Paths.
+        ('pdflatex', F['none'] + '/pdflatex', F['none'], KEY),
+        ('ptex2pdf', F['missing'] + '/ptex2pdf', F['missing'], KEY),
+        ('latexmk', '/latexmk', F[''], KEY),
+        ('pdflatex', F['noexec'] + '/pdflatex', F['noexec'], KEY),
+        # No command at all: a profile fills the commands in.
+        ('', '', F['tex'], KEY), ('(nil)', '', F['tex'], KEY),
+        # TeX is there: the command itself is wrong (a misspelled name, a Personal Script given by name).
+        ('pdflatexx', F['tex'] + '/pdflatexx', F['tex'], path_text(F['tex'] + '/pdflatexx')),
+        ('mylatex', F['tex'] + '/mylatex', F['tex'], path_text(F['tex'] + '/mylatex')),
+        # A command with a path is the user's own, with or without TeX in the folder.
+        ('scripts/mylatex', F['none'] + '/scripts/mylatex', F['none'], path_text(F['none'] + '/scripts/mylatex')),
+        ('../scripts/mylatex', F['tex'] + '/../scripts/mylatex', F['tex'], path_text(F['tex'] + '/../scripts/mylatex')),
+        ('/Users/x/bin/mylatex', '/Users/x/bin/mylatex', F['none'], path_text('/Users/x/bin/mylatex')),
+        ('~/Library/TeXShop/bin/mine', '/Users/x/Library/TeXShop/bin/mine', F['missing'], path_text('/Users/x/Library/TeXShop/bin/mine')),
+    ]
     (temp / 'TSMissingProgram.inc').write_text(advice)
     (temp / 'probe.m').write_text(PROBE)
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Werror', '-I', str(temp), '-framework', 'Foundation',
                     '-o', str(temp / 'probe'), str(temp / 'probe.m')], check=True)
-    lines = subprocess.run([str(temp / 'probe')] + [part for case in CASES for part in case[:2]],
+    lines = subprocess.run([str(temp / 'probe')] + [part for case in CASES for part in case[:3]],
                            check=True, capture_output=True, text=True).stdout.splitlines()
-for (command, program, expected), line in zip(CASES, lines):
-    check(line == expected, f'“{command}” ({program}) gives “{line}”, not “{expected}”')
+for (command, program, folder, expected), line in zip(CASES, lines):
+    check(line == expected, f'“{command}” in “{folder}” gives “{line}”, not “{expected}”')
 check(len(lines) == len(CASES), 'the probe answers every case')
 
 for language in LANGUAGES:
