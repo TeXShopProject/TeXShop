@@ -26,6 +26,21 @@ static void Check(BOOL ok, NSString *what)
 #pragma mark A document as TeXShop's
 
 /// One text storage, two TSLayoutManagers and text views (the split window), in a window that is never shown.
+/// Stands for the menu behind a row of the history menu: records the keys the row passes on.
+@interface KeyRecorder : NSResponder
+@property (nonatomic, readonly) NSMutableArray<NSString *> *keys;
+@end
+
+@implementation KeyRecorder
+- (instancetype)init
+{
+    if ((self = [super init]))
+        _keys = [NSMutableArray array];
+    return self;
+}
+- (void)keyDown:(NSEvent *)event { [self.keys addObject:event.characters ?: @""]; }
+@end
+
 @interface TestDocument : NSObject
 @property NSTextStorage *storage;
 @property NSTextView *upper;
@@ -966,6 +981,18 @@ static void TestPanel(NSString *_Nullable imageDirectory)
         [delegate menuDidClose:keys];
         [keys.itemArray[1].view keyDown:returnKey];
         Check(untouched(), @"Return chooses nothing once the menu has closed");
+        // The other keys go on to the menu, which jumps to the item the typed letters begin (type-select)
+        reset();
+        keys = [panel historyMenuForField:0];
+        delegate = keys.delegate;
+        KeyRecorder *menuBehind = [KeyRecorder new];
+        NSView *row = keys.itemArray[1].view;
+        row.nextResponder = menuBehind;
+        [delegate menu:keys willHighlightItem:keys.itemArray[1]];
+        [row keyDown:key(@"a", 0)];
+        Check(untouched() && [menuBehind.keys isEqualToArray:@[@"a"]], @"a letter typed in the highlighted recent search goes on to the menu and chooses nothing");
+        [row keyDown:returnKey];
+        Check([settings.findString isEqualToString:@"plain"] && [menuBehind.keys isEqualToArray:@[@"a"]], @"Return is not passed on");
         [history performActionForItemAtIndex:2]; // back to the search the checks below start from
     }
     // The replacement field's menu stays a list of strings, and changes only that field

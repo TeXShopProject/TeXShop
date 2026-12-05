@@ -132,6 +132,8 @@ MUTATIONS = {
         'character == NSCarriageReturnCharacter || character == NSEnterCharacter;', 'character == NSCarriageReturnCharacter;'),
     'every recent search takes the keys, so the menu opens with one highlighted': ('TSAdvancedFindPanelController+History.m',
         '- (BOOL)acceptsFirstResponder { return self.selected; }', '- (BOOL)acceptsFirstResponder { return YES; }'),
+    'a recent search keeps the other keys from the menu': ('TSAdvancedFindPanelController+History.m',
+        '    if (!TSIsChooseKey(event)) {\n        [super keyDown:event];\n        return;\n    }', '    if (!TSIsChooseKey(event))\n        return;'),
     'no recent search takes the keys': ('TSAdvancedFindPanelController+History.m',
         '- (BOOL)acceptsFirstResponder { return self.selected; }', '- (BOOL)acceptsFirstResponder { return NO; }'),
 }
