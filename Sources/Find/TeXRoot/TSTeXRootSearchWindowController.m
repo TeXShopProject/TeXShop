@@ -506,10 +506,9 @@
     [self.setPopUp addItemsWithTitles:names];
     if (chosen)
         [self.setPopUp selectItemWithTitle:chosen];
-    self.setPopUp.enabled = names.count > 0;
-    self.editSetButton.enabled = chosen != nil;
     self.setName = chosen;
     [self updateRuleCount];
+    [self updateControlsForReplacing];
 }
 
 - (void)updateRuleCount
@@ -526,7 +525,6 @@
 - (void)setChosen:(NSPopUpButton *)sender
 {
     self.setName = sender.titleOfSelectedItem;
-    self.editSetButton.enabled = self.setName != nil;
     [self updateRuleCount];
     NSString *name = self.setName;
     self.model.multipleReplace = name ? [self.library setNamed:name error:NULL] : nil;
@@ -542,9 +540,9 @@
 
 - (void)editSet:(id)sender
 {
-    NSString *name = self.setName;
-    if (name && self.editSetHandler)
-        self.editSetHandler(name);
+    // With no set yet, the Multiple Replace window opens all the same, so a set can be made there.
+    if (self.editSetHandler)
+        self.editSetHandler(self.setName);
 }
 
 #pragma mark Popovers

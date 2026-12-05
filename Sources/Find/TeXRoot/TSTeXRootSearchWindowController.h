@@ -42,8 +42,9 @@ NS_SWIFT_NAME(TeXRootSearchWindowController)
 @property (nonatomic, copy, nullable) void (^showItemHandler)(TSTeXRootSearchFileResult *file, TSTeXRootSearchItem *item, BOOL front);
 /// "Open Help" in the question mark's popover.
 @property (nonatomic, copy, nullable) void (^openHelpHandler)(void);
-/// "Edit…" of Multiple Replace mode: shows the set in the Multiple Replace window.
-@property (nonatomic, copy, nullable) void (^editSetHandler)(NSString *name);
+/// "Edit…" of Multiple Replace mode: shows the set in the Multiple Replace window; with no set (`name` nil) the window
+/// is shown so that one can be made.
+@property (nonatomic, copy, nullable) void (^editSetHandler)(NSString *_Nullable name);
 /// Replace All, when it can be pressed: TeXShop calls -beginReplaceAll.
 @property (nonatomic, copy, nullable) void (^replaceAllHandler)(TSTeXRootSearchWindowController *controller);
 
