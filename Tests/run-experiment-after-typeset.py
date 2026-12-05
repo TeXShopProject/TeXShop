@@ -28,6 +28,7 @@ MUTATIONS = {
     'return-to-any-window': ('    if (origin == scrapWindow || console)\n', '    if (YES)\n'),
     'reopen-closed-console': (' && [origin isVisible];', ';'),
     'not-hidden-on-deactivate': ('    [scrapPDFWindow setHidesOnDeactivate:YES];\n', ''),
+    'hidden-source-skipped': ('    if (origin == scrapWindow || console)\n', '    if ((origin == scrapWindow && [origin isVisible]) || console)\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -327,6 +328,14 @@ int main(void) { @autoreleasepool {
     check(waitFor(^BOOL{ return !console.job.active; }), @"console closed: the job ends");
     waitSeconds(0.15);
     check(!consoleWindow.isVisible && d->scrapPDFWindow.isKeyWindow, @"console closed: not opened again, the Preview is key");
+    // The panels hidden while typesetting (TeXShop no longer active): the source still gets the keyboard back.
+    afterTypeset = 2; consoleBehavior = 1;
+    begin(YES, NO);
+    [d typesetScript:@"sleep 0.3; printf pdf > file.pdf"];
+    [d->scrapWindow orderOut:nil]; [d->scrapPDFWindow orderOut:nil];
+    check(waitFor(^BOOL{ return !console.job.active; }), @"hidden panels: the job ends");
+    waitSeconds(0.15);
+    check(d->scrapWindow.isKeyWindow && selectionKept(), @"hidden panels: the source gets the keyboard back");
     // Typeset from the Preview: it stays key.
     begin(YES, NO); [d->scrapPDFWindow makeKeyAndOrderFront:nil];
     check(typeset(writes) && d->scrapPDFWindow.isKeyWindow, @"from the Preview: the Preview stays key");
@@ -350,7 +359,7 @@ int main(void) { @autoreleasepool {
     if (failures) return 1;
     puts("PASS: Experiment typesetting follows After Typesetting (Activate Preview, Continue Editing, Show Preview and return) "
          "with each Show Console, first typeset and no PDF; returns to the source with its selection or to the console, "
-         "not to a closed console or another window; Command-0 and the wait at ? unchanged (production console, nib panels, no displayed windows)");
+         "not to a closed console or another window, also to a hidden source; Command-0 and the wait at ? unchanged (production console, nib panels, no displayed windows)");
 } return 0; }
 '''.replace('TYPESET_END', typeset_end).replace('METHOD', method)
 
