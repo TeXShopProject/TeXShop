@@ -985,6 +985,28 @@ static NSDictionary<TSPreferenceKey, id> *TSEngineProfileSettingsNow(NSUserDefau
     return settings;
 }
 
+// The menu shows the profile of a command while it is typed, before it is saved: the setting of the field being typed
+// in counts as the field would store it, and a text that cannot be saved matches no profile. Saving stays as it was:
+// Return, leaving the field or Settings, and closing Settings.
+- (TSEngineProfile)engineProfileShownForSettings:(NSDictionary<TSPreferenceKey, id> *)stored defaults:(NSUserDefaults *)defaults
+{
+    NSDictionary<TSPreferenceKey, id> *left = self.engineProfileLeftSettings;
+    NSControl *field = self.inputEditing.editedField;
+    TSPreferenceInput *rule = field == nil ? nil : [self.inputRules objectForKey:field];
+    if (field == nil || rule == nil || ![TSEngineProfileKeys() containsObject:rule.key]) {
+        if (left != nil && [stored isEqual:left]) return TSEngineProfileNone;
+        return TSEngineProfileMatchingSettings(defaults, NULL);
+    }
+    NSText *editor = field.currentEditor;
+    TSPreferenceInputValue *typed = [rule validatedValue:editor != nil ? editor.string : field.stringValue];
+    if (typed == nil) return TSEngineProfileNone;
+    id value = [rule objectAfterStoringValue:typed inDefaults:defaults];
+    NSMutableDictionary<TSPreferenceKey, id> *shown = [stored mutableCopy];
+    shown[rule.key] = value;
+    if (left != nil && [shown isEqual:left]) return TSEngineProfileNone;
+    return TSEngineProfileMatchingSettingsReplacing(defaults, rule.key, value, NULL);
+}
+
 - (void)refreshEngineProfileFromDefaults:(NSUserDefaults *)defaults
 {
     NSPopUpButton *popup = self.engineProfilePopup;
@@ -995,11 +1017,10 @@ static NSDictionary<TSPreferenceKey, id> *TSEngineProfileSettingsNow(NSUserDefau
         [popup selectItemWithTag:self.engineProfileAsked];
         return;
     }
-    TSEngineProfile current = TSEngineProfileMatchingSettings(defaults, NULL);
-    if (self.engineProfileLeftSettings != nil) {
-        if ([TSEngineProfileSettingsNow(defaults) isEqual:self.engineProfileLeftSettings]) current = TSEngineProfileNone;
-        else self.engineProfileLeftSettings = nil;
-    }
+    NSDictionary<TSPreferenceKey, id> *stored = TSEngineProfileSettingsNow(defaults);
+    // The settings left by a profile are forgotten once a changed setting is saved, not while it is typed.
+    if (self.engineProfileLeftSettings != nil && ![stored isEqual:self.engineProfileLeftSettings]) self.engineProfileLeftSettings = nil;
+    TSEngineProfile current = [self engineProfileShownForSettings:stored defaults:defaults];
     // The menu is built again only when what it shows changes.
     BOOL hasCustom = [popup indexOfItemWithTag:TSEngineProfileNone] >= 0;
     if (popup.numberOfItems > 0 && popup.selectedItem != nil && popup.selectedTag == current && hasCustom == (current == TSEngineProfileNone)) return;
@@ -2899,6 +2920,8 @@ A tag of 0 means "no", a tag of 1 means "yes".
         if (strongSelf.endingPreferences) return;
         if (response == NSAlertSecondButtonReturn) {
             [strongSelf.inputEditing restoreField:field rule:rule defaults:SUD];
+            // The profile menu no longer shows the text that was restored.
+            [strongSelf refreshEngineProfileFromDefaults:SUD];
         }
     }];
 }
@@ -2923,6 +2946,9 @@ A tag of 0 means "no", a tag of 1 means "yes".
 - (void)controlTextDidChange:(NSNotification *)notification
 {
     [self controlTextDidBeginEditing:notification];
+    // The profile menu follows a command as it is typed; it is saved as before.
+    TSPreferenceInput *rule = [self.inputRules objectForKey:notification.object];
+    if (rule != nil && [TSEngineProfileKeys() containsObject:rule.key]) [self refreshEngineProfileFromDefaults:SUD];
 }
 
 - (BOOL)control:(NSControl *)control textShouldEndEditing:(NSText *)editor

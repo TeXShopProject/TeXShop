@@ -35,6 +35,9 @@ FOUNDATION_EXPORT BOOL TSEngineProfileKeyDecidesMatch(TSPreferenceKey key);
 /// The profile all of whose values the settings have now, key bindings aside, or TSEngineProfileNone (Custom).
 /// *latexmk tells which of its two forms they match.
 FOUNDATION_EXPORT TSEngineProfile TSEngineProfileMatchingSettings(NSUserDefaults *defaults, BOOL * _Nullable latexmk);
+/// The same with one setting replaced by value, as a field being typed in would store it; nil stands for the setting
+/// not set.
+FOUNDATION_EXPORT TSEngineProfile TSEngineProfileMatchingSettingsReplacing(NSUserDefaults *defaults, TSPreferenceKey replaced, id _Nullable value, BOOL * _Nullable latexmk);
 /// Whether the settings run latexmk now: the form of the matching profile, or, for commands
 /// typed by hand, whether the LaTeX command of the default method starts with latexmk.
 FOUNDATION_EXPORT BOOL TSEngineProfileSettingsUseLatexmk(NSUserDefaults *defaults);
