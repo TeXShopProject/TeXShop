@@ -60,6 +60,8 @@ MUTATIONS = {
     'the whole change shows the item alone': ('TSTeXRootSearchResultsList.m', '    if (isIncluded && mode == TSTeXRootSearchModeReplace && index != NSNotFound) {', '    if (NO) {'),
     'the whole change replaces the matches off': ('TSTeXRootSearchResultsList.m', '            return isIncluded(each, file);', '            return YES;'),
     'the whole change leaves out a joined line': ('TSTeXRootSearch.m', '        if (NSMaxRange(items[last].range) == end && end > contentsEnd && end < text.length)', '        if (NO)'),
+    'the whole change starts inside a CRLF': ('TSTeXRootSearch.m', "        if (before == '\\r' && firstCharacter == '\\n') {", '        if (NO) {'),
+    'the whole change leaves out the empty match at the end': ('TSTeXRootSearch.m', ' || (end == text.length && NSMaxRange(items[last].range) == end)', ''),
     'a document made read-only is replaced in': ('TSTeXRootReplaceRun.m', '        if (!main.isEditable)\n            [self.notEditable addObject:', '        if (NO)\n            [self.notEditable addObject:'),
 }
 
@@ -125,6 +127,8 @@ def main():
                 result = run(probe, mode, language)
                 out = '\n'.join(line for line in (result.stdout + result.stderr).splitlines() if 'sandbox_extension' not in line)
                 print(out)
+                if result.returncode != 0:
+                    print(f'FAIL {mode} ({language}): exit {result.returncode}')
                 failed |= result.returncode != 0
         if failed:
             print('FAIL: Replace All in the TeX sources of a root')

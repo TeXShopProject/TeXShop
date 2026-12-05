@@ -349,11 +349,22 @@ static NSArray<NSString *> *WholeOf(TSTeXRootSearchWindowController *window, TST
     return @[left.string ?: @"(none)", right.string ?: @"(none)"];
 }
 
-/// `lines` stand as whole lines in `text`.
+/// `lines` stand as whole lines in `text`: somewhere they start where a line starts, and end where a line's contents
+/// or the line itself ends (CR, LF, CRLF, NEL, U+2028 and U+2029 alike, never inside a CRLF).
 static BOOL HasLines(NSString *text, NSString *lines)
 {
-    NSString *wrapped = [NSString stringWithFormat:@"\n%@\n", lines];
-    return [[@"\n" stringByAppendingString:text] containsString:wrapped];
+    for (NSUInteger from = 0; from <= text.length;) {
+        NSRange found = [text rangeOfString:lines options:NSLiteralSearch range:NSMakeRange(from, text.length - from)];
+        if (found.location == NSNotFound)
+            return NO;
+        NSUInteger start = 0, lastEnd = 0, lastContentsEnd = 0;
+        [text getLineStart:&start end:NULL contentsEnd:NULL forRange:NSMakeRange(found.location, 0)];
+        [text getLineStart:NULL end:&lastEnd contentsEnd:&lastContentsEnd forRange:NSMakeRange(MAX(NSMaxRange(found), (NSUInteger)1) - 1, 0)];
+        if (start == found.location && (NSMaxRange(found) == lastEnd || NSMaxRange(found) == lastContentsEnd))
+            return YES;
+        from = found.location + 1;
+    }
+    return NO;
 }
 
 /// The whole change (⌘Y) shows the whole lines of an item as Replace All leaves them: every match on in them replaced,
@@ -372,6 +383,12 @@ static void TestWholeLines(void)
         // A line break replaced joins the next line; the last match off keeps its line break.
         {@",\n", @", ", 0, @"first,\nsecond,\nthird\n", @[@1],
          @[@[@"first,\nsecond,\nthird", @"first, second,\nthird"], @[@"first,\nsecond,\nthird", @"first, second,\nthird"]]},
+        // The last line break replaced, and an empty match at the end of the text after it (a thin mark before).
+        {@"(?<=a)\\n|\\z", @"X", TSRegexFindRegularExpression, @"a\n", @[],
+         @[@[@"a\n\u258F", @"aXX"], @[@"a\n\u258F", @"aXX"]]},
+        // An LF put in at the start of a line that follows a lone CR: the two make one CRLF, so the line before is taken in.
+        {@"qq", @"\nX", 0, @"a\rqq\n", @[],
+         @[@[@"a\rqq", @"a\r\nX"]]},
     };
     for (size_t c = 0; c < sizeof cases / sizeof cases[0]; c++) {
         MakeProject();
