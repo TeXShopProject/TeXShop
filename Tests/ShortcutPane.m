@@ -890,6 +890,30 @@ int main(int argc,char **argv){@autoreleasepool{
   REQUIRE([pane.table viewAtColumn:shortcutColumn row:firstRow makeIfNecessary:NO]==pane.recordingCell && [pane.recorder isDescendantOf:pane.table]);
   NSString *firstShown=[TSShortcutStore displayKey:@"k" modifiers:C];
   REQUIRE([pane.recorder.shortcut isEqual:firstShown] && [pane.recorder.accessibilityValue isEqual:firstShown] && !pane.recorder.removeButton.hidden && pane.recordingWarning.hidden);
+  // The selected row of the list with the focus is drawn for a dark background, and AppKit has its controls drawn
+  // white. The key and the remove button stand on the white field: they stay drawn in their own colors, the button in
+  // front of the field and clear of the key, also once the window is layer-backed as on screen.
+  {NSButton *rb=pane.recorder.removeButton;NSTextField *keyText=pane.recorder.label;NSView *content=shell.window.contentView;BOOL layered=content.wantsLayer;content.wantsLayer=YES;
+   NSTableRowView *rowView=[pane.table rowViewAtRow:firstRow makeIfNecessary:NO];REQUIRE(rowView.selected);
+   NSBitmapImageRep *(^drawn)(void)=^NSBitmapImageRep *{[shell.window display];[pane.table layoutSubtreeIfNeeded];
+     NSBitmapImageRep *rep=[pane.recorder bitmapImageRepForCachingDisplayInRect:pane.recorder.bounds];[pane.recorder cacheDisplayInRect:pane.recorder.bounds toBitmapImageRep:rep];return rep;};
+   rowView.emphasized=NO;NSBitmapImageRep *plain=drawn();rowView.emphasized=YES;NSBitmapImageRep *rep=drawn();
+   REQUIRE(rowView.interiorBackgroundStyle==NSBackgroundStyleEmphasized);
+   REQUIRE(rb.cell.backgroundStyle==NSBackgroundStyleNormal && rb.cell.interiorBackgroundStyle==NSBackgroundStyleNormal);
+   REQUIRE(keyText.cell.backgroundStyle==NSBackgroundStyleNormal && keyText.cell.interiorBackgroundStyle==NSBackgroundStyleNormal);
+   REQUIRE(!rb.isHiddenOrHasHiddenAncestor && rb.alphaValue==1 && pane.recorder.subviews.lastObject==rb && NSContainsRect(pane.recorder.bounds,[rb alignmentRectForFrame:rb.frame]) && NSMaxX(keyText.frame)<=NSMinX(rb.frame)+.5);
+   CGFloat scale=rep.pixelsWide/NSWidth(pane.recorder.bounds);NSUInteger ink=0,changed=0;
+   for(NSInteger y=0;y<rep.pixelsHigh;y++)for(NSInteger x=0;x<rep.pixelsWide;x++){
+     NSColor *now=[[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace],*before=[[plain colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+     if(x>=NSMinX(rb.frame)*scale && x<NSMaxX(rb.frame)*scale && now.brightnessComponent<.8)ink++;
+     if(fabs(now.redComponent-before.redComponent)+fabs(now.greenComponent-before.greenComponent)+fabs(now.blueComponent-before.blueComponent)>.03)changed++;}
+   // The ⊖ is drawn, and the field looks the same whether the row is emphasized or not.
+   REQUIRE(ink>=40);REQUIRE(changed==0);
+   rowView.emphasized=NO;content.wantsLayer=layered;}
+  // The field is the one element with the key; the key's text is not a second one, the remove button is.
+  {NSArray *children=NSAccessibilityUnignoredChildren(pane.recorder.accessibilityChildren ?: @[]);
+   BOOL hasButton=NO;for(id child in children) if(child==pane.recorder.removeButton || child==pane.recorder.removeButton.cell) hasButton=YES;
+   REQUIRE(pane.recorder.isAccessibilityElement && ![children containsObject:pane.recorder.label] && ![children containsObject:pane.recorder.label.cell] && hasButton);}
   NSDictionary *saved=[TSIsolatedAppKitDefaults.values copy];
   // Escape ends recording, keeps the shortcut and gives the list the focus.
   REQUIRE([shell.window performKeyEquivalent:Event(@"\033",0,53)]);
