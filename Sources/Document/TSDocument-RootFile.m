@@ -337,7 +337,7 @@
 }
 
 // The root this file names now, as Typeset and Show Console find it: "% !TEX root" (or the old
-// "%SourceDoc "), else the .texshop file; nil: none.
+// "%SourceDoc "), else, also when that names this file itself, the .texshop file; nil: none.
 - (NSString *)namedRootPath
 {
 	NSString *documentPath = self.fileURL.path;
@@ -345,11 +345,12 @@
 		return nil;
 	TSRootFileSpecifier *specifier = [TSRootFileResolver specifierInSource:self.textStorage.string
 	                                                     allowingSourceDoc:[SUD boolForKey:UseOldHeadingCommandsKey]];
-	if (specifier != nil) {
-		if (specifier.value.length == 0)
-			return nil;
-		return [self decodeFile:specifier.value homePath:[documentPath stringByDeletingLastPathComponent]
-		                    job:[[documentPath lastPathComponent] stringByDeletingPathExtension]];
+	if (specifier != nil && specifier.value.length > 0) {
+		NSString *path = [self decodeFile:specifier.value homePath:[documentPath stringByDeletingLastPathComponent]
+		                              job:[[documentPath lastPathComponent] stringByDeletingPathExtension]];
+		// -checkRootFile:forTask: finds this file open and gives up, and the .texshop file is read next.
+		if (![self isFileAtRootPath:path])
+			return path;
 	}
 	return [self projectRootPath];
 }

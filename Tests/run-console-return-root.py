@@ -28,15 +28,15 @@ MUTATIONS = {
     # The .texshop file is not read.
     'no-project': ('\treturn [self projectRootPath];\n}', '\treturn nil;\n}'),
     # The .texshop file wins over "% !TEX root", unlike Typeset.
-    'project-first': ('\tif (specifier != nil) {', '\tif (specifier != nil && [self projectRootPath] == nil) {'),
+    'project-first': ('\tif (specifier != nil && specifier.value.length > 0) {', '\tif (specifier != nil && specifier.value.length > 0 && [self projectRootPath] == nil) {'),
     # Names are compared without the NFC setting of Typeset.
     'no-nfc': ('\tif ([SUD boolForKey:AutomaticUTF8MACtoUTF8ConversionKey])', '\tif (NO)'),
     # A file that names itself is its own child.
     'self-root': ('\tif (root == self)\n\t\treturn NO;\n', ''),
     # "%SourceDoc " is read also when UseOldHeadingCommands is off.
     'sourcedoc-always': ('allowingSourceDoc:[SUD boolForKey:UseOldHeadingCommandsKey]]', 'allowingSourceDoc:YES]'),
-    # An empty "%SourceDoc " is given to the resolver, which raises.
-    'empty-value': ('\t\tif (specifier.value.length == 0)\n\t\t\treturn nil;\n', ''),
+    # "% !TEX root" naming this file itself ends the search, unlike Show Console, which reads .texshop next.
+    'self-no-fallback': ('\t\tif (![self isFileAtRootPath:path])\n\t\t\treturn path;', '\t\treturn path;'),
     # The root is not compared at all: any file naming a root is a child.
     'any-root': ('return path != nil && [root isFileAtRootPath:path];', 'return path != nil;'),
 }
@@ -104,6 +104,7 @@ int main(void) { @autoreleasepool {
     TSDocument *project = Doc(@"projected.tex", @"No comment.\n"); Project(@"projected.texshop", @"main.tex\n");
     TSDocument *both = Doc(@"both.tex", @"% !TEX root = 4-loop.tex\n"); Project(@"both.texshop", @"main.tex\n");
     TSDocument *selfNamed = Doc(@"self.tex", @"% !TEX root = self.tex\n");
+    TSDocument *selfProject = Doc(@"selfp.tex", @"% !TEX root = selfp.tex\n"); Project(@"selfp.texshop", @"main.tex\n");
     TSDocument *old = Doc(@"old.tex", @"%SourceDoc main.tex\nx\n");
     TSDocument *empty = Doc(@"empty.tex", @"%SourceDoc \n");
     TSDocument *untitled = [TSDocument new]; untitled.textStorage = [[NSTextStorage alloc] initWithString:@"% !TEX root = main.tex\n"];
@@ -118,6 +119,10 @@ int main(void) { @autoreleasepool {
     Expect(@"% !TEX root wins over .texshop: 4-loop", both, loop, YES);
     Expect(@"% !TEX root wins over .texshop: not main", both, main, NO);
     Expect(@"a file naming itself is not its own child", selfNamed, selfNamed, NO);
+    Expect(@"a file naming itself names nothing else", selfNamed, main, NO);
+    // Show Console finds this file itself open for "% !TEX root" and goes on to .texshop.
+    Expect(@"naming itself, .texshop names main", selfProject, main, YES);
+    Expect(@"naming itself with .texshop is still not its own child", selfProject, selfProject, NO);
     Expect(@"%SourceDoc ignored while UseOldHeadingCommands is off", old, main, NO);
     [SUD setBool:YES forKey:UseOldHeadingCommandsKey];
     Expect(@"%SourceDoc read while UseOldHeadingCommands is on", old, main, YES);
@@ -165,4 +170,4 @@ with tempfile.TemporaryDirectory(prefix='texshop-console-return-root-') as tmp:
         if r.returncode:
             raise SystemExit(r.stdout + r.stderr)
         print('PASS: files naming the root by % !TEX root, ../ path, .texshop and %SourceDoc (setting), % !TEX root before '
-              '.texshop, unrelated and self-naming files, untitled documents, the unsaved text, NFC names as Typeset compares them')
+              '.texshop, .texshop after a % !TEX root naming the file itself, unrelated and self-naming files, untitled documents, the unsaved text, NFC names as Typeset compares them')
