@@ -255,6 +255,7 @@
 @property (strong) NSPopUpButton *alternateEnginePopup;
 @property (strong) NSButton *editAlternateEnginesButton;
 @property (strong) NSButton *alternateEngineInfoButton;
+@property (strong) NSButton *programLineInfoButton;
 @property (strong) NSTextField *makeIndexEngineField;
 @property (strong) NSTextField *metaPostEngineField;
 @property (strong) NSTextField *sparkleLastCheckField;
@@ -338,6 +339,7 @@
 - (IBAction)latexScriptProgramChanged:sender;
 - (IBAction)alternateEngineChosen:(NSPopUpButton *)sender;
 - (IBAction)showAlternateEngineInfo:(NSButton *)sender;
+- (IBAction)showProgramLineInfo:(NSButton *)sender;
 - (IBAction)defaultScriptChanged:sender;
 - (IBAction)syncChanged:sender;
 // - (IBAction)defaultMetaPostChanged:sender;

@@ -826,7 +826,7 @@ The Typesetting category (\cref{fig:SettingsTypesetting}) is described in detail
    \label{fig:SettingsTypesetting}
 \end{figure}
 
-{\bf Engine} \mnu{Engine Profile} sets up typesetting for one engine in one step; see below. \mnu{Typeset New Documents With} is what the toolbar selects beside the Typeset button when a document opens; a \verb|% !TEX program| line in the document takes precedence. \mnu{Engine File} is the engine used when Engine File is chosen there. \mnu{Typesetting Method} is Direct PDF, Via DVI or Personal Script, and \mnu{Alternate Engine} is the engine used by \mnu{Typeset}\To\mnu{Typeset with Alternate Engine}. The \mnu{Edit Engine List\ldots} buttons beside the two engine menus open the folder of engine files.
+{\bf Engine} \mnu{Engine Profile} sets up typesetting for one engine in one step; see below. \mnu{Typeset New Documents With} is what the toolbar selects beside the Typeset button when a document opens; a \verb|% !TEX program| line in the document takes precedence. The info button beside its name explains that line (\cref{sec:choosing-program}). \mnu{Engine File} is the engine used when Engine File is chosen there. \mnu{Typesetting Method} is Direct PDF, Via DVI or Personal Script, and \mnu{Alternate Engine} is the engine used by \mnu{Typeset}\To\mnu{Typeset with Alternate Engine}. The \mnu{Edit Engine List\ldots} buttons beside the two engine menus open the folder of engine files.
 
 {\bf After Typesetting} chooses which window comes forward when typesetting ends: \mnu{Bring Preview Forward}, \mnu{Continue Editing}, or \mnu{Show Preview and Return to Original Window}.
 
@@ -987,23 +987,25 @@ To change the program of one document, choose another program in the toolbar; th
 \begin{verbatim}
      % !TEX program = pdflatex
 \end{verbatim}
-in one of its first twenty lines. The form \verb|% !TEX TS-program =| is read the same way. Such a line takes precedence over the toolbar and the settings. Besides the names of engine files, it accepts these names for the built-in programs:
+in one of its first twenty lines. The form \verb|% !TEX TS-program =| is read the same way. Such a line takes precedence over the toolbar and the settings, except when BibTeX or MakeIndex is chosen in the toolbar, and when \mnu{Typeset}\To\mnu{plain TeX}, \mnu{LaTeX} or \mnu{MetaPost} is chosen; these run what they name. In a file that has another file as its root file, however, these menu items typeset the root file, and the line in the root file is used. Besides the names of engine files, it accepts these names for the built-in programs:
 
 \begin{center}
 \begin{tabular}{ll}
-\verb|pdflatex| & \LaTeX, Direct PDF\\
-\verb|latex| & \LaTeX, Via DVI\\
-\verb|personallatex| & \LaTeX, Personal Script\\
-\verb|pdftex| & plain \TeX, Direct PDF\\
-\verb|tex| & plain \TeX, Via DVI\\
-\verb|personaltex| & plain \TeX, Personal Script\\
-\verb|bibtex| & BibTeX\\
-\verb|makeindex| & MakeIndex\\
+\verb|pdftex| & plain \TeX\ (Direct PDF)\\
+\verb|pdflatex| & \LaTeX\ (Direct PDF)\\
+\verb|tex| & plain \TeX\ (Via DVI)\\
+\verb|latex| & \LaTeX\ (Via DVI)\\
+\verb|personaltex| & plain \TeX\ program (Personal Script)\\
+\verb|personallatex| & \LaTeX\ program (Personal Script)\\
+\verb|bibtex| & BibTeX Engine\\
+\verb|makeindex| & Index Program\\
 \verb|metapost| & MetaPost\\
 \end{tabular}
 \end{center}
 
 Do not give an engine file one of these names. \Cref{sec:typesetting-with-engine} says more about the line and the \mnu{Set Typesetting Program…} macro that writes it.
+
+Each built-in name corresponds to the field of \mnu{Settings}\To\mnu{Typesetting} that the table shows, in the order the fields appear there. In a file whose \verb|% !TEX root| line specifies another file as the root file, a \verb|% !TEX TS-program| line is not used; the line in the root file is used. The info button beside \mnu{Typeset New Documents With} in \mnu{Settings}\To\mnu{Typesetting} shows these names with their fields and examples of engine files bundled with TeXShop.
 
 \section{Direct PDF and Via DVI}\label{sec:direct-pdf-via-dvi}
 
@@ -1157,7 +1159,7 @@ To tie a document to an engine, put a line like this in one of its first twenty 
 \begin{verbatim}
      % !TEX program = XeLaTeX
 \end{verbatim}
-\cmdkey-T then always typesets the document with that engine. The name is the name of the engine file without \verb|.engine|; case does not matter. The names of the built-in programs, such as \verb|pdflatex| and \verb|tex|, are listed in \cref{sec:choosing-program}. The line takes precedence over the toolbar, the settings and \mnu{Typeset with Alternate Engine}. The older form \verb|% !TEX TS-program =| is read the same way. In a project with a root file, only the root file needs the line (\cref{chap:projects}).
+\cmdkey-T then always typesets the document with that engine. The name is the name of the engine file without \verb|.engine|; case does not matter. The names of the built-in programs, such as \verb|pdflatex| and \verb|tex|, are listed in \cref{sec:choosing-program}. The line takes precedence over the toolbar, the settings and \mnu{Typeset with Alternate Engine}, with the exceptions given in \cref{sec:choosing-program}. The older form \verb|% !TEX TS-program =| is read the same way. In a project with a root file, only the root file needs the line (\cref{chap:projects}).
 
 Write the line exactly as shown, with one space on each side of the equals sign. The \mnu{Set Typesetting Program…} macro in the \mnu{Macros} menu writes a program line for you: it lists the built-in programs and the engines, and puts a line in the older form, such as \verb|% !TEX TS-program = xelatex|, at the top of the document for the one you choose. It replaces an earlier \verb|% !TEX TS-program| line, but not a \verb|% !TEX program| line; delete such a line yourself, so that the document has only one program line.
 

@@ -277,6 +277,7 @@
 "catalog.typesetting.0.4.search" = "Stabilește comenzile de compilare, comanda kpsewhich, motorul BibTeX, programul pentru index, MetaPost și conversia în \\UTF / \\CID din pachetul otf. Profilurile japoneze stabilesc și UTF-8 drept codificare a documentelor noi, dicționarul și conversia UTF-8-MAC.";
 "catalog.typesetting.0.0.title" = "Compilați documentele noi cu";
 "catalog.typesetting.0.0.note" = "Ce alege bara de instrumente lângă Compilare când se deschide un document. O linie % !TEX TS-program din document are prioritate.";
+"catalog.typesetting.0.0.info" = "Despre linia % !TEX TS-program";
 "catalog.typesetting.0.1.title" = "Fișier de motor";
 "catalog.typesetting.0.1.note" = "Folosit când mai sus este ales Fișier de motor.";
 "catalog.typesetting.0.1.button" = "Editați lista de motoare…";
