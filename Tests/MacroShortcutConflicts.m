@@ -12,7 +12,7 @@ NSMutableString *filterYenToBackslash(NSString *aString) { return [aString mutab
 #import <objc/runtime.h>
 static NSEvent *(^eventMonitor)(NSEvent *);
 static NSWindow *modalTestWindow;
-static NSModalResponse modalAnswer;
+static NSModalResponse modalAnswer, expectedEscape = NSAlertFirstButtonReturn;
 static BOOL monitorRemoved;
 static id AddMonitor(id self, SEL cmd, NSEventMask mask, NSEvent *(^handler)(NSEvent *)) { eventMonitor=[handler copy]; return @"test"; }
 static void RemoveMonitor(id self, SEL cmd, id token) { monitorRemoved=YES; eventMonitor=nil; }
@@ -26,7 +26,7 @@ static void StopModal(id self, SEL cmd, NSModalResponse answer) { modalAnswer=an
     NSEvent *other=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil characters:@"x" charactersIgnoringModifiers:@"x" isARepeat:NO keyCode:7];
     REQUIRE(eventMonitor(other)==other);
     NSEvent *escape=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil characters:@"\e" charactersIgnoringModifiers:@"\e" isARepeat:NO keyCode:53];
-    REQUIRE(!eventMonitor(escape) && modalAnswer==NSAlertFirstButtonReturn);
+    REQUIRE(!eventMonitor(escape) && modalAnswer==expectedEscape);
     return modalAnswer;
 }
 @end
@@ -38,8 +38,12 @@ static void CheckEscape(void) {
     REQUIRE([alert.buttons[0].keyEquivalent isEqual:@"\r"]);
     REQUIRE(TSRunShortcutAlert(alert)==NSAlertFirstButtonReturn && monitorRemoved);
     // With a button whose key equivalent is Escape (Cancel on the leading side), Escape presses that button.
-    NSAlert *withCancel=[NSAlert new]; [withCancel addButtonWithTitle:@"OK"]; [withCancel addButtonWithTitle:@"Cancel"].keyEquivalent=@"\e";
+    InvisibleAlert *withCancel=[InvisibleAlert new]; [withCancel addButtonWithTitle:@"OK"]; [withCancel addButtonWithTitle:@"Cancel"].keyEquivalent=@"\e";
     REQUIRE(TSShortcutAlertEscapeResponse(withCancel)==NSAlertSecondButtonReturn && TSShortcutAlertEscapeResponse(alert)==NSAlertFirstButtonReturn);
+    // Through the event monitor of TSRunShortcutAlert, too: Escape stops the alert with Cancel's answer.
+    monitorRemoved=NO; modalAnswer=0; expectedEscape=NSAlertSecondButtonReturn;
+    REQUIRE(TSRunShortcutAlert(withCancel)==NSAlertSecondButtonReturn && monitorRemoved);
+    expectedEscape=NSAlertFirstButtonReturn;
     for(int i=0;i<4;i++) method_setImplementation(methods[i],originals[i]);
     modalTestWindow=nil;
     puts("PASS: Return is safe; Escape returns to editing and removes the temporary event monitor");
