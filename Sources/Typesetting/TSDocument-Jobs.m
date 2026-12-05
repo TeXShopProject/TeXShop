@@ -1368,9 +1368,16 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 	else
 		isExecutable = [[NSFileManager defaultManager] isExecutableFileAtPath: filename];
 	if (filename == nil || [filename length] == 0 || isExecutable == FALSE) {
+        // The programs of the Personal Scripts, read as the typesetting reads them.
+        NSMutableArray<NSString *> *personalPrograms = [NSMutableArray array];
+        for (NSString *key in @[LatexScriptCommandKey, TexScriptCommandKey]) {
+            NSString *program = [self separate:[[SUD stringForKey:key] stringByExpandingTildeInPath] into:[NSMutableArray array]];
+            if (program.length > 0)
+                [personalPrograms addObject:program];
+        }
         NSBeginAlertSheet(NSLocalizedString(@"Can't find required tool.", @"Can't find required tool."),
                           nil, nil, nil, [textView window], nil, nil, nil, nil, @"%@",
-                          TSMissingProgramAdvice(leafname, filename, [SUD stringForKey:TetexBinPath]));
+                          TSMissingProgramAdvice(leafname, filename, personalPrograms));
         return FALSE;
     }
 	
