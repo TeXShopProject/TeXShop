@@ -25,7 +25,7 @@ from source_tree import include_args
 from mutation_outcome import broken, replace_counted, require_failed_check
 
 MUTATIONS = ['square-line', 'no-window-corners', 'no-mark-corners',
-             'window-radius-10', 'not-redrawn-when-moved', 'thick-line']
+             'window-radius-10', 'not-redrawn-when-moved', 'thick-line', 'no-full-screen-guard', 'only-inner-mark']
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=MUTATIONS)
 args = parser.parse_args()
@@ -61,6 +61,12 @@ elif args.mutation == 'window-radius-10':
 elif args.mutation == 'not-redrawn-when-moved':
     line_class = mutate(line_class, '''        self.originInWindow = origin;
         self.needsDisplay = YES;''', '''        self.originInWindow = origin;''')
+elif args.mutation == 'no-full-screen-guard':
+    glass_source = mutate(glass_source, '    if (window == nil || (window.styleMask & NSWindowStyleMaskFullScreen))\n        return 0;\n    if (@available(macOS 27.0, *))',
+                          '    if (window == nil)\n        return 0;\n    if (@available(macOS 27.0, *))')
+elif args.mutation == 'only-inner-mark':
+    line_class = mutate(line_class, '    for (NSView *view = self.superview; view.superview != nil; view = view.superview)',
+                        '    for (NSView *view = self.superview; view.superview != nil && ![view isKindOfClass: [NSSplitView class]]; view = view.superview)')
 elif args.mutation == 'thick-line':
     line_class = mutate(line_class, '        edge.lineWidth = 4;', '        edge.lineWidth = 6;')
 
@@ -128,21 +134,26 @@ static BOOL IsAccent(NSUInteger px[4]) {
 
 // Checks the line of `part` against what can be seen of it: inside the line's frame, inside the window's
 // rounded shape, and not painted over by the mark.
-static void CheckLine(NSString *name, NSView *part, NSView *mark, CGFloat windowRadius) {
+static void CheckLine(NSString *name, NSView *part, NSArray<NSView *> *marks, CGFloat windowRadius) {
     TSActivePartLine *line = nil;
     for (NSView *subview in part.subviews) if ([subview isKindOfClass:TSActivePartLine.class]) line = (TSActivePartLine *)subview;
     [line placeInPart];
     NSWindow *window = part.window;
-    NSBitmapImageRep *drawn = Drawn(line), *markDrawn = Drawn(mark), *shape = windowRadius > 0 ? WindowShape(window, windowRadius) : nil;
+    NSBitmapImageRep *drawn = Drawn(line), *shape = windowRadius > 0 ? WindowShape(window, windowRadius) : nil;
+    NSMutableArray<NSBitmapImageRep *> *marksDrawn = [NSMutableArray array];
+    for (NSView *mark in marks) [marksDrawn addObject:Drawn(mark)];
     NSInteger W = drawn.pixelsWide, H = drawn.pixelsHigh;
     // Whether each pixel of the line's frame can be seen.
     BOOL *seen = calloc(W * H, sizeof(BOOL));
     for (NSInteger y = 0; y < H; y++)
         for (NSInteger x = 0; x < W; x++) {
             NSPoint p = NSMakePoint((x + 0.5) / 2, NSHeight(line.bounds) - (y + 0.5) / 2);
-            NSUInteger px[4];
-            Pixel(markDrawn, mark, [line convertPoint:p toView:mark], px);
-            BOOL painted = px[3] > 127;
+            BOOL painted = NO;
+            for (NSUInteger m = 0; m < marks.count; m++) {
+                NSUInteger px[4];
+                Pixel(marksDrawn[m], marks[m], [line convertPoint:p toView:marks[m]], px);
+                if (px[3] > 127) painted = YES;
+            }
             BOOL inside = YES;
             if (shape) {
                 NSPoint w = [line convertPoint:p toView:nil];
@@ -195,6 +206,15 @@ static void CountRedisplays(void) {
     }), "v@:c");
 }
 
+// A window that says it is in full screen, without going there, once it is made: AppKit makes the frame
+// of a window in full screen without rounded corners.
+@interface FullScreenWindow : NSWindow
+@property BOOL saysFullScreen;
+@end
+@implementation FullScreenWindow
+- (NSWindowStyleMask)styleMask { return super.styleMask | (self.saysFullScreen ? NSWindowStyleMaskFullScreen : 0); }
+@end
+
 @interface PlainView : NSView
 @property (strong) NSColor *color;
 @end
@@ -240,6 +260,13 @@ int main(int argc, char **argv) { @autoreleasepool {
     // The radius of the window's corners.
     {
         Check(TSDocumentWindowCornerRadius(nil) == 0, @"no window has no rounded corners");
+        FullScreenWindow *full = [[FullScreenWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 500)
+            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing:NSBackingStoreBuffered defer:NO];
+        full.releasedWhenClosed = NO;
+        Check(TSDocumentWindowCornerRadius(full) > 0 || major < 26, @"the same window out of full screen has rounded corners");
+        full.saysFullScreen = YES;
+        Check(TSDocumentWindowCornerRadius(full) == 0, @"a window in full screen has no rounded corners");
+        [full close];
         NSSplitView *split; TSSplitDividerMark *mark;
         NSWindow *window = MakeWindow(NO, NSMakeRect(0, 0, 600, 500), 0, &split, &mark);
         CGFloat radius = TSDocumentWindowCornerRadius(window);
@@ -276,13 +303,47 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSWindow *window = MakeWindow(cases[i].vertical, cases[i].split, cases[i].which, &split, &mark);
         [split setPosition:(cases[i].vertical ? 300 : 250) ofDividerAtIndex:0];
         [mark place];
-        CheckLine(@(cases[i].name), split.subviews[cases[i].which], mark, TSDocumentWindowCornerRadius(window));
+        CheckLine(@(cases[i].name), split.subviews[cases[i].which], @[mark], TSDocumentWindowCornerRadius(window));
         // The mark rounds off the corners at the divider's ends: the line goes around them.
         __block int corners = 0;
         [mark enumerateRoundedCornersInWindow:^(NSPoint corner, NSPoint center) { corners++; }];
         Check(corners == 4, [NSString stringWithFormat:@"%s: the mark tells the four corners it rounds off (%d)", cases[i].name, corners]);
         [window close];
     }
+
+    // Splits inside a split, as in the single window: the source or the Preview split inside one side.
+    // The mark of the outer divider rounds off the corners of the inner parts beside it.
+    for (int side = 0; side < 2; side++)
+        for (int inner = 0; inner < 2; inner++)
+            for (NSUInteger which = 0; which < 2; which++) {
+                NSSplitView *outer; TSSplitDividerMark *outerMark;
+                NSWindow *window = MakeWindow(YES, NSMakeRect(0, 0, 600, 500), 0, &outer, &outerMark);
+                [outer.subviews[0].subviews.lastObject removeFromSuperview];
+                NSView *holder = outer.subviews[side];
+                NSSplitView *split = [[NSSplitView alloc] initWithFrame:holder.bounds];
+                split.vertical = inner == 1;
+                split.dividerStyle = NSSplitViewDividerStyleThick;
+                split.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+                for (int i = 0; i < 2; i++) {
+                    PlainView *part = [[PlainView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+                    part.color = NSColor.whiteColor;
+                    [split addSubview:part];
+                }
+                [holder addSubview:split];
+                [split adjustSubviews];
+                TSSplitDividerMark *mark = [[TSSplitDividerMark alloc] initWithSplitView:split];
+                [outer setPosition:300 ofDividerAtIndex:0];
+                [split setPosition:(inner ? 150 : 250) ofDividerAtIndex:0];
+                [outerMark place];
+                [mark place];
+                TSActivePartLine *line = [[TSActivePartLine alloc] initWithFrame:NSZeroRect];
+                line.autoresizingMask = NSViewNotSizable;
+                [split.subviews[which] addSubview:line positioned:NSWindowAbove relativeTo:nil];
+                line.shown = YES;
+                NSString *name = [NSString stringWithFormat:@"%@ side, parts %@, %@ part", side ? @"right" : @"left", inner ? @"side by side" : @"one above the other", which ? @"second" : @"first"];
+                CheckLine(name, split.subviews[which], @[mark, outerMark], TSDocumentWindowCornerRadius(window));
+                [window close];
+            }
 
     // In dark windows too.
     {
@@ -293,7 +354,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         [split setPosition:250 ofDividerAtIndex:0];
         [mark place];
         [window.contentView.superview.effectiveAppearance performAsCurrentDrawingAppearance:^{
-            CheckLine(@"lower part, dark", split.subviews[1], mark, TSDocumentWindowCornerRadius(window));
+            CheckLine(@"lower part, dark", split.subviews[1], @[mark], TSDocumentWindowCornerRadius(window));
         }];
         [window close];
     }
