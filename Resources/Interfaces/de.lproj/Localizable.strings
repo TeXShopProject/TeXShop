@@ -51,8 +51,7 @@
 "The file encoding changed; characters can be lost if the wrong encoding is used." = "Die Dateicodierung hat sich geändert. Einige Zeichen können bei falscher Codierung verloren gehen.";
 "Currently open files retain their old encoding." = "Gerade geöffnete Dateien behalten ihre alte Codierung.";
 "Drag && Drop" = "Drag && Drop";
-"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later)." = "Die Verknüpfung /Library/TeX/texbin existiert nicht. Besuchen Sie https://tug.org/mactex und installieren Sie MacTeX oder BasicTeX (2015 oder neuer).";
-"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX." = "%@ existiert nicht. TeXShop ist ein Frontend für TeX, benötigt aber eine TeX-Distribution. Möglicherweise haben Sie keine Distribution installiert oder diese wurde während eines Betriebssystem-Updates entfernt. Sollte dies der Fall sein, besuchen Sie https://tug.org/mactex und folgen Sie den Installationsanweisungen für MacTeX oder BasicTex. ";
+"Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Installieren Sie die neueste Version von TeX Live oder MacTeX. Wählen Sie danach unter Einstellungen > Satz ein Profil unter „Engine-Profil“ und dann „Pfade erkennen“.";
 "Can't find required tool." = "Das benötigte Hilfsprogramm kann nicht gefunden werden.";
 "Typesetting engine cannot be found." = "Das Satzprogramm kann nicht gefunden werden.";
 "The source LaTeX document cannot be found." = "Das LaTeX-Quelldokument kann nicht gefunden werden.";

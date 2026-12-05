@@ -1,7 +1,6 @@
         "%@\n\nCharacters: %d" = "%@\n\n字符数：%d";
     "%@ does not exist." = "%@不存在。";
-"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later)." = "链接/Library/TeX/texbin不存在。若要修复，请访问https://tug.org/mactex并安装MacTeX或BasicTeX（2015或更高版本）。";
-"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX." = "%@不存在。TeXShop仅为TeX的前端，你还需要安装TeX发行版。发行版可能尚未安装，或在系统升级时被删除。若是这样，请访问https://tug.org/mactex并按照说明安装MacTeX或BasicTeX。";
+"Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "请安装最新版的TeX Live或MacTeX。然后在设置 > 排版中，从“引擎配置”中选择一个配置，再选择“自动检测路径”。";
 "%@ does not have the executable bit set." = "%@没有设置可执行权限。";
     "Add macros from file..." = "从文件添加宏…";
     AutoComplete = "\U6309\U952e\U7ed1\U5b9a";

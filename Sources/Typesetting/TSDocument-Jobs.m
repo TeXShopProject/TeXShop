@@ -1324,7 +1324,6 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 {
 	BOOL            isFile;
 	BOOL            isExecutable;
-    NSDictionary    *myAttributes;
     NSURL           *myFileURL, *myCurrentDirectoryURL;
     BOOL            result;
     NSError         *error = nil;
@@ -1368,40 +1367,10 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 	else
 		isExecutable = [[NSFileManager defaultManager] isExecutableFileAtPath: filename];
 	if (filename == nil || [filename length] == 0 || isExecutable == FALSE) {
-
-        
-        BOOL standardPath = NO;
-        BOOL linkBad = NO;
-         
-        NSString* binPath = [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath];
-        if ([binPath isEqualToString: @"/Library/TeX/texbin"])
-            standardPath = YES;
-        
-        NSFileManager *myManager = [NSFileManager defaultManager];
-        myAttributes = [myManager attributesOfItemAtPath: @"/Library/TeX/texbin" error: nil];
-        if (myAttributes == nil)
-            linkBad = YES;
-        else if ([myAttributes objectForKey: NSFileType ] != NSFileTypeSymbolicLink)
-            linkBad = YES;
-        
-        if (standardPath && linkBad && atLeastElCapitan)
-            {
-            NSBeginAlertSheet(NSLocalizedString(@"Can't find required tool.", @"Can't find required tool."),
-                          nil, nil, nil, [textView window], nil, nil, nil, nil,
-                          NSLocalizedString(@"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later).",
-                            @"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later)."),
-                          filename);
-                return FALSE;
-            }
-        else
-            {
-            NSBeginAlertSheet(NSLocalizedString(@"Can't find required tool.", @"Can't find required tool."),
-						  nil, nil, nil, [textView window], nil, nil, nil, nil,
-						  NSLocalizedString(@"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX.",
-                            @"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX."),
-						  filename);
-                return FALSE;
-            }
+        NSBeginAlertSheet(NSLocalizedString(@"Can't find required tool.", @"Can't find required tool."),
+                          nil, nil, nil, [textView window], nil, nil, nil, nil, @"%@",
+                          NSLocalizedString(@"Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths.", @"TeX was not found"));
+        return FALSE;
     }
 	
 	// We know the executable is okay, so give it a go...

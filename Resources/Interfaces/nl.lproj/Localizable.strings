@@ -52,8 +52,7 @@
 "The file encoding changed; characters can be lost if the wrong encoding is used." = "De bestandscodering is gewijzigd; als de verkeerde codering wordt gebruikt, kunnen tekens verloren gaan.";
 "Currently open files retain their old encoding." = "Geopende bestanden behouden hun oude codering.";
 "Drag && Drop" = "Slepen && neerzetten";
-"The link /Library/TeX/texbin does not exist. To fix this, go to https://tug.org/mactex and install MacTeX or Basic TeX (2015 or later)." = "De koppeling /Library/TeX/texbin bestaat niet. Ga om dit op te lossen naar https://tug.org/mactex en installeer MacTeX of Basic TeX (2015 of later).";
-"%@ does not exist. TeXShop is a front end for TeX, but you also need a TeX distribution. Perhaps such a distribution was not installed or was removed during a system upgrade. If so, go to https://tug.org/mactex and follow the instructions to install MacTeX or BasicTeX." = "%@ bestaat niet. TeXShop is een front-end voor TeX, maar u hebt ook een TeX-distributie nodig. Misschien is zo’n distributie niet geïnstalleerd of is ze bij een systeemupgrade verwijderd. Ga in dat geval naar https://tug.org/mactex en volg de instructies om MacTeX of BasicTeX te installeren.";
+"Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Installeer de nieuwste versie van TeX Live of MacTeX. Kies daarna bij Instellingen > Zetten een profiel bij ‘Engineprofiel’ en kies vervolgens ‘Paden detecteren’.";
 "Can't find required tool." = "Kan vereist hulpprogramma niet vinden.";
 "Typesetting engine cannot be found." = "De zet-engine is niet gevonden.";
 "The source LaTeX document cannot be found." = "Het LaTeX-brondocument is niet gevonden.";
