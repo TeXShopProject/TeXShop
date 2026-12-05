@@ -1374,13 +1374,29 @@ static void TestFieldAppearance(void)
     NSAppearance *aqua = [NSAppearance appearanceNamed:NSAppearanceNameAqua], *darkAqua = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     NSApp.appearance = darkAqua;
     TSAdvancedFindController *controller = MakeController();
+    controller.settings.findString = @"eq:main";
+    controller.settings.replaceString = @"eq:central";
+    controller.settings.options = 0;
     NSURL *libraryDirectory = [NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@".sets"] isDirectory:YES];
     TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory];
     TSTeXRootSearchWindowController *window = [[TSTeXRootSearchWindowController alloc] initWithFindController:controller library:library];
     DelayRunsAtOnce = YES;
     [window openForRootURL:RootURL() environment:Environment() mode:TSTeXRootSearchModeReplace setName:nil];
-    Spin(^BOOL { return window.model.activity == TSTeXRootSearchActivityIdle; }, 30);
+    Spin(^BOOL { return window.model.activity == TSTeXRootSearchActivityIdle && window.model.project; }, 30);
+    [window updateFromModel];
     CheckFieldColors(window, darkText, darkBackground, darkInsertion, darkSelection, YES, @"opened dark");
+
+    // The rows chosen in the list stay chosen when the appearance changes: ⌘Y, Return and Space act on them.
+    NSTableView *table = window.resultsList.tableView;
+    NSInteger rows = table.numberOfRows;
+    Check(rows > 3, @"the list has rows to choose");
+    NSIndexSet *chosen = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(1, 2)];
+    [table selectRowIndexes:chosen byExtendingSelection:NO];
+    NSApp.appearance = aqua;
+    Check([table.selectedRowIndexes isEqualToIndexSet:chosen] && table.numberOfRows == rows, @"the rows chosen stay chosen when the application turns light");
+    NSApp.appearance = darkAqua;
+    Check([table.selectedRowIndexes isEqualToIndexSet:chosen], @"the rows chosen stay chosen when the application turns dark again");
+    [table deselectAll:nil];
 
     // System Settings turns light, then dark again (build 3435: the dark navy stayed).
     NSApp.appearance = aqua;

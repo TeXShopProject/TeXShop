@@ -316,8 +316,14 @@ static void *TSTeXRootFieldAppearanceContext = &TSTeXRootFieldAppearanceContext;
     // A style without a background gives the boxes back the window's appearance.
     self.findBox.appearance = self.replaceBox.appearance = style.fieldAppearance;
     if (self.resultsList) {
+        // The same rows again, in the new font and colors: the rows chosen stay chosen (⌘Y, Return and Space act on them).
+        NSTableView *table = self.resultsList.tableView;
+        NSIndexSet *selected = table.selectedRowIndexes;
+        NSInteger rows = table.numberOfRows;
         self.resultsList.font = [NSFont monospacedSystemFontOfSize:MIN(style.fieldFont.pointSize, 14) weight:NSFontWeightRegular];
         [self.resultsList reload];
+        if (selected.count > 0 && table.numberOfRows == rows)
+            [table selectRowIndexes:selected byExtendingSelection:NO];
     }
 }
 
