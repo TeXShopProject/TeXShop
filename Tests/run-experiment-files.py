@@ -327,14 +327,16 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
             (exp / name).unlink(missing_ok=True)
 
     def first_error(output):
-        """The first error TeX printed in `output`: with -file-line-error it starts with the file TeX was
-        reading and the line, as `<file>:<line>: <message>`; other errors start with `!`."""
-        return next((line for line in output.splitlines() if line.startswith('!') or re.search(r':\d+: ', line)), None)
+        """The error TeX stopped at in `output`: with -file-line-error it starts the line with the file TeX was
+        reading and the line, as `<file>:<line>: <message>`; other errors start with `!`. Lines of files read
+        start with a parenthesis."""
+        return next((line for line in output.splitlines()
+                     if line.startswith('!') or not line.startswith(('(', ')')) and re.search(r':\d+: ', line)), None)
 
     first_runs = []
 
     def typeset(program, *options):
-        result = subprocess.run([shutil.which(program, path=texdir), '-interaction=nonstopmode', '-file-line-error', *options, 'file.tex'],
+        result = subprocess.run([shutil.which(program, path=texdir), '-interaction=nonstopmode', '-halt-on-error', '-file-line-error', *options, 'file.tex'],
                                 cwd=exp, env=env, capture_output=True, text=True, timeout=240)
         # A TeX error is a failed check; TeX killed by a signal has not typeset at all.
         if result.returncode < 0:
@@ -400,10 +402,13 @@ with tempfile.TemporaryDirectory(prefix='texshop-experiment-files-') as director
         print(line)
         if args.mutation == 'aux-catcode':
             # The mistake shows where TeX reads the copy of the document's .aux, not anywhere else.
+            # TeX stops at its first error, which is a line that starts with the whole path of the .aux copy.
             error = first_error(first_runs[0].stdout) if first_runs else None
-            if not first_runs or not first_runs[0].returncode or not (error or '').startswith(str(exp / 'TeXShop-document.aux') + ':'):
+            stopped = first_runs and first_runs[0].returncode and re.search(
+                '^' + re.escape(str(exp / 'TeXShop-document.aux')) + r':\d+: ', first_runs[0].stdout, re.M)
+            if not stopped:
                 broken(f'with the mutation aux-catcode TeX did not stop in the copy of the document\'s .aux: {error}')
-            print(f'PASS: detected mutation aux-catcode: {line} ({error})')
+            print(f'PASS: detected mutation aux-catcode: {line} ({first_runs[0].stdout[stopped.start():].splitlines()[0]})')
             raise SystemExit(0)
         raise SystemExit(1)
     if args.mutation == 'aux-catcode':
