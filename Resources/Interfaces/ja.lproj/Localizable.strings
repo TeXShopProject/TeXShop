@@ -660,3 +660,5 @@
 "The annotations could not be saved to “%@”." = "注釈を“%@”に保存できませんでした。";
 /* A script asked for an action that would lose unsaved annotations (#92) */
 "The annotations of “%@” are not saved." = "“%@”の注釈は保存されていません。";
+/* What a new text annotation says at first, as in Preview (Issue #92) */
+"Text of a new text annotation" = "テキスト";
