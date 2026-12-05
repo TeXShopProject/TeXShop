@@ -791,6 +791,44 @@ static void TestWindow(NSString *images)
 }
 
 /// Every language: the strings are found, the line that says what is searched is whole.
+/// Multiple Replace mode with no set yet: the empty pop-up cannot be pressed, Edit… still opens the Multiple Replace
+/// window (no name), and a set made there is shown, chosen and searched.
+static void TestWindowWithoutSets(void)
+{
+    TSAdvancedFindController *controller = MakeController();
+    NSURL *libraryDirectory = [NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@".no-sets"] isDirectory:YES];
+    TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory];
+    TSTeXRootSearchWindowController *window = [[TSTeXRootSearchWindowController alloc] initWithFindController:controller library:library];
+    __block NSUInteger edits = 0;
+    __block BOOL namedSet = NO;
+    window.editSetHandler = ^(NSString *_Nullable name) {
+        edits++;
+        namedSet = name != nil;
+    };
+    DelayRunsAtOnce = YES;
+    [window openForRootURL:RootURL() environment:Environment() mode:TSTeXRootSearchModeMultipleReplace setName:nil];
+    TSTeXRootSearchModel *model = window.model;
+    Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.project; }, 30);
+    [window updateFromModel];
+    Check(!window.setRow.hidden && window.setPopUp.numberOfItems == 0 && !window.setPopUp.enabled,
+          @"with no set the pop-up is empty and cannot be pressed, also after the window is brought up to date");
+    Check(window.editSetButton.enabled, @"with no set Edit… can be pressed");
+    [window.editSetButton sendAction:window.editSetButton.action to:window.editSetButton.target];
+    Check(edits == 1 && !namedSet, @"with no set Edit… opens the Multiple Replace window without a set");
+    TSRegexReplacementRule *rule = [[TSRegexReplacementRule alloc] initWithFindString:@"\\eqref" replaceString:@"\\cref" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil];
+    [library saveSet:[[TSRegexMultipleReplace alloc] initWithRules:@[rule] textualOptions:0 regularExpressionOptions:0 replacementSyntax:TSRegexReplacementSyntaxICU] named:@"New" error:NULL];
+    Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation; }, 30);
+    [window updateFromModel];
+    Check(window.setPopUp.enabled && [window.setPopUp.titleOfSelectedItem isEqualToString:@"New"] && model.multipleReplace.rules.count == 1
+          && [window.ruleCountLabel.stringValue isEqualToString:@"Rules: 1"] && window.editSetButton.enabled,
+          @"a set made in the Multiple Replace window is shown and chosen");
+    Check(model.numberOfItems == 3, [NSString stringWithFormat:@"the new set is searched: %lu", (unsigned long)model.numberOfItems]);
+    [window.editSetButton sendAction:window.editSetButton.action to:window.editSetButton.target];
+    Check(edits == 2 && namedSet, @"Edit… then shows the chosen set");
+    [window close];
+    DelayRunsAtOnce = NO;
+}
+
 static void TestLanguage(void)
 {
     TSAdvancedFindController *controller = MakeController();
@@ -1306,6 +1344,7 @@ int main(int argc, const char *argv[])
         if ([mode isEqualToString:@"behavior"]) {
             TestModel();
             TestWindow(images);
+            TestWindowWithoutSets();
             TestEntry();
             TestKeyKeeper();
         } else if ([mode isEqualToString:@"language"]) {

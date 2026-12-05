@@ -63,6 +63,10 @@ MUTATIONS = {
     'a menu command that leaves the key elsewhere is undone': ('TSTeXRootSearchKeyKeeper.m', '    if (key && key != self.listWindow)\n        [self stopKeeping];', '    (void)key;'),
     'Command-` is undone': ('TSTeXRootSearchKeyKeeper.m', '    if (keyCode == 50 && (flags & NSEventModifierFlagCommand))\n        [self stopKeeping];', '    (void)keyCode;'),
     'the window is judged before AppKit has finished': ('TSTeXRootSearchKeyKeeper.m', '    if (!self.keeping)\n        return;\n    // Decided', '    if (![self keepsWindow:window])\n        return;\n    // Decided'),
+    'Edit… does nothing with no set': ('TSTeXRootSearchWindowController.m', '    if (self.editSetHandler)\n        self.editSetHandler(self.setName);',
+                                        '    if (self.setName && self.editSetHandler)\n        self.editSetHandler(self.setName);'),
+    'Edit… is gray with no set': ('TSTeXRootSearchWindowController+Replace.m', '    self.editSetButton.enabled = free;', '    self.editSetButton.enabled = free && self.setName != nil;'),
+    'the empty set pop-up can be pressed': ('TSTeXRootSearchWindowController+Replace.m', 'self.setPopUp.enabled = free && self.setPopUp.numberOfItems > 0;', 'self.setPopUp.enabled = free;'),
     '.TEX counts as .tex': ('TSTeXRootEntryRules.m', 'return [url.pathExtension isEqualToString:@"tex"];', 'return [url.pathExtension.lowercaseString isEqualToString:@"tex"];'),
 }
 

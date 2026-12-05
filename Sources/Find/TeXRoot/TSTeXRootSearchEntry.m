@@ -116,10 +116,11 @@ static char TSOpenDocumentsSnapshotKey;
         controller.openHelpHandler = ^{
             [TSHelpAnchor openAnchor:@"texroot_search"];
         };
-        controller.editSetHandler = ^(NSString *name) {
+        controller.editSetHandler = ^(NSString *_Nullable name) {
             TSMultipleReplaceWindowController *window = TSMultipleReplaceMenu.sharedMenu.windowController;
             [window reloadSets];
-            [window selectSetNamed:name];
+            if (name)
+                [window selectSetNamed:name];
             [window showWindow:nil];
         };
         controller.replaceAllHandler = ^(TSTeXRootSearchWindowController *window) { [window beginReplaceAll]; };

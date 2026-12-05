@@ -464,8 +464,8 @@ static NSUInteger TSReplaceRequest;
     self.regexBox.enabled = free;
     self.ignoreCaseBox.enabled = free;
     self.moreOptionsButton.enabled = free;
-    self.setPopUp.enabled = free;
-    self.editSetButton.enabled = free;
+    self.setPopUp.enabled = free && self.setPopUp.numberOfItems > 0;
+    self.editSetButton.enabled = free; // with no set it opens the Multiple Replace window to make one
     self.backupBox.enabled = free;
     self.fileTree.outlineView.enabled = free;
     self.resultsList.tableView.enabled = free;
