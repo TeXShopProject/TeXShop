@@ -952,6 +952,10 @@ static void TestEntry(void)
     [@"x\n" writeToFile:inside atomically:NO encoding:NSUTF8StringEncoding error:NULL];
     [manager setAttributes:@{NSFilePosixPermissions: @0000} ofItemAtPath:closedFolder error:NULL];
     BOOL closedNotWritable = [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:[NSURL fileURLWithPath:inside] numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
+    // The same folder named on the way to a file outside it ("closed/../locked.tex"): that way is closed too.
+    NSURL *detour = [NSURL fileURLWithPath:[closedFolder stringByAppendingPathComponent:@"../locked.tex"]];
+    closedNotWritable = closedNotWritable && [detour.path containsString:@"/../"]
+        && [TSTeXRootEntryRules searchOnlyReasonOfOpenDocumentAtURL:detour numberOfDocuments:1 editable:YES] == TSTeXRootSearchOnlyReasonNotWritable;
     [manager setAttributes:@{NSFilePosixPermissions: @0755} ofItemAtPath:closedFolder error:NULL];
     [manager removeItemAtPath:closedFolder error:NULL];
     Check(closedNotWritable, @"a file in a folder that cannot be entered: search only (not taken for a file removed)");

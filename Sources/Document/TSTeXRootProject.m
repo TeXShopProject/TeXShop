@@ -3,6 +3,7 @@
 #import "TSRootFileResolver.h"
 #import <CommonCrypto/CommonDigest.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <stdlib.h>
 
 static NSString *const TSTeXRootBackupFolderName = @"TeXShop Backups";
@@ -243,16 +244,16 @@ static const NSUInteger TSTeXRootHashPiece = 1u << 30;
     NSString *path = url.path;
     if (!path.length)
         return YES;
-    // The file itself, not a symbolic link to it (a document may be opened through one).
-    NSString *resolved = [NSURL fileURLWithPath:path].URLByResolvingSymlinksInPath.path ?: path;
-    // No file there (removed since): YES. A folder that cannot be entered, or any other error: NO.
+    // Asked of the system now, along the path as it is written (through each folder named, ".." and symbolic links
+    // included, to the file a link leads to): nothing is cached. No file there (removed since): YES. A folder that
+    // cannot be entered, or any other error: NO.
+    const char *name = path.fileSystemRepresentation;
     struct stat status;
-    if (stat(resolved.fileSystemRepresentation, &status) != 0)
+    if (stat(name, &status) != 0)
         return errno == ENOENT;
-    NSURL *fresh = [NSURL fileURLWithPath:resolved];
-    [fresh removeAllCachedResourceValues];
-    NSDictionary *values = [fresh resourceValuesForKeys:@[NSURLIsWritableKey, NSURLIsUserImmutableKey] error:NULL];
-    return values && [values[NSURLIsWritableKey] boolValue] && ![values[NSURLIsUserImmutableKey] boolValue];
+    if (status.st_flags & (UF_IMMUTABLE | SF_IMMUTABLE))
+        return NO; // locked
+    return access(name, W_OK) == 0;
 }
 
 + (BOOL)isCandidateName:(NSString *)name

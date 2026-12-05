@@ -169,6 +169,9 @@ static TSAdvancedFindController *MakeController(void)
 
 #pragma mark The window
 
+/// The URLs the open documents save to, when not the files' own (a symbolic link in another folder).
+static NSMutableDictionary<NSString *, NSURL *> *DocumentURLs;
+
 /// The sheets shown, and how the next ones are answered (by default: Replace in the confirmation, OK otherwise).
 static NSMutableArray<NSAlert *> *Alerts;
 static NSModalResponse (^Answer)(NSAlert *alert);
@@ -193,6 +196,7 @@ static TSTeXRootSearchWindowController *OpenWindowFinding(BOOL backups, NSString
                                                                                                        library:[[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory]];
     window.replaceAllHandler = ^(TSTeXRootSearchWindowController *c) { [c beginReplaceAll]; };
     window.textViewForFile = ^NSTextView *(TSTeXRootReplaceFile *file) { return Documents[file.file.relativePath].view; };
+    window.documentURLForFile = ^NSURL *(TSTeXRootReplaceFile *file) { return DocumentURLs[file.file.relativePath] ?: file.file.url; };
     window.openTextHandler = ^(NSString *text) { [OpenedTexts addObject:text]; };
     // As a sheet: answered in a later turn of the run loop.
     window.alertPresenter = ^(NSAlert *alert, void (^answer)(NSModalResponse)) {
@@ -675,6 +679,32 @@ static void TestNotWritableOpenDocument(void)
           && [Alerts.lastObject.informativeText containsString:@"Not replaced: chapters/two.tex (it could not be written)"],
           [NSString stringWithFormat:@"locked meanwhile: not replaced in, and told (%@)", Alerts.lastObject.informativeText]);
     SetLocked(@"chapters/two.tex", NO, NO);
+
+    // The document saves through a symbolic link in another folder, which can no longer be entered once the list is
+    // made: the document could not be saved, so it is not replaced in, though its file itself can be written.
+    MakeProject();
+    Alerts = [NSMutableArray array];
+    NSString *detour = PathOf(@"detour");
+    [NSFileManager.defaultManager createDirectoryAtPath:detour withIntermediateDirectories:YES attributes:nil error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:[detour stringByAppendingPathComponent:@"link.tex"] withDestinationPath:PathOf(@"chapters/two.tex") error:NULL];
+    DocumentURLs = [NSMutableDictionary dictionaryWithObject:[NSURL fileURLWithPath:[detour stringByAppendingPathComponent:@"link.tex"]] forKey:@"chapters/two.tex"];
+    window = OpenWindow(NO);
+    two = Documents[@"chapters/two.tex"];
+    twoText = [two.view.string copy];
+    Answer = ^NSModalResponse(NSAlert *alert) {
+        if (alert.buttons.count > 1 && alert.buttons[1].hasDestructiveAction) {
+            [NSFileManager.defaultManager setAttributes:@{NSFilePosixPermissions: @0000} ofItemAtPath:detour error:NULL];
+            return NSAlertSecondButtonReturn;
+        }
+        return NSAlertFirstButtonReturn;
+    };
+    [window replaceAll:nil];
+    Spin(^BOOL { return Alerts.count >= 2 && Idle(window); }, 60);
+    Answer = nil;
+    [NSFileManager.defaultManager setAttributes:@{NSFilePosixPermissions: @0755} ofItemAtPath:detour error:NULL];
+    DocumentURLs = nil;
+    Check([two.view.string isEqualToString:twoText] && [Alerts.lastObject.informativeText containsString:@"Not replaced: chapters/two.tex (it could not be written)"],
+          [NSString stringWithFormat:@"the way the document saves to its file closed meanwhile: not replaced in, and told (%@)", Alerts.lastObject.informativeText]);
 }
 
 #pragma mark Codex 4b round 1

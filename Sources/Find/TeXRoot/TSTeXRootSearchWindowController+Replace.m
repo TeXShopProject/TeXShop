@@ -229,6 +229,9 @@ static NSUInteger TSReplaceRequest;
     NSTextView *_Nullable (^textViewForFile)(TSTeXRootReplaceFile *) = self.textViewForFile;
     if (textViewForFile)
         run.textViewForFile = textViewForFile;
+    NSURL *_Nullable (^documentURLForFile)(TSTeXRootReplaceFile *) = self.documentURLForFile;
+    if (documentURLForFile)
+        run.documentURLForFile = documentURLForFile;
     run.approvedTextStorages = approval.storages;
     NSData *_Nullable (^_Nonnull (^backupEncoder)(TSTeXRootReplaceFile *))(BOOL *) = self.backupEncoderForOpenDocument;
     if (backupEncoder)

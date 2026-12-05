@@ -78,10 +78,10 @@ MUTATIONS = {
     'the row chosen last is not chosen last again': ('TSTeXRootSearchWindowController.m',
                                                      '            [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)last] byExtendingSelection:YES];\n', ''),
     'an open document of a file that cannot be written is replaced in': ('TSTeXRootEntryRules.m', '    if (![TSTeXRootProjectCollector canWriteFileAtURL:url])\n        return TSTeXRootSearchOnlyReasonNotWritable;\n', ''),
-    'whether a file can be written is read from the cache': ('TSTeXRootProject.m', '    NSURL *fresh = [NSURL fileURLWithPath:resolved];\n    [fresh removeAllCachedResourceValues];', '    NSURL *fresh = url;'),
     'a file removed since it was opened cannot be written': ('TSTeXRootProject.m', '        return errno == ENOENT;', '        return NO;'),
     'a folder that cannot be entered is taken for a file removed': ('TSTeXRootProject.m', '        return errno == ENOENT;', '        return YES;'),
-    'a symbolic link decides, not the file it leads to': ('TSTeXRootProject.m', '[NSURL fileURLWithPath:path].URLByResolvingSymlinksInPath.path ?: path;', 'path;'),
+    'the path is tidied before it is asked': ('TSTeXRootProject.m', '    const char *name = path.fileSystemRepresentation;', '    const char *name = [NSURL fileURLWithPath:path].URLByResolvingSymlinksInPath.path.fileSystemRepresentation;'),
+    'the permissions are not asked': ('TSTeXRootProject.m', '    return access(name, W_OK) == 0;', '    return YES;'),
     '.TEX counts as .tex': ('TSTeXRootEntryRules.m', 'return [url.pathExtension isEqualToString:@"tex"];', 'return [url.pathExtension.lowercaseString isEqualToString:@"tex"];'),
 }
 

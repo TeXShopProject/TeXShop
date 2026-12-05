@@ -52,6 +52,8 @@ NS_SWIFT_NAME(TeXRootSearchWindowController)
 
 /// The text view of the open document of a file of the plan, nil when it is not open any more.
 @property (nonatomic, copy, nullable) NSTextView *_Nullable (^textViewForFile)(TSTeXRootReplaceFile *file);
+/// The URL that open document saves to, nil when it is not open any more.
+@property (nonatomic, copy, nullable) NSURL *_Nullable (^documentURLForFile)(TSTeXRootReplaceFile *file);
 /// For the backup of an open document (main thread): what turns its text as approved into bytes in its encoding, or in
 /// UTF-8 (`usedUTF8`) when that cannot hold it, on a background queue.
 @property (nonatomic, copy, nullable) NSData *_Nullable (^_Nonnull (^backupEncoderForOpenDocument)(TSTeXRootReplaceFile *file))(BOOL *usedUTF8);
