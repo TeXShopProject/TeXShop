@@ -812,6 +812,13 @@ static NSString *TSNewTextAnnotationContents(void)
     return [theType isEqualToString: PDFAnnotationSubtypeText];
 }
 
+// PDFKit draws no Popup annotation, open or closed: a note's popup (as other apps write it, after
+// the other annotations) is not seen, so it is not clicked or moved to with Tab either.
+- (BOOL) annotationCanBeSelected: (PDFAnnotation *) theAnnotation
+{
+    return ! [theAnnotation.type isEqualToString: @"Popup"] && theAnnotation.shouldDisplay;
+}
+
 - (BOOL) isTextLine: (PDFAnnotation *) theAnnotation
 {
     NSString    *theType;
@@ -1568,6 +1575,8 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     {
         NSRect        annotationBounds;
         
+        if (! [self annotationCanBeSelected: [annotations objectAtIndex: i]])
+            continue;
         // Hit test annotation.
         annotationBounds = [[annotations objectAtIndex: i] bounds];
        // if (NSPointInRect(pagePoint, annotationBounds))
@@ -1975,13 +1984,19 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         NSUInteger annotCount = [annotations count];
         
         NSUInteger activeIndex = [annotations indexOfObject: _activeAnnotation];
+        if (annotCount == 0)
+            return;
         
-        NSUInteger newActiveIndex = [self nextAnnotIndex: activeIndex withinCount: annotCount];
+        // The next one that can be seen, or the same one again.
+        NSUInteger newActiveIndex = (activeIndex == NSNotFound) ? annotCount - 1 : activeIndex;
+        for (NSUInteger step = 0; step < annotCount; step++)
+        {
+            newActiveIndex = [self nextAnnotIndex: newActiveIndex withinCount: annotCount];
+            if ([self annotationCanBeSelected: [annotations objectAtIndex: newActiveIndex]])
+                break;
+        }
         
         PDFAnnotation * newActiveAnnotation = [annotations objectAtIndex: newActiveIndex];
-        if (newActiveAnnotation != NULL)
-        {
-        }
         [self selectAnnotation: newActiveAnnotation];
        
     }

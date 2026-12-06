@@ -8,12 +8,19 @@ specialPointInRect: of MyPDFKitView-Annotations.m into a PDFView stand-in and ch
   and changes the text seen;
 - a click on a part of the lower annotation that the upper one does not cover still selects the lower one;
 - a click outside both selects nothing; outside edit mode a click selects nothing;
+- on a page as Preview writes a note on a rectangle (rectangle, note, then the note's Popup annotation
+  last, which PDFKit does not draw, open or closed), a click on the rectangle where the popup lies
+  selects the rectangle and a drag from there moves it; a click on the note selects the note; a click
+  where only the popup lies selects nothing; Tab goes from the rectangle to the note and back, never
+  to the popup;
 - a new text annotation says at first what Preview's new text box says, in each of the 12 languages
   (Preview 11.0 on macOS 27.2, Localizable.loctable, key FreeTextAnnotationDefaultContents).
 
 --mutation NAME breaks a production line, and the checks must fail:
   bottom-first (annotations are tried from the bottom, as up to 6.00),
-  test-text (a new text annotation says a fixed English text, as up to 6.00).
+  test-text (a new text annotation says a fixed English text, as up to 6.00),
+  popup-clicked (a click may select a Popup annotation, as in 6.00 RC6),
+  tab-to-popup (Tab may go to a Popup annotation).
 """
 import subprocess, sys, tempfile
 from mutation_outcome import broken, not_made, require_failed_check
@@ -32,19 +39,24 @@ rect = between('static NSRect RectPlusScale', '\n}\n') + '\n}\n'
 reflect = between('- (void) reflectFont', '// ----------------------------------------------------------------------------------------------------------- changeFont')
 inside = between('- (BOOL) specialPointInRect: (NSPoint)point : (NSRect)bounds', '- (void) setEditMode: (id)sender')
 put = between('// A new annotation goes on its page, and Undo takes it off again.', '// The popover wrote a new text')
+seen = between('// PDFKit draws no Popup annotation', '- (BOOL) isTextLine')
+tab = between('// Tab key was hit; move focus to the next widget.', '- (void) delete: (id) sender')
 click = between('- (BOOL)annotationMouseDown: (NSEvent *)theEvent', '// -------------------------------------------------------------------------------------------------------- mouseDragged')
 
 MUTATIONS = {
     'bottom-first': ('    for (i = numAnnotations - 1; i >= 0; i--)\n', '    for (i = 0; i < numAnnotations; i++)\n'),
+    'popup-clicked': ('        if (! [self annotationCanBeSelected: [annotations objectAtIndex: i]])\n            continue;\n', ''),
+    'tab-to-popup': ('            if ([self annotationCanBeSelected: [annotations objectAtIndex: newActiveIndex]])\n', '            if (YES)\n'),
     'test-text': ('    return NSLocalizedString(@"Text of a new text annotation", ', '    return @"Strange, world"; (void)NSLocalizedString(@"Text of a new text annotation", '),
 }
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
 if mutation:
     old, new = MUTATIONS[mutation]
-    if (click + tools).count(old) != 1:
+    if (click + tools + tab).count(old) != 1:
         not_made(mutation, 'its text is not in exactly one place')
     click = click.replace(old, new)
     tools = tools.replace(old, new)
+    tab = tab.replace(old, new)
 
 # Preview's first text of a new text box, per language of TeXShop (Preview 11.0, macOS 27.2).
 PREVIEW = {'en': 'Text', 'de': 'Text', 'es': 'Texto', 'fr': 'Texte', 'it': 'Testo', 'ja': 'テキスト', 'ko': '텍스트',
@@ -116,6 +128,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 @property(strong) NSWindow *myPDFWindow;
 - (void)selectAnnotation:(PDFAnnotation *)annotation;
 - (void)deSelectAll;
+- (void)advanceFocus;
 @end
 @implementation Probe
 - (NSRect)safeAreaRect { return self.bounds; }
@@ -130,7 +143,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 - (void)delete:(id)sender {}
 - (void)annotationWillChange {}
 - (void)endAnnotationDrag {}
-''' + tools + put + select + reflect + inside + click + r'''
+''' + seen + tools + put + select + reflect + inside + click + tab + r'''
 @end
 
 static PDFAnnotation *Click(Probe *view, PDFPage *page, NSPoint pagePoint)
@@ -187,8 +200,52 @@ int main(void) { @autoreleasepool {
     picked = Click(view, page, middle);
     Check(picked == nil, @"outside edit mode a click selects nothing");
 
+    // A note on a rectangle, as Preview writes it: the rectangle, the note in it, and the note's
+    // Popup annotation last, lying partly over the rectangle.
+    view->_editMode = YES;
+    for (PDFAnnotation *each in [page.annotations copy]) [page removeAnnotation:each];
+    PDFAnnotation *square = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(250, 500, 120, 80) forType:PDFAnnotationSubtypeSquare withProperties:nil];
+    [page addAnnotation:square];
+    PDFAnnotation *note = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(300, 540, 24, 24) forType:PDFAnnotationSubtypeText withProperties:nil];
+    note.contents = @"MEMO";
+    [page addAnnotation:note];
+    PDFAnnotation *popup = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(330, 420, 180, 120) forType:PDFAnnotationSubtypePopup withProperties:nil];
+    note.popup = popup;   // PDFKit puts the popup on the page, after the note
+    for (PDFAnnotation *each in [page.annotations copy])   // the one PDFKit made with the note
+        if ([each.type isEqualToString:@"Popup"] && each != popup)
+            [page removeAnnotation:each];
+    if ([page.annotations indexOfObjectIdenticalTo:popup] == NSNotFound)
+        [page addAnnotation:popup];
+    Check(page.annotations.count == 3 && page.annotations.lastObject == popup, [NSString stringWithFormat:@"the popup is last on the page (%@)", [page.annotations valueForKey:@"type"]]);
+    for (int open = 0; open <= 1; open++) {
+        popup.open = open;
+        NSString *state = open ? @"open" : @"closed";
+        [view deSelectAll];
+        picked = Click(view, page, NSMakePoint(355, 510));
+        Check(picked == square, [NSString stringWithFormat:@"a click on the rectangle where the %@ popup lies selects the rectangle (%@)", state, picked.type]);
+        Check(view->_mouseDownInAnnotation && view->_dragAnnotation == square,
+              [NSString stringWithFormat:@"a drag from there moves the rectangle (%@ popup)", state]);
+        [view deSelectAll];
+        picked = Click(view, page, NSMakePoint(312, 552));
+        Check(picked == note, [NSString stringWithFormat:@"a click on the note selects the note (%@ popup, %@)", state, picked.type]);
+        [view deSelectAll];
+        picked = Click(view, page, NSMakePoint(450, 450));
+        Check(picked == nil, [NSString stringWithFormat:@"a click where only the %@ popup lies selects nothing (%@)", state, picked.type]);
+        // Tab: rectangle, note, rectangle again.
+        [view selectAnnotation:square];
+        [view advanceFocus];
+        Check(view->_activeAnnotation == note, [NSString stringWithFormat:@"Tab goes from the rectangle to the note (%@ popup, %@)", state, view->_activeAnnotation.type]);
+        [view advanceFocus];
+        Check(view->_activeAnnotation == square, [NSString stringWithFormat:@"Tab goes from the note back to the rectangle, not to the %@ popup (%@)", state, view->_activeAnnotation.type]);
+    }
+    // A page with only the rectangle: Tab stays on it.
+    [page removeAnnotation:popup]; [page removeAnnotation:note];
+    [view selectAnnotation:square];
+    [view advanceFocus];
+    Check(view->_activeAnnotation == square, @"Tab with one annotation stays on it");
+
     if (failures) { printf("%d failures\n", failures); return 1; }
-    puts("PASS: a click selects the annotation seen on top, the lower one where it is not covered, nothing outside them or outside edit mode; a new text annotation says what Preview says");
+    puts("PASS: a click selects the annotation seen on top, the lower one where it is not covered, nothing outside them or outside edit mode; a note's Popup annotation is neither clicked nor reached with Tab; a new text annotation says what Preview says");
 } return 0; }
 '''
 with tempfile.TemporaryDirectory(prefix='texshop-annotation-click-') as tmp:

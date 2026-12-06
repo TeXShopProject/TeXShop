@@ -93,6 +93,7 @@ select = between(s, '- (void) selectAnnotation: (PDFAnnotation *) annotation', '
 rect = between(s, 'static NSRect RectPlusScale', '\n}\n') + '\n}\n'
 reflect = between(s, '- (void) reflectFont', '// ----------------------------------------------------------------------------------------------------------- changeFont')
 inside = between(s, '- (BOOL) specialPointInRect: (NSPoint)point : (NSRect)bounds', '- (void) setEditMode: (id)sender')
+seen = between(s, '// PDFKit draws no Popup annotation', '- (BOOL) isTextLine')
 down = between(s, '- (BOOL)annotationMouseDown: (NSEvent *)theEvent', '// -------------------------------------------------------------------------------------------------------- mouseDragged')
 drag = between(s, '- (BOOL) annotationMouseDragged: (NSEvent *)theEvent', '// ------------------------------------------------------------------------------------------------------------- mouseUp')
 up = between(s, '- (BOOL) annotationMouseUp: (NSEvent *)theEvent', '// ------------------------------------------------------------------------------------------------------------- keyDown')
@@ -193,7 +194,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 - (PDFAnnotation *)selectedAnnotationForEditing { return _activeAnnotation; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (BOOL)isPopup:(PDFAnnotation *)a { return [_activeAnnotation.type isEqualToString:@"Text"]; }
-- (BOOL)isTextLine:(PDFAnnotation *)a { return NO; }
+''' + seen + r'''- (BOOL)isTextLine:(PDFAnnotation *)a { return NO; }
 - (BOOL)isCircleOrSquare:(PDFAnnotation *)a { return NO; }
 - (NSRect)lineEndRectFromBounds:(NSRect)bounds { return NSZeroRect; }
 - (void)annotationChanged {}
