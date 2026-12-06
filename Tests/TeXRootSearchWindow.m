@@ -878,6 +878,7 @@ static NSTimeInterval LongestPause(void (^start)(void), BOOL (^done)(void));
 static NSIndexSet *ItemRows(TSTeXRootSearchWindowController *window);
 static NSString *RowKey(TSTeXRootSearchWindowController *window, NSInteger row);
 static void PressKey(NSTableView *table, unichar key, NSEventModifierFlags modifiers);
+static void ClickRow(NSTableView *table, NSInteger row);
 
 #pragma mark Entry rules, panel and Multiple Replace items
 
@@ -1161,34 +1162,38 @@ static void TestMainThread(void)
         Check(changed < 0.1, [NSString stringWithFormat:@"finding them again keeps the main thread free (%.0f ms)", changed * 1000]);
 
         // Other rows chosen while they are looked for: they stay as chosen.
-        TSTeXRootSearchResultsList.testDelayBeforeChoosingAgain = 0.3;
+        TSTeXRootSearchResultsList.testHoldChoosingAgain = YES;
         before = [window.resultsList objectAtRow:1];
         changeTexts(@"two");
         [model documentsDidChange];
         Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation && [window.resultsList objectAtRow:1] != before; }, 30);
         Check(table.selectedRowIndexes.count < 100, [NSString stringWithFormat:@"so many items are looked for on a background queue, not at once (only those of the texts not changed) (%lu chosen at once)", (unsigned long)table.selectedRowIndexes.count]);
         [table selectRowIndexes:[NSIndexSet indexSetWithIndex:items.firstIndex] byExtendingSelection:NO];
-        Spin(^BOOL { return NO; }, 0.6);
+        TSTeXRootSearchResultsList.testHoldChoosingAgain = NO;
+        Spin(^BOOL { return NO; }, 0.5);
         Check([table.selectedRowIndexes isEqualToIndexSet:[NSIndexSet indexSetWithIndex:items.firstIndex]],
               [NSString stringWithFormat:@"a row chosen while the items are looked for stays the only one chosen (%lu)", (unsigned long)table.selectedRowIndexes.count]);
-        TSTeXRootSearchResultsList.testDelayBeforeChoosingAgain = 0;
 
         // While they are looked for (Codex 3rd audit of the list chosen again, F1 and F2): ↓ then ↑ back to the same
         // row is a choice of its own; the appearance changing, or the files listed again with rows moved, looks for
         // them again in the new list.
-        NSString *(^listAgain)(NSString *, void (^)(void)) = ^NSString *(NSString *end, void (^meanwhile)(void)) {
-            [table selectRowIndexes:allButFirst byExtendingSelection:NO];
+        NSString *(^listAgainChoosing)(NSString *, NSIndexSet *, void (^)(void)) = ^NSString *(NSString *end, NSIndexSet *chosen, void (^meanwhile)(void)) {
+            [table selectRowIndexes:chosen byExtendingSelection:NO];
             NSString *key = RowKey(window, table.selectedRow);
             id first = [window.resultsList objectAtRow:1];
-            TSTeXRootSearchResultsList.testDelayBeforeChoosingAgain = 0.5;
+            // Held until `meanwhile` is done: what it does always comes before the rows are found.
+            TSTeXRootSearchResultsList.testHoldChoosingAgain = YES;
             changeTexts(end);
             [model documentsDidChange];
             Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation && [window.resultsList objectAtRow:1] != first; }, 30);
             meanwhile();
-            TSTeXRootSearchResultsList.testDelayBeforeChoosingAgain = 0;
-            Spin(^BOOL { return table.selectedRowIndexes.count >= allButFirst.count - 1; }, 3);
-            Spin(^BOOL { return NO; }, 0.3);
+            TSTeXRootSearchResultsList.testHoldChoosingAgain = NO;
+            Spin(^BOOL { return table.selectedRowIndexes.count >= chosen.count - 1; }, 3);
+            Spin(^BOOL { return NO; }, 0.5);
             return key;
+        };
+        NSString *(^listAgain)(NSString *, void (^)(void)) = ^NSString *(NSString *end, void (^meanwhile)(void)) {
+            return listAgainChoosing(end, allButFirst, meanwhile);
         };
         __block NSIndexSet *atOnce = nil;
         __block NSInteger keyed = -1;
@@ -1203,8 +1208,50 @@ static void TestMainThread(void)
         NSString *lastKey3 = listAgain(@"four", ^{ [TSAdvancedFindFieldStyle styleDidChange]; });
         Check([table.selectedRowIndexes isEqualToIndexSet:allButFirst] && [RowKey(window, table.selectedRow) isEqualToString:lastKey3],
               [NSString stringWithFormat:@"the appearance changing while they are looked for: they are still found (%lu)", (unsigned long)table.selectedRowIndexes.count]);
+
+        // Codex 4th audit of the list chosen again: with a single row chosen at once, ↓ ↑ back to it (the same rows
+        // chosen as before), a press on it (nothing chosen changes) and a drag still held (the selection is changing,
+        // not changed yet) are choices of their own. A press on a heading is not.
+        Check(atOnce.count >= 2, [NSString stringWithFormat:@"rows of the texts not changed are chosen at once (%lu)", (unsigned long)atOnce.count]);
+        NSMutableIndexSet *oneAtOnce = [allButFirst mutableCopy];
+        [oneAtOnce removeIndexes:atOnce];
+        [oneAtOnce addIndex:atOnce.firstIndex];
+        __block NSIndexSet *provisional = nil;
+        listAgainChoosing(@"six", oneAtOnce, ^{
+            provisional = [table.selectedRowIndexes copy];
+            PressKey(table, NSDownArrowFunctionKey, 0);
+            PressKey(table, NSUpArrowFunctionKey, 0);
+            keyed = table.selectedRow;
+        });
+        Check(provisional.count == 1 && [table.selectedRowIndexes isEqualToIndexSet:provisional] && table.selectedRow == keyed,
+              [NSString stringWithFormat:@"↓ then ↑ back to the single row chosen at once: only that row stays chosen (%lu at once, %lu)",
+               (unsigned long)provisional.count, (unsigned long)table.selectedRowIndexes.count]);
+        listAgainChoosing(@"seven", oneAtOnce, ^{
+            provisional = [table.selectedRowIndexes copy];
+            keyed = table.selectedRow;
+            ClickRow(table, keyed);
+        });
+        Check(provisional.count == 1 && [table.selectedRowIndexes isEqualToIndexSet:provisional] && table.selectedRow == keyed,
+              [NSString stringWithFormat:@"a press on the single row chosen at once: only that row stays chosen (%lu at once, %lu)",
+               (unsigned long)provisional.count, (unsigned long)table.selectedRowIndexes.count]);
+        listAgain(@"eight", ^{
+            provisional = [table.selectedRowIndexes copy];
+            [[NSNotificationCenter defaultCenter] postNotificationName:NSTableViewSelectionIsChangingNotification object:table];
+        });
+        Check([table.selectedRowIndexes isEqualToIndexSet:provisional],
+              [NSString stringWithFormat:@"rows being chosen by a drag while the items are looked for: they are not chosen over it (%lu, %lu before)",
+               (unsigned long)table.selectedRowIndexes.count, (unsigned long)provisional.count]);
+        NSString *lastKey9 = listAgain(@"nine", ^{ [window.resultsList rowPressed:0]; });
+        Check([table.selectedRowIndexes isEqualToIndexSet:allButFirst] && [RowKey(window, table.selectedRow) isEqualToString:lastKey9],
+              [NSString stringWithFormat:@"a press on a heading while they are looked for: they are still found (%lu)", (unsigned long)table.selectedRowIndexes.count]);
+        // Only rows of the texts changed chosen: none is chosen at once, so the list made anew while they are looked for
+        // chooses nothing new either, and only its own number tells that the rows found before are not for it.
+        NSMutableIndexSet *noneAtOnce = [allButFirst mutableCopy];
+        [noneAtOnce removeIndexes:atOnce];
         __block NSUInteger inserted = NSNotFound;
-        NSString *lastKey4 = listAgain(@"five", ^{
+        __block NSUInteger chosenMeanwhile = NSNotFound;
+        NSString *lastKey4 = listAgainChoosing(@"five", noneAtOnce, ^{
+            chosenMeanwhile = table.selectedRowIndexes.count;
             id first = [window.resultsList objectAtRow:1];
             OpenTexts[@"big/part00.tex"] = [NSString stringWithFormat:@"%% !TEX root = ../thesis.tex\neq:main first\n%@%% five\n", body];
             [model documentsDidChange];
@@ -1213,10 +1260,10 @@ static void TestMainThread(void)
         });
         // The lines of part00 are all alike: after the new line, each item is the same as the one of the line before
         // it then; only the first, now the new item's line, is gone.
-        Check(table.selectedRowIndexes.count == allButFirst.count - 1 && ![table.selectedRowIndexes containsIndex:inserted]
+        Check(chosenMeanwhile == 0 && table.selectedRowIndexes.count == noneAtOnce.count - 1 && ![table.selectedRowIndexes containsIndex:inserted]
               && [RowKey(window, table.selectedRow) isEqualToString:lastKey4],
-              [NSString stringWithFormat:@"listed again with rows moved while they are looked for: the same items are chosen, not the rows before (%lu, the new item %@)",
-               (unsigned long)table.selectedRowIndexes.count, [table.selectedRowIndexes containsIndex:inserted] ? @"chosen" : @"not chosen"]);
+              [NSString stringWithFormat:@"listed again with rows moved while they are looked for: the same items are chosen, not the rows before (%lu at once, %lu, the new item %@)",
+               (unsigned long)chosenMeanwhile, (unsigned long)table.selectedRowIndexes.count, [table.selectedRowIndexes containsIndex:inserted] ? @"chosen" : @"not chosen"]);
         (void)atOnce;
 
         // The replacement changed: no item is the same; the main thread is not stopped looking for them.
@@ -1799,6 +1846,19 @@ static void TestFieldAppearance(void)
 }
 
 /// The item of a row: its file's path, its line and its column (the objects of a new list are new).
+/// A click of the mouse on a row, as the table gets it: the press, then the release waiting in the queue.
+static void ClickRow(NSTableView *table, NSInteger row)
+{
+    NSRect rect = [table rectOfRow:row];
+    NSPoint point = [table convertPoint:NSMakePoint(NSMidX(rect), NSMidY(rect)) toView:nil];
+    NSEvent *(^event)(NSEventType) = ^NSEvent *(NSEventType type) {
+        return [NSEvent mouseEventWithType:type location:point modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                              windowNumber:table.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseDown ? 1 : 0];
+    };
+    [NSApp postEvent:event(NSEventTypeLeftMouseUp) atStart:NO];
+    [table mouseDown:event(NSEventTypeLeftMouseDown)];
+}
+
 static NSString *RowKey(TSTeXRootSearchWindowController *window, NSInteger row)
 {
     id object = row >= 0 ? [window.resultsList objectAtRow:row] : nil;

@@ -46,8 +46,10 @@ NS_SWIFT_NAME(TeXRootSearchResultsList)
 /// For the tests: called in place of showing the popover; a wait before the whole change is built.
 @property (nonatomic, copy, nullable) void (^wholeChangeShowHandler)(NSViewController *controller, NSInteger row);
 @property (class, nonatomic) NSTimeInterval testDelayBeforeWholeChange;
-/// For the tests: a wait before the rows chosen are looked for on a background queue, when there are many.
-@property (class, nonatomic) NSTimeInterval testDelayBeforeChoosingAgain;
+/// For the tests: a press of the mouse on a row, as the table tells it before following it.
+- (void)rowPressed:(NSInteger)row;
+/// For the tests: while set, the rows chosen are not looked for on a background queue, when there are many.
+@property (class, nonatomic) BOOL testHoldChoosingAgain;
 
 /// For the tests: the rows as VoiceOver reads them, and the texts shown in an item's row.
 - (NSString *)accessibilityLabelOfRow:(NSInteger)row;

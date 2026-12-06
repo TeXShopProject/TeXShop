@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSTeXRootSearchResultsList.h"
 #import "TSAdvancedFindController.h"
+#import <stdatomic.h>
 
 #define TSLocalized TSAdvancedFindLocalized
 
 static const NSUInteger TSShownLines = TSTeXRootSearchMaximumShownLines;
 /// A wait before the whole change is built, set by the tests to change the list meanwhile.
 static NSTimeInterval TSWholeChangeTestDelay;
-static NSTimeInterval TSChoosingAgainTestDelay;
+/// Set by the tests: the rows chosen are not looked for on a background queue until it is let go of.
+static atomic_bool TSChoosingAgainTestHold;
 /// Up to how many items chosen are looked for in the files changed on the main thread when the list is made anew.
 static const NSUInteger TSChoosingAgainAtOnce = 20000;
 /// Characters kept before a match whose line starts are cut so that the match shows in its column ("…" in their place).
@@ -49,6 +51,8 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
 @property (nonatomic, copy, nullable) void (^spaceHandler)(void);
 @property (nonatomic, copy, nullable) void (^returnHandler)(void);
 @property (nonatomic, copy, nullable) void (^wholeHandler)(void);
+/// A press of the mouse on a row (-1: none), before the table follows it.
+@property (nonatomic, copy, nullable) void (^pressHandler)(NSInteger row);
 @end
 
 @implementation TSTeXRootSearchResultsTableView
@@ -70,6 +74,13 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
         return;
     }
     [super keyDown:event];
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    if (self.pressHandler)
+        self.pressHandler([self rowAtPoint:[self convertPoint:event.locationInWindow fromView:nil]]);
+    [super mouseDown:event];
 }
 
 @end
@@ -174,11 +185,9 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
 @property (nonatomic) NSUInteger listNumber;
 /// Rows chosen still being looked for on a background queue: looked for again if the list is made anew before.
 @property (nonatomic, strong, nullable) TSTeXRootChosenRows *pendingChoice;
-/// Counts the changes of the rows chosen not made by the list itself (a click, the keys): rows looked for on a
-/// background queue are not chosen after one.
+/// Counts the changes of the rows chosen (a click, the keys, the list choosing again): rows looked for on a background
+/// queue are not chosen after one made since the list was made.
 @property (nonatomic) NSUInteger selectionChanges;
-/// The list itself is choosing rows.
-@property (nonatomic) BOOL choosing;
 @end
 
 @implementation TSTeXRootSearchResultsList
@@ -196,6 +205,7 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
     table.spaceHandler = ^{ [weakSelf toggleSelectedItems]; };
     table.returnHandler = ^{ [weakSelf showClickedItem:NO selected:YES]; };
     table.wholeHandler = ^{ [weakSelf showWholeChangeOfRow:weakSelf.tableView.selectedRow]; };
+    table.pressHandler = ^(NSInteger row) { [weakSelf rowPressed:row]; };
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
     NSMenuItem *whole = [menu addItemWithTitle:TSLocalized(@"TeXRootSearch.ShowAll", @"Show All Lines") action:@selector(showWholeChange:) keyEquivalent:@"y"];
     whole.keyEquivalentModifierMask = NSEventModifierFlagCommand;
@@ -413,7 +423,6 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
     [self.wholePopover close];
     self.wholePopover = nil;
     [self fitColumns];
-    self.choosing = YES;
     [self.tableView reloadData];
     self.listNumber++;
     NSInteger lastRow = -1;
@@ -478,17 +487,15 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
     // The row chosen last is chosen last again: Return and ⌘Y act on it.
     if (lastRow >= 0 && [rows containsIndex:(NSUInteger)lastRow])
         [self.tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)lastRow] byExtendingSelection:YES];
-    self.choosing = NO;
     if (later) {
         // Until they are found, the rows chosen are those of `choice`: a list made anew looks for them again.
         self.pendingChoice = choice;
         NSUInteger listNumber = self.listNumber, changes = self.selectionChanges;
         NSInteger lastNow = self.tableView.selectedRow;
-        NSTimeInterval delay = TSChoosingAgainTestDelay;
         __weak typeof(self) weakSelf = self;
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            if (delay > 0)
-                usleep((useconds_t)(delay * 1000000));
+            while (atomic_load(&TSChoosingAgainTestHold))
+                usleep(5000);
             NSMutableIndexSet *found = [NSMutableIndexSet indexSet];
             NSInteger foundLast = -1;
             for (NSArray *search in searches)
@@ -499,13 +506,11 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
                 if (!list || list.listNumber != listNumber || list.selectionChanges != changes)
                     return; // listed anew (and looked for again), or other rows chosen since
                 list.pendingChoice = nil;
-                list.choosing = YES;
                 if (found.count > 0)
                     [table selectRowIndexes:found byExtendingSelection:YES];
                 NSInteger last = foundLast >= 0 ? foundLast : lastNow;
                 if (last >= 0)
                     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)last] byExtendingSelection:YES];
-                list.choosing = NO;
             });
         });
     }
@@ -596,13 +601,30 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
     return items;
 }
 
-/// Rows chosen by a click or the keys: rows still being looked for are not chosen after them.
+/// Rows chosen by a click, a drag or the keys, as soon as they change: rows still being looked for are not chosen
+/// after them. The list choosing rows again counts too, but before it keeps the count for the rows it looks for.
 - (void)tableViewSelectionDidChange:(NSNotification *)notification
 {
-    if (self.choosing)
-        return;
+    [self rowsChosenChanged];
+}
+
+- (void)tableViewSelectionIsChanging:(NSNotification *)notification
+{
+    [self rowsChosenChanged];
+}
+
+- (void)rowsChosenChanged
+{
     self.selectionChanges++;
     self.pendingChoice = nil;
+}
+
+/// A press on an item chooses it (or starts a drag from it) even when it is the row chosen already, which changes
+/// nothing chosen: rows still being looked for are not chosen after it. A press on a heading chooses nothing.
+- (void)rowPressed:(NSInteger)row
+{
+    if ([[self objectAtRow:row] isKindOfClass:[TSTeXRootSearchItem class]])
+        [self rowsChosenChanged];
 }
 
 /// A file's heading is never chosen, by a click, the arrows, Shift, ⌘ or ⌘A: the arrows go from item to item, and a
@@ -1101,8 +1123,8 @@ static NSArray<TSTeXRootWholeChangePart *> *TSWholeChangeParts(TSTeXRootSearchIt
     return [self wholeChangeViewControllerWithTexts:texts];
 }
 
-+ (NSTimeInterval)testDelayBeforeChoosingAgain { return TSChoosingAgainTestDelay; }
-+ (void)setTestDelayBeforeChoosingAgain:(NSTimeInterval)delay { TSChoosingAgainTestDelay = delay; }
++ (BOOL)testHoldChoosingAgain { return atomic_load(&TSChoosingAgainTestHold); }
++ (void)setTestHoldChoosingAgain:(BOOL)hold { atomic_store(&TSChoosingAgainTestHold, hold); }
 + (NSTimeInterval)testDelayBeforeWholeChange { return TSWholeChangeTestDelay; }
 + (void)setTestDelayBeforeWholeChange:(NSTimeInterval)delay { TSWholeChangeTestDelay = delay; }
 
