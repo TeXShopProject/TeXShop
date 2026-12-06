@@ -4213,6 +4213,15 @@ else {
 
 #pragma mark Reinterpreting
 
+// The icon a critical alert badges the warning triangle with: the application icon. Since macOS 26 AppKit leaves the
+// application icon out of a critical alert shown as a sheet, unless the alert is given an icon of its own; a copy of the
+// application icon, not the shared image of that name, has AppKit draw the triangle with the application icon there
+// too, as it draws any critical alert.
+static NSImage * _Nullable TSCriticalAlertApplicationIcon(void)
+{
+	return [[NSImage imageNamed: NSImageNameApplicationIcon] copy];
+}
+
 // An alert for a reinterpretation that did not happen, as CotEditor shows it.
 - (void)showReinterpretFailureForEncoding: (NSStringEncoding)encoding information: (NSString *)information
 								   window: (NSWindow *)window completion: (void (^)(void))completion
@@ -4220,6 +4229,7 @@ else {
 	NSString *name = [[TSEncodingSupport sharedInstance] menuNameForStringEncoding: encoding];
 	NSAlert *alert = [[NSAlert alloc] init];
 	alert.alertStyle = NSAlertStyleCritical;
+	alert.icon = TSCriticalAlertApplicationIcon();
 	alert.messageText = [NSString stringWithFormat: NSLocalizedString(@"The document could not be reinterpreted using text encoding “%@”.",
 		@"alert when reinterpreting fails; %@ is the encoding"), name];
 	alert.informativeText = information;
@@ -4252,6 +4262,7 @@ else {
 	cancel.keyEquivalent = @"\e";
 	// The changes are lost: the warning triangle with the application icon, as when reinterpreting fails.
 	alert.alertStyle = NSAlertStyleCritical;
+	alert.icon = TSCriticalAlertApplicationIcon();
 	[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) {
 		if (response == NSAlertFirstButtonReturn)
 			[self readFileInEncoding: encoding window: window completion: completion];
