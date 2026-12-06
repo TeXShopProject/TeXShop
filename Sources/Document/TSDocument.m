@@ -411,7 +411,6 @@ withDarkColors = NO;
 	showIndexColor = NO;
 	isLoading = NO;
 	firstTime = NO;
-	fromMenu = NO;
 	willClose = NO;
     NSString *defaultSpellLanguage = nil;
     self.automaticSpelling = TSSpellingDefaultIsAutomatic(SUD, [[NSSpellChecker sharedSpellChecker] availableLanguages], &defaultSpellLanguage);

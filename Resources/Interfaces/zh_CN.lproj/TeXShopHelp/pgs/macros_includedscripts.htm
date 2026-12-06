@@ -44,8 +44,8 @@
 <h2 id="line-endings">Applescript › Save Copy with Unix Line Endings、Save Copy with Windows Line Endings、Save Copy with Classic Mac Line Endings</h2>
 <p>文本文件以不同的方式结束各行：macOS 和 Unix 使用换行符，Windows 使用回车符加换行符，非常旧的 Macintosh 文件则只使用回车符。TeXShop 能读取这三种格式。如果别人的编辑器无法读取，请使用这些宏。对于源文件 MyFile.tex，Save Copy with Unix Line Endings 会把已保存的文件拷贝为使用换行符、名为 MyFile_Unix.tex 的文件；Save Copy with Windows Line Endings 写出 MyFile_Windows.tex，Save Copy with Classic Mac Line Endings 写出 MyFile_Mac.tex。这些宏使用 ~/Library/TeXShop/bin 中 Craig Stuart Sapp 编写的程序 flip。</p>
 
-<h2 id="bibliography">Applescript › Run LaTeX, BibTeX, Then LaTeX Twice</h2>
-<p>带有参考文献列表的文稿需要运行多次：LaTeX 写出 .aux 文件，BibTeX 用它写出 .bbl 和 .blg 文件，LaTeX 再次运行以加入参考文献列表，然后再运行一次以更新对它的引用。这个宏会依次完成这几次运行。<a href="macros_writingcompletescripts.htm">用 TeXShop 排版命令编写脚本</a>说明了它的工作原理。</p>
+<h2 id="bibliography">Applescript › Run Typeset, BibTeX, Then Typeset Twice</h2>
+<p>带有参考文献列表的文稿需要运行多次：排版写出 .aux 文件，BibTeX 用它写出 .bbl 和 .blg 文件，再次排版以加入参考文献列表，然后再排版一次以更新对它的引用。这个宏会依次完成这几次运行，排版方式与“开始排版”相同。<a href="macros_writingcompletescripts.htm">用 TeXShop 排版命令编写脚本</a>说明了它的工作原理。</p>
 
 <h2 id="gerhardt">Claus Gerhardt Macros</h2>
 <p>这个子菜单中的大多数宏会调用 ~/Library/TeXShop/bin 中的 shell 脚本，例如运行 pdfLaTeX 的 pdflatexc 和运行 BibTeX 的 bibtexc。名称以 Run 开头的宏会按名称中列出的顺序运行这些程序，Open PDF 会打开文稿的 PDF。Run LaTeX, dvips and ps2pdf 还需要 Ghostscript。它们作用于已保存的文件。<a href="macros_writingcommandscripts.htm">用 Shell 命令编写脚本</a>以 Run pdfLaTeX with Shell Escape 为例进行了说明。</p>

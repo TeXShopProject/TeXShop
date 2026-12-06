@@ -385,12 +385,13 @@
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "A linha % !TEX TS-program";
 "Write this line in one of the first 20 lines of a document to name the program that typesets it." = "Escreva esta linha numa das 20 primeiras linhas de um documento para indicar pelo nome o programa que o compõe.";
+"Typeset follows this line. A program you choose by name runs as named." = "“Compor” segue esta linha. Um programa que escolhe pelo nome é executado como nomeado.";
 "Built-in names" = "Nomes integrados";
 "Each corresponds to a field in %@." = "Cada nome corresponde a um campo de %@.";
 "Engine files" = "Ficheiros de motor";
 "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "O nome de um ficheiro na pasta Engines, sem .engine. Exemplos incluídos no TeXShop:";
 "Root files" = "Ficheiros raiz";
-"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "Num ficheiro cuja linha % !TEX root especifica outro ficheiro como ficheiro raiz, uma linha % !TEX TS-program não é usada. É usada a linha do ficheiro raiz.";
+"When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts." = "Quando uma linha % !TEX root indica um ficheiro raiz, é composto o ficheiro raiz, e só conta a linha % !TEX TS-program dele.";
 "Choose an Engine Profile" = "Escolher um perfil do motor";
 
 /* The status bar under the source */

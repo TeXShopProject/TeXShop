@@ -62,7 +62,7 @@ taskdone
 refreshpdf
 refreshtext
 goto line</pre>
-<p>Die ersten sechs Befehle setzen durchgehend, ohne bei Fehlern anzuhalten. Die nächsten sechs setzen ebenfalls, halten aber bei einem Fehler an, damit Sie in der Konsole antworten können. Ein Satzbefehl kehrt sofort zurück, bevor das Setzen beendet ist. <code>taskdone</code> gibt NO zurück, solange noch gesetzt wird, und YES, wenn das Setzen fertig ist. <code>refreshpdf</code> und <code>refreshtext</code> lassen PDF- und Textfenster die neueste Version ihrer Dateien anzeigen. <code>goto line</code> wählt eine Zeile im Quelltext aus:</p>
+<p>Die ersten sechs Befehle setzen durchgehend, ohne bei Fehlern anzuhalten. Die nächsten sechs setzen ebenfalls, halten aber bei einem Fehler an, damit Sie in der Konsole antworten können. <code>typeset</code> und <code>typesetinteractive</code> setzen wie „Setzen“ und folgen einer Zeile <code>% !TEX program</code>; die anderen führen das Programm aus, nach dem sie benannt sind. Ein Satzbefehl kehrt sofort zurück, bevor das Setzen beendet ist. <code>taskdone</code> gibt NO zurück, solange noch gesetzt wird, und YES, wenn das Setzen fertig ist. <code>refreshpdf</code> und <code>refreshtext</code> lassen PDF- und Textfenster die neueste Version ihrer Dateien anzeigen. <code>goto line</code> wählt eine Zeile im Quelltext aus:</p>
 <pre>tell document #DOCUMENTNAME# of application "TeXShop"
   goto line 37
 end tell</pre>

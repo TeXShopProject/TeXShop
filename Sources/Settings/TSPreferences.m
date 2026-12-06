@@ -959,6 +959,7 @@ NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
     [items addObject:@[@"heading", NSLocalizedString(@"The % !TEX TS-program line", @"Heading of the info about the line that names the engine of a document")]];
     [items addObject:@[@"text", NSLocalizedString(@"Write this line in one of the first 20 lines of a document to name the program that typesets it.", @"")]];
     [items addObject:@[@"code", @"% !TEX TS-program = lualatex"]];
+    [items addObject:@[@"text", NSLocalizedString(@"Typeset follows this line. A program you choose by name runs as named.", @"")]];
     [items addObject:@[@"separator"]];
     [items addObject:@[@"section", NSLocalizedString(@"Built-in names", @"")]];
     NSString *typesetting = [NSString stringWithFormat:NSLocalizedString(@"%1$@ › %2$@", @"A setting in the Typesetting category of Settings: the group, then the row"),
@@ -991,7 +992,7 @@ NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
         [items addObject:@[@"name", engine.lowercaseString, [engine stringByAppendingPathExtension:@"engine"]]];
     [items addObject:@[@"separator"]];
     [items addObject:@[@"section", NSLocalizedString(@"Root files", @"")]];
-    [items addObject:@[@"text", NSLocalizedString(@"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used.", @"")]];
+    [items addObject:@[@"text", NSLocalizedString(@"When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts.", @"")]];
     return items;
 }
 

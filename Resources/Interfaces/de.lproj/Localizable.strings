@@ -385,12 +385,13 @@
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "Die Zeile % !TEX TS-program";
 "Write this line in one of the first 20 lines of a document to name the program that typesets it." = "Mit dieser Zeile in einer der ersten 20 Zeilen eines Dokuments geben Sie den Namen des Programms an, das es setzt.";
+"Typeset follows this line. A program you choose by name runs as named." = "„Setzen“ folgt dieser Zeile. Ein Programm, das Sie mit seinem Namen wählen, läuft wie benannt.";
 "Built-in names" = "Eingebaute Namen";
 "Each corresponds to a field in %@." = "Jeder Name entspricht einem Feld in %@.";
 "Engine files" = "Engine-Dateien";
 "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Der Name einer Datei im Ordner „Engines“, ohne .engine. Beispiele, die TeXShop beiliegen:";
 "Root files" = "Hauptdateien";
-"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "In einer Datei, deren Zeile % !TEX root eine andere Datei als Hauptdatei angibt, wird eine Zeile % !TEX TS-program nicht verwendet. Verwendet wird die Zeile in der Hauptdatei.";
+"When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts." = "Nennt eine Zeile % !TEX root eine Hauptdatei, wird die Hauptdatei gesetzt, und nur ihre Zeile % !TEX TS-program zählt.";
 "Choose an Engine Profile" = "Engine-Profil wählen";
 
 /* The status bar under the source */

@@ -224,15 +224,16 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
     TSDocument          *theDocument;
     NSStringEncoding    encoding;
 
-    filePath = [self getFilePath];
+    // The preamble, the engine, the folder and the .aux come from the root file named now, as
+    // typesetting finds it, else from this document.
+    theDocument = [self experimentRootDocument];
+    if (theDocument == nil)
+        return;
+    filePath = [[theDocument fileURL] path];
     if (filePath == nil)
         return;
     fileLocation = [filePath stringByDeletingLastPathComponent];
     
-    if (self.rootDocument != nil)
-        theDocument = self.rootDocument;
-    else
-        theDocument = self;
     // The engine of the source toolbar, numbered as typesetting numbers it (chooseProgram:)
     self.scrapMenuEngine = [[theDocument programButton] indexOfSelectedItem] + 1;
     self.scrapMenuTitles = [[theDocument programButton] itemTitles];
@@ -240,6 +241,8 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
     self.scrapScript = theDocument->whichScript;
     
     theSource = [[theDocument textView] string];
+    // A % !TEX TS-program line of that file, read as typesetting reads it.
+    NSString *program = [TSDocument knownProgramLineNameInSource:theSource engineTitles:self.scrapMenuTitles];
     
      
     beginDoc = [theSource rangeOfString: @"\\begin{document}"];
@@ -281,6 +284,7 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
  
     // get encoding and use it to write the file
     [self searchFile: newSource];
+    self.scrapProgram = program;
     if (self.scrapEncoding != nil)
         encoding = [[TSEncodingSupport sharedInstance] stringEncodingForKey: self.scrapEncoding];
     else
@@ -365,23 +369,22 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
 - (void)searchFile: (NSString *)theSource
 {
     NSUInteger  length, start, end, irrelevant, offset;
-    BOOL        programDone, encodingDone;
+    BOOL        encodingDone;
     NSRange     myRange, theRange;
-    NSRange     programRange, encodingRange, newProgramRange, newEncodingRange;
+    NSRange     encodingRange, newEncodingRange;
     NSUInteger  linesTested;
     NSString    *testString;
     
     self.scrapEncoding = nil;
-    self.scrapProgram = nil;
     
      
     length = [theSource length];
-    programDone = NO; encodingDone = NO;
+    encodingDone = NO;
     linesTested = 0;
     myRange.location = 0;
     myRange.length = 1;
    
-    while ((myRange.location < length) && (linesTested < 20) && ((! programDone) || (! encodingDone))) {
+    while ((myRange.location < length) && (linesTested < 20) && (! encodingDone)) {
         
         [theSource getLineStart: &start end: &end contentsEnd: &irrelevant forRange: myRange];
         myRange.location = end;
@@ -390,34 +393,6 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
         
         theRange.location = start; theRange.length = (end - start);
         testString = [theSource substringWithRange: theRange];
-        
-        if (! programDone) {
-            
-            programRange = [testString rangeOfString:@"%!TEX TS-program ="];
-            offset = 18;
-            if (programRange.location == NSNotFound) {
-                programRange = [testString rangeOfString:@"% !TEX TS-program ="];
-                offset = 19;
-			}
-            if (programRange.location == NSNotFound) {
-                programRange = [testString rangeOfString:@"% !TEX program ="];
-                offset = 16;
-            }
-            if (programRange.location == NSNotFound) {
-                programRange = [testString rangeOfString:@"%!TEX program ="];
-                offset = 15;
-            }
-           
-            if (programRange.location != NSNotFound) {
-                newProgramRange.location = programRange.location + offset;
-                newProgramRange.length = [testString length] - newProgramRange.location;
-                if (newProgramRange.length > 0) {
-                    self.scrapProgram = [[[testString substringWithRange: newProgramRange]
-                                          stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
-                    programDone = YES;
-                    }
-                }
-            }
         
         if (! encodingDone) {
             

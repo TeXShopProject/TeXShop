@@ -44,8 +44,8 @@
 <h2 id="line-endings">Applescript › Save Copy with Unix Line Endings, Save Copy with Windows Line Endings, Save Copy with Classic Mac Line Endings</h2>
 <p>텍스트 파일은 줄 끝을 나타내는 방식이 서로 다릅니다. macOS와 Unix는 라인 피드를, Windows는 캐리지 리턴 뒤에 라인 피드를, 아주 오래된 Macintosh 파일은 캐리지 리턴만 사용합니다. TeXShop은 세 가지를 모두 읽습니다. 다른 사람의 편집기가 읽지 못한다면 이 매크로를 사용하십시오. 소스 파일이 MyFile.tex이면 Save Copy with Unix Line Endings는 저장된 파일의 사본을 라인 피드로 바꾸어 MyFile_Unix.tex로 기록합니다. Save Copy with Windows Line Endings는 MyFile_Windows.tex를, Save Copy with Classic Mac Line Endings는 MyFile_Mac.tex를 기록합니다. 이 매크로는 ~/Library/TeXShop/bin에 있는, Craig Stuart Sapp이 만든 flip 프로그램을 사용합니다.</p>
 
-<h2 id="bibliography">Applescript › Run LaTeX, BibTeX, Then LaTeX Twice</h2>
-<p>참고 문헌 목록이 있는 문서는 여러 번 조판해야 합니다. LaTeX가 .aux 파일을 기록하면 BibTeX가 그 파일을 사용하여 .bbl 파일과 .blg 파일을 기록하고, LaTeX를 다시 실행하여 참고 문헌 목록을 추가한 뒤, 한 번 더 실행하여 목록에 대한 참조를 갱신합니다. 이 매크로는 이 과정을 차례로 실행합니다. 작동 방식은 <a href="macros_writingcompletescripts.htm">TeXShop 조판 명령으로 스크립트 작성하기</a>에서 설명합니다.</p>
+<h2 id="bibliography">Applescript › Run Typeset, BibTeX, Then Typeset Twice</h2>
+<p>참고 문헌 목록이 있는 문서는 여러 번 조판해야 합니다. 조판으로 .aux 파일을 기록하면 BibTeX가 그 파일을 사용하여 .bbl 파일과 .blg 파일을 기록하고, 다시 조판하여 참고 문헌 목록을 추가한 뒤, 한 번 더 조판하여 목록에 대한 참조를 갱신합니다. 이 매크로는 이 과정을 차례로 실행하며, 조판은 조판 명령과 같은 방식으로 합니다. 작동 방식은 <a href="macros_writingcompletescripts.htm">TeXShop 조판 명령으로 스크립트 작성하기</a>에서 설명합니다.</p>
 
 <h2 id="gerhardt">Claus Gerhardt Macros</h2>
 <p>이 하위 메뉴의 매크로는 대부분 ~/Library/TeXShop/bin에 있는 셸 스크립트를 호출합니다. 예를 들어 pdflatexc는 pdfLaTeX를, bibtexc는 BibTeX를 실행합니다. 이름이 Run으로 시작하는 매크로는 이름에 나온 프로그램을 그 순서대로 실행하고, Open PDF는 문서의 PDF를 엽니다. Run LaTeX, dvips and ps2pdf에는 Ghostscript도 필요합니다. 매크로는 저장된 파일에 대해 작동합니다. Run pdfLaTeX with Shell Escape를 예로 든 설명은 <a href="macros_writingcommandscripts.htm">셸 명령으로 스크립트 작성하기</a>에 있습니다.</p>

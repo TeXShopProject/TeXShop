@@ -54,7 +54,7 @@ The older forms ``\% !TEX TS-program ='' and ``\% !TEX TS-parameter ='' are also
 
 TeX source files can be typeset by many programs: TeX, LaTeX, pdfLaTeX, luaLaTeX, etc. TeXShop has an ``Engine mechanism" to extend this list to user defined shell scripts, which can run a sequence of programs one after another. The Special Comment ``program'' line determines which program typesets a particular source file. But using this line is never required because TeXShop has other ways to determine the typesetting program.
 
-If the special comment line is present, it overrides all other methods of determining the typesetting program. Thus if a particular source uses Unicode and requires XeLaTeX, adding a Special Comment line will guarantee that it is always typeset by the correct program.
+Typeset follows this line, in place of the toolbar and the settings. When a file has a root file, the root file is typeset, and only the line in the root file counts. A program you choose by name, in the Typeset menu, with a toolbar button or with a script command such as latex, runs as named, whatever the line says; so does Typeset while BibTeX or MakeIndex is chosen in the toolbar. Thus if a particular source uses Unicode and requires XeLaTeX, adding a Special Comment line makes Typeset use the correct program.
 
 The syntax of Special Comment lines is very picky about required spaces, cases, etc. Thus I recommend 
 Ramon Figueros-Centeno's ``Program'' macro, because it lists all active engines and the user can simply click the required engine; Ramon's macro will automatically insert a Special Comment with exactly the right syntax.
@@ -250,7 +250,7 @@ Rebuild the Tags and Labels menus shortly after each change to the text, as olde
 \item[\texttt{defaults write TeXShop EncodingAutoDetection NO}] \hfill \\
 Do not detect the encoding of a file without an encoding magic line; open it in the encoding of TeXShop Settings, as older versions did.
 \item[\texttt{defaults write TeXShop UseOldHeadingCommands YES}] \hfill \\
-Also accept the old forms of the magic lines: on the first line, \%\&pdflatex and similar lines and \%\&program= for the typesetting program; among the first 20 lines, \%\&encoding= for the encoding; and, at the start of any line, \%SourceDoc for the root file.
+Also accept the old forms of the magic lines: on the first line, \%\&pdflatex and similar lines and \%\&program= for the typesetting program; among the first 20 lines, \%\&encoding= for the encoding; and, at the start of any line, \%SourceDoc for the root file. The old forms for the program are used only by Typeset and Typeset with Alternate Engine, when neither a \% !TEX program line nor the Alternate Engine chooses the program.
 \item[\texttt{defaults write TeXShop RedConsoleAfterError YES}] \hfill \\
 Show text typed in the console to answer a TeX error, and all later output of that run, in red.
 \item[\texttt{defaults write TeXShop OtherTeXExtensions -array 'mkiv'}] \hfill \\

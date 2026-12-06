@@ -372,6 +372,19 @@ enum RootCommand
     NSUInteger  savedTypesetRequest;
     NSUInteger  abortedTypesetRequest;
     BOOL        typesetRequestFromAlternate;
+    // plain TeX, LaTeX or MetaPost chosen by name in the Typeset menu: the next request runs that
+    // engine, whatever a % !TEX TS-program line says.
+    BOOL        _typesetNamedNext;
+    // The request asked for last: whether its engine was chosen by name (also BibTeX and MakeIndex,
+    // and a toolbar button or a script command), and its engine, kept from when it was asked for.
+    // A root file typesets with both for the file that asked.
+    BOOL        _typesetRequestNamed;
+    NSInteger   _typesetRequestEngine;
+    // The title of that engine when it is one of ~/Library/TeXShop/Engines: each window lists the folder
+    // as it was when the window opened, so a root file finds the engine by its title, not its number.
+    NSString    *_typesetRequestEngineTitle;
+    // The title a root file is given with a request it continues (continueTypesetRequestOf:), for doTemporaryJob.
+    NSString    *_typesetContinuedEngineTitle;
     
 //	NSDate              *_pdfLastModDate;
 //	NSTimer             *_pdfRefreshTimer;
@@ -1110,8 +1123,6 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 
 - (NSDictionary *)environmentForSubTask;
 
-- (void) doUser: (NSInteger)theEngine;
-
 - (void) doTex: sender;
 - (void) doTex1: sender;
 - (void) doLatex: sender;
@@ -1133,6 +1144,12 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void) doMetaFontTemp: sender;
 - (IBAction) doTypeset: sender;
 - (IBAction) doAlternateTypeset: sender;
+// This document is the root of document: it typesets with the engine of document's request.
+- (void) continueTypesetRequestOf:(TSDocument *)document;
+// The name on the first % !TEX TS-program line in the first 20 lines of source that typesetting
+// knows, in lower case: a built-in name, or the name of an engine (engineTitles: the titles of the
+// toolbar's engine menu). Lines with other names are skipped. nil: none.
++ (NSString *) knownProgramLineNameInSource:(NSString *)source engineTitles:(NSArray<NSString *> *)engineTitles;
 - (void) setupTagsAndLabelsAfterLoading;
 - (void) doTypesetForScriptContinuously:(BOOL)method;
 - (void) doJob:(NSInteger)type withError:(BOOL)error runContinuously:(BOOL)continuous;
@@ -1181,6 +1198,7 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (NSString *)projectRootPath;   // nil: none
 - (NSString *)namedRootPath;     // nil: none
 - (BOOL)isFileAtRootPath:(NSString *)path;
+- (TSDocument *)experimentRootDocument;	// nil: the root file named cannot be found
 - (BOOL)namesRootDocument:(TSDocument *)root;
 
 @end

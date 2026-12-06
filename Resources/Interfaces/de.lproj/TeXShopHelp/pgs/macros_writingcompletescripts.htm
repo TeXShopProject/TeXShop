@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skripte mit TeXShop-Satzbefehlen schreiben</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch und Martin Kerz unter der GNU FDL">
-<meta name="description" content="AppleScript; Literaturverzeichnis; Run LaTeX, BibTeX, Then LaTeX Twice; latexinteractive; bibtex; taskdone; Folge von Satzbefehlen">
+<meta name="description" content="AppleScript; Literaturverzeichnis; Run Typeset, BibTeX, Then Typeset Twice; typesetinteractive; bibtex; taskdone; Folge von Satzbefehlen">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -27,7 +27,7 @@
 <main id="content">
 <h1>Skripte mit TeXShop-Satzbefehlen schreiben</h1>
 <p>Ein Dokument mit Literaturverzeichnis braucht eine Folge von Satzläufen: LaTeX schreibt die .aux-Datei, BibTeX schreibt daraus die .bbl- und .blg-Dateien, LaTeX läuft erneut, um das Literaturverzeichnis in das Dokument aufzunehmen, und noch einmal, um die Verweise darauf zu aktualisieren. Ihre Projekte brauchen vielleicht ähnliche Folgen, und ein AppleScript-Makro kann sie für Sie ausführen.</p>
-<p>Das mit TeXShop gelieferte Makro Makros › Applescript › Run LaTeX, BibTeX, Then LaTeX Twice zeigt, wie das geht. Hier ist sein Inhalt:</p>
+<p>Das mit TeXShop gelieferte Makro Makros › Applescript › Run Typeset, BibTeX, Then Typeset Twice zeigt, wie das geht. Hier ist sein Inhalt:</p>
 <pre>--Applescript
 
 set fileName to #FILEPATH#
@@ -41,7 +41,7 @@ set frontName to #DOCUMENTNAME#
 
 tell document frontName of application "TeXShop"
 
-    latexinteractive
+    typesetinteractive
 
     repeat
         delay 2
@@ -59,7 +59,7 @@ tell document frontName of application "TeXShop"
         end if
     end repeat
 
-    latex
+    typeset
 
     repeat
         delay 2
@@ -68,7 +68,7 @@ tell document frontName of application "TeXShop"
         end if
     end repeat
 
-    latex
+    typeset
 
     repeat
         delay 2
@@ -80,7 +80,7 @@ tell document frontName of application "TeXShop"
 end tell</pre>
 <p>Die erste Zeile macht daraus ein AppleScript-Makro, das ScriptRunner ausführt; es kann TeXShop daher setzen lassen (siehe <a href="macros_applescript.htm">AppleScript-Makros</a>). Die nächsten Zeilen prüfen #FILEPATH#, den vollständigen Pfad der Quelltextdatei. Er ist eine leere Zeichenfolge, wenn das Dokument noch nicht gesichert wurde; in diesem Fall bittet das Skript Sie, es zu sichern, und hört auf.</p>
 <p>Danach spricht das Skript das Dokument über #DOCUMENTNAME# an. TeXShop sichert das Dokument selbst, wenn ein Satzbefehl beginnt; das Skript muss es also nicht sichern.</p>
-<p>Die übrigen Befehle führen latexinteractive, bibtex, latex und latex aus. Ein Satzbefehl kehrt sofort zum Skript zurück, bevor das Setzen beendet ist; daher wartet nach jedem Befehl eine <code>repeat</code>-Schleife, bis <code>taskdone</code> meldet, dass die Aufgabe erledigt ist. Die Zeile <code>delay 2</code> lässt das Skript zwischen den Prüfungen pausieren, statt ständig nachzufragen und den Computer zu bremsen. Die Befehle sind unter <a href="macros_defapplescript.htm">AppleScript-Makros definieren</a> aufgeführt.</p>
+<p>Die übrigen Befehle führen typesetinteractive, bibtex, typeset und typeset aus. <code>typeset</code> und <code>typesetinteractive</code> setzen wie „Setzen“ und folgen einer Zeile <code>% !TEX program</code>; <code>latex</code>, <code>bibtex</code> und die anderen nach einem Programm benannten Befehle führen dieses Programm aus. Ein Satzbefehl kehrt sofort zum Skript zurück, bevor das Setzen beendet ist; daher wartet nach jedem Befehl eine <code>repeat</code>-Schleife, bis <code>taskdone</code> meldet, dass die Aufgabe erledigt ist. Die Zeile <code>delay 2</code> lässt das Skript zwischen den Prüfungen pausieren, statt ständig nachzufragen und den Computer zu bremsen. Die Befehle sind unter <a href="macros_defapplescript.htm">AppleScript-Makros definieren</a> aufgeführt.</p>
 </main>
 </body>
 </html>

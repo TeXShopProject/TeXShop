@@ -38,6 +38,10 @@
 
 #import "TSConsoleOutput.h"
 #import "TSConsoleWaitDetector.h"
+
+// An engine file of the document that asked to typeset that this window does not list: it is reported only
+// if it is still the engine when typesetting starts (completeSaveFinished).
+static const NSInteger TSEngineNotListed = NSIntegerMax;
 #import "globals.h"
 
 #import "TSWindowManager.h"
@@ -254,11 +258,20 @@ for(NSString *key in enu)
 
 
 
+// A toolbar button or a script command: the engine chosen by name, which leaves the toolbar's choice alone.
 - (void) doJobForScript:(NSInteger)type withError:(BOOL)error runContinuously:(BOOL)continuous
+{
+	[self doTemporaryJob:type named:YES withError:error runContinuously:continuous];
+}
+
+// A request with an engine that does not become the toolbar's choice: named, the engine is used whatever
+// a % !TEX TS-program line says; otherwise a line comes first (a root file typesetting for another file).
+- (void) doTemporaryJob:(NSInteger)type named:(BOOL)named withError:(BOOL)error runContinuously:(BOOL)continuous
 {
 	// Typeset › Alternate asks for this request only, also when it does not start.
 	BOOL alternate = fromAlternate;
 	fromAlternate = NO;
+	_typesetNamedNext = NO;
 	// So do Trash Aux & Typeset and whether unsaved annotations may be asked about (Issue #92).
 	BOOL mayAsk = _typesetMayAskNext, trash = _trashAUXForNextRequest, trashPDF = _trashAUXNextPDF;
 	_typesetMayAskNext = YES;
@@ -295,6 +308,10 @@ for(NSString *key in enu)
 	void *request = (void *)(uintptr_t)(++typesetRequest);
 	[self beginScriptTypesetRun:scriptRequest];
 	typesetRequestFromAlternate = alternate;
+	_typesetRequestNamed = named || type == BibtexEngine || type == IndexEngine;
+	_typesetRequestEngine = type;
+	_typesetRequestEngineTitle = _typesetContinuedEngineTitle ?: [self titleOfUserEngine:type];
+	_typesetContinuedEngineTitle = nil;
 	_typesetMayAsk = mayAsk;
 	_trashAUXRequest = trash;
 	_trashAUXPDF = trashPDF;
@@ -312,7 +329,7 @@ for(NSString *key in enu)
 	if (!_externalEditor)
 		[self checkFileLinksA];
 
-	if (_externalEditor || (! [self isDocumentEdited])) {
+	if (_externalEditor || ([self fileURL] && (! [self isDocumentEdited]))) {
 		[self saveFinished: self didSave:YES contextInfo:request];
 	} else {
 		[self saveDocumentWithDelegate: self didSaveSelector: @selector(saveFinished:didSave:contextInfo:) contextInfo: request];
@@ -355,6 +372,10 @@ for(NSString *key in enu)
 	// Typeset › Alternate asks for this request only, also when it does not start.
 	BOOL alternate = fromAlternate;
 	fromAlternate = NO;
+	// So does a plain TeX, LaTeX or MetaPost menu item. BibTeX and MakeIndex are always run by name,
+	// also when the toolbar has them and Typeset is chosen.
+	BOOL named = _typesetNamedNext || type == BibtexEngine || type == IndexEngine;
+	_typesetNamedNext = NO;
 	// So do Trash Aux & Typeset and whether unsaved annotations may be asked about (Issue #92).
 	BOOL mayAsk = _typesetMayAskNext, trash = _trashAUXForNextRequest, trashPDF = _trashAUXNextPDF;
 	_typesetMayAskNext = YES;
@@ -416,6 +437,9 @@ for(NSString *key in enu)
 	
 	[self fixMacroMenu];
 	// end addition
+	_typesetRequestNamed = named;
+	_typesetRequestEngine = useTempEngine ? tempEngine : whichEngine;
+	_typesetRequestEngineTitle = [self titleOfUserEngine:_typesetRequestEngine];
 
 // KOCH
     
@@ -865,6 +889,7 @@ static NSString *const TSDvipsConversionScript =
 	NSInteger             linesTested, offset;
 	NSData          *myData;
     BOOL            fromAlternateTemp;
+    BOOL            named;
     
     // This method runs as the completion of NSDocument's save and autosave;
     // an exception escaping from here would leave the document unable to
@@ -875,12 +900,12 @@ static NSString *const TSDvipsConversionScript =
     if (request != typesetRequest || request == savedTypesetRequest)
         return;
     savedTypesetRequest = request;
+    // A root file takes Alternate with the rest of the request (continueTypesetRequestOf:).
     fromAlternateTemp = typesetRequestFromAlternate;
-    typesetRequestFromAlternate = NO;
     // Nor when the save failed or was cancelled: the file is not the text that was asked for.
     if (request == abortedTypesetRequest || ! didSave) {
+        typesetRequestFromAlternate = NO;
         useTempEngine = NO;
-        fromMenu = NO;
         // Nothing starts: a script waiting with taskdone goes on.
         taskDone = YES;
         [self endScriptTypesetRunRefusedForAnnotations:NO];
@@ -894,7 +919,13 @@ static NSString *const TSDvipsConversionScript =
     
 
 
-	whichEngineLocal = (useTempEngine ? tempEngine : whichEngine);
+	// The engine of the request as it was asked for, not what the toolbar has now.
+	useTempEngine = YES;
+	tempEngine = _typesetRequestEngine;
+	whichEngineLocal = tempEngine;
+	named = _typesetRequestNamed;
+	// A TS-parameter line is read for this request only.
+	parameterExists = NO;
 
 	if (whichEngineLocal == LatexEngine)
 		withLatex = YES;
@@ -909,14 +940,13 @@ static NSString *const TSDvipsConversionScript =
 		theSource = [[NSString alloc] initWithData:myData encoding:NSISOLatin9StringEncoding];
 	}
 
-	if ([self checkMasterFile:theSource forTask:RootForTexing]) {
+	// A root file typesets instead, with this request's engine (continueTypesetRequestOf:).
+	if ([self checkMasterFile:theSource forTask:RootForTexing] || [self checkRootFile_forTask:RootForTexing]) {
+		typesetRequestFromAlternate = NO;
 		useTempEngine = NO;
 		return;
 	}
-	if ([self checkRootFile_forTask:RootForTexing]) {
-		useTempEngine = NO;
-		return;
-	}
+	typesetRequestFromAlternate = NO;
 
 	// New Stuff
     
@@ -928,7 +958,8 @@ static NSString *const TSDvipsConversionScript =
 	myRange.length = 1;
     
     
-if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don't use TS-program for BibTeX and MakeIndex or Menu Command
+// An engine chosen by name runs whatever the TS-program line or an old-style first line says.
+if (! named) {
     
     
     length = [theSource length];
@@ -974,125 +1005,60 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     }
 
     
-    length = [theSource length];
+    // The first line with a name that typesetting knows.
     done = NO;
-    linesTested = 0;
-    myRange.location = 0;
-    myRange.length = 1;
-    
-    
-   
-		
-	while ((myRange.location < length) && (!done) && (linesTested < 20)) {
-		[theSource getLineStart: &start end: &end contentsEnd: &irrelevant forRange: myRange];
-		myRange.location = end;
-		myRange.length = 1;
-		linesTested++;
-
-		theRange.location = start; theRange.length = (end - start);
-		testString = [theSource substringWithRange: theRange];
-
-		programRange = [testString rangeOfString:@"%!TEX TS-program ="];
-		offset = 18;
-		if (programRange.location == NSNotFound) {
-			programRange = [testString rangeOfString:@"% !TEX TS-program ="];
-			offset = 19;
-			}
-        if (programRange.location == NSNotFound) {
-			programRange = [testString rangeOfString:@"% !TEX program ="];
-			offset = 16;
-            }
-        if (programRange.location == NSNotFound) {
-			programRange = [testString rangeOfString:@"%!TEX program ="];
-			offset = 15;
-        }
-		if (programRange.location != NSNotFound) {
-			newProgramRange.location = programRange.location + offset;
-			newProgramRange.length = [testString length] - newProgramRange.location;
-			if (newProgramRange.length > 0) {
-				programString = [[testString substringWithRange: newProgramRange]
-						stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-				programString = [programString lowercaseString];
+    programString = [TSDocument knownProgramLineNameInSource:theSource engineTitles:[programButton itemTitles]];
+    if (programString != nil) {
+				done = YES;
 				if ([programString isEqualToString:@"pdftex"]) {
 					useTempEngine = YES;
 					tempEngine = TexEngine;
 					withLatex = NO;
 					theScript = kTypesetViaPDFTeX;
-					done = YES;
 				} else if ([programString isEqualToString:@"pdflatex"]) {
 					useTempEngine = YES;
 					tempEngine = LatexEngine;
 					withLatex = YES;
 					theScript = kTypesetViaPDFTeX;
-					done = YES;
 				} else if ([programString isEqualToString:@"tex"]) {
 					useTempEngine = YES;
 					tempEngine = TexEngine;
 					withLatex = NO;
 					theScript = kTypesetViaGhostScript;
-					done = YES;
 				} else if ([programString isEqualToString:@"latex"]) {
 					useTempEngine = YES;
 					tempEngine = LatexEngine;
 					withLatex = YES;
 					theScript = kTypesetViaGhostScript;
-					done = YES;
 				} else if ([programString isEqualToString:@"personaltex"]) {
 					useTempEngine = YES;
 					tempEngine = TexEngine;
 					withLatex = NO;
 					theScript = kTypesetViaPersonalScript;
-					done = YES;
 				} else if ([programString isEqualToString:@"personallatex"]) {
 					useTempEngine = YES;
 					tempEngine = LatexEngine;
 					withLatex = YES;
 					theScript = kTypesetViaPersonalScript;
-					done = YES;
 				} else if ([programString isEqualToString:@"bibtex"]) {
 					[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: NO];
 					useTempEngine = YES;
 					tempEngine = BibtexEngine;
-					// whichEngine = BibtexEngine;
-					// [[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: YES];
-					// [self fixMacroMenu];
-					done = YES;
 				} else if ([programString isEqualToString:@"makeindex"]) {
-					// [[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: NO];
 					useTempEngine = YES;
 					tempEngine = IndexEngine;
-					// whichEngine = IndexEngine;
-					// [[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: YES];
-					// [self fixMacroMenu];
-					done = YES;
 				} else if ([programString isEqualToString:@"metapost"]) {
 					[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: NO];
 					whichEngine = MetapostEngine;
 					[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: YES];
 					[self fixMacroMenu];
-					done = YES;
-        /*
-				} else if ([programString isEqualToString:@"context"]) {
-					[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: NO];
-					whichEngine = ContextEngine;
-					[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: YES];
-					[self fixMacroMenu];
-                    done = YES;
-         */
+					useTempEngine = YES;
+					tempEngine = MetapostEngine;
 				} else {
-					i = UserEngine;
-					j = [programButton numberOfItems];
-					while ((i <= j) && (! done)) {
-						i++;
-						if ([[[[programButton itemAtIndex: (i - 2)] title] lowercaseString] isEqualToString:programString]) {
-							done = YES;
-							useTempEngine = YES;
-							tempEngine = i - 1;
-						}
-					}
+					// An engine in ~/Library/TeXShop/Engines, numbered as the toolbar numbers it.
+					useTempEngine = YES;
+					tempEngine = [self engineNumberForProgramName:programString];
 				}
-			}
-		}
 	}
     
     if ((!done) && (fromAlternateTemp))
@@ -1159,6 +1125,8 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
             whichEngine = MetapostEngine;
             [[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: YES];
             [self fixMacroMenu];
+            useTempEngine = YES;
+            tempEngine = MetapostEngine;
             done = YES;
         } else {
             i = UserEngine;
@@ -1246,16 +1214,22 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 					whichEngine = MetapostEngine;
 					[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: YES];
 					[self fixMacroMenu];
+					useTempEngine = YES;
+					tempEngine = MetapostEngine;
 				} else if ([lowerprogramName isEqualToString:@"bibtex"]) {
 					[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: NO];
 					whichEngine = BibtexEngine;
 					[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: YES];
 					[self fixMacroMenu];
+					useTempEngine = YES;
+					tempEngine = BibtexEngine;
 				} else if ([lowerprogramName isEqualToString:@"makeindex"]) {
 					[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: NO];
 					whichEngine = IndexEngine;
 					[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: YES];
 					[self fixMacroMenu];
+					useTempEngine = YES;
+					tempEngine = IndexEngine;
 				}
                 
             /*      else if ([lowerprogramName isEqualToString:@"context"]) {
@@ -1283,8 +1257,6 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 	}
 	
 	}
-	
-	fromMenu = NO;
 
 	// End Old Stuff
 
@@ -1302,7 +1274,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 			NSBeginCriticalAlertSheet (nil, nil, NSLocalizedString(@"Omit Shell Escape", @"Omit Shell Escape"), NSLocalizedString(@"Cancel", @"Cancel"),
 									  textWindow, self, @selector(sheetDidEnd:returnCode:contextInfo:), NULL, (void *)(uintptr_t)request,
 									  NSLocalizedString(@"Warning: Using Shell Escape", @"Warning: Using Shell Escape"));
-			useTempEngine = NO;
+			// The engine of this request stays for the answer (completeSaveFinished).
 			return;
 		}
 	}
@@ -1312,7 +1284,6 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     @catch (NSException *exception) {
         NSLog(@"Typesetting stopped by an exception: %@: %@", [exception name], [exception reason]);
         useTempEngine = NO;
-        fromMenu = NO;
         taskDone = YES;
         if (self.texTask == nil) {
             [self endTypesetAnnotationLock];
@@ -1487,10 +1458,26 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     
 	whichEngineLocal = useTempEngine ? tempEngine : whichEngine;
 
+	// The engine file of the document that asked to typeset is not in this window's list.
+	if (whichEngineLocal > [programButton numberOfItems]) {
+		NSAlert *alert = [[NSAlert alloc] init];
+		alert.messageText = NSLocalizedString(@"Typesetting engine cannot be found.", @"Typesetting engine cannot be found.");
+		alert.informativeText = [(_typesetRequestEngineTitle ?: @"") stringByAppendingString:@".engine"];
+		NSWindow *window = [self windowForSheet];
+		if (window != nil && window.attachedSheet == nil)
+			[alert beginSheetModalForWindow:window completionHandler:nil];
+		else
+			[alert runModal];
+		useTempEngine = NO;
+		taskDone = YES;
+		// A script waiting with taskdone goes on.
+		[self endScriptTypesetRunRefusedForAnnotations:NO];
+		return;
+	}
+
     // Unsaved annotations are asked about before files are trashed or the PDF is replaced (Issue #92).
     if (! [self annotationsLetTypesetStart]) {
         useTempEngine = NO;
-        fromMenu = NO;
         taskDone = YES;
         // A script waiting with taskdone is told why nothing started.
         [self endScriptTypesetRunRefusedForAnnotations:YES];
@@ -1987,9 +1974,10 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 	}
 }
 
+// Chosen by name: the engine runs whatever a % !TEX TS-program line says, also for a root file.
 - (void) doTex: sender
 {
-	fromMenu = YES;
+	_typesetNamedNext = YES;
 	[self doTex1: sender];
 }
 
@@ -2005,9 +1993,10 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 	[self doJob:TexEngine withError:YES runContinuously:NO];
 }
 
+// Chosen by name: the engine runs whatever a % !TEX TS-program line says, also for a root file.
 - (void) doLatex: sender
 {
-	fromMenu = YES;
+	_typesetNamedNext = YES;
 	[self doLatex1: sender];
 }
 
@@ -2022,21 +2011,10 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 	[self doJob:LatexEngine withError:YES runContinuously:NO];
 }
 
-- (void) doUser: (NSInteger)theEngine
-{
-	fromMenu = NO;
-	[programButton selectItemAtIndex:(theEngine - 1)];
-    [sprogramButton selectItemAtIndex:(theEngine - 1)];
-	[programButtonEE selectItemAtIndex:(theEngine - 1)];
-	whichEngine = theEngine;
-
-	[self doJob:whichEngine withError:YES runContinuously:NO];
-}
-
 /*
 - (void) doContext: sender
 {
-	fromMenu = YES;
+	_typesetNamedNext = YES;
 	[self doContext1: sender];
 }
 
@@ -2051,9 +2029,10 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 }
 */
 
+// Chosen by name: the engine runs whatever a % !TEX TS-program line says, also for a root file.
 - (void) doMetapost: sender
 {
-	fromMenu = YES;
+	_typesetNamedNext = YES;
 	[self doMetapost1: sender];
 }
 
@@ -2078,7 +2057,6 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     // [sprogramButton selectItemWithTitle: @"BibTeX"];
 	// [programButtonEE selectItemWithTitle: @"BibTeX"];
 // end addition
-	fromMenu = NO;
 	[self doJob:BibtexEngine withError:NO runContinuously:NO];
 }
 
@@ -2090,13 +2068,11 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
     // [sprogramButton selectItemWithTitle: @"MakeIndex"];
 	// [programButtonEE selectItemWithTitle: @"MakeIndex"];
 // end addition
-	fromMenu = NO;
 	[self doJob:IndexEngine withError:NO runContinuously:NO];
 }
 
 - (void) doMetaFont: sender
 {
-	// fromMenu = YES;
 	// [self doMetaFont1: sender];
 }
 
@@ -2113,8 +2089,7 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 // The temp forms which follow do not reset the default typeset buttons
 - (void) doTexTemp: sender
 {
-
-	[self doJob:TexEngine withError:YES runContinuously:NO];
+    [self doJobForScript:TexEngine withError:YES runContinuously:NO];
 }
 
 - (void) doLatexTemp: sender
@@ -2157,7 +2132,6 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 {
 	BOOL	useError;
 
-    fromMenu = NO;
 	useError = NO;
 	if ((whichEngine == TexEngine) || (whichEngine == LatexEngine) || (whichEngine == MetapostEngine)) // || (whichEngine == ContextEngine))
 		useError = YES;
@@ -2268,7 +2242,6 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
    }
 
    
-   fromMenu = NO;
    useError = NO;
 	if ((whichEngine == TexEngine) || (whichEngine == LatexEngine) || (whichEngine == MetapostEngine)) // || (whichEngine == ContextEngine))
 		useError = YES;
@@ -2303,7 +2276,6 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 
     
     fromAlternate = YES;
-    fromMenu = NO;
     useError = NO;
     if ((whichEngine == TexEngine) || (whichEngine == LatexEngine) || (whichEngine == MetapostEngine)) // || (whichEngine == ContextEngine))
         useError = YES;
@@ -2314,6 +2286,84 @@ if ((whichEngineLocal != 3) && (whichEngineLocal != 4) && (! fromMenu)) { //don'
 // end change
 
 
+}
+
+// This document is the root file of document, which asked to typeset: it typesets with document's engine,
+// named or not, Alternate, and the interaction asked for. Its own toolbar choice stays as it is; its own
+// % !TEX TS-program line comes first unless the engine was chosen by name.
+- (void) continueTypesetRequestOf:(TSDocument *)document
+{
+	NSInteger engine = document->_typesetRequestEngine;
+	NSString *title = nil;
+	if (engine >= UserEngine) {
+		// An engine file goes by its title; one this window does not list may still give way to this
+		// file's own line or the Alternate Engine.
+		title = document->_typesetRequestEngineTitle;
+		engine = [self engineNumberForProgramName:(title ?: @"")];
+		if (engine == 0)
+			engine = TSEngineNotListed;
+	}
+	fromAlternate = document->typesetRequestFromAlternate;
+	_typesetContinuedEngineTitle = title;
+	[self doTemporaryJob:engine named:document->_typesetRequestNamed withError:document->makeError
+		 runContinuously:document->typesetContinuously];
+}
+
+// The names a % !TEX TS-program line may give besides the engines in ~/Library/TeXShop/Engines.
+static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
+{
+	return @[@"pdftex", @"pdflatex", @"tex", @"latex", @"personaltex", @"personallatex", @"bibtex", @"makeindex", @"metapost"];
+}
+
++ (NSString *) knownProgramLineNameInSource:(NSString *)source engineTitles:(NSArray<NSString *> *)engineTitles
+{
+	NSUInteger length = [source length];
+	NSUInteger start, end, contentsEnd;
+	NSRange lineRange = NSMakeRange(0, 0);
+	NSInteger linesTested = 0;
+
+	while ((lineRange.location < length) && (linesTested < 20)) {
+		[source getLineStart: &start end: &end contentsEnd: &contentsEnd forRange: NSMakeRange(lineRange.location, 0)];
+		lineRange.location = end;
+		linesTested++;
+		NSString *line = [source substringWithRange: NSMakeRange(start, end - start)];
+		NSRange programRange = NSMakeRange(NSNotFound, 0);
+		for (NSString *form in @[@"%!TEX TS-program =", @"% !TEX TS-program =", @"% !TEX program =", @"%!TEX program ="]) {
+			NSRange found = [line rangeOfString: form];
+			if (found.location != NSNotFound) {
+				programRange = NSMakeRange(NSMaxRange(found), [line length] - NSMaxRange(found));
+				break;
+			}
+		}
+		if (programRange.location == NSNotFound || programRange.length == 0)
+			continue;
+		NSString *name = [[[line substringWithRange: programRange]
+						   stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
+		if ([TSProgramLineBuiltInNames() containsObject: name])
+			return name;
+		for (NSUInteger i = UserEngine - 1; i < [engineTitles count]; i++)
+			if ([[engineTitles[i] lowercaseString] isEqualToString: name])
+				return name;
+	}
+	return nil;
+}
+
+// The number of the engine named name in the toolbar's engine menu, from UserEngine on; 0: none.
+// The title of engine in the toolbar menu of this window when it is one of ~/Library/TeXShop/Engines, else nil.
+- (NSString *) titleOfUserEngine:(NSInteger)engine
+{
+	if ((engine < UserEngine) || (engine > [programButton numberOfItems]))
+		return nil;
+	return [[programButton itemAtIndex:(engine - 1)] title];
+}
+
+- (NSInteger) engineNumberForProgramName:(NSString *)name
+{
+	NSArray<NSString *> *titles = [programButton itemTitles];
+	for (NSUInteger i = UserEngine - 1; i < [titles count]; i++)
+		if ([[titles[i] lowercaseString] isEqualToString: [name lowercaseString]])
+			return (NSInteger)i + 1;
+	return 0;
 }
 
 - (void) doTexCommand: sender

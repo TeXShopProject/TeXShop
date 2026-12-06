@@ -85,6 +85,9 @@ record = do_job.find('[self recordTypesetReturn];')
 check(record >= 0 and record < do_job.index('[self killRunningTasks];') and record < do_job.index('saveDocumentWithDelegate'),
       'each typesetting job records where the keyboard is, before it saves the document')
 script_job = production_method(compiled(jobs), '- (void) doJobForScript:(NSInteger)type withError:(BOOL)error runContinuously:(BOOL)continuous\n')
+check('[self doTemporaryJob:type named:YES withError:error runContinuously:continuous];' in script_job,
+      'a job of a script or of a toolbar button is a job with its own engine')
+script_job = production_method(compiled(jobs), '- (void) doTemporaryJob:(NSInteger)type named:(BOOL)named withError:(BOOL)error runContinuously:(BOOL)continuous\n')
 record = script_job.find('[self recordTypesetReturn];')
 check(record >= 0 and record < script_job.index('[self killRunningTasks];') and record < script_job.index('saveDocumentWithDelegate'),
       'each job of a script or of the LaTeX toolbar button records where the keyboard is, before it saves the document')
@@ -111,8 +114,8 @@ separate_finish = jobs[separate_start:closing_brace(jobs, jobs.index('{', separa
 # Both root branches hand the place over before the root is asked to typeset, and end the hand-over after.
 hand_over, hand_over_end = '[obj takeTypesetReturnFrom: self];', '[obj setTypesetReturnHandedOver: NO];'
 branches = re.findall(r'task == RootForTexing\) \{(.*?)\} else if \(task == RootForOpening\)', compiled(rootfile), re.S)
-check(len(branches) == 2 and all(hand_over in b and b.index(hand_over) < b.index('[obj doUser:whichEngine]')
-                                 and hand_over_end in b and b.index(hand_over_end) > b.rindex('[obj doLatex1:nil]') for b in branches),
+check(len(branches) == 2 and all(hand_over in b and b.index(hand_over) < b.index('[obj continueTypesetRequestOf: self];')
+                                 and hand_over_end in b and b.index(hand_over_end) > b.rindex('[obj continueTypesetRequestOf: self];') for b in branches),
       'a file typeset as the root of another returns to the other file, in both root branches')
 
 fragments = [('complete method: ' + sig, jobs, production_method(jobs, sig)) for sig in (

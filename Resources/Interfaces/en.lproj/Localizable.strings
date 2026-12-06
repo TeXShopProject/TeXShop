@@ -381,12 +381,13 @@
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "The % !TEX TS-program line";
 "Write this line in one of the first 20 lines of a document to name the program that typesets it." = "Write this line in one of the first 20 lines of a document to name the program that typesets it.";
+"Typeset follows this line. A program you choose by name runs as named." = "Typeset follows this line. A program you choose by name runs as named.";
 "Built-in names" = "Built-in names";
 "Each corresponds to a field in %@." = "Each corresponds to a field in %@.";
 "Engine files" = "Engine files";
 "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:";
 "Root files" = "Root files";
-"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used.";
+"When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts." = "When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts.";
 "Choose an Engine Profile" = "Choose an Engine Profile";
 
 /* The status bar under the source */
