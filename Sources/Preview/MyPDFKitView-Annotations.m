@@ -1566,7 +1566,13 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     annotations = [activePage annotations];
     numAnnotations = [annotations count];
     if (numAnnotations == 0)
+    {
+        // A selection left on another page, or on one taken off in the other part, goes.
+        [self selectAnnotation: NULL];
+        _dragLook = nil;
+        _dragAnnotation = nil;
         return NO;
+    }
     
     newActiveAnnotation = NULL;
     
@@ -2030,20 +2036,28 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     {
         if (! [self annotationEditAllowed])
             return;
-        // A drag going on is an action of its own before the deletion.
-        [self annotationWillChange];
-        // Text being edited for it is dropped.
-        [self.myDocument annotationWillBeRemoved: _activeAnnotation];
-        // Remove annotation from page.
         PDFAnnotation *removed = _activeAnnotation;
         PDFPage *page = [removed page];
         NSArray<PDFAnnotation *> *order = [[page annotations] copy];
+        // One already taken off (a popup that went with its note in the other part) is only deselected.
+        if (page == nil || [order indexOfObjectIdenticalTo: removed] == NSNotFound)
+        {
+            [self selectAnnotation: NULL];
+            return;
+        }
+        // A drag going on is an action of its own before the deletion.
+        [self annotationWillChange];
+        // Text being edited for it is dropped, and no part keeps it or its popup selected.
+        [self annotationHistoryWillRemove: removed];
         NSUInteger contentBefore = TSAnnotationContent([self document]);
+        // A note's popup is taken off first: taken off with the note, an open one is still saved.
+        PDFAnnotation *popup = [removed popup];
+        if (popup != nil && [order indexOfObjectIdenticalTo: popup] != NSNotFound)
+            [page removeAnnotation: popup];
         [page removeAnnotation: removed];
         _activeAnnotation = NULL;
         [self noteAnnotationEdit];
-        if (page != nil)
-            TSAnnotationHistoryRecordDelete(self, removed, page, order, contentBefore);
+        TSAnnotationHistoryRecordDelete(self, removed, page, order, contentBefore);
         
         // Lazy, redraw entire view.
         [self setNeedsDisplay: YES];
@@ -2582,10 +2596,13 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 
 - (void) annotationHistoryWillRemove: (PDFAnnotation *) annotation
 {
-    // Text being edited for it is dropped, as when it is deleted.
+    // Text being edited for it is dropped, as when it is deleted; a note's popup goes with it.
+    PDFAnnotation *popup = [annotation popup];
     [self.myDocument annotationWillBeRemoved: annotation];
+    if (popup != nil)
+        [self.myDocument annotationWillBeRemoved: popup];
     for (MyPDFKitView *part in [self annotationParts])
-        if (part->_activeAnnotation == annotation)
+        if (part->_activeAnnotation == annotation || (popup != nil && part->_activeAnnotation == popup))
         {
             part->_activeAnnotation = NULL;
             [part setNeedsDisplay: YES];
