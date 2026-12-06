@@ -4288,6 +4288,9 @@ static NSImage * _Nullable TSCriticalAlertApplicationIcon(void)
 				[self showReinterpretFailureForEncoding: encoding information: information window: window completion: completion];
 			else {
 				NSAlert *alert = [NSAlert alertWithError: error];
+				// An error alert is critical on recent systems: the same triangle with the application icon.
+				if (alert.alertStyle == NSAlertStyleCritical)
+					alert.icon = TSCriticalAlertApplicationIcon();
 				if (window)
 					[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) { completion(); }];
 				else {

@@ -32,6 +32,8 @@ MUTATIONS = {
     'unsaved-icon': ('\talert.icon = TSCriticalAlertApplicationIcon();\n\t[alert beginSheetModalForWindow', '\t[alert beginSheetModalForWindow'),
     'failure-icon': ('\talert.icon = TSCriticalAlertApplicationIcon();\n\talert.messageText', '\talert.messageText'),
     # The application icon itself would be left out of a sheet again: the icon is a copy of it.
+    'error-icon': ('\t\t\t\tif (alert.alertStyle == NSAlertStyleCritical)\n\t\t\t\t\talert.icon = TSCriticalAlertApplicationIcon();\n', ''),
+    'error-icon-always-warning': ('\t\t\t\tif (alert.alertStyle == NSAlertStyleCritical)\n\t\t\t\t\talert.icon', '\t\t\t\tif (alert.alertStyle == NSAlertStyleWarning)\n\t\t\t\t\talert.icon'),
     'shared-icon': ('return [[NSImage imageNamed: NSImageNameApplicationIcon] copy];', 'return [NSImage imageNamed: NSImageNameApplicationIcon];'),
     # The icon is the application icon, which AppKit puts on the triangle, not the triangle itself.
     'caution-icon': ('return [[NSImage imageNamed: NSImageNameApplicationIcon] copy];', 'return [[NSImage imageNamed: NSImageNameCaution] copy];'),
@@ -234,6 +236,8 @@ static NSMutableArray *gPresentedErrors;
 + (instancetype)alertWithError:(NSError *)error {
  TSFakeAlert *alert = [self new];
  alert.messageText = error.localizedDescription;
+ // The style AppKit gives an alert made from the error (critical on recent systems).
+ alert.alertStyle = [NSAlert alertWithError:error].alertStyle;
  [alert addButtonWithTitle:@"OK"];
  return alert;
 }
@@ -286,6 +290,12 @@ static NSBitmapImageRep *TSCriticalAlertPicture(NSImage *icon, BOOL sheet, NSApp
                                          backing:NSBackingStoreBuffered defer:YES];
   window.releasedWhenClosed = NO;
   [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {}];
+  // Nothing of this process is on screen: the sheet is begun on a window that is never ordered.
+  NSArray *onScreen = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
+  NSInteger own = 0;
+  for (NSDictionary *info in onScreen)
+   if ([info[(__bridge NSString *)kCGWindowOwnerPID] intValue] == NSProcessInfo.processInfo.processIdentifier) own++;
+  Check(own == 0, [NSString stringWithFormat:@"no window of the test is on screen (%ld)", (long)own]);
  } else
   [alert layout];
  alert.window.appearance = appearance;
@@ -924,6 +934,13 @@ int main(int argc, char **argv) { @autoreleasepool {
   [[NSFileManager defaultManager] removeItemAtPath:PathFor(@"missing.tex") error:NULL];
   Choose(d, L1, @[@1, @0]);
   Check(gAlerts.count == 2 && [AlertAt(1).messageText isEqual:@"The document doesn\u2019t have a file to reinterpret."], @"missing: the error");
+  // A critical error alert shows the triangle with the application icon too; any other keeps AppKit's own picture.
+  if (AlertAt(1).alertStyle == NSAlertStyleCritical)
+   CheckCautionWithBadge(AlertAt(1).icon, @"missing");
+  else
+   Check(AlertAt(1).icon == nil, @"missing: a warning keeps AppKit's picture");
+  if (@available(macOS 26, *))
+   Check(AlertAt(1).alertStyle == NSAlertStyleCritical, @"missing: AppKit makes the error alert critical");
   Check(d->_encoding == U8 && [Text(d) isEqual:@"abc\n"], @"missing: nothing changes");
   CheckCounts(1, 1, @"missing");
   Check(AlertAt(1).accessesEnded == 1 && AlertAt(1).activitiesEnded == 0, @"missing: file access ends before the alert");
