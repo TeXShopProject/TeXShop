@@ -1,0 +1,755 @@
+#!/usr/bin/env python3
+"""Undo and Redo of the annotations in the Preview (Issue #92), with the production code and nothing on screen.
+
+Builds the production tools, annotationMouseDown:/Dragged:/Up:, delete:, changeColor:, changeFont:,
+removeStreams:, noteAnnotationEdit and the Undo and Redo methods of MyPDFKitView-Annotations.m, undo:,
+redo: and the Undo and Redo menu items of MyPDFKitView.m, TSAnnotationHistory.m, TSAnnotationGuard.m and
+TSAnnotationTextPopover.m into two PDFView stand-ins in a window that is never shown, and checks, not split
+and split (edited in the top part or in the bottom part, undone in the same part or in the other one):
+- adding (a tool), deleting, moving, resizing, changing the text (popover), the color (Colors panel) and the
+  font (Fonts panel) are each undone and redone; the Edit menu says "Undo Add Annotation" and so on;
+- a deleted annotation comes back in its place among the others; a note made by TeXShop comes back without
+  its popup, a note read with its popup on the page comes back with it, both in their places;
+- after Undo or Redo the part that did it selects the annotation that is on the page; an annotation that
+  goes off its page is selected in no part, and its text being edited is dropped;
+- color changes that follow each other closely are one action, one that comes later is another;
+- unsaved or not: back to how the annotations were saved counts as saved (no question when closing),
+  away from it as unsaved; "Don't Save" given before an Undo no longer lets the PDF be discarded;
+- while typesetting may replace the PDF, Undo and Redo of the annotations are refused (the menu item is
+  off and nothing changes), Undo of a page turn still works;
+- once no part shows the PDF any more, and after Remove Image Streams, the actions of its annotations
+  leave the history; a page turn stays;
+- the seven names are in each of the 12 Localizable.strings.
+
+--mutation NAME breaks a production line, and the checks must fail.
+"""
+import subprocess, sys, tempfile
+from mutation_outcome import broken, not_made, require_failed_check, replace_counted
+from pathlib import Path
+from source_tree import source_file
+
+root = Path(__file__).resolve().parents[1]
+s = (root / 'Sources/Preview/MyPDFKitView-Annotations.m').read_text(encoding='utf-8')
+kit = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='utf-8')
+files = {n: source_file(root, n).read_text(encoding='utf-8')
+         for n in ('TSAnnotationHistory.m', 'TSAnnotationGuard.m', 'TSAnnotationTextPopover.m')}
+
+MUTATIONS = {
+    'old-pdf-kept': ('kit', '    TSAnnotationHistoryForgetAllBut(undo, shown);\n', ''),
+    'undo-while-locked': ('kit', '    return !TSAnnotationHistoryIsNext(undo, redo) || TSAnnotationEditingAllowed(self.document);\n', '    return YES;\n'),
+    'menu-without-lock': ('kit', '        return enabled;\n', '        return isUndo ? undo.canUndo : undo.canRedo;\n'),
+    'title-before-forgetting': ('kit', '        BOOL enabled = [self mayUndoOrRedo:!isUndo];\n        anItem.title = isUndo ? undo.undoMenuItemTitle : undo.redoMenuItemTitle;\n',
+                                '        anItem.title = isUndo ? undo.undoMenuItemTitle : undo.redoMenuItemTitle;\n        BOOL enabled = [self mayUndoOrRedo:!isUndo];\n'),
+    'no-acting-view': ('kit', '    TSAnnotationHistorySetActingView(self);\n', ''),
+    'change-keeps-content': ('TSAnnotationHistory.m', '    TSAnnotationRestoreContent(document, after ? record.contentAfter : record.contentBefore);\n', ''),
+    'presence-keeps-content': ('TSAnnotationHistory.m', '    TSAnnotationRestoreContent(document, present ? record.contentWith : record.contentWithout);\n', ''),
+    'no-coalescing': ('TSAnnotationHistory.m', 'now - marker.lastChangeTime < 1.0', 'now - marker.lastChangeTime < 0.0'),
+    'coalesce-always': ('TSAnnotationHistory.m', 'now - marker.lastChangeTime < 1.0', 'now - marker.lastChangeTime < 1000.0'),
+    'back-at-end': ('TSAnnotationHistory.m', '            [order insertObject:each atIndex:at];\n', '            [order addObject:each];\n'),
+    'popup-not-coming': ('TSAnnotationHistory.m', '        return @[annotation, popup];\n', '        return @[annotation];\n'),
+    'look-without-color': ('TSAnnotationHistory.m', '    if (!TSSame(now.color, self.color))\n', '    if (NO)\n'),
+    'dirty-by-generation': ('TSAnnotationGuard.m', '    return state != nil && state.content != state.savedContent;\n',
+                            '    return state != nil && state.editGeneration != state.savedGeneration;\n'),
+    'restore-keeps-generation': ('TSAnnotationGuard.m', '    TSAnnotationSetContent(state, content);\n', '    state.content = content;\n'),
+    'selection-kept': ('s', '            part->_activeAnnotation = NULL;\n', ''),
+    'text-kept': ('s', '    [self.myDocument annotationWillBeRemoved: annotation];\n    for (MyPDFKitView *part', '    for (MyPDFKitView *part'),
+    'not-selected-after': ('s', '        [self selectAnnotation: annotation];\n        // An open Fonts panel', '        // An open Fonts panel'),
+    'streams-kept': ('s', '          TSAnnotationHistoryForget([self annotationUndoManager], [self document]);\n', ''),
+    'drag-not-recorded': ('s', '        TSAnnotationHistoryRecordChange(self, moved, before,', '        if (0) TSAnnotationHistoryRecordChange(self, moved, before,'),
+    'drag-undo-allowed': ('kit', '        if ([part isKindOfClass:[MyPDFKitView class]] && [(MyPDFKitView *)part annotationDragUnderway])\n            return NO;\n', ''),
+    'arrow-specialized-again': ('s', '        if (NSEqualPoints(theAnnotation.startPoint, NSZeroPoint))\n            return;\n', ''),
+    'no-color-kept': ('TSAnnotationHistory.m', '    if (!TSSame(now.color, self.color))\n        annotation.color = self.color ?: NSColor.clearColor;\n',
+                      '    if (self.color && !TSSame(now.color, self.color))\n        annotation.color = self.color;\n'),
+    'return-drag-unsaved': ('s', '            TSAnnotationRestoreContent([self document], _dragContent);\n', '            ;\n'),
+    'drag-after-end': ('s', '    if (_mouseDownInAnnotation && (_dragLook == nil || _activeAnnotation == nil || _activeAnnotation != _dragAnnotation\n                                   || [[_dragAnnotation page] document] != [self document]))\n', '    if (0)\n'),
+    'delete-ends-no-drag': ('s', '        // A drag going on is an action of its own before the deletion.\n        [self annotationWillChange];\n', ''),
+    'popover-commit-late': ('s', '    [TSAnnotationTextPopover finishPendingOutsideClicks];\n', ''),
+    'mode-ends-no-drag': ('s', '        [self endAnnotationDrag];\n        _mouseDownInAnnotation = NO;\n        _dragging = NO;\n        [self deSelectAll];\n', '        [self deSelectAll];\n'),
+    'document-change-keeps-drag': ('kit', '    if (document != previousDocument)\n        [self annotationDocumentWillChange];\n', ''),
+    'streams-record-drag': ('s', '    for (MyPDFKitView *part in [self annotationParts])\n        [part cancelAnnotationDrag];\n', '    [self annotationWillChange];\n'),
+    'drag-on-old-pdf': ('s', '\n                                   || [[_dragAnnotation page] document] != [self document]))', '))'),
+    'stale-drag-blocks': ('s', '    return _mouseDownInAnnotation && _dragLook != nil && [[_dragAnnotation page] document] == [self document];\n', '    return _mouseDownInAnnotation;\n'),
+    'delete-not-recorded': ('s', '            TSAnnotationHistoryRecordDelete(self, removed, page, order, contentBefore);\n', ''),
+    'add-not-recorded': ('s', '        TSAnnotationHistoryRecordAdd(self, annotation, contentBefore);\n', '        ;\n'),
+    'text-not-recorded': ('TSAnnotationTextPopover.m', '            [(id<TSAnnotationSelecting>)view annotationTextChanged:annotation from:before content:contentBefore];', ';'),
+    'font-not-recorded': ('s', '            TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeFont, contentBefore);\n', ''),
+}
+mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
+if mutation:
+    where, old, new = MUTATIONS[mutation]
+    if where == 'kit':
+        kit = replace_counted(kit, old, new, mutation)
+    elif where == 's':
+        s = replace_counted(s, old, new, mutation)
+    else:
+        files[where] = replace_counted(files[where], old, new, mutation)
+
+def between(text, start, end):
+    a = text.index(start)
+    return text[a:text.index(end, a)]
+
+tools = between(s, '// A new annotation with nothing selected goes to the middle', '/*\n- (void)popupAnnotation')
+select = between(s, '- (void) selectAnnotation: (PDFAnnotation *) annotation', '- (void) annotationChanged')
+rect = between(s, 'static NSRect RectPlusScale', '\n}\n') + '\n}\n'
+reflect = between(s, '- (void) reflectFont', '// ----------------------------------------------------------------------------------------------------------- changeFont')
+inside = between(s, '- (BOOL) specialPointInRect: (NSPoint)point : (NSRect)bounds', '- (void) setEditMode: (id)sender')
+down = between(s, '- (BOOL)annotationMouseDown: (NSEvent *)theEvent', '// -------------------------------------------------------------------------------------------------------- mouseDragged')
+drag = between(s, '- (BOOL) annotationMouseDragged: (NSEvent *)theEvent', '// ------------------------------------------------------------------------------------------------------------- mouseUp')
+up = between(s, '- (BOOL) annotationMouseUp: (NSEvent *)theEvent', '// ------------------------------------------------------------------------------------------------------------- keyDown')
+delete = between(s, '- (void) delete: (id) sender', '\n}\n') + '\n}\n'
+font = between(s, '- (void) changeFont: (id) sender', '\n}\n') + '\n}\n'
+color = between(s, '- (void) changeColor: (id) sender', '\n}\n') + '\n}\n'
+arrows = between(s, '- (void)normalizeArrowAnnotation:', '// The routine below reverses') + between(s, '- (void)specializeArrowAnnotation:', '- (void)endTheSheetWithOK')
+thumb = between(s, '- (NSRect) resizeThumbForRect: (NSRect) inRect rotation:', '- (NSRect) resizeThumbForRectSmall')
+streams = between(s, '- (void) removeStreams', '\n}\n') + '\n}\n'
+allowed = between(s, '- (BOOL) annotationEditAllowed', '\n}\n') + '\n}\n'
+note = between(s, '- (void) noteAnnotationEdit', '\n@end')
+undo = between(kit, '- (void)undo:(id)sender', '// Rotate All Page Views Clockwise')
+keys = between(s, '- (BOOL)annotationKeyDown:', '// -------------------------------------------------------------------------------------------------------------- delete')
+mode = between(s, '- (void) applyAnnotationEditMode:', '- (BOOL) annotationEditMode')
+documentChange = between(kit, '    PDFDocument *previousDocument = self.document;\n', '    TSPreviewSetDocument(').split('\n', 1)[1]
+menu = between(kit, '        NSUndoManager *undo = [self rotationUndoManager];\n        BOOL isUndo = anItem.action == @selector(undo:);',
+               '    if (anItem.action == @selector(displayChoicesPanel:))')
+menu = menu[:menu.rindex('    }')]
+
+# The names in the Edit menu, in each language.
+NAMES = ['Add Annotation', 'Delete Annotation', 'Move Annotation', 'Resize Annotation', 'Change Annotation Text',
+         'Change Annotation Color', 'Change Annotation Font']
+strings_failures = []
+for path in sorted((root / 'Resources/Interfaces').glob('*.lproj/Localizable.strings')):
+    text = path.read_text(encoding='utf-8')
+    for key in NAMES:
+        if text.count(f'"{key}" = "') != 1:
+            strings_failures.append(f'{path.parent.name}: "{key}" is not there once')
+ja = (root / 'Resources/Interfaces/ja.lproj/Localizable.strings').read_text(encoding='utf-8')
+for key, word in zip(NAMES, ['注釈を追加', '注釈を削除', '注釈を移動', '注釈のサイズを変更', '注釈のテキストを変更', '注釈の色を変更', '注釈のフォントを変更']):
+    if f'"{key}" = "{word}";' not in ja:
+        strings_failures.append(f'ja: "{key}" is not "{word}"')
+for f in strings_failures:
+    print('FAIL:', f)
+
+source = r'''#import <Cocoa/Cocoa.h>
+#import <Quartz/Quartz.h>
+#import "TestAppKitIsolation.h"
+#import "TSAnnotationGuard.h"
+#import "TSAnnotationHistory.h"
+#import "TSAnnotationBar.h"
+#import "TSAnnotationTextPopover.h"
+#define ARROWMOD 0
+static int failures;
+static int beeps;
+#define NSBeep() (beeps++)
+static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
+static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
+
+@interface Owner : NSObject
+@property(strong) PDFView *myPDFKitView;
+@property(strong) PDFView *myPDFKitView2;
+@property(strong) NSUndoManager *undo;
+@property(strong) NSMutableArray *removed;
+- (BOOL)useFullSplitWindow;
+- (NSWindow *)fullSplitWindow;
+@end
+@implementation Owner
+- (BOOL)useFullSplitWindow { return NO; }
+- (NSWindow *)fullSplitWindow { return nil; }
+- (void)annotationWillBeRemoved:(PDFAnnotation *)annotation { [self.removed addObject:annotation]; }
+@end
+#define MyPDFKitView Probe
+''' + rect + r'''
+@interface Probe : PDFView <TSAnnotationSelecting, TSAnnotationHistoryView> {
+@public
+    PDFAnnotation *_activeAnnotation;
+    NSRect _wasBounds;
+    NSPoint _wasPoint;
+    BOOL _editMode;
+    NSRect selectedBounds;
+    PDFPage *selectedPage;
+    BOOL withBorder;
+    NSPoint _mouseDownLoc;
+    NSPoint _clickDelta;
+    BOOL _mouseDownInAnnotation;
+    BOOL _dragging;
+    BOOL _resizing;
+    BOOL _resizeLineUsingEnd;
+    BOOL _resizeLineUsingStart;
+    TSAnnotationLook *_dragLook;
+    NSUInteger _dragContent;
+    PDFAnnotation *_dragAnnotation;
+    NSUInteger _dragEditContent;
+}
+@property(strong) Owner *myDocument;
+@property(strong) NSWindow *myPDFWindow;
+@property BOOL firstTime;
+- (void)selectAnnotation:(PDFAnnotation *)annotation;
+- (void)deSelectAll;
+- (void)noteAnnotationEdit;
+- (void)annotationAppearanceChanged:(PDFAnnotation *)annotation;
+- (BOOL)mayUndoOrRedo:(BOOL)redo;
+@end
+@implementation Probe
+- (NSRect)safeAreaRect { return self.bounds; }
+- (NSUndoManager *)rotationUndoManager { return self.myDocument.undo; }
+- (PDFAnnotation *)selectedAnnotationForEditing { return _activeAnnotation; }
+- (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
+- (BOOL)isPopup:(PDFAnnotation *)a { return [_activeAnnotation.type isEqualToString:@"Text"]; }
+- (BOOL)isTextLine:(PDFAnnotation *)a { return NO; }
+- (BOOL)isCircleOrSquare:(PDFAnnotation *)a { return NO; }
+- (NSRect)lineEndRectFromBounds:(NSRect)bounds { return NSZeroRect; }
+- (void)annotationChanged {}
+// What -[MyPDFKitView setDocument:] does for the annotations before PDFKit shows another PDF.
+- (void)setDocument:(PDFDocument *)document {
+    PDFDocument *previousDocument = self.document;
+''' + documentChange + r'''
+    [super setDocument:document];
+}
+- (BOOL)validateUndoItem:(NSMenuItem *)anItem {
+''' + menu + r'''
+}
+''' + tools + select + reflect + inside + down + drag + up + delete + font + color + arrows + thumb + streams + allowed + note + undo + keys + mode + r'''
+@end
+
+// The Colors and Fonts panels, as the senders of changeColor: and changeFont:.
+@interface ColorSource : NSObject
+@property(strong) NSColor *color;
+@end
+@implementation ColorSource
+@end
+@interface FontSource : NSObject
+@property(strong) NSFont *font;
+- (NSFont *)convertFont:(NSFont *)font;
+@end
+@implementation FontSource
+- (NSFont *)convertFont:(NSFont *)font { return self.font; }
+@end
+
+// The end of an event: the history closes the group of what was done in it.
+static void EndEvent(NSUndoManager *undo)
+{
+    [NSTimer scheduledTimerWithTimeInterval:0 repeats:NO block:^(NSTimer *timer) {}];
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    if (undo.groupingLevel != 0)
+        Check(NO, @"the group of an event is closed at its end");
+}
+
+// One user action: one event of the application.
+static void Act(NSUndoManager *undo, void (^action)(void))
+{
+    action();
+    EndEvent(undo);
+}
+
+static NSEvent *Mouse(Probe *view, NSEventType type, NSPoint pagePoint, PDFPage *page)
+{
+    NSPoint point = [view convertPoint:[view convertPoint:pagePoint fromPage:page] toView:nil];
+    return [NSEvent mouseEventWithType:type location:point modifierFlags:0 timestamp:0
+                          windowNumber:view.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+}
+
+static void Drag(Probe *view, PDFPage *page, NSPoint start, CGFloat dx, CGFloat dy)
+{
+    NSUndoManager *undo = view.myDocument.undo;
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, start, page)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, NSMakePoint(start.x + dx / 2, start.y + dy / 2), page)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, NSMakePoint(start.x + dx, start.y + dy), page)]; });
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, NSMakePoint(start.x + dx, start.y + dy), page)]; });
+}
+
+static NSEvent *Key(Probe *view, NSString *characters)
+{
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:view.window.windowNumber
+                             context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:0];
+}
+
+static NSString *Names(PDFPage *page)
+{
+    NSMutableArray *names = [NSMutableArray array];
+    for (PDFAnnotation *a in page.annotations) [names addObject:[a.type isEqual:@"Popup"] ? @"popup" : (a.userName ?: @"?")];
+    return [names componentsJoinedByString:@","];
+}
+
+static NSString *Title(Probe *view, BOOL redo)
+{
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"" action:redo ? @selector(redo:) : @selector(undo:) keyEquivalent:@""];
+    BOOL on = [view validateUndoItem:item];
+    return on ? item.title : [@"off: " stringByAppendingString:item.title];
+}
+
+static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOther)
+{
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 900) styleMask:NSWindowStyleMaskBorderless
+                                                     backing:NSBackingStoreBuffered defer:YES];
+    window.releasedWhenClosed = NO;
+    Probe *first = [[Probe alloc] initWithFrame:NSMakeRect(0, 450, 600, 450)];
+    Probe *second = [[Probe alloc] initWithFrame:NSMakeRect(0, 0, 600, 450)];
+    Owner *owner = [Owner new];
+    owner.undo = [NSUndoManager new];
+    owner.removed = [NSMutableArray array];
+    owner.myPDFKitView = first;
+    owner.myPDFKitView2 = split ? second : nil;
+    first.myDocument = owner; second.myDocument = owner;
+    PDFDocument *document = [PDFDocument new];
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(600, 800)];
+    [image lockFocus]; [NSColor.whiteColor set]; NSRectFill(NSMakeRect(0, 0, 600, 800)); [image unlockFocus];
+    [document insertPage:[[PDFPage alloc] initWithImage:image] atIndex:0];
+    [window.contentView addSubview:first];
+    first.document = document;
+    if (split) {
+        [window.contentView addSubview:second];
+        second.document = document;
+    }
+    [first layoutDocumentView];
+    [second layoutDocumentView];
+    Probe *view = editSecond ? second : first;
+    Probe *actor = (split && undoInOther) ? (editSecond ? first : second) : view;
+    Probe *other = split ? (view == first ? second : first) : nil;
+    NSUndoManager *undo = owner.undo;
+    PDFPage *page = [document pageAtIndex:0];
+    first->_editMode = YES; second->_editMode = YES;
+#define C(ok, ...) Check(ok, [NSString stringWithFormat:@"%@: %@", name, [NSString stringWithFormat:__VA_ARGS__]])
+#define SELECTS(part, a) ((part) != nil && (part)->_activeAnnotation == (a))
+#define NONE_SELECTS(a) (first->_activeAnnotation != (a) && second->_activeAnnotation != (a))
+    void (^Undo)(void) = ^{ [actor undo:nil]; EndEvent(undo); };
+    void (^Redo)(void) = ^{ [actor redo:nil]; EndEvent(undo); };
+
+    C(!TSAnnotationIsDirty(document) && [Title(actor, NO) hasPrefix:@"off"], @"at first nothing is unsaved and Undo is off (%@)", Title(actor, NO));
+
+    // Add.
+    Act(undo, ^{ [view textAnnotation:nil]; });
+    PDFAnnotation *A = page.annotations.lastObject; A.userName = @"A";
+    C([Title(actor, NO) isEqual:@"Undo Add Annotation"], @"after a tool, Edit says '%@'", Title(actor, NO));
+    C(TSAnnotationIsDirty(document) && SELECTS(view, A), @"the new annotation is unsaved and selected");
+    if (other) [other selectAnnotation:A];
+    [owner.removed removeAllObjects];
+    Undo();
+    C(page.annotations.count == 0 && NONE_SELECTS(A), @"Undo takes the new annotation off its page, and no part selects it (%@)", Names(page));
+    C([owner.removed containsObject:A], @"its text being edited is dropped");
+    C(!TSAnnotationIsDirty(document), @"taken back to how they were, the annotations are saved");
+    C([Title(actor, YES) isEqual:@"Redo Add Annotation"], @"after Undo, Edit says '%@'", Title(actor, YES));
+    Redo();
+    C([Names(page) isEqual:@"A"] && SELECTS(actor, A), @"Redo puts it back, selected in the part that redid (%@)", Names(page));
+    C(!other || actor == other || !SELECTS(other, A), @"the other part does not select it");
+    C(TSAnnotationIsDirty(document), @"after Redo it is unsaved again");
+
+    Act(undo, ^{ [view deSelectAll]; [view btextAnnotation:nil]; });
+    PDFAnnotation *B = page.annotations.lastObject; B.userName = @"B";
+    NSRect lowered = B.bounds; lowered.origin.y -= 200; B.bounds = lowered;
+    Act(undo, ^{ [view deSelectAll]; [view squareAnnotation:nil]; });
+    PDFAnnotation *Q = page.annotations.lastObject; Q.userName = @"Q";
+    NSRect raised = Q.bounds; raised.origin.y += 200; raised.origin.x -= 150; Q.bounds = raised;
+    C([Names(page) isEqual:@"A,B,Q"], @"three annotations (%@)", Names(page));
+
+    // Delete the lowest one.
+    [view selectAnnotation:A];
+    Act(undo, ^{ [view delete:nil]; });
+    C([Names(page) isEqual:@"B,Q"] && [Title(actor, NO) isEqual:@"Undo Delete Annotation"], @"Delete takes it off; Edit says '%@'", Title(actor, NO));
+    Undo();
+    C([Names(page) isEqual:@"A,B,Q"] && SELECTS(actor, A), @"Undo of Delete puts it back in its place, selected (%@)", Names(page));
+    if (other && other != actor) [other selectAnnotation:A];
+    Redo();
+    C([Names(page) isEqual:@"B,Q"] && NONE_SELECTS(A), @"Redo of Delete takes it off again, selected in no part (%@)", Names(page));
+    Undo();
+    C([Names(page) isEqual:@"A,B,Q"], @"and Undo puts it back again (%@)", Names(page));
+
+    // Move.
+    [view deSelectAll];
+    NSRect was = B.bounds;
+    Drag(view, page, NSMakePoint(NSMidX(was), NSMidY(was)), 50, -40);
+    NSRect moved = B.bounds;
+    C(!NSEqualRects(was, moved) && [Title(actor, NO) isEqual:@"Undo Move Annotation"], @"a drag moves it; Edit says '%@'", Title(actor, NO));
+    [actor deSelectAll];
+    Undo();
+    C(NSEqualRects(B.bounds, was) && SELECTS(actor, B), @"Undo of Move puts it back (%@ -> %@), selected", NSStringFromRect(moved), NSStringFromRect(B.bounds));
+    Redo();
+    C(NSEqualRects(B.bounds, moved), @"Redo of Move moves it again");
+
+    // Resize, at the corner.
+    [view deSelectAll];
+    NSRect square = Q.bounds;
+    Drag(view, page, NSMakePoint(NSMaxX(square) - 2, NSMinY(square) + 4), 30, -20);
+    NSRect sized = Q.bounds;
+    C(!NSEqualSizes(square.size, sized.size) && [Title(actor, NO) isEqual:@"Undo Resize Annotation"], @"a drag at the corner resizes it (%@ -> %@); Edit says '%@'", NSStringFromRect(square), NSStringFromRect(sized), Title(actor, NO));
+    Undo();
+    C(NSEqualRects(Q.bounds, square), @"Undo of Resize gives it its size again (%@)", NSStringFromRect(Q.bounds));
+    Redo();
+    C(NSEqualRects(Q.bounds, sized), @"Redo of Resize");
+
+    // Text, in the popover.
+    NSString *text = B.contents;
+    [view selectAnnotation:B];
+    TSAnnotationTextPopover *pop = [TSAnnotationTextPopover new];
+    NSView *anchor = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)];
+    [pop showForAnnotation:B inView:view relativeToView:anchor];
+    pop.textView.string = @"4444";
+    Act(undo, ^{ [pop finishWithReason:TSAnnotationTextFinishCommit]; });
+    C([B.contents isEqual:@"4444"] && [Title(actor, NO) isEqual:@"Undo Change Annotation Text"], @"the popover changes the text; Edit says '%@'", Title(actor, NO));
+    Undo();
+    C([B.contents isEqual:text], @"Undo of the text gives the text again (%@)", B.contents);
+    Redo();
+    C([B.contents isEqual:@"4444"], @"Redo of the text");
+
+    // Color: the steps of one drag in the Colors panel are one action.
+    [view selectAnnotation:Q];
+    NSColor *colorWas = Q.color;
+    ColorSource *panel = [ColorSource new];
+    for (NSColor *each in @[NSColor.redColor, NSColor.greenColor, NSColor.blueColor]) {
+        panel.color = each;
+        Act(undo, ^{ [view changeColor:(id)panel]; });
+    }
+    C([Q.color isEqual:NSColor.blueColor] && [Title(actor, NO) isEqual:@"Undo Change Annotation Color"], @"the Colors panel colors it; Edit says '%@'", Title(actor, NO));
+    Undo();
+    C([Q.color isEqual:colorWas], @"one Undo gives the color it had before the panel (%@)", Q.color);
+    Redo();
+    C([Q.color isEqual:NSColor.blueColor], @"Redo gives the last color (%@)", Q.color);
+    [view selectAnnotation:Q];
+    panel.color = NSColor.yellowColor;
+    Act(undo, ^{ [view changeColor:(id)panel]; });
+    [NSThread sleepForTimeInterval:1.2];
+    panel.color = NSColor.orangeColor;
+    Act(undo, ^{ [view changeColor:(id)panel]; });
+    Undo();
+    C([Q.color isEqual:NSColor.yellowColor], @"a color chosen later is an action of its own (%@)", Q.color);
+    Undo();
+    C([Q.color isEqual:NSColor.blueColor], @"and the one before it is undone next (%@)", Q.color);
+
+    // Font.
+    [view selectAnnotation:A];
+    NSFont *fontWas = A.font;
+    FontSource *fonts = [FontSource new];
+    fonts.font = [NSFont fontWithName:@"Courier" size:31] ?: [NSFont userFixedPitchFontOfSize:31];
+    Act(undo, ^{ [view changeFont:(id)fonts]; });
+    C([A.font.fontName isEqual:fonts.font.fontName] && [Title(actor, NO) isEqual:@"Undo Change Annotation Font"], @"the Fonts panel changes the font; Edit says '%@'", Title(actor, NO));
+    Undo();
+    C([A.font isEqual:fontWas], @"Undo of the font (%@)", A.font);
+    Redo();
+    C(A.font.pointSize == 31, @"Redo of the font (%@)", A.font);
+
+    // Saved, unsaved and "Don't Save".
+    TSAnnotationNoteFullSave(document, TSAnnotationEditGeneration(document));
+    C(!TSAnnotationIsDirty(document), @"saved");
+    Undo();
+    C(TSAnnotationIsDirty(document), @"Undo after saving: unsaved");
+    Redo();
+    C(!TSAnnotationIsDirty(document), @"Redo back to how they were saved: saved");
+    Undo();
+    TSAnnotationApproveDiscard(document, TSAnnotationTokenClose);
+    C(TSAnnotationMayDiscard(document, TSAnnotationTokenClose), @"Don't Save lets the PDF be discarded");
+    Undo();
+    C(TSAnnotationIsDirty(document) && !TSAnnotationMayDiscard(document, TSAnnotationTokenClose), @"after an Undo, Don't Save given before no longer holds");
+    Redo(); Redo();
+    C(!TSAnnotationIsDirty(document), @"redone back to how they were saved: saved");
+
+    // While typesetting may replace the PDF.
+    TSAnnotationLockEditing(document, 77);
+    NSString *names = Names(page);
+    NSRect bounds = B.bounds;
+    beeps = 0;
+    C([Title(actor, NO) hasPrefix:@"off"] && [Title(actor, YES) hasPrefix:@"off"] == !undo.canRedo, @"while locked, Undo of an annotation is off (%@)", Title(actor, NO));
+    Undo();
+    C([Names(page) isEqual:names] && NSEqualRects(B.bounds, bounds) && A.font.pointSize == 31 && beeps == 1, @"while locked, Undo changes nothing (%d beeps)", beeps);
+    __block int turned = 0;
+    Act(undo, ^{ [undo registerUndoWithTarget:owner handler:^(id target) { turned++; }]; [undo setActionName:@"Rotate"]; });
+    C([Title(actor, NO) isEqual:@"Undo Rotate"], @"while locked, Undo of a page turn is on (%@)", Title(actor, NO));
+    Undo();
+    C(turned == 1, @"and it is undone");
+    TSAnnotationUnlockEditing(document, 77);
+    C([Title(actor, NO) isEqual:@"Undo Change Annotation Font"], @"unlocked, Undo of the annotations is on again (%@)", Title(actor, NO));
+
+    // Notes.
+    [view deSelectAll];
+    Act(undo, ^{ [view popupAnnotation:nil]; });
+    PDFAnnotation *N = page.annotations.lastObject; N.userName = @"N";
+    NSString *withNote = Names(page);
+    C([N.type isEqual:@"Text"] && ![withNote containsString:@"popup"], @"a new note, without its popup on the page (%@)", withNote);
+    Undo();
+    C([Names(page) isEqual:@"A,B,Q"], @"Undo of the note (%@)", Names(page));
+    Redo();
+    C([Names(page) isEqual:withNote], @"Redo of the note, still without its popup (%@)", Names(page));
+    PDFAnnotation *R = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(400, 100, 24, 24) forType:PDFAnnotationSubtypeText withProperties:nil];
+    R.userName = @"R";
+    PDFAnnotation *popup = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(430, 100, 120, 60) forType:PDFAnnotationSubtypePopup withProperties:nil];
+    R.popup = popup;
+    PDFAnnotation *top = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(20, 20, 30, 30) forType:PDFAnnotationSubtypeSquare withProperties:nil];
+    top.userName = @"top";
+    [page addAnnotation:R];
+    if ([page.annotations indexOfObjectIdenticalTo:popup] == NSNotFound) [page addAnnotation:popup];
+    [page addAnnotation:top];
+    NSString *read = Names(page);
+    [view selectAnnotation:R];
+    Act(undo, ^{ [view delete:nil]; });
+    C(![Names(page) containsString:@"R"] && ![Names(page) containsString:@"popup"], @"deleting a note read with its popup takes both off (%@)", Names(page));
+    Undo();
+    C([Names(page) isEqual:read], @"Undo puts the note and its popup back in their places (%@, was %@)", Names(page), read);
+    Redo();
+    Undo();
+    C([Names(page) isEqual:read], @"again after Redo and Undo (%@)", Names(page));
+
+    // Remove Image Streams: what came before cannot be undone.
+    Act(undo, ^{ [undo registerUndoWithTarget:owner handler:^(id target) { turned++; }]; [undo setActionName:@"Rotate"]; });
+    [view deSelectAll];
+    Drag(view, page, NSMakePoint(NSMidX(B.bounds), NSMidY(B.bounds)), 10, 10);
+    C([Title(actor, NO) isEqual:@"Undo Move Annotation"], @"before Remove Image Streams, Edit says '%@'", Title(actor, NO));
+    Act(undo, ^{ [view removeStreams:nil]; });
+    C([Title(actor, NO) isEqual:@"Undo Rotate"], @"after Remove Image Streams the annotations leave the history, the page turn stays (%@)", Title(actor, NO));
+
+    // Another PDF.
+    Act(undo, ^{ [view deSelectAll]; [view squareAnnotation:nil]; });
+    C([Title(actor, NO) isEqual:@"Undo Add Annotation"], @"a new annotation after Remove Image Streams can be undone");
+    PDFDocument *next = [PDFDocument new];
+    [next insertPage:[[PDFPage alloc] initWithImage:image] atIndex:0];
+    first.document = next;
+    if (split) {
+        C([Title(actor, NO) isEqual:@"Undo Add Annotation"], @"while one part still shows the PDF, its annotations stay in the history (%@)", Title(actor, NO));
+        second.document = next;
+    }
+    C([Title(actor, NO) isEqual:@"Undo Rotate"], @"once no part shows the PDF, its annotations leave the history (%@)", Title(actor, NO));
+    NSUInteger count = page.annotations.count;
+    Undo();
+    C(turned == 2 && page.annotations.count == count, @"Undo then turns the page back and leaves the old PDF alone");
+
+    // On the new PDF: a text annotation without a background.
+    PDFPage *fresh = [next pageAtIndex:0];
+    Act(undo, ^{ [view deSelectAll]; [view textAnnotation:nil]; });
+    PDFAnnotation *T = fresh.annotations.lastObject;
+    T.bounds = NSMakeRect(200, 300, 100, 25);
+    NSColor *none = T.color;
+    TSAnnotationNoteFullSave(next, TSAnnotationEditGeneration(next));
+    [view selectAnnotation:T];
+    panel.color = NSColor.blueColor;
+    Act(undo, ^{ [view changeColor:(id)panel]; });
+    C(T.color.alphaComponent > 0 && TSAnnotationIsDirty(next), @"a text annotation without a background gets one (%@)", T.color);
+    Undo();
+    C((T.color == nil || T.color.alphaComponent == 0) && !TSAnnotationIsDirty(next), @"Undo takes the background away again (%@, was %@), and it is saved", T.color, none);
+    Redo();
+    C(T.color.alphaComponent > 0 && TSAnnotationIsDirty(next), @"Redo gives it the background again (%@)", T.color);
+    Undo();
+
+    // Undo while an annotation is dragged waits for the drag to end.
+    [view deSelectAll];
+    NSRect tWas = T.bounds;
+    NSPoint grab = NSMakePoint(NSMidX(tWas), NSMidY(tWas));
+    NSPoint away = NSMakePoint(grab.x + 40, grab.y - 30);
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grab, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, away, fresh)]; });
+    NSString *during = Title(actor, NO);
+    beeps = 0;
+    Undo();
+    C([during hasPrefix:@"off"] && beeps == 1 && !NSEqualRects(T.bounds, tWas) && TSAnnotationIsDirty(next),
+      @"while an annotation is dragged, Undo is off and changes nothing (%@, %d beeps)", during, beeps);
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, away, fresh)]; });
+    C([Title(actor, NO) isEqual:@"Undo Move Annotation"], @"once the drag ends, Edit says '%@'", Title(actor, NO));
+    Undo();
+    C(NSEqualRects(T.bounds, tWas) && !TSAnnotationIsDirty(next), @"Undo then puts it back, saved (%@)", NSStringFromRect(T.bounds));
+
+    // A drag back to where it started changes nothing.
+    NSString *undoTitle = Title(actor, NO);
+    [view deSelectAll];
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grab, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, away, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, grab, fresh)]; });
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, grab, fresh)]; });
+    C(NSEqualRects(T.bounds, tWas) && !TSAnnotationIsDirty(next) && [Title(actor, NO) isEqual:undoTitle],
+      @"a drag back to its start leaves it saved and adds no action (%@, %@)", NSStringFromRect(T.bounds), Title(actor, NO));
+
+    // An arrow pointing to the left keeps its ends when its color is undone.
+    PDFAnnotation *arrow = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(80, 100, 100, 50) forType:PDFAnnotationSubtypeLine withProperties:nil];
+    arrow.startPoint = NSMakePoint(100, 0); arrow.endPoint = NSMakePoint(0, 50);
+    [fresh addAnnotation:arrow];
+    [view selectAnnotation:arrow];
+    NSPoint (^End)(BOOL) = ^NSPoint(BOOL start) { NSPoint p = start ? arrow.startPoint : arrow.endPoint; return NSMakePoint(arrow.bounds.origin.x + p.x, arrow.bounds.origin.y + p.y); };
+    NSPoint from = End(YES), to = End(NO);
+    TSAnnotationNoteFullSave(next, TSAnnotationEditGeneration(next));
+    panel.color = NSColor.redColor;
+    Act(undo, ^{ [view changeColor:(id)panel]; });
+    Undo();
+    C(NSEqualPoints(End(YES), from) && NSEqualPoints(End(NO), to) && !TSAnnotationIsDirty(next),
+      @"Undo of an arrow's color leaves its ends (%@ -> %@, was %@ -> %@), saved", NSStringFromPoint(End(YES)), NSStringFromPoint(End(NO)), NSStringFromPoint(from), NSStringFromPoint(to));
+    Redo();
+    C(NSEqualPoints(End(YES), from) && NSEqualPoints(End(NO), to), @"Redo too");
+
+    // Something else during a drag: the drag so far is one action, before it.
+    __block int rotated = 0;
+    PDFAnnotation *D = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(200, 300, 100, 30) forType:PDFAnnotationSubtypeFreeText withProperties:nil];
+    PDFAnnotation *E = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(350, 450, 100, 30) forType:PDFAnnotationSubtypeFreeText withProperties:nil];
+    D.contents = @"before"; E.contents = @"before";
+    void (^Fresh)(void) = ^{
+        [first deSelectAll]; [second deSelectAll];
+        for (PDFAnnotation *each in [fresh.annotations copy]) [fresh removeAnnotation:each];
+        D.bounds = NSMakeRect(200, 300, 100, 30); E.bounds = NSMakeRect(350, 450, 100, 30);
+        D.contents = @"before"; E.contents = @"before";
+        [fresh addAnnotation:D]; [fresh addAnnotation:E];
+        [undo removeAllActions];
+        rotated = 0;
+        Act(undo, ^{ [undo registerUndoWithTarget:owner handler:^(id target) { rotated++; }]; [undo setActionName:@"Rotate"]; });
+        TSAnnotationNoteEdit(next);
+        TSAnnotationNoteFullSave(next, TSAnnotationEditGeneration(next));
+    };
+    NSPoint grabD = NSMakePoint(220, 315), awayD = NSMakePoint(240, 315), fartherD = NSMakePoint(280, 345);
+    NSRect dMoved = NSMakeRect(220, 300, 100, 30);
+
+    // Tab during the drag: the next annotation is selected and nothing else moves.
+    Fresh();
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
+    Act(undo, ^{ [view annotationKeyDown:Key(view, @"\t")]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, fartherD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, fartherD, fresh)]; });
+    C(SELECTS(view, E) && NSEqualRects(E.bounds, NSMakeRect(350, 450, 100, 30)) && NSEqualRects(D.bounds, dMoved),
+      @"Tab during a drag selects the next annotation, which does not move; the first one moved until then (D %@, E %@)", NSStringFromRect(D.bounds), NSStringFromRect(E.bounds));
+    C(TSAnnotationIsDirty(next) && [Title(actor, NO) isEqual:@"Undo Move Annotation"], @"after Tab during a drag: unsaved, Edit says '%@'", Title(actor, NO));
+    Undo();
+    C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next) && [Title(actor, NO) isEqual:@"Undo Rotate"],
+      @"Undo puts it back, saved (%@, %@)", NSStringFromRect(D.bounds), Title(actor, NO));
+
+    // Delete during the drag: Undo puts it back where the drag took it, Undo again where it was.
+    Fresh();
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
+    Act(undo, ^{ [view annotationKeyDown:Key(view, [NSString stringWithFormat:@"%C", (unichar)NSDeleteCharacter])]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, fartherD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, fartherD, fresh)]; });
+    C([fresh.annotations indexOfObjectIdenticalTo:D] == NSNotFound && [Title(actor, NO) isEqual:@"Undo Delete Annotation"],
+      @"Delete during a drag takes it off; Edit says '%@'", Title(actor, NO));
+    // The key press is one event: the drag and the deletion are undone together.
+    Undo();
+    C([fresh.annotations indexOfObjectIdenticalTo:D] != NSNotFound && NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next)
+      && [Title(actor, NO) isEqual:@"Undo Rotate"], @"Undo puts it back where it was before the drag, saved (%@); Edit says '%@'", NSStringFromRect(D.bounds), Title(actor, NO));
+    Redo();
+    C([fresh.annotations indexOfObjectIdenticalTo:D] == NSNotFound, @"Redo takes it off again");
+    Undo();
+    C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next), @"and Undo puts it back where it was (%@)", NSStringFromRect(D.bounds));
+
+    // A click outside the popover that starts a drag: the text is kept first, the drag is after it.
+    for (int moveIt = 0; moveIt < 2; moveIt++) {
+        Fresh();
+        [view selectAnnotation:E];
+        TSAnnotationTextPopover *outside = [TSAnnotationTextPopover new];
+        [outside showForAnnotation:E inView:view relativeToView:[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)]];
+        outside.textView.string = @"edited";
+        [outside noteOutsideClick];
+        NSPoint end = moveIt ? awayD : grabD;
+        Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+        Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
+        Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, end, fresh)]; });
+        Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, end, fresh)]; });
+        C([E.contents isEqual:@"edited"] && TSAnnotationIsDirty(next), @"%s: the text kept by the click is unsaved (%@)", moveIt ? "moved" : "dragged back", E.contents);
+        if (moveIt) {
+            Undo();
+            C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && [E.contents isEqual:@"edited"] && TSAnnotationIsDirty(next),
+              @"Undo of the move after the text: back in place, the text still unsaved (%@)", NSStringFromRect(D.bounds));
+        }
+        C([Title(actor, NO) isEqual:@"Undo Change Annotation Text"], @"%s: then Edit says '%@'", moveIt ? "moved" : "dragged back", Title(actor, NO));
+        Undo();
+        C([E.contents isEqual:@"before"] && !TSAnnotationIsDirty(next), @"%s: Undo of the text: saved again (%@)", moveIt ? "moved" : "dragged back", E.contents);
+    }
+
+    // Edit mode ends during the drag (Close Window with the keyboard): the drag so far is one action, Undo works.
+    Fresh();
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
+    Act(undo, ^{ [first applyAnnotationEditMode:NO]; [second applyAnnotationEditMode:NO]; });
+    C(![view annotationDragUnderway] && [Title(actor, NO) isEqual:@"Undo Move Annotation"], @"out of edit mode during a drag, Edit says '%@'", Title(actor, NO));
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, fartherD, fresh)]; });
+    C(NSEqualRects(D.bounds, dMoved) && [Title(actor, NO) isEqual:@"Undo Move Annotation"], @"the mouse going up then changes nothing (%@, %@)", NSStringFromRect(D.bounds), Title(actor, NO));
+    Undo();
+    C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next), @"Undo puts it back, saved");
+    Undo();
+    C(rotated == 1, @"and Undo of a page turn follows (%d)", rotated);
+    first->_editMode = YES; second->_editMode = YES;
+
+    // A drag left over from a PDF that is no longer shown does not stop Undo.
+    Fresh();
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    [fresh removeAnnotation:D];
+    C(![view annotationDragUnderway], @"a drag of an annotation no longer on a page of the PDF does not wait");
+    view->_mouseDownInAnnotation = NO; view->_dragLook = nil;
+
+    // Remove Image Streams during a drag: the drag leaves no empty action behind.
+    Fresh();
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; [view removeStreams:nil]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, fartherD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, fartherD, fresh)]; });
+    C(NSEqualRects(D.bounds, dMoved) && [Title(actor, NO) isEqual:@"Undo Rotate"], @"Remove Image Streams during a drag: the rest of the drag moves nothing, Edit says '%@'", Title(actor, NO));
+    Undo();
+    C(rotated == 1, @"and the first Undo turns the page back (%d)", rotated);
+
+    // The PDF is replaced while the mouse is down on an annotation: the rest of the drag changes nothing.
+    Fresh();
+    PDFDocument *replaced = [PDFDocument new];
+    [replaced insertPage:[[PDFPage alloc] initWithImage:image] atIndex:0];
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    first.document = replaced;
+    if (split) second.document = replaced;
+    C(!SELECTS(first, D) && !SELECTS(second, D) && ![view annotationDragUnderway], @"a new PDF: nothing of the old one is selected or dragged");
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, [replaced pageAtIndex:0])]; });
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, awayD, [replaced pageAtIndex:0])]; });
+    C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(replaced) && [Title(actor, NO) isEqual:@"Undo Rotate"],
+      @"after the PDF is replaced the drag moves nothing and the new PDF stays unchanged (%@, %@)", NSStringFromRect(D.bounds), Title(actor, NO));
+    first.document = next;
+    if (split) second.document = next;
+
+    // An annotation that went to the page of another PDF while it is dragged is not moved any more.
+    Fresh();
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    [fresh removeAnnotation:D];
+    [[replaced pageAtIndex:0] addAnnotation:D];
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
+    C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next) && !TSAnnotationIsDirty(replaced),
+      @"an annotation of another PDF is not dragged (%@)", NSStringFromRect(D.bounds));
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, awayD, fresh)]; });
+    [[replaced pageAtIndex:0] removeAnnotation:D];
+
+    // The part where an annotation is dragged goes away (the split is undone): the drag so far is one action.
+    if (split) {
+        Fresh();
+        Act(undo, ^{ [view deSelectAll]; [view squareAnnotation:nil]; });
+        TSAnnotationNoteFullSave(next, TSAnnotationEditGeneration(next));
+        Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+        Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
+        Probe *stays = view == first ? second : first;
+        Act(undo, ^{ [view removeFromSuperview]; view.document = nil; owner.myPDFKitView = stays; owner.myPDFKitView2 = nil; });
+        Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, fartherD, fresh)]; });
+        C(NSEqualRects(D.bounds, dMoved) && TSAnnotationIsDirty(next) && [Title(stays, NO) isEqual:@"Undo Move Annotation"],
+          @"the split undone during a drag: the move is unsaved and can be undone (%@, %@)", NSStringFromRect(D.bounds), Title(stays, NO));
+        [stays undo:nil]; EndEvent(undo);
+        C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next), @"Undo puts it back, saved (%@)", NSStringFromRect(D.bounds));
+    }
+
+    [window close];
+}
+
+int main(void) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    [NSApplication sharedApplication];
+    RunCase(@"not split", NO, NO, NO);
+    RunCase(@"split, top part", YES, NO, NO);
+    RunCase(@"split, bottom part", YES, YES, NO);
+    RunCase(@"split, top part, undone in the bottom one", YES, NO, YES);
+    RunCase(@"split, bottom part, undone in the top one", YES, YES, YES);
+    if (failures) { printf("%d failures\n", failures); return 1; }
+    puts("PASS: annotations added, deleted, moved, resized, retyped, recolored and given another font are undone and redone, not split and in both parts of a split Preview");
+} return 0; }
+'''
+
+with tempfile.TemporaryDirectory(prefix='texshop-annotation-undo-') as tmp:
+    p = Path(tmp)
+    (p / 'main.m').write_text(source, encoding='utf-8')
+    for n, text in files.items():
+        (p / n).write_text(text, encoding='utf-8')
+    preview = source_file(root, 'TSAnnotationHistory.m').parent
+    build = subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-I', str(preview), '-fobjc-arc', '-w', '-mmacosx-version-min=14.0',
+                            '-framework', 'Cocoa', '-framework', 'Quartz', str(p / 'main.m')] + [str(p / n) for n in files] + ['-o', str(p / 'probe')],
+                           capture_output=True, text=True)
+    if build.returncode:
+        broken('the probe did not compile: ' + build.stderr[-3000:])
+    result = subprocess.run([str(p / 'probe')], timeout=120, capture_output=True, text=True,
+                            env={'TMPDIR': tmp + '/', 'HOME': tmp, 'CFFIXED_USER_HOME': tmp, 'PATH': '/usr/bin:/bin'})
+    print(result.stdout, end='')
+    print(result.stderr[-2000:], end='', file=sys.stderr)
+    if mutation:
+        if not require_failed_check(mutation, result):
+            sys.exit(f'FAIL: mutation {mutation} was not detected')
+        sys.exit(1)
+    if result.returncode or strings_failures:
+        sys.exit(1)

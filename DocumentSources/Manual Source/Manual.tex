@@ -3776,6 +3776,8 @@ In Edit Mode, Control-click in the Preview opens a contextual menu for annotatio
 
 \paragraph{Selecting and deleting.} A new square, circle, arrow, text or popup note is selected as soon as it is created. Click an annotation to select it. With an annotation selected, the \tabkey\ key selects the next one on the page. Press Delete to remove the selected annotation.
 
+\paragraph{Undo and Redo.} After a click on the pages, \mnu{Edit}\To\mnu{Undo} takes back the last change to the annotations: adding, deleting, moving or resizing an annotation, or changing its text, color or font. \mnu{Edit}\To\mnu{Redo} makes it again. The menu item names the change, for example \mnu{Undo Move Annotation}; the turns of the pages are in the same history. A color or font chosen in a panel while the previous choice was less than a second ago is undone with it, so a drag in the Colors panel is undone at once. While typesetting may replace the PDF file, the annotations cannot be undone or redone. The changes made before \mnu{Remove Image Streams} cannot be undone, and those of a PDF file that typesetting or reloading replaced leave the history.
+
 \section{Editing Text}\label{sec:annotation-text}
 
 To change the text of a Text or Bordered Text annotation, select it and click \mnu{Edit Text…}, the speech bubble to the right of \mnu{Show Fonts}; it is available only while such an annotation is selected. A new Text or Bordered Text annotation is already selected, so you can change its text at once. An editing area with the text of the annotation opens at the button. Below the text, \mnu{Left}, \mnu{Center} and \mnu{Right} set the alignment; the whole text has one alignment. Click \mnu{OK} or press \cmdkey-Return to apply the change. Clicking elsewhere also keeps the change; \esckey\ closes the editing area and leaves the annotation as it was.
@@ -3796,7 +3798,9 @@ When \mnu{All Pages} is checked, the whole PDF file is saved, with or without an
 
 \subsection{Protection Against Losing Annotations}
 
-Once you have turned on Edit Mode for a document, TeXShop assumes you have annotations to keep. The next time you typeset the document, close its Preview window, close the document or quit TeXShop, the Save dialog for annotations appears first. Save the annotations or click \mnu{Cancel}; then the action goes on. This save always writes the whole PDF file, whatever the setting of \mnu{All Pages}. Hiding the annotation toolbar does not turn this protection off. After annotations are saved, TeXShop asks again only after Edit Mode has been turned on again.
+Annotations changed since the whole PDF file was last saved are unsaved. Before TeXShop typesets the document again, closes its Preview window, closes the document, quits or reloads the PDF file when you ask it to, it asks whether to save them. \mnu{Save} opens the Save dialog; this save always writes the whole PDF file, whatever the setting of \mnu{All Pages}. \mnu{Don't Save} goes on and the changes are lost; \mnu{Cancel} stops the action. Saving with \mnu{All Pages} unchecked does not count as saving the annotations. While annotations, or the text being typed for one, are unsaved, the Preview is not reloaded when another program changes the PDF file, and TeXShop does not ask.
+
+Annotations taken back with Undo or Redo to how they were last saved count as saved, and TeXShop does not ask; any other Undo or Redo makes them unsaved.
 
 \section{Removing Image Streams}\label{sec:image-streams}
 

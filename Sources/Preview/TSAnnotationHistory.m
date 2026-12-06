@@ -1,0 +1,472 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/*
+ * TSAnnotationHistory.m
+ */
+
+#import "TSAnnotationHistory.h"
+#import "TSAnnotationGuard.h"
+#import <objc/runtime.h>
+
+#pragma mark The look of an annotation
+
+static BOOL TSSame(id _Nullable a, id _Nullable b)
+{
+    return a == b || [a isEqual:b];
+}
+
+static BOOL TSIsLine(PDFAnnotation *annotation)
+{
+    return [annotation.type isEqualToString:@"Line"];
+}
+
+static BOOL TSIsMarkup(PDFAnnotation *annotation)
+{
+    NSString *type = annotation.type;
+    return [type isEqualToString:@"Highlight"] || [type isEqualToString:@"Underline"] || [type isEqualToString:@"StrikeOut"];
+}
+
+static BOOL TSHasInterior(PDFAnnotation *annotation)
+{
+    NSString *type = annotation.type;
+    return [type isEqualToString:@"Square"] || [type isEqualToString:@"Circle"];
+}
+
+static BOOL TSIsFreeText(PDFAnnotation *annotation)
+{
+    return [annotation.type isEqualToString:@"FreeText"];
+}
+
+@interface TSAnnotationLook ()
+@property (nonatomic) NSRect bounds;
+@property (nonatomic) BOOL line;
+@property (nonatomic) NSPoint startPoint;
+@property (nonatomic) NSPoint endPoint;
+@property (nonatomic, copy, nullable) NSArray<NSValue *> *quadrilateralPoints;
+@property (nonatomic, copy, nullable) NSString *contents;
+@property (nonatomic) BOOL freeText;
+@property (nonatomic) NSTextAlignment alignment;
+@property (nonatomic, strong, nullable) NSFont *font;
+@property (nonatomic) BOOL textColor;
+@property (nonatomic, strong, nullable) NSColor *fontColor;
+@property (nonatomic, strong, nullable) NSColor *color;
+@property (nonatomic) BOOL interior;
+@property (nonatomic, strong, nullable) NSColor *interiorColor;
+@end
+
+@implementation TSAnnotationLook
+
++ (instancetype)lookOfAnnotation:(PDFAnnotation *)annotation
+{
+    TSAnnotationLook *look = [[TSAnnotationLook alloc] init];
+    look.bounds = annotation.bounds;
+    look.line = TSIsLine(annotation);
+    if (look.line) {
+        look.startPoint = annotation.startPoint;
+        look.endPoint = annotation.endPoint;
+    }
+    if (TSIsMarkup(annotation))
+        look.quadrilateralPoints = annotation.quadrilateralPoints;
+    look.contents = annotation.contents;
+    look.freeText = TSIsFreeText(annotation);
+    if (look.freeText) {
+        look.alignment = annotation.alignment;
+        look.font = annotation.font;
+    }
+    // Option and a color give a note or a text box the color of its text.
+    look.textColor = look.freeText || [annotation.type isEqualToString:@"Text"];
+    if (look.textColor)
+        look.fontColor = annotation.fontColor;
+    look.color = annotation.color;
+    look.interior = TSHasInterior(annotation);
+    if (look.interior)
+        look.interiorColor = annotation.interiorColor;
+    return look;
+}
+
+- (BOOL)isEqualToLook:(TSAnnotationLook *)other
+{
+    if (other == nil)
+        return NO;
+    return NSEqualRects(self.bounds, other.bounds) && [self sameButPlaceAs:other];
+}
+
+- (BOOL)sameButPlaceAs:(TSAnnotationLook *)other
+{
+    return self.line == other.line && NSEqualPoints(self.startPoint, other.startPoint) && NSEqualPoints(self.endPoint, other.endPoint)
+        && TSSame(self.quadrilateralPoints, other.quadrilateralPoints) && TSSame(self.contents, other.contents)
+        && self.freeText == other.freeText && self.alignment == other.alignment && TSSame(self.font, other.font)
+        && self.textColor == other.textColor && TSSame(self.fontColor, other.fontColor) && TSSame(self.color, other.color)
+        && self.interior == other.interior && TSSame(self.interiorColor, other.interiorColor);
+}
+
+- (BOOL)differsOnlyInPlaceFrom:(TSAnnotationLook *)other
+{
+    return NSEqualSizes(self.bounds.size, other.bounds.size) && [self sameButPlaceAs:other];
+}
+
+- (void)applyToAnnotation:(PDFAnnotation *)annotation
+{
+    TSAnnotationLook *now = [TSAnnotationLook lookOfAnnotation:annotation];
+    if (!NSEqualRects(now.bounds, self.bounds))
+        annotation.bounds = self.bounds;
+    if (self.line && now.line) {
+        if (!NSEqualPoints(now.startPoint, self.startPoint))
+            annotation.startPoint = self.startPoint;
+        if (!NSEqualPoints(now.endPoint, self.endPoint))
+            annotation.endPoint = self.endPoint;
+    }
+    if (self.quadrilateralPoints && !TSSame(now.quadrilateralPoints, self.quadrilateralPoints))
+        annotation.quadrilateralPoints = self.quadrilateralPoints;
+    if (!TSSame(now.contents, self.contents))
+        annotation.contents = self.contents;
+    // An item that was not set is not set again: no color is the clear color PDFKit reads back as none.
+    if (self.freeText && now.freeText) {
+        if (now.alignment != self.alignment)
+            annotation.alignment = self.alignment;
+        if (!TSSame(now.font, self.font))
+            annotation.font = self.font;
+    }
+    if (self.textColor && now.textColor && !TSSame(now.fontColor, self.fontColor))
+        annotation.fontColor = self.fontColor;
+    if (!TSSame(now.color, self.color))
+        annotation.color = self.color ?: NSColor.clearColor;
+    if (self.interior && now.interior && !TSSame(now.interiorColor, self.interiorColor))
+        annotation.interiorColor = self.interiorColor;
+}
+
+@end
+
+#pragma mark Putting annotations in order
+
+void TSAnnotationArrangePage(PDFPage *page, NSArray<PDFAnnotation *> *order)
+{
+    // Taking an annotation off may take off another one before it (a note takes its popup with it):
+    // what is left is what is in its place.
+    NSUInteger kept;
+    for (;;) {
+        NSArray<PDFAnnotation *> *now = [page.annotations copy];
+        kept = 0;
+        while (kept < now.count && kept < order.count && now[kept] == order[kept])
+            kept++;
+        if (kept == now.count)
+            break;
+        for (NSUInteger i = kept; i < now.count; i++)
+            [page removeAnnotation:now[i]];
+    }
+    for (NSUInteger i = kept; i < order.count; i++) {
+        PDFAnnotation *each = order[i];
+        [page addAnnotation:each];
+        // PDFKit puts a note's popup on the page with it: the popup goes in its own place.
+        NSArray<PDFAnnotation *> *added = [page.annotations copy];
+        NSUInteger at = [added indexOfObjectIdenticalTo:each];
+        if (at != NSNotFound)
+            for (NSUInteger j = at + 1; j < added.count; j++)
+                [page removeAnnotation:added[j]];
+    }
+}
+
+#pragma mark The actions
+
+// What the actions of one PDF are registered with: the history forgets them all at once.
+@interface TSAnnotationHistoryMarker : NSObject
+@property (nonatomic, weak) PDFDocument *document;
+@property (nonatomic, strong, nullable) id lastChange;
+@property (nonatomic) NSTimeInterval lastChangeTime;
+@end
+
+@implementation TSAnnotationHistoryMarker
+@end
+
+static char TSAnnotationHistoryMarkerKey;
+
+static TSAnnotationHistoryMarker *_Nullable TSMarkerOf(PDFDocument *_Nullable document, BOOL create)
+{
+    if (document == nil)
+        return nil;
+    TSAnnotationHistoryMarker *marker = objc_getAssociatedObject(document, &TSAnnotationHistoryMarkerKey);
+    if (marker == nil && create) {
+        marker = [[TSAnnotationHistoryMarker alloc] init];
+        marker.document = document;
+        objc_setAssociatedObject(document, &TSAnnotationHistoryMarkerKey, marker, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return marker;
+}
+
+static char TSAnnotationHistoryRegistryKey;
+
+// The PDFs that have actions in the history.
+static NSHashTable<TSAnnotationHistoryMarker *> *TSRegistryOf(NSUndoManager *undo)
+{
+    NSHashTable *registry = objc_getAssociatedObject(undo, &TSAnnotationHistoryRegistryKey);
+    if (registry == nil) {
+        registry = [NSHashTable weakObjectsHashTable];
+        objc_setAssociatedObject(undo, &TSAnnotationHistoryRegistryKey, registry, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return registry;
+}
+
+static __weak id<TSAnnotationHistoryView> TSActingView;
+
+void TSAnnotationHistorySetActingView(id<TSAnnotationHistoryView> view)
+{
+    TSActingView = view;
+}
+
+// An annotation on its page, or off it: adding and deleting.
+@interface TSAnnotationPresence : NSObject
+@property (nonatomic, strong) PDFAnnotation *annotation;
+@property (nonatomic, strong) PDFPage *page;
+// The page's annotations while it is on the page, and those that come and go with it (its popup).
+@property (nonatomic, copy) NSArray<PDFAnnotation *> *orderWith;
+@property (nonatomic, copy) NSArray<PDFAnnotation *> *coming;
+@property (nonatomic) NSUInteger contentWith;
+@property (nonatomic) NSUInteger contentWithout;
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic, weak) id<TSAnnotationHistoryView> view;
+@end
+
+@implementation TSAnnotationPresence
+@end
+
+@interface TSAnnotationChange : NSObject
+@property (nonatomic, strong) PDFAnnotation *annotation;
+@property (nonatomic, strong) TSAnnotationLook *before;
+@property (nonatomic, strong) TSAnnotationLook *after;
+@property (nonatomic) NSUInteger contentBefore;
+@property (nonatomic) NSUInteger contentAfter;
+@property (nonatomic) TSAnnotationChangeKind kind;
+@property (nonatomic, weak) id<TSAnnotationHistoryView> view;
+@end
+
+@implementation TSAnnotationChange
+@end
+
+static id<TSAnnotationHistoryView> _Nullable TSViewFor(id<TSAnnotationHistoryView> _Nullable recorded)
+{
+    return TSActingView ?: recorded;
+}
+
+static NSArray<PDFAnnotation *> *TSComing(PDFAnnotation *annotation, NSArray<PDFAnnotation *> *order)
+{
+    PDFAnnotation *popup = annotation.popup;
+    if (popup && [order indexOfObjectIdenticalTo:popup] != NSNotFound)
+        return @[annotation, popup];
+    return @[annotation];
+}
+
+static void TSSetPresent(TSAnnotationPresence *record, BOOL present)
+{
+    PDFPage *page = record.page;
+    PDFDocument *document = page.document;
+    if (document == nil)
+        return;
+    id<TSAnnotationHistoryView> view = TSViewFor(record.view);
+    NSMutableArray<PDFAnnotation *> *order = [page.annotations mutableCopy];
+    if (present) {
+        // Each comes back after the nearest one before it that is still on the page.
+        for (NSUInteger i = 0; i < record.orderWith.count; i++) {
+            PDFAnnotation *each = record.orderWith[i];
+            if ([record.coming indexOfObjectIdenticalTo:each] == NSNotFound || [order indexOfObjectIdenticalTo:each] != NSNotFound)
+                continue;
+            NSUInteger at = 0;
+            for (NSUInteger j = i; j > 0; j--) {
+                NSUInteger before = [order indexOfObjectIdenticalTo:record.orderWith[j - 1]];
+                if (before != NSNotFound) {
+                    at = before + 1;
+                    break;
+                }
+            }
+            [order insertObject:each atIndex:at];
+        }
+    } else {
+        [view annotationHistoryWillRemove:record.annotation];
+        for (PDFAnnotation *each in record.coming)
+            [order removeObjectIdenticalTo:each];
+    }
+    TSAnnotationArrangePage(page, order);
+    TSAnnotationRestoreContent(document, present ? record.contentWith : record.contentWithout);
+    if (present)
+        [view annotationHistoryShow:record.annotation];
+}
+
+static void TSRegisterPresence(NSUndoManager *undo, TSAnnotationHistoryMarker *marker, TSAnnotationPresence *record, BOOL makePresent)
+{
+    [TSRegistryOf(undo) addObject:marker];
+    // The history does not keep its targets: the action keeps the marker, so the history can still
+    // find and forget it after its PDF is gone.
+    __weak NSUndoManager *history = undo;
+    TSAnnotationHistoryMarker *kept = marker;
+    [undo registerUndoWithTarget:marker handler:^(TSAnnotationHistoryMarker *target) {
+        NSUndoManager *undoing = history;
+        kept.lastChange = nil;
+        TSSetPresent(record, makePresent);
+        if (undoing)
+            TSRegisterPresence(undoing, kept, record, !makePresent);
+    }];
+    [undo setActionName:record.name];
+}
+
+static void TSApplyChange(TSAnnotationChange *record, BOOL after)
+{
+    PDFDocument *document = record.annotation.page.document;
+    if (document == nil)
+        return;
+    [(after ? record.after : record.before) applyToAnnotation:record.annotation];
+    TSAnnotationRestoreContent(document, after ? record.contentAfter : record.contentBefore);
+    [TSViewFor(record.view) annotationHistoryShow:record.annotation];
+}
+
+static void TSRegisterChange(NSUndoManager *undo, TSAnnotationHistoryMarker *marker, TSAnnotationChange *record, BOOL toAfter)
+{
+    [TSRegistryOf(undo) addObject:marker];
+    __weak NSUndoManager *history = undo;
+    TSAnnotationHistoryMarker *kept = marker;
+    [undo registerUndoWithTarget:marker handler:^(TSAnnotationHistoryMarker *target) {
+        NSUndoManager *undoing = history;
+        kept.lastChange = nil;
+        TSApplyChange(record, toAfter);
+        if (undoing)
+            TSRegisterChange(undoing, kept, record, !toAfter);
+    }];
+    [undo setActionName:TSAnnotationHistoryActionName(record.kind)];
+}
+
+void TSAnnotationHistoryRecordAdd(id<TSAnnotationHistoryView> view, PDFAnnotation *annotation, NSUInteger contentBefore)
+{
+    NSUndoManager *undo = [view annotationUndoManager];
+    PDFPage *page = annotation.page;
+    TSAnnotationHistoryMarker *marker = TSMarkerOf(page.document, YES);
+    if (undo == nil || marker == nil)
+        return;
+    TSAnnotationPresence *record = [[TSAnnotationPresence alloc] init];
+    record.annotation = annotation;
+    record.page = page;
+    record.orderWith = [page.annotations copy];
+    record.coming = TSComing(annotation, record.orderWith);
+    record.contentWith = TSAnnotationContent(page.document);
+    record.contentWithout = contentBefore;
+    record.name = TSAnnotationHistoryAddName();
+    record.view = view;
+    marker.lastChange = nil;
+    TSRegisterPresence(undo, marker, record, NO);
+}
+
+void TSAnnotationHistoryRecordDelete(id<TSAnnotationHistoryView> view, PDFAnnotation *annotation, PDFPage *page,
+                                     NSArray<PDFAnnotation *> *orderBefore, NSUInteger contentBefore)
+{
+    NSUndoManager *undo = [view annotationUndoManager];
+    TSAnnotationHistoryMarker *marker = TSMarkerOf(page.document, YES);
+    if (undo == nil || marker == nil || [orderBefore indexOfObjectIdenticalTo:annotation] == NSNotFound)
+        return;
+    TSAnnotationPresence *record = [[TSAnnotationPresence alloc] init];
+    record.annotation = annotation;
+    record.page = page;
+    record.orderWith = [orderBefore copy];
+    record.coming = TSComing(annotation, record.orderWith);
+    record.contentWith = contentBefore;
+    record.contentWithout = TSAnnotationContent(page.document);
+    record.name = TSAnnotationHistoryDeleteName();
+    record.view = view;
+    marker.lastChange = nil;
+    TSRegisterPresence(undo, marker, record, YES);
+}
+
+void TSAnnotationHistoryRecordChange(id<TSAnnotationHistoryView> view, PDFAnnotation *annotation,
+                                     TSAnnotationLook *before, TSAnnotationChangeKind kind, NSUInteger contentBefore)
+{
+    NSUndoManager *undo = [view annotationUndoManager];
+    PDFDocument *document = annotation.page.document;
+    TSAnnotationHistoryMarker *marker = TSMarkerOf(document, YES);
+    if (undo == nil || marker == nil)
+        return;
+    TSAnnotationLook *after = [TSAnnotationLook lookOfAnnotation:annotation];
+    if ([after isEqualToLook:before])
+        return;
+    NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+    // The panels send a change for each step: one that follows the last one closely, with nothing
+    // else done to the annotations since, makes that action longer.
+    TSAnnotationChange *last = marker.lastChange;
+    if ((kind == TSAnnotationChangeColor || kind == TSAnnotationChangeFont) && last && last.annotation == annotation
+        && last.kind == kind && last.contentAfter == contentBefore && now - marker.lastChangeTime < 1.0
+        && undo.canUndo && !undo.isUndoing && !undo.isRedoing
+        && [undo.undoActionName isEqualToString:TSAnnotationHistoryActionName(kind)]) {
+        last.after = after;
+        last.contentAfter = TSAnnotationContent(document);
+        marker.lastChangeTime = now;
+        return;
+    }
+    TSAnnotationChange *record = [[TSAnnotationChange alloc] init];
+    record.annotation = annotation;
+    record.before = before;
+    record.after = after;
+    record.contentBefore = contentBefore;
+    record.contentAfter = TSAnnotationContent(document);
+    record.kind = kind;
+    record.view = view;
+    TSRegisterChange(undo, marker, record, NO);
+    marker.lastChange = record;
+    marker.lastChangeTime = now;
+}
+
+void TSAnnotationHistoryForget(NSUndoManager *undoManager, PDFDocument *document)
+{
+    TSAnnotationHistoryMarker *marker = TSMarkerOf(document, NO);
+    if (marker == nil)
+        return;
+    marker.lastChange = nil;
+    [undoManager removeAllActionsWithTarget:marker];
+}
+
+void TSAnnotationHistoryForgetAllBut(NSUndoManager *undoManager, NSArray<PDFDocument *> *shown)
+{
+    if (undoManager == nil)
+        return;
+    NSHashTable<TSAnnotationHistoryMarker *> *registry = TSRegistryOf(undoManager);
+    for (TSAnnotationHistoryMarker *marker in registry.allObjects) {
+        PDFDocument *document = marker.document;
+        if (document != nil && [shown indexOfObjectIdenticalTo:document] != NSNotFound)
+            continue;
+        marker.lastChange = nil;
+        [undoManager removeAllActionsWithTarget:marker];
+        [registry removeObject:marker];
+    }
+}
+
+NSString *TSAnnotationHistoryActionName(TSAnnotationChangeKind kind)
+{
+    switch (kind) {
+        case TSAnnotationChangeMove:
+            return NSLocalizedString(@"Move Annotation", @"Undo action: an annotation dragged to another place");
+        case TSAnnotationChangeResize:
+            return NSLocalizedString(@"Resize Annotation", @"Undo action: an annotation made larger or smaller, or the end of an arrow moved");
+        case TSAnnotationChangeText:
+            return NSLocalizedString(@"Change Annotation Text", @"Undo action: the text of an annotation changed in its popover");
+        case TSAnnotationChangeColor:
+            return NSLocalizedString(@"Change Annotation Color", @"Undo action: the color of an annotation changed in the Colors panel");
+        case TSAnnotationChangeFont:
+            return NSLocalizedString(@"Change Annotation Font", @"Undo action: the font of an annotation changed in the Fonts panel");
+    }
+    return @"";
+}
+
+NSString *TSAnnotationHistoryAddName(void)
+{
+    return NSLocalizedString(@"Add Annotation", @"Undo action: an annotation made with a tool");
+}
+
+NSString *TSAnnotationHistoryDeleteName(void)
+{
+    return NSLocalizedString(@"Delete Annotation", @"Undo action: an annotation deleted");
+}
+
+BOOL TSAnnotationHistoryIsNext(NSUndoManager *undoManager, BOOL redo)
+{
+    if (undoManager == nil || !(redo ? undoManager.canRedo : undoManager.canUndo))
+        return NO;
+    NSString *name = redo ? undoManager.redoActionName : undoManager.undoActionName;
+    NSArray<NSString *> *names = @[TSAnnotationHistoryAddName(), TSAnnotationHistoryDeleteName(),
+                                   TSAnnotationHistoryActionName(TSAnnotationChangeMove), TSAnnotationHistoryActionName(TSAnnotationChangeResize),
+                                   TSAnnotationHistoryActionName(TSAnnotationChangeText), TSAnnotationHistoryActionName(TSAnnotationChangeColor),
+                                   TSAnnotationHistoryActionName(TSAnnotationChangeFont)];
+    return [names containsObject:name];
+}

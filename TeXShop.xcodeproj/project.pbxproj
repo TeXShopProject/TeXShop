@@ -267,6 +267,7 @@
 		40ACD3702C2787F900436D64 /* MyPDFKitView-Annotations.m in Sources */ = {isa = PBXBuildFile; fileRef = 40ACD36F2C2787F800436D64 /* MyPDFKitView-Annotations.m */; };
 		BAE674CA9C9C40B0726B7182 /* TSAnnotationTextPopover.m in Sources */ = {isa = PBXBuildFile; fileRef = 99F799A49C8D0042B3141A63 /* TSAnnotationTextPopover.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		A92B00000000000000000001 /* TSAnnotationGuard.m in Sources */ = {isa = PBXBuildFile; fileRef = A92B00000000000000000002 /* TSAnnotationGuard.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		A92B000000000000000000A1 /* TSAnnotationHistory.m in Sources */ = {isa = PBXBuildFile; fileRef = A92B000000000000000000A2 /* TSAnnotationHistory.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		4DF19B971971371B8584CA59 /* TSAnnotationBar.m in Sources */ = {isa = PBXBuildFile; fileRef = 58DE56DCBFE61FE4C02AB135 /* TSAnnotationBar.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		40B288CD1398A366005C921D /* synctex_parser_utils.c in Sources */ = {isa = PBXBuildFile; fileRef = 40B288CB1398A366005C921D /* synctex_parser_utils.c */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
 		40B288CE1398A366005C921D /* synctex_parser_utils.h in Headers */ = {isa = PBXBuildFile; fileRef = 40B288CC1398A366005C921D /* synctex_parser_utils.h */; };
@@ -1036,6 +1037,8 @@
 		99F799A49C8D0042B3141A63 /* TSAnnotationTextPopover.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSAnnotationTextPopover.m; sourceTree = "<group>"; };
 		25BCA118C1AC22F70E56AA20 /* TSAnnotationTextPopover.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSAnnotationTextPopover.h; sourceTree = "<group>"; };
 		A92B00000000000000000002 /* TSAnnotationGuard.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSAnnotationGuard.m; sourceTree = "<group>"; };
+		A92B000000000000000000A2 /* TSAnnotationHistory.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSAnnotationHistory.m; sourceTree = "<group>"; };
+		A92B000000000000000000A3 /* TSAnnotationHistory.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSAnnotationHistory.h; sourceTree = "<group>"; };
 		A92B00000000000000000003 /* TSAnnotationGuard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSAnnotationGuard.h; sourceTree = "<group>"; };
 		58DE56DCBFE61FE4C02AB135 /* TSAnnotationBar.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSAnnotationBar.m; sourceTree = "<group>"; };
 		4C9EEC8EBD97DE1B7CDDF379 /* TSAnnotationBar.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSAnnotationBar.h; sourceTree = "<group>"; };
@@ -1511,6 +1514,8 @@
 				99F799A49C8D0042B3141A63 /* TSAnnotationTextPopover.m */,
 				25BCA118C1AC22F70E56AA20 /* TSAnnotationTextPopover.h */,
 				A92B00000000000000000002 /* TSAnnotationGuard.m */,
+				A92B000000000000000000A3 /* TSAnnotationHistory.h */,
+				A92B000000000000000000A2 /* TSAnnotationHistory.m */,
 				A92B00000000000000000003 /* TSAnnotationGuard.h */,
 				58DE56DCBFE61FE4C02AB135 /* TSAnnotationBar.m */,
 				4C9EEC8EBD97DE1B7CDDF379 /* TSAnnotationBar.h */,
@@ -2509,6 +2514,7 @@
 				40ACD3702C2787F900436D64 /* MyPDFKitView-Annotations.m in Sources */,
 				BAE674CA9C9C40B0726B7182 /* TSAnnotationTextPopover.m in Sources */,
 				A92B00000000000000000001 /* TSAnnotationGuard.m in Sources */,
+				A92B000000000000000000A1 /* TSAnnotationHistory.m in Sources */,
 				4DF19B971971371B8584CA59 /* TSAnnotationBar.m in Sources */,
 				40D5BB3019632B9C0081BC77 /* ScrapTextView.m in Sources */,
 				520C2EF008AE984C0010B1F8 /* TSDocument-RootFile.m in Sources */,

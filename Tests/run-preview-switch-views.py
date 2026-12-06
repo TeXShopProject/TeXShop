@@ -140,6 +140,7 @@ view_methods = [last_method(view_source, s) for s in (
     'static BOOL TSLinkPreviewTouchesPages(', 'static NSInteger TSQuarterTurns(', '- (MyPDFKitView *)rotationOwner\n',
     '- (NSInteger)userRotationOfPageAtIndex:', '- (void)setRotation:(NSInteger)rotation pages:', '- (NSIndexSet *)pagesTurnedWithCurrentPage\n',
     '- (void)rotatePagesClockwise:', '- (NSUndoManager *)rotationUndoManager\n', '- (void)turnPagesTo:', '- (void)undo:(id)sender', '- (void)redo:(id)sender',
+    '- (BOOL)mayUndoOrRedo:', '- (void)undoOrRedo:',
     '- (void)closeOtherViewPinnedLinkPreviewOnPages:', '- (PDFPage *)pinnedLinkPreviewCornerPage\n',
     '- (PDFPage *)pinnedLinkPreviewPlacePage\n', '- (NSInteger)previewRotation\n', '- (NSDictionary<NSNumber *, NSNumber *> *)previewPageRotations\n',
     '- (BOOL)turnsPages\n', '- (void)turnPagesOfNewDocument\n',
@@ -212,6 +213,8 @@ program = r'''
 #import "TSPreviewSplitDivider.h"
 #import "TSContentZoom.h"
 #import "TSPreviewHorizontalPosition.h"
+#import "TSAnnotationGuard.h"
+#import "TSAnnotationHistory.h"
 // Values from globals.h.
 enum { PDF_SINGLE_PAGE_STYLE = 1, PDF_TWO_PAGE_STYLE = 2, PDF_MULTI_PAGE_STYLE = 3, PDF_DOUBLE_MULTI_PAGE_STYLE = 4 };
 enum { NEW_PDF_ACTUAL_SIZE = 1, NEW_PDF_FIT_TO_NONE = 2, NEW_PDF_FIT_TO_WINDOW = 3, NEW_PDF_FIT_TO_WIDTH = 4, NEW_PDF_FIT_TO_HEIGHT = 5, NEW_PDF_FIT_TO_CONTENT_WIDTH = 6 };
@@ -285,6 +288,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property NSInteger numberingCorrection;
 @property NSInteger layoutUpdates;
 - (id)myPDFKitView;
+- (id)myPDFKitView2;
 - (NSWindow *)pagenumberPanel;
 - (void)annotationPartWillCollapse:(id)view;
 @end
@@ -292,6 +296,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)annotationPartWillCollapse:(id)view {}
 - (id)topView { return self.window.myPDFKitView; }
 - (id)myPDFKitView { return self.window.myPDFKitView; }
+- (id)myPDFKitView2 { return self.window.myPDFKitView2; }
 - (NSWindow *)pagenumberPanel { return nil; }
 - (void)updatePreviewLayoutControls { self.layoutUpdates++; }
 @end
@@ -357,6 +362,9 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (NSUndoManager *)rotationUndoManager;
 - (void)undo:(id)sender;
 - (void)redo:(id)sender;
+- (BOOL)mayUndoOrRedo:(BOOL)redo;
+- (BOOL)annotationDragUnderway;
+- (void)undoOrRedo:(BOOL)redo;
 - (void)turnPagesOfNewDocument;
 - (void)moveSplitToCorrectSpot:(NSInteger)index;
 - (void)saveLocation;
@@ -366,6 +374,8 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @implementation MyPDFKitView
 // The state kept for the next launch of TeXShop has its own test, run-preview-restore-state.py.
 - (void)previewStateChanged {}
+// Annotations are not dragged here; Undo and Redo of the annotations have their own test, run-annotation-undo.py.
+- (BOOL)annotationDragUnderway { return NO; }
 - (TSLinkPreviewView *)preview { return pinnedLinkPreview ?: linkPreview; }
 - (NSInteger)pageStyle { return pageStyle; }
 - (NSInteger)firstPageStyle { return firstPageStyle; }
@@ -1711,7 +1721,8 @@ with tempfile.TemporaryDirectory() as temp:
         first = ['-I', str(temp / 'mutated')]
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
                     *first, '-I', str(root / 'Tests'), *include_args(root),
-                    str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], check=True)
+                    str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'),
+                    str(root / 'Sources/Preview/TSAnnotationGuard.m'), str(root / 'Sources/Preview/TSAnnotationHistory.m'), '-o', str(temp / 'test')], check=True)
     result = subprocess.run([str(temp / 'test'), str(temp / 'doc.pdf')], capture_output=True, text=True)
     output = result.stdout + result.stderr
     if args.mutation:

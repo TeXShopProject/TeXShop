@@ -86,6 +86,7 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 #import "TestAppKitIsolation.h"
 #import "TSAnnotationGuard.h"
+#import "TSAnnotationHistory.h"
 #import "TSAnnotationBar.h"
 #import "TSAnnotationTextPopover.h"
 #define ARROWMOD 0
@@ -107,9 +108,12 @@ static void LoggedRemove(PDFPage *self, SEL _cmd, PDFAnnotation *a) { [Log addOb
 @implementation Owner
 - (BOOL)useFullSplitWindow { return NO; }
 - (NSWindow *)fullSplitWindow { return nil; }
+- (void)annotationWillBeRemoved:(PDFAnnotation *)annotation {}
 @end
+static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
+#define MyPDFKitView Probe
 ''' + rect + r'''
-@interface Probe : PDFView <TSAnnotationSelecting> {
+@interface Probe : PDFView <TSAnnotationSelecting, TSAnnotationHistoryView> {
 @public
     PDFAnnotation *_activeAnnotation;
     NSRect _wasBounds;
@@ -125,6 +129,10 @@ static void LoggedRemove(PDFPage *self, SEL _cmd, PDFAnnotation *a) { [Log addOb
     BOOL _resizing;
     BOOL _resizeLineUsingEnd;
     BOOL _resizeLineUsingStart;
+    TSAnnotationLook *_dragLook;
+    NSUInteger _dragContent;
+    PDFAnnotation *_dragAnnotation;
+    NSUInteger _dragEditContent;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
@@ -148,6 +156,7 @@ static void LoggedRemove(PDFPage *self, SEL _cmd, PDFAnnotation *a) { [Log addOb
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)annotationChanged {}
+- (NSUndoManager *)rotationUndoManager { return nil; }
 - (void)delete:(id)sender {}
 ''' + tools + select + reflect + inside + down + drag + up + streams + note + r'''
 @end
@@ -391,7 +400,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-annotation-split-redraw-') as t
     preview = source_file(root, 'TSAnnotationTextPopover.m').parent
     build = subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-I', str(preview), '-fobjc-arc', '-w', '-mmacosx-version-min=14.0',
                             '-framework', 'Cocoa', '-framework', 'Quartz', str(p / 'main.m'), str(p / 'TSAnnotationTextPopover.m'),
-                            str(source_file(root, 'TSAnnotationGuard.m')), '-o', str(p / 'probe')],
+                            str(source_file(root, 'TSAnnotationGuard.m')), str(source_file(root, 'TSAnnotationHistory.m')), '-o', str(p / 'probe')],
                            capture_output=True, text=True)
     if build.returncode:
         broken('the probe did not compile: ' + build.stderr[-2000:])

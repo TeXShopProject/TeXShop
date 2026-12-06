@@ -627,6 +627,15 @@
 /* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
 "Rotate All Page Views" = "Rotire afișare pentru toate paginile";
 
+/* Undo and Redo of the annotations in the Edit menu */
+"Add Annotation" = "Adăugare adnotare";
+"Delete Annotation" = "Ștergere adnotare";
+"Move Annotation" = "Mutare adnotare";
+"Resize Annotation" = "Redimensionare adnotare";
+"Change Annotation Text" = "Modificare text adnotare";
+"Change Annotation Color" = "Modificare culoare adnotare";
+"Change Annotation Font" = "Modificare font adnotare";
+
 /* Tab at the edge of the single window, over the source folded away */
 "Show Source" = "Afișați sursa";
 /* Tab at the edge of the single window, over the Preview folded away */

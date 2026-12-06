@@ -5,9 +5,9 @@
  * Unsaved annotations of the PDF shown in the Preview, and the question asked before an
  * action would lose them (Issue #92).
  *
- * A PDF is unsaved when its annotations changed since all its pages were last saved. Before
- * typesetting, closing, quitting or reading the PDF again, the user is asked to save the
- * annotations, not to save them, or to cancel the action. "Don't Save" lets that one action
+ * A PDF is unsaved when its annotations changed since all its pages were last saved; edits undone
+ * back to how they were saved leave it saved. Before typesetting, closing, quitting or reading the
+ * PDF again, the user is asked to save the annotations, not to save them, or to cancel the action. "Don't Save" lets that one action
  * discard the PDF; the PDF stays unsaved until it is actually discarded, so an action that is
  * cancelled later loses nothing.
  */
@@ -33,6 +33,10 @@ NSUInteger TSAnnotationEditGeneration(PDFDocument *_Nullable model);
 BOOL TSAnnotationIsDirty(PDFDocument *_Nullable model);
 // All the pages were written as they were at edit generation `generation`.
 void TSAnnotationNoteFullSave(PDFDocument *model, NSUInteger generation);
+// The annotations as they are now, as a number: Undo and Redo bring back the number they had, so a
+// PDF taken back to how it was saved is saved again. Restoring counts as a change for "Don't Save".
+NSUInteger TSAnnotationContent(PDFDocument *_Nullable model);
+void TSAnnotationRestoreContent(PDFDocument *_Nullable model, NSUInteger content);
 
 // "Don't Save" for the action with this token, at the current edit generation.
 void TSAnnotationApproveDiscard(PDFDocument *model, TSAnnotationToken token);
