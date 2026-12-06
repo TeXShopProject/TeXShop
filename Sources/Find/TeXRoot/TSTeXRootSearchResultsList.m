@@ -493,7 +493,14 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
         NSUInteger listNumber = self.listNumber, changes = self.selectionChanges;
         NSInteger lastNow = self.tableView.selectedRow;
         __weak typeof(self) weakSelf = self;
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        // One after the other: rows looked for in a list are always found before those of a list made after it.
+        static dispatch_queue_t queue;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            queue = dispatch_queue_create("TSTeXRootSearchResultsList.choosingAgain",
+                                          dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
+        });
+        dispatch_async(queue, ^{
             while (atomic_load(&TSChoosingAgainTestHold))
                 usleep(5000);
             NSMutableIndexSet *found = [NSMutableIndexSet indexSet];
@@ -619,11 +626,12 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
     self.pendingChoice = nil;
 }
 
-/// A press on an item chooses it (or starts a drag from it) even when it is the row chosen already, which changes
-/// nothing chosen: rows still being looked for are not chosen after it. A press on a heading chooses nothing.
+/// A press on an item chooses it (or starts a drag from it) even when it is the row chosen already, and a press below
+/// the rows chooses none even when none is chosen: nothing chosen changes, but rows still being looked for are not
+/// chosen after it. A press on a heading chooses nothing.
 - (void)rowPressed:(NSInteger)row
 {
-    if ([[self objectAtRow:row] isKindOfClass:[TSTeXRootSearchItem class]])
+    if (row < 0 || [[self objectAtRow:row] isKindOfClass:[TSTeXRootSearchItem class]])
         [self rowsChosenChanged];
 }
 

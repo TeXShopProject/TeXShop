@@ -1244,12 +1244,27 @@ static void TestMainThread(void)
         NSString *lastKey9 = listAgain(@"nine", ^{ [window.resultsList rowPressed:0]; });
         Check([table.selectedRowIndexes isEqualToIndexSet:allButFirst] && [RowKey(window, table.selectedRow) isEqualToString:lastKey9],
               [NSString stringWithFormat:@"a press on a heading while they are looked for: they are still found (%lu)", (unsigned long)table.selectedRowIndexes.count]);
-        // Only rows of the texts changed chosen: none is chosen at once, so the list made anew while they are looked for
-        // chooses nothing new either, and only its own number tells that the rows found before are not for it.
+        // Codex 5th audit of the list chosen again: with none chosen at once, a click below the rows chooses none, which
+        // changes nothing chosen.
         NSMutableIndexSet *noneAtOnce = [allButFirst mutableCopy];
         [noneAtOnce removeIndexes:atOnce];
-        __block NSUInteger inserted = NSNotFound;
         __block NSUInteger chosenMeanwhile = NSNotFound;
+        __block NSInteger pressedRow = 0;
+        listAgainChoosing(@"ten", noneAtOnce, ^{
+            chosenMeanwhile = table.selectedRowIndexes.count;
+            NSRect below = NSMakeRect(0, NSMaxY([table rectOfRow:table.numberOfRows - 1]) + 2, 40, 4);
+            pressedRow = [table rowAtPoint:NSMakePoint(NSMidX(below), NSMidY(below))];
+            ClickRow(table, -1);
+        });
+        Check(chosenMeanwhile == 0 && pressedRow == -1 && table.selectedRowIndexes.count == 0,
+              [NSString stringWithFormat:@"a click below the rows while none is chosen at once: none is chosen after (%lu at once, row %ld, %lu)",
+               (unsigned long)chosenMeanwhile, (long)pressedRow, (unsigned long)table.selectedRowIndexes.count]);
+
+        // Only rows of the texts changed chosen: none is chosen at once, so the list made anew while they are looked for
+        // chooses nothing new either, and only its own number tells that the rows found before are not for it. The rows
+        // for the list before are found first.
+        __block NSUInteger inserted = NSNotFound;
+        chosenMeanwhile = NSNotFound;
         NSString *lastKey4 = listAgainChoosing(@"five", noneAtOnce, ^{
             chosenMeanwhile = table.selectedRowIndexes.count;
             id first = [window.resultsList objectAtRow:1];
@@ -1846,10 +1861,11 @@ static void TestFieldAppearance(void)
 }
 
 /// The item of a row: its file's path, its line and its column (the objects of a new list are new).
-/// A click of the mouse on a row, as the table gets it: the press, then the release waiting in the queue.
+/// A click of the mouse on a row (-1: below the rows), as the table gets it: the press, then the release waiting in the
+/// queue.
 static void ClickRow(NSTableView *table, NSInteger row)
 {
-    NSRect rect = [table rectOfRow:row];
+    NSRect rect = row >= 0 ? [table rectOfRow:row] : NSMakeRect(0, NSMaxY([table rectOfRow:table.numberOfRows - 1]) + 2, 40, 4);
     NSPoint point = [table convertPoint:NSMakePoint(NSMidX(rect), NSMidY(rect)) toView:nil];
     NSEvent *(^event)(NSEventType) = ^NSEvent *(NSEventType type) {
         return [NSEvent mouseEventWithType:type location:point modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
