@@ -276,8 +276,8 @@
 "catalog.typesetting.0.4.title" = "エンジンのプロファイル";
 "catalog.typesetting.0.4.search" = "タイプセットとkpsewhichのコマンド、BibTeXエンジン、索引作成とMetaPostのコマンド、otfパッケージの\U2009\\UTF / \\CIDへの自動変換を設定します。日本語のプロファイルは、新しい書類のエンコーディング（UTF-8）、辞書、UTF-8-MACの変換も設定します。";
 "catalog.typesetting.0.0.title" = "新しい書類のタイプセット";
-"catalog.typesetting.0.0.note" = "書類を開いたときに、ツールバーの「タイプセット」の横で選ばれるものです。書類の % !TEX TS-program の行が優先されます。";
-"catalog.typesetting.0.0.info" = "% !TEX TS-program の行について";
+"catalog.typesetting.0.0.note" = "書類を開いたときに、ツールバーの「タイプセット」の横で選ばれるものです。書類の% !TEX TS-programの行が優先されます。";
+"catalog.typesetting.0.0.info" = "% !TEX TS-programの行について";
 "catalog.typesetting.0.1.title" = "エンジンファイル";
 "catalog.typesetting.0.1.note" = "上で「エンジンファイル」を選んだときに使います。";
 "catalog.typesetting.0.1.button" = "エンジン一覧を編集…";

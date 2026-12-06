@@ -376,19 +376,19 @@
 "Key: %@" = "按键：%@";
 "No key is assigned." = "未指定按键。";
 "Typesets once with this engine instead of the one chosen in the toolbar." = "仅此一次用此引擎代替工具栏中所选的引擎进行排版。";
-"A % !TEX TS-program line at the top of the document takes precedence." = "文稿开头有 % !TEX TS-program行时，以该行为准。";
+"A % !TEX TS-program line at the top of the document takes precedence." = "文稿开头有% !TEX TS-program行时，以该行为准。";
 
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "“%1$@”>“%2$@”";
-"The % !TEX TS-program line" = "% !TEX TS-program 行";
-"Write this line in one of the first 20 lines of a document to name the program that typesets it." = "在文稿前 20 行中的任意一行写下这一行，即可用名称指定排版该文稿的程序。";
+"The % !TEX TS-program line" = "% !TEX TS-program行";
+"Write this line in one of the first 20 lines of a document to name the program that typesets it." = "在文稿前20行中的任意一行写下这一行，即可用名称指定排版该文稿的程序。";
 "Typeset follows this line. A program you choose by name runs as named." = "排版按照这一行进行。按名称选择的程序按该名称运行。";
 "Built-in names" = "内置名称";
 "Each corresponds to a field in %@." = "每个名称对应%@中的以下一栏。";
 "Engine files" = "引擎文件";
-"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Engines 文件夹中文件的名称，去掉 .engine。TeXShop 标准附带的例子：";
+"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Engines文件夹中文件的名称，去掉.engine。TeXShop标准附带的例子：";
 "Root files" = "根文件";
-"When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts." = "用 % !TEX root 行指定了根文件的文稿，排版根文件，并且只使用根文件中的 % !TEX TS-program 行。";
+"When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts." = "用% !TEX root行指定了根文件的文稿，排版根文件，并且只使用根文件中的% !TEX TS-program行。";
 "Choose an Engine Profile" = "选择引擎配置";
 
 /* The status bar under the source */
