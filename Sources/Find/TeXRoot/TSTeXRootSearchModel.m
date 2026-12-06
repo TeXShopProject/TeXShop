@@ -676,7 +676,7 @@ static NSString *TSItemKey(TSTeXRootSearchItem *item)
     };
 }
 
-- (BOOL)isItem:(TSTeXRootSearchItem *)item sameAsItem:(TSTeXRootSearchItem *)other
++ (BOOL)isItem:(TSTeXRootSearchItem *)item sameAsItem:(TSTeXRootSearchItem *)other
 {
     // As TSItemKey compares them, without making the keys: the list asks it of every row chosen (spec §2.9).
     if (item == other)

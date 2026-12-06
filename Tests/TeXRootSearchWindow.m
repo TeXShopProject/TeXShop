@@ -571,11 +571,11 @@ static void TestWindow(NSString *images)
     [box sendAction:box.action to:box.target];
     Check(![model isItemIncluded:one.items[0] inFile:one] && [[window.resultsList accessibilityLabelOfRow:itemRow] hasSuffix:@"not replaced"]
           && [[window.resultsList shownTextOfItem:one.items[0] inFile:one after:YES].string containsString:@"eq:main"], @"turned off: kept as it is, and said so");
-    [list selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[window.resultsList rowOfObject:one]] byExtendingSelection:NO];
+    [list selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange((NSUInteger)[window.resultsList rowOfObject:one] + 1, one.items.count)] byExtendingSelection:NO];
     NSEvent *space = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil
                                     characters:@" " charactersIgnoringModifiers:@" " isARepeat:NO keyCode:49];
     [list keyDown:space];
-    Check([model isItemIncluded:one.items[0] inFile:one] && [model isItemIncluded:one.items[2] inFile:one], @"Space on a file's heading with an item off turns all on");
+    Check([model isItemIncluded:one.items[0] inFile:one] && [model isItemIncluded:one.items[2] inFile:one], @"Space on the items of a file with one off turns all on");
     [list keyDown:space];
     Check(![model isItemIncluded:one.items[0] inFile:one] && ![model isItemIncluded:one.items[1] inFile:one] && ![model isItemIncluded:one.items[2] inFile:one],
           @"and with all on, all off");
@@ -875,6 +875,8 @@ static void TestLanguage(void)
 }
 
 static NSTimeInterval LongestPause(void (^start)(void), BOOL (^done)(void));
+static NSIndexSet *ItemRows(TSTeXRootSearchWindowController *window);
+static NSString *RowKey(TSTeXRootSearchWindowController *window, NSInteger row);
 
 #pragma mark Entry rules, panel and Multiple Replace items
 
@@ -1098,7 +1100,7 @@ static void TestMainThread(void)
         CFAbsoluteTime t5 = CFAbsoluteTimeGetCurrent();
         printf("profile: included %lu %.0f ms, results %lu %.0f ms, list reload %.0f ms, tree %.0f ms, update %.0f ms\n", (unsigned long)n, (t1-t0)*1000, (unsigned long)r.count, (t2-t1)*1000, (t3-t2)*1000, (t4-t3)*1000, (t5-t4)*1000);
     }
-    Check(model.numberOfItems > parts * 5000, [NSString stringWithFormat:@"the big files have their matches (%lu)", (unsigned long)model.numberOfItems]);
+    Check(model.numberOfItems == MIN(parts * 5000 + 6, model.maximumItems), [NSString stringWithFormat:@"the big files have their matches (%lu)", (unsigned long)model.numberOfItems]);
     Check(opening < 0.1, [NSString stringWithFormat:@"opening keeps the main thread free (%.0f ms)", opening * 1000]);
     NSTimeInterval changing = LongestPause(^{ controller.settings.replaceString = @"eq:other"; },
                                            ^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation; });
@@ -1115,14 +1117,19 @@ static void TestMainThread(void)
     printf("main thread: one item off in a list of %lu: %.0f ms\n", (unsigned long)model.numberOfItems, toggling * 1000);
     Check(toggling < 0.1, [NSString stringWithFormat:@"turning an item off keeps the main thread free (%.0f ms)", toggling * 1000]);
     // Most of the rows chosen, then the files searched again (a file opens or closes): the rows are chosen again in
-    // the new list without stopping the main thread (Codex 1st audit of the list chosen again, F1).
+    // the new list without stopping the main thread (Codex audits of the list chosen again, 1st F1 and 2nd F1).
     {
         NSTableView *table = window.resultsList.tableView;
-        NSUInteger rowCount = (NSUInteger)table.numberOfRows;
+        NSIndexSet *items = ItemRows(window);
         NSMutableIndexSet *half = [NSMutableIndexSet indexSet];
-        for (NSUInteger row = 0; row < rowCount; row += 2)
-            [half addIndex:row];
-        NSIndexSet *allButFirst = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(1, rowCount - 1)];
+        NSMutableIndexSet *allButFirst = [items mutableCopy];
+        [allButFirst removeIndex:items.firstIndex];
+        __block BOOL odd = NO;
+        [items enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
+            if ((odd = !odd))
+                [half addIndex:row];
+        }];
+        // The same texts: the same items, chosen at once.
         for (NSIndexSet *chosen in @[[NSIndexSet indexSet], half, allButFirst]) {
             [window updateFromModel];
             [table selectRowIndexes:chosen byExtendingSelection:NO];
@@ -1134,7 +1141,49 @@ static void TestMainThread(void)
             Check([table.selectedRowIndexes isEqualToIndexSet:chosen], [NSString stringWithFormat:@"the %lu rows chosen are chosen again (%lu)", (unsigned long)chosen.count, (unsigned long)table.selectedRowIndexes.count]);
             Check(again < 0.1, [NSString stringWithFormat:@"choosing %lu rows again keeps the main thread free (%.0f ms)", (unsigned long)chosen.count, again * 1000]);
         }
+        // Every text changed after its matches: the items are looked for on a background queue, and chosen then.
+        void (^changeTexts)(NSString *) = ^(NSString *end) {
+            for (NSUInteger f = 0; f < parts; f++)
+                OpenTexts[[NSString stringWithFormat:@"big/part%02lu.tex", (unsigned long)f]] = [NSString stringWithFormat:@"%% !TEX root = ../thesis.tex\n%@%% %@\n", body, end];
+        };
+        [table selectRowIndexes:allButFirst byExtendingSelection:NO];
+        NSString *lastKey = RowKey(window, table.selectedRow);
+        id before = [window.resultsList objectAtRow:1];
+        changeTexts(@"one");
+        NSTimeInterval changed = LongestPause(^{ [model documentsDidChange]; }, ^BOOL {
+            return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation && [window.resultsList objectAtRow:1] != before
+                   && table.selectedRowIndexes.count >= allButFirst.count;
+        });
+        printf("main thread: %lu rows chosen, texts changed: longest pause %.0f ms\n", (unsigned long)allButFirst.count, changed * 1000);
+        Check([table.selectedRowIndexes isEqualToIndexSet:allButFirst] && [RowKey(window, table.selectedRow) isEqualToString:lastKey],
+              [NSString stringWithFormat:@"the %lu items chosen are found again in the texts changed (%lu)", (unsigned long)allButFirst.count, (unsigned long)table.selectedRowIndexes.count]);
+        Check(changed < 0.1, [NSString stringWithFormat:@"finding them again keeps the main thread free (%.0f ms)", changed * 1000]);
+
+        // Other rows chosen while they are looked for: they stay as chosen.
+        TSTeXRootSearchResultsList.testDelayBeforeChoosingAgain = 0.3;
+        before = [window.resultsList objectAtRow:1];
+        changeTexts(@"two");
+        [model documentsDidChange];
+        Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation && [window.resultsList objectAtRow:1] != before; }, 30);
+        Check(table.selectedRowIndexes.count < 100, [NSString stringWithFormat:@"so many items are looked for on a background queue, not at once (only those of the texts not changed) (%lu chosen at once)", (unsigned long)table.selectedRowIndexes.count]);
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:items.firstIndex] byExtendingSelection:NO];
+        Spin(^BOOL { return NO; }, 0.6);
+        Check([table.selectedRowIndexes isEqualToIndexSet:[NSIndexSet indexSetWithIndex:items.firstIndex]],
+              [NSString stringWithFormat:@"a row chosen while the items are looked for stays the only one chosen (%lu)", (unsigned long)table.selectedRowIndexes.count]);
+        TSTeXRootSearchResultsList.testDelayBeforeChoosingAgain = 0;
+
+        // The replacement changed: no item is the same; the main thread is not stopped looking for them.
+        [table selectRowIndexes:allButFirst byExtendingSelection:NO];
+        before = [window.resultsList objectAtRow:1];
+        NSTimeInterval replaced = LongestPause(^{ controller.settings.replaceString = @"eq:changed"; }, ^BOOL {
+            return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation && [window.resultsList objectAtRow:1] != before;
+        });
+        Spin(^BOOL { return NO; }, 0.5);
+        printf("main thread: %lu rows chosen, the replacement changed: longest pause %.0f ms\n", (unsigned long)allButFirst.count, replaced * 1000);
+        Check(table.selectedRowIndexes.count == 0, [NSString stringWithFormat:@"with another replacement no item is chosen again (%lu)", (unsigned long)table.selectedRowIndexes.count]);
+        Check(replaced < 0.1, [NSString stringWithFormat:@"looking for them keeps the main thread free (%.0f ms)", replaced * 1000]);
         [table deselectAll:nil];
+        [OpenTexts removeAllObjects];
     }
     // An open 10 MB document with 100,000 matches (spec §2.9): listed up to the limit per file without stopping.
     NSMutableString *bigOpen = [NSMutableString stringWithString:@"% !TEX root = ../thesis.tex\n"];
@@ -1633,23 +1682,27 @@ static void TestFieldAppearance(void)
     NSTableView *table = window.resultsList.tableView;
     NSInteger rows = table.numberOfRows;
     Check(rows > 3, @"the list has rows to choose");
-    NSIndexSet *chosen = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(1, 2)];
+    // Two items (no heading: headings are never chosen), chosen upwards below.
+    NSIndexSet *items = ItemRows(window);
+    NSUInteger upper = items.firstIndex, lower = [items indexGreaterThanIndex:upper];
+    NSMutableIndexSet *chosen = [NSMutableIndexSet indexSetWithIndex:upper];
+    [chosen addIndex:lower];
     [table selectRowIndexes:chosen byExtendingSelection:NO];
     NSApp.appearance = aqua;
     Check([table.selectedRowIndexes isEqualToIndexSet:chosen] && table.numberOfRows == rows, @"the rows chosen stay chosen when the application turns light");
     NSApp.appearance = darkAqua;
     Check([table.selectedRowIndexes isEqualToIndexSet:chosen], @"the rows chosen stay chosen when the application turns dark again");
     // Chosen upwards, the row chosen last (the one Return and ⌘Y act on) is not the highest: it stays the last.
-    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
-    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:YES];
-    Check(table.selectedRow == 1, @"the row chosen last is row 1");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:lower] byExtendingSelection:NO];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:upper] byExtendingSelection:YES];
+    Check(table.selectedRow == (NSInteger)upper, @"the row chosen last is the upper one");
     NSApp.appearance = aqua;
-    Check(table.selectedRow == 1 && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the application turns light");
+    Check(table.selectedRow == (NSInteger)upper && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the application turns light");
     window.window.appearance = darkAqua;
-    Check(table.selectedRow == 1 && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the window turns dark");
+    Check(table.selectedRow == (NSInteger)upper && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the window turns dark");
     window.window.appearance = nil;
     [TSAdvancedFindFieldStyle styleDidChange];
-    Check(table.selectedRow == 1 && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the theme changes");
+    Check(table.selectedRow == (NSInteger)upper && [table.selectedRowIndexes isEqualToIndexSet:chosen], @"the row chosen last stays the last when the theme changes");
     NSApp.appearance = darkAqua;
     [table deselectAll:nil];
 
@@ -1722,6 +1775,17 @@ static NSArray<NSString *> *SelectedKeys(TSTeXRootSearchWindowController *window
     return keys;
 }
 
+/// The rows of the items, not the headings of the files.
+static NSIndexSet *ItemRows(TSTeXRootSearchWindowController *window)
+{
+    NSMutableIndexSet *rows = [NSMutableIndexSet indexSet];
+    NSTableView *table = window.resultsList.tableView;
+    for (NSInteger row = 0; row < table.numberOfRows; row++)
+        if ([[window.resultsList objectAtRow:row] isKindOfClass:[TSTeXRootSearchItem class]])
+            [rows addIndex:(NSUInteger)row];
+    return rows;
+}
+
 static void SpinUntilListed(TSTeXRootSearchWindowController *window)
 {
     TSTeXRootSearchModel *model = window.model;
@@ -1777,11 +1841,12 @@ static void TestSelectionKeptWhenListedAgain(void)
     Check([SelectedKeys(window) isEqualToArray:@[chosen]] && table.selectedRow > chosenRow,
           [NSString stringWithFormat:@"the item chosen stays chosen on its new row (%@ → %@)", chosen, SelectedKeys(window)]);
 
-    // Two rows chosen, the heading last: both stay, and the heading is the row chosen last.
-    NSInteger heading = [window.resultsList rowOfObject:ResultNamed(model, @"chapters/two.tex")];
+    // Two rows chosen in two files, the earlier one last: both stay, and it is the row chosen last.
+    NSInteger earlier = [window.resultsList rowOfObject:ResultNamed(model, @"chapters/one.tex")] + 1;
     NSInteger item = table.selectedRow;
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)item] byExtendingSelection:NO];
-    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)heading] byExtendingSelection:YES];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)earlier] byExtendingSelection:YES];
+    NSString *earlierKey = RowKey(window, earlier);
     NSArray *both = SelectedKeys(window);
     // Closed, and changed after them on the disk: they are looked for among the items found again.
     NSString *two = [NSString stringWithContentsOfFile:[Folder stringByAppendingPathComponent:@"chapters/two.tex"] encoding:NSUTF8StringEncoding error:NULL];
@@ -1790,7 +1855,7 @@ static void TestSelectionKeptWhenListedAgain(void)
     [OpenTexts removeObjectForKey:@"chapters/two.tex"];
     [model openDocumentsDidChange];
     SpinUntilListed(window);
-    Check([SelectedKeys(window) isEqualToArray:both] && [RowKey(window, table.selectedRow) isEqualToString:@"chapters/two.tex"],
+    Check([SelectedKeys(window) isEqualToArray:both] && [RowKey(window, table.selectedRow) isEqualToString:earlierKey],
           @"rows chosen stay chosen, and the row chosen last stays the last");
 
     // Every row chosen (⌘A): every row of the new list is chosen.
@@ -1799,24 +1864,24 @@ static void TestSelectionKeptWhenListedAgain(void)
     OpenTexts[@"chapters/two.tex"] = [NSString stringWithContentsOfFile:[Folder stringByAppendingPathComponent:@"chapters/two.tex"] encoding:NSUTF8StringEncoding error:NULL];
     [model openDocumentsDidChange];
     SpinUntilListed(window);
-    Check(table.numberOfRows > 0 && table.selectedRowIndexes.count == (NSUInteger)table.numberOfRows, @"every row chosen stays chosen");
+    Check(table.numberOfRows > 0 && [table.selectedRowIndexes isEqualToIndexSet:ItemRows(window)], @"every row chosen stays chosen");
 
     // Every row chosen, the row chosen last in the middle: it stays the row chosen last (Codex 1st audit, F2).
     NSInteger middle = [window.resultsList rowOfObject:ResultNamed(model, @"chapters/one.tex")] + 1;
     [table deselectRow:middle];
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)middle] byExtendingSelection:YES];
     NSString *middleKey = RowKey(window, table.selectedRow);
-    Check(table.selectedRowIndexes.count == (NSUInteger)table.numberOfRows && table.selectedRow == middle && table.selectedRow < table.numberOfRows - 1,
+    Check([table.selectedRowIndexes isEqualToIndexSet:ItemRows(window)] && table.selectedRow == middle && table.selectedRow < table.numberOfRows - 1,
           @"every row is chosen, the last one in the middle");
     DocumentsSignature = @"two closed again";
     [OpenTexts removeObjectForKey:@"chapters/two.tex"];
     [model openDocumentsDidChange];
     SpinUntilListed(window);
-    Check(table.selectedRowIndexes.count == (NSUInteger)table.numberOfRows && [RowKey(window, table.selectedRow) isEqualToString:middleKey],
+    Check([table.selectedRowIndexes isEqualToIndexSet:ItemRows(window)] && [RowKey(window, table.selectedRow) isEqualToString:middleKey],
           [NSString stringWithFormat:@"every row stays chosen, and the row chosen last stays the last (%@ → %@)", middleKey, RowKey(window, table.selectedRow)]);
     // Only the appearance changes (the same items): the same.
     [NSNotificationCenter.defaultCenter postNotificationName:TSAdvancedFindFieldStyleDidChangeNotification object:nil];
-    Check(table.selectedRowIndexes.count == (NSUInteger)table.numberOfRows && [RowKey(window, table.selectedRow) isEqualToString:middleKey],
+    Check([table.selectedRowIndexes isEqualToIndexSet:ItemRows(window)] && [RowKey(window, table.selectedRow) isEqualToString:middleKey],
           @"and so when the appearance changes");
 
     // An item that is gone: nothing else is chosen in its place.
@@ -1841,6 +1906,216 @@ static void TestSelectionKeptWhenListedAgain(void)
     DocumentsSignature = savedSignature;
 }
 
+/// Rows are not chosen again on other items (Codex 2nd audit of the list chosen again, F2 and its notes): a match and a
+/// hunk of the same range (Replace and Multiple Replace), and the same matches with another replacement.
+static void TestSelectionNotKeptForOtherItems(void)
+{
+    TSAdvancedFindController *controller = MakeController();
+    controller.settings.findString = @"abc\n";
+    controller.settings.replaceString = @"axc\n";
+    controller.settings.options = 0;
+    NSURL *libraryDirectory = [NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@".sets6"] isDirectory:YES];
+    TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory];
+    TSRegexReplacementRule *rule = [[TSRegexReplacementRule alloc] initWithFindString:@"abc\n" replaceString:@"axc\n" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil];
+    [library saveSet:[[TSRegexMultipleReplace alloc] initWithRules:@[rule] textualOptions:0 regularExpressionOptions:0 replacementSyntax:TSRegexReplacementSyntaxICU] named:@"ABC" error:NULL];
+    Write(@"chapters/abc.tex", @"% !TEX root = ../thesis.tex\nabc\nunchanged\n");
+    TSTeXRootSearchWindowController *window = [[TSTeXRootSearchWindowController alloc] initWithFindController:controller library:library];
+    DelayRunsAtOnce = YES;
+    [OpenTexts removeAllObjects];
+    [window openForRootURL:RootURL() environment:Environment() mode:TSTeXRootSearchModeReplace setName:@"ABC"];
+    TSTeXRootSearchModel *model = window.model;
+    SpinUntilListed(window);
+    NSTableView *table = window.resultsList.tableView;
+    void (^switchTo)(NSInteger) = ^(NSInteger mode) {
+        window.modeControl.selectedSegment = mode;
+        [window.modeControl sendAction:window.modeControl.action to:window.modeControl.target];
+        SpinUntilListed(window);
+    };
+    TSTeXRootSearchFileResult *abc = ResultNamed(model, @"chapters/abc.tex");
+    Check(abc.items.count == 1 && model.mode == TSTeXRootSearchModeReplace, @"Replace: one match in abc.tex");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[window.resultsList rowOfObject:abc] + 1] byExtendingSelection:NO];
+    switchTo(2);
+    abc = ResultNamed(model, @"chapters/abc.tex");
+    Check(model.mode == TSTeXRootSearchModeMultipleReplace && abc.items.count == 1, @"Multiple Replace: one hunk in abc.tex");
+    Check(table.selectedRowIndexes.count == 0, [NSString stringWithFormat:@"a hunk of the same range is not the match chosen (%@)", SelectedKeys(window)]);
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[window.resultsList rowOfObject:abc] + 1] byExtendingSelection:NO];
+    switchTo(1);
+    Check(table.selectedRowIndexes.count == 0, [NSString stringWithFormat:@"nor is the match the hunk chosen (%@)", SelectedKeys(window)]);
+
+    // The same matches with another replacement: not the items chosen.
+    abc = ResultNamed(model, @"chapters/abc.tex");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[window.resultsList rowOfObject:abc] + 1] byExtendingSelection:NO];
+    controller.settings.replaceString = @"ayc\n";
+    SpinUntilListed(window);
+    Check(ResultNamed(model, @"chapters/abc.tex").items.count == 1 && table.selectedRowIndexes.count == 0,
+          [NSString stringWithFormat:@"the same match with another replacement is not the item chosen (%@)", SelectedKeys(window)]);
+    // And with the replacement as it was, in a text changed after it: it is.
+    abc = ResultNamed(model, @"chapters/abc.tex");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[window.resultsList rowOfObject:abc] + 1] byExtendingSelection:NO];
+    Write(@"chapters/abc.tex", @"% !TEX root = ../thesis.tex\nabc\nunchanged\nand more\n");
+    [model openDocumentsDidChange];
+    SpinUntilListed(window);
+    Check(table.selectedRowIndexes.count == 1 && [[window.resultsList objectAtRow:table.selectedRow] isKindOfClass:[TSTeXRootSearchItem class]],
+          @"the same match in a text changed after it is chosen again");
+
+    [window close];
+    [[NSFileManager defaultManager] removeItemAtPath:[Folder stringByAppendingPathComponent:@"chapters/abc.tex"] error:NULL];
+}
+
+static void PressKey(NSTableView *table, unichar key, NSEventModifierFlags modifiers)
+{
+    NSString *characters = [NSString stringWithCharacters:&key length:1];
+    unsigned short code = key == NSDownArrowFunctionKey ? 125 : key == NSUpArrowFunctionKey ? 126 : key == ' ' ? 49 : key == '\r' ? 36 : 16;
+    if (key == NSDownArrowFunctionKey || key == NSUpArrowFunctionKey)
+        modifiers |= NSEventModifierFlagFunction | NSEventModifierFlagNumericPad;
+    NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:modifiers timestamp:0
+                                  windowNumber:table.window.windowNumber context:nil characters:characters
+                       charactersIgnoringModifiers:characters isARepeat:NO keyCode:code];
+    [table keyDown:event];
+}
+
+/// Whether no heading is chosen, and the rows chosen are `rows` (nil: any), the last one `last` (-1: any).
+static BOOL ChosenItems(TSTeXRootSearchWindowController *window, NSIndexSet *_Nullable rows, NSInteger last)
+{
+    NSTableView *table = window.resultsList.tableView;
+    NSIndexSet *chosen = table.selectedRowIndexes;
+    return chosen.count > 0 && [ItemRows(window) containsIndexes:chosen] && (!rows || [chosen isEqualToIndexSet:rows])
+           && (last < 0 || table.selectedRow == last);
+}
+
+/// The headings of the files are never chosen (§341, the user's decision of 12-06): the arrows go from item to item,
+/// over the headings, and a click, ⌘-click, Shift and ⌘A choose only items. Space, Return and ⌘Y act on items.
+static void TestHeadingsNeverChosen(void)
+{
+    TSAdvancedFindController *controller = MakeController();
+    controller.settings.findString = @"eq:main";
+    controller.settings.replaceString = @"eq:central";
+    controller.settings.options = 0;
+    NSURL *libraryDirectory = [NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@".sets5"] isDirectory:YES];
+    TSTeXRootSearchWindowController *window = [[TSTeXRootSearchWindowController alloc] initWithFindController:controller library:[[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory]];
+    DelayRunsAtOnce = YES;
+    [OpenTexts removeAllObjects];
+    __block NSUInteger shows = 0, wholes = 0;
+    window.showItemHandler = ^(TSTeXRootSearchFileResult *file, TSTeXRootSearchItem *item, BOOL front) { shows++; };
+    [window openForRootURL:RootURL() environment:Environment() mode:TSTeXRootSearchModeFind setName:nil];
+    window.resultsList.wholeChangeShowHandler = ^(NSViewController *controller, NSInteger row) { wholes++; };
+    TSTeXRootSearchModel *model = window.model;
+    SpinUntilListed(window);
+    NSTableView *table = window.resultsList.tableView;
+    id<NSTableViewDelegate> delegate = table.delegate;
+    NSIndexSet *items = ItemRows(window);
+    NSInteger rows = table.numberOfRows;
+    Check(model.results.count >= 3 && items.count + model.results.count == (NSUInteger)rows, @"several files, each a heading and its items");
+    NSUInteger first = items.firstIndex, last = items.lastIndex;
+    Check(first == 1 && last == (NSUInteger)rows - 1, @"the list begins with a heading and ends with an item");
+
+    // The arrows: from nothing to the first item, over every heading, and not past the first or the last item.
+    [table deselectAll:nil];
+    PressKey(table, NSDownArrowFunctionKey, 0);
+    Check(ChosenItems(window, [NSIndexSet indexSetWithIndex:first], (NSInteger)first), @"↓ with nothing chosen chooses the first item, not the first heading");
+    NSMutableArray<NSNumber *> *visited = [NSMutableArray arrayWithObject:@(first)];
+    for (NSInteger k = 0; k < rows; k++) {
+        PressKey(table, NSDownArrowFunctionKey, 0);
+        Check(ChosenItems(window, nil, -1) && table.selectedRowIndexes.count == 1, [NSString stringWithFormat:@"↓ chooses an item (%@)", SelectedKeys(window)]);
+        if (table.selectedRow != visited.lastObject.integerValue)
+            [visited addObject:@(table.selectedRow)];
+    }
+    NSMutableArray<NSNumber *> *every = [NSMutableArray array];
+    [items enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) { [every addObject:@(row)]; }];
+    Check([visited isEqualToArray:every], [NSString stringWithFormat:@"↓ goes through every item in order, over the headings (%@)", visited]);
+    Check(table.selectedRow == (NSInteger)last, @"↓ on the last item stays on it");
+    for (NSInteger k = 0; k < rows; k++) {
+        PressKey(table, NSUpArrowFunctionKey, 0);
+        Check(ChosenItems(window, nil, -1) && table.selectedRowIndexes.count == 1, [NSString stringWithFormat:@"↑ chooses an item (%@)", SelectedKeys(window)]);
+    }
+    Check(table.selectedRow == (NSInteger)first, @"↑ stops on the first item, under the first heading");
+
+    // Shift and the arrows: the items between, no heading.
+    NSUInteger second = [items indexGreaterThanIndex:first];
+    NSUInteger afterHeading = NSNotFound;
+    for (NSUInteger row = first; row != NSNotFound; row = [items indexGreaterThanIndex:row])
+        if (![items containsIndex:row - 1] && row != first) {
+            afterHeading = row;
+            break;
+        }
+    Check(afterHeading != NSNotFound, @"an item right after a heading other than the first");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:afterHeading - 2] byExtendingSelection:NO];
+    PressKey(table, NSDownArrowFunctionKey, NSEventModifierFlagShift);
+    PressKey(table, NSDownArrowFunctionKey, NSEventModifierFlagShift);
+    Check(ChosenItems(window, nil, -1) && [table.selectedRowIndexes containsIndex:afterHeading] && ![table.selectedRowIndexes containsIndex:afterHeading - 1],
+          [NSString stringWithFormat:@"Shift-↓ over a heading chooses the items on both sides, not the heading (%@)", SelectedKeys(window)]);
+
+    // A click on a heading, ⌘-click on a heading, Shift-click over headings, ⌘A: what the list makes of them.
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:second] byExtendingSelection:NO];
+    NSIndexSet *proposed = [delegate tableView:table selectionIndexesForProposedSelection:[NSIndexSet indexSetWithIndex:afterHeading - 1]];
+    Check([proposed isEqualToIndexSet:[NSIndexSet indexSetWithIndex:second]], @"a click on a heading leaves the rows chosen as they are");
+    NSMutableIndexSet *withHeading = [NSMutableIndexSet indexSetWithIndex:second];
+    [withHeading addIndex:0];
+    Check([[delegate tableView:table selectionIndexesForProposedSelection:withHeading] isEqualToIndexSet:[NSIndexSet indexSetWithIndex:second]],
+          @"⌘-click on the first heading does not add it");
+    NSIndexSet *span = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, (NSUInteger)rows)];
+    Check([[delegate tableView:table selectionIndexesForProposedSelection:span] isEqualToIndexSet:items], @"Shift-click from the first heading to the last item chooses the items only");
+    Check([[delegate tableView:table selectionIndexesForProposedSelection:[NSIndexSet indexSet]] count] == 0, @"a click on nothing still chooses nothing");
+    [table selectAll:nil];
+    Check(ChosenItems(window, items, -1), [NSString stringWithFormat:@"⌘A chooses every item and no heading (%lu of %ld rows)", (unsigned long)table.selectedRowIndexes.count, (long)rows]);
+
+    // Return and ⌘Y on the item reached by the arrows.
+    [table deselectAll:nil];
+    PressKey(table, NSDownArrowFunctionKey, 0);
+    PressKey(table, '\r', 0);
+    Check(shows == 1, @"Return shows the first item reached by ↓");
+    PressKey(table, 'y', NSEventModifierFlagCommand);
+    Spin(^BOOL { return wholes > 0; }, 10);
+    Check(wholes == 1, @"⌘Y shows all the lines of the item reached by ↓");
+
+    // The replacing modes: the check boxes are on the items only; Space on items chosen by ⌘A turns them off and on.
+    window.modeControl.selectedSegment = 1;
+    [window.modeControl sendAction:window.modeControl.action to:window.modeControl.target];
+    SpinUntilListed(window);
+    items = ItemRows(window);
+    NSInteger checks = [table columnWithIdentifier:@"check"];
+    Check(checks >= 0 && ![table tableColumnWithIdentifier:@"check"].hidden, @"the check boxes are shown when replacing");
+    for (NSInteger row = 0; row < table.numberOfRows; row++) {
+        NSView *view = [table viewAtColumn:checks row:row makeIfNecessary:YES];
+        BOOL box = NO;
+        for (NSView *each in AllViews(view))
+            box = box || ([each isKindOfClass:[NSButton class]] && [each.identifier isEqualToString:@"checkBox"]);
+        box = box || ([view isKindOfClass:[NSButton class]] && [view.identifier isEqualToString:@"checkBox"]);
+        if (![items containsIndex:(NSUInteger)row])
+            Check(!box, @"a heading has no check box");
+    }
+    [table deselectAll:nil];
+    PressKey(table, NSDownArrowFunctionKey, 0);
+    Check(ChosenItems(window, [NSIndexSet indexSetWithIndex:items.firstIndex], (NSInteger)items.firstIndex), @"replacing, ↓ chooses the first item too");
+    [table selectAll:nil];
+    Check(ChosenItems(window, items, -1), @"replacing, ⌘A chooses the items only");
+    PressKey(table, ' ', 0);
+    BOOL anyOn = NO;
+    for (TSTeXRootSearchFileResult *file in model.results)
+        for (TSTeXRootSearchItem *item in file.items)
+            anyOn = anyOn || [model isItemIncluded:item inFile:file];
+    Check(!anyOn, @"Space on every item turns them all off");
+    PressKey(table, ' ', 0);
+
+    // One file only: its heading is not chosen either.
+    controller.settings.findString = @"lem:a";
+    window.modeControl.selectedSegment = 0;
+    [window.modeControl sendAction:window.modeControl.action to:window.modeControl.target];
+    SpinUntilListed(window);
+    Check(model.results.count == 1 && table.numberOfRows == 2, [NSString stringWithFormat:@"one file with one item (%ld rows)", (long)table.numberOfRows]);
+    [table deselectAll:nil];
+    PressKey(table, NSUpArrowFunctionKey, 0);
+    Check(table.selectedRowIndexes.count == 0 || ChosenItems(window, [NSIndexSet indexSetWithIndex:1], 1), @"one file: ↑ never chooses the heading");
+    PressKey(table, NSDownArrowFunctionKey, 0);
+    Check(ChosenItems(window, [NSIndexSet indexSetWithIndex:1], 1), @"one file: ↓ chooses its item");
+    PressKey(table, NSUpArrowFunctionKey, 0);
+    Check(ChosenItems(window, [NSIndexSet indexSetWithIndex:1], 1), @"one file: ↑ on its item stays on it");
+    [table selectAll:nil];
+    Check(ChosenItems(window, [NSIndexSet indexSetWithIndex:1], -1), @"one file: ⌘A chooses its item only");
+
+    [window close];
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
@@ -1859,6 +2134,8 @@ int main(int argc, const char *argv[])
             TestWindowWithoutSets();
             TestFieldAppearance();
             TestSelectionKeptWhenListedAgain();
+            TestHeadingsNeverChosen();
+            TestSelectionNotKeptForOtherItems();
             TestEntry();
             TestKeyKeeper();
         } else if ([mode isEqualToString:@"language"]) {

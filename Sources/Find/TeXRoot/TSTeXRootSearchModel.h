@@ -134,8 +134,8 @@ NS_SWIFT_NAME(TeXRootSearchModel)
 @property (nonatomic, readonly, nullable) NSError *queryError;
 - (BOOL)isItemIncluded:(TSTeXRootSearchItem *)item inFile:(TSTeXRootSearchFileResult *)file;
 /// Whether two items of the same file, from two searches, are the same: they have the same line, column, text and
-/// replacement (what identifies an item over searches).
-- (BOOL)isItem:(TSTeXRootSearchItem *)item sameAsItem:(TSTeXRootSearchItem *)other;
+/// replacement (what identifies an item over searches). Pure, for any thread.
++ (BOOL)isItem:(TSTeXRootSearchItem *)item sameAsItem:(TSTeXRootSearchItem *)other;
 /// The checks of the items as they are now, for a background queue: what Replace All is approved with.
 - (BOOL (^)(TSTeXRootSearchItem *item, TSTeXRootSearchFileResult *file))inclusionSnapshot;
 /// The lines the item at `index` of `file` takes in the list (before or after, whichever is longer, in the mode of
