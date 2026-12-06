@@ -38,6 +38,10 @@
 
 #import "TSConsoleOutput.h"
 #import "TSConsoleWaitDetector.h"
+
+// An engine file of the document that asked to typeset that this window does not list: it is reported only
+// if it is still the engine when typesetting starts (completeSaveFinished).
+static const NSInteger TSEngineNotListed = NSIntegerMax;
 #import "globals.h"
 
 #import "TSWindowManager.h"
@@ -306,7 +310,8 @@ for(NSString *key in enu)
 	typesetRequestFromAlternate = alternate;
 	_typesetRequestNamed = named || type == BibtexEngine || type == IndexEngine;
 	_typesetRequestEngine = type;
-	_typesetRequestEngineTitle = [self titleOfUserEngine:type];
+	_typesetRequestEngineTitle = _typesetContinuedEngineTitle ?: [self titleOfUserEngine:type];
+	_typesetContinuedEngineTitle = nil;
 	_typesetMayAsk = mayAsk;
 	_trashAUXRequest = trash;
 	_trashAUXPDF = trashPDF;
@@ -1453,6 +1458,23 @@ if (! named) {
     
 	whichEngineLocal = useTempEngine ? tempEngine : whichEngine;
 
+	// The engine file of the document that asked to typeset is not in this window's list.
+	if (whichEngineLocal > [programButton numberOfItems]) {
+		NSAlert *alert = [[NSAlert alloc] init];
+		alert.messageText = NSLocalizedString(@"Typesetting engine cannot be found.", @"Typesetting engine cannot be found.");
+		alert.informativeText = [(_typesetRequestEngineTitle ?: @"") stringByAppendingString:@".engine"];
+		NSWindow *window = [self windowForSheet];
+		if (window != nil && window.attachedSheet == nil)
+			[alert beginSheetModalForWindow:window completionHandler:nil];
+		else
+			[alert runModal];
+		useTempEngine = NO;
+		taskDone = YES;
+		// A script waiting with taskdone goes on.
+		[self endScriptTypesetRunRefusedForAnnotations:NO];
+		return;
+	}
+
     // Unsaved annotations are asked about before files are trashed or the PDF is replaced (Issue #92).
     if (! [self annotationsLetTypesetStart]) {
         useTempEngine = NO;
@@ -2272,27 +2294,17 @@ if (! named) {
 - (void) continueTypesetRequestOf:(TSDocument *)document
 {
 	NSInteger engine = document->_typesetRequestEngine;
+	NSString *title = nil;
 	if (engine >= UserEngine) {
-		NSString *title = document->_typesetRequestEngineTitle;
-		engine = (title != nil) ? [self engineNumberForProgramName:title] : 0;
-	}
-	BOOL known = (engine == TexEngine) || (engine == LatexEngine) || (engine == MetapostEngine)
-		|| (engine == BibtexEngine) || (engine == IndexEngine) || (engine >= UserEngine);
-	if (! known) {
-		NSAlert *alert = [[NSAlert alloc] init];
-		alert.messageText = NSLocalizedString(@"Typesetting engine cannot be found.", @"Typesetting engine cannot be found.");
-		alert.informativeText = [NSString stringWithFormat:@"Path Name: %@", [[self fileURL] path] ?: @""];
-		NSWindow *window = [document windowForSheet];
-		if (window != nil && window.attachedSheet == nil)
-			[alert beginSheetModalForWindow:window completionHandler:nil];
-		else
-			[alert runModal];
-		// Nothing starts: a script waiting with taskdone goes on.
-		[self endScriptTypesetRequest:[self takeNextScriptTypesetRequest]];
-		taskDone = YES;
-		return;
+		// An engine file goes by its title; one this window does not list may still give way to this
+		// file's own line or the Alternate Engine.
+		title = document->_typesetRequestEngineTitle;
+		engine = [self engineNumberForProgramName:(title ?: @"")];
+		if (engine == 0)
+			engine = TSEngineNotListed;
 	}
 	fromAlternate = document->typesetRequestFromAlternate;
+	_typesetContinuedEngineTitle = title;
 	[self doTemporaryJob:engine named:document->_typesetRequestNamed withError:document->makeError
 		 runContinuously:document->typesetContinuously];
 }

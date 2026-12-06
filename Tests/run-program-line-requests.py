@@ -51,6 +51,7 @@ PROGRAM = r'''
 #import <objc/message.h>
 #import "TestAppKitIsolation.h"
 #import "TSTeXOptions.h"
+static const NSInteger TSEngineNotListed = NSIntegerMax;
 #define REQUIRE(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #__VA_ARGS__); exit(1); } } while (0)
 enum { TexEngine = 1, LatexEngine = 2, BibtexEngine = 3, IndexEngine = 4, MetapostEngine = 5, UserEngine = 6 };
 enum { kTypesetViaPDFTeX = 100, kTypesetViaGhostScript = 101, kTypesetViaPersonalScript = 102 };
@@ -89,6 +90,7 @@ static NSMutableArray<NSString *> *runs;
     BOOL _typesetNamedNext, _typesetRequestNamed;
     NSInteger _typesetRequestEngine;
     NSString *_typesetRequestEngineTitle;
+    NSString *_typesetContinuedEngineTitle;
     NSInteger tempEngine, whichEngine, whichScript, errorNumber, whichError, theScript;
     NSUInteger typesetRequest, savedTypesetRequest, abortedTypesetRequest;
     BOOL typesetRequestFromAlternate, warningGiven, omitShellEscape, withLatex, parameterExists;
@@ -324,6 +326,21 @@ int main(int argc, char **argv) { @autoreleasepool {
     child = Doc(@"child.tex", @"", LuaLaTeX); child.root = main;
     EXPECT(Run(^{ [child doTypeset:nil]; }), @"main.tex 7 100");
     EXPECT(Run(^{ [child doJobForScript:XeLaTeX withError:NO runContinuously:NO]; }), @"main.tex 8 100");
+    // A root that does not list it: its own line still counts; without a line, the engine is looked at
+    // where typesetting starts (completeSaveFinished reports it there).
+    NSArray *older = @[@"plain TeX", @"LaTeX", @"BibTeX", @"MakeIndex", @"MetaPost", @"XeLaTeX"];
+    main = Doc(@"main.tex", @"% !TEX program = pdftex\n", LatexEngine);
+    [main->programButton removeAllItems]; [main->programButton addItemsWithTitles:older];
+    child = Doc(@"child.tex", @"", LuaLaTeX); child.root = main;
+    EXPECT(Run(^{ [child doTypeset:nil]; }), @"main.tex 1 tex 100");
+    main.textView.string = @"";
+    EXPECT(Run(^{ [child doTypeset:nil]; }), ([NSString stringWithFormat:@"main.tex %ld 100", (long)NSIntegerMax]));
+    // A root in the middle that does not list it passes it on by its title.
+    top = Doc(@"top.tex", @"", LatexEngine);
+    [top->programButton removeAllItems];
+    [top->programButton addItemsWithTitles:@[@"plain TeX", @"LaTeX", @"BibTeX", @"MakeIndex", @"MetaPost", @"AAA", @"LuaLaTeX"]];
+    main.root = top;
+    EXPECT(Run(^{ [child doTypeset:nil]; }), @"top.tex 7 100");
 
     // A new document that was never saved nor edited: the plain TeX button asks to save it first.
     d = Doc(@"untitled.tex", @"", LatexEngine); d.untitled = YES;
@@ -373,7 +390,9 @@ if '--mutations' in sys.argv:
         'the root decides the name again': (CONTINUE, 'named:document->_typesetRequestNamed', 'named:NO'),
         'the root takes no Alternate': (CONTINUE, 'fromAlternate = document->typesetRequestFromAlternate;', 'fromAlternate = NO;'),
         'the root loses the interaction': (CONTINUE, 'runContinuously:document->typesetContinuously', 'runContinuously:NO'),
-        'the root finds an engine by its number': (CONTINUE, 'engine = (title != nil) ? [self engineNumberForProgramName:title] : 0;', '(void)title;'),
+        'an unlisted engine stops before the line': (CONTINUE, '\t\t\tengine = TSEngineNotListed;\n', '\t\t\treturn;\n'),
+        'a root in the middle loses the title': (CONTINUE, '\t_typesetContinuedEngineTitle = title;\n', ''),
+        'the root finds an engine by its number': (CONTINUE, 'engine = [self engineNumberForProgramName:(title ?: @"")];', 'engine = document->_typesetRequestEngine;'),
         'an untitled document is not saved first': ('- (void) doTemporaryJob:(NSInteger)type named:(BOOL)named withError:(BOOL)error runContinuously:(BOOL)continuous',
                                                     '([self fileURL] && (! [self isDocumentEdited]))', '(! [self isDocumentEdited])'),
         'the root takes its own toolbar': (CONTINUE, 'NSInteger engine = document->_typesetRequestEngine;', 'NSInteger engine = whichEngine;'),

@@ -383,6 +383,8 @@ enum RootCommand
     // The title of that engine when it is one of ~/Library/TeXShop/Engines: each window lists the folder
     // as it was when the window opened, so a root file finds the engine by its title, not its number.
     NSString    *_typesetRequestEngineTitle;
+    // The title a root file is given with a request it continues (continueTypesetRequestOf:), for doTemporaryJob.
+    NSString    *_typesetContinuedEngineTitle;
     
 //	NSDate              *_pdfLastModDate;
 //	NSTimer             *_pdfRefreshTimer;

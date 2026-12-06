@@ -47,6 +47,13 @@ assert sorted(handled) == sorted(set(known) - {args.mutation}), f'typesetting ha
 scrap = without_comments((root / 'Sources/Document/TSDocument-Scrap.m').read_text())
 assert 'knownProgramLineNameInSource:' in scrap and 'TS-program =' not in scrap, 'Experiment reads the line as typesetting does'
 
+# An engine file that the root's window does not list is reported where typesetting starts, after the line
+# and the Alternate Engine had their say, and before anything is asked or started.
+complete = jobs[jobs.index('- (void) completeSaveFinished'):]
+guard = complete.find('if (whichEngineLocal > [programButton numberOfItems]) {')
+assert 0 <= guard < complete.index('annotationsLetTypesetStart'), 'an engine file not listed stops before typesetting starts'
+assert complete.index('whichEngineLocal = useTempEngine ? tempEngine : whichEngine;') < guard, 'the guard reads the final engine'
+
 preferences = (root / 'Sources/Settings/TSPreferences.m').read_text()
 items = preferences[preferences.index('NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)\n{'):]
 items = items[:items.index('\n}\n')]

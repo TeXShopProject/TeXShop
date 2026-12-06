@@ -42,6 +42,7 @@ PROGRAM = r'''
 #import <objc/message.h>
 #import "TestAppKitIsolation.h"
 #import "TSTeXOptions.h"
+static const NSInteger TSEngineNotListed = NSIntegerMax;
 #define REQUIRE(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #__VA_ARGS__); exit(1); } } while (0)
 enum { TexEngine = 1, LatexEngine = 2, BibtexEngine = 3, IndexEngine = 4, MetapostEngine = 5, UserEngine = 6 };
 static NSMutableArray<NSString *> *events;
@@ -77,6 +78,7 @@ static void RecordSheet(id delegate, SEL selector, void *info)
     BOOL _typesetNamedNext, _typesetRequestNamed;
     NSInteger _typesetRequestEngine;
     NSString *_typesetRequestEngineTitle;
+    NSString *_typesetContinuedEngineTitle;
     NSInteger tempEngine, whichEngine, errorNumber, whichError, numberingCorrection;
     NSUInteger typesetRequest, savedTypesetRequest, abortedTypesetRequest;
     BOOL typesetRequestFromAlternate, warningGiven, omitShellEscape, withLatex, lastAlternate, lastOneEngine;
