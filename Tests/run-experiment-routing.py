@@ -167,7 +167,7 @@ TOGGLE
 @interface Document : NSObject {
 @public
     Window *scrapWindow, *scrapPDFWindow, *WindowAfterTypeset;
-    BOOL fromMenu, doAbort, fileIsTex, taskDone, _trashAUXForNextRequest, _trashAUXNextPDF;
+    BOOL doAbort, fileIsTex, taskDone, _trashAUXForNextRequest, _trashAUXNextPDF;
     NSUInteger typesetRequest, abortedTypesetRequest;
     NSInteger whichEngine;
     Output *outputText;
@@ -207,7 +207,7 @@ static Window *W(NSString *name) {
 static Document *D(void) {
     Document *d = [Document new]; d->scrapWindow = W(@"experiment source");
     d->scrapPDFWindow = W(@"experiment PDF"); d->WindowAfterTypeset = W(@"normal return sentinel");
-    d->fileIsTex = YES; d->fromMenu = YES; d->whichEngine = LatexEngine;
+    d->fileIsTex = YES; d->whichEngine = LatexEngine;
     d->outputText = [Output new]; d.inputPipe = [NSObject new];
     d.experimentConsole = [Console new]; d.experimentConsole.isWindowLoaded = YES;
     d.experimentConsole.window = W(@"experiment console"); return d;
@@ -219,7 +219,7 @@ int main(void) { @autoreleasepool {
         Check(!d.experimentHasKeyWindow, @"visible Experiment does not claim a normal window");
         [d doTypeset:nil];
         Check(d.regularJobs == 1 && d.experimentJobs == 0, @"normal window typesets the normal document");
-        Check(d->WindowAfterTypeset == routingKeyWindow && !d->fromMenu, @"normal path retains post-typeset window selection");
+        Check(d->WindowAfterTypeset == routingKeyWindow, @"normal path retains post-typeset window selection");
     }
     for (NSUInteger which = 0; which < 3; which++) {
         Document *d = D();
@@ -229,7 +229,7 @@ int main(void) { @autoreleasepool {
         [d doTypeset:nil];
         Check(d.experimentJobs == 1 && d.regularJobs == 0, @"Experiment window routes only to Experiment");
         Check(!d->_trashAUXForNextRequest, @"Experiment typesetting asks nothing of the ordinary run");
-        Check(d->WindowAfterTypeset == normalReturn && d->fromMenu, @"Experiment preserves normal typeset routing state");
+        Check(d->WindowAfterTypeset == normalReturn, @"Experiment preserves normal typeset routing state");
         Check(d.inputPipe == normalInput, @"Experiment typesetting preserves ordinary input ownership");
         [d abort:@"stop"];
         Check(d.experimentConsole.aborts == 1 && d.cancellations == 0, @"Experiment abort does not cancel ordinary jobs");

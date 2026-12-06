@@ -613,7 +613,6 @@ extern NSArray*         commandsNotToSpellCheck; /*"Used by Syntax Coloring; the
 extern NSArray*         userCommandsToSpellCheck;
 extern NSArray*         userCommandsNotToSpellCheck;
 
-extern BOOL				fromMenu;
 extern BOOL             doAutoSave;
 extern BOOL             activateBauerPatch; // this is set in TSAppDelegate and turns on or off Bauer's patch to watch servers and catch file changes
 extern BOOL             atLeastMavericks;

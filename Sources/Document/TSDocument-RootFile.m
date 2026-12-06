@@ -45,7 +45,6 @@
 	NSEnumerator 		*en;
 	id                      obj;
 	NSDocumentController    *dc;
-	NSInteger                         theEngine;
 
 	// is the document open?
 	wlist = [NSApp orderedDocuments];
@@ -98,24 +97,8 @@
 					// The keyboard returns to the file typesetting began in, not to the root.
 					[obj takeTypesetRequestOptionsFrom: self];
 			[obj takeTypesetReturnFrom: self];
-					// FIXME: The following code block exists twice in this function
-  
-					theEngine = useTempEngine ? tempEngine : whichEngine;
-					if (whichEngine >= UserEngine) {
-						[obj doUser:whichEngine];
-					} else {
-						switch (theEngine) {
-							case TexEngine: [obj doTex1:nil]; break;
-							case LatexEngine: [obj doLatex1:nil]; break;
-							// case ContextEngine: [obj doContext1:nil]; break;
-							case MetapostEngine: [obj doMetapost1:nil]; break;
-							case BibtexEngine: [obj doBibtex:nil]; break;
-							case IndexEngine: [obj doIndex:nil]; break;
-							default: NSBeginAlertSheet(NSLocalizedString(@"Typesetting engine cannot be found.", @"Typesetting engine cannot be found."),
-													   nil,nil,nil,[textView window],nil,nil,nil,nil,
-													   @"Path Name: %@",nameString);
-						}
-					}
+					// The root typesets with the engine of this request, as it was asked for here.
+					[obj continueTypesetRequestOf: self];
 					[obj setTypesetReturnHandedOver: NO];
 				} else if (task == RootForOpening) {
 					/* This section was moved lower down for version 2.40
@@ -165,8 +148,6 @@
 			[obj setCallingWindow: textWindow];
             if([SUD boolForKey:MiniaturizeRootFileKey])
                 [[obj textWindow] performSelector:@selector(miniaturize:) withObject:self afterDelay:0];
-			// FIXME: The following code block exists twice in this function
-
 /*
 			[obj printDocument:nil];
 		} else if (task == RootForPdfSync) {
@@ -177,22 +158,8 @@
 			// The keyboard returns to the file typesetting began in, not to the root.
 			[obj takeTypesetRequestOptionsFrom: self];
 			[obj takeTypesetReturnFrom: self];
-			theEngine = useTempEngine ? tempEngine : whichEngine;
-			if (whichEngine >= UserEngine) {
-				[obj doUser:whichEngine];
-			} else {
-				switch (theEngine) {
-					case TexEngine: [obj doTex1:nil]; break;
-					case LatexEngine: [obj doLatex1:nil]; break;
-					// case ContextEngine: [obj doContext1:nil]; break;
-					case MetapostEngine: [obj doMetapost1:nil]; break;
-					case BibtexEngine: [obj doBibtex:nil]; break;
-					case IndexEngine: [obj doIndex:nil]; break;
-					default: NSBeginAlertSheet(NSLocalizedString(@"Typesetting engine cannot be found.", @"Typesetting engine cannot be found."),
-											   nil,nil,nil,[textView window],nil,nil,nil,nil,
-											   @"Path Name: %@",nameString);
-				}
-			}
+			// The root typesets with the engine of this request, as it was asked for here.
+			[obj continueTypesetRequestOf: self];
 			[obj setTypesetReturnHandedOver: NO];
 		} else if (task == RootForOpening) {
 			// added by Terada (from this line) // This was moved here for version 2.40
@@ -353,6 +320,45 @@
 			return path;
 	}
 	return [self projectRootPath];
+}
+
+// The document an Experiment takes its preamble and engine from: the root file named now, found as
+// typesetting finds it and opened when it is not open; else this document. nil: the root file named
+// cannot be found (the user is told).
+- (TSDocument *)experimentRootDocument
+{
+	NSString *path = [self namedRootPath];
+	if (path == nil)
+		return self;
+	for (id obj in [NSApp orderedDocuments]) {
+		if (![obj isKindOfClass:[TSDocument class]] || ![[obj windowNibName] isEqualToString:@"TSDocument"])
+			continue;
+		TSDocument *document = obj;
+		if (![document isFileAtRootPath:path])
+			continue;
+		id window = [document textWindow];
+		if ([window isMemberOfClass:[TSTextEditorWindow class]] && [(TSTextEditorWindow *)window wasClosed])
+			continue;
+		if (document != self)
+			self.rootDocument = document;
+		return document;
+	}
+	if (![[NSFileManager defaultManager] fileExistsAtPath:path]) {
+		[self reportMissingRootFile:path forTask:RootForTexing];
+		return nil;
+	}
+	id opened = [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:[NSURL fileURLWithPath:path]
+	                                                                                   display:YES error:NULL];
+	if (![opened isKindOfClass:[TSDocument class]]) {
+		[self reportMissingRootFile:path forTask:RootForTexing];
+		return nil;
+	}
+	if (opened == self)
+		return self;
+	if ([SUD boolForKey:MiniaturizeRootFileKey])
+		[[opened textWindow] performSelector:@selector(miniaturize:) withObject:self afterDelay:0];
+	self.rootDocument = opened;
+	return opened;
 }
 
 // Whether this is the file at path, compared as -checkRootFile:forTask: finds an open root.

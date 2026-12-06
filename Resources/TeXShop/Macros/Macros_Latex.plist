@@ -2573,7 +2573,7 @@ set frontName to #DOCUMENTNAME#
 
 tell document frontName of application "TeXShop"
 
-	latexinteractive
+	typesetinteractive
 
 	repeat
 		delay 2
@@ -2591,7 +2591,7 @@ tell document frontName of application "TeXShop"
 		end if
 	end repeat
 
-	latex
+	typeset
 
 	repeat
 		delay 2
@@ -2600,7 +2600,7 @@ tell document frontName of application "TeXShop"
 		end if
 	end repeat
 
-	latex
+	typeset
 
 	repeat
 		delay 2
@@ -2615,7 +2615,7 @@ end tell
 					<key>key</key>
 					<string></string>
 					<key>name</key>
-					<string>Run LaTeX, BibTeX, Then LaTeX Twice</string>
+					<string>Run Typeset, BibTeX, Then Typeset Twice</string>
 				</dict>
 			</array>
 		</dict>

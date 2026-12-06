@@ -62,6 +62,11 @@ methods = {name: method('TSDocument-Scrap.m', sig) for name, sig in [
     ('getFilePath', '- (NSString *)getFilePath'), ('searchFile', '- (void)searchFile:'),
     ('afterTypeset', '- (void)showExperimentPreviewAfterTypesetReturningTo:')]}
 methods['close'] = method('TSDocument.m', '- (void)close\n')
+# The line is read as typesetting reads it (TSDocument-Jobs.m).
+methods['programLine'] = method('TSDocument-Jobs.m', '+ (NSString *) knownProgramLineNameInSource:')
+jobs_m = source_file(args.root, 'TSDocument-Jobs.m').read_text(errors='replace')
+builtin_names = jobs_m[jobs_m.index('static NSArray<NSString *> *TSProgramLineBuiltInNames(void)'):]
+builtin_names = builtin_names[:builtin_names.index('\n}\n') + 3]
 # The engine of an Experiment and the constants it uses, from the product sources
 scrap = source_file(args.root, 'TSDocument-Scrap.m').read_text(errors='replace')
 engine = scrap[scrap.index('// An experiment typesets a LaTeX document'):scrap.index('@implementation TSDocument (Scrap)')]
@@ -93,6 +98,7 @@ static void Check(BOOL b, NSString *label) {
 static void NSBeep(void) { beeps++; }
 @@CONSTANTS@@
 @@ENGINE@@
+@@BUILTIN@@
 @interface Node : NSObject
 @property (copy) NSString *string, *title;
 @property NSInteger indexOfSelectedItem;
@@ -303,6 +309,8 @@ static NSUInteger spellingDefaultsApplied;
 - (void)stopExternalPDFObservation { self.pdfStops++; }
 - (void)callSaveAnnotations { self.annotationSaves++; }
 - (Node *)getStringWindow { return nil; }
+// The root named now, as typesetting finds it: here, the root document the test gives.
+- (Document *)experimentRootDocument { return self.rootDocument ?: self; }
 @@METHODS@@
 @end
 static Document *D(void) {
@@ -316,7 +324,7 @@ static Document *D(void) {
     d.inputPipe = [NSObject new]; d.outputPipe = [NSObject new];
     d.readHandle = [NSObject new]; d.writeHandle = [NSObject new];
     d.programButton = [Node new]; d.programButton.indexOfSelectedItem = 1;
-    d.programButton.itemTitles = @[@"plain TeX", @"LaTeX", @"BibTeX", @"MakeIndex", @"MetaPost"];
+    d.programButton.itemTitles = @[@"plain TeX", @"LaTeX", @"BibTeX", @"MakeIndex", @"MetaPost", @"lualatex", @"xelatex"];
     d.textView = [Node new]; d.textView.string = @"child preamble\\begin{document}child body";
     d.encoding = NSUTF8StringEncoding; d->whichScript = 100; d->fileIsTex = YES;
     d.fileURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"child.tex"]];
@@ -426,7 +434,9 @@ static void CheckEngines(void) {
     CheckEngine(7, users, nil, 100, @"/custom-engines/My Engine.engine", @"engine with a space in its name");
     CheckEngine(8, users, nil, 100, @"/custom-engines/XeLaTeX.engine", @"engine keeps the case of its name");
     CheckEngine(5, Engines(@[@"LaTeX"]), nil, 100, @"/custom-engines/LaTeX.engine", @"an engine named LaTeX is that engine");
-    for (NSString *program in @[@"plaintex", @"tex", @"pdftex", @"PdfTeX", @"personaltex", @"metapost", @"context", @"ConTeXt-TL"])
+    // plaintex is no name typesetting knows: the line is skipped and the toolbar's LaTeX runs.
+    CheckEngine(1, users, @"% !TEX program = plaintex", 100, @"/engine/pdf", @"% !TEX program = plaintex is skipped");
+    for (NSString *program in @[@"tex", @"pdftex", @"PdfTeX", @"personaltex", @"metapost", @"context", @"ConTeXt-TL"])
         CheckRefused(1, users, [@"% !TEX program = " stringByAppendingString:program],
                      [@"% !TEX program = " stringByAppendingString:program]);
     CheckEngine(0, users, @"% !TEX program = bibtex", 100, @"/engine/pdf", @"% !TEX program = bibtex");
@@ -436,7 +446,12 @@ static void CheckEngines(void) {
     CheckEngine(0, users, @"% !TEX program = personallatex", 100, @"/engine/personal", @"% !TEX program = personallatex");
     CheckEngine(0, users, @"% !TEX program = xelatex", 100, @"/custom-engines/XeLaTeX.engine", @"% !TEX program names an engine of the toolbar");
     CheckEngine(0, users, @"% !TEX program = my engine", 100, @"/custom-engines/My Engine.engine", @"% !TEX program names an engine with a space");
-    CheckEngine(4, users, @"% !TEX program = lualatex", 100, @"/custom-engines/lualatex.engine", @"% !TEX program names an engine not in the toolbar");
+    // A line that names no engine of the toolbar is skipped, as typesetting skips it: the next line counts,
+    // else the toolbar.
+    CheckEngine(1, users, @"% !TEX program = lualatex", 100, @"/engine/pdf", @"% !TEX program names an engine not in the toolbar");
+    CheckEngine(1, users, @"% !TEX program = nothing\n% !TEX program = xelatex", 100, @"/custom-engines/XeLaTeX.engine",
+                @"a line with an unknown name is skipped for the next one");
+    CheckRefused(1, users, @"% !TEX program = nothing\n% !TEX program = pdftex", @"a skipped line, then pdftex");
 }
 int main(void) { @autoreleasepool {
     CheckEngines();
@@ -517,7 +532,7 @@ int main(void) { @autoreleasepool {
     printf("%lu checks, %lu failures\n", (unsigned long)checks, (unsigned long)failures);
     return failures ? 1 : 0;
 } }
-'''.replace('@@METHODS@@', '\n'.join(methods.values())).replace('@@CONSTANTS@@', constants).replace('@@ENGINE@@', engine)
+'''.replace('@@METHODS@@', '\n'.join(methods.values())).replace('@@CONSTANTS@@', constants).replace('@@ENGINE@@', engine).replace('@@BUILTIN@@', builtin_names)
 with tempfile.TemporaryDirectory(prefix='texshop-experiment-document-') as temporary:
     temporary = Path(temporary)
     source, executable = temporary / 'test.m', temporary / 'test'
