@@ -948,7 +948,9 @@ static NSString *TSNewTextAnnotationContents(void)
 {
     if (! [self annotationEditAllowed])
         return;
-    [self annotationWillChange];
+    // The annotations of this PDF leave the history: a drag going on is not recorded, only ended.
+    for (MyPDFKitView *part in [self annotationParts])
+        [part cancelAnnotationDrag];
     // Walk array of annotations.
       NSArray           *annotations;
       NSUInteger        annotCount;
@@ -1653,7 +1655,8 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     
     // The drag was ended before the mouse went up (Delete, Tab, a change of the annotation's
     // text): the rest of it moves nothing.
-    if (_mouseDownInAnnotation && (_dragLook == nil || _activeAnnotation == nil || _activeAnnotation != _dragAnnotation))
+    if (_mouseDownInAnnotation && (_dragLook == nil || _activeAnnotation == nil || _activeAnnotation != _dragAnnotation
+                                   || [[_dragAnnotation page] document] != [self document]))
         return YES;
     
     // Handle link-edit mode.
@@ -1903,9 +1906,6 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         if (_mouseDownInAnnotation)
         {
             _mouseDownInAnnotation = NO;
-            // Moved or resized: every part of a split Preview draws it at its new place.
-            if (dragged && _activeAnnotation)
-                [self annotationAppearanceChanged: _activeAnnotation];
             [self endAnnotationDrag];
             return YES;
         }
@@ -2509,6 +2509,9 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     _dragAnnotation = nil;
     if (before == nil || moved == nil || [[moved page] document] != [self document])
         return;
+    // Moved or resized: every part of a split Preview draws it at its new place.
+    if (_dragEditContent != _dragContent)
+        [self annotationAppearanceChanged: moved];
     TSAnnotationLook *after = [TSAnnotationLook lookOfAnnotation: moved];
     if ([after isEqualToLook: before])
     {
@@ -2519,6 +2522,23 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     else
         TSAnnotationHistoryRecordChange(self, moved, before,
             [after differsOnlyInPlaceFrom: before] ? TSAnnotationChangeMove : TSAnnotationChangeResize, _dragContent);
+}
+
+// The drag ends without becoming an action: what it did leaves the history anyway.
+- (void) cancelAnnotationDrag
+{
+    _dragLook = nil;
+    _dragAnnotation = nil;
+}
+
+// The part is about to show another PDF, or none: a drag of an annotation of the PDF it showed
+// ends here (the PDF may still be shown in the other part), and nothing of it stays selected.
+- (void) annotationDocumentWillChange
+{
+    [self endAnnotationDrag];
+    _mouseDownInAnnotation = NO;
+    _dragging = NO;
+    [self deSelectAll];
 }
 
 // Something else is about to change an annotation of this PDF: a drag going on in any part ends first.

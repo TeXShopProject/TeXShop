@@ -10206,6 +10206,8 @@ else
     BOOL preserveZoom = _pdfViewReady && self.document && document && !self.autoScales;
     CGFloat previousScale = preserveZoom ? self.scaleFactor : 0;
     PDFDocument *previousDocument = self.document;
+    if (document != previousDocument)
+        [self annotationDocumentWillChange];
     TSPreviewSetDocument(self, ^{ [super setDocument:document]; });
     [TSPreviewScrollerKeeper installInView:self];
     // A selection in the PDF shown before would still be copied, with text no longer shown (#60).

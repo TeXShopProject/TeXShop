@@ -11,6 +11,8 @@ def method(source, signature):
  fragment=production_method(source,signature);fragments.append(('complete method:'+signature,source,fragment));return fragment
 toolbar=(root/'Sources/Windows/TSToolbarController.m').read_text()
 view=(root/'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
+# The annotations of the PDF shown before (run-annotation-undo.py checks them) are not part of this test.
+view = view.replace('\n    if (document != previousDocument)\n        [self annotationDocumentWillChange];', '', 1)
 doc=(root/'Sources/Document/TSDocument.m').read_text()
 prefs=(root/'Sources/Settings/TSPreferences.m').read_text()
 controller='\n'.join(method(toolbar,s) for s in ['- (BOOL)previewDisplaysAsBook','- (BOOL)previewDisplaysRTL','- (void)changePreviewLayout:', '- (void)changePreviewArrangement:', '- (BOOL)validatePreviewLayoutItem:', '- (void)updatePreviewLayoutControls'])
