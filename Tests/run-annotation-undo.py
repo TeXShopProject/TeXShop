@@ -689,6 +689,17 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     first.document = next;
     if (split) second.document = next;
 
+    // An annotation that went to the page of another PDF while it is dragged is not moved any more.
+    Fresh();
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    [fresh removeAnnotation:D];
+    [[replaced pageAtIndex:0] addAnnotation:D];
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
+    C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next) && !TSAnnotationIsDirty(replaced),
+      @"an annotation of another PDF is not dragged (%@)", NSStringFromRect(D.bounds));
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, awayD, fresh)]; });
+    [[replaced pageAtIndex:0] removeAnnotation:D];
+
     // The part where an annotation is dragged goes away (the split is undone): the drag so far is one action.
     if (split) {
         Fresh();
