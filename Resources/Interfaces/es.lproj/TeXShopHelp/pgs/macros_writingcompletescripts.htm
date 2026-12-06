@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scripts con los comandos de composición de TeXShop</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch bajo licencia FDL de GNU">
-<meta name="description" content="AppleScript; bibliografía; Run LaTeX, BibTeX, Then LaTeX Twice; latexinteractive; bibtex; taskdone; secuencia de comandos de composición">
+<meta name="description" content="AppleScript; bibliografía; Run Typeset, BibTeX, Then Typeset Twice; typesetinteractive; bibtex; taskdone; secuencia de comandos de composición">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -27,7 +27,7 @@
 <main id="content">
 <h1>Scripts con los comandos de composición de TeXShop</h1>
 <p>Un documento con bibliografía necesita una secuencia de composiciones: LaTeX escribe el archivo .aux, BibTeX lo usa para escribir los archivos .bbl y .blg, LaTeX vuelve a ejecutarse para añadir la bibliografía al documento, y una vez más para actualizar las referencias a ella. Sus proyectos pueden necesitar secuencias parecidas, y una macro AppleScript puede ejecutarlas por usted.</p>
-<p>La macro Macros › Applescript › Run LaTeX, BibTeX, Then LaTeX Twice, incluida en TeXShop, muestra cómo hacerlo. Este es su contenido:</p>
+<p>La macro Macros › Applescript › Run Typeset, BibTeX, Then Typeset Twice, incluida en TeXShop, muestra cómo hacerlo. Este es su contenido:</p>
 <pre>--Applescript
 
 set fileName to #FILEPATH#
@@ -41,7 +41,7 @@ set frontName to #DOCUMENTNAME#
 
 tell document frontName of application "TeXShop"
 
-    latexinteractive
+    typesetinteractive
 
     repeat
         delay 2
@@ -59,7 +59,7 @@ tell document frontName of application "TeXShop"
         end if
     end repeat
 
-    latex
+    typeset
 
     repeat
         delay 2
@@ -68,7 +68,7 @@ tell document frontName of application "TeXShop"
         end if
     end repeat
 
-    latex
+    typeset
 
     repeat
         delay 2
@@ -80,7 +80,7 @@ tell document frontName of application "TeXShop"
 end tell</pre>
 <p>La primera línea convierte esto en una macro AppleScript que ejecuta ScriptRunner, de modo que puede pedir a TeXShop que componga (consulte <a href="macros_applescript.htm">Macros AppleScript</a>). Las líneas siguientes comprueban #FILEPATH#, la ruta completa del archivo fuente. Es una cadena vacía cuando el documento aún no se ha guardado; en ese caso, el script le pide que lo guarde y se detiene.</p>
 <p>A continuación, el script se refiere al documento mediante #DOCUMENTNAME#. TeXShop guarda el documento por sí mismo cuando empieza un comando de composición, así que el script no necesita guardarlo.</p>
-<p>Los comandos restantes ejecutan latexinteractive, bibtex, latex y latex. Un comando de composición devuelve el control al script de inmediato, antes de que termine la composición, así que después de cada comando un bucle <code>repeat</code> espera hasta que <code>taskdone</code> indica que el trabajo ha terminado. La línea <code>delay 2</code> hace que el script haga una pausa entre comprobaciones en lugar de preguntar continuamente y ralentizar el ordenador. Los comandos se enumeran en <a href="macros_defapplescript.htm">Definir macros AppleScript</a>.</p>
+<p>Los comandos restantes ejecutan typesetinteractive, bibtex, typeset y typeset. <code>typeset</code> y <code>typesetinteractive</code> componen como «Componer», siguiendo una línea <code>% !TEX program</code>; <code>latex</code>, <code>bibtex</code> y los demás comandos con nombre de programa ejecutan ese programa. Un comando de composición devuelve el control al script de inmediato, antes de que termine la composición, así que después de cada comando un bucle <code>repeat</code> espera hasta que <code>taskdone</code> indica que el trabajo ha terminado. La línea <code>delay 2</code> hace que el script haga una pausa entre comprobaciones en lugar de preguntar continuamente y ralentizar el ordenador. Los comandos se enumeran en <a href="macros_defapplescript.htm">Definir macros AppleScript</a>.</p>
 </main>
 </body>
 </html>

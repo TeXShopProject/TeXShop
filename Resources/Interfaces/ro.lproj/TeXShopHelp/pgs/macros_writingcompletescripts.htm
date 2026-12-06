@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scrierea scripturilor cu comenzile de compilare ale TeXShop</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="AppleScript; bibliografie; Run LaTeX, BibTeX, Then LaTeX Twice; latexinteractive; bibtex; taskdone; succesiune de comenzi de compilare">
+<meta name="description" content="AppleScript; bibliografie; Run Typeset, BibTeX, Then Typeset Twice; typesetinteractive; bibtex; taskdone; succesiune de comenzi de compilare">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -27,7 +27,7 @@
 <main id="content">
 <h1>Scrierea scripturilor cu comenzile de compilare ale TeXShop</h1>
 <p>Un document cu bibliografie are nevoie de o succesiune de compilări: LaTeX scrie fișierul .aux, BibTeX îl folosește pentru a scrie fișierele .bbl și .blg, LaTeX rulează din nou pentru a adăuga bibliografia în document și încă o dată pentru a actualiza trimiterile la ea. Proiectele dvs. pot avea nevoie de succesiuni asemănătoare, iar o macrocomandă AppleScript le poate rula în locul dvs.</p>
-<p>Macrocomanda Macro › Applescript › Run LaTeX, BibTeX, Then LaTeX Twice, livrată cu TeXShop, arată cum. Iată conținutul ei:</p>
+<p>Macrocomanda Macro › Applescript › Run Typeset, BibTeX, Then Typeset Twice, livrată cu TeXShop, arată cum. Iată conținutul ei:</p>
 <pre>--Applescript
 
 set fileName to #FILEPATH#
@@ -41,7 +41,7 @@ set frontName to #DOCUMENTNAME#
 
 tell document frontName of application "TeXShop"
 
-    latexinteractive
+    typesetinteractive
 
     repeat
         delay 2
@@ -59,7 +59,7 @@ tell document frontName of application "TeXShop"
         end if
     end repeat
 
-    latex
+    typeset
 
     repeat
         delay 2
@@ -68,7 +68,7 @@ tell document frontName of application "TeXShop"
         end if
     end repeat
 
-    latex
+    typeset
 
     repeat
         delay 2
@@ -80,7 +80,7 @@ tell document frontName of application "TeXShop"
 end tell</pre>
 <p>Prima linie face din aceasta o macrocomandă AppleScript rulată de ScriptRunner, astfel încât îi poate cere lui TeXShop să compileze (consultați <a href="macros_applescript.htm">Macrocomenzi AppleScript</a>). Liniile următoare verifică #FILEPATH#, calea completă a fișierului sursă. Acesta este un șir gol când documentul nu a fost încă salvat; în acest caz, scriptul vă cere să-l salvați și se oprește.</p>
 <p>Scriptul se referă apoi la document prin #DOCUMENTNAME#. TeXShop salvează singur documentul când începe o comandă de compilare, așa că scriptul nu trebuie să-l salveze.</p>
-<p>Comenzile rămase rulează latexinteractive, bibtex, latex și latex. O comandă de compilare revine imediat în script, înainte ca compilarea să se termine, așa că după fiecare comandă o buclă <code>repeat</code> așteaptă până când <code>taskdone</code> raportează că lucrarea s-a încheiat. Linia <code>delay 2</code> face ca scriptul să facă o pauză între verificări, în loc să întrebe continuu și să încetinească computerul. Comenzile sunt listate în <a href="macros_defapplescript.htm">Definirea macrocomenzilor AppleScript</a>.</p>
+<p>Comenzile rămase rulează typesetinteractive, bibtex, typeset și typeset. <code>typeset</code> și <code>typesetinteractive</code> compilează ca „Compilare”, urmând o linie <code>% !TEX program</code>; <code>latex</code>, <code>bibtex</code> și celelalte comenzi care poartă numele unui program rulează acel program. O comandă de compilare revine imediat în script, înainte ca compilarea să se termine, așa că după fiecare comandă o buclă <code>repeat</code> așteaptă până când <code>taskdone</code> raportează că lucrarea s-a încheiat. Linia <code>delay 2</code> face ca scriptul să facă o pauză între verificări, în loc să întrebe continuu și să încetinească computerul. Comenzile sunt listate în <a href="macros_defapplescript.htm">Definirea macrocomenzilor AppleScript</a>.</p>
 </main>
 </body>
 </html>

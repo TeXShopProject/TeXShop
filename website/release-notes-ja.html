@@ -144,6 +144,8 @@
 <li><strong>改行コード</strong>：Windows形式などの改行コードのファイルを開くと、LFに揃えたことが知らされるようになりました。<figure class="note-shot"><img class="shot-light" src="assets/release-notes/ja/line-endings.png" width="534" height="520" alt="書類の改行コードがWindows形式で、LFに揃えたことを知らせる画面" loading="lazy"><img class="shot-dark" src="assets/release-notes/ja/line-endings-dark.png" width="534" height="520" alt="書類の改行コードがWindows形式で、LFに揃えたことを知らせる画面" loading="lazy"></figure></li>
 <li><strong>統計情報</strong>：「編集」→「統計情報…」は、ステータスバーの「本文の統計」を開きます。</li>
 <li><strong>同梱のマクロの名前</strong>：同梱のマクロを、用途の分かる名前にしました。編集していないマクロは、TeXShopのアップデートで新しい名前になり、ショートカットはそのまま残ります。システム設定で古い名前に付けたショートカットは、新しい名前に付け直してください。</li>
+<li><strong>名前で選んだプログラムでのタイプセット</strong>：タイプセットメニューの項目、1つのプログラム用のツールバーのボタン、AppleScriptの <code>tex</code>・<code>latex</code>・<code>metapost</code> は、<code>% !TEX root</code> のあるファイルからでも、そのプログラムで実行します。これまでは <code>% !TEX TS-program</code> の行で別のプログラムが実行されることがありました。</li>
+<li><strong>参考文献のマクロ</strong>：同梱のマクロ Run LaTeX, BibTeX, Then LaTeX Twice は Run Typeset, BibTeX, Then Typeset Twice になり、タイプセットと同じ方法でタイプセットします。</li>
 <li><strong>ウインドウの再表示</strong>：隠し設定ApplePersistenceは、RestoreWindowsになりました。古い名前で書いた値は、一度だけ引き継がれます。</li>
 </ul>
 <h3 id="v6.00-fixes-typesetting-and-the-console">不具合の修正：タイプセットとコンソール</h3>

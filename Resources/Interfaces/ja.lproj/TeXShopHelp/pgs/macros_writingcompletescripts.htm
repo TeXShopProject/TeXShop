@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TeXShopのタイプセットコマンドでスクリプトを書く</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="AppleScript; 参考文献; Run LaTeX, BibTeX, Then LaTeX Twice; latexinteractive; bibtex; taskdone; タイプセットコマンドの連続実行">
+<meta name="description" content="AppleScript; 参考文献; Run Typeset, BibTeX, Then Typeset Twice; typesetinteractive; bibtex; taskdone; タイプセットコマンドの連続実行">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -27,7 +27,7 @@
 <main id="content">
 <h1>TeXShopのタイプセットコマンドでスクリプトを書く</h1>
 <p>参考文献リストのある書類には、一連のタイプセットが必要です。LaTeXが.auxファイルを書き出し、BibTeXがそれを使って.bblファイルと.blgファイルを書き出し、もう一度LaTeXを実行して参考文献リストを書類に加え、さらにもう一度実行してリストへの参照を更新します。自分のプロジェクトでも似たような手順が必要になることがあり、AppleScriptマクロでそれを実行できます。</p>
-<p>TeXShopに付属するマクロ「マクロ」→「Applescript」→「Run LaTeX, BibTeX, Then LaTeX Twice」がその方法を示しています。内容は次のとおりです。</p>
+<p>TeXShopに付属するマクロ「マクロ」→「Applescript」→「Run Typeset, BibTeX, Then Typeset Twice」がその方法を示しています。内容は次のとおりです。</p>
 <pre>--Applescript
 
 set fileName to #FILEPATH#
@@ -41,7 +41,7 @@ set frontName to #DOCUMENTNAME#
 
 tell document frontName of application "TeXShop"
 
-    latexinteractive
+    typesetinteractive
 
     repeat
         delay 2
@@ -59,7 +59,7 @@ tell document frontName of application "TeXShop"
         end if
     end repeat
 
-    latex
+    typeset
 
     repeat
         delay 2
@@ -68,7 +68,7 @@ tell document frontName of application "TeXShop"
         end if
     end repeat
 
-    latex
+    typeset
 
     repeat
         delay 2
@@ -80,7 +80,7 @@ tell document frontName of application "TeXShop"
 end tell</pre>
 <p>1行目で、このマクロはScriptRunnerが実行するAppleScriptマクロになるので、TeXShopにタイプセットを頼めます（<a href="macros_applescript.htm">AppleScriptマクロ</a>を参照）。続く行では、ソースファイルの完全なパスである#FILEPATH#を調べます。書類をまだ保存していなければ空の文字列なので、その場合スクリプトは保存するよう求めて止まります。</p>
 <p>次にスクリプトは、#DOCUMENTNAME#で書類を指定します。TeXShopはタイプセットのコマンドが始まるときに自分で書類を保存するので、スクリプトで保存する必要はありません。</p>
-<p>残りのコマンドは、latexinteractive、bibtex、latex、latexを実行します。タイプセットのコマンドは、タイプセットが終わる前にすぐスクリプトに戻るので、各コマンドの後の<code>repeat</code>ループで、<code>taskdone</code>が作業の完了を知らせるまで待ちます。<code>delay 2</code>の行は、確認の合間にスクリプトを休ませ、絶えず問い合わせてコンピュータを遅くしないようにするためのものです。コマンドの一覧は、<a href="macros_defapplescript.htm">AppleScriptマクロを定義する</a>にあります。</p>
+<p>残りのコマンドは、typesetinteractive、bibtex、typeset、typesetを実行します。<code>typeset</code>と<code>typesetinteractive</code>は「タイプセット」と同じように<code>% !TEX program</code>の行に従ってタイプセットし、<code>latex</code>や<code>bibtex</code>などプログラムの名前のコマンドは、そのプログラムを実行します。タイプセットのコマンドは、タイプセットが終わる前にすぐスクリプトに戻るので、各コマンドの後の<code>repeat</code>ループで、<code>taskdone</code>が作業の完了を知らせるまで待ちます。<code>delay 2</code>の行は、確認の合間にスクリプトを休ませ、絶えず問い合わせてコンピュータを遅くしないようにするためのものです。コマンドの一覧は、<a href="macros_defapplescript.htm">AppleScriptマクロを定義する</a>にあります。</p>
 </main>
 </body>
 </html>

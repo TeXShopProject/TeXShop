@@ -62,7 +62,7 @@ taskdone
 refreshpdf
 refreshtext
 goto line</pre>
-<p>The first six commands typeset continuously, without stopping at errors. The next six typeset too, but stop at an error so that you can answer in the console. A typesetting command returns at once, before typesetting is finished. <code>taskdone</code> returns NO while typesetting is still running and YES when it is done. <code>refreshpdf</code> and <code>refreshtext</code> make PDF and text windows show the latest version of their files. <code>goto line</code> selects a line in the source:</p>
+<p>The first six commands typeset continuously, without stopping at errors. The next six typeset too, but stop at an error so that you can answer in the console. <code>typeset</code> and <code>typesetinteractive</code> typeset as Typeset does, following a <code>% !TEX program</code> line; the others run the program they name. A typesetting command returns at once, before typesetting is finished. <code>taskdone</code> returns NO while typesetting is still running and YES when it is done. <code>refreshpdf</code> and <code>refreshtext</code> make PDF and text windows show the latest version of their files. <code>goto line</code> selects a line in the source:</p>
 <pre>tell document #DOCUMENTNAME# of application "TeXShop"
   goto line 37
 end tell</pre>

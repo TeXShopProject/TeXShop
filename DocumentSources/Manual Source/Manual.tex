@@ -987,7 +987,7 @@ To change the program of one document, choose another program in the toolbar; th
 \begin{verbatim}
      % !TEX program = pdflatex
 \end{verbatim}
-in one of its first twenty lines. The form \verb|% !TEX TS-program =| is read the same way. Such a line takes precedence over the toolbar and the settings, except when BibTeX or MakeIndex is chosen in the toolbar, and when \mnu{Typeset}\To\mnu{plain TeX}, \mnu{LaTeX} or \mnu{MetaPost} is chosen; these run what they name. In a file that has another file as its root file, however, these menu items typeset the root file, and the line in the root file is used. Besides the names of engine files, it accepts these names for the built-in programs:
+in one of its first twenty lines. The form \verb|% !TEX TS-program =| is read the same way. Typeset follows this line, in place of the toolbar and the settings. When a file has a root file, the root file is typeset, and only the line in the root file counts. A program you choose by name, in the \mnu{Typeset} menu, with a toolbar button or with a script command such as \texttt{latex}, runs as named, whatever the line says; so does \mnu{Typeset} while BibTeX or MakeIndex is chosen in the toolbar. Without a line, \mnu{Typeset} uses the program chosen in the toolbar of the document you typeset from, and \mnu{Typeset with Alternate Engine} uses the Alternate Engine. Besides the names of engine files, it accepts these names for the built-in programs:
 
 \begin{center}
 \begin{tabular}{ll}
@@ -1005,7 +1005,7 @@ in one of its first twenty lines. The form \verb|% !TEX TS-program =| is read th
 
 Do not give an engine file one of these names. \Cref{sec:typesetting-with-engine} says more about the line and the \mnu{Set Typesetting Program…} macro that writes it.
 
-Each built-in name corresponds to the field of \mnu{Settings}\To\mnu{Typesetting} that the table shows, in the order the fields appear there. In a file whose \verb|% !TEX root| line specifies another file as the root file, a \verb|% !TEX TS-program| line is not used; the line in the root file is used. The info button beside \mnu{Typeset New Documents With} in \mnu{Settings}\To\mnu{Typesetting} shows these names with their fields and examples of engine files bundled with TeXShop.
+Each built-in name corresponds to the field of \mnu{Settings}\To\mnu{Typesetting} that the table shows, in the order the fields appear there. The info button beside \mnu{Typeset New Documents With} in \mnu{Settings}\To\mnu{Typesetting} shows these names with their fields and examples of engine files bundled with TeXShop.
 
 \section{Direct PDF and Via DVI}\label{sec:direct-pdf-via-dvi}
 
@@ -1595,7 +1595,7 @@ The lines that set the program, its parameter, the BibTeX program and the root f
 \section{Typesetting}
 
 \begin{description}
-\item[\texttt{\% !TEX program = }{\em name}] Sets the program that typesets this file, overriding the choice in the toolbar and in Settings; \mnu{Typeset}\To\mnu{plain TeX} and \mnu{Typeset}\To\mnu{LaTeX} ignore it. Upper and lower case do not matter in the name. \texttt{pdflatex} and \texttt{pdftex} run the \LaTeX\ and plain \TeX\ commands of the Direct PDF group of the Typesetting category of Settings; \texttt{latex} and \texttt{tex} run those of the Via DVI group; \texttt{personallatex} and \texttt{personaltex} those of the Personal Script group. Any other name is the name of an engine as it appears in the menu beside the Typeset button, such as \texttt{xelatex}, \texttt{lualatex} or \texttt{pdflatexmk}. The older form \verb|% !TEX TS-program =|, which \mnu{Macros}\To\mnu{Set Typesetting Program…} writes, is also accepted. For example:
+\item[\texttt{\% !TEX program = }{\em name}] Sets the program that typesets this file, overriding the choice in the toolbar and in Settings; a program chosen by name, such as \mnu{Typeset}\To\mnu{LaTeX}, ignores it (\cref{sec:choosing-program}). Upper and lower case do not matter in the name. \texttt{pdflatex} and \texttt{pdftex} run the \LaTeX\ and plain \TeX\ commands of the Direct PDF group of the Typesetting category of Settings; \texttt{latex} and \texttt{tex} run those of the Via DVI group; \texttt{personallatex} and \texttt{personaltex} those of the Personal Script group. Any other name is the name of an engine as it appears in the menu beside the Typeset button, such as \texttt{xelatex}, \texttt{lualatex} or \texttt{pdflatexmk}. The older form \verb|% !TEX TS-program =|, which \mnu{Macros}\To\mnu{Set Typesetting Program…} writes, is also accepted. For example:
 \begin{verbatim}
 % !TEX program = lualatex
 \end{verbatim}
@@ -2286,7 +2286,7 @@ and the insertion point is placed on the line between. \mnu{Close Begin/End} add
 \item[Open quickly\ldots] lists the \texttt{.tex}, \texttt{.sty} and \texttt{.pdf} files in the folder of the current source file and opens the ones you choose.
 \item[Column macros] \mnu{New tabular} and \mnu{New array} insert a \texttt{tabular} or \texttt{array} environment with the numbers of rows and columns you enter, and \mnu{Add column} and \mnu{Delete column} change the rows you select.
 \item[Paste Spreadsheet Cells] pastes cells copied from Excel or another spreadsheet application into the source as a table. It asks for a table style: \texttt{cells} converts the copied text to table cells only; \texttt{simple} puts a simple \texttt{tabular} environment around them; \texttt{booktabs} takes the first line as a header and places \verb|\toprule|, \verb|\midrule| and \verb|\bottomrule| in a \texttt{tabular} environment; \texttt{longtable} takes the first line as a header and puts the cells in a \texttt{longtable} environment with its header lines. The macro replaces the contents of the clipboard with the \LaTeX\ text, so to paste the same cells in another style, copy them again in the spreadsheet first.
-\item[Applescript] This submenu opens the PDF of the document in Preview or Adobe Acrobat, shows the source and PDF files in the Finder, opens the home pages of TeXShop and MacTeX, and opens a file of the \TeX\ Live tree by its name (\mnu{View TeX Live file}). \mnu{Save Copy with Classic Mac Line Endings}, \mnu{Save Copy with Unix Line Endings} and \mnu{Save Copy with Windows Line Endings} write a copy of the saved source with the line endings of very old Macintosh files (a carriage return), of macOS and Unix (a line feed) or of Windows (a carriage return and a line feed); for \texttt{MyFile.tex} the copy is \texttt{MyFile\_Mac.tex}, \texttt{MyFile\_Unix.tex} or \texttt{MyFile\_Windows.tex}. TeXShop itself reads all three kinds of line endings; the copies are for other editors that cannot. \mnu{Run LaTeX, BibTeX, Then LaTeX Twice} runs \LaTeX, Bib\TeX, \LaTeX\ and \LaTeX\ one after another (\cref{TypesettingScriptSection}).
+\item[Applescript] This submenu opens the PDF of the document in Preview or Adobe Acrobat, shows the source and PDF files in the Finder, opens the home pages of TeXShop and MacTeX, and opens a file of the \TeX\ Live tree by its name (\mnu{View TeX Live file}). \mnu{Save Copy with Classic Mac Line Endings}, \mnu{Save Copy with Unix Line Endings} and \mnu{Save Copy with Windows Line Endings} write a copy of the saved source with the line endings of very old Macintosh files (a carriage return), of macOS and Unix (a line feed) or of Windows (a carriage return and a line feed); for \texttt{MyFile.tex} the copy is \texttt{MyFile\_Mac.tex}, \texttt{MyFile\_Unix.tex} or \texttt{MyFile\_Windows.tex}. TeXShop itself reads all three kinds of line endings; the copies are for other editors that cannot. \mnu{Run Typeset, BibTeX, Then Typeset Twice} typesets, runs Bib\TeX, and typesets twice more, one after another, typesetting as \mnu{Typeset} does (\cref{TypesettingScriptSection}).
 \item[Claus Gerhardt Macros] These macros run shell scripts in \path{~/Library/TeXShop/bin} and work on a saved file. The names in the menu say what each macro does; the script files keep shorter names, such as \texttt{pdflatexc} and \texttt{pdfselectc}. \mnu{Make HTML with TeX4ht} runs \cmd{htlatex} to make a web page of the document and opens it in Safari; \mnu{Make HTML with TeX4ht, Remaking Images} does the same with the option \texttt{-r}, which makes the images again even when they exist. \mnu{Extract Pages from PDF…} makes PDF files with selected pages of the document's PDF: it asks how many files to make and then for the pages of each, such as \texttt{5:8} for pages 5 to 8. \mnu{Run MetaPost, Then pdfLaTeX} runs MetaPost and then pdf\LaTeX; \mnu{Run pdfLaTeX, MetaPost, Then pdfLaTeX} runs pdf\LaTeX, MetaPost and pdf\LaTeX\ again; \mnu{Run pdfLaTeX, MakeIndex, MetaPost, Then pdfLaTeX} runs pdf\LaTeX, MakeIndex, MetaPost and pdf\LaTeX. \mnu{Run pdfLaTeX with Shell Escape} is explained in \cref{ShellScriptSection}.
 \end{description}
 The other macros, from \mnu{Headings} to \mnu{Figures}, are text macros that insert document headings, sectioning commands, mathematical environments, text styles, lists, footnotes and similar \LaTeX\ constructions.
@@ -2409,6 +2409,8 @@ An AppleScript can do its work in two ways: it can call TeXShop's own commands, 
 \begin{description}
 \item[\texttt{typeset}, \texttt{latex}, \texttt{tex}, \texttt{bibtex}, \texttt{makeindex}, \texttt{metapost}] typeset continuously, without stopping at errors.
 \item[\texttt{typesetinteractive}, \ldots] \texttt{typesetinteractive}, \texttt{latexinteractive}, \texttt{texinteractive}, \texttt{bibtexinteractive}, \texttt{makeindexinteractive} and \texttt{metapostinteractive} typeset too, but stop at an error so that you can answer in the console.
+
+\texttt{typeset} and \texttt{typesetinteractive} typeset as \mnu{Typeset} does, following a \verb|% !TEX program| line; the others run the program they name (\cref{sec:choosing-program}).
 \item[\texttt{taskdone}] returns NO while typesetting is still running, and YES when it is done.
 \item[\texttt{refreshpdf}, \texttt{refreshtext}] make the PDF and the source show the latest version of their files on the screen.
 \item[\texttt{goto line}] selects a line in the source.
@@ -2439,7 +2441,7 @@ A dialog can have at most three buttons. The command \texttt{activate} is needed
 
 \section{Example: A Sequence of Typesetting Commands}\label{TypesettingScriptSection}
 
-A document with a bibliography needs a sequence of typesetting runs: \LaTeX\ writes the \texttt{.aux} file, Bib\TeX\ uses it to write the \texttt{.bbl} and \texttt{.blg} files, \LaTeX\ runs again to add the bibliography to the document, and once more to update the references to it. Your projects may need similar sequences, and an AppleScript macro can run them for you. The macro \mnu{Macros}\To\mnu{Applescript}\To\mnu{Run LaTeX, BibTeX, Then LaTeX Twice} shows how:
+A document with a bibliography needs a sequence of typesetting runs: \LaTeX\ writes the \texttt{.aux} file, Bib\TeX\ uses it to write the \texttt{.bbl} and \texttt{.blg} files, \LaTeX\ runs again to add the bibliography to the document, and once more to update the references to it. Your projects may need similar sequences, and an AppleScript macro can run them for you. The macro \mnu{Macros}\To\mnu{Applescript}\To\mnu{Run Typeset, BibTeX, Then Typeset Twice} shows how:
 {\small
 \begin{verbatim}
   --Applescript
@@ -2455,7 +2457,7 @@ A document with a bibliography needs a sequence of typesetting runs: \LaTeX\ wri
 
   tell document frontName of application "TeXShop"
 
-      latexinteractive
+      typesetinteractive
 
       repeat
           delay 2
@@ -2473,7 +2475,7 @@ A document with a bibliography needs a sequence of typesetting runs: \LaTeX\ wri
           end if
       end repeat
 
-      latex
+      typeset
 
       repeat
           delay 2
@@ -2482,7 +2484,7 @@ A document with a bibliography needs a sequence of typesetting runs: \LaTeX\ wri
           end if
       end repeat
 
-      latex
+      typeset
 
       repeat
           delay 2
@@ -2497,7 +2499,7 @@ A document with a bibliography needs a sequence of typesetting runs: \LaTeX\ wri
 
 The first line makes this an AppleScript macro run by ScriptRunner, so it can ask TeXShop to typeset. The next lines check \texttt{\#FILEPATH\#}, the full path of the source file. It is an empty string when the document has not been saved yet; in that case the script asks you to save it and stops. The script then refers to the document by \texttt{\#DOCUMENTNAME\#}. TeXShop saves the document itself when a typesetting command starts, so the script does not need to save it.
 
-The remaining commands run \texttt{latexinteractive}, \texttt{bibtex}, \texttt{latex} and \texttt{latex}. A typesetting command returns to the script at once, so after each command a \texttt{repeat} loop waits until \texttt{taskdone} reports that the job is complete. The line \texttt{delay 2} makes the script pause between the checks rather than asking continually and slowing down the computer.
+The remaining commands run \texttt{typesetinteractive}, \texttt{bibtex}, \texttt{typeset} and \texttt{typeset}; \texttt{typeset} follows a \verb|% !TEX program| line, as \mnu{Typeset} does. A typesetting command returns to the script at once, so after each command a \texttt{repeat} loop waits until \texttt{taskdone} reports that the job is complete. The line \texttt{delay 2} makes the script pause between the checks rather than asking continually and slowing down the computer.
 
 \section{Example: Calling a Shell Script}\label{ShellScriptSection}
 
@@ -2833,7 +2835,7 @@ TeXShop typesets a file made of the preamble of the document, everything up to \
 \item A copy of the \texttt{.aux} file of the last typesetting of the document is read, so \verb|\ref|, \verb|\pageref| and \verb|\cite| show the numbers of the document.
 \end{itemize}
 
-The engine is the one the document uses: a \verb|% !TEX program| line at the top of the source, or else the choice in the toolbar of the source window. With LaTeX, the typesetting method of the document is followed: Direct PDF, Via DVI or Personal Script, as set in the \mnu{Typesetting} category of TeXShop Settings. If BibTeX or MakeIndex is chosen, pdfLaTeX is used. ConTeXt, MetaPost and plain \TeX\ cannot be used for an experiment. Engines of your own are tried, but they may fail if they do not expect \LaTeX\ or do not produce a PDF file.
+The engine is the one of the file whose preamble is used: its \verb|% !TEX program| line, or else the choice in its toolbar. With LaTeX, the typesetting method of the document is followed: Direct PDF, Via DVI or Personal Script, as set in the \mnu{Typesetting} category of TeXShop Settings. If BibTeX or MakeIndex is chosen, pdfLaTeX is used. ConTeXt, MetaPost and plain \TeX\ cannot be used for an experiment. Engines of your own are tried, but they may fail if they do not expect \LaTeX\ or do not produce a PDF file.
 
 \subsection{The Panels}
 

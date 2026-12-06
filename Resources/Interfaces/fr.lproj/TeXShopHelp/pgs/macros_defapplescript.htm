@@ -62,7 +62,7 @@ taskdone
 refreshpdf
 refreshtext
 goto line</pre>
-<p>Les six premières commandes composent en continu, sans s’arrêter aux erreurs. Les six suivantes composent aussi, mais s’arrêtent à une erreur afin que vous puissiez répondre dans la console. Une commande de composition rend la main aussitôt, avant la fin de la composition. <code>taskdone</code> renvoie NO tant que la composition est en cours et YES lorsqu’elle est terminée. <code>refreshpdf</code> et <code>refreshtext</code> font afficher aux fenêtres PDF et texte la dernière version de leurs fichiers. <code>goto line</code> sélectionne une ligne de la source :</p>
+<p>Les six premières commandes composent en continu, sans s’arrêter aux erreurs. Les six suivantes composent aussi, mais s’arrêtent à une erreur afin que vous puissiez répondre dans la console. <code>typeset</code> et <code>typesetinteractive</code> composent comme « Composer », en suivant une ligne <code>% !TEX program</code> ; les autres exécutent le programme dont elles portent le nom. Une commande de composition rend la main aussitôt, avant la fin de la composition. <code>taskdone</code> renvoie NO tant que la composition est en cours et YES lorsqu’elle est terminée. <code>refreshpdf</code> et <code>refreshtext</code> font afficher aux fenêtres PDF et texte la dernière version de leurs fichiers. <code>goto line</code> sélectionne une ligne de la source :</p>
 <pre>tell document #DOCUMENTNAME# of application "TeXShop"
   goto line 37
 end tell</pre>
