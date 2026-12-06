@@ -394,19 +394,19 @@
 "Key: %@" = "キー：%@";
 "No key is assigned." = "キーは割り当てられていません。";
 "Typesets once with this engine instead of the one chosen in the toolbar." = "その回だけ、ツールバーで選んでいるものの代わりに、このエンジンでタイプセットします。";
-"A % !TEX TS-program line at the top of the document takes precedence." = "書類の先頭に % !TEX TS-programの行があるときは、そちらが優先されます。";
+"A % !TEX TS-program line at the top of the document takes precedence." = "書類の先頭に% !TEX TS-programの行があるときは、そちらが優先されます。";
 
 /* Settings › Typesetting › info button of Typeset New Documents With: the line that names the engine of a document */
 "%1$@ › %2$@" = "「%1$@」→「%2$@」";
-"The % !TEX TS-program line" = "% !TEX TS-program の行";
+"The % !TEX TS-program line" = "% !TEX TS-programの行";
 "Write this line in one of the first 20 lines of a document to name the program that typesets it." = "書類の最初の20行のどこかに次の行を書くと、その書類をタイプセットするものを、名前で指定できます。";
 "Typeset follows this line. A program you choose by name runs as named." = "タイプセットはこの行に従います。名前を選んで実行したプログラムは、その名前どおりに動きます。";
 "Built-in names" = "決まった名前";
 "Each corresponds to a field in %@." = "%@の次の欄に対応します。";
 "Engine files" = "エンジンファイル";
-"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Engines フォルダのファイル名から .engine を除いた名前です。TeXShop に標準添付のものの例：";
+"The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Enginesフォルダのファイル名から.engineを除いた名前です。TeXShopに標準添付のものの例：";
 "Root files" = "ルートファイル";
-"When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts." = "% !TEX root の行でルートファイルを指定した書類では、ルートファイルをタイプセットし、ルートファイルの % !TEX TS-program の行だけを使います。";
+"When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts." = "% !TEX rootの行でルートファイルを指定した書類では、ルートファイルをタイプセットし、ルートファイルの% !TEX TS-programの行だけを使います。";
 "Choose an Engine Profile" = "エンジンのプロファイルを選択";
 
 /* The status bar under the source */
