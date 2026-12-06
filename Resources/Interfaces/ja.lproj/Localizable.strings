@@ -400,12 +400,13 @@
 "%1$@ › %2$@" = "「%1$@」→「%2$@」";
 "The % !TEX TS-program line" = "% !TEX TS-program の行";
 "Write this line in one of the first 20 lines of a document to name the program that typesets it." = "書類の最初の20行のどこかに次の行を書くと、その書類をタイプセットするものを、名前で指定できます。";
+"Typeset follows this line. A program you choose by name runs as named." = "タイプセットはこの行に従います。名前を選んで実行したプログラムは、その名前どおりに動きます。";
 "Built-in names" = "決まった名前";
 "Each corresponds to a field in %@." = "%@の次の欄に対応します。";
 "Engine files" = "エンジンファイル";
 "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Engines フォルダのファイル名から .engine を除いた名前です。TeXShop に標準添付のものの例：";
 "Root files" = "ルートファイル";
-"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "% !TEX root の行でほかのファイルをルートファイルに指定しているファイルでは、% !TEX TS-program の行を書いても使われません。ルートファイルに書いた行が使われます。";
+"When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts." = "% !TEX root の行でルートファイルを指定した書類では、ルートファイルをタイプセットし、ルートファイルの % !TEX TS-program の行だけを使います。";
 "Choose an Engine Profile" = "エンジンのプロファイルを選択";
 
 /* The status bar under the source */

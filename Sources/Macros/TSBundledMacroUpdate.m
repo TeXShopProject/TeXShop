@@ -99,6 +99,10 @@ static NSArray<NSDictionary *> *TSRewordedMacros(void)
         @{@"name": @"TeX Live home page", @"formerName": @"teTeX/TeXLive home page",
           @"changes": @[@[@"open location \"https://tug.org/texlive/\"", @"open location \"http://www.rna.nl/tex.html\""]]},
         @{@"name": @"Set Root File…", @"changes": TSRootFileChanges()},
+        // Up to 6.00 RC, it ran latexinteractive and latex, which follow a TS-program line no more: it typesets
+        // as Typeset does (renamed below).
+        @{@"name": @"Run Typeset, BibTeX, Then Typeset Twice",
+          @"changes": @[@[@"\n\ttypesetinteractive\n", @"\n\tlatexinteractive\n"], @[@"\n\ttypeset\n", @"\n\tlatex\n"]]},
     ] mutableCopy];
     NSArray *unquoted = @[@[@" & quoted form of baseName", @" & baseName"], @[@" & quoted form of texName", @" & texName"]];
     for (NSString *name in @[@"Run BibTeX, Then pdfLaTeX Twice", @"Run pdfLaTeX, BibTeX, Then pdfLaTeX Twice",
@@ -122,10 +126,10 @@ static NSArray<NSDictionary *> *TSRewordedMacros(void)
 }
 
 // Bundled macros renamed in 6.00 so that the name says what the macro does, by current name: the
-// name earlier versions gave them. Their texts are those of earlier versions, or those reworded
-// above. A copy that still has the bundled text and the earlier name takes the current name; its
-// key stays.
-static NSDictionary<NSString *, NSString *> *TSRenamedMacros(void)
+// name earlier versions gave them, or the names, latest first. Their texts are those of earlier
+// versions, or those reworded above. A copy that still has the bundled text and an earlier name
+// takes the current name; its key stays.
+static NSDictionary<NSString *, id> *TSRenamedMacros(void)
 {
     return @{
         @"Set Typesetting Program…": @"Program",
@@ -143,7 +147,7 @@ static NSDictionary<NSString *, NSString *> *TSRenamedMacros(void)
         @"Save Copy with Classic Mac Line Endings": @"Convert to MAC",
         @"Save Copy with Unix Line Endings": @"Convert to Unix",
         @"Save Copy with Windows Line Endings": @"Convert to Windows",
-        @"Run LaTeX, BibTeX, Then LaTeX Twice": @"Bibliography",
+        @"Run Typeset, BibTeX, Then Typeset Twice": @[@"Run LaTeX, BibTeX, Then LaTeX Twice", @"Bibliography"],
         @"Run BibTeX, Then pdfLaTeX Twice": @"bibtexc",
         @"Run pdfLaTeX, BibTeX, Then pdfLaTeX Twice": @"bibtexcpl",
         @"Run MetaPost, Then pdfLaTeX": @"mpostc",
@@ -159,8 +163,17 @@ static NSDictionary<NSString *, NSString *> *TSRenamedMacros(void)
     };
 }
 
+// The earlier names of the macro named name; nil: it was not renamed.
+static NSArray<NSString *> *TSFormerNames(NSString *name)
+{
+    id former = [name isKindOfClass:[NSString class]] ? TSRenamedMacros()[name] : nil;
+    if ([former isKindOfClass:[NSString class]])
+        return @[former];
+    return [former isKindOfClass:[NSArray class]] ? former : nil;
+}
+
 // Maps each earlier bundled text to the current macro: its content, and its name and earlier
-// name when it was renamed.
+// names when it was renamed.
 static void TSCollectBundledTexts(id node, NSMutableDictionary<NSString *, NSDictionary *> *earlier)
 {
     if (![node isKindOfClass:[NSDictionary class]])
@@ -171,10 +184,10 @@ static void TSCollectBundledTexts(id node, NSMutableDictionary<NSString *, NSDic
     if ([content isKindOfClass:[NSString class]] && [content containsString:current])
         for (NSString *former in TSFormerHomePages())
             earlier[[content stringByReplacingOccurrencesOfString:TSCurrentHomePage withString:former]] = @{@"content": content};
-    NSString *formerName = [name isKindOfClass:[NSString class]] ? TSRenamedMacros()[name] : nil;
+    NSArray<NSString *> *formerNames = TSFormerNames(name);
     // A renamed macro whose text is still the bundled one takes the current name.
-    if ([content isKindOfClass:[NSString class]] && formerName)
-        earlier[content] = @{@"content": content, @"name": name, @"formerName": formerName};
+    if ([content isKindOfClass:[NSString class]] && formerNames)
+        earlier[content] = @{@"content": content, @"name": name, @"formerNames": formerNames};
     if ([content isKindOfClass:[NSString class]] && [name isKindOfClass:[NSString class]])
         for (NSDictionary *macro in TSRewordedMacros()) {
             if (![name isEqualToString:macro[@"name"]])
@@ -185,9 +198,10 @@ static void TSCollectBundledTexts(id node, NSMutableDictionary<NSString *, NSDic
             if ([former isEqualToString:content])
                 continue;
             NSMutableDictionary *target = [@{@"content": content} mutableCopy];
-            if (macro[@"formerName"] ?: formerName) {
+            NSArray<NSString *> *names = macro[@"formerName"] ? @[macro[@"formerName"]] : formerNames;
+            if (names) {
                 target[@"name"] = name;
-                target[@"formerName"] = macro[@"formerName"] ?: formerName;
+                target[@"formerNames"] = names;
             }
             earlier[former] = target;
         }
@@ -205,7 +219,7 @@ static NSUInteger TSReplaceEarlierTexts(id node, NSDictionary<NSString *, NSDict
     NSString *content = node[@"content"];
     NSDictionary *target = [content isKindOfClass:[NSString class]] ? earlier[content] : nil;
     // A renamed macro is updated only under its earlier name; one the user renamed stays.
-    if (target && (target[@"formerName"] == nil || [node[@"name"] isEqual:target[@"formerName"]])) {
+    if (target && (target[@"formerNames"] == nil || [target[@"formerNames"] containsObject:node[@"name"]])) {
         node[@"content"] = target[@"content"];
         if (target[@"name"])
             node[@"name"] = target[@"name"];

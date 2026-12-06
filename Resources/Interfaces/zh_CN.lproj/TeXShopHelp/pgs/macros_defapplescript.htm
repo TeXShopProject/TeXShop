@@ -62,7 +62,7 @@ taskdone
 refreshpdf
 refreshtext
 goto line</pre>
-<p>前六个命令连续排版，遇到错误时不停止。接下来的六个命令也会排版，但遇到错误时会停止，以便你在控制台中作答。排版命令会立即返回，不等排版完成。<code>taskdone</code> 在排版仍在进行时返回 NO，完成后返回 YES。<code>refreshpdf</code> 和 <code>refreshtext</code> 让 PDF 窗口和文本窗口显示其文件的最新版本。<code>goto line</code> 会在源文件中选择一行：</p>
+<p>前六个命令连续排版，遇到错误时不停止。接下来的六个命令也会排版，但遇到错误时会停止，以便你在控制台中作答。<code>typeset</code> 和 <code>typesetinteractive</code> 与“开始排版”一样，遵循 <code>% !TEX program</code> 行进行排版；其他命令则运行其名称所指的程序。排版命令会立即返回，不等排版完成。<code>taskdone</code> 在排版仍在进行时返回 NO，完成后返回 YES。<code>refreshpdf</code> 和 <code>refreshtext</code> 让 PDF 窗口和文本窗口显示其文件的最新版本。<code>goto line</code> 会在源文件中选择一行：</p>
 <pre>tell document #DOCUMENTNAME# of application "TeXShop"
   goto line 37
 end tell</pre>

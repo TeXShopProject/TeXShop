@@ -33,7 +33,7 @@ RENAMED = {('Latex', ''): {'Program': 'Set Typesetting Program…', 'Encoding': 
                                       'Convert to MAC': 'Save Copy with Classic Mac Line Endings',
                                       'Convert to Unix': 'Save Copy with Unix Line Endings',
                                       'Convert to Windows': 'Save Copy with Windows Line Endings',
-                                      'Bibliography': 'Run LaTeX, BibTeX, Then LaTeX Twice'},
+                                      'Bibliography': 'Run Typeset, BibTeX, Then Typeset Twice'},
            ('Latex', 'Claus Gerhardt Macros'): {'bibtexc': 'Run BibTeX, Then pdfLaTeX Twice',
                                                 'bibtexcpl': 'Run pdfLaTeX, BibTeX, Then pdfLaTeX Twice',
                                                 'mpostc': 'Run MetaPost, Then pdfLaTeX',
@@ -65,14 +65,18 @@ MUTATIONS = {
     # The line ending macros of 5.59, which ran flip through tcsh, are not recognized.
     'flip-line-missing': (r'''[NSString stringWithFormat:@"\"/bin/tcsh -c '%@ \" & backupTexName & \"'\"", flip]''', '@"x"'),
     # A renamed macro takes its new name whatever name the user gave it.
-    'rename-any-name': ('    if ([content isKindOfClass:[NSString class]] && formerName)\n        earlier[content] = @{@"content": content, @"name": name, @"formerName": formerName};',
-                        '    if ([content isKindOfClass:[NSString class]] && formerName)\n        earlier[content] = @{@"content": content, @"name": name};'),
+    'rename-any-name': ('    if ([content isKindOfClass:[NSString class]] && formerNames)\n        earlier[content] = @{@"content": content, @"name": name, @"formerNames": formerNames};',
+                        '    if ([content isKindOfClass:[NSString class]] && formerNames)\n        earlier[content] = @{@"content": content, @"name": name};'),
     # Program still offers metafont and context to earlier copies: they are not recognized.
     'program-list-missing': ('"\\"personallatex\\", \\"metapost\\", \\"metafont\\", \\"context\\"} & engines"', '"\\"personallatex\\", \\"metapost\\"} & engines"'),
     # Encoding without DOSKorean is not recognized.
     'encoding-list-missing': ('@[@"\\"MacKorean\\", \\"DOSKorean\\", \\"UTF-8 Unicode\\"", @"\\"MacKorean\\", \\"UTF-8 Unicode\\""]', '@[@"x", @"y"]'),
     # A copy the user renamed is updated too.
-    'renamed-copy-updated': ('target[@"formerName"] == nil || [node[@"name"] isEqual:target[@"formerName"]]', 'YES'),
+    'renamed-copy-updated': ('target[@"formerNames"] == nil || [target[@"formerNames"] containsObject:node[@"name"]]', 'YES'),
+    # The macro of 6.00 RC that ran latexinteractive and latex keeps its name and text.
+    'typeset-rc-name-missing': ('@[@"Run LaTeX, BibTeX, Then LaTeX Twice", @"Bibliography"]', '@"Bibliography"'),
+    # Its earlier text is not recognized.
+    'typeset-text-missing': ('@[@"\\n\\ttypeset\\n", @"\\n\\tlatex\\n"]', '@[@"x", @"y"]'),
     # The renamed macro keeps its earlier name.
     'name-kept': ('            node[@"name"] = target[@"name"];', '            ;'),
     # The teTeX line of View TeX Live file is not part of the earlier text.
@@ -138,7 +142,7 @@ def check_renamed(tmp, update, former):
                 return '%s: the text of %s is not the only one of its kind' % (kind, new)
         all_earlier = copy.deepcopy(current)
         for sub, old, new in renamed:
-            # A copy of 5.59 and one of 6.00 RC (the current text), both under the earlier name, with a key the user gave it.
+            # A copy of 5.59 and one with the current text, both under the earlier name, with a key the user gave it.
             for label, text in (('5.59', earlier_texts[(kind, sub, old)]), ('RC', macro_in(current, sub, new)['content'])):
                 earlier = copy.deepcopy(current)
                 macro_in(earlier, sub, new).update({'name': old, 'content': text, 'key': 'K+ControlKey'})
@@ -165,6 +169,45 @@ def check_renamed(tmp, update, former):
         user.write_bytes(plistlib.dumps(all_earlier))
         if update(user, bundled) != len(renamed) or plistlib.loads(user.read_bytes()) != current:
             return '%s: not every unedited renamed macro of 5.59 takes its new name' % kind
+    return None
+
+
+TYPESET_MACRO = 'Run Typeset, BibTeX, Then Typeset Twice'
+RC_NAME = 'Run LaTeX, BibTeX, Then LaTeX Twice'
+
+
+def check_typeset_macro(tmp, update, former):
+    """The bibliography macro typesets as Typeset does; the unedited copy of 6.00 RC, which ran latexinteractive
+    and latex, takes its name and text, and an edited or user-renamed copy stays."""
+    bundled = root / 'Resources/TeXShop/Macros/Macros_Latex.plist'
+    current = plistlib.loads(bundled.read_bytes())
+    macro = macro_in(current, 'Applescript', TYPESET_MACRO)
+    if macro is None:
+        return 'Latex: %s is missing' % TYPESET_MACRO
+    commands = [line.strip() for line in macro['content'].splitlines()
+                if line.strip() in ('typeset', 'typesetinteractive', 'latex', 'latexinteractive', 'bibtex')]
+    if commands != ['typesetinteractive', 'bibtex', 'typeset', 'typeset']:
+        return 'Latex: %s runs %s' % (TYPESET_MACRO, commands)
+    earlier_text = next(entry['content'] for entry in former['Renamed'] if entry['name'] == 'Bibliography')
+    if earlier_text.replace('\tlatexinteractive\n', '\ttypesetinteractive\n').replace('\tlatex\n', '\ttypeset\n') != macro['content']:
+        return 'Latex: %s differs from the earlier text in more than its commands' % TYPESET_MACRO
+    for label, change, expected in (('RC', {'name': RC_NAME, 'content': earlier_text}, 1),
+                                    ('edited RC', {'name': RC_NAME, 'content': earlier_text + ' '}, 0),
+                                    ('renamed RC', {'name': 'My bibliography', 'content': earlier_text}, 0)):
+        earlier = copy.deepcopy(current)
+        macro_in(earlier, 'Applescript', TYPESET_MACRO).update(dict(change, key='B+ControlKey'))
+        user = tmp / 'typeset-macro.plist'
+        user.write_bytes(plistlib.dumps(earlier))
+        before = user.read_bytes()
+        if update(user, bundled) != expected:
+            return 'Latex: the %s copy of %s is handled wrongly' % (label, RC_NAME)
+        if expected == 0 and user.read_bytes() != before:
+            return 'Latex: the %s copy of %s was written' % (label, RC_NAME)
+        if expected == 1:
+            want = copy.deepcopy(current)
+            macro_in(want, 'Applescript', TYPESET_MACRO)['key'] = 'B+ControlKey'
+            if plistlib.loads(user.read_bytes()) != want:
+                return 'Latex: the unedited RC copy does not become %s with its key' % TYPESET_MACRO
     return None
 
 
@@ -308,7 +351,7 @@ def run(mutation=None):
                     return '%s: a %s copy of %s was written' % (kind, label, earlier_name)
                 if expected == 1 and find(after, 'My TeX page')['content'] != macro['content']:
                     return 'Latex: a renamed unedited %s did not take the current text' % earlier_name
-        problem = check_renamed(tmp, update, former)
+        problem = check_renamed(tmp, update, former) or check_typeset_macro(tmp, update, former)
         if problem:
             return problem
     return None

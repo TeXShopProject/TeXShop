@@ -62,7 +62,7 @@ taskdone
 refreshpdf
 refreshtext
 goto line</pre>
-<p>最初の6つのコマンドは、エラーで止まらずに続けてタイプセットします。次の6つもタイプセットしますが、エラーで止まり、コンソールで応答できるようにします。タイプセットのコマンドは、タイプセットが終わる前にすぐ戻ります。<code>taskdone</code>は、タイプセットがまだ実行中ならNOを、終わっていればYESを返します。<code>refreshpdf</code>と<code>refreshtext</code>は、PDFとテキストのウインドウにファイルの最新の版を表示させます。<code>goto line</code>はソースの行を選択します。</p>
+<p>最初の6つのコマンドは、エラーで止まらずに続けてタイプセットします。次の6つもタイプセットしますが、エラーで止まり、コンソールで応答できるようにします。<code>typeset</code>と<code>typesetinteractive</code>は「タイプセット」と同じように<code>% !TEX program</code>の行に従い、ほかのコマンドは名前のプログラムを実行します。タイプセットのコマンドは、タイプセットが終わる前にすぐ戻ります。<code>taskdone</code>は、タイプセットがまだ実行中ならNOを、終わっていればYESを返します。<code>refreshpdf</code>と<code>refreshtext</code>は、PDFとテキストのウインドウにファイルの最新の版を表示させます。<code>goto line</code>はソースの行を選択します。</p>
 <pre>tell document #DOCUMENTNAME# of application "TeXShop"
   goto line 37
 end tell</pre>

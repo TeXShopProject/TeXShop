@@ -62,7 +62,7 @@ taskdone
 refreshpdf
 refreshtext
 goto line</pre>
-<p>Primele șase comenzi compilează continuu, fără să se oprească la erori. Următoarele șase compilează și ele, dar se opresc la o eroare, pentru ca dvs. să puteți răspunde în consolă. O comandă de compilare revine imediat, înainte ca compilarea să se termine. <code>taskdone</code> returnează NO cât timp compilarea încă rulează și YES după ce s-a terminat. <code>refreshpdf</code> și <code>refreshtext</code> fac ferestrele PDF și text să arate cea mai recentă versiune a fișierelor lor. <code>goto line</code> selectează o linie din sursă:</p>
+<p>Primele șase comenzi compilează continuu, fără să se oprească la erori. Următoarele șase compilează și ele, dar se opresc la o eroare, pentru ca dvs. să puteți răspunde în consolă. <code>typeset</code> și <code>typesetinteractive</code> compilează ca „Compilare”, urmând o linie <code>% !TEX program</code>; celelalte rulează programul al cărui nume îl poartă. O comandă de compilare revine imediat, înainte ca compilarea să se termine. <code>taskdone</code> returnează NO cât timp compilarea încă rulează și YES după ce s-a terminat. <code>refreshpdf</code> și <code>refreshtext</code> fac ferestrele PDF și text să arate cea mai recentă versiune a fișierelor lor. <code>goto line</code> selectează o linie din sursă:</p>
 <pre>tell document #DOCUMENTNAME# of application "TeXShop"
   goto line 37
 end tell</pre>

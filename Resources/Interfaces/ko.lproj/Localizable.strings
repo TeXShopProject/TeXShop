@@ -385,12 +385,13 @@
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "% !TEX TS-program 줄";
 "Write this line in one of the first 20 lines of a document to name the program that typesets it." = "문서의 처음 20줄 중 한 곳에 이 줄을 쓰면, 그 문서를 조판할 프로그램을 이름으로 지정할 수 있습니다.";
+"Typeset follows this line. A program you choose by name runs as named." = "조판은 이 줄을 따릅니다. 이름으로 고른 프로그램은 그 이름대로 실행됩니다.";
 "Built-in names" = "내장 이름";
 "Each corresponds to a field in %@." = "각 이름은 %@의 다음 항목에 대응합니다.";
 "Engine files" = "엔진 파일";
 "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Engines 폴더에 있는 파일의 이름에서 .engine을 뺀 것입니다. TeXShop에 기본 포함된 것의 예:";
 "Root files" = "루트 파일";
-"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "% !TEX root 줄로 다른 파일을 루트 파일로 지정한 파일에서는 % !TEX TS-program 줄을 써도 사용되지 않습니다. 루트 파일에 쓴 줄이 사용됩니다.";
+"When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts." = "% !TEX root 줄로 루트 파일을 지정한 문서에서는 루트 파일을 조판하며, 루트 파일의 % !TEX TS-program 줄만 사용합니다.";
 "Choose an Engine Profile" = "엔진 프로파일 선택";
 
 /* The status bar under the source */

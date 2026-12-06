@@ -22,15 +22,17 @@ root = Path(__file__).resolve().parents[1]
 jobs = (root / 'Sources/Typesetting/TSDocument-Jobs.m').read_text(encoding='utf-8')
 do_job = method(jobs, '- (void) doJob:(NSInteger)type withError:(BOOL)error runContinuously:(BOOL)continuous')
 do_script = method(jobs, '- (void) doJobForScript:(NSInteger)type withError:(BOOL)error runContinuously:(BOOL)continuous')
+do_temporary = method(jobs, '- (void) doTemporaryJob:(NSInteger)type named:(BOOL)named withError:(BOOL)error runContinuously:(BOOL)continuous')
 do_alternate = method(jobs, '- (void)doAlternateTypeset: sender')
 abort_method = method(jobs, '- (void)abort:(id)sender')
 save = jobs[jobs.index('- (void) saveFinished: (NSDocument *)doc didSave:(BOOL)didSave contextInfo:(void *)contextInfo'):]
-save = save[save.index('    @try {\n') + len('    @try {\n'):save.index('\twhichEngineLocal = (useTempEngine ? tempEngine : whichEngine);')]
+save = save[save.index('    @try {\n') + len('    @try {\n'):save.index('\t// The engine of the request as it was asked for, not what the toolbar has now.')]
 # The confirmation of -shell-escape, the one wait between the save and the launch, and its answer.
 shell = jobs[jobs.index('\tif ((! warningGiven) && ((whichEngineLocal == TexEngine) || (whichEngineLocal == LatexEngine))'):]
 shell = shell[:shell.index('\t[self completeSaveFinished];\n') + len('\t[self completeSaveFinished];\n')]
 sheet = method(jobs, '-(void)sheetDidEnd:(NSWindow *)sheet returnCode:(NSInteger)returnCode contextInfo:(void *)contextInfo')
 fragments = [('complete method:doJob', jobs, do_job), ('complete method:doJobForScript', jobs, do_script),
+             ('complete method:doTemporaryJob', jobs, do_temporary),
              ('complete method:doAlternateTypeset', jobs, do_alternate), ('complete method:abort', jobs, abort_method),
              ('statement span:saveFinished start', jobs, save), ('statement span:shell escape confirmation', jobs, shell),
              ('complete method:sheetDidEnd', jobs, sheet)]
@@ -40,6 +42,7 @@ PROGRAM = r'''
 #import <objc/message.h>
 #import "TestAppKitIsolation.h"
 #import "TSTeXOptions.h"
+static const NSInteger TSEngineNotListed = NSIntegerMax;
 #define REQUIRE(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #__VA_ARGS__); exit(1); } } while (0)
 enum { TexEngine = 1, LatexEngine = 2, BibtexEngine = 3, IndexEngine = 4, MetapostEngine = 5, UserEngine = 6 };
 static NSMutableArray<NSString *> *events;
@@ -70,7 +73,12 @@ static void RecordSheet(id delegate, SEL selector, void *info)
 @class TSScriptTypesetRequest;
 @interface Probe : NSObject {
 @public
-    BOOL fileIsTex, useTempEngine, typesetContinuously, makeError, doAutoSave, _externalEditor, doAbort, taskDone, fromAlternate, fromMenu;
+    BOOL fileIsTex, useTempEngine, typesetContinuously, makeError, doAutoSave, _externalEditor, doAbort, taskDone, fromAlternate;
+    // The request asked for last: named or not, and its engine.
+    BOOL _typesetNamedNext, _typesetRequestNamed;
+    NSInteger _typesetRequestEngine;
+    NSString *_typesetRequestEngineTitle;
+    NSString *_typesetContinuedEngineTitle;
     NSInteger tempEngine, whichEngine, errorNumber, whichError, numberingCorrection;
     NSUInteger typesetRequest, savedTypesetRequest, abortedTypesetRequest;
     BOOL typesetRequestFromAlternate, warningGiven, omitShellEscape, withLatex, lastAlternate, lastOneEngine;
@@ -85,8 +93,10 @@ static void RecordSheet(id delegate, SEL selector, void *info)
 @property BOOL edited, automaticCorrection;
 @property NSUInteger scriptRunsEnded;
 @property NSInteger numberingCorrection;
+- (NSString *)titleOfUserEngine:(NSInteger)engine;
 @end
 @implementation Probe
+- (NSString *)titleOfUserEngine:(NSInteger)engine { return nil; }
 - (BOOL)isBeingReplacedIn { return NO; }
 - (NSURL *)fileURL { return [NSURL fileURLWithPath:@"/tmp/probe.tex"]; }
 - (BOOL)isDocumentEdited { return self.edited; }
@@ -117,12 +127,14 @@ static void RecordSheet(id delegate, SEL selector, void *info)
     NSString *myEngine;
     NSRange aRange;
 SAVE
-    // The engine, as the rest of saveFinished: picks it for LaTeX.
-    whichEngineLocal = (useTempEngine ? tempEngine : whichEngine);
+    // The engine of the request, as the rest of saveFinished: picks it for LaTeX.
+    useTempEngine = YES;
+    tempEngine = _typesetRequestEngine;
+    whichEngineLocal = tempEngine;
     withLatex = (whichEngineLocal == LatexEngine);
     theScript = kTypesetViaPDFTeX;
     lastAlternate = fromAlternateTemp;
-    lastOneEngine = useTempEngine;
+    lastOneEngine = _typesetRequestNamed;
 SHELL
 }
 // Issue #92: a script's request ends with its run; checked in run-annotation-guard.py.
@@ -316,7 +328,7 @@ def run(parts, label):
         return subprocess.run([str(folder / 'test')], capture_output=True, text=True, timeout=60)
 
 
-parts = {'save': save, 'shell': shell, 'sheet': sheet, 'job': do_job, 'script': do_script, 'alternate': do_alternate, 'abort': abort_method}
+parts = {'save': save, 'shell': shell, 'sheet': sheet, 'job': do_job, 'script': do_script + '\n' + do_temporary, 'alternate': do_alternate, 'abort': abort_method}
 result = run(parts, 'production')
 print(result.stdout, end='')
 if result.returncode:

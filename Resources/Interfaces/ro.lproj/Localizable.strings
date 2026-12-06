@@ -385,12 +385,13 @@
 "%1$@ › %2$@" = "%1$@ › %2$@";
 "The % !TEX TS-program line" = "Linia % !TEX TS-program";
 "Write this line in one of the first 20 lines of a document to name the program that typesets it." = "Scrieți această linie într-una dintre primele 20 de linii ale unui document pentru a indica după nume programul care îl compilează.";
+"Typeset follows this line. A program you choose by name runs as named." = "„Compilare” urmează această linie. Un program pe care îl alegeți după nume rulează așa cum este numit.";
 "Built-in names" = "Nume integrate";
 "Each corresponds to a field in %@." = "Fiecare nume corespunde unui câmp din %@.";
 "Engine files" = "Fișiere de motor";
 "The name of a file in the Engines folder, without .engine. Examples bundled with TeXShop:" = "Numele unui fișier din dosarul Engines, fără .engine. Exemple incluse în TeXShop:";
 "Root files" = "Fișiere rădăcină";
-"In a file whose % !TEX root line specifies another file as the root file, a % !TEX TS-program line is not used. The line in the root file is used." = "Într-un fișier a cărui linie % !TEX root specifică alt fișier drept fișier rădăcină, o linie % !TEX TS-program nu se folosește. Se folosește linia din fișierul rădăcină.";
+"When a % !TEX root line names a root file, the root file is typeset, and only its % !TEX TS-program line counts." = "Când o linie % !TEX root indică un fișier rădăcină, se compilează fișierul rădăcină și contează doar linia lui % !TEX TS-program.";
 "Choose an Engine Profile" = "Alegeți un profil al motorului";
 
 /* The status bar under the source */
