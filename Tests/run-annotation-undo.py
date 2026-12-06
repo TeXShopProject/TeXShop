@@ -53,14 +53,19 @@ MUTATIONS = {
     'restore-keeps-generation': ('TSAnnotationGuard.m', '    TSAnnotationSetContent(state, content);\n', '    state.content = content;\n'),
     'selection-kept': ('s', '            part->_activeAnnotation = NULL;\n', ''),
     'text-kept': ('s', '    [self.myDocument annotationWillBeRemoved: annotation];\n    for (MyPDFKitView *part', '    for (MyPDFKitView *part'),
-    'not-selected-after': ('s', '    if (document == [self document])\n        [self selectAnnotation: annotation];\n', ''),
+    'not-selected-after': ('s', '        [self selectAnnotation: annotation];\n        // An open Fonts panel', '        // An open Fonts panel'),
     'streams-kept': ('s', '          TSAnnotationHistoryForget([self annotationUndoManager], [self document]);\n', ''),
-    'drag-not-recorded': ('s', '                    TSAnnotationHistoryRecordChange(self, moved, before,', '                    if (0) TSAnnotationHistoryRecordChange(self, moved, before,'),
+    'drag-not-recorded': ('s', '        TSAnnotationHistoryRecordChange(self, moved, before,', '        if (0) TSAnnotationHistoryRecordChange(self, moved, before,'),
     'drag-undo-allowed': ('kit', '        if ([part isKindOfClass:[MyPDFKitView class]] && [(MyPDFKitView *)part annotationDragUnderway])\n            return NO;\n', ''),
     'arrow-specialized-again': ('s', '        if (NSEqualPoints(theAnnotation.startPoint, NSZeroPoint))\n            return;\n', ''),
     'no-color-kept': ('TSAnnotationHistory.m', '    if (!TSSame(now.color, self.color))\n        annotation.color = self.color ?: NSColor.clearColor;\n',
                       '    if (self.color && !TSSame(now.color, self.color))\n        annotation.color = self.color;\n'),
-    'return-drag-unsaved': ('s', '                        TSAnnotationRestoreContent([self document], _dragContent);\n', '                        ;\n'),
+    'return-drag-unsaved': ('s', '            TSAnnotationRestoreContent([self document], _dragContent);\n', '            ;\n'),
+    'drag-after-end': ('s', '    if (_mouseDownInAnnotation && (_dragLook == nil || _activeAnnotation == nil || _activeAnnotation != _dragAnnotation))\n', '    if (0)\n'),
+    'delete-ends-no-drag': ('s', '        // A drag going on is an action of its own before the deletion.\n        [self annotationWillChange];\n', ''),
+    'popover-commit-late': ('s', '    [TSAnnotationTextPopover finishPendingOutsideClicks];\n', ''),
+    'mode-ends-no-drag': ('s', '        [self endAnnotationDrag];\n        _mouseDownInAnnotation = NO;\n        _dragging = NO;\n        [self deSelectAll];\n', '        [self deSelectAll];\n'),
+    'stale-drag-blocks': ('s', '    return _mouseDownInAnnotation && _dragLook != nil && [[_dragAnnotation page] document] == [self document];\n', '    return _mouseDownInAnnotation;\n'),
     'delete-not-recorded': ('s', '            TSAnnotationHistoryRecordDelete(self, removed, page, order, contentBefore);\n', ''),
     'add-not-recorded': ('s', '        TSAnnotationHistoryRecordAdd(self, annotation, contentBefore);\n', '        ;\n'),
     'text-not-recorded': ('TSAnnotationTextPopover.m', '            [(id<TSAnnotationSelecting>)view annotationTextChanged:annotation from:before content:contentBefore];', ';'),
@@ -97,6 +102,8 @@ streams = between(s, '- (void) removeStreams', '\n}\n') + '\n}\n'
 allowed = between(s, '- (BOOL) annotationEditAllowed', '\n}\n') + '\n}\n'
 note = between(s, '- (void) noteAnnotationEdit', '\n@end')
 undo = between(kit, '- (void)undo:(id)sender', '// Rotate All Page Views Clockwise')
+keys = between(s, '- (BOOL)annotationKeyDown:', '// -------------------------------------------------------------------------------------------------------------- delete')
+mode = between(s, '- (void) applyAnnotationEditMode:', '- (BOOL) annotationEditMode')
 menu = between(kit, '        NSUndoManager *undo = [self rotationUndoManager];\n        BOOL isUndo = anItem.action == @selector(undo:);',
                '    if (anItem.action == @selector(displayChoicesPanel:))')
 menu = menu[:menu.rindex('    }')]
@@ -169,6 +176,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
+@property BOOL firstTime;
 - (void)selectAnnotation:(PDFAnnotation *)annotation;
 - (void)deSelectAll;
 - (void)noteAnnotationEdit;
@@ -188,7 +196,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 - (BOOL)validateUndoItem:(NSMenuItem *)anItem {
 ''' + menu + r'''
 }
-''' + tools + select + reflect + inside + down + drag + up + delete + font + color + arrows + thumb + streams + allowed + note + undo + r'''
+''' + tools + select + reflect + inside + down + drag + up + delete + font + color + arrows + thumb + streams + allowed + note + undo + keys + mode + r'''
 @end
 
 // The Colors and Fonts panels, as the senders of changeColor: and changeFont:.
@@ -235,6 +243,12 @@ static void Drag(Probe *view, PDFPage *page, NSPoint start, CGFloat dx, CGFloat 
     Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, NSMakePoint(start.x + dx / 2, start.y + dy / 2), page)]; });
     Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, NSMakePoint(start.x + dx, start.y + dy), page)]; });
     Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, NSMakePoint(start.x + dx, start.y + dy), page)]; });
+}
+
+static NSEvent *Key(Probe *view, NSString *characters)
+{
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:view.window.windowNumber
+                             context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:0];
 }
 
 static NSString *Names(PDFPage *page)
@@ -542,6 +556,103 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
       @"Undo of an arrow's color leaves its ends (%@ -> %@, was %@ -> %@), saved", NSStringFromPoint(End(YES)), NSStringFromPoint(End(NO)), NSStringFromPoint(from), NSStringFromPoint(to));
     Redo();
     C(NSEqualPoints(End(YES), from) && NSEqualPoints(End(NO), to), @"Redo too");
+
+    // Something else during a drag: the drag so far is one action, before it.
+    __block int rotated = 0;
+    PDFAnnotation *D = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(200, 300, 100, 30) forType:PDFAnnotationSubtypeFreeText withProperties:nil];
+    PDFAnnotation *E = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(350, 450, 100, 30) forType:PDFAnnotationSubtypeFreeText withProperties:nil];
+    D.contents = @"before"; E.contents = @"before";
+    void (^Fresh)(void) = ^{
+        [first deSelectAll]; [second deSelectAll];
+        for (PDFAnnotation *each in [fresh.annotations copy]) [fresh removeAnnotation:each];
+        D.bounds = NSMakeRect(200, 300, 100, 30); E.bounds = NSMakeRect(350, 450, 100, 30);
+        D.contents = @"before"; E.contents = @"before";
+        [fresh addAnnotation:D]; [fresh addAnnotation:E];
+        [undo removeAllActions];
+        rotated = 0;
+        Act(undo, ^{ [undo registerUndoWithTarget:owner handler:^(id target) { rotated++; }]; [undo setActionName:@"Rotate"]; });
+        TSAnnotationNoteEdit(next);
+        TSAnnotationNoteFullSave(next, TSAnnotationEditGeneration(next));
+    };
+    NSPoint grabD = NSMakePoint(220, 315), awayD = NSMakePoint(240, 315), fartherD = NSMakePoint(280, 345);
+    NSRect dMoved = NSMakeRect(220, 300, 100, 30);
+
+    // Tab during the drag: the next annotation is selected and nothing else moves.
+    Fresh();
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
+    Act(undo, ^{ [view annotationKeyDown:Key(view, @"\t")]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, fartherD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, fartherD, fresh)]; });
+    C(SELECTS(view, E) && NSEqualRects(E.bounds, NSMakeRect(350, 450, 100, 30)) && NSEqualRects(D.bounds, dMoved),
+      @"Tab during a drag selects the next annotation, which does not move; the first one moved until then (D %@, E %@)", NSStringFromRect(D.bounds), NSStringFromRect(E.bounds));
+    C(TSAnnotationIsDirty(next) && [Title(actor, NO) isEqual:@"Undo Move Annotation"], @"after Tab during a drag: unsaved, Edit says '%@'", Title(actor, NO));
+    Undo();
+    C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next) && [Title(actor, NO) isEqual:@"Undo Rotate"],
+      @"Undo puts it back, saved (%@, %@)", NSStringFromRect(D.bounds), Title(actor, NO));
+
+    // Delete during the drag: Undo puts it back where the drag took it, Undo again where it was.
+    Fresh();
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
+    Act(undo, ^{ [view annotationKeyDown:Key(view, [NSString stringWithFormat:@"%C", (unichar)NSDeleteCharacter])]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, fartherD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, fartherD, fresh)]; });
+    C([fresh.annotations indexOfObjectIdenticalTo:D] == NSNotFound && [Title(actor, NO) isEqual:@"Undo Delete Annotation"],
+      @"Delete during a drag takes it off; Edit says '%@'", Title(actor, NO));
+    // The key press is one event: the drag and the deletion are undone together.
+    Undo();
+    C([fresh.annotations indexOfObjectIdenticalTo:D] != NSNotFound && NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next)
+      && [Title(actor, NO) isEqual:@"Undo Rotate"], @"Undo puts it back where it was before the drag, saved (%@); Edit says '%@'", NSStringFromRect(D.bounds), Title(actor, NO));
+    Redo();
+    C([fresh.annotations indexOfObjectIdenticalTo:D] == NSNotFound, @"Redo takes it off again");
+    Undo();
+    C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next), @"and Undo puts it back where it was (%@)", NSStringFromRect(D.bounds));
+
+    // A click outside the popover that starts a drag: the text is kept first, the drag is after it.
+    for (int moveIt = 0; moveIt < 2; moveIt++) {
+        Fresh();
+        [view selectAnnotation:E];
+        TSAnnotationTextPopover *outside = [TSAnnotationTextPopover new];
+        [outside showForAnnotation:E inView:view relativeToView:[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)]];
+        outside.textView.string = @"edited";
+        [outside noteOutsideClick];
+        NSPoint end = moveIt ? awayD : grabD;
+        Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+        Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
+        Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, end, fresh)]; });
+        Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, end, fresh)]; });
+        C([E.contents isEqual:@"edited"] && TSAnnotationIsDirty(next), @"%s: the text kept by the click is unsaved (%@)", moveIt ? "moved" : "dragged back", E.contents);
+        if (moveIt) {
+            Undo();
+            C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && [E.contents isEqual:@"edited"] && TSAnnotationIsDirty(next),
+              @"Undo of the move after the text: back in place, the text still unsaved (%@)", NSStringFromRect(D.bounds));
+        }
+        C([Title(actor, NO) isEqual:@"Undo Change Annotation Text"], @"%s: then Edit says '%@'", moveIt ? "moved" : "dragged back", Title(actor, NO));
+        Undo();
+        C([E.contents isEqual:@"before"] && !TSAnnotationIsDirty(next), @"%s: Undo of the text: saved again (%@)", moveIt ? "moved" : "dragged back", E.contents);
+    }
+
+    // Edit mode ends during the drag (Close Window with the keyboard): the drag so far is one action, Undo works.
+    Fresh();
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
+    Act(undo, ^{ [first applyAnnotationEditMode:NO]; [second applyAnnotationEditMode:NO]; });
+    C(![view annotationDragUnderway] && [Title(actor, NO) isEqual:@"Undo Move Annotation"], @"out of edit mode during a drag, Edit says '%@'", Title(actor, NO));
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, fartherD, fresh)]; });
+    C(NSEqualRects(D.bounds, dMoved) && [Title(actor, NO) isEqual:@"Undo Move Annotation"], @"the mouse going up then changes nothing (%@, %@)", NSStringFromRect(D.bounds), Title(actor, NO));
+    Undo();
+    C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next), @"Undo puts it back, saved");
+    Undo();
+    C(rotated == 1, @"and Undo of a page turn follows (%d)", rotated);
+    first->_editMode = YES; second->_editMode = YES;
+
+    // A drag left over from a PDF that is no longer shown does not stop Undo.
+    Fresh();
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
+    [fresh removeAnnotation:D];
+    C(![view annotationDragUnderway], @"a drag of an annotation no longer on a page of the PDF does not wait");
+    view->_mouseDownInAnnotation = NO; view->_dragLook = nil;
 
     [window close];
 }

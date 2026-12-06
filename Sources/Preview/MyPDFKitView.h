@@ -480,6 +480,8 @@
 - (void) annotationAppearanceChanged: (PDFAnnotation *) annotation;
 - (void) putNewAnnotation: (PDFAnnotation *) annotation onPage: (PDFPage *) page withoutPopup: (BOOL) withoutPopup;
 - (BOOL) annotationDragUnderway;
+- (void) endAnnotationDrag;
+- (void) annotationWillChange;
 - (void) annotationTextChanged: (PDFAnnotation *) annotation from: (TSAnnotationLook *) before content: (NSUInteger) contentBefore;
 - (void) toggleEditMode: (id)sender;
 

@@ -120,6 +120,8 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)delete:(id)sender {}
+- (void)annotationWillChange {}
+- (void)endAnnotationDrag {}
 ''' + tools + put + select + reflect + r'''
 @end
 

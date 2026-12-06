@@ -45,6 +45,9 @@ typedef NS_ENUM(NSInteger, TSAnnotationTextFinish) {
 - (void)discardIfBoundToView:(PDFView *)view;
 /// The annotation is about to be removed from its page.
 - (void)discardIfBoundToAnnotation:(PDFAnnotation *)annotation;
+/// A click outside a popover has started a drag of an annotation: the text the click keeps is
+/// written now, before the drag, rather than when the click is over.
++ (void)finishPendingOutsideClicks;
 
 // For tests.
 @property (nonatomic, readonly) NSTextView *textView;

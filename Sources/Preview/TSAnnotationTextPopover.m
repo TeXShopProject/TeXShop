@@ -174,11 +174,31 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     _monitor = nil;
 }
 
+// The popovers whose commit after a click outside has not run yet.
+static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
+{
+    static NSHashTable<TSAnnotationTextPopover *> *table;
+    if (!table)
+        table = [NSHashTable weakObjectsHashTable];
+    return table;
+}
+
++ (void)finishPendingOutsideClicks
+{
+    for (TSAnnotationTextPopover *popover in [TSPendingOutsideClicks() allObjects])
+        if (popover->_commitScheduled) {
+            [NSObject cancelPreviousPerformRequestsWithTarget:popover selector:@selector(outsideClickIsOver) object:nil];
+            [popover outsideClickIsOver];
+        }
+    [TSPendingOutsideClicks() removeAllObjects];
+}
+
 - (void)noteOutsideClick
 {
     if (!self.shown || _commitScheduled)
         return;
     _commitScheduled = YES;
+    [TSPendingOutsideClicks() addObject:self];
     // Runs only in the default mode: after the click's button action, after a menu it
     // opened is tracked and its item's action is sent, after a drag it started.
     [self performSelector:@selector(outsideClickIsOver) withObject:nil afterDelay:0
@@ -188,6 +208,7 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
 - (void)outsideClickIsOver
 {
     _commitScheduled = NO;
+    [TSPendingOutsideClicks() removeObject:self];
     if (self.shown)
         [self finishWithReason:TSAnnotationTextFinishOutsideClick];
 }
@@ -222,6 +243,7 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     if (_commitScheduled) {
         [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(outsideClickIsOver) object:nil];
         _commitScheduled = NO;
+        [TSPendingOutsideClicks() removeObject:self];
     }
     [self stopMonitor];
     BOOL write = (reason == TSAnnotationTextFinishCommit || reason == TSAnnotationTextFinishOutsideClick)
@@ -229,6 +251,10 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     // The one place where the popover writes into an annotation.
     if (write) {
         PDFAnnotation *annotation = _boundAnnotation;
+        PDFView *boundView = _boundView;
+        // A drag of an annotation still going on becomes its own action first.
+        if ([boundView conformsToProtocol:@protocol(TSAnnotationSelecting)] && [boundView respondsToSelector:@selector(annotationWillChange)])
+            [(id<TSAnnotationSelecting>)boundView annotationWillChange]; // Swift: (boundView as? TSAnnotationSelecting)?.annotationWillChange?()
         TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation:annotation];
         NSUInteger contentBefore = TSAnnotationContent(_boundDocument);
         annotation.contents = [_textView.string copy];

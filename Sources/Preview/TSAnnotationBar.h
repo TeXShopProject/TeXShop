@@ -26,6 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)annotationAppearanceChanged:(PDFAnnotation *)annotation;
 // The popover wrote a new text into the annotation, which looked like `before` (Undo brings it back).
 - (void)annotationTextChanged:(PDFAnnotation *)annotation from:(TSAnnotationLook *)before content:(NSUInteger)contentBefore;
+// An annotation of the view's PDF is about to change: a drag still going on ends first.
+- (void)annotationWillChange;
 - (void)strikeoutAnnotation:(nullable id)sender;
 - (void)highlightAnnotation:(nullable id)sender;
 - (void)underlineAnnotation:(nullable id)sender;

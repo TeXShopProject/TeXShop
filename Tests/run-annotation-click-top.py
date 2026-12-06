@@ -86,6 +86,13 @@ static BOOL TSAnnotationEditingAllowed(PDFDocument *document) { return YES; }
 @end
 static NSUInteger TSAnnotationContent(PDFDocument *document) { return 0; }
 static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSUInteger contentBefore) {}
+// No popover is open here.
+@interface TSAnnotationTextPopover : NSObject
++ (void)finishPendingOutsideClicks;
+@end
+@implementation TSAnnotationTextPopover
++ (void)finishPendingOutsideClicks {}
+@end
 ''' + rect + r'''
 @interface Probe : PDFView {
 @public
@@ -121,6 +128,8 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)delete:(id)sender {}
+- (void)annotationWillChange {}
+- (void)endAnnotationDrag {}
 ''' + tools + put + select + reflect + inside + click + r'''
 @end
 
