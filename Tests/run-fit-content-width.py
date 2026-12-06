@@ -61,6 +61,8 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 zoom_path = root / 'Sources/Preview/TSContentZoom.h'
 view_source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
+# The annotations of the PDF shown before (run-annotation-undo.py checks them) are not part of this test.
+view_source = view_source.replace('\n    if (document != previousDocument)\n        [self annotationDocumentWillChange];', '', 1)
 zoom_text = zoom_path.read_text().replace('#pragma once\n', '', 1)
 view_methods = [method(view_source, s) for s in (
     '- (void)setScaleFactor:(CGFloat)scale', '- (void)fitContentWidth\n{', '- (void)fitContentWidthKeepingTop:(TSContentTop)top',

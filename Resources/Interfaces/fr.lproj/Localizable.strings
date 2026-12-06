@@ -627,6 +627,15 @@
 /* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
 "Rotate All Page Views" = "Rotation de l’affichage de toutes les pages";
 
+/* Undo and Redo of the annotations in the Edit menu */
+"Add Annotation" = "Ajouter une annotation";
+"Delete Annotation" = "Supprimer l’annotation";
+"Move Annotation" = "Déplacer l’annotation";
+"Resize Annotation" = "Redimensionner l’annotation";
+"Change Annotation Text" = "Modifier le texte de l’annotation";
+"Change Annotation Color" = "Modifier la couleur de l’annotation";
+"Change Annotation Font" = "Modifier la police de l’annotation";
+
 /* Tab at the edge of the single window, over the source folded away */
 "Show Source" = "Afficher la source";
 /* Tab at the edge of the single window, over the Preview folded away */

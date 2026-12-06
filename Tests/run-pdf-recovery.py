@@ -5,6 +5,8 @@ import os, subprocess, tempfile, sys
 from source_tree import include_args
 root=Path(__file__).resolve().parents[1]
 s=(root/'Sources/Preview/MyPDFKitView.m').read_bytes().decode('utf-8', errors='replace')
+# The annotations of the PDF shown before (run-annotation-undo.py checks them) are not part of this test.
+s = s.replace('\n    if (document != previousDocument)\n        [self annotationDocumentWillChange];', '', 1)
 def method(signature):
     start=s.rindex(signature);return s[start:s.index('\n}',start)+2]
 methods='\n'.join(method(x) for x in ['- (void)reShowWithPath:', '- (void)reShowWithDocument:', '- (void)shareDocumentWithSecondView', '- (void)prepareSecond', '- (void) reShowForSecond', '- (void) initializeDisplay', '- (void)removeHideView1:', '- (void)removeHideView2:', '- (void)setDocument:(PDFDocument *)document', '- (instancetype)initWithFrame:'])

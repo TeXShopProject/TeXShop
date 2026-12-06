@@ -15,6 +15,8 @@ parser.add_argument('--artifacts', type=Path, help='Keep the generated Objective
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
+# The annotations of the PDF shown before (run-annotation-undo.py checks them) are not part of this test.
+source = source.replace('\n    if (document != previousDocument)\n        [self annotationDocumentWillChange];', '', 1)
 def method(signature):
     start = source.rindex(signature)
     return source[start:source.index('\n}', start) + 2]

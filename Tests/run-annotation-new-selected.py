@@ -39,6 +39,7 @@ tools = between('// A new annotation with nothing selected goes to the middle', 
 select = between('- (void) selectAnnotation: (PDFAnnotation *) annotation', '- (void) annotationChanged')
 rect = between('static NSRect RectPlusScale', '\n}\n') + '\n}\n'
 reflect = between('- (void) reflectFont', '// ----------------------------------------------------------------------------------------------------------- changeFont')
+put = between('// A new annotation goes on its page, and Undo takes it off again.', '// The popover wrote a new text')
 MUTATIONS = {
     'no-select': ('            [self selectAnnotation: theAnnotation];\n', ''),
     'no-page-check': ('        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked\n',
@@ -59,8 +60,12 @@ mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.arg
 if mutation:
     old, new = MUTATIONS[mutation]
     expected = 1 if mutation in ('fixed-place', 'shown-page', 'not-inside', 'whole-view', 'no-shrink', 'small-note') else 8
-    assert tools.count(old) == expected, (mutation, tools.count(old))
-    tools = tools.replace(old, new)
+    if mutation == 'edit-not-noted':
+        assert put.count(old) == 1, (mutation, put.count(old))
+        put = put.replace(old, new)
+    else:
+        assert tools.count(old) == expected, (mutation, tools.count(old))
+        tools = tools.replace(old, new)
 
 source = r'''#import <Cocoa/Cocoa.h>
 #import <Quartz/Quartz.h>
@@ -77,6 +82,15 @@ static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL
 - (BOOL)useFullSplitWindow { return NO; }
 - (NSWindow *)fullSplitWindow { return nil; }
 @end
+// The undo history is checked in run-annotation-undo.py; here it records nothing.
+@interface TSAnnotationLook : NSObject
++ (instancetype)lookOfAnnotation:(PDFAnnotation *)annotation;
+@end
+@implementation TSAnnotationLook
++ (instancetype)lookOfAnnotation:(PDFAnnotation *)annotation { return [self new]; }
+@end
+static NSUInteger TSAnnotationContent(PDFDocument *document) { return 0; }
+static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSUInteger contentBefore) {}
 ''' + rect + r'''
 @interface Probe : PDFView {
 @public
@@ -106,7 +120,9 @@ static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)delete:(id)sender {}
-''' + tools + select + reflect + r'''
+- (void)annotationWillChange {}
+- (void)endAnnotationDrag {}
+''' + tools + put + select + reflect + r'''
 @end
 
 int main(void) { @autoreleasepool {

@@ -12,6 +12,8 @@ fixture = max((n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) an
 fixture = fixture[:fixture.index('static void check(')]
 fixture = fixture.replace('-(void)reShowWithPath:(NSString*)path;', '-(void)reShowWithPath:(NSString*)path;\n-(void)reShowWithDocument:(PDFDocument*)document;')
 s=(root/'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
+# The annotations of the PDF shown before (run-annotation-undo.py checks them) are not part of this test.
+s = s.replace('\n    if (document != previousDocument)\n        [self annotationDocumentWillChange];', '', 1)
 def method(s, signature):
     a=s.rindex(signature); return s[a:s.index('\n}',a)+2]
 window_source=(root/'Sources/Windows/TSPreviewWindow.m').read_text()

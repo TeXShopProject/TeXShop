@@ -624,6 +624,15 @@
 /* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
 "Rotate All Page Views" = "旋转所有页面显示";
 
+/* Undo and Redo of the annotations in the Edit menu */
+"Add Annotation" = "添加注释";
+"Delete Annotation" = "删除注释";
+"Move Annotation" = "移动注释";
+"Resize Annotation" = "调整注释大小";
+"Change Annotation Text" = "更改注释文本";
+"Change Annotation Color" = "更改注释颜色";
+"Change Annotation Font" = "更改注释字体";
+
 /* Tab at the edge of the single window, over the source folded away */
 "Show Source" = "显示源代码";
 /* Tab at the edge of the single window, over the Preview folded away */

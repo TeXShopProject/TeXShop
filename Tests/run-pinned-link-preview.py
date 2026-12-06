@@ -35,6 +35,8 @@ parser.add_argument('--mutation', choices=['move-dismisses', 'stale-timer', 'oth
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
+# The annotations of the PDF shown before (run-annotation-undo.py checks them) are not part of this test.
+source = source.replace('\n    if (document != previousDocument)\n        [self annotationDocumentWillChange];', '', 1)
 def method(signature):
     start = source.rindex(signature)
     body = source[start:source.index('\n}', start) + 2]
@@ -534,10 +536,13 @@ DOCUMENTMETHODS
 - (void)keepPinnedLinkPreviewInView;
 - (void)closeOtherViewPinnedLinkPreview;
 - (NSUndoManager *)rotationUndoManager;
+- (BOOL)mayUndoOrRedo:(BOOL)redo;
 @end
 @implementation MyPDFKitView
-// Undo and Redo of the turns of the pages have their own test, run-preview-switch-views.py.
+// Undo and Redo of the turns of the pages have their own test, run-preview-switch-views.py, and those
+// of the annotations run-annotation-undo.py.
 - (NSUndoManager *)rotationUndoManager { return nil; }
+- (BOOL)mayUndoOrRedo:(BOOL)redo { return NO; }
 // The state kept for the next launch of TeXShop has its own test, run-preview-restore-state.py.
 - (void)previewStateChanged {}
 // The other view of Switch Views has its own test, run-preview-switch-views.py.

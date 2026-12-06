@@ -108,7 +108,8 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 names = ['TSAnnotationBar.h', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.h', 'TSAnnotationTextPopover.m',
          'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.h', 'TSDocumentWindowGlass.m', 'TSPreviewPanePlace.h',
-         'TSPreviewScrollerKeeper.h', 'TSPreviewScrollerKeeper.m', 'TSAnnotationGuard.h', 'TSAnnotationGuard.m']
+         'TSPreviewScrollerKeeper.h', 'TSPreviewScrollerKeeper.m', 'TSAnnotationGuard.h', 'TSAnnotationGuard.m',
+         'TSAnnotationHistory.h', 'TSAnnotationHistory.m']
 text = {n: source_file(root, n).read_text(encoding='utf-8') for n in names}
 # The sources whose order of calls is read below.
 order_text = {n: source_file(root, n).read_text(encoding='utf-8')
@@ -946,7 +947,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-annotation-toolbar-') as tmp:
     (tmp / 'MyPDFKitView.h').write_text(stub_view, encoding='utf-8')
     (tmp / 'probe.m').write_text(program, encoding='utf-8')
     sources = [tmp / n for n in ('probe.m', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.m', 'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.m',
-                                 'TSPreviewScrollerKeeper.m', 'TSAnnotationGuard.m')]
+                                 'TSPreviewScrollerKeeper.m', 'TSAnnotationGuard.m', 'TSAnnotationHistory.m')]
     build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-framework', 'Cocoa', '-framework', 'Quartz',
                             '-I', str(tmp), '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')],
                            capture_output=True, text=True)

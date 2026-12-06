@@ -627,6 +627,15 @@
 /* Undo and Redo in the Preview: Rotate All Page Views Clockwise or Counterclockwise (#81) */
 "Rotate All Page Views" = "Roteer weergave van alle pagina's";
 
+/* Undo and Redo of the annotations in the Edit menu */
+"Add Annotation" = "Voeg annotatie toe";
+"Delete Annotation" = "Verwijder annotatie";
+"Move Annotation" = "Verplaats annotatie";
+"Resize Annotation" = "Wijzig grootte van annotatie";
+"Change Annotation Text" = "Wijzig tekst van annotatie";
+"Change Annotation Color" = "Wijzig kleur van annotatie";
+"Change Annotation Font" = "Wijzig lettertype van annotatie";
+
 /* Tab at the edge of the single window, over the source folded away */
 "Show Source" = "Toon bron";
 /* Tab at the edge of the single window, over the Preview folded away */
