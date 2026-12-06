@@ -133,6 +133,8 @@ NS_SWIFT_NAME(TeXRootSearchModel)
 /// The find string or a rule cannot be used: the list is empty.
 @property (nonatomic, readonly, nullable) NSError *queryError;
 - (BOOL)isItemIncluded:(TSTeXRootSearchItem *)item inFile:(TSTeXRootSearchFileResult *)file;
+/// What identifies an item over searches (its line, its column, its text and what it is replaced with), within its file.
+- (NSString *)keyOfItem:(TSTeXRootSearchItem *)item;
 /// The checks of the items as they are now, for a background queue: what Replace All is approved with.
 - (BOOL (^)(TSTeXRootSearchItem *item, TSTeXRootSearchFileResult *file))inclusionSnapshot;
 /// The lines the item at `index` of `file` takes in the list (before or after, whichever is longer, in the mode of

@@ -676,6 +676,11 @@ static NSString *TSItemKey(TSTeXRootSearchItem *item)
     };
 }
 
+- (NSString *)keyOfItem:(TSTeXRootSearchItem *)item
+{
+    return TSItemKey(item);
+}
+
 - (BOOL)isItemIncluded:(TSTeXRootSearchItem *)item inFile:(TSTeXRootSearchFileResult *)file
 {
     if (self.mode == TSTeXRootSearchModeFind || file.searchOnlyReason != TSTeXRootSearchOnlyReasonNone)

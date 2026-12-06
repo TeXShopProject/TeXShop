@@ -1676,6 +1676,120 @@ static void TestFieldAppearance(void)
     TSAdvancedFindFieldStyle.provider = saved;
 }
 
+/// The item of a row: its file's path, its line and its column (the objects of a new list are new).
+static NSString *RowKey(TSTeXRootSearchWindowController *window, NSInteger row)
+{
+    id object = row >= 0 ? [window.resultsList objectAtRow:row] : nil;
+    if ([object isKindOfClass:[TSTeXRootSearchFileResult class]])
+        return ((TSTeXRootSearchFileResult *)object).source.file.relativePath;
+    if (![object isKindOfClass:[TSTeXRootSearchItem class]])
+        return @"(none)";
+    NSInteger heading = row;
+    while (heading > 0 && ![[window.resultsList objectAtRow:heading] isKindOfClass:[TSTeXRootSearchFileResult class]])
+        heading--;
+    TSTeXRootSearchItem *item = object;
+    return [NSString stringWithFormat:@"%@:%lu:%lu", RowKey(window, heading), (unsigned long)item.lineNumber, (unsigned long)item.range.location];
+}
+
+static NSArray<NSString *> *SelectedKeys(TSTeXRootSearchWindowController *window)
+{
+    NSMutableArray *keys = [NSMutableArray array];
+    [window.resultsList.tableView.selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
+        [keys addObject:RowKey(window, (NSInteger)row)];
+    }];
+    return keys;
+}
+
+static void SpinUntilListed(TSTeXRootSearchWindowController *window)
+{
+    TSTeXRootSearchModel *model = window.model;
+    Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.project && model.resultGeneration == model.generation; }, 30);
+    // The window follows the model one turn of the run loop later.
+    Spin(^BOOL { return NO; }, 0.05);
+    [window updateFromModel];
+}
+
+/// A file chosen in the list opens (§341, build 3567): the files are collected again and listed anew, and the row
+/// chosen stays chosen, on the same item, so that ⌘Y and the arrows go on from it. So when other rows come before it.
+static void TestSelectionKeptWhenListedAgain(void)
+{
+    TSAdvancedFindController *controller = MakeController();
+    controller.settings.findString = @"eq:main";
+    controller.settings.replaceString = @"eq:central";
+    controller.settings.options = 0;
+    NSURL *libraryDirectory = [NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@".sets"] isDirectory:YES];
+    TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:libraryDirectory];
+    TSTeXRootSearchWindowController *window = [[TSTeXRootSearchWindowController alloc] initWithFindController:controller library:library];
+    DelayRunsAtOnce = YES;
+    [OpenTexts removeAllObjects];
+    [ReadOnly removeAllObjects];
+    NSString *savedSignature = DocumentsSignature;
+    [window openForRootURL:RootURL() environment:Environment() mode:TSTeXRootSearchModeFind setName:nil];
+    TSTeXRootSearchModel *model = window.model;
+    SpinUntilListed(window);
+    NSTableView *table = window.resultsList.tableView;
+    NSInteger chosenRow = -1;
+    for (NSInteger row = 0; row < table.numberOfRows; row++)
+        if ([RowKey(window, row) hasPrefix:@"chapters/two.tex:"])
+            chosenRow = row;
+    Check(chosenRow > 0, @"the list has an item of chapters/two.tex");
+    NSString *chosen = RowKey(window, chosenRow);
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)chosenRow] byExtendingSelection:NO];
+
+    // The file chosen opens: the open documents changed, and the files are collected again.
+    OpenTexts[@"chapters/two.tex"] = [NSString stringWithContentsOfFile:[Folder stringByAppendingPathComponent:@"chapters/two.tex"] encoding:NSUTF8StringEncoding error:NULL];
+    DocumentsSignature = @"two opened";
+    NSUInteger collections = model.numberOfCollections;
+    [model openDocumentsDidChange];
+    SpinUntilListed(window);
+    Check(model.numberOfCollections > collections, @"opening a file collects the files again");
+    Check([SelectedKeys(window) isEqualToArray:@[chosen]],
+          [NSString stringWithFormat:@"the item chosen stays chosen when the files are listed again (%@ → %@)", chosen, SelectedKeys(window)]);
+    Check(table.selectedRow >= 0 && [RowKey(window, table.selectedRow) isEqualToString:chosen], @"and it is the row chosen last");
+
+    // Rows that come before it: it is still the same item that is chosen, on its new row.
+    Write(@"chapters/one.tex", @"% !TEX root = ../thesis.tex\n\\begin{equation}\\label{eq:main}\nwhich proves \\eqref{eq:main} for all $t$.\n% old: \\label{eq:main}\neq:main again\n");
+    DocumentsSignature = @"one written";
+    [model openDocumentsDidChange];
+    SpinUntilListed(window);
+    Check([SelectedKeys(window) isEqualToArray:@[chosen]] && table.selectedRow > chosenRow,
+          [NSString stringWithFormat:@"the item chosen stays chosen on its new row (%@ → %@)", chosen, SelectedKeys(window)]);
+
+    // Two rows chosen, the heading last: both stay, and the heading is the row chosen last.
+    NSInteger heading = [window.resultsList rowOfObject:ResultNamed(model, @"chapters/two.tex")];
+    NSInteger item = table.selectedRow;
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)item] byExtendingSelection:NO];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)heading] byExtendingSelection:YES];
+    NSArray *both = SelectedKeys(window);
+    DocumentsSignature = @"two closed";
+    [OpenTexts removeObjectForKey:@"chapters/two.tex"];
+    [model openDocumentsDidChange];
+    SpinUntilListed(window);
+    Check([SelectedKeys(window) isEqualToArray:both] && [RowKey(window, table.selectedRow) isEqualToString:@"chapters/two.tex"],
+          @"rows chosen stay chosen, and the row chosen last stays the last");
+
+    // Every row chosen (⌘A): every row of the new list is chosen.
+    [table selectAll:nil];
+    DocumentsSignature = @"two opened again";
+    OpenTexts[@"chapters/two.tex"] = [NSString stringWithContentsOfFile:[Folder stringByAppendingPathComponent:@"chapters/two.tex"] encoding:NSUTF8StringEncoding error:NULL];
+    [model openDocumentsDidChange];
+    SpinUntilListed(window);
+    Check(table.numberOfRows > 0 && table.selectedRowIndexes.count == (NSUInteger)table.numberOfRows, @"every row chosen stays chosen");
+
+    // An item that is gone: nothing else is chosen in its place.
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[window.resultsList rowOfObject:ResultNamed(model, @"chapters/one.tex")] + 4] byExtendingSelection:NO];
+    NSString *gone = RowKey(window, table.selectedRow);
+    Check([gone hasPrefix:@"chapters/one.tex:"], @"the item of the added line is chosen");
+    Write(@"chapters/one.tex", @"% !TEX root = ../thesis.tex\n\\begin{equation}\\label{eq:main}\nwhich proves \\eqref{eq:main} for all $t$.\n% old: \\label{eq:main}\n");
+    DocumentsSignature = @"one written back";
+    [model openDocumentsDidChange];
+    SpinUntilListed(window);
+    Check(table.selectedRowIndexes.count == 0, [NSString stringWithFormat:@"an item gone leaves nothing chosen (%@)", SelectedKeys(window)]);
+
+    [window close];
+    DocumentsSignature = savedSignature;
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
@@ -1693,6 +1807,7 @@ int main(int argc, const char *argv[])
             TestWindow(images);
             TestWindowWithoutSets();
             TestFieldAppearance();
+            TestSelectionKeptWhenListedAgain();
             TestEntry();
             TestKeyKeeper();
         } else if ([mode isEqualToString:@"language"]) {

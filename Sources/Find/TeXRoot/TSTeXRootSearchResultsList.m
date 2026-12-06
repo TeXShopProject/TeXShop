@@ -257,6 +257,35 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
     for (NSUInteger i = 0; sameFiles && i < files.count; i++)
         sameFiles = [files[i].source.file.identifier isEqual:self.files[i].source.file.identifier];
     NSPoint origin = self.scrollView.contentView.bounds.origin;
+    // The rows chosen are chosen again in the new list (reloadData forgets them), by what they show: the list is made
+    // anew when a file opens or closes, as when one is chosen here (⌘Y, Return, Space and the arrows act on them).
+    NSIndexSet *chosen = self.tableView.selectedRowIndexes;
+    BOOL allChosen = chosen.count > 0 && chosen.count == (NSUInteger)self.rowCount;
+    NSMutableSet *chosenHeadings = [NSMutableSet set];
+    NSMutableDictionary<id, NSMutableSet<NSString *> *> *chosenItems = [NSMutableDictionary dictionary];
+    __block id lastFile = nil;
+    __block NSString *lastKey = nil;
+    if (!allChosen) {
+        NSInteger last = self.tableView.selectedRow;
+        [chosen enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
+            TSTeXRootSearchFileResult *file = [self fileOfRow:(NSInteger)row];
+            id object = [self objectAtRow:(NSInteger)row], identifier = file.source.file.identifier;
+            if (!identifier)
+                return;
+            NSString *key = object == file ? nil : [self.model keyOfItem:(TSTeXRootSearchItem *)object];
+            if (key) {
+                NSMutableSet *keys = chosenItems[identifier] ?: [NSMutableSet set];
+                [keys addObject:key];
+                chosenItems[identifier] = keys;
+            } else {
+                [chosenHeadings addObject:identifier];
+            }
+            if ((NSInteger)row == last) {
+                lastFile = identifier;
+                lastKey = key;
+            }
+        }];
+    }
     self.files = files;
     self.starts.length = files.count * sizeof(NSUInteger);
     NSUInteger *starts = self.starts.mutableBytes;
@@ -276,6 +305,37 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
     self.wholePopover = nil;
     [self fitColumns];
     [self.tableView reloadData];
+    __block NSInteger lastRow = -1;
+    if (allChosen && self.rowCount > 0) {
+        [self.tableView selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, (NSUInteger)self.rowCount)] byExtendingSelection:NO];
+    } else if (chosen.count > 0) {
+        // Only the items of the files with a row chosen are looked at: the list may have 500,000 (spec §2.9).
+        NSMutableIndexSet *rows = [NSMutableIndexSet indexSet];
+        for (NSUInteger index = 0; index < files.count; index++) {
+            id identifier = files[index].source.file.identifier;
+            NSSet<NSString *> *keys = identifier ? chosenItems[identifier] : nil;
+            BOOL lastIsHere = [identifier isEqual:lastFile];
+            if ([chosenHeadings containsObject:identifier]) {
+                [rows addIndex:starts[index]];
+                if (lastIsHere && !lastKey)
+                    lastRow = (NSInteger)starts[index];
+            }
+            if (!keys)
+                continue;
+            [files[index].items enumerateObjectsUsingBlock:^(TSTeXRootSearchItem *item, NSUInteger position, BOOL *stop) {
+                NSString *key = [self.model keyOfItem:item];
+                if (![keys containsObject:key])
+                    return;
+                [rows addIndex:starts[index] + 1 + position];
+                if (lastIsHere && [key isEqualToString:lastKey])
+                    lastRow = (NSInteger)(starts[index] + 1 + position);
+            }];
+        }
+        [self.tableView selectRowIndexes:rows byExtendingSelection:NO];
+        // The row chosen last is chosen last again: Return and ⌘Y act on it.
+        if (lastRow >= 0)
+            [self.tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)lastRow] byExtendingSelection:YES];
+    }
     if (sameFiles)
         [self.scrollView.contentView scrollToPoint:origin];
     else
