@@ -676,9 +676,24 @@ static NSString *TSItemKey(TSTeXRootSearchItem *item)
     };
 }
 
-- (NSString *)keyOfItem:(TSTeXRootSearchItem *)item
+- (BOOL)isItem:(TSTeXRootSearchItem *)item sameAsItem:(TSTeXRootSearchItem *)other
 {
-    return TSItemKey(item);
+    // As TSItemKey compares them, without making the keys: the list asks it of every row chosen (spec §2.9).
+    if (item == other)
+        return YES;
+    if (item.lineNumber != other.lineNumber || !NSEqualRanges(item.beforeHighlight, other.beforeHighlight))
+        return NO;
+    NSString *replacement = item.replacement ?: @"", *otherReplacement = other.replacement ?: @"";
+    if (![replacement isEqualToString:otherReplacement])
+        return NO;
+    NSString *text = item.beforeText, *otherText = other.beforeText;
+    if ([text isEqualToString:otherText])
+        return YES;
+    NSRange highlight = item.beforeHighlight;
+    BOOL inText = NSMaxRange(highlight) <= text.length, inOther = NSMaxRange(highlight) <= otherText.length;
+    if (!inText || !inOther)
+        return !inText && !inOther && [text isEqualToString:otherText];
+    return [text compare:[otherText substringWithRange:highlight] options:NSLiteralSearch range:highlight] == NSOrderedSame;
 }
 
 - (BOOL)isItemIncluded:(TSTeXRootSearchItem *)item inFile:(TSTeXRootSearchFileResult *)file

@@ -1114,6 +1114,28 @@ static void TestMainThread(void)
     NSTimeInterval toggling = CFAbsoluteTimeGetCurrent() - start;
     printf("main thread: one item off in a list of %lu: %.0f ms\n", (unsigned long)model.numberOfItems, toggling * 1000);
     Check(toggling < 0.1, [NSString stringWithFormat:@"turning an item off keeps the main thread free (%.0f ms)", toggling * 1000]);
+    // Most of the rows chosen, then the files searched again (a file opens or closes): the rows are chosen again in
+    // the new list without stopping the main thread (Codex 1st audit of the list chosen again, F1).
+    {
+        NSTableView *table = window.resultsList.tableView;
+        NSUInteger rowCount = (NSUInteger)table.numberOfRows;
+        NSMutableIndexSet *half = [NSMutableIndexSet indexSet];
+        for (NSUInteger row = 0; row < rowCount; row += 2)
+            [half addIndex:row];
+        NSIndexSet *allButFirst = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(1, rowCount - 1)];
+        for (NSIndexSet *chosen in @[[NSIndexSet indexSet], half, allButFirst]) {
+            [window updateFromModel];
+            [table selectRowIndexes:chosen byExtendingSelection:NO];
+            id before = [window.resultsList objectAtRow:1];
+            NSTimeInterval again = LongestPause(^{ [model documentsDidChange]; }, ^BOOL {
+                return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation && [window.resultsList objectAtRow:1] != before;
+            });
+            printf("main thread: %lu rows chosen, listed again: longest pause %.0f ms\n", (unsigned long)chosen.count, again * 1000);
+            Check([table.selectedRowIndexes isEqualToIndexSet:chosen], [NSString stringWithFormat:@"the %lu rows chosen are chosen again (%lu)", (unsigned long)chosen.count, (unsigned long)table.selectedRowIndexes.count]);
+            Check(again < 0.1, [NSString stringWithFormat:@"choosing %lu rows again keeps the main thread free (%.0f ms)", (unsigned long)chosen.count, again * 1000]);
+        }
+        [table deselectAll:nil];
+    }
     // An open 10 MB document with 100,000 matches (spec §2.9): listed up to the limit per file without stopping.
     NSMutableString *bigOpen = [NSMutableString stringWithString:@"% !TEX root = ../thesis.tex\n"];
     while (bigOpen.length < 10000000)
@@ -1761,6 +1783,9 @@ static void TestSelectionKeptWhenListedAgain(void)
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)item] byExtendingSelection:NO];
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)heading] byExtendingSelection:YES];
     NSArray *both = SelectedKeys(window);
+    // Closed, and changed after them on the disk: they are looked for among the items found again.
+    NSString *two = [NSString stringWithContentsOfFile:[Folder stringByAppendingPathComponent:@"chapters/two.tex"] encoding:NSUTF8StringEncoding error:NULL];
+    Write(@"chapters/two.tex", [two stringByAppendingString:@"% a line added at the end\n"]);
     DocumentsSignature = @"two closed";
     [OpenTexts removeObjectForKey:@"chapters/two.tex"];
     [model openDocumentsDidChange];
@@ -1776,6 +1801,24 @@ static void TestSelectionKeptWhenListedAgain(void)
     SpinUntilListed(window);
     Check(table.numberOfRows > 0 && table.selectedRowIndexes.count == (NSUInteger)table.numberOfRows, @"every row chosen stays chosen");
 
+    // Every row chosen, the row chosen last in the middle: it stays the row chosen last (Codex 1st audit, F2).
+    NSInteger middle = [window.resultsList rowOfObject:ResultNamed(model, @"chapters/one.tex")] + 1;
+    [table deselectRow:middle];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)middle] byExtendingSelection:YES];
+    NSString *middleKey = RowKey(window, table.selectedRow);
+    Check(table.selectedRowIndexes.count == (NSUInteger)table.numberOfRows && table.selectedRow == middle && table.selectedRow < table.numberOfRows - 1,
+          @"every row is chosen, the last one in the middle");
+    DocumentsSignature = @"two closed again";
+    [OpenTexts removeObjectForKey:@"chapters/two.tex"];
+    [model openDocumentsDidChange];
+    SpinUntilListed(window);
+    Check(table.selectedRowIndexes.count == (NSUInteger)table.numberOfRows && [RowKey(window, table.selectedRow) isEqualToString:middleKey],
+          [NSString stringWithFormat:@"every row stays chosen, and the row chosen last stays the last (%@ → %@)", middleKey, RowKey(window, table.selectedRow)]);
+    // Only the appearance changes (the same items): the same.
+    [NSNotificationCenter.defaultCenter postNotificationName:TSAdvancedFindFieldStyleDidChangeNotification object:nil];
+    Check(table.selectedRowIndexes.count == (NSUInteger)table.numberOfRows && [RowKey(window, table.selectedRow) isEqualToString:middleKey],
+          @"and so when the appearance changes");
+
     // An item that is gone: nothing else is chosen in its place.
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[window.resultsList rowOfObject:ResultNamed(model, @"chapters/one.tex")] + 4] byExtendingSelection:NO];
     NSString *gone = RowKey(window, table.selectedRow);
@@ -1785,6 +1828,14 @@ static void TestSelectionKeptWhenListedAgain(void)
     [model openDocumentsDidChange];
     SpinUntilListed(window);
     Check(table.selectedRowIndexes.count == 0, [NSString stringWithFormat:@"an item gone leaves nothing chosen (%@)", SelectedKeys(window)]);
+
+    // Other matches in the same texts (the find string changed): nothing is chosen in place of the item chosen.
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)[window.resultsList rowOfObject:ResultNamed(model, @"chapters/one.tex")] + 1] byExtendingSelection:NO];
+    controller.settings.findString = @"q:main";
+    SpinUntilListed(window);
+    Check(table.numberOfRows > 0 && table.selectedRowIndexes.count == 0,
+          [NSString stringWithFormat:@"other matches of the same texts are not chosen in place of the item (%@)", SelectedKeys(window)]);
+    Write(@"chapters/two.tex", two);
 
     [window close];
     DocumentsSignature = savedSignature;
