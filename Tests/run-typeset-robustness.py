@@ -87,7 +87,8 @@ pieces = {
     'HELP_PATH': span('HelpDocuments.m', '- (IBAction)displayHelpForPackage:',
                       'displayPackageHelpTask = nil;\n\t}', '[env setObject: path forKey: @"PATH"];')
                  .split('\n', 2)[2],
-    'START_TASK': method(jobs, '- (BOOL) startTask: (NSTask*) task running:'),
+    'START_TASK': method(jobs, '- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine\n')
+                  + '\n' + method(jobs, '- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand:'),
     'KILL_RUNNING_TASKS': method(jobs, '- (void)killRunningTasks'),
     'PROCESS_GROUP_HELPERS': '\n'.join(optional_method(jobs, signature) for signature in (
         '- (void)recordProcessGroupOfTask:', '- (void)forgetProcessGroupOfTask:', '- (void)stopJobTask:')),

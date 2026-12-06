@@ -26,7 +26,17 @@ MUTATIONS = {
     # Return does not discard the changes.
     'discard-return': ('discard.keyEquivalent = @"";\n', ''),
     # The changes are lost: the sheet has the warning icon.
-    'unsaved-style': ('alert.alertStyle = NSAlertStyleCritical;\n\t[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) {\n\t\tif (response == NSAlertFirstButtonReturn)\n\t\t\t[self readFileInEncoding:', '[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) {\n\t\tif (response == NSAlertFirstButtonReturn)\n\t\t\t[self readFileInEncoding:'),
+    'unsaved-style': ('alert.alertStyle = NSAlertStyleCritical;\n\talert.icon = TSCriticalAlertApplicationIcon();\n\t[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) {\n\t\tif (response == NSAlertFirstButtonReturn)\n\t\t\t[self readFileInEncoding:', 'alert.icon = TSCriticalAlertApplicationIcon();\n\t[alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse response) {\n\t\tif (response == NSAlertFirstButtonReturn)\n\t\t\t[self readFileInEncoding:'),
+    # AppKit leaves the application icon out of a critical alert shown as a sheet: both alerts that warn of losing text
+    # set the warning triangle with the application icon themselves.
+    'unsaved-icon': ('\talert.icon = TSCriticalAlertApplicationIcon();\n\t[alert beginSheetModalForWindow', '\t[alert beginSheetModalForWindow'),
+    'failure-icon': ('\talert.icon = TSCriticalAlertApplicationIcon();\n\talert.messageText', '\talert.messageText'),
+    # The application icon itself would be left out of a sheet again: the icon is a copy of it.
+    'error-icon': ('\t\t\t\tif (alert.alertStyle == NSAlertStyleCritical)\n\t\t\t\t\talert.icon = TSCriticalAlertApplicationIcon();\n', ''),
+    'error-icon-always-warning': ('\t\t\t\tif (alert.alertStyle == NSAlertStyleCritical)\n\t\t\t\t\talert.icon', '\t\t\t\tif (alert.alertStyle == NSAlertStyleWarning)\n\t\t\t\t\talert.icon'),
+    'shared-icon': ('return [[NSImage imageNamed: NSImageNameApplicationIcon] copy];', 'return [NSImage imageNamed: NSImageNameApplicationIcon];'),
+    # The icon is the application icon, which AppKit puts on the triangle, not the triangle itself.
+    'caution-icon': ('return [[NSImage imageNamed: NSImageNameApplicationIcon] copy];', 'return [[NSImage imageNamed: NSImageNameCaution] copy];'),
     # A file read in a chosen encoding keeps the record of the encoding its comment could not read it in.
     'unreadable-keep': ('if (forcedEncoding == 0)\n\t\t\t_unreadableEncoding = 0;', '_unreadableEncoding = 0;'),
     # Undo of a conversion brings back the reinterpreted encoding.
@@ -226,6 +236,8 @@ static NSMutableArray *gPresentedErrors;
 + (instancetype)alertWithError:(NSError *)error {
  TSFakeAlert *alert = [self new];
  alert.messageText = error.localizedDescription;
+ // The style AppKit gives an alert made from the error (critical on recent systems).
+ alert.alertStyle = [NSAlert alertWithError:error].alertStyle;
  [alert addButtonWithTitle:@"OK"];
  return alert;
 }
@@ -264,6 +276,76 @@ static NSMutableArray *gPresentedErrors;
 }
 - (NSModalResponse)runModal { return [self answer]; }
 @end
+// The picture AppKit draws for a critical alert, laid out or begun as a sheet on a window that is never ordered (the
+// test installs TSInstallAppKitIsolation). Real NSAlerts, before NSAlert stands for the fake.
+static NSBitmapImageRep *TSCriticalAlertPicture(NSImage *icon, BOOL sheet, NSAppearance *appearance) {
+ NSAlert *alert = [NSAlert new];
+ alert.alertStyle = NSAlertStyleCritical;
+ alert.messageText = @"Test";
+ [alert addButtonWithTitle:@"OK"];
+ alert.icon = icon;
+ NSWindow *window = nil;
+ if (sheet) {
+  window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 400) styleMask:NSWindowStyleMaskTitled
+                                         backing:NSBackingStoreBuffered defer:YES];
+  window.releasedWhenClosed = NO;
+  [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {}];
+  // Nothing of this process is on screen: the sheet is begun on a window that is never ordered.
+  NSArray *onScreen = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
+  NSInteger own = 0;
+  for (NSDictionary *info in onScreen)
+   if ([info[(__bridge NSString *)kCGWindowOwnerPID] intValue] == NSProcessInfo.processInfo.processIdentifier) own++;
+  Check(own == 0, [NSString stringWithFormat:@"no window of the test is on screen (%ld)", (long)own]);
+ } else
+  [alert layout];
+ alert.window.appearance = appearance;
+ NSView *content = alert.window.contentView;
+ [content layoutSubtreeIfNeeded];
+ NSImageView *imageView = nil;
+ NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:content];
+ while (views.count && !imageView) {
+  NSView *view = views.lastObject;
+  [views removeLastObject];
+  if ([view isKindOfClass:NSImageView.class] && ((NSImageView *)view).image) imageView = (NSImageView *)view;
+  [views addObjectsFromArray:view.subviews];
+ }
+ NSBitmapImageRep *picture = nil;
+ if (imageView) {
+  picture = [imageView bitmapImageRepForCachingDisplayInRect:imageView.bounds];
+  [imageView cacheDisplayInRect:imageView.bounds toBitmapImageRep:picture];
+ }
+ if (window) {
+  [window endSheet:alert.window];
+  [window close];
+ }
+ return picture;
+}
+static double TSMeanPictureDifference(NSBitmapImageRep *a, NSBitmapImageRep *b) {
+ if (!a || !b || a.pixelsWide != b.pixelsWide || a.pixelsHigh != b.pixelsHigh) return INFINITY;
+ double sum = 0;
+ for (NSInteger y = 0; y < a.pixelsHigh; y++)
+  for (NSInteger x = 0; x < a.pixelsWide; x++) {
+   NSUInteger p[4] = {0}, q[4] = {0};
+   [a getPixel:p atX:x y:y];
+   [b getPixel:q atX:x y:y];
+   for (int k = 0; k < 4; k++) sum += labs((long)p[k] - (long)q[k]);
+  }
+ return sum / (a.pixelsWide * a.pixelsHigh * 4.0);
+}
+// The alert's icon makes AppKit draw, also as a sheet, the picture of a critical alert laid out without an icon: the
+// warning triangle with the application icon. In light and dark.
+static void CheckCautionWithBadge(NSImage *icon, NSString *what) {
+ Check(icon != nil, [NSString stringWithFormat:@"%@: the alert has an icon", what]);
+ if (!icon) return;
+ for (NSAppearanceName name in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]) {
+  NSAppearance *appearance = [NSAppearance appearanceNamed:name];
+  NSBitmapImageRep *standard = TSCriticalAlertPicture(nil, NO, appearance);
+  double sheet = TSMeanPictureDifference(TSCriticalAlertPicture(icon, YES, appearance), standard);
+  double alone = TSMeanPictureDifference(TSCriticalAlertPicture(icon, NO, appearance), standard);
+  Check(sheet < 1 && alone < 1, [NSString stringWithFormat:@"%@: the triangle with the application icon in %@, as a sheet (%.2f) and alone (%.2f)",
+        what, name, sheet, alone]);
+ }
+}
 #define NSAlert TSFakeAlert
 // TSHelpAnchor gives the recorded alert its help button as it does a real one; that the button opens TeXShop's
 // help book is run-encoding-help-anchor.py.
@@ -780,6 +862,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   TSDocument *d = Open(@"fail.tex", Latin1("caf\xE9\n"), L1);
   Choose(d, U8, @[@1, @0]);
   TSFakeAlert *a = AlertAt(1);
+  CheckCautionWithBadge(a.icon, @"failure");
   Check(gAlerts.count == 2 && a.alertStyle == NSAlertStyleCritical &&
         [a.messageText isEqual:@"The document could not be reinterpreted using text encoding \u201CUTF-8 Unicode\u201D."] &&
         [a.informativeText isEqual:@"The document may have been saved using a different text encoding, or it may not be a text file."] &&
@@ -798,6 +881,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   Check([a.informativeText isEqual:@"The encoding specified by \u201C% !TEX encoding = UTF-8\u201D in the file differs from the selected encoding."],
         [NSString stringWithFormat:@"header: the alert quotes the line (%@)", a.informativeText]);
   Check(a.alertStyle == NSAlertStyleCritical && d->_encoding == U8 && [Text(d) isEqual:@"abc\n"], @"header: nothing changes");
+  CheckCautionWithBadge(a.icon, @"header");
   CheckCounts(1, 1, @"header");
   Check(a.accessesEnded == 1 && a.activitiesEnded == 0, @"header: file access ends before the alert, the activity after it");
   // The comment that names the chosen encoding itself.
@@ -821,7 +905,8 @@ int main(int argc, char **argv) { @autoreleasepool {
         [Titles(a) isEqual:(@[@"Reinterpret: Discard Changes", @"Cancel"])], @"edited: the sheet");
   Check([a.buttons[0].keyEquivalent isEqual:@""] && a.buttons[0].hasDestructiveAction && [a.buttons[1].keyEquivalent isEqual:@"\e"],
         @"edited: Return does not discard; Discard is destructive; Escape cancels");
-  Check(a.alertStyle == NSAlertStyleCritical && a.icon == nil && !a.showsHelp, @"edited: the warning icon, no help");
+  Check(a.alertStyle == NSAlertStyleCritical && !a.showsHelp, @"edited: the warning icon, no help");
+  CheckCautionWithBadge(a.icon, @"edited");
   Check([Text(d) hasPrefix:@"typed "] && d.isDocumentEdited && d->_encoding == L1, @"edited: Cancel keeps the changes");
   CheckCounts(1, 0, @"edited: Cancel");
   Choose(d, MR, @[@1, @0]);
@@ -849,6 +934,13 @@ int main(int argc, char **argv) { @autoreleasepool {
   [[NSFileManager defaultManager] removeItemAtPath:PathFor(@"missing.tex") error:NULL];
   Choose(d, L1, @[@1, @0]);
   Check(gAlerts.count == 2 && [AlertAt(1).messageText isEqual:@"The document doesn\u2019t have a file to reinterpret."], @"missing: the error");
+  // A critical error alert shows the triangle with the application icon too; any other keeps AppKit's own picture.
+  if (AlertAt(1).alertStyle == NSAlertStyleCritical)
+   CheckCautionWithBadge(AlertAt(1).icon, @"missing");
+  else
+   Check(AlertAt(1).icon == nil, @"missing: a warning keeps AppKit's picture");
+  if (@available(macOS 26, *))
+   Check(AlertAt(1).alertStyle == NSAlertStyleCritical, @"missing: AppKit makes the error alert critical");
   Check(d->_encoding == U8 && [Text(d) isEqual:@"abc\n"], @"missing: nothing changes");
   CheckCounts(1, 1, @"missing");
   Check(AlertAt(1).accessesEnded == 1 && AlertAt(1).activitiesEnded == 0, @"missing: file access ends before the alert");

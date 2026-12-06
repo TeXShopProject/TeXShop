@@ -42,19 +42,26 @@ from source_tree import source_file
 root = Path(__file__).resolve().parents[1]
 s = (root / 'Sources/Preview/MyPDFKitView-Annotations.m').read_text(encoding='utf-8')
 popover = source_file(root, 'TSAnnotationTextPopover.m').read_text(encoding='utf-8')
+history = source_file(root, 'TSAnnotationHistory.m').read_text(encoding='utf-8')
+
+# The loop that takes off what is not in its place on the page.
+ARRANGE = ("        if (kept == now.count)\n            break;\n        for (NSUInteger i = kept; i < now.count; i++) {\n"
+           "            // A note's popup is taken off first: taken off with the note, an open one is still saved.\n"
+           "            PDFAnnotation *popup = now[i].popup;\n            if (popup != nil && [now indexOfObjectIdenticalTo:popup] != NSNotFound)\n"
+           "                [page removeAnnotation:popup];\n            [page removeAnnotation:now[i]];\n        }\n")
 
 MUTATIONS = {
-    'no-redraw': ('s', '    NSUInteger index = [annotations indexOfObjectIdenticalTo: annotation];\n',
-                  '    NSUInteger index = NSNotFound; (void)annotations;\n'),
+    'no-redraw': ('s', '    if ([annotations indexOfObjectIdenticalTo: annotation] == NSNotFound)\n', '    if (YES)\n'),
     'redraw-unsplit': ('s', '        || [first window] == nil || [second window] == nil)\n        return;\n',
                        '        || NO)\n        { if (first == nil) return; }\n'),
     'redraw-while-dragging': ('s', '    if (_activeAnnotation && ! _dragging)\n', '    if (_activeAnnotation)\n'),
-    'no-redraw-after-drag': ('s', '            if (dragged && _activeAnnotation)\n', '            if (NO && dragged && _activeAnnotation)\n'),
+    'no-redraw-after-drag': ('s', '    if (_dragEditContent != _dragContent)\n        [self annotationAppearanceChanged: moved];\n', ''),
     'popover-no-redraw': ('popover', '            [(id<TSAnnotationSelecting>)view annotationAppearanceChanged:annotation];', '            ;'),
-    'popup-comes-back': ('s', '            for (NSUInteger j = at + 1; j < [added count]; j++)\n                [page removeAnnotation: added[j]];', '            ;'),
-    'popup-not-in-place': ('s', '            for (NSUInteger j = at + 1; j < [added count]; j++)\n                [page removeAnnotation: added[j]];', '            for (NSUInteger j = at + 1; j < [added count]; j++)\n                if ([annotations indexOfObjectIdenticalTo: added[j]] == NSNotFound) [page removeAnnotation: added[j]];'),
-    'only-the-one': ('s', '        if (kept == [now count])\n            break;\n        for (NSUInteger i = kept; i < [now count]; i++)\n            [page removeAnnotation: now[i]];\n', '        break;\n'),
-    'only-from-the-changed-one': ('s', '            [page removeAnnotation: now[i]];\n    }\n', '            [page removeAnnotation: now[i]];\n        break;\n    }\n'),
+    'popup-comes-back': ('history', '            for (NSUInteger j = at + 1; j < added.count; j++)\n                [page removeAnnotation:added[j]];', '            ;'),
+    'popup-not-in-place': ('history', '            for (NSUInteger j = at + 1; j < added.count; j++)\n                [page removeAnnotation:added[j]];',
+                           '            for (NSUInteger j = at + 1; j < added.count; j++)\n                if ([order indexOfObjectIdenticalTo:added[j]] == NSNotFound) [page removeAnnotation:added[j]];'),
+    'only-the-one': ('history', ARRANGE, '        break;\n'),
+    'only-from-the-changed-one': ('history', ARRANGE, ARRANGE + '        break;\n'),
     'streams-one-part': ('s', '          [self annotationAppearanceChanged: [annotations firstObject]];\n', ''),
     'no-mark-redraw': ('s', '    [first setNeedsDisplay: YES];\n    [second setNeedsDisplay: YES];\n', ''),
 }
@@ -63,6 +70,8 @@ if mutation:
     where, old, new = MUTATIONS[mutation]
     if where == 's':
         s = replace_counted(s, old, new, mutation)
+    elif where == 'history':
+        history = replace_counted(history, old, new, mutation)
     else:
         popover = replace_counted(popover, old, new, mutation)
 
@@ -75,6 +84,7 @@ select = between('- (void) selectAnnotation: (PDFAnnotation *) annotation', '- (
 rect = between('static NSRect RectPlusScale', '\n}\n') + '\n}\n'
 reflect = between('- (void) reflectFont', '// ----------------------------------------------------------------------------------------------------------- changeFont')
 inside = between('- (BOOL) specialPointInRect: (NSPoint)point : (NSRect)bounds', '- (void) setEditMode: (id)sender')
+seen = between('// PDFKit does not draw a closed Popup annotation', '- (BOOL) isTextLine')
 down = between('- (BOOL)annotationMouseDown: (NSEvent *)theEvent', '// -------------------------------------------------------------------------------------------------------- mouseDragged')
 drag = between('- (BOOL) annotationMouseDragged: (NSEvent *)theEvent', '// ------------------------------------------------------------------------------------------------------------- mouseUp')
 up = between('- (BOOL) annotationMouseUp: (NSEvent *)theEvent', '// ------------------------------------------------------------------------------------------------------------- keyDown')
@@ -149,7 +159,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 - (PDFAnnotation *)selectedAnnotationForEditing { return _activeAnnotation; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (BOOL)isPopup:(PDFAnnotation *)a { return [a.type isEqualToString:@"Text"]; }
-- (BOOL)isTextLine:(PDFAnnotation *)a { return NO; }
+''' + seen + r'''- (BOOL)isTextLine:(PDFAnnotation *)a { return NO; }
 - (BOOL)isCircleOrSquare:(PDFAnnotation *)a { return NO; }
 - (NSRect)lineEndRectFromBounds:(NSRect)bounds { return NSZeroRect; }
 - (NSRect)resizeThumbForRect:(NSRect)rect rotation:(int)rotation { return NSZeroRect; }
@@ -396,11 +406,12 @@ int main(void) { @autoreleasepool {
 with tempfile.TemporaryDirectory(prefix='texshop-annotation-split-redraw-') as tmp:
     p = Path(tmp)
     (p / 'main.m').write_text(source, encoding='utf-8')
+    (p / 'TSAnnotationHistory.m').write_text(history, encoding='utf-8')
     (p / 'TSAnnotationTextPopover.m').write_text(popover, encoding='utf-8')
     preview = source_file(root, 'TSAnnotationTextPopover.m').parent
     build = subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-I', str(preview), '-fobjc-arc', '-w', '-mmacosx-version-min=14.0',
                             '-framework', 'Cocoa', '-framework', 'Quartz', str(p / 'main.m'), str(p / 'TSAnnotationTextPopover.m'),
-                            str(source_file(root, 'TSAnnotationGuard.m')), str(source_file(root, 'TSAnnotationHistory.m')), '-o', str(p / 'probe')],
+                            str(source_file(root, 'TSAnnotationGuard.m')), str(p / 'TSAnnotationHistory.m'), '-o', str(p / 'probe')],
                            capture_output=True, text=True)
     if build.returncode:
         broken('the probe did not compile: ' + build.stderr[-2000:])

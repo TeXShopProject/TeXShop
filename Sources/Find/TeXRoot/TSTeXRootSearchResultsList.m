@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSTeXRootSearchResultsList.h"
 #import "TSAdvancedFindController.h"
+#import <stdatomic.h>
 
 #define TSLocalized TSAdvancedFindLocalized
 
 static const NSUInteger TSShownLines = TSTeXRootSearchMaximumShownLines;
 /// A wait before the whole change is built, set by the tests to change the list meanwhile.
 static NSTimeInterval TSWholeChangeTestDelay;
+/// Set by the tests: the rows chosen are not looked for on a background queue until it is let go of.
+static atomic_bool TSChoosingAgainTestHold;
+/// Up to how many items chosen are looked for in the files changed on the main thread when the list is made anew.
+static const NSUInteger TSChoosingAgainAtOnce = 20000;
 /// Characters kept before a match whose line starts are cut so that the match shows in its column ("…" in their place).
 static const NSUInteger TSLeadKept = 8;
 
@@ -46,6 +51,8 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
 @property (nonatomic, copy, nullable) void (^spaceHandler)(void);
 @property (nonatomic, copy, nullable) void (^returnHandler)(void);
 @property (nonatomic, copy, nullable) void (^wholeHandler)(void);
+/// A press of the mouse on a row (-1: none), before the table follows it.
+@property (nonatomic, copy, nullable) void (^pressHandler)(NSInteger row);
 @end
 
 @implementation TSTeXRootSearchResultsTableView
@@ -67,6 +74,13 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
         return;
     }
     [super keyDown:event];
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    if (self.pressHandler)
+        self.pressHandler([self rowAtPoint:[self convertPoint:event.locationInWindow fromView:nil]]);
+    [super mouseDown:event];
 }
 
 @end
@@ -125,6 +139,34 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
 }
 @end
 
+/// The rows chosen in a list, by what they show: by the identifier of their file, its result then and the places of
+/// the items chosen in it (1 + their positions); the place of the row chosen last; whether all the items were chosen.
+@interface TSTeXRootChosenRows : NSObject
+@property (nonatomic, readonly, copy) NSDictionary<id, TSTeXRootSearchFileResult *> *files;
+@property (nonatomic, readonly, copy) NSDictionary<id, NSIndexSet *> *places;
+@property (nonatomic, readonly, nullable) id lastFile;
+@property (nonatomic, readonly) NSUInteger lastPlace;
+@property (nonatomic, readonly) BOOL allChosen;
+- (instancetype)initWithFiles:(NSDictionary<id, TSTeXRootSearchFileResult *> *)files places:(NSDictionary<id, NSIndexSet *> *)places
+                     lastFile:(nullable id)lastFile lastPlace:(NSUInteger)lastPlace allChosen:(BOOL)allChosen NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+@implementation TSTeXRootChosenRows
+- (instancetype)initWithFiles:(NSDictionary<id, TSTeXRootSearchFileResult *> *)files places:(NSDictionary<id, NSIndexSet *> *)places
+                     lastFile:(nullable id)lastFile lastPlace:(NSUInteger)lastPlace allChosen:(BOOL)allChosen
+{
+    if (!(self = [super init]))
+        return nil;
+    _files = [files copy];
+    _places = [places copy];
+    _lastFile = lastFile;
+    _lastPlace = lastPlace;
+    _allChosen = allChosen;
+    return self;
+}
+@end
+
 @interface TSTeXRootSearchResultsList ()
 @property (nonatomic, readonly) TSTeXRootSearchModel *model;
 @property (nonatomic, readwrite) NSScrollView *scrollView;
@@ -139,6 +181,13 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
 @property (nonatomic) NSUInteger wholeRequest;
 /// The generation the whole change shown, or being made, was asked for.
 @property (nonatomic) NSUInteger wholeGeneration;
+/// Counts the lists made: rows looked for on a background queue are chosen only in the list they were looked for.
+@property (nonatomic) NSUInteger listNumber;
+/// Rows chosen still being looked for on a background queue: looked for again if the list is made anew before.
+@property (nonatomic, strong, nullable) TSTeXRootChosenRows *pendingChoice;
+/// Counts the changes of the rows chosen (a click, the keys, the list choosing again): rows looked for on a background
+/// queue are not chosen after one made since the list was made.
+@property (nonatomic) NSUInteger selectionChanges;
 @end
 
 @implementation TSTeXRootSearchResultsList
@@ -156,6 +205,7 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
     table.spaceHandler = ^{ [weakSelf toggleSelectedItems]; };
     table.returnHandler = ^{ [weakSelf showClickedItem:NO selected:YES]; };
     table.wholeHandler = ^{ [weakSelf showWholeChangeOfRow:weakSelf.tableView.selectedRow]; };
+    table.pressHandler = ^(NSInteger row) { [weakSelf rowPressed:row]; };
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
     NSMenuItem *whole = [menu addItemWithTitle:TSLocalized(@"TeXRootSearch.ShowAll", @"Show All Lines") action:@selector(showWholeChange:) keyEquivalent:@"y"];
     whole.keyEquivalentModifierMask = NSEventModifierFlagCommand;
@@ -250,6 +300,93 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
 
 #pragma mark Rows
 
+/// Whether `item` is at an earlier line or column than `other`, both of the same file.
+static BOOL TSItemComesBefore(TSTeXRootSearchItem *item, TSTeXRootSearchItem *other)
+{
+    if (item.lineNumber != other.lineNumber)
+        return item.lineNumber < other.lineNumber;
+    return item.beforeHighlight.location < other.beforeHighlight.location;
+}
+
+/// The rows, in a file listed anew from `start`, of the items at `places` (1 + their positions) in the file as it was
+/// listed before: each is looked for among the items after, both in the order of the text, so of their lines and
+/// columns, from where the one before was found. `lastPlace` is the place of the row chosen last (0: none here); its row
+/// is put in `lastRow`. Pure, for a background queue.
+static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<TSTeXRootSearchItem *> *after, NSIndexSet *places,
+                               NSUInteger start, NSUInteger lastPlace, NSInteger *lastRow)
+{
+    NSMutableIndexSet *rows = [NSMutableIndexSet indexSet];
+    NSUInteger next = 0;
+    for (NSUInteger place = places.firstIndex; place != NSNotFound; place = [places indexGreaterThanIndex:place]) {
+        if (place == 0 || place - 1 >= before.count)
+            continue;
+        TSTeXRootSearchItem *item = before[place - 1];
+        while (next < after.count && TSItemComesBefore(after[next], item))
+            next++;
+        for (NSUInteger candidate = next; candidate < after.count && !TSItemComesBefore(item, after[candidate]); candidate++)
+            if ([TSTeXRootSearchModel isItem:item sameAsItem:after[candidate]]) {
+                [rows addIndex:start + 1 + candidate];
+                if (place == lastPlace)
+                    *lastRow = (NSInteger)(start + 1 + candidate);
+                break;
+            }
+    }
+    return rows;
+}
+
+/// The rows chosen now, by what they show.
+- (TSTeXRootChosenRows *)chosenRowsNow
+{
+    NSIndexSet *chosen = self.tableView.selectedRowIndexes;
+    // All the items chosen (⌘A): all are chosen again. A single item is chosen again only as itself.
+    BOOL allChosen = chosen.count > 1 && chosen.count == (NSUInteger)self.rowCount - self.files.count;
+    NSArray<TSTeXRootSearchFileResult *> *oldFiles = self.files;
+    // By the identifier of their file: its result before, and the rows chosen in it (1 + the position of an item).
+    // When all the items are chosen, only the row chosen last is kept: all are chosen again.
+    NSMutableDictionary<id, TSTeXRootSearchFileResult *> *chosenFiles = [NSMutableDictionary dictionary];
+    NSMutableDictionary<id, NSMutableIndexSet *> *chosenRows = [NSMutableDictionary dictionary];
+    id lastFile = nil;
+    NSUInteger lastPlace = 0;
+    NSInteger last = self.tableView.selectedRow;
+    if (last >= 0 && last < self.rowCount) {
+        NSUInteger index = [self fileIndexOfRow:last];
+        lastFile = oldFiles[index].source.file.identifier;
+        lastPlace = (NSUInteger)last - ((const NSUInteger *)self.starts.bytes)[index];
+    }
+    __block NSUInteger keptIndex = NSNotFound;
+    __block NSMutableIndexSet *kept = nil;
+    void (^keep)(NSUInteger, NSRange) = ^(NSUInteger index, NSRange places) {
+        if (index != keptIndex) {
+            keptIndex = index;
+            id identifier = oldFiles[index].source.file.identifier;
+            kept = identifier ? chosenRows[identifier] : nil;
+            if (identifier && !kept) {
+                kept = [NSMutableIndexSet indexSet];
+                chosenRows[identifier] = kept;
+                chosenFiles[identifier] = oldFiles[index];
+            }
+        }
+        [kept addIndexesInRange:places];
+    };
+    if (allChosen) {
+        if (lastFile)
+            keep([self fileIndexOfRow:last], NSMakeRange(lastPlace, 1));
+    } else {
+        const NSUInteger *oldStarts = self.starts.bytes;
+        __block NSUInteger index = 0;
+        [chosen enumerateRangesUsingBlock:^(NSRange range, BOOL *stop) {
+            for (NSUInteger row = range.location; row < NSMaxRange(range);) {
+                while (index + 1 < oldFiles.count && oldStarts[index + 1] <= row)
+                    index++;
+                NSUInteger end = MIN(NSMaxRange(range), oldStarts[index] + 1 + oldFiles[index].items.count);
+                keep(index, NSMakeRange(row - oldStarts[index], end - row));
+                row = end;
+            }
+        }];
+    }
+    return [[TSTeXRootChosenRows alloc] initWithFiles:chosenFiles places:chosenRows lastFile:lastFile lastPlace:lastPlace allChosen:allChosen];
+}
+
 - (void)reload
 {
     NSArray<TSTeXRootSearchFileResult *> *files = self.model.results;
@@ -257,6 +394,17 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
     for (NSUInteger i = 0; sameFiles && i < files.count; i++)
         sameFiles = [files[i].source.file.identifier isEqual:self.files[i].source.file.identifier];
     NSPoint origin = self.scrollView.contentView.bounds.origin;
+    // The rows chosen are chosen again in the new list (reloadData forgets them), by what they show: the list is made
+    // anew when a file opens or closes, as when one is chosen here (⌘Y, Return, Space and the arrows act on them).
+    // Rows still being looked for (none chosen since) are looked for again in this list.
+    TSTeXRootChosenRows *choice = self.pendingChoice ?: [self chosenRowsNow];
+    self.pendingChoice = nil;
+    NSDictionary<id, TSTeXRootSearchFileResult *> *chosenFiles = choice.files;
+    NSDictionary<id, NSIndexSet *> *chosenRows = choice.places;
+    id lastFile = choice.lastFile;
+    NSUInteger lastPlace = choice.lastPlace;
+    BOOL allChosen = choice.allChosen;
+    NSArray<TSTeXRootSearchFileResult *> *oldFiles = self.files;
     self.files = files;
     self.starts.length = files.count * sizeof(NSUInteger);
     NSUInteger *starts = self.starts.mutableBytes;
@@ -276,11 +424,114 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
     self.wholePopover = nil;
     [self fitColumns];
     [self.tableView reloadData];
+    self.listNumber++;
+    NSInteger lastRow = -1;
+    NSMutableIndexSet *rows = [NSMutableIndexSet indexSet];
+    NSMutableArray<NSArray *> *searches = [NSMutableArray array];
+    NSUInteger searched = 0;
+    if (allChosen && self.rowCount > 0)
+        [rows addIndexes:[self itemRowsIn:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, (NSUInteger)self.rowCount)]]];
+    // Only the files with a row chosen are looked at, each once in the order of its items: the list may have 500,000
+    // (spec §2.9).
+    for (NSUInteger index = 0; chosenRows.count > 0 && index < files.count; index++) {
+        id identifier = files[index].source.file.identifier;
+        NSIndexSet *places = identifier ? chosenRows[identifier] : nil;
+        if (!places)
+            continue;
+        NSArray<TSTeXRootSearchItem *> *before = chosenFiles[identifier].items, *after = files[index].items;
+        BOOL lastIsHere = [identifier isEqual:lastFile];
+        NSUInteger start = starts[index];
+        if (before == after) {
+            // The same items (the appearance changed, or the file was not searched again): the same places.
+            [places enumerateRangesUsingBlock:^(NSRange range, BOOL *stop) {
+                [rows addIndexesInRange:NSMakeRange(start + range.location, range.length)];
+            }];
+            if (lastIsHere)
+                lastRow = (NSInteger)(start + lastPlace);
+            continue;
+        }
+        // The same text searched again for the same items: the same places, when the items chosen have the same
+        // ranges, lines, columns, highlights and replacements (a match and a hunk of the same range are not the same).
+        if (before.count == after.count && [chosenFiles[identifier].source.text isEqualToString:files[index].source.text]) {
+            __block BOOL same = YES;
+            [places enumerateIndexesUsingBlock:^(NSUInteger place, BOOL *stop) {
+                if (place == 0)
+                    return;
+                TSTeXRootSearchItem *item = before[place - 1], *other = after[place - 1];
+                NSString *replacement = item.replacement ?: @"", *otherReplacement = other.replacement ?: @"";
+                same = NSEqualRanges(item.range, other.range) && item.lineNumber == other.lineNumber
+                       && NSEqualRanges(item.beforeHighlight, other.beforeHighlight) && [replacement isEqualToString:otherReplacement];
+                *stop = !same;
+            }];
+            if (same) {
+                [places enumerateRangesUsingBlock:^(NSRange range, BOOL *stop) {
+                    [rows addIndexesInRange:NSMakeRange(start + range.location, range.length)];
+                }];
+                if (lastIsHere)
+                    lastRow = (NSInteger)(start + lastPlace);
+                continue;
+            }
+        }
+        [searches addObject:@[before, after, places, @(start), @(lastIsHere ? lastPlace : 0)]];
+        searched += places.count;
+    }
+    // Items looked for in files changed: here when they are few, otherwise on a background queue, and chosen then if
+    // the list and the rows chosen are still those of now (spec §2.9: 500,000 items would stop the main thread).
+    BOOL later = searched > TSChoosingAgainAtOnce;
+    if (!later) {
+        for (NSArray *search in searches)
+            [rows addIndexes:TSRowsFound(search[0], search[1], search[2], [search[3] unsignedIntegerValue], [search[4] unsignedIntegerValue], &lastRow)];
+    }
+    // Set even when none is found, so that no row chosen before stays chosen.
+    [self.tableView selectRowIndexes:[self itemRowsIn:rows] byExtendingSelection:NO];
+    // The row chosen last is chosen last again: Return and ⌘Y act on it.
+    if (lastRow >= 0 && [rows containsIndex:(NSUInteger)lastRow])
+        [self.tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)lastRow] byExtendingSelection:YES];
+    if (later) {
+        // Until they are found, the rows chosen are those of `choice`: a list made anew looks for them again.
+        self.pendingChoice = choice;
+        NSUInteger listNumber = self.listNumber, changes = self.selectionChanges;
+        NSInteger lastNow = self.tableView.selectedRow;
+        __weak typeof(self) weakSelf = self;
+        // One after the other: rows looked for in a list are always found before those of a list made after it.
+        static dispatch_queue_t queue;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            queue = dispatch_queue_create("TSTeXRootSearchResultsList.choosingAgain",
+                                          dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
+        });
+        dispatch_async(queue, ^{
+            while (atomic_load(&TSChoosingAgainTestHold))
+                usleep(5000);
+            NSMutableIndexSet *found = [NSMutableIndexSet indexSet];
+            NSInteger foundLast = -1;
+            for (NSArray *search in searches)
+                [found addIndexes:TSRowsFound(search[0], search[1], search[2], [search[3] unsignedIntegerValue], [search[4] unsignedIntegerValue], &foundLast)];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                typeof(self) list = weakSelf;
+                NSTableView *table = list.tableView;
+                if (!list || list.listNumber != listNumber || list.selectionChanges != changes)
+                    return; // listed anew (and looked for again), or other rows chosen since
+                list.pendingChoice = nil;
+                if (found.count > 0)
+                    [table selectRowIndexes:found byExtendingSelection:YES];
+                NSInteger last = foundLast >= 0 ? foundLast : lastNow;
+                if (last >= 0)
+                    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)last] byExtendingSelection:YES];
+            });
+        });
+    }
     if (sameFiles)
         [self.scrollView.contentView scrollToPoint:origin];
     else
         [self.tableView scrollRowToVisible:0];
     [self.scrollView reflectScrolledClipView:self.scrollView.contentView];
+    // The items listed before are let go of off the main thread, once this is done with them: there may be 500,000
+    // (spec §2.9), made on a background queue too.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        (void)oldFiles.count;
+        (void)chosenFiles.count;
+    });
 }
 
 /// The index of the file whose heading is at or before `row`.
@@ -345,6 +596,51 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
 - (BOOL)tableView:(NSTableView *)tableView isGroupRow:(NSInteger)row
 {
     return [[self objectAtRow:row] isKindOfClass:[TSTeXRootSearchFileResult class]];
+}
+
+/// The rows of the items, without the headings of the files.
+- (NSIndexSet *)itemRowsIn:(NSIndexSet *)rows
+{
+    NSMutableIndexSet *items = [rows mutableCopy];
+    const NSUInteger *starts = self.starts.bytes;
+    for (NSUInteger index = 0; index < self.files.count; index++)
+        [items removeIndex:starts[index]];
+    return items;
+}
+
+/// Rows chosen by a click, a drag or the keys, as soon as they change: rows still being looked for are not chosen
+/// after them. The list choosing rows again counts too, but before it keeps the count for the rows it looks for.
+- (void)tableViewSelectionDidChange:(NSNotification *)notification
+{
+    [self rowsChosenChanged];
+}
+
+- (void)tableViewSelectionIsChanging:(NSNotification *)notification
+{
+    [self rowsChosenChanged];
+}
+
+- (void)rowsChosenChanged
+{
+    self.selectionChanges++;
+    self.pendingChoice = nil;
+}
+
+/// A press on an item chooses it (or starts a drag from it) even when it is the row chosen already, and a press below
+/// the rows chooses none even when none is chosen: nothing chosen changes, but rows still being looked for are not
+/// chosen after it. A press on a heading chooses nothing.
+- (void)rowPressed:(NSInteger)row
+{
+    if (row < 0 || [[self objectAtRow:row] isKindOfClass:[TSTeXRootSearchItem class]])
+        [self rowsChosenChanged];
+}
+
+/// A file's heading is never chosen, by a click, the arrows, Shift, ⌘ or ⌘A: the arrows go from item to item, and a
+/// click on a heading leaves the rows chosen as they are (a heading chosen would not show it, §341).
+- (NSIndexSet *)tableView:(NSTableView *)tableView selectionIndexesForProposedSelection:(NSIndexSet *)proposed
+{
+    NSIndexSet *items = [self itemRowsIn:proposed];
+    return items.count == 0 && proposed.count > 0 ? tableView.selectedRowIndexes : items;
 }
 
 #pragma mark Texts
@@ -623,7 +919,7 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
         [self refreshRows:[NSIndexSet indexSetWithIndex:(NSUInteger)row]];
 }
 
-/// Space: the selected items (and the items of selected headings) go off when all are on, on otherwise.
+/// Space: the selected items go off when all are on, on otherwise.
 - (void)toggleSelectedItems
 {
     if (self.model.mode == TSTeXRootSearchModeFind)
@@ -637,16 +933,14 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
         TSTeXRootSearchFileResult *file = [self fileOfRow:(NSInteger)row];
         if (!file || file.searchOnlyReason != TSTeXRootSearchOnlyReasonNone)
             continue;
-        BOOL heading = object == file;
-        NSArray<TSTeXRootSearchItem *> *items = heading ? file.items : @[object];
+        if (![object isKindOfClass:[TSTeXRootSearchItem class]])
+            continue;
         NSMutableArray<TSTeXRootSearchItem *> *list = [byFile objectForKey:file] ?: [NSMutableArray array];
         [byFile setObject:list forKey:file];
-        [list addObjectsFromArray:items];
-        NSUInteger first = heading ? row + 1 : row;
-        [changed addIndexesInRange:NSMakeRange(first, items.count)];
-        for (TSTeXRootSearchItem *entry in items)
-            if (![self.model isItemIncluded:entry inFile:file])
-                allOn = NO;
+        [list addObject:object];
+        [changed addIndex:row];
+        if (![self.model isItemIncluded:object inFile:file])
+            allOn = NO;
     }
     for (TSTeXRootSearchFileResult *file in byFile) {
         NSArray<TSTeXRootSearchItem *> *items = [byFile objectForKey:file];
@@ -837,6 +1131,8 @@ static NSArray<TSTeXRootWholeChangePart *> *TSWholeChangeParts(TSTeXRootSearchIt
     return [self wholeChangeViewControllerWithTexts:texts];
 }
 
++ (BOOL)testHoldChoosingAgain { return atomic_load(&TSChoosingAgainTestHold); }
++ (void)setTestHoldChoosingAgain:(BOOL)hold { atomic_store(&TSChoosingAgainTestHold, hold); }
 + (NSTimeInterval)testDelayBeforeWholeChange { return TSWholeChangeTestDelay; }
 + (void)setTestDelayBeforeWholeChange:(NSTimeInterval)delay { TSWholeChangeTestDelay = delay; }
 

@@ -52,7 +52,14 @@ MUTATIONS = {
                             '    return state != nil && state.editGeneration != state.savedGeneration;\n'),
     'restore-keeps-generation': ('TSAnnotationGuard.m', '    TSAnnotationSetContent(state, content);\n', '    state.content = content;\n'),
     'selection-kept': ('s', '            part->_activeAnnotation = NULL;\n', ''),
-    'text-kept': ('s', '    [self.myDocument annotationWillBeRemoved: annotation];\n    for (MyPDFKitView *part', '    for (MyPDFKitView *part'),
+    'text-kept': ('s', '    [self.myDocument annotationWillBeRemoved: annotation];\n    if (popup != nil)\n', '    if (popup != nil)\n'),
+    'popup-after-note': ('s', '        if (popup != nil && [order indexOfObjectIdenticalTo: popup] != NSNotFound)\n            [page removeAnnotation: popup];\n        [page removeAnnotation: removed];\n',
+                         '        [page removeAnnotation: removed];\n        if (popup != nil && [order indexOfObjectIdenticalTo: popup] != NSNotFound)\n            [page removeAnnotation: popup];\n'),
+    'history-popup-after-note': ('TSAnnotationHistory.m', '            if (popup != nil && [now indexOfObjectIdenticalTo:popup] != NSNotFound)\n', '            if (NO)\n'),
+    'popup-selection-kept': ('s', ' || (popup != nil && part->_activeAnnotation == popup)', ''),
+    'delete-deselects-here-only': ('s', '        [self annotationHistoryWillRemove: removed];\n', '        [self.myDocument annotationWillBeRemoved: removed];\n'),
+    'empty-page-keeps-selection': ('s', '        // A selection left on another page, or on one taken off in the other part, goes.\n        [self selectAnnotation: NULL];\n', ''),
+    'stale-delete-edits': ('s', '        if (page == nil || [order indexOfObjectIdenticalTo: removed] == NSNotFound)\n', '        if (page == nil)\n'),
     'not-selected-after': ('s', '        [self selectAnnotation: annotation];\n        // An open Fonts panel', '        // An open Fonts panel'),
     'streams-kept': ('s', '          TSAnnotationHistoryForget([self annotationUndoManager], [self document]);\n', ''),
     'drag-not-recorded': ('s', '        TSAnnotationHistoryRecordChange(self, moved, before,', '        if (0) TSAnnotationHistoryRecordChange(self, moved, before,'),
@@ -69,7 +76,7 @@ MUTATIONS = {
     'streams-record-drag': ('s', '    for (MyPDFKitView *part in [self annotationParts])\n        [part cancelAnnotationDrag];\n', '    [self annotationWillChange];\n'),
     'drag-on-old-pdf': ('s', '\n                                   || [[_dragAnnotation page] document] != [self document]))', '))'),
     'stale-drag-blocks': ('s', '    return _mouseDownInAnnotation && _dragLook != nil && [[_dragAnnotation page] document] == [self document];\n', '    return _mouseDownInAnnotation;\n'),
-    'delete-not-recorded': ('s', '            TSAnnotationHistoryRecordDelete(self, removed, page, order, contentBefore);\n', ''),
+    'delete-not-recorded': ('s', '        TSAnnotationHistoryRecordDelete(self, removed, page, order, contentBefore);\n', ''),
     'add-not-recorded': ('s', '        TSAnnotationHistoryRecordAdd(self, annotation, contentBefore);\n', '        ;\n'),
     'text-not-recorded': ('TSAnnotationTextPopover.m', '            [(id<TSAnnotationSelecting>)view annotationTextChanged:annotation from:before content:contentBefore];', ';'),
     'font-not-recorded': ('s', '            TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeFont, contentBefore);\n', ''),
@@ -93,6 +100,7 @@ select = between(s, '- (void) selectAnnotation: (PDFAnnotation *) annotation', '
 rect = between(s, 'static NSRect RectPlusScale', '\n}\n') + '\n}\n'
 reflect = between(s, '- (void) reflectFont', '// ----------------------------------------------------------------------------------------------------------- changeFont')
 inside = between(s, '- (BOOL) specialPointInRect: (NSPoint)point : (NSRect)bounds', '- (void) setEditMode: (id)sender')
+seen = between(s, '// PDFKit does not draw a closed Popup annotation', '- (BOOL) isTextLine')
 down = between(s, '- (BOOL)annotationMouseDown: (NSEvent *)theEvent', '// -------------------------------------------------------------------------------------------------------- mouseDragged')
 drag = between(s, '- (BOOL) annotationMouseDragged: (NSEvent *)theEvent', '// ------------------------------------------------------------------------------------------------------------- mouseUp')
 up = between(s, '- (BOOL) annotationMouseUp: (NSEvent *)theEvent', '// ------------------------------------------------------------------------------------------------------------- keyDown')
@@ -193,7 +201,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 - (PDFAnnotation *)selectedAnnotationForEditing { return _activeAnnotation; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (BOOL)isPopup:(PDFAnnotation *)a { return [_activeAnnotation.type isEqualToString:@"Text"]; }
-- (BOOL)isTextLine:(PDFAnnotation *)a { return NO; }
+''' + seen + r'''- (BOOL)isTextLine:(PDFAnnotation *)a { return NO; }
 - (BOOL)isCircleOrSquare:(PDFAnnotation *)a { return NO; }
 - (NSRect)lineEndRectFromBounds:(NSRect)bounds { return NSZeroRect; }
 - (void)annotationChanged {}
@@ -716,6 +724,89 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
         C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next), @"Undo puts it back, saved (%@)", NSStringFromRect(D.bounds));
     }
 
+    // A note with an open popup, as other apps write it: the popup goes with its note, also when it is
+    // saved, and no part keeps the popup selected.
+    {
+        // The folder of the test (NSTemporaryDirectory() does not follow TMPDIR).
+        NSString *folder = @(getenv("TMPDIR"));
+        PDFDocument *memo = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"note-open-popup.pdf"]]];
+        PDFPage *memoPage = [memo pageAtIndex:0];
+        PDFAnnotation *memoNote = nil, *memoPopup = nil;
+        for (PDFAnnotation *a in memoPage.annotations) {
+            if ([a.type isEqual:@"Text"]) memoNote = a;
+            if ([a.type isEqual:@"Popup"]) memoPopup = a;
+        }
+        first.document = memo;
+        if (split) second.document = memo;
+        [first layoutDocumentView];
+        [second layoutDocumentView];
+        C(memoPage.annotations.count == 2 && memoNote.popup == memoPopup && memoPopup.isOpen, @"a note with an open popup is read");
+        TSAnnotationNoteFullSave(memo, TSAnnotationEditGeneration(memo));
+        NSArray *memoOrder = [memoPage.annotations copy];
+        NSString *deleteKey = [NSString stringWithFormat:@"%C", (unichar)NSDeleteCharacter];
+        void (^Click)(Probe *, NSPoint) = ^(Probe *part, NSPoint at) {
+            Act(undo, ^{ [part annotationMouseDown:Mouse(part, NSEventTypeLeftMouseDown, at, memoPage)]; });
+            Act(undo, ^{ [part annotationMouseUp:Mouse(part, NSEventTypeLeftMouseUp, at, memoPage)]; });
+        };
+        static int saves = 0;
+        NSUInteger (^SavedCount)(BOOL *) = ^NSUInteger(BOOL *open) {
+            NSString *path = [folder stringByAppendingPathComponent:[NSString stringWithFormat:@"saved-%d.pdf", saves++]];
+            if (!TSAnnotationWriteAllPages(memo, [NSURL fileURLWithPath:path]))
+                return NSNotFound;
+            PDFPage *read = [[[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:path]] pageAtIndex:0];
+            if (open) for (PDFAnnotation *a in read.annotations) if ([a.type isEqual:@"Popup"]) *open = a.isOpen;
+            return read.annotations.count;
+        };
+        if (split)
+            Click(other, NSMakePoint(450, 450));
+        C(!split || SELECTS(other, memoPopup), @"the other part selects the open popup");
+        Click(view, NSMakePoint(312, 552));
+        C(SELECTS(view, memoNote), @"a click selects the note");
+        Act(undo, ^{ [view annotationKeyDown:Key(view, deleteKey)]; });
+        C(memoPage.annotations.count == 0 && NONE_SELECTS(memoNote) && NONE_SELECTS(memoPopup),
+          @"Delete takes off the note and its popup, and no part keeps either selected (%lu)", (unsigned long)memoPage.annotations.count);
+        NSUInteger count = SavedCount(NULL);
+        C(count == 0, @"saved after Delete, neither the note nor its popup is in the PDF (%lu)", (unsigned long)count);
+        Undo();
+        C([memoPage.annotations isEqual:memoOrder] && memoNote.popup == memoPopup && memoPopup.isOpen, @"Undo puts the note and its open popup back");
+        BOOL open = NO;
+        count = SavedCount(&open);
+        C(count == 2 && open, @"saved after Undo, both are in the PDF and the popup is open (%lu, %d)", (unsigned long)count, open);
+        if (split)
+            Click(other, NSMakePoint(450, 450));
+        C(!split || SELECTS(other, memoPopup), @"the other part selects the popup again");
+        Redo();
+        C(memoPage.annotations.count == 0 && NONE_SELECTS(memoNote) && NONE_SELECTS(memoPopup), @"Redo takes both off, and no part keeps either selected");
+        count = SavedCount(NULL);
+        C(count == 0, @"saved after Redo, neither is in the PDF (%lu)", (unsigned long)count);
+        C(!TSAnnotationIsDirty(memo), @"saved");
+        // A part still marking the popup (as before this was fixed) neither keeps it on a click on the
+        // empty page nor deletes it again.
+        NSUInteger contentBefore = TSAnnotationContent(memo), generationBefore = TSAnnotationEditGeneration(memo);
+        NSString *undoBefore = Title(actor, NO);
+        view->_activeAnnotation = memoPopup;
+        Click(view, NSMakePoint(450, 450));
+        C(!SELECTS(view, memoPopup), @"a click on the empty page leaves nothing selected");
+        view->_activeAnnotation = memoPopup;
+        Act(undo, ^{ [view annotationKeyDown:Key(view, deleteKey)]; });
+        C(!SELECTS(view, memoPopup) && !TSAnnotationIsDirty(memo) && TSAnnotationContent(memo) == contentBefore
+          && TSAnnotationEditGeneration(memo) == generationBefore && [Title(actor, NO) isEqual:undoBefore],
+          @"Delete of a popup no longer on its page changes nothing (%@)", Title(actor, NO));
+        Undo();
+        C([memoPage.annotations isEqual:memoOrder], @"Undo still puts the note back");
+        // PDFKit takes the popup off with its note and leaves its page set: a part marking it deletes
+        // nothing.
+        [memoPage removeAnnotation:memoNote];
+        C(memoPage.annotations.count == 0 && memoPopup.page == memoPage, @"(the popup taken off with its note keeps its page)");
+        contentBefore = TSAnnotationContent(memo);
+        generationBefore = TSAnnotationEditGeneration(memo);
+        undoBefore = Title(actor, NO);
+        view->_activeAnnotation = memoPopup;
+        Act(undo, ^{ [view annotationKeyDown:Key(view, deleteKey)]; });
+        C(!SELECTS(view, memoPopup) && TSAnnotationContent(memo) == contentBefore && TSAnnotationEditGeneration(memo) == generationBefore
+          && [Title(actor, NO) isEqual:undoBefore], @"Delete of a popup taken off with its note changes nothing (%@)", Title(actor, NO));
+    }
+
     [window close];
 }
 
@@ -728,12 +819,33 @@ int main(void) { @autoreleasepool {
     RunCase(@"split, top part, undone in the bottom one", YES, NO, YES);
     RunCase(@"split, bottom part, undone in the top one", YES, YES, YES);
     if (failures) { printf("%d failures\n", failures); return 1; }
-    puts("PASS: annotations added, deleted, moved, resized, retyped, recolored and given another font are undone and redone, not split and in both parts of a split Preview");
+    puts("PASS: annotations added, deleted, moved, resized, retyped, recolored and given another font are undone and redone, not split and in both parts of a split Preview; a note deleted with its open popup is saved without either, and no part keeps the popup selected");
 } return 0; }
 '''
 
+def note_pdf():
+    """A page with a note and its open popup, linked both ways, as other apps write them."""
+    stream = 'q 1 1 1 rg 0 0 600 800 re f Q\n'
+    objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << >> /Contents 4 0 R /Annots [5 0 R 6 0 R] >>',
+            f'<< /Length {len(stream)} >>\nstream\n{stream}endstream',
+            '<< /Type /Annot /Subtype /Text /Rect [300 540 324 564] /Contents (MEMO) /Name /Note /C [1 1 0] /Popup 6 0 R /F 4 >>',
+            '<< /Type /Annot /Subtype /Popup /Rect [330 420 510 540] /Parent 5 0 R /Open true /F 4 >>']
+    data = b'%PDF-1.7\n'
+    offsets = []
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(data))
+        data += f'{i} 0 obj\n{o}\nendobj\n'.encode()
+    xref = len(data)
+    data += f'xref\n0 {len(objs) + 1}\n0000000000 65535 f \n'.encode()
+    for offset in offsets:
+        data += f'{offset:010d} 00000 n \n'.encode()
+    data += f'trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode()
+    return data
+
 with tempfile.TemporaryDirectory(prefix='texshop-annotation-undo-') as tmp:
     p = Path(tmp)
+    (p / 'note-open-popup.pdf').write_bytes(note_pdf())
     (p / 'main.m').write_text(source, encoding='utf-8')
     for n, text in files.items():
         (p / n).write_text(text, encoding='utf-8')

@@ -150,8 +150,13 @@ void TSAnnotationArrangePage(PDFPage *page, NSArray<PDFAnnotation *> *order)
             kept++;
         if (kept == now.count)
             break;
-        for (NSUInteger i = kept; i < now.count; i++)
+        for (NSUInteger i = kept; i < now.count; i++) {
+            // A note's popup is taken off first: taken off with the note, an open one is still saved.
+            PDFAnnotation *popup = now[i].popup;
+            if (popup != nil && [now indexOfObjectIdenticalTo:popup] != NSNotFound)
+                [page removeAnnotation:popup];
             [page removeAnnotation:now[i]];
+        }
     }
     for (NSUInteger i = kept; i < order.count; i++) {
         PDFAnnotation *each = order[i];
