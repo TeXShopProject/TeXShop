@@ -987,7 +987,7 @@ To change the program of one document, choose another program in the toolbar; th
 \begin{verbatim}
      % !TEX program = pdflatex
 \end{verbatim}
-in one of its first twenty lines. The form \verb|% !TEX TS-program =| is read the same way. Typeset follows this line, in place of the toolbar and the settings. When a file has a root file, the root file is typeset, and only the line in the root file counts. A program you choose by name, in the \mnu{Typeset} menu, with a toolbar button or with a script command such as \texttt{latex}, runs as named, whatever the line says; so does \mnu{Typeset} while BibTeX or MakeIndex is chosen in the toolbar. Without a line, \mnu{Typeset} uses the program chosen in the toolbar of the document you typeset from, and \mnu{Typeset with Alternate Engine} uses the Alternate Engine. Besides the names of engine files, it accepts these names for the built-in programs:
+in one of its first twenty lines. The form \verb|% !TEX TS-program =| is read the same way. Typeset follows this line, in place of the toolbar and the settings. When a file has a root file, the root file is typeset, and only the line in the root file counts. A program you choose by name, in the \mnu{Typeset} menu, with a toolbar button or with a script command such as \texttt{latex}, runs as named, whatever the line says; so does \mnu{Typeset} while BibTeX or MakeIndex is chosen in the toolbar. Without a line, \mnu{Typeset} uses the program chosen in the toolbar of the document you typeset from, and \mnu{Typeset with Alternate Engine} uses the Alternate Engine. A line with a name TeXShop does not know is skipped, and an Alternate Engine that cannot be found is skipped as well. Besides the names of engine files, it accepts these names for the built-in programs:
 
 \begin{center}
 \begin{tabular}{ll}
@@ -4642,7 +4642,7 @@ With \texttt{ExceptionListExcludesParameters} set to \texttt{YES}, the parameter
 \item[\texttt{EncodingAutoDetection}] Boolean, default \texttt{YES}.\\
 \texttt{NO} does not detect the encoding of a file without an encoding magic line; the file is opened in the encoding set in Settings.
 \item[\texttt{UseOldHeadingCommands}] Boolean, default \texttt{NO}.\\
-\texttt{YES} also accepts the old first-line forms of the magic lines: \verb|%&pdflatex| and similar lines and \verb|%&program=| for the typesetting program, \verb|%&encoding=| for the encoding, and \verb|%SourceDoc| for the root file.
+\texttt{YES} also accepts the old first-line forms of the magic lines: \verb|%&pdflatex| and similar lines and \verb|%&program=| for the typesetting program, \verb|%&encoding=| for the encoding, and \verb|%SourceDoc| for the root file. The old forms for the program are used only by \mnu{Typeset} and \mnu{Typeset with Alternate Engine}, when neither a \verb|% !TEX program| line nor the Alternate Engine chooses the program.
 \item[\texttt{RedConsoleAfterError}] Boolean, default \texttt{NO}.\\
 \texttt{YES} shows text typed in the console to answer a \TeX\ error, and all later output of that run, in red.
 \item[\texttt{OtherTeXExtensions}] List, default empty.\\

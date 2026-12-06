@@ -380,6 +380,9 @@ enum RootCommand
     // A root file typesets with both for the file that asked.
     BOOL        _typesetRequestNamed;
     NSInteger   _typesetRequestEngine;
+    // The title of that engine when it is one of ~/Library/TeXShop/Engines: each window lists the folder
+    // as it was when the window opened, so a root file finds the engine by its title, not its number.
+    NSString    *_typesetRequestEngineTitle;
     
 //	NSDate              *_pdfLastModDate;
 //	NSTimer             *_pdfRefreshTimer;

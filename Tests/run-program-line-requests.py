@@ -39,6 +39,7 @@ SIGNATURES = [
     '- (void) continueTypesetRequestOf:(TSDocument *)document',
     '+ (NSString *) knownProgramLineNameInSource:(NSString *)source engineTitles:(NSArray<NSString *> *)engineTitles',
     '- (NSInteger) engineNumberForProgramName:(NSString *)name',
+    '- (NSString *) titleOfUserEngine:(NSInteger)engine',
 ]
 methods = {sig: method(jobs, sig) for sig in SIGNATURES}
 builtin = jobs[jobs.index('static NSArray<NSString *> *TSProgramLineBuiltInNames(void)'):]
@@ -87,6 +88,7 @@ static NSMutableArray<NSString *> *runs;
     BOOL fileIsTex, useTempEngine, typesetContinuously, makeError, doAutoSave, _externalEditor, doAbort, taskDone, fromAlternate;
     BOOL _typesetNamedNext, _typesetRequestNamed;
     NSInteger _typesetRequestEngine;
+    NSString *_typesetRequestEngineTitle;
     NSInteger tempEngine, whichEngine, whichScript, errorNumber, whichError, theScript;
     NSUInteger typesetRequest, savedTypesetRequest, abortedTypesetRequest;
     BOOL typesetRequestFromAlternate, warningGiven, omitShellEscape, withLatex, parameterExists;
@@ -101,17 +103,18 @@ static NSMutableArray<NSString *> *runs;
 @property (strong) Text *textView;
 @property id texTask;
 @property NSMutableArray *pendingSaves;
-@property BOOL edited, automaticCorrection, directRootCommand;
+@property BOOL edited, untitled, automaticCorrection, directRootCommand;
 @property NSInteger numberingCorrection;
 - (void)continueTypesetRequestOf:(TSDocument *)document;
 + (NSString *)knownProgramLineNameInSource:(NSString *)source engineTitles:(NSArray<NSString *> *)engineTitles;
 - (NSInteger)engineNumberForProgramName:(NSString *)name;
+- (NSString *)titleOfUserEngine:(NSInteger)engine;
 - (void)doTemporaryJob:(NSInteger)type named:(BOOL)named withError:(BOOL)error runContinuously:(BOOL)continuous;
 @end
 BUILTIN
 @implementation TSDocument
 - (BOOL)isBeingReplacedIn { return NO; }
-- (NSURL *)fileURL { return [NSURL fileURLWithPath:[@"/tmp/" stringByAppendingString:self.name]]; }
+- (NSURL *)fileURL { return self.untitled ? nil : [NSURL fileURLWithPath:[@"/tmp/" stringByAppendingString:self.name]]; }
 - (BOOL)isDocumentEdited { return self.edited; }
 - (BOOL)experimentHasKeyWindow { return NO; }
 - (void)typesetScrap:(id)sender {}
@@ -313,6 +316,20 @@ int main(int argc, char **argv) { @autoreleasepool {
     EXPECT([runs componentsJoinedByString:@" | "], @"single.tex 1 tex 100");
     [SUD setBool:NO forKey:WarnForShellEscapeKey];
 
+    // An engine of the Engines folder goes to the root by its title: the root's window, opened after an engine
+    // was added to the folder, lists it at another place.
+    main = Doc(@"main.tex", @"", LatexEngine);
+    [main->programButton removeAllItems];
+    [main->programButton addItemsWithTitles:@[@"plain TeX", @"LaTeX", @"BibTeX", @"MakeIndex", @"MetaPost", @"AAA", @"LuaLaTeX", @"XeLaTeX"]];
+    child = Doc(@"child.tex", @"", LuaLaTeX); child.root = main;
+    EXPECT(Run(^{ [child doTypeset:nil]; }), @"main.tex 7 100");
+    EXPECT(Run(^{ [child doJobForScript:XeLaTeX withError:NO runContinuously:NO]; }), @"main.tex 8 100");
+
+    // A new document that was never saved nor edited: the plain TeX button asks to save it first.
+    d = Doc(@"untitled.tex", @"", LatexEngine); d.untitled = YES;
+    EXPECT(Run(^{ [d doTexTemp:nil]; }), @"");
+    REQUIRE(d.pendingSaves.count == 1);
+
     printf("PASS: each request runs the engine of the line, its name or the toolbar, also in a root file and while another document typesets\n");
 } return 0; }
 '''
@@ -356,6 +373,9 @@ if '--mutations' in sys.argv:
         'the root decides the name again': (CONTINUE, 'named:document->_typesetRequestNamed', 'named:NO'),
         'the root takes no Alternate': (CONTINUE, 'fromAlternate = document->typesetRequestFromAlternate;', 'fromAlternate = NO;'),
         'the root loses the interaction': (CONTINUE, 'runContinuously:document->typesetContinuously', 'runContinuously:NO'),
+        'the root finds an engine by its number': (CONTINUE, 'engine = (title != nil) ? [self engineNumberForProgramName:title] : 0;', '(void)title;'),
+        'an untitled document is not saved first': ('- (void) doTemporaryJob:(NSInteger)type named:(BOOL)named withError:(BOOL)error runContinuously:(BOOL)continuous',
+                                                    '([self fileURL] && (! [self isDocumentEdited]))', '(! [self isDocumentEdited])'),
         'the root takes its own toolbar': (CONTINUE, 'NSInteger engine = document->_typesetRequestEngine;', 'NSInteger engine = whichEngine;'),
         'the toolbar is read after the save': (SAVE, '\ttempEngine = _typesetRequestEngine;\n', '\ttempEngine = whichEngine;\n'),
         'a TS-parameter of an earlier request counts': (SAVE, '\tparameterExists = NO;\n', ''),

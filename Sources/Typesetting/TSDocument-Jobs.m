@@ -306,6 +306,7 @@ for(NSString *key in enu)
 	typesetRequestFromAlternate = alternate;
 	_typesetRequestNamed = named || type == BibtexEngine || type == IndexEngine;
 	_typesetRequestEngine = type;
+	_typesetRequestEngineTitle = [self titleOfUserEngine:type];
 	_typesetMayAsk = mayAsk;
 	_trashAUXRequest = trash;
 	_trashAUXPDF = trashPDF;
@@ -323,7 +324,7 @@ for(NSString *key in enu)
 	if (!_externalEditor)
 		[self checkFileLinksA];
 
-	if (_externalEditor || (! [self isDocumentEdited])) {
+	if (_externalEditor || ([self fileURL] && (! [self isDocumentEdited]))) {
 		[self saveFinished: self didSave:YES contextInfo:request];
 	} else {
 		[self saveDocumentWithDelegate: self didSaveSelector: @selector(saveFinished:didSave:contextInfo:) contextInfo: request];
@@ -433,6 +434,7 @@ for(NSString *key in enu)
 	// end addition
 	_typesetRequestNamed = named;
 	_typesetRequestEngine = useTempEngine ? tempEngine : whichEngine;
+	_typesetRequestEngineTitle = [self titleOfUserEngine:_typesetRequestEngine];
 
 // KOCH
     
@@ -2270,9 +2272,12 @@ if (! named) {
 - (void) continueTypesetRequestOf:(TSDocument *)document
 {
 	NSInteger engine = document->_typesetRequestEngine;
+	if (engine >= UserEngine) {
+		NSString *title = document->_typesetRequestEngineTitle;
+		engine = (title != nil) ? [self engineNumberForProgramName:title] : 0;
+	}
 	BOOL known = (engine == TexEngine) || (engine == LatexEngine) || (engine == MetapostEngine)
-		|| (engine == BibtexEngine) || (engine == IndexEngine)
-		|| ((engine >= UserEngine) && (engine <= [programButton numberOfItems]));
+		|| (engine == BibtexEngine) || (engine == IndexEngine) || (engine >= UserEngine);
 	if (! known) {
 		NSAlert *alert = [[NSAlert alloc] init];
 		alert.messageText = NSLocalizedString(@"Typesetting engine cannot be found.", @"Typesetting engine cannot be found.");
@@ -2332,6 +2337,14 @@ static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
 }
 
 // The number of the engine named name in the toolbar's engine menu, from UserEngine on; 0: none.
+// The title of engine in the toolbar menu of this window when it is one of ~/Library/TeXShop/Engines, else nil.
+- (NSString *) titleOfUserEngine:(NSInteger)engine
+{
+	if ((engine < UserEngine) || (engine > [programButton numberOfItems]))
+		return nil;
+	return [[programButton itemAtIndex:(engine - 1)] title];
+}
+
 - (NSInteger) engineNumberForProgramName:(NSString *)name
 {
 	NSArray<NSString *> *titles = [programButton itemTitles];

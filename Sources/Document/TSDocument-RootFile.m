@@ -323,13 +323,32 @@
 }
 
 // The document an Experiment takes its preamble and engine from: the root file named now, found as
-// typesetting finds it and opened when it is not open; else this document. nil: the root file named
-// cannot be found (the user is told).
+// typesetting finds it (also the root of a root, and so on) and opened when it is not open; else this
+// document. nil: a root file named cannot be found (the user is told).
 - (TSDocument *)experimentRootDocument
 {
-	NSString *path = [self namedRootPath];
-	if (path == nil)
-		return self;
+	TSDocument *current = self;
+	NSMutableSet<NSString *> *visited = [NSMutableSet set];
+	while (YES) {
+		NSString *path = [current namedRootPath];
+		if ((path == nil) || [visited containsObject:path])
+			break;
+		[visited addObject:path];
+		TSDocument *next = [self experimentDocumentAtRootPath:path];
+		if (next == nil)
+			return nil;
+		if (next == current)
+			break;
+		current = next;
+	}
+	if (current != self)
+		self.rootDocument = current;
+	return current;
+}
+
+// The open document of the root file at path, or the one opened for it. nil: it cannot be found (the user is told).
+- (TSDocument *)experimentDocumentAtRootPath:(NSString *)path
+{
 	for (id obj in [NSApp orderedDocuments]) {
 		if (![obj isKindOfClass:[TSDocument class]] || ![[obj windowNibName] isEqualToString:@"TSDocument"])
 			continue;
@@ -339,8 +358,6 @@
 		id window = [document textWindow];
 		if ([window isMemberOfClass:[TSTextEditorWindow class]] && [(TSTextEditorWindow *)window wasClosed])
 			continue;
-		if (document != self)
-			self.rootDocument = document;
 		return document;
 	}
 	if (![[NSFileManager defaultManager] fileExistsAtPath:path]) {
@@ -353,11 +370,8 @@
 		[self reportMissingRootFile:path forTask:RootForTexing];
 		return nil;
 	}
-	if (opened == self)
-		return self;
-	if ([SUD boolForKey:MiniaturizeRootFileKey])
+	if ((opened != self) && [SUD boolForKey:MiniaturizeRootFileKey])
 		[[opened textWindow] performSelector:@selector(miniaturize:) withObject:self afterDelay:0];
-	self.rootDocument = opened;
 	return opened;
 }
 

@@ -76,6 +76,7 @@ static void RecordSheet(id delegate, SEL selector, void *info)
     // The request asked for last: named or not, and its engine.
     BOOL _typesetNamedNext, _typesetRequestNamed;
     NSInteger _typesetRequestEngine;
+    NSString *_typesetRequestEngineTitle;
     NSInteger tempEngine, whichEngine, errorNumber, whichError, numberingCorrection;
     NSUInteger typesetRequest, savedTypesetRequest, abortedTypesetRequest;
     BOOL typesetRequestFromAlternate, warningGiven, omitShellEscape, withLatex, lastAlternate, lastOneEngine;
@@ -90,8 +91,10 @@ static void RecordSheet(id delegate, SEL selector, void *info)
 @property BOOL edited, automaticCorrection;
 @property NSUInteger scriptRunsEnded;
 @property NSInteger numberingCorrection;
+- (NSString *)titleOfUserEngine:(NSInteger)engine;
 @end
 @implementation Probe
+- (NSString *)titleOfUserEngine:(NSInteger)engine { return nil; }
 - (BOOL)isBeingReplacedIn { return NO; }
 - (NSURL *)fileURL { return [NSURL fileURLWithPath:@"/tmp/probe.tex"]; }
 - (BOOL)isDocumentEdited { return self.edited; }
