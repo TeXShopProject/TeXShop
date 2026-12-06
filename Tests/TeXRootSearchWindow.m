@@ -877,6 +877,7 @@ static void TestLanguage(void)
 static NSTimeInterval LongestPause(void (^start)(void), BOOL (^done)(void));
 static NSIndexSet *ItemRows(TSTeXRootSearchWindowController *window);
 static NSString *RowKey(TSTeXRootSearchWindowController *window, NSInteger row);
+static void PressKey(NSTableView *table, unichar key, NSEventModifierFlags modifiers);
 
 #pragma mark Entry rules, panel and Multiple Replace items
 
@@ -1171,6 +1172,52 @@ static void TestMainThread(void)
         Check([table.selectedRowIndexes isEqualToIndexSet:[NSIndexSet indexSetWithIndex:items.firstIndex]],
               [NSString stringWithFormat:@"a row chosen while the items are looked for stays the only one chosen (%lu)", (unsigned long)table.selectedRowIndexes.count]);
         TSTeXRootSearchResultsList.testDelayBeforeChoosingAgain = 0;
+
+        // While they are looked for (Codex 3rd audit of the list chosen again, F1 and F2): ↓ then ↑ back to the same
+        // row is a choice of its own; the appearance changing, or the files listed again with rows moved, looks for
+        // them again in the new list.
+        NSString *(^listAgain)(NSString *, void (^)(void)) = ^NSString *(NSString *end, void (^meanwhile)(void)) {
+            [table selectRowIndexes:allButFirst byExtendingSelection:NO];
+            NSString *key = RowKey(window, table.selectedRow);
+            id first = [window.resultsList objectAtRow:1];
+            TSTeXRootSearchResultsList.testDelayBeforeChoosingAgain = 0.5;
+            changeTexts(end);
+            [model documentsDidChange];
+            Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation && [window.resultsList objectAtRow:1] != first; }, 30);
+            meanwhile();
+            TSTeXRootSearchResultsList.testDelayBeforeChoosingAgain = 0;
+            Spin(^BOOL { return table.selectedRowIndexes.count >= allButFirst.count - 1; }, 3);
+            Spin(^BOOL { return NO; }, 0.3);
+            return key;
+        };
+        __block NSIndexSet *atOnce = nil;
+        __block NSInteger keyed = -1;
+        listAgain(@"three", ^{
+            atOnce = [table.selectedRowIndexes copy];
+            PressKey(table, NSDownArrowFunctionKey, 0);
+            PressKey(table, NSUpArrowFunctionKey, 0);
+            keyed = table.selectedRow;
+        });
+        Check(table.selectedRowIndexes.count == 1 && table.selectedRow == keyed,
+              [NSString stringWithFormat:@"↓ then ↑ while the items are looked for: only the row reached is chosen (%lu)", (unsigned long)table.selectedRowIndexes.count]);
+        NSString *lastKey3 = listAgain(@"four", ^{ [TSAdvancedFindFieldStyle styleDidChange]; });
+        Check([table.selectedRowIndexes isEqualToIndexSet:allButFirst] && [RowKey(window, table.selectedRow) isEqualToString:lastKey3],
+              [NSString stringWithFormat:@"the appearance changing while they are looked for: they are still found (%lu)", (unsigned long)table.selectedRowIndexes.count]);
+        __block NSUInteger inserted = NSNotFound;
+        NSString *lastKey4 = listAgain(@"five", ^{
+            id first = [window.resultsList objectAtRow:1];
+            OpenTexts[@"big/part00.tex"] = [NSString stringWithFormat:@"%% !TEX root = ../thesis.tex\neq:main first\n%@%% five\n", body];
+            [model documentsDidChange];
+            Spin(^BOOL { return model.activity == TSTeXRootSearchActivityIdle && model.resultGeneration == model.generation && [window.resultsList objectAtRow:1] != first; }, 30);
+            inserted = (NSUInteger)[window.resultsList rowOfObject:ResultNamed(model, @"big/part00.tex")] + 1;
+        });
+        // The lines of part00 are all alike: after the new line, each item is the same as the one of the line before
+        // it then; only the first, now the new item's line, is gone.
+        Check(table.selectedRowIndexes.count == allButFirst.count - 1 && ![table.selectedRowIndexes containsIndex:inserted]
+              && [RowKey(window, table.selectedRow) isEqualToString:lastKey4],
+              [NSString stringWithFormat:@"listed again with rows moved while they are looked for: the same items are chosen, not the rows before (%lu, the new item %@)",
+               (unsigned long)table.selectedRowIndexes.count, [table.selectedRowIndexes containsIndex:inserted] ? @"chosen" : @"not chosen"]);
+        (void)atOnce;
 
         // The replacement changed: no item is the same; the main thread is not stopped looking for them.
         [table selectRowIndexes:allButFirst byExtendingSelection:NO];

@@ -128,6 +128,34 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
 }
 @end
 
+/// The rows chosen in a list, by what they show: by the identifier of their file, its result then and the places of
+/// the items chosen in it (1 + their positions); the place of the row chosen last; whether all the items were chosen.
+@interface TSTeXRootChosenRows : NSObject
+@property (nonatomic, readonly, copy) NSDictionary<id, TSTeXRootSearchFileResult *> *files;
+@property (nonatomic, readonly, copy) NSDictionary<id, NSIndexSet *> *places;
+@property (nonatomic, readonly, nullable) id lastFile;
+@property (nonatomic, readonly) NSUInteger lastPlace;
+@property (nonatomic, readonly) BOOL allChosen;
+- (instancetype)initWithFiles:(NSDictionary<id, TSTeXRootSearchFileResult *> *)files places:(NSDictionary<id, NSIndexSet *> *)places
+                     lastFile:(nullable id)lastFile lastPlace:(NSUInteger)lastPlace allChosen:(BOOL)allChosen NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+@implementation TSTeXRootChosenRows
+- (instancetype)initWithFiles:(NSDictionary<id, TSTeXRootSearchFileResult *> *)files places:(NSDictionary<id, NSIndexSet *> *)places
+                     lastFile:(nullable id)lastFile lastPlace:(NSUInteger)lastPlace allChosen:(BOOL)allChosen
+{
+    if (!(self = [super init]))
+        return nil;
+    _files = [files copy];
+    _places = [places copy];
+    _lastFile = lastFile;
+    _lastPlace = lastPlace;
+    _allChosen = allChosen;
+    return self;
+}
+@end
+
 @interface TSTeXRootSearchResultsList ()
 @property (nonatomic, readonly) TSTeXRootSearchModel *model;
 @property (nonatomic, readwrite) NSScrollView *scrollView;
@@ -144,6 +172,13 @@ NSString *TSTeXRootSearchOnlyReasonText(TSTeXRootSearchOnlyReason reason)
 @property (nonatomic) NSUInteger wholeGeneration;
 /// Counts the lists made: rows looked for on a background queue are chosen only in the list they were looked for.
 @property (nonatomic) NSUInteger listNumber;
+/// Rows chosen still being looked for on a background queue: looked for again if the list is made anew before.
+@property (nonatomic, strong, nullable) TSTeXRootChosenRows *pendingChoice;
+/// Counts the changes of the rows chosen not made by the list itself (a click, the keys): rows looked for on a
+/// background queue are not chosen after one.
+@property (nonatomic) NSUInteger selectionChanges;
+/// The list itself is choosing rows.
+@property (nonatomic) BOOL choosing;
 @end
 
 @implementation TSTeXRootSearchResultsList
@@ -289,15 +324,9 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
     return rows;
 }
 
-- (void)reload
+/// The rows chosen now, by what they show.
+- (TSTeXRootChosenRows *)chosenRowsNow
 {
-    NSArray<TSTeXRootSearchFileResult *> *files = self.model.results;
-    BOOL sameFiles = files.count == self.files.count;
-    for (NSUInteger i = 0; sameFiles && i < files.count; i++)
-        sameFiles = [files[i].source.file.identifier isEqual:self.files[i].source.file.identifier];
-    NSPoint origin = self.scrollView.contentView.bounds.origin;
-    // The rows chosen are chosen again in the new list (reloadData forgets them), by what they show: the list is made
-    // anew when a file opens or closes, as when one is chosen here (⌘Y, Return, Space and the arrows act on them).
     NSIndexSet *chosen = self.tableView.selectedRowIndexes;
     // All the items chosen (⌘A): all are chosen again. A single item is chosen again only as itself.
     BOOL allChosen = chosen.count > 1 && chosen.count == (NSUInteger)self.rowCount - self.files.count;
@@ -345,6 +374,27 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
             }
         }];
     }
+    return [[TSTeXRootChosenRows alloc] initWithFiles:chosenFiles places:chosenRows lastFile:lastFile lastPlace:lastPlace allChosen:allChosen];
+}
+
+- (void)reload
+{
+    NSArray<TSTeXRootSearchFileResult *> *files = self.model.results;
+    BOOL sameFiles = files.count == self.files.count;
+    for (NSUInteger i = 0; sameFiles && i < files.count; i++)
+        sameFiles = [files[i].source.file.identifier isEqual:self.files[i].source.file.identifier];
+    NSPoint origin = self.scrollView.contentView.bounds.origin;
+    // The rows chosen are chosen again in the new list (reloadData forgets them), by what they show: the list is made
+    // anew when a file opens or closes, as when one is chosen here (⌘Y, Return, Space and the arrows act on them).
+    // Rows still being looked for (none chosen since) are looked for again in this list.
+    TSTeXRootChosenRows *choice = self.pendingChoice ?: [self chosenRowsNow];
+    self.pendingChoice = nil;
+    NSDictionary<id, TSTeXRootSearchFileResult *> *chosenFiles = choice.files;
+    NSDictionary<id, NSIndexSet *> *chosenRows = choice.places;
+    id lastFile = choice.lastFile;
+    NSUInteger lastPlace = choice.lastPlace;
+    BOOL allChosen = choice.allChosen;
+    NSArray<TSTeXRootSearchFileResult *> *oldFiles = self.files;
     self.files = files;
     self.starts.length = files.count * sizeof(NSUInteger);
     NSUInteger *starts = self.starts.mutableBytes;
@@ -363,6 +413,7 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
     [self.wholePopover close];
     self.wholePopover = nil;
     [self fitColumns];
+    self.choosing = YES;
     [self.tableView reloadData];
     self.listNumber++;
     NSInteger lastRow = -1;
@@ -427,9 +478,11 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
     // The row chosen last is chosen last again: Return and ⌘Y act on it.
     if (lastRow >= 0 && [rows containsIndex:(NSUInteger)lastRow])
         [self.tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)lastRow] byExtendingSelection:YES];
+    self.choosing = NO;
     if (later) {
-        NSUInteger listNumber = self.listNumber;
-        NSIndexSet *chosenNow = [self.tableView.selectedRowIndexes copy];
+        // Until they are found, the rows chosen are those of `choice`: a list made anew looks for them again.
+        self.pendingChoice = choice;
+        NSUInteger listNumber = self.listNumber, changes = self.selectionChanges;
         NSInteger lastNow = self.tableView.selectedRow;
         NSTimeInterval delay = TSChoosingAgainTestDelay;
         __weak typeof(self) weakSelf = self;
@@ -443,13 +496,16 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
             dispatch_async(dispatch_get_main_queue(), ^{
                 typeof(self) list = weakSelf;
                 NSTableView *table = list.tableView;
-                if (!list || list.listNumber != listNumber || ![table.selectedRowIndexes isEqualToIndexSet:chosenNow] || table.selectedRow != lastNow)
-                    return; // listed anew, or other rows chosen since
+                if (!list || list.listNumber != listNumber || list.selectionChanges != changes)
+                    return; // listed anew (and looked for again), or other rows chosen since
+                list.pendingChoice = nil;
+                list.choosing = YES;
                 if (found.count > 0)
                     [table selectRowIndexes:found byExtendingSelection:YES];
                 NSInteger last = foundLast >= 0 ? foundLast : lastNow;
                 if (last >= 0)
                     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)last] byExtendingSelection:YES];
+                list.choosing = NO;
             });
         });
     }
@@ -538,6 +594,15 @@ static NSIndexSet *TSRowsFound(NSArray<TSTeXRootSearchItem *> *before, NSArray<T
     for (NSUInteger index = 0; index < self.files.count; index++)
         [items removeIndex:starts[index]];
     return items;
+}
+
+/// Rows chosen by a click or the keys: rows still being looked for are not chosen after them.
+- (void)tableViewSelectionDidChange:(NSNotification *)notification
+{
+    if (self.choosing)
+        return;
+    self.selectionChanges++;
+    self.pendingChoice = nil;
 }
 
 /// A file's heading is never chosen, by a click, the arrows, Shift, ⌘ or ⌘A: the arrows go from item to item, and a
