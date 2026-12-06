@@ -812,11 +812,12 @@ static NSString *TSNewTextAnnotationContents(void)
     return [theType isEqualToString: PDFAnnotationSubtypeText];
 }
 
-// PDFKit draws no Popup annotation, open or closed: a note's popup (as other apps write it, after
-// the other annotations) is not seen, so it is not clicked or moved to with Tab either.
+// PDFKit does not draw a closed Popup annotation: a note's closed popup (as other apps write it,
+// after the other annotations) is not seen, so it is not clicked or moved to with Tab either.
+// An open popup is drawn, and is clicked as any other annotation.
 - (BOOL) annotationCanBeSelected: (PDFAnnotation *) theAnnotation
 {
-    return ! [theAnnotation.type isEqualToString: @"Popup"] && theAnnotation.shouldDisplay;
+    return theAnnotation.shouldDisplay && (! [theAnnotation.type isEqualToString: @"Popup"] || theAnnotation.isOpen);
 }
 
 - (BOOL) isTextLine: (PDFAnnotation *) theAnnotation
@@ -1987,17 +1988,18 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         if (annotCount == 0)
             return;
         
-        // The next one that can be seen, or the same one again.
-        NSUInteger newActiveIndex = (activeIndex == NSNotFound) ? annotCount - 1 : activeIndex;
-        for (NSUInteger step = 0; step < annotCount; step++)
+        // The next one that can be seen, or the same one again; with none, the selection stays.
+        NSUInteger index = (activeIndex == NSNotFound) ? annotCount - 1 : activeIndex;
+        PDFAnnotation * newActiveAnnotation = nil;
+        for (NSUInteger step = 0; step < annotCount && newActiveAnnotation == nil; step++)
         {
-            newActiveIndex = [self nextAnnotIndex: newActiveIndex withinCount: annotCount];
-            if ([self annotationCanBeSelected: [annotations objectAtIndex: newActiveIndex]])
-                break;
+            index = [self nextAnnotIndex: index withinCount: annotCount];
+            if ([self annotationCanBeSelected: [annotations objectAtIndex: index]])
+                newActiveAnnotation = [annotations objectAtIndex: index];
         }
         
-        PDFAnnotation * newActiveAnnotation = [annotations objectAtIndex: newActiveIndex];
-        [self selectAnnotation: newActiveAnnotation];
+        if (newActiveAnnotation != nil)
+            [self selectAnnotation: newActiveAnnotation];
        
     }
 }
