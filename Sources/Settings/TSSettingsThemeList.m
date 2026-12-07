@@ -128,6 +128,13 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
     _outerClips = @[];
     _outerOriginsAtPreview = @[];
     _preview = [TSSettingsThemePreview new];
+    // A theme that became TeXShop's after its name was edited or its deletion asked (once the record could be read
+    // again) is kept: the store asks again when it renames or trashes it.
+    __weak TSSettingsThemeList *weakSelf = self;
+    store.keepsTitle = ^BOOL(NSString *title) {
+        TSSettingsThemeList *list = weakSelf;
+        return list != nil && [list isBundledTitle:title];
+    };
     [self buildView];
     // The sample shows what the theme's file held when it was opened. It closes when TeXShop or the window is left: a
     // theme may be changed elsewhere then, and opened again it is read again. It closes too when the scrollers change
@@ -276,6 +283,22 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
 
 // As TSBundledThemeNameIsUsersOwnInDirectory (TSLibraryRepair) reads it from the folder's record: names in any case and
 // Unicode form.
+static BOOL TSSettingsThemeErrorIsMissingFile(NSError *_Nullable error)
+{
+    // Whether the error of reading a file says that it is not there (and not that it cannot be reached).
+    NSError *_Nullable current = error;
+    while (current != nil) {
+        NSError *checked = current;
+        if ([checked.domain isEqualToString:NSCocoaErrorDomain] && (checked.code == NSFileReadNoSuchFileError || checked.code == NSFileNoSuchFileError))
+            return YES;
+        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && (checked.code == ENOENT || checked.code == ENOTDIR))
+            return YES;
+        id next = checked.userInfo[NSUnderlyingErrorKey];
+        current = [next isKindOfClass:NSError.class] ? next : nil;
+    }
+    return NO;
+}
+
 static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 {
     // The Lite and Dark themes are TeXShop's, whatever the record says.
@@ -283,9 +306,11 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     if ([key isEqualToString:@"litetheme"] || [key isEqualToString:@"darktheme"]) return NO;
     NSURL *recordURL = [directory URLByAppendingPathComponent:@".BundledThemes.plist"];
     if (recordURL == nil) return NO;
-    NSData *data = [NSData dataWithContentsOfURL:recordURL];
-    // A record that is there but cannot be read may have the name as the user's: it is not taken as TeXShop's meanwhile.
-    if (data == nil) return [NSFileManager.defaultManager attributesOfItemAtPath:recordURL.path ?: @"" error:NULL] != nil;
+    NSError *readError = nil;
+    NSData *data = [NSData dataWithContentsOfURL:recordURL options:0 error:&readError];
+    // A record that is there but cannot be read (nor even looked at) may have the name as the user's: it is not taken
+    // as TeXShop's meanwhile.
+    if (data == nil) return !TSSettingsThemeErrorIsMissingFile(readError);
     id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
     id names = [record isKindOfClass:NSDictionary.class] ? record[@"UsersOwn"] : nil;
     if (![names isKindOfClass:NSArray.class]) return NO;

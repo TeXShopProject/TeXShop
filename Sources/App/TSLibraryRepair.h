@@ -69,7 +69,10 @@ FOUNDATION_EXPORT NSDictionary<NSString *, NSArray<NSString *> *> *_Nullable TSB
 // has a record that cannot be read: none is taken as TeXShop's meanwhile.
 FOUNDATION_EXPORT BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory);
 // Whether the folder has a record that cannot be read (as the file it is; one that is read but not understood is not).
+// Only a record that is not there is told apart from it.
 FOUNDATION_EXPORT BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory);
+// Whether the error of reading or looking at a file says that it is not there (and not that it cannot be reached).
+FOUNDATION_EXPORT BOOL TSLibraryErrorIsMissingFile(NSError *_Nullable error);
 // In ~/Library/TeXShop/Themes.
 FOUNDATION_EXPORT BOOL TSBundledThemeNameIsUsersOwn(NSString *title);
 // The theme that comes with TeXShop under the title, or nil (also when the name stands for a theme of the user's own).

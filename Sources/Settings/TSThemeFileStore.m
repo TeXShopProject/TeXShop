@@ -10,6 +10,21 @@ static BOOL TSThemeIsRegularFile(NSURL *url)
     return [attributes[NSFileType] isEqual:NSFileTypeRegular];
 }
 // The names in a list of the folder's record, which may hold anything when it was written by hand.
+static BOOL TSThemeErrorIsMissingFile(NSError *_Nullable error)
+{
+    // Whether the error of reading a file says that it is not there (and not that it cannot be reached).
+    NSError *_Nullable current = error;
+    while (current != nil) {
+        NSError *checked = current;
+        if ([checked.domain isEqualToString:NSCocoaErrorDomain] && (checked.code == NSFileReadNoSuchFileError || checked.code == NSFileNoSuchFileError))
+            return YES;
+        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && (checked.code == ENOENT || checked.code == ENOTDIR))
+            return YES;
+        id next = checked.userInfo[NSUnderlyingErrorKey];
+        current = [next isKindOfClass:NSError.class] ? next : nil;
+    }
+    return NO;
+}
 static NSArray<NSString *> *TSThemeRecordNames(id _Nullable list)
 {
     NSMutableArray<NSString *> *names = [NSMutableArray array];
@@ -224,6 +239,7 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
 - (BOOL)recordAdding:(nullable NSString *)added removing:(nullable NSString *)removed error:(NSError **)error during:(BOOL (^)(NSFileCoordinator *coordinator, NSError **actionError))action
 {
     if (added != nil && TSThemeRecordNamesContain(@[@"LiteTheme", @"DarkTheme"], added)) added = nil;
+    NSString *_Nullable leaving = removed;
     // A change of case only keeps the name the user's.
     if (added != nil && removed != nil && [TSThemeNameKey(added) isEqualToString:TSThemeNameKey(removed)]) removed = nil;
     NSURL *url = [self.directory URLByAppendingPathComponent:@".BundledThemes.plist"];
@@ -233,18 +249,27 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
     NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
     [coordinator coordinateWritingItemAtURL:url options:NSFileCoordinatorWritingForReplacing error:&coordinationError byAccessor:^(NSURL *fileURL) {
         ran = YES;
-        NSData *_Nullable original = nil;
         NSDictionary<NSString *, id> *record = @{};
-        if ([NSFileManager.defaultManager attributesOfItemAtPath:fileURL.path ?: @"" error:NULL] != nil) {
-            NSError *readError = nil;
-            original = [NSData dataWithContentsOfURL:fileURL options:0 error:&readError];
-            if (original == nil) {
-                recordError = readError;
-                return;
-            }
+        // Only a record that is not there is taken as missing: one that cannot be read (nor even looked at) stops it.
+        NSError *readError = nil;
+        NSData *_Nullable original = [NSData dataWithContentsOfURL:fileURL options:0 error:&readError];
+        if (original == nil && !TSThemeErrorIsMissingFile(readError)) {
+            recordError = readError;
+            return;
+        }
+        if (original != nil) {
             NSData *bytes = original;
             id _Nullable read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
             if ([read isKindOfClass:NSDictionary.class]) record = read;
+        }
+        // A theme of TeXShop's (as the record now has it) is neither renamed nor moved to the Trash.
+        BOOL (^_Nullable keeps)(NSString *title) = self.keepsTitle;
+        if (leaving != nil && keeps != nil) {
+            NSString *title = leaving;
+            if (keeps(title)) {
+                recordError = TSThemeStoreError(NSFileWriteNoPermissionError, title);
+                return;
+            }
         }
         NSArray<NSString *> *_Nullable copied = TSThemeFileStore.namesCopiedWithoutRecord;
         if (![record[@"Delivered"] isKindOfClass:NSArray.class] && copied != nil) {

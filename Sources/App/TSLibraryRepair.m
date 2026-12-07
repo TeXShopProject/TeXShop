@@ -174,10 +174,28 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSBundledThemesRecord(NSURL *di
     return lists;
 }
 
+BOOL TSLibraryErrorIsMissingFile(NSError *_Nullable error)
+{
+    NSError *_Nullable current = error;
+    while (current != nil) {
+        NSError *checked = current;
+        if ([checked.domain isEqualToString:NSCocoaErrorDomain] && (checked.code == NSFileReadNoSuchFileError || checked.code == NSFileNoSuchFileError))
+            return YES;
+        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && (checked.code == ENOENT || checked.code == ENOTDIR))
+            return YES;
+        id next = checked.userInfo[NSUnderlyingErrorKey];
+        current = [next isKindOfClass:NSError.class] ? next : nil;
+    }
+    return NO;
+}
+
 BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
 {
-    NSURL *url = [directory URLByAppendingPathComponent:TSBundledThemesRecordName];
-    return [NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:NULL] != nil && [NSData dataWithContentsOfURL:url] == nil;
+    // Told by the error of the read itself: a record whose attributes cannot be read either is not taken as missing.
+    NSError *error = nil;
+    if ([NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:TSBundledThemesRecordName] options:0 error:&error] != nil)
+        return NO;
+    return !TSLibraryErrorIsMissingFile(error);
 }
 
 BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory)

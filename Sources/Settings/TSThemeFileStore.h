@@ -6,6 +6,9 @@ NS_ASSUME_NONNULL_BEGIN
 // Whether a dictionary read from a theme file is a theme (nil: every dictionary is). A file that is not is read as
 // nil, like one that cannot be read, and is never written into.
 @property (copy, nullable) BOOL (^acceptsColors)(NSDictionary<NSString *, id> *colors);
+// Whether a theme is TeXShop's, which is neither renamed nor moved to the Trash (nil: none is). Asked in the coordinated
+// write of the folder's record, with the record as it is then.
+@property (copy, nullable) BOOL (^keepsTitle)(NSString *title);
 // The names of TeXShop's themes that a folder without a record (or with one that cannot be understood, or without the
 // list of copied names) has had, as the launch reads such a folder (TSThemesBeforeDelivery, TSColorSupport.h); a record
 // written for it has them as copied. Nil: not known, and any name made here is recorded as the user's.
@@ -39,9 +42,10 @@ NS_ASSUME_NONNULL_BEGIN
 // moving it to the Trash takes its old name out of the names of the user's own in the same way, once it is done.
 - (nullable NSString *)addColors:(NSDictionary<NSString *, id> *)colors title:(NSString *)title error:(NSError * _Nullable * _Nullable)error;
 // Renames a theme's file, composing the new title. A change of case only is allowed; another theme with the new title
-// is never replaced. The colors are those of the file when it is moved.
+// is never replaced, and a theme that keepsTitle keeps is not renamed (NSFileWriteNoPermissionError). The colors are
+// those of the file when it is moved.
 - (BOOL)renameTitle:(NSString *)title to:(NSString *)newTitle error:(NSError * _Nullable * _Nullable)error;
-// Moves a theme's file (never a folder) to the Trash.
+// Moves a theme's file (never a folder) to the Trash, but not one that keepsTitle keeps.
 - (BOOL)trashTitle:(NSString *)title error:(NSError * _Nullable * _Nullable)error;
 // Copies the theme's file as it is to url, when it can be read as a theme and `check` (what an import of it would
 // require) accepts it; else fails (NSFileReadCorruptFileError, or the error of reading the file) and makes or

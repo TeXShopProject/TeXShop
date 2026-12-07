@@ -9,6 +9,9 @@
 #import <Cocoa/Cocoa.h>
 #import "TSThemeSystemColor.h"
 
+// The names of the themes that TeXShop 6.00 and earlier copied into a folder when it was made: the names a folder
+// without a record has had.
+FOUNDATION_EXPORT NSArray<NSString *> *TSThemesBeforeDelivery(void);
 // The themes that come with TeXShop (Resources/TeXShop/Themes) are copied into ~/Library/TeXShop/Themes. A theme added
 // to TeXShop later is copied there at the next launch; a theme of the user's own with the same name (in any case) is
 // never replaced, and that name then stands for the user's theme, not TeXShop's, until the user's theme is gone. So
@@ -19,9 +22,6 @@
 // record as they are now (TSBundledThemesDeliveredKey, TSBundledThemesUsersOwnKey, TSLibraryRepair.h). Lists that are
 // nil are those of a folder without a record, where the themes of TeXShop 6.00 and earlier were copied when it was made.
 // Nil when the folder is there but its themes cannot be listed: nothing is copied or decided.
-// The names of the themes that TeXShop 6.00 and earlier copied into a folder when it was made: the names a folder
-// without a record has had.
-FOUNDATION_EXPORT NSArray<NSString *> *TSThemesBeforeDelivery(void);
 FOUNDATION_EXPORT NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *bundledDirectory, NSURL *directory, NSArray<NSString *> *delivered, NSArray<NSString *> *usersOwn);
 // The same for a folder and its record, read and written in one coordinated write. A record that is there but cannot
 // be read is left alone, and nothing is copied.
