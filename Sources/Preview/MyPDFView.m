@@ -149,6 +149,7 @@ NSData *draggedData;
 {
 	[super viewDidChangeEffectiveAppearance];
 	[self updateImageAppearance];
+	[self.myDocument previewDidChangeEffectiveAppearance];
 }
 
 - (NSInteger)mouseMode
@@ -944,9 +945,9 @@ failed. If you change the code below, be sure to test carefully!
 			NSRectFill(aRect);
 		}
          */
-        if ([SUD boolForKey:PdfColorMapKey] && (! (ImageBackgroundColor == nil)))
+        if ([SUD boolForKey:PdfColorMapKey] && (! (self.myDocument.imageBackgroundColor == nil)))
         {
-            backColor = ImageBackgroundColor;
+            backColor = self.myDocument.imageBackgroundColor;
             [backColor set];
             NSRectFill(aRect);
         }
@@ -3340,8 +3341,10 @@ failed. If you change the code below, be sure to test carefully!
 			NSColor *foreColor, *backColor;
 			// The theme's image colors, which the Settings window edits; the older
 			// separate settings only when the theme has none.
-			if (ImageForegroundColor)
-				foreColor = ImageForegroundColor;
+			NSColor *imageForegroundColor = self.myDocument.imageForegroundColor;
+			NSColor *imageBackgroundColor = self.myDocument.imageBackgroundColor;
+			if (imageForegroundColor)
+				foreColor = imageForegroundColor;
 			else if ([SUD stringForKey:PdfFore_RKey])
 			{
 				foreColor = [NSColor colorWithCalibratedRed: [SUD floatForKey:PdfFore_RKey]
@@ -3350,8 +3353,8 @@ failed. If you change the code below, be sure to test carefully!
 			}
 			else
 				foreColor = [NSColor colorWithCalibratedRed:0 green:0 blue:0 alpha:1];
-			if (ImageBackgroundColor)
-				backColor = ImageBackgroundColor;
+			if (imageBackgroundColor)
+				backColor = imageBackgroundColor;
 			else if ([SUD stringForKey:PdfBack_RKey])
 			{
 				backColor = [NSColor colorWithCalibratedRed: [SUD floatForKey:PdfBack_RKey]

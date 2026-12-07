@@ -260,17 +260,19 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
         return NO;
     TSTextView *myTextView = [newDocument textView];
     NSWindow *myTextWindow = [newDocument textWindow];
-    [newDocument setTextSelectionYellow: YES];
 
     myLineRange = [newDocument lineRange: theLine];
-    NSDictionary *mySelectedAttributes = [myTextView selectedTextAttributes];
-    NSMutableDictionary *newSelectedAttributes = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes];
-    [newSelectedAttributes setObject: ReverseSyncColor forKey:NSBackgroundColorAttributeName];
-    // [newSelectedAttributes setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
-    // FIXME: use temporary attributes instead of abusing the text selection
-    [myTextView setSelectedTextAttributes: newSelectedAttributes];
-    [myTextView setSelectedRange: myLineRange];
-    [myTextView scrollRangeToVisible: myLineRange];
+    if (myLineRange.length == 0)
+        // A line the source no longer has (edited since the typesetting): nothing is marked, and the selection stays
+        // as it was.
+        [newDocument endReverseSyncSelection];
+    else {
+        [newDocument setTextSelectionYellow: YES];
+        // The mark in the color of the theme of the document shown, which may be another than this one.
+        [newDocument applyReverseSyncColorToTextView: myTextView];
+        [myTextView setSelectedRange: myLineRange];
+        [myTextView scrollRangeToVisible: myLineRange];
+    }
         
     if (! useFullSplitWindow)
         [myTextWindow makeKeyAndOrderFront:self];

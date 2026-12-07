@@ -57,6 +57,7 @@ STUB_HEADER = '''#import <AppKit/AppKit.h>
 - (NSColor *)liteColorAndAlphaWithKey:(NSString *)key;
 - (NSColor *)darkColorAndAlphaWithKey:(NSString *)key;
 - (NSColor *)opaqueColorForKey:(NSString *)key fromDictionary:(NSDictionary *)theme isWindowDark:(BOOL)dark;
+- (NSColor *)selectionColorFromDictionary:(NSDictionary *)theme isWindowDark:(BOOL)dark;
 @end
 '''
 SIGNATURE = '- (BOOL)copyStyledSelectionOfTextView:(NSTextView *)sourceView darkTheme:(BOOL)dark withBackground:(BOOL)withBackground'

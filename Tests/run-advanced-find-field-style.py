@@ -12,7 +12,8 @@ mutations = {
     'always-light': ('return TSAdvancedFindFieldStyleForTheme(dark ? darkColors : liteColors, dark);', 'return TSAdvancedFindFieldStyleForTheme(liteColors, NO);'),
     'coloring-ignored': ('[SUD boolForKey:SyntaxColoringEnabledKey] ?', 'YES ?'),
     'theme-alpha': ('return [colors colorFromDictionary:theme andKey:key] ?:', 'return [colors colorForKey:key fromDictionary:theme isWindowDark:dark] ?:'),
-    'no-font-notification': ('TSPreferenceNeedsRecolorNotification,\n                                      DocumentFontChangedNotification]', 'TSPreferenceNeedsRecolorNotification]'),
+    'no-font-notification': ('\n                                      DocumentFontChangedNotification, ', ' '),
+    'no-accent-notification': (', NSSystemColorsDidChangeNotification]', ']'),
     'expl3-ignored': ('options.colorsExpl3 = [SUD boolForKey:expl3SyntaxColoringKey];', 'options.colorsExpl3 = NO;'),
     'fullwidth-switch-ignored': ('[SUD boolForKey:HighlightFullwidthSymbolsKey] && ', ''),
 }

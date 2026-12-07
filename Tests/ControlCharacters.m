@@ -8,7 +8,6 @@
 #import "TSInvisibleCharacters.h"
 static TSMemoryDefaults *settings;
 static id MemoryStandardDefaults(id self, SEL cmd) { return settings; }
-NSColor *InvisibleColor;
 static int failures;
 static void Require(NSString *name, BOOL condition) { if (!condition) { printf("FAIL %s\n", name.UTF8String); failures++; } }
 
@@ -33,7 +32,6 @@ int main(void)
         settings = [TSMemoryDefaults new];
         method_setImplementation(class_getClassMethod(NSUserDefaults.class, @selector(standardUserDefaults)), (IMP)MemoryStandardDefaults);
         [NSApplication sharedApplication];
-        InvisibleColor = NSColor.systemRedColor;
         Method draw = class_getInstanceMethod(TSLayoutManager.class, @selector(drawInvisibleCharacter:atGlyphIndex:containerOrigin:attributes:cache:));
         Require(@"marker drawing method exists", draw != NULL);
         originalDrawMarker = (void *)method_getImplementation(draw);

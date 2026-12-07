@@ -519,18 +519,27 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 		_alternateDown = NO;
     
 	
+	// Reset the special 'yellow' selection (which is used by PDF sync).
+	if ([self.document textSelectionYellow])
+		[self.document endReverseSyncSelection];
+
 	// koch; Dec 13, 2003
-	
+
 	// Trigger PDF sync when a click occurs while cmd is pressed (and alt is not pressed).
 	if (!([theEvent modifierFlags] & NSEventModifierFlagOption) && ([theEvent modifierFlags] & NSEventModifierFlagCommand)) {
 		[self doSync: theEvent];
 		return;
 	}
 
-	// Reset the special 'yellow' selection (which is used by PDF sync).
+	[super mouseDown:theEvent];
+}
+
+- (void)rightMouseDown:(NSEvent *)theEvent
+{
+	// A secondary click is a click too: the reverse sync mark ends before the context menu opens.
 	if ([self.document textSelectionYellow])
 		[self.document endReverseSyncSelection];
-	[super mouseDown:theEvent];
+	[super rightMouseDown:theEvent];
 }
 
 - (void)mouseUp:(NSEvent *)theEvent
@@ -2943,6 +2952,14 @@ static BOOL launchBibDeskAndOpenURLs(NSArray *fileURLs)
 - (void)redo:(id)sender
 {
 	NSBeep();
+}
+
+// Select All ends the mark of a reverse sync as a click or key does, also when the mark is on all the text already.
+- (void)selectAll:(id)sender
+{
+	if ([self.document textSelectionYellow])
+		[self.document endReverseSyncSelection];
+	[super selectAll:sender];
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)anItem

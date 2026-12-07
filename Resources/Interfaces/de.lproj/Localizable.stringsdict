@@ -56,5 +56,21 @@
 			<string>Codepunkten</string>
 		</dict>
 	</dict>
+	<key>… and %1$@ more code points</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>… und %1$@ %2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>weiterer Codepunkt</string>
+			<key>other</key>
+			<string>weitere Codepunkte</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

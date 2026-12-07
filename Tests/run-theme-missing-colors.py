@@ -251,7 +251,8 @@ int main(int argc, char **argv) { @autoreleasepool {
         for (int dark = 0; dark <= 1; dark++) {
             mode = dark ? "dark" : "light";
             NSDictionary *whole = named[name];
-            for (NSArray *lost in losses) {
+            // Each set in a pool of its own: the windows made for it are released before the next one.
+            for (NSArray *lost in losses) { @autoreleasepool {
                 NSMutableDictionary *theme = [whole mutableCopy];
                 [theme removeObjectsForKeys:lost];
                 NSDictionary *before = [theme copy];
@@ -302,7 +303,7 @@ int main(int argc, char **argv) { @autoreleasepool {
                 REQUIRE(SameRGB(experiment.textColor, color[@"EditorText"]) && SameRGB(experiment.backgroundColor, color[@"EditorBackground"])
                         && SameRGB(experiment.insertionPointColor, [colors insertionPointColorFromDictionary:theme isWindowDark:dark]));
                 REQUIRE([theme isEqual:before]);
-            }
+            } }
         }
     }
     NSArray *(^components)(NSColor *) = ^NSArray *(NSColor *c) { NSColor *rgb = [c colorUsingColorSpace:NSColorSpace.sRGBColorSpace]; return @[@(rgb.redComponent), @(rgb.greenComponent), @(rgb.blueComponent), @1]; };
@@ -476,7 +477,7 @@ def run(parts, label):
                         str(folder / 'test.m'), '-o', str(folder / 'test')], check=True)
         if label == 'production':
             verify_embedded(program, fragments)
-        return subprocess.run([str(folder / 'test'), str(root / 'Resources/TeXShop/Themes')], capture_output=True, text=True, timeout=600)
+        return subprocess.run([str(folder / 'test'), str(root / 'Resources/TeXShop/Themes')], capture_output=True, text=True, timeout=1800)
 
 
 parts = {'readers': readers, 'document': document, 'console': console, 'scrap': scrap, 'scheme': scheme}

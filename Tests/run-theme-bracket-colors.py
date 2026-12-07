@@ -15,7 +15,7 @@ signatures = ['- (NSArray *) colorArrayFromDictionary:', '- (NSColor *) colorFro
               '- (NSColor *)liteColorAndAlphaWithKey:', '- (NSColor *)darkColorAndAlphaWithKey:',
               '- (NSColor *)colorForKey: (NSString *)theKey fromDictionary:',
               '- (NSColor *)colorForKey: (NSString *)theKey isWindowDark:',
-              '- (NSColor *)opaqueColorForKey: (NSString *)theKey fromDictionary:']
+              '- (NSColor *)opaqueColorForKey: (NSString *)theKey fromDictionary:', '- (NSColor *)selectionColorFromDictionary:']
 methods = [method(support, s) for s in signatures if s in support]
 document_source = (root / 'Sources/Editor/TSDocument-Color.m').read_text(encoding='latin-1')
 document=document_source
@@ -70,6 +70,7 @@ BOOL atLeastMojave = YES;
 @implementation FakeAppearance @end
 @interface FakeWindow : NSObject @property BOOL keyWindow; @property FakeAppearance *effectiveAppearance; @end
 @implementation FakeWindow @end
+#import "TSThemeSystemColor.h"
 @interface TSColorSupport : NSObject @end
 @implementation TSColorSupport
 + (id)sharedInstance { static id shared; if (!shared) shared = [self new]; return shared; }
@@ -161,7 +162,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-theme-') as tmp:
     plistlib.dump({'SyntaxMarker': [0.165, 0.63, 0.596, 1.0], 'SyntaxCommand': [0.8, 0.2, 0.2, 1.0]}, legacy.open('wb'))
     themes = [str(legacy)] + [str(p) for p in sorted((root / 'Resources/TeXShop/Themes').glob('*.plist'))]
     (tmp / 'test.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Sources/Syntax'), str(tmp / 'test.m'), '-o', str(tmp / 'test')], check=True)
+    subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Sources/Syntax'), '-I', str(root / 'Sources/App'), str(tmp / 'test.m'), '-o', str(tmp / 'test')], check=True)
     r = subprocess.run([str(tmp / 'test')] + themes, capture_output=True, text=True)
     print(r.stdout.strip())
     if mutation:

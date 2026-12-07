@@ -79,6 +79,7 @@
 #import "TSMacroMenuController.h"
 #import "TSDocumentController.h"
 #import "TSLayoutManager.h" // added by Terada 
+#import "TSSyntaxColorScheme.h"
 #import "TSToolbar.h"
 #import "NSString-Extras.h"  // Terada
 #import "NSString-CharacterConversion.h"
@@ -6883,13 +6884,15 @@ static NSUInteger TSTagIndentOfHeading(NSString *heading)
 	contentHighlighting = YES;
 	highlightedContentRange = NSRangeFromString(range);
 	highlightedTextLength = [self.textStorage length];
+	// The color of this document's theme: another document may have another theme.
+	NSDictionary *contentHighlight = self.syntaxColorScheme.contentHighlightAttributes ?: @{};
 	if(windowIsSplit){
-		[[textView1 layoutManager] addTemporaryAttributes:highlightContentColorDict 
+		[[textView1 layoutManager] addTemporaryAttributes:contentHighlight
 										forCharacterRange:NSRangeFromString(range)];
-		[[textView2 layoutManager] addTemporaryAttributes:highlightContentColorDict 
+		[[textView2 layoutManager] addTemporaryAttributes:contentHighlight
 										forCharacterRange:NSRangeFromString(range)];
 	}else {
-		[[textView layoutManager] addTemporaryAttributes:highlightContentColorDict 
+		[[textView layoutManager] addTemporaryAttributes:contentHighlight
 									   forCharacterRange:NSRangeFromString(range)];
 	}
 	
@@ -6908,20 +6911,21 @@ static NSUInteger TSTagIndentOfHeading(NSString *heading)
 	highlightedBraceLocations = locations;
 	highlightedTextLength = [self.textStorage length];
 	highlightedGeneration = ([locations count] > 2) ? [[locations objectAtIndex:2] unsignedIntegerValue] : braceHighlightGeneration;
+	NSDictionary *braceHighlight = self.syntaxColorScheme.braceHighlightAttributes ?: @{};
 
 	if (windowIsSplit) {
-		[[textView1 layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView1 layoutManager] addTemporaryAttributes:braceHighlight
 										forCharacterRange:NSMakeRange(location1, 1)];
-		[[textView1 layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView1 layoutManager] addTemporaryAttributes:braceHighlight
 										forCharacterRange:NSMakeRange(location2, 1)];
-		[[textView2 layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView2 layoutManager] addTemporaryAttributes:braceHighlight
 										forCharacterRange:NSMakeRange(location1, 1)];
-		[[textView2 layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView2 layoutManager] addTemporaryAttributes:braceHighlight
 										forCharacterRange:NSMakeRange(location2, 1)];
 	}else {
-		[[textView layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView layoutManager] addTemporaryAttributes:braceHighlight
 							forCharacterRange:NSMakeRange(location1, 1)];
-		[[textView layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView layoutManager] addTemporaryAttributes:braceHighlight
 							forCharacterRange:NSMakeRange(location2, 1)];
 	}
 	braceHighlighting = YES;
@@ -6980,6 +6984,7 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
 - (void)textViewDidChangeSelection:(NSNotification *)inNotification
 {
 	[self colorAfterMarkedTextEnds];
+	[self reverseSyncSelectionDidChangeIn: [inNotification object]];
 	// The selection of each part of the source is kept for the next launch (#71).
 	if ([inNotification object] == textView1 || [inNotification object] == textView2) {
 		[self invalidateRestorableState];
@@ -9714,6 +9719,7 @@ if (! useFullSplitWindow) {
     [sender setState: self.syntaxcolorEntry];
     if ((self.blockCursor) && (! self.syntaxcolorEntry))
        self.blockCursor = NO;
+    [self refreshReverseSyncMark];
    
     if (self.syntaxcolorEntry)
         [self cursorMoved: textView];
@@ -9731,6 +9737,7 @@ if (! useFullSplitWindow) {
     [sender setState: self.blockCursor];
     if ((self.blockCursor) && (! self.syntaxcolorEntry))
        self.syntaxcolorEntry = YES;
+    [self refreshReverseSyncMark];
     [self cursorMoved: textView];
     [self refreshExperimentCurrentLine];
  }
@@ -11173,9 +11180,16 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 	// theme's selection back when another part is marked.
 	NSTextView *marked = _reverseSyncTextView;
 	if (value && marked != nil && marked != textView)
-		TSThemeSetSelectionColor(marked, self.sourceSelectionColor);
+		[self applySourceSelectionColorToTextView: marked];
 	textSelectionYellow = value;
 	_reverseSyncTextView = value ? textView : nil;
+	self.reverseSyncRange = NSMakeRange(NSNotFound, 0);
+	// The sync selects after it starts the mark, perhaps more than once; the selection it ends with is taken on the next
+	// turn of the run loop.
+	if (value) {
+		__weak typeof(self) marking = self;
+		dispatch_async(dispatch_get_main_queue(), ^{ [marking settleReverseSyncRange]; });
+	}
 }
 
 

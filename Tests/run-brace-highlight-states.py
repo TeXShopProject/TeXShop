@@ -205,7 +205,9 @@ program = r'''
 #define MOJAVEORHIGHER
 BOOL atLeastMojave = YES;
 NSArray *commandsToSpellCheck, *userCommandsToSpellCheck, *commandsNotToSpellCheck, *userCommandsNotToSpellCheck;
-NSDictionary *liteColors, *darkColors, *highlightBracesColorDict, *highlightContentColorDict;
+NSDictionary *liteColors, *darkColors;
+// The brace and contents highlights of the document's colors (SchemeOf).
+static NSDictionary *highlightBracesColorDict, *highlightContentColorDict;
 NSInteger g_texChar = '\\';
 static int failures;
 static void Check(BOOL ok, const char *name) { if (!ok) { printf("FAIL: %s\n", name); failures++; } }
@@ -270,6 +272,11 @@ static NSColor *FlashColor, *ThemeBackground, *DarkFlashColor, *DarkBackground, 
 // The built-in colors of a mode, for a theme that lacks one.
 - (NSColor *)darkColorWithKey:(NSString *)key { return [key isEqual:@"EditorBackground"] ? BuiltInDarkBackground : DarkFlashColor; }
 - (NSColor *)liteColorWithKey:(NSString *)key { return [key isEqual:@"EditorBackground"] ? BuiltInBackground : FlashColor; }
+// The color Settings shows for a key, with its opacity (the Preview's colors).
+- (NSColor *)colorForKey:(NSString *)key fromDictionary:(NSDictionary *)dictionary isWindowDark:(BOOL)dark
+{
+    return [self opaqueColorForKey:key fromDictionary:dictionary isWindowDark:dark];
+}
 - (NSColor *)opaqueColorForKey:(NSString *)key fromDictionary:(NSDictionary *)dictionary isWindowDark:(BOOL)dark
 {
     return [self colorFromDictionary:dictionary andKey:key] ?: (dark ? [self darkColorWithKey:key] : [self liteColorWithKey:key]);
@@ -312,16 +319,13 @@ static NSMutableArray<NSString *> *indicators, *flashSelections;
 - (void)selectionDidChange;
 - (void)updatePreviewPaperColor;
 @end
-// What -changeColorsUsingDictionary: sets besides the source.
-NSColor *ReverseSyncColor, *ImageForegroundColor, *ImageBackgroundColor, *PreviewDirectSyncColor;
-extern NSColor *InvisibleColor;
 #import "TSThemeAlpha.h"
 #import "TSPreviewSplitDivider.h"
 @interface TSDocument : NSObject {
     @public
     BOOL tagLine, fileIsTex, isLoading, firstTime, lineNumbersShowing, invisibleCharactersShowing, showIndexColor,
          autoCompleting, windowIsSplit, braceHighlighting, contentHighlighting, lastInputIsDelete,
-         scrapLastInputIsDelete, scrapBraceHighlighting, scrapContentHighlighting;
+         scrapLastInputIsDelete, scrapBraceHighlighting, scrapContentHighlighting, skipTextWindow;
     NSInteger lastCursorLocation, lastStringLength, scrapLastCursorLocation, scrapLastStringLength;
     NSArray *highlightedBraceLocations, *scrapHighlightedBraceLocations;
     NSRange highlightedContentRange, scrapHighlightedContentRange;
@@ -347,6 +351,10 @@ extern NSColor *InvisibleColor;
 @property (strong) NSColor *sourceThemeBackgroundColor;
 @property (weak) NSTextView *reverseSyncTextView;
 @property (getter=textSelectionYellow) BOOL textSelectionYellow;
+// What -changeColorsUsingDictionary: sets besides the source (TSDocument).
+@property (strong) NSColor *reverseSyncColor, *reverseSyncTextColor, *invisibleCharacterColor, *imageForegroundColor, *imageBackgroundColor, *previewDirectSyncColor;
+@property (assign) BOOL reverseSyncNearBackground, reverseSyncNearActiveLine;
+@property (assign) NSRange reverseSyncRange;
 @property (strong) TSSyntaxColorScheme *syntaxColorScheme;
 @property (strong) NSTextStorage *textStorage;
 @property (copy) void (^sourcePlacesAfterColors)(void);
@@ -376,9 +384,15 @@ extern NSColor *InvisibleColor;
 - (void)syncExperimentSourceDisplay;
 - (void)applyExperimentTextLayout;
 - (void)applyExperimentInvisibleCharacters;
+- (void)applyInvisibleCharacterColor;
+- (void)applyReverseSyncColorToTextView:(NSTextView *)view;
 - (void)applyExperimentLineNumbers;
 - (void)colorizeExperimentSource;
 - (void)refreshExperimentCurrentLine;
+- (void)refreshReverseSyncMark;
+- (void)reverseSyncSelectionDidChangeIn:(NSTextView *)aTextView;
+- (NSRange)lineRange:(NSInteger)line;
+- (void)toLine:(NSInteger)line;
 - (void)matchBracesForSelectionInTextView:(NSTextView *)aTextView;
 - (void)flashMatchForCharacter:(NSString *)replacementString range:(NSRange)affectedCharRange inTextView:(NSTextView *)aTextView;
 - (void)textViewDidChangeSelection:(NSNotification *)inNotification;
@@ -439,7 +453,7 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
     for (NSNumber *role in @[@(TSSyntaxRoleXMLComment), @(TSSyntaxRoleXMLTag), @(TSSyntaxRoleXMLSpecial), @(TSSyntaxRoleXMLParameter), @(TSSyntaxRoleXMLValue)])
         roles[role] = @{NSForegroundColorAttributeName: XMLColor};
     return [[TSSyntaxColorScheme alloc] initWithAttributes:roles activeLineAttributes:doc.EntryColorAttribute ?: @{}
-                                  braceHighlightAttributes:@{} contentHighlightAttributes:@{}];
+                                  braceHighlightAttributes:highlightBracesColorDict ?: @{} contentHighlightAttributes:highlightContentColorDict ?: @{}];
 }
 @interface TSDocument (ActivePartStandIn)
 - (void)showActivePart;
@@ -449,6 +463,11 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
 - (void)showActivePart {}
 @end
 @implementation TSDocument
+// The reverse sync mark is not looked at here.
+- (void)refreshReverseSyncMark {}
+- (void)reverseSyncSelectionDidChangeIn:(NSTextView *)aTextView {}
+- (NSRange)lineRange:(NSInteger)line { return NSMakeRange(0, 0); }
+- (void)toLine:(NSInteger)line {}
 // Source > Theme (Issue #84): the stand-in has no theme of its own.
 - (NSDictionary *)themeColorsForDark:(BOOL)dark { return dark ? darkColors : liteColors; }
 - (void)invalidateRestorableState {}
@@ -456,7 +475,10 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
 @synthesize textView = textView;
 // Made from the attributes that -changeColorsUsingDictionary: takes from the scheme it sets.
 - (TSSyntaxColorScheme *)syntaxColorScheme { return SchemeOf(self); }
-- (void)setSyntaxColorScheme:(TSSyntaxColorScheme *)scheme {}
+- (void)setSyntaxColorScheme:(TSSyntaxColorScheme *)scheme
+{
+    highlightBracesColorDict = scheme.braceHighlightAttributes; highlightContentColorDict = scheme.contentHighlightAttributes;
+}
 - (void)setupTagsAndLabelsAfterLoading {}
 - (void)setupTags {}
 @@DOCUMENT_METHODS@@
@@ -1525,7 +1547,7 @@ for name, value in replacements.items():
 with tempfile.TemporaryDirectory(prefix='texshop-brace-highlight-states-') as tmp:
     tmp = Path(tmp)
     (tmp / 'probe.m').write_text(program, encoding='latin1')
-    (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\nNSColor *InvisibleColor;\nBOOL atLeastMonterey = YES, atLeastSonoma = YES;\n', encoding='latin1')
+    (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\nBOOL atLeastMonterey = YES, atLeastSonoma = YES;\n', encoding='latin1')
     sources = [tmp / 'probe.m', tmp / 'keys.m', source_file(root, 'TSLayoutManager.m'), source_file(root, 'TSAdvancedFindHighlights.m'), source_file(root, 'NoodleLineNumberView.m'),
                source_file(root, 'NoodleLineNumberMarker.m'), source_file(root, 'NSText-Extras.m'),
                *sorted((root / 'Sources/Syntax').glob('*.m')), source_file(root, 'TSMacroContentKind.m')]

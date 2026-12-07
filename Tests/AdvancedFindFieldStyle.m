@@ -112,12 +112,12 @@ int main(int argc, char **argv) { @autoreleasepool {
     [defaults removeObjectForKey:DocumentFontKey];
     REQUIRE([TSAdvancedFindFieldStyle.provider(NO).font isEqual:[NSFont userFontOfSize:12]]);
 
-    // The fields follow the themes, syntax coloring, expl3 and \makeatletter, and the source font.
+    // The fields follow the themes, syntax coloring, expl3 and \makeatletter, the source font, and the accent color.
     __block NSUInteger changes = 0;
     [NSNotificationCenter.defaultCenter addObserverForName:TSAdvancedFindFieldStyleDidChangeNotification object:nil queue:nil
                                                 usingBlock:^(NSNotification *notification) { changes++; }];
     NSArray<NSNotificationName> *names = @[SourceColorChangedNotification, DocumentSyntaxColorNotification, TSPreferenceNeedsRecolorNotification,
-                                           DocumentFontChangedNotification];
+                                           DocumentFontChangedNotification, NSSystemColorsDidChangeNotification];
     for (NSNotificationName name in names) {
         NSUInteger before = changes;
         [NSNotificationCenter.defaultCenter postNotificationName:name object:nil];

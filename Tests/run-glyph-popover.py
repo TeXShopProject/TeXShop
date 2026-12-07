@@ -32,28 +32,50 @@ controller = source_file(root, 'TSGlyphPopoverController.m')
 # Mistakes the test must catch: name, (old, new) in the controller.
 MUTATIONS = {
     # The color the details had: a disabled control's text.
-    'disabled-color': ('Label(category, font, NSColor.labelColor', 'Label(category, font, NSColor.disabledControlTextColor'),
+    'disabled-color': ('NSTextField *value = TSInfoLabel(@"", font, NSColor.labelColor, identifier);',
+                       'NSTextField *value = TSInfoLabel(@"", font, NSColor.disabledControlTextColor, identifier);'),
+    # Names, code points and values can no longer be selected and copied.
+    # The surrogates of a code point in the list of several cannot be selected and copied, as the code point beside them can.
+    'surrogates-not-copyable': ('[line addObject:TSInfoCopyable(TSInfoLabel(surrogates, TSInfoCodeFont(), NSColor.secondaryLabelColor, [prefix stringByAppendingString:@"surrogates"]))];',
+                                '[line addObject:TSInfoLabel(surrogates, TSInfoCodeFont(), NSColor.secondaryLabelColor, [prefix stringByAppendingString:@"surrogates"])];'),
+    'not-copyable': ('    field.selectable = YES;\n', '    field.selectable = NO;\n'),
+    # The list of the code points of one character grows without end instead of scrolling.
+    'list-unbounded': ('    self.codePointScrollHeight.constant = MIN(ceil(size.height), TSInfoCodePointRowsMaximumHeight);', '    self.codePointScrollHeight.constant = ceil(size.height);'),
     # The popover keeps a fixed width and cuts long names off.
-    'no-wrap': ('BOOL wraps = (width > maxWidth);', 'BOOL wraps = NO;'),
+    'no-wrap': ('    BOOL wraps = natural > width;', '    BOOL wraps = NO;'),
     # The surrogate pair is no longer shown beside the code point.
-    'no-surrogates': ('codePoint = [NSString stringWithFormat:@"%@ %@", codePoint, surrogates];', ';'),
+    'no-surrogates': ('    if (surrogates) codePoint = [NSString stringWithFormat:@"%@ %@", codePoint, surrogates];', ';'),
     # A variation sequence is taken for a character of several code points.
-    'no-variant': ('NSString *variant = (codePoints.count == 2) ? VariantDescription(codePoints[1].unsignedIntValue) : nil;', 'NSString *variant = nil;'),
-    # The table stretches to the width of the name and leaves its leading edge.
-    'table-stretch': ('    [grid setContentHuggingPriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];\n', ''),
+    'no-variant': ('NSString *modifier = (codePoints.count == 2) ? TSModifierDescription(codePoints[0].intValue, codePoints[1].intValue) : nil;', 'NSString *modifier = nil;'),
+    # A skin tone is given to a letter, which takes none: "LATIN CAPITAL LETTER A (Fitzpatrick Type 4)".
+    # A block name switched to the name of Unicode goes back to the translation when its code point is opened again.
+    'forget-switched-block': ('            if (unicode) TSInfoSetText(value, englishBlock, valueWidth);\n', ''),
+    # The tooltip keeps the name of Unicode after the block name has been switched to it.
+    'tooltip-unchanged': ('    field.toolTip = names[unicode ? 0 : 1];\n', ''),
+    'tone-after-anything': (' && u_hasBinaryProperty(base, UCHAR_EMOJI_MODIFIER_BASE)', ''),
+    # The table leaves the leading edge of the name: the column centers what it holds.
+    'table-centered': ('NSStackView *column = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeLeading, TSInfoPartGap, parts);',
+                       'NSStackView *column = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeCenterX, TSInfoPartGap, parts);'),
     # The code points of several characters break into lines inside a surrogate pair.
-    'break-anywhere': ('    if (separator.location != NSNotFound && NSMaxRange(separator) > range.location)', '    if (NO)'),
+    'break-anywhere': ('    return [self.codePointStarts containsIndex:charIndex];', '    return YES;'),
     # Closing one code point closes them all.
-    'close-all': ('        [self.openCodePoints removeObject:prefix];', '        [self.openCodePoints removeAllObjects];'),
-    # The words counted by the spelling checker again, which finds none in "あああ".
-    'spell-words': ('        words += TSStatusBarWordCount(text, range, nil);',
-                    '        words += (NSUInteger)MAX(0, [NSSpellChecker.sharedSpellChecker countWordsInString:[text substringWithRange:range] language:nil]);'),
+    'close-all': ('        [self.openCodePoints removeIndex:index];', '        [self.openCodePoints removeAllIndexes];'),
+    # The words counted by the spelling checker again, which finds none in "ううう".
+    'spell-words': ('    TSStatusBarCountSelection(text, selected, &counts);\n',
+                    '    TSStatusBarCountSelection(text, selected, &counts);\n'
+                    '    counts.selectedWords = (NSUInteger)MAX(0, [NSSpellChecker.sharedSpellChecker countWordsInString:[text substringWithRange:selected.firstObject.rangeValue] language:nil]);\n'),
     # Lines counted by line feeds in the selection, as before.
-    'newline-lines': ('    counts.selectedLines = TSStatusBarSelectedLineCount(text, ranges);',
-                      '    counts.selectedLines = [selected componentsSeparatedByString:@"\\n"].count;'),
+    'newline-lines': ('    TSStatusBarCountSelection(text, selected, &counts);\n',
+                      '    TSStatusBarCountSelection(text, selected, &counts);\n'
+                      '    counts.selectedLines = [[text substringWithRange:selected.firstObject.rangeValue] componentsSeparatedByString:@"\\n"].count;\n'),
+    # Every code point of a long selection is listed again.
+    'list-everything': ('TSFirstCodePoints(self.text, self.ranges, TSInfoCodePointsShown, &more)', 'TSFirstCodePoints(self.text, self.ranges, NSUIntegerMax, &more)'),
+    # The lines of the selection alone forget a CR LF that ends just at a range: they differ from the status bar's.
+    'nearby-crlf': ('TSStatusBarCounting.m', "    NSUInteger ends = (previous == '\\r' && CFStringGetCharacterFromInlineBuffer(buffer, (CFIndex)from) == '\\n') ? 1 : 0;\n",
+                    '    NSUInteger ends = 0;\n'),
     # Only the first of several selected ranges is counted and shown.
-    'first-range-only': ('    for (NSValue *value in ranges) {\n        NSRange range = value.rangeValue;\n        if (range.location > text.length',
-                         '    for (NSValue *value in [ranges subarrayWithRange:NSMakeRange(0, MIN(1u, ranges.count))]) {\n        NSRange range = value.rangeValue;\n        if (range.location > text.length'),
+    'first-range-only': ('    for (NSValue *value in ranges) {\n        NSRange range = value.rangeValue;\n        if (range.location >= text.length',
+                         '    for (NSValue *value in [ranges subarrayWithRange:NSMakeRange(0, MIN(1u, ranges.count))]) {\n        NSRange range = value.rangeValue;\n        if (range.location >= text.length'),
     # The abbreviations of the Character Viewer's table are not spelled out: CJK Unified Ideographs Ext. B stays in English.
     'no-abbreviations': ('TSUnicodeBlockNames.m', '@[@"\\\\bext\\\\.", @"extension"], ', ''),
     # Portuguese of Portugal takes the Brazilian names.
@@ -61,7 +83,46 @@ MUTATIONS = {
     # The table is read again for every name.
     'read-every-time': ('TSUnicodeBlockNames.m', '    if (!CachedTranslations)\n', ''),
     # A click on a disclosure triangle does not open the code point.
-    'no-open': ('        [self.openCodePoints addObject:prefix];', '        ;'),
+    'no-open': ('        [self.openCodePoints addIndex:index];', '        ;'),
+    # Control characters lose their names: TAB is "Unknown".
+    'no-control-names': ('    if ([pictureName hasPrefix:@"SYMBOL FOR "]) return [pictureName substringFromIndex:@"SYMBOL FOR ".length];\n', ''),
+    # The misspelled original name of U+FE18 ("BRAKCET") instead of its correction.
+    'no-correction': ('TSICUName(c, U_CHAR_NAME_ALIAS) ?: TSICUName(c, U_UNICODE_CHAR_NAME)', 'TSICUName(c, U_UNICODE_CHAR_NAME)'),
+    # The box of a glyph follows the line height only: stacked marks are cut off.
+    'ink-ignored': ('    return hasInk ? CGRectUnion(typographic, ink) : typographic;', '    return typographic;'),
+    # The box takes a size rounded up as it is, a point larger than the largest box at times.
+    'box-unbounded': ('    _boxSize = NSMakeSize(MIN(maximum, MAX(minimum, ceil(CGRectGetWidth(covered)) + 2 * TSInfoGlyphPadding)),\n                          MIN(maximum, MAX(minimum, ceil(CGRectGetHeight(covered)) + 2 * TSInfoGlyphPadding)));',
+                      '    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered)) + 2 * TSInfoGlyphPadding),\n                          MAX(minimum, ceil(CGRectGetHeight(covered)) + 2 * TSInfoGlyphPadding));'),
+    # A long sequence is drawn whole, cut off by its box, instead of how it begins.
+    'no-beginning': ('    for (NSString *beginning in TSBeginningTexts(character)) {', '    for (NSString *beginning in @[]) {'),
+    # Only what comes before the first joiner is tried: a thumb with 800 skin tones is drawn with all of them, cut off.
+    'longest-beginning-only': ('    for (int i = 0; i < 4; i++) {\n        if (ends[i] == 0', '    for (int i = 0; i < 1; i++) {\n        if (ends[i] == 0'),
+    # A beginning is made smaller than the readable size: a thumb with 800 skin tones at a fraction of a point.
+    'tiny-beginning': ('room, MIN(TSInfoGlyphReadableSize, pointSize), &covered, &fits);\n            if (fits) break;', 'room, 1, &covered, &fits);\n            if (fits) break;'),
+    # A glyph too large for its box draws beyond it.
+    'no-clip': ('    CGContextClipToRect(context, bounds);\n', ''),
+    # The first joiner is searched for by characters, which finds none after an emoji with a skin tone: "👩…".
+    # The last row of a long character says only "…", not how many code points are not listed.
+    'more-uncounted': ('TSInfoLabel(MoreCodePointsText(total - TSInfoCodePointsShown),', 'TSInfoLabel(@"\\u2026",'),
+    # The beginnings are cut from what is drawn, after the dotted circle before a mark: 40 vowel signs become "◌…".
+    'beginning-of-drawn': ('in TSBeginningTexts(character)) {', 'in TSBeginningTexts(glyph.string)) {'),
+    # A first code point is cut from what says how it is drawn: a keycap becomes "1…", a heart with emoji style "❤…".
+    'unstyled-beginning': ('text.length ? NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]) : 0, styled, firstCodePoint};', 'text.length ? NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]) : 0, 0, firstCodePoint};'),
+    # A beginning with no ink of its own is not drawn as a dotted square: a joiner before vowel signs shows "…" alone.
+    'beginning-not-squared': ('    if (!text.length || TSDrawsNothing(TSGlyphString(text, pointSize, color))) {',
+                              '    if (!beginning && (!text.length || TSDrawsNothing(TSGlyphString(text, pointSize, color)))) {'),
+    # A beginning is drawn in the color of text whatever it is: the symbol for SPACE as dark as a glyph.
+    'beginning-one-color': ('    NSColor *color = pictured ? NSColor.secondaryLabelColor : NSColor.labelColor;\n    if (!text.length',
+                            '    NSColor *color = (pictured && !beginning) ? NSColor.secondaryLabelColor : NSColor.labelColor;\n    if (!text.length'),
+    'joiner-by-characters': ('[text rangeOfString:@"\\u200D" options:NSLiteralSearch]', '[text rangeOfString:@"\\u200D"]'),
+    # Whether a sequence is shortened is told by the estimate on the way down, before the readable size itself is
+    # measured: copyright and 11 hearts, which fit at 9 points, become "©…".
+    'estimate-only': ('        pointSize = MAX(smallest, pointSize * room / largest * (round ? 0.95 : 1));',
+                      '        if (pointSize * room / largest * (round ? 0.95 : 1) < smallest) break;\n        pointSize = pointSize * room / largest * (round ? 0.95 : 1);'),
+    # The glyph is not drawn at all.
+    'no-draw': ('    CTLineDraw(line, context);\n', ''),
+    # A character without ink of its own (a joiner, EM SPACE) leaves its box empty.
+    'empty-box': ('    if (!text.length || TSDrawsNothing(TSGlyphString(text, pointSize, color))) {', '    if (!text.length) {'),
 }
 
 parser = argparse.ArgumentParser()
@@ -105,7 +166,8 @@ def expected_names(table, language, english):
 
 with tempfile.TemporaryDirectory(prefix='texshop-glyph-popover-') as tmp:
     tmp = Path(tmp)
-    sources = {'TSGlyphPopoverController.m': controller.read_text(), 'TSUnicodeBlockNames.m': source_file(root, 'TSUnicodeBlockNames.m').read_text()}
+    sources = {'TSGlyphPopoverController.m': controller.read_text(), 'TSUnicodeBlockNames.m': source_file(root, 'TSUnicodeBlockNames.m').read_text(),
+               'TSStatusBarCounting.m': source_file(root, 'TSStatusBarCounting.m').read_text()}
     if args.mutation:
         mutation = MUTATIONS[args.mutation]
         name, old, new = mutation if len(mutation) == 3 else ('TSGlyphPopoverController.m', *mutation)
@@ -115,7 +177,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-glyph-popover-') as tmp:
     binary = tmp / 'GlyphPopover'
     built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-licucore',
                             '-I', str(root / 'Tests'), *include_args(root), str(root / 'Tests/GlyphPopover.m'), str(tmp / 'TSGlyphPopoverController.m'),
-                            str(tmp / 'TSUnicodeBlockNames.m'), str(source_file(root, 'TSStatusBarCounting.m')), str(source_file(root, 'NSString-Extras.m')), '-o', str(binary)],
+                            str(tmp / 'TSUnicodeBlockNames.m'), str(tmp / 'TSStatusBarCounting.m'), str(source_file(root, 'NSString-Extras.m')), '-o', str(binary)],
                            capture_output=True, text=True)
     if built.returncode:
         broken('the probe did not compile: ' + built.stderr[-1500:])

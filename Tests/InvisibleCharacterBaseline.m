@@ -7,7 +7,6 @@
 #import "TSInvisibleCharacters.h"
 static TSMemoryDefaults *settings;
 static id MemoryStandardDefaults(id self, SEL cmd) { return settings; }
-NSColor *InvisibleColor;
 static NSMutableArray *expected;
 static NSMutableArray *expectedMarkers;
 static NSUInteger verified;
@@ -32,7 +31,6 @@ int main(int argc, const char **argv) {
     method_setImplementation(class_getClassMethod(NSUserDefaults.class,@selector(standardUserDefaults)),(IMP)MemoryStandardDefaults);
     [NSApplication sharedApplication];
     [settings registerDefaults:@{showTabCharacterKey:@YES, showNewLineCharacterKey:@YES, showFullwidthSpaceCharacterKey:@YES, showSpaceCharacterKey:@YES}];
-    InvisibleColor=NSColor.systemRedColor;
     Method method=class_getInstanceMethod(NSLayoutManager.class,@selector(drawGlyphsForGlyphRange:atPoint:));
     originalDraw=(void*)method_getImplementation(method);method_setImplementation(method,(IMP)observeDraw);
     NSImage *image;

@@ -53,6 +53,9 @@
 @property (retain) NSArray *nextLineCharacters;
 @property (retain) NSArray *fullwidthSpaceCharacters;
 @property (retain) NSArray *spaceCharacters;
+/// The color of the marks of the invisible characters: that of the theme of the document whose text this draws, which
+/// the document hands over with its theme's colors. Without one, the text color of the system.
+@property (strong) NSColor *invisibleCharacterColor;
 
 - (void)setInvisibleCharactersEnabled:(BOOL)enabled;
 @end

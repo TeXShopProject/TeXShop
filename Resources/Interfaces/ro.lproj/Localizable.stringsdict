@@ -20,5 +20,23 @@
 			<string>de puncte de cod</string>
 		</dict>
 	</dict>
+	<key>… and %1$@ more code points</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>… și încă %1$@ %2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>puncte de cod</string>
+			<key>one</key>
+			<string>punct de cod</string>
+			<key>other</key>
+			<string>de puncte de cod</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

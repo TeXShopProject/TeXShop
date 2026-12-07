@@ -49,6 +49,9 @@ typedef struct {
 /// Counts with nothing counted yet.
 TSStatusBarCounts TSStatusBarCountsUnknown(void);
 
+/// Fills in only the numbers of the selection (selectedCharacters, selectedWords, selectedLines), as TSStatusBarCount
+/// gives them, reading only the selected text and the text between the ranges: nothing about the insertion point.
+void TSStatusBarCountSelection(NSString *string, NSArray<NSValue *> *ranges, TSStatusBarCounts *counts);
 /// A count as the status bar writes it, with the grouping of the current locale ("1,234").
 NSString *TSStatusBarFormattedNumber(NSUInteger value);
 /// Fills in the numbers of the whole text (`content`) and of the selection (`selection`). `ranges` are the selected
