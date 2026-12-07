@@ -32,6 +32,19 @@
 - (void)toggleBlockName:(NSClickGestureRecognizer *)sender;
 @end
 
+// The code points of a text as U+XXXX, to tell apart what looks alike in a message.
+static NSArray<NSString *> *TSCodePointList(NSString *text) {
+    NSMutableArray<NSString *> *list = [NSMutableArray array];
+    [text enumerateSubstringsInRange:NSMakeRange(0, text.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString *part, NSRange r, NSRange e, BOOL *stop) {
+        for (NSUInteger k = 0; k < part.length; k++) {
+            UTF32Char c = [part characterAtIndex:k];
+            if (CFStringIsSurrogateHighCharacter((UniChar)c) && k + 1 < part.length) c = CFStringGetLongCharacterForSurrogatePair((UniChar)c, [part characterAtIndex:++k]);
+            [list addObject:[NSString stringWithFormat:@"U+%04X", (unsigned)c]];
+        }
+    }];
+    return list;
+}
+
 static int failures;
 static void Fail(NSString *line) { printf("FAIL %s\n", line.UTF8String); failures++; }
 
@@ -560,6 +573,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         // and below, a Tibetan stack, a wide ligature, a sign whose ink goes past its advance, a tall cuneiform sign,
         // an emoji, a space of another width.
         NSString *cats800 = [@"\U0001F431" stringByPaddingToLength:2 + 3 * 799 withString:@"\u200D\U0001F431" startingAtIndex:0];
+        NSString *signs = [@"\u093E" stringByPaddingToLength:40 withString:@"\u093E" startingAtIndex:0];
         struct { NSString *name, *text; } shapes[] = {
             {@"stacked", @"a\u0301\u0302\u0303\u0304\u0306\u0307\u0308\u030A\u0316\u0317\u0318\u0319\u031C\u031D"},
             {@"tibetan", @"\u0F67\u0F90\u0FB5\u0FA8\u0FB3\u0FBA\u0FBC\u0FBB\u0F82"},
@@ -579,7 +593,13 @@ int main(int argc, char **argv) { @autoreleasepool {
             {@"tones800", [[@"\U0001F44D" stringByPaddingToLength:2 + 2 * 800 withString:@"\U0001F3FD" startingAtIndex:0] stringByAppendingString:@"\u200D\U0001F431"]},
             {@"tones100", [[@"\U0001F44D" stringByPaddingToLength:2 + 2 * 100 withString:@"\U0001F3FD" startingAtIndex:0] stringByAppendingString:@"\u200D\U0001F431"]},
             // 40 vowel signs AA of Devanagari, which begin with a mark: the first of them stays, after a dotted circle.
-            {@"signs", [@"\u093E" stringByPaddingToLength:40 withString:@"\u093E" startingAtIndex:0]},
+            {@"signs", signs},
+            // A first code point with what says how it is drawn, before 40 vowel signs: it is kept whole.
+            {@"keycap", [@"1\uFE0F\u20E3" stringByAppendingString:signs]},
+            {@"emojiheart", [@"\u2764\uFE0F" stringByAppendingString:signs]},
+            {@"kudzu", [@"\u845B\U000E0100" stringByAppendingString:signs]},
+            {@"womantone", [@"\U0001F469\U0001F3FD" stringByAppendingString:signs]},
+            {@"england", [@"\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F" stringByAppendingString:signs]},
             // A woman with a skin tone before the first joiner: she keeps it.
             {@"toned", [@"\U0001F469\U0001F3FD" stringByPaddingToLength:4 + 3 * 16 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"marks", [@"a" stringByPaddingToLength:60 withString:@"\u0301" startingAtIndex:0]},
@@ -596,11 +616,17 @@ int main(int argc, char **argv) { @autoreleasepool {
             if ([@[@"emspace", @"zwj"] containsObject:shapes[i].name] != [drawnText isEqualToString:@"\u2B1A"])
                 Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText]);
             // A sequence too long to be drawn readably whole shows how it begins: the first cat and an ellipsis.
-            NSString *beginning = [shapes[i].name isEqual:@"toned"] ? @"\U0001F469\U0001F3FD\u2026" : [shapes[i].name isEqual:@"signs"] ? @"\u25CC\u093E\u2026" : [shapes[i].name hasPrefix:@"cats"] && ![shapes[i].name isEqual:@"cats12"] ? @"\U0001F431\u2026" : nil;
+            NSDictionary<NSString *, NSString *> *beginnings = @{
+                @"toned": @"\U0001F469\U0001F3FD\u2026", @"signs": @"\u25CC\u093E\u2026", @"keycap": @"1\uFE0F\u20E3\u2026",
+                @"emojiheart": @"\u2764\uFE0F\u2026", @"kudzu": @"\u845B\U000E0100\u2026", @"womantone": @"\U0001F469\U0001F3FD\u2026",
+                @"england": @"\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F\u2026",
+            };
+            NSString *beginning = beginnings[shapes[i].name] ?: ([shapes[i].name hasPrefix:@"cats"] && ![shapes[i].name isEqual:@"cats12"] ? @"\U0001F431\u2026" : nil);
             BOOL tones = [shapes[i].name hasPrefix:@"tones"];
             if (tones ? !([drawnText hasPrefix:@"\U0001F44D"] && [drawnText hasSuffix:@"\u2026"] && drawnText.length < 12)
                 : beginning ? ![drawnText isEqualToString:beginning] : [drawnText hasSuffix:@"\u2026"] != [shapes[i].name isEqual:@"cats12"])
-                Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText.length > 8 ? [drawnText substringToIndex:8] : drawnText]);
+                Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\" (%@)", where, drawnText.length > 8 ? [drawnText substringToIndex:8] : drawnText,
+                      [TSCodePointList(drawnText.length > 16 ? [drawnText substringToIndex:16] : drawnText) componentsJoinedByString:@" "]]);
             // Nothing is drawn under the readable size (9 points).
             CGFloat drawnSize = [[[glyph valueForKey:@"glyph"] attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL] pointSize];
             if (drawnSize < 9 - 0.001) Fail([NSString stringWithFormat:@"%@ the glyph is drawn at %.2f points", where, drawnSize]);

@@ -334,18 +334,40 @@ static NSAttributedString *TSFittedGlyph(NSAttributedString *glyph, CGFloat room
     return glyph;
 }
 
+/// Whether a code point after a base says how the base is drawn: a variation selector, the keycap, an emoji
+/// modifier, a tag.
+static BOOL TSStylesBase(UChar32 c)
+{
+    return (c >= 0xFE00 && c <= 0xFE0F) || (c >= 0xE0100 && c <= 0xE01EF) || c == 0x20E3
+        || (c >= 0x1F3FB && c <= 0x1F3FF) || (c >= 0xE0020 && c <= 0xE007F);
+}
+
 /// How a sequence too long to be drawn readably begins, from the longest to the shortest: what comes before its
-/// first joiner, its first grapheme, its first code point. They are parts of the character as selected; each is
-/// made ready to be drawn (a dotted circle before a mark, pictures for controls) and given an ellipsis after.
+/// first joiner, its first grapheme, its first code point with those that say how it is drawn, its first code
+/// point. They are parts of the character as selected; each is made ready to be drawn (a dotted circle before a
+/// mark, pictures for controls) and given an ellipsis after.
 static NSArray<NSString *> *TSBeginningTexts(NSString *text)
 {
     NSMutableArray<NSString *> *beginnings = [NSMutableArray array];
     // Literally: a search by characters finds no joiner inside a sequence of emoji.
     NSRange joiner = [text rangeOfString:@"\u200D" options:NSLiteralSearch];
     NSUInteger firstCodePoint = (text.length > 1 && CFStringIsSurrogateHighCharacter([text characterAtIndex:0])) ? 2 : MIN((NSUInteger)1, text.length);
-    NSUInteger ends[3] = {(joiner.location != NSNotFound) ? joiner.location : 0,
-                          text.length ? NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]) : 0, firstCodePoint};
-    for (int i = 0; i < 3; i++) {
+    // Foundation takes a base followed by many marks for one grapheme: the selectors, keycap, modifiers or tags
+    // after the first code point are kept with it by themselves.
+    NSUInteger styled = firstCodePoint;
+    while (styled < text.length) {
+        UChar32 c = [text characterAtIndex:styled];
+        NSUInteger length = 1;
+        if (CFStringIsSurrogateHighCharacter((UniChar)c) && styled + 1 < text.length) {
+            c = (UChar32)CFStringGetLongCharacterForSurrogatePair((UniChar)c, [text characterAtIndex:styled + 1]);
+            length = 2;
+        }
+        if (!TSStylesBase(c)) break;
+        styled += length;
+    }
+    NSUInteger ends[4] = {(joiner.location != NSNotFound) ? joiner.location : 0,
+                          text.length ? NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]) : 0, styled, firstCodePoint};
+    for (int i = 0; i < 4; i++) {
         if (ends[i] == 0 || ends[i] >= text.length) continue;
         NSString *beginning = [text substringToIndex:ends[i]];
         if (![beginnings containsObject:beginning]) [beginnings addObject:beginning];

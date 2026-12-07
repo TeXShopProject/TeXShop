@@ -96,7 +96,7 @@ MUTATIONS = {
     # A long sequence is drawn whole, cut off by its box, instead of how it begins.
     'no-beginning': ('    for (NSString *beginning in TSBeginningTexts(character)) {', '    for (NSString *beginning in @[]) {'),
     # Only what comes before the first joiner is tried: a thumb with 800 skin tones is drawn with all of them, cut off.
-    'longest-beginning-only': ('    for (int i = 0; i < 3; i++) {\n        if (ends[i] == 0', '    for (int i = 0; i < 1; i++) {\n        if (ends[i] == 0'),
+    'longest-beginning-only': ('    for (int i = 0; i < 4; i++) {\n        if (ends[i] == 0', '    for (int i = 0; i < 1; i++) {\n        if (ends[i] == 0'),
     # A beginning is made smaller than the readable size: a thumb with 800 skin tones at a fraction of a point.
     'tiny-beginning': ('room, MIN(TSInfoGlyphReadableSize, pointSize), &covered, &fits);\n            if (fits) break;', 'room, 1, &covered, &fits);\n            if (fits) break;'),
     # A glyph too large for its box draws beyond it.
@@ -106,6 +106,8 @@ MUTATIONS = {
     'more-uncounted': ('TSInfoLabel(MoreCodePointsText(total - TSInfoCodePointsShown),', 'TSInfoLabel(@"\\u2026",'),
     # The beginnings are cut from what is drawn, after the dotted circle before a mark: 40 vowel signs become "◌…".
     'beginning-of-drawn': ('in TSBeginningTexts(character)) {', 'in TSBeginningTexts(glyph.string)) {'),
+    # A first code point is cut from what says how it is drawn: a keycap becomes "1…", a heart with emoji style "❤…".
+    'unstyled-beginning': ('text.length ? NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]) : 0, styled, firstCodePoint};', 'text.length ? NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]) : 0, 0, firstCodePoint};'),
     'joiner-by-characters': ('[text rangeOfString:@"\\u200D" options:NSLiteralSearch]', '[text rangeOfString:@"\\u200D"]'),
     # Whether a sequence is shortened is told by the estimate on the way down, before the readable size itself is
     # measured: copyright and 11 hearts, which fit at 9 points, become "©…".
