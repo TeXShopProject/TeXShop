@@ -329,7 +329,8 @@ static NSAttributedString *TSFittedGlyph(NSAttributedString *glyph, CGFloat room
 /// point), and an ellipsis.
 static NSString *TSBeginningText(NSString *text)
 {
-    NSRange joiner = [text rangeOfString:@"\u200D"];
+    // Literally: a search by characters finds no joiner inside a sequence of emoji.
+    NSRange joiner = [text rangeOfString:@"\u200D" options:NSLiteralSearch];
     NSUInteger end = (joiner.location != NSNotFound && joiner.location > 0) ? joiner.location
                    : (text.length > 1 && CFStringIsSurrogateHighCharacter([text characterAtIndex:0])) ? 2 : MIN((NSUInteger)1, text.length);
     NSString *beginning = [text substringToIndex:end];

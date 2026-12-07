@@ -96,6 +96,8 @@ MUTATIONS = {
                       '    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding),\n                          MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding));'),
     # A long sequence is drawn whole, scaled down until nothing of it is seen.
     'no-beginning': ('        && glyph.string.length > 1) {', '        && NO) {'),
+    # The first joiner is searched for by characters, which finds none after an emoji with a skin tone: "👩…".
+    'joiner-by-characters': ('[text rangeOfString:@"\\u200D" options:NSLiteralSearch]', '[text rangeOfString:@"\\u200D"]'),
     'no-shrink': ('    _scale = (largest > room) ? room / largest : 1;', '    _scale = 1;'),
     # The glyph is not drawn at all.
     'no-draw': ('    CTLineDraw(line, context);\n', ''),

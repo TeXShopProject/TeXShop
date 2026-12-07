@@ -571,6 +571,8 @@ int main(int argc, char **argv) { @autoreleasepool {
             {@"cats", [@"\U0001F431" stringByPaddingToLength:2 + 3 * 199 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"cats400", [@"\U0001F431" stringByPaddingToLength:2 + 3 * 399 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"cats800", cats800},
+            // A woman with a skin tone before the first joiner: she keeps it.
+            {@"toned", [@"\U0001F469\U0001F3FD" stringByPaddingToLength:4 + 3 * 16 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"marks", [@"a" stringByPaddingToLength:60 withString:@"\u0301" startingAtIndex:0]},
         };
         // The shapes do not depend on the language: checked in English and Japanese.
@@ -585,7 +587,8 @@ int main(int argc, char **argv) { @autoreleasepool {
             if ([@[@"emspace", @"zwj"] containsObject:shapes[i].name] != [drawnText isEqualToString:@"\u2B1A"])
                 Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText]);
             // A sequence too long to be drawn readably whole shows how it begins: the first cat and an ellipsis.
-            if ([shapes[i].name hasPrefix:@"cats"] != [drawnText isEqualToString:@"\U0001F431\u2026"])
+            NSString *beginning = [shapes[i].name isEqual:@"toned"] ? @"\U0001F469\U0001F3FD\u2026" : [shapes[i].name hasPrefix:@"cats"] ? @"\U0001F431\u2026" : nil;
+            if (beginning ? ![drawnText isEqualToString:beginning] : [drawnText hasSuffix:@"\u2026"])
                 Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText.length > 8 ? [drawnText substringToIndex:8] : drawnText]);
             // A glyph larger than the largest box (168 points) is drawn smaller in it.
             if (NSWidth(glyph.frame) > 168 || NSHeight(glyph.frame) > 168)
