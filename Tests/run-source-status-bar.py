@@ -82,6 +82,8 @@ MUTATIONS = {
     'menu-no-groups': ('TSEncodingSupport.m', '\t\t\t\t[menu addItem:[NSMenuItem separatorItem]];\n', ''),
     # UTF-8 in no group: it comes last, in a group of its own.
     'menu-utf8-in-no-group': ('TSEncodingSupport.m', '\tkCFStringEncodingUTF8,\n\tkCFStringEncodingInvalidId,\n', ''),
+    # An encoding of the list hidden in the menu.
+    'menu-hidden-item': ('TSEncodingSupport.m', '\t\t\t[menu addItem:item];\n', '\t\t\titem.hidden = _availableEncodings[i].cfEnc == kCFStringEncodingGBK_95;\n\t\t\t[menu addItem:item];\n'),
     # A bar put in a window does not ask for the encoding.
     'encoding-not-asked': ('TSSourceStatusBar.m', '    if (self.updateEncoding)\n        self.updateEncoding();\n', ''),
 }
@@ -527,6 +529,14 @@ static NSArray<NSArray<NSString *> *> *ExpectedGroups(void) {
              @[@"WindowsCentralEurRoman", @"Ascii"],
              @[@"Standard Unicode"]];
 }
+// The name of each encoding of the list by its encoding, as the list pairs them.
+static NSDictionary<NSNumber *, NSString *> *ListedTitles(void) {
+    EncodingMenuFixture *support = [EncodingMenuFixture sharedInstance];
+    NSMutableDictionary *titles = [NSMutableDictionary dictionary];
+    for (NSUInteger i = 0; i < ARRAYSIZE(_availableEncodings); i++)
+        titles[@(_availableEncodings[i].nsEnc)] = [support localizedNameForKey:support.availableEncodingsNames[i]];
+    return titles;
+}
 // The menu as groups of titles after its title, the hidden item left out; nil when the title is not first and alone.
 static NSArray<NSArray<NSString *> *> *MenuGroups(NSPopUpButton *p, NSString *title) {
     NSArray<NSMenuItem *> *items = p.menu.itemArray;
@@ -536,6 +546,8 @@ static NSArray<NSArray<NSString *> *> *MenuGroups(NSPopUpButton *p, NSString *ti
         if (item.isSectionHeader) return nil;
         if (item.tag == -1) continue;
         if (item.isSeparatorItem) [groups addObject:[NSMutableArray array]];
+        // Every encoding can be seen and chosen, under its own encoding as tag.
+        else if (item.hidden || ![item.title isEqual:ListedTitles()[@(item.tag)]]) return nil;
         else [groups.lastObject addObject:item.title];
     }
     return groups;
