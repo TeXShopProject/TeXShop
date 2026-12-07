@@ -65,6 +65,7 @@ PDFKIT = 'Sources/Preview/MyPDFKitView.m'
 PDFVIEW = 'Sources/Preview/MyPDFView.m'
 GLOBALS_H = 'Sources/App/globals.h'
 GLOBALS_M = 'Sources/App/globals.m'
+TEXTVIEW = 'Sources/Editor/TSTextView.m'
 
 # TSTestLastThemed is the document whose theme was applied last, and TSTestLastInvisibleColor its color of the invisible
 # characters: what a variable of the whole application would hold.
@@ -141,6 +142,9 @@ MUTATIONS = {
     'never-settled': [(DOCUMENT, '\t\tdispatch_async(dispatch_get_main_queue(), ^{ [marking settleReverseSyncRange]; });\n', '\t\t(void)marking;\n')],
     # A line the source no longer has: the selection there is marked; or the sync goes to the line as before.
     'missing-line-marked': [(COLOR, '    if ([self lineRange: line].length == 0) {\n        [self endReverseSyncSelection];\n        return;\n    }\n', '')],
+    # Select All in the source: the mark stays when it is on all the text already.
+    'select-all-keeps-whole-mark': [(TEXTVIEW, '\tif ([self.document textSelectionYellow])\n\t\t[self.document endReverseSyncSelection];\n\t[super selectAll:sender];',
+                                     '\t[super selectAll:sender];')],
     'synctex-to-line-as-before': [(SYNCTEX, '[newDocument reverseSyncToLine: line];', '[newDocument toLine: line];')],
     'context-marks-missing-line': [(CONTEXT, '    if (myLineRange.length == 0)\n        // A line', '    if (NO)\n        // A line')],
     'context-marks-before-line': [(CONTEXT, '    NSWindow *myTextWindow = [newDocument textWindow];\n\n    myLineRange', '    NSWindow *myTextWindow = [newDocument textWindow];\n    [newDocument setTextSelectionYellow: YES];\n\n    myLineRange')],
@@ -167,7 +171,7 @@ parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.R
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 
-PATHS = (COLOR, WINDOW, DOCUMENT, SYNTAX, EXPERIMENT, SUPPORT, SCHEME, LAYOUT, SYNCTEX, SYNCOLD, CONTEXT, PDFKIT, PDFVIEW, GLOBALS_H, GLOBALS_M)
+PATHS = (COLOR, WINDOW, DOCUMENT, SYNTAX, EXPERIMENT, SUPPORT, SCHEME, LAYOUT, SYNCTEX, SYNCOLD, CONTEXT, PDFKIT, PDFVIEW, GLOBALS_H, GLOBALS_M, TEXTVIEW)
 text = {}
 for path in PATHS:
     data = (ROOT / path).read_bytes()
@@ -347,8 +351,11 @@ NSDictionary *TSWindowThemeColors(NSString *title) { return Themes[title]; }
 
 // The Previews: only told to redraw their paper in the theme's color.
 // A text view that counts how often it is asked to draw itself again.
+@class TSDocument;
+// As TSTextView: its document, and its -selectAll: (production).
 @interface CountingTextView : NSTextView
 @property NSInteger redrawRequests;
+@property (weak) TSDocument *document;
 @end
 @implementation CountingTextView
 - (void)setNeedsDisplay:(BOOL)flag
@@ -427,6 +434,9 @@ NSDictionary *TSWindowThemeColors(NSString *title) { return Themes[title]; }
 - (void)reverseSyncToLine:(NSInteger)line;
 - (NSRange)lineRange:(NSInteger)line;
 - (void)toLine:(NSInteger)line;
+@end
+@implementation CountingTextView (SelectAll)
+@@SELECT_ALL@@
 @end
 // The document whose theme was applied last and its color of the invisible characters; only mutations read them.
 TSDocument *TSTestLastThemed;
@@ -612,6 +622,8 @@ static TSDocument *MakeDocument(NSString *name, NSAppearance *appearance)
     doc->textView1 = MakeView(doc.textStorage, NSMakeRect(0, 0, 400, 120), YES);
     doc->textView2 = MakeView(doc.textStorage, NSMakeRect(0, 120, 400, 120), YES);
     doc->textView = doc->textView1;
+    ((CountingTextView *)doc->textView1).document = doc;
+    ((CountingTextView *)doc->textView2).document = doc;
     doc->scrapTextView = MakeView(nil, NSMakeRect(0, 0, 400, 120), NO);
     doc->textWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 240) styleMask:NSWindowStyleMaskTitled
                                                     backing:NSBackingStoreBuffered defer:YES];
@@ -1088,7 +1100,8 @@ int main(int argc, const char **argv) { @autoreleasepool {
         // 12. The selection a sync ends with keeps the mark, also after it selected something else on the way; so does a
         // change of the selection of the other part, and a second sync's selection. Any other change of the selection of
         // the part marked ends it, underline included: all the matches of a search, the first the sync's, and Select All
-        // from the menu, which no click or key in the source ends the mark for. A sync to a line the source no longer has
+        // from the menu, which no click or key in the source ends the mark for (the view ends it, also when the mark is
+        // on all the text already). A sync to a line the source no longer has
         // marks nothing and leaves the selection as it was. The document hears of the changes as the delegate of the views.
         Stage = [mode stringByAppendingString:@", a change of the selection after the mark"];
         {
@@ -1131,6 +1144,15 @@ int main(int argc, const char **argv) { @autoreleasepool {
             [marked selectAll:nil];
             Check(ended(), [NSString stringWithFormat:@"Select All after the sync ends the mark and its underline (selection %@, underlined %d)",
                             Hex(SelectionBackground(marked)), Underlined(marked)]);
+            // A sync to all the text (a source of one line): Select All, which changes no selection, ends the mark too.
+            [doc setTextSelectionYellow:YES];
+            [doc applyReverseSyncColorToTextView:marked];
+            marked.selectedRange = NSMakeRange(0, marked.string.length);
+            Settle();
+            Check(markedOn(NSMakeRange(0, marked.string.length)), @"a sync to all the text marks it");
+            [marked selectAll:nil];
+            Check(ended() && NSEqualRanges(marked.selectedRange, NSMakeRange(0, marked.string.length)),
+                  [NSString stringWithFormat:@"Select All with the mark on all the text ends the mark and its underline (underlined %d)", Underlined(marked)]);
             marked.selectedRange = NSMakeRange(5, 3);
             [doc setTextSelectionYellow:YES];
             [doc applyReverseSyncColorToTextView:marked];
@@ -1160,7 +1182,7 @@ int main(int argc, const char **argv) { @autoreleasepool {
 } }
 '''
 program = PROGRAM
-for name, value in {'DEFINES': defines, 'SUPPORT': support, 'SCHEME': scheme, 'MARKED_TEXT': marked_text,
+for name, value in {'SELECT_ALL': method(text[TEXTVIEW], '- (void)selectAll:(id)sender'), 'DEFINES': defines, 'SUPPORT': support, 'SCHEME': scheme, 'MARKED_TEXT': marked_text,
                     'EXPERIMENT_RANGE': experiment_range, 'CHANGE_COLORS': change_colors, 'WINDOW_THEME': window_theme,
                     'DOCUMENT': document, 'SYNTAX': syntax, 'EXPERIMENT': experiment}.items():
     program = program.replace(f'@@{name}@@', value)

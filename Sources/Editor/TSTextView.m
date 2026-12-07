@@ -2945,6 +2945,14 @@ static BOOL launchBibDeskAndOpenURLs(NSArray *fileURLs)
 	NSBeep();
 }
 
+// Select All ends the mark of a reverse sync as a click or key does, also when the mark is on all the text already.
+- (void)selectAll:(id)sender
+{
+	if ([self.document textSelectionYellow])
+		[self.document endReverseSyncSelection];
+	[super selectAll:sender];
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem *)anItem
 {
 
