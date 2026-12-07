@@ -31,8 +31,6 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
 @property (readwrite, copy, nullable) NSString *shownTitle;
 @property (readwrite, strong, nullable) NSPopover *popover;
 @property (readwrite, strong, nullable) NSTextView *shownSample;
-/// The colors the sample shown was made with.
-@property (copy, nullable) NSDictionary<NSString *, id> *shownColors;
 /// The theme whose sample a press of the mouse button closed, and the number that press shares with its release.
 @property (copy, nullable) NSString *pressClosedTitle;
 @property NSInteger pressEventNumber;
@@ -141,28 +139,20 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
         return;
     }
     self.pressClosedTitle = nil;
-    NSPopover *_Nullable shown = self.popover;
-    NSString *_Nullable shownTitle = self.shownTitle;
-    NSDictionary<NSString *, id> *_Nullable shownColors = self.shownColors;
-    // The file of the theme shown may have been written again since: the sample is kept only with the colors it has.
-    BOOL sameSample = shown != nil && shownTitle != nil && [shownTitle isEqualToString:title] && shownColors != nil && [shownColors isEqualToDictionary:colors];
-    NSPopover *popover = shown ?: [NSPopover new];
-    if (!sameSample) {
-        NSTextView *sample = [TSSettingsThemePreview sampleViewWithColors:colors style:style highlightsCurrentLine:highlightsCurrentLine];
-        // The sample stands in a view of its size, with layers, so that its opacity lets the popover show through.
-        NSView *content = [[NSView alloc] initWithFrame:sample.frame];
-        content.wantsLayer = YES;
-        [content addSubview:sample];
-        NSViewController *controller = [NSViewController new];
-        controller.view = content;
-        popover.behavior = NSPopoverBehaviorTransient;
-        popover.delegate = self;
-        popover.appearance = sample.appearance;
-        popover.contentViewController = controller;
-        popover.contentSize = sample.frame.size;
-        self.shownSample = sample;
-        self.shownColors = colors;
-    }
+    NSPopover *popover = self.popover ?: [NSPopover new];
+    NSTextView *sample = [TSSettingsThemePreview sampleViewWithColors:colors style:style highlightsCurrentLine:highlightsCurrentLine];
+    // The sample stands in a view of its size, with layers, so that its opacity lets the popover show through.
+    NSView *content = [[NSView alloc] initWithFrame:sample.frame];
+    content.wantsLayer = YES;
+    [content addSubview:sample];
+    NSViewController *controller = [NSViewController new];
+    controller.view = content;
+    popover.behavior = NSPopoverBehaviorTransient;
+    popover.delegate = self;
+    popover.appearance = sample.appearance;
+    popover.contentViewController = controller;
+    popover.contentSize = sample.frame.size;
+    self.shownSample = sample;
     self.popover = popover;
     self.shownTitle = title;
     [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];
@@ -180,7 +170,6 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
     self.popover = nil;
     self.shownTitle = nil;
     self.shownSample = nil;
-    self.shownColors = nil;
 }
 
 /// The popover closes by itself at a click outside it, at Escape while it has the keyboard, and when the application

@@ -6,7 +6,7 @@ from source_tree import include_args
 R=Path(__file__).resolve().parents[1];source=(R/'Sources/Settings/TSPreferences-Color.m').read_text()
 def method(sig):
  a=source.index('\n'+sig)+1;return source[a:source.index('\n}',a)+2]
-methods='\n'.join(map(method,['- (IBAction)SaveEditedStyle:', '- (IBAction)themeSelectionChanged:', '- (void)themeListDidChooseTitle:', '- (void)loadEditingTheme', '- (void)themeListDidChangeTitle:', '- (void)fillThemeMenus', '- (void)setThemeEditingEnabled:', '- (void)themesMayHaveChangedOutside:']))
+methods='\n'.join(map(method,['- (IBAction)SaveEditedStyle:', '- (IBAction)themeSelectionChanged:', '- (void)themeListDidChooseTitle:', '- (void)loadEditingTheme', '- (void)themeListDidChangeTitle:', '- (void)fillThemeMenus', '- (void)setThemeEditingEnabled:', '- (void)themesMayHaveChangedOutside:', '- (void)followThemesRenamedInCaseOutside']))
 def line(sig):
  a=source.index('\n'+sig)+1;return source[a:source.index('\n',a)]
 # The one-line methods and the function that composes the names stored in the settings.

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Settings › Themes: the Quick Look of a theme (TSSettingsThemeList.m, TSSettingsThemePreview.m), with what Settings
 // gives it (-themeListStyleForColors: and -themeListHighlightsCurrentLine of TSPreferences-Color.m, and the style of a
-// theme of TSAppDelegate.m, "Advanced Find field style"), all compiled unchanged. Built by
+// theme of TSAppDelegate.m, "Advanced Find field style") and what Settings does with the list's choices and renames
+// and on coming back to TeXShop (the class Settings), all compiled unchanged. Built by
 // Tests/run-theme-quick-look.py. The list stands in a window that is never put on screen, the popover is never
 // shown (NSPopover's own method that shows it is replaced by one that notes what was asked), views are drawn into
 // bitmaps, and the defaults stay in memory.
@@ -22,6 +23,7 @@
 #import "TSSettingsThemePreview.h"
 #import "TSThemeFileStore.h"
 #import "TSThemeSystemColor.h"
+#import "TSWindowTheme.h"
 #import "globals.h"
 #include <stdlib.h>
 #include <stdio.h>
@@ -50,6 +52,70 @@
 }
 - (void)themeListShowError:(NSString *)message { self.errors++; }
 #include "ThemeQuickLookOwner.inc"
+@end
+
+// Settings as TSPreferences-Color.m has it for the list, compiled unchanged: the theme chosen in the list is read to be
+// edited (one gone or that cannot be read is handed back to the list, which says so and edits another), renames
+// follow into the themes of Light and Dark Mode (kept in the defaults, in memory), and coming back to TeXShop reads the
+// folder again. The color wells, the documents and the window of Settings are left out.
+@interface SettingsWindowState : NSObject
+@property BOOL visible, miniaturized;
+@end
+@implementation SettingsWindowState
+@end
+
+@interface Settings : NSObject <TSSettingsThemeListOwner> {
+@public
+    NSMutableDictionary *EditingColors;
+    NSPopUpButton *LiteStyle, *DarkStyle;
+    SettingsWindowState *_prefsWindow;
+}
+@property (copy) NSString *editingThemeTitle;
+@property (copy) NSDictionary *lastSavedEditingColors;
+@property (weak) TSSettingsThemeList *themeList;
+@property TSThemeFileStore *store;
+@property NSWindow *window;
+/// What the list told Settings, in order: "choose X", "rename X -> Y" and "error".
+@property NSMutableArray<NSString *> *told;
+@property NSUInteger errors;
+@end
+@implementation Settings
+- (instancetype)init
+{
+    if ((self = [super init])) {
+        LiteStyle = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+        DarkStyle = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+        _prefsWindow = [SettingsWindowState new];
+        _told = [NSMutableArray array];
+    }
+    return self;
+}
+- (NSWindow *)themeListWindow { return self.window; }
+- (NSDictionary *)newThemeColors { return nil; }
+- (TSThemeFileStore *)themeStore { return self.store; }
+- (BOOL)settingsWindowIsDark { return NO; }
+- (void)deactivatePreferenceColorWells {}
+- (void)FillInColorWells {}
+- (void)applyEffectsForPreferenceKeys:(NSSet<NSString *> *)keys {}
+- (void)themeListShowError:(NSString *)message { self.errors++; [self.told addObject:@"error"]; }
+#include "ThemeQuickLookOwner.inc"
+#include "ThemeQuickLookSettings.inc"
+@end
+
+// Settings that notes what the list tells it.
+@interface ToldSettings : Settings
+@end
+@implementation ToldSettings
+- (void)themeListDidChooseTitle:(NSString *)title
+{
+    [self.told addObject:[@"choose " stringByAppendingString:title ?: @"(none)"]];
+    [super themeListDidChooseTitle:title];
+}
+- (void)themeListDidChangeTitle:(NSString *)oldTitle to:(NSString *)newTitle
+{
+    [self.told addObject:[NSString stringWithFormat:@"rename %@ -> %@", oldTitle, newTitle]];
+    [super themeListDidChangeTitle:oldTitle to:newTitle];
+}
 @end
 
 // An owner as before Quick Look: it gives no style.
@@ -942,26 +1008,35 @@ static void CheckList(NSString *folder, NSString *bundled)
     CHECK(!NSEqualRects(firstVisible, table.visibleRect), @"the list has scrolled to the last row");
     [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
     CheckShown(list, titles.lastObject, @"a moment after the arrow keys");
-    // The file of the theme shown is written again by something else, with other colors: the sample is not kept at the
-    // next key. With the same colors it is.
+    // The down arrow on the last row leaves the same row selected at the same place: the sample stays as it is, not
+    // asked for again and not read again, also after its file was written with other colors. Moving to another row and
+    // back reads the file again.
     NSString *lastPath = [[folder stringByAppendingPathComponent:titles.lastObject] stringByAppendingPathExtension:@"plist"];
     NSData *lastData = [NSData dataWithContentsOfFile:lastPath];
+    NSColor *lastBackground = Opaque(Theme(folder, titles.lastObject), @"EditorBackground");
     NSMutableDictionary *rewritten = [Theme(folder, titles.lastObject) mutableCopy];
     rewritten[@"EditorBackground"] = @[@0.25, @0.5, @0.75, @1];
     NSTextView *kept = list.preview.shownSample;
+    NSUInteger asked = presented;
+    NSPoint lastOrigin = table.enclosingScrollView.contentView.bounds.origin;
     [table keyDown:Arrow(window, YES)];
     CheckShown(list, titles.lastObject, @"after the down arrow on the last row");
-    CHECK(list.preview.shownSample == kept && list.preview.popover == following, @"the sample is kept while the file has the same colors");
+    CHECK(list.preview.shownSample == kept && list.preview.popover == following && presented == asked
+          && NSEqualPoints(lastOrigin, table.enclosingScrollView.contentView.bounds.origin), @"the sample stays as it is (%lu requests)", (unsigned long)(presented - asked));
     CHECK([rewritten writeToFile:lastPath atomically:YES], @"the file of the theme shown is written again");
     [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
     [table keyDown:Arrow(window, YES)];
     CheckShown(list, titles.lastObject, @"after the down arrow with the file written again");
+    CHECK(list.preview.shownSample == kept && presented == asked && Same(kept.backgroundColor, lastBackground, .002),
+          @"the sample keeps the colors it was opened with (%lu requests): %@", (unsigned long)(presented - asked), kept.backgroundColor);
+    [table keyDown:Arrow(window, NO)];
+    CheckShown(list, titles[titles.count - 2], @"after the up arrow from the last row");
+    [table keyDown:Arrow(window, YES)];
+    CheckShown(list, titles.lastObject, @"back on the last row");
     CHECK(list.preview.popover == following && list.preview.shownSample != kept
           && Same(list.preview.shownSample.backgroundColor, [NSColor colorWithRed:0.25 green:0.5 blue:0.75 alpha:1], .002),
-          @"the sample has the colors the file has now: %@", list.preview.shownSample.backgroundColor);
+          @"back on its row, the sample has the colors the file has now: %@", list.preview.shownSample.backgroundColor);
     CHECK([lastData writeToFile:lastPath atomically:YES], @"the file is as it was");
-    [table keyDown:Arrow(window, YES)];
-    CHECK(Same(list.preview.shownSample.backgroundColor, Opaque(Theme(folder, titles.lastObject), @"EditorBackground"), .002), @"and the sample again");
     [table keyDown:Arrow(window, NO)];
     CheckShown(list, titles[titles.count - 2], @"after the up arrow");
     // Without a sample shown, the arrow keys show none.
@@ -1135,11 +1210,10 @@ static NSData *ThemeData(NSDictionary *theme)
 // The sample shows what the theme's file held when it was opened, and it closes when TeXShop or the window is left.
 // A theme whose file was renamed elsewhere, or cannot be read, opens none, and a click on its eye changes nothing.
 // `scratch`: the folder of this run, where the folder of themes is made.
-static void CheckOutsideChanges(NSString *bundled, NSString *scratch)
+// TeXShop's themes and six more, Extra 1 to Extra 6, in a new folder `name` of `scratch`.
+static NSString *ExtraThemes(NSString *bundled, NSString *scratch, NSString *name)
 {
-    SetDefaults();
-    // TeXShop's themes and six more, in a folder of its own.
-    NSString *folder = [scratch stringByAppendingPathComponent:@"Themes-outside"];
+    NSString *folder = [scratch stringByAppendingPathComponent:name];
     [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
     CHECK([NSFileManager.defaultManager copyItemAtPath:bundled toPath:folder error:NULL], @"a folder of themes of its own");
     for (int n = 1; n <= 6; n++) {
@@ -1147,6 +1221,164 @@ static void CheckOutsideChanges(NSString *bundled, NSString *scratch)
         more[@"Title"] = [NSString stringWithFormat:@"Extra %d", n];
         CHECK([more writeToFile:[[folder stringByAppendingPathComponent:more[@"Title"]] stringByAppendingPathExtension:@"plist"] atomically:YES], @"Extra %d", n);
     }
+    return folder;
+}
+
+static NSString *ThemePath(NSString *folder, NSString *title)
+{
+    return [[folder stringByAppendingPathComponent:title] stringByAppendingPathExtension:@"plist"];
+}
+
+static void Rename(NSString *folder, NSString *from, NSString *to)
+{
+    CHECK(rename(ThemePath(folder, from).fileSystemRepresentation, ThemePath(folder, to).fileSystemRepresentation) == 0, @"%@ is renamed %@", from, to);
+}
+
+static NSString *SelectedTitle(TSSettingsThemeList *list)
+{
+    NSInteger row = list.tableView.selectedRow;
+    return row >= 0 && (NSUInteger)row < list.titles.count ? list.titles[(NSUInteger)row] : @"(none)";
+}
+
+// A list in Settings, in a window that is not on screen: Light Mode has `light`, the theme edited is `editing`.
+static TSSettingsThemeList *SettingsList(ToldSettings *settings, NSString *folder, NSString *bundled, NSString *light, NSString *editing)
+{
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setObject:light forKey:DefaultLiteThemeKey];
+    [defaults setObject:@"DarkTheme" forKey:DefaultDarkThemeKey];
+    settings.store = [[TSThemeFileStore alloc] initWithDirectory:[NSURL fileURLWithPath:folder isDirectory:YES]];
+    settings.editingThemeTitle = editing;
+    TSSettingsThemeList *list = List(folder, bundled, settings);
+    settings.themeList = list;
+    settings.window = Host(list.view, 320, [NSAppearance appearanceNamed:NSAppearanceNameAqua]);
+    settings->_prefsWindow.visible = YES;
+    [settings loadEditingTheme];
+    [list reload];
+    [settings.window.contentView layoutSubtreeIfNeeded];
+    CHECK([SelectedTitle(list) isEqual:editing], @"the row of %@ is selected: %@", editing, SelectedTitle(list));
+    return list;
+}
+
+// The down arrow from Extra 2 onto Extra 3, after Extra 3 was renamed elsewhere in case only (`change` "case"), to
+// another name ("name") or cannot be read ("unreadable"), with its sample shown (`open`) or not. Light Mode has Extra
+// 3. What it led to: what Settings was told, the row selected, the theme edited, the themes of Light and Dark Mode, and
+// the errors.
+static NSString *ArrowOntoChanged(NSString *bundled, NSString *scratch, NSString *change, BOOL open)
+{
+    NSString *folder = ExtraThemes(bundled, scratch, [NSString stringWithFormat:@"Themes-arrow-%@-%d", change, open]);
+    ToldSettings *settings = [ToldSettings new];
+    TSSettingsThemeList *list = SettingsList(settings, folder, bundled, @"Extra 3", @"Extra 2");
+    NSWindow *window = settings.window;
+    NSTableView *table = list.tableView;
+    if (open) {
+        [table keyDown:Space(window)];
+        CheckShown(list, @"Extra 2", @"before the down arrow");
+    }
+    if ([change isEqual:@"case"]) Rename(folder, @"Extra 3", @"EXTRA 3");
+    else if ([change isEqual:@"name"]) Rename(folder, @"Extra 3", @"Renamed");
+    else CHECK([[@"not a theme" dataUsingEncoding:NSUTF8StringEncoding] writeToFile:ThemePath(folder, @"Extra 3") atomically:YES], @"Extra 3 cannot be read");
+    [settings.told removeAllObjects];
+    settings.errors = 0;
+    NSUInteger asked = presented;
+    [table keyDown:Arrow(window, YES)];
+    Spin(0.1);
+    NSString *when = [NSString stringWithFormat:@"%@, the down arrow %@", change, open ? @"with the sample shown" : @"without a sample"];
+    CheckClosed(list, when);
+    CHECK(presented == asked, @"%@: no sample is asked for (%lu)", when, (unsigned long)(presented - asked));
+    NSString *result = [NSString stringWithFormat:@"told [%@], selected %@, edited %@, Light Mode %@, Dark Mode %@, errors %lu",
+                        [settings.told componentsJoinedByString:@", "], SelectedTitle(list), settings.editingThemeTitle, settings.lightThemeTitle,
+                        settings.darkThemeTitle, (unsigned long)settings.errors];
+    [list.view removeFromSuperview];
+    return result;
+}
+
+// The arrow keys select rows with the sample shown just as without it. Selecting a theme renamed elsewhere or that
+// cannot be read is Settings' own business (it may say so, edit another and give Light Mode TeXShop's theme), the same
+// either way; the sample follows only to a theme it can show and otherwise closes, with no new one asked for.
+static void CheckArrowOntoChanged(NSString *bundled, NSString *scratch)
+{
+    SetDefaults();
+    for (NSString *change in @[@"case", @"name", @"unreadable"]) {
+        NSString *without = ArrowOntoChanged(bundled, scratch, change, NO), *with = ArrowOntoChanged(bundled, scratch, change, YES);
+        CHECK([with isEqual:without], @"%@: the down arrow with the sample shown leads to what it does without:\n  with:    %@\n  without: %@", change, with, without);
+        BOOL error = ![change isEqual:@"case"];
+        CHECK([without containsString:@"told [choose Extra 3"] && [without hasSuffix:error ? @"errors 1" : @"errors 0"],
+              @"%@: Settings is told of the choice and handles it: %@", change, without);
+    }
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:DefaultLiteThemeKey];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:DefaultDarkThemeKey];
+}
+
+// Back in TeXShop after a theme was renamed elsewhere in case only: Settings goes on with it under its new name, the
+// theme edited as the themes of Light Mode, before the list is read again: the row selected, the theme edited and the
+// sample the Space bar opens are all of the new name, with no error and no other theme.
+static void CheckComingBack(NSString *bundled, NSString *scratch)
+{
+    SetDefaults();
+    NSString *folder = ExtraThemes(bundled, scratch, @"Themes-back");
+    ToldSettings *settings = [ToldSettings new];
+    TSSettingsThemeList *list = SettingsList(settings, folder, bundled, @"LiteTheme", @"Extra 2");
+    NSWindow *window = settings.window;
+    NSTableView *table = list.tableView;
+    NSString *lightMark = Text(@"catalog.appearance.0.0.title");
+    void (^back)(void) = ^{
+        [settings.told removeAllObjects];
+        settings.errors = 0;
+        [settings themesMayHaveChangedOutside:nil];
+        Spin(0.2);
+    };
+    void (^agree)(NSString *, NSString *) = ^(NSString *title, NSString *when) {
+        CHECK([settings.editingThemeTitle isEqual:title] && [SelectedTitle(list) isEqual:title] && [list.titles containsObject:title],
+              @"%@: the theme edited and the row selected are %@: %@, %@ in %@", when, title, settings.editingThemeTitle, SelectedTitle(list), list.titles);
+        NSUInteger asked = presented;
+        [table keyDown:Space(window)];
+        CheckShown(list, title, [when stringByAppendingString:@", the Space bar"]);
+        CHECK(presented == asked + 1, @"%@: the Space bar opens it once", when);
+        CHECK(Same(list.preview.shownSample.backgroundColor, Opaque(Theme(folder, title), @"EditorBackground"), .002), @"%@: with its colors", when);
+        [table keyDown:Space(window)];
+        CheckClosed(list, [when stringByAppendingString:@", the Space bar again"]);
+    };
+
+    // The theme edited, its sample shown, TeXShop left, and the theme renamed elsewhere in case only.
+    [table keyDown:Space(window)];
+    CheckShown(list, @"Extra 2", @"the theme edited");
+    [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidResignActiveNotification object:NSApp];
+    CheckClosed(list, @"after TeXShop was left");
+    Rename(folder, @"Extra 2", @"EXTRA 2");
+    back();
+    CHECK([settings.told isEqual:@[@"rename Extra 2 -> EXTRA 2"]] && settings.errors == 0 && [settings.lightThemeTitle isEqual:@"LiteTheme"],
+          @"the theme edited goes on under its new name, nothing else: %@", settings.told);
+    CHECK(![list.titles containsObject:@"Extra 2"], @"the list has the new name only: %@", list.titles);
+    agree(@"EXTRA 2", @"back after the theme edited was renamed in case only");
+
+    // The theme of Light Mode, not edited, renamed in case only: Light Mode keeps it, with its mark.
+    [NSUserDefaults.standardUserDefaults setObject:@"Extra 4" forKey:DefaultLiteThemeKey];
+    [list reload];
+    Rename(folder, @"Extra 4", @"EXTRA 4");
+    back();
+    CHECK([settings.told isEqual:@[@"rename Extra 4 -> EXTRA 4"]] && settings.errors == 0 && [settings.lightThemeTitle isEqual:@"EXTRA 4"],
+          @"Light Mode keeps its theme under its new name: %@, %@", settings.lightThemeTitle, settings.told);
+    CHECK([Marks(list, @"EXTRA 4") containsObject:lightMark], @"the row of the new name has the mark of Light Mode: %@", Marks(list, @"EXTRA 4"));
+    agree(@"EXTRA 2", @"back after the theme of Light Mode was renamed in case only");
+
+    // The theme edited is that of Light Mode: both go on under its new name, told once.
+    [NSUserDefaults.standardUserDefaults setObject:@"EXTRA 2" forKey:DefaultLiteThemeKey];
+    [list reload];
+    Rename(folder, @"EXTRA 2", @"extra 2");
+    back();
+    CHECK([settings.told isEqual:@[@"rename EXTRA 2 -> extra 2"]] && settings.errors == 0 && [settings.lightThemeTitle isEqual:@"extra 2"],
+          @"the theme edited and of Light Mode go on under its new name: %@, %@", settings.lightThemeTitle, settings.told);
+    CHECK([Marks(list, @"extra 2") containsObject:lightMark], @"its row has the mark of Light Mode: %@", Marks(list, @"extra 2"));
+    agree(@"extra 2", @"back after the theme edited and of Light Mode was renamed in case only");
+    [list.view removeFromSuperview];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:DefaultLiteThemeKey];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:DefaultDarkThemeKey];
+}
+
+static void CheckOutsideChanges(NSString *bundled, NSString *scratch)
+{
+    SetDefaults();
+    NSString *folder = ExtraThemes(bundled, scratch, @"Themes-outside");
     Owner *owner = [Owner new];
     owner.chosen = [NSMutableArray array];
     owner.changes = [NSMutableArray array];
@@ -1496,6 +1728,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     puts("PASS: the sample of a theme has the theme's text, background, syntax, line and selection colors, the source font at 10 to 14 points, the appearance of its background and the opacity of its source windows, with commands that begin as the source's and brackets colored with the source's spelling settings");
     CheckList(folder, bundled);
     CheckOutsideChanges(bundled, folder.stringByDeletingLastPathComponent);
+    CheckArrowOntoChanged(bundled, folder.stringByDeletingLastPathComponent);
+    CheckComingBack(bundled, folder.stringByDeletingLastPathComponent);
     CheckOuterScrolling(bundled, folder.stringByDeletingLastPathComponent);
-    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it, also on the row whose name was being edited; the Space bar pressed alone and Escape; the sample follows the selection, has the colors its file has now, and closes when the list or the pane around it scrolls, when a name is edited, and when the list is read again or leaves its window; while it is shown it follows its theme's file as something else writes, replaces, renames or deletes it");
+    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it, also on the row whose name was being edited; the Space bar pressed alone and Escape; the sample follows the selection, and closes when the list or the pane around it scrolls, when a name is edited, and when the list is read again or leaves its window; it has the colors its theme's file had when it was opened, kept while the selection stays on its row and read again when the selection moves, and it closes when TeXShop is left and when its window closes or is minimized; the arrow keys select rows as without it; back in TeXShop, a theme renamed elsewhere in case only goes on under its new name");
 } return 0; }

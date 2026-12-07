@@ -72,6 +72,7 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
 {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!(self->_prefsWindow.visible || self->_prefsWindow.miniaturized)) return;
+        [self followThemesRenamedInCaseOutside];
         [self fillThemeMenus];
         TSThemeFileStore *store = [self themeStore];
         NSString *_Nullable editingOrNil = self.editingThemeTitle;
@@ -99,6 +100,23 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
         }
         [self.themeList reload];
     });
+}
+
+// Themes renamed outside in case only: the themes of Light and Dark Mode and the theme being edited go on under the
+// names their files have now, as after a rename here, before the list is read again with those names.
+- (void)followThemesRenamedInCaseOutside
+{
+    TSThemeFileStore *store = [self themeStore];
+    NSMutableSet<NSString *> *followed = [NSMutableSet set];
+    for (NSString *chosen in @[self.lightThemeTitle ?: @"", self.darkThemeTitle ?: @"", self.editingThemeTitle ?: @""]) {
+        if (chosen.length == 0 || [followed containsObject:chosen]) continue;
+        NSString *_Nullable existingOrNil = [store existingTitleForTitle:chosen];
+        if (existingOrNil == nil) continue;
+        NSString *existing = existingOrNil;
+        if ([existing isEqualToString:chosen]) continue;
+        [followed addObject:chosen];
+        [self themeListDidChangeTitle:chosen to:existing];
+    }
 }
 
 - (BOOL)settingsWindowIsDark

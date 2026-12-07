@@ -2,7 +2,8 @@
 """Settings › Themes: the Quick Look of a theme (see ThemeQuickLook.m).
 
 Compiled unchanged: the theme list (TSSettingsThemeList.m) and the preview (TSSettingsThemePreview.m), what Settings
-gives them (-themeListStyleForColors: and -themeListHighlightsCurrentLine of TSPreferences-Color.m), the style of a
+gives them (-themeListStyleForColors: and -themeListHighlightsCurrentLine of TSPreferences-Color.m) and what it does
+with the list's choices and renames and on coming back to TeXShop (SETTINGS_METHODS below), the style of a
 theme (TSAppDelegate.m, "Advanced Find field style") with the scanner options of a source
 (TSSourceScannerOptions.h), TSAdvancedFindFieldStyle, TSColorSupport, the theme files' store and Sources/Syntax.
 Checked:
@@ -28,13 +29,20 @@ Checked:
   close it; scrolling the list, reading it again, saving, renaming or losing the theme shown, hiding the list and
   taking it out of its window close it;
 - themes changed elsewhere: the sample shows what the theme's file held when it was opened (a file written while it is
-  shown leaves it; the sample that follows the selection back reads the file again); it closes when TeXShop is left
-  and when its window is minimized or closed (not another window), and opened again it has the colors the file has
-  then; a click on the eye of a theme whose file was renamed elsewhere (in case only or to another name) or cannot be
+  shown leaves it, also at a key that leaves the selection on its row, as the down arrow on the last row; the sample
+  that follows the selection back reads the file again); it closes when TeXShop is left and when its window is
+  minimized or closed (not another window), and opened again it has the colors the file has then; a click on the eye of a theme whose file was renamed elsewhere (in case only or to another name) or cannot be
   read, on a row not selected, opens nothing and changes nothing: the selection, what Settings was told (choice,
   renames, errors, the theme of Light Mode) and the marks stay; the Space bar on such a selected row neither; the eye
   of another theme selects its row and opens it, once, also in place of another sample; the list read again has the
-  new names; while another name is edited, a click on the eye of a name gone takes the name typed and does no more.
+  new names; while another name is edited, a click on the eye of a name gone takes the name typed and does no more;
+- with Settings (its methods for the list's choices and renames and for coming back to TeXShop, from
+  TSPreferences-Color.m): the down arrow onto a theme renamed elsewhere (in case only or to another name) or that
+  cannot be read tells Settings the same, and leaves the same row, theme edited, themes of Light and Dark Mode and
+  errors, with the sample shown as without it, and the sample closes with no new one asked for; back in TeXShop after
+  the theme edited, the theme of Light Mode, or both, were renamed elsewhere in case only, Settings goes on with them
+  under the new name, told once and with no error, the mark of Light Mode is on the new name, and the row selected,
+  the theme edited and the sample the Space bar opens are all of the new name.
 
 The list stands in a window that is never put on screen, the popover is never shown (the preview asks NSPopover, whose
 method that shows it is replaced in the test by one that notes what was asked), and the settings stay in memory.
@@ -59,6 +67,12 @@ SETTINGS = 'Sources/Settings/TSPreferences-Color.m'
 DELEGATE = 'Sources/App/TSAppDelegate.m'
 STYLE_METHOD = '- (TSAdvancedFindFieldStyle * _Nonnull)themeListStyleForColors:(NSDictionary<NSString *, id> * _Nonnull)colors\n{'
 LINE_METHOD = '- (BOOL)themeListHighlightsCurrentLine\n{'
+# What Settings does with the list's choices and renames, and coming back to TeXShop (the Settings class of the test).
+SETTINGS_METHODS = ['static NSString *TSThemeTitle(NSString *title) {', '- (void)themesMayHaveChangedOutside:(NSNotification *)notification\n{',
+                    '- (void)followThemesRenamedInCaseOutside\n{', '- (void)fillThemeMenus\n{', '- (void)loadEditingTheme\n{',
+                    '- (void)themeListDidChooseTitle:(nullable NSString *)title\n{',
+                    '- (void)themeListDidChangeTitle:(nullable NSString *)changedTitle to:(nullable NSString *)newTitle\n{',
+                    '- (nullable NSString *)lightThemeTitle {', '- (nullable NSString *)darkThemeTitle {']
 UNCHANGED = ['Sources/Settings/TSThemeFileStore.m', 'Sources/Windows/TSListBottomBar.m', 'Sources/App/globals.m', 'Sources/Editor/TSColorSupport.m',
              'Sources/App/TSLibraryRepair.m', 'Sources/Find/TSAdvancedFindFieldStyle.m', 'Sources/Syntax/TSSyntaxScanner.m',
              'Sources/Syntax/TSSyntaxHighlighter.m', 'Sources/Syntax/TSSyntaxColorScheme.m', 'Sources/Syntax/TSSyntaxTeXOptions.m',
@@ -76,7 +90,11 @@ MUTATIONS = {
     'the Space bar is kept from a typed name': (LIST, '    if (typed.length == 0) return NO;\n    self.typedNameTookSpace = YES;\n    return YES;', '    return NO;'),
     'the Space bar pressed alone goes on to the views around the list': (LIST, '    if (list != nil && list.spaceBeingHandled == event) return;\n', ''),
     'Escape leaves the sample': (LIST, '        [list.preview close];\n        return;\n    }\n    // The Space bar goes', '        return;\n    }\n    // The Space bar goes'),
-    'the sample stays with the row left': (LIST, '    BOOL moved = self.tableView.selectedRow != self.rowBeforeKey;\n    [self previewFollowsSelectionBringingRowIntoView:moved];\n', ''),
+    'the sample stays with the row left': (LIST, '    [self previewFollowsSelectionBringingRowIntoView:moved];\n', ''),
+    'the sample is read again on a key that leaves its row where it was': (LIST, '    if (!moved && ![self isEditingName] && TSThemeListSameTitle(self.preview.shownTitle, [self selectedTitle])) return;\n', ''),
+    'the sample stays on its row when Return begins the editing of its name': (LIST, 'if (!moved && ![self isEditingName] && TSThemeListSameTitle(', 'if (!moved && TSThemeListSameTitle('),
+    'the sample stays when the selection moves to a theme it cannot show': (LIST, '    if (read == nil) {\n        [self.preview close];\n        return;\n    }\n    NSDictionary<NSString *, id> *colors = read;\n    [self placePreviewOfTitle',
+                                                                            '    if (read == nil) return;\n    NSDictionary<NSString *, id> *colors = read;\n    [self placePreviewOfTitle'),
     'the sample follows a key without bringing its row into view': (LIST, '    [self previewFollowsSelectionBringingRowIntoView:moved];', '    [self previewFollowsSelectionBringingRowIntoView:NO];'),
     'the pane is not scrolled for a row a key selected': (LIST, '        [document scrollRectToVisible:[document convertRect:rect fromView:table]];\n', ''),
     'the list is not scrolled for a row a key selected': (LIST, '    [table scrollRowToVisible:row];\n    NSRect rect = [table rectOfRow:row];', '    NSRect rect = [table rectOfRow:row];'),
@@ -104,17 +122,19 @@ MUTATIONS = {
     'any news from the pane closes the sample': (LIST, '    if (![[self outerScrollOrigins] isEqualToArray:self.outerOriginsAtPreview]) [self.preview close];', '    [self.preview close];'),
     'the popover is not shown': (PREVIEW, '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];\n', ''),
     'the popover is at another side': (PREVIEW, '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];', '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxY];'),
-    'the popover stays at a click elsewhere': (PREVIEW, '        popover.behavior = NSPopoverBehaviorTransient;\n', ''),
-    'the sample keeps its colors when the file is written again': (PREVIEW, ' && shownColors != nil && [shownColors isEqualToDictionary:colors];', ';'),
+    'the popover stays at a click elsewhere': (PREVIEW, '    popover.behavior = NSPopoverBehaviorTransient;\n', ''),
     'the sample always begins commands with a backslash': (PREVIEW, '    NSString *text = [self sampleTextWithTeXCharacter:style.texOptions.texCharacter];', '    NSString *text = TSThemePreviewSample;'),
     'the sample is opaque whatever the theme': (PREVIEW, '    view.alphaValue = TSThemeWindowAlpha(colors, TSThemeSourceAlphaKey);\n', ''),
     'the sample has the opacity of Preview windows': (PREVIEW, 'TSThemeWindowAlpha(colors, TSThemeSourceAlphaKey)', 'TSThemeWindowAlpha(colors, TSThemePreviewAlphaKey)'),
-    'the content of the popover has no layers': (PREVIEW, '        content.wantsLayer = YES;\n', ''),
+    'the content of the popover has no layers': (PREVIEW, '    content.wantsLayer = YES;\n', ''),
     'the line with the insertion point whatever the setting': (PREVIEW, '    if (highlightsCurrentLine) {', '    if (YES) {'),
     'the selected word is not shown': (PREVIEW, '        [layout addTemporaryAttributes:selection forCharacterRange:selected];\n', ''),
     'no syntax colors': (PREVIEW, '        [[[TSSyntaxHighlighter alloc] initWithTextView:view scanner:scanner scheme:scheme] highlightWholeText];\n', ''),
     'the source font at any size': (PREVIEW, '[source fontWithSize:MIN(MAX(source.pointSize, TSThemePreviewSmallestFontSize), TSThemePreviewLargestFontSize)]', 'source'),
     'the sample can be selected': (PREVIEW, '    view.selectable = NO;\n', ''),
+    'a theme renamed elsewhere in case only is not followed back in TeXShop': (SETTINGS, '        [self followThemesRenamedInCaseOutside];\n', ''),
+    'only the theme edited follows a rename in case': (SETTINGS, '@[self.lightThemeTitle ?: @"", self.darkThemeTitle ?: @"", self.editingThemeTitle ?: @""]', '@[self.editingThemeTitle ?: @""]'),
+    'a theme renamed in case is followed again for each use': (SETTINGS, 'if (chosen.length == 0 || [followed containsObject:chosen]) continue;', 'if (chosen.length == 0) continue;'),
     'every theme as a light window shows it': (SETTINGS, '        if (TSAdvancedFindAppearanceIsDark(known)) style = [TSAdvancedFindFieldStyle styleForTheme:colors dark:YES];\n', ''),
     'the line is colored with the block cursor': (SETTINGS, ' && ![SUD boolForKey:BlockCursorKey];', ';'),
     'syntax colors whatever the setting': (DELEGATE, '[SUD boolForKey:SyntaxColoringEnabledKey] ?', 'YES ?'),
@@ -145,17 +165,19 @@ def build(text, tmp):
     delegate = text[DELEGATE]
     style = delegate[delegate.index('// BEGIN Advanced Find field style'):delegate.index('// END Advanced Find field style')]
     owner = method(text[SETTINGS], STYLE_METHOD) + '\n' + method(text[SETTINGS], LINE_METHOD) + '\n'
+    settings = '\n'.join(method(text[SETTINGS], signature) for signature in SETTINGS_METHODS) + '\n'
     include = tmp / 'include'
     include.mkdir()
     (include / 'ThemeQuickLookStyle.inc').write_text(style, encoding='utf-8')
     (include / 'ThemeQuickLookOwner.inc').write_text(owner, encoding='utf-8')
+    (include / 'ThemeQuickLookSettings.inc').write_text(settings, encoding='utf-8')
     probe = tmp / 'probe'
     built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(include), '-I', str(ROOT / 'Tests'), *include_args(ROOT),
                             str(ROOT / 'Tests/ThemeQuickLook.m'), str(src / LIST), str(src / PREVIEW), *(str(ROOT / path) for path in UNCHANGED),
                             '-o', str(probe)], capture_output=True, text=True)
     if built.returncode:
         sys.exit('ERROR: the probe was not built\n' + built.stderr)
-    return probe, style, owner
+    return probe, style, owner + settings
 
 
 def run(probe, tmp, command, *arguments):
@@ -180,7 +202,8 @@ def main():
         probe, style, owner = build(text, tmp)
         verify_embedded(style + owner, [('complete method:themeListStyleForColors', text[SETTINGS], method(text[SETTINGS], STYLE_METHOD)),
                                         ('complete method:themeListHighlightsCurrentLine', text[SETTINGS], method(text[SETTINGS], LINE_METHOD)),
-                                        ('statement span:Advanced Find field style', text[DELEGATE], style)])
+                                        ('statement span:Advanced Find field style', text[DELEGATE], style)]
+                                       + [('complete method:' + signature.split('\n')[0], text[SETTINGS], method(text[SETTINGS], signature)) for signature in SETTINGS_METHODS])
         if args.pictures:
             args.pictures.mkdir(parents=True, exist_ok=True)
             themes = args.themes or [THEMES / f'{n}.plist' for n in ('LiteTheme', 'DarkTheme', 'SolarizedLite', 'Dracula')]

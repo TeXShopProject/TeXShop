@@ -768,9 +768,11 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
         [self.preview close];
         return;
     }
+    // The key left the same row selected at the same place (the down arrow on the last row): the sample stays as it is.
+    BOOL moved = self.tableView.selectedRow != self.rowBeforeKey;
+    if (!moved && ![self isEditingName] && TSThemeListSameTitle(self.preview.shownTitle, [self selectedTitle])) return;
     // Return begins the editing of the name: the sample closes. A row the key selected may be out of view, in the list
     // or in the pane around it: it is brought into view for the sample.
-    BOOL moved = self.tableView.selectedRow != self.rowBeforeKey;
     [self previewFollowsSelectionBringingRowIntoView:moved];
 }
 
@@ -1008,6 +1010,8 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 {
     [self updateButtons];
     if (self.reloading) return;
+    // Settings hears of the theme selected whether a sample is shown or not, and a theme gone or that cannot be read is
+    // its business; the sample follows only to a theme it can show.
     NSString *title = [self selectedTitle];
     if (title != nil && ![title isEqualToString:self.owner.editingThemeTitle ?: @""]) [self.owner themeListDidChooseTitle:title];
     if (!self.handlingKey) [self previewFollowsSelectionBringingRowIntoView:NO];
