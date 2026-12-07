@@ -32,6 +32,8 @@ PROGRAM = r'''
 #import "TSRegexSearch.h"
 #import "TSRegexMultipleReplace.h"
 #import "TSRegexReplacementRule.h"
+#import "TSRegexReplacementTemplate.h"
+#import <objc/runtime.h>
 
 static int failures = 0;
 static void Check(BOOL ok, NSString *what) { if (!ok) { if (failures < 30) printf("FAIL: %s\n", what.UTF8String); failures++; } }
@@ -505,6 +507,21 @@ int main(int argc, const char **argv) { @autoreleasepool {
         TSTeXRootSearchResult *inside = [TSTeXRootSearch searchSources:@[Open([@"" stringByPaddingToLength:200 withString:@"a" startingAtIndex:0], nil)] query:[TSTeXRootSearchQuery findQueryWithString:@"a" options:TSRegexFindRegularExpression error:NULL]
                                                             generation:1 codec:nil maximumItemsPerFile:5000 maximumItems:500000 cancellation:^BOOL { return ++calls == 2; } progress:nil];
         Check(inside == nil && calls >= 2, @"a search cancelled while matching gives a partial result");
+        // The walk itself stops: after the cancellation only the match being looked at may still be replaced.
+        __block NSUInteger expanded = 0;
+        Method expand = class_getInstanceMethod([TSRegexReplacementTemplate class], @selector(replacementForMatchRange:result:inString:previousMatchEnd:));
+        NSString *(*expandAlone)(id, SEL, NSRange, NSTextCheckingResult *, NSString *, NSUInteger) = (void *)method_getImplementation(expand);
+        IMP counting = imp_implementationWithBlock(^NSString *(id template, NSRange range, NSTextCheckingResult *result, NSString *string, NSUInteger previous) {
+            expanded++;
+            return expandAlone(template, @selector(replacementForMatchRange:result:inString:previousMatchEnd:), range, result, string, previous);
+        });
+        IMP plain = method_setImplementation(expand, counting);
+        __block NSUInteger asks = 0;
+        TSTeXRootSearchQuery *replacing = [TSTeXRootSearchQuery replaceQueryWithString:@"a" replacement:@"b" options:TSRegexFindRegularExpression syntax:TSRegexReplacementSyntaxICU error:NULL];
+        TSTeXRootSearchResult *stopped = [TSTeXRootSearch searchSources:@[Open([@"" stringByPaddingToLength:2000 withString:@"a" startingAtIndex:0], nil)] query:replacing
+                                                             generation:1 codec:nil maximumItemsPerFile:5000 maximumItems:500000 cancellation:^BOOL { return ++asks >= 2; } progress:nil];
+        method_setImplementation(expand, plain);
+        Check(stopped == nil && expanded > 0 && expanded < 1000, [NSString stringWithFormat:@"%lu of 2000 matches replaced after the search was cancelled while matching", (unsigned long)expanded]);
         reported = 0;
         TSTeXRootSearchResult *full = [TSTeXRootSearch searchSources:sources query:q generation:1 codec:nil maximumItemsPerFile:5000 maximumItems:500000
                                                         cancellation:^BOOL { return NO; } progress:^(NSUInteger done, NSUInteger total) { reported++; last = done; Check(total == sources.count, @"progress total"); }];
@@ -541,6 +558,8 @@ MUTATIONS = {
     'past the bound a part is one hunk': ('TSTeXRootSearch.m', '    if (exact)\n        return exact;\n', '    if (exact)\n        return exact;\n    return @[];\n'),
     'lines in common more than once are not paired': ('TSTeXRootSearch.m', '        return TSGreedyMatchingLines(a, b, 0, 0);', '        return @[];'),
     'lines once in each text are not paired first': ('TSTeXRootSearch.m', '            [unique addObject:[NSValue valueWithRange:NSMakeRange(i, placeInB[a[i]].unsignedIntegerValue)]];', '            ;'),
+    'matching is not cancelled': ('TSTeXRootSearch.m', '[pattern enumerateMatchesInString:text range:NSMakeRange(0, text.length) cancellation:cancellation usingBlock:',
+                                  '[pattern enumerateMatchesInString:text range:NSMakeRange(0, text.length) cancellation:nil usingBlock:'),
     'a cancellation is forgotten': ('TSTeXRootSearch.m', 'return cancelled || (isCancelled && (cancelled = isCancelled()));', 'return isCancelled && isCancelled();'),
 }
 

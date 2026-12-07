@@ -398,6 +398,9 @@ int main(void)
         // An edge that is not a word character needs no boundary.
         ExpectMatches(@"-a", T | TSRegexFindWholeWord, @"x-a x-ab --a", @"-a|-a");
         ExpectMatches(@"a-", T | TSRegexFindWholeWord, @"a-x ba- a--", @"a-|a-");
+        // A combining mark belongs to the character before it, even at the edge of the text, where there is none.
+        ExpectMatches(@"́", T | TSRegexFindWholeWord, @"́ a", @"");
+        ExpectMatches(@"a", T | TSRegexFindWholeWord, @"á a あa a。 _a a_", @"a|a");
         ExpectMatches(@"foo bar", T | TSRegexFindDelimitByWhitespace, @"bar foo foobar", @"bar|foo|foo|bar");
         ExpectMatches(@"a ab", T | TSRegexFindDelimitByWhitespace, @"ab", @"ab");
         ExpectMatches(@"A", T | TSRegexFindIgnoreCase, @"aA", @"a|A");
@@ -561,6 +564,34 @@ int main(void)
                     allNil = allNil && ![once findAllWithCancellation:onlyOnce];
             }
             Check(replacePolls > 2 && findPolls > 2 && allNil && quiet, [@"a single YES cancels replace all and find all, kind " stringByAppendingString:kind.stringValue]);
+        }
+        // Many short selected ranges, as Select All leaves them: each is too short for the pattern to ask in, and the
+        // search still stops at once.
+        NSString *pairs = [@"" stringByPaddingToLength:10000 withString:@"a " startingAtIndex:0];
+        NSMutableArray<NSValue *> *letters = [NSMutableArray array];
+        for (NSUInteger i = 0; i < 5000; i++)
+            [letters addObject:[NSValue valueWithRange:NSMakeRange(2 * i, 1)]];
+        for (NSNumber *kind in @[@(T), @(R)]) {
+            TSRegexSearch *selected = [[TSRegexSearch alloc] initWithString:pairs pattern:Pattern(@"a", kind.unsignedIntegerValue) selectedRanges:letters inSelection:YES error:NULL];
+            __block NSUInteger asked = 0;
+            NSArray *listed = [selected findAllWithCancellation:^BOOL { asked++; return YES; }];
+            Check(listed == nil && asked == 1, [NSString stringWithFormat:@"find all in 5000 short ranges, cancelled from the start, kind %@: %@ after %lu questions",
+                                                kind, listed ? @"a list" : @"nothing", (unsigned long)asked]);
+            __block BOOL wanted = NO;
+            __block NSUInteger told = 0;
+            TSRegexReplacementTemplate *toB = [[TSRegexReplacementTemplate alloc] initWithString:@"b" pattern:selected.pattern syntax:TSRegexReplacementSyntaxICU];
+            TSRegexReplaceAllResult *stopped = [selected replaceEveryMatchWithTemplate:toB cancellation:^BOOL { return wanted; }
+                                                                              progress:^(double fraction, NSUInteger matches) { told++; wanted = YES; }];
+            Check(stopped == nil && told == 1, [NSString stringWithFormat:@"replace all in 5000 short ranges, cancelled at the first report, kind %@: %@ after %lu reports",
+                                                 kind, stopped ? @"a result" : @"nothing", (unsigned long)told]);
+        }
+        // A long stretch without a match is asked about now and then, not at every character.
+        {
+            TSRegexSearch *nothing = [[TSRegexSearch alloc] initWithString:[@"" stringByPaddingToLength:1000000 withString:@"a" startingAtIndex:0]
+                                                                   pattern:Pattern(@"[A-Z]+", R) selectedRanges:whole0 inSelection:NO error:NULL];
+            __block NSUInteger asked = 0;
+            NSArray *none = [nothing findAllWithCancellation:^BOOL { asked++; return NO; }];
+            Check(none.count == 0 && asked > 1 && asked < 20000, [NSString stringWithFormat:@"a million characters without a match asked %lu times", (unsigned long)asked]);
         }
         // Reporting costs next to nothing.
         TSRegexSearch *manyMatches = [[TSRegexSearch alloc] initWithString:[@"" stringByPaddingToLength:600000 withString:@"ab " startingAtIndex:0]
