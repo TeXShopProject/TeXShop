@@ -497,6 +497,16 @@ int main(void)
         TSRegexSearch *none = [[TSRegexSearch alloc] initWithString:@"say hello" pattern:Pattern(@"x", R)
                                                          selectedRanges:@[[NSValue valueWithRange:NSMakeRange(4, 5)]] inSelection:NO error:NULL];
         Check([none replacementOfSelectedMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"" pattern:none.pattern syntax:TSRegexReplacementSyntaxICU]] == nil, @"no replacement without a match in the selection");
+        // A caret at the end of the text: Replace judges \b, \B and $ there as a search of the whole text does.
+        for (NSArray *row in @[@[@"\\b", @YES], @[@"\\B", @NO], @[@"$", @YES]]) {
+            TSRegexSearch *atEnd = [[TSRegexSearch alloc] initWithString:@"abc" pattern:Pattern(row[0], R)
+                                                          selectedRanges:@[[NSValue valueWithRange:NSMakeRange(3, 0)]] inSelection:NO error:NULL];
+            TSRegexFindReplacement *bar = [atEnd replacementOfSelectedMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"|" pattern:atEnd.pattern syntax:TSRegexReplacementSyntaxICU]];
+            BOOL found = [[atEnd findAllWithCancellation:nil] containsObject:[NSValue valueWithRange:NSMakeRange(3, 0)]];
+            Check(found == [row[1] boolValue] && (bar != nil) == found
+                  && (!bar || [bar isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 0) string:@"|"]]),
+                  [NSString stringWithFormat:@"Replace at the end of the text agrees with Find for %@", row[0]]);
+        }
         TSRegexReplaceAllResult *unchanged = [none replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"x" pattern:none.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:nil];
         Check(unchanged.replacements.count == 0 && unchanged.numberOfMatches == 0 && unchanged.selectedRanges == nil, @"nothing to replace leaves the text alone");
         // "alpha beta alpha" -> "X beta X". A caret just after the first match, at the start of the second, and inside it.
@@ -826,6 +836,12 @@ int main(void)
         TSRegexMultipleReplaceResult *scopedMulti = [set(@[rule(@"a", @"aaa", NO, NO, YES), rule(@"a", @"b", NO, NO, YES)], 0, 0, TSRegexReplacementSyntaxICU)
             applyToString:@"a|a" selectedRanges:@[[NSValue valueWithRange:NSMakeRange(2, 1)]] inSelection:YES lineEnding:nil cancellation:nil];
         Check([scopedMulti.string isEqualToString:@"a|bbb"] && [scopedMulti.selectedRanges isEqual:@[[NSValue valueWithRange:NSMakeRange(2, 3)]]], @"the selection follows each rule");
+        // A rule that deletes the whole selection leaves the next ones nothing to search: they find nothing, and that is
+        // no skipped rule. An invalid rule after it is still reported.
+        TSRegexMultipleReplaceResult *emptied = [set(@[rule(@"x", @"", NO, NO, YES), rule(@"y", @"Y", NO, NO, YES), rule(@"(", @"", YES, NO, YES)], 0, 0, TSRegexReplacementSyntaxICU)
+            applyToString:@"Axy" selectedRanges:@[[NSValue valueWithRange:NSMakeRange(1, 1)]] inSelection:YES lineEnding:nil cancellation:nil];
+        Check([emptied.string isEqualToString:@"Ay"] && [emptied.counts isEqual:@[@1, @0, @0]] && emptied.errors.count == 1
+              && emptied.errors[@2].code == TSRegexFindErrorInvalidPattern, @"a selection deleted by a rule makes no later rule skipped");
         // The set's options apply by kind; the rule's case option is added to them.
         TSRegexMultipleReplace *kinds = set(@[rule(@"A", @"1", NO, NO, YES), rule(@"^B", @"2", YES, NO, YES), rule(@"c", @"3", NO, YES, YES), rule(@"¥.", @"#", YES, NO, YES)],
                                             TSRegexFindIgnoreCase, TSRegexFindAnchorsMatchLines | TSRegexFindYenIsBackslash, TSRegexReplacementSyntaxICU);

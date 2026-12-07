@@ -231,8 +231,15 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
     NSRange selection = [self primarySelection];
     __block NSRange first = NSMakeRange(NSNotFound, 0);
     __block NSTextCheckingResult *_Nullable firstResult = nil;
-    [self.pattern enumerateMatchesInString:self.string range:selection cancellation:nil
+    // An empty range at the very end of the text is read by ICU as if no text came before it: \b fails there and \B
+    // holds, the other way round from a search of the whole text. A caret at the end is therefore matched in the whole
+    // text, and only an empty match at the caret is taken.
+    BOOL caretAtEnd = selection.length == 0 && selection.location > 0 && selection.location == self.string.length;
+    NSRange searched = caretAtEnd ? NSMakeRange(0, self.string.length) : selection;
+    [self.pattern enumerateMatchesInString:self.string range:searched cancellation:nil
                                 usingBlock:^(NSRange match, NSTextCheckingResult *_Nullable result, BOOL *stop) {
+        if (caretAtEnd && !(match.location == selection.location && match.length == 0))
+            return;
         first = match;
         firstResult = result;
         *stop = YES;
