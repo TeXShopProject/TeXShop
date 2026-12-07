@@ -15,13 +15,13 @@ and white space), Replace, Replace All (the whole text afterwards, the selection
 go), Replace All in the selection, the bundled multiple replacement sets on whole texts and in selections, and the
 highlights of every rule. Line endings, tab-separated rules, rule JSON and replacement templates on random input.
 
-A difference fails the test unless it is listed, word for word, in the table of intended differences (INTENDED_TABLE,
-see INTENDED_REASON). A document of the repository that is missing fails the test, and so does a document given with
+A difference fails the test unless it is listed, word for word, in a table of intended differences (INTENDED_TABLE,
+see INTENDED_REASON, and END_CARET_TABLE, see END_CARET_REASON). A document of the repository that is missing fails the test, and so does a document given with
 --documents that is missing or cannot be read as UTF-8; in a folder given with --documents, only files of the kinds in
 DOCUMENT_SUFFIXES are read, and a subfolder that cannot be listed or a broken link fails the test too.
 With --mutations, broken copies of the current engine must make the comparison fail."""
 from pathlib import Path
-import argparse, concurrent.futures, hashlib, json, os, shutil, stat, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, contextlib, hashlib, io, json, os, re, shutil, stat, subprocess, sys, tempfile, time
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'Tests'))
@@ -81,6 +81,15 @@ INTENDED_REASON = ('A whole-word search for a find string that holds half of a s
                    'earlier one judged them otherwise. Such a find string is no valid text and cannot be typed.')
 INTENDED_TABLE = root / 'Tests/Fixtures/FindEngineSurrogateDifferences.json'
 SURROGATES_RUN = 'surrogates'
+# Also meant: Replace of a caret at the very end of the text with \b or \B. The earlier engine searched the empty range
+# of the caret itself, where ICU reads \b and \B the other way round from a search of the whole text; the current one
+# takes the empty match at the caret that Find All finds too. Listed exactly like the surrogates, for the random runs
+# of the default number of cases: each entry must differ in the line of Replace alone.
+END_CARET_REASON = ('Replace of a caret at the end of the text with \\b or \\B. The earlier engine read the empty range of '
+                    'the caret, where \\b and \\B hold the other way round; the current one takes the match that Find All '
+                    'finds at the caret.')
+END_CARET_TABLE = root / 'Tests/Fixtures/FindEngineEndCaretDifferences.json'
+END_CARET_CASES = 3000
 SURROGATE_CASES = 12000
 
 # The kinds of files read from a folder given with --documents. A file given by itself is read whatever its kind.
@@ -102,6 +111,39 @@ def intended_table():
         if not entry['case'].startswith('#L '):
             raise SystemExit(f'{INTENDED_TABLE.name}: only #L cases may differ: {entry["case"]}')
         table[(entry['case'], tuple(entry['earlier']), tuple(entry['current']))] = entry
+    return table
+
+
+def end_caret_problem(entry):
+    """Why `entry` of END_CARET_TABLE is no Replace of a caret at the end of the text with \\b or \\B, or None."""
+    match = re.fullmatch(r'#R \d+\.\d+ \[.*\] /(\\[bB])/ \S+ le=\S+', entry['case'])
+    if not entry['run'].startswith('random seed ') or not match:
+        return 'not a random case of \\b or \\B'
+    earlier, current = entry['earlier'], entry['current']
+    replaced = [i for i, line in enumerate(earlier) if line.startswith(' one ')]
+    if len(earlier) != len(current) or len(replaced) != 1 or [i for i in range(len(earlier)) if earlier[i] != current[i]] != replaced:
+        return 'differs in more than the line of Replace'
+    selection = next((l for l in current if l.startswith(' sel ')), '')
+    caret = re.match(r' sel \{(\d+), 0\}.* in=0 -> scope \{0, (\d+)\}$', selection)
+    if not caret or caret[1] != caret[2]:
+        return 'the selection is no caret at the end of the text'
+    at = '{%s, 0}' % caret[1]
+    found = next(l for l in current if l.startswith(' all '))
+    before, after = next(l for l in earlier if l.startswith(' one ')), next(l for l in current if l.startswith(' one '))
+    shown = after if match[1] == '\\b' else before
+    if not shown.startswith(f' one {at} ') or (before if match[1] == '\\b' else after) != ' one nil ' or at not in found:
+        return 'Replace does not take the match of Find All at the caret'
+    return None
+
+
+def end_caret_table():
+    """The listed differences at a caret at the end of the text: (run, header, earlier lines, current lines) → entry."""
+    table = {}
+    for entry in json.loads(END_CARET_TABLE.read_text(encoding='utf-8')):
+        problem = end_caret_problem(entry)
+        if problem:
+            raise SystemExit(f'{END_CARET_TABLE.name}: {problem}: {entry["case"]}')
+        table[(entry['run'], entry['case'], tuple(entry['earlier']), tuple(entry['current']))] = entry
     return table
 
 PROGRAM = r'''
@@ -911,7 +953,9 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
     """Runs both drivers; gives the number of cases, the differences that are not listed, the listed ones seen, and for
     each run a digest of the current engine's output. A run that does not give the cases expected of it fails."""
     table = intended_table()
+    end_table = end_caret_table()
     seen = set()
+    seen_end = set()
     def run(job):
         label, arguments, _ = job
         outputs = []
@@ -946,6 +990,9 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
                 if label == SURROGATES_RUN and key in table:
                     seen.add(key)
                     continue
+                if (label, *key) in end_table and expected[label] == random_cases(END_CARET_CASES):
+                    seen_end.add((label, *key))
+                    continue
                 first = next(i for i in range(max(len(old_body), len(new_body)))
                              if i >= len(old_body) or i >= len(new_body) or old_body[i] != new_body[i])
                 old_line = old_body[first] if first < len(old_body) else '(nothing)'
@@ -956,14 +1003,18 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
     if any(label == SURROGATES_RUN for label, _, _ in runs):
         for key in table.keys() - seen:
             unexpected.append((SURROGATES_RUN, key[0], 'listed as intended: ' + ' | '.join(key[1]), 'but now: no difference or another one'))
-    return cases, unexpected, len(seen), digests
+    checked = {label for label, _, count in runs if label.startswith('random seed ') and count == random_cases(END_CARET_CASES)}
+    for key in end_table.keys() - seen_end:
+        if key[0] in checked:
+            unexpected.append((key[0], key[1], 'listed as intended: ' + next(l for l in key[2] if l.startswith(' one ')), 'but now: no difference or another one'))
+    return cases, unexpected, {'#L': len(seen), 'end caret': len(seen_end)}, digests
 
 
 def arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--seeds', type=bounded(MAX_SEEDS), default=12)
-    parser.add_argument('--cases', type=bounded(MAX_CASES), default=3000, help=f'random cases per seed (0 to {MAX_CASES})')
+    parser.add_argument('--cases', type=bounded(MAX_CASES), default=END_CARET_CASES, help=f'random cases per seed (0 to {MAX_CASES})')
     parser.add_argument('--documents', nargs='*', action='extend', default=[], help='more documents or folders of them (UTF-8; the test fails on any it cannot read)')
     parser.add_argument('--workers', type=bounded(256, 1), default=6)
     return parser
@@ -1001,11 +1052,16 @@ def check_document_arguments():
         if problems or len([name for name, _ in listed if name.startswith('extra:')]) != 2:
             failures.append(f'a folder named with a final slash gives {listed[-2:]} {problems}')
         for workers, fine in (('0', False), ('-1', False), ('1', True)):
+            # A refused value is meant here: its message is kept, not printed as if the run had been given it.
+            told = io.StringIO()
             try:
-                arguments().parse_args(['--workers', workers])
+                with contextlib.redirect_stderr(told):
+                    arguments().parse_args(['--workers', workers])
                 taken = True
             except SystemExit:
                 taken = False
+            if not taken and f'{workers} is not from 1 to' not in told.getvalue():
+                failures.append(f'--workers {workers} is refused without saying why')
             if taken != fine:
                 failures.append(f'--workers {workers} is {"taken" if taken else "refused"}')
     return failures
@@ -1055,15 +1111,17 @@ def compare_all(tmp, args, listed, started):
     for label, _ in ODD_NAMES:
         if usual is None or digests.get(f'document {label}') != usual:
             unexpected.append((f'document {label}', '(the same document under another name)', 'the same output expected', 'another output'))
-    if allowed:
-        print(f'intended: {allowed} listed cases of #L ({INTENDED_TABLE.name}): {INTENDED_REASON}')
+    if allowed['#L']:
+        print(f'intended: {allowed["#L"]} listed cases of #L ({INTENDED_TABLE.name}): {INTENDED_REASON}')
+    if allowed['end caret']:
+        print(f'intended: {allowed["end caret"]} listed cases of a caret at the end ({END_CARET_TABLE.name}): {END_CARET_REASON}')
     if unexpected:
         for label, header, old_line, new_line in unexpected[:10]:
             print(f'FAIL: {label}: {header[:300]}\n    earlier: {old_line[:300]}\n    current: {new_line[:300]}')
         print(f'FAIL: {len(unexpected)} of {cases} cases differ from the engine of {BASE}')
         return 1
     print(f'PASS: {cases} cases in {len(runs)} runs give the same results as the engine of {BASE} '
-          f'({allowed} intended differences, {time.time() - started:.0f} s)')
+          f'({sum(allowed.values())} intended differences, {time.time() - started:.0f} s)')
     if not args.mutations:
         return 0
     # The mutations run on a smaller share of the inputs: the documents and two seeds.
