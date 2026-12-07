@@ -644,18 +644,18 @@
 
 /* Issue #90: the encoding in the status bar */
 "Change Text Encoding" = "Wijziging tekstcodering";
-"Do you want to convert or reinterpret this document using “%@”?" = "Wilt u dit document converteren of herinterpreteren met ‘%@’?";
+"Convert keeps the text and saves it in “%1$@” from now on. Reinterpret reads the file again in “%1$@”." = "‘Converteer’ houdt de tekst en bewaart hem voortaan in ‘%1$@’. ‘Herinterpreteer’ leest het bestand opnieuw in ‘%1$@’.";
 "Encoding Change: Convert" = "Converteer";
 "Encoding Change: Reinterpret" = "Herinterpreteer";
-"The document contains characters incompatible with “%@”." = "Het document bevat tekens die niet compatibel zijn met ‘%@’.";
-"Incompatible characters are substituted or deleted when saving." = "Incompatibele tekens worden vervangen of verwijderd bij het bewaren.";
+"Some characters cannot be saved in “%@”." = "Sommige tekens kunnen niet in ‘%@’ worden bewaard.";
+"If you convert, those characters are replaced or left out when the document is saved." = "Als u converteert, worden die tekens bij het bewaren vervangen of weggelaten.";
 "Lossy Encoding: Change Encoding" = "Wijzig codering";
-"The document has unsaved changes." = "Het document heeft niet-bewaarde wijzigingen.";
-"Do you want to discard the changes and reopen the document using “%@”?" = "Weet u zeker dat u uw wijzigingen wilt verwijderen en het document opnieuw wilt openen met ‘%@’?";
+"Reading the file again loses the changes you have not saved." = "Als het bestand opnieuw wordt gelezen, gaan de niet-bewaarde wijzigingen verloren.";
+"Discard the changes and read the file in “%@”?" = "Wijzigingen verwijderen en het bestand in ‘%@’ lezen?";
 "Reinterpret: Discard Changes" = "Verwijder wijzigingen";
-"The document doesn’t have a file to reinterpret." = "Het document heeft geen bestand om te herinterpreteren.";
-"The document could not be reinterpreted using text encoding “%@”." = "Het document kon niet worden geherinterpreteerd met de tekstcodering ‘%@’.";
-"The document may have been saved using a different text encoding, or it may not be a text file." = "Het document kan zijn bewaard met een andere tekstcodering, of het is geen tekstbestand.";
+"There is no file to read again." = "Er is geen bestand om opnieuw te lezen.";
+"The file could not be read in “%@”." = "Het bestand kon niet in ‘%@’ worden gelezen.";
+"It may have been saved in another encoding, or it may not be a text file." = "Het is misschien in een andere codering bewaard, of het is geen tekstbestand.";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "De codering die ‘%@’ in het bestand opgeeft, verschilt van de gekozen codering.";
 "Undo: Change Encoding" = "Wijzig codering";
 "Text Encoding" = "Tekstcodering";

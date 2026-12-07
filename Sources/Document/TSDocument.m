@@ -4141,7 +4141,7 @@ else {
 		NSString *name = [[TSEncodingSupport sharedInstance] menuNameForStringEncoding: encoding];
 		NSAlert *alert = [[NSAlert alloc] init];
 		alert.messageText = NSLocalizedString(@"Change Text Encoding", @"title of the sheet that asks whether to convert or reinterpret");
-		alert.informativeText = [NSString stringWithFormat: NSLocalizedString(@"Do you want to convert or reinterpret this document using “%@”?",
+		alert.informativeText = [NSString stringWithFormat: NSLocalizedString(@"Convert keeps the text and saves it in “%1$@” from now on. Reinterpret reads the file again in “%1$@”.",
 			@"sheet that asks whether to convert or reinterpret; %@ is the encoding"), name];
 		[alert addButtonWithTitle: NSLocalizedString(@"Encoding Change: Convert", @"button: convert the document to the encoding")];
 		[alert addButtonWithTitle: NSLocalizedString(@"Encoding Change: Reinterpret", @"button: read the file again in the encoding")];
@@ -4179,9 +4179,9 @@ else {
 	}
 	NSString *name = [[TSEncodingSupport sharedInstance] menuNameForStringEncoding: encoding];
 	NSAlert *alert = [[NSAlert alloc] init];
-	alert.messageText = [NSString stringWithFormat: NSLocalizedString(@"The document contains characters incompatible with “%@”.",
+	alert.messageText = [NSString stringWithFormat: NSLocalizedString(@"Some characters cannot be saved in “%@”.",
 		@"alert when converting to an encoding that cannot hold every character; %@ is the encoding"), name];
-	alert.informativeText = NSLocalizedString(@"Incompatible characters are substituted or deleted when saving.",
+	alert.informativeText = NSLocalizedString(@"If you convert, those characters are replaced or left out when the document is saved.",
 		@"alert when converting to an encoding that cannot hold every character");
 	[alert addButtonWithTitle: NSLocalizedString(@"Lossy Encoding: Change Encoding", @"button: convert although some characters are lost")];
 	NSButton *cancel = [alert addButtonWithTitle: NSLocalizedString(@"Cancel", @"Cancel")];
@@ -4232,7 +4232,7 @@ static NSImage * _Nullable TSCriticalAlertApplicationIcon(void)
 	NSAlert *alert = [[NSAlert alloc] init];
 	alert.alertStyle = NSAlertStyleCritical;
 	alert.icon = TSCriticalAlertApplicationIcon();
-	alert.messageText = [NSString stringWithFormat: NSLocalizedString(@"The document could not be reinterpreted using text encoding “%@”.",
+	alert.messageText = [NSString stringWithFormat: NSLocalizedString(@"The file could not be read in “%@”.",
 		@"alert when reinterpreting fails; %@ is the encoding"), name];
 	alert.informativeText = information;
 	[alert addButtonWithTitle: NSLocalizedString(@"OK", @"OK")];
@@ -4253,8 +4253,8 @@ static NSImage * _Nullable TSCriticalAlertApplicationIcon(void)
 	}
 	NSString *name = [[TSEncodingSupport sharedInstance] menuNameForStringEncoding: encoding];
 	NSAlert *alert = [[NSAlert alloc] init];
-	alert.messageText = NSLocalizedString(@"The document has unsaved changes.", @"sheet before reinterpreting an edited document");
-	alert.informativeText = [NSString stringWithFormat: NSLocalizedString(@"Do you want to discard the changes and reopen the document using “%@”?",
+	alert.messageText = NSLocalizedString(@"Reading the file again loses the changes you have not saved.", @"sheet before reinterpreting an edited document");
+	alert.informativeText = [NSString stringWithFormat: NSLocalizedString(@"Discard the changes and read the file in “%@”?",
 		@"sheet before reinterpreting an edited document; %@ is the encoding"), name];
 	NSButton *discard = [alert addButtonWithTitle: NSLocalizedString(@"Reinterpret: Discard Changes", @"button: discard the unsaved changes and reinterpret")];
 	NSButton *cancel = [alert addButtonWithTitle: NSLocalizedString(@"Cancel", @"Cancel")];
@@ -4361,7 +4361,7 @@ static NSImage * _Nullable TSCriticalAlertApplicationIcon(void)
 		return NO;
 	if (missing)
 		failure = [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileReadNoSuchFileError userInfo: @{
-			NSLocalizedDescriptionKey: NSLocalizedString(@"The document doesn’t have a file to reinterpret.",
+			NSLocalizedDescriptionKey: NSLocalizedString(@"There is no file to read again.",
 				@"error when the file of the document to reinterpret is missing")}];
 	if (outError)
 		*outError = failure ?: [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileReadUnknownError userInfo: nil];
@@ -4378,7 +4378,7 @@ static NSImage * _Nullable TSCriticalAlertApplicationIcon(void)
 - (NSString *)reinterpretFailureForData: (NSData *)data encoding: (NSStringEncoding)encoding
 {
 	if (! [[NSString alloc] initWithData: data encoding: encoding])
-		return NSLocalizedString(@"The document may have been saved using a different text encoding, or it may not be a text file.",
+		return NSLocalizedString(@"It may have been saved in another encoding, or it may not be a text file.",
 			@"alert when reinterpreting fails");
 	NSString *line = nil;
 	TSEncodingChoice choice = [self encodingChoiceForData: data encoding: encoding line: &line];

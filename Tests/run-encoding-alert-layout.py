@@ -13,14 +13,14 @@ parser.add_argument('--images', type=Path)
 args = parser.parse_args()
 REPO = Path(__file__).resolve().parents[1]
 LANGUAGES = ['en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt', 'pt-PT', 'ro', 'zh_CN']
-KEYS = ['Change Text Encoding', 'Do you want to convert or reinterpret this document using “%@”?',
+KEYS = ['Change Text Encoding', 'Convert keeps the text and saves it in “%1$@” from now on. Reinterpret reads the file again in “%1$@”.',
         'Encoding Change: Convert', 'Encoding Change: Reinterpret', 'Cancel',
-        'The document contains characters incompatible with “%@”.', 'Incompatible characters are substituted or deleted when saving.',
+        'Some characters cannot be saved in “%@”.', 'If you convert, those characters are replaced or left out when the document is saved.',
         'Lossy Encoding: Change Encoding',
-        'The document could not be reinterpreted using text encoding “%@”.',
-        'The document may have been saved using a different text encoding, or it may not be a text file.',
+        'The file could not be read in “%@”.',
+        'It may have been saved in another encoding, or it may not be a text file.',
         'The encoding specified by “%@” in the file differs from the selected encoding.', 'OK',
-        'The document has unsaved changes.', 'Do you want to discard the changes and reopen the document using “%@”?',
+        'Reading the file again loses the changes you have not saved.', 'Discard the changes and read the file in “%@”?',
         'Reinterpret: Discard Changes',
         'The file could not be opened with %@ encoding because it was not saved with that encoding. To read it again in another encoding, choose the encoding in the status bar and click “Reinterpret”. You can show the status bar with Source > Show Status Bar.',
         'This file was opened with IsoLatin9 encoding.']
@@ -32,7 +32,15 @@ static int failures = 0;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
 static NSDictionary *S;
 static NSString *T(NSString *key) { NSString *v = S[key]; if (!v) { failures++; printf("FAIL: no translation of %s\n", key.UTF8String); } return v ?: key; }
-static NSString *F(NSString *key, NSString *arg) { return [T(key) stringByReplacingOccurrencesOfString:@"%@" withString:arg]; }
+// The text as the app formats it: the translation is the format, so "%1$@" (used twice) is filled in too.
+static NSString *F(NSString *key, NSString *arg) {
+    NSString *format = T(key);
+    NSString *text = [NSString stringWithFormat:format, arg];
+    NSUInteger expected = [format componentsSeparatedByString:@"%@"].count - 1 + [format componentsSeparatedByString:@"%1$@"].count - 1;
+    Check([text componentsSeparatedByString:arg].count - 1 == expected && ![text containsString:@"%@"] && ![text containsString:@"%1$@"],
+          [NSString stringWithFormat:@"%@ fills in the encoding %lu times", key, (unsigned long)expected]);
+    return text;
+}
 static void CheckAlert(NSAlert *alert, NSString *name, NSString *lang, NSString *images) {
     [alert layout];
     NSWindow *w = alert.window;
@@ -82,23 +90,23 @@ int main(int argc, char **argv) { @autoreleasepool {
     // Convert or reinterpret, as statusBarChoseEncoding: makes it.
     NSAlert *a = [NSAlert new];
     a.messageText = T(@"Change Text Encoding");
-    a.informativeText = F(@"Do you want to convert or reinterpret this document using “%@”?", encoding);
+    a.informativeText = F(@"Convert keeps the text and saves it in “%1$@” from now on. Reinterpret reads the file again in “%1$@”.", encoding);
     [a addButtonWithTitle:T(@"Encoding Change: Convert")]; [a addButtonWithTitle:T(@"Encoding Change: Reinterpret")];
     [a addButtonWithTitle:T(@"Cancel")].keyEquivalent = @"\e";
     a.showsHelp = YES;
     CheckAlert(a, @"convert-or-reinterpret", lang, images);
     // Lossy conversion.
     a = [NSAlert new];
-    a.messageText = F(@"The document contains characters incompatible with “%@”.", encoding);
-    a.informativeText = T(@"Incompatible characters are substituted or deleted when saving.");
+    a.messageText = F(@"Some characters cannot be saved in “%@”.", encoding);
+    a.informativeText = T(@"If you convert, those characters are replaced or left out when the document is saved.");
     [a addButtonWithTitle:T(@"Lossy Encoding: Change Encoding")]; [a addButtonWithTitle:T(@"Cancel")].keyEquivalent = @"\e";
     CheckAlert(a, @"lossy", lang, images);
     // Reinterpreting failed: the two kinds of second line.
-    for (NSString *information in @[T(@"The document may have been saved using a different text encoding, or it may not be a text file."),
+    for (NSString *information in @[T(@"It may have been saved in another encoding, or it may not be a text file."),
                                     F(@"The encoding specified by “%@” in the file differs from the selected encoding.", line)]) {
         a = [NSAlert new];
         a.alertStyle = NSAlertStyleCritical;
-        a.messageText = F(@"The document could not be reinterpreted using text encoding “%@”.", encoding);
+        a.messageText = F(@"The file could not be read in “%@”.", encoding);
         a.informativeText = information;
         [a addButtonWithTitle:T(@"OK")];
         CheckAlert(a, [information containsString:line] ? @"reinterpret-failed-comment" : @"reinterpret-failed", lang, images);
@@ -106,8 +114,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     // Unsaved changes: the warning icon, no default button.
     a = [NSAlert new];
     a.alertStyle = NSAlertStyleCritical;
-    a.messageText = T(@"The document has unsaved changes.");
-    a.informativeText = F(@"Do you want to discard the changes and reopen the document using “%@”?", encoding);
+    a.messageText = T(@"Reading the file again loses the changes you have not saved.");
+    a.informativeText = F(@"Discard the changes and read the file in “%@”?", encoding);
     NSButton *discard = [a addButtonWithTitle:T(@"Reinterpret: Discard Changes")];
     [a addButtonWithTitle:T(@"Cancel")].keyEquivalent = @"\e";
     discard.keyEquivalent = @""; discard.hasDestructiveAction = YES;
