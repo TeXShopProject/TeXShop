@@ -208,15 +208,18 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
         }];
 }
 
-/// Gives a find or replacement cell's field the text of its rule as it is shown now.
+/// Gives a find, replacement or description cell's field the text of its rule as it is shown now.
 - (void)restyleField:(NSTextField *)field row:(NSInteger)row
 {
     if (row < 0 || (NSUInteger)row >= self.set.rules.count)
         return;
+    TSRegexReplacementRule *rule = self.set.rules[(NSUInteger)row];
     NSString *identifier = field.identifier;
     BOOL find = [identifier isEqualToString:TSColumnFind];
     if (find || [identifier isEqualToString:TSColumnReplace])
-        field.attributedStringValue = [self cellTextOfRule:self.set.rules[(NSUInteger)row] find:find];
+        field.attributedStringValue = [self cellTextOfRule:rule find:find];
+    else if ([identifier isEqualToString:TSColumnNote])
+        field.stringValue = rule.note ?: @"";
 }
 
 - (void)changeRules:(NSArray<TSRegexReplacementRule *> *)rules
@@ -229,6 +232,39 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     NSIndexSet *selection = self.tableView.selectedRowIndexes;
     self.set = set;
     [self.tableView selectRowIndexes:selection byExtendingSelection:NO];
+    if (self.setChangedHandler)
+        self.setChangedHandler(set);
+}
+
+/// Replaces one rule typed in a cell without making the table again, so that Tab and Return go on to the next cell:
+/// the cells of its row take the change in place (a new pattern also changes what the replacement can refer to).
+- (void)changeTypedRuleAtIndex:(NSUInteger)index withRule:(TSRegexReplacementRule *)rule
+{
+    TSRegexMultipleReplace *old = self.set;
+    if (!old || index >= old.rules.count || [old.rules[index] isEqual:rule])
+        return;
+    NSMutableArray<TSRegexReplacementRule *> *rules = [old.rules mutableCopy];
+    rules[index] = rule;
+    TSRegexMultipleReplace *set = [[TSRegexMultipleReplace alloc] initWithRules:rules textualOptions:old.textualOptions
+                                                       regularExpressionOptions:old.regularExpressionOptions replacementSyntax:old.replacementSyntax];
+    _set = set;
+    self.problems = TSMultipleReplaceProblems(set);
+    NSTableView *table = self.tableView;
+    NSInteger row = (NSInteger)index;
+    if (row < table.numberOfRows) {
+        for (NSString *identifier in @[TSColumnFind, TSColumnReplace]) {
+            NSInteger column = [table columnWithIdentifier:identifier];
+            NSView *view = column >= 0 ? [table viewAtColumn:column row:row makeIfNecessary:NO] : nil;
+            if (![view isKindOfClass:[NSTableCellView class]])
+                continue;
+            NSTableCellView *cell = (NSTableCellView *)view;
+            NSTextField *field = cell.textField;
+            if (field && !field.currentEditor)
+                [self restyleField:field row:row];
+            if (field && [identifier isEqualToString:TSColumnFind])
+                [self showProblem:self.problems[@(row)] inFindCell:cell field:field];
+        }
+    }
     if (self.setChangedHandler)
         self.setChangedHandler(set);
 }
@@ -399,26 +435,37 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 - (NSTableCellView *)findCellWithField:(NSTextField *)field problem:(nullable NSError *)problem
 {
     NSTableCellView *cell = [TSMultipleReplaceRuleTable cellWithControl:field];
-    if (!problem)
-        return cell;
+    [self showProblem:problem inFindCell:cell field:field];
+    return cell;
+}
+
+/// Shows ⚠︎ at the right end of a find cell, or takes it away, as the rule's problem is now.
+- (void)showProblem:(nullable NSError *)problem inFindCell:(NSTableCellView *)cell field:(NSTextField *)field
+{
+    for (NSView *view in [cell.subviews copy])
+        if ([view.identifier isEqualToString:@"problem"])
+            [view removeFromSuperview]; // with its constraints
+    for (NSLayoutConstraint *constraint in [cell.constraints copy])
+        if (constraint.firstItem == field && constraint.firstAttribute == NSLayoutAttributeTrailing)
+            constraint.active = NO;
+    field.toolTip = problem.localizedDescription;
+    if (!problem) {
+        [field.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor constant:-2].active = YES;
+        return;
+    }
     NSTextField *mark = [NSTextField labelWithString:@"⚠︎"];
     mark.identifier = @"problem";
     mark.textColor = NSColor.systemRedColor;
     mark.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     mark.toolTip = problem.localizedDescription;
-    field.toolTip = problem.localizedDescription;
     mark.translatesAutoresizingMaskIntoConstraints = NO;
     [mark setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
     [cell addSubview:mark];
-    for (NSLayoutConstraint *constraint in cell.constraints)
-        if (constraint.firstItem == field && constraint.firstAttribute == NSLayoutAttributeTrailing)
-            constraint.active = NO;
     [NSLayoutConstraint activateConstraints:@[
         [mark.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
         [mark.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor constant:-2],
         [field.trailingAnchor constraintEqualToAnchor:mark.leadingAnchor constant:-2],
     ]];
-    return cell;
 }
 
 - (void)checkBoxChanged:(NSButton *)box
@@ -484,12 +531,33 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     TSRegexReplacementRule *rule = self.set.rules[(NSUInteger)row];
     NSString *text = field.stringValue, *identifier = field.identifier;
     BOOL find = [identifier isEqualToString:TSColumnFind], replace = [identifier isEqualToString:TSColumnReplace];
-    [self replaceRuleAtIndex:(NSUInteger)row withRule:TSRuleWith(rule, find ? text : nil, replace ? text : nil, nil, nil, nil,
+    [self changeTypedRuleAtIndex:(NSUInteger)row withRule:TSRuleWith(rule, find ? text : nil, replace ? text : nil, nil, nil, nil,
         [identifier isEqualToString:TSColumnNote] ? text : nil)];
     // The field editor leaves the text without its colors and marks, and the theme or the appearance may have changed
     // while it was typed in: a cell that the change did not make again takes the look of now, also when its text is the same.
     if ((find || replace) && [self.tableView rowForView:field] == row)
         [self restyleField:field row:row];
+}
+
+- (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)commandSelector
+{
+    // Escape takes back what was typed: the table ends the typing without a notification of its end, and the field
+    // keeps the text typed, without colors and marks. Once AppKit has done so, the cell shows its rule again. Escape
+    // that only takes back a text being composed with an input method leaves the cell as it is.
+    if (commandSelector == @selector(cancelOperation:) && !textView.hasMarkedText && [control isKindOfClass:[NSTextField class]]) {
+        __weak typeof(self) weakSelf = self;
+        __weak NSTextField *weakField = (NSTextField *)control;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            TSMultipleReplaceRuleTable *table = weakSelf;
+            NSTextField *field = weakField;
+            if (!table || !field || field.currentEditor)
+                return;
+            NSInteger row = [table.tableView rowForView:field];
+            if (row >= 0)
+                [table restyleField:field row:row];
+        });
+    }
+    return NO;
 }
 
 #pragma mark Dragging

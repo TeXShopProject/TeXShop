@@ -992,6 +992,131 @@ static void TestEditedRules(void)
     [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
 }
 
+/// A key pressed in the field editor, as the window sends it.
+static NSEvent *Key(NSWindow *window, NSString *characters, unsigned short keyCode)
+{
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil
+                          characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:keyCode];
+}
+
+/// Escape and Tab in a rule's cells (a light table, Dracula): Escape takes back the text typed and shows the rule with its
+/// marks again, so that ending a later typing with nothing typed saves nothing new; Tab after a change goes on to the
+/// next cell, whose text and marks follow the new pattern, and ⚠︎ follows it in place.
+static void TestTypingKeys(void)
+{
+    NSDictionary *solarized = LightTheme;
+    LightTheme = Theme(@"Dracula");
+    [TSAdvancedFindFieldStyle styleDidChange];
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    NSTableView *table = window.ruleTable.tableView;
+    NSWindow *panel = window.window;
+    [panel.contentView layoutSubtreeIfNeeded];
+    NSInteger findColumn = [table columnWithIdentifier:@"find"], replaceColumn = [table columnWithIdentifier:@"replace"];
+    NSTableCellView *(^cellAt)(NSInteger, NSInteger) = ^NSTableCellView *(NSInteger column, NSInteger row) {
+        NSView *cell = [table viewAtColumn:column row:row makeIfNecessary:NO];
+        return [cell isKindOfClass:[NSTableCellView class]] ? (NSTableCellView *)cell : nil;
+    };
+    NSAttributedString *(^shown)(NSInteger, NSInteger) = ^NSAttributedString *(NSInteger column, NSInteger row) {
+        NSTextField *field = cellAt(column, row).textField;
+        return field ? field.attributedStringValue : [NSAttributedString new];
+    };
+    NSTextView *(^editor)(NSInteger, NSInteger) = ^NSTextView *(NSInteger column, NSInteger row) {
+        id responder = panel.firstResponder;
+        NSTextField *field = cellAt(column, row).textField;
+        return [responder isKindOfClass:[NSTextView class]] && field && ((NSTextView *)responder).delegate == (id)field ? responder : nil;
+    };
+    NSTextView *(^begin)(NSInteger, NSInteger) = ^NSTextView *(NSInteger column, NSInteger row) {
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+        [panel makeFirstResponder:table];
+        [table editColumn:column row:row withEvent:nil select:YES];
+        NSTextView *typing = editor(column, row);
+        [typing setSelectedRange:NSMakeRange(typing.string.length, 0)];
+        return typing;
+    };
+    void (^wait)(void) = ^{ [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]]; };
+    NSString *(^saved)(NSInteger, BOOL) = ^NSString *(NSInteger row, BOOL find) {
+        TSRegexReplacementRule *rule = [library setNamed:@"Rules" error:NULL].rules[(NSUInteger)row];
+        return find ? rule.findString : rule.replaceString;
+    };
+
+    // Escape after typing x: (\w+)\h with its dotted \h, $1$2 with its underlined $2, in the model and on the disk.
+    struct { NSInteger column; NSString *text; NSUInteger index; TSSyntaxRole role; NSString *name; } cells[] = {
+        {findColumn, @"(\\w+)\\h", 6, TSSyntaxRoleRegexIncompatible, @"the pattern"}, {replaceColumn, @"$1$2", 2, TSSyntaxRoleInvalid, @"the replacement"}};
+    for (size_t i = 0; i < sizeof cells / sizeof cells[0]; i++) {
+        NSTextView *typing = begin(cells[i].column, 0);
+        [typing keyDown:Key(panel, @"x", 7)];
+        wait();
+        Check(typing && editor(cells[i].column, 0) == typing && [typing.string isEqualToString:[cells[i].text stringByAppendingString:@"x"]],
+              [NSString stringWithFormat:@"x is typed in %@", cells[i].name]);
+        [typing keyDown:Key(panel, @"\x1b", 53)];
+        wait();
+        [table deselectAll:nil];
+        NSAttributedString *after = shown(cells[i].column, 0);
+        Check(!editor(cells[i].column, 0) && [after.string isEqualToString:cells[i].text] && MarkedAt(after, cells[i].index, cells[i].role),
+              [NSString stringWithFormat:@"Escape takes back the x typed in %@, which shows its mark again (%@)", cells[i].name, after.string]);
+        begin(cells[i].column, 0);
+        [panel makeFirstResponder:table];
+        Check([saved(0, cells[i].column == findColumn) isEqualToString:cells[i].text] && MarkedAt(shown(cells[i].column, 0), cells[i].index, cells[i].role),
+              [NSString stringWithFormat:@"typing nothing in %@ after Escape saves it as it was (%@)", cells[i].name, saved(0, cells[i].column == findColumn)]);
+        [table deselectAll:nil];
+    }
+
+    // Tab after typing (b) in the pattern: it is saved, the replacement takes the typing, and its $2 is no longer marked.
+    NSTextView *typing = begin(findColumn, 0);
+    [typing insertText:@"(b)" replacementRange:typing.selectedRange];
+    NSTableCellView *replaceCell = cellAt(replaceColumn, 0);
+    [typing keyDown:Key(panel, @"\t", 48)];
+    wait();
+    NSTextView *next = editor(replaceColumn, 0);
+    Check([saved(0, YES) isEqualToString:@"(\\w+)\\h(b)"] && next != nil && cellAt(replaceColumn, 0) == replaceCell,
+          [NSString stringWithFormat:@"Tab after a change saves the pattern and goes on to the replacement (%@)", saved(0, YES)]);
+    Check([next.string isEqualToString:@"$1$2"] && [shown(findColumn, 0).string isEqualToString:@"(\\w+)\\h(b)"] && [shown(findColumn, 0) attribute:NSUnderlineStyleAttributeName atIndex:9 effectiveRange:NULL] == nil
+          && MarkedAt(shown(findColumn, 0), 6, TSSyntaxRoleRegexIncompatible),
+          @"the pattern typed in shows its new text with its marks while the replacement is typed in");
+    [panel makeFirstResponder:table];
+    Check([shown(replaceColumn, 0) attribute:NSUnderlineColorAttributeName atIndex:2 effectiveRange:NULL] == nil, @"$2 is no longer marked: the pattern has two groups");
+
+    // Return after taking the group away again: the replacement, not typed in, marks $2 again at once.
+    typing = begin(findColumn, 0);
+    for (int i = 0; i < 3; i++)
+        [typing deleteBackward:nil];
+    [typing keyDown:Key(panel, @"\r", 36)];
+    wait();
+    Check([saved(0, YES) isEqualToString:@"(\\w+)\\h"] && MarkedAt(shown(replaceColumn, 0), 2, TSSyntaxRoleInvalid),
+          @"a pattern with one group again marks $2 of the replacement at once");
+
+    // A pattern made invalid and valid again: ⚠︎ and its reason come and go in place, Return keeps the cells.
+    NSUInteger (^marks)(void) = ^NSUInteger {
+        NSUInteger count = 0;
+        for (NSView *view in cellAt(findColumn, 0).subviews)
+            count += [view.identifier isEqualToString:@"problem"];
+        return count;
+    };
+    typing = begin(findColumn, 0);
+    NSTableCellView *findCell = cellAt(findColumn, 0);
+    [typing insertText:@"(" replacementRange:typing.selectedRange];
+    [typing keyDown:Key(panel, @"\r", 36)];
+    wait();
+    Check(marks() == 1 && findCell.textField.toolTip.length > 0 && cellAt(findColumn, 0) == findCell, @"a pattern made invalid shows ⚠︎ and its reason in the same cell");
+    typing = begin(findColumn, 0);
+    [typing deleteBackward:nil];
+    [typing keyDown:Key(panel, @"\r", 36)];
+    wait();
+    NSTableCellView *fixed = cellAt(findColumn, 0);
+    NSLayoutConstraint *trailing = nil;
+    for (NSLayoutConstraint *constraint in fixed.constraints)
+        if (constraint.firstItem == fixed.textField && constraint.firstAttribute == NSLayoutAttributeTrailing && constraint.secondItem == fixed)
+            trailing = constraint;
+    Check(marks() == 0 && !fixed.textField.toolTip && trailing.constant == -2 && [saved(0, YES) isEqualToString:@"(\\w+)\\h"],
+          @"the pattern made valid again takes ⚠︎ and its reason away, and the field runs to the end of the cell again");
+    [table deselectAll:nil];
+
+    LightTheme = solarized;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
 #pragma mark Layout and images
 
 /// Windows that are never shown do not draw buttons; each button's own cell is drawn at its measured frame (the
@@ -1160,6 +1285,7 @@ int main(int argc, const char *argv[])
             TestThemedRules();
             TestRulesOnTheTable();
             TestEditedRules();
+            TestTypingKeys();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"layout"]) {
             TestMessagesFit(language);
