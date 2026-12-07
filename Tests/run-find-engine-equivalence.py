@@ -41,6 +41,10 @@ OLD_EXTRA_HEADERS = ['Sources/Syntax/TSSyntaxRole.h']
 SET_FOLDER = 'Resources/MultipleReplaceSamples'
 SET_NAMES = ['AjmacrosToUnicode.json', 'UnicodeToAjmacros.json']
 SETS = [root / SET_FOLDER / name for name in SET_NAMES]
+# The most random cases a seed may ask for, here and in the driver (MAX_CASES), and the most seeds.
+MAX_CASES = 1000000
+MAX_SEEDS = 1000
+
 # The queries of the driver's Documents(); a document run gives this many cases, and three for each set.
 QUERY_COUNT = 29
 SELECTIONS_PER_SET = 3
@@ -102,6 +106,7 @@ def intended_table():
 
 PROGRAM = r'''
 #import <Foundation/Foundation.h>
+#define MAX_CASES 1000000u
 #import <CommonCrypto/CommonDigest.h>
 #ifdef OLD
 #import "TSRegexTextFind.h"
@@ -263,13 +268,26 @@ static void SetCase(NSString *name, NSString *text, NSString *setName, TSRegexMu
     }
 }
 
+/// A path of a list: as it is when absolute, otherwise from the folder of the list, so a kept copy runs where it is.
+static NSString *Resolved(NSString *path, NSString *listPath)
+{
+    return path.absolutePath ? path : [listPath.stringByDeletingLastPathComponent stringByAppendingPathComponent:path];
+}
+
+/// A list in JSON, or nil.
+static id ReadJSON(NSString *path)
+{
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    return data ? [NSJSONSerialization JSONObjectWithData:(NSData *)data options:0 error:NULL] : nil;
+}
+
 static int Documents(NSString *listPath, NSString *setsPath, BOOL withQueries)
 {
-    // The documents: a JSON array of {"name": …, "files": […]}, the files of a document joined in one text.
-    NSData *listData = [NSData dataWithContentsOfFile:listPath];
-    NSArray<NSDictionary<NSString *, id> *> *list = listData ? [NSJSONSerialization JSONObjectWithData:(NSData *)listData options:0 error:NULL] : nil;
-    NSString *setList = [NSString stringWithContentsOfFile:setsPath encoding:NSUTF8StringEncoding error:NULL];
-    if (![list isKindOfClass:NSArray.class] || !setList) return 2;
+    // The documents: a JSON array of {"name": …, "files": […]}, the files of a document joined in one text. The sets:
+    // a JSON array of paths. Paths that are not absolute go from the folder of their list.
+    NSArray<NSDictionary<NSString *, id> *> *list = ReadJSON(listPath);
+    NSArray<NSString *> *setList = ReadJSON(setsPath);
+    if (![list isKindOfClass:NSArray.class] || ![setList isKindOfClass:NSArray.class]) return 2;
     const TSRegexFindOptions R = TSRegexFindRegularExpression, A = TSRegexFindAnchorsMatchLines, U = TSRegexFindUnescapesReplacement;
     const TSRegexReplacementSyntax I = TSRegexReplacementSyntaxICU, O = TSRegexReplacementSyntaxOgreKit;
     Query queries[] = {
@@ -304,8 +322,9 @@ static int Documents(NSString *listPath, NSString *setsPath, BOOL withQueries)
         {@"[.*+?]", R | TSRegexFindIgnoreMetacharacters, @"!", I},
     };
     NSMutableArray<NSArray *> *sets = [NSMutableArray array];
-    for (NSString *path in [setList componentsSeparatedByString:@"\n"]) {
-        if (path.length == 0) continue;
+    for (NSString *listed in setList) {
+        if (![listed isKindOfClass:NSString.class]) return 2;
+        NSString *path = Resolved(listed, setsPath);
         NSData *data = [NSData dataWithContentsOfFile:path];
         TSRegexMultipleReplace *set = data ? [[TSRegexMultipleReplace alloc] initWithJSONData:(NSData *)data error:NULL] : nil;
         // A set that cannot be read stops the run: both engines failing alike must not pass as the same result.
@@ -317,7 +336,8 @@ static int Documents(NSString *listPath, NSString *setsPath, BOOL withQueries)
         NSArray<NSString *> *files = document[@"files"];
         if (![name isKindOfClass:NSString.class] || ![files isKindOfClass:NSArray.class]) return 2;
         NSMutableString *text = [NSMutableString string];
-        for (NSString *file in files) {
+        for (NSString *listed in files) {
+            NSString *file = Resolved(listed, listPath);
             NSError *error = nil;
             NSString *part = [NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding error:&error];
             // A file that cannot be read as UTF-8 is an error, not an empty document; an empty file is an empty text.
@@ -527,6 +547,18 @@ static int Surrogates(uint32_t seed, NSUInteger N)
     return 0;
 }
 
+/// A whole decimal number from 0 to `largest`, or NO (the run is refused before it starts).
+static BOOL Number(const char *text, unsigned long long largest, unsigned long long *number)
+{
+    char *end = NULL;
+    errno = 0;
+    if (!text[0] || text[0] == '-' || text[0] == '+' || text[0] == ' ') return NO;
+    unsigned long long value = strtoull(text, &end, 10);
+    if (errno || *end || value > largest) return NO;
+    *number = value;
+    return YES;
+}
+
 int main(int argc, char **argv)
 {
     @autoreleasepool {
@@ -534,12 +566,24 @@ int main(int argc, char **argv)
         if (argc < 2) return 2;
         NSString *mode = @(argv[1]);
         if ([mode isEqual:@"documents"] && argc == 5) return Documents(@(argv[2]), @(argv[3]), atoi(argv[4]) != 0);
-        if ([mode isEqual:@"random"] && argc == 4) return Random((uint32_t)atoi(argv[2]), (NSUInteger)atoi(argv[3]));
-        if ([mode isEqual:@"surrogates"] && argc == 4) return Surrogates((uint32_t)atoi(argv[2]), (NSUInteger)atoi(argv[3]));
+        unsigned long long seed = 0, count = 0;
+        if (([mode isEqual:@"random"] || [mode isEqual:@"surrogates"]) && argc == 4) {
+            if (!Number(argv[2], UINT32_MAX, &seed) || !Number(argv[3], MAX_CASES, &count)) {
+                fprintf(stderr, "seed 0…%u and cases 0…%u, not %s %s\n", UINT32_MAX, MAX_CASES, argv[2], argv[3]);
+                return 2;
+            }
+            return [mode isEqual:@"random"] ? Random((uint32_t)seed, (NSUInteger)count) : Surrogates((uint32_t)seed, (NSUInteger)count);
+        }
         return 2;
     }
 }
 '''
+
+# Broken copies of the driver, built against both engines; each must make the comparison fail though the two agree.
+DRIVER_MUTATIONS = {
+    'the replacement templates of the random cases are left out': ('    for (NSUInteger k = 0; k < N; k++) {\n        NSMutableString *t = [NSMutableString string];\n        for (NSUInteger j = rnd(9);',
+                                                                   '    for (NSUInteger k = 0; k < 0; k++) {\n        NSMutableString *t = [NSMutableString string];\n        for (NSUInteger j = rnd(9);'),
+}
 
 # Broken copies of the current engine; each must make the comparison fail.
 MUTATIONS = {
@@ -551,9 +595,9 @@ MUTATIONS = {
 }
 
 
-def compile_driver(tmp, sources, names, old):
+def compile_driver(tmp, sources, names, old, text=None):
     program = tmp / 'driver.m'
-    program.write_text(PROGRAM, encoding='utf-8')
+    program.write_text(text or PROGRAM, encoding='utf-8')
     binary = tmp / ('driver-old' if old else 'driver-new')
     command = ['xcrun', 'clang', '-O1', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-w',
                *(['-DOLD'] if old else []), '-I', str(sources), *include_args(root), str(program),
@@ -594,46 +638,69 @@ def new_sources(tmp, mutation=None):
     return sources
 
 
+def random_cases(seed_cases):
+    """The cases of one random seed: each case of the first series, then the series of a quarter as many."""
+    return 3 * seed_cases + 3 * (seed_cases // 4)
+
+
+def bounded(largest):
+    """An argument type: a whole number from 0 to `largest`, refused before anything starts."""
+    def number(text):
+        try:
+            value = int(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f'{text} is no whole number')
+        if not 0 <= value <= largest:
+            raise argparse.ArgumentTypeError(f'{value} is not from 0 to {largest}')
+        return value
+    return number
+
+
 def regular_file_problem(path):
-    """Why `path` is no document that can be opened at once: missing, a broken link, no regular file (a pipe would
-    hang the reading), or nothing; links are followed."""
+    """Why `path` is no file that can be opened at once (missing, a broken link, no regular file: a pipe would hang
+    the reading), or None; links are followed."""
     try:
         mode = os.stat(path).st_mode
     except OSError as error:
-        return f'{path}: {"a broken link" if os.path.islink(path) else "missing"} ({error.strerror})'
+        return f'{"a broken link" if os.path.islink(path) else "missing"} ({error.strerror})'
     if not stat.S_ISREG(mode):
-        return f'{path}: no regular file'
+        return 'no regular file'
     return None
 
 
 def documents(extras, base=root):
-    """The documents to compare, (name, files), and what keeps any of them from being read. The same list is checked
+    """The documents to compare, (name, files), and what keeps any of them from being read, (path, reason). The same list is checked
     and run. A problem: a bundled set or a document of the repository (under `base`) that is missing; a document given
     in `extras` that is missing, is a broken link or no regular file, cannot be read as UTF-8, or sits in a subfolder
     that cannot be listed."""
     listed, problems = [], []
     present = sorted(p.name for p in (base / SET_FOLDER).glob('*.json'))
     if present != sorted(SET_NAMES):
-        problems.append(f'{base / SET_FOLDER}: the sets are {present}, not {sorted(SET_NAMES)}')
+        problems.append((str(base / SET_FOLDER), f'the sets are {present}, not {sorted(SET_NAMES)}'))
+    # The sets are read before any run: a pipe in their place must not be opened.
+    for name in SET_NAMES:
+        problem = regular_file_problem(base / SET_FOLDER / name)
+        if problem:
+            problems.append((str(base / SET_FOLDER / name), problem))
     for name, paths in DOCUMENTS:
         if not paths:
-            problems.append(f'{name}: no files listed')
+            problems.append((name, 'no files listed'))
         for p in paths:
             problem = regular_file_problem(base / p)
             if problem:
-                problems.append(problem)
+                problems.append((str(base / p), problem))
         listed.append((name, [str(base / p) for p in paths]))
 
     def readable(path):
         problem = regular_file_problem(path)
         if problem:
-            problems.append(problem)
+            problems.append((str(path), problem))
             return False
         try:
             path.read_bytes().decode('utf-8')
             return True
         except (OSError, UnicodeDecodeError) as error:
-            problems.append(f'{path}: {error}')
+            problems.append((str(path), str(error)))
             return False
 
     for extra in extras:
@@ -642,7 +709,7 @@ def documents(extras, base=root):
             # Only the kinds of files compared are looked at; a link counts by its own name, so a broken one is found.
             found = []
             def unlisted(error):
-                problems.append(f'{error.filename}: cannot be listed ({error.strerror})')
+                problems.append((str(error.filename), f'cannot be listed ({error.strerror})'))
             for folder, _, names in os.walk(path, onerror=unlisted):
                 found.extend(Path(folder) / n for n in names if Path(n).suffix in DOCUMENT_SUFFIXES)
             files = sorted(found)
@@ -662,20 +729,26 @@ def check_missing_documents_fail():
     if not help_pages or not chapters:
         return ['the help pages or the chapters of the split sample are not listed']
     failures = []
-    for gone in ([help_pages[len(help_pages) // 2]], chapters):
+    pipe = f'{SET_FOLDER}/{SET_NAMES[0]}'
+    for gone in ([help_pages[len(help_pages) // 2]], chapters, [pipe]):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
+            (base / SET_FOLDER).mkdir(parents=True, exist_ok=True)
             for name in SET_NAMES:
-                (base / SET_FOLDER).mkdir(parents=True, exist_ok=True)
-                (base / SET_FOLDER / name).write_text('{}', encoding='utf-8')
+                if f'{SET_FOLDER}/{name}' == pipe and gone == [pipe]:
+                    os.mkfifo(base / SET_FOLDER / name) # a set no one writes: it must not be opened
+                else:
+                    (base / SET_FOLDER / name).write_text('{}', encoding='utf-8')
             for _, paths in DOCUMENTS:
                 for p in paths:
                     if p not in gone:
                         (base / p).parent.mkdir(parents=True, exist_ok=True)
                         (base / p).write_text('', encoding='utf-8')
             _, problems = documents([], base)
-            if not gone or len(problems) != len(gone):
-                failures.append(f'{len(gone)} missing files ({gone[:2]}) gave {len(problems)} problems')
+            # Only what is said about this copy counts.
+            found = sorted(str(Path(path).relative_to(base)) for path, _ in problems if Path(path).is_relative_to(base))
+            if found != sorted(gone):
+                failures.append(f'{gone[:2]} gone or no file gave {found}')
     return failures
 
 
@@ -688,32 +761,74 @@ def check_special_files_fail():
         os.mkfifo(folder / 'stream.tex')
         os.symlink(folder / 'nowhere.tex', folder / 'lost.tex')
         listed, problems = documents([str(folder)])
-        names = sorted(Path(p.split(':')[0]).name for p in problems)
+        names = sorted(Path(path).name for path, _ in problems if Path(path).parent == folder)
         if [n for n, _ in listed if n.startswith('extra:')] != ['extra:chapter.tex'] or names != ['lost.tex', 'stream.tex']:
             return [f'a pipe and a broken link gave {problems}']
     return []
 
 
-def check_bad_sets_fail(binary, tmp):
-    """The driver stops with an error, naming the file, on a set that is missing or cannot be read as a set."""
+def check_driver_inputs(binary, tmp):
+    """The driver stops with an error, naming the file, on a set that is missing or cannot be read as a set; finds the
+    sets in a folder whose path holds a line break as anywhere else; and runs a kept copy of its inputs after the
+    folder they were made in is gone."""
     failures = []
-    document = tmp / 'bad-set-document.json'
-    (tmp / 'bad-set-text.tex').write_text('\\section{e}', encoding='utf-8')
-    write_list(document, 'x', [str(tmp / 'bad-set-text.tex')])
-    invalid = tmp / 'invalid-set.json'
+    work = tmp / f'inputs-{binary.name}'
+    work.mkdir()
+    document = work / 'document.json'
+    (work / 'text.tex').write_text(SHORT_DOCUMENT_LINE * 20, encoding='utf-8')
+    write_list(document, 'x', [str(work / 'text.tex')])
+    invalid = work / 'invalid-set.json'
     invalid.write_text('{"replacements":[],"settings":"invalid"}', encoding='utf-8')
-    for bad in (tmp / 'missing-set.json', invalid):
-        sets = tmp / 'bad-sets.txt'
-        sets.write_text(str(bad) + '\n', encoding='utf-8')
-        result = subprocess.run([str(binary), 'documents', str(document), str(sets), '1'], capture_output=True, timeout=600)
+
+    def run(sets, documents=document):
+        return subprocess.run([str(binary), 'documents', str(documents), str(sets), '1'], capture_output=True, timeout=600)
+
+    for bad in (work / 'missing-set.json', invalid):
+        write_sets(work / 'bad-sets.json', [bad])
+        result = run(work / 'bad-sets.json')
         if result.returncode == 0 or bad.name not in result.stderr.decode(errors='replace'):
             failures.append(f'{binary.name} took the set {bad.name} (exit {result.returncode})')
+    write_sets(work / 'sets.json', SETS)
+    usual = run(work / 'sets.json')
+    folder = work / 'sets\nwith a line break'
+    folder.mkdir()
+    for path in SETS:
+        shutil.copy(path, folder / path.name)
+    write_sets(work / 'odd-sets.json', [folder / path.name for path in SETS])
+    odd = run(work / 'odd-sets.json')
+    if usual.returncode != 0 or len(blocks(usual.stdout.decode())) != QUERY_COUNT + SELECTIONS_PER_SET * len(SETS) or odd.stdout != usual.stdout:
+        failures.append(f'{binary.name} read the sets in a folder with a line break otherwise (exit {usual.returncode}, {odd.returncode})')
+    # Made in one folder, kept in another, the first one gone.
+    made = work / 'made'
+    made.mkdir()
+    (made / 'text.tex').write_text(SHORT_DOCUMENT_LINE * 20, encoding='utf-8')
+    write_list(made / 'document.json', 'x', [str(made / 'text.tex')])
+    write_sets(made / 'sets.json', [made / 'set.json'])
+    shutil.copy(SETS[0], made / 'set.json')
+    kept = work / 'kept'
+    shutil.copytree(made, kept)
+    shutil.rmtree(made)
+    again = run(kept / 'sets.json', kept / 'document.json')
+    if again.returncode != 0 or len(blocks(again.stdout.decode())) != QUERY_COUNT + SELECTIONS_PER_SET:
+        failures.append(f'{binary.name} could not run a kept copy of its inputs (exit {again.returncode}: {again.stderr.decode(errors="replace")[-200:]})')
     return failures
+
+
+def relative_to_list(list_path, path):
+    """`path` as a list at `list_path` keeps it: from the list's folder when it lies under it, so the folder can be
+    kept and run elsewhere; otherwise as it is."""
+    path = Path(path)
+    return os.path.relpath(path, list_path.parent) if path.is_relative_to(list_path.parent) else str(path)
+
+
+def write_sets(path, sets):
+    """The driver's list of sets: a JSON array of paths, line breaks and all."""
+    path.write_text(json.dumps([relative_to_list(path, p) for p in sets], ensure_ascii=False), encoding='utf-8')
 
 
 def write_list(path, name, files):
     """The driver's list of one document: names and paths as they are, tabs and all."""
-    path.write_text(json.dumps([{'name': name, 'files': files}], ensure_ascii=False), encoding='utf-8')
+    path.write_text(json.dumps([{'name': name, 'files': [relative_to_list(path, f) for f in files]}], ensure_ascii=False), encoding='utf-8')
 
 
 def jobs(tmp, args, listed):
@@ -736,8 +851,8 @@ def jobs(tmp, args, listed):
     corpus.write_text('\n'.join(corpus_lines) + '\n', encoding='utf-8')
     listed.append(('strings of the bundled sets', [str(corpus)]))
     # The manual is long: the sets run on its first part only, the queries on all of it.
-    sets_file = tmp / 'sets.txt'
-    sets_file.write_text('\n'.join(str(p) for p in SETS) + '\n', encoding='utf-8')
+    sets_file = tmp / 'sets.json'
+    write_sets(sets_file, SETS)
     set_cases = SELECTIONS_PER_SET * len(SET_NAMES)
     manual = root / 'DocumentSources/Manual Source/Manual.tex'
     runs = []
@@ -745,7 +860,7 @@ def jobs(tmp, args, listed):
         single = tmp / f'doc-{len(runs)}.json'
         write_list(single, name, files)
         if name == 'Manual.tex':
-            runs.append((f'document {name} (queries)', ['documents', str(single), str(tmp / 'nosets.txt'), '1'], QUERY_COUNT))
+            runs.append((f'document {name} (queries)', ['documents', str(single), str(tmp / 'nosets.json'), '1'], QUERY_COUNT))
             head = tmp / 'manual-head.tex'
             head.write_text(manual.read_text(encoding='utf-8')[:60000], encoding='utf-8')
             part = tmp / f'doc-{len(runs)}-head.json'
@@ -753,9 +868,9 @@ def jobs(tmp, args, listed):
             runs.append((f'document {name} (sets)', ['documents', str(part), str(sets_file), '0'], set_cases))
         else:
             runs.append((f'document {name}', ['documents', str(single), str(sets_file), '1'], QUERY_COUNT + set_cases))
-    (tmp / 'nosets.txt').write_text('', encoding='utf-8')
+    write_sets(tmp / 'nosets.json', [])
     for seed in range(1, args.seeds + 1):
-        runs.append((f'random seed {seed}', ['random', str(seed), str(args.cases)], None))
+        runs.append((f'random seed {seed}', ['random', str(seed), str(args.cases)], random_cases(args.cases)))
     runs.append((SURROGATES_RUN, ['surrogates', '1', str(SURROGATE_CASES)], SURROGATE_CASES))
     return runs
 
@@ -830,18 +945,22 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--mutations', action='store_true')
-    parser.add_argument('--seeds', type=int, default=12)
-    parser.add_argument('--cases', type=int, default=3000, help='random cases per seed')
+    parser.add_argument('--seeds', type=bounded(MAX_SEEDS), default=12)
+    parser.add_argument('--cases', type=bounded(MAX_CASES), default=3000, help=f'random cases per seed (0 to {MAX_CASES})')
     parser.add_argument('--documents', nargs='*', default=[], help='more documents or folders of them (UTF-8; the test fails on any it cannot read)')
     parser.add_argument('--workers', type=int, default=6)
     parser.add_argument('--keep', help='copy the two drivers and their inputs to this folder')
     args = parser.parse_args()
     listed, problems = documents(args.documents)
-    problems += [f'the check of missing documents: {failure}' for failure in check_missing_documents_fail()]
-    problems += [f'the check of special files: {failure}' for failure in check_special_files_fail()]
     if problems:
-        for problem in problems:
-            print(f'FAIL: cannot read document {problem}')
+        for path, reason in problems:
+            print(f'FAIL: cannot read {path}: {reason}')
+        return 1
+    checks = [f'the check of missing documents: {failure}' for failure in check_missing_documents_fail()]
+    checks += [f'the check of special files: {failure}' for failure in check_special_files_fail()]
+    if checks:
+        for failure in checks:
+            print(f'FAIL: {failure}')
         return 1
     started = time.time()
     with tempfile.TemporaryDirectory() as directory:
@@ -849,9 +968,9 @@ def main():
         old_binary = compile_driver(tmp, old_sources(tmp), OLD_ENGINE, True)
         new_binary = compile_driver(tmp, new_sources(tmp), NEW_ENGINE, False)
         runs = jobs(tmp, args, listed)
-        bad_sets = check_bad_sets_fail(old_binary, tmp) + check_bad_sets_fail(new_binary, tmp)
-        if bad_sets:
-            for failure in bad_sets:
+        bad_inputs = check_driver_inputs(old_binary, tmp) + check_driver_inputs(new_binary, tmp)
+        if bad_inputs:
+            for failure in bad_inputs:
                 print(f'FAIL: {failure}')
             return 1
         if args.keep:
@@ -883,10 +1002,25 @@ def main():
             print(f"{'caught' if broken else 'SURVIVED'}: {label}" + (f' ({len(broken)} cases differ)' if broken else ''))
             if not broken:
                 survived.append(label)
+        for label, (old, new) in DRIVER_MUTATIONS.items():
+            if PROGRAM.count(old) != 1:
+                raise SystemExit(f'FAIL: the text to break is found {PROGRAM.count(old)} times in the driver')
+            dtmp = tmp / ('d-' + str(abs(hash(label))))
+            (dtmp / 'old').mkdir(parents=True)
+            (dtmp / 'new').mkdir()
+            text = PROGRAM.replace(old, new)
+            both = (compile_driver(dtmp / 'old', old_sources(dtmp / 'old'), OLD_ENGINE, True, text),
+                    compile_driver(dtmp / 'new', new_sources(dtmp / 'new'), NEW_ENGINE, False, text))
+            few = argparse.Namespace(**{**vars(args), 'seeds': 1, 'cases': 8})
+            randoms = [run for run in jobs(dtmp, few, []) if run[0].startswith('random')]
+            _, broken, _, _ = compare(randoms, *both, args.workers, quiet=True)
+            print(f"{'caught' if broken else 'SURVIVED'}: {label}")
+            if not broken:
+                survived.append(label)
         if survived:
             print(f'FAIL: {len(survived)} mutations survived')
             return 1
-        print(f'PASS: all {len(MUTATIONS)} mutations caught')
+        print(f'PASS: all {len(MUTATIONS) + len(DRIVER_MUTATIONS)} mutations caught')
     return 0
 
 
