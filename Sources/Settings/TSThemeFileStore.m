@@ -363,11 +363,12 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
         }
         if (original != nil) {
             NSData *bytes = original;
-            NSPropertyListFormat format = NSPropertyListXMLFormat_v1_0;
-            id _Nullable read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:&format error:NULL];
+            id _Nullable read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
             // One that cannot be understood stops it too (TSBundledThemesRecordIsUnreadable): it is not written over.
             // So does one not written as TeXShop writes it: in XML, with each key once.
-            NSDictionary *_Nullable lists = TSThemeRecordIsUnderstood(read) && format == NSPropertyListXMLFormat_v1_0 ? read : nil;
+            // (The whole file is one XML document: Foundation reads a property list that is followed by more, and one in
+            // another format.)
+            NSDictionary *_Nullable lists = TSThemeRecordIsUnderstood(read) && [[[NSXMLParser alloc] initWithData:bytes] parse] ? read : nil;
             if (lists == nil || TSThemeRecordKeyCount(bytes) != lists.count) {
                 recordError = TSThemeStoreError(NSFileReadCorruptFileError, added ?: removed ?: @"");
                 return;

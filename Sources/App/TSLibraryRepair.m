@@ -322,9 +322,12 @@ BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
         // is not written over.
         // So is one not written as TeXShop writes it: in XML, with each key once (one given twice is read once).
         NSData *bytes = data;
-        NSPropertyListFormat format = NSPropertyListXMLFormat_v1_0;
-        id _Nullable record = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:&format error:NULL];
-        if (!TSLibraryRecordIsUnderstood(record) || format != NSPropertyListXMLFormat_v1_0)
+        id _Nullable record = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
+        if (!TSLibraryRecordIsUnderstood(record))
+            return YES;
+        // The whole file is one XML document (Foundation reads a property list that is followed by more, and one in
+        // another format).
+        if (![[[NSXMLParser alloc] initWithData:bytes] parse])
             return YES;
         NSDictionary *lists = record;
         return TSLibraryRecordKeyCount(bytes) != lists.count;

@@ -346,8 +346,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
             TSSettingsThemeFolderIsReached(directory.path ?: @"");
         return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);
     }
-    NSPropertyListFormat format = NSPropertyListXMLFormat_v1_0;
-    id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:&format error:NULL] : nil;
+    id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
     // One that cannot be understood is held as one that cannot be read.
     if (record == nil || ![record isKindOfClass:NSDictionary.class]) return YES;
     NSDictionary *lists = record;
@@ -368,7 +367,10 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
             keys++;
         range = NSMakeRange(next, bytes.length - next);
     }
-    if (format != NSPropertyListXMLFormat_v1_0 || keys != lists.count) return YES;
+    if (keys != lists.count) return YES;
+    // The whole file is one XML document (Foundation reads a property list that is followed by more, and one in another
+    // format).
+    if (![[[NSXMLParser alloc] initWithData:bytes] parse]) return YES;
     // So is one that is not as TeXShop writes it (TSBundledThemesRecordIsUnreadable): no other key than the two lists,
     // which are lists of names of themes' files.
     for (id other in lists)
