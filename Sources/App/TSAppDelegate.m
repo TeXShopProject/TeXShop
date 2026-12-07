@@ -73,6 +73,7 @@
 #import "TSAdvancedFindMenu.h"
 #import "TSSourceStatusBar.h"
 #import "TSAdvancedFindFieldStyle.h"
+#import "TSSourceScannerOptions.h"
 #import "TSPreferenceEffects.h"
 #import "TSLibraryVersion.h"
 #import "TSLibraryRepair.h"
@@ -117,10 +118,28 @@ static TSAdvancedFindFieldStyle *TSAdvancedFindFieldStyleForTheme(NSDictionary *
                                              selectionColor:[colors selectionColorFromDictionary:theme isWindowDark:dark]];
 }
 
+// The sample of a theme in Settings is a source that has just been made: the same style, with the scanner options
+// of such a source (TSSourceScannerOptions), the spelling settings among them.
+static TSAdvancedFindFieldStyle *TSSourceSampleStyleForTheme(NSDictionary<NSString *, id> *theme, BOOL dark)
+{
+    TSAdvancedFindFieldStyle *style = TSAdvancedFindFieldStyleForTheme(theme, dark);
+    // TeX-aware spelling is for sources whose commands begin with a backslash (-[TSTextView usesTeXAwareSpellChecking]).
+    BOOL texAwareSpelling = [SUD boolForKey:TSTeXAwareSpellCheckingKey] && g_texChar == '\\';
+    TSSyntaxTeXOptions *sourceOptions = TSSourceScannerOptions(style.scheme, [SUD boolForKey:expl3SyntaxColoringKey], [SUD boolForKey:IndexColorStartKey],
+                                                               NO, texAwareSpelling);
+    return [[TSAdvancedFindFieldStyle alloc] initWithScheme:style.scheme texOptions:sourceOptions font:style.font textColor:style.textColor
+                                            backgroundColor:style.backgroundColor insertionPointColor:style.insertionPointColor
+                                             selectionColor:style.selectionColor];
+}
+
 static void TSInstallAdvancedFindFieldStyle(void)
 {
     TSAdvancedFindFieldStyle.provider = ^TSAdvancedFindFieldStyle *(BOOL dark) {
         return TSAdvancedFindFieldStyleForTheme(dark ? darkColors : liteColors, dark);
+    };
+    // Settings shows the sample of any theme of the list as a source (TSSettingsThemePreview).
+    TSAdvancedFindFieldStyle.themeProvider = ^TSAdvancedFindFieldStyle *(NSDictionary<NSString *, id> *theme, BOOL dark) {
+        return TSSourceSampleStyleForTheme(theme, dark);
     };
     // The themes, syntax coloring on or off, expl3 and \makeatletter, the source font, and the accent color, which
     // the system's selection color follows.

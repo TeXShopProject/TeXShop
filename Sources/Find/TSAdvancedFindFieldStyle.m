@@ -44,6 +44,7 @@ static NSDictionary<NSNumber *, NSDictionary<NSAttributedStringKey, id> *> *TSMa
 }
 
 static TSAdvancedFindFieldStyle *_Nullable (^TSProvider)(BOOL dark);
+static TSAdvancedFindFieldStyle *_Nullable (^TSThemeProvider)(NSDictionary<NSString *, id> *theme, BOOL dark);
 
 @implementation TSAdvancedFindFieldStyle
 @synthesize fieldScheme = _fieldScheme;
@@ -141,6 +142,23 @@ static TSAdvancedFindFieldStyle *_Nullable (^TSProvider)(BOOL dark);
 + (NSAppearance *)appearanceForWindow:(nullable NSWindow *)window
 {
     return window.appearance ?: NSApp.effectiveAppearance ?: window.effectiveAppearance ?: NSAppearance.currentDrawingAppearance;
+}
+
++ (nullable TSAdvancedFindFieldStyle *_Nullable (^)(NSDictionary<NSString *, id> *, BOOL))themeProvider
+{
+    return TSThemeProvider;
+}
+
++ (void)setThemeProvider:(nullable TSAdvancedFindFieldStyle *_Nullable (^)(NSDictionary<NSString *, id> *, BOOL))themeProvider
+{
+    TSThemeProvider = [themeProvider copy];
+}
+
++ (TSAdvancedFindFieldStyle *)styleForTheme:(NSDictionary<NSString *, id> *)theme dark:(BOOL)dark
+{
+    TSAdvancedFindFieldStyle *style = TSThemeProvider ? TSThemeProvider(theme, dark) : nil;
+    return style ?: [[TSAdvancedFindFieldStyle alloc] initWithScheme:nil texOptions:[TSSyntaxTeXOptions new] font:nil textColor:nil
+                                                     backgroundColor:nil insertionPointColor:nil];
 }
 
 + (TSAdvancedFindFieldStyle *)styleForWindow:(nullable NSWindow *)window

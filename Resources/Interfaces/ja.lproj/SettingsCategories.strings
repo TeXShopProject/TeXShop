@@ -187,6 +187,7 @@
 "theme.list.moveToTrash" = "ゴミ箱に入れる";
 "theme.list.cancel" = "キャンセル";
 "theme.list.changed" = "カスタマイズ済み";
+"theme.list.quickLook" = "クイックルック";
 "theme.list.nameTaken" = "「%@」というテーマはすでにあります。";
 "theme.list.badName" = "「%@」はテーマの名前にできません。";
 "theme.list.notTheme" = "「%@」はTeXShopのテーマではありません。";

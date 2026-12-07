@@ -33,6 +33,7 @@ SYNTAX = 'Sources/Editor/TSDocument-Syntax.m'
 SCANNER = 'Sources/Syntax/TSSyntaxTeXScanner.m'
 XML = 'Sources/Syntax/TSSyntaxXMLScanning.m'
 DELEGATE = 'Sources/App/TSAppDelegate.m'
+SCANNER_OPTIONS = 'Sources/Editor/TSSourceScannerOptions.h'
 FIXTURES = ROOT / 'Tests/Fixtures/SyntaxColoring'
 GOLDEN = ROOT / 'Tests/Fixtures/SyntaxColoringGolden.txt'
 
@@ -44,8 +45,8 @@ MUTATIONS = {
     # The character after a command whose parameters are not spell checked is scanned again.
     'rescan-after-parameters': (SCANNER, 'spellLocation = (*location)++;', 'spellLocation = (*location);'),
     # Fullwidth characters are highlighted only when the theme gives them a foreground.
-    'fullwidth-needs-foreground': (SYNTAX, 'options.marksFullwidthSymbols = [self.syntaxColorScheme attributesForRole:TSSyntaxRoleFullwidthSymbol].count > 0;',
-                                   'options.marksFullwidthSymbols = [self.syntaxColorScheme attributesForRole:TSSyntaxRoleFullwidthSymbol][NSForegroundColorAttributeName] != nil;'),
+    'fullwidth-needs-foreground': (SCANNER_OPTIONS, '[scheme attributesForRole:TSSyntaxRoleFullwidthSymbol].count > 0;',
+                                   '[scheme attributesForRole:TSSyntaxRoleFullwidthSymbol][NSForegroundColorAttributeName] != nil;'),
     # An XML comment one character shorter.
     'xml-comment-short': (XML, 'colorRange.length = search1Range.location - colorRange.location + 3;\n            TSXMLToken',
                           'colorRange.length = search1Range.location - colorRange.location + 2;\n            TSXMLToken'),
@@ -73,7 +74,7 @@ group.add_argument('--benchmark', action='store_true')
 group.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 
-text = {path: (ROOT / path).read_text(encoding='latin1') for path in (SYNTAX, DELEGATE)}
+text = {path: (ROOT / path).read_text(encoding='latin1') for path in (SYNTAX, SCANNER_OPTIONS, DELEGATE)}
 # The shared parts of syntax coloring, compiled as they are, or with the mutation.
 syntax_parts = {p.relative_to(ROOT).as_posix(): p.read_text(encoding='utf-8') for p in sorted((ROOT / 'Sources/Syntax').iterdir())
                 if p.suffix in ('.h', '.m')}
@@ -536,7 +537,8 @@ int main(int argc, const char **argv) { @autoreleasepool {
 program = (PROGRAM.replace('@@DEFINES@@', defines).replace('@@SPELL_LISTS@@', spell_lists)
            .replace('@@FULLWIDTH_FACTORY@@', factory_default(ROOT, 'HighlightFullwidthSymbols'))
            .replace('@@SYNTAX@@', strip_imports(text[SYNTAX]).replace('\n\n@implementation TSDocument (SyntaxHighlighting)',
-               '\n#import "TSSyntaxTeXScanner.h"\n#import "TSSyntaxHighlighter.h"\n\n@implementation TSDocument (SyntaxHighlighting)', 1)))
+               '\n#import "TSSyntaxTeXScanner.h"\n#import "TSSyntaxHighlighter.h"\n' + strip_imports(text[SCANNER_OPTIONS]).replace('#pragma once', '')
+               + '\n@implementation TSDocument (SyntaxHighlighting)', 1)))
 
 # The samples.
 samples = {p.name: p.read_text(encoding='utf-8') for p in sorted(FIXTURES.iterdir()) if p.suffix in ('.tex', '.ptx')}
