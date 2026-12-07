@@ -81,7 +81,7 @@ __ACCEPTS__
 @property (weak, readonly) NSTextView *reverseSyncTextView;
 @property (strong) NSColor *sourceSelectionColor;
 // The color of the reverse sync's mark, which the theme of the document gives.
-@property (strong) NSColor *reverseSyncColor;
+@property (strong) NSColor *reverseSyncColor, *reverseSyncTextColor;
 @end
 @implementation Document
 - (id)textView { return textView; }
@@ -389,7 +389,7 @@ if '--mutations' in sys.argv:
         'the marked part recolored by a theme': ('loop', 'if ([self textSelectionYellow] && view == self.reverseSyncTextView)', 'if (NO)'),
         'the mark keeps the color of the former theme': ('loop', '        [self applySourceSelectionColorToTextView: view];\n        if ([self textSelectionYellow] && view == self.reverseSyncTextView)\n            [self applyReverseSyncColorToTextView: view];',
                                                          '        if (!([self textSelectionYellow] && view == self.reverseSyncTextView))\n            [self applySourceSelectionColorToTextView: view];'),
-        'the system text color on the mark': ('mark', '    [attributes removeObjectForKey: NSForegroundColorAttributeName];\n', ''),
+        'the system text color on the mark': ('mark', '    else\n        [attributes removeObjectForKey: NSForegroundColorAttributeName];\n', ''),
         'the mark replaces the other attributes of the selection': ('mark', '[NSMutableDictionary dictionaryWithDictionary: aTextView.selectedTextAttributes ?: @{}]', '[NSMutableDictionary dictionary]'),
         'the marked part not kept': ('yellow', '_reverseSyncTextView = value ? textView : nil;', '(void)value;'),
         'an earlier mark left': ('yellow', '\t\tTSThemeSetSelectionColor(marked, self.sourceSelectionColor);\n', '\t\t;\n'),

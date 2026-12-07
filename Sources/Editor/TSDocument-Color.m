@@ -48,8 +48,12 @@
     NSMutableDictionary *attributes = [NSMutableDictionary dictionaryWithDictionary: aTextView.selectedTextAttributes ?: @{}];
     attributes[NSBackgroundColorAttributeName] = color;
     // The text keeps its own colors on the mark, which the theme chose to read on it: not the text color of the system
-    // that goes with the system's selection.
-    [attributes removeObjectForKey: NSForegroundColorAttributeName];
+    // that goes with the system's selection. On the built-in mark of a theme without one it is drawn in one color.
+    NSColor *textColor = self.reverseSyncTextColor;
+    if (textColor != nil)
+        attributes[NSForegroundColorAttributeName] = textColor;
+    else
+        [attributes removeObjectForKey: NSForegroundColorAttributeName];
     // FIXME: use temporary attributes instead of abusing the text selection
     aTextView.selectedTextAttributes = attributes;
 }
@@ -224,6 +228,29 @@
     
     myColor = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorReverseSync" fromDictionary: colorDictionary isWindowDark: withDarkColors];
     self.reverseSyncColor = myColor;
+    // A theme without a mark of its own did not choose its colors to read on the built-in one, whose color depends only
+    // on light or dark: the text on it is drawn in the theme's text color when that reads on it (contrast 4.5, WCAG),
+    // else in black or white, whichever reads better. Syntax colors are not kept there.
+    if ([[TSColorSupport sharedInstance] colorFromDictionary: colorDictionary andKey: @"EditorReverseSync"] != nil)
+        self.reverseSyncTextColor = nil;
+    else {
+        CGFloat (^luminance)(NSColor *) = ^CGFloat(NSColor *color) {
+            NSColor *rgb = [color colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
+            if (rgb == nil)
+                return 0;
+            CGFloat c[3] = {rgb.redComponent, rgb.greenComponent, rgb.blueComponent};
+            for (int i = 0; i < 3; i++)
+                c[i] = c[i] <= 0.03928 ? c[i] / 12.92 : pow((c[i] + 0.055) / 1.055, 2.4);
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        };
+        CGFloat ofMark = luminance(myColor);
+        NSColor *text = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorText" fromDictionary: colorDictionary isWindowDark: withDarkColors];
+        CGFloat ofText = luminance(text);
+        if (text != nil && (MAX(ofText, ofMark) + 0.05) / (MIN(ofText, ofMark) + 0.05) >= 4.5)
+            self.reverseSyncTextColor = text;
+        else
+            self.reverseSyncTextColor = (ofMark + 0.05) / 0.05 >= 1.05 / (ofMark + 0.05) ? NSColor.blackColor : NSColor.whiteColor;
+    }
     
     myColor = [[TSColorSupport sharedInstance] insertionPointColorFromDictionary: colorDictionary isWindowDark: withDarkColors];
     [textView1 setInsertionPointColor: myColor];

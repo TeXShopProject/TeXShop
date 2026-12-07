@@ -11,9 +11,7 @@ change of the themes of Settings), light and dark, this checks for every documen
 - the mark of the reverse sync, also while another document changes its theme; a document that changes its own theme
   while it is marked shows the mark in the new theme's color, the text on the mark keeps its own colors (not the text
   color of the system's selection), and the next click or key gives the selection back; a theme without the mark gets
-  the built-in mark its text reads on, or one made darker or lighter until it does (contrast min(4.5, 0.8 x that of the
-  text on the background), as for the marks of the bundled themes) and still stands out from the background, the one
-  Settings shows;
+  the built-in mark of the mode, as Settings shows, with its text drawn in one color that reads there;
 - the color handed to the layout managers of the source and of the Experiment source (also to one made later), the color
   the marks of invisible characters are drawn with, and the pixels of a view drawn into a bitmap;
 - the colors of copied images and of the sync mark in the Preview that the document keeps; a theme without them gives
@@ -86,7 +84,7 @@ MUTATIONS = {
     'mark-keeps-former-theme': [(COLOR, '        [self applySourceSelectionColorToTextView: view];\n        if ([self textSelectionYellow] && view == self.reverseSyncTextView)\n            [self applyReverseSyncColorToTextView: view];\n',
                                  '        if (!([self textSelectionYellow] && view == self.reverseSyncTextView))\n            [self applySourceSelectionColorToTextView: view];\n')],
     # The text on the mark is in the text color of the system's selection, which goes with the system's selection only.
-    'mark-keeps-system-text-color': [(COLOR, '    [attributes removeObjectForKey: NSForegroundColorAttributeName];\n', '')],
+    'mark-keeps-system-text-color': [(COLOR, '    else\n        [attributes removeObjectForKey: NSForegroundColorAttributeName];\n', '')],
     'invisible-of-last-themed': [(LAYOUT, '#import "TSInvisibleCharacters.h"\n', '#import "TSInvisibleCharacters.h"\nextern NSColor *TSTestLastInvisibleColor;\n'),
                                  (LAYOUT, ': self.invisibleCharacterColor ?: NSColor.textColor};', ': TSTestLastInvisibleColor ?: NSColor.textColor};')],
     'invisible-not-handed-over': [(COLOR, '        layoutManager.invisibleCharacterColor = color;\n', '')],
@@ -109,14 +107,14 @@ MUTATIONS = {
     'pdf-alone-keeps-appearance': [(COLOR, '    BOOL dark = [NSApp.effectiveAppearance.name isEqualToString: NSAppearanceNameDarkAqua];\n    [self applyPreviewColorsFromDictionary: [self themeColorsForDark: dark] dark: dark];\n', '')],
     # It asks the hidden source window, which may not have the new appearance yet.
     'pdf-alone-asks-hidden-source': [(COLOR, '    BOOL dark = [NSApp.effectiveAppearance.name isEqualToString: NSAppearanceNameDarkAqua];\n', '    BOOL dark = [self sourceIsDark];\n')],
-    # A theme without the reverse sync mark gets the built-in mark of the mode, however its text reads on it.
-    'missing-mark-of-mode': [(SUPPORT, '    if ([theKey isEqualToString: @"EditorReverseSync"]) {', '    if (NO) {')],
-    # ... or always that of the other mode.
-    'missing-mark-of-other-mode': [(SUPPORT, '        if (contrast(other) >= reads)\n', '        if (YES)\n')],
-    # ... or, when the text reads on neither, one of them all the same.
-    'missing-mark-unreadable': [(SUPPORT, '        for (int step = 1; step <= 64 && contrast(made) < reads; step++) {', '        for (int step = 1; step <= 0; step++) {')],
-    # ... or the text must read on it as on white paper, though it reads less well on the background of its theme.
-    'missing-mark-ignores-background': [(SUPPORT, '        CGFloat reads = MIN(4.5, 0.8 * contrast(', '        CGFloat reads = MIN(4.5, 99 * contrast(')],
+    # On the built-in mark of a theme without one, the text keeps its colors, which may not read there.
+    'missing-mark-keeps-text-colors': [(COLOR, '    if ([[TSColorSupport sharedInstance] colorFromDictionary: colorDictionary andKey: @"EditorReverseSync"] != nil)\n', '    if (YES)\n')],
+    # ... or takes the theme's text color, however it reads there.
+    'missing-mark-unread-text': [(COLOR, '>= 4.5)\n            self.reverseSyncTextColor = text;', '>= 0)\n            self.reverseSyncTextColor = text;')],
+    # ... or the one of black and white that reads worse.
+    'missing-mark-wrong-end': [(COLOR, '? NSColor.blackColor : NSColor.whiteColor;', '? NSColor.whiteColor : NSColor.blackColor;')],
+    # The mark does not take the color chosen for its text.
+    'missing-mark-text-not-applied': [(COLOR, '        attributes[NSForegroundColorAttributeName] = textColor;\n', '        (void)textColor;\n')],
     # A document with its source takes them from the Preview too, twice for one change.
     'preview-recolors-every-document': [(COLOR, '    if (! skipTextWindow)\n        return;\n    // The hidden source window', '    // The hidden source window')],
     'pdfkit-appearance-not-told': [(PDFKIT, '    [self updateDarkModeInversion];\n    [self.myDocument previewDidChangeEffectiveAppearance];\n', '    [self updateDarkModeInversion];\n')],
@@ -327,7 +325,7 @@ NSDictionary *TSWindowThemeColors(NSString *title) { return Themes[title]; }
 // As TSDocument declares them.
 @property (strong) NSColor *sourceSelectionColor;
 @property (strong) NSColor *sourceThemeBackgroundColor;
-@property (strong) NSColor *reverseSyncColor;
+@property (strong) NSColor *reverseSyncColor, *reverseSyncTextColor;
 @property (strong) NSColor *invisibleCharacterColor;
 @property (strong) NSColor *imageForegroundColor;
 @property (strong) NSColor *imageBackgroundColor;
@@ -636,7 +634,10 @@ static void CheckReverseSync(TSDocument *doc, Expected e, NSString *theme, BOOL 
     }
     Check(doc.reverseSyncTextView == doc->textView && Same(SelectionBackground(doc->textView), e.reverse),
           [NSString stringWithFormat:@"%@: the reverse sync marks the selection in the color of the document's theme (%@, marked %@)", who, Hex(e.reverse), Hex(SelectionBackground(doc->textView))]);
-    Check(doc->textView.selectedTextAttributes[NSForegroundColorAttributeName] == nil,
+    // A theme with its own mark keeps the colors of the text on it; on the built-in mark of a theme without one, the text
+    // is drawn in the color chosen to read there (stage 11).
+    NSColor *onMark = doc->textView.selectedTextAttributes[NSForegroundColorAttributeName];
+    Check(onMark == doc.reverseSyncTextColor || [onMark isEqual:doc.reverseSyncTextColor],
           [NSString stringWithFormat:@"%@: the text on the mark keeps its own colors, not the text color of the system's selection (%@)", who,
            doc->textView.selectedTextAttributes[NSForegroundColorAttributeName]]);
     NSTextView *other = doc->textView == doc->textView1 ? doc->textView2 : doc->textView1;
@@ -838,35 +839,34 @@ int main(int argc, const char **argv) { @autoreleasepool {
         CheckPreviewColors(c, ExpectedOf(Themes[before], dark), before);
         NSApp.appearance = nil;
 
-        // 11. A theme without the mark of the reverse sync (a copy of a theme edited elsewhere): the built-in mark of
-        // the mode, or that of the other mode when the theme's text reads only on that one, or for text in between
-        // (SolarizedDark) one made darker until the text reads as the bundled themes require, which still stands out
-        // from the background as much as SolarizedDark's own mark (1.18); the wells of Settings show the same color, and
-        // a theme with its own mark keeps it.
+        // 11. A theme without the mark of the reverse sync (a copy of a theme edited elsewhere) gets the built-in mark of
+        // the mode, which the wells of Settings show too; its colors were not chosen to read there, so the text on the mark
+        // is drawn in one color: the theme's text color when it reads there (4.5), else black or white, whichever reads
+        // better. White, black and in-between text (SolarizedDark). A theme with its own mark keeps the text's colors.
         Stage = [mode stringByAppendingString:@", a theme without the reverse sync mark"];
         TSColorSupport *support = [TSColorSupport sharedInstance];
         for (NSString *title in @[@"DarkNoMark", @"LiteNoMark", @"MidNoMark"]) {
-            BOOL darkText = [title isEqual:@"LiteNoMark"], mid = [title isEqual:@"MidNoMark"];
-            TSDocument *doc = darkText ? b : a;
+            TSDocument *doc = [title isEqual:@"LiteNoMark"] ? b : a;
             ChooseTheme(doc, title);
-            NSColor *mark = doc.reverseSyncColor;
+            NSColor *mark = doc.reverseSyncColor, *onMark = doc.reverseSyncTextColor;
             NSColor *text = [support opaqueColorForKey:@"EditorText" fromDictionary:Themes[title] isWindowDark:dark];
-            NSColor *ground = [support opaqueColorForKey:@"EditorBackground" fromDictionary:Themes[title] isWindowDark:dark];
-            double reads = MIN(4.5, 0.8 * Contrast(text, ground));
-            NSColor *lite = [support liteColorWithKey:@"EditorReverseSync"], *darkMark = [support darkColorWithKey:@"EditorReverseSync"];
-            // The text of a theme in between reads on neither built-in mark: one made darker for it.
-            NSColor *expected = mid ? (Same(mark, lite) || Same(mark, darkMark) ? nil : mark) : darkText ? lite : darkMark;
-            Check(Same(mark, expected) && Contrast(text, mark) >= reads && (!mid || Contrast(mark, ground) >= 1.18),
-                  [NSString stringWithFormat:@"%@: the mark is one the text reads on and that stands out from the background (%@, text %@, contrast %.2f of %.2f, on the background %.2f)",
-                   title, Hex(mark), Hex(text), Contrast(text, mark), reads, Contrast(mark, ground)]);
-            Check(Same([support colorForKey:@"EditorReverseSync" fromDictionary:Themes[title] isWindowDark:dark], mark),
-                  [title stringByAppendingString:@": Settings shows the color of the mark"]);
+            NSColor *builtIn = dark ? [support darkColorWithKey:@"EditorReverseSync"] : [support liteColorWithKey:@"EditorReverseSync"];
+            NSColor *expected = Contrast(text, builtIn) >= 4.5 ? text
+                : Contrast(NSColor.blackColor, builtIn) >= Contrast(NSColor.whiteColor, builtIn) ? NSColor.blackColor : NSColor.whiteColor;
+            Check(Same(mark, builtIn) && Same([support colorForKey:@"EditorReverseSync" fromDictionary:Themes[title] isWindowDark:dark], mark),
+                  [NSString stringWithFormat:@"%@: the built-in mark of the mode, which Settings shows (%@)", title, Hex(mark)]);
+            Check(Same(onMark, expected) && Contrast(onMark, mark) >= 4.5,
+                  [NSString stringWithFormat:@"%@: the text on the mark is drawn in a color that reads there (%@ on %@, contrast %.2f; text %@)",
+                   title, Hex(onMark), Hex(mark), Contrast(onMark, mark), Hex(text)]);
             CheckReverseSync(doc, ExpectedOf(Themes[title], dark), title, YES);
-            if (mid) continue;
-            ChooseTheme(doc, darkText ? @"LiteTheme" : @"DarkTheme");
-            CheckReverseSync(doc, ExpectedOf(Themes[darkText ? @"LiteTheme" : @"DarkTheme"], dark), darkText ? @"LiteTheme" : @"DarkTheme", NO);
-            Check(!Same(doc.reverseSyncColor, mark) || Same(mark, [support colorFromDictionary:Themes[darkText ? @"LiteTheme" : @"DarkTheme"] andKey:@"EditorReverseSync"]),
-                  [title stringByAppendingString:@": a theme with its own mark keeps it"]);
+            Check(Same(doc->textView.selectedTextAttributes[NSForegroundColorAttributeName], onMark),
+                  [title stringByAppendingString:@": the mark draws its text in that color"]);
+            // Back to a theme with its own mark while marked: the text keeps its own colors again.
+            NSString *own = [title isEqual:@"LiteNoMark"] ? @"LiteTheme" : @"DarkTheme";
+            ChooseTheme(doc, own);
+            Check(doc.reverseSyncTextColor == nil && doc->textView.selectedTextAttributes[NSForegroundColorAttributeName] == nil,
+                  [own stringByAppendingString:@": a theme with its own mark keeps the colors of the text on it"]);
+            CheckReverseSync(doc, ExpectedOf(Themes[own], dark), own, NO);
         }
         [pdf->textWindow close]; [pdf.scrapWindow close];
         for (TSDocument *doc in documents) { [doc->textWindow close]; [doc.scrapWindow close]; }

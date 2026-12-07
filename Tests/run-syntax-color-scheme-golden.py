@@ -126,7 +126,7 @@ NSColor *PreviewBackgroundColor;
 @property (weak) NSTextView *reverseSyncTextView;
 @property (getter=textSelectionYellow) BOOL textSelectionYellow;
 // The other colors that the document keeps with its theme (TSDocument).
-@property (strong) NSColor *reverseSyncColor, *invisibleCharacterColor, *imageForegroundColor, *imageBackgroundColor, *previewDirectSyncColor;
+@property (strong) NSColor *reverseSyncColor, *reverseSyncTextColor, *invisibleCharacterColor, *imageForegroundColor, *imageBackgroundColor, *previewDirectSyncColor;
 @end
 @implementation TSDocument
 - (void)colorizeVisibleAreaInTextView:(NSTextView *)view {}
