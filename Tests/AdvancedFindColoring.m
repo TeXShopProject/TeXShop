@@ -1055,7 +1055,9 @@ static void TestTypingKeys(void)
         NSAttributedString *after = shown(cells[i].column, 0);
         Check(!editor(cells[i].column, 0) && [after.string isEqualToString:cells[i].text] && MarkedAt(after, cells[i].index, cells[i].role),
               [NSString stringWithFormat:@"Escape takes back the x typed in %@, which shows its mark again (%@)", cells[i].name, after.string]);
-        begin(cells[i].column, 0);
+        NSTextView *again = begin(cells[i].column, 0);
+        Check(again && editor(cells[i].column, 0) == again && [again.string isEqualToString:cells[i].text],
+              [NSString stringWithFormat:@"%@ is typed in again from its text before Escape (%@)", cells[i].name, again.string]);
         [panel makeFirstResponder:table];
         Check([saved(0, cells[i].column == findColumn) isEqualToString:cells[i].text] && MarkedAt(shown(cells[i].column, 0), cells[i].index, cells[i].role),
               [NSString stringWithFormat:@"typing nothing in %@ after Escape saves it as it was (%@)", cells[i].name, saved(0, cells[i].column == findColumn)]);
@@ -1114,6 +1116,161 @@ static void TestTypingKeys(void)
 
     LightTheme = solarized;
     [TSAdvancedFindFieldStyle styleDidChange];
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
+/// A text being composed with an input method: Escape that only takes the composing back leaves the typing and the
+/// cell as they are; Escape that ends the typing puts the rule back as it was.
+static void TestEscapeWhileComposing(void)
+{
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    NSTableView *table = window.ruleTable.tableView;
+    NSWindow *panel = window.window;
+    [panel.contentView layoutSubtreeIfNeeded];
+    NSInteger findColumn = [table columnWithIdentifier:@"find"];
+    NSTextField *(^field)(void) = ^NSTextField *{
+        NSView *cell = [table viewAtColumn:findColumn row:0 makeIfNecessary:NO];
+        return [cell isKindOfClass:[NSTableCellView class]] ? ((NSTableCellView *)cell).textField : nil;
+    };
+    NSTextView *(^editor)(void) = ^NSTextView *{
+        id responder = panel.firstResponder;
+        return [responder isKindOfClass:[NSTextView class]] && ((NSTextView *)responder).delegate == (id)field() ? responder : nil;
+    };
+    void (^wait)(void) = ^{ [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]]; };
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    [panel makeFirstResponder:table];
+    [table editColumn:findColumn row:0 withEvent:nil select:YES];
+    NSTextView *typing = editor();
+    [typing setSelectedRange:NSMakeRange(typing.string.length, 0)];
+    [typing keyDown:Key(panel, @"x", 7)];
+    [typing setMarkedText:@"にほん" selectedRange:NSMakeRange(3, 0) replacementRange:typing.selectedRange];
+    wait();
+    // The input method takes back only the composing: the typing goes on.
+    [(id<NSTextFieldDelegate>)window.ruleTable control:field() textView:typing doCommandBySelector:@selector(cancelOperation:)];
+    wait();
+    Check(typing && editor() == typing && typing.hasMarkedText && [typing.string isEqualToString:@"(\\w+)\\hxにほん"],
+          [NSString stringWithFormat:@"Escape that only takes back the composing leaves the typing as it is (%@)", typing.string]);
+    // Escape that ends the typing with the text still being composed.
+    [typing keyDown:Key(panel, @"\x1b", 53)];
+    wait();
+    if (editor()) // the composing taken back first, as an input method does
+        [editor() keyDown:Key(panel, @"\x1b", 53)];
+    wait();
+    [table deselectAll:nil];
+    NSAttributedString *after = field().attributedStringValue;
+    Check(!editor() && [after.string isEqualToString:@"(\\w+)\\h"] && MarkedAt(after, 6, TSSyntaxRoleRegexIncompatible),
+          [NSString stringWithFormat:@"Escape with xにほん being composed puts the pattern back (%@)", after.string]);
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    [table editColumn:findColumn row:0 withEvent:nil select:YES];
+    NSTextView *again = editor();
+    Check(again && [again.string isEqualToString:@"(\\w+)\\h"], [NSString stringWithFormat:@"the pattern is typed in again from its text (%@)", again.string]);
+    [panel makeFirstResponder:table];
+    Check([[library setNamed:@"Rules" error:NULL].rules[0].findString isEqualToString:@"(\\w+)\\h"], @"and typing nothing saves it as it was");
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
+/// Pressing a check box, ＋ or − (as the accessibility does: the keyboard stays in the cell), moving rules or choosing
+/// another set while a cell is typed in: what was typed goes in its rule first, then the change is made.
+static void TestChangesWhileTyping(void)
+{
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    TSRegexMultipleReplace *other = [[TSRegexMultipleReplace alloc] initWithRules:@[Rule(@"o", @"p", NO, YES)] textualOptions:TSRegexFindDefaultOptions
+                                                         regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
+                                                                replacementSyntax:TSRegexReplacementSyntaxICU];
+    [library saveSet:other named:@"Other" error:NULL];
+    [window reloadSets];
+    [window selectSetNamed:@"Rules"];
+    NSTableView *table = window.ruleTable.tableView;
+    NSWindow *panel = window.window;
+    [panel.contentView layoutSubtreeIfNeeded];
+    NSInteger enabledColumn = [table columnWithIdentifier:@"enabled"], findColumn = [table columnWithIdentifier:@"find"];
+    NSInteger replaceColumn = [table columnWithIdentifier:@"replace"], noteColumn = [table columnWithIdentifier:@"note"];
+    void (^wait)(void) = ^{ [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]]; };
+    NSTextView *(^type)(NSInteger, NSInteger, NSString *) = ^NSTextView *(NSInteger column, NSInteger row, NSString *text) {
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+        [panel makeFirstResponder:table];
+        [table editColumn:column row:row withEvent:nil select:YES];
+        id responder = panel.firstResponder;
+        NSTextView *typing = [responder isKindOfClass:[NSTextView class]] ? responder : nil;
+        [typing setSelectedRange:NSMakeRange(typing.string.length, 0)];
+        [typing insertText:text replacementRange:typing.selectedRange];
+        wait();
+        return typing;
+    };
+    TSRegexReplacementRule *(^saved)(NSUInteger) = ^TSRegexReplacementRule *(NSUInteger index) {
+        NSArray<TSRegexReplacementRule *> *rules = [library setNamed:@"Rules" error:NULL].rules;
+        return index < rules.count ? rules[index] : nil;
+    };
+    // The segment of ＋ or − as the accessibility shows it.
+    id (^segment)(NSUInteger) = ^id(NSUInteger index) {
+        NSMutableArray *buttons = [NSMutableArray array], *elements = [window.ruleButtons.accessibilityChildren mutableCopy] ?: [NSMutableArray array];
+        while (elements.count > 0) {
+            id element = elements.firstObject;
+            [elements removeObjectAtIndex:0];
+            if ([[element accessibilityRole] isEqualToString:NSAccessibilityButtonRole])
+                [buttons addObject:element];
+            else
+                [elements addObjectsFromArray:[element accessibilityChildren] ?: @[]];
+        }
+        return index < buttons.count ? buttons[index] : nil;
+    };
+
+    // The check box "Use this rule".
+    NSTextView *typing = type(findColumn, 0, @"x");
+    NSView *cell = [table viewAtColumn:enabledColumn row:0 makeIfNecessary:NO];
+    NSButton *box = nil;
+    for (NSView *view in cell.subviews)
+        if ([view isKindOfClass:[NSButton class]])
+            box = (NSButton *)view;
+    Check(typing && [typing.string isEqualToString:@"(\\w+)\\hx"] && box, @"x is typed in the pattern, and the check box is there");
+    [box accessibilityPerformPress];
+    wait();
+    Check(!window.ruleTable.set.rules[0].enabled && [window.ruleTable.set.rules[0].findString isEqualToString:@"(\\w+)\\hx"]
+          && !saved(0).enabled && [saved(0).findString isEqualToString:@"(\\w+)\\hx"],
+          [NSString stringWithFormat:@"turning a rule off while its pattern is typed in keeps what was typed (%@)", saved(0).findString]);
+
+    // ＋
+    typing = type(findColumn, 0, @"y");
+    NSUInteger count = window.ruleTable.set.rules.count;
+    [segment(0) accessibilityPerformPress];
+    wait();
+    Check(window.ruleTable.set.rules.count == count + 1 && table.numberOfRows == (NSInteger)count + 1 && [saved(0).findString isEqualToString:@"(\\w+)\\hxy"]
+          && [library setNamed:@"Rules" error:NULL].rules.count == count + 1,
+          [NSString stringWithFormat:@"＋ while a pattern is typed in adds a rule and keeps what was typed (%@)", saved(0).findString]);
+    [panel makeFirstResponder:table];
+
+    // −: the new rule is selected and taken away while the replacement of rule 1 is typed in (as with the selection
+    // changed through the accessibility during the typing); rule 1 keeps what was typed.
+    [panel makeFirstResponder:table];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:NO];
+    [table editColumn:replaceColumn row:0 withEvent:nil select:YES];
+    NSResponder *editor = panel.firstResponder;
+    typing = [editor isKindOfClass:[NSTextView class]] ? (NSTextView *)editor : nil;
+    [typing setSelectedRange:NSMakeRange(typing.string.length, 0)];
+    [typing insertText:@"w" replacementRange:typing.selectedRange];
+    wait();
+    Check(typing && [typing.string isEqualToString:@"$1$2w"] && panel.firstResponder == typing
+          && [table.selectedRowIndexes isEqualToIndexSet:[NSIndexSet indexSetWithIndex:1]],
+          @"w is typed in the replacement of rule 1 while the new rule is selected");
+    [segment(1) accessibilityPerformPress];
+    wait();
+    Check(window.ruleTable.set.rules.count == count && [saved(0).replaceString isEqualToString:@"$1$2w"] && [library setNamed:@"Rules" error:NULL].rules.count == count,
+          [NSString stringWithFormat:@"− while a replacement is typed in removes the selected rule and keeps what was typed (%@)", saved(0).replaceString]);
+
+    // Moving rules (as a drop does).
+    typing = type(noteColumn, 0, @"memo");
+    [window.ruleTable moveRulesAtIndexes:[NSIndexSet indexSetWithIndex:0] toRow:3];
+    Check([saved(2).note isEqualToString:@"memo"] && [saved(2).findString isEqualToString:@"(\\w+)\\hxy"] && [window.ruleTable.set.rules[2].note isEqualToString:@"memo"],
+          [NSString stringWithFormat:@"moving a rule whose description is typed in moves it with what was typed (%@)", saved(2).note]);
+
+    // Choosing another set.
+    typing = type(noteColumn, 2, @"2");
+    [window selectSetNamed:@"Other"];
+    Check([window.selectedSetName isEqualToString:@"Other"] && [window.ruleTable.set.rules[0].findString isEqualToString:@"o"] && [saved(2).note isEqualToString:@"memo2"]
+          && [[library setNamed:@"Other" error:NULL].rules[0].note length] == 0,
+          [NSString stringWithFormat:@"choosing another set while a description is typed in keeps what was typed in the set before (%@)", saved(2).note]);
     [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
 }
 
@@ -1286,6 +1443,8 @@ int main(int argc, const char *argv[])
             TestRulesOnTheTable();
             TestEditedRules();
             TestTypingKeys();
+            TestEscapeWhileComposing();
+            TestChangesWhileTyping();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"layout"]) {
             TestMessagesFit(language);

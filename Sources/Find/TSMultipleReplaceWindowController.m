@@ -332,6 +332,19 @@ static const CGFloat TSSidebarWidth = 240;
         NSString *wanted = name;
         if (shown && [shown isEqualToString:wanted] && self.ruleTable.set)
             return;
+    }
+    // What is being typed in a rule goes in the set shown until now; if it cannot, that set stays chosen.
+    if (![self.ruleTable commitEditing]) {
+        if (shown != nil) {
+            NSString *previous = shown;
+            NSUInteger index = [self.setNames indexOfObject:previous];
+            if (index != NSNotFound)
+                [self.setTable selectRowIndexes:[NSIndexSet indexSetWithIndex:index] byExtendingSelection:NO];
+        }
+        return;
+    }
+    if (name != nil) {
+        NSString *wanted = name;
         set = [self.library setNamed:wanted error:&error];
     }
     self.selectedSetName = set ? name : nil;
@@ -375,6 +388,8 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (IBAction)addSet:(nullable id)sender
 {
+    if (![self.ruleTable commitEditing])
+        return;
     NSString *name = [self.library availableNameForName:TSLocalized(@"MultipleReplace.Untitled", @"Untitled")];
     TSRegexReplacementRule *rule = [[TSRegexReplacementRule alloc] initWithFindString:@"" replaceString:@"" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil];
     TSRegexMultipleReplace *set = [[TSRegexMultipleReplace alloc] initWithRules:@[rule] textualOptions:TSRegexMultipleReplace.defaultTextualOptions
@@ -399,6 +414,8 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (IBAction)duplicateSet:(nullable id)sender
 {
+    if (![self.ruleTable commitEditing])
+        return;
     NSString *name = self.selectedSetName;
     TSRegexMultipleReplace *set = self.ruleTable.set;
     if (!name || !set)
@@ -421,6 +438,8 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (IBAction)removeSet:(nullable id)sender
 {
+    if (![self.ruleTable commitEditing])
+        return;
     NSString *name = self.listedSetName;
     if (!name)
         return;
@@ -470,6 +489,8 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (void)exportSet:(id)sender
 {
+    if (![self.ruleTable commitEditing])
+        return;
     NSString *name = self.selectedSetName;
     NSWindow *window = self.window;
     if (!name || !window)
@@ -616,6 +637,8 @@ static const CGFloat TSSidebarWidth = 240;
     title.toolTip = name;
     __weak typeof(self) weakSelf = self;
     form.changeHandler = ^(TSAdvancedFindOptionsForm *changed) {
+        if (![weakSelf.ruleTable commitEditing])
+            return;
         TSRegexMultipleReplace *current = weakSelf.ruleTable.set;
         if (!current)
             return;
@@ -653,7 +676,7 @@ static const CGFloat TSSidebarWidth = 240;
 - (BOOL)replaceAllInTextView:(nullable NSTextView *)textView
 {
     NSTextView *target = [self target:textView];
-    TSRegexMultipleReplace *set = self.ruleTable.set;
+    TSRegexMultipleReplace *set = [self.ruleTable commitEditing] ? self.ruleTable.set : nil; // the rules as they are typed
     if (!target || !set) {
         self.findController.beepHandler();
         return NO;
@@ -686,7 +709,7 @@ static const CGFloat TSSidebarWidth = 240;
 - (BOOL)highlightInTextView:(nullable NSTextView *)textView
 {
     NSTextView *target = [self target:textView];
-    TSRegexMultipleReplace *set = self.ruleTable.set;
+    TSRegexMultipleReplace *set = [self.ruleTable commitEditing] ? self.ruleTable.set : nil; // the rules as they are typed
     if (!target || !set) {
         self.findController.beepHandler();
         return NO;

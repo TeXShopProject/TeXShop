@@ -37,6 +37,9 @@ NS_SWIFT_NAME(MultipleReplaceRuleTable)
 /// Makes the table and its columns.
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
 
+/// Ends the typing in a cell of the table, putting what was typed in its rule; NO if it cannot end. Whatever makes the
+/// table again or reads its set calls this first, so that nothing typed is lost.
+- (BOOL)commitEditing;
 - (void)addRule;
 - (void)removeSelectedRules;
 /// Moves the rules to the row (indexes of the rows before the move), as a drop does.

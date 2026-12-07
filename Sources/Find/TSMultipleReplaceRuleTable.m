@@ -236,7 +236,7 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
         self.setChangedHandler(set);
 }
 
-/// Replaces one rule typed in a cell without making the table again, so that Tab and Return go on to the next cell:
+/// Replaces one rule typed in a cell without making the table again, so that Tab and Shift-Tab go on to the next cell:
 /// the cells of its row take the change in place (a new pattern also changes what the replacement can refer to).
 - (void)changeTypedRuleAtIndex:(NSUInteger)index withRule:(TSRegexReplacementRule *)rule
 {
@@ -278,9 +278,22 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     [self changeRules:rules];
 }
 
+- (BOOL)commitEditing
+{
+    NSTableView *table = self.tableView;
+    NSWindow *window = table.window;
+    id responder = window.firstResponder;
+    if (!window || ![responder isKindOfClass:[NSText class]])
+        return YES;
+    id delegate = ((NSText *)responder).delegate;
+    if (![delegate isKindOfClass:[NSView class]] || ![(NSView *)delegate isDescendantOf:table])
+        return YES;
+    return [window makeFirstResponder:table];
+}
+
 - (void)addRule
 {
-    if (!self.set)
+    if (!self.set || ![self commitEditing])
         return;
     NSInteger after = self.tableView.selectedRowIndexes.lastIndex;
     NSUInteger index = after == NSNotFound ? self.set.rules.count : (NSUInteger)after + 1;
@@ -294,6 +307,8 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 
 - (void)removeSelectedRules
 {
+    if (![self commitEditing])
+        return;
     NSIndexSet *selected = self.tableView.selectedRowIndexes;
     if (selected.count == 0 || !self.set)
         return;
@@ -305,7 +320,8 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 
 - (void)moveRulesAtIndexes:(NSIndexSet *)indexes toRow:(NSInteger)row
 {
-    if (!self.set || indexes.count == 0)
+    // A cell typed in keeps the rows as they are when it ends: the indexes stay those of the rules.
+    if (!self.set || indexes.count == 0 || ![self commitEditing])
         return;
     NSMutableArray<TSRegexReplacementRule *> *rules = [self.set.rules mutableCopy];
     NSArray<TSRegexReplacementRule *> *moving = [rules objectsAtIndexes:indexes];
@@ -470,6 +486,11 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 
 - (void)checkBoxChanged:(NSButton *)box
 {
+    // What is being typed in a cell goes in first, so that the change is made to the rule as it is then.
+    if (![self commitEditing]) {
+        box.state = box.state == NSControlStateValueOn ? NSControlStateValueOff : NSControlStateValueOn;
+        return;
+    }
     NSInteger row = [self.tableView rowForView:box];
     if (row < 0)
         return;
@@ -542,9 +563,9 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 - (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)commandSelector
 {
     // Escape takes back what was typed: the table ends the typing without a notification of its end, and the field
-    // keeps the text typed, without colors and marks. Once AppKit has done so, the cell shows its rule again. Escape
-    // that only takes back a text being composed with an input method leaves the cell as it is.
-    if (commandSelector == @selector(cancelOperation:) && !textView.hasMarkedText && [control isKindOfClass:[NSTextField class]]) {
+    // keeps the text typed, without colors and marks. Once AppKit has done so, the cell shows its rule again. When the
+    // typing goes on (Escape only took back a text being composed with an input method), the cell is left as it is.
+    if (commandSelector == @selector(cancelOperation:) && [control isKindOfClass:[NSTextField class]]) {
         __weak typeof(self) weakSelf = self;
         __weak NSTextField *weakField = (NSTextField *)control;
         dispatch_async(dispatch_get_main_queue(), ^{
