@@ -41,7 +41,8 @@ NSNotificationName const TSMultipleReplaceLibraryDidChangeNotification = @"TSMul
 
 - (NSURL *)URLForName:(NSString *)name
 {
-    return [[self.directory URLByAppendingPathComponent:name isDirectory:NO] URLByAppendingPathExtension:TSMultipleReplaceLibrary.fileExtension];
+    NSURL *bare = [self.directory URLByAppendingPathComponent:name isDirectory:NO];
+    return [bare URLByAppendingPathExtension:TSMultipleReplaceLibrary.fileExtension] ?: bare;
 }
 
 - (BOOL)createDirectory:(NSError **)error

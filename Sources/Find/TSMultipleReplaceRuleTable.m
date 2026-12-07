@@ -308,8 +308,13 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
             return NO;
     }
     // A change that could not be saved is saved again (the folder may be writable now); until it is, the set stays.
-    if (self.changeUnsaved)
-        [self saveChange];
+    if (self.changeUnsaved) {
+        BOOL (^_Nullable saveAgain)(void) = self.saveAgainHandler;
+        if (saveAgain != nil && !saveAgain())
+            self.changeUnsaved = NO;
+        else
+            [self saveChange];
+    }
     return !self.changeUnsaved;
 }
 

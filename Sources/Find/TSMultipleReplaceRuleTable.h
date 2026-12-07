@@ -22,6 +22,9 @@ NS_SWIFT_NAME(MultipleReplaceRuleTable)
 @property (nonatomic, readonly) NSTableView *tableView;
 @property (nonatomic, strong, nullable) TSRegexMultipleReplace *set;
 @property (nonatomic, copy, nullable) BOOL (^setChangedHandler)(TSRegexMultipleReplace *set);
+/// Asked before a change that could not be saved is saved again: NO gives the change up (it is not saved again, and
+/// what is done next goes on as if it had been saved). Without it, the change is always saved again.
+@property (nonatomic, copy, nullable) BOOL (^saveAgainHandler)(void);
 /// Colors the text of a find or replacement cell (the rule, its column, its pattern options and the plain
 /// attributes are given); nil, or a nil result, shows it plain.
 @property (nonatomic, copy, nullable) NSAttributedString *_Nullable (^fieldStyler)(NSString *string, TSRegexReplacementRule *rule,

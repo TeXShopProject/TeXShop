@@ -1561,6 +1561,78 @@ static void TestRenameAndImportWhileSavingFails(void)
     [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
 }
 
+/// A change of Rules that could not be saved (Rules.json locked) is saved again only into the file it was read from or
+/// last saved in. When that file was renamed outside TeXShop, and another set took its name or not, the change is given
+/// up as if it had never been kept: no other set's file is written and no Rules.json is made. With the same file
+/// unlocked, the change is saved, also after an earlier change was saved (an atomic save makes a new file).
+static void TestSavingAgainAfterOutsideChanges(void)
+{
+    NSFileManager *manager = NSFileManager.defaultManager;
+    for (NSString *outside in @[@"reused", @"renamed", @"unlocked"]) {
+        TSMultipleReplaceLibrary *library = nil;
+        TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+        TSRegexMultipleReplace *(^oneRule)(NSString *, NSString *) = ^TSRegexMultipleReplace *(NSString *find, NSString *replace) {
+            return [[TSRegexMultipleReplace alloc] initWithRules:@[Rule(find, replace, NO, YES)] textualOptions:TSRegexFindDefaultOptions
+                                        regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
+                                               replacementSyntax:TSRegexReplacementSyntaxICU];
+        };
+        [library saveSet:oneRule(@"XX", @"YY") named:@"Other" error:NULL];
+        [library saveSet:oneRule(@"RESERVE", @"KEEP") named:@"Reserve" error:NULL];
+        [window reloadSets];
+        [window selectSetNamed:@"Rules"];
+        NSWindow *panel = window.window;
+        [panel.contentView layoutSubtreeIfNeeded];
+        NSURL *(^file)(NSString *) = ^NSURL *(NSString *name) { return [library.directory URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"json"]]; };
+        TSRegexMultipleReplace *(^saved)(NSString *) = ^TSRegexMultipleReplace *(NSString *name) {
+            NSData *data = [NSData dataWithContentsOfURL:file(name)];
+            return data ? [[TSRegexMultipleReplace alloc] initWithJSONData:data error:NULL] : nil;
+        };
+        BOOL unlocked = [outside isEqualToString:@"unlocked"];
+        if (unlocked) {
+            // A change saved first: Rules.json is a new file.
+            TypeInRule(window, @"replace", 0, @"FIRST", YES);
+            [panel makeFirstResponder:window.ruleTable.tableView];
+            Check([saved(@"Rules").rules[0].replaceString isEqualToString:@"FIRST"], @"a change of Rules is saved");
+        }
+        SetLocked(file(@"Rules"), YES);
+        TypeInRule(window, @"replace", 0, @"PENDING", YES);
+        [panel makeFirstResponder:window.ruleTable.tableView];
+        NSString *before = unlocked ? @"FIRST" : @"$1$2";
+        Check(window.statusField.stringValue.length > 0 && [saved(@"Rules").rules[0].replaceString isEqualToString:before],
+              [NSString stringWithFormat:@"%@: the change of Rules cannot be saved while Rules.json is locked", outside]);
+        SetLocked(file(@"Rules"), NO);
+        if (!unlocked)
+            [manager moveItemAtURL:file(@"Rules") toURL:file(@"Moved") error:NULL];
+        if ([outside isEqualToString:@"reused"])
+            [manager moveItemAtURL:file(@"Reserve") toURL:file(@"Rules") error:NULL];
+        // Find > Multiple Replace > Edit… reads the folder again; then another set is chosen in the list.
+        [window reloadSets];
+        [window selectSetNamed:@"Other"];
+        if ([outside isEqualToString:@"reused"]) {
+            Check(saved(@"Rules").rules.count == 1 && [saved(@"Rules").rules[0].findString isEqualToString:@"RESERVE"]
+                  && [saved(@"Moved").rules[0].replaceString isEqualToString:@"$1$2"],
+                  [NSString stringWithFormat:@"Rules.json renamed and Reserve.json renamed Rules.json outside: Reserve keeps its rule (%lu rules, %@)",
+                                             (unsigned long)saved(@"Rules").rules.count, saved(@"Rules").rules[0].findString]);
+            Check([window.selectedSetName isEqualToString:@"Other"] && window.statusField.stringValue.length == 0,
+                  [NSString stringWithFormat:@"and Other is shown without the error (%@, %@)", window.selectedSetName, window.statusField.stringValue]);
+        } else if ([outside isEqualToString:@"renamed"]) {
+            Check(![manager fileExistsAtPath:file(@"Rules").path] && [saved(@"Moved").rules[0].replaceString isEqualToString:@"$1$2"]
+                  && [saved(@"Other").rules[0].findString isEqualToString:@"XX"],
+                  @"Rules.json renamed Moved.json outside: no Rules.json is made, Moved and Other keep their rules");
+            Check([window.selectedSetName isEqualToString:@"Other"] && window.statusField.stringValue.length == 0
+                  && [library.setNames isEqualToArray:@[@"Moved", @"Other", @"Reserve"]],
+                  [NSString stringWithFormat:@"and Other is shown without the error, beside Moved and Reserve (%@)", [library.setNames componentsJoinedByString:@", "]]);
+        } else {
+            Check([saved(@"Rules").rules[0].replaceString isEqualToString:@"PENDING"] && [saved(@"Other").rules[0].findString isEqualToString:@"XX"]
+                  && [window.selectedSetName isEqualToString:@"Other"],
+                  [NSString stringWithFormat:@"the same Rules.json unlocked: choosing Other saves the change in it (%@)", saved(@"Rules").rules[0].replaceString]);
+        }
+        for (NSString *name in library.setNames)
+            SetLocked(file(name), NO);
+        [manager removeItemAtURL:library.directory error:NULL];
+    }
+}
+
 #pragma mark Layout and images
 
 /// Windows that are never shown do not draw buttons; each button's own cell is drawn at its measured frame (the
@@ -1736,6 +1808,7 @@ int main(int argc, const char *argv[])
             TestSavingFailsWhileTyping();
             TestOptionsWhileSavingFails();
             TestRenameAndImportWhileSavingFails();
+            TestSavingAgainAfterOutsideChanges();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"layout"]) {
             TestMessagesFit(language);

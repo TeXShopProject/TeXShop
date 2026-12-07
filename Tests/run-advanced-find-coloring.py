@@ -108,8 +108,8 @@ MUTATIONS = {
     'the menu applies a set it could not save': ('TSMultipleReplaceMenu.m', 'found = committed && [name', 'found = [name'),
     'the set shown is not the set named': ('TSMultipleReplaceWindowController.m', '    if (shown == nil || ![shown isEqualToString:name])\n        return YES;\n', ''),
     'a change not saved lets another set be shown': ('TSMultipleReplaceRuleTable.m', '    return !self.changeUnsaved;\n}', '    return YES;\n}'),
-    'a change not saved is not saved again': ('TSMultipleReplaceRuleTable.m', '    if (self.changeUnsaved)\n        [self saveChange];\n', ''),
-    'the save is taken as done': ('TSMultipleReplaceWindowController.m', '        [self showStatus:error.localizedDescription error:YES];\n        return NO;', '        [self showStatus:error.localizedDescription error:YES];\n        return YES;'),
+    'a change not saved is not saved again': ('TSMultipleReplaceRuleTable.m', '        else\n            [self saveChange];\n    }\n    return !self.changeUnsaved;', '    }\n    return !self.changeUnsaved;'),
+    'the save is taken as done': ('TSMultipleReplaceWindowController.m', '            [self showStatus:error.localizedDescription error:YES];\n            return NO;', '            [self showStatus:error.localizedDescription error:YES];\n            return YES;'),
     # An option refused while a change cannot be saved (fifth audit 2)
     'a refused option keeps its check box': ('TSMultipleReplaceWindowController.m',
         '                [changed reloadTextualOptions:kept.textualOptions regularExpressionOptions:kept.regularExpressionOptions replacementSyntax:kept.replacementSyntax];\n',
@@ -121,6 +121,11 @@ MUTATIONS = {
         '    if (shown != nil && [shown isEqualToString:old])\n', '    if (shown != nil)\n'),
     'Import… makes a set while the change cannot be saved': ('TSMultipleReplaceWindowController.m',
         '- (void)importSet:(id)sender\n{\n    if (![self.ruleTable commitEditing])\n        return;\n', '- (void)importSet:(id)sender\n{\n'),
+    # Saving again after the file was renamed or replaced outside (seventh audit 1)
+    'a change is saved again into whatever file has the name': ('TSMultipleReplaceWindowController.m',
+        '        if (current != nil && [current isEqualToData:file])\n            return YES;', '        return YES;'),
+    'the file saved is not taken again': ('TSMultipleReplaceWindowController.m',
+        '        self.shownFile = TSFileIdentity([self.library URLForName:name]);\n    }\n    [self showProblems];', '    }\n    [self showProblems];'),
     # Changes made while a cell is typed in; Escape while composing (third audit 1 and its notes)
     'a check box changes the rule as it was before the typing': ('TSMultipleReplaceRuleTable.m',
         '    if (![self commitEditing]) {\n        box.state = ', '    if (NO) {\n        box.state = '),

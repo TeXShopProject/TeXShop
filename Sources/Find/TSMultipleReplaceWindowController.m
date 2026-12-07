@@ -8,6 +8,7 @@
 #import "TSAdvancedFindOptionsForm.h"
 #import "TSAdvancedFindHighlights.h"
 #import "TSListBottomBar.h"
+#include <sys/stat.h>
 
 #define TSLocalized TSAdvancedFindLocalized
 
@@ -34,6 +35,9 @@
 @interface TSMultipleReplaceWindowController () <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSUserInterfaceValidations, NSMenuDelegate>
 @property (nonatomic, readwrite) TSMultipleReplaceRuleTable *ruleTable;
 @property (nonatomic, readwrite, copy, nullable) NSString *selectedSetName;
+/// The file the set shown was read from or last saved in (device and inode): a change that could not be saved is
+/// saved again only into that file.
+@property (nonatomic, copy, nullable) NSData *shownFile;
 @property (nonatomic, readwrite) NSTextField *statusField;
 @property (nonatomic) NSTableView *setTable;
 @property (nonatomic, copy) NSArray<NSString *> *setNames;
@@ -83,6 +87,19 @@ static void *TSRuleAppearanceContext = &TSRuleAppearanceContext;
 /// Wide enough at first for the names of the bundled samples in every language (“ajmacros → Caracteres Unicode”).
 static const CGFloat TSSidebarWidth = 240;
 
+/// The file at `url` (its device and inode), or nil when there is none.
+static NSData *_Nullable TSFileIdentity(NSURL *url)
+{
+    struct stat info;
+    if (stat(url.fileSystemRepresentation, &info) != 0)
+        return nil;
+    dev_t device = info.st_dev;
+    ino_t inode = info.st_ino;
+    NSMutableData *identity = [NSMutableData dataWithBytes:&device length:sizeof device];
+    [identity appendBytes:&inode length:sizeof inode];
+    return identity;
+}
+
 @implementation TSMultipleReplaceWindowController
 
 - (instancetype)initWithFindController:(TSAdvancedFindController *)findController library:(TSMultipleReplaceLibrary *)library
@@ -108,6 +125,7 @@ static const CGFloat TSSidebarWidth = 240;
     _ruleTable = [TSMultipleReplaceRuleTable new];
     __weak typeof(self) weakSelf = self;
     _ruleTable.setChangedHandler = ^BOOL(TSRegexMultipleReplace *set) { return [weakSelf saveSet:set]; };
+    _ruleTable.saveAgainHandler = ^BOOL { return [weakSelf canSaveAgain]; };
     _ruleTable.fieldStyler = ^NSAttributedString *_Nullable(NSString *string, TSRegexReplacementRule *rule, TSMultipleReplaceRuleField field,
                                                             TSRegexFindOptions options, NSDictionary<NSAttributedStringKey, id> *attributes) {
         TSMultipleReplaceWindowController *controller = weakSelf;
@@ -343,11 +361,14 @@ static const CGFloat TSSidebarWidth = 240;
         }
         return;
     }
+    NSData *_Nullable file = nil;
     if (name != nil) {
         NSString *wanted = name;
         set = [self.library setNamed:wanted error:&error];
+        file = set ? TSFileIdentity([self.library URLForName:wanted]) : nil;
     }
     self.selectedSetName = set ? name : nil;
+    self.shownFile = file;
     self.ruleTable.set = set;
     [self showStatus:error ? error.localizedDescription : @"" error:error != nil];
     [self updateSetButtons];
@@ -355,14 +376,37 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (BOOL)saveSet:(TSRegexMultipleReplace *)set
 {
-    NSString *name = self.selectedSetName;
-    NSError *error = nil;
-    if (name && ![self.library saveSet:set named:name error:&error]) {
-        [self showStatus:error.localizedDescription error:YES];
-        return NO;
+    NSString *_Nullable shown = self.selectedSetName;
+    if (shown != nil) {
+        NSString *name = shown;
+        NSError *error = nil;
+        if (![self.library saveSet:set named:name error:&error]) {
+            [self showStatus:error.localizedDescription error:YES];
+            return NO;
+        }
+        // A file saved atomically is a new file.
+        self.shownFile = TSFileIdentity([self.library URLForName:name]);
     }
     [self showProblems];
     return YES;
+}
+
+/// A change that could not be saved is saved again only into the file the set was read from or last saved in. When
+/// that file was renamed, replaced or removed outside TeXShop, the change is given up with its error, so that no other
+/// set's file is written.
+- (BOOL)canSaveAgain
+{
+    NSString *_Nullable shown = self.selectedSetName;
+    NSData *_Nullable recorded = self.shownFile;
+    if (shown != nil && recorded != nil) {
+        NSString *name = shown;
+        NSData *file = recorded;
+        NSData *_Nullable current = TSFileIdentity([self.library URLForName:name]);
+        if (current != nil && [current isEqualToData:file])
+            return YES;
+    }
+    [self showProblems];
+    return NO;
 }
 
 - (BOOL)commitEditingOfSetNamed:(NSString *)name
