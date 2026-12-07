@@ -35,6 +35,9 @@ MUTATIONS = {
     'disabled-color': ('NSTextField *value = TSInfoLabel(@"", font, NSColor.labelColor, identifier);',
                        'NSTextField *value = TSInfoLabel(@"", font, NSColor.disabledControlTextColor, identifier);'),
     # Names, code points and values can no longer be selected and copied.
+    # The surrogates of a code point in the list of several cannot be selected and copied, as the code point beside them can.
+    'surrogates-not-copyable': ('[line addObject:TSInfoCopyable(TSInfoLabel(surrogates, TSInfoCodeFont(), NSColor.secondaryLabelColor, [prefix stringByAppendingString:@"surrogates"]))];',
+                                '[line addObject:TSInfoLabel(surrogates, TSInfoCodeFont(), NSColor.secondaryLabelColor, [prefix stringByAppendingString:@"surrogates"])];'),
     'not-copyable': ('    field.selectable = YES;\n', '    field.selectable = NO;\n'),
     # The list of the code points of one character grows without end instead of scrolling.
     'list-unbounded': ('    self.codePointScrollHeight.constant = MIN(ceil(size.height), TSInfoCodePointRowsMaximumHeight);', '    self.codePointScrollHeight.constant = ceil(size.height);'),

@@ -55,6 +55,26 @@ static void ExpectSelectable(NSView *root, NSString *where, NSString *identifier
         Fail([NSString stringWithFormat:@"%@ %@ is %@selectable", where, identifier, field.isSelectable ? @"" : @"not "]);
 }
 
+// A selectable field really gives its whole text to the field editor, as a click and Command-A would, in a window that
+// is never shown.
+static void ExpectCopies(NSView *root, NSString *where, NSString *identifier) {
+    NSTextField *field = (NSTextField *)Find(root, identifier);
+    if (!field) return;
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 600) styleMask:NSWindowStyleMaskBorderless
+                                                      backing:NSBackingStoreBuffered defer:YES];
+    window.releasedWhenClosed = NO;
+    NSView *superview = root.superview;
+    window.contentView = root;
+    [field selectText:nil];
+    NSText *editor = [window fieldEditor:NO forObject:field];
+    NSString *selected = (editor && window.firstResponder == editor) ? [editor.string substringWithRange:editor.selectedRange] : nil;
+    if (![selected isEqualToString:field.stringValue])
+        Fail([NSString stringWithFormat:@"%@ %@ cannot be selected and copied (selected \"%@\")", where, identifier, selected ?: @"(nothing)"]);
+    [window makeFirstResponder:nil];
+    window.contentView = nil;
+    if (superview) [superview addSubview:root];
+}
+
 // The relative luminance and contrast ratio of WCAG 2.
 static CGFloat Luminance(NSColor *color) {
     NSColor *rgb = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
@@ -440,6 +460,8 @@ int main(int argc, char **argv) { @autoreleasepool {
                 Expect(view, where, [prefix stringByAppendingString:@"name"], row.lastObject);
                 ExpectSelectable(view, where, [prefix stringByAppendingString:@"name"], YES);
                 ExpectSelectable(view, where, [prefix stringByAppendingString:@"codePoint"], YES);
+                ExpectSelectable(view, where, [prefix stringByAppendingString:@"surrogates"], YES);
+                if (r == 1 && row.count == 3) ExpectCopies(view, where, [prefix stringByAppendingString:@"surrogates"]);
                 if (Find(view, [prefix stringByAppendingString:@"detail"])) Fail([where stringByAppendingString:@" a code point is open before it is clicked"]);
             }
             if (Find(view, [NSString stringWithFormat:@"scalar.%lu.codePoint", (unsigned long)rows.count])) Fail([where stringByAppendingString:@" lists too many code points"]);

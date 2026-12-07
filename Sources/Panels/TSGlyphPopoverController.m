@@ -728,7 +728,7 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
         NSMutableArray<NSView *> *line = [NSMutableArray arrayWithObjects:disclosure,
                                           TSInfoCopyable(TSInfoLabel(TSCodePointText(c), TSInfoCodeFont(), NSColor.labelColor, [prefix stringByAppendingString:@"codePoint"])), nil];
         NSString *surrogates = TSSurrogatesText(c);
-        if (surrogates) [line addObject:TSInfoLabel(surrogates, TSInfoCodeFont(), NSColor.secondaryLabelColor, [prefix stringByAppendingString:@"surrogates"])];
+        if (surrogates) [line addObject:TSInfoCopyable(TSInfoLabel(surrogates, TSInfoCodeFont(), NSColor.secondaryLabelColor, [prefix stringByAppendingString:@"surrogates"]))];
         CGFloat used = 0;
         for (NSView *view in line) used += ceil(view.fittingSize.width) + TSInfoListGap;
         NSString *nameText = TSCharacterName(c);
