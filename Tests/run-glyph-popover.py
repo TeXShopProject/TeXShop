@@ -108,6 +108,12 @@ MUTATIONS = {
     'beginning-of-drawn': ('in TSBeginningTexts(character)) {', 'in TSBeginningTexts(glyph.string)) {'),
     # A first code point is cut from what says how it is drawn: a keycap becomes "1…", a heart with emoji style "❤…".
     'unstyled-beginning': ('text.length ? NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]) : 0, styled, firstCodePoint};', 'text.length ? NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]) : 0, 0, firstCodePoint};'),
+    # A beginning with no ink of its own is not drawn as a dotted square: a joiner before vowel signs shows "…" alone.
+    'beginning-not-squared': ('    if (!text.length || TSDrawsNothing(TSGlyphString(text, pointSize, color))) {',
+                              '    if (!beginning && (!text.length || TSDrawsNothing(TSGlyphString(text, pointSize, color)))) {'),
+    # A beginning is drawn in the color of text whatever it is: the symbol for SPACE as dark as a glyph.
+    'beginning-one-color': ('    NSColor *color = pictured ? NSColor.secondaryLabelColor : NSColor.labelColor;\n    if (!text.length',
+                            '    NSColor *color = (pictured && !beginning) ? NSColor.secondaryLabelColor : NSColor.labelColor;\n    if (!text.length'),
     'joiner-by-characters': ('[text rangeOfString:@"\\u200D" options:NSLiteralSearch]', '[text rangeOfString:@"\\u200D"]'),
     # Whether a sequence is shortened is told by the estimate on the way down, before the readable size itself is
     # measured: copyright and 11 hearts, which fit at 9 points, become "©…".
@@ -116,7 +122,7 @@ MUTATIONS = {
     # The glyph is not drawn at all.
     'no-draw': ('    CTLineDraw(line, context);\n', ''),
     # A character without ink of its own (a joiner, EM SPACE) leaves its box empty.
-    'empty-box': ('    if (!text.length || TSDrawsNothing(glyph)) {', '    if (!text.length) {'),
+    'empty-box': ('    if (!text.length || TSDrawsNothing(TSGlyphString(text, pointSize, color))) {', '    if (!text.length) {'),
 }
 
 parser = argparse.ArgumentParser()

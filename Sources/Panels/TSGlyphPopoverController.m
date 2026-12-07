@@ -375,19 +375,26 @@ static NSArray<NSString *> *TSBeginningTexts(NSString *text)
     return beginnings;
 }
 
+/// What is drawn for a character or a part of it, and in which color, with an ellipsis after a part: the glyph,
+/// a dotted circle before a mark, pictures for controls and SPACE (lighter, as they stand for something
+/// invisible), a dotted square for what has no ink of its own.
+static NSAttributedString *TSShownGlyph(NSString *part, CGFloat pointSize, BOOL beginning)
+{
+    BOOL pictured = NO;
+    NSString *text = TSDrawnText(part, &pictured);
+    NSColor *color = pictured ? NSColor.secondaryLabelColor : NSColor.labelColor;
+    if (!text.length || TSDrawsNothing(TSGlyphString(text, pointSize, color))) {
+        text = @"\u2B1A";
+        color = NSColor.secondaryLabelColor;
+    }
+    return TSGlyphString(beginning ? [text stringByAppendingString:@"\u2026"] : text, pointSize, color);
+}
+
 - (instancetype)initWithCharacter:(NSString *)character pointSize:(CGFloat)pointSize minimumBox:(CGFloat)minimum maximumBox:(CGFloat)maximum
 {
     self = [super initWithFrame:NSZeroRect];
     if (!self) return self;
-    BOOL pictured = NO;
-    NSString *text = TSDrawnText(character, &pictured);
-    // Symbols that stand for something invisible are lighter than a glyph, but readable.
-    NSColor *color = pictured ? NSColor.secondaryLabelColor : NSColor.labelColor;
-    NSAttributedString *glyph = TSGlyphString(text, pointSize, color);
-    if (!text.length || TSDrawsNothing(glyph)) {
-        // Nothing to see (a joiner, a selector, a space other than SPACE): a dotted square marks its place.
-        glyph = TSGlyphString(@"\u2B1A", pointSize, NSColor.secondaryLabelColor);
-    }
+    NSAttributedString *glyph = TSShownGlyph(character, pointSize, NO);
     CGRect covered = CGRectZero;
     CGFloat room = maximum - 2 * TSInfoGlyphPadding;
     BOOL fits = NO;
@@ -396,11 +403,9 @@ static NSArray<NSString *> *TSBeginningTexts(NSString *text)
     // instead, as long a beginning as fits; the list below has its first code points. What does not fit at the
     // readable size even so is drawn at that size, cut off by the box.
     if (!fits) {
-        NSColor *drawnColor = [glyph attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] ?: color;
+        // Each beginning is drawn as it would be by itself, in its own color.
         for (NSString *beginning in TSBeginningTexts(character)) {
-            BOOL beginningPictured = NO;
-            NSString *drawnBeginning = [TSDrawnText(beginning, &beginningPictured) stringByAppendingString:@"\u2026"];
-            fitted = TSFittedGlyph(TSGlyphString(drawnBeginning, pointSize, drawnColor), room, MIN(TSInfoGlyphReadableSize, pointSize), &covered, &fits);
+            fitted = TSFittedGlyph(TSShownGlyph(beginning, pointSize, YES), room, MIN(TSInfoGlyphReadableSize, pointSize), &covered, &fits);
             if (fits) break;
         }
     }

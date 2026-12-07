@@ -600,6 +600,12 @@ int main(int argc, char **argv) { @autoreleasepool {
             {@"kudzu", [@"\u845B\U000E0100" stringByAppendingString:signs]},
             {@"womantone", [@"\U0001F469\U0001F3FD" stringByAppendingString:signs]},
             {@"england", [@"\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F" stringByAppendingString:signs]},
+            // A joiner, SPACE and the symbol for space typed as such, before 40 vowel signs: drawn as each would be
+            // by itself, a dotted square and the symbol for space in the lighter color, the symbol typed in the color
+            // of text.
+            {@"zwjsigns", [@"\u200D" stringByAppendingString:signs]},
+            {@"spacesigns", [@" " stringByAppendingString:signs]},
+            {@"symbolsigns", [@"\u2420" stringByAppendingString:signs]},
             // A woman with a skin tone before the first joiner: she keeps it.
             {@"toned", [@"\U0001F469\U0001F3FD" stringByPaddingToLength:4 + 3 * 16 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"marks", [@"a" stringByPaddingToLength:60 withString:@"\u0301" startingAtIndex:0]},
@@ -620,7 +626,13 @@ int main(int argc, char **argv) { @autoreleasepool {
                 @"toned": @"\U0001F469\U0001F3FD\u2026", @"signs": @"\u25CC\u093E\u2026", @"keycap": @"1\uFE0F\u20E3\u2026",
                 @"emojiheart": @"\u2764\uFE0F\u2026", @"kudzu": @"\u845B\U000E0100\u2026", @"womantone": @"\U0001F469\U0001F3FD\u2026",
                 @"england": @"\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F\u2026",
+                @"zwjsigns": @"\u2B1A\u2026", @"spacesigns": @"\u2420\u2026", @"symbolsigns": @"\u2420\u2026",
             };
+            NSColor *lighter = NSColor.secondaryLabelColor, *text = NSColor.labelColor;
+            NSColor *expectedColor = @{@"zwjsigns": lighter, @"spacesigns": lighter, @"symbolsigns": text}[shapes[i].name];
+            NSColor *drawnColor = [[glyph valueForKey:@"glyph"] attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL];
+            if (expectedColor && drawnColor != expectedColor)
+                Fail([NSString stringWithFormat:@"%@ the glyph is drawn in %@", where, drawnColor]);
             NSString *beginning = beginnings[shapes[i].name] ?: ([shapes[i].name hasPrefix:@"cats"] && ![shapes[i].name isEqual:@"cats12"] ? @"\U0001F431\u2026" : nil);
             BOOL tones = [shapes[i].name hasPrefix:@"tones"];
             if (tones ? !([drawnText hasPrefix:@"\U0001F44D"] && [drawnText hasSuffix:@"\u2026"] && drawnText.length < 12)
