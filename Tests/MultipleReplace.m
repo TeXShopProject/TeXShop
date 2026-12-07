@@ -203,20 +203,51 @@ static NSTextField *CellField(NSView *_Nullable view)
     return [view isKindOfClass:[NSTableCellView class]] ? ((NSTableCellView *)view).textField : (NSTextField *)view;
 }
 
-/// The columns' headers: RE and IC as in CotEditor, each with a tooltip naming its option; Description.
+/// The columns' headers: the marks "Aa" (match case) and ".*" (regular expression) of the menus of recent searches, in
+/// their order, each with a tooltip naming its option; Description. The cells show the same marks, framed while on; the
+/// case mark is on while the rule does not ignore case.
+static NSButton *_Nullable BadgeIn(NSView *_Nullable cell)
+{
+    for (NSView *view in cell.subviews)
+        if ([view isKindOfClass:[NSButton class]])
+            return (NSButton *)view;
+    return nil;
+}
+
 static void TestHeaders(void)
 {
-    NSTableView *table = [TSMultipleReplaceRuleTable new].tableView;
-    NSTableColumn *regex = [table tableColumnWithIdentifier:@"regex"], *ignoreCase = [table tableColumnWithIdentifier:@"case"];
-    Check([regex.title isEqualToString:@"RE"] && [regex.headerToolTip isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.RegularExpression", @"Regular expression")],
-          @"the regular expression column is RE, with its name as the tooltip");
-    Check([ignoreCase.title isEqualToString:@"IC"] && [ignoreCase.headerToolTip isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.IgnoreCase", @"Ignore case")],
-          @"the ignore case column is IC, with its name as the tooltip");
+    TSMultipleReplaceRuleTable *rules = [TSMultipleReplaceRuleTable new];
+    NSTableView *table = rules.tableView;
+    NSTableColumn *regex = [table tableColumnWithIdentifier:@"regex"], *matchCase = [table tableColumnWithIdentifier:@"case"];
+    Check([regex.title isEqualToString:@".*"] && [regex.headerToolTip isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.RegularExpression", @"Regular expression")],
+          @"the regular expression column is .*, with its name as the tooltip");
+    Check([matchCase.title isEqualToString:@"Aa"] && [matchCase.headerToolTip isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.RecentSearch.MatchCase", @"Match case")],
+          @"the case column is Aa, with Match case as the tooltip");
     NSArray<NSString *> *order = [table.tableColumns valueForKey:@"identifier"];
-    Check([order isEqualToArray:@[@"enabled", @"find", @"replace", @"regex", @"case", @"note"]]
+    Check([order isEqualToArray:@[@"enabled", @"find", @"replace", @"case", @"regex", @"note"]]
           && [[table tableColumnWithIdentifier:@"note"].title isEqualToString:TSAdvancedFindLocalized(@"MultipleReplace.Column.Note", @"Description")]
           && [table tableColumnWithIdentifier:@"enabled"].title.length == 0,
-          @"the columns: on (no header), find, replace, RE, IC, description (as CotEditor's; no column of results)");
+          @"the columns: on (no header), find, replace, Aa, .*, description (no column of results)");
+
+    rules.set = Set(@[Rule(@"a", @"b", NO, YES)]);
+    NSInteger caseColumn = [table columnWithIdentifier:@"case"], regexColumn = [table columnWithIdentifier:@"regex"];
+    NSButton *caseBadge = BadgeIn([table viewAtColumn:caseColumn row:0 makeIfNecessary:YES]);
+    NSButton *regexBadge = BadgeIn([table viewAtColumn:regexColumn row:0 makeIfNecessary:YES]);
+    Check(caseBadge != nil && regexBadge != nil && caseBadge.state == NSControlStateValueOn && regexBadge.state == NSControlStateValueOff
+          && [caseBadge.accessibilityRole isEqualToString:NSAccessibilityCheckBoxRole]
+          && [caseBadge.toolTip isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.RecentSearch.MatchCase", @"Match case")],
+          @"a rule that matches case shows Aa on and .* off, as check boxes named by their tooltips");
+    if (caseBadge) {
+        caseBadge.state = NSControlStateValueOff;
+        [caseBadge sendAction:caseBadge.action to:caseBadge.target];
+    }
+    Check(rules.set.rules.firstObject.ignoresCase, @"turning Aa off makes the rule ignore case");
+    NSButton *again = BadgeIn([table viewAtColumn:caseColumn row:0 makeIfNecessary:YES]);
+    if (again) {
+        again.state = NSControlStateValueOn;
+        [again sendAction:again.action to:again.target];
+    }
+    Check(!rules.set.rules.firstObject.ignoresCase, @"turning Aa on again makes the rule match case");
 }
 
 /// A click on a segment of a momentary control, which keeps no selection outside a real click.
