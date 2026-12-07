@@ -95,7 +95,7 @@ MUTATIONS = {
     'the list compares names in lowercase': (LIST, 'return [name.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping; };', 'return name.precomposedStringWithCanonicalMapping.lowercaseString; };'),
     'Settings writes over a record that cannot be understood': (STORE, '            if (lists == nil || TSThemeRecordKeyCount(bytes) != lists.count) {\n                recordError = TSThemeStoreError(NSFileReadCorruptFileError, added ?: removed ?: @"");\n                return;\n            }\n            record = read;',
                                                                 '            record = [read isKindOfClass:NSDictionary.class] ? read : @{};'),
-    'a record that cannot be understood is read as an empty one': (REPAIR, '        if (!TSLibraryRecordIsUnderstood(record))\n            return YES;\n        NSDictionary *lists = record;\n        return TSLibraryRecordKeyCount(bytes) != lists.count;', '        return NO;'),
+    'a record that cannot be understood is read as an empty one': (REPAIR, '        if (!TSLibraryRecordIsUnderstood(record) || format != NSPropertyListXMLFormat_v1_0)\n            return YES;\n        NSDictionary *lists = record;\n        return TSLibraryRecordKeyCount(bytes) != lists.count;', '        return NO;'),
     "a record not as TeXShop writes it is taken as one it understands": (REPAIR, '    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]) && (delivered == nil || TSLibraryNamesAreList(delivered));', '    return YES;'),
     "a Delivered list that is not a list of names is taken as one": (REPAIR, '    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]) && (delivered == nil || TSLibraryNamesAreList(delivered));', '    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]);'),
     "a list of the user's own names with other items is taken as one": (REPAIR, '        if (![item isKindOfClass:NSString.class])\n            return NO;', '        if (![item isKindOfClass:NSString.class])\n            continue;'),
@@ -106,9 +106,15 @@ MUTATIONS = {
     "Settings counts only keys whose start tag ends at once": (STORE, "        if (after == '>' || after == '/' || after == ' ' || after == '\\t' || after == '\\r' || after == '\\n')\n            count++;", "        if (after == '>')\n            count++;"),
     "the list counts only keys whose start tag ends at once": (LIST, "        if (after == '>' || after == '/' || after == ' ' || after == '\\t' || after == '\\r' || after == '\\n')\n            keys++;", "        if (after == '>')\n            keys++;"),
     "a theme of TeXShop's under a name Settings cannot handle is copied": (SUPPORT, '        if (!TSLibraryThemeNameIsFileName(name) || TSLibraryThemeNamesContain(sent, name))', '        if (name.length == 0 || TSLibraryThemeNamesContain(sent, name))'),
+    "the common check takes a record in another format": (REPAIR, '        if (!TSLibraryRecordIsUnderstood(record) || format != NSPropertyListXMLFormat_v1_0)', '        if (!TSLibraryRecordIsUnderstood(record))'),
+    "Settings takes a record in another format": (STORE, ' && format == NSPropertyListXMLFormat_v1_0 ? read : nil;', ' ? read : nil;'),
+    "the list takes a record in another format": (LIST, '    if (format != NSPropertyListXMLFormat_v1_0 || keys != lists.count) return YES;', '    if (keys != lists.count) return YES;'),
+    "the common check takes a name with a noncharacter": (REPAIR, ' ||\n        [name rangeOfCharacterFromSet:TSLibraryNoncharacters()].location != NSNotFound)', ')'),
+    "Settings takes a name with a noncharacter": (STORE, ' ||\n        [title rangeOfCharacterFromSet:TSThemeNoncharacters()].location != NSNotFound) return NO;', ') return NO;'),
+    "the list takes a name with a noncharacter": (LIST, ' ||\n                [name rangeOfCharacterFromSet:noncharacters].location != NSNotFound) return NO;', ') return NO;'),
     "a record with a key given twice is taken as one TeXShop writes": (REPAIR, '        return TSLibraryRecordKeyCount(bytes) != lists.count;', '        return NO;'),
     "Settings writes over a record with a key given twice": (STORE, '            if (lists == nil || TSThemeRecordKeyCount(bytes) != lists.count) {', '            if (lists == nil) {'),
-    "the list takes names of a record with a key given twice as TeXShop's": (LIST, '    if (keys != lists.count) return YES;\n', ''),
+    "the list takes names of a record with a key given twice as TeXShop's": (LIST, '    if (format != NSPropertyListXMLFormat_v1_0 || keys != lists.count) return YES;', '    if (format != NSPropertyListXMLFormat_v1_0) return YES;'),
     "Settings counts the bytes of a name, not as APFS counts it": (STORE, '    return filename != nil && filename.precomposedStringWithCanonicalMapping.length <= NAME_MAX;\n}\nstatic BOOL TSThemeNamesAreList', '    return filename != nil && [filename lengthOfBytesUsingEncoding:NSUTF8StringEncoding] <= NAME_MAX;\n}\nstatic BOOL TSThemeNamesAreList'),
     "the list counts the bytes of a name, not as APFS counts it": (LIST, '            if (filename == nil || filename.precomposedStringWithCanonicalMapping.length > NAME_MAX) return NO;', '            if (filename == nil || [filename lengthOfBytesUsingEncoding:NSUTF8StringEncoding] > NAME_MAX) return NO;'),
     "a record with another key is taken as one TeXShop writes": (REPAIR, '    for (id key in lists)\n        if (![key isEqual:TSBundledThemesDeliveredKey] && ![key isEqual:TSBundledThemesUsersOwnKey])\n            return NO;\n', ''),
@@ -117,7 +123,7 @@ MUTATIONS = {
     "the list takes names of a record with another key as TeXShop's": (LIST, '    for (id other in lists)\n        if (![other isEqual:@"Delivered"] && ![other isEqual:@"UsersOwn"]) return YES;\n', ''),
     "the list takes names of a record with a name too long for a file as TeXShop's": (LIST, '            if (filename == nil || filename.precomposedStringWithCanonicalMapping.length > NAME_MAX) return NO;\n', ''),
     "Settings writes over a record with a name no theme's file can have": (STORE, '        if (!TSThemeTitleIsFileName(name)) return NO;\n', ''),
-    "the list takes names of a record with a name no theme's file can have as TeXShop's": (LIST, "            if (name.length == 0 || [name hasPrefix:@\".\"] || [name rangeOfCharacterFromSet:separators].location != NSNotFound ||\n                [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;\n", ''),
+    "the list takes names of a record with a name no theme's file can have as TeXShop's": (LIST, "            if (name.length == 0 || [name hasPrefix:@\".\"] || [name rangeOfCharacterFromSet:separators].location != NSNotFound ||\n                [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound ||\n                [name rangeOfCharacterFromSet:noncharacters].location != NSNotFound) return NO;\n", ''),
     "Settings writes over a record not as TeXShop writes it": (STORE, '    return TSThemeNamesAreList(lists[@"UsersOwn"]) && (delivered == nil || TSThemeNamesAreList(delivered));', '    return YES;'),
     "the list takes names of a record not as TeXShop writes it as TeXShop's": (LIST, '    if (!namesAreList(lists[@"UsersOwn"]) || (delivered != nil && !namesAreList(delivered))) return YES;\n', ''),
     "the list takes names of a record that cannot be understood as TeXShop's": (LIST, '    if (record == nil || ![record isKindOfClass:NSDictionary.class]) return YES;', '    if (record == nil || ![record isKindOfClass:NSDictionary.class]) return NO;'),
@@ -925,6 +931,10 @@ def reuse_problems(probe, tmp):
               'its list of the user\'s own names given twice, the second key with a space': good.replace(b'</dict>\n</plist>', b'\t<key >UsersOwn</key>\n\t<array/>\n</dict>\n</plist>'),
               'its list of the user\'s own names given twice, the second key with a line break': good.replace(b'</dict>\n</plist>', b'\t<key\n>UsersOwn</key>\n\t<array/>\n</dict>\n</plist>'),
               'another format': plistlib.dumps(lists, fmt=plistlib.FMT_BINARY),
+              # (As many "<key" in its names as it has keys.)
+              'another format, with names like keys': plistlib.dumps({'Delivered': [*lists['Delivered'], 'XML <key> and <key >'], 'UsersOwn': []}, fmt=plistlib.FMT_BINARY),
+              'a noncharacter in a name of the user\'s own': plistlib.dumps({**lists, 'UsersOwn': ['\u5de5\u623f\ufdd0']}),
+              'a noncharacter of another plane in a name of the user\'s own': plistlib.dumps({**lists, 'UsersOwn': ['Solarized\U0001ffff']}),
               'its Delivered list under another key': good.replace(b'<key>Delivered</key>', b'<key>Deliverdd</key>'),
               # (Read without the key, it would leave the theme to its list of the user's own names alone.)
               'its Delivered list under another key and no names of the user\'s own': plistlib.dumps({'Deliverdd': lists['Delivered'], 'UsersOwn': []})}
@@ -1150,7 +1160,8 @@ def source_problems(text):
     # Every theme of TeXShop's has a name Settings can handle (TSLibraryThemeNameIsFileName): one that has not is not copied.
     for f in sorted(THEMES.glob('*.plist')):
         n = unicodedata.normalize('NFC', f.stem)
-        if not n or n.startswith('.') or any(c in '/\\:' or unicodedata.category(c) in ('Cc', 'Cf') for c in n) or len((n + '.plist').encode('utf-16-le')) // 2 > 255:
+        if not n or n.startswith('.') or any(c in '/\\:' or unicodedata.category(c) in ('Cc', 'Cf') or 0xFDD0 <= ord(c) <= 0xFDEF or ord(c) & 0xFFFE == 0xFFFE for c in n) or \
+                len((n + '.plist').encode('utf-16-le')) // 2 > 255:
             problems.append(f"a theme of TeXShop's has a name Settings cannot handle: {f.name}")
     delegate = text[DELEGATE]
     deliver_at, repair_at, update_at = (delegate.find(s) for s in ('TSDeliverBundledThemesAtLaunch();', 'TSLibraryRepairAll();', 'updateBundledThemeColors];'))

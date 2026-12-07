@@ -227,11 +227,26 @@ BOOL TSLibraryPathIsMissing(NSString *path)
     return TSLibraryFolderIsReached(path.stringByDeletingLastPathComponent);
 }
 
+// The noncharacters of Unicode (U+FDD0 to U+FDEF, and the last two of each plane), which APFS does not take in a name.
+static NSCharacterSet *TSLibraryNoncharacters(void)
+{
+    static NSCharacterSet *set;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableCharacterSet *made = [NSMutableCharacterSet characterSetWithRange:NSMakeRange(0xFDD0, 32)];
+        for (NSUInteger plane = 0; plane <= 0x10; plane++)
+            [made addCharactersInRange:NSMakeRange(plane * 0x10000 + 0xFFFE, 2)];
+        set = [made copy];
+    });
+    return set;
+}
+
 BOOL TSLibraryThemeNameIsFileName(NSString *name)
 {
     if (name.length == 0 || [name hasPrefix:@"."] ||
         [name rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:"]].location != NSNotFound ||
-        [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound)
+        [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound ||
+        [name rangeOfCharacterFromSet:TSLibraryNoncharacters()].location != NSNotFound)
         return NO;
     NSString *_Nullable filename = [name stringByAppendingPathExtension:@"plist"];
     return filename != nil && filename.precomposedStringWithCanonicalMapping.length <= NAME_MAX;
@@ -305,11 +320,11 @@ BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
     if (data != nil) {
         // One that cannot be understood is held as one that cannot be read: whose the names were is not known, and it
         // is not written over.
-        // So is one not written as TeXShop writes it: in XML, with each key once (one given twice is read once; a record
-        // in another format has no <key> element).
+        // So is one not written as TeXShop writes it: in XML, with each key once (one given twice is read once).
         NSData *bytes = data;
-        id _Nullable record = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
-        if (!TSLibraryRecordIsUnderstood(record))
+        NSPropertyListFormat format = NSPropertyListXMLFormat_v1_0;
+        id _Nullable record = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:&format error:NULL];
+        if (!TSLibraryRecordIsUnderstood(record) || format != NSPropertyListXMLFormat_v1_0)
             return YES;
         NSDictionary *lists = record;
         return TSLibraryRecordKeyCount(bytes) != lists.count;

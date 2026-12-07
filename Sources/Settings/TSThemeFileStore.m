@@ -56,13 +56,27 @@ static BOOL TSThemeIsMissing(NSURL *url)
         return NO;
     return TSThemeFolderIsReached(url.path.stringByDeletingLastPathComponent ?: @"");
 }
+// The noncharacters of Unicode (U+FDD0 to U+FDEF, and the last two of each plane), which APFS does not take in a name.
+static NSCharacterSet *TSThemeNoncharacters(void)
+{
+    static NSCharacterSet *set;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableCharacterSet *made = [NSMutableCharacterSet characterSetWithRange:NSMakeRange(0xFDD0, 32)];
+        for (NSUInteger plane = 0; plane <= 0x10; plane++)
+            [made addCharactersInRange:NSMakeRange(plane * 0x10000 + 0xFFFE, 2)];
+        set = [made copy];
+    });
+    return set;
+}
 // Whether a title can be the name of a theme's file (URLForTitle:): also not too long for a file's name with the
 // extension (counted as APFS counts it, in UTF-16 units, here of the composed form).
 static BOOL TSThemeTitleIsFileName(NSString *title)
 {
     if (title.length == 0 || [title hasPrefix:@"."] ||
         [title rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:"]].location != NSNotFound ||
-        [title rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;
+        [title rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound ||
+        [title rangeOfCharacterFromSet:TSThemeNoncharacters()].location != NSNotFound) return NO;
     NSString *_Nullable filename = [title stringByAppendingPathExtension:@"plist"];
     return filename != nil && filename.precomposedStringWithCanonicalMapping.length <= NAME_MAX;
 }
@@ -349,10 +363,11 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
         }
         if (original != nil) {
             NSData *bytes = original;
-            id _Nullable read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
+            NSPropertyListFormat format = NSPropertyListXMLFormat_v1_0;
+            id _Nullable read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:&format error:NULL];
             // One that cannot be understood stops it too (TSBundledThemesRecordIsUnreadable): it is not written over.
             // So does one not written as TeXShop writes it: in XML, with each key once.
-            NSDictionary *_Nullable lists = TSThemeRecordIsUnderstood(read) ? read : nil;
+            NSDictionary *_Nullable lists = TSThemeRecordIsUnderstood(read) && format == NSPropertyListXMLFormat_v1_0 ? read : nil;
             if (lists == nil || TSThemeRecordKeyCount(bytes) != lists.count) {
                 recordError = TSThemeStoreError(NSFileReadCorruptFileError, added ?: removed ?: @"");
                 return;

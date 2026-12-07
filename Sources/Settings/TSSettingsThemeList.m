@@ -346,12 +346,13 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
             TSSettingsThemeFolderIsReached(directory.path ?: @"");
         return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);
     }
-    id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+    NSPropertyListFormat format = NSPropertyListXMLFormat_v1_0;
+    id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:&format error:NULL] : nil;
     // One that cannot be understood is held as one that cannot be read.
     if (record == nil || ![record isKindOfClass:NSDictionary.class]) return YES;
     NSDictionary *lists = record;
     // So is one not written as TeXShop writes it: in XML, with each key once (one given twice is read once; in a name,
-    // '<' is written as an entity, and a record in another format has no <key> element).
+    // '<' is written as an entity).
     NSData *bytes = data;
     NSUInteger keys = 0;
     NSData *mark = [NSData dataWithBytes:"<key" length:4];
@@ -367,7 +368,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
             keys++;
         range = NSMakeRange(next, bytes.length - next);
     }
-    if (keys != lists.count) return YES;
+    if (format != NSPropertyListXMLFormat_v1_0 || keys != lists.count) return YES;
     // So is one that is not as TeXShop writes it (TSBundledThemesRecordIsUnreadable): no other key than the two lists,
     // which are lists of names of themes' files.
     for (id other in lists)
@@ -376,11 +377,16 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
         if (value == nil || ![value isKindOfClass:NSArray.class]) return NO;
         NSArray *items = value;
         NSCharacterSet *separators = [NSCharacterSet characterSetWithCharactersInString:@"/\\:"];
+        // The noncharacters of Unicode, which APFS does not take in a name (TSLibraryThemeNameIsFileName).
+        NSMutableCharacterSet *noncharacters = [NSMutableCharacterSet characterSetWithRange:NSMakeRange(0xFDD0, 32)];
+        for (NSUInteger plane = 0; plane <= 0x10; plane++)
+            [noncharacters addCharactersInRange:NSMakeRange(plane * 0x10000 + 0xFFFE, 2)];
         for (id item in items) {
             if (![item isKindOfClass:NSString.class]) return NO;
             NSString *name = item;
             if (name.length == 0 || [name hasPrefix:@"."] || [name rangeOfCharacterFromSet:separators].location != NSNotFound ||
-                [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;
+                [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound ||
+                [name rangeOfCharacterFromSet:noncharacters].location != NSNotFound) return NO;
             NSString *_Nullable filename = [name stringByAppendingPathExtension:@"plist"];
             if (filename == nil || filename.precomposedStringWithCanonicalMapping.length > NAME_MAX) return NO;
         }
