@@ -7,7 +7,7 @@ kinds of brackets, index, footnote, the seven expl3 colors, the five XML colors,
 the fullwidth highlight, the active line, and the brace and content highlights; and the roles of
 regular expressions in the find and replace fields, which take keys of the source (and the marks of errors and
 incompatibilities, which take none). In every bundled theme the six parts of a regular expression have colors
-that can be told apart (Manteuffel has one color for repetitions and groups); the themes of 5.59 show the colors
+that can be told apart (Manteuffel, LiteTheme and SolarizedDark have one color for repetitions and groups); the themes of 5.59 show the colors
 of their keys; a part whose color is changed reads on the background as well as before, and a theme of the user's
 own whose spare colors would not do keeps the colors of its keys.
 Every bundled theme, the reserve copies of Lite and Dark, and made-up themes
@@ -391,7 +391,8 @@ def lab(color):
 
 # In every bundled theme the six parts of a regular expression have colors that can be told apart (the fixture alone
 # would only say that they are as they were). The themes of 5.59 show the colors of their keys, as before: Manteuffel
-# has one color for markers and parentheses.
+# and, after 6.00 RC 6, LiteTheme and SolarizedDark (whose brackets have the color of markers) have one color for markers
+# and parentheses.
 REGEX_KEYS = {'regexCharacterClass': 'SyntaxCommand', 'regexEscape': 'explIntenseFunction', 'regexBackreference': 'explVariable',
               'regexQuantifier': 'SyntaxMarker', 'regexAnchor': 'explFunction', 'regexSymbol': 'SyntaxMarkerParen'}
 FORMER = ('DarkTheme', 'Dracula', 'GLG-Lite', 'LiteTheme', 'Manteuffel', 'PreTeXt-Dark', 'SolarizedDark', 'SolarizedLite',
@@ -418,7 +419,7 @@ for section, colors in shown.items():
     roles = sorted(colors)
     for i, first in enumerate(roles):
         for second in roles[i + 1:]:
-            if name == 'Manteuffel' and {first, second} == {'regexQuantifier', 'regexSymbol'}:
+            if name in ('Manteuffel', 'LiteTheme', 'reserve-LiteTheme', 'SolarizedDark') and {first, second} == {'regexQuantifier', 'regexSymbol'}:
                 continue
             difference = math.dist(lab(colors[first]), lab(colors[second]))
             if difference < 10:
@@ -501,7 +502,7 @@ if problems:
     sys.exit(f'FAIL: {len(problems)} colors of the parts of a regular expression')
 if not args.mutation and not args.update:
     print(f'PASS: in {checked // 2} bundled themes and both appearances the six parts of a regular expression differ in color '
-          '(but repetitions and groups in Manteuffel), and no part reads less well than in the color of its key')
+          '(but repetitions and groups in Manteuffel, LiteTheme and SolarizedDark), and no part reads less well than in the color of its key')
 
 # The system's colors, which the checks above read, are not recorded: they are those of the macOS that runs the test.
 record = (f'# Syntax coloring colors of {len(themes)} themes. Rewrite with run-syntax-color-scheme-golden.py --update.\n'
