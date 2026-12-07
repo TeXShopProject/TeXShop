@@ -76,9 +76,9 @@
 	<false/>
 	<key>EditorInvisibleChar</key>
 	<array>
-		<real>0.352941</real>
-		<real>0.32549</real>
-		<real>0.282353</real>
+		<real>0.368627</real>
+		<real>0.341176</real>
+		<real>0.294118</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorReverseSync</key>

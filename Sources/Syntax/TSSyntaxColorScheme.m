@@ -50,7 +50,8 @@ static const TSSyntaxRoleThemeKey TSSyntaxRoleThemeKeys[] = {
     {TSSyntaxRoleMark, @"SyntaxMarker", TSSyntaxThemeFallbackNone, NO},
     // Regular expressions and replacement templates in the find and replace fields use the colors that the source
     // already has, each with the fallback that its key has there. Escapes take a color that every bundled theme sets
-    // for its own background (not XMLSpecial, the same dark blue in every theme).
+    // for its own background (not XMLSpecial, the same dark blue in the themes of 5.59). Where a theme gives two of
+    // these keys the same color, TSSyntaxSeparateRegexColors chooses another.
     {TSSyntaxRoleRegexCharacterClass, @"SyntaxCommand", TSSyntaxThemeFallbackNone, NO},
     {TSSyntaxRoleRegexEscape, @"explIntenseFunction", TSSyntaxThemeFallbackBuiltIn, NO},
     {TSSyntaxRoleRegexBackreference, @"explVariable", TSSyntaxThemeFallbackBuiltIn, NO},
@@ -84,6 +85,79 @@ static NSColor *_Nullable TSSyntaxThemeColor(NSDictionary *theme, const TSSyntax
             return [support colorFromDictionary:theme andKey:@"SyntaxCommand"];
     }
     return nil;
+}
+
+// How different two colors look: the distance in CIE L*a*b* (D65) of their sRGB values. Two colors less than about
+// ten apart are hard to tell from each other as the colors of text.
+static CGFloat TSSyntaxColorDifference(NSColor *first, NSColor *second)
+{
+    CGFloat lab[2][3];
+    NSColor *colors[2] = {first, second};
+    for (int i = 0; i < 2; i++) {
+        NSColor *rgb = [colors[i] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        if (rgb == nil)
+            return CGFLOAT_MAX;
+        CGFloat linear[3] = {rgb.redComponent, rgb.greenComponent, rgb.blueComponent};
+        for (int j = 0; j < 3; j++)
+            linear[j] = linear[j] <= 0.04045 ? linear[j] / 12.92 : pow((linear[j] + 0.055) / 1.055, 2.4);
+        CGFloat xyz[3] = {(0.4124564 * linear[0] + 0.3575761 * linear[1] + 0.1804375 * linear[2]) / 0.95047,
+                          0.2126729 * linear[0] + 0.7151522 * linear[1] + 0.0721750 * linear[2],
+                          (0.0193339 * linear[0] + 0.1191920 * linear[1] + 0.9503041 * linear[2]) / 1.08883};
+        for (int j = 0; j < 3; j++)
+            xyz[j] = xyz[j] > 0.008856 ? cbrt(xyz[j]) : 7.787 * xyz[j] + 16.0 / 116.0;
+        lab[i][0] = 116.0 * xyz[1] - 16.0;
+        lab[i][1] = 500.0 * (xyz[0] - xyz[1]);
+        lab[i][2] = 200.0 * (xyz[1] - xyz[2]);
+    }
+    return sqrt(pow(lab[0][0] - lab[1][0], 2) + pow(lab[0][1] - lab[1][1], 2) + pow(lab[0][2] - lab[1][2], 2));
+}
+
+static const CGFloat TSSyntaxRegexColorDifference = 10.0;
+
+// The parts of a regular expression are told apart by their colors, but a theme may give the keys of two of them the
+// same color, or nearly: one whose expl3 functions have the color of commands does so for anchors and character
+// classes. Character classes, repetitions and groups keep the colors of commands, markers and parentheses. An escape,
+// a reference or an anchor whose color one of the parts before it has takes the first expl3 color that none of them
+// has, among those that are the color of no part. A theme whose six colors differ is shown as it is.
+static void TSSyntaxSeparateRegexColors(NSMutableDictionary<NSNumber *, NSDictionary<NSAttributedStringKey, id> *> *attributes,
+                                        NSDictionary *theme, BOOL dark)
+{
+    static const TSSyntaxRole kept[] = {TSSyntaxRoleRegexCharacterClass, TSSyntaxRoleRegexQuantifier, TSSyntaxRoleRegexSymbol};
+    static const TSSyntaxRole separated[] = {TSSyntaxRoleRegexEscape, TSSyntaxRoleRegexBackreference, TSSyntaxRoleRegexAnchor};
+    static const TSSyntaxRoleThemeKey spare[] = {
+        {TSSyntaxRoleRegexAnchor, @"explIntenseVariable", TSSyntaxThemeFallbackBuiltIn, NO},
+        {TSSyntaxRoleRegexAnchor, @"explmsg", TSSyntaxThemeFallbackBuiltIn, NO},
+        {TSSyntaxRoleRegexAnchor, @"explmykey", TSSyntaxThemeFallbackBuiltIn, NO},
+        {TSSyntaxRoleRegexAnchor, @"explmykeyArgument", TSSyntaxThemeFallbackBuiltIn, NO},
+    };
+    NSMutableArray<NSColor *> *taken = [NSMutableArray array];
+    BOOL (^isTaken)(NSColor *) = ^BOOL(NSColor *color) {
+        for (NSColor *other in taken)
+            if (TSSyntaxColorDifference(color, other) < TSSyntaxRegexColorDifference)
+                return YES;
+        return NO;
+    };
+    for (size_t i = 0; i < sizeof(kept) / sizeof(kept[0]); i++) {
+        NSColor *color = attributes[@(kept[i])][NSForegroundColorAttributeName];
+        if (color)
+            [taken addObject:color];
+    }
+    for (size_t i = 0; i < sizeof(separated) / sizeof(separated[0]); i++) {
+        NSColor *color = attributes[@(separated[i])][NSForegroundColorAttributeName];
+        if (color == nil)
+            continue;
+        if (isTaken(color)) {
+            for (size_t j = 0; j < sizeof(spare) / sizeof(spare[0]); j++) {
+                NSColor *other = TSSyntaxThemeColor(theme, &spare[j], dark);
+                if (other == nil || isTaken(other))
+                    continue;
+                color = other;
+                attributes[@(separated[i])] = TSSyntaxAttributes(NSForegroundColorAttributeName, color);
+                break;
+            }
+        }
+        [taken addObject:color];
+    }
 }
 
 // Fullwidth characters show the foreground and the background that the theme gives them, if any. A theme made
@@ -129,6 +203,7 @@ static NSDictionary<NSAttributedStringKey, id> *TSSyntaxFullwidthAttributes(NSDi
         attributes[@(entry->role)] = role;
     }
     attributes[@(TSSyntaxRoleFullwidthSymbol)] = TSSyntaxFullwidthAttributes(theme);
+    TSSyntaxSeparateRegexColors(attributes, theme, dark);
 
     TSColorSupport *support = [TSColorSupport sharedInstance];
     // Without its own color, the active line takes the built-in one that the text reads on (TSColorSupport).

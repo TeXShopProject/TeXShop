@@ -6,7 +6,8 @@ dictionaries of syntax coloring: commands, comments, the marker and the three
 kinds of brackets, index, footnote, the seven expl3 colors, the five XML colors,
 the fullwidth highlight, the active line, and the brace and content highlights; and the roles of
 regular expressions in the find and replace fields, which take keys of the source (and the marks of errors and
-incompatibilities, which take none).
+incompatibilities, which take none). In every bundled theme the six parts of a regular expression have colors
+that can be told apart; the themes of 5.59 show the colors of their keys.
 Every bundled theme, the reserve copies of Lite and Dark, and made-up themes
 that lack the newer keys, the basic syntax colors or every key are applied in a light and a dark window. The color
 space, components and alpha of every color are compared with
@@ -19,7 +20,7 @@ unchanged onto a small TSDocument stand-in. No window is created.
   --mutation NAME  check that a change of the colors is detected
 """
 from pathlib import Path
-import argparse, plistlib, re, subprocess, sys, tempfile
+import argparse, math, plistlib, re, subprocess, sys, tempfile
 from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import include_args
 from production_fragments import method
@@ -40,6 +41,12 @@ MUTATIONS = {
     'transparent-fullwidth-background': (SCHEME, 'if (color && color.alphaComponent > 0)', 'if (color)'),
     # The scheme keeps the dictionaries of the roles that it was given, which may change afterwards.
     'shares-inner-dictionaries': (SCHEME, '            copied[role] = [roleAttributes copy];', '            copied[role] = roleAttributes;'),
+    # The parts of a regular expression keep the colors of their keys, the same ones included.
+    'regex-colors-not-separated': (SCHEME, '    TSSyntaxSeparateRegexColors(attributes, theme, dark);\n', ''),
+    # Only colors that are exactly the same count as the same.
+    'regex-near-colors-pass': (SCHEME, 'TSSyntaxRegexColorDifference = 10.0;', 'TSSyntaxRegexColorDifference = 0.001;'),
+    # A part whose color is taken gets the first spare color, taken or not.
+    'regex-spare-color-taken': (SCHEME, 'if (other == nil || isTaken(other))', 'if (other == nil)'),
     # Without fullwidth colors the document gets an empty dictionary, which still takes the fullwidth branch.
     'empty-fullwidth': (COLOR, 'fullwidthAttributes.count ? fullwidthAttributes : nil', 'fullwidthAttributes'),
 }
@@ -285,6 +292,61 @@ if result.returncode:
         print(f'PASS: detected mutation {args.mutation}: {first.strip()}')
         sys.exit(0)
     sys.exit('FAIL: ' + result.stderr)
+
+
+def lab(color):
+    linear = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in color]
+    xyz = ((0.4124564 * linear[0] + 0.3575761 * linear[1] + 0.1804375 * linear[2]) / 0.95047,
+           0.2126729 * linear[0] + 0.7151522 * linear[1] + 0.0721750 * linear[2],
+           (0.0193339 * linear[0] + 0.1191920 * linear[1] + 0.9503041 * linear[2]) / 1.08883)
+    f = [t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116 for t in xyz]
+    return 116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])
+
+
+# In every bundled theme the six parts of a regular expression have colors that can be told apart (the fixture alone
+# would only say that they are as they were). The themes of 5.59 show the colors of their keys, as before: Manteuffel
+# has one color for markers and parentheses.
+REGEX_KEYS = {'regexCharacterClass': 'SyntaxCommand', 'regexEscape': 'explIntenseFunction', 'regexBackreference': 'explVariable',
+              'regexQuantifier': 'SyntaxMarker', 'regexAnchor': 'explFunction', 'regexSymbol': 'SyntaxMarkerParen'}
+FORMER = ('DarkTheme', 'Dracula', 'GLG-Lite', 'LiteTheme', 'Manteuffel', 'PreTeXt-Dark', 'SolarizedDark', 'SolarizedLite',
+          'TransparentTheme', 'reserve-DarkTheme', 'reserve-LiteTheme')
+shown, section = {}, None
+for line in result.stdout.splitlines():
+    if line.startswith('== '):
+        section = line[3:]
+        shown[section] = {}
+    elif line.split()[0] in REGEX_KEYS:
+        shown[section][line.split()[0]] = tuple(float(x) for x in line.split()[3:6])
+problems, checked = [], 0
+for section, colors in shown.items():
+    name = section.rsplit(' ', 1)[0]
+    if name.startswith('made-up-'):
+        continue
+    assert sorted(colors) == sorted(REGEX_KEYS), (section, colors)
+    checked += 1
+    roles = sorted(colors)
+    for i, first in enumerate(roles):
+        for second in roles[i + 1:]:
+            if name == 'Manteuffel' and {first, second} == {'regexQuantifier', 'regexSymbol'}:
+                continue
+            difference = math.dist(lab(colors[first]), lab(colors[second]))
+            if difference < 10:
+                problems.append(f'{section}: {first} and {second} are {difference:.1f} apart')
+    if name in FORMER:
+        for role, key in REGEX_KEYS.items():
+            if any(abs(a - b) > 0.00006 for a, b in zip(colors[role], themes[name][key][:3])):
+                problems.append(f'{section}: {role} is not the color of {key}')
+assert checked == 90, checked
+if problems:
+    for line in problems[:10]:
+        print('FAIL: ' + line)
+    if args.mutation:
+        print(f'PASS: detected mutation {args.mutation}: FAIL: {problems[0]}')
+        sys.exit(0)
+    sys.exit(f'FAIL: {len(problems)} colors of the parts of a regular expression')
+if not args.mutation and not args.update:
+    print(f'PASS: in {checked // 2} bundled themes and both appearances the six parts of a regular expression differ in color')
+
 record = f'# Syntax coloring colors of {len(themes)} themes. Rewrite with run-syntax-color-scheme-golden.py --update.\n' + result.stdout
 if args.update:
     GOLDEN.write_text(record, encoding='utf-8')

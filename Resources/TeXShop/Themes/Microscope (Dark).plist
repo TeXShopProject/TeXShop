@@ -76,9 +76,9 @@
 	<false/>
 	<key>EditorInvisibleChar</key>
 	<array>
-		<real>0.227451</real>
-		<real>0.270588</real>
-		<real>0.345098</real>
+		<real>0.27451</real>
+		<real>0.317647</real>
+		<real>0.392157</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorReverseSync</key>
@@ -234,9 +234,9 @@
 	</array>
 	<key>XMLParameter</key>
 	<array>
-		<real>0.894118</real>
-		<real>0.713725</real>
-		<integer>1</integer>
+		<real>0.996078</real>
+		<real>0.886275</real>
+		<real>0.537255</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLSpecial</key>
