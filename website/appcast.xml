@@ -119,7 +119,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - On macOS 26 and later, TeXShop has the Liquid Glass appearance.
 - On macOS 26 and later, the source and the Preview of the single window are seen blurred under the toolbar, which is divided at the divider between them as in Mail. With the source on the right, the items of the toolbar change sides too. Reported by [MaartenS11](https://github.com/MaartenS11) ([#74](https://github.com/TeXShopProject/TeXShop/issues/74)).
 - The digits of line numbers line up, and the Matrix and LaTeX panels are easier to read in Dark Mode.
-- Comments and other colors of the bundled themes are easier to read.
+- Comments and other colors of the bundled themes are easier to read, and footnotes are easier to tell from commands.
 - Fourteen new themes are based on the themes of CotEditor by 1024jp. A theme added to TeXShop in a new version also appears in the theme list of earlier users; a theme of their own with the same name is kept.
 - Settings → Themes lists the themes: add, duplicate, rename, delete, restore, export and import them there.
 - Settings → Themes can set the color of the selection, and the cursor and the selection can use the system color.

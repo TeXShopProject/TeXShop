@@ -10,17 +10,21 @@
 2. -[TSColorSupport updateBundledThemeColorsInDirectory:after:], compiled unchanged with TSThemeFileStore, run on
    copies of the themes that TeXShop 5.58 put in ~/Library/TeXShop/Themes: every color that the bundled themes changed
    since then is updated, and nothing else; run after the first update on copies that 6.00 beta 1 put there: every
-   color changed since beta 1 is updated, the expl3 colors (which 5.58 did not have) included. A color the user chose, a renamed copy, a theme of the user's own, a key
+   color changed since beta 1 is updated, the expl3 colors (which 5.58 did not have) included; run after the second
+   update on copies that 6.00 RC 6 put there: every color changed since RC 6 is updated, and nothing else. A color the
+   user chose (other than the bundled color of a release in between, which counts as that release's color, as a copy
+   keeps no history), a renamed copy, a theme of the user's own, a key
    the theme lacks and a theme reached through a symbolic link stay; the opacity stays; a second run changes nothing;
    a theme that cannot be read or written leaves the update to be done again; a theme that another TeXShop saves
    right after it is read keeps what was saved (its old colors are still updated).
 3. The table of changes is complete: update 1 holds every color of a bundled theme that differs between 5.58 and
-   6.00 beta 1, from its 5.58 value to its beta 1 value, and update 2 every color that differs between beta 1 and
-   now, from its beta 1 value to its current value. The update runs at launch before the themes are read.
+   6.00 beta 1, from its 5.58 value to its beta 1 value, update 2 every color that differs between beta 1 and
+   RC 6, from its beta 1 value to its RC 6 value, and update 3 every color that differs between RC 6 and now, from its
+   RC 6 value to its current value. The update runs at launch before the themes are read.
 4. Every color drawn as text (the text, syntax, expl3 and XML colors, the console and the log) can be read on its
    background in every bundled theme (contrast at least 4.5), and the expl3 and XML colors also on the content of
-   braces, the active line and the text found by SyncTeX (at least 3); comments are told from the text
-   (color difference CIE76 at least 20); the matching braces are marked in a color that shows on the background (at
+   braces, the active line and the text found by SyncTeX (at least 3); comments are told from the text and footnotes
+   from commands (color difference CIE76 at least 20); the matching braces are marked in a color that shows on the background (at
    least 3); copied images keep their text when their colors are mapped (the foreground of every bundled theme is
    opaque, and TeXShop draws a fully transparent foreground of an earlier copy opaque).
 
@@ -39,8 +43,8 @@ SUPPORT = 'Sources/Editor/TSColorSupport.m'
 DELEGATE = 'Sources/App/TSAppDelegate.m'
 DOCCOLOR = 'Sources/Editor/TSDocument-Color.m'
 BASE = 'db040b9b'  # the import of TeXShop 5.58
-# The bundled themes each update of the table starts from: update 1 from 5.58, update 2 from 6.00 beta 1.
-UPDATES = {1: BASE, 2: '8b9db011'}  # 8b9db011 is the tag v.6.00-beta.1
+# The bundled themes each update of the table starts from: update 1 from 5.58, update 2 from 6.00 beta 1, update 3 from 6.00 RC 6.
+UPDATES = {1: BASE, 2: '8b9db011', 3: '3d914a68'}  # 8b9db011 is the tag v.6.00-beta.1, 3d914a68 the tag v.6.00-rc.6
 LAST = max(UPDATES)
 
 MUTATIONS = {
@@ -55,6 +59,8 @@ MUTATIONS = {
                                     '        NSURL *url = [store.directory URLByAppendingPathComponent:[theme stringByAppendingPathExtension:@"plist"]];'),
     'the LiteTheme content color is left out': (SUPPORT, '    {1, @"LiteTheme", @"EditorHighlightContent",', '    {0, @"LiteTheme", @"EditorHighlightContent",'),
     'the DarkTheme comment is left out of update 2': (SUPPORT, '    {2, @"DarkTheme", @"SyntaxComment",', '    {1, @"DarkTheme", @"SyntaxComment",'),
+    'the SolarizedDark footnote is left out of update 3': (SUPPORT, '    {3, @"SolarizedDark", @"FootnoteColor",', '    {2, @"SolarizedDark", @"FootnoteColor",'),
+    'the LiteTheme brackets are left out': (SUPPORT, '    {3, @"LiteTheme", @"SyntaxMarkerCurly", {0.0, 0.0, 0.0}, {0.02, 0.51, 0.13}},\n', ''),
     'a transparent image foreground stays transparent': (DOCCOLOR, '        foreground = [foreground colorWithAlphaComponent: 1];', ''),
     'the update runs after the themes are read': (DELEGATE,
         '    [[TSColorSupport sharedInstance] updateBundledThemeColors];\n    [[TSColorSupport sharedInstance]  initializeColors];\n',
@@ -161,6 +167,10 @@ def readability_problems(themes):
         comment = theme.get('SyntaxComment')
         if comment and difference(comment, text) < 20:
             problems.append(f'{name}: SyntaxComment too close to the text')
+        # The content of a footnote is told from the commands around it.
+        footnote, command = theme.get('FootnoteColor'), theme.get('SyntaxCommand')
+        if footnote and command and difference(footnote, command) < 20:
+            problems.append(f'{name}: FootnoteColor too close to SyntaxCommand')
         if 'EditorHighlightBraces' in theme and contrast(theme['EditorHighlightBraces'], background) < 3:
             problems.append(f'{name}: EditorHighlightBraces on the background')
         if 'ImageForeground' in theme and theme['ImageForeground'][3] < 1:
@@ -251,27 +261,28 @@ def update_problems(text):
         if run(probe, folder, LAST) != LAST or {p.name: p.read_bytes() for p in folder.iterdir()} != before:
             problems.append('a second run changes the themes')
 
-        # Themes as 6.00 beta 1 left them, after update 1: every color changed since beta 1 is updated, the expl3
-        # colors included, and nothing else.
-        betas = {p.stem: old_theme(p.stem, UPDATES[2]) for p in sorted(THEMES.glob('*.plist'))}
-        betas = {k: v for k, v in betas.items() if v is not None}
-        since = changed_colors(UPDATES[2])
-        folder = tmp / 'beta'
-        folder.mkdir()
-        for theme, colors in betas.items():
-            (folder / f'{theme}.plist').write_bytes(plistlib.dumps(colors))
-        if run(probe, folder, 1) != LAST:
-            problems.append('the update after beta 1 is not reported as done')
-        for theme, old in betas.items():
-            now = plistlib.loads((folder / f'{theme}.plist').read_bytes())
-            for key in set(old) | set(now):
-                expected = since[(theme, key)][1] if (theme, key) in since else old.get(key)
-                value = now.get(key)
-                if isinstance(expected, list):
-                    if not isinstance(value, list) or not close(value, expected) or value[3:] != old[key][3:]:
-                        problems.append(f'beta 1 {theme} {key} is {value}, not {expected}')
-                elif value != expected:
-                    problems.append(f'beta 1 {theme} {key} changed')
+        # Themes as 6.00 beta 1 left them, after update 1, and as 6.00 RC 6 left them, after update 2: every color
+        # changed since then is updated (after beta 1, the expl3 colors included), and nothing else.
+        for done, release in ((1, 'beta 1'), (2, 'RC 6')):
+            betas = {p.stem: old_theme(p.stem, UPDATES[done + 1]) for p in sorted(THEMES.glob('*.plist'))}
+            betas = {k: v for k, v in betas.items() if v is not None}
+            since = changed_colors(UPDATES[done + 1])
+            folder = tmp / f'after{done}'
+            folder.mkdir()
+            for theme, colors in betas.items():
+                (folder / f'{theme}.plist').write_bytes(plistlib.dumps(colors))
+            if run(probe, folder, done) != LAST:
+                problems.append(f'the update after {release} is not reported as done')
+            for theme, old in betas.items():
+                now = plistlib.loads((folder / f'{theme}.plist').read_bytes())
+                for key in set(old) | set(now):
+                    expected = since[(theme, key)][1] if (theme, key) in since else old.get(key)
+                    value = now.get(key)
+                    if isinstance(expected, list):
+                        if not isinstance(value, list) or not close(value, expected) or value[3:] != old[key][3:]:
+                            problems.append(f'{release} {theme} {key} is {value}, not {expected}')
+                    elif value != expected:
+                        problems.append(f'{release} {theme} {key} changed')
 
         # The user's own choices.
         folder = fresh(tmp / 'user')
@@ -301,6 +312,19 @@ def update_problems(text):
             problems.append('a renamed copy is changed')
         if own.read_bytes() != plistlib.dumps(olds['DarkTheme']) or not (folder / 'DarkTheme.plist').is_symlink():
             problems.append('a theme reached through a symbolic link is changed')
+
+        # A color that is the bundled color of a release in between counts as that release's color: 5.58 with the
+        # content color of LiteTheme in RC 6 takes the current color (a copy keeps no history to tell it from a copy
+        # that took the colors of RC 6).
+        folder = tmp / 'between'
+        folder.mkdir()
+        start = dict(olds['LiteTheme'])
+        start['EditorHighlightContent'] = old_theme('LiteTheme', UPDATES[3])['EditorHighlightContent']
+        (folder / 'LiteTheme.plist').write_bytes(plistlib.dumps(start))
+        run(probe, folder, 0)
+        now = plistlib.loads((folder / 'LiteTheme.plist').read_bytes())
+        if not close(now['EditorHighlightContent'], changes[('LiteTheme', 'EditorHighlightContent')][1]):
+            problems.append('a color of a release in between does not take the later colors')
 
         # Another TeXShop saves LiteTheme right after it is read: what it saved stays, and the old colors in it are updated.
         folder = fresh(tmp / 'concurrent')
