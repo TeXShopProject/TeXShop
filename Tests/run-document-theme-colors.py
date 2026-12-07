@@ -128,11 +128,21 @@ MUTATIONS = {
                               '    if (YES)\n        return;\n    [self applySourceSelectionColorToTextView: marked];')],
     'entry-toggle-no-refresh': [(DOCUMENT, '       self.blockCursor = NO;\n    [self refreshReverseSyncMark];\n', '       self.blockCursor = NO;\n')],
     'block-toggle-no-refresh': [(DOCUMENT, '       self.syntaxcolorEntry = YES;\n    [self refreshReverseSyncMark];\n', '       self.syntaxcolorEntry = YES;\n')],
-    # Another change of the selection (Select All from the menu): the mark stays; the sync's own selection ends it; a
-    # second sync keeps the first one's selection; the change is not passed on.
-    'select-all-keeps-mark': [(COLOR, '    else if (!NSEqualRanges(selected, self.reverseSyncRange))\n        [self endReverseSyncSelection];', '    else if (!NSEqualRanges(selected, self.reverseSyncRange))\n        ;')],
-    'sync-selection-ends-mark': [(COLOR, '        self.reverseSyncRange = selected;\n', '        [self endReverseSyncSelection];\n')],
+    # Another change of the selection (Select All from the menu): the mark stays; all the matches of a search, the first
+    # the sync's, keep it; the sync's own selections end it; a second sync keeps the first one's selection; the selection
+    # the sync ends with is never taken; the change is not passed on.
+    'select-all-keeps-mark': [(COLOR, '    if (ranges.count != 1 || !NSEqualRanges(ranges.firstObject.rangeValue, self.reverseSyncRange))\n        [self endReverseSyncSelection];',
+                               '    if (ranges.count != 1 || !NSEqualRanges(ranges.firstObject.rangeValue, self.reverseSyncRange))\n        ;')],
+    'multiple-ranges-keep-mark': [(COLOR, '    if (ranges.count != 1 || !NSEqualRanges(ranges.firstObject.rangeValue, self.reverseSyncRange))',
+                                   '    if (!NSEqualRanges(ranges.firstObject.rangeValue, self.reverseSyncRange))')],
+    'sync-selection-ends-mark': [(COLOR, '    if (![self textSelectionYellow] || aTextView == nil || aTextView != self.reverseSyncTextView\n        || self.reverseSyncRange.location == NSNotFound)',
+                                  '    if (![self textSelectionYellow] || aTextView == nil || aTextView != self.reverseSyncTextView)')],
     'sync-keeps-former-range': [(DOCUMENT, '\tself.reverseSyncRange = NSMakeRange(NSNotFound, 0);\n', '')],
+    'never-settled': [(DOCUMENT, '\t\tdispatch_async(dispatch_get_main_queue(), ^{ [marking settleReverseSyncRange]; });\n', '\t\t(void)marking;\n')],
+    # A line the source no longer has: the selection there is marked; or the sync goes to the line as before.
+    'missing-line-marked': [(COLOR, '    if ([self lineRange: line].length == 0) {\n        [self endReverseSyncSelection];\n        return;\n    }\n', '')],
+    'synctex-to-line-as-before': [(SYNCTEX, '[newDocument reverseSyncToLine: line];', '[newDocument toLine: line];')],
+    'syncold-to-line-as-before': [(SYNCOLD, '[newDocument reverseSyncToLine: line];', '[newDocument toLine: line];')],
     'selection-change-not-passed': [(DOCUMENT, '\t[self reverseSyncSelectionDidChangeIn: [inNotification object]];\n', '')],
     'underline-in-other-color': [(COLOR, 'attributes[NSUnderlineColorAttributeName] = textColor ?: NSColor.textColor;', 'attributes[NSUnderlineColorAttributeName] = NSColor.redColor;')],
     # The underline stays on the selection after the mark ends, on a mark kept into a theme whose mark differs from its
@@ -225,6 +235,11 @@ def check_sources():
         for use in uses:
             if use not in code:
                 failures.append(f'{path} does not read {use}')
+    # A reverse sync that finds no text on its line goes to the line only if the source has it.
+    for path in (SYNCTEX, SYNCOLD):
+        code = live(text[path])
+        if '[newDocument reverseSyncToLine: line];' not in code or 'toLine:' in code:
+            failures.append(f'{path}: the reverse sync goes to a line without asking whether the source has it')
     # A change of the selection of the source reaches the mark; so does turning the highlight of the active line or the
     # block cursor on or off.
     code = live(text[DOCUMENT])
@@ -250,14 +265,15 @@ change_colors = '\n'.join(method(text[COLOR], s) for s in [
     '- (void) applySourceSelectionColorToTextView: (NSTextView *)aTextView', '- (void) applyReverseSyncColorToTextView: (NSTextView *)aTextView',
     '- (void) applyInvisibleCharacterColor', '- (void) applyPreviewColorsFromDictionary: (NSDictionary *)colorDictionary dark: (BOOL)withDarkColors',
     '- (void) previewDidChangeEffectiveAppearance', '- (void) endReverseSyncSelection', '- (void) refreshReverseSyncMark',
-    '- (void) reverseSyncSelectionDidChangeIn: (NSTextView *)aTextView', '- (void)changeColors: (BOOL)toDark;',
+    '- (void) reverseSyncSelectionDidChangeIn: (NSTextView *)aTextView', '- (void) settleReverseSyncRange',
+    '- (void) reverseSyncToLine: (NSInteger)line', '- (void)changeColors: (BOOL)toDark;',
     '- (void) changeColorsUsingDictionary: (NSDictionary *)colorDictionary', '- (void) changeColorsFromNotification:(NSNotification *)notification'])
 window_theme = '\n'.join(method(text[WINDOW], s) for s in [
     '- (NSDictionary *) themeColorsForDark: (BOOL)dark', '- (BOOL) sourceIsDark', '- (void) setWindowTheme: (NSString *)title',
     '- (NSDictionary *) reloadWindowTheme'])
 document = '\n'.join(method(text[DOCUMENT], s) for s in [
     '- (void)highlightContent:(NSString*)range', '- (void)highlightBracesAt:(NSArray*)locations', '- (BOOL) textSelectionYellow',
-    '- (void) setTextSelectionYellow:(BOOL)value'])
+    '- (void) setTextSelectionYellow:(BOOL)value', '- (NSRange) lineRange: (NSInteger)line', '- (void) toLine: (NSInteger) line\n{'])
 syntax = '\n'.join(method(text[SYNTAX], s) for s in [
     '- (BOOL)braceHighlightFits:(NSRange)range inTextView:(NSTextView *)aTextView',
     '- (void)restoreBraceHighlightsIn:(NSTextView *)aTextView range:(NSRange)range'])
@@ -390,6 +406,10 @@ NSDictionary *TSWindowThemeColors(NSString *title) { return Themes[title]; }
 - (void)endReverseSyncSelection;
 - (void)refreshReverseSyncMark;
 - (void)reverseSyncSelectionDidChangeIn:(NSTextView *)aTextView;
+- (void)settleReverseSyncRange;
+- (void)reverseSyncToLine:(NSInteger)line;
+- (NSRange)lineRange:(NSInteger)line;
+- (void)toLine:(NSInteger)line;
 @end
 // The document whose theme was applied last and its color of the invisible characters; only mutations read them.
 TSDocument *TSTestLastThemed;
@@ -400,6 +420,8 @@ NSColor *TSTestLastInvisibleColor;
 
 @implementation TSDocument
 - (NSTextView *)textView { return textView; }
+// As -[TSDocument textViewDidChangeSelection:] passes the change on (the source is checked for the call).
+- (void)textViewDidChangeSelection:(NSNotification *)notification { [self reverseSyncSelectionDidChangeIn:notification.object]; }
 - (void)updateExperimentThemeColors { self.experimentUpdates++; }
 - (void)followThemeWithPreviewAppearance {}
 - (void)resetHighlight:(id)sender { self.highlightsEnded++; }
@@ -529,6 +551,8 @@ static BOOL Underlined(NSTextView *view)
 - (BOOL)isKeyWindow { return YES; }
 - (BOOL)isMainWindow { return YES; }
 @end
+// The next turns of the run loop, which settle the selection a reverse sync made.
+static void Settle(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]]; }
 static NSBitmapImageRep *Drawn(NSView *view)
 {
     NSBitmapImageRep *rep = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
@@ -1036,33 +1060,69 @@ int main(int argc, const char **argv) { @autoreleasepool {
             doc.syntaxcolorEntry = NO;
         }
 
-        // 12. The mark stays on the selection the sync made, through the notice of that selection; another change of the
-        // selection of that part (Select All from the menu, which no click or key in the source ends the mark for) ends
-        // it, underline included. A change in the other part does not; a second sync keeps its own selection.
+        // 12. The selection a sync ends with keeps the mark, also after it selected something else on the way; so does a
+        // change of the selection of the other part, and a second sync's selection. Any other change of the selection of
+        // the part marked ends it, underline included: all the matches of a search, the first the sync's, and Select All
+        // from the menu, which no click or key in the source ends the mark for. A sync to a line the source no longer has
+        // marks nothing and leaves the selection as it was. The document hears of the changes as the delegate of the views.
         Stage = [mode stringByAppendingString:@", a change of the selection after the mark"];
         {
             TSDocument *doc = b;
             ChooseTheme(doc, @"GrayMark");
             NSTextView *marked = doc->textView, *other = marked == doc->textView1 ? doc->textView2 : doc->textView1;
+            id<NSTextViewDelegate> markedDelegate = marked.delegate, otherDelegate = other.delegate;
+            marked.delegate = (id<NSTextViewDelegate>)doc;
+            other.delegate = (id<NSTextViewDelegate>)doc;
             [doc endReverseSyncSelection];
+            marked.selectedRange = NSMakeRange(0, 1);
+            BOOL (^markedOn)(NSRange) = ^BOOL(NSRange range) {
+                return [doc textSelectionYellow] && Underlined(marked) && Same(SelectionBackground(marked), doc.reverseSyncColor)
+                    && NSEqualRanges(marked.selectedRange, range) && NSEqualRanges(doc.reverseSyncRange, range);
+            };
+            BOOL (^ended)(void) = ^BOOL(void) {
+                return ![doc textSelectionYellow] && !Underlined(marked) && Same(SelectionBackground(marked), doc.sourceSelectionColor);
+            };
             [doc setTextSelectionYellow:YES];
             [doc applyReverseSyncColorToTextView:marked];
+            marked.selectedRange = NSMakeRange(1, 5);
             marked.selectedRange = NSMakeRange(2, 3);
-            [doc reverseSyncSelectionDidChangeIn:marked];
-            Check([doc textSelectionYellow] && Underlined(marked) && Same(SelectionBackground(marked), doc.reverseSyncColor),
-                  @"the selection the sync makes keeps the mark");
-            [doc reverseSyncSelectionDidChangeIn:other];
-            Check([doc textSelectionYellow] && Underlined(marked), @"a change of the selection of the other part keeps the mark");
+            Settle();
+            Check(markedOn(NSMakeRange(2, 3)), @"the selection the sync ends with keeps the mark, also after it selected something else");
+            other.selectedRange = NSMakeRange(0, 2);
+            Check(markedOn(NSMakeRange(2, 3)), @"a change of the selection of the other part keeps the mark");
             [doc setTextSelectionYellow:YES];
             [doc applyReverseSyncColorToTextView:marked];
             marked.selectedRange = NSMakeRange(4, 2);
-            [doc reverseSyncSelectionDidChangeIn:marked];
-            Check([doc textSelectionYellow] && Underlined(marked), @"a second sync keeps the mark on its own selection");
+            Settle();
+            Check(markedOn(NSMakeRange(4, 2)), @"a second sync keeps the mark on its own selection");
+            marked.selectedRanges = @[[NSValue valueWithRange:NSMakeRange(4, 2)], [NSValue valueWithRange:NSMakeRange(7, 1)]];
+            Check(ended() && marked.selectedRanges.count == 2,
+                  [NSString stringWithFormat:@"all the matches of a search, the first the sync's, end the mark and its underline (%lu ranges, underlined %d)",
+                   (unsigned long)marked.selectedRanges.count, Underlined(marked)]);
+            [doc setTextSelectionYellow:YES];
+            [doc applyReverseSyncColorToTextView:marked];
+            marked.selectedRange = NSMakeRange(4, 2);
+            Settle();
             [marked selectAll:nil];
-            [doc reverseSyncSelectionDidChangeIn:marked];
-            Check(![doc textSelectionYellow] && !Underlined(marked) && Same(SelectionBackground(marked), doc.sourceSelectionColor),
-                  [NSString stringWithFormat:@"Select All after the sync ends the mark and its underline (selection %@, underlined %d)",
-                   Hex(SelectionBackground(marked)), Underlined(marked)]);
+            Check(ended(), [NSString stringWithFormat:@"Select All after the sync ends the mark and its underline (selection %@, underlined %d)",
+                            Hex(SelectionBackground(marked)), Underlined(marked)]);
+            marked.selectedRange = NSMakeRange(5, 3);
+            [doc setTextSelectionYellow:YES];
+            [doc applyReverseSyncColorToTextView:marked];
+            [doc reverseSyncToLine:9];
+            Settle();
+            Check(ended() && NSEqualRanges(marked.selectedRange, NSMakeRange(5, 3)),
+                  @"a sync to a line the source no longer has marks nothing and leaves the selection as it was");
+            [marked selectAll:nil];
+            Check(ended(), @"Select All after it draws no mark");
+            [doc setTextSelectionYellow:YES];
+            [doc applyReverseSyncColorToTextView:marked];
+            [doc reverseSyncToLine:1];
+            Settle();
+            Check(markedOn([doc lineRange:1]), @"a sync to a line the source has selects the line and marks it");
+            [doc endReverseSyncSelection];
+            marked.delegate = markedDelegate;
+            other.delegate = otherDelegate;
             ChooseTheme(doc, @"LiteTheme");
         }
         [pdf->textWindow close]; [pdf.scrapWindow close];

@@ -421,7 +421,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
             [myTextView scrollRangeToVisible: correctedFoundRange];
         }
         else
-            [newDocument toLine: line];
+            [newDocument reverseSyncToLine: line];
         
         if  (! useFullSplitWindow)
             

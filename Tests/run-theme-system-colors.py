@@ -88,6 +88,8 @@ __ACCEPTS__
 @end
 @implementation Document
 - (id)textView { return textView; }
+// The selection a sync made is not looked at here.
+- (void)settleReverseSyncRange {}
 __YELLOW__
 __APPLY__
 __MARK__

@@ -886,7 +886,7 @@ enum RootCommand
 // line while it is on, is underlined in it too.
 @property (strong) NSColor *reverseSyncTextColor;
 @property (assign) BOOL reverseSyncNearBackground, reverseSyncNearActiveLine;
-// The selection the reverse sync marked; location NSNotFound until the sync selects it.
+// The selection the reverse sync marked; location NSNotFound until the sync has made it.
 @property (assign) NSRange reverseSyncRange;
 @property (strong) NSColor *invisibleCharacterColor;
 @property (strong) NSColor *imageForegroundColor;
@@ -1333,7 +1333,9 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 // Marks the selection of a source view of this document as the reverse sync does, in the color of this document's theme.
 - (void) applyReverseSyncColorToTextView: (NSTextView *)aTextView;
 - (void) refreshReverseSyncMark;
+- (void) settleReverseSyncRange;
 - (void) reverseSyncSelectionDidChangeIn: (NSTextView *)aTextView;
+- (void) reverseSyncToLine: (NSInteger)line;
 // Hands the color of the invisible characters to the layout managers that draw them for this document.
 - (void) applyInvisibleCharacterColor;
 // Takes the colors of the Preview from the theme's colors: its sync mark and the colors of the images copied from it.

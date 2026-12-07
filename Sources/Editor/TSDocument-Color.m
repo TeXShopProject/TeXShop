@@ -136,18 +136,42 @@
     [self applyReverseSyncColorToTextView: marked];
 }
 
-// The selection of a part of the source changed. The first change after the mark is the reverse sync's own, which the
-// mark is on; any later one in that part (Select All from the menu, for instance, which no click or key in the source
-// ends the mark for) ends it, as a click or key does.
+// The reverse sync has made its selection (-setTextSelectionYellow: asks on the next turn of the run loop): the mark is
+// on it from now on. A selection of more than one range is none of the sync's.
+- (void) settleReverseSyncRange
+{
+    NSTextView *marked = self.reverseSyncTextView;
+    if (![self textSelectionYellow] || marked == nil || self.reverseSyncRange.location != NSNotFound)
+        return;
+    NSArray<NSValue *> *ranges = marked.selectedRanges;
+    if (ranges.count == 1)
+        self.reverseSyncRange = ranges.firstObject.rangeValue;
+    else
+        [self endReverseSyncSelection];
+}
+
+// The selection of a part of the source changed. Once the sync's own selection is settled, any other one in the part
+// marked (Select All from the menu, or all the matches of a search, which no click or key in the source ends the mark
+// for) ends the mark, as a click or key does.
 - (void) reverseSyncSelectionDidChangeIn: (NSTextView *)aTextView
 {
-    if (![self textSelectionYellow] || aTextView == nil || aTextView != self.reverseSyncTextView)
+    if (![self textSelectionYellow] || aTextView == nil || aTextView != self.reverseSyncTextView
+        || self.reverseSyncRange.location == NSNotFound)
         return;
-    NSRange selected = aTextView.selectedRange;
-    if (self.reverseSyncRange.location == NSNotFound)
-        self.reverseSyncRange = selected;
-    else if (!NSEqualRanges(selected, self.reverseSyncRange))
+    NSArray<NSValue *> *ranges = aTextView.selectedRanges;
+    if (ranges.count != 1 || !NSEqualRanges(ranges.firstObject.rangeValue, self.reverseSyncRange))
         [self endReverseSyncSelection];
+}
+
+// The reverse sync found a line but no text on it to select. The source may have lost the line since the typesetting:
+// then nothing is marked, and the selection stays as it was.
+- (void) reverseSyncToLine: (NSInteger)line
+{
+    if ([self lineRange: line].length == 0) {
+        [self endReverseSyncSelection];
+        return;
+    }
+    [self toLine: line];
 }
 
 - (void)changeColors: (BOOL)toDark;

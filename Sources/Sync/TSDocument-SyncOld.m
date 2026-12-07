@@ -349,7 +349,7 @@
             [myTextView scrollRangeToVisible: correctedFoundRange];
         }
         else
-            [newDocument toLine: line];
+            [newDocument reverseSyncToLine: line];
         
         if (! useFullSplitWindow)
             [myTextWindow makeKeyAndOrderFront:self];

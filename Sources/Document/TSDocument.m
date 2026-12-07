@@ -11184,6 +11184,12 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 	textSelectionYellow = value;
 	_reverseSyncTextView = value ? textView : nil;
 	self.reverseSyncRange = NSMakeRange(NSNotFound, 0);
+	// The sync selects after it starts the mark, perhaps more than once; the selection it ends with is taken on the next
+	// turn of the run loop.
+	if (value) {
+		__weak typeof(self) marking = self;
+		dispatch_async(dispatch_get_main_queue(), ^{ [marking settleReverseSyncRange]; });
+	}
 }
 
 
