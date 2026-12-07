@@ -517,11 +517,13 @@ int main(int argc, char **argv) { @autoreleasepool {
         }
 
         // Glyphs of every shape stay whole in their box (CheckGlyphMargins), also opened: stacked combining marks above
-        // and below, a Tibetan stack, a wide ligature, a tall cuneiform sign, an emoji, a space of another width.
+        // and below, a Tibetan stack, a wide ligature, a sign whose ink goes past its advance, a tall cuneiform sign,
+        // an emoji, a space of another width.
         struct { NSString *name, *text; } shapes[] = {
             {@"stacked", @"a\u0301\u0302\u0303\u0304\u0306\u0307\u0308\u030A\u0316\u0317\u0318\u0319\u031C\u031D"},
             {@"tibetan", @"\u0F67\u0F90\u0FB5\u0FA8\u0FB3\u0FBA\u0FBC\u0FBB\u0F82"},
             {@"wide", @"\uFDFA"},
+            {@"overhang", @"\uA9C5"},
             {@"cuneiform", @"\U00012031"},
             {@"emspace", @"\u2003"},
             {@"zwj", @"\u200D"},
