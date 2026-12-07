@@ -33,8 +33,6 @@ NS_SWIFT_NAME(MultipleReplaceLibrary)
 /// Writes the samples, translated, into a new folder of sets: in a hidden folder beside it that is then renamed, so
 /// the folder appears complete or not at all, and an existing folder is never replaced. YES when they were written.
 - (BOOL)installSamples;
-/// The file of the set `name`, whether it exists or not.
-- (NSURL *)URLForName:(NSString *)name;
 - (nullable TSRegexMultipleReplace *)setNamed:(NSString *)name error:(NSError **)error;
 - (BOOL)saveSet:(TSRegexMultipleReplace *)set named:(NSString *)name error:(NSError **)error;
 - (BOOL)removeSetNamed:(NSString *)name error:(NSError **)error;

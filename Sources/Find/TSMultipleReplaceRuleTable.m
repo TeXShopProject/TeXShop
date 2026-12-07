@@ -113,8 +113,6 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 @interface TSMultipleReplaceRuleTable ()
 @property (nonatomic, readwrite) NSTableView *tableView;
 @property (nonatomic, copy) NSDictionary<NSNumber *, NSError *> *problems;
-/// The last change could not be saved (its folder cannot be written, say): commitEditing saves it again.
-@property (nonatomic) BOOL changeUnsaved;
 @end
 
 @implementation TSMultipleReplaceRuleTable
@@ -167,7 +165,6 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 - (void)setSet:(nullable TSRegexMultipleReplace *)set
 {
     _set = set;
-    _changeUnsaved = NO; // another set, or the set as it is saved
     if (set != nil) {
         TSRegexMultipleReplace *shown = set;
         self.problems = TSMultipleReplaceProblems(shown);
@@ -235,25 +232,8 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     NSIndexSet *selection = self.tableView.selectedRowIndexes;
     self.set = set;
     [self.tableView selectRowIndexes:selection byExtendingSelection:NO];
-    [self saveChange];
-}
-
-- (void)changeSet:(TSRegexMultipleReplace *)set
-{
-    self.set = set;
-    [self saveChange];
-}
-
-/// Saves the set as it is now through setChangedHandler, and remembers whether it could.
-- (void)saveChange
-{
-    TSRegexMultipleReplace *_Nullable shown = self.set;
-    BOOL saved = YES;
-    if (shown != nil && self.setChangedHandler) {
-        TSRegexMultipleReplace *set = shown;
-        saved = self.setChangedHandler(set);
-    }
-    self.changeUnsaved = !saved;
+    if (self.setChangedHandler)
+        self.setChangedHandler(set);
 }
 
 /// Replaces one rule typed in a cell without making the table again, so that Tab and Shift-Tab go on to the next cell:
@@ -285,7 +265,8 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
                 [self showProblem:self.problems[@(row)] inFindCell:cell field:field];
         }
     }
-    [self saveChange];
+    if (self.setChangedHandler)
+        self.setChangedHandler(set);
 }
 
 - (void)replaceRuleAtIndex:(NSUInteger)index withRule:(TSRegexReplacementRule *)rule
@@ -302,20 +283,12 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     NSTableView *table = self.tableView;
     NSWindow *window = table.window;
     id responder = window.firstResponder;
-    if (window && [responder isKindOfClass:[NSText class]]) {
-        id delegate = ((NSText *)responder).delegate;
-        if ([delegate isKindOfClass:[NSView class]] && [(NSView *)delegate isDescendantOf:table] && ![window makeFirstResponder:table])
-            return NO;
-    }
-    // A change that could not be saved is saved again (the folder may be writable now); until it is, the set stays.
-    if (self.changeUnsaved) {
-        BOOL (^_Nullable saveAgain)(void) = self.saveAgainHandler;
-        if (saveAgain != nil && !saveAgain())
-            self.changeUnsaved = NO;
-        else
-            [self saveChange];
-    }
-    return !self.changeUnsaved;
+    if (!window || ![responder isKindOfClass:[NSText class]])
+        return YES;
+    id delegate = ((NSText *)responder).delegate;
+    if (![delegate isKindOfClass:[NSView class]] || ![(NSView *)delegate isDescendantOf:table])
+        return YES;
+    return [window makeFirstResponder:table];
 }
 
 - (void)addRule
@@ -566,7 +539,8 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     NSIndexSet *selection = self.tableView.selectedRowIndexes;
     self.set = set;
     [self.tableView selectRowIndexes:selection byExtendingSelection:NO];
-    [self saveChange];
+    if (self.setChangedHandler)
+        self.setChangedHandler(set);
 }
 
 - (void)controlTextDidEndEditing:(NSNotification *)notification

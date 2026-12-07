@@ -269,7 +269,7 @@ static void TestHeaders(void)
                                      regularExpressionOptions:TSRegexMultipleReplace.defaultRegularExpressionOptions
                                             replacementSyntax:TSRegexReplacementSyntaxICU];
     __block TSRegexMultipleReplace *saved = nil;
-    rules.setChangedHandler = ^BOOL(TSRegexMultipleReplace *set) { saved = set; return YES; };
+    rules.setChangedHandler = ^(TSRegexMultipleReplace *set) { saved = set; };
     NSButton *plainCase = BadgeIn([table viewAtColumn:caseColumn row:0 makeIfNecessary:YES]);
     NSButton *regexCase = BadgeIn([table viewAtColumn:caseColumn row:1 makeIfNecessary:YES]);
     Check(plainCase.state == NSControlStateValueOff && plainCase.enabled,
@@ -393,7 +393,7 @@ static void TestRuleTable(void)
 {
     TSMultipleReplaceRuleTable *table = [TSMultipleReplaceRuleTable new];
     __block TSRegexMultipleReplace *changed = nil;
-    table.setChangedHandler = ^BOOL(TSRegexMultipleReplace *set) { changed = set; return YES; };
+    table.setChangedHandler = ^(TSRegexMultipleReplace *set) { changed = set; };
     table.set = Set(@[Rule(@"a", @"1", NO, YES), Rule(@"b", @"2", NO, YES), Rule(@"c", @"3", NO, YES), Rule(@"d", @"4", NO, YES)]);
     Check(table.tableView.numberOfRows == 4, @"one row per rule");
     [table moveRulesAtIndexes:[NSIndexSet indexSetWithIndex:3] toRow:0];

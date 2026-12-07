@@ -103,29 +103,13 @@ MUTATIONS = {
         '        for (NSString *identifier in @[TSColumnFind, TSColumnReplace]) {\n            NSInteger column = [table columnWithIdentifier:identifier];\n            NSView *view',
         '        for (NSString *identifier in @[TSColumnFind]) {\n            NSInteger column = [table columnWithIdentifier:identifier];\n            NSView *view'),
     '⚠︎ stays after the pattern is fixed': ('TSMultipleReplaceRuleTable.m', '            [view removeFromSuperview]; // with its constraints', '            (void)view;'),
-    # A set typed in, applied from the Find menu; a change that cannot be saved (fourth audit 1 and 2)
+    # A set typed in, applied from the Find menu; not applied when what is typed cannot be saved (fourth audit 1)
     'the menu applies the set as saved': ('TSMultipleReplaceMenu.m', '        committed = [window commitEditingOfSetNamed:name];\n', '        (void)window;\n'),
     'the menu applies a set it could not save': ('TSMultipleReplaceMenu.m', 'found = committed && [name', 'found = [name'),
     'the set shown is not the set named': ('TSMultipleReplaceWindowController.m', '    if (shown == nil || ![shown isEqualToString:name])\n        return YES;\n', ''),
-    'a change not saved lets another set be shown': ('TSMultipleReplaceRuleTable.m', '    return !self.changeUnsaved;\n}', '    return YES;\n}'),
-    'a change not saved is not saved again': ('TSMultipleReplaceRuleTable.m', '        else\n            [self saveChange];\n    }\n    return !self.changeUnsaved;', '    }\n    return !self.changeUnsaved;'),
-    'the save is taken as done': ('TSMultipleReplaceWindowController.m', '            [self showStatus:error.localizedDescription error:YES];\n            return NO;', '            [self showStatus:error.localizedDescription error:YES];\n            return YES;'),
-    # An option refused while a change cannot be saved (fifth audit 2)
-    'a refused option keeps its check box': ('TSMultipleReplaceWindowController.m',
-        '                [changed reloadTextualOptions:kept.textualOptions regularExpressionOptions:kept.regularExpressionOptions replacementSyntax:kept.replacementSyntax];\n',
-        '                (void)kept;\n'),
-    # Renaming and importing while a change cannot be saved (sixth audit 1 and 2)
-    'another set is renamed while the change cannot be saved': ('TSMultipleReplaceWindowController.m',
-        '    if (![self.ruleTable commitEditing]) {\n        field.stringValue = old;\n        return;\n    }\n', ''),
-    'the set shown takes the name of another set renamed': ('TSMultipleReplaceWindowController.m',
-        '    if (shown != nil && [shown isEqualToString:old])\n', '    if (shown != nil)\n'),
-    'Import… makes a set while the change cannot be saved': ('TSMultipleReplaceWindowController.m',
-        '- (void)importSet:(id)sender\n{\n    if (![self.ruleTable commitEditing])\n        return;\n', '- (void)importSet:(id)sender\n{\n'),
-    # Saving again after the file was renamed or replaced outside (seventh audit 1)
-    'a change is saved again into whatever file has the name': ('TSMultipleReplaceWindowController.m',
-        '        if (current != nil && [current isEqualToData:file])\n            return YES;', '        return YES;'),
-    'the file saved is not taken again': ('TSMultipleReplaceWindowController.m',
-        '        self.shownFile = TSFileIdentity([self.library URLForName:name]);\n    }\n    [self showProblems];', '    }\n    [self showProblems];'),
+    'the save of the typing is not looked at': ('TSMultipleReplaceWindowController.m',
+        '    return [self.ruleTable commitEditing] && !self.saveFailed;', '    return [self.ruleTable commitEditing];'),
+    'an earlier failed save refuses the menu': ('TSMultipleReplaceWindowController.m', '    self.saveFailed = NO;\n    return', '    return'),
     # Changes made while a cell is typed in; Escape while composing (third audit 1 and its notes)
     'a check box changes the rule as it was before the typing': ('TSMultipleReplaceRuleTable.m',
         '    if (![self commitEditing]) {\n        box.state = ', '    if (NO) {\n        box.state = '),
@@ -133,7 +117,7 @@ MUTATIONS = {
     '− loses what is typed': ('TSMultipleReplaceRuleTable.m', '    if (![self commitEditing])\n        return;\n    NSIndexSet *selected', '    NSIndexSet *selected'),
     'moving rules loses what is typed': ('TSMultipleReplaceRuleTable.m', 'indexes.count == 0 || ![self commitEditing])', 'indexes.count == 0)'),
     'another set loses what is typed': ('TSMultipleReplaceWindowController.m', '    if (![self.ruleTable commitEditing]) {\n        if (shown != nil) {', '    if (NO) {\n        if (shown != nil) {'),
-    'the typing is not ended': ('TSMultipleReplaceRuleTable.m', 'isDescendantOf:table] && ![window makeFirstResponder:table])', 'isDescendantOf:table] && NO)'),
+    'the typing is not ended': ('TSMultipleReplaceRuleTable.m', '    return [window makeFirstResponder:table];', '    return YES;'),
     'Escape while composing is let through': ('TSMultipleReplaceRuleTable.m',
         '    if (commandSelector == @selector(cancelOperation:) && [control isKindOfClass:[NSTextField class]]) {',
         '    if (commandSelector == @selector(cancelOperation:) && !textView.hasMarkedText && [control isKindOfClass:[NSTextField class]]) {'),

@@ -1299,7 +1299,8 @@ static void SetWritable(NSURL *directory, BOOL writable)
 }
 
 /// Find > Multiple Replace > a set, while a rule of that set is typed in in its window: the text is replaced with what
-/// is typed; when what is typed cannot be saved, nothing is replaced. Another set is applied as it is saved.
+/// is typed; when what is typed cannot be saved, nothing is replaced, and nothing is kept to be saved later. Another set
+/// is applied as it is saved.
 static void TestMenuWhileTyping(void)
 {
     TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:TemporaryDirectory()];
@@ -1343,294 +1344,27 @@ static void TestMenuWhileTyping(void)
           [NSString stringWithFormat:@"the set typed in is not applied from the menu when it cannot be saved (%@)", view.string]);
     SetWritable(library.directory, YES);
 
-    // Saved now: the menu applies what was typed.
+    // The folder can be written again: the menu applies the set as it is saved (what could not be saved is not saved
+    // again, as when the window does not refuse).
     apply(@"Rules");
-    Check([view.string isEqualToString:@"NEW other"] && [[library setNamed:@"Rules" error:NULL].rules[0].replaceString isEqualToString:@"NEW"],
+    Check([view.string isEqualToString:@"OLD other"] && [[library setNamed:@"Rules" error:NULL].rules[0].replaceString isEqualToString:@"OLD"],
+          [NSString stringWithFormat:@"once the folder can be written, the menu applies the set as saved, and nothing is saved again (%@)", view.string]);
+
+    // Typed in again: saved, and applied as typed.
+    view.string = @"token other";
+    typing = TypeInRule(window, @"replace", 0, @"NEWER", YES);
+    apply(@"Rules");
+    Check([view.string isEqualToString:@"NEWER other"] && [[library setNamed:@"Rules" error:NULL].rules[0].replaceString isEqualToString:@"NEWER"],
           [NSString stringWithFormat:@"the menu applies the set as it is typed in its window (%@)", view.string]);
 
     // Another set while Rules is typed in: applied as saved, and the typing goes on.
     typing = TypeInRule(window, @"replace", 0, @"X", NO);
     apply(@"Other");
-    Check([view.string isEqualToString:@"NEW done"] && window.window.firstResponder == typing && [typing.string isEqualToString:@"NEWX"],
+    Check([view.string isEqualToString:@"NEWER done"] && window.window.firstResponder == typing && [typing.string isEqualToString:@"NEWERX"],
           [NSString stringWithFormat:@"another set is applied as saved, and the typing in the set shown goes on (%@)", view.string]);
     [window.window makeFirstResponder:window.ruleTable.tableView];
     TSAdvancedFindController.testTargetTextView = nil;
     [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
-}
-
-/// What is typed in a rule cannot be saved (the folder cannot be written): choosing another set keeps the set, what was
-/// typed and the error; once the folder can be written, the other set is shown and the first has what was typed.
-static void TestSavingFailsWhileTyping(void)
-{
-    TSMultipleReplaceLibrary *library = nil;
-    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
-    [library saveSet:[[TSRegexMultipleReplace alloc] initWithRules:@[Rule(@"o", @"p", NO, YES)] textualOptions:TSRegexFindDefaultOptions
-                                         regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
-                                                replacementSyntax:TSRegexReplacementSyntaxICU] named:@"Other" error:NULL];
-    [window reloadSets];
-    [window selectSetNamed:@"Rules"];
-    [window.window.contentView layoutSubtreeIfNeeded];
-    NSTextView *typing = TypeInRule(window, @"replace", 0, @"CANNOT_SAVE", YES);
-    SetWritable(library.directory, NO);
-    [window selectSetNamed:@"Other"];
-    NSString *saved = [library setNamed:@"Rules" error:NULL].rules[0].replaceString;
-    Check(typing && [window.selectedSetName isEqualToString:@"Rules"] && [window.ruleTable.set.rules[0].replaceString isEqualToString:@"CANNOT_SAVE"]
-          && [saved isEqualToString:@"$1$2"] && window.statusField.stringValue.length > 0,
-          [NSString stringWithFormat:@"another set is not shown while what was typed cannot be saved; it and the error stay (%@, %@)",
-                                     window.selectedSetName, window.statusField.stringValue]);
-    // The check box of a rule cannot change it either.
-    NSTableView *table = window.ruleTable.tableView;
-    NSView *cell = table.numberOfRows > 1 ? [table viewAtColumn:[table columnWithIdentifier:@"enabled"] row:1 makeIfNecessary:NO] : nil;
-    NSButton *box = nil;
-    for (NSView *view in cell.subviews)
-        if ([view isKindOfClass:[NSButton class]])
-            box = (NSButton *)view;
-    [box accessibilityPerformPress];
-    Check(box && box.state == NSControlStateValueOn && window.ruleTable.set.rules[1].enabled, @"nor is a rule turned off");
-
-    SetWritable(library.directory, YES);
-    [window selectSetNamed:@"Other"];
-    Check([window.selectedSetName isEqualToString:@"Other"] && [window.ruleTable.set.rules[0].findString isEqualToString:@"o"]
-          && window.statusField.stringValue.length == 0, @"once the folder can be written, the other set is shown");
-    [window selectSetNamed:@"Rules"];
-    Check([window.ruleTable.set.rules[0].replaceString isEqualToString:@"CANNOT_SAVE"]
-          && [[library setNamed:@"Rules" error:NULL].rules[0].replaceString isEqualToString:@"CANNOT_SAVE"],
-          @"and the first set has what was typed, read from its file");
-    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
-}
-
-/// An option of the set pressed while a change cannot be saved: the first change is in the set (its saving failed);
-/// a later one is refused and its check box shows the set again; once the folder can be written, another option
-/// saves both changes made, not the refused one.
-static void TestOptionsWhileSavingFails(void)
-{
-    TSMultipleReplaceLibrary *library = nil;
-    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
-    NSView *options = [window makeOptionsView];
-    NSButton *(^box)(TSRegexFindOptions) = ^NSButton *(TSRegexFindOptions bit) {
-        NSMutableArray<NSView *> *pending = [NSMutableArray arrayWithObject:options];
-        while (pending.count > 0) {
-            NSView *view = pending.lastObject;
-            [pending removeLastObject];
-            [pending addObjectsFromArray:view.subviews];
-            if ([view isKindOfClass:[NSButton class]] && [view.identifier isEqualToString:@"text"] && ((NSButton *)view).tag == (NSInteger)bit)
-                return (NSButton *)view;
-        }
-        return nil;
-    };
-    NSButton *words = box(TSRegexFindWholeWord), *diacritics = box(TSRegexFindIgnoreDiacritics), *width = box(TSRegexFindIgnoreWidth);
-    TSRegexFindOptions (^saved)(void) = ^TSRegexFindOptions { return [library setNamed:@"Rules" error:NULL].textualOptions; };
-    Check(words && diacritics && width && !(window.ruleTable.set.textualOptions & (TSRegexFindWholeWord | TSRegexFindIgnoreDiacritics | TSRegexFindIgnoreWidth)),
-          @"the options of the set have their check boxes, off");
-    SetWritable(library.directory, NO);
-    [words accessibilityPerformPress];
-    Check(words.state == NSControlStateValueOn && (window.ruleTable.set.textualOptions & TSRegexFindWholeWord) && !(saved() & TSRegexFindWholeWord)
-          && window.statusField.stringValue.length > 0, @"an option turned on while the folder cannot be written is in the set, not saved, and the error is shown");
-    [diacritics accessibilityPerformPress];
-    Check(diacritics.state == NSControlStateValueOff && diacritics.enabled && !(window.ruleTable.set.textualOptions & TSRegexFindIgnoreDiacritics)
-          && words.state == NSControlStateValueOn && window.statusField.stringValue.length > 0,
-          [NSString stringWithFormat:@"another option is refused until the first change is saved: its check box shows the set again (%ld)", (long)diacritics.state]);
-    SetWritable(library.directory, YES);
-    [width accessibilityPerformPress];
-    TSRegexFindOptions stored = saved();
-    Check((stored & TSRegexFindWholeWord) && (stored & TSRegexFindIgnoreWidth) && !(stored & TSRegexFindIgnoreDiacritics) && stored == window.ruleTable.set.textualOptions,
-          [NSString stringWithFormat:@"once it can be written, another option saves the set as its check boxes show it (%lu)", (unsigned long)stored]);
-    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
-}
-
-@interface TSMultipleReplaceWindowController (TestImport)
-- (void)importSet:(id)sender;
-@end
-
-static void SetLocked(NSURL *file, BOOL locked)
-{
-    [NSFileManager.defaultManager setAttributes:@{NSFileImmutable: @(locked)} ofItemAtPath:file.path error:NULL];
-}
-
-static NSUInteger ImportSheets;
-static NSArray<NSURL *> *ImportURLs;
-static void AnswerImportSheet(id panel, SEL selector, NSWindow *window, void (^handler)(NSModalResponse))
-{
-    ImportSheets++;
-    handler(NSModalResponseOK);
-}
-static NSArray<NSURL *> *ChosenImportURLs(id panel, SEL selector) { return ImportURLs; }
-
-/// A change of the rules shown that cannot be saved (Rules.json locked): renaming another set, or importing a file,
-/// does nothing and keeps the change and the error; once the file can be written, the change is saved first, and the
-/// other set keeps its own rules under its new name, the import makes one set and shows it.
-static void TestRenameAndImportWhileSavingFails(void)
-{
-    TSMultipleReplaceLibrary *library = nil;
-    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
-    [library saveSet:[[TSRegexMultipleReplace alloc] initWithRules:@[Rule(@"XX", @"YY", NO, YES)] textualOptions:TSRegexFindDefaultOptions
-                                         regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
-                                                replacementSyntax:TSRegexReplacementSyntaxICU] named:@"Other" error:NULL];
-    [window reloadSets];
-    [window selectSetNamed:@"Rules"];
-    NSWindow *panel = window.window;
-    [panel.contentView layoutSubtreeIfNeeded];
-    NSURL *rulesFile = [library.directory URLByAppendingPathComponent:@"Rules.json"];
-    NSURL *(^file)(NSString *) = ^NSURL *(NSString *name) { return [library.directory URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"json"]]; };
-    BOOL (^exists)(NSString *) = ^BOOL(NSString *name) { return [NSFileManager.defaultManager fileExistsAtPath:file(name).path]; };
-    TSRegexMultipleReplace *(^saved)(NSString *) = ^TSRegexMultipleReplace *(NSString *name) {
-        NSData *data = [NSData dataWithContentsOfURL:file(name)];
-        return data ? [[TSRegexMultipleReplace alloc] initWithJSONData:data error:NULL] : nil;
-    };
-    SetLocked(rulesFile, YES);
-    TypeInRule(window, @"replace", 0, @"PENDING", YES);
-    [panel makeFirstResponder:window.ruleTable.tableView];
-    NSString *error = window.statusField.stringValue;
-    Check(error.length > 0 && [window.ruleTable.set.rules[0].replaceString isEqualToString:@"PENDING"] && [saved(@"Rules").rules[0].replaceString isEqualToString:@"$1$2"],
-          @"a change of Rules that cannot be saved (Rules.json locked) is in the table, with the error");
-
-    // Renaming Other in the list: its field, typed in, and Return.
-    id list = [window valueForKey:@"setTable"];
-    NSTableView *sets = [list isKindOfClass:[NSTableView class]] ? list : nil;
-    NSTextField *(^nameField)(NSString *) = ^NSTextField *(NSString *name) {
-        NSInteger row = -1;
-        for (NSInteger i = 0; i < sets.numberOfRows; i++) {
-            NSView *cell = [sets viewAtColumn:0 row:i makeIfNecessary:YES];
-            for (NSView *view in cell.subviews)
-                if ([view isKindOfClass:[NSTextField class]] && [((NSTextField *)view).stringValue isEqualToString:name])
-                    row = i;
-        }
-        NSView *cell = row >= 0 ? [sets viewAtColumn:0 row:row makeIfNecessary:YES] : nil;
-        for (NSView *view in cell.subviews)
-            if ([view isKindOfClass:[NSTextField class]])
-                return (NSTextField *)view;
-        return nil;
-    };
-    void (^rename)(NSString *, NSString *) = ^(NSString *from, NSString *to) {
-        NSTextField *field = nameField(from);
-        [panel makeFirstResponder:field];
-        NSResponder *responder = panel.firstResponder;
-        NSTextView *editor = [responder isKindOfClass:[NSTextView class]] ? (NSTextView *)responder : nil;
-        [editor setSelectedRange:NSMakeRange(0, editor.string.length)];
-        [editor insertText:to replacementRange:editor.selectedRange];
-        [editor keyDown:Key(panel, @"\r", 36)];
-        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
-    };
-    rename(@"Other", @"Other-New");
-    Check(exists(@"Other") && !exists(@"Other-New") && [saved(@"Other").rules[0].findString isEqualToString:@"XX"] && nameField(@"Other") != nil
-          && [window.selectedSetName isEqualToString:@"Rules"] && [window.ruleTable.set.rules[0].replaceString isEqualToString:@"PENDING"]
-          && [window.statusField.stringValue isEqualToString:error],
-          [NSString stringWithFormat:@"another set is not renamed while Rules cannot be saved; its name, the change and the error stay (%@)", window.selectedSetName]);
-
-    // Import…: no sheet, no file.
-    NSURL *incoming = [library.directory.URLByDeletingLastPathComponent URLByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingString:@"-in"]];
-    [NSFileManager.defaultManager createDirectoryAtURL:incoming withIntermediateDirectories:YES attributes:nil error:NULL];
-    incoming = [incoming URLByAppendingPathComponent:@"Incoming.txt"];
-    [@"alpha\tbeta\n" writeToURL:incoming atomically:YES encoding:NSUTF8StringEncoding error:NULL];
-    SEL sheet = @selector(beginSheetModalForWindow:completionHandler:), urls = @selector(URLs);
-    Method sheetMethod = class_getInstanceMethod(NSOpenPanel.class, sheet), urlsMethod = class_getInstanceMethod(NSOpenPanel.class, urls);
-    IMP originalSheet = method_getImplementation(sheetMethod), originalURLs = method_getImplementation(urlsMethod);
-    class_replaceMethod(NSOpenPanel.class, sheet, (IMP)AnswerImportSheet, method_getTypeEncoding(sheetMethod));
-    class_replaceMethod(NSOpenPanel.class, urls, (IMP)ChosenImportURLs, method_getTypeEncoding(urlsMethod));
-    ImportSheets = 0;
-    ImportURLs = @[incoming];
-    [window importSet:nil];
-    Check(ImportSheets == 0 && !exists(@"Incoming") && [window.selectedSetName isEqualToString:@"Rules"] && [window.statusField.stringValue isEqualToString:error],
-          [NSString stringWithFormat:@"Import… asks for no file and makes no set while Rules cannot be saved (%lu)", (unsigned long)ImportSheets]);
-
-    // Rules can be written: the change is saved first, then Other is renamed and shown with its own rule.
-    SetLocked(rulesFile, NO);
-    rename(@"Other", @"Other-New");
-    Check(!exists(@"Other") && [saved(@"Other-New").rules count] == 1 && [saved(@"Other-New").rules[0].findString isEqualToString:@"XX"]
-          && [saved(@"Rules").rules[0].replaceString isEqualToString:@"PENDING"],
-          @"once Rules can be written, renaming Other saves Rules and keeps Other's own rule under its new name");
-    Check([window.selectedSetName isEqualToString:@"Other-New"] && [window.ruleTable.set.rules[0].findString isEqualToString:@"XX"],
-          [NSString stringWithFormat:@"the set renamed is shown with its own rules (%@, %@)", window.selectedSetName, window.ruleTable.set.rules[0].findString]);
-    [window selectSetNamed:@"Rules"];
-    Check([saved(@"Other-New").rules[0].findString isEqualToString:@"XX"] && [window.ruleTable.set.rules[0].replaceString isEqualToString:@"PENDING"],
-          @"and choosing Rules again writes nothing in it");
-    // The set shown renamed keeps its rules.
-    rename(@"Rules", @"Rules-New");
-    Check([window.selectedSetName isEqualToString:@"Rules-New"] && [window.ruleTable.set.rules[0].replaceString isEqualToString:@"PENDING"]
-          && [saved(@"Rules-New").rules[0].replaceString isEqualToString:@"PENDING"], @"renaming the set shown keeps it shown with its rules");
-
-    // One Import makes one set, shown.
-    [window importSet:nil];
-    Check(ImportSheets == 1 && exists(@"Incoming") && !exists(@"Incoming 2") && [window.selectedSetName isEqualToString:@"Incoming"]
-          && [saved(@"Incoming").rules[0].findString isEqualToString:@"alpha"],
-          [NSString stringWithFormat:@"once it can be written, one Import makes one set and shows it (%lu, %@)", (unsigned long)ImportSheets, window.selectedSetName]);
-    class_replaceMethod(NSOpenPanel.class, sheet, originalSheet, method_getTypeEncoding(sheetMethod));
-    class_replaceMethod(NSOpenPanel.class, urls, originalURLs, method_getTypeEncoding(urlsMethod));
-    SetLocked(rulesFile, NO);
-    [NSFileManager.defaultManager removeItemAtURL:incoming.URLByDeletingLastPathComponent error:NULL];
-    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
-}
-
-/// A change of Rules that could not be saved (Rules.json locked) is saved again only into the file it was read from or
-/// last saved in. When that file was renamed outside TeXShop, and another set took its name or not, the change is given
-/// up as if it had never been kept: no other set's file is written and no Rules.json is made. With the same file
-/// unlocked, the change is saved, also after an earlier change was saved (an atomic save makes a new file).
-static void TestSavingAgainAfterOutsideChanges(void)
-{
-    NSFileManager *manager = NSFileManager.defaultManager;
-    for (NSString *outside in @[@"reused", @"renamed", @"unlocked"]) {
-        TSMultipleReplaceLibrary *library = nil;
-        TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
-        TSRegexMultipleReplace *(^oneRule)(NSString *, NSString *) = ^TSRegexMultipleReplace *(NSString *find, NSString *replace) {
-            return [[TSRegexMultipleReplace alloc] initWithRules:@[Rule(find, replace, NO, YES)] textualOptions:TSRegexFindDefaultOptions
-                                        regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
-                                               replacementSyntax:TSRegexReplacementSyntaxICU];
-        };
-        [library saveSet:oneRule(@"XX", @"YY") named:@"Other" error:NULL];
-        [library saveSet:oneRule(@"RESERVE", @"KEEP") named:@"Reserve" error:NULL];
-        [window reloadSets];
-        [window selectSetNamed:@"Rules"];
-        NSWindow *panel = window.window;
-        [panel.contentView layoutSubtreeIfNeeded];
-        NSURL *(^file)(NSString *) = ^NSURL *(NSString *name) { return [library.directory URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"json"]]; };
-        TSRegexMultipleReplace *(^saved)(NSString *) = ^TSRegexMultipleReplace *(NSString *name) {
-            NSData *data = [NSData dataWithContentsOfURL:file(name)];
-            return data ? [[TSRegexMultipleReplace alloc] initWithJSONData:data error:NULL] : nil;
-        };
-        BOOL unlocked = [outside isEqualToString:@"unlocked"];
-        if (unlocked) {
-            // A change saved first: Rules.json is a new file.
-            TypeInRule(window, @"replace", 0, @"FIRST", YES);
-            [panel makeFirstResponder:window.ruleTable.tableView];
-            Check([saved(@"Rules").rules[0].replaceString isEqualToString:@"FIRST"], @"a change of Rules is saved");
-        }
-        SetLocked(file(@"Rules"), YES);
-        TypeInRule(window, @"replace", 0, @"PENDING", YES);
-        [panel makeFirstResponder:window.ruleTable.tableView];
-        NSString *before = unlocked ? @"FIRST" : @"$1$2";
-        Check(window.statusField.stringValue.length > 0 && [saved(@"Rules").rules[0].replaceString isEqualToString:before],
-              [NSString stringWithFormat:@"%@: the change of Rules cannot be saved while Rules.json is locked", outside]);
-        SetLocked(file(@"Rules"), NO);
-        if (!unlocked)
-            [manager moveItemAtURL:file(@"Rules") toURL:file(@"Moved") error:NULL];
-        if ([outside isEqualToString:@"reused"])
-            [manager moveItemAtURL:file(@"Reserve") toURL:file(@"Rules") error:NULL];
-        // Find > Multiple Replace > Edit… reads the folder again; then another set is chosen in the list.
-        [window reloadSets];
-        [window selectSetNamed:@"Other"];
-        if ([outside isEqualToString:@"reused"]) {
-            Check(saved(@"Rules").rules.count == 1 && [saved(@"Rules").rules[0].findString isEqualToString:@"RESERVE"]
-                  && [saved(@"Moved").rules[0].replaceString isEqualToString:@"$1$2"],
-                  [NSString stringWithFormat:@"Rules.json renamed and Reserve.json renamed Rules.json outside: Reserve keeps its rule (%lu rules, %@)",
-                                             (unsigned long)saved(@"Rules").rules.count, saved(@"Rules").rules[0].findString]);
-            Check([window.selectedSetName isEqualToString:@"Other"] && window.statusField.stringValue.length == 0,
-                  [NSString stringWithFormat:@"and Other is shown without the error (%@, %@)", window.selectedSetName, window.statusField.stringValue]);
-        } else if ([outside isEqualToString:@"renamed"]) {
-            Check(![manager fileExistsAtPath:file(@"Rules").path] && [saved(@"Moved").rules[0].replaceString isEqualToString:@"$1$2"]
-                  && [saved(@"Other").rules[0].findString isEqualToString:@"XX"],
-                  @"Rules.json renamed Moved.json outside: no Rules.json is made, Moved and Other keep their rules");
-            Check([window.selectedSetName isEqualToString:@"Other"] && window.statusField.stringValue.length == 0
-                  && [library.setNames isEqualToArray:@[@"Moved", @"Other", @"Reserve"]],
-                  [NSString stringWithFormat:@"and Other is shown without the error, beside Moved and Reserve (%@)", [library.setNames componentsJoinedByString:@", "]]);
-        } else {
-            Check([saved(@"Rules").rules[0].replaceString isEqualToString:@"PENDING"] && [saved(@"Other").rules[0].findString isEqualToString:@"XX"]
-                  && [window.selectedSetName isEqualToString:@"Other"],
-                  [NSString stringWithFormat:@"the same Rules.json unlocked: choosing Other saves the change in it (%@)", saved(@"Rules").rules[0].replaceString]);
-        }
-        for (NSString *name in library.setNames)
-            SetLocked(file(name), NO);
-        [manager removeItemAtURL:library.directory error:NULL];
-    }
 }
 
 #pragma mark Layout and images
@@ -1805,10 +1539,6 @@ int main(int argc, const char *argv[])
             TestEscapeWhileComposing();
             TestChangesWhileTyping();
             TestMenuWhileTyping();
-            TestSavingFailsWhileTyping();
-            TestOptionsWhileSavingFails();
-            TestRenameAndImportWhileSavingFails();
-            TestSavingAgainAfterOutsideChanges();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"layout"]) {
             TestMessagesFit(language);

@@ -8,7 +8,6 @@
 #import "TSAdvancedFindOptionsForm.h"
 #import "TSAdvancedFindHighlights.h"
 #import "TSListBottomBar.h"
-#include <sys/stat.h>
 
 #define TSLocalized TSAdvancedFindLocalized
 
@@ -35,9 +34,6 @@
 @interface TSMultipleReplaceWindowController () <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSUserInterfaceValidations, NSMenuDelegate>
 @property (nonatomic, readwrite) TSMultipleReplaceRuleTable *ruleTable;
 @property (nonatomic, readwrite, copy, nullable) NSString *selectedSetName;
-/// The file the set shown was read from or last saved in (device and inode): a change that could not be saved is
-/// saved again only into that file.
-@property (nonatomic, copy, nullable) NSData *shownFile;
 @property (nonatomic, readwrite) NSTextField *statusField;
 @property (nonatomic) NSTableView *setTable;
 @property (nonatomic, copy) NSArray<NSString *> *setNames;
@@ -57,6 +53,8 @@
 /// NO when the theme's background is dark and the table light, or the other way round: the theme's colors, made for
 /// its own background, are not drawn on the rows, which have the table's.
 @property (nonatomic) BOOL cellsTakeThemeColors;
+/// The last saving of the set shown failed; commitEditingOfSetNamed: looks only at the saving that its typing ends in.
+@property (nonatomic) BOOL saveFailed;
 @end
 
 /// A rule's find or replacement text colored as the find panel's fields are, in the theme of `style`: a regular
@@ -87,19 +85,6 @@ static void *TSRuleAppearanceContext = &TSRuleAppearanceContext;
 /// Wide enough at first for the names of the bundled samples in every language (“ajmacros → Caracteres Unicode”).
 static const CGFloat TSSidebarWidth = 240;
 
-/// The file at `url` (its device and inode), or nil when there is none.
-static NSData *_Nullable TSFileIdentity(NSURL *url)
-{
-    struct stat info;
-    if (stat(url.fileSystemRepresentation, &info) != 0)
-        return nil;
-    dev_t device = info.st_dev;
-    ino_t inode = info.st_ino;
-    NSMutableData *identity = [NSMutableData dataWithBytes:&device length:sizeof device];
-    [identity appendBytes:&inode length:sizeof inode];
-    return identity;
-}
-
 @implementation TSMultipleReplaceWindowController
 
 - (instancetype)initWithFindController:(TSAdvancedFindController *)findController library:(TSMultipleReplaceLibrary *)library
@@ -124,8 +109,7 @@ static NSData *_Nullable TSFileIdentity(NSURL *url)
     _setNames = @[];
     _ruleTable = [TSMultipleReplaceRuleTable new];
     __weak typeof(self) weakSelf = self;
-    _ruleTable.setChangedHandler = ^BOOL(TSRegexMultipleReplace *set) { return [weakSelf saveSet:set]; };
-    _ruleTable.saveAgainHandler = ^BOOL { return [weakSelf canSaveAgain]; };
+    _ruleTable.setChangedHandler = ^(TSRegexMultipleReplace *set) { [weakSelf saveSet:set]; };
     _ruleTable.fieldStyler = ^NSAttributedString *_Nullable(NSString *string, TSRegexReplacementRule *rule, TSMultipleReplaceRuleField field,
                                                             TSRegexFindOptions options, NSDictionary<NSAttributedStringKey, id> *attributes) {
         TSMultipleReplaceWindowController *controller = weakSelf;
@@ -361,52 +345,25 @@ static NSData *_Nullable TSFileIdentity(NSURL *url)
         }
         return;
     }
-    NSData *_Nullable file = nil;
     if (name != nil) {
         NSString *wanted = name;
         set = [self.library setNamed:wanted error:&error];
-        file = set ? TSFileIdentity([self.library URLForName:wanted]) : nil;
     }
     self.selectedSetName = set ? name : nil;
-    self.shownFile = file;
     self.ruleTable.set = set;
     [self showStatus:error ? error.localizedDescription : @"" error:error != nil];
     [self updateSetButtons];
 }
 
-- (BOOL)saveSet:(TSRegexMultipleReplace *)set
+- (void)saveSet:(TSRegexMultipleReplace *)set
 {
-    NSString *_Nullable shown = self.selectedSetName;
-    if (shown != nil) {
-        NSString *name = shown;
-        NSError *error = nil;
-        if (![self.library saveSet:set named:name error:&error]) {
-            [self showStatus:error.localizedDescription error:YES];
-            return NO;
-        }
-        // A file saved atomically is a new file.
-        self.shownFile = TSFileIdentity([self.library URLForName:name]);
-    }
-    [self showProblems];
-    return YES;
-}
-
-/// A change that could not be saved is saved again only into the file the set was read from or last saved in. When
-/// that file was renamed, replaced or removed outside TeXShop, the change is given up with its error, so that no other
-/// set's file is written.
-- (BOOL)canSaveAgain
-{
-    NSString *_Nullable shown = self.selectedSetName;
-    NSData *_Nullable recorded = self.shownFile;
-    if (shown != nil && recorded != nil) {
-        NSString *name = shown;
-        NSData *file = recorded;
-        NSData *_Nullable current = TSFileIdentity([self.library URLForName:name]);
-        if (current != nil && [current isEqualToData:file])
-            return YES;
-    }
-    [self showProblems];
-    return NO;
+    NSString *name = self.selectedSetName;
+    NSError *error = nil;
+    self.saveFailed = name && ![self.library saveSet:set named:name error:&error];
+    if (self.saveFailed)
+        [self showStatus:error.localizedDescription error:YES];
+    else
+        [self showProblems];
 }
 
 - (BOOL)commitEditingOfSetNamed:(NSString *)name
@@ -414,7 +371,9 @@ static NSData *_Nullable TSFileIdentity(NSURL *url)
     NSString *_Nullable shown = self.selectedSetName;
     if (shown == nil || ![shown isEqualToString:name])
         return YES;
-    return [self.ruleTable commitEditing];
+    // Only the saving of what the typing ends counts: nothing is kept to be saved later.
+    self.saveFailed = NO;
+    return [self.ruleTable commitEditing] && !self.saveFailed;
 }
 
 - (void)showStatus:(NSString *)message error:(BOOL)error
@@ -517,8 +476,6 @@ static NSData *_Nullable TSFileIdentity(NSURL *url)
 
 - (void)importSet:(id)sender
 {
-    if (![self.ruleTable commitEditing])
-        return;
     NSOpenPanel *open = [NSOpenPanel openPanel];
     open.allowsMultipleSelection = YES;
     NSWindow *window = self.window;
@@ -624,21 +581,13 @@ static NSData *_Nullable TSFileIdentity(NSURL *url)
     if (row < 0)
         return;
     NSString *old = self.setNames[(NSUInteger)row], *new = field.stringValue;
-    // The rules shown are saved first: while they cannot be, no set is renamed (the error stays).
-    if (![self.ruleTable commitEditing]) {
-        field.stringValue = old;
-        return;
-    }
     NSError *error = nil;
     if (![self.library renameSetNamed:old to:new error:&error]) {
         field.stringValue = old;
         [self showStatus:error.localizedDescription error:YES];
         return;
     }
-    // The set shown keeps its rules under the new name; another set renamed is shown as any set chosen.
-    NSString *_Nullable shown = self.selectedSetName;
-    if (shown != nil && [shown isEqualToString:old])
-        self.selectedSetName = new;
+    self.selectedSetName = new;
     self.setNames = self.library.setNames;
     [self.setTable reloadData];
     [self selectSetNamed:new];
@@ -701,21 +650,15 @@ static NSData *_Nullable TSFileIdentity(NSURL *url)
     title.toolTip = name;
     __weak typeof(self) weakSelf = self;
     form.changeHandler = ^(TSAdvancedFindOptionsForm *changed) {
-        if (![weakSelf.ruleTable commitEditing]) {
-            // Nothing is changed: the form shows the options of the set again.
-            TSRegexMultipleReplace *_Nullable shown = weakSelf.ruleTable.set;
-            if (shown != nil) {
-                TSRegexMultipleReplace *kept = shown;
-                [changed reloadTextualOptions:kept.textualOptions regularExpressionOptions:kept.regularExpressionOptions replacementSyntax:kept.replacementSyntax];
-            }
+        if (![weakSelf.ruleTable commitEditing])
             return;
-        }
         TSRegexMultipleReplace *current = weakSelf.ruleTable.set;
         if (!current)
             return;
         TSRegexMultipleReplace *updated = [[TSRegexMultipleReplace alloc] initWithRules:current.rules textualOptions:changed.textualOptions
                                                                regularExpressionOptions:changed.regularExpressionOptions replacementSyntax:changed.replacementSyntax];
-        [weakSelf.ruleTable changeSet:updated];
+        weakSelf.ruleTable.set = updated;
+        [weakSelf saveSet:updated];
     };
     self.optionsForm = form;
     return form.view;
