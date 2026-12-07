@@ -268,12 +268,6 @@ static void SetCase(NSString *name, NSString *text, NSString *setName, TSRegexMu
     }
 }
 
-/// A path of a list: as it is when absolute, otherwise from the folder of the list, so a kept copy runs where it is.
-static NSString *Resolved(NSString *path, NSString *listPath)
-{
-    return path.absolutePath ? path : [listPath.stringByDeletingLastPathComponent stringByAppendingPathComponent:path];
-}
-
 /// A list in JSON, or nil.
 static id ReadJSON(NSString *path)
 {
@@ -284,7 +278,7 @@ static id ReadJSON(NSString *path)
 static int Documents(NSString *listPath, NSString *setsPath, BOOL withQueries)
 {
     // The documents: a JSON array of {"name": …, "files": […]}, the files of a document joined in one text. The sets:
-    // a JSON array of paths. Paths that are not absolute go from the folder of their list.
+    // a JSON array of paths.
     NSArray<NSDictionary<NSString *, id> *> *list = ReadJSON(listPath);
     NSArray<NSString *> *setList = ReadJSON(setsPath);
     if (![list isKindOfClass:NSArray.class] || ![setList isKindOfClass:NSArray.class]) return 2;
@@ -322,9 +316,8 @@ static int Documents(NSString *listPath, NSString *setsPath, BOOL withQueries)
         {@"[.*+?]", R | TSRegexFindIgnoreMetacharacters, @"!", I},
     };
     NSMutableArray<NSArray *> *sets = [NSMutableArray array];
-    for (NSString *listed in setList) {
-        if (![listed isKindOfClass:NSString.class]) return 2;
-        NSString *path = Resolved(listed, setsPath);
+    for (NSString *path in setList) {
+        if (![path isKindOfClass:NSString.class]) return 2;
         NSData *data = [NSData dataWithContentsOfFile:path];
         TSRegexMultipleReplace *set = data ? [[TSRegexMultipleReplace alloc] initWithJSONData:(NSData *)data error:NULL] : nil;
         // A set that cannot be read stops the run: both engines failing alike must not pass as the same result.
@@ -336,8 +329,7 @@ static int Documents(NSString *listPath, NSString *setsPath, BOOL withQueries)
         NSArray<NSString *> *files = document[@"files"];
         if (![name isKindOfClass:NSString.class] || ![files isKindOfClass:NSArray.class]) return 2;
         NSMutableString *text = [NSMutableString string];
-        for (NSString *listed in files) {
-            NSString *file = Resolved(listed, listPath);
+        for (NSString *file in files) {
             NSError *error = nil;
             NSString *part = [NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding error:&error];
             // A file that cannot be read as UTF-8 is an error, not an empty document; an empty file is an empty text.
@@ -723,24 +715,6 @@ def documents(extras, base=root):
     return listed, problems
 
 
-def check_keep_spares_documents():
-    """--keep naming a folder that is there, the one a document of the same name as one the test makes lies in, stops
-    the test before anything is copied, and the document is left as it was. The run it starts does not check again."""
-    if os.environ.get('FIND_ENGINE_KEEP_CHECK'):
-        return []
-    with tempfile.TemporaryDirectory() as directory:
-        folder = Path(directory)
-        document = folder / f'short-{SHORT_DOCUMENT_LENGTHS[-1]}.tex'
-        text = '\\section{Kept}\n'.encode('utf-8') * 3
-        document.write_bytes(text)
-        result = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--seeds', '0', '--cases', '0',
-                                 '--documents', document.name, '--keep', '.'], cwd=folder, capture_output=True, timeout=1200,
-                                env={**os.environ, 'FIND_ENGINE_KEEP_CHECK': '1'})
-        if result.returncode == 0 or document.read_bytes() != text or sorted(p.name for p in folder.iterdir()) != [document.name]:
-            return [f'--keep into the folder of a document went on (exit {result.returncode}) or changed the folder']
-    return []
-
-
 def check_missing_documents_fail():
     """A help page or a subfolder of the split sample that is gone must fail the test, though what is left would still
     make a document: the expected files come from git, not from the folder. Checked on an empty copy of the tree."""
@@ -789,8 +763,7 @@ def check_special_files_fail():
 
 def check_driver_inputs(binary, tmp):
     """The driver stops with an error, naming the file, on a set that is missing or cannot be read as a set; finds the
-    sets in a folder whose path holds a line break as anywhere else; and runs a kept copy of its inputs after the
-    folder they were made in is gone."""
+    sets in a folder whose path holds a line break as anywhere else."""
     failures = []
     work = tmp / f'inputs-{binary.name}'
     work.mkdir()
@@ -818,19 +791,6 @@ def check_driver_inputs(binary, tmp):
     odd = run(work / 'odd-sets.json')
     if usual.returncode != 0 or len(blocks(usual.stdout.decode())) != QUERY_COUNT + SELECTIONS_PER_SET * len(SETS) or odd.stdout != usual.stdout:
         failures.append(f'{binary.name} read the sets in a folder with a line break otherwise (exit {usual.returncode}, {odd.returncode})')
-    # Made in one folder, kept in another, the first one gone.
-    made = work / 'made'
-    made.mkdir()
-    (made / 'text.tex').write_text(SHORT_DOCUMENT_LINE * 20, encoding='utf-8')
-    write_list(made / 'document.json', 'x', [str(made / 'text.tex')])
-    write_sets(made / 'sets.json', [made / 'set.json'])
-    shutil.copy(SETS[0], made / 'set.json')
-    kept = work / 'kept'
-    shutil.copytree(made, kept)
-    shutil.rmtree(made)
-    again = run(kept / 'sets.json', kept / 'document.json')
-    if again.returncode != 0 or len(blocks(again.stdout.decode())) != QUERY_COUNT + SELECTIONS_PER_SET:
-        failures.append(f'{binary.name} could not run a kept copy of its inputs (exit {again.returncode}: {again.stderr.decode(errors="replace")[-200:]})')
     return failures
 
 
@@ -871,21 +831,14 @@ def check_relative_documents(binary, tmp):
     return failures
 
 
-def relative_to_list(list_path, path):
-    """`path` as a list at `list_path` keeps it: from the list's folder when it lies under it, so the folder can be
-    kept and run elsewhere; otherwise as it is."""
-    path = Path(path)
-    return os.path.relpath(path, list_path.parent) if path.is_relative_to(list_path.parent) else str(path)
-
-
 def write_sets(path, sets):
     """The driver's list of sets: a JSON array of paths, line breaks and all."""
-    path.write_text(json.dumps([relative_to_list(path, p) for p in sets], ensure_ascii=False), encoding='utf-8')
+    path.write_text(json.dumps([str(p) for p in sets], ensure_ascii=False), encoding='utf-8')
 
 
 def write_list(path, name, files):
     """The driver's list of one document: names and paths as they are, tabs and all."""
-    path.write_text(json.dumps([{'name': name, 'files': [relative_to_list(path, f) for f in files]}], ensure_ascii=False), encoding='utf-8')
+    path.write_text(json.dumps([{'name': name, 'files': [str(f) for f in files]}], ensure_ascii=False), encoding='utf-8')
 
 
 def jobs(tmp, args, listed):
@@ -1006,12 +959,7 @@ def main():
     parser.add_argument('--cases', type=bounded(MAX_CASES), default=3000, help=f'random cases per seed (0 to {MAX_CASES})')
     parser.add_argument('--documents', nargs='*', default=[], help='more documents or folders of them (UTF-8; the test fails on any it cannot read)')
     parser.add_argument('--workers', type=int, default=6)
-    parser.add_argument('--keep', help='copy the two drivers and their inputs to this new folder')
     args = parser.parse_args()
-    if args.keep and os.path.lexists(args.keep):
-        # A copy into a folder that is there could write over the documents being compared.
-        print(f'FAIL: {Path(args.keep).absolute()} is there already: --keep makes a new folder')
-        return 1
     listed, problems = documents(args.documents)
     if problems:
         for path, reason in problems:
@@ -1019,71 +967,81 @@ def main():
         return 1
     checks = [f'the check of missing documents: {failure}' for failure in check_missing_documents_fail()]
     checks += [f'the check of special files: {failure}' for failure in check_special_files_fail()]
-    checks += [f'the check of --keep: {failure}' for failure in check_keep_spares_documents()]
     if checks:
         for failure in checks:
             print(f'FAIL: {failure}')
         return 1
     started = time.time()
-    with tempfile.TemporaryDirectory() as directory:
-        tmp = Path(directory)
-        old_binary = compile_driver(tmp, old_sources(tmp), OLD_ENGINE, True)
-        new_binary = compile_driver(tmp, new_sources(tmp), NEW_ENGINE, False)
-        runs = jobs(tmp, args, listed)
-        bad_inputs = check_driver_inputs(old_binary, tmp) + check_driver_inputs(new_binary, tmp)
-        bad_inputs += check_relative_documents(old_binary, tmp) + check_relative_documents(new_binary, tmp)
-        if bad_inputs:
-            for failure in bad_inputs:
-                print(f'FAIL: {failure}')
-            return 1
-        if args.keep:
-            shutil.copytree(tmp, args.keep)
-        cases, unexpected, allowed, digests = compare(runs, old_binary, new_binary, args.workers)
-        usual = digests.get(f'document short document of {SHORT_DOCUMENT_LENGTHS[-1]} characters')
-        for label, _ in ODD_NAMES:
-            if usual is None or digests.get(f'document {label}') != usual:
-                unexpected.append((f'document {label}', '(the same document under another name)', 'the same output expected', 'another output'))
-        if allowed:
-            print(f'intended: {allowed} listed cases of #L ({INTENDED_TABLE.name}): {INTENDED_REASON}')
-        if unexpected:
-            for label, header, old_line, new_line in unexpected[:10]:
-                print(f'FAIL: {label}: {header[:300]}\n    earlier: {old_line[:300]}\n    current: {new_line[:300]}')
-            print(f'FAIL: {len(unexpected)} of {cases} cases differ from the engine of {BASE}')
-            return 1
-        print(f'PASS: {cases} cases in {len(runs)} runs give the same results as the engine of {BASE} '
-              f'({allowed} intended differences, {time.time() - started:.0f} s)')
-        if not args.mutations:
-            return 0
-        # The mutations run on a smaller share of the inputs: the documents and two seeds.
-        survived = []
-        small = argparse.Namespace(**{**vars(args), 'seeds': 2})
-        for label, mutation in MUTATIONS.items():
-            mtmp = tmp / ('m-' + str(abs(hash(label))))
-            mtmp.mkdir()
-            mutated = compile_driver(mtmp, new_sources(mtmp, mutation), NEW_ENGINE, False)
-            _, broken, _, _ = compare(jobs(mtmp, small, listed), old_binary, mutated, args.workers, quiet=True)
-            print(f"{'caught' if broken else 'SURVIVED'}: {label}" + (f' ({len(broken)} cases differ)' if broken else ''))
-            if not broken:
-                survived.append(label)
-        for label, (old, new) in DRIVER_MUTATIONS.items():
-            if PROGRAM.count(old) != 1:
-                raise SystemExit(f'FAIL: the text to break is found {PROGRAM.count(old)} times in the driver')
-            dtmp = tmp / ('d-' + str(abs(hash(label))))
-            (dtmp / 'old').mkdir(parents=True)
-            (dtmp / 'new').mkdir()
-            text = PROGRAM.replace(old, new)
-            both = (compile_driver(dtmp / 'old', old_sources(dtmp / 'old'), OLD_ENGINE, True, text),
-                    compile_driver(dtmp / 'new', new_sources(dtmp / 'new'), NEW_ENGINE, False, text))
-            few = argparse.Namespace(**{**vars(args), 'seeds': 1, 'cases': 8})
-            randoms = [run for run in jobs(dtmp, few, []) if run[0].startswith('random')]
-            _, broken, _, _ = compare(randoms, *both, args.workers, quiet=True)
-            print(f"{'caught' if broken else 'SURVIVED'}: {label}")
-            if not broken:
-                survived.append(label)
-        if survived:
-            print(f'FAIL: {len(survived)} mutations survived')
-            return 1
-        print(f'PASS: all {len(MUTATIONS) + len(DRIVER_MUTATIONS)} mutations caught')
+    tmp = Path(tempfile.mkdtemp(prefix='find-engine-'))
+    status = 1
+    try:
+        status = compare_all(tmp, args, listed, started)
+    finally:
+        # The drivers and their inputs stay after a failure, to look into it.
+        if status == 0:
+            shutil.rmtree(tmp)
+        else:
+            print(f'the drivers and their inputs are kept in {tmp}')
+    return status
+
+
+def compare_all(tmp, args, listed, started):
+    """Builds the two drivers in `tmp`, checks them, compares them and runs the mutations: 0 when all goes well."""
+    old_binary = compile_driver(tmp, old_sources(tmp), OLD_ENGINE, True)
+    new_binary = compile_driver(tmp, new_sources(tmp), NEW_ENGINE, False)
+    runs = jobs(tmp, args, listed)
+    bad_inputs = check_driver_inputs(old_binary, tmp) + check_driver_inputs(new_binary, tmp)
+    bad_inputs += check_relative_documents(old_binary, tmp) + check_relative_documents(new_binary, tmp)
+    if bad_inputs:
+        for failure in bad_inputs:
+            print(f'FAIL: {failure}')
+        return 1
+    cases, unexpected, allowed, digests = compare(runs, old_binary, new_binary, args.workers)
+    usual = digests.get(f'document short document of {SHORT_DOCUMENT_LENGTHS[-1]} characters')
+    for label, _ in ODD_NAMES:
+        if usual is None or digests.get(f'document {label}') != usual:
+            unexpected.append((f'document {label}', '(the same document under another name)', 'the same output expected', 'another output'))
+    if allowed:
+        print(f'intended: {allowed} listed cases of #L ({INTENDED_TABLE.name}): {INTENDED_REASON}')
+    if unexpected:
+        for label, header, old_line, new_line in unexpected[:10]:
+            print(f'FAIL: {label}: {header[:300]}\n    earlier: {old_line[:300]}\n    current: {new_line[:300]}')
+        print(f'FAIL: {len(unexpected)} of {cases} cases differ from the engine of {BASE}')
+        return 1
+    print(f'PASS: {cases} cases in {len(runs)} runs give the same results as the engine of {BASE} '
+          f'({allowed} intended differences, {time.time() - started:.0f} s)')
+    if not args.mutations:
+        return 0
+    # The mutations run on a smaller share of the inputs: the documents and two seeds.
+    survived = []
+    small = argparse.Namespace(**{**vars(args), 'seeds': 2})
+    for label, mutation in MUTATIONS.items():
+        mtmp = tmp / ('m-' + str(abs(hash(label))))
+        mtmp.mkdir()
+        mutated = compile_driver(mtmp, new_sources(mtmp, mutation), NEW_ENGINE, False)
+        _, broken, _, _ = compare(jobs(mtmp, small, listed), old_binary, mutated, args.workers, quiet=True)
+        print(f"{'caught' if broken else 'SURVIVED'}: {label}" + (f' ({len(broken)} cases differ)' if broken else ''))
+        if not broken:
+            survived.append(label)
+    for label, (old, new) in DRIVER_MUTATIONS.items():
+        if PROGRAM.count(old) != 1:
+            raise SystemExit(f'FAIL: the text to break is found {PROGRAM.count(old)} times in the driver')
+        dtmp = tmp / ('d-' + str(abs(hash(label))))
+        (dtmp / 'old').mkdir(parents=True)
+        (dtmp / 'new').mkdir()
+        text = PROGRAM.replace(old, new)
+        both = (compile_driver(dtmp / 'old', old_sources(dtmp / 'old'), OLD_ENGINE, True, text),
+                compile_driver(dtmp / 'new', new_sources(dtmp / 'new'), NEW_ENGINE, False, text))
+        few = argparse.Namespace(**{**vars(args), 'seeds': 1, 'cases': 8})
+        randoms = [run for run in jobs(dtmp, few, []) if run[0].startswith('random')]
+        _, broken, _, _ = compare(randoms, *both, args.workers, quiet=True)
+        print(f"{'caught' if broken else 'SURVIVED'}: {label}")
+        if not broken:
+            survived.append(label)
+    if survived:
+        print(f'FAIL: {len(survived)} mutations survived')
+        return 1
+    print(f'PASS: all {len(MUTATIONS) + len(DRIVER_MUTATIONS)} mutations caught')
     return 0
 
 
