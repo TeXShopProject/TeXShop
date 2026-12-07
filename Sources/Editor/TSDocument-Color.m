@@ -37,6 +37,13 @@
 
 - (void) applySourceSelectionColorToTextView: (NSTextView *)aTextView
 {
+    // The underline of a reverse sync mark does not stay on the selection.
+    NSDictionary *selected = aTextView.selectedTextAttributes;
+    if (selected[NSUnderlineStyleAttributeName] != nil || selected[NSUnderlineColorAttributeName] != nil) {
+        NSMutableDictionary *attributes = [NSMutableDictionary dictionaryWithDictionary: selected];
+        [attributes removeObjectsForKeys: @[NSUnderlineStyleAttributeName, NSUnderlineColorAttributeName]];
+        aTextView.selectedTextAttributes = attributes;
+    }
     TSThemeSetSelectionColor(aTextView, self.sourceSelectionColor);
 }
 
@@ -54,6 +61,13 @@
         attributes[NSForegroundColorAttributeName] = textColor;
     else
         [attributes removeObjectForKey: NSForegroundColorAttributeName];
+    // A mark of nearly the color of the background is underlined in that color, so that it shows whatever the colors of
+    // the text it covers are.
+    // (-applySourceSelectionColorToTextView: takes it off again.)
+    if (self.reverseSyncUnderlined) {
+        attributes[NSUnderlineStyleAttributeName] = @(NSUnderlineStyleThick);
+        attributes[NSUnderlineColorAttributeName] = textColor ?: NSColor.textColor;
+    }
     // FIXME: use temporary attributes instead of abusing the text selection
     aTextView.selectedTextAttributes = attributes;
 }
@@ -244,6 +258,30 @@
     };
     CGFloat ofMark = luminance(myColor);
     CGFloat ofText = luminance([[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorText" fromDictionary: colorDictionary isWindowDark: withDarkColors]);
+    // A mark that hardly differs from the background (CIE76 difference under 20; the bundled themes' marks differ by
+    // more than 30) is underlined too: on it, neither the text color chosen below nor the theme's colors of the text
+    // always show where the sync went.
+    void (^lab)(NSColor *, CGFloat *) = ^(NSColor *color, CGFloat *out) {
+        NSColor *rgb = [color colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
+        CGFloat c[3] = {rgb.redComponent, rgb.greenComponent, rgb.blueComponent};
+        for (int i = 0; i < 3; i++)
+            c[i] = c[i] <= 0.04045 ? c[i] / 12.92 : pow((c[i] + 0.055) / 1.055, 2.4);
+        CGFloat xyz[3] = {(0.4124 * c[0] + 0.3576 * c[1] + 0.1805 * c[2]) / 0.95047, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2],
+                          (0.0193 * c[0] + 0.1192 * c[1] + 0.9505 * c[2]) / 1.08883};
+        for (int i = 0; i < 3; i++)
+            xyz[i] = xyz[i] > 0.008856 ? cbrt(xyz[i]) : 7.787 * xyz[i] + 16.0 / 116;
+        out[0] = 116 * xyz[1] - 16; out[1] = 500 * (xyz[0] - xyz[1]); out[2] = 200 * (xyz[1] - xyz[2]);
+    };
+    NSColor *background = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorBackground" fromDictionary: colorDictionary isWindowDark: withDarkColors];
+    BOOL underlined = NO;
+    if (myColor != nil && background != nil && [myColor colorUsingColorSpace: NSColorSpace.sRGBColorSpace] != nil
+        && [background colorUsingColorSpace: NSColorSpace.sRGBColorSpace] != nil) {
+        CGFloat a[3], b[3];
+        lab(myColor, a);
+        lab(background, b);
+        underlined = sqrt(pow(a[0] - b[0], 2) + pow(a[1] - b[1], 2) + pow(a[2] - b[2], 2)) < 20;
+    }
+    self.reverseSyncUnderlined = underlined;
     BOOL blackReads = (ofMark + 0.05) / 0.05 >= 4.5, whiteReads = 1.05 / (ofMark + 0.05) >= 4.5;
     if (blackReads && whiteReads)
         self.reverseSyncTextColor = (ofText + 0.05) / 0.05 >= 1.05 / (ofText + 0.05) ? NSColor.blackColor : NSColor.whiteColor;

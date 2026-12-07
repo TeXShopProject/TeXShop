@@ -11177,7 +11177,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 	// theme's selection back when another part is marked.
 	NSTextView *marked = _reverseSyncTextView;
 	if (value && marked != nil && marked != textView)
-		TSThemeSetSelectionColor(marked, self.sourceSelectionColor);
+		[self applySourceSelectionColorToTextView: marked];
 	textSelectionYellow = value;
 	_reverseSyncTextView = value ? textView : nil;
 }

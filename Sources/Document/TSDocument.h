@@ -881,9 +881,10 @@ enum RootCommand
 // layout managers of its source and Experiment), the colors of the images copied from its Preview, and the mark of the
 // sync in its Preview.
 @property (strong) NSColor *reverseSyncColor;
-// The color of the text on the mark of the reverse sync: black or white, whichever reads there (of the two, the one
-// farther from the theme's text color).
+// The color of the text on the mark of the reverse sync: black or white, whichever reads there (when both do, the one
+// farther from the theme's text color). A mark of nearly the color of the background is underlined in it too.
 @property (strong) NSColor *reverseSyncTextColor;
+@property (assign) BOOL reverseSyncUnderlined;
 @property (strong) NSColor *invisibleCharacterColor;
 @property (strong) NSColor *imageForegroundColor;
 @property (strong) NSColor *imageBackgroundColor;

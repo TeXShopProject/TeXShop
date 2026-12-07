@@ -115,6 +115,14 @@ MUTATIONS = {
     'mark-text-like-text': [(COLOR, '    if (blackReads && whiteReads)\n', '    if (NO)\n')],
     # The mark does not take the color chosen for its text.
     'mark-text-not-applied': [(COLOR, '        attributes[NSForegroundColorAttributeName] = textColor;\n', '        (void)textColor;\n')],
+    # A mark of the color of the background: not underlined, or every mark underlined; underlined in another color.
+    'mark-not-underlined': [(COLOR, '    self.reverseSyncUnderlined = underlined;\n', '    self.reverseSyncUnderlined = NO;\n')],
+    'mark-always-underlined': [(COLOR, '    self.reverseSyncUnderlined = underlined;\n', '    self.reverseSyncUnderlined = YES;\n')],
+    'underline-in-other-color': [(COLOR, 'attributes[NSUnderlineColorAttributeName] = textColor ?: NSColor.textColor;', 'attributes[NSUnderlineColorAttributeName] = NSColor.redColor;')],
+    # The underline stays on the selection after the mark ends, on a mark kept into a theme whose mark differs from its
+    # background, and on a part of a split marked before when another part is marked.
+    'underline-stays-on-selection': [(COLOR, '    if (selected[NSUnderlineStyleAttributeName] != nil || selected[NSUnderlineColorAttributeName] != nil) {', '    if (NO) {')],
+    'underline-stays-on-earlier-part': [(DOCUMENT, '\t\t[self applySourceSelectionColorToTextView: marked];\n', '\t\tTSThemeSetSelectionColor(marked, self.sourceSelectionColor);\n')],
     # A document with its source takes them from the Preview too, twice for one change.
     'preview-recolors-every-document': [(COLOR, '    if (! skipTextWindow)\n        return;\n    // The hidden source window', '    // The hidden source window')],
     'pdfkit-appearance-not-told': [(PDFKIT, '    [self updateDarkModeInversion];\n    [self.myDocument previewDidChangeEffectiveAppearance];\n', '    [self updateDarkModeInversion];\n')],
@@ -326,6 +334,7 @@ NSDictionary *TSWindowThemeColors(NSString *title) { return Themes[title]; }
 @property (strong) NSColor *sourceSelectionColor;
 @property (strong) NSColor *sourceThemeBackgroundColor;
 @property (strong) NSColor *reverseSyncColor, *reverseSyncTextColor;
+@property (assign) BOOL reverseSyncUnderlined;
 @property (strong) NSColor *invisibleCharacterColor;
 @property (strong) NSColor *imageForegroundColor;
 @property (strong) NSColor *imageBackgroundColor;
@@ -458,6 +467,40 @@ static double Contrast(NSColor *a, NSColor *b)
 {
     double la = Luminance(a), lb = Luminance(b);
     return (MAX(la, lb) + 0.05) / (MIN(la, lb) + 0.05);
+}
+
+// The CIE76 difference of two colors.
+static double Difference(NSColor *a, NSColor *b)
+{
+    double lab[2][3];
+    NSColor *both[2] = {a, b};
+    for (int k = 0; k < 2; k++) {
+        NSColor *c = [both[k] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        double v[3] = {c.redComponent, c.greenComponent, c.blueComponent};
+        for (int i = 0; i < 3; i++) v[i] = v[i] <= 0.04045 ? v[i] / 12.92 : pow((v[i] + 0.055) / 1.055, 2.4);
+        double f[3] = {(0.4124 * v[0] + 0.3576 * v[1] + 0.1805 * v[2]) / 0.95047, 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2],
+                       (0.0193 * v[0] + 0.1192 * v[1] + 0.9505 * v[2]) / 1.08883};
+        for (int i = 0; i < 3; i++) f[i] = f[i] > 0.008856 ? cbrt(f[i]) : 7.787 * f[i] + 16.0 / 116;
+        lab[k][0] = 116 * f[1] - 16; lab[k][1] = 500 * (f[0] - f[1]); lab[k][2] = 200 * (f[1] - f[2]);
+    }
+    return sqrt(pow(lab[0][0] - lab[1][0], 2) + pow(lab[0][1] - lab[1][1], 2) + pow(lab[0][2] - lab[1][2], 2));
+}
+static BOOL Underlined(NSTextView *view)
+{
+    return view.selectedTextAttributes[NSUnderlineStyleAttributeName] != nil || view.selectedTextAttributes[NSUnderlineColorAttributeName] != nil;
+}
+// A window drawn as the key window, never ordered in, so that a text view in it draws its selection as it is in use.
+@interface KeyWindow : NSWindow
+@end
+@implementation KeyWindow
+- (BOOL)isKeyWindow { return YES; }
+- (BOOL)isMainWindow { return YES; }
+@end
+static NSBitmapImageRep *Drawn(NSView *view)
+{
+    NSBitmapImageRep *rep = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
+    [view cacheDisplayInRect:view.bounds toBitmapImageRep:rep];
+    return rep;
 }
 
 static NSString *const Text = @"x{a　b}y　\n";
@@ -644,8 +687,15 @@ static void CheckReverseSync(TSDocument *doc, Expected e, NSString *theme, BOOL 
     Check(Same(onMark, doc.reverseSyncTextColor),
           [NSString stringWithFormat:@"%@: the mark draws its text in that color, not the text color of the system's selection (%@)", who,
            doc->textView.selectedTextAttributes[NSForegroundColorAttributeName]]);
+    // A mark that hardly differs from the background is underlined in the color of its text; no other is.
+    BOOL underline = Difference(e.reverse, e.background) < 20;
+    NSDictionary *selected = doc->textView.selectedTextAttributes;
+    Check(doc.reverseSyncUnderlined == underline && (underline ? [selected[NSUnderlineStyleAttributeName] integerValue] == NSUnderlineStyleThick
+                                                                 && Same(selected[NSUnderlineColorAttributeName], doc.reverseSyncTextColor) : !Underlined(doc->textView)),
+          [NSString stringWithFormat:@"%@: the mark is underlined in the color of its text only when it hardly differs from the background (difference %.1f, underline %@ in %@)",
+           who, Difference(e.reverse, e.background), selected[NSUnderlineStyleAttributeName], Hex(selected[NSUnderlineColorAttributeName])]);
     NSTextView *other = doc->textView == doc->textView1 ? doc->textView2 : doc->textView1;
-    Check(Same(SelectionBackground(other), doc.sourceSelectionColor),
+    Check(Same(SelectionBackground(other), doc.sourceSelectionColor) && !Underlined(other),
           [NSString stringWithFormat:@"%@: the other part keeps the selection color (%@)", who, Hex(SelectionBackground(other))]);
 }
 
@@ -846,12 +896,14 @@ int main(int argc, const char **argv) { @autoreleasepool {
         // 11. Themes whose own colors would not read on the mark: without a mark of their own (the built-in one of the
         // mode, which the wells of Settings show too), with white, black and in-between text (SolarizedDark); with the
         // mark of the color of the background under green text, and a gray one under black text, on which black and white
-        // both read; with the mark of the color of commands. The text on the mark is black or white whichever reads there,
-        // the one farther from the text when both do (CheckReverseSync), so it differs from the text around it.
+        // both read, and two more such (white text with black commands, black text); with the mark of the color of
+        // commands. The text on the mark is black or white whichever reads there, the one farther from the text when both
+        // do (CheckReverseSync), so it differs from the text around it. A mark of the color of the background is underlined
+        // too: drawn, the part marked shows even when its text already has the color of the mark's text.
         Stage = [mode stringByAppendingString:@", themes whose colors would not read on the mark"];
         TSColorSupport *support = [TSColorSupport sharedInstance];
-        for (NSString *title in @[@"DarkNoMark", @"LiteNoMark", @"MidNoMark", @"GroundMark", @"GrayMark", @"CommandMark"]) {
-            TSDocument *doc = [title isEqual:@"LiteNoMark"] || [title isEqual:@"CommandMark"] || [title isEqual:@"GrayMark"] ? b : a;
+        for (NSString *title in @[@"DarkNoMark", @"LiteNoMark", @"MidNoMark", @"GroundMark", @"GrayMark", @"CommandMark", @"WhiteOnGray", @"BlackOnGray"]) {
+            TSDocument *doc = [title isEqual:@"LiteNoMark"] || [title isEqual:@"CommandMark"] || [title hasSuffix:@"Gray"] || [title isEqual:@"GrayMark"] ? b : a;
             ChooseTheme(doc, title);
             NSColor *builtIn = dark ? [support darkColorWithKey:@"EditorReverseSync"] : [support liteColorWithKey:@"EditorReverseSync"];
             if ([title hasSuffix:@"NoMark"])
@@ -863,7 +915,63 @@ int main(int argc, const char **argv) { @autoreleasepool {
             Check(!Same(doc.reverseSyncTextColor, doc.reverseSyncColor) && (!([title isEqual:@"GroundMark"] || [title isEqual:@"GrayMark"]) || !Same(doc.reverseSyncTextColor, text))
                   && (![title isEqual:@"CommandMark"] || !Same(doc.reverseSyncTextColor, command)),
                   [NSString stringWithFormat:@"%@: the text on the mark (%@) stands out from the text around it (%@)", title, Hex(doc.reverseSyncTextColor), Hex(text)]);
+            BOOL ground = Difference(doc.reverseSyncColor, ExpectedOf(Themes[title], dark).background) < 20;
+            Check(ground == ([title isEqual:@"GroundMark"] || [title isEqual:@"GrayMark"] || [title hasSuffix:@"OnGray"]),
+                  [NSString stringWithFormat:@"%@: the mark %@ the color of the background", title, ground ? @"has" : @"does not have"]);
+            if (ground) {
+                // Drawn: a part of a line marked shows even when its text has the color the mark gives it already (a
+                // command, say); nothing else changes.
+                KeyWindow *window = [[KeyWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 180) styleMask:NSWindowStyleMaskBorderless
+                                                                  backing:NSBackingStoreBuffered defer:YES];
+                window.releasedWhenClosed = NO;
+                window.appearance = appearance;
+                NSTextView *view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 180)];
+                window.contentView = view;
+                view.font = [NSFont userFixedPitchFontOfSize:40];
+                view.string = @"HH ab\nHH ab\nHH ab";
+                view.textColor = text;
+                view.backgroundColor = ExpectedOf(Themes[title], dark).background;
+                view.drawsBackground = YES;
+                NSRange target = NSMakeRange(6, 2);
+                [view.layoutManager addTemporaryAttribute:NSForegroundColorAttributeName value:doc.reverseSyncTextColor forCharacterRange:target];
+                [window makeFirstResponder:view];
+                [doc applyReverseSyncColorToTextView:view];
+                NSBitmapImageRep *before = Drawn(view);
+                view.selectedRange = target;
+                NSBitmapImageRep *after = Drawn(view);
+                NSRect line = [view.layoutManager lineFragmentRectForGlyphAtIndex:target.location effectiveRange:NULL];
+                CGFloat scale = before.pixelsWide / NSWidth(view.bounds);
+                NSInteger inside = 0, outside = 0;
+                for (NSInteger y = 0; y < before.pixelsHigh; y++)
+                    for (NSInteger x = 0; x < before.pixelsWide; x++) {
+                        NSUInteger p[5] = {0}, q[5] = {0};
+                        [before getPixel:p atX:x y:y];
+                        [after getPixel:q atX:x y:y];
+                        if (p[0] == q[0] && p[1] == q[1] && p[2] == q[2]) continue;
+                        if (y >= NSMinY(line) * scale && y < NSMaxY(line) * scale) inside++; else outside++;
+                    }
+                Check(inside >= 40 * scale && outside == 0,
+                      [NSString stringWithFormat:@"%@: the part marked shows, its text already in the color of the mark's text (%ld pixels changed in its line, %ld elsewhere)",
+                       title, (long)inside, (long)outside]);
+                [window close];
+                // The underline ends with the mark, and leaves a part of a split marked before.
+                [doc endReverseSyncSelection];
+                Check(!Underlined(doc->textView), [title stringByAppendingString:@": the selection is not underlined once the mark ends"]);
+                NSTextView *first = doc->textView, *second = first == doc->textView1 ? doc->textView2 : doc->textView1;
+                [doc setTextSelectionYellow:YES];
+                [doc applyReverseSyncColorToTextView:first];
+                doc->textView = second;
+                [doc setTextSelectionYellow:YES];
+                [doc applyReverseSyncColorToTextView:second];
+                Check(!Underlined(first) && Underlined(second), [title stringByAppendingString:@": marking another part of the split takes the underline off the part marked before"]);
+                doc->textView = first;
+                [doc endReverseSyncSelection];
+                [doc setTextSelectionYellow:YES];
+                [doc applyReverseSyncColorToTextView:first];
+            }
             ChooseTheme(doc, doc == b ? @"LiteTheme" : @"DarkTheme");
+            Check(!Underlined(doc->textView1) && !Underlined(doc->textView2),
+                  [title stringByAppendingString:@": a mark kept into a theme whose mark differs from its background is not underlined"]);
         }
         [pdf->textWindow close]; [pdf.scrapWindow close];
         for (TSDocument *doc in documents) { [doc->textWindow close]; [doc.scrapWindow close]; }
@@ -897,6 +1005,11 @@ themes['MidNoMark'] = {key: value for key, value in themes['SolarizedDark'].item
 # A mark of the color of the background (the built-in dark red) under green text, and one of the color of commands.
 themes['GroundMark'] = dict(themes['DarkTheme'], EditorBackground=[0.581, 0.067, 0, 1], EditorReverseSync=[0.581, 0.067, 0, 1], EditorText=[0, 1, 0, 1])
 themes['GrayMark'] = dict(themes['LiteTheme'], EditorBackground=[0.463, 0.463, 0.463, 1], EditorReverseSync=[0.463, 0.463, 0.463, 1])
+# Marks of the color of the background on which black and white both read: under white text with black commands, and
+# under black text on which white reads hardly (contrast 4.48).
+themes['WhiteOnGray'] = dict(themes['LiteTheme'], EditorBackground=[0.459, 0.459, 0.459, 1], EditorReverseSync=[0.459, 0.459, 0.459, 1],
+                             EditorText=[1, 1, 1, 1], SyntaxCommand=[0, 0, 0, 1])
+themes['BlackOnGray'] = dict(themes['LiteTheme'], EditorBackground=[0.467, 0.467, 0.467, 1], EditorReverseSync=[0.467, 0.467, 0.467, 1])
 themes['CommandMark'] = dict(themes['LiteTheme'], EditorReverseSync=[0, 0, 1, 1], SyntaxCommand=[0, 0, 1, 1])
 # The pairs of themes that follow each other in a document or stand side by side must differ in what is checked.
 for first, second, keys_checked in (('DarkTheme', 'LiteTheme', ('EditorHighlightContent', 'EditorHighlightBraces', 'EditorReverseSync', 'EditorInvisibleChar', 'PreviewDirectSync')),

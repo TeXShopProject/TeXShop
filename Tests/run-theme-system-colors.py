@@ -82,6 +82,7 @@ __ACCEPTS__
 @property (strong) NSColor *sourceSelectionColor;
 // The color of the reverse sync's mark, which the theme of the document gives.
 @property (strong) NSColor *reverseSyncColor, *reverseSyncTextColor;
+@property (assign) BOOL reverseSyncUnderlined;
 @end
 @implementation Document
 - (id)textView { return textView; }
@@ -394,7 +395,7 @@ if '--mutations' in sys.argv:
         'the system text color on the mark': ('mark', '        attributes[NSForegroundColorAttributeName] = textColor;\n', '        (void)textColor;\n'),
         'the mark replaces the other attributes of the selection': ('mark', '[NSMutableDictionary dictionaryWithDictionary: aTextView.selectedTextAttributes ?: @{}]', '[NSMutableDictionary dictionary]'),
         'the marked part not kept': ('yellow', '_reverseSyncTextView = value ? textView : nil;', '(void)value;'),
-        'an earlier mark left': ('yellow', '\t\tTSThemeSetSelectionColor(marked, self.sourceSelectionColor);\n', '\t\t;\n'),
+        'an earlier mark left': ('yellow', '\t\t[self applySourceSelectionColorToTextView: marked];\n', '\t\t;\n'),
         'the system text color under a theme selection': ('header', '        [attributes removeObjectForKey:NSForegroundColorAttributeName];', '        ;'),
         'no system text color under the system selection': ('header', '        attributes[NSForegroundColorAttributeName] = NSColor.selectedTextColor;', '        ;'),
     }

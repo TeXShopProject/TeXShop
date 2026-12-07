@@ -353,6 +353,7 @@ static NSMutableArray<NSString *> *indicators, *flashSelections;
 @property (getter=textSelectionYellow) BOOL textSelectionYellow;
 // What -changeColorsUsingDictionary: sets besides the source (TSDocument).
 @property (strong) NSColor *reverseSyncColor, *reverseSyncTextColor, *invisibleCharacterColor, *imageForegroundColor, *imageBackgroundColor, *previewDirectSyncColor;
+@property (assign) BOOL reverseSyncUnderlined;
 @property (strong) TSSyntaxColorScheme *syntaxColorScheme;
 @property (strong) NSTextStorage *textStorage;
 @property (copy) void (^sourcePlacesAfterColors)(void);
