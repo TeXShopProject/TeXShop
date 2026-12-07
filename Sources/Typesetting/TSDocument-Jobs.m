@@ -768,16 +768,20 @@ static NSString *const TSDvipsConversionScript =
 		// put converted file in folder named TempOutputKey; create that folder now
 		if (!([fileManager fileExistsAtPath: TempOutputKey]))
 		{
-			NSString		*reason = 0;
+			NSString		*reason = nil;
+			NSError			*error = nil;
 
 			// create the necessary directories
 			NS_DURING
-			result = [fileManager createDirectoryAtPath:TempOutputKey withIntermediateDirectories:NO attributes:nil error:NULL];
+			result = [fileManager createDirectoryAtPath:TempOutputKey withIntermediateDirectories:NO attributes:nil error:&error];
 			NS_HANDLER
 				result = NO;
 				reason = [localException reason];
 			NS_ENDHANDLER
 			if (!result) {
+				// Without an exception the reason is in the error, so that the alert never says "(null)".
+				if (reason == nil)
+					reason = error.localizedDescription ?: TempOutputKey;
 				NSRunAlertPanel(@"Error", @"%@", @"Couldn't Create Temp Folder", nil, nil, reason);
 				return;
 			}
