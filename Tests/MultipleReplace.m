@@ -261,21 +261,37 @@ static void TestHeaders(void)
     Check([namedRegex.title isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.RegularExpression", @"Regular expression")],
           @"the regular expression mark is named Regular expression for accessibility");
 
-    // A set that ignores case for plain rules: their Aa is off and cannot be turned on; regular expression rules,
-    // whose options do not ignore case, keep their own Aa.
-    rules.set = [[TSRegexMultipleReplace alloc] initWithRules:@[Rule(@"a", @"x", NO, YES), Rule(@"a", @"x", YES, YES)]
+    // A set that ignores case for plain rules: their Aa is off; regular expression rules, whose options do not
+    // ignore case, keep their own Aa. Turning Aa on for one plain rule moves the set's ignoring case into the other
+    // plain rules, which replace as before.
+    rules.set = [[TSRegexMultipleReplace alloc] initWithRules:@[Rule(@"a", @"x", NO, YES), Rule(@"a", @"x", YES, YES), Rule(@"b", @"y", NO, YES)]
                                                textualOptions:TSRegexMultipleReplace.defaultTextualOptions | TSRegexFindIgnoreCase
                                      regularExpressionOptions:TSRegexMultipleReplace.defaultRegularExpressionOptions
                                             replacementSyntax:TSRegexReplacementSyntaxICU];
+    __block TSRegexMultipleReplace *saved = nil;
+    rules.setChangedHandler = ^(TSRegexMultipleReplace *set) { saved = set; };
     NSButton *plainCase = BadgeIn([table viewAtColumn:caseColumn row:0 makeIfNecessary:YES]);
     NSButton *regexCase = BadgeIn([table viewAtColumn:caseColumn row:1 makeIfNecessary:YES]);
-    Check(plainCase.state == NSControlStateValueOff && !plainCase.enabled,
-          @"Aa of a plain rule is off and fixed when the set ignores case for plain rules");
-    Check(regexCase.state == NSControlStateValueOn && regexCase.enabled,
-          @"Aa of a regular expression rule stays its own when only plain rules ignore case");
-    TSRegexMultipleReplaceResult *result = [rules.set applyToString:@"a A" selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]]
-                                                       inSelection:NO lineEnding:nil cancellation:nil];
-    Check([result.string isEqualToString:@"x x"], @"the plain rule of that set indeed ignores case, as its Aa shows");
+    Check(plainCase.state == NSControlStateValueOff && plainCase.enabled,
+          @"Aa of a plain rule is off, and can be turned on, when the set ignores case for plain rules");
+    Check(regexCase.state == NSControlStateValueOn, @"Aa of a regular expression rule stays its own when only plain rules ignore case");
+    NSArray<NSValue *> *caret = @[[NSValue valueWithRange:NSMakeRange(0, 0)]];
+    TSRegexMultipleReplaceResult *result = [rules.set applyToString:@"a A b B" selectedRanges:caret inSelection:NO lineEnding:nil cancellation:nil];
+    Check([result.string isEqualToString:@"x x y y"], @"the plain rules of that set ignore case, as their Aa shows");
+    if (plainCase) {
+        plainCase.state = NSControlStateValueOn;
+        [plainCase sendAction:plainCase.action to:plainCase.target];
+    }
+    TSRegexMultipleReplace *after = rules.set;
+    Check(saved == after && !(after.textualOptions & TSRegexFindIgnoreCase)
+          && !after.rules[0].ignoresCase && !after.rules[1].ignoresCase && after.rules[2].ignoresCase,
+          @"turning Aa on moves the set's ignoring case into the other plain rules and is saved");
+    Check(BadgeIn([table viewAtColumn:caseColumn row:0 makeIfNecessary:YES]).state == NSControlStateValueOn
+          && BadgeIn([table viewAtColumn:caseColumn row:2 makeIfNecessary:YES]).state == NSControlStateValueOff,
+          @"after that the rule's Aa is on and the other plain rule's Aa stays off");
+    result = [after applyToString:@"a A b B" selectedRanges:caret inSelection:NO lineEnding:nil cancellation:nil];
+    Check([result.string isEqualToString:@"x A y y"], @"only the rule whose Aa was turned on matches case");
+    rules.setChangedHandler = nil;
 
     // A selected row draws its marks in the selection's text color, readable on the accent color.
     rules.set = Set(@[Rule(@"a", @"b", NO, YES)]);
@@ -296,6 +312,20 @@ static void TestHeaders(void)
     };
     CGFloat normal = drawn ? lightest(NSBackgroundStyleNormal) : 1, selected = drawn ? lightest(NSBackgroundStyleEmphasized) : 0;
     Check(selected > 0.9 && normal < 0.9, @"a selected row draws Aa in the selection's text color, not the accent color");
+    // An option that is off is a button too: it is drawn in secondary text, not as faintly as in the menus.
+    NSButton *offRegex = BadgeIn([table viewAtColumn:regexColumn row:0 makeIfNecessary:YES]);
+    // The most opaque pixel of the mark: secondary text is about half opaque in both appearances, tertiary about
+    // a quarter.
+    CGFloat opaque = 0;
+    if (offRegex) {
+        offRegex.frame = NSMakeRect(0, 0, 32, 24);
+        NSBitmapImageRep *rep = [offRegex bitmapImageRepForCachingDisplayInRect:offRegex.bounds];
+        [offRegex cacheDisplayInRect:offRegex.bounds toBitmapImageRep:rep];
+        for (NSInteger y = 0; y < rep.pixelsHigh; y++)
+            for (NSInteger x = 0; x < rep.pixelsWide; x++)
+                opaque = MAX(opaque, [rep colorAtX:x y:y].alphaComponent);
+    }
+    Check(opaque > 0.4, [NSString stringWithFormat:@"an option that is off is drawn in secondary text, readable on the rows (%.2f)", opaque]);
 }
 
 /// A click on a segment of a momentary control, which keeps no selection outside a real click.

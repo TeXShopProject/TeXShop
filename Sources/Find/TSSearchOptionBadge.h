@@ -18,21 +18,16 @@ static inline NSFont *TSSearchOptionBadgeFont(void)
     return [NSFont systemFontOfSize:NSFont.smallSystemFontSize - 1 weight:NSFontWeightSemibold];
 }
 
-/// Draws `title` centered in `rect`, framed when `on`. `highlighted` is for a highlighted menu item, whose text has
-/// its own color.
-static inline void TSDrawSearchOptionBadge(NSString *title, BOOL on, NSRect rect, BOOL highlighted)
+/// Draws `title` centered in `rect` in `color`, framed when `on`.
+static inline void TSDrawSearchOptionBadgeInColor(NSString *title, BOOL on, NSRect rect, NSColor *color, CGFloat fillAlpha)
 {
-    NSColor *color;
     if (on) {
-        color = highlighted ? NSColor.selectedMenuItemTextColor : NSColor.controlAccentColor;
         NSBezierPath *frame = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(rect, 0.5, 0.5) xRadius:4 yRadius:4];
-        [[color colorWithAlphaComponent:highlighted ? 0.22 : 0.14] setFill];
+        [[color colorWithAlphaComponent:fillAlpha] setFill];
         [frame fill];
         [color setStroke];
         frame.lineWidth = 1;
         [frame stroke];
-    } else {
-        color = highlighted ? [NSColor.selectedMenuItemTextColor colorWithAlphaComponent:0.5] : NSColor.tertiaryLabelColor;
     }
     NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
     style.alignment = NSTextAlignmentCenter;
@@ -41,6 +36,18 @@ static inline void TSDrawSearchOptionBadge(NSString *title, BOOL on, NSRect rect
                                                            NSParagraphStyleAttributeName: style};
     NSSize size = [title sizeWithAttributes:attributes];
     [title drawInRect:NSMakeRect(NSMinX(rect), NSMidY(rect) - size.height / 2, NSWidth(rect), size.height) withAttributes:attributes];
+}
+
+/// Draws `title` centered in `rect` as a menu item shows it, framed when `on`. `highlighted` is for a highlighted
+/// menu item, whose text has its own color.
+static inline void TSDrawSearchOptionBadge(NSString *title, BOOL on, NSRect rect, BOOL highlighted)
+{
+    NSColor *color;
+    if (on)
+        color = highlighted ? NSColor.selectedMenuItemTextColor : NSColor.controlAccentColor;
+    else
+        color = highlighted ? [NSColor.selectedMenuItemTextColor colorWithAlphaComponent:0.5] : NSColor.tertiaryLabelColor;
+    TSDrawSearchOptionBadgeInColor(title, on, rect, color, highlighted ? 0.22 : 0.14);
 }
 
 NS_ASSUME_NONNULL_END

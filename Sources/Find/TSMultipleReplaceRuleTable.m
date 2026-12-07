@@ -85,8 +85,13 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     NSRect bounds = self.bounds;
     NSRect rect = NSMakeRect(NSMidX(bounds) - TSSearchOptionBadgeWidth / 2, NSMidY(bounds) - TSSearchOptionBadgeHeight / 2,
                              TSSearchOptionBadgeWidth, TSSearchOptionBadgeHeight);
-    TSDrawSearchOptionBadge(self.badge, self.state == NSControlStateValueOn, NSIntegralRect(rect),
-                            self.cell.backgroundStyle == NSBackgroundStyleEmphasized);
+    // In the table an option that is off stays readable, since it is a button: secondary text, or the selection's
+    // text color on a row selected in the key window.
+    BOOL on = self.state == NSControlStateValueOn;
+    BOOL emphasized = self.cell.backgroundStyle == NSBackgroundStyleEmphasized;
+    NSColor *color = emphasized ? (on ? NSColor.alternateSelectedControlTextColor : [NSColor.alternateSelectedControlTextColor colorWithAlphaComponent:0.8])
+                                : (on ? NSColor.controlAccentColor : NSColor.secondaryLabelColor);
+    TSDrawSearchOptionBadgeInColor(self.badge, on, NSIntegralRect(rect), color, emphasized ? 0.22 : 0.14);
 }
 
 - (NSAccessibilityRole)accessibilityRole { return NSAccessibilityCheckBoxRole; }
@@ -273,7 +278,7 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 }
 
 /// The mark of the case or regular expression option of a rule.
-- (NSTableCellView *)badgeIdentifier:(NSString *)identifier on:(BOOL)on enabled:(BOOL)enabled
+- (NSTableCellView *)badgeIdentifier:(NSString *)identifier on:(BOOL)on
 {
     BOOL isCase = [identifier isEqualToString:TSColumnCase];
     NSString *name = isCase ? TSAdvancedFindLocalized(@"AdvancedFind.RecentSearch.MatchCase", @"Match case")
@@ -284,7 +289,6 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     badge.target = self;
     badge.action = @selector(checkBoxChanged:);
     badge.state = on ? NSControlStateValueOn : NSControlStateValueOff;
-    badge.enabled = enabled;
     return [TSMultipleReplaceRuleTable cellWithControl:badge];
 }
 
@@ -322,13 +326,10 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     if ([identifier isEqualToString:TSColumnEnabled])
         return [self checkBoxIdentifier:identifier on:rule.enabled];
     if ([identifier isEqualToString:TSColumnRegex])
-        return [self badgeIdentifier:identifier on:rule.usesRegularExpression enabled:YES];
-    if ([identifier isEqualToString:TSColumnCase]) {
-        // Aa shows whether case matters when the rule is used. A set that ignores case for this kind of rule
-        // ignores it for every rule of the kind, so there Aa is off and cannot be turned on.
-        BOOL setIgnoresCase = ((rule.usesRegularExpression ? self.set.regularExpressionOptions : self.set.textualOptions) & TSRegexFindIgnoreCase) != 0;
-        return [self badgeIdentifier:identifier on:!(options & TSRegexFindIgnoreCase) enabled:!setIgnoresCase];
-    }
+        return [self badgeIdentifier:identifier on:rule.usesRegularExpression];
+    if ([identifier isEqualToString:TSColumnCase])
+        // Aa shows whether case matters when the rule is used: a set may ignore case for all rules of a kind.
+        return [self badgeIdentifier:identifier on:!(options & TSRegexFindIgnoreCase)];
     if ([identifier isEqualToString:TSColumnFind]) {
         NSTextField *field = [self fieldIdentifier:identifier];
         field.attributedStringValue = [self styledString:rule.findString ofRule:rule field:TSMultipleReplaceRuleFieldFind options:options attributes:plain];
@@ -386,11 +387,49 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     NSNumber *on = @(isOn);
     TSRegexReplacementRule *rule = self.set.rules[(NSUInteger)row];
     NSString *identifier = box.identifier;
+    if ([identifier isEqualToString:TSColumnCase] && isOn && [self setIgnoresCaseForRule:rule]) {
+        [self matchCaseInRuleAtIndex:(NSUInteger)row];
+        return;
+    }
     // The case mark is on while case matters: the rule ignores case while it is off.
     [self replaceRuleAtIndex:(NSUInteger)row withRule:TSRuleWith(rule, nil, nil,
         [identifier isEqualToString:TSColumnRegex] ? on : nil,
         [identifier isEqualToString:TSColumnCase] ? @(!isOn) : nil,
         [identifier isEqualToString:TSColumnEnabled] ? on : nil, nil)];
+}
+
+/// Whether the set ignores case for every rule of `rule`'s kind (a set read from a file may).
+- (BOOL)setIgnoresCaseForRule:(TSRegexReplacementRule *)rule
+{
+    TSRegexFindOptions options = rule.usesRegularExpression ? self.set.regularExpressionOptions : self.set.textualOptions;
+    return (options & TSRegexFindIgnoreCase) != 0;
+}
+
+/// Turns Aa on for a rule whose set ignores case for its kind: the set no longer ignores case for that kind, and
+/// the other rules of the kind ignore case by themselves, so that they replace as before.
+- (void)matchCaseInRuleAtIndex:(NSUInteger)index
+{
+    TSRegexMultipleReplace *old = self.set;
+    if (!old || index >= old.rules.count)
+        return;
+    BOOL regex = old.rules[index].usesRegularExpression;
+    NSMutableArray<TSRegexReplacementRule *> *rules = [NSMutableArray array];
+    [old.rules enumerateObjectsUsingBlock:^(TSRegexReplacementRule *rule, NSUInteger i, BOOL *stop) {
+        BOOL sameKind = rule.usesRegularExpression == regex;
+        [rules addObject:sameKind ? TSRuleWith(rule, nil, nil, nil, @(i != index), nil, nil) : rule];
+    }];
+    TSRegexFindOptions textual = old.textualOptions, regular = old.regularExpressionOptions;
+    if (regex)
+        regular &= ~TSRegexFindIgnoreCase;
+    else
+        textual &= ~TSRegexFindIgnoreCase;
+    TSRegexMultipleReplace *set = [[TSRegexMultipleReplace alloc] initWithRules:rules textualOptions:textual
+                                                       regularExpressionOptions:regular replacementSyntax:old.replacementSyntax];
+    NSIndexSet *selection = self.tableView.selectedRowIndexes;
+    self.set = set;
+    [self.tableView selectRowIndexes:selection byExtendingSelection:NO];
+    if (self.setChangedHandler)
+        self.setChangedHandler(set);
 }
 
 - (void)controlTextDidEndEditing:(NSNotification *)notification
