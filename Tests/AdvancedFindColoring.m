@@ -14,6 +14,9 @@
 #import "TSMultipleReplaceLibrary.h"
 #import "TSRegexOnigmoIncompatibility.h"
 #import "TSAdvancedFindFieldStyle.h"
+#import "TSMultipleReplaceMenu.h"
+#import "TSAdvancedFindTextView.h"
+#import "AdvancedFindTaskWait.h"
 
 static int failures;
 static void Check(BOOL ok, NSString *what)
@@ -1274,6 +1277,128 @@ static void TestChangesWhileTyping(void)
     [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
 }
 
+/// Types `text` at the end of a cell of the rules (all of it replaced when `replacing`), and lets the run loop go on.
+static NSTextView *_Nullable TypeInRule(TSMultipleReplaceWindowController *window, NSString *column, NSInteger row, NSString *text, BOOL replacing)
+{
+    NSTableView *table = window.ruleTable.tableView;
+    NSWindow *panel = window.window;
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+    [panel makeFirstResponder:table];
+    [table editColumn:[table columnWithIdentifier:column] row:row withEvent:nil select:YES];
+    NSResponder *responder = panel.firstResponder;
+    NSTextView *typing = [responder isKindOfClass:[NSTextView class]] ? (NSTextView *)responder : nil;
+    [typing setSelectedRange:replacing ? NSMakeRange(0, typing.string.length) : NSMakeRange(typing.string.length, 0)];
+    [typing insertText:text replacementRange:typing.selectedRange];
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
+    return typing;
+}
+
+static void SetWritable(NSURL *directory, BOOL writable)
+{
+    [NSFileManager.defaultManager setAttributes:@{NSFilePosixPermissions: writable ? @0755 : @0555} ofItemAtPath:directory.path error:NULL];
+}
+
+/// Find > Multiple Replace > a set, while a rule of that set is typed in in its window: the text is replaced with what
+/// is typed; when what is typed cannot be saved, nothing is replaced. Another set is applied as it is saved.
+static void TestMenuWhileTyping(void)
+{
+    TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:TemporaryDirectory()];
+    library.usesTrash = NO;
+    TSRegexMultipleReplace *(^set)(NSString *, NSString *) = ^TSRegexMultipleReplace *(NSString *find, NSString *replace) {
+        return [[TSRegexMultipleReplace alloc] initWithRules:@[Rule(find, replace, NO, YES)] textualOptions:TSRegexFindDefaultOptions
+                                    regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
+                                           replacementSyntax:TSRegexReplacementSyntaxICU];
+    };
+    [library saveSet:set(@"token", @"OLD") named:@"Rules" error:NULL];
+    [library saveSet:set(@"other", @"done") named:@"Other" error:NULL];
+    TSMultipleReplaceMenu *menu = [[TSMultipleReplaceMenu alloc] initWithFindController:MakeController() library:library];
+    TSMultipleReplaceWindowController *window = menu.windowController;
+    [window reloadSets];
+    [window selectSetNamed:@"Rules"];
+    [window.window.contentView layoutSubtreeIfNeeded];
+    NSTextView *view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 300, 80)];
+    view.allowsUndo = YES;
+    view.richText = NO;
+    NSWindow *document = [[NSWindow alloc] initWithContentRect:view.frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    document.contentView = view;
+    TSAdvancedFindController.testTargetTextView = view;
+    NSMenuItem *(^item)(NSString *) = ^NSMenuItem *(NSString *name) {
+        NSMenuItem *made = [[NSMenuItem alloc] initWithTitle:name action:@selector(applySet:) keyEquivalent:@""];
+        made.representedObject = name;
+        return made;
+    };
+    void (^apply)(NSString *) = ^(NSString *name) {
+        [menu applySet:item(name)];
+        TSTestWaitForTask(menu.findController, 60);
+    };
+
+    // What is typed cannot be saved: the text stays, what is typed stays in the window.
+    view.string = @"token other";
+    NSTextView *typing = TypeInRule(window, @"replace", 0, @"NEW", YES);
+    Check(typing && [typing.string isEqualToString:@"NEW"], @"NEW is typed in the replacement of the set Rules");
+    SetWritable(library.directory, NO);
+    apply(@"Rules");
+    Check([view.string isEqualToString:@"token other"] && [window.ruleTable.set.rules[0].replaceString isEqualToString:@"NEW"]
+          && [[library setNamed:@"Rules" error:NULL].rules[0].replaceString isEqualToString:@"OLD"] && window.statusField.stringValue.length > 0,
+          [NSString stringWithFormat:@"the set typed in is not applied from the menu when it cannot be saved (%@)", view.string]);
+    SetWritable(library.directory, YES);
+
+    // Saved now: the menu applies what was typed.
+    apply(@"Rules");
+    Check([view.string isEqualToString:@"NEW other"] && [[library setNamed:@"Rules" error:NULL].rules[0].replaceString isEqualToString:@"NEW"],
+          [NSString stringWithFormat:@"the menu applies the set as it is typed in its window (%@)", view.string]);
+
+    // Another set while Rules is typed in: applied as saved, and the typing goes on.
+    typing = TypeInRule(window, @"replace", 0, @"X", NO);
+    apply(@"Other");
+    Check([view.string isEqualToString:@"NEW done"] && window.window.firstResponder == typing && [typing.string isEqualToString:@"NEWX"],
+          [NSString stringWithFormat:@"another set is applied as saved, and the typing in the set shown goes on (%@)", view.string]);
+    [window.window makeFirstResponder:window.ruleTable.tableView];
+    TSAdvancedFindController.testTargetTextView = nil;
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
+/// What is typed in a rule cannot be saved (the folder cannot be written): choosing another set keeps the set, what was
+/// typed and the error; once the folder can be written, the other set is shown and the first has what was typed.
+static void TestSavingFailsWhileTyping(void)
+{
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    [library saveSet:[[TSRegexMultipleReplace alloc] initWithRules:@[Rule(@"o", @"p", NO, YES)] textualOptions:TSRegexFindDefaultOptions
+                                         regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
+                                                replacementSyntax:TSRegexReplacementSyntaxICU] named:@"Other" error:NULL];
+    [window reloadSets];
+    [window selectSetNamed:@"Rules"];
+    [window.window.contentView layoutSubtreeIfNeeded];
+    NSTextView *typing = TypeInRule(window, @"replace", 0, @"CANNOT_SAVE", YES);
+    SetWritable(library.directory, NO);
+    [window selectSetNamed:@"Other"];
+    NSString *saved = [library setNamed:@"Rules" error:NULL].rules[0].replaceString;
+    Check(typing && [window.selectedSetName isEqualToString:@"Rules"] && [window.ruleTable.set.rules[0].replaceString isEqualToString:@"CANNOT_SAVE"]
+          && [saved isEqualToString:@"$1$2"] && window.statusField.stringValue.length > 0,
+          [NSString stringWithFormat:@"another set is not shown while what was typed cannot be saved; it and the error stay (%@, %@)",
+                                     window.selectedSetName, window.statusField.stringValue]);
+    // The check box of a rule cannot change it either.
+    NSTableView *table = window.ruleTable.tableView;
+    NSView *cell = table.numberOfRows > 1 ? [table viewAtColumn:[table columnWithIdentifier:@"enabled"] row:1 makeIfNecessary:NO] : nil;
+    NSButton *box = nil;
+    for (NSView *view in cell.subviews)
+        if ([view isKindOfClass:[NSButton class]])
+            box = (NSButton *)view;
+    [box accessibilityPerformPress];
+    Check(box && box.state == NSControlStateValueOn && window.ruleTable.set.rules[1].enabled, @"nor is a rule turned off");
+
+    SetWritable(library.directory, YES);
+    [window selectSetNamed:@"Other"];
+    Check([window.selectedSetName isEqualToString:@"Other"] && [window.ruleTable.set.rules[0].findString isEqualToString:@"o"]
+          && window.statusField.stringValue.length == 0, @"once the folder can be written, the other set is shown");
+    [window selectSetNamed:@"Rules"];
+    Check([window.ruleTable.set.rules[0].replaceString isEqualToString:@"CANNOT_SAVE"]
+          && [[library setNamed:@"Rules" error:NULL].rules[0].replaceString isEqualToString:@"CANNOT_SAVE"],
+          @"and the first set has what was typed, read from its file");
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
 #pragma mark Layout and images
 
 /// Windows that are never shown do not draw buttons; each button's own cell is drawn at its measured frame (the
@@ -1445,6 +1570,8 @@ int main(int argc, const char *argv[])
             TestTypingKeys();
             TestEscapeWhileComposing();
             TestChangesWhileTyping();
+            TestMenuWhileTyping();
+            TestSavingFailsWhileTyping();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"layout"]) {
             TestMessagesFit(language);

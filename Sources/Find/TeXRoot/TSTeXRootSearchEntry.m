@@ -215,8 +215,16 @@ static TSTeXRootSearchEntry *TSSharedEntry;
 
 - (IBAction)applySetToTeXRootSources:(nullable id)sender
 {
-    NSString *name = TSMultipleReplaceMenu.sharedMenu.windowController.selectedSetName;
-    if (!name) {
+    TSMultipleReplaceWindowController *_Nullable window = TSMultipleReplaceMenu.sharedMenu.windowController;
+    NSString *_Nullable shown = window.selectedSetName;
+    if (window == nil || shown == nil) {
+        NSBeep();
+        return;
+    }
+    TSMultipleReplaceWindowController *replaceWindow = window;
+    NSString *name = shown;
+    // The root's window reads the set from its file: what is typed in its rules is saved first, or nothing is done.
+    if (![replaceWindow commitEditingOfSetNamed:name]) {
         NSBeep();
         return;
     }

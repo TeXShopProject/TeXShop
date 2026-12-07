@@ -103,6 +103,13 @@ MUTATIONS = {
         '        for (NSString *identifier in @[TSColumnFind, TSColumnReplace]) {\n            NSInteger column = [table columnWithIdentifier:identifier];\n            NSView *view',
         '        for (NSString *identifier in @[TSColumnFind]) {\n            NSInteger column = [table columnWithIdentifier:identifier];\n            NSView *view'),
     '⚠︎ stays after the pattern is fixed': ('TSMultipleReplaceRuleTable.m', '            [view removeFromSuperview]; // with its constraints', '            (void)view;'),
+    # A set typed in, applied from the Find menu; a change that cannot be saved (fourth audit 1 and 2)
+    'the menu applies the set as saved': ('TSMultipleReplaceMenu.m', '        committed = [window commitEditingOfSetNamed:name];\n', '        (void)window;\n'),
+    'the menu applies a set it could not save': ('TSMultipleReplaceMenu.m', 'found = committed && [name', 'found = [name'),
+    'the set shown is not the set named': ('TSMultipleReplaceWindowController.m', '    if (shown == nil || ![shown isEqualToString:name])\n        return YES;\n', ''),
+    'a change not saved lets another set be shown': ('TSMultipleReplaceRuleTable.m', '    return !self.changeUnsaved;\n}', '    return YES;\n}'),
+    'a change not saved is not saved again': ('TSMultipleReplaceRuleTable.m', '    if (self.changeUnsaved)\n        [self saveChange];\n', ''),
+    'the save is taken as done': ('TSMultipleReplaceWindowController.m', '        [self showStatus:error.localizedDescription error:YES];\n        return NO;', '        [self showStatus:error.localizedDescription error:YES];\n        return YES;'),
     # Changes made while a cell is typed in; Escape while composing (third audit 1 and its notes)
     'a check box changes the rule as it was before the typing': ('TSMultipleReplaceRuleTable.m',
         '    if (![self commitEditing]) {\n        box.state = ', '    if (NO) {\n        box.state = '),
@@ -110,7 +117,7 @@ MUTATIONS = {
     '− loses what is typed': ('TSMultipleReplaceRuleTable.m', '    if (![self commitEditing])\n        return;\n    NSIndexSet *selected', '    NSIndexSet *selected'),
     'moving rules loses what is typed': ('TSMultipleReplaceRuleTable.m', 'indexes.count == 0 || ![self commitEditing])', 'indexes.count == 0)'),
     'another set loses what is typed': ('TSMultipleReplaceWindowController.m', '    if (![self.ruleTable commitEditing]) {\n        if (shown != nil) {', '    if (NO) {\n        if (shown != nil) {'),
-    'the typing is not ended': ('TSMultipleReplaceRuleTable.m', '    return [window makeFirstResponder:table];', '    return YES;'),
+    'the typing is not ended': ('TSMultipleReplaceRuleTable.m', 'isDescendantOf:table] && ![window makeFirstResponder:table])', 'isDescendantOf:table] && NO)'),
     'Escape while composing is let through': ('TSMultipleReplaceRuleTable.m',
         '    if (commandSelector == @selector(cancelOperation:) && [control isKindOfClass:[NSTextField class]]) {',
         '    if (commandSelector == @selector(cancelOperation:) && !textView.hasMarkedText && [control isKindOfClass:[NSTextField class]]) {'),
@@ -270,6 +277,15 @@ def bracket_problems(themes):
     return problems
 
 
+def texroot_entry_problem(text):
+    """Replace All ▾ › Apply to TeX Sources with the Same TEX root… opens the root's window, which reads the set from its
+    file: what is typed in the set is saved first, or nothing is done. TSTeXRootSearchEntry needs TeXShop's documents
+    and is not built here; its source is read."""
+    body = text.split('- (IBAction)applySetToTeXRootSources:', 1)[-1].split('\n}\n', 1)[0]
+    commit, opening = body.find('if (![replaceWindow commitEditingOfSetNamed:name]) {'), body.find('[self openWithMode:')
+    return None if 0 <= commit < opening else 'the set typed in is not saved before the window of the root reads it'
+
+
 def bundled_themes():
     return {f'{folder}/{path.stem}': plistlib.loads(path.read_bytes())
             for folder in ('Resources/TeXShop/Themes', 'Resources/Themes') for path in sorted((root / folder).glob('*.plist'))}
@@ -286,6 +302,11 @@ def main():
     if problems:
         sys.exit(f'FAIL: brackets that cannot be read on the background: {problems}')
     print('PASS: the brackets and the marker of every bundled theme can be read on its background')
+    entry = source_file(root, 'TSTeXRootSearchEntry.m').read_text(encoding='utf-8')
+    problem = texroot_entry_problem(entry)
+    if problem:
+        sys.exit(f'FAIL: {problem}')
+    print('PASS: the set typed in is saved before the window of the TeX root reads it')
     with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-coloring-') as tmp:
         tmp = Path(tmp)
         probe = build(tmp, copy_sources(tmp))
@@ -316,6 +337,11 @@ def main():
                 if not problems:
                     sys.exit(f'FAIL: mutation {label!r} was not detected')
                 print(f'PASS: detected mutation {label!r}: FAIL: brackets that cannot be read on the background: {problems}')
+            label = 'the root\'s window reads the set as it was before the typing'
+            problem = texroot_entry_problem(replace_counted(entry, 'if (![replaceWindow commitEditingOfSetNamed:name]) {', 'if (NO) {', label))
+            if not problem:
+                sys.exit(f'FAIL: mutation {label!r} was not detected')
+            print(f'PASS: detected mutation {label!r}: FAIL: {problem}')
             survivors = []
             for name, (file, old, new) in MUTATIONS.items():
                 with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-coloring-mutation-') as mtmp:

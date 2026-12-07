@@ -33,6 +33,9 @@ NS_SWIFT_NAME(MultipleReplaceWindowController)
 
 - (void)reloadSets;
 - (void)selectSetNamed:(NSString *)name;
+/// When the set named is the one shown, ends the typing in its rules and saves them; NO if what was typed cannot be
+/// saved. Whatever applies a set by its name (read from its file) calls this first, so that the set is applied as typed.
+- (BOOL)commitEditingOfSetNamed:(NSString *)name;
 /// The options view of the selected set (the popover's content).
 - (NSView *)makeOptionsView;
 

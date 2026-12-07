@@ -15,13 +15,13 @@ typedef NS_ENUM(NSInteger, TSMultipleReplaceRuleField) {
 } NS_SWIFT_NAME(MultipleReplaceRuleField);
 
 /// The table of rules of one set: editing, adding, removing and reordering by dragging.
-/// Every change makes a new set and calls `setChangedHandler`.
+/// Every change makes a new set and calls `setChangedHandler`, which saves it and says whether it could.
 NS_SWIFT_NAME(MultipleReplaceRuleTable)
 @interface TSMultipleReplaceRuleTable : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate>
 
 @property (nonatomic, readonly) NSTableView *tableView;
 @property (nonatomic, strong, nullable) TSRegexMultipleReplace *set;
-@property (nonatomic, copy, nullable) void (^setChangedHandler)(TSRegexMultipleReplace *set);
+@property (nonatomic, copy, nullable) BOOL (^setChangedHandler)(TSRegexMultipleReplace *set);
 /// Colors the text of a find or replacement cell (the rule, its column, its pattern options and the plain
 /// attributes are given); nil, or a nil result, shows it plain.
 @property (nonatomic, copy, nullable) NSAttributedString *_Nullable (^fieldStyler)(NSString *string, TSRegexReplacementRule *rule,
@@ -37,9 +37,12 @@ NS_SWIFT_NAME(MultipleReplaceRuleTable)
 /// Makes the table and its columns.
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
 
-/// Ends the typing in a cell of the table, putting what was typed in its rule; NO if it cannot end. Whatever makes the
-/// table again or reads its set calls this first, so that nothing typed is lost.
+/// Ends the typing in a cell of the table, putting what was typed in its rule, and saves a change not saved yet; NO if
+/// the typing cannot end or the change cannot be saved. Whatever makes the table again or reads its set calls this
+/// first, so that nothing typed is lost.
 - (BOOL)commitEditing;
+/// Shows a set changed outside the table (its options) and saves it as a change made in the table.
+- (void)changeSet:(TSRegexMultipleReplace *)set;
 - (void)addRule;
 - (void)removeSelectedRules;
 /// Moves the rules to the row (indexes of the rows before the move), as a drop does.

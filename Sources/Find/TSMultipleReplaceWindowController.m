@@ -107,7 +107,7 @@ static const CGFloat TSSidebarWidth = 240;
     _setNames = @[];
     _ruleTable = [TSMultipleReplaceRuleTable new];
     __weak typeof(self) weakSelf = self;
-    _ruleTable.setChangedHandler = ^(TSRegexMultipleReplace *set) { [weakSelf saveSet:set]; };
+    _ruleTable.setChangedHandler = ^BOOL(TSRegexMultipleReplace *set) { return [weakSelf saveSet:set]; };
     _ruleTable.fieldStyler = ^NSAttributedString *_Nullable(NSString *string, TSRegexReplacementRule *rule, TSMultipleReplaceRuleField field,
                                                             TSRegexFindOptions options, NSDictionary<NSAttributedStringKey, id> *attributes) {
         TSMultipleReplaceWindowController *controller = weakSelf;
@@ -353,14 +353,24 @@ static const CGFloat TSSidebarWidth = 240;
     [self updateSetButtons];
 }
 
-- (void)saveSet:(TSRegexMultipleReplace *)set
+- (BOOL)saveSet:(TSRegexMultipleReplace *)set
 {
     NSString *name = self.selectedSetName;
     NSError *error = nil;
-    if (name && ![self.library saveSet:set named:name error:&error])
+    if (name && ![self.library saveSet:set named:name error:&error]) {
         [self showStatus:error.localizedDescription error:YES];
-    else
-        [self showProblems];
+        return NO;
+    }
+    [self showProblems];
+    return YES;
+}
+
+- (BOOL)commitEditingOfSetNamed:(NSString *)name
+{
+    NSString *_Nullable shown = self.selectedSetName;
+    if (shown == nil || ![shown isEqualToString:name])
+        return YES;
+    return [self.ruleTable commitEditing];
 }
 
 - (void)showStatus:(NSString *)message error:(BOOL)error
@@ -644,8 +654,7 @@ static const CGFloat TSSidebarWidth = 240;
             return;
         TSRegexMultipleReplace *updated = [[TSRegexMultipleReplace alloc] initWithRules:current.rules textualOptions:changed.textualOptions
                                                                regularExpressionOptions:changed.regularExpressionOptions replacementSyntax:changed.replacementSyntax];
-        weakSelf.ruleTable.set = updated;
-        [weakSelf saveSet:updated];
+        [weakSelf.ruleTable changeSet:updated];
     };
     self.optionsForm = form;
     return form.view;
