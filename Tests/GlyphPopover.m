@@ -22,6 +22,11 @@
 #import <unicode/uchar.h>
 #include "LayoutChecks.inc"
 
+// The view of the glyph, made here with boxes of other sizes.
+@interface NSView (TSGlyphBoxTest)
+- (instancetype)initWithCharacter:(NSString *)character pointSize:(CGFloat)pointSize minimumBox:(CGFloat)minimum maximumBox:(CGFloat)maximum;
+@end
+
 @interface TSGlyphPopoverController (Test)
 - (void)toggleCodePoint:(NSButton *)sender;
 - (void)toggleBlockName:(NSClickGestureRecognizer *)sender;
@@ -564,7 +569,7 @@ int main(int argc, char **argv) { @autoreleasepool {
             if ([@[@"emspace", @"zwj"] containsObject:shapes[i].name] != [drawnText isEqualToString:@"\u2B1A"])
                 Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText]);
             // A glyph larger than the largest box (168 points) is drawn smaller in it.
-            if (NSWidth(glyph.frame) > 168.5 || NSHeight(glyph.frame) > 168.5)
+            if (NSWidth(glyph.frame) > 168 || NSHeight(glyph.frame) > 168)
                 Fail([NSString stringWithFormat:@"%@ the glyph box is %@", where, NSStringFromSize(glyph.frame.size)]);
             CheckEverything(controller, where, images && english ? [NSString stringWithFormat:@"%@-shape-%@", language, shapes[i].name] : nil);
             // Opened, when the list is short enough to check one by one.
@@ -575,6 +580,22 @@ int main(int argc, char **argv) { @autoreleasepool {
             }
             if (Find(view, @"scalar.0.disclosure") && !Find(view, @"scalar.20.disclosure"))
                 CheckEverything(controller, [where stringByAppendingString:@" opened"], images && english ? [NSString stringWithFormat:@"%@-shape-%@-opened", language, shapes[i].name] : nil);
+        }
+        // A glyph too large for the largest box even at 1 point is scaled down into it, and the box keeps within the
+        // largest also where the scaled size, rounded up, would come out larger: boxes from 15 to 18 points, by
+        // quarters, as small as that only to reach those glyphs.
+        Class glyphViewClass = NSClassFromString(@"TSCharacterGlyphView");
+        NSArray<NSString *> *tooLarge = @[@"W", @"\U0001F431", @"\uFDFA", @"\U00012031", @"\uA9C5"];
+        for (CGFloat maximum = 15; english && maximum <= 18; maximum += 0.25) {
+            for (NSString *text in tooLarge) {
+                NSView *box = [[glyphViewClass alloc] initWithCharacter:text pointSize:54 minimumBox:10 maximumBox:maximum];
+                NSSize size = box.intrinsicContentSize;
+                NSRect covered = [[box valueForKey:@"covered"] rectValue];
+                CGFloat scale = [[box valueForKey:@"scale"] doubleValue];
+                if (size.width > maximum || size.height > maximum || NSWidth(covered) * scale > maximum - 14 + 0.001 || NSHeight(covered) * scale > maximum - 14 + 0.001)
+                    Fail([NSString stringWithFormat:@"%@ the box of U+%04X is %@ for a glyph of %@ where at most %.2f points", language, [text characterAtIndex:0],
+                          NSStringFromSize(size), NSStringFromSize(NSMakeSize(NSWidth(covered) * scale, NSHeight(covered) * scale)), maximum]);
+            }
         }
         // Control characters have names from ICU or, for C0 and DELETE, from their symbols in Control Pictures;
         // a corrected name (U+FE18 above) wins over the original one.

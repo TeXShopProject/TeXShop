@@ -91,6 +91,9 @@ MUTATIONS = {
     # The box of a glyph follows the line height only: stacked marks are cut off.
     'ink-ignored': ('    return hasInk ? CGRectUnion(typographic, ink) : typographic;', '    return typographic;'),
     # A glyph too large for the largest box even at the smallest font is not scaled down: its box grows.
+    # The box takes a scaled size rounded up as it is, a point larger than the largest box at times.
+    'box-unbounded': ('    _boxSize = NSMakeSize(MIN(maximum, MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding)),\n                          MIN(maximum, MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding)));',
+                      '    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding),\n                          MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding));'),
     'no-shrink': ('    _scale = (largest > room) ? room / largest : 1;', '    _scale = 1;'),
     # The glyph is not drawn at all.
     'no-draw': ('    CTLineDraw(line, context);\n', ''),

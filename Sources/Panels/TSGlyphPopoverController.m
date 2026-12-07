@@ -335,8 +335,9 @@ static NSAttributedString *TSGlyphString(NSString *text, CGFloat pointSize, NSCo
     _scale = (largest > room) ? room / largest : 1;
     _glyph = glyph;
     _covered = covered;
-    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding),
-                          MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding));
+    // Rounded up, a scaled size can come out a point larger than the room: the box stays within the largest.
+    _boxSize = NSMakeSize(MIN(maximum, MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding)),
+                          MIN(maximum, MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding)));
     self.translatesAutoresizingMaskIntoConstraints = NO;
     for (NSLayoutConstraintOrientation orientation = 0; orientation < 2; orientation++) {
         [self setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:orientation];
