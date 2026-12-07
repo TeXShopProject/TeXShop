@@ -29,7 +29,9 @@ NS_ASSUME_NONNULL_BEGIN
 // Adds a theme under the title or, when it is taken (also meanwhile, by another TeXShop), the next free one; never
 // replaces a file. Returns the title given, or nil. A theme made under the name of one of TeXShop's themes that was
 // removed from the folder is the user's own (so is one renamed to such a name, or imported under it): the folder's
-// record (TSBundledThemesUsersOwnKey, TSLibraryRepair.h) then has the name as the user's.
+// record (TSBundledThemesUsersOwnKey, TSLibraryRepair.h) has the name as the user's before the theme is made, and the
+// theme is not made when the record cannot be written. Renaming a theme or moving it to the Trash takes its old name
+// out of the names of the user's own.
 - (nullable NSString *)addColors:(NSDictionary<NSString *, id> *)colors title:(NSString *)title error:(NSError * _Nullable * _Nullable)error;
 // Renames a theme's file, composing the new title. A change of case only is allowed; another theme with the new title
 // is never replaced. The colors are those of the file when it is moved.

@@ -21,19 +21,25 @@
    before the repair of the settings files and before the color updates.
 4. A theme of TeXShop's that was copied and then removed leaves its name free. A theme made in Settings under that
    name (imported through the theme list, added, or renamed to it; in another case, too) is the user's own: the record
-   has the name as the user's and as copied, the list offers Rename and Move to Trash for it and no Restore, Restore
-   does nothing to it, and launches after that leave it and the record as they are. When that theme is gone, the name
-   is TeXShop's again and TeXShop's theme is not brought back. The Lite and Dark themes stay TeXShop's. A name TeXShop
-   never had changes no record, and a folder without a record gets none. A file put into the folder elsewhere (in
-   Finder) under a name that was copied is taken as TeXShop's theme: changed when its colors differ, and Restore gives
-   it TeXShop's colors.
+   has the name as the user's (and as copied) before the theme is made, the list offers Rename and Move to Trash for it
+   and no Restore, Restore does nothing to it, and launches after that leave it and the record as they are. The name
+   stays the user's when the theme is removed elsewhere (TeXShop's theme is not brought back, also not for a default
+   theme: the repair at launch takes the name as the user's), and becomes TeXShop's again when the theme is renamed
+   (not in case only) or moved to the Trash in Settings. A record that cannot be written stops the theme from being
+   made; one that cannot be read is replaced by one with the name as the user's. A launch waits for Settings writing the
+   record and the other way round (both coordinated). A launch that cannot list the folder decides nothing. LiteTheme
+   and DarkTheme stay TeXShop's, whatever the record says; a record without the list of copied names is read as a
+   folder without a record. A name TeXShop never had changes no record, and a folder without a record gets none. A
+   file put into the folder elsewhere under a name that was copied is taken as TeXShop's theme: changed when its colors
+   differ, Restore gives it TeXShop's colors, and the color updates of TeXShop's themes change it as they change
+   TeXShop's.
 
 No window is opened, and no setting is read or written.
 
   --mutations  break one rule at a time and check that the test notices
 """
 from pathlib import Path
-import argparse, json, os, plistlib, re, shutil, subprocess, sys, tempfile
+import argparse, json, os, plistlib, re, shutil, stat, subprocess, sys, tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from source_tree import include_args, theme_preview_sources
 
@@ -53,9 +59,8 @@ OLD = ['DarkTheme', 'Dracula', 'GLG-Lite', 'LiteTheme', 'Manteuffel', 'PreTeXt-D
 NEW = {'Added': 'LiteTheme', 'Added (Dark)': 'DarkTheme', 'Extra': 'LiteTheme'}
 
 MUTATIONS = {
-    "a theme of the user's own counts as TeXShop's": (SUPPORT, '        if ([theirs isEqualToData:data])\n', '        if (YES)\n'),
+    "a theme of the user's own counts as TeXShop's": (SUPPORT, '        if ([theirs isEqualToData:data] || ', '        if (YES || '),
     'the themes of earlier versions are looked at again': (SUPPORT, 'TSThemeNames(delivered ?: TSThemesBeforeDelivery())', 'TSThemeNames(delivered ?: @[])'),
-    "a name the user's theme left stays the user's": (SUPPORT, '                continue;\n            TSThemeNamesRemove(own, name);\n', '                continue;\n'),
     'names are compared in their case': (REPAIR, '    return name.precomposedStringWithCanonicalMapping.lowercaseString;', '    return name.precomposedStringWithCanonicalMapping;'),
     "the color update changes a theme of the user's own": (SUPPORT, '        if (TSLibraryThemeNamesContain(usersOwn, theme))\n            continue;\n', ''),
     "the theme list takes the user's theme for TeXShop's": (LIST, '    if (title.length > 0 && (self.titleIsUsersOwn != nil ? self.titleIsUsersOwn(title) : TSSettingsThemeTitleIsUsersOwn(self.store.directory, title))) return NO;\n', ''),
@@ -67,17 +72,34 @@ MUTATIONS = {
                                                                 '    return NO;'),
     'the theme list lists the record': (LIST, '    NSURL *recordURL = [directory URLByAppendingPathComponent:@".BundledThemes.plist"];',
                                         '    NSURL *recordURL = [directory URLByAppendingPathComponent:@"BundledThemes.plist"];'),
-    "a theme added under a name TeXShop's theme left stays TeXShop's": (STORE, '            [self recordUsersOwnTitle:candidate];\n', ''),
-    "a theme renamed to a name TeXShop's theme left stays TeXShop's": (STORE, '    if (renamed) [self recordUsersOwnTitle:newTitle];\n', ''),
-    "a name TeXShop's theme left is compared in its case": (STORE, '    NSString *key = title.precomposedStringWithCanonicalMapping.lowercaseString;\n    for (NSString *name in names)',
-                                                           '    NSString *key = title.precomposedStringWithCanonicalMapping;\n    for (NSString *name in names)'),
-    "a theme made under the name of the Lite theme is the user's": (STORE, '    if (TSThemeRecordNamesContain(@[@"LiteTheme", @"DarkTheme"], title)) return;\n', ''),
-    "a name the user's theme made later left stays the user's": (SUPPORT, '                TSThemeNamesRemove(own, name);\n            continue;\n', '            continue;\n'),
-    'a folder without a record gets one': (STORE, '    if (data == nil) return;\n    NSData *recorded = data;', '    NSData *recorded = data ?: [NSPropertyListSerialization dataWithPropertyList:@{@"Delivered": @[title]} format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];'),
+    "a theme added under a name TeXShop's theme left stays TeXShop's": (STORE, '        if (![self recordTitle:candidate asUsersOwn:YES changed:&registered error:error]) return nil;\n', ''),
+    "a theme renamed to a name TeXShop's theme left stays TeXShop's": (STORE, '    if (![self recordTitle:newTitle asUsersOwn:YES changed:&registered error:error]) return NO;\n', ''),
+    "a name TeXShop's theme left is compared in its case": (STORE, 'static NSString *TSThemeNameKey(NSString *title)\n{\n    return title.precomposedStringWithCanonicalMapping.lowercaseString;',
+                                                           'static NSString *TSThemeNameKey(NSString *title)\n{\n    return title.precomposedStringWithCanonicalMapping;'),
+    "a theme made under the name of the Lite theme is the user's": (STORE, '    if (own && TSThemeRecordNamesContain(@[@"LiteTheme", @"DarkTheme"], title)) return YES;\n', ''),
+    "a name the user's theme left stays the user's when renamed": (STORE, '    if (![TSThemeNameKey(title) isEqualToString:TSThemeNameKey(newTitle)]) [self recordTitle:title asUsersOwn:NO changed:NULL error:NULL];\n', ''),
+    'a rename in case only gives the name up': (STORE, '    if (![TSThemeNameKey(title) isEqualToString:TSThemeNameKey(newTitle)]) [self', '    if (YES) [self'),
+    "a name the user's theme left stays the user's when moved to the Trash": (STORE, "    // The name no longer stands for a theme of the user's own.\n    [self recordTitle:title asUsersOwn:NO changed:NULL error:NULL];\n", ''),
+    'a theme is made though the record cannot be written': (STORE, '        failed = !wrote;\n', '        failed = NO;\n'),
+    'a record that cannot be read leaves the name TeXShop\'s': (STORE, '        NSDictionary<NSString *, id> *record = [read isKindOfClass:NSDictionary.class] ? read : @{};\n',
+                                                              '        if (![read isKindOfClass:NSDictionary.class]) return;\n        NSDictionary<NSString *, id> *record = read;\n'),
+    'Settings writes the record without waiting for a launch': (STORE, [
+        ('    [coordinator coordinateWritingItemAtURL:url options:NSFileCoordinatorWritingForReplacing error:&coordinationError byAccessor:^(NSURL *fileURL) {\n        ran = YES;',
+         '    (void)coordinator; ^(void (^accessor)(NSURL *)) { accessor(url); }(^(NSURL *fileURL) {\n        ran = YES;'),
+        ('        writeError = accessError;\n    }];\n    if (ran && !failed) {', '        writeError = accessError;\n    });\n    if (ran && !failed) {')]),
+    'a launch writes the record without waiting for Settings': (SUPPORT, [
+        ('    [coordinator coordinateWritingItemAtURL:recordURL options:NSFileCoordinatorWritingForReplacing error:NULL byAccessor:^(NSURL *url) {',
+         '    (void)coordinator; ^(void (^accessor)(NSURL *)) { accessor(recordURL); }(^(NSURL *url) {'),
+        ('        [data writeToURL:url options:NSDataWritingAtomic error:NULL];\n    }];', '        [data writeToURL:url options:NSDataWritingAtomic error:NULL];\n    });')]),
+    'a launch that cannot list the folder decides': (SUPPORT, '    if (folder && [NSFileManager.defaultManager contentsOfDirectoryAtPath:directory.path ?: @"" error:NULL] == nil)\n        return nil;\n', ''),
+    'the Lite theme in the record stays the user\'s': (SUPPORT, '    for (NSString *name in TSReservedThemeNames())\n        TSThemeNamesRemove(own, name);\n', ''),
+    'a changed Lite theme becomes the user\'s': (SUPPORT, ' || TSLibraryThemeNamesContain(TSReservedThemeNames(), name))', ')'),
+    'a record without the copied names is read as an empty list': (REPAIR, '        if (![value isKindOfClass:NSArray.class]) continue;\n', '        if (![value isKindOfClass:NSArray.class]) value = @[];\n'),
 }
 
 PROBE = r'''
 #import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
 #import "TSColorSupport.h"
 #import "TSLibraryRepair.h"
 #import "TSSettingsThemeList.h"
@@ -101,7 +123,38 @@ int main(int argc, const char **argv) {
         NSString *command = @(argv[1]);
         if ([command isEqualToString:@"deliver"]) {
             NSDictionary *result = TSDeliverBundledThemes([NSURL fileURLWithPath:@(argv[2])], [NSURL fileURLWithPath:@(argv[3])], list(argv[4]), list(argv[5]));
-            printf("%s\n", [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:result options:0 error:NULL] encoding:NSUTF8StringEncoding].UTF8String);
+            printf("%s\n", result ? [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:result options:0 error:NULL] encoding:NSUTF8StringEncoding].UTF8String : "null");
+        } else if ([command isEqualToString:@"launch"]) {
+            TSDeliverBundledThemesIntoDirectory([NSURL fileURLWithPath:@(argv[2])], [NSURL fileURLWithPath:@(argv[3])]);
+        } else if ([command isEqualToString:@"trash"]) {
+            // Move to Trash in Settings, with the file removed instead of put in the Trash.
+            method_setImplementation(class_getInstanceMethod(NSFileManager.class, @selector(trashItemAtURL:resultingItemURL:error:)),
+                imp_implementationWithBlock(^BOOL(NSFileManager *manager, NSURL *url, NSURL **resulting, NSError **error) { return [manager removeItemAtURL:url error:error]; }));
+            TSThemeFileStore *store = [[TSThemeFileStore alloc] initWithDirectory:[NSURL fileURLWithPath:@(argv[2])]];
+            printf("%d\n", [store trashTitle:@(argv[3]) error:NULL]);
+        } else if ([command isEqualToString:@"race"]) {
+            // Another TeXShop writes the record for 0.6 seconds (adding "Held" to the names of the user's own) while this
+            // one launches or adds a theme: how long that took, and the names of the user's own afterwards.
+            NSURL *folder = [NSURL fileURLWithPath:@(argv[3])], *recordURL = [folder URLByAppendingPathComponent:@".BundledThemes.plist"];
+            dispatch_semaphore_t holding = dispatch_semaphore_create(0);
+            dispatch_group_t group = dispatch_group_create();
+            dispatch_group_async(group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                [[[NSFileCoordinator alloc] initWithFilePresenter:nil] coordinateWritingItemAtURL:recordURL options:NSFileCoordinatorWritingForReplacing error:NULL byAccessor:^(NSURL *url) {
+                    dispatch_semaphore_signal(holding);
+                    [NSThread sleepForTimeInterval:0.6];
+                    NSMutableDictionary *record = [[NSDictionary dictionaryWithContentsOfURL:url] mutableCopy];
+                    record[@"UsersOwn"] = [record[@"UsersOwn"] arrayByAddingObject:@"Held"];
+                    [record writeToURL:url atomically:YES];
+                }];
+            });
+            dispatch_semaphore_wait(holding, DISPATCH_TIME_FOREVER);
+            NSDate *start = [NSDate date];
+            if (!strcmp(argv[4], "launch")) TSDeliverBundledThemesIntoDirectory([NSURL fileURLWithPath:@(argv[2])], folder);
+            else [[[TSThemeFileStore alloc] initWithDirectory:folder] addColors:@{@"EditorText": @[@0.5, @0.25, @0.125, @1]} title:@(argv[4]) error:NULL];
+            double took = -start.timeIntervalSinceNow;
+            dispatch_group_wait(group, DISPATCH_TIME_FOREVER);
+            NSArray *own = [NSDictionary dictionaryWithContentsOfURL:recordURL][@"UsersOwn"];
+            printf("%.2f %s\n", took, [own componentsJoinedByString:@"/"].UTF8String);
         } else if ([command isEqualToString:@"owns"]) {
             printf("%d\n", TSBundledThemeNameIsUsersOwnInDirectory(@(argv[3]), [NSURL fileURLWithPath:@(argv[2])]));
         } else if ([command isEqualToString:@"update"]) {
@@ -321,39 +374,43 @@ def record_problems(probe, tmp):
 
 
 def launch(probe, bundled, folder):
-    """As a launch: the themes are copied with the lists of the folder's record, and the record is written when they change."""
+    """As a launch (TSDeliverBundledThemesIntoDirectory): the themes copied, the record read and written. The lists."""
+    call(probe, 'launch', bundled, folder)
     saved = plistlib.loads((folder / RECORD).read_bytes()) if (folder / RECORD).exists() else {}
-    sent, own = deliver(probe, bundled, folder, saved.get('Delivered'), saved.get('UsersOwn'))
-    if {'Delivered': sent, 'UsersOwn': own} != saved:
-        record(folder, sent, own)
-    return sent, own
+    return saved.get('Delivered'), saved.get('UsersOwn')
 
 
 def reuse_problems(probe, tmp):
     """A theme made in Settings under the name of one of TeXShop's themes that was removed is the user's own."""
     problems = []
     bundled = make_bundle(tmp / 'reuse-bundled')
-    folder = tmp / 'reuse'; folder.mkdir()
-    for n in OLD:
-        shutil.copy(THEMES / f'{n}.plist', folder)
-    launch(probe, bundled, folder)
-    removed = ['Dracula', 'Added', 'Extra', 'Added (Dark)', 'LiteTheme', 'GLG-Lite', 'Manteuffel']
-    for n in removed:
-        (folder / f'{n}.plist').unlink()
-    sent, own = launch(probe, bundled, folder)
-    if own or any((folder / f'{n}.plist').exists() for n in removed) or not all(n in sent for n in removed):
-        problems.append(f'removed copies: brought back, or lists {sent} {own}')
-    saved = lambda: plistlib.loads((folder / RECORD).read_bytes())
-    has = lambda names, n: n.lower() in [o.lower() for o in names]
+    has = lambda names, n: n.lower() in [o.lower() for o in names or []]
     colors = [0.25, 0.5, 0.75, 1]
     incoming = tmp / 'reuse-incoming'; incoming.mkdir()
-    for n in ('Added', 'DRACULA', 'LiteTheme', 'Mine'):
+    for n in ('Added', 'DRACULA', 'Dracula', 'LiteTheme', 'Mine'):
         (incoming / f'{n}.plist').write_bytes(plistlib.dumps({'Title': 'elsewhere', 'EditorText': colors}))
     TEXSHOPS, CHANGED, USERS = '1 0 0 0 0 0', '1 1 0 0 1 0', '0 0 1 1 0 1'
+    removed = ['Dracula', 'Added', 'Extra', 'Added (Dark)', 'LiteTheme', 'GLG-Lite', 'Manteuffel', 'SolarizedLite']
 
-    def state(name, *more):
+    def setup(name):
+        """A folder of an earlier version after a launch, with some of TeXShop's themes removed and another launch."""
+        folder = tmp / name; folder.mkdir()
+        for n in OLD:
+            shutil.copy(THEMES / f'{n}.plist', folder)
+        launch(probe, bundled, folder)
+        for n in removed:
+            (folder / f'{n}.plist').unlink()
+        launch(probe, bundled, folder)
+        return folder
+
+    folder = setup('reuse')
+    saved = lambda f=folder: plistlib.loads((f / RECORD).read_bytes())
+    if saved()['UsersOwn'] or any((folder / f'{n}.plist').exists() for n in removed) or not all(has(saved()['Delivered'], n) for n in removed):
+        problems.append(f'removed copies: brought back, or record {saved()}')
+
+    def state(name, *more, f=None):
         """What the list has for the theme, or 'not listed'."""
-        done = subprocess.run([str(probe), 'actions', str(bundled), str(folder), name, *more], capture_output=True, text=True)
+        done = subprocess.run([str(probe), 'actions', str(bundled), str(f or folder), name, *more], capture_output=True, text=True)
         return done.stdout.strip() if done.returncode == 0 else 'not listed'
 
     # Imported through the theme list, added (New Theme, Duplicate) and renamed, in another case too.
@@ -369,51 +426,127 @@ def reuse_problems(probe, tmp):
     if plistlib.loads((folder / 'Added.plist').read_bytes()).get('EditorText') != colors:
         problems.append('an imported theme does not keep its colors')
 
-    def users_problems(when):
+    def users_problems(when, names=mine):
         found = []
-        lists = saved()
-        for n in mine:
-            if not has(lists['UsersOwn'], n) or not has(lists['Delivered'], n):
-                found.append(f"{when}: the record has {n} not as the user's and as copied: {lists['UsersOwn']}")
+        for n in names:
+            if not has(saved()['UsersOwn'], n) or not has(saved()['Delivered'], n):
+                found.append(f"{when}: the record has {n} not as the user's and as copied: {saved()['UsersOwn']}")
             if state(n) != USERS:
                 found.append(f"{when}: {n} is not listed as the user's own (Rename and Move to Trash, no Restore): {state(n)}")
         return found
     problems += users_problems('made under a name left')
+    if has(saved()['UsersOwn'], 'Mine'):
+        problems.append("a renamed theme's old name, which TeXShop never had, is in the record")
     before = files(folder)
     if state('Added', 'restore') != USERS or files(folder) != before:
         problems.append("Restore changes a theme of the user's own")
-    # The launches after that.
     for when in ('at the next launch', 'at the launch after it'):
-        lists = launch(probe, bundled, folder)
-        if files(folder) != before or lists != (saved()['Delivered'], saved()['UsersOwn']):
+        launch(probe, bundled, folder)
+        if files(folder) != before:
             problems.append(f"{when}: the themes or the record change")
         problems += users_problems(when)
     if state('SolarizedDark') != TEXSHOPS:
         problems.append(f"a theme of TeXShop's is not listed as TeXShop's: {state('SolarizedDark')}")
-
-    # A name TeXShop never had changes no record.
+    # A name TeXShop never had changes no record; the Lite and Dark themes stay TeXShop's.
     if call(probe, 'import', bundled, folder, incoming / 'Mine.plist') != 'Mine' or (folder / RECORD).read_bytes() != before[RECORD][0] or state('Mine') != USERS:
         problems.append("a theme under a name of its own changes the record, or is not the user's")
-    # The Lite and Dark themes stay TeXShop's.
     if call(probe, 'import', bundled, folder, incoming / 'LiteTheme.plist') != 'LiteTheme' or has(saved()['UsersOwn'], 'LiteTheme') or state('LiteTheme') != CHANGED:
         problems.append(f"a theme made under the name of the Lite theme is not TeXShop's: {state('LiteTheme')}")
 
-    # Files put into the folder elsewhere under names that were copied are TeXShop's themes.
-    (folder / 'GLG-Lite.plist').write_bytes(plistlib.dumps({'Title': 'GLG-Lite', 'EditorText': colors}))
+    # Files put into the folder elsewhere under names that were copied are TeXShop's themes; the color updates of
+    # TeXShop's themes change them, and not a theme of the user's own.
+    old = lambda n: subprocess.run(['git', 'show', f'8b9db011:Resources/TeXShop/Themes/{n}.plist'], cwd=ROOT, capture_output=True, check=True).stdout
+    (folder / 'GLG-Lite.plist').write_bytes(old('GLG-Lite'))
     shutil.copy(bundled / 'Manteuffel.plist', folder)
-    sent, own = launch(probe, bundled, folder)
-    if has(own, 'GLG-Lite') or has(own, 'Manteuffel') or state('GLG-Lite') != CHANGED or state('Manteuffel') != TEXSHOPS:
-        problems.append(f"a file put into the folder under a name that was copied: {state('GLG-Lite')}, {state('Manteuffel')}, {own}")
+    launch(probe, bundled, folder)
+    if has(saved()['UsersOwn'], 'GLG-Lite') or has(saved()['UsersOwn'], 'Manteuffel') or state('GLG-Lite') != CHANGED or state('Manteuffel') != TEXSHOPS:
+        problems.append(f"a file put into the folder under a name that was copied: {state('GLG-Lite')}, {state('Manteuffel')}, {saved()['UsersOwn']}")
+    (folder / 'DRACULA.plist').write_bytes(old('Dracula'))
+    call(probe, 'update', folder, 0, json.dumps(saved()['UsersOwn']))
+    if (folder / 'GLG-Lite.plist').read_bytes() == old('GLG-Lite') or (folder / 'DRACULA.plist').read_bytes() != old('Dracula'):
+        problems.append("the color updates leave a file put into the folder as it is, or change a theme of the user's own")
+    (folder / 'GLG-Lite.plist').write_bytes(old('GLG-Lite'))
     if state('GLG-Lite', 'restore') != TEXSHOPS:
         problems.append("Restore does not give a file put into the folder TeXShop's colors")
 
-    # When the user's theme is gone, the name is TeXShop's again; TeXShop's theme, removed before, is not brought back.
-    (folder / 'Added.plist').unlink()
-    sent, own = launch(probe, bundled, folder)
-    if has(own, 'Added') or not has(sent, 'Added') or (folder / 'Added.plist').exists() or has(saved()['UsersOwn'], 'Added'):
-        problems.append(f"the user's theme under a name left is gone: lists {sent} {own}, or TeXShop's theme is brought back")
-    if not all(has(own, n) for n in mine if n != 'Added'):
-        problems.append(f"the user's themes that are still there lose their names: {own}")
+    # Removed elsewhere, the theme leaves its name the user's: TeXShop's is not brought back, also not by the repair of
+    # a default theme (TSBundledThemePath takes the name as the user's).
+    (folder / 'DRACULA.plist').unlink()
+    launch(probe, bundled, folder)
+    if not has(saved()['UsersOwn'], 'Dracula') or (folder / 'Dracula.plist').exists() or call(probe, 'owns', folder, 'Dracula') != '1':
+        problems.append(f"the user's theme removed elsewhere gives its name to TeXShop's: {saved()['UsersOwn']}")
+    # Renamed (not in case only) or moved to the Trash in Settings, the theme gives the name up; TeXShop's theme is not
+    # brought back, and a file put there elsewhere afterwards is TeXShop's.
+    if call(probe, 'rename', folder, 'Added', 'added') != '1' or not has(saved()['UsersOwn'], 'Added') or state('added') != USERS:
+        problems.append("a rename in case only gives the name up")
+    if call(probe, 'rename', folder, 'added', 'Renamed') != '1' or has(saved()['UsersOwn'], 'Added') or call(probe, 'trash', folder, 'Extra') != '1' or has(saved()['UsersOwn'], 'Extra'):
+        problems.append(f"a theme renamed or moved to the Trash in Settings keeps its name the user's: {saved()['UsersOwn']}")
+    launch(probe, bundled, folder)
+    if (folder / 'Added.plist').exists() or (folder / 'Extra.plist').exists() or not has(saved()['Delivered'], 'Added'):
+        problems.append("TeXShop's theme is brought back after the user's was renamed or moved to the Trash")
+    shutil.copy(bundled / 'Extra.plist', folder)
+    if state('Extra') != TEXSHOPS:
+        problems.append(f"a file put where the user's theme was moved to the Trash is not TeXShop's: {state('Extra')}")
+
+    # A record that cannot be written: the theme is not made.
+    folder = setup('reuse-locked'); kept = (folder / RECORD).read_bytes()
+    os.chflags(folder / RECORD, stat.UF_IMMUTABLE)
+    try:
+        imported = call(probe, 'import', bundled, folder, incoming / 'Dracula.plist')
+        renamed = call(probe, 'add', folder, 'Mine') + call(probe, 'rename', folder, 'Mine', 'Dracula')
+    finally:
+        os.chflags(folder / RECORD, 0)
+    if imported or (folder / 'Dracula.plist').exists() or renamed != 'Mine0' or (folder / RECORD).read_bytes() != kept:
+        problems.append(f'a theme is made under a name TeXShop\'s theme left though the record cannot be written: {imported!r} {renamed!r}')
+    # A record that cannot be read is replaced by one that has the name as the user's.
+    (folder / RECORD).write_bytes(b'not a record')
+    if call(probe, 'import', bundled, folder, incoming / 'Dracula.plist') != 'Dracula' or state('Dracula', f=folder) != USERS:
+        problems.append(f"a theme made while the record cannot be read is not the user's: {state('Dracula', f=folder)}")
+    launch(probe, bundled, folder)
+    if state('Dracula', f=folder) != USERS:
+        problems.append(f"after a launch, the theme made while the record could not be read is not the user's: {state('Dracula', f=folder)}")
+
+    # Settings and a launch wait for each other's writing of the record.
+    folder = setup('reuse-race')
+    took, own = call(probe, 'race', bundled, folder, 'Dracula').split(' ', 1)
+    if float(took) < 0.5 or not has(own.split('/'), 'Dracula') or not has(own.split('/'), 'Held'):
+        problems.append(f'Settings does not wait for the record being written by a launch: {took} {own}')
+    (folder / 'Added.plist').write_bytes(plistlib.dumps({'Title': 'mine', 'EditorText': colors}))
+    record(folder, [n for n in saved(folder)['Delivered'] if n.lower() != 'added'], saved(folder)['UsersOwn'])
+    took, own = call(probe, 'race', bundled, folder, 'launch').split(' ', 1)
+    if float(took) < 0.5 or not has(own.split('/'), 'Held') or not has(own.split('/'), 'Added'):
+        problems.append(f'a launch does not wait for the record being written by Settings: {took} {own}')
+
+    # A launch that cannot list the folder decides nothing.
+    folder = tmp / 'reuse-unlisted'; folder.mkdir()
+    for n in OLD:
+        shutil.copy(THEMES / f'{n}.plist', folder)
+    (folder / 'Extra.plist').write_bytes(plistlib.dumps({'Title': 'mine', 'EditorText': colors}))
+    launch(probe, bundled, folder); kept = (folder / RECORD).read_bytes()
+    os.chmod(folder, 0o300)
+    try:
+        launch(probe, bundled, folder)
+    finally:
+        os.chmod(folder, 0o755)
+    if (folder / RECORD).read_bytes() != kept or state('Extra', f=folder) != USERS:
+        problems.append(f"a launch that cannot list the folder changes the record: {plistlib.loads((folder / RECORD).read_bytes())}")
+
+    # LiteTheme and DarkTheme stay TeXShop's, whatever the record says; a record without the list of copied names is
+    # read as a folder without a record.
+    for name, lists in (('reuse-lite', {'UsersOwn': []}), ('reuse-dark', {'Delivered': [], 'UsersOwn': ['DarkTheme', 'litetheme']})):
+        folder = tmp / name; folder.mkdir()
+        for n in OLD:
+            if n != 'Dracula':
+                shutil.copy(THEMES / f'{n}.plist', folder)
+        for n in ('LiteTheme', 'DarkTheme'):
+            theme = plistlib.loads((folder / f'{n}.plist').read_bytes()); theme['EditorText'] = colors
+            (folder / f'{n}.plist').write_bytes(plistlib.dumps(theme))
+        (folder / RECORD).write_bytes(plistlib.dumps(lists))
+        launch(probe, bundled, folder)
+        if has(saved(folder)['UsersOwn'], 'LiteTheme') or has(saved(folder)['UsersOwn'], 'DarkTheme') or state('LiteTheme', f=folder) != CHANGED or state('DarkTheme', f=folder) != CHANGED:
+            problems.append(f"{lists}: the Lite or Dark theme is the user's: {saved(folder)}")
+        if 'Delivered' not in lists and (folder / 'Dracula.plist').exists():
+            problems.append('a record without the list of copied names brings a removed theme back')
 
     # A folder without a record gets none.
     folder = tmp / 'reuse-no-record'; folder.mkdir()
@@ -428,9 +561,11 @@ def source_problems(text):
     deliver_at, repair_at, update_at = (delegate.find(s) for s in ('TSDeliverBundledThemesAtLaunch();', 'TSLibraryRepairAll();', 'updateBundledThemeColors];'))
     if deliver_at < 0 or repair_at < 0 or not deliver_at < repair_at < update_at:
         problems.append('the themes are not copied at launch before the repair and the color updates')
-    launch = text[SUPPORT][text[SUPPORT].find('void TSDeliverBundledThemesAtLaunch(void)'):]
+    launch = text[SUPPORT][text[SUPPORT].find('void TSDeliverBundledThemesIntoDirectory('):]
     launch = launch[:launch.find('\n}\n')]
-    if 'TSBundledThemesRecord(directory)' not in launch or 'TSBundledThemesRecordName' not in launch or 'NSUserDefaults' in launch:
+    at_launch = text[SUPPORT][text[SUPPORT].find('void TSDeliverBundledThemesAtLaunch(void)'):]
+    if 'TSBundledThemesRecord(directory)' not in launch or 'TSBundledThemesRecordName' not in launch or 'NSUserDefaults' in launch or \
+            'TSDeliverBundledThemesIntoDirectory(bundled, TSLibraryThemesDirectory());' not in at_launch[:at_launch.find('\n}\n')]:
         problems.append('the lists are not kept in the record of the Themes folder at launch')
     for path, needle in ((REPAIR, 'NSString *bundled = TSBundledThemePath(name);'), (SUPPORT, 'NSString *bundledLite = TSBundledThemePath(lite);'),
                          (WINDOWTHEME, 'NSString *bundled = TSBundledThemePath(title);'), (PREFCOLOR, 'TSBundledThemePath(themeTitle)')):
@@ -465,9 +600,12 @@ def main():
         sys.exit('FAIL: ' + '\n      '.join(problems))
     print("PASS: themes added to TeXShop reach earlier users' folders, and themes of the user's own with their names are kept")
     if args.mutations:
-        for label, (path, old, new) in MUTATIONS.items():
-            assert text[path].count(old) == 1, label
-            mutated = dict(text, **{path: text[path].replace(old, new)})
+        for label, (path, *change) in MUTATIONS.items():
+            source = text[path]
+            for old, new in (change[0] if len(change) == 1 else [change]):
+                assert source.count(old) == 1, label
+                source = source.replace(old, new)
+            mutated = dict(text, **{path: source})
             with tempfile.TemporaryDirectory(prefix='texshop-theme-delivery-') as name:
                 if not check(mutated, Path(name) / 'm'):
                     sys.exit(f'FAIL: mutation not detected: {label}')

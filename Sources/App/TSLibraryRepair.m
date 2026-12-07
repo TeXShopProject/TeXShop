@@ -158,10 +158,13 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSBundledThemesRecord(NSURL *di
     id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
     if (![record isKindOfClass:NSDictionary.class]) return nil;
     NSMutableDictionary *lists = [NSMutableDictionary dictionary];
+    // A list that is missing (or is not a list) is not known: the Delivered list of a folder without a record is then
+    // used (TSDeliverBundledThemes).
     for (NSString *key in @[TSBundledThemesDeliveredKey, TSBundledThemesUsersOwnKey]) {
-        NSMutableArray *names = [NSMutableArray array];
         id value = record[key];
-        for (id name in [value isKindOfClass:NSArray.class] ? value : @[])
+        if (![value isKindOfClass:NSArray.class]) continue;
+        NSMutableArray *names = [NSMutableArray array];
+        for (id name in value)
             if ([name isKindOfClass:NSString.class]) [names addObject:name];
         lists[key] = names;
     }

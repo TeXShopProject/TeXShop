@@ -12,14 +12,17 @@
 // The themes that come with TeXShop (Resources/TeXShop/Themes) are copied into ~/Library/TeXShop/Themes. A theme added
 // to TeXShop later is copied there at the next launch; a theme of the user's own with the same name (in any case) is
 // never replaced, and that name then stands for the user's theme, not TeXShop's, until the user's theme is gone. So
-// does the name of a theme of TeXShop's that the user removed and then made a theme of their own under, in Settings
-// (TSThemeFileStore); a file put into the folder elsewhere under a name the folder has had is taken as TeXShop's theme,
-// changed.
+// does the name of a theme of TeXShop's that the user removed and then made a theme of their own under, in Settings,
+// until that theme is renamed or moved to the Trash there (TSThemeFileStore); a file put into the folder elsewhere
+// under a name the folder has had is taken as TeXShop's theme, changed. LiteTheme and DarkTheme are always TeXShop's.
 // Copies the bundled themes that the folder has not had yet, never replacing a file, and returns the two lists of its
 // record as they are now (TSBundledThemesDeliveredKey, TSBundledThemesUsersOwnKey, TSLibraryRepair.h). Lists that are
 // nil are those of a folder without a record, where the themes of TeXShop 6.00 and earlier were copied when it was made.
+// Nil when the folder is there but its themes cannot be listed: nothing is copied or decided.
 FOUNDATION_EXPORT NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *bundledDirectory, NSURL *directory, NSArray<NSString *> *delivered, NSArray<NSString *> *usersOwn);
-// The same for ~/Library/TeXShop/Themes and its record, at launch.
+// The same for a folder and its record, read and written in one coordinated write.
+FOUNDATION_EXPORT void TSDeliverBundledThemesIntoDirectory(NSURL *bundledDirectory, NSURL *directory);
+// The same for ~/Library/TeXShop/Themes, at launch.
 FOUNDATION_EXPORT void TSDeliverBundledThemesAtLaunch(void);
 
 @interface TSColorSupport : NSObject {

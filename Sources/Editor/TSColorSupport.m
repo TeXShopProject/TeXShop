@@ -29,6 +29,11 @@ static NSMutableArray<NSString *> *TSThemeNames(NSArray *names)
     return result;
 }
 
+static NSArray<NSString *> *TSReservedThemeNames(void)
+{
+    return @[@"LiteTheme", @"DarkTheme"];
+}
+
 static void TSThemeNamesRemove(NSMutableArray<NSString *> *names, NSString *name)
 {
     NSString *key = TSLibraryThemeNameKey(name);
@@ -39,25 +44,24 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *b
 {
     NSMutableArray<NSString *> *sent = TSThemeNames(delivered ?: TSThemesBeforeDelivery());
     NSMutableArray<NSString *> *own = TSThemeNames(usersOwn ?: @[]);
+    // The Lite and Dark themes are TeXShop's, whatever the record says: TeXShop makes them again whenever they are
+    // missing.
+    for (NSString *name in TSReservedThemeNames())
+        TSThemeNamesRemove(own, name);
     TSThemeFileStore *store = [[TSThemeFileStore alloc] initWithDirectory:directory];
     BOOL isDirectory = NO;
     BOOL folder = [NSFileManager.defaultManager fileExistsAtPath:directory.path isDirectory:&isDirectory] && isDirectory;
+    // A folder whose themes cannot be listed tells nothing about them: nothing is decided now.
+    if (folder && [NSFileManager.defaultManager contentsOfDirectoryAtPath:directory.path ?: @"" error:NULL] == nil)
+        return nil;
     NSArray<NSURL *> *items = [NSFileManager.defaultManager contentsOfDirectoryAtURL:bundledDirectory includingPropertiesForKeys:nil options:NSDirectoryEnumerationSkipsHiddenFiles error:NULL];
     items = [items sortedArrayUsingComparator:^NSComparisonResult(NSURL *a, NSURL *b) { return [a.lastPathComponent compare:b.lastPathComponent]; }];
     for (NSURL *url in folder ? items : @[]) {
         if (![url.pathExtension isEqualToString:@"plist"])
             continue;
         NSString *name = url.URLByDeletingPathExtension.lastPathComponent.precomposedStringWithCanonicalMapping;
-        if (name.length == 0)
+        if (name.length == 0 || TSLibraryThemeNamesContain(sent, name))
             continue;
-        if (TSLibraryThemeNamesContain(sent, name)) {
-            // A name the folder has had stands for a theme the user made under it after TeXShop's was removed
-            // (TSThemeFileStore). When that theme is gone, the name is TeXShop's again; TeXShop's theme, which the
-            // user removed, is not brought back.
-            if (TSLibraryThemeNamesContain(own, name) && [store existingTitleForTitle:name] == nil)
-                TSThemeNamesRemove(own, name);
-            continue;
-        }
         NSData *data = [NSData dataWithContentsOfURL:url];
         if (data == nil)
             continue;
@@ -80,7 +84,7 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *b
         // of TeXShop's themes), else the user's own.
         NSURL *there = [store URLForTitle:existing];
         NSData *theirs = there != nil ? [NSData dataWithContentsOfURL:there] : nil;
-        if ([theirs isEqualToData:data])
+        if ([theirs isEqualToData:data] || TSLibraryThemeNamesContain(TSReservedThemeNames(), name))
             [sent addObject:name];
         else
             [own addObject:name];
@@ -88,22 +92,33 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *b
     return @{TSBundledThemesDeliveredKey: sent, TSBundledThemesUsersOwnKey: own};
 }
 
-void TSDeliverBundledThemesAtLaunch(void)
+void TSDeliverBundledThemesIntoDirectory(NSURL *bundled, NSURL *directory)
 {
-    NSURL *bundled = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"TeXShop/Themes" isDirectory:YES];
-    NSURL *directory = TSLibraryThemesDirectory();
-    if (bundled == nil)
-        return;
-    NSDictionary<NSString *, NSArray<NSString *> *> *record = TSBundledThemesRecord(directory);
-    NSDictionary<NSString *, NSArray<NSString *> *> *lists = TSDeliverBundledThemes(bundled, directory, record[TSBundledThemesDeliveredKey], record[TSBundledThemesUsersOwnKey]);
-    if ([lists isEqual:record])
-        return;
-    // A folder that is not there, or cannot be written, keeps no record: the next launch looks again.
+    // A folder that is not there keeps no record: the next launch looks again.
     BOOL isDirectory = NO;
     if (![NSFileManager.defaultManager fileExistsAtPath:directory.path isDirectory:&isDirectory] || !isDirectory)
         return;
-    NSData *data = [NSPropertyListSerialization dataWithPropertyList:lists format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
-    [data writeToURL:[directory URLByAppendingPathComponent:TSBundledThemesRecordName] options:NSDataWritingAtomic error:NULL];
+    // The record is read, the themes copied and the record written in one coordinated write: a name that Settings in
+    // another TeXShop records meanwhile (TSThemeFileStore) waits for it, and is not lost.
+    NSURL *recordURL = [directory URLByAppendingPathComponent:TSBundledThemesRecordName];
+    NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+    [coordinator coordinateWritingItemAtURL:recordURL options:NSFileCoordinatorWritingForReplacing error:NULL byAccessor:^(NSURL *url) {
+        NSDictionary<NSString *, NSArray<NSString *> *> *record = TSBundledThemesRecord(directory);
+        NSDictionary<NSString *, NSArray<NSString *> *> *lists = TSDeliverBundledThemes(bundled, directory, record[TSBundledThemesDeliveredKey], record[TSBundledThemesUsersOwnKey]);
+        if (lists == nil || [lists isEqual:record])
+            return;
+        // A folder that cannot be written keeps no record: the next launch looks again.
+        NSData *data = [NSPropertyListSerialization dataWithPropertyList:lists format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+        [data writeToURL:url options:NSDataWritingAtomic error:NULL];
+    }];
+}
+
+void TSDeliverBundledThemesAtLaunch(void)
+{
+    NSURL *bundled = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"TeXShop/Themes" isDirectory:YES];
+    if (bundled == nil)
+        return;
+    TSDeliverBundledThemesIntoDirectory(bundled, TSLibraryThemesDirectory());
 }
 
 @implementation TSColorSupport
