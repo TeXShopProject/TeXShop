@@ -11,7 +11,9 @@ change of the themes of Settings), light and dark, this checks for every documen
 - the mark of the reverse sync, also while another document changes its theme; a document that changes its own theme
   while it is marked shows the mark in the new theme's color, the text on the mark keeps its own colors (not the text
   color of the system's selection), and the next click or key gives the selection back; a theme without the mark gets
-  the built-in mark its text reads on, the one Settings shows;
+  the built-in mark its text reads on, or one made darker or lighter until it does (contrast min(4.5, 0.8 x that of the
+  text on the background), as for the marks of the bundled themes) and still stands out from the background, the one
+  Settings shows;
 - the color handed to the layout managers of the source and of the Experiment source (also to one made later), the color
   the marks of invisible characters are drawn with, and the pixels of a view drawn into a bitmap;
 - the colors of copied images and of the sync mark in the Preview that the document keeps; a theme without them gives
@@ -110,7 +112,11 @@ MUTATIONS = {
     # A theme without the reverse sync mark gets the built-in mark of the mode, however its text reads on it.
     'missing-mark-of-mode': [(SUPPORT, '    if ([theKey isEqualToString: @"EditorReverseSync"]) {', '    if (NO) {')],
     # ... or always that of the other mode.
-    'missing-mark-of-other-mode': [(SUPPORT, '        return onBuiltIn < 4.5 && contrast(other) > onBuiltIn ? other : builtIn;', '        return other;')],
+    'missing-mark-of-other-mode': [(SUPPORT, '        if (contrast(other) >= reads)\n', '        if (YES)\n')],
+    # ... or, when the text reads on neither, one of them all the same.
+    'missing-mark-unreadable': [(SUPPORT, '        for (int step = 1; step <= 64 && contrast(made) < reads; step++) {', '        for (int step = 1; step <= 0; step++) {')],
+    # ... or the text must read on it as on white paper, though it reads less well on the background of its theme.
+    'missing-mark-ignores-background': [(SUPPORT, '        CGFloat reads = MIN(4.5, 0.8 * contrast(', '        CGFloat reads = MIN(4.5, 99 * contrast(')],
     # A document with its source takes them from the Preview too, twice for one change.
     'preview-recolors-every-document': [(COLOR, '    if (! skipTextWindow)\n        return;\n    // The hidden source window', '    // The hidden source window')],
     'pdfkit-appearance-not-told': [(PDFKIT, '    [self updateDarkModeInversion];\n    [self.myDocument previewDidChangeEffectiveAppearance];\n', '    [self updateDarkModeInversion];\n')],
@@ -833,22 +839,30 @@ int main(int argc, const char **argv) { @autoreleasepool {
         NSApp.appearance = nil;
 
         // 11. A theme without the mark of the reverse sync (a copy of a theme edited elsewhere): the built-in mark of
-        // the mode, or that of the other mode when the theme's text reads only on that one; the wells of Settings show
-        // the same color, and a theme with its own mark keeps it.
+        // the mode, or that of the other mode when the theme's text reads only on that one, or for text in between
+        // (SolarizedDark) one made darker until the text reads as the bundled themes require, which still stands out
+        // from the background as much as SolarizedDark's own mark (1.18); the wells of Settings show the same color, and
+        // a theme with its own mark keeps it.
         Stage = [mode stringByAppendingString:@", a theme without the reverse sync mark"];
         TSColorSupport *support = [TSColorSupport sharedInstance];
-        for (NSString *title in @[@"DarkNoMark", @"LiteNoMark"]) {
-            BOOL darkText = [title isEqual:@"LiteNoMark"];
+        for (NSString *title in @[@"DarkNoMark", @"LiteNoMark", @"MidNoMark"]) {
+            BOOL darkText = [title isEqual:@"LiteNoMark"], mid = [title isEqual:@"MidNoMark"];
             TSDocument *doc = darkText ? b : a;
             ChooseTheme(doc, title);
             NSColor *mark = doc.reverseSyncColor;
             NSColor *text = [support opaqueColorForKey:@"EditorText" fromDictionary:Themes[title] isWindowDark:dark];
-            NSColor *expected = darkText ? [support liteColorWithKey:@"EditorReverseSync"] : [support darkColorWithKey:@"EditorReverseSync"];
-            Check(Same(mark, expected) && Contrast(text, mark) >= 4.5,
-                  [NSString stringWithFormat:@"%@: the mark is the built-in one the text reads on (%@, text %@, contrast %.2f)", title, Hex(mark), Hex(text), Contrast(text, mark)]);
+            NSColor *ground = [support opaqueColorForKey:@"EditorBackground" fromDictionary:Themes[title] isWindowDark:dark];
+            double reads = MIN(4.5, 0.8 * Contrast(text, ground));
+            NSColor *lite = [support liteColorWithKey:@"EditorReverseSync"], *darkMark = [support darkColorWithKey:@"EditorReverseSync"];
+            // The text of a theme in between reads on neither built-in mark: one made darker for it.
+            NSColor *expected = mid ? (Same(mark, lite) || Same(mark, darkMark) ? nil : mark) : darkText ? lite : darkMark;
+            Check(Same(mark, expected) && Contrast(text, mark) >= reads && (!mid || Contrast(mark, ground) >= 1.18),
+                  [NSString stringWithFormat:@"%@: the mark is one the text reads on and that stands out from the background (%@, text %@, contrast %.2f of %.2f, on the background %.2f)",
+                   title, Hex(mark), Hex(text), Contrast(text, mark), reads, Contrast(mark, ground)]);
             Check(Same([support colorForKey:@"EditorReverseSync" fromDictionary:Themes[title] isWindowDark:dark], mark),
                   [title stringByAppendingString:@": Settings shows the color of the mark"]);
             CheckReverseSync(doc, ExpectedOf(Themes[title], dark), title, YES);
+            if (mid) continue;
             ChooseTheme(doc, darkText ? @"LiteTheme" : @"DarkTheme");
             CheckReverseSync(doc, ExpectedOf(Themes[darkText ? @"LiteTheme" : @"DarkTheme"], dark), darkText ? @"LiteTheme" : @"DarkTheme", NO);
             Check(!Same(doc.reverseSyncColor, mark) || Same(mark, [support colorFromDictionary:Themes[darkText ? @"LiteTheme" : @"DarkTheme"] andKey:@"EditorReverseSync"]),
@@ -881,6 +895,8 @@ themes['Bare'] = {key: value for key, value in themes['Dracula'].items() if key 
 # Themes that Settings and the launch check accept without the mark of the reverse sync: white text and black text.
 themes['DarkNoMark'] = {key: value for key, value in themes['DarkTheme'].items() if key != 'EditorReverseSync'}
 themes['LiteNoMark'] = {key: value for key, value in themes['LiteTheme'].items() if key != 'EditorReverseSync'}
+# Text in between, which reads on neither built-in mark (contrast 2.95 and 2.83).
+themes['MidNoMark'] = {key: value for key, value in themes['SolarizedDark'].items() if key != 'EditorReverseSync'}
 # The pairs of themes that follow each other in a document or stand side by side must differ in what is checked.
 for first, second, keys_checked in (('DarkTheme', 'LiteTheme', ('EditorHighlightContent', 'EditorHighlightBraces', 'EditorReverseSync', 'EditorInvisibleChar', 'PreviewDirectSync')),
                                     ('Ink', 'SolarizedLite', ('EditorHighlightContent', 'EditorHighlightBraces', 'EditorReverseSync', 'EditorInvisibleChar', 'ImageForeground', 'ImageBackground')),

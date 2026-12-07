@@ -713,27 +713,45 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
         return theColor;
     NSColor *builtIn = mode ? [self darkColorWithKey: theKey] : [self liteColorWithKey: theKey];
     // The mark of a reverse sync is painted behind the text of the theme. A theme without it gets the mark of the mode,
-    // or that of the other mode when the text reads on that one and not on the mark of the mode.
+    // or that of the other mode when the text reads on that one and not on the mark of the mode; when it reads on
+    // neither, the mark of the mode made darker or lighter, as little as the text needs to read. The text reads on a
+    // mark with a contrast (WCAG) of 4.5, or 0.8 times its contrast on the background when that is less, as the
+    // marks of the bundled themes do: a mark darker or lighter than that would look like the background.
     if ([theKey isEqualToString: @"EditorReverseSync"]) {
-        NSColor *text = [self opaqueColorForKey: @"EditorText" fromDictionary: theDictionary isWindowDark: mode];
+        NSColor *text = [[self opaqueColorForKey: @"EditorText" fromDictionary: theDictionary isWindowDark: mode] colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
+        NSColor *mark = [builtIn colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
         NSColor *other = mode ? [self liteColorWithKey: theKey] : [self darkColorWithKey: theKey];
-        // The contrast of the text on a mark, as WCAG measures it.
-        CGFloat (^contrast)(NSColor *) = ^CGFloat(NSColor *mark) {
-            CGFloat luminance[2];
-            NSColor *colors[2] = {text, mark};
-            for (int k = 0; k < 2; k++) {
-                NSColor *rgb = [colors[k] colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
-                if (rgb == nil)
-                    return 1;
-                CGFloat c[3] = {rgb.redComponent, rgb.greenComponent, rgb.blueComponent};
-                for (int i = 0; i < 3; i++)
-                    c[i] = c[i] <= 0.03928 ? c[i] / 12.92 : pow((c[i] + 0.055) / 1.055, 2.4);
-                luminance[k] = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-            }
-            return (MAX(luminance[0], luminance[1]) + 0.05) / (MIN(luminance[0], luminance[1]) + 0.05);
+        if (text == nil || mark == nil)
+            return builtIn;
+        CGFloat (^luminance)(NSColor *) = ^CGFloat(NSColor *color) {
+            NSColor *rgb = [color colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
+            if (rgb == nil)
+                return 0;
+            CGFloat c[3] = {rgb.redComponent, rgb.greenComponent, rgb.blueComponent};
+            for (int i = 0; i < 3; i++)
+                c[i] = c[i] <= 0.03928 ? c[i] / 12.92 : pow((c[i] + 0.055) / 1.055, 2.4);
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
         };
-        CGFloat onBuiltIn = contrast(builtIn);
-        return onBuiltIn < 4.5 && contrast(other) > onBuiltIn ? other : builtIn;
+        CGFloat ofText = luminance(text);
+        CGFloat (^contrast)(NSColor *) = ^CGFloat(NSColor *color) {
+            CGFloat ofColor = luminance(color);
+            return (MAX(ofText, ofColor) + 0.05) / (MIN(ofText, ofColor) + 0.05);
+        };
+        CGFloat reads = MIN(4.5, 0.8 * contrast([self opaqueColorForKey: @"EditorBackground" fromDictionary: theDictionary isWindowDark: mode]));
+        if (contrast(mark) >= reads)
+            return builtIn;
+        if (contrast(other) >= reads)
+            return other;
+        // Toward black under light text, toward white under dark text.
+        CGFloat end = (ofText + 0.05) / 0.05 >= 1.05 / (ofText + 0.05) ? 0 : 1;
+        NSColor *made = mark;
+        for (int step = 1; step <= 64 && contrast(made) < reads; step++) {
+            CGFloat t = step / 64.0;
+            made = [NSColor colorWithSRGBRed: mark.redComponent + (end - mark.redComponent) * t
+                                       green: mark.greenComponent + (end - mark.greenComponent) * t
+                                        blue: mark.blueComponent + (end - mark.blueComponent) * t alpha: 1];
+        }
+        return made;
     }
     // The group as a chain of four: the active line, the text, the background, the cursor (EntryColor -
     // EditorText - EditorBackground - EditorInsertionPoint); the console and the log use the middle two.
