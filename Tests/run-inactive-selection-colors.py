@@ -30,8 +30,11 @@ of Increase Contrast; in use, in a window that is not the key window, and with t
 - the fields of the Advanced Find panel and of Find in Files of the Same Root sit in a box of the theme's kind
   (-fieldAppearance of TSAdvancedFindFieldStyle.m, compiled as it is), and so draw the gray of that kind;
 - the layout managers set the color of the drawing back as it was given after a fill in the other gray;
-- the glyphs are drawn as selected where their first character is selected (TSThemeDrawBySelection): the "ffi"
-  ligature of "\\office" in Hoefler Text not where only its "i" is, in one drawing and glyph by glyph;
+- glyphs drawn as one (the "ffi" ligature of "\\office" in Hoefler Text, a character with a combining mark, an emoji of
+  a ZWJ sequence, a conjunct of Devanagari) are never split between the parts of a drawing (TSThemeDrawBySelection),
+  and are selected where their first character is, in one drawing and glyph by glyph; for a selection of every one or
+  two characters, the source and the console draw the same pixels not in use in a light window as in a dark one, where
+  AppKit draws the selection of a dark theme itself;
 - with "a" selected on each of 2000 lines, drawing a line turns at most two selections into glyphs, at the start, in
   the middle and at the end of the text.
 Nothing is shown on screen. --mutations changes key parts of the production code and the test must then fail."""
@@ -126,12 +129,66 @@ static NSArray *Parts(NSTextView *view, NSRange glyphs)
     });
     return parts;
 }
-static NSArray *FirstCharacters(NSTextView *view)
+// For each glyph of a view: [its first character, the location and length of the glyphs of its characters].
+static NSArray *GlyphCharacters(NSTextView *view)
 {
-    NSMutableArray *characters = [NSMutableArray array];
-    for (NSUInteger glyph = 0; glyph < view.layoutManager.numberOfGlyphs; glyph++)
-        [characters addObject:@([view.layoutManager characterIndexForGlyphAtIndex:glyph])];
-    return characters;
+    NSMutableArray *glyphs = [NSMutableArray array];
+    NSLayoutManager *manager = view.layoutManager;
+    for (NSUInteger glyph = 0; glyph < manager.numberOfGlyphs; glyph++) {
+        NSRange actual = NSMakeRange(glyph, 1);
+        [manager characterRangeForGlyphRange:NSMakeRange(glyph, 1) actualGlyphRange:&actual];
+        [glyphs addObject:@[@([manager characterIndexForGlyphAtIndex:glyph]), @(actual.location), @(actual.length)]];
+    }
+    return glyphs;
+}
+
+// The texts whose glyphs are drawn as one: the "ffi" ligature of "\office" in Hoefler Text, "é" and "が" of a
+// character and a combining mark, an emoji of a ZWJ sequence, the conjunct "क्ष" of Devanagari.
+static NSArray<NSString *> *ClusterTexts(void)
+{
+    return @[@"\\office", @"xéy", @"あがい", @"x\U0001F469\U0001F3FD‍\U0001F4BBy", @"xक्षिय"];
+}
+
+// A text view with the layout manager of the source (0) or of the console (1), in a theme whose text is white on a
+// light ground (a dark theme by its text), every character in a dark syntax color, under the system's selection.
+static NSTextView *ClusterView(int layout, NSString *text)
+{
+    Class kind = layout == 1 ? TSAdvancedFindTextView.class : NSTextView.class;
+    NSTextView *view = [[kind alloc] initWithFrame:NSMakeRect(0, 0, 300, 60)];
+    if (layout == 0)
+        [view.textContainer replaceLayoutManager:[[TSLayoutManager alloc] init]];
+    else
+        [TSAdvancedFindLayoutManager installInTextView:view];
+    view.richText = NO;
+    view.backgroundColor = [NSColor colorWithSRGBRed:0xED / 255.0 green:0xED / 255.0 blue:0xED / 255.0 alpha:1];
+    view.font = [NSFont fontWithName:@"Hoefler Text" size:36];
+    view.string = text;
+    view.textColor = [NSColor colorWithSRGBRed:1 green:1 blue:1 alpha:1];
+    [view.layoutManager addTemporaryAttribute:NSForegroundColorAttributeName value:[NSColor colorWithSRGBRed:0x1F / 255.0 green:0x1F / 255.0 blue:0x1F / 255.0 alpha:1]
+                            forCharacterRange:NSMakeRange(0, text.length)];
+    TSThemeSetSelectionColor(view, NSColor.selectedTextBackgroundColor);
+    [view.layoutManager ensureLayoutForTextContainer:view.textContainer];
+    return view;
+}
+
+// The pixels of such a view, its selection not in use (the view has the keyboard of a window that is not the key
+// window), in a window of the appearance named.
+static NSBitmapImageRep *ClusterPicture(int layout, NSString *text, NSRange selection, NSAppearanceName name)
+{
+    TestWindow *window = [[TestWindow alloc] initWithContentRect:NSMakeRect(0, 0, 300, 60) styleMask:NSWindowStyleMaskTitled
+                                                         backing:NSBackingStoreBuffered defer:YES];
+    window.appearance = [NSAppearance appearanceNamed:name];
+    NSTextView *view = ClusterView(layout, text);
+    window.contentView = view;
+    KeyWindow = NO;
+    [window makeFirstResponder:view];
+    view.selectedRange = selection;
+    NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:600 pixelsHigh:120 bitsPerSample:8 samplesPerPixel:4
+                                                                         hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    bitmap = [bitmap bitmapImageRepByRetaggingWithColorSpace:NSColorSpace.sRGBColorSpace];
+    bitmap.size = view.bounds.size;
+    [view cacheDisplayInRect:view.bounds toBitmapImageRep:bitmap];
+    return bitmap;
 }
 
 static NSColor *Color(NSArray<NSNumber *> *c)
@@ -312,34 +369,56 @@ int main(int argc, char **argv) { @autoreleasepool {
         [restore addObject:@[at(5), at(15)]];
     }
     result[@"restore"] = restore;
-    // A ligature: "ffi" of "\office" in Hoefler Text is one glyph. It is selected where its first character is (AppKit
-    // draws it with the attributes of that character), not where only a later one is. Each selection is given as
-    // ranges of characters; the parts must cover all the glyphs, in order.
-    NSTextView *ligature = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 80)];
-    ligature.richText = NO;
-    ligature.font = [NSFont fontWithName:@"Hoefler Text" size:36];
-    ligature.string = @"\\office";
-    [ligature.layoutManager ensureLayoutForTextContainer:ligature.textContainer];
-    NSMutableArray *ligatures = [NSMutableArray array];
-    for (NSArray<NSArray<NSNumber *> *> *selection in @[@[@[@4, @1]], @[@[@3, @1]], @[@[@2, @1]], @[@[@2, @3]], @[@[@0, @1], @[@4, @2]],
-                                                       @[@[@1, @2], @[@5, @2]], @[@[@3, @0]], @[@[@0, @7]]]) {
-        NSMutableArray *ranges = [NSMutableArray array];
-        for (NSArray<NSNumber *> *range in selection)
-            [ranges addObject:[NSValue valueWithRange:NSMakeRange(range[0].unsignedIntegerValue, range[1].unsignedIntegerValue)]];
-        ligature.selectedRanges = ranges;
-        NSMutableArray *kept = [NSMutableArray array];
-        for (NSValue *value in ligature.selectedRanges)
-            [kept addObject:@[@(value.rangeValue.location), @(value.rangeValue.length)]];
-        NSUInteger count = ligature.layoutManager.numberOfGlyphs;
-        // The whole line, and each glyph alone (as the find highlights split a drawing).
-        NSMutableArray *alone = [NSMutableArray array];
-        for (NSUInteger glyph = 0; glyph < count; glyph++)
-            [alone addObjectsFromArray:Parts(ligature, NSMakeRange(glyph, 1))];
-        [ligatures addObject:@{@"selection": kept, @"whole": Parts(ligature, NSMakeRange(0, count)), @"alone": alone}];
+    // Glyphs drawn as one. For each text and each selection, given as ranges of characters: the parts that
+    // TSThemeDrawBySelection gives for the whole line and for each glyph alone (as the find highlights split a drawing).
+    // Then the same view drawn not in use in a light window and in a dark one, where AppKit draws a dark theme's
+    // selection itself: the pixels must be the same.
+    NSMutableArray *clusters = [NSMutableArray array];
+    BOOL hoefler = NO;
+    for (NSString *text in ClusterTexts()) {
+        NSTextView *view = ClusterView(0, text);
+        hoefler = [view.font.familyName isEqualToString:@"Hoefler Text"];
+        NSMutableArray<NSArray<NSValue *> *> *selections = [NSMutableArray array];
+        for (NSUInteger length = 1; length <= 2; length++)
+            for (NSUInteger location = 0; location + length <= text.length; location++)
+                if (!CFStringIsSurrogateLowCharacter([text characterAtIndex:location]) &&
+                    !CFStringIsSurrogateHighCharacter([text characterAtIndex:location + length - 1]))
+                    [selections addObject:@[[NSValue valueWithRange:NSMakeRange(location, length)]]];
+        [selections addObject:@[[NSValue valueWithRange:NSMakeRange(0, text.length)]]];
+        [selections addObject:@[[NSValue valueWithRange:NSMakeRange(0, 1)], [NSValue valueWithRange:NSMakeRange(text.length - 2, 2)]]];
+        [selections addObject:@[[NSValue valueWithRange:NSMakeRange(2, 0)]]];
+        NSMutableArray *cases = [NSMutableArray array];
+        for (NSArray<NSValue *> *selection in selections) {
+            view.selectedRanges = selection;
+            NSMutableArray *kept = [NSMutableArray array];
+            for (NSValue *value in view.selectedRanges)
+                [kept addObject:@[@(value.rangeValue.location), @(value.rangeValue.length)]];
+            NSUInteger count = view.layoutManager.numberOfGlyphs;
+            NSMutableArray *alone = [NSMutableArray array];
+            for (NSUInteger glyph = 0; glyph < count; glyph++)
+                [alone addObjectsFromArray:Parts(view, NSMakeRange(glyph, 1))];
+            NSMutableArray *differ = [NSMutableArray array], *white = [NSMutableArray array];
+            if (selection.count == 1 && selection[0].rangeValue.length > 0)
+                for (int layout = 0; layout < 2; layout++) {
+                    NSBitmapImageRep *light = ClusterPicture(layout, text, selection[0].rangeValue, NSAppearanceNameAqua);
+                    NSBitmapImageRep *dark = ClusterPicture(layout, text, selection[0].rangeValue, NSAppearanceNameDarkAqua);
+                    NSUInteger different = 0, whites = 0;
+                    for (NSInteger y = 0; y < light.pixelsHigh; y++)
+                        for (NSInteger x = 0; x < light.pixelsWide; x++) {
+                            NSUInteger a[4] = {0, 0, 0, 0}, b[4] = {0, 0, 0, 0};
+                            [light getPixel:a atX:x y:y];
+                            [dark getPixel:b atX:x y:y];
+                            different += a[0] != b[0] || a[1] != b[1] || a[2] != b[2];
+                            whites += b[0] == 255 && b[1] == 255 && b[2] == 255;
+                        }
+                    [differ addObject:@(different)];
+                    [white addObject:@(whites)];
+                }
+            [cases addObject:@{@"selection": kept, @"whole": Parts(view, NSMakeRange(0, count)), @"alone": alone, @"differ": differ, @"white": white}];
+        }
+        [clusters addObject:@{@"text": text, @"glyphs": GlyphCharacters(view), @"cases": cases}];
     }
-    NSRange cluster = [ligature.layoutManager glyphRangeForCharacterRange:NSMakeRange(4, 1) actualCharacterRange:NULL];
-    result[@"ligature"] = @{@"font": @([ligature.font.familyName isEqualToString:@"Hoefler Text"]), @"characters": FirstCharacters(ligature),
-                             @"cluster": @[@(cluster.location), @(cluster.length)], @"cases": ligatures};
+    result[@"clusters"] = @{@"font": @(hoefler), @"texts": clusters};
     // Many selections: "a b c" on 2000 lines, every "a" selected. Drawing a line converts only the selections near it.
     NSTextView *many = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 80)];
     CountingLayoutManager *counting = [CountingLayoutManager new];
@@ -457,18 +536,38 @@ def check(output, items):
             shown += [selected] * length
         assert len(shown) == count, (parts, count)
         return shown
-    ligature = result['ligature']
-    assert ligature['font'], 'Hoefler Text'
-    characters = ligature['characters']
-    # "ffi" is one cluster of glyphs: the one of its "i" begins with the glyph of its first "f".
-    cluster = ligature['cluster']
-    assert cluster[0] == characters.index(2) and cluster[1] >= 1, (cluster, characters)
-    for case in ligature['cases']:
-        expected = [any(at <= c < at + length for at, length in case['selection']) for c in characters]
-        assert flags(case['whole'], 0, len(characters)) == expected, ('a ligature', case)
-        assert flags(case['alone'], 0, len(characters)) == expected, ('a ligature, glyph by glyph', case)
-    # With only its "i" selected, the glyph that draws "ffi" is not.
-    assert any(case['selection'] == [[4, 1]] and not flags(case['whole'], 0, len(characters))[characters.index(2)] for case in ligature['cases'])
+    clusters = result['clusters']
+    assert clusters['font'], 'Hoefler Text'
+    pictures = 0
+    for text in clusters['texts']:
+        glyphs = text['glyphs']
+        # The glyphs drawn as one: those of the characters of each glyph, joined; each takes its first character.
+        group = list(range(len(glyphs)))
+        def root(g):
+            while group[g] != g:
+                g = group[g]
+            return g
+        for g, (character, location, length) in enumerate(glyphs):
+            for other in range(location, location + length):
+                group[root(other)] = root(g)
+        first = {}
+        for g, (character, location, length) in enumerate(glyphs):
+            first[root(g)] = min(first.get(root(g), character), character)
+        starts = {min(h for h in range(len(glyphs)) if root(h) == root(g)) for g in range(len(glyphs))}
+        for case in text['cases']:
+            expected = [any(at <= first[root(g)] < at + length for at, length in case['selection']) for g in range(len(glyphs))]
+            where = (text['text'], case['selection'])
+            assert flags(case['whole'], 0, len(glyphs)) == expected, ('glyphs drawn as one', where, case['whole'], glyphs)
+            assert flags(case['alone'], 0, len(glyphs)) == expected, ('glyphs drawn as one, glyph by glyph', where, case['alone'])
+            assert all(location in starts for location, length, selected in case['whole']), ('a part begins inside glyphs drawn as one', where, case['whole'])
+            assert all(n == 0 for n in case['differ']), ('drawn otherwise than in a window of the theme\'s kind', where, case['differ'])
+            pictures += len(case['differ'])
+            if case['differ'] and any(expected):
+                assert all(n > 0 for n in case['white']), ('no white text in the dark window', where, case['white'])
+    # "ffi" of "\\office" is drawn as one: with only its "i" selected it is not selected, and with its first "f" it is.
+    office = clusters['texts'][0]
+    assert office['glyphs'][4][1] <= office['glyphs'][2][1] < office['glyphs'][4][1] + office['glyphs'][4][2], office['glyphs']
+    assert pictures > 50, pictures
     many = result['many']
     assert many['selections'] == 2000, many['selections']
     for line in many['lines']:
@@ -601,8 +700,17 @@ if '--mutations' in sys.argv:
                                                                   'NSColor *_Nullable selectedText = nil;'),
         'the source keeps no appearance for the glyphs': ('layout', '    if (appearance != nil)\n        inactiveSelectionAppearance = appearance;\n', ''),
         'the glyphs after the selection in its text color': ('header', '    if (end > at)\n        draw(NSMakeRange(at, end - at), NO);', '    if (end > at)\n        draw(NSMakeRange(at, end - at), YES);'),
-        'a ligature selected by a later character': ('header', '        while (first < last && [manager characterIndexForGlyphAtIndex:first] < selected.location)\n            first++;\n', ''),
-        'a glyph selected by a character after the selection': ('header', '        while (last > first && [manager characterIndexForGlyphAtIndex:last - 1] >= NSMaxRange(selected))\n            last--;\n', ''),
+        'glyphs drawn as one selected by a later character': ('header', '        first = character < selected.location ? NSMaxRange(cluster) : MAX(cluster.location, at);\n',
+                                                              '        first = MAX(cluster.location, at);\n'),
+        'the parts split glyphs drawn as one (by the first character of each glyph)': ('header', '''        NSRange cluster = TSThemeGlyphCluster(manager, first, &character);
+        first = character < selected.location ? NSMaxRange(cluster) : MAX(cluster.location, at);
+''', '''        while (first < last && [manager characterIndexForGlyphAtIndex:first] < selected.location)
+            first++;
+        while (last > first && [manager characterIndexForGlyphAtIndex:last - 1] >= NSMaxRange(selected))
+            last--;
+'''),
+        'the first character of a glyph, not of the glyphs drawn as one': ('header', '    *first = [manager characterRangeForGlyphRange:cluster actualGlyphRange:&cluster].location;',
+                                                                          '    *first = [manager characterIndexForGlyphAtIndex:glyph];'),
         'the selections before the glyphs converted': ('header', 'for (NSUInteger index = TSThemeFirstSelectionAfter(ranges, characters.location); index',
                                                        'for (NSUInteger index = 0; index'),
         'the selections after the glyphs converted': ('header', '        if (selected.location >= NSMaxRange(characters))\n            break;\n', ''),

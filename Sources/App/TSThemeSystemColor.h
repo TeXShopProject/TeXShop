@@ -177,9 +177,19 @@ static inline NSUInteger TSThemeFirstSelectionAfter(NSArray<NSValue *> *ranges, 
     return low;
 }
 
-// Draws a range of glyphs in parts, in order: draw is given each part and whether it is selected in the view. A glyph
-// is selected where the first of its characters is, the one whose attributes AppKit draws it with: a ligature of which
-// only a later character is selected is not. Only the selected ranges within the characters of the glyphs are read.
+// The glyphs drawn as one with a glyph: a ligature, a character with its combining marks. AppKit draws them together,
+// in the colors of the first of their characters, which is given in first.
+static inline NSRange TSThemeGlyphCluster(NSLayoutManager *manager, NSUInteger glyph, NSUInteger *first)
+{
+    NSRange cluster = NSMakeRange(glyph, 1);
+    *first = [manager characterRangeForGlyphRange:cluster actualGlyphRange:&cluster].location;
+    return cluster;
+}
+
+// Draws a range of glyphs in parts, in order: draw is given each part and whether it is selected in the view. The
+// glyphs drawn as one (TSThemeGlyphCluster) are never in two parts, as each part would draw all of them: they are
+// selected where their first character is, the one whose colors AppKit draws them in (a ligature of which only a later
+// character is selected is not). Only the selected ranges within the characters of the glyphs are read.
 static inline void TSThemeDrawBySelection(NSLayoutManager *manager, NSTextView *_Nullable view, NSRange glyphs, void (NS_NOESCAPE ^draw)(NSRange part, BOOL selected))
 {
     NSUInteger at = glyphs.location, end = NSMaxRange(glyphs);
@@ -193,12 +203,14 @@ static inline void TSThemeDrawBySelection(NSLayoutManager *manager, NSTextView *
             break;
         if (selected.length == 0)
             continue;
+        // The glyphs of the selected characters, all the glyphs drawn as one with them: the first of these may begin
+        // with a character before the selection.
         NSRange shown = [manager glyphRangeForCharacterRange:selected actualCharacterRange:NULL];
-        NSUInteger first = MAX(shown.location, at), last = MIN(NSMaxRange(shown), end);
-        while (first < last && [manager characterIndexForGlyphAtIndex:first] < selected.location)
-            first++;
-        while (last > first && [manager characterIndexForGlyphAtIndex:last - 1] >= NSMaxRange(selected))
-            last--;
+        NSUInteger first = MAX(shown.location, at), last = MIN(NSMaxRange(shown), end), character = 0;
+        if (first >= last)
+            continue;
+        NSRange cluster = TSThemeGlyphCluster(manager, first, &character);
+        first = character < selected.location ? NSMaxRange(cluster) : MAX(cluster.location, at);
         if (first >= last)
             continue;
         if (first > at)
