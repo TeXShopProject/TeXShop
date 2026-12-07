@@ -72,21 +72,27 @@ MUTATIONS = {
                                                                 '    return NO;'),
     'the theme list lists the record': (LIST, '    NSURL *recordURL = [directory URLByAppendingPathComponent:@".BundledThemes.plist"];',
                                         '    NSURL *recordURL = [directory URLByAppendingPathComponent:@"BundledThemes.plist"];'),
-    "a theme added under a name TeXShop's theme left stays TeXShop's": (STORE, '        if (![self recordTitle:candidate asUsersOwn:YES changed:&registered error:error]) return nil;\n', ''),
-    "a theme renamed to a name TeXShop's theme left stays TeXShop's": (STORE, '    if (![self recordTitle:newTitle asUsersOwn:YES changed:&registered error:error]) return NO;\n', ''),
+    "a theme added under a name TeXShop's theme left stays TeXShop's": (STORE, 'recordAdding:candidate removing:nil', 'recordAdding:nil removing:nil'),
+    "a theme renamed to a name TeXShop's theme left stays TeXShop's": (STORE, 'recordAdding:newTitle removing:title', 'recordAdding:nil removing:title'),
     "a name TeXShop's theme left is compared in its case": (STORE, 'static NSString *TSThemeNameKey(NSString *title)\n{\n    return title.precomposedStringWithCanonicalMapping.lowercaseString;',
                                                            'static NSString *TSThemeNameKey(NSString *title)\n{\n    return title.precomposedStringWithCanonicalMapping;'),
-    "a theme made under the name of the Lite theme is the user's": (STORE, '    if (own && TSThemeRecordNamesContain(@[@"LiteTheme", @"DarkTheme"], title)) return YES;\n', ''),
-    "a name the user's theme left stays the user's when renamed": (STORE, '    if (![TSThemeNameKey(title) isEqualToString:TSThemeNameKey(newTitle)]) [self recordTitle:title asUsersOwn:NO changed:NULL error:NULL];\n', ''),
-    'a rename in case only gives the name up': (STORE, '    if (![TSThemeNameKey(title) isEqualToString:TSThemeNameKey(newTitle)]) [self', '    if (YES) [self'),
-    "a name the user's theme left stays the user's when moved to the Trash": (STORE, "    // The name no longer stands for a theme of the user's own.\n    [self recordTitle:title asUsersOwn:NO changed:NULL error:NULL];\n", ''),
-    'a theme is made though the record cannot be written': (STORE, '        failed = !wrote;\n', '        failed = NO;\n'),
-    'a record that cannot be read leaves the name TeXShop\'s': (STORE, '        NSDictionary<NSString *, id> *record = [read isKindOfClass:NSDictionary.class] ? read : @{};\n',
-                                                              '        if (![read isKindOfClass:NSDictionary.class]) return;\n        NSDictionary<NSString *, id> *record = read;\n'),
+    "a theme made under the name of the Lite theme is the user's": (STORE, '    if (added != nil && TSThemeRecordNamesContain(@[@"LiteTheme", @"DarkTheme"], added)) added = nil;\n', ''),
+    "a name the user's theme left stays the user's when renamed": (STORE, 'recordAdding:newTitle removing:title', 'recordAdding:newTitle removing:nil'),
+    'a rename in case only gives the name up': (STORE, 'if (!TSThemeRecordNamesContain(updated, title) &&', 'if (!TSThemeRecordNamesContain(names, title) &&'),
+    "a name the user's theme left stays the user's when moved to the Trash": (STORE, 'recordAdding:nil removing:title', 'recordAdding:nil removing:nil'),
+    'a theme is made though the record cannot be written': (STORE, '                    recordError = writeError;\n                    return;\n', '                    recordError = writeError;\n'),
+    'a record that cannot be read leaves the name TeXShop\'s': (STORE, '            NSDictionary<NSString *, id> *record = [read isKindOfClass:NSDictionary.class] ? read : @{};\n',
+                                                              '            NSDictionary<NSString *, id> *record = [read isKindOfClass:NSDictionary.class] ? read : @{@"Delivered": @[]};\n'),
+    'a failed action leaves the record changed': (STORE, '        if (!done && update != nil && original != nil) {', '        if (NO) {'),
     'Settings writes the record without waiting for a launch': (STORE, [
         ('    [coordinator coordinateWritingItemAtURL:url options:NSFileCoordinatorWritingForReplacing error:&coordinationError byAccessor:^(NSURL *fileURL) {\n        ran = YES;',
          '    (void)coordinator; ^(void (^accessor)(NSURL *)) { accessor(url); }(^(NSURL *fileURL) {\n        ran = YES;'),
-        ('        writeError = accessError;\n    }];\n    if (ran && !failed) {', '        writeError = accessError;\n    });\n    if (ran && !failed) {')]),
+        ('            [bytes writeToURL:fileURL options:NSDataWritingAtomic error:NULL];\n        }\n    }];\n    if (ran && recorded) {',
+         '            [bytes writeToURL:fileURL options:NSDataWritingAtomic error:NULL];\n        }\n    });\n    if (ran && recorded) {')]),
+    'the theme is made after the record is written': (STORE, [
+        ('        recorded = YES;\n        NSError *failure = nil;\n        done = action(coordinator, &failure);\n        actionError = failure;\n        if (!done && update != nil && original != nil) {',
+         '        recorded = YES;\n        if (NO) {'),
+        ('    if (ran && recorded) {\n        if (!done', '    if (ran && recorded) {\n        NSError *failure = nil;\n        done = action(coordinator, &failure);\n        actionError = failure;\n        if (!done')]),
     'a launch writes the record without waiting for Settings': (SUPPORT, [
         ('    [coordinator coordinateWritingItemAtURL:recordURL options:NSFileCoordinatorWritingForReplacing error:NULL byAccessor:^(NSURL *url) {',
          '    (void)coordinator; ^(void (^accessor)(NSURL *)) { accessor(recordURL); }(^(NSURL *url) {'),
@@ -155,6 +161,30 @@ int main(int argc, const char **argv) {
             dispatch_group_wait(group, DISPATCH_TIME_FOREVER);
             NSArray *own = [NSDictionary dictionaryWithContentsOfURL:recordURL][@"UsersOwn"];
             printf("%.2f %s\n", took, [own componentsJoinedByString:@"/"].UTF8String);
+        } else if ([command isEqualToString:@"renamerace"]) {
+            // A theme is renamed (argv[3] to argv[4]) while its file is written by another for 0.6 seconds, and a theme is
+            // added under the new name meanwhile: whether the rename was done, the title added, and the names of the
+            // user's own afterwards.
+            NSURL *folder = [NSURL fileURLWithPath:@(argv[2])], *recordURL = [folder URLByAppendingPathComponent:@".BundledThemes.plist"];
+            NSURL *themeURL = [[folder URLByAppendingPathComponent:@(argv[3])] URLByAppendingPathExtension:@"plist"];
+            dispatch_semaphore_t holding = dispatch_semaphore_create(0);
+            dispatch_group_t group = dispatch_group_create();
+            dispatch_group_async(group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                [[[NSFileCoordinator alloc] initWithFilePresenter:nil] coordinateWritingItemAtURL:themeURL options:0 error:NULL byAccessor:^(NSURL *url) {
+                    dispatch_semaphore_signal(holding);
+                    [NSThread sleepForTimeInterval:0.6];
+                }];
+            });
+            dispatch_semaphore_wait(holding, DISPATCH_TIME_FOREVER);
+            __block BOOL renamed = NO;
+            dispatch_group_async(group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                renamed = [[[TSThemeFileStore alloc] initWithDirectory:folder] renameTitle:@(argv[3]) to:@(argv[4]) error:NULL];
+            });
+            [NSThread sleepForTimeInterval:0.2];
+            NSString *added = [[[TSThemeFileStore alloc] initWithDirectory:folder] addColors:@{@"EditorText": @[@0.5, @0.25, @0.125, @1]} title:@(argv[4]) error:NULL];
+            dispatch_group_wait(group, DISPATCH_TIME_FOREVER);
+            NSArray *own = [NSDictionary dictionaryWithContentsOfURL:recordURL][@"UsersOwn"];
+            printf("%d %s %s\n", renamed, (added ?: @"-").UTF8String, [own componentsJoinedByString:@"/"].UTF8String);
         } else if ([command isEqualToString:@"owns"]) {
             printf("%d\n", TSBundledThemeNameIsUsersOwnInDirectory(@(argv[3]), [NSURL fileURLWithPath:@(argv[2])]));
         } else if ([command isEqualToString:@"update"]) {
@@ -516,6 +546,30 @@ def reuse_problems(probe, tmp):
     took, own = call(probe, 'race', bundled, folder, 'launch').split(' ', 1)
     if float(took) < 0.5 or not has(own.split('/'), 'Held') or not has(own.split('/'), 'Added'):
         problems.append(f'a launch does not wait for the record being written by Settings: {took} {own}')
+
+    # A rename or a move to the Trash that fails leaves the record as it was; a theme added meanwhile under the new name
+    # (it waits for the rename) is the user's.
+    folder = setup('reuse-failed')
+    call(probe, 'add', folder, 'Mine'); kept = (folder / RECORD).read_bytes()
+    os.chflags(folder / 'Mine.plist', stat.UF_IMMUTABLE)
+    try:
+        renamed = call(probe, 'rename', folder, 'Mine', 'Dracula')
+        unchanged = (folder / RECORD).read_bytes() == kept
+        raced = call(probe, 'renamerace', folder, 'Mine', 'Dracula')
+    finally:
+        os.chflags(folder / 'Mine.plist', 0)
+    if renamed != '0' or not unchanged:
+        problems.append(f"a rename that fails changes the record: {renamed} {saved(folder)}")
+    done, added, own = (raced.split(' ', 2) + ['', ''])[:3]
+    if done != '0' or added != 'Dracula' or not has(own.split('/'), 'Dracula') or state('Dracula', f=folder) != USERS:
+        problems.append(f"a theme added while a rename to its name fails is not the user's: {raced} {state('Dracula', f=folder)}")
+    os.chflags(folder / 'Dracula.plist', stat.UF_IMMUTABLE)
+    try:
+        trashed = call(probe, 'trash', folder, 'Dracula')
+    finally:
+        os.chflags(folder / 'Dracula.plist', 0)
+    if trashed != '0' or not has(saved(folder)['UsersOwn'], 'Dracula'):
+        problems.append(f"a move to the Trash that fails gives the name up: {trashed} {saved(folder)['UsersOwn']}")
 
     # A launch that cannot list the folder decides nothing.
     folder = tmp / 'reuse-unlisted'; folder.mkdir()

@@ -190,65 +190,75 @@ static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *titl
 // The folder keeps a record of TeXShop's themes (TSLibraryRepair.h, written at launch): the names it has had of them
 // ("Delivered"), and those of these names that stand for a theme of the user's own ("UsersOwn"). A name the folder has
 // had is free again once TeXShop's theme was removed. The theme made under it here (added, imported or renamed to it)
-// is the user's, so the name joins the names of the user's own before the theme is made: the theme list and every
-// later launch then take it as the user's. The name stays the user's until the theme is renamed or moved to the Trash
-// here (a theme removed elsewhere leaves it the user's, so that TeXShop's is never put in its place). A record that
-// cannot be read does not tell which names the folder has had, and the name is recorded whatever it is. The Lite and
-// Dark themes stay TeXShop's: TeXShop makes them again whenever they are missing. A folder without a record keeps none.
-// The record is read and written in one coordinated write, as the launch of another TeXShop writes it
-// (TSDeliverBundledThemesIntoDirectory). NO, with the error, when it could not be written.
-- (BOOL)recordTitle:(NSString *)title asUsersOwn:(BOOL)own changed:(nullable BOOL *)changed error:(NSError **)error
+// is the user's, so the name joins the names of the user's own as the theme is made: the theme list and every later
+// launch then take it as the user's. The name stays the user's until the theme is renamed or moved to the Trash here
+// (a theme removed elsewhere leaves it the user's, so that TeXShop's is never put in its place). A record that cannot
+// be read does not tell which names the folder has had, and the name is recorded whatever it is. The Lite and Dark
+// themes stay TeXShop's: TeXShop makes them again whenever they are missing. A folder without a record keeps none.
+// The record is changed, and the theme made, renamed or moved to the Trash (the action), in one coordinated write of
+// the record, as the launch of another TeXShop writes it (TSDeliverBundledThemesIntoDirectory) and Settings in another
+// TeXShop changes it: no one else changes the record or makes a theme under the name in between. The action is not
+// taken when the record cannot be written; the record is put back when the action fails.
+- (BOOL)recordAdding:(nullable NSString *)added removing:(nullable NSString *)removed error:(NSError **)error during:(BOOL (^)(NSFileCoordinator *coordinator, NSError **actionError))action
 {
-    if (changed != NULL) *changed = NO;
-    if (own && TSThemeRecordNamesContain(@[@"LiteTheme", @"DarkTheme"], title)) return YES;
+    if (added != nil && TSThemeRecordNamesContain(@[@"LiteTheme", @"DarkTheme"], added)) added = nil;
     NSURL *url = [self.directory URLByAppendingPathComponent:@".BundledThemes.plist"];
-    __block BOOL ran = NO, failed = NO, wrote = NO;
-    __block NSError *writeError = nil;
+    __block BOOL ran = NO, recorded = NO, done = NO;
+    __block NSError *recordError = nil, *actionError = nil;
     NSError *coordinationError = nil;
     NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
     [coordinator coordinateWritingItemAtURL:url options:NSFileCoordinatorWritingForReplacing error:&coordinationError byAccessor:^(NSURL *fileURL) {
         ran = YES;
-        if ([NSFileManager.defaultManager attributesOfItemAtPath:fileURL.path ?: @"" error:NULL] == nil) return;
-        NSData *_Nullable data = [NSData dataWithContentsOfURL:fileURL];
-        id _Nullable read = nil;
-        if (data != nil) {
-            NSData *bytes = data;
-            read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
-        }
-        NSDictionary<NSString *, id> *record = [read isKindOfClass:NSDictionary.class] ? read : @{};
-        id _Nullable delivered = record[@"Delivered"];
-        NSArray<NSString *> *names = TSThemeRecordNames(record[@"UsersOwn"]);
-        BOOL listed = TSThemeRecordNamesContain(names, title);
-        NSArray<NSString *> *updated = nil;
-        if (own) {
-            if (listed || ([delivered isKindOfClass:NSArray.class] && !TSThemeRecordNamesContain(TSThemeRecordNames(delivered), title))) return;
-            updated = [names arrayByAddingObject:title];
-        } else {
-            if (!listed) return;
-            NSString *key = TSThemeNameKey(title);
-            NSMutableArray<NSString *> *kept = [NSMutableArray array];
+        NSData *_Nullable original = nil, *_Nullable update = nil;
+        if ([NSFileManager.defaultManager attributesOfItemAtPath:fileURL.path ?: @"" error:NULL] != nil) {
+            original = [NSData dataWithContentsOfURL:fileURL];
+            id _Nullable read = nil;
+            if (original != nil) {
+                NSData *bytes = original;
+                read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
+            }
+            NSDictionary<NSString *, id> *record = [read isKindOfClass:NSDictionary.class] ? read : @{};
+            id _Nullable delivered = record[@"Delivered"];
+            NSArray<NSString *> *names = TSThemeRecordNames(record[@"UsersOwn"]);
+            // The name taken out is put back when it is also the name added (a change of case only).
+            NSMutableArray<NSString *> *updated = [NSMutableArray array];
+            NSString *removedKey = removed != nil ? TSThemeNameKey(removed) : @"";
             for (NSString *name in names)
-                if (![TSThemeNameKey(name) isEqualToString:key]) [kept addObject:name];
-            updated = kept;
+                if (removed == nil || ![TSThemeNameKey(name) isEqualToString:removedKey]) [updated addObject:name];
+            if (added != nil) {
+                NSString *title = added;
+                if (!TSThemeRecordNamesContain(updated, title) &&
+                    !([delivered isKindOfClass:NSArray.class] && !TSThemeRecordNamesContain(TSThemeRecordNames(delivered), title)))
+                    [updated addObject:title];
+            }
+            if (![updated isEqualToArray:names]) {
+                NSMutableDictionary<NSString *, id> *changedRecord = [record mutableCopy];
+                changedRecord[@"UsersOwn"] = updated;
+                NSError *writeError = nil;
+                update = [NSPropertyListSerialization dataWithPropertyList:changedRecord format:NSPropertyListXMLFormat_v1_0 options:0 error:&writeError];
+                if (update == nil || ![update writeToURL:fileURL options:NSDataWritingAtomic error:&writeError]) {
+                    recordError = writeError;
+                    return;
+                }
+            }
         }
-        NSMutableDictionary<NSString *, id> *changedRecord = [record mutableCopy];
-        changedRecord[@"UsersOwn"] = updated;
-        NSError *accessError = nil;
-        NSData *_Nullable written = [NSPropertyListSerialization dataWithPropertyList:changedRecord format:NSPropertyListXMLFormat_v1_0 options:0 error:&accessError];
-        if (written != nil) {
-            NSData *bytes = written;
-            wrote = [bytes writeToURL:fileURL options:NSDataWritingAtomic error:&accessError];
+        recorded = YES;
+        NSError *failure = nil;
+        done = action(coordinator, &failure);
+        actionError = failure;
+        if (!done && update != nil && original != nil) {
+            NSData *bytes = original;
+            [bytes writeToURL:fileURL options:NSDataWritingAtomic error:NULL];
         }
-        failed = !wrote;
-        writeError = accessError;
     }];
-    if (ran && !failed) {
-        if (changed != NULL) *changed = wrote;
-        return YES;
+    if (ran && recorded) {
+        if (!done && error != NULL) *error = actionError;
+        return done;
     }
     // Told as a failure to save the theme: the record is a hidden file of the folder.
-    NSError *_Nullable cause = writeError ?: coordinationError;
+    NSError *_Nullable cause = recordError ?: coordinationError;
     NSInteger code = cause != nil && [cause.domain isEqualToString:NSCocoaErrorDomain] ? cause.code : NSFileWriteUnknownError;
+    NSString *title = added ?: removed ?: @"";
     NSMutableDictionary<NSErrorUserInfoKey, id> *info = [NSMutableDictionary dictionaryWithObject:title forKey:NSFilePathErrorKey];
     if (cause != nil) info[NSUnderlyingErrorKey] = cause;
     if (error != NULL) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:code userInfo:info];
@@ -277,24 +287,23 @@ static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *titl
         copy[@"Title"] = candidate;
         NSData *data = [NSPropertyListSerialization dataWithPropertyList:copy format:NSPropertyListXMLFormat_v1_0 options:0 error:error];
         if (data == nil) return nil;
-        BOOL registered = NO;
-        if (![self recordTitle:candidate asUsersOwn:YES changed:&registered error:error]) return nil;
-        __block BOOL written = NO;
-        __block NSError *writeError = nil;
-        NSError *coordinationError = nil;
-        NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
-        [coordinator coordinateWritingItemAtURL:url options:0 error:&coordinationError byAccessor:^(NSURL *fileURL) {
-            NSError *accessError = nil;
-            written = [data writeToURL:fileURL options:NSDataWritingWithoutOverwriting error:&accessError];
-            writeError = accessError;
+        NSError *failure = nil;
+        BOOL written = [self recordAdding:candidate removing:nil error:&failure during:^BOOL(NSFileCoordinator *coordinator, NSError **actionError) {
+            __block BOOL made = NO;
+            __block NSError *writeError = nil;
+            NSError *coordinationError = nil;
+            [coordinator coordinateWritingItemAtURL:url options:0 error:&coordinationError byAccessor:^(NSURL *fileURL) {
+                NSError *accessError = nil;
+                made = [data writeToURL:fileURL options:NSDataWritingWithoutOverwriting error:&accessError];
+                writeError = accessError;
+            }];
+            if (!made && actionError != NULL) *actionError = writeError ?: coordinationError;
+            return made;
         }];
         if (written) return candidate;
-        NSError *failure = writeError ?: coordinationError;
-        // A name taken meanwhile has a theme made under it by someone else (the Settings of another TeXShop), which
-        // keeps the name as recorded.
+        // A name taken meanwhile (by a file put into the folder elsewhere) is passed over.
         if (!([failure.domain isEqualToString:NSCocoaErrorDomain] && failure.code == NSFileWriteFileExistsError) &&
             !([failure.domain isEqualToString:NSPOSIXErrorDomain] && failure.code == EEXIST)) {
-            if (registered) [self recordTitle:candidate asUsersOwn:NO changed:NULL error:NULL];
             if (error != NULL) *error = failure;
             return nil;
         }
@@ -315,14 +324,18 @@ static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *titl
         if (error != NULL) *error = TSThemeStoreError(NSFileWriteFileExistsError, newTitle);
         return NO;
     }
-    BOOL registered = NO;
-    if (![self recordTitle:newTitle asUsersOwn:YES changed:&registered error:error]) return NO;
+    // The old name no longer stands for a theme of the user's own.
+    return [self recordAdding:newTitle removing:title error:error during:^BOOL(NSFileCoordinator *coordinator, NSError **actionError) {
+        return [self moveTitle:title to:newTitle from:from to:to coordinator:coordinator error:actionError];
+    }];
+}
+- (BOOL)moveTitle:(NSString *)title to:(NSString *)newTitle from:(NSURL *)from to:(NSURL *)to coordinator:(NSFileCoordinator *)coordinator error:(NSError **)error
+{
     // The theme is read, moved and given its new title inside it in one coordinated write: a color saved meanwhile
     // (writeChangesFrom:) waits for it, and one saved before it is kept.
     __block BOOL renamed = NO;
     __block NSError *renameError = nil;
     NSError *coordinationError = nil;
-    NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
     [coordinator coordinateWritingItemAtURL:from options:NSFileCoordinatorWritingForMoving writingItemAtURL:to options:NSFileCoordinatorWritingForReplacing
                                       error:&coordinationError byAccessor:^(NSURL *oldURL, NSURL *newURL) {
         if ([self hasTitle:newTitle except:title]) {
@@ -351,14 +364,8 @@ static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *titl
         }
         renamed = YES;
     }];
-    if (!renamed) {
-        if (registered) [self recordTitle:newTitle asUsersOwn:NO changed:NULL error:NULL];
-        if (error != NULL) *error = renameError ?: coordinationError;
-        return NO;
-    }
-    // The old name no longer stands for a theme of the user's own, unless only its case changed.
-    if (![TSThemeNameKey(title) isEqualToString:TSThemeNameKey(newTitle)]) [self recordTitle:title asUsersOwn:NO changed:NULL error:NULL];
-    return YES;
+    if (!renamed && error != NULL) *error = renameError ?: coordinationError;
+    return renamed;
 }
 - (BOOL)trashTitle:(NSString *)title error:(NSError **)error
 {
@@ -368,10 +375,10 @@ static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *titl
         if (error != NULL) *error = TSThemeStoreError(NSFileNoSuchFileError, title);
         return NO;
     }
-    if (![NSFileManager.defaultManager trashItemAtURL:url resultingItemURL:NULL error:error]) return NO;
     // The name no longer stands for a theme of the user's own.
-    [self recordTitle:title asUsersOwn:NO changed:NULL error:NULL];
-    return YES;
+    return [self recordAdding:nil removing:title error:error during:^BOOL(NSFileCoordinator *coordinator, NSError **actionError) {
+        return [NSFileManager.defaultManager trashItemAtURL:url resultingItemURL:NULL error:actionError];
+    }];
 }
 - (BOOL)exportTitle:(NSString *)title toURL:(NSURL *)url check:(nullable BOOL (^)(NSData *data))check error:(NSError **)error
 {
