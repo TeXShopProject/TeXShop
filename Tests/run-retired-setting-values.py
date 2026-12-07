@@ -4,7 +4,7 @@ TSAppDelegate and -[TSPreferences registerFactoryDefaults] are taken verbatim, a
 run on in-memory defaults with the shipped FactoryDefaults.plist. A TeX path of /usr/texbin becomes /Library/TeX/texbin
 (set, never removed, so that the next launch does not reset every setting); an empty kpsewhich command or HTML home page
 is removed, so that the default applies; the retired AutoReloadExternalPDF is removed, and set to NO it turns PdfRefresh
-off unless 6.00 had been used; other values are left alone. The factory defaults are registered at every
+off unless a later version had been used; other values are left alone. The factory defaults are registered at every
 launch, also the first, so that a setting removed later in Settings falls back to its default. Nothing is displayed.
 
 --mutations breaks one rule at a time and checks that the test notices."""
@@ -31,9 +31,11 @@ MUTATIONS = {
     'AutoReloadExternalPDF stays': ('TSPreferenceLaunch.m',
         '        [defaults removeObjectForKey:OldAutoReloadExternalPDFKey];\n', '        ;\n'),
     'AutoReloadExternalPDF YES turns PdfRefresh off': ('TSPreferenceLaunch.m',
-        'if (autoReload != nil && ![autoReload boolValue] && !used600)', 'if (autoReload != nil && !used600)'),
+        'if (autoReload != nil && ![autoReload boolValue] && !usedLater)', 'if (autoReload != nil && !usedLater)'),
     'a PdfRefresh chosen in 6.00 is overridden': ('TSPreferenceLaunch.m',
-        'if (autoReload != nil && ![autoReload boolValue] && !used600)', 'if (autoReload != nil && ![autoReload boolValue])'),
+        'savedSettings[FindMethodSwitchedToAdvancedFindKey] != nil || ', ''),
+    'a PdfRefresh chosen in 5.60 beta 8 is overridden': ('TSPreferenceLaunch.m',
+        ' || savedSettings[FullSplitSourceFractionKey] != nil', ''),
     'the first launch registers no defaults': ('TSAppDelegate.m',
         '\t[SUD registerDefaults:factoryDefaults];\n', '\tif (savedSettings.count) [SUD registerDefaults:factoryDefaults];\n'),
 }
@@ -104,6 +106,12 @@ int main(int argc, const char *argv[])
         }
         Launch(with(@{@"AutoReloadExternalPDF": @NO}));
         Check(Saved()[@"AutoReloadExternalPDF"] == nil && Saved()[@"PdfRefresh"] == nil, @"after 6.00, nothing writes PdfRefresh");
+        // 5.60 beta 8-10 paid no heed to it either; they leave the divider of the single window once it is dragged.
+        for (id refresh in @[@YES, @NO]) {
+            Launch(from560(@{@"AutoReloadExternalPDF": @NO, @"PdfRefresh": refresh, @"FullSplitSourceFraction": @0.379}));
+            Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:refresh] && [Saved()[@"FullSplitSourceFraction"] isEqual:@0.379],
+                [NSString stringWithFormat:@"after 5.60 beta 8, AutoReloadExternalPDF NO is removed and PdfRefresh %@ stays", refresh]);
+        }
         Launch(with(@{@"PdfRefresh": @YES}));
         Check([Saved()[@"PdfRefresh"] isEqual:@YES], @"without AutoReloadExternalPDF, PdfRefresh stays");
         Launch(from560(@{}));
