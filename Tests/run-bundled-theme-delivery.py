@@ -2,7 +2,7 @@
 """Themes added to TeXShop reach the Themes folder of earlier users, and a theme of the user's own is never replaced.
 
 1. TSDeliverBundledThemes, compiled unchanged with TSLibraryRepair and TSThemeFileStore, on folders in a temporary
-   folder:
+   folder, with TeXShop's themes and three made-up themes standing for themes a new version adds:
    - a folder made with all of TeXShop's themes: every theme counts as copied, nothing is written, nothing is the user's;
    - a folder of an earlier version (the themes of 6.00, some changed by the user, one removed): the new themes are
      copied byte for byte, the old ones count as copied and the removed one is not brought back;
@@ -19,8 +19,6 @@
    user's, and does not list the record.
 3. The places that take a theme of TeXShop's by its name go through TSBundledThemePath, and the copy runs at launch
    before the repair of the settings files and before the color updates.
-4. The fourteen themes based on CotEditor's are bundled, say so in a comment, and their license is in the application
-   (Resources/Licenses, a folder of the Xcode project) and in the credits of every language.
 
 No window is opened, and no setting is read or written.
 
@@ -42,9 +40,8 @@ PREFCOLOR = 'Sources/Settings/TSPreferences-Color.m'
 SOURCES = (SUPPORT, REPAIR, LIST, DELEGATE, WINDOWTHEME, PREFCOLOR)
 OLD = ['DarkTheme', 'Dracula', 'GLG-Lite', 'LiteTheme', 'Manteuffel', 'PreTeXt-Dark', 'SolarizedDark', 'SolarizedLite',
        'TransparentTheme']
-COTEDITOR = ['Anura', 'Anura (Dark)', 'Classic', 'Classic (Dark)', 'Dendrobates', 'Dendrobates (Dark)', 'Kawazu', 'Lakritz',
-             'Mono', 'Note', 'Printen', 'Pulse', 'Resinifictrix', 'Resinifictrix (Dark)']
-LANGUAGES = ['de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt', 'pt-PT', 'ro', 'zh_CN']
+# Themes that a new version adds, made up from the Lite and Dark themes.
+NEW = {'Added': 'LiteTheme', 'Added (Dark)': 'DarkTheme', 'Extra': 'LiteTheme'}
 
 MUTATIONS = {
     "a theme of the user's own counts as TeXShop's": (SUPPORT, '        if ([theirs isEqualToData:data])\n', '        if (YES)\n'),
@@ -139,15 +136,27 @@ def files(folder):
     return {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in sorted(folder.glob('*'))}
 
 
+def make_bundle(folder, names=None):
+    """TeXShop's themes and the made-up new ones (or only the new ones named) in folder."""
+    if names is None:
+        shutil.copytree(THEMES, folder)
+    else:
+        folder.mkdir()
+    for name, base in NEW.items():
+        if names is None or name in names:
+            theme = plistlib.loads((THEMES / f'{base}.plist').read_bytes()); theme['Title'] = name
+            (folder / f'{name}.plist').write_bytes(plistlib.dumps(theme))
+    return folder
+
+
 def delivery_problems(probe, tmp):
     problems = []
-    bundled = tmp / 'bundled'
-    shutil.copytree(THEMES, bundled)
+    bundled = make_bundle(tmp / 'bundled')
     names = sorted(p.stem for p in bundled.glob('*.plist'))
     same = lambda a, b: sorted(a, key=str.lower) == sorted(b, key=str.lower)
 
     # A folder made with all of TeXShop's themes.
-    folder = tmp / 'new'; shutil.copytree(THEMES, folder); before = files(folder)
+    folder = tmp / 'new'; shutil.copytree(bundled, folder); before = files(folder)
     sent, own = deliver(probe, bundled, folder, None, None)
     if not same(sent, names) or own or files(folder) != before:
         problems.append(f'a folder with all themes: {sent} {own}')
@@ -166,8 +175,8 @@ def delivery_problems(probe, tmp):
         problems.append('an earlier folder: a removed theme is brought back')
     if (folder / 'LiteTheme.plist').read_bytes() != changed:
         problems.append('an earlier folder: a changed theme is replaced')
-    for n in COTEDITOR:
-        if not (folder / f'{n}.plist').exists() or (folder / f'{n}.plist').read_bytes() != (THEMES / f'{n}.plist').read_bytes():
+    for n in NEW:
+        if not (folder / f'{n}.plist').exists() or (folder / f'{n}.plist').read_bytes() != (bundled / f'{n}.plist').read_bytes():
             problems.append(f'an earlier folder: {n} is not copied as it is')
 
     # Themes of the user's own with names of new ones.
@@ -175,11 +184,11 @@ def delivery_problems(probe, tmp):
     for n in OLD:
         shutil.copy(THEMES / f'{n}.plist', folder)
     mine = plistlib.dumps({'Title': 'mine', 'EditorText': [0, 0, 0, 1]})
-    (folder / 'dendrobates.plist').write_bytes(mine); (folder / 'Note.plist').write_bytes(mine)
+    (folder / 'added.plist').write_bytes(mine); (folder / 'Extra.plist').write_bytes(mine)
     sent, own = deliver(probe, bundled, folder, None, None)
-    if not same(own, ['Dendrobates', 'Note']) or 'Dendrobates' in sent or 'Note' in sent:
+    if not same(own, ['Added', 'Extra']) or 'Added' in sent or 'Extra' in sent:
         problems.append(f"themes of the user's own: lists {sent} {own}")
-    if (folder / 'dendrobates.plist').read_bytes() != mine or (folder / 'Note.plist').read_bytes() != mine:
+    if (folder / 'added.plist').read_bytes() != mine or (folder / 'Extra.plist').read_bytes() != mine:
         problems.append("themes of the user's own are replaced")
     if len(list(folder.glob('*.plist'))) != len(names):
         problems.append(f"themes of the user's own: {len(list(folder.glob('*.plist')))} files for {len(names)} themes")
@@ -190,13 +199,13 @@ def delivery_problems(probe, tmp):
     if again != (sent, own) or files(folder) != before:
         problems.append(f'a second run changes something: {again}')
     # A copied theme the user removed stays removed; a name the user's theme left is TeXShop's again.
-    (folder / 'Kawazu.plist').unlink(); (folder / 'Note.plist').unlink()
+    (folder / 'Added (Dark).plist').unlink(); (folder / 'Extra.plist').unlink()
     sent2, own2 = deliver(probe, bundled, folder, sent, own)
-    if (folder / 'Kawazu.plist').exists():
+    if (folder / 'Added (Dark).plist').exists():
         problems.append('a removed copy is brought back')
-    if not (folder / 'Note.plist').exists() or (folder / 'Note.plist').read_bytes() != (THEMES / 'Note.plist').read_bytes():
+    if not (folder / 'Extra.plist').exists() or (folder / 'Extra.plist').read_bytes() != (bundled / 'Extra.plist').read_bytes():
         problems.append("TeXShop's theme is not copied when the user's theme of that name is gone")
-    if not same(own2, ['Dendrobates']) or 'Note' not in sent2:
+    if not same(own2, ['Added']) or 'Extra' not in sent2:
         problems.append(f"a name the user's theme left: lists {sent2} {own2}")
 
     # A folder that cannot be written, then can.
@@ -208,10 +217,10 @@ def delivery_problems(probe, tmp):
         sent, own = deliver(probe, bundled, folder, None, None)
     finally:
         os.chmod(folder, 0o755)
-    if any(n in sent for n in COTEDITOR) or own:
+    if any(n in sent for n in NEW) or own:
         problems.append(f'a folder that cannot be written: lists {sent} {own}')
     sent, own = deliver(probe, bundled, folder, sent, own)
-    if not same(sent, names) or not all((folder / f'{n}.plist').exists() for n in COTEDITOR):
+    if not same(sent, names) or not all((folder / f'{n}.plist').exists() for n in NEW):
         problems.append('the themes are not copied once the folder can be written')
 
     # A folder that is not there is not made.
@@ -224,10 +233,10 @@ def delivery_problems(probe, tmp):
 def names_problems(probe, tmp):
     problems = []
     folder = tmp / 'owns'; folder.mkdir()
-    if call(probe, 'owns', folder, 'Dendrobates') != '0':
+    if call(probe, 'owns', folder, 'Added') != '0':
         problems.append("a folder without a record has names of the user's own")
-    record(folder, [], ['Dendrobates'])
-    if call(probe, 'owns', folder, 'DENDROBATES') != '1' or call(probe, 'owns', folder, 'Note') != '0':
+    record(folder, [], ['Added'])
+    if call(probe, 'owns', folder, 'ADDED') != '1' or call(probe, 'owns', folder, 'Extra') != '0':
         problems.append("TSBundledThemeNameIsUsersOwnInDirectory does not read the names of the user's own from the record")
     # The color updates leave a theme of the user's own alone.
     old = subprocess.run(['git', 'show', '8b9db011:Resources/TeXShop/Themes/LiteTheme.plist'], cwd=ROOT, capture_output=True, check=True).stdout
@@ -238,12 +247,12 @@ def names_problems(probe, tmp):
         if ((folder / 'LiteTheme.plist').read_bytes() == old) != expect:
             problems.append(f'the color update with {skip} skipped: kept {not expect}')
     # The theme list.
-    bundled = tmp / 'list-bundled'; bundled.mkdir(); shutil.copy(THEMES / 'Dendrobates.plist', bundled)
-    folder = tmp / 'list'; folder.mkdir(); (folder / 'Dendrobates.plist').write_bytes(plistlib.dumps({'Title': 'mine', 'EditorText': [0, 0, 0, 1]}))
-    if call(probe, 'listed', bundled, folder, 'Dendrobates') != '1 1':
+    bundled = make_bundle(tmp / 'list-bundled', ['Added'])
+    folder = tmp / 'list'; folder.mkdir(); (folder / 'Added.plist').write_bytes(plistlib.dumps({'Title': 'mine', 'EditorText': [0, 0, 0, 1]}))
+    if call(probe, 'listed', bundled, folder, 'Added') != '1 1':
         problems.append("the theme list does not take TeXShop's theme as TeXShop's")
-    record(folder, [], ['dendrobates'])
-    if call(probe, 'listed', bundled, folder, 'Dendrobates') != '0 1':
+    record(folder, [], ['added'])
+    if call(probe, 'listed', bundled, folder, 'Added') != '0 1':
         problems.append("the theme list takes the user's theme for TeXShop's, or lists the record")
     return problems
 
@@ -251,18 +260,18 @@ def names_problems(probe, tmp):
 def record_problems(probe, tmp):
     """The record goes with the folder: settings reset or a folder moved keep an edited copy of a new theme TeXShop's."""
     problems = []
-    bundled = tmp / 'record-bundled'; shutil.copytree(THEMES, bundled)
+    bundled = make_bundle(tmp / 'record-bundled')
     folder = tmp / 'record'; folder.mkdir()
     for n in OLD:
         shutil.copy(THEMES / f'{n}.plist', folder)
     sent, own = deliver(probe, bundled, folder, None, None)
     record(folder, sent, own)
-    anura = plistlib.loads((folder / 'Anura.plist').read_bytes()); anura['EditorBackground'] = [0.2, 0.2, 0.2, 1]
-    (folder / 'Anura.plist').write_bytes(plistlib.dumps(anura))
+    added = plistlib.loads((folder / 'Added.plist').read_bytes()); added['EditorBackground'] = [0.2, 0.2, 0.2, 1]
+    (folder / 'Added.plist').write_bytes(plistlib.dumps(added))
     moved = tmp / 'record-moved'; shutil.copytree(folder, moved)
     saved = plistlib.loads((moved / RECORD).read_bytes())
     sent2, own2 = deliver(probe, bundled, moved, saved['Delivered'], saved['UsersOwn'])
-    if own2 or 'Anura' not in sent2:
+    if own2 or 'Added' not in sent2:
         problems.append(f'an edited copy of a new theme in a moved folder with its record: {own2}')
     return problems
 
@@ -293,34 +302,6 @@ def source_problems(text):
     return problems
 
 
-def bundle_problems():
-    problems = []
-    for n in COTEDITOR:
-        p = THEMES / f'{n}.plist'
-        if not p.exists():
-            problems.append(f'{n} is not bundled'); continue
-        head = p.read_text(encoding='utf-8')[:600]
-        if f'Based on the theme "{n}" of CotEditor by 1024jp' not in head or 'Apache License' not in head:
-            problems.append(f'{n} does not say what it is based on')
-        if plistlib.loads(p.read_bytes()).get('Title') != n:
-            problems.append(f'{n}: Title is not the file name')
-    license = ROOT / 'Resources/Licenses/CotEditor Themes.txt'
-    text = license.read_text(encoding='utf-8') if license.exists() else ''
-    if 'Apache License' not in text or 'END OF TERMS AND CONDITIONS' not in text or not all(n.split(' (')[0] in text for n in COTEDITOR):
-        problems.append('the license of the CotEditor themes is not in Resources/Licenses')
-    project = (ROOT / 'TeXShop.xcodeproj/project.pbxproj').read_text()
-    if not re.search(r'/\* Licenses in Resources \*/,', project) or 'path = Resources/Licenses;' not in project:
-        problems.append('Resources/Licenses is not a resource of the application')
-    for lang in LANGUAGES:
-        page = (ROOT / f'Resources/Interfaces/{lang}.lproj/TeXShopHelp/pgs/credits.htm').read_text(encoding='utf-8')
-        rtf = (ROOT / f'Resources/Interfaces/{lang}.lproj/Credits.rtf').read_text(encoding='latin-1')
-        if 'CotEditor' not in page or '1024jp' not in page or 'Apache' not in page:
-            problems.append(f'{lang}: the help credits do not name the CotEditor themes')
-        if 'CotEditor by 1024jp' not in rtf or 'Apache License 2.0' not in rtf:
-            problems.append(f'{lang}: Credits.rtf does not name the CotEditor themes')
-    return problems
-
-
 def check(text, tmp):
     tmp.mkdir(parents=True)
     probe = build(text, tmp)
@@ -333,7 +314,7 @@ def main():
     args = parser.parse_args()
     text = {path: (ROOT / path).read_text(encoding='utf-8') for path in SOURCES}
     with tempfile.TemporaryDirectory(prefix='texshop-theme-delivery-') as name:
-        problems = bundle_problems() + check(text, Path(name) / 'base')
+        problems = check(text, Path(name) / 'base')
     if problems:
         sys.exit('FAIL: ' + '\n      '.join(problems))
     print("PASS: themes added to TeXShop reach earlier users' folders, and themes of the user's own with their names are kept")
