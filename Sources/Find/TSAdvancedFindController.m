@@ -394,7 +394,9 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
     if (!find)
         return NO;
     TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:self.settings.replaceString pattern:find.pattern syntax:self.settings.replacementSyntax];
-    TSRegexFindReplacement *replacement = [find replacementOfSelectedMatchWithTemplate:template];
+    TSRegexFindReplacement *replacement = [find replacementOfSelectedMatchWithTemplate:template wholeTextMatches:^NSArray<NSValue *> *{
+        return [self matchesOfFind:find inTextView:textView];
+    }];
     if (!replacement) {
         if (!quietly)
             self.beepHandler();

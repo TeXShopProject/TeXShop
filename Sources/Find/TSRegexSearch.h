@@ -74,9 +74,17 @@ NS_SWIFT_NAME(RegexSearch)
                              didWrap:(nullable BOOL *)didWrap
     NS_SWIFT_NAME(rangeToSelect(among:forward:acceptsSelection:wrapAround:didWrap:));
 
-/// Replace: what to put in place of the first match that lies inside the first selected range; nil when there is none.
+/// Replace: what to put in place of the first selected range when it is a match of a search of the whole text, with the
+/// groups it has there; else of the first match inside the first selected range when it holds characters. Nil when
+/// there is none: a caret is replaced only when the whole text has an empty match there.
 - (nullable TSRegexFindReplacement *)replacementOfSelectedMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
     NS_SWIFT_NAME(replacementOfSelectedMatch(template:));
+
+/// The same, with the matches of a search of the whole text given by `wholeTextMatches` (as Find All gives them, in
+/// order), which is asked only when the selection could be a match.
+- (nullable TSRegexFindReplacement *)replacementOfSelectedMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
+                                                           wholeTextMatches:(NSArray<NSValue *> *(NS_NOESCAPE ^)(void))wholeTextMatches
+    NS_SWIFT_NAME(replacementOfSelectedMatch(template:wholeTextMatches:));
 
 /// Replace All: every match of the search ranges replaced at once. Nil when `isCancelled` has said YES.
 - (nullable TSRegexReplaceAllResult *)replaceEveryMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate

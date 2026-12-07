@@ -507,6 +507,34 @@ int main(void)
                   && (!bar || [bar isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 0) string:@"|"]]),
                   [NSString stringWithFormat:@"Replace at the end of the text agrees with Find for %@", row[0]]);
         }
+        // The selected match as the whole text has it: \G and the matches before it read as they do for Find Next.
+        TSRegexReplacementTemplate *(^icu)(TSRegexSearch *, NSString *) = ^(TSRegexSearch *search, NSString *string) {
+            return [[TSRegexReplacementTemplate alloc] initWithString:string pattern:search.pattern syntax:TSRegexReplacementSyntaxICU];
+        };
+        TSRegexSearch *anchored = [[TSRegexSearch alloc] initWithString:@"a b" pattern:Pattern(@"\\G(\\w)|\\w", R)
+                                                          selectedRanges:@[[NSValue valueWithRange:NSMakeRange(2, 1)]] inSelection:NO error:NULL];
+        Check([[anchored replacementOfSelectedMatchWithTemplate:icu(anchored, @"<$1>")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(2, 1) string:@"<>"]],
+              @"Replace takes the groups of the match in the whole text");
+        TSRegexSearch *(^digits)(NSRange) = ^(NSRange selected) {
+            return [[TSRegexSearch alloc] initWithString:@"a12b" pattern:Pattern(@"\\d*", R) selectedRanges:@[[NSValue valueWithRange:selected]] inSelection:NO error:NULL];
+        };
+        Check([digits(NSMakeRange(2, 0)) replacementOfSelectedMatchWithTemplate:icu(digits(NSMakeRange(2, 0)), @"|")] == nil
+              && [[digits(NSMakeRange(3, 0)) replacementOfSelectedMatchWithTemplate:icu(digits(NSMakeRange(3, 0)), @"|")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 0) string:@"|"]]
+              && [[digits(NSMakeRange(1, 2)) replacementOfSelectedMatchWithTemplate:icu(digits(NSMakeRange(1, 2)), @"|")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(1, 2) string:@"|"]],
+              @"a caret is replaced only where the whole text has an empty match");
+        TSRegexSearch *wide = [[TSRegexSearch alloc] initWithString:@"xx hello yy" pattern:Pattern(@"h(e)llo", R)
+                                                      selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 11)]] inSelection:NO error:NULL];
+        Check([[wide replacementOfSelectedMatchWithTemplate:icu(wide, @"j$1llo")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 5) string:@"jello"]],
+              @"characters selected by hand: the first match inside them");
+        __block NSUInteger asked = 0;
+        NSArray<NSValue *> *(^counted)(void) = ^NSArray<NSValue *> *{ asked++; return @[]; };
+        TSRegexSearch *plainCaret = [[TSRegexSearch alloc] initWithString:@"abc" pattern:Pattern(@"b", 0)
+                                                            selectedRanges:@[[NSValue valueWithRange:NSMakeRange(1, 0)]] inSelection:NO error:NULL];
+        TSRegexSearch *keptEmpty = [[TSRegexSearch alloc] initWithString:@"abc" pattern:Pattern(@"x*", R | TSRegexFindIgnoreEmptyMatches)
+                                                           selectedRanges:@[[NSValue valueWithRange:NSMakeRange(1, 0)]] inSelection:NO error:NULL];
+        Check([plainCaret replacementOfSelectedMatchWithTemplate:icu(plainCaret, @"") wholeTextMatches:counted] == nil
+              && [keptEmpty replacementOfSelectedMatchWithTemplate:icu(keptEmpty, @"") wholeTextMatches:counted] == nil && asked == 0,
+              @"a caret with no empty match possible asks for no search of the whole text");
         TSRegexReplaceAllResult *unchanged = [none replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"x" pattern:none.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:nil];
         Check(unchanged.replacements.count == 0 && unchanged.numberOfMatches == 0 && unchanged.selectedRanges == nil, @"nothing to replace leaves the text alone");
         // "alpha beta alpha" -> "X beta X". A caret just after the first match, at the start of the second, and inside it.
