@@ -17,12 +17,11 @@ def contrast(a, b):
 
 bundled = sorted((root / 'Resources/TeXShop/Themes').glob('*.plist'))
 reserve = sorted((root / 'Resources/Themes').glob('*.plist'))
-# The nine themes of 6.00 and the fourteen based on those of CotEditor.
-assert len(bundled) == 23 and len(reserve) == 2, (bundled, reserve)
+assert len(bundled) == 9 and len(reserve) == 2, (bundled, reserve)
 named = {path.stem: path for path in bundled}
 themes = {path: plistlib.loads(path.read_bytes()) for path in bundled + reserve}
 if mutation == 'missing-key':
-    del themes[named['Dendrobates']]['explmsg']
+    del themes[named['Dracula']]['explmsg']
 elif mutation == 'background-color':
     themes[named['GLG-Lite']]['explVariable'] = list(themes[named['GLG-Lite']]['EditorBackground'][:3]) + [1]
 elif mutation == 'reserve-differs':
