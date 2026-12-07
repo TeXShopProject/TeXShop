@@ -354,12 +354,18 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     // '<' is written as an entity, and a record in another format has no <key> element).
     NSData *bytes = data;
     NSUInteger keys = 0;
-    NSData *mark = [NSData dataWithBytes:"<key>" length:5];
+    NSData *mark = [NSData dataWithBytes:"<key" length:4];
     NSRange range = NSMakeRange(0, bytes.length);
     for (NSRange found = [bytes rangeOfData:mark options:0 range:range]; found.location != NSNotFound;
          found = [bytes rangeOfData:mark options:0 range:range]) {
-        keys++;
-        range = NSMakeRange(NSMaxRange(found), bytes.length - NSMaxRange(found));
+        // The start tag may end after white space; <keys> or the like is not a key.
+        NSUInteger next = NSMaxRange(found);
+        unsigned char after = 0;
+        if (next < bytes.length)
+            [bytes getBytes:&after range:NSMakeRange(next, 1)];
+        if (after == '>' || after == '/' || after == ' ' || after == '\t' || after == '\r' || after == '\n')
+            keys++;
+        range = NSMakeRange(next, bytes.length - next);
     }
     if (keys != lists.count) return YES;
     // So is one that is not as TeXShop writes it (TSBundledThemesRecordIsUnreadable): no other key than the two lists,

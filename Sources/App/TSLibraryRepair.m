@@ -227,9 +227,7 @@ BOOL TSLibraryPathIsMissing(NSString *path)
     return TSLibraryFolderIsReached(path.stringByDeletingLastPathComponent);
 }
 
-// Whether a name can be the name of a theme's file, as Settings makes one (TSThemeFileStore): also not too long for a
-// file's name with the extension (counted as APFS counts it, in UTF-16 units, here of the composed form).
-static BOOL TSLibraryThemeNameIsFileName(NSString *name)
+BOOL TSLibraryThemeNameIsFileName(NSString *name)
 {
     if (name.length == 0 || [name hasPrefix:@"."] ||
         [name rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:"]].location != NSNotFound ||
@@ -268,16 +266,23 @@ static BOOL TSLibraryRecordIsUnderstood(id _Nullable record)
     return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]) && (delivered == nil || TSLibraryNamesAreList(delivered));
 }
 
-// The number of keys in a record's XML: each <key> element (in a name, '<' is written as an entity).
+// The number of keys in a record's XML: each <key> element, also one whose start tag has white space before its end (in
+// a name, '<' is written as an entity).
 static NSUInteger TSLibraryRecordKeyCount(NSData *bytes)
 {
-    NSData *mark = [NSData dataWithBytes:"<key>" length:5];
+    NSData *mark = [NSData dataWithBytes:"<key" length:4];
     NSUInteger count = 0;
     NSRange range = NSMakeRange(0, bytes.length);
     for (NSRange found = [bytes rangeOfData:mark options:0 range:range]; found.location != NSNotFound;
          found = [bytes rangeOfData:mark options:0 range:range]) {
-        count++;
-        range = NSMakeRange(NSMaxRange(found), bytes.length - NSMaxRange(found));
+        // The start tag may end after white space; <keys> or the like is not a key.
+        NSUInteger next = NSMaxRange(found);
+        unsigned char after = 0;
+        if (next < bytes.length)
+            [bytes getBytes:&after range:NSMakeRange(next, 1)];
+        if (after == '>' || after == '/' || after == ' ' || after == '\t' || after == '\r' || after == '\n')
+            count++;
+        range = NSMakeRange(next, bytes.length - next);
     }
     return count;
 }

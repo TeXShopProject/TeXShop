@@ -73,6 +73,11 @@ FOUNDATION_EXPORT BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, 
 // TeXShop writes (it has another key than its two lists, or its list of the user's own names is missing or not a list of
 // names that themes' files can have). Only a record that is not there is told apart from it.
 FOUNDATION_EXPORT BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory);
+// Whether a name can be the name of a theme's file, as Settings makes one (TSThemeFileStore): not empty, not starting
+// with a period, without a slash, backslash, colon or control or format character, and not too long for a file's name
+// with the extension (counted as APFS counts it, in UTF-16 units, here of the composed form). The record has only such
+// names: a theme of TeXShop's under another name is not copied.
+FOUNDATION_EXPORT BOOL TSLibraryThemeNameIsFileName(NSString *name);
 // Whether the error of reading or looking at a file says that it is not there (and not that it cannot be reached, or
 // that a folder on the way is not one).
 FOUNDATION_EXPORT BOOL TSLibraryErrorIsMissingFile(NSError *_Nullable error);

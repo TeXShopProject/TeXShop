@@ -56,7 +56,8 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *b
         if (![url.pathExtension isEqualToString:@"plist"])
             continue;
         NSString *name = url.URLByDeletingPathExtension.lastPathComponent.precomposedStringWithCanonicalMapping;
-        if (name.length == 0 || TSLibraryThemeNamesContain(sent, name))
+        // A name that Settings could not handle is not copied (nor put into the record, which would then not be read).
+        if (!TSLibraryThemeNameIsFileName(name) || TSLibraryThemeNamesContain(sent, name))
             continue;
         NSData *data = [NSData dataWithContentsOfURL:url];
         if (data == nil)

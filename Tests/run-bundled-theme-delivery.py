@@ -102,6 +102,10 @@ MUTATIONS = {
     "a list of the user's own names with a name no theme's file can have is taken as one": (REPAIR, '        if (!TSLibraryThemeNameIsFileName(name))\n            return NO;\n', ''),
     "a list of the user's own names with a name too long for a file is taken as one": (REPAIR, '    return filename != nil && filename.precomposedStringWithCanonicalMapping.length <= NAME_MAX;\n}\n\nstatic BOOL TSLibraryNamesAreList', '    return filename != nil;\n}\n\nstatic BOOL TSLibraryNamesAreList'),
     "the common check counts the bytes of a name, not as APFS counts it": (REPAIR, '    return filename != nil && filename.precomposedStringWithCanonicalMapping.length <= NAME_MAX;\n}\n\nstatic BOOL TSLibraryNamesAreList', '    return filename != nil && [filename lengthOfBytesUsingEncoding:NSUTF8StringEncoding] <= NAME_MAX;\n}\n\nstatic BOOL TSLibraryNamesAreList'),
+    "the common check counts only keys whose start tag ends at once": (REPAIR, "        if (after == '>' || after == '/' || after == ' ' || after == '\\t' || after == '\\r' || after == '\\n')\n            count++;", "        if (after == '>')\n            count++;"),
+    "Settings counts only keys whose start tag ends at once": (STORE, "        if (after == '>' || after == '/' || after == ' ' || after == '\\t' || after == '\\r' || after == '\\n')\n            count++;", "        if (after == '>')\n            count++;"),
+    "the list counts only keys whose start tag ends at once": (LIST, "        if (after == '>' || after == '/' || after == ' ' || after == '\\t' || after == '\\r' || after == '\\n')\n            keys++;", "        if (after == '>')\n            keys++;"),
+    "a theme of TeXShop's under a name Settings cannot handle is copied": (SUPPORT, '        if (!TSLibraryThemeNameIsFileName(name) || TSLibraryThemeNamesContain(sent, name))', '        if (name.length == 0 || TSLibraryThemeNamesContain(sent, name))'),
     "a record with a key given twice is taken as one TeXShop writes": (REPAIR, '        return TSLibraryRecordKeyCount(bytes) != lists.count;', '        return NO;'),
     "Settings writes over a record with a key given twice": (STORE, '            if (lists == nil || TSThemeRecordKeyCount(bytes) != lists.count) {', '            if (lists == nil) {'),
     "the list takes names of a record with a key given twice as TeXShop's": (LIST, '    if (keys != lists.count) return YES;\n', ''),
@@ -918,6 +922,8 @@ def reuse_problems(probe, tmp):
               'a name of the user\'s own of other characters too long for a file': plistlib.dumps({**lists, 'UsersOwn': ['\u65e5' * 250]}),
               # (Read as Foundation reads it, the empty list given last would be the one.)
               'its list of the user\'s own names given twice': good.replace(b'</dict>\n</plist>', b'\t<key>UsersOwn</key>\n\t<array/>\n</dict>\n</plist>'),
+              'its list of the user\'s own names given twice, the second key with a space': good.replace(b'</dict>\n</plist>', b'\t<key >UsersOwn</key>\n\t<array/>\n</dict>\n</plist>'),
+              'its list of the user\'s own names given twice, the second key with a line break': good.replace(b'</dict>\n</plist>', b'\t<key\n>UsersOwn</key>\n\t<array/>\n</dict>\n</plist>'),
               'another format': plistlib.dumps(lists, fmt=plistlib.FMT_BINARY),
               'its Delivered list under another key': good.replace(b'<key>Delivered</key>', b'<key>Deliverdd</key>'),
               # (Read without the key, it would leave the theme to its list of the user's own names alone.)
@@ -941,6 +947,23 @@ def reuse_problems(probe, tmp):
     (folder / RECORD).write_bytes(good)
     if call(probe, 'import', bundled, folder, incoming / 'Added.plist') != 'Added' or call(probe, 'owns', folder, 'SolarizedDark') != '1' or state('Added', f=folder) != USERS:
         problems.append(f"with the record put back, a theme is not made as the user's: {state('Added', f=folder)}")
+
+    # A theme of TeXShop's under a name Settings could not handle (with a backslash, or a joiner) is not copied, nor put
+    # into the record, which Settings then still writes: the user's theme under another removed name is renamed.
+    folder = setup('reuse-unusable-bundled'); own = tmp / 'reuse-unusable-incoming'; own.mkdir()
+    (folder / 'SolarizedDark.plist').unlink()
+    mine = plistlib.loads(old('SolarizedDark')); mine['EditorText'] = [0.21, 0.31, 0.41, 1]
+    (own / 'SolarizedDark.plist').write_bytes(plistlib.dumps(mine))
+    imported = call(probe, 'import', bundled, folder, own / 'SolarizedDark.plist')
+    later = tmp / 'reuse-unusable-later'; shutil.copytree(bundled, later)
+    unusable = ['TeX\\LaTeX', 'Lab\u200dTheme']
+    for n in unusable:
+        shutil.copy(THEMES / 'LiteTheme.plist', later / f'{n}.plist')
+    launch(probe, later, folder); launch(probe, later, folder)
+    copied = [n for n in unusable if (folder / f'{n}.plist').exists() or has(saved(folder)['Delivered'], n)]
+    renamed = call(probe, 'rename', folder, 'SolarizedDark', 'My Solarized')
+    if imported != 'SolarizedDark' or copied or renamed != '1' or not (folder / 'My Solarized.plist').exists():
+        problems.append(f"a theme of TeXShop's under a name Settings cannot handle is copied, or keeps the user's themes from being renamed: {copied} {renamed!r}")
 
     # The color updates are not counted as done in a folder that is not there, nor while the record is a link (also when
     # every theme is one, so that none is looked at).
@@ -1124,6 +1147,11 @@ def reuse_problems(probe, tmp):
 
 def source_problems(text):
     problems = []
+    # Every theme of TeXShop's has a name Settings can handle (TSLibraryThemeNameIsFileName): one that has not is not copied.
+    for f in sorted(THEMES.glob('*.plist')):
+        n = unicodedata.normalize('NFC', f.stem)
+        if not n or n.startswith('.') or any(c in '/\\:' or unicodedata.category(c) in ('Cc', 'Cf') for c in n) or len((n + '.plist').encode('utf-16-le')) // 2 > 255:
+            problems.append(f"a theme of TeXShop's has a name Settings cannot handle: {f.name}")
     delegate = text[DELEGATE]
     deliver_at, repair_at, update_at = (delegate.find(s) for s in ('TSDeliverBundledThemesAtLaunch();', 'TSLibraryRepairAll();', 'updateBundledThemeColors];'))
     if deliver_at < 0 or repair_at < 0 or not deliver_at < repair_at < update_at:
