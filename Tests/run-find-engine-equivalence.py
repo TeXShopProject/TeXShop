@@ -16,10 +16,12 @@ go), Replace All in the selection, the bundled multiple replacement sets on whol
 highlights of every rule. Line endings, tab-separated rules, rule JSON and replacement templates on random input.
 
 A difference fails the test unless it is listed, word for word, in the table of intended differences (INTENDED_TABLE,
-see INTENDED_REASON). A document given with --documents that is missing or cannot be read as UTF-8 fails the test.
+see INTENDED_REASON). A document of the repository that is missing fails the test, and so does a document given with
+--documents that is missing or cannot be read as UTF-8; in a folder given with --documents, only files of the kinds in
+DOCUMENT_SUFFIXES are read, and a subfolder that cannot be listed or a broken link fails the test too.
 With --mutations, broken copies of the current engine must make the comparison fail."""
 from pathlib import Path
-import argparse, concurrent.futures, json, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, json, os, shutil, subprocess, sys, tempfile, time
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'Tests'))
@@ -57,10 +59,15 @@ INTENDED_TABLE = root / 'Tests/Fixtures/FindEngineSurrogateDifferences.json'
 SURROGATES_RUN = 'surrogates'
 SURROGATE_CASES = 12000
 
+# The kinds of files read from a folder given with --documents. A file given by itself is read whatever its kind.
+DOCUMENT_SUFFIXES = ('.tex', '.txt', '.md', '.htm', '.html', '.sty', '.bib')
+
 # Short documents made by the test: shorter than a selection of the test, and either side of 800 characters, where the
 # many short selections of a document change from every fourth character to wider steps.
 SHORT_DOCUMENT_LINE = '\\section{eeeeeeee} begin の検索 in TeX % note\n'
 SHORT_DOCUMENT_LENGTHS = [4, 8, 799, 800]
+TAB_FILE_NAME = 'short\twith a tab.tex'
+TAB_DOCUMENT = 'short document of 800 characters, in a file with a tab in its name'
 
 
 def intended_table():
@@ -237,9 +244,11 @@ static void SetCase(NSString *name, NSString *text, NSString *setName, TSRegexMu
 
 static int Documents(NSString *listPath, NSString *setsPath, BOOL withQueries)
 {
-    NSString *list = [NSString stringWithContentsOfFile:listPath encoding:NSUTF8StringEncoding error:NULL];
+    // The documents: a JSON array of {"name": …, "files": […]}, the files of a document joined in one text.
+    NSData *listData = [NSData dataWithContentsOfFile:listPath];
+    NSArray<NSDictionary<NSString *, id> *> *list = listData ? [NSJSONSerialization JSONObjectWithData:(NSData *)listData options:0 error:NULL] : nil;
     NSString *setList = [NSString stringWithContentsOfFile:setsPath encoding:NSUTF8StringEncoding error:NULL];
-    if (!list || !setList) return 2;
+    if (![list isKindOfClass:NSArray.class] || !setList) return 2;
     const TSRegexFindOptions R = TSRegexFindRegularExpression, A = TSRegexFindAnchorsMatchLines, U = TSRegexFindUnescapesReplacement;
     const TSRegexReplacementSyntax I = TSRegexReplacementSyntaxICU, O = TSRegexReplacementSyntaxOgreKit;
     Query queries[] = {
@@ -281,24 +290,24 @@ static int Documents(NSString *listPath, NSString *setsPath, BOOL withQueries)
         if (!set) { P(@"#S %@ unreadable\n", path.lastPathComponent); continue; }
         [sets addObject:@[path.lastPathComponent, set]];
     }
-    for (NSString *line in [list componentsSeparatedByString:@"\n"]) {
-        if (line.length == 0) continue;
-        // name<TAB>file<TAB>file…: the files joined in one text
-        NSArray<NSString *> *fields = [line componentsSeparatedByString:@"\t"];
+    for (NSDictionary<NSString *, id> *document in list) {
+        NSString *name = document[@"name"];
+        NSArray<NSString *> *files = document[@"files"];
+        if (![name isKindOfClass:NSString.class] || ![files isKindOfClass:NSArray.class]) return 2;
         NSMutableString *text = [NSMutableString string];
-        for (NSUInteger i = 1; i < fields.count; i++) {
+        for (NSString *file in files) {
             NSError *error = nil;
-            NSString *part = [NSString stringWithContentsOfFile:fields[i] encoding:NSUTF8StringEncoding error:&error];
+            NSString *part = [NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding error:&error];
             // A file that cannot be read as UTF-8 is an error, not an empty document; an empty file is an empty text.
-            if (!part) { fprintf(stderr, "cannot read %s as UTF-8: %s\n", fields[i].fileSystemRepresentation, error.localizedDescription.UTF8String); return 3; }
+            if (!part) { fprintf(stderr, "cannot read %s as UTF-8: %s\n", file.fileSystemRepresentation, error.localizedDescription.UTF8String); return 3; }
             [text appendString:(NSString *)part];
         }
         @autoreleasepool {
             if (withQueries)
                 for (NSUInteger qi = 0; qi < sizeof queries / sizeof queries[0]; qi++)
-                    @autoreleasepool { DocumentCase(fields[0], text, qi, queries[qi]); }
+                    @autoreleasepool { DocumentCase(name, text, qi, queries[qi]); }
             for (NSArray *entry in sets)
-                @autoreleasepool { SetCase(fields[0], text, entry[0], entry[1]); }
+                @autoreleasepool { SetCase(name, text, entry[0], entry[1]); }
         }
     }
     return 0;
@@ -563,26 +572,66 @@ def new_sources(tmp, mutation=None):
     return sources
 
 
-def jobs(tmp, args):
-    """The runs of the driver: (label, arguments)."""
-    listed = []
+def documents(extras):
+    """The documents to compare, (name, files), and what keeps any of them from being read. The same list is checked
+    and run: a document of the repository that is missing, or a document given in `extras` that is missing, cannot be
+    read as UTF-8, sits in a subfolder that cannot be listed or is a broken link, is a problem."""
+    listed, problems = [], []
     for name, paths in DOCUMENTS:
-        files = [str(root / p) for p in paths if (root / p).exists()]
-        if files:
-            listed.append((name, files))
-    for extra in args.documents:
+        if not paths:
+            problems.append(f'{name}: no files found')
+        missing = [root / p for p in paths if not (root / p).is_file()]
+        problems.extend(f'{path}: missing' for path in missing)
+        listed.append((name, [str(root / p) for p in paths]))
+
+    def readable(path):
+        try:
+            path.read_bytes().decode('utf-8')
+            return True
+        except (OSError, UnicodeDecodeError) as error:
+            problems.append(f'{path}: {error}')
+            return False
+
+    for extra in extras:
         path = Path(extra)
-        files = sorted(p for p in path.rglob('*') if p.is_file() and p.suffix in ('.tex', '.txt', '.md', '.htm', '.html', '.sty', '.bib')) if path.is_dir() else [path]
+        if path.is_dir():
+            # Only the kinds of files compared are opened; a link counts by its own name, so a broken one is found.
+            found = []
+            def unlisted(error):
+                problems.append(f'{error.filename}: cannot be listed ({error.strerror})')
+            for folder, _, names in os.walk(path, onerror=unlisted):
+                found.extend(Path(folder) / n for n in names if Path(n).suffix in DOCUMENT_SUFFIXES)
+            files = sorted(found)
+        elif path.exists() or path.is_symlink():
+            files = [path]
+        else:
+            problems.append(f'{extra}: missing')
+            continue
         for f in files:
-            listed.append((f'extra:{f.name}', [str(f)]))
+            if readable(f):
+                listed.append((f'extra:{f.name}', [str(f)]))
+    return listed, problems
+
+
+def write_list(path, name, files):
+    """The driver's list of one document: names and paths as they are, tabs and all."""
+    path.write_text(json.dumps([{'name': name, 'files': files}], ensure_ascii=False), encoding='utf-8')
+
+
+def jobs(tmp, args, listed):
+    """The runs of the driver, (label, arguments), for the documents of `documents`."""
+    listed = list(listed)
     for length in SHORT_DOCUMENT_LENGTHS:
         short = tmp / f'short-{length}.tex'
         short.write_text((SHORT_DOCUMENT_LINE * (length // len(SHORT_DOCUMENT_LINE) + 1))[:length], encoding='utf-8')
         listed.append((f'short document of {length} characters', [str(short)]))
+    # The same short document again, in a file with a tab in its name: it must give as many cases.
+    tabbed = tmp / TAB_FILE_NAME
+    shutil.copy(tmp / f'short-{SHORT_DOCUMENT_LENGTHS[-1]}.tex', tabbed)
+    listed.append((TAB_DOCUMENT, [str(tabbed)]))
     # A text made of the strings of the bundled sets: every rule finds something in it.
     corpus = tmp / 'set-strings.txt'
     corpus_lines = []
-    import json
     for path in SETS:
         for rule in json.loads(path.read_text(encoding='utf-8')).get('replacements', []):
             corpus_lines.append(f"{rule.get('findString', '')} x {rule.get('replacementString', '')}")
@@ -594,14 +643,14 @@ def jobs(tmp, args):
     manual = root / 'DocumentSources/Manual Source/Manual.tex'
     runs = []
     for name, files in listed:
-        single = tmp / f'doc-{len(runs)}.txt'
-        single.write_text(name + '\t' + '\t'.join(files) + '\n', encoding='utf-8')
+        single = tmp / f'doc-{len(runs)}.json'
+        write_list(single, name, files)
         if name == 'Manual.tex':
             runs.append((f'document {name} (queries)', ['documents', str(single), str(tmp / 'nosets.txt'), '1']))
             head = tmp / 'manual-head.tex'
             head.write_text(manual.read_text(encoding='utf-8')[:60000], encoding='utf-8')
-            part = tmp / f'doc-{len(runs)}-head.txt'
-            part.write_text('Manual.tex (first 60000 characters)\t' + str(head) + '\n', encoding='utf-8')
+            part = tmp / f'doc-{len(runs)}-head.json'
+            write_list(part, 'Manual.tex (first 60000 characters)', [str(head)])
             runs.append((f'document {name} (sets)', ['documents', str(part), str(sets_file), '0']))
         else:
             runs.append((f'document {name}', ['documents', str(single), str(sets_file), '1']))
@@ -627,24 +676,6 @@ def blocks(text):
     return cases
 
 
-def unreadable_documents(paths):
-    """The documents given with --documents that are missing or cannot be read as UTF-8, each with the reason."""
-    problems = []
-    for extra in paths:
-        path = Path(extra)
-        if not path.exists():
-            problems.append(f'{extra}: missing')
-            continue
-        for f in ([p for p in path.rglob('*') if p.is_file()] if path.is_dir() else [path]):
-            try:
-                f.read_bytes().decode('utf-8')
-            except (OSError, UnicodeDecodeError) as error:
-                if path.is_dir() and f.suffix not in ('.tex', '.txt', '.md', '.htm', '.html', '.sty', '.bib'):
-                    continue
-                problems.append(f'{f}: {error}')
-    return problems
-
-
 def compare(runs, old_binary, new_binary, workers, quiet=False):
     """Runs both drivers; gives the number of cases, the differences that are not listed, and the listed ones seen."""
     table = intended_table()
@@ -661,6 +692,7 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
 
     cases = 0
     unexpected = []
+    counts = {}
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         for label, outputs, error in pool.map(run, runs):
             if outputs is None:
@@ -668,6 +700,7 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
                 continue
             old_cases, new_cases = blocks(outputs[0]), blocks(outputs[1])
             cases += len(old_cases)
+            counts[label] = len(old_cases)
             if [h for h, _ in old_cases] != [h for h, _ in new_cases]:
                 unexpected.append((label, '(the cases themselves differ)', f'{len(old_cases)} cases', f'{len(new_cases)} cases'))
                 continue
@@ -688,7 +721,7 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
     if any(label == SURROGATES_RUN for label, _ in runs):
         for key in table.keys() - seen:
             unexpected.append((SURROGATES_RUN, key[0], 'listed as intended: ' + ' | '.join(key[1]), 'but now: no difference or another one'))
-    return cases, unexpected, len(seen)
+    return cases, unexpected, len(seen), counts
 
 
 def main():
@@ -700,7 +733,7 @@ def main():
     parser.add_argument('--workers', type=int, default=6)
     parser.add_argument('--keep', help='copy the two drivers and their inputs to this folder')
     args = parser.parse_args()
-    problems = unreadable_documents(args.documents)
+    listed, problems = documents(args.documents)
     if problems:
         for problem in problems:
             print(f'FAIL: cannot read document {problem}')
@@ -710,10 +743,13 @@ def main():
         tmp = Path(directory)
         old_binary = compile_driver(tmp, old_sources(tmp), OLD_ENGINE, True)
         new_binary = compile_driver(tmp, new_sources(tmp), NEW_ENGINE, False)
-        runs = jobs(tmp, args)
+        runs = jobs(tmp, args, listed)
         if args.keep:
             shutil.copytree(tmp, args.keep, dirs_exist_ok=True)
-        cases, unexpected, allowed = compare(runs, old_binary, new_binary, args.workers)
+        cases, unexpected, allowed, counts = compare(runs, old_binary, new_binary, args.workers)
+        usual, tabbed = counts.get(f'document short document of {SHORT_DOCUMENT_LENGTHS[-1]} characters', 0), counts.get(f'document {TAB_DOCUMENT}', 0)
+        if usual == 0 or tabbed != usual:
+            unexpected.append((f'document {TAB_DOCUMENT}', '(a file with a tab in its name)', f'{usual} cases', f'{tabbed} cases'))
         if allowed:
             print(f'intended: {allowed} listed cases of #L ({INTENDED_TABLE.name}): {INTENDED_REASON}')
         if unexpected:
@@ -732,7 +768,7 @@ def main():
             mtmp = tmp / ('m-' + str(abs(hash(label))))
             mtmp.mkdir()
             mutated = compile_driver(mtmp, new_sources(mtmp, mutation), NEW_ENGINE, False)
-            _, broken, _ = compare(jobs(mtmp, small), old_binary, mutated, args.workers, quiet=True)
+            _, broken, _, _ = compare(jobs(mtmp, small, listed), old_binary, mutated, args.workers, quiet=True)
             print(f"{'caught' if broken else 'SURVIVED'}: {label}" + (f' ({len(broken)} cases differ)' if broken else ''))
             if not broken:
                 survived.append(label)
