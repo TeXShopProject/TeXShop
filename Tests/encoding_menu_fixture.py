@@ -13,6 +13,7 @@ def encoding_menu_fixture(root):
 @interface EncodingMenuFixture : NSObject
 @property (strong) NSArray *availableEncodingsNames;
 - (void)addEncodingsToMenu:(NSMenu *)menu withTarget:(id)target action:(SEL)action;
+- (void)addGroupedEncodingsToMenu:(NSMenu *)menu;
 @end
 @implementation EncodingMenuFixture
 - (instancetype)init {
@@ -21,4 +22,4 @@ def encoding_menu_fixture(root):
  for(NSUInteger i=0;i<ARRAYSIZE(_availableEncodings);i++) _availableEncodings[i].nsEnc=CFStringConvertEncodingToNSStringEncoding(_availableEncodings[i].cfEnc);
  return self;
 }
-"""+method('- (NSString *)localizedNameForKey:')+'\n'+method('- (void)addEncodingsToMenu:')+'\n@end\n'
+"""+method('- (NSString *)localizedNameForKey:')+'\n'+method('- (void)addEncodingsToMenu:')+'\n'+method('- (void)addGroupedEncodingsToMenu:')+'\n@end\n'

@@ -1997,8 +1997,10 @@ if (! skipTextWindow) {
                                                            activeTextView:^NSTextView *{ return [weakDocument textView]; }];
     // The encoding the source is saved in, which can be chosen there (Issue #90).
     self.sourceStatusBar.encodingMenu = ^NSArray<NSMenuItem *> *{
+        // A title, then the encodings in groups, as CotEditor's.
         NSMenu *menu = [[NSMenu alloc] init];
-        [[TSEncodingSupport sharedInstance] addEncodingsToMenu: menu withTarget: nil action: NULL];
+        [menu addItem: [NSMenuItem sectionHeaderWithTitle: NSLocalizedString(@"Text Encoding", @"status bar: accessibility label of the encoding pop-up button, title of its menu")]];
+        [[TSEncodingSupport sharedInstance] addGroupedEncodingsToMenu: menu];
         NSArray *items = [menu.itemArray copy];
         [menu removeAllItems];
         return items;
