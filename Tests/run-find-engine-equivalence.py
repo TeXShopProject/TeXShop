@@ -635,15 +635,15 @@ def random_cases(seed_cases):
     return 3 * seed_cases + 3 * (seed_cases // 4)
 
 
-def bounded(largest):
-    """An argument type: a whole number from 0 to `largest`, refused before anything starts."""
+def bounded(largest, smallest=0):
+    """An argument type: a whole number from `smallest` to `largest`, refused before anything starts."""
     def number(text):
         try:
             value = int(text)
         except ValueError:
             raise argparse.ArgumentTypeError(f'{text} is no whole number')
-        if not 0 <= value <= largest:
-            raise argparse.ArgumentTypeError(f'{value} is not from 0 to {largest}')
+        if not smallest <= value <= largest:
+            raise argparse.ArgumentTypeError(f'{value} is not from {smallest} to {largest}')
         return value
     return number
 
@@ -700,6 +700,10 @@ def documents(extras, base=root):
         # would name that folder and bring in whatever documents happen to lie there.
         if extra == '':
             problems.append(('(empty)', 'an empty path names no document'))
+            continue
+        # A path ending in a slash names a folder; Path would drop the slash and take a file of that name instead.
+        if extra.endswith(os.sep) and not os.path.isdir(extra):
+            problems.append((extra, 'no folder'))
             continue
         path = Path(extra).absolute()
         if path.is_dir():
@@ -961,12 +965,12 @@ def arguments():
     parser.add_argument('--seeds', type=bounded(MAX_SEEDS), default=12)
     parser.add_argument('--cases', type=bounded(MAX_CASES), default=3000, help=f'random cases per seed (0 to {MAX_CASES})')
     parser.add_argument('--documents', nargs='*', action='extend', default=[], help='more documents or folders of them (UTF-8; the test fails on any it cannot read)')
-    parser.add_argument('--workers', type=int, default=6)
+    parser.add_argument('--workers', type=bounded(256, 1), default=6)
     return parser
 
 
 def check_document_arguments():
-    """--documents given more than once adds them all, and an empty path fails instead of meaning this folder."""
+    """--documents given more than once adds them all; an empty path, or a file named with a final slash, fails; --workers is at least 1."""
     failures = []
     with tempfile.TemporaryDirectory() as folder:
         first, last = Path(folder) / 'first.tex', Path(folder) / 'last.tex'
@@ -980,8 +984,30 @@ def check_document_arguments():
         args = arguments().parse_args(['--documents', str(Path(folder) / 'missing.tex'), '--documents', str(last)])
         if not documents(args.documents)[1]:
             failures.append('a missing document before another --documents is not found')
-        if not documents([''])[1]:
-            failures.append('an empty path is taken as a folder')
+        # From a folder with a readable document of its own: an empty path taken as that folder would list it.
+        started = os.getcwd()
+        try:
+            os.chdir(folder)
+            listed, problems = documents([''])
+        finally:
+            os.chdir(started)
+        extra = [name for name, _ in listed if name.startswith('extra:')]
+        if extra or problems != [('(empty)', 'an empty path names no document')]:
+            failures.append(f'an empty path gives {extra} {problems}')
+        listed, problems = documents([str(first) + os.sep])
+        if [name for name, _ in listed if name.startswith('extra:')] or problems != [(str(first) + os.sep, 'no folder')]:
+            failures.append('a file named with a final slash is taken as a document')
+        listed, problems = documents([folder + os.sep])
+        if problems or len([name for name, _ in listed if name.startswith('extra:')]) != 2:
+            failures.append(f'a folder named with a final slash gives {listed[-2:]} {problems}')
+        for workers, fine in (('0', False), ('-1', False), ('1', True)):
+            try:
+                arguments().parse_args(['--workers', workers])
+                taken = True
+            except SystemExit:
+                taken = False
+            if taken != fine:
+                failures.append(f'--workers {workers} is {"taken" if taken else "refused"}')
     return failures
 
 
