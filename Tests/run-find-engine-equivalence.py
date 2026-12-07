@@ -696,8 +696,11 @@ def documents(extras, base=root):
             return False
 
     for extra in extras:
-        # From the folder the test started in, now: the lists are read from their own folders, where a relative path
-        # would name another file, perhaps one the test made itself.
+        # A relative path is taken from the folder the test started in. An empty one is no path at all: as a path it
+        # would name that folder and bring in whatever documents happen to lie there.
+        if extra == '':
+            problems.append(('(empty)', 'an empty path names no document'))
+            continue
         path = Path(extra).absolute()
         if path.is_dir():
             # Only the kinds of files compared are looked at; a link counts by its own name, so a broken one is found.
@@ -952,14 +955,38 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
     return cases, unexpected, len(seen), digests
 
 
-def main():
+def arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--seeds', type=bounded(MAX_SEEDS), default=12)
     parser.add_argument('--cases', type=bounded(MAX_CASES), default=3000, help=f'random cases per seed (0 to {MAX_CASES})')
-    parser.add_argument('--documents', nargs='*', default=[], help='more documents or folders of them (UTF-8; the test fails on any it cannot read)')
+    parser.add_argument('--documents', nargs='*', action='extend', default=[], help='more documents or folders of them (UTF-8; the test fails on any it cannot read)')
     parser.add_argument('--workers', type=int, default=6)
-    args = parser.parse_args()
+    return parser
+
+
+def check_document_arguments():
+    """--documents given more than once adds them all, and an empty path fails instead of meaning this folder."""
+    failures = []
+    with tempfile.TemporaryDirectory() as folder:
+        first, last = Path(folder) / 'first.tex', Path(folder) / 'last.tex'
+        first.write_text('first', encoding='utf-8')
+        last.write_text('last', encoding='utf-8')
+        args = arguments().parse_args(['--documents', str(first), '--documents', str(last)])
+        listed, problems = documents(args.documents)
+        extra = [paths[0] for name, paths in listed if name.startswith('extra:')]
+        if problems or extra != [str(first), str(last)]:
+            failures.append(f'--documents twice gives {extra} {problems}')
+        args = arguments().parse_args(['--documents', str(Path(folder) / 'missing.tex'), '--documents', str(last)])
+        if not documents(args.documents)[1]:
+            failures.append('a missing document before another --documents is not found')
+        if not documents([''])[1]:
+            failures.append('an empty path is taken as a folder')
+    return failures
+
+
+def main():
+    args = arguments().parse_args()
     listed, problems = documents(args.documents)
     if problems:
         for path, reason in problems:
@@ -967,6 +994,7 @@ def main():
         return 1
     checks = [f'the check of missing documents: {failure}' for failure in check_missing_documents_fail()]
     checks += [f'the check of special files: {failure}' for failure in check_special_files_fail()]
+    checks += [f'the check of document arguments: {failure}' for failure in check_document_arguments()]
     if checks:
         for failure in checks:
             print(f'FAIL: {failure}')
