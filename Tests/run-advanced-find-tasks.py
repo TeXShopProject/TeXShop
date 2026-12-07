@@ -29,6 +29,7 @@ MUTATIONS = {
     'the views are not unlocked': ('TSAdvancedFindTask.m', '        view.editable = YES;\n', ''),
     'Cancel is not passed to the engine': ('TSAdvancedFindTask.m', '    return ^BOOL { return weakSelf.isCancelled; };', '    return ^BOOL { return NO; };'),
     'Replace All without memory says nothing': ('TSAdvancedFindController+Tasks.m', '        return result ?: error;', '        return result;'),
+    'the window keeps the count of the run before': ('TSMultipleReplaceWindowController.m', '[weakSelf showResult:result error:error];', '[weakSelf showResult:result error:nil];'),
     'Multiple Replace without memory says nothing': ('TSAdvancedFindController+MultipleReplace.m', '        return result ?: error;', '        return result;'),
     'a cancelled result is applied': ('TSAdvancedFindTask.m', 'completion(self.isCancelled ? nil : result, self.isCancelled);', 'completion(result, NO);'),
     'edits meanwhile are not recorded': ('TSAdvancedFindTask.m', '    [self.edits addObject:', '    if (NO) [self.edits addObject:'),

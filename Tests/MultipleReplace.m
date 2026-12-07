@@ -68,7 +68,7 @@ static TSRegexMultipleReplaceResult *Apply(TSAdvancedFindController *controller,
     undo.groupsByEvent = NO;
     [undo beginUndoGrouping];
     __block TSRegexMultipleReplaceResult *result = nil;
-    [controller applyMultipleReplace:set inTextView:view inSelection:inSelection completion:^(TSRegexMultipleReplaceResult *done) { result = done; }];
+    [controller applyMultipleReplace:set inTextView:view inSelection:inSelection completion:^(TSRegexMultipleReplaceResult *done, NSError *error) { result = done; }];
     TSTestWaitForTask(controller, 60);
     [undo endUndoGrouping];
     return result;

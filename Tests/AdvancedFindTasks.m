@@ -254,7 +254,7 @@ static void TestNoMemory(void)
     isError = NO;
     __block BOOL called = NO;
     __block TSRegexMultipleReplaceResult *done = nil;
-    [controller applyMultipleReplace:set inTextView:view inSelection:NO completion:^(TSRegexMultipleReplaceResult *result) { called = YES; done = result; }];
+    [controller applyMultipleReplace:set inTextView:view inSelection:NO completion:^(TSRegexMultipleReplaceResult *result, NSError *error) { called = YES; done = result; }];
     TSTestWaitForTask(controller, 10);
     Check(called && !done && [view.string isEqualToString:@"before a after"] && !view.undoManager.canUndo && isError,
           @"Multiple Replace without memory changes nothing and reports it");
@@ -269,6 +269,64 @@ static void TestNoMemory(void)
     Check([view.string isEqualToString:@"before a after"], @"and one undo gives the text back");
     TSRegexEditListAllocate = malloc;
     TSAdvancedFindController.testTargetTextView = nil;
+}
+
+/// Memory for the first new text only: the second rule of a set finds none.
+static NSUInteger memoryLeft;
+static void *_Nullable MemoryForOne(size_t size)
+{
+    if (memoryLeft == 0)
+        return NULL;
+    memoryLeft--;
+    return malloc(size);
+}
+
+/// The multiple replacement window says why a run could not be made, in place of the count of the run before; the
+/// text, its selection and what Redo would do are left as they were.
+static void TestMultipleReplaceWindowNoMemory(void)
+{
+    NSUInteger beeps = 0;
+    TSAdvancedFindController *controller = MakeController(&beeps);
+    __block NSString *panelStatus = @"";
+    controller.statusHandler = ^(NSString *message, BOOL error) { panelStatus = message; };
+    NSURL *directory = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString]];
+    TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:directory];
+    library.usesTrash = NO;
+    NSArray<TSRegexReplacementRule *> *rules = @[
+        [[TSRegexReplacementRule alloc] initWithFindString:@"a" replaceString:@"b" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil],
+        [[TSRegexReplacementRule alloc] initWithFindString:@"b" replaceString:@"ccc" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil],
+    ];
+    [library saveSet:[[TSRegexMultipleReplace alloc] initWithRules:rules textualOptions:TSRegexFindDefaultOptions
+                                         regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
+                                                replacementSyntax:TSRegexReplacementSyntaxICU] named:@"Two" error:NULL];
+    TSMultipleReplaceWindowController *window = [[TSMultipleReplaceWindowController alloc] initWithFindController:controller library:library];
+    [window selectSetNamed:@"Two"];
+    TestDocument *document = [[TestDocument alloc] initWithText:@"a + a"];
+    NSTextView *view = document.upper;
+    TSAdvancedFindController.testTargetTextView = view;
+    NSArray<NSValue *> *selection = @[[NSValue valueWithRange:NSMakeRange(0, 1)], [NSValue valueWithRange:NSMakeRange(4, 1)]];
+    Check([window replaceAllInTextView:nil] && TSTestWaitForTask(controller, 10) && [view.string isEqualToString:@"ccc + ccc"],
+          [NSString stringWithFormat:@"the window's run replaces (%@)", view.string]);
+    NSString *counted = window.statusField.stringValue;
+    [view.undoManager undo];
+    view.selectedRanges = selection;
+    Check([view.string isEqualToString:@"a + a"] && view.undoManager.canRedo, @"and is undone");
+    beeps = 0;
+    memoryLeft = 1;
+    TSRegexEditListAllocate = MemoryForOne;
+    Check([window replaceAllInTextView:nil] && TSTestWaitForTask(controller, 10), @"the window's run starts again, with memory for one rule only");
+    TSRegexEditListAllocate = malloc;
+    NSString *shown = window.statusField.stringValue;
+    Check(shown.length > 0 && ![shown isEqualToString:counted] && [shown isEqualToString:panelStatus],
+          [NSString stringWithFormat:@"the window says why, in place of the count before (%@; was %@)", shown, counted]);
+    Check(beeps == 1, [NSString stringWithFormat:@"one beep (%lu)", (unsigned long)beeps]);
+    Check([view.string isEqualToString:@"a + a"] && [view.selectedRanges isEqualToArray:selection] && !view.undoManager.canUndo,
+          [NSString stringWithFormat:@"the text and its selection are as they were (%@, %@)", view.string, view.selectedRanges]);
+    Check(view.undoManager.canRedo, @"Redo is still there");
+    [view.undoManager redo];
+    Check([view.string isEqualToString:@"ccc + ccc"], [NSString stringWithFormat:@"and Redo does what it did (%@)", view.string]);
+    TSAdvancedFindController.testTargetTextView = nil;
+    [NSFileManager.defaultManager removeItemAtURL:directory error:NULL];
 }
 
 #pragma mark Find All and Multiple Replace
@@ -306,14 +364,14 @@ static void TestFindAllAndMultipleReplace(void)
                                                               replacementSyntax:TSRegexReplacementSyntaxICU];
     __block BOOL called = NO;
     __block TSRegexMultipleReplaceResult *done = nil;
-    Check([controller applyMultipleReplace:set inTextView:view inSelection:NO completion:^(TSRegexMultipleReplaceResult *result) { called = YES; done = result; }],
+    Check([controller applyMultipleReplace:set inTextView:view inSelection:NO completion:^(TSRegexMultipleReplaceResult *result, NSError *error) { called = YES; done = result; }],
           @"multiple replace starts");
     Check(![controller applyMultipleReplace:set inTextView:view inSelection:NO completion:nil], @"a second one does not start while the first runs");
     [controller.runningTask cancel];
     TSTestWaitForTask(controller, 30);
     Check(called && !done && [view.string isEqualToString:LargeText()] && view.isEditable, @"a cancelled multiple replace changes nothing");
     NSDate *start = NSDate.date;
-    [controller applyMultipleReplace:set inTextView:view inSelection:NO completion:^(TSRegexMultipleReplaceResult *result) { done = result; }];
+    [controller applyMultipleReplace:set inTextView:view inSelection:NO completion:^(TSRegexMultipleReplaceResult *result, NSError *error) { done = result; }];
     NSMutableArray<NSNumber *> *progress = [NSMutableArray array];
     NSMutableOrderedSet<NSString *> *messages = [NSMutableOrderedSet orderedSet];
     WaitWatching(controller, 180, progress, messages);
@@ -677,6 +735,7 @@ int main(int argc, const char *argv[])
             TestCache();
             TestSheet();
             TestNoMemory();
+            TestMultipleReplaceWindowNoMemory();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"large"]) {
             TestReplaceAll();

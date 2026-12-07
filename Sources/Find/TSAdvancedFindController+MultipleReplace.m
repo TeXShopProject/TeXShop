@@ -27,7 +27,7 @@ static void TSChangedRange(NSString *old, NSString *new, NSRange *oldRange, NSRa
 @implementation TSAdvancedFindController (MultipleReplace)
 
 - (BOOL)applyMultipleReplace:(TSRegexMultipleReplace *)set inTextView:(NSTextView *)textView inSelection:(BOOL)inSelection
-                  completion:(nullable void (^)(TSRegexMultipleReplaceResult *_Nullable result))completion
+                  completion:(nullable void (^)(TSRegexMultipleReplaceResult *_Nullable result, NSError *_Nullable error))completion
 {
     if (![self validateAction:TSAdvancedFindActionReplaceAll forTextView:textView]) {
         self.beepHandler();
@@ -55,14 +55,15 @@ static void TSChangedRange(NSString *old, NSString *new, NSRange *oldRange, NSRa
         return result ?: error;
     } completion:^(id _Nullable found) {
         TSRegexMultipleReplaceResult *result = [found isKindOfClass:TSRegexMultipleReplaceResult.class] ? found : nil;
-        if ([found isKindOfClass:NSError.class]) {
+        NSError *error = [found isKindOfClass:NSError.class] ? found : nil;
+        if (error) {
             self.beepHandler();
-            [self report:((NSError *)found).localizedDescription isError:YES];
+            [self report:error.localizedDescription isError:YES];
         }
         if (result)
             [self applyMultipleReplaceResult:(TSRegexMultipleReplaceResult *)result to:textView old:old];
         if (completion)
-            completion(result);
+            completion(result, error);
     }];
     return YES;
 }

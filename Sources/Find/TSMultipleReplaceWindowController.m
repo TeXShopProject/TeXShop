@@ -648,15 +648,20 @@ static const CGFloat TSSidebarWidth = 240;
         return NO;
     }
     __weak typeof(self) weakSelf = self;
-    return [self.findController applyMultipleReplace:set inTextView:target inSelection:self.inSelection completion:^(TSRegexMultipleReplaceResult *_Nullable result) {
-        [weakSelf showResult:result];
+    return [self.findController applyMultipleReplace:set inTextView:target inSelection:self.inSelection completion:^(TSRegexMultipleReplaceResult *_Nullable result, NSError *_Nullable error) {
+        [weakSelf showResult:result error:error];
     }];
 }
 
-/// The status line after a multiple replacement; nothing when it was cancelled (the find panel's status says so) or
-/// the text changed meanwhile.
-- (void)showResult:(nullable TSRegexMultipleReplaceResult *)result
+/// The status line after a multiple replacement: the count, or why it could not be made (it takes the place of the
+/// count of an earlier run); nothing when it was cancelled (the find panel's status says so) or the text changed
+/// meanwhile.
+- (void)showResult:(nullable TSRegexMultipleReplaceResult *)result error:(nullable NSError *)error
 {
+    if (error) {
+        [self showStatus:((NSError *)error).localizedDescription error:YES];
+        return;
+    }
     if (!result)
         return;
     {
