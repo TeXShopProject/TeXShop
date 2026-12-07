@@ -55,18 +55,20 @@ typedef NS_ENUM(NSInteger, TSRegexRangeChange) {
 /// A long comparison of characters asks whether it is cancelled once in this many UTF-16 units.
 static const NSUInteger TSUnitsBetweenQuestions = 1 << 16;
 
-/// Whether `length` units of `a` from `aStart` are those of `b` from `bStart` (kept) or not (changed). A comparison
-/// longer than `TSUnitsBetweenQuestions` asks between its stretches whether it is cancelled.
+/// Whether `length` units of `a` from `aStart` are those of `b` from `bStart` (kept) or not (changed). `units` counts
+/// the units compared so far by all the comparisons of one task, across matches and ranges; each time it passes a
+/// multiple of `TSUnitsBetweenQuestions`, the comparison asks whether it is cancelled.
 static TSRegexRangeChange TSCompareUnits(CFStringInlineBuffer *a, NSUInteger aStart, CFStringInlineBuffer *b, NSUInteger bStart, NSUInteger length,
-                                         BOOL (NS_NOESCAPE ^_Nullable isCancelled)(void))
+                                         BOOL (NS_NOESCAPE ^_Nullable isCancelled)(void), NSUInteger *units)
 {
     NSUInteger done = 0;
     while (done < length) {
-        NSUInteger stop = done + MIN(length - done, TSUnitsBetweenQuestions);
-        for (; done < stop; done++)
+        NSUInteger stretch = MIN(length - done, TSUnitsBetweenQuestions - *units % TSUnitsBetweenQuestions);
+        for (NSUInteger stop = done + stretch; done < stop; done++)
             if (CFStringGetCharacterFromInlineBuffer(a, (CFIndex)(aStart + done)) != CFStringGetCharacterFromInlineBuffer(b, (CFIndex)(bStart + done)))
                 return TSRegexRangeChanged;
-        if (done < length && TSAskNow(isCancelled))
+        *units += stretch;
+        if (*units % TSUnitsBetweenQuestions == 0 && TSAskNow(isCancelled))
             return TSRegexRangeCancelled;
     }
     return TSRegexRangeKept;
@@ -224,7 +226,7 @@ static TSRegexSplice TSReadSplice(const uint8_t *bytes, TSRegexSpliceReader *rea
 /// found without building its new text. `before` reads the original text and `after` the pooled texts.
 - (TSRegexRangeChange)changeOfRange:(NSRange)range from:(TSRegexSpliceReader)from to:(NSUInteger)end
                              before:(CFStringInlineBuffer *)before after:(CFStringInlineBuffer *)after
-                       cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled steps:(NSUInteger *)steps
+                       cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled steps:(NSUInteger *)steps units:(NSUInteger *)units
 {
     const uint8_t *bytes = _records.bytes;
     // Each edit by itself: does it put back the very characters it takes out?
@@ -242,7 +244,7 @@ static TSRegexSplice TSReadSplice(const uint8_t *bytes, TSRegexSpliceReader *rea
             eachKeeps = NO;
             continue;
         }
-        TSRegexRangeChange same = TSCompareUnits(before, splice.location, after, splice.textStart, splice.length, isCancelled);
+        TSRegexRangeChange same = TSCompareUnits(before, splice.location, after, splice.textStart, splice.length, isCancelled, units);
         if (same == TSRegexRangeCancelled)
             return TSRegexRangeCancelled;
         eachKeeps = same == TSRegexRangeKept;
@@ -262,12 +264,12 @@ static TSRegexSplice TSReadSplice(const uint8_t *bytes, TSRegexSpliceReader *rea
         TSRegexSplice splice = TSReadSplice(bytes, &reader);
         // A kept stretch still in its place is itself: it is passed over, not read.
         if (read != compared) {
-            TSRegexRangeChange kept = TSCompareUnits(before, read, before, compared, splice.location - read, isCancelled);
+            TSRegexRangeChange kept = TSCompareUnits(before, read, before, compared, splice.location - read, isCancelled, units);
             if (kept != TSRegexRangeKept)
                 return kept;
         }
         compared += splice.location - read;
-        TSRegexRangeChange put = TSCompareUnits(after, splice.textStart, before, compared, splice.textLength, isCancelled);
+        TSRegexRangeChange put = TSCompareUnits(after, splice.textStart, before, compared, splice.textLength, isCancelled, units);
         if (put != TSRegexRangeKept)
             return put;
         compared += splice.textLength;
@@ -286,9 +288,10 @@ static TSRegexSplice TSReadSplice(const uint8_t *bytes, TSRegexSpliceReader *rea
     CFStringInitInlineBuffer((__bridge CFStringRef)_texts, &after, CFRangeMake(0, (CFIndex)_texts.length));
     const TSRegexClosedRange *closed = self.closedRanges;
     TSRegexSpliceReader start = {0, 0, 0, 0};
+    NSUInteger units = 0;
     for (NSUInteger index = 0; index < self.numberOfClosedRanges; index++) {
         TSRegexRangeChange change = [self changeOfRange:closed[index].range from:start to:closed[index].end.edits before:&before after:&after
-                                           cancellation:isCancelled steps:steps];
+                                           cancellation:isCancelled steps:steps units:&units];
         if (change != TSRegexRangeKept)
             return change;
         start = closed[index].end;
@@ -318,12 +321,12 @@ static TSRegexSplice TSReadSplice(const uint8_t *bytes, TSRegexSpliceReader *rea
     CFStringInitInlineBuffer((__bridge CFStringRef)_texts, &after, CFRangeMake(0, (CFIndex)_texts.length));
     const TSRegexClosedRange *closed = self.closedRanges;
     TSRegexSpliceReader start = {0, 0, 0, 0};
-    NSUInteger steps = 0;
+    NSUInteger steps = 0, units = 0;
     for (NSUInteger index = 0; index < self.numberOfClosedRanges; index++) {
         NSRange range = closed[index].range;
         TSRegexSpliceReader end = closed[index].end;
         // Edits that give back the very characters of the range change nothing, and the range is not handed on.
-        TSRegexRangeChange change = [self changeOfRange:range from:start to:end.edits before:&before after:&after cancellation:isCancelled steps:&steps];
+        TSRegexRangeChange change = [self changeOfRange:range from:start to:end.edits before:&before after:&after cancellation:isCancelled steps:&steps units:&units];
         if (change == TSRegexRangeCancelled)
             return nil;
         if (change == TSRegexRangeChanged) {

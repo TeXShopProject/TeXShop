@@ -748,6 +748,33 @@ int main(void)
                 Check(stopped == nil && asks == cancelAt && allocations == 0, [NSString stringWithFormat:@"Replace All cancelled while comparing %@ gives nothing back (%lu questions, %lu allocations)",
                                                                                                   search == atEnd ? @"one edit at the end" : @"two edits that make up for each other", (unsigned long)asks, (unsigned long)allocations]);
             }
+            // Many matches, each shorter than the stretch between questions, that give back their own characters: the units
+            // compared are counted across the matches, so the question still comes now and then, and Cancel stops the
+            // comparison before the whole text is compared.
+            NSMutableString *lines = [NSMutableString string];
+            NSString *line = [[@"" stringByPaddingToLength:60000 withString:@"a" startingAtIndex:0] stringByAppendingString:@"\n"];
+            for (int i = 0; i < 64; i++)
+                [lines appendString:line];
+            TSRegexSearch *runs = [[TSRegexSearch alloc] initWithString:lines pattern:Pattern(@"a+", R) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplacementTemplate *same = [[TSRegexReplacementTemplate alloc] initWithString:@"$0" pattern:runs.pattern syntax:TSRegexReplacementSyntaxICU];
+            asks = 0;
+            full = NO;
+            TSRegexReplaceAllResult *sameRuns = [runs replaceEveryMatchWithTemplate:same cancellation:^BOOL { if (full) asks++; return NO; }
+                                                                           progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(sameRuns.numberOfMatches == 64 && sameRuns.replacements.count == 0 && asks >= 64 * 60000 / 65536 - 2,
+                  [NSString stringWithFormat:@"64 matches of 60,000 characters each are compared with questions between stretches (%lu questions)", (unsigned long)asks]);
+            asks = 0;
+            full = NO;
+            TSRegexReplaceAllResult *runsStopped = [runs replaceEveryMatchWithTemplate:same cancellation:^BOOL { return full && ++asks >= 5; }
+                                                                              progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(runsStopped == nil && asks == 5, [NSString stringWithFormat:@"Replace All cancelled while comparing many shorter matches gives nothing back (%lu questions)", (unsigned long)asks]);
+            TSRegexReplacementRule *sameRule = [[TSRegexReplacementRule alloc] initWithFindString:@"a+" replaceString:@"$0" usesRegularExpression:YES ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *sameSet = [[TSRegexMultipleReplace alloc] initWithRules:@[sameRule] textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            asks = 0;
+            full = NO;
+            TSRegexMultipleReplaceResult *sameStopped = [sameSet applyToString:lines selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:^BOOL { return full && ++asks >= 5; }
+                                                                      progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) { full = full || fraction >= 1.0; } error:NULL];
+            Check(sameStopped == nil && asks == 5, [NSString stringWithFormat:@"a multiple replacement cancelled while comparing many shorter matches gives nothing back (%lu questions)", (unsigned long)asks]);
             TSRegexReplacementRule *evenRule = [[TSRegexReplacementRule alloc] initWithFindString:@"\\A(c)|(c)(y)\\z" replaceString:@"$2$2$3" usesRegularExpression:YES ignoresCase:NO enabled:YES note:nil];
             TSRegexMultipleReplace *evenSet = [[TSRegexMultipleReplace alloc] initWithRules:@[evenRule] textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
             asks = 0;
