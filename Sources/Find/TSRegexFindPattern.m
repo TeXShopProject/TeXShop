@@ -368,10 +368,14 @@ static inline BOOL TSIsQuickCharacter(unichar c)
     NSMatchingOptions matching = NSMatchingWithTransparentBounds | NSMatchingWithoutAnchoringBounds;
     if (isCancelled)
         matching |= NSMatchingReportProgress; // also called during a long stretch without a match
-    __block NSUInteger sinceAsked = 0;
+    // The caller is asked after every 64th match, and after every 256th report of a stretch searched without one: the
+    // reports come about once per character, a match costs far more.
+    __block NSUInteger matchesUnasked = 0, reportsUnasked = 0;
     [regex enumerateMatchesInString:string options:matching range:range usingBlock:^(NSTextCheckingResult *_Nullable result, NSMatchingFlags flags, BOOL *stop) {
-        if (isCancelled && (!result || ++sinceAsked == 64)) {
-            sinceAsked = 0;
+        BOOL due = result ? ++matchesUnasked == 64 : ++reportsUnasked == 256;
+        if (isCancelled && due) {
+            matchesUnasked = 0;
+            reportsUnasked = 0;
             if (isCancelled()) {
                 *stop = YES;
                 return;
@@ -410,17 +414,37 @@ static NSRegularExpression *TSWordBoundaryExpression(void)
     return expression;
 }
 
+/// How a character of the text takes part in ICU's `\w` and `\b`, as far as it can be told from that character alone.
+typedef NS_ENUM(NSInteger, TSWordClass) {
+    TSWordClassWord,        // an ASCII letter, digit or low line
+    TSWordClassOther,       // any other ASCII character: no word character, never joined to the one before it
+    TSWordClassUnknown,     // beyond ASCII: ICU is asked, with the text around it
+};
+
+static TSWordClass TSClassOfUnit(unichar unit)
+{
+    if (unit >= 0x80)
+        return TSWordClassUnknown;
+    BOOL word = (unit >= 'a' && unit <= 'z') || (unit >= 'A' && unit <= 'Z') || (unit >= '0' && unit <= '9') || unit == '_';
+    return word ? TSWordClassWord : TSWordClassOther;
+}
+
 /// Whether the code point in `units` of `string` is a word character. Only the units given are looked at, so half of a
 /// surrogate pair is no word character.
 static BOOL TSIsWordCodePoint(NSString *string, NSRange units)
 {
+    if (units.length == 1) {
+        TSWordClass kind = TSClassOfUnit([string characterAtIndex:units.location]);
+        if (kind != TSWordClassUnknown)
+            return kind == TSWordClassWord;
+    }
     NSString *codePoint = [string substringWithRange:units];
     return [TSWordCharacterExpression() firstMatchInString:codePoint options:NSMatchingAnchored range:NSMakeRange(0, codePoint.length)] != nil;
 }
 
 /// Whether ICU sees a word boundary at `index`, with the whole string around it. The search covers the code points on
 /// both sides of `index`, since Foundation does not search an empty range at the end of a string.
-static BOOL TSIsWordBoundary(NSString *string, NSUInteger index)
+static BOOL TSIsWordBoundaryByICU(NSString *string, NSUInteger index)
 {
     NSUInteger length = string.length, from = index, to = index;
     if (from > 0)
@@ -441,6 +465,24 @@ static BOOL TSIsWordBoundary(NSString *string, NSUInteger index)
     return boundary;
 }
 
+/// Whether there is a word boundary at `index`, which has the word character `inside` on one side: before it when
+/// `inside` is the last character of a match, after it when it is the first. An ASCII word character there decides at
+/// once: the edge of the text is a boundary next to it, and so is an ASCII character that is not a word character,
+/// since no ASCII character is a mark or a format character that ICU would join to its neighbour. Anything else, a
+/// mark at the edge of the text included, is left to ICU.
+static BOOL TSIsWordBoundaryNextTo(NSString *string, NSUInteger index, NSUInteger inside)
+{
+    if (TSClassOfUnit([string characterAtIndex:inside]) == TSWordClassWord) {
+        BOOL outsideIsBefore = inside >= index;
+        if (outsideIsBefore ? index == 0 : index == string.length)
+            return YES;
+        TSWordClass outsideClass = TSClassOfUnit([string characterAtIndex:outsideIsBefore ? index - 1 : index]);
+        if (outsideClass != TSWordClassUnknown)
+            return outsideClass == TSWordClassOther;
+    }
+    return TSIsWordBoundaryByICU(string, index);
+}
+
 /// A plain-text match is a whole word when neither of its ends runs on into a word. An end whose own character is a
 /// word character must be a word boundary; an end whose character is not one is always fine, so `-a` is found in `x-a`.
 - (BOOL)isWholeWordMatch:(NSRange)match inString:(NSString *)string
@@ -452,9 +494,12 @@ static BOOL TSIsWordBoundary(NSString *string, NSUInteger index)
         first.length = 2;
     if (end - start >= 2 && CFStringIsSurrogateLowCharacter([string characterAtIndex:end - 1]) && CFStringIsSurrogateHighCharacter([string characterAtIndex:end - 2]))
         last = NSMakeRange(end - 2, 2);
-    if (TSIsWordCodePoint(string, first) && !TSIsWordBoundary(string, start))
+    BOOL firstIsWord = TSIsWordCodePoint(string, first);
+    // A match of one code point has it at both ends.
+    BOOL lastIsWord = NSEqualRanges(first, last) ? firstIsWord : TSIsWordCodePoint(string, last);
+    if (firstIsWord && !TSIsWordBoundaryNextTo(string, start, first.location))
         return NO;
-    if (TSIsWordCodePoint(string, last) && !TSIsWordBoundary(string, end))
+    if (lastIsWord && !TSIsWordBoundaryNextTo(string, end, NSMaxRange(last) - 1))
         return NO;
     return YES;
 }
