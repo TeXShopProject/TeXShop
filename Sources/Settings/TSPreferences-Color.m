@@ -30,6 +30,7 @@
 #import "TSThemeSystemColor.h"
 #import "TSThemeFileStore.h"
 #import "TSLibraryRepair.h"
+#import "TSAdvancedFindFieldStyle.h"
 
 
 @implementation TSPreferences (Color)
@@ -1256,6 +1257,27 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     [colors removeObjectForKey:@"Title"];
     [colors removeObjectsForKeys:@[TSThemeInsertionPointUsesSystemColorKey, TSThemeSelectionUsesSystemColorKey]];
     return colors.count > 0 && (accepts == nil || accepts(theme));
+}
+
+// The sample of a theme in the list is shown as a source window shows text with the theme: its colors opaque, the
+// source font, and syntax coloring with the settings of the moment. A theme whose background is dark is shown as a
+// dark window shows it: a color the theme lacks is then the built-in one of a dark window.
+- (TSAdvancedFindFieldStyle * _Nonnull)themeListStyleForColors:(NSDictionary<NSString *, id> * _Nonnull)colors
+{
+    TSAdvancedFindFieldStyle *style = [TSAdvancedFindFieldStyle styleForTheme:colors dark:NO];
+    NSAppearance * _Nullable appearance = style.fieldAppearance;
+    if (appearance != nil) {
+        NSAppearance *known = appearance;
+        if (TSAdvancedFindAppearanceIsDark(known)) style = [TSAdvancedFindFieldStyle styleForTheme:colors dark:YES];
+    }
+    return style;
+}
+
+// A source window colors the line with the insertion point when Settings asks for it, except with the block cursor,
+// which is drawn in place of that color.
+- (BOOL)themeListHighlightsCurrentLine
+{
+    return [SUD boolForKey:SyntaxColorEntryLineKey] && ![SUD boolForKey:BlockCursorKey];
 }
 
 - (IBAction)themeSelectionChanged:(id)sender

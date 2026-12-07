@@ -42,6 +42,18 @@ def advanced_find_syntax_sources(root):
         [root / 'Tests/TSColorSupportStub.m', root / 'Sources/Windows/TSListBottomBar.m']
 
 
+def theme_preview_sources(root, color_support_stub=False):
+    """What the Quick Look of a theme in Settings (Sources/Settings/TSSettingsThemePreview.m, which the theme list
+    TSSettingsThemeList.m shows) needs from outside Sources/Settings: how the source shows a theme
+    (Sources/Find/TSAdvancedFindFieldStyle.m) and the shared syntax coloring (Sources/Syntax). With color_support_stub,
+    also the stand-in for the application's TSColorSupport, for a test that does not compile the application's."""
+    root = Path(root)
+    return [root / 'Sources/Find/TSAdvancedFindFieldStyle.m'] + \
+        [root / 'Sources/Syntax' / name for name in ('TSSyntaxScanner.m', 'TSSyntaxHighlighter.m', 'TSSyntaxColorScheme.m', 'TSSyntaxTeXOptions.m',
+                                                     'TSSyntaxTeXScanner.m', 'TSSyntaxXMLScanning.m')] + \
+        ([root / 'Tests/TSColorSupportStub.m'] if color_support_stub else [])
+
+
 def factory_default(root, key):
     """The value of key in Resources/Defaults/FactoryDefaults.plist, which TSAppDelegate registers at launch, as the
     Objective-C literal of the value it has there (a string such as @"YES", or a number)."""

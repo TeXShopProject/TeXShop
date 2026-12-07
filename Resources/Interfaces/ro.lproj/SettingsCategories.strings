@@ -187,6 +187,7 @@
 "theme.list.moveToTrash" = "Mutați în Coș";
 "theme.list.cancel" = "Anulați";
 "theme.list.changed" = "Personalizată";
+"theme.list.quickLook" = "Privire rapidă";
 "theme.list.nameTaken" = "Există deja o temă numită „%@”.";
 "theme.list.badName" = "„%@” nu poate fi numele unei teme.";
 "theme.list.notTheme" = "„%@” nu este o temă TeXShop.";

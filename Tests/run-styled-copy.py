@@ -82,7 +82,8 @@ else:
 syntax_source = (ROOT / 'Sources/Editor/TSDocument-Syntax.m').read_text(encoding='utf-8')
 colorize = method(syntax_source, '- (void)colorizeText:(NSTextView *)aTextView range:(NSRange)range')
 assert '[self sourceScannerOptionsWithScheme:self.syntaxColorScheme]' in colorize and 'options.' not in colorize, 'colorizeText: sets scanner options of its own'
-assert 'options.excludesParametersFromSpelling' in method(syntax_source, '- (TSMutableSyntaxTeXOptions *)sourceScannerOptionsWithScheme:(TSSyntaxColorScheme *)scheme')
+assert 'TSSourceScannerOptions(scheme, ' in method(syntax_source, '- (TSMutableSyntaxTeXOptions *)sourceScannerOptionsWithScheme:(TSSyntaxColorScheme *)scheme')
+assert 'options.excludesParametersFromSpelling' in (ROOT / 'Sources/Editor/TSSourceScannerOptions.h').read_text(encoding='utf-8')
 assert '[self sourceScannerOptionsWithScheme:scheme]' in text[SYNTAX]
 
 menus = sorted((ROOT / 'Resources/Interfaces').glob('*.lproj/MainMenu.nib/keyedobjects*.nib'))

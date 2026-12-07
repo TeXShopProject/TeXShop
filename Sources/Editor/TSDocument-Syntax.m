@@ -26,6 +26,7 @@
 #import "TSTextView.h"
 #import "globals.h"
 #import "TSSyntaxTeXScanner.h"
+#import "TSSourceScannerOptions.h"
 #import "TSSyntaxHighlighter.h"
 #import "TSSyntaxColorScheme.h"
 
@@ -188,33 +189,11 @@ static BOOL TSParagraphHasAlignment(NSTextStorage *storage, NSUInteger location,
     return current == alignment;
 }
 
-// The options of the TeX scanner of the source, which Copy with Style uses too: the spelling settings are among
-// them because they change how some tokens are split. The fullwidth characters are marked only when the scheme has
-// colors for them.
+// The options of the TeX scanner of the source, which Copy with Style uses too: those of the settings
+// (TSSourceScannerOptions, the spelling settings among them), with what this source keeps for itself.
 - (TSMutableSyntaxTeXOptions *)sourceScannerOptionsWithScheme:(TSSyntaxColorScheme *)scheme
 {
-    TSMutableSyntaxTeXOptions *options = [TSMutableSyntaxTeXOptions new];
-    options.texCharacter = (unichar)g_texChar;
-    options.colorsExpl3 = self.useExplColor;
-    options.makesAtLetter = [SUD boolForKey:MakeatletterEnabledKey];
-    options.colorsIndex = [self indexColorState];
-    options.colorsFootnote = [SUD boolForKey: SyntaxColorFootnoteKey];
-    // With Highlight Fullwidth Letters and Symbols off, these characters are colored as other text.
-    options.marksFullwidthSymbols = [SUD boolForKey:HighlightFullwidthSymbolsKey] &&
-        [scheme attributesForRole:TSSyntaxRoleFullwidthSymbol].count > 0;
-    options.isXML = self.fileIsXML;
-    // New rules and legacy exclusions are alternative spelling modes.
-    BOOL texAwareSpelling = [self.textView usesTeXAwareSpellChecking];
-    BOOL turnOffParameterSpellChecking = !texAwareSpelling && [SUD boolForKey:TurnOffParameterSpellCheckKey];
-    options.excludesCommandsFromSpelling = !texAwareSpelling && [SUD boolForKey:TurnOffCommandSpellCheckKey];
-    options.excludesCommentsFromSpelling = !texAwareSpelling && [SUD boolForKey:TurnOffCommentSpellCheckKey];
-    options.excludesParametersFromSpelling = turnOffParameterSpellChecking;
-    options.excludesParametersOfUnlistedCommands = [SUD boolForKey:ExceptionListExcludesParametersKey];
-    if (turnOffParameterSpellChecking) {
-        options.commandsWithCheckedParameters = [(commandsToSpellCheck ?: @[]) arrayByAddingObjectsFromArray:userCommandsToSpellCheck ?: @[]];
-        options.commandsWithUncheckedParameters = [(commandsNotToSpellCheck ?: @[]) arrayByAddingObjectsFromArray:userCommandsNotToSpellCheck ?: @[]];
-    }
-    return options;
+    return TSSourceScannerOptions(scheme, self.useExplColor, [self indexColorState], self.fileIsXML, [self.textView usesTeXAwareSpellChecking]);
 }
 
 - (void)colorizeText:(NSTextView *)aTextView range:(NSRange)range

@@ -187,6 +187,7 @@
 "theme.list.moveToTrash" = "Verplaats naar prullenmand";
 "theme.list.cancel" = "Annuleer";
 "theme.list.changed" = "Aangepast";
+"theme.list.quickLook" = "Geef snel weer";
 "theme.list.nameTaken" = "Er bestaat al een thema met de naam ‘%@’.";
 "theme.list.badName" = "‘%@’ kan niet de naam van een thema zijn.";
 "theme.list.notTheme" = "‘%@’ is geen TeXShop-thema.";
