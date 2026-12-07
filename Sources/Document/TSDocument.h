@@ -876,6 +876,22 @@ enum RootCommand
 @property (weak, readonly) NSTextView *reverseSyncTextView;
 // The color of the selection in the source (the theme's, or the system's: TSColorSupport), set with the theme's colors.
 @property (strong) NSColor *sourceSelectionColor;
+// More colors of this document's theme, set with the theme's colors. Each document keeps its own, as documents may have
+// different themes: the mark of the reverse sync in the source, the marks of the invisible characters (handed to the
+// layout managers of its source and Experiment), the colors of the images copied from its Preview, and the mark of the
+// sync in its Preview.
+@property (strong) NSColor *reverseSyncColor;
+// The color of the text on the mark of the reverse sync: black or white, whichever reads there (when both do, the one
+// farther from the theme's text color). A mark of nearly the color of the background, or of the highlight of the active
+// line while it is on, is underlined in it too.
+@property (strong) NSColor *reverseSyncTextColor;
+@property (assign) BOOL reverseSyncNearBackground, reverseSyncNearActiveLine;
+// The selection the reverse sync marked; location NSNotFound until the sync has made it.
+@property (assign) NSRange reverseSyncRange;
+@property (strong) NSColor *invisibleCharacterColor;
+@property (strong) NSColor *imageForegroundColor;
+@property (strong) NSColor *imageBackgroundColor;
+@property (strong) NSColor *previewDirectSyncColor;
 // The background the theme gives the source, which a flash of the background leaves alone; the divider
 // of a split source is set apart from it (#93).
 @property (strong) NSColor *sourceThemeBackgroundColor;
@@ -1314,6 +1330,19 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 
 - (void) changeColors:(BOOL)toDark;
 - (void) applySourceSelectionColorToTextView: (NSTextView *)aTextView;
+// Marks the selection of a source view of this document as the reverse sync does, in the color of this document's theme.
+- (void) applyReverseSyncColorToTextView: (NSTextView *)aTextView;
+- (void) refreshReverseSyncMark;
+- (void) settleReverseSyncRange;
+- (void) reverseSyncSelectionDidChangeIn: (NSTextView *)aTextView;
+- (void) reverseSyncToLine: (NSInteger)line;
+// Hands the color of the invisible characters to the layout managers that draw them for this document.
+- (void) applyInvisibleCharacterColor;
+// Takes the colors of the Preview from the theme's colors: its sync mark and the colors of the images copied from it.
+- (void) applyPreviewColorsFromDictionary: (NSDictionary *)colorDictionary dark: (BOOL)withDarkColors;
+// A Preview of this document changed between light and dark. A document opened without its source (a PDF opened by
+// itself) takes the Preview's colors of the appearance now, as nothing else asks it to.
+- (void) previewDidChangeEffectiveAppearance;
 // Gives the view the reverse sync marked its selection color again.
 - (void) endReverseSyncSelection;
 - (void) changeColorsUsingDictionary: (NSDictionary *)colorDictionary;

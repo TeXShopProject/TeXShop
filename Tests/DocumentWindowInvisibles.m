@@ -9,7 +9,6 @@
 #import "TSLayoutManager.h"
 #import "MarkerKeys.h"
 #define SUD [NSUserDefaults standardUserDefaults]
-NSColor *InvisibleColor;
 static int failures;
 static void Require(NSString *what, BOOL ok) { if (!ok) { printf("FAIL %s\n", what.UTF8String); failures++; } }
 
@@ -61,7 +60,6 @@ static BOOL Showing(NSTextView *view)
 
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation(); [NSApplication sharedApplication];
-    InvisibleColor = NSColor.systemRedColor;
     NSString *path = @(argv[1]);
     NSNib *nib = [[NSNib alloc] initWithNibData:[NSData dataWithContentsOfFile:path] bundle:nil];
     TSDocument *document = [TSDocument new];

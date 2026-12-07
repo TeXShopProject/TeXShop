@@ -19,7 +19,7 @@ live = '\n'.join(line.split('//')[0] for line in live.splitlines())
 start = live.index('NSPDFImageRep *myRep')
 vector = live[start:live.index('data = nil;', start)]
 assert 'data = [myDragView dataWithPDFInsideRect: pageDataRect];' in vector and 'data = [myDragView dataWithEPSInsideRect: pageDataRect];' in vector, 'PDF and EPS copies come from MyDragView'
-assert not re.search(r'transformColor|PdfColorMapKey|ImageBackgroundColor|ImageForegroundColor', vector), 'PDF and EPS branch does not map colors'
+assert not re.search(r'transformColor|PdfColorMapKey|[Ii]mageBackgroundColor|[Ii]mageForegroundColor', vector), 'PDF and EPS branch does not map colors'
 bitmap = live[live.index('if (bitmap && [SUD boolForKey:PdfColorMapKey])'):]
 assert 'transformColor(bitmap, foreColor, backColor, colorParam1)' in bitmap[:bitmap.index('convert to the specified format') if 'convert to the specified format' in bitmap else len(bitmap)], 'Bitmap copies map colors'
 print('PASS: only bitmap copies pass through the color map')

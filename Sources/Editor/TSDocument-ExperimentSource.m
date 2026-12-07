@@ -10,6 +10,7 @@
 #import "ScrapTextView.h"
 #import "TSTextView.h"
 #import "TSLayoutManager.h"
+#import "TSSyntaxColorScheme.h"
 #import "NoodleLineNumberView.h"
 #import "NSText-Extras.h"
 #import "globals.h"
@@ -154,6 +155,7 @@
         layoutManager.allowsNonContiguousLayout = ![SUD boolForKey:@"ContiguousTextLayout"];
         [scrapTextView.textContainer replaceLayoutManager:layoutManager];
     }
+    [self applyInvisibleCharacterColor];
     [layoutManager setInvisibleCharactersEnabled:invisibleCharactersShowing];
     NSUInteger length = scrapTextView.textStorage.length;
     if (length > 0)
@@ -240,7 +242,7 @@ static NSRange TSExperimentRange(NSTextView *view, NSRange range)
     for (NSNumber *location in [locations subarrayWithRange:NSMakeRange(0, MIN(locations.count, 2))]) {
         NSRange range = TSExperimentRange(scrapTextView, NSMakeRange(location.integerValue, 1));
         if (range.length > 0)
-            [scrapTextView.layoutManager addTemporaryAttributes:highlightBracesColorDict forCharacterRange:range];
+            [scrapTextView.layoutManager addTemporaryAttributes:(self.syntaxColorScheme.braceHighlightAttributes ?: @{}) forCharacterRange:range];
     }
     scrapHighlightedBraceLocations = locations;
     scrapHighlightedTextLength = scrapTextView.string.length;
@@ -257,7 +259,7 @@ static NSRange TSExperimentRange(NSTextView *view, NSRange range)
     scrapHighlightedContentRange = range;
     scrapHighlightedTextLength = scrapTextView.string.length;
     if (range.length > 0)
-        [scrapTextView.layoutManager addTemporaryAttributes:highlightContentColorDict forCharacterRange:range];
+        [scrapTextView.layoutManager addTemporaryAttributes:(self.syntaxColorScheme.contentHighlightAttributes ?: @{}) forCharacterRange:range];
 }
 
 - (void)showExperimentIndicator:(NSString *)rangeString

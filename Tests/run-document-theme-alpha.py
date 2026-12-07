@@ -6,7 +6,7 @@ from production_fragments import verify_embedded
 from source_tree import include_args
 r=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser();p.add_argument('--mutations',action='store_true');args=p.parse_args()
-s=(r/'Sources/Editor/TSDocument-Color.m').read_text();start=s.index('    self.pdfKitWindow.alphaValue = TSThemeWindowAlpha(');end=s.index('    myColor = ',start);body=s[start:end]
+s=(r/'Sources/Editor/TSDocument-Color.m').read_text();start=s.index('    self.pdfKitWindow.alphaValue = TSThemeWindowAlpha(');end=s.index('    [self applyPreviewColorsFromDictionary: ',start);body=s[start:end]
 
 program=r'''
 #import "TestAppKitIsolation.h"

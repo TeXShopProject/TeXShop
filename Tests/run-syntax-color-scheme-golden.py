@@ -71,8 +71,8 @@ PROGRAM = r'''
 #import "TSPreviewSplitDivider.h"
 #define MOJAVEORHIGHER
 BOOL atLeastMojave = YES;
-NSDictionary *liteColors, *darkColors, *highlightBracesColorDict, *highlightContentColorDict;
-NSColor *PreviewBackgroundColor, *ReverseSyncColor, *InvisibleColor, *ImageForegroundColor, *ImageBackgroundColor, *PreviewDirectSyncColor;
+NSDictionary *liteColors, *darkColors;
+NSColor *PreviewBackgroundColor;
 
 @interface TSColorSupport : NSObject
 @end
@@ -125,10 +125,18 @@ NSColor *PreviewBackgroundColor, *ReverseSyncColor, *InvisibleColor, *ImageForeg
 @property (strong) NSColor *sourceThemeBackgroundColor;
 @property (weak) NSTextView *reverseSyncTextView;
 @property (getter=textSelectionYellow) BOOL textSelectionYellow;
+// The other colors that the document keeps with its theme (TSDocument).
+@property (strong) NSColor *reverseSyncColor, *reverseSyncTextColor, *invisibleCharacterColor, *imageForegroundColor, *imageBackgroundColor, *previewDirectSyncColor;
+@property (assign) BOOL reverseSyncNearBackground, reverseSyncNearActiveLine;
+@property (assign) NSRange reverseSyncRange;
+@property BOOL syntaxcolorEntry, blockCursor;
 @end
 @implementation TSDocument
 - (void)colorizeVisibleAreaInTextView:(NSTextView *)view {}
 - (void)applySourceSelectionColorToTextView:(NSTextView *)view { TSThemeSetSelectionColor(view, self.sourceSelectionColor); }
+- (void)applyReverseSyncColorToTextView:(NSTextView *)view {}
+- (void)applyInvisibleCharacterColor {}
+- (void)applyPreviewColorsFromDictionary:(NSDictionary *)colorDictionary dark:(BOOL)withDarkColors {}
 - (void)colorizeExperimentSource {}
 @@CHANGE_COLORS@@
 @end
@@ -211,10 +219,10 @@ int main(int argc, const char **argv) { @autoreleasepool {
                                     @"commentXMLColorAttribute", @"tagXMLColorAttribute", @"specialXMLColorAttribute",
                                     @"parameterXMLColorAttribute", @"valueXMLColorAttribute"])
                 Print(key, [doc valueForKey:key]);
-            Print(@"highlightBraces", highlightBracesColorDict);
-            Print(@"highlightContent", highlightContentColorDict);
+            Print(@"highlightBraces", doc.syntaxColorScheme.braceHighlightAttributes);
+            Print(@"highlightContent", doc.syntaxColorScheme.contentHighlightAttributes);
             printf("  editorBackground %s\n  editorText %s\n  invisible %s\n", Describe(doc->textView1.backgroundColor).UTF8String,
-                   Describe(doc->textView1.textColor).UTF8String, Describe(InvisibleColor).UTF8String);
+                   Describe(doc->textView1.textColor).UTF8String, Describe(doc.invisibleCharacterColor).UTF8String);
             // The roles of the find and replace fields with "Regular expression" on, from the keys of the source.
             NSDictionary<NSString *, NSNumber *> *regex = @{@"regexCharacterClass": @(TSSyntaxRoleRegexCharacterClass),
                 @"regexEscape": @(TSSyntaxRoleRegexEscape), @"regexBackreference": @(TSSyntaxRoleRegexBackreference),

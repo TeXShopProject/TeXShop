@@ -632,17 +632,6 @@ extern NSString *g_commandCompletionChar;	/*" The key triggering completion (Esc
 extern NSMutableString *g_commandCompletionList;/*" The list of completions, read from CommandCompletion.txt "*/
 extern BOOL g_canRegisterCommandCompletion;	/*" This is set to NO while e.g. CommandCompletion.txt is open "*/
 
-// Below are colors which tend to be set just as they are needed
-// We make them globals, and thus set them from the new Color Preferences
-
-extern NSColor *InvisibleColor;
-extern NSColor *ReverseSyncColor;
-extern NSDictionary *highlightBracesColorDict; // added by Terada
-extern NSDictionary *highlightContentColorDict; // added by Terada
-extern NSColor *ImageForegroundColor;
-extern NSColor *ImageBackgroundColor;
-extern NSColor *PreviewDirectSyncColor;
-
 #define LEOPARD 568 // added by Terada
 
 extern NSString *placeholderString;

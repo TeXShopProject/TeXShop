@@ -55,7 +55,7 @@ MUTATIONS = {
                                     '        NSURL *url = [store.directory URLByAppendingPathComponent:[theme stringByAppendingPathExtension:@"plist"]];'),
     'the LiteTheme content color is left out': (SUPPORT, '    {1, @"LiteTheme", @"EditorHighlightContent",', '    {0, @"LiteTheme", @"EditorHighlightContent",'),
     'the DarkTheme comment is left out of update 2': (SUPPORT, '    {2, @"DarkTheme", @"SyntaxComment",', '    {1, @"DarkTheme", @"SyntaxComment",'),
-    'a transparent image foreground stays transparent': (DOCCOLOR, '        myColor = [myColor colorWithAlphaComponent:1];', ''),
+    'a transparent image foreground stays transparent': (DOCCOLOR, '        foreground = [foreground colorWithAlphaComponent: 1];', ''),
     'the update runs after the themes are read': (DELEGATE,
         '    [[TSColorSupport sharedInstance] updateBundledThemeColors];\n    [[TSColorSupport sharedInstance]  initializeColors];\n',
         '    [[TSColorSupport sharedInstance]  initializeColors];\n    [[TSColorSupport sharedInstance] updateBundledThemeColors];\n'),
@@ -117,7 +117,7 @@ def difference(a, b):
 
 def source_problems(text):
     problems = []
-    if '        myColor = [myColor colorWithAlphaComponent:1];' not in text[DOCCOLOR] or 'myColor.alphaComponent == 0' not in text[DOCCOLOR]:
+    if '        foreground = [foreground colorWithAlphaComponent: 1];' not in text[DOCCOLOR] or 'foreground.alphaComponent == 0' not in text[DOCCOLOR]:
         problems.append('a fully transparent image foreground is not drawn opaque')
     return problems
 
