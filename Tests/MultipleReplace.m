@@ -248,6 +248,54 @@ static void TestHeaders(void)
         [again sendAction:again.action to:again.target];
     }
     Check(!rules.set.rules.firstObject.ignoresCase, @"turning Aa on again makes the rule match case");
+
+    // Each mark is named for accessibility by its option.
+    NSButton *named = BadgeIn([table viewAtColumn:caseColumn row:0 makeIfNecessary:YES]);
+    NSString *matchCaseName = TSAdvancedFindLocalized(@"AdvancedFind.RecentSearch.MatchCase", @"Match case");
+    id element = named ? NSAccessibilityUnignoredDescendant(named) : nil;
+    Check([named.title isEqualToString:matchCaseName]
+          && ([[element accessibilityLabel] isEqualToString:matchCaseName] || [[element accessibilityTitle] isEqualToString:matchCaseName])
+          && [[element accessibilityRole] isEqualToString:NSAccessibilityCheckBoxRole],
+          @"the case mark is a check box named Match case for accessibility");
+    NSButton *namedRegex = BadgeIn([table viewAtColumn:regexColumn row:0 makeIfNecessary:YES]);
+    Check([namedRegex.title isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.RegularExpression", @"Regular expression")],
+          @"the regular expression mark is named Regular expression for accessibility");
+
+    // A set that ignores case for plain rules: their Aa is off and cannot be turned on; regular expression rules,
+    // whose options do not ignore case, keep their own Aa.
+    rules.set = [[TSRegexMultipleReplace alloc] initWithRules:@[Rule(@"a", @"x", NO, YES), Rule(@"a", @"x", YES, YES)]
+                                               textualOptions:TSRegexMultipleReplace.defaultTextualOptions | TSRegexFindIgnoreCase
+                                     regularExpressionOptions:TSRegexMultipleReplace.defaultRegularExpressionOptions
+                                            replacementSyntax:TSRegexReplacementSyntaxICU];
+    NSButton *plainCase = BadgeIn([table viewAtColumn:caseColumn row:0 makeIfNecessary:YES]);
+    NSButton *regexCase = BadgeIn([table viewAtColumn:caseColumn row:1 makeIfNecessary:YES]);
+    Check(plainCase.state == NSControlStateValueOff && !plainCase.enabled,
+          @"Aa of a plain rule is off and fixed when the set ignores case for plain rules");
+    Check(regexCase.state == NSControlStateValueOn && regexCase.enabled,
+          @"Aa of a regular expression rule stays its own when only plain rules ignore case");
+    TSRegexMultipleReplaceResult *result = [rules.set applyToString:@"a A" selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]]
+                                                       inSelection:NO lineEnding:nil cancellation:nil];
+    Check([result.string isEqualToString:@"x x"], @"the plain rule of that set indeed ignores case, as its Aa shows");
+
+    // A selected row draws its marks in the selection's text color, readable on the accent color.
+    rules.set = Set(@[Rule(@"a", @"b", NO, YES)]);
+    NSButton *drawn = BadgeIn([table viewAtColumn:caseColumn row:0 makeIfNecessary:YES]);
+    CGFloat (^lightest)(NSBackgroundStyle) = ^CGFloat(NSBackgroundStyle style) {
+        drawn.cell.backgroundStyle = style;
+        drawn.frame = NSMakeRect(0, 0, 32, 24);
+        NSBitmapImageRep *rep = [drawn bitmapImageRepForCachingDisplayInRect:drawn.bounds];
+        [drawn cacheDisplayInRect:drawn.bounds toBitmapImageRep:rep];
+        CGFloat best = 0;
+        for (NSInteger y = 0; y < rep.pixelsHigh; y++)
+            for (NSInteger x = 0; x < rep.pixelsWide; x++) {
+                NSColor *color = [[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                if (color.alphaComponent > 0.8)
+                    best = MAX(best, MIN(color.redComponent, MIN(color.greenComponent, color.blueComponent)));
+            }
+        return best;
+    };
+    CGFloat normal = drawn ? lightest(NSBackgroundStyleNormal) : 1, selected = drawn ? lightest(NSBackgroundStyleEmphasized) : 0;
+    Check(selected > 0.9 && normal < 0.9, @"a selected row draws Aa in the selection's text color, not the accent color");
 }
 
 /// A click on a segment of a momentary control, which keeps no selection outside a real click.

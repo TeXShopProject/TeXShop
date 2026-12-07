@@ -32,7 +32,15 @@ static int failures = 0;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
 static NSDictionary *S;
 static NSString *T(NSString *key) { NSString *v = S[key]; if (!v) { failures++; printf("FAIL: no translation of %s\n", key.UTF8String); } return v ?: key; }
-static NSString *F(NSString *key, NSString *arg) { return [T(key) stringByReplacingOccurrencesOfString:@"%@" withString:arg]; }
+// The text as the app formats it: the translation is the format, so "%1$@" (used twice) is filled in too.
+static NSString *F(NSString *key, NSString *arg) {
+    NSString *format = T(key);
+    NSString *text = [NSString stringWithFormat:format, arg];
+    NSUInteger expected = [format componentsSeparatedByString:@"%@"].count - 1 + [format componentsSeparatedByString:@"%1$@"].count - 1;
+    Check([text componentsSeparatedByString:arg].count - 1 == expected && ![text containsString:@"%@"] && ![text containsString:@"%1$@"],
+          [NSString stringWithFormat:@"%@ fills in the encoding %lu times", key, (unsigned long)expected]);
+    return text;
+}
 static void CheckAlert(NSAlert *alert, NSString *name, NSString *lang, NSString *images) {
     [alert layout];
     NSWindow *w = alert.window;

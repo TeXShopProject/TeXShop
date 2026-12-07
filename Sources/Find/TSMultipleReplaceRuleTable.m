@@ -44,7 +44,25 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 @property (nonatomic, copy) NSString *badge;
 @end
 
+/// Redraws its button when the row is selected or deselected, so that the mark takes the selection's text color.
+@interface TSSearchOptionBadgeButtonCell : NSButtonCell
+@end
+
+@implementation TSSearchOptionBadgeButtonCell
+
+- (void)setBackgroundStyle:(NSBackgroundStyle)backgroundStyle
+{
+    BOOL changed = backgroundStyle != self.backgroundStyle;
+    [super setBackgroundStyle:backgroundStyle];
+    if (changed)
+        self.controlView.needsDisplay = YES;
+}
+
+@end
+
 @implementation TSSearchOptionBadgeButton
+
++ (Class)cellClass { return [TSSearchOptionBadgeButtonCell class]; }
 
 - (instancetype)initWithBadge:(NSString *)badge name:(NSString *)name
 {
@@ -52,7 +70,8 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
         _badge = [badge copy];
         [self setButtonType:NSButtonTypePushOnPushOff];
         self.bordered = NO;
-        self.title = @"";
+        // The title is not drawn (the mark is), but names the button for accessibility.
+        self.title = name;
         self.toolTip = name;
         self.accessibilityLabel = name;
     }
@@ -66,7 +85,8 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     NSRect bounds = self.bounds;
     NSRect rect = NSMakeRect(NSMidX(bounds) - TSSearchOptionBadgeWidth / 2, NSMidY(bounds) - TSSearchOptionBadgeHeight / 2,
                              TSSearchOptionBadgeWidth, TSSearchOptionBadgeHeight);
-    TSDrawSearchOptionBadge(self.badge, self.state == NSControlStateValueOn, NSIntegralRect(rect), NO);
+    TSDrawSearchOptionBadge(self.badge, self.state == NSControlStateValueOn, NSIntegralRect(rect),
+                            self.cell.backgroundStyle == NSBackgroundStyleEmphasized);
 }
 
 - (NSAccessibilityRole)accessibilityRole { return NSAccessibilityCheckBoxRole; }
@@ -253,7 +273,7 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 }
 
 /// The mark of the case or regular expression option of a rule.
-- (NSTableCellView *)badgeIdentifier:(NSString *)identifier on:(BOOL)on
+- (NSTableCellView *)badgeIdentifier:(NSString *)identifier on:(BOOL)on enabled:(BOOL)enabled
 {
     BOOL isCase = [identifier isEqualToString:TSColumnCase];
     NSString *name = isCase ? TSAdvancedFindLocalized(@"AdvancedFind.RecentSearch.MatchCase", @"Match case")
@@ -264,6 +284,7 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     badge.target = self;
     badge.action = @selector(checkBoxChanged:);
     badge.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+    badge.enabled = enabled;
     return [TSMultipleReplaceRuleTable cellWithControl:badge];
 }
 
@@ -301,9 +322,13 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     if ([identifier isEqualToString:TSColumnEnabled])
         return [self checkBoxIdentifier:identifier on:rule.enabled];
     if ([identifier isEqualToString:TSColumnRegex])
-        return [self badgeIdentifier:identifier on:rule.usesRegularExpression];
-    if ([identifier isEqualToString:TSColumnCase])
-        return [self badgeIdentifier:identifier on:!rule.ignoresCase];
+        return [self badgeIdentifier:identifier on:rule.usesRegularExpression enabled:YES];
+    if ([identifier isEqualToString:TSColumnCase]) {
+        // Aa shows whether case matters when the rule is used. A set that ignores case for this kind of rule
+        // ignores it for every rule of the kind, so there Aa is off and cannot be turned on.
+        BOOL setIgnoresCase = ((rule.usesRegularExpression ? self.set.regularExpressionOptions : self.set.textualOptions) & TSRegexFindIgnoreCase) != 0;
+        return [self badgeIdentifier:identifier on:!(options & TSRegexFindIgnoreCase) enabled:!setIgnoresCase];
+    }
     if ([identifier isEqualToString:TSColumnFind]) {
         NSTextField *field = [self fieldIdentifier:identifier];
         field.attributedStringValue = [self styledString:rule.findString ofRule:rule field:TSMultipleReplaceRuleFieldFind options:options attributes:plain];
