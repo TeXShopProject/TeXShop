@@ -74,7 +74,9 @@
     // A document with its source follows the appearance there (-[TSTextView viewDidChangeEffectiveAppearance]).
     if (! skipTextWindow)
         return;
-    BOOL dark = [self sourceIsDark];
+    // The hidden source window may not have the new appearance yet, and the Preview may keep one of its own (full
+    // screen): the light or dark colors are those of the application, which the source follows (-sourceIsDark).
+    BOOL dark = [NSApp.effectiveAppearance.name isEqualToString: NSAppearanceNameDarkAqua];
     [self applyPreviewColorsFromDictionary: [self themeColorsForDark: dark] dark: dark];
 }
 

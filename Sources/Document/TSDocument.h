@@ -1342,8 +1342,6 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 // The colors of the theme of this document's windows: the one chosen in Source › Theme, or that of Settings for Light
 // or Dark Mode.
 - (NSDictionary *) themeColorsForDark: (BOOL)dark;
-// Whether the source of this document is shown in Dark Mode, which picks the colors of Settings' themes.
-- (BOOL) sourceIsDark;
 - (NSDictionary *) reloadWindowTheme;
 - (IBAction) useDefaultTheme: (id)sender;
 - (IBAction) chooseWindowTheme: (id)sender;

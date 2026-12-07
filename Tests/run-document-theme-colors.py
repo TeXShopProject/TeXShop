@@ -10,12 +10,14 @@ change of the themes of Settings), light and dark, this checks for every documen
   split and in the Experiment source, and those given again after the source is colored again;
 - the mark of the reverse sync, also while another document changes its theme; a document that changes its own theme
   while it is marked shows the mark in the new theme's color, the text on the mark keeps its own colors (not the text
-  color of the system's selection), and the next click or key gives the selection back;
+  color of the system's selection), and the next click or key gives the selection back; a theme without the mark gets
+  the built-in mark its text reads on, the one Settings shows;
 - the color handed to the layout managers of the source and of the Experiment source (also to one made later), the color
   the marks of invisible characters are drawn with, and the pixels of a view drawn into a bitmap;
 - the colors of copied images and of the sync mark in the Preview that the document keeps; a theme without them gives
   the colors Settings shows for it; a document opened without its source (a PDF by itself) takes those of the
-  appearance its Preview changes to, and a document with its source leaves that to the source.
+  appearance the application changes to, before its hidden source window has it, and a document with its source leaves
+  that to the source.
 The sources are also read: the reverse sync marks the document it shows, the Preview takes its colors from its document
 and tells it when it changes between light and dark, and no theme color is a variable of the whole application any more.
 
@@ -102,9 +104,15 @@ MUTATIONS = {
     'missing-preview-colors-none': [(COLOR, '    self.imageBackgroundColor = [colors colorForKey: @"ImageBackground" fromDictionary: colorDictionary isWindowDark: withDarkColors];\n    self.previewDirectSyncColor = [colors colorForKey: @"PreviewDirectSync" fromDictionary: colorDictionary isWindowDark: withDarkColors];\n',
                                      '    self.imageBackgroundColor = [colors colorAndAlphaFromDictionary: colorDictionary andKey: @"ImageBackground"];\n    self.previewDirectSyncColor = [colors colorAndAlphaFromDictionary: colorDictionary andKey: @"PreviewDirectSync"];\n')],
     # A PDF opened by itself keeps the Preview's colors of the appearance it was opened in.
-    'pdf-alone-keeps-appearance': [(COLOR, '    BOOL dark = [self sourceIsDark];\n    [self applyPreviewColorsFromDictionary: [self themeColorsForDark: dark] dark: dark];\n', '')],
+    'pdf-alone-keeps-appearance': [(COLOR, '    BOOL dark = [NSApp.effectiveAppearance.name isEqualToString: NSAppearanceNameDarkAqua];\n    [self applyPreviewColorsFromDictionary: [self themeColorsForDark: dark] dark: dark];\n', '')],
+    # It asks the hidden source window, which may not have the new appearance yet.
+    'pdf-alone-asks-hidden-source': [(COLOR, '    BOOL dark = [NSApp.effectiveAppearance.name isEqualToString: NSAppearanceNameDarkAqua];\n', '    BOOL dark = [self sourceIsDark];\n')],
+    # A theme without the reverse sync mark gets the built-in mark of the mode, however its text reads on it.
+    'missing-mark-of-mode': [(SUPPORT, '    if ([theKey isEqualToString: @"EditorReverseSync"]) {', '    if (NO) {')],
+    # ... or always that of the other mode.
+    'missing-mark-of-other-mode': [(SUPPORT, '        return onBuiltIn < 4.5 && contrast(other) > onBuiltIn ? other : builtIn;', '        return other;')],
     # A document with its source takes them from the Preview too, twice for one change.
-    'preview-recolors-every-document': [(COLOR, '    if (! skipTextWindow)\n        return;\n    BOOL dark', '    BOOL dark')],
+    'preview-recolors-every-document': [(COLOR, '    if (! skipTextWindow)\n        return;\n    // The hidden source window', '    // The hidden source window')],
     'pdfkit-appearance-not-told': [(PDFKIT, '    [self updateDarkModeInversion];\n    [self.myDocument previewDidChangeEffectiveAppearance];\n', '    [self updateDarkModeInversion];\n')],
     'image-view-appearance-not-told': [(PDFVIEW, '\t[self updateImageAppearance];\n\t[self.myDocument previewDidChangeEffectiveAppearance];\n', '\t[self updateImageAppearance];\n')],
     # Read in the sources.
@@ -814,15 +822,38 @@ int main(int argc, const char **argv) { @autoreleasepool {
         pdf->skipTextWindow = YES;
         [pdf changeColors:dark];
         CheckPreviewColors(pdf, ExpectedOf(Themes[before], dark), before);
-        pdf->textWindow.appearance = otherAppearance;
+        // The application changes; the hidden source window still has the appearance before.
+        NSApp.appearance = otherAppearance;
         [pdf previewDidChangeEffectiveAppearance];
         CheckPreviewColors(pdf, ExpectedOf(Themes[after], !dark), after);
         [c setWindowTheme:nil];
         CheckPreviewColors(c, ExpectedOf(Themes[before], dark), before);
-        c->textWindow.appearance = otherAppearance;
         [c previewDidChangeEffectiveAppearance];
         CheckPreviewColors(c, ExpectedOf(Themes[before], dark), before);
-        c->textWindow.appearance = appearance;
+        NSApp.appearance = nil;
+
+        // 11. A theme without the mark of the reverse sync (a copy of a theme edited elsewhere): the built-in mark of
+        // the mode, or that of the other mode when the theme's text reads only on that one; the wells of Settings show
+        // the same color, and a theme with its own mark keeps it.
+        Stage = [mode stringByAppendingString:@", a theme without the reverse sync mark"];
+        TSColorSupport *support = [TSColorSupport sharedInstance];
+        for (NSString *title in @[@"DarkNoMark", @"LiteNoMark"]) {
+            BOOL darkText = [title isEqual:@"LiteNoMark"];
+            TSDocument *doc = darkText ? b : a;
+            ChooseTheme(doc, title);
+            NSColor *mark = doc.reverseSyncColor;
+            NSColor *text = [support opaqueColorForKey:@"EditorText" fromDictionary:Themes[title] isWindowDark:dark];
+            NSColor *expected = darkText ? [support liteColorWithKey:@"EditorReverseSync"] : [support darkColorWithKey:@"EditorReverseSync"];
+            Check(Same(mark, expected) && Contrast(text, mark) >= 4.5,
+                  [NSString stringWithFormat:@"%@: the mark is the built-in one the text reads on (%@, text %@, contrast %.2f)", title, Hex(mark), Hex(text), Contrast(text, mark)]);
+            Check(Same([support colorForKey:@"EditorReverseSync" fromDictionary:Themes[title] isWindowDark:dark], mark),
+                  [title stringByAppendingString:@": Settings shows the color of the mark"]);
+            CheckReverseSync(doc, ExpectedOf(Themes[title], dark), title, YES);
+            ChooseTheme(doc, darkText ? @"LiteTheme" : @"DarkTheme");
+            CheckReverseSync(doc, ExpectedOf(Themes[darkText ? @"LiteTheme" : @"DarkTheme"], dark), darkText ? @"LiteTheme" : @"DarkTheme", NO);
+            Check(!Same(doc.reverseSyncColor, mark) || Same(mark, [support colorFromDictionary:Themes[darkText ? @"LiteTheme" : @"DarkTheme"] andKey:@"EditorReverseSync"]),
+                  [title stringByAppendingString:@": a theme with its own mark keeps it"]);
+        }
         [pdf->textWindow close]; [pdf.scrapWindow close];
         for (TSDocument *doc in documents) { [doc->textWindow close]; [doc.scrapWindow close]; }
     }
@@ -847,6 +878,9 @@ themes['Ink'] = dict(themes['Dracula'], ImageForeground=[0.1, 0.2, 0.6, 0], Imag
                      EditorInvisibleChar=[0.2, 0.7, 0.9, 1], PreviewDirectSync=[0.1, 0.9, 0.4, 0.5])
 # A theme that Settings and the launch check accept without the colors of the Preview.
 themes['Bare'] = {key: value for key, value in themes['Dracula'].items() if key not in ('ImageForeground', 'ImageBackground', 'PreviewDirectSync')}
+# Themes that Settings and the launch check accept without the mark of the reverse sync: white text and black text.
+themes['DarkNoMark'] = {key: value for key, value in themes['DarkTheme'].items() if key != 'EditorReverseSync'}
+themes['LiteNoMark'] = {key: value for key, value in themes['LiteTheme'].items() if key != 'EditorReverseSync'}
 # The pairs of themes that follow each other in a document or stand side by side must differ in what is checked.
 for first, second, keys_checked in (('DarkTheme', 'LiteTheme', ('EditorHighlightContent', 'EditorHighlightBraces', 'EditorReverseSync', 'EditorInvisibleChar', 'PreviewDirectSync')),
                                     ('Ink', 'SolarizedLite', ('EditorHighlightContent', 'EditorHighlightBraces', 'EditorReverseSync', 'EditorInvisibleChar', 'ImageForeground', 'ImageBackground')),

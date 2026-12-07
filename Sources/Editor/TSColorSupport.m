@@ -712,6 +712,29 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
     if (theColor != nil)
         return theColor;
     NSColor *builtIn = mode ? [self darkColorWithKey: theKey] : [self liteColorWithKey: theKey];
+    // The mark of a reverse sync is painted behind the text of the theme. A theme without it gets the mark of the mode,
+    // or that of the other mode when the text reads on that one and not on the mark of the mode.
+    if ([theKey isEqualToString: @"EditorReverseSync"]) {
+        NSColor *text = [self opaqueColorForKey: @"EditorText" fromDictionary: theDictionary isWindowDark: mode];
+        NSColor *other = mode ? [self liteColorWithKey: theKey] : [self darkColorWithKey: theKey];
+        // The contrast of the text on a mark, as WCAG measures it.
+        CGFloat (^contrast)(NSColor *) = ^CGFloat(NSColor *mark) {
+            CGFloat luminance[2];
+            NSColor *colors[2] = {text, mark};
+            for (int k = 0; k < 2; k++) {
+                NSColor *rgb = [colors[k] colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
+                if (rgb == nil)
+                    return 1;
+                CGFloat c[3] = {rgb.redComponent, rgb.greenComponent, rgb.blueComponent};
+                for (int i = 0; i < 3; i++)
+                    c[i] = c[i] <= 0.03928 ? c[i] / 12.92 : pow((c[i] + 0.055) / 1.055, 2.4);
+                luminance[k] = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+            }
+            return (MAX(luminance[0], luminance[1]) + 0.05) / (MIN(luminance[0], luminance[1]) + 0.05);
+        };
+        CGFloat onBuiltIn = contrast(builtIn);
+        return onBuiltIn < 4.5 && contrast(other) > onBuiltIn ? other : builtIn;
+    }
     // The group as a chain of four: the active line, the text, the background, the cursor (EntryColor -
     // EditorText - EditorBackground - EditorInsertionPoint); the console and the log use the middle two.
     NSArray<NSString *> *chain = nil;

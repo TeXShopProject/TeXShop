@@ -403,7 +403,6 @@ static NSMutableArray<NSString *> *indicators, *flashSelections;
 - (IBAction)toggleXML:(id)sender;
 - (void)applyExperimentFontToSource:(NSFont *)font;
 - (NSDictionary *)themeColorsForDark:(BOOL)dark;
-- (BOOL)sourceIsDark;
 - (NSDictionary *)reloadWindowTheme;
 @end
 
@@ -460,7 +459,6 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
 @implementation TSDocument
 // Source > Theme (Issue #84): the stand-in has no theme of its own.
 - (NSDictionary *)themeColorsForDark:(BOOL)dark { return dark ? darkColors : liteColors; }
-- (BOOL)sourceIsDark { return NO; }
 - (void)invalidateRestorableState {}
 - (NSDictionary *)reloadWindowTheme { return nil; }
 @synthesize textView = textView;
