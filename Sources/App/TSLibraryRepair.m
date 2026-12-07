@@ -176,26 +176,46 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSBundledThemesRecord(NSURL *di
 
 BOOL TSLibraryErrorIsMissingFile(NSError *_Nullable error)
 {
+    // A folder on the way that is not one (ENOTDIR) is not a missing file: the folder is not what it should be.
+    BOOL missing = NO;
     NSError *_Nullable current = error;
     while (current != nil) {
         NSError *checked = current;
+        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && checked.code == ENOTDIR)
+            return NO;
         if ([checked.domain isEqualToString:NSCocoaErrorDomain] && (checked.code == NSFileReadNoSuchFileError || checked.code == NSFileNoSuchFileError))
-            return YES;
-        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && (checked.code == ENOENT || checked.code == ENOTDIR))
-            return YES;
+            missing = YES;
+        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && checked.code == ENOENT)
+            missing = YES;
         id next = checked.userInfo[NSUnderlyingErrorKey];
         current = [next isKindOfClass:NSError.class] ? next : nil;
     }
-    return NO;
+    return missing;
+}
+
+BOOL TSLibraryPathIsMissing(NSString *path)
+{
+    NSError *error = nil;
+    if ([NSFileManager.defaultManager attributesOfItemAtPath:path error:&error] != nil)
+        return NO;
+    return TSLibraryErrorIsMissingFile(error);
+}
+
+BOOL TSLibraryThemeIsGone(NSURL *directory, NSString *title)
+{
+    NSURL *url = [directory URLByAppendingPathComponent:[title stringByAppendingPathExtension:@"plist"] ?: title];
+    return !TSBundledThemesRecordIsUnreadable(directory) && TSLibraryPathIsMissing(url.path ?: @"");
 }
 
 BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
 {
-    // Told by the error of the read itself: a record whose attributes cannot be read either is not taken as missing.
+    // Told by the error of the read itself: a record whose attributes cannot be read either is not taken as missing,
+    // nor is a link to a record that is not there now.
+    NSURL *url = [directory URLByAppendingPathComponent:TSBundledThemesRecordName];
     NSError *error = nil;
-    if ([NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:TSBundledThemesRecordName] options:0 error:&error] != nil)
+    if ([NSData dataWithContentsOfURL:url options:0 error:&error] != nil)
         return NO;
-    return !TSLibraryErrorIsMissingFile(error);
+    return !(TSLibraryErrorIsMissingFile(error) && TSLibraryPathIsMissing(url.path ?: @""));
 }
 
 BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory)

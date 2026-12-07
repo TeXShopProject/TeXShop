@@ -286,17 +286,21 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
 static BOOL TSSettingsThemeErrorIsMissingFile(NSError *_Nullable error)
 {
     // Whether the error of reading a file says that it is not there (and not that it cannot be reached).
+    // A folder on the way that is not one (ENOTDIR) is not a missing file: the folder is not what it should be.
+    BOOL missing = NO;
     NSError *_Nullable current = error;
     while (current != nil) {
         NSError *checked = current;
+        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && checked.code == ENOTDIR)
+            return NO;
         if ([checked.domain isEqualToString:NSCocoaErrorDomain] && (checked.code == NSFileReadNoSuchFileError || checked.code == NSFileNoSuchFileError))
-            return YES;
-        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && (checked.code == ENOENT || checked.code == ENOTDIR))
-            return YES;
+            missing = YES;
+        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && checked.code == ENOENT)
+            missing = YES;
         id next = checked.userInfo[NSUnderlyingErrorKey];
         current = [next isKindOfClass:NSError.class] ? next : nil;
     }
-    return NO;
+    return missing;
 }
 
 static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
@@ -308,9 +312,13 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     if (recordURL == nil) return NO;
     NSError *readError = nil;
     NSData *data = [NSData dataWithContentsOfURL:recordURL options:0 error:&readError];
-    // A record that is there but cannot be read (nor even looked at) may have the name as the user's: it is not taken
-    // as TeXShop's meanwhile.
-    if (data == nil) return !TSSettingsThemeErrorIsMissingFile(readError);
+    // A record that is there but cannot be read (nor even looked at, or a link to one that is not there now) may have
+    // the name as the user's: it is not taken as TeXShop's meanwhile.
+    if (data == nil) {
+        NSError *lookError = nil;
+        BOOL nothing = [NSFileManager.defaultManager attributesOfItemAtPath:recordURL.path ?: @"" error:&lookError] == nil && TSSettingsThemeErrorIsMissingFile(lookError);
+        return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);
+    }
     id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
     id names = [record isKindOfClass:NSDictionary.class] ? record[@"UsersOwn"] : nil;
     if (![names isKindOfClass:NSArray.class]) return NO;

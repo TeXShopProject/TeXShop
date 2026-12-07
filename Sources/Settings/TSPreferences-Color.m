@@ -43,11 +43,13 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
 {
     // The themes of Light and Dark Mode are chosen among the files in ~/Library/TeXShop/Themes.
     // A theme of Light or Dark Mode renamed elsewhere while Settings was closed is followed when only its case
-    // changed; one deleted or renamed otherwise gives way to TeXShop's own.
+    // changed; one deleted or renamed otherwise gives way to TeXShop's own, once it is sure to be gone.
     TSThemeFileStore *store = [self themeStore];
     for (NSString *chosen in @[self.lightThemeTitle ?: @"", self.darkThemeTitle ?: @""]) {
         if (chosen.length == 0) continue;
         NSString *existing = [store existingTitleForTitle:chosen];
+        // One that cannot be found but may still be there (it, or the folder's record, cannot be read now) stays chosen.
+        if (existing == nil && !TSLibraryThemeIsGone(store.directory, chosen)) continue;
         if (![existing isEqualToString:chosen]) [self themeListDidChangeTitle:chosen to:existing];
     }
     [self fillThemeMenus];

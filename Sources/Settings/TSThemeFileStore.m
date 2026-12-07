@@ -13,17 +13,27 @@ static BOOL TSThemeIsRegularFile(NSURL *url)
 static BOOL TSThemeErrorIsMissingFile(NSError *_Nullable error)
 {
     // Whether the error of reading a file says that it is not there (and not that it cannot be reached).
+    // A folder on the way that is not one (ENOTDIR) is not a missing file: the folder is not what it should be.
+    BOOL missing = NO;
     NSError *_Nullable current = error;
     while (current != nil) {
         NSError *checked = current;
+        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && checked.code == ENOTDIR)
+            return NO;
         if ([checked.domain isEqualToString:NSCocoaErrorDomain] && (checked.code == NSFileReadNoSuchFileError || checked.code == NSFileNoSuchFileError))
-            return YES;
-        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && (checked.code == ENOENT || checked.code == ENOTDIR))
-            return YES;
+            missing = YES;
+        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && checked.code == ENOENT)
+            missing = YES;
         id next = checked.userInfo[NSUnderlyingErrorKey];
         current = [next isKindOfClass:NSError.class] ? next : nil;
     }
-    return NO;
+    return missing;
+}
+static BOOL TSThemeIsMissing(NSURL *url)
+{
+    // Nothing at the path, the last component not followed: a link whose target is not there now is there.
+    NSError *error = nil;
+    return [NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:&error] == nil && TSThemeErrorIsMissingFile(error);
 }
 static NSArray<NSString *> *TSThemeRecordNames(id _Nullable list)
 {
@@ -250,10 +260,11 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
     [coordinator coordinateWritingItemAtURL:url options:NSFileCoordinatorWritingForReplacing error:&coordinationError byAccessor:^(NSURL *fileURL) {
         ran = YES;
         NSDictionary<NSString *, id> *record = @{};
-        // Only a record that is not there is taken as missing: one that cannot be read (nor even looked at) stops it.
+        // Only a record that is not there is taken as missing: one that cannot be read (nor even looked at, or a link
+        // to one that is not there now) stops it.
         NSError *readError = nil;
         NSData *_Nullable original = [NSData dataWithContentsOfURL:fileURL options:0 error:&readError];
-        if (original == nil && !TSThemeErrorIsMissingFile(readError)) {
+        if (original == nil && !(TSThemeErrorIsMissingFile(readError) && TSThemeIsMissing(fileURL))) {
             recordError = readError;
             return;
         }
