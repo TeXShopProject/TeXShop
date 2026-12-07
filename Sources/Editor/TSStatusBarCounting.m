@@ -354,6 +354,77 @@ NSUInteger TSStatusBarColumn(NSString *string, NSUInteger location)
     return TSStatusBarCharacterCount(string, NSMakeRange(start, location - start), nil);
 }
 
+// How many lines further `to` is than `from` (from <= to), as TSStatusBarLineNumber numbers them, reading only the
+// characters between them: a CR before `from` whose LF is at `from` ends its line once `to` is past the LF.
+static NSUInteger TSLinesBetween(CFStringInlineBuffer *buffer, NSUInteger from, NSUInteger to, NSUInteger length)
+{
+    if (to <= from)
+        return 0;
+    unichar previous = from > 0 ? CFStringGetCharacterFromInlineBuffer(buffer, (CFIndex)(from - 1)) : 0;
+    NSUInteger ends = (previous == '\r' && CFStringGetCharacterFromInlineBuffer(buffer, (CFIndex)from) == '\n') ? 1 : 0;
+    return ends + TSLineEnds(buffer, from, to, to, length, &previous);
+}
+
+// The lines the non-empty ranges hold, each counted once, as TSStatusBarSelectedLineCount counts them, but numbered
+// from the first selected character instead of the start of the text: only the text from the first range to the
+// end of the last is read.
+static NSUInteger TSSelectedLinesNearby(NSString *string, NSArray<NSValue *> *ranges)
+{
+    NSUInteger length = string.length;
+    NSMutableArray<NSValue *> *sorted = [NSMutableArray array];
+    for (NSValue *value in ranges) {
+        NSRange range = value.rangeValue;
+        if (range.length == 0 || range.location >= length)
+            continue;
+        [sorted addObject:[NSValue valueWithRange:NSMakeRange(range.location, MIN(NSMaxRange(range), length) - range.location)]];
+    }
+    [sorted sortUsingComparator:^NSComparisonResult(NSValue *a, NSValue *b) {
+        NSUInteger x = a.rangeValue.location, y = b.rangeValue.location;
+        return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : NSOrderedSame;
+    }];
+    if (!sorted.count)
+        return 0;
+    CFStringInlineBuffer buffer;
+    CFStringInitInlineBuffer((__bridge CFStringRef)string, &buffer, CFRangeMake(0, (CFIndex)length));
+    NSMutableIndexSet *lines = [NSMutableIndexSet indexSet];
+    // The line of `point`, counted from the line of the first selected character.
+    NSUInteger point = sorted.firstObject.rangeValue.location, line = 0;
+    for (NSValue *value in sorted) {
+        NSRange range = value.rangeValue;
+        NSUInteger last = NSMaxRange(range) - 1;
+        // Ranges may overlap: never step back.
+        NSUInteger first = range.location;
+        NSUInteger firstLine;
+        if (first >= point) {
+            firstLine = line + TSLinesBetween(&buffer, point, first, length);
+            point = first;
+            line = firstLine;
+        } else {
+            firstLine = line - TSLinesBetween(&buffer, first, point, length);
+        }
+        NSUInteger lastLine = firstLine + TSLinesBetween(&buffer, first, last, length);
+        if (last > point) {
+            point = last;
+            line = lastLine;
+        }
+        [lines addIndexesInRange:NSMakeRange(firstLine, lastLine - firstLine + 1)];
+    }
+    return lines.count;
+}
+
+void TSStatusBarCountSelection(NSString *string, NSArray<NSValue *> *ranges, TSStatusBarCounts *counts)
+{
+    NSUInteger selectedCharacters = 0, selectedWords = 0;
+    for (NSValue *value in ranges) {
+        NSRange range = value.rangeValue;
+        selectedCharacters += TSStatusBarCharacterCount(string, range, nil);
+        selectedWords += TSStatusBarWordCount(string, range, nil);
+    }
+    counts->selectedCharacters = selectedCharacters;
+    counts->selectedWords = selectedWords;
+    counts->selectedLines = TSSelectedLinesNearby(string, ranges);
+}
+
 TSStatusBarCounts TSStatusBarCountsUnknown(void)
 {
     return (TSStatusBarCounts){NSNotFound, NSNotFound, NSNotFound, NSNotFound, NSNotFound, NSNotFound, NSNotFound, NSNotFound, NSNotFound};
