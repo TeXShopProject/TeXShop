@@ -4,59 +4,137 @@
 `if (NSModalResponseOK)` is always true, since the constant is not zero, so Cancel in a save panel still ran what
 OK runs. 5.59 and earlier did so when a selection of the Preview was saved. A panel's answer is compared with the
 constant: `if (result == NSModalResponseOK)`. The same holds for the answers of alerts (NSAlertFirstButtonReturn and
-the others), for `while`, for a negation, and for the operands of `&&`, `||` and `?:`.
+the others).
 
---mutation puts the mistake back in one place and checks that it is found.
+The Objective-C and C sources, the .inc files they include among them, are read as tokens, with comments, strings and
+character constants left out. A constant counts as tested by itself when, once the parentheses around it alone are
+taken away, it is the whole condition of `if` or `while`, an operand of `!`, `&&` or `||`, or the condition of `?:`,
+and is not compared on either side. As a value it is fine: `return ok ? NSModalResponseOK : NSModalResponseCancel`,
+`reply(NSModalResponseCancel)`, `case NSModalResponseOK:`. The rule is checked first on examples of both kinds.
+
+--mutation puts the mistake back in one place of the sources and checks that it is found there.
 """
 import argparse, re, sys
 from pathlib import Path
+from mutation_outcome import replace_counted
 
-parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['save-selection', 'alert-and', 'negated'])
-args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 
-CONSTANT = r'(?:NSModalResponse[A-Za-z]+|NSAlert[A-Za-z]+Return|NS(?:OK|Cancel)Button|NSFileHandlingPanel[A-Za-z]+Button|NSRunStoppedResponse|NSRunAbortedResponse|NSRunContinuesResponse)'
-# The constant alone in the condition of if/while, or alone as an operand of a logical operator or of ?:.
-ALONE = re.compile(r'\b(?:if|while)\s*\(\s*!?\s*\(?\s*' + CONSTANT + r'\s*\)?\s*\)'
-                   r'|(?:&&|\|\||\(|!)\s*' + CONSTANT + r'\s*(?:&&|\|\||\?|\))')
-COMPARED = re.compile(r'(?:==|!=|case)\s*$')
+CONSTANT = re.compile(r'(?:NSModalResponse[A-Za-z]+|NSAlert[A-Za-z]+Return|NS(?:OK|Cancel)Button|NSFileHandlingPanel[A-Za-z]+Button'
+                      r'|NSRun(?:Stopped|Aborted|Continues)Response)$')
+SKIPPED = re.compile(r'//[^\n]*|/\*.*?\*/|@?"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
+TOKEN = re.compile(r'[A-Za-z_][A-Za-z0-9_]*|\d[\w.]*|&&|\|\||==|!=|<=|>=|->|<<|>>|\S')
+COMPARISON = {'==', '!=', '<', '>', '<=', '>='}
+LOGICAL = {'&&', '||', '!'}
+
+MUTATIONS = {
+    'save-selection': ('MyPDFKitView.m', 'if (result == NSModalResponseOK) {', 'if (NSModalResponseOK) {'),
+    'negated': ('MyPDFView.m', 'if (result == NSModalResponseOK) {', 'if (!NSModalResponseOK) {'),
+    'alert-or': ('TSTeXRootSearchWindowController+Replace.m', 'response != NSAlertFirstButtonReturn ||', 'NSAlertFirstButtonReturn ||'),
+    'ternary-in-inc': ('TSGhostscriptCheck.inc', '        if (folder.length == 0)\n',
+                       '        if (folder.length == 0 || (NSModalResponseOK ? NO : YES))\n'),
+}
+
+# Examples: each line of FOUND must give one finding, each line of FINE none.
+FOUND = [
+    'if (NSModalResponseOK) { save(); }',
+    'if ((NSModalResponseOK)) save();',
+    'if (!NSModalResponseOK) return;',
+    'while (\n  NSAlertFirstButtonReturn\n) step();',
+    'BOOL approved = NSModalResponseOK ? YES : NO;',
+    'BOOL ok = ready && NSModalResponseOK;',
+    'BOOL ok = NSModalResponseOK || ready;',
+    'return (NSModalResponseCancel) ? a : b;',
+    "if (c == '\"') { if (NSModalResponseOK) NSLog(@\"saved\"); }",
+    'if (x /* why */ && NSOKButton) go();',
+]
+FINE = [
+    'if (result == NSModalResponseOK) save();',
+    'if (NSModalResponseOK == result) save();',
+    'if ((NSModalResponseOK) == result) save();',
+    'if (result == /* a long comment that pushes the operator far away from the constant */ (NSModalResponseOK)) save();',
+    'if (ready && result != NSAlertFirstButtonReturn) stop();',
+    'BOOL ok = ready && NSModalResponseOK == result;',
+    'reply(NSModalResponseCancel);',
+    'return ok ? NSModalResponseOK : NSModalResponseCancel;',
+    'switch (result) { case NSModalResponseOK: break; case (NSModalResponseCancel): break; }',
+    '[NSApp stopModalWithCode:NSModalResponseOK];',
+    '// if (NSModalResponseOK) in a comment',
+    'NSLog(@"if (NSModalResponseOK)");',
+    "char c = '\"'; if (result == NSModalResponseOK) save();",
+]
 
 
-def text_of(path):
-    text = path.read_text(encoding='utf-8', errors='surrogateescape')
-    if args.mutation == 'save-selection' and path.name == 'MyPDFKitView.m':
-        text = text.replace('if (result == NSModalResponseOK) {', 'if (NSModalResponseOK) {', 1)
-    if args.mutation == 'alert-and' and path.name == 'TSTeXRootSearchWindowController+Replace.m':
-        text = text.replace('response != NSAlertFirstButtonReturn ||', 'NSAlertFirstButtonReturn ||', 1)
-    if args.mutation == 'negated' and path.name == 'MyPDFView.m':
-        text = text.replace('if (result == NSModalResponseOK) {', 'if (!NSModalResponseOK) {', 1)
-    return text
-
-
-def code_only(text):
-    # Comments and strings blanked, so that their words count for nothing, with the lines kept.
-    pattern = re.compile(r'//[^\n]*|/\*.*?\*/|@?"(?:\\.|[^"\\\n])*"', re.S)
-    return pattern.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
-
-
-problems = []
-files = [p for p in sorted((root/'Sources').rglob('*')) if p.is_file() and p.suffix in ('.m', '.mm', '.h', '.c', '.swift')]
-for path in files:
-    code = code_only(text_of(path))
-    for match in ALONE.finditer(code):
-        before = code[max(0, match.start() - 40):match.start()]
-        if COMPARED.search(before):
+def findings(text):
+    """(line, description) of each constant tested by itself in the source `text`."""
+    # A comment becomes spaces, a string or character constant a value, so that the lines stay as they were.
+    blank = lambda m: re.sub(r'[^\n]', ' ', m.group(0))
+    code = SKIPPED.sub(lambda m: blank(m) if m.group(0).startswith('/') else '_' + blank(m)[1:], text)
+    tokens = [(m.group(0), code.count('\n', 0, m.start()) + 1) for m in TOKEN.finditer(code)]
+    words = [t for t, _ in tokens]
+    found = []
+    for i, word in enumerate(words):
+        if not CONSTANT.match(word):
             continue
-        line = code.count('\n', 0, match.start()) + 1
-        problems.append(f'{path.relative_to(root)}:{line}: {match.group(0).strip()}')
+        left, right = i - 1, i + 1
+        # Parentheses around the constant alone, not those of a call, if, while or switch.
+        while (left >= 0 and right < len(words) and words[left] == '(' and words[right] == ')'
+               and not (left > 0 and re.match(r'[A-Za-z_]\w*$', words[left - 1]) and words[left - 1] not in ('return', 'case'))):
+            left, right = left - 1, right + 1
+        before = words[left] if left >= 0 else ''
+        after = words[right] if right < len(words) else ''
+        keyword = words[left - 1] if left > 0 else ''
+        if before in COMPARISON or after in COMPARISON:
+            continue
+        alone = (before == '(' and keyword in ('if', 'while') and after == ')') or before in LOGICAL or after in ('&&', '||', '?')
+        if alone:
+            found.append((tokens[i][1], ' '.join(words[max(0, left - 1):right + 1])))
+    return found
 
-if args.mutation:
-    if not problems:
-        sys.exit(f'FAIL: mutation {args.mutation!r} was not found')
-    print(f'PASS: mutation {args.mutation!r} found: {problems[0]}')
-    sys.exit(0)
-if problems:
-    print('\n'.join(problems))
-    sys.exit(f'FAIL: {len(problems)} conditions test a modal response constant by itself')
-print(f'PASS: no condition tests a modal response constant by itself ({len(files)} source files)')
+
+def source_files():
+    return [p for p in sorted((root/'Sources').rglob('*')) if p.is_file() and p.suffix in ('.m', '.mm', '.h', '.c', '.inc')]
+
+
+def scan(texts):
+    return {(name, line, what) for name, text in texts.items() for line, what in findings(text)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+    args = parser.parse_args()
+
+    wrong = [f'not found: {example!r}' for example in FOUND if len(findings(example)) != 1]
+    wrong += [f'found by mistake: {example!r}' for example in FINE if findings(example)]
+    if wrong:
+        print('\n'.join(wrong))
+        sys.exit(f'FAIL: the rule misreads {len(wrong)} examples')
+
+    files = source_files()
+    texts = {str(p.relative_to(root)): p.read_text(encoding='utf-8', errors='surrogateescape') for p in files}
+    problems = scan(texts)
+
+    if args.mutation:
+        target, old, new = MUTATIONS[args.mutation]
+        names = [name for name in texts if Path(name).name == target]
+        if len(names) != 1:
+            sys.exit(f'FAIL: mutation {args.mutation!r} not made: {len(names)} files named {target}')
+        mutated = dict(texts)
+        mutated[names[0]] = replace_counted(texts[names[0]], old, new, args.mutation)
+        added = sorted(p for p in scan(mutated) - problems if p[0] == names[0])
+        if not added:
+            sys.exit(f'FAIL: mutation {args.mutation!r} was not found in {names[0]}')
+        name, line, what = added[0]
+        print(f'PASS: mutation {args.mutation!r} found: {name}:{line}: {what}')
+        return
+
+    if problems:
+        print('\n'.join(f'{name}:{line}: {what}' for name, line, what in sorted(problems)))
+        sys.exit(f'FAIL: {len(problems)} conditions test a modal response constant by itself')
+    print(f'PASS: no condition tests a modal response constant by itself ({len(files)} source files, '
+          f'{len(FOUND)} + {len(FINE)} examples read as meant)')
+
+
+if __name__ == '__main__':
+    main()

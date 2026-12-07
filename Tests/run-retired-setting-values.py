@@ -4,7 +4,7 @@ TSAppDelegate and -[TSPreferences registerFactoryDefaults] are taken verbatim, a
 run on in-memory defaults with the shipped FactoryDefaults.plist. A TeX path of /usr/texbin becomes /Library/TeX/texbin
 (set, never removed, so that the next launch does not reset every setting); an empty kpsewhich command or HTML home page
 is removed, so that the default applies; the retired AutoReloadExternalPDF is removed, and set to NO it turns PdfRefresh
-off; other values are left alone. The factory defaults are registered at every
+off unless 6.00 had been used; other values are left alone. The factory defaults are registered at every
 launch, also the first, so that a setting removed later in Settings falls back to its default. Nothing is displayed.
 
 --mutations breaks one rule at a time and checks that the test notices."""
@@ -31,7 +31,9 @@ MUTATIONS = {
     'AutoReloadExternalPDF stays': ('TSPreferenceLaunch.m',
         '        [defaults removeObjectForKey:OldAutoReloadExternalPDFKey];\n', '        ;\n'),
     'AutoReloadExternalPDF YES turns PdfRefresh off': ('TSPreferenceLaunch.m',
-        'if (autoReload != nil && ![autoReload boolValue])', 'if (autoReload != nil)'),
+        'if (autoReload != nil && ![autoReload boolValue] && !used600)', 'if (autoReload != nil && !used600)'),
+    'a PdfRefresh chosen in 6.00 is overridden': ('TSPreferenceLaunch.m',
+        'if (autoReload != nil && ![autoReload boolValue] && !used600)', 'if (autoReload != nil && ![autoReload boolValue])'),
     'the first launch registers no defaults': ('TSAppDelegate.m',
         '\t[SUD registerDefaults:factoryDefaults];\n', '\tif (savedSettings.count) [SUD registerDefaults:factoryDefaults];\n'),
 }
@@ -69,26 +71,42 @@ int main(int argc, const char *argv[])
         Launch(with(@{@"AlternateEngine": @"", @"AltPath": @""}));
         Check([Saved()[@"AlternateEngine"] isEqual:@""] && [Saved()[@"AltPath"] isEqual:@""], @"other empty values stay");
 
-        // AutoReloadExternalPDF of 5.60 beta 1-7: NO kept PDFs changed by other apps from reloading.
-        for (id no in @[@NO, @"NO", @0]) {
-            Launch(with(@{@"AutoReloadExternalPDF": no, @"PdfRefresh": @YES}));
+        // AutoReloadExternalPDF of 5.60 beta 1-7: NO kept the preview from watching for PDFs changed by other apps.
+        // From those betas straight: no mark of 6.00 yet.
+        NSMutableDictionary *(^from560)(NSDictionary *) = ^NSMutableDictionary *(NSDictionary *b) {
+            NSMutableDictionary *m = with(b); [m removeObjectForKey:@"FindMethodSwitchedToAdvancedFind"]; return m; };
+        for (id no in @[@NO, @"NO", @"0", @0]) {
+            Launch(from560(@{@"AutoReloadExternalPDF": no, @"PdfRefresh": @YES}));
             Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@NO] && ![SUD boolForKey:@"PdfRefresh"],
-                [NSString stringWithFormat:@"AutoReloadExternalPDF %@ turns PdfRefresh off and is removed", no]);
+                [NSString stringWithFormat:@"from 5.60 beta, AutoReloadExternalPDF %@ (%@) turns PdfRefresh off and is removed", no, [no class]]);
             Relaunch();
             Check(Saved()[@"AutoReloadExternalPDF"] == nil && ![SUD boolForKey:@"PdfRefresh"], @"and the next launch keeps it so");
+            [SUD setBool:YES forKey:@"PdfRefresh"];
+            Relaunch();
+            Check([SUD boolForKey:@"PdfRefresh"], @"and PdfRefresh turned on afterwards stays on");
+        }
+        Launch(from560(@{@"AutoReloadExternalPDF": @NO}));
+        Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@NO], @"from 5.60 beta, AutoReloadExternalPDF NO turns off a PdfRefresh never set");
+        for (id yes in @[@YES, @"YES"]) {
+            Launch(from560(@{@"AutoReloadExternalPDF": yes, @"PdfRefresh": @YES}));
+            Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@YES],
+                [NSString stringWithFormat:@"from 5.60 beta, AutoReloadExternalPDF %@ is removed, PdfRefresh stays on", yes]);
+        }
+        Launch(from560(@{@"AutoReloadExternalPDF": @YES, @"PdfRefresh": @NO}));
+        Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@NO], @"AutoReloadExternalPDF YES does not turn PdfRefresh on");
+        Launch(from560(@{@"AutoReloadExternalPDF": @YES}));
+        Check(Saved()[@"AutoReloadExternalPDF"] == nil && Saved()[@"PdfRefresh"] == nil, @"AutoReloadExternalPDF YES writes no PdfRefresh");
+        // After 6.00 had been used, which paid no heed to AutoReloadExternalPDF: PdfRefresh is as chosen there.
+        for (id refresh in @[@YES, @NO]) {
+            Launch(with(@{@"AutoReloadExternalPDF": @NO, @"PdfRefresh": refresh}));
+            Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:refresh],
+                [NSString stringWithFormat:@"after 6.00, AutoReloadExternalPDF NO is removed and PdfRefresh %@ stays", refresh]);
         }
         Launch(with(@{@"AutoReloadExternalPDF": @NO}));
-        Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@NO], @"AutoReloadExternalPDF NO turns off a PdfRefresh never set");
-        for (id yes in @[@YES, @"YES"]) {
-            Launch(with(@{@"AutoReloadExternalPDF": yes, @"PdfRefresh": @YES}));
-            Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@YES],
-                [NSString stringWithFormat:@"AutoReloadExternalPDF %@ is removed, PdfRefresh stays on", yes]);
-        }
-        Launch(with(@{@"AutoReloadExternalPDF": @YES, @"PdfRefresh": @NO}));
-        Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@NO], @"AutoReloadExternalPDF YES does not turn PdfRefresh on");
+        Check(Saved()[@"AutoReloadExternalPDF"] == nil && Saved()[@"PdfRefresh"] == nil, @"after 6.00, nothing writes PdfRefresh");
         Launch(with(@{@"PdfRefresh": @YES}));
         Check([Saved()[@"PdfRefresh"] isEqual:@YES], @"without AutoReloadExternalPDF, PdfRefresh stays");
-        Launch(with(@{}));
+        Launch(from560(@{}));
         Check(Saved()[@"PdfRefresh"] == nil, @"and nothing writes PdfRefresh");
 
         // A new user: everything from the factory defaults, which are also registered.

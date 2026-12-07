@@ -23,12 +23,14 @@ static id TSSavedScalar(NSDictionary<NSString *, id> *savedSettings, NSString *k
 /// macOS versions TeXShop runs on; MacTeX's link is /Library/TeX/texbin. The TeX path is set, not removed: a missing
 /// TetexBinPath makes the next launch reset every setting. An empty kpsewhich command or HTML home page is removed, so
 /// that the default applies, as when the field is emptied in Settings. The hidden setting AutoReloadExternalPDF of
-/// 5.60 beta 1–7, gone since, is removed; set to NO, it had kept PDFs changed by other apps from reloading, so
-/// PdfRefresh is turned off in its place.
+/// 5.60 beta 1–7, gone since, is removed. Set to NO, it had kept the preview from watching for PDFs changed by other
+/// apps, so PdfRefresh is turned off in its place, unless 6.00 has been used before (its mark of the move to the
+/// Advanced Find panel is saved): that version paid no heed to the hidden setting, so PdfRefresh is as chosen there.
 static void TSPreferencesReplaceRetiredValues(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings)
 {
     id autoReload = TSSavedScalar(savedSettings, OldAutoReloadExternalPDFKey);
-    if (autoReload != nil && ![autoReload boolValue])
+    BOOL used600 = savedSettings[FindMethodSwitchedToAdvancedFindKey] != nil;
+    if (autoReload != nil && ![autoReload boolValue] && !used600)
         [defaults setBool:NO forKey:PdfRefreshKey];
     if (savedSettings[OldAutoReloadExternalPDFKey] != nil)
         [defaults removeObjectForKey:OldAutoReloadExternalPDFKey];
