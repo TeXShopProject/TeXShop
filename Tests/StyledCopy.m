@@ -7,6 +7,7 @@
 #import "TSStyledCopy.h"
 #import "TSSyntaxTeXScanner.h"
 #import "TSColorSupport.h"
+#import "TSThemeSystemColor.h"
 
 static int failures;
 static void Require(NSString *label, BOOL ok)
@@ -56,6 +57,12 @@ static NSPasteboard *TestPasteboard;
         return color;
     BOOL text = ![key containsString:@"Background"];
     return (text != dark) ? NSColor.blackColor : NSColor.whiteColor;
+}
+- (NSColor *)selectionColorFromDictionary:(NSDictionary *)theme isWindowDark:(BOOL)dark
+{
+    if (TSThemeUsesSystemColor(theme, TSThemeSelectionUsesSystemColorKey))
+        return NSColor.selectedTextBackgroundColor;
+    return [self opaqueColorForKey:TSThemeSelectionKey fromDictionary:theme isWindowDark:dark];
 }
 @end
 

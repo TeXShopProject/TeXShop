@@ -40,7 +40,7 @@ readers = ''.join(support[support.index(sig):support.index('\n}\n', support.inde
                   ['- (NSArray *) colorArrayFromDictionary:', '- (NSColor *) colorFromDictionary:', '- (NSColor *) colorAndAlphaFromDictionary:',
                    '- (NSColor *)liteColorWithKey:', '- (NSColor *)darkColorWithKey:', '- (NSColor *)liteColorAndAlphaWithKey:',
                    '- (NSColor *)darkColorAndAlphaWithKey:', '- (NSColor *)colorForKey: (NSString *)theKey fromDictionary:',
-                   '- (NSColor *)opaqueColorForKey: (NSString *)theKey fromDictionary:'])
+                   '- (NSColor *)opaqueColorForKey: (NSString *)theKey fromDictionary:', '- (NSColor *)selectionColorFromDictionary:'])
 branch = scanner[scanner.index('else if (fullwidth && TSIsHighlightedFullwidthCharacter((unichar)c))'):]
 branch = branch[:branch.index('else if ((c == \'&\')')]
 assert 'TSToken(&scan, location, 1, TSSyntaxRoleFullwidthSymbol);' in branch
@@ -67,9 +67,11 @@ elif mutation:
 
 program = r'''
 #import <Cocoa/Cocoa.h>
+#import "TSThemeSystemColor.h"
 @interface TSColorSupport : NSObject
 + (instancetype)sharedInstance;
 - (NSColor *)opaqueColorForKey:(NSString *)theKey fromDictionary:(NSDictionary *)theDictionary isWindowDark:(BOOL)mode;
+- (NSColor *)selectionColorFromDictionary:(NSDictionary *)theDictionary isWindowDark:(BOOL)mode;
 @end
 @implementation TSColorSupport
 + (instancetype)sharedInstance { static id shared; if (!shared) shared = [self new]; return shared; }
@@ -133,7 +135,7 @@ bundled = [t.read_bytes() for t in sorted((root / 'Resources/TeXShop/Themes').gl
 assert len(bundled) == len(set(bundled)), 'two bundled themes have the same contents'
 with tempfile.TemporaryDirectory(prefix='texshop-fullwidth-') as tmp:
     (Path(tmp) / 'test.m').write_text(program, encoding='utf-8')
-    subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Sources/Syntax'),
+    subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Sources/Syntax'), '-I', str(root / 'Sources/App'),
                     str(Path(tmp) / 'test.m'), '-o', str(Path(tmp) / 'test')], check=True)
     result = subprocess.run([str(Path(tmp) / 'test'), *map(str, themes)], capture_output=True, text=True)
     print(result.stdout, end='')

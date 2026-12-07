@@ -47,8 +47,12 @@ MUTATIONS = {
     'regex-colors-not-separated': (SCHEME, '    TSSyntaxSeparateRegexColors(attributes, theme, dark);\n', ''),
     # Only colors that are exactly the same count as the same.
     'regex-near-colors-pass': (SCHEME, 'TSSyntaxRegexColorDifference = 10.0;', 'TSSyntaxRegexColorDifference = 0.001;'),
-    # A spare color is taken however it reads on the background.
-    'regex-spare-unreadable': (SCHEME, ' || TSSyntaxContrast(other, background) < readable)', ')'),
+    # A spare color is taken however it reads on the background and the selection.
+    'regex-spare-unreadable': (SCHEME, ' || !readsAsWell(other, color))', ')'),
+    # Only the background counts, not the theme's selection color.
+    'regex-selection-not-read': (SCHEME, '        [grounds addObject:selection];\n', '        (void)selection;\n'),
+    # A part without a color of its own counts as having none, not the color of the text.
+    'regex-class-text-color-ignored': (SCHEME, "[NSForegroundColorAttributeName] ?: text];", "[NSForegroundColorAttributeName] ?: NSColor.clearColor];"),
     # A spare color may be the color of a part handled later.
     'regex-later-not-avoided': (SCHEME, '                if (laterColor)\n                    [avoided addObject:laterColor];\n', ''),
     # A part whose color is taken gets the first spare color, taken or not.
@@ -299,6 +303,18 @@ crowded['explmsg'] = lite['SyntaxCommand']
 crowded['explmykey'] = lite['SyntaxMarker']
 crowded['explmykeyArgument'] = lite['SyntaxMarkerParen']
 themes['made-up-spare-taken-later'] = crowded
+# The second spare color reads on the background but not on the theme's gray selection color, nor do the others of
+# LiteTheme: the anchor keeps its own color. And one whose character classes have no color of their own, but the color of
+# the text, which a spare color also has.
+on_selection = dict(lite)
+on_selection.update(SyntaxCommand=[0, 0, 0, 1], explFunction=[0, 0, 0, 1], explIntenseVariable=[1, 1, 1, 1],
+                    explmsg=[0.52, 0.52, 0.52, 1], EditorSelection=[0.52, 0.52, 0.52, 1], EditorSelectionUsesSystemColor=False)
+themes['made-up-spare-unreadable-selected'] = on_selection
+plain_class = dict(lite)
+plain_class.pop('SyntaxCommand')
+plain_class.update(EditorText=[0.45, 0, 0.10, 1], explIntenseFunction=lite['SyntaxMarker'], explIntenseVariable=lite['explFunction'],
+                   explmsg=[0.45, 0, 0.10, 1])
+themes['made-up-class-in-text-color'] = plain_class
 
 with tempfile.TemporaryDirectory(prefix='texshop-syntax-scheme-golden-') as tmp:
     tmp = Path(tmp)
@@ -365,6 +381,7 @@ for section, colors in shown.items():
 assert checked == 90, checked
 # The made-up themes above take the spare color that does, or keep the colors of their own keys.
 for name, role, key in (('made-up-spare-is-background', 'regexAnchor', 'explmsg'),
+                        ('made-up-spare-unreadable-selected', 'regexAnchor', 'explFunction'),
                         ('made-up-spare-taken-later', 'regexEscape', 'explIntenseFunction'),
                         ('made-up-spare-taken-later', 'regexBackreference', 'explVariable')):
     for mode in ('light', 'dark'):
@@ -380,15 +397,24 @@ def contrast(first, second):
     return (max(a, b) + 0.05) / (min(a, b) + 0.05)
 
 
-# Every part of a regular expression whose color was changed reads on the background at least as well as before.
+# Every part of a regular expression whose color was changed reads on the background, and on a selection color of the
+# theme's own, at least as well as before.
 for section, colors in shown.items():
     name = section.rsplit(' ', 1)[0]
     if name not in themes or 'EditorBackground' not in themes[name]:
         continue
-    background = themes[name]['EditorBackground']
+    grounds = [('background', themes[name]['EditorBackground'])]
+    if themes[name].get('EditorSelectionUsesSystemColor') is False and 'EditorSelection' in themes[name]:
+        grounds.append(('selection', themes[name]['EditorSelection']))
     for role, key in REGEX_KEYS.items():
-        if key in themes[name] and min(3, contrast(themes[name][key], background)) - contrast(colors[role], background) > 0.001:
-            problems.append(f'{section}: {role} reads less well on the background than the color of {key}')
+        for ground_name, ground in grounds:
+            if key in themes[name] and min(3, contrast(themes[name][key], ground)) - contrast(colors[role], ground) > 0.001:
+                problems.append(f'{section}: {role} reads less well on the {ground_name} than the color of {key}')
+# Character classes without a color of their own have the color of the text: escapes do not take it.
+for mode in ('light', 'dark'):
+    escape = shown[f'made-up-class-in-text-color {mode}']['regexEscape']
+    if math.dist(lab(escape), lab((0.45, 0, 0.10))) < 10:
+        problems.append(f'made-up-class-in-text-color {mode}: the escape has the color of the text')
 if problems:
     for line in problems[:10]:
         print('FAIL: ' + line)

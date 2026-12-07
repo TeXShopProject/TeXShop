@@ -135,9 +135,10 @@ static CGFloat TSSyntaxContrast(NSColor *first, NSColor *second)
 // same color, or nearly: one whose expl3 functions have the color of commands does so for anchors and character
 // classes. Character classes, repetitions and groups keep the colors of commands, markers and parentheses. An escape,
 // a reference or an anchor whose color one of the parts before it has takes the first expl3 color that is near none
-// of the colors of the other parts, those of the parts after it included, and reads on the background of the theme
-// at least as well as its own color does (contrast 3 is enough). Without such a color it keeps its own. A theme whose
-// six colors differ is shown as it is.
+// of the colors of the other parts, those of the parts after it included (a part without a color of its own has the
+// color of the text), and reads on the background of the theme, and on its selection color, at least as well as its
+// own color does (contrast 3 is enough). Without such a color it keeps its own. A theme whose six colors differ is
+// shown as it is.
 static void TSSyntaxSeparateRegexColors(NSMutableDictionary<NSNumber *, NSDictionary<NSAttributedStringKey, id> *> *attributes,
                                         NSDictionary *theme, BOOL dark)
 {
@@ -156,13 +157,23 @@ static void TSSyntaxSeparateRegexColors(NSMutableDictionary<NSNumber *, NSDictio
                 return YES;
         return NO;
     };
-    NSColor *background = [[TSColorSupport sharedInstance] opaqueColorForKey:@"EditorBackground" fromDictionary:theme isWindowDark:dark];
+    TSColorSupport *support = [TSColorSupport sharedInstance];
+    // What the colors are read on: the background, and the theme's own selection color (the system's comes with the
+    // system's text color).
+    NSMutableArray<NSColor *> *grounds = [NSMutableArray arrayWithObject:[support opaqueColorForKey:@"EditorBackground" fromDictionary:theme isWindowDark:dark]];
+    NSColor *selection = [support selectionColorFromDictionary:theme isWindowDark:dark];
+    if (![selection isEqual:NSColor.selectedTextBackgroundColor])
+        [grounds addObject:selection];
+    NSColor *text = [support opaqueColorForKey:@"EditorText" fromDictionary:theme isWindowDark:dark];
     NSMutableArray<NSColor *> *taken = [NSMutableArray array];
-    for (size_t i = 0; i < sizeof(kept) / sizeof(kept[0]); i++) {
-        NSColor *color = attributes[@(kept[i])][NSForegroundColorAttributeName];
-        if (color)
-            [taken addObject:color];
-    }
+    for (size_t i = 0; i < sizeof(kept) / sizeof(kept[0]); i++)
+        [taken addObject:attributes[@(kept[i])][NSForegroundColorAttributeName] ?: text];
+    BOOL (^readsAsWell)(NSColor *, NSColor *) = ^BOOL(NSColor *candidate, NSColor *own) {
+        for (NSColor *ground in grounds)
+            if (TSSyntaxContrast(candidate, ground) < MIN(3.0, TSSyntaxContrast(own, ground)))
+                return NO;
+        return YES;
+    };
     for (size_t i = 0; i < separatedCount; i++) {
         NSColor *color = attributes[@(separated[i])][NSForegroundColorAttributeName];
         if (color == nil)
@@ -174,10 +185,9 @@ static void TSSyntaxSeparateRegexColors(NSMutableDictionary<NSNumber *, NSDictio
                 if (laterColor)
                     [avoided addObject:laterColor];
             }
-            CGFloat readable = MIN(3.0, TSSyntaxContrast(color, background));
             for (size_t j = 0; j < sizeof(spare) / sizeof(spare[0]); j++) {
                 NSColor *other = TSSyntaxThemeColor(theme, &spare[j], dark);
-                if (other == nil || isNear(other, avoided) || TSSyntaxContrast(other, background) < readable)
+                if (other == nil || isNear(other, avoided) || !readsAsWell(other, color))
                     continue;
                 color = other;
                 attributes[@(separated[i])] = TSSyntaxAttributes(NSForegroundColorAttributeName, color);
