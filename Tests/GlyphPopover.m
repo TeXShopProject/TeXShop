@@ -314,9 +314,9 @@ int main(int argc, char **argv) { @autoreleasepool {
         // One code point: the name and the whole table.
         struct { NSString *name, *text, *title, *codePoint, *block, *category, *version; } singles[] = {
             {@"latin", @"a", @"LATIN SMALL LETTER A", @"U+0061", @"Basic Latin", @"Lowercase Letter (Ll)", @"Unicode 1.1"},
-            {@"kana", @"あ", @"HIRAGANA LETTER A", @"U+3042", @"Hiragana", @"Other Letter (Lo)", @"Unicode 1.1"},
+            {@"kana", @"\u3046", @"HIRAGANA LETTER U", @"U+3046", @"Hiragana", @"Other Letter (Lo)", @"Unicode 1.1"},
             {@"kanji", @"蛙", @"CJK UNIFIED IDEOGRAPH-86D9", @"U+86D9", @"CJK Unified Ideographs", @"Other Letter (Lo)", @"Unicode 1.1"},
-            {@"emoji", @"\U0001F600", @"GRINNING FACE", @"U+1F600 (U+D83D U+DE00)", @"Emoticons", @"Other Symbol (So)", @"Unicode 6.1"},
+            {@"emoji", @"\U0001F427", @"PENGUIN", @"U+1F427 (U+D83D U+DC27)", @"Miscellaneous Symbols and Pictographs", @"Other Symbol (So)", @"Unicode 6.0"},
             {@"surrogate", @"\U00020BB7", @"CJK UNIFIED IDEOGRAPH-20BB7", @"U+20BB7 (U+D842 U+DFB7)", @"CJK Unified Ideographs Extension B", @"Other Letter (Lo)", @"Unicode 3.1"},
             {@"control", @"\t", @"HORIZONTAL TABULATION", @"U+0009", @"Basic Latin", @"Control (Cc)", @"Unicode 1.1"},
             {@"space", @" ", @"SPACE", @"U+0020", @"Basic Latin", @"Space Separator (Zs)", @"Unicode 1.1"},
@@ -326,7 +326,7 @@ int main(int argc, char **argv) { @autoreleasepool {
             {@"corrected", @"︘", @"PRESENTATION FORM FOR VERTICAL RIGHT WHITE LENTICULAR BRACKET", @"U+FE18", @"Vertical Forms", @"Close Punctuation (Pe)", @"Unicode 4.1"},
             {@"longname", longName, @"ARABIC LIGATURE UIGHUR KIRGHIZ YEH WITH HAMZA ABOVE WITH ALEF MAKSURA ISOLATED FORM", @"U+FBF9", @"Arabic Presentation Forms-A", @"Other Letter (Lo)", @"Unicode 1.1"},
             {@"longblock", @"ᢰ", @"CANADIAN SYLLABICS OY", @"U+18B0", @"Unified Canadian Aboriginal Syllabics Extended", @"Other Letter (Lo)", @"Unicode 5.2"},
-            {@"deprecated", @"ឣ", @"KHMER INDEPENDENT VOWEL QAQ", @"U+17A3", @"Khmer", @"Other Letter (Lo)", @"Unicode 3.0"},
+            {@"deprecated", @"\u2329", @"LEFT-POINTING ANGLE BRACKET", @"U+2329", @"Miscellaneous Technical", @"Open Punctuation (Ps)", @"Unicode 1.1"},
         };
         NSString *unknown = LocalizedStrings[@"Unknown"] ?: @"Unknown", *noBlock = LocalizedStrings[@"No Block"] ?: @"No Block";
         for (size_t i = 0; i < sizeof singles / sizeof singles[0]; i++) {
@@ -521,7 +521,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         struct { NSString *name, *text; } shapes[] = {
             {@"stacked", @"a\u0301\u0302\u0303\u0304\u0306\u0307\u0308\u030A\u0316\u0317\u0318\u0319\u031C\u031D"},
             {@"tibetan", @"\u0F67\u0F90\u0FB5\u0FA8\u0FB3\u0FBA\u0FBC\u0FBB\u0F82"},
-            {@"wide", @"\uFDFD"},
+            {@"wide", @"\uFDFA"},
             {@"cuneiform", @"\U00012031"},
             {@"emspace", @"\u2003"},
             {@"zwj", @"\u200D"},
@@ -570,19 +570,19 @@ int main(int argc, char **argv) { @autoreleasepool {
             return [NSString stringWithFormat:lettersFormat, TSStatusBarFormattedNumber(c), TSStatusBarFormattedNumber(w), TSStatusBarFormattedNumber(l), (int)c, (int)w, (int)l];
         };
         // The numbers the status bar shows for a selection (TSStatusBarCount, as TSSourceStatusBar calls it),
-        // and, for the plain cases, the numbers themselves: "あああ" is one word, not none.
+        // and, for the plain cases, the numbers themselves: "ううう" is one word, not none.
         NSString *(^statusBar)(NSString *, NSRange) = ^(NSString *text, NSRange range) {
             TSStatusBarCounts counts = TSStatusBarCountsUnknown();
             TSStatusBarCount(text, @[[NSValue valueWithRange:range]], YES, YES, &counts, nil);
             return Counts(counts.selectedCharacters, counts.selectedWords, counts.selectedLines);
         };
         NSString *(^whole)(NSString *) = ^(NSString *text) { return statusBar(text, NSMakeRange(0, text.length)); };
-        NSString *kana = @"\u3042\u3042\u3042", *mixed = @"TeX \U0001F600\n\u845B\U000E0100", *crlf = @"a\r\nb";
+        NSString *kana = @"\u3046\u3046\u3046", *mixed = @"TeX \U0001F427\n\u845B\U000E0100", *crlf = @"a\r\nb";
         NSString *japaneseText = @"\u543E\u8F29\u306F\u732B\u3067\u3042\u308B\u3002", *englishText = @"The quick brown fox.";
-        NSString *emoji = @"\U0001F600\U0001F44D\U0001F3FD \U0001F1EF\U0001F1F5", *combining = @"e\u0301te\u0301", *lines = @"one\ntwo\n\nthree\n";
+        NSString *emoji = @"\U0001F427\U0001F44D\U0001F3FD \U0001F1EF\U0001F1F5", *combining = @"e\u0301te\u0301", *lines = @"one\ntwo\n\nthree\n";
         struct { NSString *name, *text, *counts, *codePoints; } several[] = {
-            {@"kana", kana, Counts(3, 1, 1), @"U+3042  U+3042  U+3042"},
-            {@"mixed", mixed, Counts(7, 3, 2), @"U+0054  U+0065  U+0058  U+0020  U+1F600 (U+D83D U+DE00)  U+000A  U+845B  U+E0100 (U+DB40 U+DD00)"},
+            {@"kana", kana, Counts(3, 1, 1), @"U+3046  U+3046  U+3046"},
+            {@"mixed", mixed, Counts(7, 3, 2), @"U+0054  U+0065  U+0058  U+0020  U+1F427 (U+D83D U+DC27)  U+000A  U+845B  U+E0100 (U+DB40 U+DD00)"},
             {@"crlf", crlf, Counts(3, 2, 2), @"U+0061  U+000D  U+000A  U+0062"},
             {@"japanese", japaneseText, whole(japaneseText), nil},
             {@"english", englishText, Counts(20, 4, 1), nil},
@@ -638,7 +638,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         // Several selected ranges of a text view, as Character Info gets them: the numbers of the status bar for all of
         // them (TSSourceStatusBar counts selectedRanges), and the code points of every range, in order.
         NSTextView *textView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 200)];
-        textView.string = @"one\ntwo\nthree \u3042\u3042 \U0001F600 e\u0301\nfour";
+        textView.string = @"one\ntwo\nthree \u3046\u3046 \U0001F427 e\u0301\nfour";
         NSString *shown = textView.string;
         NSArray<NSArray<NSValue *> *> *selections2 = @[
             @[[NSValue valueWithRange:NSMakeRange(0, 3)], [NSValue valueWithRange:NSMakeRange(8, 5)]],   // two lines apart

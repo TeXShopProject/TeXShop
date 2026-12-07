@@ -57,7 +57,7 @@ MUTATIONS = {
     'break-anywhere': ('    return [self.codePointStarts containsIndex:charIndex];', '    return YES;'),
     # Closing one code point closes them all.
     'close-all': ('        [self.openCodePoints removeIndex:index];', '        [self.openCodePoints removeAllIndexes];'),
-    # The words counted by the spelling checker again, which finds none in "あああ".
+    # The words counted by the spelling checker again, which finds none in "ううう".
     'spell-words': ('    TSStatusBarCountSelection(text, selected, &counts);\n',
                     '    TSStatusBarCountSelection(text, selected, &counts);\n'
                     '    counts.selectedWords = (NSUInteger)MAX(0, [NSSpellChecker.sharedSpellChecker countWordsInString:[text substringWithRange:selected.firstObject.rangeValue] language:nil]);\n'),
