@@ -713,6 +713,50 @@ int main(void)
             TSRegexReplaceAllResult *unfinished = [search replaceEveryMatchWithTemplate:toBB cancellation:^BOOL { return allocations > 0; } progress:nil error:NULL];
             Check(unfinished == nil && allocations == 1 && givenBack == 1, [NSString stringWithFormat:@"Replace All cancelled while writing gives the memory back (%lu taken, %lu given back)",
                                                                                                     (unsigned long)allocations, (unsigned long)givenBack]);
+            // Comparing a long text with what the edits make of it, after the full bar. One edit at the very end: the
+            // kept text before it is in its place and is not read, so the question comes only a few times. Two edits
+            // that make up for each other, the text between them one place off: it is compared stretch by stretch, the
+            // question asked between the stretches, and Cancel stops it there.
+            const NSUInteger longLength = 2000000;
+            NSString *endsInX = [[@"" stringByPaddingToLength:longLength withString:@"ordinary line.\n" startingAtIndex:0] stringByAppendingString:@"X"];
+            NSString *cs = [[@"" stringByPaddingToLength:longLength withString:@"c" startingAtIndex:0] stringByAppendingString:@"y"];
+            TSRegexSearch *atEnd = [[TSRegexSearch alloc] initWithString:endsInX pattern:Pattern(@"X", T) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplacementTemplate *toY = [[TSRegexReplacementTemplate alloc] initWithString:@"Y" pattern:atEnd.pattern syntax:TSRegexReplacementSyntaxICU];
+            TSRegexSearch *shifted = [[TSRegexSearch alloc] initWithString:cs pattern:Pattern(@"\\A(c)|(c)(y)\\z", R) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplacementTemplate *evenOut = [[TSRegexReplacementTemplate alloc] initWithString:@"$2$2$3" pattern:shifted.pattern syntax:TSRegexReplacementSyntaxICU];
+            __block NSUInteger asks = 0;
+            full = NO;
+            TSRegexReplaceAllResult *y = [atEnd replaceEveryMatchWithTemplate:toY cancellation:^BOOL { if (full) asks++; return NO; }
+                                                                     progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(y.replacements.count == 1 && asks < 8, [NSString stringWithFormat:@"one edit at the end of a long text: the text before it is not read (%lu questions)", (unsigned long)asks]);
+            asks = 0;
+            full = NO;
+            TSRegexReplaceAllResult *even = [shifted replaceEveryMatchWithTemplate:evenOut cancellation:^BOOL { if (full) asks++; return NO; }
+                                                                          progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(even.numberOfMatches == 2 && even.replacements.count == 0 && asks >= longLength / 65536 / 2,
+                  [NSString stringWithFormat:@"two edits that make up for each other: the text between them is compared with questions between stretches (%lu matches, %lu changes, %lu questions)",
+                                             (unsigned long)even.numberOfMatches, (unsigned long)even.replacements.count, (unsigned long)asks]);
+            for (TSRegexSearch *search in @[atEnd, shifted]) {
+                TSRegexReplacementTemplate *template = search == atEnd ? toY : evenOut;
+                // At the end there is little to compare: Cancel comes at the next question, before the memory is taken.
+                NSUInteger cancelAt = search == atEnd ? 2 : 5;
+                asks = 0;
+                full = NO;
+                allocations = 0;
+                TSRegexReplaceAllResult *stopped = [search replaceEveryMatchWithTemplate:template cancellation:^BOOL { return full && ++asks >= cancelAt; }
+                                                                                progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+                Check(stopped == nil && asks == cancelAt && allocations == 0, [NSString stringWithFormat:@"Replace All cancelled while comparing %@ gives nothing back (%lu questions, %lu allocations)",
+                                                                                                  search == atEnd ? @"one edit at the end" : @"two edits that make up for each other", (unsigned long)asks, (unsigned long)allocations]);
+            }
+            TSRegexReplacementRule *evenRule = [[TSRegexReplacementRule alloc] initWithFindString:@"\\A(c)|(c)(y)\\z" replaceString:@"$2$2$3" usesRegularExpression:YES ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *evenSet = [[TSRegexMultipleReplace alloc] initWithRules:@[evenRule] textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            asks = 0;
+            full = NO;
+            TSRegexMultipleReplaceResult *evenStopped = [evenSet applyToString:cs selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:^BOOL { return full && ++asks >= 5; }
+                                                                      progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) { full = full || fraction >= 1.0; } error:NULL];
+            Check(evenStopped == nil && asks == 5, @"a multiple replacement cancelled while comparing gives nothing back");
+            TSRegexMultipleReplaceResult *evenDone = [evenSet applyToString:cs selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:nil];
+            Check(evenDone.string == cs && evenDone.totalCount == 2, @"and, not cancelled, hands on the text itself");
             TSRegexEditListAllocate = usual;
             TSRegexEditListFree = usualFree;
         }

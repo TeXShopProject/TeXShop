@@ -52,6 +52,26 @@ typedef NS_ENUM(NSInteger, TSRegexRangeChange) {
     TSRegexRangeCancelled,
 };
 
+/// A long comparison of characters asks whether it is cancelled once in this many UTF-16 units.
+static const NSUInteger TSUnitsBetweenQuestions = 1 << 16;
+
+/// Whether `length` units of `a` from `aStart` are those of `b` from `bStart` (kept) or not (changed). A comparison
+/// longer than `TSUnitsBetweenQuestions` asks between its stretches whether it is cancelled.
+static TSRegexRangeChange TSCompareUnits(CFStringInlineBuffer *a, NSUInteger aStart, CFStringInlineBuffer *b, NSUInteger bStart, NSUInteger length,
+                                         BOOL (NS_NOESCAPE ^_Nullable isCancelled)(void))
+{
+    NSUInteger done = 0;
+    while (done < length) {
+        NSUInteger stop = done + MIN(length - done, TSUnitsBetweenQuestions);
+        for (; done < stop; done++)
+            if (CFStringGetCharacterFromInlineBuffer(a, (CFIndex)(aStart + done)) != CFStringGetCharacterFromInlineBuffer(b, (CFIndex)(bStart + done)))
+                return TSRegexRangeChanged;
+        if (done < length && TSAskNow(isCancelled))
+            return TSRegexRangeCancelled;
+    }
+    return TSRegexRangeKept;
+}
+
 static NSError *TSNoMemoryError(void)
 {
     return [NSError errorWithDomain:NSPOSIXErrorDomain code:ENOMEM userInfo:nil];
@@ -222,11 +242,10 @@ static TSRegexSplice TSReadSplice(const uint8_t *bytes, TSRegexSpliceReader *rea
             eachKeeps = NO;
             continue;
         }
-        for (NSUInteger k = 0; k < splice.length; k++)
-            if (CFStringGetCharacterFromInlineBuffer(before, (CFIndex)(splice.location + k)) != CFStringGetCharacterFromInlineBuffer(after, (CFIndex)(splice.textStart + k))) {
-                eachKeeps = NO;
-                break;
-            }
+        TSRegexRangeChange same = TSCompareUnits(before, splice.location, after, splice.textStart, splice.length, isCancelled);
+        if (same == TSRegexRangeCancelled)
+            return TSRegexRangeCancelled;
+        eachKeeps = same == TSRegexRangeKept;
     }
     if (eachKeeps)
         return TSRegexRangeKept;
@@ -241,12 +260,17 @@ static TSRegexSplice TSReadSplice(const uint8_t *bytes, TSRegexSpliceReader *rea
         if (TSAskNowAndThen(isCancelled, steps))
             return TSRegexRangeCancelled;
         TSRegexSplice splice = TSReadSplice(bytes, &reader);
-        for (; read < splice.location; read++, compared++)
-            if (CFStringGetCharacterFromInlineBuffer(before, (CFIndex)read) != CFStringGetCharacterFromInlineBuffer(before, (CFIndex)compared))
-                return TSRegexRangeChanged;
-        for (NSUInteger k = 0; k < splice.textLength; k++, compared++)
-            if (CFStringGetCharacterFromInlineBuffer(after, (CFIndex)(splice.textStart + k)) != CFStringGetCharacterFromInlineBuffer(before, (CFIndex)compared))
-                return TSRegexRangeChanged;
+        // A kept stretch still in its place is itself: it is passed over, not read.
+        if (read != compared) {
+            TSRegexRangeChange kept = TSCompareUnits(before, read, before, compared, splice.location - read, isCancelled);
+            if (kept != TSRegexRangeKept)
+                return kept;
+        }
+        compared += splice.location - read;
+        TSRegexRangeChange put = TSCompareUnits(after, splice.textStart, before, compared, splice.textLength, isCancelled);
+        if (put != TSRegexRangeKept)
+            return put;
+        compared += splice.textLength;
         read = splice.location + splice.length;
     }
     // The lengths came out even, so what follows the last edit is in its place.
