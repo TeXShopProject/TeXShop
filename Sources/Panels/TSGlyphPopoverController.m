@@ -1,792 +1,786 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Character Info. The first version of this popover (2014) was based on CEGlyphPopoverController
+// by 1024jp (GPL-2.0-or-later). The file was written anew for TeXShop 6.00 in 2026.
 /*
- ==============================================================================
- TSGlyphPopoverController
- Created on 2014-08-24 by Yusuke Terada
-
- TSGlyphPopoverController is based on CEGlyphPopoverController.
-
- CotEditor
- http://coteditor.github.io
-
- Created on 2014-05-01 by 1024jp
- encoding="UTF-8"
- ------------------------------------------------------------------------------
-
- © 2014-2015 1024jp
-
- This program is free software; you can redistribute it and/or modify it under
- the terms of the GNU General Public License as published by the Free Software
- Foundation; either version 2 of the License, or (at your option) any later
- version.
-
- This program is distributed in the hope that it will be useful, but WITHOUT
- ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
- FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
-
- You should have received a copy of the GNU General Public License along with
- this program; if not, write to the Free Software Foundation, Inc., 59 Temple
- Place - Suite 330, Boston, MA  02111-1307, USA.
-
- ==============================================================================
+ * TSGlyphPopoverController.m
+ *
+ * One character (a grapheme cluster, as the status bar counts characters) is shown as a
+ * card: its glyph large on the left; on the right its Unicode name and a table of its code
+ * point, block, general category and the Unicode version that added it. Everything comes
+ * from ICU; block names come in the language of the interface from TSUnicodeBlockNames, and
+ * a click on a translated block name shows the name of Unicode and back.
+ *
+ * A character of several code points also lists them, each with a disclosure button that
+ * shows its own glyph, block and category. A base character with a variation selector or an
+ * emoji modifier is described as the base character, its name followed by the style.
+ *
+ * Several characters show the numbers the status bar shows for the selection and the list
+ * of their code points, which scrolls when it is long.
+ *
+ * The view is built in code with stack views and sizes itself to its contents; text is in
+ * the system label colors, so it reads well in light and dark appearance.
  */
 
-// One character is shown as CotEditor's character inspector shows it: the glyph,
-// the name, and a table of the code point, block, general category and the
-// Unicode version that added it. A character of several code points lists them,
-// each with its block and category under a disclosure triangle. A selection of
-// several characters shows their number, words and lines, and their code points.
-// The properties come from ICU (unicode/uchar.h of the SDK).
-
 #import "TSGlyphPopoverController.h"
-#import "TSUnicodeBlockNames.h"
 #import "TSStatusBarCounting.h"
+#import "TSUnicodeBlockNames.h"
+#import <CoreText/CoreText.h>
 #import <unicode/uchar.h>
 
-static const CGFloat kInset = 14;
-static const CGFloat kGlyphFontSize = 64;
-static const CGFloat kGlyphMinWidth = 64;
-static const CGFloat kScalarGlyphFontSize = 28;
-static const CGFloat kScalarGlyphMinWidth = 30;
-// Longer names and values wrap at these widths, so that the popover stays narrow.
-static const CGFloat kNameMaxWidth = 360;
-static const CGFloat kScalarNameMaxWidth = 260;
-static const CGFloat kValueMaxWidth = 300;
-static const CGFloat kTableColumnSpacing = 6;
-// The selection of several characters.
-static const CGFloat kMultiWidth = 320;
-static const CGFloat kMultiMaxCodePointsHeight = 300;
+NS_ASSUME_NONNULL_BEGIN
 
-#pragma mark - Unicode properties
+#pragma mark - Layout
 
-static NSString *CodePointString(UTF32Char c)
-{
-    return [NSString stringWithFormat:@"U+%04X", (unsigned)c];
-}
+// The room between the edge of the popover and its contents.
+static const CGFloat TSInfoInset = 15;
+// The widest the column of text beside the glyph grows; longer names and block names wrap inside it.
+static const CGFloat TSInfoColumnWidth = 320;
+// Between the glyph and the column, between the parts of the column, and inside a table.
+static const CGFloat TSInfoGlyphGap = 14;
+static const CGFloat TSInfoPartGap = 8;
+static const CGFloat TSInfoTableRowGap = 3;
+static const CGFloat TSInfoTableColumnGap = 7;
+static const CGFloat TSInfoListGap = 5;
+// The glyph of the character: its point size, the smallest and largest box it is drawn in, the room
+// kept around its ink. A glyph too large for the largest box is drawn smaller.
+static const CGFloat TSInfoGlyphPointSize = 54;
+static const CGFloat TSInfoGlyphBoxMinimum = 72;
+static const CGFloat TSInfoGlyphBoxMaximum = 168;
+static const CGFloat TSInfoGlyphPadding = 7;
+// The glyph of one code point in the list of a character made of several.
+static const CGFloat TSInfoSmallGlyphPointSize = 22;
+static const CGFloat TSInfoSmallGlyphBoxMinimum = 40;
+static const CGFloat TSInfoSmallGlyphBoxMaximum = 64;
+// Text sizes.
+static const CGFloat TSInfoNameSize = 14;
+static const CGFloat TSInfoCountsSize = 13;
+// The list of code points of several characters: its width, and the height from which it scrolls.
+static const CGFloat TSInfoCodePointsWidth = 340;
+static const CGFloat TSInfoCodePointsMaximumHeight = 220;
+// The list ends with an ellipsis after this many code points.
+static const NSUInteger TSInfoCodePointsLimit = 50000;
+// A character of more code points than this lists only the first ones, then an ellipsis.
+static const NSUInteger TSInfoCodePointRowsLimit = 64;
+// The frame of the "deprecated" badge.
+static const CGFloat TSInfoBadgeRadius = 4;
+static const CGFloat TSInfoBadgeHorizontalPadding = 5;
+static const CGFloat TSInfoBadgeVerticalPadding = 1;
 
-/// "(U+D83D U+DE00)" for a code point that UTF-16 writes as a surrogate pair.
-static NSString *SurrogatesString(UTF32Char c)
-{
-    if (c < 0x10000 || c > 0x10FFFF)
-        return nil;
-    UniChar surrogates[2];
-    CFStringGetSurrogatePairForLongCharacter(c, surrogates);
-    return [NSString stringWithFormat:@"(U+%04X U+%04X)", surrogates[0], surrogates[1]];
-}
+static NSFont *TSInfoTableFont(void) { return [NSFont systemFontOfSize:NSFont.smallSystemFontSize]; }
+static NSFont *TSInfoCodeFont(void) { return [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular]; }
 
-/// The names of the control characters (NameAliases.txt), which have no Unicode name.
-static NSString *ControlCharacterName(UTF32Char c)
-{
-    static NSString *const c0[] = {
-        @"NULL", @"START OF HEADING", @"START OF TEXT", @"END OF TEXT", @"END OF TRANSMISSION", @"ENQUIRY",
-        @"ACKNOWLEDGE", @"BELL", @"BACKSPACE", @"HORIZONTAL TABULATION", @"LINE FEED", @"VERTICAL TABULATION",
-        @"FORM FEED", @"CARRIAGE RETURN", @"SHIFT OUT", @"SHIFT IN", @"DATA LINK ESCAPE", @"DEVICE CONTROL ONE",
-        @"DEVICE CONTROL TWO", @"DEVICE CONTROL THREE", @"DEVICE CONTROL FOUR", @"NEGATIVE ACKNOWLEDGE",
-        @"SYNCHRONOUS IDLE", @"END OF TRANSMISSION BLOCK", @"CANCEL", @"END OF MEDIUM", @"SUBSTITUTE", @"ESCAPE",
-        @"FILE SEPARATOR", @"GROUP SEPARATOR", @"RECORD SEPARATOR", @"UNIT SEPARATOR",
-    };
-    static NSString *const c1[] = {
-        @"PADDING CHARACTER", @"HIGH OCTET PRESET", @"BREAK PERMITTED HERE", @"NO BREAK HERE", @"INDEX",
-        @"NEXT LINE", @"START OF SELECTED AREA", @"END OF SELECTED AREA", @"CHARACTER TABULATION SET",
-        @"CHARACTER TABULATION WITH JUSTIFICATION", @"LINE TABULATION SET", @"PARTIAL LINE FORWARD",
-        @"PARTIAL LINE BACKWARD", @"REVERSE LINE FEED", @"SINGLE SHIFT TWO", @"SINGLE SHIFT THREE",
-        @"DEVICE CONTROL STRING", @"PRIVATE USE ONE", @"PRIVATE USE TWO", @"SET TRANSMIT STATE",
-        @"CANCEL CHARACTER", @"MESSAGE WAITING", @"START OF PROTECTED AREA", @"END OF PROTECTED AREA",
-        @"START OF STRING", @"SINGLE GRAPHIC CHARACTER INTRODUCER", @"SINGLE CHARACTER INTRODUCER",
-        @"CONTROL SEQUENCE INTRODUCER", @"STRING TERMINATOR", @"OPERATING SYSTEM COMMAND", @"PRIVACY MESSAGE",
-        @"APPLICATION PROGRAM COMMAND",
-    };
-    if (c < 0x20)
-        return c0[c];
-    if (c == 0x7F)
-        return @"DELETE";
-    if (c >= 0x80 && c <= 0x9F)
-        return c1[c - 0x80];
-    return nil;
-}
+#pragma mark - What Unicode says about a code point
 
-static NSString *ICUName(UTF32Char c, UCharNameChoice choice)
-{
-    char buffer[256];
-    UErrorCode error = U_ZERO_ERROR;
-    int32_t length = u_charName((UChar32)c, choice, buffer, sizeof buffer, &error);
-    if (U_FAILURE(error) || length <= 0)
-        return nil;
-    return [[NSString alloc] initWithBytes:buffer length:(NSUInteger)length encoding:NSASCIIStringEncoding];
-}
-
-/// The Unicode name (its correction, where Unicode corrected it), or the name of a
-/// control character, or nil, as for a private-use or unassigned code point.
-static NSString *ScalarName(UTF32Char c)
-{
-    if (c > 0x10FFFF)
-        return nil;
-    return ICUName(c, U_CHAR_NAME_ALIAS) ?: ICUName(c, U_UNICODE_CHAR_NAME) ?: ControlCharacterName(c);
-}
-
-/// What a variation selector or an emoji skin tone modifier does to the code point before it.
-static NSString *VariantDescription(UTF32Char c)
-{
-    switch (c) {
-        case 0xFE0E: return NSLocalizedString(@"Text Style", @"Character Info: the variation selector that draws the character as text");
-        case 0xFE0F: return NSLocalizedString(@"Emoji Style", @"Character Info: the variation selector that draws the character as emoji");
-        case 0x1F3FB: return NSLocalizedString(@"Skin Tone I-II", @"Character Info: emoji modifier, light skin tone");
-        case 0x1F3FC: return NSLocalizedString(@"Skin Tone III", @"Character Info: emoji modifier, medium-light skin tone");
-        case 0x1F3FD: return NSLocalizedString(@"Skin Tone IV", @"Character Info: emoji modifier, medium skin tone");
-        case 0x1F3FE: return NSLocalizedString(@"Skin Tone V", @"Character Info: emoji modifier, medium-dark skin tone");
-        case 0x1F3FF: return NSLocalizedString(@"Skin Tone VI", @"Character Info: emoji modifier, dark skin tone");
-    }
-    if (c <= 0x10FFFF && u_hasBinaryProperty((UChar32)c, UCHAR_VARIATION_SELECTOR))
-        return NSLocalizedString(@"Variant", @"Character Info: a variation selector");
-    return nil;
-}
-
-/// The control picture (U+2400...) that stands for an invisible control character or the space.
-static NSString *PictureCharacter(UTF32Char c)
-{
-    if (c <= 0x20)
-        return [NSString stringWithFormat:@"%C", (unichar)(0x2400 + c)];
-    if (c == 0x7F)
-        return @"␡";
-    return nil;
-}
-
-/// "Lowercase Letter (Ll)": the general category, by its long and short names.
-static NSString *CategoryString(UTF32Char c)
-{
-    int8_t category = u_charType((UChar32)c);
-    const char *longName = u_getPropertyValueName(UCHAR_GENERAL_CATEGORY, category, U_LONG_PROPERTY_NAME);
-    const char *shortName = u_getPropertyValueName(UCHAR_GENERAL_CATEGORY, category, U_SHORT_PROPERTY_NAME);
-    if (!longName || !shortName)
-        return nil;
-    NSString *name = [@(longName) stringByReplacingOccurrencesOfString:@"_" withString:@" "];
-    return [NSString stringWithFormat:@"%@ (%s)", name, shortName];
-}
-
-/// "Unicode 1.1": the version of Unicode that added the code point, or nil if none did.
-static NSString *VersionString(UTF32Char c)
-{
-    UVersionInfo age;
-    u_charAge((UChar32)c, age);
-    if (age[0] == 0 && age[1] == 0)
-        return nil;
-    return [NSString stringWithFormat:@"Unicode %d.%d", age[0], age[1]];
-}
-
-static NSArray<NSNumber *> *CodePoints(NSString *string)
+/// The code points of a string; an unpaired surrogate stands for itself.
+static NSArray<NSNumber *> *TSCodePoints(NSString *string)
 {
     NSMutableArray<NSNumber *> *codePoints = [NSMutableArray array];
     NSUInteger length = string.length;
-    for (NSUInteger i = 0; i < length; i++) {
-        unichar c = [string characterAtIndex:i];
-        if (CFStringIsSurrogateHighCharacter(c) && i + 1 < length && CFStringIsSurrogateLowCharacter([string characterAtIndex:i + 1])) {
-            [codePoints addObject:@(CFStringGetLongCharacterForSurrogatePair(c, [string characterAtIndex:i + 1]))];
-            i++;
-        } else {
-            [codePoints addObject:@(c)];
+    for (NSUInteger i = 0; i < length;) {
+        unichar unit = [string characterAtIndex:i];
+        UChar32 c = unit;
+        NSUInteger units = 1;
+        if (CFStringIsSurrogateHighCharacter(unit) && i + 1 < length) {
+            unichar low = [string characterAtIndex:i + 1];
+            if (CFStringIsSurrogateLowCharacter(low)) {
+                c = (UChar32)CFStringGetLongCharacterForSurrogatePair(unit, low);
+                units = 2;
+            }
         }
+        [codePoints addObject:@(c)];
+        i += units;
     }
     return codePoints;
 }
 
-static NSString *StringOfCodePoint(UTF32Char c)
+static NSString *TSCodePointText(UChar32 c)
 {
-    if (c > 0xFFFF && c <= 0x10FFFF) {
-        UniChar surrogates[2];
-        CFStringGetSurrogatePairForLongCharacter(c, surrogates);
-        return [NSString stringWithCharacters:surrogates length:2];
+    return [NSString stringWithFormat:@"U+%04X", (unsigned)c];
+}
+
+/// "(U+D83D U+DE00)" for a code point outside the Basic Multilingual Plane, nil inside it.
+static NSString *_Nullable TSSurrogatesText(UChar32 c)
+{
+    if (c <= 0xFFFF) return nil;
+    UChar32 offset = c - 0x10000;
+    return [NSString stringWithFormat:@"(U+%04X U+%04X)", (unsigned)(0xD800 + (offset >> 10)), (unsigned)(0xDC00 + (offset & 0x3FF))];
+}
+
+/// The symbol of the Control Pictures block that stands for a C0 control character or DELETE, or 0.
+static UChar32 TSControlPicture(UChar32 c)
+{
+    if (c >= 0 && c < 0x20) return 0x2400 + c;
+    if (c == 0x7F) return 0x2421;
+    return 0;
+}
+
+static NSString *_Nullable TSICUName(UChar32 c, UCharNameChoice choice)
+{
+    char buffer[256];
+    UErrorCode error = U_ZERO_ERROR;
+    int32_t length = u_charName(c, choice, buffer, sizeof buffer, &error);
+    if (U_FAILURE(error) || length <= 0) return nil;
+    return [[NSString alloc] initWithBytes:buffer length:(NSUInteger)length encoding:NSASCIIStringEncoding];
+}
+
+/// The name of a code point. A corrected name (NameAliases.txt) wins over the original one. Control characters have
+/// no name in Unicode: a C0 control or DELETE is named after its symbol in the Control Pictures block ("SYMBOL FOR
+/// LINE FEED" gives "LINE FEED"), any other control by the label ICU gives it ("<control-0085>"). Nil for code points
+/// that have no name at all (private use, unassigned).
+static NSString *_Nullable TSCharacterName(UChar32 c)
+{
+    NSString *name = TSICUName(c, U_CHAR_NAME_ALIAS) ?: TSICUName(c, U_UNICODE_CHAR_NAME);
+    if (name) return name;
+    UChar32 picture = TSControlPicture(c);
+    NSString *pictureName = picture ? TSICUName(picture, U_UNICODE_CHAR_NAME) : nil;
+    if ([pictureName hasPrefix:@"SYMBOL FOR "]) return [pictureName substringFromIndex:@"SYMBOL FOR ".length];
+    if (u_charType(c) == U_CONTROL_CHAR) return TSICUName(c, U_EXTENDED_CHAR_NAME);
+    return nil;
+}
+
+/// "Lowercase Letter (Ll)": the long and short names of the general category, as ICU spells them.
+static NSString *TSCategoryText(UChar32 c)
+{
+    int32_t category = u_charType(c);
+    const char *longName = u_getPropertyValueName(UCHAR_GENERAL_CATEGORY, category, U_LONG_PROPERTY_NAME);
+    const char *shortName = u_getPropertyValueName(UCHAR_GENERAL_CATEGORY, category, U_SHORT_PROPERTY_NAME);
+    NSString *words = [@(longName ?: "") stringByReplacingOccurrencesOfString:@"_" withString:@" "];
+    return [NSString stringWithFormat:@"%@ (%s)", words, shortName ?: "?"];
+}
+
+/// "Unicode 6.1": the version that added the code point; nil for an unassigned one.
+static NSString *_Nullable TSVersionText(UChar32 c)
+{
+    UVersionInfo age;
+    u_charAge(c, age);
+    if (age[0] == 0 && age[1] == 0) return nil;
+    char version[U_MAX_VERSION_STRING_LENGTH];
+    u_versionToString(age, version);
+    return [NSString stringWithFormat:@"Unicode %s", version];
+}
+
+/// What the second code point of a pair does to the first: the style a variation selector asks for, or the skin
+/// tone of an emoji modifier; nil for any other code point.
+static NSString *_Nullable TSModifierDescription(UChar32 c)
+{
+    if (u_hasBinaryProperty(c, UCHAR_VARIATION_SELECTOR)) {
+        if (c == 0xFE0E) return NSLocalizedString(@"Text Style", @"Character Info: what the variation selector U+FE0E asks for");
+        if (c == 0xFE0F) return NSLocalizedString(@"Emoji Style", @"Character Info: what the variation selector U+FE0F asks for");
+        return NSLocalizedString(@"Variant", @"Character Info: what any other variation selector asks for");
     }
-    unichar single = (unichar)c;
-    return [NSString stringWithCharacters:&single length:1];
+    if (u_hasBinaryProperty(c, UCHAR_EMOJI_MODIFIER)) {
+        switch (c) {
+            case 0x1F3FB: return NSLocalizedString(@"Skin Tone I-II", @"Character Info: EMOJI MODIFIER FITZPATRICK TYPE-1-2");
+            case 0x1F3FC: return NSLocalizedString(@"Skin Tone III", @"Character Info: EMOJI MODIFIER FITZPATRICK TYPE-3");
+            case 0x1F3FD: return NSLocalizedString(@"Skin Tone IV", @"Character Info: EMOJI MODIFIER FITZPATRICK TYPE-4");
+            case 0x1F3FE: return NSLocalizedString(@"Skin Tone V", @"Character Info: EMOJI MODIFIER FITZPATRICK TYPE-5");
+            case 0x1F3FF: return NSLocalizedString(@"Skin Tone VI", @"Character Info: EMOJI MODIFIER FITZPATRICK TYPE-6");
+        }
+    }
+    return nil;
+}
+
+/// The text drawn for a character: control characters and SPACE by their symbols in Control Pictures (`pictured` is
+/// then YES), a combining mark on its own on a dotted circle, anything else as it is.
+static NSString *TSDrawnText(NSString *character, BOOL *pictured)
+{
+    NSArray<NSNumber *> *codePoints = TSCodePoints(character);
+    NSMutableString *drawn = [NSMutableString string];
+    BOOL every = YES;
+    for (NSNumber *number in codePoints) {
+        UChar32 c = number.intValue;
+        UChar32 picture = (c == 0x20) ? 0x2420 : TSControlPicture(c);
+        UTF32Char shown = (UTF32Char)(picture ?: c);
+        [drawn appendString:[[NSString alloc] initWithBytes:&shown length:sizeof shown encoding:NSUTF32LittleEndianStringEncoding] ?: @""];
+        if (!picture) every = NO;
+    }
+    *pictured = codePoints.count > 0 && every;
+    if (!every && codePoints.count) {
+        int8_t category = u_charType(codePoints[0].intValue);
+        if (category == U_NON_SPACING_MARK || category == U_ENCLOSING_MARK || category == U_COMBINING_SPACING_MARK)
+            [drawn insertString:@"◌" atIndex:0];
+    }
+    return drawn;
+}
+
+#pragma mark - Plural forms
+
+/// The locale whose plural rules the counts follow: the language of the interface (pt-PT and pt differ in "0
+/// palavras" and "0 palavra"). The numbers themselves are written as the status bar writes them.
+static NSLocale *CountsLocale(void)
+{
+    NSString *language = NSBundle.mainBundle.preferredLocalizations.firstObject;
+    if (!language.length || [language isEqualToString:@"Base"]) language = @"en";
+    return [NSLocale localeWithLocaleIdentifier:language];
+}
+
+static NSString *CountsText(TSStatusBarCounts counts)
+{
+    NSString *countsFormat = NSLocalizedString(@"%1$@ characters, %2$@ words, %3$@ lines", @"Character Info: the numbers of several characters");
+    return [[NSString alloc] initWithFormat:countsFormat locale:CountsLocale(),
+            TSStatusBarFormattedNumber(counts.selectedCharacters), TSStatusBarFormattedNumber(counts.selectedWords), TSStatusBarFormattedNumber(counts.selectedLines),
+            (int)counts.selectedCharacters, (int)counts.selectedWords, (int)counts.selectedLines];
+}
+
+static NSString *ConsistingText(NSUInteger count)
+{
+    NSString *consistingFormat = NSLocalizedString(@"<a character consisting of %1$@ code points>", @"Character Info: the name line of a character made of several code points");
+    return [[NSString alloc] initWithFormat:consistingFormat locale:CountsLocale(), TSStatusBarFormattedNumber(count), (int)count];
 }
 
 #pragma mark - Views
 
-/// The large glyph, centered on what it draws, as CotEditor's CharacterField does:
-/// a tall stack of marks is not cut off by the line height.
-@interface TSGlyphPopoverGlyphView : NSView
-@property (nonatomic, copy) NSAttributedString *glyph;
-@property (nonatomic) BOOL bordered;
+/// A glyph drawn in the middle of a box that holds all of its ink and its line height: spaces, stacked combining
+/// marks and tall glyphs keep a margin on every side. A glyph larger than the largest box is drawn smaller.
+@interface TSCharacterGlyphView : NSView
+/// What is drawn, with its font and color.
+@property (nonatomic, readonly, copy) NSAttributedString *glyph;
+- (instancetype)initWithCharacter:(NSString *)character pointSize:(CGFloat)pointSize minimumBox:(CGFloat)minimum maximumBox:(CGFloat)maximum;
 @end
 
-@implementation TSGlyphPopoverGlyphView
-
-- (BOOL)isFlipped
-{
-    return YES;
+@implementation TSCharacterGlyphView {
+    CGRect _covered;
+    NSSize _boxSize;
 }
 
-- (NSRect)typographicBounds
+/// The rectangle a line covers from its origin on the baseline: its advance, ascent and descent, and the bounds of
+/// the paths of its glyphs, which reach beyond them for stacked marks.
+static CGRect TSLineCoverage(NSAttributedString *string)
 {
-    return [self.glyph boundingRectWithSize:NSZeroSize options:0];
+    CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)string);
+    CGRect typographic = CTLineGetBoundsWithOptions(line, 0);
+    CGRect ink = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+    CFRelease(line);
+    if (CGRectIsNull(ink) || CGRectIsEmpty(ink)) return typographic;
+    return CGRectUnion(typographic, ink);
 }
 
-- (NSRect)inkBounds
+static NSAttributedString *TSGlyphString(NSString *text, CGFloat pointSize, NSColor *color)
 {
-    return [self.glyph boundingRectWithSize:NSZeroSize options:NSStringDrawingUsesDeviceMetrics];
+    return [[NSAttributedString alloc] initWithString:text attributes:@{NSFontAttributeName: [NSFont systemFontOfSize:pointSize],
+                                                                         NSForegroundColorAttributeName: color}];
+}
+
+- (instancetype)initWithCharacter:(NSString *)character pointSize:(CGFloat)pointSize minimumBox:(CGFloat)minimum maximumBox:(CGFloat)maximum
+{
+    self = [super initWithFrame:NSZeroRect];
+    if (!self) return self;
+    BOOL pictured = NO;
+    NSString *text = TSDrawnText(character, &pictured);
+    NSColor *color = pictured ? NSColor.tertiaryLabelColor : NSColor.labelColor;
+    NSAttributedString *glyph = TSGlyphString(text, pointSize, color);
+    CGRect covered = TSLineCoverage(glyph);
+    CGFloat room = maximum - 2 * TSInfoGlyphPadding;
+    // Fonts do not always scale in proportion (fallback fonts, hinting): shrink until it fits.
+    for (int round = 0; round < 8 && MAX(CGRectGetWidth(covered), CGRectGetHeight(covered)) > room; round++) {
+        CGFloat largest = MAX(CGRectGetWidth(covered), CGRectGetHeight(covered));
+        pointSize = MAX(1, pointSize * room / largest * (round ? 0.95 : 1));
+        glyph = TSGlyphString(text, pointSize, color);
+        covered = TSLineCoverage(glyph);
+    }
+    _glyph = glyph;
+    _covered = covered;
+    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered)) + 2 * TSInfoGlyphPadding),
+                          MAX(minimum, ceil(CGRectGetHeight(covered)) + 2 * TSInfoGlyphPadding));
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    for (NSLayoutConstraintOrientation orientation = 0; orientation < 2; orientation++) {
+        [self setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:orientation];
+        [self setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:orientation];
+    }
+    self.accessibilityElement = YES;
+    self.accessibilityRole = NSAccessibilityImageRole;
+    self.accessibilityLabel = character;
+    return self;
 }
 
 - (NSSize)intrinsicContentSize
 {
-    NSRect ink = self.inkBounds;
-    return NSMakeSize(ceil(NSWidth(ink)), ceil(MAX(NSHeight(ink), NSHeight(self.typographicBounds))));
+    return _boxSize;
 }
 
 - (void)drawRect:(NSRect)dirtyRect
 {
-    if (self.bordered) {
-        [NSColor.separatorColor setStroke];
-        [NSBezierPath strokeRect:NSInsetRect(self.bounds, 0.5, 0.5)];
-    }
-    NSRect ink = self.inkBounds, typographic = self.typographicBounds;
-    NSPoint point;
-    if (NSIsEmptyRect(ink)) {
-        // Nothing to center on, such as a space: center the line.
-        point = NSMakePoint(NSMidX(self.bounds) - NSWidth(typographic) / 2, NSMidY(self.bounds) - NSHeight(typographic) / 2);
-    } else {
-        // The top left of the line, from the top left of the ink centered in the view.
-        point = NSMakePoint(NSMidX(self.bounds) - NSWidth(ink) / 2 - NSMinX(ink),
-                            NSMidY(self.bounds) - NSHeight(ink) / 2 + NSMaxY(ink) - NSMaxY(typographic));
-    }
-    [self.glyph drawAtPoint:point];
+    NSMutableAttributedString *drawn = [self.glyph mutableCopy];
+    // The color is set on the context below, resolved in the appearance of the view.
+    [drawn addAttribute:(NSString *)kCTForegroundColorFromContextAttributeName value:@YES range:NSMakeRange(0, drawn.length)];
+    CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)drawn);
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    CGContextSaveGState(context);
+    NSColor *color = [self.glyph attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] ?: NSColor.labelColor;
+    [color setFill];
+    CGContextSetTextMatrix(context, CGAffineTransformIdentity);
+    NSRect bounds = self.bounds;
+    CGFloat x = NSMidX(bounds) - CGRectGetMidX(_covered);
+    CGFloat y = NSMidY(bounds) - CGRectGetMidY(_covered);
+    CGContextSetTextPosition(context, round(x), round(y));
+    CTLineDraw(line, context);
+    CGContextRestoreGState(context);
+    CFRelease(line);
 }
-
-- (BOOL)isAccessibilityElement { return YES; }
-- (NSAccessibilityRole)accessibilityRole { return NSAccessibilityStaticTextRole; }
-- (id)accessibilityValue { return self.glyph.string; }
 
 @end
 
-
-/// "deprecated", outlined, after the code point of a character that Unicode deprecates.
-@interface TSGlyphPopoverBadge : NSView
-@property (nonatomic, strong) NSTextField *label;
+/// A rounded frame around a short word.
+@interface TSInfoBadge : NSView
 @end
 
-@implementation TSGlyphPopoverBadge
-
-- (instancetype)initWithTitle:(NSString *)title font:(NSFont *)font
-{
-    if ((self = [super initWithFrame:NSZeroRect])) {
-        _label = [NSTextField labelWithString:title];
-        _label.font = font;
-        _label.textColor = NSColor.secondaryLabelColor;
-        _label.translatesAutoresizingMaskIntoConstraints = NO;
-        [self addSubview:_label];
-        [NSLayoutConstraint activateConstraints:@[
-            [_label.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:3],
-            [_label.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-3],
-            [_label.topAnchor constraintEqualToAnchor:self.topAnchor],
-            [_label.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
-        ]];
-    }
-    return self;
-}
-
-- (NSView *)viewForLastBaselineLayout { return self.label; }
-- (NSView *)viewForFirstBaselineLayout { return self.label; }
+@implementation TSInfoBadge
 
 - (void)drawRect:(NSRect)dirtyRect
 {
-    NSBezierPath *outline = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:3 yRadius:3];
+    NSBezierPath *frame = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:TSInfoBadgeRadius yRadius:TSInfoBadgeRadius];
+    frame.lineWidth = 1;
     [NSColor.secondaryLabelColor setStroke];
-    [outline stroke];
+    [frame stroke];
 }
 
 @end
 
-
-/// The code points of several characters, broken into lines between them, not inside "U+...".
-@interface TSGlyphPopoverUnicodesTextStorage : NSTextStorage
-@end
-
-@implementation TSGlyphPopoverUnicodesTextStorage
-{
-    NSMutableAttributedString *contents;
-}
-
-- (instancetype)init
-{
-    if ((self = [super init]))
-        contents = [NSMutableAttributedString new];
-    return self;
-}
-
-- (instancetype)initWithAttributedString:(NSAttributedString *)string
-{
-    if ((self = [self init]))
-        [contents setAttributedString:string];
-    return self;
-}
-
-- (NSString *)string
-{
-    return contents.string;
-}
-
-- (NSDictionary<NSAttributedStringKey, id> *)attributesAtIndex:(NSUInteger)location effectiveRange:(NSRangePointer)range
-{
-    return [contents attributesAtIndex:location effectiveRange:range];
-}
-
-- (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string
-{
-    [contents replaceCharactersInRange:range withString:string];
-    [self edited:NSTextStorageEditedCharacters range:range changeInLength:(NSInteger)string.length - (NSInteger)range.length];
-}
-
-- (void)setAttributes:(NSDictionary<NSAttributedStringKey, id> *)attributes range:(NSRange)range
-{
-    [contents setAttributes:attributes range:range];
-    [self edited:NSTextStorageEditedAttributes range:range changeInLength:0];
-}
-
-// Lines break only after the two spaces between code points, so that "U+1F600 (U+D83D U+DE00)" stays on one line.
-- (NSUInteger)lineBreakBeforeIndex:(NSUInteger)index withinRange:(NSRange)range
-{
-    NSRange separator = [self.string rangeOfString:@"  " options:NSBackwardsSearch range:NSMakeRange(range.location, index - range.location)];
-    if (separator.location != NSNotFound && NSMaxRange(separator) > range.location)
-        return NSMaxRange(separator);
-    return [super lineBreakBeforeIndex:index withinRange:range];
-}
-
-@end
-
-#pragma mark - Building the views
-
-/// The locale for the counts and the plural forms: the current one, except when TeXShop runs in a localization
-/// for a region of its own, such as Portuguese of Portugal, and the region chosen in System Settings is another.
-/// Then the localization's region gives the plural forms ("0 palavras", not the Brazilian "0 palavra"). The counts
-/// are written by the status bar's formatter, in the current locale.
-static NSLocale *CountsLocale(void)
-{
-    NSLocale *current = NSLocale.currentLocale;
-    NSString *localization = NSBundle.mainBundle.preferredLocalizations.firstObject;
-    NSString *region = localization ? [NSLocale componentsFromLocaleIdentifier:localization][NSLocaleCountryCode] : nil;
-    if (region.length && ![region isEqualToString:current.countryCode ?: @""])
-        return [NSLocale localeWithLocaleIdentifier:localization];
-    return current;
-}
-
-static NSFont *SmallFont(void)
-{
-    return [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
-}
-
-static NSFont *CodePointFont(void)
-{
-    return [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
-}
-
-/// Makes a label show its whole text: on one line, or wrapped at maxWidth when longer.
-static void FitLabel(NSTextField *field, CGFloat maxWidth)
-{
-    NSFont *font = field.font ?: [NSFont systemFontOfSize:NSFont.systemFontSize];
-    CGFloat width = [field.stringValue sizeWithAttributes:@{NSFontAttributeName: font}].width;
-    BOOL wraps = (width > maxWidth);
-    field.lineBreakMode = wraps ? NSLineBreakByWordWrapping : NSLineBreakByClipping;
-    field.usesSingleLineMode = !wraps;
-    field.cell.scrollable = !wraps;
-    field.cell.wraps = wraps;
-    field.maximumNumberOfLines = wraps ? 0 : 1;
-    field.preferredMaxLayoutWidth = wraps ? maxWidth : 0;
-    [field invalidateIntrinsicContentSize];
-}
-
-static NSTextField *Label(NSString *text, NSFont *font, NSColor *color, CGFloat maxWidth, BOOL selectable, NSString *identifier)
+static NSTextField *TSInfoLabel(NSString *text, NSFont *font, NSColor *color, NSString *identifier)
 {
     NSTextField *field = [NSTextField labelWithString:text];
     field.font = font;
     field.textColor = color;
-    field.selectable = selectable;
     field.identifier = identifier;
     field.translatesAutoresizingMaskIntoConstraints = NO;
-    FitLabel(field, maxWidth);
-    [field setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
-    [field setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationVertical];
+    // Never squeezed: the popover grows to show the whole text.
+    for (NSLayoutConstraintOrientation orientation = 0; orientation < 2; orientation++)
+        [field setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:orientation];
     return field;
 }
 
-static NSAttributedString *GlyphString(NSString *text, CGFloat size, NSColor *color)
+/// Sets the text of a label; when it is wider than `width`, the label wraps at that width instead.
+static void TSInfoSetText(NSTextField *field, NSString *text, CGFloat width)
 {
-    NSFont *system = [NSFont systemFontOfSize:size];
-    NSFontDescriptor *serif = [system.fontDescriptor fontDescriptorWithDesign:NSFontDescriptorSystemDesignSerif];
-    NSFont *font = (serif ? [NSFont fontWithDescriptor:serif size:size] : nil) ?: system;
-    return [[NSAttributedString alloc] initWithString:text attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: color}];
+    field.stringValue = text;
+    field.usesSingleLineMode = YES;
+    field.cell.wraps = NO;
+    field.lineBreakMode = NSLineBreakByClipping;
+    field.preferredMaxLayoutWidth = 0;
+    CGFloat natural = ceil([field.cell cellSizeForBounds:NSMakeRect(0, 0, CGFLOAT_MAX, CGFLOAT_MAX)].width);
+    BOOL wraps = natural > width;
+    field.maximumNumberOfLines = 1;
+    if (wraps) {
+        field.maximumNumberOfLines = 0;
+        field.usesSingleLineMode = NO;
+        field.cell.wraps = YES;
+        field.lineBreakMode = NSLineBreakByWordWrapping;
+        field.preferredMaxLayoutWidth = width;
+    }
+    [field invalidateIntrinsicContentSize];
 }
 
-static NSStackView *Stack(NSUserInterfaceLayoutOrientation orientation, NSArray<NSView *> *views, CGFloat spacing, NSLayoutAttribute alignment)
+static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NSLayoutAttribute alignment, CGFloat spacing, NSArray<NSView *> *views)
 {
     NSStackView *stack = [NSStackView stackViewWithViews:views];
     stack.orientation = orientation;
-    stack.spacing = spacing;
     stack.alignment = alignment;
+    stack.spacing = spacing;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     return stack;
 }
 
-static TSGlyphPopoverGlyphView *GlyphView(NSString *text, CGFloat size, NSColor *color, CGFloat minWidth, NSString *identifier)
-{
-    TSGlyphPopoverGlyphView *glyph = [TSGlyphPopoverGlyphView new];
-    glyph.glyph = GlyphString(text, size, color);
-    glyph.identifier = identifier;
-    glyph.translatesAutoresizingMaskIntoConstraints = NO;
-    [glyph.widthAnchor constraintGreaterThanOrEqualToConstant:minWidth].active = YES;
-    for (NSNumber *orientation in @[@(NSLayoutConstraintOrientationHorizontal), @(NSLayoutConstraintOrientationVertical)]) {
-        [glyph setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:orientation.integerValue];
-        [glyph setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:orientation.integerValue];
-    }
-    return glyph;
-}
-
 #pragma mark - Controller
 
-@interface TSGlyphPopoverController ()
-@property (nonatomic, copy) NSString *character;
-@property (nonatomic) BOOL singleLetter;
-// The selection counted as the status bar under the source counts it.
+@interface TSGlyphPopoverController () <NSLayoutManagerDelegate>
+/// The character shown on its own, or nil for several characters.
+@property (nonatomic, copy, nullable) NSString *character;
+/// The selected text of several characters, and the status bar's numbers for it.
+@property (nonatomic, copy) NSString *selection;
 @property (nonatomic) TSStatusBarCounts counts;
-@property (nonatomic, weak) NSPopover *popover;
-// What a click changed, kept while the views are built again: the code points opened
-// ("scalar.N.") and the block names shown as Unicode names them (the identifiers of their fields).
-@property (nonatomic, strong) NSMutableSet<NSString *> *openCodePoints;
-@property (nonatomic, strong) NSMutableSet<NSString *> *unicodeBlockNames;
+/// The code points of a character made of several, the open ones, and the view of each in the list.
+@property (nonatomic, copy) NSArray<NSNumber *> *listedCodePoints;
+@property (nonatomic, strong) NSMutableIndexSet *openCodePoints;
+@property (nonatomic, strong) NSMutableArray<NSStackView *> *codePointRows;
+/// For every translated block name shown, by identifier: the names it switches between (translation, Unicode), and
+/// the width at which it wraps.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSArray<NSString *> *> *blockNames;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *blockWidths;
+/// Where each code point starts in the list of several characters: lines break only there.
+@property (nonatomic, strong) NSMutableIndexSet *codePointStarts;
+@property (nonatomic, weak, nullable) NSPopover *popover;
 @end
 
 @implementation TSGlyphPopoverController
 
-- (instancetype)initWithText:(NSString *)text ranges:(NSArray<NSValue *> *)ranges
+- (nullable instancetype)initWithText:(NSString *)text ranges:(NSArray<NSValue *> *)ranges
 {
-    // Characters, words and lines as the status bar counts the selection (TSStatusBarCount): each range,
-    // and the lines that the ranges touch, so that both show the same numbers, also for several ranges.
-    TSStatusBarCounts counts = TSStatusBarCountsUnknown();
-    NSUInteger characters = 0, words = 0;
-    NSMutableString *selected = [NSMutableString string];
+    NSMutableArray<NSValue *> *selected = [NSMutableArray array];
+    NSMutableString *selection = [NSMutableString string];
     for (NSValue *value in ranges) {
         NSRange range = value.rangeValue;
-        if (range.location > text.length || range.length > text.length - range.location)
-            return nil;
-        if (range.length == 0)
-            continue;
-        characters += TSStatusBarCharacterCount(text, range, nil);
-        words += TSStatusBarWordCount(text, range, nil);
-        // What is shown is what is counted: the code points of every range, in order.
-        [selected appendString:[text substringWithRange:range]];
+        if (range.location >= text.length || range.length == 0) continue;
+        range.length = MIN(range.length, text.length - range.location);
+        [selected addObject:[NSValue valueWithRange:range]];
+        [selection appendString:[text substringWithRange:range]];
     }
-    if (characters == 0)
-        return nil;
-    counts.selectedCharacters = characters;
-    counts.selectedWords = words;
-    counts.selectedLines = TSStatusBarSelectedLineCount(text, ranges);
-    if ((self = [super initWithNibName:nil bundle:nil])) {
-        _character = [selected copy];
-        _counts = counts;
-        _singleLetter = (characters == 1);
-        _openCodePoints = [NSMutableSet set];
-        _unicodeBlockNames = [NSMutableSet set];
-    }
+    if (!selected.count) return nil;
+    TSStatusBarCounts counts = TSStatusBarCountsUnknown();
+    TSStatusBarCount(text, selected, NO, YES, &counts, nil);
+    if (counts.selectedCharacters == 0 || counts.selectedCharacters == NSNotFound) return nil;
+
+    self = [super initWithNibName:nil bundle:nil];
+    if (!self) return self;
+    _selection = [selection copy];
+    _counts = counts;
+    _character = (counts.selectedCharacters == 1) ? [selection copy] : nil;
+    _listedCodePoints = @[];
+    _openCodePoints = [NSMutableIndexSet indexSet];
+    _codePointRows = [NSMutableArray array];
+    _blockNames = [NSMutableDictionary dictionary];
+    _blockWidths = [NSMutableDictionary dictionary];
+    _codePointStarts = [NSMutableIndexSet indexSet];
     return self;
 }
 
-- (instancetype)initWithText:(NSString *)text range:(NSRange)range
+- (nullable instancetype)initWithText:(NSString *)text range:(NSRange)range
 {
     return [self initWithText:text ranges:@[[NSValue valueWithRange:range]]];
 }
 
-- (instancetype)initWithCharacter:(NSString *)character
+- (nullable instancetype)initWithCharacter:(NSString *)singleString
 {
-    return [self initWithText:character range:NSMakeRange(0, character.length)];
-}
-
-/// The table of a code point: the headings right-aligned in the secondary color, the values in the label color.
-- (NSGridView *)tableForCodePoint:(UTF32Char)c prefix:(NSString *)prefix codePoint:(BOOL)withCodePoint version:(BOOL)withVersion
-{
-    NSFont *font = SmallFont();
-    // The values wrap where the table would be wider than the name may be.
-    CGFloat headingWidth = 0;
-    for (NSString *heading in @[NSLocalizedString(@"Code Point:", nil), NSLocalizedString(@"Block:", nil), NSLocalizedString(@"Category:", nil), NSLocalizedString(@"Version:", nil)])
-        headingWidth = MAX(headingWidth, ceil([heading sizeWithAttributes:@{NSFontAttributeName: font}].width));
-    CGFloat valueMaxWidth = MIN(kValueMaxWidth, kNameMaxWidth - headingWidth - kTableColumnSpacing);
-    NSMutableArray<NSArray<NSView *> *> *rows = [NSMutableArray array];
-    void (^addRow)(NSString *, NSString *, NSView *) = ^(NSString *key, NSString *heading, NSView *value) {
-        NSTextField *label = Label(heading, font, NSColor.secondaryLabelColor, CGFLOAT_MAX, NO, [prefix stringByAppendingFormat:@"%@.label", key]);
-        label.alignment = NSTextAlignmentRight;
-        [rows addObject:@[label, value]];
-    };
-
-    if (withCodePoint) {
-        NSString *codePoint = CodePointString(c);
-        NSString *surrogates = SurrogatesString(c);
-        if (surrogates)
-            codePoint = [NSString stringWithFormat:@"%@ %@", codePoint, surrogates];
-        NSView *value = Label(codePoint, CodePointFont(), NSColor.labelColor, CGFLOAT_MAX, YES, [prefix stringByAppendingString:@"codePoint"]);
-        if (c <= 0x10FFFF && u_hasBinaryProperty((UChar32)c, UCHAR_DEPRECATED)) {
-            TSGlyphPopoverBadge *badge = [[TSGlyphPopoverBadge alloc] initWithTitle:NSLocalizedString(@"deprecated", @"Character Info: badge after the code point of a character that Unicode deprecates") font:font];
-            badge.identifier = [prefix stringByAppendingString:@"deprecated"];
-            badge.translatesAutoresizingMaskIntoConstraints = NO;
-            value = Stack(NSUserInterfaceLayoutOrientationHorizontal, @[value, badge], 6, NSLayoutAttributeLastBaseline);
-        }
-        addRow(@"codePoint", NSLocalizedString(@"Code Point:", @"Character Info: heading of the code point, such as U+0061"), value);
-    }
-
-    NSString *block = TSUnicodeBlockName(c);
-    NSTextField *blockField;
-    if (block) {
-        NSString *localized = TSLocalizedUnicodeBlockName(block), *identifier = [prefix stringByAppendingString:@"block"];
-        // As in CotEditor, a click shows the name of Unicode, and another the translation again.
-        BOOL unicodeName = [self.unicodeBlockNames containsObject:identifier];
-        blockField = Label(unicodeName ? block : localized, font, NSColor.labelColor, valueMaxWidth, NO, identifier);
-        if (![localized isEqualToString:block]) {
-            blockField.toolTip = unicodeName ? localized : block;
-            [blockField addGestureRecognizer:[[NSClickGestureRecognizer alloc] initWithTarget:self action:@selector(toggleBlockName:)]];
-        }
-    } else {
-        blockField = Label(NSLocalizedString(@"No Block", @"Character Info: the code point is in no Unicode block"),
-                           font, NSColor.secondaryLabelColor, valueMaxWidth, NO, [prefix stringByAppendingString:@"block"]);
-    }
-    addRow(@"block", NSLocalizedString(@"Block:", @"Character Info: heading of the Unicode block, such as Basic Latin"), blockField);
-
-    NSString *category = CategoryString(c);
-    if (category)
-        addRow(@"category", NSLocalizedString(@"Category:", @"Character Info: heading of the general category, such as Lowercase Letter (Ll)"),
-               Label(category, font, NSColor.labelColor, valueMaxWidth, YES, [prefix stringByAppendingString:@"category"]));
-
-    NSString *version = withVersion ? VersionString(c) : nil;
-    if (version)
-        addRow(@"version", NSLocalizedString(@"Version:", @"Character Info: heading of the Unicode version that added the character, such as Unicode 1.1"),
-               Label(version, font, NSColor.labelColor, valueMaxWidth, YES, [prefix stringByAppendingString:@"version"]));
-
-    NSGridView *grid = [NSGridView gridViewWithViews:rows];
-    grid.translatesAutoresizingMaskIntoConstraints = NO;
-    grid.rowSpacing = 3;
-    grid.columnSpacing = kTableColumnSpacing;
-    grid.rowAlignment = NSGridRowAlignmentLastBaseline;
-    [grid columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
-    [grid columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
-    // As wide as its columns, at the leading edge below the name.
-    [grid setContentHuggingPriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    return grid;
-}
-
-- (void)toggleBlockName:(NSClickGestureRecognizer *)click
-{
-    NSString *identifier = click.view.identifier;
-    if ([self.unicodeBlockNames containsObject:identifier])
-        [self.unicodeBlockNames removeObject:identifier];
-    else
-        [self.unicodeBlockNames addObject:identifier];
-    [self rebuild];
-}
-
-/// A row of the code points of a character: the disclosure triangle, the code point and its name;
-/// opened, the glyph of the code point with its block and category.
-- (NSView *)rowForCodePoint:(UTF32Char)c index:(NSUInteger)index
-{
-    NSString *prefix = [NSString stringWithFormat:@"scalar.%lu.", (unsigned long)index];
-    BOOL open = [self.openCodePoints containsObject:prefix];
-    NSButton *disclosure = [NSButton buttonWithTitle:@"" target:self action:@selector(toggleCodePoint:)];
-    disclosure.bezelStyle = NSBezelStyleDisclosure;
-    [disclosure setButtonType:NSButtonTypePushOnPushOff];
-    disclosure.state = open ? NSControlStateValueOn : NSControlStateValueOff;
-    disclosure.controlSize = NSControlSizeSmall;
-    disclosure.identifier = [prefix stringByAppendingString:@"disclosure"];
-    disclosure.translatesAutoresizingMaskIntoConstraints = NO;
-
-    NSTextField *codePointField = Label(CodePointString(c), CodePointFont(), NSColor.labelColor, CGFLOAT_MAX, YES, [prefix stringByAppendingString:@"codePoint"]);
-    [codePointField.widthAnchor constraintGreaterThanOrEqualToConstant:44].active = YES;
-    NSMutableArray<NSView *> *header = [NSMutableArray arrayWithObjects:disclosure, codePointField, nil];
-    NSString *surrogates = SurrogatesString(c);
-    if (surrogates)
-        [header addObject:Label(surrogates, CodePointFont(), NSColor.secondaryLabelColor, CGFLOAT_MAX, YES, [prefix stringByAppendingString:@"surrogates"])];
-    NSString *name = ScalarName(c);
-    [header addObject:name ? Label(name, [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightMedium], NSColor.labelColor, kScalarNameMaxWidth, YES, [prefix stringByAppendingString:@"name"])
-                           : Label(NSLocalizedString(@"Unknown", @"Character Info: the character has no Unicode name"), SmallFont(), NSColor.secondaryLabelColor, CGFLOAT_MAX, NO, [prefix stringByAppendingString:@"name"])];
-    NSStackView *headerStack = Stack(NSUserInterfaceLayoutOrientationHorizontal, header, 4, NSLayoutAttributeFirstBaseline);
-    if (!open)
-        return headerStack;
-
-    NSString *picture = PictureCharacter(c);
-    TSGlyphPopoverGlyphView *glyph = GlyphView(picture ?: StringOfCodePoint(c), kScalarGlyphFontSize, picture ? NSColor.tertiaryLabelColor : NSColor.labelColor,
-                                               kScalarGlyphMinWidth, [prefix stringByAppendingString:@"glyph"]);
-    glyph.bordered = YES;
-    NSGridView *table = [self tableForCodePoint:c prefix:prefix codePoint:NO version:NO];
-    NSStackView *detail = Stack(NSUserInterfaceLayoutOrientationHorizontal, @[glyph, table], 8, NSLayoutAttributeTop);
-    detail.identifier = [prefix stringByAppendingString:@"detail"];
-    detail.edgeInsets = NSEdgeInsetsMake(2, 20, 6, 0);
-    return Stack(NSUserInterfaceLayoutOrientationVertical, @[headerStack, detail], 0, NSLayoutAttributeLeading);
-}
-
-- (void)toggleCodePoint:(NSButton *)disclosure
-{
-    NSString *prefix = [disclosure.identifier substringToIndex:disclosure.identifier.length - @"disclosure".length];
-    if (disclosure.state == NSControlStateValueOn)
-        [self.openCodePoints addObject:prefix];
-    else
-        [self.openCodePoints removeObject:prefix];
-    [self rebuild];
-}
-
-- (NSView *)singleCharacterView
-{
-    NSArray<NSNumber *> *codePoints = CodePoints(self.character);
-    UTF32Char first = codePoints.firstObject.unsignedIntValue;
-    NSString *variant = (codePoints.count == 2) ? VariantDescription(codePoints[1].unsignedIntValue) : nil;
-    BOOL complex = (codePoints.count > 1 && !variant);
-
-    // The glyph, or the picture of an invisible control character or space.
-    NSString *picture = (codePoints.count == 1) ? PictureCharacter(first) : nil;
-    NSView *glyph = GlyphView(picture ?: self.character, kGlyphFontSize, picture ? NSColor.tertiaryLabelColor : NSColor.labelColor, kGlyphMinWidth, @"glyph");
-
-    // The name of the code point, with what a variation selector or skin tone adds,
-    // or the number of code points of a character made of several.
-    NSTextField *nameField;
-    NSString *name = ScalarName(first);
-    if (complex) {
-        // The number as the status bar writes it (%1$@), and again for the plural form (%2$#@…@ in Localizable.stringsdict).
-        NSString *consistingFormat = NSLocalizedString(@"<a character consisting of %1$@ code points>", @"Character Info: the name line of a character made of several code points, such as an accented letter or an emoji sequence");
-        name = [[NSString alloc] initWithFormat:consistingFormat locale:CountsLocale(), TSStatusBarFormattedNumber(codePoints.count), (int)codePoints.count];
-        nameField = Label(name, [NSFont systemFontOfSize:NSFont.systemFontSize], NSColor.labelColor, kNameMaxWidth, YES, @"name");
-    } else if (name) {
-        if (variant)
-            name = [NSString stringWithFormat:@"%@ (%@)", name, variant];
-        nameField = Label(name, [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold], NSColor.labelColor, kNameMaxWidth, YES, @"name");
-    } else {
-        nameField = Label(NSLocalizedString(@"Unknown", @"Character Info: the character has no Unicode name"),
-                          [NSFont systemFontOfSize:NSFont.systemFontSize], NSColor.secondaryLabelColor, kNameMaxWidth, NO, @"name");
-    }
-
-    NSStackView *details = Stack(NSUserInterfaceLayoutOrientationVertical, @[nameField], 0, NSLayoutAttributeLeading);
-    if (!complex) {
-        [details addArrangedSubview:[self tableForCodePoint:first prefix:@"" codePoint:YES version:YES]];
-        [details setCustomSpacing:4 afterView:nameField];
-    }
-    if (codePoints.count > 1) {
-        NSMutableArray<NSView *> *rows = [NSMutableArray array];
-        [codePoints enumerateObjectsUsingBlock:^(NSNumber *codePoint, NSUInteger index, BOOL *stop) {
-            [rows addObject:[self rowForCodePoint:codePoint.unsignedIntValue index:index]];
-        }];
-        // A little room between the rows, so that their lines of text do not touch.
-        NSStackView *list = Stack(NSUserInterfaceLayoutOrientationVertical, rows, 1, NSLayoutAttributeLeading);
-        list.identifier = @"scalars";
-        NSView *last = details.arrangedSubviews.lastObject;
-        if (last)
-            [details setCustomSpacing:6 afterView:last];
-        [details addArrangedSubview:list];
-    }
-
-    return Stack(NSUserInterfaceLayoutOrientationHorizontal, @[glyph, details], 8, NSLayoutAttributeTop);
-}
-
-- (NSView *)multipleCharactersView
-{
-    NSString *character = self.character;
-    // The numbers as the status bar writes them (%1$@ to %3$@), and the same numbers for the plural forms
-    // (%4$#@…@ to %6$#@…@ in Localizable.stringsdict), which the locale of the language chooses.
-    // The format names only the first three in languages without plural forms, so it is not a literal here.
-    TSStatusBarCounts selectedCounts = self.counts;
-    NSString *countsFormat = NSLocalizedString(@"%1$@ characters, %2$@ words, %3$@ lines", @"Character Info: the characters, words and lines of the selection, counted and written as the status bar does");
-    NSString *counts = [[NSString alloc] initWithFormat:countsFormat locale:CountsLocale(),
-                        TSStatusBarFormattedNumber(selectedCounts.selectedCharacters), TSStatusBarFormattedNumber(selectedCounts.selectedWords), TSStatusBarFormattedNumber(selectedCounts.selectedLines),
-                        (int)selectedCounts.selectedCharacters, (int)selectedCounts.selectedWords, (int)selectedCounts.selectedLines];
-    NSTextField *countsField = Label(counts, [NSFont systemFontOfSize:NSFont.systemFontSize], NSColor.labelColor, kMultiWidth, YES, @"counts");
-
-    NSMutableArray<NSString *> *list = [NSMutableArray array];
-    for (NSNumber *codePoint in CodePoints(character)) {
-        UTF32Char c = codePoint.unsignedIntValue;
-        NSString *surrogates = SurrogatesString(c);
-        [list addObject:surrogates ? [NSString stringWithFormat:@"%@ %@", CodePointString(c), surrogates] : CodePointString(c)];
-    }
-    NSAttributedString *text = [[NSAttributedString alloc] initWithString:[list componentsJoinedByString:@"  "]
-                                                               attributes:@{NSFontAttributeName: CodePointFont(), NSForegroundColorAttributeName: NSColor.labelColor}];
-
-    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, kMultiWidth, 30)];
-    scroll.identifier = @"codePointsScroll";
-    scroll.drawsBackground = NO;
-    scroll.borderType = NSNoBorder;
-    scroll.hasHorizontalScroller = NO;
-    scroll.autohidesScrollers = YES;
-    scroll.translatesAutoresizingMaskIntoConstraints = NO;
-    NSTextView *textView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, kMultiWidth, 30)];
-    textView.identifier = @"codePoints";
-    textView.editable = NO;
-    textView.selectable = YES;
-    textView.drawsBackground = NO;
-    textView.richText = NO;
-    textView.textContainerInset = NSZeroSize;
-    textView.textContainer.lineFragmentPadding = 0;
-    textView.verticallyResizable = YES;
-    textView.horizontallyResizable = NO;
-    textView.autoresizingMask = NSViewWidthSizable;
-    textView.textContainer.widthTracksTextView = YES;
-    [textView.layoutManager replaceTextStorage:[[TSGlyphPopoverUnicodesTextStorage alloc] initWithAttributedString:text]];
-    scroll.documentView = textView;
-    NSLayoutManager *layoutManager = textView.layoutManager;
-    NSTextContainer *container = textView.textContainer;
-    CGFloat used = 0;
-    if (layoutManager && container) {
-        [layoutManager ensureLayoutForTextContainer:container];
-        used = ceil(NSHeight([layoutManager usedRectForTextContainer:container]));
-    }
-    CGFloat height = MIN(used, kMultiMaxCodePointsHeight);
-    scroll.hasVerticalScroller = (used > kMultiMaxCodePointsHeight);
-    [NSLayoutConstraint activateConstraints:@[
-        [scroll.widthAnchor constraintEqualToConstant:kMultiWidth],
-        [scroll.heightAnchor constraintEqualToConstant:height],
-    ]];
-    [textView setFrameSize:NSMakeSize(kMultiWidth, MAX(used, height))];
-
-    NSStackView *content = Stack(NSUserInterfaceLayoutOrientationVertical, @[countsField, scroll], 6, NSLayoutAttributeLeading);
-    [content.widthAnchor constraintEqualToConstant:kMultiWidth].active = YES;
-    return content;
+    return [self initWithText:singleString ranges:@[[NSValue valueWithRange:NSMakeRange(0, singleString.length)]]];
 }
 
 - (void)loadView
 {
-    self.view = [[NSView alloc] initWithFrame:NSZeroRect];
-    [self rebuild];
-}
-
-/// Builds the views for the character, with the code points opened and the block names chosen so far.
-- (void)rebuild
-{
-    NSView *root = self.view;
-    for (NSView *subview in root.subviews.copy)
-        [subview removeFromSuperview];
-    NSView *content = self.singleLetter ? [self singleCharacterView] : [self multipleCharactersView];
-    [root addSubview:content];
+    NSView *root = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSString *character = self.character;
+    NSView *contents = character ? [self characterContents:character] : [self severalContents];
+    [root addSubview:contents];
     [NSLayoutConstraint activateConstraints:@[
-        [content.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:kInset],
-        [content.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-kInset],
-        [content.topAnchor constraintEqualToAnchor:root.topAnchor constant:kInset],
-        [content.bottomAnchor constraintEqualToAnchor:root.bottomAnchor constant:-kInset],
+        [contents.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:TSInfoInset],
+        [contents.topAnchor constraintEqualToAnchor:root.topAnchor constant:TSInfoInset],
+        [root.trailingAnchor constraintGreaterThanOrEqualToAnchor:contents.trailingAnchor constant:TSInfoInset],
+        [root.bottomAnchor constraintGreaterThanOrEqualToAnchor:contents.bottomAnchor constant:TSInfoInset],
     ]];
+    self.view = root;
     [self fitToContents];
 }
 
-/// The popover takes the size of what it shows, also after a disclosure triangle or a block name is clicked.
+/// Gives the view, and the popover, the size of what it shows.
 - (void)fitToContents
 {
-    // The size the contents need, measured on them: the view itself is held at the
-    // preferred content size it had (NSViewController constrains it so).
-    NSView *root = self.view;
-    NSSize inner = root.subviews.firstObject.fittingSize;
-    NSSize size = NSMakeSize(ceil(inner.width + 2 * kInset), ceil(inner.height + 2 * kInset));
+    NSView *view = self.view;
+    // Measured on the contents: the view itself holds the preferred content size given before (as constraints
+    // of NSViewController), which would keep it from shrinking.
+    NSSize fitting = view.subviews.firstObject.fittingSize;
+    NSSize size = NSMakeSize(ceil(fitting.width + 2 * TSInfoInset), ceil(fitting.height + 2 * TSInfoInset));
+    [view setFrameSize:size];
+    [view layoutSubtreeIfNeeded];
     self.preferredContentSize = size;
-    [root setFrameSize:size];
-    [root layoutSubtreeIfNeeded];
     self.popover.contentSize = size;
 }
 
-#pragma mark Public Methods
-
 - (void)showPopoverRelativeToRect:(NSRect)positioningRect ofView:(NSView *)parentView
 {
-    NSPopover *popover = [NSPopover new];
+    NSPopover *popover = [[NSPopover alloc] init];
+    popover.behavior = NSPopoverBehaviorTransient;
     popover.contentViewController = self;
-    popover.behavior = NSPopoverBehaviorSemitransient;
+    popover.contentSize = self.view.frame.size;
     self.popover = popover;
+    // Below the selection, whichever way the view counts its coordinates.
+    [popover showRelativeToRect:positioningRect ofView:parentView preferredEdge:parentView.isFlipped ? NSRectEdgeMaxY : NSRectEdgeMinY];
+}
+
+#pragma mark One character
+
+- (NSView *)characterContents:(NSString *)character
+{
+    NSArray<NSNumber *> *codePoints = TSCodePoints(character);
+    UChar32 base = codePoints.firstObject.intValue;
+    NSString *modifier = (codePoints.count == 2) ? TSModifierDescription(codePoints[1].intValue) : nil;
+    // One code point, or a base with a style: described by the table of the base.
+    BOOL described = (codePoints.count == 1 || modifier != nil);
+
+    NSTextField *name = TSInfoLabel(@"", [NSFont systemFontOfSize:TSInfoNameSize], NSColor.labelColor, @"name");
+    NSString *nameText;
+    if (described) {
+        NSString *unicodeName = TSCharacterName(base);
+        if (unicodeName) {
+            nameText = modifier ? [NSString stringWithFormat:@"%@ (%@)", unicodeName, modifier] : unicodeName;
+            name.font = [NSFont systemFontOfSize:TSInfoNameSize weight:NSFontWeightBold];
+        } else {
+            nameText = NSLocalizedString(@"Unknown", @"Character Info: the name of a code point without one");
+            name.textColor = NSColor.secondaryLabelColor;
+        }
+    } else {
+        nameText = ConsistingText(codePoints.count);
+    }
+    TSInfoSetText(name, nameText, TSInfoColumnWidth);
+
+    NSMutableArray<NSView *> *parts = [NSMutableArray arrayWithObject:name];
+    if (described && u_hasBinaryProperty(base, UCHAR_DEPRECATED)) [parts addObject:[self deprecatedBadge]];
+    if (described) [parts addObject:[self tableOfCodePoint:base prefix:@"" width:TSInfoColumnWidth includingVersion:YES]];
+    if (codePoints.count > 1) [parts addObject:[self listOfCodePoints:codePoints]];
+    NSStackView *column = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeLeading, TSInfoPartGap, parts);
+
+    TSCharacterGlyphView *glyph = [[TSCharacterGlyphView alloc] initWithCharacter:character pointSize:TSInfoGlyphPointSize
+                                                                       minimumBox:TSInfoGlyphBoxMinimum maximumBox:TSInfoGlyphBoxMaximum];
+    glyph.identifier = @"glyph";
+    return TSInfoStack(NSUserInterfaceLayoutOrientationHorizontal, NSLayoutAttributeTop, TSInfoGlyphGap, @[glyph, column]);
+}
+
+- (NSView *)deprecatedBadge
+{
+    NSTextField *word = TSInfoLabel(NSLocalizedString(@"deprecated", @"Character Info: the mark of a deprecated code point"),
+                                    [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightMedium], NSColor.secondaryLabelColor, @"deprecated.text");
+    TSInfoBadge *badge = [[TSInfoBadge alloc] initWithFrame:NSZeroRect];
+    badge.translatesAutoresizingMaskIntoConstraints = NO;
+    badge.identifier = @"deprecated";
+    [badge addSubview:word];
+    [NSLayoutConstraint activateConstraints:@[
+        [word.leadingAnchor constraintEqualToAnchor:badge.leadingAnchor constant:TSInfoBadgeHorizontalPadding],
+        [badge.trailingAnchor constraintEqualToAnchor:word.trailingAnchor constant:TSInfoBadgeHorizontalPadding],
+        [word.topAnchor constraintEqualToAnchor:badge.topAnchor constant:TSInfoBadgeVerticalPadding],
+        [badge.bottomAnchor constraintEqualToAnchor:word.bottomAnchor constant:TSInfoBadgeVerticalPadding],
+    ]];
+    return badge;
+}
+
+/// The table of a code point: code point (with its surrogates), block, category and, if asked, version. The views
+/// are named by `prefix` and the key ("block", "block.label" for its heading).
+- (NSGridView *)tableOfCodePoint:(UChar32)c prefix:(NSString *)prefix width:(CGFloat)width includingVersion:(BOOL)includingVersion
+{
+    NSString *codePoint = TSCodePointText(c);
+    NSString *surrogates = TSSurrogatesText(c);
+    if (surrogates) codePoint = [NSString stringWithFormat:@"%@ %@", codePoint, surrogates];
+    NSString *englishBlock = TSUnicodeBlockName((UInt32)c);
+    NSString *block = englishBlock ? TSLocalizedUnicodeBlockName(englishBlock)
+                                   : NSLocalizedString(@"No Block", @"Character Info: the block of a code point outside every block");
+    NSString *version = includingVersion ? TSVersionText(c) : nil;
+
+    NSMutableArray<NSArray<NSString *> *> *rows = [NSMutableArray array];
+    if (includingVersion) [rows addObject:@[@"codePoint", NSLocalizedString(@"Code Point:", @"Character Info: heading"), codePoint]];
+    [rows addObject:@[@"block", NSLocalizedString(@"Block:", @"Character Info: heading"), block]];
+    [rows addObject:@[@"category", NSLocalizedString(@"Category:", @"Character Info: heading"), TSCategoryText(c)]];
+    if (version) [rows addObject:@[@"version", NSLocalizedString(@"Version:", @"Character Info: heading"), version]];
+
+    NSMutableArray<NSTextField *> *headings = [NSMutableArray array];
+    CGFloat headingWidth = 0;
+    for (NSArray<NSString *> *row in rows) {
+        NSTextField *heading = TSInfoLabel(row[1], TSInfoTableFont(), NSColor.secondaryLabelColor, [prefix stringByAppendingFormat:@"%@.label", row[0]]);
+        headingWidth = MAX(headingWidth, ceil(heading.intrinsicContentSize.width));
+        [headings addObject:heading];
+    }
+    CGFloat valueWidth = MAX(80, width - headingWidth - TSInfoTableColumnGap);
+    NSMutableArray<NSArray<NSView *> *> *cells = [NSMutableArray array];
+    for (NSUInteger i = 0; i < rows.count; i++) {
+        NSString *key = rows[i][0];
+        NSFont *font = [key isEqualToString:@"codePoint"] ? TSInfoCodeFont() : TSInfoTableFont();
+        NSString *identifier = [prefix stringByAppendingString:key];
+        NSTextField *value = TSInfoLabel(@"", font, NSColor.labelColor, identifier);
+        TSInfoSetText(value, rows[i][2], valueWidth);
+        if ([key isEqualToString:@"block"] && englishBlock && ![block isEqualToString:englishBlock]) {
+            self.blockNames[identifier] = @[block, englishBlock];
+            self.blockWidths[identifier] = @(valueWidth);
+            value.toolTip = englishBlock;
+            [value addGestureRecognizer:[[NSClickGestureRecognizer alloc] initWithTarget:self action:@selector(toggleBlockName:)]];
+        }
+        [cells addObject:@[headings[i], value]];
+    }
+    NSGridView *table = [NSGridView gridViewWithViews:cells];
+    table.translatesAutoresizingMaskIntoConstraints = NO;
+    table.rowSpacing = TSInfoTableRowGap;
+    table.columnSpacing = TSInfoTableColumnGap;
+    table.rowAlignment = NSGridRowAlignmentFirstBaseline;
+    [table columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
+    [table columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
+    for (NSLayoutConstraintOrientation orientation = 0; orientation < 2; orientation++)
+        [table setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:orientation];
+    return table;
+}
+
+/// A click on a translated block name shows the name of Unicode, and the next one the translation again.
+- (void)toggleBlockName:(NSClickGestureRecognizer *)sender
+{
+    NSTextField *field = (NSTextField *)sender.view;
+    NSString *identifier = field.identifier;
+    if (![field isKindOfClass:NSTextField.class] || !identifier) return;
+    NSArray<NSString *> *names = self.blockNames[identifier];
+    if (names.count != 2) return;
+    NSString *next = [field.stringValue isEqualToString:names[0]] ? names[1] : names[0];
+    TSInfoSetText(field, next, self.blockWidths[identifier].doubleValue);
     [self fitToContents];
-    [popover showRelativeToRect:positioningRect ofView:parentView preferredEdge:NSMinYEdge];
-    [parentView.window makeFirstResponder:parentView];
+}
+
+#pragma mark Code points of one character
+
+- (NSView *)listOfCodePoints:(NSArray<NSNumber *> *)codePoints
+{
+    BOOL cut = codePoints.count > TSInfoCodePointRowsLimit;
+    if (cut) codePoints = [codePoints subarrayWithRange:NSMakeRange(0, TSInfoCodePointRowsLimit)];
+    self.listedCodePoints = codePoints;
+    [self.codePointRows removeAllObjects];
+    for (NSUInteger index = 0; index < codePoints.count; index++) {
+        UChar32 c = codePoints[index].intValue;
+        NSString *prefix = [NSString stringWithFormat:@"scalar.%lu.", (unsigned long)index];
+        NSButton *disclosure = [NSButton buttonWithTitle:@"" target:self action:@selector(toggleCodePoint:)];
+        disclosure.bezelStyle = NSBezelStyleDisclosure;
+        [disclosure setButtonType:NSButtonTypePushOnPushOff];
+        disclosure.title = @"";
+        disclosure.tag = (NSInteger)index;
+        disclosure.state = NSControlStateValueOff;
+        disclosure.identifier = [prefix stringByAppendingString:@"disclosure"];
+        disclosure.translatesAutoresizingMaskIntoConstraints = NO;
+
+        NSMutableArray<NSView *> *line = [NSMutableArray arrayWithObjects:disclosure,
+                                          TSInfoLabel(TSCodePointText(c), TSInfoCodeFont(), NSColor.labelColor, [prefix stringByAppendingString:@"codePoint"]), nil];
+        NSString *surrogates = TSSurrogatesText(c);
+        if (surrogates) [line addObject:TSInfoLabel(surrogates, TSInfoCodeFont(), NSColor.secondaryLabelColor, [prefix stringByAppendingString:@"surrogates"])];
+        CGFloat used = 0;
+        for (NSView *view in line) used += ceil(view.fittingSize.width) + TSInfoListGap;
+        NSString *nameText = TSCharacterName(c);
+        NSTextField *name = TSInfoLabel(@"", TSInfoTableFont(), nameText ? NSColor.labelColor : NSColor.secondaryLabelColor, [prefix stringByAppendingString:@"name"]);
+        TSInfoSetText(name, nameText ?: NSLocalizedString(@"Unknown", @"Character Info: the name of a code point without one"), MAX(120, TSInfoColumnWidth - used));
+        [line addObject:name];
+
+        NSStackView *lineStack = TSInfoStack(NSUserInterfaceLayoutOrientationHorizontal, NSLayoutAttributeFirstBaseline, TSInfoListGap, line);
+        NSStackView *row = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeLeading, TSInfoListGap, @[lineStack]);
+        row.identifier = [prefix stringByAppendingString:@"row"];
+        [self.codePointRows addObject:row];
+    }
+    NSMutableArray<NSView *> *rows = [NSMutableArray arrayWithArray:self.codePointRows];
+    if (cut) [rows addObject:TSInfoLabel(@"\u2026", TSInfoTableFont(), NSColor.secondaryLabelColor, @"scalars.more")];
+    NSStackView *list = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeLeading, TSInfoListGap, rows);
+    list.identifier = @"scalars";
+    return list;
+}
+
+/// A disclosure button opens or closes the details of its code point; the others stay as they are.
+- (void)toggleCodePoint:(NSButton *)sender
+{
+    NSUInteger index = (NSUInteger)sender.tag;
+    if (index >= self.codePointRows.count) return;
+    if (sender.state == NSControlStateValueOn)
+        [self.openCodePoints addIndex:index];
+    else
+        [self.openCodePoints removeIndex:index];
+    [self showOpenCodePoints];
+    [self fitToContents];
+}
+
+/// Shows the details of the open code points, and only of them.
+- (void)showOpenCodePoints
+{
+    for (NSUInteger index = 0; index < self.codePointRows.count; index++) {
+        NSStackView *row = self.codePointRows[index];
+        NSString *prefix = [NSString stringWithFormat:@"scalar.%lu.", (unsigned long)index];
+        BOOL open = [self.openCodePoints containsIndex:index];
+        NSStackView *line = (NSStackView *)row.arrangedSubviews.firstObject;
+        for (NSView *view in line.arrangedSubviews)
+            if ([view isKindOfClass:NSButton.class]) ((NSButton *)view).state = open ? NSControlStateValueOn : NSControlStateValueOff;
+        NSView *detail = row.arrangedSubviews.count > 1 ? row.arrangedSubviews[1] : nil;
+        if (open && !detail) {
+            // Under the code point: indented by the disclosure button and the gap after it.
+            CGFloat indent = ceil(line.arrangedSubviews.firstObject.fittingSize.width) + TSInfoListGap;
+            [row addArrangedSubview:[self detailOfCodePoint:self.listedCodePoints[index].intValue prefix:prefix indent:indent]];
+        } else if (!open && detail) {
+            [row removeArrangedSubview:detail];
+            [detail removeFromSuperview];
+        }
+    }
+}
+
+/// The glyph, block and category of one code point, under its code point.
+- (NSView *)detailOfCodePoint:(UChar32)c prefix:(NSString *)prefix indent:(CGFloat)indent
+{
+    NSString *text = [[NSString alloc] initWithBytes:&(UTF32Char){(UTF32Char)c} length:sizeof(UTF32Char) encoding:NSUTF32LittleEndianStringEncoding] ?: @"";
+    TSCharacterGlyphView *glyph = [[TSCharacterGlyphView alloc] initWithCharacter:text pointSize:TSInfoSmallGlyphPointSize
+                                                                       minimumBox:TSInfoSmallGlyphBoxMinimum maximumBox:TSInfoSmallGlyphBoxMaximum];
+    glyph.identifier = [prefix stringByAppendingString:@"glyph"];
+    CGFloat tableWidth = TSInfoColumnWidth - indent - glyph.intrinsicContentSize.width - TSInfoPartGap;
+    NSGridView *table = [self tableOfCodePoint:c prefix:prefix width:MAX(160, tableWidth) includingVersion:NO];
+    NSStackView *detail = TSInfoStack(NSUserInterfaceLayoutOrientationHorizontal, NSLayoutAttributeCenterY, TSInfoPartGap, @[glyph, table]);
+    detail.edgeInsets = NSEdgeInsetsMake(0, indent, 0, 0);
+    detail.identifier = [prefix stringByAppendingString:@"detail"];
+    return detail;
+}
+
+#pragma mark Several characters
+
+- (NSView *)severalContents
+{
+    NSTextField *counts = TSInfoLabel(@"", [NSFont systemFontOfSize:TSInfoCountsSize weight:NSFontWeightSemibold], NSColor.labelColor, @"counts");
+    TSInfoSetText(counts, CountsText(self.counts), TSInfoCodePointsWidth);
+
+    // The code points, two spaces apart; a line breaks only before a code point.
+    NSMutableString *list = [NSMutableString string];
+    [self.codePointStarts removeAllIndexes];
+    NSUInteger listed = 0;
+    for (NSNumber *number in TSCodePoints(self.selection)) {
+        if (list.length) [list appendString:@"  "];
+        if (listed++ == TSInfoCodePointsLimit) { [list appendString:@"…"]; break; }
+        [self.codePointStarts addIndex:list.length];
+        UChar32 c = number.intValue;
+        [list appendString:TSCodePointText(c)];
+        NSString *surrogates = TSSurrogatesText(c);
+        if (surrogates) [list appendFormat:@" %@", surrogates];
+    }
+
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, TSInfoCodePointsWidth, TSInfoCodePointsMaximumHeight)];
+    scroll.identifier = @"codePointsScroll";
+    scroll.drawsBackground = NO;
+    scroll.borderType = NSNoBorder;
+    scroll.hasHorizontalScroller = NO;
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+
+    // TextKit 1, for the layout manager's say in where lines break.
+    NSTextStorage *storage = [[NSTextStorage alloc] initWithString:list attributes:@{NSFontAttributeName: TSInfoCodeFont(),
+                                                                                       NSForegroundColorAttributeName: NSColor.labelColor}];
+    NSLayoutManager *layoutManager = [[NSLayoutManager alloc] init];
+    layoutManager.delegate = self;
+    [storage addLayoutManager:layoutManager];
+    NSTextContainer *container = [[NSTextContainer alloc] initWithSize:NSMakeSize(TSInfoCodePointsWidth, CGFLOAT_MAX)];
+    container.lineFragmentPadding = 0;
+    container.widthTracksTextView = YES;
+    [layoutManager addTextContainer:container];
+    NSTextView *textView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, TSInfoCodePointsWidth, 10) textContainer:container];
+    textView.identifier = @"codePoints";
+    textView.editable = NO;
+    textView.selectable = YES;
+    textView.drawsBackground = NO;
+    textView.textContainerInset = NSZeroSize;
+    textView.verticallyResizable = YES;
+    textView.horizontallyResizable = NO;
+    textView.autoresizingMask = NSViewWidthSizable;
+    textView.maxSize = NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX);
+
+    // Laid out at the width it gets: the whole width, or what a scroller leaves when the list has to scroll.
+    CGFloat height = [self heightOfTextView:textView container:container width:TSInfoCodePointsWidth];
+    BOOL scrolls = height > TSInfoCodePointsMaximumHeight;
+    if (scrolls) {
+        scroll.hasVerticalScroller = YES;
+        NSSize content = [NSScrollView contentSizeForFrameSize:NSMakeSize(TSInfoCodePointsWidth, TSInfoCodePointsMaximumHeight)
+                                       horizontalScrollerClass:nil verticalScrollerClass:NSScroller.class
+                                                    borderType:NSNoBorder controlSize:NSControlSizeRegular scrollerStyle:NSScroller.preferredScrollerStyle];
+        height = [self heightOfTextView:textView container:container width:content.width];
+    }
+    scroll.documentView = textView;
+    [NSLayoutConstraint activateConstraints:@[
+        [scroll.widthAnchor constraintEqualToConstant:TSInfoCodePointsWidth],
+        [scroll.heightAnchor constraintEqualToConstant:MIN(height, TSInfoCodePointsMaximumHeight)],
+    ]];
+    return TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeLeading, TSInfoPartGap, @[counts, scroll]);
+}
+
+- (CGFloat)heightOfTextView:(NSTextView *)textView container:(NSTextContainer *)container width:(CGFloat)width
+{
+    [textView setFrameSize:NSMakeSize(width, NSHeight(textView.frame))];
+    container.size = NSMakeSize(width, CGFLOAT_MAX);
+    NSLayoutManager *layoutManager = container.layoutManager;
+    [layoutManager ensureLayoutForTextContainer:container];
+    CGFloat height = ceil(NSHeight([layoutManager usedRectForTextContainer:container]));
+    [textView setFrameSize:NSMakeSize(width, height)];
+    return height;
+}
+
+- (BOOL)layoutManager:(NSLayoutManager *)layoutManager shouldBreakLineByWordBeforeCharacterAtIndex:(NSUInteger)charIndex
+{
+    return [self.codePointStarts containsIndex:charIndex];
 }
 
 @end
+
+NS_ASSUME_NONNULL_END

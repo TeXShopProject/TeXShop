@@ -93,8 +93,8 @@ static void CheckColors(NSView *root, NSString *where) {
             [[NSAppearance appearanceNamed:name] performAsCurrentDrawingAppearance:^{ resolved = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace]; }];
             NSColor *background = PopoverBackground(name == NSAppearanceNameDarkAqua);
             CGFloat contrast = Contrast(Over(resolved, background), background);
-            // The secondary color is that of the headings, as in CotEditor: lighter than the values but far from
-            // the disabled text the details used to have (about 2).
+            // The secondary color is that of the headings: lighter than the values but far from the disabled
+            // text the details used to have (about 2).
             CGFloat needed = color == NSColor.labelColor ? 7 : 3.5;
             if (contrast < needed)
                 Fail([NSString stringWithFormat:@"%@ %@ has contrast %.1f in %@, needs %.1f", where, field.identifier, contrast, name, needed]);
@@ -161,10 +161,35 @@ static void CheckSize(TSGlyphPopoverController *controller, NSString *where) {
         || !NSEqualSizes(controller.preferredContentSize, view.frame.size))
         Fail([NSString stringWithFormat:@"%@ the popover is %@ (preferred %@), not its contents' %@", where,
               NSStringFromSize(view.frame.size), NSStringFromSize(controller.preferredContentSize), NSStringFromSize(fitting)]);
-    // Every view lies inside the popover, with the inset around the contents.
+    // Every view lies inside the popover, with the inset around the contents (15 points).
     NSView *content = view.subviews.firstObject;
-    if (NSMinX(content.frame) < 13.5 || NSMinY(content.frame) < 13.5 || NSMaxX(content.frame) > NSWidth(view.bounds) - 13.5 || NSMaxY(content.frame) > NSHeight(view.bounds) - 13.5)
+    if (NSMinX(content.frame) < 14.5 || NSMinY(content.frame) < 14.5 || NSMaxX(content.frame) > NSWidth(view.bounds) - 14.5 || NSMaxY(content.frame) > NSHeight(view.bounds) - 14.5)
         Fail([NSString stringWithFormat:@"%@ the contents %@ are not inset in %@", where, NSStringFromRect(content.frame), NSStringFromRect(view.bounds)]);
+}
+
+// Every glyph keeps a margin free of ink on all sides: nothing of it is cut off by its box (spaces, stacked
+// combining marks, tall and wide glyphs).
+static void CollectGlyphs(NSView *view, NSMutableArray<NSView *> *out) {
+    if ([view.identifier isEqualToString:@"glyph"] || [view.identifier hasSuffix:@".glyph"]) [out addObject:view];
+    for (NSView *subview in view.subviews) CollectGlyphs(subview, out);
+}
+static void CheckGlyphMargins(NSView *root, NSString *where) {
+    NSMutableArray<NSView *> *glyphs = [NSMutableArray array];
+    CollectGlyphs(root, glyphs);
+    for (NSView *glyph in glyphs) {
+        NSBitmapImageRep *rep = [glyph bitmapImageRepForCachingDisplayInRect:glyph.bounds];
+        [glyph cacheDisplayInRect:glyph.bounds toBitmapImageRep:rep];
+        NSInteger w = rep.pixelsWide, h = rep.pixelsHigh, ring = MAX(1, w / (NSInteger)MAX(1, NSWidth(glyph.bounds)));
+        NSUInteger inked = 0, total = 0;
+        for (NSInteger y = 0; y < h; y++) for (NSInteger x = 0; x < w; x++) {
+            NSUInteger pixel[4] = {0};
+            [rep getPixel:pixel atX:x y:y];
+            if (pixel[3] > 40) total++;
+            if ((x < ring || y < ring || x >= w - ring || y >= h - ring) && pixel[3] > 40) inked++;
+        }
+        if (inked) Fail([NSString stringWithFormat:@"%@ %@ draws %lu pixels on the edge of its box %@: it is cut off", where, glyph.identifier, (unsigned long)inked, NSStringFromSize(glyph.bounds.size)]);
+        if (!total && ![[glyph valueForKey:@"glyph"] length]) Fail([NSString stringWithFormat:@"%@ %@ has nothing to draw", where, glyph.identifier]);
+    }
 }
 
 static void CheckEverything(TSGlyphPopoverController *controller, NSString *where, NSString *imageName) {
@@ -173,12 +198,13 @@ static void CheckEverything(TSGlyphPopoverController *controller, NSString *wher
         NSString *in = [where stringByAppendingString:dark ? @" (dark)" : @""];
         CheckRoot(view, in);
         CheckSize(controller, in);
+        CheckGlyphMargins(view, in);
         if (imageName) SavePopoverImage(view, [imageName stringByAppendingString:dark ? @"-dark" : @"-light"], dark);
     }
     CheckColors(controller.view, where);
 }
 
-// The table starts below the name, at its leading edge, as in CotEditor: its widest heading there.
+// The table starts below the name, at its leading edge: its widest heading there.
 static void CheckTableEdge(NSView *view, NSString *where) {
     CGFloat headings = CGFLOAT_MAX;
     for (NSString *key in @[@"codePoint", @"block", @"category", @"version"]) {
@@ -302,8 +328,9 @@ int main(int argc, char **argv) { @autoreleasepool {
             NSString *glyphText = invisible ? ([singles[i].name isEqual:@"control"] ? @"␉" : @"␠") : singles[i].text;
             if (![drawn.string isEqualToString:glyphText] || ([drawn attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] == NSColor.tertiaryLabelColor) != invisible)
                 Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawn.string]);
-            // A long name wraps instead of widening the popover beyond its limit.
-            if (NSWidth(view.frame) > 64 + 8 + 360 + 2 * 14 + 1)
+            // A long name wraps instead of widening the popover beyond its limit: the largest glyph box (168), the
+            // gap (14), the column (320) and the insets (15).
+            if (NSWidth(view.frame) > 168 + 14 + 320 + 2 * 15 + 1)
                 Fail([NSString stringWithFormat:@"%@ the popover is %.0f wide", where, NSWidth(view.frame)]);
             if ([singles[i].name isEqual:@"longname"] && NSHeight(nameField.frame) < 2 * nameField.font.pointSize)
                 Fail([where stringByAppendingString:@" the long name does not wrap"]);
@@ -389,8 +416,8 @@ int main(int argc, char **argv) { @autoreleasepool {
             BOOL drawn = [@[@"family", @"variation", @"flag", @"combining"] containsObject:multiples[i].name];
             CheckEverything(controller, [where stringByAppendingString:@" opened"], nil);
             CGFloat openHeight = NSHeight(view.frame);
-            // Each code point opens and closes by itself: close one in the middle (the fourth of the family, as in
-            // CotEditor's picture, or the last), and only its details go.
+            // Each code point opens and closes by itself: close one in the middle (the fourth of the family, or the
+            // last), and only its details go.
             NSUInteger closed = rows.count > 3 ? 3 : rows.count - 1;
             NSButton *one = (NSButton *)Find(view, [NSString stringWithFormat:@"scalar.%lu.disclosure", (unsigned long)closed]);
             one.state = NSControlStateValueOff;
@@ -411,6 +438,48 @@ int main(int argc, char **argv) { @autoreleasepool {
                 [controller toggleCodePoint:disclosure];
             }
             if (fabs(NSHeight(view.frame) - closedHeight) > 0.5) Fail([where stringByAppendingString:@" the popover does not shrink when the code points are closed"]);
+        }
+
+        // Glyphs of every shape stay whole in their box (CheckGlyphMargins), also opened: stacked combining marks above
+        // and below, a Tibetan stack, a wide ligature, a tall cuneiform sign, an emoji, a space of another width.
+        struct { NSString *name, *text; } shapes[] = {
+            {@"stacked", @"a\u0301\u0302\u0303\u0304\u0306\u0307\u0308\u030A\u0316\u0317\u0318\u0319\u031C\u031D"},
+            {@"tibetan", @"\u0F67\u0F90\u0FB5\u0FA8\u0FB3\u0FBA\u0FBC\u0FBB\u0F82"},
+            {@"wide", @"\uFDFD"},
+            {@"cuneiform", @"\U00012031"},
+            {@"emspace", @"\u2003"},
+            {@"marks", [@"a" stringByPaddingToLength:60 withString:@"\u0301" startingAtIndex:0]},
+        };
+        // The shapes do not depend on the language: checked in English and Japanese.
+        for (size_t i = 0; (english || japanese) && i < sizeof shapes / sizeof shapes[0]; i++) {
+            NSString *where = [NSString stringWithFormat:@"%@ shape %@", language, shapes[i].name];
+            TSGlyphPopoverController *controller = [[TSGlyphPopoverController alloc] initWithCharacter:shapes[i].text];
+            NSView *view = controller.view;
+            NSView *glyph = Find(view, @"glyph");
+            if (!glyph) { Fail([where stringByAppendingString:@" has no glyph"]); continue; }
+            // A glyph larger than the largest box (168 points) is drawn smaller in it.
+            if (NSWidth(glyph.frame) > 168.5 || NSHeight(glyph.frame) > 168.5)
+                Fail([NSString stringWithFormat:@"%@ the glyph box is %@", where, NSStringFromSize(glyph.frame.size)]);
+            CheckEverything(controller, where, images && english ? [NSString stringWithFormat:@"%@-shape-%@", language, shapes[i].name] : nil);
+            // Opened, when the list is short enough to check one by one.
+            for (NSUInteger r = 0; r < 20 && Find(view, [NSString stringWithFormat:@"scalar.%lu.disclosure", (unsigned long)r]); r++) {
+                NSButton *disclosure = (NSButton *)Find(view, [NSString stringWithFormat:@"scalar.%lu.disclosure", (unsigned long)r]);
+                disclosure.state = NSControlStateValueOn;
+                [controller toggleCodePoint:disclosure];
+            }
+            if (Find(view, @"scalar.0.disclosure") && !Find(view, @"scalar.20.disclosure"))
+                CheckEverything(controller, [where stringByAppendingString:@" opened"], images && english ? [NSString stringWithFormat:@"%@-shape-%@-opened", language, shapes[i].name] : nil);
+        }
+        // Control characters have names from ICU or, for C0 and DELETE, from their symbols in Control Pictures;
+        // a corrected name (U+FE18 above) wins over the original one.
+        struct { unichar c; NSString *name; } controls[] = {
+            {0x0000, @"NULL"}, {0x001B, @"ESCAPE"}, {0x007F, @"DELETE"}, {0x0085, @"<control-0085>"}, {0x0008, @"BACKSPACE"},
+        };
+        for (size_t i = 0; i < sizeof controls / sizeof controls[0]; i++) {
+            NSString *where = [NSString stringWithFormat:@"%@ control U+%04X", language, controls[i].c];
+            TSGlyphPopoverController *controller = [[TSGlyphPopoverController alloc] initWithCharacter:[NSString stringWithCharacters:&controls[i].c length:1]];
+            Expect(controller.view, where, @"name", controls[i].name);
+            Expect(controller.view, where, @"category", @"Control (Cc)");
         }
 
         // Several characters: the counts and the code points; a long selection scrolls.
@@ -508,18 +577,22 @@ int main(int argc, char **argv) { @autoreleasepool {
         }
         if (![Text([[TSGlyphPopoverController alloc] initWithText:shown ranges:selections2[0]].view, @"counts") isEqualToString:Counts(8, 2, 2)])
             Fail([language stringByAppendingString:@" two ranges are not counted as 8 characters, 2 words and 2 lines"]);
-        // CR LF is one character, as in the status bar and in CotEditor.
+        // CR LF is one character, as in the status bar.
         TSGlyphPopoverController *crlfController = [[TSGlyphPopoverController alloc] initWithCharacter:@"\r\n"];
         Expect(crlfController.view, [language stringByAppendingString:@" CR LF"], @"name", consisting(2));
         // A long combining sequence is one character; its number of code points is written as the status bar writes numbers.
         NSString *longCombining = [@"a" stringByPaddingToLength:1234 withString:@"\u0301" startingAtIndex:0];
-        Expect([[TSGlyphPopoverController alloc] initWithCharacter:longCombining].view, [language stringByAppendingString:@" long combining sequence"], @"name", consisting(1234));
+        TSGlyphPopoverController *longController = [[TSGlyphPopoverController alloc] initWithCharacter:longCombining];
+        Expect(longController.view, [language stringByAppendingString:@" long combining sequence"], @"name", consisting(1234));
+        // Its list stops after 64 code points with an ellipsis.
+        if (!Find(longController.view, @"scalar.63.codePoint") || Find(longController.view, @"scalar.64.codePoint") || !Find(longController.view, @"scalars.more"))
+            Fail([language stringByAppendingString:@" the long combining sequence does not list 64 code points and an ellipsis"]);
         Expect(crlfController.view, [language stringByAppendingString:@" CR LF"], @"scalar.1.name", @"LINE FEED");
         if ([[TSGlyphPopoverController alloc] initWithText:document range:NSMakeRange(3, 0)]) Fail(@"an empty selection in a document makes a popover");
         NSString *many = [@"" stringByPaddingToLength:2000 withString:@"あ" startingAtIndex:0];
         TSGlyphPopoverController *controller = [[TSGlyphPopoverController alloc] initWithCharacter:many];
         NSScrollView *scroll = (NSScrollView *)Find(controller.view, @"codePointsScroll");
-        if (NSHeight(scroll.frame) > 300.5 || !scroll.hasVerticalScroller)
+        if (NSHeight(scroll.frame) > 220.5 || !scroll.hasVerticalScroller)
             Fail([NSString stringWithFormat:@"%@ 2000 characters: the code points are %.0f high, %@scrolling", language, NSHeight(scroll.frame), scroll.hasVerticalScroller ? @"" : @"not "]);
         CheckSize(controller, [language stringByAppendingString:@" 2000 characters"]);
         if ([[TSGlyphPopoverController alloc] initWithCharacter:@""]) Fail(@"an empty selection makes a popover");

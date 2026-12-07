@@ -16,7 +16,7 @@ import subprocess
 import sys
 import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from source_tree import source_file
+from source_tree import include_args, source_file
 
 root = Path(__file__).resolve().parents[1]
 interfaces = root / 'Resources/Interfaces'
@@ -51,15 +51,15 @@ MUTATIONS = {
     # The plural rules are not in the application: "1 characters, 1 words, 1 lines".
     'no-stringsdict': None,
     # The plural forms follow the region: Portuguese of Portugal in the United States says "0 palavra".
-    'current-locale': ('    if (region.length && ![region isEqualToString:current.countryCode ?: @""])', '    if (NO)'),
+    'current-locale': ('    return [NSLocale localeWithLocaleIdentifier:language];', '    return NSLocale.currentLocale;'),
     # The numbers are written in the locale of the plural forms, not as the status bar writes them: "12 345".
+    'language-numbers': ('TSStatusBarFormattedNumber(counts.selectedCharacters)', '[[NSString alloc] initWithFormat:@"%ld" locale:CountsLocale(), (long)counts.selectedCharacters]'),
     # The code points of one character are written without the status bar's grouping: "1234".
-    'plain-code-points': ('TSStatusBarFormattedNumber(codePoints.count), (int)codePoints.count', '@(codePoints.count).stringValue, (int)codePoints.count'),
-    'language-numbers': ('TSStatusBarFormattedNumber(selectedCounts.selectedCharacters)', '[[NSString alloc] initWithFormat:@"%ld" locale:CountsLocale(), (long)selectedCounts.selectedCharacters]'),
+    'plain-code-points': ('TSStatusBarFormattedNumber(count), (int)count];', '@(count).stringValue, (int)count];'),
     # The controller asks for the old key, which no language has.
     'old-key': ('@"%1$@ characters, %2$@ words, %3$@ lines"', '@"%d letters, %d words, %d lines"'),
     # The counts are formatted without the plural rules of the language.
-    'plain-format': ('counts with stringWithFormat:', None),
+    'plain-format': ('[[NSString alloc] initWithFormat:countsFormat locale:CountsLocale(),', '[NSString stringWithFormat:countsFormat,'),
 }
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -71,21 +71,27 @@ assert sorted(languages) == sorted(EXPECTED), languages
 failures = []
 
 controller = source_file(root, 'TSGlyphPopoverController.m').read_text()
-if args.mutation in ('old-key', 'current-locale', 'language-numbers', 'plain-code-points'):
+if args.mutation and MUTATIONS[args.mutation]:
     old, new = MUTATIONS[args.mutation]
     assert controller.count(old) == 1, args.mutation
     controller = controller.replace(old, new)
-if args.mutation == 'plain-format':
-    controller, n = re.subn(r'NSString \*counts = \[\[NSString alloc\] initWithFormat:countsFormat locale:CountsLocale\(\),',
-                            r'NSString *counts = [NSString stringWithFormat:countsFormat,', controller)
-    assert n == 1, args.mutation
 
+
+def function(source, signature):
+    # A C function of the controller, from its signature line to the closing brace at the start of a line.
+    found = re.search(re.escape(signature) + r'\n\{.*?\n\}\n', source, re.S)
+    return found.group(0) if found else None
+
+
+locale_function = function(controller, 'static NSLocale *CountsLocale(void)')
+counts_function = function(controller, 'static NSString *CountsText(TSStatusBarCounts counts)')
+complex_function = function(controller, 'static NSString *ConsistingText(NSUInteger count)')
 # The keys the controller asks for, and how it formats them.
-if not re.search(r'NSString \*countsFormat = NSLocalizedString\(@"' + re.escape(COUNTS) + r'", @"[^"]*"\);', controller) \
-        or 'NSString *counts = [[NSString alloc] initWithFormat:countsFormat locale:CountsLocale(),' not in controller:
+if not counts_function or f'NSLocalizedString(@"{COUNTS}"' not in counts_function \
+        or 'initWithFormat:countsFormat locale:CountsLocale(),' not in counts_function:
     failures.append(f'the controller does not format "{COUNTS}" with the locale of the counts')
-if not re.search(r'NSString \*consistingFormat = NSLocalizedString\(@"' + re.escape(COMPLEX) + r'", @"[^"]*"\);', controller) \
-        or 'name = [[NSString alloc] initWithFormat:consistingFormat locale:CountsLocale(), TSStatusBarFormattedNumber(codePoints.count), (int)codePoints.count];' not in controller:
+if not complex_function or f'NSLocalizedString(@"{COMPLEX}"' not in complex_function \
+        or 'initWithFormat:consistingFormat locale:CountsLocale(),' not in complex_function:
     failures.append(f'the controller does not format "{COMPLEX}" with the locale of the counts')
 for language in languages:
     strings = (interfaces / f'{language}.lproj/Localizable.strings').read_text(encoding='utf-8')
@@ -112,38 +118,31 @@ with tempfile.TemporaryDirectory(prefix='texshop-character-info-plurals-') as tm
 <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.texshop.test.CharacterInfoPlurals</string>
 <key>CFBundleExecutable</key><string>probe</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string></dict></plist>''')
-    # The calls of the controller, with its keys and its way of formatting.
-    counts_format = re.search(r'(NSString \*countsFormat = NSLocalizedString\(@"[^"]*", @"[^"]*"\);)', controller)
-    counts_call = re.search(r'NSString \*counts = (.*?),\s*\n\s*(TSStatusBarFormattedNumber\(selectedCounts\.selectedCharacters\)|[^\n]*\(long\)selectedCounts\.selectedCharacters\]), (TSStatusBarFormattedNumber\(selectedCounts\.selectedWords\)), (TSStatusBarFormattedNumber\(selectedCounts\.selectedLines\)),', controller, re.S)
-    complex_format = re.search(r'(NSString \*consistingFormat = NSLocalizedString\(@"[^"]*", @"[^"]*"\);)', controller)
-    complex_call = re.search(r'name = (\[\[NSString alloc\] initWithFormat:consistingFormat locale:CountsLocale\(\)), (.*?), \(int\)codePoints\.count\];', controller)
-    locale_function = re.search(r'static NSLocale \*CountsLocale\(void\)\n\{.*?\n\}\n', controller, re.S)
-    counting = source_file(root, 'TSStatusBarCounting.m').read_text()
-    number_function = re.search(r'NSString \*TSStatusBarFormattedNumber\(NSUInteger value\)\n\{.*?\n\}\n', counting, re.S)
-    if not counts_format or not complex_format or not counts_call or not complex_call or not locale_function or not number_function:
-        failures.append('the calls of the controller are not found')
+    # The functions of the controller that format the counts and the name line, compiled with the status bar's numbers.
+    if not locale_function or not counts_function or not complex_function:
+        failures.append('the functions of the controller are not found')
     else:
-        characters = counts_call.group(2).replace('selectedCounts.selectedCharacters', 'c')
         (tmp / 'probe.m').write_text(f'''#import <Foundation/Foundation.h>
-{number_function.group(0)}
-{locale_function.group(0)}
+#import "TSStatusBarCounting.h"
+{locale_function}
+{counts_function}
+{complex_function}
 static NSString *Counts(NSUInteger c, NSUInteger w, NSUInteger l) {{
-    {counts_format.group(1)}
-    return {counts_call.group(1)}, {characters}, TSStatusBarFormattedNumber(w), TSStatusBarFormattedNumber(l), (int)c, (int)w, (int)l];
+    TSStatusBarCounts counts = TSStatusBarCountsUnknown();
+    counts.selectedCharacters = c; counts.selectedWords = w; counts.selectedLines = l;
+    return CountsText(counts);
 }}
 int main(int argc, char **argv) {{ @autoreleasepool {{
     int counts[6][3] = {{{{1, 1, 1}}, {{2, 1, 3}}, {{3, 2, 2}}, {{2, 0, 1}}, {{1234, 5, 6}}, {{12345, 0, 1}}}};
     for (int i = 0; i < 6; i++)
         printf("%s\\n", Counts(counts[i][0], counts[i][1], counts[i][2]).UTF8String);
-    {complex_format.group(1)}
     int consisting[3] = {{2, 20, 1234}};
-    for (int i = 0; i < 3; i++) {{
-        NSUInteger count = consisting[i];
-        printf("%s\\n", [{complex_call.group(1)}, {complex_call.group(2).replace('codePoints.count', 'count')}, (int)count] description].UTF8String);
-    }}
+    for (int i = 0; i < 3; i++)
+        printf("%s\\n", ConsistingText(consisting[i]).UTF8String);
 }} }}
 ''')
-        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Foundation', str(tmp / 'probe.m'), '-o', str(app / 'Contents/MacOS/probe')], check=True)
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Foundation', '-licucore', *include_args(root), str(tmp / 'probe.m'),
+                        str(source_file(root, 'TSStatusBarCounting.m')), '-o', str(app / 'Contents/MacOS/probe')], check=True)
         def run(language, locale):
             out = subprocess.run([str(app / 'Contents/MacOS/probe'), '-AppleLanguages', f'({language})', '-AppleLocale', locale],
                                  capture_output=True, text=True, timeout=60)

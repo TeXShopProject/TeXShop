@@ -32,28 +32,32 @@ controller = source_file(root, 'TSGlyphPopoverController.m')
 # Mistakes the test must catch: name, (old, new) in the controller.
 MUTATIONS = {
     # The color the details had: a disabled control's text.
-    'disabled-color': ('Label(category, font, NSColor.labelColor', 'Label(category, font, NSColor.disabledControlTextColor'),
+    'disabled-color': ('NSTextField *value = TSInfoLabel(@"", font, NSColor.labelColor, identifier);',
+                       'NSTextField *value = TSInfoLabel(@"", font, NSColor.disabledControlTextColor, identifier);'),
     # The popover keeps a fixed width and cuts long names off.
-    'no-wrap': ('BOOL wraps = (width > maxWidth);', 'BOOL wraps = NO;'),
+    'no-wrap': ('    BOOL wraps = natural > width;', '    BOOL wraps = NO;'),
     # The surrogate pair is no longer shown beside the code point.
-    'no-surrogates': ('codePoint = [NSString stringWithFormat:@"%@ %@", codePoint, surrogates];', ';'),
+    'no-surrogates': ('    if (surrogates) codePoint = [NSString stringWithFormat:@"%@ %@", codePoint, surrogates];', ';'),
     # A variation sequence is taken for a character of several code points.
-    'no-variant': ('NSString *variant = (codePoints.count == 2) ? VariantDescription(codePoints[1].unsignedIntValue) : nil;', 'NSString *variant = nil;'),
-    # The table stretches to the width of the name and leaves its leading edge.
-    'table-stretch': ('    [grid setContentHuggingPriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];\n', ''),
+    'no-variant': ('NSString *modifier = (codePoints.count == 2) ? TSModifierDescription(codePoints[1].intValue) : nil;', 'NSString *modifier = nil;'),
+    # The table leaves the leading edge of the name: the column centers what it holds.
+    'table-centered': ('NSStackView *column = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeLeading, TSInfoPartGap, parts);',
+                       'NSStackView *column = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeCenterX, TSInfoPartGap, parts);'),
     # The code points of several characters break into lines inside a surrogate pair.
-    'break-anywhere': ('    if (separator.location != NSNotFound && NSMaxRange(separator) > range.location)', '    if (NO)'),
+    'break-anywhere': ('    return [self.codePointStarts containsIndex:charIndex];', '    return YES;'),
     # Closing one code point closes them all.
-    'close-all': ('        [self.openCodePoints removeObject:prefix];', '        [self.openCodePoints removeAllObjects];'),
+    'close-all': ('        [self.openCodePoints removeIndex:index];', '        [self.openCodePoints removeAllIndexes];'),
     # The words counted by the spelling checker again, which finds none in "あああ".
-    'spell-words': ('        words += TSStatusBarWordCount(text, range, nil);',
-                    '        words += (NSUInteger)MAX(0, [NSSpellChecker.sharedSpellChecker countWordsInString:[text substringWithRange:range] language:nil]);'),
+    'spell-words': ('    TSStatusBarCount(text, selected, NO, YES, &counts, nil);\n',
+                    '    TSStatusBarCount(text, selected, NO, YES, &counts, nil);\n'
+                    '    counts.selectedWords = (NSUInteger)MAX(0, [NSSpellChecker.sharedSpellChecker countWordsInString:selection language:nil]);\n'),
     # Lines counted by line feeds in the selection, as before.
-    'newline-lines': ('    counts.selectedLines = TSStatusBarSelectedLineCount(text, ranges);',
-                      '    counts.selectedLines = [selected componentsSeparatedByString:@"\\n"].count;'),
+    'newline-lines': ('    TSStatusBarCount(text, selected, NO, YES, &counts, nil);\n',
+                      '    TSStatusBarCount(text, selected, NO, YES, &counts, nil);\n'
+                      '    counts.selectedLines = [selection componentsSeparatedByString:@"\\n"].count;\n'),
     # Only the first of several selected ranges is counted and shown.
-    'first-range-only': ('    for (NSValue *value in ranges) {\n        NSRange range = value.rangeValue;\n        if (range.location > text.length',
-                         '    for (NSValue *value in [ranges subarrayWithRange:NSMakeRange(0, MIN(1u, ranges.count))]) {\n        NSRange range = value.rangeValue;\n        if (range.location > text.length'),
+    'first-range-only': ('    for (NSValue *value in ranges) {\n        NSRange range = value.rangeValue;\n        if (range.location >= text.length',
+                         '    for (NSValue *value in [ranges subarrayWithRange:NSMakeRange(0, MIN(1u, ranges.count))]) {\n        NSRange range = value.rangeValue;\n        if (range.location >= text.length'),
     # The abbreviations of the Character Viewer's table are not spelled out: CJK Unified Ideographs Ext. B stays in English.
     'no-abbreviations': ('TSUnicodeBlockNames.m', '@[@"\\\\bext\\\\.", @"extension"], ', ''),
     # Portuguese of Portugal takes the Brazilian names.
@@ -61,7 +65,15 @@ MUTATIONS = {
     # The table is read again for every name.
     'read-every-time': ('TSUnicodeBlockNames.m', '    if (!CachedTranslations)\n', ''),
     # A click on a disclosure triangle does not open the code point.
-    'no-open': ('        [self.openCodePoints addObject:prefix];', '        ;'),
+    'no-open': ('        [self.openCodePoints addIndex:index];', '        ;'),
+    # Control characters lose their names: TAB is "Unknown".
+    'no-control-names': ('    if ([pictureName hasPrefix:@"SYMBOL FOR "]) return [pictureName substringFromIndex:@"SYMBOL FOR ".length];\n', ''),
+    # The misspelled original name of U+FE18 ("BRAKCET") instead of its correction.
+    'no-correction': ('TSICUName(c, U_CHAR_NAME_ALIAS) ?: TSICUName(c, U_UNICODE_CHAR_NAME)', 'TSICUName(c, U_UNICODE_CHAR_NAME)'),
+    # The box of a glyph follows the line height only: stacked marks are cut off.
+    'ink-ignored': ('    if (CGRectIsNull(ink) || CGRectIsEmpty(ink)) return typographic;', '    return typographic;'),
+    # A glyph larger than the largest box is not drawn smaller: the popover grows past its width.
+    'no-shrink': ('round < 8 && MAX(', 'round < 0 && MAX('),
 }
 
 parser = argparse.ArgumentParser()
