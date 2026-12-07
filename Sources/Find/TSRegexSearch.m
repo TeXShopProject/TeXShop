@@ -313,8 +313,9 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
 }
 
 /// The match `matches[index]` with the groups that the search of the whole text gives it.
-/// - Without \G, inside the text, a search that starts where the match starts finds it so: what a match holds then
-///   depends on the text around it alone.
+/// - An empty match at the end of the text is searched from the start of the text.
+/// - Without \G, a search that starts where the match starts finds it so: what a match holds then depends on the text
+///   around it alone.
 /// - Otherwise (and when that search does not find it), the search starts at an earlier match and is taken only when it
 ///   finds that match first, as the search of the whole text did: from there on both go the same way. It goes back
 ///   one match, two, four and so on, and at last searches from the start of the text, which always finds it.
@@ -322,7 +323,11 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
                           result:(NSTextCheckingResult *_Nullable *_Nonnull)result
 {
     NSRange wanted = matches[index].rangeValue;
-    if (!self.pattern.dependsOnPreviousMatch && wanted.location < self.string.length) {
+    // At the end of the text, ICU may give an empty match other groups when its search did not start at the start
+    // of the text (\b reads otherwise there): that match is searched from the start, as the whole text was.
+    if (wanted.length == 0 && wanted.location == self.string.length)
+        return [self match:wanted searchedFrom:0 firstFinding:NSMakeRange(NSNotFound, 0) result:result];
+    if (!self.pattern.dependsOnPreviousMatch) {
         NSRange found = [self match:wanted searchedFrom:wanted.location firstFinding:NSMakeRange(NSNotFound, 0) result:result];
         if (found.location != NSNotFound)
             return found;
@@ -334,6 +339,16 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
             return found;
     }
     return [self match:wanted searchedFrom:0 firstFinding:NSMakeRange(NSNotFound, 0) result:result];
+}
+
+- (TSRegexFindReplacement *)replacementOfMatchWithRanges:(NSArray<NSValue *> *)ranges previousMatchEnd:(NSUInteger)previousMatchEnd
+                                            withTemplate:(TSRegexReplacementTemplate *)replacementTemplate
+{
+    NSParameterAssert(ranges.count > 0);
+    NSRange match = ranges.firstObject.rangeValue;
+    NSTextCheckingResult *_Nullable result = [self.pattern resultWithRanges:ranges];
+    NSString *text = [self textReplacingMatch:match result:result templateUsed:replacementTemplate previousMatchEnd:previousMatchEnd];
+    return [[TSRegexFindReplacement alloc] initWithRange:match string:text];
 }
 
 - (nullable TSRegexReplaceAllResult *)replaceEveryMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate

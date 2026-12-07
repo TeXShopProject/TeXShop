@@ -360,6 +360,19 @@ static inline BOOL TSIsQuickCharacter(unichar c)
     return self.findString.hash ^ self.options;
 }
 
+- (nullable NSTextCheckingResult *)resultWithRanges:(NSArray<NSValue *> *)ranges
+{
+    NSRegularExpression *_Nullable regex = self.regex;
+    NSUInteger count = ranges.count;
+    if (!regex || count == 0)
+        return nil;
+    NSMutableData *data = [NSMutableData dataWithLength:count * sizeof(NSRange)];
+    NSRange *groups = data.mutableBytes;
+    for (NSUInteger k = 0; k < count; k++)
+        groups[k] = ranges[k].rangeValue;
+    return [NSTextCheckingResult regularExpressionCheckingResultWithRanges:groups count:count regularExpression:(NSRegularExpression *)regex];
+}
+
 #pragma mark Matching
 
 - (void)enumerateMatchesInString:(NSString *)string

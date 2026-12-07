@@ -87,6 +87,12 @@ NS_SWIFT_NAME(RegexSearch)
                                                   withTemplate:(TSRegexReplacementTemplate *)replacementTemplate
     NS_SWIFT_NAME(replacementOfMatch(at:of:template:));
 
+/// Replace of a match whose groups are known, as Find All listed them: `ranges[0]` is the match, `ranges[k]` group k
+/// ({NSNotFound, 0} when it did not take part). `previousMatchEnd` is where OgreKit's \- starts.
+- (TSRegexFindReplacement *)replacementOfMatchWithRanges:(NSArray<NSValue *> *)ranges previousMatchEnd:(NSUInteger)previousMatchEnd
+                                            withTemplate:(TSRegexReplacementTemplate *)replacementTemplate
+    NS_SWIFT_NAME(replacementOfMatch(ranges:previousMatchEnd:template:));
+
 /// Replace of a selection made by hand: the first match inside the first selected range, as a search of that range
 /// finds it (OgreKit's \- is the text since the start of the range). Nil when there is none, and for a caret.
 - (nullable TSRegexFindReplacement *)replacementInSelectionWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate

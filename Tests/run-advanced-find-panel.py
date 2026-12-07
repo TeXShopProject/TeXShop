@@ -22,9 +22,14 @@ root = Path(__file__).resolve().parents[1]
 LANGUAGES = ['en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt', 'pt-PT', 'ro', 'zh_CN']
 
 MUTATIONS = {
+    'a selection made since the search keeps its match': ('TSAdvancedFindController.m', '    if (self.selectedMatch && left(self.selectedMatch.textView, self.selectedMatch.shown))\n        self.selectedMatch = nil;\n', ''),
+    'a selection made since Replace keeps the text put in': ('TSAdvancedFindController.m', '    if (self.replacedText && left(self.replacedText.textView, self.replacedText.shown))\n        self.replacedText = nil;\n', ''),
+    'a find string changed and back keeps the match': ('TSAdvancedFindController.m', '    self.selectedMatch = nil;\n    self.replacedText = nil;\n}', '}'),
+    'a match found after Replace is passed as the text put in': ('TSAdvancedFindController.m', '    self.replacedText = nil; // the match found', '    // the match found'),
+    'the search after Replace passes a match at the end of the text put in': ('TSAdvancedFindController.m', '    if (replaced)\n        includingSelection = YES;\n', ''),
     'Replace ignores the match the search selected': ('TSAdvancedFindController.m', '    TSSelectedMatch *_Nullable selected = [self selectedMatchForFind:find inTextView:textView];\n    TSRegexFindReplacement', '    TSSelectedMatch *_Nullable selected = nil;\n    TSRegexFindReplacement'),
     'Replace & Find replaces its own text again': ('TSAdvancedFindController.m', 'TSReplacedText *_Nullable done = [self replacedTextInTextView:textView];', 'TSReplacedText *_Nullable done = nil;'),
-    'the search after Replace goes on from the selection AppKit shows': ('TSAdvancedFindController.m', 'NSRange from = replaced ? replaced.inserted :', 'NSRange from = replaced ? textView.selectedRange :'),
+    'the search after Replace goes on from the selection AppKit shows': ('TSAdvancedFindController.m', 'NSRange from = replaced ? NSMakeRange(NSMaxRange(replaced.inserted), 0) :', 'NSRange from = replaced ? NSMakeRange(NSMaxRange(textView.selectedRange), 0) :'),
     'Replace & Find stops at the empty match it replaced': ('TSAdvancedFindController.m', 'if (skipped != NSNotFound && NSEqualRanges(found, NSMakeRange(skipped, 0))) {', 'if (NO) {'),
     'the panel floats above the document windows': ('TSAdvancedFindPanelController.m',
         'unless -updateWindowLevel says that it floats.\n    [self updateWindowLevel];\n', 'unless -updateWindowLevel says that it floats.\n'),

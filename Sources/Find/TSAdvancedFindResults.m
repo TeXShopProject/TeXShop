@@ -71,11 +71,11 @@ static const NSUInteger TSBeforeLength = 30, TSShownLength = 250;
 @interface TSAdvancedFindResults ()
 @property (nonatomic, readwrite, copy) NSArray<TSAdvancedFindResultItem *> *items;
 @property (nonatomic, readwrite, copy, nullable) NSArray<NSValue *> *scopeRanges;
-@property (nonatomic, copy, nullable) NSString *lineEnding;
+@property (nonatomic, readwrite, copy, nullable) NSString *lineEnding;
 @property (nonatomic, strong, nullable) TSLineStarts *lines;
 /// Counts the edits; a search whose text has been edited since is dropped.
 @property (nonatomic) NSUInteger editCount;
-@property (nonatomic) BOOL editedSinceSearch;
+@property (nonatomic, readwrite) BOOL editedSinceSearch;
 /// The newest search; an older one stops (read from the search's queue, hence atomic).
 @property (atomic) NSUInteger searchGeneration;
 @end

@@ -41,10 +41,16 @@ NSString *TSAdvancedFindPatternFindingText(NSString *text, TSRegexFindOptions op
 
 NSNotificationName const TSAdvancedFindTaskDidChangeNotification = @"TSAdvancedFindTaskDidChange";
 
-/// The key of the matches of a search of the whole text for `find` in the text storage's cache.
+/// The key of the matches of a search for `pattern`, its find string put in `lineEnding`, in the text storage's cache.
+static NSString *TSMatchKey(TSRegexFindPattern *pattern, NSString *_Nullable lineEnding)
+{
+    return [NSString stringWithFormat:@"%lu\x1f%@\x1f%@", (unsigned long)pattern.options, lineEnding ?: @"", pattern.findString];
+}
+
+/// The same for a search of the whole text for `find`.
 NSString *TSMatchCacheKey(TSRegexSearch *find)
 {
-    return [NSString stringWithFormat:@"%lu\x1f%@\x1f%@", (unsigned long)find.pattern.options, find.lineEnding ?: @"", find.pattern.findString];
+    return TSMatchKey(find.pattern, find.lineEnding);
 }
 
 /// Where `range` is in `ranges`, which are in order; NSNotFound when it is not there.
@@ -60,22 +66,28 @@ static NSUInteger TSIndexOfRange(NSArray<NSValue *> *ranges, NSRange range)
 }
 
 /// A match that a search selected in a text view (Find Next or Previous, a row of Find All): what Replace replaces
-/// while the text, the search and the selection stay as they were. AppKit may widen the selection to whole characters;
-/// `matches[index]` is the match itself, among the matches of the whole text it was found in.
+/// while the text, the search and the selection stay as they were; any other selection made since drops it.
+/// AppKit may widen the selection to whole characters; `match` is the match itself.
+/// Find Next and Previous keep it as `matches[index]`, among the matches of the whole text it was found in; a row keeps
+/// the groups it was listed with (`groups`) and where OgreKit's \- starts for it (`previousEnd`).
 @interface TSSelectedMatch : NSObject
 @property (nonatomic, weak, nullable) NSTextView *textView;
 @property (nonatomic) NSUInteger version;
 @property (nonatomic, copy) NSString *key;
-@property (nonatomic, copy) NSArray<NSValue *> *matches;
+@property (nonatomic) NSRange match;
+@property (nonatomic, copy, nullable) NSArray<NSValue *> *matches;
 @property (nonatomic) NSUInteger index;
+@property (nonatomic, copy, nullable) NSArray<NSValue *> *groups;
+@property (nonatomic) NSUInteger previousEnd;
 @property (nonatomic) NSRange shown;
 @end
 
 @implementation TSSelectedMatch
 @end
 
-/// The text that Replace put in place of a match, while it stays selected and nothing else changed: Replace & Find
-/// does not replace it again, but goes on from its end (an empty match replaced is found there again: it is passed).
+/// The text that Replace put in place of a match, while it stays selected and nothing else changed (another selection
+/// made since, or a match found since, drops it): Replace & Find does not replace it again, but goes on from its end
+/// (an empty match replaced is found there again: it is passed).
 @interface TSReplacedText : NSObject
 @property (nonatomic, weak, nullable) NSTextView *textView;
 @property (nonatomic) NSUInteger version;
@@ -96,6 +108,7 @@ static NSUInteger TSIndexOfRange(NSArray<NSValue *> *ranges, NSRange range)
 @implementation TSAdvancedFindController
 
 static __weak id<TSTeXRootSearchActions> TSTeXRootSearchTarget;
+static void *TSSearchChangedContext = &TSSearchChangedContext;
 
 + (nullable id<TSTeXRootSearchActions>)texRootSearchTarget { return TSTeXRootSearchTarget; }
 + (void)setTexRootSearchTarget:(nullable id<TSTeXRootSearchActions>)target { TSTeXRootSearchTarget = target; }
@@ -118,8 +131,47 @@ static __weak id<TSTeXRootSearchActions> TSTeXRootSearchTarget;
         _settings = settings;
         _beepHandler = ^{ NSBeep(); };
         _sheetDelay = 0.4;
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(textViewDidChangeSelection:)
+                                                   name:NSTextViewDidChangeSelectionNotification object:nil];
+        [settings addObserver:self forKeyPath:@"findString" options:0 context:TSSearchChangedContext];
+        [settings addObserver:self forKeyPath:@"options" options:0 context:TSSearchChangedContext];
     }
     return self;
+}
+
+- (void)dealloc
+{
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    [_settings removeObserver:self forKeyPath:@"findString" context:TSSearchChangedContext];
+    [_settings removeObserver:self forKeyPath:@"options" context:TSSearchChangedContext];
+}
+
+/// A selection made in the text view since a search selected a match or Replace its text (by hand, or by any action
+/// but those): the match or the text kept for Replace is not the selection any more, even if the same range is
+/// selected again later.
+- (void)textViewDidChangeSelection:(NSNotification *)notification
+{
+    NSTextView *textView = notification.object;
+    BOOL (^left)(NSTextView *_Nullable, NSRange) = ^BOOL(NSTextView *_Nullable kept, NSRange shown) {
+        return kept == textView && (textView.selectedRanges.count != 1 || !NSEqualRanges(textView.selectedRange, shown));
+    };
+    if (self.selectedMatch && left(self.selectedMatch.textView, self.selectedMatch.shown))
+        self.selectedMatch = nil;
+    if (self.replacedText && left(self.replacedText.textView, self.replacedText.shown))
+        self.replacedText = nil;
+}
+
+/// The find string or the options changed, even if they are changed back later: what a search selected before is
+/// not kept for Replace.
+- (void)observeValueForKeyPath:(nullable NSString *)keyPath ofObject:(nullable id)object
+                        change:(nullable NSDictionary<NSKeyValueChangeKey, id> *)change context:(nullable void *)context
+{
+    if (context != TSSearchChangedContext) {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+        return;
+    }
+    self.selectedMatch = nil;
+    self.replacedText = nil;
 }
 
 - (void)setRunningTask:(nullable TSAdvancedFindTask *)runningTask
@@ -329,8 +381,11 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
         return NO;
     // The search goes on from the match or the text that the panel selected itself, not from the selection AppKit
     // made of it, which may take in whole characters.
+    // After Replace, the matches from the end of the text put in are taken, also one that starts there.
     TSSelectedMatch *_Nullable selected = replaced ? nil : [self selectedMatchForFind:find inTextView:textView];
-    NSRange from = replaced ? replaced.inserted : selected ? selected.matches[selected.index].rangeValue : NSMakeRange(NSNotFound, 0);
+    NSRange from = replaced ? NSMakeRange(NSMaxRange(replaced.inserted), 0) : selected ? selected.match : NSMakeRange(NSNotFound, 0);
+    if (replaced)
+        includingSelection = YES;
     if (self.settings.startsFromTop && forward) {
         from = NSMakeRange(0, 0);
         includingSelection = YES;
@@ -357,6 +412,7 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
         [self report:TSLocalized(@"AdvancedFind.NotFound", @"Not found") isError:NO];
         return NO;
     }
+    self.replacedText = nil; // the match found is replaced by the next press, not passed as the text put in
     textView.selectedRange = found;
     [self noteMatch:found among:matches ofFind:find inTextView:textView];
     [textView scrollRangeToVisible:found];
@@ -383,17 +439,45 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
     selected.textView = textView;
     selected.version = [self versionOfTextView:textView];
     selected.key = TSMatchCacheKey(find);
+    selected.match = match;
     selected.matches = matches;
     selected.index = index;
     selected.shown = textView.selectedRange;
     self.selectedMatch = selected;
 }
 
-- (void)noteSelectedMatch:(NSRange)match inTextView:(NSTextView *)textView
+- (void)noteItem:(TSAdvancedFindResultItem *)item ofResults:(TSAdvancedFindResults *)results inTextView:(NSTextView *)textView
 {
+    self.selectedMatch = nil;
+    self.replacedText = nil;
+    // Only a row of a list made of the text as it is, by the search the panel holds now: the groups it was listed
+    // with are those of the match. Any other row is a selection as one made by hand.
+    NSUInteger index = [results.items indexOfObjectIdenticalTo:item];
     TSRegexSearch *find = [self searchForTextView:textView inSelection:NO quiet:YES];
-    if (find)
-        [self noteMatch:match among:[self matchesOfFind:find inTextView:textView] ofFind:find inTextView:textView];
+    NSRange match = item.foundRanges.firstObject.rangeValue;
+    if (index == NSNotFound || item.isStale || results.editedSinceSearch || results.textStorage != textView.textStorage
+        || !find || ![TSMatchKey(results.pattern, results.lineEnding) isEqualToString:TSMatchCacheKey(find)]
+        || !NSEqualRanges(match, item.currentRange))
+        return;
+    // OgreKit's \- from the end of the row before, as in Replace All; in a selection, not before the start of the
+    // range searched that holds the match.
+    NSUInteger previousEnd = index > 0 ? NSMaxRange(results.items[index - 1].foundRanges.firstObject.rangeValue) : 0;
+    for (NSValue *value in results.scopeRanges ?: @[]) {
+        NSRange scope = value.rangeValue;
+        if (match.location >= scope.location && NSMaxRange(match) <= NSMaxRange(scope)) {
+            previousEnd = MAX(previousEnd, scope.location);
+            break;
+        }
+    }
+    TSSelectedMatch *selected = [TSSelectedMatch new];
+    selected.textView = textView;
+    selected.version = [self versionOfTextView:textView];
+    selected.key = TSMatchCacheKey(find);
+    selected.match = match;
+    selected.groups = item.foundRanges;
+    selected.previousEnd = previousEnd;
+    selected.shown = textView.selectedRange;
+    self.selectedMatch = selected;
 }
 
 /// The match kept for Replace, while the text view shows it selected and neither the text nor the search changed.
@@ -530,8 +614,13 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
         return NO;
     TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:self.settings.replaceString pattern:find.pattern syntax:self.settings.replacementSyntax];
     TSSelectedMatch *_Nullable selected = [self selectedMatchForFind:find inTextView:textView];
-    TSRegexFindReplacement *_Nullable replacement = selected ? [find replacementOfMatchAtIndex:selected.index of:selected.matches withTemplate:template]
-                                                             : [find replacementInSelectionWithTemplate:template];
+    TSRegexFindReplacement *_Nullable replacement;
+    if (selected.groups)
+        replacement = [find replacementOfMatchWithRanges:(NSArray<NSValue *> *)selected.groups previousMatchEnd:selected.previousEnd withTemplate:template];
+    else if (selected.matches)
+        replacement = [find replacementOfMatchAtIndex:selected.index of:(NSArray<NSValue *> *)selected.matches withTemplate:template];
+    else
+        replacement = [find replacementInSelectionWithTemplate:template];
     if (!replacement) {
         if (!quietly)
             self.beepHandler();

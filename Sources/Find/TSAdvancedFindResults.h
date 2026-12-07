@@ -49,6 +49,10 @@ NS_SWIFT_NAME(AdvancedFindResults)
 /// The find string as the user typed it, for the list to show.
 @property (nonatomic, readonly, copy) NSString *findString;
 @property (nonatomic, readonly) TSRegexFindPattern *pattern;
+/// The line ending the find string was put in; nil when it was not.
+@property (nonatomic, readonly, copy, nullable) NSString *lineEnding;
+/// The text was edited since the items were found: their groups may be those of another text.
+@property (nonatomic, readonly) BOOL editedSinceSearch;
 /// The ranges searched in, moved by the edits; nil for the whole text.
 @property (nonatomic, readonly, copy, nullable) NSArray<NSValue *> *scopeRanges;
 @property (nonatomic, readonly, copy) NSArray<TSAdvancedFindResultItem *> *items;

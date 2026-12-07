@@ -16,6 +16,8 @@ find_dir = root / 'Sources/Find'
 frameworks = root / 'Frameworks'
 
 MUTATIONS = {
+    'the empty match at the end of the text is searched from where it is': ('TSRegexSearch.m', 'if (wanted.length == 0 && wanted.location == self.string.length)\n        return', 'if (NO)\n        return'),
+    'the groups given are not used': ('TSRegexSearch.m', 'NSTextCheckingResult *_Nullable result = [self.pattern resultWithRanges:ranges];', 'NSTextCheckingResult *_Nullable result = nil;'),
     'yen signs are kept': ('TSRegexFindPattern.m', 'if (!(options & TSRegexFindYenIsBackslash) ||', 'if (YES ||'),
     'escaped digits are text': ('TSRegexReplacementTemplate.m', 'if (TSIsDigit(n)) {', 'if (NO) {'),
     'OgreKit text before the match is dropped': ('TSRegexReplacementTemplate.m', '                [output appendString:[string substringToIndex:matchRange.location]];\n', ''),

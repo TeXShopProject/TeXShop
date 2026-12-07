@@ -19,6 +19,9 @@ NS_SWIFT_NAME(RegexFindPattern)
 /// Whether a match may depend on where the match before it ended: \G in the regular expression (also inside a set,
 /// where it is no anchor).
 @property (nonatomic, readonly) BOOL dependsOnPreviousMatch;
+/// A result of the regular expression with the match and groups `ranges` (as a search gave them), for a replacement
+/// template; nil for plain text.
+- (nullable NSTextCheckingResult *)resultWithRanges:(NSArray<NSValue *> *)ranges;
 
 /// Compiles the find string. Fails with TSRegexFindErrorEmptyFindString or TSRegexFindErrorInvalidPattern.
 - (nullable instancetype)initWithFindString:(NSString *)findString options:(TSRegexFindOptions)options error:(NSError **)error NS_DESIGNATED_INITIALIZER;

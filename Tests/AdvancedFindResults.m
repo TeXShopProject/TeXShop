@@ -11,6 +11,8 @@
 #import "TSAdvancedFindPanelController+Private.h"
 #import "TSAdvancedFindTextView.h"
 #import "TSAdvancedFindHighlights.h"
+#import "TSAdvancedFindMatchCache.h"
+#import "TSAdvancedFindController+Private.h"
 
 static int failures;
 static void Check(BOOL ok, NSString *what)
@@ -878,6 +880,40 @@ static void TestLargeDocument(void)
             Check(listed && shown && replaced && [rowDocument.storage.string isEqualToString:row[4]],
                   [NSString stringWithFormat:@"Replace after choosing the second row of %@: %@", row[1], rowDocument.storage.string]);
         }
+        // A row of Find All in a selection: its match with the groups it was listed with, \- from the start of the
+        // selection; the matches of the whole text are not searched for.
+        NSArray *inSelection = @[@[@"\\G(b)|(b)", @"<$1:$2>", @(TSRegexReplacementSyntaxICU), @"a <b:>"],
+                                 @[@"\\G(?=b)", @"X", @(TSRegexReplacementSyntaxICU), @"a Xb"],
+                                 @[@"[ab]", @"<\\->", @(TSRegexReplacementSyntaxOgreKit), @"a <>"]];
+        for (NSArray *row in inSelection) {
+            TestDocument *rowDocument = [[TestDocument alloc] initWithText:@"a b"];
+            finder.settings.options = (TSRegexFindDefaultOptions | TSRegexFindRegularExpression) & ~TSRegexFindIgnoreEmptyMatches;
+            finder.settings.findString = row[0];
+            finder.settings.replaceString = row[1];
+            finder.settings.replacementSyntax = (TSRegexReplacementSyntax)[row[2] integerValue];
+            finder.settings.inSelection = YES;
+            rowDocument.upper.selectedRange = NSMakeRange(2, 1);
+            BOOL listed = TSTestPerform(finder, TSAdvancedFindActionFindAll, rowDocument.upper) && rowPanel.resultsView.results.items.count == 1;
+            finder.settings.inSelection = NO;
+            BOOL shown = [rowPanel.resultsView showItemAtRow:0];
+            TSRegexSearch *whole = [[TSRegexSearch alloc] initWithString:rowDocument.storage.string pattern:rowPanel.resultsView.results.pattern
+                                                              lineEnding:nil selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
+            BOOL unsearched = [[TSAdvancedFindMatchCache cacheForTextStorage:rowDocument.storage] matchesForKey:TSMatchCacheKey(whole)] == nil;
+            BOOL replaced = [finder performAction:TSAdvancedFindActionReplace inTextView:rowDocument.upper];
+            Check(listed && shown && unsearched && replaced && [rowDocument.storage.string isEqualToString:row[3]],
+                  [NSString stringWithFormat:@"Replace after choosing the row of %@ found in a selection: %@ (whole text searched: %d)", row[0], rowDocument.storage.string, !unsearched]);
+        }
+        // A row of a search the panel no longer holds is a selection made by hand.
+        TestDocument *older = [[TestDocument alloc] initWithText:@"a b"];
+        finder.settings.findString = @"(?=a)|(?=b)";
+        finder.settings.replaceString = @"X";
+        finder.settings.replacementSyntax = TSRegexReplacementSyntaxICU;
+        BOOL listedOlder = TSTestPerform(finder, TSAdvancedFindActionFindAll, older.upper) && rowPanel.resultsView.results.items.count == 2;
+        finder.settings.findString = @"\\b";
+        [rowPanel.resultsView showItemAtRow:1];
+        BOOL replacedOlder = [finder performAction:TSAdvancedFindActionReplace inTextView:older.upper];
+        Check(listedOlder && !replacedOlder && [older.storage.string isEqualToString:@"a b"],
+              [NSString stringWithFormat:@"a row of an older search is not replaced as a match (%@)", older.storage.string]);
     }
 
     // About 8 MB with 200000 matches, through the controller and the panel's list: the search, the list and its
