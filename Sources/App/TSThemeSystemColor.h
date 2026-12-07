@@ -162,19 +162,49 @@ static inline NSAppearance *_Nullable TSThemeFillBackground(NSTextView *_Nullabl
     return TSThemeInactiveSelectionAppearance(view, themeText);
 }
 
-// Draws a range of glyphs in parts, in order: draw is given each part and whether it is selected in the view.
+// The index of the first of the selected ranges of a view (in order, apart from each other, as a text view keeps them)
+// that ends after a character, or the count of the ranges.
+static inline NSUInteger TSThemeFirstSelectionAfter(NSArray<NSValue *> *ranges, NSUInteger location)
+{
+    NSUInteger low = 0, high = ranges.count;
+    while (low < high) {
+        NSUInteger middle = (low + high) / 2;
+        if (NSMaxRange(ranges[middle].rangeValue) <= location)
+            low = middle + 1;
+        else
+            high = middle;
+    }
+    return low;
+}
+
+// Draws a range of glyphs in parts, in order: draw is given each part and whether it is selected in the view. A glyph
+// is selected where the first of its characters is, the one whose attributes AppKit draws it with: a ligature of which
+// only a later character is selected is not. Only the selected ranges within the characters of the glyphs are read.
 static inline void TSThemeDrawBySelection(NSLayoutManager *manager, NSTextView *_Nullable view, NSRange glyphs, void (NS_NOESCAPE ^draw)(NSRange part, BOOL selected))
 {
     NSUInteger at = glyphs.location, end = NSMaxRange(glyphs);
-    for (NSValue *value in view.selectedRanges ?: @[]) {
-        NSRange selected = [manager glyphRangeForCharacterRange:value.rangeValue actualCharacterRange:NULL];
-        NSRange part = NSIntersectionRange(selected, NSMakeRange(at, end - at));
-        if (part.length == 0)
+    if (glyphs.length == 0)
+        return;
+    NSRange characters = [manager characterRangeForGlyphRange:glyphs actualGlyphRange:NULL];
+    NSArray<NSValue *> *ranges = view.selectedRanges ?: @[];
+    for (NSUInteger index = TSThemeFirstSelectionAfter(ranges, characters.location); index < ranges.count; index++) {
+        NSRange selected = ranges[index].rangeValue;
+        if (selected.location >= NSMaxRange(characters))
+            break;
+        if (selected.length == 0)
             continue;
-        if (part.location > at)
-            draw(NSMakeRange(at, part.location - at), NO);
-        draw(part, YES);
-        at = NSMaxRange(part);
+        NSRange shown = [manager glyphRangeForCharacterRange:selected actualCharacterRange:NULL];
+        NSUInteger first = MAX(shown.location, at), last = MIN(NSMaxRange(shown), end);
+        while (first < last && [manager characterIndexForGlyphAtIndex:first] < selected.location)
+            first++;
+        while (last > first && [manager characterIndexForGlyphAtIndex:last - 1] >= NSMaxRange(selected))
+            last--;
+        if (first >= last)
+            continue;
+        if (first > at)
+            draw(NSMakeRange(at, first - at), NO);
+        draw(NSMakeRange(first, last - first), YES);
+        at = last;
     }
     if (end > at)
         draw(NSMakeRange(at, end - at), NO);
@@ -183,9 +213,14 @@ static inline void TSThemeDrawBySelection(NSLayoutManager *manager, NSTextView *
 // Whether any character of a range is selected in a view.
 static inline BOOL TSThemeIsSelected(NSTextView *_Nullable view, NSRange range)
 {
-    for (NSValue *value in view.selectedRanges ?: @[])
-        if (NSIntersectionRange(value.rangeValue, range).length > 0)
+    NSArray<NSValue *> *ranges = view.selectedRanges ?: @[];
+    for (NSUInteger index = TSThemeFirstSelectionAfter(ranges, range.location); index < ranges.count; index++) {
+        NSRange selected = ranges[index].rangeValue;
+        if (selected.location >= NSMaxRange(range))
+            break;
+        if (NSIntersectionRange(selected, range).length > 0)
             return YES;
+    }
     return NO;
 }
 
