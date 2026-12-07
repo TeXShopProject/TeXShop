@@ -580,14 +580,18 @@ static const CGFloat TSSidebarWidth = 240;
     NSInteger row = [self.setTable rowForView:field];
     if (row < 0)
         return;
-    NSString *old = self.setNames[(NSUInteger)row], *new = field.stringValue;
+    // The names are composed (NFC) as the library lists them, so that a name typed with a combining mark is the same name.
+    NSString *old = self.setNames[(NSUInteger)row], *new = field.stringValue.precomposedStringWithCanonicalMapping;
     NSError *error = nil;
     if (![self.library renameSetNamed:old to:new error:&error]) {
         field.stringValue = old;
         [self showStatus:error.localizedDescription error:YES];
         return;
     }
-    self.selectedSetName = new;
+    // The set shown keeps its rules under the new name; another set renamed is shown as any set chosen.
+    NSString *_Nullable shown = self.selectedSetName;
+    if (shown != nil && [shown isEqualToString:old])
+        self.selectedSetName = new;
     self.setNames = self.library.setNames;
     [self.setTable reloadData];
     [self selectSetNamed:new];

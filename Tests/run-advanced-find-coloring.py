@@ -110,6 +110,11 @@ MUTATIONS = {
     'the save of the typing is not looked at': ('TSMultipleReplaceWindowController.m',
         '    return [self.ruleTable commitEditing] && !self.saveFailed;', '    return [self.ruleTable commitEditing];'),
     'an earlier failed save refuses the menu': ('TSMultipleReplaceWindowController.m', '    self.saveFailed = NO;\n    return', '    return'),
+    # A set renamed in the list, then used from the menu (ninth audit 1 and 2)
+    'another set renamed takes the place of the set shown': ('TSMultipleReplaceWindowController.m',
+        '    if (shown != nil && [shown isEqualToString:old])\n        self.selectedSetName = new;', '    self.selectedSetName = new;'),
+    'a name typed with a combining mark is kept as typed': ('TSMultipleReplaceWindowController.m',
+        '*new = field.stringValue.precomposedStringWithCanonicalMapping;', '*new = field.stringValue;'),
     # Changes made while a cell is typed in; Escape while composing (third audit 1 and its notes)
     'a check box changes the rule as it was before the typing': ('TSMultipleReplaceRuleTable.m',
         '    if (![self commitEditing]) {\n        box.state = ', '    if (NO) {\n        box.state = '),

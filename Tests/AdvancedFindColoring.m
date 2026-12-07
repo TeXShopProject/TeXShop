@@ -1367,6 +1367,114 @@ static void TestMenuWhileTyping(void)
     [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
 }
 
+/// Renames a set in the list as the user does: its name field, typed in, and Return.
+static void RenameInList(TSMultipleReplaceWindowController *window, NSString *from, NSString *to)
+{
+    id list = [window valueForKey:@"setTable"];
+    NSTableView *sets = [list isKindOfClass:[NSTableView class]] ? list : nil;
+    NSTextField *field = nil;
+    for (NSInteger row = 0; row < sets.numberOfRows && !field; row++) {
+        NSView *cell = [sets viewAtColumn:0 row:row makeIfNecessary:YES];
+        for (NSView *view in cell.subviews)
+            if ([view isKindOfClass:[NSTextField class]] && [((NSTextField *)view).stringValue isEqualToString:from])
+                field = (NSTextField *)view;
+    }
+    NSWindow *panel = window.window;
+    [panel makeFirstResponder:field];
+    NSResponder *responder = panel.firstResponder;
+    NSTextView *editor = field && [responder isKindOfClass:[NSTextView class]] ? (NSTextView *)responder : nil;
+    [editor setSelectedRange:NSMakeRange(0, editor.string.length)];
+    [editor insertText:to replacementRange:editor.selectedRange];
+    [editor keyDown:Key(panel, @"\r", 36)];
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+}
+
+/// A set renamed in the list, then used from Find > Multiple Replace while the set shown is typed in: another set
+/// renamed is shown with its own rules (the typing goes in it, not in the set shown before); a name typed with a
+/// combining mark is the name the menu gives, so that the set shown is saved first, or not used when it cannot be.
+static void TestRenameThenMenu(void)
+{
+    TSRegexMultipleReplace *(^set)(NSString *, NSString *) = ^TSRegexMultipleReplace *(NSString *find, NSString *replace) {
+        return [[TSRegexMultipleReplace alloc] initWithRules:@[Rule(find, replace, NO, YES)] textualOptions:TSRegexFindDefaultOptions
+                                    regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
+                                           replacementSyntax:TSRegexReplacementSyntaxICU];
+    };
+    NSTextView *view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 300, 80)];
+    view.allowsUndo = YES;
+    view.richText = NO;
+    NSWindow *document = [[NSWindow alloc] initWithContentRect:view.frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    document.contentView = view;
+    TSAdvancedFindController.testTargetTextView = view;
+    TSMultipleReplaceLibrary *(^makeLibrary)(void) = ^TSMultipleReplaceLibrary *{
+        TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:TemporaryDirectory()];
+        library.usesTrash = NO;
+        [library saveSet:set(@"token", @"OLD") named:@"Rules" error:NULL];
+        return library;
+    };
+    void (^apply)(TSMultipleReplaceMenu *, NSString *) = ^(TSMultipleReplaceMenu *menu, NSString *name) {
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:name action:@selector(applySet:) keyEquivalent:@""];
+        item.representedObject = name;
+        [menu applySet:item];
+        TSTestWaitForTask(menu.findController, 60);
+    };
+
+    // Other, not shown, renamed: it is shown with its own rule, and what is typed goes in it.
+    TSMultipleReplaceLibrary *library = makeLibrary();
+    [library saveSet:set(@"other", @"KEEP") named:@"Other" error:NULL];
+    TSMultipleReplaceMenu *menu = [[TSMultipleReplaceMenu alloc] initWithFindController:MakeController() library:library];
+    TSMultipleReplaceWindowController *window = menu.windowController;
+    [window reloadSets];
+    [window selectSetNamed:@"Rules"];
+    [window.window.contentView layoutSubtreeIfNeeded];
+    RenameInList(window, @"Other", @"Renamed");
+    Check([window.selectedSetName isEqualToString:@"Renamed"] && [window.ruleTable.set.rules[0].findString isEqualToString:@"other"],
+          [NSString stringWithFormat:@"another set renamed is shown with its own rules (%@, %@)", window.selectedSetName, window.ruleTable.set.rules[0].findString]);
+    view.string = @"token other";
+    TypeInRule(window, @"replace", 0, @"NEW", YES);
+    apply(menu, @"Renamed");
+    TSRegexMultipleReplace *renamed = [library setNamed:@"Renamed" error:NULL], *rules = [library setNamed:@"Rules" error:NULL];
+    Check([view.string isEqualToString:@"token NEW"] && [renamed.rules[0].findString isEqualToString:@"other"] && [renamed.rules[0].replaceString isEqualToString:@"NEW"]
+          && [rules.rules[0].findString isEqualToString:@"token"] && [rules.rules[0].replaceString isEqualToString:@"OLD"],
+          [NSString stringWithFormat:@"the menu applies the set renamed as typed, and Rules is not written in it (%@; %@ → %@)", view.string,
+                                     renamed.rules[0].findString, renamed.rules[0].replaceString]);
+    [window.window makeFirstResponder:window.ruleTable.tableView];
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+
+    // The set shown renamed が, composed or with a combining mark: the menu's が is that set.
+    for (NSString *typed in @[@"が", @"が"]) {
+        for (NSNumber *writable in @[@YES, @NO]) {
+            NSString *form = [NSString stringWithFormat:@"%@, %@", typed.length == 1 ? @"composed" : @"combining mark", writable.boolValue ? @"writable" : @"0555"];
+            library = makeLibrary();
+            menu = [[TSMultipleReplaceMenu alloc] initWithFindController:MakeController() library:library];
+            window = menu.windowController;
+            [window reloadSets];
+            [window selectSetNamed:@"Rules"];
+            [window.window.contentView layoutSubtreeIfNeeded];
+            RenameInList(window, @"Rules", typed);
+            NSString *listed = library.setNames.firstObject ?: @"";
+            Check([listed isEqualToString:@"が"] && [window.selectedSetName isEqualToString:listed],
+                  [NSString stringWithFormat:@"%@: the set shown has the name the library lists (%lu, %lu)", form,
+                                             (unsigned long)window.selectedSetName.length, (unsigned long)listed.length]);
+            view.string = @"token";
+            TypeInRule(window, @"replace", 0, @"NEW", YES);
+            if (!writable.boolValue)
+                SetWritable(library.directory, NO);
+            apply(menu, listed);
+            NSString *saved = [library setNamed:listed error:NULL].rules[0].replaceString;
+            if (writable.boolValue)
+                Check([view.string isEqualToString:@"NEW"] && [saved isEqualToString:@"NEW"],
+                      [NSString stringWithFormat:@"%@: the menu saves the set shown and applies it as typed (%@, %@)", form, view.string, saved]);
+            else
+                Check([view.string isEqualToString:@"token"] && [saved isEqualToString:@"OLD"] && [window.ruleTable.set.rules[0].replaceString isEqualToString:@"NEW"],
+                      [NSString stringWithFormat:@"%@: the menu applies nothing when the set shown cannot be saved (%@, %@)", form, view.string, saved]);
+            SetWritable(library.directory, YES);
+            [window.window makeFirstResponder:window.ruleTable.tableView];
+            [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+        }
+    }
+    TSAdvancedFindController.testTargetTextView = nil;
+}
+
 #pragma mark Layout and images
 
 /// Windows that are never shown do not draw buttons; each button's own cell is drawn at its measured frame (the
@@ -1539,6 +1647,7 @@ int main(int argc, const char *argv[])
             TestEscapeWhileComposing();
             TestChangesWhileTyping();
             TestMenuWhileTyping();
+            TestRenameThenMenu();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"layout"]) {
             TestMessagesFit(language);
