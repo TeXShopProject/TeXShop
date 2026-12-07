@@ -3,8 +3,9 @@
 // replacement strings as the engine reads them, the brackets that pair up, the real named groups (also the engine's),
 // the marks of OgreKit's differences from the one table, bracket matching in the find field, the message line, the
 // panel and the rule table in every language, with images, and the source's theme, font and TeX coloring in the
-// fields and the rules (light and dark, a change of theme, syntax coloring off). Built by
-// Tests/run-advanced-find-coloring.py; no window is ever shown and the defaults stay in memory.
+// fields and the rules (light and dark, a change of theme, syntax coloring off; the rules of a theme darker or lighter
+// than the table in the table's text color, with only the marks; the cells of a rule while and after it is typed
+// in). Built by Tests/run-advanced-find-coloring.py; no window is ever shown and the defaults stay in memory.
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSAdvancedFindPanelController+Private.h"
@@ -13,6 +14,9 @@
 #import "TSMultipleReplaceLibrary.h"
 #import "TSRegexOnigmoIncompatibility.h"
 #import "TSAdvancedFindFieldStyle.h"
+#import "TSMultipleReplaceMenu.h"
+#import "TSAdvancedFindTextView.h"
+#import "AdvancedFindTaskWait.h"
 
 static int failures;
 static void Check(BOOL ok, NSString *what)
@@ -760,6 +764,717 @@ static void TestThemedRules(void)
     [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
 }
 
+/// Every character of a cell in the table's text color.
+static BOOL InTableTextColor(NSAttributedString *cell)
+{
+    for (NSUInteger index = 0; index < cell.length; index++)
+        if (!SameColor(CellColor(cell, index), NSColor.labelColor) || [cell attribute:NSUnderlineStyleAttributeName atIndex:index effectiveRange:NULL])
+            return NO;
+    return cell.length > 0;
+}
+
+/// A mark of an error or of what OgreKit reads otherwise at `index`: in the color of the mark, underlined in it with
+/// a single line (an error) or a thick dotted line (what OgreKit reads otherwise).
+static BOOL MarkedAt(NSAttributedString *cell, NSUInteger index, TSSyntaxRole role)
+{
+    NSDictionary<NSAttributedStringKey, id> *mark = [[TSAdvancedFindFieldStyle styleForAppearance:[NSAppearance appearanceNamed:NSAppearanceNameAqua]].fieldScheme
+                                                      attributesForRole:role];
+    NSNumber *line = role == TSSyntaxRoleInvalid ? @(NSUnderlineStyleSingle) : @(NSUnderlineStyleThick | NSUnderlinePatternDot);
+    return index < cell.length && mark.count > 0 && [cell attribute:NSUnderlineColorAttributeName atIndex:index effectiveRange:NULL] == mark[NSUnderlineColorAttributeName]
+        && CellColor(cell, index) == mark[NSForegroundColorAttributeName]
+        && [[cell attribute:NSUnderlineStyleAttributeName atIndex:index effectiveRange:NULL] isEqual:line];
+}
+
+/// A theme whose background is dark in a light window, or light in a dark one: its colors, made for its own background,
+/// are not drawn on the rows of the table, which have the table's. The rules take the table's text color, with the marks
+/// of errors and of what OgreKit reads otherwise; a theme as light or as dark as the table colors them as before.
+static void TestRulesOnTheTable(void)
+{
+    NSAppearance *aqua = [NSAppearance appearanceNamed:NSAppearanceNameAqua], *darkAqua = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    TSAdvancedFindFieldStyle *(^style)(NSColor *) = ^TSAdvancedFindFieldStyle *(NSColor *background) {
+        return [[TSAdvancedFindFieldStyle alloc] initWithScheme:[[TSSyntaxColorScheme alloc] initWithTheme:LightTheme dark:NO] texOptions:[TSSyntaxTeXOptions new]
+                                                           font:nil textColor:nil backgroundColor:background insertionPointColor:nil];
+    };
+    TSAdvancedFindFieldStyle *light = style(ThemeColor(Theme(@"SolarizedLite"), @"EditorBackground")), *dark = style(ThemeColor(Theme(@"Dracula"), @"EditorBackground"));
+    TSAdvancedFindFieldStyle *none = style(nil);
+    Check([light matchesAppearance:aqua] && ![light matchesAppearance:darkAqua] && [dark matchesAppearance:darkAqua] && ![dark matchesAppearance:aqua]
+          && [none matchesAppearance:aqua] && [none matchesAppearance:darkAqua],
+          @"a theme matches a window as light or as dark as its background, and every window without a background");
+    TSSyntaxColorScheme *marks = light.markScheme;
+    Check([marks attributesForRole:TSSyntaxRoleCommand].count == 0 && [marks attributesForRole:TSSyntaxRoleRegexQuantifier].count == 0
+          && [light.fieldScheme attributesForRole:TSSyntaxRoleCommand].count > 0
+          && [marks attributesForRole:TSSyntaxRoleInvalid].count > 0 && [[marks attributesForRole:TSSyntaxRoleInvalid] isEqual:[light.fieldScheme attributesForRole:TSSyntaxRoleInvalid]]
+          && [marks attributesForRole:TSSyntaxRoleRegexIncompatible].count > 0
+          && [[marks attributesForRole:TSSyntaxRoleRegexIncompatible] isEqual:[light.fieldScheme attributesForRole:TSSyntaxRoleRegexIncompatible]],
+          @"the marks without the theme's colors are only the marks of the fields");
+
+    // A dark theme in a light window, from the start.
+    NSDictionary *solarized = LightTheme, *darkTheme = DarkTheme;
+    LightTheme = Theme(@"Dracula");
+    [TSAdvancedFindFieldStyle styleDidChange];
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    TSRegexMultipleReplace *set = window.ruleTable.set;
+    window.ruleTable.set = [[TSRegexMultipleReplace alloc] initWithRules:[set.rules arrayByAddingObject:Rule(@"\\section{a} % b", @"\\emph{$1}", NO, YES)]
+                                                          textualOptions:set.textualOptions regularExpressionOptions:set.regularExpressionOptions
+                                                       replacementSyntax:set.replacementSyntax];
+    NSInteger tex = (NSInteger)window.ruleTable.set.rules.count - 1;
+    NSTableView *table = window.ruleTable.tableView;
+    [window.window.contentView layoutSubtreeIfNeeded];
+    NSInteger findColumn = [table columnWithIdentifier:@"find"];
+    NSAttributedString *(^shown)(NSInteger) = ^NSAttributedString *(NSInteger row) {
+        NSView *cell = [table viewAtColumn:findColumn row:row makeIfNecessary:NO];
+        NSTextField *field = [cell isKindOfClass:[NSTableCellView class]] ? ((NSTableCellView *)cell).textField : (NSTextField *)cell;
+        return [field isKindOfClass:[NSTextField class]] ? field.attributedStringValue : [NSAttributedString new];
+    };
+    void (^plain)(NSString *) = ^(NSString *label) {
+        NSAttributedString *pattern = CellText(window, 0, @"find"), *replacement = CellText(window, 0, @"replace"); // (\\w+)\\h and $1$2
+        NSAttributedString *section = CellText(window, 4, @"find"); // \\section{(.*)}, whose { and } the engine does not take
+        Check(InTableTextColor(CellText(window, tex, @"find")) && InTableTextColor(CellText(window, tex, @"replace"))
+              && InTableTextColor(CellText(window, 4, @"replace")) && InTableTextColor([section attributedSubstringFromRange:NSMakeRange(0, 9)])
+              && InTableTextColor([section attributedSubstringFromRange:NSMakeRange(10, section.length - 11)]),
+              [NSString stringWithFormat:@"%@: the rules are in the table's text color, without the theme's colors", label]);
+        Check(SameColor(CellColor(pattern, 3), NSColor.labelColor) && MarkedAt(pattern, 6, TSSyntaxRoleRegexIncompatible)
+              && SameColor(CellColor(replacement, 0), NSColor.labelColor) && [replacement attribute:NSUnderlineColorAttributeName atIndex:0 effectiveRange:NULL] == nil
+              && MarkedAt(replacement, 2, TSSyntaxRoleInvalid) && MarkedAt(section, 9, TSSyntaxRoleInvalid) && MarkedAt(section, 14, TSSyntaxRoleInvalid),
+              [NSString stringWithFormat:@"%@: \\h, $2, { and } keep their marks", label]);
+        Check(SameColor(CellColor(CellText(window, 2, @"find"), 1), NSColor.tertiaryLabelColor), [NSString stringWithFormat:@"%@: a disabled rule stays gray", label]);
+        Check(InTableTextColor(shown(tex)) && MarkedAt(shown(4), 9, TSSyntaxRoleInvalid) && SameColor(CellColor(shown(4), 12), NSColor.labelColor),
+              [NSString stringWithFormat:@"%@: the table shows the rules so at once", label]);
+    };
+    void (^themed)(NSDictionary *, NSString *) = ^(NSDictionary *theme, NSString *label) {
+        NSAttributedString *regex = CellText(window, 4, @"find"), *teXRule = CellText(window, tex, @"find");
+        Check(SameColor(CellColor(regex, 0), ThemeColor(theme, RegexKeys()[@(TSSyntaxRoleRegexEscape)]))
+              && SameColor(CellColor(regex, 12), ThemeColor(theme, RegexKeys()[@(TSSyntaxRoleRegexQuantifier)]))
+              && SameColor(CellColor(teXRule, 0), ThemeColor(theme, @"SyntaxCommand")) && SameColor(CellColor(teXRule, 12), ThemeColor(theme, @"SyntaxComment"))
+              && SameColor(CellColor(shown(tex), 0), ThemeColor(theme, @"SyntaxCommand")),
+              [NSString stringWithFormat:@"%@: the rules are in the theme's colors, shown at once", label]);
+    };
+    plain(@"a dark theme in a light window");
+    // The cells follow the application's appearance and the window's own.
+    NSApp.appearance = darkAqua;
+    themed(DarkTheme, @"the dark window of a dark theme");
+    NSApp.appearance = aqua;
+    plain(@"light again");
+    window.window.appearance = darkAqua;
+    themed(DarkTheme, @"a window of its own dark appearance");
+    window.window.appearance = nil;
+    plain(@"the window follows the light application again");
+    // A light theme in a dark window.
+    DarkTheme = Theme(@"SolarizedLite");
+    [TSAdvancedFindFieldStyle styleDidChange];
+    NSApp.appearance = darkAqua;
+    plain(@"a light theme in a dark window");
+    // The cells follow the theme.
+    DarkTheme = darkTheme;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    themed(DarkTheme, @"a dark theme chosen again for a dark window");
+    NSApp.appearance = aqua;
+    LightTheme = solarized;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    themed(LightTheme, @"a light theme chosen again for a light window");
+    // With syntax coloring off, the marks stay.
+    LightTheme = Theme(@"Dracula");
+    ColorsSyntax = NO;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    plain(@"coloring off");
+    ColorsSyntax = YES;
+    LightTheme = solarized;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
+/// A rule's cells after typing in one of them, while the table is light or dark, the theme dark or light: the cell
+/// being typed in keeps its field editor and its text, the other cells of its row take the look of now at once, and a
+/// cell typed in takes it, with its marks, when the typing ends, also with the same text.
+static void TestEditedRules(void)
+{
+    NSAppearance *aqua = [NSAppearance appearanceNamed:NSAppearanceNameAqua], *darkAqua = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    NSDictionary *solarized = LightTheme;
+    LightTheme = Theme(@"Dracula");
+    [TSAdvancedFindFieldStyle styleDidChange];
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    TSRegexMultipleReplace *set = window.ruleTable.set;
+    window.ruleTable.set = [[TSRegexMultipleReplace alloc] initWithRules:[set.rules arrayByAddingObject:Rule(@"\\section{a} % b", @"\\emph{$1}", NO, YES)]
+                                                          textualOptions:set.textualOptions regularExpressionOptions:set.regularExpressionOptions
+                                                       replacementSyntax:set.replacementSyntax];
+    NSInteger tex = (NSInteger)window.ruleTable.set.rules.count - 1;
+    NSTableView *table = window.ruleTable.tableView;
+    NSWindow *panel = window.window;
+    [panel.contentView layoutSubtreeIfNeeded];
+    NSInteger findColumn = [table columnWithIdentifier:@"find"], replaceColumn = [table columnWithIdentifier:@"replace"], noteColumn = [table columnWithIdentifier:@"note"];
+    NSTextField *(^fieldAt)(NSInteger, NSInteger) = ^NSTextField *(NSInteger column, NSInteger row) {
+        NSView *cell = [table viewAtColumn:column row:row makeIfNecessary:NO];
+        NSTextField *field = [cell isKindOfClass:[NSTableCellView class]] ? ((NSTableCellView *)cell).textField : (NSTextField *)cell;
+        return [field isKindOfClass:[NSTextField class]] ? field : nil;
+    };
+    NSAttributedString *(^shown)(NSInteger, NSInteger) = ^NSAttributedString *(NSInteger column, NSInteger row) {
+        NSTextField *field = fieldAt(column, row);
+        return field ? field.attributedStringValue : [NSAttributedString new];
+    };
+    // The field editor of the cell that is being typed in, or nil.
+    NSTextView *(^editor)(NSInteger, NSInteger) = ^NSTextView *(NSInteger column, NSInteger row) {
+        id responder = panel.firstResponder;
+        NSTextField *field = fieldAt(column, row);
+        return [responder isKindOfClass:[NSTextView class]] && field && ((NSTextView *)responder).delegate == (id)field ? responder : nil;
+    };
+    void (^begin)(NSInteger, NSInteger) = ^(NSInteger column, NSInteger row) {
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+        [panel makeFirstResponder:table];
+        [table editColumn:column row:row withEvent:nil select:YES];
+    };
+    void (^end)(void) = ^{
+        [panel makeFirstResponder:table];
+        [table deselectAll:nil];
+    };
+    BOOL (^themed)(NSAttributedString *, NSDictionary *) = ^BOOL(NSAttributedString *teXRule, NSDictionary *theme) { // \section{a} % b or \emph{$1}
+        return SameColor(CellColor(teXRule, 0), ThemeColor(theme, @"SyntaxCommand"));
+    };
+
+    // Typing nothing in a cell keeps its marks: \h in the pattern, $2 in the replacement (a light table, Dracula).
+    struct { NSInteger column; NSUInteger index; TSSyntaxRole role; NSString *name; } marks[] = {
+        {findColumn, 6, TSSyntaxRoleRegexIncompatible, @"\\h of the pattern"}, {replaceColumn, 2, TSSyntaxRoleInvalid, @"$2 of the replacement"}};
+    for (size_t i = 0; i < sizeof marks / sizeof marks[0]; i++) {
+        TSRegexMultipleReplace *before = window.ruleTable.set;
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+        Check(MarkedAt(shown(marks[i].column, 0), marks[i].index, marks[i].role), [NSString stringWithFormat:@"%@ is marked in a selected row", marks[i].name]);
+        begin(marks[i].column, 0);
+        Check(editor(marks[i].column, 0) != nil, [NSString stringWithFormat:@"%@: the cell is typed in", marks[i].name]);
+        [panel makeFirstResponder:table];
+        Check(!editor(marks[i].column, 0) && MarkedAt(shown(marks[i].column, 0), marks[i].index, marks[i].role)
+              && SameColor(CellColor(shown(marks[i].column, 0), 0), NSColor.labelColor),
+              [NSString stringWithFormat:@"%@ keeps its mark after typing nothing in it", marks[i].name]);
+        [table deselectAll:nil];
+        Check(MarkedAt(shown(marks[i].column, 0), marks[i].index, marks[i].role) && window.ruleTable.set == before,
+              [NSString stringWithFormat:@"%@ keeps its mark when the row is no longer selected, and the set is not saved again", marks[i].name]);
+    }
+
+    // The description is typed in while the table turns light: the find and replacement cells of its row take the
+    // table's text color at once, and keep it after the typing ends.
+    NSApp.appearance = darkAqua;
+    Check(themed(shown(findColumn, tex), DarkTheme) && themed(shown(replaceColumn, tex), DarkTheme), @"a dark table colors the TeX rule");
+    begin(noteColumn, tex);
+    NSTextView *typing = editor(noteColumn, tex);
+    NSApp.appearance = aqua;
+    Check(typing && editor(noteColumn, tex) == typing, @"the description being typed in keeps its field editor when the table turns light");
+    Check(InTableTextColor(shown(findColumn, tex)) && InTableTextColor(shown(replaceColumn, tex)),
+          @"the find and replacement cells of the row whose description is typed in take the table's text color at once");
+    end();
+    Check(InTableTextColor(shown(findColumn, tex)) && InTableTextColor(shown(replaceColumn, tex)),
+          @"and keep it after the typing ends and the row is no longer selected");
+
+    // The find cell is typed in while the table turns dark: it keeps its field editor and the text typed, the
+    // replacement takes the theme's colors at once, and the find cell takes them when the typing ends with the same text.
+    begin(findColumn, tex);
+    typing = editor(findColumn, tex);
+    [typing setSelectedRange:NSMakeRange(typing.string.length, 0)];
+    [typing insertText:@"Z" replacementRange:NSMakeRange(typing.string.length, 0)];
+    NSApp.appearance = darkAqua;
+    Check(typing && editor(findColumn, tex) == typing && [typing.string isEqualToString:@"\\section{a} % bZ"],
+          @"the find cell being typed in keeps its field editor and the text typed when the table turns dark");
+    Check(themed(shown(replaceColumn, tex), DarkTheme), @"the replacement cell of the row being typed in takes the theme's colors at once");
+    [typing deleteBackward:nil];
+    end();
+    Check(!editor(findColumn, tex) && themed(shown(findColumn, tex), DarkTheme) && themed(shown(replaceColumn, tex), DarkTheme)
+          && [window.ruleTable.set.rules[(NSUInteger)tex].findString isEqualToString:@"\\section{a} % b"],
+          @"the find cell typed in takes the theme's colors when the typing ends with the same text");
+
+    // The same with the replacement cell, the table turning light.
+    begin(replaceColumn, tex);
+    typing = editor(replaceColumn, tex);
+    NSApp.appearance = aqua;
+    Check(typing && editor(replaceColumn, tex) == typing && InTableTextColor(shown(findColumn, tex)),
+          @"the replacement cell being typed in keeps its field editor; the find cell takes the table's text color at once");
+    end();
+    Check(InTableTextColor(shown(replaceColumn, tex)) && InTableTextColor(shown(findColumn, tex)),
+          @"the replacement cell typed in takes the table's text color when the typing ends");
+
+    LightTheme = solarized;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
+/// A key pressed in the field editor, as the window sends it.
+static NSEvent *Key(NSWindow *window, NSString *characters, unsigned short keyCode)
+{
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil
+                          characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:keyCode];
+}
+
+/// Escape and Tab in a rule's cells (a light table, Dracula): Escape takes back the text typed and shows the rule with its
+/// marks again, so that ending a later typing with nothing typed saves nothing new; Tab after a change goes on to the
+/// next cell, whose text and marks follow the new pattern, and ⚠︎ follows it in place.
+static void TestTypingKeys(void)
+{
+    NSDictionary *solarized = LightTheme;
+    LightTheme = Theme(@"Dracula");
+    [TSAdvancedFindFieldStyle styleDidChange];
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    NSTableView *table = window.ruleTable.tableView;
+    NSWindow *panel = window.window;
+    [panel.contentView layoutSubtreeIfNeeded];
+    NSInteger findColumn = [table columnWithIdentifier:@"find"], replaceColumn = [table columnWithIdentifier:@"replace"];
+    NSTableCellView *(^cellAt)(NSInteger, NSInteger) = ^NSTableCellView *(NSInteger column, NSInteger row) {
+        NSView *cell = [table viewAtColumn:column row:row makeIfNecessary:NO];
+        return [cell isKindOfClass:[NSTableCellView class]] ? (NSTableCellView *)cell : nil;
+    };
+    NSAttributedString *(^shown)(NSInteger, NSInteger) = ^NSAttributedString *(NSInteger column, NSInteger row) {
+        NSTextField *field = cellAt(column, row).textField;
+        return field ? field.attributedStringValue : [NSAttributedString new];
+    };
+    NSTextView *(^editor)(NSInteger, NSInteger) = ^NSTextView *(NSInteger column, NSInteger row) {
+        id responder = panel.firstResponder;
+        NSTextField *field = cellAt(column, row).textField;
+        return [responder isKindOfClass:[NSTextView class]] && field && ((NSTextView *)responder).delegate == (id)field ? responder : nil;
+    };
+    NSTextView *(^begin)(NSInteger, NSInteger) = ^NSTextView *(NSInteger column, NSInteger row) {
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+        [panel makeFirstResponder:table];
+        [table editColumn:column row:row withEvent:nil select:YES];
+        NSTextView *typing = editor(column, row);
+        [typing setSelectedRange:NSMakeRange(typing.string.length, 0)];
+        return typing;
+    };
+    void (^wait)(void) = ^{ [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]]; };
+    NSString *(^saved)(NSInteger, BOOL) = ^NSString *(NSInteger row, BOOL find) {
+        TSRegexReplacementRule *rule = [library setNamed:@"Rules" error:NULL].rules[(NSUInteger)row];
+        return find ? rule.findString : rule.replaceString;
+    };
+
+    // Escape after typing x: (\w+)\h with its dotted \h, $1$2 with its underlined $2, in the model and on the disk.
+    struct { NSInteger column; NSString *text; NSUInteger index; TSSyntaxRole role; NSString *name; } cells[] = {
+        {findColumn, @"(\\w+)\\h", 6, TSSyntaxRoleRegexIncompatible, @"the pattern"}, {replaceColumn, @"$1$2", 2, TSSyntaxRoleInvalid, @"the replacement"}};
+    for (size_t i = 0; i < sizeof cells / sizeof cells[0]; i++) {
+        NSTextView *typing = begin(cells[i].column, 0);
+        [typing keyDown:Key(panel, @"x", 7)];
+        wait();
+        Check(typing && editor(cells[i].column, 0) == typing && [typing.string isEqualToString:[cells[i].text stringByAppendingString:@"x"]],
+              [NSString stringWithFormat:@"x is typed in %@", cells[i].name]);
+        [typing keyDown:Key(panel, @"\x1b", 53)];
+        wait();
+        [table deselectAll:nil];
+        NSAttributedString *after = shown(cells[i].column, 0);
+        Check(!editor(cells[i].column, 0) && [after.string isEqualToString:cells[i].text] && MarkedAt(after, cells[i].index, cells[i].role),
+              [NSString stringWithFormat:@"Escape takes back the x typed in %@, which shows its mark again (%@)", cells[i].name, after.string]);
+        NSTextView *again = begin(cells[i].column, 0);
+        Check(again && editor(cells[i].column, 0) == again && [again.string isEqualToString:cells[i].text],
+              [NSString stringWithFormat:@"%@ is typed in again from its text before Escape (%@)", cells[i].name, again.string]);
+        [panel makeFirstResponder:table];
+        Check([saved(0, cells[i].column == findColumn) isEqualToString:cells[i].text] && MarkedAt(shown(cells[i].column, 0), cells[i].index, cells[i].role),
+              [NSString stringWithFormat:@"typing nothing in %@ after Escape saves it as it was (%@)", cells[i].name, saved(0, cells[i].column == findColumn)]);
+        [table deselectAll:nil];
+    }
+
+    // Tab after typing (b) in the pattern: it is saved, the replacement takes the typing, and its $2 is no longer marked.
+    NSTextView *typing = begin(findColumn, 0);
+    [typing insertText:@"(b)" replacementRange:typing.selectedRange];
+    NSTableCellView *replaceCell = cellAt(replaceColumn, 0);
+    [typing keyDown:Key(panel, @"\t", 48)];
+    wait();
+    NSTextView *next = editor(replaceColumn, 0);
+    Check([saved(0, YES) isEqualToString:@"(\\w+)\\h(b)"] && next != nil && cellAt(replaceColumn, 0) == replaceCell,
+          [NSString stringWithFormat:@"Tab after a change saves the pattern and goes on to the replacement (%@)", saved(0, YES)]);
+    Check([next.string isEqualToString:@"$1$2"] && [shown(findColumn, 0).string isEqualToString:@"(\\w+)\\h(b)"] && [shown(findColumn, 0) attribute:NSUnderlineStyleAttributeName atIndex:9 effectiveRange:NULL] == nil
+          && MarkedAt(shown(findColumn, 0), 6, TSSyntaxRoleRegexIncompatible),
+          @"the pattern typed in shows its new text with its marks while the replacement is typed in");
+    [panel makeFirstResponder:table];
+    Check([shown(replaceColumn, 0) attribute:NSUnderlineColorAttributeName atIndex:2 effectiveRange:NULL] == nil, @"$2 is no longer marked: the pattern has two groups");
+
+    // Return after taking the group away again: the replacement, not typed in, marks $2 again at once.
+    typing = begin(findColumn, 0);
+    for (int i = 0; i < 3; i++)
+        [typing deleteBackward:nil];
+    [typing keyDown:Key(panel, @"\r", 36)];
+    wait();
+    Check([saved(0, YES) isEqualToString:@"(\\w+)\\h"] && MarkedAt(shown(replaceColumn, 0), 2, TSSyntaxRoleInvalid),
+          @"a pattern with one group again marks $2 of the replacement at once");
+
+    // A pattern made invalid and valid again: ⚠︎ and its reason come and go in place, Return keeps the cells.
+    NSUInteger (^marks)(void) = ^NSUInteger {
+        NSUInteger count = 0;
+        for (NSView *view in cellAt(findColumn, 0).subviews)
+            count += [view.identifier isEqualToString:@"problem"];
+        return count;
+    };
+    typing = begin(findColumn, 0);
+    NSTableCellView *findCell = cellAt(findColumn, 0);
+    [typing insertText:@"(" replacementRange:typing.selectedRange];
+    [typing keyDown:Key(panel, @"\r", 36)];
+    wait();
+    Check(marks() == 1 && findCell.textField.toolTip.length > 0 && cellAt(findColumn, 0) == findCell, @"a pattern made invalid shows ⚠︎ and its reason in the same cell");
+    typing = begin(findColumn, 0);
+    [typing deleteBackward:nil];
+    [typing keyDown:Key(panel, @"\r", 36)];
+    wait();
+    NSTableCellView *fixed = cellAt(findColumn, 0);
+    NSLayoutConstraint *trailing = nil;
+    for (NSLayoutConstraint *constraint in fixed.constraints)
+        if (constraint.firstItem == fixed.textField && constraint.firstAttribute == NSLayoutAttributeTrailing && constraint.secondItem == fixed)
+            trailing = constraint;
+    Check(marks() == 0 && !fixed.textField.toolTip && trailing.constant == -2 && [saved(0, YES) isEqualToString:@"(\\w+)\\h"],
+          @"the pattern made valid again takes ⚠︎ and its reason away, and the field runs to the end of the cell again");
+    [table deselectAll:nil];
+
+    LightTheme = solarized;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
+/// A text being composed with an input method: Escape that only takes the composing back leaves the typing and the
+/// cell as they are; Escape that ends the typing puts the rule back as it was.
+static void TestEscapeWhileComposing(void)
+{
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    NSTableView *table = window.ruleTable.tableView;
+    NSWindow *panel = window.window;
+    [panel.contentView layoutSubtreeIfNeeded];
+    NSInteger findColumn = [table columnWithIdentifier:@"find"];
+    NSTextField *(^field)(void) = ^NSTextField *{
+        NSView *cell = [table viewAtColumn:findColumn row:0 makeIfNecessary:NO];
+        return [cell isKindOfClass:[NSTableCellView class]] ? ((NSTableCellView *)cell).textField : nil;
+    };
+    NSTextView *(^editor)(void) = ^NSTextView *{
+        id responder = panel.firstResponder;
+        return [responder isKindOfClass:[NSTextView class]] && ((NSTextView *)responder).delegate == (id)field() ? responder : nil;
+    };
+    void (^wait)(void) = ^{ [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]]; };
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    [panel makeFirstResponder:table];
+    [table editColumn:findColumn row:0 withEvent:nil select:YES];
+    NSTextView *typing = editor();
+    [typing setSelectedRange:NSMakeRange(typing.string.length, 0)];
+    [typing keyDown:Key(panel, @"x", 7)];
+    [typing setMarkedText:@"にほん" selectedRange:NSMakeRange(3, 0) replacementRange:typing.selectedRange];
+    wait();
+    // The input method takes back only the composing: the typing goes on.
+    [(id<NSTextFieldDelegate>)window.ruleTable control:field() textView:typing doCommandBySelector:@selector(cancelOperation:)];
+    wait();
+    Check(typing && editor() == typing && typing.hasMarkedText && [typing.string isEqualToString:@"(\\w+)\\hxにほん"],
+          [NSString stringWithFormat:@"Escape that only takes back the composing leaves the typing as it is (%@)", typing.string]);
+    // Escape that ends the typing with the text still being composed.
+    [typing keyDown:Key(panel, @"\x1b", 53)];
+    wait();
+    if (editor()) // the composing taken back first, as an input method does
+        [editor() keyDown:Key(panel, @"\x1b", 53)];
+    wait();
+    [table deselectAll:nil];
+    NSAttributedString *after = field().attributedStringValue;
+    Check(!editor() && [after.string isEqualToString:@"(\\w+)\\h"] && MarkedAt(after, 6, TSSyntaxRoleRegexIncompatible),
+          [NSString stringWithFormat:@"Escape with xにほん being composed puts the pattern back (%@)", after.string]);
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    [table editColumn:findColumn row:0 withEvent:nil select:YES];
+    NSTextView *again = editor();
+    Check(again && [again.string isEqualToString:@"(\\w+)\\h"], [NSString stringWithFormat:@"the pattern is typed in again from its text (%@)", again.string]);
+    [panel makeFirstResponder:table];
+    Check([[library setNamed:@"Rules" error:NULL].rules[0].findString isEqualToString:@"(\\w+)\\h"], @"and typing nothing saves it as it was");
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
+/// Pressing a check box, ＋ or − (as the accessibility does: the keyboard stays in the cell), moving rules or choosing
+/// another set while a cell is typed in: what was typed goes in its rule first, then the change is made.
+static void TestChangesWhileTyping(void)
+{
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    TSRegexMultipleReplace *other = [[TSRegexMultipleReplace alloc] initWithRules:@[Rule(@"o", @"p", NO, YES)] textualOptions:TSRegexFindDefaultOptions
+                                                         regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
+                                                                replacementSyntax:TSRegexReplacementSyntaxICU];
+    [library saveSet:other named:@"Other" error:NULL];
+    [window reloadSets];
+    [window selectSetNamed:@"Rules"];
+    NSTableView *table = window.ruleTable.tableView;
+    NSWindow *panel = window.window;
+    [panel.contentView layoutSubtreeIfNeeded];
+    NSInteger enabledColumn = [table columnWithIdentifier:@"enabled"], findColumn = [table columnWithIdentifier:@"find"];
+    NSInteger replaceColumn = [table columnWithIdentifier:@"replace"], noteColumn = [table columnWithIdentifier:@"note"];
+    void (^wait)(void) = ^{ [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]]; };
+    NSTextView *(^type)(NSInteger, NSInteger, NSString *) = ^NSTextView *(NSInteger column, NSInteger row, NSString *text) {
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+        [panel makeFirstResponder:table];
+        [table editColumn:column row:row withEvent:nil select:YES];
+        id responder = panel.firstResponder;
+        NSTextView *typing = [responder isKindOfClass:[NSTextView class]] ? responder : nil;
+        [typing setSelectedRange:NSMakeRange(typing.string.length, 0)];
+        [typing insertText:text replacementRange:typing.selectedRange];
+        wait();
+        return typing;
+    };
+    TSRegexReplacementRule *(^saved)(NSUInteger) = ^TSRegexReplacementRule *(NSUInteger index) {
+        NSArray<TSRegexReplacementRule *> *rules = [library setNamed:@"Rules" error:NULL].rules;
+        return index < rules.count ? rules[index] : nil;
+    };
+    // The segment of ＋ or − as the accessibility shows it.
+    id (^segment)(NSUInteger) = ^id(NSUInteger index) {
+        NSMutableArray *buttons = [NSMutableArray array], *elements = [window.ruleButtons.accessibilityChildren mutableCopy] ?: [NSMutableArray array];
+        while (elements.count > 0) {
+            id element = elements.firstObject;
+            [elements removeObjectAtIndex:0];
+            if ([[element accessibilityRole] isEqualToString:NSAccessibilityButtonRole])
+                [buttons addObject:element];
+            else
+                [elements addObjectsFromArray:[element accessibilityChildren] ?: @[]];
+        }
+        return index < buttons.count ? buttons[index] : nil;
+    };
+
+    // The check box "Use this rule".
+    NSTextView *typing = type(findColumn, 0, @"x");
+    NSView *cell = [table viewAtColumn:enabledColumn row:0 makeIfNecessary:NO];
+    NSButton *box = nil;
+    for (NSView *view in cell.subviews)
+        if ([view isKindOfClass:[NSButton class]])
+            box = (NSButton *)view;
+    Check(typing && [typing.string isEqualToString:@"(\\w+)\\hx"] && box, @"x is typed in the pattern, and the check box is there");
+    [box accessibilityPerformPress];
+    wait();
+    Check(!window.ruleTable.set.rules[0].enabled && [window.ruleTable.set.rules[0].findString isEqualToString:@"(\\w+)\\hx"]
+          && !saved(0).enabled && [saved(0).findString isEqualToString:@"(\\w+)\\hx"],
+          [NSString stringWithFormat:@"turning a rule off while its pattern is typed in keeps what was typed (%@)", saved(0).findString]);
+
+    // ＋
+    typing = type(findColumn, 0, @"y");
+    NSUInteger count = window.ruleTable.set.rules.count;
+    [segment(0) accessibilityPerformPress];
+    wait();
+    Check(window.ruleTable.set.rules.count == count + 1 && table.numberOfRows == (NSInteger)count + 1 && [saved(0).findString isEqualToString:@"(\\w+)\\hxy"]
+          && [library setNamed:@"Rules" error:NULL].rules.count == count + 1,
+          [NSString stringWithFormat:@"＋ while a pattern is typed in adds a rule and keeps what was typed (%@)", saved(0).findString]);
+    [panel makeFirstResponder:table];
+
+    // −: the new rule is selected and taken away while the replacement of rule 1 is typed in (as with the selection
+    // changed through the accessibility during the typing); rule 1 keeps what was typed.
+    [panel makeFirstResponder:table];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:NO];
+    [table editColumn:replaceColumn row:0 withEvent:nil select:YES];
+    NSResponder *editor = panel.firstResponder;
+    typing = [editor isKindOfClass:[NSTextView class]] ? (NSTextView *)editor : nil;
+    [typing setSelectedRange:NSMakeRange(typing.string.length, 0)];
+    [typing insertText:@"w" replacementRange:typing.selectedRange];
+    wait();
+    Check(typing && [typing.string isEqualToString:@"$1$2w"] && panel.firstResponder == typing
+          && [table.selectedRowIndexes isEqualToIndexSet:[NSIndexSet indexSetWithIndex:1]],
+          @"w is typed in the replacement of rule 1 while the new rule is selected");
+    [segment(1) accessibilityPerformPress];
+    wait();
+    Check(window.ruleTable.set.rules.count == count && [saved(0).replaceString isEqualToString:@"$1$2w"] && [library setNamed:@"Rules" error:NULL].rules.count == count,
+          [NSString stringWithFormat:@"− while a replacement is typed in removes the selected rule and keeps what was typed (%@)", saved(0).replaceString]);
+
+    // Moving rules (as a drop does).
+    typing = type(noteColumn, 0, @"memo");
+    [window.ruleTable moveRulesAtIndexes:[NSIndexSet indexSetWithIndex:0] toRow:3];
+    Check([saved(2).note isEqualToString:@"memo"] && [saved(2).findString isEqualToString:@"(\\w+)\\hxy"] && [window.ruleTable.set.rules[2].note isEqualToString:@"memo"],
+          [NSString stringWithFormat:@"moving a rule whose description is typed in moves it with what was typed (%@)", saved(2).note]);
+
+    // Choosing another set.
+    typing = type(noteColumn, 2, @"2");
+    [window selectSetNamed:@"Other"];
+    Check([window.selectedSetName isEqualToString:@"Other"] && [window.ruleTable.set.rules[0].findString isEqualToString:@"o"] && [saved(2).note isEqualToString:@"memo2"]
+          && [[library setNamed:@"Other" error:NULL].rules[0].note length] == 0,
+          [NSString stringWithFormat:@"choosing another set while a description is typed in keeps what was typed in the set before (%@)", saved(2).note]);
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
+/// Types `text` at the end of a cell of the rules (all of it replaced when `replacing`), and lets the run loop go on.
+static NSTextView *_Nullable TypeInRule(TSMultipleReplaceWindowController *window, NSString *column, NSInteger row, NSString *text, BOOL replacing)
+{
+    NSTableView *table = window.ruleTable.tableView;
+    NSWindow *panel = window.window;
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+    [panel makeFirstResponder:table];
+    [table editColumn:[table columnWithIdentifier:column] row:row withEvent:nil select:YES];
+    NSResponder *responder = panel.firstResponder;
+    NSTextView *typing = [responder isKindOfClass:[NSTextView class]] ? (NSTextView *)responder : nil;
+    [typing setSelectedRange:replacing ? NSMakeRange(0, typing.string.length) : NSMakeRange(typing.string.length, 0)];
+    [typing insertText:text replacementRange:typing.selectedRange];
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
+    return typing;
+}
+
+static void SetWritable(NSURL *directory, BOOL writable)
+{
+    [NSFileManager.defaultManager setAttributes:@{NSFilePosixPermissions: writable ? @0755 : @0555} ofItemAtPath:directory.path error:NULL];
+}
+
+/// Find > Multiple Replace > a set, while a rule of that set is typed in in its window: the text is replaced with what
+/// is typed; when what is typed cannot be saved, nothing is replaced, and nothing is kept to be saved later. Another set
+/// is applied as it is saved.
+static void TestMenuWhileTyping(void)
+{
+    TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:TemporaryDirectory()];
+    library.usesTrash = NO;
+    TSRegexMultipleReplace *(^set)(NSString *, NSString *) = ^TSRegexMultipleReplace *(NSString *find, NSString *replace) {
+        return [[TSRegexMultipleReplace alloc] initWithRules:@[Rule(find, replace, NO, YES)] textualOptions:TSRegexFindDefaultOptions
+                                    regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
+                                           replacementSyntax:TSRegexReplacementSyntaxICU];
+    };
+    [library saveSet:set(@"token", @"OLD") named:@"Rules" error:NULL];
+    [library saveSet:set(@"other", @"done") named:@"Other" error:NULL];
+    TSMultipleReplaceMenu *menu = [[TSMultipleReplaceMenu alloc] initWithFindController:MakeController() library:library];
+    TSMultipleReplaceWindowController *window = menu.windowController;
+    [window reloadSets];
+    [window selectSetNamed:@"Rules"];
+    [window.window.contentView layoutSubtreeIfNeeded];
+    NSTextView *view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 300, 80)];
+    view.allowsUndo = YES;
+    view.richText = NO;
+    NSWindow *document = [[NSWindow alloc] initWithContentRect:view.frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    document.contentView = view;
+    TSAdvancedFindController.testTargetTextView = view;
+    NSMenuItem *(^item)(NSString *) = ^NSMenuItem *(NSString *name) {
+        NSMenuItem *made = [[NSMenuItem alloc] initWithTitle:name action:@selector(applySet:) keyEquivalent:@""];
+        made.representedObject = name;
+        return made;
+    };
+    void (^apply)(NSString *) = ^(NSString *name) {
+        [menu applySet:item(name)];
+        TSTestWaitForTask(menu.findController, 60);
+    };
+
+    // What is typed cannot be saved: the text stays, what is typed stays in the window.
+    view.string = @"token other";
+    NSTextView *typing = TypeInRule(window, @"replace", 0, @"NEW", YES);
+    Check(typing && [typing.string isEqualToString:@"NEW"], @"NEW is typed in the replacement of the set Rules");
+    SetWritable(library.directory, NO);
+    apply(@"Rules");
+    Check([view.string isEqualToString:@"token other"] && [window.ruleTable.set.rules[0].replaceString isEqualToString:@"NEW"]
+          && [[library setNamed:@"Rules" error:NULL].rules[0].replaceString isEqualToString:@"OLD"] && window.statusField.stringValue.length > 0,
+          [NSString stringWithFormat:@"the set typed in is not applied from the menu when it cannot be saved (%@)", view.string]);
+    SetWritable(library.directory, YES);
+
+    // The folder can be written again: the menu applies the set as it is saved (what could not be saved is not saved
+    // again, as when the window does not refuse).
+    apply(@"Rules");
+    Check([view.string isEqualToString:@"OLD other"] && [[library setNamed:@"Rules" error:NULL].rules[0].replaceString isEqualToString:@"OLD"],
+          [NSString stringWithFormat:@"once the folder can be written, the menu applies the set as saved, and nothing is saved again (%@)", view.string]);
+
+    // Typed in again: saved, and applied as typed.
+    view.string = @"token other";
+    typing = TypeInRule(window, @"replace", 0, @"NEWER", YES);
+    apply(@"Rules");
+    Check([view.string isEqualToString:@"NEWER other"] && [[library setNamed:@"Rules" error:NULL].rules[0].replaceString isEqualToString:@"NEWER"],
+          [NSString stringWithFormat:@"the menu applies the set as it is typed in its window (%@)", view.string]);
+
+    // Another set while Rules is typed in: applied as saved, and the typing goes on.
+    typing = TypeInRule(window, @"replace", 0, @"X", NO);
+    apply(@"Other");
+    Check([view.string isEqualToString:@"NEWER done"] && window.window.firstResponder == typing && [typing.string isEqualToString:@"NEWERX"],
+          [NSString stringWithFormat:@"another set is applied as saved, and the typing in the set shown goes on (%@)", view.string]);
+    [window.window makeFirstResponder:window.ruleTable.tableView];
+    TSAdvancedFindController.testTargetTextView = nil;
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
+/// Renames a set in the list as the user does: its name field, typed in, and Return.
+static void RenameInList(TSMultipleReplaceWindowController *window, NSString *from, NSString *to)
+{
+    id list = [window valueForKey:@"setTable"];
+    NSTableView *sets = [list isKindOfClass:[NSTableView class]] ? list : nil;
+    NSTextField *field = nil;
+    for (NSInteger row = 0; row < sets.numberOfRows && !field; row++) {
+        NSView *cell = [sets viewAtColumn:0 row:row makeIfNecessary:YES];
+        for (NSView *view in cell.subviews)
+            if ([view isKindOfClass:[NSTextField class]] && [((NSTextField *)view).stringValue isEqualToString:from])
+                field = (NSTextField *)view;
+    }
+    NSWindow *panel = window.window;
+    [panel makeFirstResponder:field];
+    NSResponder *responder = panel.firstResponder;
+    NSTextView *editor = field && [responder isKindOfClass:[NSTextView class]] ? (NSTextView *)responder : nil;
+    [editor setSelectedRange:NSMakeRange(0, editor.string.length)];
+    [editor insertText:to replacementRange:editor.selectedRange];
+    [editor keyDown:Key(panel, @"\r", 36)];
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+}
+
+/// A set renamed in the list, then used from Find > Multiple Replace while the set shown is typed in: another set
+/// renamed is shown with its own rules (the typing goes in it, not in the set shown before); a name typed with a
+/// combining mark is the name the menu gives, so that the set shown is saved first, or not used when it cannot be.
+static void TestRenameThenMenu(void)
+{
+    TSRegexMultipleReplace *(^set)(NSString *, NSString *) = ^TSRegexMultipleReplace *(NSString *find, NSString *replace) {
+        return [[TSRegexMultipleReplace alloc] initWithRules:@[Rule(find, replace, NO, YES)] textualOptions:TSRegexFindDefaultOptions
+                                    regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
+                                           replacementSyntax:TSRegexReplacementSyntaxICU];
+    };
+    NSTextView *view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 300, 80)];
+    view.allowsUndo = YES;
+    view.richText = NO;
+    NSWindow *document = [[NSWindow alloc] initWithContentRect:view.frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    document.contentView = view;
+    TSAdvancedFindController.testTargetTextView = view;
+    TSMultipleReplaceLibrary *(^makeLibrary)(void) = ^TSMultipleReplaceLibrary *{
+        TSMultipleReplaceLibrary *library = [[TSMultipleReplaceLibrary alloc] initWithDirectory:TemporaryDirectory()];
+        library.usesTrash = NO;
+        [library saveSet:set(@"token", @"OLD") named:@"Rules" error:NULL];
+        return library;
+    };
+    void (^apply)(TSMultipleReplaceMenu *, NSString *) = ^(TSMultipleReplaceMenu *menu, NSString *name) {
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:name action:@selector(applySet:) keyEquivalent:@""];
+        item.representedObject = name;
+        [menu applySet:item];
+        TSTestWaitForTask(menu.findController, 60);
+    };
+
+    // Other, not shown, renamed: it is shown with its own rule, and what is typed goes in it.
+    TSMultipleReplaceLibrary *library = makeLibrary();
+    [library saveSet:set(@"other", @"KEEP") named:@"Other" error:NULL];
+    TSMultipleReplaceMenu *menu = [[TSMultipleReplaceMenu alloc] initWithFindController:MakeController() library:library];
+    TSMultipleReplaceWindowController *window = menu.windowController;
+    [window reloadSets];
+    [window selectSetNamed:@"Rules"];
+    [window.window.contentView layoutSubtreeIfNeeded];
+    RenameInList(window, @"Other", @"Renamed");
+    Check([window.selectedSetName isEqualToString:@"Renamed"] && [window.ruleTable.set.rules[0].findString isEqualToString:@"other"],
+          [NSString stringWithFormat:@"another set renamed is shown with its own rules (%@, %@)", window.selectedSetName, window.ruleTable.set.rules[0].findString]);
+    view.string = @"token other";
+    TypeInRule(window, @"replace", 0, @"NEW", YES);
+    apply(menu, @"Renamed");
+    TSRegexMultipleReplace *renamed = [library setNamed:@"Renamed" error:NULL], *rules = [library setNamed:@"Rules" error:NULL];
+    Check([view.string isEqualToString:@"token NEW"] && [renamed.rules[0].findString isEqualToString:@"other"] && [renamed.rules[0].replaceString isEqualToString:@"NEW"]
+          && [rules.rules[0].findString isEqualToString:@"token"] && [rules.rules[0].replaceString isEqualToString:@"OLD"],
+          [NSString stringWithFormat:@"the menu applies the set renamed as typed, and Rules is not written in it (%@; %@ → %@)", view.string,
+                                     renamed.rules[0].findString, renamed.rules[0].replaceString]);
+    [window.window makeFirstResponder:window.ruleTable.tableView];
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+
+    // The set shown renamed が, composed or with a combining mark: the menu's が is that set.
+    for (NSString *typed in @[@"が", @"が"]) {
+        for (NSNumber *writable in @[@YES, @NO]) {
+            NSString *form = [NSString stringWithFormat:@"%@, %@", typed.length == 1 ? @"composed" : @"combining mark", writable.boolValue ? @"writable" : @"0555"];
+            library = makeLibrary();
+            menu = [[TSMultipleReplaceMenu alloc] initWithFindController:MakeController() library:library];
+            window = menu.windowController;
+            [window reloadSets];
+            [window selectSetNamed:@"Rules"];
+            [window.window.contentView layoutSubtreeIfNeeded];
+            RenameInList(window, @"Rules", typed);
+            NSString *listed = library.setNames.firstObject ?: @"";
+            Check([listed isEqualToString:@"が"] && [window.selectedSetName isEqualToString:listed],
+                  [NSString stringWithFormat:@"%@: the set shown has the name the library lists (%lu, %lu)", form,
+                                             (unsigned long)window.selectedSetName.length, (unsigned long)listed.length]);
+            view.string = @"token";
+            TypeInRule(window, @"replace", 0, @"NEW", YES);
+            if (!writable.boolValue)
+                SetWritable(library.directory, NO);
+            apply(menu, listed);
+            NSString *saved = [library setNamed:listed error:NULL].rules[0].replaceString;
+            if (writable.boolValue)
+                Check([view.string isEqualToString:@"NEW"] && [saved isEqualToString:@"NEW"],
+                      [NSString stringWithFormat:@"%@: the menu saves the set shown and applies it as typed (%@, %@)", form, view.string, saved]);
+            else
+                Check([view.string isEqualToString:@"token"] && [saved isEqualToString:@"OLD"] && [window.ruleTable.set.rules[0].replaceString isEqualToString:@"NEW"],
+                      [NSString stringWithFormat:@"%@: the menu applies nothing when the set shown cannot be saved (%@, %@)", form, view.string, saved]);
+            SetWritable(library.directory, YES);
+            [window.window makeFirstResponder:window.ruleTable.tableView];
+            [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+        }
+    }
+    TSAdvancedFindController.testTargetTextView = nil;
+}
+
 #pragma mark Layout and images
 
 /// Windows that are never shown do not draw buttons; each button's own cell is drawn at its measured frame (the
@@ -926,6 +1641,13 @@ int main(int argc, const char *argv[])
             TestRuleTable();
             TestThemedFields();
             TestThemedRules();
+            TestRulesOnTheTable();
+            TestEditedRules();
+            TestTypingKeys();
+            TestEscapeWhileComposing();
+            TestChangesWhileTyping();
+            TestMenuWhileTyping();
+            TestRenameThenMenu();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"layout"]) {
             TestMessagesFit(language);

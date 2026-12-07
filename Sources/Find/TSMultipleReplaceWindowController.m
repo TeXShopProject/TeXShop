@@ -50,16 +50,24 @@
 @property (nonatomic, strong, nullable) TSAdvancedFindOptionsForm *optionsForm;
 /// The theme of the rules' find and replacement cells, for the window's light or dark appearance.
 @property (nonatomic, strong) TSAdvancedFindFieldStyle *fieldStyle;
+/// NO when the theme's background is dark and the table light, or the other way round: the theme's colors, made for
+/// its own background, are not drawn on the rows, which have the table's.
+@property (nonatomic) BOOL cellsTakeThemeColors;
+/// The last saving of the set shown failed; commitEditingOfSetNamed: looks only at the saving that its typing ends in.
+@property (nonatomic) BOOL saveFailed;
 @end
 
 /// A rule's find or replacement text colored as the find panel's fields are, in the theme of `style`: a regular
-/// expression rule as the engine reads it, another as the source reads TeX. A disabled rule stays gray.
+/// expression rule as the engine reads it, another as the source reads TeX. A disabled rule stays gray. Without
+/// `themeColors`, only the marks of errors and of what OgreKit reads otherwise are drawn, in the table's text color.
 static NSAttributedString *_Nullable TSMultipleReplaceColoredField(NSString *string, TSRegexReplacementRule *rule, TSMultipleReplaceRuleField field,
                                                                   TSRegexFindOptions options, TSRegexReplacementSyntax syntax,
-                                                                  NSDictionary<NSAttributedStringKey, id> *attributes, TSAdvancedFindFieldStyle *style)
+                                                                  NSDictionary<NSAttributedStringKey, id> *attributes, TSAdvancedFindFieldStyle *style,
+                                                                  BOOL themeColors)
 {
     if (!rule.enabled)
         return nil;
+    TSSyntaxColorScheme *scheme = themeColors ? style.fieldScheme : style.markScheme;
     id<TSSyntaxScanner> scanner;
     if (!rule.usesRegularExpression || !(options & TSRegexFindRegularExpression))
         scanner = [[TSSyntaxTeXScanner alloc] initWithOptions:style.texOptions];
@@ -69,7 +77,7 @@ static NSAttributedString *_Nullable TSMultipleReplaceColoredField(NSString *str
         TSRegexFindPattern *pattern = rule.findString.length > 0 ? [[TSRegexFindPattern alloc] initWithFindString:rule.findString options:options error:NULL] : nil;
         scanner = [[TSAdvancedFindReplacementScanner alloc] initWithSyntax:syntax options:options pattern:pattern];
     }
-    return TSAdvancedFindColoredString(string, scanner, style.fieldScheme, attributes);
+    return TSAdvancedFindColoredString(string, scanner, scheme, attributes);
 }
 
 static void *TSRuleAppearanceContext = &TSRuleAppearanceContext;
@@ -104,9 +112,14 @@ static const CGFloat TSSidebarWidth = 240;
     _ruleTable.setChangedHandler = ^(TSRegexMultipleReplace *set) { [weakSelf saveSet:set]; };
     _ruleTable.fieldStyler = ^NSAttributedString *_Nullable(NSString *string, TSRegexReplacementRule *rule, TSMultipleReplaceRuleField field,
                                                             TSRegexFindOptions options, NSDictionary<NSAttributedStringKey, id> *attributes) {
-        return TSMultipleReplaceColoredField(string, rule, field, options, weakSelf.ruleTable.set.replacementSyntax, attributes, weakSelf.fieldStyle);
+        TSMultipleReplaceWindowController *controller = weakSelf;
+        if (!controller)
+            return nil;
+        return TSMultipleReplaceColoredField(string, rule, field, options, controller.ruleTable.set.replacementSyntax, attributes, controller.fieldStyle,
+                                             controller.cellsTakeThemeColors);
     };
     _fieldStyle = [TSAdvancedFindFieldStyle styleForWindow:panel];
+    [self updateCellLook];
     // The cells follow the theme and the light or dark appearance of the application or of the window.
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(fieldStyleDidChange:) name:TSAdvancedFindFieldStyleDidChangeNotification object:nil];
     [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:TSRuleAppearanceContext];
@@ -321,6 +334,19 @@ static const CGFloat TSSidebarWidth = 240;
         NSString *wanted = name;
         if (shown && [shown isEqualToString:wanted] && self.ruleTable.set)
             return;
+    }
+    // What is being typed in a rule goes in the set shown until now; if it cannot, that set stays chosen.
+    if (![self.ruleTable commitEditing]) {
+        if (shown != nil) {
+            NSString *previous = shown;
+            NSUInteger index = [self.setNames indexOfObject:previous];
+            if (index != NSNotFound)
+                [self.setTable selectRowIndexes:[NSIndexSet indexSetWithIndex:index] byExtendingSelection:NO];
+        }
+        return;
+    }
+    if (name != nil) {
+        NSString *wanted = name;
         set = [self.library setNamed:wanted error:&error];
     }
     self.selectedSetName = set ? name : nil;
@@ -333,10 +359,21 @@ static const CGFloat TSSidebarWidth = 240;
 {
     NSString *name = self.selectedSetName;
     NSError *error = nil;
-    if (name && ![self.library saveSet:set named:name error:&error])
+    self.saveFailed = name && ![self.library saveSet:set named:name error:&error];
+    if (self.saveFailed)
         [self showStatus:error.localizedDescription error:YES];
     else
         [self showProblems];
+}
+
+- (BOOL)commitEditingOfSetNamed:(NSString *)name
+{
+    NSString *_Nullable shown = self.selectedSetName;
+    if (shown == nil || ![shown isEqualToString:name])
+        return YES;
+    // Only the saving of what the typing ends counts: nothing is kept to be saved later.
+    self.saveFailed = NO;
+    return [self.ruleTable commitEditing] && !self.saveFailed;
 }
 
 - (void)showStatus:(NSString *)message error:(BOOL)error
@@ -364,6 +401,8 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (IBAction)addSet:(nullable id)sender
 {
+    if (![self.ruleTable commitEditing])
+        return;
     NSString *name = [self.library availableNameForName:TSLocalized(@"MultipleReplace.Untitled", @"Untitled")];
     TSRegexReplacementRule *rule = [[TSRegexReplacementRule alloc] initWithFindString:@"" replaceString:@"" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil];
     TSRegexMultipleReplace *set = [[TSRegexMultipleReplace alloc] initWithRules:@[rule] textualOptions:TSRegexMultipleReplace.defaultTextualOptions
@@ -388,6 +427,8 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (IBAction)duplicateSet:(nullable id)sender
 {
+    if (![self.ruleTable commitEditing])
+        return;
     NSString *name = self.selectedSetName;
     TSRegexMultipleReplace *set = self.ruleTable.set;
     if (!name || !set)
@@ -410,6 +451,8 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (IBAction)removeSet:(nullable id)sender
 {
+    if (![self.ruleTable commitEditing])
+        return;
     NSString *name = self.listedSetName;
     if (!name)
         return;
@@ -459,6 +502,8 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (void)exportSet:(id)sender
 {
+    if (![self.ruleTable commitEditing])
+        return;
     NSString *name = self.selectedSetName;
     NSWindow *window = self.window;
     if (!name || !window)
@@ -535,14 +580,18 @@ static const CGFloat TSSidebarWidth = 240;
     NSInteger row = [self.setTable rowForView:field];
     if (row < 0)
         return;
-    NSString *old = self.setNames[(NSUInteger)row], *new = field.stringValue;
+    // The names are composed (NFC) as the library lists them, so that a name typed with a combining mark is the same name.
+    NSString *old = self.setNames[(NSUInteger)row], *new = field.stringValue.precomposedStringWithCanonicalMapping;
     NSError *error = nil;
     if (![self.library renameSetNamed:old to:new error:&error]) {
         field.stringValue = old;
         [self showStatus:error.localizedDescription error:YES];
         return;
     }
-    self.selectedSetName = new;
+    // The set shown keeps its rules under the new name; another set renamed is shown as any set chosen.
+    NSString *_Nullable shown = self.selectedSetName;
+    if (shown != nil && [shown isEqualToString:old])
+        self.selectedSetName = new;
     self.setNames = self.library.setNames;
     [self.setTable reloadData];
     [self selectSetNamed:new];
@@ -605,6 +654,8 @@ static const CGFloat TSSidebarWidth = 240;
     title.toolTip = name;
     __weak typeof(self) weakSelf = self;
     form.changeHandler = ^(TSAdvancedFindOptionsForm *changed) {
+        if (![weakSelf.ruleTable commitEditing])
+            return;
         TSRegexMultipleReplace *current = weakSelf.ruleTable.set;
         if (!current)
             return;
@@ -642,7 +693,7 @@ static const CGFloat TSSidebarWidth = 240;
 - (BOOL)replaceAllInTextView:(nullable NSTextView *)textView
 {
     NSTextView *target = [self target:textView];
-    TSRegexMultipleReplace *set = self.ruleTable.set;
+    TSRegexMultipleReplace *set = [self.ruleTable commitEditing] ? self.ruleTable.set : nil; // the rules as they are typed
     if (!target || !set) {
         self.findController.beepHandler();
         return NO;
@@ -675,7 +726,7 @@ static const CGFloat TSSidebarWidth = 240;
 - (BOOL)highlightInTextView:(nullable NSTextView *)textView
 {
     NSTextView *target = [self target:textView];
-    TSRegexMultipleReplace *set = self.ruleTable.set;
+    TSRegexMultipleReplace *set = [self.ruleTable commitEditing] ? self.ruleTable.set : nil; // the rules as they are typed
     if (!target || !set) {
         self.findController.beepHandler();
         return NO;
@@ -723,7 +774,14 @@ static const CGFloat TSSidebarWidth = 240;
 - (void)fieldStyleDidChange:(nullable NSNotification *)notification
 {
     self.fieldStyle = [TSAdvancedFindFieldStyle styleForWindow:self.window];
+    [self updateCellLook];
     [self.ruleTable reloadFieldCells];
+}
+
+/// The theme's colors on the rows only when its background is as light or as dark as the table.
+- (void)updateCellLook
+{
+    self.cellsTakeThemeColors = [self.fieldStyle matchesAppearance:[TSAdvancedFindFieldStyle appearanceForWindow:self.window]];
 }
 
 - (void)dealloc

@@ -133,8 +133,15 @@ static NSMenu *_Nullable TSFindSubmenu(NSMenu *menu)
 {
     NSString *name = [sender respondsToSelector:@selector(representedObject)] ? [sender representedObject] : nil;
     NSTextView *_Nullable target = TSAdvancedFindController.targetTextView;
+    // The set being typed in in its window is saved first, as it is typed; if it cannot be, nothing is applied.
+    TSMultipleReplaceWindowController *_Nullable made = self.madeWindowController;
+    BOOL committed = YES;
+    if (made != nil && [name isKindOfClass:[NSString class]]) {
+        TSMultipleReplaceWindowController *window = made;
+        committed = [window commitEditingOfSetNamed:name];
+    }
     NSError *error = nil;
-    TSRegexMultipleReplace *_Nullable found = [name isKindOfClass:[NSString class]] ? [self.library setNamed:name error:&error] : nil;
+    TSRegexMultipleReplace *_Nullable found = committed && [name isKindOfClass:[NSString class]] ? [self.library setNamed:name error:&error] : nil;
     if (!found || !target) {
         self.findController.beepHandler();
         return;
