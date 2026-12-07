@@ -94,6 +94,8 @@ MUTATIONS = {
     # The box takes a scaled size rounded up as it is, a point larger than the largest box at times.
     'box-unbounded': ('    _boxSize = NSMakeSize(MIN(maximum, MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding)),\n                          MIN(maximum, MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding)));',
                       '    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding),\n                          MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding));'),
+    # A long sequence is drawn whole, scaled down until nothing of it is seen.
+    'no-beginning': ('        && glyph.string.length > 1) {', '        && NO) {'),
     'no-shrink': ('    _scale = (largest > room) ? room / largest : 1;', '    _scale = 1;'),
     # The glyph is not drawn at all.
     'no-draw': ('    CTLineDraw(line, context);\n', ''),

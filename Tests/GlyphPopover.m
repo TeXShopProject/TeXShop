@@ -210,20 +210,33 @@ static void CheckGlyphMargins(NSView *root, NSString *where) {
     NSMutableArray<NSView *> *glyphs = [NSMutableArray array];
     CollectGlyphs(root, glyphs);
     for (NSView *glyph in glyphs) {
-        NSBitmapImageRep *rep = [glyph bitmapImageRepForCachingDisplayInRect:glyph.bounds];
-        [glyph cacheDisplayInRect:glyph.bounds toBitmapImageRep:rep];
-        NSInteger w = rep.pixelsWide, h = rep.pixelsHigh, ring = MAX(1, w / (NSInteger)MAX(1, NSWidth(glyph.bounds)));
-        NSUInteger inked = 0, inside = 0;
-        for (NSInteger y = 0; y < h; y++) for (NSInteger x = 0; x < w; x++) {
-            NSUInteger pixel[4] = {0};
-            [rep getPixel:pixel atX:x y:y];
-            if (pixel[3] <= 40) continue;
-            if (x < ring || y < ring || x >= w - ring || y >= h - ring) inked++;
-            else inside++;
+        // At 1 and 2 pixels a point, as on a screen of each kind.
+        for (NSInteger scale = 1; scale <= 2; scale++) {
+            NSSize size = glyph.bounds.size;
+            NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:(NSInteger)ceil(size.width * scale)
+                pixelsHigh:(NSInteger)ceil(size.height * scale) bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
+                colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+            rep.size = size;
+            [glyph cacheDisplayInRect:glyph.bounds toBitmapImageRep:rep];
+            NSInteger w = rep.pixelsWide, h = rep.pixelsHigh, ring = scale;
+            NSUInteger inked = 0, inside = 0;
+            NSInteger left = w, right = -1, top = h, bottom = -1;
+            for (NSInteger y = 0; y < h; y++) for (NSInteger x = 0; x < w; x++) {
+                NSUInteger pixel[4] = {0};
+                [rep getPixel:pixel atX:x y:y];
+                if (pixel[3] <= 40) continue;
+                if (x < ring || y < ring || x >= w - ring || y >= h - ring) inked++;
+                else inside++;
+                left = MIN(left, x); right = MAX(right, x); top = MIN(top, y); bottom = MAX(bottom, y);
+            }
+            NSString *at = [NSString stringWithFormat:@"%@ %@ at %ldx", where, glyph.identifier, (long)scale];
+            if (inked) Fail([NSString stringWithFormat:@"%@ draws %lu pixels on the edge of its box %@: it is cut off", at, (unsigned long)inked, NSStringFromSize(size)]);
+            // Every glyph shows something: what has no ink of its own is drawn as a dotted square, and what would
+            // be too small to read is drawn shorter. The ink is no line of a pixel or two either way.
+            if (inside < 20 * (NSUInteger)scale || right - left + 1 < 3 * scale || bottom - top + 1 < 3 * scale)
+                Fail([NSString stringWithFormat:@"%@ draws %lu pixels in %ld x %ld: \"%@\" is not seen", at, (unsigned long)inside,
+                      (long)MAX(0, right - left + 1), (long)MAX(0, bottom - top + 1), [[glyph valueForKey:@"glyph"] string]]);
         }
-        if (inked) Fail([NSString stringWithFormat:@"%@ %@ draws %lu pixels on the edge of its box %@: it is cut off", where, glyph.identifier, (unsigned long)inked, NSStringFromSize(glyph.bounds.size)]);
-        // Every glyph shows something: what has no ink of its own is drawn as a dotted square.
-        if (inside < 20) Fail([NSString stringWithFormat:@"%@ %@ draws %lu pixels: \"%@\" is not seen", where, glyph.identifier, (unsigned long)inside, [[glyph valueForKey:@"glyph"] string]]);
     }
 }
 
@@ -546,6 +559,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         // Glyphs of every shape stay whole in their box (CheckGlyphMargins), also opened: stacked combining marks above
         // and below, a Tibetan stack, a wide ligature, a sign whose ink goes past its advance, a tall cuneiform sign,
         // an emoji, a space of another width.
+        NSString *cats800 = [@"\U0001F431" stringByPaddingToLength:2 + 3 * 799 withString:@"\u200D\U0001F431" startingAtIndex:0];
         struct { NSString *name, *text; } shapes[] = {
             {@"stacked", @"a\u0301\u0302\u0303\u0304\u0306\u0307\u0308\u030A\u0316\u0317\u0318\u0319\u031C\u031D"},
             {@"tibetan", @"\u0F67\u0F90\u0FB5\u0FA8\u0FB3\u0FBA\u0FBC\u0FBB\u0F82"},
@@ -555,6 +569,8 @@ int main(int argc, char **argv) { @autoreleasepool {
             {@"emspace", @"\u2003"},
             {@"zwj", @"\u200D"},
             {@"cats", [@"\U0001F431" stringByPaddingToLength:2 + 3 * 199 withString:@"\u200D\U0001F431" startingAtIndex:0]},
+            {@"cats400", [@"\U0001F431" stringByPaddingToLength:2 + 3 * 399 withString:@"\u200D\U0001F431" startingAtIndex:0]},
+            {@"cats800", cats800},
             {@"marks", [@"a" stringByPaddingToLength:60 withString:@"\u0301" startingAtIndex:0]},
         };
         // The shapes do not depend on the language: checked in English and Japanese.
@@ -568,6 +584,9 @@ int main(int argc, char **argv) { @autoreleasepool {
             NSString *drawnText = [[glyph valueForKey:@"glyph"] string];
             if ([@[@"emspace", @"zwj"] containsObject:shapes[i].name] != [drawnText isEqualToString:@"\u2B1A"])
                 Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText]);
+            // A sequence too long to be drawn readably whole shows how it begins: the first cat and an ellipsis.
+            if ([shapes[i].name hasPrefix:@"cats"] != [drawnText isEqualToString:@"\U0001F431\u2026"])
+                Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText.length > 8 ? [drawnText substringToIndex:8] : drawnText]);
             // A glyph larger than the largest box (168 points) is drawn smaller in it.
             if (NSWidth(glyph.frame) > 168 || NSHeight(glyph.frame) > 168)
                 Fail([NSString stringWithFormat:@"%@ the glyph box is %@", where, NSStringFromSize(glyph.frame.size)]);
@@ -585,7 +604,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         // largest also where the scaled size, rounded up, would come out larger: boxes from 15 to 18 points, by
         // quarters, as small as that only to reach those glyphs.
         Class glyphViewClass = NSClassFromString(@"TSCharacterGlyphView");
-        NSArray<NSString *> *tooLarge = @[@"W", @"\U0001F431", @"\uFDFA", @"\U00012031", @"\uA9C5"];
+        NSArray<NSString *> *tooLarge = @[@"W", @"\U0001F431", @"\uFDFA", @"\U00012031", @"\uA9C5", cats800];
         for (CGFloat maximum = 15; english && maximum <= 18; maximum += 0.25) {
             for (NSString *text in tooLarge) {
                 NSView *box = [[glyphViewClass alloc] initWithCharacter:text pointSize:54 minimumBox:10 maximumBox:maximum];
