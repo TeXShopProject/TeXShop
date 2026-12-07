@@ -95,9 +95,13 @@ MUTATIONS = {
     'box-unbounded': ('    _boxSize = NSMakeSize(MIN(maximum, MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding)),\n                          MIN(maximum, MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding)));',
                       '    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding),\n                          MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding));'),
     # A long sequence is drawn whole, scaled down until nothing of it is seen.
-    'no-beginning': ('        && glyph.string.length > 1) {', '        && NO) {'),
+    'no-beginning': ('NSString *shown = (glyph.string.length > 1) ? TSBeginningText(glyph.string) : glyph.string;', 'NSString *shown = glyph.string;'),
     # The first joiner is searched for by characters, which finds none after an emoji with a skin tone: "👩…".
     'joiner-by-characters': ('[text rangeOfString:@"\\u200D" options:NSLiteralSearch]', '[text rangeOfString:@"\\u200D"]'),
+    # Whether a sequence is shortened is told by the estimate on the way down, before the readable size itself is
+    # measured: copyright and 11 hearts, which fit at 9 points, become "©…".
+    'estimate-only': ('        pointSize = MAX(smallest, pointSize * room / largest * (round ? 0.95 : 1));',
+                      '        if (pointSize * room / largest * (round ? 0.95 : 1) < smallest) break;\n        pointSize = pointSize * room / largest * (round ? 0.95 : 1);'),
     'no-shrink': ('    _scale = (largest > room) ? room / largest : 1;', '    _scale = 1;'),
     # The glyph is not drawn at all.
     'no-draw': ('    CTLineDraw(line, context);\n', ''),

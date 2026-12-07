@@ -571,6 +571,10 @@ int main(int argc, char **argv) { @autoreleasepool {
             {@"cats", [@"\U0001F431" stringByPaddingToLength:2 + 3 * 199 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"cats400", [@"\U0001F431" stringByPaddingToLength:2 + 3 * 399 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"cats800", cats800},
+            // Copyright and 11 hearts fit the box at 9 points (151 points wide) and are drawn whole, 12 cats do not
+            // (156 points wide).
+            {@"hearts", [@"\u00A9" stringByPaddingToLength:1 + 2 * 11 withString:@"\u200D\u2764" startingAtIndex:0]},
+            {@"cats12", [@"\U0001F431" stringByPaddingToLength:2 + 3 * 11 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             // A woman with a skin tone before the first joiner: she keeps it.
             {@"toned", [@"\U0001F469\U0001F3FD" stringByPaddingToLength:4 + 3 * 16 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"marks", [@"a" stringByPaddingToLength:60 withString:@"\u0301" startingAtIndex:0]},

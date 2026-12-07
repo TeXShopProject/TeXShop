@@ -309,19 +309,21 @@ static NSAttributedString *TSGlyphString(NSString *text, CGFloat pointSize, NSCo
                                                                          NSForegroundColorAttributeName: color}];
 }
 
-/// The glyph made smaller until what it covers fits the room. Fonts do not always scale in proportion (fallback
-/// fonts, hinting): it shrinks until it fits, down to 1 point.
-static NSAttributedString *TSFittedGlyph(NSAttributedString *glyph, CGFloat room, CGRect *covered)
+/// The glyph made smaller until what it covers fits the room, down to the smallest point size. Fonts do not always
+/// scale in proportion (fallback fonts, hinting): the size is measured again at each step, and at the smallest
+/// itself before it is given up; `fits` tells whether it fits.
+static NSAttributedString *TSFittedGlyph(NSAttributedString *glyph, CGFloat room, CGFloat smallest, CGRect *covered, BOOL *fits)
 {
     CGFloat pointSize = [[glyph attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL] pointSize];
     NSColor *color = [glyph attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] ?: NSColor.labelColor;
     *covered = TSLineCoverage(glyph, NULL);
-    for (int round = 0; round < 8 && pointSize > 1 && MAX(CGRectGetWidth(*covered), CGRectGetHeight(*covered)) > room; round++) {
+    for (int round = 0; round < 8 && pointSize > smallest && MAX(CGRectGetWidth(*covered), CGRectGetHeight(*covered)) > room; round++) {
         CGFloat largest = MAX(CGRectGetWidth(*covered), CGRectGetHeight(*covered));
-        pointSize = MAX(1, pointSize * room / largest * (round ? 0.95 : 1));
+        pointSize = MAX(smallest, pointSize * room / largest * (round ? 0.95 : 1));
         glyph = TSGlyphString(glyph.string, pointSize, color);
         *covered = TSLineCoverage(glyph, NULL);
     }
+    *fits = MAX(CGRectGetWidth(*covered), CGRectGetHeight(*covered)) <= room;
     return glyph;
 }
 
@@ -352,13 +354,14 @@ static NSString *TSBeginningText(NSString *text)
     }
     CGRect covered = CGRectZero;
     CGFloat room = maximum - 2 * TSInfoGlyphPadding;
-    NSAttributedString *fitted = TSFittedGlyph(glyph, room, &covered);
-    // A sequence that would be too small to read (a long one of joined emoji) shows how it begins instead; the
-    // list below has all of it.
-    if ([[fitted attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL] pointSize] < MIN(TSInfoGlyphReadableSize, pointSize)
-        && glyph.string.length > 1) {
+    BOOL fits = NO;
+    NSAttributedString *fitted = TSFittedGlyph(glyph, room, MIN(TSInfoGlyphReadableSize, pointSize), &covered, &fits);
+    // A sequence that does not fit even at the readable size (a long one of joined emoji) shows how it begins
+    // instead; the list below has its code points.
+    if (!fits) {
         NSColor *drawnColor = [glyph attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] ?: color;
-        fitted = TSFittedGlyph(TSGlyphString(TSBeginningText(glyph.string), pointSize, drawnColor), room, &covered);
+        NSString *shown = (glyph.string.length > 1) ? TSBeginningText(glyph.string) : glyph.string;
+        fitted = TSFittedGlyph(TSGlyphString(shown, pointSize, drawnColor), room, 1, &covered, &fits);
     }
     glyph = fitted;
     // What is still too large at the smallest font is drawn scaled down.
