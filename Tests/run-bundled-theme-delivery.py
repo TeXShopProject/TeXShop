@@ -27,7 +27,7 @@ No window is opened, and no setting is read or written.
 from pathlib import Path
 import argparse, json, os, plistlib, re, shutil, subprocess, sys, tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from source_tree import include_args
+from source_tree import include_args, theme_preview_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 THEMES = ROOT / 'Resources/TeXShop/Themes'
@@ -111,7 +111,8 @@ def build(text, tmp):
         target.write_text(source, encoding='utf-8')
     (tmp / 'probe.m').write_text(PROBE)
     files = [src / SUPPORT, src / REPAIR, src / LIST, ROOT / 'Sources/Settings/TSThemeFileStore.m',
-             ROOT / 'Sources/Windows/TSListBottomBar.m', ROOT / 'Sources/App/globals.m']
+             ROOT / 'Sources/Windows/TSListBottomBar.m', ROOT / 'Sources/App/globals.m',
+             ROOT / 'Sources/Settings/TSSettingsThemePreview.m', *theme_preview_sources(ROOT)]
     includes = ['-I', str(src / 'Sources/Editor'), '-I', str(src / 'Sources/App'), '-I', str(src / 'Sources/Settings'), *include_args(ROOT)]
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *includes, str(tmp / 'probe.m'), *map(str, files),
                     '-o', str(tmp / 'probe')], check=True)

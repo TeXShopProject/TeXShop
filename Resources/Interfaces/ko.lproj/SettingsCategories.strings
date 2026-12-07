@@ -187,6 +187,7 @@
 "theme.list.moveToTrash" = "휴지통으로 이동";
 "theme.list.cancel" = "취소";
 "theme.list.changed" = "사용자화됨";
+"theme.list.quickLook" = "훑어보기";
 "theme.list.nameTaken" = "이름이 ‘%@’인 테마가 이미 있습니다.";
 "theme.list.badName" = "‘%@’은(는) 테마 이름으로 사용할 수 없습니다.";
 "theme.list.notTheme" = "‘%@’은(는) TeXShop 테마가 아닙니다.";

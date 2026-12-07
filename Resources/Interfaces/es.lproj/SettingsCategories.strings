@@ -187,6 +187,7 @@
 "theme.list.moveToTrash" = "Trasladar a la papelera";
 "theme.list.cancel" = "Cancelar";
 "theme.list.changed" = "Personalizado";
+"theme.list.quickLook" = "Vista rápida";
 "theme.list.nameTaken" = "Ya existe un tema llamado “%@”.";
 "theme.list.badName" = "“%@” no puede ser el nombre de un tema.";
 "theme.list.notTheme" = "“%@” no es un tema de TeXShop.";

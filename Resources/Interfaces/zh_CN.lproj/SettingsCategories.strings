@@ -187,6 +187,7 @@
 "theme.list.moveToTrash" = "移到废纸篓";
 "theme.list.cancel" = "取消";
 "theme.list.changed" = "已自定";
+"theme.list.quickLook" = "快速查看";
 "theme.list.nameTaken" = "名为“%@”的主题已存在。";
 "theme.list.badName" = "“%@”不能用作主题名称。";
 "theme.list.notTheme" = "“%@”不是TeXShop主题。";
