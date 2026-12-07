@@ -12,7 +12,8 @@ change of the themes of Settings), light and dark, this checks for every documen
   while it is marked shows the mark in the new theme's color, its text in black or white (not the text color of the
   system's selection), and the next click or key gives the selection back; a theme without the mark gets
   the built-in mark of the mode, as Settings shows; the text on every mark is drawn in black or white, whichever reads
-  there, also where the theme's own text, syntax or background colors would not;
+  there (the one farther from the theme's text when both do), also where the theme's own text, syntax or background
+  colors would not;
 - the color handed to the layout managers of the source and of the Experiment source (also to one made later), the color
   the marks of invisible characters are drawn with, and the pixels of a view drawn into a bitmap;
 - the colors of copied images and of the sync mark in the Preview that the document keeps; a theme without them gives
@@ -109,7 +110,9 @@ MUTATIONS = {
     # The text on the mark keeps its own colors, which may not read there.
     'mark-text-keeps-own-colors': [(COLOR, '        self.reverseSyncTextColor = (ofMark + 0.05) / 0.05 >= 1.05 / (ofMark + 0.05) ? NSColor.blackColor : NSColor.whiteColor;\n', '        self.reverseSyncTextColor = nil;\n')],
     # ... or is the one of black and white that reads worse.
-    'mark-text-wrong-end': [(COLOR, '? NSColor.blackColor : NSColor.whiteColor;', '? NSColor.whiteColor : NSColor.blackColor;')],
+    'mark-text-wrong-end': [(COLOR, '        self.reverseSyncTextColor = (ofMark + 0.05) / 0.05 >= 1.05 / (ofMark + 0.05) ? NSColor.blackColor : NSColor.whiteColor;\n', '        self.reverseSyncTextColor = (ofMark + 0.05) / 0.05 >= 1.05 / (ofMark + 0.05) ? NSColor.whiteColor : NSColor.blackColor;\n')],
+    # ... or, when both read, the one like the text around it, which may then look the same on a mark like the background.
+    'mark-text-like-text': [(COLOR, '    if (blackReads && whiteReads)\n', '    if (NO)\n')],
     # The mark does not take the color chosen for its text.
     'mark-text-not-applied': [(COLOR, '        attributes[NSForegroundColorAttributeName] = textColor;\n', '        (void)textColor;\n')],
     # A document with its source takes them from the Preview too, twice for one change.
@@ -631,8 +634,10 @@ static void CheckReverseSync(TSDocument *doc, Expected e, NSString *theme, BOOL 
     }
     Check(doc.reverseSyncTextView == doc->textView && Same(SelectionBackground(doc->textView), e.reverse),
           [NSString stringWithFormat:@"%@: the reverse sync marks the selection in the color of the document's theme (%@, marked %@)", who, Hex(e.reverse), Hex(SelectionBackground(doc->textView))]);
-    // The text on the mark is drawn in the one of black and white that reads better there.
-    NSColor *best = Contrast(NSColor.blackColor, e.reverse) >= Contrast(NSColor.whiteColor, e.reverse) ? NSColor.blackColor : NSColor.whiteColor;
+    // The text on the mark is drawn in black or white, whichever reads there; when both do, the one farther from the text.
+    BOOL bothRead = Contrast(NSColor.blackColor, e.reverse) >= 4.5 && Contrast(NSColor.whiteColor, e.reverse) >= 4.5;
+    NSColor *against = bothRead ? e.text : e.reverse;
+    NSColor *best = Contrast(NSColor.blackColor, against) >= Contrast(NSColor.whiteColor, against) ? NSColor.blackColor : NSColor.whiteColor;
     Check(Same(doc.reverseSyncTextColor, best) && Contrast(best, e.reverse) >= 4.5,
           [NSString stringWithFormat:@"%@: the text on the mark is black or white, whichever reads there (%@ on %@)", who, Hex(doc.reverseSyncTextColor), Hex(e.reverse)]);
     NSColor *onMark = doc->textView.selectedTextAttributes[NSForegroundColorAttributeName];
@@ -840,12 +845,13 @@ int main(int argc, const char **argv) { @autoreleasepool {
 
         // 11. Themes whose own colors would not read on the mark: without a mark of their own (the built-in one of the
         // mode, which the wells of Settings show too), with white, black and in-between text (SolarizedDark); with the
-        // mark of the color of the background and green text; with the mark of the color of commands. The text on the
-        // mark is black or white whichever reads there (CheckReverseSync), so it differs from the text around it.
+        // mark of the color of the background under green text, and a gray one under black text, on which black and white
+        // both read; with the mark of the color of commands. The text on the mark is black or white whichever reads there,
+        // the one farther from the text when both do (CheckReverseSync), so it differs from the text around it.
         Stage = [mode stringByAppendingString:@", themes whose colors would not read on the mark"];
         TSColorSupport *support = [TSColorSupport sharedInstance];
-        for (NSString *title in @[@"DarkNoMark", @"LiteNoMark", @"MidNoMark", @"GroundMark", @"CommandMark"]) {
-            TSDocument *doc = [title isEqual:@"LiteNoMark"] || [title isEqual:@"CommandMark"] ? b : a;
+        for (NSString *title in @[@"DarkNoMark", @"LiteNoMark", @"MidNoMark", @"GroundMark", @"GrayMark", @"CommandMark"]) {
+            TSDocument *doc = [title isEqual:@"LiteNoMark"] || [title isEqual:@"CommandMark"] || [title isEqual:@"GrayMark"] ? b : a;
             ChooseTheme(doc, title);
             NSColor *builtIn = dark ? [support darkColorWithKey:@"EditorReverseSync"] : [support liteColorWithKey:@"EditorReverseSync"];
             if ([title hasSuffix:@"NoMark"])
@@ -854,10 +860,10 @@ int main(int argc, const char **argv) { @autoreleasepool {
             CheckReverseSync(doc, ExpectedOf(Themes[title], dark), title, YES);
             NSColor *text = [support opaqueColorForKey:@"EditorText" fromDictionary:Themes[title] isWindowDark:dark];
             NSColor *command = [support colorFromDictionary:Themes[title] andKey:@"SyntaxCommand"];
-            Check(!Same(doc.reverseSyncTextColor, doc.reverseSyncColor) && (![title isEqual:@"GroundMark"] || !Same(doc.reverseSyncTextColor, text))
+            Check(!Same(doc.reverseSyncTextColor, doc.reverseSyncColor) && (!([title isEqual:@"GroundMark"] || [title isEqual:@"GrayMark"]) || !Same(doc.reverseSyncTextColor, text))
                   && (![title isEqual:@"CommandMark"] || !Same(doc.reverseSyncTextColor, command)),
                   [NSString stringWithFormat:@"%@: the text on the mark (%@) stands out from the text around it (%@)", title, Hex(doc.reverseSyncTextColor), Hex(text)]);
-            ChooseTheme(doc, [title isEqual:@"LiteNoMark"] || [title isEqual:@"CommandMark"] ? @"LiteTheme" : @"DarkTheme");
+            ChooseTheme(doc, doc == b ? @"LiteTheme" : @"DarkTheme");
         }
         [pdf->textWindow close]; [pdf.scrapWindow close];
         for (TSDocument *doc in documents) { [doc->textWindow close]; [doc.scrapWindow close]; }
@@ -890,6 +896,7 @@ themes['LiteNoMark'] = {key: value for key, value in themes['LiteTheme'].items()
 themes['MidNoMark'] = {key: value for key, value in themes['SolarizedDark'].items() if key != 'EditorReverseSync'}
 # A mark of the color of the background (the built-in dark red) under green text, and one of the color of commands.
 themes['GroundMark'] = dict(themes['DarkTheme'], EditorBackground=[0.581, 0.067, 0, 1], EditorReverseSync=[0.581, 0.067, 0, 1], EditorText=[0, 1, 0, 1])
+themes['GrayMark'] = dict(themes['LiteTheme'], EditorBackground=[0.463, 0.463, 0.463, 1], EditorReverseSync=[0.463, 0.463, 0.463, 1])
 themes['CommandMark'] = dict(themes['LiteTheme'], EditorReverseSync=[0, 0, 1, 1], SyntaxCommand=[0, 0, 1, 1])
 # The pairs of themes that follow each other in a document or stand side by side must differ in what is checked.
 for first, second, keys_checked in (('DarkTheme', 'LiteTheme', ('EditorHighlightContent', 'EditorHighlightBraces', 'EditorReverseSync', 'EditorInvisibleChar', 'PreviewDirectSync')),

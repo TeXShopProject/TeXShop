@@ -228,19 +228,27 @@
     
     myColor = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorReverseSync" fromDictionary: colorDictionary isWindowDark: withDarkColors];
     self.reverseSyncColor = myColor;
-    // The text on the mark: black or white, whichever reads better on it (WCAG contrast, at least 4.58), as the text
-    // of the system's selection is black or white. The colors of the text would not do: a theme may lack the mark and
-    // get the built-in one, or have a mark of the color of its background or of one of its syntax colors.
-    NSColor *mark = [myColor colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
-    if (mark == nil)
-        self.reverseSyncTextColor = nil;
-    else {
-        CGFloat c[3] = {mark.redComponent, mark.greenComponent, mark.blueComponent};
+    // The text on the mark: black or white, whichever reads on it (WCAG contrast 4.5; one of them always does), as the
+    // text of the system's selection is black or white. When both read, the one farther from the theme's text color, so
+    // that the text marked differs from the text around it even on a mark of the color of the background. The colors
+    // of the text would not do: a theme may lack the mark and get the built-in one, or have a mark of the color of its
+    // background or of one of its syntax colors.
+    CGFloat (^luminance)(NSColor *) = ^CGFloat(NSColor *color) {
+        NSColor *rgb = [color colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
+        if (rgb == nil)
+            return 0;
+        CGFloat c[3] = {rgb.redComponent, rgb.greenComponent, rgb.blueComponent};
         for (int i = 0; i < 3; i++)
             c[i] = c[i] <= 0.03928 ? c[i] / 12.92 : pow((c[i] + 0.055) / 1.055, 2.4);
-        CGFloat ofMark = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    CGFloat ofMark = luminance(myColor);
+    CGFloat ofText = luminance([[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorText" fromDictionary: colorDictionary isWindowDark: withDarkColors]);
+    BOOL blackReads = (ofMark + 0.05) / 0.05 >= 4.5, whiteReads = 1.05 / (ofMark + 0.05) >= 4.5;
+    if (blackReads && whiteReads)
+        self.reverseSyncTextColor = (ofText + 0.05) / 0.05 >= 1.05 / (ofText + 0.05) ? NSColor.blackColor : NSColor.whiteColor;
+    else
         self.reverseSyncTextColor = (ofMark + 0.05) / 0.05 >= 1.05 / (ofMark + 0.05) ? NSColor.blackColor : NSColor.whiteColor;
-    }
     
     myColor = [[TSColorSupport sharedInstance] insertionPointColorFromDictionary: colorDictionary isWindowDark: withDarkColors];
     [textView1 setInsertionPointColor: myColor];
