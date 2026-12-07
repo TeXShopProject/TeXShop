@@ -74,8 +74,11 @@ FOUNDATION_EXPORT BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory);
 // Whether the error of reading or looking at a file says that it is not there (and not that it cannot be reached, or
 // that a folder on the way is not one).
 FOUNDATION_EXPORT BOOL TSLibraryErrorIsMissingFile(NSError *_Nullable error);
-// Whether nothing is at the path, the last component not followed (a link whose target is not there now is there).
+// Whether nothing is at the path, the last component not followed (a link whose target is not there now is there), in
+// a folder that is there (so not when the folder is reached through a link whose target is away).
 FOUNDATION_EXPORT BOOL TSLibraryPathIsMissing(NSString *path);
+// Whether the path itself is a symbolic link.
+FOUNDATION_EXPORT BOOL TSLibraryPathIsLink(NSString *path);
 // Whether a theme of the folder is gone for sure: its file is not there and the folder's record can be read (so whose
 // the theme was is known).
 FOUNDATION_EXPORT BOOL TSLibraryThemeIsGone(NSURL *directory, NSString *title);

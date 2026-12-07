@@ -32,7 +32,8 @@
    (both coordinated), and the color updates leave a theme Settings made meanwhile alone. While the record is there but
    cannot be read, no name but LiteTheme's and DarkTheme's is TeXShop's (no Restore, no repair from TeXShop's theme) and
    the color updates wait; so also while it cannot even be looked at, or is a link to a record that is not there now,
-   or the Themes folder is not a folder. A default theme stays chosen while it may still be there. A theme of TeXShop's is neither renamed nor moved
+   or the Themes folder is not a folder or is reached through a link whose target is away. A record that is a link is
+   not written. A default theme stays chosen while it may still be there. A theme of TeXShop's is neither renamed nor moved
    to the Trash through the list (asked again as it is done); a theme of the user's own that cannot be read does not
    hold up the color updates of the others, and a folder that cannot be gone through leaves them for the next launch.
    A record written for a folder without one has the names such a folder has had as copied, and
@@ -93,7 +94,7 @@ MUTATIONS = {
                                                                     '            record = [read isKindOfClass:NSDictionary.class] ? read : @{@"Delivered": @[]};\n'),
     'a folder without a record leaves the name TeXShop\'s': (STORE, '        NSDictionary<NSString *, id> *record = @{};\n', '        NSDictionary<NSString *, id> *record = @{@"Delivered": @[]};\n'),
     'a record that cannot be read is replaced': (STORE, '        if (original == nil && !(TSThemeErrorIsMissingFile(readError) && TSThemeIsMissing(fileURL))) {\n            recordError = readError;\n            return;\n        }\n', ''),
-    'a launch replaces a record that cannot be read': (SUPPORT, '        // A record that is there but cannot be read is left alone: the next launch looks again.\n        if (TSBundledThemesRecordIsUnreadable(directory))\n            return;\n', ''),
+    'a launch replaces a record that cannot be read': (SUPPORT, 'if (TSBundledThemesRecordIsUnreadable(directory) || TSLibraryPathIsLink(url.path ?: @""))', 'if (TSLibraryPathIsLink(url.path ?: @""))'),
     'the list offers Restore while the record cannot be read': (LIST, '        return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);', '        return NO;'),
     'names are TeXShop\'s while the record cannot be read': (REPAIR, '    if (TSBundledThemesRecordIsUnreadable(directory)) return YES;\n', ''),
     'the color updates go on while the record cannot be read': (SUPPORT, '        if (TSBundledThemesRecordIsUnreadable(directory))\n            return;\n        if (TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)) {', '        if (TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)) {'),
@@ -127,22 +128,28 @@ MUTATIONS = {
                                                                    '    return [NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:NULL] != nil;'),
     'Settings takes a record that cannot even be looked at as missing': (STORE, 'if (original == nil && !(TSThemeErrorIsMissingFile(readError) && TSThemeIsMissing(fileURL))) {',
                                                                         'if (original == nil && [NSFileManager.defaultManager attributesOfItemAtPath:fileURL.path ?: @"" error:NULL] != nil) {'),
-    'the list takes a record that cannot even be looked at as missing': (LIST, ' == nil && TSSettingsThemeErrorIsMissingFile(lookError);\n        return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);',
-                                                                        ' == nil;\n        return !nothing;'),
+    'the list takes a record that cannot even be looked at as missing': (LIST, [(' == nil && TSSettingsThemeErrorIsMissingFile(lookError) &&', ' == nil &&'),
+                                                                               ('        return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);', '        return !nothing;')]),
     "Settings renames a theme of TeXShop's": (STORE, '            if (keeps(title)) {', '            if (NO) {'),
     "the theme list does not keep TeXShop's themes": (LIST, '        return list != nil && [list isBundledTitle:title];', '        return NO;'),
     "the color updates read a theme of the user's own first": (SUPPORT, [
         ('        if (TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)) {\n            done = YES;\n            return;\n        }\n', ''),
         ('            if (![colors isKindOfClass:NSMutableDictionary.class])\n                return;\n            if (!TSApplyBundledThemeColorChanges(',
          '            if (![colors isKindOfClass:NSMutableDictionary.class])\n                return;\n            if (TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)) {\n                done = YES;\n                return;\n            }\n            if (!TSApplyBundledThemeColorChanges(')]),
-    'a theme that cannot be looked at counts as updated': (SUPPORT, '            if (!TSLibraryErrorIsMissingFile(lookError) && (TSBundledThemesRecordIsUnreadable(directory) || !TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)))\n                written = NO;\n', ''),
+    'a theme that cannot be looked at counts as updated': (SUPPORT, '            if (!TSLibraryPathIsMissing(url.path ?: @"") && (TSBundledThemesRecordIsUnreadable(directory) || !TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)))\n                written = NO;\n', ''),
     "a theme of the user's own that cannot be looked at holds up the color updates": (SUPPORT, ' && (TSBundledThemesRecordIsUnreadable(directory) || !TSBundledThemeNameIsUsersOwnInDirectory(theme, directory))', ''),
-    'a folder on the way that is not one counts as a missing file': (REPAIR, 'checked.code == ENOTDIR)\n            return NO;', 'checked.code == ENOTDIR)\n            return YES;'),
     'a link to a record that is not there is taken as missing': (REPAIR, '    return !(TSLibraryErrorIsMissingFile(error) && TSLibraryPathIsMissing(url.path ?: @""));', '    return !TSLibraryErrorIsMissingFile(error);'),
     'Settings takes a link to a record that is not there as missing': (STORE, '!(TSThemeErrorIsMissingFile(readError) && TSThemeIsMissing(fileURL))', '!TSThemeErrorIsMissingFile(readError)'),
     'the list takes a link to a record that is not there as missing': (LIST, '        return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);', '        return !TSSettingsThemeErrorIsMissingFile(readError);'),
     'a theme is gone though it may still be there': (REPAIR, '    return !TSBundledThemesRecordIsUnreadable(directory) && TSLibraryPathIsMissing(url.path ?: @"");', '    return YES;'),
-    'Settings gives up a default theme that may still be there': (PREFCOLOR, '        if (existing == nil && !TSLibraryThemeIsGone(store.directory, chosen)) continue;\n', ''),
+    'Settings gives up a default theme that may still be there': (PREFCOLOR, '            if (!TSLibraryThemeIsGone(store.directory, chosen) || TSBundledThemePath(chosen) != nil) continue;\n', ''),
+    "Settings gives up a default theme of TeXShop's that the next launch puts back": (PREFCOLOR, ' || TSBundledThemePath(chosen) != nil) continue;', ') continue;'),
+    'the theme menus do not show a theme that stays chosen': (PREFCOLOR, '        if (title.length > 0 && [popup itemWithTitle:title] == nil) [popup addItemWithTitle:title];\n', ''),
+    "a launch takes the name of the user's theme that cannot be looked at": (SUPPORT, ' || !TSLibraryPathIsMissing(target.path ?: @""))\n                continue;', ')\n                continue;'),
+    'a folder reached through a link whose target is away has no files': (REPAIR, '    BOOL isDirectory = NO;\n    return [NSFileManager.defaultManager fileExistsAtPath:path.stringByDeletingLastPathComponent isDirectory:&isDirectory] && isDirectory;', '    return YES;'),
+    'the list takes a record in a folder that is away as missing': (LIST, ' &&\n            [NSFileManager.defaultManager fileExistsAtPath:directory.path ?: @"" isDirectory:&isDirectory] && isDirectory;', ';'),
+    'Settings writes a record that is a link': (STORE, 'if ([[NSFileManager.defaultManager attributesOfItemAtPath:fileURL.path ?: @"" error:NULL][NSFileType] isEqual:NSFileTypeSymbolicLink]) {', 'if (NO) {'),
+    'a launch writes a record that is a link': (SUPPORT, ' || TSLibraryPathIsLink(url.path ?: @""))', ')'),
     'a default theme that cannot be looked at is replaced': (SUPPORT, [('if (known && TSLibraryPathIsMissing(liteThemePath))', 'if (known)'), ('if (known && TSLibraryPathIsMissing(darkThemePath))', 'if (known)')]),
     'a missing default theme is replaced while the record cannot be read': (SUPPORT, 'BOOL known = !TSBundledThemesRecordIsUnreadable(TSLibraryThemesDirectory());', 'BOOL known = YES;'),
     'the launch leaves the names copied without a record unknown to Settings': (SUPPORT, '    TSThemeFileStore.namesCopiedWithoutRecord = TSThemesBeforeDelivery();\n', ''),
@@ -334,12 +341,25 @@ def build(text, tmp):
     files = [src / STORE if f == ROOT / STORE else f for f in files]
     includes = ['-I', str(src / 'Sources/Editor'), '-I', str(src / 'Sources/App'), '-I', str(src / 'Sources/Settings'), *include_args(ROOT)]
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *includes, str(tmp / 'probe.m'), *map(str, files),
-                    '-o', str(tmp / 'probe')], check=True)
-    return tmp / 'probe'
+                    '-o', str(tmp / 'theme-delivery-probe')], check=True)
+    return tmp / 'theme-delivery-probe'
+
+
+def run(probe, *args):
+    """Runs the probe. A run the system ends with SIGKILL as it starts (seen on this machine while other tests run, with
+    nothing in the log) is run again, twice at most: it says nothing about the code."""
+    for attempt in range(3):
+        done = subprocess.run([str(probe), *map(str, args)], capture_output=True, text=True)
+        if done.returncode != -9:
+            break
+        print(f'note: the probe was killed, run again: {args[0]}', file=sys.stderr)
+    return done
 
 
 def call(probe, *args):
-    return subprocess.run([str(probe), *map(str, args)], capture_output=True, text=True, check=True).stdout.strip()
+    done = run(probe, *args)
+    done.check_returncode()
+    return done.stdout.strip()
 
 
 def record(folder, delivered, own):
@@ -538,7 +558,7 @@ def reuse_problems(probe, tmp):
 
     def state(name, *more, f=None):
         """What the list has for the theme, or 'not listed'."""
-        done = subprocess.run([str(probe), 'actions', str(bundled), str(f or folder), name, *more], capture_output=True, text=True)
+        done = run(probe, 'actions', bundled, f or folder, name, *more)
         return done.stdout.strip() if done.returncode == 0 else 'not listed'
 
     # Imported through the theme list, added (New Theme, Duplicate) and renamed, in another case too.
@@ -757,6 +777,44 @@ def reuse_problems(probe, tmp):
             (folder / 'Dracula.plist').read_bytes() != before or not has(saved(folder)['UsersOwn'], 'Dracula'):
         problems.append(f"while the record is a link to one that is not there, it is taken as missing: {listed} {owns} {updated} {imported!r} {gone} {linked}")
 
+    # A record that is a link (to one that is there) is not written: Settings makes no theme that needs it changed, and a
+    # launch leaves it.
+    folder = setup('reuse-link-there')
+    # (A launch would copy Added, which the record has not had yet.)
+    record(folder, [n for n in saved(folder)['Delivered'] if n != 'Added'], saved(folder)['UsersOwn'])
+    target = tmp / 'reuse-link-there-record.plist'; (folder / RECORD).rename(target); (folder / RECORD).symlink_to(target)
+    kept = target.read_bytes()
+    imported = call(probe, 'import', bundled, folder, incoming / 'Dracula.plist')
+    call(probe, 'launch', bundled, folder)
+    if imported or (folder / 'Dracula.plist').exists() or not (folder / RECORD).is_symlink() or target.read_bytes() != kept or (folder / 'Added.plist').exists():
+        problems.append(f"a record that is a link is written over: {imported!r} {(folder / RECORD).is_symlink()}")
+
+    # A Themes folder reached through a link whose target is away tells nothing: no theme of it is gone, none is
+    # TeXShop's, and the color updates wait.
+    real = setup('reuse-away'); link = tmp / 'reuse-away-link'; link.symlink_to(real)
+    call(probe, 'add', link, 'Reading'); (real / 'SolarizedDark.plist').write_bytes(old('SolarizedDark'))
+    real.rename(tmp / 'reuse-away-moved')
+    try:
+        away = [call(probe, 'gone', link, 'Reading'), call(probe, 'owns', link, 'SolarizedDark'), call(probe, 'listed', bundled, link, 'SolarizedDark').split(' ')[0], call(probe, 'update', link, '0', '[]')]
+    finally:
+        (tmp / 'reuse-away-moved').rename(real)
+    if away != ['0', '1', '0', '0'] or (real / 'SolarizedDark.plist').read_bytes() != old('SolarizedDark') or call(probe, 'gone', link, 'Reading') != '0':
+        problems.append(f"a Themes folder whose link points nowhere now is taken as empty: {away}")
+
+    # A theme the user had before TeXShop's came under its name keeps the name while it cannot be looked at.
+    folder = tmp / 'reuse-before-hidden'; folder.mkdir()
+    for n in OLD:
+        shutil.copy(THEMES / f'{n}.plist', folder)
+    (folder / 'Added.plist').write_bytes(plistlib.dumps({'Title': 'mine', 'EditorText': colors})); before = (folder / 'Added.plist').read_bytes()
+    launch(probe, bundled, folder)
+    subprocess.run(['chmod', '+a', f'user:{pwd.getpwuid(os.getuid()).pw_name} deny read,readattr,readextattr,readsecurity', str(folder / 'Added.plist')], check=True)
+    try:
+        call(probe, 'launch', bundled, folder)
+    finally:
+        subprocess.run(['chmod', '-N', str(folder / 'Added.plist')], check=True)
+    if not has(saved(folder)['UsersOwn'], 'Added') or state('Added', 'restore', f=folder) != USERS or (folder / 'Added.plist').read_bytes() != before:
+        problems.append(f"a theme the user had before TeXShop's came gives its name up while it cannot be looked at: {saved(folder)['UsersOwn']}")
+
     # A Themes folder that is not a folder leaves the color updates for the next launch.
     (tmp / 'reuse-not-folder').write_bytes(b'not a folder')
     if call(probe, 'update', tmp / 'reuse-not-folder', '0', '[]') != '0':
@@ -821,13 +879,16 @@ def reuse_problems(probe, tmp):
     for n in OLD:
         shutil.copy(THEMES / f'{n}.plist', folder)
     (folder / 'Extra.plist').write_bytes(plistlib.dumps({'Title': 'mine', 'EditorText': colors}))
-    launch(probe, bundled, folder); kept = (folder / RECORD).read_bytes()
+    launch(probe, bundled, folder)
+    # A theme that has not been copied yet (in a case the folder cannot be asked about) is not copied either.
+    (folder / 'Added.plist').unlink(); record(folder, [n for n in saved(folder)['Delivered'] if n != 'Added'], saved(folder)['UsersOwn'])
+    kept = (folder / RECORD).read_bytes()
     os.chmod(folder, 0o300)
     try:
         launch(probe, bundled, folder)
     finally:
         os.chmod(folder, 0o755)
-    if (folder / RECORD).read_bytes() != kept or state('Extra', f=folder) != USERS:
+    if (folder / RECORD).read_bytes() != kept or state('Extra', f=folder) != USERS or (folder / 'Added.plist').exists():
         problems.append(f"a launch that cannot list the folder changes the record: {plistlib.loads((folder / RECORD).read_bytes())}")
 
     # LiteTheme and DarkTheme stay TeXShop's, whatever the record says; a record without the list of copied names is
@@ -889,8 +950,11 @@ def source_problems(text):
         problems.append('a missing default theme is replaced by the Lite or Dark theme while it may still be there')
     pane = text[PREFCOLOR][text[PREFCOLOR].find('- (void)PrepareColorPane:'):]
     pane = pane[:pane.find('\n}\n')]
-    if not 0 <= pane.find('if (existing == nil && !TSLibraryThemeIsGone(store.directory, chosen)) continue;') < pane.find('[self themeListDidChangeTitle:chosen to:existing]'):
+    if not 0 <= pane.find('if (!TSLibraryThemeIsGone(store.directory, chosen) || TSBundledThemePath(chosen) != nil) continue;') < pane.find('[self themeListDidChangeTitle:chosen to:nil];'):
         problems.append('Settings gives up a default theme that may still be there when it opens')
+    menus = text[PREFCOLOR][text[PREFCOLOR].find('- (void)fillThemeMenus'):]
+    if '[popup addItemWithTitle:title];' not in menus[:menus.find('\n}\n')]:
+        problems.append('the theme menus do not show a theme that stays chosen')
     for path, needle in ((REPAIR, 'NSString *bundled = TSBundledThemePath(name);'), (SUPPORT, 'NSString *bundledLite = TSBundledThemePath(lite);'),
                          (WINDOWTHEME, 'NSString *bundled = TSBundledThemePath(title);'), (PREFCOLOR, 'TSBundledThemePath(themeTitle)')):
         if needle not in text[path]:

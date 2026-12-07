@@ -196,9 +196,16 @@ BOOL TSLibraryErrorIsMissingFile(NSError *_Nullable error)
 BOOL TSLibraryPathIsMissing(NSString *path)
 {
     NSError *error = nil;
-    if ([NSFileManager.defaultManager attributesOfItemAtPath:path error:&error] != nil)
+    if ([NSFileManager.defaultManager attributesOfItemAtPath:path error:&error] != nil || !TSLibraryErrorIsMissingFile(error))
         return NO;
-    return TSLibraryErrorIsMissingFile(error);
+    // A folder that is not there now (one reached through a link whose target is away) tells nothing about its files.
+    BOOL isDirectory = NO;
+    return [NSFileManager.defaultManager fileExistsAtPath:path.stringByDeletingLastPathComponent isDirectory:&isDirectory] && isDirectory;
+}
+
+BOOL TSLibraryPathIsLink(NSString *path)
+{
+    return [[NSFileManager.defaultManager attributesOfItemAtPath:path error:NULL][NSFileType] isEqual:NSFileTypeSymbolicLink];
 }
 
 BOOL TSLibraryThemeIsGone(NSURL *directory, NSString *title)

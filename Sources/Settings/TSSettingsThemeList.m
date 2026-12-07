@@ -316,7 +316,9 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     // the name as the user's: it is not taken as TeXShop's meanwhile.
     if (data == nil) {
         NSError *lookError = nil;
-        BOOL nothing = [NSFileManager.defaultManager attributesOfItemAtPath:recordURL.path ?: @"" error:&lookError] == nil && TSSettingsThemeErrorIsMissingFile(lookError);
+        BOOL isDirectory = NO;
+        BOOL nothing = [NSFileManager.defaultManager attributesOfItemAtPath:recordURL.path ?: @"" error:&lookError] == nil && TSSettingsThemeErrorIsMissingFile(lookError) &&
+            [NSFileManager.defaultManager fileExistsAtPath:directory.path ?: @"" isDirectory:&isDirectory] && isDirectory;
         return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);
     }
     id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;

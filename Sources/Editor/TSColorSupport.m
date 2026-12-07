@@ -62,16 +62,16 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *b
         if (data == nil)
             continue;
         NSString *existing = [store existingTitleForTitle:name];
+        NSURL *target = [directory URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"plist"]];
         if (TSLibraryThemeNamesContain(own, name)) {
-            // The user's theme keeps the name while it is there.
-            if (existing != nil)
+            // The user's theme keeps the name while it is there, or may be (it cannot be looked at now).
+            if (existing != nil || !TSLibraryPathIsMissing(target.path ?: @""))
                 continue;
             TSThemeNamesRemove(own, name);
         }
         if (existing == nil) {
             // Never replaces a file: one written meanwhile (by another TeXShop) is looked at again at the next launch,
             // and so is a theme that could not be written now.
-            NSURL *target = [directory URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"plist"]];
             if ([data writeToURL:target options:NSDataWritingWithoutOverwriting error:NULL])
                 [sent addObject:name];
             continue;
@@ -99,8 +99,9 @@ void TSDeliverBundledThemesIntoDirectory(NSURL *bundled, NSURL *directory)
     NSURL *recordURL = [directory URLByAppendingPathComponent:TSBundledThemesRecordName];
     NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
     [coordinator coordinateWritingItemAtURL:recordURL options:NSFileCoordinatorWritingForReplacing error:NULL byAccessor:^(NSURL *url) {
-        // A record that is there but cannot be read is left alone: the next launch looks again.
-        if (TSBundledThemesRecordIsUnreadable(directory))
+        // A record that is there but cannot be read is left alone: the next launch looks again. So is one that is a
+        // link (writing it would put a file in place of the link).
+        if (TSBundledThemesRecordIsUnreadable(directory) || TSLibraryPathIsLink(url.path ?: @""))
             return;
         NSDictionary<NSString *, NSArray<NSString *> *> *record = TSBundledThemesRecord(directory);
         NSDictionary<NSString *, NSArray<NSString *> *> *lists = TSDeliverBundledThemes(bundled, directory, record[TSBundledThemesDeliveredKey], record[TSBundledThemesUsersOwnKey]);
@@ -437,7 +438,7 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
             continue;
         NSError *lookError = nil;
         if ([[NSFileManager defaultManager] attributesOfItemAtPath:url.path ?: @"" error:&lookError] == nil) {
-            if (!TSLibraryErrorIsMissingFile(lookError) && (TSBundledThemesRecordIsUnreadable(directory) || !TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)))
+            if (!TSLibraryPathIsMissing(url.path ?: @"") && (TSBundledThemesRecordIsUnreadable(directory) || !TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)))
                 written = NO;
             continue;
         }

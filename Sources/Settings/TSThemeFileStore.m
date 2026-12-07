@@ -31,9 +31,13 @@ static BOOL TSThemeErrorIsMissingFile(NSError *_Nullable error)
 }
 static BOOL TSThemeIsMissing(NSURL *url)
 {
-    // Nothing at the path, the last component not followed: a link whose target is not there now is there.
+    // Nothing at the path, the last component not followed (a link whose target is not there now is there), in a folder
+    // that is there (not one reached through a link whose target is away).
     NSError *error = nil;
-    return [NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:&error] == nil && TSThemeErrorIsMissingFile(error);
+    if ([NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:&error] != nil || !TSThemeErrorIsMissingFile(error))
+        return NO;
+    BOOL isDirectory = NO;
+    return [NSFileManager.defaultManager fileExistsAtPath:url.path.stringByDeletingLastPathComponent ?: @"" isDirectory:&isDirectory] && isDirectory;
 }
 static NSArray<NSString *> *TSThemeRecordNames(id _Nullable list)
 {
@@ -298,8 +302,13 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
                 [updated addObject:title];
         }
         // An old name to give up afterwards needs a record that can be written: it is written now, before the action.
+        // A record that is a link is not written (that would put a file in place of the link).
         BOOL wrote = NO;
         if (![updated isEqualToArray:names] || (removed != nil && TSThemeRecordNamesContain(names, removed))) {
+            if ([[NSFileManager.defaultManager attributesOfItemAtPath:fileURL.path ?: @"" error:NULL][NSFileType] isEqual:NSFileTypeSymbolicLink]) {
+                recordError = TSThemeStoreError(NSFileWriteNoPermissionError, added ?: removed ?: @"");
+                return;
+            }
             NSError *writeError = nil;
             if (!TSThemeWriteRecord(fileURL, record, updated, &writeError)) {
                 recordError = writeError;
