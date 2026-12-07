@@ -93,9 +93,14 @@ MUTATIONS = {
     'names are compared in lowercase, not as the folder does': (REPAIR, '    return [name.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping;', '    return name.precomposedStringWithCanonicalMapping.lowercaseString;'),
     'Settings compares names in lowercase': (STORE, '    return [title.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping;', '    return title.precomposedStringWithCanonicalMapping.lowercaseString;'),
     'the list compares names in lowercase': (LIST, 'return [name.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping; };', 'return name.precomposedStringWithCanonicalMapping.lowercaseString; };'),
-    'Settings writes over a record that cannot be understood': (STORE, '            if (read == nil || ![read isKindOfClass:NSDictionary.class]) {\n                recordError = TSThemeStoreError(NSFileReadCorruptFileError, added ?: removed ?: @"");\n                return;\n            }\n            record = read;',
+    'Settings writes over a record that cannot be understood': (STORE, '            if (!TSThemeRecordIsUnderstood(read)) {\n                recordError = TSThemeStoreError(NSFileReadCorruptFileError, added ?: removed ?: @"");\n                return;\n            }\n            record = read;',
                                                                 '            record = [read isKindOfClass:NSDictionary.class] ? read : @{};'),
-    'a record that cannot be understood is read as an empty one': (REPAIR, '        return record == nil || ![record isKindOfClass:NSDictionary.class];', '        return NO;'),
+    'a record that cannot be understood is read as an empty one': (REPAIR, '        return !TSLibraryRecordIsUnderstood(record);', '        return NO;'),
+    "a record not as TeXShop writes it is taken as one it understands": (REPAIR, '    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]) && (delivered == nil || TSLibraryNamesAreList(delivered));', '    return YES;'),
+    "a Delivered list that is not a list of names is taken as one": (REPAIR, '    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]) && (delivered == nil || TSLibraryNamesAreList(delivered));', '    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]);'),
+    "a list of the user's own names with other items is taken as one": (REPAIR, '        if (![item isKindOfClass:NSString.class])\n            return NO;\n    return YES;', '    return YES;'),
+    "Settings writes over a record not as TeXShop writes it": (STORE, '    return TSThemeNamesAreList(lists[@"UsersOwn"]) && (delivered == nil || TSThemeNamesAreList(delivered));', '    return YES;'),
+    "the list takes names of a record not as TeXShop writes it as TeXShop's": (LIST, '    if (!namesAreList(lists[@"UsersOwn"]) || (delivered != nil && !namesAreList(delivered))) return YES;\n', ''),
     "the list takes names of a record that cannot be understood as TeXShop's": (LIST, '    if (record == nil || ![record isKindOfClass:NSDictionary.class]) return YES;', '    if (record == nil || ![record isKindOfClass:NSDictionary.class]) return NO;'),
     'a folder without a record leaves the name TeXShop\'s': (STORE, '        NSDictionary<NSString *, id> *record = @{};\n', '        NSDictionary<NSString *, id> *record = @{@"Delivered": @[]};\n'),
     'a record that cannot be read is replaced': (STORE, '        if (original == nil && !(TSThemeErrorIsMissingFile(readError) && TSThemeIsMissing(fileURL))) {\n            recordError = readError;\n            return;\n        }\n', ''),
@@ -145,7 +150,7 @@ MUTATIONS = {
     'a link to a record that is not there is taken as missing': (REPAIR, '    return !(TSLibraryErrorIsMissingFile(error) && TSLibraryPathIsMissing(url.path ?: @""));', '    return !TSLibraryErrorIsMissingFile(error);'),
     'the list takes a link to a record that is not there as missing': (LIST, '        return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);', '        return !TSSettingsThemeErrorIsMissingFile(readError);'),
     "a name a launch has not sorted is TeXShop's": (REPAIR, '    return delivered != nil && !TSLibraryThemeNamesContain(delivered ?: @[], title);', '    return NO;'),
-    "the list takes a name a launch has not sorted as TeXShop's": (LIST, '    return delivered != nil && [delivered isKindOfClass:NSArray.class] && !contains(delivered);', '    return NO;'),
+    "the list takes a name a launch has not sorted as TeXShop's": (LIST, '    return delivered != nil && !contains(delivered);', '    return NO;'),
     'the color updates are done in a folder that is not there': (SUPPORT, '    if (![NSFileManager.defaultManager fileExistsAtPath:directory.path ?: @"" isDirectory:&isDirectory] || !isDirectory || TSBundledThemesRecordIsUnreadable(directory))\n        return update;', '    if (TSBundledThemesRecordIsUnreadable(directory))\n        return update;'),
     'the color updates are done while the record cannot be read': (SUPPORT, ' || !isDirectory || TSBundledThemesRecordIsUnreadable(directory))\n        return update;', ' || !isDirectory)\n        return update;'),
     "a launch takes the name of the user's theme that cannot be looked at": (SUPPORT, ' || !TSLibraryPathIsMissing(target.path ?: @""))\n                continue;', ')\n                continue;'),
@@ -873,6 +878,36 @@ def reuse_problems(probe, tmp):
     os.rename(folder / '\u017FolarizedDark.plist', folder / 'SolarizedDark.plist')
     if state('SolarizedDark', 'restore', f=folder) != USERS or (folder / 'SolarizedDark.plist').read_bytes() != before:
         problems.append(f"a theme of the user's given the other spelling of its name is TeXShop's: {state('SolarizedDark', f=folder)}")
+
+    # A record that can be read but is not as TeXShop writes it (its list of the user's own names is missing or not a
+    # list of names, or its Delivered list is not one) is held as one that cannot be read: the user's own theme under the
+    # name of TeXShop's is not taken as TeXShop's (Restore, the color updates), Settings makes no theme, and a launch
+    # leaves the record and the theme as they are. With the record put back, it is as before.
+    folder = setup('reuse-not-as-written'); own = tmp / 'reuse-not-as-written-incoming'; own.mkdir()
+    (folder / 'SolarizedDark.plist').unlink()
+    mine = plistlib.loads(old('SolarizedDark')); mine['EditorText'] = [0.19, 0.29, 0.39, 1]
+    (own / 'SolarizedDark.plist').write_bytes(plistlib.dumps(mine))
+    imported = call(probe, 'import', bundled, folder, own / 'SolarizedDark.plist')
+    theme, good = (folder / 'SolarizedDark.plist').read_bytes(), (folder / RECORD).read_bytes()
+    if imported != 'SolarizedDark' or call(probe, 'owns', folder, 'SolarizedDark') != '1' or b'UsersOwn' not in good:
+        problems.append(f"a theme imported under the name of TeXShop's removed theme is not the user's: {imported!r}")
+    lists = plistlib.loads(good)
+    shapes = {'a list of the user\'s own names under another key': good.replace(b'UsersOwn', b'UsersOwo'),
+              'the user\'s own names as one name': plistlib.dumps({**lists, 'UsersOwn': 'SolarizedDark'}),
+              'a number among the user\'s own names': plistlib.dumps({**lists, 'UsersOwn': [1]}),
+              'a Delivered list that is one name': plistlib.dumps({'Delivered': 'SolarizedDark', 'UsersOwn': []}),
+              'only white space': b' \n'}
+    for shape, data in shapes.items():
+        (folder / RECORD).write_bytes(data)
+        made = call(probe, 'import', bundled, folder, incoming / 'Dracula.plist')
+        call(probe, 'launch', bundled, folder)
+        held = [call(probe, 'owns', folder, 'SolarizedDark'), call(probe, 'owns', folder, 'LiteTheme'), call(probe, 'listed', bundled, folder, 'SolarizedDark').split(' ')[0],
+                call(probe, 'update', folder, '0', '[]'), state('SolarizedDark', 'restore', f=folder)]
+        if made or (folder / 'Dracula.plist').exists() or held != ['1', '0', '0', '0', USERS] or (folder / RECORD).read_bytes() != data or (folder / 'SolarizedDark.plist').read_bytes() != theme:
+            problems.append(f"a record with {shape} is not held as one that cannot be read: {made!r} {held}")
+    (folder / RECORD).write_bytes(good)
+    if call(probe, 'import', bundled, folder, incoming / 'Dracula.plist') != 'Dracula' or call(probe, 'owns', folder, 'SolarizedDark') != '1' or state('Dracula', f=folder) != USERS:
+        problems.append(f"with the record put back, a theme is not made as the user's: {state('Dracula', f=folder)}")
 
     # The color updates are not counted as done in a folder that is not there, nor while the record is a link (also when
     # every theme is one, so that none is looked at).

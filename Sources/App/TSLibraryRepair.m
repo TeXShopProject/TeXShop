@@ -227,6 +227,28 @@ BOOL TSLibraryPathIsMissing(NSString *path)
     return TSLibraryFolderIsReached(path.stringByDeletingLastPathComponent);
 }
 
+static BOOL TSLibraryNamesAreList(id _Nullable value)
+{
+    if (value == nil || ![value isKindOfClass:NSArray.class])
+        return NO;
+    NSArray *items = value;
+    for (id item in items)
+        if (![item isKindOfClass:NSString.class])
+            return NO;
+    return YES;
+}
+
+// Whether a record is one TeXShop writes: a dictionary whose list of the user's own names is a list of names, and whose
+// Delivered list, if it has one, is too. Anything else says nothing sure about whose the names are.
+static BOOL TSLibraryRecordIsUnderstood(id _Nullable record)
+{
+    if (record == nil || ![record isKindOfClass:NSDictionary.class])
+        return NO;
+    NSDictionary *lists = record;
+    id _Nullable delivered = lists[TSBundledThemesDeliveredKey];
+    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]) && (delivered == nil || TSLibraryNamesAreList(delivered));
+}
+
 BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
 {
     // Told by the error of the read itself: a record whose attributes cannot be read either is not taken as missing,
@@ -247,7 +269,7 @@ BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
         // is not written over.
         NSData *bytes = data;
         id _Nullable record = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
-        return record == nil || ![record isKindOfClass:NSDictionary.class];
+        return !TSLibraryRecordIsUnderstood(record);
     }
     return !(TSLibraryErrorIsMissingFile(error) && TSLibraryPathIsMissing(url.path ?: @""));
 }

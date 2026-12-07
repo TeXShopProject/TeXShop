@@ -9,9 +9,8 @@ NS_ASSUME_NONNULL_BEGIN
 // Whether a theme is TeXShop's, which is neither renamed nor moved to the Trash (nil: none is). Asked in the coordinated
 // write of the folder's record, with the record as it is then.
 @property (copy, nullable) BOOL (^keepsTitle)(NSString *title);
-// The names of TeXShop's themes that a folder without a record (or with one that cannot be understood, or without the
-// list of copied names) has had, as the launch reads such a folder (TSThemesBeforeDelivery, TSColorSupport.h); a record
-// written for it has them as copied. Nil: not known, and any name made here is recorded as the user's.
+// The names of TeXShop's themes that a folder without a record (or with one without the list of copied names) has had,
+// as the launch reads such a folder (TSThemesBeforeDelivery, TSColorSupport.h); a record written for it has them as copied. Nil: not known, and any name made here is recorded as the user's.
 @property (class, copy, nullable) NSArray<NSString *> *namesCopiedWithoutRecord;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
@@ -37,9 +36,10 @@ NS_ASSUME_NONNULL_BEGIN
 // replaces a file. Returns the title given, or nil. A theme made under the name of one of TeXShop's themes that was
 // removed from the folder is the user's own (so is one renamed to such a name, or imported under it): the folder's
 // record (TSBundledThemesUsersOwnKey, TSLibraryRepair.h) has the name as the user's, written in one coordinated write
-// with the theme, and the theme is not made when the record cannot be read or written. A folder without a record, or
-// with one that cannot be understood, gets one with the name as the user's. Renaming a theme (not only in case) or
-// moving it to the Trash takes its old name out of the names of the user's own in the same way, once it is done.
+// with the theme, and the theme is not made when the record cannot be read (also when it is a link or is not as
+// TeXShop writes it) or written. A folder without a record gets one with the name as the user's. Renaming a theme
+// (not only in case) or moving it to the Trash takes its old name out of the names of the user's own in the same way,
+// once it is done.
 - (nullable NSString *)addColors:(NSDictionary<NSString *, id> *)colors title:(NSString *)title error:(NSError * _Nullable * _Nullable)error;
 // Renames a theme's file, composing the new title. A change of case only is allowed; another theme with the new title
 // is never replaced, and a theme that keepsTitle keeps is not renamed (NSFileWriteNoPermissionError). The colors are

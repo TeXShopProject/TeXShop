@@ -56,6 +56,22 @@ static BOOL TSThemeIsMissing(NSURL *url)
         return NO;
     return TSThemeFolderIsReached(url.path.stringByDeletingLastPathComponent ?: @"");
 }
+static BOOL TSThemeNamesAreList(id _Nullable value)
+{
+    if (value == nil || ![value isKindOfClass:NSArray.class]) return NO;
+    NSArray *items = value;
+    for (id item in items)
+        if (![item isKindOfClass:NSString.class]) return NO;
+    return YES;
+}
+// Whether a record is one TeXShop writes, as TSBundledThemesRecordIsUnreadable tells it.
+static BOOL TSThemeRecordIsUnderstood(id _Nullable record)
+{
+    if (record == nil || ![record isKindOfClass:NSDictionary.class]) return NO;
+    NSDictionary *lists = record;
+    id _Nullable delivered = lists[@"Delivered"];
+    return TSThemeNamesAreList(lists[@"UsersOwn"]) && (delivered == nil || TSThemeNamesAreList(delivered));
+}
 static NSArray<NSString *> *TSThemeRecordNames(id _Nullable list)
 {
     NSMutableArray<NSString *> *names = [NSMutableArray array];
@@ -248,11 +264,11 @@ static NSArray<NSString *> *_Nullable TSThemeNamesCopiedWithoutRecord;
 // is the user's, so the name joins the names of the user's own as the theme is made: the theme list and every later
 // launch then take it as the user's. The name stays the user's until the theme is renamed (not only in case) or moved
 // to the Trash here, and it is taken out once that is done (a theme removed elsewhere leaves it the user's, so that
-// TeXShop's is never put in its place). A record that is missing, or cannot be understood, does not tell which names
-// the folder has had, unless the names a folder without a record has had are known (namesCopiedWithoutRecord, as the
-// launch reads such a folder): the record written then has them as copied. Otherwise the name is recorded whatever it
-// is. A record that is there but cannot be read is left alone, and nothing is done. The Lite and Dark themes stay
-// TeXShop's: TeXShop makes them again whenever they are missing.
+// TeXShop's is never put in its place). A record that is missing does not tell which names the folder has had, unless
+// the names a folder without a record has had are known (namesCopiedWithoutRecord, as the launch reads such a folder):
+// the record written then has them as copied. Otherwise the name is recorded whatever it is. A record that is there but
+// cannot be read, or is a link, or is not as TeXShop writes it, is left alone, and nothing is done. The Lite and Dark
+// themes stay TeXShop's: TeXShop makes them again whenever they are missing.
 // The record is changed, and the theme made, renamed or moved to the Trash (the action), in one coordinated write of
 // the record, as the launch of another TeXShop writes it (TSDeliverBundledThemesIntoDirectory) and Settings in another
 // TeXShop changes it: no one else changes the record or makes a theme under the name in between. The action is not
@@ -303,7 +319,7 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
             NSData *bytes = original;
             id _Nullable read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
             // One that cannot be understood stops it too (TSBundledThemesRecordIsUnreadable): it is not written over.
-            if (read == nil || ![read isKindOfClass:NSDictionary.class]) {
+            if (!TSThemeRecordIsUnderstood(read)) {
                 recordError = TSThemeStoreError(NSFileReadCorruptFileError, added ?: removed ?: @"");
                 return;
             }

@@ -350,6 +350,16 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     // One that cannot be understood is held as one that cannot be read.
     if (record == nil || ![record isKindOfClass:NSDictionary.class]) return YES;
     NSDictionary *lists = record;
+    // So is one that is not as TeXShop writes it (TSBundledThemesRecordIsUnreadable).
+    BOOL (^namesAreList)(id _Nullable) = ^BOOL(id _Nullable value) {
+        if (value == nil || ![value isKindOfClass:NSArray.class]) return NO;
+        NSArray *items = value;
+        for (id item in items)
+            if (![item isKindOfClass:NSString.class]) return NO;
+        return YES;
+    };
+    id _Nullable delivered = lists[@"Delivered"];
+    if (!namesAreList(lists[@"UsersOwn"]) || (delivered != nil && !namesAreList(delivered))) return YES;
     BOOL (^contains)(id _Nullable) = ^BOOL(id _Nullable list) {
         if (list == nil || ![list isKindOfClass:NSArray.class]) return NO;
         NSArray *names = list;
@@ -359,8 +369,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     };
     if (contains(lists[@"UsersOwn"])) return YES;
     // A name that a launch has not sorted yet (in neither list) may be the user's.
-    id _Nullable delivered = lists[@"Delivered"];
-    return delivered != nil && [delivered isKindOfClass:NSArray.class] && !contains(delivered);
+    return delivered != nil && !contains(delivered);
 }
 
 - (BOOL)isBundledTitle:(NSString *)title
