@@ -114,6 +114,13 @@ MUTATIONS = {
     'a refused option keeps its check box': ('TSMultipleReplaceWindowController.m',
         '                [changed reloadTextualOptions:kept.textualOptions regularExpressionOptions:kept.regularExpressionOptions replacementSyntax:kept.replacementSyntax];\n',
         '                (void)kept;\n'),
+    # Renaming and importing while a change cannot be saved (sixth audit 1 and 2)
+    'another set is renamed while the change cannot be saved': ('TSMultipleReplaceWindowController.m',
+        '    if (![self.ruleTable commitEditing]) {\n        field.stringValue = old;\n        return;\n    }\n', ''),
+    'the set shown takes the name of another set renamed': ('TSMultipleReplaceWindowController.m',
+        '    if (shown != nil && [shown isEqualToString:old])\n', '    if (shown != nil)\n'),
+    'Import… makes a set while the change cannot be saved': ('TSMultipleReplaceWindowController.m',
+        '- (void)importSet:(id)sender\n{\n    if (![self.ruleTable commitEditing])\n        return;\n', '- (void)importSet:(id)sender\n{\n'),
     # Changes made while a cell is typed in; Escape while composing (third audit 1 and its notes)
     'a check box changes the rule as it was before the typing': ('TSMultipleReplaceRuleTable.m',
         '    if (![self commitEditing]) {\n        box.state = ', '    if (NO) {\n        box.state = '),

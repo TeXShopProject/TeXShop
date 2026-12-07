@@ -473,6 +473,8 @@ static const CGFloat TSSidebarWidth = 240;
 
 - (void)importSet:(id)sender
 {
+    if (![self.ruleTable commitEditing])
+        return;
     NSOpenPanel *open = [NSOpenPanel openPanel];
     open.allowsMultipleSelection = YES;
     NSWindow *window = self.window;
@@ -578,13 +580,21 @@ static const CGFloat TSSidebarWidth = 240;
     if (row < 0)
         return;
     NSString *old = self.setNames[(NSUInteger)row], *new = field.stringValue;
+    // The rules shown are saved first: while they cannot be, no set is renamed (the error stays).
+    if (![self.ruleTable commitEditing]) {
+        field.stringValue = old;
+        return;
+    }
     NSError *error = nil;
     if (![self.library renameSetNamed:old to:new error:&error]) {
         field.stringValue = old;
         [self showStatus:error.localizedDescription error:YES];
         return;
     }
-    self.selectedSetName = new;
+    // The set shown keeps its rules under the new name; another set renamed is shown as any set chosen.
+    NSString *_Nullable shown = self.selectedSetName;
+    if (shown != nil && [shown isEqualToString:old])
+        self.selectedSetName = new;
     self.setNames = self.library.setNames;
     [self.setTable reloadData];
     [self selectSetNamed:new];
