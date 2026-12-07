@@ -40,6 +40,7 @@ MUTATIONS = {
     'the partner is the bracket itself': ('TSAdvancedFindPanelController+Coloring.m', '    NSRange other = NSMakeRange(typed == opening ? closing : opening, 1);',
                                           '    NSRange other = NSMakeRange(typed, 1);'),
     'a double-click does not select the pair': ('TSAdvancedFindPanelController+Coloring.m', '    if (pair.location == NSNotFound)\n        return usual;\n    return pair;\n', '    return usual;\n'),
+    'a bracket with a mark is widened to the pair': ('TSAdvancedFindPanelController+Coloring.m', ' || proposed.length > 1 || usual.length != 1)', ' || proposed.length > 1)'),
     'a selection shows a partner': ('TSAdvancedFindPanelController+Coloring.m', '    if (caret.length > 0 || caret.location == 0)\n', '    if (caret.location == 0)\n'),
     '\\h has another message': ('TSAdvancedFindFieldScanners.m',
         '            ? [TSRegexFindPattern onigmoIncompatibilityOfKind:(TSRegexOnigmoIncompatibilityKind)token.incompatibility].message',

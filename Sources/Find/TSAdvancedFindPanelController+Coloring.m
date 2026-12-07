@@ -49,13 +49,14 @@ static void *TSFieldAppearanceContext = &TSFieldAppearanceContext;
 }
 
 /// A double-click on a bracket of a pair selects the pair, both brackets and what is between them; anywhere else the
-/// usual word.
+/// usual word. The usual word decides: only when it is the bracket alone is it widened, so a bracket that carries a
+/// combining mark is selected with its mark as any other character, and a selection being extended stays as it is.
 - (NSRange)selectionRangeForProposedRange:(NSRange)proposed granularity:(NSSelectionGranularity)granularity
 {
     NSRange usual = [super selectionRangeForProposedRange:proposed granularity:granularity];
-    if (granularity != NSSelectByWord || !self.bracketScanner || proposed.length > 1)
+    if (granularity != NSSelectByWord || !self.bracketScanner || proposed.length > 1 || usual.length != 1)
         return usual;
-    NSRange pair = [self bracketPairAtIndex:proposed.location];
+    NSRange pair = [self bracketPairAtIndex:usual.location];
     if (pair.location == NSNotFound)
         return usual;
     return pair;
