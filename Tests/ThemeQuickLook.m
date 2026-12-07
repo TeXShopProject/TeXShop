@@ -349,6 +349,15 @@ static NSRect RowRect(TSSettingsThemeList *list, NSString *title)
     return NSIntersectionRect(NSInsetRect(row, inset, 0), table.visibleRect);
 }
 
+// The sample in the content of a popover: directly in it, or in the scroll view that holds it when it is larger than
+// the room beside its row.
+static NSTextView *_Nullable SampleIn(NSView *content)
+{
+    NSView *_Nullable view = content.subviews.firstObject;
+    if ([view isKindOfClass:NSScrollView.class]) view = ((NSScrollView *)view).documentView;
+    return [view isKindOfClass:NSTextView.class] ? (NSTextView *)view : nil;
+}
+
 // The sample shown is that of `title`, beside its row.
 static void CheckShown(TSSettingsThemeList *list, NSString *title, NSString *when)
 {
@@ -361,10 +370,18 @@ static void CheckShown(TSSettingsThemeList *list, NSString *title, NSString *whe
           NSStringFromRect(RowRect(list, title)), NSStringFromRect(list.tableView.visibleRect));
     NSView *content = preview.popover.contentViewController.view;
     NSTextView *sample = preview.shownSample;
-    CHECK(sample != nil && sample.superview == content && content.subviews.count == 1 && NSEqualRects(sample.frame, content.bounds)
-          && [sample.string isEqual:TSSettingsThemePreview.sampleText] && NSEqualSizes(preview.popover.contentSize, sample.frame.size)
+    // The sample fills the popover, or, larger than the room, it scrolls in a scroll view that fills it.
+    NSScrollView *_Nullable scroll = [content.subviews.firstObject isKindOfClass:NSScrollView.class] ? content.subviews.firstObject : nil;
+    NSView *holder = scroll ?: sample;
+    [scroll tile];
+    NSSize clip = scroll.contentView.bounds.size;
+    CHECK(sample != nil && SampleIn(content) == sample && content.subviews.count == 1 && NSEqualRects(holder.frame, content.bounds)
+          && (scroll == nil || (scroll.documentView == sample && NSWidth(sample.frame) >= clip.width - 1 && NSHeight(sample.frame) >= clip.height - 1
+                                && (NSWidth(sample.frame) > clip.width || NSHeight(sample.frame) > clip.height)))
+          && [sample.string isEqual:TSSettingsThemePreview.sampleText] && NSEqualSizes(preview.popover.contentSize, content.bounds.size)
           && preview.popover.behavior == NSPopoverBehaviorTransient && preview.popover.delegate == preview && !preview.popover.shown,
-          @"%@: the popover holds the sample at its size and closes at a click elsewhere", when);
+          @"%@: the popover holds the sample at its size, or scrolling where it is larger, and closes at a click elsewhere: %@ in %@ (%@ in view)", when,
+          NSStringFromSize(sample.frame.size), NSStringFromSize(content.bounds.size), NSStringFromSize(clip));
 }
 
 static void CheckClosed(TSSettingsThemeList *list, NSString *when)
@@ -834,13 +851,24 @@ static void CheckOpacity(Owner *owner, NSString *folder)
     NSColor *lineColor = nil;
     for (NSDictionary *theme in @[opaque, half]) {
         NSView *content = PopoverContent(owner, theme, anchorWindow.contentView);
-        NSTextView *sample = content.subviews.firstObject;
-        CHECK([sample isKindOfClass:NSTextView.class] && content.wantsLayer, @"the content of the popover has layers and holds the sample");
+        NSTextView *sample = SampleIn(content);
+        CHECK(sample != nil && content.wantsLayer, @"the content of the popover has layers and holds the sample");
+        // Points of the sample are read where the window shows them: the sample may scroll in a popover narrower than it.
         NSBitmapImageRep *bitmap = BitmapOver(content, red, aqua);
-        [corners addObject:Pixel(bitmap, sample, NSMakePoint(2, 2), 2)];
+        NSView *backdrop = content.superview;
+        NSPoint corner = [sample convertPoint:NSMakePoint(NSMinX(sample.visibleRect) + 2, 2) toView:backdrop];
+        CHECK(NSPointInRect(corner, backdrop.bounds), @"the corner of the sample is in view: %@", NSStringFromPoint(corner));
+        [corners addObject:Pixel(bitmap, backdrop, corner, 2)];
         NSLayoutManager *layout = sample.layoutManager;
         NSRect space = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:NSMakeRange(At(@" = \\frac"), 1) actualCharacterRange:NULL] inTextContainer:sample.textContainer];
-        [lines addObject:Pixel(bitmap, sample, NSMakePoint(sample.textContainerOrigin.x + NSMidX(space), sample.textContainerOrigin.y + NSMidY(space)), 2)];
+        space = NSOffsetRect(space, sample.textContainerOrigin.x, sample.textContainerOrigin.y);
+        if (!NSContainsRect(sample.visibleRect, space)) {
+            [sample scrollRectToVisible:NSInsetRect(space, -4, -4)];
+            bitmap = BitmapOver(content, red, aqua);
+        }
+        NSPoint line = [sample convertPoint:NSMakePoint(NSMidX(space), NSMidY(space)) toView:backdrop];
+        CHECK(NSPointInRect(line, backdrop.bounds), @"the line with the insertion point is in view: %@", NSStringFromPoint(line));
+        [lines addObject:Pixel(bitmap, backdrop, line, 2)];
         lineColor = Background(sample, TSSettingsThemePreview.sampleCurrentLineRange.location);
     }
     CHECK(lineColor != nil && Same(corners[0], background, .02) && Same(lines[0], lineColor, .02), @"an opaque theme hides what is behind the sample: %@ %@", corners[0], lines[0]);
@@ -1598,6 +1626,11 @@ static void CheckOutsideChanges(NSString *bundled, NSString *scratch)
     CheckShown(list, @"Extra 6", @"opened after the window came back");
     [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:window];
     CheckClosed(list, @"after the window closed");
+    // The scrollers change between legacy and overlay ones: the sample, sized for the scrollers it had, closes.
+    [table keyDown:Space(window)];
+    CheckShown(list, @"Extra 6", @"opened again after the window closed");
+    [NSNotificationCenter.defaultCenter postNotificationName:NSPreferredScrollerStyleDidChangeNotification object:nil];
+    CheckClosed(list, @"after the scrollers changed");
 
     // The theme for Light Mode is renamed elsewhere, and the list, not read again, has the old name; another row is
     // selected. A click on the eye of the old name, renamed in case only or to another name, changes nothing: no
@@ -1846,9 +1879,28 @@ static void Pictures(NSString *folder, NSString *bundled, NSString *out, NSArray
         NSDictionary *theme = [NSDictionary dictionaryWithContentsOfFile:path];
         CHECK(theme != nil, @"theme %@", path);
         NSView *content = PopoverContent(owner, theme, anchorWindow.contentView);
-        NSBitmapImageRep *bitmap = BitmapOver(content, nil, content.subviews.firstObject.appearance);
+        NSBitmapImageRep *bitmap = BitmapOver(content, nil, SampleIn(content).appearance);
         WritePNG(bitmap, [out stringByAppendingPathComponent:[NSString stringWithFormat:@"sample-%@.png", path.lastPathComponent.stringByDeletingPathExtension]]);
     }
+}
+
+// A screen of a given size and scrollers of a given style, whatever the Mac running the test has: on a narrow screen
+// the sample scrolls in its popover.
+static NSRect pinnedVisibleFrame;
+static NSScrollerStyle pinnedScrollerStyle;
+static NSRect PinnedVisibleFrame(NSScreen *screen, SEL selector) { return pinnedVisibleFrame; }
+static NSScrollerStyle PinnedScrollerStyle(Class class, SEL selector) { return pinnedScrollerStyle; }
+
+static void PinScreen(CGFloat width, CGFloat height, NSScrollerStyle style)
+{
+    pinnedVisibleFrame = NSMakeRect(0, 0, width, height);
+    pinnedScrollerStyle = style;
+    Method visible = class_getInstanceMethod(NSScreen.class, @selector(visibleFrame));
+    Method scrollers = class_getClassMethod(NSScroller.class, @selector(preferredScrollerStyle));
+    CHECK(visible != NULL && scrollers != NULL, @"NSScreen and NSScroller have the methods the test pins");
+    method_setImplementation(visible, (IMP)PinnedVisibleFrame);
+    method_setImplementation(scrollers, (IMP)PinnedScrollerStyle);
+    CHECK(NSEqualRects(NSScreen.mainScreen.visibleFrame, pinnedVisibleFrame) && NSScroller.preferredScrollerStyle == style, @"the screen is pinned");
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
@@ -1862,6 +1914,11 @@ int main(int argc, char **argv) { @autoreleasepool {
     CHECK(plain.scheme == nil && plain.textColor == nil && plain.backgroundColor == nil && plain.fieldAppearance == nil, @"the style of a theme without the application's");
     TSInstallAdvancedFindFieldStyle();
     RecordPopovers();
+    // test WIDTH HEIGHT legacy|overlay: the same test on a screen of that size.
+    if ([command isEqualToString:@"test"] && argc >= 8) {
+        CHECK(NSScreen.mainScreen != nil, @"a screen to pin");
+        PinScreen(atof(argv[5]), atof(argv[6]), strcmp(argv[7], "legacy") == 0 ? NSScrollerStyleLegacy : NSScrollerStyleOverlay);
+    }
     keysLeft = [NSMutableArray array];
     if ([command isEqualToString:@"pictures"]) {
         NSMutableArray<NSString *> *themes = [NSMutableArray array];
@@ -1905,5 +1962,5 @@ int main(int argc, char **argv) { @autoreleasepool {
     CheckArrowOntoChanged(bundled, folder.stringByDeletingLastPathComponent);
     CheckComingBack(bundled, folder.stringByDeletingLastPathComponent);
     CheckOuterScrolling(bundled, folder.stringByDeletingLastPathComponent);
-    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it, also on the row whose name was being edited; the Space bar pressed alone and Escape; the sample follows the selection, moves with its row when the list or the pane around it scrolls and closes when the row leaves the view, closes when a name is edited, and when the list is read again or leaves its window; it has the colors its theme's file had when it was opened, kept while the selection stays on its row and read again when the selection moves, and it closes when TeXShop is left and when its window closes or is minimized; the arrow keys select rows as without it; back in TeXShop after a theme was renamed elsewhere, the Space bar opens the sample of the row selected");
+    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it, also on the row whose name was being edited; the Space bar pressed alone and Escape; the sample follows the selection, moves with its row when the list or the pane around it scrolls and closes when the row leaves the view, closes when a name is edited, and when the list is read again or leaves its window; it has the colors its theme's file had when it was opened, kept while the selection stays on its row and read again when the selection moves, and it closes when TeXShop is left, when its window closes or is minimized and when the scrollers change between legacy and overlay ones; the arrow keys select rows as without it; back in TeXShop after a theme was renamed elsewhere, the Space bar opens the sample of the row selected");
 } return 0; }

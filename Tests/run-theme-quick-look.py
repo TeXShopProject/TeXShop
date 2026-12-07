@@ -126,6 +126,7 @@ MUTATIONS = {
     'TeXShop left keeps the sample': (LIST, '    [center addObserver:self selector:@selector(applicationDidResignActive:) name:NSApplicationDidResignActiveNotification object:nil];\n', ''),
     'the window minimized or closed keeps the sample': (LIST, '    if (window != nil && notification.object == window) [self.preview close];', '    (void)window;'),
     'the window minimized keeps the sample': (LIST, '    [center addObserver:self selector:@selector(windowWillGoAway:) name:NSWindowWillMiniaturizeNotification object:nil];\n', ''),
+    'other scrollers keep the sample': (LIST, '    [center addObserver:self selector:@selector(preferredScrollerStyleDidChange:) name:NSPreferredScrollerStyleDidChangeNotification object:nil];\n', ''),
     'any window minimized or closed closes the sample': (LIST, '    if (window != nil && notification.object == window) [self.preview close];', '    [self.preview close];'),
     'the eye of a name gone looks the theme up on disk': (LIST, '        if (found == NSNotFound) return;\n        row = (NSInteger)found;',
                                                           '        if (found == NSNotFound) {\n            NSString *_Nullable onDisk = [self.store existingTitleForTitle:title];\n            if (onDisk == nil) return;\n            title = onDisk;\n            found = [self.titles indexOfObject:title];\n            if (found == NSNotFound) return;\n        }\n        row = (NSInteger)found;'),
@@ -201,12 +202,15 @@ def build(text, tmp):
     return probe, style, owner + settings
 
 
+NARROW_SCREENS = [(800, 560, 'overlay'), (640, 440, 'legacy')]
+
+
 def run(probe, tmp, command, *arguments):
     home = tmp / 'home'
     (home / 'Library/Preferences').mkdir(parents=True, exist_ok=True)
     scratch = tmp / 'tmp'
     scratch.mkdir(exist_ok=True)
-    folder = themes_folder(tmp / f'Themes-{command}')
+    folder = themes_folder(tmp / '-'.join(['Themes', command, *(str(a) for a in arguments if not isinstance(a, Path))]))
     env = dict(os.environ, CFFIXED_USER_HOME=str(home), HOME=str(home), TMPDIR=str(scratch) + '/')
     return subprocess.run([str(probe), command, str(folder), str(THEMES), str(STRINGS), *map(str, arguments)], capture_output=True, text=True, timeout=300, env=env)
 
@@ -234,9 +238,15 @@ def main():
             print(result.stdout + result.stderr, end='')
             sys.exit(result.returncode)
         result = run(probe, tmp, 'test')
-    print(result.stdout, end='')
-    if result.returncode:
-        sys.exit('FAIL: ' + (result.stderr.strip() or f'the probe stopped with status {result.returncode}'))
+        print(result.stdout, end='')
+        if result.returncode:
+            sys.exit('FAIL: ' + (result.stderr.strip() or f'the probe stopped with status {result.returncode}'))
+        # Narrow screens, where the sample scrolls in its popover, with either kind of scrollers.
+        for width, height, style in NARROW_SCREENS:
+            result = run(probe, tmp, 'test', width, height, style)
+            if result.returncode:
+                sys.exit(f'FAIL: on a screen of {width} x {height} points with {style} scrollers: ' + (result.stderr.strip() or f'the probe stopped with status {result.returncode}'))
+            print(f'PASS: the same on a screen of {width} x {height} points with {style} scrollers, where the sample scrolls')
     if args.mutations:
         def mutate(item):
             label, (path, old, new) = item

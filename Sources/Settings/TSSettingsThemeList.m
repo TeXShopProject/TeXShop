@@ -128,15 +128,22 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
     _preview = [TSSettingsThemePreview new];
     [self buildView];
     // The sample shows what the theme's file held when it was opened. It closes when TeXShop or the window is left: a
-    // theme may be changed elsewhere then, and opened again it is read again.
+    // theme may be changed elsewhere then, and opened again it is read again. It closes too when the scrollers change
+    // between legacy and overlay ones (a mouse plugged in or out): its size was made for the room of the scrollers it had.
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(applicationDidResignActive:) name:NSApplicationDidResignActiveNotification object:nil];
+    [center addObserver:self selector:@selector(preferredScrollerStyleDidChange:) name:NSPreferredScrollerStyleDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(windowWillGoAway:) name:NSWindowWillCloseNotification object:nil];
     [center addObserver:self selector:@selector(windowWillGoAway:) name:NSWindowWillMiniaturizeNotification object:nil];
     return self;
 }
 
 - (void)applicationDidResignActive:(NSNotification *)notification
+{
+    [self.preview close];
+}
+
+- (void)preferredScrollerStyleDidChange:(NSNotification *)notification
 {
     [self.preview close];
 }
