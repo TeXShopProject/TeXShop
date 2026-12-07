@@ -704,7 +704,9 @@ def documents(extras, base=root):
             return False
 
     for extra in extras:
-        path = Path(extra)
+        # From the folder the test started in, now: the lists are read from their own folders, where a relative path
+        # would name another file, perhaps one the test made itself.
+        path = Path(extra).absolute()
         if path.is_dir():
             # Only the kinds of files compared are looked at; a link counts by its own name, so a broken one is found.
             found = []
@@ -811,6 +813,43 @@ def check_driver_inputs(binary, tmp):
     again = run(kept / 'sets.json', kept / 'document.json')
     if again.returncode != 0 or len(blocks(again.stdout.decode())) != QUERY_COUNT + SELECTIONS_PER_SET:
         failures.append(f'{binary.name} could not run a kept copy of its inputs (exit {again.returncode}: {again.stderr.decode(errors="replace")[-200:]})')
+    return failures
+
+
+def check_relative_documents(binary, tmp):
+    """A folder and a file given with --documents by relative paths are the ones under the folder the test started in,
+    though the lists lie elsewhere, next to a file of the same name the test made: the driver gives the same output as
+    for their absolute paths."""
+    failures = []
+    work = tmp / f'relative-{binary.name}'
+    started = work / 'started'
+    lists = work / 'lists'
+    for folder, repeat in ((started, 20), (lists, 7)):
+        (folder / 'examples').mkdir(parents=True)
+        (folder / 'examples' / 'chapter.tex').write_text(SHORT_DOCUMENT_LINE * repeat, encoding='utf-8')
+        (folder / f'short-{SHORT_DOCUMENT_LENGTHS[-1]}.tex').write_text(SHORT_DOCUMENT_LINE * (repeat + 3), encoding='utf-8')
+    write_sets(lists / 'sets.json', [])
+    here = os.getcwd()
+    for given in ('examples', f'short-{SHORT_DOCUMENT_LENGTHS[-1]}.tex'):
+        try:
+            os.chdir(started)
+            relative, problems = documents([given])
+        finally:
+            os.chdir(here)
+        absolute, _ = documents([str(started / given)])
+        outputs = []
+        for kind, listed in (('relative', relative), ('absolute', absolute)):
+            listed = [document for document in listed if document[0].startswith('extra:')]
+            if len(listed) != 1:
+                failures.append(f'{given} given as {kind} made {len(listed)} documents')
+                break
+            write_list(lists / f'{kind}.json', *listed[0])
+            outputs.append(subprocess.run([str(binary), 'documents', str(lists / f'{kind}.json'), str(lists / 'sets.json'), '1'],
+                                          capture_output=True, timeout=600))
+        else:
+            if problems or any(o.returncode != 0 for o in outputs) or outputs[0].stdout != outputs[1].stdout:
+                failures.append(f'{binary.name} read {given} given by a relative path as another file '
+                                f'(exit {outputs[0].returncode}, {outputs[1].returncode}; {problems})')
     return failures
 
 
@@ -969,6 +1008,7 @@ def main():
         new_binary = compile_driver(tmp, new_sources(tmp), NEW_ENGINE, False)
         runs = jobs(tmp, args, listed)
         bad_inputs = check_driver_inputs(old_binary, tmp) + check_driver_inputs(new_binary, tmp)
+        bad_inputs += check_relative_documents(old_binary, tmp) + check_relative_documents(new_binary, tmp)
         if bad_inputs:
             for failure in bad_inputs:
                 print(f'FAIL: {failure}')
