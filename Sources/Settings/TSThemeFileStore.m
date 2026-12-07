@@ -56,12 +56,22 @@ static BOOL TSThemeIsMissing(NSURL *url)
         return NO;
     return TSThemeFolderIsReached(url.path.stringByDeletingLastPathComponent ?: @"");
 }
+// Whether a title can be the name of a theme's file (URLForTitle:).
+static BOOL TSThemeTitleIsFileName(NSString *title)
+{
+    return title.length > 0 && ![title hasPrefix:@"."] &&
+        [title rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:"]].location == NSNotFound &&
+        [title rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound;
+}
 static BOOL TSThemeNamesAreList(id _Nullable value)
 {
     if (value == nil || ![value isKindOfClass:NSArray.class]) return NO;
     NSArray *items = value;
-    for (id item in items)
+    for (id item in items) {
         if (![item isKindOfClass:NSString.class]) return NO;
+        NSString *name = item;
+        if (!TSThemeTitleIsFileName(name)) return NO;
+    }
     return YES;
 }
 // Whether a record is one TeXShop writes, as TSBundledThemesRecordIsUnreadable tells it.
@@ -114,9 +124,7 @@ static NSArray<NSString *> *_Nullable TSThemeNamesCopiedWithoutRecord;
 }
 - (nullable NSURL *)URLForTitle:(NSString *)title
 {
-    if (title.length == 0 || [title hasPrefix:@"."] || [title isEqualToString:@"."] || [title isEqualToString:@".."] ||
-        [title rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:"]].location != NSNotFound ||
-        [title rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return nil;
+    if (!TSThemeTitleIsFileName(title)) return nil;
     NSString *filename = [title stringByAppendingPathExtension:@"plist"];
     if (filename == nil) return nil;
     NSURL *url = [self.directory URLByAppendingPathComponent:filename];

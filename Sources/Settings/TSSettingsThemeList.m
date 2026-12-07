@@ -350,12 +350,17 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     // One that cannot be understood is held as one that cannot be read.
     if (record == nil || ![record isKindOfClass:NSDictionary.class]) return YES;
     NSDictionary *lists = record;
-    // So is one that is not as TeXShop writes it (TSBundledThemesRecordIsUnreadable).
+    // So is one that is not as TeXShop writes it (TSBundledThemesRecordIsUnreadable): lists of names of themes' files.
     BOOL (^namesAreList)(id _Nullable) = ^BOOL(id _Nullable value) {
         if (value == nil || ![value isKindOfClass:NSArray.class]) return NO;
         NSArray *items = value;
-        for (id item in items)
+        NSCharacterSet *separators = [NSCharacterSet characterSetWithCharactersInString:@"/\\:"];
+        for (id item in items) {
             if (![item isKindOfClass:NSString.class]) return NO;
+            NSString *name = item;
+            if (name.length == 0 || [name hasPrefix:@"."] || [name rangeOfCharacterFromSet:separators].location != NSNotFound ||
+                [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;
+        }
         return YES;
     };
     id _Nullable delivered = lists[@"Delivered"];

@@ -227,19 +227,31 @@ BOOL TSLibraryPathIsMissing(NSString *path)
     return TSLibraryFolderIsReached(path.stringByDeletingLastPathComponent);
 }
 
+// Whether a name can be the name of a theme's file, as Settings makes one (TSThemeFileStore).
+static BOOL TSLibraryThemeNameIsFileName(NSString *name)
+{
+    return name.length > 0 && ![name hasPrefix:@"."] &&
+        [name rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:"]].location == NSNotFound &&
+        [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound;
+}
+
 static BOOL TSLibraryNamesAreList(id _Nullable value)
 {
     if (value == nil || ![value isKindOfClass:NSArray.class])
         return NO;
     NSArray *items = value;
-    for (id item in items)
+    for (id item in items) {
         if (![item isKindOfClass:NSString.class])
             return NO;
+        NSString *name = item;
+        if (!TSLibraryThemeNameIsFileName(name))
+            return NO;
+    }
     return YES;
 }
 
-// Whether a record is one TeXShop writes: a dictionary whose list of the user's own names is a list of names, and whose
-// Delivered list, if it has one, is too. Anything else says nothing sure about whose the names are.
+// Whether a record is one TeXShop writes: a dictionary whose list of the user's own names is a list of names of themes'
+// files, and whose Delivered list, if it has one, is too. Anything else says nothing sure about whose the names are.
 static BOOL TSLibraryRecordIsUnderstood(id _Nullable record)
 {
     if (record == nil || ![record isKindOfClass:NSDictionary.class])

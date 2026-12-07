@@ -98,7 +98,10 @@ MUTATIONS = {
     'a record that cannot be understood is read as an empty one': (REPAIR, '        return !TSLibraryRecordIsUnderstood(record);', '        return NO;'),
     "a record not as TeXShop writes it is taken as one it understands": (REPAIR, '    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]) && (delivered == nil || TSLibraryNamesAreList(delivered));', '    return YES;'),
     "a Delivered list that is not a list of names is taken as one": (REPAIR, '    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]) && (delivered == nil || TSLibraryNamesAreList(delivered));', '    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]);'),
-    "a list of the user's own names with other items is taken as one": (REPAIR, '        if (![item isKindOfClass:NSString.class])\n            return NO;\n    return YES;', '    return YES;'),
+    "a list of the user's own names with other items is taken as one": (REPAIR, '        if (![item isKindOfClass:NSString.class])\n            return NO;', '        if (![item isKindOfClass:NSString.class])\n            continue;'),
+    "a list of the user's own names with a name no theme's file can have is taken as one": (REPAIR, '        if (!TSLibraryThemeNameIsFileName(name))\n            return NO;\n', ''),
+    "Settings writes over a record with a name no theme's file can have": (STORE, '        if (!TSThemeTitleIsFileName(name)) return NO;\n', ''),
+    "the list takes names of a record with a name no theme's file can have as TeXShop's": (LIST, "            if (name.length == 0 || [name hasPrefix:@\".\"] || [name rangeOfCharacterFromSet:separators].location != NSNotFound ||\n                [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;\n", ''),
     "Settings writes over a record not as TeXShop writes it": (STORE, '    return TSThemeNamesAreList(lists[@"UsersOwn"]) && (delivered == nil || TSThemeNamesAreList(delivered));', '    return YES;'),
     "the list takes names of a record not as TeXShop writes it as TeXShop's": (LIST, '    if (!namesAreList(lists[@"UsersOwn"]) || (delivered != nil && !namesAreList(delivered))) return YES;\n', ''),
     "the list takes names of a record that cannot be understood as TeXShop's": (LIST, '    if (record == nil || ![record isKindOfClass:NSDictionary.class]) return YES;', '    if (record == nil || ![record isKindOfClass:NSDictionary.class]) return NO;'),
@@ -880,7 +883,7 @@ def reuse_problems(probe, tmp):
         problems.append(f"a theme of the user's given the other spelling of its name is TeXShop's: {state('SolarizedDark', f=folder)}")
 
     # A record that can be read but is not as TeXShop writes it (its list of the user's own names is missing or not a
-    # list of names, or its Delivered list is not one) is held as one that cannot be read: the user's own theme under the
+    # list of names of themes' files, or its Delivered list is not one) is held as one that cannot be read: the user's own theme under the
     # name of TeXShop's is not taken as TeXShop's (Restore, the color updates), Settings makes no theme, and a launch
     # leaves the record and the theme as they are. With the record put back, it is as before.
     folder = setup('reuse-not-as-written'); own = tmp / 'reuse-not-as-written-incoming'; own.mkdir()
@@ -896,7 +899,9 @@ def reuse_problems(probe, tmp):
               'the user\'s own names as one name': plistlib.dumps({**lists, 'UsersOwn': 'SolarizedDark'}),
               'a number among the user\'s own names': plistlib.dumps({**lists, 'UsersOwn': [1]}),
               'a Delivered list that is one name': plistlib.dumps({'Delivered': 'SolarizedDark', 'UsersOwn': []}),
-              'only white space': b' \n'}
+              'only white space': b' \n',
+              'a name of the user\'s own with a slash': good.replace(b'<string>SolarizedDark</string>', b'<string>S/larizedDark</string>') if lists['UsersOwn'] == ['SolarizedDark'] else b'',
+              'an empty name of the user\'s own': plistlib.dumps({**lists, 'UsersOwn': ['']})}
     for shape, data in shapes.items():
         (folder / RECORD).write_bytes(data)
         made = call(probe, 'import', bundled, folder, incoming / 'Dracula.plist')
