@@ -48,13 +48,18 @@ MUTATIONS = {
     # Closing one code point closes them all.
     'close-all': ('        [self.openCodePoints removeIndex:index];', '        [self.openCodePoints removeAllIndexes];'),
     # The words counted by the spelling checker again, which finds none in "あああ".
-    'spell-words': ('    TSStatusBarCount(text, selected, NO, YES, &counts, nil);\n',
-                    '    TSStatusBarCount(text, selected, NO, YES, &counts, nil);\n'
-                    '    counts.selectedWords = (NSUInteger)MAX(0, [NSSpellChecker.sharedSpellChecker countWordsInString:selection language:nil]);\n'),
+    'spell-words': ('    TSStatusBarCountSelection(text, selected, &counts);\n',
+                    '    TSStatusBarCountSelection(text, selected, &counts);\n'
+                    '    counts.selectedWords = (NSUInteger)MAX(0, [NSSpellChecker.sharedSpellChecker countWordsInString:[text substringWithRange:selected.firstObject.rangeValue] language:nil]);\n'),
     # Lines counted by line feeds in the selection, as before.
-    'newline-lines': ('    TSStatusBarCount(text, selected, NO, YES, &counts, nil);\n',
-                      '    TSStatusBarCount(text, selected, NO, YES, &counts, nil);\n'
-                      '    counts.selectedLines = [selection componentsSeparatedByString:@"\\n"].count;\n'),
+    'newline-lines': ('    TSStatusBarCountSelection(text, selected, &counts);\n',
+                      '    TSStatusBarCountSelection(text, selected, &counts);\n'
+                      '    counts.selectedLines = [[text substringWithRange:selected.firstObject.rangeValue] componentsSeparatedByString:@"\\n"].count;\n'),
+    # Every code point of a long selection is listed again.
+    'list-everything': ('TSFirstCodePoints(self.text, self.ranges, TSInfoCodePointsShown, &more)', 'TSFirstCodePoints(self.text, self.ranges, NSUIntegerMax, &more)'),
+    # The lines of the selection alone forget a CR LF that ends just at a range: they differ from the status bar's.
+    'nearby-crlf': ('TSStatusBarCounting.m', "    NSUInteger ends = (previous == '\\r' && CFStringGetCharacterFromInlineBuffer(buffer, (CFIndex)from) == '\\n') ? 1 : 0;\n",
+                    '    NSUInteger ends = 0;\n'),
     # Only the first of several selected ranges is counted and shown.
     'first-range-only': ('    for (NSValue *value in ranges) {\n        NSRange range = value.rangeValue;\n        if (range.location >= text.length',
                          '    for (NSValue *value in [ranges subarrayWithRange:NSMakeRange(0, MIN(1u, ranges.count))]) {\n        NSRange range = value.rangeValue;\n        if (range.location >= text.length'),
@@ -117,7 +122,8 @@ def expected_names(table, language, english):
 
 with tempfile.TemporaryDirectory(prefix='texshop-glyph-popover-') as tmp:
     tmp = Path(tmp)
-    sources = {'TSGlyphPopoverController.m': controller.read_text(), 'TSUnicodeBlockNames.m': source_file(root, 'TSUnicodeBlockNames.m').read_text()}
+    sources = {'TSGlyphPopoverController.m': controller.read_text(), 'TSUnicodeBlockNames.m': source_file(root, 'TSUnicodeBlockNames.m').read_text(),
+               'TSStatusBarCounting.m': source_file(root, 'TSStatusBarCounting.m').read_text()}
     if args.mutation:
         mutation = MUTATIONS[args.mutation]
         name, old, new = mutation if len(mutation) == 3 else ('TSGlyphPopoverController.m', *mutation)
@@ -127,7 +133,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-glyph-popover-') as tmp:
     binary = tmp / 'GlyphPopover'
     built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-licucore',
                             '-I', str(root / 'Tests'), *include_args(root), str(root / 'Tests/GlyphPopover.m'), str(tmp / 'TSGlyphPopoverController.m'),
-                            str(tmp / 'TSUnicodeBlockNames.m'), str(source_file(root, 'TSStatusBarCounting.m')), str(source_file(root, 'NSString-Extras.m')), '-o', str(binary)],
+                            str(tmp / 'TSUnicodeBlockNames.m'), str(tmp / 'TSStatusBarCounting.m'), str(source_file(root, 'NSString-Extras.m')), '-o', str(binary)],
                            capture_output=True, text=True)
     if built.returncode:
         broken('the probe did not compile: ' + built.stderr[-1500:])

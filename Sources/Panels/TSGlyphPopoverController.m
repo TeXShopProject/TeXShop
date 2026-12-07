@@ -14,8 +14,8 @@
  * shows its own glyph, block and category. A base character with a variation selector or an
  * emoji modifier is described as the base character, its name followed by the style.
  *
- * Several characters show the numbers the status bar shows for the selection and the list
- * of their code points, which scrolls when it is long.
+ * Several characters show the numbers the status bar shows for the selection and their
+ * first 64 code points, followed by an ellipsis when there are more.
  *
  * The view is built in code with stack views and sizes itself to its contents; text is in
  * the system label colors, so it reads well in light and dark appearance.
@@ -57,10 +57,9 @@ static const CGFloat TSInfoCountsSize = 13;
 // The list of code points of several characters: its width, and the height from which it scrolls.
 static const CGFloat TSInfoCodePointsWidth = 340;
 static const CGFloat TSInfoCodePointsMaximumHeight = 220;
-// The list ends with an ellipsis after this many code points.
-static const NSUInteger TSInfoCodePointsLimit = 50000;
-// A character of more code points than this lists only the first ones, then an ellipsis.
-static const NSUInteger TSInfoCodePointRowsLimit = 64;
+// Code points listed, for several characters and for one character made of several; an ellipsis follows when
+// there are more.
+static const NSUInteger TSInfoCodePointsShown = 64;
 // The frame of the "deprecated" badge.
 static const CGFloat TSInfoBadgeRadius = 4;
 static const CGFloat TSInfoBadgeHorizontalPadding = 5;
@@ -89,6 +88,37 @@ static NSArray<NSNumber *> *TSCodePoints(NSString *string)
         }
         [codePoints addObject:@(c)];
         i += units;
+    }
+    return codePoints;
+}
+
+/// The first `limit` code points of the ranges of `text`, read in order; `more` tells whether others follow. Only
+/// what is listed is read, however long the selection is. A surrogate pair is read within one range.
+static NSArray<NSNumber *> *TSFirstCodePoints(NSString *text, NSArray<NSValue *> *ranges, NSUInteger limit, BOOL *more)
+{
+    NSMutableArray<NSNumber *> *codePoints = [NSMutableArray array];
+    *more = NO;
+    for (NSValue *value in ranges) {
+        NSRange range = value.rangeValue;
+        NSUInteger end = MIN(NSMaxRange(range), text.length);
+        for (NSUInteger i = range.location; i < end;) {
+            if (codePoints.count == limit) {
+                *more = YES;
+                return codePoints;
+            }
+            unichar unit = [text characterAtIndex:i];
+            UChar32 c = unit;
+            NSUInteger units = 1;
+            if (CFStringIsSurrogateHighCharacter(unit) && i + 1 < end) {
+                unichar low = [text characterAtIndex:i + 1];
+                if (CFStringIsSurrogateLowCharacter(low)) {
+                    c = (UChar32)CFStringGetLongCharacterForSurrogatePair(unit, low);
+                    units = 2;
+                }
+            }
+            [codePoints addObject:@(c)];
+            i += units;
+        }
     }
     return codePoints;
 }
@@ -385,8 +415,9 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
 @interface TSGlyphPopoverController () <NSLayoutManagerDelegate>
 /// The character shown on its own, or nil for several characters.
 @property (nonatomic, copy, nullable) NSString *character;
-/// The selected text of several characters, and the status bar's numbers for it.
-@property (nonatomic, copy) NSString *selection;
+/// The text and its selected ranges (non-empty, inside the text), and the status bar's numbers for them.
+@property (nonatomic, copy) NSString *text;
+@property (nonatomic, copy) NSArray<NSValue *> *ranges;
 @property (nonatomic) TSStatusBarCounts counts;
 /// The code points of a character made of several, the open ones, and the view of each in the list.
 @property (nonatomic, copy) NSArray<NSNumber *> *listedCodePoints;
@@ -406,24 +437,28 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
 - (nullable instancetype)initWithText:(NSString *)text ranges:(NSArray<NSValue *> *)ranges
 {
     NSMutableArray<NSValue *> *selected = [NSMutableArray array];
-    NSMutableString *selection = [NSMutableString string];
     for (NSValue *value in ranges) {
         NSRange range = value.rangeValue;
         if (range.location >= text.length || range.length == 0) continue;
         range.length = MIN(range.length, text.length - range.location);
         [selected addObject:[NSValue valueWithRange:range]];
-        [selection appendString:[text substringWithRange:range]];
     }
     if (!selected.count) return nil;
+    // Only the numbers of the selection: where the insertion point is would mean reading the text before it.
     TSStatusBarCounts counts = TSStatusBarCountsUnknown();
-    TSStatusBarCount(text, selected, NO, YES, &counts, nil);
+    TSStatusBarCountSelection(text, selected, &counts);
     if (counts.selectedCharacters == 0 || counts.selectedCharacters == NSNotFound) return nil;
 
     self = [super initWithNibName:nil bundle:nil];
     if (!self) return self;
-    _selection = [selection copy];
+    _text = [text copy];
+    _ranges = [selected copy];
     _counts = counts;
-    _character = (counts.selectedCharacters == 1) ? [selection copy] : nil;
+    if (counts.selectedCharacters == 1) {
+        NSMutableString *character = [NSMutableString string];
+        for (NSValue *value in selected) [character appendString:[text substringWithRange:value.rangeValue]];
+        _character = [character copy];
+    }
     _listedCodePoints = @[];
     _openCodePoints = [NSMutableIndexSet indexSet];
     _codePointRows = [NSMutableArray array];
@@ -609,8 +644,8 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
 
 - (NSView *)listOfCodePoints:(NSArray<NSNumber *> *)codePoints
 {
-    BOOL cut = codePoints.count > TSInfoCodePointRowsLimit;
-    if (cut) codePoints = [codePoints subarrayWithRange:NSMakeRange(0, TSInfoCodePointRowsLimit)];
+    BOOL cut = codePoints.count > TSInfoCodePointsShown;
+    if (cut) codePoints = [codePoints subarrayWithRange:NSMakeRange(0, TSInfoCodePointsShown)];
     self.listedCodePoints = codePoints;
     [self.codePointRows removeAllObjects];
     for (NSUInteger index = 0; index < codePoints.count; index++) {
@@ -708,15 +743,19 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
     // The code points, two spaces apart; a line breaks only before a code point.
     NSMutableString *list = [NSMutableString string];
     [self.codePointStarts removeAllIndexes];
-    NSUInteger listed = 0;
-    for (NSNumber *number in TSCodePoints(self.selection)) {
+    BOOL more = NO;
+    for (NSNumber *number in TSFirstCodePoints(self.text, self.ranges, TSInfoCodePointsShown, &more)) {
         if (list.length) [list appendString:@"  "];
-        if (listed++ == TSInfoCodePointsLimit) { [list appendString:@"…"]; break; }
         [self.codePointStarts addIndex:list.length];
         UChar32 c = number.intValue;
         [list appendString:TSCodePointText(c)];
         NSString *surrogates = TSSurrogatesText(c);
         if (surrogates) [list appendFormat:@" %@", surrogates];
+    }
+    if (more) {
+        [list appendString:@"  "];
+        [self.codePointStarts addIndex:list.length];
+        [list appendString:@"\u2026"];
     }
 
     NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, TSInfoCodePointsWidth, TSInfoCodePointsMaximumHeight)];

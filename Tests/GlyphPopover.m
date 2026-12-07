@@ -589,12 +589,72 @@ int main(int argc, char **argv) { @autoreleasepool {
             Fail([language stringByAppendingString:@" the long combining sequence does not list 64 code points and an ellipsis"]);
         Expect(crlfController.view, [language stringByAppendingString:@" CR LF"], @"scalar.1.name", @"LINE FEED");
         if ([[TSGlyphPopoverController alloc] initWithText:document range:NSMakeRange(3, 0)]) Fail(@"an empty selection in a document makes a popover");
-        NSString *many = [@"" stringByPaddingToLength:2000 withString:@"あ" startingAtIndex:0];
-        TSGlyphPopoverController *controller = [[TSGlyphPopoverController alloc] initWithCharacter:many];
-        NSScrollView *scroll = (NSScrollView *)Find(controller.view, @"codePointsScroll");
-        if (NSHeight(scroll.frame) > 220.5 || !scroll.hasVerticalScroller)
-            Fail([NSString stringWithFormat:@"%@ 2000 characters: the code points are %.0f high, %@scrolling", language, NSHeight(scroll.frame), scroll.hasVerticalScroller ? @"" : @"not "]);
-        CheckSize(controller, [language stringByAppendingString:@" 2000 characters"]);
+        // Several characters list their first 64 code points, then an ellipsis when there are more: at 64 and 65
+        // code points, with characters outside the BMP, over separate ranges, and in a long selection.
+        NSString *(^ListOf)(NSString *, NSUInteger, BOOL) = ^(NSString *item, NSUInteger count, BOOL more) {
+            NSMutableArray<NSString *> *items = [NSMutableArray array];
+            for (NSUInteger i = 0; i < count; i++) [items addObject:item];
+            if (more) [items addObject:@"\u2026"];
+            return [items componentsJoinedByString:@"  "];
+        };
+        NSString *(^Repeated)(NSString *, NSUInteger) = ^(NSString *unit, NSUInteger count) {
+            return [@"" stringByPaddingToLength:unit.length * count withString:unit startingAtIndex:0];
+        };
+        NSString *cuneiform = @"\U00012345", *cuneiformItem = @"U+12345 (U+D808 U+DF45)";
+        struct { NSString *name, *text, *item; NSUInteger listed; BOOL more; } limits[] = {
+            {@"64 letters", Repeated(@"b", 64), @"U+0062", 64, NO},
+            {@"65 letters", Repeated(@"b", 65), @"U+0062", 64, YES},
+            {@"64 supplementary", Repeated(cuneiform, 64), cuneiformItem, 64, NO},
+            {@"65 supplementary", Repeated(cuneiform, 65), cuneiformItem, 64, YES},
+            {@"200000 letters", Repeated(@"\u3044", 200000), @"U+3044", 64, YES},
+        };
+        for (size_t i = 0; i < sizeof limits / sizeof limits[0]; i++) {
+            NSString *where = [NSString stringWithFormat:@"%@ %@", language, limits[i].name];
+            TSGlyphPopoverController *controller = [[TSGlyphPopoverController alloc] initWithCharacter:limits[i].text];
+            Expect(controller.view, where, @"codePoints", ListOf(limits[i].item, limits[i].listed, limits[i].more));
+            Expect(controller.view, where, @"counts", whole(limits[i].text));
+            NSScrollView *scroll = (NSScrollView *)Find(controller.view, @"codePointsScroll");
+            if (NSHeight(scroll.frame) > 220.5)
+                Fail([NSString stringWithFormat:@"%@ the code points are %.0f high", where, NSHeight(scroll.frame)]);
+            // 64 code points outside the BMP take more lines than the list's height: it scrolls.
+            if ([limits[i].item isEqual:cuneiformItem] && !scroll.hasVerticalScroller) Fail([where stringByAppendingString:@" the code points do not scroll"]);
+            CheckSize(controller, where);
+        }
+        // Separate ranges: 40 + 25 code points list 64 and an ellipsis, in the order of the ranges; 40 + 24 list all.
+        NSString *apart = [NSString stringWithFormat:@"%@\n%@\n%@", Repeated(@"c", 40), Repeated(@"x", 10), Repeated(cuneiform, 25)];
+        NSRange second = NSMakeRange(apart.length - 2 * 25, 2 * 25);
+        NSString *firstPart = ListOf(@"U+0063", 40, NO);
+        TSGlyphPopoverController *apartController = [[TSGlyphPopoverController alloc] initWithText:apart ranges:@[[NSValue valueWithRange:NSMakeRange(0, 40)], [NSValue valueWithRange:second]]];
+        Expect(apartController.view, [language stringByAppendingString:@" 40 + 25 apart"], @"codePoints",
+               [NSString stringWithFormat:@"%@  %@", firstPart, ListOf(cuneiformItem, 24, YES)]);
+        apartController = [[TSGlyphPopoverController alloc] initWithText:apart ranges:@[[NSValue valueWithRange:NSMakeRange(0, 40)], [NSValue valueWithRange:NSMakeRange(second.location, 2 * 24)]]];
+        Expect(apartController.view, [language stringByAppendingString:@" 40 + 24 apart"], @"codePoints",
+               [NSString stringWithFormat:@"%@  %@", firstPart, ListOf(cuneiformItem, 24, NO)]);
+        // The numbers of the selection alone (TSStatusBarCountSelection, which reads only around the selection) are
+        // those of the status bar, for random texts of line ends and letters and random, overlapping ranges.
+        if (english) {
+            srandom(20261207);
+            NSArray<NSString *> *pieces = @[@"a", @"\r", @"\n", @"\r\n", @"\u2028", [NSString stringWithFormat:@"%C", (unichar)0x85], @"e\u0301", @"\U0001F431", @" "];
+            for (int round = 0; round < 3000; round++) {
+                NSMutableString *text = [NSMutableString string];
+                for (long n = random() % 14; n >= 0; n--) [text appendString:pieces[(NSUInteger)random() % pieces.count]];
+                NSMutableArray<NSValue *> *ranges = [NSMutableArray array];
+                for (long n = random() % 3; n >= 0; n--) {
+                    NSUInteger location = (NSUInteger)random() % (text.length + 1);
+                    [ranges addObject:[NSValue valueWithRange:NSMakeRange(location, (NSUInteger)random() % (text.length - location + 1))]];
+                }
+                TSStatusBarCounts expected = TSStatusBarCountsUnknown(), got = TSStatusBarCountsUnknown();
+                TSStatusBarCount(text, ranges, NO, YES, &expected, nil);
+                TSStatusBarCountSelection(text, ranges, &got);
+                if (expected.selectedCharacters != got.selectedCharacters || expected.selectedWords != got.selectedWords || expected.selectedLines != got.selectedLines) {
+                    Fail([NSString stringWithFormat:@"selection counts of %@ in %@: %lu %lu %lu, the status bar %lu %lu %lu", ranges,
+                          [text stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.alphanumericCharacterSet],
+                          (unsigned long)got.selectedCharacters, (unsigned long)got.selectedWords, (unsigned long)got.selectedLines,
+                          (unsigned long)expected.selectedCharacters, (unsigned long)expected.selectedWords, (unsigned long)expected.selectedLines]);
+                    break;
+                }
+            }
+        }
         if ([[TSGlyphPopoverController alloc] initWithCharacter:@""]) Fail(@"an empty selection makes a popover");
     }
     printf("%s: %lu languages, %d layout problems, %d failures\n", problems || failures ? "FAIL" : "PASS", (unsigned long)entries.count, problems, failures);
