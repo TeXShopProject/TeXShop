@@ -69,105 +69,57 @@ static inline CGFloat TSThemeContrast(NSColor *_Nullable one, NSColor *_Nullable
     return (MAX(a, b) + 0.05) / (MIN(a, b) + 0.05);
 }
 
-// The lowest contrast of the colors with a ground.
-static inline CGFloat TSThemeLeastContrast(NSArray<NSColor *> *colors, NSColor *ground)
-{
-    CGFloat least = 21;
-    for (NSColor *color in colors)
-        least = MIN(least, TSThemeContrast(color, ground));
-    return least;
-}
-
 // The ground of the selection of a text view that is not the one in use (its window is not, or another view of the
 // window is), asked for by the layout manager of the view each time it fills a ground; any other ground comes back
 // as it is. AppKit fills that selection with a gray of its own, a light one in a light window and a dark one in a
 // dark window, whatever selection color the view has, and leaves the text its colors. A theme may be used in a
-// window of the other kind, a dark theme in Light Mode: its light text could not be read on the light gray.
-// - The kind of the theme is that of its text on its ground: dark where the text is the lighter of the two.
-// - Where the theme and the window are of one kind, the gray is the window's own, as before. Otherwise it is the gray
-//   of the other kind of window if the selected characters, in the colors they are drawn in, read better on it.
-// - A gray that is the view's ground itself is moved away from it, so that the selection shows.
-static inline NSColor *TSThemeInactiveSelectionColor(NSLayoutManager *_Nullable manager, NSRange range, NSColor *color)
+// window of the other kind, a dark theme in Light Mode: its light text could not be read on the light gray. The
+// gray is the one of a window of the theme's kind, so that the selection looks as it does there; the kind of the
+// theme is that of its text on its ground: dark where the text is the lighter. themeText is the text color the
+// theme gave the view; without it, the view's text color (the color of its first character). Where the view has
+// the keyboard of its window, the selected text may be drawn in one color of the selection (white in a dark
+// window, under the system's selection color): the gray is then the one that color reads better on.
+static inline NSColor *TSThemeInactiveSelectionColor(NSTextView *_Nullable view, NSColor *_Nullable themeText, NSColor *color)
 {
-    NSTextView *view = manager.firstTextView;
-    NSTextStorage *storage = manager.textStorage;
-    if (view == nil || storage == nil || ![color isEqual:NSColor.unemphasizedSelectedContentBackgroundColor])
+    if (view == nil || ![color isEqual:NSColor.unemphasizedSelectedContentBackgroundColor])
         return color;
     NSAppearance *appearance = view.effectiveAppearance;
     BOOL dark = [[appearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString:NSAppearanceNameDarkAqua];
     NSAppearance *other = [NSAppearance appearanceNamed:dark ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];
-    if (other == nil)
-        return color;
-    // The colors the selected characters are drawn in. AppKit draws them in the color the view's selection gives
-    // them only in the view that has the keyboard of its window, and in the system's selected text color only in a
-    // dark window; otherwise each keeps its own: a temporary attribute (the syntax coloring), or else its attribute
-    // in the text, or else the view's text color. The runs are read in the range drawn, up to a number of them.
-    NSMutableArray<NSColor *> *texts = [NSMutableArray array];
-    NSColor *_Nullable selected = view.window.firstResponder == view ? view.selectedTextAttributes[NSForegroundColorAttributeName] : nil;
-    if (selected != nil && (dark || ![selected isEqual:NSColor.selectedTextColor]))
-        [texts addObject:selected];
-    else {
-        NSRange limit = NSIntersectionRange(range, NSMakeRange(0, storage.length));
-        NSUInteger index = limit.location, end = NSMaxRange(limit);
-        for (int runs = 0; index < end && runs < 64; runs++) {
-            NSRange temporaryRun = NSMakeRange(index, end - index), storedRun = NSMakeRange(index, end - index);
-            id _Nullable temporary = [manager temporaryAttribute:NSForegroundColorAttributeName atCharacterIndex:index effectiveRange:&temporaryRun];
-            id _Nullable stored = [storage attribute:NSForegroundColorAttributeName atIndex:index effectiveRange:&storedRun];
-            NSColor *_Nullable drawn = view.textColor;
-            if ([temporary isKindOfClass:NSColor.class])
-                drawn = temporary;
-            else if ([stored isKindOfClass:NSColor.class])
-                drawn = stored;
-            if (drawn != nil && ![texts containsObject:drawn])
-                [texts addObject:drawn];
-            index = MAX(index + 1, MIN(NSMaxRange(temporaryRun), NSMaxRange(storedRun)));
-        }
-    }
-    NSColor *_Nullable themeText = view.textColor;
+    NSColor *_Nullable text = themeText ?: view.textColor;
     NSColor *_Nullable background = view.drawsBackground ? view.backgroundColor : nil;
-    NSMutableArray<NSColor *> *textsHere = [NSMutableArray array];
-    __block NSColor *_Nullable here = nil, *_Nullable there = nil, *_Nullable textHere = nil, *_Nullable groundHere = nil;
+    if (other == nil || text == nil || background == nil)
+        return color;
+    // AppKit draws the selected text in the color the view's selection gives it only in the view that has the
+    // keyboard of its window, and the system's selected text color only in a dark window.
+    NSColor *_Nullable selected = view.window.firstResponder == view ? view.selectedTextAttributes[NSForegroundColorAttributeName] : nil;
+    if (selected != nil && !dark && [selected isEqual:NSColor.selectedTextColor])
+        selected = nil;
+    __block NSColor *_Nullable here = nil, *_Nullable there = nil, *_Nullable textHere = nil, *_Nullable groundHere = nil, *_Nullable selectedHere = nil;
     [appearance performAsCurrentDrawingAppearance:^{
-        for (NSColor *text in texts) {
-            NSColor *rgb = [text colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-            if (rgb != nil)
-                [textsHere addObject:rgb];
-        }
         here = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-        textHere = [themeText colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        textHere = [text colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
         groundHere = background.alphaComponent > 0 ? [background colorUsingColorSpace:NSColorSpace.sRGBColorSpace] : nil;
+        selectedHere = [selected colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     }];
     [other performAsCurrentDrawingAppearance:^{
         there = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     }];
-    if (textsHere.count == 0 || here == nil || there == nil)
+    if (here == nil || there == nil || textHere == nil || groundHere == nil)
         return color;
-    BOOL themeDark = textHere != nil && groundHere != nil ? TSThemeLuminance(textHere) > TSThemeLuminance(groundHere) : dark;
-    NSColor *ground = themeDark != dark && TSThemeLeastContrast(textsHere, there) > TSThemeLeastContrast(textsHere, here) ? there : color;
-    NSColor *groundRGB = ground == color ? here : there;
-    if (groundHere != nil && TSThemeContrast(groundRGB, groundHere) < 1.05) {
-        // Toward black under text lighter than the gray, toward white under darker text: the text reads better too.
-        CGFloat lightness = 0;
-        for (NSColor *text in textsHere)
-            lightness += TSThemeLuminance(text) / textsHere.count;
-        CGFloat target = lightness > TSThemeLuminance(groundRGB) ? 0 : 1;
-        NSColor *moved = groundRGB;
-        for (int step = 1; step <= 10 && TSThemeContrast(moved, groundHere) < 1.3; step++) {
-            CGFloat f = step / 10.0;
-            moved = [NSColor colorWithSRGBRed:groundRGB.redComponent * (1 - f) + target * f green:groundRGB.greenComponent * (1 - f) + target * f
-                                         blue:groundRGB.blueComponent * (1 - f) + target * f alpha:1];
-        }
-        return moved;
-    }
-    return ground;
+    NSColor *gray = there ?: color;
+    if (selectedHere != nil)
+        return TSThemeContrast(selectedHere, gray) > TSThemeContrast(selectedHere, here) ? gray : color;
+    BOOL themeDark = TSThemeLuminance(textHere) > TSThemeLuminance(groundHere);
+    return themeDark == dark ? color : gray;
 }
 
-// Fills the grounds of a layout manager, the selection of a view not in use in the gray of
+// Fills the grounds of the layout manager of a view, the selection when the view is not in use in the gray of
 // TSThemeInactiveSelectionColor; fill is the layout manager's own filling (super's), with the color to fill. The color
 // given is already the one of the drawing, and is again on return.
-static inline void TSThemeFillBackground(NSLayoutManager *manager, NSRange range, NSColor *color, void (NS_NOESCAPE ^fill)(NSColor *ground))
+static inline void TSThemeFillBackground(NSTextView *_Nullable view, NSColor *_Nullable themeText, NSColor *color, void (NS_NOESCAPE ^fill)(NSColor *ground))
 {
-    NSColor *ground = TSThemeInactiveSelectionColor(manager, range, color);
+    NSColor *ground = TSThemeInactiveSelectionColor(view, themeText, color);
     if (ground == color) {
         fill(color);
         return;

@@ -179,7 +179,7 @@
 // (TSThemeFillBackground).
 - (void)fillBackgroundRectArray:(const NSRect *)rectArray count:(NSUInteger)rectCount forCharacterRange:(NSRange)charRange color:(NSColor *)color
 {
-    TSThemeFillBackground(self, charRange, color, ^(NSColor *ground) {
+    TSThemeFillBackground(self.firstTextView, nil, color, ^(NSColor *ground) {
         [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:ground];
     });
 }

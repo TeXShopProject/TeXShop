@@ -38,10 +38,12 @@ TSAdvancedFindController *_Nullable TSAdvancedFindControllerForFindMethod(void)
 }
 
 // The selection of a view that is not the one in use is filled with a gray the selected text can be read on
-// (TSThemeFillBackground).
+// (TSThemeFillBackground), by the text color the theme gave the view.
 - (void)fillBackgroundRectArray:(const NSRect *)rectArray count:(NSUInteger)rectCount forCharacterRange:(NSRange)charRange color:(NSColor *)color
 {
-    TSThemeFillBackground(self, charRange, color, ^(NSColor *ground) {
+    NSTextView *view = self.firstTextView;
+    NSColor *_Nullable themeText = [view isKindOfClass:TSAdvancedFindTextView.class] ? ((TSAdvancedFindTextView *)view).themeTextColor : nil;
+    TSThemeFillBackground(view, themeText, color, ^(NSColor *ground) {
         [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:ground];
     });
 }
@@ -176,6 +178,14 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
     // following new output while a document's Replace All holds its own.
     if (!self.refusesReplacing)
         TSAdvancedFindHoldScrollsOf(self);
+}
+
+// The theme's text color is the one the view is given; -textColor answers the color of the first character, which in
+// the console may be the red of an error.
+- (void)setTextColor:(nullable NSColor *)textColor
+{
+    _themeTextColor = textColor;
+    [super setTextColor:textColor];
 }
 
 - (nullable TSAdvancedFindController *)findController

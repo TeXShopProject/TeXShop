@@ -58,6 +58,9 @@ NS_SWIFT_NAME(AdvancedFindTextView)
 @interface TSAdvancedFindTextView : NSTextView <TSAdvancedFindTarget>
 /// TSAdvancedFindControllerForFindMethod(): nil unless the find method is the Advanced Find panel.
 @property (nonatomic, readonly, nullable) TSAdvancedFindController *findController;
+/// The text color last given to the view (-setTextColor:): the theme's, which -textColor need not be in a text of many
+/// colors, as it answers the color of the first character.
+@property (nonatomic, readonly, nullable) NSColor *themeTextColor;
 /// Set in the nib for the console and the log. NO: replacing follows -isEditable.
 @property (nonatomic) BOOL refusesReplacing;
 @end
