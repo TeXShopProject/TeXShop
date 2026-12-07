@@ -391,7 +391,7 @@ def lab(color):
 
 # In every bundled theme the six parts of a regular expression have colors that can be told apart (the fixture alone
 # would only say that they are as they were). The themes of 5.59 show the colors of their keys, as before: Manteuffel
-# and, since 6.00 RC 6, LiteTheme and SolarizedDark (whose brackets have the color of markers) have one color for markers
+# and, after 6.00 RC 6, LiteTheme and SolarizedDark (whose brackets have the color of markers) have one color for markers
 # and parentheses.
 REGEX_KEYS = {'regexCharacterClass': 'SyntaxCommand', 'regexEscape': 'explIntenseFunction', 'regexBackreference': 'explVariable',
               'regexQuantifier': 'SyntaxMarker', 'regexAnchor': 'explFunction', 'regexSymbol': 'SyntaxMarkerParen'}

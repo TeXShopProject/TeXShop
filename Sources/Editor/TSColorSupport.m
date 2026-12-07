@@ -306,22 +306,29 @@ static const TSBundledThemeColorChange TSBundledThemeColorChanges[] = {
 };
 
 // Gives the colors of the updates after the given one to a copy of a bundled theme, where it still has the old color.
+// A color is compared with the first update after the given one that changes it: a color the user chose is kept by
+// the later updates too, even when it is the color that an update in between gave the bundled theme.
 static BOOL TSApplyBundledThemeColorChanges(NSMutableDictionary *colors, NSString *theme, NSInteger update)
 {
     const size_t count = sizeof(TSBundledThemeColorChanges) / sizeof(TSBundledThemeColorChanges[0]);
+    NSMutableSet<NSString *> *kept = [NSMutableSet set];
     BOOL changed = NO;
     for (size_t i = 0; i < count; i++) {
         const TSBundledThemeColorChange *change = &TSBundledThemeColorChanges[i];
-        if (change->update <= update || ![change->theme isEqualToString:theme])
+        if (change->update <= update || ![change->theme isEqualToString:theme] || [kept containsObject:change->key])
             continue;
         NSMutableArray *color = colors[change->key];
-        if (![color isKindOfClass:NSMutableArray.class] || color.count < 3)
+        if (![color isKindOfClass:NSMutableArray.class] || color.count < 3) {
+            [kept addObject:change->key];
             continue;
+        }
         BOOL unchanged = YES;
         for (NSUInteger c = 0; c < 3; c++)
             unchanged = unchanged && [color[c] isKindOfClass:NSNumber.class] && fabs([color[c] doubleValue] - change->from[c]) < 0.0005;
-        if (!unchanged)
+        if (!unchanged) {
+            [kept addObject:change->key];
             continue;
+        }
         // The opacity, if any, stays.
         for (NSUInteger c = 0; c < 3; c++)
             color[c] = @(change->to[c]);
