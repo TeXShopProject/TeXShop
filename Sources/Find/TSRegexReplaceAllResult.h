@@ -12,6 +12,38 @@ typedef struct {
     NSInteger delta;
 } TSRegexMatchEdit;
 
+/// What Replace All does to a text: for every match, in the order of the text, the range it had and the text that
+/// takes its place. Everything else about the outcome is read from this list: the changes handed to the text view as
+/// one undo step, the text that the next rule of a multiple replacement works on, and where the selection goes.
+///
+/// It is filled while the search runs, one search range after another, and only read afterwards.
+NS_SWIFT_NAME(RegexEditList)
+@interface TSRegexEditList : NSObject
+
+/// The text before any edit.
+@property (nonatomic, readonly, copy) NSString *originalString;
+@property (nonatomic, readonly) NSUInteger numberOfEdits;
+
+- (instancetype)initWithString:(NSString *)string NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
+/// Records that `text` replaces `range`. Ranges come in the order of the text and do not overlap.
+- (void)addEditOfRange:(NSRange)range text:(NSString *)text;
+/// Closes `searchRange`: the edits recorded since the previous one was closed lie in it.
+- (void)closeSearchRange:(NSRange)searchRange;
+
+/// The whole text with every edit made.
+- (NSString *)editedString;
+/// For each closed search range whose characters change, that range and its new text, in ascending order.
+- (NSArray<TSRegexFindReplacement *> *)changedSearchRanges;
+/// Each closed search range as it is in the edited text.
+- (NSArray<NSValue *> *)searchRangesAfterEdits;
+/// `TSRegexMatchEdit` records, packed, for the edits that change the length.
+- (NSData *)lengthChanges;
+
+@end
+
 /// The outcome of replacing every match in the scope.
 NS_SWIFT_NAME(RegexReplaceAllResult)
 @interface TSRegexReplaceAllResult : NSObject
@@ -23,11 +55,11 @@ NS_SWIFT_NAME(RegexReplaceAllResult)
 @property (nonatomic, readonly) NSUInteger numberOfMatches;
 /// `TSRegexMatchEdit` records, packed. Empty when every match kept its length.
 @property (nonatomic, readonly, copy) NSData *matchEdits;
+/// The whole text after the replacement.
+@property (nonatomic, readonly, copy) NSString *replacedString;
 
-- (instancetype)initWithReplacements:(NSArray<TSRegexFindReplacement *> *)replacements
-                      selectedRanges:(nullable NSArray<NSValue *> *)selectedRanges
-                     numberOfMatches:(NSUInteger)numberOfMatches
-                          matchEdits:(NSData *)matchEdits NS_DESIGNATED_INITIALIZER;
+/// The result of the edits in `edits`, one per match. `inSelection` says whether the selection follows the scope.
+- (instancetype)initWithEdits:(TSRegexEditList *)edits inSelection:(BOOL)inSelection NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 

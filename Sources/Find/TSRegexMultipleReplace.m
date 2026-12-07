@@ -625,18 +625,6 @@ static NSError *TSDefinitionError(NSString *description)
                                   selectedRanges:selectedRanges inSelection:inSelection error:error];
 }
 
-/// `string` with the replacements, which are in ascending order, made from the last to the first so that the ranges
-/// still to be replaced keep their places.
-static NSString *TSStringWithReplacements(NSString *string, NSArray<TSRegexFindReplacement *> *replacements)
-{
-    if (replacements.count == 0)
-        return string;
-    NSMutableString *edited = [string mutableCopy];
-    for (TSRegexFindReplacement *replacement in replacements.reverseObjectEnumerator)
-        [edited replaceCharactersInRange:replacement.range withString:replacement.string];
-    return edited;
-}
-
 - (nullable TSRegexMultipleReplaceResult *)applyToString:(NSString *)string
                                           selectedRanges:(NSArray<NSValue *> *)selectedRanges
                                              inSelection:(BOOL)inSelection
@@ -682,7 +670,8 @@ static NSString *TSStringWithReplacements(NSString *string, NSArray<TSRegexFindR
                                                                          progress:progress ? ^(double fraction, NSUInteger matches) { progress(ruleIndex, ruleCount, fraction); } : nil];
         if (!replaced)
             return nil;
-        text = TSStringWithReplacements(text, replaced.replacements);
+        // The next rule works on the text as this one left it, and in the selection as this one moved it.
+        text = replaced.replacedString;
         if (inSelection && replaced.selectedRanges)
             selection = (NSArray<NSValue *> *)replaced.selectedRanges;
         [counts addObject:@(replaced.numberOfMatches)];
