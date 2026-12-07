@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#import "TSSettingsThemePreview.h"
+#import "TSAdvancedFindFieldStyle.h"
+#import "TSSyntaxColorScheme.h"
+#import "TSSyntaxHighlighter.h"
+#import "TSSyntaxTeXScanner.h"
+#import "TSThemeSystemColor.h"
+
+static NSString *const TSThemePreviewSample =
+    @"% The quadratic formula\n"
+    @"\\documentclass[11pt]{article}\n"
+    @"\\usepackage{amsmath}\n"
+    @"\\begin{document}\n"
+    @"\\section{Roots}\\label{sec:roots}\n"
+    @"The roots of $ax^2 + bx + c = 0$ are\n"
+    @"\\begin{equation}\n"
+    @"  x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}.\n"
+    @"\\end{equation}\n"
+    @"They are real when $b^2 \\geq 4ac$.\\footnote{See \\cite{knuth}.}\n"
+    @"The formula\\index{quadratic formula} is old. % a comment\n"
+    @"\\end{document}";
+static NSString *const TSThemePreviewCurrentLine = @"The roots of $ax^2 + bx + c = 0$ are";
+static NSString *const TSThemePreviewSelectedWord = @"real";
+
+/// The space between the sample and the edges of the popover.
+static const NSSize TSThemePreviewInset = {12, 10};
+static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestFontSize = 14;
+
+@interface TSSettingsThemePreview ()
+@property (readwrite, copy, nullable) NSString *shownTitle;
+@property (readwrite, strong, nullable) NSPopover *popover;
+/// The theme whose sample a press of the mouse button closed, and the number that press shares with its release.
+@property (copy, nullable) NSString *pressClosedTitle;
+@property NSInteger pressEventNumber;
+@end
+
+@implementation TSSettingsThemePreview
+
++ (NSString *)sampleText
+{
+    return TSThemePreviewSample;
+}
+
++ (NSRange)sampleCurrentLineRange
+{
+    return [TSThemePreviewSample rangeOfString:TSThemePreviewCurrentLine];
+}
+
++ (NSRange)sampleSelectedRange
+{
+    return [TSThemePreviewSample rangeOfString:TSThemePreviewSelectedWord];
+}
+
++ (NSTextView *)sampleViewWithColors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
+               highlightsCurrentLine:(BOOL)highlightsCurrentLine
+{
+    NSFont *source = style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12];
+    NSFont *font = [source fontWithSize:MIN(MAX(source.pointSize, TSThemePreviewSmallestFontSize), TSThemePreviewLargestFontSize)];
+    NSColor *textColor = style.textColor ?: NSColor.textColor;
+    NSAppearance *_Nullable appearance = style.fieldAppearance;
+    BOOL dark = NO;
+    if (appearance != nil) {
+        NSAppearance *known = appearance;
+        dark = TSAdvancedFindAppearanceIsDark(known);
+    }
+
+    // TextKit 1, as the source: syntax coloring is temporary attributes of the layout manager. The lines are not
+    // wrapped, and the view is as large as they are.
+    NSTextStorage *storage = [[NSTextStorage alloc] initWithString:TSThemePreviewSample
+                                                        attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: textColor}];
+    NSLayoutManager *layout = [NSLayoutManager new];
+    [storage addLayoutManager:layout];
+    NSTextContainer *container = [[NSTextContainer alloc] initWithSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX)];
+    container.widthTracksTextView = NO;
+    container.heightTracksTextView = NO;
+    [layout addTextContainer:container];
+    [layout ensureLayoutForTextContainer:container];
+    NSRect used = [layout usedRectForTextContainer:container];
+    NSSize size = NSMakeSize(ceil(NSMaxX(used) + container.lineFragmentPadding) + 2 * TSThemePreviewInset.width,
+                             ceil(NSMaxY(used)) + 2 * TSThemePreviewInset.height);
+
+    NSTextView *view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height) textContainer:container];
+    view.editable = NO;
+    view.selectable = NO;
+    view.horizontallyResizable = NO;
+    view.verticallyResizable = NO;
+    view.textContainerInset = TSThemePreviewInset;
+    view.drawsBackground = YES;
+    view.backgroundColor = style.backgroundColor ?: NSColor.textBackgroundColor;
+    view.appearance = appearance;
+
+    // The colors of commands, comments, $ and brackets, and of the arguments of \index and \footnote.
+    TSSyntaxColorScheme *_Nullable scheme = style.scheme;
+    if (scheme != nil) {
+        TSSyntaxTeXScanner *scanner = [[TSSyntaxTeXScanner alloc] initWithOptions:style.texOptions];
+        [[[TSSyntaxHighlighter alloc] initWithTextView:view scanner:scanner scheme:scheme] highlightWholeText];
+    }
+    // The line with the insertion point has its background with syntax coloring off, too.
+    if (highlightsCurrentLine) {
+        TSSyntaxColorScheme *lineScheme = scheme ?: [[TSSyntaxColorScheme alloc] initWithTheme:colors dark:dark];
+        NSRange line = self.sampleCurrentLineRange;
+        if (line.location != NSNotFound && lineScheme.activeLineAttributes.count > 0)
+            [layout addTemporaryAttributes:lineScheme.activeLineAttributes forCharacterRange:line];
+    }
+    // The selected word: the selection color as a background of the text, since a selection itself is drawn gray in a
+    // view that does not have the keyboard. Under the system's color the text has the system's selected text color.
+    NSRange selected = self.sampleSelectedRange;
+    if (selected.location != NSNotFound) {
+        TSThemeSetSelectionColor(view, style.selectionColor);
+        NSMutableDictionary<NSAttributedStringKey, id> *selection = [NSMutableDictionary dictionary];
+        for (NSAttributedStringKey key in @[NSBackgroundColorAttributeName, NSForegroundColorAttributeName]) {
+            id _Nullable value = view.selectedTextAttributes[key];
+            if (value != nil) selection[key] = value;
+        }
+        [layout addTemporaryAttributes:selection forCharacterRange:selected];
+    }
+    return view;
+}
+
+#pragma mark Popover
+
+- (void)showTitle:(NSString *)title colors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
+    highlightsCurrentLine:(BOOL)highlightsCurrentLine relativeToRect:(NSRect)rect ofView:(NSView *)view
+{
+    if (view.window == nil) {
+        [self close];
+        return;
+    }
+    self.pressClosedTitle = nil;
+    NSPopover *_Nullable shown = self.popover;
+    NSString *_Nullable shownTitle = self.shownTitle;
+    BOOL sameTitle = shown != nil && shownTitle != nil && [shownTitle isEqualToString:title];
+    NSPopover *popover = shown ?: [NSPopover new];
+    if (!sameTitle) {
+        NSTextView *sample = [TSSettingsThemePreview sampleViewWithColors:colors style:style highlightsCurrentLine:highlightsCurrentLine];
+        NSViewController *controller = [NSViewController new];
+        controller.view = sample;
+        popover.behavior = NSPopoverBehaviorTransient;
+        popover.delegate = self;
+        popover.appearance = sample.appearance;
+        popover.contentViewController = controller;
+        popover.contentSize = sample.frame.size;
+    }
+    self.popover = popover;
+    self.shownTitle = title;
+    void (^presenter)(NSPopover *, NSRect, NSView *, NSRectEdge) = self.presenter;
+    if (presenter != nil) presenter(popover, rect, view, NSRectEdgeMaxX);
+    else [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];
+}
+
+- (void)close
+{
+    NSPopover *_Nullable popover = self.popover;
+    self.popover = nil;
+    self.shownTitle = nil;
+    [popover close];
+}
+
+/// The popover closes by itself at a click outside it, at Escape while it has the keyboard, and when the application
+/// or the window is left.
+- (void)popoverWillClose:(NSNotification *)notification
+{
+    NSPopover *_Nullable popover = self.popover;
+    if (popover == nil || notification.object != popover) return;
+    NSEvent *_Nullable event = NSApp.currentEvent;
+    if (event != nil && event.type == NSEventTypeLeftMouseDown) {
+        self.pressClosedTitle = self.shownTitle;
+        self.pressEventNumber = event.eventNumber;
+    }
+    self.popover = nil;
+    self.shownTitle = nil;
+}
+
+- (BOOL)closedTitle:(NSString *)title atPressOfEvent:(nullable NSEvent *)event
+{
+    NSString *_Nullable closed = self.pressClosedTitle;
+    if (closed == nil || event == nil) return NO;
+    if (event.type != NSEventTypeLeftMouseDown && event.type != NSEventTypeLeftMouseUp) return NO;
+    return event.eventNumber == self.pressEventNumber && [closed isEqualToString:title];
+}
+
+@end

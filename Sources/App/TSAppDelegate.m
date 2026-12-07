@@ -122,6 +122,10 @@ static void TSInstallAdvancedFindFieldStyle(void)
     TSAdvancedFindFieldStyle.provider = ^TSAdvancedFindFieldStyle *(BOOL dark) {
         return TSAdvancedFindFieldStyleForTheme(dark ? darkColors : liteColors, dark);
     };
+    // Settings shows the sample of any theme of the list with the same (TSSettingsThemePreview).
+    TSAdvancedFindFieldStyle.themeProvider = ^TSAdvancedFindFieldStyle *(NSDictionary<NSString *, id> *theme, BOOL dark) {
+        return TSAdvancedFindFieldStyleForTheme(theme, dark);
+    };
     // The themes, syntax coloring on or off, expl3 and \makeatletter, the source font, and the accent color, which
     // the system's selection color follows.
     for (NSNotificationName name in @[SourceColorChangedNotification, DocumentSyntaxColorNotification, TSPreferenceNeedsRecolorNotification,

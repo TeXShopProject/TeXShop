@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSSettingsThemeList.h"
 #import "TSThemeFileStore.h"
+#import "TSSettingsThemePreview.h"
 #import "TSListBottomBar.h"
 
 static const NSInteger TSThemeListVisibleRows = 8;
@@ -12,10 +13,18 @@ static CGFloat TSThemeListInset(NSTableView *table)
     return table.effectiveStyle == NSTableViewStyleInset ? 10 : 0;
 }
 
-/// A table that offers files dropped on it to the list, and whose contextual menu names the row clicked.
+/// Whether two names of themes, either of which may be missing, are the same.
+static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
+{
+    if (a == nil || b == nil) return a == nil && b == nil;
+    NSString *first = a, *second = b;
+    return [first isEqualToString:second];
+}
+
+/// A table that offers files dropped on it to the list, and whose contextual menu names the row clicked. The Space bar
+/// and Escape are the list's, for the sample of the selected theme.
 @interface TSSettingsThemeTable : NSTableView
-@end
-@implementation TSSettingsThemeTable
+@property (weak, nullable) TSSettingsThemeList *list;
 @end
 
 @interface TSSettingsThemeList () <NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, NSTextFieldDelegate, NSMenuItemValidation>
@@ -26,6 +35,52 @@ static CGFloat TSThemeListInset(NSTableView *table)
 @property (readwrite, copy) NSArray<NSString *> *titles;
 @property (strong) NSMenu *contextMenu;
 @property BOOL reloading;
+@property (readwrite, strong) TSSettingsThemePreview *preview;
+/// While the table handles a key, the sample waits: the key may change the selection and scroll the list, in either
+/// order, and the sample is placed once both are done.
+@property BOOL handlingKey;
+/// Where the list was scrolled to when the sample was placed.
+@property NSPoint previewScrollOrigin;
+- (void)previewFollowsSelection;
+@end
+
+@implementation TSSettingsThemeTable
+
+- (void)keyDown:(NSEvent *)event
+{
+    TSSettingsThemeList *_Nullable list = self.list;
+    if (list == nil) {
+        [super keyDown:event];
+        return;
+    }
+    NSEventModifierFlags modifiers = event.modifierFlags & (NSEventModifierFlagShift | NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagCommand);
+    NSString *characters = event.charactersIgnoringModifiers ?: @"";
+    if (modifiers == 0 && [characters isEqualToString:@" "]) {
+        if (!event.isARepeat) [list toggleQuickLook:self];
+        return;
+    }
+    if (modifiers == 0 && [characters isEqualToString:@"\e"] && list.preview.shownTitle != nil) {
+        [list.preview close];
+        return;
+    }
+    list.handlingKey = YES;
+    [super keyDown:event];
+    list.handlingKey = NO;
+    [list previewFollowsSelection];
+}
+
+- (void)viewWillMoveToWindow:(nullable NSWindow *)newWindow
+{
+    [super viewWillMoveToWindow:newWindow];
+    if (newWindow == nil) [self.list.preview close];
+}
+
+- (void)viewDidHide
+{
+    [super viewDidHide];
+    [self.list.preview close];
+}
+
 @end
 
 @implementation TSSettingsThemeList
@@ -39,6 +94,7 @@ static CGFloat TSThemeListInset(NSTableView *table)
     _owner = owner;
     _text = [text copy];
     _titles = @[];
+    _preview = [TSSettingsThemePreview new];
     [self buildView];
     return self;
 }
@@ -47,7 +103,8 @@ static CGFloat TSThemeListInset(NSTableView *table)
 
 - (void)buildView
 {
-    NSTableView *table = [[TSSettingsThemeTable alloc] initWithFrame:NSZeroRect];
+    TSSettingsThemeTable *table = [[TSSettingsThemeTable alloc] initWithFrame:NSZeroRect];
+    table.list = self;
     NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:@"title"];
     column.resizingMask = NSTableColumnAutoresizingMask;
     column.minWidth = 40;
@@ -84,6 +141,9 @@ static CGFloat TSThemeListInset(NSTableView *table)
     // The names take the visible width of the list, never more: the list never scrolls sideways.
     scroll.contentView.postsFrameChangedNotifications = YES;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(fitColumn) name:NSViewFrameDidChangeNotification object:scroll.contentView];
+    // The sample of a theme stands beside its row: it closes when the row moves away.
+    scroll.contentView.postsBoundsChangedNotifications = YES;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(listDidScroll:) name:NSViewBoundsDidChangeNotification object:scroll.contentView];
 
     TSListBottomBar *bar = [[TSListBottomBar alloc] initWithTarget:self
                                                          addAction:@selector(addTheme:) addToolTip:self.text(@"theme.list.add")
@@ -151,6 +211,7 @@ static CGFloat TSThemeListInset(NSTableView *table)
 - (void)dealloc
 {
     [NSNotificationCenter.defaultCenter removeObserver:self];
+    [_preview close];
 }
 
 #pragma mark State
@@ -218,6 +279,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 
 - (void)reload
 {
+    [self.preview close];
     self.reloading = YES;
     self.titles = [self.store titles];
     [self.tableView reloadData];
@@ -263,6 +325,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 - (void)changedTitle:(nullable NSString *)oldTitle to:(nullable NSString *)newTitle select:(nullable NSString *)select
 {
     [self.owner themeListDidChangeTitle:oldTitle to:newTitle];
+    [self.preview close];
     self.reloading = YES;
     self.titles = [self.store titles];
     [self.tableView reloadData];
@@ -311,6 +374,8 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 {
     NSUInteger row = [self.titles indexOfObject:title];
     if (row == NSNotFound) return;
+    // Its sample shows the colors as they were.
+    if (TSThemeListSameTitle(self.preview.shownTitle, title)) [self.preview close];
     [self.tableView reloadDataForRowIndexes:[NSIndexSet indexSetWithIndex:row] columnIndexes:[NSIndexSet indexSetWithIndex:0]];
 }
 
@@ -515,6 +580,121 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     if (url != nil) [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[url]];
 }
 
+#pragma mark Quick Look
+
+- (BOOL)offersQuickLook
+{
+    id<TSSettingsThemeListOwner> owner = self.owner;
+    return owner != nil && [owner respondsToSelector:@selector(themeListStyleForColors:)];
+}
+
+/// Whether the name of a theme is being edited in the list.
+- (BOOL)isEditingName
+{
+    NSResponder *_Nullable responder = self.tableView.window.firstResponder;
+    NSTextView *_Nullable editor = [responder isKindOfClass:NSTextView.class] ? (NSTextView *)responder : nil;
+    if (editor == nil || !editor.fieldEditor) return NO;
+    id _Nullable delegate = editor.delegate;
+    NSView *_Nullable field = [delegate isKindOfClass:NSView.class] ? delegate : nil;
+    return field != nil && [field isDescendantOf:self.tableView];
+}
+
+/// Shows the sample of a theme beside the part of its row that is in view, in the colors its file has now. A theme
+/// that cannot be read, or a row out of view, shows none.
+- (void)showPreviewOfTitle:(NSString *)title bringingRowIntoView:(BOOL)scrolls
+{
+    id<TSSettingsThemeListOwner> owner = self.owner;
+    NSTableView *table = self.tableView;
+    NSUInteger row = [self.titles indexOfObject:title];
+    NSDictionary<NSString *, id> *_Nullable read = row != NSNotFound && [self offersQuickLook] ? [self.store readTitle:title] : nil;
+    if (read == nil || owner == nil || table.window == nil) {
+        [self.preview close];
+        return;
+    }
+    NSDictionary<NSString *, id> *colors = read;
+    if (scrolls) [table scrollRowToVisible:(NSInteger)row];
+    NSRect rect = NSIntersectionRect(NSInsetRect([table rectOfRow:(NSInteger)row], TSThemeListInset(table), 0), table.visibleRect);
+    if (NSIsEmptyRect(rect)) {
+        [self.preview close];
+        return;
+    }
+    BOOL currentLine = [owner respondsToSelector:@selector(themeListHighlightsCurrentLine)] && owner.themeListHighlightsCurrentLine;
+    self.previewScrollOrigin = table.enclosingScrollView.contentView.bounds.origin;
+    [self.preview showTitle:title colors:colors style:[owner themeListStyleForColors:colors] highlightsCurrentLine:currentLine
+             relativeToRect:rect ofView:table];
+}
+
+/// While a sample is shown, it is the selected theme's, beside its row.
+- (void)previewFollowsSelection
+{
+    if (self.preview.shownTitle == nil) return;
+    NSString *_Nullable title = [self selectedTitle];
+    if (title == nil) {
+        [self.preview close];
+        return;
+    }
+    [self showPreviewOfTitle:title bringingRowIntoView:NO];
+}
+
+- (void)listDidScroll:(NSNotification *)notification
+{
+    if (self.handlingKey || self.preview.shownTitle == nil) return;
+    NSPoint origin = self.tableView.enclosingScrollView.contentView.bounds.origin;
+    if (!NSEqualPoints(origin, self.previewScrollOrigin)) [self.preview close];
+}
+
+- (IBAction)toggleQuickLook:(nullable id)sender
+{
+    NSString *_Nullable title = [self selectedTitle];
+    if (title == nil || TSThemeListSameTitle(self.preview.shownTitle, title)) [self.preview close];
+    else [self showPreviewOfTitle:title bringingRowIntoView:YES];
+}
+
+- (IBAction)quickLookRow:(NSButton *)sender
+{
+    NSTableView *table = self.tableView;
+    NSInteger row = [table rowForView:sender];
+    if (row < 0 || (NSUInteger)row >= self.titles.count) return;
+    NSString *title = self.titles[(NSUInteger)row];
+    // The press on the eye of the theme shown has closed the sample already, being a press outside the popover: the
+    // click leaves it closed.
+    BOOL shown = TSThemeListSameTitle(self.preview.shownTitle, title) || [self.preview closedTitle:title atPressOfEvent:NSApp.currentEvent];
+    // A name being edited is taken first. The list is read again when it has changed: the theme is then looked up by
+    // its name, and the click does no more when that name is gone.
+    if ([self isEditingName]) {
+        if (![table.window makeFirstResponder:table]) return;
+        NSUInteger renamed = [self.titles indexOfObject:title];
+        if (renamed == NSNotFound) return;
+        row = (NSInteger)renamed;
+    }
+    if (table.selectedRow != row) [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+    // Choosing a theme that is gone or cannot be read as one selects another.
+    if (!TSThemeListSameTitle([self selectedTitle], title)) return;
+    if (shown) [self.preview close];
+    else [self showPreviewOfTitle:title bringingRowIntoView:YES];
+}
+
+- (NSButton *)quickLookButtonForTitle:(NSString *)title
+{
+    NSString *label = self.text(@"theme.list.quickLook");
+    NSImage *_Nullable image = [NSImage imageWithSystemSymbolName:@"eye" accessibilityDescription:label];
+    image = [image imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:12 weight:NSFontWeightRegular]] ?: image;
+    NSButton *button = [NSButton buttonWithImage:image ?: [NSImage new] target:self action:@selector(quickLookRow:)];
+    button.title = @"";
+    button.bordered = NO;
+    button.imagePosition = NSImageOnly;
+    button.contentTintColor = NSColor.secondaryLabelColor;
+    // The table keeps the keyboard: the arrow keys go on choosing themes, and the Space bar is the eye of the selected one.
+    button.refusesFirstResponder = YES;
+    button.toolTip = label;
+    button.accessibilityLabel = label;
+    button.identifier = [@"settings.theme-list.quicklook." stringByAppendingString:title];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    [button setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [button setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+    return button;
+}
+
 #pragma mark Menus
 
 /// The actions menu names the selected theme; the contextual menu names none, as in Finder and CotEditor.
@@ -614,11 +794,24 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [stack setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
     [cell addSubview:stack];
+    // The eye stands after the marks, at the end of the row.
+    NSLayoutXAxisAnchor *end = cell.trailingAnchor;
+    CGFloat gap = -2;
+    if ([self offersQuickLook]) {
+        NSButton *eye = [self quickLookButtonForTitle:title];
+        [cell addSubview:eye];
+        [NSLayoutConstraint activateConstraints:@[
+            [eye.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor constant:-2],
+            [eye.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
+        ]];
+        end = eye.leadingAnchor;
+        gap = -6;
+    }
     [NSLayoutConstraint activateConstraints:@[
         [field.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:2],
         [field.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
         [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:field.trailingAnchor constant:6],
-        [stack.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor constant:-2],
+        [stack.trailingAnchor constraintEqualToAnchor:end constant:gap],
         [stack.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
     ]];
     cell.identifier = [@"settings.theme-list.row." stringByAppendingString:title];
@@ -631,6 +824,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     if (self.reloading) return;
     NSString *title = [self selectedTitle];
     if (title != nil && ![title isEqualToString:self.owner.editingThemeTitle ?: @""]) [self.owner themeListDidChooseTitle:title];
+    if (!self.handlingKey) [self previewFollowsSelection];
 }
 
 /// Renaming in the list renames the theme's file.

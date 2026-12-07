@@ -63,6 +63,11 @@ NS_SWIFT_NAME(AdvancedFindFieldStyle)
 + (TSAdvancedFindFieldStyle *)styleForWindow:(nullable NSWindow *)window;
 /// The appearance that `styleForWindow:` chooses the style by.
 + (NSAppearance *)appearanceForWindow:(nullable NSWindow *)window;
+/// What the application gives for any theme (a dictionary of Themes/*.plist) as a light or a dark window shows it,
+/// with the source font and the settings of syntax coloring of the moment: Settings shows the sample of a theme with it.
+@property (class, nonatomic, copy, nullable) TSAdvancedFindFieldStyle *_Nullable (^themeProvider)(NSDictionary<NSString *, id> *theme, BOOL dark);
+/// The style of `theme` as a light or a dark window shows it. Without a provider, text looks as in other text fields.
++ (TSAdvancedFindFieldStyle *)styleForTheme:(NSDictionary<NSString *, id> *)theme dark:(BOOL)dark;
 /// The application calls this when the theme, the font or the settings of syntax coloring change.
 + (void)styleDidChange;
 

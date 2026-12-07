@@ -98,6 +98,7 @@
 		E17000000000000000000001 = {isa = PBXBuildFile; fileRef = E17000000000000000000002; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new"; }; };
 		E17200000000000000000001 = {isa = PBXBuildFile; fileRef = E17200000000000000000002; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new"; }; };
 		E17300000000000000000001 = {isa = PBXBuildFile; fileRef = E17300000000000000000002; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new"; }; };
+		E17400000000000000000001 = {isa = PBXBuildFile; fileRef = E17400000000000000000002; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new"; }; };
 		E17100000000000000000001 = {isa = PBXBuildFile; fileRef = E17100000000000000000002; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new"; }; };
 		AABB05910000000000000001 /* TSFileChangeMonitor.m in Sources */ = {isa = PBXBuildFile; fileRef = AABB05910000000000000002; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		32957AB1B3BD0EBF407B6214 /* TSRootFileResolver.m in Sources */ = {isa = PBXBuildFile; fileRef = C06DF919A28A11E7E611D1FB /* TSRootFileResolver.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
@@ -643,6 +644,8 @@
 		E17200000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSThemeFileStore.h; sourceTree = "<group>"; };
 		E17300000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsThemeList.m; sourceTree = "<group>"; };
 		E17300000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsThemeList.h; sourceTree = "<group>"; };
+		E17400000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsThemePreview.m; sourceTree = "<group>"; };
+		E17400000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsThemePreview.h; sourceTree = "<group>"; };
 		E17100000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSPreferenceInput.h; sourceTree = "<group>"; };
 		E17100000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSPreferenceKey.h; sourceTree = "<group>"; };
 		E17100000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "TSPreferences+LiveSettings.h"; sourceTree = "<group>"; };
@@ -1618,6 +1621,8 @@
 				E17200000000000000000002 /* TSThemeFileStore.m */,
 				E17300000000000000000003 /* TSSettingsThemeList.h */,
 				E17300000000000000000002 /* TSSettingsThemeList.m */,
+				E17400000000000000000003 /* TSSettingsThemePreview.h */,
+				E17400000000000000000002 /* TSSettingsThemePreview.m */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -2419,6 +2424,7 @@
 				E17000000000000000000001,
 				E17200000000000000000001,
 				E17300000000000000000001,
+				E17400000000000000000001,
 				E17100000000000000000001,
 				ED0C00000000000000000001,
 				EF5890000000000000000001 /* TSSparkleController.m in Sources */,

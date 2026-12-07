@@ -149,6 +149,7 @@ add(TSSettingsCategoryAppearance, @"row.catalog.appearance.1.0", @"SettingsCateg
 add(TSSettingsCategoryAppearance, @"row.catalog.appearance.1.0", @"SettingsCategories", @"theme.list.remove", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"row.catalog.appearance.1.0", @"SettingsCategories", @"theme.list.actions", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"row.catalog.appearance.1.0", @"SettingsCategories", @"theme.list.changed", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryAppearance, @"row.catalog.appearance.1.0", @"SettingsCategories", @"theme.list.quickLook", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"row.catalog.appearance.1.0", @"SettingsCategories", @"theme.list.duplicate", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"row.catalog.appearance.1.0", @"SettingsCategories", @"theme.list.rename", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"row.catalog.appearance.1.0", @"SettingsCategories", @"theme.list.restore", TSSettingsSearchWeightChoice);
