@@ -17,7 +17,8 @@ def contrast(a, b):
 
 bundled = sorted((root / 'Resources/TeXShop/Themes').glob('*.plist'))
 reserve = sorted((root / 'Resources/Themes').glob('*.plist'))
-assert len(bundled) == 9 and len(reserve) == 2, (bundled, reserve)
+# The nine themes of 5.59 and the thirty-four added in 6.00.
+assert len(bundled) == 43 and len(reserve) == 2, (bundled, reserve)
 named = {path.stem: path for path in bundled}
 themes = {path: plistlib.loads(path.read_bytes()) for path in bundled + reserve}
 if mutation == 'missing-key':

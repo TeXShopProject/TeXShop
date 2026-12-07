@@ -319,6 +319,18 @@ int main(int argc, char **argv) { @autoreleasepool {
 # The selection colors chosen for the bundled themes (the switch off), and their switches.
 CHOSEN = {'LiteTheme': 'B3D7FF', 'GLG-Lite': 'B3D7FF', 'Manteuffel': 'B3D7FF', 'TransparentTheme': 'B3D7FF', 'SolarizedLite': 'B3D7FF',
           'DarkTheme': '3F638B', 'PreTeXt-Dark': '3F638B', 'Dracula': '44475A', 'SolarizedDark': '274642'}
+# The themes added in 6.00 have a selection color of their own, with the switch for the system color off.
+OWN = {'Amethyst (Dark)': '552D5C', 'Amethyst (Light)': 'D5BDF8', 'Blueprint': '245188', 'Chalkboard': '335843',
+       'Chapter Head (Dark)': '31465D', 'Chapter Head (Light)': '91BCE2', 'Crucible (Dark)': '672052',
+       'Crucible (Light)': 'BFA7E2', 'Galley Proof (Dark)': '55442D', 'Galley Proof (Light)': 'D7C084',
+       'Grove (Dark)': '7F2E1E', 'Grove (Light)': 'C2DF86', 'Handbill (Dark)': '3B1541',
+       'Handbill (Light)': 'EAAAD3', 'Lagoon (Dark)': '144764', 'Lagoon (Light)': '78D8CC',
+       'Microscope (Dark)': '2A4060', 'Microscope (Light)': 'F1AD9D', 'Overcast (Dark)': '3D4D65',
+       'Overcast (Light)': '91BAEE', 'Prism (Dark)': '2B385A', 'Prism (Light)': 'C5C3FE', 'Readout (Dark)': '1A4330',
+       'Readout (Light)': '98BB7F', 'Signpost (Dark)': '1C3C5F', 'Signpost (Light)': '9CCAFF',
+       'Thin Section (Dark)': '504F6D', 'Thin Section (Light)': 'A5B2E1', 'Tidepool (Dark)': '14584D',
+       'Tidepool (Light)': '8DC9A3', 'Type Metal (Dark)': '414D65', 'Type Metal (Light)': '88BBEF',
+       'Washi (Dark)': '224979', 'Washi (Light)': 'FFB8A2'}
 
 
 def luminance(c):
@@ -334,7 +346,16 @@ def contrast(a, b):
 def bundled():
     folder = root / 'Resources/TeXShop/Themes'
     names = sorted(p.stem for p in folder.glob('*.plist'))
-    assert names == sorted(CHOSEN), names
+    assert names == sorted(list(CHOSEN) + list(OWN)), names
+    for name, chosen in OWN.items():
+        theme = plistlib.loads((folder / (name + '.plist')).read_bytes())
+        assert theme['EditorInsertionPointUsesSystemColor'] is False and theme['EditorSelectionUsesSystemColor'] is False, name
+        selection = theme['EditorSelection']
+        assert len(selection) == 4 and selection[3] == 1, name
+        assert '%02X%02X%02X' % tuple(round(x * 255) for x in selection[:3]) == chosen, name
+        # Readable whether the switches are on or off.
+        assert contrast(theme['EditorText'], selection) >= 3, (name, contrast(theme['EditorText'], selection))
+        assert contrast(theme['EditorInsertionPoint'], theme['EditorBackground']) >= 4.5, name
     for name, chosen in CHOSEN.items():
         theme = plistlib.loads((folder / (name + '.plist')).read_bytes())
         assert theme['EditorInsertionPointUsesSystemColor'] is False, name
@@ -347,7 +368,7 @@ def bundled():
         assert '<key>EditorInsertionPointUsesSystemColor</key>\n\t<false/>' in text and '<key>EditorSelectionUsesSystemColor</key>\n\t<true/>' in text, name
     for name in ('LiteTheme', 'DarkTheme'):
         assert (root / 'Resources/Themes' / (name + '.plist')).read_bytes() == (folder / (name + '.plist')).read_bytes(), name
-    print('PASS: %d bundled themes and the 2 copies inside TeXShop have the switches and selection colors chosen' % len(CHOSEN))
+    print('PASS: %d bundled themes and the 2 copies inside TeXShop have the switches and selection colors chosen' % (len(CHOSEN) + len(OWN)))
 
 
 def run(parts, label):
