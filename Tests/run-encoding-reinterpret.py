@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Choosing an encoding in the status bar (Issue #90), through production TSDocument methods on a real NSDocument.
 
-Converting and reinterpreting, their sheets and alerts (CotEditor's wording), Undo of a conversion, the encoding a
+Converting and reinterpreting, their sheets and alerts, Undo of a conversion, the encoding a
 reinterpreted document keeps when it is read again, the encoding magic comment rules A-E, and the bytes a save
 writes afterwards. Read, revert and save come from TSDocument; the encoding table, names and the text written for
 saving come from TSEncodingSupport. Alerts are recorded and answered by the test; no window is ordered.
@@ -784,8 +784,8 @@ int main(int argc, char **argv) { @autoreleasepool {
   TSDocument *d = Untitled(@"\u3042\n", U8);
   Choose(d, L1, @[@1]);
   TSFakeAlert *a = AlertAt(0);
-  Check(gAlerts.count == 1 && [a.messageText isEqual:@"The document contains characters incompatible with \u201CIsoLatin\u201D."] &&
-        [a.informativeText isEqual:@"Incompatible characters are substituted or deleted when saving."] &&
+  Check(gAlerts.count == 1 && [a.messageText isEqual:@"Some characters cannot be saved in \u201CIsoLatin\u201D."] &&
+        [a.informativeText isEqual:@"If you convert, those characters are replaced or left out when the document is saved."] &&
         [Titles(a) isEqual:(@[@"Lossy Encoding: Change Encoding", @"Cancel"])] && [a.buttons[1].keyEquivalent isEqual:@"\e"],
         @"lossy: the alert");
   Check(d->_encoding == U8 && !d.isDocumentEdited && d->_tempencoding == U8, @"lossy: Cancel keeps the encoding");
@@ -805,7 +805,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   Choose(d, L1, @[@2]);
   TSFakeAlert *a = AlertAt(0);
   Check(a.sheet && [a.messageText isEqual:@"Change Text Encoding"] &&
-        [a.informativeText isEqual:@"Do you want to convert or reinterpret this document using \u201CIsoLatin\u201D?"] &&
+        [a.informativeText isEqual:@"Convert keeps the text and saves it in \u201CIsoLatin\u201D from now on. Reinterpret reads the file again in \u201CIsoLatin\u201D."] &&
         [Titles(a) isEqual:(@[@"Encoding Change: Convert", @"Encoding Change: Reinterpret", @"Cancel"])] &&
         [a.buttons[2].keyEquivalent isEqual:@"\e"] && a.showsHelp && [a.helpAnchor isEqual:@"change_encoding"], @"saved: the sheet");
   Check(d->_encoding == U8 && !d.isDocumentEdited, @"saved: Cancel changes nothing");
@@ -864,8 +864,8 @@ int main(int argc, char **argv) { @autoreleasepool {
   TSFakeAlert *a = AlertAt(1);
   CheckCautionWithBadge(a.icon, @"failure");
   Check(gAlerts.count == 2 && a.alertStyle == NSAlertStyleCritical &&
-        [a.messageText isEqual:@"The document could not be reinterpreted using text encoding \u201CUTF-8 Unicode\u201D."] &&
-        [a.informativeText isEqual:@"The document may have been saved using a different text encoding, or it may not be a text file."] &&
+        [a.messageText isEqual:@"The file could not be read in \u201CUTF-8 Unicode\u201D."] &&
+        [a.informativeText isEqual:@"It may have been saved in another encoding, or it may not be a text file."] &&
         [Titles(a) isEqual:@[@"OK"]] && a.sheet, @"failure: the alert");
   CheckCounts(1, 1, @"failure");
   Check(a.accessesEnded == 1 && a.activitiesEnded == 0, @"failure: file access ends before the alert, the activity after it");
@@ -900,8 +900,8 @@ int main(int argc, char **argv) { @autoreleasepool {
   [d updateChangeCount:NSChangeDone];
   Choose(d, MR, @[@1, @1]);
   TSFakeAlert *a = AlertAt(1);
-  Check(gAlerts.count == 2 && [a.messageText isEqual:@"The document has unsaved changes."] &&
-        [a.informativeText isEqual:@"Do you want to discard the changes and reopen the document using \u201CMacOSRoman\u201D?"] &&
+  Check(gAlerts.count == 2 && [a.messageText isEqual:@"Reading the file again loses the changes you have not saved."] &&
+        [a.informativeText isEqual:@"Discard the changes and read the file in \u201CMacOSRoman\u201D?"] &&
         [Titles(a) isEqual:(@[@"Reinterpret: Discard Changes", @"Cancel"])], @"edited: the sheet");
   Check([a.buttons[0].keyEquivalent isEqual:@""] && a.buttons[0].hasDestructiveAction && [a.buttons[1].keyEquivalent isEqual:@"\e"],
         @"edited: Return does not discard; Discard is destructive; Escape cancels");
@@ -933,7 +933,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   TSDocument *d = Open(@"missing.tex", Latin1("abc\n"), U8);
   [[NSFileManager defaultManager] removeItemAtPath:PathFor(@"missing.tex") error:NULL];
   Choose(d, L1, @[@1, @0]);
-  Check(gAlerts.count == 2 && [AlertAt(1).messageText isEqual:@"The document doesn\u2019t have a file to reinterpret."], @"missing: the error");
+  Check(gAlerts.count == 2 && [AlertAt(1).messageText isEqual:@"There is no file to read again."], @"missing: the error");
   // A critical error alert shows the triangle with the application icon too; any other keeps AppKit's own picture.
   if (AlertAt(1).alertStyle == NSAlertStyleCritical)
    CheckCautionWithBadge(AlertAt(1).icon, @"missing");
@@ -1012,7 +1012,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   [e updateChangeCount:NSChangeDone];
   __block BOOL asked = NO, ended = NO;
   gOnAlert = ^(TSFakeAlert *alert) {
-   if (![alert.messageText isEqual:@"The document has unsaved changes."]) return;
+   if (![alert.messageText isEqual:@"Reading the file again loses the changes you have not saved."]) return;
    gOnAlert = nil;
    asked = YES;
    [e autosaveWithImplicitCancellability:cancellable completionHandler:^(NSError *error) { ended = YES; }];
@@ -1033,7 +1033,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   [g updateChangeCount:NSChangeDone];
   __block BOOL gEnded = NO;
   gOnAlert = ^(TSFakeAlert *alert) {
-   if (![alert.messageText isEqual:@"The document has unsaved changes."]) return;
+   if (![alert.messageText isEqual:@"Reading the file again loses the changes you have not saved."]) return;
    gOnAlert = nil;
    [g autosaveWithImplicitCancellability:NO completionHandler:^(NSError *error) { gEnded = YES; }];
   };
@@ -1061,7 +1061,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   Check(d->_encoding == U8 && !d.isDocumentEdited, @"menu: Undo");
   TSDocument *j = Untitled(@"\u3042\n", U8);
   MenuChoose(j, L1, NSModalResponseOK, @[@1]);
-  Check(gAlerts.count == 1 && [AlertAt(0).messageText hasPrefix:@"The document contains characters incompatible"] &&
+  Check(gAlerts.count == 1 && [AlertAt(0).messageText hasPrefix:@"Some characters cannot be saved in"] &&
         j->_encoding == U8 && j->_tempencoding == U8, @"menu: lossy, Cancel");
   TSDocument *k = Untitled(@"% !TEX encoding = IsoLatin\nabc\n", U8);
   NSInteger beeps = gBeeps;
@@ -1128,7 +1128,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   [d updateChangeCount:NSChangeDone];
   __block BOOL ended = NO;
   gOnAlert = ^(TSFakeAlert *alert) {
-   if (![alert.messageText isEqual:@"The document has unsaved changes."]) return;
+   if (![alert.messageText isEqual:@"Reading the file again loses the changes you have not saved."]) return;
    gOnAlert = nil;
    [d autosaveWithImplicitCancellability:cancellable completionHandler:^(NSError *error) { ended = YES; }];
   };
@@ -1164,7 +1164,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   Check([[NSData dataWithContentsOfFile:PathFor(name)] isEqual:bytes], @"locked: the file is unchanged");
   __block BOOL ended = NO;
   gOnAlert = ^(TSFakeAlert *alert) {
-   if (![alert.messageText isEqual:@"The document has unsaved changes."]) return;
+   if (![alert.messageText isEqual:@"Reading the file again loses the changes you have not saved."]) return;
    gOnAlert = nil;
    [d autosaveWithImplicitCancellability:cancellable completionHandler:^(NSError *error) { ended = YES; }];
   };
@@ -1229,7 +1229,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   gPresenterSaveRequests = 0;
   // While the unsaved changes sheet is open, the writer starts; the sheet is answered once the document was asked to save.
   gReadyToAnswer = ^BOOL(TSFakeAlert *alert) {
-   if (![alert.messageText isEqual:@"The document has unsaved changes."]) return YES;
+   if (![alert.messageText isEqual:@"Reading the file again loses the changes you have not saved."]) return YES;
    if (!writer) {
     writer = Launch(@[@"write-merging", PathFor(name), @"version B\n"]);
    }

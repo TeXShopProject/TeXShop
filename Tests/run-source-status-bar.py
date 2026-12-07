@@ -232,8 +232,8 @@ int main(void) { @autoreleasepool {
     # Fixed cases: [text, selection start, length (UTF-16), expected numbers or None for the oracle's]
     fixed = [
         ('あああAあ', 5, 0, [1, 5, None, 0, 0, 0, 5, 1, 5]),            # the agreed picture: cursor at the end
-        ('a\r\nb', 1, 3, [2, 3, 2, 2, 2, 1, 1, 1, 1]),                 # CotEditor's own CR LF case
-        ('dog is 🐕.\ncow is 🐄.\nBoth are 👍🏼.', 11, 10, [3, 31, 9, 1, 9, 3, 10, 2, 0]),  # CotEditor's own case (6 and 2 words there: TeXShop counts each emoji)
+        ('xy\r\nz', 2, 3, [2, 4, 2, 2, 2, 1, 2, 1, 2]),                # a CR LF inside the selection is one character
+        ('cat 🐈 naps.\nbird 🐦 sings.\nAll 👋🏽 done.', 13, 14, [3, 37, 9, 1, 13, 3, 12, 2, 0]),  # each emoji is one word; a skin tone joins its emoji
         ('e\u0301te\u0301', 0, 5, [1, 3, None, 1, 3, None, 0, 1, 0]),   # combining acute accents
         ('👨\u200d👩\u200d👧\u200d👦 ok', 11, 0, [1, 4, None, 0, 0, 0, 1, 1, 1]),  # one ZWJ family, then " ok"
         ('葛\U000E0100城', 3, 1, [1, 2, None, 1, 1, None, 1, 1, 1]),     # an ideographic variation selector

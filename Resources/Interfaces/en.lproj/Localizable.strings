@@ -637,18 +637,18 @@
 
 /* Issue #90: the encoding in the status bar */
 "Change Text Encoding" = "Change Text Encoding";
-"Do you want to convert or reinterpret this document using “%@”?" = "Do you want to convert or reinterpret this document using “%@”?";
+"Convert keeps the text and saves it in “%1$@” from now on. Reinterpret reads the file again in “%1$@”." = "Convert keeps the text and saves it in “%1$@” from now on. Reinterpret reads the file again in “%1$@”.";
 "Encoding Change: Convert" = "Convert";
 "Encoding Change: Reinterpret" = "Reinterpret";
-"The document contains characters incompatible with “%@”." = "The document contains characters incompatible with “%@”.";
-"Incompatible characters are substituted or deleted when saving." = "Incompatible characters are substituted or deleted when saving.";
+"Some characters cannot be saved in “%@”." = "Some characters cannot be saved in “%@”.";
+"If you convert, those characters are replaced or left out when the document is saved." = "If you convert, those characters are replaced or left out when the document is saved.";
 "Lossy Encoding: Change Encoding" = "Change Encoding";
-"The document has unsaved changes." = "The document has unsaved changes.";
-"Do you want to discard the changes and reopen the document using “%@”?" = "Do you want to discard the changes and reopen the document using “%@”?";
+"Reading the file again loses the changes you have not saved." = "Reading the file again loses the changes you have not saved.";
+"Discard the changes and read the file in “%@”?" = "Discard the changes and read the file in “%@”?";
 "Reinterpret: Discard Changes" = "Discard Changes";
-"The document doesn’t have a file to reinterpret." = "The document doesn’t have a file to reinterpret.";
-"The document could not be reinterpreted using text encoding “%@”." = "The document could not be reinterpreted using text encoding “%@”.";
-"The document may have been saved using a different text encoding, or it may not be a text file." = "The document may have been saved using a different text encoding, or it may not be a text file.";
+"There is no file to read again." = "There is no file to read again.";
+"The file could not be read in “%@”." = "The file could not be read in “%@”.";
+"It may have been saved in another encoding, or it may not be a text file." = "It may have been saved in another encoding, or it may not be a text file.";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "The encoding specified by “%@” in the file differs from the selected encoding.";
 "Undo: Change Encoding" = "Change Encoding";
 "Text Encoding" = "Text Encoding";

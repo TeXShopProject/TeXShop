@@ -27,6 +27,7 @@ MUTATIONS = {
     'delete takes one character of a token': ('TSMacroContentTokens.m', '            [self deleteToken:token];\n            return;\n        }\n    }\n    [super deleteBackward:sender];',
                                               '        }\n    }\n    [super deleteBackward:sender];'),
     'no pill is drawn': ('TSMacroContentTokens.m', '            TSDrawPlaceholderToken(title, font, pill);\n', '            ;\n'),
+    'a selected pill not in use in the window\'s appearance': ('TSMacroContentTokens.m', '            [inactive performAsCurrentDrawingAppearance:draw];', '            draw();'),
     'a highlighted pill keeps the label color': ('TSMacroContentTokens.m', '            TSDrawPlaceholderTokenWithLabelColor(title, font, pill, TSAdvancedFindHighlights.matchTextColor);',
                                                  '            TSDrawPlaceholderToken(title, font, pill);'),
 }

@@ -641,18 +641,18 @@
 
 /* Issue #90: the encoding in the status bar */
 "Change Text Encoding" = "Alteração de codificação de texto";
-"Do you want to convert or reinterpret this document using “%@”?" = "Deseja usar “%@” para converter ou reinterpretar este documento?";
+"Convert keeps the text and saves it in “%1$@” from now on. Reinterpret reads the file again in “%1$@”." = "“Converter” mantém o texto e passa a salvá-lo em “%1$@”. “Reinterpretar” lê o arquivo novamente em “%1$@”.";
 "Encoding Change: Convert" = "Converter";
 "Encoding Change: Reinterpret" = "Reinterpretar";
-"The document contains characters incompatible with “%@”." = "O documento contém caracteres incompatíveis com “%@”.";
-"Incompatible characters are substituted or deleted when saving." = "Caracteres incompatíveis são substituídos ou excluídos ao salvar.";
+"Some characters cannot be saved in “%@”." = "Alguns caracteres não podem ser salvos em “%@”.";
+"If you convert, those characters are replaced or left out when the document is saved." = "Se você converter, esses caracteres serão substituídos ou omitidos ao salvar o documento.";
 "Lossy Encoding: Change Encoding" = "Alterar Codificação";
-"The document has unsaved changes." = "O documento tem alterações não salvas.";
-"Do you want to discard the changes and reopen the document using “%@”?" = "Você realmente deseja descartar suas alterações e reabrir o documento usando “%@”?";
+"Reading the file again loses the changes you have not saved." = "Ler o arquivo novamente descarta as alterações não salvas.";
+"Discard the changes and read the file in “%@”?" = "Descartar as alterações e ler o arquivo em “%@”?";
 "Reinterpret: Discard Changes" = "Descartar Alterações";
-"The document doesn’t have a file to reinterpret." = "O documento não tem um arquivo para reinterpretar.";
-"The document could not be reinterpreted using text encoding “%@”." = "Não foi possível reinterpretar o documento com a codificação de texto “%@”.";
-"The document may have been saved using a different text encoding, or it may not be a text file." = "O documento pode ter sido salvo com outra codificação de texto ou não ser um arquivo de texto.";
+"There is no file to read again." = "Não há arquivo para ler novamente.";
+"The file could not be read in “%@”." = "Não foi possível ler o arquivo em “%@”.";
+"It may have been saved in another encoding, or it may not be a text file." = "Ele pode ter sido salvo em outra codificação, ou pode não ser um arquivo de texto.";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "A codificação especificada por “%@” no arquivo é diferente da codificação selecionada.";
 "Undo: Change Encoding" = "Nova codificação";
 "Text Encoding" = "Codificação de Texto";

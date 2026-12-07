@@ -641,18 +641,18 @@
 
 /* Issue #90: the encoding in the status bar */
 "Change Text Encoding" = "Schimbarea codificării textului";
-"Do you want to convert or reinterpret this document using “%@”?" = "Doriți să convertiți sau să reinterpretați acest document folosind „%@”?";
+"Convert keeps the text and saves it in “%1$@” from now on. Reinterpret reads the file again in “%1$@”." = "„Convertiți” păstrează textul și de acum îl salvează în „%1$@”. „Reinterpretați” citește din nou fișierul în „%1$@”.";
 "Encoding Change: Convert" = "Convertiți";
 "Encoding Change: Reinterpret" = "Reinterpretați";
-"The document contains characters incompatible with “%@”." = "Documentul conține caractere incompatibile cu „%@”.";
-"Incompatible characters are substituted or deleted when saving." = "Caracterele incompatibile sunt înlocuite sau șterse la salvare.";
+"Some characters cannot be saved in “%@”." = "Unele caractere nu pot fi salvate în „%@”.";
+"If you convert, those characters are replaced or left out when the document is saved." = "Dacă convertiți, aceste caractere vor fi înlocuite sau omise la salvarea documentului.";
 "Lossy Encoding: Change Encoding" = "Schimbați codificarea";
-"The document has unsaved changes." = "Documentul are modificări nesalvate.";
-"Do you want to discard the changes and reopen the document using “%@”?" = "Sigur doriți să abandonați modificările și să redeschideți documentul folosind „%@”?";
+"Reading the file again loses the changes you have not saved." = "Recitirea fișierului pierde modificările nesalvate.";
+"Discard the changes and read the file in “%@”?" = "Abandonați modificările și citiți fișierul în „%@”?";
 "Reinterpret: Discard Changes" = "Abandonați modificările";
-"The document doesn’t have a file to reinterpret." = "Documentul nu are un fișier de reinterpretat.";
-"The document could not be reinterpreted using text encoding “%@”." = "Documentul nu a putut fi reinterpretat folosind codificarea textului „%@”.";
-"The document may have been saved using a different text encoding, or it may not be a text file." = "Este posibil ca documentul să fi fost salvat folosind o altă codificare a textului sau să nu fie un fișier text.";
+"There is no file to read again." = "Nu există niciun fișier de recitit.";
+"The file could not be read in “%@”." = "Fișierul nu a putut fi citit în „%@”.";
+"It may have been saved in another encoding, or it may not be a text file." = "Poate a fost salvat în altă codificare sau nu este un fișier text.";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "Codificarea indicată de „%@” în fișier diferă de codificarea selectată.";
 "Undo: Change Encoding" = "Schimbați codificarea";
 "Text Encoding" = "Codificarea textului";

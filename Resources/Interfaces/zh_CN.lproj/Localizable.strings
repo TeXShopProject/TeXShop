@@ -638,18 +638,18 @@
 
 /* Issue #90: the encoding in the status bar */
 "Change Text Encoding" = "更改文本编码";
-"Do you want to convert or reinterpret this document using “%@”?" = "要使用“%@”转换或再次解释此文稿吗？";
+"Convert keeps the text and saves it in “%1$@” from now on. Reinterpret reads the file again in “%1$@”." = "“转换”会保留文本，并从此以“%1$@”存储。“再次解释”会以“%1$@”重新读取文件。";
 "Encoding Change: Convert" = "转换";
 "Encoding Change: Reinterpret" = "再次解释";
-"The document contains characters incompatible with “%@”." = "文稿中包含与“%@”编码不兼容的字符。";
-"Incompatible characters are substituted or deleted when saving." = "保存时将替换或删除不兼容的字符。";
+"Some characters cannot be saved in “%@”." = "有些字符无法以“%@”存储。";
+"If you convert, those characters are replaced or left out when the document is saved." = "如果转换，这些字符会在存储文稿时被替换或省略。";
 "Lossy Encoding: Change Encoding" = "更改编码";
-"The document has unsaved changes." = "该文稿中含有未保存的更改。";
-"Do you want to discard the changes and reopen the document using “%@”?" = "确定放弃你的更改并使用“%@”编码重新打开文稿吗？";
+"Reading the file again loses the changes you have not saved." = "重新读取文件会丢失尚未存储的更改。";
+"Discard the changes and read the file in “%@”?" = "要放弃更改并以“%@”读取文件吗？";
 "Reinterpret: Discard Changes" = "放弃更改";
-"The document doesn’t have a file to reinterpret." = "该文稿没有用来再次解释的文件。";
-"The document could not be reinterpreted using text encoding “%@”." = "文稿无法使用“%@”编码再次解释。";
-"The document may have been saved using a different text encoding, or it may not be a text file." = "该文稿可能已使用了不同的文本编码来保存，或者可能不是文本文件。";
+"There is no file to read again." = "没有可重新读取的文件。";
+"The file could not be read in “%@”." = "无法以“%@”读取文件。";
+"It may have been saved in another encoding, or it may not be a text file." = "它可能是以其他编码存储的，也可能不是文本文件。";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "文件中“%@”指定的编码与所选编码不同。";
 "Undo: Change Encoding" = "更改编码";
 "Text Encoding" = "文本编码";
