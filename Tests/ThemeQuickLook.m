@@ -555,6 +555,8 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
     }
 }
 
+static NSView *PopoverContent(Owner *owner, NSDictionary *theme, NSView *anchor);
+
 static void CheckFont(Owner *owner, NSString *folder)
 {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
@@ -565,6 +567,40 @@ static void CheckFont(Owner *owner, NSString *folder)
         NSFont *font = [Sample(owner, theme).textStorage attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL];
         CHECK([font.fontName isEqual:@"Courier"] && font.pointSize == [sizes[1] doubleValue], @"the source font of %@ points at %@: %@", sizes[0], sizes[1], font);
     }
+    // The popover is as large as the sample, or as much of it as there is room for beside the row and in the height of
+    // the screen; the sample keeps its size and scrolls in the directions it is larger.
+    NSRect screen = NSMakeRect(0, 0, 1280, 800), anchor = NSMakeRect(300, 400, 200, 24);
+    CHECK(NSEqualSizes([TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(500, 200) besideRect:anchor inScreenFrame:screen], NSMakeSize(500, 200)),
+          @"a sample with room for it at its size");
+    NSSize limited = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(3000, 1400) besideRect:anchor inScreenFrame:screen];
+    CHECK(limited.width == 1280 - 500 - 32 && limited.height == 800 - 32, @"a sample larger than the screen, as large as the wider side: %@", NSStringFromSize(limited));
+    limited = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(3000, 100) besideRect:NSMakeRect(1000, 400, 200, 24) inScreenFrame:screen];
+    CHECK(limited.width == 1000 - 32 && limited.height == 100, @"the room on the left side when it is wider: %@", NSStringFromSize(limited));
+    NSScreen *main = NSScreen.mainScreen;
+    if (main != nil) {
+        NSWindow *anchorWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+        anchorWindow.releasedWhenClosed = NO;
+        NSView *anchorView = anchorWindow.contentView;
+        NSRect anchorOnScreen = [anchorWindow convertRectToScreen:[anchorView convertRect:anchorView.bounds toView:nil]];
+        for (NSNumber *points in @[@12, @96]) {
+            [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Courier" size:points.doubleValue]] forKey:DocumentFontKey];
+            NSSize full = Sample(owner, theme).frame.size;
+            NSSize room = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX) besideRect:anchorOnScreen inScreenFrame:main.visibleFrame];
+            NSView *content = PopoverContent(owner, theme, anchorView);
+            NSScrollView *scroll = [content.subviews.firstObject isKindOfClass:NSScrollView.class] ? content.subviews.firstObject : nil;
+            NSTextView *sample = scroll ? scroll.documentView : content.subviews.firstObject;
+            BOOL larger = full.width > room.width || full.height > room.height;
+            CHECK(NSWidth(content.bounds) <= room.width && NSHeight(content.bounds) <= room.height
+                  && NSEqualSizes(content.bounds.size, NSMakeSize(MIN(full.width, room.width), MIN(full.height, room.height))),
+                  @"at %@ points, the popover fits the screen: %@ of %@ in %@", points, NSStringFromSize(content.bounds.size), NSStringFromSize(full), NSStringFromSize(room));
+            CHECK([sample isKindOfClass:NSTextView.class] && NSEqualSizes(sample.frame.size, full) && (scroll != nil) == larger
+                  && (!larger || (scroll.hasHorizontalScroller == (full.width > room.width) && scroll.hasVerticalScroller == (full.height > room.height) && !scroll.drawsBackground)),
+                  @"at %@ points, the whole sample, scrolling where it is larger than the room", points);
+        }
+        CHECK(Sample(owner, theme).frame.size.width > main.visibleFrame.size.width, @"a font of 96 points makes the sample wider than the screen");
+        [anchorWindow close];
+    }
+
     [defaults removeObjectForKey:DocumentFontKey];
     NSFont *font = [Sample(owner, theme).textStorage attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL];
     CHECK([font isEqual:[NSFont userFontOfSize:12]], @"without a source font, the user font of 12 points: %@", font);
@@ -714,7 +750,7 @@ static NSView *PopoverContent(Owner *owner, NSDictionary *theme, NSView *anchor)
     [preview showTitle:@"A theme" colors:theme style:[owner themeListStyleForColors:theme] highlightsCurrentLine:owner.themeListHighlightsCurrentLine
          matchedBraces:owner.themeListHighlightsMatchedBraces enclosedContent:owner.themeListHighlightsEnclosedContent relativeToRect:anchor.bounds ofView:anchor];
     NSView *content = preview.popover.contentViewController.view;
-    CHECK(content != nil && preview.shownSample.superview == content, @"the popover has the sample");
+    CHECK(content != nil && [preview.shownSample isDescendantOf:content], @"the popover has the sample");
     preview.popover.contentViewController = [NSViewController new];
     [preview close];
     return content;
@@ -953,6 +989,31 @@ static void CheckList(NSString *folder, NSString *bundled)
     CheckClosed(list, @"after Escape");
     [table keyDown:Escape(window)];
     CheckClosed(list, @"after Escape with nothing shown");
+    // The sample the list shows has the matched braces and what they enclose as Settings has them, syntax coloring off too.
+    NSRange enclosedRange = TSSettingsThemePreview.sampleEnclosedRange;
+    NSDictionary *selectedTheme = Theme(folder, selectedTitle);
+    NSUserDefaults *braceDefaults = NSUserDefaults.standardUserDefaults;
+    for (NSArray<NSNumber *> *setting in @[@[@YES, @YES, @YES], @[@YES, @YES, @NO], @[@YES, @NO, @YES], @[@YES, @NO, @NO], @[@NO, @YES, @YES]]) {
+        [braceDefaults setBool:setting[0].boolValue forKey:SyntaxColoringEnabledKey];
+        [braceDefaults setBool:setting[1].boolValue forKey:CheckBraceEnabledKey];
+        [braceDefaults setBool:setting[2].boolValue forKey:HighlightContentEnabledKey];
+        NSTextView *expected = Sample(owner, selectedTheme);
+        [table keyDown:Space(window)];
+        NSTextView *shownSample = list.preview.shownSample;
+        BOOL same = shownSample != nil;
+        for (NSNumber *index in @[@(enclosedRange.location), @(enclosedRange.location + 4), @(NSMaxRange(enclosedRange) - 1), @(NSMaxRange(enclosedRange))]) {
+            NSColor *f = Foreground(shownSample, index.unsignedIntegerValue), *g = Foreground(expected, index.unsignedIntegerValue);
+            NSColor *b = Background(shownSample, index.unsignedIntegerValue), *c = Background(expected, index.unsignedIntegerValue);
+            same = same && ((f == nil && g == nil) || Same(f, g, .002)) && ((b == nil && c == nil) || Same(b, c, .002));
+        }
+        BOOL matched = setting[0].boolValue && setting[1].boolValue;
+        same = same && (!matched || !Same(Foreground(shownSample, enclosedRange.location), Foreground(shownSample, NSMaxRange(enclosedRange)), .002))
+                    && (!(matched && setting[2].boolValue) || !Same(Background(shownSample, enclosedRange.location + 4), Background(shownSample, NSMaxRange(enclosedRange)), .002));
+        CHECK(same, @"the list shows the braces as Settings has them (coloring %@, braces %@, enclosed %@)", setting[0], setting[1], setting[2]);
+        [table keyDown:Space(window)];
+        CheckClosed(list, @"after the sample with the brace settings");
+    }
+    SetDefaults();
     // Of these presses of the Space bar, only the four with a modifier key went on to the views around the list.
     NSArray<NSString *> *modified = @[@" ", @" ", @" ", @" "];
     CHECK([keysLeft isEqual:modified], @"the keys left to the next responder: %@", keysLeft);

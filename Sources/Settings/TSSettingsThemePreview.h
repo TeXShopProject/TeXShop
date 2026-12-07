@@ -28,6 +28,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// dark appearance of the theme's background, and the opacity the theme gives the windows of sources (SourceAlpha).
 /// With syntax coloring, `matchedBraces` shows the braces matched at the insertion point in their color, and
 /// `enclosedContent` with it what they enclose on its background.
+/// The size of the popover for a sample of `size` beside `anchor` (in screen coordinates) on a screen whose visible
+/// frame is `visible`: the sample's own size, or as much of it as there is room for on the wider side of the anchor
+/// and in the height of the screen. A sample larger than that scrolls in the directions it is larger.
++ (NSSize)popoverSizeForSampleSize:(NSSize)size besideRect:(NSRect)anchor inScreenFrame:(NSRect)visible;
+
 + (NSTextView *)sampleViewWithColors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
                highlightsCurrentLine:(BOOL)highlightsCurrentLine matchedBraces:(BOOL)matchedBraces
                      enclosedContent:(BOOL)enclosedContent;

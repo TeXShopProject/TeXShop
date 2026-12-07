@@ -152,29 +152,57 @@ static const NSSize TSThemePreviewInset = {12, 10};
 
 #pragma mark Popover
 
+// The room the popover leaves around itself: its arrow and edges, and a little of the screen beyond them.
+static const CGFloat TSThemePreviewScreenMargin = 32;
+
++ (NSSize)popoverSizeForSampleSize:(NSSize)size besideRect:(NSRect)anchor inScreenFrame:(NSRect)visible
+{
+    CGFloat width = MAX(NSMaxX(visible) - NSMaxX(anchor), NSMinX(anchor) - NSMinX(visible)) - TSThemePreviewScreenMargin;
+    CGFloat height = NSHeight(visible) - TSThemePreviewScreenMargin;
+    return NSMakeSize(MIN(size.width, MAX(width, 160)), MIN(size.height, MAX(height, 120)));
+}
+
 - (void)showTitle:(NSString *)title colors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
     highlightsCurrentLine:(BOOL)highlightsCurrentLine matchedBraces:(BOOL)matchedBraces enclosedContent:(BOOL)enclosedContent
            relativeToRect:(NSRect)rect ofView:(NSView *)view
 {
-    if (view.window == nil) {
+    NSWindow *_Nullable shownIn = view.window;
+    if (shownIn == nil) {
         [self close];
         return;
     }
+    NSWindow *window = shownIn;
     self.pressClosedTitle = nil;
     NSPopover *popover = self.popover ?: [NSPopover new];
     NSTextView *sample = [TSSettingsThemePreview sampleViewWithColors:colors style:style highlightsCurrentLine:highlightsCurrentLine
                                                                 matchedBraces:matchedBraces enclosedContent:enclosedContent];
-    // The sample stands in a view of its size, with layers, so that its opacity lets the popover show through.
-    NSView *content = [[NSView alloc] initWithFrame:sample.frame];
+    // The sample at its size, or as much of it as there is room for on the screen, where it scrolls: a large source
+    // font may make it larger than the screen.
+    NSScreen *_Nullable screen = window.screen ?: NSScreen.mainScreen;
+    NSRect anchor = [window convertRectToScreen:[view convertRect:rect toView:nil]];
+    NSSize full = sample.frame.size;
+    NSSize size = screen == nil ? full : [TSSettingsThemePreview popoverSizeForSampleSize:full besideRect:anchor inScreenFrame:screen.visibleFrame];
+    // The sample stands in a view of that size, with layers, so that its opacity lets the popover show through.
+    NSView *content = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
     content.wantsLayer = YES;
-    [content addSubview:sample];
+    if (NSEqualSizes(size, full)) {
+        [content addSubview:sample];
+    } else {
+        NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:content.bounds];
+        scroll.drawsBackground = NO;
+        scroll.hasHorizontalScroller = full.width > size.width;
+        scroll.hasVerticalScroller = full.height > size.height;
+        scroll.autohidesScrollers = YES;
+        scroll.documentView = sample;
+        [content addSubview:scroll];
+    }
     NSViewController *controller = [NSViewController new];
     controller.view = content;
     popover.behavior = NSPopoverBehaviorTransient;
     popover.delegate = self;
     popover.appearance = sample.appearance;
     popover.contentViewController = controller;
-    popover.contentSize = sample.frame.size;
+    popover.contentSize = size;
     self.shownSample = sample;
     self.popover = popover;
     self.shownTitle = title;
