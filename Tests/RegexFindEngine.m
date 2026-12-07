@@ -540,32 +540,34 @@ int main(void)
               && [[byHand replacementOfSelectedMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"<\\->" pattern:byHand.pattern syntax:TSRegexReplacementSyntaxOgreKit]]
                   isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 5) string:@"<xx >"]],
               @"\\- of Replace is the text since the match before, or since the start of a selection made by hand");
-        // The matches of the whole text are asked for as needed: not at all for characters without \G, and a caret
-        // whose matches are not known is no match.
-        __block NSMutableArray<NSNumber *> *needs = [NSMutableArray array];
-        NSArray<NSValue *> *_Nullable (^unknown)(BOOL) = ^NSArray<NSValue *> *_Nullable(BOOL needed) { [needs addObject:@(needed)]; return nil; };
-        TSRegexSearch *caretAt3 = digits(NSMakeRange(3, 0)), *twelve = digits(NSMakeRange(1, 2));
-        Check([caretAt3 replacementOfSelectedMatchWithTemplate:icu(caretAt3, @"|") wholeTextMatches:unknown] == nil
-              && [[twelve replacementOfSelectedMatchWithTemplate:icu(twelve, @"|") wholeTextMatches:unknown] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(1, 2) string:@"|"]]
-              && [[eitherSide replacementOfSelectedMatchWithTemplate:icu(eitherSide, @"<$1>") wholeTextMatches:^NSArray<NSValue *> *_Nullable(BOOL needed) {
-                      [needs addObject:@(needed)];
-                      return needed ? [eitherSide findAllWithCancellation:nil] : nil;
-                  }] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 1) string:@"<>"]]
-              && [needs isEqualToArray:@[@NO, @NO, @YES]],
-              [NSString stringWithFormat:@"the matches of the whole text are needed for \\G only (%@)", needs]);
+        // A match that a search selected, among the matches of the whole text: its groups there, also at the end of the
+        // text and with \G found through a combining mark (U+0301 right after it in the pattern).
+        TSRegexFindReplacement *(^atIndex)(NSString *, NSString *, NSRange, NSString *) = ^TSRegexFindReplacement *(NSString *text, NSString *find, NSRange match, NSString *template) {
+            TSRegexSearch *search = [[TSRegexSearch alloc] initWithString:text pattern:Pattern(find, R) selectedRanges:@[[NSValue valueWithRange:match]] inSelection:NO error:NULL];
+            NSArray<NSValue *> *all = [search findAllWithCancellation:nil];
+            NSUInteger index = [all indexOfObject:[NSValue valueWithRange:match]];
+            return index == NSNotFound ? nil : [search replacementOfMatchAtIndex:index of:all withTemplate:icu(search, template)];
+        };
+        Check([atIndex(@" a-b", @"\\G(a-|b)|[ab]", NSMakeRange(3, 1), @"<$1>") isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 1) string:@"<>"]]
+              && [atIndex(@"e\u0301a", @"e|(?<=\\G\u0301)(a)|a", NSMakeRange(2, 1), @"<$1>") isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(2, 1) string:@"<a>"]]
+              && [atIndex(@"abc", @"(?<=(c))\\b|(?<=(.))\\B", NSMakeRange(3, 0), @"<$1:$2>") isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 0) string:@"<c:>"]]
+              && [atIndex(@"a\n", @"\\b|\\B", NSMakeRange(2, 0), @"X") isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(2, 0) string:@"X"]],
+              @"a match of the whole text is replaced with the groups it has there");
+        Check(Pattern(@"\\G", R).dependsOnPreviousMatch && Pattern(@"\\\\\\G", R).dependsOnPreviousMatch && Pattern(@"(?<=\\G\u0301)a", R).dependsOnPreviousMatch
+              && Pattern(@"¥G", R | TSRegexFindYenIsBackslash).dependsOnPreviousMatch
+              && !Pattern(@"\\\\Gamma|\\bG\\b", R).dependsOnPreviousMatch && !Pattern(@"\\G", 0).dependsOnPreviousMatch,
+              @"\\G is told from a backslash and G, also before a combining mark and as ¥G");
+        // A selection made by hand: the first match inside it, as a search of it reads it; nothing for a caret.
+        TSRegexSearch *handG = [[TSRegexSearch alloc] initWithString:@" a-b" pattern:Pattern(@"\\G(a-|b)|[ab]", R)
+                                                       selectedRanges:@[[NSValue valueWithRange:NSMakeRange(3, 1)]] inSelection:NO error:NULL];
+        Check([[handG replacementInSelectionWithTemplate:icu(handG, @"<$1>")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 1) string:@"<b>"]]
+              && [digits(NSMakeRange(3, 0)) replacementInSelectionWithTemplate:icu(digits(NSMakeRange(3, 0)), @"|")] == nil
+              && [[digits(NSMakeRange(1, 2)) replacementInSelectionWithTemplate:icu(digits(NSMakeRange(1, 2)), @"|")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(1, 2) string:@"|"]],
+              @"a selection made by hand: the first match inside it, none for a caret");
         TSRegexSearch *wide = [[TSRegexSearch alloc] initWithString:@"xx hello yy" pattern:Pattern(@"h(e)llo", R)
                                                       selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 11)]] inSelection:NO error:NULL];
         Check([[wide replacementOfSelectedMatchWithTemplate:icu(wide, @"j$1llo")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 5) string:@"jello"]],
               @"characters selected by hand: the first match inside them");
-        __block NSUInteger asked = 0;
-        NSArray<NSValue *> *_Nullable (^counted)(BOOL) = ^NSArray<NSValue *> *_Nullable(BOOL needed) { asked++; return @[]; };
-        TSRegexSearch *plainCaret = [[TSRegexSearch alloc] initWithString:@"abc" pattern:Pattern(@"b", 0)
-                                                            selectedRanges:@[[NSValue valueWithRange:NSMakeRange(1, 0)]] inSelection:NO error:NULL];
-        TSRegexSearch *keptEmpty = [[TSRegexSearch alloc] initWithString:@"abc" pattern:Pattern(@"x*", R | TSRegexFindIgnoreEmptyMatches)
-                                                           selectedRanges:@[[NSValue valueWithRange:NSMakeRange(1, 0)]] inSelection:NO error:NULL];
-        Check([plainCaret replacementOfSelectedMatchWithTemplate:icu(plainCaret, @"") wholeTextMatches:counted] == nil
-              && [keptEmpty replacementOfSelectedMatchWithTemplate:icu(keptEmpty, @"") wholeTextMatches:counted] == nil && asked == 0,
-              @"a caret with no empty match possible asks for no search of the whole text");
         TSRegexReplaceAllResult *unchanged = [none replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"x" pattern:none.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:nil];
         Check(unchanged.replacements.count == 0 && unchanged.numberOfMatches == 0 && unchanged.selectedRanges == nil, @"nothing to replace leaves the text alone");
         // "alpha beta alpha" -> "X beta X". A caret just after the first match, at the start of the second, and inside it.

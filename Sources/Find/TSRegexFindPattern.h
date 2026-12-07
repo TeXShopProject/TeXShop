@@ -16,7 +16,8 @@ NS_SWIFT_NAME(RegexFindPattern)
 @property (nonatomic, readonly) NSUInteger numberOfCaptureGroups;
 /// The names of the named groups, in the order they appear in the pattern.
 @property (nonatomic, readonly, copy) NSArray<NSString *> *captureGroupNames;
-/// Whether a match may depend on where the match before it ended: \G in the regular expression (or what looks like it).
+/// Whether a match may depend on where the match before it ended: \G in the regular expression (also inside a set,
+/// where it is no anchor).
 @property (nonatomic, readonly) BOOL dependsOnPreviousMatch;
 
 /// Compiles the find string. Fails with TSRegexFindErrorEmptyFindString or TSRegexFindErrorInvalidPattern.
