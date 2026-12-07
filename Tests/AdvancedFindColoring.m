@@ -3,7 +3,8 @@
 // replacement strings as the engine reads them, the brackets that pair up, the real named groups (also the engine's),
 // the marks of OgreKit's differences from the one table, bracket matching in the find field, the message line, the
 // panel and the rule table in every language, with images, and the source's theme, font and TeX coloring in the
-// fields and the rules (light and dark, a change of theme, syntax coloring off). Built by
+// fields and the rules (light and dark, a change of theme, syntax coloring off; the rules of a theme darker or lighter
+// than the table in the table's text color, with only the marks). Built by
 // Tests/run-advanced-find-coloring.py; no window is ever shown and the defaults stay in memory.
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
@@ -760,6 +761,123 @@ static void TestThemedRules(void)
     [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
 }
 
+/// Every character of a cell in the table's text color.
+static BOOL InTableTextColor(NSAttributedString *cell)
+{
+    for (NSUInteger index = 0; index < cell.length; index++)
+        if (!SameColor(CellColor(cell, index), NSColor.labelColor) || [cell attribute:NSUnderlineStyleAttributeName atIndex:index effectiveRange:NULL])
+            return NO;
+    return cell.length > 0;
+}
+
+/// A mark of an error or of what OgreKit reads otherwise at `index`: underlined, in the color of the mark.
+static BOOL MarkedAt(NSAttributedString *cell, NSUInteger index, TSSyntaxRole role)
+{
+    NSDictionary<NSAttributedStringKey, id> *mark = [[TSAdvancedFindFieldStyle styleForAppearance:[NSAppearance appearanceNamed:NSAppearanceNameAqua]].fieldScheme
+                                                      attributesForRole:role];
+    return index < cell.length && mark.count > 0 && [cell attribute:NSUnderlineColorAttributeName atIndex:index effectiveRange:NULL] == mark[NSUnderlineColorAttributeName]
+        && CellColor(cell, index) == mark[NSForegroundColorAttributeName];
+}
+
+/// A theme whose background is dark in a light window, or light in a dark one: its colors, made for its own background,
+/// are not drawn on the rows of the table, which have the table's. The rules take the table's text color, with the marks
+/// of errors and of what OgreKit reads otherwise; a theme as light or as dark as the table colors them as before.
+static void TestRulesOnTheTable(void)
+{
+    NSAppearance *aqua = [NSAppearance appearanceNamed:NSAppearanceNameAqua], *darkAqua = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    TSAdvancedFindFieldStyle *(^style)(NSColor *) = ^TSAdvancedFindFieldStyle *(NSColor *background) {
+        return [[TSAdvancedFindFieldStyle alloc] initWithScheme:[[TSSyntaxColorScheme alloc] initWithTheme:LightTheme dark:NO] texOptions:[TSSyntaxTeXOptions new]
+                                                           font:nil textColor:nil backgroundColor:background insertionPointColor:nil];
+    };
+    TSAdvancedFindFieldStyle *light = style(ThemeColor(Theme(@"SolarizedLite"), @"EditorBackground")), *dark = style(ThemeColor(Theme(@"Dracula"), @"EditorBackground"));
+    TSAdvancedFindFieldStyle *none = style(nil);
+    Check([light matchesAppearance:aqua] && ![light matchesAppearance:darkAqua] && [dark matchesAppearance:darkAqua] && ![dark matchesAppearance:aqua]
+          && [none matchesAppearance:aqua] && [none matchesAppearance:darkAqua],
+          @"a theme matches a window as light or as dark as its background, and every window without a background");
+    TSSyntaxColorScheme *marks = light.markScheme;
+    Check([marks attributesForRole:TSSyntaxRoleCommand].count == 0 && [marks attributesForRole:TSSyntaxRoleRegexQuantifier].count == 0
+          && [light.fieldScheme attributesForRole:TSSyntaxRoleCommand].count > 0
+          && [marks attributesForRole:TSSyntaxRoleInvalid].count > 0 && [[marks attributesForRole:TSSyntaxRoleInvalid] isEqual:[light.fieldScheme attributesForRole:TSSyntaxRoleInvalid]]
+          && [marks attributesForRole:TSSyntaxRoleRegexIncompatible].count > 0
+          && [[marks attributesForRole:TSSyntaxRoleRegexIncompatible] isEqual:[light.fieldScheme attributesForRole:TSSyntaxRoleRegexIncompatible]],
+          @"the marks without the theme's colors are only the marks of the fields");
+
+    // A dark theme in a light window, from the start.
+    NSDictionary *solarized = LightTheme, *darkTheme = DarkTheme;
+    LightTheme = Theme(@"Dracula");
+    [TSAdvancedFindFieldStyle styleDidChange];
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    TSRegexMultipleReplace *set = window.ruleTable.set;
+    window.ruleTable.set = [[TSRegexMultipleReplace alloc] initWithRules:[set.rules arrayByAddingObject:Rule(@"\\section{a} % b", @"\\emph{$1}", NO, YES)]
+                                                          textualOptions:set.textualOptions regularExpressionOptions:set.regularExpressionOptions
+                                                       replacementSyntax:set.replacementSyntax];
+    NSInteger tex = (NSInteger)window.ruleTable.set.rules.count - 1;
+    NSTableView *table = window.ruleTable.tableView;
+    [window.window.contentView layoutSubtreeIfNeeded];
+    NSInteger findColumn = [table columnWithIdentifier:@"find"];
+    NSAttributedString *(^shown)(NSInteger) = ^NSAttributedString *(NSInteger row) {
+        NSView *cell = [table viewAtColumn:findColumn row:row makeIfNecessary:NO];
+        NSTextField *field = [cell isKindOfClass:[NSTableCellView class]] ? ((NSTableCellView *)cell).textField : (NSTextField *)cell;
+        return [field isKindOfClass:[NSTextField class]] ? field.attributedStringValue : [NSAttributedString new];
+    };
+    void (^plain)(NSString *) = ^(NSString *label) {
+        NSAttributedString *pattern = CellText(window, 0, @"find"), *replacement = CellText(window, 0, @"replace"); // (\\w+)\\h and $1$2
+        NSAttributedString *section = CellText(window, 4, @"find"); // \\section{(.*)}, whose { and } the engine does not take
+        Check(InTableTextColor(CellText(window, tex, @"find")) && InTableTextColor(CellText(window, tex, @"replace"))
+              && InTableTextColor(CellText(window, 4, @"replace")) && InTableTextColor([section attributedSubstringFromRange:NSMakeRange(0, 9)])
+              && InTableTextColor([section attributedSubstringFromRange:NSMakeRange(10, section.length - 11)]),
+              [NSString stringWithFormat:@"%@: the rules are in the table's text color, without the theme's colors", label]);
+        Check(SameColor(CellColor(pattern, 3), NSColor.labelColor) && MarkedAt(pattern, 6, TSSyntaxRoleRegexIncompatible)
+              && SameColor(CellColor(replacement, 0), NSColor.labelColor) && [replacement attribute:NSUnderlineColorAttributeName atIndex:0 effectiveRange:NULL] == nil
+              && MarkedAt(replacement, 2, TSSyntaxRoleInvalid) && MarkedAt(section, 9, TSSyntaxRoleInvalid) && MarkedAt(section, 14, TSSyntaxRoleInvalid),
+              [NSString stringWithFormat:@"%@: \\h, $2, { and } keep their marks", label]);
+        Check(SameColor(CellColor(CellText(window, 2, @"find"), 1), NSColor.tertiaryLabelColor), [NSString stringWithFormat:@"%@: a disabled rule stays gray", label]);
+        Check(InTableTextColor(shown(tex)) && MarkedAt(shown(4), 9, TSSyntaxRoleInvalid) && SameColor(CellColor(shown(4), 12), NSColor.labelColor),
+              [NSString stringWithFormat:@"%@: the table shows the rules so at once", label]);
+    };
+    void (^themed)(NSDictionary *, NSString *) = ^(NSDictionary *theme, NSString *label) {
+        NSAttributedString *regex = CellText(window, 4, @"find"), *teXRule = CellText(window, tex, @"find");
+        Check(SameColor(CellColor(regex, 0), ThemeColor(theme, RegexKeys()[@(TSSyntaxRoleRegexEscape)]))
+              && SameColor(CellColor(regex, 12), ThemeColor(theme, RegexKeys()[@(TSSyntaxRoleRegexQuantifier)]))
+              && SameColor(CellColor(teXRule, 0), ThemeColor(theme, @"SyntaxCommand")) && SameColor(CellColor(teXRule, 12), ThemeColor(theme, @"SyntaxComment"))
+              && SameColor(CellColor(shown(tex), 0), ThemeColor(theme, @"SyntaxCommand")),
+              [NSString stringWithFormat:@"%@: the rules are in the theme's colors, shown at once", label]);
+    };
+    plain(@"a dark theme in a light window");
+    // The cells follow the application's appearance and the window's own.
+    NSApp.appearance = darkAqua;
+    themed(DarkTheme, @"the dark window of a dark theme");
+    NSApp.appearance = aqua;
+    plain(@"light again");
+    window.window.appearance = darkAqua;
+    themed(DarkTheme, @"a window of its own dark appearance");
+    window.window.appearance = nil;
+    plain(@"the window follows the light application again");
+    // A light theme in a dark window.
+    DarkTheme = Theme(@"SolarizedLite");
+    [TSAdvancedFindFieldStyle styleDidChange];
+    NSApp.appearance = darkAqua;
+    plain(@"a light theme in a dark window");
+    // The cells follow the theme.
+    DarkTheme = darkTheme;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    themed(DarkTheme, @"a dark theme chosen again for a dark window");
+    NSApp.appearance = aqua;
+    LightTheme = solarized;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    themed(LightTheme, @"a light theme chosen again for a light window");
+    // With syntax coloring off, the marks stay.
+    LightTheme = Theme(@"Dracula");
+    ColorsSyntax = NO;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    plain(@"coloring off");
+    ColorsSyntax = YES;
+    LightTheme = solarized;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
 #pragma mark Layout and images
 
 /// Windows that are never shown do not draw buttons; each button's own cell is drawn at its measured frame (the
@@ -926,6 +1044,7 @@ int main(int argc, const char *argv[])
             TestRuleTable();
             TestThemedFields();
             TestThemedRules();
+            TestRulesOnTheTable();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"layout"]) {
             TestMessagesFit(language);

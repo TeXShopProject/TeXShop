@@ -50,16 +50,22 @@
 @property (nonatomic, strong, nullable) TSAdvancedFindOptionsForm *optionsForm;
 /// The theme of the rules' find and replacement cells, for the window's light or dark appearance.
 @property (nonatomic, strong) TSAdvancedFindFieldStyle *fieldStyle;
+/// NO when the theme's background is dark and the table light, or the other way round: the theme's colors, made for
+/// its own background, are not drawn on the rows, which have the table's.
+@property (nonatomic) BOOL cellsTakeThemeColors;
 @end
 
 /// A rule's find or replacement text colored as the find panel's fields are, in the theme of `style`: a regular
-/// expression rule as the engine reads it, another as the source reads TeX. A disabled rule stays gray.
+/// expression rule as the engine reads it, another as the source reads TeX. A disabled rule stays gray. Without
+/// `themeColors`, only the marks of errors and of what OgreKit reads otherwise are drawn, in the table's text color.
 static NSAttributedString *_Nullable TSMultipleReplaceColoredField(NSString *string, TSRegexReplacementRule *rule, TSMultipleReplaceRuleField field,
                                                                   TSRegexFindOptions options, TSRegexReplacementSyntax syntax,
-                                                                  NSDictionary<NSAttributedStringKey, id> *attributes, TSAdvancedFindFieldStyle *style)
+                                                                  NSDictionary<NSAttributedStringKey, id> *attributes, TSAdvancedFindFieldStyle *style,
+                                                                  BOOL themeColors)
 {
     if (!rule.enabled)
         return nil;
+    TSSyntaxColorScheme *scheme = themeColors ? style.fieldScheme : style.markScheme;
     id<TSSyntaxScanner> scanner;
     if (!rule.usesRegularExpression || !(options & TSRegexFindRegularExpression))
         scanner = [[TSSyntaxTeXScanner alloc] initWithOptions:style.texOptions];
@@ -69,7 +75,7 @@ static NSAttributedString *_Nullable TSMultipleReplaceColoredField(NSString *str
         TSRegexFindPattern *pattern = rule.findString.length > 0 ? [[TSRegexFindPattern alloc] initWithFindString:rule.findString options:options error:NULL] : nil;
         scanner = [[TSAdvancedFindReplacementScanner alloc] initWithSyntax:syntax options:options pattern:pattern];
     }
-    return TSAdvancedFindColoredString(string, scanner, style.fieldScheme, attributes);
+    return TSAdvancedFindColoredString(string, scanner, scheme, attributes);
 }
 
 static void *TSRuleAppearanceContext = &TSRuleAppearanceContext;
@@ -104,9 +110,14 @@ static const CGFloat TSSidebarWidth = 240;
     _ruleTable.setChangedHandler = ^(TSRegexMultipleReplace *set) { [weakSelf saveSet:set]; };
     _ruleTable.fieldStyler = ^NSAttributedString *_Nullable(NSString *string, TSRegexReplacementRule *rule, TSMultipleReplaceRuleField field,
                                                             TSRegexFindOptions options, NSDictionary<NSAttributedStringKey, id> *attributes) {
-        return TSMultipleReplaceColoredField(string, rule, field, options, weakSelf.ruleTable.set.replacementSyntax, attributes, weakSelf.fieldStyle);
+        TSMultipleReplaceWindowController *controller = weakSelf;
+        if (!controller)
+            return nil;
+        return TSMultipleReplaceColoredField(string, rule, field, options, controller.ruleTable.set.replacementSyntax, attributes, controller.fieldStyle,
+                                             controller.cellsTakeThemeColors);
     };
     _fieldStyle = [TSAdvancedFindFieldStyle styleForWindow:panel];
+    [self updateCellLook];
     // The cells follow the theme and the light or dark appearance of the application or of the window.
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(fieldStyleDidChange:) name:TSAdvancedFindFieldStyleDidChangeNotification object:nil];
     [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:TSRuleAppearanceContext];
@@ -723,7 +734,14 @@ static const CGFloat TSSidebarWidth = 240;
 - (void)fieldStyleDidChange:(nullable NSNotification *)notification
 {
     self.fieldStyle = [TSAdvancedFindFieldStyle styleForWindow:self.window];
+    [self updateCellLook];
     [self.ruleTable reloadFieldCells];
+}
+
+/// The theme's colors on the rows only when its background is as light or as dark as the table.
+- (void)updateCellLook
+{
+    self.cellsTakeThemeColors = [self.fieldStyle matchesAppearance:[TSAdvancedFindFieldStyle appearanceForWindow:self.window]];
 }
 
 - (void)dealloc
