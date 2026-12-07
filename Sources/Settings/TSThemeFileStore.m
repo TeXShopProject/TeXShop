@@ -31,7 +31,16 @@ static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *titl
         if ([TSThemeNameKey(name) isEqualToString:key]) return YES;
     return NO;
 }
+static NSArray<NSString *> *_Nullable TSThemeNamesCopiedWithoutRecord;
 @implementation TSThemeFileStore
++ (nullable NSArray<NSString *> *)namesCopiedWithoutRecord
+{
+    return TSThemeNamesCopiedWithoutRecord;
+}
++ (void)setNamesCopiedWithoutRecord:(nullable NSArray<NSString *> *)names
+{
+    TSThemeNamesCopiedWithoutRecord = [names copy];
+}
 - (instancetype)initWithDirectory:(NSURL *)directory
 {
     self = [super init];
@@ -194,12 +203,15 @@ static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *titl
 // launch then take it as the user's. The name stays the user's until the theme is renamed (not only in case) or moved
 // to the Trash here, and it is taken out once that is done (a theme removed elsewhere leaves it the user's, so that
 // TeXShop's is never put in its place). A record that is missing, or cannot be understood, does not tell which names
-// the folder has had: the name is recorded whatever it is. One that is there but cannot be read is left alone, and
-// nothing is done. The Lite and Dark themes stay TeXShop's: TeXShop makes them again whenever they are missing.
+// the folder has had, unless the names a folder without a record has had are known (namesCopiedWithoutRecord, as the
+// launch reads such a folder): the record written then has them as copied. Otherwise the name is recorded whatever it
+// is. A record that is there but cannot be read is left alone, and nothing is done. The Lite and Dark themes stay
+// TeXShop's: TeXShop makes them again whenever they are missing.
 // The record is changed, and the theme made, renamed or moved to the Trash (the action), in one coordinated write of
 // the record, as the launch of another TeXShop writes it (TSDeliverBundledThemesIntoDirectory) and Settings in another
 // TeXShop changes it: no one else changes the record or makes a theme under the name in between. The action is not
-// taken when the record cannot be written; the record is put back when the action fails.
+// taken when the record cannot be written (also when it only has an old name to give up afterwards); the record is put
+// back when the action fails.
 static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record, NSArray<NSString *> *names, NSError **error)
 {
     NSMutableDictionary<NSString *, id> *changed = [record mutableCopy];
@@ -234,6 +246,12 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
             id _Nullable read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
             if ([read isKindOfClass:NSDictionary.class]) record = read;
         }
+        NSArray<NSString *> *_Nullable copied = TSThemeFileStore.namesCopiedWithoutRecord;
+        if (![record[@"Delivered"] isKindOfClass:NSArray.class] && copied != nil) {
+            NSMutableDictionary<NSString *, id> *known = [record mutableCopy];
+            known[@"Delivered"] = copied;
+            record = known;
+        }
         id _Nullable delivered = record[@"Delivered"];
         NSArray<NSString *> *names = TSThemeRecordNames(record[@"UsersOwn"]);
         NSMutableArray<NSString *> *updated = [names mutableCopy];
@@ -243,8 +261,9 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
                 !([delivered isKindOfClass:NSArray.class] && !TSThemeRecordNamesContain(TSThemeRecordNames(delivered), title)))
                 [updated addObject:title];
         }
+        // An old name to give up afterwards needs a record that can be written: it is written now, before the action.
         BOOL wrote = NO;
-        if (![updated isEqualToArray:names]) {
+        if (![updated isEqualToArray:names] || (removed != nil && TSThemeRecordNamesContain(names, removed))) {
             NSError *writeError = nil;
             if (!TSThemeWriteRecord(fileURL, record, updated, &writeError)) {
                 recordError = writeError;

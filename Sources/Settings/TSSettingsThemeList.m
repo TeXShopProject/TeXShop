@@ -284,6 +284,8 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     NSURL *recordURL = [directory URLByAppendingPathComponent:@".BundledThemes.plist"];
     if (recordURL == nil) return NO;
     NSData *data = [NSData dataWithContentsOfURL:recordURL];
+    // A record that is there but cannot be read may have the name as the user's: it is not taken as TeXShop's meanwhile.
+    if (data == nil) return [NSFileManager.defaultManager attributesOfItemAtPath:recordURL.path ?: @"" error:NULL] != nil;
     id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
     id names = [record isKindOfClass:NSDictionary.class] ? record[@"UsersOwn"] : nil;
     if (![names isKindOfClass:NSArray.class]) return NO;

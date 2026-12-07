@@ -65,7 +65,11 @@ FOUNDATION_EXPORT NSString *const TSBundledThemesUsersOwnKey;
 FOUNDATION_EXPORT NSURL *TSLibraryThemesDirectory(void);
 // The record of a folder, or nil when it has none (or one that cannot be read).
 FOUNDATION_EXPORT NSDictionary<NSString *, NSArray<NSString *> *> *_Nullable TSBundledThemesRecord(NSURL *directory);
+// Whether the name stands for a theme of the user's own. Every name but LiteTheme and DarkTheme does while the folder
+// has a record that cannot be read: none is taken as TeXShop's meanwhile.
 FOUNDATION_EXPORT BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory);
+// Whether the folder has a record that cannot be read (as the file it is; one that is read but not understood is not).
+FOUNDATION_EXPORT BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory);
 // In ~/Library/TeXShop/Themes.
 FOUNDATION_EXPORT BOOL TSBundledThemeNameIsUsersOwn(NSString *title);
 // The theme that comes with TeXShop under the title, or nil (also when the name stands for a theme of the user's own).

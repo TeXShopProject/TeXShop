@@ -174,9 +174,17 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSBundledThemesRecord(NSURL *di
     return lists;
 }
 
+BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
+{
+    NSURL *url = [directory URLByAppendingPathComponent:TSBundledThemesRecordName];
+    return [NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:NULL] != nil && [NSData dataWithContentsOfURL:url] == nil;
+}
+
 BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory)
 {
-    return title.length > 0 && TSLibraryThemeNamesContain(TSBundledThemesRecord(directory)[TSBundledThemesUsersOwnKey], title);
+    if (title.length == 0 || TSLibraryThemeNamesContain(@[@"LiteTheme", @"DarkTheme"], title)) return NO;
+    if (TSBundledThemesRecordIsUnreadable(directory)) return YES;
+    return TSLibraryThemeNamesContain(TSBundledThemesRecord(directory)[TSBundledThemesUsersOwnKey], title);
 }
 
 NSString *TSLibraryThemeNameKey(NSString *name)

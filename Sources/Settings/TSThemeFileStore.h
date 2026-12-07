@@ -6,6 +6,10 @@ NS_ASSUME_NONNULL_BEGIN
 // Whether a dictionary read from a theme file is a theme (nil: every dictionary is). A file that is not is read as
 // nil, like one that cannot be read, and is never written into.
 @property (copy, nullable) BOOL (^acceptsColors)(NSDictionary<NSString *, id> *colors);
+// The names of TeXShop's themes that a folder without a record (or with one that cannot be understood, or without the
+// list of copied names) has had, as the launch reads such a folder (TSThemesBeforeDelivery, TSColorSupport.h); a record
+// written for it has them as copied. Nil: not known, and any name made here is recorded as the user's.
+@property (class, copy, nullable) NSArray<NSString *> *namesCopiedWithoutRecord;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 - (instancetype)initWithDirectory:(NSURL *)directory NS_DESIGNATED_INITIALIZER;

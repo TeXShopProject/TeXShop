@@ -14,7 +14,7 @@
 
 // The themes that TeXShop 6.00 and earlier copied into the folder when it was made. Where the lists are not in the
 // settings yet, these count as copied, whether the folder still has them or not: one that is gone was removed.
-static NSArray<NSString *> *TSThemesBeforeDelivery(void)
+NSArray<NSString *> *TSThemesBeforeDelivery(void)
 {
     return @[@"DarkTheme", @"Dracula", @"GLG-Lite", @"LiteTheme", @"Manteuffel", @"PreTeXt-Dark", @"SolarizedDark",
              @"SolarizedLite", @"TransparentTheme"];
@@ -100,11 +100,14 @@ void TSDeliverBundledThemesIntoDirectory(NSURL *bundled, NSURL *directory)
     NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
     [coordinator coordinateWritingItemAtURL:recordURL options:NSFileCoordinatorWritingForReplacing error:NULL byAccessor:^(NSURL *url) {
         // A record that is there but cannot be read is left alone: the next launch looks again.
-        if ([NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:NULL] != nil && [NSData dataWithContentsOfURL:url] == nil)
+        if (TSBundledThemesRecordIsUnreadable(directory))
             return;
         NSDictionary<NSString *, NSArray<NSString *> *> *record = TSBundledThemesRecord(directory);
         NSDictionary<NSString *, NSArray<NSString *> *> *lists = TSDeliverBundledThemes(bundled, directory, record[TSBundledThemesDeliveredKey], record[TSBundledThemesUsersOwnKey]);
-        if (lists == nil || [lists isEqual:record])
+        // The Lite or Dark theme in the record as the user's (TSBundledThemesRecord reads past it) is written out too.
+        id written = [NSDictionary dictionaryWithContentsOfURL:url][TSBundledThemesUsersOwnKey];
+        BOOL reserved = [written isKindOfClass:NSArray.class] && (TSLibraryThemeNamesContain(written, @"LiteTheme") || TSLibraryThemeNamesContain(written, @"DarkTheme"));
+        if (lists == nil || ([lists isEqual:record] && !reserved))
             return;
         // A folder that cannot be written keeps no record: the next launch looks again.
         NSData *data = [NSPropertyListSerialization dataWithPropertyList:lists format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
@@ -117,6 +120,8 @@ void TSDeliverBundledThemesAtLaunch(void)
     NSURL *bundled = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"TeXShop/Themes" isDirectory:YES];
     if (bundled == nil)
         return;
+    // Settings writes a record for a folder that has none as the launch reads one (TSThemeFileStore).
+    TSThemeFileStore.namesCopiedWithoutRecord = TSThemesBeforeDelivery();
     TSDeliverBundledThemesIntoDirectory(bundled, TSLibraryThemesDirectory());
 }
 
@@ -374,8 +379,10 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
             NSMutableDictionary *colors = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListMutableContainers format:NULL error:NULL] : nil;
             if (![colors isKindOfClass:NSMutableDictionary.class])
                 return;
-            // A theme that Settings made under the name meanwhile is the user's: Settings records the name before it
-            // writes the theme, which waits for this.
+            // Whose the theme is, is read from the record now: Settings records the name before it writes a theme under
+            // it, which waits for this. A record that cannot be read leaves the update for the next launch.
+            if (TSBundledThemesRecordIsUnreadable(directory))
+                return;
             if (TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)) {
                 done = YES;
                 return;
@@ -436,7 +443,8 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
 {
     NSInteger update = [SUD integerForKey:BundledThemeColorsUpdateKey];
     NSURL *directory = [NSURL fileURLWithPath:[ColorPath stringByExpandingTildeInPath] isDirectory:YES];
-    NSInteger done = [self updateBundledThemeColorsInDirectory:directory after:update skipping:TSBundledThemesRecord(TSLibraryThemesDirectory())[TSBundledThemesUsersOwnKey] ?: @[]];
+    // The themes of the user's own are told from the record as each theme is updated.
+    NSInteger done = [self updateBundledThemeColorsInDirectory:directory after:update];
     if (done != update)
         [SUD setInteger:done forKey:BundledThemeColorsUpdateKey];
 }
