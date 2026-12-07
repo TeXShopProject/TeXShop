@@ -312,6 +312,45 @@ static void TestHeaders(void)
     };
     CGFloat normal = drawn ? lightest(NSBackgroundStyleNormal) : 1, selected = drawn ? lightest(NSBackgroundStyleEmphasized) : 0;
     Check(selected > 0.9 && normal < 0.9, @"a selected row draws Aa in the selection's text color, not the accent color");
+    // On a selected row that is not emphasized (the window is not key), an option that is on is drawn in text color,
+    // since the accent color is faint on the gray row.
+    CGFloat (^blueness)(void) = ^CGFloat(void) {
+        drawn.cell.backgroundStyle = NSBackgroundStyleNormal;
+        drawn.frame = NSMakeRect(0, 0, 32, 24);
+        NSBitmapImageRep *rep = [drawn bitmapImageRepForCachingDisplayInRect:drawn.bounds];
+        [drawn cacheDisplayInRect:drawn.bounds toBitmapImageRep:rep];
+        CGFloat most = 0;
+        for (NSInteger y = 0; y < rep.pixelsHigh; y++)
+            for (NSInteger x = 0; x < rep.pixelsWide; x++) {
+                NSColor *color = [[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                if (color.alphaComponent > 0.8)
+                    most = MAX(most, fabs(color.blueComponent - color.redComponent));
+            }
+        return most;
+    };
+    CGFloat unselectedBlue = drawn ? blueness() : 0;
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    NSTableRowView *rowView = [table rowViewAtRow:0 makeIfNecessary:NO];
+    CGFloat selectedBlue = drawn && rowView.selected ? blueness() : 1;
+    [table deselectAll:nil];
+    Check(unselectedBlue > 0.3 && selectedBlue < 0.15,
+          [NSString stringWithFormat:@"on a gray selected row Aa is drawn in text color, elsewhere in the accent color (%.2f, %.2f)", unselectedBlue, selectedBlue]);
+
+    // A change of selection redraws the marks, also a gray selection, which does not change their background
+    // style. The table sits in a window that is never shown.
+    NSWindow *holder = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 300) styleMask:NSWindowStyleMaskBorderless
+                                                     backing:NSBackingStoreBuffered defer:YES];
+    holder.releasedWhenClosed = NO;
+    table.frame = NSMakeRect(0, 0, 700, 300);
+    [holder.contentView addSubview:table];
+    [table reloadData];
+    NSButton *watched = BadgeIn([table viewAtColumn:caseColumn row:0 makeIfNecessary:YES]);
+    watched.needsDisplay = NO;
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    Check(watched != nil && watched.window == holder && watched.needsDisplay, @"selecting a row redraws its marks");
+    [table deselectAll:nil];
+    [table removeFromSuperview];
+
     // An option that is off is a button too: it is drawn in secondary text, not as faintly as in the menus.
     NSButton *offRegex = BadgeIn([table viewAtColumn:regexColumn row:0 makeIfNecessary:YES]);
     // The most opaque pixel of the mark: secondary text is about half opaque in both appearances, tertiary about

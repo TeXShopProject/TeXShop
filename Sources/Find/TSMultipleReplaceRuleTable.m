@@ -87,14 +87,26 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
                              TSSearchOptionBadgeWidth, TSSearchOptionBadgeHeight);
     // In the table an option that is off stays readable, since it is a button: secondary text, or the selection's
     // text color on a row selected in the key window.
+    // On a row selected while the window is not key (a gray row), the accent color is too faint: there an option
+    // that is on is drawn in text color.
     BOOL on = self.state == NSControlStateValueOn;
     BOOL emphasized = self.cell.backgroundStyle == NSBackgroundStyleEmphasized;
+    NSColor *onColor = self.inSelectedRow ? NSColor.labelColor : NSColor.controlAccentColor;
     NSColor *color = emphasized ? (on ? NSColor.alternateSelectedControlTextColor : [NSColor.alternateSelectedControlTextColor colorWithAlphaComponent:0.8])
-                                : (on ? NSColor.controlAccentColor : NSColor.secondaryLabelColor);
+                                : (on ? onColor : NSColor.secondaryLabelColor);
     TSDrawSearchOptionBadgeInColor(self.badge, on, NSIntegralRect(rect), color, emphasized ? 0.22 : 0.14);
 }
 
 - (NSAccessibilityRole)accessibilityRole { return NSAccessibilityCheckBoxRole; }
+
+/// Whether the row of the mark is selected.
+- (BOOL)inSelectedRow
+{
+    for (NSView *view = self.superview; view; view = view.superview)
+        if ([view isKindOfClass:[NSTableRowView class]])
+            return ((NSTableRowView *)view).selected;
+    return NO;
+}
 
 @end
 
