@@ -89,8 +89,8 @@ static void TSChangedRange(NSString *old, NSString *new, NSRange *oldRange, NSRa
         return 0;
     }
     NSString *lineEnding = self.lineEndingHandler ? self.lineEndingHandler(textView) : nil;
-    NSArray<NSValue *> *matches = [set matchRangesInString:textView.string selectedRanges:textView.selectedRanges
-                                               inSelection:inSelection lineEnding:lineEnding cancellation:nil] ?: @[];
+    NSArray<NSValue *> *matches = [set matchesOfEveryRuleInString:textView.string selectedRanges:textView.selectedRanges
+                                                      inSelection:inSelection lineEnding:lineEnding cancellation:nil] ?: @[];
     NSArray<NSValue *> *sorted = [matches sortedArrayUsingComparator:^NSComparisonResult(NSValue *a, NSValue *b) {
         NSUInteger x = a.rangeValue.location, y = b.rangeValue.location;
         return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : NSOrderedSame;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSRegexMultipleReplace.h"
-#import "TSRegexTextFind.h"
+#import "TSRegexSearch.h"
 #include <xlocale.h>
 
 // The keys of a CotEditor replacement definition.
@@ -522,29 +522,21 @@ static NSError *TSDefinitionError(NSString *description)
 
 - (instancetype)initWithTabSeparatedText:(NSString *)text
 {
-    static NSRegularExpression *lines;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        // Swift's Character.isNewline.
-        lines = [NSRegularExpression regularExpressionWithPattern:@"\\r\\n|[\\n\\u000B\\u000C\\r\\u0085\\u2028\\u2029]" options:0 error:NULL];
-    });
     NSMutableArray<TSRegexReplacementRule *> *rules = [NSMutableArray array];
-    __block NSUInteger start = 0;
-    void (^addLine)(NSRange) = ^(NSRange range) {
-        if (range.length == 0)
-            return;
-        NSArray<NSString *> *items = [[text substringWithRange:range] componentsSeparatedByString:@"\t"];
-        if (items.count < 2 || items[0].length == 0)
-            return;
-        [rules addObject:[[TSRegexReplacementRule alloc] initWithFindString:items[0] replaceString:items[1]
-                                                     usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil]];
-    };
-    [lines enumerateMatchesInString:text options:0 range:NSMakeRange(0, text.length) usingBlock:^(NSTextCheckingResult *result, NSMatchingFlags flags, BOOL *stop) {
-        addLine(NSMakeRange(start, result.range.location - start));
-        start = NSMaxRange(result.range);
-    }];
-    addLine(NSMakeRange(start, text.length - start));
-    return [self initWithRules:rules textualOptions:0 regularExpressionOptions:TSRegexFindAnchorsMatchLines | TSRegexFindUnescapesReplacement
+    // Every kind of line break ends a line, the vertical tab and the form feed included.
+    for (NSString *line in [text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
+        NSRange firstTab = [line rangeOfString:@"\t"];
+        if (firstTab.location == NSNotFound || firstTab.location == 0)
+            continue; // no replacement column, or nothing to find
+        NSString *findString = [line substringToIndex:firstTab.location];
+        NSString *rest = [line substringFromIndex:NSMaxRange(firstTab)];
+        NSUInteger secondTab = [rest rangeOfString:@"\t"].location;
+        NSString *replaceString = secondTab == NSNotFound ? rest : [rest substringToIndex:secondTab];
+        [rules addObject:[[TSRegexReplacementRule alloc] initWithFindString:findString replaceString:replaceString
+                                                      usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil]];
+    }
+    return [self initWithRules:rules textualOptions:0
+      regularExpressionOptions:TSRegexFindAnchorsMatchLines | TSRegexFindUnescapesReplacement
              replacementSyntax:TSRegexReplacementSyntaxICU];
 }
 
@@ -613,20 +605,36 @@ static NSError *TSDefinitionError(NSString *description)
     return rule.ignoresCase ? options | TSRegexFindIgnoreCase : options;
 }
 
-- (nullable TSRegexTextFind *)textFindForRule:(TSRegexReplacementRule *)rule string:(NSString *)string
-                               selectedRanges:(NSArray<NSValue *> *)selectedRanges inSelection:(BOOL)inSelection
-                                   lineEnding:(nullable NSString *)lineEnding error:(NSError **)error
+#pragma mark Applying the rules
+
+/// The search that `rule` makes in `string`, or nil with the reason the rule cannot be used.
+- (nullable TSRegexSearch *)searchOfRule:(TSRegexReplacementRule *)rule
+                                inString:(NSString *)string
+                          selectedRanges:(NSArray<NSValue *> *)selectedRanges
+                             inSelection:(BOOL)inSelection
+                              lineEnding:(nullable NSString *)lineEnding
+                                   error:(NSError **)error
 {
     NSString *findString = rule.findString;
-    if (lineEnding != nil) {
-        NSString *ending = lineEnding;
-        findString = TSRegexStringByReplacingLineEndings(findString, ending);
-    }
+    if (lineEnding)
+        findString = TSRegexStringWithLineEnding(findString, (NSString *)lineEnding);
     TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:findString options:[self optionsForRule:rule] error:error];
     if (!pattern)
         return nil;
-    return [[TSRegexTextFind alloc] initWithString:string pattern:pattern lineEnding:lineEnding
-                                    selectedRanges:selectedRanges inSelection:inSelection error:error];
+    return [[TSRegexSearch alloc] initWithString:string pattern:pattern lineEnding:lineEnding
+                                  selectedRanges:selectedRanges inSelection:inSelection error:error];
+}
+
+/// `string` with the replacements, which are in ascending order, made from the last to the first so that the ranges
+/// still to be replaced keep their places.
+static NSString *TSStringWithReplacements(NSString *string, NSArray<TSRegexFindReplacement *> *replacements)
+{
+    if (replacements.count == 0)
+        return string;
+    NSMutableString *edited = [string mutableCopy];
+    for (TSRegexFindReplacement *replacement in replacements.reverseObjectEnumerator)
+        [edited replaceCharactersInRange:replacement.range withString:replacement.string];
+    return edited;
 }
 
 - (nullable TSRegexMultipleReplaceResult *)applyToString:(NSString *)string
@@ -643,79 +651,67 @@ static NSError *TSDefinitionError(NSString *description)
                                              inSelection:(BOOL)inSelection
                                               lineEnding:(nullable NSString *)lineEnding
                                             cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
-                                                progress:(nullable void (NS_NOESCAPE ^)(NSUInteger, NSUInteger, double))progress
+                                                progress:(nullable void (NS_NOESCAPE ^)(NSUInteger ruleIndex, NSUInteger ruleCount, double fractionCompleted))progress
 {
-    // A YES ends the replacement at once: here before a rule, and in the rule's replacement, which keeps it.
-    BOOL (^cancellation)(void) = isCancelled;
+    // Once the caller has said YES, it is not asked again.
+    __block BOOL cancelled = NO;
+    BOOL (^question)(void) = isCancelled ? ^BOOL { if (!cancelled) cancelled = isCancelled(); return cancelled; } : nil;
     NSUInteger ruleCount = self.rules.count;
-    void (^ruleDone)(NSUInteger) = ^(NSUInteger index) {
-        if (progress)
-            progress(index, ruleCount, 1.0);
-    };
-    NSString *current = [string copy];
-    NSArray<NSValue *> *scope = selectedRanges;
-    NSMutableArray<NSNumber *> *counts = [NSMutableArray array];
+    NSString *text = [string copy];             // what the next rule works on
+    NSArray<NSValue *> *selection = [selectedRanges copy];
+    NSMutableArray<NSNumber *> *counts = [NSMutableArray arrayWithCapacity:ruleCount];
     NSMutableDictionary<NSNumber *, NSError *> *errors = [NSMutableDictionary dictionary];
-    for (NSUInteger index = 0; index < self.rules.count; index++) {
-        TSRegexReplacementRule *rule = self.rules[index];
-        [counts addObject:@0];
-        // Asked before every rule, so that nothing is reported, even for a rule not used, once it has said YES.
-        if (cancellation && cancellation())
+    for (NSUInteger ruleIndex = 0; ruleIndex < ruleCount; ruleIndex++) {
+        if (question && question())
             return nil;
-        if (!rule.enabled) {
-            ruleDone(index);
-            continue;
-        }
+        TSRegexReplacementRule *rule = self.rules[ruleIndex];
         NSError *error = nil;
-        TSRegexTextFind *find = [self textFindForRule:rule string:current selectedRanges:scope inSelection:inSelection lineEnding:lineEnding error:&error];
-        if (!find) {
-            errors[@(index)] = error;
-            ruleDone(index);
+        TSRegexSearch *search = rule.enabled ? [self searchOfRule:rule inString:text selectedRanges:selection inSelection:inSelection lineEnding:lineEnding error:&error] : nil;
+        if (!search) {
+            // A rule that is off or cannot be used replaces nothing, and is done at once.
+            if (error)
+                errors[@(ruleIndex)] = error;
+            [counts addObject:@0];
+            if (progress)
+                progress(ruleIndex, ruleCount, 1.0);
             continue;
         }
-        TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:rule.replaceString pattern:find.pattern syntax:self.replacementSyntax];
-        // The rule's own report of 1 is its last.
-        TSRegexReplaceAllResult *result = [find replaceAllWithTemplate:template cancellation:cancellation progress:progress ? ^(double fraction, NSUInteger matches) {
-            progress(index, ruleCount, fraction);
-        } : nil];
-        if (!result)
+        TSRegexReplacementTemplate *replacementTemplate = [[TSRegexReplacementTemplate alloc] initWithString:rule.replaceString pattern:search.pattern
+                                                                                                       syntax:self.replacementSyntax];
+        TSRegexReplaceAllResult *replaced = [search replaceEveryMatchWithTemplate:replacementTemplate cancellation:question
+                                                                         progress:progress ? ^(double fraction, NSUInteger matches) { progress(ruleIndex, ruleCount, fraction); } : nil];
+        if (!replaced)
             return nil;
-        counts[index] = @(result.numberOfMatches);
-        if (result.replacements.count > 0) {
-            NSMutableString *next = [current mutableCopy];
-            for (TSRegexFindReplacement *replacement in result.replacements.reverseObjectEnumerator)
-                [next replaceCharactersInRange:replacement.range withString:replacement.string];
-            current = next;
-        }
-        if (inSelection && result.selectedRanges)
-            scope = result.selectedRanges;
+        text = TSStringWithReplacements(text, replaced.replacements);
+        if (inSelection && replaced.selectedRanges)
+            selection = (NSArray<NSValue *> *)replaced.selectedRanges;
+        [counts addObject:@(replaced.numberOfMatches)];
     }
-    return [[TSRegexMultipleReplaceResult alloc] initWithString:current selectedRanges:inSelection ? scope : nil counts:counts errors:errors];
+    return [[TSRegexMultipleReplaceResult alloc] initWithString:text selectedRanges:inSelection ? selection : nil counts:counts errors:errors];
 }
 
-- (nullable NSArray<NSValue *> *)matchRangesInString:(NSString *)string
-                                      selectedRanges:(NSArray<NSValue *> *)selectedRanges
-                                         inSelection:(BOOL)inSelection
-                                          lineEnding:(nullable NSString *)lineEnding
-                                        cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+- (nullable NSArray<NSValue *> *)matchesOfEveryRuleInString:(NSString *)string
+                                             selectedRanges:(NSArray<NSValue *> *)selectedRanges
+                                                inSelection:(BOOL)inSelection
+                                                 lineEnding:(nullable NSString *)lineEnding
+                                               cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
 {
-    // A YES ends the search at once: here before a rule, and in the rule's search, which keeps it.
-    BOOL (^cancellation)(void) = isCancelled;
-    NSMutableArray<NSValue *> *ranges = [NSMutableArray array];
+    __block BOOL cancelled = NO;
+    BOOL (^question)(void) = isCancelled ? ^BOOL { if (!cancelled) cancelled = isCancelled(); return cancelled; } : nil;
+    NSMutableArray<NSValue *> *matches = [NSMutableArray array];
     for (TSRegexReplacementRule *rule in self.rules) {
-        if (cancellation && cancellation())
+        // Asked for every rule, also one that is off or cannot be used.
+        if (question && question())
             return nil;
-        if (!rule.enabled)
+        TSRegexSearch *search = rule.enabled ? [self searchOfRule:rule inString:string selectedRanges:selectedRanges inSelection:inSelection lineEnding:lineEnding error:NULL] : nil;
+        if (!search)
             continue;
-        TSRegexTextFind *find = [self textFindForRule:rule string:string selectedRanges:selectedRanges inSelection:inSelection lineEnding:lineEnding error:NULL];
-        if (!find)
-            continue;
-        NSArray<NSValue *> *matches = [find matchRangesWithCancellation:cancellation];
-        if (!matches)
+        NSArray<NSValue *> *found = [search findAllWithCancellation:question];
+        if (!found)
             return nil;
-        [ranges addObjectsFromArray:matches];
+        [matches addObjectsFromArray:(NSArray<NSValue *> *)found];
     }
-    return ranges;
+    return matches;
 }
 
 @end
