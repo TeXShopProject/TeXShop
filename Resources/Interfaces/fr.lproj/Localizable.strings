@@ -82,11 +82,7 @@
 "Character Info" = "Information caractère";
 "Variant" = "Variante";
 "Revert To" = "Revenir à";
-"Skin Tone I-II" = "Peau claire";
-"Skin Tone III" = "Peau moyennement claire";
-"Skin Tone IV" = "Peau légèrement mate";
-"Skin Tone V" = "Peau mate";
-"Skin Tone VI" = "Peau foncée";
+"Fitzpatrick Type %@" = "Type %@ de Fitzpatrick";
 "Code Point:" = "Point de code :";
 "Block:" = "Bloc :";
 "Category:" = "Catégorie :";

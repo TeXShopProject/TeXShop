@@ -82,11 +82,7 @@
 "Character Info" = "Info caratteri";
 "Variant" = "Variante";
 "Revert To" = "Ripristina a";
-"Skin Tone I-II" = "Carnagione molto chiara";
-"Skin Tone III" = "Carnagione abbastanza chiara";
-"Skin Tone IV" = "Carnagione leggermente scura/olivastra";
-"Skin Tone V" = "Carnagione scura";
-"Skin Tone VI" = "Carnagione scurissima/nera";
+"Fitzpatrick Type %@" = "Fototipo %@ di Fitzpatrick";
 "Code Point:" = "Punto di codice:";
 "Block:" = "Blocco:";
 "Category:" = "Categoria:";

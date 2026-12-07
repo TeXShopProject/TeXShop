@@ -397,7 +397,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 
         // One character of several code points: a variation sequence, an emoji with a skin tone, a combining
         // sequence, a ZWJ sequence, CR LF. A variation sequence keeps the table of its base, with what the selector does.
-        NSString *style = LocalizedStrings[@"Emoji Style"] ?: @"Emoji Style", *variant = LocalizedStrings[@"Variant"] ?: @"Variant", *tone = LocalizedStrings[@"Skin Tone IV"] ?: @"Skin Tone IV";
+        NSString *style = LocalizedStrings[@"Emoji Style"] ?: @"Emoji Style", *variant = LocalizedStrings[@"Variant"] ?: @"Variant", *tone = [NSString stringWithFormat:LocalizedStrings[@"Fitzpatrick Type %@"] ?: @"Fitzpatrick Type %@", @"4"];
         NSString *(^consisting)(int) = ^(int n) {
             NSString *format = LocalizedStrings[@"<a character consisting of %1$@ code points>"] ?: @"<a character consisting of %1$@ code points>";
             return [NSString stringWithFormat:format, TSStatusBarFormattedNumber((NSUInteger)n), n];
@@ -410,6 +410,9 @@ int main(int argc, char **argv) { @autoreleasepool {
             {@"skintone", @"\U0001F44D\U0001F3FD", [NSString stringWithFormat:@"THUMBS UP SIGN (%@)", tone], @"U+1F44D (U+D83D U+DC4D)",
              @[@"U+1F44D|(U+D83D U+DC4D)|THUMBS UP SIGN", @"U+1F3FD|(U+D83C U+DFFD)|EMOJI MODIFIER FITZPATRICK TYPE-4"]},
             {@"combining", @"é", consisting(2), nil, @[@"U+0065|LATIN SMALL LETTER E", @"U+0301|COMBINING ACUTE ACCENT"]},
+            // The same skin tone after a letter, which takes none: a character of two code points, not a letter with a tone.
+            {@"toneafterletter", @"A\U0001F3FD", consisting(2), nil,
+             @[@"U+0041|LATIN CAPITAL LETTER A", @"U+1F3FD|(U+D83C U+DFFD)|EMOJI MODIFIER FITZPATRICK TYPE-4"]},
             {@"zwj", @"\U0001F468‍\U0001F469‍\U0001F467", consisting(5), nil,
              @[@"U+1F468|(U+D83D U+DC68)|MAN", @"U+200D|ZERO WIDTH JOINER", @"U+1F469|(U+D83D U+DC69)|WOMAN", @"U+200D|ZERO WIDTH JOINER", @"U+1F467|(U+D83D U+DC67)|GIRL"]},
             {@"family", @"\U0001F9D1\u200D\U0001F9D1\u200D\U0001F9D2\u200D\U0001F9D2", consisting(7), nil,
@@ -454,7 +457,7 @@ int main(int argc, char **argv) { @autoreleasepool {
             if (ListHeight(view) < closedList + 20 * rows.count || NSHeight(view.frame) < closedHeight + 20)
                 Fail([where stringByAppendingString:@" the popover does not grow when the code points are opened"]);
             CheckListScrolls(view, where);
-            Expect(view, where, @"scalar.0.category", [rows[0] hasPrefix:@"U+0065"] ? @"Lowercase Letter (Ll)" : [rows[0] hasPrefix:@"U+000D"] ? @"Control (Cc)"
+            Expect(view, where, @"scalar.0.category", [rows[0] hasPrefix:@"U+0065"] ? @"Lowercase Letter (Ll)" : [rows[0] hasPrefix:@"U+0041"] ? @"Uppercase Letter (Lu)" : [rows[0] hasPrefix:@"U+000D"] ? @"Control (Cc)"
                    : [rows[0] hasPrefix:@"U+263A"] || [rows[0] hasPrefix:@"U+1F"] ? @"Other Symbol (So)" : @"Other Letter (Lo)");
             if (Find(view, @"scalar.0.version")) Fail([where stringByAppendingString:@" an opened code point shows its version"]);
             BOOL drawn = [@[@"family", @"variation", @"flag", @"combining"] containsObject:multiples[i].name];

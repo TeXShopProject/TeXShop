@@ -82,11 +82,7 @@
 "Character Info" = "Informații despre caracter";
 "Variant" = "Variantă";
 "Revert To" = "Reveniți la";
-"Skin Tone I-II" = "Ton deschis";
-"Skin Tone III" = "Ton mediu-deschis";
-"Skin Tone IV" = "Ton mediu";
-"Skin Tone V" = "Ton mediu-închis";
-"Skin Tone VI" = "Ton închis";
+"Fitzpatrick Type %@" = "Tipul Fitzpatrick %@";
 "Code Point:" = "Punct de cod:";
 "Block:" = "Bloc:";
 "Category:" = "Categorie:";

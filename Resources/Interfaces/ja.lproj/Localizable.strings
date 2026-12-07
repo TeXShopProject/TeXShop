@@ -82,11 +82,7 @@
 "Character Info" = "文字情報";
 "Variant" = "異体字";
 "Revert To" = "バージョンを戻す";
-"Skin Tone I-II" = "スキントーンI-II";
-"Skin Tone III" = "スキントーンIII";
-"Skin Tone IV" = "スキントーンIV";
-"Skin Tone V" = "スキントーンV";
-"Skin Tone VI" = "スキントーンVI";
+"Fitzpatrick Type %@" = "フィッツパトリック%@型";
 "Code Point:" = "コードポイント：";
 "Block:" = "ブロック：";
 "Category:" = "カテゴリ：";

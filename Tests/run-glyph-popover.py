@@ -43,7 +43,9 @@ MUTATIONS = {
     # The surrogate pair is no longer shown beside the code point.
     'no-surrogates': ('    if (surrogates) codePoint = [NSString stringWithFormat:@"%@ %@", codePoint, surrogates];', ';'),
     # A variation sequence is taken for a character of several code points.
-    'no-variant': ('NSString *modifier = (codePoints.count == 2) ? TSModifierDescription(codePoints[1].intValue) : nil;', 'NSString *modifier = nil;'),
+    'no-variant': ('NSString *modifier = (codePoints.count == 2) ? TSModifierDescription(codePoints[0].intValue, codePoints[1].intValue) : nil;', 'NSString *modifier = nil;'),
+    # A skin tone is given to a letter, which takes none: "LATIN CAPITAL LETTER A (Fitzpatrick Type 4)".
+    'tone-after-anything': (' && u_hasBinaryProperty(base, UCHAR_EMOJI_MODIFIER_BASE)', ''),
     # The table leaves the leading edge of the name: the column centers what it holds.
     'table-centered': ('NSStackView *column = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeLeading, TSInfoPartGap, parts);',
                        'NSStackView *column = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeCenterX, TSInfoPartGap, parts);'),

@@ -81,11 +81,7 @@
 "Text Style" = "Estilo de texto";
 "Character Info" = "Informação do carácter";
 "Revert To" = "Restabelecer";
-"Skin Tone I-II" = "Tom de pele claro";
-"Skin Tone III" = "Tom de pele médio-claro";
-"Skin Tone IV" = "Tom de pele médio";
-"Skin Tone V" = "Tom de pele médio-escuro";
-"Skin Tone VI" = "Tom de pele escuro";
+"Fitzpatrick Type %@" = "Tipo %@ de Fitzpatrick";
 "Code Point:" = "Ponto de código:";
 "Block:" = "Bloco:";
 "Category:" = "Categoria:";

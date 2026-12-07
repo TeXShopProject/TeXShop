@@ -191,23 +191,19 @@ static NSString *_Nullable TSVersionText(UChar32 c)
     return [NSString stringWithFormat:@"Unicode %s", version];
 }
 
-/// What the second code point of a pair does to the first: the style a variation selector asks for, or the skin
-/// tone of an emoji modifier; nil for any other code point.
-static NSString *_Nullable TSModifierDescription(UChar32 c)
+/// What the second code point of a pair does to the first (`base`): the style a variation selector asks for, or the
+/// skin tone of an emoji modifier after an emoji that takes one; nil for anything else.
+static NSString *_Nullable TSModifierDescription(UChar32 base, UChar32 c)
 {
     if (u_hasBinaryProperty(c, UCHAR_VARIATION_SELECTOR)) {
         if (c == 0xFE0E) return NSLocalizedString(@"Text Style", @"Character Info: what the variation selector U+FE0E asks for");
         if (c == 0xFE0F) return NSLocalizedString(@"Emoji Style", @"Character Info: what the variation selector U+FE0F asks for");
         return NSLocalizedString(@"Variant", @"Character Info: what any other variation selector asks for");
     }
-    if (u_hasBinaryProperty(c, UCHAR_EMOJI_MODIFIER)) {
-        switch (c) {
-            case 0x1F3FB: return NSLocalizedString(@"Skin Tone I-II", @"Character Info: EMOJI MODIFIER FITZPATRICK TYPE-1-2");
-            case 0x1F3FC: return NSLocalizedString(@"Skin Tone III", @"Character Info: EMOJI MODIFIER FITZPATRICK TYPE-3");
-            case 0x1F3FD: return NSLocalizedString(@"Skin Tone IV", @"Character Info: EMOJI MODIFIER FITZPATRICK TYPE-4");
-            case 0x1F3FE: return NSLocalizedString(@"Skin Tone V", @"Character Info: EMOJI MODIFIER FITZPATRICK TYPE-5");
-            case 0x1F3FF: return NSLocalizedString(@"Skin Tone VI", @"Character Info: EMOJI MODIFIER FITZPATRICK TYPE-6");
-        }
+    if (u_hasBinaryProperty(c, UCHAR_EMOJI_MODIFIER) && u_hasBinaryProperty(base, UCHAR_EMOJI_MODIFIER_BASE)) {
+        // The skin tone by the type of the Fitzpatrick scale the modifier is named after ("TYPE-1-2" to "TYPE-6").
+        NSString *type = (c == 0x1F3FB) ? @"1\u20132" : [NSString stringWithFormat:@"%d", (int)(c - 0x1F3FB) + 2];
+        return [NSString stringWithFormat:NSLocalizedString(@"Fitzpatrick Type %@", @"Character Info: the skin tone an emoji modifier gives, by its type of the Fitzpatrick scale"), type];
     }
     return nil;
 }
@@ -581,7 +577,7 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
 {
     NSArray<NSNumber *> *codePoints = TSCodePoints(character);
     UChar32 base = codePoints.firstObject.intValue;
-    NSString *modifier = (codePoints.count == 2) ? TSModifierDescription(codePoints[1].intValue) : nil;
+    NSString *modifier = (codePoints.count == 2) ? TSModifierDescription(codePoints[0].intValue, codePoints[1].intValue) : nil;
     // One code point, or a base with a style: described by the table of the base.
     BOOL described = (codePoints.count == 1 || modifier != nil);
 

@@ -79,11 +79,7 @@
 "Character Info" = "Tekeninfo";
 "Variant" = "Variant";
 "Revert To" = "Vorige versie";
-"Skin Tone I-II" = "Lichte huidskleur";
-"Skin Tone III" = "Lichtgetinte huidskleur";
-"Skin Tone IV" = "Getinte huidskleur";
-"Skin Tone V" = "Donkergetinte huidskleur";
-"Skin Tone VI" = "Donkere huidskleur";
+"Fitzpatrick Type %@" = "Fitzpatrick-type %@";
 "Code Point:" = "Codepunt:";
 "Block:" = "Blok:";
 "Category:" = "Categorie:";

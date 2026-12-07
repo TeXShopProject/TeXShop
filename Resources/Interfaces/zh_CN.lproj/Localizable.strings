@@ -79,11 +79,7 @@
     "Character Info" = "字符信息";
     "Variant" = "变形";
     "Revert To" = "复原到";
-"Skin Tone I-II" = "浅色";
-"Skin Tone III" = "较浅";
-"Skin Tone IV" = "中等";
-"Skin Tone V" = "较深";
-"Skin Tone VI" = "深色";
+"Fitzpatrick Type %@" = "菲茨帕特里克%@型";
 "Code Point:" = "码位：";
 "Block:" = "区块：";
 "Category:" = "类别：";

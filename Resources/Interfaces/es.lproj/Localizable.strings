@@ -81,11 +81,7 @@
 "Character Info" = "Información de caracteres";
 "Variant" = "Variante";
 "Revert To" = "Volver a";
-"Skin Tone I-II" = "Tono de piel blanco";
-"Skin Tone III" = "Tono de piel moreno claro";
-"Skin Tone IV" = "Tono de piel moreno";
-"Skin Tone V" = "Tono de piel moreno oscuro";
-"Skin Tone VI" = "Tono de piel negro";
+"Fitzpatrick Type %@" = "Tipo %@ de Fitzpatrick";
 "Code Point:" = "Punto de código:";
 "Block:" = "Bloque:";
 "Category:" = "Categoría:";

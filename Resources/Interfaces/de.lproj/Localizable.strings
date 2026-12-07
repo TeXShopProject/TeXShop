@@ -81,11 +81,7 @@
 "Character Info" = "Info über Zeichen";
 "Variant" = "Variante";
 "Revert To" = "Zurücksetzen auf";
-"Skin Tone I-II" = "Helle Hautfarbe";
-"Skin Tone III" = "Mittelhelle Hautfarbe";
-"Skin Tone IV" = "Mittlere Hautfarbe";
-"Skin Tone V" = "Mitteldunkle Hautfarbe";
-"Skin Tone VI" = "Dunkle Hautfarbe";
+"Fitzpatrick Type %@" = "Fitzpatrick-Typ %@";
 "Code Point:" = "Codepunkt:";
 "Block:" = "Block:";
 "Category:" = "Kategorie:";
