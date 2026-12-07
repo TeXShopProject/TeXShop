@@ -100,6 +100,12 @@ MUTATIONS = {
     "a Delivered list that is not a list of names is taken as one": (REPAIR, '    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]) && (delivered == nil || TSLibraryNamesAreList(delivered));', '    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]);'),
     "a list of the user's own names with other items is taken as one": (REPAIR, '        if (![item isKindOfClass:NSString.class])\n            return NO;', '        if (![item isKindOfClass:NSString.class])\n            continue;'),
     "a list of the user's own names with a name no theme's file can have is taken as one": (REPAIR, '        if (!TSLibraryThemeNameIsFileName(name))\n            return NO;\n', ''),
+    "a list of the user's own names with a name too long for a file is taken as one": (REPAIR, '    return filename != nil && [filename getFileSystemRepresentation:buffer maxLength:sizeof buffer];\n}\n\nstatic BOOL TSLibraryNamesAreList', '    return filename != nil;\n}\n\nstatic BOOL TSLibraryNamesAreList'),
+    "a record with another key is taken as one TeXShop writes": (REPAIR, '    for (id key in lists)\n        if (![key isEqual:TSBundledThemesDeliveredKey] && ![key isEqual:TSBundledThemesUsersOwnKey])\n            return NO;\n', ''),
+    "Settings writes over a record with another key": (STORE, '    for (id key in lists)\n        if (![key isEqual:@"Delivered"] && ![key isEqual:@"UsersOwn"]) return NO;\n', ''),
+    "Settings writes over a record with a name too long for a file": (STORE, '    return filename != nil && [filename getFileSystemRepresentation:buffer maxLength:sizeof buffer];\n}\nstatic BOOL TSThemeNamesAreList', '    return filename != nil;\n}\nstatic BOOL TSThemeNamesAreList'),
+    "the list takes names of a record with another key as TeXShop's": (LIST, '    for (id other in lists)\n        if (![other isEqual:@"Delivered"] && ![other isEqual:@"UsersOwn"]) return YES;\n', ''),
+    "the list takes names of a record with a name too long for a file as TeXShop's": (LIST, '            if (filename == nil || ![filename getFileSystemRepresentation:buffer maxLength:sizeof buffer]) return NO;\n', ''),
     "Settings writes over a record with a name no theme's file can have": (STORE, '        if (!TSThemeTitleIsFileName(name)) return NO;\n', ''),
     "the list takes names of a record with a name no theme's file can have as TeXShop's": (LIST, "            if (name.length == 0 || [name hasPrefix:@\".\"] || [name rangeOfCharacterFromSet:separators].location != NSNotFound ||\n                [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;\n", ''),
     "Settings writes over a record not as TeXShop writes it": (STORE, '    return TSThemeNamesAreList(lists[@"UsersOwn"]) && (delivered == nil || TSThemeNamesAreList(delivered));', '    return YES;'),
@@ -883,7 +889,7 @@ def reuse_problems(probe, tmp):
         problems.append(f"a theme of the user's given the other spelling of its name is TeXShop's: {state('SolarizedDark', f=folder)}")
 
     # A record that can be read but is not as TeXShop writes it (its list of the user's own names is missing or not a
-    # list of names of themes' files, or its Delivered list is not one) is held as one that cannot be read: the user's own theme under the
+    # list of names of themes' files, its Delivered list is not one, or it has another key) is held as one that cannot be read: the user's own theme under the
     # name of TeXShop's is not taken as TeXShop's (Restore, the color updates), Settings makes no theme, and a launch
     # leaves the record and the theme as they are. With the record put back, it is as before.
     folder = setup('reuse-not-as-written'); own = tmp / 'reuse-not-as-written-incoming'; own.mkdir()
@@ -900,8 +906,12 @@ def reuse_problems(probe, tmp):
               'a number among the user\'s own names': plistlib.dumps({**lists, 'UsersOwn': [1]}),
               'a Delivered list that is one name': plistlib.dumps({'Delivered': 'SolarizedDark', 'UsersOwn': []}),
               'only white space': b' \n',
-              'a name of the user\'s own with a slash': good.replace(b'<string>SolarizedDark</string>', b'<string>S/larizedDark</string>') if lists['UsersOwn'] == ['SolarizedDark'] else b'',
-              'an empty name of the user\'s own': plistlib.dumps({**lists, 'UsersOwn': ['']})}
+              'a name of the user\'s own with a slash': plistlib.dumps({**lists, 'UsersOwn': ['S/larizedDark']}),
+              'an empty name of the user\'s own': plistlib.dumps({**lists, 'UsersOwn': ['']}),
+              'a name of the user\'s own too long for a file': plistlib.dumps({**lists, 'UsersOwn': ['A' * 250]}),
+              'its Delivered list under another key': good.replace(b'<key>Delivered</key>', b'<key>Deliverdd</key>'),
+              # (Read without the key, it would leave the theme to its list of the user's own names alone.)
+              'its Delivered list under another key and no names of the user\'s own': plistlib.dumps({'Deliverdd': lists['Delivered'], 'UsersOwn': []})}
     for shape, data in shapes.items():
         (folder / RECORD).write_bytes(data)
         made = call(probe, 'import', bundled, folder, incoming / 'Dracula.plist')
@@ -910,6 +920,11 @@ def reuse_problems(probe, tmp):
                 call(probe, 'update', folder, '0', '[]'), state('SolarizedDark', 'restore', f=folder)]
         if made or (folder / 'Dracula.plist').exists() or held != ['1', '0', '0', '0', USERS] or (folder / RECORD).read_bytes() != data or (folder / 'SolarizedDark.plist').read_bytes() != theme:
             problems.append(f"a record with {shape} is not held as one that cannot be read: {made!r} {held}")
+    # A name as long as a theme's file can have is understood (PreTeXt-Dark is TeXShop's then).
+    (folder / RECORD).write_bytes(plistlib.dumps({**lists, 'UsersOwn': [*lists['UsersOwn'], 'A' * 249]}))
+    longest = [call(probe, 'owns', folder, 'PreTeXt-Dark'), call(probe, 'listed', bundled, folder, 'PreTeXt-Dark').split(' ')[0]]
+    if longest != ['0', '1']:
+        problems.append(f"a record with a name as long as a theme's file can have is not understood: {longest}")
     (folder / RECORD).write_bytes(good)
     if call(probe, 'import', bundled, folder, incoming / 'Dracula.plist') != 'Dracula' or call(probe, 'owns', folder, 'SolarizedDark') != '1' or state('Dracula', f=folder) != USERS:
         problems.append(f"with the record put back, a theme is not made as the user's: {state('Dracula', f=folder)}")

@@ -350,7 +350,10 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     // One that cannot be understood is held as one that cannot be read.
     if (record == nil || ![record isKindOfClass:NSDictionary.class]) return YES;
     NSDictionary *lists = record;
-    // So is one that is not as TeXShop writes it (TSBundledThemesRecordIsUnreadable): lists of names of themes' files.
+    // So is one that is not as TeXShop writes it (TSBundledThemesRecordIsUnreadable): no other key than the two lists,
+    // which are lists of names of themes' files.
+    for (id other in lists)
+        if (![other isEqual:@"Delivered"] && ![other isEqual:@"UsersOwn"]) return YES;
     BOOL (^namesAreList)(id _Nullable) = ^BOOL(id _Nullable value) {
         if (value == nil || ![value isKindOfClass:NSArray.class]) return NO;
         NSArray *items = value;
@@ -360,6 +363,9 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
             NSString *name = item;
             if (name.length == 0 || [name hasPrefix:@"."] || [name rangeOfCharacterFromSet:separators].location != NSNotFound ||
                 [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;
+            NSString *_Nullable filename = [name stringByAppendingPathExtension:@"plist"];
+            char buffer[NAME_MAX + 1];
+            if (filename == nil || ![filename getFileSystemRepresentation:buffer maxLength:sizeof buffer]) return NO;
         }
         return YES;
     };

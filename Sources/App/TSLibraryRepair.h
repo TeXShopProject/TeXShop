@@ -70,8 +70,8 @@ FOUNDATION_EXPORT NSDictionary<NSString *, NSArray<NSString *> *> *_Nullable TSB
 // record with a Delivered list (a launch has not sorted it yet).
 FOUNDATION_EXPORT BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory);
 // Whether the folder has a record that cannot be read: one that cannot be read as a file, is a link, or is not one that
-// TeXShop writes (its list of the user's own names is missing or not a list of names that themes' files can have). Only
-// a record that is not there is told apart from it.
+// TeXShop writes (it has another key than its two lists, or its list of the user's own names is missing or not a list of
+// names that themes' files can have). Only a record that is not there is told apart from it.
 FOUNDATION_EXPORT BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory);
 // Whether the error of reading or looking at a file says that it is not there (and not that it cannot be reached, or
 // that a folder on the way is not one).

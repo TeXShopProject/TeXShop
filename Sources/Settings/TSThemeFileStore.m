@@ -56,12 +56,16 @@ static BOOL TSThemeIsMissing(NSURL *url)
         return NO;
     return TSThemeFolderIsReached(url.path.stringByDeletingLastPathComponent ?: @"");
 }
-// Whether a title can be the name of a theme's file (URLForTitle:).
+// Whether a title can be the name of a theme's file (URLForTitle:): also not too long for a file's name with the
+// extension.
 static BOOL TSThemeTitleIsFileName(NSString *title)
 {
-    return title.length > 0 && ![title hasPrefix:@"."] &&
-        [title rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:"]].location == NSNotFound &&
-        [title rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound;
+    if (title.length == 0 || [title hasPrefix:@"."] ||
+        [title rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:"]].location != NSNotFound ||
+        [title rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;
+    NSString *_Nullable filename = [title stringByAppendingPathExtension:@"plist"];
+    char buffer[NAME_MAX + 1];
+    return filename != nil && [filename getFileSystemRepresentation:buffer maxLength:sizeof buffer];
 }
 static BOOL TSThemeNamesAreList(id _Nullable value)
 {
@@ -79,6 +83,8 @@ static BOOL TSThemeRecordIsUnderstood(id _Nullable record)
 {
     if (record == nil || ![record isKindOfClass:NSDictionary.class]) return NO;
     NSDictionary *lists = record;
+    for (id key in lists)
+        if (![key isEqual:@"Delivered"] && ![key isEqual:@"UsersOwn"]) return NO;
     id _Nullable delivered = lists[@"Delivered"];
     return TSThemeNamesAreList(lists[@"UsersOwn"]) && (delivered == nil || TSThemeNamesAreList(delivered));
 }
