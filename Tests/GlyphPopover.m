@@ -462,6 +462,35 @@ int main(int argc, char **argv) { @autoreleasepool {
             if (Find(view, @"scalar.0.version")) Fail([where stringByAppendingString:@" an opened code point shows its version"]);
             BOOL drawn = [@[@"family", @"variation", @"flag", @"combining"] containsObject:multiples[i].name];
             CheckEverything(controller, [where stringByAppendingString:@" opened"], nil);
+            // A block name switched to the name of Unicode stays switched when its code point is closed and opened
+            // again, and the tooltip always tells the other name.
+            NSTextField *rowBlock = (NSTextField *)Find(view, @"scalar.0.block");
+            NSClickGestureRecognizer *rowClick = nil;
+            for (NSGestureRecognizer *recognizer in rowBlock.gestureRecognizers)
+                if ([recognizer isKindOfClass:NSClickGestureRecognizer.class]) rowClick = (NSClickGestureRecognizer *)recognizer;
+            if (rowClick) {
+                NSString *translated = rowBlock.stringValue, *unicode = rowBlock.toolTip;
+                if (unicode.length == 0 || [unicode isEqualToString:translated])
+                    Fail([where stringByAppendingString:@" the tooltip of a translated block name is not the other name"]);
+                [controller toggleBlockName:rowClick];
+                if (![rowBlock.stringValue isEqualToString:unicode] || ![rowBlock.toolTip isEqualToString:translated])
+                    Fail([NSString stringWithFormat:@"%@ a clicked block name is \"%@\" with the tooltip \"%@\"", where, rowBlock.stringValue, rowBlock.toolTip]);
+                NSButton *first = (NSButton *)Find(view, @"scalar.0.disclosure");
+                first.state = NSControlStateValueOff;
+                [controller toggleCodePoint:first];
+                first = (NSButton *)Find(view, @"scalar.0.disclosure");
+                first.state = NSControlStateValueOn;
+                [controller toggleCodePoint:first];
+                rowBlock = (NSTextField *)Find(view, @"scalar.0.block");
+                if (![rowBlock.stringValue isEqualToString:unicode] || ![rowBlock.toolTip isEqualToString:translated])
+                    Fail([NSString stringWithFormat:@"%@ after closing and opening the code point the block name is \"%@\" with the tooltip \"%@\"", where, rowBlock.stringValue, rowBlock.toolTip]);
+                for (NSGestureRecognizer *recognizer in rowBlock.gestureRecognizers)
+                    if ([recognizer isKindOfClass:NSClickGestureRecognizer.class]) rowClick = (NSClickGestureRecognizer *)recognizer;
+                [controller toggleBlockName:rowClick];
+                if (![rowBlock.stringValue isEqualToString:translated] || ![rowBlock.toolTip isEqualToString:unicode])
+                    Fail([where stringByAppendingString:@" a block name clicked twice is not translated again"]);
+            } else if ([language isEqualToString:@"ja"] && [@[@"variation", @"flag"] containsObject:multiples[i].name])
+                Fail([where stringByAppendingString:@" the block name of an opened code point does not switch"]);
             CGFloat openList = ListHeight(view);
             // Each code point opens and closes by itself: close one in the middle (the fourth of the family, or the
             // last), and only its details go.

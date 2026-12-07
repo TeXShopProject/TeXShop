@@ -45,6 +45,10 @@ MUTATIONS = {
     # A variation sequence is taken for a character of several code points.
     'no-variant': ('NSString *modifier = (codePoints.count == 2) ? TSModifierDescription(codePoints[0].intValue, codePoints[1].intValue) : nil;', 'NSString *modifier = nil;'),
     # A skin tone is given to a letter, which takes none: "LATIN CAPITAL LETTER A (Fitzpatrick Type 4)".
+    # A block name switched to the name of Unicode goes back to the translation when its code point is opened again.
+    'forget-switched-block': ('            if (unicode) TSInfoSetText(value, englishBlock, valueWidth);\n', ''),
+    # The tooltip keeps the name of Unicode after the block name has been switched to it.
+    'tooltip-unchanged': ('    field.toolTip = names[unicode ? 0 : 1];\n', ''),
     'tone-after-anything': (' && u_hasBinaryProperty(base, UCHAR_EMOJI_MODIFIER_BASE)', ''),
     # The table leaves the leading edge of the name: the column centers what it holds.
     'table-centered': ('NSStackView *column = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeLeading, TSInfoPartGap, parts);',

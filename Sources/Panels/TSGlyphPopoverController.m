@@ -474,6 +474,8 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
 /// the width at which it wraps.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSArray<NSString *> *> *blockNames;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *blockWidths;
+/// The block names switched to the name of Unicode; they stay so while the popover lasts, also when a code point is closed and opened again.
+@property (nonatomic, strong) NSMutableSet<NSString *> *unicodeBlockNames;
 /// Where each code point starts in the list of several characters: lines break only there.
 @property (nonatomic, strong) NSMutableIndexSet *codePointStarts;
 @property (nonatomic, weak, nullable) NSPopover *popover;
@@ -516,6 +518,7 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
     _codePointRows = [NSMutableArray array];
     _blockNames = [NSMutableDictionary dictionary];
     _blockWidths = [NSMutableDictionary dictionary];
+    _unicodeBlockNames = [NSMutableSet set];
     _codePointStarts = [NSMutableIndexSet indexSet];
     return self;
 }
@@ -662,7 +665,10 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
         if ([key isEqualToString:@"block"] && englishBlock && ![block isEqualToString:englishBlock]) {
             self.blockNames[identifier] = @[block, englishBlock];
             self.blockWidths[identifier] = @(valueWidth);
-            value.toolTip = englishBlock;
+            BOOL unicode = [self.unicodeBlockNames containsObject:identifier];
+            if (unicode) TSInfoSetText(value, englishBlock, valueWidth);
+            // The tooltip tells the other name, the one a click shows.
+            value.toolTip = unicode ? block : englishBlock;
             [value addGestureRecognizer:[[NSClickGestureRecognizer alloc] initWithTarget:self action:@selector(toggleBlockName:)]];
         } else {
             // A block name that switches on a click is not selected by it.
@@ -690,8 +696,11 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
     if (![field isKindOfClass:NSTextField.class] || !identifier) return;
     NSArray<NSString *> *names = self.blockNames[identifier];
     if (names.count != 2) return;
-    NSString *next = [field.stringValue isEqualToString:names[0]] ? names[1] : names[0];
-    TSInfoSetText(field, next, self.blockWidths[identifier].doubleValue);
+    BOOL unicode = ![self.unicodeBlockNames containsObject:identifier];
+    if (unicode) [self.unicodeBlockNames addObject:identifier];
+    else [self.unicodeBlockNames removeObject:identifier];
+    TSInfoSetText(field, names[unicode ? 1 : 0], self.blockWidths[identifier].doubleValue);
+    field.toolTip = names[unicode ? 0 : 1];
     [self fitCodePointList];
     [self fitToContents];
 }
