@@ -382,6 +382,8 @@ static void SetDefaults(void)
     [defaults setBool:NO forKey:BlockCursorKey];
     [defaults setBool:YES forKey:IndexColorStartKey];
     [defaults setBool:YES forKey:SyntaxColorFootnoteKey];
+    [defaults setBool:YES forKey:CheckBraceEnabledKey];
+    [defaults setBool:YES forKey:HighlightContentEnabledKey];
     [defaults setBool:NO forKey:expl3SyntaxColoringKey];
     [defaults setBool:NO forKey:MakeatletterEnabledKey];
     [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Menlo-Regular" size:12]] forKey:DocumentFontKey];
@@ -401,7 +403,8 @@ static void SetDefaults(void)
 static NSTextView *Sample(Owner *owner, NSDictionary *theme)
 {
     return [TSSettingsThemePreview sampleViewWithColors:theme style:[owner themeListStyleForColors:theme]
-                                  highlightsCurrentLine:owner.themeListHighlightsCurrentLine];
+                                  highlightsCurrentLine:owner.themeListHighlightsCurrentLine matchedBraces:owner.themeListHighlightsMatchedBraces
+                                        enclosedContent:owner.themeListHighlightsEnclosedContent];
 }
 
 static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL dark)
@@ -485,16 +488,45 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
 
     // The line with the insertion point: its background only while the setting is on, and not with the block cursor.
     NSRange line = TSSettingsThemePreview.sampleCurrentLineRange;
-    CHECK(line.location == At(@"The roots of") && NSMaxRange(line) == At(@"\n\\begin{equation}"), @"the line shown as the one with the insertion point");
+    CHECK(line.location == At(@"  x = \\frac") && NSMaxRange(line) == At(@"\n\\end{equation}"), @"the line shown as the one with the insertion point");
     NSColor *lineColor = [layout temporaryAttribute:NSBackgroundColorAttributeName atCharacterIndex:line.location longestEffectiveRange:&effective
                                             inRange:NSMakeRange(0, sample.length)];
-    CHECK(lineColor != nil && NSEqualRanges(effective, line) && Same(lineColor, [colors opaqueColorForKey:@"EntryColor" fromDictionary:theme isWindowDark:dark], .002)
+    // Up to the braces matched on it, which have a color of their own (checked below).
+    NSRange beforeBraces = NSMakeRange(line.location, TSSettingsThemePreview.sampleEnclosedRange.location - line.location);
+    CHECK(lineColor != nil && NSEqualRanges(effective, beforeBraces) && Same(lineColor, [colors opaqueColorForKey:@"EntryColor" fromDictionary:theme isWindowDark:dark], .002)
           && (theme[@"EntryColor"] == nil || Same(lineColor, Opaque(theme, @"EntryColor"), .002)), @"%@: the line with the insertion point in the theme's color", title);
     [defaults setBool:NO forKey:SyntaxColorEntryLineKey];
     CHECK(Background(Sample(owner, theme), line.location) == nil, @"%@: no such line with the setting off", title);
     [defaults setBool:YES forKey:SyntaxColorEntryLineKey];
     [defaults setBool:YES forKey:BlockCursorKey];
     CHECK(Background(Sample(owner, theme), line.location) == nil, @"%@: no such line with the block cursor", title);
+    SetDefaults();
+
+    // The insertion point has just moved past the brace that closes the argument of \sqrt: that brace and the one it
+    // matches in the theme's color, and what they enclose, braces included, on the theme's background for it, over the
+    // line. Braces only with the setting for what they enclose off; neither with brace matching off.
+    NSRange enclosed = TSSettingsThemePreview.sampleEnclosedRange;
+    CHECK(enclosed.location == At(@"{b^2 - 4ac}") && NSMaxRange(enclosed) == At(@"}}{2a}") + 1 && NSMaxRange(enclosed) <= NSMaxRange(line),
+          @"the braces of the argument of \\sqrt and what they enclose, on the line with the insertion point");
+    NSColor *braceColor = scheme.braceHighlightAttributes[NSForegroundColorAttributeName];
+    NSColor *contentColor = scheme.contentHighlightAttributes[NSBackgroundColorAttributeName];
+    CHECK(braceColor != nil && contentColor != nil && (theme[@"EditorHighlightBraces"] == nil || Same(braceColor, Opaque(theme, @"EditorHighlightBraces"), .002))
+          && (theme[@"EditorHighlightContent"] == nil || Same(contentColor, Opaque(theme, @"EditorHighlightContent"), .002)), @"%@: the theme's colors for matched braces", title);
+    CHECK(Same(Foreground(view, enclosed.location), braceColor, .002) && Same(Foreground(view, NSMaxRange(enclosed) - 1), braceColor, .002)
+          && Same(Foreground(view, NSMaxRange(enclosed)), curly, .002) && Same(Foreground(view, At(@"{-b")), curly, .002),
+          @"%@: the matched braces in their color, the others as braces", title);
+    CHECK(Same(Background(view, enclosed.location), contentColor, .002) && Same(Background(view, enclosed.location + 4), contentColor, .002)
+          && Same(Background(view, NSMaxRange(enclosed) - 1), contentColor, .002) && Same(Background(view, NSMaxRange(enclosed)), lineColor, .002)
+          && Same(Background(view, enclosed.location - 1), lineColor, .002), @"%@: what the braces enclose on its color, the rest of the line on the line's", title);
+    [defaults setBool:NO forKey:HighlightContentEnabledKey];
+    NSTextView *bracesOnly = Sample(owner, theme);
+    CHECK(Same(Foreground(bracesOnly, enclosed.location), braceColor, .002) && Same(Foreground(bracesOnly, NSMaxRange(enclosed) - 1), braceColor, .002)
+          && Same(Background(bracesOnly, enclosed.location + 4), lineColor, .002), @"%@: with what they enclose not colored, the braces only", title);
+    [defaults setBool:NO forKey:CheckBraceEnabledKey];
+    [defaults setBool:YES forKey:HighlightContentEnabledKey];
+    NSTextView *unmatched = Sample(owner, theme);
+    CHECK(Same(Foreground(unmatched, enclosed.location), curly, .002) && Same(Foreground(unmatched, NSMaxRange(enclosed) - 1), curly, .002)
+          && Same(Background(unmatched, enclosed.location + 4), lineColor, .002), @"%@: with braces not matched, neither", title);
     SetDefaults();
 
     // Syntax coloring off: the text, background, line and selection of the theme, and no syntax colors.
@@ -513,7 +545,7 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
     CHECK(Same(Pixel(bitmap, view, NSMakePoint(2, 2), 2), background, .02) && Same(Pixel(bitmap, view, NSMakePoint(NSWidth(view.bounds) - 2, NSHeight(view.bounds) - 2), 2), background, .02),
           @"%@: the view draws the background of the theme: %@", title, Pixel(bitmap, view, NSMakePoint(2, 2), 2));
     NSPoint origin = view.textContainerOrigin;
-    NSRect space = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:NSMakeRange(At(@" roots of"), 1) actualCharacterRange:NULL] inTextContainer:container];
+    NSRect space = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:NSMakeRange(At(@" = \\frac"), 1) actualCharacterRange:NULL] inTextContainer:container];
     NSColor *drawnLine = Pixel(bitmap, view, NSMakePoint(origin.x + NSMidX(space), origin.y + NSMidY(space)), 2);
     CHECK(Same(drawnLine, [lineColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace], .02), @"%@: the line is drawn in its color: %@", title, drawnLine);
     NSRect word = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:selected actualCharacterRange:NULL] inTextContainer:container];
@@ -528,7 +560,7 @@ static void CheckFont(Owner *owner, NSString *folder)
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSDictionary *theme = Theme(folder, @"LiteTheme");
     SetDefaults();
-    for (NSArray *sizes in @[@[@8, @10], @[@10, @10], @[@12, @12], @[@14, @14], @[@18, @14], @[@36, @14]]) {
+    for (NSArray *sizes in @[@[@8, @8], @[@10, @10], @[@12, @12], @[@14, @14], @[@18, @18], @[@36, @36]]) {
         [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Courier" size:[sizes[0] doubleValue]]] forKey:DocumentFontKey];
         NSFont *font = [Sample(owner, theme).textStorage attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL];
         CHECK([font.fontName isEqual:@"Courier"] && font.pointSize == [sizes[1] doubleValue], @"the source font of %@ points at %@: %@", sizes[0], sizes[1], font);
@@ -598,10 +630,11 @@ static void CheckAsSource(NSTextView *view, NSDictionary *theme, BOOL dark, NSSt
     NSTextView *source = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 600, 300)];
     source.string = view.string;
     [[[TSSyntaxHighlighter alloc] initWithTextView:source scanner:[[TSSyntaxTeXScanner alloc] initWithOptions:options] scheme:scheme] highlightWholeText];
-    NSRange selected = TSSettingsThemePreview.sampleSelectedRange;
+    // The selected word and the matched braces have colors of their own (CheckSample).
+    NSRange selected = TSSettingsThemePreview.sampleSelectedRange, enclosed = TSSettingsThemePreview.sampleEnclosedRange;
     NSUInteger colored = 0;
     for (NSUInteger i = 0; i < view.string.length; i++) {
-        if (NSLocationInRange(i, selected)) continue;
+        if (NSLocationInRange(i, selected) || i == enclosed.location || i == NSMaxRange(enclosed) - 1) continue;
         NSColor *expected = Foreground(source, i), *shown = Foreground(view, i);
         if (expected != nil) colored++;
         CHECK((expected == nil && shown == nil) || (expected != nil && shown != nil && Same(expected, shown, .002)),
@@ -679,7 +712,7 @@ static NSView *PopoverContent(Owner *owner, NSDictionary *theme, NSView *anchor)
 {
     TSSettingsThemePreview *preview = [TSSettingsThemePreview new];
     [preview showTitle:@"A theme" colors:theme style:[owner themeListStyleForColors:theme] highlightsCurrentLine:owner.themeListHighlightsCurrentLine
-        relativeToRect:anchor.bounds ofView:anchor];
+         matchedBraces:owner.themeListHighlightsMatchedBraces enclosedContent:owner.themeListHighlightsEnclosedContent relativeToRect:anchor.bounds ofView:anchor];
     NSView *content = preview.popover.contentViewController.view;
     CHECK(content != nil && preview.shownSample.superview == content, @"the popover has the sample");
     preview.popover.contentViewController = [NSViewController new];
@@ -742,7 +775,7 @@ static void CheckOpacity(Owner *owner, NSString *folder)
         NSBitmapImageRep *bitmap = BitmapOver(content, red, aqua);
         [corners addObject:Pixel(bitmap, sample, NSMakePoint(2, 2), 2)];
         NSLayoutManager *layout = sample.layoutManager;
-        NSRect space = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:NSMakeRange(At(@" roots of"), 1) actualCharacterRange:NULL] inTextContainer:sample.textContainer];
+        NSRect space = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:NSMakeRange(At(@" = \\frac"), 1) actualCharacterRange:NULL] inTextContainer:sample.textContainer];
         [lines addObject:Pixel(bitmap, sample, NSMakePoint(sample.textContainerOrigin.x + NSMidX(space), sample.textContainerOrigin.y + NSMidY(space)), 2)];
         lineColor = Background(sample, TSSettingsThemePreview.sampleCurrentLineRange.location);
     }
@@ -781,7 +814,7 @@ static void TypeName(NSTableView *table, NSWindow *window, NSString *name)
 // Lets the pause pass that ends a name being typed: AppKit ends it 0.625 seconds after the last key.
 static void EndTypedName(void)
 {
-    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0]];
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:2.5]];
 }
 
 static void CheckList(NSString *folder, NSString *bundled)
@@ -962,8 +995,22 @@ static void CheckList(NSString *folder, NSString *bundled)
     CHECK([list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 6"] && presented == before, @"after a short pause, \"extra 6\" selects Extra 6, not %@", list.titles[(NSUInteger)table.selectedRow]);
     CheckClosed(list, @"after a name with a space was typed with a short pause");
     EndTypedName();
-    TypeName(table, window, @"extra 5");
-    CHECK([list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 5"] && presented == before, @"after the name has ended, \"extra 5\" selects Extra 5");
+    for (int attempt = 0; ; attempt++) {
+        // From the top of the list, as the names before: whether AppKit looks for a name above the selected row too
+        // is not what is tested here.
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+        NSDate *start = [NSDate date];
+        TypeName(table, window, @"extra 5");
+        // A machine too busy to type the name within AppKit's pause ends it early: typed again after the pause.
+        if (-start.timeIntervalSinceNow > 0.3 && attempt < 5 && ![list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 5"]) {
+            [list.preview close];
+            EndTypedName();
+            continue;
+        }
+        break;
+    }
+    CHECK([list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 5"] && presented == before, @"after the name has ended, \"extra 5\" selects Extra 5, not %@ (%lu requests)",
+          list.titles[(NSUInteger)table.selectedRow], (unsigned long)(presented - before));
     // After the pause that ends the name, the Space bar is the sample's again.
     EndTypedName();
     [table keyDown:Space(window)];
@@ -1045,13 +1092,42 @@ static void CheckList(NSString *folder, NSString *bundled)
     CheckClosed(list, @"after an arrow key with nothing shown");
     CHECK(table.selectedRow == (NSInteger)titles.count - 3, @"the arrow key still selects");
 
-    // Scrolling the list closes the sample.
+    // Scrolling the list moves the sample with its row, as it is: the same popover and the same view, not read again
+    // from the file, beside the row where it is now. The sample closes when its row has left the view.
     [table keyDown:Space(window)];
     CheckShown(list, titles[titles.count - 3], @"before scrolling");
     NSClipView *clip = table.enclosingScrollView.contentView;
+    NSTextView *scrolled = list.preview.shownSample;
+    NSPopover *scrolling = list.preview.popover;
+    NSUInteger beforeScroll = presented;
+    [clip scrollToPoint:NSMakePoint(0, clip.bounds.origin.y - 10)];
+    [table.enclosingScrollView reflectScrolledClipView:clip];
+    CheckShown(list, titles[titles.count - 3], @"after the list scrolled a little");
+    CHECK(list.preview.shownSample == scrolled && list.preview.popover == scrolling && presented == beforeScroll + 1,
+          @"the sample moved with its row as it is (%lu requests)", (unsigned long)(presented - beforeScroll));
+    // A change of the list's bounds that does not scroll it leaves the sample where it is.
+    [NSNotificationCenter.defaultCenter postNotificationName:NSViewBoundsDidChangeNotification object:clip];
+    CHECK(presented == beforeScroll + 1 && list.preview.shownSample == scrolled, @"the list told of its bounds without scrolling");
+    // A key that selects a row beyond the edge of the view scrolls the list with an animation that goes on after the
+    // key: the sample of the row selected moves with it while the list scrolls on.
+    NSInteger edge = [table rowAtPoint:NSMakePoint(NSMidX(table.bounds), NSMaxY(table.visibleRect) - 1)];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)edge - 1] byExtendingSelection:NO];
+    CheckShown(list, titles[(NSUInteger)edge - 1], @"on the row above the edge of the view");
+    [table keyDown:Arrow(window, YES)];
+    CheckShown(list, titles[(NSUInteger)edge], @"after the down arrow to the row at the edge");
+    NSTextView *moving = list.preview.shownSample;
+    [clip scrollToPoint:NSMakePoint(0, clip.bounds.origin.y + 7)];
+    [table.enclosingScrollView reflectScrolledClipView:clip];
+    CheckShown(list, titles[(NSUInteger)edge], @"while the list scrolls on after the key");
+    [clip scrollToPoint:NSMakePoint(0, clip.bounds.origin.y + 7)];
+    [table.enclosingScrollView reflectScrolledClipView:clip];
+    CheckShown(list, titles[(NSUInteger)edge], @"when the list has scrolled on after the key");
+    CHECK(list.preview.shownSample == moving && list.preview.popover == scrolling, @"the sample that the key showed moves as it is");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)titles.count - 3] byExtendingSelection:NO];
+    CheckShown(list, titles[titles.count - 3], @"before scrolling away");
     [clip scrollToPoint:NSMakePoint(0, 0)];
     [table.enclosingScrollView reflectScrolledClipView:clip];
-    CheckClosed(list, @"after the list scrolled");
+    CheckClosed(list, @"after the list scrolled its row out of view");
     // The Space bar brings the selected row back into view for its sample.
     [table keyDown:Space(window)];
     CheckShown(list, titles[titles.count - 3], @"after the Space bar on a row out of view");
@@ -1060,23 +1136,32 @@ static void CheckList(NSString *folder, NSString *bundled)
     [table.enclosingScrollView reflectScrolledClipView:clip];
     CheckClosed(list, @"after scrolling away again");
 
-    // A key that scrolls the list and leaves the selection where it is (End) closes the sample, also when the selected
-    // row stays in view.
-    [clip scrollToPoint:NSMakePoint(0, 60)];
-    [table.enclosingScrollView reflectScrolledClipView:clip];
+    // A key that scrolls the list and leaves the selection where it is (End) moves the sample with its row while the
+    // row stays in view, and closes it when the row leaves the view (Home).
+    // The list stands 60 points above its end, whatever the number of themes, so that a row is in view before and
+    // after End.
     CGFloat end = NSHeight(table.bounds) - NSHeight(clip.bounds);
+    [clip scrollToPoint:NSMakePoint(0, end - 60)];
+    [table.enclosingScrollView reflectScrolledClipView:clip];
     NSInteger staying = [table rowAtPoint:NSMakePoint(NSMidX(table.bounds), end + 40)];
-    CHECK(staying >= 0 && NSContainsRect(table.visibleRect, [table rectOfRow:staying]) && end > 100, @"a row in view now and at the end of the list: %ld, %g", (long)staying, end);
+    CHECK(staying >= 0 && NSContainsRect(table.visibleRect, [table rectOfRow:staying]) && end > 100, @"a row in view now and at the end of the list: %ld, %g, %@ in %@", (long)staying, end,
+          NSStringFromRect(table.visibleRect), NSStringFromRect(table.bounds));
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)staying] byExtendingSelection:NO];
     [table keyDown:Space(window)];
     CheckShown(list, titles[(NSUInteger)staying], @"before End");
-    CHECK(clip.bounds.origin.y == 60, @"the row was in view: the list has not scrolled for its sample");
+    CHECK(clip.bounds.origin.y == end - 60, @"the row was in view: the list has not scrolled for its sample");
+    NSTextView *beforeEnd = list.preview.shownSample;
     [table keyDown:FunctionKey(window, NSEndFunctionKey, 119)];
-    CHECK(clip.bounds.origin.y > 100 && table.selectedRow == staying && NSHeight(RowRect(list, titles[(NSUInteger)staying])) == 24,
+    CHECK(clip.bounds.origin.y == end && table.selectedRow == staying && NSHeight(RowRect(list, titles[(NSUInteger)staying])) == 24,
           @"End scrolls the list, keeps the selection and leaves its row in view: %@ %@", NSStringFromPoint(clip.bounds.origin), NSStringFromRect(RowRect(list, titles[(NSUInteger)staying])));
-    CheckClosed(list, @"after End");
+    CheckShown(list, titles[(NSUInteger)staying], @"after End");
     [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
-    CheckClosed(list, @"a moment after End");
+    CheckShown(list, titles[(NSUInteger)staying], @"a moment after End");
+    CHECK(list.preview.shownSample == beforeEnd, @"End moved the sample as it is");
+    [table keyDown:FunctionKey(window, NSHomeFunctionKey, 115)];
+    CHECK(clip.bounds.origin.y == 0 && table.selectedRow == staying && NSIsEmptyRect(RowRect(list, titles[(NSUInteger)staying])),
+          @"Home scrolls the list to its top and keeps the selection out of view: %@", NSStringFromPoint(clip.bounds.origin));
+    CheckClosed(list, @"after Home");
     [keysLeft removeAllObjects];
 
     // Reading the list again closes it; so does the list when the colors of the theme shown were saved, when the theme
@@ -1500,8 +1585,8 @@ static void CheckOutsideChanges(NSString *bundled, NSString *scratch)
     [list.view removeFromSuperview];
 }
 
-// Settings scrolls its pane around the list: the sample closes when the pane scrolls, as when the list does, and stays
-// when it does not.
+// Settings scrolls its pane around the list: when the pane scrolls, the sample moves with its row, as when the list
+// scrolls, and closes when the row has left the view.
 static void CheckOuterScrolling(NSString *bundled, NSString *scratch)
 {
     SetDefaults();
@@ -1537,20 +1622,28 @@ static void CheckOuterScrolling(NSString *bundled, NSString *scratch)
     Click(Eye(list, first));
     CheckShown(list, first, @"in a pane that scrolls");
     NSPoint placed = clip.bounds.origin;
-    // A change of the pane's bounds that does not scroll it leaves the sample.
+    // A change of the pane's bounds that does not scroll it leaves the sample where it is.
+    NSUInteger beforeNews = presented;
     [NSNotificationCenter.defaultCenter postNotificationName:NSViewBoundsDidChangeNotification object:clip];
     CheckShown(list, first, @"after the pane told of its bounds without scrolling");
+    CHECK(presented == beforeNews, @"news of bounds that did not scroll moves nothing");
+    NSTextView *inPane = list.preview.shownSample;
+    NSUInteger beforePane = presented;
     [clip scrollToPoint:NSMakePoint(0, placed.y - 8)];
     [pane reflectScrolledClipView:clip];
-    CheckClosed(list, @"after the pane scrolled");
-    // Shown again where the pane is now, it stays until the pane scrolls again.
-    Click(Eye(list, first));
-    CheckShown(list, first, @"shown again in the pane");
-    [NSNotificationCenter.defaultCenter postNotificationName:NSViewBoundsDidChangeNotification object:clip];
-    CheckShown(list, first, @"after the pane told of its bounds again");
+    CheckShown(list, first, @"after the pane scrolled");
+    CHECK(list.preview.shownSample == inPane && presented == beforePane + 1, @"the sample moved with its row as it is");
     [clip scrollToPoint:NSMakePoint(0, placed.y)];
     [pane reflectScrolledClipView:clip];
-    CheckClosed(list, @"after the pane scrolled back");
+    CheckShown(list, first, @"after the pane scrolled back");
+    CHECK(list.preview.shownSample == inPane && presented == beforePane + 2, @"the sample moved back with its row as it is");
+    // The pane scrolls the row out of view: the sample closes.
+    [clip scrollToPoint:NSZeroPoint];
+    [pane reflectScrolledClipView:clip];
+    CHECK(NSIsEmptyRect(RowRect(list, first)), @"the row of %@ is out of view", first);
+    CheckClosed(list, @"after the pane scrolled the row out of view");
+    [clip scrollToPoint:placed];
+    [pane reflectScrolledClipView:clip];
 
     // The pane is scrolled first, so that it hides the first rows of the list and part of the next. With the sample
     // shown on that row, the up arrow selects rows hidden by the pane: each is brought into view, as far as needed,
@@ -1572,7 +1665,10 @@ static void CheckOuterScrolling(NSString *bundled, NSString *scratch)
         CHECK(NSHeight(RowRect(list, list.titles[(NSUInteger)row])) == 24, @"row %ld is brought into view: %@", (long)row, NSStringFromRect(RowRect(list, list.titles[(NSUInteger)row])));
         CheckShown(list, list.titles[(NSUInteger)row], [NSString stringWithFormat:@"after the up arrow to row %ld", (long)row]);
         CHECK(list.preview.popover == following, @"the same popover follows to row %ld", (long)row);
-        CHECK(fabs((listBefore.y - inner.bounds.origin.y) - listScroll) < 0.5 && fabs((clip.bounds.origin.y - paneBefore.y) - paneScroll) < 0.5,
+        // How far AppKit scrolls the list to bring a row into view is its own (24 or 36 points for row 1, 22 or 34 for row 0, by version):
+        // the list scrolls when the row is hidden in it, and only then; the pane by what it hides.
+        CGFloat listScrolled = listBefore.y - inner.bounds.origin.y;
+        CHECK((listScroll > 0 ? listScrolled > 0.5 : fabs(listScrolled) < 0.5) && fabs((clip.bounds.origin.y - paneBefore.y) - paneScroll) < 0.5,
               @"to row %ld the list scrolled %g (not %g) and the pane %g (not %g)", (long)row, listBefore.y - inner.bounds.origin.y, listScroll,
               clip.bounds.origin.y - paneBefore.y, paneScroll);
         Spin(0.05);
@@ -1607,10 +1703,18 @@ static void CheckOuterScrolling(NSString *bundled, NSString *scratch)
     up(2, 0, 24);
     up(1, 36, 0);
     up(0, 22, 0);
-    // Then the pane moved by hand still closes the sample.
-    [clip scrollToPoint:NSMakePoint(0, clip.bounds.origin.y - 8)];
+    // Then the pane scrolled by hand moves the sample with the part of its row in view, and closes it when the row
+    // has left the view.
+    NSTextView *byHand = list.preview.shownSample;
+    // Above row 0 is the margin of the list (AppKit's, 0 or 12 points by version): the pane goes 8 points into the row.
+    [clip scrollToPoint:NSMakePoint(0, clip.bounds.origin.y - (NSMinY(RowRect(list, list.titles[0])) - NSMinY(table.visibleRect)) - 8)];
     [pane reflectScrolledClipView:clip];
-    CheckClosed(list, @"after the pane was scrolled by hand");
+    CHECK(NSHeight(RowRect(list, list.titles[0])) == 16, @"the pane hides part of row 0: %@", NSStringFromRect(RowRect(list, list.titles[0])));
+    CheckShown(list, list.titles[0], @"after the pane was scrolled by hand");
+    CHECK(list.preview.shownSample == byHand, @"the sample moved as it is");
+    [clip scrollToPoint:NSMakePoint(0, clip.bounds.origin.y - 30)];
+    [pane reflectScrolledClipView:clip];
+    CheckClosed(list, @"after the pane scrolled row 0 out of view by hand");
     [list.view removeFromSuperview];
 }
 
@@ -1686,11 +1790,12 @@ int main(int argc, char **argv) { @autoreleasepool {
                        @"\\begin{equation}\n"
                        @"  x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}.\n"
                        @"\\end{equation}\n"
-                       @"They are real when $b^2 \\geq 4ac$.\\footnote{See \\cite{knuth}.}\n"
-                       @"The formula\\index{quadratic formula} is old. % a comment\n"
+                       @"They are real when $b^2 \\geq 4ac$.\\footnote{See \\cite{textbook}.}\n"
+                       @"The formula\\index{quadratic formula} is well known. % a comment\n"
                        @"\\end{document}";
     CHECK([TSSettingsThemePreview.sampleText isEqualToString:sample], @"the source shown: %@", TSSettingsThemePreview.sampleText);
-    CHECK([[sample substringWithRange:TSSettingsThemePreview.sampleCurrentLineRange] isEqualToString:@"The roots of $ax^2 + bx + c = 0$ are"], @"the line shown with the insertion point");
+    CHECK([[sample substringWithRange:TSSettingsThemePreview.sampleCurrentLineRange] isEqualToString:@"  x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}."], @"the line shown with the insertion point");
+    CHECK([[sample substringWithRange:TSSettingsThemePreview.sampleEnclosedRange] isEqualToString:@"{b^2 - 4ac}"], @"the braces shown matched and what they enclose");
     CHECK([[sample substringWithRange:TSSettingsThemePreview.sampleSelectedRange] isEqualToString:@"real"]
           && TSSettingsThemePreview.sampleSelectedRange.location == [sample rangeOfString:@"They are real"].location + 9, @"the word shown selected");
     CheckSample(owner, folder, @"LiteTheme", NO);
@@ -1705,11 +1810,11 @@ int main(int argc, char **argv) { @autoreleasepool {
     CheckYenSign(owner, folder);
     CheckSpellingSettings(owner, folder);
     CheckOpacity(owner, folder);
-    puts("PASS: the sample of a theme has the theme's text, background, syntax, line and selection colors, the source font at 10 to 14 points, the appearance of its background and the opacity of its source windows, with commands that begin as the source's and brackets colored with the source's spelling settings");
+    puts("PASS: the sample of a theme has the theme's text, background, syntax, line, matched braces, enclosed content and selection colors, the source font at its own size, the appearance of its background and the opacity of its source windows, with commands that begin as the source's and brackets colored with the source's spelling settings");
     CheckList(folder, bundled);
     CheckOutsideChanges(bundled, folder.stringByDeletingLastPathComponent);
     CheckArrowOntoChanged(bundled, folder.stringByDeletingLastPathComponent);
     CheckComingBack(bundled, folder.stringByDeletingLastPathComponent);
     CheckOuterScrolling(bundled, folder.stringByDeletingLastPathComponent);
-    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it, also on the row whose name was being edited; the Space bar pressed alone and Escape; the sample follows the selection, and closes when the list or the pane around it scrolls, when a name is edited, and when the list is read again or leaves its window; it has the colors its theme's file had when it was opened, kept while the selection stays on its row and read again when the selection moves, and it closes when TeXShop is left and when its window closes or is minimized; the arrow keys select rows as without it; back in TeXShop after a theme was renamed elsewhere, the Space bar opens the sample of the row selected");
+    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it, also on the row whose name was being edited; the Space bar pressed alone and Escape; the sample follows the selection, moves with its row when the list or the pane around it scrolls and closes when the row leaves the view, closes when a name is edited, and when the list is read again or leaves its window; it has the colors its theme's file had when it was opened, kept while the selection stays on its row and read again when the selection moves, and it closes when TeXShop is left and when its window closes or is minimized; the arrow keys select rows as without it; back in TeXShop after a theme was renamed elsewhere, the Space bar opens the sample of the row selected");
 } return 0; }

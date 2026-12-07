@@ -50,10 +50,10 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
 /// The press of the Space bar the table is handling, and whether it went into a name being typed to select its row.
 @property (strong, nullable) NSEvent *spaceBeingHandled;
 @property BOOL typedNameTookSpace;
-/// Where the list was scrolled to when the sample was placed.
+/// Where the list was scrolled to when the sample was placed or last moved with its row.
 @property NSPoint previewScrollOrigin;
 /// The clip views around the list (Settings scrolls its pane), and where they were scrolled to when the sample was
-/// placed.
+/// placed or last moved with its row.
 @property (copy) NSArray<NSClipView *> *outerClips;
 @property (copy) NSArray<NSValue *> *outerOriginsAtPreview;
 /// The theme that the name just taken from the list renamed, and its new name.
@@ -189,7 +189,7 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
     // The names take the visible width of the list, never more: the list never scrolls sideways.
     scroll.contentView.postsFrameChangedNotifications = YES;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(fitColumn) name:NSViewFrameDidChangeNotification object:scroll.contentView];
-    // The sample of a theme stands beside its row: it closes when the row moves away.
+    // The sample of a theme stands beside its row: it moves with the row when the list scrolls.
     scroll.contentView.postsBoundsChangedNotifications = YES;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(listDidScroll:) name:NSViewBoundsDidChangeNotification object:scroll.contentView];
 
@@ -690,11 +690,13 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
         return;
     }
     BOOL currentLine = [owner respondsToSelector:@selector(themeListHighlightsCurrentLine)] && owner.themeListHighlightsCurrentLine;
+    BOOL braces = [owner respondsToSelector:@selector(themeListHighlightsMatchedBraces)] && owner.themeListHighlightsMatchedBraces;
+    BOOL content = [owner respondsToSelector:@selector(themeListHighlightsEnclosedContent)] && owner.themeListHighlightsEnclosedContent;
     self.previewScrollOrigin = table.enclosingScrollView.contentView.bounds.origin;
     [self observeOuterScrolling];
     self.outerOriginsAtPreview = [self outerScrollOrigins];
     [self.preview showTitle:title colors:colors style:[owner themeListStyleForColors:colors] highlightsCurrentLine:currentLine
-             relativeToRect:rect ofView:table];
+              matchedBraces:braces enclosedContent:content relativeToRect:rect ofView:table];
 }
 
 /// Brings a row into view as far as needed: in the list, then in each view around it that scrolls (the pane of
@@ -761,11 +763,12 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
         return;
     }
     if (self.preview.shownTitle == nil) return;
-    // The key scrolled the list and left the selection where it was (Page Down, End): the row has moved away from
-    // the sample. A key that moved the selection may have scrolled the list for it: the sample follows.
+    // The key scrolled the list and left the selection where it was (Page Down, End): the sample moves with its row,
+    // as it is, and closes when the row has left the view. A key that moved the selection may have scrolled the list
+    // for it: the sample follows the selection.
     NSPoint origin = self.tableView.enclosingScrollView.contentView.bounds.origin;
     if (self.tableView.selectedRow == self.rowBeforeKey && !NSEqualPoints(origin, self.scrollOriginBeforeKey)) {
-        [self.preview close];
+        [self previewMovesWithRow];
         return;
     }
     // The key left the same row selected at the same place (the down arrow on the last row): the sample stays as it is.
@@ -776,15 +779,37 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     [self previewFollowsSelectionBringingRowIntoView:moved];
 }
 
+/// The list scrolls by itself after a key too: a key that selects a row beyond the edge of the view scrolls the list
+/// with an animation that goes on after the key. The sample moves with its row, as it is, wherever the list scrolls
+/// to, and closes only when its row has left the view.
 - (void)listDidScroll:(NSNotification *)notification
 {
     if (self.handlingKey || self.placingSample || self.preview.shownTitle == nil) return;
     NSPoint origin = self.tableView.enclosingScrollView.contentView.bounds.origin;
-    if (!NSEqualPoints(origin, self.previewScrollOrigin)) [self.preview close];
+    if (!NSEqualPoints(origin, self.previewScrollOrigin)) [self previewMovesWithRow];
 }
 
-/// The row moves away from the sample also when a view around the list scrolls (the pane of Settings): those clip
-/// views are looked up again each time a sample is placed, wherever the list stands then.
+/// Moves the sample shown, as it is, beside the part of its row that is in view; closes it when none is.
+- (void)previewMovesWithRow
+{
+    NSString *_Nullable shown = self.preview.shownTitle;
+    if (shown == nil) return;
+    NSString *title = shown;
+    NSTableView *table = self.tableView;
+    NSUInteger row = [self.titles indexOfObject:title];
+    NSRect rect = row == NSNotFound ? NSZeroRect
+        : NSIntersectionRect(NSInsetRect([table rectOfRow:(NSInteger)row], TSThemeListInset(table), 0), table.visibleRect);
+    if (NSIsEmptyRect(rect) || table.window == nil) {
+        [self.preview close];
+        return;
+    }
+    self.previewScrollOrigin = table.enclosingScrollView.contentView.bounds.origin;
+    self.outerOriginsAtPreview = [self outerScrollOrigins];
+    [self.preview moveRelativeToRect:rect ofView:table];
+}
+
+/// The row moves also when a view around the list scrolls (the pane of Settings): those clip views are looked up
+/// again each time a sample is placed, wherever the list stands then.
 - (void)observeOuterScrolling
 {
     for (NSClipView *clip in self.outerClips)
@@ -812,9 +837,9 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 - (void)outerDidScroll:(NSNotification *)notification
 {
     // A key the table handles may scroll the pane to bring a row into view, and so may the list for the sample: the
-    // sample is placed again after it.
+    // sample is placed again after it. Any other scroll of the pane moves the sample with its row.
     if (self.preview.shownTitle == nil || self.handlingKey || self.placingSample) return;
-    if (![[self outerScrollOrigins] isEqualToArray:self.outerOriginsAtPreview]) [self.preview close];
+    if (![[self outerScrollOrigins] isEqualToArray:self.outerOriginsAtPreview]) [self previewMovesWithRow];
 }
 
 - (IBAction)toggleQuickLook:(nullable id)sender
