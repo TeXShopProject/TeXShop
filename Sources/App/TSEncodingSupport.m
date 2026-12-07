@@ -81,7 +81,7 @@ static TSEncoding _availableEncodings[] = {
 };
 
 // List of the supported encodings.
-// The encodings of the status bar's menu, in groups by kind in the order of CotEditor's menu.
+// The encodings of the encoding menus, in groups by kind in the order of CotEditor's menus.
 // kCFStringEncodingInvalidId ends a group. Each encoding of the list above is in one group.
 static const CFStringEncoding _encodingMenuGroups[] = {
 	kCFStringEncodingUTF8,
@@ -443,48 +443,30 @@ static TSEncoding _availableTexworksEncodings[] = {
 
 - (void)addEncodingsToMenu:(NSMenu *)menu withTarget:(id)aTarget action:(SEL)anAction
 {
-	id item;
-	NSString *name;
-	NSStringEncoding enc;
-	NSInteger i;
-
-	for (i = 0; i < ARRAYSIZE(_availableEncodings); ++i) {
-		enc = _availableEncodings[i].nsEnc;
-		name = [self localizedNameForKey:self.availableEncodingsNames[i]];
-
-		item = [[NSMenuItem alloc] initWithTitle: name action:anAction keyEquivalent:@""];
-		if (aTarget)
-			[item setTarget: aTarget];
-		[item setTag: enc];
-		[menu addItem: item];
-	}
-}
-
-- (void)addGroupedEncodingsToMenu:(NSMenu *)menu
-{
-	NSMenu *all = [[NSMenu alloc] init];
-	[self addEncodingsToMenu:all withTarget:nil action:NULL];
+	BOOL added[ARRAYSIZE(_availableEncodings)] = { NO };
 	BOOL separate = NO;
-	for (NSUInteger i = 0; i < ARRAYSIZE(_encodingMenuGroups); ++i) {
-		if (_encodingMenuGroups[i] == kCFStringEncodingInvalidId) {
-			separate = menu.numberOfItems > 0;
-			continue;
+	// The groups, then, in a group of its own, an encoding of the list in none.
+	for (NSUInteger g = 0; g <= ARRAYSIZE(_encodingMenuGroups); ++g) {
+		BOOL rest = g == ARRAYSIZE(_encodingMenuGroups);
+		if (rest || _encodingMenuGroups[g] == kCFStringEncodingInvalidId) {
+			separate = YES;
+			if (! rest)
+				continue;
 		}
-		NSMenuItem *item = [all itemWithTag:(NSInteger)CFStringConvertEncodingToNSStringEncoding(_encodingMenuGroups[i])];
-		if (! item)
-			continue;
-		[all removeItem:item];
-		if (separate)
-			[menu addItem:[NSMenuItem separatorItem]];
-		separate = NO;
-		[menu addItem:item];
-	}
-	// An encoding of the list in no group comes last, in a group of its own.
-	if (all.numberOfItems > 0 && menu.numberOfItems > 0)
-		[menu addItem:[NSMenuItem separatorItem]];
-	for (NSMenuItem *item in [all.itemArray copy]) {
-		[all removeItem:item];
-		[menu addItem:item];
+		for (NSUInteger i = 0; i < ARRAYSIZE(_availableEncodings); ++i) {
+			if (added[i] || (! rest && _availableEncodings[i].cfEnc != _encodingMenuGroups[g]))
+				continue;
+			added[i] = YES;
+			if (separate && menu.numberOfItems > 0)
+				[menu addItem:[NSMenuItem separatorItem]];
+			separate = NO;
+			NSString *name = [self localizedNameForKey:self.availableEncodingsNames[i]];
+			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:name action:anAction keyEquivalent:@""];
+			if (aTarget)
+				item.target = aTarget;
+			item.tag = (NSInteger)_availableEncodings[i].nsEnc;
+			[menu addItem:item];
+		}
 	}
 }
 

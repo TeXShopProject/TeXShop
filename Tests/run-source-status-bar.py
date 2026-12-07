@@ -79,8 +79,9 @@ MUTATIONS = {
     # The encoding menu has no title.
     'menu-no-title': ('TSDocument.m#install', '        [menu addItem: [NSMenuItem sectionHeaderWithTitle:', '        if (0) [menu addItem: [NSMenuItem sectionHeaderWithTitle:'),
     # The encodings in the order of the list, with no groups.
-    'menu-no-groups': ('TSDocument.m#install', '        [[TSEncodingSupport sharedInstance] addGroupedEncodingsToMenu: menu];\n',
-                       '        [[TSEncodingSupport sharedInstance] addEncodingsToMenu: menu withTarget: nil action: NULL];\n'),
+    'menu-no-groups': ('TSEncodingSupport.m', '\t\t\t\t[menu addItem:[NSMenuItem separatorItem]];\n', ''),
+    # UTF-8 in no group: it comes last, in a group of its own.
+    'menu-utf8-in-no-group': ('TSEncodingSupport.m', '\tkCFStringEncodingUTF8,\n\tkCFStringEncodingInvalidId,\n', ''),
     # A bar put in a window does not ask for the encoding.
     'encoding-not-asked': ('TSSourceStatusBar.m', '    if (self.updateEncoding)\n        self.updateEncoding();\n', ''),
 }
@@ -91,7 +92,7 @@ parser.add_argument('--images', type=Path, help='write offscreen pictures of the
 parser.add_argument('--perf', action='store_true', help='measure typing into a 5 MB document')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-names = ('TSStatusBarCounting.m', 'TSSourceStatusBar.m', 'TSDocumentWindowGlass.m', 'TSDocument.m', 'TSAppDelegate.m')
+names = ('TSStatusBarCounting.m', 'TSSourceStatusBar.m', 'TSDocumentWindowGlass.m', 'TSDocument.m', 'TSAppDelegate.m', 'TSEncodingSupport.m')
 text = {name: source_file(root, name).read_text(encoding='utf-8', errors='surrogateescape') for name in names}
 document = text['TSDocument.m']
 
@@ -819,7 +820,7 @@ int main(int argc, char **argv) { @autoreleasepool {
                .replace('SPLITMETHOD', fragments['split'] + '\n' + fragments['splitside']).replace('SETTEXTMETHOD', fragments['settext'])
                .replace('FILEDATEMETHOD', fragments['filedate'].replace('[super setFileModificationDate:date];', ''))
                .replace('TOGGLEMETHOD', fragments['toggle']).replace('VALIDATEMETHOD', fragments['validate'])
-               .replace('ENCODINGMENU', encoding_menu_fixture(root)))
+               .replace('ENCODINGMENU', encoding_menu_fixture(root, text['TSEncodingSupport.m'])))
     if not args.mutation:
         checked = [(k, document if k not in ('toggle', 'validate') else text['TSAppDelegate.m'], v) for k, v in originals.items() if k != 'filedate']
         verify_embedded(program, checked)

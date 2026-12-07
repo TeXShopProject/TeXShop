@@ -58,11 +58,9 @@ typedef NS_ENUM(NSInteger, TSByteOrderMark) {
 - (NSString *)localizedNameForKey: (NSString *)key;
 - (NSString *)localizedNameForStringEncoding: (NSStringEncoding)encoding;
 
-// Add a (localized) list of available encodings to the given menu. The tag of each menu item
-// will equal the corresponding NSStringEncoding.
+// Add a (localized) list of available encodings to the given menu, in groups by kind with a separator
+// between them. The tag of each menu item will equal the corresponding NSStringEncoding.
 - (void)addEncodingsToMenu:(NSMenu *)menu withTarget:(id)aTarget action:(SEL)anAction;
-// The same items, with no target or action, in groups by kind separated by separators.
-- (void)addGroupedEncodingsToMenu:(NSMenu *)menu;
 
 // Choose the encoding of a file that has no encoding magic comment: a byte order mark,
 // 7-bit text, an encoding recorded by another application, UTF-8, the preferred encoding,

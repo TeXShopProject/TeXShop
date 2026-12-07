@@ -1,8 +1,9 @@
 """Extract the production encoding menu population, without unrelated document I/O."""
 import re
 
-def encoding_menu_fixture(root):
-    source = (root/'Sources/App/TSEncodingSupport.m').read_text(encoding='latin1')
+def encoding_menu_fixture(root, source=None):
+    if source is None:
+        source = (root/'Sources/App/TSEncodingSupport.m').read_text(encoding='latin1')
     def method(signature):
         start = source.index(signature)
         return source[start:source.index('\n}', start)+2]
@@ -13,7 +14,6 @@ def encoding_menu_fixture(root):
 @interface EncodingMenuFixture : NSObject
 @property (strong) NSArray *availableEncodingsNames;
 - (void)addEncodingsToMenu:(NSMenu *)menu withTarget:(id)target action:(SEL)action;
-- (void)addGroupedEncodingsToMenu:(NSMenu *)menu;
 @end
 @implementation EncodingMenuFixture
 - (instancetype)init {
@@ -22,4 +22,4 @@ def encoding_menu_fixture(root):
  for(NSUInteger i=0;i<ARRAYSIZE(_availableEncodings);i++) _availableEncodings[i].nsEnc=CFStringConvertEncodingToNSStringEncoding(_availableEncodings[i].cfEnc);
  return self;
 }
-"""+method('- (NSString *)localizedNameForKey:')+'\n'+method('- (void)addEncodingsToMenu:')+'\n'+method('- (void)addGroupedEncodingsToMenu:')+'\n@end\n'
+"""+method('- (NSString *)localizedNameForKey:')+'\n'+method('- (void)addEncodingsToMenu:')+'\n@end\n'
