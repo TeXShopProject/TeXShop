@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Shared by the controller's files; not for other classes.
 #import "TSAdvancedFindController.h"
-#import "TSRegexTextFind.h"
+#import "TSRegexSearch.h"
 #import "TSAdvancedFindTask.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -12,7 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface TSAdvancedFindController (Shared)
 - (void)report:(NSString *)message isError:(BOOL)isError;
-- (nullable TSRegexTextFind *)textFindForTextView:(NSTextView *)textView inSelection:(BOOL)inSelection quiet:(BOOL)quiet;
+- (nullable TSRegexSearch *)searchForTextView:(NSTextView *)textView inSelection:(BOOL)inSelection quiet:(BOOL)quiet;
 - (BOOL)applyReplacements:(NSArray<TSRegexFindReplacement *> *)replacements
                toTextView:(NSTextView *)textView
            selectedRanges:(nullable NSArray<NSValue *> *)selectedRanges

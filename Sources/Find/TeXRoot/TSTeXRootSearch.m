@@ -3,7 +3,7 @@
 #import "TSRegexFindPattern.h"
 #import "TSRegexMultipleReplace.h"
 #import "TSRegexReplacementRule.h"
-#import "TSRegexTextFind.h"
+#import "TSRegexSearch.h"
 
 static BOOL TSIsLineBreak(unichar c)
 {
@@ -758,9 +758,9 @@ static TSTeXRootSearchItem *TSMatchItem(NSString *text, NSRange match, NSString 
 {
     if (source.openDocument) {
         NSString *lineEnding = source.lineEnding;
-        return lineEnding ? TSRegexStringByReplacingLineEndings(replacement, lineEnding) : replacement;
+        return lineEnding ? TSRegexStringWithLineEnding(replacement, lineEnding) : replacement;
     }
-    return TSRegexStringByReplacingLineEndings(replacement, [self lineEndingAtIndex:index inText:text]);
+    return TSRegexStringWithLineEnding(replacement, [self lineEndingAtIndex:index inText:text]);
 }
 
 + (nullable TSTeXRootSearchResult *)searchSources:(NSArray<TSTeXRootSearchSource *> *)sources
@@ -827,7 +827,7 @@ static TSTeXRootSearchItem *TSMatchItem(NSString *text, NSRange match, NSString 
     NSString *queryFindString = query.findString;
     if (!queryFindString)
         return @[];
-    NSString *findString = lineEnding ? TSRegexStringByReplacingLineEndings(queryFindString, lineEnding) : queryFindString;
+    NSString *findString = lineEnding ? TSRegexStringWithLineEnding(queryFindString, lineEnding) : queryFindString;
     TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:findString options:query.options error:NULL];
     if (!pattern)
         return @[];
@@ -894,7 +894,7 @@ static TSTeXRootSearchItem *TSMatchItem(NSString *text, NSRange match, NSString 
             return nil;
         if (!rule.enabled)
             continue;
-        NSString *findString = lineEnding ? TSRegexStringByReplacingLineEndings(rule.findString, lineEnding) : rule.findString;
+        NSString *findString = lineEnding ? TSRegexStringWithLineEnding(rule.findString, lineEnding) : rule.findString;
         TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:findString options:[set optionsForRule:rule] error:NULL];
         if (!pattern)
             continue;

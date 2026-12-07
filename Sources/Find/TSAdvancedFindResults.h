@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import <Cocoa/Cocoa.h>
-#import "TSRegexTextFind.h"
+#import "TSRegexSearch.h"
 
 @class TSAdvancedFindTextEdit;
 
@@ -30,13 +30,13 @@ NS_SWIFT_NAME(AdvancedFindResults)
 /// An item for every match of `find`, with its groups, or nil when cancelled. It uses Foundation only, so it can run
 /// on any queue (a live update runs it on a background queue). `progress` is called now and then with how far the
 /// search is and how many it found.
-+ (nullable NSArray<TSAdvancedFindResultItem *> *)itemsOfFind:(TSRegexTextFind *)find
++ (nullable NSArray<TSAdvancedFindResultItem *> *)itemsOfFind:(TSRegexSearch *)find
                                                   cancellation:(nullable BOOL (^)(void))isCancelled
                                                       progress:(nullable void (^)(double fraction, NSUInteger count))progress;
 /// Searches `find`'s string, which must be the text of `storage` now.
-- (instancetype)initWithTextStorage:(NSTextStorage *)storage find:(TSRegexTextFind *)find findString:(NSString *)findString;
+- (instancetype)initWithTextStorage:(NSTextStorage *)storage find:(TSRegexSearch *)find findString:(NSString *)findString;
 /// The items already made by +itemsOfFind:… in the text of `storage` as it is now.
-- (instancetype)initWithTextStorage:(NSTextStorage *)storage find:(TSRegexTextFind *)find findString:(NSString *)findString
+- (instancetype)initWithTextStorage:(NSTextStorage *)storage find:(TSRegexSearch *)find findString:(NSString *)findString
                               items:(NSArray<TSAdvancedFindResultItem *> *)items NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;

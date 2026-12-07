@@ -721,7 +721,7 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
 /// Replace All, undone at once.
 - (BOOL)replaceAllInTextView:(NSTextView *)textView inSelection:(BOOL)inSelection
 {
-    TSRegexTextFind *find = [self textFindForTextView:textView inSelection:inSelection quiet:NO];
+    TSRegexSearch *find = [self searchForTextView:textView inSelection:inSelection quiet:NO];
     if (!find)
         return NO; // already beeped and reported
     TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:self.settings.replaceString pattern:find.pattern
@@ -733,7 +733,7 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
     [self runTaskNamed:TSLocalized(@"AdvancedFind.ReplaceAll", @"Replace All") inTextView:textView work:^id _Nullable(TSAdvancedFindTask *task) {
         task.message = searching;
         // How far the search has come, and the matches found so far
-        return [find replaceAllWithTemplate:template cancellation:task.cancellation progress:^(double fraction, NSUInteger count) {
+        return [find replaceEveryMatchWithTemplate:template cancellation:task.cancellation progress:^(double fraction, NSUInteger count) {
             task.progress = fraction;
             task.message = [NSString localizedStringWithFormat:format, (unsigned long)count];
         }];
@@ -800,7 +800,7 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
 /// text is not highlighted: that is "Highlight All".
 - (BOOL)findAllInTextView:(NSTextView *)textView
 {
-    TSRegexTextFind *find = [self textFindForTextView:textView inSelection:self.settings.inSelection quiet:NO];
+    TSRegexSearch *find = [self searchForTextView:textView inSelection:self.settings.inSelection quiet:NO];
     NSTextStorage *storage = textView.textStorage;
     if (!find || !storage)
         return NO; // already beeped and reported

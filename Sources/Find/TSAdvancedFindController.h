@@ -35,7 +35,7 @@ typedef NS_ENUM(NSInteger, TSAdvancedFindAction) {
 } NS_SWIFT_NAME(AdvancedFindAction);
 
 /// Carries out find and replace in a text view: selection, undo, highlights and status messages.
-/// The computation itself is done by TSRegexTextFind.
+/// The computation itself is done by TSRegexSearch.
 NS_SWIFT_NAME(AdvancedFindController)
 /// The actions of the window of the TeX sources of a root. The item's title is set when it is validated.
 NS_SWIFT_NAME(TeXRootSearchActions)

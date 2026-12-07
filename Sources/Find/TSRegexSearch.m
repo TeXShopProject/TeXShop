@@ -1,39 +1,55 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-#import "TSRegexTextFind.h"
+#import "TSRegexSearch.h"
 
-NSString *TSRegexStringByReplacingLineEndings(NSString *string, NSString *lineEnding)
+#pragma mark Line endings
+
+/// The UTF-16 units that start a line break. CR LF is one break.
+static inline BOOL TSStartsLineBreak(unichar unit)
 {
-    // Most replaced texts have no line ending but the one asked for, and reading them is far quicker than replacing.
-    BOOL keepsLineFeeds = [lineEnding isEqualToString:@"\n"];
-    CFIndex length = (CFIndex)string.length;
-    CFStringInlineBuffer buffer;
-    CFStringInitInlineBuffer((__bridge CFStringRef)string, &buffer, CFRangeMake(0, length));
-    BOOL changes = NO;
-    for (CFIndex i = 0; i < length && !changes; i++) {
-        UniChar c = CFStringGetCharacterFromInlineBuffer(&buffer, i);
-        changes = c == '\r' || c == 0x0085 || c == 0x2028 || c == 0x2029 || (c == '\n' && !keepsLineFeeds);
+    switch (unit) {
+        case '\n': case '\r': case 0x0085: case 0x2028: case 0x2029:
+            return YES;
+        default:
+            return NO;
     }
-    if (!changes)
-        return [string copy];
-    static NSRegularExpression *lineEndings;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        lineEndings = [NSRegularExpression regularExpressionWithPattern:@"\\r\\n|[\\r\\n\\u0085\\u2028\\u2029]" options:0 error:NULL];
-    });
-    return [lineEndings stringByReplacingMatchesInString:string options:0 range:NSMakeRange(0, string.length)
-                                            withTemplate:[NSRegularExpression escapedTemplateForString:lineEnding]];
 }
 
-@implementation TSRegexTextFind
-
-- (nullable instancetype)initWithString:(NSString *)string
-                                pattern:(TSRegexFindPattern *)pattern
-                         selectedRanges:(NSArray<NSValue *> *)selectedRanges
-                            inSelection:(BOOL)inSelection
-                                  error:(NSError **)error
+NSString *TSRegexStringWithLineEnding(NSString *string, NSString *lineEnding)
 {
-    return [self initWithString:string pattern:pattern lineEnding:nil selectedRanges:selectedRanges inSelection:inSelection error:error];
+    NSUInteger length = string.length;
+    CFStringInlineBuffer buffer;
+    CFStringInitInlineBuffer((__bridge CFStringRef)string, &buffer, CFRangeMake(0, (CFIndex)length));
+    // A break already written as the line ending is left in place; the result is built only when one is not.
+    BOOL endingIsCRLF = [lineEnding isEqualToString:@"\r\n"];
+    unichar singleEnding = lineEnding.length == 1 ? [lineEnding characterAtIndex:0] : 0;
+    NSMutableString *_Nullable result = nil;
+    NSUInteger copiedUpTo = 0;
+    for (NSUInteger i = 0; i < length; i++) {
+        unichar unit = CFStringGetCharacterFromInlineBuffer(&buffer, (CFIndex)i);
+        if (!TSStartsLineBreak(unit))
+            continue;
+        BOOL isCRLF = unit == '\r' && i + 1 < length && CFStringGetCharacterFromInlineBuffer(&buffer, (CFIndex)i + 1) == '\n';
+        NSUInteger breakLength = isCRLF ? 2 : 1;
+        BOOL alreadyRight = isCRLF ? endingIsCRLF : (singleEnding != 0 && unit == singleEnding);
+        if (!alreadyRight) {
+            if (!result)
+                result = [NSMutableString stringWithCapacity:length + 16];
+            [result appendString:[string substringWithRange:NSMakeRange(copiedUpTo, i - copiedUpTo)]];
+            [result appendString:lineEnding];
+            copiedUpTo = i + breakLength;
+        }
+        i += breakLength - 1;
+    }
+    NSMutableString *rewritten = result;
+    if (!rewritten)
+        return [string copy];
+    [rewritten appendString:[string substringFromIndex:copiedUpTo]];
+    return rewritten;
 }
+
+#pragma mark - Search
+
+@implementation TSRegexSearch
 
 - (nullable instancetype)initWithString:(NSString *)string
                                 pattern:(TSRegexFindPattern *)pattern
@@ -45,217 +61,244 @@ NSString *TSRegexStringByReplacingLineEndings(NSString *string, NSString *lineEn
     NSParameterAssert(selectedRanges.count > 0);
     if (!(self = [super init]))
         return nil;
-    NSMutableArray<NSValue *> *scope = [NSMutableArray array];
-    if (inSelection) {
-        for (NSValue *value in selectedRanges)
-            if (value.rangeValue.length > 0)
-                [scope addObject:value];
-        if (scope.count == 0) {
-            if (error)
-                *error = [NSError errorWithDomain:TSRegexFindErrorDomain code:TSRegexFindErrorEmptySelection
-                                         userInfo:@{NSLocalizedDescriptionKey: NSLocalizedStringFromTable(@"There is no selection to search in.", @"AdvancedFindEngine", @"Searching in the selection while nothing is selected.")}];
-            return nil;
-        }
-        [scope sortUsingComparator:^NSComparisonResult(NSValue *a, NSValue *b) {
-            NSUInteger x = a.rangeValue.location, y = b.rangeValue.location;
-            return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : NSOrderedSame;
-        }];
-    } else {
-        [scope addObject:[NSValue valueWithRange:NSMakeRange(0, string.length)]];
-    }
     _string = [string copy];
     _pattern = pattern;
     _lineEnding = [lineEnding copy];
     _selectedRanges = [selectedRanges copy];
     _inSelection = inSelection;
-    _scopeRanges = scope;
+    if (!inSelection) {
+        _searchRanges = @[[NSValue valueWithRange:NSMakeRange(0, _string.length)]];
+        return self;
+    }
+    NSMutableArray<NSValue *> *parts = [NSMutableArray arrayWithCapacity:selectedRanges.count];
+    for (NSValue *value in selectedRanges)
+        if (value.rangeValue.length > 0)
+            [parts addObject:value];
+    if (parts.count == 0) {
+        if (error) {
+            NSString *message = NSLocalizedStringFromTable(@"There is no selection to search in.", @"AdvancedFindEngine", @"Searching in the selection while nothing is selected.");
+            *error = [NSError errorWithDomain:TSRegexFindErrorDomain code:TSRegexFindErrorEmptySelection userInfo:@{NSLocalizedDescriptionKey: message}];
+        }
+        return nil;
+    }
+    [parts sortUsingComparator:^NSComparisonResult(NSValue *a, NSValue *b) {
+        NSUInteger x = a.rangeValue.location, y = b.rangeValue.location;
+        return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : NSOrderedSame;
+    }];
+    _searchRanges = parts;
     return self;
 }
 
-- (nullable NSArray<NSValue *> *)matchRangesWithCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+- (nullable instancetype)initWithString:(NSString *)string
+                                pattern:(TSRegexFindPattern *)pattern
+                         selectedRanges:(NSArray<NSValue *> *)selectedRanges
+                            inSelection:(BOOL)inSelection
+                                  error:(NSError **)error
 {
-    // Once isCancelled has said YES, the search is cancelled whatever it says later.
-    __block BOOL cancelled = NO;
-    BOOL (^cancellation)(void) = isCancelled ? ^BOOL { return cancelled || (cancelled = isCancelled()); } : nil;
-    NSMutableArray<NSValue *> *matches = [NSMutableArray array];
-    for (NSValue *scope in self.scopeRanges) {
-        [self.pattern enumerateMatchesInString:self.string range:scope.rangeValue cancellation:cancellation usingBlock:^(NSRange matchRange, NSTextCheckingResult *result, BOOL *stop) {
-            [matches addObject:[NSValue valueWithRange:matchRange]];
-        }];
-        if (cancellation && cancellation())
-            return nil;
-    }
-    return matches;
+    return [self initWithString:string pattern:pattern lineEnding:nil selectedRanges:selectedRanges inSelection:inSelection error:error];
 }
 
-- (nullable NSArray<NSValue *> *)matchRangesWithGroupRanges:(NSData *_Nullable *_Nonnull)groupRanges
-                                               cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+/// The first selected range, from which Find Next, Find Previous and Replace start.
+- (NSRange)primarySelection
 {
-    // The groups as plain ranges: there may be hundreds of thousands of matches.
-    NSUInteger groupCount = self.pattern.numberOfCaptureGroups;
-    NSMutableArray<NSValue *> *matches = [NSMutableArray array];
-    NSMutableData *groups = [NSMutableData data];
-    for (NSValue *scope in self.scopeRanges) {
-        [self.pattern enumerateMatchesInString:self.string range:scope.rangeValue cancellation:isCancelled usingBlock:^(NSRange matchRange, NSTextCheckingResult *result, BOOL *stop) {
-            [matches addObject:[NSValue valueWithRange:matchRange]];
-            for (NSUInteger k = 1; k <= groupCount; k++) {
-                NSRange group = k < result.numberOfRanges ? [result rangeAtIndex:k] : NSMakeRange(NSNotFound, 0);
-                [groups appendBytes:&group length:sizeof group];
-            }
+    return self.selectedRanges.firstObject.rangeValue;
+}
+
+#pragma mark Matches
+
+/// Walks the matches of every search range in order. NO when the walk was cancelled; a stop asked by `visit` is not one.
+- (BOOL)walkMatchesAskingCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                                visit:(void (NS_NOESCAPE ^)(NSRange match, NSTextCheckingResult *_Nullable result, BOOL *stop))visit
+{
+    // Once the caller has said YES, it is not asked again and the walk is over.
+    __block BOOL cancelled = NO;
+    BOOL (^question)(void) = isCancelled ? ^BOOL { if (!cancelled) cancelled = isCancelled(); return cancelled; } : nil;
+    __block BOOL stopped = NO;
+    for (NSValue *part in self.searchRanges) {
+        [self.pattern enumerateMatchesInString:self.string range:part.rangeValue cancellation:question
+                                    usingBlock:^(NSRange match, NSTextCheckingResult *_Nullable result, BOOL *stop) {
+            visit(match, result, &stopped);
+            *stop = stopped;
         }];
-        if (isCancelled && isCancelled()) {
-            *groupRanges = nil;
-            return nil;
-        }
+        if (cancelled)
+            return NO;
+        if (stopped)
+            break;
     }
-    *groupRanges = groups;
-    return matches;
+    return YES;
+}
+
+/// The ranges of capture groups 1…n of a match; plain text has none.
+static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Nullable result, NSUInteger groupCount)
+{
+    for (NSUInteger group = 1; group <= groupCount; group++) {
+        NSRange range = result && group < result.numberOfRanges ? [result rangeAtIndex:group] : NSMakeRange(NSNotFound, 0);
+        [data appendBytes:&range length:sizeof range];
+    }
+}
+
+- (nullable NSArray<NSValue *> *)findAllWithCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+{
+    NSMutableArray<NSValue *> *found = [NSMutableArray array];
+    BOOL complete = [self walkMatchesAskingCancellation:isCancelled visit:^(NSRange match, NSTextCheckingResult *_Nullable result, BOOL *stop) {
+        [found addObject:[NSValue valueWithRange:match]];
+    }];
+    return complete ? found : nil;
+}
+
+- (nullable NSArray<NSValue *> *)findAllWithGroupRanges:(NSData *_Nullable *_Nonnull)groupRanges
+                                           cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+{
+    NSUInteger groupCount = self.pattern.numberOfCaptureGroups;
+    NSMutableArray<NSValue *> *found = [NSMutableArray array];
+    NSMutableData *groups = [NSMutableData data];
+    BOOL complete = [self walkMatchesAskingCancellation:isCancelled visit:^(NSRange match, NSTextCheckingResult *_Nullable result, BOOL *stop) {
+        [found addObject:[NSValue valueWithRange:match]];
+        TSAppendGroupRanges(groups, result, groupCount);
+    }];
+    *groupRanges = complete ? groups : nil;
+    return complete ? found : nil;
 }
 
 - (void)enumerateMatchesWithCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
-                              usingBlock:(void (NS_NOESCAPE ^)(NSArray<NSValue *> *, BOOL *))block
+                              usingBlock:(void (NS_NOESCAPE ^)(NSArray<NSValue *> *ranges, BOOL *stop))block
 {
-    __block BOOL stopped = NO;
-    for (NSValue *scope in self.scopeRanges) {
-        [self.pattern enumerateMatchesInString:self.string range:scope.rangeValue cancellation:isCancelled usingBlock:^(NSRange matchRange, NSTextCheckingResult *result, BOOL *stop) {
-            NSMutableArray<NSValue *> *ranges = [NSMutableArray arrayWithObject:[NSValue valueWithRange:matchRange]];
-            for (NSUInteger k = 1; k < result.numberOfRanges; k++)
-                [ranges addObject:[NSValue valueWithRange:[result rangeAtIndex:k]]];
-            block(ranges, stop);
-            stopped = *stop;
-        }];
-        if (stopped || (isCancelled && isCancelled()))
-            return;
-    }
+    NSUInteger groupCount = self.pattern.numberOfCaptureGroups;
+    [self walkMatchesAskingCancellation:isCancelled visit:^(NSRange match, NSTextCheckingResult *_Nullable result, BOOL *stop) {
+        NSMutableArray<NSValue *> *ranges = [NSMutableArray arrayWithObject:[NSValue valueWithRange:match]];
+        for (NSUInteger group = 1; group <= groupCount; group++)
+            [ranges addObject:[NSValue valueWithRange:result && group < result.numberOfRanges ? [result rangeAtIndex:group] : NSMakeRange(NSNotFound, 0)]];
+        block(ranges, stop);
+    }];
 }
 
-- (NSRange)nextMatchInRanges:(NSArray<NSValue *> *)matches
-                     forward:(BOOL)forward
-          includingSelection:(BOOL)includingSelection
-                       wraps:(BOOL)wraps
-                     wrapped:(nullable BOOL *)wrapped
+#pragma mark Find Next and Previous
+
+- (NSRange)rangeToSelectAmongMatches:(NSArray<NSValue *> *)matches
+                             forward:(BOOL)forward
+                    acceptsSelection:(BOOL)acceptsSelection
+                          wrapAround:(BOOL)wrapAround
+                             didWrap:(nullable BOOL *)didWrap
 {
-    if (wrapped)
-        *wrapped = NO;
-    if (matches.count == 0)
-        return NSMakeRange(NSNotFound, 0);
+    if (didWrap)
+        *didWrap = NO;
+    // Limited to the selection, every match is inside it: Find Next starts at its beginning, Find Previous at its end.
     if (self.inSelection)
-        return (forward ? matches.firstObject : matches.lastObject).rangeValue;
-    NSRange selection = self.selectedRanges.firstObject.rangeValue;
-    if (forward) {
-        NSUInteger start = includingSelection ? selection.location : NSMaxRange(selection);
-        for (NSValue *value in matches) {
-            NSRange match = value.rangeValue;
-            // An empty match at the caret is skipped, or the search would never move.
-            if (match.location >= start && !(!includingSelection && NSEqualRanges(match, selection)))
-                return match;
-        }
-    } else {
-        NSUInteger start = includingSelection ? NSMaxRange(selection) : selection.location;
-        for (NSValue *value in matches.reverseObjectEnumerator) {
-            NSRange match = value.rangeValue;
-            if (NSMaxRange(match) <= start && !NSEqualRanges(match, selection))
-                return match;
-        }
-    }
-    if (!wraps)
+        return matches.count == 0 ? NSMakeRange(NSNotFound, 0) : (forward ? matches.firstObject : matches.lastObject).rangeValue;
+    NSRange selection = [self primarySelection];
+    // Whether a match lies beyond the selection in the direction of the search. The selection itself never does,
+    // unless a typed search may keep it; a match that ends with the selection does when searching backwards then.
+    BOOL (^ahead)(NSRange) = ^BOOL(NSRange match) {
+        if (forward)
+            return acceptsSelection ? match.location >= selection.location
+                                    : match.location >= NSMaxRange(selection) && !NSEqualRanges(match, selection);
+        NSUInteger limit = acceptsSelection ? NSMaxRange(selection) : selection.location;
+        return NSMaxRange(match) <= limit && !NSEqualRanges(match, selection);
+    };
+    NSEnumerationOptions order = forward ? 0 : NSEnumerationReverse;
+    NSUInteger index = [matches indexOfObjectWithOptions:order passingTest:^BOOL(NSValue *value, NSUInteger i, BOOL *stop) {
+        return ahead(value.rangeValue);
+    }];
+    if (index != NSNotFound)
+        return matches[index].rangeValue;
+    if (!wrapAround || matches.count == 0)
         return NSMakeRange(NSNotFound, 0);
-    if (wrapped)
-        *wrapped = YES;
+    if (didWrap)
+        *didWrap = YES;
     return (forward ? matches.firstObject : matches.lastObject).rangeValue;
 }
 
-- (NSString *)normalizedLineEndings:(NSString *)text
+#pragma mark Replacing
+
+/// The text that a template gives for a match, in the document's line ending when there is one.
+- (NSString *)textReplacingMatch:(NSRange)match result:(nullable NSTextCheckingResult *)result
+                    templateUsed:(TSRegexReplacementTemplate *)replacementTemplate previousMatchEnd:(NSUInteger)previousMatchEnd
 {
-    NSString *_Nullable lineEnding = self.lineEnding;
-    if (lineEnding != nil) {
-        NSString *ending = lineEnding;
-        return TSRegexStringByReplacingLineEndings(text, ending);
-    }
-    return text;
+    NSString *text = [replacementTemplate replacementForMatchRange:match result:result inString:self.string previousMatchEnd:previousMatchEnd];
+    return self.lineEnding ? TSRegexStringWithLineEnding(text, (NSString *)self.lineEnding) : text;
 }
 
-- (nullable TSRegexFindReplacement *)replacementInSelectionWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
+- (nullable TSRegexFindReplacement *)replacementOfSelectedMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
 {
-    NSRange selection = self.selectedRanges.firstObject.rangeValue;
-    __block TSRegexFindReplacement *replacement = nil;
-    [self.pattern enumerateMatchesInString:self.string range:selection cancellation:nil usingBlock:^(NSRange matchRange, NSTextCheckingResult *result, BOOL *stop) {
-        NSString *text = [self normalizedLineEndings:[replacementTemplate replacementForMatchRange:matchRange result:result inString:self.string previousMatchEnd:selection.location]];
-        replacement = [[TSRegexFindReplacement alloc] initWithRange:matchRange string:text];
+    NSRange selection = [self primarySelection];
+    __block NSRange first = NSMakeRange(NSNotFound, 0);
+    __block NSTextCheckingResult *_Nullable firstResult = nil;
+    [self.pattern enumerateMatchesInString:self.string range:selection cancellation:nil
+                                usingBlock:^(NSRange match, NSTextCheckingResult *_Nullable result, BOOL *stop) {
+        first = match;
+        firstResult = result;
         *stop = YES;
     }];
-    return replacement;
+    if (first.location == NSNotFound)
+        return nil;
+    NSString *text = [self textReplacingMatch:first result:firstResult templateUsed:replacementTemplate previousMatchEnd:selection.location];
+    return [[TSRegexFindReplacement alloc] initWithRange:first string:text];
 }
 
-- (nullable TSRegexReplaceAllResult *)replaceAllWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
-                                                cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+- (nullable TSRegexReplaceAllResult *)replaceEveryMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
+                                                       cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
 {
-    return [self replaceAllWithTemplate:replacementTemplate cancellation:isCancelled progress:nil];
+    return [self replaceEveryMatchWithTemplate:replacementTemplate cancellation:isCancelled progress:nil];
 }
 
-- (nullable TSRegexReplaceAllResult *)replaceAllWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
-                                                cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
-                                                    progress:(nullable void (NS_NOESCAPE ^)(double, NSUInteger))progress
+- (nullable TSRegexReplaceAllResult *)replaceEveryMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
+                                                       cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                                                           progress:(nullable void (NS_NOESCAPE ^)(double fractionCompleted, NSUInteger numberOfMatches))progress
 {
-    // Once isCancelled has said YES, the search is cancelled whatever it says later.
-    __block BOOL cancelled = NO;
-    BOOL (^cancellation)(void) = isCancelled ? ^BOOL { return cancelled || (cancelled = isCancelled()); } : nil;
     NSString *string = self.string;
-    NSUInteger scopeLength = 0;
-    for (NSValue *scopeValue in self.scopeRanges)
-        scopeLength += scopeValue.rangeValue.length;
-    __block NSUInteger searched = 0;    // Characters of the finished scope ranges.
-    // Every report follows a poll of isCancelled that returned NO.
-    void (^report)(NSUInteger, NSUInteger) = ^(NSUInteger searchedNow, NSUInteger matches) {
-        if (progress)
-            progress(scopeLength > 0 ? (double)searchedNow / (double)scopeLength : 1.0, matches);
+    NSArray<NSValue *> *parts = self.searchRanges;
+    NSUInteger searchedLength = 0;
+    for (NSValue *part in parts)
+        searchedLength += part.rangeValue.length;
+    // Once the caller has said YES, it is not asked again and nothing more is told.
+    __block BOOL cancelled = NO;
+    BOOL (^question)(void) = isCancelled ? ^BOOL { if (!cancelled) cancelled = isCancelled(); return cancelled; } : nil;
+    // `done` characters of the search ranges have been searched and `found` matches found.
+    void (^tell)(NSUInteger, NSUInteger) = ^(NSUInteger done, NSUInteger found) {
+        if (progress && !cancelled)
+            progress(searchedLength ? (double)done / (double)searchedLength : 1.0, found);
     };
-    NSMutableArray<TSRegexFindReplacement *> *replacements = [NSMutableArray array];
-    NSMutableArray<NSValue *> *selectedRanges = [NSMutableArray array];
-    // Only a match whose length changes moves the text after it. Kept so a caret can stay on the same character.
+
+    NSMutableArray<TSRegexFindReplacement *> *changedParts = [NSMutableArray array];
+    NSMutableArray<NSValue *> *_Nullable newSelection = self.inSelection ? [NSMutableArray array] : nil;
     NSMutableData *edits = [NSMutableData data];
-    __block NSUInteger total = 0;
-    NSInteger offset = 0;
-    for (NSValue *scopeValue in self.scopeRanges) {
-        NSRange scope = scopeValue.rangeValue;
-        // Build each scope's new text in order; replacing in place would move the rest at every match.
-        NSMutableString *scopeText = [NSMutableString string];
-        __block NSUInteger location = scope.location;
-        __block NSUInteger count = 0;
-        [self.pattern enumerateMatchesInString:string range:scope cancellation:cancellation usingBlock:^(NSRange matchRange, NSTextCheckingResult *result, BOOL *stop) {
-            [scopeText appendString:[string substringWithRange:NSMakeRange(location, matchRange.location - location)]];
-            NSString *inserted = [self normalizedLineEndings:[replacementTemplate replacementForMatchRange:matchRange result:result inString:string previousMatchEnd:location]];
-            [scopeText appendString:inserted];
-            if (inserted.length != matchRange.length) {
-                TSRegexMatchEdit edit = {matchRange.location, matchRange.length, (NSInteger)inserted.length - (NSInteger)matchRange.length};
+    __block NSUInteger found = 0;
+    NSUInteger doneBefore = 0;
+    NSInteger growth = 0; // how much longer the text has become in the parts before this one
+    for (NSUInteger index = 0; index < parts.count; index++) {
+        NSRange part = parts[index].rangeValue;
+        NSMutableString *rewritten = [NSMutableString string];
+        __block NSUInteger copiedUpTo = part.location;
+        __block NSUInteger foundHere = 0;
+        [self.pattern enumerateMatchesInString:string range:part cancellation:question
+                                    usingBlock:^(NSRange match, NSTextCheckingResult *_Nullable result, BOOL *stop) {
+            [rewritten appendString:[string substringWithRange:NSMakeRange(copiedUpTo, match.location - copiedUpTo)]];
+            NSString *text = [self textReplacingMatch:match result:result templateUsed:replacementTemplate previousMatchEnd:copiedUpTo];
+            [rewritten appendString:text];
+            if (text.length != match.length) {
+                TSRegexMatchEdit edit = {match.location, match.length, (NSInteger)text.length - (NSInteger)match.length};
                 [edits appendBytes:&edit length:sizeof edit];
             }
-            location = NSMaxRange(matchRange);
-            count++;
-            if ((total + count) % 256 == 0)
-                report(searched + (location - scope.location), total + count);
+            copiedUpTo = NSMaxRange(match);
+            foundHere++;
+            if ((found + foundHere) % 256 == 0)
+                tell(doneBefore + (copiedUpTo - part.location), found + foundHere);
         }];
-        if (cancellation && cancellation())
+        if (cancelled)
             return nil;
-        [scopeText appendString:[string substringWithRange:NSMakeRange(location, NSMaxRange(scope) - location)]];
-        total += count;
-        searched += scope.length;
-        if (scopeValue != self.scopeRanges.lastObject)
-            report(searched, total);
-        // Literal comparison catches changes between canonically equivalent texts.
-        if (count > 0 && (scopeText.length != scope.length || [scopeText compare:[string substringWithRange:scope] options:NSLiteralSearch] != NSOrderedSame))
-            [replacements addObject:[[TSRegexFindReplacement alloc] initWithRange:scope string:scopeText]];
-        if (self.inSelection) {
-            [selectedRanges addObject:[NSValue valueWithRange:NSMakeRange((NSUInteger)((NSInteger)scope.location + offset), scopeText.length)]];
-            offset += (NSInteger)scopeText.length - (NSInteger)scope.length;
-        }
+        found += foundHere;
+        [rewritten appendString:[string substringWithRange:NSMakeRange(copiedUpTo, NSMaxRange(part) - copiedUpTo)]];
+        // A replacement that gives back the same characters changes nothing, and is not made.
+        if (foundHere > 0 && ![rewritten isEqualToString:[string substringWithRange:part]])
+            [changedParts addObject:[[TSRegexFindReplacement alloc] initWithRange:part string:rewritten]];
+        [newSelection addObject:[NSValue valueWithRange:NSMakeRange((NSUInteger)((NSInteger)part.location + growth), rewritten.length)]];
+        growth += (NSInteger)rewritten.length - (NSInteger)part.length;
+        doneBefore += part.length;
+        if (index + 1 < parts.count)
+            tell(doneBefore, found);
     }
-    if (progress)
-        progress(1.0, total);
-    return [[TSRegexReplaceAllResult alloc] initWithReplacements:replacements
-                                                  selectedRanges:self.inSelection ? selectedRanges : nil
-                                                 numberOfMatches:total
-                                                      matchEdits:edits];
+    tell(searchedLength, found);
+    return [[TSRegexReplaceAllResult alloc] initWithReplacements:changedParts selectedRanges:newSelection numberOfMatches:found matchEdits:edits];
 }
 
 @end

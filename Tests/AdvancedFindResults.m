@@ -97,7 +97,7 @@ static TSAdvancedFindResults *FindAll(NSTextView *view, NSString *findString, TS
 {
     NSError *error = nil;
     TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:findString options:options error:&error];
-    TSRegexTextFind *find = pattern ? [[TSRegexTextFind alloc] initWithString:view.string pattern:pattern lineEnding:nil
+    TSRegexSearch *find = pattern ? [[TSRegexSearch alloc] initWithString:view.string pattern:pattern lineEnding:nil
                                                                selectedRanges:view.selectedRanges inSelection:inSelection error:&error] : nil;
     if (!find) { // the tests below cannot go on
         fprintf(stderr, "FAIL: find all of %s: %s\n", findString.UTF8String, error.localizedDescription.UTF8String);

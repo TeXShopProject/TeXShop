@@ -2,13 +2,13 @@
 // templates on simple patterns that Onigmo and ICU match alike. Foundation and OgreKit only.
 #import <Foundation/Foundation.h>
 #import <OgreKit/OGRegularExpression.h>
-#import "TSRegexTextFind.h"
+#import "TSRegexSearch.h"
 
 static NSString *Ours(NSString *find, NSString *replace, NSString *text)
 {
     TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:find options:TSRegexFindRegularExpression error:NULL];
-    TSRegexTextFind *finder = [[TSRegexTextFind alloc] initWithString:text pattern:pattern selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
-    TSRegexReplaceAllResult *result = [finder replaceAllWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:replace pattern:pattern syntax:TSRegexReplacementSyntaxOgreKit] cancellation:nil];
+    TSRegexSearch *finder = [[TSRegexSearch alloc] initWithString:text pattern:pattern selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
+    TSRegexReplaceAllResult *result = [finder replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:replace pattern:pattern syntax:TSRegexReplacementSyntaxOgreKit] cancellation:nil];
     NSMutableString *output = [text mutableCopy];
     for (TSRegexFindReplacement *replacement in result.replacements.reverseObjectEnumerator)
         [output replaceCharactersInRange:replacement.range withString:replacement.string];

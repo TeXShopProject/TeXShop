@@ -2,7 +2,7 @@
 #import "TSAdvancedFindController+Private.h"
 #import "TSAdvancedFindMatchCache.h"
 #import "TSAdvancedFindHighlights.h"
-#import "TSRegexTextFind.h"
+#import "TSRegexSearch.h"
 #import "TSAdvancedFindTextView.h"
 
 /// The panel's own strings are in AdvancedFind.strings; the engine's error messages in AdvancedFindEngine.strings.
@@ -151,8 +151,8 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
             // A replacement is noted as a replacement only; the search for the next match that follows it is not noted.
             {
                 BOOL replaced = [self replaceInTextView:textView quietly:YES];
-                if (!replaced && ![self textFindForTextView:textView inSelection:NO quiet:YES])
-                    return [self textFindForTextView:textView inSelection:NO quiet:NO] != nil;
+                if (!replaced && ![self searchForTextView:textView inSelection:NO quiet:YES])
+                    return [self searchForTextView:textView inSelection:NO quiet:NO] != nil;
                 return [self findForward:YES inTextView:textView includingSelection:NO quiet:NO notes:!replaced];
             }
         case TSAdvancedFindActionReplaceAll:
@@ -214,16 +214,16 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
         self.stringsChangedHandler();
 }
 
-- (nullable TSRegexTextFind *)textFindForTextView:(NSTextView *)textView inSelection:(BOOL)inSelection quiet:(BOOL)quiet
+- (nullable TSRegexSearch *)searchForTextView:(NSTextView *)textView inSelection:(BOOL)inSelection quiet:(BOOL)quiet
 {
     NSError *error = nil;
     // The find string is put into the document's line ending, as the replaced text is (CotEditor does the same).
     NSString *lineEnding = self.lineEndingHandler ? self.lineEndingHandler(textView) : nil;
-    NSString *findString = lineEnding ? TSRegexStringByReplacingLineEndings(self.settings.findString, lineEnding) : self.settings.findString;
+    NSString *findString = lineEnding ? TSRegexStringWithLineEnding(self.settings.findString, lineEnding) : self.settings.findString;
     TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:findString options:self.settings.options error:&error];
     NSArray<NSValue *> *selection = textView.selectedRanges;
-    TSRegexTextFind *find = pattern ? [[TSRegexTextFind alloc] initWithString:textView.string pattern:pattern lineEnding:lineEnding
-                                                               selectedRanges:selection inSelection:inSelection error:&error] : nil;
+    TSRegexSearch *find = pattern ? [[TSRegexSearch alloc] initWithString:textView.string pattern:pattern lineEnding:lineEnding
+                                                           selectedRanges:selection inSelection:inSelection error:&error] : nil;
     if (!find && !quiet) {
         self.beepHandler();
         if (error.code == TSRegexFindErrorInvalidPattern && self.showPanelHandler)
@@ -258,18 +258,18 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
 {
     TSAdvancedFindRecentSearch *search = notes ? [self.settings currentSearchReplacing:NO] : nil;
     // Next and previous always search the whole text; "in selection" applies to the actions on all matches.
-    TSRegexTextFind *find = [self textFindForTextView:textView inSelection:NO quiet:quiet];
+    TSRegexSearch *find = [self searchForTextView:textView inSelection:NO quiet:quiet];
     if (!find)
         return NO;
     if (self.settings.startsFromTop && forward) {
-        find = [[TSRegexTextFind alloc] initWithString:find.string pattern:find.pattern lineEnding:find.lineEnding
-                                        selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
+        find = [[TSRegexSearch alloc] initWithString:find.string pattern:find.pattern lineEnding:find.lineEnding
+                                      selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
         includingSelection = YES;
         self.settings.startsFromTop = NO;
     }
     NSArray<NSValue *> *matches = [self matchesOfFind:find inTextView:textView];
     BOOL wrapped = NO;
-    NSRange found = [find nextMatchInRanges:matches forward:forward includingSelection:includingSelection wraps:self.settings.wraps wrapped:&wrapped];
+    NSRange found = [find rangeToSelectAmongMatches:matches forward:forward acceptsSelection:includingSelection wrapAround:self.settings.wraps didWrap:&wrapped];
     [self.settings noteSearch:search];
     if (found.location == NSNotFound) {
         if (!quiet)
@@ -285,16 +285,16 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
 }
 
 /// The matches of `find`. A search of the whole text is kept in the text storage's cache, until the characters change.
-- (NSArray<NSValue *> *)matchesOfFind:(TSRegexTextFind *)find inTextView:(NSTextView *)textView
+- (NSArray<NSValue *> *)matchesOfFind:(TSRegexSearch *)find inTextView:(NSTextView *)textView
 {
     NSTextStorage *storage = textView.textStorage;
     if (find.isInSelection || !storage)
-        return [find matchRangesWithCancellation:nil] ?: @[];
+        return [find findAllWithCancellation:nil] ?: @[];
     TSAdvancedFindMatchCache *cache = [TSAdvancedFindMatchCache cacheForTextStorage:storage];
     NSString *key = [NSString stringWithFormat:@"%lu\x1f%@\x1f%@", (unsigned long)find.pattern.options, find.lineEnding ?: @"", find.pattern.findString];
     NSArray<NSValue *> *matches = [cache matchesForKey:key];
     if (!matches) {
-        matches = [find matchRangesWithCancellation:nil] ?: @[];
+        matches = [find findAllWithCancellation:nil] ?: @[];
         [cache setMatches:matches forKey:key];
     }
     return matches;
@@ -390,11 +390,11 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
 - (BOOL)replaceInTextView:(NSTextView *)textView quietly:(BOOL)quietly
 {
     TSAdvancedFindRecentSearch *search = [self.settings currentSearchReplacing:YES];
-    TSRegexTextFind *find = [self textFindForTextView:textView inSelection:NO quiet:quietly];
+    TSRegexSearch *find = [self searchForTextView:textView inSelection:NO quiet:quietly];
     if (!find)
         return NO;
     TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:self.settings.replaceString pattern:find.pattern syntax:self.settings.replacementSyntax];
-    TSRegexFindReplacement *replacement = [find replacementInSelectionWithTemplate:template];
+    TSRegexFindReplacement *replacement = [find replacementOfSelectedMatchWithTemplate:template];
     if (!replacement) {
         if (!quietly)
             self.beepHandler();
@@ -412,7 +412,7 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
 
 - (BOOL)selectAllInTextView:(NSTextView *)textView inSelection:(BOOL)inSelection
 {
-    TSRegexTextFind *find = [self textFindForTextView:textView inSelection:inSelection quiet:NO];
+    TSRegexSearch *find = [self searchForTextView:textView inSelection:inSelection quiet:NO];
     if (!find)
         return NO; // already beeped and reported
     NSArray<NSValue *> *matches = [self matchesOfFind:find inTextView:textView];
@@ -440,7 +440,7 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
 
 - (BOOL)highlightInTextView:(NSTextView *)textView
 {
-    TSRegexTextFind *find = [self textFindForTextView:textView inSelection:self.settings.inSelection quiet:NO];
+    TSRegexSearch *find = [self searchForTextView:textView inSelection:self.settings.inSelection quiet:NO];
     NSTextStorage *storage = textView.textStorage;
     if (!find || !storage)
         return NO;
@@ -449,7 +449,7 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
     if (groupCount > 0) {
         // The groups show in their colors, as in the list of Find All. The cache keeps the matches only.
         NSData *groups = nil;
-        matches = [find matchRangesWithGroupRanges:&groups cancellation:nil] ?: @[];
+        matches = [find findAllWithGroupRanges:&groups cancellation:nil] ?: @[];
         [[TSAdvancedFindHighlights highlightsForTextStorage:storage] setRanges:matches groupRanges:groups ?: [NSData data] groupCount:groups ? groupCount : 0];
     } else {
         matches = [self matchesOfFind:find inTextView:textView];
