@@ -24,7 +24,9 @@ of Increase Contrast; in use, in a window that is not the key window, and with t
   of one kind, as before, and the other one where they are not;
 - where the selected text is white (the system's selection in a dark window, in the view that has the keyboard of its
   window), the gray is the window's own, as before;
-- the text and the syntax colors are drawn as AppKit draws them: white there, their own everywhere else;
+- the selected text is drawn as there too: in a light window, a dark theme's selected text in the view that has the
+  keyboard of its window, under the system's selection, is white on the dark gray (the syntax colors too, and the red
+  of the console), as a dark window draws it; elsewhere the text and the syntax colors keep their own;
 - the fields of the Advanced Find panel and of Find in Files of the Same Root sit in a box of the theme's kind
   (-fieldAppearance of TSAdvancedFindFieldStyle.m, compiled as it is), and so draw the gray of that kind;
 - the layout managers set the color of the drawing back as it was given after a fill in the other gray.
@@ -363,7 +365,7 @@ def check(output, items):
     by_name = {item['name']: item for item in items}
     rows = result['rows']
     assert len(rows) == len(items) * 4 * 4, len(rows)
-    counts = {'in use': 0, 'own gray': 0, 'other gray': 0}
+    counts = {'in use': 0, 'own gray': 0, 'other gray': 0, 'white there': 0}
     worst = {}
     for row in rows:
         item = by_name[row['name']]
@@ -381,15 +383,19 @@ def check(output, items):
         # The selected text: white under the system's selection in a dark window, in the view that has the keyboard of
         # its window (the window need not be the key window); otherwise as it is.
         white = item['system'] and dark and row['state'] < 2
-        drawn_text = mine['selectedText'] if white else text
+        # Not in use, the selection is drawn as a window of the theme's kind draws it, but where the text is white, and
+        # in the fields (AppKit's layout manager): the selected text too, white there under the system's selection.
+        own = white or item['layout'] == 2 or theme_dark == dark
+        emulated = item['system'] and row['state'] == 1 and not own and not dark
+        drawn_text = mine['selectedText'] if white else other['selectedText'] if emulated else text
         assert same(row['text'], drawn_text), (where, row, drawn_text)
-        assert same(row['syntax'], mine['selectedText'] if white else syntax), (where, row)
+        assert same(row['syntax'], drawn_text if white or emulated else syntax), (where, row)
         if row['state'] == 0:
             assert same(row['ground'], mine['selection'] if item['system'] else hexa(item['selection'])), (where, row)
             counts['in use'] += 1
             continue
         # Not in use: the gray of a window of the theme's kind; the window's own under white text and in the fields.
-        own = white or item['layout'] == 2 or theme_dark == dark
+        counts['white there'] += emulated
         expected = mine['gray'] if own else other['gray']
         assert same(row['ground'], expected), (where, row, expected)
         counts['own gray' if own else 'other gray'] += 1
@@ -403,9 +409,9 @@ def check(output, items):
                 assert worst[key] >= 8, (key, worst[key])
     for manager in (0, 1):
         assert worst['white on a middle gray / layout %d' % manager] >= 4.5, worst
-    assert counts['other gray'] > 0 and counts['own gray'] > 0 and counts['in use'] == len(items) * 4, counts
-    return 'PASS: %d drawings of %d text views; not in use, %d keep the window\'s gray and %d get the other one' % (
-        len(rows), len(items), counts['own gray'], counts['other gray'])
+    assert counts['other gray'] > 0 and counts['own gray'] > 0 and counts['white there'] > 0 and counts['in use'] == len(items) * 4, counts
+    return 'PASS: %d drawings of %d text views; not in use, %d keep the window\'s gray and %d get the other one, %d with white text' % (
+        len(rows), len(items), counts['own gray'], counts['other gray'], counts['white there'])
 
 
 def run(parts, label):
@@ -440,25 +446,29 @@ def run(parts, label):
 parts = {'header': header, 'layout': layout, 'find': find_layout, 'field': field_appearance, 'text color': set_text_color}
 print(run(parts, 'production'))
 if '--mutations' in sys.argv:
-    override = ('''    TSThemeFillBackground(self.firstTextView, nil, color, ^(NSColor *ground) {
+    override = ('''TSThemeFillBackground(self.firstTextView, nil, color, ^(NSColor *ground) {
         [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:ground];
-    });''', '''    [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:color];''')
-    find_override = ('''    TSThemeFillBackground(view, themeText, color, ^(NSColor *ground) {
+    });''', '''nil;
+    [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:color];''')
+    find_override = ('''TSThemeFillBackground(view, themeText, color, ^(NSColor *ground) {
         [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:ground];
-    });''', '''    [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:color];''')
-    choice = '    return themeDark == dark ? color : gray;'
+    });''', '''nil;
+    [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:color];''')
+    choice = '    return themeDark == dark ? nil : other;'
     mutations = {
-        'the gray never changed': ('header', choice, '    return color;'),
-        'the other gray always': ('header', choice, '    return gray;'),
-        'the kinds compared the wrong way': ('header', choice, '    return themeDark != dark ? color : gray;'),
+        'the gray never changed': ('header', choice, '    return nil;'),
+        'the other gray always': ('header', choice, '    return other;'),
+        'the kinds compared the wrong way': ('header', choice, '    return themeDark != dark ? nil : other;'),
         'the kind of a theme by its ground alone': ('header', 'BOOL themeDark = TSThemeLuminance(textHere) > TSThemeLuminance(groundHere);',
                                                     'BOOL themeDark = TSThemeLuminance(groundHere) < 0.18;'),
         'the text color of the first character in the console': ('find', 'NSColor *_Nullable themeText = [view isKindOfClass:TSAdvancedFindTextView.class] ? ((TSAdvancedFindTextView *)view).themeTextColor : nil;',
                                                                   'NSColor *_Nullable themeText = nil;'),
         'the theme\'s text color not remembered': ('text color', '    _themeTextColor = textColor;\n', ''),
         'white text not counted': ('header', '    if (selectedHere != nil)\n', '    if (NO)\n'),
-        'white text counted in a view without the keyboard': ('header', 'view.window.firstResponder == view ? view.selectedTextAttributes[NSForegroundColorAttributeName] : nil;',
-                                                              'view.selectedTextAttributes[NSForegroundColorAttributeName];'),
+        'white text counted in a view without the keyboard': ('header', 'view.window.firstResponder == view ? view.selectedTextAttributes[NSForegroundColorAttributeName] : nil;\n    if (selected != nil && !dark',
+                                                              'view.selectedTextAttributes[NSForegroundColorAttributeName];\n    if (selected != nil && !dark'),
+        'the selected text color taken in a view without the keyboard': ('header', 'view.window.firstResponder == view ? view.selectedTextAttributes[NSForegroundColorAttributeName] : nil;\n    if (selected == nil || appearance == nil)',
+                                                                         'view.selectedTextAttributes[NSForegroundColorAttributeName];\n    if (selected == nil || appearance == nil)'),
         'the system text color counted in a light window': ('header', '    if (selected != nil && !dark && [selected isEqual:NSColor.selectedTextColor])\n', '    if (NO)\n'),
         'the gray of the same kind of window': ('header', 'appearanceNamed:dark ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua]', 'appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]'),
         'a dark window taken as light': ('header', 'isEqualToString:NSAppearanceNameDarkAqua];', 'isEqualToString:NSAppearanceNameDarkAqua] && NO;'),
@@ -470,6 +480,14 @@ if '--mutations' in sys.argv:
         'the source fills the system gray': ('layout', *override),
         'the console fills the system gray': ('find', *find_override),
         'the find fields in the window\'s appearance': ('field', '    if (!background)\n', '    if (YES)\n'),
+        'the selected text keeps its colors there': ('header', '        resolved = [selected colorUsingColorSpace:NSColorSpace.sRGBColorSpace];', '        resolved = nil;'),
+        'the source draws the selected glyphs in their colors': ('layout', 'NSColor *_Nullable selectedText = TSThemeInactiveSelectedTextColor(view, inactiveSelectionAppearance);',
+                                                                 'NSColor *_Nullable selectedText = nil;'),
+        'the console draws the selected glyphs in their colors': ('find', 'NSColor *_Nullable selectedText = TSThemeInactiveSelectedTextColor(view, _inactiveSelectionAppearance);',
+                                                                  'NSColor *_Nullable selectedText = nil;'),
+        'the source keeps no appearance for the glyphs': ('layout', '    if (appearance != nil)\n        inactiveSelectionAppearance = appearance;\n', ''),
+        'the glyphs after the selection in its text color': ('header', '    if (end > at)\n        draw(NSMakeRange(at, end - at), NO);', '    if (end > at)\n        draw(NSMakeRange(at, end - at), YES);'),
+        'the glyphs drawn in the selected text color where they do not show it': ('layout', '                self->inactiveSelectionTextColor = selected ? selectedText : nil;', '                self->inactiveSelectionTextColor = selectedText;'),
     }
     def mutant(name):
         where, before, after = mutations[name]
@@ -482,6 +500,9 @@ if '--mutations' in sys.argv:
             return 'DETECTED %s %s' % (name, str(error)[:150].replace('\n', ' '))
         raise SystemExit('NOT DETECTED: ' + name)
 
+    # Every mutation changes one place of the code, before any is built.
+    for name, (where, before, after) in mutations.items():
+        assert parts[where].count(before) == 1, name
     # Each run has its own folder; four at a time.
     with ThreadPoolExecutor(max_workers=4) as pool:
         for line in pool.map(mutant, mutations):

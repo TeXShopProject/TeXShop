@@ -69,64 +69,124 @@ static inline CGFloat TSThemeContrast(NSColor *_Nullable one, NSColor *_Nullable
     return (MAX(a, b) + 0.05) / (MIN(a, b) + 0.05);
 }
 
-// The ground of the selection of a text view that is not the one in use (its window is not, or another view of the
-// window is), asked for by the layout manager of the view each time it fills a ground; any other ground comes back
-// as it is. AppKit fills that selection with a gray of its own, a light one in a light window and a dark one in a
-// dark window, whatever selection color the view has, and leaves the text its colors. A theme may be used in a
-// window of the other kind, a dark theme in Light Mode: its light text could not be read on the light gray. The
-// gray is the one of a window of the theme's kind, so that the selection looks as it does there; the kind of the
-// theme is that of its text on its ground: dark where the text is the lighter. themeText is the text color the
-// theme gave the view; without it, the view's text color (the color of its first character). Where the view has
-// the keyboard of its window, the selected text may be drawn in one color of the selection (white in a dark
-// window, under the system's selection color): the gray is then the one that color reads better on.
-static inline NSColor *TSThemeInactiveSelectionColor(NSTextView *_Nullable view, NSColor *_Nullable themeText, NSColor *color)
+// The selection of a text view that is not the one in use (its window is not, or another view of the window is). AppKit
+// fills it with a gray of its own, a light one in a light window and a dark one in a dark window, whatever selection
+// color the view has. A theme may be used in a window of the other kind, a dark theme in Light Mode: its light text
+// could not be read on the light gray. The selection is then drawn as a window of the theme's kind draws it: in its
+// gray, and the selected text in the color that window gives it (white under the system's selection, where the view
+// has the keyboard of its window). The kind of the theme is that of its text on its ground: dark where the text is the
+// lighter. themeText is the text color the theme gave the view; without it, the view's text color (the color of its
+// first character). Answers the appearance of that window, or nil where the selection is drawn as AppKit draws it:
+// where the theme is of the window's kind, where the view draws no ground, and where the selected text is drawn in a
+// color of the selection that reads better on the window's gray (white, in a dark window).
+static inline NSAppearance *_Nullable TSThemeInactiveSelectionAppearance(NSTextView *_Nullable view, NSColor *_Nullable themeText)
 {
-    if (view == nil || ![color isEqual:NSColor.unemphasizedSelectedContentBackgroundColor])
-        return color;
+    if (view == nil)
+        return nil;
     NSAppearance *appearance = view.effectiveAppearance;
     BOOL dark = [[appearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString:NSAppearanceNameDarkAqua];
     NSAppearance *other = [NSAppearance appearanceNamed:dark ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];
     NSColor *_Nullable text = themeText ?: view.textColor;
     NSColor *_Nullable background = view.drawsBackground ? view.backgroundColor : nil;
     if (other == nil || text == nil || background == nil)
-        return color;
+        return nil;
     // AppKit draws the selected text in the color the view's selection gives it only in the view that has the
     // keyboard of its window, and the system's selected text color only in a dark window.
     NSColor *_Nullable selected = view.window.firstResponder == view ? view.selectedTextAttributes[NSForegroundColorAttributeName] : nil;
     if (selected != nil && !dark && [selected isEqual:NSColor.selectedTextColor])
         selected = nil;
+    NSColor *gray = NSColor.unemphasizedSelectedContentBackgroundColor;
     __block NSColor *_Nullable here = nil, *_Nullable there = nil, *_Nullable textHere = nil, *_Nullable groundHere = nil, *_Nullable selectedHere = nil;
     [appearance performAsCurrentDrawingAppearance:^{
-        here = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        here = [gray colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
         textHere = [text colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
         groundHere = background.alphaComponent > 0 ? [background colorUsingColorSpace:NSColorSpace.sRGBColorSpace] : nil;
         selectedHere = [selected colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     }];
     [other performAsCurrentDrawingAppearance:^{
-        there = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        there = [gray colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     }];
     if (here == nil || there == nil || textHere == nil || groundHere == nil)
-        return color;
-    NSColor *gray = there ?: color;
+        return nil;
     if (selectedHere != nil)
-        return TSThemeContrast(selectedHere, gray) > TSThemeContrast(selectedHere, here) ? gray : color;
+        return TSThemeContrast(selectedHere, there) > TSThemeContrast(selectedHere, here) ? other : nil;
     BOOL themeDark = TSThemeLuminance(textHere) > TSThemeLuminance(groundHere);
-    return themeDark == dark ? color : gray;
+    return themeDark == dark ? nil : other;
+}
+
+// The ground the layout manager of a view fills: the gray of TSThemeInactiveSelectionAppearance for the selection of a
+// view not in use (AppKit's gray, unemphasizedSelectedContentBackgroundColor); any other ground as it is.
+static inline NSColor *TSThemeInactiveSelectionColor(NSTextView *_Nullable view, NSColor *_Nullable themeText, NSColor *color)
+{
+    if (![color isEqual:NSColor.unemphasizedSelectedContentBackgroundColor])
+        return color;
+    NSAppearance *_Nullable appearance = TSThemeInactiveSelectionAppearance(view, themeText);
+    if (appearance == nil)
+        return color;
+    __block NSColor *_Nullable gray = nil;
+    [appearance performAsCurrentDrawingAppearance:^{
+        gray = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    }];
+    return gray ?: color;
+}
+
+// The color the selected glyphs of a view not in use are drawn in when its selection is drawn as a window of
+// appearance draws it: there, the color of the view's selection where the view has the keyboard of its window (white
+// under the system's selection, appearance being dark: in a dark window the selection keeps the window's gray); nil
+// where each character keeps its own, and where there is no such window.
+static inline NSColor *_Nullable TSThemeInactiveSelectedTextColor(NSTextView *_Nullable view, NSAppearance *_Nullable appearance)
+{
+    NSColor *_Nullable selected = view.window.firstResponder == view ? view.selectedTextAttributes[NSForegroundColorAttributeName] : nil;
+    if (selected == nil || appearance == nil)
+        return nil;
+    __block NSColor *_Nullable resolved = nil;
+    [appearance performAsCurrentDrawingAppearance:^{
+        resolved = [selected colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    }];
+    return resolved;
 }
 
 // Fills the grounds of the layout manager of a view, the selection when the view is not in use in the gray of
 // TSThemeInactiveSelectionColor; fill is the layout manager's own filling (super's), with the color to fill. The color
-// given is already the one of the drawing, and is again on return.
-static inline void TSThemeFillBackground(NSTextView *_Nullable view, NSColor *_Nullable themeText, NSColor *color, void (NS_NOESCAPE ^fill)(NSColor *ground))
+// given is already the one of the drawing, and is again on return. Answers the appearance whose gray it filled, or nil.
+static inline NSAppearance *_Nullable TSThemeFillBackground(NSTextView *_Nullable view, NSColor *_Nullable themeText, NSColor *color, void (NS_NOESCAPE ^fill)(NSColor *ground))
 {
     NSColor *ground = TSThemeInactiveSelectionColor(view, themeText, color);
     if (ground == color) {
         fill(color);
-        return;
+        return nil;
     }
     [ground setFill];
     fill(ground);
     [color setFill];
+    return TSThemeInactiveSelectionAppearance(view, themeText);
+}
+
+// Draws a range of glyphs in parts, in order: draw is given each part and whether it is selected in the view.
+static inline void TSThemeDrawBySelection(NSLayoutManager *manager, NSTextView *_Nullable view, NSRange glyphs, void (NS_NOESCAPE ^draw)(NSRange part, BOOL selected))
+{
+    NSUInteger at = glyphs.location, end = NSMaxRange(glyphs);
+    for (NSValue *value in view.selectedRanges ?: @[]) {
+        NSRange selected = [manager glyphRangeForCharacterRange:value.rangeValue actualCharacterRange:NULL];
+        NSRange part = NSIntersectionRange(selected, NSMakeRange(at, end - at));
+        if (part.length == 0)
+            continue;
+        if (part.location > at)
+            draw(NSMakeRange(at, part.location - at), NO);
+        draw(part, YES);
+        at = NSMaxRange(part);
+    }
+    if (end > at)
+        draw(NSMakeRange(at, end - at), NO);
+}
+
+// Whether any character of a range is selected in a view.
+static inline BOOL TSThemeIsSelected(NSTextView *_Nullable view, NSRange range)
+{
+    for (NSValue *value in view.selectedRanges ?: @[])
+        if (NSIntersectionRange(value.rangeValue, range).length > 0)
+            return YES;
+    return NO;
 }
 
 NS_ASSUME_NONNULL_END

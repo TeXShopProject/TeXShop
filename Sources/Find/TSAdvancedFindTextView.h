@@ -28,6 +28,9 @@ NS_SWIFT_NAME(AdvancedFindLayoutManager)
 @interface TSAdvancedFindLayoutManager : NSLayoutManager <TSAdvancedFindHighlightDrawing>
 /// Gives `textView` this layout manager, keeping its settings, unless its layout manager draws the highlights already.
 + (void)installInTextView:(NSTextView *)textView;
+/// In the drawing under way, the appearance as which the selection of the view, not in use, is drawn: that of a window
+/// of the theme's kind, where it is not the window's (TSThemeInactiveSelectionAppearance); otherwise nil.
+@property (nonatomic, readonly, nullable) NSAppearance *inactiveSelectionAppearance;
 @end
 
 @interface TSAdvancedFindController (TextViews)
