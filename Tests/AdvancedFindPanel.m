@@ -212,6 +212,27 @@ static void TestController(void)
     [view.undoManager undo];
     Check([document.storage.string isEqualToString:original], @"each replacement is one undo step");
 
+    // Replace & Find on empty matches goes on to the next one, as Replace All replaces each once.
+    {
+        NSUInteger quiet = 0;
+        TSAdvancedFindController *finder = MakeController([TSMemoryDefaults new], &quiet);
+        TestDocument *spaced = [[TestDocument alloc] initWithText:@" ab ab"];
+        NSTextView *upper = spaced.upper;
+        finder.settings.options = (TSRegexFindDefaultOptions | TSRegexFindRegularExpression) & ~TSRegexFindIgnoreEmptyMatches;
+        finder.settings.wraps = NO;
+        finder.settings.findString = @"(?=ab)";
+        finder.settings.replaceString = @"X";
+        finder.settings.replacementSyntax = TSRegexReplacementSyntaxICU;
+        upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:upper];
+        BOOL first = NSEqualRanges(upper.selectedRange, NSMakeRange(1, 0));
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:upper];
+        BOOL second = [spaced.storage.string isEqualToString:@" Xab ab"] && NSEqualRanges(upper.selectedRange, NSMakeRange(5, 0));
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:upper];
+        Check(first && second && [spaced.storage.string isEqualToString:@" Xab Xab"],
+              [NSString stringWithFormat:@"Replace & Find on empty matches goes on to the next (%@, %@)", spaced.storage.string, NSStringFromRange(upper.selectedRange)]);
+    }
+
     // Select All, the selection as find string, the selected text
     Check([controller performAction:TSAdvancedFindActionSelectAll inTextView:view] && view.selectedRanges.count == 3, @"Select All selects every match");
     view.selectedRange = NSMakeRange(6, 4);

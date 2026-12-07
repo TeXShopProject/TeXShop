@@ -150,10 +150,13 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
             // match beeps when there is none. An invalid find string beeps once and stops there.
             // A replacement is noted as a replacement only; the search for the next match that follows it is not noted.
             {
-                BOOL replaced = [self replaceInTextView:textView quietly:YES];
+                // An empty match that was replaced is found again after the text put in its place (a look-ahead goes
+                // with the text that it looks at): the search goes on to the next one.
+                NSUInteger emptyMatch = NSNotFound;
+                BOOL replaced = [self replaceInTextView:textView quietly:YES emptyMatchNowAt:&emptyMatch];
                 if (!replaced && ![self searchForTextView:textView inSelection:NO quiet:YES])
                     return [self searchForTextView:textView inSelection:NO quiet:NO] != nil;
-                return [self findForward:YES inTextView:textView includingSelection:NO quiet:NO notes:!replaced];
+                return [self findForward:YES inTextView:textView includingSelection:NO quiet:NO notes:!replaced skippingEmptyMatchAt:emptyMatch];
             }
         case TSAdvancedFindActionReplaceAll:
             return [self replaceAllInTextView:textView inSelection:self.settings.inSelection];
@@ -256,6 +259,13 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
 /// `notes`: the search goes into the recent searches.
 - (BOOL)findForward:(BOOL)forward inTextView:(NSTextView *)textView includingSelection:(BOOL)includingSelection quiet:(BOOL)quiet notes:(BOOL)notes
 {
+    return [self findForward:forward inTextView:textView includingSelection:includingSelection quiet:quiet notes:notes skippingEmptyMatchAt:NSNotFound];
+}
+
+/// `skipped`: an empty match there is passed over (NSNotFound: none).
+- (BOOL)findForward:(BOOL)forward inTextView:(NSTextView *)textView includingSelection:(BOOL)includingSelection quiet:(BOOL)quiet
+              notes:(BOOL)notes skippingEmptyMatchAt:(NSUInteger)skipped
+{
     TSAdvancedFindRecentSearch *search = notes ? [self.settings currentSearchReplacing:NO] : nil;
     // Next and previous always search the whole text; "in selection" applies to the actions on all matches.
     TSRegexSearch *find = [self searchForTextView:textView inSelection:NO quiet:quiet];
@@ -270,6 +280,14 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
     NSArray<NSValue *> *matches = [self matchesOfFind:find inTextView:textView];
     BOOL wrapped = NO;
     NSRange found = [find rangeToSelectAmongMatches:matches forward:forward acceptsSelection:includingSelection wrapAround:self.settings.wraps didWrap:&wrapped];
+    if (skipped != NSNotFound && NSEqualRanges(found, NSMakeRange(skipped, 0))) {
+        // On from a caret there, which is passed over itself; a longer match that starts there is not.
+        TSRegexSearch *after = [[TSRegexSearch alloc] initWithString:find.string pattern:find.pattern lineEnding:find.lineEnding
+                                                      selectedRanges:@[[NSValue valueWithRange:found]] inSelection:NO error:NULL];
+        found = [after rangeToSelectAmongMatches:matches forward:forward acceptsSelection:NO wrapAround:self.settings.wraps didWrap:&wrapped];
+        if (NSEqualRanges(found, NSMakeRange(skipped, 0)))
+            found = NSMakeRange(NSNotFound, 0);
+    }
     [self.settings noteSearch:search];
     if (found.location == NSNotFound) {
         if (!quiet)
@@ -284,6 +302,21 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
     return YES;
 }
 
+/// The key of the matches of `find` in the text storage's cache.
+static NSString *TSMatchCacheKey(TSRegexSearch *find)
+{
+    return [NSString stringWithFormat:@"%lu\x1f%@\x1f%@", (unsigned long)find.pattern.options, find.lineEnding ?: @"", find.pattern.findString];
+}
+
+/// The matches of a search of the whole text for `find` when they are kept, from an earlier search; else nil.
+- (nullable NSArray<NSValue *> *)keptMatchesOfFind:(TSRegexSearch *)find inTextView:(NSTextView *)textView
+{
+    NSTextStorage *storage = textView.textStorage;
+    if (find.isInSelection || !storage)
+        return nil;
+    return [[TSAdvancedFindMatchCache cacheForTextStorage:storage] matchesForKey:TSMatchCacheKey(find)];
+}
+
 /// The matches of `find`. A search of the whole text is kept in the text storage's cache, until the characters change.
 - (NSArray<NSValue *> *)matchesOfFind:(TSRegexSearch *)find inTextView:(NSTextView *)textView
 {
@@ -291,7 +324,7 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
     if (find.isInSelection || !storage)
         return [find findAllWithCancellation:nil] ?: @[];
     TSAdvancedFindMatchCache *cache = [TSAdvancedFindMatchCache cacheForTextStorage:storage];
-    NSString *key = [NSString stringWithFormat:@"%lu\x1f%@\x1f%@", (unsigned long)find.pattern.options, find.lineEnding ?: @"", find.pattern.findString];
+    NSString *key = TSMatchCacheKey(find);
     NSArray<NSValue *> *matches = [cache matchesForKey:key];
     if (!matches) {
         matches = [find findAllWithCancellation:nil] ?: @[];
@@ -389,13 +422,20 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
 /// string is invalid (Replace & Find goes on to find).
 - (BOOL)replaceInTextView:(NSTextView *)textView quietly:(BOOL)quietly
 {
+    return [self replaceInTextView:textView quietly:quietly emptyMatchNowAt:NULL];
+}
+
+/// `emptyMatch`: when the match replaced was empty, where it is after the replacement, at the end of the new text.
+- (BOOL)replaceInTextView:(NSTextView *)textView quietly:(BOOL)quietly emptyMatchNowAt:(nullable NSUInteger *)emptyMatch
+{
     TSAdvancedFindRecentSearch *search = [self.settings currentSearchReplacing:YES];
     TSRegexSearch *find = [self searchForTextView:textView inSelection:NO quiet:quietly];
     if (!find)
         return NO;
     TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:self.settings.replaceString pattern:find.pattern syntax:self.settings.replacementSyntax];
-    TSRegexFindReplacement *replacement = [find replacementOfSelectedMatchWithTemplate:template wholeTextMatches:^NSArray<NSValue *> *{
-        return [self matchesOfFind:find inTextView:textView];
+    // The matches of the whole text as Find Next left them; searched afresh only when the selection needs them.
+    TSRegexFindReplacement *replacement = [find replacementOfSelectedMatchWithTemplate:template wholeTextMatches:^NSArray<NSValue *> *_Nullable(BOOL needed) {
+        return needed ? [self matchesOfFind:find inTextView:textView] : [self keptMatchesOfFind:find inTextView:textView];
     }];
     if (!replacement) {
         if (!quietly)
@@ -405,6 +445,8 @@ static BOOL TSTextViewRefusesReplacing(NSTextView *textView)
     NSRange selection = NSMakeRange(replacement.range.location, replacement.string.length);
     BOOL done = [self applyReplacements:@[replacement] toTextView:textView selectedRanges:@[[NSValue valueWithRange:selection]]
                              actionName:TSLocalized(@"AdvancedFind.ReplaceAction", @"Replace")];
+    if (done && emptyMatch && replacement.range.length == 0)
+        *emptyMatch = NSMaxRange(selection);
     if (done) {
         [self.settings noteSearch:search]; // only a replacement that was made goes into the recent searches
         [textView scrollRangeToVisible:selection];
