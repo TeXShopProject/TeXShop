@@ -519,17 +519,18 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 		_alternateDown = NO;
     
 	
+	// Reset the special 'yellow' selection (which is used by PDF sync).
+	if ([self.document textSelectionYellow])
+		[self.document endReverseSyncSelection];
+
 	// koch; Dec 13, 2003
-	
+
 	// Trigger PDF sync when a click occurs while cmd is pressed (and alt is not pressed).
 	if (!([theEvent modifierFlags] & NSEventModifierFlagOption) && ([theEvent modifierFlags] & NSEventModifierFlagCommand)) {
 		[self doSync: theEvent];
 		return;
 	}
 
-	// Reset the special 'yellow' selection (which is used by PDF sync).
-	if ([self.document textSelectionYellow])
-		[self.document endReverseSyncSelection];
 	[super mouseDown:theEvent];
 }
 

@@ -10,7 +10,11 @@ import subprocess
 import tempfile
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['live-menu-pointer'])
+MUTATIONS = {
+    'live-menu-pointer': 'context-menu sync uses the right-click event position',
+    'command-click-keeps-mark': 'Command-click ends the reverse sync mark before syncing',
+}
+parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Editor/TSTextView.m').read_text(encoding='latin1')
@@ -23,6 +27,14 @@ if args.mutation == 'live-menu-pointer':
     old = '[theEvent.window convertPointToScreen:theEvent.locationInWindow]'
     assert old in menu_method
     menu_method = menu_method.replace(old, '[NSEvent mouseLocation]', 1)
+if args.mutation == 'command-click-keeps-mark':
+    # Put the mark reset back behind the Command-click branch.
+    old = '\t// Reset the special \'yellow\' selection (which is used by PDF sync).\n\tif ([self.document textSelectionYellow])\n\t\t[self.document endReverseSyncSelection];\n\n'
+    assert old in methods
+    methods = methods.replace(old, '', 1)
+    old = '\t[super mouseDown:theEvent];'
+    assert methods.count(old) == 1
+    methods = methods.replace(old, '\tif ([self.document textSelectionYellow])\n\t\t[self.document endReverseSyncSelection];\n' + old, 1)
 methods += '\n' + menu_method
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -106,6 +118,15 @@ int main() { @autoreleasepool {
   [view mouseDown:click(view,point,NSEventModifierFlagCommand)];
   check(doc.calls==before+1 && doc.receivedLine==2,"Command-click uses recorded event position, not the current pointer");
  }
+ // A Command-click is a user click too: the reverse sync mark ends, then the forward sync runs.
+ doc.textSelectionYellow=YES;
+ NSUInteger syncs=doc.calls;
+ [view mouseDown:click(view,pointForIndex(view,1),NSEventModifierFlagCommand)];
+ check(!doc.textSelectionYellow && doc.calls==syncs+1 && view.ordinaryClicks==0,"Command-click ends the reverse sync mark before syncing");
+ doc.textSelectionYellow=YES;
+ [view mouseDown:click(view,pointForIndex(view,1),NSEventModifierFlagCommand|NSEventModifierFlagOption)];
+ check(!doc.textSelectionYellow && doc.calls==syncs+1 && view.ordinaryClicks==1,"Option-Command click ends the reverse sync mark");
+ view.ordinaryClicks=0;
  NSUInteger before=doc.calls;
  NSPoint point=pointForIndex(view,2);
  [view mouseDown:click(view,point,0)];
@@ -165,7 +186,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-source-sync-') as tmp:
     result = subprocess.run([str(exe)],env=dict(os.environ,HOME=str(Path(tmp)/'home'),CFFIXED_USER_HOME=str(Path(tmp)/'home')),capture_output=True,text=True,timeout=30)
     print(result.stdout + result.stderr, end='')
     if args.mutation:
-        assert result.returncode == 1 and 'FAIL: context-menu sync uses the right-click event position' in result.stderr
+        assert result.returncode == 1 and 'FAIL: ' + MUTATIONS[args.mutation] in result.stderr
         print('PASS: detected', args.mutation)
     else:
         raise SystemExit(result.returncode)
