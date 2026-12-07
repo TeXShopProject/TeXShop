@@ -24,13 +24,14 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
     return [first isEqualToString:second];
 }
 
-/// While the sample of a theme is shown: its file and the folder of themes, watched. The file may be written into,
-/// replaced (as an atomic save does: the file watched is then deleted), renamed or deleted; the folder may be moved,
-/// deleted or unmounted. A change to another file of the folder is not heard. `changed` is called on the main queue.
+/// While the sample of a theme is shown: its file, the folder of themes and the folder that holds that one (TeXShop's
+/// folder in the Library), watched. The file may be written into, replaced (as an atomic save does: the file watched
+/// is then deleted), renamed or deleted; either folder may be moved, deleted or unmounted, as when a backup is put in
+/// its place. A change to another file of either folder is not heard. `changed` is called on the main queue.
 @interface TSSettingsThemeWatch : NSObject
 @property (readonly, copy) NSString *title;
-/// Whether the file and the folder watched are those at their paths now.
-@property (readonly) BOOL fileIsCurrent, folderIsCurrent;
+/// Whether the file watched is the one at its path now, and each folder watched the one at its path.
+@property (readonly) BOOL fileIsCurrent, foldersAreCurrent;
 - (instancetype)init NS_UNAVAILABLE;
 - (nullable instancetype)initWithTitle:(NSString *)title file:(NSURL *)file folder:(NSURL *)folder
                                changed:(void (^)(TSSettingsThemeWatch *watch, BOOL folder))changed NS_DESIGNATED_INITIALIZER;
@@ -76,10 +77,14 @@ static BOOL TSThemeWatchIsCurrent(int descriptor, NSURL *url)
 }
 
 @interface TSSettingsThemeWatch ()
-@property (copy) NSURL *file, *folder;
+@property (copy) NSURL *file;
 @property (copy) void (^changed)(TSSettingsThemeWatch *, BOOL);
-@property (strong, nullable) dispatch_source_t fileSource, folderSource;
-@property int fileDescriptor, folderDescriptor;
+@property (strong, nullable) dispatch_source_t fileSource;
+@property int fileDescriptor;
+/// The folders watched, their sources and their descriptors, in the same order.
+@property (copy) NSArray<NSURL *> *folders;
+@property (strong) NSMutableArray<dispatch_source_t> *folderSources;
+@property (strong) NSMutableArray<NSNumber *> *folderDescriptors;
 @end
 
 @implementation TSSettingsThemeWatch
@@ -90,17 +95,32 @@ static BOOL TSThemeWatchIsCurrent(int descriptor, NSURL *url)
     if (!(self = [super init])) return nil;
     _title = [title copy];
     _file = [file copy];
-    _folder = [folder copy];
     _changed = [changed copy];
     _fileDescriptor = -1;
-    _folderDescriptor = -1;
+    NSURL *_Nullable aboveOrNil = folder.URLByDeletingLastPathComponent;
+    NSMutableArray<NSURL *> *folders = [NSMutableArray arrayWithObject:folder];
+    if (aboveOrNil != nil) {
+        NSURL *above = aboveOrNil;
+        [folders addObject:above];
+    }
+    _folders = [folders copy];
+    _folderSources = [NSMutableArray array];
+    _folderDescriptors = [NSMutableArray array];
     __weak TSSettingsThemeWatch *weakSelf = self;
-    int descriptor = -1;
-    _folderSource = TSThemeWatchSource(folder, DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE, &descriptor, ^{
-        [weakSelf sawChangeOfFolder:YES];
-    });
-    _folderDescriptor = descriptor;
-    if (_folderSource == nil || ![self watchFileAgain]) {
+    for (NSURL *watched in _folders) {
+        int descriptor = -1;
+        dispatch_source_t _Nullable source = TSThemeWatchSource(watched, DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE, &descriptor, ^{
+            [weakSelf sawChangeOfFolder:YES];
+        });
+        if (source == nil) {
+            [self cancel];
+            return nil;
+        }
+        dispatch_source_t opened = source;
+        [_folderSources addObject:opened];
+        [_folderDescriptors addObject:@(descriptor)];
+    }
+    if (![self watchFileAgain]) {
         [self cancel];
         return nil;
     }
@@ -123,7 +143,7 @@ static BOOL TSThemeWatchIsCurrent(int descriptor, NSURL *url)
 
 - (void)sawChangeOfFolder:(BOOL)folder
 {
-    if (self.fileSource == nil || self.folderSource == nil) return;
+    if (self.fileSource == nil || self.folderSources.count == 0) return;
     self.changed(self, folder);
 }
 
@@ -132,17 +152,21 @@ static BOOL TSThemeWatchIsCurrent(int descriptor, NSURL *url)
     return self.fileSource != nil && TSThemeWatchIsCurrent(self.fileDescriptor, self.file);
 }
 
-- (BOOL)folderIsCurrent
+- (BOOL)foldersAreCurrent
 {
-    return self.folderSource != nil && TSThemeWatchIsCurrent(self.folderDescriptor, self.folder);
+    if (self.folderSources.count != self.folders.count) return NO;
+    for (NSUInteger index = 0; index < self.folders.count; index++)
+        if (!TSThemeWatchIsCurrent(self.folderDescriptors[index].intValue, self.folders[index])) return NO;
+    return YES;
 }
 
 - (void)cancel
 {
     TSThemeWatchCancel(self.fileSource);
-    TSThemeWatchCancel(self.folderSource);
     self.fileSource = nil;
-    self.folderSource = nil;
+    for (dispatch_source_t source in self.folderSources) dispatch_source_cancel(source);
+    [self.folderSources removeAllObjects];
+    [self.folderDescriptors removeAllObjects];
 }
 
 - (void)dealloc
@@ -772,32 +796,26 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 }
 
 /// Shows the sample of a theme beside the part of its row that is in view, in the colors its file has now. The file
-/// and the folder of themes are watched first, then the file is read: a change that ends in between is heard. A theme
-/// whose file has another name now in case or Unicode form only (renamed elsewhere) is shown under that name, after
-/// the list is read again. A theme that cannot be read, or a row out of view, shows none; while the sample of the
-/// same theme is shown, a file that cannot be read now (being written) leaves it as it is.
+/// and the folders above it are watched first; then the name of the file is checked and the file read: a change that
+/// ends in between is heard. A theme whose file has not that very name now (renamed elsewhere, in case only too)
+/// shows none: the list shows the new name when it is read again. A theme that cannot be read, or a row out of view,
+/// shows none; while the sample of the same theme is shown, a file that cannot be read now (being written) leaves it
+/// as it is.
 - (void)showPreviewOfTitle:(NSString *)title bringingRowIntoView:(BOOL)scrolls
 {
     id<TSSettingsThemeListOwner> owner = self.owner;
-    NSUInteger row = [self.titles indexOfObject:title];
-    NSString *_Nullable existing = row != NSNotFound && [self offersQuickLook] ? [self.store existingTitleForTitle:title] : nil;
-    if (existing == nil || owner == nil || self.tableView.window == nil) {
+    if (![self.titles containsObject:title] || ![self offersQuickLook] || owner == nil || self.tableView.window == nil) {
         [self closeSample];
-        return;
-    }
-    NSString *onDisk = existing;
-    if (!TSThemeListSameTitle(onDisk, title)) {
-        [self closeSample];
-        [self reload];
-        if (![self.titles containsObject:onDisk]) return;
-        [self selectTitle:onDisk];
-        [self showPreviewOfTitle:onDisk bringingRowIntoView:scrolls];
         return;
     }
     TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];
-    NSDictionary<NSString *, id> *_Nullable read = watch != nil ? [self.store readTitle:title] : nil;
+    if (watch == nil || !TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {
+        [self closeSample];
+        return;
+    }
+    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];
     if (read == nil) {
-        if (watch == nil || !TSThemeListSameTitle(self.preview.shownTitle, title)) [self closeSample];
+        if (!TSThemeListSameTitle(self.preview.shownTitle, title)) [self closeSample];
         return;
     }
     NSDictionary<NSString *, id> *colors = read;
@@ -856,7 +874,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 - (nullable TSSettingsThemeWatch *)watchForTitle:(NSString *)title
 {
     TSSettingsThemeWatch *_Nullable current = self.themeWatch;
-    if (current != nil && TSThemeListSameTitle(current.title, title) && current.folderIsCurrent && current.fileIsCurrent) return current;
+    if (current != nil && TSThemeListSameTitle(current.title, title) && current.foldersAreCurrent && current.fileIsCurrent) return current;
     [self stopWatching];
     NSURL *_Nullable file = [self.store URLForTitle:title];
     if (file == nil) return nil;
@@ -877,15 +895,15 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 }
 
 /// What the watch of the theme shown saw. A change heard after the sample has given way to another is not that
-/// sample's. The folder of themes moved, deleted or unmounted, or the theme's file gone under its name (renamed or
-/// deleted), closes the sample. Else the file that has the name now (another one after an atomic save) is watched, and
-/// then read: other colors are shown as read; the same colors, or a file that cannot be read as a theme now (being
-/// written), leave the sample as it is until the next change.
+/// sample's. The folder of themes or the one that holds it moved, deleted or unmounted, or the theme's file gone under
+/// its very name (renamed or deleted, in case only too), closes the sample. Else the file that has the name now
+/// (another one after an atomic save) is watched, and then read: other colors are shown as read; the same colors, or a
+/// file that cannot be read as a theme now (being written), leave the sample as it is until the next change.
 - (void)themeWatch:(TSSettingsThemeWatch *)watch sawChangeOfFolder:(BOOL)folder
 {
     if (watch != self.themeWatch || !TSThemeListSameTitle(self.preview.shownTitle, watch.title)) return;
     NSString *title = watch.title;
-    if (folder || !watch.folderIsCurrent) {
+    if (folder || !watch.foldersAreCurrent) {
         [self closeSample];
         return;
     }

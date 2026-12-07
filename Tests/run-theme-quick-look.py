@@ -27,15 +27,19 @@ Checked:
   the list by hand (not news from it that it did not scroll); Return and Rename, which begin the editing of a name,
   close it; scrolling the list, reading it again, saving, renaming or losing the theme shown, hiding the list and
   taking it out of its window close it;
-- the watch: while a sample is shown, the file of its theme and the folder of themes are watched and nothing else (the
-  open files of the folder are counted), one watch for the same theme shown again; written into or replaced with
-  other colors, the sample has them, also when the file is replaced right after it was read for the sample (the watch
-  is in place before the read); with the same colors, or while it cannot be read (a save in progress, begun right
-  after the colors before it were read, also when the sample is placed again then), it stays until the file can be
-  read; renamed or deleted elsewhere, or the folder moved away (and another put in its place), it closes and nothing
-  stays open; placed again before such a move is heard, it watches the folder in place; a theme renamed elsewhere in
-  case only is shown again under its new name; a change heard after another sample was shown, or by an earlier watch
-  of the same theme, is not taken for it; a sample closed, also by the popover itself, no longer watches anything.
+- the watch: while a sample is shown, the file of its theme, the folder of themes and the folder that holds it are
+  watched and nothing else (the open files of the folders are counted; files beside the folder of themes change
+  without closing it), one watch for the same theme shown again;
+  written into or replaced with other colors, the sample has them, also when the file is replaced right after it was
+  read for the sample (the watch is in place before the read); with the same colors, or while it cannot be read (a
+  save in progress, begun right after the colors before it were read, also when the sample is placed again then), it
+  stays until the file can be read; renamed or deleted elsewhere, or either folder moved away (and a copy put in its
+  place), it closes and nothing stays open; placed again before such a move is heard, it watches the folder in place;
+  a theme whose file was renamed elsewhere in case only shows no sample under the old name (also when the rename
+  comes right before or right after the name is looked up as the sample opens, or while another name is edited), and
+  the list, its marks and selection and what Settings was told stay as they were until the list is read again; a
+  change heard after another sample was shown, or by an earlier watch of the same theme, is not taken for it; a
+  sample closed, also by the popover itself, no longer watches anything.
 
 The list stands in a window that is never put on screen, the popover is never shown (the preview asks NSPopover, whose
 method that shows it is replaced in the test by one that notes what was asked), and the settings stay in memory.
@@ -92,21 +96,30 @@ MUTATIONS = {
     'a rename leaves the sample': (LIST, '    [self.owner themeListDidChangeTitle:oldTitle to:newTitle];\n    [self.preview close];\n', '    [self.owner themeListDidChangeTitle:oldTitle to:newTitle];\n'),
     'saved colors leave the sample': (LIST, '    if (TSThemeListSameTitle(self.preview.shownTitle, title)) [self.preview close];\n    [self.tableView reloadDataForRowIndexes:', '    [self.tableView reloadDataForRowIndexes:'),
     'the sample stays when the list leaves its window': (LIST, '    if (newWindow == nil) [self.list.preview close];', '    (void)newWindow;'),
-    'the file of the theme shown is not watched': (LIST, '    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];\n    NSDictionary<NSString *, id> *_Nullable read = watch != nil ? [self.store readTitle:title] : nil;', '    TSSettingsThemeWatch *_Nullable watch = nil;\n    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];'),
-    'the file is read before it is watched': (LIST, '    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];\n    NSDictionary<NSString *, id> *_Nullable read = watch != nil ? [self.store readTitle:title] : nil;', '    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];\n    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];'),
-    'the watch is made anew for the same theme': (LIST, '    if (current != nil && TSThemeListSameTitle(current.title, title) && current.folderIsCurrent && current.fileIsCurrent) return current;\n', ''),
-    'the watch of a moved folder is kept': (LIST, ' && current.folderIsCurrent && current.fileIsCurrent) return current;', ' && current.fileIsCurrent) return current;'),
+    'the file of the theme shown is not watched': (LIST, '    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];\n    if (watch == nil ||', '    TSSettingsThemeWatch *_Nullable watch = nil;\n    if ('),
+    'the file is read before it is watched': (LIST, '    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];\n    if (watch == nil || !TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {\n        [self closeSample];\n        return;\n    }\n    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];\n',
+                                              '    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];\n    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];\n    if (watch == nil || !TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {\n        [self closeSample];\n        return;\n    }\n'),
+    'the name is looked up before the watch begins': (LIST, '    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];\n    if (watch == nil || !TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {',
+                                                      '    NSString *_Nullable checked = [self.store existingTitleForTitle:title];\n    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];\n    if (watch == nil || !TSThemeListSameTitle(checked, title)) {'),
+    'a theme renamed elsewhere in case only shows under its old name': (LIST, '    if (watch == nil || !TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {', '    if (watch == nil) {'),
+    'a theme renamed elsewhere in case only is chosen under its new name': (LIST, '    if (watch == nil || !TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {\n        [self closeSample];\n        return;\n    }',
+                                                                            '    NSString *_Nullable onDisk = [self.store existingTitleForTitle:title];\n    if (watch == nil || !TSThemeListSameTitle(onDisk, title)) {\n        [self closeSample];\n        if (onDisk != nil && watch != nil) {\n            [self reload];\n            [self selectTitle:onDisk];\n            [self showPreviewOfTitle:onDisk bringingRowIntoView:scrolls];\n        }\n        return;\n    }'),
+    'the eye of a name gone looks the theme up on disk': (LIST, '        if (found == NSNotFound) return;\n        row = (NSInteger)found;',
+                                                          '        if (found == NSNotFound) {\n            NSString *_Nullable onDisk = [self.store existingTitleForTitle:title];\n            if (onDisk == nil) return;\n            title = onDisk;\n            found = [self.titles indexOfObject:title];\n            if (found == NSNotFound) return;\n        }\n        row = (NSInteger)found;'),
+    'the watch is made anew for the same theme': (LIST, '    if (current != nil && TSThemeListSameTitle(current.title, title) && current.foldersAreCurrent && current.fileIsCurrent) return current;\n', ''),
+    'the watch of a moved folder is kept': (LIST, ' && current.foldersAreCurrent && current.fileIsCurrent) return current;', ' && current.fileIsCurrent) return current;'),
+    'a change of the folders keeps the sample': (LIST, '    if (folder || !watch.foldersAreCurrent) {', '    if (NO) {'),
+    'the folder that holds the folder of themes is not watched': (LIST, '    if (aboveOrNil != nil) {', '    if (NO) {'),
+    'the folders are heard for any change in them': (LIST, 'DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE, &descriptor, ^{', 'DISPATCH_VNODE_WRITE | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE, &descriptor, ^{'),
+    'a file being written closes the sample of its theme shown again': (LIST, '        if (!TSThemeListSameTitle(self.preview.shownTitle, title)) [self closeSample];', '        [self closeSample];'),
     'the folder of themes is not heard': (LIST, '        [weakSelf sawChangeOfFolder:YES];', '        (void)weakSelf;'),
-    'a change of the folder of themes keeps the sample': (LIST, '    if (folder || !watch.folderIsCurrent) {', '    if (NO) {'),
     'the watch hears no replacement, rename or deletion': (LIST, 'DISPATCH_VNODE_WRITE | DISPATCH_VNODE_EXTEND | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE', 'DISPATCH_VNODE_WRITE | DISPATCH_VNODE_EXTEND'),
     'the watch stays on the file replaced': (LIST, '    if (!watch.fileIsCurrent && ![watch watchFileAgain]) {', '    if (NO) {'),
     'a theme renamed or deleted elsewhere keeps its sample': (LIST, '    if (!TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {\n        [self closeSample];\n        return;\n    }\n', ''),
-    'a theme renamed elsewhere in case only is shown under its old name': (LIST, '    if (!TSThemeListSameTitle(onDisk, title)) {', '    if (NO) {'),
     'a late change of another theme is taken for the sample shown': (LIST, '    if (watch != self.themeWatch || !TSThemeListSameTitle(self.preview.shownTitle, watch.title)) return;', '    if (!TSThemeListSameTitle(self.preview.shownTitle, watch.title)) return;'),
     'the file is read again for the sample of a change': (LIST, '    [self placePreviewOfTitle:title colors:colors bringingRowIntoView:NO];', '    [self showPreviewOfTitle:title bringingRowIntoView:NO];'),
     'the same colors make the sample anew': (LIST, '    if (read == nil || [read isEqualToDictionary:shown ?: @{}]) return;', '    if (read == nil) return;'),
     'a file being written closes the sample': (LIST, '    if (read == nil || [read isEqualToDictionary:shown ?: @{}]) return;', '    if (read == nil) {\n        [self closeSample];\n        return;\n    }\n    if ([read isEqualToDictionary:shown ?: @{}]) return;'),
-    'a file being written closes the sample of its theme shown again': (LIST, '        if (watch == nil || !TSThemeListSameTitle(self.preview.shownTitle, title)) [self closeSample];', '        [self closeSample];'),
     'the watch stays after the sample closes': (LIST, '        [weakSelf stopWatching];\n    };', '    };'),
     'the popover closing by itself is not told': (PREVIEW, '    if (shown && didClose != nil) didClose();\n', ''),
     'the views around the list are not heard': (LIST, '    [self observeOuterScrolling];\n', ''),

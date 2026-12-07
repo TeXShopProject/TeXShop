@@ -37,9 +37,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// selected row, shows a sample of the theme beside the row (TSSettingsThemePreview) and closes it again; Escape closes
 /// it too. (A space in a name being typed to select its row is part of the name.) While the sample is shown it
 /// follows the selection, brought into view by the keys that move it, in the colors the theme's file has then, and the
-/// theme's file: written or replaced with other colors, it shows them; renamed or deleted, or the folder of themes
-/// moved, it closes. It closes too when the list, or the pane around it, scrolls without the selection, when a name is
-/// edited, and when the list is read again.
+/// theme's file: written or replaced with other colors, it shows them; renamed or deleted, or the folder of themes or
+/// the one that holds it moved, it closes. A theme whose file has another name now shows no sample until the list is
+/// read again. The sample closes too when the list, or the pane around it, scrolls without the selection, when a name
+/// is edited, and when the list is read again.
 @interface TSSettingsThemeList : NSObject
 - (instancetype)initWithStore:(TSThemeFileStore *)store bundledDirectory:(nullable NSURL *)bundledDirectory
                         owner:(id<TSSettingsThemeListOwner>)owner text:(NSString *(^)(NSString *key))text NS_DESIGNATED_INITIALIZER;

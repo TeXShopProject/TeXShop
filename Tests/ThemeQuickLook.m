@@ -36,6 +36,8 @@
 @property (copy) NSString *editingThemeTitle, *lightThemeTitle, *darkThemeTitle;
 @property NSWindow *window;
 @property NSMutableArray<NSString *> *chosen;
+/// The changes of names Settings was told of, "old -> new".
+@property NSMutableArray<NSString *> *changes;
 @end
 @implementation Owner
 - (NSWindow *)themeListWindow { return self.window; }
@@ -43,6 +45,7 @@
 - (void)themeListDidChooseTitle:(NSString *)title { self.editingThemeTitle = title; [self.chosen addObject:title ?: @"(none)"]; }
 - (void)themeListDidChangeTitle:(NSString *)oldTitle to:(NSString *)newTitle
 {
+    [self.changes addObject:[NSString stringWithFormat:@"%@ -> %@", oldTitle, newTitle]];
     if (oldTitle != nil && [self.editingThemeTitle isEqual:oldTitle]) self.editingThemeTitle = newTitle;
 }
 - (void)themeListShowError:(NSString *)message {}
@@ -261,6 +264,15 @@ static void RecordPopovers(void)
     Method show = class_getInstanceMethod(NSPopover.class, @selector(showRelativeToRect:ofView:preferredEdge:));
     CHECK(show != NULL, @"NSPopover has the method that shows it");
     method_setImplementation(show, (IMP)NotePopover);
+}
+
+// Selects the row of `title`, as a click on its name does.
+static void SelectTitle(TSSettingsThemeList *list, NSString *title)
+{
+    NSUInteger row = [list.titles indexOfObject:title];
+    CHECK(row != NSNotFound, @"%@ is in the list: %@", title, list.titles);
+    [list.tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];
+    [list.tableView scrollRowToVisible:(NSInteger)row];
 }
 
 static NSRect RowRect(TSSettingsThemeList *list, NSString *title)
@@ -1128,8 +1140,26 @@ static TSSettingsThemeWatch *_Nullable CurrentWatch(TSSettingsThemeList *list)
 @interface HookedStore : TSThemeFileStore
 @property (copy, nullable) NSString *hookedTitle;
 @property (copy, nullable) void (^afterRead)(NSDictionary *_Nullable read);
+/// Called once, before or after the name of the hooked theme is next looked up on disk.
+@property (copy, nullable) void (^beforeLookUp)(void), (^afterLookUp)(void);
 @end
 @implementation HookedStore
+- (nullable NSString *)existingTitleForTitle:(NSString *)title
+{
+    BOOL hooked = [title isEqual:self.hookedTitle];
+    void (^before)(void) = hooked ? self.beforeLookUp : nil;
+    if (before != nil) {
+        self.beforeLookUp = nil;
+        before();
+    }
+    NSString *existing = [super existingTitleForTitle:title];
+    void (^after)(void) = hooked ? self.afterLookUp : nil;
+    if (after != nil) {
+        self.afterLookUp = nil;
+        after();
+    }
+    return existing;
+}
 - (nullable NSDictionary<NSString *, id> *)readTitle:(NSString *)title
 {
     NSDictionary *read = [super readTitle:title];
@@ -1183,10 +1213,13 @@ static NSData *ThemeData(NSDictionary *theme)
 static void CheckFileChanges(NSString *bundled, NSString *scratch)
 {
     SetDefaults();
-    // TeXShop's themes and six more, in a folder of its own.
-    NSString *folder = [scratch stringByAppendingPathComponent:@"Themes-watched"];
-    [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
-    CHECK([NSFileManager.defaultManager copyItemAtPath:bundled toPath:folder error:NULL], @"a folder of themes of its own");
+    // TeXShop's themes and six more, in a folder of its own, in a folder that holds it as TeXShop's folder in the
+    // Library holds the Themes folder.
+    NSString *parent = [scratch stringByAppendingPathComponent:@"TeXShop-watched"];
+    NSString *folder = [parent stringByAppendingPathComponent:@"Themes"];
+    [NSFileManager.defaultManager removeItemAtPath:parent error:NULL];
+    CHECK([NSFileManager.defaultManager createDirectoryAtPath:parent withIntermediateDirectories:NO attributes:nil error:NULL]
+          && [NSFileManager.defaultManager copyItemAtPath:bundled toPath:folder error:NULL], @"a folder of themes of its own");
     for (int n = 1; n <= 6; n++) {
         NSMutableDictionary *more = [Theme(folder, @"LiteTheme") mutableCopy];
         more[@"Title"] = [NSString stringWithFormat:@"Extra %d", n];
@@ -1194,6 +1227,7 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     }
     Owner *owner = [Owner new];
     owner.chosen = [NSMutableArray array];
+    owner.changes = [NSMutableArray array];
     owner.lightThemeTitle = @"LiteTheme";
     owner.darkThemeTitle = @"DarkTheme";
     owner.editingThemeTitle = @"LiteTheme";
@@ -1217,10 +1251,11 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
         return Same(preview.shownSample.backgroundColor, [NSColor colorWithRed:red green:0.5 blue:0.75 alpha:1], .002);
     };
 
-    CHECK(OpenFilesIn(folder).count == 0, @"no file of the folder is open before a sample is shown: %@", OpenFilesIn(folder));
+    CHECK(OpenFilesIn(parent).count == 0, @"no file of the folders is open before a sample is shown: %@", OpenFilesIn(parent));
     Click(Eye(list, @"Extra 6"));
     CheckShown(list, @"Extra 6", @"before the file changes");
-    CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Extra 6.plist"])], @"while the sample is shown, its theme's file and the folder are watched: %@", OpenFilesIn(folder));
+    CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Extra 6.plist"])] && [OpenFilesIn(parent) isEqual:(@[@".", @"Extra 6.plist", @"Themes"])],
+          @"while the sample is shown, its theme's file, the folder and the folder that holds it are watched: %@ %@", OpenFilesIn(folder), OpenFilesIn(parent));
     NSUInteger before = presented;
     NSTextView *kept = preview.shownSample;
     NSPopover *popover = preview.popover;
@@ -1234,6 +1269,19 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     CHECK(presented == before && preview.shownSample == kept && preview.popover == popover && [preview.shownTitle isEqual:@"Extra 6"],
           @"changes of other files, and the same colors written again, leave the sample as it is (%lu requests)", (unsigned long)(presented - before));
     CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Extra 6.plist"])], @"and the file is still watched: %@", OpenFilesIn(folder));
+    // Nor do files and folders written, added, renamed and removed beside the folder of themes, as TeXShop's other
+    // settings are.
+    NSString *beside = [parent stringByAppendingPathComponent:@"Other settings.plist"];
+    NSString *besideFolder = [parent stringByAppendingPathComponent:@"Other folder"];
+    CHECK([ThemeData(extra) writeToFile:beside atomically:YES] && [ThemeData(extra) writeToFile:beside atomically:NO]
+          && [NSFileManager.defaultManager createDirectoryAtPath:besideFolder withIntermediateDirectories:NO attributes:nil error:NULL]
+          && [NSFileManager.defaultManager moveItemAtPath:besideFolder toPath:[besideFolder stringByAppendingString:@" moved"] error:NULL]
+          && [NSFileManager.defaultManager removeItemAtPath:[besideFolder stringByAppendingString:@" moved"] error:NULL]
+          && [NSFileManager.defaultManager removeItemAtPath:beside error:NULL], @"the files beside the folder of themes change");
+    Spin(0.5);
+    CHECK(presented == before && preview.shownSample == kept && preview.popover == popover && [preview.shownTitle isEqual:@"Extra 6"],
+          @"changes beside the folder of themes leave the sample as it is (%lu requests)", (unsigned long)(presented - before));
+    CHECK([OpenFilesIn(parent) isEqual:(@[@".", @"Extra 6.plist", @"Themes"])], @"and the folders are still watched: %@", OpenFilesIn(parent));
 
     // The file is replaced with other colors, as an atomic save does: the sample has them, in the same popover.
     CHECK([ThemeData(withBackground(extra, 0.25)) writeToFile:path(@"Extra 6") atomically:YES], @"the file is replaced");
@@ -1293,19 +1341,19 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     CHECK([NSFileManager.defaultManager moveItemAtPath:path(@"Extra 6") toPath:path(@"Renamed elsewhere") error:NULL], @"the file is renamed");
     CHECK(SpinUntil(^BOOL { return preview.shownTitle == nil; }), @"a theme renamed elsewhere closes its sample: %@", preview.shownTitle);
     CheckClosed(list, @"after the file was renamed");
-    CHECK(SpinUntil(^BOOL { return OpenFilesIn(folder).count == 0; }), @"and no file is watched: %@", OpenFilesIn(folder));
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(parent).count == 0; }), @"and no file is watched: %@", OpenFilesIn(folder));
     Click(Eye(list, @"Extra 5"));
     CheckShown(list, @"Extra 5", @"before the file is deleted");
     CHECK([NSFileManager.defaultManager removeItemAtPath:path(@"Extra 5") error:NULL], @"the file is deleted");
     CHECK(SpinUntil(^BOOL { return preview.shownTitle == nil; }), @"a theme deleted elsewhere closes its sample: %@", preview.shownTitle);
-    CHECK(SpinUntil(^BOOL { return OpenFilesIn(folder).count == 0; }), @"and no file is watched: %@", OpenFilesIn(folder));
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(parent).count == 0; }), @"and no file is watched: %@", OpenFilesIn(folder));
 
     // A sample closed in the list, or by the popover itself, no longer watches its file.
     Click(Eye(list, @"Extra 2"));
     CheckShown(list, @"Extra 2", @"before it is closed");
     CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Extra 2.plist"])], @"its file is watched: %@", OpenFilesIn(folder));
     [preview close];
-    CHECK(SpinUntil(^BOOL { return OpenFilesIn(folder).count == 0; }), @"a sample closed no longer watches its file: %@", OpenFilesIn(folder));
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(parent).count == 0; }), @"a sample closed no longer watches its file: %@", OpenFilesIn(folder));
     before = presented;
     CHECK([ThemeData(withBackground(Theme(folder, @"Extra 2"), 0.3)) writeToFile:path(@"Extra 2") atomically:NO], @"the file changes after");
     Spin(0.3);
@@ -1315,7 +1363,7 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     CheckShown(list, @"Extra 1", @"before the popover closes by itself");
     [preview popoverWillClose:[NSNotification notificationWithName:NSPopoverWillCloseNotification object:preview.popover]];
     CheckClosed(list, @"after the popover closed by itself");
-    CHECK(SpinUntil(^BOOL { return OpenFilesIn(folder).count == 0; }), @"a popover closed by itself no longer watches the file: %@", OpenFilesIn(folder));
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(parent).count == 0; }), @"a popover closed by itself no longer watches the file: %@", OpenFilesIn(folder));
 
     // The sample of the same theme placed again keeps its watch.
     NSDictionary *extra3 = Theme(folder, @"Extra 3");
@@ -1373,19 +1421,90 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     CHECK(SpinUntil(^BOOL { return shows(0.65); }), @"the save written to its end: the sample has its colors: %@", preview.shownSample.backgroundColor);
     CHECK(preview.popover == popover, @"in the same popover");
 
-    // The file is renamed elsewhere in case only: the sample closes. The list, not read again, still has the old name:
-    // the Space bar shows the sample under the name the file has now, and the list is read again; a save of that file
-    // then shows its colors.
+    // The file is renamed elsewhere in case only: the sample closes. The list, not read again, still has the old name,
+    // and it is the theme Settings has for Light Mode: the Space bar and the eye show no sample under the old name, and
+    // the list, its marks, its selection and what Settings was told stay as they were (the list shows the new name
+    // when it is read again, as when Settings comes to the front again).
+    [preview close];
+    owner.lightThemeTitle = @"Extra 3";
+    [list reload];
+    SelectTitle(list, @"Extra 3");
+    [table keyDown:Space(window)];
+    CheckShown(list, @"Extra 3", @"the theme for Light Mode");
+    CHECK([Marks(list, @"Extra 3") containsObject:Text(@"catalog.appearance.0.0.title")], @"its row has the mark of Light Mode: %@", Marks(list, @"Extra 3"));
+    NSArray<NSString *> *titlesBefore = list.titles;
+    NSUInteger chosenBefore = owner.chosen.count, changesBefore = owner.changes.count;
+    NSString *editingBefore = owner.editingThemeTitle;
     CHECK(rename(path(@"Extra 3").fileSystemRepresentation, path(@"EXTRA 3").fileSystemRepresentation) == 0, @"the file is renamed in case only");
     CHECK(SpinUntil(^BOOL { return preview.shownTitle == nil; }), @"a theme renamed in case only closes its sample: %@", preview.shownTitle);
-    CHECK([list.titles containsObject:@"Extra 3"] && [list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 3"], @"the list still has the old name");
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(parent).count == 0; }), @"and nothing is watched: %@", OpenFilesIn(parent));
+    void (^asBefore)(NSString *) = ^(NSString *when) {
+        CheckClosed(list, when);
+        CHECK([list.titles isEqual:titlesBefore] && [list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 3"],
+              @"%@: the list is not read again and keeps its selection: %@", when, list.titles);
+        CHECK(owner.chosen.count == chosenBefore && owner.changes.count == changesBefore && [owner.editingThemeTitle isEqual:editingBefore]
+              && [owner.lightThemeTitle isEqual:@"Extra 3"], @"%@: Settings is told nothing: %@ %@", when, owner.chosen, owner.changes);
+        CHECK([Marks(list, @"Extra 3") containsObject:Text(@"catalog.appearance.0.0.title")], @"%@: the row keeps its mark: %@", when, Marks(list, @"Extra 3"));
+        Spin(0.1);
+        CHECK(OpenFilesIn(parent).count == 0, @"%@: nothing is watched: %@", when, OpenFilesIn(parent));
+    };
+    before = presented;
     [table keyDown:Space(window)];
-    CheckShown(list, @"EXTRA 3", @"after the Space bar on the old name");
-    CHECK([list.titles containsObject:@"EXTRA 3"] && ![list.titles containsObject:@"Extra 3"] && [list.titles[(NSUInteger)table.selectedRow] isEqual:@"EXTRA 3"],
-          @"the list was read again and has the theme selected under its name: %@", list.titles);
+    asBefore(@"the Space bar on the old name");
+    Click(Eye(list, @"Extra 3"));
+    asBefore(@"a click on the eye of the old name");
+    CHECK(presented == before, @"no sample is asked for under the old name");
+    [list reload];
+    CHECK([list.titles containsObject:@"EXTRA 3"] && ![list.titles containsObject:@"Extra 3"], @"the list read again has the new name: %@", list.titles);
+    Click(Eye(list, @"EXTRA 3"));
+    CheckShown(list, @"EXTRA 3", @"under the new name");
     CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"EXTRA 3.plist"])], @"the file is watched under its name: %@", OpenFilesIn(folder));
     CHECK([ThemeData(withBackground(extra3, 0.33)) writeToFile:path(@"EXTRA 3") atomically:YES], @"the file is saved");
     CHECK(SpinUntil(^BOOL { return shows(0.33); }) && [preview.shownTitle isEqual:@"EXTRA 3"], @"the save shows its colors: %@ %@", preview.shownTitle, preview.shownSample.backgroundColor);
+    [preview close];
+    owner.lightThemeTitle = @"LiteTheme";
+    [list reload];
+
+    // The file is renamed in case only right as the sample opens. After the watch has begun and before the name is
+    // looked up: no sample. Right after the name was looked up: the watch hears it, and the sample closes.
+    store.hookedTitle = @"Extra 2";
+    store.beforeLookUp = ^{
+        CHECK(rename(path(@"Extra 2").fileSystemRepresentation, path(@"EXTRA 2").fileSystemRepresentation) == 0, @"the file is renamed before the name is looked up");
+    };
+    SelectTitle(list, @"Extra 2");
+    before = presented;
+    [table keyDown:Space(window)];
+    CHECK(store.beforeLookUp == nil, @"the list looked up the name");
+    CheckClosed(list, @"after a rename before the name was looked up");
+    CHECK(presented == before && SpinUntil(^BOOL { return OpenFilesIn(parent).count == 0; }), @"nothing is shown or watched: %@", OpenFilesIn(parent));
+    CHECK(rename(path(@"EXTRA 2").fileSystemRepresentation, path(@"Extra 2").fileSystemRepresentation) == 0, @"the name is given back");
+    Spin(0.1);
+    store.afterLookUp = ^{
+        CHECK(rename(path(@"Extra 2").fileSystemRepresentation, path(@"EXTRA 2").fileSystemRepresentation) == 0, @"the file is renamed after the name was looked up");
+    };
+    [table keyDown:Space(window)];
+    CHECK(store.afterLookUp == nil, @"the list looked up the name");
+    CHECK(SpinUntil(^BOOL { return preview.shownTitle == nil; }), @"a rename right after the name was looked up closes the sample: %@", preview.shownTitle);
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(parent).count == 0; }), @"and nothing is watched: %@", OpenFilesIn(parent));
+    CHECK([list.titles containsObject:@"Extra 2"] && ![list.titles containsObject:@"EXTRA 2"], @"the list is not read again: %@", list.titles);
+
+    // While the name of a theme is being edited, the file of another one is renamed elsewhere in case only (it is
+    // EXTRA 2 now). A click on the eye of that row takes the name typed; the list read again for it has the new name
+    // only, and the click does no more. The eye of the row under the new name shows its sample.
+    SelectTitle(list, @"Extra 4 moved");
+    [list renameTheme:nil];
+    NSTextView *editor = [window.firstResponder isKindOfClass:NSTextView.class] ? (NSTextView *)window.firstResponder : nil;
+    CHECK(editor != nil && editor.fieldEditor, @"the name of Extra 4 moved is being edited: %@", window.firstResponder);
+    editor.string = @"Edited";
+    before = presented;
+    Click(Eye(list, @"Extra 2"));
+    CHECK(window.firstResponder == table && [list.titles containsObject:@"Edited"] && [list.titles containsObject:@"EXTRA 2"] && ![list.titles containsObject:@"Extra 2"],
+          @"the click takes the name typed, and the list has the new name of the other theme: %@", list.titles);
+    CheckClosed(list, @"after a click on the eye of a name gone");
+    CHECK(presented == before && [list.titles[(NSUInteger)table.selectedRow] isEqual:@"Edited"], @"the click does no more: %@", list.titles[(NSUInteger)table.selectedRow]);
+    Click(Eye(list, @"EXTRA 2"));
+    CheckShown(list, @"EXTRA 2", @"after a click on the eye of the new name");
+    [preview close];
 
     // The folder of themes is moved away and a copy put in its place (a backup brought back): the sample closes and no
     // file of either folder is open. The next sample follows the file of the folder in place.
@@ -1395,14 +1514,14 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     CHECK([NSFileManager.defaultManager moveItemAtPath:folder toPath:moved error:NULL] && [NSFileManager.defaultManager copyItemAtPath:moved toPath:folder error:NULL],
           @"the folder is moved and a copy put in its place");
     CHECK(SpinUntil(^BOOL { return preview.shownTitle == nil; }), @"the folder moved away closes the sample: %@", preview.shownTitle);
-    CHECK(SpinUntil(^BOOL { return OpenFilesIn(folder).count == 0 && OpenFilesIn(moved).count == 0; }), @"no file of either folder is open: %@ %@", OpenFilesIn(folder), OpenFilesIn(moved));
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(parent).count == 0 && OpenFilesIn(moved).count == 0; }), @"no file of either folder is open: %@ %@", OpenFilesIn(folder), OpenFilesIn(moved));
     Click(Eye(list, @"Extra 1"));
     CheckShown(list, @"Extra 1", @"in the folder put in place");
     CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Extra 1.plist"])] && OpenFilesIn(moved).count == 0, @"the files in place are watched: %@ %@", OpenFilesIn(folder), OpenFilesIn(moved));
     CHECK([ThemeData(withBackground(Theme(folder, @"Extra 1"), 0.6)) writeToFile:path(@"Extra 1") atomically:YES], @"the file in place is saved");
     CHECK(SpinUntil(^BOOL { return shows(0.6); }), @"the sample follows the file in place: %@", preview.shownSample.backgroundColor);
     [preview close];
-    CHECK(SpinUntil(^BOOL { return OpenFilesIn(folder).count == 0; }), @"closed, no file is open: %@", OpenFilesIn(folder));
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(parent).count == 0; }), @"closed, no file is open: %@", OpenFilesIn(folder));
     [NSFileManager.defaultManager removeItemAtPath:moved error:NULL];
 
     // The folder is moved away again, and a new one made in its place with the same file in it (a hard link). Before
@@ -1425,6 +1544,26 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     [preview close];
     CHECK([NSFileManager.defaultManager removeItemAtPath:folder error:NULL] && [NSFileManager.defaultManager moveItemAtPath:moved toPath:folder error:NULL],
           @"the folder is put back");
+
+    // The folder that holds the folder of themes is moved away and a copy put in its place (TeXShop's folder brought
+    // back from a backup): with no key, the sample closes and no file of either is open. The next sample follows the
+    // file of the copy.
+    Click(Eye(list, @"Extra 1"));
+    CheckShown(list, @"Extra 1", @"before the folder that holds the folder of themes is moved");
+    NSString *movedParent = [parent stringByAppendingString:@" moved"];
+    [NSFileManager.defaultManager removeItemAtPath:movedParent error:NULL];
+    CHECK([NSFileManager.defaultManager moveItemAtPath:parent toPath:movedParent error:NULL] && [NSFileManager.defaultManager copyItemAtPath:movedParent toPath:parent error:NULL],
+          @"the folder that holds the folder of themes is moved and a copy put in its place");
+    CHECK(SpinUntil(^BOOL { return preview.shownTitle == nil; }), @"the folder that holds the folder of themes moved away closes the sample: %@", preview.shownTitle);
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(parent).count == 0 && OpenFilesIn(movedParent).count == 0; }), @"no file of either is open: %@ %@", OpenFilesIn(parent), OpenFilesIn(movedParent));
+    Click(Eye(list, @"Extra 1"));
+    CheckShown(list, @"Extra 1", @"in the copy put in place");
+    CHECK([OpenFilesIn(parent) isEqual:(@[@".", @"Extra 1.plist", @"Themes"])] && OpenFilesIn(movedParent).count == 0, @"the folders in place are watched: %@ %@", OpenFilesIn(parent), OpenFilesIn(movedParent));
+    CHECK([ThemeData(withBackground(Theme(folder, @"Extra 1"), 0.7)) writeToFile:path(@"Extra 1") atomically:YES], @"the file in the copy is saved");
+    CHECK(SpinUntil(^BOOL { return shows(0.7); }), @"the sample follows the file in the copy: %@", preview.shownSample.backgroundColor);
+    [preview close];
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(parent).count == 0; }), @"closed, no file is open: %@", OpenFilesIn(parent));
+    [NSFileManager.defaultManager removeItemAtPath:movedParent error:NULL];
     [list.view removeFromSuperview];
 }
 
