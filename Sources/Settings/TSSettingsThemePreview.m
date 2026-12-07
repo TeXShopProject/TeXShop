@@ -31,7 +31,8 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
 @property (readwrite, copy, nullable) NSString *shownTitle;
 @property (readwrite, strong, nullable) NSPopover *popover;
 @property (readwrite, strong, nullable) NSTextView *shownSample;
-@property (readwrite, copy, nullable) NSDictionary<NSString *, id> *shownColors;
+/// The colors the sample shown was made with.
+@property (copy, nullable) NSDictionary<NSString *, id> *shownColors;
 /// The theme whose sample a press of the mouse button closed, and the number that press shares with its release.
 @property (copy, nullable) NSString *pressClosedTitle;
 @property NSInteger pressEventNumber;
@@ -176,13 +177,10 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
 
 - (void)forgetSample
 {
-    BOOL shown = self.shownTitle != nil;
     self.popover = nil;
     self.shownTitle = nil;
     self.shownSample = nil;
     self.shownColors = nil;
-    void (^_Nullable didClose)(void) = self.sampleDidClose;
-    if (shown && didClose != nil) didClose();
 }
 
 /// The popover closes by itself at a click outside it, at Escape while it has the keyboard, and when the application
