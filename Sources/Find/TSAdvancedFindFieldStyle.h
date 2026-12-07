@@ -41,12 +41,18 @@ NS_SWIFT_NAME(AdvancedFindFieldStyle)
 /// The colors of the fields: those of `scheme` (none without it), and the marks of errors (red, underlined) and of
 /// what OgreKit reads otherwise (orange, a dotted line), which are not theme colors.
 @property (nonatomic, readonly) TSSyntaxColorScheme *fieldScheme;
+/// Only the marks of `fieldScheme` (errors and what OgreKit reads otherwise), without the theme's colors: for text drawn
+/// on a background that is not the theme's.
+@property (nonatomic, readonly) TSSyntaxColorScheme *markScheme;
 /// The font of the panel's fields: the system's monospaced font, at the size of the source font kept between 11
 /// and 16 points, so that the panel keeps its layout, or at 14 points without a source font.
 @property (nonatomic, readonly) NSFont *fieldFont;
 /// The appearance that matches `backgroundColor` (nil without one): the field's buttons, its status and the marks
 /// take the colors of a light or a dark background.
 @property (nonatomic, readonly, nullable) NSAppearance *fieldAppearance;
+
+/// NO when `backgroundColor` is dark and `appearance` light, or the other way round; YES without a background.
+- (BOOL)matchesAppearance:(NSAppearance *)appearance;
 
 /// What the application gives for a light or a dark window. Without it, the fields look like other text fields.
 @property (class, nonatomic, copy, nullable) TSAdvancedFindFieldStyle *_Nullable (^provider)(BOOL dark);
@@ -55,6 +61,8 @@ NS_SWIFT_NAME(AdvancedFindFieldStyle)
 /// The style for `window`: its own appearance, or the application's, which it follows. (The window's effective
 /// appearance can lag behind the application's while the application's change is being observed.)
 + (TSAdvancedFindFieldStyle *)styleForWindow:(nullable NSWindow *)window;
+/// The appearance that `styleForWindow:` chooses the style by.
++ (NSAppearance *)appearanceForWindow:(nullable NSWindow *)window;
 /// The application calls this when the theme, the font or the settings of syntax coloring change.
 + (void)styleDidChange;
 

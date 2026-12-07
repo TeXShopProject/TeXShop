@@ -27,7 +27,8 @@ NS_SWIFT_NAME(MultipleReplaceRuleTable)
 @property (nonatomic, copy, nullable) NSAttributedString *_Nullable (^fieldStyler)(NSString *string, TSRegexReplacementRule *rule,
     TSMultipleReplaceRuleField field, TSRegexFindOptions options, NSDictionary<NSAttributedStringKey, id> *attributes);
 
-/// Makes the find and replacement cells again, as `fieldStyler` colors them now; not the cell being edited.
+/// Makes the find and replacement cells again, as `fieldStyler` colors them now; not the cell being typed in, which takes
+/// the look of now when the typing ends.
 - (void)reloadFieldCells;
 
 /// A cell holding one control, centered in the row's height (and in the column's width for a check box).
@@ -36,6 +37,9 @@ NS_SWIFT_NAME(MultipleReplaceRuleTable)
 /// Makes the table and its columns.
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
 
+/// Ends the typing in a cell of the table, putting what was typed in its rule; NO if it cannot end. Whatever makes the
+/// table again or reads its set calls this first, so that nothing typed is lost.
+- (BOOL)commitEditing;
 - (void)addRule;
 - (void)removeSelectedRules;
 /// Moves the rules to the row (indexes of the rows before the move), as a drop does.

@@ -47,6 +47,7 @@ static TSAdvancedFindFieldStyle *_Nullable (^TSProvider)(BOOL dark);
 
 @implementation TSAdvancedFindFieldStyle
 @synthesize fieldScheme = _fieldScheme;
+@synthesize markScheme = _markScheme;
 
 - (instancetype)initWithScheme:(nullable TSSyntaxColorScheme *)scheme texOptions:(TSSyntaxTeXOptions *)texOptions font:(nullable NSFont *)font
                      textColor:(nullable NSColor *)textColor backgroundColor:(nullable NSColor *)backgroundColor
@@ -90,6 +91,14 @@ static TSAdvancedFindFieldStyle *_Nullable (^TSProvider)(BOOL dark);
     return _fieldScheme;
 }
 
+- (TSSyntaxColorScheme *)markScheme
+{
+    if (!_markScheme)
+        _markScheme = [[TSSyntaxColorScheme alloc] initWithAttributes:TSMarkAttributes() activeLineAttributes:@{} braceHighlightAttributes:@{}
+                                          contentHighlightAttributes:@{}];
+    return _markScheme;
+}
+
 - (NSFont *)fieldFont
 {
     // Monospaced whatever the source font is, so that | and l, 0 and O are told apart in a pattern.
@@ -109,6 +118,12 @@ static TSAdvancedFindFieldStyle *_Nullable (^TSProvider)(BOOL dark);
     return [NSAppearance appearanceNamed:luminance < 0.18 ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
 }
 
+- (BOOL)matchesAppearance:(NSAppearance *)appearance
+{
+    NSAppearance *field = self.fieldAppearance;
+    return !field || TSAdvancedFindAppearanceIsDark(field) == TSAdvancedFindAppearanceIsDark(appearance);
+}
+
 + (nullable TSAdvancedFindFieldStyle *_Nullable (^)(BOOL))provider
 {
     return TSProvider;
@@ -126,10 +141,14 @@ static TSAdvancedFindFieldStyle *_Nullable (^TSProvider)(BOOL dark);
                                                      backgroundColor:nil insertionPointColor:nil];
 }
 
++ (NSAppearance *)appearanceForWindow:(nullable NSWindow *)window
+{
+    return window.appearance ?: NSApp.effectiveAppearance ?: window.effectiveAppearance ?: NSAppearance.currentDrawingAppearance;
+}
+
 + (TSAdvancedFindFieldStyle *)styleForWindow:(nullable NSWindow *)window
 {
-    NSAppearance *appearance = window.appearance ?: NSApp.effectiveAppearance ?: window.effectiveAppearance ?: NSAppearance.currentDrawingAppearance;
-    return [self styleForAppearance:appearance];
+    return [self styleForAppearance:[self appearanceForWindow:window]];
 }
 
 + (void)styleDidChange

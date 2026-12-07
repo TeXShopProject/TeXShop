@@ -65,9 +65,69 @@ MUTATIONS = {
     'typing in the replace field leaves the line': ('TSAdvancedFindPanelController.m', '        [self validatePattern]; // the marks of the replace field\n', ''),
     'the count of more marks is left out': ('TSAdvancedFindPanelController.m', '        if (diagnostics.count > 1) {', '        if (NO) {'),
     'incompatibilities are red': ('TSAdvancedFindPanelController.m', 'NSColor.systemRedColor : NSColor.systemOrangeColor', 'NSColor.systemRedColor : NSColor.systemRedColor'),
-    'rules are not colored': ('TSMultipleReplaceWindowController.m', '        return TSMultipleReplaceColoredField(string, rule, field, options, weakSelf.ruleTable.set.replacementSyntax, attributes, weakSelf.fieldStyle);', '        return nil;'),
+    'rules are not colored': ('TSMultipleReplaceWindowController.m',
+        '        return TSMultipleReplaceColoredField(string, rule, field, options, controller.ruleTable.set.replacementSyntax, attributes, controller.fieldStyle,\n'
+        '                                             controller.cellsTakeThemeColors);', '        return nil;'),
     'plain rules are read as regular expressions': ('TSMultipleReplaceWindowController.m', '    if (!rule.usesRegularExpression || !(options & TSRegexFindRegularExpression))\n', '    if (NO)\n'),
-    'a rule ignores the set\'s syntax': ('TSMultipleReplaceWindowController.m', 'weakSelf.ruleTable.set.replacementSyntax, attributes, weakSelf.fieldStyle);', 'TSRegexReplacementSyntaxICU, attributes, weakSelf.fieldStyle);'),
+    'a rule ignores the set\'s syntax': ('TSMultipleReplaceWindowController.m', 'controller.ruleTable.set.replacementSyntax, attributes,', 'TSRegexReplacementSyntaxICU, attributes,'),
+    # The rules of a theme darker or lighter than the table
+    'a theme of another lightness matches the table': ('TSAdvancedFindFieldStyle.m',
+        '    return !field || TSAdvancedFindAppearanceIsDark(field) == TSAdvancedFindAppearanceIsDark(appearance);', '    return YES;'),
+    'the rules take the theme\'s colors on any table': ('TSMultipleReplaceWindowController.m',
+        '    TSSyntaxColorScheme *scheme = themeColors ? style.fieldScheme : style.markScheme;', '    TSSyntaxColorScheme *scheme = style.fieldScheme;'),
+    'the rules of another lightness lose their marks': ('TSAdvancedFindFieldStyle.m',
+        '        _markScheme = [[TSSyntaxColorScheme alloc] initWithAttributes:TSMarkAttributes() activeLineAttributes:@{}',
+        '        _markScheme = [[TSSyntaxColorScheme alloc] initWithAttributes:@{} activeLineAttributes:@{}'),
+    'the rules keep their first look': ('TSMultipleReplaceWindowController.m',
+        '    [self updateCellLook];\n    [self.ruleTable reloadFieldCells];\n', '    [self.ruleTable reloadFieldCells];\n'),
+    'the rules start without the theme\'s colors': ('TSMultipleReplaceWindowController.m',
+        '    _fieldStyle = [TSAdvancedFindFieldStyle styleForWindow:panel];\n    [self updateCellLook];\n', '    _fieldStyle = [TSAdvancedFindFieldStyle styleForWindow:panel];\n'),
+    'the rules measure the theme against the window\'s late appearance': ('TSMultipleReplaceWindowController.m',
+        '[self.fieldStyle matchesAppearance:[TSAdvancedFindFieldStyle appearanceForWindow:self.window]]', '[self.fieldStyle matchesAppearance:self.window.effectiveAppearance]'),
+    # A rule's cells while and after it is typed in (first audit 1, 2)
+    'the row being typed in keeps the look of before': ('TSMultipleReplaceRuleTable.m',
+        '            if (field)\n                [self restyleField:field row:editedRow];\n', '            (void)field;\n'),
+    'the cell being typed in is made again': ('TSMultipleReplaceRuleTable.m', '    if (editedRow >= 0)\n        [rows removeIndex:(NSUInteger)editedRow];\n', ''),
+    'a cell typed in keeps the plain text of the field editor': ('TSMultipleReplaceRuleTable.m',
+        '    if ((find || replace) && [self.tableView rowForView:field] == row)\n        [self restyleField:field row:row];\n', ''),
+    'errors are underlined with dots': ('TSAdvancedFindFieldStyle.m', 'NSUnderlineStyleAttributeName: @(NSUnderlineStyleSingle),',
+                                        'NSUnderlineStyleAttributeName: @(NSUnderlineStyleThick | NSUnderlinePatternDot),'),
+    # Escape and Tab in a rule's cells (second audit 1, 2)
+    'Escape leaves the text typed': ('TSMultipleReplaceRuleTable.m',
+        '    if (commandSelector == @selector(cancelOperation:) && [control isKindOfClass:[NSTextField class]]) {', '    if (NO) {'),
+    'the cell is shown again before Escape is done': ('TSMultipleReplaceRuleTable.m',
+        '        dispatch_async(dispatch_get_main_queue(), ^{\n            TSMultipleReplaceRuleTable *table = weakSelf;',
+        '        (^(dispatch_block_t block) { block(); })(^{\n            TSMultipleReplaceRuleTable *table = weakSelf;'),
+    'a rule typed in makes the table again': ('TSMultipleReplaceRuleTable.m', '    [self changeTypedRuleAtIndex:(NSUInteger)row withRule:', '    [self replaceRuleAtIndex:(NSUInteger)row withRule:'),
+    'the replacement keeps the look of the old pattern': ('TSMultipleReplaceRuleTable.m',
+        '        for (NSString *identifier in @[TSColumnFind, TSColumnReplace]) {\n            NSInteger column = [table columnWithIdentifier:identifier];\n            NSView *view',
+        '        for (NSString *identifier in @[TSColumnFind]) {\n            NSInteger column = [table columnWithIdentifier:identifier];\n            NSView *view'),
+    '⚠︎ stays after the pattern is fixed': ('TSMultipleReplaceRuleTable.m', '            [view removeFromSuperview]; // with its constraints', '            (void)view;'),
+    # A set typed in, applied from the Find menu; not applied when what is typed cannot be saved (fourth audit 1)
+    'the menu applies the set as saved': ('TSMultipleReplaceMenu.m', '        committed = [window commitEditingOfSetNamed:name];\n', '        (void)window;\n'),
+    'the menu applies a set it could not save': ('TSMultipleReplaceMenu.m', 'found = committed && [name', 'found = [name'),
+    'the set shown is not the set named': ('TSMultipleReplaceWindowController.m', '    if (shown == nil || ![shown isEqualToString:name])\n        return YES;\n', ''),
+    'the save of the typing is not looked at': ('TSMultipleReplaceWindowController.m',
+        '    return [self.ruleTable commitEditing] && !self.saveFailed;', '    return [self.ruleTable commitEditing];'),
+    'an earlier failed save refuses the menu': ('TSMultipleReplaceWindowController.m', '    self.saveFailed = NO;\n    return', '    return'),
+    # A set renamed in the list, then used from the menu (ninth audit 1 and 2)
+    'another set renamed takes the place of the set shown': ('TSMultipleReplaceWindowController.m',
+        '    if (shown != nil && [shown isEqualToString:old])\n        self.selectedSetName = new;', '    self.selectedSetName = new;'),
+    'a name typed with a combining mark is kept as typed': ('TSMultipleReplaceWindowController.m',
+        '*new = field.stringValue.precomposedStringWithCanonicalMapping;', '*new = field.stringValue;'),
+    # Changes made while a cell is typed in; Escape while composing (third audit 1 and its notes)
+    'a check box changes the rule as it was before the typing': ('TSMultipleReplaceRuleTable.m',
+        '    if (![self commitEditing]) {\n        box.state = ', '    if (NO) {\n        box.state = '),
+    '＋ loses what is typed': ('TSMultipleReplaceRuleTable.m', '    if (!self.set || ![self commitEditing])\n        return;', '    if (!self.set)\n        return;'),
+    '− loses what is typed': ('TSMultipleReplaceRuleTable.m', '    if (![self commitEditing])\n        return;\n    NSIndexSet *selected', '    NSIndexSet *selected'),
+    'moving rules loses what is typed': ('TSMultipleReplaceRuleTable.m', 'indexes.count == 0 || ![self commitEditing])', 'indexes.count == 0)'),
+    'another set loses what is typed': ('TSMultipleReplaceWindowController.m', '    if (![self.ruleTable commitEditing]) {\n        if (shown != nil) {', '    if (NO) {\n        if (shown != nil) {'),
+    'the typing is not ended': ('TSMultipleReplaceRuleTable.m', '    return [window makeFirstResponder:table];', '    return YES;'),
+    'Escape while composing is let through': ('TSMultipleReplaceRuleTable.m',
+        '    if (commandSelector == @selector(cancelOperation:) && [control isKindOfClass:[NSTextField class]]) {',
+        '    if (commandSelector == @selector(cancelOperation:) && !textView.hasMarkedText && [control isKindOfClass:[NSTextField class]]) {'),
+    'Escape of the composing puts the rule back during the typing': ('TSMultipleReplaceRuleTable.m',
+        '            if (!table || !field || field.currentEditor)\n', '            if (!table || !field)\n'),
     'unescaped places are those of the unescaped text': ('TSRegexReplacementTemplate.m',
         '                block(from[k].length > 1 ? TSRegexReplacementPieceEscape : TSRegexReplacementPieceText, from[k], [unescaped substringWithRange:NSMakeRange(k, 1)], 0);',
         '                block(TSRegexReplacementPieceText, NSMakeRange(k, 1), [unescaped substringWithRange:NSMakeRange(k, 1)], 0);'),
@@ -222,6 +282,15 @@ def bracket_problems(themes):
     return problems
 
 
+def texroot_entry_problem(text):
+    """Replace All ▾ › Apply to TeX Sources with the Same TEX root… opens the root's window, which reads the set from its
+    file: what is typed in the set is saved first, or nothing is done. TSTeXRootSearchEntry needs TeXShop's documents
+    and is not built here; its source is read."""
+    body = text.split('- (IBAction)applySetToTeXRootSources:', 1)[-1].split('\n}\n', 1)[0]
+    commit, opening = body.find('if (![replaceWindow commitEditingOfSetNamed:name]) {'), body.find('[self openWithMode:')
+    return None if 0 <= commit < opening else 'the set typed in is not saved before the window of the root reads it'
+
+
 def bundled_themes():
     return {f'{folder}/{path.stem}': plistlib.loads(path.read_bytes())
             for folder in ('Resources/TeXShop/Themes', 'Resources/Themes') for path in sorted((root / folder).glob('*.plist'))}
@@ -238,6 +307,11 @@ def main():
     if problems:
         sys.exit(f'FAIL: brackets that cannot be read on the background: {problems}')
     print('PASS: the brackets and the marker of every bundled theme can be read on its background')
+    entry = source_file(root, 'TSTeXRootSearchEntry.m').read_text(encoding='utf-8')
+    problem = texroot_entry_problem(entry)
+    if problem:
+        sys.exit(f'FAIL: {problem}')
+    print('PASS: the set typed in is saved before the window of the TeX root reads it')
     with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-coloring-') as tmp:
         tmp = Path(tmp)
         probe = build(tmp, copy_sources(tmp))
@@ -268,6 +342,11 @@ def main():
                 if not problems:
                     sys.exit(f'FAIL: mutation {label!r} was not detected')
                 print(f'PASS: detected mutation {label!r}: FAIL: brackets that cannot be read on the background: {problems}')
+            label = 'the root\'s window reads the set as it was before the typing'
+            problem = texroot_entry_problem(replace_counted(entry, 'if (![replaceWindow commitEditingOfSetNamed:name]) {', 'if (NO) {', label))
+            if not problem:
+                sys.exit(f'FAIL: mutation {label!r} was not detected')
+            print(f'PASS: detected mutation {label!r}: FAIL: {problem}')
             survivors = []
             for name, (file, old, new) in MUTATIONS.items():
                 with tempfile.TemporaryDirectory(prefix='texshop-advanced-find-coloring-mutation-') as mtmp:
