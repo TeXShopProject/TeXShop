@@ -4,6 +4,7 @@
 // insertion point never stops inside one, deleting next to one deletes all of it, and undo, copy and the text stay as
 // they were. No window is shown and the defaults stay in memory.
 #import <Cocoa/Cocoa.h>
+#import "TSThemeSystemColor.h"
 #import "TestAppKitIsolation.h"
 #import "TSMacroContentTokens.h"
 #import "TSPlaceholderToken.h"
@@ -131,6 +132,46 @@ int main(int argc, char **argv) { @autoreleasepool {
         [[TSAdvancedFindHighlights highlightsForTextStorage:view.textStorage] removeAll];
     }
     window.appearance = nil;
+
+    // A selection not in use (the window is not the key window), in a theme of the other kind than the window: it is
+    // drawn as a window of the theme's kind draws it, its pills too, so that their labels read on its gray: dark on the
+    // light gray of a light theme in a dark window, white on the dark gray of a dark theme in a light window.
+    NSColor *(^hex)(unsigned) = ^NSColor *(unsigned rgb) {
+        return [NSColor colorWithSRGBRed:((rgb >> 16) & 255) / 255.0 green:((rgb >> 8) & 255) / 255.0 blue:(rgb & 255) / 255.0 alpha:1];
+    };
+    NSColor *oldText = view.textColor, *oldGround = view.backgroundColor;
+    BOOL oldDraws = view.drawsBackground;
+    NSDictionary<NSAttributedStringKey, id> *oldSelection = view.selectedTextAttributes;
+    for (int lightTheme = 0; lightTheme < 2; lightTheme++) {
+        window.appearance = [NSAppearance appearanceNamed:lightTheme ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+        view.drawsBackground = YES;
+        view.backgroundColor = hex(lightTheme ? 0xF4FAF8 : 0x0E2A2E);
+        view.textColor = hex(lightTheme ? 0x173239 : 0xDDF1EE);
+        TSThemeSetSelectionColor(view, hex(lightTheme ? 0xA2D1D4 : 0x1F4F55));
+        view.selectedRange = NSMakeRange(0, 7);
+        REQUIRE(!window.isKeyWindow && window.firstResponder == view);
+        __block NSUInteger dark = 0, white = 0;
+        [view.effectiveAppearance performAsCurrentDrawingAppearance:^{
+            NSBitmapImageRep *drawn = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
+            [view cacheDisplayInRect:view.bounds toBitmapImageRep:drawn];
+            NSRect inner = NSInsetRect(NSOffsetRect(pill, view.textContainerOrigin.x, view.textContainerOrigin.y), 6, 3);
+            for (NSInteger y = (NSInteger)(NSMinY(inner) * scale); y < (NSInteger)(NSMaxY(inner) * scale); y++)
+                for (NSInteger x = (NSInteger)(NSMinX(inner) * scale); x < (NSInteger)(NSMaxX(inner) * scale); x++) {
+                    NSColor *c = [[drawn colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                    if (c.redComponent < 0.3 && c.greenComponent < 0.3 && c.blueComponent < 0.3) dark++;
+                    if (c.redComponent > 0.85 && c.greenComponent > 0.85 && c.blueComponent > 0.8) white++;
+                }
+        }];
+        if (!(lightTheme ? dark > 30 && white == 0 : white > 30)) {
+            fprintf(stderr, "FAIL: the label of a selected pill not in use, in a %s theme: %lu dark, %lu white pixels\n", lightTheme ? "light" : "dark",
+                    (unsigned long)dark, (unsigned long)white);
+            exit(1);
+        }
+    }
+    window.appearance = nil;
+    view.textColor = oldText; view.backgroundColor = oldGround; view.drawsBackground = oldDraws;
+    view.selectedTextAttributes = oldSelection;
+    view.selectedRange = NSMakeRange(view.string.length, 0);
 
     // Typing completes a placeholder: it becomes a token at once. Typing the first line of an AppleScript macro turns
     // the TeX tokens back into text and the AppleScript ones into tokens.

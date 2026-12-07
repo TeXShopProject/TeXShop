@@ -2,6 +2,7 @@
 #import "TSMacroContentTokens.h"
 #import "TSPlaceholderToken.h"
 #import "TSSyntaxMacroContentScanner.h"
+#import "TSThemeSystemColor.h"
 
 @interface TSMacroContentLayoutManager ()
 @property (nonatomic, readwrite, copy) NSArray<NSValue *> *tokenRanges;
@@ -164,10 +165,19 @@
         NSSize size = TSPlaceholderTokenSize(title, font);
         CGFloat height = MIN(size.height, NSHeight(line));
         NSRect pill = NSMakeRect(origin.x + NSMinX(line) + location.x, origin.y + NSMidY(line) - height / 2, size.width, height);
-        if ([TSAdvancedFindHighlights showsMatchTextAtCharacterIndex:token.location inLayoutManager:self])
-            TSDrawPlaceholderTokenWithLabelColor(title, font, pill, TSAdvancedFindHighlights.matchTextColor);
+        BOOL match = [TSAdvancedFindHighlights showsMatchTextAtCharacterIndex:token.location inLayoutManager:self];
+        void (^draw)(void) = ^{
+            if (match)
+                TSDrawPlaceholderTokenWithLabelColor(title, font, pill, TSAdvancedFindHighlights.matchTextColor);
+            else
+                TSDrawPlaceholderToken(title, font, pill);
+        };
+        // On the selection of the view not in use, drawn as a window of the theme's kind draws it: so is the pill.
+        NSAppearance *_Nullable inactive = self.inactiveSelectionAppearance;
+        if (inactive != nil && TSThemeIsSelected(self.firstTextView, token))
+            [inactive performAsCurrentDrawingAppearance:draw];
         else
-            TSDrawPlaceholderToken(title, font, pill);
+            draw();
     }
 }
 

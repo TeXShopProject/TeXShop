@@ -3,6 +3,7 @@
 #import <objc/runtime.h>
 #import "TSAdvancedFindPanelController+Private.h"
 #import "TSAdvancedFindOptionsForm.h"
+#import "TSSearchOptionBadge.h"
 
 /// A string on one line of a menu: each line break (LF, CR or CRLF, and the Unicode line and paragraph separators)
 /// is shown as ⏎.
@@ -44,11 +45,11 @@ static NSArray<NSString *> *TSOtherConditions(TSAdvancedFindRecentSearch *search
 
 @implementation TSRecentSearchMenuItemView
 
-static const CGFloat TSRecentLeft = 14, TSRecentRight = 10, TSBadgeWidth = 24, TSBadgeHeight = 16, TSBadgeGap = 4, TSTextGap = 10;
+static const CGFloat TSRecentLeft = 14, TSRecentRight = 10, TSBadgeWidth = TSSearchOptionBadgeWidth, TSBadgeHeight = TSSearchOptionBadgeHeight,
+    TSBadgeGap = 4, TSTextGap = 10;
 
 + (NSFont *)findFont { return [NSFont monospacedSystemFontOfSize:NSFont.systemFontSize - 1 weight:NSFontWeightRegular]; }
 + (NSFont *)replaceFont { return [NSFont monospacedSystemFontOfSize:NSFont.smallSystemFontSize - 1 weight:NSFontWeightRegular]; }
-+ (NSFont *)badgeFont { return [NSFont systemFontOfSize:NSFont.smallSystemFontSize - 1 weight:NSFontWeightSemibold]; }
 
 + (NSString *)replacementLine:(TSAdvancedFindRecentSearch *)search
 {
@@ -135,29 +136,6 @@ static BOOL TSIsChooseKey(NSEvent *event)
     return NSPointInRect([self convertPoint:point fromView:self.superview], self.bounds) ? self : nil;
 }
 
-- (void)drawBadge:(NSString *)title on:(BOOL)on inRect:(NSRect)rect highlighted:(BOOL)highlighted
-{
-    NSColor *color;
-    if (on) {
-        // On: framed, in the accent color, or in the color of a highlighted item's text.
-        color = highlighted ? NSColor.selectedMenuItemTextColor : NSColor.controlAccentColor;
-        NSBezierPath *frame = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(rect, 0.5, 0.5) xRadius:4 yRadius:4];
-        [[color colorWithAlphaComponent:highlighted ? 0.22 : 0.14] setFill];
-        [frame fill];
-        [color setStroke];
-        frame.lineWidth = 1;
-        [frame stroke];
-    } else {
-        // Off: no frame, faint.
-        color = highlighted ? [NSColor.selectedMenuItemTextColor colorWithAlphaComponent:0.5] : NSColor.tertiaryLabelColor;
-    }
-    NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
-    style.alignment = NSTextAlignmentCenter;
-    NSDictionary *attributes = @{NSFontAttributeName: [self.class badgeFont], NSForegroundColorAttributeName: color, NSParagraphStyleAttributeName: style};
-    NSSize size = [title sizeWithAttributes:attributes];
-    [title drawInRect:NSMakeRect(NSMinX(rect), NSMidY(rect) - size.height / 2, NSWidth(rect), size.height) withAttributes:attributes];
-}
-
 - (void)drawContent
 {
     BOOL highlighted = self.selected;
@@ -165,8 +143,8 @@ static BOOL TSIsChooseKey(NSEvent *event)
     CGFloat badgesLeft = NSMaxX(bounds) - TSRecentRight - 2 * TSBadgeWidth - TSBadgeGap;
     NSRect regex = NSMakeRect(NSMaxX(bounds) - TSRecentRight - TSBadgeWidth, NSMidY(bounds) - TSBadgeHeight / 2, TSBadgeWidth, TSBadgeHeight);
     NSRect matchCase = NSOffsetRect(regex, -(TSBadgeWidth + TSBadgeGap), 0);
-    [self drawBadge:@"Aa" on:self.matchesCase inRect:NSIntegralRect(matchCase) highlighted:highlighted];
-    [self drawBadge:@".*" on:self.usesRegularExpression inRect:NSIntegralRect(regex) highlighted:highlighted];
+    TSDrawSearchOptionBadge(TSSearchOptionBadgeMatchCase, self.matchesCase, NSIntegralRect(matchCase), highlighted);
+    TSDrawSearchOptionBadge(TSSearchOptionBadgeRegularExpression, self.usesRegularExpression, NSIntegralRect(regex), highlighted);
 
     NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
     style.lineBreakMode = NSLineBreakByTruncatingTail;
