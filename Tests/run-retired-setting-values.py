@@ -3,7 +3,8 @@
 TSAppDelegate and -[TSPreferences registerFactoryDefaults] are taken verbatim, as in run-find-method-migration.py, and
 run on in-memory defaults with the shipped FactoryDefaults.plist. A TeX path of /usr/texbin becomes /Library/TeX/texbin
 (set, never removed, so that the next launch does not reset every setting); an empty kpsewhich command or HTML home page
-is removed, so that the default applies; other values are left alone. The factory defaults are registered at every
+is removed, so that the default applies; the retired AutoReloadExternalPDF is removed, and set to NO it turns PdfRefresh
+off; other values are left alone. The factory defaults are registered at every
 launch, also the first, so that a setting removed later in Settings falls back to its default. Nothing is displayed.
 
 --mutations breaks one rule at a time and checks that the test notices."""
@@ -25,6 +26,12 @@ MUTATIONS = {
     'an empty kpsewhich command is kept': ('TSPreferenceLaunch.m', '@[KpsetoolKey, HtmlHomeKey]', '@[HtmlHomeKey]'),
     'any HTML home page is removed': ('TSPreferenceLaunch.m',
         '[value stringByTrimmingCharactersInSet:spaces].length == 0', '[value stringByTrimmingCharactersInSet:spaces].length >= 0'),
+    'AutoReloadExternalPDF NO is not carried over': ('TSPreferenceLaunch.m',
+        '        [defaults setBool:NO forKey:PdfRefreshKey];\n', '        ;\n'),
+    'AutoReloadExternalPDF stays': ('TSPreferenceLaunch.m',
+        '        [defaults removeObjectForKey:OldAutoReloadExternalPDFKey];\n', '        ;\n'),
+    'AutoReloadExternalPDF YES turns PdfRefresh off': ('TSPreferenceLaunch.m',
+        'if (autoReload != nil && ![autoReload boolValue])', 'if (autoReload != nil)'),
     'the first launch registers no defaults': ('TSAppDelegate.m',
         '\t[SUD registerDefaults:factoryDefaults];\n', '\tif (savedSettings.count) [SUD registerDefaults:factoryDefaults];\n'),
 }
@@ -62,6 +69,28 @@ int main(int argc, const char *argv[])
         Launch(with(@{@"AlternateEngine": @"", @"AltPath": @""}));
         Check([Saved()[@"AlternateEngine"] isEqual:@""] && [Saved()[@"AltPath"] isEqual:@""], @"other empty values stay");
 
+        // AutoReloadExternalPDF of 5.60 beta 1-7: NO kept PDFs changed by other apps from reloading.
+        for (id no in @[@NO, @"NO", @0]) {
+            Launch(with(@{@"AutoReloadExternalPDF": no, @"PdfRefresh": @YES}));
+            Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@NO] && ![SUD boolForKey:@"PdfRefresh"],
+                [NSString stringWithFormat:@"AutoReloadExternalPDF %@ turns PdfRefresh off and is removed", no]);
+            Relaunch();
+            Check(Saved()[@"AutoReloadExternalPDF"] == nil && ![SUD boolForKey:@"PdfRefresh"], @"and the next launch keeps it so");
+        }
+        Launch(with(@{@"AutoReloadExternalPDF": @NO}));
+        Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@NO], @"AutoReloadExternalPDF NO turns off a PdfRefresh never set");
+        for (id yes in @[@YES, @"YES"]) {
+            Launch(with(@{@"AutoReloadExternalPDF": yes, @"PdfRefresh": @YES}));
+            Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@YES],
+                [NSString stringWithFormat:@"AutoReloadExternalPDF %@ is removed, PdfRefresh stays on", yes]);
+        }
+        Launch(with(@{@"AutoReloadExternalPDF": @YES, @"PdfRefresh": @NO}));
+        Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@NO], @"AutoReloadExternalPDF YES does not turn PdfRefresh on");
+        Launch(with(@{@"PdfRefresh": @YES}));
+        Check([Saved()[@"PdfRefresh"] isEqual:@YES], @"without AutoReloadExternalPDF, PdfRefresh stays");
+        Launch(with(@{}));
+        Check(Saved()[@"PdfRefresh"] == nil, @"and nothing writes PdfRefresh");
+
         // A new user: everything from the factory defaults, which are also registered.
         Launch(@{});
         Check([Saved()[@"TetexBinPath"] isEqual:library], @"a new user starts with /Library/TeX/texbin");
@@ -72,7 +101,7 @@ int main(int argc, const char *argv[])
         Check([[SUD stringForKey:@"HtmlHome"] isEqual:factoryHome], @"at a later launch too");
         if (failures)
             return 1;
-        puts("PASS: /usr/texbin becomes /Library/TeX/texbin, empty kpsewhich and home page fall back to their defaults, defaults registered at every launch");
+        puts("PASS: /usr/texbin becomes /Library/TeX/texbin, empty kpsewhich and home page fall back to their defaults, AutoReloadExternalPDF NO becomes PdfRefresh NO, defaults registered at every launch");
     }
     return 0;
 }

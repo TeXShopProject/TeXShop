@@ -9,6 +9,9 @@ BOOL TSPreferencesNeedFactoryReset(NSUserDefaults *defaults)
     return [defaults boolForKey:TSHasBeenUsedKey] == NO || [defaults objectForKey:TetexBinPath] == nil;
 }
 
+/// A hidden setting of 5.60 beta 1–7 that was removed; see TSPreferencesReplaceRetiredValues.
+static NSString *const OldAutoReloadExternalPDFKey = @"AutoReloadExternalPDF";
+
 /// A stored number or string as NSUserDefaults reads it (integerForKey:, boolForKey:); anything else is missing.
 static id TSSavedScalar(NSDictionary<NSString *, id> *savedSettings, NSString *key)
 {
@@ -19,9 +22,16 @@ static id TSSavedScalar(NSDictionary<NSString *, id> *savedSettings, NSString *k
 /// Values an earlier version could save that no longer apply, replaced at every launch. /usr/texbin cannot exist on the
 /// macOS versions TeXShop runs on; MacTeX's link is /Library/TeX/texbin. The TeX path is set, not removed: a missing
 /// TetexBinPath makes the next launch reset every setting. An empty kpsewhich command or HTML home page is removed, so
-/// that the default applies, as when the field is emptied in Settings.
+/// that the default applies, as when the field is emptied in Settings. The hidden setting AutoReloadExternalPDF of
+/// 5.60 beta 1–7, gone since, is removed; set to NO, it had kept PDFs changed by other apps from reloading, so
+/// PdfRefresh is turned off in its place.
 static void TSPreferencesReplaceRetiredValues(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings)
 {
+    id autoReload = TSSavedScalar(savedSettings, OldAutoReloadExternalPDFKey);
+    if (autoReload != nil && ![autoReload boolValue])
+        [defaults setBool:NO forKey:PdfRefreshKey];
+    if (savedSettings[OldAutoReloadExternalPDFKey] != nil)
+        [defaults removeObjectForKey:OldAutoReloadExternalPDFKey];
     NSCharacterSet *spaces = NSCharacterSet.whitespaceAndNewlineCharacterSet;
     id binPath = savedSettings[TetexBinPath];
     if ([binPath isKindOfClass:NSString.class] && [[binPath stringByTrimmingCharactersInSet:spaces].stringByStandardizingPath isEqualToString:@"/usr/texbin"])
