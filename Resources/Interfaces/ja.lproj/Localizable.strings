@@ -652,18 +652,18 @@
 
 /* Issue #90: the encoding in the status bar */
 "Change Text Encoding" = "テキストエンコーディングの変更";
-"Do you want to convert or reinterpret this document using “%@”?" = "“%@”を使って書類を変換または再解釈しますか?";
+"Convert keeps the text and saves it in “%1$@” from now on. Reinterpret reads the file again in “%1$@”." = "変換すると、テキストはそのままで、以後“%1$@”で保存されます。再解釈すると、ファイルを“%1$@”で読み直します。";
 "Encoding Change: Convert" = "変換";
 "Encoding Change: Reinterpret" = "再解釈";
-"The document contains characters incompatible with “%@”." = "書類に“%@”と互換性のない文字が含まれています。";
-"Incompatible characters are substituted or deleted when saving." = "互換性のない文字は保存時に代替または削除されます。";
+"Some characters cannot be saved in “%@”." = "“%@”では保存できない文字があります。";
+"If you convert, those characters are replaced or left out when the document is saved." = "変換すると、それらの文字は保存のときに置き換えられるか、省かれます。";
 "Lossy Encoding: Change Encoding" = "エンコーディングを変更";
-"The document has unsaved changes." = "この書類の変更内容は保存されていません。";
-"Do you want to discard the changes and reopen the document using “%@”?" = "変更を破棄して、“%@”で書類を開き直してもよろしいですか?";
+"Reading the file again loses the changes you have not saved." = "ファイルを読み直すと、保存していない変更は失われます。";
+"Discard the changes and read the file in “%@”?" = "変更を破棄して、ファイルを“%@”で読み直しますか?";
 "Reinterpret: Discard Changes" = "変更内容を破棄";
-"The document doesn’t have a file to reinterpret." = "再解釈をするファイルがありません。";
-"The document could not be reinterpreted using text encoding “%@”." = "テキストエンコーディング“%@”で書類を再解釈できませんでした。";
-"The document may have been saved using a different text encoding, or it may not be a text file." = "この書類は、別のテキストエンコーディングで保存されているか、テキストファイルでない可能性があります。";
+"There is no file to read again." = "読み直すファイルがありません。";
+"The file could not be read in “%@”." = "ファイルを“%@”で読めませんでした。";
+"It may have been saved in another encoding, or it may not be a text file." = "別のエンコーディングで保存されているか、テキストファイルではない可能性があります。";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "ファイル内の“%@”によるエンコーディング指定が、選んだエンコーディングと異なります。";
 "Undo: Change Encoding" = "エンコーディングを変換";
 "Text Encoding" = "テキストエンコーディング";
