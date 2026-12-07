@@ -110,6 +110,10 @@ MUTATIONS = {
     'a change not saved lets another set be shown': ('TSMultipleReplaceRuleTable.m', '    return !self.changeUnsaved;\n}', '    return YES;\n}'),
     'a change not saved is not saved again': ('TSMultipleReplaceRuleTable.m', '    if (self.changeUnsaved)\n        [self saveChange];\n', ''),
     'the save is taken as done': ('TSMultipleReplaceWindowController.m', '        [self showStatus:error.localizedDescription error:YES];\n        return NO;', '        [self showStatus:error.localizedDescription error:YES];\n        return YES;'),
+    # An option refused while a change cannot be saved (fifth audit 2)
+    'a refused option keeps its check box': ('TSMultipleReplaceWindowController.m',
+        '                [changed reloadTextualOptions:kept.textualOptions regularExpressionOptions:kept.regularExpressionOptions replacementSyntax:kept.replacementSyntax];\n',
+        '                (void)kept;\n'),
     # Changes made while a cell is typed in; Escape while composing (third audit 1 and its notes)
     'a check box changes the rule as it was before the typing': ('TSMultipleReplaceRuleTable.m',
         '    if (![self commitEditing]) {\n        box.state = ', '    if (NO) {\n        box.state = '),

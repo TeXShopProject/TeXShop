@@ -647,8 +647,15 @@ static const CGFloat TSSidebarWidth = 240;
     title.toolTip = name;
     __weak typeof(self) weakSelf = self;
     form.changeHandler = ^(TSAdvancedFindOptionsForm *changed) {
-        if (![weakSelf.ruleTable commitEditing])
+        if (![weakSelf.ruleTable commitEditing]) {
+            // Nothing is changed: the form shows the options of the set again.
+            TSRegexMultipleReplace *_Nullable shown = weakSelf.ruleTable.set;
+            if (shown != nil) {
+                TSRegexMultipleReplace *kept = shown;
+                [changed reloadTextualOptions:kept.textualOptions regularExpressionOptions:kept.regularExpressionOptions replacementSyntax:kept.replacementSyntax];
+            }
             return;
+        }
         TSRegexMultipleReplace *current = weakSelf.ruleTable.set;
         if (!current)
             return;

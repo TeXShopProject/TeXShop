@@ -1399,6 +1399,45 @@ static void TestSavingFailsWhileTyping(void)
     [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
 }
 
+/// An option of the set pressed while a change cannot be saved: the first change is in the set (its saving failed);
+/// a later one is refused and its check box shows the set again; once the folder can be written, another option
+/// saves both changes made, not the refused one.
+static void TestOptionsWhileSavingFails(void)
+{
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    NSView *options = [window makeOptionsView];
+    NSButton *(^box)(TSRegexFindOptions) = ^NSButton *(TSRegexFindOptions bit) {
+        NSMutableArray<NSView *> *pending = [NSMutableArray arrayWithObject:options];
+        while (pending.count > 0) {
+            NSView *view = pending.lastObject;
+            [pending removeLastObject];
+            [pending addObjectsFromArray:view.subviews];
+            if ([view isKindOfClass:[NSButton class]] && [view.identifier isEqualToString:@"text"] && ((NSButton *)view).tag == (NSInteger)bit)
+                return (NSButton *)view;
+        }
+        return nil;
+    };
+    NSButton *words = box(TSRegexFindWholeWord), *diacritics = box(TSRegexFindIgnoreDiacritics), *width = box(TSRegexFindIgnoreWidth);
+    TSRegexFindOptions (^saved)(void) = ^TSRegexFindOptions { return [library setNamed:@"Rules" error:NULL].textualOptions; };
+    Check(words && diacritics && width && !(window.ruleTable.set.textualOptions & (TSRegexFindWholeWord | TSRegexFindIgnoreDiacritics | TSRegexFindIgnoreWidth)),
+          @"the options of the set have their check boxes, off");
+    SetWritable(library.directory, NO);
+    [words accessibilityPerformPress];
+    Check(words.state == NSControlStateValueOn && (window.ruleTable.set.textualOptions & TSRegexFindWholeWord) && !(saved() & TSRegexFindWholeWord)
+          && window.statusField.stringValue.length > 0, @"an option turned on while the folder cannot be written is in the set, not saved, and the error is shown");
+    [diacritics accessibilityPerformPress];
+    Check(diacritics.state == NSControlStateValueOff && diacritics.enabled && !(window.ruleTable.set.textualOptions & TSRegexFindIgnoreDiacritics)
+          && words.state == NSControlStateValueOn && window.statusField.stringValue.length > 0,
+          [NSString stringWithFormat:@"another option is refused until the first change is saved: its check box shows the set again (%ld)", (long)diacritics.state]);
+    SetWritable(library.directory, YES);
+    [width accessibilityPerformPress];
+    TSRegexFindOptions stored = saved();
+    Check((stored & TSRegexFindWholeWord) && (stored & TSRegexFindIgnoreWidth) && !(stored & TSRegexFindIgnoreDiacritics) && stored == window.ruleTable.set.textualOptions,
+          [NSString stringWithFormat:@"once it can be written, another option saves the set as its check boxes show it (%lu)", (unsigned long)stored]);
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
 #pragma mark Layout and images
 
 /// Windows that are never shown do not draw buttons; each button's own cell is drawn at its measured frame (the
@@ -1572,6 +1611,7 @@ int main(int argc, const char *argv[])
             TestChangesWhileTyping();
             TestMenuWhileTyping();
             TestSavingFailsWhileTyping();
+            TestOptionsWhileSavingFails();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"layout"]) {
             TestMessagesFit(language);
