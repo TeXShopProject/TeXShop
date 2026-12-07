@@ -1,0 +1,699 @@
+#!/usr/bin/env python3
+"""The Advanced Find engine gives the same results as the engine it replaced (e70cd32e7, before it was rewritten).
+
+The engine of that revision is taken out of git into a temporary folder each time (`git show`) and built there; the
+repository keeps no copy of it. One driver is built twice, against the earlier engine and against the current one, and
+the two are run on the same inputs; their outputs must be the same line for line.
+
+Inputs: documents of the repository (the manual, the Changes document, Japanese Command Completion sources, the
+Japanese help pages, the Japanese release notes and the Japanese split sample document), a text made of the find and
+replacement strings of the bundled multiple replacement sets, any file given with --documents, and random texts.
+
+Compared: Find All, Find Next and Find Previous (with and without wrapping, with and without the selection), searching
+in the selection, whole words, plain text and regular expressions (OgreKit replacement syntax, the yen sign, comments
+and white space), Replace, Replace All (the whole text afterwards, the selection, the length changes and where carets
+go), Replace All in the selection, the bundled multiple replacement sets on whole texts and in selections, and the
+highlights of every rule. Line endings, tab-separated rules, rule JSON and replacement templates on random input.
+
+A difference fails the test unless it is one of INTENDED below, each with its reason. With --mutations, broken copies
+of the current engine must make the comparison fail."""
+from pathlib import Path
+import argparse, concurrent.futures, shutil, subprocess, sys, tempfile, time
+
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / 'Tests'))
+from source_tree import include_args
+
+BASE = 'e70cd32e7'
+FIND = root / 'Sources/Find'
+COMMON = ['TSRegexFindOptions', 'TSRegexFindPattern', 'TSRegexReplacementTemplate', 'TSRegexFindReplacement',
+          'TSRegexReplaceAllResult', 'TSRegexMultipleReplace', 'TSRegexReplacementRule', 'TSRegexPatternLexer',
+          'TSRegexOnigmoIncompatibility']
+OLD_ENGINE = COMMON + ['TSRegexTextFind']
+NEW_ENGINE = COMMON + ['TSRegexSearch']
+# Headers outside Sources/Find that the engine of the base revision includes, taken from that revision too.
+OLD_EXTRA_HEADERS = ['Sources/Syntax/TSSyntaxRole.h']
+
+SETS = sorted((root / 'Resources/MultipleReplaceSamples').glob('*.json'))
+DOCUMENTS = [
+    ('Manual.tex', ['DocumentSources/Manual Source/Manual.tex']),
+    ('Changes.tex', ['DocumentSources/ChangesDocument/Changes.tex']),
+    ('Command Completion Quick Start Ja.tex', ['DocumentSources/Command Completion Quick Start Source/Command Completion Quick Start Ja.tex']),
+    ('CommandCompletion4TeXShopJa.tex', ['DocumentSources/Source-for-Documents/Command Completion For TeXShop Source/CommandCompletion4TeXShopJa.tex']),
+    ('6.00-ja.md', ['Documentation/Releases/6.00-ja.md']),
+    ('Japanese help pages', sorted(str(p.relative_to(root)) for p in (root / 'Resources/Interfaces/ja.lproj/TeXShopHelp').rglob('*.htm'))),
+    ('Japanese split sample', ['Documentation/Screenshot-samples/Fourier-ja.tex',
+                               *sorted(str(p.relative_to(root)) for p in (root / 'Documentation/Screenshot-samples/SplitDocument/ja').rglob('*.tex'))]),
+]
+
+# Differences that are meant, each with its reason. `group` is the first word of a case header; `when` gets the header.
+INTENDED = [
+    {'group': '#L',
+     'when': lambda header: True,
+     'reason': 'A whole-word search for a find string that holds half of a surrogate pair. The current engine judges '
+               'the ends of a match by the code units of the match alone, so half of a pair is no word character; the '
+               'earlier one judged them otherwise. Such a find string is no valid text and cannot be typed.'},
+]
+
+PROGRAM = r'''
+#import <Foundation/Foundation.h>
+#import <CommonCrypto/CommonDigest.h>
+#ifdef OLD
+#import "TSRegexTextFind.h"
+#define SEARCH TSRegexTextFind
+#define FINDALL matchRangesWithCancellation
+#define FINDALLG matchRangesWithGroupRanges
+#define NEXT(s, m, f, a, w, d) [s nextMatchInRanges:m forward:f includingSelection:a wraps:w wrapped:d]
+#define REPSEL replacementInSelectionWithTemplate
+#define REPALL replaceAllWithTemplate
+#define LE TSRegexStringByReplacingLineEndings
+#define HL matchRangesInString
+#define SR scopeRanges
+#else
+#import "TSRegexSearch.h"
+#define SEARCH TSRegexSearch
+#define FINDALL findAllWithCancellation
+#define FINDALLG findAllWithGroupRanges
+#define NEXT(s, m, f, a, w, d) [s rangeToSelectAmongMatches:m forward:f acceptsSelection:a wrapAround:w didWrap:d]
+#define REPSEL replacementOfSelectedMatchWithTemplate
+#define REPALL replaceEveryMatchWithTemplate
+#define LE TSRegexStringWithLineEnding
+#define HL matchesOfEveryRuleInString
+#define SR searchRanges
+#endif
+#import "TSRegexMultipleReplace.h"
+#import "TSRegexReplacementRule.h"
+
+static uint32_t st = 1;
+static uint32_t rnd(uint32_t n) { st = st * 1664525u + 1013904223u; return n ? (st >> 8) % n : 0; }
+static FILE *output;
+static void P(NSString *format, ...) NS_FORMAT_FUNCTION(1, 2);
+static void P(NSString *format, ...)
+{
+    va_list list;
+    va_start(list, format);
+    NSString *line = [[NSString alloc] initWithFormat:format arguments:list];
+    va_end(list);
+    fputs(line.UTF8String, output);
+}
+/// A string as ASCII, every other unit as \uXXXX.
+static NSString *Sh(NSString *s)
+{
+    NSMutableString *r = [NSMutableString string];
+    for (NSUInteger i = 0; i < s.length; i++) {
+        unichar c = [s characterAtIndex:i];
+        if (c >= 0x20 && c < 0x7f) [r appendFormat:@"%C", c]; else [r appendFormat:@"\\u%04X", c];
+    }
+    return r;
+}
+static NSString *Rs(NSArray<NSValue *> *_Nullable a)
+{
+    if (!a) return @"nil";
+    NSMutableString *r = [NSMutableString string];
+    for (NSValue *v in a) [r appendString:NSStringFromRange(v.rangeValue)];
+    return r;
+}
+static NSString *Digest(NSData *data)
+{
+    unsigned char d[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, d);
+    NSMutableString *r = [NSMutableString string];
+    for (int i = 0; i < 10; i++) [r appendFormat:@"%02x", d[i]];
+    return r;
+}
+static NSString *TextDigest(NSString *s) { return [NSString stringWithFormat:@"%lu:%@", (unsigned long)s.length, Digest([s dataUsingEncoding:NSUTF16LittleEndianStringEncoding])]; }
+/// A long list of ranges as its count, its first ranges and a digest of all.
+static NSString *RangesDigest(NSArray<NSValue *> *_Nullable a)
+{
+    if (!a) return @"nil";
+    NSMutableData *d = [NSMutableData data];
+    for (NSValue *v in a) { NSRange r = v.rangeValue; [d appendBytes:&r length:sizeof r]; }
+    return [NSString stringWithFormat:@"%lu %@ %@", (unsigned long)a.count, Rs([a subarrayWithRange:NSMakeRange(0, MIN(a.count, (NSUInteger)4))]), Digest(d)];
+}
+static NSString *Applied(NSString *text, NSArray<TSRegexFindReplacement *> *replacements)
+{
+    NSMutableString *m = [text mutableCopy];
+    for (TSRegexFindReplacement *r in replacements.reverseObjectEnumerator)
+        [m replaceCharactersInRange:r.range withString:r.string];
+    return m;
+}
+static NSArray<NSValue *> *V(NSUInteger location, NSUInteger length) { return @[[NSValue valueWithRange:NSMakeRange(location, length)]]; }
+
+#pragma mark Documents
+
+typedef struct { NSString *find; TSRegexFindOptions options; NSString *replace; TSRegexReplacementSyntax syntax; } Query;
+
+static void DocumentCase(NSString *name, NSString *text, NSUInteger qi, Query q)
+{
+    P(@"#D %@ q%lu /%@/ %lx >%@< %ld\n", name, (unsigned long)qi, Sh(q.find), (unsigned long)q.options, Sh(q.replace), (long)q.syntax);
+    NSError *error = nil;
+    TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:q.find options:q.options error:&error];
+    if (!pattern) { P(@" pattern error %ld\n", (long)error.code); return; }
+    TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:q.replace pattern:pattern syntax:q.syntax];
+    NSUInteger length = text.length;
+    SEARCH *whole = [[SEARCH alloc] initWithString:text pattern:pattern lineEnding:nil selectedRanges:V(0, 0) inSelection:NO error:&error];
+    NSArray<NSValue *> *all = [whole FINDALL:nil];
+    P(@" all %@\n", RangesDigest(all));
+    // Find Next and Find Previous from carets and selections spread over the text.
+    NSMutableString *next = [NSMutableString string];
+    for (NSUInteger k = 0; k <= 16; k++) {
+        NSUInteger at = length * k / 16;
+        for (NSUInteger width = 0; width <= 6; width += 6) {
+            NSRange selection = NSMakeRange(at, MIN(width, length - at));
+            SEARCH *from = [[SEARCH alloc] initWithString:text pattern:pattern lineEnding:nil selectedRanges:@[[NSValue valueWithRange:selection]] inSelection:NO error:NULL];
+            for (int f = 0; f < 2; f++) for (int a = 0; a < 2; a++) for (int w = 0; w < 2; w++) {
+                BOOL wrapped = NO;
+                NSRange found = NEXT(from, all, f, a, w, &wrapped);
+                [next appendFormat:@"%@%d ", found.location == NSNotFound ? @"-" : NSStringFromRange(found), wrapped];
+            }
+        }
+    }
+    P(@" next %@\n", next);
+    // Replace All in the whole text.
+    TSRegexReplaceAllResult *replaced = [whole REPALL:template cancellation:^BOOL { return NO; }];
+    NSMutableString *carets = [NSMutableString string];
+    for (NSUInteger k = 0; k <= 32; k++) [carets appendFormat:@"%lu ", (unsigned long)[replaced locationByFollowingEdits:length * k / 32]];
+    P(@" all-replaced n=%lu parts=%lu text=%@ sel=%@ edits=%@ carets=%@\n", (unsigned long)replaced.numberOfMatches, (unsigned long)replaced.replacements.count,
+      TextDigest(Applied(text, replaced.replacements)), Rs(replaced.selectedRanges), Digest(replaced.matchEdits), carets);
+    // In selections: one range, three ranges, and many short ones.
+    NSMutableArray<NSValue *> *many = [NSMutableArray array];
+    for (NSUInteger at = 0; at + 3 < length && many.count < 400; at += 1 + length / 400) [many addObject:[NSValue valueWithRange:NSMakeRange(at, 3)]];
+    NSArray *selections = @[V(length / 4, length / 4),
+                            @[[NSValue valueWithRange:NSMakeRange(length / 2, length / 10)], [NSValue valueWithRange:NSMakeRange(length / 10, length / 10)], [NSValue valueWithRange:NSMakeRange(length * 8 / 10, length / 10)]],
+                            many];
+    for (NSArray<NSValue *> *selection in selections) {
+        if (selection.count == 0) continue;
+        SEARCH *inside = [[SEARCH alloc] initWithString:text pattern:pattern lineEnding:nil selectedRanges:selection inSelection:YES error:&error];
+        if (!inside) { P(@" sel error %ld\n", (long)error.code); continue; }
+        NSArray<NSValue *> *found = [inside FINDALL:nil];
+        BOOL wrapped = NO;
+        NSRange first = NEXT(inside, found, YES, NO, YES, &wrapped), last = NEXT(inside, found, NO, NO, YES, &wrapped);
+        TSRegexFindReplacement *one = [inside REPSEL:template];
+        TSRegexReplaceAllResult *r = [inside REPALL:template cancellation:^BOOL { return NO; }];
+        P(@" sel %@ all %@ first %@ last %@ one %@ %@ replaced n=%lu text=%@ sel=%@ edits=%@\n", RangesDigest(selection), RangesDigest(found),
+          NSStringFromRange(first), NSStringFromRange(last), one ? NSStringFromRange(one.range) : @"-", one ? Sh(one.string) : @"",
+          (unsigned long)r.numberOfMatches, TextDigest(Applied(text, r.replacements)), RangesDigest(r.selectedRanges), Digest(r.matchEdits));
+    }
+}
+
+static void SetCase(NSString *name, NSString *text, NSString *setName, TSRegexMultipleReplace *set)
+{
+    NSUInteger length = text.length;
+    NSArray *selections = @[V(0, 0), V(length / 3, length / 3),
+                            @[[NSValue valueWithRange:NSMakeRange(length / 2, length / 8)], [NSValue valueWithRange:NSMakeRange(length / 8, length / 8)]]];
+    for (NSUInteger i = 0; i < selections.count; i++) {
+        BOOL inSelection = i > 0;
+        P(@"#M %@ set %@ selection %@\n", name, setName, Rs(selections[i]));
+        TSRegexMultipleReplaceResult *r = [set applyToString:text selectedRanges:selections[i] inSelection:inSelection lineEnding:nil cancellation:^BOOL { return NO; }];
+        NSUInteger total = 0;
+        for (NSNumber *count in r.counts) total += count.unsignedIntegerValue;
+        NSMutableData *counts = [NSMutableData data];
+        for (NSNumber *count in r.counts) { NSUInteger c = count.unsignedIntegerValue; [counts appendBytes:&c length:sizeof c]; }
+        P(@" text=%@ sel=%@ matches=%lu counts=%@ errors=%lu\n", TextDigest(r.string), Rs(r.selectedRanges), (unsigned long)total, Digest(counts), (unsigned long)r.errors.count);
+        P(@" highlights %@\n", RangesDigest([set HL:text selectedRanges:selections[i] inSelection:inSelection lineEnding:nil cancellation:nil]));
+    }
+}
+
+static int Documents(NSString *listPath, NSString *setsPath, BOOL withQueries)
+{
+    NSString *list = [NSString stringWithContentsOfFile:listPath encoding:NSUTF8StringEncoding error:NULL];
+    NSString *setList = [NSString stringWithContentsOfFile:setsPath encoding:NSUTF8StringEncoding error:NULL];
+    if (!list || !setList) return 2;
+    const TSRegexFindOptions R = TSRegexFindRegularExpression, A = TSRegexFindAnchorsMatchLines, U = TSRegexFindUnescapesReplacement;
+    const TSRegexReplacementSyntax I = TSRegexReplacementSyntaxICU, O = TSRegexReplacementSyntaxOgreKit;
+    Query queries[] = {
+        {@"\\section", 0, @"\\chapter", I},
+        {@"begin", TSRegexFindWholeWord, @"BEGIN", I},
+        {@"tex", TSRegexFindIgnoreCase, @"TeX", I},
+        {@"e", TSRegexFindIgnoreDiacritics | TSRegexFindIgnoreCase, @"", I},
+        {@"ＴｅＸ", TSRegexFindIgnoreWidth, @"TeX", I},
+        {@"の", 0, @"之", I},
+        {@"検索", TSRegexFindWholeWord, @"さがす", I},
+        {@"in", TSRegexFindWholeWord, @"IN", I},
+        {@"begin end", TSRegexFindDelimitByWhitespace, @"-", I},
+        {@"{", 0, @"{{", I},
+        {@"\n", 0, @"\n\n", I},
+        {@"\\\\[a-zA-Z]+", R | A, @"<$0>", I},
+        {@"\\\\(begin|end)\\{([^{}]*)\\}", R | A, @"\\\\$1[$2]", I},
+        {@"\\\\(begin|end)\\{([^{}]*)\\}", R | A, @"\\\\\\1[\\2]", O},
+        {@"\\\\(sub)*section\\*?\\{(.*?)\\}", R | A | U, @"§\\0\\t\\1|\\2", O},
+        {@"¥¥(sub)*section", R | A | TSRegexFindYenIsBackslash, @"¥¥part", I},
+        {@"(?<cmd> \\\\ [a-z]+ )  # a command\n  \\{", R | A | TSRegexFindAllowCommentsAndWhitespace, @"${cmd}(", I},
+        {@"^%.*$", R | A, @"", I},
+        {@"\\s+$", R | A, @"", I},
+        {@"\\R", R | U, @"\\n", I},
+        {@"\\p{Han}+", R, @"[$0]", I},
+        {@"[\\p{Hiragana}\\p{Katakana}]{2,}", R, @"$0$0", I},
+        {@"(?<=\\{)\\w+(?=\\})", R, @"X", I},
+        {@"\\b\\w{5}\\b", R | TSRegexFindIgnoreCase, @"$0", I},
+        {@"x*", R | TSRegexFindIgnoreEmptyMatches, @"-", I},
+        {@"\\b", R | TSRegexFindUnicodeWordBoundaries, @"|", I},
+        {@"$", R | A, @";", I},
+        {@"(.)\\1", R | TSRegexFindDotMatchesLineSeparators, @"\\1", O},
+        {@"[.*+?]", R | TSRegexFindIgnoreMetacharacters, @"!", I},
+    };
+    NSMutableArray<NSArray *> *sets = [NSMutableArray array];
+    for (NSString *path in [setList componentsSeparatedByString:@"\n"]) {
+        if (path.length == 0) continue;
+        NSData *data = [NSData dataWithContentsOfFile:path];
+        TSRegexMultipleReplace *set = data ? [[TSRegexMultipleReplace alloc] initWithJSONData:(NSData *)data error:NULL] : nil;
+        if (!set) { P(@"#S %@ unreadable\n", path.lastPathComponent); continue; }
+        [sets addObject:@[path.lastPathComponent, set]];
+    }
+    for (NSString *line in [list componentsSeparatedByString:@"\n"]) {
+        if (line.length == 0) continue;
+        // name<TAB>file<TAB>file…: the files joined in one text
+        NSArray<NSString *> *fields = [line componentsSeparatedByString:@"\t"];
+        NSMutableString *text = [NSMutableString string];
+        for (NSUInteger i = 1; i < fields.count; i++) {
+            NSString *part = [NSString stringWithContentsOfFile:fields[i] encoding:NSUTF8StringEncoding error:NULL];
+            if (part) [text appendString:part];
+        }
+        @autoreleasepool {
+            if (withQueries)
+                for (NSUInteger qi = 0; qi < sizeof queries / sizeof queries[0]; qi++)
+                    @autoreleasepool { DocumentCase(fields[0], text, qi, queries[qi]); }
+            for (NSArray *entry in sets)
+                @autoreleasepool { SetCase(fields[0], text, entry[0], entry[1]); }
+        }
+    }
+    return 0;
+}
+
+#pragma mark Random texts
+
+static NSArray<NSString *> *pieces;
+static NSString *RandText(NSUInteger max)
+{
+    NSMutableString *s = [NSMutableString string];
+    for (NSUInteger i = rnd((uint32_t)max + 1); i > 0; i--) [s appendString:pieces[rnd((uint32_t)pieces.count)]];
+    return s;
+}
+static NSArray<NSValue *> *RandSel(NSString *s)
+{
+    NSMutableArray *a = [NSMutableArray array];
+    NSUInteger at = rnd((uint32_t)s.length + 1);
+    for (NSUInteger n = 1 + rnd(3); n > 0 && at <= s.length; n--) {
+        NSUInteger len = rnd((uint32_t)(s.length - at) + 1);
+        if (rnd(3) == 0) len = 0;
+        [a addObject:[NSValue valueWithRange:NSMakeRange(at, len)]];
+        at += len + 1 + rnd(3);
+    }
+    if (a.count > 1 && rnd(3) == 0) [a exchangeObjectAtIndex:0 withObjectAtIndex:1];
+    return a;
+}
+
+static int Random(uint32_t seed, NSUInteger N)
+{
+    st = seed;
+    unichar nel = 0x85;
+    pieces = @[@"a", @"b", @"x", @"ab", @" ", @"-", @"_", @"\n", @"\r", @"\r\n", @" ", @" ", [NSString stringWithCharacters:&nel length:1], @"é", @"́", @"é", @"\U0001F600", @"\U00020BB7", @"あ", @"1", @"$", @"\\", @"(", @")", @"A", @"ａ", @"\t", @"cat", @"①", @"¥", @"字"];
+    NSArray *regexes = @[@"a", @"x*", @"\\R", @"(a)(b)?", @"\\b", @"^", @"$", @"(?<=a)b", @"a|ab", @"\\w+", @".", @"(x)|(a)", @"\\s*", @"\\X", @"[ab]+", @"(", @"\\Ra", @"(?<n>a)", @"¥w+", @"(?x) a  b # c", @"\\p{Han}"];
+    NSArray *plains = @[@"a", @"ab", @"cat", @"e", @"é", @"a b", @"-a", @"a-", @"\U00020BB7", @"x", @"\n", @"\r\n", @"A", @"1", @"́", @"¥"];
+    NSArray *reps = @[@"", @"X", @"$0$0", @"\\n", @"$1|$2", @"\\0\\t\\\\n\\\"", @"\\-[\\&]", @"\\`", @"\\'", @"\r\n", @"a\nb", @"${n}\\g<n>", @"¥1¥0"];
+    NSArray *les = @[[NSNull null], @"\n", @"\r\n", @"\r", @" "];
+    for (NSUInteger k = 0; k < N; k++) @autoreleasepool {
+        NSString *text = RandText(10);
+        BOOL regex = rnd(2);
+        TSRegexFindOptions opt = regex ? TSRegexFindRegularExpression : 0;
+        if (rnd(2)) opt |= TSRegexFindAnchorsMatchLines;
+        if (rnd(4) == 0) opt |= TSRegexFindIgnoreCase;
+        if (rnd(4) == 0) opt |= TSRegexFindIgnoreEmptyMatches;
+        if (rnd(4) == 0) opt |= TSRegexFindYenIsBackslash;
+        if (regex && rnd(6) == 0) opt |= TSRegexFindAllowCommentsAndWhitespace;
+        if (!regex && rnd(3) == 0) opt |= TSRegexFindWholeWord;
+        if (!regex && rnd(5) == 0) opt |= TSRegexFindDelimitByWhitespace;
+        if (!regex && rnd(6) == 0) opt |= TSRegexFindIgnoreDiacritics;
+        if (!regex && rnd(6) == 0) opt |= TSRegexFindIgnoreWidth;
+        if (rnd(3) == 0) opt |= TSRegexFindUnescapesReplacement;
+        NSString *find = regex ? regexes[rnd((uint32_t)regexes.count)] : plains[rnd((uint32_t)plains.count)];
+        if (!regex && text.length && rnd(3) == 0) {
+            NSUInteger l = rnd((uint32_t)text.length);
+            find = [text substringWithRange:[text rangeOfComposedCharacterSequencesForRange:NSMakeRange(l, 1 + rnd((uint32_t)MIN(3, text.length - l)))]];
+        }
+        id le = les[rnd((uint32_t)les.count)];
+        NSString *lineEnding = le == [NSNull null] ? nil : le;
+        P(@"#R %u.%lu [%@] /%@/ %lx le=%@\n", seed, (unsigned long)k, Sh(text), Sh(find), (unsigned long)opt, lineEnding ? Sh(lineEnding) : @"-");
+        NSError *err = nil;
+        TSRegexFindPattern *pat = [[TSRegexFindPattern alloc] initWithFindString:find options:opt error:&err];
+        if (!pat) { P(@" pattern error %ld\n", (long)err.code); continue; }
+        for (int r = 0; r < 3; r++) {
+            NSUInteger l = rnd((uint32_t)text.length + 1), len = rnd((uint32_t)(text.length - l) + 1);
+            P(@" en%@:", NSStringFromRange(NSMakeRange(l, len)));
+            [pat enumerateMatchesInString:text range:NSMakeRange(l, len) cancellation:nil usingBlock:^(NSRange m, NSTextCheckingResult *res, BOOL *stop) { P(@"%@", NSStringFromRange(m)); }];
+            P(@"\n");
+        }
+        NSArray *sel = RandSel(text);
+        BOOL inSel = rnd(2);
+        SEARCH *s = [[SEARCH alloc] initWithString:text pattern:pat lineEnding:lineEnding selectedRanges:sel inSelection:inSel error:&err];
+        P(@" sel %@ in=%d -> ", Rs(sel), inSel);
+        if (!s) { P(@"error %ld %@\n", (long)err.code, err.localizedDescription); continue; }
+        P(@"scope %@\n", Rs(s.SR));
+        NSArray *all = [s FINDALL:nil];
+        P(@" all %@\n", Rs(all));
+        NSData *g = nil;
+        NSArray *all2 = [s FINDALLG:&g cancellation:nil];
+        P(@" g %@ %@\n", Rs(all2), g);
+        [s enumerateMatchesWithCancellation:nil usingBlock:^(NSArray<NSValue *> *ranges, BOOL *stop) { P(@"[%@]", Rs(ranges)); }];
+        P(@"\n");
+        for (int f = 0; f < 2; f++) for (int a = 0; a < 2; a++) for (int w = 0; w < 2; w++) {
+            BOOL d = NO;
+            NSRange n = NEXT(s, all, f, a, w, &d);
+            P(@" n%d%d%d=%@/%d", f, a, w, n.location == NSNotFound ? @"none" : NSStringFromRange(n), d);
+        }
+        P(@"\n");
+        TSRegexReplacementTemplate *tpl = [[TSRegexReplacementTemplate alloc] initWithString:reps[rnd((uint32_t)reps.count)] pattern:pat syntax:rnd(2) ? TSRegexReplacementSyntaxOgreKit : TSRegexReplacementSyntaxICU];
+        TSRegexFindReplacement *one = [s REPSEL:tpl];
+        P(@" one %@ %@\n", one ? NSStringFromRange(one.range) : @"nil", one ? Sh(one.string) : @"");
+        NSMutableArray *reports = [NSMutableArray array];
+        TSRegexReplaceAllResult *res = [s REPALL:tpl cancellation:^BOOL { return NO; } progress:^(double fr, NSUInteger c) { [reports addObject:[NSString stringWithFormat:@"%.6f/%lu", fr, (unsigned long)c]]; }];
+        P(@" ra n=%lu sel=%@ edits=%@ text=[%@] rep:", (unsigned long)res.numberOfMatches, Rs(res.selectedRanges), res.matchEdits, Sh(Applied(text, res.replacements)));
+        for (TSRegexFindReplacement *r in res.replacements) P(@"%@=%@;", NSStringFromRange(r.range), Sh(r.string));
+        P(@" prog %@\n", [reports componentsJoinedByString:@","]);
+        for (NSUInteger q = 0; q <= text.length; q += 1 + rnd(3)) P(@"%lu>%lu ", (unsigned long)q, (unsigned long)[res locationByFollowingEdits:q]);
+        P(@"\n");
+    }
+    for (NSUInteger k = 0; k < N / 4; k++) {
+        NSString *t = RandText(8);
+        id le = les[1 + rnd(4)];
+        P(@"#E %u.%lu %@ %@\n -> %@\n", seed, (unsigned long)k, Sh(t), Sh(le), Sh(LE(t, le)));
+    }
+    NSArray *tp = @[@"a", @"b", @"\t", @"\t", @"\n", @"\r", @"\r\n", @"\v", @"\f", @" ", @" ", @" ", [NSString stringWithCharacters:&nel length:1]];
+    for (NSUInteger k = 0; k < N / 4; k++) {
+        NSMutableString *t = [NSMutableString string];
+        for (NSUInteger j = rnd(12); j > 0; j--) [t appendString:tp[rnd((uint32_t)tp.count)]];
+        TSRegexMultipleReplace *m = [[TSRegexMultipleReplace alloc] initWithTabSeparatedText:t];
+        P(@"#T %u.%lu %@\n %lx %lx %ld:", seed, (unsigned long)k, Sh(t), (unsigned long)m.textualOptions, (unsigned long)m.regularExpressionOptions, (long)m.replacementSyntax);
+        for (TSRegexReplacementRule *r in m.rules) P(@"[%@>%@ %d%d%d %@]", Sh(r.findString), Sh(r.replaceString), r.usesRegularExpression, r.ignoresCase, r.enabled, r.note);
+        P(@"\n");
+    }
+    NSArray *vals = @[@YES, @NO, @1, @0, @"s", @"", [NSNull null], @[], @{}, @"x/y"];
+    NSArray *keys = @[@"findString", @"replacementString", @"usesRegularExpression", @"ignoresCase", @"isEnabled", @"description", @"other"];
+    for (NSUInteger k = 0; k < N / 4; k++) {
+        NSMutableDictionary *d = [NSMutableDictionary dictionary];
+        for (NSString *key in keys) {
+            uint32_t c = rnd(14);
+            if (c < 10) d[key] = vals[c];
+            else if (c < 13 && ([key isEqual:@"findString"] || [key isEqual:@"replacementString"])) d[key] = @"q";
+        }
+        TSRegexReplacementRule *r = [[TSRegexReplacementRule alloc] initWithJSONObject:d];
+        NSString *in = [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:d options:NSJSONWritingSortedKeys error:NULL] encoding:NSUTF8StringEncoding];
+        NSString *back = r ? [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:r.JSONObject options:NSJSONWritingSortedKeys error:NULL] encoding:NSUTF8StringEncoding] : @"nil";
+        P(@"#J %u.%lu %@\n -> %@", seed, (unsigned long)k, in, back);
+        if (r) {
+            TSRegexReplacementRule *r2 = [[TSRegexReplacementRule alloc] initWithJSONObject:r.JSONObject];
+            P(@" eq %d %d", [r isEqual:r2], r.hash == r2.hash);
+        }
+        P(@"\n");
+    }
+    NSArray *up = @[@"\\", @"\\", @"0", @"t", @"n", @"r", @"\"", @"'", @"$", @"1", @"a", @"\U0001F600", @"{", @"}", @"x", @"¥"];
+    for (NSUInteger k = 0; k < N; k++) {
+        NSMutableString *t = [NSMutableString string];
+        for (NSUInteger j = rnd(9); j > 0; j--) [t appendString:up[rnd((uint32_t)up.count)]];
+        TSRegexReplacementSyntax syntax = rnd(2) ? TSRegexReplacementSyntaxOgreKit : TSRegexReplacementSyntaxICU;
+        TSRegexFindOptions options = (rnd(2) ? TSRegexFindUnescapesReplacement : 0) | (rnd(2) ? TSRegexFindYenIsBackslash : 0);
+        NSUInteger groups = rnd(3);
+        P(@"#P %u.%lu %@ %ld %lx %lu\n ", seed, (unsigned long)k, Sh(t), (long)syntax, (unsigned long)options, (unsigned long)groups);
+        [TSRegexReplacementTemplate enumeratePiecesOfString:t syntax:syntax options:options numberOfCaptureGroups:groups
+                                                 usingBlock:^(TSRegexReplacementPieceKind kind, NSRange range, NSString *txt, NSUInteger group) { P(@"(%ld %@ %@ %lu)", (long)kind, NSStringFromRange(range), Sh(txt), (unsigned long)group); }];
+        P(@"\n");
+    }
+    NSArray *rulePool = @[@[@"a", @"b", @NO], @[@"b", @"cc", @NO], @[@"(", @"", @YES], @[@"", @"z", @NO], @[@"(a)(b)?", @"$2$1\\n", @YES], @[@"\n", @" ", @NO], @[@"x*", @"-", @YES], @[@"\\R", @"|", @YES], @[@"e", @"E", @NO], @[@"^", @"> ", @YES], @[@"cat", @"dog", @NO], @[@"¥w", @"W", @YES]];
+    for (NSUInteger k = 0; k < N; k++) @autoreleasepool {
+        NSMutableArray *rules = [NSMutableArray array];
+        for (NSUInteger j = rnd(5); j > 0; j--) {
+            NSArray *p = rulePool[rnd((uint32_t)rulePool.count)];
+            [rules addObject:[[TSRegexReplacementRule alloc] initWithFindString:p[0] replaceString:p[1] usesRegularExpression:[p[2] boolValue] ignoresCase:rnd(3) == 0 enabled:rnd(5) != 0 note:nil]];
+        }
+        TSRegexMultipleReplace *set = [[TSRegexMultipleReplace alloc] initWithRules:rules textualOptions:rnd(2) ? TSRegexFindWholeWord : 0
+                                                            regularExpressionOptions:(rnd(2) ? TSRegexFindUnescapesReplacement : 0) | (rnd(2) ? TSRegexFindAnchorsMatchLines : 0) | (rnd(3) == 0 ? TSRegexFindIgnoreEmptyMatches : 0) | (rnd(3) == 0 ? TSRegexFindYenIsBackslash : 0)
+                                                                   replacementSyntax:rnd(2)];
+        NSString *text = RandText(10);
+        NSArray *sel = RandSel(text);
+        BOOL inSel = rnd(2);
+        id le = les[rnd((uint32_t)les.count)];
+        NSString *lineEnding = le == [NSNull null] ? nil : le;
+        P(@"#S %u.%lu [%@] %@ %d le=%@ rules=%lu\n", seed, (unsigned long)k, Sh(text), Rs(sel), inSel, lineEnding ? Sh(lineEnding) : @"-", (unsigned long)rules.count);
+        NSMutableArray *reports = [NSMutableArray array];
+        TSRegexMultipleReplaceResult *r = [set applyToString:text selectedRanges:sel inSelection:inSel lineEnding:lineEnding cancellation:^BOOL { return NO; }
+                                                     progress:^(NSUInteger i, NSUInteger c, double f) { [reports addObject:[NSString stringWithFormat:@"%lu/%lu/%.5f", (unsigned long)i, (unsigned long)c, f]]; }];
+        NSMutableString *errs = [NSMutableString string];
+        for (NSNumber *kk in [r.errors.allKeys sortedArrayUsingSelector:@selector(compare:)]) [errs appendFormat:@"%@:%ld ", kk, (long)r.errors[kk].code];
+        P(@" -> [%@] %@ %@ %@ %@\n", Sh(r.string), Rs(r.selectedRanges), [r.counts componentsJoinedByString:@","], errs, [reports componentsJoinedByString:@","]);
+        P(@" hl %@\n", Rs([set HL:text selectedRanges:sel inSelection:inSel lineEnding:lineEnding cancellation:nil]));
+    }
+    return 0;
+}
+
+/// Whole-word searches among halves of surrogate pairs. With a lone surrogate in the find string a case is #L, which
+/// INTENDED allows to differ; otherwise #W, which must not.
+static int Surrogates(uint32_t seed, NSUInteger N)
+{
+    st = seed;
+    unichar high = 0xD800, low = 0xDC00;
+    NSArray<NSString *> *parts = @[@"a", @" ", @"-", @"\U00010000", @"\U00020BB7", [NSString stringWithCharacters:&high length:1], [NSString stringWithCharacters:&low length:1], @"́", @"x"];
+    for (NSUInteger k = 0; k < N; k++) @autoreleasepool {
+        NSMutableString *text = [NSMutableString string], *find = [NSMutableString string];
+        for (NSUInteger i = 1 + rnd(8); i > 0; i--) [text appendString:parts[rnd((uint32_t)parts.count)]];
+        for (NSUInteger i = 1 + rnd(2); i > 0; i--) [find appendString:parts[rnd((uint32_t)parts.count)]];
+        BOOL lone = NO;
+        for (NSUInteger i = 0; i < find.length; i++) {
+            unichar c = [find characterAtIndex:i];
+            BOOL pairedHigh = CFStringIsSurrogateHighCharacter(c) && i + 1 < find.length && CFStringIsSurrogateLowCharacter([find characterAtIndex:i + 1]);
+            if (pairedHigh) { i++; continue; }
+            if (CFStringIsSurrogateHighCharacter(c) || CFStringIsSurrogateLowCharacter(c)) lone = YES;
+        }
+        P(@"%@ %u.%lu [%@] /%@/\n", lone ? @"#L" : @"#W", seed, (unsigned long)k, Sh(text), Sh(find));
+        TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:find options:TSRegexFindWholeWord error:NULL];
+        if (!pattern) { P(@" no pattern\n"); continue; }
+        SEARCH *s = [[SEARCH alloc] initWithString:text pattern:pattern lineEnding:nil selectedRanges:V(0, 0) inSelection:NO error:NULL];
+        P(@" %@\n", Rs([s FINDALL:nil]));
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    @autoreleasepool {
+        output = stdout;
+        if (argc < 2) return 2;
+        NSString *mode = @(argv[1]);
+        if ([mode isEqual:@"documents"] && argc == 5) return Documents(@(argv[2]), @(argv[3]), atoi(argv[4]) != 0);
+        if ([mode isEqual:@"random"] && argc == 4) return Random((uint32_t)atoi(argv[2]), (NSUInteger)atoi(argv[3]));
+        if ([mode isEqual:@"surrogates"] && argc == 4) return Surrogates((uint32_t)atoi(argv[2]), (NSUInteger)atoi(argv[3]));
+        return 2;
+    }
+}
+'''
+
+# Broken copies of the current engine; each must make the comparison fail.
+MUTATIONS = {
+    'Replace All keeps the selection where it was': ('TSRegexReplaceAllResult.m', '        before += inside;\n', ''),
+    'an ASCII neighbour of a whole word reads the other way': ('TSRegexFindPattern.m', '            return outsideClass == TSWordClassOther;', '            return outsideClass == TSWordClassWord;'),
+    'Find Previous keeps a selection it should pass': ('TSRegexSearch.m', '        return NSMaxRange(match) <= limit && !NSEqualRanges(match, selection);', '        return NSMaxRange(match) <= limit;'),
+}
+
+
+def compile_driver(tmp, sources, names, old):
+    program = tmp / 'driver.m'
+    program.write_text(PROGRAM, encoding='utf-8')
+    binary = tmp / ('driver-old' if old else 'driver-new')
+    command = ['xcrun', 'clang', '-O1', '-fobjc-arc', '-fmodules', '-mmacosx-version-min=14.6', '-w',
+               *(['-DOLD'] if old else []), '-I', str(sources), *include_args(root), str(program),
+               *(str(sources / (name + '.m')) for name in names), '-framework', 'Foundation', '-o', str(binary)]
+    compiled = subprocess.run(command, capture_output=True, text=True)
+    if compiled.returncode != 0:
+        raise SystemExit(f'FAIL: the {"earlier" if old else "current"} engine does not build:\n{compiled.stderr[-3000:]}')
+    return binary
+
+
+def old_sources(tmp):
+    """The engine of the base revision, taken out of git; only built, never read."""
+    sources = tmp / 'old'
+    sources.mkdir()
+    for name in OLD_ENGINE:
+        for ext in ('.h', '.m'):
+            path = f'Sources/Find/{name}{ext}'
+            data = subprocess.run(['git', 'show', f'{BASE}:{path}'], cwd=root, capture_output=True, check=True).stdout
+            (sources / (name + ext)).write_bytes(data)
+    for path in OLD_EXTRA_HEADERS:
+        data = subprocess.run(['git', 'show', f'{BASE}:{path}'], cwd=root, capture_output=True, check=True).stdout
+        (sources / Path(path).name).write_bytes(data)
+    return sources
+
+
+def new_sources(tmp, mutation=None):
+    sources = tmp / 'new'
+    sources.mkdir()
+    for name in NEW_ENGINE:
+        for ext in ('.h', '.m'):
+            shutil.copy(FIND / (name + ext), sources / (name + ext))
+    if mutation:
+        name, old, new = mutation
+        text = (sources / name).read_text(encoding='utf-8')
+        if text.count(old) != 1:
+            raise SystemExit(f'FAIL: the text to break is found {text.count(old)} times in {name}')
+        (sources / name).write_text(text.replace(old, new), encoding='utf-8')
+    return sources
+
+
+def jobs(tmp, args):
+    """The runs of the driver: (label, arguments)."""
+    listed = []
+    for name, paths in DOCUMENTS:
+        files = [str(root / p) for p in paths if (root / p).exists()]
+        if files:
+            listed.append((name, files))
+    for extra in args.documents:
+        path = Path(extra)
+        files = sorted(p for p in path.rglob('*') if p.is_file() and p.suffix in ('.tex', '.txt', '.md', '.htm', '.html', '.sty', '.bib')) if path.is_dir() else [path]
+        for f in files:
+            listed.append((f'extra:{f.name}', [str(f)]))
+    # A text made of the strings of the bundled sets: every rule finds something in it.
+    corpus = tmp / 'set-strings.txt'
+    corpus_lines = []
+    import json
+    for path in SETS:
+        for rule in json.loads(path.read_text(encoding='utf-8')).get('replacements', []):
+            corpus_lines.append(f"{rule.get('findString', '')} x {rule.get('replacementString', '')}")
+    corpus.write_text('\n'.join(corpus_lines) + '\n', encoding='utf-8')
+    listed.append(('strings of the bundled sets', [str(corpus)]))
+    # The manual is long: the sets run on its first part only, the queries on all of it.
+    sets_file = tmp / 'sets.txt'
+    sets_file.write_text('\n'.join(str(p) for p in SETS) + '\n', encoding='utf-8')
+    manual = root / 'DocumentSources/Manual Source/Manual.tex'
+    runs = []
+    for name, files in listed:
+        single = tmp / f'doc-{len(runs)}.txt'
+        single.write_text(name + '\t' + '\t'.join(files) + '\n', encoding='utf-8')
+        if name == 'Manual.tex':
+            runs.append((f'document {name} (queries)', ['documents', str(single), str(tmp / 'nosets.txt'), '1']))
+            head = tmp / 'manual-head.tex'
+            head.write_text(manual.read_text(encoding='utf-8')[:60000], encoding='utf-8')
+            part = tmp / f'doc-{len(runs)}-head.txt'
+            part.write_text('Manual.tex (first 60000 characters)\t' + str(head) + '\n', encoding='utf-8')
+            runs.append((f'document {name} (sets)', ['documents', str(part), str(sets_file), '0']))
+        else:
+            runs.append((f'document {name}', ['documents', str(single), str(sets_file), '1']))
+    (tmp / 'nosets.txt').write_text('', encoding='utf-8')
+    for seed in range(1, args.seeds + 1):
+        runs.append((f'random seed {seed}', ['random', str(seed), str(args.cases)]))
+    runs.append(('surrogates', ['surrogates', '1', str(args.cases * 4)]))
+    return runs
+
+
+def blocks(text):
+    """The cases of an output: header line → the lines after it."""
+    cases, header, body = [], None, []
+    for line in text.split('\n'):
+        if line.startswith('#'):
+            if header is not None:
+                cases.append((header, body))
+            header, body = line, []
+        elif header is not None:
+            body.append(line)
+    if header is not None:
+        cases.append((header, body))
+    return cases
+
+
+def intended(header):
+    for entry in INTENDED:
+        if header.startswith(entry['group'] + ' ') and entry['when'](header):
+            return entry
+    return None
+
+
+def compare(runs, old_binary, new_binary, workers, quiet=False):
+    def run(job):
+        label, arguments = job
+        outputs = []
+        for binary in (old_binary, new_binary):
+            result = subprocess.run([str(binary), *arguments], capture_output=True, timeout=1800)
+            if result.returncode != 0:
+                return label, None, f'{binary.name} exited with {result.returncode}: {result.stderr.decode(errors="replace")[-500:]}'
+            outputs.append(result.stdout.decode('utf-8', errors='replace'))
+        return label, outputs, ''
+
+    cases = 0
+    unexpected, allowed = [], {}
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        for label, outputs, error in pool.map(run, runs):
+            if outputs is None:
+                unexpected.append((label, '(the run failed)', error, ''))
+                continue
+            old_cases, new_cases = blocks(outputs[0]), blocks(outputs[1])
+            cases += len(old_cases)
+            if [h for h, _ in old_cases] != [h for h, _ in new_cases]:
+                unexpected.append((label, '(the cases themselves differ)', f'{len(old_cases)} cases', f'{len(new_cases)} cases'))
+                continue
+            for (header, old_body), (_, new_body) in zip(old_cases, new_cases):
+                if old_body == new_body:
+                    continue
+                entry = intended(header)
+                if entry:
+                    allowed.setdefault(entry['group'], []).append(header)
+                    continue
+                first = next(i for i in range(max(len(old_body), len(new_body)))
+                             if i >= len(old_body) or i >= len(new_body) or old_body[i] != new_body[i])
+                old_line = old_body[first] if first < len(old_body) else '(nothing)'
+                new_line = new_body[first] if first < len(new_body) else '(nothing)'
+                unexpected.append((label, header, old_line, new_line))
+            if not quiet:
+                print(f'  {label}: {len(old_cases)} cases', flush=True)
+    return cases, unexpected, allowed
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--mutations', action='store_true')
+    parser.add_argument('--seeds', type=int, default=12)
+    parser.add_argument('--cases', type=int, default=3000, help='random cases per seed')
+    parser.add_argument('--documents', nargs='*', default=[], help='more documents or folders of them (skipped when missing)')
+    parser.add_argument('--workers', type=int, default=6)
+    parser.add_argument('--keep', help='copy the two drivers and their inputs to this folder')
+    args = parser.parse_args()
+    args.documents = [d for d in args.documents if Path(d).exists() or print(f'skipped (missing): {d}')]
+    started = time.time()
+    with tempfile.TemporaryDirectory() as directory:
+        tmp = Path(directory)
+        old_binary = compile_driver(tmp, old_sources(tmp), OLD_ENGINE, True)
+        new_binary = compile_driver(tmp, new_sources(tmp), NEW_ENGINE, False)
+        runs = jobs(tmp, args)
+        if args.keep:
+            shutil.copytree(tmp, args.keep, dirs_exist_ok=True)
+        cases, unexpected, allowed = compare(runs, old_binary, new_binary, args.workers)
+        for group, headers in allowed.items():
+            entry = next(e for e in INTENDED if e['group'] == group)
+            print(f'intended: {len(headers)} cases of {group}: {entry["reason"]}')
+            for header in headers[:3]:
+                print(f'    e.g. {header[:200]}')
+        if unexpected:
+            for label, header, old_line, new_line in unexpected[:10]:
+                print(f'FAIL: {label}: {header[:300]}\n    earlier: {old_line[:300]}\n    current: {new_line[:300]}')
+            print(f'FAIL: {len(unexpected)} of {cases} cases differ from the engine of {BASE}')
+            return 1
+        print(f'PASS: {cases} cases in {len(runs)} runs give the same results as the engine of {BASE} '
+              f'({sum(len(h) for h in allowed.values())} intended differences, {time.time() - started:.0f} s)')
+        if not args.mutations:
+            return 0
+        # The mutations run on a smaller share of the inputs: the documents and two seeds.
+        survived = []
+        small = argparse.Namespace(**{**vars(args), 'seeds': 2})
+        for label, mutation in MUTATIONS.items():
+            mtmp = tmp / ('m-' + str(abs(hash(label))))
+            mtmp.mkdir()
+            mutated = compile_driver(mtmp, new_sources(mtmp, mutation), NEW_ENGINE, False)
+            _, broken, _ = compare(jobs(mtmp, small), old_binary, mutated, args.workers, quiet=True)
+            print(f"{'caught' if broken else 'SURVIVED'}: {label}" + (f' ({len(broken)} cases differ)' if broken else ''))
+            if not broken:
+                survived.append(label)
+        if survived:
+            print(f'FAIL: {len(survived)} mutations survived')
+            return 1
+        print(f'PASS: all {len(MUTATIONS)} mutations caught')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
