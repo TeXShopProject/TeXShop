@@ -50,6 +50,7 @@ from source_tree import include_args, source_file
 SYNTAX = 'Sources/Editor/TSDocument-Syntax.m'
 EXPERIMENT = 'Sources/Editor/TSDocument-ExperimentSource.m'
 COLOR = 'Sources/Editor/TSDocument-Color.m'
+SCANNER_OPTIONS = 'Sources/Editor/TSSourceScannerOptions.h'
 DOCUMENT = 'Sources/Document/TSDocument.m'
 SCRAP_VIEW = 'Sources/Editor/ScrapTextView.m'
 SCRAP = 'Sources/Document/TSDocument-Scrap.m'
@@ -118,7 +119,7 @@ MUTATIONS = {
     'brace-reset-loses-active-line': (DOCUMENT, '\tif (self.syntaxcolorEntry && (!fileIsTex || !self.syntaxColor)) {', '\tif (NO) {'),
     'experiment-brace-reset-loses-active-line': (EXPERIMENT, '    if (self.syntaxcolorEntry && (!fileIsTex || !self.syntaxColor))\n        [self refreshExperimentCurrentLine];', ''),
     # Fullwidth characters are marked whatever Highlight Fullwidth Letters and Symbols says.
-    'fullwidth-switch-ignored': (SYNTAX, '[SUD boolForKey:HighlightFullwidthSymbolsKey] &&\n        [scheme attributesForRole', '[scheme attributesForRole'),
+    'fullwidth-switch-ignored': (SCANNER_OPTIONS, '[SUD boolForKey:HighlightFullwidthSymbolsKey] && [scheme attributesForRole', '[scheme attributesForRole'),
     'fullwidth-not-posted': (EFFECTS, 'CheckParenEnabledKey, HighlightFullwidthSymbolsKey, ', 'CheckParenEnabledKey, '),
     'fullwidth-not-observed': (DOCUMENT, 'addObserver:self selector:@selector(colorizeAll)', 'addObserver:self selector:@selector(description)'),
     'fullwidth-off-by-default': (FACTORY, '<key>HighlightFullwidthSymbols</key>\n\t<string>YES</string>', '<key>HighlightFullwidthSymbols</key>\n\t<string>NO</string>'),
@@ -127,7 +128,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-text = {path: (root / path).read_text(encoding='latin1') for path in (SYNTAX, EXPERIMENT, COLOR, DOCUMENT, SCRAP_VIEW, SCRAP, XML, TEXT_VIEW, EFFECTS, FACTORY)}
+text = {path: (root / path).read_text(encoding='latin1') for path in (SYNTAX, SCANNER_OPTIONS, EXPERIMENT, COLOR, DOCUMENT, SCRAP_VIEW, SCRAP, XML, TEXT_VIEW, EFFECTS, FACTORY)}
 if args.mutation:
     path, old, new = MUTATIONS[args.mutation]
     text[path] = replace_counted(text[path], old, new, args.mutation)
@@ -485,6 +486,7 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
 @@TOGGLE_XML@@
 @end
 
+@@SCANNER_OPTIONS@@
 @@SYNTAX@@
 @@EXPERIMENT@@
 @@COLOR@@
@@ -1536,7 +1538,7 @@ int main(void) { @autoreleasepool {
 '''
 replacements = {
     'DEFINES': defines, 'SCRAP_OVERRIDES': scrap_overrides, 'TAB_STOPS': tab_stops, 'BRACE_SEARCH': brace_search,
-    'DOCUMENT_METHODS': document_methods, 'TOGGLE_XML': toggle_xml, 'TEXT_VIEW_TABS': text_view_tabs, 'SYNTAX': strip_imports(text[SYNTAX]), 'EXPERIMENT': strip_imports(text[EXPERIMENT]), 'COLOR': strip_imports(text[COLOR]),
+    'DOCUMENT_METHODS': document_methods, 'TOGGLE_XML': toggle_xml, 'TEXT_VIEW_TABS': text_view_tabs, 'SCANNER_OPTIONS': strip_imports(text[SCANNER_OPTIONS]).replace('#pragma once', ''), 'SYNTAX': strip_imports(text[SYNTAX]), 'EXPERIMENT': strip_imports(text[EXPERIMENT]), 'COLOR': strip_imports(text[COLOR]),
     'TRY_SCRAP_SYNCS': 'YES' if '[self syncExperimentSourceDisplay];' in try_scrap else 'NO',
     'FULLWIDTH_FACTORY': factory_fullwidth, 'FULLWIDTH_RECOLORS': 'YES' if fullwidth_recolors else 'NO',
     'OBSERVES_RECOLOR': 'YES' if observes_recolor else 'NO',

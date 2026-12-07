@@ -45,8 +45,10 @@ branch = scanner[scanner.index('else if (fullwidth && TSIsHighlightedFullwidthCh
 branch = branch[:branch.index('else if ((c == \'&\')')]
 assert 'TSToken(&scan, location, 1, TSSyntaxRoleFullwidthSymbol);' in branch
 assert 'const BOOL fullwidth = options.marksFullwidthSymbols;' in scanner
-assert ('options.marksFullwidthSymbols = [SUD boolForKey:HighlightFullwidthSymbolsKey] &&\n'
-        '        [scheme attributesForRole:TSSyntaxRoleFullwidthSymbol].count > 0;') in syntax
+scanner_options = source_file(root, 'TSSourceScannerOptions.h').read_text(encoding='utf-8')
+assert ('options.marksFullwidthSymbols = [SUD boolForKey:HighlightFullwidthSymbolsKey] && '
+        '[scheme attributesForRole:TSSyntaxRoleFullwidthSymbol].count > 0;') in scanner_options
+assert 'return TSSourceScannerOptions(scheme, ' in syntax
 # The source asks with its own scheme (Copy with Style asks with the scheme of the theme it copies).
 assert '[self sourceScannerOptionsWithScheme:self.syntaxColorScheme];' in syntax
 if mutation == 'fallback-color':

@@ -3,29 +3,38 @@
 
 Compiled unchanged: the theme list (TSSettingsThemeList.m) and the preview (TSSettingsThemePreview.m), what Settings
 gives them (-themeListStyleForColors: and -themeListHighlightsCurrentLine of TSPreferences-Color.m), the style of a
-theme (TSAppDelegate.m, "Advanced Find field style"), TSAdvancedFindFieldStyle, TSColorSupport, the theme files'
-store and Sources/Syntax. Checked:
+theme (TSAppDelegate.m, "Advanced Find field style") with the scanner options of a source
+(TSSourceScannerOptions.h), TSAdvancedFindFieldStyle, TSColorSupport, the theme files' store and Sources/Syntax.
+Checked:
 - the sample view: the text and background of the theme, opaque; the colors of commands, comments, $, braces, square
-  brackets and the arguments of \\index and \\footnote as temporary attributes, none with syntax coloring off; the word
-  shown as selected on the selection color (the theme's, or the system's with the system's text color); the line with
-  the insertion point in the theme's color only while that setting is on and the block cursor is off; the source font
-  at 10 to 14 points; the view as large as its twelve lines and margins; the light or dark appearance of the theme's
-  background; the view drawn into a bitmap has these colors;
+  brackets and the arguments of \\index and \\footnote as temporary attributes, none with syntax coloring off, the same
+  as a scanner with the options of a source gives, also with the older spelling settings that color some square
+  brackets as braces; with the yen sign for the character that begins commands, the sample written and colored so;
+  the word shown as selected on the selection color (the theme's, or the system's with the system's text color); the
+  line with the insertion point in the theme's color only while that setting is on and the block cursor is off; the
+  source font at 10 to 14 points; the view as large as its twelve lines and margins; the light or dark appearance of
+  the theme's background; the opacity the theme gives source windows, drawn over a color: of two themes that differ
+  in nothing else, the one of half opacity lets half of that color through;
 - the list: each row has the eye, named Quick Look, after its marks, and it never takes the keyboard; it is drawn on
   selected and other rows in a light and a dark window; a click selects the row and shows the sample beside it, a
-  second click closes it, and the click whose press closed the popover leaves it closed; the Space bar shows and
-  closes the sample of the selected row, Escape closes it; with the arrow keys the sample follows the selection, also
-  while the list scrolls for them; scrolling the list, reading it again, saving, renaming or losing the theme shown,
-  hiding the list and taking it out of its window close it.
+  second click closes it, and the click whose press closed the popover leaves it closed; a click on the eye of the
+  row whose name is being edited takes the name and shows the sample under it, where the new name moves the row too;
+  the Space bar shows and closes the sample of the selected row, and is part of a name typed to select its row while
+  one is being typed (AppKit's own pause ends the name, and a shorter one does not); Escape closes the sample; with the arrow keys the sample
+  follows the selection, also while the list scrolls for them, and has the colors its file has then; a key that only
+  scrolls the list (End) closes it; Return and Rename, which begin the editing of a name, close it; scrolling the
+  list, reading it again, saving, renaming or losing the theme shown, hiding the list and taking it out of its window
+  close it.
 
-The list stands in a window that is never put on screen, the popover is never shown (the test's presenter notes what
-was asked), and the settings stay in memory.
+The list stands in a window that is never put on screen, the popover is never shown (the preview asks NSPopover, whose
+method that shows it is replaced in the test by one that notes what was asked), and the settings stay in memory.
 
   --mutations          break one rule at a time and check that the test notices
   --pictures FOLDER    draw the list (light and dark) and the samples of the themes given into PNG files, and stop
   THEME.plist ...      with --pictures: the theme files to draw (default: four of TeXShop's)
 """
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 import argparse, os, plistlib, shutil, subprocess, sys, tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from production_fragments import method, verify_embedded
@@ -50,19 +59,32 @@ MUTATIONS = {
     'a second click shows again': (LIST, '    if (shown) [self.preview close];\n    else [self showPreviewOfTitle:title bringingRowIntoView:YES];\n}\n\n- (NSButton *)',
                                    '    [self showPreviewOfTitle:title bringingRowIntoView:YES];\n}\n\n- (NSButton *)'),
     'the click after a press that closed the popover shows again': (LIST, ' || [self.preview closedTitle:title atPressOfEvent:NSApp.currentEvent];', ';'),
+    'the click on the row whose name was edited looks for the old name': (LIST, '        if (newName != nil && TSThemeListSameTitle(self.renamedFrom, title)) title = newName;\n', ''),
     'the eye takes the keyboard': (LIST, '    button.refusesFirstResponder = YES;\n', ''),
-    'the Space bar is the table\'s': (LIST, '        if (!event.isARepeat) [list toggleQuickLook:self];\n        return;', '        [super keyDown:event];\n        return;'),
-    'the Space bar toggles while held': (LIST, '        if (!event.isARepeat) [list toggleQuickLook:self];', '        [list toggleQuickLook:self];'),
-    'Escape leaves the sample': (LIST, '        [list.preview close];\n        return;\n    }\n    list.handlingKey = YES;', '        return;\n    }\n    list.handlingKey = YES;'),
-    'the sample stays with the row left': (LIST, '    list.handlingKey = NO;\n    [list previewFollowsSelection];', '    list.handlingKey = NO;'),
+    'the Space bar shows nothing': (LIST, '        if (!event.isARepeat) [self toggleQuickLook:self.tableView];\n', ''),
+    'the Space bar toggles while held': (LIST, '        if (!event.isARepeat) [self toggleQuickLook:self.tableView];', '        [self toggleQuickLook:self.tableView];'),
+    'the Space bar in a typed name shows the sample': (LIST, '    self.typedNameTookSpace = YES;\n', ''),
+    'the Space bar is kept from a typed name': (LIST, '    if (typed.length == 0) return NO;\n    self.typedNameTookSpace = YES;\n    return YES;', '    return NO;'),
+    'the Space bar pressed alone goes on to the views around the list': (LIST, '    if (list != nil && list.spaceBeingHandled == event) return;\n', ''),
+    'Escape leaves the sample': (LIST, '        [list.preview close];\n        return;\n    }\n    // The Space bar goes', '        return;\n    }\n    // The Space bar goes'),
+    'the sample stays with the row left': (LIST, '    // Return begins the editing of the name: the sample closes (previewFollowsSelection).\n    [self previewFollowsSelection];\n', ''),
     'scrolling leaves the sample': (LIST, '    if (!NSEqualPoints(origin, self.previewScrollOrigin)) [self.preview close];', '    (void)origin;'),
     'the arrow keys\' scrolling closes the sample': (LIST, '    if (self.handlingKey || self.preview.shownTitle == nil) return;', '    if (self.preview.shownTitle == nil) return;'),
+    'a key that only scrolls the list leaves the sample': (LIST, '    if (self.tableView.selectedRow == self.rowBeforeKey && !NSEqualPoints(origin, self.scrollOriginBeforeKey)) {', '    if (NO) {'),
+    'the sample stays when Return begins the editing of a name': (LIST, '    if (title == nil || [self isEditingName]) {', '    if (title == nil) {'),
+    'the sample stays when Rename begins the editing of a name': (LIST, '    // The sample is of a theme under its name: it does not stay while the name is typed.\n    [self.preview close];\n', ''),
     'reading the list again leaves the sample': (LIST, '- (void)reload\n{\n    [self.preview close];\n', '- (void)reload\n{\n'),
     'a rename leaves the sample': (LIST, '    [self.owner themeListDidChangeTitle:oldTitle to:newTitle];\n    [self.preview close];\n', '    [self.owner themeListDidChangeTitle:oldTitle to:newTitle];\n'),
     'saved colors leave the sample': (LIST, '    if (TSThemeListSameTitle(self.preview.shownTitle, title)) [self.preview close];\n    [self.tableView reloadDataForRowIndexes:', '    [self.tableView reloadDataForRowIndexes:'),
     'the sample stays when the list leaves its window': (LIST, '    if (newWindow == nil) [self.list.preview close];', '    (void)newWindow;'),
-    'the popover is at another side': (PREVIEW, '    if (presenter != nil) presenter(popover, rect, view, NSRectEdgeMaxX);', '    if (presenter != nil) presenter(popover, rect, view, NSRectEdgeMaxY);'),
+    'the popover is not shown': (PREVIEW, '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];\n', ''),
+    'the popover is at another side': (PREVIEW, '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];', '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxY];'),
     'the popover stays at a click elsewhere': (PREVIEW, '        popover.behavior = NSPopoverBehaviorTransient;\n', ''),
+    'the sample keeps its colors when the file is written again': (PREVIEW, ' && shownColors != nil && [shownColors isEqualToDictionary:colors];', ';'),
+    'the sample always begins commands with a backslash': (PREVIEW, '    NSString *text = [self sampleTextWithTeXCharacter:style.texOptions.texCharacter];', '    NSString *text = TSThemePreviewSample;'),
+    'the sample is opaque whatever the theme': (PREVIEW, '    view.alphaValue = TSThemeWindowAlpha(colors, TSThemeSourceAlphaKey);\n', ''),
+    'the sample has the opacity of Preview windows': (PREVIEW, 'TSThemeWindowAlpha(colors, TSThemeSourceAlphaKey)', 'TSThemeWindowAlpha(colors, TSThemePreviewAlphaKey)'),
+    'the content of the popover has no layers': (PREVIEW, '        content.wantsLayer = YES;\n', ''),
     'the line with the insertion point whatever the setting': (PREVIEW, '    if (highlightsCurrentLine) {', '    if (YES) {'),
     'the selected word is not shown': (PREVIEW, '        [layout addTemporaryAttributes:selection forCharacterRange:selected];\n', ''),
     'no syntax colors': (PREVIEW, '        [[[TSSyntaxHighlighter alloc] initWithTextView:view scanner:scanner scheme:scheme] highlightWholeText];\n', ''),
@@ -71,7 +93,9 @@ MUTATIONS = {
     'every theme as a light window shows it': (SETTINGS, '        if (TSAdvancedFindAppearanceIsDark(known)) style = [TSAdvancedFindFieldStyle styleForTheme:colors dark:YES];\n', ''),
     'the line is colored with the block cursor': (SETTINGS, ' && ![SUD boolForKey:BlockCursorKey];', ';'),
     'syntax colors whatever the setting': (DELEGATE, '[SUD boolForKey:SyntaxColoringEnabledKey] ?', 'YES ?'),
-    'the application gives the style of the window\'s theme for every theme': (DELEGATE, '        return TSAdvancedFindFieldStyleForTheme(theme, dark);', '        return TSAdvancedFindFieldStyleForTheme(dark ? darkColors : liteColors, dark);'),
+    'the application gives the style of the window\'s theme for every theme': (DELEGATE, '        return TSSourceSampleStyleForTheme(theme, dark);', '        return TSSourceSampleStyleForTheme(dark ? darkColors : liteColors, dark);'),
+    'the sample has the scanner options of the Advanced Find fields': (DELEGATE, 'texOptions:sourceOptions font:', 'texOptions:style.texOptions font:'),
+    'TeX-aware spelling is taken for off': (DELEGATE, "    BOOL texAwareSpelling = [SUD boolForKey:TSTeXAwareSpellCheckingKey] && g_texChar == '\\\\';", '    BOOL texAwareSpelling = NO;'),
 }
 
 
@@ -143,22 +167,26 @@ def main():
     if result.returncode:
         sys.exit('FAIL: ' + (result.stderr.strip() or f'the probe stopped with status {result.returncode}'))
     if args.mutations:
-        missed = []
-        for label, (path, old, new) in MUTATIONS.items():
+        def mutate(item):
+            label, (path, old, new) = item
             assert text[path].count(old) == 1, f'mutation cannot be made: {label}'
             with tempfile.TemporaryDirectory(prefix='texshop-theme-quick-look-') as name:
                 tmp = Path(name)
                 probe, _, _ = build(dict(text, **{path: text[path].replace(old, new)}), tmp)
                 result = run(probe, tmp, 'test')
             failed = [line for line in result.stderr.splitlines() if line.startswith('FAIL')]
-            if result.returncode == 1 and failed:
-                print(f'PASS: mutation detected: {label}: {failed[0]}')
-            else:
-                missed.append(label)
-                print(f'FAIL: mutation not detected: {label} (status {result.returncode}) {result.stderr.strip()[-200:]}')
+            return label, result, failed
+        missed = []
+        # Each mutation has its own folder, home and temporary files: four are built and run at a time.
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for label, result, failed in pool.map(mutate, MUTATIONS.items()):
+                if result.returncode == 1 and failed:
+                    print(f'PASS: mutation detected: {label}: {failed[0]}', flush=True)
+                else:
+                    missed.append(label)
+                    print(f'FAIL: mutation not detected: {label} (status {result.returncode}) {result.stderr.strip()[-200:]}', flush=True)
         if missed:
             sys.exit('FAIL: mutations not detected: ' + ', '.join(missed))
-
 
 if __name__ == '__main__':
     main()

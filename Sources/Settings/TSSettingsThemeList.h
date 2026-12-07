@@ -35,7 +35,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// and the same actions in each row's contextual menu. A theme that comes with TeXShop cannot be renamed or deleted;
 /// one whose colors differ from TeXShop's can be restored. The eye at the end of a row, or the Space bar for the
 /// selected row, shows a sample of the theme beside the row (TSSettingsThemePreview) and closes it again; Escape closes
-/// it too. While it is shown it follows the selection, and it closes when the list scrolls or is read again.
+/// it too. (A space in a name being typed to select its row is part of the name.) While the sample is shown it
+/// follows the selection, in the colors the theme's file has then, and it closes when the list scrolls without the
+/// selection, when a name is edited, and when the list is read again.
 @interface TSSettingsThemeList : NSObject
 - (instancetype)initWithStore:(TSThemeFileStore *)store bundledDirectory:(nullable NSURL *)bundledDirectory
                         owner:(id<TSSettingsThemeListOwner>)owner text:(NSString *(^)(NSString *key))text NS_DESIGNATED_INITIALIZER;

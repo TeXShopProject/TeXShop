@@ -3,8 +3,8 @@
 // gives it (-themeListStyleForColors: and -themeListHighlightsCurrentLine of TSPreferences-Color.m, and the style of a
 // theme of TSAppDelegate.m, "Advanced Find field style"), all compiled unchanged. Built by
 // Tests/run-theme-quick-look.py. The list stands in a window that is never put on screen, the popover is never
-// shown (the preview's presenter notes what was asked), views are drawn into bitmaps, and the defaults stay in
-// memory.
+// shown (NSPopover's own method that shows it is replaced by one that notes what was asked), views are drawn into
+// bitmaps, and the defaults stay in memory.
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSFontSupport.h"
@@ -13,6 +13,11 @@
 #import "TSSyntaxTeXOptions.h"
 #import "TSAdvancedFindFieldStyle.h"
 #import "TSPreferenceEffects.h"
+#import "TSPreferenceKey.h"
+#import "TSSourceScannerOptions.h"
+#import "TSSyntaxTeXScanner.h"
+#import "TSSyntaxHighlighter.h"
+#import "TSThemeAlpha.h"
 #import "TSSettingsThemeList.h"
 #import "TSSettingsThemePreview.h"
 #import "TSThemeFileStore.h"
@@ -54,11 +59,15 @@
 - (void)themeListShowError:(NSString *)message {}
 @end
 
-// A view that fills itself with the window's background, under the list in the pictures.
+// A view that fills itself with the window's background, or with a color given, under the list and the samples. It
+// notes the keys that the list left to the next responder, and they end here.
+static NSMutableArray<NSString *> *keysLeft;
 @interface Backdrop : NSView
+@property NSColor *fill;
 @end
 @implementation Backdrop
-- (void)drawRect:(NSRect)rect { [NSColor.windowBackgroundColor setFill]; NSRectFill(rect); }
+- (void)drawRect:(NSRect)rect { [self.fill ?: NSColor.windowBackgroundColor setFill]; NSRectFill(rect); }
+- (void)keyDown:(NSEvent *)event { [keysLeft addObject:event.characters ?: @""]; }
 @end
 
 static NSDictionary<NSString *, NSString *> *strings;
@@ -177,6 +186,10 @@ static NSEvent *Key(NSWindow *window, NSString *characters, unsigned short code,
 
 static NSEvent *Space(NSWindow *window) { return Key(window, @" ", 49, 0, NO); }
 static NSEvent *Escape(NSWindow *window) { return Key(window, @"\e", 53, 0, NO); }
+static NSEvent *FunctionKey(NSWindow *window, unichar c, unsigned short code)
+{
+    return Key(window, [NSString stringWithCharacters:&c length:1], code, NSEventModifierFlagFunction, NO);
+}
 static NSEvent *Arrow(NSWindow *window, BOOL down)
 {
     unichar c = down ? NSDownArrowFunctionKey : NSUpArrowFunctionKey;
@@ -222,22 +235,28 @@ static TSSettingsThemeList *List(NSString *folder, NSString *bundled, id<TSSetti
                                                  text:^NSString *(NSString *key) { return Text(key); }];
 }
 
-// What the presenter was last asked.
+// What NSPopover was last asked to show. The preview asks NSPopover itself, whose method is replaced here by one that
+// notes the request and puts nothing on screen.
 static NSUInteger presented;
 static NSPopover *presentedPopover;
 static NSRect presentedRect;
 static NSView *presentedView;
 static NSRectEdge presentedEdge;
 
-static void Record(TSSettingsThemePreview *preview)
+static void NotePopover(NSPopover *popover, SEL selector, NSRect rect, NSView *view, NSRectEdge edge)
 {
-    preview.presenter = ^(NSPopover *popover, NSRect rect, NSView *view, NSRectEdge edge) {
-        presented++;
-        presentedPopover = popover;
-        presentedRect = rect;
-        presentedView = view;
-        presentedEdge = edge;
-    };
+    presented++;
+    presentedPopover = popover;
+    presentedRect = rect;
+    presentedView = view;
+    presentedEdge = edge;
+}
+
+static void RecordPopovers(void)
+{
+    Method show = class_getInstanceMethod(NSPopover.class, @selector(showRelativeToRect:ofView:preferredEdge:));
+    CHECK(show != NULL, @"NSPopover has the method that shows it");
+    method_setImplementation(show, (IMP)NotePopover);
 }
 
 static NSRect RowRect(TSSettingsThemeList *list, NSString *title)
@@ -259,14 +278,16 @@ static void CheckShown(TSSettingsThemeList *list, NSString *title, NSString *whe
           @"%@: beside the row of %@ where it is in view: %@, row %@, in view %@", when, title, NSStringFromRect(presentedRect),
           NSStringFromRect(RowRect(list, title)), NSStringFromRect(list.tableView.visibleRect));
     NSView *content = preview.popover.contentViewController.view;
-    CHECK([content isKindOfClass:NSTextView.class] && [((NSTextView *)content).string isEqual:TSSettingsThemePreview.sampleText]
-          && NSEqualSizes(preview.popover.contentSize, content.frame.size) && preview.popover.behavior == NSPopoverBehaviorTransient
-          && preview.popover.delegate == preview, @"%@: the popover holds the sample at its size and closes at a click elsewhere", when);
+    NSTextView *sample = preview.shownSample;
+    CHECK(sample != nil && sample.superview == content && content.subviews.count == 1 && NSEqualRects(sample.frame, content.bounds)
+          && [sample.string isEqual:TSSettingsThemePreview.sampleText] && NSEqualSizes(preview.popover.contentSize, sample.frame.size)
+          && preview.popover.behavior == NSPopoverBehaviorTransient && preview.popover.delegate == preview && !preview.popover.shown,
+          @"%@: the popover holds the sample at its size and closes at a click elsewhere", when);
 }
 
 static void CheckClosed(TSSettingsThemeList *list, NSString *when)
 {
-    CHECK(list.preview.shownTitle == nil && list.preview.popover == nil, @"%@: no sample is shown (%@)", when, list.preview.shownTitle);
+    CHECK(list.preview.shownTitle == nil && list.preview.popover == nil && list.preview.shownSample == nil, @"%@: no sample is shown (%@)", when, list.preview.shownTitle);
 }
 
 #pragma mark The sample
@@ -282,6 +303,16 @@ static void SetDefaults(void)
     [defaults setBool:NO forKey:expl3SyntaxColoringKey];
     [defaults setBool:NO forKey:MakeatletterEnabledKey];
     [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Menlo-Regular" size:12]] forKey:DocumentFontKey];
+    [defaults setBool:NO forKey:TSTeXAwareSpellCheckingKey];
+    [defaults setBool:NO forKey:TurnOffParameterSpellCheckKey];
+    [defaults setBool:NO forKey:TurnOffCommandSpellCheckKey];
+    [defaults setBool:NO forKey:TurnOffCommentSpellCheckKey];
+    [defaults setBool:NO forKey:ExceptionListExcludesParametersKey];
+    // The commands whose arguments the older spelling settings check or leave out, some of the application's.
+    commandsToSpellCheck = @[@"\\emph", @"\\verbatim"];
+    commandsNotToSpellCheck = @[@"\\label", @"\\documentclass", @"\\usepackage", @"\\begin", @"\\end", @"\\cite"];
+    userCommandsToSpellCheck = nil;
+    userCommandsNotToSpellCheck = nil;
     g_texChar = '\\';
 }
 
@@ -474,6 +505,170 @@ static void CheckPartialThemes(Owner *owner, NSString *folder)
     }
 }
 
+// The sample has the syntax colors of a source that was just made, with the settings of the moment: the same text
+// colored by a scanner with the options of the source.
+static void CheckAsSource(NSTextView *view, NSDictionary *theme, BOOL dark, NSString *when)
+{
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    TSSyntaxColorScheme *scheme = [[TSSyntaxColorScheme alloc] initWithTheme:theme dark:dark];
+    BOOL texAware = [defaults boolForKey:TSTeXAwareSpellCheckingKey] && g_texChar == '\\';
+    TSSyntaxTeXOptions *options = TSSourceScannerOptions(scheme, [defaults boolForKey:expl3SyntaxColoringKey], [defaults boolForKey:IndexColorStartKey], NO, texAware);
+    NSTextView *source = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 600, 300)];
+    source.string = view.string;
+    [[[TSSyntaxHighlighter alloc] initWithTextView:source scanner:[[TSSyntaxTeXScanner alloc] initWithOptions:options] scheme:scheme] highlightWholeText];
+    NSRange selected = TSSettingsThemePreview.sampleSelectedRange;
+    NSUInteger colored = 0;
+    for (NSUInteger i = 0; i < view.string.length; i++) {
+        if (NSLocationInRange(i, selected)) continue;
+        NSColor *expected = Foreground(source, i), *shown = Foreground(view, i);
+        if (expected != nil) colored++;
+        CHECK((expected == nil && shown == nil) || (expected != nil && shown != nil && Same(expected, shown, .002)),
+              @"%@: character %lu (%@) is colored as in a source: %@, not %@", when, (unsigned long)i, [view.string substringWithRange:NSMakeRange(i, 1)], expected, shown);
+    }
+    CHECK(colored > 40, @"%@: the source has syntax colors (%lu characters)", when, (unsigned long)colored);
+}
+
+// With a Japanese encoding whose commands begin with a yen sign, the sample is written and colored as such a source.
+static void CheckYenSign(Owner *owner, NSString *folder)
+{
+    NSDictionary *theme = Theme(folder, @"Dracula");
+    NSString *sample = TSSettingsThemePreview.sampleText, *yen = @"\u00A5";
+    SetDefaults();
+    g_texChar = 0x00A5;
+    NSTextView *view = Sample(owner, theme);
+    NSString *shown = view.string;
+    CHECK(![shown containsString:@"\\"] && [shown isEqual:[sample stringByReplacingOccurrencesOfString:@"\\" withString:yen]]
+          && [shown isEqual:[TSSettingsThemePreview sampleTextWithTeXCharacter:0x00A5]] && shown.length == sample.length, @"the sample with yen signs: %@", shown);
+    NSUInteger documentclass = [shown rangeOfString:[yen stringByAppendingString:@"documentclass"]].location, frac = [shown rangeOfString:[yen stringByAppendingString:@"frac"]].location;
+    CHECK(documentclass == At(@"\\documentclass") && frac == At(@"\\frac"), @"the commands are where they were");
+    CHECK(Same(Foreground(view, documentclass), Opaque(theme, @"SyntaxCommand"), .002) && Same(Foreground(view, documentclass + 5), Opaque(theme, @"SyntaxCommand"), .002)
+          && Same(Foreground(view, frac), Opaque(theme, @"SyntaxCommand"), .002) && Same(Foreground(view, frac + 2), Opaque(theme, @"SyntaxCommand"), .002),
+          @"with the yen sign, commands in the theme's color: %@ %@", Foreground(view, documentclass), Foreground(view, frac));
+    CHECK(Foreground(view, At(@"The roots")) == nil && Same(Foreground(view, 0), Opaque(theme, @"SyntaxComment"), .002), @"with the yen sign, text and comments as before");
+    CHECK(Background(view, TSSettingsThemePreview.sampleCurrentLineRange.location) != nil
+          && [[shown substringWithRange:TSSettingsThemePreview.sampleSelectedRange] isEqual:@"real"] && Background(view, TSSettingsThemePreview.sampleSelectedRange.location) != nil,
+          @"with the yen sign, the line and the selected word are the same");
+    CheckAsSource(view, theme, YES, @"with the yen sign");
+    __block NSUInteger fragments = 0;
+    [view.layoutManager enumerateLineFragmentsForGlyphRange:[view.layoutManager glyphRangeForTextContainer:view.textContainer]
+                                                 usingBlock:^(NSRect rect, NSRect used, NSTextContainer *c, NSRange glyphs, BOOL *stop) { fragments++; }];
+    CHECK(fragments == 12, @"with the yen sign, twelve lines (%lu)", (unsigned long)fragments);
+    SetDefaults();
+    view = Sample(owner, theme);
+    CHECK([view.string isEqual:sample] && Same(Foreground(view, At(@"\\documentclass")), Opaque(theme, @"SyntaxCommand"), .002)
+          && [[TSSettingsThemePreview sampleTextWithTeXCharacter:'\\'] isEqual:sample], @"with the backslash, the sample as written");
+    CheckAsSource(view, theme, YES, @"with the backslash");
+}
+
+// The older spelling settings change how the source colors some brackets (the square brackets of an argument left out
+// of spell checking are colored as its braces): the sample is given the same.
+static void CheckSpellingSettings(Owner *owner, NSString *folder)
+{
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSMutableDictionary *theme = [Theme(folder, @"LiteTheme") mutableCopy];
+    theme[@"SyntaxMarkerCurly"] = @[@1, @0, @0, @1];
+    theme[@"SyntaxMarkerSquare"] = @[@0, @0, @1, @1];
+    NSColor *red = [NSColor colorWithRed:1 green:0 blue:0 alpha:1], *blue = [NSColor colorWithRed:0 green:0 blue:1 alpha:1];
+    NSUInteger square = At(@"[11pt]"), curly = At(@"{article}");
+    SetDefaults();
+    NSTextView *view = Sample(owner, theme);
+    CHECK(Same(Foreground(view, square), blue, .002) && Same(Foreground(view, curly), red, .002), @"square brackets and braces in their colors: %@ %@", Foreground(view, square), Foreground(view, curly));
+    CheckAsSource(view, theme, NO, @"with no spelling exclusions");
+    // The arguments of the listed commands are left out of spell checking: \documentclass is one of them.
+    [defaults setBool:YES forKey:TurnOffParameterSpellCheckKey];
+    view = Sample(owner, theme);
+    CHECK(Same(Foreground(view, square), red, .002) && Same(Foreground(view, curly), red, .002),
+          @"with the arguments of commands left out of spell checking, the square bracket after \\documentclass as the source colors it: %@", Foreground(view, square));
+    CheckAsSource(view, theme, NO, @"with the arguments of commands left out of spell checking");
+    // Every command but the listed ones.
+    [defaults setBool:YES forKey:ExceptionListExcludesParametersKey];
+    CheckAsSource(Sample(owner, theme), theme, NO, @"with the arguments of all but the listed commands left out");
+    [defaults setBool:NO forKey:ExceptionListExcludesParametersKey];
+    // TeX-aware spelling is the alternative: the older exclusions then change nothing.
+    [defaults setBool:YES forKey:TSTeXAwareSpellCheckingKey];
+    view = Sample(owner, theme);
+    CHECK(Same(Foreground(view, square), blue, .002), @"with TeX-aware spelling, the square bracket in its own color: %@", Foreground(view, square));
+    CheckAsSource(view, theme, NO, @"with TeX-aware spelling");
+    SetDefaults();
+}
+
+// The content of a popover as the preview makes it, for a theme.
+static NSView *PopoverContent(Owner *owner, NSDictionary *theme, NSView *anchor)
+{
+    TSSettingsThemePreview *preview = [TSSettingsThemePreview new];
+    [preview showTitle:@"A theme" colors:theme style:[owner themeListStyleForColors:theme] highlightsCurrentLine:owner.themeListHighlightsCurrentLine
+        relativeToRect:anchor.bounds ofView:anchor];
+    NSView *content = preview.popover.contentViewController.view;
+    CHECK(content != nil && preview.shownSample.superview == content, @"the popover has the sample");
+    preview.popover.contentViewController = [NSViewController new];
+    [preview close];
+    return content;
+}
+
+// A view (the content of a popover) drawn over `fill` in a window that is not on screen.
+static NSBitmapImageRep *BitmapOver(NSView *content, NSColor *fill, NSAppearance *appearance)
+{
+    NSRect frame = NSMakeRect(0, 0, NSWidth(content.frame), NSHeight(content.frame));
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    window.releasedWhenClosed = NO;
+    window.appearance = appearance;
+    Backdrop *backdrop = [[Backdrop alloc] initWithFrame:frame];
+    backdrop.fill = fill;
+    backdrop.wantsLayer = YES;
+    window.contentView = backdrop;
+    [content removeFromSuperview];
+    content.frame = frame;
+    [backdrop addSubview:content];
+    return WindowBitmap(window, 2);
+}
+
+static NSColor *Mix(NSColor *over, NSColor *under, CGFloat alpha)
+{
+    NSColor *a = [over colorUsingColorSpace:NSColorSpace.sRGBColorSpace], *b = [under colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    return [NSColor colorWithSRGBRed:alpha * a.redComponent + (1 - alpha) * b.redComponent green:alpha * a.greenComponent + (1 - alpha) * b.greenComponent
+                                blue:alpha * a.blueComponent + (1 - alpha) * b.blueComponent alpha:1];
+}
+
+// A theme gives the windows of sources an opacity (SourceAlpha): the sample has it too.
+static void CheckOpacity(Owner *owner, NSString *folder)
+{
+    SetDefaults();
+    NSDictionary *transparent = Theme(folder, @"TransparentTheme");
+    CGFloat stored = TSThemeWindowAlpha(transparent, TSThemeSourceAlphaKey);
+    CHECK(stored > 0.5 && stored < 0.95, @"TransparentTheme gives source windows an opacity: %g", stored);
+    CHECK(fabs(Sample(owner, transparent).alphaValue - stored) < 1e-9, @"the sample of TransparentTheme has the opacity of its source windows: %g", Sample(owner, transparent).alphaValue);
+    CHECK(Sample(owner, transparent).backgroundColor.alphaComponent > .999, @"its background color itself is opaque, as the source's");
+    NSMutableDictionary *opaque = [Theme(folder, @"LiteTheme") mutableCopy], *half = [opaque mutableCopy], *none = [opaque mutableCopy], *wrong = [opaque mutableCopy];
+    opaque[@"SourceAlpha"] = @[@1, @1, @1, @1];
+    half[@"SourceAlpha"] = @[@1, @1, @1, @0.5];
+    [none removeObjectForKey:@"SourceAlpha"];
+    wrong[@"SourceAlpha"] = @[@1, @1, @1, @7];
+    CHECK(Sample(owner, opaque).alphaValue == 1 && fabs(Sample(owner, half).alphaValue - 0.5) < 1e-9 && Sample(owner, none).alphaValue == 1 && Sample(owner, wrong).alphaValue == 1,
+          @"the opacity of the theme's source windows, 1 without a usable one");
+    // Two themes that differ in nothing else, drawn over red: the background and the line with the insertion point.
+    NSWindow *anchorWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    anchorWindow.releasedWhenClosed = NO;
+    NSColor *red = [NSColor colorWithSRGBRed:1 green:0 blue:0 alpha:1];
+    NSColor *background = Opaque(opaque, @"EditorBackground");
+    NSAppearance *aqua = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    NSMutableArray<NSColor *> *corners = [NSMutableArray array], *lines = [NSMutableArray array];
+    NSColor *lineColor = nil;
+    for (NSDictionary *theme in @[opaque, half]) {
+        NSView *content = PopoverContent(owner, theme, anchorWindow.contentView);
+        NSTextView *sample = content.subviews.firstObject;
+        CHECK([sample isKindOfClass:NSTextView.class] && content.wantsLayer, @"the content of the popover has layers and holds the sample");
+        NSBitmapImageRep *bitmap = BitmapOver(content, red, aqua);
+        [corners addObject:Pixel(bitmap, sample, NSMakePoint(2, 2), 2)];
+        NSLayoutManager *layout = sample.layoutManager;
+        NSRect space = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:NSMakeRange(At(@" roots of"), 1) actualCharacterRange:NULL] inTextContainer:sample.textContainer];
+        [lines addObject:Pixel(bitmap, sample, NSMakePoint(sample.textContainerOrigin.x + NSMidX(space), sample.textContainerOrigin.y + NSMidY(space)), 2)];
+        lineColor = Background(sample, TSSettingsThemePreview.sampleCurrentLineRange.location);
+    }
+    CHECK(lineColor != nil && Same(corners[0], background, .02) && Same(lines[0], lineColor, .02), @"an opaque theme hides what is behind the sample: %@ %@", corners[0], lines[0]);
+    CHECK(Same(corners[1], Mix(background, red, 0.5), .03) && Same(lines[1], Mix(lineColor, red, 0.5), .03) && !Same(corners[1], corners[0], .1),
+          @"a theme of half opacity lets half of what is behind the sample through: %@ for %@, %@ for %@", corners[1], Mix(background, red, 0.5), lines[1], Mix(lineColor, red, 0.5));
+}
+
 #pragma mark The list
 
 // The eye of a row drawn on the row: how far its darkest or lightest part is from the row's own color.
@@ -492,9 +687,26 @@ static CGFloat EyeContrast(TSSettingsThemeList *list, NSString *title, NSView *b
     return most;
 }
 
+// Types a name into the table, one key after the other without a pause, as for selecting its row.
+static void TypeName(NSTableView *table, NSWindow *window, NSString *name)
+{
+    for (NSUInteger i = 0; i < name.length; i++) {
+        NSString *character = [name substringWithRange:NSMakeRange(i, 1)];
+        [table keyDown:Key(window, character, [character isEqual:@" "] ? 49 : 0, 0, NO)];
+    }
+}
+
+// Lets the pause pass that ends a name being typed: AppKit ends it 0.625 seconds after the last key.
+static void EndTypedName(void)
+{
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0]];
+}
+
 static void CheckList(NSString *folder, NSString *bundled)
 {
     SetDefaults();
+    presented = 0;
+    [keysLeft removeAllObjects];
     Owner *owner = [Owner new];
     owner.chosen = [NSMutableArray array];
     owner.lightThemeTitle = @"LiteTheme";
@@ -504,7 +716,6 @@ static void CheckList(NSString *folder, NSString *bundled)
     NSTableView *table = list.tableView;
     NSWindow *window = Host(list.view, 320, [NSAppearance appearanceNamed:NSAppearanceNameAqua]);
     owner.window = window;
-    Record(list.preview);
     [list reload];
     [window.contentView layoutSubtreeIfNeeded];
     NSArray<NSString *> *titles = list.titles;
@@ -559,7 +770,7 @@ static void CheckList(NSString *folder, NSString *bundled)
           @"the click selects the row and chooses its theme: %@", owner.chosen);
     CheckShown(list, @"Dracula", @"after a click on the eye");
     CHECK(presented == 1 && window.firstResponder == table, @"asked for once, and the table keeps the keyboard");
-    NSTextView *content = (NSTextView *)list.preview.popover.contentViewController.view;
+    NSTextView *content = list.preview.shownSample;
     NSDictionary *dracula = Theme(folder, @"Dracula");
     CHECK(Same(content.backgroundColor, Opaque(dracula, @"EditorBackground"), .002) && Same(Foreground(content, At(@"\\documentclass")), Opaque(dracula, @"SyntaxCommand"), .002),
           @"the sample has the colors of the theme's file");
@@ -627,6 +838,74 @@ static void CheckList(NSString *folder, NSString *bundled)
     CheckClosed(list, @"after Escape");
     [table keyDown:Escape(window)];
     CheckClosed(list, @"after Escape with nothing shown");
+    // Of these presses of the Space bar, only the four with a modifier key went on to the views around the list.
+    NSArray<NSString *> *modified = @[@" ", @" ", @" ", @" "];
+    CHECK([keysLeft isEqual:modified], @"the keys left to the next responder: %@", keysLeft);
+    [keysLeft removeAllObjects];
+
+    // A name typed to select its row may have a space: the Space bar inside the name is part of it, and shows nothing.
+    // (A machine that stalls between two keys ends the name by itself: the typing is then tried again.)
+    CHECK([titles containsObject:@"Extra 5"] && [titles containsObject:@"Extra 4"] && [titles indexOfObject:@"Extra 1"] < [titles indexOfObject:@"Extra 5"], @"themes with a space in their names");
+    for (int attempt = 0; ; attempt++) {
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+        before = presented;
+        NSDate *start = [NSDate date];
+        TypeName(table, window, @"extra 5");
+        if (-start.timeIntervalSinceNow > 0.3 && attempt < 5 && ![list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 5"]) {
+            [list.preview close];
+            EndTypedName();
+            continue;
+        }
+        break;
+    }
+    CHECK([list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 5"], @"typing \"extra 5\" selects Extra 5, not %@", list.titles[(NSUInteger)table.selectedRow]);
+    CheckClosed(list, @"after a name with a space was typed");
+    CHECK(presented == before && keysLeft.count == 0, @"the Space bar in a typed name asks for nothing and stays in the table: %@", keysLeft);
+    // A shorter pause than AppKit's (0.625 seconds) leaves the name going on: the Space bar after it is still part of it.
+    EndTypedName();
+    for (int attempt = 0; ; attempt++) {
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+        before = presented;
+        NSDate *start = [NSDate date];
+        TypeName(table, window, @"extra");
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+        TypeName(table, window, @" 6");
+        if (-start.timeIntervalSinceNow > 0.55 && attempt < 5 && ![list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 6"]) {
+            [list.preview close];
+            EndTypedName();
+            continue;
+        }
+        break;
+    }
+    CHECK([list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 6"] && presented == before, @"after a short pause, \"extra 6\" selects Extra 6, not %@", list.titles[(NSUInteger)table.selectedRow]);
+    CheckClosed(list, @"after a name with a space was typed with a short pause");
+    EndTypedName();
+    TypeName(table, window, @"extra 5");
+    CHECK([list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 5"] && presented == before, @"after the name has ended, \"extra 5\" selects Extra 5");
+    // After the pause that ends the name, the Space bar is the sample's again.
+    EndTypedName();
+    [table keyDown:Space(window)];
+    CheckShown(list, @"Extra 5", @"after the Space bar once the typed name has ended");
+    CHECK(keysLeft.count == 0, @"that Space bar ends in the list: %@", keysLeft);
+    // With a sample shown, a typed name moves it to the row selected, and its space does not close it.
+    EndTypedName();
+    for (int attempt = 0; ; attempt++) {
+        NSDate *start = [NSDate date];
+        TypeName(table, window, @"extra 4");
+        if (-start.timeIntervalSinceNow > 0.3 && attempt < 5 && ![list.preview.shownTitle isEqual:@"Extra 4"]) {
+            EndTypedName();
+            [table selectRowIndexes:[NSIndexSet indexSetWithIndex:[titles indexOfObject:@"Extra 5"]] byExtendingSelection:NO];
+            if (list.preview.shownTitle == nil) [table keyDown:Space(window)];
+            EndTypedName();
+            continue;
+        }
+        break;
+    }
+    CheckShown(list, @"Extra 4", @"after another name was typed with a sample shown");
+    EndTypedName();
+    [table keyDown:Space(window)];
+    CheckClosed(list, @"after the Space bar once that name has ended");
+    CHECK(keysLeft.count == 0, @"no key was left to the next responder: %@", keysLeft);
 
     // The arrow keys go on choosing themes, and the sample follows: the next theme, beside its row, in the same
     // popover, also when the list scrolls to keep the row in view.
@@ -641,12 +920,32 @@ static void CheckList(NSString *folder, NSString *bundled)
         CHECK(table.selectedRow == (NSInteger)row, @"the down arrow selects row %lu (%ld)", (unsigned long)row, (long)table.selectedRow);
         CheckShown(list, titles[row], [NSString stringWithFormat:@"after the down arrow to row %lu", (unsigned long)row]);
         CHECK(list.preview.popover == following && [owner.chosen.lastObject isEqual:titles[row]], @"the same popover follows to %@", titles[row]);
-        NSTextView *shown = (NSTextView *)following.contentViewController.view;
+        NSTextView *shown = list.preview.shownSample;
         CHECK(Same(shown.backgroundColor, Opaque(Theme(folder, titles[row]), @"EditorBackground"), .002), @"the sample is that of %@", titles[row]);
     }
     CHECK(!NSEqualRects(firstVisible, table.visibleRect), @"the list has scrolled to the last row");
     [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
     CheckShown(list, titles.lastObject, @"a moment after the arrow keys");
+    // The file of the theme shown is written again by something else, with other colors: the sample is not kept at the
+    // next key. With the same colors it is.
+    NSString *lastPath = [[folder stringByAppendingPathComponent:titles.lastObject] stringByAppendingPathExtension:@"plist"];
+    NSData *lastData = [NSData dataWithContentsOfFile:lastPath];
+    NSMutableDictionary *rewritten = [Theme(folder, titles.lastObject) mutableCopy];
+    rewritten[@"EditorBackground"] = @[@0.25, @0.5, @0.75, @1];
+    NSTextView *kept = list.preview.shownSample;
+    [table keyDown:Arrow(window, YES)];
+    CheckShown(list, titles.lastObject, @"after the down arrow on the last row");
+    CHECK(list.preview.shownSample == kept && list.preview.popover == following, @"the sample is kept while the file has the same colors");
+    CHECK([rewritten writeToFile:lastPath atomically:YES], @"the file of the theme shown is written again");
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+    [table keyDown:Arrow(window, YES)];
+    CheckShown(list, titles.lastObject, @"after the down arrow with the file written again");
+    CHECK(list.preview.popover == following && list.preview.shownSample != kept
+          && Same(list.preview.shownSample.backgroundColor, [NSColor colorWithRed:0.25 green:0.5 blue:0.75 alpha:1], .002),
+          @"the sample has the colors the file has now: %@", list.preview.shownSample.backgroundColor);
+    CHECK([lastData writeToFile:lastPath atomically:YES], @"the file is as it was");
+    [table keyDown:Arrow(window, YES)];
+    CHECK(Same(list.preview.shownSample.backgroundColor, Opaque(Theme(folder, titles.lastObject), @"EditorBackground"), .002), @"and the sample again");
     [table keyDown:Arrow(window, NO)];
     CheckShown(list, titles[titles.count - 2], @"after the up arrow");
     // Without a sample shown, the arrow keys show none.
@@ -669,6 +968,25 @@ static void CheckList(NSString *folder, NSString *bundled)
     [clip scrollToPoint:NSMakePoint(0, 0)];
     [table.enclosingScrollView reflectScrolledClipView:clip];
     CheckClosed(list, @"after scrolling away again");
+
+    // A key that scrolls the list and leaves the selection where it is (End) closes the sample, also when the selected
+    // row stays in view.
+    [clip scrollToPoint:NSMakePoint(0, 60)];
+    [table.enclosingScrollView reflectScrolledClipView:clip];
+    CGFloat end = NSHeight(table.bounds) - NSHeight(clip.bounds);
+    NSInteger staying = [table rowAtPoint:NSMakePoint(NSMidX(table.bounds), end + 40)];
+    CHECK(staying >= 0 && NSContainsRect(table.visibleRect, [table rectOfRow:staying]) && end > 100, @"a row in view now and at the end of the list: %ld, %g", (long)staying, end);
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)staying] byExtendingSelection:NO];
+    [table keyDown:Space(window)];
+    CheckShown(list, titles[(NSUInteger)staying], @"before End");
+    CHECK(clip.bounds.origin.y == 60, @"the row was in view: the list has not scrolled for its sample");
+    [table keyDown:FunctionKey(window, NSEndFunctionKey, 119)];
+    CHECK(clip.bounds.origin.y > 100 && table.selectedRow == staying && NSHeight(RowRect(list, titles[(NSUInteger)staying])) == 24,
+          @"End scrolls the list, keeps the selection and leaves its row in view: %@ %@", NSStringFromPoint(clip.bounds.origin), NSStringFromRect(RowRect(list, titles[(NSUInteger)staying])));
+    CheckClosed(list, @"after End");
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+    CheckClosed(list, @"a moment after End");
+    [keysLeft removeAllObjects];
 
     // Reading the list again closes it; so does the list when the colors of the theme shown were saved, when the theme
     // is renamed, and when it is gone.
@@ -709,9 +1027,54 @@ static void CheckList(NSString *folder, NSString *bundled)
     CheckClosed(list, @"after a click on the eye of a file that is no theme");
     CHECK(presented == before, @"nothing is asked for it");
 
-    // While a name is being edited the keys are the name's, the Space bar too, and a click on an eye takes the name first.
+    // Return begins the editing of the name of the selected theme: the sample closes, and stays closed while the name
+    // is edited. So it does when the editing begins from the menu.
     [list reload];
     [window.contentView layoutSubtreeIfNeeded];
+    NSUInteger returnRow = [list.titles indexOfObject:@"Extra 4"];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:returnRow] byExtendingSelection:NO];
+    [table scrollRowToVisible:(NSInteger)returnRow];
+    [table keyDown:Space(window)];
+    CheckShown(list, @"Extra 4", @"before Return");
+    before = presented;
+    [table keyDown:Key(window, @"\r", 36, 0, NO)];
+    NSTextView *nameEditor = [window.firstResponder isKindOfClass:NSTextView.class] ? (NSTextView *)window.firstResponder : nil;
+    CHECK(nameEditor != nil && nameEditor.fieldEditor && [nameEditor.string isEqual:@"Extra 4"], @"Return begins the editing of the name: %@", window.firstResponder);
+    CheckClosed(list, @"after Return began the editing of the name");
+    CHECK(presented == before, @"nothing is asked for while the name is edited");
+    CHECK([window makeFirstResponder:table] && [list.titles containsObject:@"Extra 4"], @"the name is left as it was");
+    CheckClosed(list, @"after the editing");
+    [table keyDown:Space(window)];
+    CheckShown(list, @"Extra 4", @"before Rename");
+    [list renameTheme:nil];
+    CHECK([window.firstResponder isKindOfClass:NSTextView.class], @"Rename begins the editing of the name");
+    CheckClosed(list, @"after Rename began the editing of the name");
+    CHECK([window makeFirstResponder:table], @"the editing ends");
+
+    // A click on the eye of the row whose name is being edited takes the name and shows the sample under the new name,
+    // also where the new name moves the row. A name that cannot be taken leaves the theme its own.
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:returnRow] byExtendingSelection:NO];
+    [list renameTheme:nil];
+    nameEditor = [window.firstResponder isKindOfClass:NSTextView.class] ? (NSTextView *)window.firstResponder : nil;
+    CHECK(nameEditor != nil && nameEditor.fieldEditor, @"the name of Extra 4 is being edited");
+    nameEditor.string = @"ZZZ Renamed";
+    NSButton *sameEye = Eye(list, @"Extra 4");
+    Click(sameEye);
+    CHECK(window.firstResponder == table && [list.titles containsObject:@"ZZZ Renamed"] && ![list.titles containsObject:@"Extra 4"]
+          && [list.titles indexOfObject:@"ZZZ Renamed"] != returnRow, @"the click takes the new name, which moves the row: %@", list.titles);
+    CHECK([list.titles[(NSUInteger)table.selectedRow] isEqual:@"ZZZ Renamed"], @"the renamed theme is selected");
+    CheckShown(list, @"ZZZ Renamed", @"after a click on the eye of the row whose name was edited");
+    [list.preview close];
+    [list renameTheme:nil];
+    nameEditor = [window.firstResponder isKindOfClass:NSTextView.class] ? (NSTextView *)window.firstResponder : nil;
+    CHECK(nameEditor != nil && nameEditor.fieldEditor, @"the name of the renamed theme is being edited");
+    nameEditor.string = @"Dracula";
+    Click(Eye(list, @"ZZZ Renamed"));
+    CHECK([list.titles containsObject:@"ZZZ Renamed"] && [list.titles[(NSUInteger)table.selectedRow] isEqual:@"ZZZ Renamed"], @"a name in use is not taken");
+    CheckShown(list, @"ZZZ Renamed", @"after a click on the eye of a row whose new name was not taken");
+    [list.preview close];
+
+    // While a name is being edited the keys are the name's, the Space bar too, and a click on an eye takes the name first.
     NSUInteger editedRow = [list.titles indexOfObject:@"Extra 3"];
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:editedRow] byExtendingSelection:NO];
     [table scrollRowToVisible:(NSInteger)editedRow];
@@ -739,10 +1102,6 @@ static void CheckList(NSString *folder, NSString *bundled)
     list.view.hidden = YES;
     CheckClosed(list, @"with the list hidden");
     list.view.hidden = NO;
-
-    // Without a presenter of the test's, NSPopover would be asked: the preview has none of its own.
-    TSSettingsThemePreview *fresh = [TSSettingsThemePreview new];
-    CHECK(fresh.presenter == nil && fresh.shownTitle == nil && fresh.popover == nil, @"a new preview shows nothing");
 }
 
 #pragma mark Pictures
@@ -775,12 +1134,17 @@ static void Pictures(NSString *folder, NSString *bundled, NSString *out, NSArray
     ListPicture(folder, bundled, out, @"list-dark.png", NSAppearanceNameDarkAqua, YES);
     ListPicture(folder, bundled, out, @"list-light-inactive.png", NSAppearanceNameAqua, NO);
     ListPicture(folder, bundled, out, @"list-dark-inactive.png", NSAppearanceNameDarkAqua, NO);
+    // The samples as their popovers hold them, over the background of a window of their appearance: a theme that gives
+    // its source windows an opacity lets that background through.
     Owner *owner = [Owner new];
+    NSWindow *anchorWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    anchorWindow.releasedWhenClosed = NO;
     for (NSString *path in themes) {
         NSDictionary *theme = [NSDictionary dictionaryWithContentsOfFile:path];
         CHECK(theme != nil, @"theme %@", path);
-        NSTextView *view = Sample(owner, theme);
-        WritePNG(Bitmap(view, 2), [out stringByAppendingPathComponent:[NSString stringWithFormat:@"sample-%@.png", path.lastPathComponent.stringByDeletingPathExtension]]);
+        NSView *content = PopoverContent(owner, theme, anchorWindow.contentView);
+        NSBitmapImageRep *bitmap = BitmapOver(content, nil, content.subviews.firstObject.appearance);
+        WritePNG(bitmap, [out stringByAppendingPathComponent:[NSString stringWithFormat:@"sample-%@.png", path.lastPathComponent.stringByDeletingPathExtension]]);
     }
 }
 
@@ -794,6 +1158,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     TSAdvancedFindFieldStyle *plain = [TSAdvancedFindFieldStyle styleForTheme:Theme(folder, @"Dracula") dark:YES];
     CHECK(plain.scheme == nil && plain.textColor == nil && plain.backgroundColor == nil && plain.fieldAppearance == nil, @"the style of a theme without the application's");
     TSInstallAdvancedFindFieldStyle();
+    RecordPopovers();
+    keysLeft = [NSMutableArray array];
     if ([command isEqualToString:@"pictures"]) {
         NSMutableArray<NSString *> *themes = [NSMutableArray array];
         for (int i = 6; i < argc; i++) [themes addObject:@(argv[i])];
@@ -826,7 +1192,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     CheckSample(owner, folder, @"OwnSelection", YES);
     CheckFont(owner, folder);
     CheckPartialThemes(owner, folder);
-    puts("PASS: the sample of a theme has the theme's text, background, syntax, line and selection colors, the source font at 10 to 14 points, and the appearance of its background");
+    CheckYenSign(owner, folder);
+    CheckSpellingSettings(owner, folder);
+    CheckOpacity(owner, folder);
+    puts("PASS: the sample of a theme has the theme's text, background, syntax, line and selection colors, the source font at 10 to 14 points, the appearance of its background and the opacity of its source windows, with commands that begin as the source's and brackets colored with the source's spelling settings");
     CheckList(folder, bundled);
-    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it; the Space bar and Escape; the sample follows the selection and closes when the list scrolls, is read again or leaves its window");
+    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it, also on the row whose name was being edited; the Space bar pressed alone and Escape; the sample follows the selection, has the colors its file has now, and closes when the list scrolls, when a name is edited, and when the list is read again or leaves its window");
 } return 0; }

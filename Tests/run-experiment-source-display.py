@@ -17,6 +17,7 @@ from source_tree import include_args, source_file
 
 SYNTAX = 'Sources/Editor/TSDocument-Syntax.m'
 EXPERIMENT = 'Sources/Editor/TSDocument-ExperimentSource.m'
+SCANNER_OPTIONS = 'Sources/Editor/TSSourceScannerOptions.h'
 DOCUMENT = 'Sources/Document/TSDocument.m'
 SCRAP_VIEW = 'Sources/Editor/ScrapTextView.m'
 SCRAP = 'Sources/Document/TSDocument-Scrap.m'
@@ -81,7 +82,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-text = {path: (root / path).read_text(encoding='latin1') for path in (SYNTAX, EXPERIMENT, DOCUMENT, SCRAP_VIEW, SCRAP, XML, TEXT_VIEW)}
+text = {path: (root / path).read_text(encoding='latin1') for path in (SYNTAX, SCANNER_OPTIONS, EXPERIMENT, DOCUMENT, SCRAP_VIEW, SCRAP, XML, TEXT_VIEW)}
 if args.mutation:
     path, old, new = MUTATIONS[args.mutation]
     text[path] = replace_counted(text[path], old, new, args.mutation)
@@ -360,6 +361,7 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
 @@TOGGLE_XML@@
 @end
 
+@@SCANNER_OPTIONS@@
 @@SYNTAX@@
 @@EXPERIMENT@@
 
@@ -755,7 +757,7 @@ int main(void) { @autoreleasepool {
 '''
 replacements = {
     'DEFINES': defines, 'SCRAP_OVERRIDES': scrap_overrides, 'TAB_STOPS': tab_stops, 'BRACE_SEARCH': brace_search,
-    'DOCUMENT_METHODS': document_methods, 'TOGGLE_XML': toggle_xml, 'TEXT_VIEW_TABS': text_view_tabs, 'SYNTAX': strip_imports(text[SYNTAX]), 'EXPERIMENT': strip_imports(text[EXPERIMENT]),
+    'DOCUMENT_METHODS': document_methods, 'TOGGLE_XML': toggle_xml, 'TEXT_VIEW_TABS': text_view_tabs, 'SCANNER_OPTIONS': strip_imports(text[SCANNER_OPTIONS]).replace('#pragma once', ''), 'SYNTAX': strip_imports(text[SYNTAX]), 'EXPERIMENT': strip_imports(text[EXPERIMENT]),
     'TRY_SCRAP_SYNCS': 'YES' if '[self syncExperimentSourceDisplay];' in try_scrap else 'NO',
 }
 for name, value in replacements.items():

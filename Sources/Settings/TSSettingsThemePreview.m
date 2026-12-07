@@ -5,6 +5,7 @@
 #import "TSSyntaxHighlighter.h"
 #import "TSSyntaxTeXScanner.h"
 #import "TSThemeSystemColor.h"
+#import "TSThemeAlpha.h"
 
 static NSString *const TSThemePreviewSample =
     @"% The quadratic formula\n"
@@ -29,6 +30,9 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
 @interface TSSettingsThemePreview ()
 @property (readwrite, copy, nullable) NSString *shownTitle;
 @property (readwrite, strong, nullable) NSPopover *popover;
+@property (readwrite, strong, nullable) NSTextView *shownSample;
+/// The colors the sample shown was made with.
+@property (copy, nullable) NSDictionary<NSString *, id> *shownColors;
 /// The theme whose sample a press of the mouse button closed, and the number that press shares with its release.
 @property (copy, nullable) NSString *pressClosedTitle;
 @property NSInteger pressEventNumber;
@@ -39,6 +43,12 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
 + (NSString *)sampleText
 {
     return TSThemePreviewSample;
+}
+
++ (NSString *)sampleTextWithTeXCharacter:(unichar)character
+{
+    if (character == '\\') return TSThemePreviewSample;
+    return [TSThemePreviewSample stringByReplacingOccurrencesOfString:@"\\" withString:[NSString stringWithCharacters:&character length:1]];
 }
 
 + (NSRange)sampleCurrentLineRange
@@ -64,9 +74,11 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
         dark = TSAdvancedFindAppearanceIsDark(known);
     }
 
+    // The commands begin as the source has them and as its scanner, which is given the same character, reads them.
+    NSString *text = [self sampleTextWithTeXCharacter:style.texOptions.texCharacter];
     // TextKit 1, as the source: syntax coloring is temporary attributes of the layout manager. The lines are not
     // wrapped, and the view is as large as they are.
-    NSTextStorage *storage = [[NSTextStorage alloc] initWithString:TSThemePreviewSample
+    NSTextStorage *storage = [[NSTextStorage alloc] initWithString:text
                                                         attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: textColor}];
     NSLayoutManager *layout = [NSLayoutManager new];
     [storage addLayoutManager:layout];
@@ -88,6 +100,8 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
     view.drawsBackground = YES;
     view.backgroundColor = style.backgroundColor ?: NSColor.textBackgroundColor;
     view.appearance = appearance;
+    // A theme gives the windows of sources an opacity: text and background alike let through what is behind them.
+    view.alphaValue = TSThemeWindowAlpha(colors, TSThemeSourceAlphaKey);
 
     // The colors of commands, comments, $ and brackets, and of the arguments of \index and \footnote.
     TSSyntaxColorScheme *_Nullable scheme = style.scheme;
@@ -129,31 +143,44 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
     self.pressClosedTitle = nil;
     NSPopover *_Nullable shown = self.popover;
     NSString *_Nullable shownTitle = self.shownTitle;
-    BOOL sameTitle = shown != nil && shownTitle != nil && [shownTitle isEqualToString:title];
+    NSDictionary<NSString *, id> *_Nullable shownColors = self.shownColors;
+    // The file of the theme shown may have been written again since: the sample is kept only with the colors it has.
+    BOOL sameSample = shown != nil && shownTitle != nil && [shownTitle isEqualToString:title] && shownColors != nil && [shownColors isEqualToDictionary:colors];
     NSPopover *popover = shown ?: [NSPopover new];
-    if (!sameTitle) {
+    if (!sameSample) {
         NSTextView *sample = [TSSettingsThemePreview sampleViewWithColors:colors style:style highlightsCurrentLine:highlightsCurrentLine];
+        // The sample stands in a view of its size, with layers, so that its opacity lets the popover show through.
+        NSView *content = [[NSView alloc] initWithFrame:sample.frame];
+        content.wantsLayer = YES;
+        [content addSubview:sample];
         NSViewController *controller = [NSViewController new];
-        controller.view = sample;
+        controller.view = content;
         popover.behavior = NSPopoverBehaviorTransient;
         popover.delegate = self;
         popover.appearance = sample.appearance;
         popover.contentViewController = controller;
         popover.contentSize = sample.frame.size;
+        self.shownSample = sample;
+        self.shownColors = colors;
     }
     self.popover = popover;
     self.shownTitle = title;
-    void (^presenter)(NSPopover *, NSRect, NSView *, NSRectEdge) = self.presenter;
-    if (presenter != nil) presenter(popover, rect, view, NSRectEdgeMaxX);
-    else [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];
+    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];
 }
 
 - (void)close
 {
     NSPopover *_Nullable popover = self.popover;
+    [self forgetSample];
+    [popover close];
+}
+
+- (void)forgetSample
+{
     self.popover = nil;
     self.shownTitle = nil;
-    [popover close];
+    self.shownSample = nil;
+    self.shownColors = nil;
 }
 
 /// The popover closes by itself at a click outside it, at Escape while it has the keyboard, and when the application
@@ -167,8 +194,7 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
         self.pressClosedTitle = self.shownTitle;
         self.pressEventNumber = event.eventNumber;
     }
-    self.popover = nil;
-    self.shownTitle = nil;
+    [self forgetSample];
 }
 
 - (BOOL)closedTitle:(NSString *)title atPressOfEvent:(nullable NSEvent *)event

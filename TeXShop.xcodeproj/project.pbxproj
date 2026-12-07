@@ -646,6 +646,7 @@
 		E17300000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsThemeList.h; sourceTree = "<group>"; };
 		E17400000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsThemePreview.m; sourceTree = "<group>"; };
 		E17400000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsThemePreview.h; sourceTree = "<group>"; };
+		E17400000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSourceScannerOptions.h; sourceTree = "<group>"; };
 		E17100000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSPreferenceInput.h; sourceTree = "<group>"; };
 		E17100000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSPreferenceKey.h; sourceTree = "<group>"; };
 		E17100000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "TSPreferences+LiveSettings.h"; sourceTree = "<group>"; };
@@ -1403,6 +1404,7 @@
 				40162B2B0F1873F200E9336E /* NoodleLineNumberMarker.m */,
 				40162B2C0F1873F200E9336E /* NoodleLineNumberView.h */,
 				40162B2D0F1873F200E9336E /* NoodleLineNumberView.m */,
+				E17400000000000000000004 /* TSSourceScannerOptions.h */,
 				26F5B11D7C0A4E9D2B3A6E05 /* TSStatusBarCounting.h */,
 				26F5B11D7C0A4E9D2B3A6E06 /* TSStatusBarCounting.m */,
 				26F5B11D7C0A4E9D2B3A6E21 /* TSStyledCopy.h */,
