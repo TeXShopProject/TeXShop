@@ -34,6 +34,8 @@ MUTATIONS = {
     # The color the details had: a disabled control's text.
     'disabled-color': ('NSTextField *value = TSInfoLabel(@"", font, NSColor.labelColor, identifier);',
                        'NSTextField *value = TSInfoLabel(@"", font, NSColor.disabledControlTextColor, identifier);'),
+    # Names, code points and values can no longer be selected and copied.
+    'not-copyable': ('    field.selectable = YES;\n', '    field.selectable = NO;\n'),
     # The popover keeps a fixed width and cuts long names off.
     'no-wrap': ('    BOOL wraps = natural > width;', '    BOOL wraps = NO;'),
     # The surrogate pair is no longer shown beside the code point.

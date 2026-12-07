@@ -366,6 +366,13 @@ static NSAttributedString *TSGlyphString(NSString *text, CGFloat pointSize, NSCo
 
 @end
 
+/// Lets the text of a label be selected and copied: names, code points and values, not headings.
+static NSTextField *TSInfoCopyable(NSTextField *field)
+{
+    field.selectable = YES;
+    return field;
+}
+
 static NSTextField *TSInfoLabel(NSString *text, NSFont *font, NSColor *color, NSString *identifier)
 {
     NSTextField *field = [NSTextField labelWithString:text];
@@ -529,7 +536,7 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
     // One code point, or a base with a style: described by the table of the base.
     BOOL described = (codePoints.count == 1 || modifier != nil);
 
-    NSTextField *name = TSInfoLabel(@"", [NSFont systemFontOfSize:TSInfoNameSize], NSColor.labelColor, @"name");
+    NSTextField *name = TSInfoCopyable(TSInfoLabel(@"", [NSFont systemFontOfSize:TSInfoNameSize], NSColor.labelColor, @"name"));
     NSString *nameText;
     if (described) {
         NSString *unicodeName = TSCharacterName(base);
@@ -612,6 +619,9 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
             self.blockWidths[identifier] = @(valueWidth);
             value.toolTip = englishBlock;
             [value addGestureRecognizer:[[NSClickGestureRecognizer alloc] initWithTarget:self action:@selector(toggleBlockName:)]];
+        } else {
+            // A block name that switches on a click is not selected by it.
+            TSInfoCopyable(value);
         }
         [cells addObject:@[headings[i], value]];
     }
@@ -661,13 +671,13 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
         disclosure.translatesAutoresizingMaskIntoConstraints = NO;
 
         NSMutableArray<NSView *> *line = [NSMutableArray arrayWithObjects:disclosure,
-                                          TSInfoLabel(TSCodePointText(c), TSInfoCodeFont(), NSColor.labelColor, [prefix stringByAppendingString:@"codePoint"]), nil];
+                                          TSInfoCopyable(TSInfoLabel(TSCodePointText(c), TSInfoCodeFont(), NSColor.labelColor, [prefix stringByAppendingString:@"codePoint"])), nil];
         NSString *surrogates = TSSurrogatesText(c);
         if (surrogates) [line addObject:TSInfoLabel(surrogates, TSInfoCodeFont(), NSColor.secondaryLabelColor, [prefix stringByAppendingString:@"surrogates"])];
         CGFloat used = 0;
         for (NSView *view in line) used += ceil(view.fittingSize.width) + TSInfoListGap;
         NSString *nameText = TSCharacterName(c);
-        NSTextField *name = TSInfoLabel(@"", TSInfoTableFont(), nameText ? NSColor.labelColor : NSColor.secondaryLabelColor, [prefix stringByAppendingString:@"name"]);
+        NSTextField *name = TSInfoCopyable(TSInfoLabel(@"", TSInfoTableFont(), nameText ? NSColor.labelColor : NSColor.secondaryLabelColor, [prefix stringByAppendingString:@"name"]));
         TSInfoSetText(name, nameText ?: NSLocalizedString(@"Unknown", @"Character Info: the name of a code point without one"), MAX(120, TSInfoColumnWidth - used));
         [line addObject:name];
 
@@ -737,7 +747,7 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
 
 - (NSView *)severalContents
 {
-    NSTextField *counts = TSInfoLabel(@"", [NSFont systemFontOfSize:TSInfoCountsSize weight:NSFontWeightSemibold], NSColor.labelColor, @"counts");
+    NSTextField *counts = TSInfoCopyable(TSInfoLabel(@"", [NSFont systemFontOfSize:TSInfoCountsSize weight:NSFontWeightSemibold], NSColor.labelColor, @"counts"));
     TSInfoSetText(counts, CountsText(self.counts), TSInfoCodePointsWidth);
 
     // The code points, two spaces apart; a line breaks only before a code point.

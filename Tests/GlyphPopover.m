@@ -47,6 +47,14 @@ static void Expect(NSView *root, NSString *where, NSString *identifier, NSString
         Fail([NSString stringWithFormat:@"%@ %@ is \"%@\", not \"%@\"", where, identifier, text ?: @"(none)", expected ?: @"(none)"]);
 }
 
+// The fields whose text can be selected and copied, and those that cannot (headings; a block name that switches on a click).
+static void ExpectSelectable(NSView *root, NSString *where, NSString *identifier, BOOL selectable) {
+    NSTextField *field = (NSTextField *)Find(root, identifier);
+    if (!field) return;
+    if (![field isKindOfClass:NSTextField.class] || field.isSelectable != selectable)
+        Fail([NSString stringWithFormat:@"%@ %@ is %@selectable", where, identifier, field.isSelectable ? @"" : @"not "]);
+}
+
 // The relative luminance and contrast ratio of WCAG 2.
 static CGFloat Luminance(NSColor *color) {
     NSColor *rgb = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
@@ -312,6 +320,10 @@ int main(int argc, char **argv) { @autoreleasepool {
                 if (Find(view, key)) Expect(view, where, [key stringByAppendingString:@".label"], LocalizedStrings[heading] ?: heading);
             }
             if (Find(view, @"scalars")) Fail([where stringByAppendingString:@" lists code points for a single one"]);
+            for (NSString *key in @[@"name", @"codePoint", @"category", @"version"]) {
+                ExpectSelectable(view, where, key, YES);
+                ExpectSelectable(view, where, [key stringByAppendingString:@".label"], NO);
+            }
             if ((Find(view, @"deprecated") != nil) != [singles[i].name isEqual:@"deprecated"])
                 Fail([where stringByAppendingString:@" shows the deprecated badge wrongly"]);
             NSTextField *nameField = (NSTextField *)Find(view, @"name");
@@ -345,6 +357,7 @@ int main(int argc, char **argv) { @autoreleasepool {
             for (NSGestureRecognizer *recognizer in blockField.gestureRecognizers)
                 if ([recognizer isKindOfClass:NSClickGestureRecognizer.class]) click = (NSClickGestureRecognizer *)recognizer;
             BOOL translated = singles[i].block && ![block isEqualToString:singles[i].block];
+            ExpectSelectable(view, where, @"block", !translated);
             if ((click != nil) != translated) Fail([where stringByAppendingString:@" the block name toggles where it has no translation, or not where it has"]);
             if (click) {
                 if (![blockField.toolTip isEqualToString:singles[i].block]) Fail([where stringByAppendingString:@" the tooltip of the block is not the name of Unicode"]);
@@ -396,6 +409,8 @@ int main(int argc, char **argv) { @autoreleasepool {
                 Expect(view, where, [prefix stringByAppendingString:@"codePoint"], row[0]);
                 Expect(view, where, [prefix stringByAppendingString:@"surrogates"], row.count == 3 ? row[1] : nil);
                 Expect(view, where, [prefix stringByAppendingString:@"name"], row.lastObject);
+                ExpectSelectable(view, where, [prefix stringByAppendingString:@"name"], YES);
+                ExpectSelectable(view, where, [prefix stringByAppendingString:@"codePoint"], YES);
                 if (Find(view, [prefix stringByAppendingString:@"detail"])) Fail([where stringByAppendingString:@" a code point is open before it is clicked"]);
             }
             if (Find(view, [NSString stringWithFormat:@"scalar.%lu.codePoint", (unsigned long)rows.count])) Fail([where stringByAppendingString:@" lists too many code points"]);
@@ -514,6 +529,8 @@ int main(int argc, char **argv) { @autoreleasepool {
             NSView *view = controller.view;
             Expect(view, where, @"counts", several[i].counts);
             Expect(view, where, @"counts", whole(several[i].text));
+            ExpectSelectable(view, where, @"counts", YES);
+            if (!((NSTextView *)Find(view, @"codePoints")).isSelectable) Fail([where stringByAppendingString:@" the code points are not selectable"]);
             if (several[i].codePoints) Expect(view, where, @"codePoints", several[i].codePoints);
             NSScrollView *scroll = (NSScrollView *)Find(view, @"codePointsScroll");
             NSTextView *textView = (NSTextView *)Find(view, @"codePoints");
