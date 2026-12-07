@@ -241,8 +241,14 @@ BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
             return YES;
     }
     NSError *error = nil;
-    if ([NSData dataWithContentsOfURL:url options:0 error:&error] != nil)
-        return NO;
+    NSData *_Nullable data = [NSData dataWithContentsOfURL:url options:0 error:&error];
+    if (data != nil) {
+        // One that cannot be understood is held as one that cannot be read: whose the names were is not known, and it
+        // is not written over.
+        NSData *bytes = data;
+        id _Nullable record = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
+        return record == nil || ![record isKindOfClass:NSDictionary.class];
+    }
     return !(TSLibraryErrorIsMissingFile(error) && TSLibraryPathIsMissing(url.path ?: @""));
 }
 
@@ -262,7 +268,8 @@ BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory)
 
 NSString *TSLibraryThemeNameKey(NSString *name)
 {
-    return name.precomposedStringWithCanonicalMapping.lowercaseString;
+    // Unicode case folding of the decomposed name, as APFS compares names (the long s and s, ß and ss are one name).
+    return [name.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping;
 }
 
 BOOL TSLibraryThemeNamesContain(NSArray *names, NSString *name)

@@ -68,7 +68,7 @@ static NSArray<NSString *> *TSThemeRecordNames(id _Nullable list)
 // Theme names are compared as the folder compares them: in any case and Unicode form (TSLibraryThemeNameKey).
 static NSString *TSThemeNameKey(NSString *title)
 {
-    return title.precomposedStringWithCanonicalMapping.lowercaseString;
+    return [title.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping;
 }
 static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *title)
 {
@@ -302,7 +302,12 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
         if (original != nil) {
             NSData *bytes = original;
             id _Nullable read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
-            if ([read isKindOfClass:NSDictionary.class]) record = read;
+            // One that cannot be understood stops it too (TSBundledThemesRecordIsUnreadable): it is not written over.
+            if (read == nil || ![read isKindOfClass:NSDictionary.class]) {
+                recordError = TSThemeStoreError(NSFileReadCorruptFileError, added ?: removed ?: @"");
+                return;
+            }
+            record = read;
         }
         // A theme of TeXShop's (as the record now has it) is neither renamed nor moved to the Trash.
         BOOL (^_Nullable keeps)(NSString *title) = self.keepsTitle;

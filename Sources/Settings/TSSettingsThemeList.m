@@ -324,7 +324,9 @@ static BOOL TSSettingsThemeFolderIsReached(NSString *folder)
 static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 {
     // The Lite and Dark themes are TeXShop's, whatever the record says.
-    NSString *key = title.precomposedStringWithCanonicalMapping.lowercaseString;
+    // Names are compared as TSLibraryThemeNameKey compares them (as APFS does).
+    NSString *(^nameKey)(NSString *) = ^NSString *(NSString *name) { return [name.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping; };
+    NSString *key = nameKey(title);
     if ([key isEqualToString:@"litetheme"] || [key isEqualToString:@"darktheme"]) return NO;
     NSURL *recordURL = [directory URLByAppendingPathComponent:@".BundledThemes.plist"];
     if (recordURL == nil) return NO;
@@ -345,13 +347,14 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
         return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);
     }
     id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
-    if (![record isKindOfClass:NSDictionary.class]) return NO;
+    // One that cannot be understood is held as one that cannot be read.
+    if (record == nil || ![record isKindOfClass:NSDictionary.class]) return YES;
     NSDictionary *lists = record;
     BOOL (^contains)(id _Nullable) = ^BOOL(id _Nullable list) {
         if (list == nil || ![list isKindOfClass:NSArray.class]) return NO;
         NSArray *names = list;
         for (id name in names)
-            if ([name isKindOfClass:NSString.class] && [[name precomposedStringWithCanonicalMapping].lowercaseString isEqualToString:key]) return YES;
+            if ([name isKindOfClass:NSString.class] && [nameKey(name) isEqualToString:key]) return YES;
         return NO;
     };
     if (contains(lists[@"UsersOwn"])) return YES;

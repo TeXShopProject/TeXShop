@@ -27,8 +27,8 @@
    theme: the repair at launch takes the name as the user's), and becomes TeXShop's again once the theme is renamed
    (not in case only, also for a name the user had before TeXShop's came) or moved to the Trash in Settings; a rename
    or a move that fails changes nothing. A record that cannot be written stops the theme from being made, and so does
-   one that is there but cannot be read (a launch leaves it alone too); one that is missing or cannot be understood is
-   replaced by one with the name as the user's. A launch waits for Settings writing the record and the other way round
+   one that is there but cannot be read or understood (a launch leaves it alone too); one that is missing is made with
+   the name as the user's. A launch waits for Settings writing the record and the other way round
    (both coordinated), and the color updates leave a theme Settings made meanwhile alone. While the record is there but
    cannot be read, no name but LiteTheme's and DarkTheme's is TeXShop's (no Restore, no repair from TeXShop's theme) and
    the color updates wait; so also while it cannot even be looked at, or is a link to a record that is not there now,
@@ -72,7 +72,7 @@ NEW = {'Added': 'LiteTheme', 'Added (Dark)': 'DarkTheme', 'Extra': 'LiteTheme'}
 MUTATIONS = {
     "a theme of the user's own counts as TeXShop's": (SUPPORT, '        if ([theirs isEqualToData:data] || ', '        if (YES || '),
     'the themes of earlier versions are looked at again': (SUPPORT, 'TSThemeNames(delivered ?: TSThemesBeforeDelivery())', 'TSThemeNames(delivered ?: @[])'),
-    'names are compared in their case': (REPAIR, '    return name.precomposedStringWithCanonicalMapping.lowercaseString;', '    return name.precomposedStringWithCanonicalMapping;'),
+    'names are compared in their case': (REPAIR, '    return [name.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping;', '    return name.precomposedStringWithCanonicalMapping;'),
     "the color update changes a theme of the user's own": (SUPPORT, '        if (TSLibraryThemeNamesContain(usersOwn, theme))\n            continue;\n', ''),
     "the theme list takes the user's theme for TeXShop's": (LIST, '    if (title.length > 0 && (self.titleIsUsersOwn != nil ? self.titleIsUsersOwn(title) : TSSettingsThemeTitleIsUsersOwn(self.store.directory, title))) return NO;\n', ''),
     'a theme that was not written counts as copied': (SUPPORT, '            if ([data writeToURL:target options:NSDataWritingWithoutOverwriting error:NULL])\n                [sent addObject:name];',
@@ -84,14 +84,19 @@ MUTATIONS = {
                                         '    NSURL *recordURL = [directory URLByAppendingPathComponent:@"BundledThemes.plist"];'),
     "a theme added under a name TeXShop's theme left stays TeXShop's": (STORE, 'recordAdding:candidate removing:nil', 'recordAdding:nil removing:nil'),
     "a theme renamed to a name TeXShop's theme left stays TeXShop's": (STORE, 'recordAdding:newTitle removing:title', 'recordAdding:nil removing:title'),
-    "a name TeXShop's theme left is compared in its case": (STORE, 'static NSString *TSThemeNameKey(NSString *title)\n{\n    return title.precomposedStringWithCanonicalMapping.lowercaseString;',
+    "a name TeXShop's theme left is compared in its case": (STORE, 'static NSString *TSThemeNameKey(NSString *title)\n{\n    return [title.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping;',
                                                            'static NSString *TSThemeNameKey(NSString *title)\n{\n    return title.precomposedStringWithCanonicalMapping;'),
     "a theme made under the name of the Lite theme is the user's": (STORE, '    if (added != nil && TSThemeRecordNamesContain(@[@"LiteTheme", @"DarkTheme"], added)) added = nil;\n', ''),
     "a name the user's theme left stays the user's when renamed": (STORE, 'recordAdding:newTitle removing:title', 'recordAdding:newTitle removing:nil'),
     "a name the user's theme left stays the user's when moved to the Trash": (STORE, 'recordAdding:nil removing:title', 'recordAdding:nil removing:nil'),
     'a theme is made though the record cannot be written': (STORE, '                recordError = writeError;\n                return;\n', '                recordError = writeError;\n'),
-    'a record that cannot be understood leaves the name TeXShop\'s': (STORE, '            if ([read isKindOfClass:NSDictionary.class]) record = read;\n',
-                                                                    '            record = [read isKindOfClass:NSDictionary.class] ? read : @{@"Delivered": @[]};\n'),
+    'names are compared in lowercase, not as the folder does': (REPAIR, '    return [name.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping;', '    return name.precomposedStringWithCanonicalMapping.lowercaseString;'),
+    'Settings compares names in lowercase': (STORE, '    return [title.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping;', '    return title.precomposedStringWithCanonicalMapping.lowercaseString;'),
+    'the list compares names in lowercase': (LIST, 'return [name.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping; };', 'return name.precomposedStringWithCanonicalMapping.lowercaseString; };'),
+    'Settings writes over a record that cannot be understood': (STORE, '            if (read == nil || ![read isKindOfClass:NSDictionary.class]) {\n                recordError = TSThemeStoreError(NSFileReadCorruptFileError, added ?: removed ?: @"");\n                return;\n            }\n            record = read;',
+                                                                '            record = [read isKindOfClass:NSDictionary.class] ? read : @{};'),
+    'a record that cannot be understood is read as an empty one': (REPAIR, '        return record == nil || ![record isKindOfClass:NSDictionary.class];', '        return NO;'),
+    "the list takes names of a record that cannot be understood as TeXShop's": (LIST, '    if (record == nil || ![record isKindOfClass:NSDictionary.class]) return YES;', '    if (record == nil || ![record isKindOfClass:NSDictionary.class]) return NO;'),
     'a folder without a record leaves the name TeXShop\'s': (STORE, '        NSDictionary<NSString *, id> *record = @{};\n', '        NSDictionary<NSString *, id> *record = @{@"Delivered": @[]};\n'),
     'a record that cannot be read is replaced': (STORE, '        if (original == nil && !(TSThemeErrorIsMissingFile(readError) && TSThemeIsMissing(fileURL))) {\n            recordError = readError;\n            return;\n        }\n', ''),
     'a launch replaces a record that cannot be read': (SUPPORT, '        if (TSBundledThemesRecordIsUnreadable(directory))\n            return;\n        NSDictionary<NSString *, NSArray<NSString *> *> *record', '        NSDictionary<NSString *, NSArray<NSString *> *> *record'),
@@ -665,11 +670,19 @@ def reuse_problems(probe, tmp):
         os.chflags(folder / RECORD, 0)
     if imported or (folder / 'Dracula.plist').exists() or renamed != 'Mine0' or (folder / RECORD).read_bytes() != kept:
         problems.append(f'a theme is made under a name TeXShop\'s theme left though the record cannot be written: {imported!r} {renamed!r}')
-    # A record that cannot be understood is replaced by one that has the name as the user's, and the names a folder
-    # without a record has had as copied.
-    (folder / RECORD).write_bytes(b'not a record')
-    if call(probe, 'import', bundled, folder, incoming / 'Dracula.plist') != 'Dracula' or state('Dracula', f=folder) != USERS or sorted(saved(folder).get('Delivered', [])) != sorted(OLD):
-        problems.append(f"a theme made while the record cannot be understood is not the user's: {state('Dracula', f=folder)} {saved(folder)}")
+    # A record that cannot be understood is held as one that cannot be read: it is not written over (Settings makes no
+    # theme, a launch leaves it), no name but the Lite and Dark themes is TeXShop's, and the color updates wait.
+    good = (folder / RECORD).read_bytes()
+    (folder / RECORD).write_bytes(b'<?xml version="1.0"?><plist version="1.0"><dict><key>Delivered</key><array>')
+    broken = (folder / RECORD).read_bytes()
+    made = call(probe, 'import', bundled, folder, incoming / 'Dracula.plist')
+    call(probe, 'launch', bundled, folder)
+    held = [call(probe, 'owns', folder, 'SolarizedDark'), call(probe, 'owns', folder, 'LiteTheme'), call(probe, 'listed', bundled, folder, 'SolarizedDark').split(' ')[0], call(probe, 'update', folder, '0', '[]')]
+    if made or (folder / 'Dracula.plist').exists() or (folder / RECORD).read_bytes() != broken or held != ['1', '0', '0', '0']:
+        problems.append(f"a record that cannot be understood is written over or read as empty: {made!r} {held}")
+    (folder / RECORD).write_bytes(good)
+    if call(probe, 'import', bundled, folder, incoming / 'Dracula.plist') != 'Dracula' or state('Dracula', f=folder) != USERS:
+        problems.append(f"a theme made once the record can be understood again is not the user's: {state('Dracula', f=folder)}")
     # A record that cannot be written keeps a theme's old name from being given up: the rename or move does not happen.
     kept = (folder / RECORD).read_bytes()
     os.chflags(folder / RECORD, stat.UF_IMMUTABLE)
@@ -843,6 +856,23 @@ def reuse_problems(probe, tmp):
         subprocess.run(['chflags', 'nouchg', str(folder / RECORD)], check=True)
     if locked != [USERS, '1'] or (folder / 'Added.plist').read_bytes() != before or has(saved(folder)['UsersOwn'], 'Added'):
         problems.append(f"a name a launch could not write down is taken as TeXShop's: {locked}")
+
+    # A name the folder takes as the same as a removed theme of TeXShop's, though it is not the same in lowercase (the
+    # long s): it is the user's under both spellings, and the color updates and Restore leave its colors.
+    folder = setup('reuse-long-s')
+    (folder / 'SolarizedDark.plist').unlink()
+    mine = plistlib.loads(old('SolarizedDark')); mine['EditorText'] = [0.17, 0.27, 0.37, 1]
+    (incoming / '\u017FolarizedDark.plist').write_bytes(plistlib.dumps(mine))
+    imported = call(probe, 'import', bundled, folder, incoming / '\u017FolarizedDark.plist')
+    before = (folder / '\u017FolarizedDark.plist').read_bytes()
+    folded = [call(probe, 'owns', folder, 'SolarizedDark'), call(probe, 'owns', folder, '\u017FolarizedDark'), call(probe, 'update', folder, '0', '[]'),
+              state('\u017FolarizedDark', 'restore', f=folder)]
+    if imported != '\u017FolarizedDark' or folded[:2] != ['1', '1'] or folded[3] != USERS or (folder / '\u017FolarizedDark.plist').read_bytes() != before:
+        problems.append(f"a name the folder takes as one of TeXShop's removed themes is not the user's under both spellings: {imported!r} {folded}")
+    # So also once the file has the other spelling (the record keeps the first).
+    os.rename(folder / '\u017FolarizedDark.plist', folder / 'SolarizedDark.plist')
+    if state('SolarizedDark', 'restore', f=folder) != USERS or (folder / 'SolarizedDark.plist').read_bytes() != before:
+        problems.append(f"a theme of the user's given the other spelling of its name is TeXShop's: {state('SolarizedDark', f=folder)}")
 
     # The color updates are not counted as done in a folder that is not there, nor while the record is a link (also when
     # every theme is one, so that none is looked at).
