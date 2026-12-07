@@ -293,6 +293,28 @@ static void TestHeaders(void)
     Check([result.string isEqualToString:@"x A y y"], @"only the rule whose Aa was turned on matches case");
     rules.setChangedHandler = nil;
 
+    // The status line names a selection that was not there from the start, and points only to rules with ⚠︎.
+    {
+        TSRegexMultipleReplace *three = Set(@[Rule(@"x", @"", NO, YES), Rule(@"y", @"Y", NO, YES), Rule(@"(", @"", YES, YES)]);
+        NSString *noSelection = [NSBundle.mainBundle localizedStringForKey:@"There is no selection to search in." value:nil table:@"AdvancedFindEngine"];
+        NSString *skipped = [NSString stringWithFormat:TSAdvancedFindLocalized(@"MultipleReplace.SkippedRules", @"(rule %@ skipped; see ⚠︎)"), @"3"];
+        NSDictionary<NSNumber *, NSError *> *marked = TSMultipleReplaceProblems(three);
+        NSArray *rows = @[@[@[], NSValue.class, @YES], @[@[@2], NSNull.null, @YES], @[@[@2], @"x", @NO]];
+        for (NSArray *row in rows) {
+            TSRegexMultipleReplace *used = [row[0] count] ? three : Set([three.rules subarrayWithRange:NSMakeRange(0, 2)]);
+            NSRange selected = row[1] == NSValue.class || row[1] == NSNull.null ? NSMakeRange(1, 0) : NSMakeRange(1, 1);
+            TSRegexMultipleReplaceResult *run = [used applyToString:@"Axy" selectedRanges:@[[NSValue valueWithRange:selected]] inSelection:YES lineEnding:nil cancellation:nil];
+            BOOL isError = NO;
+            NSString *message = [TSMultipleReplaceWindowController messageForResult:run isError:&isError];
+            NSString *expected = [row[2] boolValue] ? noSelection
+                                                    : [NSString stringWithFormat:TSAdvancedFindLocalized(@"AdvancedFind.Replaced", @"%lu replaced"), 1UL];
+            if ([row[0] count])
+                expected = [expected stringByAppendingFormat:@" %@", skipped];
+            Check([message isEqualToString:expected] && isError == [row[2] boolValue] && (![row[0] count] || marked[@2] != nil),
+                  [NSString stringWithFormat:@"multiple replace status for %@: %@", NSStringFromRange(selected), message]);
+        }
+    }
+
     // A selected row draws its marks in the selection's text color, readable on the accent color.
     rules.set = Set(@[Rule(@"a", @"b", NO, YES)]);
     NSButton *drawn = BadgeIn([table viewAtColumn:caseColumn row:0 makeIfNecessary:YES]);

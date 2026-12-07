@@ -715,17 +715,32 @@ static const CGFloat TSSidebarWidth = 240;
     }
     if (!result)
         return;
-    {
-        NSString *message = [NSString stringWithFormat:TSLocalized(@"AdvancedFind.Replaced", @"%lu replaced"), (unsigned long)result.totalCount];
-        if (result.errors.count > 0) {
-            NSMutableArray<NSString *> *numbers = [NSMutableArray array];
-            for (NSNumber *index in [result.errors.allKeys sortedArrayUsingSelector:@selector(compare:)])
-                [numbers addObject:@(index.unsignedIntegerValue + 1).stringValue];
-            NSString *format = TSLocalized(@"MultipleReplace.SkippedRules", @"(rule %@ skipped; see ⚠︎)");
-            message = [message stringByAppendingFormat:@" %@", [NSString stringWithFormat:format, [numbers componentsJoinedByString:@", "]]];
-        }
-        [self showStatus:message error:NO];
+    BOOL isError = NO;
+    NSString *message = [TSMultipleReplaceWindowController messageForResult:(TSRegexMultipleReplaceResult *)result isError:&isError];
+    [self showStatus:message error:isError];
+}
+
++ (NSString *)messageForResult:(TSRegexMultipleReplaceResult *)result isError:(BOOL *)isError
+{
+    // A selection to search that there was not from the start is said in so many words: no row has a mark for it. The
+    // rules pointed to are those whose find string is no use, which have ⚠︎ in the table.
+    NSError *_Nullable noSelection = nil;
+    NSMutableArray<NSString *> *numbers = [NSMutableArray array];
+    for (NSNumber *index in [result.errors.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+        NSError *error = result.errors[index];
+        if ([error.domain isEqualToString:TSRegexFindErrorDomain] && error.code == TSRegexFindErrorEmptySelection)
+            noSelection = noSelection ?: error;
+        else
+            [numbers addObject:@(index.unsignedIntegerValue + 1).stringValue];
     }
+    *isError = noSelection != nil;
+    NSString *message = noSelection ? noSelection.localizedDescription
+                                    : [NSString stringWithFormat:TSLocalized(@"AdvancedFind.Replaced", @"%lu replaced"), (unsigned long)result.totalCount];
+    if (numbers.count > 0) {
+        NSString *format = TSLocalized(@"MultipleReplace.SkippedRules", @"(rule %@ skipped; see ⚠︎)");
+        message = [message stringByAppendingFormat:@" %@", [NSString stringWithFormat:format, [numbers componentsJoinedByString:@", "]]];
+    }
+    return message;
 }
 
 - (BOOL)highlightInTextView:(nullable NSTextView *)textView
