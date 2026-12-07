@@ -15,10 +15,11 @@ and white space), Replace, Replace All (the whole text afterwards, the selection
 go), Replace All in the selection, the bundled multiple replacement sets on whole texts and in selections, and the
 highlights of every rule. Line endings, tab-separated rules, rule JSON and replacement templates on random input.
 
-A difference fails the test unless it is one of INTENDED below, each with its reason. With --mutations, broken copies
-of the current engine must make the comparison fail."""
+A difference fails the test unless it is listed, word for word, in the table of intended differences (INTENDED_TABLE,
+see INTENDED_REASON). A document given with --documents that is missing or cannot be read as UTF-8 fails the test.
+With --mutations, broken copies of the current engine must make the comparison fail."""
 from pathlib import Path
-import argparse, concurrent.futures, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, json, shutil, subprocess, sys, tempfile, time
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'Tests'))
@@ -46,14 +47,30 @@ DOCUMENTS = [
                                *sorted(str(p.relative_to(root)) for p in (root / 'Documentation/Screenshot-samples/SplitDocument/ja').rglob('*.tex'))]),
 ]
 
-# Differences that are meant, each with its reason. `group` is the first word of a case header; `when` gets the header.
-INTENDED = [
-    {'group': '#L',
-     'when': lambda header: True,
-     'reason': 'A whole-word search for a find string that holds half of a surrogate pair. The current engine judges '
-               'the ends of a match by the code units of the match alone, so half of a pair is no word character; the '
-               'earlier one judged them otherwise. Such a find string is no valid text and cannot be typed.'},
-]
+# The differences that are meant. Only the whole-word searches of the surrogates run (seed 1, SURROGATE_CASES cases)
+# whose find string holds half of a surrogate pair (#L) may differ, and only exactly as the table lists them: the case,
+# the earlier result and the current result. Any other difference fails, and so does a listed one that is gone.
+INTENDED_REASON = ('A whole-word search for a find string that holds half of a surrogate pair. The current engine judges '
+                   'the ends of a match by the code units of the match alone, so half of a pair is no word character; the '
+                   'earlier one judged them otherwise. Such a find string is no valid text and cannot be typed.')
+INTENDED_TABLE = root / 'Tests/Fixtures/FindEngineSurrogateDifferences.json'
+SURROGATES_RUN = 'surrogates'
+SURROGATE_CASES = 12000
+
+# Short documents made by the test: shorter than a selection of the test, and either side of 800 characters, where the
+# many short selections of a document change from every fourth character to wider steps.
+SHORT_DOCUMENT_LINE = '\\section{eeeeeeee} begin の検索 in TeX % note\n'
+SHORT_DOCUMENT_LENGTHS = [4, 8, 799, 800]
+
+
+def intended_table():
+    """The listed differences: (header, earlier lines, current lines) → its entry."""
+    table = {}
+    for entry in json.loads(INTENDED_TABLE.read_text(encoding='utf-8')):
+        if not entry['case'].startswith('#L '):
+            raise SystemExit(f'{INTENDED_TABLE.name}: only #L cases may differ: {entry["case"]}')
+        table[(entry['case'], tuple(entry['earlier']), tuple(entry['current']))] = entry
+    return table
 
 PROGRAM = r'''
 #import <Foundation/Foundation.h>
@@ -176,8 +193,12 @@ static void DocumentCase(NSString *name, NSString *text, NSUInteger qi, Query q)
     P(@" all-replaced n=%lu parts=%lu text=%@ sel=%@ edits=%@ carets=%@\n", (unsigned long)replaced.numberOfMatches, (unsigned long)replaced.replacements.count,
       TextDigest(Applied(text, replaced.replacements)), Rs(replaced.selectedRanges), Digest(replaced.matchEdits), carets);
     // In selections: one range, three ranges, and many short ones.
+    // Many short ranges, apart from each other: each starts past the end of the one before.
     NSMutableArray<NSValue *> *many = [NSMutableArray array];
-    for (NSUInteger at = 0; at + 3 < length && many.count < 400; at += 1 + length / 400) [many addObject:[NSValue valueWithRange:NSMakeRange(at, 3)]];
+    NSUInteger step = MAX((NSUInteger)4, length / 400);
+    for (NSUInteger at = 0; at + 3 <= length && many.count < 400; at += step) [many addObject:[NSValue valueWithRange:NSMakeRange(at, 3)]];
+    for (NSUInteger i = 1; i < many.count; i++)
+        if (NSMaxRange(many[i - 1].rangeValue) >= many[i].rangeValue.location) { P(@" overlapping selection\n"); exit(4); }
     NSArray *selections = @[V(length / 4, length / 4),
                             @[[NSValue valueWithRange:NSMakeRange(length / 2, length / 10)], [NSValue valueWithRange:NSMakeRange(length / 10, length / 10)], [NSValue valueWithRange:NSMakeRange(length * 8 / 10, length / 10)]],
                             many];
@@ -266,8 +287,11 @@ static int Documents(NSString *listPath, NSString *setsPath, BOOL withQueries)
         NSArray<NSString *> *fields = [line componentsSeparatedByString:@"\t"];
         NSMutableString *text = [NSMutableString string];
         for (NSUInteger i = 1; i < fields.count; i++) {
-            NSString *part = [NSString stringWithContentsOfFile:fields[i] encoding:NSUTF8StringEncoding error:NULL];
-            if (part) [text appendString:part];
+            NSError *error = nil;
+            NSString *part = [NSString stringWithContentsOfFile:fields[i] encoding:NSUTF8StringEncoding error:&error];
+            // A file that cannot be read as UTF-8 is an error, not an empty document; an empty file is an empty text.
+            if (!part) { fprintf(stderr, "cannot read %s as UTF-8: %s\n", fields[i].fileSystemRepresentation, error.localizedDescription.UTF8String); return 3; }
+            [text appendString:(NSString *)part];
         }
         @autoreleasepool {
             if (withQueries)
@@ -445,8 +469,8 @@ static int Random(uint32_t seed, NSUInteger N)
     return 0;
 }
 
-/// Whole-word searches among halves of surrogate pairs. With a lone surrogate in the find string a case is #L, which
-/// INTENDED allows to differ; otherwise #W, which must not.
+/// Whole-word searches among halves of surrogate pairs. With a lone surrogate in the find string a case is #L, which may
+/// differ only as the table of intended differences lists it; otherwise #W, which must not differ.
 static int Surrogates(uint32_t seed, NSUInteger N)
 {
     st = seed;
@@ -491,6 +515,8 @@ MUTATIONS = {
     'Replace All keeps the selection where it was': ('TSRegexReplaceAllResult.m', '        before += inside;\n', ''),
     'an ASCII neighbour of a whole word reads the other way': ('TSRegexFindPattern.m', '            return outsideClass == TSWordClassOther;', '            return outsideClass == TSWordClassWord;'),
     'Find Previous keeps a selection it should pass': ('TSRegexSearch.m', '        return NSMaxRange(match) <= limit && !NSEqualRanges(match, selection);', '        return NSMaxRange(match) <= limit;'),
+    # Changes only whole-word results for find strings with half of a surrogate pair, the #L cases: outside the table.
+    'a match that starts with half of a pair is never a whole word': ('TSRegexFindPattern.m', '    BOOL firstIsWord = TSIsWordCodePoint(string, first);\n', '    if (first.length == 1 && CFStringIsSurrogateHighCharacter([string characterAtIndex:start])) return NO;\n    BOOL firstIsWord = TSIsWordCodePoint(string, first);\n'),
 }
 
 
@@ -549,6 +575,10 @@ def jobs(tmp, args):
         files = sorted(p for p in path.rglob('*') if p.is_file() and p.suffix in ('.tex', '.txt', '.md', '.htm', '.html', '.sty', '.bib')) if path.is_dir() else [path]
         for f in files:
             listed.append((f'extra:{f.name}', [str(f)]))
+    for length in SHORT_DOCUMENT_LENGTHS:
+        short = tmp / f'short-{length}.tex'
+        short.write_text((SHORT_DOCUMENT_LINE * (length // len(SHORT_DOCUMENT_LINE) + 1))[:length], encoding='utf-8')
+        listed.append((f'short document of {length} characters', [str(short)]))
     # A text made of the strings of the bundled sets: every rule finds something in it.
     corpus = tmp / 'set-strings.txt'
     corpus_lines = []
@@ -578,7 +608,7 @@ def jobs(tmp, args):
     (tmp / 'nosets.txt').write_text('', encoding='utf-8')
     for seed in range(1, args.seeds + 1):
         runs.append((f'random seed {seed}', ['random', str(seed), str(args.cases)]))
-    runs.append(('surrogates', ['surrogates', '1', str(args.cases * 4)]))
+    runs.append((SURROGATES_RUN, ['surrogates', '1', str(SURROGATE_CASES)]))
     return runs
 
 
@@ -597,14 +627,28 @@ def blocks(text):
     return cases
 
 
-def intended(header):
-    for entry in INTENDED:
-        if header.startswith(entry['group'] + ' ') and entry['when'](header):
-            return entry
-    return None
+def unreadable_documents(paths):
+    """The documents given with --documents that are missing or cannot be read as UTF-8, each with the reason."""
+    problems = []
+    for extra in paths:
+        path = Path(extra)
+        if not path.exists():
+            problems.append(f'{extra}: missing')
+            continue
+        for f in ([p for p in path.rglob('*') if p.is_file()] if path.is_dir() else [path]):
+            try:
+                f.read_bytes().decode('utf-8')
+            except (OSError, UnicodeDecodeError) as error:
+                if path.is_dir() and f.suffix not in ('.tex', '.txt', '.md', '.htm', '.html', '.sty', '.bib'):
+                    continue
+                problems.append(f'{f}: {error}')
+    return problems
 
 
 def compare(runs, old_binary, new_binary, workers, quiet=False):
+    """Runs both drivers; gives the number of cases, the differences that are not listed, and the listed ones seen."""
+    table = intended_table()
+    seen = set()
     def run(job):
         label, arguments = job
         outputs = []
@@ -616,7 +660,7 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
         return label, outputs, ''
 
     cases = 0
-    unexpected, allowed = [], {}
+    unexpected = []
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         for label, outputs, error in pool.map(run, runs):
             if outputs is None:
@@ -630,9 +674,9 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
             for (header, old_body), (_, new_body) in zip(old_cases, new_cases):
                 if old_body == new_body:
                     continue
-                entry = intended(header)
-                if entry:
-                    allowed.setdefault(entry['group'], []).append(header)
+                key = (header, tuple(old_body), tuple(new_body))
+                if label == SURROGATES_RUN and key in table:
+                    seen.add(key)
                     continue
                 first = next(i for i in range(max(len(old_body), len(new_body)))
                              if i >= len(old_body) or i >= len(new_body) or old_body[i] != new_body[i])
@@ -641,7 +685,10 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
                 unexpected.append((label, header, old_line, new_line))
             if not quiet:
                 print(f'  {label}: {len(old_cases)} cases', flush=True)
-    return cases, unexpected, allowed
+    if any(label == SURROGATES_RUN for label, _ in runs):
+        for key in table.keys() - seen:
+            unexpected.append((SURROGATES_RUN, key[0], 'listed as intended: ' + ' | '.join(key[1]), 'but now: no difference or another one'))
+    return cases, unexpected, len(seen)
 
 
 def main():
@@ -649,11 +696,15 @@ def main():
     parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--seeds', type=int, default=12)
     parser.add_argument('--cases', type=int, default=3000, help='random cases per seed')
-    parser.add_argument('--documents', nargs='*', default=[], help='more documents or folders of them (skipped when missing)')
+    parser.add_argument('--documents', nargs='*', default=[], help='more documents or folders of them (UTF-8; the test fails on any it cannot read)')
     parser.add_argument('--workers', type=int, default=6)
     parser.add_argument('--keep', help='copy the two drivers and their inputs to this folder')
     args = parser.parse_args()
-    args.documents = [d for d in args.documents if Path(d).exists() or print(f'skipped (missing): {d}')]
+    problems = unreadable_documents(args.documents)
+    if problems:
+        for problem in problems:
+            print(f'FAIL: cannot read document {problem}')
+        return 1
     started = time.time()
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
@@ -663,18 +714,15 @@ def main():
         if args.keep:
             shutil.copytree(tmp, args.keep, dirs_exist_ok=True)
         cases, unexpected, allowed = compare(runs, old_binary, new_binary, args.workers)
-        for group, headers in allowed.items():
-            entry = next(e for e in INTENDED if e['group'] == group)
-            print(f'intended: {len(headers)} cases of {group}: {entry["reason"]}')
-            for header in headers[:3]:
-                print(f'    e.g. {header[:200]}')
+        if allowed:
+            print(f'intended: {allowed} listed cases of #L ({INTENDED_TABLE.name}): {INTENDED_REASON}')
         if unexpected:
             for label, header, old_line, new_line in unexpected[:10]:
                 print(f'FAIL: {label}: {header[:300]}\n    earlier: {old_line[:300]}\n    current: {new_line[:300]}')
             print(f'FAIL: {len(unexpected)} of {cases} cases differ from the engine of {BASE}')
             return 1
         print(f'PASS: {cases} cases in {len(runs)} runs give the same results as the engine of {BASE} '
-              f'({sum(len(h) for h in allowed.values())} intended differences, {time.time() - started:.0f} s)')
+              f'({allowed} intended differences, {time.time() - started:.0f} s)')
         if not args.mutations:
             return 0
         # The mutations run on a smaller share of the inputs: the documents and two seeds.
