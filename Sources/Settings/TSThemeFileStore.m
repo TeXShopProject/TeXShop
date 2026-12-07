@@ -57,15 +57,14 @@ static BOOL TSThemeIsMissing(NSURL *url)
     return TSThemeFolderIsReached(url.path.stringByDeletingLastPathComponent ?: @"");
 }
 // Whether a title can be the name of a theme's file (URLForTitle:): also not too long for a file's name with the
-// extension.
+// extension (counted as APFS counts it, in UTF-16 units, here of the composed form).
 static BOOL TSThemeTitleIsFileName(NSString *title)
 {
     if (title.length == 0 || [title hasPrefix:@"."] ||
         [title rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:"]].location != NSNotFound ||
         [title rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;
     NSString *_Nullable filename = [title stringByAppendingPathExtension:@"plist"];
-    char buffer[NAME_MAX + 1];
-    return filename != nil && [filename getFileSystemRepresentation:buffer maxLength:sizeof buffer];
+    return filename != nil && filename.precomposedStringWithCanonicalMapping.length <= NAME_MAX;
 }
 static BOOL TSThemeNamesAreList(id _Nullable value)
 {
@@ -87,6 +86,19 @@ static BOOL TSThemeRecordIsUnderstood(id _Nullable record)
         if (![key isEqual:@"Delivered"] && ![key isEqual:@"UsersOwn"]) return NO;
     id _Nullable delivered = lists[@"Delivered"];
     return TSThemeNamesAreList(lists[@"UsersOwn"]) && (delivered == nil || TSThemeNamesAreList(delivered));
+}
+// The number of keys in a record's XML (TSBundledThemesRecordIsUnreadable).
+static NSUInteger TSThemeRecordKeyCount(NSData *bytes)
+{
+    NSData *mark = [NSData dataWithBytes:"<key>" length:5];
+    NSUInteger count = 0;
+    NSRange range = NSMakeRange(0, bytes.length);
+    for (NSRange found = [bytes rangeOfData:mark options:0 range:range]; found.location != NSNotFound;
+         found = [bytes rangeOfData:mark options:0 range:range]) {
+        count++;
+        range = NSMakeRange(NSMaxRange(found), bytes.length - NSMaxRange(found));
+    }
+    return count;
 }
 static NSArray<NSString *> *TSThemeRecordNames(id _Nullable list)
 {
@@ -333,7 +345,9 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
             NSData *bytes = original;
             id _Nullable read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
             // One that cannot be understood stops it too (TSBundledThemesRecordIsUnreadable): it is not written over.
-            if (!TSThemeRecordIsUnderstood(read)) {
+            // So does one not written as TeXShop writes it: in XML, with each key once.
+            NSDictionary *_Nullable lists = TSThemeRecordIsUnderstood(read) ? read : nil;
+            if (lists == nil || TSThemeRecordKeyCount(bytes) != lists.count) {
                 recordError = TSThemeStoreError(NSFileReadCorruptFileError, added ?: removed ?: @"");
                 return;
             }

@@ -350,6 +350,18 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     // One that cannot be understood is held as one that cannot be read.
     if (record == nil || ![record isKindOfClass:NSDictionary.class]) return YES;
     NSDictionary *lists = record;
+    // So is one not written as TeXShop writes it: in XML, with each key once (one given twice is read once; in a name,
+    // '<' is written as an entity, and a record in another format has no <key> element).
+    NSData *bytes = data;
+    NSUInteger keys = 0;
+    NSData *mark = [NSData dataWithBytes:"<key>" length:5];
+    NSRange range = NSMakeRange(0, bytes.length);
+    for (NSRange found = [bytes rangeOfData:mark options:0 range:range]; found.location != NSNotFound;
+         found = [bytes rangeOfData:mark options:0 range:range]) {
+        keys++;
+        range = NSMakeRange(NSMaxRange(found), bytes.length - NSMaxRange(found));
+    }
+    if (keys != lists.count) return YES;
     // So is one that is not as TeXShop writes it (TSBundledThemesRecordIsUnreadable): no other key than the two lists,
     // which are lists of names of themes' files.
     for (id other in lists)
@@ -364,8 +376,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
             if (name.length == 0 || [name hasPrefix:@"."] || [name rangeOfCharacterFromSet:separators].location != NSNotFound ||
                 [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;
             NSString *_Nullable filename = [name stringByAppendingPathExtension:@"plist"];
-            char buffer[NAME_MAX + 1];
-            if (filename == nil || ![filename getFileSystemRepresentation:buffer maxLength:sizeof buffer]) return NO;
+            if (filename == nil || filename.precomposedStringWithCanonicalMapping.length > NAME_MAX) return NO;
         }
         return YES;
     };

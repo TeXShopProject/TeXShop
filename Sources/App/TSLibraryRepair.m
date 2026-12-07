@@ -228,7 +228,7 @@ BOOL TSLibraryPathIsMissing(NSString *path)
 }
 
 // Whether a name can be the name of a theme's file, as Settings makes one (TSThemeFileStore): also not too long for a
-// file's name with the extension.
+// file's name with the extension (counted as APFS counts it, in UTF-16 units, here of the composed form).
 static BOOL TSLibraryThemeNameIsFileName(NSString *name)
 {
     if (name.length == 0 || [name hasPrefix:@"."] ||
@@ -236,8 +236,7 @@ static BOOL TSLibraryThemeNameIsFileName(NSString *name)
         [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound)
         return NO;
     NSString *_Nullable filename = [name stringByAppendingPathExtension:@"plist"];
-    char buffer[NAME_MAX + 1];
-    return filename != nil && [filename getFileSystemRepresentation:buffer maxLength:sizeof buffer];
+    return filename != nil && filename.precomposedStringWithCanonicalMapping.length <= NAME_MAX;
 }
 
 static BOOL TSLibraryNamesAreList(id _Nullable value)
@@ -269,6 +268,20 @@ static BOOL TSLibraryRecordIsUnderstood(id _Nullable record)
     return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]) && (delivered == nil || TSLibraryNamesAreList(delivered));
 }
 
+// The number of keys in a record's XML: each <key> element (in a name, '<' is written as an entity).
+static NSUInteger TSLibraryRecordKeyCount(NSData *bytes)
+{
+    NSData *mark = [NSData dataWithBytes:"<key>" length:5];
+    NSUInteger count = 0;
+    NSRange range = NSMakeRange(0, bytes.length);
+    for (NSRange found = [bytes rangeOfData:mark options:0 range:range]; found.location != NSNotFound;
+         found = [bytes rangeOfData:mark options:0 range:range]) {
+        count++;
+        range = NSMakeRange(NSMaxRange(found), bytes.length - NSMaxRange(found));
+    }
+    return count;
+}
+
 BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
 {
     // Told by the error of the read itself: a record whose attributes cannot be read either is not taken as missing,
@@ -287,9 +300,14 @@ BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
     if (data != nil) {
         // One that cannot be understood is held as one that cannot be read: whose the names were is not known, and it
         // is not written over.
+        // So is one not written as TeXShop writes it: in XML, with each key once (one given twice is read once; a record
+        // in another format has no <key> element).
         NSData *bytes = data;
         id _Nullable record = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
-        return !TSLibraryRecordIsUnderstood(record);
+        if (!TSLibraryRecordIsUnderstood(record))
+            return YES;
+        NSDictionary *lists = record;
+        return TSLibraryRecordKeyCount(bytes) != lists.count;
     }
     return !(TSLibraryErrorIsMissingFile(error) && TSLibraryPathIsMissing(url.path ?: @""));
 }
