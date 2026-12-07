@@ -79,6 +79,7 @@
 #import "TSMacroMenuController.h"
 #import "TSDocumentController.h"
 #import "TSLayoutManager.h" // added by Terada 
+#import "TSSyntaxColorScheme.h"
 #import "TSToolbar.h"
 #import "NSString-Extras.h"  // Terada
 #import "NSString-CharacterConversion.h"
@@ -6883,13 +6884,15 @@ static NSUInteger TSTagIndentOfHeading(NSString *heading)
 	contentHighlighting = YES;
 	highlightedContentRange = NSRangeFromString(range);
 	highlightedTextLength = [self.textStorage length];
+	// The color of this document's theme: another document may have another theme.
+	NSDictionary *contentHighlight = self.syntaxColorScheme.contentHighlightAttributes ?: @{};
 	if(windowIsSplit){
-		[[textView1 layoutManager] addTemporaryAttributes:highlightContentColorDict 
+		[[textView1 layoutManager] addTemporaryAttributes:contentHighlight
 										forCharacterRange:NSRangeFromString(range)];
-		[[textView2 layoutManager] addTemporaryAttributes:highlightContentColorDict 
+		[[textView2 layoutManager] addTemporaryAttributes:contentHighlight
 										forCharacterRange:NSRangeFromString(range)];
 	}else {
-		[[textView layoutManager] addTemporaryAttributes:highlightContentColorDict 
+		[[textView layoutManager] addTemporaryAttributes:contentHighlight
 									   forCharacterRange:NSRangeFromString(range)];
 	}
 	
@@ -6908,20 +6911,21 @@ static NSUInteger TSTagIndentOfHeading(NSString *heading)
 	highlightedBraceLocations = locations;
 	highlightedTextLength = [self.textStorage length];
 	highlightedGeneration = ([locations count] > 2) ? [[locations objectAtIndex:2] unsignedIntegerValue] : braceHighlightGeneration;
+	NSDictionary *braceHighlight = self.syntaxColorScheme.braceHighlightAttributes ?: @{};
 
 	if (windowIsSplit) {
-		[[textView1 layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView1 layoutManager] addTemporaryAttributes:braceHighlight
 										forCharacterRange:NSMakeRange(location1, 1)];
-		[[textView1 layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView1 layoutManager] addTemporaryAttributes:braceHighlight
 										forCharacterRange:NSMakeRange(location2, 1)];
-		[[textView2 layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView2 layoutManager] addTemporaryAttributes:braceHighlight
 										forCharacterRange:NSMakeRange(location1, 1)];
-		[[textView2 layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView2 layoutManager] addTemporaryAttributes:braceHighlight
 										forCharacterRange:NSMakeRange(location2, 1)];
 	}else {
-		[[textView layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView layoutManager] addTemporaryAttributes:braceHighlight
 							forCharacterRange:NSMakeRange(location1, 1)];
-		[[textView layoutManager] addTemporaryAttributes:highlightBracesColorDict 
+		[[textView layoutManager] addTemporaryAttributes:braceHighlight
 							forCharacterRange:NSMakeRange(location2, 1)];
 	}
 	braceHighlighting = YES;

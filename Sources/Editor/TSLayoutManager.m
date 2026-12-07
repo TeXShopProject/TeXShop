@@ -235,7 +235,7 @@
             if (font == nil) font = [NSFont userFixedPitchFontOfSize:12];
             NSDictionary *attributes = @{NSFontAttributeName: font,
                                          NSForegroundColorAttributeName: drawingMatchText ? TSAdvancedFindHighlights.matchTextColor
-                                                                                          : InvisibleColor ?: NSColor.textColor};
+                                                                                          : self.invisibleCharacterColor ?: NSColor.textColor};
             [self drawInvisibleCharacter:marker atGlyphIndex:theGlyphIndex
                          containerOrigin:inContainerOrigin attributes:attributes cache:cache];
         }

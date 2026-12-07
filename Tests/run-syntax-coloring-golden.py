@@ -133,8 +133,6 @@ static void LoadSpellLists(void) {
 - (BOOL)usesTeXAwareSpellChecking { return TeXAwareSpelling; }
 @end
 
-// The brace highlights, never given here.
-NSDictionary *highlightBracesColorDict, *highlightContentColorDict;
 @interface TSDocument : NSObject {
     @public
     BOOL tagLine, fileIsTex, isLoading, firstTime, indexColor, experimentShown, windowIsSplit,

@@ -4948,7 +4948,7 @@ TeXShop supports search through the drawer in the Preview Window using sample co
         
         if ([SUD boolForKey:PdfColorMapKey])
         {
-            backColor = ImageBackgroundColor;
+            backColor = self.myDocument.imageBackgroundColor;
             [backColor set];
             NSRectFill(boxRect);
         }
@@ -5028,7 +5028,7 @@ if ( ! self.myDocument.useConTeXtSyncParser)
         }
         */
         else
-            myColor = PreviewDirectSyncColor;
+            myColor = self.myDocument.previewDirectSyncColor;
         
 		[myColor set];
         if (oldSync) {
@@ -5142,7 +5142,7 @@ if (self.myDocument.useConTeXtSyncParser)
    //         myColor = [aColor colorWithAlphaComponent: 0.5];
   //      }
         else
-            myColor = PreviewDirectSyncColor;
+            myColor = self.myDocument.previewDirectSyncColor;
         
         [myColor set];
       //  if (oldSync) {
@@ -7359,12 +7359,15 @@ else
          */
         
         if (bitmap && [SUD boolForKey:PdfColorMapKey]) {
-            if (! (ImageForegroundColor == nil)) {
-                foreColor = ImageForegroundColor;
+            // The colors of the theme of this view's document: another document may have another theme.
+            NSColor *imageForegroundColor = self.myDocument.imageForegroundColor;
+            NSColor *imageBackgroundColor = self.myDocument.imageBackgroundColor;
+            if (! (imageForegroundColor == nil)) {
+                foreColor = imageForegroundColor;
               } else
                 foreColor = [NSColor colorWithCalibratedRed:0 green:0 blue:0 alpha:1];
-            if (! (ImageBackgroundColor == nil)) {
-                backColor = ImageBackgroundColor;
+            if (! (imageBackgroundColor == nil)) {
+                backColor = imageBackgroundColor;
             } else
                 backColor = [NSColor colorWithCalibratedRed:1 green:1 blue:1 alpha:1];
             NSInteger colorParam1 = [SUD integerForKey:PdfColorParam1Key];
@@ -8254,16 +8257,8 @@ else
  [newDocument setTextSelectionYellow: YES];
  }
      
- mySelectedAttributes = [myTextView selectedTextAttributes];
- newSelectedAttributes = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes];
-     
-     
-// [newSelectedAttributes setObject:[NSColor yellowColor] forKey:NSBackgroundColorAttributeName];
-[newSelectedAttributes setObject:ReverseSyncColor forKey:NSBackgroundColorAttributeName];
-     
-     
- // FIXME: use temporary attributes instead of abusing the text selection
- [myTextView setSelectedTextAttributes: newSelectedAttributes];
+ // The mark in the color of the theme of the document shown, which may be another than this view's.
+ [(foundIndex == 0 ? self.myDocument : newDocument) applyReverseSyncColorToTextView: myTextView];
  correction = theIndex - testIndex + 5;
  correctedFoundRange.location = foundRange.location + correction;
  correctedFoundRange.length = foundRange.length;

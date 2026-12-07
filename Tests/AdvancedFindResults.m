@@ -484,17 +484,15 @@ static void TestMatchText(void)
     }
 }
 
-extern NSColor *InvisibleColor;
-
 /// The marker of an invisible or control character inside a match is in the match text color too.
 static void TestMatchMarkers(void)
 {
     NSColor *red = [NSColor colorWithSRGBRed:1 green:0 blue:0 alpha:1];
-    NSColor *saved = InvisibleColor;
-    InvisibleColor = red;
     NSString *text = [NSString stringWithFormat:@"ab%Ccd%Cef", (unichar)1, (unichar)1];
     TestDocument *document = [[TestDocument alloc] initWithText:text];
     NSTextView *view = document.upper;
+    // The color of the marks, which the document hands to its layout managers with its theme's colors.
+    ((TSLayoutManager *)view.layoutManager).invisibleCharacterColor = red;
     view.selectedRange = NSMakeRange(text.length, 0);
     NSUInteger before = PixelsNear(view, NSMakeRange(2, 1), red, NULL, @[view.backgroundColor]);
     [TSAdvancedFindHighlights highlightsForTextStorage:document.storage].ranges = @[[NSValue valueWithRange:NSMakeRange(1, 3)]];
@@ -505,7 +503,6 @@ static void TestMatchMarkers(void)
     Check(before > 10 && inMatch == 0 && black > 10 && outside > 10,
           [NSString stringWithFormat:@"the marker of a control character in a match is in the match text color (red before %lu, in the match %lu red and %lu black, outside %lu red)",
            (unsigned long)before, (unsigned long)inMatch, (unsigned long)black, (unsigned long)outside]);
-    InvisibleColor = saved;
     [document.window close];
 }
 

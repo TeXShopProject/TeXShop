@@ -1,0 +1,815 @@
+#!/usr/bin/env python3
+"""Each document draws with the colors of its own theme, whatever theme another document gets afterwards.
+
+Documents may have themes of their own (Source › Theme). The colors a theme gives besides the syntax colors are kept by
+each document: the highlight of matching braces and of the text between them, the mark of the reverse sync in the source,
+the marks of the invisible characters, the colors of the images copied from the Preview and the mark of the sync in the
+Preview. With two or three documents that get different themes one after another (Source › Theme, Default Theme, and a
+change of the themes of Settings), light and dark, this checks for every document, after every change of another one:
+- new highlights of the braces and of the text between them, in both parts of a split source, in a source that is not
+  split and in the Experiment source, and those given again after the source is colored again;
+- the mark of the reverse sync, also while another document changes its theme; a document that changes its own theme
+  while it is marked shows the mark in the new theme's color, and the next click or key gives the selection back;
+- the color handed to the layout managers of the source and of the Experiment source (also to one made later), the color
+  the marks of invisible characters are drawn with, and the pixels of a view drawn into a bitmap;
+- the colors of copied images and of the sync mark in the Preview that the document keeps.
+The sources are also read: the reverse sync marks the document it shows, the Preview takes its colors from its document,
+and no theme color is a variable of the whole application any more.
+
+Production code, unchanged: -changeColorsUsingDictionary:, -changeColorsFromNotification:, -changeColors:,
+-applyReverseSyncColorToTextView:, -applyInvisibleCharacterColor, -applySourceSelectionColorToTextView: and
+-endReverseSyncSelection (TSDocument-Color.m); -themeColorsForDark:, -sourceIsDark, -setWindowTheme: and
+-reloadWindowTheme (TSDocument-WindowTheme.m); -highlightContent:, -highlightBracesAt:, -textSelectionYellow and
+-setTextSelectionYellow: (TSDocument.m); -braceHighlightFits:inTextView: and -restoreBraceHighlightsIn:range:
+(TSDocument-Syntax.m); -highlightExperimentBracesAt:, -highlightExperimentContent: and
+-applyExperimentInvisibleCharacters (TSDocument-ExperimentSource.m); TSSyntaxColorScheme.m, the color look-ups of
+TSColorSupport.m, TSLayoutManager.m and TSAdvancedFindHighlights.m. They run on a small stand-in for TSDocument.
+
+Stand-ins, and what the real ones do: TSWindowThemeColors() reads a theme from a table instead of the Themes folder;
+-colorizeVisibleAreaInTextView: and -colorizeExperimentSource remove the colors of the whole text and call the production
+-restoreBraceHighlightsIn:range:, as the real coloring does for the visible text after it has colored it;
+-updateExperimentThemeColors and -followThemeWithPreviewAppearance (the Experiment views and the Appearance of the
+Preview) do nothing; the Previews are views that only count -updatePreviewPaperColor. The reverse sync itself (SyncTeX,
+the search of the older sync methods, ConTeXt) is not run: its marking call is read in the sources. Windows are made but
+never ordered on screen.
+
+--mutation NAME breaks a production line, and a check must fail.
+"""
+import argparse, plistlib, re, subprocess, sys, tempfile
+from pathlib import Path
+from mutation_outcome import broken, replace_counted, require_failed_check
+from production_fragments import method
+from source_tree import include_args, source_file
+
+ROOT = Path(__file__).resolve().parents[1]
+COLOR = 'Sources/Editor/TSDocument-Color.m'
+WINDOW = 'Sources/Editor/TSDocument-WindowTheme.m'
+DOCUMENT = 'Sources/Document/TSDocument.m'
+SYNTAX = 'Sources/Editor/TSDocument-Syntax.m'
+EXPERIMENT = 'Sources/Editor/TSDocument-ExperimentSource.m'
+SUPPORT = 'Sources/Editor/TSColorSupport.m'
+SCHEME = 'Sources/Syntax/TSSyntaxColorScheme.m'
+LAYOUT = 'Sources/Editor/TSLayoutManager.m'
+SYNCTEX = 'Sources/Sync/TSDocument-SyncTeX.m'
+SYNCOLD = 'Sources/Sync/TSDocument-SyncOld.m'
+CONTEXT = 'Sources/Sync/TSDocument-SyncConTeXt.m'
+PDFKIT = 'Sources/Preview/MyPDFKitView.m'
+PDFVIEW = 'Sources/Preview/MyPDFView.m'
+GLOBALS_H = 'Sources/App/globals.h'
+GLOBALS_M = 'Sources/App/globals.m'
+
+# TSTestLastThemed is the document whose theme was applied last, and TSTestLastInvisibleColor its color of the invisible
+# characters: what a variable of the whole application would hold.
+MUTATIONS = {
+    'content-highlight-of-last-themed': [(DOCUMENT, 'NSDictionary *contentHighlight = self.syntaxColorScheme.contentHighlightAttributes ?: @{};',
+                                          'NSDictionary *contentHighlight = TSTestLastThemed.syntaxColorScheme.contentHighlightAttributes ?: @{};')],
+    'brace-highlight-of-last-themed': [(DOCUMENT, 'NSDictionary *braceHighlight = self.syntaxColorScheme.braceHighlightAttributes ?: @{};',
+                                        'NSDictionary *braceHighlight = TSTestLastThemed.syntaxColorScheme.braceHighlightAttributes ?: @{};')],
+    'restored-content-of-last-themed': [(SYNTAX, 'NSDictionary *contentHighlight = self.syntaxColorScheme.contentHighlightAttributes;',
+                                         'NSDictionary *contentHighlight = TSTestLastThemed.syntaxColorScheme.contentHighlightAttributes;')],
+    'restored-braces-of-last-themed': [(SYNTAX, 'NSDictionary *braceHighlight = self.syntaxColorScheme.braceHighlightAttributes;',
+                                        'NSDictionary *braceHighlight = TSTestLastThemed.syntaxColorScheme.braceHighlightAttributes;')],
+    'experiment-content-of-last-themed': [(EXPERIMENT, '(self.syntaxColorScheme.contentHighlightAttributes ?: @{})',
+                                           '(TSTestLastThemed.syntaxColorScheme.contentHighlightAttributes ?: @{})')],
+    'experiment-braces-of-last-themed': [(EXPERIMENT, '(self.syntaxColorScheme.braceHighlightAttributes ?: @{})',
+                                          '(TSTestLastThemed.syntaxColorScheme.braceHighlightAttributes ?: @{})')],
+    'reverse-sync-of-last-themed': [(COLOR, '    NSColor *color = self.reverseSyncColor;\n', '    NSColor *color = TSTestLastThemed.reverseSyncColor;\n')],
+    # A source marked by the reverse sync keeps the color of the theme it had.
+    'mark-keeps-former-theme': [(COLOR, '        if ([self textSelectionYellow] && view == self.reverseSyncTextView)\n            [self applyReverseSyncColorToTextView: view];\n        else\n',
+                                 '        if (!([self textSelectionYellow] && view == self.reverseSyncTextView))\n')],
+    'invisible-of-last-themed': [(LAYOUT, '#import "TSInvisibleCharacters.h"\n', '#import "TSInvisibleCharacters.h"\nextern NSColor *TSTestLastInvisibleColor;\n'),
+                                 (LAYOUT, ': self.invisibleCharacterColor ?: NSColor.textColor};', ': TSTestLastInvisibleColor ?: NSColor.textColor};')],
+    'invisible-not-handed-over': [(COLOR, '        layoutManager.invisibleCharacterColor = color;\n', '')],
+    'invisible-not-in-experiment': [(COLOR, '    if (scrapTextView) [views addObject: scrapTextView];\n', '')],
+    'invisible-not-in-second-part': [(COLOR, '    if (textView2) [views addObject: textView2];\n    if (scrapTextView) [views addObject: scrapTextView];\n',
+                                      '    if (scrapTextView) [views addObject: scrapTextView];\n')],
+    'invisible-not-applied-with-theme': [(COLOR, '    self.invisibleCharacterColor = myColor;\n    [self applyInvisibleCharacterColor];\n', '    self.invisibleCharacterColor = myColor;\n')],
+    'new-experiment-layout-uncolored': [(EXPERIMENT, '    [self applyInvisibleCharacterColor];\n    [layoutManager setInvisibleCharactersEnabled:invisibleCharactersShowing];\n',
+                                         '    [layoutManager setInvisibleCharactersEnabled:invisibleCharactersShowing];\n')],
+    'invisible-color-not-redrawn': [(COLOR, '        layoutManager.invisibleCharacterColor = color;\n        view.needsDisplay = YES;\n', '        layoutManager.invisibleCharacterColor = color;\n')],
+    'same-invisible-color-redrawn': [(COLOR, '        if (shown == color || [shown isEqual: color])\n            continue;\n', '')],
+    'image-foreground-not-kept': [(COLOR, '    self.imageForegroundColor = myColor;\n', '')],
+    'image-background-not-kept': [(COLOR, '    self.imageBackgroundColor = myColor;\n', '')],
+    'transparent-image-text': [(COLOR, '    if (myColor != nil && myColor.alphaComponent == 0)\n        myColor = [myColor colorWithAlphaComponent:1];\n', '')],
+    'preview-sync-not-kept': [(COLOR, '    self.previewDirectSyncColor = myColor;\n', '')],
+    # Read in the sources.
+    'synctex-marks-with-own-document': [(SYNCTEX, '[newDocument applyReverseSyncColorToTextView: myTextView];', '[self applyReverseSyncColorToTextView: myTextView];')],
+    'search-sync-marks-with-own-document': [(SYNCOLD, '[newDocument applyReverseSyncColorToTextView: myTextView];', '[self applyReverseSyncColorToTextView: myTextView];')],
+    'context-marks-with-own-document': [(CONTEXT, '[newDocument applyReverseSyncColorToTextView: myTextView];', '[self applyReverseSyncColorToTextView: myTextView];')],
+    'preview-search-marks-with-own-document': [(PDFKIT, '[(foundIndex == 0 ? self.myDocument : newDocument) applyReverseSyncColorToTextView: myTextView];',
+                                                '[self.myDocument applyReverseSyncColorToTextView: myTextView];')],
+    'application-wide-color-again': [(GLOBALS_H, 'extern NSDictionary *liteColors;', 'extern NSColor *ReverseSyncColor;\nextern NSDictionary *liteColors;')],
+}
+parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+args = parser.parse_args()
+
+PATHS = (COLOR, WINDOW, DOCUMENT, SYNTAX, EXPERIMENT, SUPPORT, SCHEME, LAYOUT, SYNCTEX, SYNCOLD, CONTEXT, PDFKIT, PDFVIEW, GLOBALS_H, GLOBALS_M)
+text = {}
+for path in PATHS:
+    data = (ROOT / path).read_bytes()
+    try:
+        text[path] = data.decode('utf-8')
+    except UnicodeDecodeError:
+        text[path] = data.decode('latin1')
+if args.mutation:
+    for path, old, new in MUTATIONS[args.mutation]:
+        text[path] = replace_counted(text[path], old, new, args.mutation)
+
+failures = []
+
+
+def live(source):
+    """The source without its comments (string literals are kept)."""
+    out, i, n = [], 0, len(source)
+    while i < n:
+        if source.startswith('/*', i):
+            end = source.find('*/', i + 2)
+            i = n if end < 0 else end + 2
+        elif source.startswith('//', i):
+            end = source.find('\n', i)
+            i = n if end < 0 else end
+        elif source[i] == '"':
+            end = i + 1
+            while end < n and source[end] != '"' and source[end] != '\n':
+                end += 2 if source[end] == '\\' else 1
+            out.append(source[i:end + 1])
+            i = end + 1
+        else:
+            out.append(source[i])
+            i += 1
+    return ''.join(out)
+
+
+def check_sources():
+    # No theme color is a variable of the whole application: every color variable of globals.h but the two themes of
+    # Settings, which all documents without a theme of their own share, has gone, here and where it was used.
+    former = ('InvisibleColor', 'ReverseSyncColor', 'highlightBracesColorDict', 'highlightContentColorDict', 'ImageForegroundColor',
+              'ImageBackgroundColor', 'PreviewDirectSyncColor')
+    for path in (GLOBALS_H, GLOBALS_M):
+        code = live(text[path])
+        declared = re.findall(r'^\s*(?:extern\s+)?NS(?:Color|Dictionary)\s*\*\s*(\w+)\s*(?:=[^;]*)?;', code, re.M)
+        colors = [name for name in declared if re.search(r'color', name, re.I)]
+        if sorted(set(colors)) != ['darkColors', 'liteColors']:
+            failures.append(f'{path} declares the colors {sorted(set(colors))}: only the themes of Settings are shared by all documents')
+    for path in sorted((ROOT / 'Sources').rglob('*.[mh]')):
+        relative = str(path.relative_to(ROOT))
+        code = live(text[relative] if relative in text else path.read_text(encoding='latin1'))
+        for name in former:
+            if re.search(r'\b%s\b' % name, code):
+                failures.append(f'{relative} still uses {name}, a color of the whole application')
+    # The reverse sync marks the selection in the color of the document it shows, which may be another than the one
+    # whose Preview was clicked.
+    for path, call in ((SYNCTEX, '[newDocument applyReverseSyncColorToTextView: myTextView];'),
+                       (SYNCOLD, '[newDocument applyReverseSyncColorToTextView: myTextView];'),
+                       (CONTEXT, '[newDocument applyReverseSyncColorToTextView: myTextView];'),
+                       (PDFKIT, '[(foundIndex == 0 ? self.myDocument : newDocument) applyReverseSyncColorToTextView: myTextView];')):
+        code = live(text[path])
+        if code.count(call) != 1 or len(re.findall(r'applyReverseSyncColorToTextView', code)) != 1:
+            failures.append(f'{path}: the reverse sync does not mark the selection with the color of the document it shows')
+    # The Preview takes the colors of copied images and of its sync mark from its own document.
+    for path, uses in ((PDFKIT, ('self.myDocument.imageBackgroundColor', 'self.myDocument.imageForegroundColor', 'self.myDocument.previewDirectSyncColor')),
+                       (PDFVIEW, ('self.myDocument.imageBackgroundColor', 'self.myDocument.imageForegroundColor'))):
+        code = live(text[path])
+        for use in uses:
+            if use not in code:
+                failures.append(f'{path} does not read {use}')
+
+
+check_sources()
+
+change_colors = '\n'.join(method(text[COLOR], s) for s in [
+    '- (void) applySourceSelectionColorToTextView: (NSTextView *)aTextView', '- (void) applyReverseSyncColorToTextView: (NSTextView *)aTextView',
+    '- (void) applyInvisibleCharacterColor', '- (void) endReverseSyncSelection', '- (void)changeColors: (BOOL)toDark;',
+    '- (void) changeColorsUsingDictionary: (NSDictionary *)colorDictionary', '- (void) changeColorsFromNotification:(NSNotification *)notification'])
+window_theme = '\n'.join(method(text[WINDOW], s) for s in [
+    '- (NSDictionary *) themeColorsForDark: (BOOL)dark', '- (BOOL) sourceIsDark', '- (void) setWindowTheme: (NSString *)title',
+    '- (NSDictionary *) reloadWindowTheme'])
+document = '\n'.join(method(text[DOCUMENT], s) for s in [
+    '- (void)highlightContent:(NSString*)range', '- (void)highlightBracesAt:(NSArray*)locations', '- (BOOL) textSelectionYellow',
+    '- (void) setTextSelectionYellow:(BOOL)value'])
+syntax = '\n'.join(method(text[SYNTAX], s) for s in [
+    '- (BOOL)braceHighlightFits:(NSRange)range inTextView:(NSTextView *)aTextView',
+    '- (void)restoreBraceHighlightsIn:(NSTextView *)aTextView range:(NSRange)range'])
+marked_text = method(text[SYNTAX], 'static BOOL TSTextStorageHasMarkedText(NSTextStorage *storage)')
+experiment = '\n'.join(method(text[EXPERIMENT], s) for s in [
+    '- (void)applyExperimentInvisibleCharacters', '- (void)highlightExperimentBracesAt:(NSArray *)locations',
+    '- (void)highlightExperimentContent:(NSString *)rangeString'])
+experiment_range = method(text[EXPERIMENT], 'static NSRange TSExperimentRange(NSTextView *view, NSRange range)')
+scheme = re.sub(r'^#import "TSColorSupport.h"$', '', text[SCHEME], flags=re.M)
+support = '\n'.join(method(text[SUPPORT], s) for s in [
+    '- (NSArray *) colorArrayFromDictionary:', '- (NSColor *) colorFromDictionary:', '- (NSColor *) colorAndAlphaFromDictionary:',
+    '- (NSColor *)liteColorWithKey:', '- (NSColor *)darkColorWithKey:',
+    '- (NSColor *)liteColorAndAlphaWithKey:', '- (NSColor *)darkColorAndAlphaWithKey:',
+    '- (NSColor *)opaqueColorForKey: (NSString *)theKey fromDictionary:',
+    '- (NSColor *)insertionPointColorFromDictionary:', '- (NSColor *)selectionColorFromDictionary:'])
+
+globals_m = text[GLOBALS_M]
+keys = dict(re.findall(r'^NSString \*(\w+Key)\s*=\s*(@"[^"]*");', globals_m, re.M))
+defines = '\n'.join(f'#define {k} {v}' for k, v in sorted(keys.items()))
+marker_keys = '\n'.join(f'NSString *{k} = {keys[k]};' for k in [
+    'showSpaceCharacterKey', 'showFullwidthSpaceCharacterKey', 'showTabCharacterKey', 'showNewLineCharacterKey',
+    'SpaceCharacterKindKey', 'FullwidthSpaceCharacterKindKey', 'TabCharacterKindKey', 'NewLineCharacterKindKey'])
+
+PROGRAM = r'''
+#import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
+#import "TestAppKitIsolation.h"
+#import "TSThemeAlpha.h"
+#import "TSThemeSystemColor.h"
+#import "TSPreviewSplitDivider.h"
+#import "TSLayoutManager.h"
+#define SUD [NSUserDefaults standardUserDefaults]
+@@DEFINES@@
+#define MOJAVEORHIGHER
+BOOL atLeastMojave = YES;
+NSDictionary *liteColors, *darkColors;
+NSString *SourceColorChangedNotification = @"SourceColorChangedNotification";
+
+@interface TSColorSupport : NSObject
+@end
+@implementation TSColorSupport
++ (id)sharedInstance { static id shared; if (!shared) shared = [self new]; return shared; }
+@@SUPPORT@@
+@end
+@@SCHEME@@
+
+static int failures;
+static NSString *Stage = @"";
+static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s: %s\n", Stage.UTF8String, what.UTF8String); } }
+
+// The themes by title, as the Themes folder holds them.
+static NSDictionary<NSString *, NSDictionary *> *Themes;
+NSDictionary *TSWindowThemeColors(NSString *title) { return Themes[title]; }
+
+// The Previews: only told to redraw their paper in the theme's color.
+// A text view that counts how often it is asked to draw itself again.
+@interface CountingTextView : NSTextView
+@property NSInteger redrawRequests;
+@end
+@implementation CountingTextView
+- (void)setNeedsDisplay:(BOOL)flag
+{
+    if (flag) self.redrawRequests++;
+    [super setNeedsDisplay:flag];
+}
+@end
+
+@interface FakePDFView : NSView
+@property NSInteger paperUpdates;
+- (void)updatePreviewPaperColor;
+@end
+@implementation FakePDFView
+- (void)updatePreviewPaperColor { self.paperUpdates++; }
+@end
+
+@interface TSDocument : NSObject {
+    @public
+    NSTextView *textView1, *textView2, *textView, *scrapTextView, *outputText;
+    NSWindow *textWindow, *fullSplitWindow, *outputWindow;
+    BOOL windowIsSplit, braceHighlighting, contentHighlighting, scrapBraceHighlighting, scrapContentHighlighting,
+         textSelectionYellow, invisibleCharactersShowing;
+    NSArray *highlightedBraceLocations, *scrapHighlightedBraceLocations;
+    NSRange highlightedContentRange, scrapHighlightedContentRange;
+    NSUInteger braceHighlightGeneration, scrapBraceHighlightGeneration, highlightedTextLength, highlightedGeneration,
+               scrapHighlightedTextLength, scrapHighlightedGeneration;
+}
+@property (copy) NSString *name;
+@property (strong) NSDictionary *EntryColorAttribute, *commandColorAttribute, *commentColorAttribute,
+    *explColorAttribute1, *explColorAttribute2, *explColorAttribute3, *explColorAttribute4, *explColorAttribute5,
+    *explColorAttribute6, *explColorAttribute7, *footnoteColorAttribute, *fullwidthSymbolColorAttribute,
+    *indexColorAttribute, *markerColorAttribute, *markerColorCurlyAttribute, *markerColorParenAttribute,
+    *markerColorSquareAttribute, *commentXMLColorAttribute, *tagXMLColorAttribute,
+    *specialXMLColorAttribute, *parameterXMLColorAttribute, *valueXMLColorAttribute;
+@property (strong) TSSyntaxColorScheme *syntaxColorScheme;
+@property (strong) NSTextStorage *textStorage;
+@property (strong) NSTextView *logTextView;
+@property (strong) NSWindow *logWindow, *pdfKitWindow, *scrapWindow;
+@property (strong) FakePDFView *myPDFKitView, *myPDFKitView2;
+@property BOOL syntaxColor;
+// As TSDocument declares them.
+@property (strong) NSColor *sourceSelectionColor;
+@property (strong) NSColor *sourceThemeBackgroundColor;
+@property (strong) NSColor *reverseSyncColor;
+@property (strong) NSColor *invisibleCharacterColor;
+@property (strong) NSColor *imageForegroundColor;
+@property (strong) NSColor *imageBackgroundColor;
+@property (strong) NSColor *previewDirectSyncColor;
+@property (weak, readonly) NSTextView *reverseSyncTextView;
+@property (strong) NSString *windowThemeTitle;
+@property (strong) NSDictionary *windowThemeColors;
+// What the stand-ins were asked.
+@property NSInteger experimentUpdates, highlightsEnded;
+- (void)colorizeVisibleAreaInTextView:(NSTextView *)view;
+- (void)colorizeExperimentSource;
+- (void)restoreBraceHighlightsIn:(NSTextView *)aTextView range:(NSRange)range;
+- (BOOL)braceHighlightFits:(NSRange)range inTextView:(NSTextView *)aTextView;
+- (void)changeColorsUsingDictionary:(NSDictionary *)colorDictionary;
+- (void)applyInvisibleCharacterColor;
+- (void)applyReverseSyncColorToTextView:(NSTextView *)aTextView;
+- (NSDictionary *)themeColorsForDark:(BOOL)dark;
+- (NSDictionary *)reloadWindowTheme;
+- (void)setTextSelectionYellow:(BOOL)value;
+@end
+// The document whose theme was applied last and its color of the invisible characters; only mutations read them.
+TSDocument *TSTestLastThemed;
+NSColor *TSTestLastInvisibleColor;
+
+@@MARKED_TEXT@@
+@@EXPERIMENT_RANGE@@
+
+@implementation TSDocument
+- (NSTextView *)textView { return textView; }
+- (void)updateExperimentThemeColors { self.experimentUpdates++; }
+- (void)followThemeWithPreviewAppearance {}
+- (void)resetHighlight:(id)sender { self.highlightsEnded++; }
+- (void)resetBackgroundColor:(id)sender { self.highlightsEnded++; }
+- (void)resetExperimentHighlight:(id)sender { self.highlightsEnded++; }
+- (void)resetExperimentBackgroundColor:(id)sender { self.highlightsEnded++; }
+// The coloring of the real document removes the colors of the text it colors, and then gives the highlights of the
+// braces again.
+- (void)recolor:(NSTextView *)view
+{
+    if (view == nil)
+        return;
+    NSRange all = NSMakeRange(0, view.string.length);
+    [view.layoutManager removeTemporaryAttribute:NSForegroundColorAttributeName forCharacterRange:all];
+    [view.layoutManager removeTemporaryAttribute:NSBackgroundColorAttributeName forCharacterRange:all];
+    [self restoreBraceHighlightsIn:view range:all];
+}
+- (void)colorizeVisibleAreaInTextView:(NSTextView *)view { [self recolor:view]; }
+- (void)colorizeExperimentSource { [self recolor:scrapTextView]; }
+@@CHANGE_COLORS@@
+@@WINDOW_THEME@@
+@@DOCUMENT@@
+@@SYNTAX@@
+@@EXPERIMENT@@
+@end
+
+// The colors the marks of invisible characters are drawn with.
+static NSMutableArray<NSColor *> *MarkColors;
+static void (*OriginalMarker)(id, SEL, NSString *, NSUInteger, NSPoint, NSDictionary *, NSMutableDictionary *);
+static void RecordMarker(id layout, SEL cmd, NSString *marker, NSUInteger glyph, NSPoint origin, NSDictionary *attributes, NSMutableDictionary *cache)
+{
+    [MarkColors addObject:attributes[NSForegroundColorAttributeName] ?: NSColor.clearColor];
+    OriginalMarker(layout, cmd, marker, glyph, origin, attributes, cache);
+}
+
+static NSBitmapImageRep *Bitmap(NSInteger width, NSInteger height)
+{
+    return [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:width pixelsHigh:height bitsPerSample:8 samplesPerPixel:4
+                                                     hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace
+                                                  bytesPerRow:width * 4 bitsPerPixel:32];
+}
+// A color as it comes out in such a bitmap.
+static void PixelOf(NSColor *color, unsigned char pixel[4])
+{
+    NSBitmapImageRep *rep = Bitmap(1, 1);
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+    [color setFill];
+    NSRectFill(NSMakeRect(0, 0, 1, 1));
+    [NSGraphicsContext restoreGraphicsState];
+    memcpy(pixel, rep.bitmapData, 4);
+}
+static BOOL Near(const unsigned char *a, const unsigned char *b)
+{
+    return abs(a[0] - b[0]) <= 2 && abs(a[1] - b[1]) <= 2 && abs(a[2] - b[2]) <= 2;
+}
+// The view drawn into a bitmap: how many of its pixels have each of the colors.
+static void DrawAndCount(NSTextView *view, NSArray<NSColor *> *colors, NSInteger *counts)
+{
+    NSInteger width = NSWidth(view.bounds), height = NSHeight(view.bounds);
+    NSBitmapImageRep *rep = Bitmap(width, height);
+    NSGraphicsContext *context = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+    [view displayRectIgnoringOpacity:view.bounds inContext:context];
+    [context flushGraphics];
+    unsigned char wanted[8][4];
+    for (NSUInteger c = 0; c < colors.count; c++) { PixelOf(colors[c], wanted[c]); counts[c] = 0; }
+    const unsigned char *data = rep.bitmapData;
+    for (NSInteger y = 0; y < height; y++)
+        for (NSInteger x = 0; x < width; x++)
+            for (NSUInteger c = 0; c < colors.count; c++)
+                if (Near(data + y * rep.bytesPerRow + x * 4, wanted[c])) counts[c]++;
+}
+
+static NSColor *Background(NSTextView *view, NSUInteger at)
+{
+    return [view.layoutManager temporaryAttribute:NSBackgroundColorAttributeName atCharacterIndex:at effectiveRange:NULL];
+}
+static NSColor *Foreground(NSTextView *view, NSUInteger at)
+{
+    return [view.layoutManager temporaryAttribute:NSForegroundColorAttributeName atCharacterIndex:at effectiveRange:NULL];
+}
+static BOOL Same(NSColor *a, NSColor *b) { return a != nil && b != nil && [a isEqual:b]; }
+static NSString *Hex(NSColor *color)
+{
+    NSColor *c = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    if (!c) return @"none";
+    return [NSString stringWithFormat:@"#%02lX%02lX%02lX", lround(MAX(0, MIN(1, c.redComponent)) * 255),
+            lround(MAX(0, MIN(1, c.greenComponent)) * 255), lround(MAX(0, MIN(1, c.blueComponent)) * 255)];
+}
+static double Luminance(NSColor *color)
+{
+    NSColor *c = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    double v[3] = {c.redComponent, c.greenComponent, c.blueComponent}, l[3];
+    for (int i = 0; i < 3; i++) { double x = MAX(0, MIN(1, v[i])); l[i] = x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4); }
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+}
+static double Contrast(NSColor *a, NSColor *b)
+{
+    double la = Luminance(a), lb = Luminance(b);
+    return (MAX(la, lb) + 0.05) / (MIN(la, lb) + 0.05);
+}
+
+static NSString *const Text = @"x{a　b}y　\n";
+static NSTextView *MakeView(NSTextStorage *storage, NSRect frame, BOOL own)
+{
+    if (!own) {
+        // The Experiment source starts with the layout manager of its nib.
+        NSTextView *view = [[CountingTextView alloc] initWithFrame:frame];
+        view.font = [NSFont userFixedPitchFontOfSize:40];
+        view.string = Text;
+        return view;
+    }
+    // As -[TSTextView awakeFromNib]: TSLayoutManager.
+    TSLayoutManager *layout = [TSLayoutManager new];
+    NSTextContainer *container = [[NSTextContainer alloc] initWithContainerSize:NSMakeSize(NSWidth(frame), FLT_MAX)];
+    [layout addTextContainer:container];
+    [storage addLayoutManager:layout];
+    return [[CountingTextView alloc] initWithFrame:frame textContainer:container];
+}
+static TSDocument *MakeDocument(NSString *name, NSAppearance *appearance)
+{
+    TSDocument *doc = [TSDocument new];
+    doc.name = name;
+    doc.syntaxColor = YES;
+    doc->invisibleCharactersShowing = YES;
+    doc.textStorage = [[NSTextStorage alloc] initWithString:Text attributes:@{NSFontAttributeName: [NSFont userFixedPitchFontOfSize:40]}];
+    doc->textView1 = MakeView(doc.textStorage, NSMakeRect(0, 0, 400, 120), YES);
+    doc->textView2 = MakeView(doc.textStorage, NSMakeRect(0, 120, 400, 120), YES);
+    doc->textView = doc->textView1;
+    doc->scrapTextView = MakeView(nil, NSMakeRect(0, 0, 400, 120), NO);
+    doc->textWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 240) styleMask:NSWindowStyleMaskTitled
+                                                    backing:NSBackingStoreBuffered defer:YES];
+    doc->textWindow.releasedWhenClosed = NO;
+    doc->textWindow.appearance = appearance;
+    [doc->textWindow.contentView addSubview:doc->textView1];
+    [doc->textWindow.contentView addSubview:doc->textView2];
+    doc.scrapWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 120) styleMask:NSWindowStyleMaskTitled
+                                                    backing:NSBackingStoreBuffered defer:YES];
+    doc.scrapWindow.releasedWhenClosed = NO;
+    doc.scrapWindow.appearance = appearance;
+    [doc.scrapWindow.contentView addSubview:doc->scrapTextView];
+    doc.myPDFKitView = [FakePDFView new];
+    doc.myPDFKitView2 = [FakePDFView new];
+    for (TSLayoutManager *layout in @[doc->textView1.layoutManager, doc->textView2.layoutManager])
+        [layout setInvisibleCharactersEnabled:YES];
+    return doc;
+}
+
+// What a theme gives, read with the look-ups of TSColorSupport that the document uses.
+typedef struct { __unsafe_unretained NSColor *text, *background, *content, *braces, *reverse, *invisible, *imageText, *imageBackground, *previewSync; } Expected;
+static NSMutableArray *Kept;
+static Expected ExpectedOf(NSDictionary *theme, BOOL dark)
+{
+    TSColorSupport *support = [TSColorSupport sharedInstance];
+    NSColor *imageText = [support colorAndAlphaFromDictionary:theme andKey:@"ImageForeground"];
+    if (imageText != nil && imageText.alphaComponent == 0) imageText = [imageText colorWithAlphaComponent:1];
+    NSArray *colors = @[[support opaqueColorForKey:@"EditorText" fromDictionary:theme isWindowDark:dark],
+                        [support opaqueColorForKey:@"EditorBackground" fromDictionary:theme isWindowDark:dark],
+                        [support colorFromDictionary:theme andKey:@"EditorHighlightContent"],
+                        [support colorFromDictionary:theme andKey:@"EditorHighlightBraces"],
+                        [support opaqueColorForKey:@"EditorReverseSync" fromDictionary:theme isWindowDark:dark],
+                        [support opaqueColorForKey:@"EditorInvisibleChar" fromDictionary:theme isWindowDark:dark],
+                        imageText, [support colorAndAlphaFromDictionary:theme andKey:@"ImageBackground"],
+                        [support colorAndAlphaFromDictionary:theme andKey:@"PreviewDirectSync"]];
+    [Kept addObject:colors];
+    return (Expected){colors[0], colors[1], colors[2], colors[3], colors[4], colors[5], colors[6], colors[7], colors[8]};
+}
+
+// The highlights of the braces at 1 and 5 and of the text from one to the other, asked for anew and given again after
+// coloring.
+static void CheckHighlights(TSDocument *doc, Expected e, NSString *theme)
+{
+    NSString *who = [NSString stringWithFormat:@"document %@ (%@)", doc.name, theme];
+    [SUD setBool:YES forKey:CheckBraceEnabledKey];
+    [SUD setBool:YES forKey:HighlightContentEnabledKey];
+    for (int split = 1; split >= 0; split--) {
+        doc->windowIsSplit = split;
+        NSArray<NSTextView *> *views = split ? @[doc->textView1, doc->textView2] : @[doc->textView];
+        NSRange all = NSMakeRange(0, Text.length);
+        for (NSTextView *view in @[doc->textView1, doc->textView2]) {
+            [view.layoutManager removeTemporaryAttribute:NSForegroundColorAttributeName forCharacterRange:all];
+            [view.layoutManager removeTemporaryAttribute:NSBackgroundColorAttributeName forCharacterRange:all];
+        }
+        doc->braceHighlighting = doc->contentHighlighting = NO;
+        [doc highlightContent:NSStringFromRange(NSMakeRange(1, 5))];
+        [doc highlightBracesAt:@[@1, @5]];
+        Check(doc->braceHighlighting && doc->contentHighlighting, [who stringByAppendingString:@": the braces and the text between them are highlighted"]);
+        for (NSTextView *view in views) {
+            NSString *part = [NSString stringWithFormat:@"%@, %@", who, !split ? @"source not split" : view == doc->textView1 ? @"upper part" : @"lower part"];
+            Check(Same(Background(view, 2), e.content) && Same(Background(view, 4), e.content),
+                  [NSString stringWithFormat:@"%@: the text between the braces has the background of the document's theme (%@, drawn %@)", part, Hex(e.content), Hex(Background(view, 2))]);
+            Check(Same(Foreground(view, 1), e.braces) && Same(Foreground(view, 5), e.braces),
+                  [NSString stringWithFormat:@"%@: the braces have the color of the document's theme (%@, drawn %@)", part, Hex(e.braces), Hex(Foreground(view, 1))]);
+            [doc colorizeVisibleAreaInTextView:view];
+            Check(Same(Background(view, 2), e.content) && Same(Background(view, 4), e.content),
+                  [NSString stringWithFormat:@"%@: colored again, the text between the braces keeps the background of the document's theme (drawn %@)", part, Hex(Background(view, 2))]);
+            Check(Same(Foreground(view, 1), e.braces) && Same(Foreground(view, 5), e.braces),
+                  [NSString stringWithFormat:@"%@: colored again, the braces keep the color of the document's theme (drawn %@)", part, Hex(Foreground(view, 1))]);
+        }
+    }
+    doc->windowIsSplit = YES;
+    NSTextView *scrap = doc->scrapTextView;
+    NSRange all = NSMakeRange(0, scrap.string.length);
+    [scrap.layoutManager removeTemporaryAttribute:NSForegroundColorAttributeName forCharacterRange:all];
+    [scrap.layoutManager removeTemporaryAttribute:NSBackgroundColorAttributeName forCharacterRange:all];
+    doc->scrapBraceHighlighting = doc->scrapContentHighlighting = NO;
+    [doc highlightExperimentContent:NSStringFromRange(NSMakeRange(1, 5))];
+    [doc highlightExperimentBracesAt:@[@1, @5]];
+    Check(Same(Background(scrap, 2), e.content) && Same(Foreground(scrap, 1), e.braces) && Same(Foreground(scrap, 5), e.braces),
+          [NSString stringWithFormat:@"%@, Experiment: the braces and the text between them have the colors of the document's theme (drawn %@ and %@)", who, Hex(Foreground(scrap, 1)), Hex(Background(scrap, 2))]);
+    [doc colorizeExperimentSource];
+    Check(Same(Background(scrap, 2), e.content) && Same(Foreground(scrap, 1), e.braces) && Same(Foreground(scrap, 5), e.braces),
+          [NSString stringWithFormat:@"%@, Experiment: colored again, they keep the colors of the document's theme (drawn %@ and %@)", who, Hex(Foreground(scrap, 1)), Hex(Background(scrap, 2))]);
+    Check(doc.highlightsEnded == 0, [who stringByAppendingString:@": no highlight was ended"]);
+}
+
+// The marks of the invisible characters: the color the layout managers have, the color they draw with, and the pixels.
+// `others` are the colors of the same marks in the themes of the other documents.
+static void CheckInvisibles(TSDocument *doc, Expected e, NSString *theme, NSArray<NSColor *> *others)
+{
+    NSString *who = [NSString stringWithFormat:@"document %@ (%@)", doc.name, theme];
+    Check(Same(doc.invisibleCharacterColor, e.invisible), [who stringByAppendingString:@": the document keeps the color of the invisible characters of its theme"]);
+    NSArray<NSTextView *> *views = @[doc->textView1, doc->textView2, doc->scrapTextView];
+    NSArray<NSString *> *names = @[@"upper part", @"lower part", @"Experiment"];
+    for (NSUInteger i = 0; i < views.count; i++) {
+        NSTextView *view = views[i];
+        NSString *part = [NSString stringWithFormat:@"%@, %@", who, names[i]];
+        TSLayoutManager *layout = (TSLayoutManager *)view.layoutManager;
+        Check([layout isKindOfClass:TSLayoutManager.class], [part stringByAppendingString:@": the layout manager draws invisible characters"]);
+        if (![layout isKindOfClass:TSLayoutManager.class]) continue;
+        Check(Same(layout.invisibleCharacterColor, e.invisible),
+              [NSString stringWithFormat:@"%@: the layout manager has the color of the document's theme (%@, has %@)", part, Hex(e.invisible), Hex(layout.invisibleCharacterColor)]);
+        [MarkColors removeAllObjects];
+        NSMutableArray<NSColor *> *colors = [NSMutableArray arrayWithObject:e.invisible];
+        for (NSColor *other in others)
+            if (![Hex(other) isEqual:Hex(e.invisible)]) [colors addObject:other];
+        NSInteger counts[8];
+        DrawAndCount(view, colors, counts);
+        BOOL own = MarkColors.count >= 2;
+        for (NSColor *drawn in MarkColors) own = own && Same(drawn, e.invisible);
+        Check(own, [NSString stringWithFormat:@"%@: the two fullwidth spaces are marked in the color of the document's theme (%@, drawn with %@)",
+                    part, Hex(e.invisible), MarkColors.count ? Hex(MarkColors.firstObject) : @"nothing"]);
+        Check(counts[0] >= 400, [NSString stringWithFormat:@"%@: the marks are drawn in the color of the document's theme (%ld pixels of %@)", part, (long)counts[0], Hex(e.invisible)]);
+        // The edges of the letters may have a few pixels of any color between the text and its background.
+        for (NSUInteger c = 1; c < colors.count; c++)
+            Check(counts[c] * 4 < counts[0], [NSString stringWithFormat:@"%@: no mark is drawn in the color of another document's theme (%ld pixels of %@, %ld of its own %@)",
+                                              part, (long)counts[c], Hex(colors[c]), (long)counts[0], Hex(e.invisible)]);
+        if (getenv("TS_TRACE")) printf("%s: %ld pixels of the mark color, others %ld %ld\n", part.UTF8String, (long)counts[0], colors.count > 1 ? (long)counts[1] : 0, colors.count > 2 ? (long)counts[2] : 0);
+    }
+}
+
+static void CheckPreviewColors(TSDocument *doc, Expected e, NSString *theme)
+{
+    NSString *who = [NSString stringWithFormat:@"document %@ (%@)", doc.name, theme];
+    Check(Same(doc.imageForegroundColor, e.imageText) && doc.imageForegroundColor.alphaComponent > 0,
+          [NSString stringWithFormat:@"%@: the text of copied images has the color of the document's theme, never transparent (%@, has %@)", who, e.imageText, doc.imageForegroundColor]);
+    Check(Same(doc.imageBackgroundColor, e.imageBackground),
+          [NSString stringWithFormat:@"%@: the background of copied images is that of the document's theme (%@, has %@)", who, e.imageBackground, doc.imageBackgroundColor]);
+    Check(Same(doc.previewDirectSyncColor, e.previewSync),
+          [NSString stringWithFormat:@"%@: the sync mark of the Preview has the color of the document's theme (%@, has %@)", who, e.previewSync, doc.previewDirectSyncColor]);
+}
+
+static NSColor *SelectionBackground(NSTextView *view) { return view.selectedTextAttributes[NSBackgroundColorAttributeName]; }
+
+// The mark of the reverse sync, which the sync puts on the source in use of the document it shows.
+static void CheckReverseSync(TSDocument *doc, Expected e, NSString *theme, BOOL markNow)
+{
+    NSString *who = [NSString stringWithFormat:@"document %@ (%@)", doc.name, theme];
+    Check(Same(doc.reverseSyncColor, e.reverse), [who stringByAppendingString:@": the document keeps the color of the reverse sync of its theme"]);
+    if (markNow) {
+        [doc setTextSelectionYellow:YES];
+        [doc applyReverseSyncColorToTextView:[doc textView]];
+    }
+    Check(doc.reverseSyncTextView == doc->textView && Same(SelectionBackground(doc->textView), e.reverse),
+          [NSString stringWithFormat:@"%@: the reverse sync marks the selection in the color of the document's theme (%@, marked %@)", who, Hex(e.reverse), Hex(SelectionBackground(doc->textView))]);
+    NSTextView *other = doc->textView == doc->textView1 ? doc->textView2 : doc->textView1;
+    Check(Same(SelectionBackground(other), doc.sourceSelectionColor),
+          [NSString stringWithFormat:@"%@: the other part keeps the selection color (%@)", who, Hex(SelectionBackground(other))]);
+}
+
+static void Everything(TSDocument *doc, NSString *theme, BOOL dark, NSArray<NSString *> *otherThemes, BOOL marked)
+{
+    Expected e = ExpectedOf(Themes[theme], dark);
+    NSMutableArray<NSColor *> *others = [NSMutableArray array];
+    for (NSString *other in otherThemes) [others addObject:ExpectedOf(Themes[other], dark).invisible];
+    Check(Same(doc->textView1.textColor, e.text) && Same(doc->textView1.backgroundColor, e.background),
+          [NSString stringWithFormat:@"document %@ (%@): the source has the text and background of its theme", doc.name, theme]);
+    CheckHighlights(doc, e, theme);
+    CheckInvisibles(doc, e, theme, others);
+    CheckPreviewColors(doc, e, theme);
+    CheckReverseSync(doc, e, theme, !marked);
+}
+
+// The colors of a theme were applied to the document.
+static void Themed(TSDocument *doc)
+{
+    TSTestLastThemed = doc;
+    TSTestLastInvisibleColor = doc.invisibleCharacterColor;
+}
+// Source › Theme, or (nil) Default Theme.
+static void ChooseTheme(TSDocument *doc, NSString *title)
+{
+    [doc setWindowTheme:title];
+    Themed(doc);
+}
+// A change of the themes of Settings, which every document hears.
+static void SettingsChanged(NSArray<TSDocument *> *documents)
+{
+    for (TSDocument *doc in documents) {
+        [doc changeColorsFromNotification:[NSNotification notificationWithName:SourceColorChangedNotification object:nil]];
+        Themed(doc);
+    }
+}
+
+// An exception raised by the code under test is a failed check, not a crash.
+static void FailOnException(NSException *exception)
+{
+    printf("FAIL: an exception was raised: %s: %s\n", exception.name.UTF8String, exception.reason.UTF8String);
+    fflush(stdout);
+    exit(1);
+}
+
+int main(int argc, const char **argv) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    [NSApplication sharedApplication];
+    NSSetUncaughtExceptionHandler(FailOnException);
+    Themes = [NSDictionary dictionaryWithContentsOfFile:@(argv[1])];
+    Kept = [NSMutableArray array];
+    MarkColors = [NSMutableArray array];
+    Method draw = class_getInstanceMethod(TSLayoutManager.class, @selector(drawInvisibleCharacter:atGlyphIndex:containerOrigin:attributes:cache:));
+    OriginalMarker = (void *)method_getImplementation(draw);
+    method_setImplementation(draw, (IMP)RecordMarker);
+    // The fullwidth space is shown as a filled square, whose pixels have the color of the mark.
+    [SUD setBool:YES forKey:showFullwidthSpaceCharacterKey];
+    [SUD setInteger:1 forKey:FullwidthSpaceCharacterKindKey];
+
+    for (int dark = 0; dark < 2; dark++) {
+        NSAppearance *appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+        NSString *mode = dark ? @"Dark Mode" : @"Light Mode";
+        NSString *settings = dark ? @"DarkTheme" : @"LiteTheme";
+        liteColors = Themes[@"LiteTheme"]; darkColors = Themes[@"DarkTheme"];
+        TSDocument *a = MakeDocument(@"A", appearance), *b = MakeDocument(@"B", appearance), *c = MakeDocument(@"C", appearance);
+        NSArray<TSDocument *> *documents = @[a, b, c];
+        for (TSDocument *doc in documents) {
+            // As when the windows of a document are made: the colors of Settings, then the Experiment source.
+            [doc changeColors:dark];
+            Themed(doc);
+            [doc applyExperimentInvisibleCharacters];
+        }
+
+        // 1. All follow Settings.
+        Stage = [mode stringByAppendingString:@", all documents with the theme of Settings"];
+        for (TSDocument *doc in documents) Everything(doc, settings, dark, @[], NO);
+        for (TSDocument *doc in documents) [doc endReverseSyncSelection];
+        Check(Same(SelectionBackground(a->textView1), a.sourceSelectionColor) && !a->textSelectionYellow && a.reverseSyncTextView == nil,
+              @"the next click or key gives the selection its color back");
+
+        // 2. A gets a dark theme, then B a light one: A keeps its colors.
+        Stage = [mode stringByAppendingString:@", A with DarkTheme, then B with LiteTheme"];
+        ChooseTheme(a, @"DarkTheme");
+        Everything(a, @"DarkTheme", dark, @[@"LiteTheme", settings], NO);
+        ChooseTheme(b, @"LiteTheme");
+        Everything(a, @"DarkTheme", dark, @[@"LiteTheme", settings], YES);
+        Everything(b, @"LiteTheme", dark, @[@"DarkTheme", settings], NO);
+        Everything(c, settings, dark, @[dark ? @"LiteTheme" : @"DarkTheme"], NO);
+        {
+            Expected ea = ExpectedOf(Themes[@"DarkTheme"], dark), eb = ExpectedOf(Themes[@"LiteTheme"], dark);
+            printf("%s: text of A on the highlighted contents, contrast %.2f with A's own theme (%.2f with B's); on the reverse sync mark %.2f (%.2f with B's)\n",
+                   mode.UTF8String, Contrast(ea.text, ea.content), Contrast(ea.text, eb.content), Contrast(ea.text, ea.reverse), Contrast(ea.text, eb.reverse));
+        }
+
+        // 3. B gets another theme while A and C are marked by the reverse sync; then A another one while marked.
+        Stage = [mode stringByAppendingString:@", B with SolarizedLite while A is marked"];
+        ChooseTheme(b, @"SolarizedLite");
+        Everything(a, @"DarkTheme", dark, @[@"SolarizedLite", settings], YES);
+        Everything(c, settings, dark, @[@"SolarizedLite", dark ? @"LiteTheme" : @"DarkTheme"], YES);
+        Everything(b, @"SolarizedLite", dark, @[@"DarkTheme", settings], NO);
+        Stage = [mode stringByAppendingString:@", A with a made-up theme while it is marked"];
+        ChooseTheme(a, @"Ink");
+        Check(a->textSelectionYellow, @"A is still marked by the reverse sync");
+        Everything(a, @"Ink", dark, @[@"SolarizedLite", settings, @"DarkTheme"], YES);
+        Everything(b, @"SolarizedLite", dark, @[@"Ink", settings], YES);
+        Everything(c, settings, dark, @[@"SolarizedLite", @"Ink"], YES);
+        [a endReverseSyncSelection];
+        Check(Same(SelectionBackground(a->textView1), a.sourceSelectionColor) && Same(a.sourceSelectionColor, [[TSColorSupport sharedInstance] selectionColorFromDictionary:Themes[@"Ink"] isWindowDark:dark]),
+              @"the next click or key gives A the selection color of its theme");
+
+        // 4. The lower part of the split source in use.
+        Stage = [mode stringByAppendingString:@", the lower part of A in use, B with Manteuffel"];
+        a->textView = a->textView2;
+        ChooseTheme(b, @"Manteuffel");
+        Everything(a, @"Ink", dark, @[@"Manteuffel", settings], NO);
+        Everything(b, @"Manteuffel", dark, @[@"Ink", settings], YES);
+        [a endReverseSyncSelection];
+        a->textView = a->textView1;
+
+        // 5. The themes of Settings change: every document hears it, in either order. A and B keep their own.
+        for (int order = 0; order < 2; order++) {
+            Stage = [NSString stringWithFormat:@"%@, the themes of Settings changed (%@)", mode, order ? @"C, B, A hear it" : @"A, B, C hear it"];
+            liteColors = Themes[order ? @"GLG-Lite" : @"SolarizedLite"]; darkColors = Themes[order ? @"PreTeXt-Dark" : @"SolarizedDark"];
+            NSString *changed = dark ? (order ? @"PreTeXt-Dark" : @"SolarizedDark") : (order ? @"GLG-Lite" : @"SolarizedLite");
+            SettingsChanged(order ? @[c, b, a] : documents);
+            Everything(c, changed, dark, @[@"Ink", @"Manteuffel"], YES);
+            Everything(a, @"Ink", dark, @[changed, @"Manteuffel"], NO);
+            Everything(b, @"Manteuffel", dark, @[changed, @"Ink"], YES);
+            [a endReverseSyncSelection];
+        }
+        NSString *changed = dark ? @"PreTeXt-Dark" : @"GLG-Lite";
+
+        // 6. Default Theme: B follows Settings again; A keeps its own.
+        Stage = [mode stringByAppendingString:@", B with Default Theme"];
+        ChooseTheme(b, nil);
+        Everything(b, changed, dark, @[@"Ink"], YES);
+        Everything(a, @"Ink", dark, @[changed], NO);
+        Everything(c, changed, dark, @[@"Ink"], YES);
+
+        // 7. An Experiment source that gets its layout manager only now.
+        Stage = [mode stringByAppendingString:@", an Experiment source made later"];
+        [a->scrapTextView removeFromSuperview];
+        a->scrapTextView = MakeView(nil, NSMakeRect(0, 0, 400, 120), NO);
+        [a.scrapWindow.contentView addSubview:a->scrapTextView];
+        ChooseTheme(b, @"LiteTheme");
+        [a applyExperimentInvisibleCharacters];
+        Everything(a, @"Ink", dark, @[@"LiteTheme", changed], YES);
+
+        // 8. A color handed over anew is drawn: the views are asked to redraw, and only then.
+        Stage = [mode stringByAppendingString:@", redrawing"];
+        NSArray<CountingTextView *> *parts = @[(CountingTextView *)a->textView1, (CountingTextView *)a->textView2, (CountingTextView *)a->scrapTextView];
+        for (CountingTextView *view in parts) view.redrawRequests = 0;
+        a.invisibleCharacterColor = NSColor.systemPinkColor;
+        [a applyInvisibleCharacterColor];
+        Check(parts[0].redrawRequests == 1 && parts[1].redrawRequests == 1 && parts[2].redrawRequests == 1,
+              @"the source and the Experiment source are drawn again with the new color of the invisible characters");
+        [a applyInvisibleCharacterColor];
+        Check(parts[0].redrawRequests == 1 && parts[1].redrawRequests == 1 && parts[2].redrawRequests == 1,
+              @"the same color again draws nothing again");
+        ChooseTheme(a, @"DarkTheme");
+        Everything(a, @"DarkTheme", dark, @[@"LiteTheme", @"Ink"], YES);
+        Check(a.myPDFKitView.paperUpdates > 0 && a.experimentUpdates > 0, @"the Preview and Experiment follow the theme of the document");
+        for (TSDocument *doc in documents) { [doc->textWindow close]; [doc.scrapWindow close]; }
+    }
+    if (failures) return 1;
+    printf("PASS: documents with different themes keep their own brace and contents highlights, reverse sync mark, "
+           "invisible character marks and Preview colors\n");
+    return 0;
+} }
+'''
+program = PROGRAM
+for name, value in {'DEFINES': defines, 'SUPPORT': support, 'SCHEME': scheme, 'MARKED_TEXT': marked_text,
+                    'EXPERIMENT_RANGE': experiment_range, 'CHANGE_COLORS': change_colors, 'WINDOW_THEME': window_theme,
+                    'DOCUMENT': document, 'SYNTAX': syntax, 'EXPERIMENT': experiment}.items():
+    program = program.replace(f'@@{name}@@', value)
+
+# The themes that came with TeXShop before documents could have themes of their own.
+NAMES = ('LiteTheme', 'DarkTheme', 'SolarizedLite', 'SolarizedDark', 'Dracula', 'Manteuffel', 'GLG-Lite', 'PreTeXt-Dark')
+themes = {name: plistlib.loads((ROOT / 'Resources/TeXShop/Themes' / f'{name}.plist').read_bytes()) for name in NAMES}
+# All of them give copied images the same colors, so one more is made up: Dracula with other colors for copied images
+# (the text fully transparent, which is drawn opaque), for the invisible characters and for the sync mark of the Preview.
+themes['Ink'] = dict(themes['Dracula'], ImageForeground=[0.1, 0.2, 0.6, 0], ImageBackground=[0.9, 0.95, 0.8, 1],
+                     EditorInvisibleChar=[0.2, 0.7, 0.9, 1], PreviewDirectSync=[0.1, 0.9, 0.4, 0.5])
+# The pairs of themes that follow each other in a document or stand side by side must differ in what is checked.
+for first, second, keys_checked in (('DarkTheme', 'LiteTheme', ('EditorHighlightContent', 'EditorHighlightBraces', 'EditorReverseSync', 'EditorInvisibleChar', 'PreviewDirectSync')),
+                                    ('Ink', 'SolarizedLite', ('EditorHighlightContent', 'EditorHighlightBraces', 'EditorReverseSync', 'EditorInvisibleChar', 'ImageForeground', 'ImageBackground')),
+                                    ('DarkTheme', 'Ink', ('EditorHighlightContent', 'EditorReverseSync', 'EditorInvisibleChar'))):
+    for key in keys_checked:
+        if themes[first].get(key) == themes[second].get(key):
+            broken(f'{first} and {second} have the same {key}: the test needs themes that differ')
+
+with tempfile.TemporaryDirectory(prefix='texshop-document-theme-colors-') as tmp:
+    tmp = Path(tmp)
+    (tmp / 'probe.m').write_text(program, encoding='utf-8')
+    (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\nBOOL atLeastMonterey = YES, atLeastSonoma = YES;\n', encoding='utf-8')
+    (tmp / 'TSLayoutManager.m').write_text(text[LAYOUT], encoding='utf-8')
+    (tmp / 'themes.plist').write_bytes(plistlib.dumps(themes))
+    sources = [tmp / 'probe.m', tmp / 'keys.m', tmp / 'TSLayoutManager.m', source_file(ROOT, 'TSAdvancedFindHighlights.m')]
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(ROOT),
+                            '-I', str(ROOT / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-3000:])
+    result = subprocess.run([str(tmp / 'probe'), str(tmp / 'themes.plist')], capture_output=True, text=True, timeout=300)
+
+for line in failures:
+    print('FAIL: ' + line)
+print(result.stdout, end='')
+print(result.stderr, end='', file=sys.stderr)
+if args.mutation:
+    if not failures and not require_failed_check(args.mutation, result):
+        sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+    first = failures[0] if failures else next(line for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+    print(f'PASS: detected mutation {args.mutation}: {first.strip()}')
+    sys.exit(0)
+if failures or result.returncode:
+    sys.exit(1)

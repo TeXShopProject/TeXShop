@@ -263,12 +263,8 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
     [newDocument setTextSelectionYellow: YES];
 
     myLineRange = [newDocument lineRange: theLine];
-    NSDictionary *mySelectedAttributes = [myTextView selectedTextAttributes];
-    NSMutableDictionary *newSelectedAttributes = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes];
-    [newSelectedAttributes setObject: ReverseSyncColor forKey:NSBackgroundColorAttributeName];
-    // [newSelectedAttributes setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
-    // FIXME: use temporary attributes instead of abusing the text selection
-    [myTextView setSelectedTextAttributes: newSelectedAttributes];
+    // The mark in the color of the theme of the document shown, which may be another than this one.
+    [newDocument applyReverseSyncColorToTextView: myTextView];
     [myTextView setSelectedRange: myLineRange];
     [myTextView scrollRangeToVisible: myLineRange];
         

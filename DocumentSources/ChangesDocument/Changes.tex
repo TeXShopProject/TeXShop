@@ -193,6 +193,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 \item In Dark Mode, the scroll knob stays visible on a light Preview page.
 \item Holding Command with a dead key no longer makes the Preview crash. Images in the Preview stay as before.
 \item Fix opening a PDF file whose extension is written in capital letters, such as Only.PDF.
+\item Clicking Cancel in the dialog of Preview \guilsinglright{} Save Selection to File… no longer goes on to save the selection.
 \item When the Preview counts pages from the start of the main material, after front matter, pressing Return again in the page number box stays on the page shown instead of moving on. A document with \texttt{\% !TEX numberingCorrection =} keeps that correction when it is opened again, and the comment no longer stops typesetting when it does not start its line. Reported by Emilio Faro.
 \end{itemize}
 
@@ -222,6 +223,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 \item Fix text that was cut off or drawn over other text, buttons and menus that did not work, texts left in English, and wrong names and words, in some languages.
 \item Replace All in the Advanced Find panel no longer moves the source. Reported by \href{https://github.com/ralphrmartin}{Ralph Martin} (\href{https://github.com/TeXShopProject/TeXShop/issues/72}{\#72}).
 \item Fix the text color of a new window, which was not the theme color for a moment after it opened.
+\item Documents with different themes each show the highlight of brackets, the mark left by a sync from the Preview, invisible characters, and the sync mark and copied images of the Preview in the colors of their own theme, instead of those of the document whose theme was applied last.
 \end{itemize}
 
 \subsection{Manual, help and bundled tools}

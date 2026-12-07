@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """The theme's Preview color is the paper of pages shown light (Issue #39), and the
-drawer follows the Appearance toolbar item (Issue #79).
+drawer follows the Appearance toolbar item (Issue #79). The mark of the sync and the
+background of copied images are those of the theme of the Preview's own document.
 
 Compiles the production drawing and paper methods of MyPDFKitView into a small PDFView
 with the state they use, and the production OverView, then checks without showing a
 window: the paper of light pages on screen in Light, System and dark windows, white paper
 inverted for pages shown dark, nothing added to printing, rotated and cropped pages, redrawing
-only when the paper changes, and the magnifying glass. The drawer's window takes Light or
+only when the paper changes, the magnifying glass, and two Previews whose documents have
+different themes: each draws the sync mark and the background of copies in its own colors. The drawer's window takes Light or
 Dark from the Appearance item and nothing for System, also when that window is made only as
 the drawer opens; the drawer is a stand-in whose content view is in a window never shown.
 Defaults stay in memory.
@@ -29,6 +31,13 @@ MUTATIONS = {
     'drawer-open-ignored': ('MyPDFKitView.m', '    if (notification.object == _drawer) [self updateDrawerAppearance];', '    (void)notification;'),
     'document-appearance-ignored': ('MyPDFKitView.m', 'return self.myDocument ? [self.myDocument previewAppearanceMode] : [SUD integerForKey:TSPreviewAppearanceModeKey];',
                                     'return [SUD integerForKey:TSPreviewAppearanceModeKey];'),
+    # The sync mark and the background of copies are those of the document, not of the document themed last.
+    'sync-mark-of-last-themed': ('MyPDFKitView.m', '            myColor = self.myDocument.previewDirectSyncColor;\n        \n\t\t[myColor set];',
+                                 '            myColor = LastSyncColor;\n        \n\t\t[myColor set];'),
+    'context-sync-mark-of-last-themed': ('MyPDFKitView.m', '            myColor = self.myDocument.previewDirectSyncColor;\n        \n        [myColor set];',
+                                         '            myColor = LastSyncColor;\n        \n        [myColor set];'),
+    'copy-background-of-last-themed': ('MyPDFKitView.m', '            backColor = self.myDocument.imageBackgroundColor;\n            [backColor set];',
+                                       '            backColor = LastImageBackground;\n            [backColor set];'),
     'lens-white': ('OverView.m', '[(self.magnifiedPaperColor ?: [NSColor whiteColor]) set];', '[[NSColor whiteColor] set];'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -94,7 +103,8 @@ APPEARANCE
 @end
 static MemoryDefaults *SUD;
 static NSString *PdfColorMapKey = @"PdfColorMap", *InterpolationValueKey = @"InterpolationValue";
-static NSColor *ImageBackgroundColor, *PreviewDirectSyncColor;
+// What colors kept for the whole application would hold: those of the document themed last.
+static NSColor *LastSyncColor, *LastImageBackground;
 static NSDictionary *liteColors, *darkColors;
 @interface TSColorSupport : NSObject
 + (instancetype)sharedInstance;
@@ -109,6 +119,7 @@ static NSDictionary *liteColors, *darkColors;
 @property BOOL useConTeXtSyncParser;
 @property NSInteger syncWithOvals;
 @property (strong) NSDictionary *ownTheme;   // Source › Theme (Issue #84)
+@property (strong) NSColor *imageBackgroundColor, *previewDirectSyncColor;   // set with the theme's colors
 @property (strong) NSNumber *ownAppearance;  // the Appearance of a document with a theme of its own
 - (NSDictionary *)themeColorsForDark:(BOOL)dark;
 - (NSInteger)previewAppearanceMode;
@@ -182,7 +193,7 @@ static BOOL same(NSColor *a, NSColor *b) {
     return a.alphaComponent > .99 && fabs(a.redComponent-b.redComponent) < .03 && fabs(a.greenComponent-b.greenComponent) < .03 && fabs(a.blueComponent-b.blueComponent) < .03;
 }
 static NSColor *at(NSBitmapImageRep *rep, NSInteger x, NSInteger y) { return [rep colorAtX:x y:rep.pixelsHigh - 1 - y]; }
-static BOOL printedOpaque(MyPDFKitView *view) {
+static NSColor *printedPaper(MyPDFKitView *view) {
     NSMutableData *data = [NSMutableData data];
     CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
     CGRect box = CGRectMake(0, 0, 400, 600); CGContextRef pdf = CGPDFContextCreate(consumer, &box, NULL);
@@ -193,7 +204,17 @@ static BOOL printedOpaque(MyPDFKitView *view) {
         bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
     [NSGraphicsContext saveGraphicsState]; NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
     [image drawInRect:NSMakeRect(0, 0, 40, 60)]; [NSGraphicsContext restoreGraphicsState];
-    return [rep colorAtX:20 y:20].alphaComponent > .5;
+    return [rep colorAtX:20 y:20];
+}
+static BOOL printedOpaque(MyPDFKitView *view) { return printedPaper(view).alphaComponent > .5; }
+// The colors of a theme reach a document, as -[TSDocument changeColorsUsingDictionary:] sets them.
+static void theme(MyPDFKitView *view, NSColor *sync, NSColor *background) {
+    view.myDocument.previewDirectSyncColor = sync; view.myDocument.imageBackgroundColor = background;
+    LastSyncColor = sync; LastImageBackground = background;
+}
+// The sync marks a rectangle of the page.
+static void mark(MyPDFKitView *view) {
+    view->drawMark = YES; view->oldSync = NO; view->pageIndexForMark = 0; view->numberSyncRect = 1; view->syncRect[0] = NSMakeRect(200, 300, 40, 20);
 }
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation(); [NSApplication sharedApplication];
@@ -315,6 +336,37 @@ int main(void) { @autoreleasepool {
     [view updateDarkModeInversion];
     check([drawerWindow.appearance.name isEqualToString:NSAppearanceNameAqua], @"The drawer follows the document's own Appearance, not Settings'");
     view.myDocument.ownAppearance = nil;
+
+    // Two Previews whose documents have different themes: each draws the sync mark, and the background of copies with
+    // the colors of the theme on, in the colors of its own document, whichever was themed last.
+    [SUD setInteger:TSPreviewAppearanceLight forKey:TSPreviewAppearanceModeKey];
+    view.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    view.document = texDocument(0, NO);
+    [view updateDarkModeInversion];
+    MyPDFKitView *other = [[MyPDFKitView alloc] initWithFrame:NSMakeRect(0, 0, 500, 700)];
+    other.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    other.document = texDocument(0, NO);
+    [other updateDarkModeInversion];
+    NSColor *teal = [NSColor colorWithSRGBRed:0 green:.6 blue:.6 alpha:1], *rose = [NSColor colorWithSRGBRed:.9 green:.3 blue:.5 alpha:1];
+    NSColor *sand = [NSColor colorWithSRGBRed:.9 green:.8 blue:.6 alpha:1], *navy = [NSColor colorWithSRGBRed:.1 green:.1 blue:.4 alpha:1];
+    theme(view, teal, sand); theme(other, rose, navy);
+    mark(view); mark(other);
+    check(same(at(screen(view), 220, 310), teal) && same(at(screen(other), 220, 310), rose),
+          @"Each Preview draws the sync mark in the color of its own document's theme");
+    view.myDocument.useConTeXtSyncParser = YES; other.myDocument.useConTeXtSyncParser = YES;
+    check(same(at(screen(view), 220, 310), teal) && same(at(screen(other), 220, 310), rose),
+          @"Each Preview draws the mark of the ConTeXt sync in the color of its own document's theme");
+    view.myDocument.useConTeXtSyncParser = NO; other.myDocument.useConTeXtSyncParser = NO;
+    view->drawMark = NO; other->drawMark = NO;
+    check(!printedOpaque(view) && !printedOpaque(other), @"Copies stay transparent without the colors of the theme");
+    SUD.values[PdfColorMapKey] = @YES;
+    check(same(printedPaper(view), sand) && same(printedPaper(other), navy),
+          @"With the colors of the theme, each Preview fills its copies with the background of its own document's theme");
+    theme(view, rose, navy); theme(other, teal, sand);
+    mark(view); mark(other);
+    check(same(at(screen(view), 220, 310), rose) && same(at(screen(other), 220, 310), teal)
+          && same(printedPaper(view), navy) && same(printedPaper(other), sand), @"Changed themes reach the mark and the copies of both Previews");
+    [SUD.values removeObjectForKey:PdfColorMapKey];
     printf("PASS: %d preview paper checks\n", checks);
 } return 0; }
 '''

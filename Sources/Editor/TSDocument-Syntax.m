@@ -27,6 +27,7 @@
 #import "globals.h"
 #import "TSSyntaxTeXScanner.h"
 #import "TSSyntaxHighlighter.h"
+#import "TSSyntaxColorScheme.h"
 
 /*
  * Syntax highlighting for TSDocument is implemented in the following code.
@@ -466,16 +467,19 @@ static BOOL TSParagraphHasAlignment(NSTextStorage *storage, NSUInteger location,
     NSLayoutManager *layoutManager = [aTextView layoutManager];
     NSRange text = NSMakeRange(0, [[aTextView string] length]);
     NSRange contents = experiment ? scrapHighlightedContentRange : highlightedContentRange;
-    if (highlightsContents && highlightContentColorDict) {
+    // The colors of this document's theme: another document may have another theme.
+    NSDictionary *contentHighlight = self.syntaxColorScheme.contentHighlightAttributes;
+    NSDictionary *braceHighlight = self.syntaxColorScheme.braceHighlightAttributes;
+    if (highlightsContents && contentHighlight) {
         contents = NSIntersectionRange(NSIntersectionRange(contents, text), range);
         if (contents.length > 0)
-            [layoutManager addTemporaryAttributes:highlightContentColorDict forCharacterRange:contents];
+            [layoutManager addTemporaryAttributes:contentHighlight forCharacterRange:contents];
     }
-    if (braces && highlightBracesColorDict)
+    if (braces && braceHighlight)
         for (NSNumber *location in (experiment ? scrapHighlightedBraceLocations : highlightedBraceLocations)) {
             NSUInteger brace = [location unsignedIntegerValue];
             if (NSLocationInRange(brace, range) && NSLocationInRange(brace, text))
-                [layoutManager addTemporaryAttributes:highlightBracesColorDict forCharacterRange:NSMakeRange(brace, 1)];
+                [layoutManager addTemporaryAttributes:braceHighlight forCharacterRange:NSMakeRange(brace, 1)];
         }
 }
 

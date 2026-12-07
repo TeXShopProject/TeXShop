@@ -365,17 +365,6 @@ NSString *g_commandCompletionChar = nil;
 NSMutableString *g_commandCompletionList = nil;
 BOOL g_canRegisterCommandCompletion = NO;
 
-// Below are colors which tend to be set just as they are needed
-// We make them globals, and thus set them from the new Color Preferences
-
-NSColor *InvisibleColor = nil;
-NSColor *ReverseSyncColor = nil;
-NSDictionary *highlightBracesColorDict; // added by Terada
-NSDictionary *highlightContentColorDict; // added by Terada
-NSColor *ImageForegroundColor = nil;
-NSColor *ImageBackgroundColor = nil;
-NSColor *PreviewDirectSyncColor = nil;
-
 
 // Koch 8/24/03
 NSInteger	g_macroType;	// FIXME: get rid of this

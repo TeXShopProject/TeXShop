@@ -125,7 +125,9 @@ program = r'''
 #define MOJAVEORHIGHER
 BOOL atLeastMojave = YES;
 NSArray *commandsToSpellCheck, *userCommandsToSpellCheck, *commandsNotToSpellCheck, *userCommandsNotToSpellCheck;
-NSDictionary *liteColors, *darkColors, *highlightBracesColorDict, *highlightContentColorDict;
+NSDictionary *liteColors, *darkColors;
+// The brace and contents highlights of the document's colors (SchemeOf).
+static NSDictionary *highlightBracesColorDict, *highlightContentColorDict;
 NSInteger g_texChar = '\\';
 static int failures;
 static void Check(BOOL ok, const char *name) { if (!ok) { printf("FAIL: %s\n", name); failures++; } }
@@ -309,7 +311,7 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
     for (NSNumber *role in @[@(TSSyntaxRoleXMLComment), @(TSSyntaxRoleXMLTag), @(TSSyntaxRoleXMLSpecial), @(TSSyntaxRoleXMLParameter), @(TSSyntaxRoleXMLValue)])
         roles[role] = @{NSForegroundColorAttributeName: XMLColor};
     return [[TSSyntaxColorScheme alloc] initWithAttributes:roles activeLineAttributes:doc.EntryColorAttribute ?: @{}
-                                  braceHighlightAttributes:@{} contentHighlightAttributes:@{}];
+                                  braceHighlightAttributes:highlightBracesColorDict ?: @{} contentHighlightAttributes:highlightContentColorDict ?: @{}];
 }
 @implementation TSDocument
 // Source > Theme (Issue #84): the stand-in has no theme of its own.
@@ -318,6 +320,8 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
 - (NSDictionary *)reloadWindowTheme { return nil; }
 @synthesize textView = textView;
 - (TSSyntaxColorScheme *)syntaxColorScheme { return SchemeOf(self); }
+// The color of the invisible characters comes with the theme's colors, which are checked in run-document-theme-colors.py.
+- (void)applyInvisibleCharacterColor {}
 - (void)setupTagsAndLabelsAfterLoading {}
 - (void)setupTags {}
 @@DOCUMENT_METHODS@@
@@ -681,7 +685,7 @@ for name, value in replacements.items():
 with tempfile.TemporaryDirectory(prefix='texshop-marked-text-coloring-') as tmp:
     tmp = Path(tmp)
     (tmp / 'probe.m').write_text(program, encoding='latin1')
-    (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\nNSColor *InvisibleColor;\nBOOL atLeastMonterey = YES, atLeastSonoma = YES;\n', encoding='latin1')
+    (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\nBOOL atLeastMonterey = YES, atLeastSonoma = YES;\n', encoding='latin1')
     sources = [tmp / 'probe.m', tmp / 'keys.m', source_file(root, 'TSLayoutManager.m'), source_file(root, 'TSAdvancedFindHighlights.m'), source_file(root, 'NoodleLineNumberView.m'),
                source_file(root, 'NoodleLineNumberMarker.m'), source_file(root, 'NSText-Extras.m'),
                *sorted((root / 'Sources/Syntax').glob('*.m')), source_file(root, 'TSMacroContentKind.m')]

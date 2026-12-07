@@ -29,6 +29,8 @@
 #import "TSThemeAlpha.h"
 #import "MyPDFKitView.h"
 #import "TSPreviewSplitDivider.h"
+#import "TSLayoutManager.h"
+#import "ScrapTextView.h"
 
 
 @implementation TSDocument (Color)
@@ -36,6 +38,36 @@
 - (void) applySourceSelectionColorToTextView: (NSTextView *)aTextView
 {
     TSThemeSetSelectionColor(aTextView, self.sourceSelectionColor);
+}
+
+- (void) applyReverseSyncColorToTextView: (NSTextView *)aTextView
+{
+    NSColor *color = self.reverseSyncColor;
+    if (aTextView == nil || color == nil)
+        return;
+    NSMutableDictionary *attributes = [NSMutableDictionary dictionaryWithDictionary: aTextView.selectedTextAttributes ?: @{}];
+    attributes[NSBackgroundColorAttributeName] = color;
+    // FIXME: use temporary attributes instead of abusing the text selection
+    aTextView.selectedTextAttributes = attributes;
+}
+
+- (void) applyInvisibleCharacterColor
+{
+    NSColor *color = self.invisibleCharacterColor;
+    NSMutableArray<NSTextView *> *views = [NSMutableArray array];
+    if (textView1) [views addObject: textView1];
+    if (textView2) [views addObject: textView2];
+    if (scrapTextView) [views addObject: scrapTextView];
+    for (NSTextView *view in views) {
+        TSLayoutManager *layoutManager = (TSLayoutManager *)view.layoutManager;
+        if (![layoutManager isKindOfClass: TSLayoutManager.class])
+            continue;
+        NSColor *shown = layoutManager.invisibleCharacterColor;
+        if (shown == color || [shown isEqual: color])
+            continue;
+        layoutManager.invisibleCharacterColor = color;
+        view.needsDisplay = YES;
+    }
 }
 
 - (void) endReverseSyncSelection
@@ -160,28 +192,30 @@
     self.parameterXMLColorAttribute = [scheme attributesForRole:TSSyntaxRoleXMLParameter];
     self.valueXMLColorAttribute = [scheme attributesForRole:TSSyntaxRoleXMLValue];
     self.EntryColorAttribute = scheme.activeLineAttributes;
-    highlightBracesColorDict = scheme.braceHighlightAttributes;
-    highlightContentColorDict = scheme.contentHighlightAttributes;
     
     myColor = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorReverseSync" fromDictionary: colorDictionary isWindowDark: withDarkColors];
-    ReverseSyncColor = myColor;
+    self.reverseSyncColor = myColor;
     
     myColor = [[TSColorSupport sharedInstance] insertionPointColorFromDictionary: colorDictionary isWindowDark: withDarkColors];
     [textView1 setInsertionPointColor: myColor];
     [textView2 setInsertionPointColor: myColor];
     
-    // The selection; a view the reverse sync has marked keeps its mark until the next click or key.
+    // The selection; a view the reverse sync has marked keeps its mark until the next click or key, in the color the
+    // theme gives the mark now.
     self.sourceSelectionColor = [[TSColorSupport sharedInstance] selectionColorFromDictionary: colorDictionary isWindowDark: withDarkColors];
     NSMutableArray<NSTextView *> *views = [NSMutableArray array];
     if (textView1) [views addObject: textView1];
     if (textView2) [views addObject: textView2];
     for (NSTextView *view in views) {
-        if (!([self textSelectionYellow] && view == self.reverseSyncTextView))
+        if ([self textSelectionYellow] && view == self.reverseSyncTextView)
+            [self applyReverseSyncColorToTextView: view];
+        else
             [self applySourceSelectionColorToTextView: view];
     }
     
     myColor = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorInvisibleChar" fromDictionary: colorDictionary isWindowDark: withDarkColors];
-    InvisibleColor = myColor;
+    self.invisibleCharacterColor = myColor;
+    [self applyInvisibleCharacterColor];
     
     self.pdfKitWindow.alphaValue = TSThemeWindowAlpha(colorDictionary, TSThemePreviewAlphaKey);
     textWindow.alphaValue = TSThemeWindowAlpha(colorDictionary, TSThemeSourceAlphaKey);
@@ -192,13 +226,13 @@
     // The text of copied images is never drawn invisible, as it would be with a fully transparent color.
     if (myColor != nil && myColor.alphaComponent == 0)
         myColor = [myColor colorWithAlphaComponent:1];
-    ImageForegroundColor = myColor;
+    self.imageForegroundColor = myColor;
     
     myColor = [[TSColorSupport sharedInstance] colorAndAlphaFromDictionary:colorDictionary andKey: @"ImageBackground"];
-    ImageBackgroundColor = myColor;
+    self.imageBackgroundColor = myColor;
     
     myColor = [[TSColorSupport sharedInstance] colorAndAlphaFromDictionary:colorDictionary andKey: @"PreviewDirectSync"];
-    PreviewDirectSyncColor = myColor;
+    self.previewDirectSyncColor = myColor;
     
     
     
