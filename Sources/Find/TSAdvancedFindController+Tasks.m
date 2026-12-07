@@ -754,6 +754,14 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
             [self report:TSLocalized(@"AdvancedFind.NotFound", @"Not found") isError:NO];
             return;
         }
+        // Matches whose replacements give back the very characters they had: the text, the selection and the undo
+        // stack stay as they are, and the number of matches takes the place of the status before.
+        if (result.replacements.count == 0) {
+            [self.settings noteSearch:search];
+            NSString *foundFormat = TSLocalized(@"AdvancedFind.Found", @"%lu found");
+            [self report:[NSString stringWithFormat:foundFormat, (unsigned long)result.numberOfMatches] isError:NO];
+            return;
+        }
         // Rewriting a scope makes NSLayoutManager resize the text view and scroll a stale range into view, so the
         // text jumps (#72). Remember the top line, the character under the left edge (a lower line, when the top line
         // ends sooner), and the carets. The replacement contains the carets, and the text view would otherwise leave

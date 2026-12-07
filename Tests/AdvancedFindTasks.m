@@ -329,6 +329,41 @@ static void TestMultipleReplaceWindowNoMemory(void)
     [NSFileManager.defaultManager removeItemAtURL:directory error:NULL];
 }
 
+/// Replace All whose matches all give back their own characters changes nothing, and says how many it found in place
+/// of the count of the run before; Redo is still there.
+static void TestReplaceAllChangingNothing(void)
+{
+    NSUInteger beeps = 0;
+    TSAdvancedFindController *controller = MakeController(&beeps);
+    __block NSString *status = @"";
+    controller.statusHandler = ^(NSString *message, BOOL error) { status = message; };
+    TestDocument *document = [[TestDocument alloc] initWithText:@"a b a b"];
+    NSTextView *view = document.upper;
+    TSAdvancedFindController.testTargetTextView = view;
+    controller.settings.options = TSRegexFindDefaultOptions | TSRegexFindRegularExpression;
+    controller.settings.findString = @"[ab]";
+    controller.settings.replaceString = @"a";
+    controller.settings.inSelection = NO;
+    TSTestPerform(controller, TSAdvancedFindActionReplaceAll, view);
+    NSString *replaced = [NSString stringWithFormat:TSAdvancedFindLocalized(@"AdvancedFind.Replaced", @"%lu replaced"), (unsigned long)4];
+    Check([view.string isEqualToString:@"a a a a"] && [status isEqualToString:replaced], [NSString stringWithFormat:@"Replace All replaces four (%@, %@)", view.string, status]);
+    [view.undoManager undo];
+    NSArray<NSValue *> *first = @[[NSValue valueWithRange:NSMakeRange(0, 2)]];
+    view.selectedRanges = first;
+    controller.settings.inSelection = YES;
+    beeps = 0;
+    TSTestPerform(controller, TSAdvancedFindActionReplaceAll, view);
+    NSString *found = [NSString stringWithFormat:TSAdvancedFindLocalized(@"AdvancedFind.Found", @"%lu found"), (unsigned long)1];
+    Check([status isEqualToString:found] && beeps == 0, [NSString stringWithFormat:@"a match that changes nothing says how many were found (%@)", status]);
+    Check([view.string isEqualToString:@"a b a b"] && [view.selectedRanges isEqualToArray:first] && !view.undoManager.canUndo,
+          [NSString stringWithFormat:@"the text, its selection and the undo stack stay (%@)", view.string]);
+    Check(view.undoManager.canRedo, @"Redo is still there");
+    [view.undoManager redo];
+    Check([view.string isEqualToString:@"a a a a"], [NSString stringWithFormat:@"and Redo does what it did (%@)", view.string]);
+    controller.settings.inSelection = NO;
+    TSAdvancedFindController.testTargetTextView = nil;
+}
+
 #pragma mark Find All and Multiple Replace
 
 static void TestFindAllAndMultipleReplace(void)
@@ -736,6 +771,7 @@ int main(int argc, const char *argv[])
             TestSheet();
             TestNoMemory();
             TestMultipleReplaceWindowNoMemory();
+            TestReplaceAllChangingNothing();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"large"]) {
             TestReplaceAll();
