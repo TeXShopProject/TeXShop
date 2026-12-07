@@ -191,17 +191,29 @@ static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *titl
 // ("Delivered"), and those of these names that stand for a theme of the user's own ("UsersOwn"). A name the folder has
 // had is free again once TeXShop's theme was removed. The theme made under it here (added, imported or renamed to it)
 // is the user's, so the name joins the names of the user's own as the theme is made: the theme list and every later
-// launch then take it as the user's. The name stays the user's until the theme is renamed or moved to the Trash here
-// (a theme removed elsewhere leaves it the user's, so that TeXShop's is never put in its place). A record that cannot
-// be read does not tell which names the folder has had, and the name is recorded whatever it is. The Lite and Dark
-// themes stay TeXShop's: TeXShop makes them again whenever they are missing. A folder without a record keeps none.
+// launch then take it as the user's. The name stays the user's until the theme is renamed (not only in case) or moved
+// to the Trash here, and it is taken out once that is done (a theme removed elsewhere leaves it the user's, so that
+// TeXShop's is never put in its place). A record that is missing, or cannot be understood, does not tell which names
+// the folder has had: the name is recorded whatever it is. One that is there but cannot be read is left alone, and
+// nothing is done. The Lite and Dark themes stay TeXShop's: TeXShop makes them again whenever they are missing.
 // The record is changed, and the theme made, renamed or moved to the Trash (the action), in one coordinated write of
 // the record, as the launch of another TeXShop writes it (TSDeliverBundledThemesIntoDirectory) and Settings in another
 // TeXShop changes it: no one else changes the record or makes a theme under the name in between. The action is not
 // taken when the record cannot be written; the record is put back when the action fails.
+static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record, NSArray<NSString *> *names, NSError **error)
+{
+    NSMutableDictionary<NSString *, id> *changed = [record mutableCopy];
+    changed[@"UsersOwn"] = names;
+    NSData *_Nullable data = [NSPropertyListSerialization dataWithPropertyList:changed format:NSPropertyListXMLFormat_v1_0 options:0 error:error];
+    if (data == nil) return NO;
+    NSData *bytes = data;
+    return [bytes writeToURL:url options:NSDataWritingAtomic error:error];
+}
 - (BOOL)recordAdding:(nullable NSString *)added removing:(nullable NSString *)removed error:(NSError **)error during:(BOOL (^)(NSFileCoordinator *coordinator, NSError **actionError))action
 {
     if (added != nil && TSThemeRecordNamesContain(@[@"LiteTheme", @"DarkTheme"], added)) added = nil;
+    // A change of case only keeps the name the user's.
+    if (added != nil && removed != nil && [TSThemeNameKey(added) isEqualToString:TSThemeNameKey(removed)]) removed = nil;
     NSURL *url = [self.directory URLByAppendingPathComponent:@".BundledThemes.plist"];
     __block BOOL ran = NO, recorded = NO, done = NO;
     __block NSError *recordError = nil, *actionError = nil;
@@ -209,46 +221,56 @@ static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *titl
     NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
     [coordinator coordinateWritingItemAtURL:url options:NSFileCoordinatorWritingForReplacing error:&coordinationError byAccessor:^(NSURL *fileURL) {
         ran = YES;
-        NSData *_Nullable original = nil, *_Nullable update = nil;
+        NSData *_Nullable original = nil;
+        NSDictionary<NSString *, id> *record = @{};
         if ([NSFileManager.defaultManager attributesOfItemAtPath:fileURL.path ?: @"" error:NULL] != nil) {
-            original = [NSData dataWithContentsOfURL:fileURL];
-            id _Nullable read = nil;
-            if (original != nil) {
-                NSData *bytes = original;
-                read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
+            NSError *readError = nil;
+            original = [NSData dataWithContentsOfURL:fileURL options:0 error:&readError];
+            if (original == nil) {
+                recordError = readError;
+                return;
             }
-            NSDictionary<NSString *, id> *record = [read isKindOfClass:NSDictionary.class] ? read : @{};
-            id _Nullable delivered = record[@"Delivered"];
-            NSArray<NSString *> *names = TSThemeRecordNames(record[@"UsersOwn"]);
-            // The name taken out is put back when it is also the name added (a change of case only).
-            NSMutableArray<NSString *> *updated = [NSMutableArray array];
-            NSString *removedKey = removed != nil ? TSThemeNameKey(removed) : @"";
-            for (NSString *name in names)
-                if (removed == nil || ![TSThemeNameKey(name) isEqualToString:removedKey]) [updated addObject:name];
-            if (added != nil) {
-                NSString *title = added;
-                if (!TSThemeRecordNamesContain(updated, title) &&
-                    !([delivered isKindOfClass:NSArray.class] && !TSThemeRecordNamesContain(TSThemeRecordNames(delivered), title)))
-                    [updated addObject:title];
+            NSData *bytes = original;
+            id _Nullable read = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
+            if ([read isKindOfClass:NSDictionary.class]) record = read;
+        }
+        id _Nullable delivered = record[@"Delivered"];
+        NSArray<NSString *> *names = TSThemeRecordNames(record[@"UsersOwn"]);
+        NSMutableArray<NSString *> *updated = [names mutableCopy];
+        if (added != nil) {
+            NSString *title = added;
+            if (!TSThemeRecordNamesContain(updated, title) &&
+                !([delivered isKindOfClass:NSArray.class] && !TSThemeRecordNamesContain(TSThemeRecordNames(delivered), title)))
+                [updated addObject:title];
+        }
+        BOOL wrote = NO;
+        if (![updated isEqualToArray:names]) {
+            NSError *writeError = nil;
+            if (!TSThemeWriteRecord(fileURL, record, updated, &writeError)) {
+                recordError = writeError;
+                return;
             }
-            if (![updated isEqualToArray:names]) {
-                NSMutableDictionary<NSString *, id> *changedRecord = [record mutableCopy];
-                changedRecord[@"UsersOwn"] = updated;
-                NSError *writeError = nil;
-                update = [NSPropertyListSerialization dataWithPropertyList:changedRecord format:NSPropertyListXMLFormat_v1_0 options:0 error:&writeError];
-                if (update == nil || ![update writeToURL:fileURL options:NSDataWritingAtomic error:&writeError]) {
-                    recordError = writeError;
-                    return;
-                }
-            }
+            wrote = YES;
         }
         recorded = YES;
         NSError *failure = nil;
         done = action(coordinator, &failure);
         actionError = failure;
-        if (!done && update != nil && original != nil) {
-            NSData *bytes = original;
-            [bytes writeToURL:fileURL options:NSDataWritingAtomic error:NULL];
+        if (!done) {
+            if (wrote && original != nil) {
+                NSData *bytes = original;
+                [bytes writeToURL:fileURL options:NSDataWritingAtomic error:NULL];
+            } else if (wrote)
+                [NSFileManager.defaultManager removeItemAtURL:fileURL error:NULL];
+            return;
+        }
+        // The old name is taken out once the theme is renamed or in the Trash: until then it is still the user's.
+        if (removed != nil) {
+            NSString *key = TSThemeNameKey(removed);
+            NSMutableArray<NSString *> *kept = [NSMutableArray array];
+            for (NSString *name in updated)
+                if (![TSThemeNameKey(name) isEqualToString:key]) [kept addObject:name];
+            if (![kept isEqualToArray:updated]) TSThemeWriteRecord(fileURL, record, kept, NULL);
         }
     }];
     if (ran && recorded) {

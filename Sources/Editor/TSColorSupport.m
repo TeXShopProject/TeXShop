@@ -44,10 +44,6 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *b
 {
     NSMutableArray<NSString *> *sent = TSThemeNames(delivered ?: TSThemesBeforeDelivery());
     NSMutableArray<NSString *> *own = TSThemeNames(usersOwn ?: @[]);
-    // The Lite and Dark themes are TeXShop's, whatever the record says: TeXShop makes them again whenever they are
-    // missing.
-    for (NSString *name in TSReservedThemeNames())
-        TSThemeNamesRemove(own, name);
     TSThemeFileStore *store = [[TSThemeFileStore alloc] initWithDirectory:directory];
     BOOL isDirectory = NO;
     BOOL folder = [NSFileManager.defaultManager fileExistsAtPath:directory.path isDirectory:&isDirectory] && isDirectory;
@@ -103,6 +99,9 @@ void TSDeliverBundledThemesIntoDirectory(NSURL *bundled, NSURL *directory)
     NSURL *recordURL = [directory URLByAppendingPathComponent:TSBundledThemesRecordName];
     NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
     [coordinator coordinateWritingItemAtURL:recordURL options:NSFileCoordinatorWritingForReplacing error:NULL byAccessor:^(NSURL *url) {
+        // A record that is there but cannot be read is left alone: the next launch looks again.
+        if ([NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:NULL] != nil && [NSData dataWithContentsOfURL:url] == nil)
+            return;
         NSDictionary<NSString *, NSArray<NSString *> *> *record = TSBundledThemesRecord(directory);
         NSDictionary<NSString *, NSArray<NSString *> *> *lists = TSDeliverBundledThemes(bundled, directory, record[TSBundledThemesDeliveredKey], record[TSBundledThemesUsersOwnKey]);
         if (lists == nil || [lists isEqual:record])
@@ -364,7 +363,7 @@ static BOOL TSApplyBundledThemeColorChanges(NSMutableDictionary *colors, NSStrin
 // Updates one theme file; NO if it exists but could not be read or written. Another TeXShop may save the theme at the
 // same time: the file is coordinated with the theme saves of this version, and it is replaced only if it still holds
 // what was read; otherwise it is read again, so that a color saved meanwhile is kept.
-static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger update)
+static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger update, NSURL *directory)
 {
     __block BOOL done = NO;
     NSError *coordinationError = nil;
@@ -375,6 +374,12 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
             NSMutableDictionary *colors = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListMutableContainers format:NULL error:NULL] : nil;
             if (![colors isKindOfClass:NSMutableDictionary.class])
                 return;
+            // A theme that Settings made under the name meanwhile is the user's: Settings records the name before it
+            // writes the theme, which waits for this.
+            if (TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)) {
+                done = YES;
+                return;
+            }
             if (!TSApplyBundledThemeColorChanges(colors, theme, update)) {
                 done = YES;
                 return;
@@ -421,7 +426,7 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
         NSURL *url = [store URLForTitle:theme];
         if (url == nil || ![[NSFileManager defaultManager] fileExistsAtPath:url.path])
             continue;
-        if (!TSUpdateBundledThemeFile(url, theme, update))
+        if (!TSUpdateBundledThemeFile(url, theme, update, directory))
             written = NO;
     }
     return written ? last : update;

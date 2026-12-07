@@ -163,9 +163,12 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSBundledThemesRecord(NSURL *di
     for (NSString *key in @[TSBundledThemesDeliveredKey, TSBundledThemesUsersOwnKey]) {
         id value = record[key];
         if (![value isKindOfClass:NSArray.class]) continue;
+        // The Lite and Dark themes are TeXShop's, whatever the record says: TeXShop makes them again whenever they are
+        // missing.
+        BOOL own = [key isEqualToString:TSBundledThemesUsersOwnKey];
         NSMutableArray *names = [NSMutableArray array];
         for (id name in value)
-            if ([name isKindOfClass:NSString.class]) [names addObject:name];
+            if ([name isKindOfClass:NSString.class] && !(own && TSLibraryThemeNamesContain(@[@"LiteTheme", @"DarkTheme"], name))) [names addObject:name];
         lists[key] = names;
     }
     return lists;

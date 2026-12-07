@@ -278,13 +278,15 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
 // Unicode form.
 static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 {
+    // The Lite and Dark themes are TeXShop's, whatever the record says.
+    NSString *key = title.precomposedStringWithCanonicalMapping.lowercaseString;
+    if ([key isEqualToString:@"litetheme"] || [key isEqualToString:@"darktheme"]) return NO;
     NSURL *recordURL = [directory URLByAppendingPathComponent:@".BundledThemes.plist"];
     if (recordURL == nil) return NO;
     NSData *data = [NSData dataWithContentsOfURL:recordURL];
     id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
     id names = [record isKindOfClass:NSDictionary.class] ? record[@"UsersOwn"] : nil;
     if (![names isKindOfClass:NSArray.class]) return NO;
-    NSString *key = title.precomposedStringWithCanonicalMapping.lowercaseString;
     for (id name in names)
         if ([name isKindOfClass:NSString.class] && [[name precomposedStringWithCanonicalMapping].lowercaseString isEqualToString:key]) return YES;
     return NO;
