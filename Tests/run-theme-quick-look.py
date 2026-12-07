@@ -20,15 +20,22 @@ Checked:
   second click closes it, and the click whose press closed the popover leaves it closed; a click on the eye of the
   row whose name is being edited takes the name and shows the sample under it, where the new name moves the row too;
   the Space bar shows and closes the sample of the selected row, and is part of a name typed to select its row while
-  one is being typed (AppKit's own pause ends the name, and a shorter one does not); Escape closes the sample; with the arrow keys the sample
-  follows the selection, also while the list scrolls for them, and has the colors its file has then; a key that only
-  scrolls the list (End) closes it, and so does scrolling the pane around the list (not news from it that it did
-  not scroll); Return and Rename, which begin the editing of a name, close it; scrolling the
-  list, reading it again, saving, renaming or losing the theme shown, hiding the list and taking it out of its window
-  close it; while it is shown, with no key pressed, the file of its theme is watched and nothing else: written into or
-  replaced with other colors, the sample has them; with the same colors, or while it cannot be read, it stays; renamed
-  or deleted elsewhere, it closes; a change heard after another sample was shown is not taken for it; a sample
-  closed, also by the popover itself, no longer watches the file (no file of the folder is open).
+  one is being typed (AppKit's own pause ends the name, and a shorter one does not); Escape closes the sample; with the
+  arrow keys the sample follows the selection, also while the list scrolls for them, and a row the key selected that
+  the list or the pane around it hides is brought into view as far as needed, in the list and in the pane, for the
+  sample in the same popover; a key that only scrolls the list (End) closes it, and so does scrolling the pane around
+  the list by hand (not news from it that it did not scroll); Return and Rename, which begin the editing of a name,
+  close it; scrolling the list, reading it again, saving, renaming or losing the theme shown, hiding the list and
+  taking it out of its window close it;
+- the watch: while a sample is shown, the file of its theme and the folder of themes are watched and nothing else (the
+  open files of the folder are counted), one watch for the same theme shown again; written into or replaced with
+  other colors, the sample has them, also when the file is replaced right after it was read for the sample (the watch
+  is in place before the read); with the same colors, or while it cannot be read (a save in progress, begun right
+  after the colors before it were read, also when the sample is placed again then), it stays until the file can be
+  read; renamed or deleted elsewhere, or the folder moved away (and another put in its place), it closes and nothing
+  stays open; placed again before such a move is heard, it watches the folder in place; a theme renamed elsewhere in
+  case only is shown again under its new name; a change heard after another sample was shown, or by an earlier watch
+  of the same theme, is not taken for it; a sample closed, also by the popover itself, no longer watches anything.
 
 The list stands in a window that is never put on screen, the popover is never shown (the preview asks NSPopover, whose
 method that shows it is replaced in the test by one that notes what was asked), and the settings stay in memory.
@@ -71,9 +78,13 @@ MUTATIONS = {
     'the Space bar is kept from a typed name': (LIST, '    if (typed.length == 0) return NO;\n    self.typedNameTookSpace = YES;\n    return YES;', '    return NO;'),
     'the Space bar pressed alone goes on to the views around the list': (LIST, '    if (list != nil && list.spaceBeingHandled == event) return;\n', ''),
     'Escape leaves the sample': (LIST, '        [list.preview close];\n        return;\n    }\n    // The Space bar goes', '        return;\n    }\n    // The Space bar goes'),
-    'the sample stays with the row left': (LIST, '    // Return begins the editing of the name: the sample closes (previewFollowsSelection).\n    [self previewFollowsSelection];\n', ''),
+    'the sample stays with the row left': (LIST, '    BOOL moved = self.tableView.selectedRow != self.rowBeforeKey;\n    [self previewFollowsSelectionBringingRowIntoView:moved];\n', ''),
+    'the sample follows a key without bringing its row into view': (LIST, '    [self previewFollowsSelectionBringingRowIntoView:moved];', '    [self previewFollowsSelectionBringingRowIntoView:NO];'),
+    'the pane is not scrolled for a row a key selected': (LIST, '        [document scrollRectToVisible:[document convertRect:rect fromView:table]];\n', ''),
+    'the list is not scrolled for a row a key selected': (LIST, '    [table scrollRowToVisible:row];\n    NSRect rect = [table rectOfRow:row];', '    NSRect rect = [table rectOfRow:row];'),
+    'bringing a row into view in the pane closes the sample': (LIST, '    if (self.preview.shownTitle == nil || self.handlingKey || self.placingSample) return;', '    if (self.preview.shownTitle == nil || self.handlingKey) return;'),
     'scrolling leaves the sample': (LIST, '    if (!NSEqualPoints(origin, self.previewScrollOrigin)) [self.preview close];', '    (void)origin;'),
-    'the arrow keys\' scrolling closes the sample': (LIST, '    if (self.handlingKey || self.preview.shownTitle == nil) return;', '    if (self.preview.shownTitle == nil) return;'),
+    'the arrow keys\' scrolling closes the sample': (LIST, '    if (self.handlingKey || self.placingSample || self.preview.shownTitle == nil) return;', '    if (self.placingSample || self.preview.shownTitle == nil) return;'),
     'a key that only scrolls the list leaves the sample': (LIST, '    if (self.tableView.selectedRow == self.rowBeforeKey && !NSEqualPoints(origin, self.scrollOriginBeforeKey)) {', '    if (NO) {'),
     'the sample stays when Return begins the editing of a name': (LIST, '    if (title == nil || [self isEditingName]) {', '    if (title == nil) {'),
     'the sample stays when Rename begins the editing of a name': (LIST, '    // The sample is of a theme under its name: it does not stay while the name is typed.\n    [self.preview close];\n', ''),
@@ -81,14 +92,22 @@ MUTATIONS = {
     'a rename leaves the sample': (LIST, '    [self.owner themeListDidChangeTitle:oldTitle to:newTitle];\n    [self.preview close];\n', '    [self.owner themeListDidChangeTitle:oldTitle to:newTitle];\n'),
     'saved colors leave the sample': (LIST, '    if (TSThemeListSameTitle(self.preview.shownTitle, title)) [self.preview close];\n    [self.tableView reloadDataForRowIndexes:', '    [self.tableView reloadDataForRowIndexes:'),
     'the sample stays when the list leaves its window': (LIST, '    if (newWindow == nil) [self.list.preview close];', '    (void)newWindow;'),
-    'the file of the theme shown is not watched': (LIST, '             relativeToRect:rect ofView:table];\n    [self watchFileOfTitle:title];\n', '             relativeToRect:rect ofView:table];\n'),
+    'the file of the theme shown is not watched': (LIST, '    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];\n    NSDictionary<NSString *, id> *_Nullable read = watch != nil ? [self.store readTitle:title] : nil;', '    TSSettingsThemeWatch *_Nullable watch = nil;\n    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];'),
+    'the file is read before it is watched': (LIST, '    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];\n    NSDictionary<NSString *, id> *_Nullable read = watch != nil ? [self.store readTitle:title] : nil;', '    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];\n    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];'),
+    'the watch is made anew for the same theme': (LIST, '    if (current != nil && TSThemeListSameTitle(current.title, title) && current.folderIsCurrent && current.fileIsCurrent) return current;\n', ''),
+    'the watch of a moved folder is kept': (LIST, ' && current.folderIsCurrent && current.fileIsCurrent) return current;', ' && current.fileIsCurrent) return current;'),
+    'the folder of themes is not heard': (LIST, '        [weakSelf sawChangeOfFolder:YES];', '        (void)weakSelf;'),
+    'a change of the folder of themes keeps the sample': (LIST, '    if (folder || !watch.folderIsCurrent) {', '    if (NO) {'),
     'the watch hears no replacement, rename or deletion': (LIST, 'DISPATCH_VNODE_WRITE | DISPATCH_VNODE_EXTEND | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE', 'DISPATCH_VNODE_WRITE | DISPATCH_VNODE_EXTEND'),
-    'the watch stays on the file replaced': (LIST, '    [self watchFileOfTitle:title];\n    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];', '    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];'),
-    'a theme renamed or deleted elsewhere keeps its sample': (LIST, '    if (!TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {\n        [self.preview close];\n        return;\n    }\n', ''),
-    'a late change of another theme is taken for the sample shown': (LIST, '- (void)themeFileChangedForTitle:(NSString *)title\n{\n    if (!TSThemeListSameTitle(self.preview.shownTitle, title)) return;\n', '- (void)themeFileChangedForTitle:(NSString *)title\n{\n'),
+    'the watch stays on the file replaced': (LIST, '    if (!watch.fileIsCurrent && ![watch watchFileAgain]) {', '    if (NO) {'),
+    'a theme renamed or deleted elsewhere keeps its sample': (LIST, '    if (!TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {\n        [self closeSample];\n        return;\n    }\n', ''),
+    'a theme renamed elsewhere in case only is shown under its old name': (LIST, '    if (!TSThemeListSameTitle(onDisk, title)) {', '    if (NO) {'),
+    'a late change of another theme is taken for the sample shown': (LIST, '    if (watch != self.themeWatch || !TSThemeListSameTitle(self.preview.shownTitle, watch.title)) return;', '    if (!TSThemeListSameTitle(self.preview.shownTitle, watch.title)) return;'),
+    'the file is read again for the sample of a change': (LIST, '    [self placePreviewOfTitle:title colors:colors bringingRowIntoView:NO];', '    [self showPreviewOfTitle:title bringingRowIntoView:NO];'),
     'the same colors make the sample anew': (LIST, '    if (read == nil || [read isEqualToDictionary:shown ?: @{}]) return;', '    if (read == nil) return;'),
-    'a file being written closes the sample': (LIST, '    if (read == nil || [read isEqualToDictionary:shown ?: @{}]) return;', '    if (read == nil) {\n        [self.preview close];\n        return;\n    }\n    if ([read isEqualToDictionary:shown ?: @{}]) return;'),
-    'the watch stays after the sample closes': (LIST, '        [weakSelf stopWatchingFile];\n    };', '    };'),
+    'a file being written closes the sample': (LIST, '    if (read == nil || [read isEqualToDictionary:shown ?: @{}]) return;', '    if (read == nil) {\n        [self closeSample];\n        return;\n    }\n    if ([read isEqualToDictionary:shown ?: @{}]) return;'),
+    'a file being written closes the sample of its theme shown again': (LIST, '        if (watch == nil || !TSThemeListSameTitle(self.preview.shownTitle, title)) [self closeSample];', '        [self closeSample];'),
+    'the watch stays after the sample closes': (LIST, '        [weakSelf stopWatching];\n    };', '    };'),
     'the popover closing by itself is not told': (PREVIEW, '    if (shown && didClose != nil) didClose();\n', ''),
     'the views around the list are not heard': (LIST, '    [self observeOuterScrolling];\n', ''),
     'any news from the pane closes the sample': (LIST, '    if (![[self outerScrollOrigins] isEqualToArray:self.outerOriginsAtPreview]) [self.preview close];', '    [self.preview close];'),

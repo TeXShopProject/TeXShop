@@ -26,6 +26,7 @@
 #include <fcntl.h>
 #include <sys/param.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 #define CHECK(condition, ...) do { if (!(condition)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, [NSString stringWithFormat:__VA_ARGS__].UTF8String); exit(1); } } while (0)
 
@@ -1109,12 +1110,39 @@ static void CheckList(NSString *folder, NSString *bundled)
 
 #pragma mark Changes of the theme's file
 
-// A change of the theme's file as the list hears of it, called here as one that comes late would be.
+// The watch of the theme shown, and what it tells the list: called here as a change that comes late would be.
+@interface TSSettingsThemeWatch : NSObject
+@property (readonly, copy) NSString *title;
+@end
 @interface TSSettingsThemeList (FileChanges)
-- (void)themeFileChangedForTitle:(NSString *)title;
+- (void)themeWatch:(TSSettingsThemeWatch *)watch sawChangeOfFolder:(BOOL)folder;
 @end
 
-// The names of the files in `folder` that this process has open.
+static TSSettingsThemeWatch *_Nullable CurrentWatch(TSSettingsThemeList *list)
+{
+    return [list valueForKey:@"themeWatch"];
+}
+
+// A store of theme files that, once, after it has read a theme given, does what the test asks: something else changes
+// the file at that moment, between steps of the list.
+@interface HookedStore : TSThemeFileStore
+@property (copy, nullable) NSString *hookedTitle;
+@property (copy, nullable) void (^afterRead)(NSDictionary *_Nullable read);
+@end
+@implementation HookedStore
+- (nullable NSDictionary<NSString *, id> *)readTitle:(NSString *)title
+{
+    NSDictionary *read = [super readTitle:title];
+    void (^hook)(NSDictionary *) = self.afterRead;
+    if (hook != nil && [title isEqual:self.hookedTitle]) {
+        self.afterRead = nil;
+        hook(read);
+    }
+    return read;
+}
+@end
+
+// The names of the files in `folder` that this process has open, "." for the folder itself.
 static NSArray<NSString *> *OpenFilesIn(NSString *folder)
 {
     char resolved[PATH_MAX];
@@ -1125,9 +1153,10 @@ static NSArray<NSString *> *OpenFilesIn(NSString *folder)
         char path[MAXPATHLEN];
         if (fcntl(descriptor, F_GETPATH, path) == -1) continue;
         NSString *name = @(path);
-        if ([name hasPrefix:prefix]) [open addObject:name.lastPathComponent];
+        if ([name isEqual:@(resolved)]) [open addObject:@"."];
+        else if ([name hasPrefix:prefix]) [open addObject:name.lastPathComponent];
     }
-    return open;
+    return [open sortedArrayUsingSelector:@selector(compare:)];
 }
 
 static void Spin(NSTimeInterval seconds)
@@ -1168,12 +1197,15 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     owner.lightThemeTitle = @"LiteTheme";
     owner.darkThemeTitle = @"DarkTheme";
     owner.editingThemeTitle = @"LiteTheme";
-    TSSettingsThemeList *list = List(folder, bundled, owner);
+    HookedStore *store = [[HookedStore alloc] initWithDirectory:[NSURL fileURLWithPath:folder isDirectory:YES]];
+    TSSettingsThemeList *list = [[TSSettingsThemeList alloc] initWithStore:store bundledDirectory:[NSURL fileURLWithPath:bundled isDirectory:YES] owner:owner
+                                                                      text:^NSString *(NSString *key) { return Text(key); }];
     NSWindow *window = Host(list.view, 320, [NSAppearance appearanceNamed:NSAppearanceNameAqua]);
     owner.window = window;
     [list reload];
     [window.contentView layoutSubtreeIfNeeded];
     TSSettingsThemePreview *preview = list.preview;
+    NSTableView *table = list.tableView;
     NSString *(^path)(NSString *) = ^NSString *(NSString *title) { return [[folder stringByAppendingPathComponent:title] stringByAppendingPathExtension:@"plist"]; };
     NSDictionary *extra = Theme(folder, @"Extra 6");
     NSDictionary *(^withBackground)(NSDictionary *, double) = ^NSDictionary *(NSDictionary *theme, double red) {
@@ -1188,7 +1220,7 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     CHECK(OpenFilesIn(folder).count == 0, @"no file of the folder is open before a sample is shown: %@", OpenFilesIn(folder));
     Click(Eye(list, @"Extra 6"));
     CheckShown(list, @"Extra 6", @"before the file changes");
-    CHECK([OpenFilesIn(folder) isEqual:@[@"Extra 6.plist"]], @"while the sample is shown, its theme's file is watched: %@", OpenFilesIn(folder));
+    CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Extra 6.plist"])], @"while the sample is shown, its theme's file and the folder are watched: %@", OpenFilesIn(folder));
     NSUInteger before = presented;
     NSTextView *kept = preview.shownSample;
     NSPopover *popover = preview.popover;
@@ -1201,7 +1233,7 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     Spin(0.5);
     CHECK(presented == before && preview.shownSample == kept && preview.popover == popover && [preview.shownTitle isEqual:@"Extra 6"],
           @"changes of other files, and the same colors written again, leave the sample as it is (%lu requests)", (unsigned long)(presented - before));
-    CHECK([OpenFilesIn(folder) isEqual:@[@"Extra 6.plist"]], @"and the file is still watched: %@", OpenFilesIn(folder));
+    CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Extra 6.plist"])], @"and the file is still watched: %@", OpenFilesIn(folder));
 
     // The file is replaced with other colors, as an atomic save does: the sample has them, in the same popover.
     CHECK([ThemeData(withBackground(extra, 0.25)) writeToFile:path(@"Extra 6") atomically:YES], @"the file is replaced");
@@ -1219,7 +1251,7 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     CHECK([ThemeData(withBackground(extra, 0.5)) writeToFile:path(@"Extra 6") atomically:NO], @"the file is written into");
     CHECK(SpinUntil(^BOOL { return shows(0.5); }), @"the sample has the colors written into the file that replaced the theme's: %@", preview.shownSample.backgroundColor);
     Spin(0.2);
-    CHECK([OpenFilesIn(folder) isEqual:@[@"Extra 6.plist"]], @"one file is watched: %@", OpenFilesIn(folder));
+    CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Extra 6.plist"])], @"one file is watched: %@", OpenFilesIn(folder));
 
     // A file that cannot be read as a theme for a moment (being written) leaves the sample until it can.
     before = presented;
@@ -1231,16 +1263,29 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     CHECK(SpinUntil(^BOOL { return shows(0.75); }), @"then the sample has its colors: %@", preview.shownSample.backgroundColor);
 
     // A change heard after another sample was shown is not that sample's.
+    TSSettingsThemeWatch *late = CurrentWatch(list);
+    CHECK(late != nil && [late.title isEqual:@"Extra 6"], @"the watch of Extra 6");
     Click(Eye(list, @"Dracula"));
     CheckShown(list, @"Dracula", @"after a click on another eye");
     Spin(0.2);
-    CHECK([OpenFilesIn(folder) isEqual:@[@"Dracula.plist"]], @"only the file of the theme shown is watched: %@", OpenFilesIn(folder));
+    CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Dracula.plist"])], @"only the file of the theme shown and the folder are watched: %@", OpenFilesIn(folder));
     before = presented;
     kept = preview.shownSample;
     CHECK([ThemeData(withBackground(extra, 0.9)) writeToFile:path(@"Extra 6") atomically:YES], @"the file of the theme shown before changes");
-    [list themeFileChangedForTitle:@"Extra 6"];
+    [list themeWatch:late sawChangeOfFolder:NO];
+    [list themeWatch:late sawChangeOfFolder:YES];
     Spin(0.3);
     CHECK([preview.shownTitle isEqual:@"Dracula"] && preview.shownSample == kept && presented == before, @"a late change of another theme leaves the sample: %@", preview.shownTitle);
+    // Nor is a change heard by an earlier watch of the same theme, shown again since.
+    Click(Eye(list, @"Extra 6"));
+    CheckShown(list, @"Extra 6", @"shown again");
+    CHECK(CurrentWatch(list) != late, @"a new watch for the sample shown again");
+    kept = preview.shownSample;
+    [list themeWatch:late sawChangeOfFolder:NO];
+    [list themeWatch:late sawChangeOfFolder:YES];
+    Spin(0.3);
+    CHECK([preview.shownTitle isEqual:@"Extra 6"] && preview.shownSample == kept, @"a late change heard by an earlier watch of the same theme leaves the sample: %@", preview.shownTitle);
+    [preview close];
 
     // The file is renamed or deleted elsewhere: the sample closes, and the file is no longer watched.
     Click(Eye(list, @"Extra 6"));
@@ -1258,7 +1303,7 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     // A sample closed in the list, or by the popover itself, no longer watches its file.
     Click(Eye(list, @"Extra 2"));
     CheckShown(list, @"Extra 2", @"before it is closed");
-    CHECK([OpenFilesIn(folder) isEqual:@[@"Extra 2.plist"]], @"its file is watched: %@", OpenFilesIn(folder));
+    CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Extra 2.plist"])], @"its file is watched: %@", OpenFilesIn(folder));
     [preview close];
     CHECK(SpinUntil(^BOOL { return OpenFilesIn(folder).count == 0; }), @"a sample closed no longer watches its file: %@", OpenFilesIn(folder));
     before = presented;
@@ -1271,6 +1316,115 @@ static void CheckFileChanges(NSString *bundled, NSString *scratch)
     [preview popoverWillClose:[NSNotification notificationWithName:NSPopoverWillCloseNotification object:preview.popover]];
     CheckClosed(list, @"after the popover closed by itself");
     CHECK(SpinUntil(^BOOL { return OpenFilesIn(folder).count == 0; }), @"a popover closed by itself no longer watches the file: %@", OpenFilesIn(folder));
+
+    // The sample of the same theme placed again keeps its watch.
+    NSDictionary *extra3 = Theme(folder, @"Extra 3");
+    Click(Eye(list, @"Extra 3"));
+    CheckShown(list, @"Extra 3", @"before it is placed again");
+    TSSettingsThemeWatch *watch = CurrentWatch(list);
+    before = presented;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSTableViewSelectionDidChangeNotification object:table];
+    CheckShown(list, @"Extra 3", @"placed again");
+    CHECK(presented == before + 1 && watch != nil && CurrentWatch(list) == watch, @"the same theme placed again keeps its watch");
+    [preview close];
+
+    // The file is replaced right after the list has read it to show the sample, before the sample is shown: the watch
+    // came first, and the sample comes to have the colors of the file that replaced it, with no key and no other change.
+    store.hookedTitle = @"Extra 3";
+    store.afterRead = ^(NSDictionary *read) {
+        CHECK(Same(Opaque(read, @"EditorBackground"), Opaque(extra3, @"EditorBackground"), .002), @"the list read the colors before the file was replaced");
+        CHECK([ThemeData(withBackground(extra3, 0.125)) writeToFile:path(@"Extra 3") atomically:YES], @"the file is replaced right after it was read");
+    };
+    before = presented;
+    Click(Eye(list, @"Extra 3"));
+    CHECK(store.afterRead == nil, @"the list read the file");
+    CheckShown(list, @"Extra 3", @"shown with the colors read");
+    popover = preview.popover;
+    CHECK(SpinUntil(^BOOL { return shows(0.125); }), @"a file replaced right after it was read: the sample comes to have the new colors: %@", preview.shownSample.backgroundColor);
+    CHECK(presented == before + 2 && preview.popover == popover, @"made anew once, in the same popover");
+
+    // A change is shown with the colors read for it: the file is not read again for the sample. Here the next save
+    // begins right after the list has read a whole file: the sample has the colors read, stays while the file is
+    // being written, then has the last colors.
+    Spin(0.2);
+    NSData *last = ThemeData(withBackground(extra3, 0.65));
+    store.hookedTitle = @"Extra 3";
+    store.afterRead = ^(NSDictionary *read) {
+        CHECK(read != nil && Same(Opaque(read, @"EditorBackground"), [NSColor colorWithRed:0.4 green:0.5 blue:0.75 alpha:1], .002), @"the list read the whole file");
+        NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:path(@"Extra 3")];
+        [handle truncateFileAtOffset:0];
+        [handle writeData:[last subdataWithRange:NSMakeRange(0, 16)]];
+        [handle closeFile];
+    };
+    CHECK([ThemeData(withBackground(extra3, 0.4)) writeToFile:path(@"Extra 3") atomically:YES], @"a whole file is saved");
+    CHECK(SpinUntil(^BOOL { return store.afterRead == nil; }), @"the list read it");
+    Spin(0.3);
+    CHECK(shows(0.4) && preview.popover == popover && [preview.shownTitle isEqual:@"Extra 3"], @"the sample has the colors read, while the next save is being written: %@", preview.shownSample.backgroundColor);
+    CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Extra 3.plist"])], @"and the file is watched: %@", OpenFilesIn(folder));
+    // The sample of the theme placed again while its file cannot be read stays as it is, with its watch.
+    TSSettingsThemeWatch *writing = CurrentWatch(list);
+    [NSNotificationCenter.defaultCenter postNotificationName:NSTableViewSelectionDidChangeNotification object:table];
+    CHECK(shows(0.4) && preview.popover == popover && [preview.shownTitle isEqual:@"Extra 3"] && CurrentWatch(list) == writing,
+          @"placed again while the file is being written, the sample stays with its watch: %@ %@", preview.shownTitle, preview.shownSample.backgroundColor);
+    NSFileHandle *rest = [NSFileHandle fileHandleForWritingAtPath:path(@"Extra 3")];
+    [rest seekToEndOfFile];
+    [rest writeData:[last subdataWithRange:NSMakeRange(16, last.length - 16)]];
+    [rest closeFile];
+    CHECK(SpinUntil(^BOOL { return shows(0.65); }), @"the save written to its end: the sample has its colors: %@", preview.shownSample.backgroundColor);
+    CHECK(preview.popover == popover, @"in the same popover");
+
+    // The file is renamed elsewhere in case only: the sample closes. The list, not read again, still has the old name:
+    // the Space bar shows the sample under the name the file has now, and the list is read again; a save of that file
+    // then shows its colors.
+    CHECK(rename(path(@"Extra 3").fileSystemRepresentation, path(@"EXTRA 3").fileSystemRepresentation) == 0, @"the file is renamed in case only");
+    CHECK(SpinUntil(^BOOL { return preview.shownTitle == nil; }), @"a theme renamed in case only closes its sample: %@", preview.shownTitle);
+    CHECK([list.titles containsObject:@"Extra 3"] && [list.titles[(NSUInteger)table.selectedRow] isEqual:@"Extra 3"], @"the list still has the old name");
+    [table keyDown:Space(window)];
+    CheckShown(list, @"EXTRA 3", @"after the Space bar on the old name");
+    CHECK([list.titles containsObject:@"EXTRA 3"] && ![list.titles containsObject:@"Extra 3"] && [list.titles[(NSUInteger)table.selectedRow] isEqual:@"EXTRA 3"],
+          @"the list was read again and has the theme selected under its name: %@", list.titles);
+    CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"EXTRA 3.plist"])], @"the file is watched under its name: %@", OpenFilesIn(folder));
+    CHECK([ThemeData(withBackground(extra3, 0.33)) writeToFile:path(@"EXTRA 3") atomically:YES], @"the file is saved");
+    CHECK(SpinUntil(^BOOL { return shows(0.33); }) && [preview.shownTitle isEqual:@"EXTRA 3"], @"the save shows its colors: %@ %@", preview.shownTitle, preview.shownSample.backgroundColor);
+
+    // The folder of themes is moved away and a copy put in its place (a backup brought back): the sample closes and no
+    // file of either folder is open. The next sample follows the file of the folder in place.
+    Click(Eye(list, @"Extra 1"));
+    CheckShown(list, @"Extra 1", @"before the folder is moved");
+    NSString *moved = [folder stringByAppendingString:@" moved"];
+    CHECK([NSFileManager.defaultManager moveItemAtPath:folder toPath:moved error:NULL] && [NSFileManager.defaultManager copyItemAtPath:moved toPath:folder error:NULL],
+          @"the folder is moved and a copy put in its place");
+    CHECK(SpinUntil(^BOOL { return preview.shownTitle == nil; }), @"the folder moved away closes the sample: %@", preview.shownTitle);
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(folder).count == 0 && OpenFilesIn(moved).count == 0; }), @"no file of either folder is open: %@ %@", OpenFilesIn(folder), OpenFilesIn(moved));
+    Click(Eye(list, @"Extra 1"));
+    CheckShown(list, @"Extra 1", @"in the folder put in place");
+    CHECK([OpenFilesIn(folder) isEqual:(@[@".", @"Extra 1.plist"])] && OpenFilesIn(moved).count == 0, @"the files in place are watched: %@ %@", OpenFilesIn(folder), OpenFilesIn(moved));
+    CHECK([ThemeData(withBackground(Theme(folder, @"Extra 1"), 0.6)) writeToFile:path(@"Extra 1") atomically:YES], @"the file in place is saved");
+    CHECK(SpinUntil(^BOOL { return shows(0.6); }), @"the sample follows the file in place: %@", preview.shownSample.backgroundColor);
+    [preview close];
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(folder).count == 0; }), @"closed, no file is open: %@", OpenFilesIn(folder));
+    [NSFileManager.defaultManager removeItemAtPath:moved error:NULL];
+
+    // The folder is moved away again, and a new one made in its place with the same file in it (a hard link). Before
+    // the watch has told of the move, the sample is placed again: the folder is not the one watched, so the watch is
+    // made anew, and the sample stays, watching the folder in place.
+    Click(Eye(list, @"Extra 1"));
+    CheckShown(list, @"Extra 1", @"before the folder is moved again");
+    TSSettingsThemeWatch *inMoved = CurrentWatch(list);
+    CHECK([NSFileManager.defaultManager moveItemAtPath:folder toPath:moved error:NULL]
+          && [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:NO attributes:nil error:NULL]
+          && link([moved stringByAppendingPathComponent:@"Extra 1.plist"].fileSystemRepresentation, path(@"Extra 1").fileSystemRepresentation) == 0,
+          @"the folder is moved and another made with the same file");
+    [NSNotificationCenter.defaultCenter postNotificationName:NSTableViewSelectionDidChangeNotification object:table];
+    CheckShown(list, @"Extra 1", @"placed again in the new folder");
+    CHECK(CurrentWatch(list) != nil && CurrentWatch(list) != inMoved, @"the watch is made anew for the folder in place");
+    Spin(0.3);
+    CheckShown(list, @"Extra 1", @"after the move was heard");
+    CHECK(SpinUntil(^BOOL { return OpenFilesIn(moved).count == 0; }) && [OpenFilesIn(folder) isEqual:(@[@".", @"Extra 1.plist"])],
+          @"the folder in place is watched, not the one moved away: %@ %@", OpenFilesIn(folder), OpenFilesIn(moved));
+    [preview close];
+    CHECK([NSFileManager.defaultManager removeItemAtPath:folder error:NULL] && [NSFileManager.defaultManager moveItemAtPath:moved toPath:folder error:NULL],
+          @"the folder is put back");
     [list.view removeFromSuperview];
 }
 
@@ -1325,6 +1479,66 @@ static void CheckOuterScrolling(NSString *bundled, NSString *scratch)
     [clip scrollToPoint:NSMakePoint(0, placed.y)];
     [pane reflectScrolledClipView:clip];
     CheckClosed(list, @"after the pane scrolled back");
+
+    // The pane is scrolled first, so that it hides the first rows of the list and part of the next. With the sample
+    // shown on that row, the up arrow selects rows hidden by the pane: each is brought into view, as far as needed,
+    // and the sample follows it.
+    NSTableView *table = list.tableView;
+    NSClipView *inner = table.enclosingScrollView.contentView;
+    // Scrolls the pane so that its top is `cut` points below the top of a row.
+    void (^cutPane)(NSInteger, CGFloat) = ^(NSInteger row, CGFloat cut) {
+        NSRect rect = [document convertRect:[table rectOfRow:row] fromView:table];
+        [clip scrollToPoint:NSMakePoint(0, NSMaxY(rect) - cut - NSHeight(clip.bounds))];
+        [pane reflectScrolledClipView:clip];
+    };
+    // Presses the up arrow and checks that the sample follows to `row`, in view, with the list and the pane scrolled.
+    void (^up)(NSInteger, CGFloat, CGFloat) = ^(NSInteger row, CGFloat listScroll, CGFloat paneScroll) {
+        NSPopover *following = list.preview.popover;
+        NSPoint listBefore = inner.bounds.origin, paneBefore = clip.bounds.origin;
+        [table keyDown:Arrow(window, NO)];
+        CHECK(table.selectedRow == row, @"the up arrow selects row %ld", (long)row);
+        CHECK(NSHeight(RowRect(list, list.titles[(NSUInteger)row])) == 24, @"row %ld is brought into view: %@", (long)row, NSStringFromRect(RowRect(list, list.titles[(NSUInteger)row])));
+        CheckShown(list, list.titles[(NSUInteger)row], [NSString stringWithFormat:@"after the up arrow to row %ld", (long)row]);
+        CHECK(list.preview.popover == following, @"the same popover follows to row %ld", (long)row);
+        CHECK(fabs((listBefore.y - inner.bounds.origin.y) - listScroll) < 0.5 && fabs((clip.bounds.origin.y - paneBefore.y) - paneScroll) < 0.5,
+              @"to row %ld the list scrolled %g (not %g) and the pane %g (not %g)", (long)row, listBefore.y - inner.bounds.origin.y, listScroll,
+              clip.bounds.origin.y - paneBefore.y, paneScroll);
+        Spin(0.05);
+        CheckShown(list, list.titles[(NSUInteger)row], [NSString stringWithFormat:@"a moment after the up arrow to row %ld", (long)row]);
+    };
+    [inner scrollToPoint:NSZeroPoint];
+    [table.enclosingScrollView reflectScrolledClipView:inner];
+    cutPane(3, 10);
+    CHECK(NSHeight(RowRect(list, list.titles[3])) == 14 && NSIsEmptyRect(RowRect(list, list.titles[2])), @"rows 0 to 2 are hidden by the pane, and part of row 3");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:3] byExtendingSelection:NO];
+    CGFloat paneBefore = clip.bounds.origin.y;
+    [table keyDown:Space(window)];
+    CheckShown(list, list.titles[3], @"on the row the pane hides in part");
+    CHECK(NSHeight(RowRect(list, list.titles[3])) == 24 && fabs(clip.bounds.origin.y - paneBefore - 10) < 0.5,
+          @"Space brings the row into view, scrolling the pane by %g", clip.bounds.origin.y - paneBefore);
+    up(2, 0, 24);
+    up(1, 0, 24);
+    up(0, 0, 24);
+    [list.preview close];
+    // The list is scrolled too: the rows above the list's top are brought into view in the list, and those the pane
+    // hides in the pane.
+    [inner scrollToPoint:NSMakePoint(0, NSMinY([table rectOfRow:2]))];
+    [table.enclosingScrollView reflectScrolledClipView:inner];
+    cutPane(4, 0);
+    CHECK(NSHeight(RowRect(list, list.titles[4])) == 24 && NSIsEmptyRect(RowRect(list, list.titles[3])), @"rows 0 and 1 are hidden by the list, and rows 2 and 3 by the pane");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:4] byExtendingSelection:NO];
+    paneBefore = clip.bounds.origin.y;
+    [table keyDown:Space(window)];
+    CheckShown(list, list.titles[4], @"on the top row the pane shows");
+    CHECK(clip.bounds.origin.y == paneBefore, @"Space on a row in view does not scroll the pane");
+    up(3, 0, 24);
+    up(2, 0, 24);
+    up(1, 36, 0);
+    up(0, 22, 0);
+    // Then the pane moved by hand still closes the sample.
+    [clip scrollToPoint:NSMakePoint(0, clip.bounds.origin.y - 8)];
+    [pane reflectScrolledClipView:clip];
+    CheckClosed(list, @"after the pane was scrolled by hand");
     [list.view removeFromSuperview];
 }
 

@@ -4,6 +4,7 @@
 #import "TSSettingsThemePreview.h"
 #import "TSListBottomBar.h"
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static const NSInteger TSThemeListVisibleRows = 8;
@@ -22,6 +23,134 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
     NSString *first = a, *second = b;
     return [first isEqualToString:second];
 }
+
+/// While the sample of a theme is shown: its file and the folder of themes, watched. The file may be written into,
+/// replaced (as an atomic save does: the file watched is then deleted), renamed or deleted; the folder may be moved,
+/// deleted or unmounted. A change to another file of the folder is not heard. `changed` is called on the main queue.
+@interface TSSettingsThemeWatch : NSObject
+@property (readonly, copy) NSString *title;
+/// Whether the file and the folder watched are those at their paths now.
+@property (readonly) BOOL fileIsCurrent, folderIsCurrent;
+- (instancetype)init NS_UNAVAILABLE;
+- (nullable instancetype)initWithTitle:(NSString *)title file:(NSURL *)file folder:(NSURL *)folder
+                               changed:(void (^)(TSSettingsThemeWatch *watch, BOOL folder))changed NS_DESIGNATED_INITIALIZER;
+/// Watches the file at its path now in place of the one watched; NO when it cannot be.
+- (BOOL)watchFileAgain;
+- (void)cancel;
+@end
+
+/// A source of events of a file or folder at a path, on the main queue; the descriptor is closed when it is cancelled.
+static dispatch_source_t _Nullable TSThemeWatchSource(NSURL *url, unsigned long mask, int *descriptorOut, dispatch_block_t handler)
+{
+    const char *path = url.fileSystemRepresentation;
+    int descriptor = open(path, O_EVTONLY | O_CLOEXEC);
+    if (descriptor < 0) return nil;
+    dispatch_source_t _Nullable created = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, (uintptr_t)descriptor, mask, dispatch_get_main_queue());
+    if (created == nil) {
+        close(descriptor);
+        return nil;
+    }
+    dispatch_source_t source = created;
+    dispatch_source_set_event_handler(source, handler);
+    dispatch_source_set_cancel_handler(source, ^{
+        close(descriptor);
+    });
+    *descriptorOut = descriptor;
+    dispatch_resume(source);
+    return source;
+}
+
+static void TSThemeWatchCancel(dispatch_source_t _Nullable source)
+{
+    if (source == nil) return;
+    dispatch_source_t cancelled = source;
+    dispatch_source_cancel(cancelled);
+}
+
+/// Whether the descriptor is open on what the path names now.
+static BOOL TSThemeWatchIsCurrent(int descriptor, NSURL *url)
+{
+    struct stat opened, named;
+    if (fstat(descriptor, &opened) != 0 || stat(url.fileSystemRepresentation, &named) != 0) return NO;
+    return opened.st_dev == named.st_dev && opened.st_ino == named.st_ino;
+}
+
+@interface TSSettingsThemeWatch ()
+@property (copy) NSURL *file, *folder;
+@property (copy) void (^changed)(TSSettingsThemeWatch *, BOOL);
+@property (strong, nullable) dispatch_source_t fileSource, folderSource;
+@property int fileDescriptor, folderDescriptor;
+@end
+
+@implementation TSSettingsThemeWatch
+
+- (nullable instancetype)initWithTitle:(NSString *)title file:(NSURL *)file folder:(NSURL *)folder
+                               changed:(void (^)(TSSettingsThemeWatch *, BOOL))changed
+{
+    if (!(self = [super init])) return nil;
+    _title = [title copy];
+    _file = [file copy];
+    _folder = [folder copy];
+    _changed = [changed copy];
+    _fileDescriptor = -1;
+    _folderDescriptor = -1;
+    __weak TSSettingsThemeWatch *weakSelf = self;
+    int descriptor = -1;
+    _folderSource = TSThemeWatchSource(folder, DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE, &descriptor, ^{
+        [weakSelf sawChangeOfFolder:YES];
+    });
+    _folderDescriptor = descriptor;
+    if (_folderSource == nil || ![self watchFileAgain]) {
+        [self cancel];
+        return nil;
+    }
+    return self;
+}
+
+- (BOOL)watchFileAgain
+{
+    TSThemeWatchCancel(self.fileSource);
+    self.fileSource = nil;
+    __weak TSSettingsThemeWatch *weakSelf = self;
+    int descriptor = -1;
+    self.fileSource = TSThemeWatchSource(self.file, DISPATCH_VNODE_WRITE | DISPATCH_VNODE_EXTEND | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE,
+                                         &descriptor, ^{
+        [weakSelf sawChangeOfFolder:NO];
+    });
+    self.fileDescriptor = descriptor;
+    return self.fileSource != nil;
+}
+
+- (void)sawChangeOfFolder:(BOOL)folder
+{
+    if (self.fileSource == nil || self.folderSource == nil) return;
+    self.changed(self, folder);
+}
+
+- (BOOL)fileIsCurrent
+{
+    return self.fileSource != nil && TSThemeWatchIsCurrent(self.fileDescriptor, self.file);
+}
+
+- (BOOL)folderIsCurrent
+{
+    return self.folderSource != nil && TSThemeWatchIsCurrent(self.folderDescriptor, self.folder);
+}
+
+- (void)cancel
+{
+    TSThemeWatchCancel(self.fileSource);
+    TSThemeWatchCancel(self.folderSource);
+    self.fileSource = nil;
+    self.folderSource = nil;
+}
+
+- (void)dealloc
+{
+    [self cancel];
+}
+
+@end
 
 /// A table that offers files dropped on it to the list, and whose contextual menu names the row clicked. The Space bar
 /// and Escape are the list's, for the sample of the selected theme.
@@ -60,8 +189,10 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
 @property (copy) NSArray<NSValue *> *outerOriginsAtPreview;
 /// The theme that the name just taken from the list renamed, and its new name.
 @property (copy, nullable) NSString *renamedFrom, *renamedTo;
-/// While a sample is shown: what tells of changes to its theme's file.
-@property (strong, nullable) dispatch_source_t fileWatch;
+/// While a sample is shown: the watch of its theme's file and of the folder of themes.
+@property (strong, nullable) TSSettingsThemeWatch *themeWatch;
+/// While the list scrolls to bring a row into view for the sample.
+@property BOOL placingSample;
 - (void)tableWillHandleKey:(NSEvent *)event;
 - (void)tableDidHandleKey:(NSEvent *)event;
 @end
@@ -130,7 +261,7 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
     _preview = [TSSettingsThemePreview new];
     __weak TSSettingsThemeList *weakSelf = self;
     _preview.sampleDidClose = ^{
-        [weakSelf stopWatchingFile];
+        [weakSelf stopWatching];
     };
     [self buildView];
     return self;
@@ -250,7 +381,7 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
 {
     [NSNotificationCenter.defaultCenter removeObserver:self];
     [_preview close];
-    [self stopWatchingFile];
+    [self stopWatching];
 }
 
 #pragma mark State
@@ -640,23 +771,54 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     return field != nil && [field isDescendantOf:self.tableView];
 }
 
-/// Shows the sample of a theme beside the part of its row that is in view, in the colors its file has now. A theme
-/// that cannot be read, or a row out of view, shows none.
+/// Shows the sample of a theme beside the part of its row that is in view, in the colors its file has now. The file
+/// and the folder of themes are watched first, then the file is read: a change that ends in between is heard. A theme
+/// whose file has another name now in case or Unicode form only (renamed elsewhere) is shown under that name, after
+/// the list is read again. A theme that cannot be read, or a row out of view, shows none; while the sample of the
+/// same theme is shown, a file that cannot be read now (being written) leaves it as it is.
 - (void)showPreviewOfTitle:(NSString *)title bringingRowIntoView:(BOOL)scrolls
+{
+    id<TSSettingsThemeListOwner> owner = self.owner;
+    NSUInteger row = [self.titles indexOfObject:title];
+    NSString *_Nullable existing = row != NSNotFound && [self offersQuickLook] ? [self.store existingTitleForTitle:title] : nil;
+    if (existing == nil || owner == nil || self.tableView.window == nil) {
+        [self closeSample];
+        return;
+    }
+    NSString *onDisk = existing;
+    if (!TSThemeListSameTitle(onDisk, title)) {
+        [self closeSample];
+        [self reload];
+        if (![self.titles containsObject:onDisk]) return;
+        [self selectTitle:onDisk];
+        [self showPreviewOfTitle:onDisk bringingRowIntoView:scrolls];
+        return;
+    }
+    TSSettingsThemeWatch *_Nullable watch = [self watchForTitle:title];
+    NSDictionary<NSString *, id> *_Nullable read = watch != nil ? [self.store readTitle:title] : nil;
+    if (read == nil) {
+        if (watch == nil || !TSThemeListSameTitle(self.preview.shownTitle, title)) [self closeSample];
+        return;
+    }
+    NSDictionary<NSString *, id> *colors = read;
+    [self placePreviewOfTitle:title colors:colors bringingRowIntoView:scrolls];
+}
+
+/// Shows the sample of a theme in the colors given (read from its file) beside the part of its row that is in view,
+/// after bringing the row into view if asked to. A row out of view shows none.
+- (void)placePreviewOfTitle:(NSString *)title colors:(NSDictionary<NSString *, id> *)colors bringingRowIntoView:(BOOL)scrolls
 {
     id<TSSettingsThemeListOwner> owner = self.owner;
     NSTableView *table = self.tableView;
     NSUInteger row = [self.titles indexOfObject:title];
-    NSDictionary<NSString *, id> *_Nullable read = row != NSNotFound && [self offersQuickLook] ? [self.store readTitle:title] : nil;
-    if (read == nil || owner == nil || table.window == nil) {
-        [self.preview close];
+    if (row == NSNotFound || owner == nil || table.window == nil) {
+        [self closeSample];
         return;
     }
-    NSDictionary<NSString *, id> *colors = read;
-    if (scrolls) [table scrollRowToVisible:(NSInteger)row];
+    if (scrolls) [self bringRowIntoView:(NSInteger)row];
     NSRect rect = NSIntersectionRect(NSInsetRect([table rectOfRow:(NSInteger)row], TSThemeListInset(table), 0), table.visibleRect);
     if (NSIsEmptyRect(rect)) {
-        [self.preview close];
+        [self closeSample];
         return;
     }
     BOOL currentLine = [owner respondsToSelector:@selector(themeListHighlightsCurrentLine)] && owner.themeListHighlightsCurrentLine;
@@ -665,70 +827,86 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     self.outerOriginsAtPreview = [self outerScrollOrigins];
     [self.preview showTitle:title colors:colors style:[owner themeListStyleForColors:colors] highlightsCurrentLine:currentLine
              relativeToRect:rect ofView:table];
-    [self watchFileOfTitle:title];
 }
 
-/// While its sample is shown, the file of the theme is watched: something else may write into it, replace it (as an
-/// atomic save does: the file watched is then deleted), rename it or delete it, with Settings in front. Only that
-/// file is watched, so a change to another file of the folder is not heard. The source of the events is made anew
-/// with each sample shown and after each change, for the file that has the name then; it stops when the sample
-/// closes.
-- (void)watchFileOfTitle:(NSString *)title
+/// Brings a row into view as far as needed: in the list, then in each view around it that scrolls (the pane of
+/// Settings). The sample is placed again after it: these scrolls do not close it.
+- (void)bringRowIntoView:(NSInteger)row
 {
-    [self stopWatchingFile];
-    if (!TSThemeListSameTitle(self.preview.shownTitle, title)) return;
-    NSURL *_Nullable url = [self.store URLForTitle:title];
-    const char *_Nullable path = url.fileSystemRepresentation;
-    int descriptor = path != NULL ? open(path, O_EVTONLY | O_CLOEXEC) : -1;
-    if (descriptor < 0) return;
-    dispatch_source_t _Nullable created = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, (uintptr_t)descriptor,
-        DISPATCH_VNODE_WRITE | DISPATCH_VNODE_EXTEND | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE, dispatch_get_main_queue());
-    if (created == nil) {
-        close(descriptor);
-        return;
+    NSTableView *table = self.tableView;
+    self.placingSample = YES;
+    [table scrollRowToVisible:row];
+    NSRect rect = [table rectOfRow:row];
+    for (NSScrollView *_Nullable outer = table.enclosingScrollView.enclosingScrollView; outer != nil; outer = outer.enclosingScrollView) {
+        NSView *_Nullable document = outer.documentView;
+        if (document == nil) break;
+        [document scrollRectToVisible:[document convertRect:rect fromView:table]];
     }
-    dispatch_source_t source = created;
+    self.placingSample = NO;
+}
+
+- (void)closeSample
+{
+    [self.preview close];
+    [self stopWatching];
+}
+
+/// The watch of the theme shown when it still watches the files that have its paths, else a new one, which replaces
+/// it. Nil when the theme's file cannot be watched.
+- (nullable TSSettingsThemeWatch *)watchForTitle:(NSString *)title
+{
+    TSSettingsThemeWatch *_Nullable current = self.themeWatch;
+    if (current != nil && TSThemeListSameTitle(current.title, title) && current.folderIsCurrent && current.fileIsCurrent) return current;
+    [self stopWatching];
+    NSURL *_Nullable file = [self.store URLForTitle:title];
+    if (file == nil) return nil;
     __weak TSSettingsThemeList *weakSelf = self;
-    NSString *watched = [title copy];
-    dispatch_source_set_event_handler(source, ^{
-        [weakSelf themeFileChangedForTitle:watched];
-    });
-    dispatch_source_set_cancel_handler(source, ^{
-        close(descriptor);
-    });
-    self.fileWatch = source;
-    dispatch_resume(source);
+    TSSettingsThemeWatch *_Nullable watch = [[TSSettingsThemeWatch alloc] initWithTitle:title file:file folder:self.store.directory
+                                                                                changed:^(TSSettingsThemeWatch *changed, BOOL folder) {
+        [weakSelf themeWatch:changed sawChangeOfFolder:folder];
+    }];
+    self.themeWatch = watch;
+    return watch;
 }
 
-- (void)stopWatchingFile
+- (void)stopWatching
 {
-    dispatch_source_t _Nullable watch = self.fileWatch;
-    self.fileWatch = nil;
-    if (watch == nil) return;
-    dispatch_source_t source = watch;
-    dispatch_source_cancel(source);
+    TSSettingsThemeWatch *_Nullable watch = self.themeWatch;
+    self.themeWatch = nil;
+    [watch cancel];
 }
 
-/// The file of `title` has changed. A change that comes after its sample has given way to another is not that
-/// sample's. A theme whose file is gone under its name (renamed or deleted) closes its sample; one with other colors
-/// shows them; a file that cannot be read as a theme now (being written) waits for its next change.
-- (void)themeFileChangedForTitle:(NSString *)title
+/// What the watch of the theme shown saw. A change heard after the sample has given way to another is not that
+/// sample's. The folder of themes moved, deleted or unmounted, or the theme's file gone under its name (renamed or
+/// deleted), closes the sample. Else the file that has the name now (another one after an atomic save) is watched, and
+/// then read: other colors are shown as read; the same colors, or a file that cannot be read as a theme now (being
+/// written), leave the sample as it is until the next change.
+- (void)themeWatch:(TSSettingsThemeWatch *)watch sawChangeOfFolder:(BOOL)folder
 {
-    if (!TSThemeListSameTitle(self.preview.shownTitle, title)) return;
-    if (!TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {
-        [self.preview close];
+    if (watch != self.themeWatch || !TSThemeListSameTitle(self.preview.shownTitle, watch.title)) return;
+    NSString *title = watch.title;
+    if (folder || !watch.folderIsCurrent) {
+        [self closeSample];
         return;
     }
-    [self watchFileOfTitle:title];
+    if (!TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {
+        [self closeSample];
+        return;
+    }
+    if (!watch.fileIsCurrent && ![watch watchFileAgain]) {
+        [self closeSample];
+        return;
+    }
     NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];
     NSDictionary<NSString *, id> *_Nullable shown = self.preview.shownColors;
     if (read == nil || [read isEqualToDictionary:shown ?: @{}]) return;
-    [self showPreviewOfTitle:title bringingRowIntoView:NO];
+    NSDictionary<NSString *, id> *colors = read;
+    [self placePreviewOfTitle:title colors:colors bringingRowIntoView:NO];
 }
 
-/// While a sample is shown, it is the selected theme's, beside its row, in the colors its file has now. It does not
-/// stay while a name is edited.
-- (void)previewFollowsSelection
+/// While a sample is shown, it is the selected theme's, beside its row, in the colors its file has now; a row that a
+/// key selected is brought into view for it. It does not stay while a name is edited.
+- (void)previewFollowsSelectionBringingRowIntoView:(BOOL)scrolls
 {
     if (self.preview.shownTitle == nil) return;
     NSString *_Nullable title = [self selectedTitle];
@@ -736,7 +914,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
         [self.preview close];
         return;
     }
-    [self showPreviewOfTitle:title bringingRowIntoView:NO];
+    [self showPreviewOfTitle:title bringingRowIntoView:scrolls];
 }
 
 - (void)tableWillHandleKey:(NSEvent *)event
@@ -781,13 +959,15 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
         [self.preview close];
         return;
     }
-    // Return begins the editing of the name: the sample closes (previewFollowsSelection).
-    [self previewFollowsSelection];
+    // Return begins the editing of the name: the sample closes. A row the key selected may be out of view, in the list
+    // or in the pane around it: it is brought into view for the sample.
+    BOOL moved = self.tableView.selectedRow != self.rowBeforeKey;
+    [self previewFollowsSelectionBringingRowIntoView:moved];
 }
 
 - (void)listDidScroll:(NSNotification *)notification
 {
-    if (self.handlingKey || self.preview.shownTitle == nil) return;
+    if (self.handlingKey || self.placingSample || self.preview.shownTitle == nil) return;
     NSPoint origin = self.tableView.enclosingScrollView.contentView.bounds.origin;
     if (!NSEqualPoints(origin, self.previewScrollOrigin)) [self.preview close];
 }
@@ -820,8 +1000,9 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 
 - (void)outerDidScroll:(NSNotification *)notification
 {
-    // A key the table handles may scroll the pane to bring a row into view: the sample is placed again after it.
-    if (self.preview.shownTitle == nil || self.handlingKey) return;
+    // A key the table handles may scroll the pane to bring a row into view, and so may the list for the sample: the
+    // sample is placed again after it.
+    if (self.preview.shownTitle == nil || self.handlingKey || self.placingSample) return;
     if (![[self outerScrollOrigins] isEqualToArray:self.outerOriginsAtPreview]) [self.preview close];
 }
 
@@ -1011,7 +1192,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     if (self.reloading) return;
     NSString *title = [self selectedTitle];
     if (title != nil && ![title isEqualToString:self.owner.editingThemeTitle ?: @""]) [self.owner themeListDidChooseTitle:title];
-    if (!self.handlingKey) [self previewFollowsSelection];
+    if (!self.handlingKey) [self previewFollowsSelectionBringingRowIntoView:NO];
 }
 
 /// Renaming in the list renames the theme's file.
