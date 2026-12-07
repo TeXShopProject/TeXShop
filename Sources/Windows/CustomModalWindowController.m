@@ -44,6 +44,9 @@
     NSStringEncoding currentEncoding;
 
     myDocument = theDocument;
+    // The pop-up button is connected when the window has been loaded.
+    if (! self.window)
+        return;
     
     
 //    NSLog(@"Initializing");

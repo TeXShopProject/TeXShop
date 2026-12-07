@@ -115,7 +115,7 @@ static NSFont *TSBarFont(void);
         _popUp.target = self;
         _popUp.action = @selector(encodingChosen:);
         _popUp.hidden = YES;
-        _popUp.accessibilityLabel = NSLocalizedString(@"Text Encoding", @"status bar: accessibility label of the encoding pop-up button");
+        _popUp.accessibilityLabel = NSLocalizedString(@"Text Encoding", @"status bar: accessibility label of the encoding pop-up button, title of its menu");
         [self addSubview:_popUp];
     }
     return self;

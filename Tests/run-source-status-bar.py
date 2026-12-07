@@ -76,6 +76,17 @@ MUTATIONS = {
     'encoding-reselect': ('TSSourceStatusBar.m', '    if (index >= 0)\n        [sender selectItemAtIndex:index];\n', ''),
     # The hidden item of an encoding not in the menu stays after a listed one.
     'encoding-extra-kept': ('TSSourceStatusBar.m', '    if (extra)\n        [popUp.menu removeItem:extra];\n', ''),
+    # The encoding menu has no title.
+    'menu-no-title': ('TSDocument.m#install', '        [menu addItem: [NSMenuItem sectionHeaderWithTitle:', '        if (0) [menu addItem: [NSMenuItem sectionHeaderWithTitle:'),
+    # The encodings in the order of the list, with no groups.
+    'menu-no-groups': ('TSEncodingSupport.m', '\t\t\t\t[menu addItem:[NSMenuItem separatorItem]];\n', ''),
+    # UTF-8 in no group: it comes last, in a group of its own.
+    'menu-utf8-in-no-group': ('TSEncodingSupport.m', '\tkCFStringEncodingUTF8,\n\tkCFStringEncodingInvalidId,\n', ''),
+    # The separators hidden in the menu.
+    'menu-hidden-separators': ('TSEncodingSupport.m', '\t\t\t\t[menu addItem:[NSMenuItem separatorItem]];\n',
+                               '\t\t\t\t{ NSMenuItem *line = [NSMenuItem separatorItem]; line.hidden = YES; [menu addItem:line]; }\n'),
+    # An encoding of the list hidden in the menu.
+    'menu-hidden-item': ('TSEncodingSupport.m', '\t\t\t[menu addItem:item];\n', '\t\t\titem.hidden = _availableEncodings[i].cfEnc == kCFStringEncodingGBK_95;\n\t\t\t[menu addItem:item];\n'),
     # A bar put in a window does not ask for the encoding.
     'encoding-not-asked': ('TSSourceStatusBar.m', '    if (self.updateEncoding)\n        self.updateEncoding();\n', ''),
 }
@@ -86,7 +97,7 @@ parser.add_argument('--images', type=Path, help='write offscreen pictures of the
 parser.add_argument('--perf', action='store_true', help='measure typing into a 5 MB document')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-names = ('TSStatusBarCounting.m', 'TSSourceStatusBar.m', 'TSDocumentWindowGlass.m', 'TSDocument.m', 'TSAppDelegate.m')
+names = ('TSStatusBarCounting.m', 'TSSourceStatusBar.m', 'TSDocumentWindowGlass.m', 'TSDocument.m', 'TSAppDelegate.m', 'TSEncodingSupport.m')
 text = {name: source_file(root, name).read_text(encoding='utf-8', errors='surrogateescape') for name in names}
 document = text['TSDocument.m']
 
@@ -111,9 +122,10 @@ fragments = {
 originals = dict(fragments)
 if args.mutation:
     name, old, new = MUTATIONS[args.mutation]
-    if name == 'TSDocument.m':
-        assert fragments['move'].count(old) == 1, args.mutation
-        fragments['move'] = fragments['move'].replace(old, new)
+    if name.startswith('TSDocument.m'):
+        fragment = name.partition('#')[2] or 'move'
+        assert fragments[fragment].count(old) == 1, args.mutation
+        fragments[fragment] = fragments[fragment].replace(old, new)
     else:
         assert text[name].count(old) == 1, args.mutation
         text[name] = text[name].replace(old, new)
@@ -507,12 +519,66 @@ static void Perf(void) {
 }
 
 static NSInteger TagIndex(NSPopUpButton *p, NSInteger tag) { return [p indexOfItemWithTag:tag]; }
+// The groups of the encoding menu, as CotEditor's: Unicode, Japanese, Western, Chinese, Korean, other scripts,
+// ISO Latin, the rest, UTF-16.
+static NSArray<NSArray<NSString *> *> *ExpectedGroups(void) {
+    return @[@[@"UTF-8 Unicode"],
+             @[@"MacJapanese", @"DOSJapanese", @"SJIS_X0213", @"EUC_JP", @"JISJapanese"],
+             @[@"MacOSRoman", @"Windows Latin 1"],
+             @[@"GB 18030", @"GBK", @"Mac Chinese Traditional", @"Mac Chinese Simplified", @"GB 2312", @"DOS Chinese Traditional", @"DOS Chinese Simplified"],
+             @[@"MacKorean", @"DOSKorean"],
+             @[@"IsoLatinGreek", @"Mac Cyrillic", @"DOS Cyrillic", @"Windows Cyrillic", @"DOS Russian", @"KOI8_R", @"Mac Central European Roman"],
+             @[@"IsoLatin", @"IsoLatin2", @"IsoLatin5", @"IsoLatin9"],
+             @[@"WindowsCentralEurRoman", @"Ascii"],
+             @[@"Standard Unicode"]];
+}
+// The name of each encoding of the list by its encoding, as the list pairs them.
+static NSDictionary<NSNumber *, NSString *> *ListedTitles(void) {
+    EncodingMenuFixture *support = [EncodingMenuFixture sharedInstance];
+    NSMutableDictionary *titles = [NSMutableDictionary dictionary];
+    for (NSUInteger i = 0; i < ARRAYSIZE(_availableEncodings); i++)
+        titles[@(_availableEncodings[i].nsEnc)] = [support localizedNameForKey:support.availableEncodingsNames[i]];
+    return titles;
+}
+// The menu as groups of titles after its title, the hidden item left out; nil when the title is not first and alone.
+static NSArray<NSArray<NSString *> *> *MenuGroups(NSPopUpButton *p, NSString *title) {
+    NSArray<NSMenuItem *> *items = p.menu.itemArray;
+    if (items.count == 0 || !items[0].isSectionHeader || items[0].hidden || ![items[0].title isEqual:title]) return nil;
+    NSMutableArray *groups = [NSMutableArray arrayWithObject:[NSMutableArray array]];
+    for (NSMenuItem *item in [items subarrayWithRange:NSMakeRange(1, items.count - 1)]) {
+        if (item.isSectionHeader) return nil;
+        if (item.tag == -1) continue;
+        if (item.isSeparatorItem && item.hidden) return nil;
+        if (item.isSeparatorItem) [groups addObject:[NSMutableArray array]];
+        // Every encoding can be seen and chosen, under its own encoding as tag.
+        else if (item.hidden || ![item.title isEqual:ListedTitles()[@(item.tag)]]) return nil;
+        else [groups.lastObject addObject:item.title];
+    }
+    return groups;
+}
 // The encoding pop-up button: the production menu, the checked encoding, its place, an encoding not in the menu,
 // choosing, a disabled one, and what is left out first as the bar narrows (Issue #90).
 static void CheckEncoding(TSDocument *doc, NSString *tag) {
     TSSourceStatusBar *bar = doc.sourceStatusBar;
     NSPopUpButton *p = bar.encodingPopUp;
-    NSUInteger count = [EncodingMenuFixture sharedInstance].availableEncodingsNames.count;
+    NSUInteger names = [EncodingMenuFixture sharedInstance].availableEncodingsNames.count;
+    // A title, the encodings, and a separator between groups.
+    NSArray<NSArray<NSString *> *> *expected = ExpectedGroups();
+    NSMutableArray<NSArray<NSString *> *> *expectedTitles = [NSMutableArray array];
+    NSMutableSet<NSString *> *grouped = [NSMutableSet set];
+    for (NSArray<NSString *> *group in expected) {
+        NSMutableArray *titles = [NSMutableArray array];
+        for (NSString *key in group) { [titles addObject:[[EncodingMenuFixture sharedInstance] localizedNameForKey:key]]; [grouped addObject:key]; }
+        [expectedTitles addObject:titles];
+    }
+    Check(grouped.count == names && [grouped isEqual:[NSSet setWithArray:[EncodingMenuFixture sharedInstance].availableEncodingsNames]],
+          [@"the expected groups hold every encoding of the list once" stringByAppendingString:tag]);
+    NSUInteger count = 1 + names + expected.count - 1;
+    NSString *menuTitle = NSLocalizedString(@"Text Encoding", @"");
+    Check([tag containsString:@"Base"] || ![menuTitle isEqual:@"Text Encoding"], [NSString stringWithFormat:@"the menu title is translated (%@)%@", menuTitle, tag]);
+    NSArray *groups = MenuGroups(p, menuTitle);
+    Check([groups isEqual:expectedTitles], [NSString stringWithFormat:@"the menu has its title first, then the encodings in groups between separators (%lu groups)%@",
+                                             (unsigned long)groups.count, tag]);
     Check(p != nil && p.numberOfItems == (NSInteger)count && p.selectedTag == (NSInteger)NSUTF8StringEncoding && p.selectedItem.state == NSControlStateValueOn
           && [bar.encodingTitle isEqual:p.selectedItem.title] && [bar.encodingTitle isEqual:[[EncodingMenuFixture sharedInstance] localizedNameForKey:@"UTF-8 Unicode"]],
           [NSString stringWithFormat:@"the encoding menu, UTF-8 checked (%@, %ld items)%@", bar.encodingTitle, (long)p.numberOfItems, tag]);
@@ -770,7 +836,7 @@ int main(int argc, char **argv) { @autoreleasepool {
                .replace('SPLITMETHOD', fragments['split'] + '\n' + fragments['splitside']).replace('SETTEXTMETHOD', fragments['settext'])
                .replace('FILEDATEMETHOD', fragments['filedate'].replace('[super setFileModificationDate:date];', ''))
                .replace('TOGGLEMETHOD', fragments['toggle']).replace('VALIDATEMETHOD', fragments['validate'])
-               .replace('ENCODINGMENU', encoding_menu_fixture(root)))
+               .replace('ENCODINGMENU', encoding_menu_fixture(root, text['TSEncodingSupport.m'])))
     if not args.mutation:
         checked = [(k, document if k not in ('toggle', 'validate') else text['TSAppDelegate.m'], v) for k, v in originals.items() if k != 'filedate']
         verify_embedded(program, checked)

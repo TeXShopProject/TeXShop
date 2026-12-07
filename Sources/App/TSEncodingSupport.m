@@ -81,6 +81,31 @@ static TSEncoding _availableEncodings[] = {
 };
 
 // List of the supported encodings.
+// The encodings of the encoding menus, in groups by kind in the order of CotEditor's menus.
+// kCFStringEncodingInvalidId ends a group. Each encoding of the list above is in one group.
+static const CFStringEncoding _encodingMenuGroups[] = {
+	kCFStringEncodingUTF8,
+	kCFStringEncodingInvalidId,
+	kCFStringEncodingMacJapanese, kCFStringEncodingDOSJapanese, kCFStringEncodingShiftJIS_X0213_00, kCFStringEncodingEUC_JP,
+	kCFStringEncodingISO_2022_JP,
+	kCFStringEncodingInvalidId,
+	kCFStringEncodingMacRoman, kCFStringEncodingWindowsLatin1,
+	kCFStringEncodingInvalidId,
+	kCFStringEncodingGB_18030_2000, kCFStringEncodingGBK_95, kCFStringEncodingMacChineseTrad, kCFStringEncodingMacChineseSimp,
+	kCFStringEncodingEUC_CN, kCFStringEncodingDOSChineseTrad, kCFStringEncodingDOSChineseSimplif,
+	kCFStringEncodingInvalidId,
+	kCFStringEncodingMacKorean, kCFStringEncodingDOSKorean,
+	kCFStringEncodingInvalidId,
+	kCFStringEncodingISOLatinGreek, kCFStringEncodingMacCyrillic, kCFStringEncodingDOSCyrillic, kCFStringEncodingWindowsCyrillic,
+	kCFStringEncodingDOSRussian, kCFStringEncodingKOI8_R, kCFStringEncodingMacCentralEurRoman,
+	kCFStringEncodingInvalidId,
+	kCFStringEncodingISOLatin1, kCFStringEncodingISOLatin2, kCFStringEncodingISOLatin5, kCFStringEncodingISOLatin9,
+	kCFStringEncodingInvalidId,
+	kCFStringEncodingWindowsLatin2, kCFStringEncodingASCII,
+	kCFStringEncodingInvalidId,
+	kCFStringEncodingUnicode,
+};
+
 static TSEncoding _availableTexworksEncodings[] = {
     { 0, kCFStringEncodingMacRoman }, //			@"MacOSRoman" },
     { 0, kCFStringEncodingISOLatin1}, //			@"IsoLatin" },
@@ -418,20 +443,32 @@ static TSEncoding _availableTexworksEncodings[] = {
 
 - (void)addEncodingsToMenu:(NSMenu *)menu withTarget:(id)aTarget action:(SEL)anAction
 {
-	id item;
-	NSString *name;
-	NSStringEncoding enc;
-	NSInteger i;
-
-	for (i = 0; i < ARRAYSIZE(_availableEncodings); ++i) {
-		enc = _availableEncodings[i].nsEnc;
-		name = [self localizedNameForKey:self.availableEncodingsNames[i]];
-
-		item = [[NSMenuItem alloc] initWithTitle: name action:anAction keyEquivalent:@""];
-		if (aTarget)
-			[item setTarget: aTarget];
-		[item setTag: enc];
-		[menu addItem: item];
+	BOOL added[ARRAYSIZE(_availableEncodings)] = { NO };
+	BOOL separate = NO, addedAny = NO;
+	// The groups, then, in a group of its own, an encoding of the list in none.
+	for (NSUInteger g = 0; g <= ARRAYSIZE(_encodingMenuGroups); ++g) {
+		BOOL rest = g == ARRAYSIZE(_encodingMenuGroups);
+		if (rest || _encodingMenuGroups[g] == kCFStringEncodingInvalidId) {
+			separate = YES;
+			if (! rest)
+				continue;
+		}
+		for (NSUInteger i = 0; i < ARRAYSIZE(_availableEncodings); ++i) {
+			if (added[i] || (! rest && _availableEncodings[i].cfEnc != _encodingMenuGroups[g]))
+				continue;
+			added[i] = YES;
+			// A separator comes only between encodings: not before the first, even after an empty group.
+			if (separate && addedAny)
+				[menu addItem:[NSMenuItem separatorItem]];
+			separate = NO;
+			addedAny = YES;
+			NSString *name = [self localizedNameForKey:self.availableEncodingsNames[i]];
+			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:name action:anAction keyEquivalent:@""];
+			if (aTarget)
+				item.target = aTarget;
+			item.tag = (NSInteger)_availableEncodings[i].nsEnc;
+			[menu addItem:item];
+		}
 	}
 }
 
