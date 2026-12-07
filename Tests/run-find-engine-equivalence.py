@@ -1058,11 +1058,11 @@ def check_document_arguments():
             try:
                 with contextlib.redirect_stderr(told):
                     arguments().parse_args(['--workers', workers])
-                taken = True
-            except SystemExit:
-                taken = False
-            if not taken and f'{workers} is not from 1 to' not in told.getvalue():
-                failures.append(f'--workers {workers} is refused without saying why')
+                taken, code = True, None
+            except SystemExit as stop:
+                taken, code = False, stop.code
+            if not taken and (code != 2 or f'{workers} is not from 1 to' not in told.getvalue()):
+                failures.append(f'--workers {workers} is refused with {code}, not 2 and why')
             if taken != fine:
                 failures.append(f'--workers {workers} is {"taken" if taken else "refused"}')
     return failures
