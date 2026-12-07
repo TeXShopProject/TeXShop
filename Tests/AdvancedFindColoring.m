@@ -4,8 +4,8 @@
 // the marks of OgreKit's differences from the one table, bracket matching in the find field, the message line, the
 // panel and the rule table in every language, with images, and the source's theme, font and TeX coloring in the
 // fields and the rules (light and dark, a change of theme, syntax coloring off; the rules of a theme darker or lighter
-// than the table in the table's text color, with only the marks). Built by
-// Tests/run-advanced-find-coloring.py; no window is ever shown and the defaults stay in memory.
+// than the table in the table's text color, with only the marks; the cells of a rule while and after it is typed
+// in). Built by Tests/run-advanced-find-coloring.py; no window is ever shown and the defaults stay in memory.
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSAdvancedFindPanelController+Private.h"
@@ -770,13 +770,16 @@ static BOOL InTableTextColor(NSAttributedString *cell)
     return cell.length > 0;
 }
 
-/// A mark of an error or of what OgreKit reads otherwise at `index`: underlined, in the color of the mark.
+/// A mark of an error or of what OgreKit reads otherwise at `index`: in the color of the mark, underlined in it with
+/// a single line (an error) or a thick dotted line (what OgreKit reads otherwise).
 static BOOL MarkedAt(NSAttributedString *cell, NSUInteger index, TSSyntaxRole role)
 {
     NSDictionary<NSAttributedStringKey, id> *mark = [[TSAdvancedFindFieldStyle styleForAppearance:[NSAppearance appearanceNamed:NSAppearanceNameAqua]].fieldScheme
                                                       attributesForRole:role];
+    NSNumber *line = role == TSSyntaxRoleInvalid ? @(NSUnderlineStyleSingle) : @(NSUnderlineStyleThick | NSUnderlinePatternDot);
     return index < cell.length && mark.count > 0 && [cell attribute:NSUnderlineColorAttributeName atIndex:index effectiveRange:NULL] == mark[NSUnderlineColorAttributeName]
-        && CellColor(cell, index) == mark[NSForegroundColorAttributeName];
+        && CellColor(cell, index) == mark[NSForegroundColorAttributeName]
+        && [[cell attribute:NSUnderlineStyleAttributeName atIndex:index effectiveRange:NULL] isEqual:line];
 }
 
 /// A theme whose background is dark in a light window, or light in a dark one: its colors, made for its own background,
@@ -873,6 +876,117 @@ static void TestRulesOnTheTable(void)
     [TSAdvancedFindFieldStyle styleDidChange];
     plain(@"coloring off");
     ColorsSyntax = YES;
+    LightTheme = solarized;
+    [TSAdvancedFindFieldStyle styleDidChange];
+    [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
+}
+
+/// A rule's cells after typing in one of them, while the table is light or dark, the theme dark or light: the cell
+/// being typed in keeps its field editor and its text, the other cells of its row take the look of now at once, and a
+/// cell typed in takes it, with its marks, when the typing ends, also with the same text.
+static void TestEditedRules(void)
+{
+    NSAppearance *aqua = [NSAppearance appearanceNamed:NSAppearanceNameAqua], *darkAqua = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    NSDictionary *solarized = LightTheme;
+    LightTheme = Theme(@"Dracula");
+    [TSAdvancedFindFieldStyle styleDidChange];
+    TSMultipleReplaceLibrary *library = nil;
+    TSMultipleReplaceWindowController *window = MakeRuleWindow(&library);
+    TSRegexMultipleReplace *set = window.ruleTable.set;
+    window.ruleTable.set = [[TSRegexMultipleReplace alloc] initWithRules:[set.rules arrayByAddingObject:Rule(@"\\section{a} % b", @"\\emph{$1}", NO, YES)]
+                                                          textualOptions:set.textualOptions regularExpressionOptions:set.regularExpressionOptions
+                                                       replacementSyntax:set.replacementSyntax];
+    NSInteger tex = (NSInteger)window.ruleTable.set.rules.count - 1;
+    NSTableView *table = window.ruleTable.tableView;
+    NSWindow *panel = window.window;
+    [panel.contentView layoutSubtreeIfNeeded];
+    NSInteger findColumn = [table columnWithIdentifier:@"find"], replaceColumn = [table columnWithIdentifier:@"replace"], noteColumn = [table columnWithIdentifier:@"note"];
+    NSTextField *(^fieldAt)(NSInteger, NSInteger) = ^NSTextField *(NSInteger column, NSInteger row) {
+        NSView *cell = [table viewAtColumn:column row:row makeIfNecessary:NO];
+        NSTextField *field = [cell isKindOfClass:[NSTableCellView class]] ? ((NSTableCellView *)cell).textField : (NSTextField *)cell;
+        return [field isKindOfClass:[NSTextField class]] ? field : nil;
+    };
+    NSAttributedString *(^shown)(NSInteger, NSInteger) = ^NSAttributedString *(NSInteger column, NSInteger row) {
+        NSTextField *field = fieldAt(column, row);
+        return field ? field.attributedStringValue : [NSAttributedString new];
+    };
+    // The field editor of the cell that is being typed in, or nil.
+    NSTextView *(^editor)(NSInteger, NSInteger) = ^NSTextView *(NSInteger column, NSInteger row) {
+        id responder = panel.firstResponder;
+        NSTextField *field = fieldAt(column, row);
+        return [responder isKindOfClass:[NSTextView class]] && field && ((NSTextView *)responder).delegate == (id)field ? responder : nil;
+    };
+    void (^begin)(NSInteger, NSInteger) = ^(NSInteger column, NSInteger row) {
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+        [panel makeFirstResponder:table];
+        [table editColumn:column row:row withEvent:nil select:YES];
+    };
+    void (^end)(void) = ^{
+        [panel makeFirstResponder:table];
+        [table deselectAll:nil];
+    };
+    BOOL (^themed)(NSAttributedString *, NSDictionary *) = ^BOOL(NSAttributedString *teXRule, NSDictionary *theme) { // \section{a} % b or \emph{$1}
+        return SameColor(CellColor(teXRule, 0), ThemeColor(theme, @"SyntaxCommand"));
+    };
+
+    // Typing nothing in a cell keeps its marks: \h in the pattern, $2 in the replacement (a light table, Dracula).
+    struct { NSInteger column; NSUInteger index; TSSyntaxRole role; NSString *name; } marks[] = {
+        {findColumn, 6, TSSyntaxRoleRegexIncompatible, @"\\h of the pattern"}, {replaceColumn, 2, TSSyntaxRoleInvalid, @"$2 of the replacement"}};
+    for (size_t i = 0; i < sizeof marks / sizeof marks[0]; i++) {
+        TSRegexMultipleReplace *before = window.ruleTable.set;
+        [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+        Check(MarkedAt(shown(marks[i].column, 0), marks[i].index, marks[i].role), [NSString stringWithFormat:@"%@ is marked in a selected row", marks[i].name]);
+        begin(marks[i].column, 0);
+        Check(editor(marks[i].column, 0) != nil, [NSString stringWithFormat:@"%@: the cell is typed in", marks[i].name]);
+        [panel makeFirstResponder:table];
+        Check(!editor(marks[i].column, 0) && MarkedAt(shown(marks[i].column, 0), marks[i].index, marks[i].role)
+              && SameColor(CellColor(shown(marks[i].column, 0), 0), NSColor.labelColor),
+              [NSString stringWithFormat:@"%@ keeps its mark after typing nothing in it", marks[i].name]);
+        [table deselectAll:nil];
+        Check(MarkedAt(shown(marks[i].column, 0), marks[i].index, marks[i].role) && window.ruleTable.set == before,
+              [NSString stringWithFormat:@"%@ keeps its mark when the row is no longer selected, and the set is not saved again", marks[i].name]);
+    }
+
+    // The description is typed in while the table turns light: the find and replacement cells of its row take the
+    // table's text color at once, and keep it after the typing ends.
+    NSApp.appearance = darkAqua;
+    Check(themed(shown(findColumn, tex), DarkTheme) && themed(shown(replaceColumn, tex), DarkTheme), @"a dark table colors the TeX rule");
+    begin(noteColumn, tex);
+    NSTextView *typing = editor(noteColumn, tex);
+    NSApp.appearance = aqua;
+    Check(typing && editor(noteColumn, tex) == typing, @"the description being typed in keeps its field editor when the table turns light");
+    Check(InTableTextColor(shown(findColumn, tex)) && InTableTextColor(shown(replaceColumn, tex)),
+          @"the find and replacement cells of the row whose description is typed in take the table's text color at once");
+    end();
+    Check(InTableTextColor(shown(findColumn, tex)) && InTableTextColor(shown(replaceColumn, tex)),
+          @"and keep it after the typing ends and the row is no longer selected");
+
+    // The find cell is typed in while the table turns dark: it keeps its field editor and the text typed, the
+    // replacement takes the theme's colors at once, and the find cell takes them when the typing ends with the same text.
+    begin(findColumn, tex);
+    typing = editor(findColumn, tex);
+    [typing setSelectedRange:NSMakeRange(typing.string.length, 0)];
+    [typing insertText:@"Z" replacementRange:NSMakeRange(typing.string.length, 0)];
+    NSApp.appearance = darkAqua;
+    Check(typing && editor(findColumn, tex) == typing && [typing.string isEqualToString:@"\\section{a} % bZ"],
+          @"the find cell being typed in keeps its field editor and the text typed when the table turns dark");
+    Check(themed(shown(replaceColumn, tex), DarkTheme), @"the replacement cell of the row being typed in takes the theme's colors at once");
+    [typing deleteBackward:nil];
+    end();
+    Check(!editor(findColumn, tex) && themed(shown(findColumn, tex), DarkTheme) && themed(shown(replaceColumn, tex), DarkTheme)
+          && [window.ruleTable.set.rules[(NSUInteger)tex].findString isEqualToString:@"\\section{a} % b"],
+          @"the find cell typed in takes the theme's colors when the typing ends with the same text");
+
+    // The same with the replacement cell, the table turning light.
+    begin(replaceColumn, tex);
+    typing = editor(replaceColumn, tex);
+    NSApp.appearance = aqua;
+    Check(typing && editor(replaceColumn, tex) == typing && InTableTextColor(shown(findColumn, tex)),
+          @"the replacement cell being typed in keeps its field editor; the find cell takes the table's text color at once");
+    end();
+    Check(InTableTextColor(shown(replaceColumn, tex)) && InTableTextColor(shown(findColumn, tex)),
+          @"the replacement cell typed in takes the table's text color when the typing ends");
+
     LightTheme = solarized;
     [TSAdvancedFindFieldStyle styleDidChange];
     [NSFileManager.defaultManager removeItemAtURL:library.directory error:NULL];
@@ -1045,6 +1159,7 @@ int main(int argc, const char *argv[])
             TestThemedFields();
             TestThemedRules();
             TestRulesOnTheTable();
+            TestEditedRules();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"layout"]) {
             TestMessagesFit(language);

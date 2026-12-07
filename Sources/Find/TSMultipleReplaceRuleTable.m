@@ -178,21 +178,45 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
 {
     NSTableView *table = self.tableView;
     NSMutableIndexSet *rows = [NSMutableIndexSet indexSetWithIndexesInRange:NSMakeRange(0, (NSUInteger)table.numberOfRows)];
-    // The text being typed keeps its field editor.
-    id responder = table.window.firstResponder;
-    if ([responder isKindOfClass:[NSText class]] && [((NSText *)responder).delegate isKindOfClass:[NSView class]]) {
-        NSInteger edited = [table rowForView:(NSView *)((NSText *)responder).delegate];
-        if (edited >= 0)
-            [rows removeIndex:(NSUInteger)edited];
-    }
     NSMutableIndexSet *columns = [NSMutableIndexSet indexSet];
     for (NSString *identifier in @[TSColumnFind, TSColumnReplace]) {
         NSInteger column = [table columnWithIdentifier:identifier];
         if (column >= 0)
             [columns addIndex:(NSUInteger)column];
     }
+    // The cell being typed in keeps its field editor (it takes the look of now when the typing ends). The other cells of
+    // its row take the look of now in place: making a cell of that row again would end the typing.
+    NSInteger editedRow = -1, editedColumn = -1;
+    id responder = table.window.firstResponder;
+    if ([responder isKindOfClass:[NSText class]] && [((NSText *)responder).delegate isKindOfClass:[NSView class]]) {
+        NSView *edited = (NSView *)((NSText *)responder).delegate;
+        editedRow = [table rowForView:edited];
+        editedColumn = [table columnForView:edited];
+    }
+    if (editedRow >= 0)
+        [rows removeIndex:(NSUInteger)editedRow];
     if (rows.count > 0 && columns.count > 0)
         [table reloadDataForRowIndexes:rows columnIndexes:columns];
+    if (editedRow >= 0)
+        [columns enumerateIndexesUsingBlock:^(NSUInteger column, BOOL *stop) {
+            if ((NSInteger)column == editedColumn)
+                return;
+            NSView *cell = [table viewAtColumn:(NSInteger)column row:editedRow makeIfNecessary:NO];
+            NSTextField *field = [cell isKindOfClass:[NSTableCellView class]] ? ((NSTableCellView *)cell).textField : nil;
+            if (field)
+                [self restyleField:field row:editedRow];
+        }];
+}
+
+/// Gives a find or replacement cell's field the text of its rule as it is shown now.
+- (void)restyleField:(NSTextField *)field row:(NSInteger)row
+{
+    if (row < 0 || (NSUInteger)row >= self.set.rules.count)
+        return;
+    NSString *identifier = field.identifier;
+    BOOL find = [identifier isEqualToString:TSColumnFind];
+    if (find || [identifier isEqualToString:TSColumnReplace])
+        field.attributedStringValue = [self cellTextOfRule:self.set.rules[(NSUInteger)row] find:find];
 }
 
 - (void)changeRules:(NSArray<TSRegexReplacementRule *> *)rules
@@ -328,13 +352,20 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
     return styled ?: [[NSAttributedString alloc] initWithString:string attributes:attributes];
 }
 
+/// The text of a rule's find (`find` YES) or replacement cell, as it is shown.
+- (NSAttributedString *)cellTextOfRule:(TSRegexReplacementRule *)rule find:(BOOL)find
+{
+    NSDictionary<NSAttributedStringKey, id> *plain = @{NSFontAttributeName: [NSFont monospacedSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular],
+                                                      NSForegroundColorAttributeName: rule.enabled ? NSColor.labelColor : NSColor.tertiaryLabelColor};
+    return [self styledString:find ? rule.findString : rule.replaceString ofRule:rule
+                        field:find ? TSMultipleReplaceRuleFieldFind : TSMultipleReplaceRuleFieldReplace options:[self.set optionsForRule:rule] attributes:plain];
+}
+
 - (nullable NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(nullable NSTableColumn *)column row:(NSInteger)row
 {
     TSRegexReplacementRule *rule = self.set.rules[(NSUInteger)row];
     NSString *identifier = column.identifier;
     TSRegexFindOptions options = [self.set optionsForRule:rule];
-    NSDictionary *plain = @{NSFontAttributeName: [NSFont monospacedSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular],
-                            NSForegroundColorAttributeName: rule.enabled ? NSColor.labelColor : NSColor.tertiaryLabelColor};
     if ([identifier isEqualToString:TSColumnEnabled])
         return [self checkBoxIdentifier:identifier on:rule.enabled];
     if ([identifier isEqualToString:TSColumnRegex])
@@ -344,13 +375,13 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
         return [self badgeIdentifier:identifier on:!(options & TSRegexFindIgnoreCase)];
     if ([identifier isEqualToString:TSColumnFind]) {
         NSTextField *field = [self fieldIdentifier:identifier];
-        field.attributedStringValue = [self styledString:rule.findString ofRule:rule field:TSMultipleReplaceRuleFieldFind options:options attributes:plain];
+        field.attributedStringValue = [self cellTextOfRule:rule find:YES];
         field.placeholderString = TSAdvancedFindLocalized(@"MultipleReplace.Column.Find", @"Find");
         return [self findCellWithField:field problem:self.problems[@(row)]];
     }
     if ([identifier isEqualToString:TSColumnReplace]) {
         NSTextField *field = [self fieldIdentifier:identifier];
-        field.attributedStringValue = [self styledString:rule.replaceString ofRule:rule field:TSMultipleReplaceRuleFieldReplace options:options attributes:plain];
+        field.attributedStringValue = [self cellTextOfRule:rule find:NO];
         return [TSMultipleReplaceRuleTable cellWithControl:field];
     }
     if ([identifier isEqualToString:TSColumnNote]) {
@@ -452,10 +483,13 @@ static TSRegexReplacementRule *TSRuleWith(TSRegexReplacementRule *rule, NSString
         return;
     TSRegexReplacementRule *rule = self.set.rules[(NSUInteger)row];
     NSString *text = field.stringValue, *identifier = field.identifier;
-    [self replaceRuleAtIndex:(NSUInteger)row withRule:TSRuleWith(rule,
-        [identifier isEqualToString:TSColumnFind] ? text : nil,
-        [identifier isEqualToString:TSColumnReplace] ? text : nil, nil, nil, nil,
+    BOOL find = [identifier isEqualToString:TSColumnFind], replace = [identifier isEqualToString:TSColumnReplace];
+    [self replaceRuleAtIndex:(NSUInteger)row withRule:TSRuleWith(rule, find ? text : nil, replace ? text : nil, nil, nil, nil,
         [identifier isEqualToString:TSColumnNote] ? text : nil)];
+    // The field editor leaves the text without its colors and marks, and the theme or the appearance may have changed
+    // while it was typed in: a cell that the change did not make again takes the look of now, also when its text is the same.
+    if ((find || replace) && [self.tableView rowForView:field] == row)
+        [self restyleField:field row:row];
 }
 
 #pragma mark Dragging
