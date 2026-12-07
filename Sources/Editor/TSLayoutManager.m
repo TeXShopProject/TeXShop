@@ -36,6 +36,7 @@
 #import "globals.h"
 #import "TSLayoutManager.h"
 #import "TSInvisibleCharacters.h"
+#import "TSThemeSystemColor.h"
 
 // Gives control characters the width of the marker drawn over them.
 @interface TSControlCharacterTypesetter : NSATSTypesetter
@@ -68,7 +69,12 @@
 
 @end
 
-@implementation TSLayoutManager
+@implementation TSLayoutManager {
+    /// In the drawing under way: the appearance as which the selection of the view, not in use, is drawn
+    /// (TSThemeFillBackground), or nil; and the color the selected glyphs drawn now are given there, or nil.
+    NSAppearance *_Nullable inactiveSelectionAppearance;
+    NSColor *_Nullable inactiveSelectionTextColor;
+}
 - (id)init
 {
 	self = [super init];
@@ -170,16 +176,37 @@
 // selection) and under the text; they are not attributes, so nothing underneath is overwritten or lost.
 - (void)drawBackgroundForGlyphRange:(NSRange)glyphsToShow atPoint:(NSPoint)origin
 {
+    inactiveSelectionAppearance = nil;
 	[super drawBackgroundForGlyphRange:glyphsToShow atPoint:origin];
 	[TSAdvancedFindHighlights drawInLayoutManager:self forGlyphRange:glyphsToShow atPoint:origin];
+}
+
+// The selection of a view that is not the one in use is drawn as a window of its theme's kind draws it
+// (TSThemeFillBackground): its gray here, its selected text color in -drawGlyphsForGlyphRange:atPoint:.
+- (void)fillBackgroundRectArray:(const NSRect *)rectArray count:(NSUInteger)rectCount forCharacterRange:(NSRange)charRange color:(NSColor *)color
+{
+    NSAppearance *_Nullable appearance = TSThemeFillBackground(self.firstTextView, nil, color, ^(NSColor *ground) {
+        [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:ground];
+    });
+    if (appearance != nil)
+        inactiveSelectionAppearance = appearance;
 }
 
 - (void)drawGlyphsForGlyphRange:(NSRange)inGlyphRange atPoint:(NSPoint)inContainerOrigin
 {
     markerCache = [NSMutableDictionary dictionary];
+    NSTextView *view = self.firstTextView;
+    NSColor *_Nullable selectedText = TSThemeInactiveSelectedTextColor(view, inactiveSelectionAppearance);
     [TSAdvancedFindHighlights drawGlyphsInLayoutManager:self forGlyphRange:inGlyphRange drawing:^(NSRange glyphs, BOOL matchText) {
         self->drawingMatchText = matchText;
-        [self drawGlyphsAndMarkersForGlyphRange:glyphs atPoint:inContainerOrigin];
+        if (selectedText == nil)
+            [self drawGlyphsAndMarkersForGlyphRange:glyphs atPoint:inContainerOrigin];
+        else
+            TSThemeDrawBySelection(self, view, glyphs, ^(NSRange part, BOOL selected) {
+                self->inactiveSelectionTextColor = selected ? selectedText : nil;
+                [self drawGlyphsAndMarkersForGlyphRange:part atPoint:inContainerOrigin];
+            });
+        self->inactiveSelectionTextColor = nil;
         self->drawingMatchText = NO;
     }];
     markerCache = nil;
@@ -190,6 +217,8 @@
 {
     if (drawingMatchText)
         CGContextSetFillColorWithColor(context, TSAdvancedFindHighlights.matchTextColor.CGColor);
+    else if (inactiveSelectionTextColor != nil)
+        CGContextSetFillColorWithColor(context, inactiveSelectionTextColor.CGColor);
     [super showCGGlyphs:glyphs positions:positions count:glyphCount font:font textMatrix:textMatrix attributes:attributes inContext:context];
 }
 

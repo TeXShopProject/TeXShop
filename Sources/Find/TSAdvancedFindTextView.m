@@ -4,6 +4,7 @@
 #import "TSAdvancedFindHighlights.h"
 #import "TSAdvancedFindPanelController.h"
 #import "TSFindInterface.h"
+#import "TSThemeSystemColor.h"
 
 // FindMethodKey and ConvertLFKey of globals.m: the Find sources are built without the rest of TeXShop in the tests.
 static NSString *const TSFindMethodKey = @"FindMethod";
@@ -28,19 +29,46 @@ TSAdvancedFindController *_Nullable TSAdvancedFindControllerForFindMethod(void)
 @implementation TSAdvancedFindLayoutManager {
     /// Drawing the glyphs where the text of a match shows: in matchTextColor.
     BOOL _drawingMatchText;
+    /// The color the selected glyphs drawn now are given where the selection is drawn as a window of the theme's kind
+    /// draws it, or nil.
+    NSColor *_Nullable _inactiveSelectionTextColor;
 }
 
 - (void)drawBackgroundForGlyphRange:(NSRange)glyphsToShow atPoint:(NSPoint)origin
 {
+    _inactiveSelectionAppearance = nil;
     [super drawBackgroundForGlyphRange:glyphsToShow atPoint:origin];
     [TSAdvancedFindHighlights drawInLayoutManager:self forGlyphRange:glyphsToShow atPoint:origin];
 }
 
+// The selection of a view that is not the one in use is drawn as a window of its theme's kind draws it
+// (TSThemeFillBackground), by the text color the theme gave the view: its gray here, its selected text color in
+// -drawGlyphsForGlyphRange:atPoint:.
+- (void)fillBackgroundRectArray:(const NSRect *)rectArray count:(NSUInteger)rectCount forCharacterRange:(NSRange)charRange color:(NSColor *)color
+{
+    NSTextView *view = self.firstTextView;
+    NSColor *_Nullable themeText = [view isKindOfClass:TSAdvancedFindTextView.class] ? ((TSAdvancedFindTextView *)view).themeTextColor : nil;
+    NSAppearance *_Nullable appearance = TSThemeFillBackground(view, themeText, color, ^(NSColor *ground) {
+        [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:ground];
+    });
+    if (appearance != nil)
+        _inactiveSelectionAppearance = appearance;
+}
+
 - (void)drawGlyphsForGlyphRange:(NSRange)glyphsToShow atPoint:(NSPoint)origin
 {
+    NSTextView *view = self.firstTextView;
+    NSColor *_Nullable selectedText = TSThemeInactiveSelectedTextColor(view, _inactiveSelectionAppearance);
     [TSAdvancedFindHighlights drawGlyphsInLayoutManager:self forGlyphRange:glyphsToShow drawing:^(NSRange glyphs, BOOL matchText) {
         self->_drawingMatchText = matchText;
-        [super drawGlyphsForGlyphRange:glyphs atPoint:origin];
+        if (selectedText == nil)
+            [super drawGlyphsForGlyphRange:glyphs atPoint:origin];
+        else
+            TSThemeDrawBySelection(self, view, glyphs, ^(NSRange part, BOOL selected) {
+                self->_inactiveSelectionTextColor = selected ? selectedText : nil;
+                [super drawGlyphsForGlyphRange:part atPoint:origin];
+            });
+        self->_inactiveSelectionTextColor = nil;
         self->_drawingMatchText = NO;
     }];
 }
@@ -50,6 +78,8 @@ TSAdvancedFindController *_Nullable TSAdvancedFindControllerForFindMethod(void)
 {
     if (_drawingMatchText)
         CGContextSetFillColorWithColor(context, TSAdvancedFindHighlights.matchTextColor.CGColor);
+    else if (_inactiveSelectionTextColor != nil)
+        CGContextSetFillColorWithColor(context, _inactiveSelectionTextColor.CGColor);
     [super showCGGlyphs:glyphs positions:positions count:glyphCount font:font textMatrix:textMatrix attributes:attributes inContext:context];
 }
 
@@ -166,6 +196,14 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
     // following new output while a document's Replace All holds its own.
     if (!self.refusesReplacing)
         TSAdvancedFindHoldScrollsOf(self);
+}
+
+// The theme's text color is the one the view is given; -textColor answers the color of the first character, which in
+// the console may be the red of an error.
+- (void)setTextColor:(nullable NSColor *)textColor
+{
+    _themeTextColor = textColor;
+    [super setTextColor:textColor];
 }
 
 - (nullable TSAdvancedFindController *)findController

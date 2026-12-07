@@ -28,6 +28,9 @@ NS_SWIFT_NAME(AdvancedFindLayoutManager)
 @interface TSAdvancedFindLayoutManager : NSLayoutManager <TSAdvancedFindHighlightDrawing>
 /// Gives `textView` this layout manager, keeping its settings, unless its layout manager draws the highlights already.
 + (void)installInTextView:(NSTextView *)textView;
+/// In the drawing under way, the appearance as which the selection of the view, not in use, is drawn: that of a window
+/// of the theme's kind, where it is not the window's (TSThemeInactiveSelectionAppearance); otherwise nil.
+@property (nonatomic, readonly, nullable) NSAppearance *inactiveSelectionAppearance;
 @end
 
 @interface TSAdvancedFindController (TextViews)
@@ -58,6 +61,9 @@ NS_SWIFT_NAME(AdvancedFindTextView)
 @interface TSAdvancedFindTextView : NSTextView <TSAdvancedFindTarget>
 /// TSAdvancedFindControllerForFindMethod(): nil unless the find method is the Advanced Find panel.
 @property (nonatomic, readonly, nullable) TSAdvancedFindController *findController;
+/// The text color last given to the view (-setTextColor:): the theme's, which -textColor need not be in a text of many
+/// colors, as it answers the color of the first character.
+@property (nonatomic, readonly, nullable) NSColor *themeTextColor;
 /// Set in the nib for the console and the log. NO: replacing follows -isEditable.
 @property (nonatomic) BOOL refusesReplacing;
 @end
