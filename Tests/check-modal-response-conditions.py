@@ -7,7 +7,7 @@ constant: `if (result == NSModalResponseOK)`. The same holds for the answers of 
 the others).
 
 The Objective-C and C sources, the .inc files they include among them, are read as tokens, with lines joined at a
-backslash, and comments, strings and character constants left out. A constant counts as tested by itself when, once
+backslash (spaces after it too), and comments, strings and character constants left out. A constant counts as tested by itself when, once
 the parentheses around it alone are taken away, it is the operand of `!`, or, with no operator that binds more
 tightly (comparison, arithmetic, bitwise) on either side, the whole condition of `if` or `while`, an operand of `&&` or
 `||`, or the condition of `?:`. As a value it is fine: `return ok ? NSModalResponseOK : NSModalResponseCancel`,
@@ -53,6 +53,7 @@ FOUND = [
     r'if (x /* why */ && NSOKButton) go();',
     r'if (!NSModalResponseOK == result) save();',
     'if (result != NSModalResponseAbort && \\\n    NSModalResponseOK) save();',
+    'if (result != NSModalResponseAbort && \\ \t\n    NSModalResponseOK) save();',
     r'return (NSModalResponseOK) && ready;',
 ]
 FINE = [
@@ -73,13 +74,15 @@ FINE = [
     r'NSLog(@"if (NSModalResponseOK)");',
     r'''char c = '"'; if (result == NSModalResponseOK) save();''',
     '// a comment carried on \\\nif (NSModalResponseOK) return YES;\nif (result == NSModalResponseOK) save();',
+    '// a comment carried on \\ \nif (NSModalResponseOK) return YES;\nif (result == NSModalResponseOK) save();',
 ]
 
 
 def findings(text):
     """(line, description) of each constant tested by itself in the source `text`."""
-    # A backslash at the end of a line joins it to the next, also in a comment; the offsets stay those of `text`.
-    joined = text.replace('\\\n', ' \x01')
+    # A backslash at the end of a line joins it to the next, also in a comment and, as Clang does, with spaces or
+    # tabs after it; the offsets stay those of `text`.
+    joined = re.sub(r'\\[ \t]*\n', lambda m: ' ' * (len(m.group(0)) - 1) + '\x01', text)
     # A comment becomes spaces, a string or character constant a value.
     blank = lambda m: re.sub(r'[^\n]', ' ', m.group(0))
     code = SKIPPED.sub(lambda m: blank(m) if m.group(0).startswith('/') else '_' + blank(m)[1:], joined).replace('\x01', ' ')
