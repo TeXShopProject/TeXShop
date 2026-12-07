@@ -882,9 +882,12 @@ enum RootCommand
 // sync in its Preview.
 @property (strong) NSColor *reverseSyncColor;
 // The color of the text on the mark of the reverse sync: black or white, whichever reads there (when both do, the one
-// farther from the theme's text color). A mark of nearly the color of the background is underlined in it too.
+// farther from the theme's text color). A mark of nearly the color of the background, or of the highlight of the active
+// line while it is on, is underlined in it too.
 @property (strong) NSColor *reverseSyncTextColor;
-@property (assign) BOOL reverseSyncUnderlined;
+@property (assign) BOOL reverseSyncNearBackground, reverseSyncNearActiveLine;
+// The selection the reverse sync marked; location NSNotFound until the sync selects it.
+@property (assign) NSRange reverseSyncRange;
 @property (strong) NSColor *invisibleCharacterColor;
 @property (strong) NSColor *imageForegroundColor;
 @property (strong) NSColor *imageBackgroundColor;
@@ -1329,6 +1332,8 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void) applySourceSelectionColorToTextView: (NSTextView *)aTextView;
 // Marks the selection of a source view of this document as the reverse sync does, in the color of this document's theme.
 - (void) applyReverseSyncColorToTextView: (NSTextView *)aTextView;
+- (void) refreshReverseSyncMark;
+- (void) reverseSyncSelectionDidChangeIn: (NSTextView *)aTextView;
 // Hands the color of the invisible characters to the layout managers that draw them for this document.
 - (void) applyInvisibleCharacterColor;
 // Takes the colors of the Preview from the theme's colors: its sync mark and the colors of the images copied from it.

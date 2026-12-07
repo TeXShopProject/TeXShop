@@ -82,7 +82,9 @@ __ACCEPTS__
 @property (strong) NSColor *sourceSelectionColor;
 // The color of the reverse sync's mark, which the theme of the document gives.
 @property (strong) NSColor *reverseSyncColor, *reverseSyncTextColor;
-@property (assign) BOOL reverseSyncUnderlined;
+@property (assign) BOOL reverseSyncNearBackground, reverseSyncNearActiveLine;
+@property (assign) NSRange reverseSyncRange;
+@property BOOL syntaxcolorEntry, blockCursor;
 @end
 @implementation Document
 - (id)textView { return textView; }

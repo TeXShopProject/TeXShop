@@ -6984,6 +6984,7 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
 - (void)textViewDidChangeSelection:(NSNotification *)inNotification
 {
 	[self colorAfterMarkedTextEnds];
+	[self reverseSyncSelectionDidChangeIn: [inNotification object]];
 	// The selection of each part of the source is kept for the next launch (#71).
 	if ([inNotification object] == textView1 || [inNotification object] == textView2) {
 		[self invalidateRestorableState];
@@ -9718,6 +9719,7 @@ if (! useFullSplitWindow) {
     [sender setState: self.syntaxcolorEntry];
     if ((self.blockCursor) && (! self.syntaxcolorEntry))
        self.blockCursor = NO;
+    [self refreshReverseSyncMark];
    
     if (self.syntaxcolorEntry)
         [self cursorMoved: textView];
@@ -9735,6 +9737,7 @@ if (! useFullSplitWindow) {
     [sender setState: self.blockCursor];
     if ((self.blockCursor) && (! self.syntaxcolorEntry))
        self.syntaxcolorEntry = YES;
+    [self refreshReverseSyncMark];
     [self cursorMoved: textView];
     [self refreshExperimentCurrentLine];
  }
@@ -11180,6 +11183,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 		[self applySourceSelectionColorToTextView: marked];
 	textSelectionYellow = value;
 	_reverseSyncTextView = value ? textView : nil;
+	self.reverseSyncRange = NSMakeRange(NSNotFound, 0);
 }
 
 

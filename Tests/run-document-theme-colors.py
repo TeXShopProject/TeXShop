@@ -116,8 +116,24 @@ MUTATIONS = {
     # The mark does not take the color chosen for its text.
     'mark-text-not-applied': [(COLOR, '        attributes[NSForegroundColorAttributeName] = textColor;\n', '        (void)textColor;\n')],
     # A mark of the color of the background: not underlined, or every mark underlined; underlined in another color.
-    'mark-not-underlined': [(COLOR, '    self.reverseSyncUnderlined = underlined;\n', '    self.reverseSyncUnderlined = NO;\n')],
-    'mark-always-underlined': [(COLOR, '    self.reverseSyncUnderlined = underlined;\n', '    self.reverseSyncUnderlined = YES;\n')],
+    'mark-not-underlined': [(COLOR, '    self.reverseSyncNearBackground = near(myColor, background);\n', '    self.reverseSyncNearBackground = NO;\n')],
+    'mark-always-underlined': [(COLOR, '    self.reverseSyncNearBackground = near(myColor, background);\n', '    self.reverseSyncNearBackground = YES;\n')],
+    # The highlight of the active line: not compared, or its underline kept while the highlight is off or the block
+    # cursor takes its place, or not looked at again when either is turned on or off.
+    'active-line-not-compared': [(COLOR, '    self.reverseSyncNearActiveLine = near(myColor, self.EntryColorAttribute[NSBackgroundColorAttributeName]);\n',
+                                  '    self.reverseSyncNearActiveLine = NO;\n')],
+    'active-line-off-underlined': [(COLOR, '(self.reverseSyncNearActiveLine && self.syntaxcolorEntry && !self.blockCursor)', '(self.reverseSyncNearActiveLine && !self.blockCursor)')],
+    'block-cursor-underlined': [(COLOR, '(self.reverseSyncNearActiveLine && self.syntaxcolorEntry && !self.blockCursor)', '(self.reverseSyncNearActiveLine && self.syntaxcolorEntry)')],
+    'refresh-does-nothing': [(COLOR, '    if (![self textSelectionYellow] || marked == nil)\n        return;\n    [self applySourceSelectionColorToTextView: marked];',
+                              '    if (YES)\n        return;\n    [self applySourceSelectionColorToTextView: marked];')],
+    'entry-toggle-no-refresh': [(DOCUMENT, '       self.blockCursor = NO;\n    [self refreshReverseSyncMark];\n', '       self.blockCursor = NO;\n')],
+    'block-toggle-no-refresh': [(DOCUMENT, '       self.syntaxcolorEntry = YES;\n    [self refreshReverseSyncMark];\n', '       self.syntaxcolorEntry = YES;\n')],
+    # Another change of the selection (Select All from the menu): the mark stays; the sync's own selection ends it; a
+    # second sync keeps the first one's selection; the change is not passed on.
+    'select-all-keeps-mark': [(COLOR, '    else if (!NSEqualRanges(selected, self.reverseSyncRange))\n        [self endReverseSyncSelection];', '    else if (!NSEqualRanges(selected, self.reverseSyncRange))\n        ;')],
+    'sync-selection-ends-mark': [(COLOR, '        self.reverseSyncRange = selected;\n', '        [self endReverseSyncSelection];\n')],
+    'sync-keeps-former-range': [(DOCUMENT, '\tself.reverseSyncRange = NSMakeRange(NSNotFound, 0);\n', '')],
+    'selection-change-not-passed': [(DOCUMENT, '\t[self reverseSyncSelectionDidChangeIn: [inNotification object]];\n', '')],
     'underline-in-other-color': [(COLOR, 'attributes[NSUnderlineColorAttributeName] = textColor ?: NSColor.textColor;', 'attributes[NSUnderlineColorAttributeName] = NSColor.redColor;')],
     # The underline stays on the selection after the mark ends, on a mark kept into a theme whose mark differs from its
     # background, and on a part of a split marked before when another part is marked.
@@ -209,6 +225,16 @@ def check_sources():
         for use in uses:
             if use not in code:
                 failures.append(f'{path} does not read {use}')
+    # A change of the selection of the source reaches the mark; so does turning the highlight of the active line or the
+    # block cursor on or off.
+    code = live(text[DOCUMENT])
+    for start, call in (('- (void)textViewDidChangeSelection:(NSNotification *)inNotification', '[self reverseSyncSelectionDidChangeIn: [inNotification object]];'),
+                        ('- (IBAction)toggleSyntaxColorEntry:sender', '[self refreshReverseSyncMark];'),
+                        ('- (IBAction)toggleBlockCursor:sender', '[self refreshReverseSyncMark];')):
+        at = code.find(start)
+        body = code[at:code.find('\n}', at)] if at >= 0 else ''
+        if call not in body:
+            failures.append(f'{DOCUMENT}: {start.split(")")[1].split(":")[0]} does not call {call}')
     # A Preview that changes between light and dark tells its document, which recolors itself if nothing else does.
     for path in (PDFKIT, PDFVIEW):
         code = live(text[path])
@@ -223,7 +249,8 @@ check_sources()
 change_colors = '\n'.join(method(text[COLOR], s) for s in [
     '- (void) applySourceSelectionColorToTextView: (NSTextView *)aTextView', '- (void) applyReverseSyncColorToTextView: (NSTextView *)aTextView',
     '- (void) applyInvisibleCharacterColor', '- (void) applyPreviewColorsFromDictionary: (NSDictionary *)colorDictionary dark: (BOOL)withDarkColors',
-    '- (void) previewDidChangeEffectiveAppearance', '- (void) endReverseSyncSelection', '- (void)changeColors: (BOOL)toDark;',
+    '- (void) previewDidChangeEffectiveAppearance', '- (void) endReverseSyncSelection', '- (void) refreshReverseSyncMark',
+    '- (void) reverseSyncSelectionDidChangeIn: (NSTextView *)aTextView', '- (void)changeColors: (BOOL)toDark;',
     '- (void) changeColorsUsingDictionary: (NSDictionary *)colorDictionary', '- (void) changeColorsFromNotification:(NSNotification *)notification'])
 window_theme = '\n'.join(method(text[WINDOW], s) for s in [
     '- (NSDictionary *) themeColorsForDark: (BOOL)dark', '- (BOOL) sourceIsDark', '- (void) setWindowTheme: (NSString *)title',
@@ -334,7 +361,9 @@ NSDictionary *TSWindowThemeColors(NSString *title) { return Themes[title]; }
 @property (strong) NSColor *sourceSelectionColor;
 @property (strong) NSColor *sourceThemeBackgroundColor;
 @property (strong) NSColor *reverseSyncColor, *reverseSyncTextColor;
-@property (assign) BOOL reverseSyncUnderlined;
+@property (assign) BOOL reverseSyncNearBackground, reverseSyncNearActiveLine;
+@property (assign) NSRange reverseSyncRange;
+@property BOOL syntaxcolorEntry, blockCursor;
 @property (strong) NSColor *invisibleCharacterColor;
 @property (strong) NSColor *imageForegroundColor;
 @property (strong) NSColor *imageBackgroundColor;
@@ -357,6 +386,10 @@ NSDictionary *TSWindowThemeColors(NSString *title) { return Themes[title]; }
 - (NSDictionary *)themeColorsForDark:(BOOL)dark;
 - (NSDictionary *)reloadWindowTheme;
 - (void)setTextSelectionYellow:(BOOL)value;
+- (BOOL)textSelectionYellow;
+- (void)endReverseSyncSelection;
+- (void)refreshReverseSyncMark;
+- (void)reverseSyncSelectionDidChangeIn:(NSTextView *)aTextView;
 @end
 // The document whose theme was applied last and its color of the invisible characters; only mutations read them.
 TSDocument *TSTestLastThemed;
@@ -687,10 +720,13 @@ static void CheckReverseSync(TSDocument *doc, Expected e, NSString *theme, BOOL 
     Check(Same(onMark, doc.reverseSyncTextColor),
           [NSString stringWithFormat:@"%@: the mark draws its text in that color, not the text color of the system's selection (%@)", who,
            doc->textView.selectedTextAttributes[NSForegroundColorAttributeName]]);
-    // A mark that hardly differs from the background is underlined in the color of its text; no other is.
-    BOOL underline = Difference(e.reverse, e.background) < 20;
+    // A mark that hardly differs from the background, or from the highlight of the active line while that is drawn, is
+    // underlined in the color of its text; no other is.
+    NSColor *activeLine = doc.EntryColorAttribute[NSBackgroundColorAttributeName];
+    BOOL nearBackground = Difference(e.reverse, e.background) < 20, nearLine = activeLine != nil && Difference(e.reverse, activeLine) < 20;
+    BOOL underline = nearBackground || (nearLine && doc.syntaxcolorEntry && !doc.blockCursor);
     NSDictionary *selected = doc->textView.selectedTextAttributes;
-    Check(doc.reverseSyncUnderlined == underline && (underline ? [selected[NSUnderlineStyleAttributeName] integerValue] == NSUnderlineStyleThick
+    Check(doc.reverseSyncNearBackground == nearBackground && doc.reverseSyncNearActiveLine == nearLine && (underline ? [selected[NSUnderlineStyleAttributeName] integerValue] == NSUnderlineStyleThick
                                                                  && Same(selected[NSUnderlineColorAttributeName], doc.reverseSyncTextColor) : !Underlined(doc->textView)),
           [NSString stringWithFormat:@"%@: the mark is underlined in the color of its text only when it hardly differs from the background (difference %.1f, underline %@ in %@)",
            who, Difference(e.reverse, e.background), selected[NSUnderlineStyleAttributeName], Hex(selected[NSUnderlineColorAttributeName])]);
@@ -902,8 +938,11 @@ int main(int argc, const char **argv) { @autoreleasepool {
         // too: drawn, the part marked shows even when its text already has the color of the mark's text.
         Stage = [mode stringByAppendingString:@", themes whose colors would not read on the mark"];
         TSColorSupport *support = [TSColorSupport sharedInstance];
-        for (NSString *title in @[@"DarkNoMark", @"LiteNoMark", @"MidNoMark", @"GroundMark", @"GrayMark", @"CommandMark", @"WhiteOnGray", @"BlackOnGray"]) {
-            TSDocument *doc = [title isEqual:@"LiteNoMark"] || [title isEqual:@"CommandMark"] || [title hasSuffix:@"Gray"] || [title isEqual:@"GrayMark"] ? b : a;
+        for (NSString *title in @[@"DarkNoMark", @"LiteNoMark", @"MidNoMark", @"GroundMark", @"GrayMark", @"CommandMark", @"WhiteOnGray", @"BlackOnGray", @"ActiveLineMark"]) {
+            TSDocument *doc = [title isEqual:@"LiteNoMark"] || [title isEqual:@"CommandMark"] || [title hasSuffix:@"Gray"] || [title isEqual:@"GrayMark"] || [title isEqual:@"ActiveLineMark"] ? b : a;
+            // The active line is highlighted (the mark is on it) where it has the color of the mark.
+            BOOL onLine = [title isEqual:@"ActiveLineMark"];
+            doc.syntaxcolorEntry = onLine;
             ChooseTheme(doc, title);
             NSColor *builtIn = dark ? [support darkColorWithKey:@"EditorReverseSync"] : [support liteColorWithKey:@"EditorReverseSync"];
             if ([title hasSuffix:@"NoMark"])
@@ -918,7 +957,9 @@ int main(int argc, const char **argv) { @autoreleasepool {
             BOOL ground = Difference(doc.reverseSyncColor, ExpectedOf(Themes[title], dark).background) < 20;
             Check(ground == ([title isEqual:@"GroundMark"] || [title isEqual:@"GrayMark"] || [title hasSuffix:@"OnGray"]),
                   [NSString stringWithFormat:@"%@: the mark %@ the color of the background", title, ground ? @"has" : @"does not have"]);
-            if (ground) {
+            Check(doc.reverseSyncNearActiveLine == onLine,
+                  [NSString stringWithFormat:@"%@: the mark %@ the color of the highlight of the active line", title, onLine ? @"has" : @"does not have"]);
+            if (ground || onLine) {
                 // Drawn: a part of a line marked shows even when its text has the color the mark gives it already (a
                 // command, say); nothing else changes.
                 KeyWindow *window = [[KeyWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 180) styleMask:NSWindowStyleMaskBorderless
@@ -933,6 +974,8 @@ int main(int argc, const char **argv) { @autoreleasepool {
                 view.backgroundColor = ExpectedOf(Themes[title], dark).background;
                 view.drawsBackground = YES;
                 NSRange target = NSMakeRange(6, 2);
+                if (onLine)
+                    [view.layoutManager addTemporaryAttributes:doc.EntryColorAttribute forCharacterRange:NSMakeRange(6, 5)];
                 [view.layoutManager addTemporaryAttribute:NSForegroundColorAttributeName value:doc.reverseSyncTextColor forCharacterRange:target];
                 [window makeFirstResponder:view];
                 [doc applyReverseSyncColorToTextView:view];
@@ -968,10 +1011,59 @@ int main(int argc, const char **argv) { @autoreleasepool {
                 [doc endReverseSyncSelection];
                 [doc setTextSelectionYellow:YES];
                 [doc applyReverseSyncColorToTextView:first];
+                if (onLine) {
+                    // Turning the highlight of the active line off, or the block cursor on, takes the underline off the
+                    // mark showing; turning them back puts it on again.
+                    doc.syntaxcolorEntry = NO;
+                    [doc refreshReverseSyncMark];
+                    BOOL off = !Underlined(first) && Same(SelectionBackground(first), doc.reverseSyncColor);
+                    doc.syntaxcolorEntry = YES;
+                    [doc refreshReverseSyncMark];
+                    BOOL on = Underlined(first);
+                    doc.blockCursor = YES;
+                    [doc refreshReverseSyncMark];
+                    BOOL block = !Underlined(first) && Same(SelectionBackground(first), doc.reverseSyncColor);
+                    doc.blockCursor = NO;
+                    [doc refreshReverseSyncMark];
+                    Check(off && on && block && Underlined(first) && [doc textSelectionYellow],
+                          [NSString stringWithFormat:@"%@: the mark showing loses its underline when the highlight of the active line is turned off (%d) or the block cursor on (%d), and gets it back (%d)",
+                           title, off, block, on]);
+                }
             }
             ChooseTheme(doc, doc == b ? @"LiteTheme" : @"DarkTheme");
             Check(!Underlined(doc->textView1) && !Underlined(doc->textView2),
                   [title stringByAppendingString:@": a mark kept into a theme whose mark differs from its background is not underlined"]);
+            doc.syntaxcolorEntry = NO;
+        }
+
+        // 12. The mark stays on the selection the sync made, through the notice of that selection; another change of the
+        // selection of that part (Select All from the menu, which no click or key in the source ends the mark for) ends
+        // it, underline included. A change in the other part does not; a second sync keeps its own selection.
+        Stage = [mode stringByAppendingString:@", a change of the selection after the mark"];
+        {
+            TSDocument *doc = b;
+            ChooseTheme(doc, @"GrayMark");
+            NSTextView *marked = doc->textView, *other = marked == doc->textView1 ? doc->textView2 : doc->textView1;
+            [doc endReverseSyncSelection];
+            [doc setTextSelectionYellow:YES];
+            [doc applyReverseSyncColorToTextView:marked];
+            marked.selectedRange = NSMakeRange(2, 3);
+            [doc reverseSyncSelectionDidChangeIn:marked];
+            Check([doc textSelectionYellow] && Underlined(marked) && Same(SelectionBackground(marked), doc.reverseSyncColor),
+                  @"the selection the sync makes keeps the mark");
+            [doc reverseSyncSelectionDidChangeIn:other];
+            Check([doc textSelectionYellow] && Underlined(marked), @"a change of the selection of the other part keeps the mark");
+            [doc setTextSelectionYellow:YES];
+            [doc applyReverseSyncColorToTextView:marked];
+            marked.selectedRange = NSMakeRange(4, 2);
+            [doc reverseSyncSelectionDidChangeIn:marked];
+            Check([doc textSelectionYellow] && Underlined(marked), @"a second sync keeps the mark on its own selection");
+            [marked selectAll:nil];
+            [doc reverseSyncSelectionDidChangeIn:marked];
+            Check(![doc textSelectionYellow] && !Underlined(marked) && Same(SelectionBackground(marked), doc.sourceSelectionColor),
+                  [NSString stringWithFormat:@"Select All after the sync ends the mark and its underline (selection %@, underlined %d)",
+                   Hex(SelectionBackground(marked)), Underlined(marked)]);
+            ChooseTheme(doc, @"LiteTheme");
         }
         [pdf->textWindow close]; [pdf.scrapWindow close];
         for (TSDocument *doc in documents) { [doc->textWindow close]; [doc.scrapWindow close]; }
@@ -1010,6 +1102,9 @@ themes['GrayMark'] = dict(themes['LiteTheme'], EditorBackground=[0.463, 0.463, 0
 themes['WhiteOnGray'] = dict(themes['LiteTheme'], EditorBackground=[0.459, 0.459, 0.459, 1], EditorReverseSync=[0.459, 0.459, 0.459, 1],
                              EditorText=[1, 1, 1, 1], SyntaxCommand=[0, 0, 0, 1])
 themes['BlackOnGray'] = dict(themes['LiteTheme'], EditorBackground=[0.467, 0.467, 0.467, 1], EditorReverseSync=[0.467, 0.467, 0.467, 1])
+# The highlight of the active line of the color of the mark, on a white background.
+themes['ActiveLineMark'] = dict(themes['LiteTheme'], EditorBackground=[1, 1, 1, 1], EditorText=[0, 0, 0, 1], EntryColor=[0.467, 0.467, 0.467, 1],
+                                EditorReverseSync=[0.467, 0.467, 0.467, 1])
 themes['CommandMark'] = dict(themes['LiteTheme'], EditorReverseSync=[0, 0, 1, 1], SyntaxCommand=[0, 0, 1, 1])
 # The pairs of themes that follow each other in a document or stand side by side must differ in what is checked.
 for first, second, keys_checked in (('DarkTheme', 'LiteTheme', ('EditorHighlightContent', 'EditorHighlightBraces', 'EditorReverseSync', 'EditorInvisibleChar', 'PreviewDirectSync')),

@@ -252,6 +252,8 @@ static NSMutableArray<NSString *> *indicators, *flashSelections;
 - (void)applyExperimentLineNumbers;
 - (void)colorizeExperimentSource;
 - (void)refreshExperimentCurrentLine;
+- (void)refreshReverseSyncMark;
+- (void)reverseSyncSelectionDidChangeIn:(NSTextView *)aTextView;
 - (void)matchBracesForSelectionInTextView:(NSTextView *)aTextView;
 - (void)flashMatchForCharacter:(NSString *)replacementString range:(NSRange)affectedCharRange inTextView:(NSTextView *)aTextView;
 - (void)textViewDidChangeSelection:(NSNotification *)inNotification;
@@ -314,6 +316,9 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
                                   braceHighlightAttributes:highlightBracesColorDict ?: @{} contentHighlightAttributes:highlightContentColorDict ?: @{}];
 }
 @implementation TSDocument
+// The reverse sync mark is not looked at here.
+- (void)refreshReverseSyncMark {}
+- (void)reverseSyncSelectionDidChangeIn:(NSTextView *)aTextView {}
 // Source > Theme (Issue #84): the stand-in has no theme of its own.
 - (NSDictionary *)themeColorsForDark:(BOOL)dark { return dark ? darkColors : liteColors; }
 - (void)invalidateRestorableState {}

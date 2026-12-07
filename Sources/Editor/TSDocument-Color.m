@@ -61,10 +61,10 @@
         attributes[NSForegroundColorAttributeName] = textColor;
     else
         [attributes removeObjectForKey: NSForegroundColorAttributeName];
-    // A mark of nearly the color of the background is underlined in that color, so that it shows whatever the colors of
-    // the text it covers are.
-    // (-applySourceSelectionColorToTextView: takes it off again.)
-    if (self.reverseSyncUnderlined) {
+    // A mark of nearly the color of the background, or of the highlight of the active line it is on, is underlined in
+    // that color, so that it shows whatever the colors of the text it covers are. (-applySourceSelectionColorToTextView:
+    // takes it off again.)
+    if (self.reverseSyncNearBackground || (self.reverseSyncNearActiveLine && self.syntaxcolorEntry && !self.blockCursor)) {
         attributes[NSUnderlineStyleAttributeName] = @(NSUnderlineStyleThick);
         attributes[NSUnderlineColorAttributeName] = textColor ?: NSColor.textColor;
     }
@@ -123,6 +123,31 @@
     NSTextView *marked = self.reverseSyncTextView ?: [self textView];
     [self setTextSelectionYellow: NO];
     [self applySourceSelectionColorToTextView: marked];
+}
+
+// The highlight of the active line was turned on or off, or the block cursor, which takes its place: a mark showing
+// gets or loses its underline.
+- (void) refreshReverseSyncMark
+{
+    NSTextView *marked = self.reverseSyncTextView;
+    if (![self textSelectionYellow] || marked == nil)
+        return;
+    [self applySourceSelectionColorToTextView: marked];
+    [self applyReverseSyncColorToTextView: marked];
+}
+
+// The selection of a part of the source changed. The first change after the mark is the reverse sync's own, which the
+// mark is on; any later one in that part (Select All from the menu, for instance, which no click or key in the source
+// ends the mark for) ends it, as a click or key does.
+- (void) reverseSyncSelectionDidChangeIn: (NSTextView *)aTextView
+{
+    if (![self textSelectionYellow] || aTextView == nil || aTextView != self.reverseSyncTextView)
+        return;
+    NSRange selected = aTextView.selectedRange;
+    if (self.reverseSyncRange.location == NSNotFound)
+        self.reverseSyncRange = selected;
+    else if (!NSEqualRanges(selected, self.reverseSyncRange))
+        [self endReverseSyncSelection];
 }
 
 - (void)changeColors: (BOOL)toDark;
@@ -259,8 +284,8 @@
     CGFloat ofMark = luminance(myColor);
     CGFloat ofText = luminance([[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorText" fromDictionary: colorDictionary isWindowDark: withDarkColors]);
     // A mark that hardly differs from the background (CIE76 difference under 20; the bundled themes' marks differ by
-    // more than 30) is underlined too: on it, neither the text color chosen below nor the theme's colors of the text
-    // always show where the sync went.
+    // more than 30), or from the highlight of the active line, is underlined too: on it, neither the text color chosen
+    // below nor the theme's colors of the text always show where the sync went.
     void (^lab)(NSColor *, CGFloat *) = ^(NSColor *color, CGFloat *out) {
         NSColor *rgb = [color colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
         CGFloat c[3] = {rgb.redComponent, rgb.greenComponent, rgb.blueComponent};
@@ -272,16 +297,17 @@
             xyz[i] = xyz[i] > 0.008856 ? cbrt(xyz[i]) : 7.787 * xyz[i] + 16.0 / 116;
         out[0] = 116 * xyz[1] - 16; out[1] = 500 * (xyz[0] - xyz[1]); out[2] = 200 * (xyz[1] - xyz[2]);
     };
-    NSColor *background = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorBackground" fromDictionary: colorDictionary isWindowDark: withDarkColors];
-    BOOL underlined = NO;
-    if (myColor != nil && background != nil && [myColor colorUsingColorSpace: NSColorSpace.sRGBColorSpace] != nil
-        && [background colorUsingColorSpace: NSColorSpace.sRGBColorSpace] != nil) {
+    BOOL (^near)(NSColor *, NSColor *) = ^BOOL(NSColor *one, NSColor *other) {
+        if ([one colorUsingColorSpace: NSColorSpace.sRGBColorSpace] == nil || [other colorUsingColorSpace: NSColorSpace.sRGBColorSpace] == nil)
+            return NO;
         CGFloat a[3], b[3];
-        lab(myColor, a);
-        lab(background, b);
-        underlined = sqrt(pow(a[0] - b[0], 2) + pow(a[1] - b[1], 2) + pow(a[2] - b[2], 2)) < 20;
-    }
-    self.reverseSyncUnderlined = underlined;
+        lab(one, a);
+        lab(other, b);
+        return sqrt(pow(a[0] - b[0], 2) + pow(a[1] - b[1], 2) + pow(a[2] - b[2], 2)) < 20;
+    };
+    NSColor *background = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorBackground" fromDictionary: colorDictionary isWindowDark: withDarkColors];
+    self.reverseSyncNearBackground = near(myColor, background);
+    self.reverseSyncNearActiveLine = near(myColor, self.EntryColorAttribute[NSBackgroundColorAttributeName]);
     BOOL blackReads = (ofMark + 0.05) / 0.05 >= 4.5, whiteReads = 1.05 / (ofMark + 0.05) >= 4.5;
     if (blackReads && whiteReads)
         self.reverseSyncTextColor = (ofText + 0.05) / 0.05 >= 1.05 / (ofText + 0.05) ? NSColor.blackColor : NSColor.whiteColor;
