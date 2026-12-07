@@ -723,6 +723,24 @@ def documents(extras, base=root):
     return listed, problems
 
 
+def check_keep_spares_documents():
+    """--keep naming a folder that is there, the one a document of the same name as one the test makes lies in, stops
+    the test before anything is copied, and the document is left as it was. The run it starts does not check again."""
+    if os.environ.get('FIND_ENGINE_KEEP_CHECK'):
+        return []
+    with tempfile.TemporaryDirectory() as directory:
+        folder = Path(directory)
+        document = folder / f'short-{SHORT_DOCUMENT_LENGTHS[-1]}.tex'
+        text = '\\section{Kept}\n'.encode('utf-8') * 3
+        document.write_bytes(text)
+        result = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--seeds', '0', '--cases', '0',
+                                 '--documents', document.name, '--keep', '.'], cwd=folder, capture_output=True, timeout=1200,
+                                env={**os.environ, 'FIND_ENGINE_KEEP_CHECK': '1'})
+        if result.returncode == 0 or document.read_bytes() != text or sorted(p.name for p in folder.iterdir()) != [document.name]:
+            return [f'--keep into the folder of a document went on (exit {result.returncode}) or changed the folder']
+    return []
+
+
 def check_missing_documents_fail():
     """A help page or a subfolder of the split sample that is gone must fail the test, though what is left would still
     make a document: the expected files come from git, not from the folder. Checked on an empty copy of the tree."""
@@ -988,8 +1006,12 @@ def main():
     parser.add_argument('--cases', type=bounded(MAX_CASES), default=3000, help=f'random cases per seed (0 to {MAX_CASES})')
     parser.add_argument('--documents', nargs='*', default=[], help='more documents or folders of them (UTF-8; the test fails on any it cannot read)')
     parser.add_argument('--workers', type=int, default=6)
-    parser.add_argument('--keep', help='copy the two drivers and their inputs to this folder')
+    parser.add_argument('--keep', help='copy the two drivers and their inputs to this new folder')
     args = parser.parse_args()
+    if args.keep and os.path.lexists(args.keep):
+        # A copy into a folder that is there could write over the documents being compared.
+        print(f'FAIL: {Path(args.keep).absolute()} is there already: --keep makes a new folder')
+        return 1
     listed, problems = documents(args.documents)
     if problems:
         for path, reason in problems:
@@ -997,6 +1019,7 @@ def main():
         return 1
     checks = [f'the check of missing documents: {failure}' for failure in check_missing_documents_fail()]
     checks += [f'the check of special files: {failure}' for failure in check_special_files_fail()]
+    checks += [f'the check of --keep: {failure}' for failure in check_keep_spares_documents()]
     if checks:
         for failure in checks:
             print(f'FAIL: {failure}')
@@ -1014,7 +1037,7 @@ def main():
                 print(f'FAIL: {failure}')
             return 1
         if args.keep:
-            shutil.copytree(tmp, args.keep, dirs_exist_ok=True)
+            shutil.copytree(tmp, args.keep)
         cases, unexpected, allowed, digests = compare(runs, old_binary, new_binary, args.workers)
         usual = digests.get(f'document short document of {SHORT_DOCUMENT_LENGTHS[-1]} characters')
         for label, _ in ODD_NAMES:
