@@ -227,21 +227,6 @@ BOOL TSLibraryPathIsMissing(NSString *path)
     return TSLibraryFolderIsReached(path.stringByDeletingLastPathComponent);
 }
 
-BOOL TSLibraryThemeIsGone(NSURL *directory, NSString *title)
-{
-    if (TSBundledThemesRecordIsUnreadable(directory))
-        return NO;
-    NSURL *url = [directory URLByAppendingPathComponent:[title stringByAppendingPathExtension:@"plist"] ?: title];
-    NSString *path = url.path ?: @"";
-    // A folder in the place of the theme is no theme either.
-    NSDictionary<NSFileAttributeKey, id> *_Nullable attributes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:NULL];
-    if (attributes != nil) {
-        NSDictionary<NSFileAttributeKey, id> *found = attributes;
-        return [NSFileTypeDirectory isEqual:found[NSFileType]];
-    }
-    return TSLibraryPathIsMissing(path);
-}
-
 BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
 {
     // Told by the error of the read itself: a record whose attributes cannot be read either is not taken as missing,
@@ -265,7 +250,14 @@ BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory)
 {
     if (title.length == 0 || TSLibraryThemeNamesContain(@[@"LiteTheme", @"DarkTheme"], title)) return NO;
     if (TSBundledThemesRecordIsUnreadable(directory)) return YES;
-    return TSLibraryThemeNamesContain(TSBundledThemesRecord(directory)[TSBundledThemesUsersOwnKey], title);
+    NSDictionary<NSString *, NSArray<NSString *> *> *_Nullable record = TSBundledThemesRecord(directory);
+    if (record == nil) return NO;
+    NSDictionary<NSString *, NSArray<NSString *> *> *lists = record;
+    if (TSLibraryThemeNamesContain(lists[TSBundledThemesUsersOwnKey] ?: @[], title)) return YES;
+    // A name that a launch has not sorted yet (one not in the Delivered list either, as when the record could not be
+    // written then) may be the user's: it is not taken as TeXShop's until a launch has written it down.
+    NSArray<NSString *> *_Nullable delivered = lists[TSBundledThemesDeliveredKey];
+    return delivered != nil && !TSLibraryThemeNamesContain(delivered ?: @[], title);
 }
 
 NSString *TSLibraryThemeNameKey(NSString *name)

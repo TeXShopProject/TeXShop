@@ -486,7 +486,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-window-theme-') as tmp:
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'), *include_args(root),
                     str(p / 'main.m'), str(p / 'TSWindowTheme.m'), str(root / 'Sources/Settings/TSThemeFileStore.m'),
                     str(root / 'Sources/App/TSLibraryRepair.m'), '-o', str(p / 'probe')], check=True)
-    rc = subprocess.run([str(p / 'probe'), str(p / 'user-themes')], timeout=60, env={'TMPDIR': tmp, 'HOME': tmp, 'PATH': '/usr/bin:/bin'}).returncode
+    rc = subprocess.run([str(p / 'probe'), str(p / 'user-themes')], timeout=60, env={'TMPDIR': tmp, 'HOME': tmp, 'CFFIXED_USER_HOME': tmp, 'PATH': '/usr/bin:/bin'}).returncode
 if args.mutation:
     print(f'mutation {args.mutation}: ' + ('detected' if rc else 'NOT detected'))
     sys.exit(0 if rc else 1)

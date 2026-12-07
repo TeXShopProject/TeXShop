@@ -345,11 +345,19 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
         return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);
     }
     id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
-    id names = [record isKindOfClass:NSDictionary.class] ? record[@"UsersOwn"] : nil;
-    if (![names isKindOfClass:NSArray.class]) return NO;
-    for (id name in names)
-        if ([name isKindOfClass:NSString.class] && [[name precomposedStringWithCanonicalMapping].lowercaseString isEqualToString:key]) return YES;
-    return NO;
+    if (![record isKindOfClass:NSDictionary.class]) return NO;
+    NSDictionary *lists = record;
+    BOOL (^contains)(id _Nullable) = ^BOOL(id _Nullable list) {
+        if (list == nil || ![list isKindOfClass:NSArray.class]) return NO;
+        NSArray *names = list;
+        for (id name in names)
+            if ([name isKindOfClass:NSString.class] && [[name precomposedStringWithCanonicalMapping].lowercaseString isEqualToString:key]) return YES;
+        return NO;
+    };
+    if (contains(lists[@"UsersOwn"])) return YES;
+    // A name that a launch has not sorted yet (in neither list) may be the user's.
+    id _Nullable delivered = lists[@"Delivered"];
+    return delivered != nil && [delivered isKindOfClass:NSArray.class] && !contains(delivered);
 }
 
 - (BOOL)isBundledTitle:(NSString *)title

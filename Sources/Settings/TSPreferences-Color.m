@@ -43,18 +43,12 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
 {
     // The themes of Light and Dark Mode are chosen among the files in ~/Library/TeXShop/Themes.
     // A theme of Light or Dark Mode renamed elsewhere while Settings was closed is followed when only its case
-    // changed; one deleted or renamed otherwise gives way to TeXShop's own, once it is sure to be gone.
+    // changed; one deleted or renamed otherwise gives way to TeXShop's own.
     TSThemeFileStore *store = [self themeStore];
     for (NSString *chosen in @[self.lightThemeTitle ?: @"", self.darkThemeTitle ?: @""]) {
         if (chosen.length == 0) continue;
         NSString *_Nullable existing = [store existingTitleForTitle:chosen];
-        if (existing == nil) {
-            // One that cannot be found but may still be there (it, or the folder's record, cannot be read now) stays
-            // chosen, and so does one of TeXShop's that the next launch puts back (in an empty place).
-            NSString *place = [store.directory URLByAppendingPathComponent:[chosen stringByAppendingPathExtension:@"plist"] ?: chosen].path ?: @"";
-            if (!TSLibraryThemeIsGone(store.directory, chosen) || (TSBundledThemePath(chosen) != nil && TSLibraryPathIsMissing(place))) continue;
-            [self themeListDidChangeTitle:chosen to:nil];
-        } else if (![existing isEqualToString:chosen])
+        if (existing == nil || ![existing isEqualToString:chosen])
             [self themeListDidChangeTitle:chosen to:existing];
     }
     [self fillThemeMenus];
@@ -121,12 +115,8 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
         [popup removeAllItems];
         [popup addItemsWithTitles:titles];
     }
-    // A theme that stays chosen while it cannot be found (PrepareColorPane:) is shown as chosen.
-    for (NSPopUpButton *popup in @[LiteStyle, DarkStyle]) {
-        NSString *title = (popup == LiteStyle ? self.lightThemeTitle : self.darkThemeTitle) ?: @"";
-        if (title.length > 0 && [popup itemWithTitle:title] == nil) [popup addItemWithTitle:title];
-        [popup selectItemWithTitle:title];
-    }
+    [LiteStyle selectItemWithTitle:self.lightThemeTitle ?: @""];
+    [DarkStyle selectItemWithTitle:self.darkThemeTitle ?: @""];
 }
 
 // The wells show the colors of the theme chosen in the list.

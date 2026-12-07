@@ -425,6 +425,11 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
     for (size_t i = 0; i < count; i++)
         if (TSBundledThemeColorChanges[i].update > update)
             [themes addObject:TSBundledThemeColorChanges[i].theme];
+    // Nothing is counted as done while the folder cannot be reached (it is not there, or is a link whose target is
+    // away) or its record cannot be read: the themes are looked at again at the next launch.
+    BOOL isDirectory = NO;
+    if (![NSFileManager.defaultManager fileExistsAtPath:directory.path ?: @"" isDirectory:&isDirectory] || !isDirectory || TSBundledThemesRecordIsUnreadable(directory))
+        return update;
     BOOL written = YES;
     for (NSString *theme in themes) {
         // A theme that is not there, or is reached through a symbolic link, is left alone, and so is a theme of the
@@ -484,9 +489,8 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
     if (dark.length) TSLibraryRestoreMissingFile(darkThemePath, bundledDark, TSLibraryThemeCheck());
     // One that cannot be restored now (the disk is full, the folder cannot be written) stays chosen: TeXShop's own
     // copy is read, and the next launch restores the file. A missing theme of the user's own gives way to Lite or Dark.
-    // While the record of the folder cannot be read, whose a missing theme is cannot be told: Lite or Dark is used
-    // until the next launch, which looks again, and the theme chosen stays chosen. So also for a theme that is there
-    // but cannot be looked at now.
+    // While the record of the folder cannot be read, whose a missing theme is cannot be told (none is restored): Lite or
+    // Dark is used until the next launch, which looks again, and the theme chosen stays chosen.
     NSFileManager *fileManager = [NSFileManager defaultManager];
     BOOL known = !TSBundledThemesRecordIsUnreadable(TSLibraryThemesDirectory());
     if (! [fileManager fileExistsAtPath: liteThemePath])
@@ -494,7 +498,7 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
         if (bundledLite != nil)
             liteThemePath = bundledLite;
         else {
-            if (known && TSLibraryPathIsMissing(liteThemePath))
+            if (known)
                 [SUD setObject: @"LiteTheme" forKey: DefaultLiteThemeKey];
             liteThemePath = defaultLiteThemePath;
         }
@@ -504,7 +508,7 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
         if (bundledDark != nil)
             darkThemePath = bundledDark;
         else {
-            if (known && TSLibraryPathIsMissing(darkThemePath))
+            if (known)
                 [SUD setObject: @"DarkTheme" forKey: DefaultDarkThemeKey];
             darkThemePath = defaultDarkThemePath;
         }
