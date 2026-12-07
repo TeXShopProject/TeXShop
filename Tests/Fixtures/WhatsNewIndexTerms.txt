@@ -550,7 +550,6 @@ drag
 dragged
 draw
 drawer
-drawer's
 drawn
 dread
 drive
@@ -662,6 +661,7 @@ extra
 extract
 extracted
 extreme
+eye
 f
 facility
 fact
@@ -719,6 +719,7 @@ following
 follows
 font
 fonts
+footnotes
 for
 forced
 forgets
@@ -780,7 +781,6 @@ gradually
 graphs
 grateful
 gratzer
-gray
 green
 group
 groups
@@ -1534,6 +1534,7 @@ root
 rotate
 routine
 routines
+row
 rules
 run
 running
@@ -1584,7 +1585,6 @@ selection
 selects
 send
 sense
-sent
 separate
 separating
 sequence
