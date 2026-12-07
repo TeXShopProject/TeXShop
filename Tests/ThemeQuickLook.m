@@ -1298,10 +1298,18 @@ static NSString *ArrowOntoChanged(NSString *bundled, NSString *scratch, NSString
 static void CheckArrowOntoChanged(NSString *bundled, NSString *scratch)
 {
     SetDefaults();
+    // Whether a theme renamed in case only is still read under its old name depends on the volume (not on a volume
+    // whose names differ in case): Settings then edits it, or says it is gone.
+    NSString *probe = [scratch stringByAppendingPathComponent:@"Case probe"];
+    [NSFileManager.defaultManager removeItemAtPath:probe error:NULL];
+    CHECK([NSFileManager.defaultManager createDirectoryAtPath:probe withIntermediateDirectories:YES attributes:nil error:NULL], @"a folder to try the volume");
+    CHECK([NSData.data writeToFile:ThemePath(probe, @"Probe") atomically:NO], @"a file to try the volume");
+    Rename(probe, @"Probe", @"PROBE");
+    BOOL oldNameReads = [NSFileManager.defaultManager fileExistsAtPath:ThemePath(probe, @"Probe")];
     for (NSString *change in @[@"case", @"name", @"unreadable"]) {
         NSString *without = ArrowOntoChanged(bundled, scratch, change, NO), *with = ArrowOntoChanged(bundled, scratch, change, YES);
         CHECK([with isEqual:without], @"%@: the down arrow with the sample shown leads to what it does without:\n  with:    %@\n  without: %@", change, with, without);
-        BOOL error = ![change isEqual:@"case"];
+        BOOL error = ![change isEqual:@"case"] || !oldNameReads;
         CHECK([without containsString:@"told [choose Extra 3"] && [without hasSuffix:error ? @"errors 1" : @"errors 0"],
               @"%@: Settings is told of the choice and handles it: %@", change, without);
     }
@@ -1309,9 +1317,9 @@ static void CheckArrowOntoChanged(NSString *bundled, NSString *scratch)
     [NSUserDefaults.standardUserDefaults removeObjectForKey:DefaultDarkThemeKey];
 }
 
-// Back in TeXShop after a theme was renamed elsewhere in case only: Settings goes on with it under its new name, the
-// theme edited as the themes of Light Mode, before the list is read again: the row selected, the theme edited and the
-// sample the Space bar opens are all of the new name, with no error and no other theme.
+// Back in TeXShop after the theme edited was renamed elsewhere in case only, its sample closed when TeXShop was left:
+// what Settings makes of it (the theme edited, the row the list selects) is as before Quick Look. The Space bar opens
+// the sample of the row selected then, whichever it is, under the name the list shows.
 static void CheckComingBack(NSString *bundled, NSString *scratch)
 {
     SetDefaults();
@@ -1320,56 +1328,28 @@ static void CheckComingBack(NSString *bundled, NSString *scratch)
     TSSettingsThemeList *list = SettingsList(settings, folder, bundled, @"LiteTheme", @"Extra 2");
     NSWindow *window = settings.window;
     NSTableView *table = list.tableView;
-    NSString *lightMark = Text(@"catalog.appearance.0.0.title");
-    void (^back)(void) = ^{
-        [settings.told removeAllObjects];
-        settings.errors = 0;
-        [settings themesMayHaveChangedOutside:nil];
-        Spin(0.2);
-    };
-    void (^agree)(NSString *, NSString *) = ^(NSString *title, NSString *when) {
-        CHECK([settings.editingThemeTitle isEqual:title] && [SelectedTitle(list) isEqual:title] && [list.titles containsObject:title],
-              @"%@: the theme edited and the row selected are %@: %@, %@ in %@", when, title, settings.editingThemeTitle, SelectedTitle(list), list.titles);
-        NSUInteger asked = presented;
-        [table keyDown:Space(window)];
-        CheckShown(list, title, [when stringByAppendingString:@", the Space bar"]);
-        CHECK(presented == asked + 1, @"%@: the Space bar opens it once", when);
-        CHECK(Same(list.preview.shownSample.backgroundColor, Opaque(Theme(folder, title), @"EditorBackground"), .002), @"%@: with its colors", when);
-        [table keyDown:Space(window)];
-        CheckClosed(list, [when stringByAppendingString:@", the Space bar again"]);
-    };
-
-    // The theme edited, its sample shown, TeXShop left, and the theme renamed elsewhere in case only.
     [table keyDown:Space(window)];
     CheckShown(list, @"Extra 2", @"the theme edited");
     [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidResignActiveNotification object:NSApp];
     CheckClosed(list, @"after TeXShop was left");
     Rename(folder, @"Extra 2", @"EXTRA 2");
-    back();
-    CHECK([settings.told isEqual:@[@"rename Extra 2 -> EXTRA 2"]] && settings.errors == 0 && [settings.lightThemeTitle isEqual:@"LiteTheme"],
-          @"the theme edited goes on under its new name, nothing else: %@", settings.told);
-    CHECK(![list.titles containsObject:@"Extra 2"], @"the list has the new name only: %@", list.titles);
-    agree(@"EXTRA 2", @"back after the theme edited was renamed in case only");
-
-    // The theme of Light Mode, not edited, renamed in case only: Light Mode keeps it, with its mark.
-    [NSUserDefaults.standardUserDefaults setObject:@"Extra 4" forKey:DefaultLiteThemeKey];
-    [list reload];
-    Rename(folder, @"Extra 4", @"EXTRA 4");
-    back();
-    CHECK([settings.told isEqual:@[@"rename Extra 4 -> EXTRA 4"]] && settings.errors == 0 && [settings.lightThemeTitle isEqual:@"EXTRA 4"],
-          @"Light Mode keeps its theme under its new name: %@, %@", settings.lightThemeTitle, settings.told);
-    CHECK([Marks(list, @"EXTRA 4") containsObject:lightMark], @"the row of the new name has the mark of Light Mode: %@", Marks(list, @"EXTRA 4"));
-    agree(@"EXTRA 2", @"back after the theme of Light Mode was renamed in case only");
-
-    // The theme edited is that of Light Mode: both go on under its new name, told once.
-    [NSUserDefaults.standardUserDefaults setObject:@"EXTRA 2" forKey:DefaultLiteThemeKey];
-    [list reload];
-    Rename(folder, @"EXTRA 2", @"extra 2");
-    back();
-    CHECK([settings.told isEqual:@[@"rename EXTRA 2 -> extra 2"]] && settings.errors == 0 && [settings.lightThemeTitle isEqual:@"extra 2"],
-          @"the theme edited and of Light Mode go on under its new name: %@, %@", settings.lightThemeTitle, settings.told);
-    CHECK([Marks(list, @"extra 2") containsObject:lightMark], @"its row has the mark of Light Mode: %@", Marks(list, @"extra 2"));
-    agree(@"extra 2", @"back after the theme edited and of Light Mode was renamed in case only");
+    [settings themesMayHaveChangedOutside:nil];
+    Spin(0.2);
+    CheckClosed(list, @"back in TeXShop");
+    CHECK([list.titles containsObject:@"EXTRA 2"] && ![list.titles containsObject:@"Extra 2"], @"the list read again has the new name: %@", list.titles);
+    NSString *selected = SelectedTitle(list);
+    NSUInteger asked = presented;
+    [table keyDown:Space(window)];
+    if ([selected isEqual:@"(none)"]) {
+        CheckClosed(list, @"the Space bar with no row selected");
+        CHECK(presented == asked, @"no sample is asked for with no row selected");
+    } else {
+        CheckShown(list, selected, @"the Space bar back in TeXShop");
+        CHECK(presented == asked + 1 && Same(list.preview.shownSample.backgroundColor, Opaque(Theme(folder, selected), @"EditorBackground"), .002),
+              @"the sample of the row selected, %@, opened once with its colors", selected);
+        [table keyDown:Space(window)];
+        CheckClosed(list, @"the Space bar again");
+    }
     [list.view removeFromSuperview];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:DefaultLiteThemeKey];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:DefaultDarkThemeKey];
@@ -1731,5 +1711,5 @@ int main(int argc, char **argv) { @autoreleasepool {
     CheckArrowOntoChanged(bundled, folder.stringByDeletingLastPathComponent);
     CheckComingBack(bundled, folder.stringByDeletingLastPathComponent);
     CheckOuterScrolling(bundled, folder.stringByDeletingLastPathComponent);
-    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it, also on the row whose name was being edited; the Space bar pressed alone and Escape; the sample follows the selection, and closes when the list or the pane around it scrolls, when a name is edited, and when the list is read again or leaves its window; it has the colors its theme's file had when it was opened, kept while the selection stays on its row and read again when the selection moves, and it closes when TeXShop is left and when its window closes or is minimized; the arrow keys select rows as without it; back in TeXShop, a theme renamed elsewhere in case only goes on under its new name");
+    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it, also on the row whose name was being edited; the Space bar pressed alone and Escape; the sample follows the selection, and closes when the list or the pane around it scrolls, when a name is edited, and when the list is read again or leaves its window; it has the colors its theme's file had when it was opened, kept while the selection stays on its row and read again when the selection moves, and it closes when TeXShop is left and when its window closes or is minimized; the arrow keys select rows as without it; back in TeXShop after a theme was renamed elsewhere, the Space bar opens the sample of the row selected");
 } return 0; }

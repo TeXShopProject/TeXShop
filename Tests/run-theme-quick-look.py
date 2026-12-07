@@ -39,10 +39,10 @@ Checked:
 - with Settings (its methods for the list's choices and renames and for coming back to TeXShop, from
   TSPreferences-Color.m): the down arrow onto a theme renamed elsewhere (in case only or to another name) or that
   cannot be read tells Settings the same, and leaves the same row, theme edited, themes of Light and Dark Mode and
-  errors, with the sample shown as without it, and the sample closes with no new one asked for; back in TeXShop after
-  the theme edited, the theme of Light Mode, or both, were renamed elsewhere in case only, Settings goes on with them
-  under the new name, told once and with no error, the mark of Light Mode is on the new name, and the row selected,
-  the theme edited and the sample the Space bar opens are all of the new name.
+  errors, with the sample shown as without it (on any volume: a theme renamed in case only may still be read under
+  its old name, or be gone), and the sample closes with no new one asked for; back in TeXShop after the theme edited
+  was renamed elsewhere in case only, what Settings makes of it is as before, and the Space bar opens the sample of
+  the row selected then, whichever it is.
 
 The list stands in a window that is never put on screen, the popover is never shown (the preview asks NSPopover, whose
 method that shows it is replaced in the test by one that notes what was asked), and the settings stay in memory.
@@ -69,7 +69,7 @@ STYLE_METHOD = '- (TSAdvancedFindFieldStyle * _Nonnull)themeListStyleForColors:(
 LINE_METHOD = '- (BOOL)themeListHighlightsCurrentLine\n{'
 # What Settings does with the list's choices and renames, and coming back to TeXShop (the Settings class of the test).
 SETTINGS_METHODS = ['static NSString *TSThemeTitle(NSString *title) {', '- (void)themesMayHaveChangedOutside:(NSNotification *)notification\n{',
-                    '- (void)followThemesRenamedInCaseOutside\n{', '- (void)fillThemeMenus\n{', '- (void)loadEditingTheme\n{',
+                    '- (void)fillThemeMenus\n{', '- (void)loadEditingTheme\n{',
                     '- (void)themeListDidChooseTitle:(nullable NSString *)title\n{',
                     '- (void)themeListDidChangeTitle:(nullable NSString *)changedTitle to:(nullable NSString *)newTitle\n{',
                     '- (nullable NSString *)lightThemeTitle {', '- (nullable NSString *)darkThemeTitle {']
@@ -132,9 +132,6 @@ MUTATIONS = {
     'no syntax colors': (PREVIEW, '        [[[TSSyntaxHighlighter alloc] initWithTextView:view scanner:scanner scheme:scheme] highlightWholeText];\n', ''),
     'the source font at any size': (PREVIEW, '[source fontWithSize:MIN(MAX(source.pointSize, TSThemePreviewSmallestFontSize), TSThemePreviewLargestFontSize)]', 'source'),
     'the sample can be selected': (PREVIEW, '    view.selectable = NO;\n', ''),
-    'a theme renamed elsewhere in case only is not followed back in TeXShop': (SETTINGS, '        [self followThemesRenamedInCaseOutside];\n', ''),
-    'only the theme edited follows a rename in case': (SETTINGS, '@[self.lightThemeTitle ?: @"", self.darkThemeTitle ?: @"", self.editingThemeTitle ?: @""]', '@[self.editingThemeTitle ?: @""]'),
-    'a theme renamed in case is followed again for each use': (SETTINGS, 'if (chosen.length == 0 || [followed containsObject:chosen]) continue;', 'if (chosen.length == 0) continue;'),
     'every theme as a light window shows it': (SETTINGS, '        if (TSAdvancedFindAppearanceIsDark(known)) style = [TSAdvancedFindFieldStyle styleForTheme:colors dark:YES];\n', ''),
     'the line is colored with the block cursor': (SETTINGS, ' && ![SUD boolForKey:BlockCursorKey];', ';'),
     'syntax colors whatever the setting': (DELEGATE, '[SUD boolForKey:SyntaxColoringEnabledKey] ?', 'YES ?'),

@@ -36,8 +36,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (readonly, strong, nullable) NSTextView *shownSample;
 
 /// Shows the sample of the theme `title` at the trailing side of `rect` in `view`, in place of the sample shown, if
-/// any. The sample of the same theme with the same colors only moves to `rect`; with other colors (its file was
-/// written again) it is made anew. A view that is in no window shows nothing.
+/// any, in the same popover. The sample is made anew from `colors` each time it is asked for: a sample that is to stay
+/// as it is is not asked for again. A view that is in no window shows nothing.
 - (void)showTitle:(NSString *)title colors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
     highlightsCurrentLine:(BOOL)highlightsCurrentLine relativeToRect:(NSRect)rect ofView:(NSView *)view;
 - (void)close;
