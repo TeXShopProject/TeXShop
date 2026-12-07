@@ -114,42 +114,70 @@ static CGFloat TSSyntaxColorDifference(NSColor *first, NSColor *second)
 
 static const CGFloat TSSyntaxRegexColorDifference = 10.0;
 
+// The contrast of two colors, as WCAG reckons it from their relative luminance in sRGB: 1 for the same lightness.
+static CGFloat TSSyntaxContrast(NSColor *first, NSColor *second)
+{
+    CGFloat luminance[2];
+    NSColor *colors[2] = {first, second};
+    for (int i = 0; i < 2; i++) {
+        NSColor *rgb = [colors[i] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        if (rgb == nil)
+            return 1;
+        CGFloat linear[3] = {rgb.redComponent, rgb.greenComponent, rgb.blueComponent};
+        for (int j = 0; j < 3; j++)
+            linear[j] = linear[j] <= 0.04045 ? linear[j] / 12.92 : pow((linear[j] + 0.055) / 1.055, 2.4);
+        luminance[i] = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    }
+    return (MAX(luminance[0], luminance[1]) + 0.05) / (MIN(luminance[0], luminance[1]) + 0.05);
+}
+
 // The parts of a regular expression are told apart by their colors, but a theme may give the keys of two of them the
 // same color, or nearly: one whose expl3 functions have the color of commands does so for anchors and character
 // classes. Character classes, repetitions and groups keep the colors of commands, markers and parentheses. An escape,
-// a reference or an anchor whose color one of the parts before it has takes the first expl3 color that none of them
-// has, among those that are the color of no part. A theme whose six colors differ is shown as it is.
+// a reference or an anchor whose color one of the parts before it has takes the first expl3 color that is near none
+// of the colors of the other parts, those of the parts after it included, and reads on the background of the theme
+// at least as well as its own color does (contrast 3 is enough). Without such a color it keeps its own. A theme whose
+// six colors differ is shown as it is.
 static void TSSyntaxSeparateRegexColors(NSMutableDictionary<NSNumber *, NSDictionary<NSAttributedStringKey, id> *> *attributes,
                                         NSDictionary *theme, BOOL dark)
 {
     static const TSSyntaxRole kept[] = {TSSyntaxRoleRegexCharacterClass, TSSyntaxRoleRegexQuantifier, TSSyntaxRoleRegexSymbol};
     static const TSSyntaxRole separated[] = {TSSyntaxRoleRegexEscape, TSSyntaxRoleRegexBackreference, TSSyntaxRoleRegexAnchor};
+    static const size_t separatedCount = sizeof(separated) / sizeof(separated[0]);
     static const TSSyntaxRoleThemeKey spare[] = {
         {TSSyntaxRoleRegexAnchor, @"explIntenseVariable", TSSyntaxThemeFallbackBuiltIn, NO},
         {TSSyntaxRoleRegexAnchor, @"explmsg", TSSyntaxThemeFallbackBuiltIn, NO},
         {TSSyntaxRoleRegexAnchor, @"explmykey", TSSyntaxThemeFallbackBuiltIn, NO},
         {TSSyntaxRoleRegexAnchor, @"explmykeyArgument", TSSyntaxThemeFallbackBuiltIn, NO},
     };
-    NSMutableArray<NSColor *> *taken = [NSMutableArray array];
-    BOOL (^isTaken)(NSColor *) = ^BOOL(NSColor *color) {
-        for (NSColor *other in taken)
+    BOOL (^isNear)(NSColor *, NSArray<NSColor *> *) = ^BOOL(NSColor *color, NSArray<NSColor *> *colors) {
+        for (NSColor *other in colors)
             if (TSSyntaxColorDifference(color, other) < TSSyntaxRegexColorDifference)
                 return YES;
         return NO;
     };
+    NSColor *background = [[TSColorSupport sharedInstance] opaqueColorForKey:@"EditorBackground" fromDictionary:theme isWindowDark:dark];
+    NSMutableArray<NSColor *> *taken = [NSMutableArray array];
     for (size_t i = 0; i < sizeof(kept) / sizeof(kept[0]); i++) {
         NSColor *color = attributes[@(kept[i])][NSForegroundColorAttributeName];
         if (color)
             [taken addObject:color];
     }
-    for (size_t i = 0; i < sizeof(separated) / sizeof(separated[0]); i++) {
+    for (size_t i = 0; i < separatedCount; i++) {
         NSColor *color = attributes[@(separated[i])][NSForegroundColorAttributeName];
         if (color == nil)
             continue;
-        if (isTaken(color)) {
+        if (isNear(color, taken)) {
+            NSMutableArray<NSColor *> *avoided = [taken mutableCopy];
+            for (size_t later = i + 1; later < separatedCount; later++) {
+                NSColor *laterColor = attributes[@(separated[later])][NSForegroundColorAttributeName];
+                if (laterColor)
+                    [avoided addObject:laterColor];
+            }
+            CGFloat readable = MIN(3.0, TSSyntaxContrast(color, background));
             for (size_t j = 0; j < sizeof(spare) / sizeof(spare[0]); j++) {
                 NSColor *other = TSSyntaxThemeColor(theme, &spare[j], dark);
-                if (other == nil || isTaken(other))
+                if (other == nil || isNear(other, avoided) || TSSyntaxContrast(other, background) < readable)
                     continue;
                 color = other;
                 attributes[@(separated[i])] = TSSyntaxAttributes(NSForegroundColorAttributeName, color);

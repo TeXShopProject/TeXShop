@@ -7,7 +7,9 @@ kinds of brackets, index, footnote, the seven expl3 colors, the five XML colors,
 the fullwidth highlight, the active line, and the brace and content highlights; and the roles of
 regular expressions in the find and replace fields, which take keys of the source (and the marks of errors and
 incompatibilities, which take none). In every bundled theme the six parts of a regular expression have colors
-that can be told apart; the themes of 5.59 show the colors of their keys.
+that can be told apart (Manteuffel has one color for repetitions and groups); the themes of 5.59 show the colors
+of their keys; a part whose color is changed reads on the background as well as before, and a theme of the user's
+own whose spare colors would not do keeps the colors of its keys.
 Every bundled theme, the reserve copies of Lite and Dark, and made-up themes
 that lack the newer keys, the basic syntax colors or every key are applied in a light and a dark window. The color
 space, components and alpha of every color are compared with
@@ -45,8 +47,12 @@ MUTATIONS = {
     'regex-colors-not-separated': (SCHEME, '    TSSyntaxSeparateRegexColors(attributes, theme, dark);\n', ''),
     # Only colors that are exactly the same count as the same.
     'regex-near-colors-pass': (SCHEME, 'TSSyntaxRegexColorDifference = 10.0;', 'TSSyntaxRegexColorDifference = 0.001;'),
+    # A spare color is taken however it reads on the background.
+    'regex-spare-unreadable': (SCHEME, ' || TSSyntaxContrast(other, background) < readable)', ')'),
+    # A spare color may be the color of a part handled later.
+    'regex-later-not-avoided': (SCHEME, '                if (laterColor)\n                    [avoided addObject:laterColor];\n', ''),
     # A part whose color is taken gets the first spare color, taken or not.
-    'regex-spare-color-taken': (SCHEME, 'if (other == nil || isTaken(other))', 'if (other == nil)'),
+    'regex-spare-color-taken': (SCHEME, 'if (other == nil || isNear(other, avoided) ||', 'if (other == nil ||'),
     # Without fullwidth colors the document gets an empty dictionary, which still takes the fullwidth branch.
     'empty-fullwidth': (COLOR, 'fullwidthAttributes.count ? fullwidthAttributes : nil', 'fullwidthAttributes'),
 }
@@ -273,6 +279,26 @@ bare = {key: value for key, value in lite.items() if key not in ('SyntaxComment'
                                                                'EditorHighlightBraces', 'EditorHighlightContent')}
 themes['made-up-no-syntax-colors'] = bare
 themes['made-up-empty'] = {}
+# Themes of users' own whose spare colors would not all do. An anchor whose first spare color is the background takes
+# the next one; one whose first spare color the theme lacks takes the built-in color only if it reads on the
+# background (set here to the built-in gray of a light window); an escape whose only spare color is a later
+# reference's keeps its own.
+unreadable = dict(lite)
+unreadable['explFunction'] = lite['SyntaxCommand']
+unreadable['explIntenseVariable'] = lite['EditorBackground']
+themes['made-up-spare-is-background'] = unreadable
+missing = dict(lite)
+missing['explFunction'] = lite['SyntaxCommand']
+missing.pop('explIntenseVariable')
+missing['EditorBackground'] = [0.37, 0.37, 0.37, 1]
+themes['made-up-spare-missing'] = missing
+crowded = dict(lite)
+crowded['explIntenseFunction'] = lite['SyntaxCommand']
+crowded['explIntenseVariable'] = lite['explVariable']
+crowded['explmsg'] = lite['SyntaxCommand']
+crowded['explmykey'] = lite['SyntaxMarker']
+crowded['explmykeyArgument'] = lite['SyntaxMarkerParen']
+themes['made-up-spare-taken-later'] = crowded
 
 with tempfile.TemporaryDirectory(prefix='texshop-syntax-scheme-golden-') as tmp:
     tmp = Path(tmp)
@@ -337,6 +363,32 @@ for section, colors in shown.items():
             if any(abs(a - b) > 0.00006 for a, b in zip(colors[role], themes[name][key][:3])):
                 problems.append(f'{section}: {role} is not the color of {key}')
 assert checked == 90, checked
+# The made-up themes above take the spare color that does, or keep the colors of their own keys.
+for name, role, key in (('made-up-spare-is-background', 'regexAnchor', 'explmsg'),
+                        ('made-up-spare-taken-later', 'regexEscape', 'explIntenseFunction'),
+                        ('made-up-spare-taken-later', 'regexBackreference', 'explVariable')):
+    for mode in ('light', 'dark'):
+        if any(abs(a - b) > 0.00006 for a, b in zip(shown[f'{name} {mode}'][role], themes[name][key][:3])):
+            problems.append(f'{name} {mode}: {role} is not the color of {key}')
+
+
+def contrast(first, second):
+    def luminance(color):
+        linear = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in color[:3]]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    a, b = luminance(first), luminance(second)
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
+
+# Every part of a regular expression whose color was changed reads on the background at least as well as before.
+for section, colors in shown.items():
+    name = section.rsplit(' ', 1)[0]
+    if name not in themes or 'EditorBackground' not in themes[name]:
+        continue
+    background = themes[name]['EditorBackground']
+    for role, key in REGEX_KEYS.items():
+        if key in themes[name] and min(3, contrast(themes[name][key], background)) - contrast(colors[role], background) > 0.001:
+            problems.append(f'{section}: {role} reads less well on the background than the color of {key}')
 if problems:
     for line in problems[:10]:
         print('FAIL: ' + line)
@@ -345,7 +397,8 @@ if problems:
         sys.exit(0)
     sys.exit(f'FAIL: {len(problems)} colors of the parts of a regular expression')
 if not args.mutation and not args.update:
-    print(f'PASS: in {checked // 2} bundled themes and both appearances the six parts of a regular expression differ in color')
+    print(f'PASS: in {checked // 2} bundled themes and both appearances the six parts of a regular expression differ in color '
+          '(but repetitions and groups in Manteuffel), and no part reads less well than in the color of its key')
 
 record = f'# Syntax coloring colors of {len(themes)} themes. Rewrite with run-syntax-color-scheme-golden.py --update.\n' + result.stdout
 if args.update:

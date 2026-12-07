@@ -360,14 +360,18 @@ def bundled():
         # Readable whether the switches are on or off.
         assert contrast(theme['EditorText'], selection) >= 3, (name, contrast(theme['EditorText'], selection))
         assert contrast(theme['EditorInsertionPoint'], theme['EditorBackground']) >= 4.5, name
-        # Selected text keeps its syntax colors: each of them reads on the selection too.
+        # Selected text keeps its syntax colors: each of them reads on the selection too, and on the place found by a
+        # reverse sync, which is selected in a color of its own.
         for key in SYNTAX:
             assert contrast(theme[key], selection) >= 3, (name, key, contrast(theme[key], selection))
+            assert contrast(theme[key], theme['EditorReverseSync']) >= 3, (name, key, contrast(theme[key], theme['EditorReverseSync']))
+        assert contrast(theme['EditorText'], theme['EditorReverseSync']) >= 4.5, name
         # The marks of invisible characters and of fullwidth spaces stay faint on the background and can still be
-        # seen inside the selection, the enclosed contents and the line with the insertion point.
+        # seen inside the selection, the place found by a reverse sync, the enclosed contents and the line with the
+        # insertion point.
         invisible = theme['EditorInvisibleChar']
         assert 1.5 <= contrast(invisible, theme['EditorBackground']) <= 3, (name, contrast(invisible, theme['EditorBackground']))
-        for key in ('EditorSelection', 'EditorHighlightContent', 'EntryColor'):
+        for key in ('EditorSelection', 'EditorReverseSync', 'EditorHighlightContent', 'EntryColor'):
             assert contrast(invisible, theme[key]) >= 1.25, (name, key, contrast(invisible, theme[key]))
         # The five colors of XML differ.
         xml = sorted(key for key in theme if key.startswith('XML'))

@@ -76,16 +76,16 @@
 	<false/>
 	<key>EditorInvisibleChar</key>
 	<array>
-		<real>0.341176</real>
-		<real>0.380392</real>
-		<real>0.435294</real>
+		<real>0.34902</real>
+		<real>0.388235</real>
+		<real>0.443137</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorReverseSync</key>
 	<array>
-		<real>0.388235</real>
-		<real>0.392157</real>
-		<real>0.188235</real>
+		<real>0.321569</real>
+		<real>0.329412</real>
+		<real>0.129412</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorSelection</key>
