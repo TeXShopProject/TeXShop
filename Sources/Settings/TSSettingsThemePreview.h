@@ -32,6 +32,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// frame is `visible`: the sample's own size, or as much of it as there is room for on the wider side of the anchor
 /// and in the height of the screen. A sample larger than that scrolls in the directions it is larger.
 + (NSSize)popoverSizeForSampleSize:(NSSize)size besideRect:(NSRect)anchor inScreenFrame:(NSRect)visible;
+/// The size of the popover for a sample of `size` with `room` for it, and the scrollers it then needs: scrollers that
+/// take room from what they show (legacy ones) make the popover larger by their size where there is room, and where
+/// there is none the other direction scrolls too.
++ (NSSize)popoverSizeForSampleSize:(NSSize)size room:(NSSize)room scrollerStyle:(NSScrollerStyle)style
+                horizontalScroller:(BOOL *)horizontal verticalScroller:(BOOL *)vertical;
 
 + (NSTextView *)sampleViewWithColors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
                highlightsCurrentLine:(BOOL)highlightsCurrentLine matchedBraces:(BOOL)matchedBraces

@@ -162,6 +162,26 @@ static const CGFloat TSThemePreviewScreenMargin = 32;
     return NSMakeSize(MIN(size.width, MAX(width, 160)), MIN(size.height, MAX(height, 120)));
 }
 
++ (NSSize)popoverSizeForSampleSize:(NSSize)size room:(NSSize)room scrollerStyle:(NSScrollerStyle)style
+                horizontalScroller:(BOOL *)horizontal verticalScroller:(BOOL *)vertical
+{
+    BOOL across = size.width > room.width, down = size.height > room.height;
+    NSSize shown = NSMakeSize(MIN(size.width, room.width), MIN(size.height, room.height)), popover = shown;
+    // Twice: a scroller that makes the popover too large for its room makes the other direction scroll, which may
+    // need the room of its own scroller.
+    for (NSUInteger pass = 0; pass < 2 && (across || down); pass++) {
+        NSSize frame = [NSScrollView frameSizeForContentSize:shown horizontalScrollerClass:across ? NSScroller.class : nil
+                                       verticalScrollerClass:down ? NSScroller.class : nil borderType:NSNoBorder
+                                                 controlSize:NSControlSizeRegular scrollerStyle:style];
+        across = across || frame.width > room.width;
+        down = down || frame.height > room.height;
+        popover = NSMakeSize(MIN(frame.width, room.width), MIN(frame.height, room.height));
+    }
+    *horizontal = across;
+    *vertical = down;
+    return popover;
+}
+
 - (void)showTitle:(NSString *)title colors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
     highlightsCurrentLine:(BOOL)highlightsCurrentLine matchedBraces:(BOOL)matchedBraces enclosedContent:(BOOL)enclosedContent
            relativeToRect:(NSRect)rect ofView:(NSView *)view
@@ -181,18 +201,24 @@ static const CGFloat TSThemePreviewScreenMargin = 32;
     NSScreen *_Nullable screen = window.screen ?: NSScreen.mainScreen;
     NSRect anchor = [window convertRectToScreen:[view convertRect:rect toView:nil]];
     NSSize full = sample.frame.size;
-    NSSize size = screen == nil ? full : [TSSettingsThemePreview popoverSizeForSampleSize:full besideRect:anchor inScreenFrame:screen.visibleFrame];
+    NSSize room = screen == nil ? full : [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX)
+                                                                               besideRect:anchor inScreenFrame:screen.visibleFrame];
+    NSScrollerStyle scrollerStyle = NSScroller.preferredScrollerStyle;
+    BOOL across = NO, down = NO;
+    NSSize size = [TSSettingsThemePreview popoverSizeForSampleSize:full room:room scrollerStyle:scrollerStyle
+                                                horizontalScroller:&across verticalScroller:&down];
     // The sample stands in a view of that size, with layers, so that its opacity lets the popover show through.
     NSView *content = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
     content.wantsLayer = YES;
-    if (NSEqualSizes(size, full)) {
+    if (!across && !down) {
         [content addSubview:sample];
     } else {
         NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:content.bounds];
         scroll.drawsBackground = NO;
-        scroll.hasHorizontalScroller = full.width > size.width;
-        scroll.hasVerticalScroller = full.height > size.height;
-        scroll.autohidesScrollers = YES;
+        scroll.scrollerStyle = scrollerStyle;
+        scroll.hasHorizontalScroller = across;
+        scroll.hasVerticalScroller = down;
+        scroll.autohidesScrollers = NO;
         scroll.documentView = sample;
         [content addSubview:scroll];
     }

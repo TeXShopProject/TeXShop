@@ -576,28 +576,56 @@ static void CheckFont(Owner *owner, NSString *folder)
     CHECK(limited.width == 1280 - 500 - 32 && limited.height == 800 - 32, @"a sample larger than the screen, as large as the wider side: %@", NSStringFromSize(limited));
     limited = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(3000, 100) besideRect:NSMakeRect(1000, 400, 200, 24) inScreenFrame:screen];
     CHECK(limited.width == 1000 - 32 && limited.height == 100, @"the room on the left side when it is wider: %@", NSStringFromSize(limited));
+    // Scrollers that take room from what they show make the popover larger by their size where there is room; where
+    // there is none, the other direction scrolls too. Overlay scrollers take none.
+    BOOL across = NO, down = NO;
+    NSSize legacy = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(508, 188) room:NSMakeSize(438, 700) scrollerStyle:NSScrollerStyleLegacy
+                                                  horizontalScroller:&across verticalScroller:&down];
+    NSSize bar = [NSScrollView frameSizeForContentSize:NSMakeSize(438, 188) horizontalScrollerClass:NSScroller.class verticalScrollerClass:nil
+                                            borderType:NSNoBorder controlSize:NSControlSizeRegular scrollerStyle:NSScrollerStyleLegacy];
+    CHECK(across && !down && bar.height > 188 && NSEqualSizes(legacy, NSMakeSize(438, bar.height)),
+          @"a legacy horizontal scroller with room below: the popover is higher by it: %@", NSStringFromSize(legacy));
+    NSSize overlay = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(508, 188) room:NSMakeSize(438, 700) scrollerStyle:NSScrollerStyleOverlay
+                                                   horizontalScroller:&across verticalScroller:&down];
+    CHECK(across && !down && NSEqualSizes(overlay, NSMakeSize(438, 188)), @"an overlay scroller takes no room: %@", NSStringFromSize(overlay));
+    NSSize tight = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(508, 188) room:NSMakeSize(438, 190) scrollerStyle:NSScrollerStyleLegacy
+                                                 horizontalScroller:&across verticalScroller:&down];
+    CHECK(across && down && NSEqualSizes(tight, NSMakeSize(438, 190)), @"without room for the scroller, the sample scrolls down too: %@", NSStringFromSize(tight));
+    NSSize fits = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(400, 188) room:NSMakeSize(438, 700) scrollerStyle:NSScrollerStyleLegacy
+                                                horizontalScroller:&across verticalScroller:&down];
+    CHECK(!across && !down && NSEqualSizes(fits, NSMakeSize(400, 188)), @"a sample with room needs no scroller");
+
+    // In a popover: at 12 points, and at a size whose sample is wider than the room beside the anchor on this screen.
     NSScreen *main = NSScreen.mainScreen;
     if (main != nil) {
         NSWindow *anchorWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
         anchorWindow.releasedWhenClosed = NO;
         NSView *anchorView = anchorWindow.contentView;
         NSRect anchorOnScreen = [anchorWindow convertRectToScreen:[anchorView convertRect:anchorView.bounds toView:nil]];
-        for (NSNumber *points in @[@12, @96]) {
+        NSSize room = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX) besideRect:anchorOnScreen inScreenFrame:main.visibleFrame];
+        [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Courier" size:12]] forKey:DocumentFontKey];
+        CGFloat wide = ceil(12 * 1.3 * room.width / Sample(owner, theme).frame.size.width);
+        for (NSNumber *points in @[@12, @(wide)]) {
             [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Courier" size:points.doubleValue]] forKey:DocumentFontKey];
             NSSize full = Sample(owner, theme).frame.size;
-            NSSize room = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX) besideRect:anchorOnScreen inScreenFrame:main.visibleFrame];
+            NSSize expected = [TSSettingsThemePreview popoverSizeForSampleSize:full room:room scrollerStyle:NSScroller.preferredScrollerStyle
+                                                            horizontalScroller:&across verticalScroller:&down];
             NSView *content = PopoverContent(owner, theme, anchorView);
             NSScrollView *scroll = [content.subviews.firstObject isKindOfClass:NSScrollView.class] ? content.subviews.firstObject : nil;
             NSTextView *sample = scroll ? scroll.documentView : content.subviews.firstObject;
-            BOOL larger = full.width > room.width || full.height > room.height;
-            CHECK(NSWidth(content.bounds) <= room.width && NSHeight(content.bounds) <= room.height
-                  && NSEqualSizes(content.bounds.size, NSMakeSize(MIN(full.width, room.width), MIN(full.height, room.height))),
-                  @"at %@ points, the popover fits the screen: %@ of %@ in %@", points, NSStringFromSize(content.bounds.size), NSStringFromSize(full), NSStringFromSize(room));
-            CHECK([sample isKindOfClass:NSTextView.class] && NSEqualSizes(sample.frame.size, full) && (scroll != nil) == larger
-                  && (!larger || (scroll.hasHorizontalScroller == (full.width > room.width) && scroll.hasVerticalScroller == (full.height > room.height) && !scroll.drawsBackground)),
-                  @"at %@ points, the whole sample, scrolling where it is larger than the room", points);
+            CHECK(NSEqualSizes(content.bounds.size, expected) && expected.width <= room.width && expected.height <= room.height,
+                  @"at %@ points, the popover fits the room: %@ of %@ in %@", points, NSStringFromSize(content.bounds.size), NSStringFromSize(full), NSStringFromSize(room));
+            CHECK([sample isKindOfClass:NSTextView.class] && NSEqualSizes(sample.frame.size, full) && (scroll != nil) == (across || down),
+                  @"at %@ points, the whole sample, in a scroll view when it is larger than the room", points);
+            if (scroll != nil) {
+                [scroll tile];
+                NSSize shown = scroll.contentView.bounds.size;
+                CHECK(scroll.hasHorizontalScroller == across && scroll.hasVerticalScroller == down && !scroll.drawsBackground
+                      && scroll.scrollerStyle == NSScroller.preferredScrollerStyle && (down || shown.height >= full.height) && (across || shown.width >= full.width),
+                      @"at %@ points, the sample shows whole in each direction it does not scroll: %@ of %@", points, NSStringFromSize(shown), NSStringFromSize(full));
+            }
         }
-        CHECK(Sample(owner, theme).frame.size.width > main.visibleFrame.size.width, @"a font of 96 points makes the sample wider than the screen");
+        CHECK(across, @"the larger font (%g points) makes the sample wider than the room beside the anchor: %@ in %@", wide, NSStringFromSize(Sample(owner, theme).frame.size), NSStringFromSize(room));
         [anchorWindow close];
     }
 
