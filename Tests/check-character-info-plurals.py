@@ -4,7 +4,8 @@
 (Localizable.stringsdict, read by a small probe application as TeXShop reads it), the words of the status bar
 ("Characters", "Words", "Lines"), the plural forms of the language chosen also when the region is another
 (Portuguese of Portugal with the region United States: "0 palavras"), the numbers of the region otherwise, and the
-keys of Sources/Panels/TSGlyphPopoverController.m found in every language.
+keys of Sources/Panels/TSGlyphPopoverController.m found in every language; also the last row of a long character
+listed in part ("… and 20 more code points").
 Nothing is shown on screen.
 
   --mutation NAME   check that the test fails with a known mistake"""
@@ -22,6 +23,7 @@ root = Path(__file__).resolve().parents[1]
 interfaces = root / 'Resources/Interfaces'
 COUNTS = '%1$@ characters, %2$@ words, %3$@ lines'
 COMPLEX = '<a character consisting of %1$@ code points>'
+MORE = '… and %1$@ more code points'
 
 # (1, 1, 1), (2, 1, 3), then a character of 2 and of 20 code points.
 EXPECTED = {
@@ -37,6 +39,22 @@ EXPECTED = {
     'pt-PT': ['1 carácter, 1 palavra, 1 linha', '2 caracteres, 1 palavra, 3 linhas', '<um carácter composto por 2 pontos de código>', '<um carácter composto por 20 pontos de código>'],
     'ro': ['Caractere: 1, cuvinte: 1, linii: 1', 'Caractere: 2, cuvinte: 1, linii: 3', '<un caracter format din 2 puncte de cod>', '<un caracter format din 20 de puncte de cod>'],
     'zh_CN': ['1个字符，1个单词，共1行', '2个字符，1个单词，共3行', '<由2个码位组成的字符>', '<由20个码位组成的字符>'],
+}
+
+# The last row of a long character listed in part, with 1 and 20 code points more.
+MORE_EXPECTED = {
+    'en': ['… and 1 more code point', '… and 20 more code points'],
+    'de': ['… und 1 weiterer Codepunkt', '… und 20 weitere Codepunkte'],
+    'es': ['… y 1 punto de código más', '… y 20 puntos de código más'],
+    'fr': ['… et 1 autre point de code', '… et 20 autres points de code'],
+    'it': ['… e 1 punto di codice in più', '… e 20 punti di codice in più'],
+    'ja': ['…ほか1個のコードポイント', '…ほか20個のコードポイント'],
+    'ko': ['… 외 코드 포인트 1개', '… 외 코드 포인트 20개'],
+    'nl': ['… en nog 1 codepunt', '… en nog 20 codepunten'],
+    'pt': ['… e mais 1 ponto de código', '… e mais 20 pontos de código'],
+    'pt-PT': ['… e mais 1 ponto de código', '… e mais 20 pontos de código'],
+    'ro': ['… și încă 1 punct de cod', '… și încă 20 de puncte de cod'],
+    'zh_CN': ['…另有1个码位', '…另有20个码位'],
 }
 
 # The status bar's words for characters, words and lines, which the counts use too.
@@ -55,11 +73,15 @@ MUTATIONS = {
     # The numbers are written in the locale of the plural forms, not as the status bar writes them: "12 345".
     'language-numbers': ('TSStatusBarFormattedNumber(counts.selectedCharacters)', '[[NSString alloc] initWithFormat:@"%ld" locale:CountsLocale(), (long)counts.selectedCharacters]'),
     # The code points of one character are written without the status bar's grouping: "1234".
-    'plain-code-points': ('TSStatusBarFormattedNumber(count), (int)count];', '@(count).stringValue, (int)count];'),
+    'plain-code-points': ('consistingFormat locale:CountsLocale(), TSStatusBarFormattedNumber(count), (int)count];', 'consistingFormat locale:CountsLocale(), @(count).stringValue, (int)count];'),
     # The controller asks for the old key, which no language has.
     'old-key': ('@"%1$@ characters, %2$@ words, %3$@ lines"', '@"%d letters, %d words, %d lines"'),
     # The counts are formatted without the plural rules of the language.
     'plain-format': ('[[NSString alloc] initWithFormat:countsFormat locale:CountsLocale(),', '[NSString stringWithFormat:countsFormat,'),
+    # The number of the code points not listed is written without the status bar's grouping: "1234".
+    'plain-more': ('TSStatusBarFormattedNumber(count), (int)count];\n}\n\n#pragma mark - Views', '@(count).stringValue, (int)count];\n}\n\n#pragma mark - Views'),
+    # The last row is not translated: the controller asks for a key no language has.
+    'more-old-key': ('NSLocalizedString(@"… and %1$@ more code points"', 'NSLocalizedString(@"… %1$@ more"'),
 }
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -86,6 +108,7 @@ def function(source, signature):
 locale_function = function(controller, 'static NSLocale *CountsLocale(void)')
 counts_function = function(controller, 'static NSString *CountsText(TSStatusBarCounts counts)')
 complex_function = function(controller, 'static NSString *ConsistingText(NSUInteger count)')
+more_function = function(controller, 'static NSString *MoreCodePointsText(NSUInteger count)')
 # The keys the controller asks for, and how it formats them.
 if not counts_function or f'NSLocalizedString(@"{COUNTS}"' not in counts_function \
         or 'initWithFormat:countsFormat locale:CountsLocale(),' not in counts_function:
@@ -93,9 +116,12 @@ if not counts_function or f'NSLocalizedString(@"{COUNTS}"' not in counts_functio
 if not complex_function or f'NSLocalizedString(@"{COMPLEX}"' not in complex_function \
         or 'initWithFormat:consistingFormat locale:CountsLocale(),' not in complex_function:
     failures.append(f'the controller does not format "{COMPLEX}" with the locale of the counts')
+if not more_function or f'NSLocalizedString(@"{MORE}"' not in more_function \
+        or 'initWithFormat:moreFormat locale:CountsLocale(),' not in more_function:
+    failures.append(f'the controller does not format "{MORE}" with the locale of the counts')
 for language in languages:
     strings = (interfaces / f'{language}.lproj/Localizable.strings').read_text(encoding='utf-8')
-    for key in (COUNTS, COMPLEX):
+    for key in (COUNTS, COMPLEX, MORE):
         if not re.search(r'^\s*"' + re.escape(key) + '" = ', strings, re.M):
             failures.append(f'{language}: Localizable.strings has no "{key}"')
     for old in ('%d letters, %d words, %d lines', '%d characters, %d words, %d lines', '<a letter consisting of %d characters>', '<a character consisting of %d code points>'):
@@ -119,7 +145,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-character-info-plurals-') as tm
 <key>CFBundleExecutable</key><string>probe</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string></dict></plist>''')
     # The functions of the controller that format the counts and the name line, compiled with the status bar's numbers.
-    if not locale_function or not counts_function or not complex_function:
+    if not locale_function or not counts_function or not complex_function or not more_function:
         failures.append('the functions of the controller are not found')
     else:
         (tmp / 'probe.m').write_text(f'''#import <Foundation/Foundation.h>
@@ -127,6 +153,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-character-info-plurals-') as tm
 {locale_function}
 {counts_function}
 {complex_function}
+{more_function}
 static NSString *Counts(NSUInteger c, NSUInteger w, NSUInteger l) {{
     TSStatusBarCounts counts = TSStatusBarCountsUnknown();
     counts.selectedCharacters = c; counts.selectedWords = w; counts.selectedLines = l;
@@ -139,6 +166,9 @@ int main(int argc, char **argv) {{ @autoreleasepool {{
     int consisting[3] = {{2, 20, 1234}};
     for (int i = 0; i < 3; i++)
         printf("%s\\n", ConsistingText(consisting[i]).UTF8String);
+    int more[3] = {{1, 20, 1234}};
+    for (int i = 0; i < 3; i++)
+        printf("%s\\n", MoreCodePointsText(more[i]).UTF8String);
 }} }}
 ''')
         subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Foundation', '-licucore', *include_args(root), str(tmp / 'probe.m'),
@@ -149,12 +179,14 @@ int main(int argc, char **argv) {{ @autoreleasepool {{
             return out.stdout.splitlines()
         for language in languages:
             shown = run(language, {'pt': 'pt_BR', 'zh_CN': 'zh_CN'}.get(language, language.replace('-', '_') if '-' in language else f'{language}_{ {"en": "US", "ja": "JP", "ko": "KR"}.get(language, language.upper())}'))
-            got = shown[:2] + shown[6:8] if len(shown) == 9 else shown
+            got = shown[:2] + shown[6:8] if len(shown) == 12 else shown
             if got != EXPECTED[language]:
                 failures.append(f'{language}: {got} instead of {EXPECTED[language]}')
+            if shown[9:11] != MORE_EXPECTED[language]:
+                failures.append(f'{language}: {shown[9:11]} instead of {MORE_EXPECTED[language]}')
             # The counts use the status bar's words for characters, words and lines.
             strings = (interfaces / f'{language}.lproj/Localizable.strings').read_text(encoding='utf-8')
-            plural = shown[2].lower() if len(shown) == 9 else ''
+            plural = shown[2].lower() if len(shown) == 12 else ''
             for key, word in zip(('Characters', 'Words', 'Lines'), STATUS[language]):
                 status = re.search(r'^"' + key + '" = "(.*)";', strings, re.M).group(1)
                 if status != word:
@@ -172,7 +204,9 @@ int main(int argc, char **argv) {{ @autoreleasepool {{
                                              ('pt-PT', 'en_US', 4, '1,234 caracteres, 5 palavras, 6 linhas'),
                                              ('pt-PT', 'en_US', 8, '<um carácter composto por 1,234 pontos de código>'),
                                              ('ro', 'ro_RO', 7, '<un caracter format din 20 de puncte de cod>'),
-                                             ('en', 'de_DE', 8, '<a character consisting of 1.234 code points>')):
+                                             ('en', 'de_DE', 8, '<a character consisting of 1.234 code points>'),
+                                             ('en', 'en_US', 11, '… and 1,234 more code points'),
+                                             ('ro', 'ro_RO', 10, '… și încă 20 de puncte de cod')):
             shown = run(language, locale)
             if len(shown) < 5 or shown[line] != want:
                 failures.append(f'{language} with {locale}: "{shown[line] if len(shown) > line else shown}" instead of "{want}"')

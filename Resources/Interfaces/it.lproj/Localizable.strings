@@ -77,6 +77,7 @@
 "failed to save selection to the file." = "non è possibile salvare la selezione in un file.";
 "Emoji Style" = "Stile emoji";
 "<a character consisting of %1$@ code points>" = "<un carattere composto da %1$@ punti di codice>";
+"… and %1$@ more code points" = "… e %1$@ punti di codice in più";
 "%1$@ characters, %2$@ words, %3$@ lines" = "%1$@ caratteri, %2$@ parole, %3$@ righe";
 "Text Style" = "Stile del testo";
 "Character Info" = "Info caratteri";

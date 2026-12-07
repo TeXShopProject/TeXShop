@@ -102,6 +102,8 @@ MUTATIONS = {
     # A glyph too large for its box draws beyond it.
     'no-clip': ('    CGContextClipToRect(context, bounds);\n', ''),
     # The first joiner is searched for by characters, which finds none after an emoji with a skin tone: "👩…".
+    # The last row of a long character says only "…", not how many code points are not listed.
+    'more-uncounted': ('TSInfoLabel(MoreCodePointsText(total - TSInfoCodePointsShown),', 'TSInfoLabel(@"\\u2026",'),
     'joiner-by-characters': ('[text rangeOfString:@"\\u200D" options:NSLiteralSearch]', '[text rangeOfString:@"\\u200D"]'),
     # Whether a sequence is shortened is told by the estimate on the way down, before the readable size itself is
     # measured: copyright and 11 hearts, which fit at 9 points, become "©…".

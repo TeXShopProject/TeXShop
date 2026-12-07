@@ -75,6 +75,7 @@
 "failed to copy selection." = "no se ha podido copiar la selección.";
 "failed to save selection to the file." = "no se ha podido guardar la selección en el archivo.";
 "<a character consisting of %1$@ code points>" = "<un carácter compuesto por %1$@ puntos de código>";
+"… and %1$@ more code points" = "… y %1$@ puntos de código más";
 "%1$@ characters, %2$@ words, %3$@ lines" = "%1$@ caracteres, %2$@ palabras, %3$@ líneas";
 "Emoji Style" = "Estilo emoji";
 "Text Style" = "Estilo texto";

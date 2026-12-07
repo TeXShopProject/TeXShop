@@ -62,7 +62,7 @@ static const CGFloat TSInfoCodePointRowsMaximumHeight = 260;
 static const CGFloat TSInfoCodePointsWidth = 340;
 static const CGFloat TSInfoCodePointsMaximumHeight = 220;
 // Code points listed, for several characters and for one character made of several; an ellipsis follows when
-// there are more.
+// there are more, for one character with their number. The list is kept short so that it is made at once.
 static const NSUInteger TSInfoCodePointsShown = 64;
 // The frame of the "deprecated" badge.
 static const CGFloat TSInfoBadgeRadius = 4;
@@ -256,6 +256,13 @@ static NSString *ConsistingText(NSUInteger count)
 {
     NSString *consistingFormat = NSLocalizedString(@"<a character consisting of %1$@ code points>", @"Character Info: the name line of a character made of several code points");
     return [[NSString alloc] initWithFormat:consistingFormat locale:CountsLocale(), TSStatusBarFormattedNumber(count), (int)count];
+}
+
+/// The last row of the code points of one character listed in part: how many more there are.
+static NSString *MoreCodePointsText(NSUInteger count)
+{
+    NSString *moreFormat = NSLocalizedString(@"… and %1$@ more code points", @"Character Info: the last row of the code points of a long character, listed in part");
+    return [[NSString alloc] initWithFormat:moreFormat locale:CountsLocale(), TSStatusBarFormattedNumber(count), (int)count];
 }
 
 #pragma mark - Views
@@ -750,7 +757,8 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
 
 - (NSView *)listOfCodePoints:(NSArray<NSNumber *> *)codePoints
 {
-    BOOL cut = codePoints.count > TSInfoCodePointsShown;
+    NSUInteger total = codePoints.count;
+    BOOL cut = total > TSInfoCodePointsShown;
     if (cut) codePoints = [codePoints subarrayWithRange:NSMakeRange(0, TSInfoCodePointsShown)];
     self.listedCodePoints = codePoints;
     [self.codePointRows removeAllObjects];
@@ -783,7 +791,7 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
         [self.codePointRows addObject:row];
     }
     NSMutableArray<NSView *> *rows = [NSMutableArray arrayWithArray:self.codePointRows];
-    if (cut) [rows addObject:TSInfoLabel(@"\u2026", TSInfoTableFont(), NSColor.secondaryLabelColor, @"scalars.more")];
+    if (cut) [rows addObject:TSInfoCopyable(TSInfoLabel(MoreCodePointsText(total - TSInfoCodePointsShown), TSInfoTableFont(), NSColor.secondaryLabelColor, @"scalars.more"))];
     NSStackView *list = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeLeading, TSInfoListGap, rows);
     list.identifier = @"scalars";
 

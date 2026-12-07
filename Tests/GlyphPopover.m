@@ -782,9 +782,20 @@ int main(int argc, char **argv) { @autoreleasepool {
             CheckListScrolls(view, where);
             CheckSize(fiftyController, where);
         }
-        // Its list stops after 64 code points with an ellipsis.
-        if (!Find(longController.view, @"scalar.63.codePoint") || Find(longController.view, @"scalar.64.codePoint") || !Find(longController.view, @"scalars.more"))
-            Fail([language stringByAppendingString:@" the long combining sequence does not list 64 code points and an ellipsis"]);
+        // Its list stops after 64 code points with the number of the others, which can be copied; at 65 code points
+        // that is 1, at 64 there is no such row.
+        NSString *(^more)(NSUInteger) = ^(NSUInteger n) {
+            NSString *format = LocalizedStrings[@"… and %1$@ more code points"] ?: @"… and %1$@ more code points";
+            return [NSString stringWithFormat:format, TSStatusBarFormattedNumber(n), (int)n];
+        };
+        if (!Find(longController.view, @"scalar.63.codePoint") || Find(longController.view, @"scalar.64.codePoint"))
+            Fail([language stringByAppendingString:@" the long combining sequence does not list 64 code points"]);
+        Expect(longController.view, [language stringByAppendingString:@" long combining sequence"], @"scalars.more", more(1234 - 64));
+        ExpectSelectable(longController.view, [language stringByAppendingString:@" long combining sequence"], @"scalars.more", YES);
+        for (NSUInteger count = 64; count <= 65; count++) {
+            TSGlyphPopoverController *limit = [[TSGlyphPopoverController alloc] initWithCharacter:[@"a" stringByPaddingToLength:count withString:@"\u0301" startingAtIndex:0]];
+            Expect(limit.view, [NSString stringWithFormat:@"%@ a character of %lu code points", language, (unsigned long)count], @"scalars.more", count == 65 ? more(1) : nil);
+        }
         Expect(crlfController.view, [language stringByAppendingString:@" CR LF"], @"scalar.1.name", @"LINE FEED");
         if ([[TSGlyphPopoverController alloc] initWithText:document range:NSMakeRange(3, 0)]) Fail(@"an empty selection in a document makes a popover");
         // Several characters list their first 64 code points, then an ellipsis when there are more: at 64 and 65
