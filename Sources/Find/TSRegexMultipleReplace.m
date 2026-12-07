@@ -660,6 +660,9 @@ static NSError *TSDefinitionError(NSString *description)
     NSArray<NSValue *> *selection = [selectedRanges copy];
     NSMutableArray<NSNumber *> *counts = [NSMutableArray arrayWithCapacity:ruleCount];
     NSMutableDictionary<NSNumber *, NSError *> *errors = [NSMutableDictionary dictionary];
+    BOOL selectionHadCharacters = NO;
+    for (NSValue *range in selection)
+        selectionHadCharacters |= range.rangeValue.length > 0;
     for (NSUInteger ruleIndex = 0; ruleIndex < ruleCount; ruleIndex++) {
         if (question && question())
             return nil;
@@ -667,8 +670,10 @@ static NSError *TSDefinitionError(NSString *description)
         NSError *error = nil;
         TSRegexSearch *search = rule.enabled ? [self searchOfRule:rule inString:text selectedRanges:selection inSelection:inSelection lineEnding:lineEnding error:&error] : nil;
         if (!search) {
-            // A rule that is off or cannot be used replaces nothing, and is done at once.
-            if (error)
+            // A rule that is off or cannot be used replaces nothing, and is done at once. A selection that the rules
+            // before took away entirely leaves nothing to search: that rule simply finds nothing, which is no fault of it.
+            BOOL emptied = selectionHadCharacters && [error.domain isEqualToString:TSRegexFindErrorDomain] && error.code == TSRegexFindErrorEmptySelection;
+            if (error && !emptied)
                 errors[@(ruleIndex)] = error;
             [counts addObject:@0];
             if (progress)
