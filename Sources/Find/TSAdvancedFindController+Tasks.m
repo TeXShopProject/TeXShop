@@ -733,12 +733,20 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
     [self runTaskNamed:TSLocalized(@"AdvancedFind.ReplaceAll", @"Replace All") inTextView:textView work:^id _Nullable(TSAdvancedFindTask *task) {
         task.message = searching;
         // How far the search has come, and the matches found so far
-        return [find replaceEveryMatchWithTemplate:template cancellation:task.cancellation progress:^(double fraction, NSUInteger count) {
+        NSError *error = nil;
+        TSRegexReplaceAllResult *result = [find replaceEveryMatchWithTemplate:template cancellation:task.cancellation progress:^(double fraction, NSUInteger count) {
             task.progress = fraction;
             task.message = [NSString localizedStringWithFormat:format, (unsigned long)count];
-        }];
-    } completion:^(TSRegexReplaceAllResult *_Nullable found) {
-        if (!found)
+        } error:&error];
+        // A result that could not be made in full is handed back as its reason, and the text is left alone.
+        return result ?: error;
+    } completion:^(id _Nullable found) {
+        if ([found isKindOfClass:NSError.class]) {
+            self.beepHandler();
+            [self report:((NSError *)found).localizedDescription isError:YES];
+            return;
+        }
+        if (![found isKindOfClass:TSRegexReplaceAllResult.class])
             return;
         TSRegexReplaceAllResult *result = found;
         if (result.numberOfMatches == 0) {

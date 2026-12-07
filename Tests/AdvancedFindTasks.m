@@ -15,6 +15,7 @@
 #import "TSAdvancedFindMatchCache.h"
 #import "TSMultipleReplaceWindowController.h"
 #import "TSMultipleReplaceLibrary.h"
+#import "TSRegexReplaceAllResult.h"
 
 static int failures;
 static void Check(BOOL ok, NSString *what)
@@ -217,6 +218,56 @@ static void TestReplaceAll(void)
     controller.settings.findString = @"zzzz";
     Check(TSTestPerform(controller, TSAdvancedFindActionReplaceAll, upper) && beeps == 1 && [upper.string isEqualToString:LargeText()] && !upper.undoManager.canUndo,
           @"no match: one beep and the text as it was");
+    TSAdvancedFindController.testTargetTextView = nil;
+}
+
+#pragma mark No memory for the new text
+
+static void *_Nullable NoMemory(size_t size)
+{
+    return NULL;
+}
+
+/// When the memory for the new text cannot be had, Replace All and Multiple Replace change nothing and say why; a
+/// replacement that empties the text needs no such memory and goes through.
+static void TestNoMemory(void)
+{
+    NSUInteger beeps = 0;
+    TSAdvancedFindController *controller = MakeController(&beeps);
+    __block NSString *status = @"";
+    __block BOOL isError = NO;
+    controller.statusHandler = ^(NSString *message, BOOL error) { status = message; isError = error; };
+    TestDocument *document = [[TestDocument alloc] initWithText:@"before a after"];
+    NSTextView *view = document.upper;
+    TSAdvancedFindController.testTargetTextView = view;
+    controller.settings.options = TSRegexFindDefaultOptions;
+    controller.settings.findString = @"a";
+    controller.settings.replaceString = @"b";
+    TSRegexEditListAllocate = NoMemory;
+    TSTestPerform(controller, TSAdvancedFindActionReplaceAll, view);
+    Check([view.string isEqualToString:@"before a after"] && !view.undoManager.canUndo && isError && status.length > 0 && beeps == 1,
+          [NSString stringWithFormat:@"Replace All without memory changes nothing and reports it (%@, %@)", view.string, status]);
+    TSRegexReplacementRule *rule = [[TSRegexReplacementRule alloc] initWithFindString:@"a" replaceString:@"b" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil];
+    TSRegexMultipleReplace *set = [[TSRegexMultipleReplace alloc] initWithRules:@[rule] textualOptions:TSRegexFindDefaultOptions
+                                                       regularExpressionOptions:TSRegexFindDefaultOptions | TSRegexFindRegularExpression
+                                                              replacementSyntax:TSRegexReplacementSyntaxICU];
+    isError = NO;
+    __block BOOL called = NO;
+    __block TSRegexMultipleReplaceResult *done = nil;
+    [controller applyMultipleReplace:set inTextView:view inSelection:NO completion:^(TSRegexMultipleReplaceResult *result) { called = YES; done = result; }];
+    TSTestWaitForTask(controller, 10);
+    Check(called && !done && [view.string isEqualToString:@"before a after"] && !view.undoManager.canUndo && isError,
+          @"Multiple Replace without memory changes nothing and reports it");
+    // Emptying the text: nothing to allocate, so it is done, and undone in one step.
+    controller.settings.options = TSRegexFindDefaultOptions | TSRegexFindRegularExpression;
+    controller.settings.findString = @"[\\s\\S]+";
+    controller.settings.replaceString = @"";
+    isError = NO;
+    TSTestPerform(controller, TSAdvancedFindActionReplaceAll, view);
+    Check(view.string.length == 0 && !isError, [NSString stringWithFormat:@"Replace All that empties the text needs no new memory (%@)", view.string]);
+    [view.undoManager undo];
+    Check([view.string isEqualToString:@"before a after"], @"and one undo gives the text back");
+    TSRegexEditListAllocate = malloc;
     TSAdvancedFindController.testTargetTextView = nil;
 }
 
@@ -625,6 +676,7 @@ int main(int argc, const char *argv[])
             TestFindAllWhileOutputComes();
             TestCache();
             TestSheet();
+            TestNoMemory();
         }
         if ([mode isEqualToString:@"all"] || [mode isEqualToString:@"large"]) {
             TestReplaceAll();

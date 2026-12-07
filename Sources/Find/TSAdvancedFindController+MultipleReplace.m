@@ -42,17 +42,25 @@ static void TSChangedRange(NSString *old, NSString *new, NSRange *oldRange, NSRa
         task.message = searching;
         // The bar runs over all the rules, each taking an equal share; the line says which rule ("Rule 37 of 240").
         __block NSUInteger shownRule = NSNotFound;
-        return [set applyToString:old selectedRanges:selection inSelection:inSelection lineEnding:lineEnding cancellation:task.cancellation
-                         progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) {
+        NSError *error = nil;
+        TSRegexMultipleReplaceResult *result = [set applyToString:old selectedRanges:selection inSelection:inSelection lineEnding:lineEnding cancellation:task.cancellation
+                                                         progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) {
             task.progress = ruleCount > 0 ? MIN(1.0, (ruleIndex + fraction) / ruleCount) : 1.0;
             if (ruleIndex != shownRule) {
                 shownRule = ruleIndex;
                 task.message = [NSString localizedStringWithFormat:format, (unsigned long)ruleIndex + 1, (unsigned long)ruleCount];
             }
-        }];
-    } completion:^(TSRegexMultipleReplaceResult *_Nullable result) {
+        } error:&error];
+        // A result that could not be made in full is handed back as its reason, and the text is left alone.
+        return result ?: error;
+    } completion:^(id _Nullable found) {
+        TSRegexMultipleReplaceResult *result = [found isKindOfClass:TSRegexMultipleReplaceResult.class] ? found : nil;
+        if ([found isKindOfClass:NSError.class]) {
+            self.beepHandler();
+            [self report:((NSError *)found).localizedDescription isError:YES];
+        }
         if (result)
-            [self applyMultipleReplaceResult:result to:textView old:old];
+            [self applyMultipleReplaceResult:(TSRegexMultipleReplaceResult *)result to:textView old:old];
         if (completion)
             completion(result);
     }];
