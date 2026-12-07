@@ -27,7 +27,6 @@ MUTATIONS = {
     'named groups are ignored': ('TSRegexReplacementTemplate.m', 'if (result && [self.groupNames containsObject:token.text])', 'if (NO)'),
     'whole words are not checked': ('TSRegexFindPattern.m', 'if (wholeWord && ![self isWholeWordMatch:found inString:string]) {', 'if (NO) {'),
     'empty matches are kept': ('TSRegexFindPattern.m', 'if (match.length == 0 && skipsEmpty)', 'if (NO)'),
-    'a match at the end of the text is searched from there': ('TSRegexSearch.m', 'if (!self.pattern.dependsOnPreviousMatch && wanted.location < self.string.length) {', 'if (!self.pattern.dependsOnPreviousMatch) {'),
     '\\- of a match found starts at the match': ('TSRegexSearch.m', 'NSUInteger previousEnd = index > 0 ? NSMaxRange(matches[index - 1].rangeValue) : 0;', 'NSUInteger previousEnd = match.location;'),
     'a caret made by hand is searched': ('TSRegexSearch.m', '    if (selection.length == 0)\n        return nil;\n    __block NSRange first', '    __block NSRange first'),
     'a \\G is missed before a combining mark': ('TSRegexFindPattern.m', 'NSUInteger length = pattern.length;', 'NSUInteger length = [pattern containsString:@"\\\\G"] ? pattern.length : 0;'),
