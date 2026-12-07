@@ -89,6 +89,15 @@ NS_SWIFT_NAME(RegexMultipleReplace)
                                                 progress:(nullable void (NS_NOESCAPE ^)(NSUInteger ruleIndex, NSUInteger ruleCount, double fractionCompleted))progress
     NS_SWIFT_NAME(apply(to:selectedRanges:inSelection:lineEnding:isCancelled:progress:));
 
+/// The same, also nil when there was no memory for the text a rule makes; `error` then says so.
+- (nullable TSRegexMultipleReplaceResult *)applyToString:(NSString *)string
+                                          selectedRanges:(NSArray<NSValue *> *)selectedRanges
+                                             inSelection:(BOOL)inSelection
+                                              lineEnding:(nullable NSString *)lineEnding
+                                            cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                                                progress:(nullable void (NS_NOESCAPE ^)(NSUInteger ruleIndex, NSUInteger ruleCount, double fractionCompleted))progress
+                                                   error:(NSError **)error;
+
 /// For Highlight: what each rule that is on finds in `string` as it is, nothing replaced, the matches of the first rule
 /// first. Nil after a cancellation.
 - (nullable NSArray<NSValue *> *)matchesOfEveryRuleInString:(NSString *)string

@@ -19,7 +19,7 @@ root = Path(__file__).resolve().parents[1]
 LANGUAGES = ['en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt', 'pt-PT', 'ro', 'zh_CN']
 
 MUTATIONS = {
-    'rules run on the original text': ('TSRegexMultipleReplace.m', '        text = replaced.replacedString;\n', '        (void)replaced.replacedString;\n'),
+    'rules run on the original text': ('TSRegexMultipleReplace.m', '        text = (NSString *)edited;\n', '        (void)edited;\n'),
     'the whole text is replaced': ('TSAdvancedFindController+MultipleReplace.m',
         '    TSChangedRange(old, result.string, &oldRange, &newRange);\n',
         '    oldRange = NSMakeRange(0, old.length); newRange = NSMakeRange(0, result.string.length);\n'),

@@ -12,6 +12,10 @@ typedef struct {
     NSInteger delta;
 } TSRegexMatchEdit;
 
+/// Gets the memory for a text that an edit list builds, NULL when there is none: `malloc`, unless a test puts in
+/// one that fails.
+extern void *_Nullable (*_Nonnull TSRegexEditListAllocate)(size_t size);
+
 /// What Replace All does to a text: for every match, in the order of the text, the range it had and the text that
 /// takes its place. Everything else about the outcome is read from this list: the changes handed to the text view as
 /// one undo step, the text that the next rule of a multiple replacement works on, and where the selection goes.
@@ -33,10 +37,14 @@ NS_SWIFT_NAME(RegexEditList)
 /// Closes `searchRange`: the edits recorded since the previous one was closed lie in it.
 - (void)closeSearchRange:(NSRange)searchRange;
 
-/// The whole text with every edit made.
-- (NSString *)editedString;
-/// For each closed search range whose characters change, that range and its new text, in ascending order.
-- (NSArray<TSRegexFindReplacement *> *)changedSearchRanges;
+/// Whether any edit puts in other characters than it takes out, compared unit by unit.
+@property (nonatomic, readonly) BOOL changesCharacters;
+/// The whole text with every edit made: the original text itself when no edit changes a character. Nil, with the
+/// error, when there was no memory for the new text.
+- (nullable NSString *)editedStringWithError:(NSError **)error;
+/// For each closed search range whose characters change, that range and its new text, in ascending order. Nil, with
+/// the error, when there was no memory for a new text.
+- (nullable NSArray<TSRegexFindReplacement *> *)changedSearchRangesWithError:(NSError **)error;
 /// Each closed search range as it is in the edited text.
 - (NSArray<NSValue *> *)searchRangesAfterEdits;
 /// `TSRegexMatchEdit` records, packed, for the edits that change the length.
@@ -44,7 +52,7 @@ NS_SWIFT_NAME(RegexEditList)
 
 @end
 
-/// The outcome of replacing every match in the scope.
+/// The outcome of replacing every match in the scope, made in full where the search ran: the text view only applies it.
 NS_SWIFT_NAME(RegexReplaceAllResult)
 @interface TSRegexReplaceAllResult : NSObject
 
@@ -55,11 +63,10 @@ NS_SWIFT_NAME(RegexReplaceAllResult)
 @property (nonatomic, readonly) NSUInteger numberOfMatches;
 /// `TSRegexMatchEdit` records, packed. Empty when every match kept its length.
 @property (nonatomic, readonly, copy) NSData *matchEdits;
-/// The whole text after the replacement.
-@property (nonatomic, readonly, copy) NSString *replacedString;
 
 /// The result of the edits in `edits`, one per match. `inSelection` says whether the selection follows the scope.
-- (instancetype)initWithEdits:(TSRegexEditList *)edits inSelection:(BOOL)inSelection NS_DESIGNATED_INITIALIZER;
+/// Nil, with the error, when there was no memory for the new text of a range.
+- (nullable instancetype)initWithEdits:(TSRegexEditList *)edits inSelection:(BOOL)inSelection error:(NSError **)error NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 

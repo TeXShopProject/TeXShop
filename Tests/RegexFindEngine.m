@@ -5,6 +5,11 @@
 #import "TSRegexMultipleReplace.h"
 
 static int failures;
+static void *_Nullable NoMemory(size_t size)
+{
+    return NULL;
+}
+
 static void Check(BOOL ok, NSString *name)
 {
     if (!ok) {
@@ -584,6 +589,43 @@ int main(void)
                                                                               progress:^(double fraction, NSUInteger matches) { told++; wanted = YES; }];
             Check(stopped == nil && told == 1, [NSString stringWithFormat:@"replace all in 5000 short ranges, cancelled at the first report, kind %@: %@ after %lu reports",
                                                  kind, stopped ? @"a result" : @"nothing", (unsigned long)told]);
+        }
+        // Without memory for the new text, Replace All and a multiple replacement give nothing back but the reason.
+        {
+            void *_Nullable (*usual)(size_t) = TSRegexEditListAllocate;
+            TSRegexEditListAllocate = NoMemory;
+            TSRegexSearch *plain = [[TSRegexSearch alloc] initWithString:@"before a after" pattern:Pattern(@"a", T) selectedRanges:whole0 inSelection:NO error:NULL];
+            NSError *error = nil;
+            TSRegexReplaceAllResult *none = [plain replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"b" pattern:plain.pattern syntax:TSRegexReplacementSyntaxICU]
+                                                                    cancellation:nil progress:nil error:&error];
+            Check(none == nil && [error.domain isEqualToString:NSPOSIXErrorDomain] && error.code == ENOMEM, @"Replace All without memory gives the reason, no result");
+            TSRegexMultipleReplace *one = [[TSRegexMultipleReplace alloc] initWithRules:@[[[TSRegexReplacementRule alloc] initWithFindString:@"a" replaceString:@"b" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil]]
+                                                                         textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            error = nil;
+            TSRegexMultipleReplaceResult *nothing = [one applyToString:@"before a after" selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:nil progress:nil error:&error];
+            Check(nothing == nil && error.code == ENOMEM, @"a multiple replacement without memory gives the reason, no result");
+            TSRegexSearch *everything = [[TSRegexSearch alloc] initWithString:@"before a after" pattern:Pattern(@"[\\s\\S]+", R) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplaceAllResult *emptied = [everything replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"" pattern:everything.pattern syntax:TSRegexReplacementSyntaxICU]
+                                                                            cancellation:nil progress:nil error:NULL];
+            Check(emptied.replacements.count == 1 && emptied.replacements.firstObject.string.length == 0, @"emptying the text needs no new memory");
+            TSRegexEditListAllocate = usual;
+        }
+        // A rule that puts back the very characters it found hands the next rule the text itself, not a copy.
+        {
+            NSString *long_text = [[@"" stringByPaddingToLength:100000 withString:@"a " startingAtIndex:0] stringByAppendingString:@" TeX00 TeX01"];
+            NSMutableArray<TSRegexReplacementRule *> *same = [NSMutableArray array];
+            for (int i = 0; i < 2; i++)
+                [same addObject:[[TSRegexReplacementRule alloc] initWithFindString:[NSString stringWithFormat:@"tex%02d", i] replaceString:[NSString stringWithFormat:@"TeX%02d", i]
+                                                              usesRegularExpression:NO ignoresCase:YES enabled:YES note:nil]];
+            TSRegexMultipleReplace *canonical = [[TSRegexMultipleReplace alloc] initWithRules:same textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            NSArray<NSValue *> *tail = @[[NSValue valueWithRange:NSMakeRange(100000, 12)]];
+            TSRegexMultipleReplaceResult *kept = [canonical applyToString:long_text selectedRanges:tail inSelection:YES lineEnding:nil cancellation:nil];
+            Check(kept.string == long_text && kept.totalCount == 2 && [kept.selectedRanges isEqualToArray:tail],
+                  @"rules that change no character leave the text itself, and still count their matches");
+            TSRegexReplacementRule *composed = [[TSRegexReplacementRule alloc] initWithFindString:@"e\u0301" replaceString:@"\u00E9" usesRegularExpression:YES ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *nfc = [[TSRegexMultipleReplace alloc] initWithRules:@[composed] textualOptions:T regularExpressionOptions:R | TSRegexFindUnescapesReplacement replacementSyntax:TSRegexReplacementSyntaxICU];
+            TSRegexMultipleReplaceResult *changed = [nfc applyToString:@"cafe\u0301" selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:nil];
+            Check([changed.string isEqualToString:@"caf\u00E9"] && changed.string.length == 4, @"a rule that composes characters changes the text, though it reads the same");
         }
         // A long stretch without a match is asked about now and then, not at every character.
         {

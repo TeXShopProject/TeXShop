@@ -253,6 +253,31 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
                                                        cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
                                                            progress:(nullable void (NS_NOESCAPE ^)(double fractionCompleted, NSUInteger numberOfMatches))progress
 {
+    return [self replaceEveryMatchWithTemplate:replacementTemplate cancellation:isCancelled progress:progress error:NULL];
+}
+
+- (nullable TSRegexReplaceAllResult *)replaceEveryMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
+                                                       cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                                                           progress:(nullable void (NS_NOESCAPE ^)(double fractionCompleted, NSUInteger numberOfMatches))progress
+                                                              error:(NSError **)error
+{
+    // Once the caller has said YES, it is not asked again.
+    __block BOOL cancelled = NO;
+    BOOL (^question)(void) = isCancelled ? ^BOOL { if (!cancelled) cancelled = isCancelled(); return cancelled; } : nil;
+    TSRegexEditList *edits = [self editsOfEveryMatchWithTemplate:replacementTemplate cancellation:question progress:progress];
+    if (!edits)
+        return nil;
+    // Everything the text view needs is made here, where the search ran, so that only applying it is left.
+    TSRegexReplaceAllResult *result = [[TSRegexReplaceAllResult alloc] initWithEdits:(TSRegexEditList *)edits inSelection:self.inSelection error:error];
+    if (question && question())
+        return nil;
+    return result;
+}
+
+- (nullable TSRegexEditList *)editsOfEveryMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
+                                               cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                                                   progress:(nullable void (NS_NOESCAPE ^)(double fractionCompleted, NSUInteger numberOfMatches))progress
+{
     NSString *string = self.string;
     NSUInteger searchedLength = 0;
     for (NSValue *value in self.searchRanges)
@@ -270,10 +295,13 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
     NSUInteger rangeCount = self.searchRanges.count;
     BOOL complete = [self walkMatchesAskingCancellation:isCancelled
                                                   visit:^(NSRange searchRange, NSRange match, NSTextCheckingResult *_Nullable result, BOOL *stop) {
-        // The first match of a range counts from the start of the range, not from the end of the range before.
-        NSString *text = [self textReplacingMatch:match result:result templateUsed:replacementTemplate
-                                 previousMatchEnd:MAX(previousEnd, searchRange.location)];
-        [edits addEditOfRange:match text:text];
+        // What the template makes for one match is let go of at once; only the edit keeps its characters.
+        @autoreleasepool {
+            // The first match of a range counts from the start of the range, not from the end of the range before.
+            NSString *text = [self textReplacingMatch:match result:result templateUsed:replacementTemplate
+                                     previousMatchEnd:MAX(previousEnd, searchRange.location)];
+            [edits addEditOfRange:match text:text];
+        }
         previousEnd = NSMaxRange(match);
         found++;
         if (found % 256 == 0)
@@ -287,7 +315,7 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
     if (!complete)
         return nil;
     tell(searchedLength, found);
-    return [[TSRegexReplaceAllResult alloc] initWithEdits:edits inSelection:self.inSelection];
+    return edits;
 }
 
 @end

@@ -641,6 +641,17 @@ static NSError *TSDefinitionError(NSString *description)
                                             cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
                                                 progress:(nullable void (NS_NOESCAPE ^)(NSUInteger ruleIndex, NSUInteger ruleCount, double fractionCompleted))progress
 {
+    return [self applyToString:string selectedRanges:selectedRanges inSelection:inSelection lineEnding:lineEnding cancellation:isCancelled progress:progress error:NULL];
+}
+
+- (nullable TSRegexMultipleReplaceResult *)applyToString:(NSString *)string
+                                          selectedRanges:(NSArray<NSValue *> *)selectedRanges
+                                             inSelection:(BOOL)inSelection
+                                              lineEnding:(nullable NSString *)lineEnding
+                                            cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                                                progress:(nullable void (NS_NOESCAPE ^)(NSUInteger ruleIndex, NSUInteger ruleCount, double fractionCompleted))progress
+                                                   error:(NSError **)outError
+{
     // Once the caller has said YES, it is not asked again.
     __block BOOL cancelled = NO;
     BOOL (^question)(void) = isCancelled ? ^BOOL { if (!cancelled) cancelled = isCancelled(); return cancelled; } : nil;
@@ -666,15 +677,19 @@ static NSError *TSDefinitionError(NSString *description)
         }
         TSRegexReplacementTemplate *replacementTemplate = [[TSRegexReplacementTemplate alloc] initWithString:rule.replaceString pattern:search.pattern
                                                                                                        syntax:self.replacementSyntax];
-        TSRegexReplaceAllResult *replaced = [search replaceEveryMatchWithTemplate:replacementTemplate cancellation:question
-                                                                         progress:progress ? ^(double fraction, NSUInteger matches) { progress(ruleIndex, ruleCount, fraction); } : nil];
-        if (!replaced)
+        TSRegexEditList *edits = [search editsOfEveryMatchWithTemplate:replacementTemplate cancellation:question
+                                                              progress:progress ? ^(double fraction, NSUInteger matches) { progress(ruleIndex, ruleCount, fraction); } : nil];
+        if (!edits)
             return nil;
-        // The next rule works on the text as this one left it, and in the selection as this one moved it.
-        text = replaced.replacedString;
-        if (inSelection && replaced.selectedRanges)
-            selection = (NSArray<NSValue *> *)replaced.selectedRanges;
-        [counts addObject:@(replaced.numberOfMatches)];
+        // The next rule works on the text as this one left it, and in the selection as this one moved it. A rule
+        // that puts back the very characters it found leaves the text itself, not a copy of it.
+        NSString *edited = [edits editedStringWithError:outError];
+        if (!edited)
+            return nil;
+        text = (NSString *)edited;
+        if (inSelection)
+            selection = [edits searchRangesAfterEdits];
+        [counts addObject:@(edits.numberOfEdits)];
     }
     return [[TSRegexMultipleReplaceResult alloc] initWithString:text selectedRanges:inSelection ? selection : nil counts:counts errors:errors];
 }

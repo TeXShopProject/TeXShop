@@ -91,6 +91,19 @@ NS_SWIFT_NAME(RegexSearch)
                                                            progress:(nullable void (NS_NOESCAPE ^)(double fractionCompleted, NSUInteger numberOfMatches))progress
     NS_SWIFT_NAME(replaceEveryMatch(template:isCancelled:progress:));
 
+/// The same, also nil when there was no memory for the new text; `error` then says so, and nothing is to be changed.
+- (nullable TSRegexReplaceAllResult *)replaceEveryMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
+                                                       cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                                                           progress:(nullable void (NS_NOESCAPE ^)(double fractionCompleted, NSUInteger numberOfMatches))progress
+                                                              error:(NSError **)error;
+
+/// The edits of Replace All, one per match, before anything is built from them; progress and cancellation as above.
+/// A multiple replacement takes only the text and the selection from them.
+- (nullable TSRegexEditList *)editsOfEveryMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
+                                               cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                                                   progress:(nullable void (NS_NOESCAPE ^)(double fractionCompleted, NSUInteger numberOfMatches))progress
+    NS_SWIFT_NAME(editsOfEveryMatch(template:isCancelled:progress:));
+
 @end
 
 NS_ASSUME_NONNULL_END
