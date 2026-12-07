@@ -2,7 +2,8 @@
 """Settings › Themes: the Quick Look of a theme (see ThemeQuickLook.m).
 
 Compiled unchanged: the theme list (TSSettingsThemeList.m) and the preview (TSSettingsThemePreview.m), what Settings
-gives them (-themeListStyleForColors: and -themeListHighlightsCurrentLine of TSPreferences-Color.m) and what it does
+gives them (-themeListStyleForColors:, -themeListHighlightsCurrentLine, -themeListHighlightsMatchedBraces and
+-themeListHighlightsEnclosedContent of TSPreferences-Color.m) and what it does
 with the list's choices and renames and on coming back to TeXShop (SETTINGS_METHODS below), the style of a
 theme (TSAppDelegate.m, "Advanced Find field style") with the scanner options of a source
 (TSSourceScannerOptions.h), TSAdvancedFindFieldStyle, TSColorSupport, the theme files' store and Sources/Syntax.
@@ -12,8 +13,10 @@ Checked:
   as a scanner with the options of a source gives, also with the older spelling settings that color some square
   brackets as braces; with the yen sign for the character that begins commands, the sample written and colored so;
   the word shown as selected on the selection color (the theme's, or the system's with the system's text color); the
-  line with the insertion point in the theme's color only while that setting is on and the block cursor is off; the
-  source font at 10 to 14 points; the view as large as its twelve lines and margins; the light or dark appearance of
+  line with the insertion point (the one of \\sqrt) in the theme's color only while that setting is on and the block
+  cursor is off; the braces of the argument of \\sqrt in the theme's color for matched braces while brace matching is
+  on, and what they enclose, braces included, on its color for that over the line while that setting is on too; the
+  source font at its own size; the view as large as its twelve lines and margins; the light or dark appearance of
   the theme's background; the opacity the theme gives source windows, drawn over a color: of two themes that differ
   in nothing else, the one of half opacity lets half of that color through;
 - the list: each row has the eye, named Quick Look, after its marks, and it never takes the keyboard; it is drawn on
@@ -24,10 +27,11 @@ Checked:
   one is being typed (AppKit's own pause ends the name, and a shorter one does not); Escape closes the sample; with the
   arrow keys the sample follows the selection, also while the list scrolls for them, and a row the key selected that
   the list or the pane around it hides is brought into view as far as needed, in the list and in the pane, for the
-  sample in the same popover; a key that only scrolls the list (End) closes it, and so does scrolling the pane around
-  the list by hand (not news from it that it did not scroll); Return and Rename, which begin the editing of a name,
-  close it; scrolling the list, reading it again, saving, renaming or losing the theme shown, hiding the list and
-  taking it out of its window close it;
+  sample in the same popover; when the list scrolls on after a key (as its animation does), when a key only scrolls
+  the list (End), and when the list or the pane around it is scrolled by hand, the sample moves with its row as it is
+  (the same view, not read again; not for news of bounds that did not scroll), and closes when the row has left the
+  view (Home, scrolling it away); Return and Rename, which begin the editing of a name, close it; reading the list
+  again, saving, renaming or losing the theme shown, hiding the list and taking it out of its window close it;
 - themes changed elsewhere: the sample shows what the theme's file held when it was opened (a file written while it is
   shown leaves it, also at a key that leaves the selection on its row, as the down arrow on the last row; the sample
   that follows the selection back reads the file again); it closes when TeXShop is left and when its window is
@@ -67,6 +71,8 @@ SETTINGS = 'Sources/Settings/TSPreferences-Color.m'
 DELEGATE = 'Sources/App/TSAppDelegate.m'
 STYLE_METHOD = '- (TSAdvancedFindFieldStyle * _Nonnull)themeListStyleForColors:(NSDictionary<NSString *, id> * _Nonnull)colors\n{'
 LINE_METHOD = '- (BOOL)themeListHighlightsCurrentLine\n{'
+BRACES_METHOD = '- (BOOL)themeListHighlightsMatchedBraces\n{'
+CONTENT_METHOD = '- (BOOL)themeListHighlightsEnclosedContent\n{'
 # What Settings does with the list's choices and renames, and coming back to TeXShop (the Settings class of the test).
 SETTINGS_METHODS = ['static NSString *TSThemeTitle(NSString *title) {', '- (void)themesMayHaveChangedOutside:(NSNotification *)notification\n{',
                     '- (void)fillThemeMenus\n{', '- (void)loadEditingTheme\n{',
@@ -98,8 +104,13 @@ MUTATIONS = {
     'the sample follows a key without bringing its row into view': (LIST, '    [self previewFollowsSelectionBringingRowIntoView:moved];', '    [self previewFollowsSelectionBringingRowIntoView:NO];'),
     'the pane is not scrolled for a row a key selected': (LIST, '        [document scrollRectToVisible:[document convertRect:rect fromView:table]];\n', ''),
     'the list is not scrolled for a row a key selected': (LIST, '    [table scrollRowToVisible:row];\n    NSRect rect = [table rectOfRow:row];', '    NSRect rect = [table rectOfRow:row];'),
-    'bringing a row into view in the pane closes the sample': (LIST, '    if (self.preview.shownTitle == nil || self.handlingKey || self.placingSample) return;', '    if (self.preview.shownTitle == nil || self.handlingKey) return;'),
-    'scrolling leaves the sample': (LIST, '    if (!NSEqualPoints(origin, self.previewScrollOrigin)) [self.preview close];', '    (void)origin;'),
+    'scrolling the list leaves the sample where it was': (LIST, '    if (!NSEqualPoints(origin, self.previewScrollOrigin)) [self previewMovesWithRow];', '    (void)origin;'),
+    'scrolling the list closes the sample': (LIST, '    if (!NSEqualPoints(origin, self.previewScrollOrigin)) [self previewMovesWithRow];', '    if (!NSEqualPoints(origin, self.previewScrollOrigin)) [self.preview close];'),
+    'a sample whose row left the view stays': (LIST, '    if (NSIsEmptyRect(rect) || table.window == nil) {', '    if (table.window == nil) {'),
+    'the sample is not moved with its row': (LIST, '    [self.preview moveRelativeToRect:rect ofView:table];\n', ''),
+    'the place of a moved sample is not kept': (LIST, '    self.previewScrollOrigin = table.enclosingScrollView.contentView.bounds.origin;\n    self.outerOriginsAtPreview = [self outerScrollOrigins];\n    [self.preview moveRelativeToRect', '    [self.preview moveRelativeToRect'),
+    'the popover is not moved': (PREVIEW, '    // Shown again, a popover that is shown moves to the rect given and keeps its content.\n    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];\n', ''),
+    'a key that only scrolls the list closes the sample': (LIST, '        [self previewMovesWithRow];\n        return;\n    }\n    // The key left the same row', '        [self.preview close];\n        return;\n    }\n    // The key left the same row'),
     'the arrow keys\' scrolling closes the sample': (LIST, '    if (self.handlingKey || self.placingSample || self.preview.shownTitle == nil) return;', '    if (self.placingSample || self.preview.shownTitle == nil) return;'),
     'a key that only scrolls the list leaves the sample': (LIST, '    if (self.tableView.selectedRow == self.rowBeforeKey && !NSEqualPoints(origin, self.scrollOriginBeforeKey)) {', '    if (NO) {'),
     'the sample stays when Return begins the editing of a name': (LIST, '    if (title == nil || [self isEditingName]) {', '    if (title == nil) {'),
@@ -115,22 +126,36 @@ MUTATIONS = {
     'TeXShop left keeps the sample': (LIST, '    [center addObserver:self selector:@selector(applicationDidResignActive:) name:NSApplicationDidResignActiveNotification object:nil];\n', ''),
     'the window minimized or closed keeps the sample': (LIST, '    if (window != nil && notification.object == window) [self.preview close];', '    (void)window;'),
     'the window minimized keeps the sample': (LIST, '    [center addObserver:self selector:@selector(windowWillGoAway:) name:NSWindowWillMiniaturizeNotification object:nil];\n', ''),
+    'other scrollers keep the sample': (LIST, '    [center addObserver:self selector:@selector(preferredScrollerStyleDidChange:) name:NSPreferredScrollerStyleDidChangeNotification object:nil];\n', ''),
     'any window minimized or closed closes the sample': (LIST, '    if (window != nil && notification.object == window) [self.preview close];', '    [self.preview close];'),
     'the eye of a name gone looks the theme up on disk': (LIST, '        if (found == NSNotFound) return;\n        row = (NSInteger)found;',
                                                           '        if (found == NSNotFound) {\n            NSString *_Nullable onDisk = [self.store existingTitleForTitle:title];\n            if (onDisk == nil) return;\n            title = onDisk;\n            found = [self.titles indexOfObject:title];\n            if (found == NSNotFound) return;\n        }\n        row = (NSInteger)found;'),
     'the views around the list are not heard': (LIST, '    [self observeOuterScrolling];\n', ''),
-    'any news from the pane closes the sample': (LIST, '    if (![[self outerScrollOrigins] isEqualToArray:self.outerOriginsAtPreview]) [self.preview close];', '    [self.preview close];'),
-    'the popover is not shown': (PREVIEW, '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];\n', ''),
-    'the popover is at another side': (PREVIEW, '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];', '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxY];'),
+    'any news from the pane moves the sample': (LIST, '    if (![[self outerScrollOrigins] isEqualToArray:self.outerOriginsAtPreview]) [self previewMovesWithRow];', '    [self previewMovesWithRow];'),
+    'scrolling the pane closes the sample': (LIST, '    if (![[self outerScrollOrigins] isEqualToArray:self.outerOriginsAtPreview]) [self previewMovesWithRow];', '    if (![[self outerScrollOrigins] isEqualToArray:self.outerOriginsAtPreview]) [self.preview close];'),
+    'the popover is not shown': (PREVIEW, '    self.shownTitle = title;\n    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];\n', '    self.shownTitle = title;\n'),
+    'the popover is at another side': (PREVIEW, '    self.shownTitle = title;\n    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];', '    self.shownTitle = title;\n    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxY];'),
     'the popover stays at a click elsewhere': (PREVIEW, '    popover.behavior = NSPopoverBehaviorTransient;\n', ''),
     'the sample always begins commands with a backslash': (PREVIEW, '    NSString *text = [self sampleTextWithTeXCharacter:style.texOptions.texCharacter];', '    NSString *text = TSThemePreviewSample;'),
     'the sample is opaque whatever the theme': (PREVIEW, '    view.alphaValue = TSThemeWindowAlpha(colors, TSThemeSourceAlphaKey);\n', ''),
     'the sample has the opacity of Preview windows': (PREVIEW, 'TSThemeWindowAlpha(colors, TSThemeSourceAlphaKey)', 'TSThemeWindowAlpha(colors, TSThemePreviewAlphaKey)'),
     'the content of the popover has no layers': (PREVIEW, '    content.wantsLayer = YES;\n', ''),
     'the line with the insertion point whatever the setting': (PREVIEW, '    if (highlightsCurrentLine) {', '    if (YES) {'),
+    'the matched braces are not shown': (PREVIEW, '        if (matchedBraces && known.braceHighlightAttributes.count > 0) {', '        if (NO) {'),
+    'what the braces enclose whatever the setting': (PREVIEW, '        if (matchedBraces && enclosedContent && known.contentHighlightAttributes.count > 0)', '        if (known.contentHighlightAttributes.count > 0)'),
+    'only the opening brace is matched': (PREVIEW, '            [layout addTemporaryAttributes:known.braceHighlightAttributes forCharacterRange:NSMakeRange(NSMaxRange(enclosed) - 1, 1)];\n', ''),
+    'braces matched whatever the setting': (SETTINGS, '    return [SUD boolForKey:CheckBraceEnabledKey];\n}', '    return YES;\n}'),
+    'the list does not hand the brace setting to the sample': (LIST, 'matchedBraces:braces', 'matchedBraces:NO'),
+    'the list does not hand the enclosed content setting to the sample': (LIST, 'enclosedContent:content', 'enclosedContent:NO'),
+    'the popover asks for the whole sample on any screen': (PREVIEW, '    NSSize room = screen == nil ? full : [', '    NSSize room = screen != nil ? full : ['),
+    'a legacy scroller hides the last line': (PREVIEW, '        popover = NSMakeSize(MIN(frame.width, room.width), MIN(frame.height, room.height));', '        (void)frame;'),
+    'the scroll view uses another scroller style': (PREVIEW, '        scroll.scrollerStyle = scrollerStyle;\n', '        scroll.scrollerStyle = scrollerStyle == NSScrollerStyleLegacy ? NSScrollerStyleOverlay : NSScrollerStyleLegacy;\n'),
+    'the popover is limited to the right side of the row': (PREVIEW, 'MAX(NSMaxX(visible) - NSMaxX(anchor), NSMinX(anchor) - NSMinX(visible))', '(NSMaxX(visible) - NSMaxX(anchor))'),
+    'a sample larger than the room does not scroll': (PREVIEW, '        scroll.documentView = sample;\n        [content addSubview:scroll];', '        [content addSubview:sample];'),
+    'enclosed content without brace matching': (PREVIEW, '        if (matchedBraces && enclosedContent && known.contentHighlightAttributes.count > 0)', '        if (enclosedContent && known.contentHighlightAttributes.count > 0)'),
     'the selected word is not shown': (PREVIEW, '        [layout addTemporaryAttributes:selection forCharacterRange:selected];\n', ''),
     'no syntax colors': (PREVIEW, '        [[[TSSyntaxHighlighter alloc] initWithTextView:view scanner:scanner scheme:scheme] highlightWholeText];\n', ''),
-    'the source font at any size': (PREVIEW, '[source fontWithSize:MIN(MAX(source.pointSize, TSThemePreviewSmallestFontSize), TSThemePreviewLargestFontSize)]', 'source'),
+    'the sample font at a size of its own': (PREVIEW, '    NSFont *font = style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12];', '    NSFont *font = [style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12] fontWithSize:12];'),
     'the sample can be selected': (PREVIEW, '    view.selectable = NO;\n', ''),
     'every theme as a light window shows it': (SETTINGS, '        if (TSAdvancedFindAppearanceIsDark(known)) style = [TSAdvancedFindFieldStyle styleForTheme:colors dark:YES];\n', ''),
     'the line is colored with the block cursor': (SETTINGS, ' && ![SUD boolForKey:BlockCursorKey];', ';'),
@@ -161,7 +186,7 @@ def build(text, tmp):
         target.write_text(text[path], encoding='utf-8')
     delegate = text[DELEGATE]
     style = delegate[delegate.index('// BEGIN Advanced Find field style'):delegate.index('// END Advanced Find field style')]
-    owner = method(text[SETTINGS], STYLE_METHOD) + '\n' + method(text[SETTINGS], LINE_METHOD) + '\n'
+    owner = '\n'.join(method(text[SETTINGS], signature) for signature in (STYLE_METHOD, LINE_METHOD, BRACES_METHOD, CONTENT_METHOD)) + '\n'
     settings = '\n'.join(method(text[SETTINGS], signature) for signature in SETTINGS_METHODS) + '\n'
     include = tmp / 'include'
     include.mkdir()
@@ -177,12 +202,15 @@ def build(text, tmp):
     return probe, style, owner + settings
 
 
+NARROW_SCREENS = [(800, 560, 'overlay'), (640, 440, 'legacy')]
+
+
 def run(probe, tmp, command, *arguments):
     home = tmp / 'home'
     (home / 'Library/Preferences').mkdir(parents=True, exist_ok=True)
     scratch = tmp / 'tmp'
     scratch.mkdir(exist_ok=True)
-    folder = themes_folder(tmp / f'Themes-{command}')
+    folder = themes_folder(tmp / '-'.join(['Themes', command, *(str(a) for a in arguments if not isinstance(a, Path))]))
     env = dict(os.environ, CFFIXED_USER_HOME=str(home), HOME=str(home), TMPDIR=str(scratch) + '/')
     return subprocess.run([str(probe), command, str(folder), str(THEMES), str(STRINGS), *map(str, arguments)], capture_output=True, text=True, timeout=300, env=env)
 
@@ -199,6 +227,8 @@ def main():
         probe, style, owner = build(text, tmp)
         verify_embedded(style + owner, [('complete method:themeListStyleForColors', text[SETTINGS], method(text[SETTINGS], STYLE_METHOD)),
                                         ('complete method:themeListHighlightsCurrentLine', text[SETTINGS], method(text[SETTINGS], LINE_METHOD)),
+                                        ('complete method:themeListHighlightsMatchedBraces', text[SETTINGS], method(text[SETTINGS], BRACES_METHOD)),
+                                        ('complete method:themeListHighlightsEnclosedContent', text[SETTINGS], method(text[SETTINGS], CONTENT_METHOD)),
                                         ('statement span:Advanced Find field style', text[DELEGATE], style)]
                                        + [('complete method:' + signature.split('\n')[0], text[SETTINGS], method(text[SETTINGS], signature)) for signature in SETTINGS_METHODS])
         if args.pictures:
@@ -208,9 +238,15 @@ def main():
             print(result.stdout + result.stderr, end='')
             sys.exit(result.returncode)
         result = run(probe, tmp, 'test')
-    print(result.stdout, end='')
-    if result.returncode:
-        sys.exit('FAIL: ' + (result.stderr.strip() or f'the probe stopped with status {result.returncode}'))
+        print(result.stdout, end='')
+        if result.returncode:
+            sys.exit('FAIL: ' + (result.stderr.strip() or f'the probe stopped with status {result.returncode}'))
+        # Narrow screens, where the sample scrolls in its popover, with either kind of scrollers.
+        for width, height, style in NARROW_SCREENS:
+            result = run(probe, tmp, 'test', width, height, style)
+            if result.returncode:
+                sys.exit(f'FAIL: on a screen of {width} x {height} points with {style} scrollers: ' + (result.stderr.strip() or f'the probe stopped with status {result.returncode}'))
+            print(f'PASS: the same on a screen of {width} x {height} points with {style} scrollers, where the sample scrolls')
     if args.mutations:
         def mutate(item):
             label, (path, old, new) = item

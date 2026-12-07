@@ -1280,6 +1280,18 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     return [SUD boolForKey:SyntaxColorEntryLineKey] && ![SUD boolForKey:BlockCursorKey];
 }
 
+// A source window matches braces (-[TSDocument matchBracesForSelectionInTextView:]) when Settings asks for it for
+// braces; what they enclose is colored too when Settings asks for that (the sample colors it only with the braces).
+- (BOOL)themeListHighlightsMatchedBraces
+{
+    return [SUD boolForKey:CheckBraceEnabledKey];
+}
+
+- (BOOL)themeListHighlightsEnclosedContent
+{
+    return [SUD boolForKey:HighlightContentEnabledKey];
+}
+
 - (IBAction)themeSelectionChanged:(id)sender
 {
     if (sender != LiteStyle && sender != DarkStyle) return;

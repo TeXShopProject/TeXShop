@@ -17,15 +17,18 @@ static NSString *const TSThemePreviewSample =
     @"\\begin{equation}\n"
     @"  x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}.\n"
     @"\\end{equation}\n"
-    @"They are real when $b^2 \\geq 4ac$.\\footnote{See \\cite{knuth}.}\n"
-    @"The formula\\index{quadratic formula} is old. % a comment\n"
+    @"They are real when $b^2 \\geq 4ac$.\\footnote{See \\cite{textbook}.}\n"
+    @"The formula\\index{quadratic formula} is well known. % a comment\n"
     @"\\end{document}";
-static NSString *const TSThemePreviewCurrentLine = @"The roots of $ax^2 + bx + c = 0$ are";
+// The insertion point stands after the brace that closes the argument of \sqrt: that line is the current line, and
+// the brace, the one it matches and what they enclose are shown as a source shows them when the insertion point moves
+// past a brace.
+static NSString *const TSThemePreviewCurrentLine = @"  x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}.";
+static NSString *const TSThemePreviewEnclosed = @"{b^2 - 4ac}";
 static NSString *const TSThemePreviewSelectedWord = @"real";
 
 /// The space between the sample and the edges of the popover.
 static const NSSize TSThemePreviewInset = {12, 10};
-static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestFontSize = 14;
 
 @interface TSSettingsThemePreview ()
 @property (readwrite, copy, nullable) NSString *shownTitle;
@@ -54,16 +57,22 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
     return [TSThemePreviewSample rangeOfString:TSThemePreviewCurrentLine];
 }
 
++ (NSRange)sampleEnclosedRange
+{
+    return [TSThemePreviewSample rangeOfString:TSThemePreviewEnclosed];
+}
+
 + (NSRange)sampleSelectedRange
 {
     return [TSThemePreviewSample rangeOfString:TSThemePreviewSelectedWord];
 }
 
 + (NSTextView *)sampleViewWithColors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
-               highlightsCurrentLine:(BOOL)highlightsCurrentLine
+               highlightsCurrentLine:(BOOL)highlightsCurrentLine matchedBraces:(BOOL)matchedBraces
+                     enclosedContent:(BOOL)enclosedContent
 {
-    NSFont *source = style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12];
-    NSFont *font = [source fontWithSize:MIN(MAX(source.pointSize, TSThemePreviewSmallestFontSize), TSThemePreviewLargestFontSize)];
+    // The source font at its own size: the size changes how a theme looks.
+    NSFont *font = style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12];
     NSColor *textColor = style.textColor ?: NSColor.textColor;
     NSAppearance *_Nullable appearance = style.fieldAppearance;
     BOOL dark = NO;
@@ -114,6 +123,18 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
         if (line.location != NSNotFound && lineScheme.activeLineAttributes.count > 0)
             [layout addTemporaryAttributes:lineScheme.activeLineAttributes forCharacterRange:line];
     }
+    // The braces matched at the insertion point and what they enclose, braces included, with syntax coloring on, as
+    // -[TSDocument highlightBracesAt:] and -highlightContent: show them.
+    NSRange enclosed = self.sampleEnclosedRange;
+    if (scheme != nil && enclosed.location != NSNotFound && enclosed.length >= 2) {
+        TSSyntaxColorScheme *known = scheme;
+        if (matchedBraces && enclosedContent && known.contentHighlightAttributes.count > 0)
+            [layout addTemporaryAttributes:known.contentHighlightAttributes forCharacterRange:enclosed];
+        if (matchedBraces && known.braceHighlightAttributes.count > 0) {
+            [layout addTemporaryAttributes:known.braceHighlightAttributes forCharacterRange:NSMakeRange(enclosed.location, 1)];
+            [layout addTemporaryAttributes:known.braceHighlightAttributes forCharacterRange:NSMakeRange(NSMaxRange(enclosed) - 1, 1)];
+        }
+    }
     // The selected word: the selection color as a background of the text, since a selection itself is drawn gray in a
     // view that does not have the keyboard. Under the system's color the text has the system's selected text color.
     NSRange selected = self.sampleSelectedRange;
@@ -131,30 +152,96 @@ static const CGFloat TSThemePreviewSmallestFontSize = 10, TSThemePreviewLargestF
 
 #pragma mark Popover
 
-- (void)showTitle:(NSString *)title colors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
-    highlightsCurrentLine:(BOOL)highlightsCurrentLine relativeToRect:(NSRect)rect ofView:(NSView *)view
+// The room the popover leaves around itself: its arrow and edges, and a little of the screen beyond them.
+static const CGFloat TSThemePreviewScreenMargin = 32;
+
++ (NSSize)popoverSizeForSampleSize:(NSSize)size besideRect:(NSRect)anchor inScreenFrame:(NSRect)visible
 {
-    if (view.window == nil) {
+    CGFloat width = MAX(NSMaxX(visible) - NSMaxX(anchor), NSMinX(anchor) - NSMinX(visible)) - TSThemePreviewScreenMargin;
+    CGFloat height = NSHeight(visible) - TSThemePreviewScreenMargin;
+    return NSMakeSize(MIN(size.width, MAX(width, 160)), MIN(size.height, MAX(height, 120)));
+}
+
++ (NSSize)popoverSizeForSampleSize:(NSSize)size room:(NSSize)room scrollerStyle:(NSScrollerStyle)style
+                horizontalScroller:(BOOL *)horizontal verticalScroller:(BOOL *)vertical
+{
+    BOOL across = size.width > room.width, down = size.height > room.height;
+    NSSize shown = NSMakeSize(MIN(size.width, room.width), MIN(size.height, room.height)), popover = shown;
+    // Twice: a scroller that makes the popover too large for its room makes the other direction scroll, which may
+    // need the room of its own scroller.
+    for (NSUInteger pass = 0; pass < 2 && (across || down); pass++) {
+        NSSize frame = [NSScrollView frameSizeForContentSize:shown horizontalScrollerClass:across ? NSScroller.class : nil
+                                       verticalScrollerClass:down ? NSScroller.class : nil borderType:NSNoBorder
+                                                 controlSize:NSControlSizeRegular scrollerStyle:style];
+        across = across || frame.width > room.width;
+        down = down || frame.height > room.height;
+        popover = NSMakeSize(MIN(frame.width, room.width), MIN(frame.height, room.height));
+    }
+    *horizontal = across;
+    *vertical = down;
+    return popover;
+}
+
+- (void)showTitle:(NSString *)title colors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
+    highlightsCurrentLine:(BOOL)highlightsCurrentLine matchedBraces:(BOOL)matchedBraces enclosedContent:(BOOL)enclosedContent
+           relativeToRect:(NSRect)rect ofView:(NSView *)view
+{
+    NSWindow *_Nullable shownIn = view.window;
+    if (shownIn == nil) {
         [self close];
         return;
     }
+    NSWindow *window = shownIn;
     self.pressClosedTitle = nil;
     NSPopover *popover = self.popover ?: [NSPopover new];
-    NSTextView *sample = [TSSettingsThemePreview sampleViewWithColors:colors style:style highlightsCurrentLine:highlightsCurrentLine];
-    // The sample stands in a view of its size, with layers, so that its opacity lets the popover show through.
-    NSView *content = [[NSView alloc] initWithFrame:sample.frame];
+    NSTextView *sample = [TSSettingsThemePreview sampleViewWithColors:colors style:style highlightsCurrentLine:highlightsCurrentLine
+                                                                matchedBraces:matchedBraces enclosedContent:enclosedContent];
+    // The sample at its size, or as much of it as there is room for on the screen, where it scrolls: a large source
+    // font may make it larger than the screen.
+    NSScreen *_Nullable screen = window.screen ?: NSScreen.mainScreen;
+    NSRect anchor = [window convertRectToScreen:[view convertRect:rect toView:nil]];
+    NSSize full = sample.frame.size;
+    NSSize room = screen == nil ? full : [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX)
+                                                                               besideRect:anchor inScreenFrame:screen.visibleFrame];
+    NSScrollerStyle scrollerStyle = NSScroller.preferredScrollerStyle;
+    BOOL across = NO, down = NO;
+    NSSize size = [TSSettingsThemePreview popoverSizeForSampleSize:full room:room scrollerStyle:scrollerStyle
+                                                horizontalScroller:&across verticalScroller:&down];
+    // The sample stands in a view of that size, with layers, so that its opacity lets the popover show through.
+    NSView *content = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
     content.wantsLayer = YES;
-    [content addSubview:sample];
+    if (!across && !down) {
+        [content addSubview:sample];
+    } else {
+        NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:content.bounds];
+        scroll.drawsBackground = NO;
+        scroll.scrollerStyle = scrollerStyle;
+        scroll.hasHorizontalScroller = across;
+        scroll.hasVerticalScroller = down;
+        scroll.autohidesScrollers = NO;
+        scroll.documentView = sample;
+        [content addSubview:scroll];
+    }
     NSViewController *controller = [NSViewController new];
     controller.view = content;
     popover.behavior = NSPopoverBehaviorTransient;
     popover.delegate = self;
     popover.appearance = sample.appearance;
     popover.contentViewController = controller;
-    popover.contentSize = sample.frame.size;
+    popover.contentSize = size;
     self.shownSample = sample;
     self.popover = popover;
     self.shownTitle = title;
+    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];
+}
+
+- (void)moveRelativeToRect:(NSRect)rect ofView:(NSView *)view
+{
+    NSPopover *_Nullable shown = self.popover;
+    if (shown == nil || self.shownTitle == nil) return;
+    NSPopover *popover = shown;
+    if (view.window == nil) return;
+    // Shown again, a popover that is shown moves to the rect given and keeps its content.
     [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];
 }
 
