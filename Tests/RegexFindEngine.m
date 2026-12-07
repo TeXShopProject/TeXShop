@@ -10,6 +10,19 @@ static void *_Nullable NoMemory(size_t size)
     return NULL;
 }
 
+/// Memory for new texts, counted; and the memory given back unfinished, counted too.
+static NSUInteger allocations, givenBack;
+static void *_Nullable CountedMemory(size_t size)
+{
+    allocations++;
+    return malloc(size);
+}
+static void CountedGiveBack(void *pointer)
+{
+    givenBack++;
+    free(pointer);
+}
+
 static void Check(BOOL ok, NSString *name)
 {
     if (!ok) {
@@ -626,6 +639,82 @@ int main(void)
             TSRegexMultipleReplace *nfc = [[TSRegexMultipleReplace alloc] initWithRules:@[composed] textualOptions:T regularExpressionOptions:R | TSRegexFindUnescapesReplacement replacementSyntax:TSRegexReplacementSyntaxICU];
             TSRegexMultipleReplaceResult *changed = [nfc applyToString:@"cafe\u0301" selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:nil];
             Check([changed.string isEqualToString:@"caf\u00E9"] && changed.string.length == 4, @"a rule that composes characters changes the text, though it reads the same");
+        }
+        // Replacements that make up for each other: two line feeds become one, and the end of the text gains one. The
+        // selection reads as before, so the text itself is handed on, with no memory taken for a copy.
+        {
+            NSString *lines = [[@"" stringByPaddingToLength:100000 withString:@"ab" startingAtIndex:0] stringByAppendingString:@"\n\n"];
+            NSArray<NSValue *> *tail = @[[NSValue valueWithRange:NSMakeRange(100000, 2)]];
+            TSRegexReplacementRule *squeeze = [[TSRegexReplacementRule alloc] initWithFindString:@"\\n+|\\z" replaceString:@"\n" usesRegularExpression:YES ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *set = [[TSRegexMultipleReplace alloc] initWithRules:@[squeeze] textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            void *_Nullable (*usual)(size_t) = TSRegexEditListAllocate;
+            TSRegexEditListAllocate = CountedMemory;
+            allocations = 0;
+            TSRegexMultipleReplaceResult *evened = [set applyToString:lines selectedRanges:tail inSelection:YES lineEnding:nil cancellation:nil];
+            Check(evened.string == lines && evened.totalCount == 2 && [evened.selectedRanges isEqualToArray:tail] && allocations == 0,
+                  [NSString stringWithFormat:@"replacements that make up for each other hand on the text itself (%lu matches, %lu allocations)",
+                                             (unsigned long)evened.totalCount, (unsigned long)allocations]);
+            TSRegexSearch *inTail = [[TSRegexSearch alloc] initWithString:lines pattern:Pattern(@"\\n+|\\z", R) selectedRanges:tail inSelection:YES error:NULL];
+            TSRegexReplaceAllResult *nothing = [inTail replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"\n" pattern:inTail.pattern syntax:TSRegexReplacementSyntaxICU]
+                                                                        cancellation:nil progress:nil error:NULL];
+            Check(nothing.numberOfMatches == 2 && nothing.replacements.count == 0 && allocations == 0, @"so does Replace All: no range to change, no memory");
+            TSRegexEditListAllocate = usual;
+        }
+        // Cancel pressed when the bar is full: no memory is taken for a new text, and nothing comes back.
+        {
+            void *_Nullable (*usual)(size_t) = TSRegexEditListAllocate;
+            void (*usualFree)(void *) = TSRegexEditListFree;
+            TSRegexEditListAllocate = CountedMemory;
+            TSRegexEditListFree = CountedGiveBack;
+            NSString *as = [@"" stringByPaddingToLength:200000 withString:@"a " startingAtIndex:0];
+            TSRegexSearch *search = [[TSRegexSearch alloc] initWithString:as pattern:Pattern(@"a", T) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplacementTemplate *toBB = [[TSRegexReplacementTemplate alloc] initWithString:@"bb" pattern:search.pattern syntax:TSRegexReplacementSyntaxICU];
+            __block BOOL full = NO;
+            allocations = 0;
+            TSRegexReplaceAllResult *cancelled = [search replaceEveryMatchWithTemplate:toBB cancellation:^BOOL { return full; }
+                                                                              progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(full && cancelled == nil && allocations == 0, [NSString stringWithFormat:@"Replace All cancelled at the full bar takes no memory (%lu allocations)", (unsigned long)allocations]);
+            TSRegexReplacementRule *rule = [[TSRegexReplacementRule alloc] initWithFindString:@"a" replaceString:@"bb" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil];
+            TSRegexReplacementRule *widen = [[TSRegexReplacementRule alloc] initWithFindString:@"b" replaceString:@"cc" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *set = [[TSRegexMultipleReplace alloc] initWithRules:@[rule, widen] textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            __block NSUInteger takenBefore = NSNotFound;
+            full = NO;
+            allocations = 0;
+            TSRegexMultipleReplaceResult *none = [set applyToString:as selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:^BOOL { return full; }
+                                                           progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) {
+                if (!full && ruleIndex + 1 == ruleCount && fraction >= 1.0) {
+                    full = YES;
+                    takenBefore = allocations;
+                }
+            } error:NULL];
+            Check(full && none == nil && takenBefore == 1 && allocations == takenBefore, [NSString stringWithFormat:@"a multiple replacement cancelled at the full bar of its last rule takes no more memory (%lu, then %lu)",
+                                                                                                  (unsigned long)takenBefore, (unsigned long)allocations]);
+            // A last rule that empties the text needs no memory at all, and still gives nothing back when Cancel comes
+            // after the full bar was asked about.
+            TSRegexReplacementRule *empty = [[TSRegexReplacementRule alloc] initWithFindString:@"[\\s\\S]+" replaceString:@"" usesRegularExpression:YES ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *emptying = [[TSRegexMultipleReplace alloc] initWithRules:@[empty] textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            full = NO;
+            __block NSUInteger emptyingAsks = 0;
+            TSRegexMultipleReplaceResult *notEmptied = [emptying applyToString:@"a b" selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:^BOOL { return full && ++emptyingAsks >= 2; }
+                                                                    progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) { full = full || fraction >= 1.0; } error:NULL];
+            Check(full && notEmptied == nil && emptyingAsks == 2, @"a multiple replacement cancelled after the full bar of its last rule gives nothing back");
+            // Cancelled just after the full bar was asked about: still before the memory is taken.
+            __block NSUInteger asksAfterFull = 0;
+            full = NO;
+            allocations = 0;
+            TSRegexSearch *few = [[TSRegexSearch alloc] initWithString:@"a a a" pattern:Pattern(@"a", T) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplaceAllResult *late = [few replaceEveryMatchWithTemplate:toBB cancellation:^BOOL { return full && ++asksAfterFull >= 2; }
+                                                                       progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(late == nil && asksAfterFull == 2 && allocations == 0, [NSString stringWithFormat:@"cancelled after the full bar, still before the memory is taken (%lu allocations)", (unsigned long)allocations]);
+            // Cancelled while the new text is being written: the memory is given back unfinished.
+            full = NO;
+            allocations = 0;
+            givenBack = 0;
+            TSRegexReplaceAllResult *unfinished = [search replaceEveryMatchWithTemplate:toBB cancellation:^BOOL { return allocations > 0; } progress:nil error:NULL];
+            Check(unfinished == nil && allocations == 1 && givenBack == 1, [NSString stringWithFormat:@"Replace All cancelled while writing gives the memory back (%lu taken, %lu given back)",
+                                                                                                    (unsigned long)allocations, (unsigned long)givenBack]);
+            TSRegexEditListAllocate = usual;
+            TSRegexEditListFree = usualFree;
         }
         // A long stretch without a match is asked about now and then, not at every character.
         {

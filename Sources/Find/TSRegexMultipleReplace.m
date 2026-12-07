@@ -682,15 +682,23 @@ static NSError *TSDefinitionError(NSString *description)
         if (!edits)
             return nil;
         // The next rule works on the text as this one left it, and in the selection as this one moved it. A rule
-        // that puts back the very characters it found leaves the text itself, not a copy of it.
-        NSString *edited = [edits editedStringWithError:outError];
+        // whose replacements, all together, give back the very characters of its ranges leaves the text itself, not a
+        // copy of it; its count and the selection still come from its edits.
+        NSString *edited = [edits editedStringAskingCancellation:question error:outError];
         if (!edited)
             return nil;
         text = (NSString *)edited;
-        if (inSelection)
-            selection = [edits searchRangesAfterEdits];
+        if (inSelection) {
+            NSArray<NSValue *> *moved = [edits searchRangesAfterEditsAskingCancellation:question];
+            if (!moved)
+                return nil;
+            selection = (NSArray<NSValue *> *)moved;
+        }
         [counts addObject:@(edits.numberOfEdits)];
     }
+    // Also after the last rule: a result that is no longer wanted is not handed on.
+    if (question && question())
+        return nil;
     return [[TSRegexMultipleReplaceResult alloc] initWithString:text selectedRanges:inSelection ? selection : nil counts:counts errors:errors];
 }
 

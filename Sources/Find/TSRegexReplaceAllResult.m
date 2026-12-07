@@ -28,6 +28,29 @@ typedef struct {
 } TSRegexClosedRange;
 
 void *_Nullable (*TSRegexEditListAllocate)(size_t size) = malloc;
+void (*TSRegexEditListFree)(void *pointer) = free;
+
+/// Long walks over the edits ask whether they are cancelled once in this many edits.
+static const NSUInteger TSEditsBetweenQuestions = 4096;
+
+/// Whether the work is cancelled, asked now.
+static BOOL TSAskNow(BOOL (NS_NOESCAPE ^_Nullable isCancelled)(void))
+{
+    return isCancelled && isCancelled();
+}
+
+/// Whether the work is cancelled, asked at every `TSEditsBetweenQuestions`th step counted in `steps`.
+static BOOL TSAskNowAndThen(BOOL (NS_NOESCAPE ^_Nullable isCancelled)(void), NSUInteger *steps)
+{
+    return ++*steps % TSEditsBetweenQuestions == 0 && TSAskNow(isCancelled);
+}
+
+/// Whether a closed search range changes: not at all, in its characters, or not known since the work was cancelled.
+typedef NS_ENUM(NSInteger, TSRegexRangeChange) {
+    TSRegexRangeKept,
+    TSRegexRangeChanged,
+    TSRegexRangeCancelled,
+};
 
 static NSError *TSNoMemoryError(void)
 {
@@ -135,23 +158,37 @@ static TSRegexSplice TSReadSplice(const uint8_t *bytes, TSRegexSpliceReader *rea
 
 /// The characters of `span` of the original text with the edits from `from` up to `end` edits made in it; they all
 /// lie in `span`. The new length is known beforehand, so the characters are copied once into a buffer of that size.
-/// Nil when there is no memory for it.
+/// Nil when cancelled, and nil with the error when there is no memory for it.
 - (nullable NSString *)stringOfSpan:(NSRange)span from:(TSRegexSpliceReader)from to:(NSUInteger)end
+                       cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled steps:(NSUInteger *)steps error:(NSError **)error
 {
     const uint8_t *bytes = _records.bytes;
     NSInteger length = (NSInteger)span.length;
     TSRegexSpliceReader reader = from;
-    while (reader.edits < end)
+    while (reader.edits < end) {
+        if (TSAskNowAndThen(isCancelled, steps))
+            return nil;
         length += TSSpliceDelta(TSReadSplice(bytes, &reader));
+    }
     if (length <= 0)
         return @"";
-    unichar *buffer = TSRegexEditListAllocate((size_t)length * sizeof(unichar));
-    if (!buffer)
+    // The memory is not taken for work that is no longer wanted.
+    if (TSAskNow(isCancelled))
         return nil;
+    unichar *buffer = TSRegexEditListAllocate((size_t)length * sizeof(unichar));
+    if (!buffer) {
+        if (error)
+            *error = TSNoMemoryError();
+        return nil;
+    }
     NSString *original = self.originalString;
     NSUInteger written = 0, read = span.location;
     reader = from;
     while (reader.edits < end) {
+        if (TSAskNowAndThen(isCancelled, steps)) {
+            TSRegexEditListFree(buffer);
+            return nil;
+        }
         TSRegexSplice splice = TSReadSplice(bytes, &reader);
         [original getCharacters:buffer + written range:NSMakeRange(read, splice.location - read)];
         written += splice.location - read;
@@ -163,77 +200,134 @@ static TSRegexSplice TSReadSplice(const uint8_t *bytes, TSRegexSpliceReader *rea
     return [[NSString alloc] initWithCharactersNoCopy:buffer length:(NSUInteger)length freeWhenDone:YES];
 }
 
-- (BOOL)changesCharacters
+/// Whether the edits of the closed search range `range`, read from `from` up to `end` edits, change its characters,
+/// found without building its new text. `before` reads the original text and `after` the pooled texts.
+- (TSRegexRangeChange)changeOfRange:(NSRange)range from:(TSRegexSpliceReader)from to:(NSUInteger)end
+                             before:(CFStringInlineBuffer *)before after:(CFStringInlineBuffer *)after
+                       cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled steps:(NSUInteger *)steps
 {
     const uint8_t *bytes = _records.bytes;
+    // Each edit by itself: does it put back the very characters it takes out?
+    NSInteger delta = 0;
+    BOOL eachKeeps = YES;
+    TSRegexSpliceReader reader = from;
+    while (reader.edits < end) {
+        if (TSAskNowAndThen(isCancelled, steps))
+            return TSRegexRangeCancelled;
+        TSRegexSplice splice = TSReadSplice(bytes, &reader);
+        delta += TSSpliceDelta(splice);
+        if (!eachKeeps)
+            continue;
+        if (splice.length != splice.textLength) {
+            eachKeeps = NO;
+            continue;
+        }
+        for (NSUInteger k = 0; k < splice.length; k++)
+            if (CFStringGetCharacterFromInlineBuffer(before, (CFIndex)(splice.location + k)) != CFStringGetCharacterFromInlineBuffer(after, (CFIndex)(splice.textStart + k))) {
+                eachKeeps = NO;
+                break;
+            }
+    }
+    if (eachKeeps)
+        return TSRegexRangeKept;
+    if (delta != 0)
+        return TSRegexRangeChanged;
+    // Edits that change characters, one making up for another, can still give the range back as it was: its new
+    // characters, in order, are compared with its old ones, unit by unit.
+    NSUInteger compared = range.location; // the old character that the next new one is compared with
+    NSUInteger read = range.location;     // the next character of the original text that the edits keep
+    reader = from;
+    while (reader.edits < end) {
+        if (TSAskNowAndThen(isCancelled, steps))
+            return TSRegexRangeCancelled;
+        TSRegexSplice splice = TSReadSplice(bytes, &reader);
+        for (; read < splice.location; read++, compared++)
+            if (CFStringGetCharacterFromInlineBuffer(before, (CFIndex)read) != CFStringGetCharacterFromInlineBuffer(before, (CFIndex)compared))
+                return TSRegexRangeChanged;
+        for (NSUInteger k = 0; k < splice.textLength; k++, compared++)
+            if (CFStringGetCharacterFromInlineBuffer(after, (CFIndex)(splice.textStart + k)) != CFStringGetCharacterFromInlineBuffer(before, (CFIndex)compared))
+                return TSRegexRangeChanged;
+        read = splice.location + splice.length;
+    }
+    // The lengths came out even, so what follows the last edit is in its place.
+    return TSRegexRangeKept;
+}
+
+/// Whether the edits change the characters of any closed search range.
+- (TSRegexRangeChange)changeOfAllRangesAskingCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled steps:(NSUInteger *)steps
+{
     NSString *original = self.originalString;
     CFStringInlineBuffer before, after;
     CFStringInitInlineBuffer((__bridge CFStringRef)original, &before, CFRangeMake(0, (CFIndex)original.length));
     CFStringInitInlineBuffer((__bridge CFStringRef)_texts, &after, CFRangeMake(0, (CFIndex)_texts.length));
-    TSRegexSpliceReader reader = {0, 0, 0, 0};
-    while (reader.edits < _written.edits) {
-        TSRegexSplice splice = TSReadSplice(bytes, &reader);
-        if (splice.length != splice.textLength)
-            return YES;
-        for (NSUInteger k = 0; k < splice.length; k++)
-            if (CFStringGetCharacterFromInlineBuffer(&before, (CFIndex)(splice.location + k)) != CFStringGetCharacterFromInlineBuffer(&after, (CFIndex)(splice.textStart + k)))
-                return YES;
+    const TSRegexClosedRange *closed = self.closedRanges;
+    TSRegexSpliceReader start = {0, 0, 0, 0};
+    for (NSUInteger index = 0; index < self.numberOfClosedRanges; index++) {
+        TSRegexRangeChange change = [self changeOfRange:closed[index].range from:start to:closed[index].end.edits before:&before after:&after
+                                           cancellation:isCancelled steps:steps];
+        if (change != TSRegexRangeKept)
+            return change;
+        start = closed[index].end;
     }
-    return NO;
+    return TSRegexRangeKept;
 }
 
-- (nullable NSString *)editedStringWithError:(NSError **)error
+- (nullable NSString *)editedStringAskingCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled error:(NSError **)error
 {
-    if (!self.changesCharacters)
+    NSUInteger steps = 0;
+    TSRegexRangeChange change = [self changeOfAllRangesAskingCancellation:isCancelled steps:&steps];
+    if (change == TSRegexRangeCancelled)
+        return nil;
+    if (change == TSRegexRangeKept)
         return self.originalString;
     TSRegexSpliceReader start = {0, 0, 0, 0};
-    NSString *edited = [self stringOfSpan:NSMakeRange(0, self.originalString.length) from:start to:_written.edits];
-    if (!edited && error)
-        *error = TSNoMemoryError();
-    return edited;
+    return [self stringOfSpan:NSMakeRange(0, self.originalString.length) from:start to:_written.edits cancellation:isCancelled steps:&steps error:error];
 }
 
-- (nullable NSArray<TSRegexFindReplacement *> *)changedSearchRangesWithError:(NSError **)error
+- (nullable NSArray<TSRegexFindReplacement *> *)changedSearchRangesAskingCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                                                                                 error:(NSError **)error
 {
     NSMutableArray<TSRegexFindReplacement *> *changes = [NSMutableArray array];
+    NSString *original = self.originalString;
+    CFStringInlineBuffer before, after;
+    CFStringInitInlineBuffer((__bridge CFStringRef)original, &before, CFRangeMake(0, (CFIndex)original.length));
+    CFStringInitInlineBuffer((__bridge CFStringRef)_texts, &after, CFRangeMake(0, (CFIndex)_texts.length));
     const TSRegexClosedRange *closed = self.closedRanges;
-    const uint8_t *bytes = _records.bytes;
     TSRegexSpliceReader start = {0, 0, 0, 0};
+    NSUInteger steps = 0;
     for (NSUInteger index = 0; index < self.numberOfClosedRanges; index++) {
         NSRange range = closed[index].range;
         TSRegexSpliceReader end = closed[index].end;
-        if (end.edits > start.edits) {
-            NSInteger delta = 0;
-            TSRegexSpliceReader reader = start;
-            while (reader.edits < end.edits)
-                delta += TSSpliceDelta(TSReadSplice(bytes, &reader));
-            NSString *text = [self stringOfSpan:range from:start to:end.edits];
-            if (!text) {
-                if (error)
-                    *error = TSNoMemoryError();
+        // Edits that give back the very characters of the range change nothing, and the range is not handed on.
+        TSRegexRangeChange change = [self changeOfRange:range from:start to:end.edits before:&before after:&after cancellation:isCancelled steps:&steps];
+        if (change == TSRegexRangeCancelled)
+            return nil;
+        if (change == TSRegexRangeChanged) {
+            NSString *text = [self stringOfSpan:range from:start to:end.edits cancellation:isCancelled steps:&steps error:error];
+            if (!text)
                 return nil;
-            }
-            // Edits that give back the very characters of the range change nothing, and the range is not handed on.
-            BOOL same = delta == 0 && [self.originalString compare:(NSString *)text options:NSLiteralSearch range:range] == NSOrderedSame;
-            if (!same)
-                [changes addObject:[[TSRegexFindReplacement alloc] initWithRange:range string:(NSString *)text]];
+            [changes addObject:[[TSRegexFindReplacement alloc] initWithRange:range string:(NSString *)text]];
         }
         start = end;
     }
     return changes;
 }
 
-- (NSArray<NSValue *> *)searchRangesAfterEdits
+- (nullable NSArray<NSValue *> *)searchRangesAfterEditsAskingCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
 {
     NSMutableArray<NSValue *> *ranges = [NSMutableArray arrayWithCapacity:self.numberOfClosedRanges];
     const TSRegexClosedRange *closed = self.closedRanges;
     const uint8_t *bytes = _records.bytes;
     NSInteger before = 0; // the length change of the edits in the ranges before this one
     TSRegexSpliceReader reader = {0, 0, 0, 0};
+    NSUInteger steps = 0;
     for (NSUInteger index = 0; index < self.numberOfClosedRanges; index++) {
         NSInteger inside = 0;
-        while (reader.edits < closed[index].end.edits)
+        while (reader.edits < closed[index].end.edits) {
+            if (TSAskNowAndThen(isCancelled, &steps))
+                return nil;
             inside += TSSpliceDelta(TSReadSplice(bytes, &reader));
+        }
         NSRange range = closed[index].range;
         [ranges addObject:[NSValue valueWithRange:NSMakeRange((NSUInteger)((NSInteger)range.location + before),
                                                               (NSUInteger)((NSInteger)range.length + inside))]];
@@ -242,12 +336,15 @@ static TSRegexSplice TSReadSplice(const uint8_t *bytes, TSRegexSpliceReader *rea
     return ranges;
 }
 
-- (NSData *)lengthChanges
+- (nullable NSData *)lengthChangesAskingCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
 {
     NSMutableData *changes = [NSMutableData data];
     const uint8_t *bytes = _records.bytes;
     TSRegexSpliceReader reader = {0, 0, 0, 0};
+    NSUInteger steps = 0;
     while (reader.edits < _written.edits) {
+        if (TSAskNowAndThen(isCancelled, &steps))
+            return nil;
         TSRegexSplice splice = TSReadSplice(bytes, &reader);
         NSInteger delta = TSSpliceDelta(splice);
         if (delta == 0)
@@ -264,22 +361,34 @@ static TSRegexSplice TSReadSplice(const uint8_t *bytes, TSRegexSpliceReader *rea
     NSData *_shiftBefore; // NSInteger per length change: the sum of the deltas before it
 }
 
-- (nullable instancetype)initWithEdits:(TSRegexEditList *)edits inSelection:(BOOL)inSelection error:(NSError **)error
+- (nullable instancetype)initWithEdits:(TSRegexEditList *)edits inSelection:(BOOL)inSelection
+                          cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled error:(NSError **)error
 {
     if (!(self = [super init]))
         return nil;
-    NSArray<TSRegexFindReplacement *> *replacements = [edits changedSearchRangesWithError:error];
+    NSArray<TSRegexFindReplacement *> *replacements = [edits changedSearchRangesAskingCancellation:isCancelled error:error];
     if (!replacements)
         return nil;
     _replacements = replacements;
     _numberOfMatches = edits.numberOfEdits;
-    _selectedRanges = inSelection ? [edits searchRangesAfterEdits] : nil;
-    _matchEdits = [edits lengthChanges];
+    if (inSelection) {
+        NSArray<NSValue *> *selectedRanges = [edits searchRangesAfterEditsAskingCancellation:isCancelled];
+        if (!selectedRanges)
+            return nil;
+        _selectedRanges = selectedRanges;
+    }
+    NSData *matchEdits = [edits lengthChangesAskingCancellation:isCancelled];
+    if (!matchEdits)
+        return nil;
+    _matchEdits = matchEdits;
     NSUInteger count = _matchEdits.length / sizeof(TSRegexMatchEdit);
     const TSRegexMatchEdit *changes = _matchEdits.bytes;
     NSMutableData *sums = [NSMutableData dataWithLength:count * sizeof(NSInteger)];
     NSInteger *sum = sums.mutableBytes, total = 0;
+    NSUInteger steps = 0;
     for (NSUInteger i = 0; i < count; i++) {
+        if (TSAskNowAndThen(isCancelled, &steps))
+            return nil;
         sum[i] = total;
         total += changes[i].delta;
     }

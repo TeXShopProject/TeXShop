@@ -268,7 +268,8 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
     if (!edits)
         return nil;
     // Everything the text view needs is made here, where the search ran, so that only applying it is left.
-    TSRegexReplaceAllResult *result = [[TSRegexReplaceAllResult alloc] initWithEdits:(TSRegexEditList *)edits inSelection:self.inSelection error:error];
+    TSRegexReplaceAllResult *result = [[TSRegexReplaceAllResult alloc] initWithEdits:(TSRegexEditList *)edits inSelection:self.inSelection
+                                                                         cancellation:question error:error];
     if (question && question())
         return nil;
     return result;
@@ -315,6 +316,9 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
     if (!complete)
         return nil;
     tell(searchedLength, found);
+    // Cancel is often pressed when the bar is full: nothing is built from the edits then.
+    if (isCancelled && isCancelled())
+        return nil;
     return edits;
 }
 

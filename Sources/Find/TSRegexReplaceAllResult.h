@@ -15,6 +15,9 @@ typedef struct {
 /// Gets the memory for a text that an edit list builds, NULL when there is none: `malloc`, unless a test puts in
 /// one that fails.
 extern void *_Nullable (*_Nonnull TSRegexEditListAllocate)(size_t size);
+/// Gives back such memory when the text is not finished because the work was cancelled: `free`, unless a test puts in
+/// one that also looks at it.
+extern void (*_Nonnull TSRegexEditListFree)(void *pointer);
 
 /// What Replace All does to a text: for every match, in the order of the text, the range it had and the text that
 /// takes its place. Everything else about the outcome is read from this list: the changes handed to the text view as
@@ -37,18 +40,21 @@ NS_SWIFT_NAME(RegexEditList)
 /// Closes `searchRange`: the edits recorded since the previous one was closed lie in it.
 - (void)closeSearchRange:(NSRange)searchRange;
 
-/// Whether any edit puts in other characters than it takes out, compared unit by unit.
-@property (nonatomic, readonly) BOOL changesCharacters;
-/// The whole text with every edit made: the original text itself when no edit changes a character. Nil, with the
-/// error, when there was no memory for the new text.
-- (nullable NSString *)editedStringWithError:(NSError **)error;
+// What follows reads the whole list, asking `isCancelled` before taking memory for a new text and now and then on
+// the way; each gives nil, leaving `error` alone, once it is cancelled. A closed search range whose edits, all
+// together, give back its very characters (compared unit by unit) counts as unchanged.
+
+/// The whole text with every edit made: the original text itself when no search range changes. Nil, with the error,
+/// when there was no memory for the new text.
+- (nullable NSString *)editedStringAskingCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled error:(NSError **)error;
 /// For each closed search range whose characters change, that range and its new text, in ascending order. Nil, with
 /// the error, when there was no memory for a new text.
-- (nullable NSArray<TSRegexFindReplacement *> *)changedSearchRangesWithError:(NSError **)error;
+- (nullable NSArray<TSRegexFindReplacement *> *)changedSearchRangesAskingCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                                                                                 error:(NSError **)error;
 /// Each closed search range as it is in the edited text.
-- (NSArray<NSValue *> *)searchRangesAfterEdits;
+- (nullable NSArray<NSValue *> *)searchRangesAfterEditsAskingCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled;
 /// `TSRegexMatchEdit` records, packed, for the edits that change the length.
-- (NSData *)lengthChanges;
+- (nullable NSData *)lengthChangesAskingCancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled;
 
 @end
 
@@ -65,8 +71,10 @@ NS_SWIFT_NAME(RegexReplaceAllResult)
 @property (nonatomic, readonly, copy) NSData *matchEdits;
 
 /// The result of the edits in `edits`, one per match. `inSelection` says whether the selection follows the scope.
-/// Nil, with the error, when there was no memory for the new text of a range.
-- (nullable instancetype)initWithEdits:(TSRegexEditList *)edits inSelection:(BOOL)inSelection error:(NSError **)error NS_DESIGNATED_INITIALIZER;
+/// Nil when `isCancelled` says so on the way (`error` is left alone), and nil with the error when there was no memory
+/// for the new text of a range.
+- (nullable instancetype)initWithEdits:(TSRegexEditList *)edits inSelection:(BOOL)inSelection
+                          cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled error:(NSError **)error NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 
