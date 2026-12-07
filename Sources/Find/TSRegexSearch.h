@@ -75,15 +75,18 @@ NS_SWIFT_NAME(RegexSearch)
     NS_SWIFT_NAME(rangeToSelect(among:forward:acceptsSelection:wrapAround:didWrap:));
 
 /// Replace: what to put in place of the first selected range when it is a match of a search of the whole text, with the
-/// groups it has there; else of the first match inside the first selected range when it holds characters. Nil when
-/// there is none: a caret is replaced only when the whole text has an empty match there.
+/// groups and the text before it (OgreKit's \-) that it has there; else of the first match inside the first selected
+/// range when it holds characters. Nil when there is none: a caret is replaced only when the whole text has an empty
+/// match there.
 - (nullable TSRegexFindReplacement *)replacementOfSelectedMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
     NS_SWIFT_NAME(replacementOfSelectedMatch(template:));
 
 /// The same, with the matches of a search of the whole text given by `wholeTextMatches` (as Find All gives them, in
-/// order), which is asked only when the selection could be a match.
+/// order), or nil when they are not known yet. It is asked only when the selection could be a match; `needed` says
+/// that the matches are needed (characters selected with \G in the find string), so that nil leaves the selection
+/// as selected by hand. Without them, a caret is no match.
 - (nullable TSRegexFindReplacement *)replacementOfSelectedMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
-                                                           wholeTextMatches:(NSArray<NSValue *> *(NS_NOESCAPE ^)(void))wholeTextMatches
+                                                           wholeTextMatches:(NSArray<NSValue *> *_Nullable (NS_NOESCAPE ^)(BOOL needed))wholeTextMatches
     NS_SWIFT_NAME(replacementOfSelectedMatch(template:wholeTextMatches:));
 
 /// Replace All: every match of the search ranges replaced at once. Nil when `isCancelled` has said YES.

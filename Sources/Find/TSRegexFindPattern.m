@@ -324,6 +324,11 @@ static inline BOOL TSIsQuickCharacter(unichar c)
     return self.regex != nil;
 }
 
+- (BOOL)dependsOnPreviousMatch
+{
+    return [self.regex.pattern containsString:@"\\G"];
+}
+
 - (NSUInteger)numberOfCaptureGroups
 {
     return self.regex.numberOfCaptureGroups;

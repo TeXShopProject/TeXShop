@@ -228,7 +228,7 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
 
 - (nullable TSRegexFindReplacement *)replacementOfSelectedMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
 {
-    return [self replacementOfSelectedMatchWithTemplate:replacementTemplate wholeTextMatches:^NSArray<NSValue *> *{
+    return [self replacementOfSelectedMatchWithTemplate:replacementTemplate wholeTextMatches:^NSArray<NSValue *> *(BOOL needed) {
         if (!self.isInSelection)
             return [self findAllWithCancellation:nil] ?: @[];
         NSMutableArray<NSValue *> *matches = [NSMutableArray array];
@@ -240,15 +240,23 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
     }];
 }
 
-/// The match `wanted` as a search of the whole text finds it, with its groups; NSNotFound when that search never gets
-/// there. The search starts at `from`, the start of the match before it: from there on it goes as the search of the
-/// whole text goes, so that \G and the matches before it read the same.
-- (NSRange)match:(NSRange)wanted searchedFrom:(NSUInteger)from result:(NSTextCheckingResult *_Nullable *_Nonnull)result
+/// The first match found from `from` on that is `wanted`, with its groups; NSNotFound when the search passes it, or
+/// when `first` is given and the search does not find it first.
+- (NSRange)match:(NSRange)wanted searchedFrom:(NSUInteger)from firstFinding:(NSRange)first
+          result:(NSTextCheckingResult *_Nullable *_Nonnull)result
 {
     __block NSRange found = NSMakeRange(NSNotFound, 0);
     __block NSTextCheckingResult *_Nullable foundResult = nil;
+    __block BOOL started = first.location == NSNotFound;
     [self.pattern enumerateMatchesInString:self.string range:NSMakeRange(from, self.string.length - from) cancellation:nil
                                 usingBlock:^(NSRange match, NSTextCheckingResult *_Nullable matchResult, BOOL *stop) {
+        if (!started) {
+            started = YES;
+            if (!NSEqualRanges(match, first)) {
+                *stop = YES;
+                return;
+            }
+        }
         if (NSEqualRanges(match, wanted)) {
             found = match;
             foundResult = matchResult;
@@ -259,18 +267,47 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
     return found;
 }
 
+/// The match `matches[index]` with the groups that the search of the whole text gives it. Without \G, a search that
+/// starts where the match starts finds it so: what a match holds depends on the text around it alone. With \G, it
+/// depends on where the match before it ended: the search starts at an earlier match, and is taken only when it finds
+/// that match first, as the search of the whole text did; from there on both go the same way.
+- (NSRange)wholeTextMatchAtIndex:(NSUInteger)index of:(NSArray<NSValue *> *)matches
+                          result:(NSTextCheckingResult *_Nullable *_Nonnull)result
+{
+    NSRange wanted = matches[index].rangeValue;
+    NSString *string = self.string;
+    if (!self.pattern.dependsOnPreviousMatch) {
+        // An empty range at the very end of the text is read by ICU as if no text came before it: start a character
+        // earlier there.
+        NSUInteger from = wanted.location;
+        if (from == string.length && from > 0)
+            from = [string rangeOfComposedCharacterSequenceAtIndex:from - 1].location;
+        return [self match:wanted searchedFrom:from firstFinding:NSMakeRange(NSNotFound, 0) result:result];
+    }
+    for (NSUInteger back = 1; ; back *= 2) {
+        if (back > index)
+            return [self match:wanted searchedFrom:0 firstFinding:NSMakeRange(NSNotFound, 0) result:result];
+        NSRange earlier = matches[index - back].rangeValue;
+        NSRange found = [self match:wanted searchedFrom:earlier.location firstFinding:earlier result:result];
+        if (found.location != NSNotFound)
+            return found;
+    }
+}
+
 - (nullable TSRegexFindReplacement *)replacementOfSelectedMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
-                                                           wholeTextMatches:(NSArray<NSValue *> *(NS_NOESCAPE ^)(void))wholeTextMatches
+                                                           wholeTextMatches:(NSArray<NSValue *> *_Nullable (NS_NOESCAPE ^)(BOOL needed))wholeTextMatches
 {
     NSRange selection = [self primarySelection];
     // Only a regular expression that keeps empty matches has one at a caret: anything else needs no search at all.
     if (selection.length == 0 && !(self.pattern.isRegularExpression && !(self.pattern.options & TSRegexFindIgnoreEmptyMatches)))
         return nil;
-    // The selection as a match of the whole text: the text before it decides what it holds, as it does for Find Next.
-    NSArray<NSValue *> *matches = wholeTextMatches();
-    NSUInteger index = [matches indexOfObject:[NSValue valueWithRange:selection]
-                                inSortedRange:NSMakeRange(0, matches.count) options:NSBinarySearchingFirstEqual
-                              usingComparator:^NSComparisonResult(NSValue *one, NSValue *other) {
+    // The selection as a match of the whole text: where it is one, the text before it decides what it holds, as it
+    // does for Find Next. The matches are needed for characters only with \G; a caret is a match only where they say.
+    BOOL anchored = self.pattern.dependsOnPreviousMatch;
+    NSArray<NSValue *> *_Nullable matches = wholeTextMatches(anchored && selection.length > 0);
+    NSUInteger index = !matches ? NSNotFound : [matches indexOfObject:[NSValue valueWithRange:selection]
+                                                        inSortedRange:NSMakeRange(0, matches.count) options:NSBinarySearchingFirstEqual
+                                                      usingComparator:^NSComparisonResult(NSValue *one, NSValue *other) {
         NSRange x = one.rangeValue, y = other.rangeValue;
         if (x.location != y.location)
             return x.location < y.location ? NSOrderedAscending : NSOrderedDescending;
@@ -278,10 +315,10 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
     }];
     NSRange match = NSMakeRange(NSNotFound, 0);
     NSTextCheckingResult *_Nullable result = nil;
+    NSUInteger previousEnd = selection.location;
     if (index != NSNotFound) {
-        match = [self match:selection searchedFrom:index > 0 ? matches[index - 1].rangeValue.location : 0 result:&result];
-        if (match.location == NSNotFound)
-            match = [self match:selection searchedFrom:0 result:&result];
+        match = [self wholeTextMatchAtIndex:index of:(NSArray<NSValue *> *)matches result:&result];
+        previousEnd = index > 0 ? NSMaxRange(((NSArray<NSValue *> *)matches)[index - 1].rangeValue) : 0;
     }
     // A caret that is no match of the whole text is none. Characters selected by hand: the first match inside them.
     if (match.location == NSNotFound && selection.length > 0) {
@@ -295,10 +332,11 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
         }];
         match = first;
         result = firstResult;
+        previousEnd = selection.location;
     }
     if (match.location == NSNotFound)
         return nil;
-    NSString *text = [self textReplacingMatch:match result:result templateUsed:replacementTemplate previousMatchEnd:selection.location];
+    NSString *text = [self textReplacingMatch:match result:result templateUsed:replacementTemplate previousMatchEnd:previousEnd];
     return [[TSRegexFindReplacement alloc] initWithRange:match string:text];
 }
 
