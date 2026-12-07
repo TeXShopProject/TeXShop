@@ -608,6 +608,9 @@ int main(int argc, char **argv) { @autoreleasepool {
             {@"symbolsigns", [@"\u2420" stringByAppendingString:signs]},
             // A woman with a skin tone before the first joiner: she keeps it.
             {@"toned", [@"\U0001F469\U0001F3FD" stringByPaddingToLength:4 + 3 * 16 withString:@"\u200D\U0001F431" startingAtIndex:0]},
+            // The same with a circle and slash over her: all that comes before the first joiner is kept, which only
+            // a literal search finds.
+            {@"prohibited", [@"\U0001F469\U0001F3FD\u20E0" stringByPaddingToLength:5 + 3 * 16 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"marks", [@"a" stringByPaddingToLength:60 withString:@"\u0301" startingAtIndex:0]},
         };
         // The shapes do not depend on the language: checked in English and Japanese.
@@ -623,7 +626,7 @@ int main(int argc, char **argv) { @autoreleasepool {
                 Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText]);
             // A sequence too long to be drawn readably whole shows how it begins: the first cat and an ellipsis.
             NSDictionary<NSString *, NSString *> *beginnings = @{
-                @"toned": @"\U0001F469\U0001F3FD\u2026", @"signs": @"\u25CC\u093E\u2026", @"keycap": @"1\uFE0F\u20E3\u2026",
+                @"toned": @"\U0001F469\U0001F3FD\u2026", @"prohibited": @"\U0001F469\U0001F3FD\u20E0\u2026", @"signs": @"\u25CC\u093E\u2026", @"keycap": @"1\uFE0F\u20E3\u2026",
                 @"emojiheart": @"\u2764\uFE0F\u2026", @"kudzu": @"\u845B\U000E0100\u2026", @"womantone": @"\U0001F469\U0001F3FD\u2026",
                 @"england": @"\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F\u2026",
                 @"zwjsigns": @"\u2B1A\u2026", @"spacesigns": @"\u2420\u2026", @"symbolsigns": @"\u2420\u2026",
