@@ -168,8 +168,12 @@ static NSUInteger TSReplaceRequest;
 - (void)confirmApproval:(TSTeXRootApproval *)approval codec:(TSTeXRootSourceCodec *)codec
 {
     TSTeXRootReplacePlan *plan = approval.plan;
-    if (!plan)
+    if (!plan) {
+        // Not reached: the check ends with a failure when there is no plan. Should it happen, the window still leaves
+        // the replacing state.
+        [self endReplacingWithFailure:nil];
         return;
+    }
     // What is approved is the text storage of each open document now (Codex 4b F8).
     NSMapTable<TSTeXRootReplaceFile *, NSTextStorage *> *storages = [NSMapTable strongToWeakObjectsMapTable];
     for (TSTeXRootReplaceFile *file in plan.files) {
@@ -215,8 +219,10 @@ static NSUInteger TSReplaceRequest;
 {
     TSTeXRootSearchModel *model = approval.model;
     TSTeXRootReplacePlan *plan = approval.plan;
-    if (!plan)
+    if (!plan) {
+        [self endReplacingWithFailure:nil]; // not reached, as in confirmApproval:codec:
         return;
+    }
     TSTeXRootReplaceRun *run = [[TSTeXRootReplaceRun alloc] initWithPlan:plan listedProject:approval.listed codec:codec];
     if (self.backupBox.state == NSControlStateValueOn)
         run.backupFolder = approval.listed.folderURL;

@@ -3,7 +3,8 @@
 TSAppDelegate and -[TSPreferences registerFactoryDefaults] are taken verbatim, as in run-find-method-migration.py, and
 run on in-memory defaults with the shipped FactoryDefaults.plist. A TeX path of /usr/texbin becomes /Library/TeX/texbin
 (set, never removed, so that the next launch does not reset every setting); an empty kpsewhich command or HTML home page
-is removed, so that the default applies; other values are left alone. The factory defaults are registered at every
+is removed, so that the default applies; the retired AutoReloadExternalPDF is removed, and set to NO it turns PdfRefresh
+off unless a later version had been used; other values are left alone. The factory defaults are registered at every
 launch, also the first, so that a setting removed later in Settings falls back to its default. Nothing is displayed.
 
 --mutations breaks one rule at a time and checks that the test notices."""
@@ -25,6 +26,16 @@ MUTATIONS = {
     'an empty kpsewhich command is kept': ('TSPreferenceLaunch.m', '@[KpsetoolKey, HtmlHomeKey]', '@[HtmlHomeKey]'),
     'any HTML home page is removed': ('TSPreferenceLaunch.m',
         '[value stringByTrimmingCharactersInSet:spaces].length == 0', '[value stringByTrimmingCharactersInSet:spaces].length >= 0'),
+    'AutoReloadExternalPDF NO is not carried over': ('TSPreferenceLaunch.m',
+        '        [defaults setBool:NO forKey:PdfRefreshKey];\n', '        ;\n'),
+    'AutoReloadExternalPDF stays': ('TSPreferenceLaunch.m',
+        '        [defaults removeObjectForKey:OldAutoReloadExternalPDFKey];\n', '        ;\n'),
+    'AutoReloadExternalPDF YES turns PdfRefresh off': ('TSPreferenceLaunch.m',
+        'if (autoReload != nil && ![autoReload boolValue] && !usedLater)', 'if (autoReload != nil && !usedLater)'),
+    'a PdfRefresh chosen in 6.00 is overridden': ('TSPreferenceLaunch.m',
+        'savedSettings[FindMethodSwitchedToAdvancedFindKey] != nil || ', ''),
+    'a PdfRefresh chosen in 5.60 beta 8 is overridden': ('TSPreferenceLaunch.m',
+        ' || savedSettings[FullSplitSourceFractionKey] != nil', ''),
     'the first launch registers no defaults': ('TSAppDelegate.m',
         '\t[SUD registerDefaults:factoryDefaults];\n', '\tif (savedSettings.count) [SUD registerDefaults:factoryDefaults];\n'),
 }
@@ -62,6 +73,50 @@ int main(int argc, const char *argv[])
         Launch(with(@{@"AlternateEngine": @"", @"AltPath": @""}));
         Check([Saved()[@"AlternateEngine"] isEqual:@""] && [Saved()[@"AltPath"] isEqual:@""], @"other empty values stay");
 
+        // AutoReloadExternalPDF of 5.60 beta 1-7: NO kept the preview from watching for PDFs changed by other apps.
+        // From those betas straight: no mark of 6.00 yet.
+        NSMutableDictionary *(^from560)(NSDictionary *) = ^NSMutableDictionary *(NSDictionary *b) {
+            NSMutableDictionary *m = with(b); [m removeObjectForKey:@"FindMethodSwitchedToAdvancedFind"]; return m; };
+        for (id no in @[@NO, @"NO", @"0", @0]) {
+            Launch(from560(@{@"AutoReloadExternalPDF": no, @"PdfRefresh": @YES}));
+            Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@NO] && ![SUD boolForKey:@"PdfRefresh"],
+                [NSString stringWithFormat:@"from 5.60 beta, AutoReloadExternalPDF %@ (%@) turns PdfRefresh off and is removed", no, [no class]]);
+            Relaunch();
+            Check(Saved()[@"AutoReloadExternalPDF"] == nil && ![SUD boolForKey:@"PdfRefresh"], @"and the next launch keeps it so");
+            [SUD setBool:YES forKey:@"PdfRefresh"];
+            Relaunch();
+            Check([SUD boolForKey:@"PdfRefresh"], @"and PdfRefresh turned on afterwards stays on");
+        }
+        Launch(from560(@{@"AutoReloadExternalPDF": @NO}));
+        Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@NO], @"from 5.60 beta, AutoReloadExternalPDF NO turns off a PdfRefresh never set");
+        for (id yes in @[@YES, @"YES"]) {
+            Launch(from560(@{@"AutoReloadExternalPDF": yes, @"PdfRefresh": @YES}));
+            Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@YES],
+                [NSString stringWithFormat:@"from 5.60 beta, AutoReloadExternalPDF %@ is removed, PdfRefresh stays on", yes]);
+        }
+        Launch(from560(@{@"AutoReloadExternalPDF": @YES, @"PdfRefresh": @NO}));
+        Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:@NO], @"AutoReloadExternalPDF YES does not turn PdfRefresh on");
+        Launch(from560(@{@"AutoReloadExternalPDF": @YES}));
+        Check(Saved()[@"AutoReloadExternalPDF"] == nil && Saved()[@"PdfRefresh"] == nil, @"AutoReloadExternalPDF YES writes no PdfRefresh");
+        // After 6.00 had been used, which paid no heed to AutoReloadExternalPDF: PdfRefresh is as chosen there.
+        for (id refresh in @[@YES, @NO]) {
+            Launch(with(@{@"AutoReloadExternalPDF": @NO, @"PdfRefresh": refresh}));
+            Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:refresh],
+                [NSString stringWithFormat:@"after 6.00, AutoReloadExternalPDF NO is removed and PdfRefresh %@ stays", refresh]);
+        }
+        Launch(with(@{@"AutoReloadExternalPDF": @NO}));
+        Check(Saved()[@"AutoReloadExternalPDF"] == nil && Saved()[@"PdfRefresh"] == nil, @"after 6.00, nothing writes PdfRefresh");
+        // 5.60 beta 8-10 paid no heed to it either; they leave the divider of the single window once it is dragged.
+        for (id refresh in @[@YES, @NO]) {
+            Launch(from560(@{@"AutoReloadExternalPDF": @NO, @"PdfRefresh": refresh, @"FullSplitSourceFraction": @0.379}));
+            Check(Saved()[@"AutoReloadExternalPDF"] == nil && [Saved()[@"PdfRefresh"] isEqual:refresh] && [Saved()[@"FullSplitSourceFraction"] isEqual:@0.379],
+                [NSString stringWithFormat:@"after 5.60 beta 8, AutoReloadExternalPDF NO is removed and PdfRefresh %@ stays", refresh]);
+        }
+        Launch(with(@{@"PdfRefresh": @YES}));
+        Check([Saved()[@"PdfRefresh"] isEqual:@YES], @"without AutoReloadExternalPDF, PdfRefresh stays");
+        Launch(from560(@{}));
+        Check(Saved()[@"PdfRefresh"] == nil, @"and nothing writes PdfRefresh");
+
         // A new user: everything from the factory defaults, which are also registered.
         Launch(@{});
         Check([Saved()[@"TetexBinPath"] isEqual:library], @"a new user starts with /Library/TeX/texbin");
@@ -72,7 +127,7 @@ int main(int argc, const char *argv[])
         Check([[SUD stringForKey:@"HtmlHome"] isEqual:factoryHome], @"at a later launch too");
         if (failures)
             return 1;
-        puts("PASS: /usr/texbin becomes /Library/TeX/texbin, empty kpsewhich and home page fall back to their defaults, defaults registered at every launch");
+        puts("PASS: /usr/texbin becomes /Library/TeX/texbin, empty kpsewhich and home page fall back to their defaults, AutoReloadExternalPDF NO becomes PdfRefresh NO, defaults registered at every launch");
     }
     return 0;
 }

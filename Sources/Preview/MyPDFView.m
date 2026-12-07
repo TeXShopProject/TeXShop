@@ -3518,7 +3518,7 @@ failed. If you change the code below, be sure to test carefully!
     
     [savePanel beginSheetModalForWindow: [self window]
                       completionHandler:^(NSInteger result) {
-                          if (NSModalResponseOK) {
+                          if (result == NSModalResponseOK) {
                               NSData *data = nil;
                               data = [self imageDataFromSelectionType: [SUD integerForKey: PdfExportTypeKey]];
                               
