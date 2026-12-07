@@ -246,11 +246,28 @@ int main(int argc, char **argv) { @autoreleasepool {
         REQUIRE(SameRGB(one.selectedTextAttributes[NSBackgroundColorAttributeName], NSColor.redColor));
         // The system's selection comes back the same way.
         [doc applyColors:@{} dark:NO];
-        // The mark changes the background of the selection only.
+        // The mark gives the selection its background and leaves the text its own colors, also under the system's
+        // selection, whose text color goes with the system's background only; other attributes stay.
+        REQUIRE(one.selectedTextAttributes[NSForegroundColorAttributeName] == NSColor.selectedTextColor);
+        NSMutableDictionary *underlined = [one.selectedTextAttributes mutableCopy];
+        underlined[NSUnderlineStyleAttributeName] = @1;
+        one.selectedTextAttributes = underlined;
         [doc applyReverseSyncColorToTextView:one];
         REQUIRE([one.selectedTextAttributes[NSBackgroundColorAttributeName] isEqual:NSColor.yellowColor]);
-        REQUIRE(one.selectedTextAttributes[NSForegroundColorAttributeName] == NSColor.selectedTextColor);
-        [doc applySourceSelectionColorToTextView:one];
+        REQUIRE(one.selectedTextAttributes[NSForegroundColorAttributeName] == nil);
+        REQUIRE([one.selectedTextAttributes[NSUnderlineStyleAttributeName] isEqual:@1]);
+        // Marked under the system's selection, then a theme with a selection of its own: the same as marked under it.
+        NSTextView *inUse = doc->textView;
+        doc->textView = one;
+        [doc setTextSelectionYellow:YES];
+        [doc applyReverseSyncColorToTextView:one];
+        [doc applyColors:redTheme dark:NO];
+        REQUIRE([one.selectedTextAttributes[NSBackgroundColorAttributeName] isEqual:NSColor.yellowColor]);
+        REQUIRE(one.selectedTextAttributes[NSForegroundColorAttributeName] == nil);
+        [doc endReverseSyncSelection];
+        REQUIRE(SameRGB(one.selectedTextAttributes[NSBackgroundColorAttributeName], NSColor.redColor));
+        [doc applyColors:@{} dark:NO];
+        doc->textView = inUse;
         [doc setTextSelectionYellow:YES];
         TSThemeSetSelectionColor(two, NSColor.yellowColor);
         doc->textView = one;
@@ -370,8 +387,9 @@ if '--mutations' in sys.argv:
         'no system selection': ('readers', '        return NSColor.selectedTextBackgroundColor;\n', ''),
         'the part in use given back its color': ('end', 'self.reverseSyncTextView ?: [self textView]', '[self textView]'),
         'the marked part recolored by a theme': ('loop', 'if ([self textSelectionYellow] && view == self.reverseSyncTextView)', 'if (NO)'),
-        'the mark keeps the color of the former theme': ('loop', '            [self applyReverseSyncColorToTextView: view];\n        else\n            [self applySourceSelectionColorToTextView: view];',
-                                                         '            ;\n        else\n            [self applySourceSelectionColorToTextView: view];'),
+        'the mark keeps the color of the former theme': ('loop', '        [self applySourceSelectionColorToTextView: view];\n        if ([self textSelectionYellow] && view == self.reverseSyncTextView)\n            [self applyReverseSyncColorToTextView: view];',
+                                                         '        if (!([self textSelectionYellow] && view == self.reverseSyncTextView))\n            [self applySourceSelectionColorToTextView: view];'),
+        'the system text color on the mark': ('mark', '    [attributes removeObjectForKey: NSForegroundColorAttributeName];\n', ''),
         'the mark replaces the other attributes of the selection': ('mark', '[NSMutableDictionary dictionaryWithDictionary: aTextView.selectedTextAttributes ?: @{}]', '[NSMutableDictionary dictionary]'),
         'the marked part not kept': ('yellow', '_reverseSyncTextView = value ? textView : nil;', '(void)value;'),
         'an earlier mark left': ('yellow', '\t\tTSThemeSetSelectionColor(marked, self.sourceSelectionColor);\n', '\t\t;\n'),

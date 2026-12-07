@@ -10347,6 +10347,7 @@ else
 {
     [super viewDidChangeEffectiveAppearance];
     [self updateDarkModeInversion];
+    [self.myDocument previewDidChangeEffectiveAppearance];
 }
 // added by Terada (until this line)
 @end

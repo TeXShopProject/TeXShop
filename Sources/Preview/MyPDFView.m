@@ -149,6 +149,7 @@ NSData *draggedData;
 {
 	[super viewDidChangeEffectiveAppearance];
 	[self updateImageAppearance];
+	[self.myDocument previewDidChangeEffectiveAppearance];
 }
 
 - (NSInteger)mouseMode

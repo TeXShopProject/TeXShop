@@ -1327,6 +1327,11 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void) applyReverseSyncColorToTextView: (NSTextView *)aTextView;
 // Hands the color of the invisible characters to the layout managers that draw them for this document.
 - (void) applyInvisibleCharacterColor;
+// Takes the colors of the Preview from the theme's colors: its sync mark and the colors of the images copied from it.
+- (void) applyPreviewColorsFromDictionary: (NSDictionary *)colorDictionary dark: (BOOL)withDarkColors;
+// A Preview of this document changed between light and dark. A document opened without its source (a PDF opened by
+// itself) takes the Preview's colors of the appearance now, as nothing else asks it to.
+- (void) previewDidChangeEffectiveAppearance;
 // Gives the view the reverse sync marked its selection color again.
 - (void) endReverseSyncSelection;
 - (void) changeColorsUsingDictionary: (NSDictionary *)colorDictionary;
@@ -1337,6 +1342,8 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 // The colors of the theme of this document's windows: the one chosen in Source › Theme, or that of Settings for Light
 // or Dark Mode.
 - (NSDictionary *) themeColorsForDark: (BOOL)dark;
+// Whether the source of this document is shown in Dark Mode, which picks the colors of Settings' themes.
+- (BOOL) sourceIsDark;
 - (NSDictionary *) reloadWindowTheme;
 - (IBAction) useDefaultTheme: (id)sender;
 - (IBAction) chooseWindowTheme: (id)sender;

@@ -47,8 +47,35 @@
         return;
     NSMutableDictionary *attributes = [NSMutableDictionary dictionaryWithDictionary: aTextView.selectedTextAttributes ?: @{}];
     attributes[NSBackgroundColorAttributeName] = color;
+    // The text keeps its own colors on the mark, which the theme chose to read on it: not the text color of the system
+    // that goes with the system's selection.
+    [attributes removeObjectForKey: NSForegroundColorAttributeName];
     // FIXME: use temporary attributes instead of abusing the text selection
     aTextView.selectedTextAttributes = attributes;
+}
+
+- (void) applyPreviewColorsFromDictionary: (NSDictionary *)colorDictionary dark: (BOOL)withDarkColors
+{
+    // A color the theme does not have is the one Settings shows for it; one it has keeps its opacity.
+    TSColorSupport *colors = [TSColorSupport sharedInstance];
+    NSColor *foreground = [colors colorForKey: @"ImageForeground" fromDictionary: colorDictionary isWindowDark: withDarkColors];
+    // The text of copied images is never drawn invisible, as it would be with a fully transparent color.
+    if (foreground != nil && foreground.alphaComponent == 0)
+        foreground = [foreground colorWithAlphaComponent: 1];
+    self.imageForegroundColor = foreground;
+    self.imageBackgroundColor = [colors colorForKey: @"ImageBackground" fromDictionary: colorDictionary isWindowDark: withDarkColors];
+    self.previewDirectSyncColor = [colors colorForKey: @"PreviewDirectSync" fromDictionary: colorDictionary isWindowDark: withDarkColors];
+    [self.myPDFKitView setNeedsDisplay: YES];
+    [self.myPDFKitView2 setNeedsDisplay: YES];
+}
+
+- (void) previewDidChangeEffectiveAppearance
+{
+    // A document with its source follows the appearance there (-[TSTextView viewDidChangeEffectiveAppearance]).
+    if (! skipTextWindow)
+        return;
+    BOOL dark = [self sourceIsDark];
+    [self applyPreviewColorsFromDictionary: [self themeColorsForDark: dark] dark: dark];
 }
 
 - (void) applyInvisibleCharacterColor
@@ -207,10 +234,9 @@
     if (textView1) [views addObject: textView1];
     if (textView2) [views addObject: textView2];
     for (NSTextView *view in views) {
+        [self applySourceSelectionColorToTextView: view];
         if ([self textSelectionYellow] && view == self.reverseSyncTextView)
             [self applyReverseSyncColorToTextView: view];
-        else
-            [self applySourceSelectionColorToTextView: view];
     }
     
     myColor = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorInvisibleChar" fromDictionary: colorDictionary isWindowDark: withDarkColors];
@@ -222,22 +248,7 @@
     fullSplitWindow.alphaValue = TSThemeWindowAlpha(colorDictionary, TSThemeSourceAlphaKey);
     outputWindow.alphaValue = TSThemeWindowAlpha(colorDictionary, TSThemeConsoleAlphaKey);
     
-    myColor = [[TSColorSupport sharedInstance] colorAndAlphaFromDictionary:colorDictionary andKey: @"ImageForeground"];
-    // The text of copied images is never drawn invisible, as it would be with a fully transparent color.
-    if (myColor != nil && myColor.alphaComponent == 0)
-        myColor = [myColor colorWithAlphaComponent:1];
-    self.imageForegroundColor = myColor;
-    
-    myColor = [[TSColorSupport sharedInstance] colorAndAlphaFromDictionary:colorDictionary andKey: @"ImageBackground"];
-    self.imageBackgroundColor = myColor;
-    
-    myColor = [[TSColorSupport sharedInstance] colorAndAlphaFromDictionary:colorDictionary andKey: @"PreviewDirectSync"];
-    self.previewDirectSyncColor = myColor;
-    
-    
-    
-    [self.myPDFKitView setNeedsDisplay: YES];
-    [self.myPDFKitView2 setNeedsDisplay: YES];
+    [self applyPreviewColorsFromDictionary: colorDictionary dark: withDarkColors];
 
     // update console and log
     [outputWindow display];

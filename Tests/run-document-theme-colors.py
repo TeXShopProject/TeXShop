@@ -9,16 +9,20 @@ change of the themes of Settings), light and dark, this checks for every documen
 - new highlights of the braces and of the text between them, in both parts of a split source, in a source that is not
   split and in the Experiment source, and those given again after the source is colored again;
 - the mark of the reverse sync, also while another document changes its theme; a document that changes its own theme
-  while it is marked shows the mark in the new theme's color, and the next click or key gives the selection back;
+  while it is marked shows the mark in the new theme's color, the text on the mark keeps its own colors (not the text
+  color of the system's selection), and the next click or key gives the selection back;
 - the color handed to the layout managers of the source and of the Experiment source (also to one made later), the color
   the marks of invisible characters are drawn with, and the pixels of a view drawn into a bitmap;
-- the colors of copied images and of the sync mark in the Preview that the document keeps.
-The sources are also read: the reverse sync marks the document it shows, the Preview takes its colors from its document,
-and no theme color is a variable of the whole application any more.
+- the colors of copied images and of the sync mark in the Preview that the document keeps; a theme without them gives
+  the colors Settings shows for it; a document opened without its source (a PDF by itself) takes those of the
+  appearance its Preview changes to, and a document with its source leaves that to the source.
+The sources are also read: the reverse sync marks the document it shows, the Preview takes its colors from its document
+and tells it when it changes between light and dark, and no theme color is a variable of the whole application any more.
 
 Production code, unchanged: -changeColorsUsingDictionary:, -changeColorsFromNotification:, -changeColors:,
--applyReverseSyncColorToTextView:, -applyInvisibleCharacterColor, -applySourceSelectionColorToTextView: and
--endReverseSyncSelection (TSDocument-Color.m); -themeColorsForDark:, -sourceIsDark, -setWindowTheme: and
+-applyReverseSyncColorToTextView:, -applyInvisibleCharacterColor, -applyPreviewColorsFromDictionary:dark:,
+-previewDidChangeEffectiveAppearance, -applySourceSelectionColorToTextView: and -endReverseSyncSelection
+(TSDocument-Color.m); -themeColorsForDark:, -sourceIsDark, -setWindowTheme: and
 -reloadWindowTheme (TSDocument-WindowTheme.m); -highlightContent:, -highlightBracesAt:, -textSelectionYellow and
 -setTextSelectionYellow: (TSDocument.m); -braceHighlightFits:inTextView: and -restoreBraceHighlightsIn:range:
 (TSDocument-Syntax.m); -highlightExperimentBracesAt:, -highlightExperimentContent: and
@@ -75,8 +79,10 @@ MUTATIONS = {
                                           '(TSTestLastThemed.syntaxColorScheme.braceHighlightAttributes ?: @{})')],
     'reverse-sync-of-last-themed': [(COLOR, '    NSColor *color = self.reverseSyncColor;\n', '    NSColor *color = TSTestLastThemed.reverseSyncColor;\n')],
     # A source marked by the reverse sync keeps the color of the theme it had.
-    'mark-keeps-former-theme': [(COLOR, '        if ([self textSelectionYellow] && view == self.reverseSyncTextView)\n            [self applyReverseSyncColorToTextView: view];\n        else\n',
-                                 '        if (!([self textSelectionYellow] && view == self.reverseSyncTextView))\n')],
+    'mark-keeps-former-theme': [(COLOR, '        [self applySourceSelectionColorToTextView: view];\n        if ([self textSelectionYellow] && view == self.reverseSyncTextView)\n            [self applyReverseSyncColorToTextView: view];\n',
+                                 '        if (!([self textSelectionYellow] && view == self.reverseSyncTextView))\n            [self applySourceSelectionColorToTextView: view];\n')],
+    # The text on the mark is in the text color of the system's selection, which goes with the system's selection only.
+    'mark-keeps-system-text-color': [(COLOR, '    [attributes removeObjectForKey: NSForegroundColorAttributeName];\n', '')],
     'invisible-of-last-themed': [(LAYOUT, '#import "TSInvisibleCharacters.h"\n', '#import "TSInvisibleCharacters.h"\nextern NSColor *TSTestLastInvisibleColor;\n'),
                                  (LAYOUT, ': self.invisibleCharacterColor ?: NSColor.textColor};', ': TSTestLastInvisibleColor ?: NSColor.textColor};')],
     'invisible-not-handed-over': [(COLOR, '        layoutManager.invisibleCharacterColor = color;\n', '')],
@@ -88,10 +94,19 @@ MUTATIONS = {
                                          '    [layoutManager setInvisibleCharactersEnabled:invisibleCharactersShowing];\n')],
     'invisible-color-not-redrawn': [(COLOR, '        layoutManager.invisibleCharacterColor = color;\n        view.needsDisplay = YES;\n', '        layoutManager.invisibleCharacterColor = color;\n')],
     'same-invisible-color-redrawn': [(COLOR, '        if (shown == color || [shown isEqual: color])\n            continue;\n', '')],
-    'image-foreground-not-kept': [(COLOR, '    self.imageForegroundColor = myColor;\n', '')],
-    'image-background-not-kept': [(COLOR, '    self.imageBackgroundColor = myColor;\n', '')],
-    'transparent-image-text': [(COLOR, '    if (myColor != nil && myColor.alphaComponent == 0)\n        myColor = [myColor colorWithAlphaComponent:1];\n', '')],
-    'preview-sync-not-kept': [(COLOR, '    self.previewDirectSyncColor = myColor;\n', '')],
+    'image-foreground-not-kept': [(COLOR, '    self.imageForegroundColor = foreground;\n', '')],
+    'image-background-not-kept': [(COLOR, '    self.imageBackgroundColor = [colors colorForKey: @"ImageBackground"', '    (void)[colors colorForKey: @"ImageBackground"')],
+    'transparent-image-text': [(COLOR, '    if (foreground != nil && foreground.alphaComponent == 0)\n        foreground = [foreground colorWithAlphaComponent: 1];\n', '')],
+    'preview-sync-not-kept': [(COLOR, '    self.previewDirectSyncColor = [colors colorForKey: @"PreviewDirectSync"', '    (void)[colors colorForKey: @"PreviewDirectSync"')],
+    # A color the theme does not have is none, not the one Settings shows.
+    'missing-preview-colors-none': [(COLOR, '    self.imageBackgroundColor = [colors colorForKey: @"ImageBackground" fromDictionary: colorDictionary isWindowDark: withDarkColors];\n    self.previewDirectSyncColor = [colors colorForKey: @"PreviewDirectSync" fromDictionary: colorDictionary isWindowDark: withDarkColors];\n',
+                                     '    self.imageBackgroundColor = [colors colorAndAlphaFromDictionary: colorDictionary andKey: @"ImageBackground"];\n    self.previewDirectSyncColor = [colors colorAndAlphaFromDictionary: colorDictionary andKey: @"PreviewDirectSync"];\n')],
+    # A PDF opened by itself keeps the Preview's colors of the appearance it was opened in.
+    'pdf-alone-keeps-appearance': [(COLOR, '    BOOL dark = [self sourceIsDark];\n    [self applyPreviewColorsFromDictionary: [self themeColorsForDark: dark] dark: dark];\n', '')],
+    # A document with its source takes them from the Preview too, twice for one change.
+    'preview-recolors-every-document': [(COLOR, '    if (! skipTextWindow)\n        return;\n    BOOL dark', '    BOOL dark')],
+    'pdfkit-appearance-not-told': [(PDFKIT, '    [self updateDarkModeInversion];\n    [self.myDocument previewDidChangeEffectiveAppearance];\n', '    [self updateDarkModeInversion];\n')],
+    'image-view-appearance-not-told': [(PDFVIEW, '\t[self updateImageAppearance];\n\t[self.myDocument previewDidChangeEffectiveAppearance];\n', '\t[self updateImageAppearance];\n')],
     # Read in the sources.
     'synctex-marks-with-own-document': [(SYNCTEX, '[newDocument applyReverseSyncColorToTextView: myTextView];', '[self applyReverseSyncColorToTextView: myTextView];')],
     'search-sync-marks-with-own-document': [(SYNCOLD, '[newDocument applyReverseSyncColorToTextView: myTextView];', '[self applyReverseSyncColorToTextView: myTextView];')],
@@ -174,13 +189,21 @@ def check_sources():
         for use in uses:
             if use not in code:
                 failures.append(f'{path} does not read {use}')
+    # A Preview that changes between light and dark tells its document, which recolors itself if nothing else does.
+    for path in (PDFKIT, PDFVIEW):
+        code = live(text[path])
+        start = code.find('- (void)viewDidChangeEffectiveAppearance')
+        body = code[start:code.find('\n}', start)] if start >= 0 else ''
+        if '[self.myDocument previewDidChangeEffectiveAppearance];' not in body:
+            failures.append(f'{path}: a change between light and dark does not reach the colors of the document')
 
 
 check_sources()
 
 change_colors = '\n'.join(method(text[COLOR], s) for s in [
     '- (void) applySourceSelectionColorToTextView: (NSTextView *)aTextView', '- (void) applyReverseSyncColorToTextView: (NSTextView *)aTextView',
-    '- (void) applyInvisibleCharacterColor', '- (void) endReverseSyncSelection', '- (void)changeColors: (BOOL)toDark;',
+    '- (void) applyInvisibleCharacterColor', '- (void) applyPreviewColorsFromDictionary: (NSDictionary *)colorDictionary dark: (BOOL)withDarkColors',
+    '- (void) previewDidChangeEffectiveAppearance', '- (void) endReverseSyncSelection', '- (void)changeColors: (BOOL)toDark;',
     '- (void) changeColorsUsingDictionary: (NSDictionary *)colorDictionary', '- (void) changeColorsFromNotification:(NSNotification *)notification'])
 window_theme = '\n'.join(method(text[WINDOW], s) for s in [
     '- (NSDictionary *) themeColorsForDark: (BOOL)dark', '- (BOOL) sourceIsDark', '- (void) setWindowTheme: (NSString *)title',
@@ -201,7 +224,7 @@ support = '\n'.join(method(text[SUPPORT], s) for s in [
     '- (NSArray *) colorArrayFromDictionary:', '- (NSColor *) colorFromDictionary:', '- (NSColor *) colorAndAlphaFromDictionary:',
     '- (NSColor *)liteColorWithKey:', '- (NSColor *)darkColorWithKey:',
     '- (NSColor *)liteColorAndAlphaWithKey:', '- (NSColor *)darkColorAndAlphaWithKey:',
-    '- (NSColor *)opaqueColorForKey: (NSString *)theKey fromDictionary:',
+    '- (NSColor *)opaqueColorForKey: (NSString *)theKey fromDictionary:', '- (NSColor *)colorForKey: (NSString *)theKey fromDictionary:',
     '- (NSColor *)insertionPointColorFromDictionary:', '- (NSColor *)selectionColorFromDictionary:'])
 
 globals_m = text[GLOBALS_M]
@@ -268,7 +291,7 @@ NSDictionary *TSWindowThemeColors(NSString *title) { return Themes[title]; }
     NSTextView *textView1, *textView2, *textView, *scrapTextView, *outputText;
     NSWindow *textWindow, *fullSplitWindow, *outputWindow;
     BOOL windowIsSplit, braceHighlighting, contentHighlighting, scrapBraceHighlighting, scrapContentHighlighting,
-         textSelectionYellow, invisibleCharactersShowing;
+         textSelectionYellow, invisibleCharactersShowing, skipTextWindow;
     NSArray *highlightedBraceLocations, *scrapHighlightedBraceLocations;
     NSRange highlightedContentRange, scrapHighlightedContentRange;
     NSUInteger braceHighlightGeneration, scrapBraceHighlightGeneration, highlightedTextLength, highlightedGeneration,
@@ -307,6 +330,9 @@ NSDictionary *TSWindowThemeColors(NSString *title) { return Themes[title]; }
 - (void)changeColorsUsingDictionary:(NSDictionary *)colorDictionary;
 - (void)applyInvisibleCharacterColor;
 - (void)applyReverseSyncColorToTextView:(NSTextView *)aTextView;
+- (void)applyPreviewColorsFromDictionary:(NSDictionary *)colorDictionary dark:(BOOL)withDarkColors;
+- (void)previewDidChangeEffectiveAppearance;
+- (BOOL)sourceIsDark;
 - (NSDictionary *)themeColorsForDark:(BOOL)dark;
 - (NSDictionary *)reloadWindowTheme;
 - (void)setTextSelectionYellow:(BOOL)value;
@@ -474,7 +500,8 @@ static NSMutableArray *Kept;
 static Expected ExpectedOf(NSDictionary *theme, BOOL dark)
 {
     TSColorSupport *support = [TSColorSupport sharedInstance];
-    NSColor *imageText = [support colorAndAlphaFromDictionary:theme andKey:@"ImageForeground"];
+    // The colors of the Preview as the wells of Settings show them (-[TSPreferences editingColorForKey:]).
+    NSColor *imageText = [support colorForKey:@"ImageForeground" fromDictionary:theme isWindowDark:dark];
     if (imageText != nil && imageText.alphaComponent == 0) imageText = [imageText colorWithAlphaComponent:1];
     NSArray *colors = @[[support opaqueColorForKey:@"EditorText" fromDictionary:theme isWindowDark:dark],
                         [support opaqueColorForKey:@"EditorBackground" fromDictionary:theme isWindowDark:dark],
@@ -482,8 +509,8 @@ static Expected ExpectedOf(NSDictionary *theme, BOOL dark)
                         [support colorFromDictionary:theme andKey:@"EditorHighlightBraces"],
                         [support opaqueColorForKey:@"EditorReverseSync" fromDictionary:theme isWindowDark:dark],
                         [support opaqueColorForKey:@"EditorInvisibleChar" fromDictionary:theme isWindowDark:dark],
-                        imageText, [support colorAndAlphaFromDictionary:theme andKey:@"ImageBackground"],
-                        [support colorAndAlphaFromDictionary:theme andKey:@"PreviewDirectSync"]];
+                        imageText, [support colorForKey:@"ImageBackground" fromDictionary:theme isWindowDark:dark],
+                        [support colorForKey:@"PreviewDirectSync" fromDictionary:theme isWindowDark:dark]];
     [Kept addObject:colors];
     return (Expected){colors[0], colors[1], colors[2], colors[3], colors[4], colors[5], colors[6], colors[7], colors[8]};
 }
@@ -595,6 +622,9 @@ static void CheckReverseSync(TSDocument *doc, Expected e, NSString *theme, BOOL 
     }
     Check(doc.reverseSyncTextView == doc->textView && Same(SelectionBackground(doc->textView), e.reverse),
           [NSString stringWithFormat:@"%@: the reverse sync marks the selection in the color of the document's theme (%@, marked %@)", who, Hex(e.reverse), Hex(SelectionBackground(doc->textView))]);
+    Check(doc->textView.selectedTextAttributes[NSForegroundColorAttributeName] == nil,
+          [NSString stringWithFormat:@"%@: the text on the mark keeps its own colors, not the text color of the system's selection (%@)", who,
+           doc->textView.selectedTextAttributes[NSForegroundColorAttributeName]]);
     NSTextView *other = doc->textView == doc->textView1 ? doc->textView2 : doc->textView1;
     Check(Same(SelectionBackground(other), doc.sourceSelectionColor),
           [NSString stringWithFormat:@"%@: the other part keeps the selection color (%@)", who, Hex(SelectionBackground(other))]);
@@ -759,6 +789,41 @@ int main(int argc, const char **argv) { @autoreleasepool {
         ChooseTheme(a, @"DarkTheme");
         Everything(a, @"DarkTheme", dark, @[@"LiteTheme", @"Ink"], YES);
         Check(a.myPDFKitView.paperUpdates > 0 && a.experimentUpdates > 0, @"the Preview and Experiment follow the theme of the document");
+
+        // 9. A theme without the colors of the Preview: those Settings shows for it, with their opacity (the built-in
+        // colors of TSColorSupport: a half transparent sync mark, a transparent background of copied images, black text).
+        Stage = [mode stringByAppendingString:@", a theme without the colors of the Preview"];
+        ChooseTheme(a, @"Bare");
+        Everything(a, @"Bare", dark, @[@"LiteTheme"], YES);
+        NSColor *sync = [a.previewDirectSyncColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        NSColor *ground = [a.imageBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        NSColor *ink = [a.imageForegroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        Check(sync != nil && fabs(sync.alphaComponent - 0.6) < 0.001 && fabs(sync.redComponent - (dark ? 0.882 : 1)) < 0.001,
+              [NSString stringWithFormat:@"the sync mark of the Preview is the half transparent built-in color (%@)", sync]);
+        Check(ground != nil && ground.alphaComponent == 0, [NSString stringWithFormat:@"copied images have a transparent background (%@)", ground]);
+        Check(ink != nil && ink.alphaComponent == 1 && ink.redComponent == 0 && ink.greenComponent == 0 && ink.blueComponent == 0,
+              [NSString stringWithFormat:@"copied images have black text (%@)", ink]);
+
+        // 10. A PDF opened by itself: no source follows the appearance, so its Preview tells the document, which takes
+        // the colors of the theme of Settings for the appearance now. A document with its source leaves that to the source.
+        Stage = [mode stringByAppendingString:@", a PDF opened by itself"];
+        liteColors = Themes[@"LiteTheme"]; darkColors = Themes[@"Ink"];
+        NSAppearance *otherAppearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];
+        NSString *before = dark ? @"Ink" : @"LiteTheme", *after = dark ? @"LiteTheme" : @"Ink";
+        TSDocument *pdf = MakeDocument(@"P", appearance);
+        pdf->skipTextWindow = YES;
+        [pdf changeColors:dark];
+        CheckPreviewColors(pdf, ExpectedOf(Themes[before], dark), before);
+        pdf->textWindow.appearance = otherAppearance;
+        [pdf previewDidChangeEffectiveAppearance];
+        CheckPreviewColors(pdf, ExpectedOf(Themes[after], !dark), after);
+        [c setWindowTheme:nil];
+        CheckPreviewColors(c, ExpectedOf(Themes[before], dark), before);
+        c->textWindow.appearance = otherAppearance;
+        [c previewDidChangeEffectiveAppearance];
+        CheckPreviewColors(c, ExpectedOf(Themes[before], dark), before);
+        c->textWindow.appearance = appearance;
+        [pdf->textWindow close]; [pdf.scrapWindow close];
         for (TSDocument *doc in documents) { [doc->textWindow close]; [doc.scrapWindow close]; }
     }
     if (failures) return 1;
@@ -780,10 +845,13 @@ themes = {name: plistlib.loads((ROOT / 'Resources/TeXShop/Themes' / f'{name}.pli
 # (the text fully transparent, which is drawn opaque), for the invisible characters and for the sync mark of the Preview.
 themes['Ink'] = dict(themes['Dracula'], ImageForeground=[0.1, 0.2, 0.6, 0], ImageBackground=[0.9, 0.95, 0.8, 1],
                      EditorInvisibleChar=[0.2, 0.7, 0.9, 1], PreviewDirectSync=[0.1, 0.9, 0.4, 0.5])
+# A theme that Settings and the launch check accept without the colors of the Preview.
+themes['Bare'] = {key: value for key, value in themes['Dracula'].items() if key not in ('ImageForeground', 'ImageBackground', 'PreviewDirectSync')}
 # The pairs of themes that follow each other in a document or stand side by side must differ in what is checked.
 for first, second, keys_checked in (('DarkTheme', 'LiteTheme', ('EditorHighlightContent', 'EditorHighlightBraces', 'EditorReverseSync', 'EditorInvisibleChar', 'PreviewDirectSync')),
                                     ('Ink', 'SolarizedLite', ('EditorHighlightContent', 'EditorHighlightBraces', 'EditorReverseSync', 'EditorInvisibleChar', 'ImageForeground', 'ImageBackground')),
-                                    ('DarkTheme', 'Ink', ('EditorHighlightContent', 'EditorReverseSync', 'EditorInvisibleChar'))):
+                                    ('DarkTheme', 'Ink', ('EditorHighlightContent', 'EditorReverseSync', 'EditorInvisibleChar')),
+                                    ('LiteTheme', 'Ink', ('ImageForeground', 'ImageBackground', 'PreviewDirectSync'))):
     for key in keys_checked:
         if themes[first].get(key) == themes[second].get(key):
             broken(f'{first} and {second} have the same {key}: the test needs themes that differ')

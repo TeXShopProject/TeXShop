@@ -133,6 +133,7 @@ NSColor *PreviewBackgroundColor;
 - (void)applySourceSelectionColorToTextView:(NSTextView *)view { TSThemeSetSelectionColor(view, self.sourceSelectionColor); }
 - (void)applyReverseSyncColorToTextView:(NSTextView *)view {}
 - (void)applyInvisibleCharacterColor {}
+- (void)applyPreviewColorsFromDictionary:(NSDictionary *)colorDictionary dark:(BOOL)withDarkColors {}
 - (void)colorizeExperimentSource {}
 @@CHANGE_COLORS@@
 @end

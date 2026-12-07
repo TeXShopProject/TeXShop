@@ -272,6 +272,11 @@ static NSColor *FlashColor, *ThemeBackground, *DarkFlashColor, *DarkBackground, 
 // The built-in colors of a mode, for a theme that lacks one.
 - (NSColor *)darkColorWithKey:(NSString *)key { return [key isEqual:@"EditorBackground"] ? BuiltInDarkBackground : DarkFlashColor; }
 - (NSColor *)liteColorWithKey:(NSString *)key { return [key isEqual:@"EditorBackground"] ? BuiltInBackground : FlashColor; }
+// The color Settings shows for a key, with its opacity (the Preview's colors).
+- (NSColor *)colorForKey:(NSString *)key fromDictionary:(NSDictionary *)dictionary isWindowDark:(BOOL)dark
+{
+    return [self opaqueColorForKey:key fromDictionary:dictionary isWindowDark:dark];
+}
 - (NSColor *)opaqueColorForKey:(NSString *)key fromDictionary:(NSDictionary *)dictionary isWindowDark:(BOOL)dark
 {
     return [self colorFromDictionary:dictionary andKey:key] ?: (dark ? [self darkColorWithKey:key] : [self liteColorWithKey:key]);
@@ -320,7 +325,7 @@ static NSMutableArray<NSString *> *indicators, *flashSelections;
     @public
     BOOL tagLine, fileIsTex, isLoading, firstTime, lineNumbersShowing, invisibleCharactersShowing, showIndexColor,
          autoCompleting, windowIsSplit, braceHighlighting, contentHighlighting, lastInputIsDelete,
-         scrapLastInputIsDelete, scrapBraceHighlighting, scrapContentHighlighting;
+         scrapLastInputIsDelete, scrapBraceHighlighting, scrapContentHighlighting, skipTextWindow;
     NSInteger lastCursorLocation, lastStringLength, scrapLastCursorLocation, scrapLastStringLength;
     NSArray *highlightedBraceLocations, *scrapHighlightedBraceLocations;
     NSRange highlightedContentRange, scrapHighlightedContentRange;
@@ -398,6 +403,7 @@ static NSMutableArray<NSString *> *indicators, *flashSelections;
 - (IBAction)toggleXML:(id)sender;
 - (void)applyExperimentFontToSource:(NSFont *)font;
 - (NSDictionary *)themeColorsForDark:(BOOL)dark;
+- (BOOL)sourceIsDark;
 - (NSDictionary *)reloadWindowTheme;
 @end
 
@@ -454,6 +460,7 @@ static TSSyntaxColorScheme *SchemeOf(TSDocument *doc)
 @implementation TSDocument
 // Source > Theme (Issue #84): the stand-in has no theme of its own.
 - (NSDictionary *)themeColorsForDark:(BOOL)dark { return dark ? darkColors : liteColors; }
+- (BOOL)sourceIsDark { return NO; }
 - (void)invalidateRestorableState {}
 - (NSDictionary *)reloadWindowTheme { return nil; }
 @synthesize textView = textView;
