@@ -26,34 +26,39 @@ static void *TSFieldAppearanceContext = &TSFieldAppearanceContext;
     return NSMakeRange(NSNotFound, 0);
 }
 
-/// The partner of the bracket right before the caret, as CotEditor does it.
+/// Typing or moving the caret just past a bracket of a pair points at the other bracket of that pair. Only a lone caret
+/// in the field being edited does, once the selection has settled.
 - (void)setSelectedRanges:(NSArray<NSValue *> *)ranges affinity:(NSSelectionAffinity)affinity stillSelecting:(BOOL)stillSelecting
 {
     [super setSelectedRanges:ranges affinity:affinity stillSelecting:stillSelecting];
     if (stillSelecting || !self.bracketScanner || ranges.count != 1 || self.window.firstResponder != self)
         return;
     NSRange caret = ranges.firstObject.rangeValue;
-    if (caret.length > 0 || caret.location == 0 || caret.location > self.string.length)
+    if (caret.length > 0 || caret.location == 0)
         return;
-    NSUInteger bracket = caret.location - 1;
-    NSRange pair = [self bracketPairAtIndex:bracket];
+    NSUInteger typed = caret.location - 1;
+    NSRange pair = [self bracketPairAtIndex:typed];
     if (pair.location == NSNotFound)
         return;
-    NSUInteger partner = pair.location == bracket ? NSMaxRange(pair) - 1 : pair.location;
+    NSUInteger opening = pair.location, closing = NSMaxRange(pair) - 1;
+    NSRange other = NSMakeRange(typed == opening ? closing : opening, 1);
     if (self.bracketIndicator)
-        self.bracketIndicator(self, NSMakeRange(partner, 1));
+        self.bracketIndicator(self, other);
     else
-        [self showFindIndicatorForRange:NSMakeRange(partner, 1)];
+        [self showFindIndicatorForRange:other];
 }
 
-/// A double-click on a bracket selects the pair and what is between.
+/// A double-click on a bracket of a pair selects the pair, both brackets and what is between them; anywhere else the
+/// usual word.
 - (NSRange)selectionRangeForProposedRange:(NSRange)proposed granularity:(NSSelectionGranularity)granularity
 {
-    NSRange range = [super selectionRangeForProposedRange:proposed granularity:granularity];
-    if (!self.bracketScanner || granularity != NSSelectByWord || proposed.length > 0 || range.length != 1)
-        return range;
-    NSRange pair = [self bracketPairAtIndex:range.location];
-    return pair.location == NSNotFound ? range : pair;
+    NSRange usual = [super selectionRangeForProposedRange:proposed granularity:granularity];
+    if (granularity != NSSelectByWord || !self.bracketScanner || proposed.length > 1)
+        return usual;
+    NSRange pair = [self bracketPairAtIndex:proposed.location];
+    if (pair.location == NSNotFound)
+        return usual;
+    return pair;
 }
 
 @end

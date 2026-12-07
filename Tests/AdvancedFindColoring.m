@@ -427,6 +427,7 @@ static void TestBrackets(void)
     }
     [shown removeAllObjects];
     field.selectedRange = NSMakeRange(0, 6);
+    field.selectedRange = NSMakeRange(6, 2); // starts just past a closing bracket
     Check(shown.count == 0, @"a selection shows no partner");
     // A double-click on a bracket selects the pair; elsewhere a word as usual.
     NSRange onOpen = [field selectionRangeForProposedRange:NSMakeRange(0, 0) granularity:NSSelectByWord];
