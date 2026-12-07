@@ -16,7 +16,7 @@ go), Replace All in the selection, the bundled multiple replacement sets on whol
 highlights of every rule. Line endings, tab-separated rules, rule JSON and replacement templates on random input.
 
 A difference fails the test unless it is listed, word for word, in a table of intended differences (INTENDED_TABLE,
-see INTENDED_REASON, and CARET_TABLE, see CARET_REASON). A document of the repository that is missing fails the test, and so does a document given with
+see INTENDED_REASON, and REPLACE_TABLE, see REPLACE_REASONS). A document of the repository that is missing fails the test, and so does a document given with
 --documents that is missing or cannot be read as UTF-8; in a folder given with --documents, only files of the kinds in
 DOCUMENT_SUFFIXES are read, and a subfolder that cannot be listed or a broken link fails the test too.
 With --mutations, broken copies of the current engine must make the comparison fail."""
@@ -81,15 +81,22 @@ INTENDED_REASON = ('A whole-word search for a find string that holds half of a s
                    'earlier one judged them otherwise. Such a find string is no valid text and cannot be typed.')
 INTENDED_TABLE = root / 'Tests/Fixtures/FindEngineSurrogateDifferences.json'
 SURROGATES_RUN = 'surrogates'
-# Also meant: Replace of a caret. The earlier engine searched the empty range of the caret itself, so it found empty
-# matches that a search of the whole text does not have there (inside a longer match, and \B at the end of the text,
-# where ICU reads \b and \B the other way round) and missed \b at the end. The current one takes the empty match that
-# Find All finds at the caret, or none. Listed exactly like the surrogates: each entry must differ in the line of
-# Replace alone, and agree with the matches of the whole text (the line "whole").
-CARET_REASON = ('Replace of a caret. The earlier engine searched the empty range of the caret alone, which can hold an '
-                'empty match that the whole text has not there, or miss \\b at the end of the text; the current one takes '
-                'the empty match that Find All finds at the caret, or none.')
-CARET_TABLE = root / 'Tests/Fixtures/FindEngineCaretDifferences.json'
+# Also meant: two changes of Replace (the selected match, replaced by itself), listed exactly like the surrogates. Each
+# entry must differ in the line of Replace alone, and is checked for its kind when the table is read:
+# - "caret": the earlier engine searched the empty range of the caret itself, so it found empty matches that a search
+#   of the whole text does not have there (inside a longer match, and \B at the end of the text, where ICU reads \b and
+#   \B the other way round) and missed \b at the end. The current one takes the empty match that the whole text has at
+#   the caret (the line "whole"), or none.
+# - "text before": OgreKit's \- is the text since the match before, as Replace All has it; the earlier engine gave the
+#   text since the selection, which is nothing for a selected match.
+REPLACE_REASONS = {
+    'caret': ('Replace of a caret. The earlier engine searched the empty range of the caret alone, which can hold an empty '
+              'match that the whole text has not there, or miss \\b at the end of the text; the current one takes the '
+              'empty match that the whole text has at the caret, or none.'),
+    'text before': ('OgreKit\'s \\- in Replace. The current engine gives the text since the match before, as Replace All '
+                    'does; the earlier one gave the text since the selection, which is nothing for a selected match.'),
+}
+REPLACE_TABLE = root / 'Tests/Fixtures/FindEngineReplaceDifferences.json'
 SURROGATE_CASES = 12000
 
 # The kinds of files read from a folder given with --documents. A file given by itself is read whatever its kind.
@@ -114,33 +121,44 @@ def intended_table():
     return table
 
 
-def caret_problem(entry):
-    """Why `entry` of CARET_TABLE is no Replace of a caret that differs as meant, or None."""
+def replace_problem(entry):
+    """Why `entry` of REPLACE_TABLE is no change of Replace of its kind, or None."""
+    if entry.get('kind') not in REPLACE_REASONS:
+        return 'of no known kind'
     if not entry['run'].startswith('random seed ') or not entry['case'].startswith('#R '):
         return 'not a random case'
     earlier, current = entry['earlier'], entry['current']
     replaced = [i for i, line in enumerate(earlier) if line.startswith(' one ')]
     if len(earlier) != len(current) or len(replaced) != 1 or [i for i in range(len(earlier)) if earlier[i] != current[i]] != replaced:
         return 'differs in more than the line of Replace'
-    selection = next((l for l in current if l.startswith(' sel ')), '')
-    caret = re.match(r' sel \{(\d+), 0\}', selection)
-    if not caret:
-        return 'the selection is no caret'
-    at = '{%s, 0}' % caret[1]
-    found = next((l for l in current if l.startswith(' whole ')), '')
-    after = current[replaced[0]]
-    if not (after.startswith(f' one {at} ') if at in found else after == ' one nil '):
-        return 'Replace does not take the empty match of Find All at the caret, or none'
+    before, after = earlier[replaced[0]], current[replaced[0]]
+    selection = re.match(r' sel (\{\d+, \d+\})', next((l for l in current if l.startswith(' sel ')), ''))
+    if not selection:
+        return 'no selection'
+    if entry['kind'] == 'caret':
+        caret = re.fullmatch(r'\{(\d+), 0\}', selection[1])
+        if not caret:
+            return 'the selection is no caret'
+        at = '{%s, 0}' % caret[1]
+        found = next((l for l in current if l.startswith(' whole ')), '')
+        if not (after.startswith(f' one {at} ') if at in found else after == ' one nil '):
+            return 'Replace does not take the empty match of the whole text at the caret, or none'
+        return None
+    template = next((l for l in current if l.startswith(' tpl ')), '')
+    if not template.startswith(' tpl ogrekit ') or '\\-' not in template:
+        return 'the replacement is no OgreKit template with \\-'
+    if not before.startswith(f' one {selection[1]} ') or not after.startswith(f' one {selection[1]} '):
+        return 'Replace does not replace the selected match in both'
     return None
 
 
-def caret_table():
-    """The listed differences of Replace at a caret: (run, header, earlier lines, current lines) → entry."""
+def replace_table():
+    """The listed differences of Replace: (run, header, earlier lines, current lines) → entry."""
     table = {}
-    for entry in json.loads(CARET_TABLE.read_text(encoding='utf-8')):
-        problem = caret_problem(entry)
+    for entry in json.loads(REPLACE_TABLE.read_text(encoding='utf-8')):
+        problem = replace_problem(entry)
         if problem:
-            raise SystemExit(f'{CARET_TABLE.name}: {problem}: {entry["case"]}')
+            raise SystemExit(f'{REPLACE_TABLE.name}: {problem}: {entry["case"]}')
         table[(entry['run'], entry['case'], tuple(entry['earlier']), tuple(entry['current']))] = entry
     return table
 
@@ -469,7 +487,10 @@ static int Random(uint32_t seed, NSUInteger N)
             P(@" n%d%d%d=%@/%d", f, a, w, n.location == NSNotFound ? @"none" : NSStringFromRange(n), d);
         }
         P(@"\n");
-        TSRegexReplacementTemplate *tpl = [[TSRegexReplacementTemplate alloc] initWithString:reps[rnd((uint32_t)reps.count)] pattern:pat syntax:rnd(2) ? TSRegexReplacementSyntaxOgreKit : TSRegexReplacementSyntaxICU];
+        NSString *rep = reps[rnd((uint32_t)reps.count)];
+        BOOL ogreKit = rnd(2);
+        TSRegexReplacementTemplate *tpl = [[TSRegexReplacementTemplate alloc] initWithString:rep pattern:pat syntax:ogreKit ? TSRegexReplacementSyntaxOgreKit : TSRegexReplacementSyntaxICU];
+        P(@" tpl %@ %@\n", ogreKit ? @"ogrekit" : @"icu", Sh(rep));
         TSRegexFindReplacement *one = [s REPSEL:tpl];
         P(@" one %@ %@\n", one ? NSStringFromRange(one.range) : @"nil", one ? Sh(one.string) : @"");
         P(@" whole %@\n", Rs([[[SEARCH alloc] initWithString:text pattern:pat lineEnding:lineEnding selectedRanges:sel inSelection:NO error:NULL] FINDALL:nil]));
@@ -952,7 +973,7 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
     """Runs both drivers; gives the number of cases, the differences that are not listed, the listed ones seen, and for
     each run a digest of the current engine's output. A run that does not give the cases expected of it fails."""
     table = intended_table()
-    end_table = caret_table()
+    end_table = replace_table()
     ran = set()
     seen = set()
     seen_end = set()
@@ -1008,7 +1029,7 @@ def compare(runs, old_binary, new_binary, workers, quiet=False):
     for key in end_table.keys() - seen_end:
         if (key[0], key[1]) in ran:
             unexpected.append((key[0], key[1], 'listed as intended: ' + next(l for l in key[2] if l.startswith(' one ')), 'but now: no difference or another one'))
-    return cases, unexpected, {'#L': len(seen), 'caret': len(seen_end)}, digests
+    return cases, unexpected, {'#L': len(seen), **{kind: sum(1 for key in seen_end if end_table[key]['kind'] == kind) for kind in REPLACE_REASONS}}, digests
 
 
 def arguments():
@@ -1114,8 +1135,9 @@ def compare_all(tmp, args, listed, started):
             unexpected.append((f'document {label}', '(the same document under another name)', 'the same output expected', 'another output'))
     if allowed['#L']:
         print(f'intended: {allowed["#L"]} listed cases of #L ({INTENDED_TABLE.name}): {INTENDED_REASON}')
-    if allowed['caret']:
-        print(f'intended: {allowed["caret"]} listed cases of Replace at a caret ({CARET_TABLE.name}): {CARET_REASON}')
+    for kind, reason in REPLACE_REASONS.items():
+        if allowed[kind]:
+            print(f'intended: {allowed[kind]} listed cases of Replace, {kind} ({REPLACE_TABLE.name}): {reason}')
     if unexpected:
         for label, header, old_line, new_line in unexpected[:10]:
             print(f'FAIL: {label}: {header[:300]}\n    earlier: {old_line[:300]}\n    current: {new_line[:300]}')
