@@ -444,7 +444,7 @@ static TSEncoding _availableTexworksEncodings[] = {
 - (void)addEncodingsToMenu:(NSMenu *)menu withTarget:(id)aTarget action:(SEL)anAction
 {
 	BOOL added[ARRAYSIZE(_availableEncodings)] = { NO };
-	BOOL separate = NO;
+	BOOL separate = NO, addedAny = NO;
 	// The groups, then, in a group of its own, an encoding of the list in none.
 	for (NSUInteger g = 0; g <= ARRAYSIZE(_encodingMenuGroups); ++g) {
 		BOOL rest = g == ARRAYSIZE(_encodingMenuGroups);
@@ -457,9 +457,11 @@ static TSEncoding _availableTexworksEncodings[] = {
 			if (added[i] || (! rest && _availableEncodings[i].cfEnc != _encodingMenuGroups[g]))
 				continue;
 			added[i] = YES;
-			if (separate && menu.numberOfItems > 0)
+			// A separator comes only between encodings: not before the first, even after an empty group.
+			if (separate && addedAny)
 				[menu addItem:[NSMenuItem separatorItem]];
 			separate = NO;
+			addedAny = YES;
 			NSString *name = [self localizedNameForKey:self.availableEncodingsNames[i]];
 			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:name action:anAction keyEquivalent:@""];
 			if (aTarget)
