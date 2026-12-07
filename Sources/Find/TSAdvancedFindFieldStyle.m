@@ -103,10 +103,16 @@ static TSAdvancedFindFieldStyle *_Nullable (^TSProvider)(BOOL dark);
     NSColor *background = [self.backgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     if (!background)
         return nil;
-    // Relative luminance, as WCAG defines it: light when black text on it has more contrast than white text.
-    CGFloat (^linear)(CGFloat) = ^CGFloat(CGFloat c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); };
-    CGFloat luminance = 0.2126 * linear(background.redComponent) + 0.7152 * linear(background.greenComponent) + 0.0722 * linear(background.blueComponent);
-    return [NSAppearance appearanceNamed:luminance < 0.18 ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+    // Relative luminance, as WCAG defines it. Dark where the text is lighter than its ground, as the selection that
+    // is not in use takes the gray of that kind; without a text color, light when black text on the ground has more
+    // contrast than white text.
+    CGFloat (^luminance)(NSColor *) = ^CGFloat(NSColor *color) {
+        CGFloat (^linear)(CGFloat) = ^CGFloat(CGFloat c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); };
+        return 0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent) + 0.0722 * linear(color.blueComponent);
+    };
+    NSColor *text = [self.textColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    BOOL dark = text ? luminance(text) > luminance(background) : luminance(background) < 0.18;
+    return [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
 }
 
 + (nullable TSAdvancedFindFieldStyle *_Nullable (^)(BOOL))provider

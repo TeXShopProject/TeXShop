@@ -37,18 +37,13 @@ TSAdvancedFindController *_Nullable TSAdvancedFindControllerForFindMethod(void)
     [TSAdvancedFindHighlights drawInLayoutManager:self forGlyphRange:glyphsToShow atPoint:origin];
 }
 
-// The selection of a window that is not the one in use is filled with a gray the selected text can be read on
-// (TSThemeInactiveSelectionColor). The color given is already the one of the context, and is again on return.
+// The selection of a view that is not the one in use is filled with a gray the selected text can be read on
+// (TSThemeFillBackground).
 - (void)fillBackgroundRectArray:(const NSRect *)rectArray count:(NSUInteger)rectCount forCharacterRange:(NSRange)charRange color:(NSColor *)color
 {
-    NSColor *ground = TSThemeInactiveSelectionColor(self.firstTextView, color);
-    if (ground == color) {
-        [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:color];
-        return;
-    }
-    [ground setFill];
-    [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:ground];
-    [color setFill];
+    TSThemeFillBackground(self, charRange, color, ^(NSColor *ground) {
+        [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:ground];
+    });
 }
 
 - (void)drawGlyphsForGlyphRange:(NSRange)glyphsToShow atPoint:(NSPoint)origin
