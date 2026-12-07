@@ -188,15 +188,17 @@ static void CheckGlyphMargins(NSView *root, NSString *where) {
         NSBitmapImageRep *rep = [glyph bitmapImageRepForCachingDisplayInRect:glyph.bounds];
         [glyph cacheDisplayInRect:glyph.bounds toBitmapImageRep:rep];
         NSInteger w = rep.pixelsWide, h = rep.pixelsHigh, ring = MAX(1, w / (NSInteger)MAX(1, NSWidth(glyph.bounds)));
-        NSUInteger inked = 0, total = 0;
+        NSUInteger inked = 0, inside = 0;
         for (NSInteger y = 0; y < h; y++) for (NSInteger x = 0; x < w; x++) {
             NSUInteger pixel[4] = {0};
             [rep getPixel:pixel atX:x y:y];
-            if (pixel[3] > 40) total++;
-            if ((x < ring || y < ring || x >= w - ring || y >= h - ring) && pixel[3] > 40) inked++;
+            if (pixel[3] <= 40) continue;
+            if (x < ring || y < ring || x >= w - ring || y >= h - ring) inked++;
+            else inside++;
         }
         if (inked) Fail([NSString stringWithFormat:@"%@ %@ draws %lu pixels on the edge of its box %@: it is cut off", where, glyph.identifier, (unsigned long)inked, NSStringFromSize(glyph.bounds.size)]);
-        if (!total && ![[glyph valueForKey:@"glyph"] length]) Fail([NSString stringWithFormat:@"%@ %@ has nothing to draw", where, glyph.identifier]);
+        // Every glyph shows something: what has no ink of its own is drawn as a dotted square.
+        if (inside < 20) Fail([NSString stringWithFormat:@"%@ %@ draws %lu pixels: \"%@\" is not seen", where, glyph.identifier, (unsigned long)inside, [[glyph valueForKey:@"glyph"] string]]);
     }
 }
 
@@ -359,8 +361,10 @@ int main(int argc, char **argv) { @autoreleasepool {
             NSView *glyph = Find(view, @"glyph");
             NSAttributedString *drawn = [glyph valueForKey:@"glyph"];
             BOOL invisible = [singles[i].name isEqual:@"control"] || [singles[i].name isEqual:@"space"];
-            NSString *glyphText = invisible ? ([singles[i].name isEqual:@"control"] ? @"␉" : @"␠") : singles[i].text;
-            if (![drawn.string isEqualToString:glyphText] || ([drawn attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] == NSColor.tertiaryLabelColor) != invisible)
+            // Code points no font draws (unassigned ones) are drawn as a dotted square.
+            BOOL undrawn = [singles[i].name isEqual:@"unassigned"] || [singles[i].name isEqual:@"noblock"];
+            NSString *glyphText = invisible ? ([singles[i].name isEqual:@"control"] ? @"␉" : @"␠") : undrawn ? @"\u2B1A" : singles[i].text;
+            if (![drawn.string isEqualToString:glyphText] || ([drawn attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] == NSColor.secondaryLabelColor) != (invisible || undrawn))
                 Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawn.string]);
             // A long name wraps instead of widening the popover beyond its limit: the largest glyph box (168), the
             // gap (14), the column (320) and the insets (15).
@@ -488,6 +492,8 @@ int main(int argc, char **argv) { @autoreleasepool {
             {@"wide", @"\uFDFD"},
             {@"cuneiform", @"\U00012031"},
             {@"emspace", @"\u2003"},
+            {@"zwj", @"\u200D"},
+            {@"cats", [@"\U0001F431" stringByPaddingToLength:2 + 3 * 199 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"marks", [@"a" stringByPaddingToLength:60 withString:@"\u0301" startingAtIndex:0]},
         };
         // The shapes do not depend on the language: checked in English and Japanese.
@@ -497,6 +503,10 @@ int main(int argc, char **argv) { @autoreleasepool {
             NSView *view = controller.view;
             NSView *glyph = Find(view, @"glyph");
             if (!glyph) { Fail([where stringByAppendingString:@" has no glyph"]); continue; }
+            // What has no ink of its own (a joiner, a space other than SPACE) is drawn as a dotted square.
+            NSString *drawnText = [[glyph valueForKey:@"glyph"] string];
+            if ([@[@"emspace", @"zwj"] containsObject:shapes[i].name] != [drawnText isEqualToString:@"\u2B1A"])
+                Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText]);
             // A glyph larger than the largest box (168 points) is drawn smaller in it.
             if (NSWidth(glyph.frame) > 168.5 || NSHeight(glyph.frame) > 168.5)
                 Fail([NSString stringWithFormat:@"%@ the glyph box is %@", where, NSStringFromSize(glyph.frame.size)]);

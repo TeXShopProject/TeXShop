@@ -272,19 +272,37 @@ static NSString *ConsistingText(NSUInteger count)
 
 @implementation TSCharacterGlyphView {
     CGRect _covered;
+    CGFloat _scale;
     NSSize _boxSize;
 }
 
 /// The rectangle a line covers from its origin on the baseline: its advance, ascent and descent, and the bounds of
-/// the paths of its glyphs, which reach beyond them for stacked marks.
-static CGRect TSLineCoverage(NSAttributedString *string)
+/// the paths of its glyphs, which reach beyond them for stacked marks. `inked` tells whether any glyph has a path.
+static CGRect TSLineCoverage(NSAttributedString *string, BOOL *_Nullable inked)
 {
     CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)string);
     CGRect typographic = CTLineGetBoundsWithOptions(line, 0);
     CGRect ink = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
     CFRelease(line);
-    if (CGRectIsNull(ink) || CGRectIsEmpty(ink)) return typographic;
-    return CGRectUnion(typographic, ink);
+    BOOL hasInk = !(CGRectIsNull(ink) || CGRectIsEmpty(ink));
+    if (inked) *inked = hasInk;
+    return hasInk ? CGRectUnion(typographic, ink) : typographic;
+}
+
+/// Whether a text draws nothing at all: a joiner, a selector or a space on its own, or a code point no font has a
+/// glyph for. Emoji are drawn from bitmaps, which have no paths: they count as drawn.
+static BOOL TSDrawsNothing(NSAttributedString *string)
+{
+    BOOL inked = NO;
+    TSLineCoverage(string, &inked);
+    if (inked) return NO;
+    for (NSNumber *number in TSCodePoints(string.string)) {
+        UChar32 c = number.intValue;
+        if (u_hasBinaryProperty(c, UCHAR_EXTENDED_PICTOGRAPHIC) || u_hasBinaryProperty(c, UCHAR_EMOJI_PRESENTATION)
+            || u_hasBinaryProperty(c, UCHAR_REGIONAL_INDICATOR) || u_hasBinaryProperty(c, UCHAR_EMOJI_MODIFIER))
+            return NO;
+    }
+    return YES;
 }
 
 static NSAttributedString *TSGlyphString(NSString *text, CGFloat pointSize, NSColor *color)
@@ -299,21 +317,30 @@ static NSAttributedString *TSGlyphString(NSString *text, CGFloat pointSize, NSCo
     if (!self) return self;
     BOOL pictured = NO;
     NSString *text = TSDrawnText(character, &pictured);
-    NSColor *color = pictured ? NSColor.tertiaryLabelColor : NSColor.labelColor;
+    // Symbols that stand for something invisible are lighter than a glyph, but readable.
+    NSColor *color = pictured ? NSColor.secondaryLabelColor : NSColor.labelColor;
     NSAttributedString *glyph = TSGlyphString(text, pointSize, color);
-    CGRect covered = TSLineCoverage(glyph);
+    if (!text.length || TSDrawsNothing(glyph)) {
+        // Nothing to see (a joiner, a selector, a space other than SPACE): a dotted square marks its place.
+        glyph = TSGlyphString(@"\u2B1A", pointSize, NSColor.secondaryLabelColor);
+    }
+    CGRect covered = TSLineCoverage(glyph, NULL);
     CGFloat room = maximum - 2 * TSInfoGlyphPadding;
     // Fonts do not always scale in proportion (fallback fonts, hinting): shrink until it fits.
     for (int round = 0; round < 8 && MAX(CGRectGetWidth(covered), CGRectGetHeight(covered)) > room; round++) {
         CGFloat largest = MAX(CGRectGetWidth(covered), CGRectGetHeight(covered));
         pointSize = MAX(1, pointSize * room / largest * (round ? 0.95 : 1));
-        glyph = TSGlyphString(text, pointSize, color);
-        covered = TSLineCoverage(glyph);
+        glyph = [[NSAttributedString alloc] initWithString:glyph.string attributes:@{NSFontAttributeName: [NSFont systemFontOfSize:pointSize],
+                                                                                    NSForegroundColorAttributeName: [glyph attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] ?: color}];
+        covered = TSLineCoverage(glyph, NULL);
     }
+    // What is still too large at the smallest font (a long sequence of joined emoji) is drawn scaled down.
+    CGFloat largest = MAX(CGRectGetWidth(covered), CGRectGetHeight(covered));
+    _scale = (largest > room) ? room / largest : 1;
     _glyph = glyph;
     _covered = covered;
-    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered)) + 2 * TSInfoGlyphPadding),
-                          MAX(minimum, ceil(CGRectGetHeight(covered)) + 2 * TSInfoGlyphPadding));
+    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding),
+                          MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding));
     self.translatesAutoresizingMaskIntoConstraints = NO;
     for (NSLayoutConstraintOrientation orientation = 0; orientation < 2; orientation++) {
         [self setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:orientation];
@@ -332,6 +359,7 @@ static NSAttributedString *TSGlyphString(NSString *text, CGFloat pointSize, NSCo
 
 - (void)drawRect:(NSRect)dirtyRect
 {
+    if (!self.glyph.length) return;
     NSMutableAttributedString *drawn = [self.glyph mutableCopy];
     // The color is set on the context below, resolved in the appearance of the view.
     [drawn addAttribute:(NSString *)kCTForegroundColorFromContextAttributeName value:@YES range:NSMakeRange(0, drawn.length)];
@@ -341,10 +369,11 @@ static NSAttributedString *TSGlyphString(NSString *text, CGFloat pointSize, NSCo
     NSColor *color = [self.glyph attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] ?: NSColor.labelColor;
     [color setFill];
     CGContextSetTextMatrix(context, CGAffineTransformIdentity);
+    // The middle of what the line covers on the middle of the view, at the scale that makes it fit.
     NSRect bounds = self.bounds;
-    CGFloat x = NSMidX(bounds) - CGRectGetMidX(_covered);
-    CGFloat y = NSMidY(bounds) - CGRectGetMidY(_covered);
-    CGContextSetTextPosition(context, round(x), round(y));
+    CGContextTranslateCTM(context, round(NSMidX(bounds)), round(NSMidY(bounds)));
+    CGContextScaleCTM(context, _scale, _scale);
+    CGContextSetTextPosition(context, -CGRectGetMidX(_covered), -CGRectGetMidY(_covered));
     CTLineDraw(line, context);
     CGContextRestoreGState(context);
     CFRelease(line);

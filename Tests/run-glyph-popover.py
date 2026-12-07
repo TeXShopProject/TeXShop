@@ -80,9 +80,13 @@ MUTATIONS = {
     # The misspelled original name of U+FE18 ("BRAKCET") instead of its correction.
     'no-correction': ('TSICUName(c, U_CHAR_NAME_ALIAS) ?: TSICUName(c, U_UNICODE_CHAR_NAME)', 'TSICUName(c, U_UNICODE_CHAR_NAME)'),
     # The box of a glyph follows the line height only: stacked marks are cut off.
-    'ink-ignored': ('    if (CGRectIsNull(ink) || CGRectIsEmpty(ink)) return typographic;', '    return typographic;'),
-    # A glyph larger than the largest box is not drawn smaller: the popover grows past its width.
-    'no-shrink': ('round < 8 && MAX(', 'round < 0 && MAX('),
+    'ink-ignored': ('    return hasInk ? CGRectUnion(typographic, ink) : typographic;', '    return typographic;'),
+    # A glyph too large for the largest box even at the smallest font is not scaled down: its box grows.
+    'no-shrink': ('    _scale = (largest > room) ? room / largest : 1;', '    _scale = 1;'),
+    # The glyph is not drawn at all.
+    'no-draw': ('    CTLineDraw(line, context);\n', ''),
+    # A character without ink of its own (a joiner, EM SPACE) leaves its box empty.
+    'empty-box': ('    if (!text.length || TSDrawsNothing(glyph)) {', '    if (!text.length) {'),
 }
 
 parser = argparse.ArgumentParser()
