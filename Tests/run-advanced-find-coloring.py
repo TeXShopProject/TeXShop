@@ -163,9 +163,9 @@ def color_support(tmp):
     methods = '\n'.join(method(text, signature) for signature in [
         '- (NSArray *) colorArrayFromDictionary:', '- (NSColor *) colorFromDictionary:', '- (NSColor *) colorAndAlphaFromDictionary:',
         '- (NSColor *)liteColorWithKey:', '- (NSColor *)darkColorWithKey:', '- (NSColor *)liteColorAndAlphaWithKey:', '- (NSColor *)darkColorAndAlphaWithKey:',
-        '- (NSColor *)opaqueColorForKey: (NSString *)theKey fromDictionary:'])
+        '- (NSColor *)opaqueColorForKey: (NSString *)theKey fromDictionary:', '- (NSColor *)selectionColorFromDictionary:'])
     path = tmp / 'ColorSupport.m'
-    path.write_text('#import "TSColorSupport.h"\n#pragma clang diagnostic ignored "-Wincomplete-implementation"\n@implementation TSColorSupport\n'
+    path.write_text('#import "TSColorSupport.h"\n#import "TSThemeSystemColor.h"\n#pragma clang diagnostic ignored "-Wincomplete-implementation"\n@implementation TSColorSupport\n'
                     '+ (id)sharedInstance { static id shared; if (!shared) shared = [self new]; return shared; }\n' + methods + '\n@end\n')
     return path
 

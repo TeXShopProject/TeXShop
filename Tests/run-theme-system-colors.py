@@ -319,6 +319,22 @@ int main(int argc, char **argv) { @autoreleasepool {
 # The selection colors chosen for the bundled themes (the switch off), and their switches.
 CHOSEN = {'LiteTheme': 'B3D7FF', 'GLG-Lite': 'B3D7FF', 'Manteuffel': 'B3D7FF', 'TransparentTheme': 'B3D7FF', 'SolarizedLite': 'B3D7FF',
           'DarkTheme': '3F638B', 'PreTeXt-Dark': '3F638B', 'Dracula': '44475A', 'SolarizedDark': '274642'}
+# The themes added in 6.00 have a selection color of their own, with the switch for the system color off.
+OWN = {'Amethyst (Dark)': '552D5C', 'Amethyst (Light)': 'D5BDF8', 'Blueprint': '245188', 'Chalkboard': '335843',
+       'Chapter Head (Dark)': '31465D', 'Chapter Head (Light)': '91BCE2', 'Crucible (Dark)': '672052',
+       'Crucible (Light)': 'BFA7E2', 'Galley Proof (Dark)': '55442D', 'Galley Proof (Light)': 'D7C084',
+       'Grove (Dark)': '7F2E1E', 'Grove (Light)': 'C2DF86', 'Handbill (Dark)': '3B1541',
+       'Handbill (Light)': 'F2B0DC', 'Lagoon (Dark)': '144764', 'Lagoon (Light)': '78D8CC',
+       'Microscope (Dark)': '2A4060', 'Microscope (Light)': 'F1AD9D', 'Overcast (Dark)': '3D4D65',
+       'Overcast (Light)': '91BAEE', 'Prism (Dark)': '2B385A', 'Prism (Light)': 'C5C3FE', 'Readout (Dark)': '1A4330',
+       'Readout (Light)': '98BB7F', 'Signpost (Dark)': '1C3C5F', 'Signpost (Light)': '9CCAFF',
+       'Thin Section (Dark)': '504F6D', 'Thin Section (Light)': 'A5B2E1', 'Tidepool (Dark)': '14584D',
+       'Tidepool (Light)': '95DAB0', 'Type Metal (Dark)': '414D65', 'Type Metal (Light)': '90C3FB',
+       'Washi (Dark)': '224979', 'Washi (Light)': 'FFB8A2'}
+# The colors that text keeps while it is selected.
+SYNTAX = ('SyntaxCommand', 'SyntaxComment', 'SyntaxIndex', 'SyntaxMarker', 'SyntaxMarkerCurly', 'SyntaxMarkerParen',
+          'SyntaxMarkerSquare', 'FootnoteColor', 'XMLComment', 'XMLParameter', 'XMLSpecial', 'XMLTag', 'XMLValue', 'explFunction',
+          'explIntenseFunction', 'explIntenseVariable', 'explVariable', 'explmsg', 'explmykey', 'explmykeyArgument')
 
 
 def luminance(c):
@@ -334,7 +350,32 @@ def contrast(a, b):
 def bundled():
     folder = root / 'Resources/TeXShop/Themes'
     names = sorted(p.stem for p in folder.glob('*.plist'))
-    assert names == sorted(CHOSEN), names
+    assert names == sorted(list(CHOSEN) + list(OWN)), names
+    for name, chosen in OWN.items():
+        theme = plistlib.loads((folder / (name + '.plist')).read_bytes())
+        assert theme['EditorInsertionPointUsesSystemColor'] is False and theme['EditorSelectionUsesSystemColor'] is False, name
+        selection = theme['EditorSelection']
+        assert len(selection) == 4 and selection[3] == 1, name
+        assert '%02X%02X%02X' % tuple(round(x * 255) for x in selection[:3]) == chosen, name
+        # Readable whether the switches are on or off.
+        assert contrast(theme['EditorText'], selection) >= 3, (name, contrast(theme['EditorText'], selection))
+        assert contrast(theme['EditorInsertionPoint'], theme['EditorBackground']) >= 4.5, name
+        # Selected text keeps its syntax colors: each of them reads on the selection too, and on the place found by a
+        # reverse sync, which is selected in a color of its own.
+        for key in SYNTAX:
+            assert contrast(theme[key], selection) >= 3, (name, key, contrast(theme[key], selection))
+            assert contrast(theme[key], theme['EditorReverseSync']) >= 3, (name, key, contrast(theme[key], theme['EditorReverseSync']))
+        assert contrast(theme['EditorText'], theme['EditorReverseSync']) >= 4.5, name
+        # The marks of invisible characters and of fullwidth spaces stay faint on the background and can still be
+        # seen inside the selection, the place found by a reverse sync, the enclosed contents and the line with the
+        # insertion point.
+        invisible = theme['EditorInvisibleChar']
+        assert 1.5 <= contrast(invisible, theme['EditorBackground']) <= 3, (name, contrast(invisible, theme['EditorBackground']))
+        for key in ('EditorSelection', 'EditorReverseSync', 'EditorHighlightContent', 'EntryColor'):
+            assert contrast(invisible, theme[key]) >= 1.25, (name, key, contrast(invisible, theme[key]))
+        # The five colors of XML differ.
+        xml = sorted(key for key in theme if key.startswith('XML'))
+        assert len(xml) == 5 and len({tuple(round(x * 255) for x in theme[key][:3]) for key in xml}) == 5, (name, xml)
     for name, chosen in CHOSEN.items():
         theme = plistlib.loads((folder / (name + '.plist')).read_bytes())
         assert theme['EditorInsertionPointUsesSystemColor'] is False, name
@@ -347,7 +388,7 @@ def bundled():
         assert '<key>EditorInsertionPointUsesSystemColor</key>\n\t<false/>' in text and '<key>EditorSelectionUsesSystemColor</key>\n\t<true/>' in text, name
     for name in ('LiteTheme', 'DarkTheme'):
         assert (root / 'Resources/Themes' / (name + '.plist')).read_bytes() == (folder / (name + '.plist')).read_bytes(), name
-    print('PASS: %d bundled themes and the 2 copies inside TeXShop have the switches and selection colors chosen' % len(CHOSEN))
+    print('PASS: %d bundled themes and the 2 copies inside TeXShop have the switches and selection colors chosen' % (len(CHOSEN) + len(OWN)))
 
 
 def run(parts, label):
