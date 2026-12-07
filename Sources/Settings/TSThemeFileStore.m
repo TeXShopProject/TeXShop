@@ -9,6 +9,24 @@ static BOOL TSThemeIsRegularFile(NSURL *url)
     NSDictionary<NSFileAttributeKey, id> *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:NULL];
     return [attributes[NSFileType] isEqual:NSFileTypeRegular];
 }
+// The names in a list of the folder's record, which may hold anything when it was written by hand.
+static NSArray<NSString *> *TSThemeRecordNames(id _Nullable list)
+{
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    if (![list isKindOfClass:NSArray.class]) return names;
+    NSArray *items = list;
+    for (id name in items)
+        if ([name isKindOfClass:NSString.class]) [names addObject:name];
+    return names;
+}
+// Theme names are compared as the folder compares them: in any case and Unicode form (TSLibraryThemeNameKey).
+static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *title)
+{
+    NSString *key = title.precomposedStringWithCanonicalMapping.lowercaseString;
+    for (NSString *name in names)
+        if ([name.precomposedStringWithCanonicalMapping.lowercaseString isEqualToString:key]) return YES;
+    return NO;
+}
 @implementation TSThemeFileStore
 - (instancetype)initWithDirectory:(NSURL *)directory
 {
@@ -165,6 +183,31 @@ static BOOL TSThemeIsRegularFile(NSURL *url)
     }
     return NO;
 }
+// The folder keeps a record of TeXShop's themes (TSLibraryRepair.h, written at launch): the names it has had of them
+// ("Delivered"), and those of these names that stand for a theme of the user's own ("UsersOwn"). A name the folder has
+// had is free again once TeXShop's theme was removed. The theme made under it here (added, imported or renamed to it)
+// is the user's, so the name joins the names of the user's own: the theme list and every later launch then take the
+// theme as the user's, until it is gone. The Lite and Dark themes stay TeXShop's: TeXShop makes them again whenever
+// they are missing. A folder without a record keeps none.
+- (void)recordUsersOwnTitle:(NSString *)title
+{
+    if (TSThemeRecordNamesContain(@[@"LiteTheme", @"DarkTheme"], title)) return;
+    NSURL *url = [self.directory URLByAppendingPathComponent:@".BundledThemes.plist"];
+    NSData *_Nullable data = [NSData dataWithContentsOfURL:url];
+    if (data == nil) return;
+    NSData *recorded = data;
+    id _Nullable read = [NSPropertyListSerialization propertyListWithData:recorded options:NSPropertyListImmutable format:NULL error:NULL];
+    if (![read isKindOfClass:NSDictionary.class]) return;
+    NSDictionary<NSString *, id> *record = read;
+    NSArray<NSString *> *own = TSThemeRecordNames(record[@"UsersOwn"]);
+    if (!TSThemeRecordNamesContain(TSThemeRecordNames(record[@"Delivered"]), title) || TSThemeRecordNamesContain(own, title)) return;
+    NSMutableDictionary<NSString *, id> *changed = [record mutableCopy];
+    changed[@"UsersOwn"] = [own arrayByAddingObject:title];
+    NSData *_Nullable written = [NSPropertyListSerialization dataWithPropertyList:changed format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+    if (written == nil) return;
+    NSData *update = written;
+    [update writeToURL:url options:NSDataWritingAtomic error:NULL];
+}
 - (NSString *)availableTitleForTitle:(NSString *)title
 {
     if (![self hasTitle:title except:nil]) return title;
@@ -197,7 +240,10 @@ static BOOL TSThemeIsRegularFile(NSURL *url)
             written = [data writeToURL:fileURL options:NSDataWritingWithoutOverwriting error:&accessError];
             writeError = accessError;
         }];
-        if (written) return candidate;
+        if (written) {
+            [self recordUsersOwnTitle:candidate];
+            return candidate;
+        }
         NSError *failure = writeError ?: coordinationError;
         if (!([failure.domain isEqualToString:NSCocoaErrorDomain] && failure.code == NSFileWriteFileExistsError) &&
             !([failure.domain isEqualToString:NSPOSIXErrorDomain] && failure.code == EEXIST)) {
@@ -251,6 +297,7 @@ static BOOL TSThemeIsRegularFile(NSURL *url)
         }
         renamed = YES;
     }];
+    if (renamed) [self recordUsersOwnTitle:newTitle];
     if (!renamed && error != NULL) *error = renameError ?: coordinationError;
     return renamed;
 }

@@ -29,6 +29,12 @@ static NSMutableArray<NSString *> *TSThemeNames(NSArray *names)
     return result;
 }
 
+static void TSThemeNamesRemove(NSMutableArray<NSString *> *names, NSString *name)
+{
+    NSString *key = TSLibraryThemeNameKey(name);
+    [names filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *other, NSDictionary *bindings) { return ![TSLibraryThemeNameKey(other) isEqualToString:key]; }]];
+}
+
 NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *bundledDirectory, NSURL *directory, NSArray<NSString *> *delivered, NSArray<NSString *> *usersOwn)
 {
     NSMutableArray<NSString *> *sent = TSThemeNames(delivered ?: TSThemesBeforeDelivery());
@@ -42,8 +48,16 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *b
         if (![url.pathExtension isEqualToString:@"plist"])
             continue;
         NSString *name = url.URLByDeletingPathExtension.lastPathComponent.precomposedStringWithCanonicalMapping;
-        if (name.length == 0 || TSLibraryThemeNamesContain(sent, name))
+        if (name.length == 0)
             continue;
+        if (TSLibraryThemeNamesContain(sent, name)) {
+            // A name the folder has had stands for a theme the user made under it after TeXShop's was removed
+            // (TSThemeFileStore). When that theme is gone, the name is TeXShop's again; TeXShop's theme, which the
+            // user removed, is not brought back.
+            if (TSLibraryThemeNamesContain(own, name) && [store existingTitleForTitle:name] == nil)
+                TSThemeNamesRemove(own, name);
+            continue;
+        }
         NSData *data = [NSData dataWithContentsOfURL:url];
         if (data == nil)
             continue;
@@ -52,8 +66,7 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *b
             // The user's theme keeps the name while it is there.
             if (existing != nil)
                 continue;
-            NSString *key = TSLibraryThemeNameKey(name);
-            [own filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *other, NSDictionary *bindings) { return ![TSLibraryThemeNameKey(other) isEqualToString:key]; }]];
+            TSThemeNamesRemove(own, name);
         }
         if (existing == nil) {
             // Never replaces a file: one written meanwhile (by another TeXShop) is looked at again at the next launch,

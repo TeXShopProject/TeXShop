@@ -27,7 +27,9 @@ NS_ASSUME_NONNULL_BEGIN
 // the first free number from 2.
 - (NSString *)availableTitleForTitle:(NSString *)title;
 // Adds a theme under the title or, when it is taken (also meanwhile, by another TeXShop), the next free one; never
-// replaces a file. Returns the title given, or nil.
+// replaces a file. Returns the title given, or nil. A theme made under the name of one of TeXShop's themes that was
+// removed from the folder is the user's own (so is one renamed to such a name, or imported under it): the folder's
+// record (TSBundledThemesUsersOwnKey, TSLibraryRepair.h) then has the name as the user's.
 - (nullable NSString *)addColors:(NSDictionary<NSString *, id> *)colors title:(NSString *)title error:(NSError * _Nullable * _Nullable)error;
 // Renames a theme's file, composing the new title. A change of case only is allowed; another theme with the new title
 // is never replaced. The colors are those of the file when it is moved.
