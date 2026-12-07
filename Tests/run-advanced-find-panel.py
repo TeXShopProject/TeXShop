@@ -81,7 +81,7 @@ MUTATIONS = {
     'Replace notes what it did not replace': ('TSAdvancedFindController.m',
         '    TSAdvancedFindRecentSearch *search = [self.settings currentSearchReplacing:YES];\n    TSRegexSearch *find',
         '    TSAdvancedFindRecentSearch *search = [self.settings currentSearchReplacing:YES];\n    [self.settings noteSearch:search];\n    TSRegexSearch *find'),
-    'Replace & Find notes the search after the replacement': ('TSAdvancedFindController.m', 'quiet:NO notes:!replaced]', 'quiet:NO notes:YES]'),
+    'Replace & Find notes the search after the replacement': ('TSAdvancedFindController.m', 'quiet:NO notes:!replaced skippingEmptyMatchAt:', 'quiet:NO notes:YES skippingEmptyMatchAt:'),
     'Replace All notes before it has replaced': ('TSAdvancedFindController+Tasks.m',
         '    TSAdvancedFindRecentSearch *search = [self.settings currentSearchReplacing:YES];\n',
         '    TSAdvancedFindRecentSearch *search = [self.settings currentSearchReplacing:YES];\n    [self.settings noteSearch:search];\n'),
