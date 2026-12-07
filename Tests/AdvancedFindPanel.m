@@ -231,6 +231,39 @@ static void TestController(void)
         [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:upper];
         Check(first && second && [spaced.storage.string isEqualToString:@" Xab Xab"],
               [NSString stringWithFormat:@"Replace & Find on empty matches goes on to the next (%@, %@)", spaced.storage.string, NSStringFromRange(upper.selectedRange)]);
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:upper];
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:upper];
+        Check([spaced.storage.string isEqualToString:@" Xab Xab"], [NSString stringWithFormat:@"after the last match, Replace & Find adds nothing (%@)", spaced.storage.string]);
+        // A single empty match: once replaced, pressing again finds nothing and adds nothing.
+        TestDocument *single = [[TestDocument alloc] initWithText:@" ab"];
+        single.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:single.upper];
+        for (int i = 0; i < 3; i++)
+            [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:single.upper];
+        Check([single.storage.string isEqualToString:@" Xab"], [NSString stringWithFormat:@"one empty match is replaced once (%@)", single.storage.string]);
+        // The text put in place joins the character before it: the search goes on from the end of the text put in, so
+        // the longer match that starts there is found.
+        TestDocument *joined = [[TestDocument alloc] initWithText:@"\U0001F469\U0001F52C\U0001F52C"];
+        finder.settings.findString = @"(?<=\u200D)\U0001F52C|(?=\U0001F52C)";
+        finder.settings.replaceString = @"\u200D";
+        joined.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:joined.upper];
+        BOOL before = NSEqualRanges(joined.upper.selectedRange, NSMakeRange(2, 0));
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:joined.upper];
+        BOOL inserted = [joined.storage.string isEqualToString:@"\U0001F469\u200D\U0001F52C\U0001F52C"];
+        finder.settings.replaceString = @"M"; // AppKit shows the whole joined character selected: Replace shows what was found
+        [finder performAction:TSAdvancedFindActionReplace inTextView:joined.upper];
+        Check(before && inserted && [joined.storage.string isEqualToString:@"\U0001F469\u200DM\U0001F52C"],
+              [NSString stringWithFormat:@"Replace & Find goes on from the end of the text put in (%@)", joined.storage.string]);
+        // Find Previous selects a combining mark alone; AppKit shows the whole character selected, Replace replaces
+        // the mark.
+        TestDocument *voiced = [[TestDocument alloc] initWithText:@"\u304B\u3099\u3002"];
+        finder.settings.findString = @"(\u304B)|(\u3099)";
+        finder.settings.replaceString = @"<$1:$2>";
+        voiced.upper.selectedRange = NSMakeRange(2, 0);
+        [finder performAction:TSAdvancedFindActionPrevious inTextView:voiced.upper];
+        [finder performAction:TSAdvancedFindActionReplace inTextView:voiced.upper];
+        Check([voiced.storage.string isEqualToString:@"\u304B<:\u3099>\u3002"], [NSString stringWithFormat:@"Replace after Find Previous replaces the mark found (%@)", voiced.storage.string]);
     }
 
     // Select All, the selection as find string, the selected text

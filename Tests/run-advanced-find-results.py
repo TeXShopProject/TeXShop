@@ -24,6 +24,7 @@ KEYS = ['FindAll', 'FindAllTip', 'Results.Close', 'Results.Count', 'Results.Find
         'Results.CountStale', 'Results.Text']
 
 MUTATIONS = {
+    'a row does not select its match for Replace': ('TSAdvancedFindResultsView.m', '    if (!item.isStale && self.matchShownHandler)\n        self.matchShownHandler(textView, item.currentRange);\n', ''),
     'Find All notes nothing in the recent searches (#94)': ('TSAdvancedFindController+Tasks.m', '    [self.settings noteFindString];\n    NSString *findString', '    NSString *findString'),
 
     'the list does not follow edits': ('TSAdvancedFindResults.m',

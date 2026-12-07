@@ -857,6 +857,29 @@ static void TestLargeDocument(void)
     Check(results.items.count == 20000 && last == 20000, @"20000 matches on their lines");
     Check(elapsed < 2, [NSString stringWithFormat:@"20000 matches listed in %.2f s", elapsed]);
 
+    // A row of the list selects its match for Replace, as Find Next does: an empty match, and OgreKit's \- after the
+    // match before it.
+    {
+        NSUInteger rowBeeps = 0;
+        TSAdvancedFindController *finder = MakeController(&rowBeeps);
+        TSAdvancedFindPanelController *rowPanel = [[TSAdvancedFindPanelController alloc] initWithFindController:finder];
+        rowPanel.showsResults = NO;
+        NSArray *rows = @[@[@" ab ab", @"(?=ab)", @"X", @(TSRegexReplacementSyntaxICU), @" ab Xab"],
+                          @[@"a b", @"[ab]", @"<\\->", @(TSRegexReplacementSyntaxOgreKit), @"a < >"]];
+        for (NSArray *row in rows) {
+            TestDocument *rowDocument = [[TestDocument alloc] initWithText:row[0]];
+            finder.settings.options = (TSRegexFindDefaultOptions | TSRegexFindRegularExpression) & ~TSRegexFindIgnoreEmptyMatches;
+            finder.settings.findString = row[1];
+            finder.settings.replaceString = row[2];
+            finder.settings.replacementSyntax = (TSRegexReplacementSyntax)[row[3] integerValue];
+            BOOL listed = TSTestPerform(finder, TSAdvancedFindActionFindAll, rowDocument.upper) && rowPanel.resultsView.results.items.count == 2;
+            BOOL shown = [rowPanel.resultsView showItemAtRow:1];
+            BOOL replaced = [finder performAction:TSAdvancedFindActionReplace inTextView:rowDocument.upper];
+            Check(listed && shown && replaced && [rowDocument.storage.string isEqualToString:row[4]],
+                  [NSString stringWithFormat:@"Replace after choosing the second row of %@: %@", row[1], rowDocument.storage.string]);
+        }
+    }
+
     // About 8 MB with 200000 matches, through the controller and the panel's list: the search, the list and its
     // first screen of rows; only the rows on screen are made.
     NSMutableString *big = [NSMutableString stringWithCapacity:8200000];

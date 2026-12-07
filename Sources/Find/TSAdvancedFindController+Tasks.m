@@ -3,6 +3,7 @@
 // meanwhile, and the result is applied in one step at the end.
 #import "TSAdvancedFindController+Private.h"
 #import "TSAdvancedFindTextView.h"
+#import "TSAdvancedFindMatchCache.h"
 
 #define TSLocalized TSAdvancedFindLocalized
 
@@ -840,6 +841,13 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
             self.beepHandler();
             [self report:TSLocalized(@"AdvancedFind.NotFound", @"Not found") isError:NO];
             return;
+        }
+        // The matches of the whole text, unchanged since: Find Next and a row of the list go on with them.
+        if (!find.isInSelection && edits.count == 0) {
+            NSMutableArray<NSValue *> *ranges = [NSMutableArray arrayWithCapacity:items.count];
+            for (TSAdvancedFindResultItem *item in items)
+                [ranges addObject:item.foundRanges.firstObject ?: [NSValue valueWithRange:item.currentRange]];
+            [[TSAdvancedFindMatchCache cacheForTextStorage:storage] setMatches:ranges forKey:TSMatchCacheKey(find)];
         }
         TSAdvancedFindResults *results = [[TSAdvancedFindResults alloc] initWithTextStorage:storage find:find findString:findString items:items];
         [results followEdits:edits];

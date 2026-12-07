@@ -22,6 +22,9 @@ root = Path(__file__).resolve().parents[1]
 LANGUAGES = ['en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt', 'pt-PT', 'ro', 'zh_CN']
 
 MUTATIONS = {
+    'Replace ignores the match the search selected': ('TSAdvancedFindController.m', '    TSSelectedMatch *_Nullable selected = [self selectedMatchForFind:find inTextView:textView];\n    TSRegexFindReplacement', '    TSSelectedMatch *_Nullable selected = nil;\n    TSRegexFindReplacement'),
+    'Replace & Find replaces its own text again': ('TSAdvancedFindController.m', 'TSReplacedText *_Nullable done = [self replacedTextInTextView:textView];', 'TSReplacedText *_Nullable done = nil;'),
+    'the search after Replace goes on from the selection AppKit shows': ('TSAdvancedFindController.m', 'NSRange from = replaced ? replaced.inserted :', 'NSRange from = replaced ? textView.selectedRange :'),
     'Replace & Find stops at the empty match it replaced': ('TSAdvancedFindController.m', 'if (skipped != NSNotFound && NSEqualRanges(found, NSMakeRange(skipped, 0))) {', 'if (NO) {'),
     'the panel floats above the document windows': ('TSAdvancedFindPanelController.m',
         'unless -updateWindowLevel says that it floats.\n    [self updateWindowLevel];\n', 'unless -updateWindowLevel says that it floats.\n'),

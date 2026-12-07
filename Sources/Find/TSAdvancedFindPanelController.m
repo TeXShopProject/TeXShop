@@ -271,6 +271,7 @@ static TSAdvancedFindPanelController *TSSharedPanelController;
     self.resultsView.hidden = YES;
     __weak typeof(self) weakSelf = self;
     self.resultsView.closeHandler = ^{ [weakSelf hideResults]; };
+    self.resultsView.matchShownHandler = ^(NSTextView *textView, NSRange match) { [weakSelf.findController noteSelectedMatch:match inTextView:textView]; };
 
     // The two fields take the room the window grows by, in equal shares; the rows below keep their size.
     // The list of all matches, when shown, runs from edge to edge and takes the room instead (+Results).

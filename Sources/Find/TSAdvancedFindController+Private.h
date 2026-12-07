@@ -10,6 +10,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readwrite, nullable) TSAdvancedFindTask *runningTask;
 @end
 
+/// The key of the matches of a search of the whole text for `find` in the text storage's cache.
+FOUNDATION_EXPORT NSString *TSMatchCacheKey(TSRegexSearch *find);
+
 @interface TSAdvancedFindController (Shared)
 - (void)report:(NSString *)message isError:(BOOL)isError;
 - (nullable TSRegexSearch *)searchForTextView:(NSTextView *)textView inSelection:(BOOL)inSelection quiet:(BOOL)quiet;

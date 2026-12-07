@@ -149,6 +149,8 @@ def replace_problem(entry):
         return 'the replacement is no OgreKit template with \\-'
     if not before.startswith(f' one {selection[1]} ') or not after.startswith(f' one {selection[1]} '):
         return 'Replace does not replace the selected match in both'
+    if selection[1] not in next((l for l in current if l.startswith(' whole ')), ''):
+        return 'the selection is no match of the whole text'
     return None
 
 

@@ -325,6 +325,8 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
         return NO;
     }
     textView.selectedRange = item.currentRange;
+    if (!item.isStale && self.matchShownHandler)
+        self.matchShownHandler(textView, item.currentRange);
     [textView scrollRangeToVisible:item.currentRange];
     // The single window of the source and the Preview opens the source when it is folded away.
     NSWindow *window = textView.window;

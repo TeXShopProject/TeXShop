@@ -84,6 +84,10 @@ NS_SWIFT_NAME(TeXRootSearchActions)
 /// Returns NO and beeps when nothing was found or the action failed. Replace All and Find All only start here and
 /// finish later (`runningTask`); they return YES when they started.
 - (BOOL)performAction:(TSAdvancedFindAction)action inTextView:(NSTextView *)textView;
+
+/// A match of the current search that the text view now shows selected, from the list of Find All: Replace replaces
+/// it as Find Next would have, with the groups it has in the whole text. Nothing when it is no such match.
+- (void)noteSelectedMatch:(NSRange)match inTextView:(NSTextView *)textView;
 /// Finds the next match from the start of the selection, keeping a match that is already selected.
 - (BOOL)incrementalSearchInTextView:(NSTextView *)textView;
 
