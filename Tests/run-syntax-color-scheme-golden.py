@@ -58,10 +58,12 @@ MUTATIONS = {
     # A part whose color is taken gets the first spare color, taken or not.
     'regex-spare-color-taken': (SCHEME, 'if (other == nil || isNear(other, avoided) ||', 'if (other == nil ||'),
     # The system's selection color on a light background is not read: a spare color of that blue disappears in it.
-    'regex-system-selection-not-read': (SCHEME, '    else if (!TSSyntaxBackgroundIsDark(background)) {', '    else if (NO) {'),
+    'regex-system-selection-not-read': (SCHEME, '    else if (!darkBackground && system)\n', '    else if (NO)\n'),
     # A spare color may be the color of the text, or of comments.
     'regex-spare-is-text': (SCHEME, '            [avoided addObjectsFromArray:plain];\n', ''),
     'regex-spare-is-comment': (SCHEME, '    if (comment)\n        [plain addObject:comment];\n', ''),
+    # The gray of a selection in a window not in use is not read: a spare color of that gray disappears in it.
+    'regex-inactive-not-read': (SCHEME, '    if (inactive)\n        [grounds addObject:inactive];\n', ''),
     # Without fullwidth colors the document gets an empty dictionary, which still takes the fullwidth branch.
     'empty-fullwidth': (COLOR, 'fullwidthAttributes.count ? fullwidthAttributes : nil', 'fullwidthAttributes'),
 }
@@ -221,21 +223,22 @@ int main(int argc, const char **argv) { @autoreleasepool {
         return 1;
     }
     NSDictionary *themes = [NSDictionary dictionaryWithContentsOfFile:@(argv[1])];
-    // The system's selection color in a light window (it follows the accent color): a theme named made-up-system-…
-    // has it as its first spare color.
+    // The system's selection color in a light window (it follows the accent color; the test fixes it).
     __block NSColor *system = nil;
     [[NSAppearance appearanceNamed:NSAppearanceNameAqua] performAsCurrentDrawingAppearance:^{
         system = [NSColor.selectedTextBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     }];
     printf("systemSelection %.6f %.6f %.6f\n", system.redComponent, system.greenComponent, system.blueComponent);
+    // The gray of a selection in a window not in use, as a light and a dark background draw it.
+    for (NSAppearanceName kind in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
+        [[NSAppearance appearanceNamed:kind] performAsCurrentDrawingAppearance:^{
+            NSColor *gray = [NSColor.unemphasizedSelectedContentBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            printf("inactiveSelection %s %.6f %.6f %.6f\n", kind == NSAppearanceNameAqua ? "light" : "dark", gray.redComponent,
+                   gray.greenComponent, gray.blueComponent);
+        }];
     for (NSString *name in [themes.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         for (NSString *mode in @[@"light", @"dark"]) {
             NSDictionary *theme = themes[name];
-            if ([name hasPrefix:@"made-up-system-"]) {
-                NSMutableDictionary *withSystem = [theme mutableCopy];
-                withSystem[@"explIntenseVariable"] = @[@(system.redComponent), @(system.greenComponent), @(system.blueComponent), @1];
-                theme = withSystem;
-            }
             liteColors = theme; darkColors = theme;
             TSDocument *doc = [TSDocument new];
             doc->textView1 = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
@@ -336,16 +339,24 @@ themes['made-up-class-in-text-color'] = plain_class
 plain_escape = dict(plain_class)
 plain_escape.update(explIntenseFunction=[0.45, 0, 0.10, 1], explmsg=lite['explmsg'])
 themes['made-up-escape-in-text-color'] = plain_escape
-# The first spare color is the system's selection color (set by the probe), which this light theme uses: the anchor does
-# not take it. And one whose second spare color, after a gray of its selection, is the color of the text.
+# The first spare color, a gray, reads on the white background and on the gray of a selection in a window not in use,
+# but not on the system's selection color (the probe runs with that of the default accent color), which this light
+# theme uses: the anchor does not take it. And one whose second spare color, after a gray of its selection, is the color
+# of the text.
 system_selection = dict(lite)
-system_selection.update(EditorBackground=[0x76 / 255] * 3 + [1], SyntaxCommand=[0.22, 0, 0, 1], explFunction=[0.22, 0, 0, 1],
-                        EditorSelectionUsesSystemColor=True)
+system_selection.update(EditorBackground=[1, 1, 1, 1], SyntaxCommand=[0.22, 0, 0, 1], explFunction=[0.22, 0, 0, 1],
+                        explIntenseVariable=[0.48, 0.48, 0.48, 1], EditorSelectionUsesSystemColor=True)
 themes['made-up-system-selection'] = system_selection
 text_spare = dict(lite)
 text_spare.update(EditorText=[0.45, 0, 0.10, 1], explmsg=[0.45, 0, 0.10, 1], SyntaxCommand=lite['explFunction'],
                   explIntenseVariable=[0.52, 0.52, 0.52, 1], EditorSelection=[0.52, 0.52, 0.52, 1], EditorSelectionUsesSystemColor=False)
 themes['made-up-spare-is-text'] = text_spare
+# The second spare color, after one of the color of comments, is the gray of a selection in a window not in use.
+inactive_gray = dict(lite)
+inactive_gray.update(EditorBackground=[0x76 / 255] * 3 + [1], EditorSelectionUsesSystemColor=False, EditorSelection=[0x66 / 255] * 3 + [1],
+                     SyntaxCommand=[0.22, 0, 0, 1], explFunction=[0.22, 0, 0, 1], SyntaxComment=[0, 0, 0.25, 1],
+                     explIntenseVariable=[0, 0, 0.25, 1], explmsg=[0xDC / 255] * 3 + [1])
+themes['made-up-spare-is-inactive-gray'] = inactive_gray
 
 with tempfile.TemporaryDirectory(prefix='texshop-syntax-scheme-golden-') as tmp:
     tmp = Path(tmp)
@@ -355,7 +366,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-syntax-scheme-golden-') as tmp:
                             str(tmp / 'probe.m'), '-o', str(tmp / 'probe')], capture_output=True, text=True)
     if built.returncode:
         broken('the probe did not compile: ' + built.stderr[-1500:])
-    result = subprocess.run([str(tmp / 'probe'), str(tmp / 'themes.plist')], capture_output=True, text=True, timeout=120)
+    # With the selection color of the default accent color, whatever this Mac has.
+    result = subprocess.run([str(tmp / 'probe'), str(tmp / 'themes.plist'), '-AppleHighlightColor', '0.698039 0.843137 1.000000 Blue'],
+                            capture_output=True, text=True, timeout=120)
 if result.returncode:
     print(result.stdout, end='')
     print(result.stderr, end='', file=sys.stderr)
@@ -384,10 +397,12 @@ REGEX_KEYS = {'regexCharacterClass': 'SyntaxCommand', 'regexEscape': 'explIntens
 FORMER = ('DarkTheme', 'Dracula', 'GLG-Lite', 'LiteTheme', 'Manteuffel', 'PreTeXt-Dark', 'SolarizedDark', 'SolarizedLite',
           'TransparentTheme', 'reserve-DarkTheme', 'reserve-LiteTheme')
 shown, section = {}, None
-system = None
+system, inactive = None, {}
 for line in result.stdout.splitlines():
     if line.startswith('systemSelection '):
         system = tuple(float(x) for x in line.split()[1:4])
+    elif line.startswith('inactiveSelection '):
+        inactive[line.split()[1]] = tuple(float(x) for x in line.split()[2:5])
     elif line.startswith('== '):
         section = line[3:]
         shown[section] = {}
@@ -423,10 +438,12 @@ for name, role, key in (('made-up-spare-is-background', 'regexAnchor', 'explmsg'
             problems.append(f'{name} {mode}: {role} is not the color of {key}')
 
 
+def luminance(color):
+    linear = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in color[:3]]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
 def contrast(first, second):
-    def luminance(color):
-        linear = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in color[:3]]
-        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
     a, b = luminance(first), luminance(second)
     return (max(a, b) + 0.05) / (min(a, b) + 0.05)
 
@@ -438,12 +455,13 @@ for section, colors in shown.items():
     if name not in themes or 'EditorBackground' not in themes[name]:
         continue
     background = themes[name]['EditorBackground']
-    grounds = [('background', background)]
+    light = luminance(background) >= 0.18
+    grounds = [('background', background), ('gray of an inactive selection', inactive['light' if light else 'dark'])]
     switch = themes[name].get('EditorSelectionUsesSystemColor')
     if isinstance(switch, (bool, int)) and not switch:
         if 'EditorSelection' in themes[name]:
             grounds.append(('selection', themes[name]['EditorSelection']))
-    elif contrast(background, (0, 0, 0)) > contrast(background, (1, 1, 1)):
+    elif light:
         # The system's selection keeps the colors of syntax coloring on a light background.
         grounds.append(('system selection', system))
     for role, key in REGEX_KEYS.items():
@@ -455,8 +473,15 @@ for mode in ('light', 'dark'):
     for name in ('made-up-class-in-text-color', 'made-up-escape-in-text-color'):
         if math.dist(lab(shown[f'{name} {mode}']['regexEscape']), lab((0.45, 0, 0.10))) < 10:
             problems.append(f'{name} {mode}: the escape has the color of the text')
-    if max(abs(a - b) for a, b in zip(shown[f'made-up-system-selection {mode}']['regexAnchor'], system)) < 0.001:
-        problems.append(f'made-up-system-selection {mode}: the anchor has the color of the system\'s selection')
+    # The gray reads on the background and on the gray of an inactive selection as well as the anchor's own color
+    # (contrast 3 is enough): only the system's selection rules it out.
+    theme = themes['made-up-system-selection']
+    spare, own = theme['explIntenseVariable'], theme['explFunction']
+    for ground in (theme['EditorBackground'], inactive['light']):
+        assert contrast(spare, ground) >= min(3, contrast(own, ground)), ground
+    assert contrast(spare, system) < min(3, contrast(own, system)), system
+    if math.dist(lab(shown[f'made-up-system-selection {mode}']['regexAnchor']), lab(spare[:3])) < 1:
+        problems.append(f'made-up-system-selection {mode}: the anchor has a color that cannot be read on the system\'s selection')
 # A part that takes another color than its key's does not take the color of the text or of comments.
 for section, colors in shown.items():
     name = section.rsplit(' ', 1)[0]
@@ -478,20 +503,12 @@ if not args.mutation and not args.update:
     print(f'PASS: in {checked // 2} bundled themes and both appearances the six parts of a regular expression differ in color '
           '(but repetitions and groups in Manteuffel), and no part reads less well than in the color of its key')
 
-# Without the system's selection color and the themes made with it, which follow the accent color of the Mac.
-recorded, keep = [], True
-for line in result.stdout.splitlines(keepends=True):
-    if line.startswith('systemSelection '):
-        continue
-    if line.startswith('== '):
-        keep = not line[3:].startswith('made-up-system-')
-    if keep:
-        recorded.append(line)
-record = (f'# Syntax coloring colors of {len(themes) - 1} themes. Rewrite with run-syntax-color-scheme-golden.py --update.\n'
-          + ''.join(recorded))
+# The system's colors, which the checks above read, are not recorded: they are those of the macOS that runs the test.
+record = (f'# Syntax coloring colors of {len(themes)} themes. Rewrite with run-syntax-color-scheme-golden.py --update.\n'
+          + ''.join(line for line in result.stdout.splitlines(keepends=True) if not line.startswith(('systemSelection ', 'inactiveSelection '))))
 if args.update:
     GOLDEN.write_text(record, encoding='utf-8')
-    print(f'Wrote {GOLDEN.relative_to(ROOT)} ({len(themes) - 1} themes)')
+    print(f'Wrote {GOLDEN.relative_to(ROOT)} ({len(themes)} themes)')
     sys.exit(0)
 expected = GOLDEN.read_text(encoding='utf-8')
 if record != expected:
@@ -513,4 +530,4 @@ if record != expected:
     sys.exit(f'FAIL: the colors of {len(differences)} entries changed')
 if args.mutation:
     sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-print(f'PASS: the syntax coloring colors of {len(themes) - 1} themes in light and dark windows are unchanged')
+print(f'PASS: the syntax coloring colors of {len(themes)} themes in light and dark windows are unchanged')

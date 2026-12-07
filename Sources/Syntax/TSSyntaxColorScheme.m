@@ -146,9 +146,9 @@ static CGFloat TSSyntaxContrast(NSColor *first, NSColor *second)
 // classes. Character classes, repetitions and groups keep the colors of commands, markers and parentheses. An escape,
 // a reference or an anchor whose color one of the parts before it has takes the first expl3 color that is near none
 // of the colors of the other parts, those of the parts after it included (a part without a color of its own has the
-// color of the text), nor the color of the text or of comments, and reads on the background of the theme, and on its
-// selection color, at least as well as its own color does (contrast 3 is enough). Without such a color it keeps its
-// own. A theme whose six colors differ is shown as it is.
+// color of the text), nor the color of the text or of comments, and reads on the background of the theme, on its
+// selection color and on the gray of a selection in a window not in use, at least as well as its own color does
+// (contrast 3 is enough). Without such a color it keeps its own. A theme whose six colors differ is shown as it is.
 static void TSSyntaxSeparateRegexColors(NSMutableDictionary<NSNumber *, NSDictionary<NSAttributedStringKey, id> *> *attributes,
                                         NSDictionary *theme, BOOL dark)
 {
@@ -168,22 +168,25 @@ static void TSSyntaxSeparateRegexColors(NSMutableDictionary<NSNumber *, NSDictio
         return NO;
     };
     TSColorSupport *support = [TSColorSupport sharedInstance];
-    // What the colors are read on: the background, and the selection color. The system's selection keeps the colors
-    // of syntax coloring on a light background, where it is drawn as in a light window (it comes with the system's
-    // white text on a dark one), so its color there is the one of a light window.
+    // What the colors are read on: the background, the selection color, and the gray of a selection whose window is
+    // not the one in use. Text on the background is drawn as in a window of its kind, light or dark, and so are the
+    // system's colors. The system's selection keeps the colors of syntax coloring on a light background (it comes
+    // with the system's white text on a dark one); the gray keeps them on both.
     NSColor *background = [support opaqueColorForKey:@"EditorBackground" fromDictionary:theme isWindowDark:dark];
+    BOOL darkBackground = TSSyntaxBackgroundIsDark(background);
+    __block NSColor *system = nil, *inactive = nil;
+    [[NSAppearance appearanceNamed:darkBackground ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua] performAsCurrentDrawingAppearance:^{
+        system = [NSColor.selectedTextBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        inactive = [NSColor.unemphasizedSelectedContentBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    }];
     NSMutableArray<NSColor *> *grounds = [NSMutableArray arrayWithObject:background];
     NSColor *selection = [support selectionColorFromDictionary:theme isWindowDark:dark];
     if (![selection isEqual:NSColor.selectedTextBackgroundColor])
         [grounds addObject:selection];
-    else if (!TSSyntaxBackgroundIsDark(background)) {
-        __block NSColor *system = nil;
-        [[NSAppearance appearanceNamed:NSAppearanceNameAqua] performAsCurrentDrawingAppearance:^{
-            system = [NSColor.selectedTextBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-        }];
-        if (system)
-            [grounds addObject:system];
-    }
+    else if (!darkBackground && system)
+        [grounds addObject:system];
+    if (inactive)
+        [grounds addObject:inactive];
     NSColor *text = [support opaqueColorForKey:@"EditorText" fromDictionary:theme isWindowDark:dark];
     // Colors a part that takes another color must not have, besides those of the other parts.
     NSMutableArray<NSColor *> *plain = [NSMutableArray arrayWithObject:text];

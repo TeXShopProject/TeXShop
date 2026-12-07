@@ -1,4 +1,4 @@
-# Syntax coloring colors of 57 themes. Rewrite with run-syntax-color-scheme-golden.py --update.
+# Syntax coloring colors of 59 themes. Rewrite with run-syntax-color-scheme-golden.py --update.
 == Amethyst (Dark) light
   commandColorAttribute NSColor kCGColorSpaceSRGB 0.7608 0.6275 0.9804 1.0000
   commentColorAttribute NSColor kCGColorSpaceSRGB 0.6510 0.5412 0.5961 1.0000
@@ -3693,6 +3693,80 @@
   regexSymbol NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
   regexIncompatible empty
   invalid empty
+== made-up-spare-is-inactive-gray light
+  commandColorAttribute NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  commentColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.2500 1.0000
+  markerColorAttribute NSColor kCGColorSpaceSRGB 0.0200 0.5100 0.1300 1.0000
+  markerColorParenAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  markerColorCurlyAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  markerColorSquareAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  indexColorAttribute NSColor kCGColorSpaceSRGB 0.5412 0.4275 0.0000 1.0000
+  footnoteColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 1.0000 1.0000
+  fullwidthSymbolColorAttribute NSBackgroundColor kCGColorSpaceSRGB 0.9000 1.0000 1.0000 1.0000
+  fullwidthSymbolColorAttribute NSColor kCGColorSpaceSRGB 0.6920 0.1010 0.0000 1.0000
+  EntryColorAttribute NSBackgroundColor kCGColorSpaceSRGB 0.8577 0.9893 0.9837 1.0000
+  explColorAttribute1 NSColor kCGColorSpaceSRGB 0.2824 0.5137 0.0000 1.0000
+  explColorAttribute2 NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  explColorAttribute3 NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.2500 1.0000
+  explColorAttribute4 NSColor kCGColorSpaceSRGB 0.5787 0.3215 0.0000 1.0000
+  explColorAttribute5 NSColor kCGColorSpaceSRGB 0.8627 0.8627 0.8627 1.0000
+  explColorAttribute6 NSColor kCGColorSpaceSRGB 0.5819 0.2157 1.0000 1.0000
+  explColorAttribute7 NSColor kCGColorSpaceSRGB 0.8353 0.2314 0.3059 1.0000
+  commentXMLColorAttribute NSColor kCGColorSpaceSRGB 0.4588 0.4588 0.4588 1.0000
+  tagXMLColorAttribute NSColor kCGColorSpaceSRGB 0.9137 0.0000 0.1843 1.0000
+  specialXMLColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.3000 1.0000 1.0000
+  parameterXMLColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.5412 0.0000 1.0000
+  valueXMLColorAttribute NSColor kCGColorSpaceSRGB 0.4784 0.4784 0.1216 1.0000
+  highlightBraces NSColor kCGColorSpaceSRGB 0.9620 0.2226 0.2190 1.0000
+  highlightContent NSBackgroundColor kCGColorSpaceSRGB 1.0000 0.9569 0.7686 1.0000
+  editorBackground kCGColorSpaceSRGB 0.4627 0.4627 0.4627 1.0000
+  editorText kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  invisible kCGColorSpaceExtendedSRGB 1.2350 0.0130 0.0110 1.0000
+  regexCharacterClass NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  regexEscape NSColor kCGColorSpaceSRGB 0.5787 0.3215 0.0000 1.0000
+  regexBackreference NSColor kCGColorSpaceSRGB 0.2824 0.5137 0.0000 1.0000
+  regexQuantifier NSColor kCGColorSpaceSRGB 0.0200 0.5100 0.1300 1.0000
+  regexAnchor NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  regexSymbol NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  regexIncompatible empty
+  invalid empty
+== made-up-spare-is-inactive-gray dark
+  commandColorAttribute NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  commentColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.2500 1.0000
+  markerColorAttribute NSColor kCGColorSpaceSRGB 0.0200 0.5100 0.1300 1.0000
+  markerColorParenAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  markerColorCurlyAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  markerColorSquareAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  indexColorAttribute NSColor kCGColorSpaceSRGB 0.5412 0.4275 0.0000 1.0000
+  footnoteColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 1.0000 1.0000
+  fullwidthSymbolColorAttribute NSBackgroundColor kCGColorSpaceSRGB 0.9000 1.0000 1.0000 1.0000
+  fullwidthSymbolColorAttribute NSColor kCGColorSpaceSRGB 0.6920 0.1010 0.0000 1.0000
+  EntryColorAttribute NSBackgroundColor kCGColorSpaceSRGB 0.8577 0.9893 0.9837 1.0000
+  explColorAttribute1 NSColor kCGColorSpaceSRGB 0.2824 0.5137 0.0000 1.0000
+  explColorAttribute2 NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  explColorAttribute3 NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.2500 1.0000
+  explColorAttribute4 NSColor kCGColorSpaceSRGB 0.5787 0.3215 0.0000 1.0000
+  explColorAttribute5 NSColor kCGColorSpaceSRGB 0.8627 0.8627 0.8627 1.0000
+  explColorAttribute6 NSColor kCGColorSpaceSRGB 0.5819 0.2157 1.0000 1.0000
+  explColorAttribute7 NSColor kCGColorSpaceSRGB 0.8353 0.2314 0.3059 1.0000
+  commentXMLColorAttribute NSColor kCGColorSpaceSRGB 0.4588 0.4588 0.4588 1.0000
+  tagXMLColorAttribute NSColor kCGColorSpaceSRGB 0.9137 0.0000 0.1843 1.0000
+  specialXMLColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.3000 1.0000 1.0000
+  parameterXMLColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.5412 0.0000 1.0000
+  valueXMLColorAttribute NSColor kCGColorSpaceSRGB 0.4784 0.4784 0.1216 1.0000
+  highlightBraces NSColor kCGColorSpaceSRGB 0.9620 0.2226 0.2190 1.0000
+  highlightContent NSBackgroundColor kCGColorSpaceSRGB 1.0000 0.9569 0.7686 1.0000
+  editorBackground kCGColorSpaceSRGB 0.4627 0.4627 0.4627 1.0000
+  editorText kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  invisible kCGColorSpaceExtendedSRGB 1.2350 0.0130 0.0110 1.0000
+  regexCharacterClass NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  regexEscape NSColor kCGColorSpaceSRGB 0.5787 0.3215 0.0000 1.0000
+  regexBackreference NSColor kCGColorSpaceSRGB 0.2824 0.5137 0.0000 1.0000
+  regexQuantifier NSColor kCGColorSpaceSRGB 0.0200 0.5100 0.1300 1.0000
+  regexAnchor NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  regexSymbol NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  regexIncompatible empty
+  invalid empty
 == made-up-spare-is-text light
   commandColorAttribute NSColor kCGColorSpaceSRGB 0.0049 0.0961 0.5750 1.0000
   commentColorAttribute NSColor kCGColorSpaceSRGB 0.9216 0.0000 0.0000 1.0000
@@ -3986,6 +4060,80 @@
   regexBackreference NSColor kCGColorSpaceSRGB 0.2824 0.5137 0.0000 1.0000
   regexQuantifier NSColor kCGColorSpaceSRGB 0.0200 0.5100 0.1300 1.0000
   regexAnchor NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  regexSymbol NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  regexIncompatible empty
+  invalid empty
+== made-up-system-selection light
+  commandColorAttribute NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  commentColorAttribute NSColor kCGColorSpaceSRGB 0.9216 0.0000 0.0000 1.0000
+  markerColorAttribute NSColor kCGColorSpaceSRGB 0.0200 0.5100 0.1300 1.0000
+  markerColorParenAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  markerColorCurlyAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  markerColorSquareAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  indexColorAttribute NSColor kCGColorSpaceSRGB 0.5412 0.4275 0.0000 1.0000
+  footnoteColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 1.0000 1.0000
+  fullwidthSymbolColorAttribute NSBackgroundColor kCGColorSpaceSRGB 0.9000 1.0000 1.0000 1.0000
+  fullwidthSymbolColorAttribute NSColor kCGColorSpaceSRGB 0.6920 0.1010 0.0000 1.0000
+  EntryColorAttribute NSBackgroundColor kCGColorSpaceSRGB 0.8577 0.9893 0.9837 1.0000
+  explColorAttribute1 NSColor kCGColorSpaceSRGB 0.2824 0.5137 0.0000 1.0000
+  explColorAttribute2 NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  explColorAttribute3 NSColor kCGColorSpaceSRGB 0.4800 0.4800 0.4800 1.0000
+  explColorAttribute4 NSColor kCGColorSpaceSRGB 0.5787 0.3215 0.0000 1.0000
+  explColorAttribute5 NSColor kCGColorSpaceSRGB 0.0000 0.5098 0.5137 1.0000
+  explColorAttribute6 NSColor kCGColorSpaceSRGB 0.5819 0.2157 1.0000 1.0000
+  explColorAttribute7 NSColor kCGColorSpaceSRGB 0.8353 0.2314 0.3059 1.0000
+  commentXMLColorAttribute NSColor kCGColorSpaceSRGB 0.4588 0.4588 0.4588 1.0000
+  tagXMLColorAttribute NSColor kCGColorSpaceSRGB 0.9137 0.0000 0.1843 1.0000
+  specialXMLColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.3000 1.0000 1.0000
+  parameterXMLColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.5412 0.0000 1.0000
+  valueXMLColorAttribute NSColor kCGColorSpaceSRGB 0.4784 0.4784 0.1216 1.0000
+  highlightBraces NSColor kCGColorSpaceSRGB 0.9620 0.2226 0.2190 1.0000
+  highlightContent NSBackgroundColor kCGColorSpaceSRGB 1.0000 0.9569 0.7686 1.0000
+  editorBackground kCGColorSpaceSRGB 1.0000 1.0000 1.0000 1.0000
+  editorText kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  invisible kCGColorSpaceExtendedSRGB 1.2350 0.0130 0.0110 1.0000
+  regexCharacterClass NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  regexEscape NSColor kCGColorSpaceSRGB 0.5787 0.3215 0.0000 1.0000
+  regexBackreference NSColor kCGColorSpaceSRGB 0.2824 0.5137 0.0000 1.0000
+  regexQuantifier NSColor kCGColorSpaceSRGB 0.0200 0.5100 0.1300 1.0000
+  regexAnchor NSColor kCGColorSpaceSRGB 0.0000 0.5098 0.5137 1.0000
+  regexSymbol NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  regexIncompatible empty
+  invalid empty
+== made-up-system-selection dark
+  commandColorAttribute NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  commentColorAttribute NSColor kCGColorSpaceSRGB 0.9216 0.0000 0.0000 1.0000
+  markerColorAttribute NSColor kCGColorSpaceSRGB 0.0200 0.5100 0.1300 1.0000
+  markerColorParenAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  markerColorCurlyAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  markerColorSquareAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  indexColorAttribute NSColor kCGColorSpaceSRGB 0.5412 0.4275 0.0000 1.0000
+  footnoteColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.0000 1.0000 1.0000
+  fullwidthSymbolColorAttribute NSBackgroundColor kCGColorSpaceSRGB 0.9000 1.0000 1.0000 1.0000
+  fullwidthSymbolColorAttribute NSColor kCGColorSpaceSRGB 0.6920 0.1010 0.0000 1.0000
+  EntryColorAttribute NSBackgroundColor kCGColorSpaceSRGB 0.8577 0.9893 0.9837 1.0000
+  explColorAttribute1 NSColor kCGColorSpaceSRGB 0.2824 0.5137 0.0000 1.0000
+  explColorAttribute2 NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  explColorAttribute3 NSColor kCGColorSpaceSRGB 0.4800 0.4800 0.4800 1.0000
+  explColorAttribute4 NSColor kCGColorSpaceSRGB 0.5787 0.3215 0.0000 1.0000
+  explColorAttribute5 NSColor kCGColorSpaceSRGB 0.0000 0.5098 0.5137 1.0000
+  explColorAttribute6 NSColor kCGColorSpaceSRGB 0.5819 0.2157 1.0000 1.0000
+  explColorAttribute7 NSColor kCGColorSpaceSRGB 0.8353 0.2314 0.3059 1.0000
+  commentXMLColorAttribute NSColor kCGColorSpaceSRGB 0.4588 0.4588 0.4588 1.0000
+  tagXMLColorAttribute NSColor kCGColorSpaceSRGB 0.9137 0.0000 0.1843 1.0000
+  specialXMLColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.3000 1.0000 1.0000
+  parameterXMLColorAttribute NSColor kCGColorSpaceSRGB 0.0000 0.5412 0.0000 1.0000
+  valueXMLColorAttribute NSColor kCGColorSpaceSRGB 0.4784 0.4784 0.1216 1.0000
+  highlightBraces NSColor kCGColorSpaceSRGB 0.9620 0.2226 0.2190 1.0000
+  highlightContent NSBackgroundColor kCGColorSpaceSRGB 1.0000 0.9569 0.7686 1.0000
+  editorBackground kCGColorSpaceSRGB 1.0000 1.0000 1.0000 1.0000
+  editorText kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
+  invisible kCGColorSpaceExtendedSRGB 1.2350 0.0130 0.0110 1.0000
+  regexCharacterClass NSColor kCGColorSpaceSRGB 0.2200 0.0000 0.0000 1.0000
+  regexEscape NSColor kCGColorSpaceSRGB 0.5787 0.3215 0.0000 1.0000
+  regexBackreference NSColor kCGColorSpaceSRGB 0.2824 0.5137 0.0000 1.0000
+  regexQuantifier NSColor kCGColorSpaceSRGB 0.0200 0.5100 0.1300 1.0000
+  regexAnchor NSColor kCGColorSpaceSRGB 0.0000 0.5098 0.5137 1.0000
   regexSymbol NSColor kCGColorSpaceSRGB 0.0000 0.0000 0.0000 1.0000
   regexIncompatible empty
   invalid empty
