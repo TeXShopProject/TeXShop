@@ -253,7 +253,7 @@ def build(tmp, sources):
     marker_keys = '\n'.join(f'NSString *{k} = {keys[k]};' for k in [
         'showSpaceCharacterKey', 'showFullwidthSpaceCharacterKey', 'showTabCharacterKey', 'showNewLineCharacterKey',
         'SpaceCharacterKindKey', 'FullwidthSpaceCharacterKindKey', 'TabCharacterKindKey', 'NewLineCharacterKindKey'])
-    (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\nNSColor *InvisibleColor;\nBOOL atLeastMonterey = YES, atLeastSonoma = YES;\n')
+    (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\nBOOL atLeastMonterey = YES, atLeastSonoma = YES;\n')
     probe = app / 'Contents/MacOS/probe'
     (tmp / 'routing.m').write_text(ROUTING.replace('METHODS', text_view_methods((sources / 'TSTextView.m').read_text(encoding='latin1'))))
     finds = [str(p) for p in sorted(sources.glob('*.m')) if p.name not in ('TSLayoutManager.m', 'TSTextView.m', 'ScrapTextView.m')] + list(map(str, advanced_find_syntax_sources(root)))

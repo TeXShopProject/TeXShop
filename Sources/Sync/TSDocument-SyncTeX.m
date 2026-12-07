@@ -413,28 +413,15 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
         // End of refinement 
         // ---------------------------------------------------
 		
-		NSDictionary *mySelectedAttributes = [myTextView selectedTextAttributes];
-		NSMutableDictionary *newSelectedAttributes = [NSMutableDictionary dictionaryWithDictionary: mySelectedAttributes];
-        
-        /*
-        myRed = [SUD floatForKey: reverseSyncRedKey];
-        myGreen = [SUD floatForKey: reverseSyncGreenKey];
-        myBlue = [SUD floatForKey: reverseSyncBlueKey];
-        thePossiblyYellowColor = [NSColor colorWithCalibratedRed:myRed green:myGreen blue:myBlue alpha:1.00];
-        */
-        
-        [newSelectedAttributes setObject: ReverseSyncColor forKey:NSBackgroundColorAttributeName];
-        
-		// [newSelectedAttributes setObject:[NSColor yellowColor] forKey:@"NSBackgroundColor"];
-		// FIXME: use temporary attributes instead of abusing the text selection
-		[myTextView setSelectedTextAttributes: newSelectedAttributes];
+        // The mark in the color of the theme of the document shown, which may be another than this one.
+        [newDocument applyReverseSyncColorToTextView: myTextView];
 		
         if (foundMatch) {
             [myTextView setSelectedRange: correctedFoundRange];
             [myTextView scrollRangeToVisible: correctedFoundRange];
         }
         else
-            [newDocument toLine: line];
+            [newDocument reverseSyncToLine: line];
         
         if  (! useFullSplitWindow)
             

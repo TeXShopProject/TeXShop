@@ -173,6 +173,7 @@ static void TSSplitToggleItemsFollowSplit(void) { toggles++; }
 - (NSView *)fullSplitPreviewPart { return self.previewPart; }
 - (void)matchBracesForSelectionInTextView:(NSTextView *)view {}
 - (void)colorAfterMarkedTextEnds {}
+- (void)reverseSyncSelectionDidChangeIn:(NSTextView *)aTextView {}
 - (NSTextView *)textView { return textView; }
 METHODS
 @end

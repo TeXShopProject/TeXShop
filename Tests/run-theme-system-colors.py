@@ -36,6 +36,7 @@ repair = source_file(root, 'TSLibraryRepair.m').read_text(encoding='utf-8')
 color_source = source_file(root, 'TSDocument-Color.m').read_text(encoding='latin1')
 document_source = source_file(root, 'TSDocument.m').read_text(encoding='latin1')
 apply_method = method(color_source, '- (void) applySourceSelectionColorToTextView: (NSTextView *)aTextView\n{')
+mark_method = method(color_source, '- (void) applyReverseSyncColorToTextView: (NSTextView *)aTextView\n{')
 end_method = method(color_source, '- (void) endReverseSyncSelection\n{')
 loop_start = color_source.index('    // The selection; a view the reverse sync has marked')
 loop_end = color_source.index('    }\n', loop_start) + len('    }\n')
@@ -79,11 +80,19 @@ __ACCEPTS__
 }
 @property (weak, readonly) NSTextView *reverseSyncTextView;
 @property (strong) NSColor *sourceSelectionColor;
+// The color of the reverse sync's mark, which the theme of the document gives.
+@property (strong) NSColor *reverseSyncColor, *reverseSyncTextColor;
+@property (assign) BOOL reverseSyncNearBackground, reverseSyncNearActiveLine;
+@property (assign) NSRange reverseSyncRange;
+@property BOOL syntaxcolorEntry, blockCursor;
 @end
 @implementation Document
 - (id)textView { return textView; }
+// The selection a sync made is not looked at here.
+- (void)settleReverseSyncRange {}
 __YELLOW__
 __APPLY__
+__MARK__
 __END__
 - (void)applyColors:(NSDictionary *)colorDictionary dark:(BOOL)withDarkColors
 {
@@ -219,6 +228,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSTextView *one = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 100, 40)], *two = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 100, 40)];
         doc->textView1 = one; doc->textView2 = two; doc->textView = one;
         NSDictionary *greenTheme = @{selectionSwitch: @NO, TSThemeSelectionKey: green}, *redTheme = @{selectionSwitch: @NO, TSThemeSelectionKey: red};
+        doc.reverseSyncColor = NSColor.yellowColor;
         [doc applyColors:greenTheme dark:NO];
         REQUIRE(SameRGB(one.selectedTextAttributes[NSBackgroundColorAttributeName], NSColor.greenColor) && SameRGB(two.selectedTextAttributes[NSBackgroundColorAttributeName], NSColor.greenColor));
         // The reverse sync marks the part in use (as -[TSDocument(SyncTeX) ...] does).
@@ -230,11 +240,41 @@ int main(int argc, char **argv) { @autoreleasepool {
         [doc applyColors:redTheme dark:NO];
         REQUIRE([one.selectedTextAttributes[NSBackgroundColorAttributeName] isEqual:NSColor.yellowColor]);
         REQUIRE(SameRGB(two.selectedTextAttributes[NSBackgroundColorAttributeName], NSColor.redColor));
+        // A theme with another color for the mark: the marked part takes it, the other part keeps the selection.
+        doc.reverseSyncColor = NSColor.orangeColor;
+        [doc applyColors:redTheme dark:NO];
+        REQUIRE([one.selectedTextAttributes[NSBackgroundColorAttributeName] isEqual:NSColor.orangeColor]);
+        REQUIRE(SameRGB(two.selectedTextAttributes[NSBackgroundColorAttributeName], NSColor.redColor));
+        // The document's mark and the color of the text on it (both set with the theme's colors, run-document-theme-colors.py).
+        doc.reverseSyncColor = NSColor.yellowColor;
+        doc.reverseSyncTextColor = NSColor.blackColor;
         [doc endReverseSyncSelection];
         REQUIRE(![doc textSelectionYellow] && doc.reverseSyncTextView == nil);
         REQUIRE(SameRGB(one.selectedTextAttributes[NSBackgroundColorAttributeName], NSColor.redColor));
         // The system's selection comes back the same way.
         [doc applyColors:@{} dark:NO];
+        // The mark gives the selection its background and its text the one of black and white that reads on it, also
+        // under the system's selection, whose text color goes with the system's background only; other attributes stay.
+        REQUIRE(one.selectedTextAttributes[NSForegroundColorAttributeName] == NSColor.selectedTextColor);
+        NSMutableDictionary *underlined = [one.selectedTextAttributes mutableCopy];
+        underlined[NSUnderlineStyleAttributeName] = @1;
+        one.selectedTextAttributes = underlined;
+        [doc applyReverseSyncColorToTextView:one];
+        REQUIRE([one.selectedTextAttributes[NSBackgroundColorAttributeName] isEqual:NSColor.yellowColor]);
+        REQUIRE(one.selectedTextAttributes[NSForegroundColorAttributeName] == doc.reverseSyncTextColor && SameRGB(doc.reverseSyncTextColor, NSColor.blackColor));
+        REQUIRE([one.selectedTextAttributes[NSUnderlineStyleAttributeName] isEqual:@1]);
+        // Marked under the system's selection, then a theme with a selection of its own: the same as marked under it.
+        NSTextView *inUse = doc->textView;
+        doc->textView = one;
+        [doc setTextSelectionYellow:YES];
+        [doc applyReverseSyncColorToTextView:one];
+        [doc applyColors:redTheme dark:NO];
+        REQUIRE([one.selectedTextAttributes[NSBackgroundColorAttributeName] isEqual:NSColor.yellowColor]);
+        REQUIRE(one.selectedTextAttributes[NSForegroundColorAttributeName] == doc.reverseSyncTextColor && SameRGB(doc.reverseSyncTextColor, NSColor.blackColor));
+        [doc endReverseSyncSelection];
+        REQUIRE(SameRGB(one.selectedTextAttributes[NSBackgroundColorAttributeName], NSColor.redColor));
+        [doc applyColors:@{} dark:NO];
+        doc->textView = inUse;
         [doc setTextSelectionYellow:YES];
         TSThemeSetSelectionColor(two, NSColor.yellowColor);
         doc->textView = one;
@@ -313,6 +353,7 @@ def bundled():
 def run(parts, label):
     program = (PROGRAM.replace('__READERS__', '\n'.join(parts['readers'])).replace('__STORE__', parts['store'])
                .replace('__ACCEPTS__', parts['accepts']).replace('__YELLOW__', parts['yellow']).replace('__APPLY__', parts['apply'])
+               .replace('__MARK__', parts['mark'])
                .replace('__END__', parts['end']).replace('__LOOP__', parts['loop']))
     with tempfile.TemporaryDirectory(prefix='texshop-theme-system-colors-') as folder:
         folder = Path(folder)
@@ -334,9 +375,10 @@ def run(parts, label):
 fragments = [('complete method:' + s, support, m) for s, m in zip(signatures, readers)]
 fragments += [('complete method:themeStore', settings, store_method), ('complete method:themeListAcceptsData', settings, accepts_method),
               ('complete method:applySourceSelectionColorToTextView', color_source, apply_method), ('complete method:endReverseSyncSelection', color_source, end_method),
+              ('complete method:applyReverseSyncColorToTextView', color_source, mark_method),
               ('statement span:selection of the views', color_source, selection_loop)]
 parts = {'readers': readers, 'store': store_method, 'accepts': accepts_method, 'repair': repair, 'header': header,
-         'yellow': yellow_methods, 'apply': apply_method, 'end': end_method, 'loop': selection_loop}
+         'yellow': yellow_methods, 'apply': apply_method, 'mark': mark_method, 'end': end_method, 'loop': selection_loop}
 bundled()
 result = run(parts, 'production')
 print(result.stdout, end='')
@@ -351,9 +393,13 @@ if '--mutations' in sys.argv:
         'switches counted as entries': ('store', '            if ([key isEqual:@"Title"] || TSThemeIsSystemColorSwitch(key)) continue;', '            if ([key isEqual:@"Title"]) continue;'),
         'no system selection': ('readers', '        return NSColor.selectedTextBackgroundColor;\n', ''),
         'the part in use given back its color': ('end', 'self.reverseSyncTextView ?: [self textView]', '[self textView]'),
-        'the marked part recolored by a theme': ('loop', 'if (!([self textSelectionYellow] && view == self.reverseSyncTextView))', 'if (YES)'),
+        'the marked part recolored by a theme': ('loop', 'if ([self textSelectionYellow] && view == self.reverseSyncTextView)', 'if (NO)'),
+        'the mark keeps the color of the former theme': ('loop', '        [self applySourceSelectionColorToTextView: view];\n        if ([self textSelectionYellow] && view == self.reverseSyncTextView)\n            [self applyReverseSyncColorToTextView: view];',
+                                                         '        if (!([self textSelectionYellow] && view == self.reverseSyncTextView))\n            [self applySourceSelectionColorToTextView: view];'),
+        'the system text color on the mark': ('mark', '        attributes[NSForegroundColorAttributeName] = textColor;\n', '        (void)textColor;\n'),
+        'the mark replaces the other attributes of the selection': ('mark', '[NSMutableDictionary dictionaryWithDictionary: aTextView.selectedTextAttributes ?: @{}]', '[NSMutableDictionary dictionary]'),
         'the marked part not kept': ('yellow', '_reverseSyncTextView = value ? textView : nil;', '(void)value;'),
-        'an earlier mark left': ('yellow', '\t\tTSThemeSetSelectionColor(marked, self.sourceSelectionColor);\n', '\t\t;\n'),
+        'an earlier mark left': ('yellow', '\t\t[self applySourceSelectionColorToTextView: marked];\n', '\t\t;\n'),
         'the system text color under a theme selection': ('header', '        [attributes removeObjectForKey:NSForegroundColorAttributeName];', '        ;'),
         'no system text color under the system selection': ('header', '        attributes[NSForegroundColorAttributeName] = NSColor.selectedTextColor;', '        ;'),
     }
