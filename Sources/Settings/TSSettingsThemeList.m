@@ -3,6 +3,8 @@
 #import "TSThemeFileStore.h"
 #import "TSSettingsThemePreview.h"
 #import "TSListBottomBar.h"
+#include <fcntl.h>
+#include <unistd.h>
 
 static const NSInteger TSThemeListVisibleRows = 8;
 static const CGFloat TSThemeListRowHeight = 24;
@@ -52,8 +54,14 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
 @property BOOL typedNameTookSpace;
 /// Where the list was scrolled to when the sample was placed.
 @property NSPoint previewScrollOrigin;
+/// The clip views around the list (Settings scrolls its pane), and where they were scrolled to when the sample was
+/// placed.
+@property (copy) NSArray<NSClipView *> *outerClips;
+@property (copy) NSArray<NSValue *> *outerOriginsAtPreview;
 /// The theme that the name just taken from the list renamed, and its new name.
 @property (copy, nullable) NSString *renamedFrom, *renamedTo;
+/// While a sample is shown: what tells of changes to its theme's file.
+@property (strong, nullable) dispatch_source_t fileWatch;
 - (void)tableWillHandleKey:(NSEvent *)event;
 - (void)tableDidHandleKey:(NSEvent *)event;
 @end
@@ -117,7 +125,13 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
     _owner = owner;
     _text = [text copy];
     _titles = @[];
+    _outerClips = @[];
+    _outerOriginsAtPreview = @[];
     _preview = [TSSettingsThemePreview new];
+    __weak TSSettingsThemeList *weakSelf = self;
+    _preview.sampleDidClose = ^{
+        [weakSelf stopWatchingFile];
+    };
     [self buildView];
     return self;
 }
@@ -236,6 +250,7 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
 {
     [NSNotificationCenter.defaultCenter removeObserver:self];
     [_preview close];
+    [self stopWatchingFile];
 }
 
 #pragma mark State
@@ -646,8 +661,69 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     }
     BOOL currentLine = [owner respondsToSelector:@selector(themeListHighlightsCurrentLine)] && owner.themeListHighlightsCurrentLine;
     self.previewScrollOrigin = table.enclosingScrollView.contentView.bounds.origin;
+    [self observeOuterScrolling];
+    self.outerOriginsAtPreview = [self outerScrollOrigins];
     [self.preview showTitle:title colors:colors style:[owner themeListStyleForColors:colors] highlightsCurrentLine:currentLine
              relativeToRect:rect ofView:table];
+    [self watchFileOfTitle:title];
+}
+
+/// While its sample is shown, the file of the theme is watched: something else may write into it, replace it (as an
+/// atomic save does: the file watched is then deleted), rename it or delete it, with Settings in front. Only that
+/// file is watched, so a change to another file of the folder is not heard. The source of the events is made anew
+/// with each sample shown and after each change, for the file that has the name then; it stops when the sample
+/// closes.
+- (void)watchFileOfTitle:(NSString *)title
+{
+    [self stopWatchingFile];
+    if (!TSThemeListSameTitle(self.preview.shownTitle, title)) return;
+    NSURL *_Nullable url = [self.store URLForTitle:title];
+    const char *_Nullable path = url.fileSystemRepresentation;
+    int descriptor = path != NULL ? open(path, O_EVTONLY | O_CLOEXEC) : -1;
+    if (descriptor < 0) return;
+    dispatch_source_t _Nullable created = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, (uintptr_t)descriptor,
+        DISPATCH_VNODE_WRITE | DISPATCH_VNODE_EXTEND | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE, dispatch_get_main_queue());
+    if (created == nil) {
+        close(descriptor);
+        return;
+    }
+    dispatch_source_t source = created;
+    __weak TSSettingsThemeList *weakSelf = self;
+    NSString *watched = [title copy];
+    dispatch_source_set_event_handler(source, ^{
+        [weakSelf themeFileChangedForTitle:watched];
+    });
+    dispatch_source_set_cancel_handler(source, ^{
+        close(descriptor);
+    });
+    self.fileWatch = source;
+    dispatch_resume(source);
+}
+
+- (void)stopWatchingFile
+{
+    dispatch_source_t _Nullable watch = self.fileWatch;
+    self.fileWatch = nil;
+    if (watch == nil) return;
+    dispatch_source_t source = watch;
+    dispatch_source_cancel(source);
+}
+
+/// The file of `title` has changed. A change that comes after its sample has given way to another is not that
+/// sample's. A theme whose file is gone under its name (renamed or deleted) closes its sample; one with other colors
+/// shows them; a file that cannot be read as a theme now (being written) waits for its next change.
+- (void)themeFileChangedForTitle:(NSString *)title
+{
+    if (!TSThemeListSameTitle(self.preview.shownTitle, title)) return;
+    if (!TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {
+        [self.preview close];
+        return;
+    }
+    [self watchFileOfTitle:title];
+    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];
+    NSDictionary<NSString *, id> *_Nullable shown = self.preview.shownColors;
+    if (read == nil || [read isEqualToDictionary:shown ?: @{}]) return;
+    [self showPreviewOfTitle:title bringingRowIntoView:NO];
 }
 
 /// While a sample is shown, it is the selected theme's, beside its row, in the colors its file has now. It does not
@@ -714,6 +790,39 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     if (self.handlingKey || self.preview.shownTitle == nil) return;
     NSPoint origin = self.tableView.enclosingScrollView.contentView.bounds.origin;
     if (!NSEqualPoints(origin, self.previewScrollOrigin)) [self.preview close];
+}
+
+/// The row moves away from the sample also when a view around the list scrolls (the pane of Settings): those clip
+/// views are looked up again each time a sample is placed, wherever the list stands then.
+- (void)observeOuterScrolling
+{
+    for (NSClipView *clip in self.outerClips)
+        [NSNotificationCenter.defaultCenter removeObserver:self name:NSViewBoundsDidChangeNotification object:clip];
+    NSMutableArray<NSClipView *> *clips = [NSMutableArray array];
+    NSClipView *_Nullable inner = self.tableView.enclosingScrollView.contentView;
+    for (NSView *_Nullable view = self.view.superview; view != nil; view = view.superview) {
+        NSClipView *_Nullable found = [view isKindOfClass:NSClipView.class] ? (NSClipView *)view : nil;
+        if (found == nil || found == inner) continue;
+        NSClipView *clip = found;
+        clip.postsBoundsChangedNotifications = YES;
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(outerDidScroll:) name:NSViewBoundsDidChangeNotification object:clip];
+        [clips addObject:clip];
+    }
+    self.outerClips = clips;
+}
+
+- (NSArray<NSValue *> *)outerScrollOrigins
+{
+    NSMutableArray<NSValue *> *origins = [NSMutableArray array];
+    for (NSClipView *clip in self.outerClips) [origins addObject:[NSValue valueWithPoint:clip.bounds.origin]];
+    return origins;
+}
+
+- (void)outerDidScroll:(NSNotification *)notification
+{
+    // A key the table handles may scroll the pane to bring a row into view: the sample is placed again after it.
+    if (self.preview.shownTitle == nil || self.handlingKey) return;
+    if (![[self outerScrollOrigins] isEqualToArray:self.outerOriginsAtPreview]) [self.preview close];
 }
 
 - (IBAction)toggleQuickLook:(nullable id)sender

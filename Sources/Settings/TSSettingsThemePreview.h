@@ -34,6 +34,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (readonly, strong, nullable) NSPopover *popover;
 /// The view of the sample shown, in the popover; nil while none is.
 @property (readonly, strong, nullable) NSTextView *shownSample;
+/// The colors the sample shown was made with; nil while none is.
+@property (readonly, copy, nullable) NSDictionary<NSString *, id> *shownColors;
+/// Called when the sample shown goes away: by -close, or when the popover closes by itself.
+@property (copy, nullable) void (^sampleDidClose)(void);
 
 /// Shows the sample of the theme `title` at the trailing side of `rect` in `view`, in place of the sample shown, if
 /// any. The sample of the same theme with the same colors only moves to `rect`; with other colors (its file was

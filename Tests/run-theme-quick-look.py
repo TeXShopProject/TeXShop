@@ -22,9 +22,13 @@ Checked:
   the Space bar shows and closes the sample of the selected row, and is part of a name typed to select its row while
   one is being typed (AppKit's own pause ends the name, and a shorter one does not); Escape closes the sample; with the arrow keys the sample
   follows the selection, also while the list scrolls for them, and has the colors its file has then; a key that only
-  scrolls the list (End) closes it; Return and Rename, which begin the editing of a name, close it; scrolling the
+  scrolls the list (End) closes it, and so does scrolling the pane around the list (not news from it that it did
+  not scroll); Return and Rename, which begin the editing of a name, close it; scrolling the
   list, reading it again, saving, renaming or losing the theme shown, hiding the list and taking it out of its window
-  close it.
+  close it; while it is shown, with no key pressed, the file of its theme is watched and nothing else: written into or
+  replaced with other colors, the sample has them; with the same colors, or while it cannot be read, it stays; renamed
+  or deleted elsewhere, it closes; a change heard after another sample was shown is not taken for it; a sample
+  closed, also by the popover itself, no longer watches the file (no file of the folder is open).
 
 The list stands in a window that is never put on screen, the popover is never shown (the preview asks NSPopover, whose
 method that shows it is replaced in the test by one that notes what was asked), and the settings stay in memory.
@@ -77,6 +81,17 @@ MUTATIONS = {
     'a rename leaves the sample': (LIST, '    [self.owner themeListDidChangeTitle:oldTitle to:newTitle];\n    [self.preview close];\n', '    [self.owner themeListDidChangeTitle:oldTitle to:newTitle];\n'),
     'saved colors leave the sample': (LIST, '    if (TSThemeListSameTitle(self.preview.shownTitle, title)) [self.preview close];\n    [self.tableView reloadDataForRowIndexes:', '    [self.tableView reloadDataForRowIndexes:'),
     'the sample stays when the list leaves its window': (LIST, '    if (newWindow == nil) [self.list.preview close];', '    (void)newWindow;'),
+    'the file of the theme shown is not watched': (LIST, '             relativeToRect:rect ofView:table];\n    [self watchFileOfTitle:title];\n', '             relativeToRect:rect ofView:table];\n'),
+    'the watch hears no replacement, rename or deletion': (LIST, 'DISPATCH_VNODE_WRITE | DISPATCH_VNODE_EXTEND | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE', 'DISPATCH_VNODE_WRITE | DISPATCH_VNODE_EXTEND'),
+    'the watch stays on the file replaced': (LIST, '    [self watchFileOfTitle:title];\n    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];', '    NSDictionary<NSString *, id> *_Nullable read = [self.store readTitle:title];'),
+    'a theme renamed or deleted elsewhere keeps its sample': (LIST, '    if (!TSThemeListSameTitle([self.store existingTitleForTitle:title], title)) {\n        [self.preview close];\n        return;\n    }\n', ''),
+    'a late change of another theme is taken for the sample shown': (LIST, '- (void)themeFileChangedForTitle:(NSString *)title\n{\n    if (!TSThemeListSameTitle(self.preview.shownTitle, title)) return;\n', '- (void)themeFileChangedForTitle:(NSString *)title\n{\n'),
+    'the same colors make the sample anew': (LIST, '    if (read == nil || [read isEqualToDictionary:shown ?: @{}]) return;', '    if (read == nil) return;'),
+    'a file being written closes the sample': (LIST, '    if (read == nil || [read isEqualToDictionary:shown ?: @{}]) return;', '    if (read == nil) {\n        [self.preview close];\n        return;\n    }\n    if ([read isEqualToDictionary:shown ?: @{}]) return;'),
+    'the watch stays after the sample closes': (LIST, '        [weakSelf stopWatchingFile];\n    };', '    };'),
+    'the popover closing by itself is not told': (PREVIEW, '    if (shown && didClose != nil) didClose();\n', ''),
+    'the views around the list are not heard': (LIST, '    [self observeOuterScrolling];\n', ''),
+    'any news from the pane closes the sample': (LIST, '    if (![[self outerScrollOrigins] isEqualToArray:self.outerOriginsAtPreview]) [self.preview close];', '    [self.preview close];'),
     'the popover is not shown': (PREVIEW, '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];\n', ''),
     'the popover is at another side': (PREVIEW, '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxX];', '    [popover showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMaxY];'),
     'the popover stays at a click elsewhere': (PREVIEW, '        popover.behavior = NSPopoverBehaviorTransient;\n', ''),
