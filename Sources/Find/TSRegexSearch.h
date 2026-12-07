@@ -74,18 +74,12 @@ NS_SWIFT_NAME(RegexSearch)
                              didWrap:(nullable BOOL *)didWrap
     NS_SWIFT_NAME(rangeToSelect(among:forward:acceptsSelection:wrapAround:didWrap:));
 
-/// Replace: what to put in place of the first selected range when it is a match of a search of the whole text, as
-/// `-replacementOfMatchAtIndex:of:withTemplate:` gives it; else as `-replacementInSelectionWithTemplate:` gives it.
-/// It searches the whole text: the panel, which knows the match it selected, uses the other two.
+/// Replace: what to put in place of the first selected range. When it is a match of a search of the whole text, that
+/// match with the groups the search found and OgreKit's \- from the end of the match before (as Replace All);
+/// else as `-replacementInSelectionWithTemplate:` gives it. It searches the whole text: the panel, which knows the
+/// match it selected and its groups, uses the other two.
 - (nullable TSRegexFindReplacement *)replacementOfSelectedMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
     NS_SWIFT_NAME(replacementOfSelectedMatch(template:));
-
-/// Replace of `matches[index]`, one of the matches of a search of the whole text (as Find All gives them, in order),
-/// with the groups and the text since the match before (OgreKit's \-) that it has there. Nil when the text does not
-/// have that match.
-- (nullable TSRegexFindReplacement *)replacementOfMatchAtIndex:(NSUInteger)index of:(NSArray<NSValue *> *)matches
-                                                  withTemplate:(TSRegexReplacementTemplate *)replacementTemplate
-    NS_SWIFT_NAME(replacementOfMatch(at:of:template:));
 
 /// Replace of a match whose groups are known, as Find All listed them: `ranges[0]` is the match, `ranges[k]` group k
 /// ({NSNotFound, 0} when it did not take part). `previousMatchEnd` is where OgreKit's \- starts.

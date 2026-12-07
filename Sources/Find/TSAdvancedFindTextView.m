@@ -150,6 +150,19 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
         TSLastTargetTextView = nil;
 }
 
++ (void)noteChosenTextView:(NSTextView *)textView
+{
+    NSWindow *window = textView.window;
+    if (window.firstResponder != textView && textView.acceptsFirstResponder)
+        [window makeFirstResponder:textView];
+    TSLastTargetTextView = textView;
+}
+
++ (nullable NSTextView *)lastTargetTextView
+{
+    return TSLastTargetTextView;
+}
+
 + (nullable NSTextView *)targetTextView
 {
     if (TSTestTargetTextView)

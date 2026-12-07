@@ -914,6 +914,20 @@ static void TestLargeDocument(void)
         BOOL replacedOlder = [finder performAction:TSAdvancedFindActionReplace inTextView:older.upper];
         Check(listedOlder && !replacedOlder && [older.storage.string isEqualToString:@"a b"],
               [NSString stringWithFormat:@"a row of an older search is not replaced as a match (%@)", older.storage.string]);
+        // A row makes its text view the one the panel acts on: the focus of its window, and the last target (not the
+        // other part of the split, nor the document used last).
+        TestDocument *split = [[TestDocument alloc] initWithText:@"dog dog"];
+        TestDocument *other = [[TestDocument alloc] initWithText:@"B dog"];
+        finder.settings.findString = @"dog";
+        finder.settings.replaceString = @"cat";
+        BOOL listedSplit = TSTestPerform(finder, TSAdvancedFindActionFindAll, split.upper) && rowPanel.resultsView.results.items.count == 2;
+        [split.window makeFirstResponder:split.lower];
+        split.lower.selectedRange = NSMakeRange(4, 3);
+        [other.window makeFirstResponder:other.upper];
+        [TSAdvancedFindController noteKeyWindowChange:other.window];
+        [rowPanel.resultsView showItemAtRow:0];
+        Check(listedSplit && split.window.firstResponder == split.upper && TSAdvancedFindController.lastTargetTextView == split.upper,
+              @"a row makes its own text view the target of the panel");
     }
 
     // About 8 MB with 200000 matches, through the controller and the panel's list: the search, the list and its

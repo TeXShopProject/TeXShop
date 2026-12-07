@@ -16,7 +16,7 @@ find_dir = root / 'Sources/Find'
 frameworks = root / 'Frameworks'
 
 MUTATIONS = {
-    'the empty match at the end of the text is searched from where it is': ('TSRegexSearch.m', 'if (wanted.length == 0 && wanted.location == self.string.length)\n        return', 'if (NO)\n        return'),
+    'a selected match is replaced without the groups the whole text gives it': ('TSRegexSearch.m', '        [ranges addObject:[NSValue valueWithRange:group[k]]];', '        [ranges addObject:[NSValue valueWithRange:NSMakeRange(NSNotFound, 0)]];'),
     'the groups given are not used': ('TSRegexSearch.m', 'NSTextCheckingResult *_Nullable result = [self.pattern resultWithRanges:ranges];', 'NSTextCheckingResult *_Nullable result = nil;'),
     'yen signs are kept': ('TSRegexFindPattern.m', 'if (!(options & TSRegexFindYenIsBackslash) ||', 'if (YES ||'),
     'escaped digits are text': ('TSRegexReplacementTemplate.m', 'if (TSIsDigit(n)) {', 'if (NO) {'),
@@ -29,11 +29,8 @@ MUTATIONS = {
     'named groups are ignored': ('TSRegexReplacementTemplate.m', 'if (result && [self.groupNames containsObject:token.text])', 'if (NO)'),
     'whole words are not checked': ('TSRegexFindPattern.m', 'if (wholeWord && ![self isWholeWordMatch:found inString:string]) {', 'if (NO) {'),
     'empty matches are kept': ('TSRegexFindPattern.m', 'if (match.length == 0 && skipsEmpty)', 'if (NO)'),
-    '\\- of a match found starts at the match': ('TSRegexSearch.m', 'NSUInteger previousEnd = index > 0 ? NSMaxRange(matches[index - 1].rangeValue) : 0;', 'NSUInteger previousEnd = match.location;'),
+    '\\- of a match found starts at the match': ('TSRegexSearch.m', 'NSUInteger previousEnd = index > 0 ? NSMaxRange(matches[index - 1].rangeValue) : 0;', 'NSUInteger previousEnd = selection.location;'),
     'a caret made by hand is searched': ('TSRegexSearch.m', '    if (selection.length == 0)\n        return nil;\n    __block NSRange first', '    __block NSRange first'),
-    'a \\G is missed before a combining mark': ('TSRegexFindPattern.m', 'NSUInteger length = pattern.length;', 'NSUInteger length = [pattern containsString:@"\\\\G"] ? pattern.length : 0;'),
-    'a backslash before G is \\G': ('TSRegexFindPattern.m', 'if (backslashes % 2 == 1)', 'if (backslashes > 0)'),
-    'a \\G match is taken without the match before it': ('TSRegexSearch.m', 'searchedFrom:earlier.location firstFinding:earlier result:result]', 'searchedFrom:earlier.location firstFinding:NSMakeRange(NSNotFound, 0) result:result]'),
     'an emptied selection makes a skipped rule': ('TSRegexMultipleReplace.m', 'if (error && !emptied)', 'if (error)'),
     'search does not wrap': ('TSRegexSearch.m', '    if (!wrapAround || matches.count == 0)\n', '    if (matches.count == 0)\n'),
     'no memory gives an empty text': ('TSRegexReplaceAllResult.m', '    if (!buffer) {\n        if (error)\n            *error = TSNoMemoryError();\n        return nil;\n    }', '    if (!buffer)\n        return @"";'),

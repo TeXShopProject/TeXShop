@@ -546,7 +546,7 @@ int main(void)
             TSRegexSearch *search = [[TSRegexSearch alloc] initWithString:text pattern:Pattern(find, R) selectedRanges:@[[NSValue valueWithRange:match]] inSelection:NO error:NULL];
             NSArray<NSValue *> *all = [search findAllWithCancellation:nil];
             NSUInteger index = [all indexOfObject:[NSValue valueWithRange:match]];
-            return index == NSNotFound ? nil : [search replacementOfMatchAtIndex:index of:all withTemplate:icu(search, template)];
+            return index == NSNotFound ? nil : [search replacementOfSelectedMatchWithTemplate:icu(search, template)];
         };
         Check([atIndex(@" a-b", @"\\G(a-|b)|[ab]", NSMakeRange(3, 1), @"<$1>") isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 1) string:@"<>"]]
               && [atIndex(@"e\u0301a", @"e|(?<=\\G\u0301)(a)|a", NSMakeRange(2, 1), @"<$1>") isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(2, 1) string:@"<a>"]]
@@ -559,12 +559,23 @@ int main(void)
             TSRegexSearch *search = [[TSRegexSearch alloc] initWithString:text pattern:Pattern(find, options)
                                                            selectedRanges:@[[NSValue valueWithRange:NSMakeRange(text.length, 0)]] inSelection:NO error:NULL];
             NSArray<NSValue *> *all = [search findAllWithCancellation:nil];
-            return [search replacementOfMatchAtIndex:all.count - 1 of:all withTemplate:icu(search, @"<$1:$2>")];
+            return NSEqualRanges(all.lastObject.rangeValue, NSMakeRange(text.length, 0)) ? [search replacementOfSelectedMatchWithTemplate:icu(search, @"<$1:$2>")] : nil;
         };
         Check([atEnd(@"a", @"\\b(?<=(a))|(?<=(a))", R).string isEqualToString:@"<a:>"]
               && [atEnd(@"a ", @"^|\\b(?<=(.))|(?<=(.))", R | TSRegexFindAnchorsMatchLines).string isEqualToString:@"<: >"],
               [NSString stringWithFormat:@"the empty match at the end of the text has the groups of the whole text (%@, %@)",
                atEnd(@"a", @"\\b(?<=(a))|(?<=(a))", R).string, atEnd(@"a ", @"^|\\b(?<=(.))|(?<=(.))", R | TSRegexFindAnchorsMatchLines).string]);
+        // ICU gives a match other groups when its search starts at the match (\b read otherwise at the start of a
+        // search): a match that a search selected keeps the groups the search of the whole text found.
+        TSRegexFindReplacement *(^selectedIn)(NSString *, NSString *, NSRange) = ^TSRegexFindReplacement *(NSString *text, NSString *find, NSRange match) {
+            TSRegexSearch *search = [[TSRegexSearch alloc] initWithString:text pattern:Pattern(find, R | TSRegexFindAnchorsMatchLines)
+                                                           selectedRanges:@[[NSValue valueWithRange:match]] inSelection:NO error:NULL];
+            return [search replacementOfSelectedMatchWithTemplate:icu(search, @"<$1:$2>")];
+        };
+        TSRegexFindReplacement *atTheEnd = selectedIn(@"aba", @"(\\X)\\b|(\\X)", NSMakeRange(2, 1));
+        TSRegexFindReplacement *inTheMiddle = selectedIn(@"xa!", @"(?=(.)(?=\\X\\b)).|(.)", NSMakeRange(1, 1));
+        Check([atTheEnd.string isEqualToString:@"<a:>"] && [inTheMiddle.string isEqualToString:@"<:a>"],
+              [NSString stringWithFormat:@"a match keeps the groups of the search of the whole text (%@, %@)", atTheEnd.string, inTheMiddle.string]);
         // A row of Find All gives its groups as it was listed: no search.
         {
             TSRegexSearch *listed = [[TSRegexSearch alloc] initWithString:@"a b" pattern:Pattern(@"\\G(b)|(b)", R)
@@ -583,10 +594,6 @@ int main(void)
                   && [byName.string isEqualToString:@"<b>"] && [dashed.string isEqualToString:@"< >"],
                   [NSString stringWithFormat:@"a match with its groups given is replaced with them (%@, %@, %@)", fromRow.string, byName.string, dashed.string]);
         }
-        Check(Pattern(@"\\G", R).dependsOnPreviousMatch && Pattern(@"\\\\\\G", R).dependsOnPreviousMatch && Pattern(@"(?<=\\G\u0301)a", R).dependsOnPreviousMatch
-              && Pattern(@"¥G", R | TSRegexFindYenIsBackslash).dependsOnPreviousMatch
-              && !Pattern(@"\\\\Gamma|\\bG\\b", R).dependsOnPreviousMatch && !Pattern(@"\\G", 0).dependsOnPreviousMatch,
-              @"\\G is told from a backslash and G, also before a combining mark and as ¥G");
         // A selection made by hand: the first match inside it, as a search of it reads it; nothing for a caret.
         TSRegexSearch *handG = [[TSRegexSearch alloc] initWithString:@" a-b" pattern:Pattern(@"\\G(a-|b)|[ab]", R)
                                                        selectedRanges:@[[NSValue valueWithRange:NSMakeRange(3, 1)]] inSelection:NO error:NULL];

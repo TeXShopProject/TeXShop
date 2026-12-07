@@ -844,10 +844,17 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
         }
         // The matches of the whole text, unchanged since: Find Next and a row of the list go on with them.
         if (!find.isInSelection && edits.count == 0) {
+            NSUInteger groupCount = find.pattern.numberOfCaptureGroups;
             NSMutableArray<NSValue *> *ranges = [NSMutableArray arrayWithCapacity:items.count];
-            for (TSAdvancedFindResultItem *item in items)
+            NSMutableData *groups = [NSMutableData dataWithCapacity:items.count * groupCount * sizeof(NSRange)];
+            for (TSAdvancedFindResultItem *item in items) {
                 [ranges addObject:item.foundRanges.firstObject ?: [NSValue valueWithRange:item.currentRange]];
-            [[TSAdvancedFindMatchCache cacheForTextStorage:storage] setMatches:ranges forKey:TSMatchCacheKey(find)];
+                for (NSUInteger k = 1; k <= groupCount; k++) {
+                    NSRange group = k < item.foundRanges.count ? item.foundRanges[k].rangeValue : NSMakeRange(NSNotFound, 0);
+                    [groups appendBytes:&group length:sizeof group];
+                }
+            }
+            [[TSAdvancedFindMatchCache cacheForTextStorage:storage] setMatches:ranges groupRanges:groups forKey:TSMatchCacheKey(find)];
         }
         TSAdvancedFindResults *results = [[TSAdvancedFindResults alloc] initWithTextStorage:storage find:find findString:findString items:items];
         [results followEdits:edits];

@@ -272,6 +272,8 @@ static TSAdvancedFindPanelController *TSSharedPanelController;
     __weak typeof(self) weakSelf = self;
     self.resultsView.closeHandler = ^{ [weakSelf hideResults]; };
     self.resultsView.matchShownHandler = ^(NSTextView *textView, TSAdvancedFindResults *results, TSAdvancedFindResultItem *item) {
+        // Replace goes to the text view of the row, not to the document used last.
+        [TSAdvancedFindController noteChosenTextView:textView];
         [weakSelf.findController noteItem:item ofResults:results inTextView:textView];
     };
 

@@ -24,7 +24,8 @@ KEYS = ['FindAll', 'FindAllTip', 'Results.Close', 'Results.Count', 'Results.Find
         'Results.CountStale', 'Results.Text']
 
 MUTATIONS = {
-    'a row is replaced without the groups it was listed with': ('TSAdvancedFindController.m', '    if (selected.groups)\n', '    if (NO)\n'),
+    'a row is replaced without the groups it was listed with': ('TSAdvancedFindController.m', '[self keepMatch:item.foundRanges previousEnd:', '[self keepMatch:[item.foundRanges subarrayWithRange:NSMakeRange(0, 1)] previousEnd:'),
+    'a row leaves the target of the panel as it was': ('TSAdvancedFindPanelController.m', '        [TSAdvancedFindController noteChosenTextView:textView];\n', ''),
     'a row of an older search is taken as a match': ('TSAdvancedFindController.m', '|| !find || ![TSMatchKey(results.pattern, results.lineEnding) isEqualToString:TSMatchCacheKey(find)]', '|| !find'),
     'a row does not select its match for Replace': ('TSAdvancedFindResultsView.m', '    if (results && self.matchShownHandler)\n', '    if (NO)\n'),
     'Find All notes nothing in the recent searches (#94)': ('TSAdvancedFindController+Tasks.m', '    [self.settings noteFindString];\n    NSString *findString', '    NSString *findString'),

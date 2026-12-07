@@ -324,23 +324,6 @@ static inline BOOL TSIsQuickCharacter(unichar c)
     return self.regex != nil;
 }
 
-- (BOOL)dependsOnPreviousMatch
-{
-    // \G after an odd number of backslashes, read unit by unit (not as characters: a combining mark may follow it).
-    NSString *pattern = self.regex.pattern ?: @"";
-    NSUInteger length = pattern.length;
-    for (NSUInteger i = 1; i < length; i++) {
-        if ([pattern characterAtIndex:i] != 'G')
-            continue;
-        NSUInteger backslashes = 0;
-        while (backslashes < i && [pattern characterAtIndex:i - 1 - backslashes] == '\\')
-            backslashes++;
-        if (backslashes % 2 == 1)
-            return YES;
-    }
-    return NO;
-}
-
 - (NSUInteger)numberOfCaptureGroups
 {
     return self.regex.numberOfCaptureGroups;

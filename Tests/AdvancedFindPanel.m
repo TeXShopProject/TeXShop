@@ -341,6 +341,51 @@ static void TestController(void)
         finder.settings.replaceString = @"Z";
         [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:put.upper];
         Check([put.storage.string isEqualToString:@" Zaba"], [NSString stringWithFormat:@"the text put in, selected again by hand, is replaced in (%@)", put.storage.string]);
+        // A drag that ends where the search left the caret is a selection made by hand too.
+        TestDocument *dragged = [[TestDocument alloc] initWithText:@" ab"];
+        finder.settings.findString = @"(?=ab)";
+        finder.settings.replaceString = @"X";
+        dragged.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:dragged.upper];
+        [dragged.upper setSelectedRange:NSMakeRange(1, 1) affinity:NSSelectionAffinityDownstream stillSelecting:YES];
+        [dragged.upper setSelectedRange:NSMakeRange(1, 0) affinity:NSSelectionAffinityDownstream stillSelecting:NO];
+        beepsBefore = quiet;
+        Check(![finder performAction:TSAdvancedFindActionReplace inTextView:dragged.upper] && quiet == beepsBefore + 1 && [dragged.storage.string isEqualToString:@" ab"],
+              [NSString stringWithFormat:@"a drag back to the caret the search left is a caret made by hand (%@)", dragged.storage.string]);
+        // A recent search chosen and then the one before it again: the match found before is not kept. The options
+        // set again unchanged (another switch of the panel) keep it.
+        TestDocument *recalled = [[TestDocument alloc] initWithText:@" ab"];
+        recalled.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:recalled.upper];
+        TSRegexFindOptions options = finder.settings.options;
+        [finder.settings restoreRecentSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"z" replaceString:@"X" options:options replacementSyntax:TSRegexReplacementSyntaxICU]];
+        [finder.settings restoreRecentSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"(?=ab)" replaceString:@"X" options:options replacementSyntax:TSRegexReplacementSyntaxICU]];
+        beepsBefore = quiet;
+        BOOL recalledReplaced = [finder performAction:TSAdvancedFindActionReplace inTextView:recalled.upper];
+        TestDocument *switched = [[TestDocument alloc] initWithText:@" ab"];
+        switched.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:switched.upper];
+        finder.settings.options = options;
+        finder.settings.wraps = !finder.settings.wraps;
+        finder.settings.wraps = !finder.settings.wraps;
+        BOOL switchedReplaced = [finder performAction:TSAdvancedFindActionReplace inTextView:switched.upper];
+        Check(!recalledReplaced && [recalled.storage.string isEqualToString:@" ab"] && switchedReplaced && [switched.storage.string isEqualToString:@" Xab"],
+              [NSString stringWithFormat:@"a recent search and back drops the match, an unchanged option keeps it (%@, %@)", recalled.storage.string, switched.storage.string]);
+        // Find Next keeps the groups of the search of the whole text: ICU reads \b otherwise in a search from the match.
+        finder.settings.options = options | TSRegexFindAnchorsMatchLines;
+        finder.settings.replaceString = @"<$1:$2>";
+        NSString *(^grouped)(NSString *, NSString *, NSUInteger) = ^NSString *(NSString *text, NSString *find, NSUInteger caret) {
+            TestDocument *sample = [[TestDocument alloc] initWithText:text];
+            finder.settings.findString = find;
+            sample.upper.selectedRange = NSMakeRange(caret, 0);
+            [finder performAction:TSAdvancedFindActionNext inTextView:sample.upper];
+            [finder performAction:TSAdvancedFindActionReplace inTextView:sample.upper];
+            return sample.storage.string;
+        };
+        NSString *atTheEnd = grouped(@"aba", @"(\\X)\\b|(\\X)", 2), *inside = grouped(@"xa!", @"(?=(.)(?=\\X\\b)).|(.)", 1);
+        Check([atTheEnd isEqualToString:@"ab<a:>"] && [inside isEqualToString:@"x<:a>!"],
+              [NSString stringWithFormat:@"Replace after Find Next takes the groups of the whole text (%@, %@)", atTheEnd, inside]);
+        finder.settings.options = options;
     }
 
     // Select All, the selection as find string, the selected text

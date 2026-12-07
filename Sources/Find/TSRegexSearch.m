@@ -228,16 +228,23 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
 
 - (nullable TSRegexFindReplacement *)replacementOfSelectedMatchWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
 {
+    // The matches of the whole text with their groups, as Find All lists them (also when the search is limited to the
+    // selection: the selection is then one of them or not).
+    NSUInteger groupCount = self.pattern.numberOfCaptureGroups;
     NSArray<NSValue *> *matches;
+    NSData *groups = nil;
     if (!self.isInSelection)
-        matches = [self findAllWithCancellation:nil] ?: @[];
+        matches = [self findAllWithGroupRanges:&groups cancellation:nil] ?: @[];
     else {
         NSMutableArray<NSValue *> *all = [NSMutableArray array];
+        NSMutableData *found = [NSMutableData data];
         [self.pattern enumerateMatchesInString:self.string range:NSMakeRange(0, self.string.length) cancellation:nil
                                     usingBlock:^(NSRange match, NSTextCheckingResult *_Nullable result, BOOL *stop) {
             [all addObject:[NSValue valueWithRange:match]];
+            TSAppendGroupRanges(found, result, groupCount);
         }];
         matches = all;
+        groups = found;
     }
     NSRange selection = [self primarySelection];
     NSUInteger index = [matches indexOfObject:[NSValue valueWithRange:selection] inSortedRange:NSMakeRange(0, matches.count)
@@ -247,9 +254,14 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
             return x.location < y.location ? NSOrderedAscending : NSOrderedDescending;
         return x.length == y.length ? NSOrderedSame : (x.length < y.length ? NSOrderedAscending : NSOrderedDescending);
     }];
-    if (index != NSNotFound)
-        return [self replacementOfMatchAtIndex:index of:matches withTemplate:replacementTemplate];
-    return [self replacementInSelectionWithTemplate:replacementTemplate];
+    if (index == NSNotFound || groups.length < matches.count * groupCount * sizeof(NSRange))
+        return [self replacementInSelectionWithTemplate:replacementTemplate];
+    NSMutableArray<NSValue *> *ranges = [NSMutableArray arrayWithObject:matches[index]];
+    const NSRange *group = (const NSRange *)groups.bytes + index * groupCount;
+    for (NSUInteger k = 0; k < groupCount; k++)
+        [ranges addObject:[NSValue valueWithRange:group[k]]];
+    NSUInteger previousEnd = index > 0 ? NSMaxRange(matches[index - 1].rangeValue) : 0;
+    return [self replacementOfMatchWithRanges:ranges previousMatchEnd:previousEnd withTemplate:replacementTemplate];
 }
 
 - (nullable TSRegexFindReplacement *)replacementInSelectionWithTemplate:(TSRegexReplacementTemplate *)replacementTemplate
@@ -269,76 +281,6 @@ static void TSAppendGroupRanges(NSMutableData *data, NSTextCheckingResult *_Null
         return nil;
     NSString *text = [self textReplacingMatch:first result:firstResult templateUsed:replacementTemplate previousMatchEnd:selection.location];
     return [[TSRegexFindReplacement alloc] initWithRange:first string:text];
-}
-
-- (nullable TSRegexFindReplacement *)replacementOfMatchAtIndex:(NSUInteger)index of:(NSArray<NSValue *> *)matches
-                                                  withTemplate:(TSRegexReplacementTemplate *)replacementTemplate
-{
-    if (index >= matches.count)
-        return nil;
-    NSTextCheckingResult *_Nullable result = nil;
-    NSRange match = [self wholeTextMatchAtIndex:index of:matches result:&result];
-    if (match.location == NSNotFound)
-        return nil;
-    NSUInteger previousEnd = index > 0 ? NSMaxRange(matches[index - 1].rangeValue) : 0;
-    NSString *text = [self textReplacingMatch:match result:result templateUsed:replacementTemplate previousMatchEnd:previousEnd];
-    return [[TSRegexFindReplacement alloc] initWithRange:match string:text];
-}
-
-/// The first match found from `from` on that is `wanted`, with its groups; NSNotFound when the search passes it, or
-/// when `first` is given and the search does not find it first.
-- (NSRange)match:(NSRange)wanted searchedFrom:(NSUInteger)from firstFinding:(NSRange)first
-          result:(NSTextCheckingResult *_Nullable *_Nonnull)result
-{
-    __block NSRange found = NSMakeRange(NSNotFound, 0);
-    __block NSTextCheckingResult *_Nullable foundResult = nil;
-    __block BOOL started = first.location == NSNotFound;
-    [self.pattern enumerateMatchesInString:self.string range:NSMakeRange(from, self.string.length - from) cancellation:nil
-                                usingBlock:^(NSRange match, NSTextCheckingResult *_Nullable matchResult, BOOL *stop) {
-        if (!started) {
-            started = YES;
-            if (!NSEqualRanges(match, first)) {
-                *stop = YES;
-                return;
-            }
-        }
-        if (NSEqualRanges(match, wanted)) {
-            found = match;
-            foundResult = matchResult;
-        }
-        *stop = found.location != NSNotFound || match.location > wanted.location;
-    }];
-    *result = foundResult;
-    return found;
-}
-
-/// The match `matches[index]` with the groups that the search of the whole text gives it.
-/// - An empty match at the end of the text is searched from the start of the text.
-/// - Without \G, a search that starts where the match starts finds it so: what a match holds then depends on the text
-///   around it alone.
-/// - Otherwise (and when that search does not find it), the search starts at an earlier match and is taken only when it
-///   finds that match first, as the search of the whole text did: from there on both go the same way. It goes back
-///   one match, two, four and so on, and at last searches from the start of the text, which always finds it.
-- (NSRange)wholeTextMatchAtIndex:(NSUInteger)index of:(NSArray<NSValue *> *)matches
-                          result:(NSTextCheckingResult *_Nullable *_Nonnull)result
-{
-    NSRange wanted = matches[index].rangeValue;
-    // At the end of the text, ICU may give an empty match other groups when its search did not start at the start
-    // of the text (\b reads otherwise there): that match is searched from the start, as the whole text was.
-    if (wanted.length == 0 && wanted.location == self.string.length)
-        return [self match:wanted searchedFrom:0 firstFinding:NSMakeRange(NSNotFound, 0) result:result];
-    if (!self.pattern.dependsOnPreviousMatch) {
-        NSRange found = [self match:wanted searchedFrom:wanted.location firstFinding:NSMakeRange(NSNotFound, 0) result:result];
-        if (found.location != NSNotFound)
-            return found;
-    }
-    for (NSUInteger back = 1; back <= index; back *= 2) {
-        NSRange earlier = matches[index - back].rangeValue;
-        NSRange found = [self match:wanted searchedFrom:earlier.location firstFinding:earlier result:result];
-        if (found.location != NSNotFound)
-            return found;
-    }
-    return [self match:wanted searchedFrom:0 firstFinding:NSMakeRange(NSNotFound, 0) result:result];
 }
 
 - (TSRegexFindReplacement *)replacementOfMatchWithRanges:(NSArray<NSValue *> *)ranges previousMatchEnd:(NSUInteger)previousMatchEnd

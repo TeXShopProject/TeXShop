@@ -16,9 +16,6 @@ NS_SWIFT_NAME(RegexFindPattern)
 @property (nonatomic, readonly) NSUInteger numberOfCaptureGroups;
 /// The names of the named groups, in the order they appear in the pattern.
 @property (nonatomic, readonly, copy) NSArray<NSString *> *captureGroupNames;
-/// Whether a match may depend on where the match before it ended: \G in the regular expression (also inside a set,
-/// where it is no anchor).
-@property (nonatomic, readonly) BOOL dependsOnPreviousMatch;
 /// A result of the regular expression with the match and groups `ranges` (as a search gave them), for a replacement
 /// template; nil for plain text.
 - (nullable NSTextCheckingResult *)resultWithRanges:(NSArray<NSValue *> *)ranges;
