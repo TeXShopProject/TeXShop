@@ -29,6 +29,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (TSAdvancedFindFieldStyle *)themeListStyleForColors:(NSDictionary<NSString *, id> *)colors;
 /// Whether a source window colors the line with the insertion point.
 @property (readonly) BOOL themeListHighlightsCurrentLine;
+/// Whether a source window colors the brace the insertion point moves past and the one it matches, and whether it
+/// also colors what they enclose.
+@property (readonly) BOOL themeListHighlightsMatchedBraces;
+@property (readonly) BOOL themeListHighlightsEnclosedContent;
 @end
 
 /// Settings › Themes › Edit Themes: the themes in ~/Library/TeXShop/Themes, with ＋, − and the actions menu under them
@@ -37,9 +41,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// selected row, shows a sample of the theme beside the row (TSSettingsThemePreview) and closes it again; Escape closes
 /// it too. (A space in a name being typed to select its row is part of the name.) The sample shows what the theme's
 /// file holds when it is opened; a theme whose file has another name now, or cannot be read, shows none. While the
-/// sample is shown it follows the selection, brought into view by the keys that move it. It closes when TeXShop is
-/// left and when the window closes or is minimized, when the list, or the pane around it, scrolls without the
-/// selection, when a name is edited, and when the list is read again.
+/// sample is shown it follows the selection, brought into view by the keys that move it. When the list, or the pane
+/// around it, scrolls, the sample moves with its row as it is, and closes when the row has left the view. It closes
+/// when TeXShop is left and when the window closes or is minimized, when a name is edited, and when the list is read
+/// again.
 @interface TSSettingsThemeList : NSObject
 - (instancetype)initWithStore:(TSThemeFileStore *)store bundledDirectory:(nullable NSURL *)bundledDirectory
                         owner:(id<TSSettingsThemeListOwner>)owner text:(NSString *(^)(NSString *key))text NS_DESIGNATED_INITIALIZER;
