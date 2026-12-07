@@ -534,6 +534,14 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 	[super mouseDown:theEvent];
 }
 
+- (void)rightMouseDown:(NSEvent *)theEvent
+{
+	// A secondary click is a click too: the reverse sync mark ends before the context menu opens.
+	if ([self.document textSelectionYellow])
+		[self.document endReverseSyncSelection];
+	[super rightMouseDown:theEvent];
+}
+
 - (void)mouseUp:(NSEvent *)theEvent
 {
 	_alternateDown = NO;
