@@ -33,4 +33,8 @@ NS_SWIFT_NAME(SyntaxColorScheme)
 
 @end
 
+/// Whether `background` is dark: white text has more contrast on it than black (relative luminance under 0.18, as WCAG
+/// defines it). NO for a color without an sRGB form. Text on a dark background is drawn as in a dark window.
+FOUNDATION_EXPORT BOOL TSSyntaxBackgroundIsDark(NSColor *background) NS_SWIFT_NAME(syntaxBackgroundIsDark(_:));
+
 NS_ASSUME_NONNULL_END

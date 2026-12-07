@@ -28,7 +28,8 @@ of Increase Contrast; in use, in a window that is not the key window, and with t
   keyboard of its window, under the system's selection, is white on the dark gray (the syntax colors too, and the red
   of the console), as a dark window draws it; elsewhere the text and the syntax colors keep their own;
 - the fields of the Advanced Find panel and of Find in Files of the Same Root sit in a box of the theme's kind
-  (-fieldAppearance of TSAdvancedFindFieldStyle.m, compiled as it is), and so draw the gray of that kind;
+  (-fieldAppearance of TSAdvancedFindFieldStyle.m with TSSyntaxBackgroundIsDark of TSSyntaxColorScheme.m, compiled as
+  they are), and so draw the gray of that kind;
 - the layout managers set the color of the drawing back as it was given after a fill in the other gray;
 - glyphs drawn as one (the "ffi" ligature of "\\office" in Hoefler Text, a character with a combining mark, an emoji of
   a ZWJ sequence, a conjunct of Devanagari) are never split between the parts of a drawing (TSThemeDrawBySelection),
@@ -59,6 +60,10 @@ set_text_color = method(find, '- (void)setTextColor:(nullable NSColor *)textColo
 # The fields of the find panels take the appearance of their theme's kind from their boxes.
 style = source_file(root, 'TSAdvancedFindFieldStyle.m').read_text(encoding='utf-8')
 field_appearance = method(style, '- (nullable NSAppearance *)fieldAppearance\n{')
+# It tells the kind of its theme by the luminance of the ground, as the syntax coloring does.
+scheme = source_file(root, 'TSSyntaxColorScheme.m').read_text(encoding='utf-8')
+syntax_luminance = method(scheme, 'static CGFloat TSSyntaxLuminance(NSColor *color)\n{')
+background_is_dark = method(scheme, 'BOOL TSSyntaxBackgroundIsDark(NSColor *background)\n{')
 assert '        field.box.appearance = style.fieldAppearance;' in source_file(root, 'TSAdvancedFindPanelController+Coloring.m').read_text(encoding='utf-8')
 assert '    self.findBox.appearance = self.replaceBox.appearance = style.fieldAppearance;' in source_file(root, 'TSTeXRootSearchWindowController.m').read_text(encoding='utf-8')
 # The macro editor's layout manager fills grounds as its superclass does.
@@ -91,6 +96,8 @@ __SET_TEXT_COLOR__
 @end
 
 // The appearance the boxes of the find fields are given: -fieldAppearance of TSAdvancedFindFieldStyle.
+__BACKGROUND_IS_DARK__
+
 @interface FieldStyle : NSObject
 @property (nonatomic, nullable) NSColor *backgroundColor;
 @end
@@ -629,7 +636,8 @@ def check(output, items):
 
 def run(parts, label):
     program = (PROGRAM.replace('__FIND_LAYOUT__', parts['find']).replace('__MARKER_KEYS__', '\n'.join(marker_keys))
-               .replace('__FIELD_APPEARANCE__', parts['field']).replace('__SET_TEXT_COLOR__', parts['text color']))
+               .replace('__FIELD_APPEARANCE__', parts['field']).replace('__SET_TEXT_COLOR__', parts['text color'])
+               .replace('__BACKGROUND_IS_DARK__', parts['luminance'] + '\n\n' + parts['dark']))
     items = cases()
     with tempfile.TemporaryDirectory(prefix='texshop-inactive-selection-') as folder:
         folder = Path(folder)
@@ -645,7 +653,9 @@ def run(parts, label):
         if label == 'production':
             verify_embedded(program, [('statement span:TSAdvancedFindLayoutManager', find, parts['find']),
                                       ('complete method:fieldAppearance', style, parts['field']),
-                                      ('complete method:setTextColor', find, parts['text color'])])
+                                      ('complete method:setTextColor', find, parts['text color']),
+                                      ('complete method:TSSyntaxLuminance', scheme, parts['luminance']),
+                                      ('complete method:TSSyntaxBackgroundIsDark', scheme, parts['dark'])])
         home = folder / 'home'
         (home / 'Library').mkdir(parents=True)
         tmp = folder / 'tmp'
@@ -656,7 +666,8 @@ def run(parts, label):
         return check(done.stdout, items)
 
 
-parts = {'header': header, 'layout': layout, 'find': find_layout, 'field': field_appearance, 'text color': set_text_color}
+parts = {'header': header, 'layout': layout, 'find': find_layout, 'field': field_appearance, 'text color': set_text_color,
+         'luminance': syntax_luminance, 'dark': background_is_dark}
 print(run(parts, 'production'))
 if '--mutations' in sys.argv:
     override = ('''TSThemeFillBackground(self.firstTextView, nil, color, ^(NSColor *ground) {
