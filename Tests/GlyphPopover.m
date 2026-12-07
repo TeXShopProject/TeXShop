@@ -225,6 +225,28 @@ static void CheckTableEdge(NSView *view, NSString *where) {
         Fail([NSString stringWithFormat:@"%@ the table starts at %.1f, the name at %.1f", where, headings, nameX]);
 }
 
+// The height of the list of the code points of one character, as tall as its rows, whether it scrolls or not.
+static CGFloat ListHeight(NSView *view) {
+    return NSHeight(Find(view, @"scalars").frame);
+}
+
+// The list of code points keeps to 260 points and scrolls beyond them; its last row can be scrolled to.
+static void CheckListScrolls(NSView *view, NSString *where) {
+    NSScrollView *scroll = (NSScrollView *)Find(view, @"scalarsScroll");
+    if (!scroll) return;
+    CGFloat list = ListHeight(view);
+    if (NSHeight(scroll.frame) > 260.5 || (list > 260.5) != scroll.hasVerticalScroller || NSHeight(scroll.frame) + 0.5 < MIN(list, 260))
+        Fail([NSString stringWithFormat:@"%@ the list of code points is %.0f high in %.0f, %@scrolling", where, list, NSHeight(scroll.frame), scroll.hasVerticalScroller ? @"" : @"not "]);
+    NSView *document = scroll.documentView;
+    [document scrollPoint:NSMakePoint(0, NSHeight(document.bounds))];
+    NSStackView *rows = (NSStackView *)Find(view, @"scalars");
+    NSView *last = rows.arrangedSubviews.lastObject;
+    NSRect lastRect = [scroll.contentView convertRect:last.bounds fromView:last];
+    if (!NSContainsRect(NSInsetRect(scroll.contentView.bounds, 0, -0.5), lastRect))
+        Fail([NSString stringWithFormat:@"%@ the last code point %@ cannot be scrolled to in %@", where, NSStringFromRect(lastRect), NSStringFromRect(scroll.contentView.bounds)]);
+    [document scrollPoint:NSZeroPoint];
+}
+
 typedef struct { NSString *name, *text; } Case;
 
 // --dump-blocks TABLE LANGUAGE: the name Character Info shows for every block of ICU, read from TABLE (the
@@ -417,20 +439,23 @@ int main(int argc, char **argv) { @autoreleasepool {
             NSString *image = images ? [NSString stringWithFormat:@"%@-single-%@", language, multiples[i].name] : nil;
             CheckEverything(controller, where, image);
             if (multiples[i].codePoint) CheckTableEdge(view, where);
-            // Opened, each code point shows its glyph, block and category, and the popover grows to show them.
-            CGFloat closedHeight = NSHeight(view.frame);
+            // Opened, each code point shows its glyph, block and category, and the list grows to show them (the
+            // popover too, up to the height from which the list scrolls).
+            CGFloat closedHeight = NSHeight(view.frame), closedList = ListHeight(view);
             for (NSUInteger r = 0; r < rows.count; r++) {
                 NSButton *disclosure = (NSButton *)Find(view, [NSString stringWithFormat:@"scalar.%lu.disclosure", (unsigned long)r]);
                 disclosure.state = NSControlStateValueOn;
                 [controller toggleCodePoint:disclosure];
             }
-            if (NSHeight(view.frame) < closedHeight + 20 * rows.count) Fail([where stringByAppendingString:@" the popover does not grow when the code points are opened"]);
+            if (ListHeight(view) < closedList + 20 * rows.count || NSHeight(view.frame) < closedHeight + 20)
+                Fail([where stringByAppendingString:@" the popover does not grow when the code points are opened"]);
+            CheckListScrolls(view, where);
             Expect(view, where, @"scalar.0.category", [rows[0] hasPrefix:@"U+0065"] ? @"Lowercase Letter (Ll)" : [rows[0] hasPrefix:@"U+000D"] ? @"Control (Cc)"
                    : [rows[0] hasPrefix:@"U+263A"] || [rows[0] hasPrefix:@"U+1F"] ? @"Other Symbol (So)" : @"Other Letter (Lo)");
             if (Find(view, @"scalar.0.version")) Fail([where stringByAppendingString:@" an opened code point shows its version"]);
             BOOL drawn = [@[@"family", @"variation", @"flag", @"combining"] containsObject:multiples[i].name];
             CheckEverything(controller, [where stringByAppendingString:@" opened"], nil);
-            CGFloat openHeight = NSHeight(view.frame);
+            CGFloat openList = ListHeight(view);
             // Each code point opens and closes by itself: close one in the middle (the fourth of the family, or the
             // last), and only its details go.
             NSUInteger closed = rows.count > 3 ? 3 : rows.count - 1;
@@ -443,8 +468,8 @@ int main(int argc, char **argv) { @autoreleasepool {
                 if ((Find(view, [NSString stringWithFormat:@"scalar.%lu.detail", (unsigned long)r]) != nil) != open || (disclosure.state == NSControlStateValueOn) != open)
                     Fail([NSString stringWithFormat:@"%@ code point %lu is %@ after closing only code point %lu", where, (unsigned long)r, open ? @"closed" : @"open", (unsigned long)closed]);
             }
-            if (!(NSHeight(view.frame) < openHeight - 10 && NSHeight(view.frame) > closedHeight + 10))
-                Fail([NSString stringWithFormat:@"%@ with one code point closed the popover is %.0f high (closed %.0f, open %.0f)", where, NSHeight(view.frame), closedHeight, openHeight]);
+            if (!(ListHeight(view) < openList - 10 && ListHeight(view) > closedList + 10))
+                Fail([NSString stringWithFormat:@"%@ with one code point closed the list is %.0f high (closed %.0f, open %.0f)", where, ListHeight(view), closedList, openList]);
             // Drawn as it first opens (all closed, above) and with some code points open and one closed.
             CheckEverything(controller, [where stringByAppendingString:@" one closed"], images && drawn ? [NSString stringWithFormat:@"%@-single-%@-mixed", language, multiples[i].name] : nil);
             for (NSUInteger r = 0; r < rows.count; r++) {
@@ -601,6 +626,24 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSString *longCombining = [@"a" stringByPaddingToLength:1234 withString:@"\u0301" startingAtIndex:0];
         TSGlyphPopoverController *longController = [[TSGlyphPopoverController alloc] initWithCharacter:longCombining];
         Expect(longController.view, [language stringByAppendingString:@" long combining sequence"], @"name", consisting(1234));
+        // A long character keeps the popover to the screen, closed and opened: its list scrolls to its last row.
+        NSString *fifty = [@"a" stringByPaddingToLength:60 withString:@"\u0301" startingAtIndex:0];
+        TSGlyphPopoverController *fiftyController = [[TSGlyphPopoverController alloc] initWithCharacter:fifty];
+        NSString *fiftyWhere = [language stringByAppendingString:@" a with 59 accents"];
+        for (int opened = 0; opened < 2; opened++) {
+            NSView *view = fiftyController.view;
+            if (opened)
+                for (NSUInteger r = 0; r < 60; r++) {
+                    NSButton *disclosure = (NSButton *)Find(view, [NSString stringWithFormat:@"scalar.%lu.disclosure", (unsigned long)r]);
+                    disclosure.state = NSControlStateValueOn;
+                    [fiftyController toggleCodePoint:disclosure];
+                }
+            NSString *where = [fiftyWhere stringByAppendingString:opened ? @" opened" : @""];
+            if (NSHeight(view.frame) > 500) Fail([NSString stringWithFormat:@"%@ the popover is %.0f high", where, NSHeight(view.frame)]);
+            if (!((NSScrollView *)Find(view, @"scalarsScroll")).hasVerticalScroller) Fail([where stringByAppendingString:@" the code points do not scroll"]);
+            CheckListScrolls(view, where);
+            CheckSize(fiftyController, where);
+        }
         // Its list stops after 64 code points with an ellipsis.
         if (!Find(longController.view, @"scalar.63.codePoint") || Find(longController.view, @"scalar.64.codePoint") || !Find(longController.view, @"scalars.more"))
             Fail([language stringByAppendingString:@" the long combining sequence does not list 64 code points and an ellipsis"]);

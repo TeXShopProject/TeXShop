@@ -54,6 +54,8 @@ static const CGFloat TSInfoSmallGlyphBoxMaximum = 64;
 // Text sizes.
 static const CGFloat TSInfoNameSize = 14;
 static const CGFloat TSInfoCountsSize = 13;
+// The list of the code points of one character: the height from which it scrolls.
+static const CGFloat TSInfoCodePointRowsMaximumHeight = 260;
 // The list of code points of several characters: its width, and the height from which it scrolls.
 static const CGFloat TSInfoCodePointsWidth = 340;
 static const CGFloat TSInfoCodePointsMaximumHeight = 220;
@@ -350,6 +352,19 @@ static NSAttributedString *TSGlyphString(NSString *text, CGFloat pointSize, NSCo
 
 @end
 
+/// The document of a scroll view that starts at the top.
+@interface TSInfoFlippedView : NSView
+@end
+
+@implementation TSInfoFlippedView
+
+- (BOOL)isFlipped
+{
+    return YES;
+}
+
+@end
+
 /// A rounded frame around a short word.
 @interface TSInfoBadge : NSView
 @end
@@ -437,6 +452,11 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
 /// Where each code point starts in the list of several characters: lines break only there.
 @property (nonatomic, strong) NSMutableIndexSet *codePointStarts;
 @property (nonatomic, weak, nullable) NSPopover *popover;
+/// The list of the code points of one character, the view that scrolls it, and the size given to that view.
+@property (nonatomic, strong, nullable) NSStackView *codePointList;
+@property (nonatomic, strong, nullable) NSScrollView *codePointScroll;
+@property (nonatomic, strong, nullable) NSLayoutConstraint *codePointScrollWidth;
+@property (nonatomic, strong, nullable) NSLayoutConstraint *codePointScrollHeight;
 @end
 
 @implementation TSGlyphPopoverController
@@ -647,6 +667,7 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
     if (names.count != 2) return;
     NSString *next = [field.stringValue isEqualToString:names[0]] ? names[1] : names[0];
     TSInfoSetText(field, next, self.blockWidths[identifier].doubleValue);
+    [self fitCodePointList];
     [self fitToContents];
 }
 
@@ -690,7 +711,50 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
     if (cut) [rows addObject:TSInfoLabel(@"\u2026", TSInfoTableFont(), NSColor.secondaryLabelColor, @"scalars.more")];
     NSStackView *list = TSInfoStack(NSUserInterfaceLayoutOrientationVertical, NSLayoutAttributeLeading, TSInfoListGap, rows);
     list.identifier = @"scalars";
-    return list;
+
+    // The list scrolls when it is taller than its room, so that the popover keeps to the screen.
+    TSInfoFlippedView *document = [[TSInfoFlippedView alloc] initWithFrame:NSZeroRect];
+    document.translatesAutoresizingMaskIntoConstraints = NO;
+    [document addSubview:list];
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    scroll.identifier = @"scalarsScroll";
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    scroll.drawsBackground = NO;
+    scroll.borderType = NSNoBorder;
+    scroll.hasHorizontalScroller = NO;
+    scroll.documentView = document;
+    NSClipView *clip = scroll.contentView;
+    self.codePointScrollWidth = [scroll.widthAnchor constraintEqualToConstant:0];
+    self.codePointScrollHeight = [scroll.heightAnchor constraintEqualToConstant:0];
+    [NSLayoutConstraint activateConstraints:@[
+        [list.leadingAnchor constraintEqualToAnchor:document.leadingAnchor],
+        [list.topAnchor constraintEqualToAnchor:document.topAnchor],
+        [document.trailingAnchor constraintEqualToAnchor:list.trailingAnchor],
+        [document.bottomAnchor constraintEqualToAnchor:list.bottomAnchor],
+        [document.leadingAnchor constraintEqualToAnchor:clip.leadingAnchor],
+        [document.topAnchor constraintEqualToAnchor:clip.topAnchor],
+        [document.trailingAnchor constraintEqualToAnchor:clip.trailingAnchor],
+        self.codePointScrollWidth, self.codePointScrollHeight,
+    ]];
+    self.codePointList = list;
+    self.codePointScroll = scroll;
+    [self fitCodePointList];
+    return scroll;
+}
+
+/// Gives the list of code points the size of its rows, up to its largest height.
+- (void)fitCodePointList
+{
+    NSStackView *list = self.codePointList;
+    NSScrollView *scroll = self.codePointScroll;
+    if (!list || !scroll) return;
+    NSSize size = list.fittingSize;
+    BOOL scrolls = size.height > TSInfoCodePointRowsMaximumHeight;
+    scroll.hasVerticalScroller = scrolls;
+    CGFloat scroller = (scrolls && NSScroller.preferredScrollerStyle == NSScrollerStyleLegacy)
+        ? [NSScroller scrollerWidthForControlSize:NSControlSizeRegular scrollerStyle:NSScrollerStyleLegacy] : 0;
+    self.codePointScrollWidth.constant = ceil(size.width) + scroller;
+    self.codePointScrollHeight.constant = MIN(ceil(size.height), TSInfoCodePointRowsMaximumHeight);
 }
 
 /// A disclosure button opens or closes the details of its code point; the others stay as they are.
@@ -703,7 +767,11 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
     else
         [self.openCodePoints removeIndex:index];
     [self showOpenCodePoints];
+    [self fitCodePointList];
     [self fitToContents];
+    // The row just opened or closed stays in sight.
+    NSStackView *row = self.codePointRows[index];
+    [row scrollRectToVisible:row.bounds];
 }
 
 /// Shows the details of the open code points, and only of them.

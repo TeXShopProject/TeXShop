@@ -36,6 +36,8 @@ MUTATIONS = {
                        'NSTextField *value = TSInfoLabel(@"", font, NSColor.disabledControlTextColor, identifier);'),
     # Names, code points and values can no longer be selected and copied.
     'not-copyable': ('    field.selectable = YES;\n', '    field.selectable = NO;\n'),
+    # The list of the code points of one character grows without end instead of scrolling.
+    'list-unbounded': ('    self.codePointScrollHeight.constant = MIN(ceil(size.height), TSInfoCodePointRowsMaximumHeight);', '    self.codePointScrollHeight.constant = ceil(size.height);'),
     # The popover keeps a fixed width and cuts long names off.
     'no-wrap': ('    BOOL wraps = natural > width;', '    BOOL wraps = NO;'),
     # The surrogate pair is no longer shown beside the code point.
