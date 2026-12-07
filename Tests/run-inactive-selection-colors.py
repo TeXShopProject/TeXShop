@@ -1,0 +1,390 @@
+#!/usr/bin/env python3
+"""The selection of a text view that is not the one in use, in a theme whose kind (light or dark) is not the window's.
+
+AppKit fills the selection of a view that is not in use (its window is not the key window, or another view of the
+window is) with a gray of its own, light in a light window and dark in a dark one, and leaves the text its colors. The
+light text of a dark theme in a light window could not be read on it (1.17 for a text of #DDF1EE), nor the dark text
+of a light theme in a dark window (1.43 for #173239). TSThemeInactiveSelectionColor (TSThemeSystemColor.h) picks the
+gray the selected text reads better on, and the layout managers of the text views fill the selection with it.
+
+The production code is compiled as it is: the header, TSLayoutManager.m (the source, both parts of a split, the
+Experiment source), TSAdvancedFindLayoutManager of TSAdvancedFindTextView.m (the console, the log, the Experiment
+output; the macro editor's layout manager is a subclass). Text views in windows that are never shown are drawn into
+bitmaps, and the pixels of the selection are read: its ground, a character in the text color and a character in a
+syntax color. For each bundled theme as it is and with its own selection color (the switch off), two themes of their
+own selection color with the texts above, the console colors of the bundled themes, and fields of the find panels in
+the colors of each of these themes; in a light and a dark window,
+and in the two of Increase Contrast; in use, in a window that is not the key window, and with the other view of the
+window in use (the other part of a split), in a key window and in one that is not:
+- in use, nothing changes: the theme's or the system's selection color, and the text as before;
+- not in use, the ground is one of the system's two grays (the light and the dark window's), the one the selected text
+  as it is drawn reads better on, so the text reads as well as it does where the window and the theme are of one kind;
+- where they are of one kind, and where the text is white (the system's selection in a dark window, in the view that
+  has the keyboard of its window), the gray is the window's own, as before;
+- the text and the syntax colors are drawn as AppKit draws them: white there, the theme's everywhere else;
+- the fields of the Advanced Find panel and of Find in Files of the Same Root, whose layout manager is AppKit's, sit
+  in a box of the theme's kind (-fieldAppearance of TSAdvancedFindFieldStyle.m, compiled as it is), and so draw the
+  system's colors of that kind, the gray too, in a window of either kind.
+Nothing is shown on screen. --mutations changes key parts of the production code and the test must then fail."""
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+import json, plistlib, re, subprocess, sys, tempfile
+from production_fragments import method, verify_embedded
+from source_tree import include_args, source_file
+
+root = Path(__file__).resolve().parents[1]
+header = source_file(root, 'TSThemeSystemColor.h').read_text(encoding='utf-8')
+layout = source_file(root, 'TSLayoutManager.m').read_text(encoding='latin1')
+find = source_file(root, 'TSAdvancedFindTextView.m').read_text(encoding='utf-8')
+start = find.index('@implementation TSAdvancedFindLayoutManager {')
+find_layout = find[start:find.index('\n@end\n', start) + len('\n@end\n')]
+# The settings of the invisible characters, which TSLayoutManager reads (they are all off here).
+globals_m = source_file(root, 'globals.m').read_text(encoding='latin1')
+marker_keys = re.findall(r'^NSString \*(?:show(?:Space|FullwidthSpace|Tab|NewLine)CharacterKey|(?:Space|FullwidthSpace|Tab|NewLine)CharacterKindKey)\s*=.*?;', globals_m, re.M)
+assert len(marker_keys) == 8
+# The fields of the find panels take the appearance of their theme's kind from their boxes.
+style = source_file(root, 'TSAdvancedFindFieldStyle.m').read_text(encoding='utf-8')
+field_appearance = method(style, '- (nullable NSAppearance *)fieldAppearance\n{')
+assert '        field.box.appearance = style.fieldAppearance;' in source_file(root, 'TSAdvancedFindPanelController+Coloring.m').read_text(encoding='utf-8')
+assert '    self.findBox.appearance = self.replaceBox.appearance = style.fieldAppearance;' in source_file(root, 'TSTeXRootSearchWindowController.m').read_text(encoding='utf-8')
+# The macro editor's layout manager fills grounds as its superclass does.
+tokens_header = source_file(root, 'TSMacroContentTokens.h').read_text(encoding='utf-8')
+tokens = source_file(root, 'TSMacroContentTokens.m').read_text(encoding='utf-8')
+assert '@interface TSMacroContentLayoutManager : TSAdvancedFindLayoutManager' in tokens_header
+assert 'fillBackgroundRectArray' not in tokens
+# The text views that draw a theme's colors have one of the two layout managers.
+assert '\tTSLayoutManager *layoutManager = [[TSLayoutManager alloc] init];' in source_file(root, 'TSTextView.m').read_text(encoding='latin1')
+assert '@interface ScrapTextView : TSAdvancedFindTextView' in source_file(root, 'ScrapTextView.h').read_text(encoding='latin1')
+assert '[TSAdvancedFindLayoutManager installInTextView:self];' in find
+
+PROGRAM = r'''
+#import <Cocoa/Cocoa.h>
+#import "TSThemeSystemColor.h"
+#import "TSLayoutManager.h"
+#import "TSAdvancedFindTextView.h"
+#import "TSAdvancedFindHighlights.h"
+#import "MemoryDefaults.h"
+#import <objc/runtime.h>
+NSColor *InvisibleColor;
+__MARKER_KEYS__
+static TSMemoryDefaults *settings;
+static id MemoryStandardDefaults(id self, SEL cmd) { return settings; }
+
+__FIND_LAYOUT__
+
+// The appearance the boxes of the find fields are given: -fieldAppearance of TSAdvancedFindFieldStyle.
+@interface FieldStyle : NSObject
+@property (nonatomic, nullable) NSColor *backgroundColor;
+@end
+@implementation FieldStyle
+__FIELD_APPEARANCE__
+@end
+
+// A window that is never shown; it is the key window when the test says so.
+static BOOL KeyWindow;
+@interface TestWindow : NSWindow
+@end
+@implementation TestWindow
+- (BOOL)isKeyWindow { return KeyWindow; }
+- (BOOL)canBecomeKeyWindow { return YES; }
+@end
+
+static NSColor *Color(NSArray<NSNumber *> *c)
+{
+    return [NSColor colorWithSRGBRed:c[0].doubleValue green:c[1].doubleValue blue:c[2].doubleValue alpha:1];
+}
+static NSString *Hex(NSColor *color)
+{
+    NSColor *c = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    return [NSString stringWithFormat:@"%02X%02X%02X", (int)lround(c.redComponent * 255), (int)lround(c.greenComponent * 255), (int)lround(c.blueComponent * 255)];
+}
+
+// A text view as the document makes its source (layout 0), as the console comes from its nib (layout 1) or as a field
+// of the find panels is made (layout 2, AppKit's layout manager), with the colors of a theme: characters 0-1 in the text color, 3-4 in a syntax color (a temporary attribute, as the syntax
+// coloring gives it), 2 and 5 spaces; then a second line that is never selected.
+static NSTextView *View(int layout, NSTextStorage *shared, NSDictionary *colors, BOOL systemSelection, BOOL setsSelection)
+{
+    NSTextView *view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 200, 80)];
+    if (layout == 0) {
+        TSLayoutManager *manager = [[TSLayoutManager alloc] init];
+        [view.textContainer replaceLayoutManager:manager];
+    } else if (layout == 1)
+        [TSAdvancedFindLayoutManager installInTextView:view];
+    else if (![view.layoutManager isMemberOfClass:NSLayoutManager.class])
+        exit(3);
+    if (shared)
+        [view.layoutManager replaceTextStorage:shared];
+    view.richText = NO;
+    view.drawsBackground = YES;
+    view.backgroundColor = Color(colors[@"background"]);
+    view.font = [NSFont fontWithName:@"Menlo" size:24];
+    if (!shared)
+        view.string = @"██ ██ \n██ ";
+    view.textColor = Color(colors[@"text"]);
+    [view.layoutManager addTemporaryAttribute:NSForegroundColorAttributeName value:Color(colors[@"syntax"]) forCharacterRange:NSMakeRange(3, 2)];
+    if (setsSelection)
+        TSThemeSetSelectionColor(view, systemSelection ? NSColor.selectedTextBackgroundColor : Color(colors[@"selection"]));
+    return view;
+}
+
+// The pixel in the middle of a character, as the view draws it.
+static NSString *Pixel(NSTextView *view, NSBitmapImageRep *bitmap, NSUInteger character)
+{
+    NSLayoutManager *manager = view.layoutManager;
+    NSRect box = [manager boundingRectForGlyphRange:[manager glyphRangeForCharacterRange:NSMakeRange(character, 1) actualCharacterRange:NULL]
+                                    inTextContainer:view.textContainer];
+    NSPoint origin = view.textContainerOrigin;
+    CGFloat scale = bitmap.pixelsWide / NSWidth(view.bounds);
+    NSUInteger pixel[4] = {0, 0, 0, 0};
+    [bitmap getPixel:pixel atX:(NSInteger)((origin.x + NSMidX(box)) * scale) y:(NSInteger)((origin.y + NSMidY(box)) * scale)];
+    return [NSString stringWithFormat:@"%02X%02X%02X", (int)pixel[0], (int)pixel[1], (int)pixel[2]];
+}
+
+static NSDictionary *Draw(NSTextView *view)
+{
+    NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:400 pixelsHigh:160 bitsPerSample:8 samplesPerPixel:4
+                                                                         hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    bitmap = [bitmap bitmapImageRepByRetaggingWithColorSpace:NSColorSpace.sRGBColorSpace];
+    bitmap.size = view.bounds.size;
+    [view cacheDisplayInRect:view.bounds toBitmapImageRep:bitmap];
+    return @{@"text": Pixel(view, bitmap, 0), @"ground": Pixel(view, bitmap, 2), @"syntax": Pixel(view, bitmap, 3),
+             @"otherText": Pixel(view, bitmap, 7), @"otherGround": Pixel(view, bitmap, 9)};
+}
+
+int main(int argc, char **argv) { @autoreleasepool {
+    settings = [TSMemoryDefaults new];
+    method_setImplementation(class_getClassMethod(NSUserDefaults.class, @selector(standardUserDefaults)), (IMP)MemoryStandardDefaults);
+    [NSApplication sharedApplication];
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+    NSArray<NSDictionary *> *cases = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:@(argv[1])] options:0 error:NULL];
+    NSArray<NSAppearanceName> *names = @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
+                                         NSAppearanceNameAccessibilityHighContrastAqua, NSAppearanceNameAccessibilityHighContrastDarkAqua];
+    NSMutableDictionary *result = [NSMutableDictionary dictionary];
+    // The system's colors in each kind of window.
+    NSMutableArray *system = [NSMutableArray array];
+    for (NSAppearanceName name in names)
+        [[NSAppearance appearanceNamed:name] performAsCurrentDrawingAppearance:^{
+            [system addObject:@{@"selection": Hex(NSColor.selectedTextBackgroundColor), @"selectedText": Hex(NSColor.selectedTextColor),
+                                @"gray": Hex(NSColor.unemphasizedSelectedContentBackgroundColor)}];
+        }];
+    result[@"system"] = system;
+    NSMutableArray *rows = [NSMutableArray array];
+    for (NSDictionary *item in cases) for (NSUInteger appearance = 0; appearance < names.count; appearance++) {
+        int layout = [item[@"layout"] intValue];
+        BOOL systemSelection = [item[@"system"] boolValue], setsSelection = [item[@"sets"] boolValue];
+        // 0: in use; 1: its window is not the key window; 2: the other part of a split is in use, in the key window;
+        // 3: the same in a window that is not the key window.
+        for (int state = 0; state < 4; state++) {
+            TestWindow *window = [[TestWindow alloc] initWithContentRect:NSMakeRect(0, 0, 200, 160) styleMask:NSWindowStyleMaskTitled
+                                                                 backing:NSBackingStoreBuffered defer:YES];
+            window.appearance = [NSAppearance appearanceNamed:names[appearance]];
+            NSTextView *view = View(layout, nil, item, systemSelection, setsSelection);
+            NSTextView *other = View(layout, view.textStorage, item, systemSelection, setsSelection);
+            other.frame = NSMakeRect(0, 80, 200, 80);
+            // The views sit in a box, which gives the find fields their appearance.
+            NSBox *box = [[NSBox alloc] initWithFrame:NSMakeRect(0, 0, 200, 160)];
+            box.boxType = NSBoxCustom;
+            box.borderWidth = 0;
+            box.contentViewMargins = NSZeroSize;
+            if (layout == 2) {
+                FieldStyle *style = [FieldStyle new];
+                style.backgroundColor = Color(item[@"background"]);
+                box.appearance = [style fieldAppearance];
+            }
+            window.contentView = box;
+            [box.contentView addSubview:view];
+            [box.contentView addSubview:other];
+            KeyWindow = state == 0 || state == 2;
+            [window makeFirstResponder:state >= 2 ? other : view];
+            view.selectedRange = NSMakeRange(0, 6);
+            NSMutableDictionary *row = [Draw(view) mutableCopy];
+            row[@"name"] = item[@"name"]; row[@"appearance"] = @(appearance); row[@"state"] = @(state);
+            [rows addObject:row];
+            KeyWindow = NO;
+        }
+    }
+    result[@"rows"] = rows;
+    // What is asked of the function outside a drawing: nothing to change without a view, or for another ground.
+    NSTextView *view = View(0, nil, cases[0], NO, YES);
+    NSColor *gray = NSColor.unemphasizedSelectedContentBackgroundColor;
+    result[@"plain"] = @[@(TSThemeInactiveSelectionColor(nil, gray) == gray),
+                         @(TSThemeInactiveSelectionColor(view, NSColor.selectedTextBackgroundColor) == NSColor.selectedTextBackgroundColor),
+                         @(TSThemeInactiveSelectionColor(view, NSColor.redColor) == NSColor.redColor),
+                         @(fabs(TSThemeContrast(NSColor.blackColor, NSColor.whiteColor) - 21) < 1e-6),
+                         @(fabs(TSThemeContrast(NSColor.whiteColor, NSColor.whiteColor) - 1) < 1e-6),
+                         @(TSThemeContrast(nil, NSColor.whiteColor) == 0),
+                         @(TSThemeContrast([NSColor colorWithPatternImage:[[NSImage alloc] initWithSize:NSMakeSize(1, 1)]], NSColor.whiteColor) == 0)];
+    fputs([[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:result options:0 error:NULL] encoding:NSUTF8StringEncoding].UTF8String, stdout);
+} return 0; }
+'''
+
+
+def luminance(c):
+    v = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c[:3]]
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+
+def contrast(a, b):
+    x, y = luminance(a), luminance(b)
+    return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+
+
+def rgb(text):
+    return [int(text[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+
+
+def hexa(c):
+    return '%02X%02X%02X' % tuple(round(x * 255) for x in c[:3])
+
+
+def same(a, b):
+    """Two pixels that differ by rounding only."""
+    return all(abs(int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) <= 1 for i in (0, 2, 4))
+
+
+def cases():
+    """What is drawn: the name, the layout manager (0 the source's, 1 the console's), the colors, whether the view is
+    given a selection color (the console is not), and whether that is the system's."""
+    found = []
+    folder = root / 'Resources/TeXShop/Themes'
+    for path in sorted(folder.glob('*.plist')):
+        theme = plistlib.loads(path.read_bytes())
+        colors = {'text': theme['EditorText'][:3], 'background': theme['EditorBackground'][:3], 'syntax': theme['SyntaxCommand'][:3],
+                  'selection': theme['EditorSelection'][:3]}
+        found.append(dict(colors, name=path.stem + ' / as it is', layout=0, sets=True, system=bool(theme['EditorSelectionUsesSystemColor'])))
+        found.append(dict(colors, name=path.stem + ' / the other switch', layout=0, sets=True, system=not theme['EditorSelectionUsesSystemColor']))
+        console = {'text': theme['ConsoleText'][:3], 'background': theme['ConsoleBackground'][:3], 'syntax': theme['ConsoleText'][:3],
+                   'selection': theme['EditorSelection'][:3]}
+        found.append(dict(console, name=path.stem + ' / console', layout=1, sets=False, system=True))
+        found.append(dict(colors, name=path.stem + ' / find field', layout=2, sets=True, system=bool(theme['EditorSelectionUsesSystemColor'])))
+    # Themes of their own selection color whose text could not be read in a window of the other kind.
+    own = {'a dark theme': ('DDF1EE', '0E2A2E', '7FD0C8', '1F4F55'), 'a light theme': ('173239', 'F4FAF8', '00727E', 'A2D1D4')}
+    for name, (text, background, syntax, selection) in own.items():
+        colors = {'text': rgb(text), 'background': rgb(background), 'syntax': rgb(syntax), 'selection': rgb(selection)}
+        for layout in (0, 1, 2):
+            found.append(dict(colors, name='%s / own selection / layout %d' % (name, layout), layout=layout, sets=True, system=False))
+            found.append(dict(colors, name='%s / system selection / layout %d' % (name, layout), layout=layout, sets=True, system=True))
+    return found
+
+
+def check(output, items):
+    result = json.loads(output)
+    # No view, or a ground that is not the inactive selection: nothing changes. The contrast of colors.
+    assert result['plain'] == [True] * 7, result['plain']
+    system = result['system']
+    # The kinds of window come in pairs: 0 light, 1 dark, 2 light and 3 dark of Increase Contrast.
+    for light, dark in ((0, 1), (2, 3)):
+        assert luminance(rgb(system[light]['gray'])) > 0.5 > luminance(rgb(system[dark]['gray'])), system
+    by_name = {item['name']: item for item in items}
+    rows = result['rows']
+    assert len(rows) == len(items) * 4 * 4, len(rows)
+    counts = {'in use': 0, 'own gray': 0, 'other gray': 0}
+    worst = {}
+    for row in rows:
+        item = by_name[row['name']]
+        where = (row['name'], row['appearance'], row['state'])
+        theme_dark = luminance(item['background']) < 0.179
+        # A find field draws as a window of its theme's kind does.
+        kind = (1 if theme_dark else 0) if item['layout'] == 2 else row['appearance']
+        mine, dark = system[kind], kind % 2 == 1
+        other = system[kind + (-1 if dark else 1)]
+        text, syntax, background = hexa(item['text']), hexa(item['syntax']), hexa(item['background'])
+        # Outside the selection the view draws the theme's colors: the pixels are read where the characters are.
+        assert same(row['otherText'], text) and same(row['otherGround'], background), (where, row)
+        # The selected text: white under the system's selection in a dark window, in the view that has the keyboard of
+        # its window (the window need not be the key window); otherwise as it is.
+        white = item['system'] and dark and row['state'] < 2
+        drawn_text = mine['selectedText'] if white else text
+        assert same(row['text'], drawn_text), (where, row, drawn_text)
+        assert same(row['syntax'], mine['selectedText'] if white else syntax), (where, row)
+        if row['state'] == 0:
+            assert same(row['ground'], mine['selection'] if item['system'] else hexa(item['selection'])), (where, row)
+            counts['in use'] += 1
+            continue
+        here, there = contrast(rgb(drawn_text), rgb(mine['gray'])), contrast(rgb(drawn_text), rgb(other['gray']))
+        expected = other['gray'] if there > here else mine['gray']
+        assert same(row['ground'], expected), (where, row, expected)
+        counts['other gray' if there > here else 'own gray'] += 1
+        # As drawn, the text reads on the ground as well as on the better of the two grays.
+        read = contrast(rgb(row['text']), rgb(row['ground']))
+        assert read >= max(here, there) - 0.05, (where, read, here, there)
+        worst[row['name']] = min(worst.get(row['name'], 99), read)
+        # A theme and a window of one kind, and white text: the window's own gray, as before.
+        if white or (theme_dark == dark and '/ console' not in row['name']):
+            assert same(row['ground'], mine['gray']), (where, row)
+    # The two themes whose selected text could not be read (1.17 and 1.43) now read in every window.
+    for name in ('a dark theme', 'a light theme'):
+        for kind in ('own', 'system'):
+            for manager in (0, 1, 2):
+                key = '%s / %s selection / layout %d' % (name, kind, manager)
+                assert worst[key] >= 8, (key, worst[key])
+    assert counts['other gray'] > 0 and counts['own gray'] > 0 and counts['in use'] == len(items) * 4, counts
+    return 'PASS: %d drawings of %d text views; not in use, %d keep the window\'s gray and %d get the other one' % (
+        len(rows), len(items), counts['own gray'], counts['other gray'])
+
+
+def run(parts, label):
+    program = (PROGRAM.replace('__FIND_LAYOUT__', parts['find']).replace('__MARKER_KEYS__', '\n'.join(marker_keys))
+               .replace('__FIELD_APPEARANCE__', parts['field']))
+    items = cases()
+    with tempfile.TemporaryDirectory(prefix='texshop-inactive-selection-') as folder:
+        folder = Path(folder)
+        (folder / 'test.m').write_text(program, encoding='utf-8')
+        (folder / 'TSLayoutManager.m').write_bytes(parts['layout'].encode('latin1'))
+        include = folder / 'include'
+        include.mkdir()
+        (include / 'TSThemeSystemColor.h').write_text(parts['header'], encoding='utf-8')
+        (folder / 'cases.json').write_text(json.dumps(items), encoding='utf-8')
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(include), '-I', str(root / 'Tests'), *include_args(root),
+                        str(folder / 'test.m'), str(folder / 'TSLayoutManager.m'), str(source_file(root, 'TSAdvancedFindHighlights.m')),
+                        '-o', str(folder / 'test')], check=True)
+        if label == 'production':
+            verify_embedded(program, [('statement span:TSAdvancedFindLayoutManager', find, parts['find']),
+                                      ('complete method:fieldAppearance', style, parts['field'])])
+        home = folder / 'home'
+        (home / 'Library').mkdir(parents=True)
+        tmp = folder / 'tmp'
+        tmp.mkdir()
+        done = subprocess.run([str(folder / 'test'), str(folder / 'cases.json')], capture_output=True, text=True, timeout=600,
+                              env={'CFFIXED_USER_HOME': str(home), 'HOME': str(home), 'TMPDIR': str(tmp) + '/', 'PATH': '/usr/bin:/bin'})
+        assert done.returncode == 0, (label, done.returncode, done.stderr[-2000:])
+        return check(done.stdout, items)
+
+
+parts = {'header': header, 'layout': layout, 'find': find_layout, 'field': field_appearance}
+print(run(parts, 'production'))
+if '--mutations' in sys.argv:
+    override = ('    NSColor *ground = TSThemeInactiveSelectionColor(self.firstTextView, color);', '    NSColor *ground = color;')
+    mutations = {
+        'the gray never changed': ('header', '    return TSThemeContrast(textHere, gray) > TSThemeContrast(textHere, here) ? gray : color;', '    return color;'),
+        'the other gray always': ('header', '    return TSThemeContrast(textHere, gray) > TSThemeContrast(textHere, here) ? gray : color;', '    return gray;'),
+        'the gray the text reads worse on': ('header', 'TSThemeContrast(textHere, gray) > TSThemeContrast(textHere, here) ? gray : color;',
+                                             'TSThemeContrast(textHere, gray) < TSThemeContrast(textHere, here) ? gray : color;'),
+        'white text in a dark window not counted': ('header', "    if (text == nil || (!dark && [text isEqual:NSColor.selectedTextColor]))", '    if (YES)'),
+        'white text counted in a view without the keyboard': ('header', 'view.window.firstResponder == view ? view.selectedTextAttributes[NSForegroundColorAttributeName] : nil;',
+                                                              'view.selectedTextAttributes[NSForegroundColorAttributeName];'),
+        'the system text color counted in a light window': ('header', "    if (text == nil || (!dark && [text isEqual:NSColor.selectedTextColor]))", '    if (text == nil)'),
+        'the gray of the same kind of window': ('header', 'appearanceNamed:dark ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua]', 'appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]'),
+        'a dark window taken as light': ('header', 'isEqualToString:NSAppearanceNameDarkAqua];', 'isEqualToString:NSAppearanceNameDarkAqua] && NO;'),
+        'the selection in use changed too': ('header', '![color isEqual:NSColor.unemphasizedSelectedContentBackgroundColor]', '[color isEqual:NSColor.redColor]'),
+        'the source fills the system gray': ('layout', *override),
+        'the console fills the system gray': ('find', *override),
+        'the gray not set for the fill': ('layout', '    [ground setFill];\n', ''),
+        'the find fields in the window\'s appearance': ('field', '    if (!background)\n', '    if (YES)\n'),
+    }
+    def mutant(name):
+        where, before, after = mutations[name]
+        changed = dict(parts)
+        assert changed[where].count(before) == 1, name
+        changed[where] = changed[where].replace(before, after)
+        try:
+            run(changed, name)
+        except AssertionError as error:
+            return 'DETECTED %s %s' % (name, str(error)[:150].replace('\n', ' '))
+        raise SystemExit('NOT DETECTED: ' + name)
+
+    # Each run has its own folder; four at a time.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for line in pool.map(mutant, mutations):
+            print(line)
+print('PASS: the selection of a view that is not in use reads in a theme of either kind in a window of either kind')

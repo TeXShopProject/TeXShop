@@ -4,6 +4,7 @@
 #import "TSAdvancedFindHighlights.h"
 #import "TSAdvancedFindPanelController.h"
 #import "TSFindInterface.h"
+#import "TSThemeSystemColor.h"
 
 // FindMethodKey and ConvertLFKey of globals.m: the Find sources are built without the rest of TeXShop in the tests.
 static NSString *const TSFindMethodKey = @"FindMethod";
@@ -34,6 +35,20 @@ TSAdvancedFindController *_Nullable TSAdvancedFindControllerForFindMethod(void)
 {
     [super drawBackgroundForGlyphRange:glyphsToShow atPoint:origin];
     [TSAdvancedFindHighlights drawInLayoutManager:self forGlyphRange:glyphsToShow atPoint:origin];
+}
+
+// The selection of a window that is not the one in use is filled with a gray the selected text can be read on
+// (TSThemeInactiveSelectionColor). The color given is already the one of the context, and is again on return.
+- (void)fillBackgroundRectArray:(const NSRect *)rectArray count:(NSUInteger)rectCount forCharacterRange:(NSRange)charRange color:(NSColor *)color
+{
+    NSColor *ground = TSThemeInactiveSelectionColor(self.firstTextView, color);
+    if (ground == color) {
+        [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:color];
+        return;
+    }
+    [ground setFill];
+    [super fillBackgroundRectArray:rectArray count:rectCount forCharacterRange:charRange color:ground];
+    [color setFill];
 }
 
 - (void)drawGlyphsForGlyphRange:(NSRange)glyphsToShow atPoint:(NSPoint)origin
