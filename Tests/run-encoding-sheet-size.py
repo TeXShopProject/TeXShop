@@ -24,9 +24,14 @@ MUTATIONS = {
     # Only the minimum follows the contents, so a nib larger than the contents leaves empty space.
     'min-only': (SOURCE, '    [self.window setContentSize:size];\n', '\n'),
     # The pop-up menu stands farther from the buttons than the standard 20 points.
+    # The menu is filled in before the window is loaded, so the sheet keeps the items of the nib (RC4 to RC6).
+    'menu-before-load': (SOURCE, '    if (! self.window)\n        return;\n', ''),
     'wide-gap': (XIB, 'secondAttribute="bottom" constant="20" id="Enc-bt-Top"',
                  'secondAttribute="bottom" constant="32" id="Enc-bt-Top"'),
 }
+# The stand-in list: names as long as the real list's.
+ENCODINGS = ['Unicode (UTF-8)', 'Japanese (Shift JIS X0213)', 'Western (Windows Latin 1)',
+             'Central European (ISO Latin 2)', 'Simplified Chinese (GB 18030)']
 STUBS = {
     'TSDocument.h': '''#import <Cocoa/Cocoa.h>
 @interface TSDocument : NSObject
@@ -59,7 +64,7 @@ PROBE = r'''
 - (void)activateTempEncoding {}
 - (void)chooseTempEncoding:(id)sender {}
 - (NSStringEncoding)currentDocumentEncoding { return NSUTF8StringEncoding; }
-- (NSStringEncoding)temporaryEncoding { return NSUTF8StringEncoding; }
+- (NSStringEncoding)temporaryEncoding { return 1003; }
 @end
 @implementation TSTextEditorWindow
 - (id)document { return nil; }
@@ -70,8 +75,7 @@ PROBE = r'''
 - (void)addEncodingsToMenu:(NSMenu *)menu withTarget:(id)target action:(SEL)action
 {
     // Names as long as the real list's (Japanese (Mac OS), Western (Windows Latin 1), ...).
-    for (NSString *name in @[@"Unicode (UTF-8)", @"Japanese (Shift JIS X0213)", @"Western (Windows Latin 1)",
-                              @"Central European (ISO Latin 2)", @"Simplified Chinese (GB 18030)"]) {
+    for (NSString *name in @[ENCODINGNAMES]) {
         NSMenuItem *item = [menu addItemWithTitle:name action:action keyEquivalent:@""];
         item.tag = menu.numberOfItems == 1 ? NSUTF8StringEncoding : 1000 + menu.numberOfItems;
     }
@@ -86,6 +90,10 @@ int main(int argc, char **argv) { @autoreleasepool {
         CustomModalWindowController *controller = [CustomModalWindowController alloc];
         controller = [controller initWithWindowNibPath:nib owner:controller];
         [controller initializeEncodingMatrix:[TSDocument new]];
+        // What the menu holds before anything else loads the window, as the sheet is then shown.
+        NSPopUpButton *popUp = controller.theEncodings;
+        NSArray *items = [popUp.itemArray valueForKey:@"title"] ?: @[];
+        NSInteger selected = popUp ? popUp.selectedTag : -1;
         NSWindow *window = controller.window;
         NSView *contents = window.contentView;
         [contents layoutSubtreeIfNeeded];
@@ -106,7 +114,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         out[nib.lastPathComponent] = @{@"w": @(contents.frame.size.width), @"h": @(contents.frame.size.height),
                                        @"fitW": @(fit.width), @"fitH": @(fit.height),
                                        @"minW": @(window.contentMinSize.width), @"minH": @(window.contentMinSize.height),
-                                       @"visible": @(window.isVisible), @"views": views};
+                                       @"visible": @(window.isVisible), @"views": views, @"items": items, @"selected": @(selected)};
     }
     NSData *json = [NSJSONSerialization dataWithJSONObject:out options:NSJSONWritingSortedKeys error:NULL];
     fwrite(json.bytes, 1, json.length, stdout);
@@ -121,7 +129,7 @@ def measure(tmp, xib, source):
         (include / name).write_text(text, encoding='utf-8')
     (include / 'CustomModalWindowController.h').write_bytes((SOURCE.parent / 'CustomModalWindowController.h').read_bytes())
     (tmp / 'controller.m').write_text(source, encoding='utf-8')
-    (tmp / 'probe.m').write_text(PROBE, encoding='utf-8')
+    (tmp / 'probe.m').write_text(PROBE.replace('ENCODINGNAMES', ', '.join(f'@"{n}"' for n in ENCODINGS)), encoding='utf-8')
     (tmp / 'sheet.xib').write_text(xib, encoding='utf-8')
     binary = tmp / 'probe'
     subprocess.run(['clang', '-fobjc-arc', '-w', '-I', str(include), '-framework', 'Cocoa', str(tmp / 'controller.m'),
@@ -151,6 +159,8 @@ def problems(sizes):
         heights.add(round(s['h']))
         if s['visible']:
             found.append(f'{name}: the window was shown')
+        if s['items'] != ENCODINGS or s['selected'] != 1003:
+            found.append(f'{name}: the menu holds {s["items"]} with tag {s["selected"]} chosen, not the encodings with the one of the document')
         if abs(s['w'] - s['fitW']) > 0.5 or abs(s['h'] - s['fitH']) > 0.5:
             found.append(f'{name}: the sheet is {s["w"]:.0f}×{s["h"]:.0f}, its contents need {s["fitW"]:.0f}×{s["fitH"]:.0f}')
         if abs(s['minW'] - s['w']) > 0.5 or abs(s['minH'] - s['h']) > 0.5:
