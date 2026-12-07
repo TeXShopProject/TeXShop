@@ -578,6 +578,8 @@ int main(int argc, char **argv) { @autoreleasepool {
             // A thumb with 800 or 100 skin tones before the first joiner: too long a beginning, a shorter one is shown.
             {@"tones800", [[@"\U0001F44D" stringByPaddingToLength:2 + 2 * 800 withString:@"\U0001F3FD" startingAtIndex:0] stringByAppendingString:@"\u200D\U0001F431"]},
             {@"tones100", [[@"\U0001F44D" stringByPaddingToLength:2 + 2 * 100 withString:@"\U0001F3FD" startingAtIndex:0] stringByAppendingString:@"\u200D\U0001F431"]},
+            // 40 vowel signs AA of Devanagari, which begin with a mark: the first of them stays, after a dotted circle.
+            {@"signs", [@"\u093E" stringByPaddingToLength:40 withString:@"\u093E" startingAtIndex:0]},
             // A woman with a skin tone before the first joiner: she keeps it.
             {@"toned", [@"\U0001F469\U0001F3FD" stringByPaddingToLength:4 + 3 * 16 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"marks", [@"a" stringByPaddingToLength:60 withString:@"\u0301" startingAtIndex:0]},
@@ -594,7 +596,7 @@ int main(int argc, char **argv) { @autoreleasepool {
             if ([@[@"emspace", @"zwj"] containsObject:shapes[i].name] != [drawnText isEqualToString:@"\u2B1A"])
                 Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText]);
             // A sequence too long to be drawn readably whole shows how it begins: the first cat and an ellipsis.
-            NSString *beginning = [shapes[i].name isEqual:@"toned"] ? @"\U0001F469\U0001F3FD\u2026" : [shapes[i].name hasPrefix:@"cats"] && ![shapes[i].name isEqual:@"cats12"] ? @"\U0001F431\u2026" : nil;
+            NSString *beginning = [shapes[i].name isEqual:@"toned"] ? @"\U0001F469\U0001F3FD\u2026" : [shapes[i].name isEqual:@"signs"] ? @"\u25CC\u093E\u2026" : [shapes[i].name hasPrefix:@"cats"] && ![shapes[i].name isEqual:@"cats12"] ? @"\U0001F431\u2026" : nil;
             BOOL tones = [shapes[i].name hasPrefix:@"tones"];
             if (tones ? !([drawnText hasPrefix:@"\U0001F44D"] && [drawnText hasSuffix:@"\u2026"] && drawnText.length < 12)
                 : beginning ? ![drawnText isEqualToString:beginning] : [drawnText hasSuffix:@"\u2026"] != [shapes[i].name isEqual:@"cats12"])

@@ -334,8 +334,9 @@ static NSAttributedString *TSFittedGlyph(NSAttributedString *glyph, CGFloat room
     return glyph;
 }
 
-/// How a sequence too long to be drawn readably begins, from the longest to the shortest, each with an ellipsis:
-/// what comes before its first joiner, its first grapheme, its first code point.
+/// How a sequence too long to be drawn readably begins, from the longest to the shortest: what comes before its
+/// first joiner, its first grapheme, its first code point. They are parts of the character as selected; each is
+/// made ready to be drawn (a dotted circle before a mark, pictures for controls) and given an ellipsis after.
 static NSArray<NSString *> *TSBeginningTexts(NSString *text)
 {
     NSMutableArray<NSString *> *beginnings = [NSMutableArray array];
@@ -346,7 +347,7 @@ static NSArray<NSString *> *TSBeginningTexts(NSString *text)
                           text.length ? NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]) : 0, firstCodePoint};
     for (int i = 0; i < 3; i++) {
         if (ends[i] == 0 || ends[i] >= text.length) continue;
-        NSString *beginning = [[text substringToIndex:ends[i]] stringByAppendingString:@"\u2026"];
+        NSString *beginning = [text substringToIndex:ends[i]];
         if (![beginnings containsObject:beginning]) [beginnings addObject:beginning];
     }
     return beginnings;
@@ -374,8 +375,10 @@ static NSArray<NSString *> *TSBeginningTexts(NSString *text)
     // readable size even so is drawn at that size, cut off by the box.
     if (!fits) {
         NSColor *drawnColor = [glyph attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] ?: color;
-        for (NSString *beginning in TSBeginningTexts(glyph.string)) {
-            fitted = TSFittedGlyph(TSGlyphString(beginning, pointSize, drawnColor), room, MIN(TSInfoGlyphReadableSize, pointSize), &covered, &fits);
+        for (NSString *beginning in TSBeginningTexts(character)) {
+            BOOL beginningPictured = NO;
+            NSString *drawnBeginning = [TSDrawnText(beginning, &beginningPictured) stringByAppendingString:@"\u2026"];
+            fitted = TSFittedGlyph(TSGlyphString(drawnBeginning, pointSize, drawnColor), room, MIN(TSInfoGlyphReadableSize, pointSize), &covered, &fits);
             if (fits) break;
         }
     }

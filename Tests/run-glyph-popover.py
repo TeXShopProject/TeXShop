@@ -94,7 +94,7 @@ MUTATIONS = {
     'box-unbounded': ('    _boxSize = NSMakeSize(MIN(maximum, MAX(minimum, ceil(CGRectGetWidth(covered)) + 2 * TSInfoGlyphPadding)),\n                          MIN(maximum, MAX(minimum, ceil(CGRectGetHeight(covered)) + 2 * TSInfoGlyphPadding)));',
                       '    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered)) + 2 * TSInfoGlyphPadding),\n                          MAX(minimum, ceil(CGRectGetHeight(covered)) + 2 * TSInfoGlyphPadding));'),
     # A long sequence is drawn whole, cut off by its box, instead of how it begins.
-    'no-beginning': ('    for (NSString *beginning in TSBeginningTexts(glyph.string)) {', '    for (NSString *beginning in @[]) {'),
+    'no-beginning': ('    for (NSString *beginning in TSBeginningTexts(character)) {', '    for (NSString *beginning in @[]) {'),
     # Only what comes before the first joiner is tried: a thumb with 800 skin tones is drawn with all of them, cut off.
     'longest-beginning-only': ('    for (int i = 0; i < 3; i++) {\n        if (ends[i] == 0', '    for (int i = 0; i < 1; i++) {\n        if (ends[i] == 0'),
     # A beginning is made smaller than the readable size: a thumb with 800 skin tones at a fraction of a point.
@@ -104,6 +104,8 @@ MUTATIONS = {
     # The first joiner is searched for by characters, which finds none after an emoji with a skin tone: "👩…".
     # The last row of a long character says only "…", not how many code points are not listed.
     'more-uncounted': ('TSInfoLabel(MoreCodePointsText(total - TSInfoCodePointsShown),', 'TSInfoLabel(@"\\u2026",'),
+    # The beginnings are cut from what is drawn, after the dotted circle before a mark: 40 vowel signs become "◌…".
+    'beginning-of-drawn': ('in TSBeginningTexts(character)) {', 'in TSBeginningTexts(glyph.string)) {'),
     'joiner-by-characters': ('[text rangeOfString:@"\\u200D" options:NSLiteralSearch]', '[text rangeOfString:@"\\u200D"]'),
     # Whether a sequence is shortened is told by the estimate on the way down, before the readable size itself is
     # measured: copyright and 11 hearts, which fit at 9 points, become "©…".
