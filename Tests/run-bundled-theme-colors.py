@@ -12,7 +12,8 @@
    since then is updated, and nothing else; run after the first update on copies that 6.00 beta 1 put there: every
    color changed since beta 1 is updated, the expl3 colors (which 5.58 did not have) included; run after the second
    update on copies that 6.00 RC 6 put there: every color changed since RC 6 is updated, and nothing else. A color the
-   user chose (also one that a later release gave the bundled theme), a renamed copy, a theme of the user's own, a key
+   user chose (other than the bundled color of a release in between, which counts as that release's color, as a copy
+   keeps no history), a renamed copy, a theme of the user's own, a key
    the theme lacks and a theme reached through a symbolic link stay; the opacity stays; a second run changes nothing;
    a theme that cannot be read or written leaves the update to be done again; a theme that another TeXShop saves
    right after it is read keeps what was saved (its old colors are still updated).
@@ -47,8 +48,7 @@ UPDATES = {1: BASE, 2: '8b9db011', 3: '3d914a68'}  # 8b9db011 is the tag v.6.00-
 LAST = max(UPDATES)
 
 MUTATIONS = {
-    'a color the user chose is replaced': (SUPPORT, '        if (!unchanged) {\n            [kept addObject:change->key];\n            continue;\n        }\n', ''),
-    'a later update replaces a color the user chose': (SUPPORT, ' || [kept containsObject:change->key])', ')'),
+    'a color the user chose is replaced': (SUPPORT, '        if (!unchanged)\n            continue;\n', ''),
     'the opacity is replaced': (SUPPORT, '        for (NSUInteger c = 0; c < 3; c++)\n            color[c] = @(change->to[c]);',
                                 '        [color setArray:@[@(change->to[0]), @(change->to[1]), @(change->to[2]), @1]];'),
     'a failed write still counts as done': (SUPPORT, '    return written ? last : update;', '    return last;'),
@@ -313,25 +313,18 @@ def update_problems(text):
         if own.read_bytes() != plistlib.dumps(olds['DarkTheme']) or not (folder / 'DarkTheme.plist').is_symlink():
             problems.append('a theme reached through a symbolic link is changed')
 
-        # A color the user chose that is the color a later release gave the bundled theme stays: 5.58 with the content
-        # color of LiteTheme in RC 6, and 6.00 beta 1 with the footnote color of TransparentTheme in RC 6. The other
-        # old colors of the same file are updated.
-        for done, theme, key in ((0, 'LiteTheme', 'EditorHighlightContent'), (1, 'TransparentTheme', 'FootnoteColor')):
-            folder = tmp / f'chosen{done}'
-            folder.mkdir()
-            start = old_theme(theme, UPDATES[done + 1])
-            chosen = old_theme(theme, UPDATES[3])[key][:3] + start[key][3:]
-            if close(chosen, start[key]):
-                problems.append(f'{theme} {key} is the same in both releases')
-            start[key] = chosen
-            (folder / f'{theme}.plist').write_bytes(plistlib.dumps(start))
-            run(probe, folder, done)
-            now = plistlib.loads((folder / f'{theme}.plist').read_bytes())
-            if now[key] != chosen:
-                problems.append(f'a color the user chose in {theme} {key} is replaced by a later update')
-            others = [k for k in changed_colors(UPDATES[done + 1]) if k[0] == theme and k[1] != key]
-            if not others or any(not close(now[k], changed_colors(UPDATES[done + 1])[(theme, k)][1]) for _, k in others):
-                problems.append(f'the other old colors of {theme} are not updated when the user chose one')
+        # A color that is the bundled color of a release in between counts as that release's color: 5.58 with the
+        # content color of LiteTheme in RC 6 takes the current color (a copy keeps no history to tell it from a copy
+        # that took the colors of RC 6).
+        folder = tmp / 'between'
+        folder.mkdir()
+        start = dict(olds['LiteTheme'])
+        start['EditorHighlightContent'] = old_theme('LiteTheme', UPDATES[3])['EditorHighlightContent']
+        (folder / 'LiteTheme.plist').write_bytes(plistlib.dumps(start))
+        run(probe, folder, 0)
+        now = plistlib.loads((folder / 'LiteTheme.plist').read_bytes())
+        if not close(now['EditorHighlightContent'], changes[('LiteTheme', 'EditorHighlightContent')][1]):
+            problems.append('a color of a release in between does not take the later colors')
 
         # Another TeXShop saves LiteTheme right after it is read: what it saved stays, and the old colors in it are updated.
         folder = fresh(tmp / 'concurrent')
