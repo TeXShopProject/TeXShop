@@ -90,19 +90,23 @@ MUTATIONS = {
     'no-correction': ('TSICUName(c, U_CHAR_NAME_ALIAS) ?: TSICUName(c, U_UNICODE_CHAR_NAME)', 'TSICUName(c, U_UNICODE_CHAR_NAME)'),
     # The box of a glyph follows the line height only: stacked marks are cut off.
     'ink-ignored': ('    return hasInk ? CGRectUnion(typographic, ink) : typographic;', '    return typographic;'),
-    # A glyph too large for the largest box even at the smallest font is not scaled down: its box grows.
-    # The box takes a scaled size rounded up as it is, a point larger than the largest box at times.
-    'box-unbounded': ('    _boxSize = NSMakeSize(MIN(maximum, MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding)),\n                          MIN(maximum, MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding)));',
-                      '    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding),\n                          MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding));'),
-    # A long sequence is drawn whole, scaled down until nothing of it is seen.
-    'no-beginning': ('NSString *shown = (glyph.string.length > 1) ? TSBeginningText(glyph.string) : glyph.string;', 'NSString *shown = glyph.string;'),
+    # The box takes a size rounded up as it is, a point larger than the largest box at times.
+    'box-unbounded': ('    _boxSize = NSMakeSize(MIN(maximum, MAX(minimum, ceil(CGRectGetWidth(covered)) + 2 * TSInfoGlyphPadding)),\n                          MIN(maximum, MAX(minimum, ceil(CGRectGetHeight(covered)) + 2 * TSInfoGlyphPadding)));',
+                      '    _boxSize = NSMakeSize(MAX(minimum, ceil(CGRectGetWidth(covered)) + 2 * TSInfoGlyphPadding),\n                          MAX(minimum, ceil(CGRectGetHeight(covered)) + 2 * TSInfoGlyphPadding));'),
+    # A long sequence is drawn whole, cut off by its box, instead of how it begins.
+    'no-beginning': ('    for (NSString *beginning in TSBeginningTexts(glyph.string)) {', '    for (NSString *beginning in @[]) {'),
+    # Only what comes before the first joiner is tried: a thumb with 800 skin tones is drawn with all of them, cut off.
+    'longest-beginning-only': ('    for (int i = 0; i < 3; i++) {\n        if (ends[i] == 0', '    for (int i = 0; i < 1; i++) {\n        if (ends[i] == 0'),
+    # A beginning is made smaller than the readable size: a thumb with 800 skin tones at a fraction of a point.
+    'tiny-beginning': ('room, MIN(TSInfoGlyphReadableSize, pointSize), &covered, &fits);\n            if (fits) break;', 'room, 1, &covered, &fits);\n            if (fits) break;'),
+    # A glyph too large for its box draws beyond it.
+    'no-clip': ('    CGContextClipToRect(context, bounds);\n', ''),
     # The first joiner is searched for by characters, which finds none after an emoji with a skin tone: "👩…".
     'joiner-by-characters': ('[text rangeOfString:@"\\u200D" options:NSLiteralSearch]', '[text rangeOfString:@"\\u200D"]'),
     # Whether a sequence is shortened is told by the estimate on the way down, before the readable size itself is
     # measured: copyright and 11 hearts, which fit at 9 points, become "©…".
     'estimate-only': ('        pointSize = MAX(smallest, pointSize * room / largest * (round ? 0.95 : 1));',
                       '        if (pointSize * room / largest * (round ? 0.95 : 1) < smallest) break;\n        pointSize = pointSize * room / largest * (round ? 0.95 : 1);'),
-    'no-shrink': ('    _scale = (largest > room) ? room / largest : 1;', '    _scale = 1;'),
     # The glyph is not drawn at all.
     'no-draw': ('    CTLineDraw(line, context);\n', ''),
     # A character without ink of its own (a joiner, EM SPACE) leaves its box empty.

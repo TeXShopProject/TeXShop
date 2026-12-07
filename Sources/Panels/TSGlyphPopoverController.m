@@ -42,12 +42,12 @@ static const CGFloat TSInfoTableRowGap = 3;
 static const CGFloat TSInfoTableColumnGap = 7;
 static const CGFloat TSInfoListGap = 5;
 // The glyph of the character: its point size, the smallest and largest box it is drawn in, the room
-// kept around its ink. A glyph too large for the largest box is drawn smaller.
+// kept around its ink. A glyph too large for the largest box is drawn smaller, down to the readable size.
 static const CGFloat TSInfoGlyphPointSize = 54;
 static const CGFloat TSInfoGlyphBoxMinimum = 72;
 static const CGFloat TSInfoGlyphBoxMaximum = 168;
 static const CGFloat TSInfoGlyphPadding = 7;
-// The smallest point size a glyph is drawn in whole; a longer sequence shows how it begins.
+// The smallest point size a glyph is drawn in; a longer sequence shows how it begins.
 static const CGFloat TSInfoGlyphReadableSize = 9;
 // The glyph of one code point in the list of a character made of several.
 static const CGFloat TSInfoSmallGlyphPointSize = 22;
@@ -261,7 +261,8 @@ static NSString *ConsistingText(NSUInteger count)
 #pragma mark - Views
 
 /// A glyph drawn in the middle of a box that holds all of its ink and its line height: spaces, stacked combining
-/// marks and tall glyphs keep a margin on every side. A glyph larger than the largest box is drawn smaller.
+/// marks and tall glyphs keep a margin on every side. A glyph larger than the largest box is drawn smaller, and a
+/// sequence still too large at 9 points shows how it begins.
 @interface TSCharacterGlyphView : NSView
 /// What is drawn, with its font and color.
 @property (nonatomic, readonly, copy) NSAttributedString *glyph;
@@ -270,7 +271,6 @@ static NSString *ConsistingText(NSUInteger count)
 
 @implementation TSCharacterGlyphView {
     CGRect _covered;
-    CGFloat _scale;
     NSSize _boxSize;
 }
 
@@ -327,16 +327,22 @@ static NSAttributedString *TSFittedGlyph(NSAttributedString *glyph, CGFloat room
     return glyph;
 }
 
-/// How a sequence too long to be drawn readably begins: what comes before its first joiner (or its first code
-/// point), and an ellipsis.
-static NSString *TSBeginningText(NSString *text)
+/// How a sequence too long to be drawn readably begins, from the longest to the shortest, each with an ellipsis:
+/// what comes before its first joiner, its first grapheme, its first code point.
+static NSArray<NSString *> *TSBeginningTexts(NSString *text)
 {
+    NSMutableArray<NSString *> *beginnings = [NSMutableArray array];
     // Literally: a search by characters finds no joiner inside a sequence of emoji.
     NSRange joiner = [text rangeOfString:@"\u200D" options:NSLiteralSearch];
-    NSUInteger end = (joiner.location != NSNotFound && joiner.location > 0) ? joiner.location
-                   : (text.length > 1 && CFStringIsSurrogateHighCharacter([text characterAtIndex:0])) ? 2 : MIN((NSUInteger)1, text.length);
-    NSString *beginning = [text substringToIndex:end];
-    return [beginning stringByAppendingString:@"\u2026"];
+    NSUInteger firstCodePoint = (text.length > 1 && CFStringIsSurrogateHighCharacter([text characterAtIndex:0])) ? 2 : MIN((NSUInteger)1, text.length);
+    NSUInteger ends[3] = {(joiner.location != NSNotFound) ? joiner.location : 0,
+                          text.length ? NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]) : 0, firstCodePoint};
+    for (int i = 0; i < 3; i++) {
+        if (ends[i] == 0 || ends[i] >= text.length) continue;
+        NSString *beginning = [[text substringToIndex:ends[i]] stringByAppendingString:@"\u2026"];
+        if (![beginnings containsObject:beginning]) [beginnings addObject:beginning];
+    }
+    return beginnings;
 }
 
 - (instancetype)initWithCharacter:(NSString *)character pointSize:(CGFloat)pointSize minimumBox:(CGFloat)minimum maximumBox:(CGFloat)maximum
@@ -357,21 +363,21 @@ static NSString *TSBeginningText(NSString *text)
     BOOL fits = NO;
     NSAttributedString *fitted = TSFittedGlyph(glyph, room, MIN(TSInfoGlyphReadableSize, pointSize), &covered, &fits);
     // A sequence that does not fit even at the readable size (a long one of joined emoji) shows how it begins
-    // instead; the list below has its code points.
+    // instead, as long a beginning as fits; the list below has its first code points. What does not fit at the
+    // readable size even so is drawn at that size, cut off by the box.
     if (!fits) {
         NSColor *drawnColor = [glyph attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] ?: color;
-        NSString *shown = (glyph.string.length > 1) ? TSBeginningText(glyph.string) : glyph.string;
-        fitted = TSFittedGlyph(TSGlyphString(shown, pointSize, drawnColor), room, 1, &covered, &fits);
+        for (NSString *beginning in TSBeginningTexts(glyph.string)) {
+            fitted = TSFittedGlyph(TSGlyphString(beginning, pointSize, drawnColor), room, MIN(TSInfoGlyphReadableSize, pointSize), &covered, &fits);
+            if (fits) break;
+        }
     }
     glyph = fitted;
-    // What is still too large at the smallest font is drawn scaled down.
-    CGFloat largest = MAX(CGRectGetWidth(covered), CGRectGetHeight(covered));
-    _scale = (largest > room) ? room / largest : 1;
     _glyph = glyph;
     _covered = covered;
-    // Rounded up, a scaled size can come out a point larger than the room: the box stays within the largest.
-    _boxSize = NSMakeSize(MIN(maximum, MAX(minimum, ceil(CGRectGetWidth(covered) * _scale) + 2 * TSInfoGlyphPadding)),
-                          MIN(maximum, MAX(minimum, ceil(CGRectGetHeight(covered) * _scale) + 2 * TSInfoGlyphPadding)));
+    // Rounded up, a size can come out a point larger than the room: the box stays within the largest.
+    _boxSize = NSMakeSize(MIN(maximum, MAX(minimum, ceil(CGRectGetWidth(covered)) + 2 * TSInfoGlyphPadding)),
+                          MIN(maximum, MAX(minimum, ceil(CGRectGetHeight(covered)) + 2 * TSInfoGlyphPadding)));
     self.translatesAutoresizingMaskIntoConstraints = NO;
     for (NSLayoutConstraintOrientation orientation = 0; orientation < 2; orientation++) {
         [self setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:orientation];
@@ -400,10 +406,10 @@ static NSString *TSBeginningText(NSString *text)
     NSColor *color = [self.glyph attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] ?: NSColor.labelColor;
     [color setFill];
     CGContextSetTextMatrix(context, CGAffineTransformIdentity);
-    // The middle of what the line covers on the middle of the view, at the scale that makes it fit.
+    // The middle of what the line covers on the middle of the view; what is larger is cut off by the view.
     NSRect bounds = self.bounds;
+    CGContextClipToRect(context, bounds);
     CGContextTranslateCTM(context, round(NSMidX(bounds)), round(NSMidY(bounds)));
-    CGContextScaleCTM(context, _scale, _scale);
     CGContextSetTextPosition(context, -CGRectGetMidX(_covered), -CGRectGetMidY(_covered));
     CTLineDraw(line, context);
     CGContextRestoreGState(context);

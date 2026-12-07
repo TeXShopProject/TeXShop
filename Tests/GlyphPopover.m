@@ -575,6 +575,9 @@ int main(int argc, char **argv) { @autoreleasepool {
             // (156 points wide).
             {@"hearts", [@"\u00A9" stringByPaddingToLength:1 + 2 * 11 withString:@"\u200D\u2764" startingAtIndex:0]},
             {@"cats12", [@"\U0001F431" stringByPaddingToLength:2 + 3 * 11 withString:@"\u200D\U0001F431" startingAtIndex:0]},
+            // A thumb with 800 or 100 skin tones before the first joiner: too long a beginning, a shorter one is shown.
+            {@"tones800", [[@"\U0001F44D" stringByPaddingToLength:2 + 2 * 800 withString:@"\U0001F3FD" startingAtIndex:0] stringByAppendingString:@"\u200D\U0001F431"]},
+            {@"tones100", [[@"\U0001F44D" stringByPaddingToLength:2 + 2 * 100 withString:@"\U0001F3FD" startingAtIndex:0] stringByAppendingString:@"\u200D\U0001F431"]},
             // A woman with a skin tone before the first joiner: she keeps it.
             {@"toned", [@"\U0001F469\U0001F3FD" stringByPaddingToLength:4 + 3 * 16 withString:@"\u200D\U0001F431" startingAtIndex:0]},
             {@"marks", [@"a" stringByPaddingToLength:60 withString:@"\u0301" startingAtIndex:0]},
@@ -591,9 +594,14 @@ int main(int argc, char **argv) { @autoreleasepool {
             if ([@[@"emspace", @"zwj"] containsObject:shapes[i].name] != [drawnText isEqualToString:@"\u2B1A"])
                 Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText]);
             // A sequence too long to be drawn readably whole shows how it begins: the first cat and an ellipsis.
-            NSString *beginning = [shapes[i].name isEqual:@"toned"] ? @"\U0001F469\U0001F3FD\u2026" : [shapes[i].name hasPrefix:@"cats"] ? @"\U0001F431\u2026" : nil;
-            if (beginning ? ![drawnText isEqualToString:beginning] : [drawnText hasSuffix:@"\u2026"])
+            NSString *beginning = [shapes[i].name isEqual:@"toned"] ? @"\U0001F469\U0001F3FD\u2026" : [shapes[i].name hasPrefix:@"cats"] && ![shapes[i].name isEqual:@"cats12"] ? @"\U0001F431\u2026" : nil;
+            BOOL tones = [shapes[i].name hasPrefix:@"tones"];
+            if (tones ? !([drawnText hasPrefix:@"\U0001F44D"] && [drawnText hasSuffix:@"\u2026"] && drawnText.length < 12)
+                : beginning ? ![drawnText isEqualToString:beginning] : [drawnText hasSuffix:@"\u2026"] != [shapes[i].name isEqual:@"cats12"])
                 Fail([NSString stringWithFormat:@"%@ the glyph is \"%@\"", where, drawnText.length > 8 ? [drawnText substringToIndex:8] : drawnText]);
+            // Nothing is drawn under the readable size (9 points).
+            CGFloat drawnSize = [[[glyph valueForKey:@"glyph"] attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL] pointSize];
+            if (drawnSize < 9 - 0.001) Fail([NSString stringWithFormat:@"%@ the glyph is drawn at %.2f points", where, drawnSize]);
             // A glyph larger than the largest box (168 points) is drawn smaller in it.
             if (NSWidth(glyph.frame) > 168 || NSHeight(glyph.frame) > 168)
                 Fail([NSString stringWithFormat:@"%@ the glyph box is %@", where, NSStringFromSize(glyph.frame.size)]);
@@ -607,20 +615,37 @@ int main(int argc, char **argv) { @autoreleasepool {
             if (Find(view, @"scalar.0.disclosure") && !Find(view, @"scalar.20.disclosure"))
                 CheckEverything(controller, [where stringByAppendingString:@" opened"], images && english ? [NSString stringWithFormat:@"%@-shape-%@-opened", language, shapes[i].name] : nil);
         }
-        // A glyph too large for the largest box even at 1 point is scaled down into it, and the box keeps within the
-        // largest also where the scaled size, rounded up, would come out larger: boxes from 15 to 18 points, by
-        // quarters, as small as that only to reach those glyphs.
+        // A glyph too large for the largest box even at the readable size (9 points) is drawn at that size, cut off by
+        // its box, and the box keeps within the largest also where the size, rounded up, would come out larger:
+        // boxes from 15 to 18 points, by quarters, as small as that only to reach those glyphs. Nothing is drawn
+        // outside the box, which is checked in a larger view around it.
         Class glyphViewClass = NSClassFromString(@"TSCharacterGlyphView");
         NSArray<NSString *> *tooLarge = @[@"W", @"\U0001F431", @"\uFDFA", @"\U00012031", @"\uA9C5", cats800];
         for (CGFloat maximum = 15; english && maximum <= 18; maximum += 0.25) {
             for (NSString *text in tooLarge) {
                 NSView *box = [[glyphViewClass alloc] initWithCharacter:text pointSize:54 minimumBox:10 maximumBox:maximum];
                 NSSize size = box.intrinsicContentSize;
-                NSRect covered = [[box valueForKey:@"covered"] rectValue];
-                CGFloat scale = [[box valueForKey:@"scale"] doubleValue];
-                if (size.width > maximum || size.height > maximum || NSWidth(covered) * scale > maximum - 14 + 0.001 || NSHeight(covered) * scale > maximum - 14 + 0.001)
-                    Fail([NSString stringWithFormat:@"%@ the box of U+%04X is %@ for a glyph of %@ where at most %.2f points", language, [text characterAtIndex:0],
-                          NSStringFromSize(size), NSStringFromSize(NSMakeSize(NSWidth(covered) * scale, NSHeight(covered) * scale)), maximum]);
+                NSAttributedString *drawn = [box valueForKey:@"glyph"];
+                CGFloat pointSize = [[drawn attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL] pointSize];
+                NSString *what = [NSString stringWithFormat:@"%@ the box of U+%04X where at most %.2f points", language, [text characterAtIndex:0], maximum];
+                if (size.width > maximum || size.height > maximum)
+                    Fail([NSString stringWithFormat:@"%@ is %@", what, NSStringFromSize(size)]);
+                if (pointSize < 9 - 0.001) Fail([NSString stringWithFormat:@"%@ has its glyph at %.2f points", what, pointSize]);
+                NSView *around = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 80, 80)];
+                box.frame = NSMakeRect(20, 20, size.width, size.height);
+                [around addSubview:box];
+                NSBitmapImageRep *rep = [around bitmapImageRepForCachingDisplayInRect:around.bounds];
+                [around cacheDisplayInRect:around.bounds toBitmapImageRep:rep];
+                CGFloat ratio = rep.pixelsWide / NSWidth(around.bounds);
+                NSUInteger outside = 0;
+                for (NSInteger y = 0; y < rep.pixelsHigh; y++) for (NSInteger x = 0; x < rep.pixelsWide; x++) {
+                    NSUInteger pixel[4] = {0};
+                    [rep getPixel:pixel atX:x y:y];
+                    // The bitmap starts at the top; the frame at the bottom.
+                    NSPoint point = NSMakePoint((x + 0.5) / ratio, NSHeight(around.bounds) - (y + 0.5) / ratio);
+                    if (pixel[3] > 40 && !NSPointInRect(point, NSInsetRect(box.frame, -1, -1))) outside++;
+                }
+                if (outside) Fail([NSString stringWithFormat:@"%@ draws %lu pixels outside it", what, (unsigned long)outside]);
             }
         }
         // Control characters have names from ICU or, for C0 and DELETE, from their symbols in Control Pictures;
