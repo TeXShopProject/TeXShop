@@ -3,6 +3,7 @@
 #import "TSThemeSystemColor.h"
 #import <libproc.h>
 #import <stdio.h>
+#import <sys/stat.h>
 
 static NSString *const TSLibraryFolder = @"~/Library/TeXShop";
 NSTimeInterval TSLibraryQuietSeconds = 5;
@@ -193,25 +194,52 @@ BOOL TSLibraryErrorIsMissingFile(NSError *_Nullable error)
     return missing;
 }
 
+// Whether a file looked up in the folder and not found is not there: NO when the folder is a link whose target is away
+// now, or is reached through one. A folder whose attributes cannot be read is there (the lookup got through it), and so is
+// one taken away from a folder that is there (its files are gone with it).
+static BOOL TSLibraryFolderIsReached(NSString *folder)
+{
+    NSString *current = folder;
+    while (current.length > 0) {
+        struct stat info;
+        if (stat(current.fileSystemRepresentation, &info) == 0)
+            return S_ISDIR(info.st_mode);
+        if (errno == EACCES)
+            return YES;
+        if (errno != ENOENT)
+            return NO;
+        // Not found: a link whose target is away, or nothing there (then the folder it was in tells).
+        if (lstat(current.fileSystemRepresentation, &info) == 0 || errno != ENOENT)
+            return NO;
+        NSString *up = current.stringByDeletingLastPathComponent;
+        if ([up isEqualToString:current])
+            return NO;
+        current = up;
+    }
+    return NO;
+}
+
 BOOL TSLibraryPathIsMissing(NSString *path)
 {
     NSError *error = nil;
     if ([NSFileManager.defaultManager attributesOfItemAtPath:path error:&error] != nil || !TSLibraryErrorIsMissingFile(error))
         return NO;
-    // A folder that is not there now (one reached through a link whose target is away) tells nothing about its files.
-    BOOL isDirectory = NO;
-    return [NSFileManager.defaultManager fileExistsAtPath:path.stringByDeletingLastPathComponent isDirectory:&isDirectory] && isDirectory;
-}
-
-BOOL TSLibraryPathIsLink(NSString *path)
-{
-    return [[NSFileManager.defaultManager attributesOfItemAtPath:path error:NULL][NSFileType] isEqual:NSFileTypeSymbolicLink];
+    return TSLibraryFolderIsReached(path.stringByDeletingLastPathComponent);
 }
 
 BOOL TSLibraryThemeIsGone(NSURL *directory, NSString *title)
 {
+    if (TSBundledThemesRecordIsUnreadable(directory))
+        return NO;
     NSURL *url = [directory URLByAppendingPathComponent:[title stringByAppendingPathExtension:@"plist"] ?: title];
-    return !TSBundledThemesRecordIsUnreadable(directory) && TSLibraryPathIsMissing(url.path ?: @"");
+    NSString *path = url.path ?: @"";
+    // A folder in the place of the theme is no theme either.
+    NSDictionary<NSFileAttributeKey, id> *_Nullable attributes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:NULL];
+    if (attributes != nil) {
+        NSDictionary<NSFileAttributeKey, id> *found = attributes;
+        return [NSFileTypeDirectory isEqual:found[NSFileType]];
+    }
+    return TSLibraryPathIsMissing(path);
 }
 
 BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
@@ -219,6 +247,14 @@ BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
     // Told by the error of the read itself: a record whose attributes cannot be read either is not taken as missing,
     // nor is a link to a record that is not there now.
     NSURL *url = [directory URLByAppendingPathComponent:TSBundledThemesRecordName];
+    // A record that is a link is not kept by TeXShop (writing it would put a file in place of the link): it is taken as
+    // one that cannot be read, even when its target can.
+    NSDictionary<NSFileAttributeKey, id> *_Nullable attributes = [NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:NULL];
+    if (attributes != nil) {
+        NSDictionary<NSFileAttributeKey, id> *found = attributes;
+        if ([NSFileTypeSymbolicLink isEqual:found[NSFileType]])
+            return YES;
+    }
     NSError *error = nil;
     if ([NSData dataWithContentsOfURL:url options:0 error:&error] != nil)
         return NO;

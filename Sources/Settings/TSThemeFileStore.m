@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSThemeFileStore.h"
+#import <sys/stat.h>
 static NSError *TSThemeStoreError(NSInteger code, NSString *title)
 {
     return [NSError errorWithDomain:NSCocoaErrorDomain code:code userInfo:@{NSFilePathErrorKey: title}];
@@ -29,15 +30,31 @@ static BOOL TSThemeErrorIsMissingFile(NSError *_Nullable error)
     }
     return missing;
 }
+// Whether a file looked up in the folder and not found is not there, as TSLibraryPathIsMissing tells it: not when the
+// folder is a link whose target is away, or is reached through one.
+static BOOL TSThemeFolderIsReached(NSString *folder)
+{
+    NSString *current = folder;
+    while (current.length > 0) {
+        struct stat info;
+        if (stat(current.fileSystemRepresentation, &info) == 0) return S_ISDIR(info.st_mode);
+        if (errno == EACCES) return YES;
+        if (errno != ENOENT) return NO;
+        if (lstat(current.fileSystemRepresentation, &info) == 0 || errno != ENOENT) return NO;
+        NSString *up = current.stringByDeletingLastPathComponent;
+        if ([up isEqualToString:current]) return NO;
+        current = up;
+    }
+    return NO;
+}
 static BOOL TSThemeIsMissing(NSURL *url)
 {
     // Nothing at the path, the last component not followed (a link whose target is not there now is there), in a folder
-    // that is there (not one reached through a link whose target is away).
+    // that is reached.
     NSError *error = nil;
     if ([NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:&error] != nil || !TSThemeErrorIsMissingFile(error))
         return NO;
-    BOOL isDirectory = NO;
-    return [NSFileManager.defaultManager fileExistsAtPath:url.path.stringByDeletingLastPathComponent ?: @"" isDirectory:&isDirectory] && isDirectory;
+    return TSThemeFolderIsReached(url.path.stringByDeletingLastPathComponent ?: @"");
 }
 static NSArray<NSString *> *TSThemeRecordNames(id _Nullable list)
 {
@@ -264,6 +281,16 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
     [coordinator coordinateWritingItemAtURL:url options:NSFileCoordinatorWritingForReplacing error:&coordinationError byAccessor:^(NSURL *fileURL) {
         ran = YES;
         NSDictionary<NSString *, id> *record = @{};
+        // A record that is a link is not written (that would put a file in place of the link), nor read: it stops it, as
+        // one that cannot be read (TSBundledThemesRecordIsUnreadable).
+        NSDictionary<NSFileAttributeKey, id> *_Nullable attributes = [NSFileManager.defaultManager attributesOfItemAtPath:fileURL.path ?: @"" error:NULL];
+        if (attributes != nil) {
+            NSDictionary<NSFileAttributeKey, id> *found = attributes;
+            if ([NSFileTypeSymbolicLink isEqual:found[NSFileType]]) {
+                recordError = TSThemeStoreError(NSFileWriteNoPermissionError, added ?: removed ?: @"");
+                return;
+            }
+        }
         // Only a record that is not there is taken as missing: one that cannot be read (nor even looked at, or a link
         // to one that is not there now) stops it.
         NSError *readError = nil;
@@ -302,13 +329,8 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
                 [updated addObject:title];
         }
         // An old name to give up afterwards needs a record that can be written: it is written now, before the action.
-        // A record that is a link is not written (that would put a file in place of the link).
         BOOL wrote = NO;
         if (![updated isEqualToArray:names] || (removed != nil && TSThemeRecordNamesContain(names, removed))) {
-            if ([[NSFileManager.defaultManager attributesOfItemAtPath:fileURL.path ?: @"" error:NULL][NSFileType] isEqual:NSFileTypeSymbolicLink]) {
-                recordError = TSThemeStoreError(NSFileWriteNoPermissionError, added ?: removed ?: @"");
-                return;
-            }
             NSError *writeError = nil;
             if (!TSThemeWriteRecord(fileURL, record, updated, &writeError)) {
                 recordError = writeError;

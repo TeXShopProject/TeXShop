@@ -50,8 +50,9 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
         NSString *_Nullable existing = [store existingTitleForTitle:chosen];
         if (existing == nil) {
             // One that cannot be found but may still be there (it, or the folder's record, cannot be read now) stays
-            // chosen, and so does one of TeXShop's that the next launch puts back.
-            if (!TSLibraryThemeIsGone(store.directory, chosen) || TSBundledThemePath(chosen) != nil) continue;
+            // chosen, and so does one of TeXShop's that the next launch puts back (in an empty place).
+            NSString *place = [store.directory URLByAppendingPathComponent:[chosen stringByAppendingPathExtension:@"plist"] ?: chosen].path ?: @"";
+            if (!TSLibraryThemeIsGone(store.directory, chosen) || (TSBundledThemePath(chosen) != nil && TSLibraryPathIsMissing(place))) continue;
             [self themeListDidChangeTitle:chosen to:nil];
         } else if (![existing isEqualToString:chosen])
             [self themeListDidChangeTitle:chosen to:existing];

@@ -99,9 +99,8 @@ void TSDeliverBundledThemesIntoDirectory(NSURL *bundled, NSURL *directory)
     NSURL *recordURL = [directory URLByAppendingPathComponent:TSBundledThemesRecordName];
     NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
     [coordinator coordinateWritingItemAtURL:recordURL options:NSFileCoordinatorWritingForReplacing error:NULL byAccessor:^(NSURL *url) {
-        // A record that is there but cannot be read is left alone: the next launch looks again. So is one that is a
-        // link (writing it would put a file in place of the link).
-        if (TSBundledThemesRecordIsUnreadable(directory) || TSLibraryPathIsLink(url.path ?: @""))
+        // A record that is there but cannot be read (or is a link) is left alone: the next launch looks again.
+        if (TSBundledThemesRecordIsUnreadable(directory))
             return;
         NSDictionary<NSString *, NSArray<NSString *> *> *record = TSBundledThemesRecord(directory);
         NSDictionary<NSString *, NSArray<NSString *> *> *lists = TSDeliverBundledThemes(bundled, directory, record[TSBundledThemesDeliveredKey], record[TSBundledThemesUsersOwnKey]);

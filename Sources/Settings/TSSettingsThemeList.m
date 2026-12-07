@@ -3,6 +3,7 @@
 #import "TSThemeFileStore.h"
 #import "TSSettingsThemePreview.h"
 #import "TSListBottomBar.h"
+#import <sys/stat.h>
 
 static const NSInteger TSThemeListVisibleRows = 8;
 static const CGFloat TSThemeListRowHeight = 24;
@@ -302,6 +303,23 @@ static BOOL TSSettingsThemeErrorIsMissingFile(NSError *_Nullable error)
     }
     return missing;
 }
+// Whether a file looked up in the folder and not found is not there, as TSLibraryPathIsMissing tells it: not when the
+// folder is a link whose target is away, or is reached through one.
+static BOOL TSSettingsThemeFolderIsReached(NSString *folder)
+{
+    NSString *current = folder;
+    while (current.length > 0) {
+        struct stat info;
+        if (stat(current.fileSystemRepresentation, &info) == 0) return S_ISDIR(info.st_mode);
+        if (errno == EACCES) return YES;
+        if (errno != ENOENT) return NO;
+        if (lstat(current.fileSystemRepresentation, &info) == 0 || errno != ENOENT) return NO;
+        NSString *up = current.stringByDeletingLastPathComponent;
+        if ([up isEqualToString:current]) return NO;
+        current = up;
+    }
+    return NO;
+}
 
 static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 {
@@ -310,15 +328,20 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     if ([key isEqualToString:@"litetheme"] || [key isEqualToString:@"darktheme"]) return NO;
     NSURL *recordURL = [directory URLByAppendingPathComponent:@".BundledThemes.plist"];
     if (recordURL == nil) return NO;
+    // A record that is a link is taken as one that cannot be read (TSBundledThemesRecordIsUnreadable).
+    NSDictionary<NSFileAttributeKey, id> *_Nullable attributes = [NSFileManager.defaultManager attributesOfItemAtPath:recordURL.path ?: @"" error:NULL];
+    if (attributes != nil) {
+        NSDictionary<NSFileAttributeKey, id> *found = attributes;
+        if ([NSFileTypeSymbolicLink isEqual:found[NSFileType]]) return YES;
+    }
     NSError *readError = nil;
     NSData *data = [NSData dataWithContentsOfURL:recordURL options:0 error:&readError];
     // A record that is there but cannot be read (nor even looked at, or a link to one that is not there now) may have
     // the name as the user's: it is not taken as TeXShop's meanwhile.
     if (data == nil) {
         NSError *lookError = nil;
-        BOOL isDirectory = NO;
         BOOL nothing = [NSFileManager.defaultManager attributesOfItemAtPath:recordURL.path ?: @"" error:&lookError] == nil && TSSettingsThemeErrorIsMissingFile(lookError) &&
-            [NSFileManager.defaultManager fileExistsAtPath:directory.path ?: @"" isDirectory:&isDirectory] && isDirectory;
+            TSSettingsThemeFolderIsReached(directory.path ?: @"");
         return !(TSSettingsThemeErrorIsMissingFile(readError) && nothing);
     }
     id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
