@@ -142,6 +142,8 @@ MUTATIONS = {
     # A line the source no longer has: the selection there is marked; or the sync goes to the line as before.
     'missing-line-marked': [(COLOR, '    if ([self lineRange: line].length == 0) {\n        [self endReverseSyncSelection];\n        return;\n    }\n', '')],
     'synctex-to-line-as-before': [(SYNCTEX, '[newDocument reverseSyncToLine: line];', '[newDocument toLine: line];')],
+    'context-marks-missing-line': [(CONTEXT, '    if (myLineRange.length == 0)\n        // A line', '    if (NO)\n        // A line')],
+    'context-marks-before-line': [(CONTEXT, '    NSWindow *myTextWindow = [newDocument textWindow];\n\n    myLineRange', '    NSWindow *myTextWindow = [newDocument textWindow];\n    [newDocument setTextSelectionYellow: YES];\n\n    myLineRange')],
     'syncold-to-line-as-before': [(SYNCOLD, '[newDocument reverseSyncToLine: line];', '[newDocument toLine: line];')],
     'selection-change-not-passed': [(DOCUMENT, '\t[self reverseSyncSelectionDidChangeIn: [inNotification object]];\n', '')],
     'underline-in-other-color': [(COLOR, 'attributes[NSUnderlineColorAttributeName] = textColor ?: NSColor.textColor;', 'attributes[NSUnderlineColorAttributeName] = NSColor.redColor;')],
@@ -240,6 +242,21 @@ def check_sources():
         code = live(text[path])
         if '[newDocument reverseSyncToLine: line];' not in code or 'toLine:' in code:
             failures.append(f'{path}: the reverse sync goes to a line without asking whether the source has it')
+    # ConTeXt finds the line first, and marks and selects it only if the source has it; else it ends the mark.
+    code = live(text[CONTEXT])
+    steps = ['myLineRange = [newDocument lineRange: theLine];', 'if (myLineRange.length == 0)', '[newDocument endReverseSyncSelection];',
+             'else {', '[newDocument setTextSelectionYellow: YES];', '[newDocument applyReverseSyncColorToTextView: myTextView];',
+             '[myTextView setSelectedRange: myLineRange];', '[myTextView scrollRangeToVisible: myLineRange];']
+    start = code.find(steps[0])
+    body = code[start:code.find('return YES;', start)] if start >= 0 else ''
+    places, at = [], 0
+    for step in steps:
+        at = body.find(step, at)
+        places.append(at)
+        if at < 0:
+            break
+    if -1 in places or code.count('setTextSelectionYellow: YES') != 1 or body.count('setSelectedRange:') != 1:
+        failures.append(f'{CONTEXT}: the ConTeXt sync marks or selects a line the source does not have')
     # A change of the selection of the source reaches the mark; so does turning the highlight of the active line or the
     # block cursor on or off.
     code = live(text[DOCUMENT])
@@ -551,8 +568,16 @@ static BOOL Underlined(NSTextView *view)
 - (BOOL)isKeyWindow { return YES; }
 - (BOOL)isMainWindow { return YES; }
 @end
-// The next turns of the run loop, which settle the selection a reverse sync made.
-static void Settle(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]]; }
+// The next turns of the run loop, which settle the selection a reverse sync made: until a block put on the main queue
+// after the settling has run.
+static void Settle(void)
+{
+    __block BOOL done = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{ done = YES; });
+    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:10];
+    while (!done && limit.timeIntervalSinceNow > 0)
+        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+}
 static NSBitmapImageRep *Drawn(NSView *view)
 {
     NSBitmapImageRep *rep = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
