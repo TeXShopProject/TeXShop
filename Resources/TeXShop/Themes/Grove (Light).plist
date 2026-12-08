@@ -18,9 +18,9 @@
 	</array>
 	<key>ConsoleText</key>
 	<array>
-		<real>0.101961</real>
-		<real>0.141176</real>
-		<real>0.078431</real>
+		<real>0.129412</real>
+		<real>0.145098</real>
+		<real>0.117647</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorBackground</key>
@@ -67,9 +67,9 @@
 	</array>
 	<key>EditorInsertionPoint</key>
 	<array>
-		<real>0.054902</real>
-		<real>0.305882</real>
-		<real>0.078431</real>
+		<real>0.592157</real>
+		<real>0.247059</real>
+		<integer>0</integer>
 		<integer>1</integer>
 	</array>
 	<key>EditorInsertionPointUsesSystemColor</key>
@@ -99,9 +99,9 @@
 	<false/>
 	<key>EditorText</key>
 	<array>
-		<real>0.101961</real>
-		<real>0.141176</real>
-		<real>0.078431</real>
+		<real>0.129412</real>
+		<real>0.145098</real>
+		<real>0.117647</real>
 		<integer>1</integer>
 	</array>
 	<key>EntryColor</key>
@@ -141,9 +141,9 @@
 	</array>
 	<key>LogText</key>
 	<array>
-		<real>0.101961</real>
-		<real>0.141176</real>
-		<real>0.078431</real>
+		<real>0.129412</real>
+		<real>0.145098</real>
+		<real>0.117647</real>
 		<integer>1</integer>
 	</array>
 	<key>PreviewAlpha</key>
@@ -176,9 +176,9 @@
 	</array>
 	<key>SyntaxCommand</key>
 	<array>
-		<real>0.054902</real>
-		<real>0.305882</real>
-		<real>0.078431</real>
+		<real>0.592157</real>
+		<real>0.247059</real>
+		<integer>0</integer>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxComment</key>
@@ -211,9 +211,9 @@
 	</array>
 	<key>SyntaxMarkerParen</key>
 	<array>
-		<real>0.101961</real>
-		<real>0.141176</real>
-		<real>0.078431</real>
+		<real>0.129412</real>
+		<real>0.145098</real>
+		<real>0.117647</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxMarkerSquare</key>
@@ -248,9 +248,9 @@
 	</array>
 	<key>XMLTag</key>
 	<array>
-		<real>0.054902</real>
-		<real>0.305882</real>
-		<real>0.078431</real>
+		<real>0.592157</real>
+		<real>0.247059</real>
+		<integer>0</integer>
 		<integer>1</integer>
 	</array>
 	<key>XMLValue</key>
@@ -262,9 +262,9 @@
 	</array>
 	<key>explFunction</key>
 	<array>
-		<real>0.054902</real>
-		<real>0.305882</real>
-		<real>0.078431</real>
+		<real>0.592157</real>
+		<real>0.247059</real>
+		<integer>0</integer>
 		<integer>1</integer>
 	</array>
 	<key>explIntenseFunction</key>

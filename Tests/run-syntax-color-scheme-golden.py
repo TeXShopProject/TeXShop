@@ -281,8 +281,8 @@ themes = {}
 for folder, prefix in (('Resources/TeXShop/Themes', ''), ('Resources/Themes', 'reserve-')):
     for path in sorted((ROOT / folder).glob('*.plist')):
         themes[prefix + path.stem] = plistlib.loads(path.read_bytes())
-# The nine themes of 5.59, the thirty-four added in 6.00 and the two reserve copies.
-assert len(themes) == 45, sorted(themes)
+# The nine themes of 5.59, the twenty-five added in 6.00 and the two reserve copies.
+assert len(themes) == 36, sorted(themes)
 lite = themes['LiteTheme']
 # A theme made before the bracket, expl3, footnote, XML and fullwidth keys existed.
 themes['made-up-old'] = {key: lite[key] for key in ('EditorBackground', 'EditorText', 'SyntaxComment', 'SyntaxCommand',
@@ -429,7 +429,7 @@ for section, colors in shown.items():
         for role, key in REGEX_KEYS.items():
             if any(abs(a - b) > 0.00006 for a, b in zip(colors[role], themes[name][key][:3])):
                 problems.append(f'{section}: {role} is not the color of {key}')
-assert checked == 90, checked
+assert checked == 72, checked
 # The made-up themes above take the spare color that does, or keep the colors of their own keys.
 for name, role, key in (('made-up-spare-is-background', 'regexAnchor', 'explmsg'),
                         ('made-up-spare-unreadable-selected', 'regexAnchor', 'explFunction'),

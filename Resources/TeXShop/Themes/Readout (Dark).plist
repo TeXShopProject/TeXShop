@@ -11,23 +11,23 @@
 	</array>
 	<key>ConsoleBackground</key>
 	<array>
-		<real>0.007843</real>
+		<real>0.035294</real>
 		<real>0.047059</real>
-		<real>0.023529</real>
+		<real>0.039216</real>
 		<integer>1</integer>
 	</array>
 	<key>ConsoleText</key>
 	<array>
-		<real>0.784314</real>
-		<real>0.937255</real>
-		<real>0.815686</real>
+		<real>0.882353</real>
+		<real>0.905882</real>
+		<real>0.886275</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorBackground</key>
 	<array>
-		<real>0.007843</real>
+		<real>0.035294</real>
 		<real>0.047059</real>
-		<real>0.023529</real>
+		<real>0.039216</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorFlash</key>
@@ -67,9 +67,9 @@
 	</array>
 	<key>EditorInsertionPoint</key>
 	<array>
-		<real>0.360784</real>
-		<real>0.92549</real>
-		<real>0.501961</real>
+		<real>0.407843</real>
+		<real>0.976471</real>
+		<real>0.466667</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorInsertionPointUsesSystemColor</key>
@@ -99,9 +99,9 @@
 	<false/>
 	<key>EditorText</key>
 	<array>
-		<real>0.784314</real>
-		<real>0.937255</real>
-		<real>0.815686</real>
+		<real>0.882353</real>
+		<real>0.905882</real>
+		<real>0.886275</real>
 		<integer>1</integer>
 	</array>
 	<key>EntryColor</key>
@@ -134,16 +134,16 @@
 	</array>
 	<key>LogBackground</key>
 	<array>
-		<real>0.007843</real>
+		<real>0.035294</real>
 		<real>0.047059</real>
-		<real>0.023529</real>
+		<real>0.039216</real>
 		<integer>1</integer>
 	</array>
 	<key>LogText</key>
 	<array>
-		<real>0.784314</real>
-		<real>0.937255</real>
-		<real>0.815686</real>
+		<real>0.882353</real>
+		<real>0.905882</real>
+		<real>0.886275</real>
 		<integer>1</integer>
 	</array>
 	<key>PreviewAlpha</key>
@@ -176,16 +176,16 @@
 	</array>
 	<key>SyntaxCommand</key>
 	<array>
-		<real>0.360784</real>
-		<real>0.92549</real>
-		<real>0.501961</real>
+		<real>0.407843</real>
+		<real>0.976471</real>
+		<real>0.466667</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxComment</key>
 	<array>
-		<real>0.435294</real>
-		<real>0.603922</real>
-		<real>0.486275</real>
+		<real>0.8</real>
+		<real>0.647059</real>
+		<real>0.403922</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxIndex</key>
@@ -197,9 +197,9 @@
 	</array>
 	<key>SyntaxMarker</key>
 	<array>
-		<real>0.909804</real>
-		<real>0.588235</real>
-		<real>0.164706</real>
+		<integer>1</integer>
+		<real>0.501961</real>
+		<real>0.713725</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxMarkerCurly</key>
@@ -211,9 +211,9 @@
 	</array>
 	<key>SyntaxMarkerParen</key>
 	<array>
-		<real>0.784314</real>
-		<real>0.937255</real>
-		<real>0.815686</real>
+		<real>0.882353</real>
+		<real>0.905882</real>
+		<real>0.886275</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxMarkerSquare</key>
@@ -227,9 +227,9 @@
 	<string>Readout (Dark)</string>
 	<key>XMLComment</key>
 	<array>
-		<real>0.435294</real>
-		<real>0.603922</real>
-		<real>0.486275</real>
+		<real>0.8</real>
+		<real>0.647059</real>
+		<real>0.403922</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLParameter</key>
@@ -241,16 +241,16 @@
 	</array>
 	<key>XMLSpecial</key>
 	<array>
-		<real>0.909804</real>
-		<real>0.588235</real>
-		<real>0.164706</real>
+		<integer>1</integer>
+		<real>0.501961</real>
+		<real>0.713725</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLTag</key>
 	<array>
-		<real>0.360784</real>
-		<real>0.92549</real>
-		<real>0.501961</real>
+		<real>0.407843</real>
+		<real>0.976471</real>
+		<real>0.466667</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLValue</key>
@@ -262,9 +262,9 @@
 	</array>
 	<key>explFunction</key>
 	<array>
-		<real>0.360784</real>
-		<real>0.92549</real>
-		<real>0.501961</real>
+		<real>0.407843</real>
+		<real>0.976471</real>
+		<real>0.466667</real>
 		<integer>1</integer>
 	</array>
 	<key>explIntenseFunction</key>
@@ -290,9 +290,9 @@
 	</array>
 	<key>explmsg</key>
 	<array>
-		<real>0.909804</real>
-		<real>0.588235</real>
-		<real>0.164706</real>
+		<integer>1</integer>
+		<real>0.501961</real>
+		<real>0.713725</real>
 		<integer>1</integer>
 	</array>
 	<key>explmykey</key>
