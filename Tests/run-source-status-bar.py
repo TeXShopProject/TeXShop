@@ -81,7 +81,7 @@ MUTATIONS = {
     # The encodings in the order of the list, with no groups.
     'menu-no-groups': ('TSEncodingSupport.m', '\t\t\t\t[menu addItem:[NSMenuItem separatorItem]];\n', ''),
     # UTF-8 in no group: it comes last, in a group of its own.
-    'menu-utf8-in-no-group': ('TSEncodingSupport.m', '\tkCFStringEncodingUTF8,\n\tkCFStringEncodingInvalidId,\n', ''),
+    'menu-utf8-in-no-group': ('TSEncodingSupport.m', '\tkCFStringEncodingUTF8, kCFStringEncodingUnicode,\n', '\tkCFStringEncodingUnicode,\n'),
     # The separators hidden in the menu.
     'menu-hidden-separators': ('TSEncodingSupport.m', '\t\t\t\t[menu addItem:[NSMenuItem separatorItem]];\n',
                                '\t\t\t\t{ NSMenuItem *line = [NSMenuItem separatorItem]; line.hidden = YES; [menu addItem:line]; }\n'),
