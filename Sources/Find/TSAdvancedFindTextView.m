@@ -137,6 +137,11 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
         [center addObserverForName:NSWindowDidBecomeKeyNotification object:nil queue:nil usingBlock:note];
         [center addObserverForName:NSWindowDidResignKeyNotification object:nil queue:nil usingBlock:note];
+        [center addObserverForName:NSWindowWillCloseNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
+            NSWindow *window = notification.object;
+            if ([window isKindOfClass:[NSWindow class]])
+                [TSAdvancedFindController noteWindowWillClose:window];
+        }];
     });
 }
 
@@ -153,6 +158,14 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
         TSLastTargetTextView = nil;
         TSChosenTextView = nil;
     }
+}
+
+/// Closing the window of the text view of a row ends the hold on it: the panel goes back to the usual target.
++ (void)noteWindowWillClose:(NSWindow *)window
+{
+    NSTextView *chosen = TSChosenTextView;
+    if (chosen && chosen.window == window)
+        TSChosenTextView = nil;
 }
 
 + (void)noteChosenTextView:(NSTextView *)textView

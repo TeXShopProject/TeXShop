@@ -24,6 +24,7 @@ KEYS = ['FindAll', 'FindAllTip', 'Results.Close', 'Results.Count', 'Results.Find
         'Results.CountStale', 'Results.Text']
 
 MUTATIONS = {
+    'a row holds the panel after its window closes': ('TSAdvancedFindTextView.m', '    if (chosen && chosen.window == window)\n        TSChosenTextView = nil;\n', ''),
     'after a row, the panel goes to the main window': ('TSAdvancedFindTextView.m', '    if (chosen)\n        return chosen.window ? chosen : nil;\n', ''),
     'a task goes on when the window of its text closes': ('TSAdvancedFindTask.m', '- (void)targetWindowWillClose:(NSNotification *)notification\n{\n    [self cancel];\n}', '- (void)targetWindowWillClose:(NSNotification *)notification\n{\n}'),
     'the list stays with the window it was made in': ('TSAdvancedFindResultsView.m', "    if (!closing || closing != ([self shownTextView].window ?: self.documentWindow))", "    if (!closing || closing != (self.textView.window ?: self.documentWindow))"),

@@ -981,6 +981,15 @@ static void TestLargeDocument(void)
         TSTestWaitForTask(finder, 60);
         Check(rowPanel.resultsView.results == nil || rowPanel.resultsView.results.textStorage != closing.storage,
               @"Find All in a window closed meanwhile lists nothing");
+        // Closing the window of the text view of a row ends the hold on it: the panel goes back to the usual target.
+        [TSAdvancedFindController trackTargetTextViews]; // as the Find menu does in TeXShop
+        finder.settings.findString = @"dog";
+        TestDocument *chosenThenClosed = [[TestDocument alloc] initWithText:@"A dog"];
+        BOOL shownChosen = TSTestPerform(finder, TSAdvancedFindActionFindAll, chosenThenClosed.upper) && [rowPanel.resultsView showItemAtRow:0];
+        BOOL heldChosen = TSAdvancedFindController.targetTextView == chosenThenClosed.upper;
+        [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:chosenThenClosed.window];
+        Check(shownChosen && heldChosen && TSAdvancedFindController.targetTextView != chosenThenClosed.upper,
+              @"after the window of a row closes, the panel no longer acts on its text view");
         // The source folded away in the single window: the row opens it before giving it the focus.
         TestDocument *folded = [[TestDocument alloc] initWithText:@"dog dog"];
         FoldingWindow *single = [[FoldingWindow alloc] initWithContentRect:NSMakeRect(0, 0, 420, 400) styleMask:NSWindowStyleMaskTitled
