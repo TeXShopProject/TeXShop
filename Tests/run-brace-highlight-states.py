@@ -321,6 +321,7 @@ static NSMutableArray<NSString *> *indicators, *flashSelections;
 - (void)updatePreviewPaperColor;
 @end
 #import "TSThemeAlpha.h"
+#import "TSReverseSyncMark.h"
 #import "TSPreviewSplitDivider.h"
 @interface TSDocument : NSObject {
     @public

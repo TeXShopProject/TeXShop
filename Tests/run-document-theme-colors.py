@@ -31,7 +31,8 @@ Production code, unchanged: -changeColorsUsingDictionary:, -changeColorsFromNoti
 -setTextSelectionYellow: (TSDocument.m); -braceHighlightFits:inTextView: and -restoreBraceHighlightsIn:range:
 (TSDocument-Syntax.m); -highlightExperimentBracesAt:, -highlightExperimentContent: and
 -applyExperimentInvisibleCharacters (TSDocument-ExperimentSource.m); TSSyntaxColorScheme.m, the color look-ups of
-TSColorSupport.m, TSLayoutManager.m and TSAdvancedFindHighlights.m. They run on a small stand-in for TSDocument.
+TSColorSupport.m, TSReverseSyncMark.h, TSLayoutManager.m and TSAdvancedFindHighlights.m. They run on a small stand-in
+for TSDocument.
 
 Stand-ins, and what the real ones do: TSWindowThemeColors() reads a theme from a table instead of the Themes folder;
 -colorizeVisibleAreaInTextView: and -colorizeExperimentSource remove the colors of the whole text and call the production
@@ -66,6 +67,7 @@ PDFVIEW = 'Sources/Preview/MyPDFView.m'
 GLOBALS_H = 'Sources/App/globals.h'
 GLOBALS_M = 'Sources/App/globals.m'
 TEXTVIEW = 'Sources/Editor/TSTextView.m'
+MARK = 'Sources/Editor/TSReverseSyncMark.h'
 
 # TSTestLastThemed is the document whose theme was applied last, and TSTestLastInvisibleColor its color of the invisible
 # characters: what a variable of the whole application would hold.
@@ -109,19 +111,22 @@ MUTATIONS = {
     # It asks the hidden source window, which may not have the new appearance yet.
     'pdf-alone-asks-hidden-source': [(COLOR, '    BOOL dark = [NSApp.effectiveAppearance.name isEqualToString: NSAppearanceNameDarkAqua];\n', '    BOOL dark = [self sourceIsDark];\n')],
     # The text on the mark keeps its own colors, which may not read there.
-    'mark-text-keeps-own-colors': [(COLOR, '        self.reverseSyncTextColor = (ofMark + 0.05) / 0.05 >= 1.05 / (ofMark + 0.05) ? NSColor.blackColor : NSColor.whiteColor;\n', '        self.reverseSyncTextColor = nil;\n')],
+    'mark-text-keeps-own-colors': [(COLOR, '    self.reverseSyncTextColor = TSReverseSyncMarkTextColor(myColor, text);\n', '    self.reverseSyncTextColor = nil;\n')],
     # ... or is the one of black and white that reads worse.
-    'mark-text-wrong-end': [(COLOR, '        self.reverseSyncTextColor = (ofMark + 0.05) / 0.05 >= 1.05 / (ofMark + 0.05) ? NSColor.blackColor : NSColor.whiteColor;\n', '        self.reverseSyncTextColor = (ofMark + 0.05) / 0.05 >= 1.05 / (ofMark + 0.05) ? NSColor.whiteColor : NSColor.blackColor;\n')],
+    'mark-text-wrong-end': [(MARK, '    return (ofMark + 0.05) / 0.05 >= 1.05 / (ofMark + 0.05) ? NSColor.blackColor : NSColor.whiteColor;\n', '    return (ofMark + 0.05) / 0.05 >= 1.05 / (ofMark + 0.05) ? NSColor.whiteColor : NSColor.blackColor;\n')],
     # ... or, when both read, the one like the text around it, which may then look the same on a mark like the background.
-    'mark-text-like-text': [(COLOR, '    if (blackReads && whiteReads)\n', '    if (NO)\n')],
+    'mark-text-like-text': [(MARK, '    if (blackReads && whiteReads)\n', '    if (NO)\n')],
     # The mark does not take the color chosen for its text.
     'mark-text-not-applied': [(COLOR, '        attributes[NSForegroundColorAttributeName] = textColor;\n', '        (void)textColor;\n')],
     # A mark of the color of the background: not underlined, or every mark underlined; underlined in another color.
-    'mark-not-underlined': [(COLOR, '    self.reverseSyncNearBackground = near(myColor, background);\n', '    self.reverseSyncNearBackground = NO;\n')],
-    'mark-always-underlined': [(COLOR, '    self.reverseSyncNearBackground = near(myColor, background);\n', '    self.reverseSyncNearBackground = YES;\n')],
+    'mark-not-underlined': [(COLOR, '    self.reverseSyncNearBackground = TSReverseSyncMarkIsNear(myColor, background);\n', '    self.reverseSyncNearBackground = NO;\n')],
+    'mark-always-underlined': [(COLOR, '    self.reverseSyncNearBackground = TSReverseSyncMarkIsNear(myColor, background);\n', '    self.reverseSyncNearBackground = YES;\n')],
+    # The shared decision of how near a color is: none near, or all.
+    'mark-never-near': [(MARK, '    return sqrt(pow(lab[0][0] - lab[1][0], 2) + pow(lab[0][1] - lab[1][1], 2) + pow(lab[0][2] - lab[1][2], 2)) < 20;\n', '    return NO;\n')],
+    'mark-always-near': [(MARK, '    return sqrt(pow(lab[0][0] - lab[1][0], 2) + pow(lab[0][1] - lab[1][1], 2) + pow(lab[0][2] - lab[1][2], 2)) < 20;\n', '    return YES;\n')],
     # The highlight of the active line: not compared, or its underline kept while the highlight is off or the block
     # cursor takes its place, or not looked at again when either is turned on or off.
-    'active-line-not-compared': [(COLOR, '    self.reverseSyncNearActiveLine = near(myColor, self.EntryColorAttribute[NSBackgroundColorAttributeName]);\n',
+    'active-line-not-compared': [(COLOR, '    self.reverseSyncNearActiveLine = TSReverseSyncMarkIsNear(myColor, self.EntryColorAttribute[NSBackgroundColorAttributeName]);\n',
                                   '    self.reverseSyncNearActiveLine = NO;\n')],
     'active-line-off-underlined': [(COLOR, '(self.reverseSyncNearActiveLine && self.syntaxcolorEntry && !self.blockCursor)', '(self.reverseSyncNearActiveLine && !self.blockCursor)')],
     'block-cursor-underlined': [(COLOR, '(self.reverseSyncNearActiveLine && self.syntaxcolorEntry && !self.blockCursor)', '(self.reverseSyncNearActiveLine && self.syntaxcolorEntry)')],
@@ -171,7 +176,7 @@ parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.R
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 
-PATHS = (COLOR, WINDOW, DOCUMENT, SYNTAX, EXPERIMENT, SUPPORT, SCHEME, LAYOUT, SYNCTEX, SYNCOLD, CONTEXT, PDFKIT, PDFVIEW, GLOBALS_H, GLOBALS_M, TEXTVIEW)
+PATHS = (MARK, COLOR, WINDOW, DOCUMENT, SYNTAX, EXPERIMENT, SUPPORT, SCHEME, LAYOUT, SYNCTEX, SYNCOLD, CONTEXT, PDFKIT, PDFVIEW, GLOBALS_H, GLOBALS_M, TEXTVIEW)
 text = {}
 for path in PATHS:
     data = (ROOT / path).read_bytes()
@@ -326,6 +331,7 @@ PROGRAM = r'''
 #import "TSThemeSystemColor.h"
 #import "TSPreviewSplitDivider.h"
 #import "TSLayoutManager.h"
+#import "TSReverseSyncMark.h"
 #define SUD [NSUserDefaults standardUserDefaults]
 @@DEFINES@@
 #define MOJAVEORHIGHER
@@ -1227,6 +1233,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-document-theme-colors-') as tmp
     (tmp / 'probe.m').write_text(program, encoding='utf-8')
     (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\nBOOL atLeastMonterey = YES, atLeastSonoma = YES;\n', encoding='utf-8')
     (tmp / 'TSLayoutManager.m').write_text(text[LAYOUT], encoding='utf-8')
+    # The mark's text color and underline, as mutated: found next to the probe before the one in Sources.
+    (tmp / 'TSReverseSyncMark.h').write_text(text[MARK], encoding='utf-8')
     (tmp / 'themes.plist').write_bytes(plistlib.dumps(themes))
     sources = [tmp / 'probe.m', tmp / 'keys.m', tmp / 'TSLayoutManager.m', source_file(ROOT, 'TSAdvancedFindHighlights.m')]
     built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(ROOT),
