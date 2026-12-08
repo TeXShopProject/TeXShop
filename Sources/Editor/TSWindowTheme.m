@@ -72,12 +72,48 @@ void TSWindowThemeFillMenu(NSMenu *menu)
 }
 
 @interface TSWindowThemeMenuFiller : NSObject <NSMenuDelegate>
+/// The document previewing themes while a Theme menu is open.
+@property (nullable, strong) id<TSWindowThemePreviewing> previewing;
 @end
 
 @implementation TSWindowThemeMenuFiller
 - (void)menuNeedsUpdate:(NSMenu *)menu
 {
     TSWindowThemeFillMenu(menu);
+}
+
+// The document that choosing a theme would go to: that of the window with the keyboard.
+static id<TSWindowThemePreviewing> _Nullable TSWindowThemePreviewTarget(void)
+{
+    id target = [NSApp targetForAction:NSSelectorFromString(@"chooseWindowTheme:") to:nil from:nil];
+    return [target conformsToProtocol:@protocol(TSWindowThemePreviewing)] ? target : nil;
+}
+
+- (void)menu:(NSMenu *)menu willHighlightItem:(nullable NSMenuItem *)item
+{
+    id<TSWindowThemePreviewing> target = self.previewing ?: TSWindowThemePreviewTarget();
+    if (target == nil)
+        return;
+    self.previewing = target;
+    id title = item.representedObject;
+    if (item.isEnabled && item.action == NSSelectorFromString(@"chooseWindowTheme:") && [title isKindOfClass:NSString.class])
+        [target previewWindowTheme:title];
+    else if (item.isEnabled && item.action == NSSelectorFromString(@"useDefaultTheme:"))
+        [target previewWindowTheme:nil];
+    else
+        [target endWindowThemePreview];
+}
+
+// The item chosen, if any, is sent after the menu closes: it chooses its theme, which ends the preview first. The
+// document is given back what it had only afterwards, so that a theme chosen is kept.
+- (void)menuDidClose:(NSMenu *)menu
+{
+    id<TSWindowThemePreviewing> target = self.previewing;
+    self.previewing = nil;
+    if (target != nil)
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [target endWindowThemePreview];
+        });
 }
 @end
 

@@ -233,7 +233,6 @@ backslash
 backward
 bad
 band
-bands
 bar
 bars
 based
@@ -335,6 +334,7 @@ choice
 choices
 choose
 chooses
+choosing
 chosen
 cid
 citations
@@ -989,7 +989,6 @@ learns
 leave
 lectures
 left
-leftarrow
 legacy
 lemmas
 length
@@ -1323,6 +1322,7 @@ please
 png
 point
 pointed
+pointer
 points
 pop
 pops
