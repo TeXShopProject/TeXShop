@@ -81,29 +81,31 @@ static TSEncoding _availableEncodings[] = {
 };
 
 // List of the supported encodings.
-// The encodings of the encoding menus, in groups by kind in the order of CotEditor's menus.
+// The encodings of the encoding menus, in groups: Unicode, then the East Asian languages, then the other scripts
+// in the order of Unicode's blocks (Latin, Greek, Cyrillic).
 // kCFStringEncodingInvalidId ends a group. Each encoding of the list above is in one group.
 static const CFStringEncoding _encodingMenuGroups[] = {
-	kCFStringEncodingUTF8,
+	kCFStringEncodingUTF8, kCFStringEncodingUnicode,
 	kCFStringEncodingInvalidId,
 	kCFStringEncodingMacJapanese, kCFStringEncodingDOSJapanese, kCFStringEncodingShiftJIS_X0213_00, kCFStringEncodingEUC_JP,
 	kCFStringEncodingISO_2022_JP,
 	kCFStringEncodingInvalidId,
-	kCFStringEncodingMacRoman, kCFStringEncodingWindowsLatin1,
-	kCFStringEncodingInvalidId,
-	kCFStringEncodingGB_18030_2000, kCFStringEncodingGBK_95, kCFStringEncodingMacChineseTrad, kCFStringEncodingMacChineseSimp,
-	kCFStringEncodingEUC_CN, kCFStringEncodingDOSChineseTrad, kCFStringEncodingDOSChineseSimplif,
+	kCFStringEncodingGB_18030_2000, kCFStringEncodingGBK_95, kCFStringEncodingEUC_CN, kCFStringEncodingMacChineseSimp,
+	kCFStringEncodingDOSChineseSimplif, kCFStringEncodingMacChineseTrad, kCFStringEncodingDOSChineseTrad,
 	kCFStringEncodingInvalidId,
 	kCFStringEncodingMacKorean, kCFStringEncodingDOSKorean,
 	kCFStringEncodingInvalidId,
-	kCFStringEncodingISOLatinGreek, kCFStringEncodingMacCyrillic, kCFStringEncodingDOSCyrillic, kCFStringEncodingWindowsCyrillic,
-	kCFStringEncodingDOSRussian, kCFStringEncodingKOI8_R, kCFStringEncodingMacCentralEurRoman,
+	kCFStringEncodingMacRoman, kCFStringEncodingWindowsLatin1, kCFStringEncodingISOLatin1, kCFStringEncodingISOLatin9,
+	kCFStringEncodingASCII,
 	kCFStringEncodingInvalidId,
-	kCFStringEncodingISOLatin1, kCFStringEncodingISOLatin2, kCFStringEncodingISOLatin5, kCFStringEncodingISOLatin9,
+	kCFStringEncodingMacCentralEurRoman, kCFStringEncodingWindowsLatin2, kCFStringEncodingISOLatin2,
 	kCFStringEncodingInvalidId,
-	kCFStringEncodingWindowsLatin2, kCFStringEncodingASCII,
+	kCFStringEncodingISOLatin5,
 	kCFStringEncodingInvalidId,
-	kCFStringEncodingUnicode,
+	kCFStringEncodingISOLatinGreek,
+	kCFStringEncodingInvalidId,
+	kCFStringEncodingMacCyrillic, kCFStringEncodingWindowsCyrillic, kCFStringEncodingDOSCyrillic, kCFStringEncodingDOSRussian,
+	kCFStringEncodingKOI8_R,
 };
 
 static TSEncoding _availableTexworksEncodings[] = {
