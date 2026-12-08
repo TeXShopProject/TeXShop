@@ -85,7 +85,7 @@
 	<key>GSBinPath</key>
 	<string>/usr/local/bin</string>
 	<key>HighlightContentEnabled</key>
-	<string>NO</string>
+	<string>YES</string>
 	<key>HighlightFullwidthSymbols</key>
 	<string>YES</string>
 	<key>KeepBackup</key>
