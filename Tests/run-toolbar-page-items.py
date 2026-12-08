@@ -106,7 +106,7 @@ elif args.mutation == 'keep-duplicates':
     assert methods.count(old) == 1
     methods = methods.replace(old, '            ;')
 elif args.mutation == 'keep-arrow-only-ident':
-    old = '            [toolbar removeItemAtIndex: index];\n            [toolbar insertItemWithItemIdentifier: itemKey atIndex: index];'
+    old = '            [toolbar removeItemAtIndex: index];\n            [toolbar insertItemWithItemIdentifier: keptIdent atIndex: index];'
     assert methods.count(old) == 1
     methods = methods.replace(old, '            ;')
 elif args.mutation == 'image-legacy-allowed':
