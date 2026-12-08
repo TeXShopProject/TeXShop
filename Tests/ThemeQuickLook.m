@@ -429,6 +429,7 @@ static void SetDefaults(void)
     [defaults setBool:YES forKey:CheckBraceEnabledKey];
     [defaults setBool:YES forKey:HighlightContentEnabledKey];
     [defaults setBool:NO forKey:expl3SyntaxColoringKey];
+    [defaults setBool:NO forKey:HighlightFullwidthSymbolsKey];
     [defaults setBool:NO forKey:MakeatletterEnabledKey];
     [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Menlo-Regular" size:12]] forKey:DocumentFontKey];
     [defaults setBool:NO forKey:TSTeXAwareSpellCheckingKey];
@@ -442,6 +443,20 @@ static void SetDefaults(void)
     userCommandsToSpellCheck = nil;
     userCommandsNotToSpellCheck = nil;
     g_texChar = '\\';
+}
+
+// The fullwidth plus of the sample has the foreground and the background the theme gives such characters, whatever
+// the setting for them; with neither, it is as other text.
+static void CheckFullwidth(NSTextView *view, NSDictionary *theme, BOOL dark, NSString *when)
+{
+    NSDictionary *attributes = [[[TSSyntaxColorScheme alloc] initWithTheme:theme dark:dark] attributesForRole:TSSyntaxRoleFullwidthSymbol];
+    NSUInteger plus = At(@"\uFF0B");
+    NSColor *foreground = attributes[NSForegroundColorAttributeName], *background = attributes[NSBackgroundColorAttributeName];
+    CHECK(foreground == nil ? Foreground(view, plus) == nil : Same(Foreground(view, plus), foreground, .002),
+          @"%@: the fullwidth plus in the theme's color for it (%@): %@", when, foreground, Foreground(view, plus));
+    CHECK(background == nil ? Background(view, plus) == nil : Same(Background(view, plus), background, .002),
+          @"%@: the fullwidth plus on the theme's background for it (%@): %@", when, background, Background(view, plus));
+    CHECK(Foreground(view, plus + 2) == nil && Background(view, plus + 2) == nil, @"%@: the text after it as other text", when);
 }
 
 // The sample as the list asks for it: the line with the insertion point, the matched braces and what they enclose.
@@ -474,7 +489,7 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
         right = MAX(right, NSMaxX(used));
         bottom = MAX(bottom, NSMaxY(used));
     }];
-    CHECK(lines.count == 12 && fragments == lines.count, @"%@: each of the 12 lines is one line of the view (%lu)", title, (unsigned long)fragments);
+    CHECK(lines.count == 13 && fragments == lines.count, @"%@: each of the 13 lines is one line of the view (%lu)", title, (unsigned long)fragments);
     CGFloat width = NSWidth(view.frame) - 2 * 12, height = NSHeight(view.frame) - 2 * 10;
     CHECK(width >= right && width < right + 8 && height >= bottom && height < bottom + 2,
           @"%@: the view is as large as the sample and its margins: %@ for %g by %g", title, NSStringFromSize(view.frame.size), right, bottom);
@@ -505,6 +520,14 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
     NSColor *footnote = [scheme attributesForRole:TSSyntaxRoleFootnote][NSForegroundColorAttributeName];
     CHECK(index != nil && Same(Foreground(view, At(@"quadratic formula}") + 3), index, .002), @"%@: the argument of \\index in its color", title);
     CHECK(footnote != nil && Same(Foreground(view, At(@"See ")), footnote, .002), @"%@: the argument of \\footnote in its color", title);
+    // expl3 names and a fullwidth character, with the settings for them off (SetDefaults).
+    NSColor *explFunction = [scheme attributesForRole:TSSyntaxRoleExplFunction][NSForegroundColorAttributeName];
+    NSColor *explVariable = [scheme attributesForRole:TSSyntaxRoleExplVariable][NSForegroundColorAttributeName];
+    CHECK(explFunction != nil && Same(Foreground(view, At(@"\\tl_new:N")), explFunction, .002) && Same(Foreground(view, At(@"\\tl_new:N") + 8), explFunction, .002)
+          && (theme[@"explFunction"] == nil || Same(explFunction, Opaque(theme, @"explFunction"), .002)), @"%@: an expl3 function in its color", title);
+    CHECK(explVariable != nil && Same(Foreground(view, At(@"\\l_roots_tl")), explVariable, .002) && Same(Foreground(view, At(@"\\l_roots_tl") + 10), explVariable, .002)
+          && (theme[@"explVariable"] == nil || Same(explVariable, Opaque(theme, @"explVariable"), .002)), @"%@: an expl3 variable in its color", title);
+    CheckFullwidth(view, theme, dark, title);
     [defaults setBool:NO forKey:IndexColorStartKey];
     [defaults setBool:NO forKey:SyntaxColorFootnoteKey];
     NSTextView *argumentsOff = Sample(owner, theme);
@@ -571,7 +594,7 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
     // Syntax coloring off: the sample is the same, all its colors.
     [defaults setBool:NO forKey:SyntaxColoringEnabledKey];
     NSTextView *coloringOff = Sample(owner, theme);
-    for (NSString *part in @[@"% The", @"\\documentclass", @"$ax^2", @"{article}", @"[11pt]", @"quadratic formula}", @"See "])
+    for (NSString *part in @[@"% The", @"\\documentclass", @"$ax^2", @"{article}", @"[11pt]", @"quadratic formula}", @"See ", @"\\tl_new:N", @"\\l_roots_tl"])
         CHECK(Foreground(view, At(part)) != nil && Same(Foreground(coloringOff, At(part)), Foreground(view, At(part)), .002),
               @"%@: syntax coloring off leaves %@ in its color", title, part);
     CHECK(Same(coloringOff.backgroundColor, Opaque(theme, @"EditorBackground"), .002) && Same(Background(coloringOff, line.location), lineColor, .002)
@@ -773,6 +796,12 @@ static void CheckYenSign(Owner *owner, NSString *folder)
           && Same(Foreground(view, frac), Opaque(theme, @"SyntaxCommand"), .002) && Same(Foreground(view, frac + 2), Opaque(theme, @"SyntaxCommand"), .002),
           @"with the yen sign, commands in the theme's color: %@ %@", Foreground(view, documentclass), Foreground(view, frac));
     CHECK(Foreground(view, At(@"The roots")) == nil && Same(Foreground(view, 0), Opaque(theme, @"SyntaxComment"), .002), @"with the yen sign, text and comments as before");
+    TSSyntaxColorScheme *scheme = [[TSSyntaxColorScheme alloc] initWithTheme:theme dark:YES];
+    NSColor *index = [scheme attributesForRole:TSSyntaxRoleIndex][NSForegroundColorAttributeName];
+    NSColor *footnote = [scheme attributesForRole:TSSyntaxRoleFootnote][NSForegroundColorAttributeName];
+    CHECK(index != nil && Same(Foreground(view, At(@"quadratic formula}") + 3), index, .002) && footnote != nil && Same(Foreground(view, At(@"See ")), footnote, .002)
+          && Same(Foreground(view, At(@"textbook")), footnote, .002),
+          @"with the yen sign, the arguments of the index entry and the footnote in their colors: %@ %@", Foreground(view, At(@"quadratic formula}") + 3), Foreground(view, At(@"See ")));
     CHECK(Background(view, TSSettingsThemePreview.sampleCurrentLineRange.location) != nil
           && [[shown substringWithRange:TSSettingsThemePreview.sampleSelectedRange] isEqual:@"real"] && Background(view, TSSettingsThemePreview.sampleSelectedRange.location) != nil,
           @"with the yen sign, the line and the selected word are the same");
@@ -780,12 +809,38 @@ static void CheckYenSign(Owner *owner, NSString *folder)
     __block NSUInteger fragments = 0;
     [view.layoutManager enumerateLineFragmentsForGlyphRange:[view.layoutManager glyphRangeForTextContainer:view.textContainer]
                                                  usingBlock:^(NSRect rect, NSRect used, NSTextContainer *c, NSRange glyphs, BOOL *stop) { fragments++; }];
-    CHECK(fragments == 12, @"with the yen sign, twelve lines (%lu)", (unsigned long)fragments);
+    CHECK(fragments == 13, @"with the yen sign, thirteen lines (%lu)", (unsigned long)fragments);
     SetDefaults();
     view = Sample(owner, theme);
     CHECK([view.string isEqual:sample] && Same(Foreground(view, At(@"\\documentclass")), Opaque(theme, @"SyntaxCommand"), .002)
           && [[TSSettingsThemePreview sampleTextWithTeXCharacter:'\\'] isEqual:sample], @"with the backslash, the sample as written");
     CheckAsSource(view, theme, YES, @"with the backslash");
+}
+
+// A theme with a foreground only, a background only, both and neither for fullwidth characters.
+static void CheckFullwidthThemes(Owner *owner, NSString *folder)
+{
+    SetDefaults();
+    NSDictionary *red = @{@"EditorHighlightZenkakuSymbol": @[@1, @0, @0, @1]}, *blue = @{@"EditorHighlightZenkakuSymbolBackground": @[@0, @0, @1, @1]};
+    NSArray<NSDictionary *> *cases = @[red, blue, [red mutableCopy], @{}];
+    ((NSMutableDictionary *)cases[2])[@"EditorHighlightZenkakuSymbolBackground"] = blue[@"EditorHighlightZenkakuSymbolBackground"];
+    for (NSString *title in @[@"LiteTheme", @"DarkTheme"])
+        for (NSDictionary *colors in cases) {
+            NSMutableDictionary *theme = [Theme(folder, title) mutableCopy];
+            [theme removeObjectsForKeys:@[@"EditorHighlightZenkakuSymbol", @"EditorHighlightZenkakuSymbolBackground"]];
+            [theme addEntriesFromDictionary:colors];
+            BOOL dark = [title isEqual:@"DarkTheme"];
+            NSTextView *view = Sample(owner, theme);
+            NSString *when = [NSString stringWithFormat:@"%@ with %@", title, colors.count ? [colors.allKeys componentsJoinedByString:@" and "] : @"no color for fullwidth characters"];
+            CheckFullwidth(view, theme, dark, when);
+            NSUInteger plus = At(@"\uFF0B");
+            if (colors[@"EditorHighlightZenkakuSymbol"] != nil)
+                CHECK(Same(Foreground(view, plus), [NSColor colorWithRed:1 green:0 blue:0 alpha:1], .002), @"%@: red", when);
+            if (colors[@"EditorHighlightZenkakuSymbolBackground"] != nil)
+                CHECK(Same(Background(view, plus), [NSColor colorWithRed:0 green:0 blue:1 alpha:1], .002), @"%@: on blue", when);
+            if (colors.count == 0)
+                CHECK(Foreground(view, plus) == nil && Background(view, plus) == nil, @"%@: as other text", when);
+        }
 }
 
 // The older spelling settings change how the source colors some brackets (the square brackets of an argument left out
@@ -2046,9 +2101,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *sample = @"% The quadratic formula\n"
                        @"\\documentclass[11pt]{article}\n"
                        @"\\usepackage{amsmath}\n"
+                       @"\\ExplSyntaxOn \\tl_new:N \\l_roots_tl \\ExplSyntaxOff\n"
                        @"\\begin{document}\n"
                        @"\\section{Roots}\\label{sec:roots}\n"
-                       @"The roots of $ax^2 + bx + c = 0$ are\n"
+                       @"The roots of $ax^2 \uFF0B bx + c = 0$ are\n"
                        @"\\begin{equation}\n"
                        @"  x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}.\n"
                        @"\\end{equation}\n"
@@ -2070,6 +2126,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     CheckFont(owner, folder);
     CheckPartialThemes(owner, folder);
     CheckYenSign(owner, folder);
+    CheckFullwidthThemes(owner, folder);
     CheckSpellingSettings(owner, folder);
     CheckOpacity(owner, folder);
     puts("PASS: the sample of a theme has the theme's text, background, syntax, line, matched braces, enclosed content and selection colors, the source font at its own size, the appearance of its background and the opacity of its source windows, with commands that begin as the source's and brackets colored with the source's spelling settings");

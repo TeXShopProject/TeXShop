@@ -9,14 +9,17 @@ theme (TSAppDelegate.m, "Advanced Find field style") with the scanner options of
 Checked:
 - the sample view, which shows all the theme's colors whatever the settings: the text and background of the theme,
   opaque; the colors of commands, comments, $, braces, square brackets and the arguments of \\index and \\footnote as
-  temporary attributes, also with syntax coloring and those settings off, the same as a scanner with the options of a
+  temporary attributes, also with syntax coloring and those settings off; an expl3 function and variable in their
+  colors and the fullwidth plus in the foreground and background the theme gives such characters (each, both or
+  neither), with the settings for them off; all of it the same as a scanner with the options of a
   source with every coloring on gives, also with the older spelling settings that color some square brackets as
-  braces; with the yen sign for the character that begins commands, the sample written and colored so; the word shown
+  braces; with the yen sign for the character that begins commands, the sample written and colored so, the
+  arguments of \\index and \\footnote in their colors too; the word shown
   as selected on the selection color (the theme's, or the system's with the system's text color); the line with the
   insertion point (the one of \\sqrt) in the theme's color, also with that setting off or the block cursor on; the
   braces of the argument of \\sqrt in the theme's color for matched braces, and what they enclose, braces included, on
   its color for that over the line, also with those settings off; the source font at its own size up to 24 points, a
-  larger one at 24; the view as large as its twelve lines and margins; the light or dark appearance of
+  larger one at 24; the view as large as its thirteen lines and margins; the light or dark appearance of
   the theme's background; the opacity the theme gives source windows, drawn over a color: of two themes that differ
   in nothing else, the one of half opacity lets half of that color through;
 - the list: each row has the eye, named Quick Look, after its marks, and it never takes the keyboard; it is drawn on
@@ -69,6 +72,7 @@ LIST = 'Sources/Settings/TSSettingsThemeList.m'
 PREVIEW = 'Sources/Settings/TSSettingsThemePreview.m'
 SETTINGS = 'Sources/Settings/TSPreferences-Color.m'
 DELEGATE = 'Sources/App/TSAppDelegate.m'
+SCANNER = 'Sources/Syntax/TSSyntaxTeXScanner.m'
 STYLE_METHOD = '- (TSAdvancedFindFieldStyle * _Nonnull)themeListStyleForColors:(NSDictionary<NSString *, id> * _Nonnull)colors\n{'
 # What Settings does with the list's choices and renames, and coming back to TeXShop (the Settings class of the test).
 SETTINGS_METHODS = ['static NSString *TSThemeTitle(NSString *title) {', '- (void)themesMayHaveChangedOutside:(NSNotification *)notification\n{',
@@ -79,7 +83,7 @@ SETTINGS_METHODS = ['static NSString *TSThemeTitle(NSString *title) {', '- (void
 UNCHANGED = ['Sources/Settings/TSThemeFileStore.m', 'Sources/Windows/TSListBottomBar.m', 'Sources/App/globals.m', 'Sources/Editor/TSColorSupport.m',
              'Sources/App/TSLibraryRepair.m', 'Sources/Find/TSAdvancedFindFieldStyle.m', 'Sources/Syntax/TSSyntaxScanner.m',
              'Sources/Syntax/TSSyntaxHighlighter.m', 'Sources/Syntax/TSSyntaxColorScheme.m', 'Sources/Syntax/TSSyntaxTeXOptions.m',
-             'Sources/Syntax/TSSyntaxTeXScanner.m', 'Sources/Syntax/TSSyntaxXMLScanning.m']
+             'Sources/Syntax/TSSyntaxXMLScanning.m']
 
 MUTATIONS = {
     'the click does not select the row': (LIST, '    if (table.selectedRow != row) [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];\n', ''),
@@ -164,6 +168,11 @@ MUTATIONS = {
     'the sample follows the setting of \\footnote': (DELEGATE, '    sourceOptions.colorsFootnote = YES;\n', ''),
     'the application gives the style of the window\'s theme for every theme': (DELEGATE, '        return TSSourceSampleStyleForTheme(theme, dark);', '        return TSSourceSampleStyleForTheme(dark ? darkColors : liteColors, dark);'),
     'the sample has the scanner options of the Advanced Find fields': (DELEGATE, 'texOptions:sourceOptions font:', 'texOptions:style.texOptions font:'),
+    'the sample follows the setting of expl3': (DELEGATE, 'TSSourceScannerOptions(scheme, YES, YES, NO, texAwareSpelling)', 'TSSourceScannerOptions(scheme, [SUD boolForKey:expl3SyntaxColoringKey], YES, NO, texAwareSpelling)'),
+    'the sample follows the setting of fullwidth characters': (DELEGATE, '    sourceOptions.marksFullwidthSymbols = [scheme', '    sourceOptions.marksFullwidthSymbols = [SUD boolForKey:HighlightFullwidthSymbolsKey] && [scheme'),
+    'fullwidth characters are not marked in the sample': (DELEGATE, '    sourceOptions.marksFullwidthSymbols = [scheme attributesForRole:TSSyntaxRoleFullwidthSymbol].count > 0;\n', '    sourceOptions.marksFullwidthSymbols = NO;\n'),
+    'with the yen sign, \\index is not known': (SCANNER, '[commandName isEqualToString:@"\\\\index"]', '[commandString isEqualToString:@"\\\\index"]'),
+    'with the yen sign, \\footnote is not known': (SCANNER, '[commandName isEqualToString:@"\\\\footnote"]', '[commandString isEqualToString:@"\\\\footnote"]'),
     'TeX-aware spelling is taken for off': (DELEGATE, "    BOOL texAwareSpelling = [SUD boolForKey:TSTeXAwareSpellCheckingKey] && g_texChar == '\\\\';", '    BOOL texAwareSpelling = NO;'),
 }
 
@@ -182,7 +191,7 @@ def themes_folder(folder):
 
 def build(text, tmp):
     src = tmp / 'src'
-    for path in (LIST, PREVIEW):
+    for path in (LIST, PREVIEW, SCANNER):
         target = src / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text[path], encoding='utf-8')
@@ -197,7 +206,7 @@ def build(text, tmp):
     (include / 'ThemeQuickLookSettings.inc').write_text(settings, encoding='utf-8')
     probe = tmp / 'probe'
     built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(include), '-I', str(ROOT / 'Tests'), *include_args(ROOT),
-                            str(ROOT / 'Tests/ThemeQuickLook.m'), str(src / LIST), str(src / PREVIEW), *(str(ROOT / path) for path in UNCHANGED),
+                            str(ROOT / 'Tests/ThemeQuickLook.m'), str(src / LIST), str(src / PREVIEW), str(src / SCANNER), *(str(ROOT / path) for path in UNCHANGED),
                             '-o', str(probe)], capture_output=True, text=True)
     if built.returncode:
         sys.exit('ERROR: the probe was not built\n' + built.stderr)
@@ -223,7 +232,7 @@ def main():
     parser.add_argument('--pictures', type=Path)
     parser.add_argument('themes', nargs='*', type=Path)
     args = parser.parse_args()
-    text = {path: (ROOT / path).read_text(encoding='utf-8') for path in (LIST, PREVIEW, SETTINGS, DELEGATE)}
+    text = {path: (ROOT / path).read_text(encoding='utf-8') for path in (LIST, PREVIEW, SETTINGS, DELEGATE, SCANNER)}
     with tempfile.TemporaryDirectory(prefix='texshop-theme-quick-look-') as name:
         tmp = Path(name)
         probe, style, owner = build(text, tmp)
