@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSSyntaxColorScheme.h"
 #import "TSColorSupport.h"
+#import "TSThemeSystemColor.h"
 
 // Where a role finds its color when the theme does not define its key.
 typedef NS_ENUM(NSInteger, TSSyntaxThemeFallback) {
@@ -181,7 +182,7 @@ static void TSSyntaxSeparateRegexColors(NSMutableDictionary<NSNumber *, NSDictio
     }];
     NSMutableArray<NSColor *> *grounds = [NSMutableArray arrayWithObject:background];
     NSColor *selection = [support selectionColorFromDictionary:theme isWindowDark:dark];
-    if (![selection isEqual:NSColor.selectedTextBackgroundColor])
+    if (![selection isEqual:NSColor.selectedTextBackgroundColor] && ![selection isEqual:TSThemeDarkSystemSelectionColor()])
         [grounds addObject:selection];
     else if (!darkBackground && system)
         [grounds addObject:system];

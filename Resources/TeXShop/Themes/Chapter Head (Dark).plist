@@ -90,9 +90,9 @@
 	</array>
 	<key>EditorSelection</key>
 	<array>
-		<real>0.192157</real>
-		<real>0.27451</real>
-		<real>0.364706</real>
+		<integer>0</integer>
+		<real>0.282353</real>
+		<real>0.462745</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorSelectionUsesSystemColor</key>
