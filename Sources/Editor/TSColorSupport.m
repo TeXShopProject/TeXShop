@@ -75,6 +75,10 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *b
             TSThemeNamesRemove(own, name);
         }
         if (existing == nil) {
+            // Only into a place where there is certainly no file: a theme of the user's that cannot be looked at now
+            // (nor listed) is not taken as gone. Looked at again at the next launch.
+            if (!TSLibraryPathIsMissing(target.path ?: @""))
+                continue;
             [copying addObject:name];
             [copyingData addObject:data];
             [copyingTargets addObject:target];
@@ -129,7 +133,16 @@ void TSDeliverBundledThemesIntoDirectory(NSURL *bundled, NSURL *directory)
         // The Lite or Dark theme in the record as the user's (TSBundledThemesRecord reads past it) is written out too.
         id written = [NSDictionary dictionaryWithContentsOfURL:url][TSBundledThemesUsersOwnKey];
         BOOL reserved = [written isKindOfClass:NSArray.class] && (TSLibraryThemeNamesContain(written, @"LiteTheme") || TSLibraryThemeNamesContain(written, @"DarkTheme"));
-        if (lists == nil || [lists isEqual:beforehand] || ([lists isEqual:record] && !reserved))
+        if (lists == nil)
+            return;
+        // Once the record was written before the themes were copied, it is written again unless it has the lists now
+        // (a theme that could not be copied is taken out of it, also when the lists are those of the record before).
+        BOOL unchanged = [lists isEqual:record] && !reserved;
+        if (beforehand != nil) {
+            NSDictionary<NSString *, NSArray<NSString *> *> *wroteBefore = beforehand;
+            unchanged = [lists isEqual:wroteBefore];
+        }
+        if (unchanged)
             return;
         NSData *data = [NSPropertyListSerialization dataWithPropertyList:lists format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
         [data writeToURL:url options:NSDataWritingAtomic error:NULL];

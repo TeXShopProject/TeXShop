@@ -133,7 +133,7 @@ MUTATIONS = {
     'names are TeXShop\'s while the record cannot be read': (REPAIR, '    if (TSBundledThemesRecordIsUnreadable(directory)) return YES;\n', ''),
     'a theme is renamed though its old name cannot be given up': (STORE, ' || (removed != nil && TSThemeRecordNamesContain(names, removed))', ''),
     'a record written for a folder without one has no copied names': (STORE, '        if (![record[@"Delivered"] isKindOfClass:NSArray.class] && copied != nil) {', '        if (NO) {'),
-    'the Lite theme as the user\'s stays in the record': (SUPPORT, '([lists isEqual:record] && !reserved)', '[lists isEqual:record]'),
+    'the Lite theme as the user\'s stays in the record': (SUPPORT, 'BOOL unchanged = [lists isEqual:record] && !reserved;', 'BOOL unchanged = [lists isEqual:record];'),
     'the color updates at launch skip the names read before they start': (SUPPORT, '    NSInteger done = [self updateBundledThemeColorsInDirectory:directory after:update];',
                                                                           '    NSInteger done = [self updateBundledThemeColorsInDirectory:directory after:update skipping:TSBundledThemesRecord(TSLibraryThemesDirectory())[TSBundledThemesUsersOwnKey] ?: @[]];'),
     'the old name is given up before the theme is renamed': (STORE, '        NSMutableArray<NSString *> *updated = [names mutableCopy];\n', '        NSMutableArray<NSString *> *updated = [names mutableCopy];\n        if (removed != nil) [updated removeObject:(NSString *)removed];\n'),
@@ -189,6 +189,8 @@ MUTATIONS = {
     'the list reads a record that is a link': (LIST, '        if ([NSFileTypeSymbolicLink isEqual:found[NSFileType]]) return YES;', ''),
     'a missing default theme is replaced while the record cannot be read': (SUPPORT, 'BOOL known = !TSBundledThemesRecordIsUnreadable(TSLibraryThemesDirectory());', 'BOOL known = YES;'),
     'the launch leaves the names copied without a record unknown to Settings': (SUPPORT, '    TSThemeFileStore.namesCopiedWithoutRecord = TSThemesBeforeDelivery();\n', ''),
+    'a launch does not write the record again when a copy failed and the lists are those before': (SUPPORT, '            unchanged = [lists isEqual:wroteBefore];', '            unchanged = unchanged || [lists isEqual:wroteBefore];'),
+    "a launch copies a theme where the user's theme cannot be looked at": (SUPPORT, '            if (!TSLibraryPathIsMissing(target.path ?: @""))\n                continue;\n            [copying addObject:name];', '            [copying addObject:name];'),
     'a launch copies the themes while the record cannot be written': (SUPPORT, '            if (data == nil || ![data writeToURL:url options:NSDataWritingAtomic error:NULL])\n                return NO;', '            [data writeToURL:url options:NSDataWritingAtomic error:NULL];'),
     'the themes are copied before the record is written': (SUPPORT, ' && !beforeCopying(@{', ' && NO && !beforeCopying(@{'),
     'a record without the copied names is read as an empty list': (REPAIR, '        if (![value isKindOfClass:NSArray.class]) continue;\n', '        if (![value isKindOfClass:NSArray.class]) value = @[];\n'),
@@ -227,6 +229,21 @@ int main(int argc, const char **argv) {
             NSDictionary *result = TSDeliverBundledThemes([NSURL fileURLWithPath:@(argv[2])], [NSURL fileURLWithPath:@(argv[3])], list(argv[4]), list(argv[5]), nil);
             printf("%s\n", result ? [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:result options:0 error:NULL] encoding:NSUTF8StringEncoding].UTF8String : "null");
         } else if ([command isEqualToString:@"launch"]) {
+            TSDeliverBundledThemesIntoDirectory([NSURL fileURLWithPath:@(argv[2])], [NSURL fileURLWithPath:@(argv[3])]);
+        } else if ([command isEqualToString:@"launchfail"]) {
+            // As a launch, with every copy of a theme failing ("copy"), or with the record written once only ("rewrite").
+            BOOL copies = !strcmp(argv[4], "copy");
+            Method write = class_getInstanceMethod(NSData.class, @selector(writeToURL:options:error:));
+            BOOL (*original)(id, SEL, NSURL *, NSDataWritingOptions, NSError **) = (BOOL (*)(id, SEL, NSURL *, NSDataWritingOptions, NSError **))method_getImplementation(write);
+            __block int recordWrites = 0;
+            method_setImplementation(write, imp_implementationWithBlock(^BOOL(NSData *data, NSURL *url, NSDataWritingOptions options, NSError **error) {
+                BOOL record = [url.lastPathComponent isEqualToString:@".BundledThemes.plist"];
+                if (copies ? (options & NSDataWritingWithoutOverwriting) != 0 : (record && ++recordWrites > 1)) {
+                    if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileWriteUnknownError userInfo:nil];
+                    return NO;
+                }
+                return original(data, @selector(writeToURL:options:error:), url, options, error);
+            }));
             TSDeliverBundledThemesIntoDirectory([NSURL fileURLWithPath:@(argv[2])], [NSURL fileURLWithPath:@(argv[3])]);
         } else if ([command isEqualToString:@"trash"]) {
             // Move to Trash in Settings, with the file removed instead of put in the Trash.
@@ -1195,6 +1212,36 @@ def reuse_problems(probe, tmp):
     restored = call(probe, 'actions', latest, folder, new, 'restore')
     if restored != USERS or (folder / f'{new}.plist').read_bytes() != sent:
         problems.append(f"new colors of TeXShop's theme change a theme of the user's own made under the name of one TeXShop copied: {updated} {restored} {saved(folder)}")
+
+    # A theme that could not be copied is taken out of the record written before (also when the lists are then those of
+    # the record before the launch), and copied at the next launch.
+    folder = setup('reuse-copy-fails')
+    call(probe, 'launchfail', later, folder, 'copy')
+    if (folder / f'{new}.plist').exists() or has(saved(folder)['Delivered'], new):
+        problems.append(f'a theme that could not be copied is in the record as copied: {saved(folder)}')
+    launch(probe, later, folder)
+    if not (folder / f'{new}.plist').exists() or not has(saved(folder)['Delivered'], new):
+        problems.append(f'a theme that could not be copied is not copied at the next launch: {saved(folder)}')
+
+    # A theme of the user's own, made before TeXShop had the name, that cannot be looked at while a launch brings
+    # TeXShop's theme of that name: no copy is tried (so none is recorded, even when the record could be written only
+    # once), and the theme stays the user's with its colors.
+    folder = setup('reuse-hidden-own')
+    if call(probe, 'import', bundled, folder, incoming / f'{new}.plist') != new or has(saved(folder)['UsersOwn'], new):
+        problems.append(f'a theme under a name TeXShop does not have: {saved(folder)}')
+    mine = (folder / f'{new}.plist').read_bytes()
+    subprocess.run(['chmod', '+a', f'user:{pwd.getpwuid(os.getuid()).pw_name} deny read,readattr,readextattr,readsecurity', str(folder / f'{new}.plist')], check=True)
+    try:
+        hidden = subprocess.run(['stat', str(folder / f'{new}.plist')], capture_output=True).returncode != 0
+        call(probe, 'launchfail', latest, folder, 'rewrite')
+    finally:
+        subprocess.run(['chmod', '-N', str(folder / f'{new}.plist')], check=True)
+    if not hidden or has(saved(folder)['Delivered'], new) or (folder / f'{new}.plist').read_bytes() != mine:
+        problems.append(f"a theme of the user's that cannot be looked at is recorded as copied, or changed: {hidden} {saved(folder)}")
+    launch(probe, latest, folder)
+    restored = call(probe, 'actions', latest, folder, new, 'restore')
+    if call(probe, 'owns', folder, new) != '1' or restored != USERS or (folder / f'{new}.plist').read_bytes() != mine:
+        problems.append(f"a theme of the user's that could not be looked at at a launch is TeXShop's afterwards: {restored} {saved(folder)}")
     return problems
 
 
