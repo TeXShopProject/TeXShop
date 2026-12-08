@@ -24,7 +24,9 @@
 4. Every color drawn as text (the text, syntax, expl3 and XML colors, the console and the log) can be read on its
    background in every bundled theme (contrast at least 4.5), and the expl3 and XML colors also on the content of
    braces, the active line and the text found by SyncTeX (at least 3); comments are told from the text and footnotes
-   from commands (color difference CIE76 at least 20); the matching braces are marked in a color that shows on the background (at
+   from commands (color difference CIE76 at least 20), and the marks of invisible characters from comments by their hue
+   and chroma, whatever their lightness (distance in a* and b* at least 20, and hues at least 15 degrees apart when both
+   are colorful); the matching braces are marked in a color that shows on the background (at
    least 3); copied images keep their text when their colors are mapped (the foreground of every bundled theme is
    opaque, and TeXShop draws a fully transparent foreground of an earlier copy opaque).
 
@@ -33,7 +35,7 @@ No window is opened; the harness works in a temporary folder.
   --mutations  break one rule at a time and check that the test notices
 """
 from pathlib import Path
-import argparse, os, plistlib, shutil, subprocess, sys, tempfile
+import argparse, math, os, plistlib, shutil, subprocess, sys, tempfile
 from source_tree import include_args
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -110,6 +112,25 @@ def bundled():
     return {f'{folder.relative_to(ROOT / "Resources")}/{p.stem}': plistlib.loads(p.read_bytes()) for folder in (THEMES, RESERVE) for p in sorted(folder.glob('*.plist'))}
 
 
+def lab(c):
+    f = lambda x: x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+    r, g, b = (f(v) for v in c[:3])
+    x, y, z = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+    g2 = lambda t: t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
+    return 116 * g2(y) - 16, 500 * (g2(x) - g2(y)), 200 * (g2(y) - g2(z))
+
+
+def same_hue(a, b):
+    """Whether two sRGB colors look alike whatever their lightness: their hue and chroma are near (distance in a* and b*
+    under 20), or both are colorful (chroma at least 15) with hues less than 15 degrees apart; the orange marks of
+    LiteTheme, about 20 degrees from its red comments, are told from them."""
+    (_, a1, b1), (_, a2, b2) = lab(a), lab(b)
+    if ((a1 - a2) ** 2 + (b1 - b2) ** 2) ** 0.5 < 20:
+        return True
+    angle = abs((math.degrees(math.atan2(b1, a1) - math.atan2(b2, a2)) + 180) % 360 - 180)
+    return min(math.hypot(a1, b1), math.hypot(a2, b2)) >= 15 and angle < 15
+
+
 def difference(a, b):
     """CIE76 color difference of two sRGB colors."""
     def lab(c):
@@ -171,6 +192,10 @@ def readability_problems(themes):
         footnote, command = theme.get('FootnoteColor'), theme.get('SyntaxCommand')
         if footnote and command and difference(footnote, command) < 20:
             problems.append(f'{name}: FootnoteColor too close to SyntaxCommand')
+        # The marks of invisible characters, which are drawn inside comments too, are told from them.
+        invisible = theme.get('EditorInvisibleChar')
+        if invisible and comment and same_hue(invisible, comment):
+            problems.append(f'{name}: EditorInvisibleChar of the same hue as SyntaxComment')
         if 'EditorHighlightBraces' in theme and contrast(theme['EditorHighlightBraces'], background) < 3:
             problems.append(f'{name}: EditorHighlightBraces on the background')
         if 'ImageForeground' in theme and theme['ImageForeground'][3] < 1:

@@ -351,7 +351,8 @@ static const TSBundledThemeColorChange TSBundledThemeColorChanges[] = {
     // 6.00 after RC 6: footnotes are told from commands in every theme that had them in nearly the same color, the
     // content of braces shows more in LiteTheme and SolarizedDark, and brackets take the color of markers in both;
     // LiteTheme also takes the brace, flash and invisible character colors that go with them; the marks of invisible
-    // characters show more in DarkTheme, Dracula and PreTeXt-Dark.
+    // characters show more in DarkTheme, Dracula and PreTeXt-Dark, and are told from comments in PreTeXt-Dark and
+    // TransparentTheme.
     {3, @"GLG-Lite", @"FootnoteColor", {0.110009, 0.372924, 0.731393}, {0.082353, 0.47451, 0.215686}},
     {3, @"Manteuffel", @"FootnoteColor", {0.07451, 0.466667, 0.639216}, {0.8, 0.141176, 0.305882}},
     {3, @"PreTeXt-Dark", @"FootnoteColor", {0.848721, 0.655555, 0.417726}, {0.803922, 0.372549, 0.890196}},
@@ -372,7 +373,8 @@ static const TSBundledThemeColorChange TSBundledThemeColorChanges[] = {
     {3, @"SolarizedLite", @"FootnoteColor", {0.81554, 0.110157, 0.143004}, {0.0, 0.501961, 0.34902}},
     {3, @"DarkTheme", @"EditorInvisibleChar", {0.5, 0.5, 0.5}, {0.631373, 0.631373, 0.631373}},
     {3, @"Dracula", @"EditorInvisibleChar", {0.5, 0.5, 0.5}, {0.6, 0.6, 0.6}},
-    {3, @"PreTeXt-Dark", @"EditorInvisibleChar", {0.5, 0.5, 0.5}, {0.6, 0.6, 0.6}},
+    {3, @"PreTeXt-Dark", @"EditorInvisibleChar", {0.5, 0.5, 0.5}, {0.694118, 0.576471, 0.470588}},
+    {3, @"TransparentTheme", @"EditorInvisibleChar", {1.0, 0.2591806980749561, 0.08802808622434433}, {0.458824, 0.517647, 0.529412}},
 };
 
 // Gives the colors of the updates after the given one to a copy of a bundled theme, where it still has the old color.
@@ -1122,10 +1124,19 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
 }
 
 // The system's is the color NSTextView selects with when it is given none (#B3D7FF or #3F638B with the blue accent).
+// A dark theme that takes the system's selection, in a light window, takes the system's selection of a dark window
+// (TSThemeDarkSystemSelectionColor), drawn with white text as there. A light theme in a dark window keeps the
+// system's: AppKit draws the selected text in white there.
 - (NSColor *)selectionColorFromDictionary: (NSDictionary *)theDictionary isWindowDark: (BOOL)mode
 {
-    if (TSThemeUsesSystemColor(theDictionary, TSThemeSelectionUsesSystemColorKey))
+    if (TSThemeUsesSystemColor(theDictionary, TSThemeSelectionUsesSystemColorKey)) {
+        if (!mode && theDictionary[@"EditorBackground"] != nil) {
+            CGFloat luminance = TSThemeLuminance([self opaqueColorForKey: @"EditorBackground" fromDictionary: theDictionary isWindowDark: mode]);
+            if (luminance >= 0 && luminance < 0.18)
+                return TSThemeDarkSystemSelectionColor();
+        }
         return NSColor.selectedTextBackgroundColor;
+    }
     return [self opaqueColorForKey: TSThemeSelectionKey fromDictionary: theDictionary isWindowDark: mode];
 }
 
