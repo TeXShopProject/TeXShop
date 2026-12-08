@@ -46,6 +46,15 @@ static void TSPreferencesReplaceRetiredValues(NSUserDefaults *defaults, NSDictio
     }
 }
 
+/// What matched braces enclose is highlighted for new users since 6.00 (FactoryDefaults.plist); before, it was off. An
+/// earlier user's settings hold the value, written with the factory defaults at the first launch, unless they were
+/// first written before the setting existed: then it is written off, as such a user has always had it.
+static void TSPreferencesKeepEnclosedContentAsBefore(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings)
+{
+    if (savedSettings[HighlightContentEnabledKey] == nil)
+        [defaults setBool:NO forKey:HighlightContentEnabledKey];
+}
+
 /// Once, at the first launch of 6.00, the Advanced Find panel; see TSPreferencesMigrateEarlierUser.
 static void TSPreferencesSwitchToAdvancedFind(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings)
 {
@@ -78,6 +87,7 @@ void TSPreferencesMoveApplePersistence(NSUserDefaults *defaults, NSDictionary<NS
 void TSPreferencesMigrateEarlierUser(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings)
 {
     TSPreferencesReplaceRetiredValues(defaults, savedSettings);
+    TSPreferencesKeepEnclosedContentAsBefore(defaults, savedSettings);
     TSPreferencesSwitchToAdvancedFind(defaults, savedSettings);
     TSPreferencesMoveApplePersistence(defaults, savedSettings);
 }
