@@ -48,10 +48,11 @@ static void TSPreferencesReplaceRetiredValues(NSUserDefaults *defaults, NSDictio
 
 /// What matched braces enclose is highlighted for new users since 6.00 (FactoryDefaults.plist); before, it was off. An
 /// earlier user's settings hold the value, written with the factory defaults at the first launch, unless they were
-/// first written before the setting existed: then it is written off, as such a user has always had it.
+/// first written before the setting existed: then it is written off, as such a user has always had it, unless the
+/// settings of every application have a value for it, which keeps counting.
 static void TSPreferencesKeepEnclosedContentAsBefore(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings)
 {
-    if (savedSettings[HighlightContentEnabledKey] == nil)
+    if (savedSettings[HighlightContentEnabledKey] == nil && ([defaults persistentDomainForName:NSGlobalDomain] ?: @{})[HighlightContentEnabledKey] == nil)
         [defaults setBool:NO forKey:HighlightContentEnabledKey];
 }
 

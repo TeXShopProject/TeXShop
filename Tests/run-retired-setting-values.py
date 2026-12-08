@@ -5,7 +5,8 @@ run on in-memory defaults with the shipped FactoryDefaults.plist. A TeX path of 
 (set, never removed, so that the next launch does not reset every setting); an empty kpsewhich command or HTML home page
 is removed, so that the default applies; the retired AutoReloadExternalPDF is removed, and set to NO it turns PdfRefresh
 off unless a later version had been used; the highlight of what matched braces enclose, on for new users since 6.00,
-is written off for an earlier user whose settings have no value for it, and a value saved stays; other values are left
+is written off for an earlier user whose settings have no value for it, unless the settings of every application
+have one, and a value saved stays; other values are left
 alone. The factory defaults are registered at every
 launch, also the first, so that a setting removed later in Settings falls back to its default. Nothing is displayed.
 
@@ -40,7 +41,8 @@ MUTATIONS = {
         ' || savedSettings[FullSplitSourceFractionKey] != nil', ''),
     'enclosed content is off for new users': ('FactoryDefaults.plist', '<key>HighlightContentEnabled</key>\n\t<string>YES</string>', '<key>HighlightContentEnabled</key>\n\t<string>NO</string>'),
     'enclosed content is not kept off for earlier users': ('TSPreferenceLaunch.m', '    TSPreferencesKeepEnclosedContentAsBefore(defaults, savedSettings);\n', ''),
-    'enclosed content saved on is turned off': ('TSPreferenceLaunch.m', '    if (savedSettings[HighlightContentEnabledKey] == nil)\n', '    if (YES)\n'),
+    'enclosed content of every application is hidden': ('TSPreferenceLaunch.m', ' && ([defaults persistentDomainForName:NSGlobalDomain] ?: @{})[HighlightContentEnabledKey] == nil)', ')'),
+    'enclosed content saved on is turned off': ('TSPreferenceLaunch.m', '    if (savedSettings[HighlightContentEnabledKey] == nil && ', '    if (YES && '),
     'the first launch registers no defaults': ('TSAppDelegate.m',
         '\t[SUD registerDefaults:factoryDefaults];\n', '\tif (savedSettings.count) [SUD registerDefaults:factoryDefaults];\n'),
 }
@@ -131,6 +133,14 @@ int main(int argc, const char *argv[])
         [SUD setBool:YES forKey:@"HighlightContentEnabled"];
         Relaunch();
         Check([SUD boolForKey:@"HighlightContentEnabled"], @"and turned on afterwards it stays on");
+        // Set for every application (in memory): it keeps counting, so nothing is written for TeXShop.
+        for (id value in @[@YES, @NO]) {
+            Reset(with(@{}));
+            [SUD setPersistentDomain:@{@"HighlightContentEnabled": value} forName:NSGlobalDomain];
+            [[LaunchProbe new] launch];
+            Check(Saved()[@"HighlightContentEnabled"] == nil && [[SUD persistentDomainForName:NSGlobalDomain][@"HighlightContentEnabled"] isEqual:value],
+                  [NSString stringWithFormat:@"an earlier user's enclosed content %@ for every application is not hidden by one for TeXShop", value]);
+        }
         for (id value in @[@YES, @"YES", @NO, @"NO"]) {
             Launch(with(@{@"HighlightContentEnabled": value}));
             Check([Saved()[@"HighlightContentEnabled"] isEqual:value], [NSString stringWithFormat:@"an earlier user's enclosed content %@ (%@) stays", value, [value class]]);
