@@ -173,8 +173,7 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
     NSWindow *window = textView.window;
     if (window.firstResponder != textView && textView.acceptsFirstResponder)
         [window makeFirstResponder:textView];
-    TSLastTargetTextView = textView;
-    TSChosenTextView = textView;
+    TSChosenTextView = textView; // the last target stays: it is what the panel goes back to when this window closes
 }
 
 + (nullable NSTextView *)lastTargetTextView

@@ -26,6 +26,13 @@ static void Check(BOOL ok, NSString *what)
 #pragma mark Documents
 
 /// One text storage, two TSLayoutManagers and text views (the split window), in a window that is never shown.
+/// A text view whose find menu goes to the panel, as the source, the console and the log are in TeXShop.
+@interface FindTargetTextView : NSTextView <TSAdvancedFindTarget>
+@end
+
+@implementation FindTargetTextView
+@end
+
 @interface TestDocument : NSObject
 @property NSTextStorage *storage;
 @property NSTextView *upper;
@@ -941,7 +948,7 @@ static void TestLargeDocument(void)
         [other.window makeFirstResponder:other.upper];
         [TSAdvancedFindController noteKeyWindowChange:other.window];
         [rowPanel.resultsView showItemAtRow:0];
-        Check(listedSplit && split.window.firstResponder == split.upper && TSAdvancedFindController.lastTargetTextView == split.upper,
+        Check(listedSplit && split.window.firstResponder == split.upper && TSAdvancedFindController.targetTextView == split.upper && TSAdvancedFindController.lastTargetTextView != split.upper,
               @"a row makes its own text view the target of the panel");
         // The part of the split the list was made in is closed: a row goes to the part still shown; with no part
         // shown, it does nothing (Replace does not go on to another document).
@@ -950,8 +957,8 @@ static void TestLargeDocument(void)
         closed.upper.selectedRange = NSMakeRange(4, 3);
         [closed.lower removeFromSuperview];
         BOOL shownClosed = [rowPanel.resultsView showItemAtRow:0];
-        BOOL replacedClosed = [finder performAction:TSAdvancedFindActionReplace inTextView:TSAdvancedFindController.lastTargetTextView ?: other.upper];
-        Check(listedClosed && shownClosed && TSAdvancedFindController.lastTargetTextView == closed.upper && replacedClosed
+        BOOL replacedClosed = [finder performAction:TSAdvancedFindActionReplace inTextView:TSAdvancedFindController.targetTextView ?: other.upper];
+        Check(listedClosed && shownClosed && TSAdvancedFindController.targetTextView == closed.upper && replacedClosed
               && [closed.storage.string isEqualToString:@"cat dog"] && [other.storage.string isEqualToString:@"B dog"],
               [NSString stringWithFormat:@"a row of a part closed since goes to the part still shown (%@, %@)", closed.storage.string, other.storage.string]);
         Check(TSAdvancedFindController.testTargetTextView == nil && TSAdvancedFindController.targetTextView == closed.upper,
@@ -984,12 +991,21 @@ static void TestLargeDocument(void)
         // Closing the window of the text view of a row ends the hold on it: the panel goes back to the usual target.
         [TSAdvancedFindController trackTargetTextViews]; // as the Find menu does in TeXShop
         finder.settings.findString = @"dog";
+        NSWindow *beforeWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 420, 400) styleMask:NSWindowStyleMaskTitled
+                                                                backing:NSBackingStoreBuffered defer:YES];
+        beforeWindow.releasedWhenClosed = NO;
+        FindTargetTextView *beforeView = [[FindTargetTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 200)];
+        [beforeWindow.contentView addSubview:beforeView];
+        [beforeWindow makeFirstResponder:beforeView];
+        [TSAdvancedFindController noteKeyWindowChange:beforeWindow];
+        NSTextView *lastBeforeRow = TSAdvancedFindController.lastTargetTextView;
         TestDocument *chosenThenClosed = [[TestDocument alloc] initWithText:@"A dog"];
         BOOL shownChosen = TSTestPerform(finder, TSAdvancedFindActionFindAll, chosenThenClosed.upper) && [rowPanel.resultsView showItemAtRow:0];
         BOOL heldChosen = TSAdvancedFindController.targetTextView == chosenThenClosed.upper;
         [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:chosenThenClosed.window];
-        Check(shownChosen && heldChosen && TSAdvancedFindController.targetTextView != chosenThenClosed.upper,
-              @"after the window of a row closes, the panel no longer acts on its text view");
+        Check(shownChosen && heldChosen && TSAdvancedFindController.targetTextView != chosenThenClosed.upper
+              && lastBeforeRow == beforeView && TSAdvancedFindController.lastTargetTextView == lastBeforeRow,
+              @"after the window of a row closes, the panel goes back to the target it had before the row");
         // The source folded away in the single window: the row opens it before giving it the focus.
         TestDocument *folded = [[TestDocument alloc] initWithText:@"dog dog"];
         FoldingWindow *single = [[FoldingWindow alloc] initWithContentRect:NSMakeRect(0, 0, 420, 400) styleMask:NSWindowStyleMaskTitled
