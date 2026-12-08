@@ -65,7 +65,25 @@ FOUNDATION_EXPORT NSString *const TSBundledThemesUsersOwnKey;
 FOUNDATION_EXPORT NSURL *TSLibraryThemesDirectory(void);
 // The record of a folder, or nil when it has none (or one that cannot be read).
 FOUNDATION_EXPORT NSDictionary<NSString *, NSArray<NSString *> *> *_Nullable TSBundledThemesRecord(NSURL *directory);
+// Whether the name stands for a theme of the user's own. Every name but LiteTheme and DarkTheme does while the folder
+// has a record that cannot be read: none is taken as TeXShop's meanwhile. So does a name that is in neither list of a
+// record with a Delivered list (a launch has not sorted it yet).
 FOUNDATION_EXPORT BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory);
+// Whether the folder has a record that cannot be read: one that cannot be read as a file, is a link, or is not one that
+// TeXShop writes (it has another key than its two lists, or its list of the user's own names is missing or not a list of
+// names that themes' files can have). Only a record that is not there is told apart from it.
+FOUNDATION_EXPORT BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory);
+// Whether a name can be the name of a theme's file, as Settings makes one (TSThemeFileStore): not empty, not starting
+// with a period, without a slash, backslash, colon, control or format character or noncharacter, and not too long for a file's name
+// with the extension (counted as APFS counts it, in UTF-16 units, here of the composed form). The record has only such
+// names: a theme of TeXShop's under another name is not copied.
+FOUNDATION_EXPORT BOOL TSLibraryThemeNameIsFileName(NSString *name);
+// Whether the error of reading or looking at a file says that it is not there (and not that it cannot be reached, or
+// that a folder on the way is not one).
+FOUNDATION_EXPORT BOOL TSLibraryErrorIsMissingFile(NSError *_Nullable error);
+// Whether nothing is at the path, the last component not followed (a link whose target is not there now is there), in
+// a folder that is reached (so not when the folder is a link whose target is away, or is reached through one).
+FOUNDATION_EXPORT BOOL TSLibraryPathIsMissing(NSString *path);
 // In ~/Library/TeXShop/Themes.
 FOUNDATION_EXPORT BOOL TSBundledThemeNameIsUsersOwn(NSString *title);
 // The theme that comes with TeXShop under the title, or nil (also when the name stands for a theme of the user's own).
