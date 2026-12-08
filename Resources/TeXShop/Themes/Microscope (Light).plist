@@ -113,9 +113,9 @@
 	</array>
 	<key>FootnoteColor</key>
 	<array>
-		<real>0.705882</real>
-		<real>0.137255</real>
-		<real>0.313725</real>
+		<integer>0</integer>
+		<real>0.423529</real>
+		<real>0.462745</real>
 		<integer>1</integer>
 	</array>
 	<key>ImageBackground</key>
@@ -176,9 +176,9 @@
 	</array>
 	<key>SyntaxCommand</key>
 	<array>
-		<real>0.078431</real>
-		<real>0.364706</real>
-		<real>0.164706</real>
+		<real>0.756863</real>
+		<integer>0</integer>
+		<real>0.462745</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxComment</key>
@@ -241,9 +241,9 @@
 	</array>
 	<key>XMLSpecial</key>
 	<array>
-		<real>0.705882</real>
-		<real>0.137255</real>
-		<real>0.313725</real>
+		<integer>0</integer>
+		<real>0.423529</real>
+		<real>0.462745</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLTag</key>
@@ -304,9 +304,9 @@
 	</array>
 	<key>explmykeyArgument</key>
 	<array>
-		<real>0.705882</real>
-		<real>0.137255</real>
-		<real>0.313725</real>
+		<integer>0</integer>
+		<real>0.423529</real>
+		<real>0.462745</real>
 		<integer>1</integer>
 	</array>
 </dict>

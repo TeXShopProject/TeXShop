@@ -18,9 +18,9 @@
 	</array>
 	<key>ConsoleText</key>
 	<array>
-		<real>0.090196</real>
-		<real>0.196078</real>
-		<real>0.227451</real>
+		<real>0.137255</real>
+		<real>0.168627</real>
+		<real>0.180392</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorBackground</key>
@@ -99,9 +99,9 @@
 	<false/>
 	<key>EditorText</key>
 	<array>
-		<real>0.090196</real>
-		<real>0.196078</real>
-		<real>0.227451</real>
+		<real>0.137255</real>
+		<real>0.168627</real>
+		<real>0.180392</real>
 		<integer>1</integer>
 	</array>
 	<key>EntryColor</key>
@@ -141,9 +141,9 @@
 	</array>
 	<key>LogText</key>
 	<array>
-		<real>0.090196</real>
-		<real>0.196078</real>
-		<real>0.227451</real>
+		<real>0.137255</real>
+		<real>0.168627</real>
+		<real>0.180392</real>
 		<integer>1</integer>
 	</array>
 	<key>PreviewAlpha</key>
@@ -177,8 +177,8 @@
 	<key>SyntaxCommand</key>
 	<array>
 		<integer>0</integer>
-		<real>0.447059</real>
-		<real>0.494118</real>
+		<real>0.415686</real>
+		<real>0.392157</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxComment</key>
@@ -211,9 +211,9 @@
 	</array>
 	<key>SyntaxMarkerParen</key>
 	<array>
-		<real>0.090196</real>
-		<real>0.196078</real>
-		<real>0.227451</real>
+		<real>0.137255</real>
+		<real>0.168627</real>
+		<real>0.180392</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxMarkerSquare</key>
@@ -249,8 +249,8 @@
 	<key>XMLTag</key>
 	<array>
 		<integer>0</integer>
-		<real>0.447059</real>
-		<real>0.494118</real>
+		<real>0.415686</real>
+		<real>0.392157</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLValue</key>
@@ -263,8 +263,8 @@
 	<key>explFunction</key>
 	<array>
 		<integer>0</integer>
-		<real>0.447059</real>
-		<real>0.494118</real>
+		<real>0.415686</real>
+		<real>0.392157</real>
 		<integer>1</integer>
 	</array>
 	<key>explIntenseFunction</key>

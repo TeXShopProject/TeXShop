@@ -68,8 +68,8 @@
 	<key>EditorInsertionPoint</key>
 	<array>
 		<integer>1</integer>
-		<real>0.878431</real>
-		<real>0.541176</real>
+		<real>0.588235</real>
+		<real>0.54902</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorInsertionPointUsesSystemColor</key>
@@ -113,9 +113,9 @@
 	</array>
 	<key>FootnoteColor</key>
 	<array>
-		<real>0.882353</real>
-		<real>0.564706</real>
-		<real>0.603922</real>
+		<real>0.760784</real>
+		<real>0.666667</real>
+		<real>0.94902</real>
 		<integer>1</integer>
 	</array>
 	<key>ImageBackground</key>
@@ -176,16 +176,16 @@
 	</array>
 	<key>SyntaxCommand</key>
 	<array>
-		<real>0.498039</real>
-		<real>0.827451</real>
 		<integer>1</integer>
+		<real>0.921569</real>
+		<real>0.603922</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxComment</key>
 	<array>
-		<real>0.541176</real>
-		<real>0.662745</real>
-		<real>0.784314</real>
+		<real>0.435294</real>
+		<real>0.709804</real>
+		<real>0.788235</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxIndex</key>
@@ -198,8 +198,8 @@
 	<key>SyntaxMarker</key>
 	<array>
 		<integer>1</integer>
-		<real>0.878431</real>
-		<real>0.541176</real>
+		<real>0.588235</real>
+		<real>0.54902</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxMarkerCurly</key>
@@ -227,9 +227,9 @@
 	<string>Blueprint</string>
 	<key>XMLComment</key>
 	<array>
-		<real>0.541176</real>
-		<real>0.662745</real>
-		<real>0.784314</real>
+		<real>0.435294</real>
+		<real>0.709804</real>
+		<real>0.788235</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLParameter</key>
@@ -248,9 +248,9 @@
 	</array>
 	<key>XMLTag</key>
 	<array>
-		<real>0.498039</real>
-		<real>0.827451</real>
 		<integer>1</integer>
+		<real>0.921569</real>
+		<real>0.603922</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLValue</key>
@@ -262,9 +262,9 @@
 	</array>
 	<key>explFunction</key>
 	<array>
-		<real>0.498039</real>
-		<real>0.827451</real>
 		<integer>1</integer>
+		<real>0.921569</real>
+		<real>0.603922</real>
 		<integer>1</integer>
 	</array>
 	<key>explIntenseFunction</key>
@@ -305,8 +305,8 @@
 	<key>explmykeyArgument</key>
 	<array>
 		<integer>1</integer>
-		<real>0.878431</real>
-		<real>0.541176</real>
+		<real>0.588235</real>
+		<real>0.54902</real>
 		<integer>1</integer>
 	</array>
 </dict>

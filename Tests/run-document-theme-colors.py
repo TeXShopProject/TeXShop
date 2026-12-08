@@ -38,7 +38,8 @@ Stand-ins, and what the real ones do: TSWindowThemeColors() reads a theme from a
 -colorizeVisibleAreaInTextView: and -colorizeExperimentSource remove the colors of the whole text and call the production
 -restoreBraceHighlightsIn:range:, as the real coloring does for the visible text after it has colored it;
 -updateExperimentThemeColors and -followThemeWithPreviewAppearance (the Experiment views and the Appearance of the
-Preview) do nothing; the Previews are views that only count -updatePreviewPaperColor. The reverse sync itself (SyncTeX,
+Preview) do nothing; -endWindowThemePreview does nothing, as no Theme menu shows a theme before it is chosen here;
+the Previews are views that only count -updatePreviewPaperColor. The reverse sync itself (SyncTeX,
 the search of the older sync methods, ConTeXt) is not run: its marking call is read in the sources. Windows are made but
 never ordered on screen.
 
@@ -457,6 +458,7 @@ NSColor *TSTestLastInvisibleColor;
 - (void)textViewDidChangeSelection:(NSNotification *)notification { [self reverseSyncSelectionDidChangeIn:notification.object]; }
 - (void)updateExperimentThemeColors { self.experimentUpdates++; }
 - (void)followThemeWithPreviewAppearance {}
+- (void)endWindowThemePreview {}
 - (void)resetHighlight:(id)sender { self.highlightsEnded++; }
 - (void)resetBackgroundColor:(id)sender { self.highlightsEnded++; }
 - (void)resetExperimentHighlight:(id)sender { self.highlightsEnded++; }
