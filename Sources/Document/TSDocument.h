@@ -34,6 +34,7 @@
 #import "TSWindowController.h"
 #import "CustomModalWindowController.h"
 #import "TSColorSupport.h"
+#import "TSWindowTheme.h"
 #import "TSAnnotationBar.h"
 #import "TSAnnotationGuard.h"
 
@@ -1349,7 +1350,7 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void) changeColorsFromNotification:(NSNotification *)notification;
 @end
 
-@interface TSDocument (WindowTheme)
+@interface TSDocument (WindowTheme) <TSWindowThemePreviewing>
 // The colors of the theme of this document's windows: the one chosen in Source › Theme, or that of Settings for Light
 // or Dark Mode.
 - (NSDictionary *) themeColorsForDark: (BOOL)dark;

@@ -10,6 +10,14 @@
 #import "TSPreviewAppearance.h"
 #import "MyPDFKitView.h"
 #import "MyPDFView.h"
+#import <objc/runtime.h>
+
+// What a document showed before a Theme menu began to preview themes in it (see TSWindowThemePreviewing): the keys hold
+// its theme, the colors of it and its own Appearance of the Preview, each left out when it had none.
+static char TSWindowThemeBeforePreviewKey;
+static NSString * const TSWindowThemeBeforeTitle = @"title";
+static NSString * const TSWindowThemeBeforeColors = @"colors";
+static NSString * const TSWindowThemeBeforeAppearance = @"appearance";
 
 @implementation TSDocument (WindowTheme)
 
@@ -32,12 +40,72 @@
 // Gives this document's windows a theme of their own, or (nil) the themes of Settings again.
 - (void) setWindowTheme: (NSString *)title
 {
+    [self endWindowThemePreview];
     NSDictionary *colors = title != nil ? TSWindowThemeColors(title) : nil;
     self.windowThemeTitle = colors != nil ? title : nil;
     self.windowThemeColors = colors;
     [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];
     [self updateExperimentThemeColors];
     [self followThemeWithPreviewAppearance];
+}
+
+// A Theme menu shows the theme it highlights (nil: Default Theme) in this document's windows, as choosing it would, but
+// only for the eye: what the document had is put back by -endWindowThemePreview, and nothing is written.
+- (void) previewWindowTheme: (nullable NSString *)title
+{
+    NSDictionary *colors = title != nil ? TSWindowThemeColors(title) : nil;
+    if (title != nil && colors == nil) {
+        [self endWindowThemePreview];
+        return;
+    }
+    NSDictionary<NSString *, id> *before = objc_getAssociatedObject(self, &TSWindowThemeBeforePreviewKey);
+    if (before == nil) {
+        NSMutableDictionary<NSString *, id> *shown = [NSMutableDictionary dictionary];
+        shown[TSWindowThemeBeforeTitle] = self.windowThemeTitle;
+        shown[TSWindowThemeBeforeColors] = self.windowThemeColors;
+        shown[TSWindowThemeBeforeAppearance] = self.ownPreviewAppearance;
+        before = [shown copy];
+        objc_setAssociatedObject(self, &TSWindowThemeBeforePreviewKey, before, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSString *shownTitle = self.windowThemeTitle;
+    if ((title == shownTitle || [title isEqualToString: shownTitle]) && (colors == self.windowThemeColors || [colors isEqual: self.windowThemeColors]))
+        return;
+    // The Appearance of the Preview that choosing the theme would give: what the document had, or that of Settings.
+    NSNumber *appearance = nil;
+    if (title != nil)
+        appearance = before[TSWindowThemeBeforeTitle] != nil ? before[TSWindowThemeBeforeAppearance] : nil;
+    if (title != nil && appearance == nil)
+        appearance = @([SUD integerForKey: TSPreviewAppearanceModeKey]);
+    [self showWindowTheme: title colors: colors previewAppearance: appearance];
+}
+
+// Puts back what the document showed before a Theme menu previewed themes in it; nothing when none was previewed.
+- (void) endWindowThemePreview
+{
+    NSDictionary<NSString *, id> *before = objc_getAssociatedObject(self, &TSWindowThemeBeforePreviewKey);
+    if (before == nil)
+        return;
+    objc_setAssociatedObject(self, &TSWindowThemeBeforePreviewKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self showWindowTheme: before[TSWindowThemeBeforeTitle] colors: before[TSWindowThemeBeforeColors] previewAppearance: before[TSWindowThemeBeforeAppearance]];
+}
+
+// The theme in use, which the menu items check: not one only previewed.
+- (nullable NSString *) chosenWindowThemeTitle
+{
+    NSDictionary<NSString *, id> *before = objc_getAssociatedObject(self, &TSWindowThemeBeforePreviewKey);
+    return before != nil ? before[TSWindowThemeBeforeTitle] : self.windowThemeTitle;
+}
+
+- (void) showWindowTheme: (nullable NSString *)title colors: (nullable NSDictionary *)colors previewAppearance: (nullable NSNumber *)appearance
+{
+    NSNumber *shown = self.ownPreviewAppearance;
+    self.windowThemeTitle = title;
+    self.windowThemeColors = colors;
+    self.ownPreviewAppearance = appearance;
+    [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];
+    [self updateExperimentThemeColors];
+    if (!(shown == appearance || [shown isEqual: appearance]))
+        [self updatePreviewAppearance];
 }
 
 // A document with a theme of its own keeps the Appearance of its Preview for itself, starting from that of Settings, so
@@ -107,10 +175,11 @@
 // The theme is chosen in the window that shows the source, alone or with the Preview.
 - (BOOL) validateWindowThemeItem: (NSMenuItem *)item
 {
+    NSString *chosen = [self chosenWindowThemeTitle];
     if (item.action == @selector(useDefaultTheme:))
-        item.state = self.windowThemeTitle == nil ? NSControlStateValueOn : NSControlStateValueOff;
+        item.state = chosen == nil ? NSControlStateValueOn : NSControlStateValueOff;
     else
-        item.state = [item.representedObject isEqual: self.windowThemeTitle] ? NSControlStateValueOn : NSControlStateValueOff;
+        item.state = [item.representedObject isEqual: chosen] ? NSControlStateValueOn : NSControlStateValueOff;
     NSWindow *window = NSApp.keyWindow ?: NSApp.mainWindow;
     return window != nil && (window == textWindow || window == fullSplitWindow);
 }
