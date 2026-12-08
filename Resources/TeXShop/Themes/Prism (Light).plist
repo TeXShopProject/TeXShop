@@ -67,18 +67,18 @@
 	</array>
 	<key>EditorInsertionPoint</key>
 	<array>
-		<real>0.337255</real>
-		<real>0.156863</real>
-		<real>0.831373</real>
+		<real>0.666667</real>
+		<integer>0</integer>
+		<real>0.45098</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorInsertionPointUsesSystemColor</key>
 	<false/>
 	<key>EditorInvisibleChar</key>
 	<array>
-		<real>0.666667</real>
-		<real>0.690196</real>
-		<real>0.74902</real>
+		<real>0.513725</real>
+		<real>0.533333</real>
+		<real>0.592157</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorReverseSync</key>
@@ -176,16 +176,16 @@
 	</array>
 	<key>SyntaxCommand</key>
 	<array>
-		<real>0.337255</real>
-		<real>0.156863</real>
-		<real>0.831373</real>
+		<real>0.666667</real>
+		<integer>0</integer>
+		<real>0.45098</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxComment</key>
 	<array>
-		<real>0.05098</real>
+		<integer>0</integer>
+		<real>0.388235</real>
 		<real>0.454902</real>
-		<real>0.521569</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxIndex</key>
@@ -227,9 +227,9 @@
 	<string>Prism (Light)</string>
 	<key>XMLComment</key>
 	<array>
-		<real>0.05098</real>
+		<integer>0</integer>
+		<real>0.388235</real>
 		<real>0.454902</real>
-		<real>0.521569</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLParameter</key>
@@ -248,9 +248,9 @@
 	</array>
 	<key>XMLTag</key>
 	<array>
-		<real>0.337255</real>
-		<real>0.156863</real>
-		<real>0.831373</real>
+		<real>0.666667</real>
+		<integer>0</integer>
+		<real>0.45098</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLValue</key>
@@ -262,9 +262,9 @@
 	</array>
 	<key>explFunction</key>
 	<array>
-		<real>0.337255</real>
-		<real>0.156863</real>
-		<real>0.831373</real>
+		<real>0.666667</real>
+		<integer>0</integer>
+		<real>0.45098</real>
 		<integer>1</integer>
 	</array>
 	<key>explIntenseFunction</key>

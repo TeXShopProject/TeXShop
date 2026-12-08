@@ -11,9 +11,9 @@
 	</array>
 	<key>ConsoleBackground</key>
 	<array>
-		<real>0.219608</real>
-		<real>0.007843</real>
-		<integer>0</integer>
+		<real>0.113725</real>
+		<real>0.062745</real>
+		<real>0.039216</real>
 		<integer>1</integer>
 	</array>
 	<key>ConsoleText</key>
@@ -25,9 +25,9 @@
 	</array>
 	<key>EditorBackground</key>
 	<array>
-		<real>0.219608</real>
-		<real>0.007843</real>
-		<integer>0</integer>
+		<real>0.113725</real>
+		<real>0.062745</real>
+		<real>0.039216</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorFlash</key>
@@ -46,9 +46,9 @@
 	</array>
 	<key>EditorHighlightContent</key>
 	<array>
-		<real>0.286275</real>
-		<real>0.168627</real>
-		<real>0.129412</real>
+		<real>0.192157</real>
+		<real>0.133333</real>
+		<real>0.113725</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorHighlightZenkakuSymbol</key>
@@ -76,9 +76,9 @@
 	<false/>
 	<key>EditorInvisibleChar</key>
 	<array>
+		<real>0.796078</real>
 		<real>0.52549</real>
-		<real>0.290196</real>
-		<real>0.137255</real>
+		<real>0.356863</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorReverseSync</key>
@@ -90,9 +90,9 @@
 	</array>
 	<key>EditorSelection</key>
 	<array>
-		<real>0.498039</real>
-		<real>0.180392</real>
-		<real>0.117647</real>
+		<real>0.356863</real>
+		<real>0.211765</real>
+		<real>0.176471</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorSelectionUsesSystemColor</key>
@@ -106,9 +106,9 @@
 	</array>
 	<key>EntryColor</key>
 	<array>
-		<real>0.282353</real>
-		<real>0.035294</real>
-		<real>0.039216</real>
+		<real>0.2</real>
+		<real>0.121569</real>
+		<real>0.098039</real>
 		<integer>1</integer>
 	</array>
 	<key>FootnoteColor</key>
@@ -134,9 +134,9 @@
 	</array>
 	<key>LogBackground</key>
 	<array>
-		<real>0.219608</real>
-		<real>0.007843</real>
-		<integer>0</integer>
+		<real>0.113725</real>
+		<real>0.062745</real>
+		<real>0.039216</real>
 		<integer>1</integer>
 	</array>
 	<key>LogText</key>

@@ -350,7 +350,8 @@ static const TSBundledThemeColorChange TSBundledThemeColorChanges[] = {
     {2, @"TransparentTheme", @"explmsg", {0.0, 0.5137, 0.5608}, {0.0, 0.482353, 0.52549}},
     // 6.00 after RC 6: footnotes are told from commands in every theme that had them in nearly the same color, the
     // content of braces shows more in LiteTheme and SolarizedDark, and brackets take the color of markers in both;
-    // LiteTheme also takes the brace, flash and invisible character colors that go with them.
+    // LiteTheme also takes the brace, flash and invisible character colors that go with them; the marks of invisible
+    // characters show more in DarkTheme, Dracula and PreTeXt-Dark.
     {3, @"GLG-Lite", @"FootnoteColor", {0.110009, 0.372924, 0.731393}, {0.082353, 0.47451, 0.215686}},
     {3, @"Manteuffel", @"FootnoteColor", {0.07451, 0.466667, 0.639216}, {0.8, 0.141176, 0.305882}},
     {3, @"PreTeXt-Dark", @"FootnoteColor", {0.848721, 0.655555, 0.417726}, {0.803922, 0.372549, 0.890196}},
@@ -369,6 +370,9 @@ static const TSBundledThemeColorChange TSBundledThemeColorChanges[] = {
     {3, @"SolarizedDark", @"SyntaxMarkerCurly", {1.0, 1.0, 1.0}, {0.165, 0.63, 0.596}},
     {3, @"SolarizedDark", @"SyntaxMarkerSquare", {1.0, 1.0, 1.0}, {0.165, 0.63, 0.596}},
     {3, @"SolarizedLite", @"FootnoteColor", {0.81554, 0.110157, 0.143004}, {0.0, 0.501961, 0.34902}},
+    {3, @"DarkTheme", @"EditorInvisibleChar", {0.5, 0.5, 0.5}, {0.631373, 0.631373, 0.631373}},
+    {3, @"Dracula", @"EditorInvisibleChar", {0.5, 0.5, 0.5}, {0.6, 0.6, 0.6}},
+    {3, @"PreTeXt-Dark", @"EditorInvisibleChar", {0.5, 0.5, 0.5}, {0.6, 0.6, 0.6}},
 };
 
 // Gives the colors of the updates after the given one to a copy of a bundled theme, where it still has the old color.

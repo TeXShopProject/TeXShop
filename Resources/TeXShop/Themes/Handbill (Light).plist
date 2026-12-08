@@ -68,17 +68,17 @@
 	<key>EditorInsertionPoint</key>
 	<array>
 		<real>0.752941</real>
-		<real>0.062745</real>
-		<real>0.407843</real>
+		<real>0.007843</real>
+		<real>0.043137</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorInsertionPointUsesSystemColor</key>
 	<false/>
 	<key>EditorInvisibleChar</key>
 	<array>
-		<real>0.803922</real>
-		<real>0.592157</real>
-		<real>0.686275</real>
+		<real>0.67451</real>
+		<real>0.470588</real>
+		<real>0.560784</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorReverseSync</key>
@@ -177,8 +177,8 @@
 	<key>SyntaxCommand</key>
 	<array>
 		<real>0.752941</real>
-		<real>0.062745</real>
-		<real>0.407843</real>
+		<real>0.007843</real>
+		<real>0.043137</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxComment</key>
@@ -249,8 +249,8 @@
 	<key>XMLTag</key>
 	<array>
 		<real>0.752941</real>
-		<real>0.062745</real>
-		<real>0.407843</real>
+		<real>0.007843</real>
+		<real>0.043137</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLValue</key>
@@ -263,8 +263,8 @@
 	<key>explFunction</key>
 	<array>
 		<real>0.752941</real>
-		<real>0.062745</real>
-		<real>0.407843</real>
+		<real>0.007843</real>
+		<real>0.043137</real>
 		<integer>1</integer>
 	</array>
 	<key>explIntenseFunction</key>
