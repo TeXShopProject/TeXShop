@@ -1261,7 +1261,7 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
 }
 
 // The sample of a theme in the list is shown as a source window shows text with the theme: its colors opaque, the
-// source font, and syntax coloring with the settings of the moment. A theme whose background is dark is shown as a
+// source font, and every syntax coloring on, whatever the settings. A theme whose background is dark is shown as a
 // dark window shows it: a color the theme lacks is then the built-in one of a dark window.
 - (TSAdvancedFindFieldStyle * _Nonnull)themeListStyleForColors:(NSDictionary<NSString *, id> * _Nonnull)colors
 {
@@ -1272,25 +1272,6 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
         if (TSAdvancedFindAppearanceIsDark(known)) style = [TSAdvancedFindFieldStyle styleForTheme:colors dark:YES];
     }
     return style;
-}
-
-// A source window colors the line with the insertion point when Settings asks for it, except with the block cursor,
-// which is drawn in place of that color.
-- (BOOL)themeListHighlightsCurrentLine
-{
-    return [SUD boolForKey:SyntaxColorEntryLineKey] && ![SUD boolForKey:BlockCursorKey];
-}
-
-// A source window matches braces (-[TSDocument matchBracesForSelectionInTextView:]) when Settings asks for it for
-// braces; what they enclose is colored too when Settings asks for that (the sample colors it only with the braces).
-- (BOOL)themeListHighlightsMatchedBraces
-{
-    return [SUD boolForKey:CheckBraceEnabledKey];
-}
-
-- (BOOL)themeListHighlightsEnclosedContent
-{
-    return [SUD boolForKey:HighlightContentEnabledKey];
 }
 
 - (IBAction)themeSelectionChanged:(id)sender

@@ -52,6 +52,11 @@ static const NSSize TSThemePreviewInset = {12, 10};
     return [TSThemePreviewSample stringByReplacingOccurrencesOfString:@"\\" withString:[NSString stringWithCharacters:&character length:1]];
 }
 
++ (CGFloat)largestFontSize
+{
+    return 24;
+}
+
 + (NSRange)sampleCurrentLineRange
 {
     return [TSThemePreviewSample rangeOfString:TSThemePreviewCurrentLine];
@@ -68,11 +73,12 @@ static const NSSize TSThemePreviewInset = {12, 10};
 }
 
 + (NSTextView *)sampleViewWithColors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
-               highlightsCurrentLine:(BOOL)highlightsCurrentLine matchedBraces:(BOOL)matchedBraces
-                     enclosedContent:(BOOL)enclosedContent
 {
-    // The source font at its own size: the size changes how a theme looks.
-    NSFont *font = style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12];
+    // The source font at its own size, which changes how a theme looks, up to a size at which the sample still reads
+    // as a whole.
+    NSFont *source = style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12];
+    CGFloat largest = self.largestFontSize;
+    NSFont *font = source.pointSize > largest ? [NSFont fontWithDescriptor:source.fontDescriptor size:largest] ?: source : source;
     NSColor *textColor = style.textColor ?: NSColor.textColor;
     NSAppearance *_Nullable appearance = style.fieldAppearance;
     BOOL dark = NO;
@@ -117,20 +123,18 @@ static const NSSize TSThemePreviewInset = {12, 10};
         [[[TSSyntaxHighlighter alloc] initWithTextView:view scanner:scanner scheme:scheme] highlightWholeText];
     }
     // The line with the insertion point has its background with syntax coloring off, too.
-    if (highlightsCurrentLine) {
-        TSSyntaxColorScheme *lineScheme = scheme ?: [[TSSyntaxColorScheme alloc] initWithTheme:colors dark:dark];
-        NSRange line = self.sampleCurrentLineRange;
-        if (line.location != NSNotFound && lineScheme.activeLineAttributes.count > 0)
-            [layout addTemporaryAttributes:lineScheme.activeLineAttributes forCharacterRange:line];
-    }
+    TSSyntaxColorScheme *lineScheme = scheme ?: [[TSSyntaxColorScheme alloc] initWithTheme:colors dark:dark];
+    NSRange line = self.sampleCurrentLineRange;
+    if (line.location != NSNotFound && lineScheme.activeLineAttributes.count > 0)
+        [layout addTemporaryAttributes:lineScheme.activeLineAttributes forCharacterRange:line];
     // The braces matched at the insertion point and what they enclose, braces included, with syntax coloring on, as
     // -[TSDocument highlightBracesAt:] and -highlightContent: show them.
     NSRange enclosed = self.sampleEnclosedRange;
     if (scheme != nil && enclosed.location != NSNotFound && enclosed.length >= 2) {
         TSSyntaxColorScheme *known = scheme;
-        if (matchedBraces && enclosedContent && known.contentHighlightAttributes.count > 0)
+        if (known.contentHighlightAttributes.count > 0)
             [layout addTemporaryAttributes:known.contentHighlightAttributes forCharacterRange:enclosed];
-        if (matchedBraces && known.braceHighlightAttributes.count > 0) {
+        if (known.braceHighlightAttributes.count > 0) {
             [layout addTemporaryAttributes:known.braceHighlightAttributes forCharacterRange:NSMakeRange(enclosed.location, 1)];
             [layout addTemporaryAttributes:known.braceHighlightAttributes forCharacterRange:NSMakeRange(NSMaxRange(enclosed) - 1, 1)];
         }
@@ -183,8 +187,7 @@ static const CGFloat TSThemePreviewScreenMargin = 32;
 }
 
 - (void)showTitle:(NSString *)title colors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
-    highlightsCurrentLine:(BOOL)highlightsCurrentLine matchedBraces:(BOOL)matchedBraces enclosedContent:(BOOL)enclosedContent
-           relativeToRect:(NSRect)rect ofView:(NSView *)view
+   relativeToRect:(NSRect)rect ofView:(NSView *)view
 {
     NSWindow *_Nullable shownIn = view.window;
     if (shownIn == nil) {
@@ -194,8 +197,7 @@ static const CGFloat TSThemePreviewScreenMargin = 32;
     NSWindow *window = shownIn;
     self.pressClosedTitle = nil;
     NSPopover *popover = self.popover ?: [NSPopover new];
-    NSTextView *sample = [TSSettingsThemePreview sampleViewWithColors:colors style:style highlightsCurrentLine:highlightsCurrentLine
-                                                                matchedBraces:matchedBraces enclosedContent:enclosedContent];
+    NSTextView *sample = [TSSettingsThemePreview sampleViewWithColors:colors style:style];
     // The sample at its size, or as much of it as there is room for on the screen, where it scrolls: a large source
     // font may make it larger than the screen.
     NSScreen *_Nullable screen = window.screen ?: NSScreen.mainScreen;
