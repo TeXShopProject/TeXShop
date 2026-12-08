@@ -1027,6 +1027,9 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
         if (found == NSNotFound) return;
         row = (NSInteger)found;
     }
+    // The click is in the list, as a click on a row is: the list takes the keyboard, so that the arrow keys then choose
+    // themes and the Space bar is the eye of the selected one, not the sidebar or what had the keyboard before.
+    if (table.window.firstResponder != table) [table.window makeFirstResponder:table];
     if (shown) {
         [self.preview close];
         return;
