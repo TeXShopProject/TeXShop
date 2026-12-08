@@ -21,13 +21,14 @@ FOUNDATION_EXPORT NSArray<NSString *> *TSThemesBeforeDelivery(void);
 // Copies the bundled themes that the folder has not had yet, never replacing a file, and returns the two lists of its
 // record as they are now (TSBundledThemesDeliveredKey, TSBundledThemesUsersOwnKey, TSLibraryRepair.h). Lists that are
 // nil are those of a folder without a record, where the themes of TeXShop 6.00 and earlier were copied when it was made.
-// Nil when the folder is there but its themes cannot be listed: nothing is copied or decided.
-FOUNDATION_EXPORT NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *bundledDirectory, NSURL *directory, NSArray<NSString *> *delivered, NSArray<NSString *> *usersOwn);
+// Nil when the folder is there but its themes cannot be listed: nothing is copied or decided. Before a theme is copied,
+// beforeCopying (when there is one) is given the lists as they are once the themes are copied, and the themes are copied
+// only when it returns YES (else nil is returned too); a theme that could not be copied then is not in the lists returned.
+FOUNDATION_EXPORT NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *bundledDirectory, NSURL *directory, NSArray<NSString *> *delivered, NSArray<NSString *> *usersOwn, BOOL (^beforeCopying)(NSDictionary<NSString *, NSArray<NSString *> *> *lists));
 // The same for a folder and its record, read and written in one coordinated write. A record that is there but cannot
-// be read is left alone, and nothing is copied.
+// be read is left alone, and nothing is copied. The record is written before a theme is copied, and no theme is copied
+// when it cannot be: a theme in the folder that TeXShop copied always has its name in the record as copied.
 FOUNDATION_EXPORT void TSDeliverBundledThemesIntoDirectory(NSURL *bundledDirectory, NSURL *directory);
-// The names of the themes in a folder of TeXShop's themes that are copied: those that Settings can handle.
-FOUNDATION_EXPORT NSArray<NSString *> *TSBundledThemeNames(NSURL *bundledDirectory);
 // The same for ~/Library/TeXShop/Themes, at launch.
 FOUNDATION_EXPORT void TSDeliverBundledThemesAtLaunch(void);
 

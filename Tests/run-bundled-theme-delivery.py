@@ -75,8 +75,7 @@ MUTATIONS = {
     'names are compared in their case': (REPAIR, '    return [name.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping;', '    return name.precomposedStringWithCanonicalMapping;'),
     "the color update changes a theme of the user's own": (SUPPORT, '        if (TSLibraryThemeNamesContain(usersOwn, theme))\n            continue;\n', ''),
     "the theme list takes the user's theme for TeXShop's": (LIST, '    if (title.length > 0 && (self.titleIsUsersOwn != nil ? self.titleIsUsersOwn(title) : TSSettingsThemeTitleIsUsersOwn(self.store.directory, title))) return NO;\n', ''),
-    'a theme that was not written counts as copied': (SUPPORT, '            if ([data writeToURL:target options:NSDataWritingWithoutOverwriting error:NULL])\n                [sent addObject:name];',
-                                                     '            [data writeToURL:target options:NSDataWritingWithoutOverwriting error:NULL];\n                [sent addObject:name];'),
+    'a theme that was not written counts as copied': (SUPPORT, '            TSThemeNamesRemove(sent, copying[i]);\n', '            ;\n'),
     'the copy runs after the repair': (DELEGATE, '\tTSDeliverBundledThemesAtLaunch();\n\t// Each settings file TeXShop needs', '\t// Each settings file TeXShop needs'),
     'the repair of a theme in use takes its name for TeXShop\'s': (REPAIR, '        NSString *bundled = TSBundledThemePath(name);', '        NSString *bundled = TSLibraryBundledPath(relative);'),
     'the names of the user\'s own are not read from the record': (REPAIR, '    if (TSLibraryThemeNamesContain(lists[TSBundledThemesUsersOwnKey] ?: @[], title)) return YES;\n', ''),
@@ -190,9 +189,8 @@ MUTATIONS = {
     'the list reads a record that is a link': (LIST, '        if ([NSFileTypeSymbolicLink isEqual:found[NSFileType]]) return YES;', ''),
     'a missing default theme is replaced while the record cannot be read': (SUPPORT, 'BOOL known = !TSBundledThemesRecordIsUnreadable(TSLibraryThemesDirectory());', 'BOOL known = YES;'),
     'the launch leaves the names copied without a record unknown to Settings': (SUPPORT, '    TSThemeFileStore.namesCopiedWithoutRecord = TSThemesBeforeDelivery();\n', ''),
-    "Settings records a name of TeXShop's theme only as the record has it": (STORE, ' ||\n                (bundled != nil && TSThemeRecordNamesContain(bundled, title));', ';'),
-    "the launch leaves the names of TeXShop's themes unknown to Settings": (SUPPORT, '    TSThemeFileStore.bundledNames = TSBundledThemeNames(bundled);\n', ''),
-    "the names of TeXShop's themes are read as none": (SUPPORT, '            [names addObject:name];\n    }\n    return names;', '            continue;\n    }\n    return names;'),
+    'a launch copies the themes while the record cannot be written': (SUPPORT, '            if (data == nil || ![data writeToURL:url options:NSDataWritingAtomic error:NULL])\n                return NO;', '            [data writeToURL:url options:NSDataWritingAtomic error:NULL];'),
+    'the themes are copied before the record is written': (SUPPORT, ' && !beforeCopying(@{', ' && NO && !beforeCopying(@{'),
     'a record without the copied names is read as an empty list': (REPAIR, '        if (![value isKindOfClass:NSArray.class]) continue;\n', '        if (![value isKindOfClass:NSArray.class]) value = @[];\n'),
 }
 
@@ -224,11 +222,9 @@ int main(int argc, const char **argv) {
     @autoreleasepool {
         // As at launch (TSDeliverBundledThemesAtLaunch).
         TSThemeFileStore.namesCopiedWithoutRecord = TSThemesBeforeDelivery();
-        const char *bundledFolder = getenv("PROBE_BUNDLED");
-        if (bundledFolder != NULL) TSThemeFileStore.bundledNames = TSBundledThemeNames([NSURL fileURLWithPath:@(bundledFolder)]);
         NSString *command = @(argv[1]);
         if ([command isEqualToString:@"deliver"]) {
-            NSDictionary *result = TSDeliverBundledThemes([NSURL fileURLWithPath:@(argv[2])], [NSURL fileURLWithPath:@(argv[3])], list(argv[4]), list(argv[5]));
+            NSDictionary *result = TSDeliverBundledThemes([NSURL fileURLWithPath:@(argv[2])], [NSURL fileURLWithPath:@(argv[3])], list(argv[4]), list(argv[5]), nil);
             printf("%s\n", result ? [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:result options:0 error:NULL] encoding:NSUTF8StringEncoding].UTF8String : "null");
         } else if ([command isEqualToString:@"launch"]) {
             TSDeliverBundledThemesIntoDirectory([NSURL fileURLWithPath:@(argv[2])], [NSURL fileURLWithPath:@(argv[3])]);
@@ -374,8 +370,6 @@ int main(int argc, const char **argv) {
 '''
 
 RECORD = '.BundledThemes.plist'
-# The folder of the themes that come with the TeXShop the probe stands for (TSThemeFileStore.bundledNames, as at launch).
-PROBE_ENV = {}
 
 
 def build(text, tmp):
@@ -403,7 +397,7 @@ def run(probe, *args):
     """Runs the probe. A run the system ends with SIGKILL before the probe has begun is run again, twice at most: nothing
     was done. One killed after it began is never taken as a result: the whole check starts again (checked)."""
     for attempt in range(3):
-        done = subprocess.run([str(probe), *map(str, args)], capture_output=True, text=True, env={**os.environ, **PROBE_ENV})
+        done = subprocess.run([str(probe), *map(str, args)], capture_output=True, text=True)
         if done.returncode != -9:
             break
         if 'probe-started' in done.stderr:
@@ -1164,8 +1158,9 @@ def reuse_problems(probe, tmp):
     if state('Dracula', f=folder) != USERS or not has(saved(folder)['UsersOwn'], 'Dracula'):
         problems.append(f"after a launch, a theme made in a folder without a record is not the user's: {saved(folder)}")
 
-    # A theme that a launch copied without writing the record (it was locked then), removed and made again in Settings
-    # by the TeXShop that has it: the user's, also at the next launches and with new colors of TeXShop's theme.
+    # A launch that cannot write the record (it is locked) copies no theme: a theme TeXShop copied always has its name in
+    # the record. Once it can, the theme copied, removed and made again in Settings is the user's, also at the next
+    # launches and with new colors of TeXShop's theme.
     new = '工房ブルー'
     # TeXShop's theme is a file as Settings writes it, so that the user's theme made from it is the same file.
     theme = plistlib.loads((THEMES / 'SolarizedDark.plist').read_bytes()); theme['Title'] = new; theme['EditorText'] = [0.19, 0.29, 0.39, 1]
@@ -1177,31 +1172,29 @@ def reuse_problems(probe, tmp):
     later, latest = tmp / 'reuse-later-bundled', tmp / 'reuse-latest-bundled'
     for folder, data in ((later, sent), (latest, plistlib.dumps({**plistlib.loads(sent), 'EditorText': [0.62, 0.72, 0.82, 1]}))):
         shutil.copytree(bundled, folder); (folder / f'{new}.plist').write_bytes(data)
-    before_env = dict(PROBE_ENV); PROBE_ENV['PROBE_BUNDLED'] = str(later)
+    folder = setup('reuse-unrecorded'); kept = (folder / RECORD).read_bytes()
+    os.chflags(folder / RECORD, stat.UF_IMMUTABLE)
     try:
-        folder = setup('reuse-unrecorded')
-        os.chflags(folder / RECORD, stat.UF_IMMUTABLE)
-        try:
-            launch(probe, later, folder)
-        finally:
-            os.chflags(folder / RECORD, 0)
-        if (folder / f'{new}.plist').read_bytes() != sent or has(saved(folder)['Delivered'], new):
-            problems.append(f'a launch with a locked record: the theme is not copied, or the record is written: {saved(folder)}')
-        (folder / f'{new}.plist').unlink()
-        made = call(probe, 'import', later, folder, incoming / f'{new}.plist')
-        if made != new or (folder / f'{new}.plist').read_bytes() != sent or not has(saved(folder)['UsersOwn'], new) or call(probe, 'actions', later, folder, new) != USERS:
-            problems.append(f"a theme made under the name of a theme that was copied without the record is not the user's: {made} {saved(folder)}")
         launch(probe, later, folder)
-        if call(probe, 'owns', folder, new) != '1' or call(probe, 'actions', later, folder, new) != USERS:
-            problems.append(f"after a launch, a theme made under the name of a theme copied without the record is not the user's: {saved(folder)}")
-        PROBE_ENV['PROBE_BUNDLED'] = str(latest)
-        launch(probe, latest, folder)
-        updated = call(probe, 'update', folder, 0, json.dumps(saved(folder)['UsersOwn']))
-        restored = call(probe, 'actions', latest, folder, new, 'restore')
-        if restored != USERS or (folder / f'{new}.plist').read_bytes() != sent:
-            problems.append(f"new colors of TeXShop's theme change a theme of the user's own made under the name of one copied without the record: {updated} {restored} {saved(folder)}")
     finally:
-        PROBE_ENV.clear(); PROBE_ENV.update(before_env)
+        os.chflags(folder / RECORD, 0)
+    if (folder / f'{new}.plist').exists() or (folder / RECORD).read_bytes() != kept:
+        problems.append(f'a launch that cannot write the record copies a theme, or changes the record: {saved(folder)}')
+    launch(probe, later, folder)
+    if (folder / f'{new}.plist').read_bytes() != sent or not has(saved(folder)['Delivered'], new):
+        problems.append(f'once the record can be written, the theme is not copied, or not recorded: {saved(folder)}')
+    (folder / f'{new}.plist').unlink()
+    made = call(probe, 'import', later, folder, incoming / f'{new}.plist')
+    if made != new or (folder / f'{new}.plist').read_bytes() != sent or not has(saved(folder)['UsersOwn'], new) or call(probe, 'actions', later, folder, new) != USERS:
+        problems.append(f"a theme made under the name of a theme TeXShop copied is not the user's: {made} {saved(folder)}")
+    launch(probe, later, folder)
+    if call(probe, 'owns', folder, new) != '1' or call(probe, 'actions', later, folder, new) != USERS:
+        problems.append(f"after a launch, a theme made under the name of a theme TeXShop copied is not the user's: {saved(folder)}")
+    launch(probe, latest, folder)
+    updated = call(probe, 'update', folder, 0, json.dumps(saved(folder)['UsersOwn']))
+    restored = call(probe, 'actions', latest, folder, new, 'restore')
+    if restored != USERS or (folder / f'{new}.plist').read_bytes() != sent:
+        problems.append(f"new colors of TeXShop's theme change a theme of the user's own made under the name of one TeXShop copied: {updated} {restored} {saved(folder)}")
     return problems
 
 
@@ -1229,8 +1222,6 @@ def source_problems(text):
     at_launch = at_launch[:at_launch.find('\n}\n')]
     if not 0 <= at_launch.find('TSThemeFileStore.namesCopiedWithoutRecord = TSThemesBeforeDelivery();') < at_launch.find('TSDeliverBundledThemesIntoDirectory('):
         problems.append('Settings does not know the names a folder without a record has had before the launch copies the themes')
-    if not 0 <= at_launch.find('TSThemeFileStore.bundledNames = TSBundledThemeNames(bundled);') < at_launch.find('TSDeliverBundledThemesIntoDirectory('):
-        problems.append("Settings does not know the names of TeXShop's themes before the launch copies them")
     colors = text[SUPPORT][text[SUPPORT].find('- (void)initializeColors'):]
     colors = colors[:colors.find('\n}\n')]
     if 'BOOL known = !TSBundledThemesRecordIsUnreadable(TSLibraryThemesDirectory());' not in colors or \
@@ -1256,7 +1247,6 @@ def source_problems(text):
 def check(text, tmp):
     tmp.mkdir(parents=True)
     probe = build(text, tmp)
-    PROBE_ENV['PROBE_BUNDLED'] = str(make_bundle(tmp / 'probe-bundled'))
     return delivery_problems(probe, tmp) + names_problems(probe, tmp) + record_problems(probe, tmp) + reuse_problems(probe, tmp) + source_problems(text)
 
 

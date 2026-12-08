@@ -142,7 +142,6 @@ static BOOL TSThemeRecordNamesContain(NSArray<NSString *> *names, NSString *titl
     return NO;
 }
 static NSArray<NSString *> *_Nullable TSThemeNamesCopiedWithoutRecord;
-static NSArray<NSString *> *_Nullable TSThemeBundledNames;
 @implementation TSThemeFileStore
 + (nullable NSArray<NSString *> *)namesCopiedWithoutRecord
 {
@@ -151,14 +150,6 @@ static NSArray<NSString *> *_Nullable TSThemeBundledNames;
 + (void)setNamesCopiedWithoutRecord:(nullable NSArray<NSString *> *)names
 {
     TSThemeNamesCopiedWithoutRecord = [names copy];
-}
-+ (nullable NSArray<NSString *> *)bundledNames
-{
-    return TSThemeBundledNames;
-}
-+ (void)setBundledNames:(nullable NSArray<NSString *> *)names
-{
-    TSThemeBundledNames = [names copy];
 }
 - (instancetype)initWithDirectory:(NSURL *)directory
 {
@@ -321,10 +312,9 @@ static NSArray<NSString *> *_Nullable TSThemeBundledNames;
 // to the Trash here, and it is taken out once that is done (a theme removed elsewhere leaves it the user's, so that
 // TeXShop's is never put in its place). A record that is missing does not tell which names the folder has had, unless
 // the names a folder without a record has had are known (namesCopiedWithoutRecord, as the launch reads such a folder):
-// the record written then has them as copied. Otherwise the name is recorded whatever it is. So is the name of a theme
-// that comes with this TeXShop (bundledNames), which the folder may have had without the record having it. A record that
-// is there but cannot be read, or is a link, or is not as TeXShop writes it, is left alone, and nothing is done. The
-// Lite and Dark themes stay TeXShop's: TeXShop makes them again whenever they are missing.
+// the record written then has them as copied. Otherwise the name is recorded whatever it is. A record that is there but
+// cannot be read, or is a link, or is not as TeXShop writes it, is left alone, and nothing is done. The Lite and Dark
+// themes stay TeXShop's: TeXShop makes them again whenever they are missing.
 // The record is changed, and the theme made, renamed or moved to the Trash (the action), in one coordinated write of
 // the record, as the launch of another TeXShop writes it (TSDeliverBundledThemesIntoDirectory) and Settings in another
 // TeXShop changes it: no one else changes the record or makes a theme under the name in between. The action is not
@@ -405,10 +395,8 @@ static BOOL TSThemeWriteRecord(NSURL *url, NSDictionary<NSString *, id> *record,
         NSMutableArray<NSString *> *updated = [names mutableCopy];
         if (added != nil) {
             NSString *title = added;
-            NSArray<NSString *> *_Nullable bundled = TSThemeFileStore.bundledNames;
-            BOOL had = ![delivered isKindOfClass:NSArray.class] || TSThemeRecordNamesContain(TSThemeRecordNames(delivered), title) ||
-                (bundled != nil && TSThemeRecordNamesContain(bundled, title));
-            if (had && !TSThemeRecordNamesContain(updated, title))
+            if (!TSThemeRecordNamesContain(updated, title) &&
+                !([delivered isKindOfClass:NSArray.class] && !TSThemeRecordNamesContain(TSThemeRecordNames(delivered), title)))
                 [updated addObject:title];
         }
         // An old name to give up afterwards needs a record that can be written: it is written now, before the action.
