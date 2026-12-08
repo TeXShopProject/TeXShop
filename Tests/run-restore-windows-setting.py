@@ -7,7 +7,8 @@ only read it to stop watching the source files as well. Now TeXShop has its own 
     to RestoreWindows once, unless RestoreWindows is set; NO is removed from TeXShop's settings (AppKit reads it there),
     YES stays (it hides a NO for every application). A new user or a reset to the factory settings takes the key
     written for every application. TSPreferencesMigrateEarlierUser and TSPreferencesMoveApplePersistence run verbatim
-    on a settings domain of a temporary HOME, with the shipped FactoryDefaults.plist, as the launch runs them;
+    on settings kept in memory (TestAppKitIsolation.h: the domains of TeXShop and of every application are never
+    the user's), with the shipped FactoryDefaults.plist, as the launch runs them;
   * with RestoreWindows NO, -[TSApplication restoreWindowWithIdentifier:state:completionHandler:], the funnel of
     every window macOS kept, brings none back (also windows kept before the setting changed), the windows of a
     document are made non-restorable (TSApplyRestoreWindows), and the source files are not watched
@@ -72,6 +73,7 @@ PROGRAM = r'''
 #import <Cocoa/Cocoa.h>
 #import "globals.h"
 #import "TSPreferenceLaunch.h"
+#import "TestAppKitIsolation.h"
 #define SUD [NSUserDefaults standardUserDefaults]
 
 FUNCTIONS
@@ -95,6 +97,8 @@ FUNNEL
 @end
 
 int main(int argc, char **argv) { @autoreleasepool {
+    // Before anything reads the settings: the domains set below, that of every application among them, stay in memory.
+    TSInstallAppKitIsolation();
     NSDictionary *input = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:@(argv[1])] options:0 error:NULL];
     NSString *domain = NSBundle.mainBundle.bundleIdentifier;
     [SUD setPersistentDomain:input[@"app"] forName:domain];
@@ -170,7 +174,7 @@ def run(texts, funnel, apply_, watch, reset_, functions_text, tmp):
     for name, text in texts.items():
         (tmp / name).write_text(text)
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wno-unused-parameter', '-Wno-deprecated-declarations', '-Wno-unused-variable',
-                    '-Wno-unused-but-set-variable', '-I', str(tmp), *include_args(root), '-framework', 'Cocoa', str(tmp / 'probe.m'),
+                    '-Wno-unused-but-set-variable', '-I', str(tmp), '-I', str(root / 'Tests'), *include_args(root), '-framework', 'Cocoa', str(tmp / 'probe.m'),
                     str(tmp / 'TSPreferenceLaunch.m'), str(tmp / 'TSPreferenceProfile.m'), str(tmp / 'TSAdvancedFindSettings.m'),
                     str(source_file(root, 'TSRegexFindOptions.m')), str(source_file(root, 'globals.m')), '-o', str(app / 'MacOS/probe')], check=True)
     failures = []
