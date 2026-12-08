@@ -126,6 +126,8 @@ MUTATIONS = {
     'TeXShop left keeps the sample': (LIST, '    [center addObserver:self selector:@selector(applicationDidResignActive:) name:NSApplicationDidResignActiveNotification object:nil];\n', ''),
     'the window minimized or closed keeps the sample': (LIST, '    if (window != nil && notification.object == window) [self.preview close];', '    (void)window;'),
     'the window minimized keeps the sample': (LIST, '    [center addObserver:self selector:@selector(windowWillGoAway:) name:NSWindowWillMiniaturizeNotification object:nil];\n', ''),
+    'a name that cannot be taken shows the sample': (LIST, '        self.renameFailed = YES;\n', ''),
+    'the eye goes on after a name that cannot be taken': (LIST, '        if (self.renameFailed) {\n            [self.preview close];\n            return;\n        }\n', ''),
     'other scrollers keep the sample': (LIST, '    [center addObserver:self selector:@selector(preferredScrollerStyleDidChange:) name:NSPreferredScrollerStyleDidChangeNotification object:nil];\n', ''),
     'any window minimized or closed closes the sample': (LIST, '    if (window != nil && notification.object == window) [self.preview close];', '    [self.preview close];'),
     'the eye of a name gone looks the theme up on disk': (LIST, '        if (found == NSNotFound) return;\n        row = (NSInteger)found;',
