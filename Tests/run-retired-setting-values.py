@@ -4,7 +4,10 @@ TSAppDelegate and -[TSPreferences registerFactoryDefaults] are taken verbatim, a
 run on in-memory defaults with the shipped FactoryDefaults.plist. A TeX path of /usr/texbin becomes /Library/TeX/texbin
 (set, never removed, so that the next launch does not reset every setting); an empty kpsewhich command or HTML home page
 is removed, so that the default applies; the retired AutoReloadExternalPDF is removed, and set to NO it turns PdfRefresh
-off unless a later version had been used; other values are left alone. The factory defaults are registered at every
+off unless a later version had been used; the highlight of what matched braces enclose, on for new users since 6.00,
+is written off for an earlier user whose settings have no value for it, unless the settings of every application
+have one, and a value saved stays; other values are left
+alone. The factory defaults are registered at every
 launch, also the first, so that a setting removed later in Settings falls back to its default. Nothing is displayed.
 
 --mutations breaks one rule at a time and checks that the test notices."""
@@ -36,6 +39,10 @@ MUTATIONS = {
         'savedSettings[FindMethodSwitchedToAdvancedFindKey] != nil || ', ''),
     'a PdfRefresh chosen in 5.60 beta 8 is overridden': ('TSPreferenceLaunch.m',
         ' || savedSettings[FullSplitSourceFractionKey] != nil', ''),
+    'enclosed content is off for new users': ('FactoryDefaults.plist', '<key>HighlightContentEnabled</key>\n\t<string>YES</string>', '<key>HighlightContentEnabled</key>\n\t<string>NO</string>'),
+    'enclosed content is not kept off for earlier users': ('TSPreferenceLaunch.m', '    TSPreferencesKeepEnclosedContentAsBefore(defaults, savedSettings);\n', ''),
+    'enclosed content of every application is hidden': ('TSPreferenceLaunch.m', ' && ([defaults persistentDomainForName:NSGlobalDomain] ?: @{})[HighlightContentEnabledKey] == nil)', ')'),
+    'enclosed content saved on is turned off': ('TSPreferenceLaunch.m', '    if (savedSettings[HighlightContentEnabledKey] == nil && ', '    if (YES && '),
     'the first launch registers no defaults': ('TSAppDelegate.m',
         '\t[SUD registerDefaults:factoryDefaults];\n', '\tif (savedSettings.count) [SUD registerDefaults:factoryDefaults];\n'),
 }
@@ -117,17 +124,43 @@ int main(int argc, const char *argv[])
         Launch(from560(@{}));
         Check(Saved()[@"PdfRefresh"] == nil, @"and nothing writes PdfRefresh");
 
+        // What matched braces enclose: highlighted for new users since 6.00, off as before for an earlier user whose
+        // settings have no value for it, as saved otherwise.
+        Launch(with(@{}));
+        Check([Saved()[@"HighlightContentEnabled"] isEqual:@NO] && ![SUD boolForKey:@"HighlightContentEnabled"], @"an earlier user without the setting keeps enclosed content off, stored");
+        Relaunch();
+        Check(![SUD boolForKey:@"HighlightContentEnabled"], @"and the next launch keeps it so");
+        [SUD setBool:YES forKey:@"HighlightContentEnabled"];
+        Relaunch();
+        Check([SUD boolForKey:@"HighlightContentEnabled"], @"and turned on afterwards it stays on");
+        // Set for every application (in memory): it keeps counting, so nothing is written for TeXShop.
+        for (id value in @[@YES, @NO]) {
+            Reset(with(@{}));
+            [SUD setPersistentDomain:@{@"HighlightContentEnabled": value} forName:NSGlobalDomain];
+            [[LaunchProbe new] launch];
+            Check(Saved()[@"HighlightContentEnabled"] == nil && [[SUD persistentDomainForName:NSGlobalDomain][@"HighlightContentEnabled"] isEqual:value],
+                  [NSString stringWithFormat:@"an earlier user's enclosed content %@ for every application is not hidden by one for TeXShop", value]);
+        }
+        for (id value in @[@YES, @"YES", @NO, @"NO"]) {
+            Launch(with(@{@"HighlightContentEnabled": value}));
+            Check([Saved()[@"HighlightContentEnabled"] isEqual:value], [NSString stringWithFormat:@"an earlier user's enclosed content %@ (%@) stays", value, [value class]]);
+        }
+
         // A new user: everything from the factory defaults, which are also registered.
         Launch(@{});
+        Check([SUD boolForKey:@"HighlightContentEnabled"] && [Saved()[@"HighlightContentEnabled"] boolValue], @"a new user has enclosed content highlighted");
         Check([Saved()[@"TetexBinPath"] isEqual:library], @"a new user starts with /Library/TeX/texbin");
         [SUD removeObjectForKey:@"Kpsetool"];
         Check([[SUD stringForKey:@"Kpsetool"] isEqual:factoryKpsetool], @"at the first launch, a setting removed falls back to its registered default");
         Launch(with(@{}));
         [SUD removeObjectForKey:@"HtmlHome"];
         Check([[SUD stringForKey:@"HtmlHome"] isEqual:factoryHome], @"at a later launch too");
+        Launch(@{});
+        Relaunch();
+        Check([SUD boolForKey:@"HighlightContentEnabled"] && [Saved()[@"HighlightContentEnabled"] boolValue], @"a new user's enclosed content stays on at the next launch");
         if (failures)
             return 1;
-        puts("PASS: /usr/texbin becomes /Library/TeX/texbin, empty kpsewhich and home page fall back to their defaults, AutoReloadExternalPDF NO becomes PdfRefresh NO, defaults registered at every launch");
+        puts("PASS: /usr/texbin becomes /Library/TeX/texbin, empty kpsewhich and home page fall back to their defaults, AutoReloadExternalPDF NO becomes PdfRefresh NO, enclosed content on for new users only, defaults registered at every launch");
     }
     return 0;
 }
