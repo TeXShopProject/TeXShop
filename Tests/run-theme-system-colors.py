@@ -320,17 +320,14 @@ int main(int argc, char **argv) { @autoreleasepool {
 CHOSEN = {'LiteTheme': 'B3D7FF', 'GLG-Lite': 'B3D7FF', 'Manteuffel': 'B3D7FF', 'TransparentTheme': 'B3D7FF', 'SolarizedLite': 'B3D7FF',
           'DarkTheme': '3F638B', 'PreTeXt-Dark': '3F638B', 'Dracula': '44475A', 'SolarizedDark': '274642'}
 # The themes added in 6.00 have a selection color of their own, with the switch for the system color off.
-OWN = {'Amethyst (Dark)': '552D5C', 'Amethyst (Light)': 'D5BDF8', 'Blueprint': '245188', 'Chalkboard': '335843',
-       'Chapter Head (Dark)': '31465D', 'Chapter Head (Light)': '91BCE2', 'Crucible (Dark)': '672052',
-       'Crucible (Light)': 'BFA7E2', 'Galley Proof (Dark)': '55442D', 'Galley Proof (Light)': 'D7C084',
-       'Grove (Dark)': '7F2E1E', 'Grove (Light)': 'C2DF86', 'Handbill (Dark)': '3B1541',
-       'Handbill (Light)': 'F2B0DC', 'Lagoon (Dark)': '144764', 'Lagoon (Light)': '78D8CC',
-       'Microscope (Dark)': '2A4060', 'Microscope (Light)': 'F1AD9D', 'Overcast (Dark)': '3D4D65',
-       'Overcast (Light)': '91BAEE', 'Prism (Dark)': '2B385A', 'Prism (Light)': 'C5C3FE', 'Readout (Dark)': '1A4330',
-       'Readout (Light)': '98BB7F', 'Signpost (Dark)': '1C3C5F', 'Signpost (Light)': '9CCAFF',
+OWN = {'Blueprint': '245188', 'Chalkboard': '335843', 'Chapter Head (Dark)': '31465D',
+       'Chapter Head (Light)': '91BCE2', 'Galley Proof (Dark)': '414D65', 'Galley Proof (Light)': 'D7C084',
+       'Grove (Dark)': '7F2E1E', 'Grove (Light)': 'C2DF86', 'Handbill (Dark)': '3B1541', 'Handbill (Light)': 'F2B0DC',
+       'Lagoon (Dark)': '144764', 'Lagoon (Light)': '78D8CC', 'Microscope (Dark)': '2A4060',
+       'Microscope (Light)': 'F1AD9D', 'Prism (Dark)': '2B385A', 'Prism (Light)': 'C5C3FE', 'Readout (Dark)': '1A4330',
+       'Readout (Light)': '98BB7F', 'Signpost (Dark)': '3D4D65', 'Signpost (Light)': '9CCAFF',
        'Thin Section (Dark)': '504F6D', 'Thin Section (Light)': 'A5B2E1', 'Tidepool (Dark)': '14584D',
-       'Tidepool (Light)': '95DAB0', 'Type Metal (Dark)': '414D65', 'Type Metal (Light)': '90C3FB',
-       'Washi (Dark)': '224979', 'Washi (Light)': 'FFB8A2'}
+       'Tidepool (Light)': '95DAB0', 'Washi': 'FFB8A2'}
 # The colors that text keeps while it is selected.
 SYNTAX = ('SyntaxCommand', 'SyntaxComment', 'SyntaxIndex', 'SyntaxMarker', 'SyntaxMarkerCurly', 'SyntaxMarkerParen',
           'SyntaxMarkerSquare', 'FootnoteColor', 'XMLComment', 'XMLParameter', 'XMLSpecial', 'XMLTag', 'XMLValue', 'explFunction',

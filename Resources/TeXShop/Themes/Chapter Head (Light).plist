@@ -176,23 +176,23 @@
 	</array>
 	<key>SyntaxCommand</key>
 	<array>
-		<real>0.141176</real>
-		<real>0.282353</real>
-		<real>0.454902</real>
+		<real>0.6</real>
+		<integer>0</integer>
+		<real>0.231373</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxComment</key>
 	<array>
-		<real>0.368627</real>
-		<real>0.388235</real>
-		<real>0.419608</real>
+		<real>0.282353</real>
+		<real>0.396078</real>
+		<real>0.309804</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxIndex</key>
 	<array>
-		<real>0.52549</real>
-		<real>0.243137</real>
-		<real>0.298039</real>
+		<real>0.047059</real>
+		<real>0.278431</real>
+		<real>0.517647</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxMarker</key>
@@ -227,9 +227,9 @@
 	<string>Chapter Head (Light)</string>
 	<key>XMLComment</key>
 	<array>
-		<real>0.368627</real>
-		<real>0.388235</real>
-		<real>0.419608</real>
+		<real>0.282353</real>
+		<real>0.396078</real>
+		<real>0.309804</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLParameter</key>
@@ -248,9 +248,9 @@
 	</array>
 	<key>XMLTag</key>
 	<array>
-		<real>0.141176</real>
-		<real>0.282353</real>
-		<real>0.454902</real>
+		<real>0.6</real>
+		<integer>0</integer>
+		<real>0.231373</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLValue</key>
@@ -262,9 +262,9 @@
 	</array>
 	<key>explFunction</key>
 	<array>
-		<real>0.141176</real>
-		<real>0.282353</real>
-		<real>0.454902</real>
+		<real>0.6</real>
+		<integer>0</integer>
+		<real>0.231373</real>
 		<integer>1</integer>
 	</array>
 	<key>explIntenseFunction</key>
@@ -290,9 +290,9 @@
 	</array>
 	<key>explmsg</key>
 	<array>
-		<real>0.52549</real>
-		<real>0.243137</real>
-		<real>0.298039</real>
+		<real>0.047059</real>
+		<real>0.278431</real>
+		<real>0.517647</real>
 		<integer>1</integer>
 	</array>
 	<key>explmykey</key>
