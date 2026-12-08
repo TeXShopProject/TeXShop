@@ -46,10 +46,10 @@
 			<string>palavras</string>
 		</dict>
 	</dict>
-	<key>&lt;a character consisting of %1$@ code points&gt;</key>
+	<key>A character consisting of %1$@ code points</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>&lt;um carácter composto por %1$@ %2$#@n@&gt;</string>
+		<string>Um carácter composto por %1$@ %2$#@n@</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>

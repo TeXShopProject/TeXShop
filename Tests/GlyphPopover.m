@@ -450,7 +450,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         // sequence, a ZWJ sequence, CR LF. A variation sequence keeps the table of its base, with what the selector does.
         NSString *style = LocalizedStrings[@"Emoji Style"] ?: @"Emoji Style", *variant = LocalizedStrings[@"Variant"] ?: @"Variant", *tone = [NSString stringWithFormat:LocalizedStrings[@"Fitzpatrick Type %@"] ?: @"Fitzpatrick Type %@", @"4"];
         NSString *(^consisting)(int) = ^(int n) {
-            NSString *format = LocalizedStrings[@"<a character consisting of %1$@ code points>"] ?: @"<a character consisting of %1$@ code points>";
+            NSString *format = LocalizedStrings[@"A character consisting of %1$@ code points"] ?: @"A character consisting of %1$@ code points";
             return [NSString stringWithFormat:format, TSStatusBarFormattedNumber((NSUInteger)n), n];
         };
         struct { NSString *name, *text, *title, *codePoint; NSArray<NSString *> *rows; } multiples[] = {
@@ -482,6 +482,11 @@ int main(int argc, char **argv) { @autoreleasepool {
             NSTextField *nameField = (NSTextField *)Find(view, @"name");
             CGFloat weight = [[nameField.font.fontDescriptor objectForKey:NSFontTraitsAttribute][NSFontWeightTrait] doubleValue];
             if ((weight > NSFontWeightRegular + 0.01) != (multiples[i].codePoint != nil)) Fail([where stringByAppendingString:@" the name has the wrong weight"]);
+            // A character of several code points says so in a gray label, not as a name: without angle brackets, inside
+            // the label; a named one stands alone.
+            BOOL tagged = [nameField.superview.identifier isEqual:@"name.tag"];
+            if (tagged != (multiples[i].codePoint == nil)) Fail([where stringByAppendingString:@" the name is in the gray label wrongly"]);
+            if ([nameField.stringValue hasPrefix:@"<"] || [nameField.stringValue hasSuffix:@">"]) Fail([where stringByAppendingString:@" the label keeps angle brackets"]);
             NSArray *rows = multiples[i].rows;
             for (NSUInteger r = 0; r < rows.count; r++) {
                 NSArray<NSString *> *row = [rows[r] componentsSeparatedByString:@"|"];
