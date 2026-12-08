@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>&lt;a character consisting of %1$@ code points&gt;</key>
+	<key>A character consisting of %1$@ code points</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>&lt;un caracter format din %1$@ %2$#@n@&gt;</string>
+		<string>Un caracter format din %1$@ %2$#@n@</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>

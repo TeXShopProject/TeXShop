@@ -22,23 +22,23 @@ from source_tree import include_args, source_file
 root = Path(__file__).resolve().parents[1]
 interfaces = root / 'Resources/Interfaces'
 COUNTS = '%1$@ characters, %2$@ words, %3$@ lines'
-COMPLEX = '<a character consisting of %1$@ code points>'
+COMPLEX = 'A character consisting of %1$@ code points'
 MORE = '… and %1$@ more code points'
 
 # (1, 1, 1), (2, 1, 3), then a character of 2 and of 20 code points.
 EXPECTED = {
-    'en': ['1 character, 1 word, 1 line', '2 characters, 1 word, 3 lines', '<a character consisting of 2 code points>', '<a character consisting of 20 code points>'],
-    'de': ['1 Zeichen, 1 Wort, 1 Zeile', '2 Zeichen, 1 Wort, 3 Zeilen', '<ein Zeichen aus 2 Codepunkten>', '<ein Zeichen aus 20 Codepunkten>'],
-    'es': ['1 carácter, 1 palabra, 1 línea', '2 caracteres, 1 palabra, 3 líneas', '<un carácter compuesto por 2 puntos de código>', '<un carácter compuesto por 20 puntos de código>'],
-    'fr': ['1 caractère, 1 mot, 1 ligne', '2 caractères, 1 mot, 3 lignes', '<un caractère composé de 2 points de code>', '<un caractère composé de 20 points de code>'],
-    'it': ['1 carattere, 1 parola, 1 riga', '2 caratteri, 1 parola, 3 righe', '<un carattere composto da 2 punti di codice>', '<un carattere composto da 20 punti di codice>'],
-    'ja': ['1文字，1単語，1行', '2文字，1単語，3行', '<2個のコードポイントからなる文字>', '<20個のコードポイントからなる文字>'],
-    'ko': ['문자 1개, 단어 1개, 줄 1개', '문자 2개, 단어 1개, 줄 3개', '<코드 포인트 2개로 이루어진 문자>', '<코드 포인트 20개로 이루어진 문자>'],
-    'nl': ['1 teken, 1 woord, 1 regel', '2 tekens, 1 woord, 3 regels', '<een teken bestaande uit 2 codepunten>', '<een teken bestaande uit 20 codepunten>'],
-    'pt': ['1 caractere, 1 palavra, 1 linha', '2 caracteres, 1 palavra, 3 linhas', '<um caractere formado por 2 pontos de código>', '<um caractere formado por 20 pontos de código>'],
-    'pt-PT': ['1 carácter, 1 palavra, 1 linha', '2 caracteres, 1 palavra, 3 linhas', '<um carácter composto por 2 pontos de código>', '<um carácter composto por 20 pontos de código>'],
-    'ro': ['Caractere: 1, cuvinte: 1, linii: 1', 'Caractere: 2, cuvinte: 1, linii: 3', '<un caracter format din 2 puncte de cod>', '<un caracter format din 20 de puncte de cod>'],
-    'zh_CN': ['1个字符，1个单词，共1行', '2个字符，1个单词，共3行', '<由2个码位组成的字符>', '<由20个码位组成的字符>'],
+    'en': ['1 character, 1 word, 1 line', '2 characters, 1 word, 3 lines', 'A character consisting of 2 code points', 'A character consisting of 20 code points'],
+    'de': ['1 Zeichen, 1 Wort, 1 Zeile', '2 Zeichen, 1 Wort, 3 Zeilen', 'Ein Zeichen aus 2 Codepunkten', 'Ein Zeichen aus 20 Codepunkten'],
+    'es': ['1 carácter, 1 palabra, 1 línea', '2 caracteres, 1 palabra, 3 líneas', 'Un carácter compuesto por 2 puntos de código', 'Un carácter compuesto por 20 puntos de código'],
+    'fr': ['1 caractère, 1 mot, 1 ligne', '2 caractères, 1 mot, 3 lignes', 'Un caractère composé de 2 points de code', 'Un caractère composé de 20 points de code'],
+    'it': ['1 carattere, 1 parola, 1 riga', '2 caratteri, 1 parola, 3 righe', 'Un carattere composto da 2 punti di codice', 'Un carattere composto da 20 punti di codice'],
+    'ja': ['1文字，1単語，1行', '2文字，1単語，3行', '2個の符号位置からなる文字', '20個の符号位置からなる文字'],
+    'ko': ['문자 1개, 단어 1개, 줄 1개', '문자 2개, 단어 1개, 줄 3개', '코드 포인트 2개로 이루어진 문자', '코드 포인트 20개로 이루어진 문자'],
+    'nl': ['1 teken, 1 woord, 1 regel', '2 tekens, 1 woord, 3 regels', 'Een teken bestaande uit 2 codepunten', 'Een teken bestaande uit 20 codepunten'],
+    'pt': ['1 caractere, 1 palavra, 1 linha', '2 caracteres, 1 palavra, 3 linhas', 'Um caractere formado por 2 pontos de código', 'Um caractere formado por 20 pontos de código'],
+    'pt-PT': ['1 carácter, 1 palavra, 1 linha', '2 caracteres, 1 palavra, 3 linhas', 'Um carácter composto por 2 pontos de código', 'Um carácter composto por 20 pontos de código'],
+    'ro': ['Caractere: 1, cuvinte: 1, linii: 1', 'Caractere: 2, cuvinte: 1, linii: 3', 'Un caracter format din 2 puncte de cod', 'Un caracter format din 20 de puncte de cod'],
+    'zh_CN': ['1个字符，1个单词，共1行', '2个字符，1个单词，共3行', '由2个码位组成的字符', '由20个码位组成的字符'],
 }
 
 # The last row of a long character listed in part, with 1 and 20 code points more.
@@ -48,7 +48,7 @@ MORE_EXPECTED = {
     'es': ['… y 1 punto de código más', '… y 20 puntos de código más'],
     'fr': ['… et 1 autre point de code', '… et 20 autres points de code'],
     'it': ['… e 1 punto di codice in più', '… e 20 punti di codice in più'],
-    'ja': ['…ほか1個のコードポイント', '…ほか20個のコードポイント'],
+    'ja': ['…ほか1個の符号位置', '…ほか20個の符号位置'],
     'ko': ['… 외 코드 포인트 1개', '… 외 코드 포인트 20개'],
     'nl': ['… en nog 1 codepunt', '… en nog 20 codepunten'],
     'pt': ['… e mais 1 ponto de código', '… e mais 20 pontos de código'],
@@ -124,7 +124,7 @@ for language in languages:
     for key in (COUNTS, COMPLEX, MORE):
         if not re.search(r'^\s*"' + re.escape(key) + '" = ', strings, re.M):
             failures.append(f'{language}: Localizable.strings has no "{key}"')
-    for old in ('%d letters, %d words, %d lines', '%d characters, %d words, %d lines', '<a letter consisting of %d characters>', '<a character consisting of %d code points>'):
+    for old in ('%d letters, %d words, %d lines', '%d characters, %d words, %d lines', '<a letter consisting of %d characters>', '<a character consisting of %d code points>', '<a character consisting of %1$@ code points>'):
         if f'"{old}"' in strings:
             failures.append(f'{language}: Localizable.strings still has "{old}"')
 
@@ -202,9 +202,9 @@ int main(int argc, char **argv) {{ @autoreleasepool {{
                                              ('fr', 'fr_FR', 3, '2 caractères, 0 mot, 1 ligne'),
                                              ('pt-PT', 'en_US', 5, '12,345 caracteres, 0 palavras, 1 linha'),
                                              ('pt-PT', 'en_US', 4, '1,234 caracteres, 5 palavras, 6 linhas'),
-                                             ('pt-PT', 'en_US', 8, '<um carácter composto por 1,234 pontos de código>'),
-                                             ('ro', 'ro_RO', 7, '<un caracter format din 20 de puncte de cod>'),
-                                             ('en', 'de_DE', 8, '<a character consisting of 1.234 code points>'),
+                                             ('pt-PT', 'en_US', 8, 'Um carácter composto por 1,234 pontos de código'),
+                                             ('ro', 'ro_RO', 7, 'Un caracter format din 20 de puncte de cod'),
+                                             ('en', 'de_DE', 8, 'A character consisting of 1.234 code points'),
                                              ('en', 'en_US', 11, '… and 1,234 more code points'),
                                              ('ro', 'ro_RO', 10, '… și încă 20 de puncte de cod')):
             shown = run(language, locale)

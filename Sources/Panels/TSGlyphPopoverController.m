@@ -68,6 +68,11 @@ static const NSUInteger TSInfoCodePointsShown = 64;
 static const CGFloat TSInfoBadgeRadius = 4;
 static const CGFloat TSInfoBadgeHorizontalPadding = 5;
 static const CGFloat TSInfoBadgeVerticalPadding = 1;
+// The gray label that stands in place of the name of a character made of several code points, and its size of text.
+static const CGFloat TSInfoTagRadius = 6;
+static const CGFloat TSInfoTagHorizontalPadding = 8;
+static const CGFloat TSInfoTagVerticalPadding = 3;
+static const CGFloat TSInfoTagTextSize = 13;
 
 static NSFont *TSInfoTableFont(void) { return [NSFont systemFontOfSize:NSFont.smallSystemFontSize]; }
 static NSFont *TSInfoCodeFont(void) { return [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular]; }
@@ -254,7 +259,7 @@ static NSString *CountsText(TSStatusBarCounts counts)
 
 static NSString *ConsistingText(NSUInteger count)
 {
-    NSString *consistingFormat = NSLocalizedString(@"<a character consisting of %1$@ code points>", @"Character Info: the name line of a character made of several code points");
+    NSString *consistingFormat = NSLocalizedString(@"A character consisting of %1$@ code points", @"Character Info: the name line of a character made of several code points");
     return [[NSString alloc] initWithFormat:consistingFormat locale:CountsLocale(), TSStatusBarFormattedNumber(count), (int)count];
 }
 
@@ -484,6 +489,20 @@ static NSAttributedString *TSShownGlyph(NSString *part, CGFloat pointSize, BOOL 
 
 @end
 
+/// A gray rounded label: says what a character is where it has no name, so that it is not read as a name.
+@interface TSInfoTag : NSView
+@end
+
+@implementation TSInfoTag
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    [NSColor.quaternaryLabelColor setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:TSInfoTagRadius yRadius:TSInfoTagRadius] fill];
+}
+
+@end
+
 /// Lets the text of a label be selected and copied: names, code points and values, not headings.
 static NSTextField *TSInfoCopyable(NSTextField *field)
 {
@@ -675,10 +694,12 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
         }
     } else {
         nameText = ConsistingText(codePoints.count);
+        name.font = [NSFont systemFontOfSize:TSInfoTagTextSize];
+        name.textColor = NSColor.secondaryLabelColor;
     }
-    TSInfoSetText(name, nameText, TSInfoColumnWidth);
+    TSInfoSetText(name, nameText, described ? TSInfoColumnWidth : TSInfoColumnWidth - 2 * TSInfoTagHorizontalPadding);
 
-    NSMutableArray<NSView *> *parts = [NSMutableArray arrayWithObject:name];
+    NSMutableArray<NSView *> *parts = [NSMutableArray arrayWithObject:described ? name : [self tagAround:name]];
     if (described && u_hasBinaryProperty(base, UCHAR_DEPRECATED)) [parts addObject:[self deprecatedBadge]];
     if (described) [parts addObject:[self tableOfCodePoint:base prefix:@"" width:TSInfoColumnWidth includingVersion:YES]];
     if (codePoints.count > 1) [parts addObject:[self listOfCodePoints:codePoints]];
@@ -688,6 +709,22 @@ static NSStackView *TSInfoStack(NSUserInterfaceLayoutOrientation orientation, NS
                                                                        minimumBox:TSInfoGlyphBoxMinimum maximumBox:TSInfoGlyphBoxMaximum];
     glyph.identifier = @"glyph";
     return TSInfoStack(NSUserInterfaceLayoutOrientationHorizontal, NSLayoutAttributeTop, TSInfoGlyphGap, @[glyph, column]);
+}
+
+/// The gray label around the text of a character made of several code points, in place of a name.
+- (NSView *)tagAround:(NSTextField *)text
+{
+    TSInfoTag *tag = [[TSInfoTag alloc] initWithFrame:NSZeroRect];
+    tag.translatesAutoresizingMaskIntoConstraints = NO;
+    tag.identifier = @"name.tag";
+    [tag addSubview:text];
+    [NSLayoutConstraint activateConstraints:@[
+        [text.leadingAnchor constraintEqualToAnchor:tag.leadingAnchor constant:TSInfoTagHorizontalPadding],
+        [tag.trailingAnchor constraintEqualToAnchor:text.trailingAnchor constant:TSInfoTagHorizontalPadding],
+        [text.topAnchor constraintEqualToAnchor:tag.topAnchor constant:TSInfoTagVerticalPadding],
+        [tag.bottomAnchor constraintEqualToAnchor:text.bottomAnchor constant:TSInfoTagVerticalPadding],
+    ]];
+    return tag;
 }
 
 - (NSView *)deprecatedBadge

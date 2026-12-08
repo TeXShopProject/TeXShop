@@ -31,6 +31,8 @@ controller = source_file(root, 'TSGlyphPopoverController.m')
 
 # Mistakes the test must catch: name, (old, new) in the controller.
 MUTATIONS = {
+    # A character of several code points shows its text as a name again, without the gray label around it.
+    'no-tag': ('[NSMutableArray arrayWithObject:described ? name : [self tagAround:name]]', '[NSMutableArray arrayWithObject:name]'),
     # The color the details had: a disabled control's text.
     'disabled-color': ('NSTextField *value = TSInfoLabel(@"", font, NSColor.labelColor, identifier);',
                        'NSTextField *value = TSInfoLabel(@"", font, NSColor.disabledControlTextColor, identifier);'),
