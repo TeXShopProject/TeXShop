@@ -14,7 +14,7 @@
 
 // The themes that TeXShop 6.00 and earlier copied into the folder when it was made. Where the lists are not in the
 // settings yet, these count as copied, whether the folder still has them or not: one that is gone was removed.
-static NSArray<NSString *> *TSThemesBeforeDelivery(void)
+NSArray<NSString *> *TSThemesBeforeDelivery(void)
 {
     return @[@"DarkTheme", @"Dracula", @"GLG-Lite", @"LiteTheme", @"Manteuffel", @"PreTeXt-Dark", @"SolarizedDark",
              @"SolarizedLite", @"TransparentTheme"];
@@ -29,68 +29,134 @@ static NSMutableArray<NSString *> *TSThemeNames(NSArray *names)
     return result;
 }
 
-NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *bundledDirectory, NSURL *directory, NSArray<NSString *> *delivered, NSArray<NSString *> *usersOwn)
+static NSArray<NSString *> *TSReservedThemeNames(void)
+{
+    return @[@"LiteTheme", @"DarkTheme"];
+}
+
+static void TSThemeNamesRemove(NSMutableArray<NSString *> *names, NSString *name)
+{
+    NSString *key = TSLibraryThemeNameKey(name);
+    [names filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *other, NSDictionary *bindings) { return ![TSLibraryThemeNameKey(other) isEqualToString:key]; }]];
+}
+
+NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBundledThemes(NSURL *bundledDirectory, NSURL *directory, NSArray<NSString *> *delivered, NSArray<NSString *> *usersOwn, BOOL (^beforeCopying)(NSDictionary<NSString *, NSArray<NSString *> *> *lists))
 {
     NSMutableArray<NSString *> *sent = TSThemeNames(delivered ?: TSThemesBeforeDelivery());
     NSMutableArray<NSString *> *own = TSThemeNames(usersOwn ?: @[]);
     TSThemeFileStore *store = [[TSThemeFileStore alloc] initWithDirectory:directory];
     BOOL isDirectory = NO;
     BOOL folder = [NSFileManager.defaultManager fileExistsAtPath:directory.path isDirectory:&isDirectory] && isDirectory;
+    // A folder whose themes cannot be listed tells nothing about them: nothing is decided now.
+    if (folder && [NSFileManager.defaultManager contentsOfDirectoryAtPath:directory.path ?: @"" error:NULL] == nil)
+        return nil;
     NSArray<NSURL *> *items = [NSFileManager.defaultManager contentsOfDirectoryAtURL:bundledDirectory includingPropertiesForKeys:nil options:NSDirectoryEnumerationSkipsHiddenFiles error:NULL];
+    // The themes to copy, with their names (in sent from now on) and files.
+    NSMutableArray<NSString *> *copying = [NSMutableArray array];
+    NSMutableArray<NSData *> *copyingData = [NSMutableArray array];
+    NSMutableArray<NSURL *> *copyingTargets = [NSMutableArray array];
     items = [items sortedArrayUsingComparator:^NSComparisonResult(NSURL *a, NSURL *b) { return [a.lastPathComponent compare:b.lastPathComponent]; }];
     for (NSURL *url in folder ? items : @[]) {
         if (![url.pathExtension isEqualToString:@"plist"])
             continue;
         NSString *name = url.URLByDeletingPathExtension.lastPathComponent.precomposedStringWithCanonicalMapping;
-        if (name.length == 0 || TSLibraryThemeNamesContain(sent, name))
+        // A name that Settings could not handle is not copied (nor put into the record, which would then not be read).
+        if (!TSLibraryThemeNameIsFileName(name) || TSLibraryThemeNamesContain(sent, name))
             continue;
         NSData *data = [NSData dataWithContentsOfURL:url];
         if (data == nil)
             continue;
         NSString *existing = [store existingTitleForTitle:name];
+        NSURL *target = [directory URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"plist"]];
         if (TSLibraryThemeNamesContain(own, name)) {
-            // The user's theme keeps the name while it is there.
-            if (existing != nil)
+            // The user's theme keeps the name while it is there, or may be (it cannot be looked at now).
+            if (existing != nil || !TSLibraryPathIsMissing(target.path ?: @""))
                 continue;
-            NSString *key = TSLibraryThemeNameKey(name);
-            [own filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *other, NSDictionary *bindings) { return ![TSLibraryThemeNameKey(other) isEqualToString:key]; }]];
+            TSThemeNamesRemove(own, name);
         }
         if (existing == nil) {
-            // Never replaces a file: one written meanwhile (by another TeXShop) is looked at again at the next launch,
-            // and so is a theme that could not be written now.
-            NSURL *target = [directory URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"plist"]];
-            if ([data writeToURL:target options:NSDataWritingWithoutOverwriting error:NULL])
-                [sent addObject:name];
+            // Only into a place where there is certainly no file: a theme of the user's that cannot be looked at now
+            // (nor listed) is not taken as gone. Looked at again at the next launch.
+            if (!TSLibraryPathIsMissing(target.path ?: @""))
+                continue;
+            [copying addObject:name];
+            [copyingData addObject:data];
+            [copyingTargets addObject:target];
+            [sent addObject:name];
             continue;
         }
         // A theme of that name that has never been looked at: TeXShop's if it is the same file (a folder made with all
         // of TeXShop's themes), else the user's own.
         NSURL *there = [store URLForTitle:existing];
         NSData *theirs = there != nil ? [NSData dataWithContentsOfURL:there] : nil;
-        if ([theirs isEqualToData:data])
+        if ([theirs isEqualToData:data] || TSLibraryThemeNamesContain(TSReservedThemeNames(), name))
             [sent addObject:name];
         else
             [own addObject:name];
     }
+    if (copying.count > 0 && beforeCopying != nil && !beforeCopying(@{TSBundledThemesDeliveredKey: [sent copy], TSBundledThemesUsersOwnKey: [own copy]}))
+        return nil;
+    // Never replaces a file: one written meanwhile is looked at again at the next launch, and so is a theme that could
+    // not be written now.
+    for (NSUInteger i = 0; i < copying.count; i++)
+        if (![copyingData[i] writeToURL:copyingTargets[i] options:NSDataWritingWithoutOverwriting error:NULL])
+            TSThemeNamesRemove(sent, copying[i]);
     return @{TSBundledThemesDeliveredKey: sent, TSBundledThemesUsersOwnKey: own};
+}
+
+void TSDeliverBundledThemesIntoDirectory(NSURL *bundled, NSURL *directory)
+{
+    // A folder that is not there keeps no record: the next launch looks again.
+    BOOL isDirectory = NO;
+    if (![NSFileManager.defaultManager fileExistsAtPath:directory.path isDirectory:&isDirectory] || !isDirectory)
+        return;
+    // The record is read, the themes copied and the record written in one coordinated write: a name that Settings in
+    // another TeXShop records meanwhile (TSThemeFileStore) waits for it, and is not lost.
+    NSURL *recordURL = [directory URLByAppendingPathComponent:TSBundledThemesRecordName];
+    NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+    [coordinator coordinateWritingItemAtURL:recordURL options:NSFileCoordinatorWritingForReplacing error:NULL byAccessor:^(NSURL *url) {
+        // A record that is there but cannot be read (or is a link) is left alone: the next launch looks again.
+        if (TSBundledThemesRecordIsUnreadable(directory))
+            return;
+        NSDictionary<NSString *, NSArray<NSString *> *> *record = TSBundledThemesRecord(directory);
+        // The record has the names of the themes to copy before they are: a theme TeXShop copied is never in the folder
+        // without its name in the record (a theme made in Settings under it is then the user's, TSThemeFileStore).
+        // A folder that cannot be written keeps no record, and nothing is copied: the next launch looks again.
+        __block NSDictionary<NSString *, NSArray<NSString *> *> *_Nullable beforehand = nil;
+        NSDictionary<NSString *, NSArray<NSString *> *> *_Nullable lists = TSDeliverBundledThemes(bundled, directory, record[TSBundledThemesDeliveredKey], record[TSBundledThemesUsersOwnKey], ^BOOL(NSDictionary<NSString *, NSArray<NSString *> *> *planned) {
+            NSData *_Nullable data = [NSPropertyListSerialization dataWithPropertyList:planned format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+            if (data == nil || ![data writeToURL:url options:NSDataWritingAtomic error:NULL])
+                return NO;
+            beforehand = planned;
+            return YES;
+        });
+        // The Lite or Dark theme in the record as the user's (TSBundledThemesRecord reads past it) is written out too.
+        id written = [NSDictionary dictionaryWithContentsOfURL:url][TSBundledThemesUsersOwnKey];
+        BOOL reserved = [written isKindOfClass:NSArray.class] && (TSLibraryThemeNamesContain(written, @"LiteTheme") || TSLibraryThemeNamesContain(written, @"DarkTheme"));
+        if (lists == nil)
+            return;
+        // Once the record was written before the themes were copied, it is written again unless it has the lists now
+        // (a theme that could not be copied is taken out of it, also when the lists are those of the record before).
+        BOOL unchanged = [lists isEqual:record] && !reserved;
+        if (beforehand != nil) {
+            NSDictionary<NSString *, NSArray<NSString *> *> *wroteBefore = beforehand;
+            unchanged = [lists isEqual:wroteBefore];
+        }
+        if (unchanged)
+            return;
+        NSData *data = [NSPropertyListSerialization dataWithPropertyList:lists format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+        [data writeToURL:url options:NSDataWritingAtomic error:NULL];
+    }];
 }
 
 void TSDeliverBundledThemesAtLaunch(void)
 {
     NSURL *bundled = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"TeXShop/Themes" isDirectory:YES];
-    NSURL *directory = TSLibraryThemesDirectory();
     if (bundled == nil)
         return;
-    NSDictionary<NSString *, NSArray<NSString *> *> *record = TSBundledThemesRecord(directory);
-    NSDictionary<NSString *, NSArray<NSString *> *> *lists = TSDeliverBundledThemes(bundled, directory, record[TSBundledThemesDeliveredKey], record[TSBundledThemesUsersOwnKey]);
-    if ([lists isEqual:record])
-        return;
-    // A folder that is not there, or cannot be written, keeps no record: the next launch looks again.
-    BOOL isDirectory = NO;
-    if (![NSFileManager.defaultManager fileExistsAtPath:directory.path isDirectory:&isDirectory] || !isDirectory)
-        return;
-    NSData *data = [NSPropertyListSerialization dataWithPropertyList:lists format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
-    [data writeToURL:[directory URLByAppendingPathComponent:TSBundledThemesRecordName] options:NSDataWritingAtomic error:NULL];
+    // Settings writes a record for a folder that has none as the launch reads one (TSThemeFileStore).
+    TSThemeFileStore.namesCopiedWithoutRecord = TSThemesBeforeDelivery();
+    TSDeliverBundledThemesIntoDirectory(bundled, TSLibraryThemesDirectory());
 }
 
 @implementation TSColorSupport
@@ -336,12 +402,21 @@ static BOOL TSApplyBundledThemeColorChanges(NSMutableDictionary *colors, NSStrin
 // Updates one theme file; NO if it exists but could not be read or written. Another TeXShop may save the theme at the
 // same time: the file is coordinated with the theme saves of this version, and it is replaced only if it still holds
 // what was read; otherwise it is read again, so that a color saved meanwhile is kept.
-static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger update)
+static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger update, NSURL *directory)
 {
     __block BOOL done = NO;
     NSError *coordinationError = nil;
     NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
     [coordinator coordinateWritingItemAtURL:url options:NSFileCoordinatorWritingForMerging error:&coordinationError byAccessor:^(NSURL *fileURL) {
+        // Whose the theme is, is read from the record now, before the theme: Settings records the name before it
+        // writes a theme under it, which waits for this. A theme of the user's own is not read at all. A record that
+        // cannot be read leaves the update for the next launch.
+        if (TSBundledThemesRecordIsUnreadable(directory))
+            return;
+        if (TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)) {
+            done = YES;
+            return;
+        }
         for (NSUInteger attempt = 0; attempt < 5; attempt++) {
             NSData *data = [NSData dataWithContentsOfURL:fileURL];
             NSMutableDictionary *colors = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListMutableContainers format:NULL error:NULL] : nil;
@@ -384,16 +459,28 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
     for (size_t i = 0; i < count; i++)
         if (TSBundledThemeColorChanges[i].update > update)
             [themes addObject:TSBundledThemeColorChanges[i].theme];
+    // Nothing is counted as done while the folder cannot be reached (it is not there, or is a link whose target is
+    // away) or its record cannot be read: the themes are looked at again at the next launch.
+    BOOL isDirectory = NO;
+    if (![NSFileManager.defaultManager fileExistsAtPath:directory.path ?: @"" isDirectory:&isDirectory] || !isDirectory || TSBundledThemesRecordIsUnreadable(directory))
+        return update;
     BOOL written = YES;
     for (NSString *theme in themes) {
         // A theme that is not there, or is reached through a symbolic link, is left alone, and so is a theme of the
-        // user's own with the name of one of TeXShop's.
+        // user's own with the name of one of TeXShop's. One that cannot be looked at (the folder cannot be gone
+        // through, or is not a folder) is tried again at the next launch, unless it is the user's.
         if (TSLibraryThemeNamesContain(usersOwn, theme))
             continue;
         NSURL *url = [store URLForTitle:theme];
-        if (url == nil || ![[NSFileManager defaultManager] fileExistsAtPath:url.path])
+        if (url == nil)
             continue;
-        if (!TSUpdateBundledThemeFile(url, theme, update))
+        NSError *lookError = nil;
+        if ([[NSFileManager defaultManager] attributesOfItemAtPath:url.path ?: @"" error:&lookError] == nil) {
+            if (!TSLibraryPathIsMissing(url.path ?: @"") && (TSBundledThemesRecordIsUnreadable(directory) || !TSBundledThemeNameIsUsersOwnInDirectory(theme, directory)))
+                written = NO;
+            continue;
+        }
+        if (!TSUpdateBundledThemeFile(url, theme, update, directory))
             written = NO;
     }
     return written ? last : update;
@@ -403,7 +490,8 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
 {
     NSInteger update = [SUD integerForKey:BundledThemeColorsUpdateKey];
     NSURL *directory = [NSURL fileURLWithPath:[ColorPath stringByExpandingTildeInPath] isDirectory:YES];
-    NSInteger done = [self updateBundledThemeColorsInDirectory:directory after:update skipping:TSBundledThemesRecord(TSLibraryThemesDirectory())[TSBundledThemesUsersOwnKey] ?: @[]];
+    // The themes of the user's own are told from the record as each theme is updated.
+    NSInteger done = [self updateBundledThemeColorsInDirectory:directory after:update];
     if (done != update)
         [SUD setInteger:done forKey:BundledThemeColorsUpdateKey];
 }
@@ -435,13 +523,17 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
     if (dark.length) TSLibraryRestoreMissingFile(darkThemePath, bundledDark, TSLibraryThemeCheck());
     // One that cannot be restored now (the disk is full, the folder cannot be written) stays chosen: TeXShop's own
     // copy is read, and the next launch restores the file. A missing theme of the user's own gives way to Lite or Dark.
+    // While the record of the folder cannot be read, whose a missing theme is cannot be told (none is restored): Lite or
+    // Dark is used until the next launch, which looks again, and the theme chosen stays chosen.
     NSFileManager *fileManager = [NSFileManager defaultManager];
+    BOOL known = !TSBundledThemesRecordIsUnreadable(TSLibraryThemesDirectory());
     if (! [fileManager fileExistsAtPath: liteThemePath])
     {
         if (bundledLite != nil)
             liteThemePath = bundledLite;
         else {
-            [SUD setObject: @"LiteTheme" forKey: DefaultLiteThemeKey];
+            if (known)
+                [SUD setObject: @"LiteTheme" forKey: DefaultLiteThemeKey];
             liteThemePath = defaultLiteThemePath;
         }
     }
@@ -450,7 +542,8 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
         if (bundledDark != nil)
             darkThemePath = bundledDark;
         else {
-            [SUD setObject: @"DarkTheme" forKey: DefaultDarkThemeKey];
+            if (known)
+                [SUD setObject: @"DarkTheme" forKey: DefaultDarkThemeKey];
             darkThemePath = defaultDarkThemePath;
         }
     }

@@ -47,8 +47,9 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     TSThemeFileStore *store = [self themeStore];
     for (NSString *chosen in @[self.lightThemeTitle ?: @"", self.darkThemeTitle ?: @""]) {
         if (chosen.length == 0) continue;
-        NSString *existing = [store existingTitleForTitle:chosen];
-        if (![existing isEqualToString:chosen]) [self themeListDidChangeTitle:chosen to:existing];
+        NSString *_Nullable existing = [store existingTitleForTitle:chosen];
+        if (existing == nil || ![existing isEqualToString:chosen])
+            [self themeListDidChangeTitle:chosen to:existing];
     }
     [self fillThemeMenus];
     [[NSNotificationCenter defaultCenter] removeObserver: self name: NSApplicationDidBecomeActiveNotification object: nil];

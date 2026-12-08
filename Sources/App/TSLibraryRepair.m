@@ -3,6 +3,7 @@
 #import "TSThemeSystemColor.h"
 #import <libproc.h>
 #import <stdio.h>
+#import <sys/stat.h>
 
 static NSString *const TSLibraryFolder = @"~/Library/TeXShop";
 NSTimeInterval TSLibraryQuietSeconds = 5;
@@ -158,24 +159,200 @@ NSDictionary<NSString *, NSArray<NSString *> *> *TSBundledThemesRecord(NSURL *di
     id record = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
     if (![record isKindOfClass:NSDictionary.class]) return nil;
     NSMutableDictionary *lists = [NSMutableDictionary dictionary];
+    // A list that is missing (or is not a list) is not known: the Delivered list of a folder without a record is then
+    // used (TSDeliverBundledThemes).
     for (NSString *key in @[TSBundledThemesDeliveredKey, TSBundledThemesUsersOwnKey]) {
-        NSMutableArray *names = [NSMutableArray array];
         id value = record[key];
-        for (id name in [value isKindOfClass:NSArray.class] ? value : @[])
-            if ([name isKindOfClass:NSString.class]) [names addObject:name];
+        if (![value isKindOfClass:NSArray.class]) continue;
+        // The Lite and Dark themes are TeXShop's, whatever the record says: TeXShop makes them again whenever they are
+        // missing.
+        BOOL own = [key isEqualToString:TSBundledThemesUsersOwnKey];
+        NSMutableArray *names = [NSMutableArray array];
+        for (id name in value)
+            if ([name isKindOfClass:NSString.class] && !(own && TSLibraryThemeNamesContain(@[@"LiteTheme", @"DarkTheme"], name))) [names addObject:name];
         lists[key] = names;
     }
     return lists;
 }
 
+BOOL TSLibraryErrorIsMissingFile(NSError *_Nullable error)
+{
+    // A folder on the way that is not one (ENOTDIR) is not a missing file: the folder is not what it should be.
+    BOOL missing = NO;
+    NSError *_Nullable current = error;
+    while (current != nil) {
+        NSError *checked = current;
+        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && checked.code == ENOTDIR)
+            return NO;
+        if ([checked.domain isEqualToString:NSCocoaErrorDomain] && (checked.code == NSFileReadNoSuchFileError || checked.code == NSFileNoSuchFileError))
+            missing = YES;
+        if ([checked.domain isEqualToString:NSPOSIXErrorDomain] && checked.code == ENOENT)
+            missing = YES;
+        id next = checked.userInfo[NSUnderlyingErrorKey];
+        current = [next isKindOfClass:NSError.class] ? next : nil;
+    }
+    return missing;
+}
+
+// Whether a file looked up in the folder and not found is not there: NO when the folder is a link whose target is away
+// now, or is reached through one. A folder whose attributes cannot be read is there (the lookup got through it), and so is
+// one taken away from a folder that is there (its files are gone with it).
+static BOOL TSLibraryFolderIsReached(NSString *folder)
+{
+    NSString *current = folder;
+    while (current.length > 0) {
+        struct stat info;
+        if (stat(current.fileSystemRepresentation, &info) == 0)
+            return S_ISDIR(info.st_mode);
+        if (errno == EACCES)
+            return YES;
+        if (errno != ENOENT)
+            return NO;
+        // Not found: a link whose target is away, or nothing there (then the folder it was in tells).
+        if (lstat(current.fileSystemRepresentation, &info) == 0 || errno != ENOENT)
+            return NO;
+        NSString *up = current.stringByDeletingLastPathComponent;
+        if ([up isEqualToString:current])
+            return NO;
+        current = up;
+    }
+    return NO;
+}
+
+BOOL TSLibraryPathIsMissing(NSString *path)
+{
+    NSError *error = nil;
+    if ([NSFileManager.defaultManager attributesOfItemAtPath:path error:&error] != nil || !TSLibraryErrorIsMissingFile(error))
+        return NO;
+    return TSLibraryFolderIsReached(path.stringByDeletingLastPathComponent);
+}
+
+// The noncharacters of Unicode (U+FDD0 to U+FDEF, and the last two of each plane), which APFS does not take in a name.
+static NSCharacterSet *TSLibraryNoncharacters(void)
+{
+    static NSCharacterSet *set;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableCharacterSet *made = [NSMutableCharacterSet characterSetWithRange:NSMakeRange(0xFDD0, 32)];
+        for (NSUInteger plane = 0; plane <= 0x10; plane++)
+            [made addCharactersInRange:NSMakeRange(plane * 0x10000 + 0xFFFE, 2)];
+        set = [made copy];
+    });
+    return set;
+}
+
+BOOL TSLibraryThemeNameIsFileName(NSString *name)
+{
+    if (name.length == 0 || [name hasPrefix:@"."] ||
+        [name rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:"]].location != NSNotFound ||
+        [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound ||
+        [name rangeOfCharacterFromSet:TSLibraryNoncharacters()].location != NSNotFound)
+        return NO;
+    NSString *_Nullable filename = [name stringByAppendingPathExtension:@"plist"];
+    return filename != nil && filename.precomposedStringWithCanonicalMapping.length <= NAME_MAX;
+}
+
+static BOOL TSLibraryNamesAreList(id _Nullable value)
+{
+    if (value == nil || ![value isKindOfClass:NSArray.class])
+        return NO;
+    NSArray *items = value;
+    for (id item in items) {
+        if (![item isKindOfClass:NSString.class])
+            return NO;
+        NSString *name = item;
+        if (!TSLibraryThemeNameIsFileName(name))
+            return NO;
+    }
+    return YES;
+}
+
+// Whether a record is one TeXShop writes: a dictionary with no other key than its two lists, whose list of the user's
+// own names is a list of names of themes' files, and whose Delivered list, if it has one, is too. Anything else says nothing sure about whose the names are.
+static BOOL TSLibraryRecordIsUnderstood(id _Nullable record)
+{
+    if (record == nil || ![record isKindOfClass:NSDictionary.class])
+        return NO;
+    NSDictionary *lists = record;
+    for (id key in lists)
+        if (![key isEqual:TSBundledThemesDeliveredKey] && ![key isEqual:TSBundledThemesUsersOwnKey])
+            return NO;
+    id _Nullable delivered = lists[TSBundledThemesDeliveredKey];
+    return TSLibraryNamesAreList(lists[TSBundledThemesUsersOwnKey]) && (delivered == nil || TSLibraryNamesAreList(delivered));
+}
+
+// The number of keys in a record's XML: each <key> element, also one whose start tag has white space before its end (in
+// a name, '<' is written as an entity).
+static NSUInteger TSLibraryRecordKeyCount(NSData *bytes)
+{
+    NSData *mark = [NSData dataWithBytes:"<key" length:4];
+    NSUInteger count = 0;
+    NSRange range = NSMakeRange(0, bytes.length);
+    for (NSRange found = [bytes rangeOfData:mark options:0 range:range]; found.location != NSNotFound;
+         found = [bytes rangeOfData:mark options:0 range:range]) {
+        // The start tag may end after white space; <keys> or the like is not a key.
+        NSUInteger next = NSMaxRange(found);
+        unsigned char after = 0;
+        if (next < bytes.length)
+            [bytes getBytes:&after range:NSMakeRange(next, 1)];
+        if (after == '>' || after == '/' || after == ' ' || after == '\t' || after == '\r' || after == '\n')
+            count++;
+        range = NSMakeRange(next, bytes.length - next);
+    }
+    return count;
+}
+
+BOOL TSBundledThemesRecordIsUnreadable(NSURL *directory)
+{
+    // Told by the error of the read itself: a record whose attributes cannot be read either is not taken as missing,
+    // nor is a link to a record that is not there now.
+    NSURL *url = [directory URLByAppendingPathComponent:TSBundledThemesRecordName];
+    // A record that is a link is not kept by TeXShop (writing it would put a file in place of the link): it is taken as
+    // one that cannot be read, even when its target can.
+    NSDictionary<NSFileAttributeKey, id> *_Nullable attributes = [NSFileManager.defaultManager attributesOfItemAtPath:url.path ?: @"" error:NULL];
+    if (attributes != nil) {
+        NSDictionary<NSFileAttributeKey, id> *found = attributes;
+        if ([NSFileTypeSymbolicLink isEqual:found[NSFileType]])
+            return YES;
+    }
+    NSError *error = nil;
+    NSData *_Nullable data = [NSData dataWithContentsOfURL:url options:0 error:&error];
+    if (data != nil) {
+        // One that cannot be understood is held as one that cannot be read: whose the names were is not known, and it
+        // is not written over.
+        // So is one not written as TeXShop writes it: in XML, with each key once (one given twice is read once).
+        NSData *bytes = data;
+        id _Nullable record = [NSPropertyListSerialization propertyListWithData:bytes options:NSPropertyListImmutable format:NULL error:NULL];
+        if (!TSLibraryRecordIsUnderstood(record))
+            return YES;
+        // The whole file is one XML document (Foundation reads a property list that is followed by more, and one in
+        // another format).
+        if (![[[NSXMLParser alloc] initWithData:bytes] parse])
+            return YES;
+        NSDictionary *lists = record;
+        return TSLibraryRecordKeyCount(bytes) != lists.count;
+    }
+    return !(TSLibraryErrorIsMissingFile(error) && TSLibraryPathIsMissing(url.path ?: @""));
+}
+
 BOOL TSBundledThemeNameIsUsersOwnInDirectory(NSString *title, NSURL *directory)
 {
-    return title.length > 0 && TSLibraryThemeNamesContain(TSBundledThemesRecord(directory)[TSBundledThemesUsersOwnKey], title);
+    if (title.length == 0 || TSLibraryThemeNamesContain(@[@"LiteTheme", @"DarkTheme"], title)) return NO;
+    if (TSBundledThemesRecordIsUnreadable(directory)) return YES;
+    NSDictionary<NSString *, NSArray<NSString *> *> *_Nullable record = TSBundledThemesRecord(directory);
+    if (record == nil) return NO;
+    NSDictionary<NSString *, NSArray<NSString *> *> *lists = record;
+    if (TSLibraryThemeNamesContain(lists[TSBundledThemesUsersOwnKey] ?: @[], title)) return YES;
+    // A name that a launch has not sorted yet (one not in the Delivered list either, as when the record could not be
+    // written then) may be the user's: it is not taken as TeXShop's until a launch has written it down.
+    NSArray<NSString *> *_Nullable delivered = lists[TSBundledThemesDeliveredKey];
+    return delivered != nil && !TSLibraryThemeNamesContain(delivered ?: @[], title);
 }
 
 NSString *TSLibraryThemeNameKey(NSString *name)
 {
-    return name.precomposedStringWithCanonicalMapping.lowercaseString;
+    // Unicode case folding of the decomposed name, as APFS compares names (the long s and s, ß and ss are one name).
+    return [name.decomposedStringWithCanonicalMapping stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil].precomposedStringWithCanonicalMapping;
 }
 
 BOOL TSLibraryThemeNamesContain(NSArray *names, NSString *name)
