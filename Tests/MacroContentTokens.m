@@ -11,7 +11,7 @@
 #import "TSAdvancedFindHighlights.h"
 #import "TSSyntaxMacroContentScanner.h"
 #import "TSAdvancedFindPanelController.h"
-#import "TSRegexTextFind.h"
+#import "TSRegexSearch.h"
 #import "TSRegexFindPattern.h"
 #import "TSRegexFindReplacement.h"
 #define REQUIRE(...) do { if (!(__VA_ARGS__)) { fprintf(stderr,"FAIL %d: %s\n",__LINE__,#__VA_ARGS__); exit(1); } } while(0)
@@ -216,21 +216,21 @@ int main(int argc, char **argv) { @autoreleasepool {
     // panel does, the last # of #SEL# found backward is the one replaced, and searching forward visits both.
     view.string = @"#SEL#"; view.selectedRange = NSMakeRange(5, 0);
     TSRegexFindPattern *hash = [[TSRegexFindPattern alloc] initWithFindString:@"#" options:0 error:NULL];
-    TSRegexTextFind *(^find)(void) = ^{ return [[TSRegexTextFind alloc] initWithString:view.string pattern:hash selectedRanges:view.selectedRanges inSelection:NO error:NULL]; };
-    NSArray *matches = [find() matchRangesWithCancellation:nil];
-    NSRange hit = [find() nextMatchInRanges:matches forward:NO includingSelection:NO wraps:YES wrapped:NULL];
+    TSRegexSearch *(^find)(void) = ^{ return [[TSRegexSearch alloc] initWithString:view.string pattern:hash selectedRanges:view.selectedRanges inSelection:NO error:NULL]; };
+    NSArray *matches = [find() findAllWithCancellation:nil];
+    NSRange hit = [find() rangeToSelectAmongMatches:matches forward:NO acceptsSelection:NO wrapAround:YES didWrap:NULL];
     view.selectedRange = hit;
     REQUIRE(NSEqualRanges(hit, NSMakeRange(4, 1)) && NSEqualRanges(view.selectedRange, hit));
     TSRegexReplacementTemplate *x = [[TSRegexReplacementTemplate alloc] initWithString:@"X" pattern:hash syntax:TSRegexReplacementSyntaxICU];
-    TSRegexFindReplacement *replacement = [find() replacementInSelectionWithTemplate:x];
+    TSRegexFindReplacement *replacement = [find() replacementOfSelectedMatchWithTemplate:x];
     REQUIRE(NSEqualRanges(replacement.range, NSMakeRange(4, 1)));
     [view insertText:replacement.string replacementRange:replacement.range];
     REQUIRE([view.string isEqual:@"#SELX"] && Ranges().count == 0);
     view.string = @"#SEL#"; view.selectedRange = NSMakeRange(0, 0);
-    matches = [find() matchRangesWithCancellation:nil];
-    hit = [find() nextMatchInRanges:matches forward:YES includingSelection:YES wraps:NO wrapped:NULL];
+    matches = [find() findAllWithCancellation:nil];
+    hit = [find() rangeToSelectAmongMatches:matches forward:YES acceptsSelection:YES wrapAround:NO didWrap:NULL];
     view.selectedRange = hit; REQUIRE(NSEqualRanges(view.selectedRange, NSMakeRange(0, 1)));
-    hit = [find() nextMatchInRanges:matches forward:YES includingSelection:NO wraps:NO wrapped:NULL];
+    hit = [find() rangeToSelectAmongMatches:matches forward:YES acceptsSelection:NO wrapAround:NO didWrap:NULL];
     REQUIRE(NSEqualRanges(hit, NSMakeRange(4, 1)));
     view.selectedRange = hit; REQUIRE(NSEqualRanges(view.selectedRange, NSMakeRange(4, 1)));
     // The editor sets the insertion point inside a token, after Insert of a mark with a note: it stays.

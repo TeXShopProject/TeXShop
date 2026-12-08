@@ -14,7 +14,7 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'Tests'))
 from source_tree import include_args
 
-ENGINE = ['TSRegexFindOptions.m', 'TSRegexFindPattern.m', 'TSRegexReplacementTemplate.m', 'TSRegexTextFind.m', 'TSRegexFindReplacement.m',
+ENGINE = ['TSRegexFindOptions.m', 'TSRegexFindPattern.m', 'TSRegexReplacementTemplate.m', 'TSRegexSearch.m', 'TSRegexFindReplacement.m',
           'TSRegexReplaceAllResult.m', 'TSRegexMultipleReplace.m', 'TSRegexReplacementRule.m', 'TSRegexPatternLexer.m',
           'TSRegexOnigmoIncompatibility.m']
 SOURCES = {**{name: f'Sources/Find/{name}' for name in ENGINE},

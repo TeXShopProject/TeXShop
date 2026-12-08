@@ -431,6 +431,7 @@ static void TestBrackets(void)
     }
     [shown removeAllObjects];
     field.selectedRange = NSMakeRange(0, 6);
+    field.selectedRange = NSMakeRange(6, 2); // starts just past a closing bracket
     Check(shown.count == 0, @"a selection shows no partner");
     // A double-click on a bracket selects the pair; elsewhere a word as usual.
     NSRange onOpen = [field selectionRangeForProposedRange:NSMakeRange(0, 0) granularity:NSSelectByWord];
@@ -438,6 +439,19 @@ static void TestBrackets(void)
     NSRange onLetter = [field selectionRangeForProposedRange:NSMakeRange(6, 0) granularity:NSSelectByWord];
     Check(NSEqualRanges(onOpen, NSMakeRange(0, 6)) && NSEqualRanges(onClose, NSMakeRange(2, 3)) && NSEqualRanges(onLetter, NSMakeRange(6, 1)),
           [NSString stringWithFormat:@"double-click selects the pair (%@ %@ %@)", NSStringFromRange(onOpen), NSStringFromRange(onClose), NSStringFromRange(onLetter)]);
+    // A bracket that carries a combining mark is one character with it: a double-click selects the two, not the pair.
+    settings.findString = @"(a)́b";
+    [panel reloadFromSettings];
+    NSRange onMarkedClose = [field selectionRangeForProposedRange:NSMakeRange(2, 0) granularity:NSSelectByWord];
+    settings.findString = @"(́a)b";
+    [panel reloadFromSettings];
+    NSRange onMarkedOpen = [field selectionRangeForProposedRange:NSMakeRange(0, 0) granularity:NSSelectByWord];
+    NSRange onPlainClose = [field selectionRangeForProposedRange:NSMakeRange(3, 0) granularity:NSSelectByWord];
+    Check(NSEqualRanges(onMarkedClose, NSMakeRange(2, 2)) && NSEqualRanges(onMarkedOpen, NSMakeRange(0, 2)) && NSEqualRanges(onPlainClose, NSMakeRange(0, 4)),
+          [NSString stringWithFormat:@"double-click on a bracket with a mark selects the two (%@ %@), the plain bracket the pair (%@)",
+           NSStringFromRange(onMarkedClose), NSStringFromRange(onMarkedOpen), NSStringFromRange(onPlainClose)]);
+    settings.findString = @"(a[b])c\\(d)";
+    [panel reloadFromSettings];
     // Without regular expressions, brackets are plain text; nor in the replace field.
     settings.options = TSRegexFindDefaultOptions;
     [panel reloadFromSettings];

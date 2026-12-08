@@ -18,8 +18,13 @@ NS_SWIFT_NAME(AdvancedFindMatchCache)
 
 /// `key` names the search: the pattern, its options, the line ending and the scope.
 - (nullable NSArray<NSValue *> *)matchesForKey:(NSString *)key;
+/// The groups of the matches for `key`, when they were kept: for each match, an NSRange for each group from 1 on
+/// ({NSNotFound, 0} when it did not take part), as -[TSRegexSearch findAllWithGroupRanges:cancellation:] gives them.
+- (nullable NSData *)groupRangesForKey:(NSString *)key;
 /// Keeps the matches of the last few searches.
 - (void)setMatches:(NSArray<NSValue *> *)matches forKey:(NSString *)key;
+/// The same with their groups.
+- (void)setMatches:(NSArray<NSValue *> *)matches groupRanges:(nullable NSData *)groupRanges forKey:(NSString *)key;
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;

@@ -199,7 +199,7 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
     results.updatesLive = self.settings.updatesResultsLive;
     // Any window: the text view may move to another window of its document (the single-window mode) meanwhile.
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(documentWindowWillClose:) name:NSWindowWillCloseNotification object:nil];
-    self.documentWindow = textView.window;
+    self.documentWindow = [self shownTextView].window;
     NSString *shown = [results.findString stringByReplacingOccurrencesOfString:@"\n" withString:@"⏎"];
     self.findStringField.stringValue = [NSString stringWithFormat:TSLocalized(@"AdvancedFind.Results.FindString", @"Find string: %@"), shown];
     self.findStringField.toolTip = results.findString;
@@ -237,7 +237,7 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
 /// the log, which have no document.
 - (NSString *)documentName
 {
-    NSWindow *_Nullable window = self.textView.window ?: self.documentWindow;
+    NSWindow *_Nullable window = [self shownTextView].window ?: self.documentWindow;
     NSDocument *_Nullable document = nil;
     if (window != nil) {
         NSWindow *shown = window;
@@ -263,7 +263,7 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
 - (void)documentWindowWillClose:(NSNotification *)notification
 {
     NSWindow *closing = notification.object;
-    if (!closing || closing != (self.textView.window ?: self.documentWindow))
+    if (!closing || closing != ([self shownTextView].window ?: self.documentWindow))
         return;
     [self clear];
     if (self.closeHandler)
@@ -314,24 +314,51 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
         [self showItemAtRow:self.tableView.clickedRow];
 }
 
+/// The text view the list goes to: the one it was made in, or, when that one left its window (the part of a split
+/// that was closed), another view of the same text that is in a window. Nil when there is none.
+- (nullable NSTextView *)shownTextView
+{
+    NSTextView *_Nullable textView = self.textView;
+    if (textView.window)
+        return textView;
+    for (NSLayoutManager *layout in self.results.textStorage.layoutManagers)
+        for (NSTextContainer *container in layout.textContainers) {
+            NSTextView *_Nullable other = container.textView;
+            if (other.window) {
+                self.textView = other;
+                return other;
+            }
+        }
+    return nil;
+}
+
 - (BOOL)showItemAtRow:(NSInteger)row
 {
-    NSTextView *textView = self.textView;
-    if (row < 0 || row >= (NSInteger)self.results.items.count || !textView)
+    if (row < 0 || row >= (NSInteger)self.results.items.count)
         return NO;
+    NSTextView *_Nullable shown = [self shownTextView];
+    if (!shown) {
+        self.beepHandler();
+        return NO;
+    }
+    NSTextView *textView = (NSTextView *)shown;
     TSAdvancedFindResultItem *item = self.results.items[(NSUInteger)row];
     if (NSMaxRange(item.currentRange) > textView.string.length) {
         self.beepHandler();
         return NO;
     }
-    textView.selectedRange = item.currentRange;
-    [textView scrollRangeToVisible:item.currentRange];
-    // The single window of the source and the Preview opens the source when it is folded away.
+    // The single window of the source and the Preview opens the source first when it is folded away: the focus can go
+    // to the source only then.
     NSWindow *window = textView.window;
     if ([window conformsToProtocol:@protocol(TSRevealsSideOfView)]) {
         id<TSRevealsSideOfView> revealing = (id<TSRevealsSideOfView>)window; // Swift: window as? TSRevealsSideOfView
         [revealing revealSideOfView:textView];
     }
+    textView.selectedRange = item.currentRange;
+    TSAdvancedFindResults *_Nullable results = self.results;
+    if (results && self.matchShownHandler)
+        self.matchShownHandler(textView, (TSAdvancedFindResults *)results, item);
+    [textView scrollRangeToVisible:item.currentRange];
     if (textView.window.isVisible)
         [textView showFindIndicatorForRange:item.currentRange];
     return YES;

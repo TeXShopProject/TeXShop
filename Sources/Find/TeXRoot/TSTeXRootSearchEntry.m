@@ -9,7 +9,7 @@
 #import "TSTeXRootProject.h"
 #import "TSMultipleReplaceMenu.h"
 #import "TSAdvancedFindTextView.h"
-#import "TSRegexTextFind.h"
+#import "TSRegexSearch.h"
 #import "globals.h"
 #import <objc/runtime.h>
 
@@ -536,7 +536,7 @@ static TSTeXRootSearchEntry *TSSharedEntry;
             line++;
         }
         NSString *lineEnding = [SUD boolForKey:ConvertLFKey] ? @"\n" : nil;
-        NSUInteger length = lineEnding ? TSRegexStringByReplacingLineEndings(matched, lineEnding).length : matched.length;
+        NSUInteger length = lineEnding ? TSRegexStringWithLineEnding(matched, lineEnding).length : matched.length;
         range = NSMakeRange(start + column, length);
     }
     if (NSMaxRange(range) > text.length) {

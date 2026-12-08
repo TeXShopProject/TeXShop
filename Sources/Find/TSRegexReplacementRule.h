@@ -3,8 +3,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// One find-and-replace pair of a multiple replacement, as CotEditor has it: the options other than these two
-/// belong to the whole set. Immutable.
+/// One row of a multiple replacement: what to find, what to put instead, and the two settings a row has of its own.
+/// Every other option comes from the set the row belongs to. Immutable.
 NS_SWIFT_NAME(RegexReplacementRule)
 @interface TSRegexReplacementRule : NSObject <NSCopying>
 
@@ -13,7 +13,7 @@ NS_SWIFT_NAME(RegexReplacementRule)
 @property (nonatomic, readonly) BOOL usesRegularExpression;
 @property (nonatomic, readonly) BOOL ignoresCase;
 @property (nonatomic, readonly, getter=isEnabled) BOOL enabled;
-/// A free comment shown in the list; nil when there is none.
+/// The row's comment in the list; nil for none.
 @property (nonatomic, readonly, copy, nullable) NSString *note;
 
 - (instancetype)initWithFindString:(NSString *)findString
@@ -23,14 +23,15 @@ NS_SWIFT_NAME(RegexReplacementRule)
                            enabled:(BOOL)enabled
                               note:(nullable NSString *)note NS_DESIGNATED_INITIALIZER;
 
-/// Reads one element of the `replacements` array of a CotEditor replacement definition (`.cotrpl`):
-/// `findString` and `replacementString` are required; `usesRegularExpression` and `ignoresCase` default to NO,
-/// `isEnabled` to YES. Returns nil when a required value is missing or a value has the wrong type.
+/// Reads one entry of the `replacements` array of a `.cotrpl` file. The strings `findString` and `replacementString`
+/// must be there. The booleans `usesRegularExpression` and `ignoresCase` (NO when absent or null), `isEnabled` (YES
+/// when absent or null) and the string `description` (the note) may be. Nil when something required is missing or a
+/// value is of another JSON type.
 - (nullable instancetype)initWithJSONObject:(NSDictionary<NSString *, id> *)object;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 
-/// The element written as CotEditor writes it: default values are left out.
+/// The entry for a `.cotrpl` file: the two strings always, the other keys only when they differ from their defaults.
 @property (nonatomic, readonly, copy) NSDictionary<NSString *, id> *JSONObject;
 
 @end

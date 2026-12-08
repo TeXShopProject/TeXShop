@@ -26,6 +26,8 @@
 @property (nonatomic, copy) NSArray<NSTextView *> *watchedViews;
 @property (nonatomic, strong) NSMutableArray<TSAdvancedFindTextEdit *> *edits;
 @property (nonatomic, weak, nullable) NSTextStorage *watchedStorage;
+/// The window of the text view when the task started: closing it (the document, the log) stops the task.
+@property (nonatomic, weak, nullable) NSWindow *targetWindow;
 @end
 
 @implementation TSAdvancedFindTask
@@ -140,26 +142,50 @@ static void *TSLockedViewContext = &TSLockedViewContext;
     }
 }
 
+/// A view of the text in a window on screen, for the sheet: the view the task started in may have left its window
+/// (the part of a split that was closed) while the other stays.
+- (nullable NSWindow *)shownWindow
+{
+    for (NSTextView *view in self.watchedViews)
+        if (view.window.isVisible)
+            return view.window;
+    return nil;
+}
+
+- (void)targetWindowWillClose:(NSNotification *)notification
+{
+    [self cancel];
+}
+
 - (void)runWork:(id _Nullable (^)(TSAdvancedFindTask *task))work completion:(void (^)(id _Nullable result, BOOL cancelled))completion
 {
     [self lockTextViews];
     [self watchEdits:YES];
+    NSWindow *_Nullable target = self.textView.window;
+    if (target) {
+        self.targetWindow = target;
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(targetWindowWillClose:)
+                                                   name:NSWindowWillCloseNotification object:target];
+    }
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(self.sheetDelay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         TSAdvancedFindTask *task = weakSelf;
         if (!task || task.finished)
             return;
         task.sheetWasDue = YES;
-        NSWindow *window = task.textView.window;
-        if (window.isVisible) { // never a sheet on a window that is not on screen (it would come out on its own)
+        NSWindow *_Nullable window = [task shownWindow];
+        if (window) { // never a sheet on a window that is not on screen (it would come out on its own)
             task.progressSheet = [[TSAdvancedFindProgressSheet alloc] initWithTask:task];
-            [task.progressSheet beginOnWindow:window];
+            [task.progressSheet beginOnWindow:(NSWindow *)window];
         }
     });
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         id result = work(self);
         dispatch_async(dispatch_get_main_queue(), ^{
             self.finished = YES;
+            NSWindow *_Nullable closing = self.targetWindow;
+            if (closing)
+                [NSNotificationCenter.defaultCenter removeObserver:self name:NSWindowWillCloseNotification object:closing];
             [self.progressSheet end];
             self.progressSheet = nil;
             [self unlockTextViews];

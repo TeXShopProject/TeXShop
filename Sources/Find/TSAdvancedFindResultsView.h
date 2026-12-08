@@ -35,6 +35,8 @@ NS_SWIFT_NAME(AdvancedFindResultsView)
 @property (nonatomic, readonly) NSButton *closeButton;
 /// Called by the close button and when the document window of the list closes.
 @property (nonatomic, copy, nullable) void (^closeHandler)(void);
+/// Told of the row whose match has just been selected in the text view.
+@property (nonatomic, copy, nullable) void (^matchShownHandler)(NSTextView *textView, TSAdvancedFindResults *results, TSAdvancedFindResultItem *item);
 /// NSBeep unless replaced (tests stay silent).
 @property (nonatomic, copy) void (^beepHandler)(void);
 /// The height the list needs to show its header and a few rows.

@@ -343,6 +343,19 @@ static inline BOOL TSIsQuickCharacter(unichar c)
     return self.findString.hash ^ self.options;
 }
 
+- (nullable NSTextCheckingResult *)resultWithRanges:(NSArray<NSValue *> *)ranges
+{
+    NSRegularExpression *_Nullable regex = self.regex;
+    NSUInteger count = ranges.count;
+    if (!regex || count == 0)
+        return nil;
+    NSMutableData *data = [NSMutableData dataWithLength:count * sizeof(NSRange)];
+    NSRange *groups = data.mutableBytes;
+    for (NSUInteger k = 0; k < count; k++)
+        groups[k] = ranges[k].rangeValue;
+    return [NSTextCheckingResult regularExpressionCheckingResultWithRanges:groups count:count regularExpression:(NSRegularExpression *)regex];
+}
+
 #pragma mark Matching
 
 - (void)enumerateMatchesInString:(NSString *)string
@@ -352,64 +365,172 @@ static inline BOOL TSIsQuickCharacter(unichar c)
 {
     NSParameterAssert(NSMaxRange(range) <= string.length);
     if (self.regex)
-        [self enumerateRegularExpressionMatchesInString:string range:range cancellation:isCancelled usingBlock:block];
+        [self enumerateRegexMatchesInString:string range:range cancellation:isCancelled usingBlock:block];
     else
         [self enumerateTextualMatchesInString:string range:range cancellation:isCancelled usingBlock:block];
 }
 
-- (void)enumerateRegularExpressionMatchesInString:(NSString *)string
-                                            range:(NSRange)range
-                                     cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
-                                       usingBlock:(void (NS_NOESCAPE ^)(NSRange, NSTextCheckingResult *_Nullable, BOOL *))block
+- (void)enumerateRegexMatchesInString:(NSString *)string
+                                range:(NSRange)range
+                         cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                           usingBlock:(void (NS_NOESCAPE ^)(NSRange, NSTextCheckingResult *_Nullable, BOOL *))block
 {
-    BOOL ignoresEmpty = (self.options & TSRegexFindIgnoreEmptyMatches) != 0;
-    NSMatchingOptions matching = NSMatchingWithTransparentBounds | NSMatchingWithoutAnchoringBounds | (isCancelled ? NSMatchingReportProgress : 0);
-    __block NSUInteger progressCount = 0;
-    [self.regex enumerateMatchesInString:string options:matching range:range usingBlock:^(NSTextCheckingResult *result, NSMatchingFlags flags, BOOL *stop) {
-        if (isCancelled && (result || ++progressCount % 256 == 0) && isCancelled()) {
-            *stop = YES;
-            return;
+    NSRegularExpression *regex = (NSRegularExpression *)self.regex;
+    BOOL skipsEmpty = (self.options & TSRegexFindIgnoreEmptyMatches) != 0;
+    // The text around the range stays visible to look-around, \b and the anchors: the range is not the whole text.
+    NSMatchingOptions matching = NSMatchingWithTransparentBounds | NSMatchingWithoutAnchoringBounds;
+    if (isCancelled)
+        matching |= NSMatchingReportProgress; // also called during a long stretch without a match
+    // The caller is asked after every 64th match, and after every 256th report of a stretch searched without one: the
+    // reports come about once per character, a match costs far more.
+    __block NSUInteger matchesUnasked = 0, reportsUnasked = 0;
+    [regex enumerateMatchesInString:string options:matching range:range usingBlock:^(NSTextCheckingResult *_Nullable result, NSMatchingFlags flags, BOOL *stop) {
+        BOOL due = result ? ++matchesUnasked == 64 : ++reportsUnasked == 256;
+        if (isCancelled && due) {
+            matchesUnasked = 0;
+            reportsUnasked = 0;
+            if (isCancelled()) {
+                *stop = YES;
+                return;
+            }
         }
         if (!result)
             return;
-        // `\R` can take the LF after the end of the range (macOS 27.2).
-        if (NSMaxRange(result.range) > NSMaxRange(range))
+        NSRange match = result.range;
+        // macOS 27.2 can answer with a match that runs past the end of the range: \R at a CR takes the LF after the
+        // range, and an empty match can come after a range that ends inside a surrogate pair. Such a match is not in
+        // the range, and neither is any that would follow it.
+        if (match.location < range.location || NSMaxRange(match) > NSMaxRange(range)) {
+            *stop = YES;
             return;
-        if (ignoresEmpty && result.range.length == 0)
+        }
+        if (match.length == 0 && skipsEmpty)
             return;
-        block(result.range, result, stop);
+        block(match, result, stop);
     }];
 }
 
-/// A match is a whole word when it starts at a word boundary or with a non-word character, and ends at a word
-/// boundary or with a non-word character; word characters and boundaries are ICU's `\w` and `\b`, as in CotEditor.
-- (BOOL)isWholeWord:(NSRange)match inString:(NSString *)string
+/// `\w` and `\b` as ICU reads them, for the whole word check of plain text.
+static NSRegularExpression *TSWordCharacterExpression(void)
 {
-    static NSRegularExpression *edges;
+    static NSRegularExpression *expression;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        // `\b` comes before the lookbehind. ICU's UText path, which NSRegularExpression takes, judges `\b` at the end
-        // of the text from wherever a failed lookbehind left the text (RegexMatcher::isWordBoundary, ICU 78.3).
-        edges = [NSRegularExpression regularExpressionWithPattern:@"\\A(?:(?=\\W)|\\b)(?>[\\s\\S]*)(?:\\b|(?<=\\W))\\z" options:0 error:NULL];
-    });
-    if (match.length == 0)
-        return NO;
-    // Transparent bounds let `\b` see the characters beside the match.
-    return [edges firstMatchInString:string options:NSMatchingWithTransparentBounds range:match] != nil;
+    dispatch_once(&once, ^{ expression = [NSRegularExpression regularExpressionWithPattern:@"\\w" options:0 error:NULL]; });
+    return expression;
 }
 
-- (NSRange)rangeOfWord:(NSString *)word inString:(NSString *)string from:(NSUInteger)location limit:(NSUInteger)limit compare:(NSStringCompareOptions)compare
+static NSRegularExpression *TSWordBoundaryExpression(void)
 {
-    if (location >= limit)
-        return NSMakeRange(NSNotFound, 0);
-    NSRange found = [string rangeOfString:word options:compare range:NSMakeRange(location, limit - location)];
-    // Combining marks can be found as an empty range or beyond the search range (macOS 27.2).
-    if (found.location == NSNotFound || found.length == 0 || NSMaxRange(found) > limit)
-        return NSMakeRange(NSNotFound, 0);
-    return found;
+    static NSRegularExpression *expression;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ expression = [NSRegularExpression regularExpressionWithPattern:@"\\b" options:0 error:NULL]; });
+    return expression;
 }
 
-/// The first match of a quick word, as rangeOfWord finds it.
+/// How a character of the text takes part in ICU's `\w` and `\b`, as far as it can be told from that character alone.
+typedef NS_ENUM(NSInteger, TSWordClass) {
+    TSWordClassWord,        // an ASCII letter, digit or low line
+    TSWordClassOther,       // any other ASCII character: no word character, never joined to the one before it
+    TSWordClassUnknown,     // beyond ASCII: ICU is asked, with the text around it
+};
+
+static TSWordClass TSClassOfUnit(unichar unit)
+{
+    if (unit >= 0x80)
+        return TSWordClassUnknown;
+    BOOL word = (unit >= 'a' && unit <= 'z') || (unit >= 'A' && unit <= 'Z') || (unit >= '0' && unit <= '9') || unit == '_';
+    return word ? TSWordClassWord : TSWordClassOther;
+}
+
+/// Whether the code point in `units` of `string` is a word character. Only the units given are looked at, so half of a
+/// surrogate pair is no word character.
+static BOOL TSIsWordCodePoint(NSString *string, NSRange units)
+{
+    if (units.length == 1) {
+        TSWordClass kind = TSClassOfUnit([string characterAtIndex:units.location]);
+        if (kind != TSWordClassUnknown)
+            return kind == TSWordClassWord;
+    }
+    NSString *codePoint = [string substringWithRange:units];
+    return [TSWordCharacterExpression() firstMatchInString:codePoint options:NSMatchingAnchored range:NSMakeRange(0, codePoint.length)] != nil;
+}
+
+/// Whether ICU sees a word boundary at `index`, with the whole string around it. The search covers the code points on
+/// both sides of `index`, since Foundation does not search an empty range at the end of a string.
+static BOOL TSIsWordBoundaryByICU(NSString *string, NSUInteger index)
+{
+    NSUInteger length = string.length, from = index, to = index;
+    if (from > 0)
+        from -= from >= 2 && CFStringIsSurrogateLowCharacter([string characterAtIndex:from - 1])
+            && CFStringIsSurrogateHighCharacter([string characterAtIndex:from - 2]) ? 2 : 1;
+    if (to < length)
+        to += to + 1 < length && CFStringIsSurrogateHighCharacter([string characterAtIndex:to])
+            && CFStringIsSurrogateLowCharacter([string characterAtIndex:to + 1]) ? 2 : 1;
+    __block BOOL boundary = NO;
+    [TSWordBoundaryExpression() enumerateMatchesInString:string options:NSMatchingWithTransparentBounds | NSMatchingWithoutAnchoringBounds
+                                                   range:NSMakeRange(from, to - from)
+                                              usingBlock:^(NSTextCheckingResult *_Nullable result, NSMatchingFlags flags, BOOL *stop) {
+        if (!result || result.range.location < index)
+            return;
+        boundary = result.range.location == index;
+        *stop = YES;
+    }];
+    return boundary;
+}
+
+/// Whether there is a word boundary at `index`, which has the word character `inside` on one side: before it when
+/// `inside` is the last character of a match, after it when it is the first. An ASCII word character there decides at
+/// once: the edge of the text is a boundary next to it, and so is an ASCII character that is not a word character,
+/// since no ASCII character is a mark or a format character that ICU would join to its neighbour. Anything else, a
+/// mark at the edge of the text included, is left to ICU.
+static BOOL TSIsWordBoundaryNextTo(NSString *string, NSUInteger index, NSUInteger inside)
+{
+    if (TSClassOfUnit([string characterAtIndex:inside]) == TSWordClassWord) {
+        BOOL outsideIsBefore = inside >= index;
+        if (outsideIsBefore ? index == 0 : index == string.length)
+            return YES;
+        TSWordClass outsideClass = TSClassOfUnit([string characterAtIndex:outsideIsBefore ? index - 1 : index]);
+        if (outsideClass != TSWordClassUnknown)
+            return outsideClass == TSWordClassOther;
+    }
+    return TSIsWordBoundaryByICU(string, index);
+}
+
+/// A plain-text match is a whole word when neither of its ends runs on into a word. An end whose own character is a
+/// word character must be a word boundary; an end whose character is not one is always fine, so `-a` is found in `x-a`.
+- (BOOL)isWholeWordMatch:(NSRange)match inString:(NSString *)string
+{
+    NSUInteger start = match.location, end = NSMaxRange(match);
+    // The first and the last code point of the match, a surrogate pair counted whole only when the match holds both halves.
+    NSRange first = NSMakeRange(start, 1), last = NSMakeRange(end - 1, 1);
+    if (end - start >= 2 && CFStringIsSurrogateHighCharacter([string characterAtIndex:start]) && CFStringIsSurrogateLowCharacter([string characterAtIndex:start + 1]))
+        first.length = 2;
+    if (end - start >= 2 && CFStringIsSurrogateLowCharacter([string characterAtIndex:end - 1]) && CFStringIsSurrogateHighCharacter([string characterAtIndex:end - 2]))
+        last = NSMakeRange(end - 2, 2);
+    BOOL firstIsWord = TSIsWordCodePoint(string, first);
+    // A match of one code point has it at both ends.
+    BOOL lastIsWord = NSEqualRanges(first, last) ? firstIsWord : TSIsWordCodePoint(string, last);
+    if (firstIsWord && !TSIsWordBoundaryNextTo(string, start, first.location))
+        return NO;
+    if (lastIsWord && !TSIsWordBoundaryNextTo(string, end, NSMaxRange(last) - 1))
+        return NO;
+    return YES;
+}
+
+/// NSString's search for one word between `location` and `limit`.
+- (NSRange)searchWord:(NSString *)word inString:(NSString *)string from:(NSUInteger)location limit:(NSUInteger)limit compare:(NSStringCompareOptions)compare
+{
+    NSRange none = NSMakeRange(NSNotFound, 0);
+    if (location >= limit)
+        return none;
+    NSRange found = [string rangeOfString:word options:compare range:NSMakeRange(location, limit - location)];
+    // macOS 27.2 can find a combining mark as an empty range, or as one that ends past `limit`. Neither is a match,
+    // and the word is not looked for further in the range.
+    BOOL usable = found.location != NSNotFound && found.length > 0 && NSMaxRange(found) <= limit;
+    return usable ? found : none;
+}
+
+/// The first match of a quick word, as searchWord finds it.
 - (NSRange)rangeOfQuickWord:(TSQuickWord *)quick word:(NSString *)word inString:(NSString *)string
                       chars:(const unichar *)chars base:(NSUInteger)base from:(NSUInteger)location limit:(NSUInteger)limit
 {
@@ -422,7 +543,7 @@ static inline BOOL TSIsQuickCharacter(unichar c)
         // The search reads the text a character at a time, and some characters join the next to them (U+0600 and a
         // digit): unless the character before the match is a quick one, the search itself is left to decide.
         if (at > 0 && !TSIsQuickCharacter(at > base ? chars[at - base - 1] : [string characterAtIndex:at - 1]))
-            return [self rangeOfWord:word inString:string from:location limit:limit compare:0];
+            return [self searchWord:word inString:string from:location limit:limit compare:0];
         NSRange found = [string rangeOfString:word options:NSAnchoredSearch range:NSMakeRange(at, limit - at)];
         if (found.location != NSNotFound) {
             if (found.length == 0 || NSMaxRange(found) > limit)
@@ -468,7 +589,7 @@ static inline BOOL TSIsQuickCharacter(unichar c)
             TSQuickWord *word = quickWord;
             return [self rangeOfQuickWord:word word:self.words[i] inString:string chars:chars base:base from:from limit:limit];
         }
-        return [self rangeOfWord:self.words[i] inString:string from:from limit:limit compare:compare];
+        return [self searchWord:self.words[i] inString:string from:from limit:limit compare:compare];
     };
     NSRange next[count];
     for (NSUInteger i = 0; i < count; i++)
@@ -490,7 +611,7 @@ static inline BOOL TSIsQuickCharacter(unichar c)
         if (best == NSNotFound)
             return;
         NSRange found = next[best];
-        if (wholeWord && ![self isWholeWord:found inString:string]) {
+        if (wholeWord && ![self isWholeWordMatch:found inString:string]) {
             // The next candidate of the same word can overlap the rejected one.
             next[best] = find(best, found.location + 1);
             continue;

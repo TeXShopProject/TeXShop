@@ -3,7 +3,7 @@
 the replacement (Issue #45, spec §2.4–§2.6).
 
 A real project is collected for each run. The replacements are compared with the Advanced Find engine itself
-(TSRegexTextFind for Replace All, TSRegexMultipleReplace for a set) on random texts, open documents with and without
+(TSRegexSearch for Replace All, TSRegexMultipleReplace for a set) on random texts, open documents with and without
 a line ending and files on the disk with LF, CRLF or CR. Files with mixed line endings put in the line ending of the
 line where a match starts. Hunks are whole lines, separated by unchanged lines, and as few changed lines as a line
 comparison gives. Also: line numbers with every kind of line break, highlights on whole characters, limits per file
@@ -16,7 +16,7 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'Tests'))
 from source_tree import include_args
 
-ENGINE = ['TSRegexFindOptions.m', 'TSRegexFindPattern.m', 'TSRegexReplacementTemplate.m', 'TSRegexTextFind.m', 'TSRegexFindReplacement.m',
+ENGINE = ['TSRegexFindOptions.m', 'TSRegexFindPattern.m', 'TSRegexReplacementTemplate.m', 'TSRegexSearch.m', 'TSRegexFindReplacement.m',
           'TSRegexReplaceAllResult.m', 'TSRegexMultipleReplace.m', 'TSRegexReplacementRule.m', 'TSRegexPatternLexer.m',
           'TSRegexOnigmoIncompatibility.m']
 SOURCES = {**{name: f'Sources/Find/{name}' for name in ENGINE},
@@ -29,9 +29,11 @@ PROGRAM = r'''
 #import <Foundation/Foundation.h>
 #import "TSTeXRootSearch.h"
 #import "TSTeXRootProject.h"
-#import "TSRegexTextFind.h"
+#import "TSRegexSearch.h"
 #import "TSRegexMultipleReplace.h"
 #import "TSRegexReplacementRule.h"
+#import "TSRegexReplacementTemplate.h"
+#import <objc/runtime.h>
 
 static int failures = 0;
 static void Check(BOOL ok, NSString *what) { if (!ok) { if (failures < 30) printf("FAIL: %s\n", what.UTF8String); failures++; } }
@@ -99,17 +101,17 @@ static NSString *Apply(NSString *text, TSRegexReplaceAllResult *result) {
 }
 /// Replace All of the panel: the find string and the replaced text put into `lineEnding`.
 static NSString *EngineReplaceAll(NSString *text, NSString *find, NSString *replace, TSRegexFindOptions options, TSRegexReplacementSyntax syntax, NSString *lineEnding) {
-    NSString *f = lineEnding ? TSRegexStringByReplacingLineEndings(find, lineEnding) : find;
+    NSString *f = lineEnding ? TSRegexStringWithLineEnding(find, lineEnding) : find;
     TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:f options:options error:NULL];
-    TSRegexTextFind *textFind = [[TSRegexTextFind alloc] initWithString:text pattern:pattern lineEnding:lineEnding selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
+    TSRegexSearch *search = [[TSRegexSearch alloc] initWithString:text pattern:pattern lineEnding:lineEnding selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
     TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:replace pattern:pattern syntax:syntax];
-    return Apply(text, [textFind replaceAllWithTemplate:template cancellation:nil]);
+    return Apply(text, [search replaceEveryMatchWithTemplate:template cancellation:nil]);
 }
 static NSArray<NSValue *> *EngineMatches(NSString *text, NSString *find, TSRegexFindOptions options, NSString *lineEnding) {
-    NSString *f = lineEnding ? TSRegexStringByReplacingLineEndings(find, lineEnding) : find;
+    NSString *f = lineEnding ? TSRegexStringWithLineEnding(find, lineEnding) : find;
     TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:f options:options error:NULL];
-    TSRegexTextFind *textFind = [[TSRegexTextFind alloc] initWithString:text pattern:pattern lineEnding:lineEnding selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
-    return [textFind matchRangesWithCancellation:nil];
+    TSRegexSearch *search = [[TSRegexSearch alloc] initWithString:text pattern:pattern lineEnding:lineEnding selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
+    return [search findAllWithCancellation:nil];
 }
 
 /// Line starts of `text` as NSString counts lines.
@@ -220,7 +222,7 @@ static NSString *RandomText(NSString *lineEnding, NSUInteger pieces) {
     NSArray *alphabet = @[@"a", @"b", @"c", @"ab", @" ", @"\u00E9", @"e\u0301", @"\n", @"\n", @"aa"];
     NSMutableString *s = [NSMutableString string];
     for (NSUInteger i = 0; i < pieces; i++) [s appendString:alphabet[Rand((unsigned)alphabet.count)]];
-    return lineEnding ? TSRegexStringByReplacingLineEndings(s, lineEnding) : s;
+    return lineEnding ? TSRegexStringWithLineEnding(s, lineEnding) : s;
 }
 
 typedef struct { const char *find, *replace; TSRegexFindOptions options; TSRegexReplacementSyntax syntax; } Case;
@@ -502,9 +504,24 @@ int main(int argc, const char **argv) { @autoreleasepool {
                                                         cancellation:^BOOL { return ++flips == 5; } progress:nil];
         Check(once == nil, @"a cancellation that later says NO is forgotten");
         __block NSUInteger calls = 0;
-        TSTeXRootSearchResult *inside = [TSTeXRootSearch searchSources:@[Open(@"aaaa", nil)] query:[TSTeXRootSearchQuery findQueryWithString:@"a" options:TSRegexFindRegularExpression error:NULL]
+        TSTeXRootSearchResult *inside = [TSTeXRootSearch searchSources:@[Open([@"" stringByPaddingToLength:200 withString:@"a" startingAtIndex:0], nil)] query:[TSTeXRootSearchQuery findQueryWithString:@"a" options:TSRegexFindRegularExpression error:NULL]
                                                             generation:1 codec:nil maximumItemsPerFile:5000 maximumItems:500000 cancellation:^BOOL { return ++calls == 2; } progress:nil];
         Check(inside == nil && calls >= 2, @"a search cancelled while matching gives a partial result");
+        // The walk itself stops: after the cancellation only the match being looked at may still be replaced.
+        __block NSUInteger expanded = 0;
+        Method expand = class_getInstanceMethod([TSRegexReplacementTemplate class], @selector(replacementForMatchRange:result:inString:previousMatchEnd:));
+        NSString *(*expandAlone)(id, SEL, NSRange, NSTextCheckingResult *, NSString *, NSUInteger) = (void *)method_getImplementation(expand);
+        IMP counting = imp_implementationWithBlock(^NSString *(id template, NSRange range, NSTextCheckingResult *result, NSString *string, NSUInteger previous) {
+            expanded++;
+            return expandAlone(template, @selector(replacementForMatchRange:result:inString:previousMatchEnd:), range, result, string, previous);
+        });
+        IMP plain = method_setImplementation(expand, counting);
+        __block NSUInteger asks = 0;
+        TSTeXRootSearchQuery *replacing = [TSTeXRootSearchQuery replaceQueryWithString:@"a" replacement:@"b" options:TSRegexFindRegularExpression syntax:TSRegexReplacementSyntaxICU error:NULL];
+        TSTeXRootSearchResult *stopped = [TSTeXRootSearch searchSources:@[Open([@"" stringByPaddingToLength:2000 withString:@"a" startingAtIndex:0], nil)] query:replacing
+                                                             generation:1 codec:nil maximumItemsPerFile:5000 maximumItems:500000 cancellation:^BOOL { return ++asks >= 2; } progress:nil];
+        method_setImplementation(expand, plain);
+        Check(stopped == nil && expanded > 0 && expanded < 1000, [NSString stringWithFormat:@"%lu of 2000 matches replaced after the search was cancelled while matching", (unsigned long)expanded]);
         reported = 0;
         TSTeXRootSearchResult *full = [TSTeXRootSearch searchSources:sources query:q generation:1 codec:nil maximumItemsPerFile:5000 maximumItems:500000
                                                         cancellation:^BOOL { return NO; } progress:^(NSUInteger done, NSUInteger total) { reported++; last = done; Check(total == sources.count, @"progress total"); }];
@@ -523,8 +540,8 @@ int main(int argc, const char **argv) { @autoreleasepool {
 '''
 
 MUTATIONS = {
-    'a file on the disk puts in its first line ending': ('TSTeXRootSearch.m', 'return TSRegexStringByReplacingLineEndings(replacement, [self lineEndingAtIndex:index inText:text]);',
-                                                         'return TSRegexStringByReplacingLineEndings(replacement, [self firstLineEndingInText:text]);'),
+    'a file on the disk puts in its first line ending': ('TSTeXRootSearch.m', 'return TSRegexStringWithLineEnding(replacement, [self lineEndingAtIndex:index inText:text]);',
+                                                         'return TSRegexStringWithLineEnding(replacement, [self firstLineEndingInText:text]);'),
     'find strings keep LF in files on the disk': ('TSTeXRootSearch.m', 'return source.openDocument ? source.lineEnding : [self firstLineEndingInText:source.text];', 'return source.lineEnding;'),
     'the previous match is forgotten': ('TSTeXRootSearch.m', '[template replacementForMatchRange:matchRange result:result inString:text previousMatchEnd:location]',
                                         '[template replacementForMatchRange:matchRange result:result inString:text previousMatchEnd:0]'),
@@ -541,6 +558,8 @@ MUTATIONS = {
     'past the bound a part is one hunk': ('TSTeXRootSearch.m', '    if (exact)\n        return exact;\n', '    if (exact)\n        return exact;\n    return @[];\n'),
     'lines in common more than once are not paired': ('TSTeXRootSearch.m', '        return TSGreedyMatchingLines(a, b, 0, 0);', '        return @[];'),
     'lines once in each text are not paired first': ('TSTeXRootSearch.m', '            [unique addObject:[NSValue valueWithRange:NSMakeRange(i, placeInB[a[i]].unsignedIntegerValue)]];', '            ;'),
+    'matching is not cancelled': ('TSTeXRootSearch.m', '[pattern enumerateMatchesInString:text range:NSMakeRange(0, text.length) cancellation:cancellation usingBlock:',
+                                  '[pattern enumerateMatchesInString:text range:NSMakeRange(0, text.length) cancellation:nil usingBlock:'),
     'a cancellation is forgotten': ('TSTeXRootSearch.m', 'return cancelled || (isCancelled && (cancelled = isCancelled()));', 'return isCancelled && isCancelled();'),
 }
 

@@ -27,7 +27,7 @@ static void TSChangedRange(NSString *old, NSString *new, NSRange *oldRange, NSRa
 @implementation TSAdvancedFindController (MultipleReplace)
 
 - (BOOL)applyMultipleReplace:(TSRegexMultipleReplace *)set inTextView:(NSTextView *)textView inSelection:(BOOL)inSelection
-                  completion:(nullable void (^)(TSRegexMultipleReplaceResult *_Nullable result))completion
+                  completion:(nullable void (^)(TSRegexMultipleReplaceResult *_Nullable result, NSError *_Nullable error))completion
 {
     if (![self validateAction:TSAdvancedFindActionReplaceAll forTextView:textView]) {
         self.beepHandler();
@@ -42,19 +42,28 @@ static void TSChangedRange(NSString *old, NSString *new, NSRange *oldRange, NSRa
         task.message = searching;
         // The bar runs over all the rules, each taking an equal share; the line says which rule ("Rule 37 of 240").
         __block NSUInteger shownRule = NSNotFound;
-        return [set applyToString:old selectedRanges:selection inSelection:inSelection lineEnding:lineEnding cancellation:task.cancellation
-                         progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) {
+        NSError *error = nil;
+        TSRegexMultipleReplaceResult *result = [set applyToString:old selectedRanges:selection inSelection:inSelection lineEnding:lineEnding cancellation:task.cancellation
+                                                         progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) {
             task.progress = ruleCount > 0 ? MIN(1.0, (ruleIndex + fraction) / ruleCount) : 1.0;
             if (ruleIndex != shownRule) {
                 shownRule = ruleIndex;
                 task.message = [NSString localizedStringWithFormat:format, (unsigned long)ruleIndex + 1, (unsigned long)ruleCount];
             }
-        }];
-    } completion:^(TSRegexMultipleReplaceResult *_Nullable result) {
+        } error:&error];
+        // A result that could not be made in full is handed back as its reason, and the text is left alone.
+        return result ?: error;
+    } completion:^(id _Nullable found) {
+        TSRegexMultipleReplaceResult *result = [found isKindOfClass:TSRegexMultipleReplaceResult.class] ? found : nil;
+        NSError *error = [found isKindOfClass:NSError.class] ? found : nil;
+        if (error) {
+            self.beepHandler();
+            [self report:error.localizedDescription isError:YES];
+        }
         if (result)
-            [self applyMultipleReplaceResult:result to:textView old:old];
+            [self applyMultipleReplaceResult:(TSRegexMultipleReplaceResult *)result to:textView old:old];
         if (completion)
-            completion(result);
+            completion(result, error);
     }];
     return YES;
 }
@@ -89,8 +98,8 @@ static void TSChangedRange(NSString *old, NSString *new, NSRange *oldRange, NSRa
         return 0;
     }
     NSString *lineEnding = self.lineEndingHandler ? self.lineEndingHandler(textView) : nil;
-    NSArray<NSValue *> *matches = [set matchRangesInString:textView.string selectedRanges:textView.selectedRanges
-                                               inSelection:inSelection lineEnding:lineEnding cancellation:nil] ?: @[];
+    NSArray<NSValue *> *matches = [set matchesOfEveryRuleInString:textView.string selectedRanges:textView.selectedRanges
+                                                      inSelection:inSelection lineEnding:lineEnding cancellation:nil] ?: @[];
     NSArray<NSValue *> *sorted = [matches sortedArrayUsingComparator:^NSComparisonResult(NSValue *a, NSValue *b) {
         NSUInteger x = a.rangeValue.location, y = b.rangeValue.location;
         return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : NSOrderedSame;

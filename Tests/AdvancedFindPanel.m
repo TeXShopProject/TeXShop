@@ -212,6 +212,201 @@ static void TestController(void)
     [view.undoManager undo];
     Check([document.storage.string isEqualToString:original], @"each replacement is one undo step");
 
+    // Replace & Find on empty matches goes on to the next one, as Replace All replaces each once.
+    {
+        NSUInteger quiet = 0;
+        TSAdvancedFindController *finder = MakeController([TSMemoryDefaults new], &quiet);
+        TestDocument *spaced = [[TestDocument alloc] initWithText:@" ab ab"];
+        NSTextView *upper = spaced.upper;
+        finder.settings.options = (TSRegexFindDefaultOptions | TSRegexFindRegularExpression) & ~TSRegexFindIgnoreEmptyMatches;
+        finder.settings.wraps = NO;
+        finder.settings.findString = @"(?=ab)";
+        finder.settings.replaceString = @"X";
+        finder.settings.replacementSyntax = TSRegexReplacementSyntaxICU;
+        upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:upper];
+        BOOL first = NSEqualRanges(upper.selectedRange, NSMakeRange(1, 0));
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:upper];
+        BOOL second = [spaced.storage.string isEqualToString:@" Xab ab"] && NSEqualRanges(upper.selectedRange, NSMakeRange(5, 0));
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:upper];
+        Check(first && second && [spaced.storage.string isEqualToString:@" Xab Xab"],
+              [NSString stringWithFormat:@"Replace & Find on empty matches goes on to the next (%@, %@)", spaced.storage.string, NSStringFromRange(upper.selectedRange)]);
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:upper];
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:upper];
+        Check([spaced.storage.string isEqualToString:@" Xab Xab"], [NSString stringWithFormat:@"after the last match, Replace & Find adds nothing (%@)", spaced.storage.string]);
+        // A single empty match: once replaced, pressing again finds nothing and adds nothing.
+        TestDocument *single = [[TestDocument alloc] initWithText:@" ab"];
+        single.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:single.upper];
+        for (int i = 0; i < 3; i++)
+            [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:single.upper];
+        Check([single.storage.string isEqualToString:@" Xab"], [NSString stringWithFormat:@"one empty match is replaced once (%@)", single.storage.string]);
+        // The text put in place joins the character before it: the search goes on from the end of the text put in, so
+        // the longer match that starts there is found.
+        TestDocument *joined = [[TestDocument alloc] initWithText:@"\U0001F469\U0001F52C\U0001F52C"];
+        finder.settings.findString = @"(?<=\u200D)\U0001F52C|(?=\U0001F52C)";
+        finder.settings.replaceString = @"\u200D";
+        joined.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:joined.upper];
+        BOOL before = NSEqualRanges(joined.upper.selectedRange, NSMakeRange(2, 0));
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:joined.upper];
+        BOOL inserted = [joined.storage.string isEqualToString:@"\U0001F469\u200D\U0001F52C\U0001F52C"];
+        finder.settings.replaceString = @"M"; // AppKit shows the whole joined character selected: Replace shows what was found
+        [finder performAction:TSAdvancedFindActionReplace inTextView:joined.upper];
+        Check(before && inserted && [joined.storage.string isEqualToString:@"\U0001F469\u200DM\U0001F52C"],
+              [NSString stringWithFormat:@"Replace & Find goes on from the end of the text put in (%@)", joined.storage.string]);
+        // Find Previous selects a combining mark alone; AppKit shows the whole character selected, Replace replaces
+        // the mark.
+        TestDocument *voiced = [[TestDocument alloc] initWithText:@"\u304B\u3099\u3002"];
+        finder.settings.findString = @"(\u304B)|(\u3099)";
+        finder.settings.replaceString = @"<$1:$2>";
+        voiced.upper.selectedRange = NSMakeRange(2, 0);
+        [finder performAction:TSAdvancedFindActionPrevious inTextView:voiced.upper];
+        [finder performAction:TSAdvancedFindActionReplace inTextView:voiced.upper];
+        Check([voiced.storage.string isEqualToString:@"\u304B<:\u3099>\u3002"], [NSString stringWithFormat:@"Replace after Find Previous replaces the mark found (%@)", voiced.storage.string]);
+        // After the text put in joins the next match to it, Replace & Find replaces that match found (it is not the
+        // text put in).
+        TestDocument *joinedAgain = [[TestDocument alloc] initWithText:@"\U0001F469\U0001F52C\U0001F52C"];
+        finder.settings.findString = @"(?<=\u200D)\U0001F52C|(?=\U0001F52C)";
+        finder.settings.replaceString = @"\u200D";
+        joinedAgain.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:joinedAgain.upper];
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:joinedAgain.upper];
+        finder.settings.replaceString = @"M";
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:joinedAgain.upper];
+        Check([joinedAgain.storage.string isEqualToString:@"\U0001F469\u200DM\U0001F52C"],
+              [NSString stringWithFormat:@"Replace & Find replaces the match found after the text put in (%@)", joinedAgain.storage.string]);
+        // Find Next after Replace selects the text put in again as a match: the next press replaces it.
+        TestDocument *word = [[TestDocument alloc] initWithText:@"cat"];
+        finder.settings.findString = @"\\w+";
+        finder.settings.replaceString = @"dog";
+        finder.settings.wraps = YES;
+        word.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:word.upper];
+        [finder performAction:TSAdvancedFindActionReplace inTextView:word.upper];
+        BOOL again = [finder performAction:TSAdvancedFindActionNext inTextView:word.upper] && NSEqualRanges(word.upper.selectedRange, NSMakeRange(0, 3));
+        finder.settings.replaceString = @"fox";
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:word.upper];
+        Check(again && [word.storage.string isEqualToString:@"fox"], [NSString stringWithFormat:@"Replace & Find replaces the match Find Next found on the text put in (%@)", word.storage.string]);
+        finder.settings.wraps = NO;
+        // Replace & Find that deletes a match goes on to the match where it was, an empty one too.
+        TestDocument *deleted = [[TestDocument alloc] initWithText:@"ab"];
+        finder.settings.findString = @"a|(?=b)";
+        finder.settings.replaceString = @"";
+        deleted.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:deleted.upper];
+        BOOL next = [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:deleted.upper];
+        finder.settings.replaceString = @"X";
+        [finder performAction:TSAdvancedFindActionReplace inTextView:deleted.upper];
+        Check(next && [deleted.storage.string isEqualToString:@"Xb"], [NSString stringWithFormat:@"after deleting a match, Replace & Find finds the empty match there (%@)", deleted.storage.string]);
+        // A selection made since the search, even back on the same range, is a selection made by hand: the search's
+        // match is not replaced (a caret by hand is not; \- starts at the selection).
+        TestDocument *moved = [[TestDocument alloc] initWithText:@" ab"];
+        finder.settings.findString = @"(?=ab)";
+        finder.settings.replaceString = @"X";
+        moved.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:moved.upper];
+        moved.upper.selectedRange = NSMakeRange(0, 0);
+        moved.upper.selectedRange = NSMakeRange(1, 0);
+        NSUInteger beepsBefore = quiet;
+        BOOL movedReplaced = [finder performAction:TSAdvancedFindActionReplace inTextView:moved.upper];
+        Check(!movedReplaced && quiet == beepsBefore + 1 && [moved.storage.string isEqualToString:@" ab"],
+              [NSString stringWithFormat:@"a caret put back by hand where the search left it is not replaced (%@)", moved.storage.string]);
+        finder.settings.findString = @"[ab]";
+        finder.settings.replaceString = @"<\\->";
+        finder.settings.replacementSyntax = TSRegexReplacementSyntaxOgreKit;
+        NSString *(^dash)(void (^)(NSTextView *)) = ^NSString *(void (^between)(NSTextView *)) {
+            TestDocument *pair = [[TestDocument alloc] initWithText:@"a b"];
+            pair.upper.selectedRange = NSMakeRange(1, 0);
+            [finder performAction:TSAdvancedFindActionNext inTextView:pair.upper];
+            between(pair.upper);
+            [finder performAction:TSAdvancedFindActionReplace inTextView:pair.upper];
+            return pair.storage.string;
+        };
+        NSString *kept = dash(^(NSTextView *view) {});
+        NSString *reselected = dash(^(NSTextView *view) { view.selectedRange = NSMakeRange(0, 0); view.selectedRange = NSMakeRange(2, 1); });
+        NSString *researched = dash(^(NSTextView *view) { finder.settings.findString = @"b"; finder.settings.findString = @"[ab]"; });
+        Check([kept isEqualToString:@"a < >"] && [reselected isEqualToString:@"a <>"] && [researched isEqualToString:@"a <>"],
+              [NSString stringWithFormat:@"the search's match is kept until the selection or the search changes, even back (%@, %@, %@)", kept, reselected, researched]);
+        // The text put in, selected again by hand, is a selection made by hand: Replace & Find replaces in it.
+        TestDocument *put = [[TestDocument alloc] initWithText:@" aba"];
+        finder.settings.findString = @"a";
+        finder.settings.replaceString = @"aa";
+        finder.settings.replacementSyntax = TSRegexReplacementSyntaxICU;
+        put.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:put.upper];
+        [finder performAction:TSAdvancedFindActionReplace inTextView:put.upper];
+        put.upper.selectedRange = NSMakeRange(0, 0);
+        put.upper.selectedRange = NSMakeRange(1, 2);
+        finder.settings.replaceString = @"Z";
+        [finder performAction:TSAdvancedFindActionReplaceAndFind inTextView:put.upper];
+        Check([put.storage.string isEqualToString:@" Zaba"], [NSString stringWithFormat:@"the text put in, selected again by hand, is replaced in (%@)", put.storage.string]);
+        // A drag that ends where the search left the caret is a selection made by hand too.
+        TestDocument *dragged = [[TestDocument alloc] initWithText:@" ab"];
+        finder.settings.findString = @"(?=ab)";
+        finder.settings.replaceString = @"X";
+        dragged.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:dragged.upper];
+        [dragged.upper setSelectedRange:NSMakeRange(1, 1) affinity:NSSelectionAffinityDownstream stillSelecting:YES];
+        [dragged.upper setSelectedRange:NSMakeRange(1, 0) affinity:NSSelectionAffinityDownstream stillSelecting:NO];
+        beepsBefore = quiet;
+        Check(![finder performAction:TSAdvancedFindActionReplace inTextView:dragged.upper] && quiet == beepsBefore + 1 && [dragged.storage.string isEqualToString:@" ab"],
+              [NSString stringWithFormat:@"a drag back to the caret the search left is a caret made by hand (%@)", dragged.storage.string]);
+        // A recent search chosen and then the one before it again: the match found before is not kept. The options
+        // set again unchanged (another switch of the panel) keep it.
+        TestDocument *recalled = [[TestDocument alloc] initWithText:@" ab"];
+        recalled.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:recalled.upper];
+        TSRegexFindOptions options = finder.settings.options;
+        [finder.settings restoreRecentSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"z" replaceString:@"X" options:options replacementSyntax:TSRegexReplacementSyntaxICU]];
+        [finder.settings restoreRecentSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"(?=ab)" replaceString:@"X" options:options replacementSyntax:TSRegexReplacementSyntaxICU]];
+        beepsBefore = quiet;
+        BOOL recalledReplaced = [finder performAction:TSAdvancedFindActionReplace inTextView:recalled.upper];
+        TestDocument *switched = [[TestDocument alloc] initWithText:@" ab"];
+        switched.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:switched.upper];
+        finder.settings.options = options;
+        finder.settings.wraps = !finder.settings.wraps;
+        finder.settings.wraps = !finder.settings.wraps;
+        BOOL switchedReplaced = [finder performAction:TSAdvancedFindActionReplace inTextView:switched.upper];
+        // A recent search that differs only in an option of the other kind of search keeps the match.
+        TestDocument *otherKind = [[TestDocument alloc] initWithText:@" ab"];
+        otherKind.upper.selectedRange = NSMakeRange(0, 0);
+        finder.settings.findString = @"(?=ab)";
+        [finder performAction:TSAdvancedFindActionNext inTextView:otherKind.upper];
+        [finder.settings restoreRecentSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"(?=ab)" replaceString:@"X" options:options ^ TSRegexFindWholeWord replacementSyntax:TSRegexReplacementSyntaxICU]];
+        BOOL otherKindReplaced = [finder performAction:TSAdvancedFindActionReplace inTextView:otherKind.upper];
+        finder.settings.options = options;
+        Check(otherKindReplaced && [otherKind.storage.string isEqualToString:@" Xab"],
+              [NSString stringWithFormat:@"an option of plain text, changed in a regular expression search, keeps the match (%@)", otherKind.storage.string]);
+        // How the replacement string is read does not change the matches either.
+        TestDocument *unescaped = [[TestDocument alloc] initWithText:@" ab"];
+        unescaped.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:unescaped.upper];
+        finder.settings.options = options ^ TSRegexFindUnescapesReplacement;
+        BOOL unescapedReplaced = [finder performAction:TSAdvancedFindActionReplace inTextView:unescaped.upper];
+        finder.settings.options = options;
+        Check(unescapedReplaced && [unescaped.storage.string isEqualToString:@" Xab"],
+              [NSString stringWithFormat:@"switching how the replacement string is read keeps the match (%@)", unescaped.storage.string]);
+        Check(!recalledReplaced && [recalled.storage.string isEqualToString:@" ab"] && switchedReplaced && [switched.storage.string isEqualToString:@" Xab"],
+              [NSString stringWithFormat:@"a recent search and back drops the match, an unchanged option keeps it (%@, %@)", recalled.storage.string, switched.storage.string]);
+        // Find Next keeps the groups of the search of the whole text: ICU reads \b otherwise in a search from the match.
+        finder.settings.options = options | TSRegexFindAnchorsMatchLines;
+        finder.settings.replaceString = @"<$1:$2>";
+        NSString *(^grouped)(NSString *, NSString *, NSUInteger) = ^NSString *(NSString *text, NSString *find, NSUInteger caret) {
+            TestDocument *sample = [[TestDocument alloc] initWithText:text];
+            finder.settings.findString = find;
+            sample.upper.selectedRange = NSMakeRange(caret, 0);
+            [finder performAction:TSAdvancedFindActionNext inTextView:sample.upper];
+            [finder performAction:TSAdvancedFindActionReplace inTextView:sample.upper];
+            return sample.storage.string;
+        };
+        NSString *atTheEnd = grouped(@"aba", @"(\\X)\\b|(\\X)", 2), *inside = grouped(@"xa!", @"(?=(.)(?=\\X\\b)).|(.)", 1);
+        Check([atTheEnd isEqualToString:@"ab<a:>"] && [inside isEqualToString:@"x<:a>!"],
+              [NSString stringWithFormat:@"Replace after Find Next takes the groups of the whole text (%@, %@)", atTheEnd, inside]);
+        finder.settings.options = options;
+    }
+
     // Select All, the selection as find string, the selected text
     Check([controller performAction:TSAdvancedFindActionSelectAll inTextView:view] && view.selectedRanges.count == 3, @"Select All selects every match");
     view.selectedRange = NSMakeRange(6, 4);

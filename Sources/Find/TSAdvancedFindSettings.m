@@ -136,6 +136,7 @@ static BOOL TSIsLaterRecord(id item)
 @end
 
 @interface TSAdvancedFindSettings ()
+@property (nonatomic, readwrite) NSUInteger conditionVersion;
 @property (nonatomic, readonly) NSUserDefaults *defaults;
 @property (nonatomic, readonly, nullable) NSPasteboard *pasteboard;
 /// Advanced each time a history is cleared, so that what was started before is not noted after.
@@ -180,6 +181,8 @@ NSNotificationName const TSAdvancedFindSettingsDidChangeNotification = @"TSAdvan
 - (void)setOptions:(TSRegexFindOptions)options
 {
     BOOL changes = options != self.options;
+    if (TSRegexFindMatchingOptions(options) != TSRegexFindMatchingOptions(self.options))
+        self.conditionVersion++;
     [self.defaults setInteger:(NSInteger)options forKey:TSAdvancedFindOptionsKey];
     if (changes)
         [self settingsDidChange];
@@ -329,6 +332,8 @@ static NSArray *TSFirstItems(NSArray *items, NSUInteger count)
         changes = YES;
     }
     if (search.options != self.options) {
+        if (TSRegexFindMatchingOptions(search.options) != TSRegexFindMatchingOptions(self.options))
+            self.conditionVersion++;
         [self.defaults setInteger:(NSInteger)search.options forKey:TSAdvancedFindOptionsKey];
         changes = YES;
     }
@@ -361,6 +366,8 @@ static NSArray *TSFirstItems(NSArray *items, NSUInteger count)
 /// Keeps the find string and puts it on the find pasteboard, without a notification.
 - (void)storeFindString:(NSString *)findString
 {
+    if (![findString isEqualToString:_findString])
+        self.conditionVersion++;
     _findString = [findString copy];
     if (self.pasteboard && findString.length > 0) {
         [self.pasteboard clearContents];
@@ -388,6 +395,7 @@ static NSArray *TSFirstItems(NSArray *items, NSUInteger count)
 {
     NSString *string = [self.pasteboard stringForType:NSPasteboardTypeString];
     if (string.length > 0 && ![string isEqualToString:_findString]) {
+        self.conditionVersion++;
         _findString = [string copy];
         [self settingsDidChange];
     }

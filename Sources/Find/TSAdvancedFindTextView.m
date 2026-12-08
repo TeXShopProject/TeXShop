@@ -105,6 +105,8 @@ TSAdvancedFindController *_Nullable TSAdvancedFindControllerForFindMethod(void)
 
 static __weak NSTextView *TSTestTargetTextView;
 static __weak NSTextView *TSLastTargetTextView;
+/// The text view of the row of Find All chosen last, until a window with a find target becomes key.
+static __weak NSTextView *TSChosenTextView;
 
 + (nullable NSTextView *)testTargetTextView
 {
@@ -135,6 +137,11 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
         [center addObserverForName:NSWindowDidBecomeKeyNotification object:nil queue:nil usingBlock:note];
         [center addObserverForName:NSWindowDidResignKeyNotification object:nil queue:nil usingBlock:note];
+        [center addObserverForName:NSWindowWillCloseNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
+            NSWindow *window = notification.object;
+            if ([window isKindOfClass:[NSWindow class]])
+                [TSAdvancedFindController noteWindowWillClose:window];
+        }];
     });
 }
 
@@ -144,10 +151,34 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
 + (void)noteKeyWindowChange:(NSWindow *)window
 {
     NSTextView *target = TSFocusedTarget(window);
-    if (target)
+    if (target) {
         TSLastTargetTextView = target;
-    else if (window.canBecomeMainWindow)
+        TSChosenTextView = nil;
+    } else if (window.canBecomeMainWindow) {
         TSLastTargetTextView = nil;
+        TSChosenTextView = nil;
+    }
+}
+
+/// Closing the window of the text view of a row ends the hold on it: the panel goes back to the usual target.
++ (void)noteWindowWillClose:(NSWindow *)window
+{
+    NSTextView *chosen = TSChosenTextView;
+    if (chosen && chosen.window == window)
+        TSChosenTextView = nil;
+}
+
++ (void)noteChosenTextView:(NSTextView *)textView
+{
+    NSWindow *window = textView.window;
+    if (window.firstResponder != textView && textView.acceptsFirstResponder)
+        [window makeFirstResponder:textView];
+    TSChosenTextView = textView; // the last target stays: it is what the panel goes back to when this window closes
+}
+
++ (nullable NSTextView *)lastTargetTextView
+{
+    return TSLastTargetTextView;
 }
 
 + (nullable NSTextView *)targetTextView
@@ -157,6 +188,11 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
     NSTextView *key = TSFocusedTarget(NSApp.keyWindow);
     if (key)
         return key;
+    // After a row of Find All: its text view, or none when it left its window; never another document (a row of a
+    // log in a window closed since must not send Replace to the main window).
+    NSTextView *chosen = TSChosenTextView;
+    if (chosen)
+        return chosen.window ? chosen : nil;
     NSTextView *last = TSLastTargetTextView;
     if (last.window.isVisible)
         return last;

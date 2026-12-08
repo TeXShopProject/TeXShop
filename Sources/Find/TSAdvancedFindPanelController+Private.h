@@ -13,7 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 #define TSLocalized TSAdvancedFindLocalized
 
 /// A multi-line text field: Return finds, Tab moves on; Option-Return and Option-Tab insert the character.
-/// With `bracketScanner` (the find field with "Regular expression" on), as in CotEditor: when the caret comes right
+/// With `bracketScanner` (the find field with "Regular expression" on): when the caret comes right
 /// after a bracket, its partner is shown with the find indicator; a double-click on a bracket selects both and what
 /// is between them. Only the scanner's pairs count: not \( nor a bracket inside a class (+Coloring).
 @interface TSAdvancedFindFieldView : NSTextView
