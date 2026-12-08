@@ -67,6 +67,8 @@ MUTATIONS = {
     'the cells sit at the top of the row': ('TSMultipleReplaceRuleTable.m',
         '[control.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor]', '[control.topAnchor constraintEqualToAnchor:cell.topAnchor]'),
     'the sidebar starts narrower than the samples\' names': ('TSMultipleReplaceWindowController.m', 'static const CGFloat TSSidebarWidth = 240;', 'static const CGFloat TSSidebarWidth = 180;'),
+    'a name being renamed runs past the selection': ('TSMultipleReplaceWindowController.m',
+        'visible - MAX(self.setTable.intercellSpacing.width, 2 * leading)', 'visible - self.setTable.intercellSpacing.width'),
     'the names take a fixed width': ('TSMultipleReplaceWindowController.m', '    if (fabs(column.width - width) > 0.5)\n        column.width = width;\n', ''),
     'the list is not fitted when the table changes its size': ('TSMultipleReplaceWindowController.m',
         '    self.setTable.postsFrameChangedNotifications = YES;\n', '    self.setTable.postsFrameChangedNotifications = NO;\n'),

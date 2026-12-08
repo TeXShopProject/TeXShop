@@ -883,7 +883,8 @@ static NSTextField *_Nullable TSTextFieldIn(NSView *_Nullable view)
 
 /// The list of sets fits its visible width as it is now: the table and every row as wide as the visible list, the
 /// names taking most of it, no sideways offset or scrolling, and the selection, as AppKit draws it, inside on both
-/// ends (rounded, not cut by the edge of the sidebar).
+/// ends (rounded, not cut by the edge of the sidebar). The selected name, and so the field that renames it with its
+/// focus ring, ends as far inside the selection as it starts.
 static int CheckSetListFitsNow(TSMultipleReplaceWindowController *window, NSString *name)
 {
     // The sets' list is above the bar under it (TSListBottomBar), in the sidebar.
@@ -895,7 +896,7 @@ static int CheckSetListFitsNow(TSMultipleReplaceWindowController *window, NSStri
     NSClipView *clip = setScroll.contentView;
     NSTableColumn *column = sets.tableColumns.firstObject;
     CGFloat visible = NSWidth(clip.bounds);
-    CGFloat rowEnd = 0, selectionEnd = 0, selectionStart = visible;
+    CGFloat rowEnd = 0, selectionEnd = 0, selectionStart = visible, nameStart = -1, nameEnd = -1;
     for (NSInteger row = 0; row < sets.numberOfRows; row++) {
         NSTableRowView *rowView = [sets rowViewAtRow:row makeIfNecessary:YES];
         rowEnd = MAX(rowEnd, NSMaxX([rowView convertRect:rowView.bounds toView:clip]));
@@ -909,14 +910,22 @@ static int CheckSetListFitsNow(TSMultipleReplaceWindowController *window, NSStri
                 selectionEnd = MAX(selectionEnd, NSMaxX(frame));
                 selectionStart = MIN(selectionStart, NSMinX(frame));
             }
+        // The name, and the field a rename edits in its place with its focus ring, inside the selection.
+        NSTextField *field = TSTextFieldIn([sets viewAtColumn:0 row:row makeIfNecessary:NO]);
+        [field.superview layoutSubtreeIfNeeded];
+        NSRect fieldFrame = [field convertRect:field.bounds toView:clip];
+        nameStart = NSMinX(fieldFrame);
+        nameEnd = NSMaxX(fieldFrame);
     }
     BOOL fits = fabs(NSWidth(sets.frame) - visible) <= 0.5 && rowEnd <= visible + 0.5 && column.width >= visible - 40 && column.width <= visible
              && selectionEnd <= visible - 2 && selectionStart >= 2 && NSMinX(clip.bounds) == 0
-             && !setScroll.hasHorizontalScroller && setScroll.horizontalScrollElasticity == NSScrollElasticityNone;
+             && !setScroll.hasHorizontalScroller && setScroll.horizontalScrollElasticity == NSScrollElasticityNone
+             && (nameEnd < 0 || (nameStart >= selectionStart + 4 && nameEnd <= selectionEnd - 4
+                                 && fabs((nameStart - selectionStart) - (selectionEnd - nameEnd)) <= 1));
     if (fits)
         return 0;
-    printf("FAIL %s: the names do not fit the visible list (table %.0f, column %.0f, rows to %.0f, selection %.0f–%.0f, visible %.0f)\n",
-           name.UTF8String, NSWidth(sets.frame), column.width, rowEnd, selectionStart, selectionEnd, visible);
+    printf("FAIL %s: the names do not fit the visible list (table %.0f, column %.0f, rows to %.0f, selection %.0f–%.0f, name %.0f–%.0f, visible %.0f)\n",
+           name.UTF8String, NSWidth(sets.frame), column.width, rowEnd, selectionStart, selectionEnd, nameStart, nameEnd, visible);
     return 1;
 }
 
