@@ -29,7 +29,7 @@ If you use a 6.00 beta, RC1, RC2, RC3, RC4 or RC5 with Settings → Updates → 
 - Opening a document no longer makes its windows taller each time.
 - Settings → General → Windows When Quitting can keep the windows when TeXShop quits and open them again at the next launch, or close them, for TeXShop alone; by default it follows System Settings as before.
 - Settings → General → When Nothing Else Is Open chooses whether TeXShop creates a new document, shows the Open dialog or does nothing when it starts without a document to open or when its Dock icon is clicked while no window is open.
-- Fourteen new themes are based on the themes of CotEditor by 1024jp. A theme added to TeXShop in a new version also appears in the theme list of earlier users; a theme of their own with the same name is kept.
+- Fourteen new themes come with TeXShop. A theme added to TeXShop in a new version also appears in the theme list of earlier users; a theme of their own with the same name is kept.
 - TeXShop → Select TeXShop as Default TeX Editor asks macOS once, so only one confirmation appears. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#86](https://github.com/TeXShopProject/TeXShop/issues/86)).
 - A menu shortcut that macOS itself uses, such as Control-2 for Switch to Desktop 2, is no longer shown in the menu, where it never worked; Settings → Keyboard keeps it for the command and says which shortcut of macOS has it.
 - The hidden setting ApplePersistence is now RestoreWindows. A value written under the old name is carried over once.
@@ -120,7 +120,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - On macOS 26 and later, the source and the Preview of the single window are seen blurred under the toolbar, which is divided at the divider between them as in Mail. With the source on the right, the items of the toolbar change sides too. Reported by [MaartenS11](https://github.com/MaartenS11) ([#74](https://github.com/TeXShopProject/TeXShop/issues/74)).
 - The digits of line numbers line up, and the Matrix and LaTeX panels are easier to read in Dark Mode.
 - Comments and other colors of the bundled themes are easier to read, and footnotes are easier to tell from commands.
-- Fourteen new themes are based on the themes of CotEditor by 1024jp. A theme added to TeXShop in a new version also appears in the theme list of earlier users; a theme of their own with the same name is kept.
+- Fourteen new themes come with TeXShop. A theme added to TeXShop in a new version also appears in the theme list of earlier users; a theme of their own with the same name is kept.
 - Settings → Themes lists the themes: add, duplicate, rename, delete, restore, export and import them there.
 - Settings → Themes can set the color of the selection, and the cursor and the selection can use the system color.
 - Source → Theme gives a document a theme of its own until its windows close, and the same menu can be added to the toolbar. Such a document also has its own choice of light or dark pages in the Appearance item of its Preview. The two themes of Settings → Themes are the default themes of Light and Dark Mode. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#84](https://github.com/TeXShopProject/TeXShop/issues/84)).
