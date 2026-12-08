@@ -8,8 +8,9 @@ and names no file that does not exist (links, images, anchors). The side menus m
 chapter contents pages (Scripts/update-help-navigation.py --check). Each translated book
 has the pages of the English book: the Japanese book has its own pages on pTeX and
 encodings instead of the English page on Japan, the Spanish book has a page on its
-translation, and only the English book has the release notes (whatisnew.htm), to which
-the other books link. Every page is listed in a chapter or is one of credits, hlpIndex
+translation, and only the English book has the release notes (whatisnew.htm). Help Viewer opens one
+book, so no link leaves its own book: the other books link to the release notes on texshop.app
+instead (the Japanese book to the Japanese ones). Every page is listed in a chapter or is one of credits, hlpIndex
 and whatisnew. No page of a translated book has the content area of the English page, that is, every
 page is translated (the books of fr, it, nl, pt, pt-PT, ro and zh_CN fail here until they are).
 Reads the help files only.
@@ -54,6 +55,13 @@ MUTATIONS = {
     'untranslated': lambda files: files.__setitem__(
         ('ja', 'pgs/basic_printing.htm'), re.sub(r'<main id="content".*?</main>', lambda m: content(files[('en', 'pgs/basic_printing.htm')]) or '',
                                                 files[('ja', 'pgs/basic_printing.htm')], count=1, flags=re.S)),
+    # A link into another language's book, which Help Viewer does not open from this one (6.00 before release).
+    'cross-book': lambda files: files.__setitem__(
+        ('ja', 'TeXShop Help.html'), files[('ja', 'TeXShop Help.html')].replace(
+            'href="https://texshop.app/release-notes-ja.html"', 'href="../../en.lproj/TeXShopHelp/pgs/whatisnew.htm"', 1)),
+    # The title page of a translated book without its link to the release notes on the web site.
+    'no-release-notes': lambda files: files.__setitem__(
+        ('de', 'TeXShop Help.html'), files[('de', 'TeXShop Help.html')].replace('href="https://texshop.app/release-notes.html"', 'href="pgs/basic.htm"', 1)),
     # A link to an anchor that no page defines.
     'broken-anchor': lambda files: files.__setitem__(
         ('ja', 'pgs/basic.htm'), files[('ja', 'pgs/basic.htm')].replace('href="basic_printing.htm"', 'href="basic_printing.htm#nowhere"', 1)),
@@ -121,11 +129,18 @@ def check(files, menus_current):
                     parts.append(part)
             resolved = Path(*parts)
             match = re.match(r'([a-z_A-Z-]+)\.lproj/TeXShopHelp/(.*)', resolved.as_posix())
+            if match and match.group(1) != language:
+                failures.append(f'{where}: link into the {match.group(1)} book, which Help Viewer does not open from this one: {target}')
+                continue
             if match and (match.group(1), match.group(2)) in files:
                 if fragment and fragment not in anchors(files[(match.group(1), match.group(2))]):
                     failures.append(f'{where}: link to missing anchor {target}')
             elif not (INTERFACES / resolved).exists() or match and match.group(2).endswith(('.htm', '.html')):
                 failures.append(f'{where}: link to missing file {target}')
+    for language in LANGUAGES[1:]:
+        notes = 'https://texshop.app/release-notes-ja.html' if language == 'ja' else 'https://texshop.app/release-notes.html'
+        if f'href="{notes}"' not in files.get((language, 'TeXShop Help.html'), ''):
+            failures.append(f'{language}.lproj/TeXShopHelp/TeXShop Help.html: no link to the release notes at {notes}')
     english = pages['en'] - {'pgs/whatisnew.htm'}
     for language in LANGUAGES[1:]:
         extra, missing = OWN.get(language, (set(), set()))
