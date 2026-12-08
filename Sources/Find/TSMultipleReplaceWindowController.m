@@ -536,7 +536,8 @@ static const CGFloat TSSidebarWidth = 240;
 
 /// The column of names as wide as the visible list, whatever the width of the sidebar, and the table no wider. Again
 /// whenever the visible list or the table changes its size: as the window opens and its sets are loaded (loading
-/// tiles the table again, wider than the list), and as the sidebar is resized.
+/// tiles the table again, wider than the list), and as the sidebar is resized. The source list starts the names
+/// inside the rounded selection; they end as far inside it, so a name being edited stays within the selection.
 - (void)fitSetColumn
 {
     NSTableColumn *column = self.setTable.tableColumns.firstObject;
@@ -545,7 +546,8 @@ static const CGFloat TSSidebarWidth = 240;
         return;
     self.fittingSetColumn = YES;
     CGFloat visible = NSWidth(clip.bounds);
-    CGFloat width = MAX(column.minWidth, visible - self.setTable.intercellSpacing.width);
+    CGFloat leading = MAX(0, NSMinX([self.setTable frameOfCellAtColumn:0 row:0]));
+    CGFloat width = MAX(column.minWidth, visible - MAX(self.setTable.intercellSpacing.width, 2 * leading));
     if (fabs(column.width - width) > 0.5)
         column.width = width;
     if (fabs(NSWidth(self.setTable.frame) - visible) > 0.5)
