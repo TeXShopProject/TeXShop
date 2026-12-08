@@ -5,6 +5,8 @@ The customization lists and default sets offer one pair of page items (document
 arrows). Toolbars saved with the former arrow-only identifiers still show working
 document-arrow items. Toolbars saved with both pairs, or with the arrow-only pair,
 keep one pair under the document arrow identifiers when the window is set up.
+The image window's toolbar keeps its pair under PreviousPage and NextPage, the
+identifiers that earlier versions sharing the saved toolbar can read.
 Nothing is shown on screen and no user settings are read.
 """
 import argparse, os, plistlib, re, shutil, subprocess, sys, tempfile
@@ -16,7 +18,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=['legacy-allowed', 'legacy-default', 'no-legacy-map', 'symbol-key',
                                            'keep-duplicates', 'keep-arrow-only-ident', 'keep-last',
                                            'image-legacy-allowed', 'image-no-legacy-map', 'image-not-kept',
-                                           'image-keeps-typesetting', 'image-page-default', 'image-own-arrows'])
+                                           'image-keeps-typesetting', 'image-page-default', 'image-own-arrows',
+                                           'image-saves-new-ids'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 toolbar = (root/'Sources/Windows/TSToolbarController.m').read_text()
@@ -34,6 +37,7 @@ def span(first, last):
 
 constants = span('static NSString* \tkSourceToolbarIdentifier', 'kHtmlSearchTID              = @"HtmlSearch";')
 signatures = ['static NSString *TSPreviewPageItemKey(NSString *itemIdent)',
+              'static NSString *TSImagePageItemIdent(NSString *itemIdent)',
               'static BOOL TSIsPreviewPageButtonKey(NSString *itemKey)',
               '- (void)keepImageToolbarItems:',
               '- (NSToolbarItem*) makeToolbarItemWithItemIdentifier:(NSString*)itemIdent key:(NSString*)itemKey\n{',
@@ -106,8 +110,13 @@ elif args.mutation == 'keep-arrow-only-ident':
     assert methods.count(old) == 1
     methods = methods.replace(old, '            ;')
 elif args.mutation == 'image-legacy-allowed':
-    old = '    return @[kPreviousPageButtonTID, kNextPageButtonTID, kGotoPageTID,'
-    methods = methods.replace(old, '    return @[kPreviousPageButtonTID, kNextPageButtonTID, kPreviousPageTID, kNextPageTID, kGotoPageTID,')
+    old = '    return @[kPreviousPageTID, kNextPageTID, kGotoPageTID,'
+    assert methods.count(old) == 1
+    methods = methods.replace(old, '    return @[kPreviousPageButtonTID, kNextPageButtonTID, kGotoPageTID,')
+elif args.mutation == 'image-saves-new-ids':
+    old = 'imageToolbar ? TSImagePageItemIdent(itemIdent) : TSPreviewPageItemKey(itemIdent)'
+    assert methods.count(old) == 1
+    methods = methods.replace(old, 'TSPreviewPageItemKey(itemIdent)')
 elif args.mutation == 'image-no-legacy-map':
     old = '    if ([itemIdent isEqual: kPreviousPageTID])\n        return kPreviousPageButtonTID;'
     assert methods.count(old) == 1
@@ -240,8 +249,10 @@ int main(int argc, char **argv) { @autoreleasepool {
  NSArray *imageAllowed = [d toolbarAllowedItemIdentifiers:imageBar], *imageStandard = [d toolbarDefaultItemIdentifiers:imageBar];
  NSArray *imageLegacy = @[kPreviousPageTID, kNextPageTID], *imageCurrent = @[kPreviousPageButtonTID, kNextPageButtonTID];
  for (NSString *page in [legacy arrayByAddingObjectsFromArray:current]) Check(Count(imageAllowed, page) == 0, @"Image toolbar has no PDFKit page items");
- for (NSString *page in imageLegacy) Check(Count(imageAllowed, page) == 0 && Count(imageStandard, page) == 0, @"Image toolbar offers no second pair");
- for (NSString *page in imageCurrent) Check(Count(imageAllowed, page) == 1 && Count(imageStandard, page) == 0, @"Image toolbar offers one pair, not in its default set");
+ // Earlier versions read the same saved toolbar and open no window for PreviousPageButton or NextPageButton:
+ // the image toolbar offers its one pair under PreviousPage and NextPage.
+ for (NSString *page in imageCurrent) Check(Count(imageAllowed, page) == 0 && Count(imageStandard, page) == 0, @"Image toolbar offers no identifier earlier versions cannot read");
+ for (NSString *page in imageLegacy) Check(Count(imageAllowed, page) == 1 && Count(imageStandard, page) == 0, @"Image toolbar offers one pair, not in its default set");
  Check([imageStandard isEqual:(@[kMagnificationTID, kMouseModeTID, TSPreviewAppearanceToolbarID, NSToolbarFlexibleSpaceItemIdentifier, NSToolbarPrintItemIdentifier])],
        [NSString stringWithFormat:@"Image default set: %@", imageStandard]);
  for (NSString *gone in @[kTypesetEETID, kProgramEETID, kMacrosEETID, kTeXTID, kLaTeXTID, kBibTeXTID, kMakeIndexTID, kMetaPostTID, kMetaFontID, kSyncMarksTID])
@@ -259,12 +270,14 @@ int main(int argc, char **argv) { @autoreleasepool {
  NSString *IP = imageCurrent[0], *IN = imageCurrent[1], *ip = imageLegacy[0], *in_ = imageLegacy[1];
  NSString *M = kMagnificationTID, *O = kMouseModeTID, *PR = NSToolbarPrintItemIdentifier, *FL = NSToolbarFlexibleSpaceItemIdentifier;
  NSArray *imageCases = @[
-  @[@[ip, in_, IP, IN, M, O], @[IP, IN, M, O]],
-  @[@[IP, IN, ip, in_, M], @[IP, IN, M]],
-  @[@[ip, in_, M, PR], @[IP, IN, M, PR]],
-  @[@[M, in_, FL, IN, ip, PR], @[M, IN, FL, IP, PR]],
+  @[@[ip, in_, IP, IN, M, O], @[ip, in_, M, O]],
+  @[@[IP, IN, ip, in_, M], @[ip, in_, M]],
+  @[@[ip, in_, M, PR], @[ip, in_, M, PR]],
+  // A toolbar saved by a 6.00 prerelease with the new identifiers goes back to those earlier versions read.
+  @[@[IP, IN, M, PR], @[ip, in_, M, PR]],
+  @[@[M, in_, FL, IN, ip, PR], @[M, in_, FL, ip, PR]],
   // Items it no longer offers leave it: typesetting, macros, sync marks.
-  @[@[kTeXTID, ip, kTypesetEETID, M, kSyncMarksTID, IP, kMacrosEETID], @[IP, M]],
+  @[@[kTeXTID, ip, kTypesetEETID, M, kSyncMarksTID, IP, kMacrosEETID], @[ip, M]],
   @[@[kLaTeXTID, kBibTeXTID, kMakeIndexTID, kMetaPostTID, kMetaFontID, kProgramEETID, O], @[O]],
   @[@[M, O, TSPreviewAppearanceToolbarID, FL, PR], @[M, O, TSPreviewAppearanceToolbarID, FL, PR]],
  ];
