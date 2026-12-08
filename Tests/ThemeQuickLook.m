@@ -269,6 +269,33 @@ static NSEvent *Arrow(NSWindow *window, BOOL down)
     return Key(window, [NSString stringWithCharacters:&c length:1], down ? 125 : 126, NSEventModifierFlagNumericPad | NSEventModifierFlagFunction, NO);
 }
 
+// NSTableView's own scrollRowToVisible:, counted while it is replaced: the theme list must not go back to it.
+static NSUInteger systemRowScrolls;
+static IMP systemScrollRowToVisible;
+static void CountedScrollRowToVisible(NSTableView *table, SEL selector, NSInteger row)
+{
+    systemRowScrolls++;
+    ((void (*)(id, SEL, NSInteger))systemScrollRowToVisible)(table, selector, row);
+}
+
+static void CountSystemRowScrolls(BOOL count)
+{
+    Method method = class_getInstanceMethod(NSTableView.class, @selector(scrollRowToVisible:));
+    CHECK(method != NULL, @"NSTableView scrolls to a row");
+    if (count) {
+        systemRowScrolls = 0;
+        systemScrollRowToVisible = method_setImplementation(method, (IMP)CountedScrollRowToVisible);
+    } else {
+        method_setImplementation(method, systemScrollRowToVisible);
+    }
+}
+
+static NSEvent *HeldArrow(NSWindow *window, BOOL down)
+{
+    unichar c = down ? NSDownArrowFunctionKey : NSUpArrowFunctionKey;
+    return Key(window, [NSString stringWithCharacters:&c length:1], down ? 125 : 126, NSEventModifierFlagNumericPad | NSEventModifierFlagFunction, YES);
+}
+
 // Makes a press or a release of the mouse button the application's current event, without sending it anywhere.
 static NSEvent *Mouse(NSEventType type, NSInteger number)
 {
@@ -619,7 +646,7 @@ static void CheckFont(Owner *owner, NSString *folder)
         anchorWindow.releasedWhenClosed = NO;
         NSView *anchorView = anchorWindow.contentView;
         NSRect anchorOnScreen = [anchorWindow convertRectToScreen:[anchorView convertRect:anchorView.bounds toView:nil]];
-        NSSize room = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX) besideRect:anchorOnScreen inScreenFrame:main.visibleFrame];
+        NSSize room = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX) besideRect:anchorOnScreen inScreenFrame:(anchorWindow.screen ?: main).visibleFrame];
         [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Courier" size:12]] forKey:DocumentFontKey];
         CGFloat wide = ceil(12 * 1.3 * room.width / Sample(owner, theme).frame.size.width);
         for (NSNumber *points in @[@12, @(wide)]) {
@@ -1208,6 +1235,32 @@ static void CheckList(NSString *folder, NSString *bundled)
     [table keyDown:Arrow(window, NO)];
     CheckClosed(list, @"after an arrow key with nothing shown");
     CHECK(table.selectedRow == (NSInteger)titles.count - 3, @"the arrow key still selects");
+    // An arrow key held down: the list scrolls to the selected row at once, as Finder's list view does, so the row is
+    // in sight after every repeat of the key before the run loop runs again. With the system's scroll animation the
+    // selection outran the scroll and the list stopped with the selected row out of sight.
+    // A window kept off screen does not animate scrolling, so the list's own way of scrolling is checked too: the
+    // table puts a row in sight itself, as the menu shortcut list does, and not with NSTableView's animated scroll.
+    CHECK(class_getMethodImplementation(table.class, @selector(scrollRowToVisible:)) != class_getMethodImplementation(NSTableView.class, @selector(scrollRowToVisible:)),
+          @"the theme list scrolls to a row at once, without the system's scroll animation");
+    CHECK(!NSEqualRects(table.visibleRect, table.bounds), @"the list is longer than its view");
+    CountSystemRowScrolls(YES);
+    for (NSInteger row = table.selectedRow - 1; row >= 0; row--) {
+        [table keyDown:HeldArrow(window, NO)];
+        CHECK(table.selectedRow == row && NSContainsRect(NSInsetRect(table.visibleRect, 0, -0.5), [table rectOfRow:row]),
+              @"the up arrow held: row %ld selected and in sight at once (%ld, %@ in %@)", (long)row, (long)table.selectedRow,
+              NSStringFromRect([table rectOfRow:row]), NSStringFromRect(table.visibleRect));
+    }
+    for (NSInteger row = 1; row < (NSInteger)titles.count; row++) {
+        [table keyDown:HeldArrow(window, YES)];
+        CHECK(table.selectedRow == row && NSContainsRect(NSInsetRect(table.visibleRect, 0, -0.5), [table rectOfRow:row]),
+              @"the down arrow held: row %ld selected and in sight at once (%ld, %@ in %@)", (long)row, (long)table.selectedRow,
+              NSStringFromRect([table rectOfRow:row]), NSStringFromRect(table.visibleRect));
+    }
+    CountSystemRowScrolls(NO);
+    CHECK(systemRowScrolls == 0, @"the held arrow keys never scrolled with NSTableView's own animated scroll (%lu times)", (unsigned long)systemRowScrolls);
+    CheckClosed(list, @"after arrow keys held with nothing shown");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:titles.count - 3] byExtendingSelection:NO];
+    [table scrollRowToVisible:(NSInteger)titles.count - 3];
 
     // Scrolling the list moves the sample with its row, as it is: the same popover and the same view, not read again
     // from the file, beside the row where it is now. The sample closes when its row has left the view.
@@ -1862,6 +1915,30 @@ static void CheckOuterScrolling(NSString *bundled, NSString *scratch)
     [clip scrollToPoint:NSMakePoint(0, clip.bounds.origin.y - 30)];
     [pane reflectScrolledClipView:clip];
     CheckClosed(list, @"after the pane scrolled row 0 out of view by hand");
+
+    // Without a sample, the pane hides the first rows of the list and part of the next: an up arrow held down brings
+    // each row it selects into view in the pane too, at once, and shows no sample.
+    [inner scrollToPoint:NSZeroPoint];
+    [table.enclosingScrollView reflectScrolledClipView:inner];
+    cutPane(3, 10);
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:3] byExtendingSelection:NO];
+    CHECK(NSHeight(RowRect(list, list.titles[3])) == 14 && NSIsEmptyRect(RowRect(list, list.titles[2])) && list.preview.shownTitle == nil,
+          @"rows 0 to 2 are hidden by the pane, and part of row 3, with no sample");
+    for (NSInteger row = 2; row >= 0; row--) {
+        [table keyDown:HeldArrow(window, NO)];
+        CHECK(table.selectedRow == row && NSHeight(RowRect(list, list.titles[(NSUInteger)row])) == 24,
+              @"the up arrow held without a sample: row %ld selected and in view in the pane at once: %@", (long)row,
+              NSStringFromRect(RowRect(list, list.titles[(NSUInteger)row])));
+        CheckClosed(list, [NSString stringWithFormat:@"after the up arrow held to row %ld without a sample", (long)row]);
+    }
+    // A key that leaves the selection where it is (the up arrow on row 0) does not scroll the pane, also when the pane
+    // hides part of the row.
+    cutPane(0, 10);
+    CHECK(NSHeight(RowRect(list, list.titles[0])) == 14, @"the pane hides part of row 0: %@", NSStringFromRect(RowRect(list, list.titles[0])));
+    NSPoint paneAtTop = clip.bounds.origin;
+    [table keyDown:HeldArrow(window, NO)];
+    CHECK(table.selectedRow == 0 && NSEqualPoints(clip.bounds.origin, paneAtTop) && NSHeight(RowRect(list, list.titles[0])) == 14,
+          @"the up arrow on row 0 leaves the pane where it is");
     [list.view removeFromSuperview];
 }
 
