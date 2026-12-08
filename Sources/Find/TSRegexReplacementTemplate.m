@@ -218,35 +218,54 @@ static void TSICUPieces(NSString *s, NSUInteger groups, NS_NOESCAPE TSRegexRepla
     }
 }
 
-/// CotEditor's unescaping, before the template is read: \0 \t \n \r \" \' become the characters they stand for, from
-/// left to right; `\\` stays `\\`, so that the template still reads it as one backslash. `places` gets, for each unit
-/// of the result, the range of the string it comes from.
-static NSString *TSUnescapedTemplate(NSString *s, NSMutableData *places)
+/// "Unescape replacement string", done before the template reads the string: reading from the left, \0 \t \n \r \"
+/// and \' each become the one character they name (NUL, tab, LF, CR, a double and a single quote). Two backslashes
+/// in a row are passed on as two, so that the template still reads them as one backslash; any other backslash is
+/// passed on as it is. `origins` gets one NSRange for each UTF-16 unit of the result: the units of `string` it stands
+/// for, two for a character made from an escape and one otherwise.
+static NSString *TSResolveSimpleEscapes(NSString *string, NSMutableData *origins)
 {
-    NSMutableString *result = [NSMutableString stringWithCapacity:s.length];
-    void (^add)(NSString *, NSRange) = ^(NSString *units, NSRange from) {
-        [result appendString:units];
-        for (NSUInteger k = 0; k < units.length; k++)
-            [places appendBytes:&from length:sizeof from];
+    NSUInteger length = string.length;
+    NSMutableData *sourceData = [NSMutableData dataWithLength:length * sizeof(unichar)];
+    unichar *source = sourceData.mutableBytes;
+    [string getCharacters:source range:NSMakeRange(0, length)];
+    NSMutableData *resultData = [NSMutableData dataWithCapacity:length * sizeof(unichar)];
+    void (^put)(unichar, NSUInteger, NSUInteger) = ^(unichar unit, NSUInteger from, NSUInteger count) {
+        NSRange origin = NSMakeRange(from, count);
+        [resultData appendBytes:&unit length:sizeof unit];
+        [origins appendBytes:&origin length:sizeof origin];
     };
-    NSUInteger length = s.length;
-    for (NSUInteger i = 0; i < length; i++) {
-        unichar c = [s characterAtIndex:i];
-        unichar n = i + 1 < length ? [s characterAtIndex:i + 1] : 0;
-        if (c != '\\' || !(n == '0' || n == 't' || n == 'n' || n == 'r' || n == '"' || n == '\'' || n == '\\')) {
-            add(TSCharacter(c), NSMakeRange(i, 1));
+    NSUInteger index = 0;
+    while (index < length) {
+        unichar unit = source[index];
+        if (unit != '\\' || index + 1 == length) {
+            put(unit, index, 1);
+            index++;
             continue;
         }
-        if (n == '\\') {
-            add(@"\\", NSMakeRange(i, 1));
-            add(@"\\", NSMakeRange(i + 1, 1));
-        } else {
-            unichar character = n == '0' ? 0 : n == 't' ? '\t' : n == 'n' ? '\n' : n == 'r' ? '\r' : n;
-            add(TSCharacter(character), NSMakeRange(i, 2));
+        unichar resolved;
+        switch (source[index + 1]) {
+            case '0': resolved = 0; break;
+            case 't': resolved = '\t'; break;
+            case 'n': resolved = '\n'; break;
+            case 'r': resolved = '\r'; break;
+            case '"': resolved = '"'; break;
+            case '\'': resolved = '\''; break;
+            case '\\':
+                // Kept for the template, each with its own place, and not read again as the start of an escape.
+                put('\\', index, 1);
+                put('\\', index + 1, 1);
+                index += 2;
+                continue;
+            default:
+                put(unit, index, 1);
+                index++;
+                continue;
         }
-        i++;
+        put(resolved, index, 2);
+        index += 2;
     }
-    return result;
+    return [NSString stringWithCharacters:resultData.bytes length:resultData.length / sizeof(unichar)];
 }
 
 + (void)enumeratePiecesOfString:(NSString *)string syntax:(TSRegexReplacementSyntax)syntax options:(TSRegexFindOptions)options
@@ -260,7 +279,7 @@ static NSString *TSUnescapedTemplate(NSString *s, NSMutableData *places)
     if ((options & TSRegexFindUnescapesReplacement) != 0) {
         // Read after the unescaping, each piece then given the place in the string as written that it comes from.
         NSMutableData *places = [NSMutableData data];
-        NSString *unescaped = TSUnescapedTemplate(normalized, places);
+        NSString *unescaped = TSResolveSimpleEscapes(normalized, places);
         const NSRange *from = places.bytes;
         TSICUPieces(unescaped, groups, ^(TSRegexReplacementPieceKind kind, NSRange range, NSString *text, NSUInteger group) {
             if (kind != TSRegexReplacementPieceText) {

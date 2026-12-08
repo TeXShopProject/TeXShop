@@ -16,6 +16,9 @@ NS_SWIFT_NAME(RegexFindPattern)
 @property (nonatomic, readonly) NSUInteger numberOfCaptureGroups;
 /// The names of the named groups, in the order they appear in the pattern.
 @property (nonatomic, readonly, copy) NSArray<NSString *> *captureGroupNames;
+/// A result of the regular expression with the match and groups `ranges` (as a search gave them), for a replacement
+/// template; nil for plain text.
+- (nullable NSTextCheckingResult *)resultWithRanges:(NSArray<NSValue *> *)ranges;
 
 /// Compiles the find string. Fails with TSRegexFindErrorEmptyFindString or TSRegexFindErrorInvalidPattern.
 - (nullable instancetype)initWithFindString:(NSString *)findString options:(TSRegexFindOptions)options error:(NSError **)error NS_DESIGNATED_INITIALIZER;

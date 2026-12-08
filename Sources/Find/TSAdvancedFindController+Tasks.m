@@ -3,6 +3,7 @@
 // meanwhile, and the result is applied in one step at the end.
 #import "TSAdvancedFindController+Private.h"
 #import "TSAdvancedFindTextView.h"
+#import "TSAdvancedFindMatchCache.h"
 
 #define TSLocalized TSAdvancedFindLocalized
 
@@ -721,7 +722,7 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
 /// Replace All, undone at once.
 - (BOOL)replaceAllInTextView:(NSTextView *)textView inSelection:(BOOL)inSelection
 {
-    TSRegexTextFind *find = [self textFindForTextView:textView inSelection:inSelection quiet:NO];
+    TSRegexSearch *find = [self searchForTextView:textView inSelection:inSelection quiet:NO];
     if (!find)
         return NO; // already beeped and reported
     TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:self.settings.replaceString pattern:find.pattern
@@ -733,17 +734,33 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
     [self runTaskNamed:TSLocalized(@"AdvancedFind.ReplaceAll", @"Replace All") inTextView:textView work:^id _Nullable(TSAdvancedFindTask *task) {
         task.message = searching;
         // How far the search has come, and the matches found so far
-        return [find replaceAllWithTemplate:template cancellation:task.cancellation progress:^(double fraction, NSUInteger count) {
+        NSError *error = nil;
+        TSRegexReplaceAllResult *result = [find replaceEveryMatchWithTemplate:template cancellation:task.cancellation progress:^(double fraction, NSUInteger count) {
             task.progress = fraction;
             task.message = [NSString localizedStringWithFormat:format, (unsigned long)count];
-        }];
-    } completion:^(TSRegexReplaceAllResult *_Nullable found) {
-        if (!found)
+        } error:&error];
+        // A result that could not be made in full is handed back as its reason, and the text is left alone.
+        return result ?: error;
+    } completion:^(id _Nullable found) {
+        if ([found isKindOfClass:NSError.class]) {
+            self.beepHandler();
+            [self report:((NSError *)found).localizedDescription isError:YES];
+            return;
+        }
+        if (![found isKindOfClass:TSRegexReplaceAllResult.class])
             return;
         TSRegexReplaceAllResult *result = found;
         if (result.numberOfMatches == 0) {
             self.beepHandler();
             [self report:TSLocalized(@"AdvancedFind.NotFound", @"Not found") isError:NO];
+            return;
+        }
+        // Matches whose replacements give back the very characters they had: the text, the selection and the undo
+        // stack stay as they are, and the number of matches takes the place of the status before.
+        if (result.replacements.count == 0) {
+            [self.settings noteSearch:search];
+            NSString *foundFormat = TSLocalized(@"AdvancedFind.Found", @"%lu found");
+            [self report:[NSString stringWithFormat:foundFormat, (unsigned long)result.numberOfMatches] isError:NO];
             return;
         }
         // Rewriting a scope makes NSLayoutManager resize the text view and scroll a stale range into view, so the
@@ -800,7 +817,7 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
 /// text is not highlighted: that is "Highlight All".
 - (BOOL)findAllInTextView:(NSTextView *)textView
 {
-    TSRegexTextFind *find = [self textFindForTextView:textView inSelection:self.settings.inSelection quiet:NO];
+    TSRegexSearch *find = [self searchForTextView:textView inSelection:self.settings.inSelection quiet:NO];
     NSTextStorage *storage = textView.textStorage;
     if (!find || !storage)
         return NO; // already beeped and reported
@@ -824,6 +841,20 @@ static void TSRegisterPlaceUndo(NSUndoManager *undo, NSTextView *view,
             self.beepHandler();
             [self report:TSLocalized(@"AdvancedFind.NotFound", @"Not found") isError:NO];
             return;
+        }
+        // The matches of the whole text, unchanged since: Find Next and a row of the list go on with them.
+        if (!find.isInSelection && edits.count == 0) {
+            NSUInteger groupCount = find.pattern.numberOfCaptureGroups;
+            NSMutableArray<NSValue *> *ranges = [NSMutableArray arrayWithCapacity:items.count];
+            NSMutableData *groups = [NSMutableData dataWithCapacity:items.count * groupCount * sizeof(NSRange)];
+            for (TSAdvancedFindResultItem *item in items) {
+                [ranges addObject:item.foundRanges.firstObject ?: [NSValue valueWithRange:item.currentRange]];
+                for (NSUInteger k = 1; k <= groupCount; k++) {
+                    NSRange group = k < item.foundRanges.count ? item.foundRanges[k].rangeValue : NSMakeRange(NSNotFound, 0);
+                    [groups appendBytes:&group length:sizeof group];
+                }
+            }
+            [[TSAdvancedFindMatchCache cacheForTextStorage:storage] setMatches:ranges groupRanges:groups forKey:TSMatchCacheKey(find)];
         }
         TSAdvancedFindResults *results = [[TSAdvancedFindResults alloc] initWithTextStorage:storage find:find findString:findString items:items];
         [results followEdits:edits];

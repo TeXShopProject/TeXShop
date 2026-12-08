@@ -71,18 +71,18 @@ static const NSUInteger TSBeforeLength = 30, TSShownLength = 250;
 @interface TSAdvancedFindResults ()
 @property (nonatomic, readwrite, copy) NSArray<TSAdvancedFindResultItem *> *items;
 @property (nonatomic, readwrite, copy, nullable) NSArray<NSValue *> *scopeRanges;
-@property (nonatomic, copy, nullable) NSString *lineEnding;
+@property (nonatomic, readwrite, copy, nullable) NSString *lineEnding;
 @property (nonatomic, strong, nullable) TSLineStarts *lines;
 /// Counts the edits; a search whose text has been edited since is dropped.
 @property (nonatomic) NSUInteger editCount;
-@property (nonatomic) BOOL editedSinceSearch;
+@property (nonatomic, readwrite) BOOL editedSinceSearch;
 /// The newest search; an older one stops (read from the search's queue, hence atomic).
 @property (atomic) NSUInteger searchGeneration;
 @end
 
 @implementation TSAdvancedFindResults
 
-+ (nullable NSArray<TSAdvancedFindResultItem *> *)itemsOfFind:(TSRegexTextFind *)find
++ (nullable NSArray<TSAdvancedFindResultItem *> *)itemsOfFind:(TSRegexSearch *)find
                                                   cancellation:(nullable BOOL (^)(void))isCancelled
                                                       progress:(nullable void (^)(double fraction, NSUInteger count))progress
 {
@@ -98,13 +98,13 @@ static const NSUInteger TSBeforeLength = 30, TSShownLength = 250;
     return matches;
 }
 
-- (instancetype)initWithTextStorage:(NSTextStorage *)storage find:(TSRegexTextFind *)find findString:(NSString *)findString
+- (instancetype)initWithTextStorage:(NSTextStorage *)storage find:(TSRegexSearch *)find findString:(NSString *)findString
 {
     return [self initWithTextStorage:storage find:find findString:findString
                                items:[TSAdvancedFindResults itemsOfFind:find cancellation:nil progress:nil] ?: @[]];
 }
 
-- (instancetype)initWithTextStorage:(NSTextStorage *)storage find:(TSRegexTextFind *)find findString:(NSString *)findString
+- (instancetype)initWithTextStorage:(NSTextStorage *)storage find:(TSRegexSearch *)find findString:(NSString *)findString
                               items:(NSArray<TSAdvancedFindResultItem *> *)items
 {
     if ((self = [super init])) {
@@ -112,7 +112,7 @@ static const NSUInteger TSBeforeLength = 30, TSShownLength = 250;
         _findString = [findString copy];
         _pattern = find.pattern;
         _lineEnding = [find.lineEnding copy];
-        _scopeRanges = find.isInSelection ? [find.scopeRanges copy] : nil;
+        _scopeRanges = find.isInSelection ? [find.searchRanges copy] : nil;
         _liveUpdateDelay = 0.3;
         _items = [items copy];
         // Before the edit is processed, as TSAdvancedFindHighlights: afterwards the text storage has widened the edited
@@ -171,13 +171,13 @@ static const NSUInteger TSBeforeLength = 30, TSShownLength = 250;
     __weak typeof(self) weakSelf = self;
     BOOL (^isCancelled)(void) = ^BOOL { TSAdvancedFindResults *results = weakSelf; return !results || results.searchGeneration != generation; };
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        TSRegexTextFind *find = [[TSRegexTextFind alloc] initWithString:string pattern:pattern lineEnding:lineEnding
-                                                         selectedRanges:selection inSelection:inSelection error:NULL];
+        TSRegexSearch *find = [[TSRegexSearch alloc] initWithString:string pattern:pattern lineEnding:lineEnding
+                                                     selectedRanges:selection inSelection:inSelection error:NULL];
         // An emptied scope finds nothing.
         NSArray<TSAdvancedFindResultItem *> *_Nullable items = @[];
         if (find != nil) {
-            TSRegexTextFind *textFind = find;
-            items = [TSAdvancedFindResults itemsOfFind:textFind cancellation:isCancelled progress:nil];
+            TSRegexSearch *search = find;
+            items = [TSAdvancedFindResults itemsOfFind:search cancellation:isCancelled progress:nil];
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             TSAdvancedFindResults *results = weakSelf;

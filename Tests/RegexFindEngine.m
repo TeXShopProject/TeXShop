@@ -1,10 +1,28 @@
 // The engine of the Advanced Find panel: patterns, replacement strings in the ICU and OgreKit
 // syntaxes, next/previous search, replace all and multiple replacement. Foundation only; nothing is displayed.
 #import <Foundation/Foundation.h>
-#import "TSRegexTextFind.h"
+#import "TSRegexSearch.h"
 #import "TSRegexMultipleReplace.h"
 
 static int failures;
+static void *_Nullable NoMemory(size_t size)
+{
+    return NULL;
+}
+
+/// Memory for new texts, counted; and the memory given back unfinished, counted too.
+static NSUInteger allocations, givenBack;
+static void *_Nullable CountedMemory(size_t size)
+{
+    allocations++;
+    return malloc(size);
+}
+static void CountedGiveBack(void *pointer)
+{
+    givenBack++;
+    free(pointer);
+}
+
 static void Check(BOOL ok, NSString *name)
 {
     if (!ok) {
@@ -27,9 +45,9 @@ static NSString *Matches(NSString *find, TSRegexFindOptions options, NSString *t
     TSRegexFindPattern *pattern = Pattern(find, options);
     if (!pattern)
         return @"<error>";
-    TSRegexTextFind *finder = [[TSRegexTextFind alloc] initWithString:text pattern:pattern selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
+    TSRegexSearch *finder = [[TSRegexSearch alloc] initWithString:text pattern:pattern selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
     NSMutableArray *parts = [NSMutableArray array];
-    for (NSValue *value in [finder matchRangesWithCancellation:nil])
+    for (NSValue *value in [finder findAllWithCancellation:nil])
         [parts addObject:[text substringWithRange:value.rangeValue]];
     return [parts componentsJoinedByString:@"|"];
 }
@@ -39,9 +57,9 @@ static NSString *ReplaceAll(NSString *find, TSRegexFindOptions options, NSString
     TSRegexFindPattern *pattern = Pattern(find, options);
     if (!pattern)
         return @"<error>";
-    TSRegexTextFind *finder = [[TSRegexTextFind alloc] initWithString:text pattern:pattern selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
+    TSRegexSearch *finder = [[TSRegexSearch alloc] initWithString:text pattern:pattern selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
     TSRegexReplacementTemplate *template = [[TSRegexReplacementTemplate alloc] initWithString:replace pattern:pattern syntax:syntax];
-    TSRegexReplaceAllResult *result = [finder replaceAllWithTemplate:template cancellation:nil];
+    TSRegexReplaceAllResult *result = [finder replaceEveryMatchWithTemplate:template cancellation:nil];
     NSMutableString *output = [text mutableCopy];
     for (TSRegexFindReplacement *replacement in result.replacements.reverseObjectEnumerator)
         [output replaceCharactersInRange:replacement.range withString:replacement.string];
@@ -299,7 +317,7 @@ static void CompareLineEndings(NSUInteger count, uint32_t seed)
         NSString *lineEnding = lineEndings[(state >> 16) % lineEndings.count];
         NSString *expected = [regex stringByReplacingMatchesInString:text options:0 range:NSMakeRange(0, text.length)
                                                          withTemplate:[NSRegularExpression escapedTemplateForString:lineEnding]];
-        NSString *actual = TSRegexStringByReplacingLineEndings(text, lineEnding);
+        NSString *actual = TSRegexStringWithLineEnding(text, lineEnding);
         if (![actual isEqualToString:expected] && mismatches++ < 5)
             printf("FAIL line endings %s in %s: got %s, expected %s\n", Shown(lineEnding), Shown(text), Shown(actual), Shown(expected));
     }
@@ -398,6 +416,9 @@ int main(void)
         // An edge that is not a word character needs no boundary.
         ExpectMatches(@"-a", T | TSRegexFindWholeWord, @"x-a x-ab --a", @"-a|-a");
         ExpectMatches(@"a-", T | TSRegexFindWholeWord, @"a-x ba- a--", @"a-|a-");
+        // A combining mark belongs to the character before it, even at the edge of the text, where there is none.
+        ExpectMatches(@"́", T | TSRegexFindWholeWord, @"́ a", @"");
+        ExpectMatches(@"a", T | TSRegexFindWholeWord, @"á a あa a。 _a a_", @"a|a");
         ExpectMatches(@"foo bar", T | TSRegexFindDelimitByWhitespace, @"bar foo foobar", @"bar|foo|foo|bar");
         ExpectMatches(@"a ab", T | TSRegexFindDelimitByWhitespace, @"ab", @"ab");
         ExpectMatches(@"A", T | TSRegexFindIgnoreCase, @"aA", @"a|A");
@@ -414,87 +435,213 @@ int main(void)
         Check([[TSRegexFindPattern alloc] initWithFindString:@" \n" options:T | TSRegexFindDelimitByWhitespace error:&error] == nil && error.code == TSRegexFindErrorEmptyFindString, @"only whitespace has no word to find");
         TSRegexFindPattern *x = Pattern(@"x", R);
         error = nil;
-        Check([[TSRegexTextFind alloc] initWithString:@"x" pattern:x selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:YES error:&error] == nil && error.code == TSRegexFindErrorEmptySelection, @"an empty selection cannot be searched in");
+        Check([[TSRegexSearch alloc] initWithString:@"x" pattern:x selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:YES error:&error] == nil && error.code == TSRegexFindErrorEmptySelection, @"an empty selection cannot be searched in");
 
         // Next and previous match, wrapping.
         NSString *text = @"x1 x2 x3";
         NSArray<NSValue *> *(^matchesFrom)(NSRange) = ^(NSRange selection) {
-            TSRegexTextFind *f = [[TSRegexTextFind alloc] initWithString:text pattern:Pattern(@"x\\d", R) selectedRanges:@[[NSValue valueWithRange:selection]] inSelection:NO error:NULL];
-            return [f matchRangesWithCancellation:nil];
+            TSRegexSearch *f = [[TSRegexSearch alloc] initWithString:text pattern:Pattern(@"x\\d", R) selectedRanges:@[[NSValue valueWithRange:selection]] inSelection:NO error:NULL];
+            return [f findAllWithCancellation:nil];
         };
-        TSRegexTextFind *(^finderAt)(NSRange) = ^(NSRange selection) {
-            return [[TSRegexTextFind alloc] initWithString:text pattern:Pattern(@"x\\d", R) selectedRanges:@[[NSValue valueWithRange:selection]] inSelection:NO error:NULL];
+        TSRegexSearch *(^finderAt)(NSRange) = ^(NSRange selection) {
+            return [[TSRegexSearch alloc] initWithString:text pattern:Pattern(@"x\\d", R) selectedRanges:@[[NSValue valueWithRange:selection]] inSelection:NO error:NULL];
         };
         BOOL wrapped = NO;
         NSArray *all = matchesFrom(NSMakeRange(0, 0));
-        Check(NSEqualRanges([finderAt(NSMakeRange(3, 2)) nextMatchInRanges:all forward:YES includingSelection:NO wraps:YES wrapped:&wrapped], NSMakeRange(6, 2)) && !wrapped, @"next after the selected match");
-        Check(NSEqualRanges([finderAt(NSMakeRange(6, 2)) nextMatchInRanges:all forward:YES includingSelection:NO wraps:YES wrapped:&wrapped], NSMakeRange(0, 2)) && wrapped, @"next wraps to the top");
-        Check([finderAt(NSMakeRange(6, 2)) nextMatchInRanges:all forward:YES includingSelection:NO wraps:NO wrapped:&wrapped].location == NSNotFound, @"next stops at the end without wrapping");
-        Check(NSEqualRanges([finderAt(NSMakeRange(3, 2)) nextMatchInRanges:all forward:NO includingSelection:NO wraps:YES wrapped:&wrapped], NSMakeRange(0, 2)) && !wrapped, @"previous before the selected match");
-        Check(NSEqualRanges([finderAt(NSMakeRange(0, 2)) nextMatchInRanges:all forward:NO includingSelection:NO wraps:YES wrapped:&wrapped], NSMakeRange(6, 2)) && wrapped, @"previous wraps to the bottom");
-        Check(NSEqualRanges([finderAt(NSMakeRange(3, 2)) nextMatchInRanges:all forward:YES includingSelection:YES wraps:YES wrapped:&wrapped], NSMakeRange(3, 2)), @"incremental search keeps the selected match");
-        TSRegexTextFind *empty = [[TSRegexTextFind alloc] initWithString:@"ab" pattern:Pattern(@"x*", R) selectedRanges:@[[NSValue valueWithRange:NSMakeRange(1, 0)]] inSelection:NO error:NULL];
-        Check(NSEqualRanges([empty nextMatchInRanges:[empty matchRangesWithCancellation:nil] forward:YES includingSelection:NO wraps:YES wrapped:&wrapped], NSMakeRange(2, 0)), @"an empty match at the caret is passed over");
+        Check(NSEqualRanges([finderAt(NSMakeRange(3, 2)) rangeToSelectAmongMatches:all forward:YES acceptsSelection:NO wrapAround:YES didWrap:&wrapped], NSMakeRange(6, 2)) && !wrapped, @"next after the selected match");
+        Check(NSEqualRanges([finderAt(NSMakeRange(6, 2)) rangeToSelectAmongMatches:all forward:YES acceptsSelection:NO wrapAround:YES didWrap:&wrapped], NSMakeRange(0, 2)) && wrapped, @"next wraps to the top");
+        Check([finderAt(NSMakeRange(6, 2)) rangeToSelectAmongMatches:all forward:YES acceptsSelection:NO wrapAround:NO didWrap:&wrapped].location == NSNotFound, @"next stops at the end without wrapping");
+        Check(NSEqualRanges([finderAt(NSMakeRange(3, 2)) rangeToSelectAmongMatches:all forward:NO acceptsSelection:NO wrapAround:YES didWrap:&wrapped], NSMakeRange(0, 2)) && !wrapped, @"previous before the selected match");
+        Check(NSEqualRanges([finderAt(NSMakeRange(0, 2)) rangeToSelectAmongMatches:all forward:NO acceptsSelection:NO wrapAround:YES didWrap:&wrapped], NSMakeRange(6, 2)) && wrapped, @"previous wraps to the bottom");
+        Check(NSEqualRanges([finderAt(NSMakeRange(3, 2)) rangeToSelectAmongMatches:all forward:YES acceptsSelection:YES wrapAround:YES didWrap:&wrapped], NSMakeRange(3, 2)), @"incremental search keeps the selected match");
+        TSRegexSearch *empty = [[TSRegexSearch alloc] initWithString:@"ab" pattern:Pattern(@"x*", R) selectedRanges:@[[NSValue valueWithRange:NSMakeRange(1, 0)]] inSelection:NO error:NULL];
+        Check(NSEqualRanges([empty rangeToSelectAmongMatches:[empty findAllWithCancellation:nil] forward:YES acceptsSelection:NO wrapAround:YES didWrap:&wrapped], NSMakeRange(2, 0)), @"an empty match at the caret is passed over");
 
         // Selection scope and replace in selection.
-        TSRegexTextFind *scoped = [[TSRegexTextFind alloc] initWithString:@"aa|aa|aa" pattern:Pattern(@"a", R)
+        TSRegexSearch *scoped = [[TSRegexSearch alloc] initWithString:@"aa|aa|aa" pattern:Pattern(@"a", R)
                                                            selectedRanges:@[[NSValue valueWithRange:NSMakeRange(6, 2)], [NSValue valueWithRange:NSMakeRange(0, 2)]] inSelection:YES error:NULL];
-        TSRegexReplaceAllResult *scopedResult = [scoped replaceAllWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"bbb" pattern:scoped.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:nil];
+        TSRegexReplaceAllResult *scopedResult = [scoped replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"bbb" pattern:scoped.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:nil];
         Check(scopedResult.numberOfMatches == 4 && scopedResult.replacements.count == 2, @"replace all in two selections");
         Check([scopedResult.selectedRanges isEqual:@[[NSValue valueWithRange:NSMakeRange(0, 6)], [NSValue valueWithRange:NSMakeRange(10, 6)]]], @"selections follow the replaced text");
-        TSRegexTextFind *lookaround = [[TSRegexTextFind alloc] initWithString:@"xa ya" pattern:Pattern(@"(?<=x)a", R)
+        TSRegexSearch *lookaround = [[TSRegexSearch alloc] initWithString:@"xa ya" pattern:Pattern(@"(?<=x)a", R)
                                                                selectedRanges:@[[NSValue valueWithRange:NSMakeRange(1, 1)]] inSelection:YES error:NULL];
-        Check([lookaround matchRangesWithCancellation:nil].count == 1, @"look-behind sees the text before the selection");
-        TSRegexTextFind *lookahead = [[TSRegexTextFind alloc] initWithString:@"ab" pattern:Pattern(@"a(?=b)", R)
+        Check([lookaround findAllWithCancellation:nil].count == 1, @"look-behind sees the text before the selection");
+        TSRegexSearch *lookahead = [[TSRegexSearch alloc] initWithString:@"ab" pattern:Pattern(@"a(?=b)", R)
                                                               selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 1)]] inSelection:YES error:NULL];
-        Check([lookahead matchRangesWithCancellation:nil].count == 1, @"look-ahead sees the text after the selection");
-        TSRegexTextFind *boundary = [[TSRegexTextFind alloc] initWithString:@"concat" pattern:Pattern(@"\\bcat", R)
+        Check([lookahead findAllWithCancellation:nil].count == 1, @"look-ahead sees the text after the selection");
+        TSRegexSearch *boundary = [[TSRegexSearch alloc] initWithString:@"concat" pattern:Pattern(@"\\bcat", R)
                                                              selectedRanges:@[[NSValue valueWithRange:NSMakeRange(3, 3)]] inSelection:YES error:NULL];
-        Check([boundary matchRangesWithCancellation:nil].count == 0, @"the edge of the selection is not a word boundary");
-        TSRegexTextFind *one = [[TSRegexTextFind alloc] initWithString:@"say hello" pattern:Pattern(@"h(e)llo", R)
+        Check([boundary findAllWithCancellation:nil].count == 0, @"the edge of the selection is not a word boundary");
+        TSRegexSearch *one = [[TSRegexSearch alloc] initWithString:@"say hello" pattern:Pattern(@"h(e)llo", R)
                                                         selectedRanges:@[[NSValue valueWithRange:NSMakeRange(4, 5)]] inSelection:NO error:NULL];
-        TSRegexFindReplacement *single = [one replacementInSelectionWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"j\\1llo" pattern:one.pattern syntax:TSRegexReplacementSyntaxOgreKit]];
+        TSRegexFindReplacement *single = [one replacementOfSelectedMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"j\\1llo" pattern:one.pattern syntax:TSRegexReplacementSyntaxOgreKit]];
         Check([single isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(4, 5) string:@"jello"]], @"replace the selected match");
-        TSRegexTextFind *none = [[TSRegexTextFind alloc] initWithString:@"say hello" pattern:Pattern(@"x", R)
+        TSRegexSearch *outside = [[TSRegexSearch alloc] initWithString:@"hello say" pattern:Pattern(@"hello", R)
+                                                       selectedRanges:@[[NSValue valueWithRange:NSMakeRange(4, 5)]] inSelection:NO error:NULL];
+        Check([outside replacementOfSelectedMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"" pattern:outside.pattern syntax:TSRegexReplacementSyntaxICU]] == nil,
+              @"Replace takes only a match inside the selection");
+        // A range that ends between CR and LF: \R does not take the LF after it.
+        TSRegexSearch *halfBreak = [[TSRegexSearch alloc] initWithString:@"a\r\nb" pattern:Pattern(@"\\R", R)
+                                                         selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 2)]] inSelection:YES error:NULL];
+        Check([halfBreak findAllWithCancellation:nil].count == 0, @"a match that runs past the selection is not found");
+        // A typed search going backwards may keep a match that ends with the selection, but not the selection itself.
+        Check(NSEqualRanges([finderAt(NSMakeRange(3, 3)) rangeToSelectAmongMatches:all forward:NO acceptsSelection:YES wrapAround:YES didWrap:&wrapped], NSMakeRange(3, 2)) && !wrapped
+              && NSEqualRanges([finderAt(NSMakeRange(3, 2)) rangeToSelectAmongMatches:all forward:NO acceptsSelection:YES wrapAround:YES didWrap:&wrapped], NSMakeRange(0, 2)),
+              @"a typed search backwards keeps a match that ends with the selection");
+        // Limited to the selection, Find Next and Previous give the first and the last match without going round.
+        TSRegexSearch *within = [[TSRegexSearch alloc] initWithString:text pattern:Pattern(@"x\\d", R) selectedRanges:@[[NSValue valueWithRange:NSMakeRange(3, 5)]] inSelection:YES error:NULL];
+        NSArray *inside = [within findAllWithCancellation:nil];
+        Check(NSEqualRanges([within rangeToSelectAmongMatches:inside forward:YES acceptsSelection:NO wrapAround:YES didWrap:&wrapped], NSMakeRange(3, 2)) && !wrapped
+              && NSEqualRanges([within rangeToSelectAmongMatches:inside forward:NO acceptsSelection:NO wrapAround:YES didWrap:&wrapped], NSMakeRange(6, 2)) && !wrapped,
+              @"in the selection, next and previous are the first and the last match");
+        TSRegexSearch *none = [[TSRegexSearch alloc] initWithString:@"say hello" pattern:Pattern(@"x", R)
                                                          selectedRanges:@[[NSValue valueWithRange:NSMakeRange(4, 5)]] inSelection:NO error:NULL];
-        Check([none replacementInSelectionWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"" pattern:none.pattern syntax:TSRegexReplacementSyntaxICU]] == nil, @"no replacement without a match in the selection");
-        TSRegexReplaceAllResult *unchanged = [none replaceAllWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"x" pattern:none.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:nil];
+        Check([none replacementOfSelectedMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"" pattern:none.pattern syntax:TSRegexReplacementSyntaxICU]] == nil, @"no replacement without a match in the selection");
+        // A caret at the end of the text: Replace judges \b, \B and $ there as a search of the whole text does.
+        for (NSArray *row in @[@[@"\\b", @YES], @[@"\\B", @NO], @[@"$", @YES]]) {
+            TSRegexSearch *atEnd = [[TSRegexSearch alloc] initWithString:@"abc" pattern:Pattern(row[0], R)
+                                                          selectedRanges:@[[NSValue valueWithRange:NSMakeRange(3, 0)]] inSelection:NO error:NULL];
+            TSRegexFindReplacement *bar = [atEnd replacementOfSelectedMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"|" pattern:atEnd.pattern syntax:TSRegexReplacementSyntaxICU]];
+            BOOL found = [[atEnd findAllWithCancellation:nil] containsObject:[NSValue valueWithRange:NSMakeRange(3, 0)]];
+            Check(found == [row[1] boolValue] && (bar != nil) == found
+                  && (!bar || [bar isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 0) string:@"|"]]),
+                  [NSString stringWithFormat:@"Replace at the end of the text agrees with Find for %@", row[0]]);
+        }
+        // The selected match as the whole text has it: \G and the matches before it read as they do for Find Next.
+        TSRegexReplacementTemplate *(^icu)(TSRegexSearch *, NSString *) = ^(TSRegexSearch *search, NSString *string) {
+            return [[TSRegexReplacementTemplate alloc] initWithString:string pattern:search.pattern syntax:TSRegexReplacementSyntaxICU];
+        };
+        TSRegexSearch *anchored = [[TSRegexSearch alloc] initWithString:@"a b" pattern:Pattern(@"\\G(\\w)|\\w", R)
+                                                          selectedRanges:@[[NSValue valueWithRange:NSMakeRange(2, 1)]] inSelection:NO error:NULL];
+        Check([[anchored replacementOfSelectedMatchWithTemplate:icu(anchored, @"<$1>")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(2, 1) string:@"<>"]],
+              @"Replace takes the groups of the match in the whole text");
+        TSRegexSearch *(^digits)(NSRange) = ^(NSRange selected) {
+            return [[TSRegexSearch alloc] initWithString:@"a12b" pattern:Pattern(@"\\d*", R) selectedRanges:@[[NSValue valueWithRange:selected]] inSelection:NO error:NULL];
+        };
+        Check([digits(NSMakeRange(2, 0)) replacementOfSelectedMatchWithTemplate:icu(digits(NSMakeRange(2, 0)), @"|")] == nil
+              && [[digits(NSMakeRange(3, 0)) replacementOfSelectedMatchWithTemplate:icu(digits(NSMakeRange(3, 0)), @"|")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 0) string:@"|"]]
+              && [[digits(NSMakeRange(1, 2)) replacementOfSelectedMatchWithTemplate:icu(digits(NSMakeRange(1, 2)), @"|")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(1, 2) string:@"|"]],
+              @"a caret is replaced only where the whole text has an empty match");
+        // \G with a match before it that a search from that match reads otherwise: the groups of the whole text.
+        TSRegexSearch *(^spaced)(NSString *) = ^(NSString *find) {
+            return [[TSRegexSearch alloc] initWithString:@" a-b" pattern:Pattern(find, R) selectedRanges:@[[NSValue valueWithRange:NSMakeRange(3, 1)]] inSelection:NO error:NULL];
+        };
+        TSRegexSearch *eitherSide = spaced(@"\\G(a-|b)|[ab]"), *grouped = spaced(@"\\G(a-b)|([ab])");
+        Check([[eitherSide replacementOfSelectedMatchWithTemplate:icu(eitherSide, @"<$1>")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 1) string:@"<>"]]
+              && [[grouped replacementOfSelectedMatchWithTemplate:icu(grouped, @"<$1:$2>")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 1) string:@"<:b>"]],
+              @"with \\G, Replace takes the groups of the whole text whatever the match before it reads from its own start");
+        // OgreKit's \- is the text after the match before; for characters selected by hand, after the selection's start.
+        TSRegexSearch *between = [[TSRegexSearch alloc] initWithString:@"a b" pattern:Pattern(@"[ab]", R)
+                                                         selectedRanges:@[[NSValue valueWithRange:NSMakeRange(2, 1)]] inSelection:NO error:NULL];
+        TSRegexReplacementTemplate *dash = [[TSRegexReplacementTemplate alloc] initWithString:@"<\\->" pattern:between.pattern syntax:TSRegexReplacementSyntaxOgreKit];
+        TSRegexSearch *byHand = [[TSRegexSearch alloc] initWithString:@"xx hello yy" pattern:Pattern(@"hello", R)
+                                                        selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 11)]] inSelection:NO error:NULL];
+        Check([[between replacementOfSelectedMatchWithTemplate:dash] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(2, 1) string:@"< >"]]
+              && [[byHand replacementOfSelectedMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"<\\->" pattern:byHand.pattern syntax:TSRegexReplacementSyntaxOgreKit]]
+                  isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 5) string:@"<xx >"]],
+              @"\\- of Replace is the text since the match before, or since the start of a selection made by hand");
+        // A match that a search selected, among the matches of the whole text: its groups there, also at the end of the
+        // text and with \G found through a combining mark (U+0301 right after it in the pattern).
+        TSRegexFindReplacement *(^atIndex)(NSString *, NSString *, NSRange, NSString *) = ^TSRegexFindReplacement *(NSString *text, NSString *find, NSRange match, NSString *template) {
+            TSRegexSearch *search = [[TSRegexSearch alloc] initWithString:text pattern:Pattern(find, R) selectedRanges:@[[NSValue valueWithRange:match]] inSelection:NO error:NULL];
+            NSArray<NSValue *> *all = [search findAllWithCancellation:nil];
+            NSUInteger index = [all indexOfObject:[NSValue valueWithRange:match]];
+            return index == NSNotFound ? nil : [search replacementOfSelectedMatchWithTemplate:icu(search, template)];
+        };
+        Check([atIndex(@" a-b", @"\\G(a-|b)|[ab]", NSMakeRange(3, 1), @"<$1>") isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 1) string:@"<>"]]
+              && [atIndex(@"e\u0301a", @"e|(?<=\\G\u0301)(a)|a", NSMakeRange(2, 1), @"<$1>") isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(2, 1) string:@"<a>"]]
+              && [atIndex(@"abc", @"(?<=(c))\\b|(?<=(.))\\B", NSMakeRange(3, 0), @"<$1:$2>") isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 0) string:@"<c:>"]]
+              && [atIndex(@"a\n", @"\\b|\\B", NSMakeRange(2, 0), @"X") isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(2, 0) string:@"X"]],
+              @"a match of the whole text is replaced with the groups it has there");
+        // ICU gives the empty match at the end of the text other groups when its search starts later than the start of
+        // the text: that match is taken as the search of the whole text has it.
+        TSRegexFindReplacement *(^atEnd)(NSString *, NSString *, TSRegexFindOptions) = ^TSRegexFindReplacement *(NSString *text, NSString *find, TSRegexFindOptions options) {
+            TSRegexSearch *search = [[TSRegexSearch alloc] initWithString:text pattern:Pattern(find, options)
+                                                           selectedRanges:@[[NSValue valueWithRange:NSMakeRange(text.length, 0)]] inSelection:NO error:NULL];
+            NSArray<NSValue *> *all = [search findAllWithCancellation:nil];
+            return NSEqualRanges(all.lastObject.rangeValue, NSMakeRange(text.length, 0)) ? [search replacementOfSelectedMatchWithTemplate:icu(search, @"<$1:$2>")] : nil;
+        };
+        Check([atEnd(@"a", @"\\b(?<=(a))|(?<=(a))", R).string isEqualToString:@"<a:>"]
+              && [atEnd(@"a ", @"^|\\b(?<=(.))|(?<=(.))", R | TSRegexFindAnchorsMatchLines).string isEqualToString:@"<: >"],
+              [NSString stringWithFormat:@"the empty match at the end of the text has the groups of the whole text (%@, %@)",
+               atEnd(@"a", @"\\b(?<=(a))|(?<=(a))", R).string, atEnd(@"a ", @"^|\\b(?<=(.))|(?<=(.))", R | TSRegexFindAnchorsMatchLines).string]);
+        // ICU gives a match other groups when its search starts at the match (\b read otherwise at the start of a
+        // search): a match that a search selected keeps the groups the search of the whole text found.
+        TSRegexFindReplacement *(^selectedIn)(NSString *, NSString *, NSRange) = ^TSRegexFindReplacement *(NSString *text, NSString *find, NSRange match) {
+            TSRegexSearch *search = [[TSRegexSearch alloc] initWithString:text pattern:Pattern(find, R | TSRegexFindAnchorsMatchLines)
+                                                           selectedRanges:@[[NSValue valueWithRange:match]] inSelection:NO error:NULL];
+            return [search replacementOfSelectedMatchWithTemplate:icu(search, @"<$1:$2>")];
+        };
+        TSRegexFindReplacement *atTheEnd = selectedIn(@"aba", @"(\\X)\\b|(\\X)", NSMakeRange(2, 1));
+        TSRegexFindReplacement *inTheMiddle = selectedIn(@"xa!", @"(?=(.)(?=\\X\\b)).|(.)", NSMakeRange(1, 1));
+        Check([atTheEnd.string isEqualToString:@"<a:>"] && [inTheMiddle.string isEqualToString:@"<:a>"],
+              [NSString stringWithFormat:@"a match keeps the groups of the search of the whole text (%@, %@)", atTheEnd.string, inTheMiddle.string]);
+        // A row of Find All gives its groups as it was listed: no search.
+        {
+            TSRegexSearch *listed = [[TSRegexSearch alloc] initWithString:@"a b" pattern:Pattern(@"\\G(b)|(b)", R)
+                                                           selectedRanges:@[[NSValue valueWithRange:NSMakeRange(2, 1)]] inSelection:NO error:NULL];
+            NSArray<NSValue *> *row = @[[NSValue valueWithRange:NSMakeRange(2, 1)], [NSValue valueWithRange:NSMakeRange(2, 1)], [NSValue valueWithRange:NSMakeRange(NSNotFound, 0)]];
+            TSRegexFindReplacement *fromRow = [listed replacementOfMatchWithRanges:row previousMatchEnd:2 withTemplate:icu(listed, @"<$1:$2>")];
+            TSRegexSearch *named = [[TSRegexSearch alloc] initWithString:@"a b" pattern:Pattern(@"(?<x>b)", R)
+                                                          selectedRanges:@[[NSValue valueWithRange:NSMakeRange(2, 1)]] inSelection:NO error:NULL];
+            TSRegexFindReplacement *byName = [named replacementOfMatchWithRanges:@[[NSValue valueWithRange:NSMakeRange(2, 1)], [NSValue valueWithRange:NSMakeRange(2, 1)]]
+                                                                previousMatchEnd:0 withTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"<\\g<x>>" pattern:named.pattern syntax:TSRegexReplacementSyntaxOgreKit]];
+            TSRegexSearch *plain = [[TSRegexSearch alloc] initWithString:@"a b" pattern:Pattern(@"b", R)
+                                                          selectedRanges:@[[NSValue valueWithRange:NSMakeRange(2, 1)]] inSelection:NO error:NULL];
+            TSRegexFindReplacement *dashed = [plain replacementOfMatchWithRanges:@[[NSValue valueWithRange:NSMakeRange(2, 1)]] previousMatchEnd:1
+                                                                    withTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"<\\->" pattern:plain.pattern syntax:TSRegexReplacementSyntaxOgreKit]];
+            Check([fromRow isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(2, 1) string:@"<b:>"]]
+                  && [byName.string isEqualToString:@"<b>"] && [dashed.string isEqualToString:@"< >"],
+                  [NSString stringWithFormat:@"a match with its groups given is replaced with them (%@, %@, %@)", fromRow.string, byName.string, dashed.string]);
+        }
+        // A selection made by hand: the first match inside it, as a search of it reads it; nothing for a caret.
+        TSRegexSearch *handG = [[TSRegexSearch alloc] initWithString:@" a-b" pattern:Pattern(@"\\G(a-|b)|[ab]", R)
+                                                       selectedRanges:@[[NSValue valueWithRange:NSMakeRange(3, 1)]] inSelection:NO error:NULL];
+        Check([[handG replacementInSelectionWithTemplate:icu(handG, @"<$1>")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 1) string:@"<b>"]]
+              && [digits(NSMakeRange(3, 0)) replacementInSelectionWithTemplate:icu(digits(NSMakeRange(3, 0)), @"|")] == nil
+              && [[digits(NSMakeRange(1, 2)) replacementInSelectionWithTemplate:icu(digits(NSMakeRange(1, 2)), @"|")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(1, 2) string:@"|"]],
+              @"a selection made by hand: the first match inside it, none for a caret");
+        TSRegexSearch *wide = [[TSRegexSearch alloc] initWithString:@"xx hello yy" pattern:Pattern(@"h(e)llo", R)
+                                                      selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 11)]] inSelection:NO error:NULL];
+        Check([[wide replacementOfSelectedMatchWithTemplate:icu(wide, @"j$1llo")] isEqual:[[TSRegexFindReplacement alloc] initWithRange:NSMakeRange(3, 5) string:@"jello"]],
+              @"characters selected by hand: the first match inside them");
+        TSRegexReplaceAllResult *unchanged = [none replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"x" pattern:none.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:nil];
         Check(unchanged.replacements.count == 0 && unchanged.numberOfMatches == 0 && unchanged.selectedRanges == nil, @"nothing to replace leaves the text alone");
         // "alpha beta alpha" -> "X beta X". A caret just after the first match, at the start of the second, and inside it.
-        TSRegexTextFind *shorter = [[TSRegexTextFind alloc] initWithString:@"alpha beta alpha" pattern:Pattern(@"alpha", R)
+        TSRegexSearch *shorter = [[TSRegexSearch alloc] initWithString:@"alpha beta alpha" pattern:Pattern(@"alpha", R)
                                                             selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
-        TSRegexReplaceAllResult *shortened = [shorter replaceAllWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"X" pattern:shorter.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:nil];
+        TSRegexReplaceAllResult *shortened = [shorter replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"X" pattern:shorter.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:nil];
         Check([shortened locationByFollowingEdits:5] == 1 && [shortened locationByFollowingEdits:6] == 2, @"a caret after a shorter match keeps its place");
         Check([shortened locationByFollowingEdits:11] == 7, @"a caret at the start of a match stays at its start");
         Check([shortened locationByFollowingEdits:13] == 8 && [shortened locationByFollowingEdits:0] == 0, @"a caret inside a match goes to the end of its replacement");
-        TSRegexTextFind *same = [[TSRegexTextFind alloc] initWithString:@"alpha beta" pattern:Pattern(@"alpha", R)
+        TSRegexSearch *same = [[TSRegexSearch alloc] initWithString:@"alpha beta" pattern:Pattern(@"alpha", R)
                                                          selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
-        TSRegexReplaceAllResult *unmoved = [same replaceAllWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"AAAAA" pattern:same.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:nil];
+        TSRegexReplaceAllResult *unmoved = [same replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"AAAAA" pattern:same.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:nil];
         Check(unmoved.matchEdits.length == 0 && [unmoved locationByFollowingEdits:6] == 6, @"a match that keeps its length leaves a caret where it was");
 
         // Groups for Find All and cancellation.
-        TSRegexTextFind *groups = [[TSRegexTextFind alloc] initWithString:@"ab b" pattern:Pattern(@"(a)?(b)", R)
+        TSRegexSearch *groups = [[TSRegexSearch alloc] initWithString:@"ab b" pattern:Pattern(@"(a)?(b)", R)
                                                            selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
         NSMutableArray *seen = [NSMutableArray array];
         [groups enumerateMatchesWithCancellation:nil usingBlock:^(NSArray<NSValue *> *ranges, BOOL *stop) { [seen addObject:ranges]; }];
         Check(seen.count == 2 && [seen[1][1] rangeValue].location == NSNotFound && NSEqualRanges([seen[1][2] rangeValue], NSMakeRange(3, 1)), @"groups that did not take part are reported as not found");
         NSString *long_ = [@"" stringByPaddingToLength:200000 withString:@"ab" startingAtIndex:0];
-        TSRegexTextFind *cancel = [[TSRegexTextFind alloc] initWithString:long_ pattern:Pattern(@"b", R) selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
+        TSRegexSearch *cancel = [[TSRegexSearch alloc] initWithString:long_ pattern:Pattern(@"b", R) selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
         __block NSUInteger polls = 0;
-        Check([cancel matchRangesWithCancellation:^BOOL { return ++polls > 10; }] == nil, @"cancelling a search returns nothing");
-        Check([cancel replaceAllWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"" pattern:cancel.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:^BOOL { return YES; }] == nil, @"cancelling replace all returns nothing");
+        Check([cancel findAllWithCancellation:^BOOL { return ++polls > 10; }] == nil, @"cancelling a search returns nothing");
+        Check([cancel replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"" pattern:cancel.pattern syntax:TSRegexReplacementSyntaxICU] cancellation:^BOOL { return YES; }] == nil, @"cancelling replace all returns nothing");
 
         // The progress of replace all: the fraction of the scope searched and the matches so far, after every 256
         // matches and at the end of each scope range, last with 1; it never goes back and does not change the result.
         NSArray<NSValue *> *whole0 = @[[NSValue valueWithRange:NSMakeRange(0, 0)]];
         NSString *progressText = [@"" stringByPaddingToLength:20000 withString:@"ab " startingAtIndex:0];
         NSArray<NSValue *> *twoScopes = @[[NSValue valueWithRange:NSMakeRange(12000, 6000)], [NSValue valueWithRange:NSMakeRange(0, 9000)]];
-        TSRegexTextFind *progressFind = [[TSRegexTextFind alloc] initWithString:progressText pattern:Pattern(@"b", R) selectedRanges:twoScopes inSelection:YES error:NULL];
+        TSRegexSearch *progressFind = [[TSRegexSearch alloc] initWithString:progressText pattern:Pattern(@"b", R) selectedRanges:twoScopes inSelection:YES error:NULL];
         TSRegexReplacementTemplate *progressTemplate = [[TSRegexReplacementTemplate alloc] initWithString:@"cc" pattern:progressFind.pattern syntax:TSRegexReplacementSyntaxICU];
         NSMutableArray<NSArray<NSNumber *> *> *reports = [NSMutableArray array];
-        TSRegexReplaceAllResult *withProgress = [progressFind replaceAllWithTemplate:progressTemplate cancellation:^BOOL { return NO; }
+        TSRegexReplaceAllResult *withProgress = [progressFind replaceEveryMatchWithTemplate:progressTemplate cancellation:^BOOL { return NO; }
                                                                              progress:^(double fraction, NSUInteger matches) { [reports addObject:@[@(fraction), @(matches)]]; }];
-        TSRegexReplaceAllResult *withoutProgress = [progressFind replaceAllWithTemplate:progressTemplate cancellation:nil];
+        TSRegexReplaceAllResult *withoutProgress = [progressFind replaceEveryMatchWithTemplate:progressTemplate cancellation:nil];
         BOOL rising = YES;
         for (NSUInteger i = 1; i < reports.count; i++)
             rising = rising && [reports[i][0] doubleValue] >= [reports[i - 1][0] doubleValue] && [reports[i][1] unsignedIntegerValue] >= [reports[i - 1][1] unsignedIntegerValue];
@@ -505,54 +652,266 @@ int main(void)
               && [reports containsObject:@[@(9000.0 / 15000), @3000]] && [reports.lastObject isEqual:@[@1.0, @5000]],
               [@"replace all reports its progress: " stringByAppendingString:reports.description]);
         NSMutableArray<NSArray<NSNumber *> *> *emptyReports = [NSMutableArray array];
-        [[[TSRegexTextFind alloc] initWithString:@"" pattern:Pattern(@"b", R) selectedRanges:whole0 inSelection:NO error:NULL]
-            replaceAllWithTemplate:progressTemplate cancellation:nil progress:^(double fraction, NSUInteger matches) { [emptyReports addObject:@[@(fraction), @(matches)]]; }];
+        [[[TSRegexSearch alloc] initWithString:@"" pattern:Pattern(@"b", R) selectedRanges:whole0 inSelection:NO error:NULL]
+            replaceEveryMatchWithTemplate:progressTemplate cancellation:nil progress:^(double fraction, NSUInteger matches) { [emptyReports addObject:@[@(fraction), @(matches)]]; }];
         Check([emptyReports isEqual:@[@[@1.0, @0]]], @"replace all in an empty text reports 1");
         __block BOOL cancelSeen = NO, reportedAfterCancel = NO;
         __block NSUInteger cancelPolls = 0;
-        [progressFind replaceAllWithTemplate:progressTemplate cancellation:^BOOL { cancelPolls++; return NO; }];
+        [progressFind replaceEveryMatchWithTemplate:progressTemplate cancellation:^BOOL { cancelPolls++; return NO; }];
         NSUInteger allPolls = cancelPolls;
         for (NSUInteger after = 0; after < allPolls; after += 7) {
             cancelSeen = NO;
             cancelPolls = 0;
-            TSRegexReplaceAllResult *cancelled = [progressFind replaceAllWithTemplate:progressTemplate cancellation:^BOOL { return cancelSeen = cancelSeen || ++cancelPolls > after; }
+            TSRegexReplaceAllResult *cancelled = [progressFind replaceEveryMatchWithTemplate:progressTemplate cancellation:^BOOL { return cancelSeen = cancelSeen || ++cancelPolls > after; }
                                                                              progress:^(double fraction, NSUInteger matches) { reportedAfterCancel = reportedAfterCancel || cancelSeen; }];
             Check(!cancelled && cancelSeen, @"replace all can be cancelled while it reports its progress");
         }
         Check(!reportedAfterCancel, @"nothing is reported once replace all is cancelled");
         // A YES is kept, even when the question later says NO.
         for (NSNumber *kind in @[@(T), @(R)]) {
-            TSRegexTextFind *once = [[TSRegexTextFind alloc] initWithString:progressText pattern:Pattern(@"b", kind.unsignedIntegerValue) selectedRanges:twoScopes inSelection:YES error:NULL];
+            TSRegexSearch *once = [[TSRegexSearch alloc] initWithString:progressText pattern:Pattern(@"b", kind.unsignedIntegerValue) selectedRanges:twoScopes inSelection:YES error:NULL];
             TSRegexReplacementTemplate *onceTemplate = [[TSRegexReplacementTemplate alloc] initWithString:@"cc" pattern:once.pattern syntax:TSRegexReplacementSyntaxICU];
             __block NSUInteger replacePolls = 0, findPolls = 0;
-            [once replaceAllWithTemplate:onceTemplate cancellation:^BOOL { replacePolls++; return NO; }];
-            [once matchRangesWithCancellation:^BOOL { findPolls++; return NO; }];
+            [once replaceEveryMatchWithTemplate:onceTemplate cancellation:^BOOL { replacePolls++; return NO; }];
+            [once findAllWithCancellation:^BOOL { findPolls++; return NO; }];
             BOOL allNil = YES, quiet = YES;
             for (NSUInteger yes = 1; yes <= MAX(replacePolls, findPolls); yes++) {
                 __block NSUInteger polls = 0;
                 __block BOOL said = NO, reportedAfter = NO;
                 BOOL (^onlyOnce)(void) = ^BOOL { if (++polls != yes) return NO; said = YES; return YES; };
                 if (yes <= replacePolls) {
-                    allNil = allNil && ![once replaceAllWithTemplate:onceTemplate cancellation:onlyOnce progress:^(double fraction, NSUInteger matches) { reportedAfter = reportedAfter || said; }];
+                    allNil = allNil && ![once replaceEveryMatchWithTemplate:onceTemplate cancellation:onlyOnce progress:^(double fraction, NSUInteger matches) { reportedAfter = reportedAfter || said; }];
                     quiet = quiet && !reportedAfter;
                     polls = 0;
-                    allNil = allNil && ![once replaceAllWithTemplate:onceTemplate cancellation:onlyOnce];
+                    allNil = allNil && ![once replaceEveryMatchWithTemplate:onceTemplate cancellation:onlyOnce];
                 }
                 polls = 0;
                 if (yes <= findPolls)
-                    allNil = allNil && ![once matchRangesWithCancellation:onlyOnce];
+                    allNil = allNil && ![once findAllWithCancellation:onlyOnce];
             }
             Check(replacePolls > 2 && findPolls > 2 && allNil && quiet, [@"a single YES cancels replace all and find all, kind " stringByAppendingString:kind.stringValue]);
         }
+        // Many short selected ranges, as Select All leaves them: each is too short for the pattern to ask in, and the
+        // search still stops at once.
+        NSString *pairs = [@"" stringByPaddingToLength:10000 withString:@"a " startingAtIndex:0];
+        NSMutableArray<NSValue *> *letters = [NSMutableArray array];
+        for (NSUInteger i = 0; i < 5000; i++)
+            [letters addObject:[NSValue valueWithRange:NSMakeRange(2 * i, 1)]];
+        for (NSNumber *kind in @[@(T), @(R)]) {
+            TSRegexSearch *selected = [[TSRegexSearch alloc] initWithString:pairs pattern:Pattern(@"a", kind.unsignedIntegerValue) selectedRanges:letters inSelection:YES error:NULL];
+            __block NSUInteger asked = 0;
+            NSArray *listed = [selected findAllWithCancellation:^BOOL { asked++; return YES; }];
+            Check(listed == nil && asked == 1, [NSString stringWithFormat:@"find all in 5000 short ranges, cancelled from the start, kind %@: %@ after %lu questions",
+                                                kind, listed ? @"a list" : @"nothing", (unsigned long)asked]);
+            __block BOOL wanted = NO;
+            __block NSUInteger told = 0;
+            TSRegexReplacementTemplate *toB = [[TSRegexReplacementTemplate alloc] initWithString:@"b" pattern:selected.pattern syntax:TSRegexReplacementSyntaxICU];
+            TSRegexReplaceAllResult *stopped = [selected replaceEveryMatchWithTemplate:toB cancellation:^BOOL { return wanted; }
+                                                                              progress:^(double fraction, NSUInteger matches) { told++; wanted = YES; }];
+            Check(stopped == nil && told == 1, [NSString stringWithFormat:@"replace all in 5000 short ranges, cancelled at the first report, kind %@: %@ after %lu reports",
+                                                 kind, stopped ? @"a result" : @"nothing", (unsigned long)told]);
+        }
+        // Without memory for the new text, Replace All and a multiple replacement give nothing back but the reason.
+        {
+            void *_Nullable (*usual)(size_t) = TSRegexEditListAllocate;
+            TSRegexEditListAllocate = NoMemory;
+            TSRegexSearch *plain = [[TSRegexSearch alloc] initWithString:@"before a after" pattern:Pattern(@"a", T) selectedRanges:whole0 inSelection:NO error:NULL];
+            NSError *error = nil;
+            TSRegexReplaceAllResult *none = [plain replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"b" pattern:plain.pattern syntax:TSRegexReplacementSyntaxICU]
+                                                                    cancellation:nil progress:nil error:&error];
+            Check(none == nil && [error.domain isEqualToString:NSPOSIXErrorDomain] && error.code == ENOMEM, @"Replace All without memory gives the reason, no result");
+            TSRegexMultipleReplace *one = [[TSRegexMultipleReplace alloc] initWithRules:@[[[TSRegexReplacementRule alloc] initWithFindString:@"a" replaceString:@"b" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil]]
+                                                                         textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            error = nil;
+            TSRegexMultipleReplaceResult *nothing = [one applyToString:@"before a after" selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:nil progress:nil error:&error];
+            Check(nothing == nil && error.code == ENOMEM, @"a multiple replacement without memory gives the reason, no result");
+            TSRegexSearch *everything = [[TSRegexSearch alloc] initWithString:@"before a after" pattern:Pattern(@"[\\s\\S]+", R) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplaceAllResult *emptied = [everything replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"" pattern:everything.pattern syntax:TSRegexReplacementSyntaxICU]
+                                                                            cancellation:nil progress:nil error:NULL];
+            Check(emptied.replacements.count == 1 && emptied.replacements.firstObject.string.length == 0, @"emptying the text needs no new memory");
+            TSRegexEditListAllocate = usual;
+        }
+        // A rule that puts back the very characters it found hands the next rule the text itself, not a copy.
+        {
+            NSString *long_text = [[@"" stringByPaddingToLength:100000 withString:@"a " startingAtIndex:0] stringByAppendingString:@" TeX00 TeX01"];
+            NSMutableArray<TSRegexReplacementRule *> *same = [NSMutableArray array];
+            for (int i = 0; i < 2; i++)
+                [same addObject:[[TSRegexReplacementRule alloc] initWithFindString:[NSString stringWithFormat:@"tex%02d", i] replaceString:[NSString stringWithFormat:@"TeX%02d", i]
+                                                              usesRegularExpression:NO ignoresCase:YES enabled:YES note:nil]];
+            TSRegexMultipleReplace *canonical = [[TSRegexMultipleReplace alloc] initWithRules:same textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            NSArray<NSValue *> *tail = @[[NSValue valueWithRange:NSMakeRange(100000, 12)]];
+            TSRegexMultipleReplaceResult *kept = [canonical applyToString:long_text selectedRanges:tail inSelection:YES lineEnding:nil cancellation:nil];
+            Check(kept.string == long_text && kept.totalCount == 2 && [kept.selectedRanges isEqualToArray:tail],
+                  @"rules that change no character leave the text itself, and still count their matches");
+            TSRegexReplacementRule *composed = [[TSRegexReplacementRule alloc] initWithFindString:@"e\u0301" replaceString:@"\u00E9" usesRegularExpression:YES ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *nfc = [[TSRegexMultipleReplace alloc] initWithRules:@[composed] textualOptions:T regularExpressionOptions:R | TSRegexFindUnescapesReplacement replacementSyntax:TSRegexReplacementSyntaxICU];
+            TSRegexMultipleReplaceResult *changed = [nfc applyToString:@"cafe\u0301" selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:nil];
+            Check([changed.string isEqualToString:@"caf\u00E9"] && changed.string.length == 4, @"a rule that composes characters changes the text, though it reads the same");
+        }
+        // Replacements that make up for each other: two line feeds become one, and the end of the text gains one. The
+        // selection reads as before, so the text itself is handed on, with no memory taken for a copy.
+        {
+            NSString *lines = [[@"" stringByPaddingToLength:100000 withString:@"ab" startingAtIndex:0] stringByAppendingString:@"\n\n"];
+            NSArray<NSValue *> *tail = @[[NSValue valueWithRange:NSMakeRange(100000, 2)]];
+            TSRegexReplacementRule *squeeze = [[TSRegexReplacementRule alloc] initWithFindString:@"\\n+|\\z" replaceString:@"\n" usesRegularExpression:YES ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *set = [[TSRegexMultipleReplace alloc] initWithRules:@[squeeze] textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            void *_Nullable (*usual)(size_t) = TSRegexEditListAllocate;
+            TSRegexEditListAllocate = CountedMemory;
+            allocations = 0;
+            TSRegexMultipleReplaceResult *evened = [set applyToString:lines selectedRanges:tail inSelection:YES lineEnding:nil cancellation:nil];
+            Check(evened.string == lines && evened.totalCount == 2 && [evened.selectedRanges isEqualToArray:tail] && allocations == 0,
+                  [NSString stringWithFormat:@"replacements that make up for each other hand on the text itself (%lu matches, %lu allocations)",
+                                             (unsigned long)evened.totalCount, (unsigned long)allocations]);
+            TSRegexSearch *inTail = [[TSRegexSearch alloc] initWithString:lines pattern:Pattern(@"\\n+|\\z", R) selectedRanges:tail inSelection:YES error:NULL];
+            TSRegexReplaceAllResult *nothing = [inTail replaceEveryMatchWithTemplate:[[TSRegexReplacementTemplate alloc] initWithString:@"\n" pattern:inTail.pattern syntax:TSRegexReplacementSyntaxICU]
+                                                                        cancellation:nil progress:nil error:NULL];
+            Check(nothing.numberOfMatches == 2 && nothing.replacements.count == 0 && allocations == 0, @"so does Replace All: no range to change, no memory");
+            TSRegexEditListAllocate = usual;
+        }
+        // Cancel pressed when the bar is full: no memory is taken for a new text, and nothing comes back.
+        {
+            void *_Nullable (*usual)(size_t) = TSRegexEditListAllocate;
+            void (*usualFree)(void *) = TSRegexEditListFree;
+            TSRegexEditListAllocate = CountedMemory;
+            TSRegexEditListFree = CountedGiveBack;
+            NSString *as = [@"" stringByPaddingToLength:200000 withString:@"a " startingAtIndex:0];
+            TSRegexSearch *search = [[TSRegexSearch alloc] initWithString:as pattern:Pattern(@"a", T) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplacementTemplate *toBB = [[TSRegexReplacementTemplate alloc] initWithString:@"bb" pattern:search.pattern syntax:TSRegexReplacementSyntaxICU];
+            __block BOOL full = NO;
+            allocations = 0;
+            TSRegexReplaceAllResult *cancelled = [search replaceEveryMatchWithTemplate:toBB cancellation:^BOOL { return full; }
+                                                                              progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(full && cancelled == nil && allocations == 0, [NSString stringWithFormat:@"Replace All cancelled at the full bar takes no memory (%lu allocations)", (unsigned long)allocations]);
+            TSRegexReplacementRule *rule = [[TSRegexReplacementRule alloc] initWithFindString:@"a" replaceString:@"bb" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil];
+            TSRegexReplacementRule *widen = [[TSRegexReplacementRule alloc] initWithFindString:@"b" replaceString:@"cc" usesRegularExpression:NO ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *set = [[TSRegexMultipleReplace alloc] initWithRules:@[rule, widen] textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            __block NSUInteger takenBefore = NSNotFound;
+            full = NO;
+            allocations = 0;
+            TSRegexMultipleReplaceResult *none = [set applyToString:as selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:^BOOL { return full; }
+                                                           progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) {
+                if (!full && ruleIndex + 1 == ruleCount && fraction >= 1.0) {
+                    full = YES;
+                    takenBefore = allocations;
+                }
+            } error:NULL];
+            Check(full && none == nil && takenBefore == 1 && allocations == takenBefore, [NSString stringWithFormat:@"a multiple replacement cancelled at the full bar of its last rule takes no more memory (%lu, then %lu)",
+                                                                                                  (unsigned long)takenBefore, (unsigned long)allocations]);
+            // A last rule that empties the text needs no memory at all, and still gives nothing back when Cancel comes
+            // after the full bar was asked about.
+            TSRegexReplacementRule *empty = [[TSRegexReplacementRule alloc] initWithFindString:@"[\\s\\S]+" replaceString:@"" usesRegularExpression:YES ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *emptying = [[TSRegexMultipleReplace alloc] initWithRules:@[empty] textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            full = NO;
+            __block NSUInteger emptyingAsks = 0;
+            TSRegexMultipleReplaceResult *notEmptied = [emptying applyToString:@"a b" selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:^BOOL { return full && ++emptyingAsks >= 2; }
+                                                                    progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) { full = full || fraction >= 1.0; } error:NULL];
+            Check(full && notEmptied == nil && emptyingAsks == 2, @"a multiple replacement cancelled after the full bar of its last rule gives nothing back");
+            // Cancelled just after the full bar was asked about: still before the memory is taken.
+            __block NSUInteger asksAfterFull = 0;
+            full = NO;
+            allocations = 0;
+            TSRegexSearch *few = [[TSRegexSearch alloc] initWithString:@"a a a" pattern:Pattern(@"a", T) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplaceAllResult *late = [few replaceEveryMatchWithTemplate:toBB cancellation:^BOOL { return full && ++asksAfterFull >= 2; }
+                                                                       progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(late == nil && asksAfterFull == 2 && allocations == 0, [NSString stringWithFormat:@"cancelled after the full bar, still before the memory is taken (%lu allocations)", (unsigned long)allocations]);
+            // Cancelled while the new text is being written: the memory is given back unfinished.
+            full = NO;
+            allocations = 0;
+            givenBack = 0;
+            TSRegexReplaceAllResult *unfinished = [search replaceEveryMatchWithTemplate:toBB cancellation:^BOOL { return allocations > 0; } progress:nil error:NULL];
+            Check(unfinished == nil && allocations == 1 && givenBack == 1, [NSString stringWithFormat:@"Replace All cancelled while writing gives the memory back (%lu taken, %lu given back)",
+                                                                                                    (unsigned long)allocations, (unsigned long)givenBack]);
+            // Comparing a long text with what the edits make of it, after the full bar. One edit at the very end: the
+            // kept text before it is in its place and is not read, so the question comes only a few times. Two edits
+            // that make up for each other, the text between them one place off: it is compared stretch by stretch, the
+            // question asked between the stretches, and Cancel stops it there.
+            const NSUInteger longLength = 2000000;
+            NSString *endsInX = [[@"" stringByPaddingToLength:longLength withString:@"ordinary line.\n" startingAtIndex:0] stringByAppendingString:@"X"];
+            NSString *cs = [[@"" stringByPaddingToLength:longLength withString:@"c" startingAtIndex:0] stringByAppendingString:@"y"];
+            TSRegexSearch *atEnd = [[TSRegexSearch alloc] initWithString:endsInX pattern:Pattern(@"X", T) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplacementTemplate *toY = [[TSRegexReplacementTemplate alloc] initWithString:@"Y" pattern:atEnd.pattern syntax:TSRegexReplacementSyntaxICU];
+            TSRegexSearch *shifted = [[TSRegexSearch alloc] initWithString:cs pattern:Pattern(@"\\A(c)|(c)(y)\\z", R) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplacementTemplate *evenOut = [[TSRegexReplacementTemplate alloc] initWithString:@"$2$2$3" pattern:shifted.pattern syntax:TSRegexReplacementSyntaxICU];
+            __block NSUInteger asks = 0;
+            full = NO;
+            TSRegexReplaceAllResult *y = [atEnd replaceEveryMatchWithTemplate:toY cancellation:^BOOL { if (full) asks++; return NO; }
+                                                                     progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(y.replacements.count == 1 && asks < 8, [NSString stringWithFormat:@"one edit at the end of a long text: the text before it is not read (%lu questions)", (unsigned long)asks]);
+            asks = 0;
+            full = NO;
+            TSRegexReplaceAllResult *even = [shifted replaceEveryMatchWithTemplate:evenOut cancellation:^BOOL { if (full) asks++; return NO; }
+                                                                          progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(even.numberOfMatches == 2 && even.replacements.count == 0 && asks >= longLength / 65536 / 2,
+                  [NSString stringWithFormat:@"two edits that make up for each other: the text between them is compared with questions between stretches (%lu matches, %lu changes, %lu questions)",
+                                             (unsigned long)even.numberOfMatches, (unsigned long)even.replacements.count, (unsigned long)asks]);
+            for (TSRegexSearch *search in @[atEnd, shifted]) {
+                TSRegexReplacementTemplate *template = search == atEnd ? toY : evenOut;
+                // At the end there is little to compare: Cancel comes at the next question, before the memory is taken.
+                NSUInteger cancelAt = search == atEnd ? 2 : 5;
+                asks = 0;
+                full = NO;
+                allocations = 0;
+                TSRegexReplaceAllResult *stopped = [search replaceEveryMatchWithTemplate:template cancellation:^BOOL { return full && ++asks >= cancelAt; }
+                                                                                progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+                Check(stopped == nil && asks == cancelAt && allocations == 0, [NSString stringWithFormat:@"Replace All cancelled while comparing %@ gives nothing back (%lu questions, %lu allocations)",
+                                                                                                  search == atEnd ? @"one edit at the end" : @"two edits that make up for each other", (unsigned long)asks, (unsigned long)allocations]);
+            }
+            // Many matches, each shorter than the stretch between questions, that give back their own characters: the units
+            // compared are counted across the matches, so the question still comes now and then, and Cancel stops the
+            // comparison before the whole text is compared.
+            NSMutableString *lines = [NSMutableString string];
+            NSString *line = [[@"" stringByPaddingToLength:60000 withString:@"a" startingAtIndex:0] stringByAppendingString:@"\n"];
+            for (int i = 0; i < 64; i++)
+                [lines appendString:line];
+            TSRegexSearch *runs = [[TSRegexSearch alloc] initWithString:lines pattern:Pattern(@"a+", R) selectedRanges:whole0 inSelection:NO error:NULL];
+            TSRegexReplacementTemplate *same = [[TSRegexReplacementTemplate alloc] initWithString:@"$0" pattern:runs.pattern syntax:TSRegexReplacementSyntaxICU];
+            asks = 0;
+            full = NO;
+            TSRegexReplaceAllResult *sameRuns = [runs replaceEveryMatchWithTemplate:same cancellation:^BOOL { if (full) asks++; return NO; }
+                                                                           progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(sameRuns.numberOfMatches == 64 && sameRuns.replacements.count == 0 && asks >= 64 * 60000 / 65536 - 2,
+                  [NSString stringWithFormat:@"64 matches of 60,000 characters each are compared with questions between stretches (%lu questions)", (unsigned long)asks]);
+            asks = 0;
+            full = NO;
+            TSRegexReplaceAllResult *runsStopped = [runs replaceEveryMatchWithTemplate:same cancellation:^BOOL { return full && ++asks >= 5; }
+                                                                              progress:^(double fraction, NSUInteger matches) { full = full || fraction >= 1.0; } error:NULL];
+            Check(runsStopped == nil && asks == 5, [NSString stringWithFormat:@"Replace All cancelled while comparing many shorter matches gives nothing back (%lu questions)", (unsigned long)asks]);
+            TSRegexReplacementRule *sameRule = [[TSRegexReplacementRule alloc] initWithFindString:@"a+" replaceString:@"$0" usesRegularExpression:YES ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *sameSet = [[TSRegexMultipleReplace alloc] initWithRules:@[sameRule] textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            asks = 0;
+            full = NO;
+            TSRegexMultipleReplaceResult *sameStopped = [sameSet applyToString:lines selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:^BOOL { return full && ++asks >= 5; }
+                                                                      progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) { full = full || fraction >= 1.0; } error:NULL];
+            Check(sameStopped == nil && asks == 5, [NSString stringWithFormat:@"a multiple replacement cancelled while comparing many shorter matches gives nothing back (%lu questions)", (unsigned long)asks]);
+            TSRegexReplacementRule *evenRule = [[TSRegexReplacementRule alloc] initWithFindString:@"\\A(c)|(c)(y)\\z" replaceString:@"$2$2$3" usesRegularExpression:YES ignoresCase:NO enabled:YES note:nil];
+            TSRegexMultipleReplace *evenSet = [[TSRegexMultipleReplace alloc] initWithRules:@[evenRule] textualOptions:T regularExpressionOptions:R replacementSyntax:TSRegexReplacementSyntaxICU];
+            asks = 0;
+            full = NO;
+            TSRegexMultipleReplaceResult *evenStopped = [evenSet applyToString:cs selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:^BOOL { return full && ++asks >= 5; }
+                                                                      progress:^(NSUInteger ruleIndex, NSUInteger ruleCount, double fraction) { full = full || fraction >= 1.0; } error:NULL];
+            Check(evenStopped == nil && asks == 5, @"a multiple replacement cancelled while comparing gives nothing back");
+            TSRegexMultipleReplaceResult *evenDone = [evenSet applyToString:cs selectedRanges:whole0 inSelection:NO lineEnding:nil cancellation:nil];
+            Check(evenDone.string == cs && evenDone.totalCount == 2, @"and, not cancelled, hands on the text itself");
+            TSRegexEditListAllocate = usual;
+            TSRegexEditListFree = usualFree;
+        }
+        // A long stretch without a match is asked about now and then, not at every character.
+        {
+            TSRegexSearch *nothing = [[TSRegexSearch alloc] initWithString:[@"" stringByPaddingToLength:1000000 withString:@"a" startingAtIndex:0]
+                                                                   pattern:Pattern(@"[A-Z]+", R) selectedRanges:whole0 inSelection:NO error:NULL];
+            __block NSUInteger asked = 0;
+            NSArray *none = [nothing findAllWithCancellation:^BOOL { asked++; return NO; }];
+            Check(none.count == 0 && asked > 1 && asked < 20000, [NSString stringWithFormat:@"a million characters without a match asked %lu times", (unsigned long)asked]);
+        }
         // Reporting costs next to nothing.
-        TSRegexTextFind *manyMatches = [[TSRegexTextFind alloc] initWithString:[@"" stringByPaddingToLength:600000 withString:@"ab " startingAtIndex:0]
+        TSRegexSearch *manyMatches = [[TSRegexSearch alloc] initWithString:[@"" stringByPaddingToLength:600000 withString:@"ab " startingAtIndex:0]
                                                                        pattern:Pattern(@"b", R) selectedRanges:whole0 inSelection:NO error:NULL];
         __block NSUInteger reportCount = 0;
         NSDate *plainStart = NSDate.date;
-        [manyMatches replaceAllWithTemplate:progressTemplate cancellation:^BOOL { return NO; }];
+        [manyMatches replaceEveryMatchWithTemplate:progressTemplate cancellation:^BOOL { return NO; }];
         NSTimeInterval plainTime = -plainStart.timeIntervalSinceNow;
         NSDate *reportingStart = NSDate.date;
-        [manyMatches replaceAllWithTemplate:progressTemplate cancellation:^BOOL { return NO; } progress:^(double fraction, NSUInteger matches) { reportCount++; }];
+        [manyMatches replaceEveryMatchWithTemplate:progressTemplate cancellation:^BOOL { return NO; } progress:^(double fraction, NSUInteger matches) { reportCount++; }];
         NSTimeInterval reportingTime = -reportingStart.timeIntervalSinceNow;
         Check(reportCount == 200000 / 256 + 1 && reportingTime < plainTime * 1.5 + 0.05,
               [NSString stringWithFormat:@"progress does not slow replace all down (%lu reports, %.3f s against %.3f s)", (unsigned long)reportCount, reportingTime, plainTime]);
@@ -575,6 +934,12 @@ int main(void)
         TSRegexMultipleReplaceResult *scopedMulti = [set(@[rule(@"a", @"aaa", NO, NO, YES), rule(@"a", @"b", NO, NO, YES)], 0, 0, TSRegexReplacementSyntaxICU)
             applyToString:@"a|a" selectedRanges:@[[NSValue valueWithRange:NSMakeRange(2, 1)]] inSelection:YES lineEnding:nil cancellation:nil];
         Check([scopedMulti.string isEqualToString:@"a|bbb"] && [scopedMulti.selectedRanges isEqual:@[[NSValue valueWithRange:NSMakeRange(2, 3)]]], @"the selection follows each rule");
+        // A rule that deletes the whole selection leaves the next ones nothing to search: they find nothing, and that is
+        // no skipped rule. An invalid rule after it is still reported.
+        TSRegexMultipleReplaceResult *emptied = [set(@[rule(@"x", @"", NO, NO, YES), rule(@"y", @"Y", NO, NO, YES), rule(@"(", @"", YES, NO, YES)], 0, 0, TSRegexReplacementSyntaxICU)
+            applyToString:@"Axy" selectedRanges:@[[NSValue valueWithRange:NSMakeRange(1, 1)]] inSelection:YES lineEnding:nil cancellation:nil];
+        Check([emptied.string isEqualToString:@"Ay"] && [emptied.counts isEqual:@[@1, @0, @0]] && emptied.errors.count == 1
+              && emptied.errors[@2].code == TSRegexFindErrorInvalidPattern, @"a selection deleted by a rule makes no later rule skipped");
         // The set's options apply by kind; the rule's case option is added to them.
         TSRegexMultipleReplace *kinds = set(@[rule(@"A", @"1", NO, NO, YES), rule(@"^B", @"2", YES, NO, YES), rule(@"c", @"3", NO, YES, YES), rule(@"¥.", @"#", YES, NO, YES)],
                                             TSRegexFindIgnoreCase, TSRegexFindAnchorsMatchLines | TSRegexFindYenIsBackslash, TSRegexReplacementSyntaxICU);
@@ -594,10 +959,12 @@ int main(void)
         TSRegexMultipleReplaceResult *crlf = [set(@[rule(@"a\nb", @"x\ny", NO, NO, YES), rule(@"(y)", @"$1\\n", YES, NO, YES)], 0, TSRegexFindUnescapesReplacement, TSRegexReplacementSyntaxICU)
             applyToString:@"a\r\nb" selectedRanges:whole inSelection:NO lineEnding:@"\r\n" cancellation:nil];
         Check([crlf.string isEqualToString:@"x\r\ny\r\n"], @"find strings and replacements take the document's line ending");
-        NSArray<NSValue *> *highlights = [plain matchRangesInString:@"a b" selectedRanges:whole inSelection:NO lineEnding:nil cancellation:nil];
+        NSArray<NSValue *> *highlights = [plain matchesOfEveryRuleInString:@"a b" selectedRanges:whole inSelection:NO lineEnding:nil cancellation:nil];
         Check([highlights isEqual:@[[NSValue valueWithRange:NSMakeRange(0, 1)], [NSValue valueWithRange:NSMakeRange(2, 1)]]], @"matches of every rule are found in the unchanged string");
 
         // CotEditor's definition files.
+        Check(![rule(@"\u00E9", @"", NO, NO, YES) isEqual:rule(@"e\u0301", @"", NO, NO, YES)] && [rule(@"\u00E9", @"", NO, NO, YES) isEqual:rule(@"\u00E9", @"", NO, NO, YES)],
+              @"rules are equal only with the same characters");
         TSRegexReplacementRule *noted = [[TSRegexReplacementRule alloc] initWithFindString:@"x/y" replaceString:@"$0" usesRegularExpression:YES ignoresCase:YES enabled:NO note:@"memo"];
         TSRegexMultipleReplace *stored = set(@[noted, rule(@"a", @"b", NO, NO, YES)], TSRegexFindWholeWord | TSRegexFindIgnoreWidth | TSRegexFindDelimitByWhitespace | TSRegexFindYenIsBackslash,
                                             TSRegexFindAnchorsMatchLines | TSRegexFindUnicodeWordBoundaries | TSRegexFindUnescapesReplacement | TSRegexFindIgnoreEmptyMatches, TSRegexReplacementSyntaxOgreKit);
@@ -649,7 +1016,7 @@ int main(void)
         Check(!setReportedAfterCancel, @"nothing is reported once a multiple replacement is cancelled");
         BOOL setAllNil = YES, setQuiet = YES;
         __block NSUInteger highlightPolls = 0;
-        [progressSet matchRangesInString:abs selectedRanges:whole inSelection:NO lineEnding:nil cancellation:^BOOL { highlightPolls++; return NO; }];
+        [progressSet matchesOfEveryRuleInString:abs selectedRanges:whole inSelection:NO lineEnding:nil cancellation:^BOOL { highlightPolls++; return NO; }];
         for (NSUInteger yes = 1; yes <= MAX(allSetPolls, highlightPolls); yes++) {
             __block NSUInteger polls = 0;
             __block BOOL said = NO, reportedAfter = NO;
@@ -660,7 +1027,7 @@ int main(void)
             setQuiet = setQuiet && !reportedAfter;
             polls = 0;
             if (yes <= highlightPolls)
-                setAllNil = setAllNil && ![progressSet matchRangesInString:abs selectedRanges:whole inSelection:NO lineEnding:nil cancellation:onlyOnce];
+                setAllNil = setAllNil && ![progressSet matchesOfEveryRuleInString:abs selectedRanges:whole inSelection:NO lineEnding:nil cancellation:onlyOnce];
         }
         Check(setAllNil && setQuiet, @"a single YES cancels a multiple replacement and its highlights");
         // Rules not used are asked about too.
@@ -670,7 +1037,7 @@ int main(void)
                 cancellation:^BOOL { polls++; return YES; } progress:^(NSUInteger index, NSUInteger count, double fraction) { reports++; }];
             Check(!cancelled && polls > 0 && reports == 0, [NSString stringWithFormat:@"a multiple replacement of rules not used is cancelled (%lu rules)", (unsigned long)unused.count]);
             __block NSUInteger highlightAsks = 0;
-            Check(![set(unused, T, R, TSRegexReplacementSyntaxICU) matchRangesInString:abs selectedRanges:whole inSelection:NO lineEnding:nil cancellation:^BOOL { highlightAsks++; return YES; }]
+            Check(![set(unused, T, R, TSRegexReplacementSyntaxICU) matchesOfEveryRuleInString:abs selectedRanges:whole inSelection:NO lineEnding:nil cancellation:^BOOL { highlightAsks++; return YES; }]
                   && highlightAsks > 0, [NSString stringWithFormat:@"highlights of rules not used are cancelled (%lu rules)", (unsigned long)unused.count]);
         }
 

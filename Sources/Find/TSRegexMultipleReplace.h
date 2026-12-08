@@ -24,7 +24,7 @@ NS_SWIFT_NAME(RegexMultipleReplaceResult)
 @end
 
 /// A set of rules applied one after another, each to the result of the previous one, with the options of the whole
-/// set, as CotEditor's multiple replacement does. It reads and writes CotEditor's replacement definitions (`.cotrpl`);
+/// set. It reads and writes replacement definitions in `.cotrpl` files;
 /// TeXShop's own options are kept in keys that CotEditor ignores. Immutable.
 NS_SWIFT_NAME(RegexMultipleReplace)
 @interface TSRegexMultipleReplace : NSObject <NSCopying>
@@ -54,8 +54,9 @@ NS_SWIFT_NAME(RegexMultipleReplace)
 /// structure or a required value is missing or has the wrong type. Comparison options that the panel does not show
 /// are ignored, and are not written again.
 - (nullable instancetype)initWithJSONData:(NSData *)data error:(NSError **)error;
-/// Reads lines of `find<TAB>replacement` as CotEditor does: other columns are ignored, and a line without a tab
-/// or with an empty find string is skipped. The set has CotEditor's defaults.
+/// Reads a table of lines `find<TAB>replacement`: a third column and more are ignored, and a line with no tab or with
+/// nothing before its first tab gives no rule. The rules are plain text, case sensitive and on; anchors match lines,
+/// the replacement string is unescaped, and the yen sign is a yen sign.
 - (instancetype)initWithTabSeparatedText:(NSString *)text;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
@@ -66,9 +67,10 @@ NS_SWIFT_NAME(RegexMultipleReplace)
 /// The pattern options of a rule: the set's options of its kind, with the rule's own regular expression and case.
 - (TSRegexFindOptions)optionsForRule:(TSRegexReplacementRule *)rule;
 
-/// Applies the enabled rules in order; a rule that cannot be used is skipped. The find strings and the replaced
-/// text are put into the line ending when one is given. `isCancelled` is asked before each rule and while a rule
-/// searches; once it has returned YES, the result is nil.
+/// Runs the rules that are on, from the first to the last, each on the text the one before it left; within the
+/// selection, the selection grows and shrinks with each rule. A rule that cannot be used is passed over and its reason
+/// kept. With a line ending, the find strings and the inserted text take it. `isCancelled` is asked before each rule
+/// and during its search; after a YES the result is nil.
 - (nullable TSRegexMultipleReplaceResult *)applyToString:(NSString *)string
                                           selectedRanges:(NSArray<NSValue *> *)selectedRanges
                                              inSelection:(BOOL)inSelection
@@ -76,9 +78,9 @@ NS_SWIFT_NAME(RegexMultipleReplace)
                                             cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
     NS_SWIFT_NAME(apply(to:selectedRanges:inSelection:lineEnding:isCancelled:));
 
-/// The same, telling `progress` on the calling thread which rule is being applied (from 0), the number of rules, and
-/// how much of the scope that rule has searched (0 to 1). Every rule, used or not, ends with 1; the reports never go
-/// back. Nothing is reported once `isCancelled` has returned YES.
+/// The same, telling `progress`, on the calling thread, the index of the rule at work, the number of rules, and the
+/// share of its search done (0 to 1). Each rule, whether it ran or not, ends at 1, and the reports never go back.
+/// Nothing is told after a cancellation.
 - (nullable TSRegexMultipleReplaceResult *)applyToString:(NSString *)string
                                           selectedRanges:(NSArray<NSValue *> *)selectedRanges
                                              inSelection:(BOOL)inSelection
@@ -87,14 +89,23 @@ NS_SWIFT_NAME(RegexMultipleReplace)
                                                 progress:(nullable void (NS_NOESCAPE ^)(NSUInteger ruleIndex, NSUInteger ruleCount, double fractionCompleted))progress
     NS_SWIFT_NAME(apply(to:selectedRanges:inSelection:lineEnding:isCancelled:progress:));
 
-/// The matches of every enabled rule in the unchanged string, rule after rule (for highlighting). Nil once
-/// `isCancelled` has returned YES.
-- (nullable NSArray<NSValue *> *)matchRangesInString:(NSString *)string
-                                      selectedRanges:(NSArray<NSValue *> *)selectedRanges
-                                         inSelection:(BOOL)inSelection
-                                          lineEnding:(nullable NSString *)lineEnding
-                                        cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
-    NS_SWIFT_NAME(matchRanges(in:selectedRanges:inSelection:lineEnding:isCancelled:));
+/// The same, also nil when there was no memory for the text a rule makes; `error` then says so.
+- (nullable TSRegexMultipleReplaceResult *)applyToString:(NSString *)string
+                                          selectedRanges:(NSArray<NSValue *> *)selectedRanges
+                                             inSelection:(BOOL)inSelection
+                                              lineEnding:(nullable NSString *)lineEnding
+                                            cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+                                                progress:(nullable void (NS_NOESCAPE ^)(NSUInteger ruleIndex, NSUInteger ruleCount, double fractionCompleted))progress
+                                                   error:(NSError **)error;
+
+/// For Highlight: what each rule that is on finds in `string` as it is, nothing replaced, the matches of the first rule
+/// first. Nil after a cancellation.
+- (nullable NSArray<NSValue *> *)matchesOfEveryRuleInString:(NSString *)string
+                                             selectedRanges:(NSArray<NSValue *> *)selectedRanges
+                                                inSelection:(BOOL)inSelection
+                                                 lineEnding:(nullable NSString *)lineEnding
+                                               cancellation:(nullable BOOL (NS_NOESCAPE ^)(void))isCancelled
+    NS_SWIFT_NAME(matchesOfEveryRule(in:selectedRanges:inSelection:lineEnding:isCancelled:));
 
 @end
 

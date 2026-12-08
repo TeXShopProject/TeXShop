@@ -58,6 +58,9 @@ NS_SWIFT_NAME(AdvancedFindSettings)
 @interface TSAdvancedFindSettings : NSObject
 
 @property (nonatomic) TSRegexFindOptions options;
+/// Counts the changes of the find string and the options, however they are made (typing, the recent searches, the find
+/// pasteboard): a match found before such a change is not taken as found, even when the change is undone later.
+@property (nonatomic, readonly) NSUInteger conditionVersion;
 @property (nonatomic) TSRegexReplacementSyntax replacementSyntax;
 @property (nonatomic) BOOL inSelection;
 @property (nonatomic) BOOL wraps;

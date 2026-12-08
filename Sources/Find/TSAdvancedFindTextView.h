@@ -51,6 +51,12 @@ NS_SWIFT_NAME(AdvancedFindLayoutManager)
 + (void)trackTargetTextViews;
 /// For the tests: what a window that became or stopped being key leaves as the last target.
 + (void)noteKeyWindowChange:(NSWindow *)window;
+/// A row of the list of Find All selected its match in `textView`: the panel acts on that text view next (it gets the
+/// focus of its window), until a window with a find target becomes key or its window closes; on no other text view
+/// meanwhile, even when that one is no longer shown. The last target is left as it was.
++ (void)noteChosenTextView:(NSTextView *)textView;
+/// The text view that had the focus last (for the tests).
+@property (class, nonatomic, readonly, nullable) NSTextView *lastTargetTextView;
 
 @end
 

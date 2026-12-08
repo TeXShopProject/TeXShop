@@ -19,7 +19,7 @@ root = Path(__file__).resolve().parents[1]
 LANGUAGES = ['en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt', 'pt-PT', 'ro', 'zh_CN']
 
 MUTATIONS = {
-    'rules run on the original text': ('TSRegexMultipleReplace.m', '            current = next;', '            (void)next;'),
+    'rules run on the original text': ('TSRegexMultipleReplace.m', '        text = (NSString *)edited;\n', '        (void)edited;\n'),
     'the whole text is replaced': ('TSAdvancedFindController+MultipleReplace.m',
         '    TSChangedRange(old, result.string, &oldRange, &newRange);\n',
         '    oldRange = NSMakeRange(0, old.length); newRange = NSMakeRange(0, result.string.length);\n'),
@@ -34,6 +34,7 @@ MUTATIONS = {
     'other files are listed as sets': ('TSMultipleReplaceLibrary.m', '        if ([file.pathExtension isEqualToString:TSMultipleReplaceLibrary.fileExtension])\n            // The file system', '            // The file system'),
     'a dropped row is not moved back by the rows above it': ('TSMultipleReplaceRuleTable.m',
         '(NSUInteger)row - [indexes countOfIndexesInRange:NSMakeRange(0, (NSUInteger)row)];', 'MIN((NSUInteger)row, rules.count - indexes.count);'),
+    'no selection from the start points to ⚠︎': ('TSMultipleReplaceWindowController.m', '&& error.code == TSRegexFindErrorEmptySelection)\n            noSelection', '&& NO)\n            noSelection'),
     'problems are not marked': ('TSMultipleReplaceRuleTable.m', 'problem:self.problems[@(row)]];', 'problem:nil];'),
     'the problem mark is not in the find cell': ('TSMultipleReplaceRuleTable.m', '    [cell addSubview:mark];\n', ''),
     'OgreKit\'s Find submenu is not found': ('TSMultipleReplaceMenu.m', '            || item.action == NSSelectorFromString(@"showFindPanel:"))', ')'),

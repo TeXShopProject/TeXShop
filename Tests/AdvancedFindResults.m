@@ -11,6 +11,8 @@
 #import "TSAdvancedFindPanelController+Private.h"
 #import "TSAdvancedFindTextView.h"
 #import "TSAdvancedFindHighlights.h"
+#import "TSAdvancedFindMatchCache.h"
+#import "TSAdvancedFindController+Private.h"
 
 static int failures;
 static void Check(BOOL ok, NSString *what)
@@ -24,6 +26,13 @@ static void Check(BOOL ok, NSString *what)
 #pragma mark Documents
 
 /// One text storage, two TSLayoutManagers and text views (the split window), in a window that is never shown.
+/// A text view whose find menu goes to the panel, as the source, the console and the log are in TeXShop.
+@interface FindTargetTextView : NSTextView <TSAdvancedFindTarget>
+@end
+
+@implementation FindTargetTextView
+@end
+
 @interface TestDocument : NSObject
 @property NSTextStorage *storage;
 @property NSTextView *upper;
@@ -63,6 +72,21 @@ static void Check(BOOL ok, NSString *what)
 }
 @end
 
+/// A window that, as the single window of the source and the Preview, gives the focus to its other side while the
+/// side of a view is folded away.
+@interface FoldingWindow : NSWindow <TSRevealsSideOfView>
+@property BOOL folded;
+@property NSView *otherSide;
+@end
+
+@implementation FoldingWindow
+- (BOOL)makeFirstResponder:(NSResponder *)responder
+{
+    return [super makeFirstResponder:self.folded && [responder isKindOfClass:[NSTextView class]] ? self.otherSide : responder];
+}
+- (void)revealSideOfView:(NSView *)view { self.folded = NO; }
+@end
+
 static NSTextView *MakeTextView(NSString *string)
 {
     NSTextView *view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 200)];
@@ -97,7 +121,7 @@ static TSAdvancedFindResults *FindAll(NSTextView *view, NSString *findString, TS
 {
     NSError *error = nil;
     TSRegexFindPattern *pattern = [[TSRegexFindPattern alloc] initWithFindString:findString options:options error:&error];
-    TSRegexTextFind *find = pattern ? [[TSRegexTextFind alloc] initWithString:view.string pattern:pattern lineEnding:nil
+    TSRegexSearch *find = pattern ? [[TSRegexSearch alloc] initWithString:view.string pattern:pattern lineEnding:nil
                                                                selectedRanges:view.selectedRanges inSelection:inSelection error:&error] : nil;
     if (!find) { // the tests below cannot go on
         fprintf(stderr, "FAIL: find all of %s: %s\n", findString.UTF8String, error.localizedDescription.UTF8String);
@@ -856,6 +880,148 @@ static void TestLargeDocument(void)
     NSTimeInterval elapsed = -start.timeIntervalSinceNow;
     Check(results.items.count == 20000 && last == 20000, @"20000 matches on their lines");
     Check(elapsed < 2, [NSString stringWithFormat:@"20000 matches listed in %.2f s", elapsed]);
+
+    // A row of the list selects its match for Replace, as Find Next does: an empty match, and OgreKit's \- after the
+    // match before it.
+    {
+        NSUInteger rowBeeps = 0;
+        TSAdvancedFindController *finder = MakeController(&rowBeeps);
+        TSAdvancedFindPanelController *rowPanel = [[TSAdvancedFindPanelController alloc] initWithFindController:finder];
+        rowPanel.showsResults = NO;
+        NSArray *rows = @[@[@" ab ab", @"(?=ab)", @"X", @(TSRegexReplacementSyntaxICU), @" ab Xab"],
+                          @[@"a b", @"[ab]", @"<\\->", @(TSRegexReplacementSyntaxOgreKit), @"a < >"]];
+        for (NSArray *row in rows) {
+            TestDocument *rowDocument = [[TestDocument alloc] initWithText:row[0]];
+            finder.settings.options = (TSRegexFindDefaultOptions | TSRegexFindRegularExpression) & ~TSRegexFindIgnoreEmptyMatches;
+            finder.settings.findString = row[1];
+            finder.settings.replaceString = row[2];
+            finder.settings.replacementSyntax = (TSRegexReplacementSyntax)[row[3] integerValue];
+            BOOL listed = TSTestPerform(finder, TSAdvancedFindActionFindAll, rowDocument.upper) && rowPanel.resultsView.results.items.count == 2;
+            BOOL shown = [rowPanel.resultsView showItemAtRow:1];
+            BOOL replaced = [finder performAction:TSAdvancedFindActionReplace inTextView:rowDocument.upper];
+            Check(listed && shown && replaced && [rowDocument.storage.string isEqualToString:row[4]],
+                  [NSString stringWithFormat:@"Replace after choosing the second row of %@: %@", row[1], rowDocument.storage.string]);
+        }
+        // A row of Find All in a selection: its match with the groups it was listed with, \- from the start of the
+        // selection; the matches of the whole text are not searched for.
+        NSArray *inSelection = @[@[@"\\G(b)|(b)", @"<$1:$2>", @(TSRegexReplacementSyntaxICU), @"a <b:>"],
+                                 @[@"\\G(?=b)", @"X", @(TSRegexReplacementSyntaxICU), @"a Xb"],
+                                 @[@"[ab]", @"<\\->", @(TSRegexReplacementSyntaxOgreKit), @"a <>"]];
+        for (NSArray *row in inSelection) {
+            TestDocument *rowDocument = [[TestDocument alloc] initWithText:@"a b"];
+            finder.settings.options = (TSRegexFindDefaultOptions | TSRegexFindRegularExpression) & ~TSRegexFindIgnoreEmptyMatches;
+            finder.settings.findString = row[0];
+            finder.settings.replaceString = row[1];
+            finder.settings.replacementSyntax = (TSRegexReplacementSyntax)[row[2] integerValue];
+            finder.settings.inSelection = YES;
+            rowDocument.upper.selectedRange = NSMakeRange(2, 1);
+            BOOL listed = TSTestPerform(finder, TSAdvancedFindActionFindAll, rowDocument.upper) && rowPanel.resultsView.results.items.count == 1;
+            finder.settings.inSelection = NO;
+            BOOL shown = [rowPanel.resultsView showItemAtRow:0];
+            TSRegexSearch *whole = [[TSRegexSearch alloc] initWithString:rowDocument.storage.string pattern:rowPanel.resultsView.results.pattern
+                                                              lineEnding:nil selectedRanges:@[[NSValue valueWithRange:NSMakeRange(0, 0)]] inSelection:NO error:NULL];
+            BOOL unsearched = [[TSAdvancedFindMatchCache cacheForTextStorage:rowDocument.storage] matchesForKey:TSMatchCacheKey(whole)] == nil;
+            BOOL replaced = [finder performAction:TSAdvancedFindActionReplace inTextView:rowDocument.upper];
+            Check(listed && shown && unsearched && replaced && [rowDocument.storage.string isEqualToString:row[3]],
+                  [NSString stringWithFormat:@"Replace after choosing the row of %@ found in a selection: %@ (whole text searched: %d)", row[0], rowDocument.storage.string, !unsearched]);
+        }
+        // A row of a search the panel no longer holds is a selection made by hand.
+        TestDocument *older = [[TestDocument alloc] initWithText:@"a b"];
+        finder.settings.findString = @"(?=a)|(?=b)";
+        finder.settings.replaceString = @"X";
+        finder.settings.replacementSyntax = TSRegexReplacementSyntaxICU;
+        BOOL listedOlder = TSTestPerform(finder, TSAdvancedFindActionFindAll, older.upper) && rowPanel.resultsView.results.items.count == 2;
+        finder.settings.findString = @"\\b";
+        [rowPanel.resultsView showItemAtRow:1];
+        BOOL replacedOlder = [finder performAction:TSAdvancedFindActionReplace inTextView:older.upper];
+        Check(listedOlder && !replacedOlder && [older.storage.string isEqualToString:@"a b"],
+              [NSString stringWithFormat:@"a row of an older search is not replaced as a match (%@)", older.storage.string]);
+        // A row makes its text view the one the panel acts on: the focus of its window, and the last target (not the
+        // other part of the split, nor the document used last).
+        TestDocument *split = [[TestDocument alloc] initWithText:@"dog dog"];
+        TestDocument *other = [[TestDocument alloc] initWithText:@"B dog"];
+        finder.settings.findString = @"dog";
+        finder.settings.replaceString = @"cat";
+        BOOL listedSplit = TSTestPerform(finder, TSAdvancedFindActionFindAll, split.upper) && rowPanel.resultsView.results.items.count == 2;
+        [split.window makeFirstResponder:split.lower];
+        split.lower.selectedRange = NSMakeRange(4, 3);
+        [other.window makeFirstResponder:other.upper];
+        [TSAdvancedFindController noteKeyWindowChange:other.window];
+        [rowPanel.resultsView showItemAtRow:0];
+        Check(listedSplit && split.window.firstResponder == split.upper && TSAdvancedFindController.targetTextView == split.upper && TSAdvancedFindController.lastTargetTextView != split.upper,
+              @"a row makes its own text view the target of the panel");
+        // The part of the split the list was made in is closed: a row goes to the part still shown; with no part
+        // shown, it does nothing (Replace does not go on to another document).
+        TestDocument *closed = [[TestDocument alloc] initWithText:@"dog dog"];
+        BOOL listedClosed = TSTestPerform(finder, TSAdvancedFindActionFindAll, closed.lower) && rowPanel.resultsView.results.items.count == 2;
+        closed.upper.selectedRange = NSMakeRange(4, 3);
+        [closed.lower removeFromSuperview];
+        BOOL shownClosed = [rowPanel.resultsView showItemAtRow:0];
+        BOOL replacedClosed = [finder performAction:TSAdvancedFindActionReplace inTextView:TSAdvancedFindController.targetTextView ?: other.upper];
+        Check(listedClosed && shownClosed && TSAdvancedFindController.targetTextView == closed.upper && replacedClosed
+              && [closed.storage.string isEqualToString:@"cat dog"] && [other.storage.string isEqualToString:@"B dog"],
+              [NSString stringWithFormat:@"a row of a part closed since goes to the part still shown (%@, %@)", closed.storage.string, other.storage.string]);
+        Check(TSAdvancedFindController.testTargetTextView == nil && TSAdvancedFindController.targetTextView == closed.upper,
+              @"after a row, the panel acts on its text view");
+        [closed.upper removeFromSuperview];
+        Check(TSAdvancedFindController.targetTextView == nil, @"after a row whose text view left its window, the panel acts on no other one");
+        Check(![rowPanel.resultsView showItemAtRow:1] && [closed.storage.string isEqualToString:@"cat dog"], @"a row of a document no longer shown does nothing");
+        [TSAdvancedFindController noteKeyWindowChange:other.window];
+        // The list made in a part of a split closed since goes with the window its text is shown in now.
+        TestDocument *moved = [[TestDocument alloc] initWithText:@"dog dog"];
+        BOOL listedMoved = TSTestPerform(finder, TSAdvancedFindActionFindAll, moved.lower) && rowPanel.resultsView.results.items.count == 2;
+        [moved.lower removeFromSuperview];
+        NSWindow *alone = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 420, 400) styleMask:NSWindowStyleMaskTitled
+                                                         backing:NSBackingStoreBuffered defer:YES];
+        alone.releasedWhenClosed = NO;
+        [alone.contentView addSubview:moved.upper];
+        [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:alone];
+        Check(listedMoved && rowPanel.resultsView.results == nil, @"the list goes when the window now showing its text closes");
+        // Closing the window of the text while Find All runs stops it: no list comes afterwards.
+        NSMutableString *long_ = [NSMutableString string];
+        for (int i = 0; i < 60000; i++)
+            [long_ appendString:@"dog abc1 xyz2 lorem ipsum\n"];
+        TestDocument *closing = [[TestDocument alloc] initWithText:long_];
+        finder.settings.findString = @"dog|[a-z]+[0-9]";
+        [finder performAction:TSAdvancedFindActionFindAll inTextView:closing.upper];
+        [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:closing.window];
+        TSTestWaitForTask(finder, 60);
+        Check(rowPanel.resultsView.results == nil || rowPanel.resultsView.results.textStorage != closing.storage,
+              @"Find All in a window closed meanwhile lists nothing");
+        // Closing the window of the text view of a row ends the hold on it: the panel goes back to the usual target.
+        [TSAdvancedFindController trackTargetTextViews]; // as the Find menu does in TeXShop
+        finder.settings.findString = @"dog";
+        NSWindow *beforeWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 420, 400) styleMask:NSWindowStyleMaskTitled
+                                                                backing:NSBackingStoreBuffered defer:YES];
+        beforeWindow.releasedWhenClosed = NO;
+        FindTargetTextView *beforeView = [[FindTargetTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 200)];
+        [beforeWindow.contentView addSubview:beforeView];
+        [beforeWindow makeFirstResponder:beforeView];
+        [TSAdvancedFindController noteKeyWindowChange:beforeWindow];
+        NSTextView *lastBeforeRow = TSAdvancedFindController.lastTargetTextView;
+        TestDocument *chosenThenClosed = [[TestDocument alloc] initWithText:@"A dog"];
+        BOOL shownChosen = TSTestPerform(finder, TSAdvancedFindActionFindAll, chosenThenClosed.upper) && [rowPanel.resultsView showItemAtRow:0];
+        BOOL heldChosen = TSAdvancedFindController.targetTextView == chosenThenClosed.upper;
+        [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:chosenThenClosed.window];
+        Check(shownChosen && heldChosen && TSAdvancedFindController.targetTextView != chosenThenClosed.upper
+              && lastBeforeRow == beforeView && TSAdvancedFindController.lastTargetTextView == lastBeforeRow,
+              @"after the window of a row closes, the panel goes back to the target it had before the row");
+        // The source folded away in the single window: the row opens it before giving it the focus.
+        TestDocument *folded = [[TestDocument alloc] initWithText:@"dog dog"];
+        FoldingWindow *single = [[FoldingWindow alloc] initWithContentRect:NSMakeRect(0, 0, 420, 400) styleMask:NSWindowStyleMaskTitled
+                                                                     backing:NSBackingStoreBuffered defer:YES];
+        single.releasedWhenClosed = NO;
+        NSView *preview = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+        [single.contentView addSubview:folded.upper];
+        [single.contentView addSubview:preview];
+        single.otherSide = preview;
+        BOOL listedFolded = TSTestPerform(finder, TSAdvancedFindActionFindAll, folded.upper) && rowPanel.resultsView.results.items.count == 2;
+        single.folded = YES;
+        [single makeFirstResponder:preview];
+        [rowPanel.resultsView showItemAtRow:1];
+        Check(listedFolded && single.firstResponder == folded.upper && NSEqualRanges(folded.upper.selectedRange, NSMakeRange(4, 3)),
+              @"a row opens the folded source before giving it the focus");
+    }
 
     // About 8 MB with 200000 matches, through the controller and the panel's list: the search, the list and its
     // first screen of rows; only the rows on screen are made.

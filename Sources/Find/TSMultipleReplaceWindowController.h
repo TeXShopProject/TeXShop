@@ -43,6 +43,10 @@ NS_SWIFT_NAME(MultipleReplaceWindowController)
 /// Starts applying the shown set to the text view (the main window's when nil), as a background task; when it ends,
 /// shows the status. NO when it cannot start (no set or target, a read-only target, another task).
 - (BOOL)replaceAllInTextView:(nullable NSTextView *)textView;
+
+/// The status line after a multiple replacement: the count, or that there was no selection to search, and the rules
+/// skipped because their find string is no use (those that have ⚠︎ in the table). `isError`: shown as an error.
++ (NSString *)messageForResult:(TSRegexMultipleReplaceResult *)result isError:(BOOL *)isError;
 - (BOOL)highlightInTextView:(nullable NSTextView *)textView;
 
 - (IBAction)addSet:(nullable id)sender;

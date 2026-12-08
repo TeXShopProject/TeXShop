@@ -53,7 +53,7 @@
 		925124931FE605F31756F6DD /* TSRegexReplacementTemplate.m in Sources */ = {isa = PBXBuildFile; fileRef = 0B779315E1E594F3CC15741E /* TSRegexReplacementTemplate.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		CECFB19823AD78E51D1BD74D /* TSRegexFindReplacement.m in Sources */ = {isa = PBXBuildFile; fileRef = D038A5C08901EDDE4300CF51 /* TSRegexFindReplacement.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		E1B65A56BD2D987F27CFE39E /* TSRegexReplaceAllResult.m in Sources */ = {isa = PBXBuildFile; fileRef = 4E3C11620D0A8469C767DC49 /* TSRegexReplaceAllResult.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
-		BEA7F20E7D0F181D04711CEC /* TSRegexTextFind.m in Sources */ = {isa = PBXBuildFile; fileRef = 771CB91746C3A83D941E1F15 /* TSRegexTextFind.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
+		BEA7F20E7D0F181D04711CEC /* TSRegexSearch.m in Sources */ = {isa = PBXBuildFile; fileRef = 771CB91746C3A83D941E1F15 /* TSRegexSearch.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		1547ACA899EC91F8B4B14EBF /* TSTeXRootSearch.m in Sources */ = {isa = PBXBuildFile; fileRef = A4B717253A58EDDD886884C4 /* TSTeXRootSearch.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		19632EDAFB94CBB4921C992E /* TSTeXRootEntryRules.m in Sources */ = {isa = PBXBuildFile; fileRef = A348BBDE790AACB21814AF65 /* TSTeXRootEntryRules.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		40B259847FA6CE1B8B4A9B51 /* TSTeXRootReplace.m in Sources */ = {isa = PBXBuildFile; fileRef = CC7DC0D77D941C26789807E7 /* TSTeXRootReplace.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
@@ -582,8 +582,8 @@
 		D038A5C08901EDDE4300CF51 /* TSRegexFindReplacement.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSRegexFindReplacement.m; sourceTree = "<group>"; };
 		F8D8A36C78B1F3D29AB41637 /* TSRegexReplaceAllResult.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSRegexReplaceAllResult.h; sourceTree = "<group>"; };
 		4E3C11620D0A8469C767DC49 /* TSRegexReplaceAllResult.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSRegexReplaceAllResult.m; sourceTree = "<group>"; };
-		2D7F734C0A2BB6F1FAD716B3 /* TSRegexTextFind.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSRegexTextFind.h; sourceTree = "<group>"; };
-		771CB91746C3A83D941E1F15 /* TSRegexTextFind.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSRegexTextFind.m; sourceTree = "<group>"; };
+		2D7F734C0A2BB6F1FAD716B3 /* TSRegexSearch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSRegexSearch.h; sourceTree = "<group>"; };
+		771CB91746C3A83D941E1F15 /* TSRegexSearch.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSRegexSearch.m; sourceTree = "<group>"; };
 		78D2CB88DBAED7C7D6A6BFF7 /* TSTeXRootSearch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSTeXRootSearch.h; sourceTree = "<group>"; };
 		8F1F60D6B446CDC0CE9D7497 /* TSTeXRootEntryRules.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSTeXRootEntryRules.h; sourceTree = "<group>"; };
 		A348BBDE790AACB21814AF65 /* TSTeXRootEntryRules.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSTeXRootEntryRules.m; sourceTree = "<group>"; };
@@ -2029,8 +2029,8 @@
 				D038A5C08901EDDE4300CF51 /* TSRegexFindReplacement.m */,
 				F8D8A36C78B1F3D29AB41637 /* TSRegexReplaceAllResult.h */,
 				4E3C11620D0A8469C767DC49 /* TSRegexReplaceAllResult.m */,
-				2D7F734C0A2BB6F1FAD716B3 /* TSRegexTextFind.h */,
-				771CB91746C3A83D941E1F15 /* TSRegexTextFind.m */,
+				2D7F734C0A2BB6F1FAD716B3 /* TSRegexSearch.h */,
+				771CB91746C3A83D941E1F15 /* TSRegexSearch.m */,
 				62AF4A354D60DC40814C732E /* TeXRoot */,
 			);
 			path = Find;
@@ -2386,7 +2386,7 @@
 				925124931FE605F31756F6DD /* TSRegexReplacementTemplate.m in Sources */,
 				CECFB19823AD78E51D1BD74D /* TSRegexFindReplacement.m in Sources */,
 				E1B65A56BD2D987F27CFE39E /* TSRegexReplaceAllResult.m in Sources */,
-				BEA7F20E7D0F181D04711CEC /* TSRegexTextFind.m in Sources */,
+				BEA7F20E7D0F181D04711CEC /* TSRegexSearch.m in Sources */,
 				9A109F3CAEF639918A84167F /* TSTeXRootProject.m in Sources */,
 				1547ACA899EC91F8B4B14EBF /* TSTeXRootSearch.m in Sources */,
 				19632EDAFB94CBB4921C992E /* TSTeXRootEntryRules.m in Sources */,
