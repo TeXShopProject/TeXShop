@@ -180,6 +180,7 @@ MUTATIONS = {
     'the sample font capped at another size': (PREVIEW, '    NSFont *font = source.pointSize > largest ?', '    NSFont *font = source.pointSize > largest + 12 ?'),
     'the sample can be selected': (PREVIEW, '    view.selectable = NO;\n', ''),
     'every theme as a light window shows it': (SETTINGS, '        if (TSAdvancedFindAppearanceIsDark(known)) style = [TSAdvancedFindFieldStyle styleForTheme:colors dark:YES];\n', ''),
+    'a click on the eye leaves the keyboard where it was': (LIST, '    if (table.window.firstResponder != table) [table.window makeFirstResponder:table];\n', ''),
     'the sample follows the syntax coloring setting': (DELEGATE, '    TSSyntaxColorScheme *scheme = [[TSSyntaxColorScheme alloc] initWithTheme:theme dark:dark];\n    // TeX-aware', '    TSSyntaxColorScheme *scheme = style.scheme;\n    // TeX-aware'),
     'the sample follows the setting of \\index': (DELEGATE, 'TSSourceScannerOptions(scheme, YES, YES, NO, texAwareSpelling)', 'TSSourceScannerOptions(scheme, YES, [SUD boolForKey:IndexColorStartKey], NO, texAwareSpelling)'),
     'the sample follows the setting of \\footnote': (DELEGATE, '    sourceOptions.colorsFootnote = YES;\n', ''),

@@ -1260,20 +1260,27 @@ static void CheckList(NSString *folder, NSString *bundled)
 
     // A click on the eye of another row selects that row, which makes its theme the one edited, and shows its sample.
     CHECK([list.titles[(NSUInteger)table.selectedRow] isEqual:@"LiteTheme"] && owner.chosen.count == 0, @"the theme being edited is selected");
-    CHECK([window makeFirstResponder:table] && window.firstResponder == table, @"the table has the keyboard");
+    // Another view has the keyboard, as the sidebar of Settings has it after a click on the pane: the click on the eye
+    // gives it to the table, so that the arrow keys then choose themes.
+    NSTextView *elsewhere = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)];
+    [window.contentView addSubview:elsewhere];
+    CHECK([window makeFirstResponder:elsewhere] && window.firstResponder == elsewhere, @"another view has the keyboard");
     Click(Eye(list, @"Dracula"));
     CHECK([list.titles[(NSUInteger)table.selectedRow] isEqual:@"Dracula"] && [owner.chosen isEqual:@[@"Dracula"]] && table.numberOfSelectedRows == 1,
           @"the click selects the row and chooses its theme: %@", owner.chosen);
     CheckShown(list, @"Dracula", @"after a click on the eye");
-    CHECK(presented == 1 && window.firstResponder == table, @"asked for once, and the table keeps the keyboard");
+    CHECK(presented == 1 && window.firstResponder == table, @"asked for once, and the table has the keyboard: %@", window.firstResponder);
     NSTextView *content = list.preview.shownSample;
     NSDictionary *dracula = Theme(folder, @"Dracula");
     CHECK(Same(content.backgroundColor, Opaque(dracula, @"EditorBackground"), .002) && Same(Foreground(content, At(@"\\documentclass")), Opaque(dracula, @"SyntaxCommand"), .002),
           @"the sample has the colors of the theme's file");
     CHECK([list.preview.popover.appearance.name isEqual:NSAppearanceNameDarkAqua], @"a dark theme has a dark popover: %@", list.preview.popover.appearance.name);
-    // A second click closes it, and the row stays selected.
+    // A second click closes it, and the row stays selected; it too gives the table the keyboard.
+    CHECK([window makeFirstResponder:elsewhere], @"another view has the keyboard again");
     Click(Eye(list, @"Dracula"));
     CheckClosed(list, @"after a second click");
+    CHECK(window.firstResponder == table, @"the click that closes the sample gives the table the keyboard: %@", window.firstResponder);
+    [elsewhere removeFromSuperview];
     CHECK([list.titles[(NSUInteger)table.selectedRow] isEqual:@"Dracula"] && owner.chosen.count == 1 && presented == 1, @"the second click only closes");
     // On the selected row the click shows at once; the eye of another row moves the sample there.
     Click(Eye(list, @"Dracula"));
