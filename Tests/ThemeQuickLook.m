@@ -269,6 +269,12 @@ static NSEvent *Arrow(NSWindow *window, BOOL down)
     return Key(window, [NSString stringWithCharacters:&c length:1], down ? 125 : 126, NSEventModifierFlagNumericPad | NSEventModifierFlagFunction, NO);
 }
 
+static NSEvent *HeldArrow(NSWindow *window, BOOL down)
+{
+    unichar c = down ? NSDownArrowFunctionKey : NSUpArrowFunctionKey;
+    return Key(window, [NSString stringWithCharacters:&c length:1], down ? 125 : 126, NSEventModifierFlagNumericPad | NSEventModifierFlagFunction, YES);
+}
+
 // Makes a press or a release of the mouse button the application's current event, without sending it anywhere.
 static NSEvent *Mouse(NSEventType type, NSInteger number)
 {
@@ -1208,6 +1214,29 @@ static void CheckList(NSString *folder, NSString *bundled)
     [table keyDown:Arrow(window, NO)];
     CheckClosed(list, @"after an arrow key with nothing shown");
     CHECK(table.selectedRow == (NSInteger)titles.count - 3, @"the arrow key still selects");
+    // An arrow key held down: the list scrolls to the selected row at once, as Finder's list view does, so the row is
+    // in sight after every repeat of the key before the run loop runs again. With the system's scroll animation the
+    // selection outran the scroll and the list stopped with the selected row out of sight.
+    // A window kept off screen does not animate scrolling, so the list's own way of scrolling is checked too: the
+    // table puts a row in sight itself, as the menu shortcut list does, and not with NSTableView's animated scroll.
+    CHECK(class_getMethodImplementation(table.class, @selector(scrollRowToVisible:)) != class_getMethodImplementation(NSTableView.class, @selector(scrollRowToVisible:)),
+          @"the theme list scrolls to a row at once, without the system's scroll animation");
+    CHECK(!NSEqualRects(table.visibleRect, table.bounds), @"the list is longer than its view");
+    for (NSInteger row = table.selectedRow - 1; row >= 0; row--) {
+        [table keyDown:HeldArrow(window, NO)];
+        CHECK(table.selectedRow == row && NSContainsRect(NSInsetRect(table.visibleRect, 0, -0.5), [table rectOfRow:row]),
+              @"the up arrow held: row %ld selected and in sight at once (%ld, %@ in %@)", (long)row, (long)table.selectedRow,
+              NSStringFromRect([table rectOfRow:row]), NSStringFromRect(table.visibleRect));
+    }
+    for (NSInteger row = 1; row < (NSInteger)titles.count; row++) {
+        [table keyDown:HeldArrow(window, YES)];
+        CHECK(table.selectedRow == row && NSContainsRect(NSInsetRect(table.visibleRect, 0, -0.5), [table rectOfRow:row]),
+              @"the down arrow held: row %ld selected and in sight at once (%ld, %@ in %@)", (long)row, (long)table.selectedRow,
+              NSStringFromRect([table rectOfRow:row]), NSStringFromRect(table.visibleRect));
+    }
+    CheckClosed(list, @"after arrow keys held with nothing shown");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:titles.count - 3] byExtendingSelection:NO];
+    [table scrollRowToVisible:(NSInteger)titles.count - 3];
 
     // Scrolling the list moves the sample with its row, as it is: the same popover and the same view, not read again
     // from the file, beside the row where it is now. The sample closes when its row has left the view.

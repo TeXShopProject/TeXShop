@@ -90,6 +90,28 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
     [list tableDidHandleKey:event];
 }
 
+// The list scrolls at once, as Finder's list view does, and as the menu shortcut list in Settings › Keyboard does.
+// With the system's scroll animation, a held arrow key moved the selection faster than the animated scroll followed
+// it: the selected row went out of sight, and the list stopped with it in the middle or out of sight.
+- (void)scrollRowToVisible:(NSInteger)row
+{
+    NSClipView *_Nullable clip = self.enclosingScrollView.contentView;
+    if (clip == nil || row < 0 || row >= self.numberOfRows) {
+        [super scrollRowToVisible:row];
+        return;
+    }
+    NSRect rowRect = [self rectOfRow:row];
+    NSRect bounds = clip.bounds;
+    NSEdgeInsets insets = clip.contentInsets;
+    CGFloat top = NSMinY(bounds) + insets.top, bottom = NSMaxY(bounds) - insets.bottom;
+    NSPoint origin = bounds.origin;
+    if (NSMinY(rowRect) < top) origin.y = NSMinY(rowRect) - insets.top;
+    else if (NSMaxY(rowRect) > bottom) origin.y = NSMaxY(rowRect) - NSHeight(bounds) + insets.bottom;
+    bounds.origin = origin;
+    [clip scrollToPoint:[clip constrainBoundsRect:bounds].origin];
+    [self.enclosingScrollView reflectScrolledClipView:clip];
+}
+
 - (void)viewWillMoveToWindow:(nullable NSWindow *)newWindow
 {
     [super viewWillMoveToWindow:newWindow];
@@ -906,8 +928,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     [self previewFollowsSelectionBringingRowIntoView:moved];
 }
 
-/// The list scrolls by itself after a key too: a key that selects a row beyond the edge of the view scrolls the list
-/// with an animation that goes on after the key. The sample moves with its row, as it is, wherever the list scrolls
+/// The list scrolls by itself after a key too (Page Down scrolls with an animation that goes on after the key). The sample moves with its row, as it is, wherever the list scrolls
 /// to, and closes only when its row has left the view.
 - (void)listDidScroll:(NSNotification *)notification
 {
