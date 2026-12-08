@@ -817,9 +817,11 @@ static void TSSetToolbarKeepingFrame(NSWindow *window, NSToolbar *toolbar, BOOL 
 // The toolbar of the window of an image file (kPDFToolbarIdentifier). An image has no source to
 // typeset, so the typesetting items, the macros and the sync marks are not offered there; its one
 // pair of page buttons is that of the Preview window, and it has the Appearance of the Preview window.
+// Its page buttons are saved as PreviousPage and NextPage: earlier versions read the same saved
+// toolbar, and they cannot make PreviousPageButton or NextPageButton there (no window opened).
 static NSArray *TSImageToolbarAllowedItems(void)
 {
-    return @[kPreviousPageButtonTID, kNextPageButtonTID, kGotoPageTID, kMagnificationTID, kMouseModeTID,
+    return @[kPreviousPageTID, kNextPageTID, kGotoPageTID, kMagnificationTID, kMouseModeTID,
              TSPreviewAppearanceToolbarID, NSToolbarPrintItemIdentifier, NSToolbarCustomizeToolbarItemIdentifier,
              NSToolbarFlexibleSpaceItemIdentifier, NSToolbarSpaceItemIdentifier, NSToolbarSeparatorItemIdentifier];
 }
@@ -1067,6 +1069,16 @@ static NSString *TSPreviewPageItemKey(NSString *itemIdent)
     return itemIdent;
 }
 
+// The identifier under which the image window's toolbar keeps a page button (see TSImageToolbarAllowedItems).
+static NSString *TSImagePageItemIdent(NSString *itemIdent)
+{
+    if ([itemIdent isEqual: kPreviousPageButtonTID])
+        return kPreviousPageTID;
+    if ([itemIdent isEqual: kNextPageButtonTID])
+        return kNextPageTID;
+    return itemIdent;
+}
+
 static BOOL TSIsPreviewPageButtonKey(NSString *itemKey)
 {
     return [itemKey isEqual: kPreviousPageButtonKKTID] || [itemKey isEqual: kNextPageButtonKKTID]
@@ -1098,9 +1110,10 @@ static BOOL TSIsPreviewPageButtonKey(NSString *itemKey)
 // A toolbar saved with both pairs shows the document arrow items twice, and a saved
 // arrow-only item lets Customize Toolbar add the document arrow item a second time.
 // Keep the first previous and the first next page item in place, under the
-// document arrow identifier, and remove the others.
+// document arrow identifier (in the image window, under the identifier earlier versions read), and remove the others.
 - (void)keepOnePreviewPagePairInToolbar:(NSToolbar *)toolbar
 {
+    BOOL imageToolbar = [toolbar.identifier isEqual: kPDFToolbarIdentifier];
     NSMutableSet *kept = [NSMutableSet set];
     NSMutableIndexSet *extra = [NSMutableIndexSet indexSet];
     NSArray *items = toolbar.items;
@@ -1118,10 +1131,10 @@ static BOOL TSIsPreviewPageButtonKey(NSString *itemKey)
     }];
     for (NSUInteger index = 0; index < toolbar.items.count; index++) {
         NSString *itemIdent = [toolbar.items[index] itemIdentifier];
-        NSString *itemKey = TSPreviewPageItemKey(itemIdent);
-        if (![itemKey isEqual: itemIdent]) {
+        NSString *keptIdent = imageToolbar ? TSImagePageItemIdent(itemIdent) : TSPreviewPageItemKey(itemIdent);
+        if (![keptIdent isEqual: itemIdent]) {
             [toolbar removeItemAtIndex: index];
-            [toolbar insertItemWithItemIdentifier: itemKey atIndex: index];
+            [toolbar insertItemWithItemIdentifier: keptIdent atIndex: index];
         }
     }
 }
@@ -1135,7 +1148,7 @@ static BOOL TSIsPreviewPageButtonKey(NSString *itemKey)
         return;
     NSArray *allowed = TSImageToolbarAllowedItems();
     for (NSInteger index = (NSInteger)toolbar.items.count - 1; index >= 0; index--)
-        if (! [allowed containsObject: TSPreviewPageItemKey([toolbar.items[index] itemIdentifier])])
+        if (! [allowed containsObject: TSImagePageItemIdent([toolbar.items[index] itemIdentifier])])
             [toolbar removeItemAtIndex: index];
 }
 

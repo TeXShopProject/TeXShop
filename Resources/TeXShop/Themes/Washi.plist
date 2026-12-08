@@ -76,9 +76,9 @@
 	<false/>
 	<key>EditorInvisibleChar</key>
 	<array>
-		<real>0.721569</real>
-		<real>0.690196</real>
-		<real>0.603922</real>
+		<real>0.564706</real>
+		<real>0.533333</real>
+		<real>0.45098</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorReverseSync</key>
@@ -183,9 +183,9 @@
 	</array>
 	<key>SyntaxComment</key>
 	<array>
-		<real>0.352941</real>
-		<real>0.392157</real>
-		<real>0.172549</real>
+		<real>0.419608</real>
+		<real>0.243137</real>
+		<real>0.490196</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxIndex</key>

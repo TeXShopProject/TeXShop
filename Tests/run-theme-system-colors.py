@@ -322,7 +322,7 @@ CHOSEN = {'LiteTheme': 'B3D7FF', 'GLG-Lite': 'B3D7FF', 'Manteuffel': 'B3D7FF', '
 # The themes added in 6.00 have a selection color of their own, with the switch for the system color off.
 OWN = {'Blueprint': '245188', 'Chalkboard': '335843', 'Chapter Head (Dark)': '31465D',
        'Chapter Head (Light)': '91BCE2', 'Galley Proof (Dark)': '414D65', 'Galley Proof (Light)': 'D7C084',
-       'Grove (Dark)': '7F2E1E', 'Grove (Light)': 'C2DF86', 'Handbill (Dark)': '3B1541', 'Handbill (Light)': 'F2B0DC',
+       'Grove (Dark)': '5B362D', 'Grove (Light)': 'C2DF86', 'Handbill (Dark)': '3B1541', 'Handbill (Light)': 'F2B0DC',
        'Lagoon (Dark)': '144764', 'Lagoon (Light)': '78D8CC', 'Microscope (Dark)': '2A4060',
        'Microscope (Light)': 'F1AD9D', 'Prism (Dark)': '2B385A', 'Prism (Light)': 'C5C3FE', 'Readout (Dark)': '1A4330',
        'Readout (Light)': '98BB7F', 'Signpost (Dark)': '3D4D65', 'Signpost (Light)': '9CCAFF',
@@ -363,11 +363,12 @@ def bundled():
             assert contrast(theme[key], selection) >= 3, (name, key, contrast(theme[key], selection))
             assert contrast(theme[key], theme['EditorReverseSync']) >= 3, (name, key, contrast(theme[key], theme['EditorReverseSync']))
         assert contrast(theme['EditorText'], theme['EditorReverseSync']) >= 4.5, name
-        # The marks of invisible characters and of fullwidth spaces stay faint on the background and can still be
-        # seen inside the selection, the place found by a reverse sync, the enclosed contents and the line with the
-        # insertion point.
+        # The marks of invisible characters and of fullwidth spaces are clearly seen on the background but stay
+        # fainter than comments, and can still be seen inside the selection, the place found by a reverse sync, the
+        # enclosed contents and the line with the insertion point.
         invisible = theme['EditorInvisibleChar']
-        assert 1.5 <= contrast(invisible, theme['EditorBackground']) <= 3, (name, contrast(invisible, theme['EditorBackground']))
+        assert 3.3 <= contrast(invisible, theme['EditorBackground']) < contrast(theme['SyntaxComment'], theme['EditorBackground']), \
+            (name, contrast(invisible, theme['EditorBackground']))
         for key in ('EditorSelection', 'EditorReverseSync', 'EditorHighlightContent', 'EntryColor'):
             assert contrast(invisible, theme[key]) >= 1.25, (name, key, contrast(invisible, theme[key]))
         # The five colors of XML differ.
