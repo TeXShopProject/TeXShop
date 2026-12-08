@@ -58,6 +58,8 @@ static BOOL TSThemeListSameTitle(NSString *_Nullable a, NSString *_Nullable b)
 @property (copy) NSArray<NSValue *> *outerOriginsAtPreview;
 /// The theme that the name just taken from the list renamed, and its new name.
 @property (copy, nullable) NSString *renamedFrom, *renamedTo;
+/// The name just taken from the list could not be given to its theme (TeXShop told why).
+@property BOOL renameFailed;
 /// While the list scrolls to bring a row into view for the sample.
 @property BOOL placingSample;
 - (void)tableWillHandleKey:(NSEvent *)event;
@@ -867,11 +869,16 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     BOOL shown = TSThemeListSameTitle(self.preview.shownTitle, title) || [self.preview closedTitle:title atPressOfEvent:NSApp.currentEvent];
     // A name being edited is taken first. The list is read again when it has changed: the theme is then looked up by
     // its name, the new one when it is the theme that was being renamed, and the click does no more when that name
-    // is gone.
+    // is gone. A name that cannot be taken is told, and the click shows no sample over that message.
     if ([self isEditingName]) {
         self.renamedFrom = nil;
         self.renamedTo = nil;
+        self.renameFailed = NO;
         if (![table.window makeFirstResponder:table]) return;
+        if (self.renameFailed) {
+            [self.preview close];
+            return;
+        }
         NSString *_Nullable newName = self.renamedTo;
         if (newName != nil && TSThemeListSameTitle(self.renamedFrom, title)) title = newName;
         NSUInteger found = [self.titles indexOfObject:title];
@@ -1065,6 +1072,7 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
     NSError *error = nil;
     if (![self.store renameTitle:old to:new error:&error]) {
         field.stringValue = old;
+        self.renameFailed = YES;
         [self showError:error title:new];
         return;
     }
