@@ -1931,10 +1931,14 @@ static void CheckOuterScrolling(NSString *bundled, NSString *scratch)
               NSStringFromRect(RowRect(list, list.titles[(NSUInteger)row])));
         CheckClosed(list, [NSString stringWithFormat:@"after the up arrow held to row %ld without a sample", (long)row]);
     }
-    // A key that leaves the selection where it is (the up arrow on row 0) does not scroll the pane.
+    // A key that leaves the selection where it is (the up arrow on row 0) does not scroll the pane, also when the pane
+    // hides part of the row.
+    cutPane(0, 10);
+    CHECK(NSHeight(RowRect(list, list.titles[0])) == 14, @"the pane hides part of row 0: %@", NSStringFromRect(RowRect(list, list.titles[0])));
     NSPoint paneAtTop = clip.bounds.origin;
     [table keyDown:HeldArrow(window, NO)];
-    CHECK(table.selectedRow == 0 && NSEqualPoints(clip.bounds.origin, paneAtTop), @"the up arrow on row 0 leaves the pane where it is");
+    CHECK(table.selectedRow == 0 && NSEqualPoints(clip.bounds.origin, paneAtTop) && NSHeight(RowRect(list, list.titles[0])) == 14,
+          @"the up arrow on row 0 leaves the pane where it is");
     [list.view removeFromSuperview];
 }
 
