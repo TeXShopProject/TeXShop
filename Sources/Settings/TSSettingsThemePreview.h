@@ -18,10 +18,13 @@ NS_ASSUME_NONNULL_BEGIN
 /// The largest size of the sample's font: a larger source font is shown at this size.
 @property (class, readonly) CGFloat largestFontSize;
 /// In either text: the line shown as the one with the insertion point (without its line break), the braces shown as
-/// matched at the insertion point with what they enclose (braces included), and the word shown as selected.
+/// matched at the insertion point with what they enclose (braces included), the word shown as selected, the words
+/// shown as where a reverse sync went, and the tab shown with its marker. Each says what it shows.
 @property (class, readonly) NSRange sampleCurrentLineRange;
 @property (class, readonly) NSRange sampleEnclosedRange;
 @property (class, readonly) NSRange sampleSelectedRange;
+@property (class, readonly) NSRange sampleSyncRange;
+@property (class, readonly) NSRange sampleTabRange;
 
 /// The size of the popover for a sample of `size` beside `anchor` (in screen coordinates) on a screen whose visible
 /// frame is `visible`: the sample's own size, or as much of it as there is room for on the wider side of the anchor
@@ -39,7 +42,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// syntax colors, none when the style has none, and the character that commands begin with. The view has the light or
 /// dark appearance of the theme's background, and the opacity the theme gives the windows of sources (SourceAlpha).
 /// The line with the insertion point has its color, and with syntax colors, the braces matched at the insertion point
-/// have theirs, and what they enclose is on its background.
+/// have theirs, and what they enclose is on its background. The text a reverse sync went to is marked as the source
+/// marks it, and the tab has its marker in the theme's color for invisible characters, whatever the settings for them.
 + (NSTextView *)sampleViewWithColors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style;
 
 /// The theme whose sample is shown; nil while none is.

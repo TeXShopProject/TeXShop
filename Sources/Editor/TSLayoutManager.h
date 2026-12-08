@@ -56,6 +56,9 @@
 /// The color of the marks of the invisible characters: that of the theme of the document whose text this draws, which
 /// the document hands over with its theme's colors. Without one, the text color of the system.
 @property (strong) NSColor *invisibleCharacterColor;
+/// Draws the marker of tabs whatever the settings of invisible characters, in the kind the settings choose: the sample
+/// of a theme in Settings shows it.
+@property (assign) BOOL alwaysShowsTabMarker;
 
 - (void)setInvisibleCharactersEnabled:(BOOL)enabled;
 @end

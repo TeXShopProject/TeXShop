@@ -232,7 +232,7 @@
     // changed by Terada: Follow inline font changes and reuse marker layouts during drawing.
     NSMutableDictionary *cache = markerCache ?: [NSMutableDictionary dictionary];
 
-	BOOL showTabCharacter = (invisibleCharactersShowing && [SUD boolForKey:showTabCharacterKey]);
+	BOOL showTabCharacter = (invisibleCharactersShowing && [SUD boolForKey:showTabCharacterKey]) || self.alwaysShowsTabMarker;
 	BOOL showNewLineCharacter = (invisibleCharactersShowing && [SUD boolForKey:showNewLineCharacterKey]);
 	BOOL showFullwidthSpaceCharacter = (invisibleCharactersShowing && [SUD boolForKey:showFullwidthSpaceCharacterKey]);
 	BOOL showSpaceCharacter = (invisibleCharactersShowing && [SUD boolForKey:showSpaceCharacterKey]);

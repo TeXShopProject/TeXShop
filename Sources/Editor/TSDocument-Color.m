@@ -27,6 +27,7 @@
 #import "TSThemeSystemColor.h"
 #import "TSSyntaxColorScheme.h"
 #import "TSThemeAlpha.h"
+#import "TSReverseSyncMark.h"
 #import "MyPDFKitView.h"
 #import "TSPreviewSplitDivider.h"
 #import "TSLayoutManager.h"
@@ -291,52 +292,14 @@
     
     myColor = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorReverseSync" fromDictionary: colorDictionary isWindowDark: withDarkColors];
     self.reverseSyncColor = myColor;
-    // The text on the mark: black or white, whichever reads on it (WCAG contrast 4.5; one of them always does), as the
-    // text of the system's selection is black or white. When both read, the one farther from the theme's text color, so
-    // that the text marked differs from the text around it even on a mark of the color of the background. The colors
-    // of the text would not do: a theme may lack the mark and get the built-in one, or have a mark of the color of its
-    // background or of one of its syntax colors.
-    CGFloat (^luminance)(NSColor *) = ^CGFloat(NSColor *color) {
-        NSColor *rgb = [color colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
-        if (rgb == nil)
-            return 0;
-        CGFloat c[3] = {rgb.redComponent, rgb.greenComponent, rgb.blueComponent};
-        for (int i = 0; i < 3; i++)
-            c[i] = c[i] <= 0.03928 ? c[i] / 12.92 : pow((c[i] + 0.055) / 1.055, 2.4);
-        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    };
-    CGFloat ofMark = luminance(myColor);
-    CGFloat ofText = luminance([[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorText" fromDictionary: colorDictionary isWindowDark: withDarkColors]);
-    // A mark that hardly differs from the background (CIE76 difference under 20; the bundled themes' marks differ by
-    // more than 30), or from the highlight of the active line, is underlined too: on it, neither the text color chosen
-    // below nor the theme's colors of the text always show where the sync went.
-    void (^lab)(NSColor *, CGFloat *) = ^(NSColor *color, CGFloat *out) {
-        NSColor *rgb = [color colorUsingColorSpace: NSColorSpace.sRGBColorSpace];
-        CGFloat c[3] = {rgb.redComponent, rgb.greenComponent, rgb.blueComponent};
-        for (int i = 0; i < 3; i++)
-            c[i] = c[i] <= 0.04045 ? c[i] / 12.92 : pow((c[i] + 0.055) / 1.055, 2.4);
-        CGFloat xyz[3] = {(0.4124 * c[0] + 0.3576 * c[1] + 0.1805 * c[2]) / 0.95047, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2],
-                          (0.0193 * c[0] + 0.1192 * c[1] + 0.9505 * c[2]) / 1.08883};
-        for (int i = 0; i < 3; i++)
-            xyz[i] = xyz[i] > 0.008856 ? cbrt(xyz[i]) : 7.787 * xyz[i] + 16.0 / 116;
-        out[0] = 116 * xyz[1] - 16; out[1] = 500 * (xyz[0] - xyz[1]); out[2] = 200 * (xyz[1] - xyz[2]);
-    };
-    BOOL (^near)(NSColor *, NSColor *) = ^BOOL(NSColor *one, NSColor *other) {
-        if ([one colorUsingColorSpace: NSColorSpace.sRGBColorSpace] == nil || [other colorUsingColorSpace: NSColorSpace.sRGBColorSpace] == nil)
-            return NO;
-        CGFloat a[3], b[3];
-        lab(one, a);
-        lab(other, b);
-        return sqrt(pow(a[0] - b[0], 2) + pow(a[1] - b[1], 2) + pow(a[2] - b[2], 2)) < 20;
-    };
+    // The text on the mark, black or white, and whether the mark is underlined: on a color under it that it hardly
+    // differs from, the background or the highlight of the active line (TSReverseSyncMark.h, which the sample of a
+    // theme in Settings shares).
+    NSColor *text = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorText" fromDictionary: colorDictionary isWindowDark: withDarkColors];
     NSColor *background = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorBackground" fromDictionary: colorDictionary isWindowDark: withDarkColors];
-    self.reverseSyncNearBackground = near(myColor, background);
-    self.reverseSyncNearActiveLine = near(myColor, self.EntryColorAttribute[NSBackgroundColorAttributeName]);
-    BOOL blackReads = (ofMark + 0.05) / 0.05 >= 4.5, whiteReads = 1.05 / (ofMark + 0.05) >= 4.5;
-    if (blackReads && whiteReads)
-        self.reverseSyncTextColor = (ofText + 0.05) / 0.05 >= 1.05 / (ofText + 0.05) ? NSColor.blackColor : NSColor.whiteColor;
-    else
-        self.reverseSyncTextColor = (ofMark + 0.05) / 0.05 >= 1.05 / (ofMark + 0.05) ? NSColor.blackColor : NSColor.whiteColor;
+    self.reverseSyncNearBackground = TSReverseSyncMarkIsNear(myColor, background);
+    self.reverseSyncNearActiveLine = TSReverseSyncMarkIsNear(myColor, self.EntryColorAttribute[NSBackgroundColorAttributeName]);
+    self.reverseSyncTextColor = TSReverseSyncMarkTextColor(myColor, text);
     
     myColor = [[TSColorSupport sharedInstance] insertionPointColorFromDictionary: colorDictionary isWindowDark: withDarkColors];
     [textView1 setInsertionPointColor: myColor];

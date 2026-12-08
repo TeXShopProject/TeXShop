@@ -91,6 +91,7 @@ support = '\n'.join(method(text[SUPPORT], s) for s in [
 PROGRAM = r'''
 #import <Cocoa/Cocoa.h>
 #import "TSThemeAlpha.h"
+#import "TSReverseSyncMark.h"
 #import "TSThemeSystemColor.h"
 #import "TSPreviewSplitDivider.h"
 #define MOJAVEORHIGHER
