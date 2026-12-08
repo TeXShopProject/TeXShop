@@ -40,6 +40,12 @@ typedef NS_OPTIONS(NSUInteger, TSRegexFindOptions) {
     TSRegexFindUseUnixLineSeparators    = 1 << 15,
 } NS_SWIFT_NAME(RegexFindOptions);
 
+/// The options that decide what matches: all but those that only change how the replacement string is read.
+static inline TSRegexFindOptions TSRegexFindMatchingOptions(TSRegexFindOptions options)
+{
+    return options & ~(TSRegexFindOptions)TSRegexFindUnescapesReplacement;
+}
+
 /// The options used when nothing has been chosen yet, as in CotEditor: anchors match lines and the replacement
 /// string is unescaped; and, for TeX on Japanese keyboards, a yen sign stands for a backslash.
 FOUNDATION_EXPORT const TSRegexFindOptions TSRegexFindDefaultOptions NS_SWIFT_NAME(RegexFindOptions.default);

@@ -369,6 +369,15 @@ static void TestController(void)
         finder.settings.wraps = !finder.settings.wraps;
         finder.settings.wraps = !finder.settings.wraps;
         BOOL switchedReplaced = [finder performAction:TSAdvancedFindActionReplace inTextView:switched.upper];
+        // How the replacement string is read does not change the matches either.
+        TestDocument *unescaped = [[TestDocument alloc] initWithText:@" ab"];
+        unescaped.upper.selectedRange = NSMakeRange(0, 0);
+        [finder performAction:TSAdvancedFindActionNext inTextView:unescaped.upper];
+        finder.settings.options = options ^ TSRegexFindUnescapesReplacement;
+        BOOL unescapedReplaced = [finder performAction:TSAdvancedFindActionReplace inTextView:unescaped.upper];
+        finder.settings.options = options;
+        Check(unescapedReplaced && [unescaped.storage.string isEqualToString:@" Xab"],
+              [NSString stringWithFormat:@"switching how the replacement string is read keeps the match (%@)", unescaped.storage.string]);
         Check(!recalledReplaced && [recalled.storage.string isEqualToString:@" ab"] && switchedReplaced && [switched.storage.string isEqualToString:@" Xab"],
               [NSString stringWithFormat:@"a recent search and back drops the match, an unchanged option keeps it (%@, %@)", recalled.storage.string, switched.storage.string]);
         // Find Next keeps the groups of the search of the whole text: ICU reads \b otherwise in a search from the match.

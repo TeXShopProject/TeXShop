@@ -181,11 +181,11 @@ NSNotificationName const TSAdvancedFindSettingsDidChangeNotification = @"TSAdvan
 - (void)setOptions:(TSRegexFindOptions)options
 {
     BOOL changes = options != self.options;
-    [self.defaults setInteger:(NSInteger)options forKey:TSAdvancedFindOptionsKey];
-    if (changes) {
+    if (TSRegexFindMatchingOptions(options) != TSRegexFindMatchingOptions(self.options))
         self.conditionVersion++;
+    [self.defaults setInteger:(NSInteger)options forKey:TSAdvancedFindOptionsKey];
+    if (changes)
         [self settingsDidChange];
-    }
 }
 
 - (TSRegexReplacementSyntax)replacementSyntax
@@ -332,8 +332,9 @@ static NSArray *TSFirstItems(NSArray *items, NSUInteger count)
         changes = YES;
     }
     if (search.options != self.options) {
+        if (TSRegexFindMatchingOptions(search.options) != TSRegexFindMatchingOptions(self.options))
+            self.conditionVersion++;
         [self.defaults setInteger:(NSInteger)search.options forKey:TSAdvancedFindOptionsKey];
-        self.conditionVersion++;
         changes = YES;
     }
     if (search.isReplacement && search.replacementSyntax != self.replacementSyntax) {

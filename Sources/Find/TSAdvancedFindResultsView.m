@@ -314,27 +314,51 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
         [self showItemAtRow:self.tableView.clickedRow];
 }
 
+/// The text view the list goes to: the one it was made in, or, when that one left its window (the part of a split
+/// that was closed), another view of the same text that is in a window. Nil when there is none.
+- (nullable NSTextView *)shownTextView
+{
+    NSTextView *_Nullable textView = self.textView;
+    if (textView.window)
+        return textView;
+    for (NSLayoutManager *layout in self.results.textStorage.layoutManagers)
+        for (NSTextContainer *container in layout.textContainers) {
+            NSTextView *_Nullable other = container.textView;
+            if (other.window) {
+                self.textView = other;
+                return other;
+            }
+        }
+    return nil;
+}
+
 - (BOOL)showItemAtRow:(NSInteger)row
 {
-    NSTextView *textView = self.textView;
-    if (row < 0 || row >= (NSInteger)self.results.items.count || !textView)
+    if (row < 0 || row >= (NSInteger)self.results.items.count)
         return NO;
+    NSTextView *_Nullable shown = [self shownTextView];
+    if (!shown) {
+        self.beepHandler();
+        return NO;
+    }
+    NSTextView *textView = (NSTextView *)shown;
     TSAdvancedFindResultItem *item = self.results.items[(NSUInteger)row];
     if (NSMaxRange(item.currentRange) > textView.string.length) {
         self.beepHandler();
         return NO;
+    }
+    // The single window of the source and the Preview opens the source first when it is folded away: the focus can go
+    // to the source only then.
+    NSWindow *window = textView.window;
+    if ([window conformsToProtocol:@protocol(TSRevealsSideOfView)]) {
+        id<TSRevealsSideOfView> revealing = (id<TSRevealsSideOfView>)window; // Swift: window as? TSRevealsSideOfView
+        [revealing revealSideOfView:textView];
     }
     textView.selectedRange = item.currentRange;
     TSAdvancedFindResults *_Nullable results = self.results;
     if (results && self.matchShownHandler)
         self.matchShownHandler(textView, (TSAdvancedFindResults *)results, item);
     [textView scrollRangeToVisible:item.currentRange];
-    // The single window of the source and the Preview opens the source when it is folded away.
-    NSWindow *window = textView.window;
-    if ([window conformsToProtocol:@protocol(TSRevealsSideOfView)]) {
-        id<TSRevealsSideOfView> revealing = (id<TSRevealsSideOfView>)window; // Swift: window as? TSRevealsSideOfView
-        [revealing revealSideOfView:textView];
-    }
     if (textView.window.isVisible)
         [textView showFindIndicatorForRange:item.currentRange];
     return YES;

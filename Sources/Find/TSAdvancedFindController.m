@@ -44,7 +44,7 @@ NSNotificationName const TSAdvancedFindTaskDidChangeNotification = @"TSAdvancedF
 /// The key of the matches of a search for `pattern`, its find string put in `lineEnding`, in the text storage's cache.
 static NSString *TSMatchKey(TSRegexFindPattern *pattern, NSString *_Nullable lineEnding)
 {
-    return [NSString stringWithFormat:@"%lu\x1f%@\x1f%@", (unsigned long)pattern.options, lineEnding ?: @"", pattern.findString];
+    return [NSString stringWithFormat:@"%lu\x1f%@\x1f%@", (unsigned long)TSRegexFindMatchingOptions(pattern.options), lineEnding ?: @"", pattern.findString];
 }
 
 /// The same for a search of the whole text for `find`.

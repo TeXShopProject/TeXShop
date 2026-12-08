@@ -24,6 +24,8 @@ KEYS = ['FindAll', 'FindAllTip', 'Results.Close', 'Results.Count', 'Results.Find
         'Results.CountStale', 'Results.Text']
 
 MUTATIONS = {
+    'a row goes to a part of a split closed since': ('TSAdvancedFindResultsView.m', '    if (textView.window)\n        return textView;\n', '    if (textView)\n        return textView;\n'),
+    'a row does not open the folded source': ('TSAdvancedFindResultsView.m', '        [revealing revealSideOfView:textView];\n', ''),
     'a row is replaced without the groups it was listed with': ('TSAdvancedFindController.m', '[self keepMatch:item.foundRanges previousEnd:', '[self keepMatch:[item.foundRanges subarrayWithRange:NSMakeRange(0, 1)] previousEnd:'),
     'a row leaves the target of the panel as it was': ('TSAdvancedFindPanelController.m', '        [TSAdvancedFindController noteChosenTextView:textView];\n', ''),
     'a row of an older search is taken as a match': ('TSAdvancedFindController.m', '|| !find || ![TSMatchKey(results.pattern, results.lineEnding) isEqualToString:TSMatchCacheKey(find)]', '|| !find'),
@@ -68,7 +70,6 @@ MUTATIONS = {
     'the count is as wide as its text': ('TSAdvancedFindResultsView.m', '        [self.liveUpdateBox.leadingAnchor constraintEqualToAnchor:self.countField.trailingAnchor constant:12],',
                                          '        [self.liveUpdateBox.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.countField.trailingAnchor constant:12],'),
     'the count line does not wrap': ('TSAdvancedFindResultsView.m', '    self.countField.maximumNumberOfLines = 2;\n', '    self.countField.maximumNumberOfLines = 1;\n'),
-    'a row jumps without a text view': ('TSAdvancedFindResultsView.m', '    if (NSMaxRange(item.currentRange) > textView.string.length) {', '    if (NO) {'),
     'Highlight All keeps no groups': ('TSAdvancedFindController.m', '    if (groupCount > 0) {\n        // The groups show', '    if (NO) {\n        // The groups show'),
     'the groups are not drawn': ('TSAdvancedFindHighlights.m', '        if (groupCount == 0) {\n            piece(match, matchColor, YES);', '        if (YES) {\n            piece(match, matchColor, YES);'),
     'the groups are mixed with the highlight color': ('TSAdvancedFindHighlights.m',

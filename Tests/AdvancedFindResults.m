@@ -65,6 +65,21 @@ static void Check(BOOL ok, NSString *what)
 }
 @end
 
+/// A window that, as the single window of the source and the Preview, gives the focus to its other side while the
+/// side of a view is folded away.
+@interface FoldingWindow : NSWindow <TSRevealsSideOfView>
+@property BOOL folded;
+@property NSView *otherSide;
+@end
+
+@implementation FoldingWindow
+- (BOOL)makeFirstResponder:(NSResponder *)responder
+{
+    return [super makeFirstResponder:self.folded && [responder isKindOfClass:[NSTextView class]] ? self.otherSide : responder];
+}
+- (void)revealSideOfView:(NSView *)view { self.folded = NO; }
+@end
+
 static NSTextView *MakeTextView(NSString *string)
 {
     NSTextView *view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 200)];
@@ -928,6 +943,34 @@ static void TestLargeDocument(void)
         [rowPanel.resultsView showItemAtRow:0];
         Check(listedSplit && split.window.firstResponder == split.upper && TSAdvancedFindController.lastTargetTextView == split.upper,
               @"a row makes its own text view the target of the panel");
+        // The part of the split the list was made in is closed: a row goes to the part still shown; with no part
+        // shown, it does nothing (Replace does not go on to another document).
+        TestDocument *closed = [[TestDocument alloc] initWithText:@"dog dog"];
+        BOOL listedClosed = TSTestPerform(finder, TSAdvancedFindActionFindAll, closed.lower) && rowPanel.resultsView.results.items.count == 2;
+        closed.upper.selectedRange = NSMakeRange(4, 3);
+        [closed.lower removeFromSuperview];
+        BOOL shownClosed = [rowPanel.resultsView showItemAtRow:0];
+        BOOL replacedClosed = [finder performAction:TSAdvancedFindActionReplace inTextView:TSAdvancedFindController.lastTargetTextView ?: other.upper];
+        Check(listedClosed && shownClosed && TSAdvancedFindController.lastTargetTextView == closed.upper && replacedClosed
+              && [closed.storage.string isEqualToString:@"cat dog"] && [other.storage.string isEqualToString:@"B dog"],
+              [NSString stringWithFormat:@"a row of a part closed since goes to the part still shown (%@, %@)", closed.storage.string, other.storage.string]);
+        [closed.upper removeFromSuperview];
+        Check(![rowPanel.resultsView showItemAtRow:1] && [closed.storage.string isEqualToString:@"cat dog"], @"a row of a document no longer shown does nothing");
+        // The source folded away in the single window: the row opens it before giving it the focus.
+        TestDocument *folded = [[TestDocument alloc] initWithText:@"dog dog"];
+        FoldingWindow *single = [[FoldingWindow alloc] initWithContentRect:NSMakeRect(0, 0, 420, 400) styleMask:NSWindowStyleMaskTitled
+                                                                     backing:NSBackingStoreBuffered defer:YES];
+        single.releasedWhenClosed = NO;
+        NSView *preview = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+        [single.contentView addSubview:folded.upper];
+        [single.contentView addSubview:preview];
+        single.otherSide = preview;
+        BOOL listedFolded = TSTestPerform(finder, TSAdvancedFindActionFindAll, folded.upper) && rowPanel.resultsView.results.items.count == 2;
+        single.folded = YES;
+        [single makeFirstResponder:preview];
+        [rowPanel.resultsView showItemAtRow:1];
+        Check(listedFolded && single.firstResponder == folded.upper && NSEqualRanges(folded.upper.selectedRange, NSMakeRange(4, 3)),
+              @"a row opens the folded source before giving it the focus");
     }
 
     // About 8 MB with 200000 matches, through the controller and the panel's list: the search, the list and its

@@ -22,10 +22,11 @@ root = Path(__file__).resolve().parents[1]
 LANGUAGES = ['en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt', 'pt-PT', 'ro', 'zh_CN']
 
 MUTATIONS = {
+    'the way the replacement string is read drops the match': ('TSAdvancedFindSettings.m', '    if (TSRegexFindMatchingOptions(options) != TSRegexFindMatchingOptions(self.options))\n        self.conditionVersion++;\n    [self.defaults setInteger:(NSInteger)options', '    if (options != self.options)\n        self.conditionVersion++;\n    [self.defaults setInteger:(NSInteger)options'),
     'a selection made since the search keeps its match': ('TSAdvancedFindController.m', '    if (self.selectedMatch.textView == textView)\n        self.selectedMatch = nil;\n', ''),
     'a selection made since Replace keeps the text put in': ('TSAdvancedFindController.m', '    if (self.replacedText.textView == textView)\n        self.replacedText = nil;\n', ''),
     'a find string changed and back keeps the match': ('TSAdvancedFindSettings.m', '    if (![findString isEqualToString:_findString])\n        self.conditionVersion++;\n', ''),
-    'options set again unchanged drop the match': ('TSAdvancedFindSettings.m', '    if (changes) {\n        self.conditionVersion++;\n        [self settingsDidChange];\n    }', '    self.conditionVersion++;\n    if (changes)\n        [self settingsDidChange];'),
+    'options set again unchanged drop the match': ('TSAdvancedFindSettings.m', '    if (TSRegexFindMatchingOptions(options) != TSRegexFindMatchingOptions(self.options))\n        self.conditionVersion++;\n    [self.defaults setInteger:(NSInteger)options', '    self.conditionVersion++;\n    [self.defaults setInteger:(NSInteger)options'),
     'Find Next keeps no groups': ('TSAdvancedFindController.m', '    for (NSUInteger k = 0; k < groupCount; k++)\n        [result addObject:[NSValue valueWithRange:group[k]]];', '    for (NSUInteger k = 0; k < groupCount; k++)\n        [result addObject:[NSValue valueWithRange:NSMakeRange(NSNotFound, 0)]];'),
     'the search after Replace passes a match at the end of the text put in': ('TSAdvancedFindController.m', '    if (replaced)\n        includingSelection = YES;\n', ''),
     'Replace ignores the match the search selected': ('TSAdvancedFindController.m', '    TSSelectedMatch *_Nullable selected = [self selectedMatchForFind:find inTextView:textView];\n    TSRegexFindReplacement', '    TSSelectedMatch *_Nullable selected = nil;\n    TSRegexFindReplacement'),
