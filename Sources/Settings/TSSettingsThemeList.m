@@ -911,7 +911,13 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
         if (!event.isARepeat) [self toggleQuickLook:self.tableView];
         return;
     }
-    if (self.preview.shownTitle == nil) return;
+    if (self.preview.shownTitle == nil) {
+        // A key that selected another row brings it into view in the pane around the list too (Settings scrolls its
+        // pane), as the list itself does: a held arrow key would otherwise go on selecting rows the pane hides.
+        NSInteger selected = self.tableView.selectedRow;
+        if (selected >= 0 && selected != self.rowBeforeKey && ![self isEditingName]) [self bringRowIntoView:selected];
+        return;
+    }
     // The key scrolled the list and left the selection where it was (Page Down, End): the sample moves with its row,
     // as it is, and closes when the row has left the view. A key that moved the selection may have scrolled the list
     // for it: the sample follows the selection.
