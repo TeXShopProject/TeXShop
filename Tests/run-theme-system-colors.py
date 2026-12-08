@@ -145,6 +145,24 @@ int main(int argc, char **argv) { @autoreleasepool {
         REQUIRE([[colors insertionPointColorFromDictionary:bare isWindowDark:dark] isEqual:[colors opaqueColorForKey:@"EditorInsertionPoint" fromDictionary:bare isWindowDark:dark]]);
         // A theme without a selection color, switched off: the built-in one.
         REQUIRE(SameRGB([colors selectionColorFromDictionary:@{selectionSwitch: @NO} isWindowDark:dark], Hex(dark ? 0x3F638B : 0xB3D7FF)));
+        // A dark theme in a light window takes the system's selection of a dark window, with white text as there; a
+        // theme of the window's kind, a light theme in a dark window and a theme without a background, the system's.
+        for (int themeDark = 0; themeDark < 2; themeDark++) {
+            NSDictionary *kind = @{selectionSwitch: @YES, @"EditorBackground": themeDark ? @[@0.1, @0.1, @0.1, @1] : @[@0.98, @0.98, @0.98, @1]};
+            NSColor *drawn = [colors selectionColorFromDictionary:kind isWindowDark:dark];
+            if (!themeDark || dark) { REQUIRE(drawn == NSColor.selectedTextBackgroundColor); continue; }
+            __block NSColor *expected = nil, *white = nil;
+            [[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua] performAsCurrentDrawingAppearance:^{
+                expected = [NSColor.selectedTextBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                white = [NSColor.selectedTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            }];
+            REQUIRE(drawn != NSColor.selectedTextBackgroundColor && SameRGB(drawn, expected) && TSThemeLuminance(drawn) < 0.18);
+            NSTextView *field = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 100, 40)];
+            TSThemeSetSelectionColor(field, drawn);
+            REQUIRE(SameRGB(field.selectedTextAttributes[NSBackgroundColorAttributeName], expected));
+            REQUIRE(SameRGB(field.selectedTextAttributes[NSForegroundColorAttributeName], white) && TSThemeLuminance(white) > 0.8);
+        }
+        REQUIRE([colors selectionColorFromDictionary:@{selectionSwitch: @YES} isWindowDark:dark] == NSColor.selectedTextBackgroundColor);
         // A transparent selection color is drawn opaque.
         NSColor *opaque = [colors selectionColorFromDictionary:@{selectionSwitch: @NO, TSThemeSelectionKey: @[@0, @0, @1, @0]} isWindowDark:dark];
         REQUIRE(SameRGB(opaque, NSColor.blueColor) && opaque.alphaComponent == 1);
@@ -320,13 +338,13 @@ int main(int argc, char **argv) { @autoreleasepool {
 CHOSEN = {'LiteTheme': 'B3D7FF', 'GLG-Lite': 'B3D7FF', 'Manteuffel': 'B3D7FF', 'TransparentTheme': 'B3D7FF', 'SolarizedLite': 'B3D7FF',
           'DarkTheme': '3F638B', 'PreTeXt-Dark': '3F638B', 'Dracula': '44475A', 'SolarizedDark': '274642'}
 # The themes added in 6.00 have a selection color of their own, with the switch for the system color off.
-OWN = {'Blueprint': '245188', 'Chalkboard': '335843', 'Chapter Head (Dark)': '31465D',
-       'Chapter Head (Light)': '91BCE2', 'Galley Proof (Dark)': '414D65', 'Galley Proof (Light)': 'D7C084',
-       'Grove (Dark)': '5B362D', 'Grove (Light)': 'C2DF86', 'Handbill (Dark)': '3B1541', 'Handbill (Light)': 'F2B0DC',
+OWN = {'Blueprint': '245188', 'Chalkboard': '335843', 'Chapter Head (Dark)': '004876',
+       'Chapter Head (Light)': '91BCE2', 'Galley Proof (Dark)': '274E7F', 'Galley Proof (Light)': 'D7C084',
+       'Grove (Dark)': '5B362D', 'Grove (Light)': 'C2DF86', 'Handbill (Dark)': '5B2F61', 'Handbill (Light)': 'F2B0DC',
        'Lagoon (Dark)': '144764', 'Lagoon (Light)': '78D8CC', 'Microscope (Dark)': '2A4060',
        'Microscope (Light)': 'F1AD9D', 'Prism (Dark)': '2B385A', 'Prism (Light)': 'C5C3FE', 'Readout (Dark)': '1A4330',
-       'Readout (Light)': '98BB7F', 'Signpost (Dark)': '3D4D65', 'Signpost (Light)': '9CCAFF',
-       'Thin Section (Dark)': '504F6D', 'Thin Section (Light)': 'A5B2E1', 'Tidepool (Dark)': '14584D',
+       'Readout (Light)': '98BB7F', 'Signpost (Dark)': '1A4E7E', 'Signpost (Light)': '9CCAFF',
+       'Thin Section (Dark)': '4C4D80', 'Thin Section (Light)': 'A5B2E1', 'Tidepool (Dark)': '14584D',
        'Tidepool (Light)': '95DAB0', 'Washi': 'FFB8A2'}
 # The colors that text keeps while it is selected.
 SYNTAX = ('SyntaxCommand', 'SyntaxComment', 'SyntaxIndex', 'SyntaxMarker', 'SyntaxMarkerCurly', 'SyntaxMarkerParen',
