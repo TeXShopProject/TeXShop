@@ -1345,7 +1345,8 @@ static void CheckList(NSString *folder, NSString *bundled)
     CHECK([window makeFirstResponder:table], @"the editing ends");
 
     // A click on the eye of the row whose name is being edited takes the name and shows the sample under the new name,
-    // also where the new name moves the row. A name that cannot be taken leaves the theme its own.
+    // also where the new name moves the row. A name that cannot be taken leaves the theme its own: TeXShop tells why,
+    // and the click shows no sample over that.
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:returnRow] byExtendingSelection:NO];
     [list renameTheme:nil];
     nameEditor = [window.firstResponder isKindOfClass:NSTextView.class] ? (NSTextView *)window.firstResponder : nil;
@@ -1362,9 +1363,33 @@ static void CheckList(NSString *folder, NSString *bundled)
     nameEditor = [window.firstResponder isKindOfClass:NSTextView.class] ? (NSTextView *)window.firstResponder : nil;
     CHECK(nameEditor != nil && nameEditor.fieldEditor, @"the name of the renamed theme is being edited");
     nameEditor.string = @"Dracula";
+    NSUInteger errorsBefore = owner.errors, askedBefore = presented;
     Click(Eye(list, @"ZZZ Renamed"));
-    CHECK([list.titles containsObject:@"ZZZ Renamed"] && [list.titles[(NSUInteger)table.selectedRow] isEqual:@"ZZZ Renamed"], @"a name in use is not taken");
-    CheckShown(list, @"ZZZ Renamed", @"after a click on the eye of a row whose new name was not taken");
+    CHECK([list.titles containsObject:@"ZZZ Renamed"] && [list.titles[(NSUInteger)table.selectedRow] isEqual:@"ZZZ Renamed"] && window.firstResponder == table,
+          @"a name in use is not taken");
+    CHECK(owner.errors == errorsBefore + 1, @"TeXShop tells why the name was not taken: %lu messages", (unsigned long)(owner.errors - errorsBefore));
+    CheckClosed(list, @"after a click on the eye of a row whose new name was not taken");
+    CHECK(presented == askedBefore, @"no sample is asked for over the message");
+    // Once the name was left as it was, the eye shows the sample.
+    Click(Eye(list, @"ZZZ Renamed"));
+    CheckShown(list, @"ZZZ Renamed", @"after a click on the eye once the name was left");
+    [list renameTheme:nil];
+    nameEditor = [window.firstResponder isKindOfClass:NSTextView.class] ? (NSTextView *)window.firstResponder : nil;
+    CHECK(nameEditor != nil && nameEditor.fieldEditor, @"the name of the renamed theme is being edited again");
+    CheckClosed(list, @"while the name is edited again");
+    nameEditor.string = @"Dracula";
+    errorsBefore = owner.errors;
+    askedBefore = presented;
+    Click(Eye(list, @"Dracula"));
+    CHECK(owner.errors == errorsBefore + 1 && presented == askedBefore && window.firstResponder == table, @"a click on the eye of another row shows no sample over the message either");
+    CheckClosed(list, @"after a click on the eye of another row whose name was not taken");
+    // A name that is taken again leaves nothing of the failure behind.
+    [list renameTheme:nil];
+    nameEditor = [window.firstResponder isKindOfClass:NSTextView.class] ? (NSTextView *)window.firstResponder : nil;
+    CHECK(nameEditor != nil && nameEditor.fieldEditor, @"the name is edited a third time");
+    nameEditor.string = @"ZZZ Renamed";
+    Click(Eye(list, @"ZZZ Renamed"));
+    CheckShown(list, @"ZZZ Renamed", @"after a click on the eye of a row whose name was left as it was");
     [list.preview close];
 
     // While a name is being edited the keys are the name's, the Space bar too, and a click on an eye takes the name first.
@@ -1962,5 +1987,5 @@ int main(int argc, char **argv) { @autoreleasepool {
     CheckArrowOntoChanged(bundled, folder.stringByDeletingLastPathComponent);
     CheckComingBack(bundled, folder.stringByDeletingLastPathComponent);
     CheckOuterScrolling(bundled, folder.stringByDeletingLastPathComponent);
-    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it, also on the row whose name was being edited; the Space bar pressed alone and Escape; the sample follows the selection, moves with its row when the list or the pane around it scrolls and closes when the row leaves the view, closes when a name is edited, and when the list is read again or leaves its window; it has the colors its theme's file had when it was opened, kept while the selection stays on its row and read again when the selection moves, and it closes when TeXShop is left, when its window closes or is minimized and when the scrollers change between legacy and overlay ones; the arrow keys select rows as without it; back in TeXShop after a theme was renamed elsewhere, the Space bar opens the sample of the row selected");
+    puts("PASS: each row has the eye; a click selects the row and shows the sample, a second click closes it, also on the row whose name was being edited, and a name that cannot be taken is told with no sample over it; the Space bar pressed alone and Escape; the sample follows the selection, moves with its row when the list or the pane around it scrolls and closes when the row leaves the view, closes when a name is edited, and when the list is read again or leaves its window; it has the colors its theme's file had when it was opened, kept while the selection stays on its row and read again when the selection moves, and it closes when TeXShop is left, when its window closes or is minimized and when the scrollers change between legacy and overlay ones; the arrow keys select rows as without it; back in TeXShop after a theme was renamed elsewhere, the Space bar opens the sample of the row selected");
 } return 0; }
