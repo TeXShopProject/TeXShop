@@ -75,8 +75,8 @@
 " does not exist." = " が見つかりません。";
 "failed to copy selection." = "選択範囲をコピーできませんでした。";
 "failed to save selection to the file." = "選択範囲をファイルに保存できませんでした。";
-"<a character consisting of %1$@ code points>" = "<%1$@個のコードポイントからなる文字>";
-"… and %1$@ more code points" = "…ほか%1$@個のコードポイント";
+"A character consisting of %1$@ code points" = "%1$@個の符号位置からなる文字";
+"… and %1$@ more code points" = "…ほか%1$@個の符号位置";
 "%1$@ characters, %2$@ words, %3$@ lines" = "%1$@文字，%2$@単語，%3$@行";
 "Emoji Style" = "絵文字スタイル";
 "Text Style" = "テキストスタイル";
@@ -84,7 +84,7 @@
 "Variant" = "異体字";
 "Revert To" = "バージョンを戻す";
 "Fitzpatrick Type %@" = "フィッツパトリック%@型";
-"Code Point:" = "コードポイント：";
+"Code Point:" = "符号位置：";
 "Block:" = "ブロック：";
 "Category:" = "カテゴリ：";
 "Version:" = "バージョン：";
@@ -439,7 +439,7 @@
 "Grapheme Cluster" = "書記素クラスタ";
 "Unicode Scalar" = "Unicodeスカラー";
 "Byte" = "バイト";
-"What the reader sees as one character, an emoji of several code points among them." = "人が1文字と感じる単位です。複数のコードポイントから成る絵文字も1文字です。";
+"What the reader sees as one character, an emoji of several code points among them." = "人が1文字と感じる単位です。複数の符号位置から成る絵文字も1文字です。";
 "Encoding:" = "エンコーディング：";
 "Unicode Scalars" = "Unicodeスカラー";
 "Bytes" = "バイト";
