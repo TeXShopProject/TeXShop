@@ -76,9 +76,9 @@
 	<false/>
 	<key>EditorInvisibleChar</key>
 	<array>
-		<real>0.207843</real>
-		<real>0.34902</real>
-		<real>0.380392</real>
+		<real>0.470588</real>
+		<real>0.615686</real>
+		<real>0.65098</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorReverseSync</key>
@@ -183,9 +183,9 @@
 	</array>
 	<key>SyntaxComment</key>
 	<array>
-		<real>0.513725</real>
-		<real>0.709804</real>
-		<real>0.8</real>
+		<real>0.588235</real>
+		<real>0.835294</real>
+		<real>0.945098</real>
 		<integer>1</integer>
 	</array>
 	<key>SyntaxIndex</key>
@@ -227,9 +227,9 @@
 	<string>Lagoon (Dark)</string>
 	<key>XMLComment</key>
 	<array>
-		<real>0.513725</real>
-		<real>0.709804</real>
-		<real>0.8</real>
+		<real>0.588235</real>
+		<real>0.835294</real>
+		<real>0.945098</real>
 		<integer>1</integer>
 	</array>
 	<key>XMLParameter</key>
