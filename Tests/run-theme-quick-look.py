@@ -168,6 +168,7 @@ MUTATIONS = {
     'the mark of the reverse sync is underlined in another color': (PREVIEW, '            marked[NSUnderlineColorAttributeName] = markText;\n', '            marked[NSUnderlineColorAttributeName] = NSColor.redColor;\n'),
     'the mark of the reverse sync is not compared with the active line': (PREVIEW, '\n            || TSReverseSyncMarkIsNear(mark, lineScheme.activeLineAttributes[NSBackgroundColorAttributeName])', ''),
     'the mark of the reverse sync is not compared with the background': (PREVIEW, 'if (TSReverseSyncMarkIsNear(mark, [support opaqueColorForKey:@"EditorBackground" fromDictionary:colors isWindowDark:dark])\n            ||', 'if ('),
+    'the sample shows the marks of every invisible character the settings show': (PREVIEW, '    layout.alwaysShowsTabMarker = YES;\n', '    layout.alwaysShowsTabMarker = YES;\n    [layout setInvisibleCharactersEnabled:YES];\n'),
     'the tab has no marker unless invisible characters are shown': (PREVIEW, '    layout.alwaysShowsTabMarker = YES;\n', ''),
     'the marker of the tab in the text color': (PREVIEW, '    layout.invisibleCharacterColor = [[TSColorSupport sharedInstance] opaqueColorForKey:@"EditorInvisibleChar" fromDictionary:colors isWindowDark:dark];\n', ''),
     'the marker of the tab in the theme\'s text color': (PREVIEW, 'opaqueColorForKey:@"EditorInvisibleChar" fromDictionary:colors isWindowDark:dark]', 'opaqueColorForKey:@"EditorText" fromDictionary:colors isWindowDark:dark]'),

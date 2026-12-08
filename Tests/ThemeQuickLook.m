@@ -994,12 +994,14 @@ static void CheckTabMarkerSettings(Owner *owner, NSString *folder)
     theme[@"EditorInvisibleChar"] = @[@1, @0, @0, @1];
     NSMutableArray<NSData *> *drawn = [NSMutableArray array];
     for (NSNumber *kind in @[@0, @1, @2]) {
+        // Hidden, then shown with the marks of spaces, fullwidth spaces and line ends too: the sample has the tab's only.
         for (NSNumber *shown in @[@NO, @YES]) {
             SetDefaults();
             [defaults setBool:shown.boolValue forKey:ShowInvisibleCharactersEnabledKey];
             [defaults setBool:shown.boolValue forKey:showTabCharacterKey];
-            [defaults setBool:NO forKey:showSpaceCharacterKey];
-            [defaults setBool:NO forKey:showNewLineCharacterKey];
+            [defaults setBool:shown.boolValue forKey:showSpaceCharacterKey];
+            [defaults setBool:shown.boolValue forKey:showFullwidthSpaceCharacterKey];
+            [defaults setBool:shown.boolValue forKey:showNewLineCharacterKey];
             TSSetInvisibleIndex(defaults, TabCharacterKindKey, kind.integerValue);
             NSTextView *view = Sample(owner, theme);
             NSString *when = [NSString stringWithFormat:@"the tab marker %@ with invisible characters %@", TSInvisibleMarkers(TabCharacterKindKey)[kind.unsignedIntegerValue], shown.boolValue ? @"shown" : @"hidden"];
