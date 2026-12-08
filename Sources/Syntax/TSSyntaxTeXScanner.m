@@ -252,6 +252,9 @@ static void TSSkipParametersForSpelling(TSTeXScan *scan, NSRange range, NSUInteg
                 }
             }
             NSString *commandString = [string substringWithRange:command];
+            // Commands that get more than their name colored, and the lists of the spelling settings, are written with
+            // a backslash, whatever character begins the commands of the source.
+            NSString *commandName = texCharacter == '\\' ? commandString : [@"\\" stringByAppendingString:[commandString substringFromIndex:1]];
             if (expl3) {
                 first = second = third = fourth = 0;
                 if (command.length > 3) {
@@ -291,18 +294,18 @@ static void TSSkipParametersForSpelling(TSTeXScan *scan, NSRange range, NSUInteg
             // text after its opening brace or bracket is scanned from its first character.
             BOOL argumentClosed = YES;
             if (options.colorsFootnote &&
-                ([commandString isEqualToString:@"\\footnote"] || [commandString isEqualToString:@"\\autocite"] ||
-                 [commandString hasPrefix:@"\\cite"] || [commandString hasPrefix:@"\\Cite"] ||
-                 [commandString isEqualToString:@"\\footcite"]))
+                ([commandName isEqualToString:@"\\footnote"] || [commandName isEqualToString:@"\\autocite"] ||
+                 [commandName hasPrefix:@"\\cite"] || [commandName hasPrefix:@"\\Cite"] ||
+                 [commandName isEqualToString:@"\\footcite"]))
                 argumentClosed = TSArgument(&scan, &location, TSSyntaxRoleFootnote, &colorRange);
 
             // The spelling of parameters is left alone after an index entry, which has been colored.
-            if (options.colorsIndex && ([commandString isEqualToString:@"\\index"] || [commandString isEqualToString:@"\\esindex"]))
+            if (options.colorsIndex && ([commandName isEqualToString:@"\\index"] || [commandName isEqualToString:@"\\esindex"]))
                 TSArgument(&scan, &location, TSSyntaxRoleIndex, &colorRange);
             else if (argumentClosed && options.excludesParametersFromSpelling &&
                      (options.excludesParametersOfUnlistedCommands
-                      ? ![options.commandsWithCheckedParameters containsObject:commandString]
-                      : [options.commandsWithUncheckedParameters containsObject:commandString]))
+                      ? ![options.commandsWithCheckedParameters containsObject:commandName]
+                      : [options.commandsWithUncheckedParameters containsObject:commandName]))
                 TSSkipParametersForSpelling(&scan, colorRange, &location);
         }
         else if (expl3 && TSIsOrdinaryLetter(c)) {

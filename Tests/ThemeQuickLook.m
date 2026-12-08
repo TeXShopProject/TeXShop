@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Settings › Themes: the Quick Look of a theme (TSSettingsThemeList.m, TSSettingsThemePreview.m), with what Settings
-// gives it (-themeListStyleForColors: and -themeListHighlightsCurrentLine of TSPreferences-Color.m, and the style of a
-// theme of TSAppDelegate.m, "Advanced Find field style") and what Settings does with the list's choices and renames
+// gives it (-themeListStyleForColors: of TSPreferences-Color.m, and the style of a theme of TSAppDelegate.m,
+// "Advanced Find field style") and what Settings does with the list's choices and renames
 // and on coming back to TeXShop (the class Settings), all compiled unchanged. Built by
 // Tests/run-theme-quick-look.py. The list stands in a window that is never put on screen, the popover is never
 // shown (NSPopover's own method that shows it is replaced by one that notes what was asked), views are drawn into
@@ -429,6 +429,7 @@ static void SetDefaults(void)
     [defaults setBool:YES forKey:CheckBraceEnabledKey];
     [defaults setBool:YES forKey:HighlightContentEnabledKey];
     [defaults setBool:NO forKey:expl3SyntaxColoringKey];
+    [defaults setBool:NO forKey:HighlightFullwidthSymbolsKey];
     [defaults setBool:NO forKey:MakeatletterEnabledKey];
     [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Menlo-Regular" size:12]] forKey:DocumentFontKey];
     [defaults setBool:NO forKey:TSTeXAwareSpellCheckingKey];
@@ -444,11 +445,24 @@ static void SetDefaults(void)
     g_texChar = '\\';
 }
 
+// The fullwidth plus of the sample has the foreground and the background the theme gives such characters, whatever
+// the setting for them; with neither, it is as other text.
+static void CheckFullwidth(NSTextView *view, NSDictionary *theme, BOOL dark, NSString *when)
+{
+    NSDictionary *attributes = [[[TSSyntaxColorScheme alloc] initWithTheme:theme dark:dark] attributesForRole:TSSyntaxRoleFullwidthSymbol];
+    NSUInteger plus = At(@"\uFF0B");
+    NSColor *foreground = attributes[NSForegroundColorAttributeName], *background = attributes[NSBackgroundColorAttributeName];
+    CHECK(foreground == nil ? Foreground(view, plus) == nil : Same(Foreground(view, plus), foreground, .002),
+          @"%@: the fullwidth plus in the theme's color for it (%@): %@", when, foreground, Foreground(view, plus));
+    CHECK(background == nil ? Background(view, plus) == nil : Same(Background(view, plus), background, .002),
+          @"%@: the fullwidth plus on the theme's background for it (%@): %@", when, background, Background(view, plus));
+    CHECK(Foreground(view, plus + 2) == nil && Background(view, plus + 2) == nil, @"%@: the text after it as other text", when);
+}
+
+// The sample as the list asks for it: the line with the insertion point, the matched braces and what they enclose.
 static NSTextView *Sample(Owner *owner, NSDictionary *theme)
 {
-    return [TSSettingsThemePreview sampleViewWithColors:theme style:[owner themeListStyleForColors:theme]
-                                  highlightsCurrentLine:owner.themeListHighlightsCurrentLine matchedBraces:owner.themeListHighlightsMatchedBraces
-                                        enclosedContent:owner.themeListHighlightsEnclosedContent];
+    return [TSSettingsThemePreview sampleViewWithColors:theme style:[owner themeListStyleForColors:theme]];
 }
 
 static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL dark)
@@ -475,7 +489,7 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
         right = MAX(right, NSMaxX(used));
         bottom = MAX(bottom, NSMaxY(used));
     }];
-    CHECK(lines.count == 12 && fragments == lines.count, @"%@: each of the 12 lines is one line of the view (%lu)", title, (unsigned long)fragments);
+    CHECK(lines.count == 13 && fragments == lines.count, @"%@: each of the 13 lines is one line of the view (%lu)", title, (unsigned long)fragments);
     CGFloat width = NSWidth(view.frame) - 2 * 12, height = NSHeight(view.frame) - 2 * 10;
     CHECK(width >= right && width < right + 8 && height >= bottom && height < bottom + 2,
           @"%@: the view is as large as the sample and its margins: %@ for %g by %g", title, NSStringFromSize(view.frame.size), right, bottom);
@@ -506,11 +520,19 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
     NSColor *footnote = [scheme attributesForRole:TSSyntaxRoleFootnote][NSForegroundColorAttributeName];
     CHECK(index != nil && Same(Foreground(view, At(@"quadratic formula}") + 3), index, .002), @"%@: the argument of \\index in its color", title);
     CHECK(footnote != nil && Same(Foreground(view, At(@"See ")), footnote, .002), @"%@: the argument of \\footnote in its color", title);
+    // expl3 names and a fullwidth character, with the settings for them off (SetDefaults).
+    NSColor *explFunction = [scheme attributesForRole:TSSyntaxRoleExplFunction][NSForegroundColorAttributeName];
+    NSColor *explVariable = [scheme attributesForRole:TSSyntaxRoleExplVariable][NSForegroundColorAttributeName];
+    CHECK(explFunction != nil && Same(Foreground(view, At(@"\\tl_new:N")), explFunction, .002) && Same(Foreground(view, At(@"\\tl_new:N") + 8), explFunction, .002)
+          && (theme[@"explFunction"] == nil || Same(explFunction, Opaque(theme, @"explFunction"), .002)), @"%@: an expl3 function in its color", title);
+    CHECK(explVariable != nil && Same(Foreground(view, At(@"\\l_roots_tl")), explVariable, .002) && Same(Foreground(view, At(@"\\l_roots_tl") + 10), explVariable, .002)
+          && (theme[@"explVariable"] == nil || Same(explVariable, Opaque(theme, @"explVariable"), .002)), @"%@: an expl3 variable in its color", title);
+    CheckFullwidth(view, theme, dark, title);
     [defaults setBool:NO forKey:IndexColorStartKey];
     [defaults setBool:NO forKey:SyntaxColorFootnoteKey];
-    NSTextView *plainArguments = Sample(owner, theme);
-    CHECK(Foreground(plainArguments, At(@"quadratic formula}") + 3) == nil && Foreground(plainArguments, At(@"See ")) == nil,
-          @"%@: with their settings off, the arguments of \\index and \\footnote are plain", title);
+    NSTextView *argumentsOff = Sample(owner, theme);
+    CHECK(Same(Foreground(argumentsOff, At(@"quadratic formula}") + 3), index, .002) && Same(Foreground(argumentsOff, At(@"See ")), footnote, .002),
+          @"%@: with their settings off, the arguments of \\index and \\footnote still in their colors", title);
     SetDefaults();
 
     // The selected word has the selection color of the theme, or the system's with the system's text color.
@@ -530,7 +552,7 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
               @"%@: the selection color of the theme, under the theme's text color", title);
     CHECK(view.selectedRange.length == 0, @"%@: nothing is selected in the view itself", title);
 
-    // The line with the insertion point: its background only while the setting is on, and not with the block cursor.
+    // The line with the insertion point: its background whatever the settings, the block cursor's too.
     NSRange line = TSSettingsThemePreview.sampleCurrentLineRange;
     CHECK(line.location == At(@"  x = \\frac") && NSMaxRange(line) == At(@"\n\\end{equation}"), @"the line shown as the one with the insertion point");
     NSColor *lineColor = [layout temporaryAttribute:NSBackgroundColorAttributeName atCharacterIndex:line.location longestEffectiveRange:&effective
@@ -540,15 +562,15 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
     CHECK(lineColor != nil && NSEqualRanges(effective, beforeBraces) && Same(lineColor, [colors opaqueColorForKey:@"EntryColor" fromDictionary:theme isWindowDark:dark], .002)
           && (theme[@"EntryColor"] == nil || Same(lineColor, Opaque(theme, @"EntryColor"), .002)), @"%@: the line with the insertion point in the theme's color", title);
     [defaults setBool:NO forKey:SyntaxColorEntryLineKey];
-    CHECK(Background(Sample(owner, theme), line.location) == nil, @"%@: no such line with the setting off", title);
+    CHECK(Same(Background(Sample(owner, theme), line.location), lineColor, .002), @"%@: the line also with the setting off", title);
     [defaults setBool:YES forKey:SyntaxColorEntryLineKey];
     [defaults setBool:YES forKey:BlockCursorKey];
-    CHECK(Background(Sample(owner, theme), line.location) == nil, @"%@: no such line with the block cursor", title);
+    CHECK(Same(Background(Sample(owner, theme), line.location), lineColor, .002), @"%@: the line also with the block cursor", title);
     SetDefaults();
 
     // The insertion point has just moved past the brace that closes the argument of \sqrt: that brace and the one it
     // matches in the theme's color, and what they enclose, braces included, on the theme's background for it, over the
-    // line. Braces only with the setting for what they enclose off; neither with brace matching off.
+    // line, whatever the settings for them.
     NSRange enclosed = TSSettingsThemePreview.sampleEnclosedRange;
     CHECK(enclosed.location == At(@"{b^2 - 4ac}") && NSMaxRange(enclosed) == At(@"}}{2a}") + 1 && NSMaxRange(enclosed) <= NSMaxRange(line),
           @"the braces of the argument of \\sqrt and what they enclose, on the line with the insertion point");
@@ -563,23 +585,20 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
           && Same(Background(view, NSMaxRange(enclosed) - 1), contentColor, .002) && Same(Background(view, NSMaxRange(enclosed)), lineColor, .002)
           && Same(Background(view, enclosed.location - 1), lineColor, .002), @"%@: what the braces enclose on its color, the rest of the line on the line's", title);
     [defaults setBool:NO forKey:HighlightContentEnabledKey];
-    NSTextView *bracesOnly = Sample(owner, theme);
-    CHECK(Same(Foreground(bracesOnly, enclosed.location), braceColor, .002) && Same(Foreground(bracesOnly, NSMaxRange(enclosed) - 1), braceColor, .002)
-          && Same(Background(bracesOnly, enclosed.location + 4), lineColor, .002), @"%@: with what they enclose not colored, the braces only", title);
     [defaults setBool:NO forKey:CheckBraceEnabledKey];
-    [defaults setBool:YES forKey:HighlightContentEnabledKey];
-    NSTextView *unmatched = Sample(owner, theme);
-    CHECK(Same(Foreground(unmatched, enclosed.location), curly, .002) && Same(Foreground(unmatched, NSMaxRange(enclosed) - 1), curly, .002)
-          && Same(Background(unmatched, enclosed.location + 4), lineColor, .002), @"%@: with braces not matched, neither", title);
+    NSTextView *settingsOff = Sample(owner, theme);
+    CHECK(Same(Foreground(settingsOff, enclosed.location), braceColor, .002) && Same(Foreground(settingsOff, NSMaxRange(enclosed) - 1), braceColor, .002)
+          && Same(Background(settingsOff, enclosed.location + 4), contentColor, .002), @"%@: with brace matching and what they enclose off, both still", title);
     SetDefaults();
 
-    // Syntax coloring off: the text, background, line and selection of the theme, and no syntax colors.
+    // Syntax coloring off: the sample is the same, all its colors.
     [defaults setBool:NO forKey:SyntaxColoringEnabledKey];
-    NSTextView *plain = Sample(owner, theme);
-    for (NSString *part in @[@"% The", @"\\documentclass", @"$ax^2", @"{article}", @"[11pt]", @"quadratic formula}", @"See "])
-        CHECK(Foreground(plain, At(part)) == nil, @"%@: syntax coloring off leaves %@ plain", title, part);
-    CHECK(Same(plain.backgroundColor, Opaque(theme, @"EditorBackground"), .002) && Same(Background(plain, line.location), lineColor, .002)
-          && Background(plain, selected.location) != nil && [plain.appearance.name isEqual:view.appearance.name],
+    NSTextView *coloringOff = Sample(owner, theme);
+    for (NSString *part in @[@"% The", @"\\documentclass", @"$ax^2", @"{article}", @"[11pt]", @"quadratic formula}", @"See ", @"\\tl_new:N", @"\\l_roots_tl"])
+        CHECK(Foreground(view, At(part)) != nil && Same(Foreground(coloringOff, At(part)), Foreground(view, At(part)), .002),
+              @"%@: syntax coloring off leaves %@ in its color", title, part);
+    CHECK(Same(coloringOff.backgroundColor, Opaque(theme, @"EditorBackground"), .002) && Same(Background(coloringOff, line.location), lineColor, .002)
+          && Background(coloringOff, selected.location) != nil && [coloringOff.appearance.name isEqual:view.appearance.name],
           @"%@: syntax coloring off keeps the background, the line and the selection", title);
     SetDefaults();
 
@@ -600,13 +619,17 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
 }
 
 static NSView *PopoverContent(Owner *owner, NSDictionary *theme, NSView *anchor);
+// The screen of the test, when it is pinned (below).
+static NSRect pinnedVisibleFrame;
 
 static void CheckFont(Owner *owner, NSString *folder)
 {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSDictionary *theme = Theme(folder, @"LiteTheme");
     SetDefaults();
-    for (NSArray *sizes in @[@[@8, @8], @[@10, @10], @[@12, @12], @[@14, @14], @[@18, @18], @[@36, @36]]) {
+    // Up to the largest size of the sample: a larger source font is shown at it.
+    CHECK(TSSettingsThemePreview.largestFontSize == 24, @"the largest size of the sample's font: %g", TSSettingsThemePreview.largestFontSize);
+    for (NSArray *sizes in @[@[@8, @8], @[@10, @10], @[@12, @12], @[@14, @14], @[@18, @18], @[@24, @24], @[@24.5, @24], @[@36, @24], @[@72, @24]]) {
         [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Courier" size:[sizes[0] doubleValue]]] forKey:DocumentFontKey];
         NSFont *font = [Sample(owner, theme).textStorage attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL];
         CHECK([font.fontName isEqual:@"Courier"] && font.pointSize == [sizes[1] doubleValue], @"the source font of %@ points at %@: %@", sizes[0], sizes[1], font);
@@ -648,7 +671,7 @@ static void CheckFont(Owner *owner, NSString *folder)
         NSRect anchorOnScreen = [anchorWindow convertRectToScreen:[anchorView convertRect:anchorView.bounds toView:nil]];
         NSSize room = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX) besideRect:anchorOnScreen inScreenFrame:(anchorWindow.screen ?: main).visibleFrame];
         [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Courier" size:12]] forKey:DocumentFontKey];
-        CGFloat wide = ceil(12 * 1.3 * room.width / Sample(owner, theme).frame.size.width);
+        CGFloat wide = MIN(ceil(12 * 1.3 * room.width / Sample(owner, theme).frame.size.width), TSSettingsThemePreview.largestFontSize);
         for (NSNumber *points in @[@12, @(wide)]) {
             [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Courier" size:points.doubleValue]] forKey:DocumentFontKey];
             NSSize full = Sample(owner, theme).frame.size;
@@ -669,7 +692,10 @@ static void CheckFont(Owner *owner, NSString *folder)
                       @"at %@ points, the sample shows whole in each direction it does not scroll: %@ of %@", points, NSStringFromSize(shown), NSStringFromSize(full));
             }
         }
-        CHECK(across, @"the larger font (%g points) makes the sample wider than the room beside the anchor: %@ in %@", wide, NSStringFromSize(Sample(owner, theme).frame.size), NSStringFromSize(room));
+        // On a large screen, the sample at the largest size may have room; on the narrow screens of the test it has none.
+        BOOL wider = Sample(owner, theme).frame.size.width > room.width;
+        CHECK(across == wider && (wider || NSIsEmptyRect(pinnedVisibleFrame)),
+              @"the larger font (%g points) makes the sample wider than the room beside the anchor: %@ in %@", wide, NSStringFromSize(Sample(owner, theme).frame.size), NSStringFromSize(room));
         [anchorWindow close];
     }
 
@@ -727,14 +753,16 @@ static void CheckPartialThemes(Owner *owner, NSString *folder)
     }
 }
 
-// The sample has the syntax colors of a source that was just made, with the settings of the moment: the same text
-// colored by a scanner with the options of the source.
+// The sample has the syntax colors of a source that was just made, every coloring on whatever the settings, the
+// spelling settings of the moment: the same text colored by a scanner with those options.
 static void CheckAsSource(NSTextView *view, NSDictionary *theme, BOOL dark, NSString *when)
 {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     TSSyntaxColorScheme *scheme = [[TSSyntaxColorScheme alloc] initWithTheme:theme dark:dark];
     BOOL texAware = [defaults boolForKey:TSTeXAwareSpellCheckingKey] && g_texChar == '\\';
-    TSSyntaxTeXOptions *options = TSSourceScannerOptions(scheme, [defaults boolForKey:expl3SyntaxColoringKey], [defaults boolForKey:IndexColorStartKey], NO, texAware);
+    TSMutableSyntaxTeXOptions *options = TSSourceScannerOptions(scheme, YES, YES, NO, texAware);
+    options.colorsFootnote = YES;
+    options.marksFullwidthSymbols = [scheme attributesForRole:TSSyntaxRoleFullwidthSymbol].count > 0;
     NSTextView *source = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 600, 300)];
     source.string = view.string;
     [[[TSSyntaxHighlighter alloc] initWithTextView:source scanner:[[TSSyntaxTeXScanner alloc] initWithOptions:options] scheme:scheme] highlightWholeText];
@@ -768,6 +796,12 @@ static void CheckYenSign(Owner *owner, NSString *folder)
           && Same(Foreground(view, frac), Opaque(theme, @"SyntaxCommand"), .002) && Same(Foreground(view, frac + 2), Opaque(theme, @"SyntaxCommand"), .002),
           @"with the yen sign, commands in the theme's color: %@ %@", Foreground(view, documentclass), Foreground(view, frac));
     CHECK(Foreground(view, At(@"The roots")) == nil && Same(Foreground(view, 0), Opaque(theme, @"SyntaxComment"), .002), @"with the yen sign, text and comments as before");
+    TSSyntaxColorScheme *scheme = [[TSSyntaxColorScheme alloc] initWithTheme:theme dark:YES];
+    NSColor *index = [scheme attributesForRole:TSSyntaxRoleIndex][NSForegroundColorAttributeName];
+    NSColor *footnote = [scheme attributesForRole:TSSyntaxRoleFootnote][NSForegroundColorAttributeName];
+    CHECK(index != nil && Same(Foreground(view, At(@"quadratic formula}") + 3), index, .002) && footnote != nil && Same(Foreground(view, At(@"See ")), footnote, .002)
+          && Same(Foreground(view, At(@"textbook")), footnote, .002),
+          @"with the yen sign, the arguments of the index entry and the footnote in their colors: %@ %@", Foreground(view, At(@"quadratic formula}") + 3), Foreground(view, At(@"See ")));
     CHECK(Background(view, TSSettingsThemePreview.sampleCurrentLineRange.location) != nil
           && [[shown substringWithRange:TSSettingsThemePreview.sampleSelectedRange] isEqual:@"real"] && Background(view, TSSettingsThemePreview.sampleSelectedRange.location) != nil,
           @"with the yen sign, the line and the selected word are the same");
@@ -775,12 +809,38 @@ static void CheckYenSign(Owner *owner, NSString *folder)
     __block NSUInteger fragments = 0;
     [view.layoutManager enumerateLineFragmentsForGlyphRange:[view.layoutManager glyphRangeForTextContainer:view.textContainer]
                                                  usingBlock:^(NSRect rect, NSRect used, NSTextContainer *c, NSRange glyphs, BOOL *stop) { fragments++; }];
-    CHECK(fragments == 12, @"with the yen sign, twelve lines (%lu)", (unsigned long)fragments);
+    CHECK(fragments == 13, @"with the yen sign, thirteen lines (%lu)", (unsigned long)fragments);
     SetDefaults();
     view = Sample(owner, theme);
     CHECK([view.string isEqual:sample] && Same(Foreground(view, At(@"\\documentclass")), Opaque(theme, @"SyntaxCommand"), .002)
           && [[TSSettingsThemePreview sampleTextWithTeXCharacter:'\\'] isEqual:sample], @"with the backslash, the sample as written");
     CheckAsSource(view, theme, YES, @"with the backslash");
+}
+
+// A theme with a foreground only, a background only, both and neither for fullwidth characters.
+static void CheckFullwidthThemes(Owner *owner, NSString *folder)
+{
+    SetDefaults();
+    NSDictionary *red = @{@"EditorHighlightZenkakuSymbol": @[@1, @0, @0, @1]}, *blue = @{@"EditorHighlightZenkakuSymbolBackground": @[@0, @0, @1, @1]};
+    NSArray<NSDictionary *> *cases = @[red, blue, [red mutableCopy], @{}];
+    ((NSMutableDictionary *)cases[2])[@"EditorHighlightZenkakuSymbolBackground"] = blue[@"EditorHighlightZenkakuSymbolBackground"];
+    for (NSString *title in @[@"LiteTheme", @"DarkTheme"])
+        for (NSDictionary *colors in cases) {
+            NSMutableDictionary *theme = [Theme(folder, title) mutableCopy];
+            [theme removeObjectsForKeys:@[@"EditorHighlightZenkakuSymbol", @"EditorHighlightZenkakuSymbolBackground"]];
+            [theme addEntriesFromDictionary:colors];
+            BOOL dark = [title isEqual:@"DarkTheme"];
+            NSTextView *view = Sample(owner, theme);
+            NSString *when = [NSString stringWithFormat:@"%@ with %@", title, colors.count ? [colors.allKeys componentsJoinedByString:@" and "] : @"no color for fullwidth characters"];
+            CheckFullwidth(view, theme, dark, when);
+            NSUInteger plus = At(@"\uFF0B");
+            if (colors[@"EditorHighlightZenkakuSymbol"] != nil)
+                CHECK(Same(Foreground(view, plus), [NSColor colorWithRed:1 green:0 blue:0 alpha:1], .002), @"%@: red", when);
+            if (colors[@"EditorHighlightZenkakuSymbolBackground"] != nil)
+                CHECK(Same(Background(view, plus), [NSColor colorWithRed:0 green:0 blue:1 alpha:1], .002), @"%@: on blue", when);
+            if (colors.count == 0)
+                CHECK(Foreground(view, plus) == nil && Background(view, plus) == nil, @"%@: as other text", when);
+        }
 }
 
 // The older spelling settings change how the source colors some brackets (the square brackets of an argument left out
@@ -813,14 +873,18 @@ static void CheckSpellingSettings(Owner *owner, NSString *folder)
     CHECK(Same(Foreground(view, square), blue, .002), @"with TeX-aware spelling, the square bracket in its own color: %@", Foreground(view, square));
     CheckAsSource(view, theme, NO, @"with TeX-aware spelling");
     SetDefaults();
+    // With every setting of coloring off, the sample is colored as with them on.
+    for (NSString *key in @[SyntaxColoringEnabledKey, expl3SyntaxColoringKey, IndexColorStartKey, SyntaxColorFootnoteKey, HighlightFullwidthSymbolsKey])
+        [defaults setBool:NO forKey:key];
+    CheckAsSource(Sample(owner, theme), theme, NO, @"with every setting of coloring off");
+    SetDefaults();
 }
 
 // The content of a popover as the preview makes it, for a theme.
 static NSView *PopoverContent(Owner *owner, NSDictionary *theme, NSView *anchor)
 {
     TSSettingsThemePreview *preview = [TSSettingsThemePreview new];
-    [preview showTitle:@"A theme" colors:theme style:[owner themeListStyleForColors:theme] highlightsCurrentLine:owner.themeListHighlightsCurrentLine
-         matchedBraces:owner.themeListHighlightsMatchedBraces enclosedContent:owner.themeListHighlightsEnclosedContent relativeToRect:anchor.bounds ofView:anchor];
+    [preview showTitle:@"A theme" colors:theme style:[owner themeListStyleForColors:theme] relativeToRect:anchor.bounds ofView:anchor];
     NSView *content = preview.popover.contentViewController.view;
     CHECK(content != nil && [preview.shownSample isDescendantOf:content], @"the popover has the sample");
     preview.popover.contentViewController = [NSViewController new];
@@ -1072,29 +1136,34 @@ static void CheckList(NSString *folder, NSString *bundled)
     CheckClosed(list, @"after Escape");
     [table keyDown:Escape(window)];
     CheckClosed(list, @"after Escape with nothing shown");
-    // The sample the list shows has the matched braces and what they enclose as Settings has them, syntax coloring off too.
+    // The sample the list shows has all the theme's colors whatever the settings: syntax coloring, the line with the
+    // insertion point (the block cursor's too), the matched braces and what they enclose.
     NSRange enclosedRange = TSSettingsThemePreview.sampleEnclosedRange;
+    NSRange lineRange = TSSettingsThemePreview.sampleCurrentLineRange;
     NSDictionary *selectedTheme = Theme(folder, selectedTitle);
-    NSUserDefaults *braceDefaults = NSUserDefaults.standardUserDefaults;
-    for (NSArray<NSNumber *> *setting in @[@[@YES, @YES, @YES], @[@YES, @YES, @NO], @[@YES, @NO, @YES], @[@YES, @NO, @NO], @[@NO, @YES, @YES]]) {
-        [braceDefaults setBool:setting[0].boolValue forKey:SyntaxColoringEnabledKey];
-        [braceDefaults setBool:setting[1].boolValue forKey:CheckBraceEnabledKey];
-        [braceDefaults setBool:setting[2].boolValue forKey:HighlightContentEnabledKey];
-        NSTextView *expected = Sample(owner, selectedTheme);
+    NSUserDefaults *highlightDefaults = NSUserDefaults.standardUserDefaults;
+    SetDefaults();
+    NSTextView *expected = Sample(owner, selectedTheme);
+    NSArray<NSString *> *keys = @[SyntaxColoringEnabledKey, SyntaxColorEntryLineKey, BlockCursorKey, CheckBraceEnabledKey, HighlightContentEnabledKey];
+    for (NSArray<NSNumber *> *setting in @[@[@YES, @YES, @NO, @YES, @YES], @[@YES, @YES, @NO, @YES, @NO], @[@YES, @YES, @NO, @NO, @YES], @[@NO, @NO, @NO, @NO, @NO],
+                                           @[@YES, @NO, @NO, @YES, @YES], @[@YES, @YES, @YES, @YES, @YES], @[@NO, @YES, @NO, @YES, @YES]]) {
+        for (NSUInteger n = 0; n < keys.count; n++) [highlightDefaults setBool:setting[n].boolValue forKey:keys[n]];
         [table keyDown:Space(window)];
         NSTextView *shownSample = list.preview.shownSample;
         BOOL same = shownSample != nil;
-        for (NSNumber *index in @[@(enclosedRange.location), @(enclosedRange.location + 4), @(NSMaxRange(enclosedRange) - 1), @(NSMaxRange(enclosedRange))]) {
+        for (NSNumber *index in @[@(lineRange.location), @(enclosedRange.location), @(enclosedRange.location + 4), @(NSMaxRange(enclosedRange) - 1),
+                                  @(NSMaxRange(enclosedRange)), @(TSSettingsThemePreview.sampleSelectedRange.location), @0]) {
             NSColor *f = Foreground(shownSample, index.unsignedIntegerValue), *g = Foreground(expected, index.unsignedIntegerValue);
             NSColor *b = Background(shownSample, index.unsignedIntegerValue), *c = Background(expected, index.unsignedIntegerValue);
             same = same && ((f == nil && g == nil) || Same(f, g, .002)) && ((b == nil && c == nil) || Same(b, c, .002));
         }
-        BOOL matched = setting[0].boolValue && setting[1].boolValue;
-        same = same && (!matched || !Same(Foreground(shownSample, enclosedRange.location), Foreground(shownSample, NSMaxRange(enclosedRange)), .002))
-                    && (!(matched && setting[2].boolValue) || !Same(Background(shownSample, enclosedRange.location + 4), Background(shownSample, NSMaxRange(enclosedRange)), .002));
-        CHECK(same, @"the list shows the braces as Settings has them (coloring %@, braces %@, enclosed %@)", setting[0], setting[1], setting[2]);
+        same = same && Background(shownSample, lineRange.location) != nil
+                    && !Same(Foreground(shownSample, enclosedRange.location), Foreground(shownSample, NSMaxRange(enclosedRange)), .002)
+                    && !Same(Background(shownSample, enclosedRange.location + 4), Background(shownSample, NSMaxRange(enclosedRange)), .002);
+        CHECK(same, @"the list shows all the theme's colors (coloring %@, line %@, block cursor %@, braces %@, enclosed %@)",
+              setting[0], setting[1], setting[2], setting[3], setting[4]);
         [table keyDown:Space(window)];
-        CheckClosed(list, @"after the sample with the brace settings");
+        CheckClosed(list, @"after the sample with the settings of highlights");
     }
     SetDefaults();
     // Of these presses of the Space bar, only the four with a modifier key went on to the views around the list.
@@ -2032,9 +2101,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *sample = @"% The quadratic formula\n"
                        @"\\documentclass[11pt]{article}\n"
                        @"\\usepackage{amsmath}\n"
+                       @"\\ExplSyntaxOn \\tl_new:N \\l_roots_tl \\ExplSyntaxOff\n"
                        @"\\begin{document}\n"
                        @"\\section{Roots}\\label{sec:roots}\n"
-                       @"The roots of $ax^2 + bx + c = 0$ are\n"
+                       @"The roots of $ax^2 \uFF0B bx + c = 0$ are\n"
                        @"\\begin{equation}\n"
                        @"  x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}.\n"
                        @"\\end{equation}\n"
@@ -2056,6 +2126,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     CheckFont(owner, folder);
     CheckPartialThemes(owner, folder);
     CheckYenSign(owner, folder);
+    CheckFullwidthThemes(owner, folder);
     CheckSpellingSettings(owner, folder);
     CheckOpacity(owner, folder);
     puts("PASS: the sample of a theme has the theme's text, background, syntax, line, matched braces, enclosed content and selection colors, the source font at its own size, the appearance of its background and the opacity of its source windows, with commands that begin as the source's and brackets colored with the source's spelling settings");

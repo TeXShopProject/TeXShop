@@ -2,21 +2,24 @@
 """Settings › Themes: the Quick Look of a theme (see ThemeQuickLook.m).
 
 Compiled unchanged: the theme list (TSSettingsThemeList.m) and the preview (TSSettingsThemePreview.m), what Settings
-gives them (-themeListStyleForColors:, -themeListHighlightsCurrentLine, -themeListHighlightsMatchedBraces and
--themeListHighlightsEnclosedContent of TSPreferences-Color.m) and what it does
+gives them (-themeListStyleForColors: of TSPreferences-Color.m) and what it does
 with the list's choices and renames and on coming back to TeXShop (SETTINGS_METHODS below), the style of a
 theme (TSAppDelegate.m, "Advanced Find field style") with the scanner options of a source
 (TSSourceScannerOptions.h), TSAdvancedFindFieldStyle, TSColorSupport, the theme files' store and Sources/Syntax.
 Checked:
-- the sample view: the text and background of the theme, opaque; the colors of commands, comments, $, braces, square
-  brackets and the arguments of \\index and \\footnote as temporary attributes, none with syntax coloring off, the same
-  as a scanner with the options of a source gives, also with the older spelling settings that color some square
-  brackets as braces; with the yen sign for the character that begins commands, the sample written and colored so;
-  the word shown as selected on the selection color (the theme's, or the system's with the system's text color); the
-  line with the insertion point (the one of \\sqrt) in the theme's color only while that setting is on and the block
-  cursor is off; the braces of the argument of \\sqrt in the theme's color for matched braces while brace matching is
-  on, and what they enclose, braces included, on its color for that over the line while that setting is on too; the
-  source font at its own size; the view as large as its twelve lines and margins; the light or dark appearance of
+- the sample view, which shows all the theme's colors whatever the settings: the text and background of the theme,
+  opaque; the colors of commands, comments, $, braces, square brackets and the arguments of \\index and \\footnote as
+  temporary attributes, also with syntax coloring and those settings off; an expl3 function and variable in their
+  colors and the fullwidth plus in the foreground and background the theme gives such characters (each, both or
+  neither), with the settings for them off; all of it the same as a scanner with the options of a
+  source with every coloring on gives, also with the older spelling settings that color some square brackets as
+  braces; with the yen sign for the character that begins commands, the sample written and colored so, the
+  arguments of \\index and \\footnote in their colors too; the word shown
+  as selected on the selection color (the theme's, or the system's with the system's text color); the line with the
+  insertion point (the one of \\sqrt) in the theme's color, also with that setting off or the block cursor on; the
+  braces of the argument of \\sqrt in the theme's color for matched braces, and what they enclose, braces included, on
+  its color for that over the line, also with those settings off; the source font at its own size up to 24 points, a
+  larger one at 24; the view as large as its thirteen lines and margins; the light or dark appearance of
   the theme's background; the opacity the theme gives source windows, drawn over a color: of two themes that differ
   in nothing else, the one of half opacity lets half of that color through;
 - the list: each row has the eye, named Quick Look, after its marks, and it never takes the keyboard; it is drawn on
@@ -69,10 +72,8 @@ LIST = 'Sources/Settings/TSSettingsThemeList.m'
 PREVIEW = 'Sources/Settings/TSSettingsThemePreview.m'
 SETTINGS = 'Sources/Settings/TSPreferences-Color.m'
 DELEGATE = 'Sources/App/TSAppDelegate.m'
+SCANNER = 'Sources/Syntax/TSSyntaxTeXScanner.m'
 STYLE_METHOD = '- (TSAdvancedFindFieldStyle * _Nonnull)themeListStyleForColors:(NSDictionary<NSString *, id> * _Nonnull)colors\n{'
-LINE_METHOD = '- (BOOL)themeListHighlightsCurrentLine\n{'
-BRACES_METHOD = '- (BOOL)themeListHighlightsMatchedBraces\n{'
-CONTENT_METHOD = '- (BOOL)themeListHighlightsEnclosedContent\n{'
 # What Settings does with the list's choices and renames, and coming back to TeXShop (the Settings class of the test).
 SETTINGS_METHODS = ['static NSString *TSThemeTitle(NSString *title) {', '- (void)themesMayHaveChangedOutside:(NSNotification *)notification\n{',
                     '- (void)fillThemeMenus\n{', '- (void)loadEditingTheme\n{',
@@ -82,7 +83,7 @@ SETTINGS_METHODS = ['static NSString *TSThemeTitle(NSString *title) {', '- (void
 UNCHANGED = ['Sources/Settings/TSThemeFileStore.m', 'Sources/Windows/TSListBottomBar.m', 'Sources/App/globals.m', 'Sources/Editor/TSColorSupport.m',
              'Sources/App/TSLibraryRepair.m', 'Sources/Find/TSAdvancedFindFieldStyle.m', 'Sources/Syntax/TSSyntaxScanner.m',
              'Sources/Syntax/TSSyntaxHighlighter.m', 'Sources/Syntax/TSSyntaxColorScheme.m', 'Sources/Syntax/TSSyntaxTeXOptions.m',
-             'Sources/Syntax/TSSyntaxTeXScanner.m', 'Sources/Syntax/TSSyntaxXMLScanning.m']
+             'Sources/Syntax/TSSyntaxXMLScanning.m']
 
 MUTATIONS = {
     'the click does not select the row': (LIST, '    if (table.selectedRow != row) [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];\n', ''),
@@ -142,28 +143,36 @@ MUTATIONS = {
     'the sample is opaque whatever the theme': (PREVIEW, '    view.alphaValue = TSThemeWindowAlpha(colors, TSThemeSourceAlphaKey);\n', ''),
     'the sample has the opacity of Preview windows': (PREVIEW, 'TSThemeWindowAlpha(colors, TSThemeSourceAlphaKey)', 'TSThemeWindowAlpha(colors, TSThemePreviewAlphaKey)'),
     'the content of the popover has no layers': (PREVIEW, '    content.wantsLayer = YES;\n', ''),
-    'the line with the insertion point whatever the setting': (PREVIEW, '    if (highlightsCurrentLine) {', '    if (YES) {'),
-    'the matched braces are not shown': (PREVIEW, '        if (matchedBraces && known.braceHighlightAttributes.count > 0) {', '        if (NO) {'),
-    'what the braces enclose whatever the setting': (PREVIEW, '        if (matchedBraces && enclosedContent && known.contentHighlightAttributes.count > 0)', '        if (known.contentHighlightAttributes.count > 0)'),
+    'the line with the insertion point is not shown': (PREVIEW, '    if (line.location != NSNotFound && lineScheme.activeLineAttributes.count > 0)\n', '    if (NO)\n'),
+    'the line follows its setting': (PREVIEW, '    if (line.location != NSNotFound && lineScheme.activeLineAttributes.count > 0)\n', '    if (line.location != NSNotFound && lineScheme.activeLineAttributes.count > 0 && [NSUserDefaults.standardUserDefaults boolForKey:@"SyntaxColorEntryLine"])\n'),
+    'the line goes with the block cursor': (PREVIEW, '    if (line.location != NSNotFound && lineScheme.activeLineAttributes.count > 0)\n', '    if (line.location != NSNotFound && lineScheme.activeLineAttributes.count > 0 && ![NSUserDefaults.standardUserDefaults boolForKey:@"BlockCursor"])\n'),
+    'the matched braces are not shown': (PREVIEW, '        if (known.braceHighlightAttributes.count > 0) {', '        if (NO) {'),
+    'the matched braces follow their setting': (PREVIEW, '        if (known.braceHighlightAttributes.count > 0) {', '        if (known.braceHighlightAttributes.count > 0 && [NSUserDefaults.standardUserDefaults boolForKey:@"CheckBraceEnabled"]) {'),
+    'what the braces enclose is not shown': (PREVIEW, '        if (known.contentHighlightAttributes.count > 0)', '        if (NO)'),
+    'what the braces enclose follows its setting': (PREVIEW, '        if (known.contentHighlightAttributes.count > 0)', '        if (known.contentHighlightAttributes.count > 0 && [NSUserDefaults.standardUserDefaults boolForKey:@"HighlightContentEnabled"])'),
     'only the opening brace is matched': (PREVIEW, '            [layout addTemporaryAttributes:known.braceHighlightAttributes forCharacterRange:NSMakeRange(NSMaxRange(enclosed) - 1, 1)];\n', ''),
-    'braces matched whatever the setting': (SETTINGS, '    return [SUD boolForKey:CheckBraceEnabledKey];\n}', '    return YES;\n}'),
-    'the list does not hand the brace setting to the sample': (LIST, 'matchedBraces:braces', 'matchedBraces:NO'),
-    'the list does not hand the enclosed content setting to the sample': (LIST, 'enclosedContent:content', 'enclosedContent:NO'),
     'the popover asks for the whole sample on any screen': (PREVIEW, '    NSSize room = screen == nil ? full : [', '    NSSize room = screen != nil ? full : ['),
     'a legacy scroller hides the last line': (PREVIEW, '        popover = NSMakeSize(MIN(frame.width, room.width), MIN(frame.height, room.height));', '        (void)frame;'),
     'the scroll view uses another scroller style': (PREVIEW, '        scroll.scrollerStyle = scrollerStyle;\n', '        scroll.scrollerStyle = scrollerStyle == NSScrollerStyleLegacy ? NSScrollerStyleOverlay : NSScrollerStyleLegacy;\n'),
     'the popover is limited to the right side of the row': (PREVIEW, 'MAX(NSMaxX(visible) - NSMaxX(anchor), NSMinX(anchor) - NSMinX(visible))', '(NSMaxX(visible) - NSMaxX(anchor))'),
     'a sample larger than the room does not scroll': (PREVIEW, '        scroll.documentView = sample;\n        [content addSubview:scroll];', '        [content addSubview:sample];'),
-    'enclosed content without brace matching': (PREVIEW, '        if (matchedBraces && enclosedContent && known.contentHighlightAttributes.count > 0)', '        if (enclosedContent && known.contentHighlightAttributes.count > 0)'),
     'the selected word is not shown': (PREVIEW, '        [layout addTemporaryAttributes:selection forCharacterRange:selected];\n', ''),
     'no syntax colors': (PREVIEW, '        [[[TSSyntaxHighlighter alloc] initWithTextView:view scanner:scanner scheme:scheme] highlightWholeText];\n', ''),
-    'the sample font at a size of its own': (PREVIEW, '    NSFont *font = style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12];', '    NSFont *font = [style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12] fontWithSize:12];'),
+    'the sample font at a size of its own': (PREVIEW, '    NSFont *source = style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12];', '    NSFont *source = [style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12] fontWithSize:12];'),
+    'the sample font at any size': (PREVIEW, '    NSFont *font = source.pointSize > largest ?', '    NSFont *font = NO ?'),
+    'the sample font capped at another size': (PREVIEW, '    NSFont *font = source.pointSize > largest ?', '    NSFont *font = source.pointSize > largest + 12 ?'),
     'the sample can be selected': (PREVIEW, '    view.selectable = NO;\n', ''),
     'every theme as a light window shows it': (SETTINGS, '        if (TSAdvancedFindAppearanceIsDark(known)) style = [TSAdvancedFindFieldStyle styleForTheme:colors dark:YES];\n', ''),
-    'the line is colored with the block cursor': (SETTINGS, ' && ![SUD boolForKey:BlockCursorKey];', ';'),
-    'syntax colors whatever the setting': (DELEGATE, '[SUD boolForKey:SyntaxColoringEnabledKey] ?', 'YES ?'),
+    'the sample follows the syntax coloring setting': (DELEGATE, '    TSSyntaxColorScheme *scheme = [[TSSyntaxColorScheme alloc] initWithTheme:theme dark:dark];\n    // TeX-aware', '    TSSyntaxColorScheme *scheme = style.scheme;\n    // TeX-aware'),
+    'the sample follows the setting of \\index': (DELEGATE, 'TSSourceScannerOptions(scheme, YES, YES, NO, texAwareSpelling)', 'TSSourceScannerOptions(scheme, YES, [SUD boolForKey:IndexColorStartKey], NO, texAwareSpelling)'),
+    'the sample follows the setting of \\footnote': (DELEGATE, '    sourceOptions.colorsFootnote = YES;\n', ''),
     'the application gives the style of the window\'s theme for every theme': (DELEGATE, '        return TSSourceSampleStyleForTheme(theme, dark);', '        return TSSourceSampleStyleForTheme(dark ? darkColors : liteColors, dark);'),
     'the sample has the scanner options of the Advanced Find fields': (DELEGATE, 'texOptions:sourceOptions font:', 'texOptions:style.texOptions font:'),
+    'the sample follows the setting of expl3': (DELEGATE, 'TSSourceScannerOptions(scheme, YES, YES, NO, texAwareSpelling)', 'TSSourceScannerOptions(scheme, [SUD boolForKey:expl3SyntaxColoringKey], YES, NO, texAwareSpelling)'),
+    'the sample follows the setting of fullwidth characters': (DELEGATE, '    sourceOptions.marksFullwidthSymbols = [scheme', '    sourceOptions.marksFullwidthSymbols = [SUD boolForKey:HighlightFullwidthSymbolsKey] && [scheme'),
+    'fullwidth characters are not marked in the sample': (DELEGATE, '    sourceOptions.marksFullwidthSymbols = [scheme attributesForRole:TSSyntaxRoleFullwidthSymbol].count > 0;\n', '    sourceOptions.marksFullwidthSymbols = NO;\n'),
+    'with the yen sign, \\index is not known': (SCANNER, '[commandName isEqualToString:@"\\\\index"]', '[commandString isEqualToString:@"\\\\index"]'),
+    'with the yen sign, \\footnote is not known': (SCANNER, '[commandName isEqualToString:@"\\\\footnote"]', '[commandString isEqualToString:@"\\\\footnote"]'),
     'TeX-aware spelling is taken for off': (DELEGATE, "    BOOL texAwareSpelling = [SUD boolForKey:TSTeXAwareSpellCheckingKey] && g_texChar == '\\\\';", '    BOOL texAwareSpelling = NO;'),
 }
 
@@ -182,13 +191,13 @@ def themes_folder(folder):
 
 def build(text, tmp):
     src = tmp / 'src'
-    for path in (LIST, PREVIEW):
+    for path in (LIST, PREVIEW, SCANNER):
         target = src / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text[path], encoding='utf-8')
     delegate = text[DELEGATE]
     style = delegate[delegate.index('// BEGIN Advanced Find field style'):delegate.index('// END Advanced Find field style')]
-    owner = '\n'.join(method(text[SETTINGS], signature) for signature in (STYLE_METHOD, LINE_METHOD, BRACES_METHOD, CONTENT_METHOD)) + '\n'
+    owner = '\n'.join(method(text[SETTINGS], signature) for signature in (STYLE_METHOD,)) + '\n'
     settings = '\n'.join(method(text[SETTINGS], signature) for signature in SETTINGS_METHODS) + '\n'
     include = tmp / 'include'
     include.mkdir()
@@ -197,7 +206,7 @@ def build(text, tmp):
     (include / 'ThemeQuickLookSettings.inc').write_text(settings, encoding='utf-8')
     probe = tmp / 'probe'
     built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(include), '-I', str(ROOT / 'Tests'), *include_args(ROOT),
-                            str(ROOT / 'Tests/ThemeQuickLook.m'), str(src / LIST), str(src / PREVIEW), *(str(ROOT / path) for path in UNCHANGED),
+                            str(ROOT / 'Tests/ThemeQuickLook.m'), str(src / LIST), str(src / PREVIEW), str(src / SCANNER), *(str(ROOT / path) for path in UNCHANGED),
                             '-o', str(probe)], capture_output=True, text=True)
     if built.returncode:
         sys.exit('ERROR: the probe was not built\n' + built.stderr)
@@ -223,14 +232,11 @@ def main():
     parser.add_argument('--pictures', type=Path)
     parser.add_argument('themes', nargs='*', type=Path)
     args = parser.parse_args()
-    text = {path: (ROOT / path).read_text(encoding='utf-8') for path in (LIST, PREVIEW, SETTINGS, DELEGATE)}
+    text = {path: (ROOT / path).read_text(encoding='utf-8') for path in (LIST, PREVIEW, SETTINGS, DELEGATE, SCANNER)}
     with tempfile.TemporaryDirectory(prefix='texshop-theme-quick-look-') as name:
         tmp = Path(name)
         probe, style, owner = build(text, tmp)
         verify_embedded(style + owner, [('complete method:themeListStyleForColors', text[SETTINGS], method(text[SETTINGS], STYLE_METHOD)),
-                                        ('complete method:themeListHighlightsCurrentLine', text[SETTINGS], method(text[SETTINGS], LINE_METHOD)),
-                                        ('complete method:themeListHighlightsMatchedBraces', text[SETTINGS], method(text[SETTINGS], BRACES_METHOD)),
-                                        ('complete method:themeListHighlightsEnclosedContent', text[SETTINGS], method(text[SETTINGS], CONTENT_METHOD)),
                                         ('statement span:Advanced Find field style', text[DELEGATE], style)]
                                        + [('complete method:' + signature.split('\n')[0], text[SETTINGS], method(text[SETTINGS], signature)) for signature in SETTINGS_METHODS])
         if args.pictures:
@@ -257,6 +263,11 @@ def main():
                 tmp = Path(name)
                 probe, _, _ = build(dict(text, **{path: text[path].replace(old, new)}), tmp)
                 result = run(probe, tmp, 'test')
+                # The capped font may leave the sample room on this screen: the narrow screens are where it scrolls.
+                for width, height, style in NARROW_SCREENS:
+                    if result.returncode != 0:
+                        break
+                    result = run(probe, tmp, 'test', width, height, style)
             failed = [line for line in result.stderr.splitlines() if line.startswith('FAIL')]
             return label, result, failed
         missed = []

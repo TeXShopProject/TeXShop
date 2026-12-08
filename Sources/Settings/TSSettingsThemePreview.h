@@ -15,19 +15,14 @@ NS_ASSUME_NONNULL_BEGIN
 /// The same as a source has it whose commands begin with `character`: a backslash, or a yen sign with the Japanese
 /// encodings that have one in its place.
 + (NSString *)sampleTextWithTeXCharacter:(unichar)character;
+/// The largest size of the sample's font: a larger source font is shown at this size.
+@property (class, readonly) CGFloat largestFontSize;
 /// In either text: the line shown as the one with the insertion point (without its line break), the braces shown as
 /// matched at the insertion point with what they enclose (braces included), and the word shown as selected.
 @property (class, readonly) NSRange sampleCurrentLineRange;
 @property (class, readonly) NSRange sampleEnclosedRange;
 @property (class, readonly) NSRange sampleSelectedRange;
 
-/// A view of the sample in a theme's colors, as large as the sample with its margins: it does not scroll, and its
-/// text cannot be edited or selected. `colors` is the theme (a dictionary of Themes/*.plist) and `style` how the
-/// source shows it: the font (at its own size), the text, background and selection colors, the syntax
-/// colors, none when syntax coloring is off, and the character that commands begin with. The view has the light or
-/// dark appearance of the theme's background, and the opacity the theme gives the windows of sources (SourceAlpha).
-/// With syntax coloring, `matchedBraces` shows the braces matched at the insertion point in their color, and
-/// `enclosedContent` with it what they enclose on its background.
 /// The size of the popover for a sample of `size` beside `anchor` (in screen coordinates) on a screen whose visible
 /// frame is `visible`: the sample's own size, or as much of it as there is room for on the wider side of the anchor
 /// and in the height of the screen. A sample larger than that scrolls in the directions it is larger.
@@ -38,9 +33,14 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSSize)popoverSizeForSampleSize:(NSSize)size room:(NSSize)room scrollerStyle:(NSScrollerStyle)style
                 horizontalScroller:(BOOL *)horizontal verticalScroller:(BOOL *)vertical;
 
-+ (NSTextView *)sampleViewWithColors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
-               highlightsCurrentLine:(BOOL)highlightsCurrentLine matchedBraces:(BOOL)matchedBraces
-                     enclosedContent:(BOOL)enclosedContent;
+/// A view of the sample in a theme's colors, as large as the sample with its margins: it does not scroll, and its
+/// text cannot be edited or selected. `colors` is the theme (a dictionary of Themes/*.plist) and `style` how the
+/// source shows it: the font (at its own size, up to largestFontSize), the text, background and selection colors, the
+/// syntax colors, none when the style has none, and the character that commands begin with. The view has the light or
+/// dark appearance of the theme's background, and the opacity the theme gives the windows of sources (SourceAlpha).
+/// The line with the insertion point has its color, and with syntax colors, the braces matched at the insertion point
+/// have theirs, and what they enclose is on its background.
++ (NSTextView *)sampleViewWithColors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style;
 
 /// The theme whose sample is shown; nil while none is.
 @property (readonly, copy, nullable) NSString *shownTitle;
@@ -53,8 +53,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// any, in the same popover. The sample is made anew from `colors` each time it is asked for: a sample that is to stay
 /// as it is is not asked for again. A view that is in no window shows nothing.
 - (void)showTitle:(NSString *)title colors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
-    highlightsCurrentLine:(BOOL)highlightsCurrentLine matchedBraces:(BOOL)matchedBraces enclosedContent:(BOOL)enclosedContent
-           relativeToRect:(NSRect)rect ofView:(NSView *)view;
+   relativeToRect:(NSRect)rect ofView:(NSView *)view;
 /// Moves the sample shown, as it is, to the trailing side of `rect` in `view`: the row it stands beside has moved.
 /// Nothing happens while no sample is shown.
 - (void)moveRelativeToRect:(NSRect)rect ofView:(NSView *)view;

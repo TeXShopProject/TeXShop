@@ -4,7 +4,9 @@
 The scanners (layer 1 of Sources/Syntax) are compiled and linked with Foundation
 alone, without AppKit, and give tokens in the order they are found: a range that
 is only left out of spell checking has no role, a key of expl3 and its property
-follow each other, and a yen sign starts commands when it is the TeX character.
+follow each other, and a yen sign starts commands when it is the TeX character,
+also \\footnote, \\index and the commands of the spelling settings, which are
+written with a backslash.
 The options are a value: a mutable copy does not change the original. The ranges
 to scan again are whole lines. (What the tokens look like in the source is
 checked by run-syntax-coloring-golden.py.)
@@ -24,6 +26,9 @@ if mutation == 'copy-shares-values':
         '    return (id)self;', mutation)
 elif mutation == 'yen-ignored':
     sources['TSSyntaxTeXScanner.m'] = replace_counted(sources['TSSyntaxTeXScanner.m'], 'else if (c == texCharacter) {', "else if (c == '\\\\' && texCharacter) {", mutation)
+elif mutation == 'yen-command-names':
+    sources['TSSyntaxTeXScanner.m'] = replace_counted(sources['TSSyntaxTeXScanner.m'],
+        'NSString *commandName = texCharacter == ', 'NSString *commandName = YES ? commandString : texCharacter == ', mutation)
 elif mutation == 'unclosed-argument-swallows':
     old = '    if (notDone)\n        *location = start;\n'
     sources['TSSyntaxTeXScanner.m'] = replace_counted(sources['TSSyntaxTeXScanner.m'], old, '    (void)start;\n', mutation, 2)
@@ -147,6 +152,25 @@ int main(void) { @autoreleasepool {
     closed.colorsFootnote = YES; closed.excludesParametersFromSpelling = YES; closed.commandsWithUncheckedParameters = @[@"\\cite"];
     Check([Tokens(closed, @"\\cite{key} x\n") containsString:[NSString stringWithFormat:@"key:%ld", (long)TSSyntaxRoleFootnote]] &&
           [Tokens(closed, @"\\cite{key} x\n") containsString:@"!"], "a closed argument is colored and its parameters are left out of spell checking");
+
+    // With the yen sign, \footnote, \index and the commands of the spelling settings (written with a backslash) are
+    // known as with the backslash.
+    NSMutableArray<NSString *> *byCharacter = [NSMutableArray array];
+    for (NSNumber *character in @[@'\\', @0x00A5]) {
+        TSMutableSyntaxTeXOptions *o = [TSMutableSyntaxTeXOptions new];
+        o.texCharacter = character.unsignedShortValue;
+        o.colorsFootnote = YES; o.colorsIndex = YES; o.excludesParametersFromSpelling = YES;
+        o.commandsWithUncheckedParameters = @[@"\\label"];
+        NSString *c = [NSString stringWithFormat:@"%C", character.unsignedShortValue];
+        NSString *tokens = Tokens(o, [NSString stringWithFormat:@"%@footnote{note} %@index{entry} %@label{key} %@emph{word}\n", c, c, c, c]);
+        [byCharacter addObject:[tokens stringByReplacingOccurrencesOfString:c withString:@"\\"]];
+    }
+    Check([byCharacter[0] containsString:[NSString stringWithFormat:@"note:%ld", (long)TSSyntaxRoleFootnote]] &&
+          [byCharacter[0] containsString:[NSString stringWithFormat:@"entry:%ld", (long)TSSyntaxRoleIndex]] &&
+          [byCharacter[0] containsString:[NSString stringWithFormat:@"\\label{key} \\emp:%ld!", (long)TSSyntaxRoleNone]],
+          "the arguments of \\footnote and \\index are colored, and those of \\label left out of spell checking");
+    if (![byCharacter[1] isEqual:byCharacter[0]]) printf("  %s\n  %s\n", byCharacter[0].UTF8String, byCharacter[1].UTF8String);
+    Check([byCharacter[1] isEqual:byCharacter[0]], "with the yen sign, \\footnote, \\index and \\label are known as with the backslash");
 
     // \msg_ (five characters) is a message name; \msgs is not, whatever command came before it.
     NSString *messages = Tokens(expl, @"\\msg_ \\msg_error:nnn \\msgs\n");
