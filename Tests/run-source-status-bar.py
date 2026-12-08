@@ -519,18 +519,18 @@ static void Perf(void) {
 }
 
 static NSInteger TagIndex(NSPopUpButton *p, NSInteger tag) { return [p indexOfItemWithTag:tag]; }
-// The groups of the encoding menu, as CotEditor's: Unicode, Japanese, Western, Chinese, Korean, other scripts,
-// ISO Latin, the rest, UTF-16.
+// The groups of the encoding menu: Unicode, Japanese, Chinese, Korean, then Western, Central European, Turkish,
+// Greek and Cyrillic, each in a group of its own.
 static NSArray<NSArray<NSString *> *> *ExpectedGroups(void) {
-    return @[@[@"UTF-8 Unicode"],
+    return @[@[@"UTF-8 Unicode", @"Standard Unicode"],
              @[@"MacJapanese", @"DOSJapanese", @"SJIS_X0213", @"EUC_JP", @"JISJapanese"],
-             @[@"MacOSRoman", @"Windows Latin 1"],
-             @[@"GB 18030", @"GBK", @"Mac Chinese Traditional", @"Mac Chinese Simplified", @"GB 2312", @"DOS Chinese Traditional", @"DOS Chinese Simplified"],
+             @[@"GB 18030", @"GBK", @"GB 2312", @"Mac Chinese Simplified", @"DOS Chinese Simplified", @"Mac Chinese Traditional", @"DOS Chinese Traditional"],
              @[@"MacKorean", @"DOSKorean"],
-             @[@"IsoLatinGreek", @"Mac Cyrillic", @"DOS Cyrillic", @"Windows Cyrillic", @"DOS Russian", @"KOI8_R", @"Mac Central European Roman"],
-             @[@"IsoLatin", @"IsoLatin2", @"IsoLatin5", @"IsoLatin9"],
-             @[@"WindowsCentralEurRoman", @"Ascii"],
-             @[@"Standard Unicode"]];
+             @[@"MacOSRoman", @"Windows Latin 1", @"IsoLatin", @"IsoLatin9", @"Ascii"],
+             @[@"Mac Central European Roman", @"WindowsCentralEurRoman", @"IsoLatin2"],
+             @[@"IsoLatin5"],
+             @[@"IsoLatinGreek"],
+             @[@"Mac Cyrillic", @"Windows Cyrillic", @"DOS Cyrillic", @"DOS Russian", @"KOI8_R"]];
 }
 // The name of each encoding of the list by its encoding, as the list pairs them.
 static NSDictionary<NSNumber *, NSString *> *ListedTitles(void) {
