@@ -23,16 +23,10 @@ NS_ASSUME_NONNULL_BEGIN
 @optional
 /// Whether a file being imported holds colors TeXShop can read as a theme.
 - (BOOL)themeListAcceptsData:(NSData *)data;
-/// How a source window shows text with a theme's colors (a dictionary of Themes/*.plist): the source font, the text,
-/// background, insertion point and selection colors, and the syntax colors with the settings of the moment. With it,
-/// each row has a Quick Look button.
+/// How a source window shows text with a theme's colors (a dictionary of Themes/*.plist), every coloring on: the
+/// source font, the text, background, insertion point and selection colors, and all the syntax colors. With it, each
+/// row has a Quick Look button.
 - (TSAdvancedFindFieldStyle *)themeListStyleForColors:(NSDictionary<NSString *, id> *)colors;
-/// Whether a source window colors the line with the insertion point.
-@property (readonly) BOOL themeListHighlightsCurrentLine;
-/// Whether a source window colors the brace the insertion point moves past and the one it matches, and whether it
-/// also colors what they enclose.
-@property (readonly) BOOL themeListHighlightsMatchedBraces;
-@property (readonly) BOOL themeListHighlightsEnclosedContent;
 @end
 
 /// Settings › Themes › Edit Themes: the themes in ~/Library/TeXShop/Themes, with ＋, − and the actions menu under them

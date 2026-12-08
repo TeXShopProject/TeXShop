@@ -822,7 +822,8 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
 }
 
 /// Shows the sample of a theme in the colors given (read from its file) beside the part of its row that is in view,
-/// after bringing the row into view if asked to. A row out of view shows none.
+/// after bringing the row into view if asked to. A row out of view shows none. The sample shows all the theme's
+/// colors, whatever the settings: the line with the insertion point, the matched braces and what they enclose.
 - (void)placePreviewOfTitle:(NSString *)title colors:(NSDictionary<NSString *, id> *)colors bringingRowIntoView:(BOOL)scrolls
 {
     id<TSSettingsThemeListOwner> owner = self.owner;
@@ -838,14 +839,10 @@ static BOOL TSSettingsThemeTitleIsUsersOwn(NSURL *directory, NSString *title)
         [self.preview close];
         return;
     }
-    BOOL currentLine = [owner respondsToSelector:@selector(themeListHighlightsCurrentLine)] && owner.themeListHighlightsCurrentLine;
-    BOOL braces = [owner respondsToSelector:@selector(themeListHighlightsMatchedBraces)] && owner.themeListHighlightsMatchedBraces;
-    BOOL content = [owner respondsToSelector:@selector(themeListHighlightsEnclosedContent)] && owner.themeListHighlightsEnclosedContent;
     self.previewScrollOrigin = table.enclosingScrollView.contentView.bounds.origin;
     [self observeOuterScrolling];
     self.outerOriginsAtPreview = [self outerScrollOrigins];
-    [self.preview showTitle:title colors:colors style:[owner themeListStyleForColors:colors] highlightsCurrentLine:currentLine
-              matchedBraces:braces enclosedContent:content relativeToRect:rect ofView:table];
+    [self.preview showTitle:title colors:colors style:[owner themeListStyleForColors:colors] relativeToRect:rect ofView:table];
 }
 
 /// Brings a row into view as far as needed: in the list, then in each view around it that scrolls (the pane of

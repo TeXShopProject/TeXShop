@@ -118,16 +118,20 @@ static TSAdvancedFindFieldStyle *TSAdvancedFindFieldStyleForTheme(NSDictionary *
                                              selectionColor:[colors selectionColorFromDictionary:theme isWindowDark:dark]];
 }
 
-// The sample of a theme in Settings is a source that has just been made: the same style, with the scanner options
-// of such a source (TSSourceScannerOptions), the spelling settings among them.
+// The sample of a theme in Settings shows all the theme's colors: it is a source that has just been made, with every
+// coloring on whatever the settings (syntax coloring, expl3 names, the arguments of \index and \footnote, the
+// fullwidth characters the theme has a color for), and the other scanner options of such a source
+// (TSSourceScannerOptions), the spelling settings among them.
 static TSAdvancedFindFieldStyle *TSSourceSampleStyleForTheme(NSDictionary<NSString *, id> *theme, BOOL dark)
 {
     TSAdvancedFindFieldStyle *style = TSAdvancedFindFieldStyleForTheme(theme, dark);
+    TSSyntaxColorScheme *scheme = [[TSSyntaxColorScheme alloc] initWithTheme:theme dark:dark];
     // TeX-aware spelling is for sources whose commands begin with a backslash (-[TSTextView usesTeXAwareSpellChecking]).
     BOOL texAwareSpelling = [SUD boolForKey:TSTeXAwareSpellCheckingKey] && g_texChar == '\\';
-    TSSyntaxTeXOptions *sourceOptions = TSSourceScannerOptions(style.scheme, [SUD boolForKey:expl3SyntaxColoringKey], [SUD boolForKey:IndexColorStartKey],
-                                                               NO, texAwareSpelling);
-    return [[TSAdvancedFindFieldStyle alloc] initWithScheme:style.scheme texOptions:sourceOptions font:style.font textColor:style.textColor
+    TSMutableSyntaxTeXOptions *sourceOptions = TSSourceScannerOptions(scheme, YES, YES, NO, texAwareSpelling);
+    sourceOptions.colorsFootnote = YES;
+    sourceOptions.marksFullwidthSymbols = [scheme attributesForRole:TSSyntaxRoleFullwidthSymbol].count > 0;
+    return [[TSAdvancedFindFieldStyle alloc] initWithScheme:scheme texOptions:sourceOptions font:style.font textColor:style.textColor
                                             backgroundColor:style.backgroundColor insertionPointColor:style.insertionPointColor
                                              selectionColor:style.selectionColor];
 }
