@@ -24,6 +24,9 @@ KEYS = ['FindAll', 'FindAllTip', 'Results.Close', 'Results.Count', 'Results.Find
         'Results.CountStale', 'Results.Text']
 
 MUTATIONS = {
+    'after a row, the panel goes to the main window': ('TSAdvancedFindTextView.m', '    if (chosen)\n        return chosen.window ? chosen : nil;\n', ''),
+    'a task goes on when the window of its text closes': ('TSAdvancedFindTask.m', '- (void)targetWindowWillClose:(NSNotification *)notification\n{\n    [self cancel];\n}', '- (void)targetWindowWillClose:(NSNotification *)notification\n{\n}'),
+    'the list stays with the window it was made in': ('TSAdvancedFindResultsView.m', "    if (!closing || closing != ([self shownTextView].window ?: self.documentWindow))", "    if (!closing || closing != (self.textView.window ?: self.documentWindow))"),
     'a row goes to a part of a split closed since': ('TSAdvancedFindResultsView.m', '    if (textView.window)\n        return textView;\n', '    if (textView)\n        return textView;\n'),
     'a row does not open the folded source': ('TSAdvancedFindResultsView.m', '        [revealing revealSideOfView:textView];\n', ''),
     'a row is replaced without the groups it was listed with': ('TSAdvancedFindController.m', '[self keepMatch:item.foundRanges previousEnd:', '[self keepMatch:[item.foundRanges subarrayWithRange:NSMakeRange(0, 1)] previousEnd:'),
@@ -62,8 +65,8 @@ MUTATIONS = {
     'the fields take the list\'s room': ('TSAdvancedFindPanelController+Results.m', '        self.fieldHeightWhileListing.active = YES;\n', ''),
     'quitting keeps the list': ('TSAdvancedFindPanelController+Results.m', '    if (self.resultsView.hidden)\n        return;\n    [self.resultsView clear];',
                                 '    return;\n    [self.resultsView clear];'),
-    'closing any window closes the list': ('TSAdvancedFindResultsView.m', 'if (!closing || closing != (self.textView.window ?: self.documentWindow))', 'if (!closing)'),
-    'closing the document leaves the list': ('TSAdvancedFindResultsView.m', 'if (!closing || closing != (self.textView.window ?: self.documentWindow))', 'if (YES)'),
+    'closing any window closes the list': ('TSAdvancedFindResultsView.m', 'if (!closing || closing != ([self shownTextView].window ?: self.documentWindow))', 'if (!closing)'),
+    'closing the document leaves the list': ('TSAdvancedFindResultsView.m', 'if (!closing || closing != ([self shownTextView].window ?: self.documentWindow))', 'if (YES)'),
     'a click on the selected row does not jump': ('TSAdvancedFindResultsView.m', '    table.action = @selector(rowClicked:);\n', ''),
     'Live Update is not kept': ('TSAdvancedFindResultsView.m', '    self.settings.updatesResultsLive = on;\n', ''),
     'the stale rows are not counted': ('TSAdvancedFindResultsView.m', '    NSString *message = stale > 0\n', '    NSString *message = NO\n'),

@@ -22,6 +22,7 @@ root = Path(__file__).resolve().parents[1]
 LANGUAGES = ['en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt', 'pt-PT', 'ro', 'zh_CN']
 
 MUTATIONS = {
+    'an option of the other kind of search drops the match': ('TSRegexFindOptions.h', '    return options & (both | ((options & TSRegexFindRegularExpression) ? regex : text));', '    return options & (both | regex | text);'),
     'the way the replacement string is read drops the match': ('TSAdvancedFindSettings.m', '    if (TSRegexFindMatchingOptions(options) != TSRegexFindMatchingOptions(self.options))\n        self.conditionVersion++;\n    [self.defaults setInteger:(NSInteger)options', '    if (options != self.options)\n        self.conditionVersion++;\n    [self.defaults setInteger:(NSInteger)options'),
     'a selection made since the search keeps its match': ('TSAdvancedFindController.m', '    if (self.selectedMatch.textView == textView)\n        self.selectedMatch = nil;\n', ''),
     'a selection made since Replace keeps the text put in': ('TSAdvancedFindController.m', '    if (self.replacedText.textView == textView)\n        self.replacedText = nil;\n', ''),

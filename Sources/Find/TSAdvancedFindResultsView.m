@@ -199,7 +199,7 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
     results.updatesLive = self.settings.updatesResultsLive;
     // Any window: the text view may move to another window of its document (the single-window mode) meanwhile.
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(documentWindowWillClose:) name:NSWindowWillCloseNotification object:nil];
-    self.documentWindow = textView.window;
+    self.documentWindow = [self shownTextView].window;
     NSString *shown = [results.findString stringByReplacingOccurrencesOfString:@"\n" withString:@"⏎"];
     self.findStringField.stringValue = [NSString stringWithFormat:TSLocalized(@"AdvancedFind.Results.FindString", @"Find string: %@"), shown];
     self.findStringField.toolTip = results.findString;
@@ -237,7 +237,7 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
 /// the log, which have no document.
 - (NSString *)documentName
 {
-    NSWindow *_Nullable window = self.textView.window ?: self.documentWindow;
+    NSWindow *_Nullable window = [self shownTextView].window ?: self.documentWindow;
     NSDocument *_Nullable document = nil;
     if (window != nil) {
         NSWindow *shown = window;
@@ -263,7 +263,7 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
 - (void)documentWindowWillClose:(NSNotification *)notification
 {
     NSWindow *closing = notification.object;
-    if (!closing || closing != (self.textView.window ?: self.documentWindow))
+    if (!closing || closing != ([self shownTextView].window ?: self.documentWindow))
         return;
     [self clear];
     if (self.closeHandler)

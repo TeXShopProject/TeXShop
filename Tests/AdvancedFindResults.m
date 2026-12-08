@@ -954,8 +954,33 @@ static void TestLargeDocument(void)
         Check(listedClosed && shownClosed && TSAdvancedFindController.lastTargetTextView == closed.upper && replacedClosed
               && [closed.storage.string isEqualToString:@"cat dog"] && [other.storage.string isEqualToString:@"B dog"],
               [NSString stringWithFormat:@"a row of a part closed since goes to the part still shown (%@, %@)", closed.storage.string, other.storage.string]);
+        Check(TSAdvancedFindController.testTargetTextView == nil && TSAdvancedFindController.targetTextView == closed.upper,
+              @"after a row, the panel acts on its text view");
         [closed.upper removeFromSuperview];
+        Check(TSAdvancedFindController.targetTextView == nil, @"after a row whose text view left its window, the panel acts on no other one");
         Check(![rowPanel.resultsView showItemAtRow:1] && [closed.storage.string isEqualToString:@"cat dog"], @"a row of a document no longer shown does nothing");
+        [TSAdvancedFindController noteKeyWindowChange:other.window];
+        // The list made in a part of a split closed since goes with the window its text is shown in now.
+        TestDocument *moved = [[TestDocument alloc] initWithText:@"dog dog"];
+        BOOL listedMoved = TSTestPerform(finder, TSAdvancedFindActionFindAll, moved.lower) && rowPanel.resultsView.results.items.count == 2;
+        [moved.lower removeFromSuperview];
+        NSWindow *alone = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 420, 400) styleMask:NSWindowStyleMaskTitled
+                                                         backing:NSBackingStoreBuffered defer:YES];
+        alone.releasedWhenClosed = NO;
+        [alone.contentView addSubview:moved.upper];
+        [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:alone];
+        Check(listedMoved && rowPanel.resultsView.results == nil, @"the list goes when the window now showing its text closes");
+        // Closing the window of the text while Find All runs stops it: no list comes afterwards.
+        NSMutableString *long_ = [NSMutableString string];
+        for (int i = 0; i < 60000; i++)
+            [long_ appendString:@"dog abc1 xyz2 lorem ipsum\n"];
+        TestDocument *closing = [[TestDocument alloc] initWithText:long_];
+        finder.settings.findString = @"dog|[a-z]+[0-9]";
+        [finder performAction:TSAdvancedFindActionFindAll inTextView:closing.upper];
+        [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:closing.window];
+        TSTestWaitForTask(finder, 60);
+        Check(rowPanel.resultsView.results == nil || rowPanel.resultsView.results.textStorage != closing.storage,
+              @"Find All in a window closed meanwhile lists nothing");
         // The source folded away in the single window: the row opens it before giving it the focus.
         TestDocument *folded = [[TestDocument alloc] initWithText:@"dog dog"];
         FoldingWindow *single = [[FoldingWindow alloc] initWithContentRect:NSMakeRect(0, 0, 420, 400) styleMask:NSWindowStyleMaskTitled

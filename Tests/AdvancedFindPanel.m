@@ -369,6 +369,16 @@ static void TestController(void)
         finder.settings.wraps = !finder.settings.wraps;
         finder.settings.wraps = !finder.settings.wraps;
         BOOL switchedReplaced = [finder performAction:TSAdvancedFindActionReplace inTextView:switched.upper];
+        // A recent search that differs only in an option of the other kind of search keeps the match.
+        TestDocument *otherKind = [[TestDocument alloc] initWithText:@" ab"];
+        otherKind.upper.selectedRange = NSMakeRange(0, 0);
+        finder.settings.findString = @"(?=ab)";
+        [finder performAction:TSAdvancedFindActionNext inTextView:otherKind.upper];
+        [finder.settings restoreRecentSearch:[[TSAdvancedFindRecentSearch alloc] initWithFindString:@"(?=ab)" replaceString:@"X" options:options ^ TSRegexFindWholeWord replacementSyntax:TSRegexReplacementSyntaxICU]];
+        BOOL otherKindReplaced = [finder performAction:TSAdvancedFindActionReplace inTextView:otherKind.upper];
+        finder.settings.options = options;
+        Check(otherKindReplaced && [otherKind.storage.string isEqualToString:@" Xab"],
+              [NSString stringWithFormat:@"an option of plain text, changed in a regular expression search, keeps the match (%@)", otherKind.storage.string]);
         // How the replacement string is read does not change the matches either.
         TestDocument *unescaped = [[TestDocument alloc] initWithText:@" ab"];
         unescaped.upper.selectedRange = NSMakeRange(0, 0);

@@ -105,6 +105,8 @@ TSAdvancedFindController *_Nullable TSAdvancedFindControllerForFindMethod(void)
 
 static __weak NSTextView *TSTestTargetTextView;
 static __weak NSTextView *TSLastTargetTextView;
+/// The text view of the row of Find All chosen last, until a window with a find target becomes key.
+static __weak NSTextView *TSChosenTextView;
 
 + (nullable NSTextView *)testTargetTextView
 {
@@ -144,10 +146,13 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
 + (void)noteKeyWindowChange:(NSWindow *)window
 {
     NSTextView *target = TSFocusedTarget(window);
-    if (target)
+    if (target) {
         TSLastTargetTextView = target;
-    else if (window.canBecomeMainWindow)
+        TSChosenTextView = nil;
+    } else if (window.canBecomeMainWindow) {
         TSLastTargetTextView = nil;
+        TSChosenTextView = nil;
+    }
 }
 
 + (void)noteChosenTextView:(NSTextView *)textView
@@ -156,6 +161,7 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
     if (window.firstResponder != textView && textView.acceptsFirstResponder)
         [window makeFirstResponder:textView];
     TSLastTargetTextView = textView;
+    TSChosenTextView = textView;
 }
 
 + (nullable NSTextView *)lastTargetTextView
@@ -170,6 +176,11 @@ static NSTextView *_Nullable TSFocusedTarget(NSWindow *_Nullable window)
     NSTextView *key = TSFocusedTarget(NSApp.keyWindow);
     if (key)
         return key;
+    // After a row of Find All: its text view, or none when it left its window; never another document (a row of a
+    // log in a window closed since must not send Replace to the main window).
+    NSTextView *chosen = TSChosenTextView;
+    if (chosen)
+        return chosen.window ? chosen : nil;
     NSTextView *last = TSLastTargetTextView;
     if (last.window.isVisible)
         return last;

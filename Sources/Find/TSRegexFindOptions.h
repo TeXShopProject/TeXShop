@@ -40,10 +40,18 @@ typedef NS_OPTIONS(NSUInteger, TSRegexFindOptions) {
     TSRegexFindUseUnixLineSeparators    = 1 << 15,
 } NS_SWIFT_NAME(RegexFindOptions);
 
-/// The options that decide what matches: all but those that only change how the replacement string is read.
+/// The options that decide what matches, in the kind of search they choose: those of regular expressions or those
+/// of plain text (each kind keeps the other's for later), with the case and the yen sign in both. The options that
+/// only change how the replacement string is read are left out.
 static inline TSRegexFindOptions TSRegexFindMatchingOptions(TSRegexFindOptions options)
 {
-    return options & ~(TSRegexFindOptions)TSRegexFindUnescapesReplacement;
+    TSRegexFindOptions both = TSRegexFindRegularExpression | TSRegexFindIgnoreCase | TSRegexFindYenIsBackslash;
+    TSRegexFindOptions regex = TSRegexFindDotMatchesLineSeparators | TSRegexFindAnchorsMatchLines | TSRegexFindAllowCommentsAndWhitespace
+                             | TSRegexFindUnicodeWordBoundaries | TSRegexFindIgnoreMetacharacters | TSRegexFindUseUnixLineSeparators
+                             | TSRegexFindIgnoreEmptyMatches;
+    TSRegexFindOptions text = TSRegexFindWholeWord | TSRegexFindDelimitByWhitespace | TSRegexFindIgnoreDiacritics
+                            | TSRegexFindIgnoreWidth | TSRegexFindLiteral;
+    return options & (both | ((options & TSRegexFindRegularExpression) ? regex : text));
 }
 
 /// The options used when nothing has been chosen yet, as in CotEditor: anchors match lines and the replacement
