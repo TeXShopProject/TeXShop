@@ -894,6 +894,9 @@ if (@available(macOS 11.0, *))
         }
     }
 // added by Terada (until this line)
+    // The Theme item came to the source's toolbars in 6.00: a toolbar saved before shows it once too.
+    [self installWindowThemeToolbarItemOnce: [[self textWindow] toolbar]];
+    [self installWindowThemeToolbarItemOnce: [[self fullSplitWindow] toolbar]];
     NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
     NSWindow *previewWindow = self.pdfKitWindow, *combinedWindow = self.fullSplitWindow;
     if (previewWindow) [windows addObject:previewWindow];
@@ -1954,6 +1957,42 @@ if ([itemIdent isEqual: kSplitKKTID]) {
     [self updatePreviewLayoutControls];
 }
 
+// Where the Theme item goes in a toolbar saved without it: after the Split item of the source, otherwise after the
+// source's last item; in the single window without items of the source, on the side of the source.
+static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BOOL fullWindow, BOOL previewOnLeft)
+{
+    NSUInteger split = [identifiers indexOfObject: kSplitID];
+    if (split != NSNotFound)
+        return split + 1;
+    if (! fullWindow)
+        return identifiers.count;
+    NSSet *source = TSFullSplitSourceItems();
+    NSUInteger index = NSNotFound;
+    for (NSUInteger i = 0; i < identifiers.count; i++)
+        if ([source containsObject: identifiers[i]])
+            index = i + 1;
+    if (index != NSNotFound)
+        return index;
+    return previewOnLeft ? identifiers.count : 0;
+}
+
+// A source toolbar saved before the Theme item was in its default set gets the item once; one the user takes it out of
+// afterwards keeps without it.
+- (void) installWindowThemeToolbarItemOnce: (NSToolbar *)toolbar
+{
+    if (toolbar == nil)
+        return;
+    NSString *key = [@"TSWindowThemeToolbarInstalled-" stringByAppendingString: toolbar.identifier];
+    if ([SUD boolForKey: key])
+        return;
+    NSArray<NSString *> *identifiers = [toolbar.items valueForKey: @"itemIdentifier"];
+    if (! [identifiers containsObject: TSWindowThemeToolbarID]) {
+        NSUInteger index = TSWindowThemeToolbarIndex(identifiers, [toolbar.identifier isEqual: kFullWindowToolbarIdentifier], [SUD boolForKey: SwitchSidesKey]);
+        [toolbar insertItemWithItemIdentifier: TSWindowThemeToolbarID atIndex: MIN(index, identifiers.count)];
+    }
+    [SUD setBool: YES forKey: key];
+}
+
 // The items of the single window's toolbar other than those of the source belong to the Preview,
 // as the search field and the page number: a view in one of them is on the side of the Preview.
 - (BOOL) fullSplitToolbarItemOfPreviewHoldsView: (NSView *)view
@@ -1996,6 +2035,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
                            NSToolbarFlexibleSpaceItemIdentifier,
                            kSharingTID,
                            kSplitID,
+                           TSWindowThemeToolbarID,
                            nil];
         }
         else {
@@ -2012,6 +2052,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 					kTemplatesID,
 					NSToolbarFlexibleSpaceItemIdentifier,
 					kSplitID,
+					TSWindowThemeToolbarID,
 					nil];
         }
     }
@@ -2087,6 +2128,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
                      skTemplatesID,
                      skSharingTID,
                      kSplitID,
+                     TSWindowThemeToolbarID,
                      NSToolbarSpaceItemIdentifier,
                      NSToolbarSpaceItemIdentifier,
                      kPreviousPageButtonKKTID,
@@ -2115,6 +2157,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
                     skLabelsTID, //NDS Added
 					skTemplatesID,
 					kSplitID,
+					TSWindowThemeToolbarID,
                     NSToolbarSpaceItemIdentifier,
                     NSToolbarSpaceItemIdentifier,
 					kPreviousPageButtonKKTID,
@@ -2165,6 +2208,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
                      skLabelsTID, //NDS Added
                      skTemplatesID,
                      kSplitID,
+                     TSWindowThemeToolbarID,
                      skSharingTID,
                      nil];
         }
@@ -2194,6 +2238,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
                     skLabelsTID, //NDS Added
                     skTemplatesID,
                     kSplitID,
+                    TSWindowThemeToolbarID,
                     nil];
         }
     }
