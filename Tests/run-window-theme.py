@@ -31,8 +31,8 @@ MUTATIONS = {
     'own-theme-ignored': ('window', '    if (self.windowThemeColors != nil)\n        return self.windowThemeColors;\n', ''),
     'unreadable-taken': ('window', '    self.windowThemeTitle = colors != nil ? title : nil;\n', '    self.windowThemeTitle = title;\n'),
     'no-reread': ('window', '    self.windowThemeColors = TSWindowThemeColors(self.windowThemeTitle);\n', ''),
-    'no-experiment': ('window', '    [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];\n    [self updateExperimentThemeColors];\n',
-                      '    [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];\n'),
+    'no-experiment': ('window', '    self.windowThemeColors = colors;\n    [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];\n    [self updateExperimentThemeColors];\n',
+                      '    self.windowThemeColors = colors;\n    [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];\n'),
     'rename-ignored': ('window', '    [self setWindowTheme: [new isKindOfClass: NSString.class] ? new : nil];\n', ''),
     'any-window': ('window', '    return window != nil && (window == textWindow || window == fullSplitWindow);\n', '    return YES;\n'),
     'reload-no-experiment': ('window', '    [self updateExperimentThemeColors];\n    [self followThemeWithPreviewAppearance];\n    return self.windowThemeColors;\n', '    [self followThemeWithPreviewAppearance];\n    return self.windowThemeColors;\n'),
@@ -71,6 +71,8 @@ if args.mutation:
     color, window, theme_m = texts['color'], texts['window'], texts['theme']
 
 methods = window[window.index('- (NSDictionary *) themeColorsForDark: (BOOL)dark'):window.rindex('@end')]
+# What the document showed before a Theme menu previewed themes in it (TSDocument-WindowTheme.m).
+before_preview = window[window.index('static char TSWindowThemeBeforePreviewKey'):window.index('@implementation TSDocument (WindowTheme)')]
 notified = color[color.index('- (void) changeColorsFromNotification:(NSNotification *)notification'):color.rindex('@end')]
 
 source = r'''#import <Cocoa/Cocoa.h>
@@ -163,6 +165,7 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 - (NSInteger)previewAppearanceMode;
 - (void)choosePreviewAppearance:(NSInteger)mode;
 @end
+''' + before_preview + r'''
 @implementation Document
 - (void)changeColorsUsingDictionary:(NSDictionary *)d { self.applied = d; self.applications++; }
 - (id)pdfView { return self.imageView; }

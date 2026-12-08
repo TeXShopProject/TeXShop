@@ -336,6 +336,8 @@ chooses another one for the window (\cref{sec:choosing-program}).
 menu of macOS, for example by Mail.
 \item[\mnu{Split Source}] Splits the source into two parts, to see two places of the document at once
 (\cref{Splitting_Windows_Section}).
+\item[\mnu{Theme}] Gives this document a theme of its own; the theme under the pointer is shown before you choose it
+(\cref{WindowThemeSection}).
 \end{description}
 
 The status bar under the source shows the number of lines, characters and words in the document, and in the
@@ -2893,9 +2895,14 @@ gives it the themes of Settings again. A theme changed in Settings changes the d
 renamed there keeps being used under its new name, and a document whose theme is deleted goes back to the default
 themes. \mnu{Source}\To\mnu{Theme}\To\mnu{Edit Themes\ldots} opens the \mnu{Themes} category of Settings.
 
-The same menu can be added to the toolbar of the source window, or of the window that shows the source and the
-Preview, as the \mnu{Theme} item: choose \mnu{Window}\To\mnu{Customize Toolbar...}. In the window that shows both, it
-stands with the items of the source, while the \mnu{Appearance} item of the Preview still chooses whether pages are
+While the menu is open, the theme under the pointer, or the one reached with the arrow keys, is shown in the document's
+windows at once, so you can see how a theme looks before you choose it. \mnu{Default Theme} shows the themes of Settings.
+Nothing is changed until you choose: if the menu closes without a choice, the windows go back to the theme they had.
+
+The same menu is the \mnu{Theme} item of the toolbar of the source window and of the window that shows the source and
+the Preview. A toolbar arranged before version 6.00 gets the item once; if you remove it, it is not added again, and
+\mnu{Window}\To\mnu{Customize Toolbar...} adds it back. In the window that shows both, it stands with the items of the
+source, while the \mnu{Appearance} item of the Preview still chooses whether pages are
 shown light or dark.
 
 A document with a theme of its own also has an Appearance of its own: some themes read better with pages shown light,

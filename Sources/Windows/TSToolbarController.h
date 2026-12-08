@@ -40,6 +40,8 @@ void TSSplitToggleItemsFollowSplit(void);
 - (void) toolbarWillAddItem: (NSNotification *) notif;
 - (void) toolbarDidRemoveItem: (NSNotification *) notif;
 - (void) keepSidesInFullSplitToolbar;
+// Gives a source toolbar saved before 6.00 the Theme item once.
+- (void) installWindowThemeToolbarItemOnce: (NSToolbar *)toolbar;
 // A view in an item of the single window's toolbar that belongs to the Preview, as its search field.
 - (BOOL) fullSplitToolbarItemOfPreviewHoldsView: (NSView *)view;
 - (BOOL) validateToolbarItem: (NSToolbarItem *) toolbarItem;

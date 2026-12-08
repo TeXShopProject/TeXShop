@@ -31,10 +31,19 @@ BOOL TSWindowThemeRestoreBundled(NSString *title);
 /// (TSDocument-WindowTheme.m).
 void TSWindowThemesAfterActivation(NSArray *documents);
 
+/// A document whose windows a Theme menu previews themes in while it highlights them (TSDocument (WindowTheme)).
+@protocol TSWindowThemePreviewing <NSObject>
+/// Shows the theme (nil: Default Theme) in the document's windows without choosing it or writing anything.
+- (void)previewWindowTheme:(nullable NSString *)title;
+/// Puts back what the windows showed before the first preview; nothing when none was previewed.
+- (void)endWindowThemePreview;
+@end
+
 /// Fills the themes into a Theme menu: they go between its first and its last separator, each with the action
 /// chooseWindowTheme: and its title as represented object.
 void TSWindowThemeFillMenu(NSMenu *menu);
-/// The delegate of every Theme menu: it fills in the themes each time the menu opens.
+/// The delegate of every Theme menu: it fills in the themes each time the menu opens, and previews the theme highlighted
+/// in the document that would get it, until the menu closes; a theme chosen then is kept.
 id<NSMenuDelegate> TSWindowThemeMenuDelegate(void);
 /// Connects the Theme submenu of the Source menu to the delegate.
 void TSWindowThemeInstallInMainMenu(NSMenu *mainMenu);

@@ -90,12 +90,13 @@ def method(text, signature):
     return text[start:end]
 
 # Where the Appearance of Settings may still be read: the fallback of a view without a document, and the document's
-# own -previewAppearanceMode and -followThemeWithPreviewAppearance.
+# own -previewAppearanceMode and -followThemeWithPreviewAppearance, and -previewWindowTheme:, which shows a theme
+# highlighted in the Theme menu with the Appearance that choosing it would give.
 allowed = {
     'pdf': ['- (NSInteger)previewAppearanceMode'],
     'scrap': ['- (NSInteger)experimentAppearanceMode'],
     'scrapdoc': ['- (void) tryScrap:(id)sender'],
-    'theme': ['- (NSInteger) previewAppearanceMode', '- (void) followThemeWithPreviewAppearance'],
+    'theme': ['- (NSInteger) previewAppearanceMode', '- (void) followThemeWithPreviewAppearance', '- (void) previewWindowTheme:'],
     'doc': [], 'toolbar': [],
 }
 read = re.compile(r'\[SUD integerForKey: ?TSPreviewAppearanceModeKey\]')
