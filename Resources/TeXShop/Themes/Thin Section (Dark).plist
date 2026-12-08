@@ -76,9 +76,9 @@
 	<false/>
 	<key>EditorInvisibleChar</key>
 	<array>
-		<real>0.596078</real>
-		<real>0.584314</real>
-		<real>0.686275</real>
+		<real>0.533333</real>
+		<real>0.611765</real>
+		<real>0.568627</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorReverseSync</key>
@@ -90,9 +90,9 @@
 	</array>
 	<key>EditorSelection</key>
 	<array>
-		<real>0.313725</real>
-		<real>0.309804</real>
-		<real>0.427451</real>
+		<real>0.298039</real>
+		<real>0.301961</real>
+		<real>0.501961</real>
 		<integer>1</integer>
 	</array>
 	<key>EditorSelectionUsesSystemColor</key>

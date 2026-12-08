@@ -28,6 +28,18 @@ static inline BOOL TSThemeUsesSystemColor(NSDictionary *_Nullable theme, TSTheme
     return [switchKey isEqualToString:TSThemeSelectionUsesSystemColorKey];
 }
 
+// The system's selection as a dark window draws it. A dark theme that takes the system's selection is given it in a
+// light window, with the selected text in white as in a dark window: in the light selection of a light window, where
+// AppKit leaves the text its own colors, the light text of a dark theme could not be read.
+static inline NSColor *TSThemeDarkSystemSelectionColor(void)
+{
+    __block NSColor *_Nullable dark = nil;
+    [[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua] performAsCurrentDrawingAppearance:^{
+        dark = [NSColor.selectedTextBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    }];
+    return dark ?: NSColor.selectedTextBackgroundColor;
+}
+
 // Gives a text view its selection color, each time its theme's colors are applied: the system's included, so that a
 // view whose theme turns the switch on again draws the system's, not the color it had. Under the theme's own color the
 // text keeps the colors of the theme, which are chosen for it; under the system's, the system's selected text color
@@ -41,7 +53,13 @@ static inline void TSThemeSetSelectionColor(NSTextView *_Nullable view, NSColor 
     attributes[NSBackgroundColorAttributeName] = system ? NSColor.selectedTextBackgroundColor : color;
     if (system)
         attributes[NSForegroundColorAttributeName] = NSColor.selectedTextColor;
-    else
+    else if ([color isEqual:TSThemeDarkSystemSelectionColor()]) {
+        __block NSColor *_Nullable white = nil;
+        [[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua] performAsCurrentDrawingAppearance:^{
+            white = [NSColor.selectedTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        }];
+        attributes[NSForegroundColorAttributeName] = white ?: NSColor.whiteColor;
+    } else
         [attributes removeObjectForKey:NSForegroundColorAttributeName];
     view.selectedTextAttributes = attributes;
 }
