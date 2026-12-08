@@ -6,27 +6,29 @@
 #import "TSSyntaxTeXScanner.h"
 #import "TSThemeSystemColor.h"
 #import "TSThemeAlpha.h"
+#import "TSColorSupport.h"
+#import "TSLayoutManager.h"
+#import "TSReverseSyncMark.h"
 
 static NSString *const TSThemePreviewSample =
-    @"% The quadratic formula\n"
+    @"% A comment\n"
     @"\\documentclass[11pt]{article}\n"
-    @"\\usepackage{amsmath}\n"
-    @"\\ExplSyntaxOn \\tl_new:N \\l_roots_tl \\ExplSyntaxOff\n"
+    @"\\ExplSyntaxOn \\tl_new:N \\l_my_tl \\ExplSyntaxOff\n"
     @"\\begin{document}\n"
-    @"\\section{Roots}\\label{sec:roots}\n"
-    @"The roots of $ax^2 \uFF0B bx + c = 0$ are\n"
-    @"\\begin{equation}\n"
-    @"  x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}.\n"
-    @"\\end{equation}\n"
-    @"They are real when $b^2 \\geq 4ac$.\\footnote{See \\cite{textbook}.}\n"
-    @"The formula\\index{quadratic formula} is well known. % a comment\n"
+    @"\\section{Theme colors}\n"
+    @"Math $(a + b)^2$ and fullwidth \uFF21\uFF22\uFF23.\n"
+    @"The current line, \\emph{enclosed in braces}.\n"
+    @"The selection and the SyncTeX target.\n"
+    @"\tIndex\\index{entry}, footnote\\footnote{Text.}\n"
     @"\\end{document}";
-// The insertion point stands after the brace that closes the argument of \sqrt: that line is the current line, and
-// the brace, the one it matches and what they enclose are shown as a source shows them when the insertion point moves
-// past a brace.
-static NSString *const TSThemePreviewCurrentLine = @"  x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}.";
-static NSString *const TSThemePreviewEnclosed = @"{b^2 - 4ac}";
-static NSString *const TSThemePreviewSelectedWord = @"real";
+// What each highlight is on says what it is. The insertion point stands after the brace that closes the argument of
+// \emph: that line is the current line, and the brace, the one it matches and what they enclose are shown as a source
+// shows them when the insertion point moves past a brace.
+static NSString *const TSThemePreviewCurrentLine = @"The current line, \\emph{enclosed in braces}.";
+static NSString *const TSThemePreviewEnclosed = @"{enclosed in braces}";
+static NSString *const TSThemePreviewSelectedWord = @"selection";
+static NSString *const TSThemePreviewSyncTarget = @"SyncTeX target";
+static NSString *const TSThemePreviewTab = @"\t";
 
 /// The space between the sample and the edges of the popover.
 static const NSSize TSThemePreviewInset = {12, 10};
@@ -73,6 +75,16 @@ static const NSSize TSThemePreviewInset = {12, 10};
     return [TSThemePreviewSample rangeOfString:TSThemePreviewSelectedWord];
 }
 
++ (NSRange)sampleSyncRange
+{
+    return [TSThemePreviewSample rangeOfString:TSThemePreviewSyncTarget];
+}
+
++ (NSRange)sampleTabRange
+{
+    return [TSThemePreviewSample rangeOfString:TSThemePreviewTab];
+}
+
 + (NSTextView *)sampleViewWithColors:(NSDictionary<NSString *, id> *)colors style:(TSAdvancedFindFieldStyle *)style
 {
     // The source font at its own size, which changes how a theme looks, up to a size at which the sample still reads
@@ -94,7 +106,11 @@ static const NSSize TSThemePreviewInset = {12, 10};
     // wrapped, and the view is as large as they are.
     NSTextStorage *storage = [[NSTextStorage alloc] initWithString:text
                                                         attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: textColor}];
-    NSLayoutManager *layout = [NSLayoutManager new];
+    // The source's layout manager, which draws the marker of the tab in the theme's color for invisible characters,
+    // whatever the settings for them, in the kind they choose.
+    TSLayoutManager *layout = [TSLayoutManager new];
+    layout.alwaysShowsTabMarker = YES;
+    layout.invisibleCharacterColor = [[TSColorSupport sharedInstance] opaqueColorForKey:@"EditorInvisibleChar" fromDictionary:colors isWindowDark:dark];
     [storage addLayoutManager:layout];
     NSTextContainer *container = [[NSTextContainer alloc] initWithSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX)];
     container.widthTracksTextView = NO;
@@ -139,6 +155,22 @@ static const NSSize TSThemePreviewInset = {12, 10};
             [layout addTemporaryAttributes:known.braceHighlightAttributes forCharacterRange:NSMakeRange(enclosed.location, 1)];
             [layout addTemporaryAttributes:known.braceHighlightAttributes forCharacterRange:NSMakeRange(NSMaxRange(enclosed) - 1, 1)];
         }
+    }
+    // The text the reverse sync went to, marked as the source marks it (-[TSDocument applyReverseSyncColorToTextView:]):
+    // on the theme's color for it, in black or white, underlined where the mark hardly differs from the background or
+    // from the highlight of the active line, which the source's mark is on.
+    NSRange synced = self.sampleSyncRange;
+    if (synced.location != NSNotFound) {
+        TSColorSupport *support = [TSColorSupport sharedInstance];
+        NSColor *mark = [support opaqueColorForKey:@"EditorReverseSync" fromDictionary:colors isWindowDark:dark];
+        NSColor *markText = TSReverseSyncMarkTextColor(mark, [support opaqueColorForKey:@"EditorText" fromDictionary:colors isWindowDark:dark]);
+        NSMutableDictionary<NSAttributedStringKey, id> *marked = [@{NSBackgroundColorAttributeName: mark, NSForegroundColorAttributeName: markText} mutableCopy];
+        if (TSReverseSyncMarkIsNear(mark, [support opaqueColorForKey:@"EditorBackground" fromDictionary:colors isWindowDark:dark])
+            || TSReverseSyncMarkIsNear(mark, lineScheme.activeLineAttributes[NSBackgroundColorAttributeName])) {
+            marked[NSUnderlineStyleAttributeName] = @(NSUnderlineStyleThick);
+            marked[NSUnderlineColorAttributeName] = markText;
+        }
+        [layout addTemporaryAttributes:marked forCharacterRange:synced];
     }
     // The selected word: the selection color as a background of the text, since a selection itself is drawn gray in a
     // view that does not have the keyboard. Under the system's color the text has the system's selected text color.

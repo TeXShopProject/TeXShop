@@ -24,6 +24,8 @@
 #import "TSThemeFileStore.h"
 #import "TSThemeSystemColor.h"
 #import "TSWindowTheme.h"
+#import "TSLayoutManager.h"
+#import "TSInvisibleCharacters.h"
 #import "globals.h"
 #include <stdlib.h>
 #include <stdio.h>
@@ -445,18 +447,116 @@ static void SetDefaults(void)
     g_texChar = '\\';
 }
 
-// The fullwidth plus of the sample has the foreground and the background the theme gives such characters, whatever
-// the setting for them; with neither, it is as other text.
+// The fullwidth letters of the sample have the foreground and the background the theme gives such characters, whatever
+// the setting for them; with neither, they are as other text.
 static void CheckFullwidth(NSTextView *view, NSDictionary *theme, BOOL dark, NSString *when)
 {
     NSDictionary *attributes = [[[TSSyntaxColorScheme alloc] initWithTheme:theme dark:dark] attributesForRole:TSSyntaxRoleFullwidthSymbol];
-    NSUInteger plus = At(@"\uFF0B");
+    NSUInteger letters = At(@"\uFF21\uFF22\uFF23");
     NSColor *foreground = attributes[NSForegroundColorAttributeName], *background = attributes[NSBackgroundColorAttributeName];
-    CHECK(foreground == nil ? Foreground(view, plus) == nil : Same(Foreground(view, plus), foreground, .002),
-          @"%@: the fullwidth plus in the theme's color for it (%@): %@", when, foreground, Foreground(view, plus));
-    CHECK(background == nil ? Background(view, plus) == nil : Same(Background(view, plus), background, .002),
-          @"%@: the fullwidth plus on the theme's background for it (%@): %@", when, background, Background(view, plus));
-    CHECK(Foreground(view, plus + 2) == nil && Background(view, plus + 2) == nil, @"%@: the text after it as other text", when);
+    for (NSUInteger letter = letters; letter < letters + 3; letter++) {
+        CHECK(foreground == nil ? Foreground(view, letter) == nil : Same(Foreground(view, letter), foreground, .002),
+              @"%@: the fullwidth letter %lu in the theme's color for it (%@): %@", when, (unsigned long)(letter - letters), foreground, Foreground(view, letter));
+        CHECK(background == nil ? Background(view, letter) == nil : Same(Background(view, letter), background, .002),
+              @"%@: the fullwidth letter %lu on the theme's background for it (%@): %@", when, (unsigned long)(letter - letters), background, Background(view, letter));
+    }
+    CHECK(Foreground(view, letters + 3) == nil && Background(view, letters + 3) == nil && Foreground(view, letters - 1) == nil && Background(view, letters - 1) == nil,
+          @"%@: the text around them as other text", when);
+}
+
+static CGFloat Contrast(NSColor *a, NSColor *b);
+
+@interface NSDictionary (ThemeQuickLook)
+- (NSDictionary *)dictionaryByAddingEntries:(NSDictionary *)entries;
+@end
+@implementation NSDictionary (ThemeQuickLook)
+- (NSDictionary *)dictionaryByAddingEntries:(NSDictionary *)entries
+{
+    NSMutableDictionary *all = [self mutableCopy];
+    [all addEntriesFromDictionary:entries];
+    return all;
+}
+@end
+
+// The text on the mark of a reverse sync, as the source gives it: black or white, whichever reads on the mark (contrast
+// 4.5); when both do, the one farther from the theme's text.
+static NSColor *MarkText(NSColor *mark, NSColor *text)
+{
+    NSColor *black = [NSColor colorWithSRGBRed:0 green:0 blue:0 alpha:1], *white = [NSColor colorWithSRGBRed:1 green:1 blue:1 alpha:1];
+    if (Contrast(mark, black) >= 4.5 && Contrast(mark, white) >= 4.5)
+        return Contrast(text, black) >= Contrast(text, white) ? black : white;
+    return Contrast(mark, black) >= Contrast(mark, white) ? black : white;
+}
+
+// The words where the reverse sync went, and only they, are marked as the source marks them: on the theme's color for
+// the mark (the built-in one without it), in black or white, underlined in that color or not as `underlined` says.
+static void CheckSyncMark(NSTextView *view, NSDictionary *theme, BOOL dark, NSString *when, BOOL underlined)
+{
+    TSColorSupport *colors = [TSColorSupport sharedInstance];
+    NSRange synced = TSSettingsThemePreview.sampleSyncRange, effective;
+    CHECK(synced.location == At(@"SyncTeX target") && synced.length == 14, @"the words shown as where the reverse sync went");
+    NSColor *mark = [colors opaqueColorForKey:@"EditorReverseSync" fromDictionary:theme isWindowDark:dark];
+    NSLayoutManager *layout = view.layoutManager;
+    NSColor *shown = [layout temporaryAttribute:NSBackgroundColorAttributeName atCharacterIndex:synced.location longestEffectiveRange:&effective inRange:NSMakeRange(0, view.string.length)];
+    CHECK(mark != nil && Same(shown, mark, .002) && NSEqualRanges(effective, synced) && (theme[@"EditorReverseSync"] == nil || Same(mark, Opaque(theme, @"EditorReverseSync"), .002)),
+          @"%@: the mark of the reverse sync on its words only, in the theme's color (%@): %@ on %@", when, mark, shown, NSStringFromRange(effective));
+    NSColor *text = MarkText(mark, [colors opaqueColorForKey:@"EditorText" fromDictionary:theme isWindowDark:dark]);
+    NSColor *shownText = [layout temporaryAttribute:NSForegroundColorAttributeName atCharacterIndex:synced.location longestEffectiveRange:&effective inRange:NSMakeRange(0, view.string.length)];
+    CHECK(Same(shownText, text, .002) && NSEqualRanges(effective, synced), @"%@: the text on the mark in %@: %@", when, text, shownText);
+    NSNumber *style = [layout temporaryAttribute:NSUnderlineStyleAttributeName atCharacterIndex:synced.location effectiveRange:NULL];
+    NSColor *line = [layout temporaryAttribute:NSUnderlineColorAttributeName atCharacterIndex:synced.location effectiveRange:NULL];
+    if (underlined)
+        CHECK(style.integerValue == NSUnderlineStyleThick && Same(line, text, .002) && [layout temporaryAttribute:NSUnderlineStyleAttributeName atCharacterIndex:NSMaxRange(synced) - 1 effectiveRange:NULL] != nil,
+              @"%@: the mark underlined in the color of its text: %@ %@", when, style, line);
+    else
+        CHECK(style == nil && line == nil, @"%@: the mark not underlined: %@", when, style);
+    CHECK([layout temporaryAttribute:NSUnderlineStyleAttributeName atCharacterIndex:synced.location - 1 effectiveRange:NULL] == nil
+          && Background(view, synced.location - 1) == nil && Background(view, NSMaxRange(synced)) == nil, @"%@: the text around the mark as other text", when);
+    // Drawn where its words are.
+    NSBitmapImageRep *bitmap = Bitmap(view, 2);
+    NSRect word = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:synced actualCharacterRange:NULL] inTextContainer:view.textContainer];
+    NSPoint origin = view.textContainerOrigin;
+    NSColor *drawn = Pixel(bitmap, view, NSMakePoint(origin.x + NSMinX(word) + 0.5, origin.y + NSMinY(word) + 1), 2);
+    CHECK(Same(drawn, [mark colorUsingColorSpace:NSColorSpace.sRGBColorSpace], .02), @"%@: the mark is drawn in its color: %@", when, drawn);
+}
+
+// The rect of the tab of the sample, in the view's coordinates.
+static NSRect TabRect(NSTextView *view)
+{
+    NSLayoutManager *layout = view.layoutManager;
+    NSRect rect = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:TSSettingsThemePreview.sampleTabRange actualCharacterRange:NULL] inTextContainer:view.textContainer];
+    return NSOffsetRect(rect, view.textContainerOrigin.x, view.textContainerOrigin.y);
+}
+
+// How near the color nearest to `color` in a rect of a bitmap of the view is (the largest difference of a component).
+static CGFloat Nearest(NSBitmapImageRep *bitmap, NSView *view, NSRect rect, NSColor *color)
+{
+    NSColor *c = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    CGFloat best = 1;
+    for (CGFloat y = NSMinY(rect); y < NSMaxY(rect); y += 0.5)
+        for (CGFloat x = NSMinX(rect); x < NSMaxX(rect); x += 0.5) {
+            NSColor *p = Pixel(bitmap, view, NSMakePoint(x, y), 2);
+            best = MIN(best, MAX(fabs(p.redComponent - c.redComponent), MAX(fabs(p.greenComponent - c.greenComponent), fabs(p.blueComponent - c.blueComponent))));
+        }
+    return best;
+}
+
+// The tab has the marker of the kind the settings choose in the theme's color for invisible characters, whatever the
+// settings for showing them (SetDefaults leaves them off).
+static void CheckTabMarker(NSTextView *view, NSDictionary *theme, BOOL dark, NSString *when)
+{
+    NSColor *color = [[TSColorSupport sharedInstance] opaqueColorForKey:@"EditorInvisibleChar" fromDictionary:theme isWindowDark:dark];
+    TSLayoutManager *layout = (TSLayoutManager *)view.layoutManager;
+    CHECK([layout isKindOfClass:TSLayoutManager.class] && Same(layout.invisibleCharacterColor, color, .002)
+          && (theme[@"EditorInvisibleChar"] == nil || Same(color, Opaque(theme, @"EditorInvisibleChar"), .002)),
+          @"%@: the source's layout manager (%@), with the theme's color for invisible characters (%@)", when, view.layoutManager.className, color);
+    NSRange tab = TSSettingsThemePreview.sampleTabRange;
+    CHECK(tab.length == 1 && [[view.string substringWithRange:tab] isEqual:@"\t"] && Background(view, tab.location) == nil, @"%@: the tab of the sample", when);
+    NSRect rect = TabRect(view);
+    CHECK(NSWidth(rect) > 4, @"%@: the tab takes room: %@", when, NSStringFromRect(rect));
+    NSBitmapImageRep *bitmap = Bitmap(view, 2);
+    CGFloat nearest = Nearest(bitmap, view, rect, color);
+    CHECK(nearest < .08, @"%@: the marker of the tab is drawn in %@ (nearest %.3f)", when, color, nearest);
 }
 
 // The sample as the list asks for it: the line with the insertion point, the matched braces and what they enclose.
@@ -489,7 +589,7 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
         right = MAX(right, NSMaxX(used));
         bottom = MAX(bottom, NSMaxY(used));
     }];
-    CHECK(lines.count == 13 && fragments == lines.count, @"%@: each of the 13 lines is one line of the view (%lu)", title, (unsigned long)fragments);
+    CHECK(lines.count == 10 && fragments == lines.count, @"%@: each of the 10 lines is one line of the view (%lu)", title, (unsigned long)fragments);
     CGFloat width = NSWidth(view.frame) - 2 * 12, height = NSHeight(view.frame) - 2 * 10;
     CHECK(width >= right && width < right + 8 && height >= bottom && height < bottom + 2,
           @"%@: the view is as large as the sample and its margins: %@ for %g by %g", title, NSStringFromSize(view.frame.size), right, bottom);
@@ -497,53 +597,57 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
     // The colors of the theme, opaque whatever opacity it stores.
     CHECK(view.drawsBackground && Same(view.backgroundColor, Opaque(theme, @"EditorBackground"), .002) && view.backgroundColor.alphaComponent > .999,
           @"%@: the background of the theme, opaque", title);
-    CHECK(Same([view.textStorage attribute:NSForegroundColorAttributeName atIndex:At(@"The roots") effectiveRange:NULL], Opaque(theme, @"EditorText"), .002),
+    CHECK(Same([view.textStorage attribute:NSForegroundColorAttributeName atIndex:At(@"Math") effectiveRange:NULL], Opaque(theme, @"EditorText"), .002),
           @"%@: the text color of the theme", title);
     CHECK([view.appearance.name isEqual:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua], @"%@: the appearance of a %@ background, not %@", title,
           dark ? @"dark" : @"light", view.appearance.name);
 
     // Syntax colors as the source: commands, comments, $, the brackets, and the arguments of \index and \footnote.
     TSSyntaxColorScheme *scheme = [[TSSyntaxColorScheme alloc] initWithTheme:theme dark:dark];
-    CHECK(Same(Foreground(view, At(@"\\documentclass")), Opaque(theme, @"SyntaxCommand"), .002) && Same(Foreground(view, At(@"\\frac") + 2), Opaque(theme, @"SyntaxCommand"), .002),
+    CHECK(Same(Foreground(view, At(@"\\documentclass")), Opaque(theme, @"SyntaxCommand"), .002) && Same(Foreground(view, At(@"\\section") + 2), Opaque(theme, @"SyntaxCommand"), .002),
           @"%@: commands in the theme's color", title);
-    CHECK(Same(Foreground(view, 0), Opaque(theme, @"SyntaxComment"), .002) && Same(Foreground(view, At(@"% a comment") + 3), Opaque(theme, @"SyntaxComment"), .002),
+    CHECK(Same(Foreground(view, 0), Opaque(theme, @"SyntaxComment"), .002) && Same(Foreground(view, At(@"A comment") + 4), Opaque(theme, @"SyntaxComment"), .002),
           @"%@: comments in the theme's color", title);
-    CHECK(Same(Foreground(view, At(@"$ax^2")), Opaque(theme, @"SyntaxMarker"), .002), @"%@: $ in the theme's color", title);
+    CHECK(Same(Foreground(view, At(@"$(a")), Opaque(theme, @"SyntaxMarker"), .002), @"%@: $ in the theme's color", title);
+    NSColor *paren = [scheme attributesForRole:TSSyntaxRoleBracketParen][NSForegroundColorAttributeName];
+    CHECK(paren != nil && Same(Foreground(view, At(@"(a")), paren, .002) && Same(Foreground(view, At(@")^2")), paren, .002)
+          && (theme[@"SyntaxMarkerParen"] == nil || Same(paren, Opaque(theme, @"SyntaxMarkerParen"), .002)), @"%@: parentheses in the theme's color", title);
     NSColor *curly = [scheme attributesForRole:TSSyntaxRoleBracketCurly][NSForegroundColorAttributeName];
     NSColor *square = [scheme attributesForRole:TSSyntaxRoleBracketSquare][NSForegroundColorAttributeName];
-    CHECK(curly != nil && Same(Foreground(view, At(@"{article}")), curly, .002) && Same(Foreground(view, At(@"}\n\\usepackage")), curly, .002)
+    CHECK(curly != nil && Same(Foreground(view, At(@"{article}")), curly, .002) && Same(Foreground(view, At(@"}\n\\ExplSyntaxOn")), curly, .002)
           && (theme[@"SyntaxMarkerCurly"] == nil || Same(curly, Opaque(theme, @"SyntaxMarkerCurly"), .002)), @"%@: braces in the theme's color", title);
     CHECK(square != nil && Same(Foreground(view, At(@"[11pt]")), square, .002) && (theme[@"SyntaxMarkerSquare"] == nil || Same(square, Opaque(theme, @"SyntaxMarkerSquare"), .002)),
           @"%@: square brackets in the theme's color", title);
-    CHECK(Foreground(view, At(@"The roots")) == nil && Foreground(view, At(@"article")) == nil, @"%@: other text keeps the text color", title);
+    CHECK(Foreground(view, At(@"Math")) == nil && Foreground(view, At(@"article")) == nil && Foreground(view, At(@"b)^2")) == nil, @"%@: other text keeps the text color", title);
     NSColor *index = [scheme attributesForRole:TSSyntaxRoleIndex][NSForegroundColorAttributeName];
     NSColor *footnote = [scheme attributesForRole:TSSyntaxRoleFootnote][NSForegroundColorAttributeName];
-    CHECK(index != nil && Same(Foreground(view, At(@"quadratic formula}") + 3), index, .002), @"%@: the argument of \\index in its color", title);
-    CHECK(footnote != nil && Same(Foreground(view, At(@"See ")), footnote, .002), @"%@: the argument of \\footnote in its color", title);
+    CHECK(index != nil && Same(Foreground(view, At(@"entry}") + 2), index, .002), @"%@: the argument of \\index in its color", title);
+    CHECK(footnote != nil && Same(Foreground(view, At(@"Text.}")), footnote, .002), @"%@: the argument of \\footnote in its color", title);
     // expl3 names and a fullwidth character, with the settings for them off (SetDefaults).
     NSColor *explFunction = [scheme attributesForRole:TSSyntaxRoleExplFunction][NSForegroundColorAttributeName];
     NSColor *explVariable = [scheme attributesForRole:TSSyntaxRoleExplVariable][NSForegroundColorAttributeName];
     CHECK(explFunction != nil && Same(Foreground(view, At(@"\\tl_new:N")), explFunction, .002) && Same(Foreground(view, At(@"\\tl_new:N") + 8), explFunction, .002)
           && (theme[@"explFunction"] == nil || Same(explFunction, Opaque(theme, @"explFunction"), .002)), @"%@: an expl3 function in its color", title);
-    CHECK(explVariable != nil && Same(Foreground(view, At(@"\\l_roots_tl")), explVariable, .002) && Same(Foreground(view, At(@"\\l_roots_tl") + 10), explVariable, .002)
+    CHECK(explVariable != nil && Same(Foreground(view, At(@"\\l_my_tl")), explVariable, .002) && Same(Foreground(view, At(@"\\l_my_tl") + 7), explVariable, .002)
           && (theme[@"explVariable"] == nil || Same(explVariable, Opaque(theme, @"explVariable"), .002)), @"%@: an expl3 variable in its color", title);
     CheckFullwidth(view, theme, dark, title);
     [defaults setBool:NO forKey:IndexColorStartKey];
     [defaults setBool:NO forKey:SyntaxColorFootnoteKey];
     NSTextView *argumentsOff = Sample(owner, theme);
-    CHECK(Same(Foreground(argumentsOff, At(@"quadratic formula}") + 3), index, .002) && Same(Foreground(argumentsOff, At(@"See ")), footnote, .002),
+    CHECK(Same(Foreground(argumentsOff, At(@"entry}") + 2), index, .002) && Same(Foreground(argumentsOff, At(@"Text.}")), footnote, .002),
           @"%@: with their settings off, the arguments of \\index and \\footnote still in their colors", title);
     SetDefaults();
 
     // The selected word has the selection color of the theme, or the system's with the system's text color.
     NSRange selected = TSSettingsThemePreview.sampleSelectedRange;
-    CHECK(selected.location == At(@"real when") && selected.length == 4, @"the word shown as selected");
+    CHECK(selected.location == At(@"selection and") && selected.length == 9, @"the word shown as selected");
     NSColor *selection = [colors selectionColorFromDictionary:theme isWindowDark:dark];
     BOOL system = TSThemeUsesSystemColor(theme, TSThemeSelectionUsesSystemColorKey);
     NSRange effective;
     NSColor *shownSelection = [layout temporaryAttribute:NSBackgroundColorAttributeName atCharacterIndex:selected.location longestEffectiveRange:&effective
                                                  inRange:NSMakeRange(0, sample.length)];
     CHECK(shownSelection != nil && NSEqualRanges(effective, selected), @"%@: the selected word, and only it, has a background: %@", title, NSStringFromRange(effective));
+    CHECK(Background(view, selected.location - 1) == nil && Background(view, NSMaxRange(selected)) == nil, @"%@: the text around the selected word on the background", title);
     if (system)
         CHECK([shownSelection isEqual:NSColor.selectedTextBackgroundColor] && [Foreground(view, selected.location) isEqual:NSColor.selectedTextColor],
               @"%@: the system's selection colors", title);
@@ -554,7 +658,7 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
 
     // The line with the insertion point: its background whatever the settings, the block cursor's too.
     NSRange line = TSSettingsThemePreview.sampleCurrentLineRange;
-    CHECK(line.location == At(@"  x = \\frac") && NSMaxRange(line) == At(@"\n\\end{equation}"), @"the line shown as the one with the insertion point");
+    CHECK(line.location == At(@"The current line") && NSMaxRange(line) == At(@"\nThe selection"), @"the line shown as the one with the insertion point");
     NSColor *lineColor = [layout temporaryAttribute:NSBackgroundColorAttributeName atCharacterIndex:line.location longestEffectiveRange:&effective
                                             inRange:NSMakeRange(0, sample.length)];
     // Up to the braces matched on it, which have a color of their own (checked below).
@@ -568,18 +672,18 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
     CHECK(Same(Background(Sample(owner, theme), line.location), lineColor, .002), @"%@: the line also with the block cursor", title);
     SetDefaults();
 
-    // The insertion point has just moved past the brace that closes the argument of \sqrt: that brace and the one it
+    // The insertion point has just moved past the brace that closes the argument of \emph: that brace and the one it
     // matches in the theme's color, and what they enclose, braces included, on the theme's background for it, over the
     // line, whatever the settings for them.
     NSRange enclosed = TSSettingsThemePreview.sampleEnclosedRange;
-    CHECK(enclosed.location == At(@"{b^2 - 4ac}") && NSMaxRange(enclosed) == At(@"}}{2a}") + 1 && NSMaxRange(enclosed) <= NSMaxRange(line),
-          @"the braces of the argument of \\sqrt and what they enclose, on the line with the insertion point");
+    CHECK(enclosed.location == At(@"{enclosed in braces}") && NSMaxRange(enclosed) == At(@"}.\nThe selection") + 1 && NSMaxRange(enclosed) <= NSMaxRange(line),
+          @"the braces of the argument of \\emph and what they enclose, on the line with the insertion point");
     NSColor *braceColor = scheme.braceHighlightAttributes[NSForegroundColorAttributeName];
     NSColor *contentColor = scheme.contentHighlightAttributes[NSBackgroundColorAttributeName];
     CHECK(braceColor != nil && contentColor != nil && (theme[@"EditorHighlightBraces"] == nil || Same(braceColor, Opaque(theme, @"EditorHighlightBraces"), .002))
           && (theme[@"EditorHighlightContent"] == nil || Same(contentColor, Opaque(theme, @"EditorHighlightContent"), .002)), @"%@: the theme's colors for matched braces", title);
     CHECK(Same(Foreground(view, enclosed.location), braceColor, .002) && Same(Foreground(view, NSMaxRange(enclosed) - 1), braceColor, .002)
-          && Same(Foreground(view, NSMaxRange(enclosed)), curly, .002) && Same(Foreground(view, At(@"{-b")), curly, .002),
+          && Foreground(view, NSMaxRange(enclosed)) == nil && Same(Foreground(view, At(@"{Theme")), curly, .002) && Same(Foreground(view, At(@"{document}")), curly, .002),
           @"%@: the matched braces in their color, the others as braces", title);
     CHECK(Same(Background(view, enclosed.location), contentColor, .002) && Same(Background(view, enclosed.location + 4), contentColor, .002)
           && Same(Background(view, NSMaxRange(enclosed) - 1), contentColor, .002) && Same(Background(view, NSMaxRange(enclosed)), lineColor, .002)
@@ -594,12 +698,13 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
     // Syntax coloring off: the sample is the same, all its colors.
     [defaults setBool:NO forKey:SyntaxColoringEnabledKey];
     NSTextView *coloringOff = Sample(owner, theme);
-    for (NSString *part in @[@"% The", @"\\documentclass", @"$ax^2", @"{article}", @"[11pt]", @"quadratic formula}", @"See ", @"\\tl_new:N", @"\\l_roots_tl"])
+    for (NSString *part in @[@"% A", @"\\documentclass", @"$(a", @"(a", @"{article}", @"[11pt]", @"entry}", @"Text.}", @"\\tl_new:N", @"\\l_my_tl"])
         CHECK(Foreground(view, At(part)) != nil && Same(Foreground(coloringOff, At(part)), Foreground(view, At(part)), .002),
               @"%@: syntax coloring off leaves %@ in its color", title, part);
     CHECK(Same(coloringOff.backgroundColor, Opaque(theme, @"EditorBackground"), .002) && Same(Background(coloringOff, line.location), lineColor, .002)
-          && Background(coloringOff, selected.location) != nil && [coloringOff.appearance.name isEqual:view.appearance.name],
-          @"%@: syntax coloring off keeps the background, the line and the selection", title);
+          && Background(coloringOff, selected.location) != nil && Background(coloringOff, TSSettingsThemePreview.sampleSyncRange.location) != nil
+          && [coloringOff.appearance.name isEqual:view.appearance.name],
+          @"%@: syntax coloring off keeps the background, the line, the selection and the mark of the reverse sync", title);
     SetDefaults();
 
     // Drawn: the background at the corners, the line and the selection where their text is.
@@ -608,7 +713,7 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
     CHECK(Same(Pixel(bitmap, view, NSMakePoint(2, 2), 2), background, .02) && Same(Pixel(bitmap, view, NSMakePoint(NSWidth(view.bounds) - 2, NSHeight(view.bounds) - 2), 2), background, .02),
           @"%@: the view draws the background of the theme: %@", title, Pixel(bitmap, view, NSMakePoint(2, 2), 2));
     NSPoint origin = view.textContainerOrigin;
-    NSRect space = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:NSMakeRange(At(@" = \\frac"), 1) actualCharacterRange:NULL] inTextContainer:container];
+    NSRect space = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:NSMakeRange(At(@" current"), 1) actualCharacterRange:NULL] inTextContainer:container];
     NSColor *drawnLine = Pixel(bitmap, view, NSMakePoint(origin.x + NSMidX(space), origin.y + NSMidY(space)), 2);
     CHECK(Same(drawnLine, [lineColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace], .02), @"%@: the line is drawn in its color: %@", title, drawnLine);
     NSRect word = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:selected actualCharacterRange:NULL] inTextContainer:container];
@@ -616,6 +721,8 @@ static void CheckSample(Owner *owner, NSString *folder, NSString *title, BOOL da
         NSColor *drawnSelection = Pixel(bitmap, view, NSMakePoint(origin.x + NSMinX(word) + 0.5, origin.y + NSMinY(word) + 1), 2);
         CHECK(Same(drawnSelection, selection, .02), @"%@: the selected word is drawn on the selection color: %@", title, drawnSelection);
     }
+    CheckSyncMark(view, theme, dark, title, NO);
+    CheckTabMarker(view, theme, dark, title);
 }
 
 static NSView *PopoverContent(Owner *owner, NSDictionary *theme, NSView *anchor);
@@ -723,7 +830,7 @@ static void CheckPartialThemes(Owner *owner, NSString *folder)
 {
     TSColorSupport *colors = [TSColorSupport sharedInstance];
     SetDefaults();
-    NSUInteger roots = At(@"The roots");
+    NSUInteger roots = At(@"Math");
     for (NSString *title in @[@"DarkTheme", @"LiteTheme"]) {
         BOOL dark = [title isEqual:@"DarkTheme"];
         NSAppearanceName name = dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua;
@@ -733,7 +840,7 @@ static void CheckPartialThemes(Owner *owner, NSString *folder)
         NSColor *builtIn = [[[TSSyntaxColorScheme alloc] initWithTheme:noBrackets dark:dark] attributesForRole:TSSyntaxRoleBracketCurly][NSForegroundColorAttributeName];
         NSColor *other = [[[TSSyntaxColorScheme alloc] initWithTheme:noBrackets dark:!dark] attributesForRole:TSSyntaxRoleBracketCurly][NSForegroundColorAttributeName];
         CHECK(builtIn != nil && other != nil && !Same(builtIn, other, .01), @"the built-in colors of braces differ: %@ %@", builtIn, other);
-        CHECK([view.appearance.name isEqual:name] && Same(Foreground(view, At(@"{article}")), builtIn, .002) && Foreground(view, At(@"$ax^2")) == nil,
+        CHECK([view.appearance.name isEqual:name] && Same(Foreground(view, At(@"{article}")), builtIn, .002) && Foreground(view, At(@"$(a")) == nil,
               @"%@ without colors for $ and brackets has the built-in braces of a %@ window: %@", title, dark ? @"dark" : @"light", Foreground(view, At(@"{article}")));
         NSMutableDictionary *noText = [Theme(folder, title) mutableCopy];
         [noText removeObjectForKey:@"EditorText"];
@@ -768,15 +875,16 @@ static void CheckAsSource(NSTextView *view, NSDictionary *theme, BOOL dark, NSSt
     [[[TSSyntaxHighlighter alloc] initWithTextView:source scanner:[[TSSyntaxTeXScanner alloc] initWithOptions:options] scheme:scheme] highlightWholeText];
     // The selected word and the matched braces have colors of their own (CheckSample).
     NSRange selected = TSSettingsThemePreview.sampleSelectedRange, enclosed = TSSettingsThemePreview.sampleEnclosedRange;
+    NSRange synced = TSSettingsThemePreview.sampleSyncRange;
     NSUInteger colored = 0;
     for (NSUInteger i = 0; i < view.string.length; i++) {
-        if (NSLocationInRange(i, selected) || i == enclosed.location || i == NSMaxRange(enclosed) - 1) continue;
+        if (NSLocationInRange(i, selected) || NSLocationInRange(i, synced) || i == enclosed.location || i == NSMaxRange(enclosed) - 1) continue;
         NSColor *expected = Foreground(source, i), *shown = Foreground(view, i);
         if (expected != nil) colored++;
         CHECK((expected == nil && shown == nil) || (expected != nil && shown != nil && Same(expected, shown, .002)),
               @"%@: character %lu (%@) is colored as in a source: %@, not %@", when, (unsigned long)i, [view.string substringWithRange:NSMakeRange(i, 1)], expected, shown);
     }
-    CHECK(colored > 40, @"%@: the source has syntax colors (%lu characters)", when, (unsigned long)colored);
+    CHECK(colored > 30, @"%@: the source has syntax colors (%lu characters)", when, (unsigned long)colored);
 }
 
 // With a Japanese encoding whose commands begin with a yen sign, the sample is written and colored as such a source.
@@ -790,26 +898,28 @@ static void CheckYenSign(Owner *owner, NSString *folder)
     NSString *shown = view.string;
     CHECK(![shown containsString:@"\\"] && [shown isEqual:[sample stringByReplacingOccurrencesOfString:@"\\" withString:yen]]
           && [shown isEqual:[TSSettingsThemePreview sampleTextWithTeXCharacter:0x00A5]] && shown.length == sample.length, @"the sample with yen signs: %@", shown);
-    NSUInteger documentclass = [shown rangeOfString:[yen stringByAppendingString:@"documentclass"]].location, frac = [shown rangeOfString:[yen stringByAppendingString:@"frac"]].location;
-    CHECK(documentclass == At(@"\\documentclass") && frac == At(@"\\frac"), @"the commands are where they were");
+    NSUInteger documentclass = [shown rangeOfString:[yen stringByAppendingString:@"documentclass"]].location, frac = [shown rangeOfString:[yen stringByAppendingString:@"section"]].location;
+    CHECK(documentclass == At(@"\\documentclass") && frac == At(@"\\section"), @"the commands are where they were");
     CHECK(Same(Foreground(view, documentclass), Opaque(theme, @"SyntaxCommand"), .002) && Same(Foreground(view, documentclass + 5), Opaque(theme, @"SyntaxCommand"), .002)
           && Same(Foreground(view, frac), Opaque(theme, @"SyntaxCommand"), .002) && Same(Foreground(view, frac + 2), Opaque(theme, @"SyntaxCommand"), .002),
           @"with the yen sign, commands in the theme's color: %@ %@", Foreground(view, documentclass), Foreground(view, frac));
-    CHECK(Foreground(view, At(@"The roots")) == nil && Same(Foreground(view, 0), Opaque(theme, @"SyntaxComment"), .002), @"with the yen sign, text and comments as before");
+    CHECK(Foreground(view, At(@"Math")) == nil && Same(Foreground(view, 0), Opaque(theme, @"SyntaxComment"), .002), @"with the yen sign, text and comments as before");
     TSSyntaxColorScheme *scheme = [[TSSyntaxColorScheme alloc] initWithTheme:theme dark:YES];
     NSColor *index = [scheme attributesForRole:TSSyntaxRoleIndex][NSForegroundColorAttributeName];
     NSColor *footnote = [scheme attributesForRole:TSSyntaxRoleFootnote][NSForegroundColorAttributeName];
-    CHECK(index != nil && Same(Foreground(view, At(@"quadratic formula}") + 3), index, .002) && footnote != nil && Same(Foreground(view, At(@"See ")), footnote, .002)
-          && Same(Foreground(view, At(@"textbook")), footnote, .002),
-          @"with the yen sign, the arguments of the index entry and the footnote in their colors: %@ %@", Foreground(view, At(@"quadratic formula}") + 3), Foreground(view, At(@"See ")));
+    CHECK(index != nil && Same(Foreground(view, At(@"entry}") + 2), index, .002) && footnote != nil && Same(Foreground(view, At(@"Text.}")), footnote, .002)
+          && Same(Foreground(view, At(@"Text.}") + 3), footnote, .002),
+          @"with the yen sign, the arguments of the index entry and the footnote in their colors: %@ %@", Foreground(view, At(@"entry}") + 2), Foreground(view, At(@"Text.}")));
     CHECK(Background(view, TSSettingsThemePreview.sampleCurrentLineRange.location) != nil
-          && [[shown substringWithRange:TSSettingsThemePreview.sampleSelectedRange] isEqual:@"real"] && Background(view, TSSettingsThemePreview.sampleSelectedRange.location) != nil,
-          @"with the yen sign, the line and the selected word are the same");
+          && [[shown substringWithRange:TSSettingsThemePreview.sampleSelectedRange] isEqual:@"selection"] && Background(view, TSSettingsThemePreview.sampleSelectedRange.location) != nil
+          && [[shown substringWithRange:TSSettingsThemePreview.sampleSyncRange] isEqual:@"SyncTeX target"] && Background(view, TSSettingsThemePreview.sampleSyncRange.location) != nil
+          && [[shown substringWithRange:TSSettingsThemePreview.sampleTabRange] isEqual:@"\t"],
+          @"with the yen sign, the line, the selected word, the mark of the reverse sync and the tab are the same");
     CheckAsSource(view, theme, YES, @"with the yen sign");
     __block NSUInteger fragments = 0;
     [view.layoutManager enumerateLineFragmentsForGlyphRange:[view.layoutManager glyphRangeForTextContainer:view.textContainer]
                                                  usingBlock:^(NSRect rect, NSRect used, NSTextContainer *c, NSRange glyphs, BOOL *stop) { fragments++; }];
-    CHECK(fragments == 13, @"with the yen sign, thirteen lines (%lu)", (unsigned long)fragments);
+    CHECK(fragments == 10, @"with the yen sign, ten lines (%lu)", (unsigned long)fragments);
     SetDefaults();
     view = Sample(owner, theme);
     CHECK([view.string isEqual:sample] && Same(Foreground(view, At(@"\\documentclass")), Opaque(theme, @"SyntaxCommand"), .002)
@@ -833,7 +943,7 @@ static void CheckFullwidthThemes(Owner *owner, NSString *folder)
             NSTextView *view = Sample(owner, theme);
             NSString *when = [NSString stringWithFormat:@"%@ with %@", title, colors.count ? [colors.allKeys componentsJoinedByString:@" and "] : @"no color for fullwidth characters"];
             CheckFullwidth(view, theme, dark, when);
-            NSUInteger plus = At(@"\uFF0B");
+            NSUInteger plus = At(@"\uFF22");
             if (colors[@"EditorHighlightZenkakuSymbol"] != nil)
                 CHECK(Same(Foreground(view, plus), [NSColor colorWithRed:1 green:0 blue:0 alpha:1], .002), @"%@: red", when);
             if (colors[@"EditorHighlightZenkakuSymbolBackground"] != nil)
@@ -841,6 +951,94 @@ static void CheckFullwidthThemes(Owner *owner, NSString *folder)
             if (colors.count == 0)
                 CHECK(Foreground(view, plus) == nil && Background(view, plus) == nil, @"%@: as other text", when);
         }
+}
+
+// The mark of the reverse sync with themes of their own: missing (the built-in mark), dark and light marks, a mark on
+// which black and white both read, under light text, and marks of the color of the background and of the highlight of
+// the active line, which are underlined.
+static void CheckSyncMarkThemes(Owner *owner, NSString *folder)
+{
+    SetDefaults();
+    NSDictionary *lite = Theme(folder, @"LiteTheme"), *dark = Theme(folder, @"DarkTheme");
+    NSMutableDictionary *noMark = [lite mutableCopy], *darkNoMark = [dark mutableCopy];
+    [noMark removeObjectForKey:@"EditorReverseSync"];
+    [darkNoMark removeObjectForKey:@"EditorReverseSync"];
+    NSArray *cases = @[@[@"LiteTheme", lite, @NO, @NO], @[@"DarkTheme", dark, @YES, @NO], @[@"no mark", noMark, @NO, @NO], @[@"dark, no mark", darkNoMark, @YES, @NO],
+                       @[@"a dark mark", [lite dictionaryByAddingEntries:@{@"EditorReverseSync": @[@0.1, @0.1, @0.4, @1]}], @NO, @NO],
+                       @[@"a light mark", [dark dictionaryByAddingEntries:@{@"EditorReverseSync": @[@1, @0.95, @0.6, @1]}], @YES, @NO],
+                       @[@"both read, light text", [lite dictionaryByAddingEntries:@{@"EditorBackground": @[@1, @1, @1, @1], @"EditorText": @[@0.9, @0.9, @0.9, @1],
+                                                                                     @"EditorReverseSync": @[@0.459, @0.459, @0.459, @1]}], @NO, @NO],
+                       @[@"the color of the background", [dark dictionaryByAddingEntries:@{@"EditorBackground": @[@0.581, @0.067, @0, @1], @"EditorReverseSync": @[@0.581, @0.067, @0, @1],
+                                                                                          @"EditorText": @[@0, @1, @0, @1]}], @YES, @YES],
+                       @[@"the color of the active line", [lite dictionaryByAddingEntries:@{@"EditorBackground": @[@1, @1, @1, @1], @"EntryColor": @[@0.467, @0.467, @0.467, @1],
+                                                                                          @"EditorReverseSync": @[@0.467, @0.467, @0.467, @1]}], @NO, @YES]];
+    NSMutableSet<NSString *> *texts = [NSMutableSet set];
+    for (NSArray *c in cases) {
+        NSDictionary *theme = c[1];
+        BOOL isDark = [c[2] boolValue];
+        NSTextView *view = Sample(owner, theme);
+        CHECK([view.appearance.name isEqual:isDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua], @"%@: a %@ window", c[0], isDark ? @"dark" : @"light");
+        CheckSyncMark(view, theme, isDark, c[0], [c[3] boolValue]);
+        NSColor *text = [[view.layoutManager temporaryAttribute:NSForegroundColorAttributeName atCharacterIndex:TSSettingsThemePreview.sampleSyncRange.location effectiveRange:NULL]
+                         colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        [texts addObject:text.redComponent > .5 ? @"white" : @"black"];
+    }
+    CHECK(texts.count == 2, @"the text on the marks is black on some and white on others: %@", texts);
+}
+
+// The marker of the tab with the settings for invisible characters off and on, and in the kinds they choose.
+static void CheckTabMarkerSettings(Owner *owner, NSString *folder)
+{
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSMutableDictionary *theme = [Theme(folder, @"LiteTheme") mutableCopy];
+    theme[@"EditorInvisibleChar"] = @[@1, @0, @0, @1];
+    NSMutableArray<NSData *> *drawn = [NSMutableArray array];
+    for (NSNumber *kind in @[@0, @1, @2]) {
+        // Hidden, then shown with the marks of spaces, fullwidth spaces and line ends too: the sample has the tab's only.
+        for (NSNumber *shown in @[@NO, @YES]) {
+            SetDefaults();
+            [defaults setBool:shown.boolValue forKey:ShowInvisibleCharactersEnabledKey];
+            [defaults setBool:shown.boolValue forKey:showTabCharacterKey];
+            [defaults setBool:shown.boolValue forKey:showSpaceCharacterKey];
+            [defaults setBool:shown.boolValue forKey:showFullwidthSpaceCharacterKey];
+            [defaults setBool:shown.boolValue forKey:showNewLineCharacterKey];
+            TSSetInvisibleIndex(defaults, TabCharacterKindKey, kind.integerValue);
+            NSTextView *view = Sample(owner, theme);
+            NSString *when = [NSString stringWithFormat:@"the tab marker %@ with invisible characters %@", TSInvisibleMarkers(TabCharacterKindKey)[kind.unsignedIntegerValue], shown.boolValue ? @"shown" : @"hidden"];
+            CheckTabMarker(view, theme, NO, when);
+            // Only the tab has a marker: none on the spaces or at the ends of the lines. Another color for invisible
+            // characters changes nothing but the tab.
+            NSBitmapImageRep *bitmap = Bitmap(view, 2);
+            NSTextView *blue = Sample(owner, [theme dictionaryByAddingEntries:@{@"EditorInvisibleChar": @[@0, @0, @1, @1]}]);
+            NSBitmapImageRep *blueBitmap = Bitmap(blue, 2);
+            NSRect tabPixels = NSInsetRect(TabRect(view), -1, -1);
+            NSUInteger differ = 0, differOutside = 0;
+            for (NSInteger y = 0; y < bitmap.pixelsHigh; y++)
+                for (NSInteger x = 0; x < bitmap.pixelsWide; x++) {
+                    NSUInteger a[4], b[4];
+                    [bitmap getPixel:a atX:x y:y];
+                    [blueBitmap getPixel:b atX:x y:y];
+                    if (a[0] == b[0] && a[1] == b[1] && a[2] == b[2]) continue;
+                    differ++;
+                    if (!NSPointInRect(NSMakePoint(x / 2.0 + .25, y / 2.0 + .25), tabPixels)) differOutside++;
+                }
+            CHECK(differ > 0 && differOutside == 0, @"%@: no other marker (%lu pixels differ, %lu outside the tab)", when, (unsigned long)differ, (unsigned long)differOutside);
+            NSRect tab = TabRect(view);
+            NSBitmapImageRep *part = [bitmap bitmapImageRepByRetaggingWithColorSpace:NSColorSpace.sRGBColorSpace];
+            NSMutableData *pixels = [NSMutableData data];
+            for (CGFloat y = NSMinY(tab); y < NSMaxY(tab); y += 0.5)
+                for (CGFloat x = NSMinX(tab); x < NSMaxX(tab); x += 0.5) {
+                    NSColor *p = Pixel(part, view, NSMakePoint(x, y), 2);
+                    unsigned char v = (unsigned char)lround(p.redComponent * 255) ^ (unsigned char)lround(p.greenComponent * 255);
+                    [pixels appendBytes:&v length:1];
+                }
+            if (shown.boolValue) CHECK([pixels isEqual:drawn.lastObject], @"%@: the same as with them hidden", when);
+            else [drawn addObject:pixels];
+        }
+    }
+    CHECK(![drawn[0] isEqual:drawn[1]] && ![drawn[1] isEqual:drawn[2]] && ![drawn[0] isEqual:drawn[2]], @"each kind of marker of the tab is drawn as itself");
+    SetDefaults();
+    TSSetInvisibleIndex(defaults, TabCharacterKindKey, 0);
 }
 
 // The older spelling settings change how the source colors some brackets (the square brackets of an argument left out
@@ -951,7 +1149,7 @@ static void CheckOpacity(Owner *owner, NSString *folder)
         CHECK(NSPointInRect(corner, backdrop.bounds), @"the corner of the sample is in view: %@", NSStringFromPoint(corner));
         [corners addObject:Pixel(bitmap, backdrop, corner, 2)];
         NSLayoutManager *layout = sample.layoutManager;
-        NSRect space = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:NSMakeRange(At(@" = \\frac"), 1) actualCharacterRange:NULL] inTextContainer:sample.textContainer];
+        NSRect space = [layout boundingRectForGlyphRange:[layout glyphRangeForCharacterRange:NSMakeRange(At(@" current"), 1) actualCharacterRange:NULL] inTextContainer:sample.textContainer];
         space = NSOffsetRect(space, sample.textContainerOrigin.x, sample.textContainerOrigin.y);
         if (!NSContainsRect(sample.visibleRect, space)) {
             [sample scrollRectToVisible:NSInsetRect(space, -4, -4)];
@@ -2098,24 +2296,26 @@ int main(int argc, char **argv) { @autoreleasepool {
         return 0;
     }
     Owner *owner = [Owner new];
-    NSString *sample = @"% The quadratic formula\n"
+    NSString *sample = @"% A comment\n"
                        @"\\documentclass[11pt]{article}\n"
-                       @"\\usepackage{amsmath}\n"
-                       @"\\ExplSyntaxOn \\tl_new:N \\l_roots_tl \\ExplSyntaxOff\n"
+                       @"\\ExplSyntaxOn \\tl_new:N \\l_my_tl \\ExplSyntaxOff\n"
                        @"\\begin{document}\n"
-                       @"\\section{Roots}\\label{sec:roots}\n"
-                       @"The roots of $ax^2 \uFF0B bx + c = 0$ are\n"
-                       @"\\begin{equation}\n"
-                       @"  x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}.\n"
-                       @"\\end{equation}\n"
-                       @"They are real when $b^2 \\geq 4ac$.\\footnote{See \\cite{textbook}.}\n"
-                       @"The formula\\index{quadratic formula} is well known. % a comment\n"
+                       @"\\section{Theme colors}\n"
+                       @"Math $(a + b)^2$ and fullwidth \uFF21\uFF22\uFF23.\n"
+                       @"The current line, \\emph{enclosed in braces}.\n"
+                       @"The selection and the SyncTeX target.\n"
+                       @"\tIndex\\index{entry}, footnote\\footnote{Text.}\n"
                        @"\\end{document}";
     CHECK([TSSettingsThemePreview.sampleText isEqualToString:sample], @"the source shown: %@", TSSettingsThemePreview.sampleText);
-    CHECK([[sample substringWithRange:TSSettingsThemePreview.sampleCurrentLineRange] isEqualToString:@"  x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}."], @"the line shown with the insertion point");
-    CHECK([[sample substringWithRange:TSSettingsThemePreview.sampleEnclosedRange] isEqualToString:@"{b^2 - 4ac}"], @"the braces shown matched and what they enclose");
-    CHECK([[sample substringWithRange:TSSettingsThemePreview.sampleSelectedRange] isEqualToString:@"real"]
-          && TSSettingsThemePreview.sampleSelectedRange.location == [sample rangeOfString:@"They are real"].location + 9, @"the word shown selected");
+    CHECK([[sample substringWithRange:TSSettingsThemePreview.sampleCurrentLineRange] isEqualToString:@"The current line, \\emph{enclosed in braces}."], @"the line shown with the insertion point");
+    CHECK([[sample substringWithRange:TSSettingsThemePreview.sampleEnclosedRange] isEqualToString:@"{enclosed in braces}"], @"the braces shown matched and what they enclose");
+    CHECK([[sample substringWithRange:TSSettingsThemePreview.sampleSelectedRange] isEqualToString:@"selection"]
+          && TSSettingsThemePreview.sampleSelectedRange.location == [sample rangeOfString:@"The selection"].location + 4, @"the word shown selected");
+    CHECK([[sample substringWithRange:TSSettingsThemePreview.sampleSyncRange] isEqualToString:@"SyncTeX target"], @"the words shown as where a reverse sync went");
+    CHECK(TSSettingsThemePreview.sampleTabRange.location == [sample rangeOfString:@"Index"].location - 1 && TSSettingsThemePreview.sampleTabRange.length == 1
+          && [sample componentsSeparatedByString:@"\t"].count == 2, @"the one tab shown with its marker");
+    for (NSString *line in [sample componentsSeparatedByString:@"\n"])
+        CHECK(line.length <= 48, @"no line of the sample is long: %@", line);
     CheckSample(owner, folder, @"LiteTheme", NO);
     CheckSample(owner, folder, @"DarkTheme", YES);
     // A background stored transparent is shown opaque, and is a light one.
@@ -2127,9 +2327,11 @@ int main(int argc, char **argv) { @autoreleasepool {
     CheckPartialThemes(owner, folder);
     CheckYenSign(owner, folder);
     CheckFullwidthThemes(owner, folder);
+    CheckSyncMarkThemes(owner, folder);
+    CheckTabMarkerSettings(owner, folder);
     CheckSpellingSettings(owner, folder);
     CheckOpacity(owner, folder);
-    puts("PASS: the sample of a theme has the theme's text, background, syntax, line, matched braces, enclosed content and selection colors, the source font at its own size, the appearance of its background and the opacity of its source windows, with commands that begin as the source's and brackets colored with the source's spelling settings");
+    puts("PASS: the sample of a theme has the theme's text, background, syntax, line, matched braces, enclosed content, selection, reverse sync mark and invisible character colors, the source font at its own size, the appearance of its background and the opacity of its source windows, with commands that begin as the source's and brackets colored with the source's spelling settings");
     CheckList(folder, bundled);
     CheckOutsideChanges(bundled, folder.stringByDeletingLastPathComponent);
     CheckArrowOntoChanged(bundled, folder.stringByDeletingLastPathComponent);

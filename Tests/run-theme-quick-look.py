@@ -5,21 +5,26 @@ Compiled unchanged: the theme list (TSSettingsThemeList.m) and the preview (TSSe
 gives them (-themeListStyleForColors: of TSPreferences-Color.m) and what it does
 with the list's choices and renames and on coming back to TeXShop (SETTINGS_METHODS below), the style of a
 theme (TSAppDelegate.m, "Advanced Find field style") with the scanner options of a source
-(TSSourceScannerOptions.h), TSAdvancedFindFieldStyle, TSColorSupport, the theme files' store and Sources/Syntax.
+(TSSourceScannerOptions.h), TSAdvancedFindFieldStyle, TSColorSupport, TSReverseSyncMark.h, TSLayoutManager, the theme
+files' store and Sources/Syntax.
 Checked:
 - the sample view, which shows all the theme's colors whatever the settings: the text and background of the theme,
-  opaque; the colors of commands, comments, $, braces, square brackets and the arguments of \\index and \\footnote as
-  temporary attributes, also with syntax coloring and those settings off; an expl3 function and variable in their
-  colors and the fullwidth plus in the foreground and background the theme gives such characters (each, both or
-  neither), with the settings for them off; all of it the same as a scanner with the options of a
+  opaque; the colors of commands, comments, $, parentheses, braces, square brackets and the arguments of \\index and
+  \\footnote as temporary attributes, also with syntax coloring and those settings off; an expl3 function and variable
+  in their colors and the fullwidth letters in the foreground and background the theme gives such characters (each,
+  both or neither), with the settings for them off; all of it the same as a scanner with the options of a
   source with every coloring on gives, also with the older spelling settings that color some square brackets as
   braces; with the yen sign for the character that begins commands, the sample written and colored so, the
-  arguments of \\index and \\footnote in their colors too; the word shown
-  as selected on the selection color (the theme's, or the system's with the system's text color); the line with the
-  insertion point (the one of \\sqrt) in the theme's color, also with that setting off or the block cursor on; the
-  braces of the argument of \\sqrt in the theme's color for matched braces, and what they enclose, braces included, on
+  arguments of \\index and \\footnote in their colors too; the word "selection"
+  shown as selected on the selection color (the theme's, or the system's with the system's text color); the words
+  "SyncTeX target" marked as the source marks where a reverse sync went: on the theme's color for it (the built-in one
+  without it), in black or white as reads there, underlined where the mark hardly differs from the background or the
+  highlight of the active line; the tab with the marker of the kind the settings choose, in the theme's color for
+  invisible characters, also with those characters hidden, and no other marker; the line with the
+  insertion point (the one of \\emph) in the theme's color, also with that setting off or the block cursor on; the
+  braces of the argument of \\emph in the theme's color for matched braces, and what they enclose, braces included, on
   its color for that over the line, also with those settings off; the source font at its own size up to 24 points, a
-  larger one at 24; the view as large as its thirteen lines and margins; the light or dark appearance of
+  larger one at 24; the view as large as its ten lines and margins, none of them long; the light or dark appearance of
   the theme's background; the opacity the theme gives source windows, drawn over a color: of two themes that differ
   in nothing else, the one of half opacity lets half of that color through;
 - the list: each row has the eye, named Quick Look, after its marks, and it never takes the keyboard; it is drawn on
@@ -80,7 +85,7 @@ SETTINGS_METHODS = ['static NSString *TSThemeTitle(NSString *title) {', '- (void
                     '- (void)themeListDidChooseTitle:(nullable NSString *)title\n{',
                     '- (void)themeListDidChangeTitle:(nullable NSString *)changedTitle to:(nullable NSString *)newTitle\n{',
                     '- (nullable NSString *)lightThemeTitle {', '- (nullable NSString *)darkThemeTitle {']
-UNCHANGED = ['Sources/Settings/TSThemeFileStore.m', 'Sources/Windows/TSListBottomBar.m', 'Sources/App/globals.m', 'Sources/Editor/TSColorSupport.m',
+UNCHANGED = ['Sources/Editor/TSLayoutManager.m', 'Sources/Find/TSAdvancedFindHighlights.m', 'Sources/Settings/TSThemeFileStore.m', 'Sources/Windows/TSListBottomBar.m', 'Sources/App/globals.m', 'Sources/Editor/TSColorSupport.m',
              'Sources/App/TSLibraryRepair.m', 'Sources/Find/TSAdvancedFindFieldStyle.m', 'Sources/Syntax/TSSyntaxScanner.m',
              'Sources/Syntax/TSSyntaxHighlighter.m', 'Sources/Syntax/TSSyntaxColorScheme.m', 'Sources/Syntax/TSSyntaxTeXOptions.m',
              'Sources/Syntax/TSSyntaxXMLScanning.m']
@@ -157,6 +162,18 @@ MUTATIONS = {
     'the popover is limited to the right side of the row': (PREVIEW, 'MAX(NSMaxX(visible) - NSMaxX(anchor), NSMinX(anchor) - NSMinX(visible))', '(NSMaxX(visible) - NSMaxX(anchor))'),
     'a sample larger than the room does not scroll': (PREVIEW, '        scroll.documentView = sample;\n        [content addSubview:scroll];', '        [content addSubview:sample];'),
     'the selected word is not shown': (PREVIEW, '        [layout addTemporaryAttributes:selection forCharacterRange:selected];\n', ''),
+    'the reverse sync is not marked': (PREVIEW, '        [layout addTemporaryAttributes:marked forCharacterRange:synced];\n', ''),
+    'the mark of the reverse sync keeps the theme\'s text color': (PREVIEW, 'NSForegroundColorAttributeName: markText}', 'NSForegroundColorAttributeName: [support opaqueColorForKey:@"EditorText" fromDictionary:colors isWindowDark:dark]}'),
+    'the mark of the reverse sync is never underlined': (PREVIEW, '            marked[NSUnderlineStyleAttributeName] = @(NSUnderlineStyleThick);\n', ''),
+    'the mark of the reverse sync is underlined in another color': (PREVIEW, '            marked[NSUnderlineColorAttributeName] = markText;\n', '            marked[NSUnderlineColorAttributeName] = NSColor.redColor;\n'),
+    'the mark of the reverse sync is not compared with the active line': (PREVIEW, '\n            || TSReverseSyncMarkIsNear(mark, lineScheme.activeLineAttributes[NSBackgroundColorAttributeName])', ''),
+    'the mark of the reverse sync is not compared with the background': (PREVIEW, 'if (TSReverseSyncMarkIsNear(mark, [support opaqueColorForKey:@"EditorBackground" fromDictionary:colors isWindowDark:dark])\n            ||', 'if ('),
+    'the sample shows the marks of every invisible character the settings show': (PREVIEW, '    layout.alwaysShowsTabMarker = YES;\n', '    layout.alwaysShowsTabMarker = YES;\n    [layout setInvisibleCharactersEnabled:YES];\n'),
+    'the tab has no marker unless invisible characters are shown': (PREVIEW, '    layout.alwaysShowsTabMarker = YES;\n', ''),
+    'the marker of the tab in the text color': (PREVIEW, '    layout.invisibleCharacterColor = [[TSColorSupport sharedInstance] opaqueColorForKey:@"EditorInvisibleChar" fromDictionary:colors isWindowDark:dark];\n', ''),
+    'the marker of the tab in the theme\'s text color': (PREVIEW, 'opaqueColorForKey:@"EditorInvisibleChar" fromDictionary:colors isWindowDark:dark]', 'opaqueColorForKey:@"EditorText" fromDictionary:colors isWindowDark:dark]'),
+    'the sample in a layout manager without markers': (PREVIEW, '    TSLayoutManager *layout = [TSLayoutManager new];\n    layout.alwaysShowsTabMarker = YES;\n    layout.invisibleCharacterColor = [[TSColorSupport sharedInstance] opaqueColorForKey:@"EditorInvisibleChar" fromDictionary:colors isWindowDark:dark];\n',
+                                                         '    NSLayoutManager *layout = [NSLayoutManager new];\n'),
     'no syntax colors': (PREVIEW, '        [[[TSSyntaxHighlighter alloc] initWithTextView:view scanner:scanner scheme:scheme] highlightWholeText];\n', ''),
     'the sample font at a size of its own': (PREVIEW, '    NSFont *source = style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12];', '    NSFont *source = [style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12] fontWithSize:12];'),
     'the sample font at any size': (PREVIEW, '    NSFont *font = source.pointSize > largest ?', '    NSFont *font = NO ?'),
