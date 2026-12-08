@@ -26,6 +26,8 @@ FOUNDATION_EXPORT NSDictionary<NSString *, NSArray<NSString *> *> *TSDeliverBund
 // The same for a folder and its record, read and written in one coordinated write. A record that is there but cannot
 // be read is left alone, and nothing is copied.
 FOUNDATION_EXPORT void TSDeliverBundledThemesIntoDirectory(NSURL *bundledDirectory, NSURL *directory);
+// The names of the themes in a folder of TeXShop's themes that are copied: those that Settings can handle.
+FOUNDATION_EXPORT NSArray<NSString *> *TSBundledThemeNames(NSURL *bundledDirectory);
 // The same for ~/Library/TeXShop/Themes, at launch.
 FOUNDATION_EXPORT void TSDeliverBundledThemesAtLaunch(void);
 

@@ -116,6 +116,18 @@ void TSDeliverBundledThemesIntoDirectory(NSURL *bundled, NSURL *directory)
     }];
 }
 
+NSArray<NSString *> *TSBundledThemeNames(NSURL *bundledDirectory)
+{
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    NSArray<NSURL *> *items = [NSFileManager.defaultManager contentsOfDirectoryAtURL:bundledDirectory includingPropertiesForKeys:nil options:NSDirectoryEnumerationSkipsHiddenFiles error:NULL] ?: @[];
+    for (NSURL *url in items) {
+        NSString *name = url.URLByDeletingPathExtension.lastPathComponent.precomposedStringWithCanonicalMapping;
+        if ([url.pathExtension isEqualToString:@"plist"] && TSLibraryThemeNameIsFileName(name))
+            [names addObject:name];
+    }
+    return names;
+}
+
 void TSDeliverBundledThemesAtLaunch(void)
 {
     NSURL *bundled = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"TeXShop/Themes" isDirectory:YES];
@@ -123,6 +135,8 @@ void TSDeliverBundledThemesAtLaunch(void)
         return;
     // Settings writes a record for a folder that has none as the launch reads one (TSThemeFileStore).
     TSThemeFileStore.namesCopiedWithoutRecord = TSThemesBeforeDelivery();
+    // And it takes a theme made under the name of one of TeXShop's as the user's.
+    TSThemeFileStore.bundledNames = TSBundledThemeNames(bundled);
     TSDeliverBundledThemesIntoDirectory(bundled, TSLibraryThemesDirectory());
 }
 

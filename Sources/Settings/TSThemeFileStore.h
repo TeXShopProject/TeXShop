@@ -12,6 +12,10 @@ NS_ASSUME_NONNULL_BEGIN
 // The names of TeXShop's themes that a folder without a record (or with one without the list of copied names) has had,
 // as the launch reads such a folder (TSThemesBeforeDelivery, TSColorSupport.h); a record written for it has them as copied. Nil: not known, and any name made here is recorded as the user's.
 @property (class, copy, nullable) NSArray<NSString *> *namesCopiedWithoutRecord;
+// The names of the themes that come with this TeXShop, as the launch reads them (TSBundledThemeNames, TSColorSupport.h).
+// A theme made here under one of them is the user's even when the record does not have the name as copied (the launch
+// copied the theme but could not write the record, and the theme was removed since). Nil: none is known.
+@property (class, copy, nullable) NSArray<NSString *> *bundledNames;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 - (instancetype)initWithDirectory:(NSURL *)directory NS_DESIGNATED_INITIALIZER;
