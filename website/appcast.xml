@@ -26,7 +26,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - Multiple Replace applies saved sets of find and replace pairs at once.
 - Find and replace in all files with the same root file: a new window, opened from the Find submenu of the Edit menu, lists each match in the root file and in the TeX files that name it as TEX root, shows each replacement before and after, and replaces them all at once, saving a copy of the files first. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#45](https://github.com/TeXShopProject/TeXShop/issues/45)).
 - A cheat sheet shows how to write regular expressions, and Find also works in the console, the log and the Experiment windows.
-- Each search in the recent list of the find field now has its option settings and, for a replacement, its replacement string; selecting it brings them all back. The marks `Aa` and `.*` show if the search does not ignore case and if it uses a regular expression. How many to keep is set in Settings → Editor → Find. The recent list of earlier versions is not kept. Suggested by [marquinho78](https://github.com/marquinho78) ([#94](https://github.com/TeXShopProject/TeXShop/issues/94)).
+- Each search in the recent list of the find field now has its option settings and, for a replacement, its replacement string; selecting it brings them all back. The marks `Aa` and `.*` show if the search does not ignore case and if it uses a regular expression. How many to keep is set in Settings → Editor → Find. Suggested by [marquinho78](https://github.com/marquinho78) ([#94](https://github.com/TeXShopProject/TeXShop/issues/94)).
 
 ## LaTeX-aware spell checking
 
@@ -232,7 +232,7 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - 「複数置換」で、登録した検索と置換の組をまとめて適用できるようになりました。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、同じルートファイルを持つファイル群をまとめて検索・置換できるようになりました。「同じルートファイルを持つTeXソースの検索と置換」の窓で、ルートファイルと、それをTEX rootに指定しているTeXソースの一致を一覧にし、置換の前後を確かめてから、バックアップを保存して一度に置換できます（「編集」→「検索」→「同じTEX rootを持つTeXソースを検索…」）（[#45](https://github.com/TeXShopProject/TeXShop/issues/45)）。
 - 正規表現の早見表を開けるようになり、コンソール、ログ、「実験」のウインドウでも検索できるようになりました。
-- [marquinho78](https://github.com/marquinho78)氏の提案により、検索欄の履歴が検索ごとのオプションと、置換した場合は置換文字列も覚えるようになりました。選ぶとまとめて元に戻り、`Aa`と`.*`の印で大文字と小文字を区別したか、正規表現だったかが分かります。残す件数は「設定」→「エディタ」→「検索」で200件まで選べます。以前の版の検索履歴は引き継がれません（[#94](https://github.com/TeXShopProject/TeXShop/issues/94)）。
+- [marquinho78](https://github.com/marquinho78)氏の提案により、検索欄の履歴が検索ごとのオプションと、置換した場合は置換文字列も覚えるようになりました。選ぶとまとめて元に戻り、`Aa`と`.*`の印で大文字と小文字を区別したか、正規表現だったかが分かります。残す件数は「設定」→「エディタ」→「検索」で200件まで選べます（[#94](https://github.com/TeXShopProject/TeXShop/issues/94)）。
 
 ## LaTeXの構文を考慮するスペルチェック
 
@@ -437,6 +437,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: yfH/iCALO1hyb/NWH+3owWBswD5MMHCqi5DWEulDot1MF25T2kLxczpqhHAWmz6BHXcOSjnlDvb6YQLysgm7AA==
-length: 87907
+edSignature: 6/RqDdJcEUy3019ysKBZxld+0O2n54Ve20WK6s0TWtEzjn/9rHSskwF+N21pz19InMhN+yNqIepCMCts74jtBA==
+length: 87801
 -->
