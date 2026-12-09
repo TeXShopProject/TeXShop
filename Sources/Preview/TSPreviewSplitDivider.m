@@ -768,10 +768,14 @@ static const CGFloat TSSplitDividerMarkCorner = 10;
 // The split view watched for a move to another view: when the sides of the single window are switched,
 // the split view of the Preview moves to another view at the same size, and no part changes its frame.
 @property (strong) NSSplitView *watchedSplitView;
+// Whether the mark watches the content layout rectangle of its window: when the toolbar is shown or
+// hidden, the band under it changes with no change of any frame (#93).
+@property BOOL watchesWindow;
 @end
 
 static void *TSSplitDividerMarkHiddenContext = &TSSplitDividerMarkHiddenContext;
 static void *TSSplitDividerMarkSuperviewContext = &TSSplitDividerMarkSuperviewContext;
+static void *TSSplitDividerMarkLayoutContext = &TSSplitDividerMarkLayoutContext;
 
 
 // The colors a part shows: those of the first view in it that tells them, or else the background of
@@ -909,8 +913,44 @@ static const double TSSplitGripContrast = 3;
 {
     if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext)
         [self place];
-    else
+    else if (context == TSSplitDividerMarkLayoutContext) {
+        // The window tells of the new content layout rectangle before its views take the new safe area:
+        // the mark is placed again once the window has been laid out.
+        [self place];
+        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(placeAfterWindowLayout) object:nil];
+        [self performSelector:@selector(placeAfterWindowLayout) withObject:nil afterDelay:0 inModes:@[NSRunLoopCommonModes]];
+    } else
         [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+}
+
+// The window is watched while the mark is in it. A window that goes away takes its views out first,
+// while it still is their window.
+- (void)viewWillMoveToWindow:(nullable NSWindow *)newWindow
+{
+    if (self.watchesWindow && self.window) {
+        [self.window removeObserver:self forKeyPath:@"contentLayoutRect" context:TSSplitDividerMarkLayoutContext];
+        self.watchesWindow = NO;
+    }
+    [super viewWillMoveToWindow:newWindow];
+}
+
+- (void)viewDidMoveToWindow
+{
+    [super viewDidMoveToWindow];
+    NSWindow *window = self.window;
+    if (window && !self.watchesWindow) {
+        [window addObserver:self forKeyPath:@"contentLayoutRect" options:0 context:TSSplitDividerMarkLayoutContext];
+        self.watchesWindow = YES;
+    }
+}
+
+- (void)placeAfterWindowLayout
+{
+    // A mark taken away with its divider is not put back.
+    if (self.superview == nil)
+        return;
+    [self.window layoutIfNeeded];
+    [self place];
 }
 
 - (void)partDidChange:(NSNotification *)notification
@@ -970,6 +1010,20 @@ static const double TSSplitGripContrast = 3;
     if (NSWidth(band) <= 0 || NSHeight(band) <= 0) {
         self.hidden = YES;
         return;
+    }
+    // Parts side by side in a window whose content runs under the toolbar: the band starts below the
+    // toolbar, so that its rounded corners do not show through the title bar and the toolbar (#93).
+    CGFloat top = 0;
+    if (splitView.isVertical && (splitView.window.styleMask & NSWindowStyleMaskFullSizeContentView))
+        top = MIN(MAX(0, splitView.safeAreaInsets.top), NSHeight(band));
+    if (top > 0) {
+        if (splitView.isFlipped)
+            band.origin.y += top;
+        band.size.height -= top;
+        if (NSHeight(band) <= 0) {
+            self.hidden = YES;
+            return;
+        }
     }
     // The mark reaches into the parts by the radius of their corners, for the rounded corners at the ends.
     band = splitView.isVertical ? NSInsetRect(band, -TSSplitDividerMarkCorner, 0) : NSInsetRect(band, 0, -TSSplitDividerMarkCorner);
