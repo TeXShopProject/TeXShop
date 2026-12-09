@@ -3180,6 +3180,28 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         TSPreviewRevealBelowToolbar(self, page, NSMakePoint(0, NSMaxY([page boundsForBox:self.displayBox])));
 }
 
+// A page turn. Single and double page display keep the place on the page, as in 5.59: the part
+// of the new page in view is the one of the page before, also where the top of the page lies
+// above the window (#96). A turn that does not keep it, as in continuous display, shows the top
+// of the page it went to below the toolbar (#78).
+- (void)turnPageDuring:(void (NS_NOESCAPE ^)(void))turn
+{
+    CGFloat (^pageTop)(void) = ^CGFloat{
+        PDFPage *page = self.currentPage;
+        if (!page || !self.window)
+            return NAN;
+        NSPoint top = [self convertPoint:NSMakePoint(0, NSMaxY([page boundsForBox:self.displayBox])) fromPage:page];
+        return [self convertPoint:top toView:nil].y;
+    };
+    CGFloat before = pageTop();
+    [self keepHorizontalPositionDuring:turn];
+    CGFloat after = pageTop();
+    // PDFKit keeps it to the pixel: half a point apart on macOS 26.
+    if (isfinite(before) && isfinite(after) && fabs(after - before) < 1)
+        return;
+    [self revealCurrentPageBelowToolbar];
+}
+
 - (void)goToPage:(PDFPage *)page
 {
     [self keepHorizontalPositionDuring:^{ [super goToPage:page]; }];
@@ -3253,28 +3275,24 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     // A page turn made while a scroll is being handled comes from the scroll.
     if ([self isPageTurnFromScrolling:_cmd])
         return;
-    [self keepHorizontalPositionDuring:^{ [super goToNextPage:sender]; }];
-    [self revealCurrentPageBelowToolbar];
+    [self turnPageDuring:^{ [super goToNextPage:sender]; }];
 }
 
 - (void)goToPreviousPage:(id)sender
 {
     if ([self isPageTurnFromScrolling:_cmd])
         return;
-    [self keepHorizontalPositionDuring:^{ [super goToPreviousPage:sender]; }];
-    [self revealCurrentPageBelowToolbar];
+    [self turnPageDuring:^{ [super goToPreviousPage:sender]; }];
 }
 
 - (void)goToFirstPage:(id)sender
 {
-    [self keepHorizontalPositionDuring:^{ [super goToFirstPage:sender]; }];
-    [self revealCurrentPageBelowToolbar];
+    [self turnPageDuring:^{ [super goToFirstPage:sender]; }];
 }
 
 - (void)goToLastPage:(id)sender
 {
-    [self keepHorizontalPositionDuring:^{ [super goToLastPage:sender]; }];
-    [self revealCurrentPageBelowToolbar];
+    [self turnPageDuring:^{ [super goToLastPage:sender]; }];
 }
 
 // SyncTeX and Find show their result with scrollSelectionToVisible:. On macOS 27
