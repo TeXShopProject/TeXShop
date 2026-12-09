@@ -53,6 +53,12 @@ BOOL TSPreviewSizeChangeKeptText(PDFView *view);
 // by the last change of the size still goes to the top of the area where it can be read.
 void TSPreviewPlaceSetByProgram(PDFView *view);
 
+// On macOS 26 and later, puts the line of the toolbar of the single window at the divider
+// between the source and the Preview where the backgrounds of the two sides meet (#93).
+// The second one does it again once AppKit has laid the window out.
+void TSAlignToolbarSeparators(NSWindow *_Nullable window);
+void TSAlignToolbarSeparatorsSoon(NSWindow *_Nullable window);
+
 // Called by a preview view after it was laid out: the part of the band under the toolbar that
 // lies over it is noted for the next change of its size.
 void TSPreviewViewDidLayout(PDFView *view);

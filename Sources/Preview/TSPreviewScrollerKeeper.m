@@ -324,6 +324,142 @@ static BOOL TSFullScreenToolbarRow(NSWindow *window, NSWindow *toolbarWindow, NS
 - (void)placeToolbarGroundAgainSoon;
 @end
 
+static void *TSSidesSeparatorShiftKey = &TSSidesSeparatorShiftKey;
+static void *TSSidesSeparatorWatchKey = &TSSidesSeparatorWatchKey;
+
+// What places the line again in a window: its split views resizing their parts, and the turns
+// of the event loop after that, once AppKit has drawn the window and laid out the toolbar.
+// The observations end when the window goes.
+@interface TSSidesSeparatorWatch : NSObject
+@property (nonatomic, strong, nullable) id observer;
+@property (nonatomic) CFRunLoopObserverRef turns;
+@property (nonatomic) NSInteger turnsLeft;
+@end
+
+@implementation TSSidesSeparatorWatch
+- (void)dealloc
+{
+    if (_observer)
+        [NSNotificationCenter.defaultCenter removeObserver:_observer];
+    if (_turns) {
+        CFRunLoopObserverInvalidate(_turns);
+        CFRelease(_turns);
+    }
+}
+@end
+
+// In the band of the single window AppKit parts the background of the source from the one of
+// the Preview at the trailing edge of the divider between them, and draws the line of the
+// toolbar item that follows the divider (NSTrackingSeparatorToolbarItem) at its leading edge
+// (measured on macOS 27.2). Made for a divider of a point, they are as far apart as the
+// divider is wide: with the Preview on the right, its blur began some points after the line,
+// with a strip of the source's color between them (#93). The line goes to the trailing
+// edge, where the two backgrounds meet, with the Preview on either side, while both sides of
+// the divider are shown; with a side folded away AppKit puts the line between the items, and
+// it stays there. The line is found at the leading edge of the divider, in the window or in
+// the window of the toolbar in full screen; a line moved before and no longer there is put
+// back. It is placed again whenever the Preview places its band, whenever a split view of
+// the window resizes its parts (a drag, a fold, the sides changing places), and after the
+// toolbar is put together again.
+void TSAlignToolbarSeparators(NSWindow *window)
+{
+    if (!window)
+        return;
+    BOOL single = NO;
+    if (@available(macOS 26.0, *))
+        single = [window isKindOfClass:NSClassFromString(@"TSFullSplitWindow")];
+    NSMutableArray<NSValue *> *dividers = [NSMutableArray array]; // x of the leading edge on screen, shift
+    if (single)
+        for (NSToolbarItem *item in window.toolbar.items) {
+            if (![item isKindOfClass:NSTrackingSeparatorToolbarItem.class])
+                continue;
+            NSTrackingSeparatorToolbarItem *tracking = (NSTrackingSeparatorToolbarItem *)item;
+            NSSplitView *split = tracking.splitView;
+            NSInteger index = tracking.dividerIndex;
+            if (split.window != window || !split.isVertical || index < 0 || index + 1 >= (NSInteger)split.subviews.count)
+                continue;
+            // The divider between the source and the Preview, not one inside a side.
+            BOOL inside = NO;
+            for (NSView *ancestor = split.superview; ancestor; ancestor = ancestor.superview)
+                if ([ancestor isKindOfClass:NSSplitView.class] && ((NSSplitView *)ancestor).isVertical)
+                    inside = YES;
+            if (inside)
+                continue;
+            NSView *before = split.subviews[index], *after = split.subviews[index + 1];
+            BOOL shown = YES;
+            for (NSView *side in @[before, after])
+                if (side.hidden || NSWidth(side.frame) < 1 || [split isSubviewCollapsed:side])
+                    shown = NO;
+            if (!shown)
+                continue;
+            NSRect leading = [split convertRect:before.frame toView:nil];
+            CGFloat x = NSMaxX([window convertRectToScreen:leading]);
+            [dividers addObject:[NSValue valueWithPoint:NSMakePoint(x, split.dividerThickness)]];
+        }
+    if (single && !objc_getAssociatedObject(window, TSSidesSeparatorWatchKey)) {
+        TSSidesSeparatorWatch *watch = [TSSidesSeparatorWatch new];
+        __weak NSWindow *weakWindow = window;
+        watch.observer = [NSNotificationCenter.defaultCenter addObserverForName:NSSplitViewDidResizeSubviewsNotification
+            object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+                NSWindow *strong = weakWindow;
+                if (strong && ((NSView *)note.object).window == strong)
+                    TSAlignToolbarSeparatorsSoon(strong);
+            }];
+        __weak TSSidesSeparatorWatch *weakWatch = watch;
+        // After Core Animation's commit, which ends the drawing of the turn.
+        watch.turns = CFRunLoopObserverCreateWithHandler(NULL, kCFRunLoopBeforeWaiting, true, INT_MAX, ^(CFRunLoopObserverRef observer, CFRunLoopActivity activity) {
+            TSSidesSeparatorWatch *strongWatch = weakWatch;
+            if (!strongWatch || strongWatch.turnsLeft <= 0)
+                return;
+            strongWatch.turnsLeft--;
+            TSAlignToolbarSeparators(weakWindow);
+        });
+        CFRunLoopAddObserver(CFRunLoopGetMain(), watch.turns, kCFRunLoopCommonModes);
+        objc_setAssociatedObject(window, TSSidesSeparatorWatchKey, watch, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSMutableArray<NSView *> *stack = [NSMutableArray array];
+    if (window.contentView.superview)
+        [stack addObject:window.contentView.superview];
+    NSWindow *toolbarWindow = TSFullScreenToolbarWindow(window);
+    if (toolbarWindow.contentView.superview)
+        [stack addObject:toolbarWindow.contentView.superview];
+    while (stack.count) {
+        NSView *view = stack.lastObject;
+        [stack removeLastObject];
+        if (![NSStringFromClass(view.class) isEqualToString:@"NSSeparatorToolbarItemView"]) {
+            if (![view isKindOfClass:NSScrollView.class])
+                [stack addObjectsFromArray:view.subviews];
+            continue;
+        }
+        NSRect onScreen = [view.window convertRectToScreen:[view convertRect:view.bounds toView:nil]];
+        CGFloat shift = 0;
+        for (NSValue *divider in dividers)
+            if (fabs(NSMidX(onScreen) - divider.pointValue.x) < 2)
+                shift = divider.pointValue.y;
+        BOOL moved = objc_getAssociatedObject(view, TSSidesSeparatorShiftKey) != nil;
+        if (shift > 0) {
+            view.wantsLayer = YES;
+            view.layer.affineTransform = CGAffineTransformMakeTranslation(shift, 0);
+            objc_setAssociatedObject(view, TSSidesSeparatorShiftKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        } else if (moved) {
+            view.layer.affineTransform = CGAffineTransformIdentity;
+            objc_setAssociatedObject(view, TSSidesSeparatorShiftKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
+}
+
+// Now, and again at the end of the next turns of the event loop, once AppKit has laid out the
+// toolbar and the split views: the views of the items of a toolbar put together again come
+// with the next drawing of the window.
+void TSAlignToolbarSeparatorsSoon(NSWindow *window)
+{
+    TSAlignToolbarSeparators(window);
+    TSSidesSeparatorWatch *watch = window ? objc_getAssociatedObject(window, TSSidesSeparatorWatchKey) : nil;
+    watch.turnsLeft = 3;
+    if (watch.turns)
+        CFRunLoopWakeUp(CFRunLoopGetMain());
+}
+
 @implementation TSPreviewScrollerKeeper
 
 + (void)installInView:(PDFView *)view
@@ -647,6 +783,14 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
     CGFloat limit = band;
     if (height > limit)
         height = limit;
+    // In the single window the blur covers the whole band once the first page reaches into
+    // it: painted down to the page, the color ended at the top of the page as it scrolled up,
+    // in the middle of the buttons of the toolbar, and with the annotation toolbar shown, of
+    // the toolbar above it (#93). The blur over the gutter is TSPreviewBandGround's, not the
+    // light gutter's.
+    TSPreviewBandGround *ground = objc_getAssociatedObject(scroll, TSPreviewBandGroundKey);
+    if (ground && !ground.hidden && height < limit - 0.5)
+        height = 0;
     if (height < 0.5) {
         shield.hidden = YES;
     } else {
@@ -698,6 +842,7 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         }
     }
     [self placeToolbarBackdropOverScroll:scroll wanted:wanted];
+    TSAlignToolbarSeparators(scroll.window);
     if (!wanted) {
         ground.hidden = YES;
         return;

@@ -92,11 +92,15 @@ static NSUserDefaults *defaults;
 #define SUD defaults
 static NSString *SwitchSidesKey = @"SwitchSides";
 static BOOL fullSize = YES;
-static int layoutUpdates;
+static int layoutUpdates, separatorPlacements;
 static BOOL TSDocumentWindowsUseFullSizeContent(void) { return fullSize; }
+// The line at the divider is placed again after the toolbar is put together again
+// (Tests/run-single-window-band-edge.py checks where it goes).
+static NSWindow *placedFor;
+static void TSAlignToolbarSeparatorsSoon(NSWindow *window) { separatorPlacements++; placedFor = window; }
 CONSTANTS
 SIDES
-@interface TSDocument : NSObject <NSToolbarDelegate> { @public NSView *leftView; NSWindow *window; NSSearchField *myFullSearchField; }
+@interface TSDocument : NSObject <NSToolbarDelegate> { @public NSView *leftView; NSWindow *window; NSWindow *fullSplitWindow; NSSearchField *myFullSearchField; }
 @end
 @implementation TSDocument
 - (BOOL)sharingExists { return YES; }
@@ -131,7 +135,7 @@ int main(void) {
         NSView *left = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 700, 600)], *right = [[NSView alloc] initWithFrame:NSMakeRect(709, 0, 791, 600)];
         [split addSubview:left]; [split addSubview:right]; [w.contentView addSubview:split];
         TSDocument *d = [TSDocument new];
-        d->leftView = left; d->window = w;
+        d->leftView = left; d->window = w; d->fullSplitWindow = w;
 
         // Where the item goes in a list of items.
         NSArray *source = @[skTypesetTID, skProgramTID, kSplitID, NSToolbarSpaceItemIdentifier, NSToolbarSpaceItemIdentifier, kPreviousPageButtonKKTID, NSToolbarFlexibleSpaceItemIdentifier, skSearchTID];
@@ -198,6 +202,7 @@ int main(void) {
         NSMutableArray *expected = [previewGroup mutableCopy]; [expected addObject:skSidesTID]; [expected addObjectsFromArray:sourceGroup];
         check([identifiers(saved) isEqual:expected], @"with the Preview on the left the Preview's items come first, each group in its own order");
         check(layoutUpdates == 1, @"the layout items show the Preview's state again");
+        check(separatorPlacements == 1 && placedFor == w, @"the line at the divider is placed again in the single window (#93)");
         [d keepSidesInFullSplitToolbar];
         check([identifiers(saved) isEqual:expected] && layoutUpdates == 1, @"and they stay so");
         [defaults setBool:NO forKey:SwitchSidesKey];

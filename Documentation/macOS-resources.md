@@ -84,6 +84,27 @@ points lower over the Preview than over the source. The test fails with "AppKit 
 blur under the band (NSScrollPocket) into the scroll view of the Preview" when the class
 has another name.
 
+## The line of the toolbar at the divider of the single window
+
+| | |
+| --- | --- |
+| Private part | `NSSeparatorToolbarItemView`, the view in which AppKit draws the line of a toolbar item that follows a divider (`NSTrackingSeparatorToolbarItem`) (macOS 26 and later) |
+| Used by | The toolbar of the single window, at the divider between the source and the Preview (#93) |
+| Code | `Sources/Preview/TSPreviewScrollerKeeper.m` (`TSAlignToolbarSeparators`) |
+| Test | `Tests/run-single-window-band-edge.py` |
+
+AppKit parts the background of the band of the single window at the trailing edge of the
+divider between the source and the Preview, and draws the line of the item that follows
+the divider at its leading edge. With TeXShop's divider, wider than a point, the line and
+the edge of the Preview's background were as far apart as the divider is wide. TeXShop
+moves the view of that line to the trailing edge with a transform of its layer, and puts
+it back when the divider is gone. No public interface places that line.
+
+When it breaks: in the toolbar of the single window, a strip of the source's color shows
+between the line at the divider and the background of the Preview. The test fails with
+"AppKit draws the lines of the items that follow dividers in views of the class
+NSSeparatorToolbarItemView" when the class has another name.
+
 ## The Spelling and Grammar panel
 
 | | |
