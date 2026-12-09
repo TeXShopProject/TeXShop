@@ -54,6 +54,7 @@
 #import "MyPDFKitView.h"
 #import "TSContentZoom.h"
 #import "TSToolbar.h"
+#import "TSPreviewScrollerKeeper.h"
 
 // added by mitsu --(H) Macro menu; macroButton
 #import "TSMacroMenuController.h"
@@ -1968,6 +1969,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
     if (search.length > 0)
         [myFullSearchField setStringValue: search];
     [self updatePreviewLayoutControls];
+    TSAlignToolbarSeparatorsSoon(fullSplitWindow);
 }
 
 // Where the Theme item goes in a toolbar saved without it: after the Split item of the source, otherwise after the
