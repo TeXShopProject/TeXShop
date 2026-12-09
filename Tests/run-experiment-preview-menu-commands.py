@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""The commands of Preview › Magnification stay in the Experiment panels. The panels cannot be the
-main window, so a command that no part of a panel takes goes on to the document window behind.
-In the source panel the commands are off, as in the source window of a document; in the output
-panel Zoom In, Zoom Out, Zoom to Content and Zoom to Content Width zoom the output and the other
-magnifications are off. Both hold wherever the keyboard of the panel is: on the text or the
-output, on the panel itself (as when it first opens), or on a button.
+"""The commands of the Preview menu stay in the Experiment panels. The panels cannot be the main
+window, so a command that no part of a panel takes goes on to the document window behind. In the
+source panel the commands are off, as in the source window of a document; in the output panel
+Zoom In, Zoom Out, Zoom to Content and Zoom to Content Width zoom the output and the other commands
+are off (Back and Forward of the output view itself go through the output's own history). Only the
+copy format, a setting of TeXShop, is left to the menu. All of this holds wherever the keyboard of
+the panel is: on the text or the output, on the panel itself (as when it first opens), or on a button.
 
 A probe puts the code of TSExperimentPanelResponder.h, ScrapTextView.m and ScrapPDFKitView.m
 into panels that are never shown, with a responder standing for the document behind after each
@@ -58,7 +59,7 @@ def output_parts(src):
     # The part of -[ScrapPDFKitView validateMenuItem:] for Zoom In and Zoom Out.
     validate = body(src, '- (BOOL)validateMenuItem:(NSMenuItem *)item\n{\n    // Zoom In')
     zooms = validate[:validate.index('if (item.action == @selector(changePreviewAppearance:))')]
-    methods += '- (BOOL)validateMenuItem:(NSMenuItem *)item {' + zooms + 'return YES; }\n'
+    methods += '- (BOOL)validateMenuItem:(NSMenuItem *)item {' + zooms + 'return [super validateMenuItem:item]; }\n'
     return class_text(src, 'TSExperimentOutputResponder').replace('ScrapPDFKitView', 'OutputProbe'), methods
 
 
@@ -93,16 +94,39 @@ static inline BOOL TSFontKeyZoom(PDFView *view, id _Nullable sender) { return NO
 ''' + output_methods + r'''
 @end
 
+// Every command of the Preview menu but the copy format.
+static struct { const char *selector; NSInteger tag; const char *name; SEL action; } commands[] = {
+    {"changePDFViewSize:", 1, "Actual Size"}, {"changePDFViewSize:", 3, "Fit to Window"},
+    {"changePDFViewSize:", 6, "Fit to Content Width"}, {"zoomIn:", 0, "Zoom In"},
+    {"zoomOut:", 0, "Zoom Out"}, {"zoomToContent:", 0, "Zoom to Content"},
+    {"zoomToContentWidth:", 0, "Zoom to Content Width"}, {"changePDFViewSize:", 2, "Fixed Magnification"},
+    {"toggleDrawer:", 0, "Drawer"}, {"previousPage:", 0, "Previous Page"}, {"nextPage:", 0, "Next Page"},
+    {"goBack:", 0, "Back"}, {"goForward:", 0, "Forward"},
+    {"rotatePageClockwise:", 0, "Rotate Page View Clockwise"}, {"rotatePageCounterclockwise:", 0, "Rotate Page View Counterclockwise"},
+    {"rotateClockwise:", 0, "Rotate All Page Views Clockwise"}, {"rotateCounterclockwise:", 0, "Rotate All Page Views Counterclockwise"},
+    {"toggleLinkPopups:", 0, "Link Popups"}, {"displayChoicesPanel:", 0, "Show Annotation Toolbar"},
+    {"changePageStyle:", 2, "Double Page"}, {"saveSelectionToFile:", 0, "Save Selection to File"},
+    {"showHTMLWindow:", 0, "Show HTML Window"}, {"saveHTMLPosition:", 0, "Save HTML Window Position"},
+    {"savePreviewPosition:", 0, "Save Preview Position"}, {"savePortablePreviewPosition:", 0, "Save Preview Position for Portable"},
+};
+static const size_t count = sizeof commands / sizeof commands[0];
+static BOOL InPreviewMenu(SEL action) {
+    for (size_t i = 0; i < count; i++)
+        if (commands[i].action == action) return YES;
+    return NO;
+}
+
 // The document window behind a panel: what came after the panel before.
 @interface Behind : NSResponder <NSMenuItemValidation>
 @property NSInteger commands;
 @end
 @implementation Behind
-- (void)changePDFViewSize:(id)sender { self.commands++; }
-- (void)zoomIn:(id)sender { self.commands++; }
-- (void)zoomOut:(id)sender { self.commands++; }
-- (void)zoomToContent:(id)sender { self.commands++; }
-- (void)zoomToContentWidth:(id)sender { self.commands++; }
+static void BehindTakes(Behind *self, SEL _cmd, id sender) { self.commands++; }
+// The document window behind takes every command of the Preview menu.
++ (BOOL)resolveInstanceMethod:(SEL)action
+{
+    return (InPreviewMenu(action) && class_addMethod(self, action, (IMP)BehindTakes, "v@:@")) || [super resolveInstanceMethod:action];
+}
 - (BOOL)validateMenuItem:(NSMenuItem *)item { return YES; }
 @end
 
@@ -121,6 +145,11 @@ static id Target(NSResponder *start, SEL action) {
     for (NSResponder *r = start; r != nil; r = r.nextResponder)
         if ([r respondsToSelector:action]) return r;
     return nil;
+}
+
+static BOOL IsZoom(SEL action) {
+    return action == @selector(zoomIn:) || action == @selector(zoomOut:) ||
+        action == @selector(zoomToContent:) || action == @selector(zoomToContentWidth:);
 }
 
 static BOOL Enabled(NSResponder *start, SEL action, NSInteger tag) {
@@ -143,13 +172,8 @@ static NSPanel *Panel(Behind *behind) {
 int main(void) { @autoreleasepool {
     NSSetUncaughtExceptionHandler(FailOnException);
     [NSApplication sharedApplication];
-    struct { SEL action; NSInteger tag; const char *name; } commands[] = {
-        {@selector(changePDFViewSize:), 1, "Actual Size"}, {@selector(changePDFViewSize:), 3, "Fit to Window"},
-        {@selector(changePDFViewSize:), 6, "Fit to Content Width"}, {@selector(zoomIn:), 0, "Zoom In"},
-        {@selector(zoomOut:), 0, "Zoom Out"}, {@selector(zoomToContent:), 0, "Zoom to Content"},
-        {@selector(zoomToContentWidth:), 0, "Zoom to Content Width"},
-    };
-    const size_t count = sizeof commands / sizeof commands[0];
+    for (size_t i = 0; i < count; i++)
+        commands[i].action = sel_registerName(commands[i].selector);
 
     // Source panel: every command is off and none reaches the document behind.
     Behind *sourceBehind = [Behind new];
@@ -184,9 +208,16 @@ int main(void) { @autoreleasepool {
     struct { NSResponder *start; const char *name; } outputPlaces[] = {{output, "the output"}, {outputPanel, "the panel"}, {outputButton, "a button"}};
     for (size_t p = 0; p < 3; p++) {
         for (size_t i = 0; i < count; i++) {
-            BOOL size = commands[i].action == @selector(changePDFViewSize:);
-            CHECK(Enabled(outputPlaces[p].start, commands[i].action, commands[i].tag) == !size,
-                  "output panel, keyboard on %s: %s is %s", outputPlaces[p].name, commands[i].name, size ? "on" : "off");
+            id target = Target(outputPlaces[p].start, commands[i].action);
+            CHECK(target != outputBehind, "output panel, keyboard on %s: %s goes to the document behind", outputPlaces[p].name, commands[i].name);
+            // PDFView has Back and Forward of its own, which go through the output's history.
+            if (commands[i].action == @selector(goBack:) || commands[i].action == @selector(goForward:)) {
+                CHECK(p != 0 || target == output, "output panel, keyboard on the output: %s does not go to the output", commands[i].name);
+                continue;
+            }
+            BOOL zoom = IsZoom(commands[i].action);
+            CHECK(Enabled(outputPlaces[p].start, commands[i].action, commands[i].tag) == zoom,
+                  "output panel, keyboard on %s: %s is %s", outputPlaces[p].name, commands[i].name, zoom ? "off" : "on");
         }
         NSInteger in = output.zoomedIn, out = output.zoomedOut, content = output.contentZooms, width = output.contentWidthZooms;
         for (size_t i = 0; i < count; i++)
@@ -212,6 +243,9 @@ int main(void) { @autoreleasepool {
         for (size_t i = 0; i < count; i++)
             CHECK(!Enabled(outputPlaces[p].start, commands[i].action, commands[i].tag),
                   "output panel with no output, keyboard on %s: %s is on", outputPlaces[p].name, commands[i].name);
+    for (size_t i = 0; i < count; i++)
+        [outputPanel tryToPerform:commands[i].action with:nil];
+    CHECK(outputBehind.commands == 0, "output panel with no output: %ld commands went on to the document behind", (long)outputBehind.commands);
     [output removeFromSuperview];
     CHECK(outputPanel.nextResponder == outputBehind, "the output panel no longer leads to the document behind after the output left it");
     return failures ? 1 : 0;
@@ -230,34 +264,45 @@ int main(void) { @autoreleasepool {
 
 panel, source, output = (path.read_text(encoding='utf-8') for path in (panel_path, source_path, output_path))
 
-# The commands of Preview › Magnification are those the panels keep.
+# The commands of the Preview menu are those the panels keep, but the copy format, a setting of
+# TeXShop; the probe tries each of them.
 menu = menu_path.read_text(encoding='utf-8')
-start = menu.index('<menu key="submenu" title="Magnification"')
-submenu = menu[start:menu.index('</menu>', start)]
-actions = sorted(set(re.findall(r'<action selector="([^"]+)"', submenu)))
-helper = body(panel, 'static inline BOOL TSIsPreviewMagnificationAction(SEL _Nullable action)')
-kept = sorted(set(re.findall(r'@selector\(([^)]+)\)', helper)))
-if actions != kept:
-    sys.exit(f'FAIL: Preview › Magnification has {actions}, the panels keep {kept}')
-print(f'PASS: the panels keep the {len(actions)} commands of Preview › Magnification')
+start = menu.index('<menu key="submenu" title="Preview"')
+depth = 0
+for m in re.finditer(r'<menu\b|</menu>', menu[start:]):
+    depth += 1 if m.group(0) == '<menu' else -1
+    if depth == 0:
+        submenu = menu[start:start + m.end()]
+        break
+actions = set(re.findall(r'<action selector="([^"]+)" target="-1"', submenu)) - {'changeImageCopyType:'}
+helper = body(panel, 'static inline BOOL TSIsPreviewMagnificationAction(SEL _Nullable action)') + \
+    body(panel, 'static inline BOOL TSIsPreviewMenuAction(SEL _Nullable action)')
+kept = set(re.findall(r'@selector\(([^)]+)\)', helper)) | set(re.findall(r'"([A-Za-z]+:)"', helper))
+tried = set(re.findall(r'\{"([A-Za-z]+:)", \d+, "', Path(__file__).read_text(encoding='utf-8')))
+if not (actions == kept == tried):
+    sys.exit(f'FAIL: the Preview menu has {sorted(actions)}, the panels keep {sorted(kept)}, the probe tries {sorted(tried)}')
+print(f'PASS: the panels keep the {len(actions)} commands of the Preview menu but the copy format, and the probe tries each')
 
 result = probe(panel, source, output)
 if result.returncode != 0:
     print(result.stdout + result.stderr)
     if not probe_check_failed(result):
         broken(f'the probe stopped without a failed check (status {result.returncode})')
-    sys.exit('FAIL: Preview › Magnification in the Experiment panels')
-print('PASS: in the Experiment panels Preview › Magnification is off in the source and zooms the output, never the document behind')
+    sys.exit('FAIL: the Preview menu in the Experiment panels')
+print('PASS: in the Experiment panels the Preview menu is off in the source, zooms the output, and never reaches the document behind')
 
 mutations = {
-    'source command on': ('source', 'return ! TSIsPreviewMagnificationAction(item.action);', 'return YES;'),
+    'source command on': ('source', 'return ! TSIsPreviewMenuAction(item.action);', 'return YES;'),
     'source panel not followed': ('source', 'TSFollowWindowWithResponder(self.window, self.sourceResponder);', ''),
     'source panel left behind': ('source', 'TSLeaveWindowResponder(self.window, self.sourceResponder);\n    [super viewWillMoveToWindow', '[super viewWillMoveToWindow'),
     'a command not kept': ('panel', ' || action == @selector(zoomToContent:)', ''),
+    'Next Page not kept': ('panel', '"previousPage:", "nextPage:", ', '"previousPage:", '),
+    'source ignores none': ('source', 'return TSResolvePreviewMenuAction(self, action) || ', 'return '),
+    'output ignores none': ('output', 'return TSResolvePreviewMenuAction(self, action) || ', 'return '),
     'output Zoom In not kept': ('output', '- (void)zoomIn:(nullable id)sender { [self.output zoomIn:sender]; }\n', ''),
     'output Zoom to Content swapped': ('output', '[self.output zoomToContentWidthOnly:NO]; }', '[self.output zoomToContentWidthOnly:YES]; }'),
-    'output size on': ('output', 'if (item.action == @selector(changePDFViewSize:))\n        return NO;', ''),
-    'output without output on': ('output', '    return output.document != nil;\n}\n@end', '    return YES;\n}\n@end'),
+    'output commands on': ('output', '    return ! TSIsPreviewMenuAction(item.action);\n}', '    return YES;\n}'),
+    'output without output on': ('output', 'zoomToContentWidth:))\n        return output.document != nil;', 'zoomToContentWidth:))\n        return YES;'),
     'output view zooms with no output': ('output', 'return self.document != nil && self.canZoomIn;', 'return self.canZoomIn;'),
     'output panel ignores the limit': ('output', 'return [output validateMenuItem:item];', 'return output.document != nil;'),
     'output panel not followed': ('output', 'TSFollowWindowWithResponder(self.window, self.outputResponder);', ''),

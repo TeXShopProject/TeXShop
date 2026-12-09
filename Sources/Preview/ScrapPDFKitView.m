@@ -70,9 +70,10 @@ static const NSInteger TSExperimentToolCount = 4;
 
 // The keyboard of the output panel can be on the panel itself, as when it first opens, or on a button
 // of its toolbar. Commands would then go on past the panel to the document behind it: Bigger and
-// Smaller to its source, the commands of Preview › Magnification to its Preview. This responder
-// comes after the panel (TSExperimentPanelResponder.h) and zooms the output instead. The output has
-// no magnification that follows the window, so the magnifications of Preview › Magnification are off.
+// Smaller to its source, the commands of the Preview menu to its Preview. This responder comes after
+// the panel (TSExperimentPanelResponder.h) and zooms the output instead. The output has no
+// magnification that follows the window, so the magnifications of Preview › Magnification are off,
+// as are the other commands of the Preview menu.
 @interface TSExperimentOutputResponder : NSResponder <NSFontChanging, NSMenuItemValidation>
 @property (nonatomic, weak, nullable) ScrapPDFKitView *output;
 @end
@@ -89,16 +90,20 @@ static const NSInteger TSExperimentToolCount = 4;
 - (void)zoomOut:(nullable id)sender { [self.output zoomOut:sender]; }
 - (void)zoomToContent:(nullable id)sender { [self.output zoomToContentWidthOnly:NO]; }
 - (void)zoomToContentWidth:(nullable id)sender { [self.output zoomToContentWidthOnly:YES]; }
-- (void)changePDFViewSize:(nullable id)sender { }
+
++ (BOOL)resolveInstanceMethod:(SEL)action
+{
+    return TSResolvePreviewMenuAction(self, action) || [super resolveInstanceMethod:action];
+}
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
-    if (item.action == @selector(changePDFViewSize:))
-        return NO;
     ScrapPDFKitView *output = self.output;
     if (item.action == @selector(zoomIn:) || item.action == @selector(zoomOut:))
         return [output validateMenuItem:item];
-    return output.document != nil;
+    if (item.action == @selector(zoomToContent:) || item.action == @selector(zoomToContentWidth:))
+        return output.document != nil;
+    return ! TSIsPreviewMenuAction(item.action);
 }
 @end
 
