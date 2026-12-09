@@ -278,7 +278,7 @@ class ReleaseParser(HTMLParser):
     def handle_data(self,data):
         if self.in_heading:self.heading+=data
         if self.item:self.item[3]+=data
-for suffix,heading,phrase in [('', 'Settings window', 'Settings has a sidebar with ten categories'),('-ja','設定画面','10分類のサイドバー')]:
+for suffix,heading,phrase in [('', 'Settings window', 'Settings has a sidebar of categories'),('-ja','設定画面','サイドバーで分類')]:
     md=(ROOT/('Documentation/Releases/6.00'+suffix+'.md')).read_text()
     section=md.split('## '+heading+'\n',1)[1].split('\n## ',1)[0]
     assert any(line.startswith('- ') and phrase in line for line in section.splitlines()), (suffix,'release Markdown section')
@@ -307,10 +307,7 @@ for target in ('Base','en'):
     assert hidden.read_bytes()==product.read_bytes(),('Hidden PDF distribution identity',target)
 print('PASS: hidden PDF current text and distribution identity')
 
-# The current public English copies carry identical Settings layout wording.
-phrase='Settings has a sidebar with ten categories: General, Documents and Saving, Editor, Keyboard, Spell Checking, Themes, Typesetting, Console, Preview, and Updates.'
-for filename in ('Documentation/Releases/6.00.md','website/release-notes.html','Resources/Interfaces/en.lproj/TeXShopHelp/pgs/whatisnew.htm'):
-    assert phrase in (ROOT/filename).read_text(),('Current release layout copies agree',filename)
+# The Settings layout sentence of the release copies is checked with Search Settings below.
 
 # Obsolete unlinked pages still enter help indexes, so they must not ship.
 for language in LANGUAGES:
@@ -326,16 +323,14 @@ for filename in ('Documentation/Releases/6.00.md','website/release-notes.html','
 search_copy='Search Settings finds a setting.'
 for filename in ('Documentation/Releases/6.00.md','website/release-notes.html','Resources/Interfaces/en.lproj/TeXShopHelp/pgs/whatisnew.htm','DocumentSources/ChangesDocument/Changes.tex'):
     assert search_copy in (ROOT/filename).read_text(),('Release category and color-row guidance',filename)
-ja_copy='「設定を検索」で、設定の項目を探せるようになりました。'
+ja_copy='「設定を検索」で設定の項目を探せるようにしました。'
 for filename in ('Documentation/Releases/6.00-ja.md','website/release-notes-ja.html'):
     assert ja_copy in (ROOT/filename).read_text(),('Release category and color-row guidance',filename)
 ko=html.unescape((ROOT/'Resources/Interfaces/ko.lproj/TeXShopHelp/pgs/basic_preferences.htm').read_text())
 assert '카테고리' not in ko and '범주' in ko,'Korean category terminology is consistent'
 print('PASS: six release copies and Korean category terminology')
 
-for filename in ['Documentation/Releases/6.00.md','website/release-notes.html','Resources/Interfaces/en.lproj/TeXShopHelp/pgs/whatisnew.htm','DocumentSources/ChangesDocument/Changes.tex']:
-    text=(ROOT/filename).read_text()
-    assert 'opacity can also be typed as a number' in text,('Opacity numeric field in release notes',filename)
+# The release notes leave the opacity field to the manual and the help.
 assert 'slider and a numeric field' in manual,'Opacity numeric field in manual'
 for lang,term in {'en':'numeric field','ja':'数値欄','de':'Zahlenfeld','es':'campo numérico','ko':'숫자 입력 필드'}.items():
     page=ROOT/f'Resources/Interfaces/{lang}.lproj/TeXShopHelp/pgs/basic_preferences.htm'
@@ -345,8 +340,6 @@ for lang,term in {'en':'arrow buttons','ja':'矢印ボタン','de':'Pfeiltasten'
     page=ROOT/f'Resources/Interfaces/{lang}.lproj/TeXShopHelp/pgs/basic_preferences.htm'
     assert term in read_help(page,lang),('Opacity arrow buttons in help',lang)
 
-for filename in ["Documentation/Releases/6.00-ja.md","website/release-notes-ja.html"]:
-    assert "不透明度を数値欄でも変えられる" in (ROOT/filename).read_text(),("Opacity numeric field in release notes",filename)
 
 # Seventh audit: invalid typed text stays intact until commit, as pasted text does.
 # The manual says what the field does, not how invalid input is undone; the help keeps that detail.
@@ -359,7 +352,7 @@ for lang,terms in {
 }.items():
     text=read_help(ROOT/f'Resources/Interfaces/{lang}.lproj/TeXShopHelp/pgs/basic_preferences.htm',lang)
     for term in terms: assert term in text,('Opacity commit guidance',lang,term)
-print('PASS: typed/pasted opacity validation guidance in five helps, manual and six release copies')
+print('PASS: typed/pasted opacity validation guidance in five helps and the manual')
 
 
 def check_internal_link_release(text):

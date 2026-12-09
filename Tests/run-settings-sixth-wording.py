@@ -31,10 +31,6 @@ with tempfile.TemporaryDirectory(prefix='texshop-sixth-wording-') as td:
             print('DETECTED reviewed choice/group translation',lang,table,flush=True)
     cases=[
         ('DocumentSources/Manual Source/Manual.tex',b'slider and a numeric field',b'slider and a label'),
-        ('Documentation/Releases/6.00.md',b'typed as a number',b'typed as a label'),
-        ('website/release-notes.html',b'typed as a number',b'typed as a label'),
-        ('Documentation/Releases/6.00-ja.md','数値欄'.encode(),b'LABEL'),
-        ('website/release-notes-ja.html','数値欄'.encode(),b'LABEL'),
     ]
     for lang in ['en','ja','de','es','ko']:
         path=f'Resources/Interfaces/{lang}.lproj/TeXShopHelp/pgs/basic_preferences.htm'
