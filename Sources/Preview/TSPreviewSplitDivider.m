@@ -971,6 +971,20 @@ static const double TSSplitGripContrast = 3;
         self.hidden = YES;
         return;
     }
+    // Parts side by side in a window whose content runs under the toolbar: the band starts below the
+    // toolbar, so that its rounded corners do not show through the title bar and the toolbar (#93).
+    CGFloat top = 0;
+    if (splitView.isVertical && (splitView.window.styleMask & NSWindowStyleMaskFullSizeContentView))
+        top = MIN(MAX(0, splitView.safeAreaInsets.top), NSHeight(band));
+    if (top > 0) {
+        if (splitView.isFlipped)
+            band.origin.y += top;
+        band.size.height -= top;
+        if (NSHeight(band) <= 0) {
+            self.hidden = YES;
+            return;
+        }
+    }
     // The mark reaches into the parts by the radius of their corners, for the rounded corners at the ends.
     band = splitView.isVertical ? NSInsetRect(band, -TSSplitDividerMarkCorner, 0) : NSInsetRect(band, 0, -TSSplitDividerMarkCorner);
     NSRect frame = [superview convertRect:band fromView:splitView];

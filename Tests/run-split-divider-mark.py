@@ -9,7 +9,8 @@ parts of many colors, read back as raw pixels. It is drawn again when a source o
 its colors changed. The split views are real NSSplitViews with TSPreviewSplitDivider in windows that
 are never ordered on screen. The mark follows the divider when it moves, when the split turns side by
 side, when the window changes its size and when the split view moves to another view; it hides while
-a part is hidden and takes no clicks. The single window's hookup, and where the source and the
+a part is hidden and takes no clicks. In a window whose content runs under the toolbar, the divider
+of parts side by side starts below the toolbar, so that none of it shows through the title bar. The single window's hookup, and where the source and the
 Preview tell their colors, are checked in the sources.
 """
 import argparse, os, re, subprocess, sys, tempfile
@@ -48,6 +49,7 @@ MUTATIONS = {
                           '    if (self.superview == nil)\n        [superview addSubview:self positioned:NSWindowAbove relativeTo:splitView];\n'),
     'under-the-parts': ('TSPreviewSplitDivider.m', 'positioned:NSWindowAbove relativeTo:splitView];\n    NSRect first', 'positioned:NSWindowBelow relativeTo:splitView];\n    NSRect first'),
     'full-no-mark': ('TSFullSplitDivider.m', '        _mark = [[TSSplitDividerMark alloc] initWithSplitView:splitView];\n', ''),
+    'under-the-toolbar': ('TSPreviewSplitDivider.m', '        top = MIN(MAX(0, splitView.safeAreaInsets.top), NSHeight(band));\n', ''),
     'mark-left-behind': ('TSPreviewSplitDivider.m', '    [_mark removeFromSuperview];\n    [_settleTimer invalidate];\n', '    [_settleTimer invalidate];\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -493,6 +495,67 @@ int main(int argc, char **argv) { @autoreleasepool {
         // Gone with the divider.
         Check(leftMark != nil && leftMark.superview == nil, [(vertical.boolValue ? @"side by side" : @"top and bottom") stringByAppendingString:@": the mark goes away with the divider"]);
         [keptWindow close];
+    }
+    // In a window whose content runs under the toolbar, the divider of parts side by side starts below
+    // the toolbar, with its rounded corners there, so that none of it shows through the title bar and the
+    // toolbar; parts one above the other keep the mark across the whole width (#93).
+    for (NSNumber *vertical in @[@YES, @NO]) {
+        BOOL v = vertical.boolValue;
+        NSString *kind = v ? @"side by side" : @"top and bottom";
+        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 600)
+                                                       styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
+                                                         backing:NSBackingStoreBuffered defer:NO];
+        window.releasedWhenClosed = NO;
+        window.toolbar = [[NSToolbar alloc] initWithIdentifier:@"TSSplitDividerMarkTest"];
+        NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 700, 600)];
+        window.contentView = container;
+        NSSplitView *split = [[NSSplitView alloc] initWithFrame:container.bounds];
+        split.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        split.vertical = v;
+        split.dividerStyle = NSSplitViewDividerStyleThick;
+        Part *one = [[Part alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)], *two = [[Part alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)];
+        one.color = two.color = NSColor.whiteColor;
+        [split addSubview:one]; [split addSubview:two];
+        [container addSubview:split];
+        [split adjustSubviews];
+        [container layoutSubtreeIfNeeded];
+        TSPreviewSplitDivider *divider = [[TSPreviewSplitDivider alloc] initWithSplitView:split];
+        [split setPosition:(v ? 320 : 300) ofDividerAtIndex:0];
+        CGFloat top = split.safeAreaInsets.top;
+        TSSplitDividerMark *mark = MarkOf(split);
+        NSRect b = Band(split);
+        Check(top > 10, [NSString stringWithFormat:@"%@: the content runs under a toolbar %.0f points high", kind, top]);
+        if (v) {
+            NSRect expected = NSMakeRect(NSMinX(b) - 10, NSMinY(b), NSWidth(b) + 20, NSHeight(b) - top);
+            Check(mark && !mark.isHidden && NSEqualRects(mark.frame, expected),
+                  [NSString stringWithFormat:@"%@: the mark starts below the toolbar (%@, not %@)", kind, NSStringFromRect(mark.frame), NSStringFromRect(expected)]);
+            // The rounded corners are just below the toolbar, and nothing of the band is under it.
+            NSColor *band = [TSSplitDividerMark bandColorBesideColors:@[NSColor.whiteColor, NSColor.whiteColor]];
+            NSBitmapImageRep *bitmap = Snapshot(container);
+            CGFloat below = NSMaxY(b) - top;
+            Check(Same(Pixel(bitmap, container, NSMakePoint(NSMinX(b) - 1, below - 1)), band) &&
+                  Same(Pixel(bitmap, container, NSMakePoint(NSMaxX(b) + 1, below - 1)), band) &&
+                  Same(Pixel(bitmap, container, NSMakePoint(NSMinX(b) - 1, below - 14)), NSColor.whiteColor),
+                  [kind stringByAppendingString:@": the corners of the parts are rounded off just below the toolbar"]);
+            int under = 0, clear = 0;
+            for (CGFloat y = below + 1; y < NSMaxY(b); y += 2)
+                for (CGFloat x = NSMinX(b) - 9.5; x < NSMaxX(b) + 10; x += 2) {
+                    under++;
+                    if (!Same(Pixel(bitmap, container, NSMakePoint(x, y)), band)) clear++;
+                }
+            Check(under > 0 && clear == under, [NSString stringWithFormat:@"%@: nothing of the band under the toolbar (%d of %d)", kind, clear, under]);
+            // It keeps below the toolbar as the divider moves and the window changes its size.
+            [split setPosition:200 ofDividerAtIndex:0];
+            [window setContentSize:NSMakeSize(760, 650)];
+            [container layoutSubtreeIfNeeded];
+            b = Band(split);
+            Check(NSEqualRects(MarkOf(split).frame, NSMakeRect(NSMinX(b) - 10, NSMinY(b), NSWidth(b) + 20, NSHeight(b) - split.safeAreaInsets.top)),
+                  [kind stringByAppendingString:@": the mark keeps below the toolbar as the divider and the window change"]);
+        } else {
+            Check(Over(split), [kind stringByAppendingString:@": the mark lies across the whole width"]);
+        }
+        divider = nil;
+        [window close];
     }
     if (failures) return 1;
     printf("PASS: %d checks\n", checks);
