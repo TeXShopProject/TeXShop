@@ -23,10 +23,10 @@
 2023
 2024
 2025
-2026
 209
 21
 213
+22
 23
 24
 25
@@ -141,6 +141,7 @@ alan
 alarming
 align
 all
+allow
 allowing
 allows
 almost
@@ -212,6 +213,7 @@ authors'
 automatic
 automatically
 automatically''
+automation
 autosave
 aux
 auxiliary
@@ -303,7 +305,6 @@ categories
 cause
 caused
 causes
-cells
 certainly
 chain
 chains
@@ -556,7 +557,6 @@ during
 dutch
 dvi
 dvipath
-dvips
 e
 each
 earlier
@@ -616,6 +616,7 @@ etc
 ethanphil4
 european
 even
+events
 eventually
 everything
 exact
@@ -654,7 +655,6 @@ extends
 extension
 extensions
 extra
-extract
 extracted
 extreme
 f
@@ -1352,7 +1352,6 @@ preliminary
 present
 preserve
 press
-pretext
 prevent
 prevented
 preview
@@ -1362,6 +1361,7 @@ previously
 primitive
 print
 printed
+privacy
 probably
 problem
 problems
@@ -1394,7 +1394,6 @@ provide
 provided
 provides
 ps
-ps2pdf
 pspath
 purpose
 push
@@ -1405,6 +1404,7 @@ quick
 quickly
 quit
 quitting
+quotation
 quoted
 r
 rails
@@ -1437,6 +1437,7 @@ recognize
 recommended
 recompiled
 recreate
+recreated
 rect
 rectangle
 red
@@ -1573,6 +1574,7 @@ seconds
 section
 sections
 secure
+security
 see
 seems
 seen
@@ -1671,7 +1673,6 @@ splits
 splitting
 spot
 spotlight
-spreadsheet
 stable
 stackoverflow
 standard
@@ -1916,7 +1917,6 @@ uwe
 v
 vague
 valid
-validate
 value
 values
 van

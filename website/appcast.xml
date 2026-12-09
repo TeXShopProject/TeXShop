@@ -189,13 +189,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - The default commands and the profiles write TeX options in the form each engine uses.
 - Help → TeX Live Documentation opens the current documents on the web, in every language.
 - Users of earlier versions also get the html engine that Help → HTML Commands needs.
-- The bundled ConTeXt macro that opened an old web page opens the TeX Live home page instead.
-- Bundled macros that run shell commands work with names of files and folders that have a space.
-- Paste Spreadsheet Cells works with any characters in the cells, such as Japanese.
-- Set Root File… works with any characters in the path of the root file.
-- Run LaTeX, dvips and ps2pdf works with TeX Live and Ghostscript, and shows a message when a step fails.
-- PreTeXt-Validate reports an invalid document.
-- Extract Pages from PDF… works with TeX Live 2026.
+- Improve the bundled macros.
 - TeXShop no longer comes with the inactive engines and other files that need programs TeX Live and macOS do not provide, such as jing.jar.
 - The Japanese help shows the backslash of TeX commands correctly.
 - Update the bundled zlib to 1.4 and the SyncTeX parser to 1.21.
@@ -383,13 +377,7 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - デフォルトのコマンドとプロファイルで、TeXのオプションを各エンジンの書き方に合わせました。
 - 「ヘルプ」→「TeX Liveドキュメント」が、どの言語でもオンラインの最新の文書を開くようになりました。
 - 以前の版から使っている場合も、「ヘルプ」→「HTMLコマンド」に必要なhtmlエンジンが入るようにしました。
-- 同梱のConTeXtマクロのうち、teTeXのページを開いていたものが、TeX Liveのホームページを開くようにしました。
-- TeXShopのシェルスクリプトを使う同梱のマクロが、空白を含むファイル名やフォルダ名でも動くようにしました。
-- 「Paste Spreadsheet Cells」が、日本語などどんな文字を含むセルでも動くようにしました。
-- 「Set Root File…」が、ルートファイルのパスにどんな文字があっても動くようにしました。
-- 「Run LaTeX, dvips and ps2pdf」がTeX LiveとGhostscriptで動くようにし、途中で失敗したときはメッセージを出すようにしました。
-- 「PreTeXt-Validate」は、正しくない文書であることを知らせます。
-- 「Extract Pages from PDF…」が TeX Live 2026 で動くようになりました。
+- 同梱のマクロを改善しました。
 - TeX LiveとmacOSにないプログラムが必要な非アクティブなエンジンなどのファイル（jing.jarなど）を同梱しないようにしました。
 - 日本語のヘルプでTeXの命令のバックスラッシュが円記号になる問題を修正しました。
 - 同梱するzlibを1.4、SyncTeXパーサーを1.21に更新しました。
@@ -413,6 +401,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 62QSkP5cwFVKKxe3V7+eEYTn0l2e/NRQXXO4zqUct47Fqic3zz0WSYBrSad1Nl+sUM7pa67wokuPnFOWRezRBQ==
-length: 58147
+edSignature: sdbsXAVZnVEGRG5kbO2JC+bstZab9Z1HEXzXkVVLDHZxFmJomEUipdpgkPVb4cabvANh1zizzTExc3+XMe02Dg==
+length: 56779
 -->
