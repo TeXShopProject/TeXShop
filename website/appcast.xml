@@ -189,7 +189,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - The default commands and the profiles write TeX options in the form each engine uses.
 - Help → TeX Live Documentation opens the current documents on the web, in every language.
 - Users of earlier versions also get the html engine that Help → HTML Commands needs.
-- Improve the bundled macros.
+- Several bundled macros work better.
 - TeXShop no longer comes with the inactive engines and other files that need programs TeX Live and macOS do not provide, such as jing.jar.
 - The Japanese help shows the backslash of TeX commands correctly.
 - Update the bundled zlib to 1.4 and the SyncTeX parser to 1.21.
@@ -377,7 +377,7 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - デフォルトのコマンドとプロファイルで、TeXのオプションを各エンジンの書き方に合わせました。
 - 「ヘルプ」→「TeX Liveドキュメント」が、どの言語でもオンラインの最新の文書を開くようになりました。
 - 以前の版から使っている場合も、「ヘルプ」→「HTMLコマンド」に必要なhtmlエンジンが入るようにしました。
-- 同梱のマクロを改善しました。
+- 同梱のマクロの挙動を改善しました。
 - TeX LiveとmacOSにないプログラムが必要な非アクティブなエンジンなどのファイル（jing.jarなど）を同梱しないようにしました。
 - 日本語のヘルプでTeXの命令のバックスラッシュが円記号になる問題を修正しました。
 - 同梱するzlibを1.4、SyncTeXパーサーを1.21に更新しました。
@@ -401,6 +401,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: sdbsXAVZnVEGRG5kbO2JC+bstZab9Z1HEXzXkVVLDHZxFmJomEUipdpgkPVb4cabvANh1zizzTExc3+XMe02Dg==
-length: 56779
+edSignature: 489dp8vULs2JQLuOJlYSSLVZlk8hmO2qRiL4Qv76tbUwDhtwGgxCiDD/9vHo17UYj9pjpLHTZqQZodQv4omoDA==
+length: 56796
 -->
