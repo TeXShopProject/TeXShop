@@ -51,6 +51,7 @@ MUTATIONS = {
     'full-no-mark': ('TSFullSplitDivider.m', '        _mark = [[TSSplitDividerMark alloc] initWithSplitView:splitView];\n', ''),
     'under-the-toolbar': ('TSPreviewSplitDivider.m', '        top = MIN(MAX(0, splitView.safeAreaInsets.top), NSHeight(band));\n', ''),
     'placed-too-early': ('TSPreviewSplitDivider.m', '        [self performSelector:@selector(placeAfterWindowLayout) withObject:nil afterDelay:0 inModes:@[NSRunLoopCommonModes]];\n', ''),
+    'put-back': ('TSPreviewSplitDivider.m', '    if (self.superview == nil)\n        return;\n    [self.window layoutIfNeeded];\n', '    [self.window layoutIfNeeded];\n'),
     'toolbar-unwatched': ('TSPreviewSplitDivider.m', '        [window addObserver:self forKeyPath:@"contentLayoutRect" options:0 context:TSSplitDividerMarkLayoutContext];\n        self.watchesWindow = YES;\n', ''),
     'mark-left-behind': ('TSPreviewSplitDivider.m', '    [_mark removeFromSuperview];\n    [_settleTimer invalidate];\n', '    [_settleTimer invalidate];\n'),
 }
@@ -599,6 +600,41 @@ int main(int argc, char **argv) { @autoreleasepool {
         }
         divider = nil;
         [window close];
+    }
+    // A mark taken away with its divider while the window still has to be laid out after the toolbar
+    // changed is not put back.
+    {
+        TSSplitDividerMark *gone = nil;
+        NSWindow *keptWindow = nil;
+        NSSplitView *keptSplit = nil;
+        @autoreleasepool {
+            NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 600)
+                                                           styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
+                                                             backing:NSBackingStoreBuffered defer:NO];
+            window.releasedWhenClosed = NO;
+            window.toolbar = [[NSToolbar alloc] initWithIdentifier:@"TSSplitDividerMarkGoneTest"];
+            NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 700, 600)];
+            window.contentView = container;
+            NSSplitView *split = [[NSSplitView alloc] initWithFrame:container.bounds];
+            split.vertical = YES;
+            split.dividerStyle = NSSplitViewDividerStyleThick;
+            Part *one = [[Part alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)], *two = [[Part alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)];
+            one.color = two.color = NSColor.whiteColor;
+            [split addSubview:one]; [split addSubview:two];
+            [container addSubview:split];
+            [split adjustSubviews];
+            TSPreviewSplitDivider *divider = [[TSPreviewSplitDivider alloc] initWithSplitView:split];
+            [split setPosition:320 ofDividerAtIndex:0];
+            gone = MarkOf(split);
+            window.toolbar.visible = NO;
+            divider = nil;
+            keptWindow = window;
+            keptSplit = split;
+        }
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+        Check(gone != nil && gone.superview == nil && MarkOf(keptSplit) == nil,
+              @"a mark taken away with its divider is not put back after the toolbar changes");
+        [keptWindow close];
     }
     if (failures) return 1;
     printf("PASS: %d checks\n", checks);

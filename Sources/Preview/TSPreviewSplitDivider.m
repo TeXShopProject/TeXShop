@@ -946,6 +946,9 @@ static const double TSSplitGripContrast = 3;
 
 - (void)placeAfterWindowLayout
 {
+    // A mark taken away with its divider is not put back.
+    if (self.superview == nil)
+        return;
     [self.window layoutIfNeeded];
     [self place];
 }
