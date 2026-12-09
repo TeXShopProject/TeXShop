@@ -3,6 +3,27 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
+      <title>TeXShop 6.01 beta-1</title>
+      <pubDate>Wed, 09 Dec 2026 15:35:53 +0000</pubDate>
+      <sparkle:version>3923</sparkle:version>
+      <sparkle:shortVersionString>6.01 beta-1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
+      <sparkle:channel>prerelease</sparkle:channel>
+      <description xml:lang="en" sparkle:format="markdown">This is the first **beta** of TeXShop 6.01, for testing before the release. TeXShop 6.00 remains the current release. Please keep a copy of 6.00 if you depend on TeXShop for daily work.
+
+## Installation
+
+If you use TeXShop 6.00 with Settings → Updates → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.01-beta-1.zip`, extract it, and copy `TeXShop.app` to Applications (replacing 6.00), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+
+## Changes since 6.00
+
+- While the Preview has the keyboard, Source › Font › Bigger and Smaller zoom the PDF in and out, as Zoom In and Zoom Out do. Suggested by Peter Dyballa.
+- In the single window of the source and the Preview, and in a Preview split side by side, the divider starts below the toolbar, so that its rounded end no longer shows through the title bar. In the single window the line in the toolbar between the source and the Preview meets the edge of the Preview's background, and once a page scrolls under the toolbar that background covers the whole toolbar instead of starting partway down. Reported by [MaartenS11](https://github.com/MaartenS11) ([#93](https://github.com/TeXShopProject/TeXShop/issues/93)).
+- In the Experiment, the commands of the Preview menu, such as Next Page and the zooms, no longer change the document window behind the panels. In the preview panel, Zoom In, Zoom Out, Zoom to Content and Zoom to Content Width zoom the panel, and Back and Forward go through its pages while its PDF has the keyboard; the other commands, except Copy Format, are dimmed in both panels.</description>
+      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-beta.1</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.01-beta.1/TeXShop-6.01-beta-1.zip" length="78084900" type="application/octet-stream" sparkle:edSignature="cl/M+Zg0y3/Lq640SF0MFF1Q26svbeKpN4hnIVPhqS3M5PKLkLzUH/j/7SpreUz7GX2WjVlbZP/BcrTapXvIAQ=="></enclosure>
+    </item>
+    <item>
       <title>TeXShop 6.00</title>
       <pubDate>Tue, 08 Dec 2026 17:05:30 +0000</pubDate>
       <sparkle:version>3853</sparkle:version>
@@ -401,6 +422,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: zU/qSLshDi0dy2LuU7Cc5HVB7UxXhisod1dpiLOGhelJKfR5srgjhIQkNp6b3wKY4Vf0WRe5M4ozvqEdW3gbCA==
-length: 56717
+edSignature: LCWfLCHplhjkpOFMz5bCCtBFhd5sRzB/TwM+Mbc4txiceeEG1LhDAz9ACPfJjC0OL63+xK8gtvyd5sy+XxQOCA==
+length: 59382
 -->

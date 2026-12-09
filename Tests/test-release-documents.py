@@ -20,11 +20,12 @@ ROOT = Path(__file__).resolve().parents[1]
 def plain_markdown(text):
     text = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', text).replace('`', '').replace('**', '')
     text = re.sub(r'\\([\[\]])', r'\1', text)
-    return re.sub(r'\s+', ' ', text).strip()
+    return re.sub(r'\s+', ' ', text).strip().replace('’', "'")
 
 
 def plain_html(text):
-    return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', text)))
+    # Apostrophes count alike, typographic or straight, in the notes and on the pages.
+    return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', text))).replace('’', "'")
 
 
 class ReleaseDocuments(unittest.TestCase):
@@ -35,6 +36,8 @@ class ReleaseDocuments(unittest.TestCase):
         copies = {
             'Documentation/Releases/6.00.md': ['website/release-notes.html'],
             'Documentation/Releases/6.00-ja.md': ['website/release-notes-ja.html'],
+            'Documentation/Releases/6.01.md': ['website/release-notes.html'],
+            'Documentation/Releases/6.01-ja.md': ['website/release-notes-ja.html'],
         }
         for notes, pages in copies.items():
             items = [plain_markdown(line[2:]) for line in (ROOT / notes).read_text().splitlines() if line.startswith('- ')]
