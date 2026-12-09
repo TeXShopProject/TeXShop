@@ -935,9 +935,7 @@ its
 itself
 iv
 japanese
-jar
 jeff
-jing
 job
 john
 jpeg
@@ -1702,6 +1700,7 @@ students
 stupid
 style
 sub
+subdirectory
 subfolder
 subfolders
 submenu
@@ -1762,6 +1761,7 @@ taught
 tcsh
 teaching
 team
+technique
 tell
 telling
 tells
