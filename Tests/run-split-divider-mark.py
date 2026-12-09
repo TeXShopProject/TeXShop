@@ -21,8 +21,8 @@ MUTATIONS = {
     'no-mark': ('TSPreviewSplitDivider.m', '        _mark = [[TSSplitDividerMark alloc] initWithSplitView:splitView];\n', ''),
     'mark-stays': ('TSPreviewSplitDivider.m', '        [center addObserver:self selector:@selector(partDidChange:) name:NSViewFrameDidChangeNotification object:part];\n', ''),
     'resize-unwatched': ('TSPreviewSplitDivider.m', '        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(partDidChange:)\n                                                   name:NSSplitViewDidResizeSubviewsNotification object:splitView];\n', ''),
-    'superview-unwatched': ('TSPreviewSplitDivider.m', '    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext)\n        [self place];\n', '    if (context == TSSplitDividerMarkSuperviewContext)\n        return;\n    if (context == TSSplitDividerMarkHiddenContext)\n        [self place];\n'),
-    'hidden-unwatched': ('TSPreviewSplitDivider.m', '    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext)\n        [self place];\n', '    if (context == TSSplitDividerMarkHiddenContext)\n        return;\n    if (context == TSSplitDividerMarkSuperviewContext)\n        [self place];\n'),
+    'superview-unwatched': ('TSPreviewSplitDivider.m', '    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext || context == TSSplitDividerMarkLayoutContext)\n        [self place];\n', '    if (context == TSSplitDividerMarkSuperviewContext)\n        return;\n    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkLayoutContext)\n        [self place];\n'),
+    'hidden-unwatched': ('TSPreviewSplitDivider.m', '    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext || context == TSSplitDividerMarkLayoutContext)\n        [self place];\n', '    if (context == TSSplitDividerMarkHiddenContext)\n        return;\n    if (context == TSSplitDividerMarkSuperviewContext || context == TSSplitDividerMarkLayoutContext)\n        [self place];\n'),
     'shown-when-folded': ('TSPreviewSplitDivider.m', '        if (part.isHidden || [splitView isSubviewCollapsed:part])\n            show = NO;\n', ''),
     'takes-clicks': ('TSPreviewSplitDivider.m', '- (NSView *)hitTest:(NSPoint)point\n{\n    return nil;\n}\n', ''),
     'window-band': ('TSPreviewSplitDivider.m', '    NSColor *bandColor = [TSSplitDividerMark bandColorBesideColors:colors];\n', '    NSColor *bandColor = NSColor.windowBackgroundColor;\n'),
@@ -50,6 +50,7 @@ MUTATIONS = {
     'under-the-parts': ('TSPreviewSplitDivider.m', 'positioned:NSWindowAbove relativeTo:splitView];\n    NSRect first', 'positioned:NSWindowBelow relativeTo:splitView];\n    NSRect first'),
     'full-no-mark': ('TSFullSplitDivider.m', '        _mark = [[TSSplitDividerMark alloc] initWithSplitView:splitView];\n', ''),
     'under-the-toolbar': ('TSPreviewSplitDivider.m', '        top = MIN(MAX(0, splitView.safeAreaInsets.top), NSHeight(band));\n', ''),
+    'toolbar-unwatched': ('TSPreviewSplitDivider.m', '        [window addObserver:self forKeyPath:@"contentLayoutRect" options:0 context:TSSplitDividerMarkLayoutContext];\n', ''),
     'mark-left-behind': ('TSPreviewSplitDivider.m', '    [_mark removeFromSuperview];\n    [_settleTimer invalidate];\n', '    [_settleTimer invalidate];\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -551,6 +552,22 @@ int main(int argc, char **argv) { @autoreleasepool {
             b = Band(split);
             Check(NSEqualRects(MarkOf(split).frame, NSMakeRect(NSMinX(b) - 10, NSMinY(b), NSWidth(b) + 20, NSHeight(b) - split.safeAreaInsets.top)),
                   [kind stringByAppendingString:@": the mark keeps below the toolbar as the divider and the window change"]);
+            // Showing or hiding the toolbar changes the band under it with no change of any frame: the mark
+            // follows at once, both ways.
+            int followed = 0, toggles = 0;
+            CGFloat before = split.safeAreaInsets.top;
+            for (NSNumber *shown in @[@NO, @YES, @NO, @YES]) {
+                toggles++;
+                window.toolbar.visible = shown.boolValue;
+                [window layoutIfNeeded];
+                b = Band(split);
+                if (NSEqualRects(MarkOf(split).frame, NSMakeRect(NSMinX(b) - 10, NSMinY(b), NSWidth(b) + 20, NSHeight(b) - split.safeAreaInsets.top))
+                    && !MarkOf(split).isHidden)
+                    followed++;
+                if (!shown.boolValue && !(split.safeAreaInsets.top < before))
+                    followed = -99;
+            }
+            Check(followed == toggles, [NSString stringWithFormat:@"%@: the mark follows when the toolbar is hidden and shown (%d of %d)", kind, followed, toggles]);
         } else {
             Check(Over(split), [kind stringByAppendingString:@": the mark lies across the whole width"]);
         }

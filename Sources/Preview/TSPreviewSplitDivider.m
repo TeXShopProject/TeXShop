@@ -768,10 +768,14 @@ static const CGFloat TSSplitDividerMarkCorner = 10;
 // The split view watched for a move to another view: when the sides of the single window are switched,
 // the split view of the Preview moves to another view at the same size, and no part changes its frame.
 @property (strong) NSSplitView *watchedSplitView;
+// Whether the mark watches the content layout rectangle of its window: when the toolbar is shown or
+// hidden, the band under it changes with no change of any frame (#93).
+@property BOOL watchesWindow;
 @end
 
 static void *TSSplitDividerMarkHiddenContext = &TSSplitDividerMarkHiddenContext;
 static void *TSSplitDividerMarkSuperviewContext = &TSSplitDividerMarkSuperviewContext;
+static void *TSSplitDividerMarkLayoutContext = &TSSplitDividerMarkLayoutContext;
 
 
 // The colors a part shows: those of the first view in it that tells them, or else the background of
@@ -907,10 +911,31 @@ static const double TSSplitGripContrast = 3;
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
 {
-    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext)
+    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext || context == TSSplitDividerMarkLayoutContext)
         [self place];
     else
         [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+}
+
+// The window is watched while the mark is in it. A window that goes away takes its views out first,
+// while it still is their window.
+- (void)viewWillMoveToWindow:(nullable NSWindow *)newWindow
+{
+    if (self.watchesWindow && self.window) {
+        [self.window removeObserver:self forKeyPath:@"contentLayoutRect" context:TSSplitDividerMarkLayoutContext];
+        self.watchesWindow = NO;
+    }
+    [super viewWillMoveToWindow:newWindow];
+}
+
+- (void)viewDidMoveToWindow
+{
+    [super viewDidMoveToWindow];
+    NSWindow *window = self.window;
+    if (window && !self.watchesWindow) {
+        [window addObserver:self forKeyPath:@"contentLayoutRect" options:0 context:TSSplitDividerMarkLayoutContext];
+        self.watchesWindow = YES;
+    }
 }
 
 - (void)partDidChange:(NSNotification *)notification
