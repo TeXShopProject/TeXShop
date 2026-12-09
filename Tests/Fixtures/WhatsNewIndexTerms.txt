@@ -80,7 +80,6 @@
 72
 74
 75
-76
 78
 8
 82
@@ -92,7 +91,6 @@
 86a
 9
 90
-94
 a
 a11y
 ability
@@ -264,7 +262,6 @@ bin
 bindings
 bit
 blue
-bold
 bookmarksnumbered
 books
 both
@@ -309,6 +306,7 @@ cause
 caused
 causes
 cells
+certainly
 chain
 chains
 change
@@ -431,7 +429,6 @@ country
 counts
 couple
 course
-cover
 covering
 crash
 crashed
@@ -907,6 +904,7 @@ integer
 integers
 intel
 intelligence
+intend
 intended
 interaction
 interactive
@@ -995,6 +993,7 @@ leftarrow
 legacy
 lemmas
 length
+less
 lesson
 let
 letters
@@ -1286,6 +1285,7 @@ party
 pass
 passes
 password
+passwords
 past
 paste
 path
@@ -1349,7 +1349,6 @@ preface
 prefer
 preference
 preferences
-preferred
 preliminary
 present
 preserve
@@ -1568,12 +1567,12 @@ scrolled
 scrolling
 scrolls
 search
-searches
 searching
 second
 seconds
 section
 sections
+secure
 see
 seems
 seen
@@ -1651,6 +1650,7 @@ smith
 smooth
 so
 software
+solve
 some
 someone
 something
@@ -1696,7 +1696,6 @@ strange
 strike
 strikeout
 string
-strings
 struggle
 students
 stupid
@@ -1712,6 +1711,7 @@ substantial
 substitute
 subtab
 subtle
+subviews
 succeeds
 such
 suddenly
