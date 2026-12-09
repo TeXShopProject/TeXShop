@@ -47,6 +47,7 @@
 #import "MyPDFKitView.h"
 #import "TSAnnotationGuard.h"
 #import "TSContentZoom.h"
+#import "TSZoomSteps.h"
 #import "TSExternalPDFReload.h"
 #import "TSPreviewHorizontalPosition.h"
 #import "TSPreviewScrollerKeeper.h"
@@ -997,6 +998,7 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
 
 		}
     [myStepper setMaxValue:PDF_MAX_SCALE];
+    [smyStepper setMaxValue:PDF_MAX_SCALE];
     [myStepper1 setMaxValue:PDF_MAX_SCALE];
 }
 
@@ -3015,38 +3017,25 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 // changed by Terada (until this line)
 }
 
+// Zoom In and Zoom Out go to the next magnification of TSZoomSteps.h.
 - (void)zoomIn: sender
 {
-    
-  
-	
-	NSInteger	scale;
-	
-// changed by Terada (from this line)
-	scale = lround(self.scaleFactor * 100.0);
-// changed by Terada (until this line)
-	scale = scale + 10;
-	if (scale > PDF_MAX_SCALE)
-		scale = PDF_MAX_SCALE;
-	scaleMag = scale;
-	[myScale setIntegerValue:scale];
-    [smyScale setIntegerValue:scale];
-	[self changeScale: self];
+	[self zoomToStep: TSZoomStep(self.scaleFactor * 100.0, 1, 20, PDF_MAX_SCALE)];
 }
 
 - (void)zoomOut: sender
 {
-	NSInteger	scale;
-	
-// changed by Terada (from this line)
-	scale = lround(self.scaleFactor * 100.0);
-// changed by Terada (until this line)
-	scale = scale - 10;
-	if (scale< 20)
-		scale = 20;
+	[self zoomToStep: TSZoomStep(self.scaleFactor * 100.0, -1, 20, PDF_MAX_SCALE)];
+}
+
+- (void)zoomToStep: (NSInteger)scale
+{
+	if (scale == NSNotFound)
+		return;
 	scaleMag = scale;
 	[myScale setIntegerValue:scale];
-    [smyScale setIntegerValue:scale];
+	[smyScale setIntegerValue:scale];
+	[myScale1 setIntegerValue:scale];
 	[self changeScale: self];
 }
 
@@ -3146,16 +3135,25 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 */
 }
 
+// The arrows next to a magnification go through the magnifications of Zoom In and Zoom Out,
+// from the magnification shown next to them. The stepper has moved by its increment from that
+// value; only the direction counts.
 - (void) doStepper: sender
 {
-    if (sender == myStepper)
-        [myScale setStringValue:[myStepper stringValue]]; // Strangely, setIntegerValue doesn't work correctly
-    else if (sender == smyStepper)
-        [myScale setStringValue:[smyStepper stringValue]];
-    else
-		[myScale setStringValue:[myStepper1 stringValue]];
-	scaleMag = [myScale integerValue];
-	[self changeScale: self];
+	NSInteger	shown, scale;
+	double		arrow;
+
+	if (sender == smyStepper)
+		shown = [smyScale integerValue];
+	else if (sender == myStepper1)
+		shown = [myScale1 integerValue];
+	else
+		shown = [myScale integerValue];
+	arrow = [sender doubleValue];
+	scale = (arrow == shown) ? NSNotFound : TSZoomStep(shown, (arrow > shown) ? 1 : -1, 20, PDF_MAX_SCALE);
+	// At either end of the list the arrow shows the magnification again.
+	[sender setIntegerValue: shown];
+	[self zoomToStep: scale];
 }
 /*
 {
