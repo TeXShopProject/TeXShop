@@ -45,7 +45,7 @@
 </ul>
 <h3 id="v6.00-latex-aware-spell-checking">LaTeXの構文を考慮するスペルチェック</h3>
 <ul>
-<li><a href="https://github.com/ralphrmartin">Ralph Martin</a>氏と<a href="https://github.com/herbs">Herb Schulz</a>氏の提案・報告と、<a href="https://github.com/TeXShopProject/TeXShop/pull/40">PR #40</a>・<a href="https://github.com/TeXShopProject/TeXShop/pull/51">PR #51</a>・<a href="https://github.com/TeXShopProject/TeXShop/pull/57">PR #57</a>などでの<a href="https://github.com/ralphrmartin">Ralph Martin</a>氏の提供により、TeXの命令やコメント、数式、文章でない引数を飛ばして、本文だけをスペルチェックできるようになりました。スペルチェックパネルと辞書の選択も使いやすくなりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/32">#32</a>）。<figure class="note-shot"><img class="shot-light" src="assets/whats-new/ja/spell.png" width="519" height="560" alt="LaTeXのソースの本文で印の付いた2つの綴りの誤りと、「すべて変更」の欄に候補が入ったスペルのパネル" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/spell-dark.png" width="519" height="560" alt="LaTeXのソースの本文で印の付いた2つの綴りの誤りと、「すべて変更」の欄に候補が入ったスペルのパネル" loading="lazy"></figure></li>
+<li><a href="https://github.com/ralphrmartin">Ralph Martin</a>氏と<a href="https://github.com/herbs">Herb Schulz</a>氏の提案・報告と、<a href="https://github.com/TeXShopProject/TeXShop/pull/40">PR #40</a>・<a href="https://github.com/TeXShopProject/TeXShop/pull/51">PR #51</a>・<a href="https://github.com/TeXShopProject/TeXShop/pull/57">PR #57</a>などでの<a href="https://github.com/ralphrmartin">Ralph Martin</a>氏の提供により、TeXの命令やコメント、数式、文章でない引数を飛ばして、本文だけをスペルチェックできるようになりました。スペルチェックパネルと辞書の選択も使いやすくなりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/32">#32</a>）。<figure class="note-shot"><img class="shot-light" src="assets/whats-new/ja/spell.png" width="902" height="430" alt="LaTeXのソースの本文で印の付いた2つの綴りの誤りと、「すべて変更」の欄に候補が入ったスペルのパネル" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/spell-dark.png" width="902" height="430" alt="LaTeXのソースの本文で印の付いた2つの綴りの誤りと、「すべて変更」の欄に候補が入ったスペルのパネル" loading="lazy"></figure></li>
 </ul>
 <h3 id="v6.00-preview">プレビュー</h3>
 <ul>
@@ -205,12 +205,12 @@
 <li>デフォルトのコマンドとプロファイルで、TeXのオプションを各エンジンの書き方に合わせました。</li>
 <li>「ヘルプ」→「TeX Liveドキュメント」が、どの言語でもオンラインの最新の文書を開くようになりました。</li>
 <li>以前の版から使っている場合も、「ヘルプ」→「HTMLコマンド」に必要なhtmlエンジンが入るようにしました。</li>
-<li>同梱のマクロを改善しました。</li>
-<li>TeX LiveとmacOSにないプログラムが必要な非アクティブなエンジンなどのファイル（jing.jarなど）を同梱しないようにしました。</li>
+<li>同梱のマクロの挙動を改善しました。</li>
+<li>標準的なTeX LiveとmacOSの構成で動かないエンジンファイルなどを、同梱から外しました。</li>
 <li>日本語のヘルプでTeXの命令のバックスラッシュが円記号になる問題を修正しました。</li>
 <li>同梱するzlibを1.4、SyncTeXパーサーを1.21に更新しました。</li>
-<li>Herbert Schulz氏の提供により、同梱するlatexmkを4.90に更新しました。</li>
-<li>展開したソースアーカイブから、TeXShopを再びビルドできるようになりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/4">#4</a>）。</li>
+<li>同梱するlatexmkを最新版に更新しました。</li>
+<li>ソースのzipを、MacPortsなどが使うunzipコマンドでも正しく展開できるようになりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/4">#4</a>）。</li>
 <li>アプリとソースから、使っていなかったファイルとコードを削除しました。</li>
 </ul>
 </article>

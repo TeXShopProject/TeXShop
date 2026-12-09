@@ -188,7 +188,6 @@ appropriate
 appropriately
 arabic
 arara
-archive
 area
 arguments
 arm
@@ -935,9 +934,7 @@ its
 itself
 iv
 japanese
-jar
 jeff
-jing
 job
 john
 jpeg
@@ -1049,6 +1046,7 @@ luis
 mac
 macintosh
 macos
+macports
 macro
 macros
 mactex
@@ -1887,6 +1885,7 @@ unsplitting
 until
 untitled
 unusual
+unzip
 up
 uparrow
 update
@@ -1994,6 +1993,7 @@ yourself
 yusuke
 zenitani
 zero
+zip
 zlib
 zoom
 ’s
