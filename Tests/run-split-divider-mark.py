@@ -50,7 +50,8 @@ MUTATIONS = {
     'under-the-parts': ('TSPreviewSplitDivider.m', 'positioned:NSWindowAbove relativeTo:splitView];\n    NSRect first', 'positioned:NSWindowBelow relativeTo:splitView];\n    NSRect first'),
     'full-no-mark': ('TSFullSplitDivider.m', '        _mark = [[TSSplitDividerMark alloc] initWithSplitView:splitView];\n', ''),
     'under-the-toolbar': ('TSPreviewSplitDivider.m', '        top = MIN(MAX(0, splitView.safeAreaInsets.top), NSHeight(band));\n', ''),
-    'toolbar-unwatched': ('TSPreviewSplitDivider.m', '        [window addObserver:self forKeyPath:@"contentLayoutRect" options:0 context:TSSplitDividerMarkLayoutContext];\n', ''),
+    'placed-too-early': ('TSPreviewSplitDivider.m', '        [self performSelector:@selector(placeAfterWindowLayout) withObject:nil afterDelay:0 inModes:@[NSRunLoopCommonModes]];\n', ''),
+    'toolbar-unwatched': ('TSPreviewSplitDivider.m', '        [window addObserver:self forKeyPath:@"contentLayoutRect" options:0 context:TSSplitDividerMarkLayoutContext];\n        self.watchesWindow = YES;\n', ''),
     'mark-left-behind': ('TSPreviewSplitDivider.m', '    [_mark removeFromSuperview];\n    [_settleTimer invalidate];\n', '    [_settleTimer invalidate];\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -123,6 +124,16 @@ static void Check(BOOL ok, NSString *name) { checks++; if (!ok) { printf("FAIL: 
 @implementation PreviewPart
 - (NSInteger)previewAppearanceMode { return self.mode; }
 @@PREVIEW_COLORS@@
+@end
+
+// A split view that still tells its old safe area for a while, as the single window does when the window
+// tells of its new content layout rectangle before its views take the new safe area.
+@interface LaggingSplitView : NSSplitView
+@property BOOL lagging;
+@property NSEdgeInsets told;
+@end
+@implementation LaggingSplitView
+- (NSEdgeInsets)safeAreaInsets { return self.lagging ? self.told : [super safeAreaInsets]; }
 @end
 
 static TSSplitDividerMark *MarkOf(NSSplitView *split)
@@ -510,7 +521,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         window.toolbar = [[NSToolbar alloc] initWithIdentifier:@"TSSplitDividerMarkTest"];
         NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 700, 600)];
         window.contentView = container;
-        NSSplitView *split = [[NSSplitView alloc] initWithFrame:container.bounds];
+        LaggingSplitView *split = [[LaggingSplitView alloc] initWithFrame:container.bounds];
         split.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         split.vertical = v;
         split.dividerStyle = NSSplitViewDividerStyleThick;
@@ -568,6 +579,21 @@ int main(int argc, char **argv) { @autoreleasepool {
                     followed = -99;
             }
             Check(followed == toggles, [NSString stringWithFormat:@"%@: the mark follows when the toolbar is hidden and shown (%d of %d)", kind, followed, toggles]);
+            // When the split view still tells its old safe area as the window tells of the change, the mark
+            // is placed again once the window has been laid out, both ways.
+            int settled = 0;
+            for (NSNumber *shown in @[@NO, @YES]) {
+                split.told = split.safeAreaInsets;
+                split.lagging = YES;
+                window.toolbar.visible = shown.boolValue;
+                split.lagging = NO;
+                [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+                b = Band(split);
+                if (NSEqualRects(MarkOf(split).frame, NSMakeRect(NSMinX(b) - 10, NSMinY(b), NSWidth(b) + 20, NSHeight(b) - split.safeAreaInsets.top))
+                    && split.told.top != split.safeAreaInsets.top)
+                    settled++;
+            }
+            Check(settled == 2, [NSString stringWithFormat:@"%@: the mark is placed again once the window has taken the new safe area (%d of 2)", kind, settled]);
         } else {
             Check(Over(split), [kind stringByAppendingString:@": the mark lies across the whole width"]);
         }

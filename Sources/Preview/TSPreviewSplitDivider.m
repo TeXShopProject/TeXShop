@@ -911,9 +911,15 @@ static const double TSSplitGripContrast = 3;
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
 {
-    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext || context == TSSplitDividerMarkLayoutContext)
+    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext)
         [self place];
-    else
+    else if (context == TSSplitDividerMarkLayoutContext) {
+        // The window tells of the new content layout rectangle before its views take the new safe area:
+        // the mark is placed again once the window has been laid out.
+        [self place];
+        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(placeAfterWindowLayout) object:nil];
+        [self performSelector:@selector(placeAfterWindowLayout) withObject:nil afterDelay:0 inModes:@[NSRunLoopCommonModes]];
+    } else
         [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
 }
 
@@ -936,6 +942,12 @@ static const double TSSplitGripContrast = 3;
         [window addObserver:self forKeyPath:@"contentLayoutRect" options:0 context:TSSplitDividerMarkLayoutContext];
         self.watchesWindow = YES;
     }
+}
+
+- (void)placeAfterWindowLayout
+{
+    [self.window layoutIfNeeded];
+    [self place];
 }
 
 - (void)partDidChange:(NSNotification *)notification
