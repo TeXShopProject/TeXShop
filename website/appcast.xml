@@ -26,7 +26,6 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - Multiple Replace applies saved sets of find and replace pairs at once.
 - Find and replace in all files with the same root file, from the Find submenu of the Edit menu. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#45](https://github.com/TeXShopProject/TeXShop/issues/45)).
 - A cheat sheet shows how to write regular expressions, and Find also works in the console, the log and the Experiment windows.
-- The recent searches of the find field also bring back their options and replacement strings. Suggested by [marquinho78](https://github.com/marquinho78) ([#94](https://github.com/TeXShopProject/TeXShop/issues/94)).
 
 ## LaTeX-aware spell checking
 
@@ -67,8 +66,6 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - Detect Paths… sets the TeX and Ghostscript installations automatically.
 - The index program and MetaPost can be set.
 - Change the shortcut of any menu command and the key bindings in Settings → Keyboard; Duplicate and Close All, which macOS adds to the File menu, can also be changed. Reported by [Herb Schulz](https://github.com/herbs) ([#46](https://github.com/TeXShopProject/TeXShop/issues/46)).
-- Settings → Keyboard shows the shortcuts you changed in bold, and can show only some of them. Suggested by [marquinho78](https://github.com/marquinho78) ([#76](https://github.com/TeXShopProject/TeXShop/issues/76)).
-- Settings → Keyboard tells which shortcuts macOS itself uses.
 - Settings → Updates can include betas.
 - Settings → General can keep the windows when TeXShop quits and open them again at the next launch, for TeXShop alone.
 - Settings → General chooses whether TeXShop creates a new document or shows the Open dialog when nothing is open.
@@ -93,7 +90,6 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - **Syntax highlighting:** the switch is no longer in Settings but a hidden setting. The Source menu items are now Syntax Highlighting and Highlight expl3 Code.
 - **Index highlighting:** the Color Index item of the source toolbar is now Highlight Index Entries in the Source menu.
 - **Settings profiles:** settings profiles are replaced by engine profiles in Settings → Typesetting. Choose a profile to set up typesetting for that TeX engine in one step.
-- TeXShop offers LuaLaTeX (Japanese) when Japanese is the first preferred language of macOS, and pdfLaTeX otherwise.
 - The Japanese profiles turn on key bindings, so that the ¥ key of a Japanese keyboard types a backslash.
 - **Themes:** colors are saved as soon as they change, and the themes to edit are chosen in their list.
 - **Typesetting settings:** Default Command is now Typeset New Documents With, and Command to use is now Engine File.
@@ -101,7 +97,6 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - **Rotation shortcuts:** Option-C and Option-Command-C turn the page shown. The items that turn every page have no shortcut; set one in Settings → Keyboard.
 - **Use One Window:** Window › Use One Window turns the single window of the source and the Preview on and off; Use Separate Windows is gone.
 - **Menu shortcuts set in macOS:** shortcuts for TeXShop made in macOS System Settings may need to be set again in Settings → Keyboard.
-- **Shortcuts that cannot be changed:** TeXShop shows which menu items cannot be changed, and how to change them in System Settings.
 - **Macro Editor:** the Macro Editor saves each change and has no Save or Cancel button.
 - **Earlier menu title:** a shortcut TeXShop saved with a menu title from 5.59 still works after the title changes.
 - **Marks:** the mark commands are in Edit → Marks.
@@ -122,7 +117,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - **Statistics:** Edit › Statistics… opens Text Statistics in the status bar.
 - **Bundled macro names:** bundled macros get names that tell their use. A shortcut set for an old name in System Settings must be set again for the new name.
 - **Typesetting with a program by name:** a Typeset menu item, a toolbar button for one program and the AppleScript commands `tex`, `latex` and `metapost` run that program, also from a file with `% !TEX root`.
-- **Bibliography macro:** the bundled macro Run LaTeX, BibTeX, Then LaTeX Twice is now Run Typeset, BibTeX, Then Typeset Twice, and typesets as Typeset does.
+- **Bibliography macro:** the bundled macro Bibliography is now Run Typeset, BibTeX, Then Typeset Twice, and typesets as Typeset does.
 - **Reopening windows:** the hidden setting ApplePersistence is now RestoreWindows. A value written under the old name is carried over once.
 
 ## Fixes: typesetting and the console
@@ -199,12 +194,10 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - Paste Spreadsheet Cells works with any characters in the cells, such as Japanese.
 - Set Root File… works with any characters in the path of the root file.
 - Run LaTeX, dvips and ps2pdf works with TeX Live and Ghostscript, and shows a message when a step fails.
-- Run LaTeX, dvips and ps2pdf ends when it makes no DVI, and a long name works.
 - PreTeXt-Validate reports an invalid document.
 - Extract Pages from PDF… works with TeX Live 2026.
 - TeXShop no longer comes with the inactive engines and other files that need programs TeX Live and macOS do not provide, such as jing.jar.
-- Add help for LaTeX-aware spell checking.
-- The Japanese help shows the backslash of TeX commands correctly, and some help pages in other languages show their text correctly.
+- The Japanese help shows the backslash of TeX commands correctly.
 - Update the bundled zlib to 1.4 and the SyncTeX parser to 1.21.
 - Update the bundled latexmk to 4.90, provided by Herbert Schulz.
 - TeXShop can be built from an extracted source archive again ([#4](https://github.com/TeXShopProject/TeXShop/issues/4)).
@@ -227,7 +220,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - 「複数置換」で、登録した検索と置換の組をまとめて適用できるようになりました。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、同じルートファイルを持つファイル群をまとめて検索・置換できるようになりました（「編集」→「検索」→「同じTEX rootを持つTeXソースを検索…」）（[#45](https://github.com/TeXShopProject/TeXShop/issues/45)）。
 - 正規表現の早見表を開けるようになり、コンソール、ログ、「実験」のウインドウでも検索できるようになりました。
-- [marquinho78](https://github.com/marquinho78)氏の提案により、検索欄の履歴から、検索ごとのオプションと置換文字列もまとめて呼び戻せるようになりました（[#94](https://github.com/TeXShopProject/TeXShop/issues/94)）。
 
 ## LaTeXの構文を考慮するスペルチェック
 
@@ -268,8 +260,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - 「パスの自動検出…」で、TeXとGhostscriptのインストール先を自動で設定できるようになりました。
 - 索引作成とMetaPostのコマンドを設定できるようになりました。
 - 「設定」→「キーボード」で、メニューのショートカットとキーバインドを自由に変えられるようになりました。[Herb Schulz](https://github.com/herbs)氏の報告により、macOSがファイルメニューに加える「複製」と「すべてを閉じる」も変えられるようにしました（[#46](https://github.com/TeXShopProject/TeXShop/issues/46)）。
-- [marquinho78](https://github.com/marquinho78)氏の提案により、「設定」→「キーボード」で、変えたショートカットが太字で表示され、一覧を絞り込めるようになりました（[#76](https://github.com/TeXShopProject/TeXShop/issues/76)）。
-- 「設定」→「キーボード」で、macOS自身が使っているショートカットが分かるようになりました。
 - 「設定」→「アップデート」で、β版も受け取れるようになりました。
 - 「設定」→「一般」で、TeXShopを終了するときにウインドウを残して次の起動で開き直すかを、TeXShopだけ選べるようになりました。
 - 「設定」→「一般」で、何も開かれていないときに新規書類を作るか、“開く”ダイアログを出すかを選べるようになりました。
@@ -294,7 +284,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - **シンタックスハイライト**：オン・オフのスイッチは「設定」からなくなり、隠し設定になりました。「ソース」メニューの項目は「シンタックスハイライト」と「expl3コードをハイライト」になりました。
 - **索引のハイライト**：ソースウインドウのツールバーの「索引の色づけ」は、「ソース」メニューの「索引をハイライト」になりました。
 - **設定プロファイル**：「設定プロファイル」は、「設定」→「タイプセット」の「エンジンのプロファイル」になりました。プロファイルを選ぶだけで、そのTeXエンジンに合ったタイプセットの設定がまとめて済みます。
-- **初めて起動したとき**：macOSで優先する言語の先頭が日本語なら「LuaLaTeX（日本語）」を、それ以外なら「pdfLaTeX」を提案します。
 - **日本語のプロファイル**：キーバインドをオンにするので、日本語配列のキーボードの¥キーでバックスラッシュが入力されます。
 - **テーマ**：色は変えた時点で保存され、編集するテーマは一覧で選びます。
 - **タイプセットの設定**：「デフォルトのコマンド」は「新しい書類のタイプセット」に、「利用するコマンド」は「エンジンファイル」になりました。
@@ -302,7 +291,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - **回転のショートカット**：Option-CとOption-Command-Cは、表示中のページを回転するようになりました。すべてのページを回転する項目にはショートカットがないので、「設定」→「キーボード」で設定できます。
 - **ソースとプレビューを統合**：「ウインドウ」→「ソースとプレビューを統合」で、ソースとプレビューを一つにしたウインドウと別々のウインドウが切り替わります。「ソースとプレビューを分離」はなくなりました。
 - **macOSで設定したメニューのショートカット**：macOSの「システム設定」で登録したTeXShopのショートカットは、「設定」→「キーボード」で設定し直してください。
-- **変更できないショートカット**：変更できないメニュー項目は、そうと分かるようにし、システム設定への案内を出します。
 - **マクロエディタ**：変更のたびに保存します。「保存」と「キャンセル」のボタンはありません。
 - **古いメニュー名のショートカット**：TeXShop 5.59のメニュー名で保存したショートカットは、名前が変わったあともその項目に働きます。
 - **マーク**：マークの操作は「編集」→「マーク」に移りました。
@@ -323,7 +311,7 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - **統計情報**：「編集」→「統計情報…」は、ステータスバーの「本文の統計」を開きます。
 - **同梱のマクロの名前**：同梱のマクロを、用途の分かる名前にしました。システム設定で古い名前に付けたショートカットは、新しい名前に付け直してください。
 - **名前で選んだプログラムでのタイプセット**：タイプセットメニューの項目、1つのプログラム用のツールバーのボタン、AppleScriptの `tex`・`latex`・`metapost` は、`% !TEX root` のあるファイルからでも、そのプログラムで実行します。
-- **参考文献のマクロ**：同梱のマクロ Run LaTeX, BibTeX, Then LaTeX Twice は Run Typeset, BibTeX, Then Typeset Twice になり、タイプセットと同じ方法でタイプセットします。
+- **参考文献のマクロ**：同梱のマクロ Bibliography は Run Typeset, BibTeX, Then Typeset Twice になり、タイプセットと同じ方法でタイプセットします。
 - **ウインドウの再表示**：隠し設定ApplePersistenceは、RestoreWindowsになりました。古い名前で書いた値は、一度だけ引き継がれます。
 
 ## 不具合の修正：タイプセットとコンソール
@@ -400,12 +388,10 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - 「Paste Spreadsheet Cells」が、日本語などどんな文字を含むセルでも動くようにしました。
 - 「Set Root File…」が、ルートファイルのパスにどんな文字があっても動くようにしました。
 - 「Run LaTeX, dvips and ps2pdf」がTeX LiveとGhostscriptで動くようにし、途中で失敗したときはメッセージを出すようにしました。
-- 「Run LaTeX, dvips and ps2pdf」は、DVI ができないときはそこで止まり、長い書類名でも動きます。
 - 「PreTeXt-Validate」は、正しくない文書であることを知らせます。
 - 「Extract Pages from PDF…」が TeX Live 2026 で動くようになりました。
 - TeX LiveとmacOSにないプログラムが必要な非アクティブなエンジンなどのファイル（jing.jarなど）を同梱しないようにしました。
-- LaTeXの構文を考慮するスペルチェックのヘルプを加えました。
-- 日本語のヘルプでTeXの命令のバックスラッシュが円記号になる問題と、英語・韓国語の一部のヘルプの文字化けを修正しました。
+- 日本語のヘルプでTeXの命令のバックスラッシュが円記号になる問題を修正しました。
 - 同梱するzlibを1.4、SyncTeXパーサーを1.21に更新しました。
 - Herbert Schulz氏の提供により、同梱するlatexmkを4.90に更新しました。
 - 展開したソースアーカイブから、TeXShopを再びビルドできるようになりました（[#4](https://github.com/TeXShopProject/TeXShop/issues/4)）。
@@ -427,6 +413,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: /bUsqdlxglDH8X1gQu/6anQCkElk/M228rqTyTPz/pOvadrFOebXZtMApKGyePKIdlp3R1S5t9yyd6qNHocKDg==
-length: 63172
+edSignature: IUpXmVD5lfwfkCCJtJ5SKM4NjRiU5BJQMPiVsatoqD7fwz3NuILD9FLPVqSTGqVcveVtGPopISEAIz2QWIeUBQ==
+length: 60877
 -->
