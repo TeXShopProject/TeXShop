@@ -206,6 +206,24 @@ int main(void) { @autoreleasepool {
               ends[i].scale * 100, (long)Percent(preview), (long)preview->resizeOption, (long)ends[i].expected);
     }
 
+    // A magnification that fits the window becomes fixed even when the zoom keeps the same value:
+    // a page 200 points wide fits a part 260 points wide at exactly 125 %.
+    PreviewProbe *fitting = [[PreviewProbe alloc] initWithFrame:NSMakeRect(0, 0, 260, 300)];
+    fitting.minScaleFactor = 0.1; fitting.maxScaleFactor = 40;
+    fitting.document = Document();
+    fitting->myScale = [NSTextField new];
+    [window.contentView addSubview:fitting];
+    fitting.autoScales = YES;
+    [fitting layoutDocumentView];
+    if (fabs(fitting.scaleFactor - 1.25) > 1e-9) {
+        printf("ERROR: the fitted page is at %.6f, not 1.25\n", fitting.scaleFactor);
+        return 3;
+    }
+    [fitting zoomToStep:125];
+    CHECK(!fitting.autoScales && fitting->resizeOption == NEW_PDF_FIT_TO_NONE && Percent(fitting) == 125,
+          "Preview: zooming to the fitted 125 %% left the window fitting (%ld %%)", (long)Percent(fitting));
+    [fitting removeFromSuperview];
+
     // The arrows: up and down go through the list on the part used last, whatever the fields show.
     struct { NSStepper *stepper; const char *name; } arrows[] = {{myStepper, "the toolbar"}, {smyStepper, "the single window"}, {myStepper1, "the sheet"}};
     for (size_t i = 0; i < 3; i++) {
@@ -326,6 +344,7 @@ mutations = {
     'arrows not back at rest': ('steps', '    arrows.integerValue = 1;\n    return value', '    return value'),
     'arrows on the first part': ('preview', 'PreviewProbe	*part = (PreviewProbe *)self.myPDFWindow.activeView;', 'PreviewProbe	*part = self;'),
     'ends not fixed': ('preview', '\t\tscale = MAX(20, MIN(lround(self.scaleFactor * 100.0), PDF_MAX_SCALE));', '\t\treturn;'),
+    'fitting kept at the same magnification': ('preview', '\t[self setAutoScales: NO];\n\t[self setScaleFactor: magSize];', '\t[self setScaleFactor: magSize];'),
     'Experiment beyond its largest magnification': ('scrap', 'self.maxScaleFactor * 100.0', 'PDF_MAX_SCALE'),
     'single-window arrows not prepared': ('source', '    TSPrepareZoomStepper(smyStepper);\n', ''),
     'arrows set to the magnification': ('source', '\t[smyScale setIntegerValue:scale];\n\t[myScale1 setIntegerValue:scale];', '\t[smyScale setIntegerValue:scale];\n\t[smyStepper setIntegerValue:scale];\n\t[myScale1 setIntegerValue:scale];'),

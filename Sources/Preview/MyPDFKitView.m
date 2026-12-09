@@ -3098,6 +3098,8 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 // changed by Terada (from this line)
 	magSize = [myScale doubleValue] / 100.0;
 // changed by Terada (until this line)
+	// PDFKit keeps fitting the window when the magnification set is the one it has.
+	[self setAutoScales: NO];
 	[self setScaleFactor: magSize];
 	// A magnification chosen in the field, with the stepper, Zoom In or Zoom Out is fixed, also
 	// when it is the one Fit to Content Width had set.
