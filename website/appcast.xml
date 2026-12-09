@@ -23,20 +23,20 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 ## Advanced Find panel
 
 - A new find and replace panel with regular expressions, the Advanced Find panel. Find All lists every match, and Highlight All marks them in the text.
-- Multiple Replace applies saved sets of find and replace pairs at once. Its rules stay readable with a dark theme in Light Mode or a light theme in Dark Mode.
+- Multiple Replace applies saved sets of find and replace pairs at once.
 - Find and replace in all files with the same root file: a new window, opened from the Find submenu of the Edit menu, lists each match in the root file and in the TeX files that name it as TEX root, shows each replacement before and after, and replaces them all at once, saving a copy of the files first. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#45](https://github.com/TeXShopProject/TeXShop/issues/45)).
 - A cheat sheet shows how to write regular expressions, and Find also works in the console, the log and the Experiment windows.
 - Each search in the recent list of the find field now has its option settings and, for a replacement, its replacement string; selecting it brings them all back. The marks `Aa` and `.*` show if the search does not ignore case and if it uses a regular expression. How many to keep is set in Settings → Editor → Find. The recent list of earlier versions is not kept. Suggested by [marquinho78](https://github.com/marquinho78) ([#94](https://github.com/TeXShopProject/TeXShop/issues/94)).
 
 ## LaTeX-aware spell checking
 
-- Check the spelling of the text alone, skipping TeX commands, comments, mathematics and arguments that are not prose. The spelling panel and the choice of dictionaries are easier to use as well, and a spelling error found in a long document is now shown ([#32](https://github.com/TeXShopProject/TeXShop/issues/32), [#38](https://github.com/TeXShopProject/TeXShop/issues/38)). Suggested and reported by [Ralph Martin](https://github.com/ralphrmartin) and [Herb Schulz](https://github.com/herbs), and contributed by [Ralph Martin](https://github.com/ralphrmartin), also in [PR #40](https://github.com/TeXShopProject/TeXShop/pull/40), [PR #51](https://github.com/TeXShopProject/TeXShop/pull/51) and [PR #57](https://github.com/TeXShopProject/TeXShop/pull/57).
+- Check the spelling of the text alone, skipping TeX commands, comments, mathematics and arguments that are not prose. The spelling panel and the choice of dictionaries are easier to use as well ([#32](https://github.com/TeXShopProject/TeXShop/issues/32)). Suggested and reported by [Ralph Martin](https://github.com/ralphrmartin) and [Herb Schulz](https://github.com/herbs), and contributed by [Ralph Martin](https://github.com/ralphrmartin), also in [PR #40](https://github.com/TeXShopProject/TeXShop/pull/40), [PR #51](https://github.com/TeXShopProject/TeXShop/pull/51) and [PR #57](https://github.com/TeXShopProject/TeXShop/pull/57).
 
 ## Preview
 
 - Link previews are easier to read and show the page number at the lower right, which Settings can turn off; pin one with the Option key, and turn previews on or off with the Control key. Suggested and reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#7](https://github.com/TeXShopProject/TeXShop/issues/7), [#10](https://github.com/TeXShopProject/TeXShop/issues/10), [#12](https://github.com/TeXShopProject/TeXShop/issues/12), [#14](https://github.com/TeXShopProject/TeXShop/issues/14), [#17](https://github.com/TeXShopProject/TeXShop/issues/17), [#30](https://github.com/TeXShopProject/TeXShop/issues/30), [#35](https://github.com/TeXShopProject/TeXShop/issues/35)).
 - In a split Preview window, show a link’s target in the other part or switch the two parts; after unsplitting, the part you were using stays, and the pages usually stay in place on the screen when MultiPage display is first split into a top and a bottom part. In a Preview window that is not split, Swap Views changes between two views, each with its own magnification, display format and pinned link popup. Swap Views also swaps the two parts of a split source, each with the line at its top and its selection, and in a source that is not split it changes between two views of the text. In the single window of the source and the Preview, Swap Views and Split Window work on the side that has the keyboard. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#14](https://github.com/TeXShopProject/TeXShop/issues/14), [#25](https://github.com/TeXShopProject/TeXShop/issues/25), [#31](https://github.com/TeXShopProject/TeXShop/issues/31), [#52](https://github.com/TeXShopProject/TeXShop/issues/52), [#60](https://github.com/TeXShopProject/TeXShop/issues/60), [#66](https://github.com/TeXShopProject/TeXShop/issues/66), [#83](https://github.com/TeXShopProject/TeXShop/issues/83)). The single window opens with the divider where it was last, suggested by [Felix Finster](https://github.com/felix-finster) ([#26](https://github.com/TeXShopProject/TeXShop/issues/26)). Neither side of the single window can be dragged narrower than about 150 points; drag the divider close to the edge to fold that side away, as the sidebar of a Finder window, and click the tab at that edge, drag the tab or the divider out, or press Command-1 to bring it back. The parts of a split Preview or source shrink slowly below about 100 points high or 150 points wide side by side, faster toward the edge, and come back to that size when let go at half of it or more; let go smaller, or at the edge, to unsplit the window, keeping the part you can see. The dividers of split windows are a gray band that stands apart from the colors on both sides, with rounded corners at its ends and a grip in the middle.
-- Annotate with an annotation toolbar under the toolbar of the Preview window (Preview › Show Annotation Toolbar). Its tools work on the document of that window, also in the window that shows the source and the Preview. With no text selected, a new annotation appears in the middle of the part of the Preview you can see. Where annotations lie on top of each other, a click selects the one you see. In a split Preview, both parts show an annotation as it is after you change it. Edit › Undo and Edit › Redo undo and redo adding, deleting, moving and resizing an annotation and changing its text, color or font. A new text annotation starts with the word the Preview app of macOS uses (Text). Its tools are easy to see. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#49](https://github.com/TeXShopProject/TeXShop/issues/49)).
+- Annotate with an annotation toolbar under the toolbar of the Preview window (Preview › Show Annotation Toolbar). Its tools work on the document of that window, also in the window that shows the source and the Preview. With no text selected, a new annotation appears in the middle of the part of the Preview you can see. Where annotations lie on top of each other, a click selects the one you see. In a split Preview, both parts show an annotation as it is after you change it. Edit › Undo and Edit › Redo undo and redo adding, deleting, moving and resizing an annotation and changing its text, color or font. A new text annotation starts with the word the Preview app of macOS uses (Text). Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#49](https://github.com/TeXShopProject/TeXShop/issues/49)).
 - Zoom to Content Width and Fit to Content Width, scrolling that does not turn pages and a magnifying glass at any magnification are added, and the outline in the drawer stays as it was after typesetting. Suggested and reported by [Uwe Schmock](https://github.com/Uwe-Schmock) and [svb-bit](https://github.com/svb-bit) ([#9](https://github.com/TeXShopProject/TeXShop/issues/9), [#19](https://github.com/TeXShopProject/TeXShop/issues/19), [#33](https://github.com/TeXShopProject/TeXShop/issues/33)). When another application such as latexmk rewrites the PDF, the preview is updated at the same place. Press Return in the drawer to go to the entry chosen with the keyboard, suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#61](https://github.com/TeXShopProject/TeXShop/issues/61)).
 - The preview toolbar has the icons of Apple’s Preview, tool tips and page layout menus; click the word next to its magnification field to open the Magnification menu. Suggested by Bruno Voisin and [Uwe Schmock](https://github.com/Uwe-Schmock) ([#28](https://github.com/TeXShopProject/TeXShop/issues/28), [#34](https://github.com/TeXShopProject/TeXShop/issues/34), [#54](https://github.com/TeXShopProject/TeXShop/issues/54)).
 - Print from the Preview as Apple’s Preview does: with Auto Rotate and Scale to Fit in the print panel, each page is turned and made to fit the paper. Suggested by Bruno Voisin.
@@ -109,7 +109,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - **Macro shortcuts:** macro shortcuts are set in the list of the Macro Editor.
 - **Shortcuts that cannot be changed:** TeXShop shows which menu items cannot be changed, and how to change them in System Settings.
 - **Macro Editor:** the Macro Editor saves each change and has no Save or Cancel button.
-- **Earlier menu title:** a shortcut TeXShop saved with a menu title from 5.59 or 6.00 RC2 still works after the title changes.
+- **Earlier menu title:** a shortcut TeXShop saved with a menu title from 5.59 still works after the title changes.
 - **Marks:** the mark commands are in Edit → Marks.
 - **Enter Full Screen:** its shortcut is now Globe-F (🌐F). Control-Command-F was used for both it and Next Mark, and is now only Next Mark.
 - **Font menu:** the Font menu has Show Fonts, Bigger and Smaller.
@@ -143,23 +143,16 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 
 ## Fixes: preview
 
-- Fix the position and display of the preview: it no longer moves after reloading or turning pages on macOS 26 and 27, when it is split or its divider is dragged, when the window changes width, or when it is reopened during typesetting; parts of the linked page no longer show around a link preview; pages take the theme’s color again; a split Preview window no longer shows a light band in Dark Mode; and a PDF with a password shows its pages in both parts of a split Preview window. Reported by [svb-bit](https://github.com/svb-bit), [Uwe Schmock](https://github.com/Uwe-Schmock) and [ethanphil4-a11y](https://github.com/ethanphil4-a11y) ([#5](https://github.com/TeXShopProject/TeXShop/issues/5), [#9](https://github.com/TeXShopProject/TeXShop/issues/9), [#21](https://github.com/TeXShopProject/TeXShop/issues/21), [#23](https://github.com/TeXShopProject/TeXShop/issues/23), [#24](https://github.com/TeXShopProject/TeXShop/issues/24), [#39](https://github.com/TeXShopProject/TeXShop/issues/39), [#53](https://github.com/TeXShopProject/TeXShop/issues/53), [#55](https://github.com/TeXShopProject/TeXShop/issues/55)).
+- Fix the position and display of the preview: it no longer moves after reloading or turning pages on macOS 26 and 27, when it is split or its divider is dragged, or when it is reopened during typesetting; parts of the linked page no longer show around a link preview; pages take the theme’s color again; a split Preview window no longer shows a light band in Dark Mode; and a PDF with a password shows its pages in both parts of a split Preview window. Reported by [svb-bit](https://github.com/svb-bit), [Uwe Schmock](https://github.com/Uwe-Schmock) and [ethanphil4-a11y](https://github.com/ethanphil4-a11y) ([#5](https://github.com/TeXShopProject/TeXShop/issues/5), [#9](https://github.com/TeXShopProject/TeXShop/issues/9), [#21](https://github.com/TeXShopProject/TeXShop/issues/21), [#23](https://github.com/TeXShopProject/TeXShop/issues/23), [#24](https://github.com/TeXShopProject/TeXShop/issues/24), [#39](https://github.com/TeXShopProject/TeXShop/issues/39), [#55](https://github.com/TeXShopProject/TeXShop/issues/55)).
 - SyncTeX goes to the place clicked, a crash while the preview reloads is fixed, and Space scrolls correctly through large pages.
-- On macOS 26 and later, the toolbar of the Preview window works while the magnifying glass is the tool, and link popups no longer appear over the toolbar. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#44](https://github.com/TeXShopProject/TeXShop/issues/44)).
 - When the pointer goes from one link straight on to another link touching it, as in a table of contents, the popup of the first link closes and the next link shows its own popup.
-- The magnifying glass magnifies pinned link previews along with the page under them.
-- On macOS 27, Page Up and Page Down turn the page again in single-page and two-page layouts.
 - Clicking an entry of the outline in the drawer goes to its page again after the Preview window is closed and opened again, and after a new document is typeset for the first time. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#59](https://github.com/TeXShopProject/TeXShop/issues/59)).
 - A closed Preview window opens again at the same place, with Command-1 or after typesetting, and with its pinned link previews if the PDF has not changed. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#70](https://github.com/TeXShopProject/TeXShop/issues/70)).
 - When TeXShop is quit with its windows kept, a PDF opened by itself is opened again the next time TeXShop starts, and each Preview window comes back as before, with its drawer, its open sections, its scroll position and its mouse tool, and a source comes back in the single window or in separate windows, split or not, as it was, with each window in front of or behind the others and minimized in the Dock as it was, and with its Preview closed if it was. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#71](https://github.com/TeXShopProject/TeXShop/issues/71)).
 - Opening a document no longer makes the Preview window, the source window or the single window of the source and the Preview taller each time.
 - Choosing a search result in the drawer of the Preview brings the result into view, also when it is lower on the page already shown. Reported by Bruno Voisin.
-- Fit to Content Width fits a long document in one step. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#62](https://github.com/TeXShopProject/TeXShop/issues/62)).
 - Fix the Find commands so they use the search of the Preview while it is active.
-- Fix Preview pages that were drawn under the toolbar on macOS 26 and later.
-- Command-click on the title of a Preview window opens its path menu again ([#73](https://github.com/TeXShopProject/TeXShop/issues/73)).
 - In the single window, the arrow next to the document name and Command-click on the name work as in the source window. Reported by [Seiji Zenitani](https://github.com/zenitani) ([#77](https://github.com/TeXShopProject/TeXShop/issues/77)).
-- In a magnified Preview, a link target or an outline entry of the drawer is shown below the toolbar instead of behind it, and Back, Forward and a change of the page layout keep the place. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#78](https://github.com/TeXShopProject/TeXShop/issues/78)).
 - The drawer follows the Light or Dark choice of the Appearance item in the Preview toolbar. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#79](https://github.com/TeXShopProject/TeXShop/issues/79)).
 - After switching only the PDF between Light and Dark, a text selection in the Preview in front stays blue instead of turning gray.
 - In Dark Mode, the scroll knob stays visible on a light Preview page.
@@ -179,7 +172,6 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 
 - Fix the coloring and display of the source: a line break in a comment and an unclosed argument no longer upset the colors, a form feed no longer hides the rest of the document, and a `% !TEX spellcheck` line no longer changes the language of other documents. Long documents are faster to show and edit. Reported in part by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#16](https://github.com/TeXShopProject/TeXShop/issues/16)).
 - Splitting the source in the single window divides it evenly and Window › Split Window is checked there, the Home URL of the HTML window works, and a crash in the Matrix panel is fixed.
-- On macOS 26 and later, the end of the toolbar no longer jumps back and forth at some window width.
 - On macOS 26, the default set at the bottom of the sheet that changes the toolbar no longer grows and shows twice when clicked. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#48](https://github.com/TeXShopProject/TeXShop/issues/48)).
 - The Magnification item that you add to the toolbar of the single window shows its field and arrows, instead of an empty frame. In the window of an image file, the arrows of the Magnification item change the magnification, the page buttons and the Mouse Mode item look like those of the Preview window, and the Appearance item shows the image light or dark. Its toolbar shows Magnification, Mouse Mode, Appearance and Print by default and no longer offers the typesetting items, the macros or the sync marks. A TIFF of several pages shows all its pages, as a PDF does, and prints them all.
 - When a file of TeXShop in ~/Library/TeXShop, such as the macros, the LaTeX panel or the themes, is missing or damaged, TeXShop replaces it with its own copy without an error message; the damaged file is kept in a folder of ~/Library/TeXShop.
@@ -189,10 +181,9 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - Undo now works after you insert a mark or remove one, and by default, Windows or other line endings in text you paste are changed to LF.
 - Fix a crash when a setting or file that TeXShop reads is missing or damaged, such as a font that was removed or a damaged macros file, or when you sync from a page without SyncTeX information. The Previous Page and Next Page buttons of an image window turn its pages.
 - Fix text that was cut off or drawn over other text, buttons and menus that did not work, texts left in English, and wrong names and words, in some languages.
-- Replace All in the Advanced Find panel no longer moves the source. Reported by [Ralph Martin](https://github.com/ralphrmartin) ([#72](https://github.com/TeXShopProject/TeXShop/issues/72)).
 - Fix the text color of a new window, which was not the theme color for a moment after it opened.
 - Selected text can now be read in a window that is not in front when a dark theme is used in Light Mode, or a light theme in Dark Mode.
-- Documents with different themes each show the highlight of brackets, the mark left by a sync from the Preview, invisible characters and the sync mark of the Preview in the colors of their own theme, instead of those of the document whose theme was applied last. Images copied in the colors of a theme take the colors of the theme of their own document. The text on the mark left by a sync from the Preview, commands included, is drawn in one color that reads on the mark. On a mark of almost the same color as the background or the highlight of the current line, a line is drawn under the text.
+- The text on the mark left by a sync from the Preview, commands included, is drawn in one color that reads on the mark. On a mark of almost the same color as the background or the highlight of the current line, a line is drawn under the text.
 
 ## Manual, help and bundled tools
 
@@ -213,7 +204,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - Show Help for Package tells when the program it runs is missing, fails or finds no documentation, and in which TeX folder it looked.
 - The default commands and the profiles write -file-line-error and -synctex=1 in the form each engine uses, and TeXShop also warns before typesetting when the command has -shell-escape written in either form.
 - Help → TeX Live Documentation opens in every language, in English where there is no version in that language, and links to the current documents on the web instead of files that only MacTeX has.
-- Users of earlier versions also get the html engine that Help → HTML Commands needs, and that page no longer points to the removed demo movies.
+- Users of earlier versions also get the html engine that Help → HTML Commands needs.
 - The bundled ConTeXt macro that opened an old web page opens the TeX Live home page instead.
 - Bundled macros that run shell commands, such as the macros that typeset with pdflatex or change line endings, work with names of files and folders that have a space. Macros that you did not edit in `~/Library/TeXShop/Macros` get this change as well.
 - Paste Spreadsheet Cells works with any characters in the cells, such as Japanese.
@@ -244,20 +235,20 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 ## 詳細検索パネル
 
 - 正規表現を使える新しい検索パネル「詳細検索パネル」が加わりました。「すべて検索」で一致を一覧にし、「すべてハイライト」で本文に示せます。
-- 「複数置換」で、登録した検索と置換の組をまとめて適用できるようになりました。ライトモードで暗いテーマを、ダークモードで明るいテーマを使っていても、規則は読みやすく表示されます。
+- 「複数置換」で、登録した検索と置換の組をまとめて適用できるようになりました。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、同じルートファイルを持つファイル群をまとめて検索・置換できるようになりました。「同じルートファイルを持つTeXソースの検索と置換」の窓で、ルートファイルと、それをTEX rootに指定しているTeXソースの一致を一覧にし、置換の前後を確かめてから、バックアップを保存して一度に置換できます（「編集」→「検索」→「同じTEX rootを持つTeXソースを検索…」）（[#45](https://github.com/TeXShopProject/TeXShop/issues/45)）。
 - 正規表現の早見表を開けるようになり、コンソール、ログ、「実験」のウインドウでも検索できるようになりました。
 - [marquinho78](https://github.com/marquinho78)氏の提案により、検索欄の履歴が検索ごとのオプションと、置換した場合は置換文字列も覚えるようになりました。選ぶとまとめて元に戻り、`Aa`と`.*`の印で大文字と小文字を区別したか、正規表現だったかが分かります。残す件数は「設定」→「エディタ」→「検索」で200件まで選べます。以前の版の検索履歴は引き継がれません（[#94](https://github.com/TeXShopProject/TeXShop/issues/94)）。
 
 ## LaTeXの構文を考慮するスペルチェック
 
-- [Ralph Martin](https://github.com/ralphrmartin)氏と[Herb Schulz](https://github.com/herbs)氏の提案・報告と、[PR #40](https://github.com/TeXShopProject/TeXShop/pull/40)・[PR #51](https://github.com/TeXShopProject/TeXShop/pull/51)・[PR #57](https://github.com/TeXShopProject/TeXShop/pull/57)などでの[Ralph Martin](https://github.com/ralphrmartin)氏の提供により、TeXの命令やコメント、数式、文章でない引数を飛ばして、本文だけをスペルチェックできるようになりました。スペルチェックパネルと辞書の選択も使いやすくなり、長い書類で見つけた誤りも表示されるようになりました（[#32](https://github.com/TeXShopProject/TeXShop/issues/32)、[#38](https://github.com/TeXShopProject/TeXShop/issues/38)）。
+- [Ralph Martin](https://github.com/ralphrmartin)氏と[Herb Schulz](https://github.com/herbs)氏の提案・報告と、[PR #40](https://github.com/TeXShopProject/TeXShop/pull/40)・[PR #51](https://github.com/TeXShopProject/TeXShop/pull/51)・[PR #57](https://github.com/TeXShopProject/TeXShop/pull/57)などでの[Ralph Martin](https://github.com/ralphrmartin)氏の提供により、TeXの命令やコメント、数式、文章でない引数を飛ばして、本文だけをスペルチェックできるようになりました。スペルチェックパネルと辞書の選択も使いやすくなりました（[#32](https://github.com/TeXShopProject/TeXShop/issues/32)）。
 
 ## プレビュー
 
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案と報告により、リンク先のポップアップが読みやすくなって隅にページ番号を表示するようになり（「設定」でオフにできます）、Optionキーで固定したり、Controlキーで表示を切り替えたりできるようになりました（[#7](https://github.com/TeXShopProject/TeXShop/issues/7)、[#10](https://github.com/TeXShopProject/TeXShop/issues/10)、[#12](https://github.com/TeXShopProject/TeXShop/issues/12)、[#14](https://github.com/TeXShopProject/TeXShop/issues/14)、[#17](https://github.com/TeXShopProject/TeXShop/issues/17)、[#30](https://github.com/TeXShopProject/TeXShop/issues/30)、[#35](https://github.com/TeXShopProject/TeXShop/issues/35)）。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、分割したプレビューウインドウで、リンク先をもう一方に表示したり、二つの部分を入れ替えたりできるようになりました。分割を解くと、使っていた部分が残ります。複数ページ表示を初めて上下に分割したときは、ページは通常、画面上で動きません。分割していないプレビューウインドウでは、「ビューを入れ替え」で二つのビューを行き来でき、それぞれが拡大率、表示形式、固定したリンクのポップアップを持ちます。分割したソースでも「ビューを入れ替え」で二つの部分を入れ替えられ、それぞれの先頭の行と選択範囲が一緒に移ります。分割していないソースでは、テキストの二つのビューを行き来できます。ソースとプレビューを一つにしたウインドウでは、「ビューを入れ替え」と「ウインドウを分割する」はキー入力のある側に働きます（[#14](https://github.com/TeXShopProject/TeXShop/issues/14)、[#25](https://github.com/TeXShopProject/TeXShop/issues/25)、[#31](https://github.com/TeXShopProject/TeXShop/issues/31)、[#52](https://github.com/TeXShopProject/TeXShop/issues/52)、[#60](https://github.com/TeXShopProject/TeXShop/issues/60)、[#66](https://github.com/TeXShopProject/TeXShop/issues/66)、[#83](https://github.com/TeXShopProject/TeXShop/issues/83)）。[Felix Finster](https://github.com/felix-finster)氏の提案により、ソースとプレビューを一つにしたウインドウは、前の境界線の位置で開きます（[#26](https://github.com/TeXShopProject/TeXShop/issues/26)）。ソースとプレビューを一つにしたウインドウでは、どちらの側も約150ポイントより狭くならず、境界線を端近くまでドラッグすると、Finderのサイドバーのようにその側を畳めます。畳んだ側の端に出るタブをクリックするか、タブか境界線を引き出すか、⌘1で戻せます。分割したプレビューやソースの部分は、高さ約100ポイント（左右に分割したときは幅約150ポイント）より小さくしようとすると、初めはゆっくり、端に近づくにつれて速く縮み、半分以上の大きさで離すとその大きさに戻ります。半分より小さくして離すか、境界線を端までドラッグして離すと、見えている部分を残して分割が解除されます。分割したウインドウの境界線は、両側の色から見分けやすい灰色の帯になり、端の角が丸く、中央につまみが付きます。
-- [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、プレビューウインドウのツールバーの下に出る注釈ツールバーで、注釈を付けられるようになりました（「プレビュー」→「注釈ツールバーを表示」）。ツールはその窓の書類に作用し、ソースとプレビューを一つにしたウインドウでも使えます。テキストを選択していないときは、新しい注釈がプレビューの見えている部分の中央に置かれます。注釈が重なっているところをクリックすると、見えている上の注釈が選ばれます。プレビューを分割していても、注釈を変えると両方の部分にそのまま表示されます。注釈を加える、消す、動かす、大きさを変える、テキスト・色・フォントを変える操作は、「編集」→「取り消す」と「編集」→「やり直す」で取り消したりやり直したりできます。新しいテキストの注釈には、macOS のプレビュー App と同じく「テキスト」と入ります。ツールのアイコンも見やすくしました（[#49](https://github.com/TeXShopProject/TeXShop/issues/49)）。
+- [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、プレビューウインドウのツールバーの下に出る注釈ツールバーで、注釈を付けられるようになりました（「プレビュー」→「注釈ツールバーを表示」）。ツールはその窓の書類に作用し、ソースとプレビューを一つにしたウインドウでも使えます。テキストを選択していないときは、新しい注釈がプレビューの見えている部分の中央に置かれます。注釈が重なっているところをクリックすると、見えている上の注釈が選ばれます。プレビューを分割していても、注釈を変えると両方の部分にそのまま表示されます。注釈を加える、消す、動かす、大きさを変える、テキスト・色・フォントを変える操作は、「編集」→「取り消す」と「編集」→「やり直す」で取り消したりやり直したりできます。新しいテキストの注釈には、macOS のプレビュー App と同じく「テキスト」と入ります（[#49](https://github.com/TeXShopProject/TeXShop/issues/49)）。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏と[svb-bit](https://github.com/svb-bit)氏の提案と報告により、「内容の幅に合わせて拡大」と「内容の幅に合わせる」、スクロールでページを送らない設定、どの倍率でも使える拡大鏡が加わり、ドロワーのアウトラインはタイプセットし直しても保たれるようになりました（[#9](https://github.com/TeXShopProject/TeXShop/issues/9)、[#19](https://github.com/TeXShopProject/TeXShop/issues/19)、[#33](https://github.com/TeXShopProject/TeXShop/issues/33)）。latexmkなどほかのアプリがPDFを書き換えても、プレビューは同じ位置のまま更新されます。[Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、ドロワーでキーボードで選んだ項目へ、Returnキーで移れるようになりました（[#61](https://github.com/TeXShopProject/TeXShop/issues/61)）。
 - Bruno Voisin氏と[Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、プレビューのツールバーがmacOSの「プレビュー」アプリと同じアイコンになり、ツールチップとページレイアウトのメニューが加わりました。ツールバーの「倍率」をクリックすると「ズーム倍率」メニューが開きます（[#28](https://github.com/TeXShopProject/TeXShop/issues/28)、[#34](https://github.com/TeXShopProject/TeXShop/issues/34)、[#54](https://github.com/TeXShopProject/TeXShop/issues/54)）。
 - Bruno Voisin氏の提案により、プレビューから印刷するとき、macOSの「プレビュー」アプリと同じように、PDFで回転させたページも含めて、ページを用紙の向きに合わせて回し、用紙サイズに合わせて拡大・縮小するようになりました。印刷パネルで「自動回転」と「サイズ調整」を選べます。
@@ -331,7 +322,7 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - **変更できないショートカット**：変更できないメニュー項目は、そうと分かるようにし、システム設定への案内を出します。
 - **マクロエディタ**：変更のたびに保存します。「保存」と「キャンセル」のボタンはありません。
 - **地球儀キー**：地球儀キーを含むショートカットは、TeXShopのコマンドにもマクロにも保存しません。
-- **古いメニュー名のショートカット**：TeXShop 5.59または6.00 RC2のメニュー名で保存したショートカットは、名前が変わったあともその項目に働きます。
+- **古いメニュー名のショートカット**：TeXShop 5.59のメニュー名で保存したショートカットは、名前が変わったあともその項目に働きます。
 - **マーク**：マークの操作は「編集」→「マーク」に移りました。
 - **フルスクリーンにする**：ショートカットは🌐F（地球儀キー＋F）になりました。以前は⌃⌘Fが「フルスクリーンにする」と「次のマークへ移動」の両方に付いていましたが、「次のマークへ移動」だけになりました。
 - **フォントメニュー**：フォントメニューには、「フォントパネルを表示」、Bigger、Smallerだけが残ります。
@@ -365,23 +356,16 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 
 ## 不具合の修正：プレビュー
 
-- [svb-bit](https://github.com/svb-bit)氏、[Uwe Schmock](https://github.com/Uwe-Schmock)氏、[ethanphil4-a11y](https://github.com/ethanphil4-a11y)氏の報告により、プレビューの位置と表示の不具合を直しました。macOS 26・27での再読み込みやページ送り、分割や境界線の操作、ウインドウの幅の変更、タイプセット中の開き直しで表示がずれることはなくなり、リンクのポップアップの周りにページの一部が見えることもなくなりました。ページには再びテーマの色が付き、ダークモードで明るい帯が出ることもありません。パスワード付きのPDFも、分割したプレビューウインドウの両方の部分にページが表示されます（[#5](https://github.com/TeXShopProject/TeXShop/issues/5)、[#9](https://github.com/TeXShopProject/TeXShop/issues/9)、[#21](https://github.com/TeXShopProject/TeXShop/issues/21)、[#23](https://github.com/TeXShopProject/TeXShop/issues/23)、[#24](https://github.com/TeXShopProject/TeXShop/issues/24)、[#39](https://github.com/TeXShopProject/TeXShop/issues/39)、[#53](https://github.com/TeXShopProject/TeXShop/issues/53)、[#55](https://github.com/TeXShopProject/TeXShop/issues/55)）。
+- [svb-bit](https://github.com/svb-bit)氏、[Uwe Schmock](https://github.com/Uwe-Schmock)氏、[ethanphil4-a11y](https://github.com/ethanphil4-a11y)氏の報告により、プレビューの位置と表示の不具合を直しました。macOS 26・27での再読み込みやページ送り、分割や境界線の操作、タイプセット中の開き直しで表示がずれることはなくなり、リンクのポップアップの周りにページの一部が見えることもなくなりました。ページには再びテーマの色が付き、ダークモードで明るい帯が出ることもありません。パスワード付きのPDFも、分割したプレビューウインドウの両方の部分にページが表示されます（[#5](https://github.com/TeXShopProject/TeXShop/issues/5)、[#9](https://github.com/TeXShopProject/TeXShop/issues/9)、[#21](https://github.com/TeXShopProject/TeXShop/issues/21)、[#23](https://github.com/TeXShopProject/TeXShop/issues/23)、[#24](https://github.com/TeXShopProject/TeXShop/issues/24)、[#39](https://github.com/TeXShopProject/TeXShop/issues/39)、[#55](https://github.com/TeXShopProject/TeXShop/issues/55)）。
 - SyncTeXで違う場所へ移る問題、再読み込みで落ちる問題、大きなページでスペースキーのスクロールがおかしい問題を修正しました。
-- [Uwe Schmock](https://github.com/Uwe-Schmock)氏の報告により、macOS 26以降で、拡大鏡のツールを選んでいてもプレビューの窓のツールバーが効き、ツールバーの上にリンクのポップアップが出ないようにしました（[#44](https://github.com/TeXShopProject/TeXShop/issues/44)）。
 - 目次のように接したリンクの間でポインタを移すと、前のリンクのポップアップが閉じ、次のリンクのポップアップが出るようにしました。
-- 拡大鏡で、固定したリンクのポップアップもページと一緒に拡大して見えるようにしました。
-- macOS 27で、単ページ・見開き表示の Page Up と Page Down が再びページを送るようになりました。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の報告により、プレビューの窓を閉じて開き直したあとや、新しい書類を初めてタイプセットしたあとも、ドロワーのアウトラインの項目をクリックするとそのページへ移るようにしました（[#59](https://github.com/TeXShopProject/TeXShop/issues/59)）。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の報告により、閉じたプレビューの窓を⌘1やタイプセットで開き直すと、閉じる前と同じ位置で表示され、PDFが変わっていなければ固定したリンクのポップアップもそのまま残るようにしました（[#70](https://github.com/TeXShopProject/TeXShop/issues/70)）。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の報告により、ウインドウを残してTeXShopを終了すると、次に起動したときに、それだけで開いていたPDFも開き直し、プレビューの窓は、引き出しの開閉や開いている章・節、スクロール位置、マウスのツールも含めて閉じていたときのまま戻り、ソースも、プレビューと一つにしたウインドウか別々のウインドウか、分割していたかどうかが閉じていたときのまま戻り、ウインドウの重なり順やDockにしまっていたかどうか、プレビューを閉じていたかどうかも元どおりになるようにしました（[#71](https://github.com/TeXShopProject/TeXShop/issues/71)）。
 - 書類を開くたびに、プレビュー、ソース、ソースとプレビューを一つにしたウインドウが高くなっていく不具合を修正しました。
 - Bruno Voisin氏の報告により、プレビューの引き出しで検索結果を選ぶと、表示中のページの下のほうにある結果でも、その箇所が見えるところまでスクロールするようにしました。
-- [Uwe Schmock](https://github.com/Uwe-Schmock)氏の報告により、長い書類でも、「内容の幅に合わせる」が一度で合わせるようになりました（[#62](https://github.com/TeXShopProject/TeXShop/issues/62)）。
 - プレビューがアクティブなとき、検索のコマンドがプレビュー自身の検索を使わない不具合を修正しました。
-- macOS 26以降で、プレビューのページがツールバーに隠れる不具合を修正しました。
-- プレビューウインドウのタイトルをCommand-クリックすると、パスのメニューが再び開きます（[#73](https://github.com/TeXShopProject/TeXShop/issues/73)）。
 - [Seiji Zenitani](https://github.com/zenitani)氏の報告により、ソースとプレビューを一つにしたウインドウでも、書類名の横の矢印と、書類名のCommand-クリックが、ソースウインドウと同じように使えるようにしました（[#77](https://github.com/TeXShopProject/TeXShop/issues/77)）。
-- [Uwe Schmock](https://github.com/Uwe-Schmock)氏の報告により、拡大したプレビューで、リンク先やドロワーのアウトラインの行き先が、ツールバーに隠れずにその下に表示されるようにしました。「戻る」「進む」やページレイアウトの変更でも位置を保ちます（[#78](https://github.com/TeXShopProject/TeXShop/issues/78)）。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の報告により、ドロワーも、プレビューのツールバーの「外観」で選んだライト・ダークに合わせて表示されるようにしました（[#79](https://github.com/TeXShopProject/TeXShop/issues/79)）。
 - PDFの外観だけをライトとダークで切り替えたあとも、前面のプレビューのテキストの選択が、灰色にならずに青で表示されるようになりました。
 - ダークモードでも、明るいプレビューのページの上でスクロールのつまみが見えるようにしました。
@@ -401,7 +385,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の報告などにより、ソースの色分けと表示の不具合を直しました。コメント行での改行や閉じていない引数で色分けが崩れず、改ページ文字以降も表示され、`% !TEX spellcheck`の行がほかの書類の言語を変えることもありません。長い書類の表示と編集も速くなりました（[#16](https://github.com/TeXShopProject/TeXShop/issues/16)）。
 - ソースとプレビューを一つにしたウインドウでのソースの分割（「ウインドウ」→「ウインドウを分割する」のチェックも）、HTMLウインドウの「ホーム URL」、行列パネルで落ちる問題を修正しました。
-- macOS 26以降で、窓の幅によってツールバーの右端がちらつく問題を修正しました。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の報告により、macOS 26で、ツールバーのカスタマイズ画面の下にあるデフォルトセットをクリックすると、上に伸びて二重に見える問題を修正しました（[#48](https://github.com/TeXShopProject/TeXShop/issues/48)）。
 - ソースとプレビューを一つにしたウインドウのツールバーに「ズーム倍率」項目を加えると、欄と矢印のない空の枠だけになる問題を修正しました。画像ファイルのウインドウでは、「ズーム倍率」の矢印で倍率が変わるようになり、ページのボタンと「マウスモード」がプレビューウインドウと同じ見た目になり、「外観」で画像を明るくも暗くも表示できるようになりました。そのツールバーは、デフォルトで「ズーム倍率」「マウスモード」「外観」「プリント」を表示し、タイプセット・マクロ・Syncマークの項目は置けなくなりました。複数ページのTIFFは、PDFと同じようにすべてのページを表示し、すべてのページをプリントするようになりました。
 - ~/Library/TeXShopにあるマクロ、LaTeXパネル、テーマなどのファイルが無くなったり壊れたりしたときは、エラーを出さずにTeXShop付属のものに置き換えるようにしました。壊れていたファイルは~/Library/TeXShopの中のフォルダに残ります。
@@ -411,10 +394,9 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - マークの挿入と削除を取り消せるようになりました。デフォルトでは、貼り付けた文字列のWindowsなどの改行コードをLFにそろえます。
 - 読み込む設定やファイルがないときや壊れているとき（削除したフォントや壊れたマクロのファイルなど）と、SyncTeXの情報がないページから同期したときに、TeXShopが落ちる問題を修正しました。画像のウインドウの「前のページ」「次のページ」ボタンでページを移れるようになりました。
 - いくつかの言語で、欠けたり重なったりしていた文字、働かなかったボタンやメニュー、英語のまま残っていた文字、誤った名前や綴りを直しました。
-- [Ralph Martin](https://github.com/ralphrmartin)氏の報告により、詳細検索パネルの「すべて置き換え」をしても、ソースは見ていた位置のままになりました（[#72](https://github.com/TeXShopProject/TeXShop/issues/72)）。
 - 新しいウインドウで、起動直後の一瞬だけ文字のテーマ色が反映されない不具合を修正しました。
 - ライトモードで暗いテーマ、またはダークモードで明るいテーマを使っているとき、手前にないウインドウで選択範囲の文字が読めなくなる不具合を修正しました。
-- テーマの違う書類を開いているとき、括弧の強調、プレビューから同期したときの印、不可視文字、プレビューの同期の印が、最後にテーマを当てた書類の色ではなく、それぞれの書類のテーマの色になりました。カラーマップを使ってコピーしたビットマップ画像にも、その書類のテーマの色が使われます。プレビューから同期したときの印の上の文字は、命令名も含めて、印の上で読める黒か白で描かれます。地や現在の行のハイライトとほぼ同じ色の印では、文字に下線も引かれます。
+- プレビューから同期したときの印の上の文字は、命令名も含めて、印の上で読める黒か白で描かれます。地や現在の行のハイライトとほぼ同じ色の印では、文字に下線も引かれます。
 
 ## マニュアル・ヘルプ・同梱ツール
 
@@ -435,7 +417,7 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - 「パッケージのヘルプを表示...」で、texdocが見つからないとき、うまく動かないとき、ドキュメントが見つからないときに、その旨と、どのTeXの中を探したかを表示するようにしました。
 - デフォルトのコマンドとプロファイルで、TeXのオプションを各エンジンの書き方に合わせ（-file-line-error、LuaTeXでは--file-line-error）、「shell-escapeのとき確認」が-shell-escapeの書き方でも確認するようにしました。
 - 「ヘルプ」→「TeX Liveドキュメント」が、翻訳のない言語では英語版で開くようになり、MacTeXだけが入れる文書ではなく、オンラインの最新の文書にリンクするようにしました。
-- 以前の版から使っている場合も、「ヘルプ」→「HTMLコマンド」に必要なhtmlエンジンが入るようにし、この文書から削除済みのデモ動画への案内をなくしました。
+- 以前の版から使っている場合も、「ヘルプ」→「HTMLコマンド」に必要なhtmlエンジンが入るようにしました。
 - 同梱のConTeXtマクロのうち、teTeXのページを開いていたものが、TeX Liveのホームページを開くようにしました。
 - TeXShopのシェルスクリプトを使う同梱のマクロ（Run pdfLaTeX with Shell EscapeやSave Copy with Unix Line Endingsなど）が、空白を含むファイル名やフォルダ名でも動くようにしました。`~/Library/TeXShop/Macros`にある写しも、編集していなければ更新されます。
 - 「Paste Spreadsheet Cells」が、日本語などどんな文字を含むセルでも動くようにしました。
@@ -468,6 +450,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: QUW1NrHJUle3aaULiH/jfWN01sv2MuqMjVS30eKFqwMXoynPqpbYMOjba1JlqpirNDq0dbStrHrDM/l8l4wlBA==
-length: 96598
+edSignature: jpiSTbCpcAab1a9IfkNVR6MipyXxOcs7kzSYqmwI3XqJBStfRhCmU+S4BxbJuyVSUUKE2UaOLGUcyNEHHNxOCQ==
+length: 91543
 -->
