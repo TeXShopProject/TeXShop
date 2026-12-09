@@ -32,8 +32,11 @@ MUTATIONS = {
     # A line moved before stays moved after the divider is gone.
     'line-kept-moved': ('            view.layer.affineTransform = CGAffineTransformIdentity;\n', ''),
     # Every line of the toolbar moves, not only the one at the divider between the source and the Preview.
-    'every-separator': ('        BOOL atDivider = sides && fabs(NSMidX(onScreen) - leading) < 2;\n',
-                        '        BOOL atDivider = sides != nil;\n'),
+    'every-separator': ('            if (fabs(NSMidX(onScreen) - divider.pointValue.x) < 2)\n', '            if (YES)\n'),
+    # The line of a divider inside a side moves too.
+    'inner-divider': ('            if (inside)\n                continue;\n', ''),
+    # The line is not placed again after a fold, or after the toolbar is put together again.
+    'not-after-turns': ('            TSAlignToolbarSeparators(weakWindow);\n', '            ;\n'),
     # The color ends at the top of the page in the single window too.
     'color-to-page': ('    if (ground && !ground.hidden && height < limit - 0.5)\n        height = 0;\n', ''),
     'separator-name': ('isEqualToString:@"NSSeparatorToolbarItemView"', 'isEqualToString:@"NSToolbarSeparatorView"'),
@@ -47,6 +50,13 @@ if args.mutation:
     old, new = MUTATIONS[args.mutation]
     assert keeper.count(old) == 1, args.mutation
     keeper = keeper.replace(old, new, 1)
+# The toolbar of the single window is put together again when the sides change places: the
+# line of the new item is placed once AppKit has laid it out.
+toolbar_source = (root / 'Sources/Windows/TSToolbarController.m').read_text(encoding='latin1')
+start = toolbar_source.index('- (void) keepSidesInFullSplitToolbar')
+body = toolbar_source[start:toolbar_source.index('\n}\n', start)]
+if body.rstrip().splitlines()[-1].strip() != 'TSAlignToolbarSeparatorsSoon(fullSplitWindow);':
+    raise SystemExit('FAIL: the toolbar put together again places the line at the divider once more')
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -212,6 +222,87 @@ int main(void) {
             check(fabs(Shift(other)) < 0.01, [NSString stringWithFormat:@"the line of another divider stays where AppKit put it (%.1f) %@", Shift(other), side]);
             Lay(window, pdf);
             check(fabs(Shift(atDivider) - thickness) < 0.01, [NSString stringWithFormat:@"the line is moved once, not again at each layout %@", side]);
+
+            // A part of the Preview below the toolbar, as the lower part of a Preview split one above
+            // the other, places its own band, of no height: the line stays where it is.
+            {
+                NSView *pane = source.subviews[1];
+                PDFView *lower = [[PDFView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(pane.bounds), 200)];
+                [pane addSubview:lower];
+                lower.document = Document();
+                [TSPreviewScrollerKeeper installInView:lower];
+                Lay(window, lower);
+                check(fabs(Shift(atDivider) - thickness) < 0.01,
+                      [NSString stringWithFormat:@"a part below the toolbar leaves the line at the trailing edge (%.1f) %@", Shift(atDivider), side]);
+                [lower removeFromSuperview];
+            }
+
+            // A side folded away by a drag: AppKit puts the line between the items, unmoved; the
+            // side opened again moves it back to the trailing edge. The split view reports the
+            // resize; nothing else places the line.
+            for (NSNumber *foldFirst in @[@YES, @NO]) {
+                CGFloat open = NSWidth(sides.subviews[0].frame);
+                [sides setPosition:(foldFirst.boolValue ? 0 : NSWidth(sides.bounds)) ofDividerAtIndex:0];
+                Pump();
+                [window layoutIfNeeded];
+                [window displayIfNeeded];
+                Pump();
+                for (NSView *line in SeparatorLines(window))
+                    if (line != other)
+                        check(fabs(Shift(line)) < 0.01, [NSString stringWithFormat:@"with the %@ side folded away the line is where AppKit puts it (%.1f) %@",
+                                                         foldFirst.boolValue ? @"first" : @"second", Shift(line), side]);
+                [sides setPosition:open ofDividerAtIndex:0];
+                Pump();
+                [window layoutIfNeeded];
+                [window displayIfNeeded];
+                Pump();
+                NSView *reopened = nil;
+                for (NSView *line in SeparatorLines(window))
+                    if (fabs(X(line) - leading) < 2) reopened = line;
+                check(reopened && fabs(Shift(reopened) - thickness) < 0.01,
+                      [NSString stringWithFormat:@"opened again, the line goes back to the trailing edge (%.1f) %@", reopened ? Shift(reopened) : -1, side]);
+                atDivider = reopened;
+            }
+
+            // The sides change places and the toolbar is put together again, as in the app.
+            {
+                NSView *a0 = sides.subviews[0], *a1 = sides.subviews[1];
+                [a0 removeFromSuperview];
+                [sides addSubview:a0 positioned:NSWindowAbove relativeTo:a1];
+                [sides adjustSubviews];
+                innerAfterSides = !innerAfterSides;
+                NSToolbar *toolbar = window.toolbar;
+                while (toolbar.items.count > 0)
+                    [toolbar removeItemAtIndex:toolbar.items.count - 1];
+                for (NSString *identifier in [toolbarDelegate toolbarDefaultItemIdentifiers:toolbar])
+                    [toolbar insertItemWithItemIdentifier:identifier atIndex:toolbar.items.count];
+                TSAlignToolbarSeparatorsSoon(window);
+                Pump();
+                [window layoutIfNeeded];
+                [window displayIfNeeded];
+                Pump();
+                NSView *firstNow = sides.subviews[0];
+                CGFloat leadingNow = [sides convertRect:firstNow.frame toView:nil].origin.x + NSWidth(firstNow.frame);
+                NSView *lineNow = nil;
+                for (NSView *line in SeparatorLines(window))
+                    if (fabs(X(line) - leadingNow) < 2) lineNow = line;
+                check(lineNow != nil && fabs(Shift(lineNow) - thickness) < 0.01,
+                      [NSString stringWithFormat:@"after the sides change places the new line is at the trailing edge (%.1f) %@", lineNow ? Shift(lineNow) : -1, side]);
+                // Back as before for the rest.
+                [firstNow removeFromSuperview];
+                [sides addSubview:firstNow positioned:NSWindowAbove relativeTo:sides.subviews[0]];
+                [sides adjustSubviews];
+                innerAfterSides = !innerAfterSides;
+                while (toolbar.items.count > 0)
+                    [toolbar removeItemAtIndex:toolbar.items.count - 1];
+                for (NSString *identifier in [toolbarDelegate toolbarDefaultItemIdentifiers:toolbar])
+                    [toolbar insertItemWithItemIdentifier:identifier atIndex:toolbar.items.count];
+                Lay(window, pdf);
+                for (NSView *line in SeparatorLines(window)) {
+                    if (fabs(X(line) - leading) < 2) atDivider = line;
+                    else other = line;
+                }
+            }
 
             // The Preview goes to a window of its own: the line goes back.
             [pdf removeFromSuperview];

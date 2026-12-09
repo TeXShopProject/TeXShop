@@ -90,7 +90,7 @@ has another name.
 | --- | --- |
 | Private part | `NSSeparatorToolbarItemView`, the view in which AppKit draws the line of a toolbar item that follows a divider (`NSTrackingSeparatorToolbarItem`) (macOS 26 and later) |
 | Used by | The toolbar of the single window, at the divider between the source and the Preview (#93) |
-| Code | `Sources/Preview/TSPreviewScrollerKeeper.m` (`TSAlignSidesSeparator`) |
+| Code | `Sources/Preview/TSPreviewScrollerKeeper.m` (`TSAlignToolbarSeparators`) |
 | Test | `Tests/run-single-window-band-edge.py` |
 
 AppKit parts the background of the band of the single window at the trailing edge of the
