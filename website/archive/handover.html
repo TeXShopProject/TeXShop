@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head><script src="../theme.js"></script><script src="../site-language.js" defer></script><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/><title>Handover to Yusuke Terada — TeXShop</title><link href="../style.css" rel="stylesheet"/><link href="../assets/texshop.png" rel="icon"/></head><body><header class="subpage-header"><a class="site-brand" href="../en.html"><img alt="" height="36" src="../assets/texshop.png" width="36"/><span>TeXShop</span></a><nav aria-label="Navigation"><span class="languages"><span lang="en" aria-current="page">English</span><span aria-hidden="true"> / </span><span lang="ja" aria-disabled="true" title="Japanese translation is not available">日本語</span></span><a class="whats-new-nav" href="../whats-new.html">What’s New in TeXShop 6</a><a href="../downloads.html">Downloads</a><a href="../contact.html">Contact</a><a aria-label="GitHub" class="github-link" href="https://github.com/TeXShopProject/TeXShop" title="TeXShop on GitHub"><svg aria-hidden="true" focusable="false" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"></path></svg></a><a class="history-archive" href="index.html">History Archive</a><a class="previous-site" href="https://pages.uoregon.edu/koch/texshop/">Previous website</a></nav></header><main class="archive-content"><h1>Handover to Yusuke Terada</h1><section aria-label="Archive search" class="archive-search"><label for="archive-query">Search the archive</label><input aria-controls="archive-search-results" autocomplete="off" id="archive-query" type="search"/><p aria-live="polite" role="status"></p><ul class="archive-search-results" id="archive-search-results"></ul></section><nav class="archive-pagination" aria-label="Archive article navigation"><a class="archive-prev" href="golden-gate.html">‹ TeXShop on macOS Golden Gate</a><a class="archive-parent" href="index.html">History Archive</a><a class="archive-next" href="translations.html">Translation Acknowledgments ›</a></nav><p class="archive-notice">Archived from Richard Koch’s home page on December 9, 2026. Original wording is preserved; his street address and telephone number are left out. Version information, advice, contact details, and external links may be out of date. <a href="https://pages.uoregon.edu/koch/HomePageSourceNew.html">Original page</a> · <a href="sources/handover.html.txt">Original HTML</a></p><article class="legacy" lang="en">
+<center><h2 id="section-1">Richard Koch</h2></center>
+<center><h2 id="section-2">Mathematics Department</h2></center>
+<center><h2 id="section-3">University of Oregon</h2></center>
+
+
+<hr noshade>
+<br>
+
+<p>TeXShop is a Tex previewer for Mac OS X.  I maintained this program from 2001 to 2026.
+Yusuke Terada in Japan took over maintenance in fall of 2026.
+Yusuke  used TeXShop for  years and often contributed code to the project.
+Since he is young, he will be able
+to continue support for a long time to come.
+
+<p> Yusuke's new version of TeXShop has many fixes for Apple's latest system, macOS Golden Gate. To obtain his version, go to
+
+<ul>
+<li>&lt;<A HREF="https://texshop.app/">https://texshop.app/</A>&gt; 
+</ul>
+
+<p>The initial release of TeXShop from Yusuke 
+is version 5.59. Note that you cannot use Sparkle to update your current version of TeXShop because older
+versions of TeXShop access the old site rather than Yusuke Terada's site. 
+
+<p> TeXShop relies on the MacTeX install program to install a TeX Distribution used to typeset.
+The MacTeX project has been taken over by Bruno Voisin, who  helped put it together and test it for many years. He  also kept track of changes in Ghostscript which has been supplied as part of MacTeX. The next version of MacTeX will first be coming out based on next year's TeX Live but there is a learning curve in the MacTeX production and that work has already started.
+
+<p> Until the new version of MacTeX is available, the current version of this install package
+can be used. That version installs an old version of TeXShop, which should be ignored when
+using Yusuke's latest TeXShop 5.59.
+
+<p> In the meantime, current versions of Ghostscript are available below on this page, but these
+versions will not be updated as new Ghostscript releases are made. Updates will come directly
+from Bruno Voisin's part of the project. 
+ 
+
+
+<p>Ghostscript 10.07.1 was released on April 19, 2026. This version can be installed without removing earlier versions of Ghostscript first. The install package below has universal Intel and Arm binaries and works on macOS Big Sur and above. At the moment there is no associated Ghostscript 10.07.1-Extras, but that program is required by only one program in TeX Live, dvisvgm. In the unlikely case that you use dvisvgm, do not update. Others can update to Ghostscript 10.07.1. Revert back to Ghostscript-10.07.0 in case of trouble. Thanks to Bruno Voisin for keeping contact with the Ghostscript folks and notifying us when the new version appeared. 
+
+<ul>
+<li> <A HREF="https://pages.uoregon.edu/koch/Ghostscript-10.07.1.pkg"> Ghostscript-10.07.1.pkg </A>
+</ul>
+
+Ghostscript 10.07.0 was released on March 16, 2026. An install package is provided below. The package has universal Intel and Arm binaries and works on macOS Big Sur and above. An associated install package for Ghostscript-10.07.0-Extras, containing the Ghostscript Library and muTool 1.27.2, is also provided. These extra items are required by only one program in TeX Live, dvisvgm.
+ 
+
+<ul>
+<li> <A HREF="https://pages.uoregon.edu/koch/Ghostscript-10.07.0.pkg"> Ghostscript-10.07.0.pkg </A>
+<li> <A HREF="https://pages.uoregon.edu/koch/Ghostscript-10.07.0-Extras.pkg"> Ghostscript-10.07.0-Extras.pkg </A>
+</ul>
+
+
+Ghostscript 10.06.0 was released on September 9, 2025. An install package is provided below. The package has universal Intel and Arm binaries and works on macOS Catalina and above.
+An associated install package for Ghostscript-10.06.0-Extras, containing the Ghostscript Library and muTool 1.26.8, is also provided.  These extra items are required by only one program in TeX Live, dvisvgm. In case of trouble, revert to Ghostscript 10.05.1. 
+
+<ul>
+<li> <A HREF="https://pages.uoregon.edu/koch/Ghostscript-10.06.0.pkg"> Ghostscript-10.06.0.pkg </A>
+<li> <A HREF="https://pages.uoregon.edu/koch/Ghostscript-10.06.0-Extras.pkg"> Ghostscript-10.06.0-Extras.pkg </A>
+</ul>
+
+
+
+Ghostscript 10.05.1 was released on April 29, 2025. An install package is provided below. The package has universal Intel and Arm binaries and works on macOS Catalina and above.
+An associated install package for Ghostscript-10.05.1-Extras, containing the Ghostscript Library and muTool 1.25.6, is also provided.  These extra items are required by only one program in TeX Live, dvisvgm. In case of trouble, revert to Ghostscript 10.05.0. 
+
+<ul>
+<li> <A HREF="https://pages.uoregon.edu/koch/Ghostscript-10.05.1.pkg"> Ghostscript-10.05.1.pkg </A>
+<li> <A HREF="https://pages.uoregon.edu/koch/Ghostscript-10.05.1-Extras.pkg"> Ghostscript-10.05.1-Extras.pkg </A>
+</ul>
+
+Ghostscript 10.05.0 was released on March12, 2025. An install package is provided below. The package has universal Intel and Arm binaries and works on macOS Catalina and above.
+An associated install package for Ghostscript-10.05.0-Extras, containing the Ghostscript Library and muTool 1.25.4, is also provided.  These extra items are required by only one program in TeX Live, dvisvgm. In case of trouble, revert to Ghostscript 10.04.0. 
+ Note that Ghostscript 10.05.0 no longer supports Mojave, macOS 10.14. It is likely that the
+full MacTeX package in 2026 will also drop support for Mojave.
+
+<ul>
+<li> <A HREF="https://pages.uoregon.edu/koch/Ghostscript-10.05.0.pkg"> Ghostscript-10.05.0.pkg </A>
+<li> <A HREF="https://pages.uoregon.edu/koch/Ghostscript-10.05.0-Extras.pkg"> Ghostscript-10.05.0-Extras.pkg </A>
+</ul>
+
+
+The Hint Project is a typesetting project by Martin Ruckert, described on the web page
+<A HREF="https://hint.userweb.mwn.de">https://hint.userweb.mwn.de</A>. The command line typesetting programs hitex and hilatex from this project are in TeX Live. They convert TeX and LaTeX source files to "hint files" rather than "pdf files"; hint files contain information needed to reflow the text if the user resizes the view or magnifies the text. Ruckert wrote hint file viewers for various operating systems; his viewer for macos is in the MacTeX install package. That viewer is also available below, together with a README file with more information about the project. The viewer below has been updated to also support HINT Format Version 2.1, with added support for color. The hitex program in TeX Live 2025 will have this added support when TeX Live 2025 is released later in 2025.
+
+<ul>
+<li> <A HREF="https://pages.uoregon.edu/koch/hintview.zip"> hintview.zip </A>
+<li> <A HREF="https://pages.uoregon.edu/koch/README-hintview.pdf"> README-hintview.pdf </A>
+</ul>
+
+<br>
+<hr noshade>
+<br>
+
+
+
+<br>
+<hr noshade>
+<br>
+
+Below are longer articles about topics which interest me:
+<ul>
+<li> <A HREF="https://pages.uoregon.edu/koch/math433/Final.pdf"> Differential Geometry Notes</A>
+<li> <A HREF="https://pages.uoregon.edu/koch/Galois.pdf"> Galois Theory Notes</A>
+<li> <A HREF="https://pages.uoregon.edu/koch/ComplexVariables.pdf"> Complex Variable Notes</A>
+<li> <A HREF="https://pages.uoregon.edu/koch/deRham-Course.pdf"> deRham Cohomology and the Lefshetz Fixed Point Formula</A>
+<li> <A HREF="https://pages.uoregon.edu/koch/CompactLieGroups.pdf"> Compact Lie Groups, the Weyl Character Formula, and Representations of SU(n)</A>
+</ul>
+
+Below are the slides from a talk given at Humboldt State University in 2015
+<ul>
+<li> <A HREF="downloads/HumboldtTalk.pdf"> Slides: Dirac's Belt Trick, Quaternions, and the iPad </A>
+<li> <A HREF="https://pages.uoregon.edu/koch/Frobenius.pdf"> Frobenius on Real Skew Fields </A>
+<li> <A HREF="https://pages.uoregon.edu/koch/Hurwitz.pdf"> Hurwitz on Normed Division Algebras </A>
+<li> <A HREF="https://pages.uoregon.edu/koch/Octonions.pdf"> Cayley-Dixon on Octonions</A> 
+</ul>
+
+Notes from a lecture at Bend:
+<ul>
+<li> <A HREF="https://pages.uoregon.edu/koch/PentagonalNumbers.pdf">
+The Pentagonal Number Theorem</A>
+<li> <A HREF="https://pages.uoregon.edu/koch/ModularForms.pdf">From Partitions to Modular Forms</A>
+</ul>
+
+
+You may also want to access:
+<ul>
+<li> <A HREF="http://darkwing.uoregon.edu/~math">
+The Mathematics Department Page</A>
+<li> <A HREF="https://pages.uoregon.edu/koch/pictures/pictures.html"> Pictures</A>
+
+</ul>
+
+
+
+
+<br>
+<hr noshade>
+
+<p>
+
+
+
+
+<p>
+<hr noshade>
+
+<ADDRESS>
+Richard Koch   <BR>
+Email: &lt;
+  <A HREF="mailto:koch@uoregon.edu">
+koch@uoregon.edu
+</A> &gt; <BR>
+</ADDRESS>
+</article></main><script src="search.js"></script></body></html>

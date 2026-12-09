@@ -40,3 +40,11 @@ Two malformed links in the release notes (an e-mail address and the ISO website)
 are corrected in the rendered pages. The Translations page retains all fifteen acknowledgments as text,
 with external translation links inactive; manifest.json records these changes.
 The original HTML in sources/ is unchanged.
+
+Added on 2026-12-09: Richard Koch's new home page
+(https://pages.uoregon.edu/koch/HomePageSourceNew.html, last modified 2026-10-31),
+where he records that Yusuke Terada took over maintenance in fall 2026. The visible
+text is preserved except his street address and telephone number. Its links keep
+their original destinations, except the Humboldt talk slides, which are the same
+file as the local downloads/HumboldtTalk.pdf. The unmodified source HTML is in
+sources/handover.html.txt.
