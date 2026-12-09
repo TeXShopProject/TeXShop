@@ -1,5 +1,5 @@
 #pragma once
-#import <Foundation/Foundation.h>
+#import <Cocoa/Cocoa.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -15,24 +15,51 @@ static const NSUInteger TSZoomStepCount = sizeof(TSZoomSteps) / sizeof(TSZoomSte
 // The magnification in percent that Zoom In (a positive direction) or Zoom Out (a negative one)
 // goes to from `percent`: the nearest value of the list beyond it, also from a magnification
 // between two of them, as pinching or Fit to Window leaves. A value within half a percent of
-// `percent` counts as the same. Only values from `least` to `most` are used; NSNotFound when none
-// is left in that direction.
+// `percent` counts as the same. Only values from `least` to `most` are used (a limit computed as
+// 110.00000000000001 still allows 110); NSNotFound when none is left in that direction.
 static inline NSInteger TSZoomStep(double percent, NSInteger direction, double least, double most)
 {
     if (direction > 0) {
         for (NSUInteger i = 0; i < TSZoomStepCount; i++) {
             NSInteger step = TSZoomSteps[i];
-            if (step > percent + 0.5 && step >= least)
-                return step <= most ? step : NSNotFound;
+            if (step > percent + 0.5 && step + 1e-6 >= least)
+                return step <= most + 1e-6 ? step : NSNotFound;
         }
     } else if (direction < 0) {
         for (NSUInteger i = TSZoomStepCount; i > 0; i--) {
             NSInteger step = TSZoomSteps[i - 1];
-            if (step < percent - 0.5 && step <= most)
-                return step >= least ? step : NSNotFound;
+            if (step < percent - 0.5 && step <= most + 1e-6)
+                return step + 1e-6 >= least ? step : NSNotFound;
         }
     }
     return NSNotFound;
+}
+
+// The arrows beside a magnification only tell a direction: the stepper always rests at 1 between
+// 0 and 2, so that the up arrow takes it to 2 and the down arrow to 0, whatever magnification is
+// shown and whichever part of the window the arrows act on.
+static inline void TSPrepareZoomStepper(id _Nullable stepper)
+{
+    if (![stepper isKindOfClass:[NSStepper class]])
+        return;
+    NSStepper *arrows = stepper;
+    arrows.minValue = 0;
+    arrows.maxValue = 2;
+    arrows.increment = 1;
+    arrows.valueWraps = NO;
+    arrows.integerValue = 1;
+}
+
+// The direction of a click on arrows prepared by TSPrepareZoomStepper: 1 up, -1 down, 0 for none.
+// The stepper rests at 1 again for the next click.
+static inline NSInteger TSZoomStepperDirection(id _Nullable stepper)
+{
+    if (![stepper isKindOfClass:[NSStepper class]])
+        return 0;
+    NSStepper *arrows = stepper;
+    NSInteger value = arrows.integerValue;
+    arrows.integerValue = 1;
+    return value > 1 ? 1 : value < 1 ? -1 : 0;
 }
 
 NS_ASSUME_NONNULL_END

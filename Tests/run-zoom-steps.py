@@ -2,7 +2,9 @@
 """Zoom In and Zoom Out of a PDF go through the magnifications of TSZoomSteps.h: round values whose
 neighbors differ by a factor of about 1.1 to 1.25, from 20 % to the largest magnification. The test
 builds a probe from the list, from -zoomIn:, -zoomOut:, -zoomToStep:, -doStepper: and -changeScale:
-of MyPDFKitView, and from the zoom methods of ScrapPDFKitView (the Experiment output)."""
+of MyPDFKitView, and from the zoom methods of ScrapPDFKitView (the Experiment output). The arrows
+beside the magnification only tell a direction and act on the part of the window used last; every
+one of them is prepared when the view loads, and nothing else sets their value."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import re, subprocess, os, sys
@@ -28,7 +30,7 @@ def method(src, signature, start=0):
 
 
 def preview_methods(src):
-    return ''.join(method(src, s) for s in (
+    return ''.join(method(src, s).replace('MyPDFKitView', 'PreviewProbe') for s in (
         '- (void)zoomIn: sender', '- (void)zoomOut: sender', '- (void)zoomToStep: (NSInteger)scale',
         '- (void) doStepper: sender', '- (void) changeScale: sender'))
 
@@ -40,12 +42,19 @@ def scrap_methods(src):
         '- (void)zoomIn:(nullable id)sender', '- (void)zoomOut:(nullable id)sender'))
 
 
-def probe(steps, preview, scrap, max_scale):
+def probe(steps, preview, scrap, max_scale, fit_none, fit_content):
     program = steps.replace('#pragma once', '') + r'''
 #import <Cocoa/Cocoa.h>
 #import <Quartz/Quartz.h>
 #define PDF_MAX_SCALE ''' + max_scale + r'''
-#define NEW_PDF_FIT_TO_NONE 4
+#define NEW_PDF_FIT_TO_NONE ''' + fit_none + r'''
+#define NEW_PDF_FIT_TO_CONTENT_WIDTH ''' + fit_content + r'''
+
+@interface ProbeWindow : NSObject
+@property (weak, nullable) PDFView *activeView;
+@end
+@implementation ProbeWindow
+@end
 
 @interface ProbeDocument : NSObject
 - (nullable NSWindow *)magnificationPanel;
@@ -62,6 +71,7 @@ def probe(steps, preview, scrap, max_scale):
     NSInteger scaleMag, resizeOption;
 }
 @property (nullable) ProbeDocument *myDocument;
+@property (nullable) ProbeWindow *myPDFWindow;
 @end
 @implementation PreviewProbe
 - (void)cleanupMarqueeKeepingPinnedLinkPreview { }
@@ -135,13 +145,31 @@ int main(void) { @autoreleasepool {
               (long)cases[i].direction, cases[i].least, cases[i].most, (long)to, (long)cases[i].to);
     }
 
-    // The Preview: Zoom In and Zoom Out, and the arrows next to the magnification.
-    PreviewProbe *preview = [[PreviewProbe alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)];
-    preview.minScaleFactor = 0.1; preview.maxScaleFactor = 40;
-    preview.document = Document();
-    preview.myDocument = [ProbeDocument new];
-    preview->myScale = [NSTextField new]; preview->smyScale = [NSTextField new]; preview->myScale1 = [NSTextField new];
-    preview->myStepper = Stepper(); preview->smyStepper = Stepper(); preview->myStepper1 = Stepper();
+    // The Preview: Zoom In and Zoom Out, and the arrows beside the magnification. Two parts of a
+    // window that is never shown; the arrows are connected to the first part.
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 300) styleMask:NSWindowStyleMaskTitled
+        backing:NSBackingStoreBuffered defer:YES];
+    window.releasedWhenClosed = NO;
+    ProbeWindow *previewWindow = [ProbeWindow new];
+    NSTextField *myScale = [NSTextField new], *smyScale = [NSTextField new], *myScale1 = [NSTextField new];
+    NSStepper *myStepper = [NSStepper new], *smyStepper = [NSStepper new], *myStepper1 = [NSStepper new];
+    for (NSStepper *arrows in @[myStepper, smyStepper, myStepper1]) {
+        arrows.minValue = 20; arrows.maxValue = 1000; arrows.increment = 10; arrows.integerValue = 20;  // as in the nib
+        TSPrepareZoomStepper(arrows);
+    }
+    PreviewProbe *parts[2];
+    for (int i = 0; i < 2; i++) {
+        PreviewProbe *part = [[PreviewProbe alloc] initWithFrame:NSMakeRect(300 * i, 0, 300, 300)];
+        part.minScaleFactor = 0.1; part.maxScaleFactor = 40;
+        part.document = Document();
+        part.myDocument = [ProbeDocument new];
+        part.myPDFWindow = previewWindow;
+        part->myScale = myScale; part->myScale1 = myScale1; part->myStepper = myStepper; part->myStepper1 = myStepper1;
+        if (i == 0) { part->smyScale = smyScale; part->smyStepper = smyStepper; }
+        [window.contentView addSubview:part];
+        parts[i] = part;
+    }
+    PreviewProbe *preview = parts[0];
     preview.scaleFactor = 1;
     NSInteger seen = 100, count = 0;
     while (count < 100) {
@@ -152,9 +180,8 @@ int main(void) { @autoreleasepool {
     }
     CHECK(seen == PDF_MAX_SCALE && count == 18, "Preview: Zoom In from 100 stopped at %ld after %ld steps, not %d after 18",
           (long)seen, (long)count, PDF_MAX_SCALE);
-    CHECK(preview->scaleMag == seen && preview->myScale.integerValue == seen && preview->smyScale.integerValue == seen &&
-          preview->myScale1.integerValue == seen && preview->myStepper.integerValue == seen,
-          "Preview: the fields and arrows do not show %ld", (long)seen);
+    CHECK(preview->scaleMag == seen && myScale.integerValue == seen && smyScale.integerValue == seen && myScale1.integerValue == seen,
+          "Preview: the fields do not show %ld", (long)seen);
     count = 0;
     while (count < 100) {
         [preview zoomOut:nil];
@@ -168,32 +195,49 @@ int main(void) { @autoreleasepool {
     preview.scaleFactor = 0.873;
     [preview zoomOut:nil];
     CHECK(Percent(preview) == 80, "Preview: Zoom Out from 87.3 %% went to %ld, not 80", (long)Percent(preview));
-
-    struct { NSStepper *stepper; NSTextField *field; const char *name; } arrows[] = {
-        {preview->myStepper, preview->myScale, "the toolbar"}, {preview->smyStepper, preview->smyScale, "the single window"},
-        {preview->myStepper1, preview->myScale1, "the sheet"}};
-    for (size_t i = 0; i < 3; i++) {
-        preview.scaleFactor = 1.5;
-        [preview zoomToStep:150];
-        arrows[i].stepper.integerValue = 160;
-        [preview doStepper:arrows[i].stepper];
-        CHECK(Percent(preview) == 175, "arrows of %s: up from 150 went to %ld, not 175", arrows[i].name, (long)Percent(preview));
-        CHECK(arrows[i].stepper.integerValue == 175 && arrows[i].field.integerValue == 175,
-              "arrows of %s: show %ld and %ld, not 175", arrows[i].name, (long)arrows[i].stepper.integerValue, (long)arrows[i].field.integerValue);
-        arrows[i].stepper.integerValue = 165;
-        [preview doStepper:arrows[i].stepper];
-        CHECK(Percent(preview) == 150, "arrows of %s: down from 175 went to %ld, not 150", arrows[i].name, (long)Percent(preview));
-        // At either end the stepper cannot move: nothing changes, and it shows the magnification again.
-        [preview zoomToStep:PDF_MAX_SCALE];
-        arrows[i].stepper.integerValue = PDF_MAX_SCALE;
-        [preview doStepper:arrows[i].stepper];
-        CHECK(Percent(preview) == PDF_MAX_SCALE && arrows[i].stepper.integerValue == PDF_MAX_SCALE,
-              "arrows of %s: up at the largest magnification went to %ld", arrows[i].name, (long)Percent(preview));
-        [preview zoomToStep:20];
-        arrows[i].stepper.integerValue = 20;
-        [preview doStepper:arrows[i].stepper];
-        CHECK(Percent(preview) == 20, "arrows of %s: down at 20 went to %ld", arrows[i].name, (long)Percent(preview));
+    // At either end the magnification stays, and it becomes fixed, as with any zoom.
+    struct { CGFloat scale; BOOL in; NSInteger expected; } ends[] = {{20, YES, 2000}, {0.2, NO, 20}, {0.15, NO, 20}};
+    for (size_t i = 0; i < sizeof ends / sizeof ends[0]; i++) {
+        preview.scaleFactor = ends[i].scale;
+        preview->resizeOption = NEW_PDF_FIT_TO_CONTENT_WIDTH;
+        if (ends[i].in) [preview zoomIn:nil]; else [preview zoomOut:nil];
+        CHECK(Percent(preview) == ends[i].expected && preview->resizeOption == NEW_PDF_FIT_TO_NONE,
+              "Preview: %s at %.0f %% went to %ld with the choice %ld, not %ld and fixed", ends[i].in ? "Zoom In" : "Zoom Out",
+              ends[i].scale * 100, (long)Percent(preview), (long)preview->resizeOption, (long)ends[i].expected);
     }
+
+    // The arrows: up and down go through the list on the part used last, whatever the fields show.
+    struct { NSStepper *stepper; const char *name; } arrows[] = {{myStepper, "the toolbar"}, {smyStepper, "the single window"}, {myStepper1, "the sheet"}};
+    for (size_t i = 0; i < 3; i++) {
+        for (int active = 0; active < 2; active++) {
+            PreviewProbe *used = parts[active], *other = parts[1 - active];
+            previewWindow.activeView = used;
+            other.scaleFactor = 1; used.scaleFactor = 1.5;
+            myScale.integerValue = smyScale.integerValue = myScale1.integerValue = 100;  // shown for the other part, or being typed
+            arrows[i].stepper.integerValue = 2;
+            [parts[0] doStepper:arrows[i].stepper];
+            CHECK(Percent(used) == 175 && Percent(other) == 100, "arrows of %s, part %d used: up from 150 made %ld and the other part %ld, not 175 and 100",
+                  arrows[i].name, active + 1, (long)Percent(used), (long)Percent(other));
+            CHECK(arrows[i].stepper.integerValue == 1, "arrows of %s: rest at %ld, not 1", arrows[i].name, (long)arrows[i].stepper.integerValue);
+            arrows[i].stepper.integerValue = 0;
+            [parts[0] doStepper:arrows[i].stepper];
+            arrows[i].stepper.integerValue = 0;
+            [parts[0] doStepper:arrows[i].stepper];
+            CHECK(Percent(used) == 125 && Percent(other) == 100, "arrows of %s, part %d used: down twice from 175 made %ld, not 125",
+                  arrows[i].name, active + 1, (long)Percent(used));
+            arrows[i].stepper.integerValue = 1;
+            [parts[0] doStepper:arrows[i].stepper];
+            CHECK(Percent(used) == 125, "arrows of %s: a stepper at rest zoomed to %ld", arrows[i].name, (long)Percent(used));
+        }
+    }
+    // A part in another window is not the one the arrows act on.
+    PreviewProbe *elsewhere = [[PreviewProbe alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    previewWindow.activeView = elsewhere;
+    parts[0].scaleFactor = 1; elsewhere.scaleFactor = 1;
+    myStepper.integerValue = 2;
+    [parts[0] doStepper:myStepper];
+    CHECK(Percent(parts[0]) == 110 && Percent(elsewhere) == 100, "arrows with the part used last in another window: %ld and %ld, not 110 and 100",
+          (long)Percent(parts[0]), (long)Percent(elsewhere));
 
     // The Experiment output: the same magnifications, within those of the view.
     ScrapProbe *scrap = [[ScrapProbe alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)];
@@ -214,6 +258,12 @@ int main(void) { @autoreleasepool {
     [scrap zoomOut:nil];
     CHECK(Percent(scrap) == 25 && !scrap.canZoomOut, "Experiment: Zoom Out from 30 went to %ld, Zoom Out %s",
           (long)Percent(scrap), scrap.canZoomOut ? "on" : "off");
+    // A limit of the view that is a value of the list once multiplied by 100 is still reached.
+    scrap.minScaleFactor = 1.1; scrap.maxScaleFactor = 8;
+    scrap.scaleFactor = 1.25;
+    CHECK(scrap.canZoomOut, "Experiment: with the smallest magnification 1.1, Zoom Out is off at 125");
+    [scrap zoomOut:nil];
+    CHECK(Percent(scrap) == 110 && !scrap.canZoomOut, "Experiment: with the smallest magnification 1.1, Zoom Out from 125 went to %ld", (long)Percent(scrap));
     return failures ? 1 : 0;
 }}
 '''
@@ -229,14 +279,38 @@ int main(void) { @autoreleasepool {
 
 
 steps = steps_path.read_text(encoding='utf-8')
-preview = preview_methods(preview_path.read_text(encoding='utf-8'))
+preview_source = preview_path.read_text(encoding='utf-8')
+preview = preview_methods(preview_source)
 scrap = scrap_methods(scrap_path.read_text(encoding='utf-8'))
-found = re.search(r'#define\s+PDF_MAX_SCALE\s+(\d+)', globals_path.read_text(encoding='utf-8'))
-if not found:
-    broken('no PDF_MAX_SCALE in globals.h')
-max_scale = found.group(1)
+globals_text = globals_path.read_text(encoding='utf-8')
+found = [re.search(pattern, globals_text) for pattern in
+         (r'#define\s+PDF_MAX_SCALE\s+(\d+)', r'NEW_PDF_FIT_TO_NONE\s*=\s*(\d+)', r'NEW_PDF_FIT_TO_CONTENT_WIDTH\s*=\s*(\d+)')]
+if not all(found):
+    broken('PDF_MAX_SCALE or a choice of magnification is missing in globals.h')
+max_scale, fit_none, fit_content = (f.group(1) for f in found)
 
-result = probe(steps, preview, scrap, max_scale)
+
+def arrows_failures(src):
+    """The arrows of a Preview are prepared when it loads, and nothing else sets their value."""
+    failures = []
+    awake = method(src, '- (void)awakeFromNib')
+    for name in ('myStepper', 'smyStepper', 'myStepper1'):
+        if f'TSPrepareZoomStepper({name});' not in awake:
+            failures.append(f'the arrows {name} are not prepared when the Preview loads')
+    live = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
+    live = re.sub(r'//[^\n]*', '', live)
+    for setter in re.findall(r'\[\s*(?:myStepper1?|smyStepper)\s+set\w+Value:[^\]]*\]', live):
+        failures.append(f'the arrows are set to a value: {setter}')
+    return failures
+
+
+def run_all(texts, source):
+    for failure in arrows_failures(source):
+        return subprocess.CompletedProcess([], 1, 'FAIL: ' + failure + '\n', '')
+    return probe(texts['steps'], texts['preview'], texts['scrap'], max_scale, fit_none, fit_content)
+
+
+result = run_all({'steps': steps, 'preview': preview, 'scrap': scrap}, preview_source)
 print(result.stdout, end='')
 if result.returncode:
     if not require_failed_check('none', result):
@@ -246,15 +320,25 @@ print('PASS: Zoom In, Zoom Out and the magnification arrows go through the magni
 
 mutations = {
     'a step too large': ('steps', ' 110, 125, 150,', ' 110, 150,'),
-    'no tolerance on Zoom In': ('steps', 'if (step > percent + 0.5 && step >= least)', 'if (step > percent && step >= least)'),
-    'arrows reversed': ('preview', '(arrow > shown) ? 1 : -1', '(arrow > shown) ? -1 : 1'),
+    'no tolerance on Zoom In': ('steps', 'if (step > percent + 0.5 && step + 1e-6 >= least)', 'if (step > percent && step + 1e-6 >= least)'),
+    'exact smallest magnification': ('steps', 'return step + 1e-6 >= least ? step : NSNotFound;', 'return step >= least ? step : NSNotFound;'),
+    'arrows reversed': ('steps', 'return value > 1 ? 1 : value < 1 ? -1 : 0;', 'return value > 1 ? -1 : value < 1 ? 1 : 0;'),
+    'arrows not back at rest': ('steps', '    arrows.integerValue = 1;\n    return value', '    return value'),
+    'arrows on the first part': ('preview', 'PreviewProbe	*part = (PreviewProbe *)self.myPDFWindow.activeView;', 'PreviewProbe	*part = self;'),
+    'ends not fixed': ('preview', '\t\tscale = MAX(20, MIN(lround(self.scaleFactor * 100.0), PDF_MAX_SCALE));', '\t\treturn;'),
     'Experiment beyond its largest magnification': ('scrap', 'self.maxScaleFactor * 100.0', 'PDF_MAX_SCALE'),
+    'single-window arrows not prepared': ('source', '    TSPrepareZoomStepper(smyStepper);\n', ''),
+    'arrows set to the magnification': ('source', '\t[smyScale setIntegerValue:scale];\n\t[myScale1 setIntegerValue:scale];', '\t[smyScale setIntegerValue:scale];\n\t[smyStepper setIntegerValue:scale];\n\t[myScale1 setIntegerValue:scale];'),
 }
 missed = []
 for name, (which, old, new) in mutations.items():
     texts = {'steps': steps, 'preview': preview, 'scrap': scrap}
-    texts[which] = replace_counted(texts[which], old, new, name)
-    mutated = probe(texts['steps'], texts['preview'], texts['scrap'], max_scale)
+    source = preview_source
+    if which == 'source':
+        source = replace_counted(source, old, new, name)
+    else:
+        texts[which] = replace_counted(texts[which], old, new, name)
+    mutated = run_all(texts, source)
     if not require_failed_check(name, mutated):
         print(f'FAIL: mutation {name} was not detected')
         missed.append(name)
