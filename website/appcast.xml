@@ -109,7 +109,6 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - **Macro shortcuts:** macro shortcuts are set in the list of the Macro Editor.
 - **Shortcuts that cannot be changed:** TeXShop shows which menu items cannot be changed, and how to change them in System Settings.
 - **Macro Editor:** the Macro Editor saves each change and has no Save or Cancel button.
-- **Globe key:** a shortcut that uses the Globe key is not saved for a TeXShop command or a macro.
 - **Earlier menu title:** a shortcut TeXShop saved with a menu title from 5.59 or 6.00 RC2 still works after the title changes.
 - **Marks:** the mark commands are in Edit → Marks.
 - **Enter Full Screen:** its shortcut is now Globe-F (🌐F). Control-Command-F was used for both it and Next Mark, and is now only Next Mark.
@@ -469,6 +468,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: WdVDhDvXfoHZN3q4slG+v7gvdI5ifr+7W+zQ9685eLRVMsXdAUp2VCZzX7WWXiasldv/FdXUkn9Xgi+wu6R3AA==
-length: 96697
+edSignature: QUW1NrHJUle3aaULiH/jfWN01sv2MuqMjVS30eKFqwMXoynPqpbYMOjba1JlqpirNDq0dbStrHrDM/l8l4wlBA==
+length: 96598
 -->
