@@ -52,6 +52,7 @@
 #import "TSAnnotationHistory.h"
 #import "TSAnnotationTextPopover.h"
 #import "TSDocument.h"
+#import "TSFontKeyZoom.h"
 #import "globals.h"
 
 @implementation MyPDFKitView (Annotations)
@@ -2129,6 +2130,13 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 - (void) changeFont: (id) sender
 {
     NSFont        *newFont;
+    
+    // Bigger and Smaller change the font of a selected text box while annotations are edited,
+    // and otherwise zoom the PDF.
+    BOOL textBox = _editMode && _activeAnnotation != nil &&
+        [[_activeAnnotation valueForAnnotationKey:PDFAnnotationKeySubtype] isEqualToString:PDFAnnotationSubtypeFreeText];
+    if (! textBox && TSFontKeyZoom(self, sender))
+        return;
     
      // Skip out if not in 'edit mode'.
     if (_editMode == NO)

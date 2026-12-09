@@ -143,6 +143,7 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import "TSAnnotationHistory.h"
 #import "TSAnnotationBar.h"
 #import "TSAnnotationTextPopover.h"
+#import "TSFontKeyZoom.h"
 #define ARROWMOD 0
 static int failures;
 static int beeps;
