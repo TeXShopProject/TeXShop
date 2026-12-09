@@ -95,4 +95,4 @@
 "GB 18030"	= "Chinese (GB 18030)";
 
 /* "Ascii" corresponds to code ???? in TextEncodingNames.string */
-"Ascii"    = "Ascii";
+"Ascii"    = "Western (ASCII)";
