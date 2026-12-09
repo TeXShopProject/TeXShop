@@ -722,7 +722,7 @@ The current line is highlighted in the \mnu{Current Line} color of the theme. Th
 
 {\bf Document Font} To change the font in the Source Window, open the {\em Editor} category of Settings and click \mnu{Set\ldots} beside \mnu{Document Font}. Choose a font and size in the Font panel. The font applies to open and future source windows. A monospaced font keeps columns of source lined up. If you write in a script such as Hebrew or Arabic, choose a font that contains its letters; otherwise macOS substitutes another font for these characters, which can make editing long documents slow. The console has its own font, set in the Console category.
 
-To enlarge or reduce the text of the active source window, use \mnu{Source}\To\mnu{Font}\To\mnu{Bigger} (\cmdkey-=) and \mnu{Smaller} (\cmdkey--). This changes only that window; \mnu{Document Font} stays as it is. If these shortcuts are inconvenient with your keyboard layout, assign others in the Keyboard category (\cref{sec:MenuShortcutKeystrokes}).
+To enlarge or reduce the text of the active source window, use \mnu{Source}\To\mnu{Font}\To\mnu{Bigger} (\cmdkey-=) and \mnu{Smaller} (\cmdkey--). In the Preview they zoom the PDF instead (\cref{MagnificationSection}). This changes only that window; \mnu{Document Font} stays as it is. If these shortcuts are inconvenient with your keyboard layout, assign others in the Keyboard category (\cref{sec:MenuShortcutKeystrokes}).
 
 \mnu{Line Number Size} makes the line numbers in the left margin \mnu{Small} or \mnu{Large}. \mnu{Tags Menu in Menubar} adds the Tags menu of the toolbar to the menu bar.
 
@@ -3203,7 +3203,9 @@ percentage a window starts with; the percentage is used with Fixed Magnification
 The \mnu{Magnification} field of the toolbar sets the percentage of the window, and the arrows beside it change it by
 steps. Clicking the word \mnu{Scale} in front of the field opens the Magnification menu. \mnu{Zoom In}
 (\shiftkey-\cmdkey-=) and \mnu{Zoom Out} (\shiftkey-\cmdkey--) in the Magnification submenu change the percentage by
-steps, and spreading or pinching two fingers on a trackpad changes it freely. Each of these switches the window to
+steps, and spreading or pinching two fingers on a trackpad changes it freely. While the Preview has the keyboard,
+\mnu{Source}\To\mnu{Font}\To\mnu{Bigger} (\cmdkey-=) and \mnu{Smaller} (\cmdkey--) zoom in and out as well, except
+on a text annotation chosen while annotations are edited, whose font they change. Each of these switches the window to
 Fixed Magnification, so that resizing the window no longer changes the magnification. To go back, choose Fit to Window
 or Fit to Content Width again.
 

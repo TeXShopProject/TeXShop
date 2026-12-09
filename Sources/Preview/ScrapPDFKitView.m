@@ -48,6 +48,7 @@
 #import "TSPreviewAutoscroll.h"
 #import "TSExperimentTheme.h"
 #import "TSMagnifyingGlass.h"
+#import "TSFontKeyZoom.h"
 #import "TSContentZoom.h"
 #import "TSPDFScreenRendering.h"
 
@@ -254,6 +255,12 @@ static const NSInteger TSExperimentToolCount = 4;
     if (self.chooseAppearanceMode) self.chooseAppearanceMode(sender.tag);
     else [SUD setInteger:sender.tag forKey:TSPreviewAppearanceModeKey];
     [self updateExperimentAppearance:nil];
+}
+
+// Bigger and Smaller zoom the output. No change of font goes on to the document behind the panel.
+- (void)changeFont:(nullable id)sender
+{
+    TSFontKeyZoom(self, sender);
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
