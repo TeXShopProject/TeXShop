@@ -30,12 +30,33 @@
 #import "TSColorSupport.h"
 #import "TSThemeSystemColor.h"
 #import "TSExperimentTheme.h"
+#import "TSExperimentPanelResponder.h"
 #import "TSTextView.h"
 #import "TSSpellSupport.h"
 #import "TSStyledCopy.h"
 
+// The source panel shows no PDF, so the commands of Preview › Magnification are off there, as in
+// the source window of a document, and do not go on to the document window behind the panel
+// (TSExperimentPanelResponder.h). This responder comes after the panel.
+@interface TSExperimentSourceResponder : NSResponder <NSMenuItemValidation>
+@end
+
+@implementation TSExperimentSourceResponder
+- (void)changePDFViewSize:(nullable id)sender { }
+- (void)zoomIn:(nullable id)sender { }
+- (void)zoomOut:(nullable id)sender { }
+- (void)zoomToContent:(nullable id)sender { }
+- (void)zoomToContentWidth:(nullable id)sender { }
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+    return ! TSIsPreviewMagnificationAction(item.action);
+}
+@end
+
 // TeX-aware spelling follows the source (see -usesTeXAwareSpellChecking).
 @interface ScrapTextView () <TSTeXAwareTextView>
+@property (nonatomic, strong, nullable) TSExperimentSourceResponder *sourceResponder;
 @end
 
 @implementation ScrapTextView
@@ -54,9 +75,22 @@
     self.window.alphaValue = TSThemeWindowAlpha(theme, TSThemeSourceAlphaKey);
 }
 
+// The responder after the panel goes with this view, as in ScrapPDFKitView.
+- (void)viewWillMoveToWindow:(nullable NSWindow *)newWindow
+{
+    if (newWindow != self.window)
+        TSLeaveWindowResponder(self.window, self.sourceResponder);
+    [super viewWillMoveToWindow:newWindow];
+}
+
 - (void)viewDidMoveToWindow
 {
     [super viewDidMoveToWindow];
+    if (self.window != nil) {
+        if (self.sourceResponder == nil)
+            self.sourceResponder = [TSExperimentSourceResponder new];
+        TSFollowWindowWithResponder(self.window, self.sourceResponder);
+    }
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center removeObserver:self name:SourceColorChangedNotification object:nil];
     if (self.window) {
@@ -75,6 +109,7 @@
 - (void)dealloc
 {
     [NSNotificationCenter.defaultCenter removeObserver:self];
+    TSLeaveWindowResponder(self.window, self.sourceResponder);
 }
 
 - (void)awakeFromNib

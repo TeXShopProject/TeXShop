@@ -15,6 +15,9 @@ parser.add_argument('--mutation', choices=['source-hook', 'pdf-hook', 'defaults-
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root/'Sources/Editor/ScrapTextView.m').read_text(encoding='latin1')
+# The responder after the source panel, which -viewDidMoveToWindow puts there (TSExperimentPanelResponder.h).
+responder = '#import "TSExperimentPanelResponder.h"\n' + \
+    source[source.index('@interface TSExperimentSourceResponder'):source.index('@end', source.index('@implementation TSExperimentSourceResponder')) + 4]
 source = source[source.index('- (void)updateExperimentColors:'):source.index('- (void)awakeFromNib')]
 pdf = (root/'Sources/Preview/ScrapPDFKitView.m').read_text()
 for header in ['globals.h', 'TSDocument.h', 'TSEncodingSupport.h']:
@@ -117,13 +120,15 @@ static ExperimentMemoryDefaults *testDefaults;
 - (NSColor *)selectionColorFromDictionary:(NSDictionary *)theme isWindowDark:(BOOL)dark
 { return TSThemeUsesSystemColor(theme, TSThemeSelectionUsesSystemColorKey) ? NSColor.selectedTextBackgroundColor : [self opaqueColorForKey:TSThemeSelectionKey fromDictionary:theme isWindowDark:dark]; }
 @end
+RESPONDER
 @interface ExperimentSourceFixture : NSTextView
 @property (copy) NSDictionary *(^themeColors)(BOOL dark);   // Source > Theme (Issue #84)
+@property (nonatomic, strong, nullable) TSExperimentSourceResponder *sourceResponder;
 @end
 @implementation ExperimentSourceFixture
 SOURCE
 @end
-'''.replace('SOURCE', source)
+'''.replace('SOURCE', source).replace('RESPONDER', responder)
 tests = r'''
 static int checks;
 static void check(BOOL ok, NSString *message) {
