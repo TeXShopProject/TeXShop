@@ -25,7 +25,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - A new find and replace panel with regular expressions, the Advanced Find panel. Find All lists every match, and Highlight All marks them in the text.
 - Multiple Replace applies saved sets of find and replace pairs at once.
 - Find and replace in all files with the same root file, from the Find submenu of the Edit menu. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#45](https://github.com/TeXShopProject/TeXShop/issues/45)).
-- A cheat sheet shows how to write regular expressions, and Find also works in the console, the log and the Experiment windows.
+- The console, the log and the Experiment windows can now be searched with regular expressions.
 
 ## LaTeX-aware spell checking
 
@@ -219,7 +219,7 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - 正規表現を使える新しい検索パネル「詳細検索パネル」が加わりました。「すべて検索」で一致を一覧にし、「すべてハイライト」で本文に示せます。
 - 「複数置換」で、登録した検索と置換の組をまとめて適用できるようになりました。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、同じルートファイルを持つファイル群をまとめて検索・置換できるようになりました（「編集」→「検索」→「同じTEX rootを持つTeXソースを検索…」）（[#45](https://github.com/TeXShopProject/TeXShop/issues/45)）。
-- 正規表現の早見表を開けるようになり、コンソール、ログ、「実験」のウインドウでも検索できるようになりました。
+- コンソール、ログ、「実験」のウインドウでも、正規表現を使って検索できるようになりました。
 
 ## LaTeXの構文を考慮するスペルチェック
 
@@ -413,6 +413,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: IUpXmVD5lfwfkCCJtJ5SKM4NjRiU5BJQMPiVsatoqD7fwz3NuILD9FLPVqSTGqVcveVtGPopISEAIz2QWIeUBQ==
-length: 60877
+edSignature: HDNThwn4WrDH/ooWSDd7SPmp2OKqRqjxC7g5YMh0LAbSuaPC5dK1w0RLm2UGXc357u8t63T/3hYDgA3Jy3j1DQ==
+length: 60818
 -->

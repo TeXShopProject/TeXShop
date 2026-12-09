@@ -317,7 +317,6 @@ chapter
 chapters
 character
 characters
-cheat
 check
 checked
 checking
@@ -1567,6 +1566,7 @@ scrolled
 scrolling
 scrolls
 search
+searched
 searching
 second
 seconds
