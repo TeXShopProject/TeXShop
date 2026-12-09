@@ -33,7 +33,21 @@ def preview_part(src):
     return code[:end]
 
 
+def scrap_parts(src):
+    """The responder after the output panel, and the methods of ScrapPDFKitView that put it there
+    and that zoom the output."""
+    a = src.index('@interface TSExperimentOutputFontResponder')
+    b = src.index('@end', src.index('@implementation TSExperimentOutputFontResponder')) + 4
+    view_change = src.index('- (void)changeFont:(nullable NSFontManager *)sender', b)
+    methods = ''
+    for signature in ('- (void)viewWillMoveToWindow:(nullable NSWindow *)newWindow', '- (void)followOutputFontResponder'):
+        methods += signature + ' {' + body(src, signature) + '}\n'
+    methods += '- (void)changeFont:(nullable NSFontManager *)sender {' + body(src[view_change:], '- (void)changeFont:') + '}\n'
+    return src[a:b], methods
+
+
 def probe(helper, preview, scrap):
+    responder, scrap_methods = scrap_parts(scrap)
     program = helper.replace('#pragma once', '') + r'''
 @interface ProbeView : PDFView {
 @public
@@ -51,13 +65,30 @@ def probe(helper, preview, scrap):
     self.changedFont = YES;
 }
 @end
-@interface ScrapProbe : PDFView
+''' + responder + r'''
+@interface ScrapProbe : PDFView <NSFontChanging>
 @property NSInteger zoomedIn, zoomedOut;
+@property (nonatomic, strong, nullable) TSExperimentOutputFontResponder *outputFontResponder;
 @end
 @implementation ScrapProbe
 - (void)zoomIn:(id)sender { self.zoomedIn++; }
 - (void)zoomOut:(id)sender { self.zoomedOut++; }
-- (void)changeFont:(nullable id)sender {''' + body(scrap, '- (void)changeFont:(nullable id)sender') + r'''}
+- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; [self followOutputFontResponder]; }
+''' + scrap_methods + r'''
+@end
+// The document behind the panel: what came after the panel before.
+@interface Behind : NSResponder
+@property NSInteger changes;
+@end
+@implementation Behind
+- (void)changeFont:(id)sender { self.changes++; }
+@end
+// Sends the font manager's message along the responder chain from where the keyboard is.
+@interface Chain : NSObject
+@property (nonatomic, weak) NSResponder *start;
+@end
+@implementation Chain
+- (void)changeFont:(id)sender { [self.start tryToPerform:_cmd with:sender]; }
 @end
 
 static void FailOnException(NSException *exception) {
@@ -118,12 +149,37 @@ int main(void) { @autoreleasepool {
         CHECK(NO, "a menu item as sender raised %s", e.reason.UTF8String);
     }
 
-    // Experiment output: Bigger and Smaller zoom it; nothing else does.
+    // Experiment output, in a panel that is never shown: Bigger and Smaller zoom it wherever the keyboard
+    // of the panel is, and no change of font goes on to the document behind.
+    NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 300, 300) styleMask:NSWindowStyleMaskTitled
+        backing:NSBackingStoreBuffered defer:YES];
+    panel.releasedWhenClosed = NO;
+    Behind *behind = [Behind new];
+    panel.nextResponder = behind;
     ScrapProbe *scrap = [[ScrapProbe alloc] initWithFrame:NSMakeRect(0, 0, 200, 200)];
-    fonts.target = scrap;
-    [fonts modifyFont:bigger]; [fonts modifyFont:bigger]; [fonts modifyFont:smaller]; [fonts addFontTrait:bold];
-    CHECK(scrap.zoomedIn == 2 && scrap.zoomedOut == 1, "Experiment output zoomed in %ld and out %ld times, not 2 and 1",
-          (long)scrap.zoomedIn, (long)scrap.zoomedOut);
+    NSButton *button = [NSButton buttonWithTitle:@"" target:nil action:nil];
+    [panel.contentView addSubview:scrap];
+    [panel.contentView addSubview:button];
+    Chain *chain = [Chain new];
+    fonts.target = chain;
+    struct { NSResponder *start; const char *name; } places[] = {{scrap, "the output"}, {panel, "the panel"}, {button, "a button"}};
+    for (size_t i = 0; i < 3; i++) {
+        chain.start = places[i].start;
+        NSInteger in = scrap.zoomedIn, out = scrap.zoomedOut, changes = behind.changes;
+        [fonts modifyFont:bigger]; [fonts modifyFont:bigger]; [fonts modifyFont:smaller]; [fonts addFontTrait:bold];
+        CHECK(scrap.zoomedIn - in == 2 && scrap.zoomedOut - out == 1,
+              "keyboard on %s: the output zoomed in %ld and out %ld times, not 2 and 1", places[i].name,
+              (long)(scrap.zoomedIn - in), (long)(scrap.zoomedOut - out));
+        CHECK(behind.changes == changes, "keyboard on %s: %ld changes of font went on to the document behind",
+              places[i].name, (long)(behind.changes - changes));
+    }
+    // Taken out of the panel, the output leaves the panel as it was.
+    [scrap removeFromSuperview];
+    CHECK(panel.nextResponder == behind, "the panel no longer leads to the document behind after the output left it");
+    chain.start = panel;
+    NSInteger in = scrap.zoomedIn, changes = behind.changes;
+    [fonts modifyFont:bigger];
+    CHECK(scrap.zoomedIn == in && behind.changes == changes + 1, "after the output left the panel, Bigger did not go on as before");
     fonts.target = nil;
     return failures ? 1 : 0;
 }}
@@ -171,7 +227,9 @@ mutations = {
     'any sender zooms': ('helper', 'if (![sender isKindOfClass:[NSFontManager class]])\n        return 0;', ''),
     'text box not kept': ('preview', 'if (! textBox && TSFontKeyZoom(self, sender))', 'if (TSFontKeyZoom(self, sender))'),
     'text box outside edit mode kept': ('preview', 'BOOL textBox = _editMode && _activeAnnotation', 'BOOL textBox = _activeAnnotation'),
-    'Experiment output not zoomed': ('scrap', '    TSFontKeyZoom(self, sender);\n}', '    (void)sender;\n}'),
+    'Experiment output not zoomed': ('scrap', '{\n    TSFontKeyZoom(self, sender);\n}', '{\n    (void)sender;\n}'),
+    'panel not followed': ('scrap', '    responder.nextResponder = window.nextResponder;\n    window.nextResponder = responder;\n', ''),
+    'panel left behind': ('scrap', '        window.nextResponder = responder.nextResponder;\n        responder.nextResponder = nil;\n', ''),
 }
 missed = []
 for name, (which, old, new) in mutations.items():

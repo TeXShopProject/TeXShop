@@ -63,7 +63,24 @@ static const NSInteger TSExperimentToolModes[] = {
     NEW_MOUSE_MODE_SCROLL, NEW_MOUSE_MODE_SELECT_TEXT, NEW_MOUSE_MODE_MAG_GLASS, NEW_MOUSE_MODE_SELECT_PDF };
 static const NSInteger TSExperimentToolCount = 4;
 
-@interface ScrapPDFKitView () <PDFDocumentDelegate>
+// The keyboard of the output panel can be on the panel itself, as when it first opens, or on a button
+// of its toolbar. Bigger and Smaller would then go on past the panel to the source of the document
+// behind it. This responder comes after the panel and zooms the output instead.
+@interface TSExperimentOutputFontResponder : NSResponder <NSFontChanging>
+@property (nonatomic, weak, nullable) PDFView *output;
+@end
+
+@implementation TSExperimentOutputFontResponder
+- (void)changeFont:(nullable NSFontManager *)sender
+{
+    PDFView *output = self.output;
+    if (output != nil)
+        TSFontKeyZoom(output, sender);
+}
+@end
+
+@interface ScrapPDFKitView () <PDFDocumentDelegate, NSFontChanging>
+@property (nonatomic, strong, nullable) TSExperimentOutputFontResponder *outputFontResponder;
 @property (nonatomic) BOOL experimentViewReady;
 @property (nonatomic) BOOL updatingExperimentAppearance;
 @property (nonatomic, strong) NSToolbar *experimentToolbar;
@@ -173,6 +190,7 @@ static const NSInteger TSExperimentToolCount = 4;
 {
     [super viewDidMoveToWindow];
     TSPreviewFollowOwnWindowFocus(self);
+    [self followOutputFontResponder];
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center removeObserver:self name:SourceColorChangedNotification object:nil];
     [center removeObserver:self name:NSUserDefaultsDidChangeNotification object:SUD];
@@ -257,8 +275,37 @@ static const NSInteger TSExperimentToolCount = 4;
     [self updateExperimentAppearance:nil];
 }
 
+// The responder after the panel goes with this view: it leaves the window the view leaves and comes
+// after the window the view is put in, before what came after that window.
+- (void)viewWillMoveToWindow:(nullable NSWindow *)newWindow
+{
+    NSWindow *window = self.window;
+    TSExperimentOutputFontResponder *responder = self.outputFontResponder;
+    if (window != nil && responder != nil && window.nextResponder == responder && newWindow != window) {
+        window.nextResponder = responder.nextResponder;
+        responder.nextResponder = nil;
+    }
+    [super viewWillMoveToWindow:newWindow];
+}
+
+- (void)followOutputFontResponder
+{
+    NSWindow *window = self.window;
+    if (window == nil)
+        return;
+    if (self.outputFontResponder == nil) {
+        self.outputFontResponder = [TSExperimentOutputFontResponder new];
+        self.outputFontResponder.output = self;
+    }
+    TSExperimentOutputFontResponder *responder = self.outputFontResponder;
+    if (window.nextResponder == responder)
+        return;
+    responder.nextResponder = window.nextResponder;
+    window.nextResponder = responder;
+}
+
 // Bigger and Smaller zoom the output. No change of font goes on to the document behind the panel.
-- (void)changeFont:(nullable id)sender
+- (void)changeFont:(nullable NSFontManager *)sender
 {
     TSFontKeyZoom(self, sender);
 }
@@ -276,6 +323,11 @@ static const NSInteger TSExperimentToolCount = 4;
 {
     [NSNotificationCenter.defaultCenter removeObserver:self];
     self.experimentToolbar.delegate = nil;
+    // The window does not keep the responder after it.
+    NSWindow *window = self.window;
+    TSExperimentOutputFontResponder *responder = self.outputFontResponder;
+    if (window != nil && responder != nil && window.nextResponder == responder)
+        window.nextResponder = responder.nextResponder;
 }
 
 
