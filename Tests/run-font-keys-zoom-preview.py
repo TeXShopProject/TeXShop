@@ -13,6 +13,7 @@ root = Path(__file__).resolve().parent.parent
 helper_path = root/'Sources/Preview/TSFontKeyZoom.h'
 preview_path = root/'Sources/Preview/MyPDFKitView-Annotations.m'
 scrap_path = root/'Sources/Preview/ScrapPDFKitView.m'
+panel_path = root/'Sources/Preview/TSExperimentPanelResponder.h'
 
 
 def body(src, signature):
@@ -36,19 +37,19 @@ def preview_part(src):
 def scrap_parts(src):
     """The responder after the output panel, and the methods of ScrapPDFKitView that put it there
     and that zoom the output."""
-    a = src.index('@interface TSExperimentOutputFontResponder')
-    b = src.index('@end', src.index('@implementation TSExperimentOutputFontResponder')) + 4
+    a = src.index('@interface TSExperimentOutputResponder')
+    b = src.index('@end', src.index('@implementation TSExperimentOutputResponder')) + 4
     view_change = src.index('- (void)changeFont:(nullable NSFontManager *)sender', b)
     methods = ''
-    for signature in ('- (void)viewWillMoveToWindow:(nullable NSWindow *)newWindow', '- (void)followOutputFontResponder'):
+    for signature in ('- (void)viewWillMoveToWindow:(nullable NSWindow *)newWindow', '- (void)followOutputResponder'):
         methods += signature + ' {' + body(src, signature) + '}\n'
     methods += '- (void)changeFont:(nullable NSFontManager *)sender {' + body(src[view_change:], '- (void)changeFont:') + '}\n'
-    return src[a:b], methods
+    return src[a:b].replace('ScrapPDFKitView', 'ScrapProbe'), methods
 
 
-def probe(helper, preview, scrap):
+def probe(helper, preview, scrap, panel):
     responder, scrap_methods = scrap_parts(scrap)
-    program = helper.replace('#pragma once', '') + r'''
+    program = helper.replace('#pragma once', '') + panel.replace('#pragma once', '') + r'''
 @interface ProbeView : PDFView {
 @public
     BOOL _editMode;
@@ -65,15 +66,19 @@ def probe(helper, preview, scrap):
     self.changedFont = YES;
 }
 @end
-''' + responder + r'''
 @interface ScrapProbe : PDFView <NSFontChanging>
 @property NSInteger zoomedIn, zoomedOut;
-@property (nonatomic, strong, nullable) TSExperimentOutputFontResponder *outputFontResponder;
+- (void)zoomToContentWidthOnly:(BOOL)widthOnly;
+@end
+''' + responder + r'''
+@interface ScrapProbe ()
+@property (nonatomic, strong, nullable) TSExperimentOutputResponder *outputResponder;
 @end
 @implementation ScrapProbe
 - (void)zoomIn:(id)sender { self.zoomedIn++; }
 - (void)zoomOut:(id)sender { self.zoomedOut++; }
-- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; [self followOutputFontResponder]; }
+- (void)zoomToContentWidthOnly:(BOOL)widthOnly { }
+- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; [self followOutputResponder]; }
 ''' + scrap_methods + r'''
 @end
 // The document behind the panel: what came after the panel before.
@@ -212,8 +217,8 @@ if nib_failures:
     sys.exit('FAIL: Bigger or Smaller does not go to the font manager in ' + ', '.join(nib_failures))
 print(f'PASS: Bigger and Smaller go to the font manager in all {len(nibs)} main menus')
 
-helper, preview, scrap = (path.read_text(encoding='utf-8') for path in (helper_path, preview_path, scrap_path))
-result = probe(helper, preview, scrap)
+helper, preview, scrap, panel = (path.read_text(encoding='utf-8') for path in (helper_path, preview_path, scrap_path, panel_path))
+result = probe(helper, preview, scrap, panel)
 if result.returncode != 0:
     print(result.stdout + result.stderr)
     if not probe_check_failed(result):
@@ -228,14 +233,16 @@ mutations = {
     'text box not kept': ('preview', 'if (! textBox && TSFontKeyZoom(self, sender))', 'if (TSFontKeyZoom(self, sender))'),
     'text box outside edit mode kept': ('preview', 'BOOL textBox = _editMode && _activeAnnotation', 'BOOL textBox = _activeAnnotation'),
     'Experiment output not zoomed': ('scrap', '{\n    TSFontKeyZoom(self, sender);\n}', '{\n    (void)sender;\n}'),
-    'panel not followed': ('scrap', '    responder.nextResponder = window.nextResponder;\n    window.nextResponder = responder;\n', ''),
-    'panel left behind': ('scrap', '        window.nextResponder = responder.nextResponder;\n        responder.nextResponder = nil;\n', ''),
+    'panel not followed': ('panel', '    responder.nextResponder = window.nextResponder;\n    window.nextResponder = responder;\n', ''),
+    'panel left behind': ('panel', '    window.nextResponder = responder.nextResponder;\n    responder.nextResponder = nil;\n', ''),
+    'output not followed': ('scrap', 'TSFollowWindowWithResponder(self.window, self.outputResponder);', ''),
+    'output leaves no panel': ('scrap', 'TSLeaveWindowResponder(self.window, self.outputResponder);\n    [super viewWillMoveToWindow', '[super viewWillMoveToWindow'),
 }
 missed = []
 for name, (which, old, new) in mutations.items():
-    texts = {'helper': helper, 'preview': preview, 'scrap': scrap}
+    texts = {'helper': helper, 'preview': preview, 'scrap': scrap, 'panel': panel}
     texts[which] = replace_counted(texts[which], old, new, name)
-    mutated = probe(texts['helper'], texts['preview'], texts['scrap'])
+    mutated = probe(texts['helper'], texts['preview'], texts['scrap'], texts['panel'])
     if not require_failed_check(name, mutated):
         print(f'FAIL: mutation {name} was not detected')
         missed.append(name)
