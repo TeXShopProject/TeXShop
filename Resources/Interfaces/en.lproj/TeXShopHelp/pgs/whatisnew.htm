@@ -86,7 +86,7 @@
 <ul>
 <li><strong>Spell checking:</strong> LaTeX-aware spell checking is on by default. The legacy method is in Settings → Spell Checking.</li>
 <li><strong>Find:</strong> the Advanced Find panel is used by default. The earlier panel can be chosen in Settings → Editor → Find interface.</li>
-<li><strong>Syntax highlighting:</strong> the switch is no longer in Settings but a hidden setting. The Source menu items are now Syntax Highlighting and Highlight expl3 Code.</li>
+<li><strong>Syntax highlighting:</strong> the switch is no longer in Settings but a hidden setting.</li>
 <li><strong>Index highlighting:</strong> the Color Index item of the source toolbar is now Highlight Index Entries in the Source menu.</li>
 <li><strong>Settings profiles:</strong> settings profiles are replaced by engine profiles in Settings → Typesetting. Choose a profile to set up typesetting for that TeX engine in one step.</li>
 <li>The Japanese profiles turn on key bindings, so that the ¥ key of a Japanese keyboard types a backslash.</li>
@@ -116,7 +116,7 @@
 <h4>Fixes: typesetting and the console</h4>
 <ul>
 <li><strong>Critical fix:</strong> Stop now ends TeX; before, TeX kept running.</li>
-<li>Fix problems with the console and typesetting: console output can be copied while TeX runs, broken characters in console output and logs are shown correctly, and the tools for pictures, MetaPost and texloganalyser work when the TeX or Ghostscript folder has a space in its path.</li>
+<li>Fix problems with the console and typesetting: console output can be copied while TeX runs, and broken characters in console output and logs are shown correctly.</li>
 <li>Typesetting is stopped when its document is closed or when you quit TeXShop.</li>
 <li>With the default settings, Trash Aux &amp; Typeset moves only the auxiliary files of the document to the Trash.</li>
 </ul>
@@ -130,7 +130,7 @@
 <h4>Fixes: opening and saving documents</h4>
 <ul>
 <li>The cursor no longer jumps in files synced by OneDrive, Google Drive and similar services, document windows open again in Romanian, and TeXShop notices changes saved by other editors. Reported by <a href="https://github.com/Steuard">Steuard</a> and <a href="https://github.com/yo3iti">Tom</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/29">#29</a>, <a href="https://github.com/TeXShopProject/TeXShop/issues/42">#42</a>), with a contribution from <a href="https://github.com/ddd3h">Daisuke Nishihama</a> in <a href="https://github.com/TeXShopProject/TeXShop/pull/1">PR #1</a>.</li>
-<li>Fix reading and saving in several encodings, such as UTF-8 with a byte order mark, UTF-16, GB 2312, and the backslash and the tilde in Japanese encodings; Select TeXShop as Default TeX Editor works for <code>.tex</code> files.</li>
+<li>Fix reading and saving in several encodings.</li>
 <li>Show Full Path in Window Title in the toolbar shows the full path in the title of every window, and it no longer goes back to the file name after an autosave.</li>
 <li>Opening a <code>.dvi</code>, <code>.ps</code> or <code>.eps</code> file no longer freezes TeXShop.</li>
 </ul>
@@ -160,16 +160,16 @@
 <li>About TeXShop opens the TeXShop web site from a link at the top of its credits. Suggested by <a href="https://github.com/zenitani">Seiji Zenitani</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/69">#69</a>).</li>
 <li>The Help menu is reorganized: the older documents are in its Older Documents submenu, and the Short Course has a submenu of its own.</li>
 <li>The Help menu opens Command Completion Quick Start and Command Completion Full Documentation by Herbert Schulz, rewritten for TeXShop 6, with Japanese translations of both and the quick start in French, revised by Bruno Voisin.</li>
-<li>First Steps with TeXShop, About This Release, File Encoding and the manual describe TeXShop 6.00. TeXShop Help explains spell checking, and the difference between key bindings, macros and command completion.</li>
+<li>First Steps with TeXShop, About This Release, File Encoding and the manual describe TeXShop 6.00.</li>
 <li>The help in all five languages is rewritten for TeXShop 6.00 and follows dark mode, and the Korean help is now in Korean. The manual is revised for 6.00.</li>
 <li>TeXShop Help can be read in French, Italian, Dutch, Portuguese (Brazil and Portugal), Romanian and Simplified Chinese.</li>
 <li>The help in Japanese and two other languages is about TeX Live instead of older TeX systems, and languages without help show the English help.</li>
 <li>Show Help for Package tells why when it finds no documentation.</li>
-<li>The default commands and the profiles write TeX options in the form each engine uses, and TeXShop also warns before typesetting when the command has -shell-escape written in either form.</li>
+<li>The default commands and the profiles write TeX options in the form each engine uses.</li>
 <li>Help → TeX Live Documentation opens the current documents on the web, in every language.</li>
 <li>Users of earlier versions also get the html engine that Help → HTML Commands needs.</li>
 <li>The bundled ConTeXt macro that opened an old web page opens the TeX Live home page instead.</li>
-<li>Bundled macros that run shell commands, such as the macros that typeset with pdflatex or change line endings, work with names of files and folders that have a space.</li>
+<li>Bundled macros that run shell commands work with names of files and folders that have a space.</li>
 <li>Paste Spreadsheet Cells works with any characters in the cells, such as Japanese.</li>
 <li>Set Root File… works with any characters in the path of the root file.</li>
 <li>Run LaTeX, dvips and ps2pdf works with TeX Live and Ghostscript, and shows a message when a step fails.</li>

@@ -87,14 +87,14 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 
 - **Spell checking:** LaTeX-aware spell checking is on by default. The legacy method is in Settings → Spell Checking.
 - **Find:** the Advanced Find panel is used by default. The earlier panel can be chosen in Settings → Editor → Find interface.
-- **Syntax highlighting:** the switch is no longer in Settings but a hidden setting. The Source menu items are now Syntax Highlighting and Highlight expl3 Code.
+- **Syntax highlighting:** the switch is no longer in Settings but a hidden setting.
 - **Index highlighting:** the Color Index item of the source toolbar is now Highlight Index Entries in the Source menu.
 - **Settings profiles:** settings profiles are replaced by engine profiles in Settings → Typesetting. Choose a profile to set up typesetting for that TeX engine in one step.
 - The Japanese profiles turn on key bindings, so that the ¥ key of a Japanese keyboard types a backslash.
 - **Themes:** colors are saved as soon as they change, and the themes to edit are chosen in their list.
 - **Typesetting settings:** Default Command is now Typeset New Documents With, and Command to use is now Engine File.
 - **Arrow keys in the preview:** in single-page and two-page layouts, the Up and Down Arrow keys scroll within the page instead of turning it. Suggested by [svb-bit](https://github.com/svb-bit) ([#9](https://github.com/TeXShopProject/TeXShop/issues/9)).
-- **Rotation shortcuts:** Option-C and Option-Command-C turn the page shown. The items that turn every page have no shortcut; set one in Settings → Keyboard.
+- **Rotation shortcuts:** Option-C and Option-Command-C turn the page shown.
 - **Use One Window:** Window › Use One Window turns the single window of the source and the Preview on and off; Use Separate Windows is gone.
 - **Menu shortcuts set in macOS:** shortcuts for TeXShop made in macOS System Settings may need to be set again in Settings → Keyboard.
 - **Macro Editor:** the Macro Editor saves each change and has no Save or Cancel button.
@@ -116,14 +116,14 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - **Line endings:** opening a file with Windows or other line endings tells you that they were changed to LF.
 - **Statistics:** Edit › Statistics… opens Text Statistics in the status bar.
 - **Bundled macro names:** bundled macros get names that tell their use. A shortcut set for an old name in System Settings must be set again for the new name.
-- **Typesetting with a program by name:** a Typeset menu item, a toolbar button for one program and the AppleScript commands `tex`, `latex` and `metapost` run that program, also from a file with `% !TEX root`.
-- **Bibliography macro:** the bundled macro Bibliography is now Run Typeset, BibTeX, Then Typeset Twice, and typesets as Typeset does.
+- **Typesetting with a program by name:** a program chosen by name runs that program, also from a file with `% !TEX root`.
+- **Bibliography macro:** the bundled macro Bibliography is now Run Typeset, BibTeX, Then Typeset Twice.
 - **Reopening windows:** the hidden setting ApplePersistence is now RestoreWindows. A value written under the old name is carried over once.
 
 ## Fixes: typesetting and the console
 
 - **Critical fix:** Stop now ends TeX; before, TeX kept running.
-- Fix problems with the console and typesetting: console output can be copied while TeX runs, broken characters in console output and logs are shown correctly, and the tools for pictures, MetaPost and texloganalyser work when the TeX or Ghostscript folder has a space in its path.
+- Fix problems with the console and typesetting: console output can be copied while TeX runs, and broken characters in console output and logs are shown correctly.
 - Typesetting is stopped when its document is closed or when you quit TeXShop.
 - With the default settings, Trash Aux &amp; Typeset moves only the auxiliary files of the document to the Trash.
 - With Show Preview and Return to Original Window in separate windows, typesetting a file that has `% !TEX root` returns to the source window of that file.
@@ -149,7 +149,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 ## Fixes: opening and saving documents
 
 - The cursor no longer jumps in files synced by OneDrive, Google Drive and similar services, document windows open again in Romanian, and TeXShop notices changes saved by other editors. Reported by [Steuard](https://github.com/Steuard) and [Tom](https://github.com/yo3iti) ([#29](https://github.com/TeXShopProject/TeXShop/issues/29), [#42](https://github.com/TeXShopProject/TeXShop/issues/42)), with a contribution from [Daisuke Nishihama](https://github.com/ddd3h) in [PR #1](https://github.com/TeXShopProject/TeXShop/pull/1).
-- Fix reading and saving in several encodings, such as UTF-8 with a byte order mark, UTF-16, GB 2312, and the backslash and the tilde in Japanese encodings; Select TeXShop as Default TeX Editor works for `.tex` files.
+- Fix reading and saving in several encodings.
 - Show Full Path in Window Title in the toolbar shows the full path in the title of every window, and it no longer goes back to the file name after an autosave.
 - Opening a `.dvi`, `.ps` or `.eps` file no longer freezes TeXShop.
 
@@ -181,16 +181,16 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - About TeXShop opens the TeXShop web site from a link at the top of its credits. Suggested by [Seiji Zenitani](https://github.com/zenitani) ([#69](https://github.com/TeXShopProject/TeXShop/issues/69)).
 - The Help menu is reorganized: the older documents are in its Older Documents submenu, and the Short Course has a submenu of its own.
 - The Help menu opens Command Completion Quick Start and Command Completion Full Documentation by Herbert Schulz, rewritten for TeXShop 6, with Japanese translations of both and the quick start in French, revised by Bruno Voisin.
-- First Steps with TeXShop, About This Release, File Encoding and the manual describe TeXShop 6.00. TeXShop Help explains spell checking, and the difference between key bindings, macros and command completion.
+- First Steps with TeXShop, About This Release, File Encoding and the manual describe TeXShop 6.00.
 - The help in all five languages is rewritten for TeXShop 6.00 and follows dark mode, and the Korean help is now in Korean. The manual is revised for 6.00.
 - TeXShop Help can be read in French, Italian, Dutch, Portuguese (Brazil and Portugal), Romanian and Simplified Chinese.
 - The help in Japanese and two other languages is about TeX Live instead of older TeX systems, and languages without help show the English help.
 - Show Help for Package tells why when it finds no documentation.
-- The default commands and the profiles write TeX options in the form each engine uses, and TeXShop also warns before typesetting when the command has -shell-escape written in either form.
+- The default commands and the profiles write TeX options in the form each engine uses.
 - Help → TeX Live Documentation opens the current documents on the web, in every language.
 - Users of earlier versions also get the html engine that Help → HTML Commands needs.
 - The bundled ConTeXt macro that opened an old web page opens the TeX Live home page instead.
-- Bundled macros that run shell commands, such as the macros that typeset with pdflatex or change line endings, work with names of files and folders that have a space.
+- Bundled macros that run shell commands work with names of files and folders that have a space.
 - Paste Spreadsheet Cells works with any characters in the cells, such as Japanese.
 - Set Root File… works with any characters in the path of the root file.
 - Run LaTeX, dvips and ps2pdf works with TeX Live and Ghostscript, and shows a message when a step fails.
@@ -228,7 +228,7 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 ## プレビュー
 
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案と報告により、リンク先のポップアップが読みやすくなってページ番号を表示するようになり、Optionキーで固定したり、Controlキーで表示を切り替えたりできるようになりました（[#7](https://github.com/TeXShopProject/TeXShop/issues/7)、[#10](https://github.com/TeXShopProject/TeXShop/issues/10)、[#12](https://github.com/TeXShopProject/TeXShop/issues/12)、[#14](https://github.com/TeXShopProject/TeXShop/issues/14)、[#17](https://github.com/TeXShopProject/TeXShop/issues/17)、[#30](https://github.com/TeXShopProject/TeXShop/issues/30)、[#35](https://github.com/TeXShopProject/TeXShop/issues/35)）。
-- [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、分割したプレビューウインドウで、リンク先をもう一方に表示したり、二つの部分を入れ替えたりできるようになりました。（[#14](https://github.com/TeXShopProject/TeXShop/issues/14)、[#25](https://github.com/TeXShopProject/TeXShop/issues/25)、[#31](https://github.com/TeXShopProject/TeXShop/issues/31)、[#52](https://github.com/TeXShopProject/TeXShop/issues/52)、[#60](https://github.com/TeXShopProject/TeXShop/issues/60)、[#66](https://github.com/TeXShopProject/TeXShop/issues/66)、[#83](https://github.com/TeXShopProject/TeXShop/issues/83)）。[Felix Finster](https://github.com/felix-finster)氏の提案により、ソースとプレビューを一つにしたウインドウは前の境界線の位置で開きます（[#26](https://github.com/TeXShopProject/TeXShop/issues/26)）。境界線を端までドラッグすると、Finderのサイドバーのようにその側を畳めます。
+- [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、分割したプレビューウインドウで、リンク先をもう一方に表示したり、二つの部分を入れ替えたりできるようになりました（[#14](https://github.com/TeXShopProject/TeXShop/issues/14)、[#25](https://github.com/TeXShopProject/TeXShop/issues/25)、[#31](https://github.com/TeXShopProject/TeXShop/issues/31)、[#52](https://github.com/TeXShopProject/TeXShop/issues/52)、[#60](https://github.com/TeXShopProject/TeXShop/issues/60)、[#66](https://github.com/TeXShopProject/TeXShop/issues/66)、[#83](https://github.com/TeXShopProject/TeXShop/issues/83)）。[Felix Finster](https://github.com/felix-finster)氏の提案により、ソースとプレビューを一つにしたウインドウは前の境界線の位置で開きます（[#26](https://github.com/TeXShopProject/TeXShop/issues/26)）。境界線を端までドラッグすると、Finderのサイドバーのようにその側を畳めます。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、プレビューウインドウの注釈ツールバーで注釈を付けられるようになりました（「プレビュー」→「注釈ツールバーを表示」）（[#49](https://github.com/TeXShopProject/TeXShop/issues/49)）。
 - [Uwe Schmock](https://github.com/Uwe-Schmock)氏と[svb-bit](https://github.com/svb-bit)氏の提案と報告により、「内容の幅に合わせて拡大」と「内容の幅に合わせる」、スクロールでページを送らない設定、どの倍率でも使える拡大鏡が加わり、ドロワーのアウトラインはタイプセットし直しても保たれるようになりました（[#9](https://github.com/TeXShopProject/TeXShop/issues/9)、[#19](https://github.com/TeXShopProject/TeXShop/issues/19)、[#33](https://github.com/TeXShopProject/TeXShop/issues/33)）。latexmkなどほかのアプリがPDFを書き換えても、プレビューは同じ位置のまま更新されます。[Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、ドロワーでキーボードで選んだ項目へ、Returnキーで移れるようになりました（[#61](https://github.com/TeXShopProject/TeXShop/issues/61)）。
 - Bruno Voisin氏と[Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、プレビューのツールバーがmacOSの「プレビュー」アプリと同じアイコンになり、ツールチップとページレイアウトのメニューが加わりました（[#28](https://github.com/TeXShopProject/TeXShop/issues/28)、[#34](https://github.com/TeXShopProject/TeXShop/issues/34)、[#54](https://github.com/TeXShopProject/TeXShop/issues/54)）。
@@ -281,14 +281,14 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 
 - **スペルチェック**：LaTeXの構文を考慮するスペルチェックが初めから有効です。「設定」→「スペルチェック」で「従来の方式」に戻せます。
 - **検索**：検索パネルは詳細検索パネルになります。「設定」→「エディタ」の「検索パネル」で元に戻せます。
-- **シンタックスハイライト**：オン・オフのスイッチは「設定」からなくなり、隠し設定になりました。「ソース」メニューの項目は「シンタックスハイライト」と「expl3コードをハイライト」になりました。
+- **シンタックスハイライト**：オン・オフのスイッチは「設定」からなくなり、隠し設定になりました。
 - **索引のハイライト**：ソースウインドウのツールバーの「索引の色づけ」は、「ソース」メニューの「索引をハイライト」になりました。
 - **設定プロファイル**：「設定プロファイル」は、「設定」→「タイプセット」の「エンジンのプロファイル」になりました。プロファイルを選ぶだけで、そのTeXエンジンに合ったタイプセットの設定がまとめて済みます。
 - **日本語のプロファイル**：キーバインドをオンにするので、日本語配列のキーボードの¥キーでバックスラッシュが入力されます。
 - **テーマ**：色は変えた時点で保存され、編集するテーマは一覧で選びます。
 - **タイプセットの設定**：「デフォルトのコマンド」は「新しい書類のタイプセット」に、「利用するコマンド」は「エンジンファイル」になりました。
 - **プレビューの矢印キー**：[svb-bit](https://github.com/svb-bit)氏の提案により、単ページ・見開き表示では、上下矢印キーでページを送らず、ページの中をスクロールするようになりました（[#9](https://github.com/TeXShopProject/TeXShop/issues/9)）。
-- **回転のショートカット**：Option-CとOption-Command-Cは、表示中のページを回転するようになりました。すべてのページを回転する項目にはショートカットがないので、「設定」→「キーボード」で設定できます。
+- **回転のショートカット**：Option-CとOption-Command-Cは、表示中のページを回転するようになりました。
 - **ソースとプレビューを統合**：「ウインドウ」→「ソースとプレビューを統合」で、ソースとプレビューを一つにしたウインドウと別々のウインドウが切り替わります。「ソースとプレビューを分離」はなくなりました。
 - **macOSで設定したメニューのショートカット**：macOSの「システム設定」で登録したTeXShopのショートカットは、「設定」→「キーボード」で設定し直してください。
 - **マクロエディタ**：変更のたびに保存します。「保存」と「キャンセル」のボタンはありません。
@@ -310,14 +310,14 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - **改行コード**：Windows形式などの改行コードのファイルを開くと、LFに揃えたことが知らされるようになりました。
 - **統計情報**：「編集」→「統計情報…」は、ステータスバーの「本文の統計」を開きます。
 - **同梱のマクロの名前**：同梱のマクロを、用途の分かる名前にしました。システム設定で古い名前に付けたショートカットは、新しい名前に付け直してください。
-- **名前で選んだプログラムでのタイプセット**：タイプセットメニューの項目、1つのプログラム用のツールバーのボタン、AppleScriptの `tex`・`latex`・`metapost` は、`% !TEX root` のあるファイルからでも、そのプログラムで実行します。
-- **参考文献のマクロ**：同梱のマクロ Bibliography は Run Typeset, BibTeX, Then Typeset Twice になり、タイプセットと同じ方法でタイプセットします。
+- **名前で選んだプログラムでのタイプセット**：名前で選んだプログラムでのタイプセットは、`% !TEX root` のあるファイルからでも、そのプログラムで実行します。
+- **参考文献のマクロ**：同梱のマクロ Bibliography は Run Typeset, BibTeX, Then Typeset Twice になりました。
 - **ウインドウの再表示**：隠し設定ApplePersistenceは、RestoreWindowsになりました。古い名前で書いた値は、一度だけ引き継がれます。
 
 ## 不具合の修正：タイプセットとコンソール
 
 - **重大な不具合の修正**：「中止」を押してもTeXの処理が残る問題を修正しました。
-- コンソールとタイプセットの不具合を直しました。TeXの実行中もコンソールの出力をコピーでき、文字化けした出力とログも正しく表示され、TeXやGhostscriptのフォルダのパスに空白があっても、epstopdf・MetaPost・texloganalyserのスクリプトが動きます。
+- コンソールとタイプセットの不具合を直しました。TeXの実行中もコンソールの出力をコピーでき、文字化けした出力とログも正しく表示されるようになりました。
 - 書類を閉じたときやTeXShopを終了したときに、タイプセットを止めるようにしました。
 - デフォルトの設定では、「作業ファイルを削除 &amp; タイプセット」は、その書類の作業ファイルだけをゴミ箱に入れるようにしました。
 - 別々のウインドウで「プレビューを表示して元のウインドウに戻る」を選んでいるとき、`% !TEX root`のあるファイルからタイプセットすると、そのファイルのソースウインドウに戻るようにしました。
@@ -343,7 +343,7 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 ## 不具合の修正：書類の読み書き
 
 - [Steuard](https://github.com/Steuard)氏、[Tom](https://github.com/yo3iti)氏の報告と、[PR #1](https://github.com/TeXShopProject/TeXShop/pull/1)の[Daisuke Nishihama](https://github.com/ddd3h)氏の貢献により、OneDriveやGoogle Driveなどで同期しているファイルでカーソルが飛ぶ問題、ルーマニア語で書類の窓が開かない問題、ほかのエディタで保存した変更に気付かない問題を修正しました（[#29](https://github.com/TeXShopProject/TeXShop/issues/29)、[#42](https://github.com/TeXShopProject/TeXShop/issues/42)）。
-- 文字コードの読み書きの不具合を直しました。UTF-8のBOM、UTF-16、GB 2312、日本語の文字コードでのバックスラッシュとチルダなどが正しく扱われ、「TeXShopをデフォルトのTeXエディタにする」も`.tex`ファイルに効きます。
+- 文字コードの読み書きの不具合を直しました。
 - ツールバーの「フルパス表示」で、すべてのウインドウのタイトルがフルパスになり、自動保存のあともファイル名に戻らなくなりました。
 - `.dvi`、`.ps`、`.eps`ファイルを開いたときにTeXShopが固まる問題を修正しました。
 
@@ -375,16 +375,16 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - [Seiji Zenitani](https://github.com/zenitani)氏の提案により、「TeXShopについて」のクレジットの先頭のリンクからTeXShopのサイトを開けるようになりました（[#69](https://github.com/TeXShopProject/TeXShop/issues/69)）。
 - 「ヘルプ」メニューを整理し、古い文書は「過去の資料」に、「George Grätzerによるショートコース」はサブメニューにまとめました。
 - 「ヘルプ」メニューから、TeXShop 6に合わせて書き直されたHerbert Schulz氏によるコマンド補完のクイックスタートと詳しい説明書を開けるようにしました。どちらも日本語に訳し、クイックスタートはBruno Voisin氏が校閲したフランス語版も開けます。
-- 「TeXShop入門」「このリリースについて」「ファイルエンコーディングの解説」とマニュアルを6.00に合わせました。スペルチェックと、キーバインド・マクロ・コマンド補完の違いは、「TeXShopヘルプ」で説明しています。
+- 「TeXShop入門」「このリリースについて」「ファイルエンコーディングの解説」とマニュアルを6.00に合わせました。
 - ヘルプを英語・日本語・ドイツ語・スペイン語・韓国語の5言語で6.00に合わせて書き直してダークモードに対応し、韓国語のヘルプは韓国語になりました。マニュアルも6.00に合わせて改めました。
 - ヘルプを、フランス語・イタリア語・オランダ語・ポルトガル語（ブラジルとポルトガル）・ルーマニア語・簡体字中国語でも読めるようにしました。
 - 日本語・ドイツ語・スペイン語のヘルプをteTeXではなくTeX Liveの説明に改め、ヘルプのない言語では英語のヘルプを表示するようにしました。
 - 「パッケージのヘルプを表示...」で、ドキュメントが見つからないときにその理由を表示するようにしました。
-- デフォルトのコマンドとプロファイルで、TeXのオプションを各エンジンの書き方に合わせ、「shell-escapeのとき確認」がどちらの書き方の-shell-escapeでも確認するようにしました。
+- デフォルトのコマンドとプロファイルで、TeXのオプションを各エンジンの書き方に合わせました。
 - 「ヘルプ」→「TeX Liveドキュメント」が、どの言語でもオンラインの最新の文書を開くようになりました。
 - 以前の版から使っている場合も、「ヘルプ」→「HTMLコマンド」に必要なhtmlエンジンが入るようにしました。
 - 同梱のConTeXtマクロのうち、teTeXのページを開いていたものが、TeX Liveのホームページを開くようにしました。
-- TeXShopのシェルスクリプトを使う同梱のマクロ（Run pdfLaTeX with Shell EscapeやSave Copy with Unix Line Endingsなど）が、空白を含むファイル名やフォルダ名でも動くようにしました。
+- TeXShopのシェルスクリプトを使う同梱のマクロが、空白を含むファイル名やフォルダ名でも動くようにしました。
 - 「Paste Spreadsheet Cells」が、日本語などどんな文字を含むセルでも動くようにしました。
 - 「Set Root File…」が、ルートファイルのパスにどんな文字があっても動くようにしました。
 - 「Run LaTeX, dvips and ps2pdf」がTeX LiveとGhostscriptで動くようにし、途中で失敗したときはメッセージを出すようにしました。
@@ -413,6 +413,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: ni58odruYgeGqUj1B2VbdPK9jGMFToj1CylUOIP2WYJN/K5tM50/RdTzKRRhcUSGGXOrwPIWNiPlHzkRfYZ2AA==
-length: 60094
+edSignature: 62QSkP5cwFVKKxe3V7+eEYTn0l2e/NRQXXO4zqUct47Fqic3zz0WSYBrSad1Nl+sUM7pa67wokuPnFOWRezRBQ==
+length: 58147
 -->
