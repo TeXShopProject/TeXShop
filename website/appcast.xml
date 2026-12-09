@@ -79,7 +79,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - On macOS 26 and later, TeXShop has the Liquid Glass appearance.
 - The digits of line numbers line up, and the Matrix and LaTeX panels are easier to read in Dark Mode.
 - Comments and other colors of the bundled themes are easier to read, and footnotes are easier to tell from commands.
-- TeXShop comes with 25 new themes, including 11 pairs of a light and a dark theme.
+- TeXShop comes with 25 new themes.
 - Settings → Themes shows a sample document in a theme.
 - Settings → Themes lists the themes: add, duplicate, rename, delete, restore, export and import them there.
 - Settings → Themes can set the color of the selection, and the cursor and the selection can use the system color.
@@ -281,7 +281,7 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - macOS 26以降では、Liquid Glassの外観で表示されるようになりました。
 - 行番号の桁がそろい、行列パネルとLaTeXパネルがダークモードでも見やすくなりました。
 - 同梱のテーマで読みにくかったコメントなどの色を読みやすくし、脚注と命令を見分けやすくしました。
-- 明るいテーマと暗いテーマの組11組を含む、25のテーマを新しく同梱しました。
+- 25のテーマを新しく同梱しました。
 - 「設定」→「テーマ」で、テーマの見本の文書を表示できるようになりました。
 - 「設定」→「テーマ」にテーマの一覧を設け、テーマの追加、複製、名前の変更、削除、元に戻す、書き出し、読み込みができるようになりました。
 - 「設定」→「テーマ」で選択範囲の色を設定できるようになり、カーソルと選択範囲にはシステムカラーも使えるようになりました。
@@ -429,6 +429,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: o9LuyPtTqguvzz8ipymsUATeLl2mrA7hLCkVqOzr9LZXFvZZZqn6vRM9o/pCKEpyY4XOpL7v4Ef99SbEaBCiCQ==
-length: 63513
+edSignature: 06GEZcaeeZSrW8aAViDiKv3OE4Mp8jatORckToylZKG1mtUBgZ99+xGu2PmlprhVdz0A9M/jWb6dEHTCvn8ECA==
+length: 63406
 -->
