@@ -51,6 +51,7 @@
 #import "TSFontKeyZoom.h"
 #import "TSExperimentPanelResponder.h"
 #import "TSContentZoom.h"
+#import "TSZoomSteps.h"
 #import "TSPDFScreenRendering.h"
 
 
@@ -660,6 +661,39 @@ NSData *TSExperimentSelectionData(PDFPage *page, NSRect rect, NSInteger type, CG
         case 3: [self zoomToContentWidthOnly:YES]; break;
         default: break;
     }
+}
+
+// Zoom In and Zoom Out go through the magnifications of the Preview (TSZoomSteps.h), within the
+// magnifications of the view.
+- (NSInteger)experimentZoomStep:(NSInteger)direction
+{
+    return TSZoomStep(self.scaleFactor * 100.0, direction, self.minScaleFactor * 100.0, self.maxScaleFactor * 100.0);
+}
+
+- (BOOL)canZoomIn
+{
+    return [self experimentZoomStep:1] != NSNotFound;
+}
+
+- (BOOL)canZoomOut
+{
+    return [self experimentZoomStep:-1] != NSNotFound;
+}
+
+- (void)zoomIn:(nullable id)sender
+{
+    NSInteger step = [self experimentZoomStep:1];
+    if (step == NSNotFound) return;
+    self.autoScales = NO;
+    self.scaleFactor = step / 100.0;
+}
+
+- (void)zoomOut:(nullable id)sender
+{
+    NSInteger step = [self experimentZoomStep:-1];
+    if (step == NSNotFound) return;
+    self.autoScales = NO;
+    self.scaleFactor = step / 100.0;
 }
 
 // Zoom to Content, or Zoom to Content Width (TSContentZoom.h).

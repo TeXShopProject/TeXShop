@@ -47,6 +47,7 @@
 #import "MyPDFKitView.h"
 #import "TSAnnotationGuard.h"
 #import "TSContentZoom.h"
+#import "TSZoomSteps.h"
 #import "TSExternalPDFReload.h"
 #import "TSPreviewHorizontalPosition.h"
 #import "TSPreviewScrollerKeeper.h"
@@ -278,6 +279,10 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
     MyPDFKitView *first = self.myDocument.myPDFKitView;
     if (!scurrentPage && first && first != self)
         scurrentPage = first->scurrentPage;
+    // The arrows beside the magnification go through TSZoomSteps.h (-doStepper:).
+    TSPrepareZoomStepper(myStepper);
+    TSPrepareZoomStepper(smyStepper);
+    TSPrepareZoomStepper(myStepper1);
 }
 
 /*
@@ -964,23 +969,16 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
 - (void) setupMagnificationStyle
 {
 	double	theMagnification;
-	NSInteger		mag;
 	
 		switch (resizeOption) {
 
 		case NEW_PDF_ACTUAL_SIZE:	theMagnification = 1.0;
-									mag = round(theMagnification * 100.0);
-									[myStepper setIntegerValue:mag];
-									[myStepper1 setIntegerValue:mag];
 									[self setScaleFactor: theMagnification];
 									// Setting the magnification made it fixed; Actual Size stays chosen.
 									resizeOption = NEW_PDF_ACTUAL_SIZE;
 									break;
 
 		case NEW_PDF_FIT_TO_NONE:	theMagnification = [SUD floatForKey:PdfMagnificationKey];
-									mag = round(theMagnification * 100.0);
-									[myStepper setIntegerValue:mag];
-									[myStepper1 setIntegerValue:mag];
 									[self setScaleFactor: theMagnification];
 									break;
 
@@ -996,8 +994,6 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
 									break;
 
 		}
-    [myStepper setMaxValue:PDF_MAX_SCALE];
-    [myStepper1 setMaxValue:PDF_MAX_SCALE];
 }
 
 - (void) setupOutline
@@ -2586,9 +2582,6 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         [smyScale setIntegerValue:magsize];
 		[myScale1 setIntegerValue:magsize];
 		[myScale display];
-		[myStepper setIntegerValue:magsize];
-        [smyStepper setIntegerValue:magsize];
-		[myStepper1 setIntegerValue:magsize];
 		}
 }
 
@@ -3015,38 +3008,26 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 // changed by Terada (until this line)
 }
 
+// Zoom In and Zoom Out go to the next magnification of TSZoomSteps.h.
 - (void)zoomIn: sender
 {
-    
-  
-	
-	NSInteger	scale;
-	
-// changed by Terada (from this line)
-	scale = lround(self.scaleFactor * 100.0);
-// changed by Terada (until this line)
-	scale = scale + 10;
-	if (scale > PDF_MAX_SCALE)
-		scale = PDF_MAX_SCALE;
-	scaleMag = scale;
-	[myScale setIntegerValue:scale];
-    [smyScale setIntegerValue:scale];
-	[self changeScale: self];
+	[self zoomToStep: TSZoomStep(self.scaleFactor * 100.0, 1, 20, PDF_MAX_SCALE)];
 }
 
 - (void)zoomOut: sender
 {
-	NSInteger	scale;
-	
-// changed by Terada (from this line)
-	scale = lround(self.scaleFactor * 100.0);
-// changed by Terada (until this line)
-	scale = scale - 10;
-	if (scale< 20)
-		scale = 20;
+	[self zoomToStep: TSZoomStep(self.scaleFactor * 100.0, -1, 20, PDF_MAX_SCALE)];
+}
+
+// At either end of the list the magnification stays, made fixed as any zoom makes it.
+- (void)zoomToStep: (NSInteger)scale
+{
+	if (scale == NSNotFound)
+		scale = MAX(20, MIN(lround(self.scaleFactor * 100.0), PDF_MAX_SCALE));
 	scaleMag = scale;
 	[myScale setIntegerValue:scale];
-    [smyScale setIntegerValue:scale];
+	[smyScale setIntegerValue:scale];
+	[myScale1 setIntegerValue:scale];
 	[self changeScale: self];
 }
 
@@ -3114,12 +3095,11 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 		}
 	if ((sender == myScale) || (sender == myScale1))
 		[[self window] makeFirstResponder: myScale];
-	[myStepper setIntegerValue:scale];
-    [smyStepper setIntegerValue:scale];
-	[myStepper1 setIntegerValue:scale];
 // changed by Terada (from this line)
 	magSize = [myScale doubleValue] / 100.0;
 // changed by Terada (until this line)
+	// PDFKit keeps fitting the window when the magnification set is the one it has.
+	[self setAutoScales: NO];
 	[self setScaleFactor: magSize];
 	// A magnification chosen in the field, with the stepper, Zoom In or Zoom Out is fixed, also
 	// when it is the one Fit to Content Width had set.
@@ -3146,16 +3126,19 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 */
 }
 
+// The arrows beside a magnification zoom as Zoom In and Zoom Out do. They are connected to the
+// first part of a window or to the window; they act on the part used last, as the menus do.
 - (void) doStepper: sender
 {
-    if (sender == myStepper)
-        [myScale setStringValue:[myStepper stringValue]]; // Strangely, setIntegerValue doesn't work correctly
-    else if (sender == smyStepper)
-        [myScale setStringValue:[smyStepper stringValue]];
-    else
-		[myScale setStringValue:[myStepper1 stringValue]];
-	scaleMag = [myScale integerValue];
-	[self changeScale: self];
+	NSInteger		direction = TSZoomStepperDirection(sender);
+	MyPDFKitView	*part = (MyPDFKitView *)self.myPDFWindow.activeView;
+
+	if (! [part isKindOfClass:[MyPDFKitView class]] || part.window != self.window)
+		part = self;
+	if (direction > 0)
+		[part zoomIn: sender];
+	else if (direction < 0)
+		[part zoomOut: sender];
 }
 /*
 {
@@ -9446,8 +9429,6 @@ else
 	[myScale1 setIntegerValue:scale];
 	[myScale display];
 	[myScale1 display];
-	[myStepper setIntegerValue:scale];
-	[myStepper1 setIntegerValue:scale];
 
 	[self setScaleFactor: magnification];
 }
@@ -9455,16 +9436,11 @@ else
 - (void)resetMagnification
 {
 	double	theMagnification;
-	NSInteger		mag;
 
 	theMagnification = [SUD floatForKey:PdfMagnificationKey];
 
 	if (theMagnification != [self magnification])
 		[self setMagnification: theMagnification];
-
-	mag = round(theMagnification * 100.0);
-	[myStepper setIntegerValue:mag];
-	[myStepper1 setIntegerValue:mag];
 }
 
 
@@ -10024,8 +10000,6 @@ else
 	[myScale setIntegerValue:scaleMag];
     [smyScale setIntegerValue:scaleMag];
 	[myScale1 setIntegerValue:scaleMag];
-	[myStepper setIntegerValue:scaleMag];
-	[myStepper1 setIntegerValue:scaleMag];
 }
 
 - (NSMutableArray *)getSearchResults
