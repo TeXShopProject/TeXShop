@@ -194,7 +194,7 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - The Japanese help shows the backslash of TeX commands correctly.
 - Update the bundled zlib to 1.4 and the SyncTeX parser to 1.21.
 - Update the bundled latexmk to the latest version.
-- TeXShop can be built from an extracted source archive again ([#4](https://github.com/TeXShopProject/TeXShop/issues/4)).
+- The source zip can be extracted correctly with the unzip command, as MacPorts and others use ([#4](https://github.com/TeXShopProject/TeXShop/issues/4)).
 - Remove files and code that TeXShop did not use from the application and its source.</description>
       <description xml:lang="ja" sparkle:format="markdown"># TeXShop 6.00
 
@@ -382,7 +382,7 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - 日本語のヘルプでTeXの命令のバックスラッシュが円記号になる問題を修正しました。
 - 同梱するzlibを1.4、SyncTeXパーサーを1.21に更新しました。
 - 同梱するlatexmkを最新版に更新しました。
-- 展開したソースアーカイブから、TeXShopを再びビルドできるようになりました（[#4](https://github.com/TeXShopProject/TeXShop/issues/4)）。
+- ソースのzipを、MacPortsなどが使うunzipコマンドでも正しく展開できるようになりました（[#4](https://github.com/TeXShopProject/TeXShop/issues/4)）。
 - アプリとソースから、使っていなかったファイルとコードを削除しました。</description>
       <sparkle:fullReleaseNotesLink>https://texshop.app/release-notes.html#v6.00</sparkle:fullReleaseNotesLink>
       <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.00/TeXShop-6.00.zip" length="78125605" type="application/octet-stream" sparkle:edSignature="P0ed4UOAjSRi8e+lAu/QdkJRMnYgRB3djo6X7LKUtuFBfb1cls/RYoFi9FdHuVlpQnJAWbR3oplNPlDInhqZAA=="></enclosure>
@@ -401,6 +401,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: DO2QaRZn3rerQxGOF+kB118CLvYTU9PLZ5WOk9sTYBsCa1nlE4Cf7+TFMi1bOGtL9DtxWjAk3Mv1EMFhdV/FAg==
-length: 56672
+edSignature: zU/qSLshDi0dy2LuU7Cc5HVB7UxXhisod1dpiLOGhelJKfR5srgjhIQkNp6b3wKY4Vf0WRe5M4ozvqEdW3gbCA==
+length: 56717
 -->

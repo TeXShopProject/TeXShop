@@ -188,7 +188,6 @@ appropriate
 appropriately
 arabic
 arara
-archive
 area
 arguments
 arm
@@ -1047,6 +1046,7 @@ luis
 mac
 macintosh
 macos
+macports
 macro
 macros
 mactex
@@ -1700,7 +1700,6 @@ students
 stupid
 style
 sub
-subdirectory
 subfolder
 subfolders
 submenu
@@ -1761,7 +1760,6 @@ taught
 tcsh
 teaching
 team
-technique
 tell
 telling
 tells
@@ -1887,6 +1885,7 @@ unsplitting
 until
 untitled
 unusual
+unzip
 up
 uparrow
 update
@@ -1994,6 +1993,7 @@ yourself
 yusuke
 zenitani
 zero
+zip
 zlib
 zoom
 ’s
