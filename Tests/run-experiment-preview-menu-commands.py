@@ -211,7 +211,10 @@ int main(void) { @autoreleasepool {
             id target = Target(outputPlaces[p].start, commands[i].action);
             CHECK(target != outputBehind, "output panel, keyboard on %s: %s goes to the document behind", outputPlaces[p].name, commands[i].name);
             // PDFView has Back and Forward of its own, which go through the output's history.
-            if (target == output && !IsZoom(commands[i].action)) continue;
+            if (commands[i].action == @selector(goBack:) || commands[i].action == @selector(goForward:)) {
+                CHECK(p != 0 || target == output, "output panel, keyboard on the output: %s does not go to the output", commands[i].name);
+                continue;
+            }
             BOOL zoom = IsZoom(commands[i].action);
             CHECK(Enabled(outputPlaces[p].start, commands[i].action, commands[i].tag) == zoom,
                   "output panel, keyboard on %s: %s is %s", outputPlaces[p].name, commands[i].name, zoom ? "off" : "on");
