@@ -95,7 +95,10 @@ static const NSInteger TSExperimentToolCount = 4;
 {
     if (item.action == @selector(changePDFViewSize:))
         return NO;
-    return self.output.document != nil;
+    ScrapPDFKitView *output = self.output;
+    if (item.action == @selector(zoomIn:) || item.action == @selector(zoomOut:))
+        return [output validateMenuItem:item];
+    return output.document != nil;
 }
 @end
 
@@ -323,6 +326,11 @@ static const NSInteger TSExperimentToolCount = 4;
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
+    // Zoom In and Zoom Out zoom the output, and only while there is one and it can go further.
+    if (item.action == @selector(zoomIn:))
+        return self.document != nil && self.canZoomIn;
+    if (item.action == @selector(zoomOut:))
+        return self.document != nil && self.canZoomOut;
     if (item.action == @selector(changePreviewAppearance:))
         return TSValidatePreviewAppearanceChoice(item, [self experimentAppearanceMode]);
     if (item.action == @selector(copy:) && self.experimentMouseMode == NEW_MOUSE_MODE_SELECT_PDF)

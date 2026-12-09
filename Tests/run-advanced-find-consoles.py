@@ -141,6 +141,8 @@ def check_sources(sources):
     overrides none of the routing. -[TSDocument fillLogWindow] is not either: it puts the text in, never types it."""
     header = (sources / 'ScrapTextView.h').read_text(encoding='latin1')
     body = (sources / 'ScrapTextView.m').read_text(encoding='latin1')
+    # Only ScrapTextView itself: the responder after the source panel (TSExperimentSourceResponder) validates menus of its own.
+    body = body[body.index('@implementation ScrapTextView'):]
     problems = []
     if not re.search(r'@interface ScrapTextView\s*:\s*TSAdvancedFindTextView\b', header):
         problems.append('ScrapTextView is not a TSAdvancedFindTextView')

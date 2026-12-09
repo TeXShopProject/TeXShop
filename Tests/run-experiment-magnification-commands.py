@@ -55,6 +55,10 @@ def output_parts(src):
     methods = ''
     for signature in ('- (void)viewWillMoveToWindow:(nullable NSWindow *)newWindow', '- (void)followOutputResponder'):
         methods += signature + ' {' + body(src, signature) + '}\n'
+    # The part of -[ScrapPDFKitView validateMenuItem:] for Zoom In and Zoom Out.
+    validate = body(src, '- (BOOL)validateMenuItem:(NSMenuItem *)item\n{\n    // Zoom In')
+    zooms = validate[:validate.index('if (item.action == @selector(changePreviewAppearance:))')]
+    methods += '- (BOOL)validateMenuItem:(NSMenuItem *)item {' + zooms + 'return YES; }\n'
     return class_text(src, 'TSExperimentOutputResponder').replace('ScrapPDFKitView', 'OutputProbe'), methods
 
 
@@ -169,7 +173,11 @@ int main(void) { @autoreleasepool {
     Behind *outputBehind = [Behind new];
     NSPanel *outputPanel = Panel(outputBehind);
     OutputProbe *output = [[OutputProbe alloc] initWithFrame:NSMakeRect(0, 0, 200, 200)];
-    output.document = [PDFDocument new];
+    PDFDocument *pdf = [PDFDocument new];
+    [pdf insertPage:[PDFPage new] atIndex:0];
+    output.document = pdf;
+    output.autoScales = NO;
+    output.scaleFactor = 1;
     NSButton *outputButton = [NSButton buttonWithTitle:@"" target:nil action:nil];
     [outputPanel.contentView addSubview:output];
     [outputPanel.contentView addSubview:outputButton];
@@ -190,9 +198,20 @@ int main(void) { @autoreleasepool {
               (long)(output.contentZooms - content), (long)(output.contentWidthZooms - width));
     }
     CHECK(outputBehind.commands == 0, "output panel: %ld commands went on to the document behind", (long)outputBehind.commands);
-    // With no output yet, the zooms are off too.
+    // At the largest and smallest magnification, Zoom In and Zoom Out are off wherever the keyboard is.
+    output.scaleFactor = output.maxScaleFactor;
+    for (size_t p = 0; p < 3; p++)
+        CHECK(!Enabled(outputPlaces[p].start, @selector(zoomIn:), 0), "output panel at the largest magnification, keyboard on %s: Zoom In is on", outputPlaces[p].name);
+    output.scaleFactor = output.minScaleFactor;
+    for (size_t p = 0; p < 3; p++)
+        CHECK(!Enabled(outputPlaces[p].start, @selector(zoomOut:), 0), "output panel at the smallest magnification, keyboard on %s: Zoom Out is on", outputPlaces[p].name);
+    output.scaleFactor = 1;
+    // With no output yet, the zooms are off too, wherever the keyboard is.
     output.document = nil;
-    CHECK(!Enabled(outputPanel, @selector(zoomIn:), 0), "output panel with no output: Zoom In is on");
+    for (size_t p = 0; p < 3; p++)
+        for (size_t i = 0; i < count; i++)
+            CHECK(!Enabled(outputPlaces[p].start, commands[i].action, commands[i].tag),
+                  "output panel with no output, keyboard on %s: %s is on", outputPlaces[p].name, commands[i].name);
     [output removeFromSuperview];
     CHECK(outputPanel.nextResponder == outputBehind, "the output panel no longer leads to the document behind after the output left it");
     return failures ? 1 : 0;
@@ -238,7 +257,9 @@ mutations = {
     'output Zoom In not kept': ('output', '- (void)zoomIn:(nullable id)sender { [self.output zoomIn:sender]; }\n', ''),
     'output Zoom to Content swapped': ('output', '[self.output zoomToContentWidthOnly:NO]; }', '[self.output zoomToContentWidthOnly:YES]; }'),
     'output size on': ('output', 'if (item.action == @selector(changePDFViewSize:))\n        return NO;', ''),
-    'output without output on': ('output', 'return self.output.document != nil;', 'return YES;'),
+    'output without output on': ('output', '    return output.document != nil;\n}\n@end', '    return YES;\n}\n@end'),
+    'output view zooms with no output': ('output', 'return self.document != nil && self.canZoomIn;', 'return self.canZoomIn;'),
+    'output panel ignores the limit': ('output', 'return [output validateMenuItem:item];', 'return output.document != nil;'),
     'output panel not followed': ('output', 'TSFollowWindowWithResponder(self.window, self.outputResponder);', ''),
     'panel chain broken': ('panel', '    responder.nextResponder = window.nextResponder;\n    window.nextResponder = responder;\n', '    window.nextResponder = responder;\n'),
 }
