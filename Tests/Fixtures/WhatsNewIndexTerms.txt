@@ -431,7 +431,6 @@ country
 counts
 couple
 course
-cover
 covering
 crash
 crashed
@@ -1712,6 +1711,7 @@ substantial
 substitute
 subtab
 subtle
+subviews
 succeeds
 such
 suddenly

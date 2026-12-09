@@ -70,10 +70,6 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - Settings → Keyboard shows the shortcuts you changed in bold, and can show only some of them. Suggested by [marquinho78](https://github.com/marquinho78) ([#76](https://github.com/TeXShopProject/TeXShop/issues/76)).
 - Settings → Keyboard tells which shortcuts macOS itself uses.
 - Settings → Updates can include betas.
-- Changing “Source position in the combined window” in Settings → General changes the open windows at once.
-- New settings include turning off Autosave and Versions, showing the first page alone as a cover, and the markers for invisible characters.
-- In Settings → Preview and Settings → Editor, the settings for how a document opens are put together in one group.
-- General links to Comment Lines and Hidden Settings.
 - Settings → General can keep the windows when TeXShop quits and open them again at the next launch, for TeXShop alone.
 - Settings → General chooses whether TeXShop creates a new document or shows the Open dialog when nothing is open.
 
@@ -276,10 +272,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
 - [marquinho78](https://github.com/marquinho78)氏の提案により、「設定」→「キーボード」で、変えたショートカットが太字で表示され、一覧を絞り込めるようになりました（[#76](https://github.com/TeXShopProject/TeXShop/issues/76)）。
 - 「設定」→「キーボード」で、macOS自身が使っているショートカットが分かるようになりました。
 - 「設定」→「アップデート」で、β版も受け取れるようになりました。
-- 「設定」→「一般」の「統合したウインドウでのソースの位置」を変えると、開いているウインドウにもすぐに反映されるようになりました。
-- オートセーブとバージョンのオフ、見開きの表紙の単独表示、不可視文字の印などを設定できるようになりました。
-- 「設定」→「プレビュー」と「設定」→「エディタ」で、書類を開いたときの状態を決める設定を一つにまとめました。
-- 「一般」からマジックコメントと隠し設定の説明を開けます。
 - 「設定」→「一般」で、TeXShopを終了するときにウインドウを残して次の起動で開き直すかを、TeXShopだけ選べるようになりました。
 - 「設定」→「一般」で、何も開かれていないときに新規書類を作るか、“開く”ダイアログを出すかを選べるようになりました。
 
@@ -437,6 +429,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 0udXHRIsAQ6djry6N1yR2gMoOqqW7N3YPMig1vTXy8X6eWYqJgudmZR8SOKjhnzG86TY0iHEnbkB/e3ITSX/AA==
-length: 64548
+edSignature: o9LuyPtTqguvzz8ipymsUATeLl2mrA7hLCkVqOzr9LZXFvZZZqn6vRM9o/pCKEpyY4XOpL7v4Ef99SbEaBCiCQ==
+length: 63513
 -->
