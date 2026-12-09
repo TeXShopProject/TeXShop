@@ -647,6 +647,14 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
     CGFloat limit = band;
     if (height > limit)
         height = limit;
+    // In the single window the blur covers the whole band once the first page reaches into
+    // it: painted down to the page, the color ended at the top of the page as it scrolled up,
+    // in the middle of the buttons of the toolbar, and with the annotation toolbar shown, of
+    // the toolbar above it (#93). The blur over the gutter is TSPreviewBandGround's, not the
+    // light gutter's.
+    TSPreviewBandGround *ground = objc_getAssociatedObject(scroll, TSPreviewBandGroundKey);
+    if (ground && !ground.hidden && height < limit - 0.5)
+        height = 0;
     if (height < 0.5) {
         shield.hidden = YES;
     } else {
@@ -668,6 +676,67 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         keeper.placeAgainScheduled = NO;
         [keeper placeToolbarGround];
     });
+}
+
+static void *TSSidesSeparatorShiftKey = &TSSidesSeparatorShiftKey;
+
+// The divider between the source and the Preview of the single window: the outermost split
+// view side by side around the scroll view.
+static NSSplitView *_Nullable TSSidesSplitView(NSView *view)
+{
+    NSSplitView *sides = nil;
+    for (NSView *ancestor = view.superview; ancestor; ancestor = ancestor.superview)
+        if ([ancestor isKindOfClass:NSSplitView.class] && ((NSSplitView *)ancestor).isVertical && ancestor.subviews.count == 2)
+            sides = (NSSplitView *)ancestor;
+    return sides;
+}
+
+// In the band of the single window AppKit parts the background of the source from the one of
+// the Preview at the trailing edge of the divider between them, and draws the line of the
+// toolbar item that follows the divider (NSTrackingSeparatorToolbarItem) at its leading edge
+// (measured on macOS 27.2). Made for a divider of a point, they are as far apart as the
+// divider is wide: with the Preview on the right, its blur began some points after the line,
+// with a strip of the source's color between them (#93). The line goes to the trailing
+// edge, where the two backgrounds meet, with the Preview on either side. The line is found
+// at the leading edge of the divider, in the window or in the window of the toolbar in full
+// screen; a line moved before and no longer there is put back.
+static void TSAlignSidesSeparator(NSScrollView *scroll, BOOL wanted)
+{
+    NSWindow *window = scroll.window;
+    NSSplitView *sides = wanted ? TSSidesSplitView(scroll) : nil;
+    CGFloat leading = 0, shift = 0;
+    if (sides) {
+        NSView *first = sides.subviews[0];
+        shift = sides.dividerThickness;
+        leading = [window convertRectToScreen:[sides convertRect:first.frame toView:nil]].origin.x + NSWidth(first.frame);
+    }
+    NSMutableArray<NSView *> *roots = [NSMutableArray array];
+    if (window.contentView.superview)
+        [roots addObject:window.contentView.superview];
+    NSWindow *toolbarWindow = TSFullScreenToolbarWindow(window);
+    if (toolbarWindow.contentView.superview)
+        [roots addObject:toolbarWindow.contentView.superview];
+    NSMutableArray<NSView *> *stack = [roots mutableCopy];
+    while (stack.count) {
+        NSView *view = stack.lastObject;
+        [stack removeLastObject];
+        if (![NSStringFromClass(view.class) isEqualToString:@"NSSeparatorToolbarItemView"]) {
+            if (![view isKindOfClass:NSScrollView.class])
+                [stack addObjectsFromArray:view.subviews];
+            continue;
+        }
+        NSRect onScreen = [view.window convertRectToScreen:[view convertRect:view.bounds toView:nil]];
+        BOOL atDivider = sides && fabs(NSMidX(onScreen) - leading) < 2;
+        BOOL moved = objc_getAssociatedObject(view, TSSidesSeparatorShiftKey) != nil;
+        if (atDivider) {
+            view.wantsLayer = YES;
+            view.layer.affineTransform = CGAffineTransformMakeTranslation(shift, 0);
+            objc_setAssociatedObject(view, TSSidesSeparatorShiftKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        } else if (moved) {
+            view.layer.affineTransform = CGAffineTransformIdentity;
+            objc_setAssociatedObject(view, TSSidesSeparatorShiftKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
 }
 
 // Covers the part of the band over a Preview of the single window (TSPreviewBandGround).
@@ -698,6 +767,7 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
         }
     }
     [self placeToolbarBackdropOverScroll:scroll wanted:wanted];
+    TSAlignSidesSeparator(scroll, wanted);
     if (!wanted) {
         ground.hidden = YES;
         return;
