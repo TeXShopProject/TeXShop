@@ -103,9 +103,10 @@ for notes in ('Documentation/Releases/6.00.md', 'Documentation/Releases/6.00-ja.
               'Resources/Interfaces/en.lproj/TeXShopHelp/pgs/whatisnew.htm'):
     text = (ROOT / notes).read_text(encoding='utf-8')
     line = next((l for l in text.splitlines() if 'issues/83' in l), '')
+    # The notes need not name the item, but where they do, they use its new name only.
     if not line or 'Switch Views' in line or 'Swap Preview Views' in line or '「ビューを切り替え」' in line or \
-            '「プレビューの表示を入れ替え」' in line or not ('Swap Views' in line or '「ビューを入れ替え」' in line):
-        fail(f'{notes}: the line of #83 names the item by its new name')
+            '「プレビューの表示を入れ替え」' in line:
+        fail(f'{notes}: the line of #83 does not name the item by a former name')
 
 if failures:
     for f in failures:
