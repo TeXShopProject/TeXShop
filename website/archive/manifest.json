@@ -309,7 +309,8 @@
       "bytes": 3885753,
       "type": "download",
       "referenced_by": [
-        "changes_3.html"
+        "changes_3.html",
+        "handover.html"
       ]
     },
     {
@@ -463,6 +464,16 @@
       "sha256": "a3155fd0a9818b93439a8367b8dc82ca7b98e082d403308800dff97eadbc7432",
       "type": "page",
       "visible_text_preserved": true
+    },
+    {
+      "source": "https://pages.uoregon.edu/koch/HomePageSourceNew.html",
+      "file": "handover.html",
+      "original": "sources/handover.html.txt",
+      "sha256": "15c47a25da0ed8b47554be552dc014ed59696faad47365561954305ecef09a2c",
+      "type": "page",
+      "snapshot_date": "2026-12-09",
+      "visible_text_preserved": true,
+      "omitted": "Street address and telephone number"
     }
   ]
 }

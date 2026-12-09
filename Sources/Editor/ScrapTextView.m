@@ -35,22 +35,21 @@
 #import "TSSpellSupport.h"
 #import "TSStyledCopy.h"
 
-// The source panel shows no PDF, so the commands of Preview › Magnification are off there, as in
-// the source window of a document, and do not go on to the document window behind the panel
+// The source panel shows no PDF, so the commands of the Preview menu are off there, as in the
+// source window of a document, and do not go on to the document window behind the panel
 // (TSExperimentPanelResponder.h). This responder comes after the panel.
 @interface TSExperimentSourceResponder : NSResponder <NSMenuItemValidation>
 @end
 
 @implementation TSExperimentSourceResponder
-- (void)changePDFViewSize:(nullable id)sender { }
-- (void)zoomIn:(nullable id)sender { }
-- (void)zoomOut:(nullable id)sender { }
-- (void)zoomToContent:(nullable id)sender { }
-- (void)zoomToContentWidth:(nullable id)sender { }
++ (BOOL)resolveInstanceMethod:(SEL)action
+{
+    return TSResolvePreviewMenuAction(self, action) || [super resolveInstanceMethod:action];
+}
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
-    return ! TSIsPreviewMagnificationAction(item.action);
+    return ! TSIsPreviewMenuAction(item.action);
 }
 @end
 
