@@ -46,7 +46,6 @@
 35
 36
 37
-38
 39
 4
 40
@@ -74,7 +73,6 @@
 60
 61
 66
-68
 69
 7
 71
@@ -97,7 +95,6 @@
 94
 a
 a11y
-aa
 ability
 about
 above
@@ -195,7 +192,6 @@ arabic
 arara
 archive
 area
-argument
 arguments
 arm
 around
@@ -216,7 +212,6 @@ attempt
 author
 authors
 authors'
-auto
 automatic
 automatically
 automatically''
@@ -226,13 +221,14 @@ auxiliary
 available
 avoid
 aware
+away
 awkward
 back
 background
 backslash
 backward
 bad
-band
+bands
 bar
 bars
 based
@@ -243,6 +239,7 @@ because
 become
 becomes
 before
+began
 begin
 beginning
 beginnings
@@ -266,7 +263,6 @@ bigger
 bin
 bindings
 bit
-blocking
 blue
 bold
 bookmarksnumbered
@@ -295,7 +291,6 @@ button
 buttons
 by
 byte
-bytes
 c
 call
 called
@@ -334,9 +329,7 @@ choice
 choices
 choose
 chooses
-choosing
 chosen
-cid
 citations
 citecolor
 citing
@@ -364,6 +357,7 @@ colors''
 combination
 combined
 combining
+come
 comes
 comma
 command
@@ -371,6 +365,7 @@ commands
 commas
 comment
 comments
+commercial
 common
 compare
 compilation
@@ -400,6 +395,7 @@ consider
 console
 constant
 constants
+constraints
 consult
 contact
 contain
@@ -453,7 +449,6 @@ cried
 criteria
 critic
 critical
-crop
 crucial
 ctan
 curiously
@@ -482,6 +477,8 @@ debugging
 decides
 decline
 decomposed
+decrypted
+decrypting
 default
 defaults
 defective
@@ -530,8 +527,8 @@ display
 displayed
 displaying
 displays
+distributed
 divider
-divides
 do
 dock
 document
@@ -548,8 +545,10 @@ down
 downarrow
 drag
 dragged
+dragging
 draw
 drawer
+drawer's
 drawn
 dread
 drive
@@ -570,6 +569,7 @@ early
 easier
 easily
 easy
+edge
 edit
 editable
 edited
@@ -592,9 +592,11 @@ embarrassing
 emilio
 emphasize
 empire
+empty
 enable
 encoding
 encodings
+encrypted
 end
 endings
 ends
@@ -619,7 +621,6 @@ etc
 ethanphil4
 european
 even
-evenly
 eventually
 everything
 exact
@@ -661,7 +662,6 @@ extra
 extract
 extracted
 extreme
-eye
 f
 facility
 fact
@@ -694,10 +694,10 @@ filter
 final
 finally
 find
+finder
 finder's
 finds
 fine
-finish
 finster
 first
 fit
@@ -713,6 +713,7 @@ flows
 folder
 folderpath
 folders
+folds
 follow
 followed
 following
@@ -731,12 +732,12 @@ formula
 formulas
 forth
 forward
-found
 foundation
 four
 fourier
 fraction
 fractional
+free
 freezes
 french
 friend
@@ -769,32 +770,34 @@ gives
 glance
 glass
 globe
+glory
 go
 goes
 golden
 gone
 good
 google
+got
 goto
 gracefully
 gradually
 graphs
 grateful
 gratzer
+gray
 green
 group
 groups
 grows
 guard
-guide
 habits
 half
 halves
 handle
 handling
 handover
-hangs
 hans
+happen
 happened
 happens
 has
@@ -853,7 +856,6 @@ illusion
 illustrating
 illustrations
 image
-images
 immediately
 implement
 implementing
@@ -989,6 +991,7 @@ learns
 leave
 lectures
 left
+leftarrow
 legacy
 lemmas
 length
@@ -1002,11 +1005,13 @@ library
 light
 like
 likely
+limited
 line
 lines
 link
 linkcolor
 linked
+linking
 linkpopups
 links
 link’s
@@ -1067,6 +1072,7 @@ makes
 making
 malformed
 malumbres
+managed
 management
 manipulated
 manner
@@ -1097,7 +1103,6 @@ may
 me
 meantime
 meanwhile
-media
 memory
 mentioned
 menu
@@ -1161,7 +1166,6 @@ name
 named
 names
 narrower
-narrows
 native
 natural
 near
@@ -1228,7 +1232,6 @@ onedrive
 ones
 only
 onto
-opacity
 open
 opened
 opening
@@ -1236,6 +1239,7 @@ opens
 operation
 option
 optional
+options
 or
 order
 ordinary
@@ -1315,14 +1319,12 @@ pin
 pinned
 place
 placed
-places
 plain
 played
 please
 png
 point
 pointed
-pointer
 points
 pop
 pops
@@ -1386,6 +1388,7 @@ propagating
 proposal
 propositions
 prose
+protected
 prove
 proved
 proves
@@ -1434,6 +1437,7 @@ recent
 recently
 recognize
 recommended
+recompiled
 recreate
 rect
 rectangle
@@ -1474,7 +1478,7 @@ rename
 renamed
 render
 rendering
-reopened
+reorganized
 repeatedly
 replace
 replaced
@@ -1531,10 +1535,8 @@ roles
 roman
 romanian
 root
-rotate
 routine
 routines
-row
 rules
 run
 running
@@ -1551,8 +1553,6 @@ saves
 saving
 saw
 say
-scalars
-scale
 scheme
 schmock
 schmock's
@@ -1568,6 +1568,7 @@ scrolled
 scrolling
 scrolls
 search
+searches
 searching
 second
 seconds
@@ -1585,6 +1586,7 @@ selection
 selects
 send
 sense
+sent
 separate
 separating
 sequence
@@ -1598,6 +1600,7 @@ setting
 settings
 seven
 several
+severely
 sharp
 sharpe
 sharpe's
@@ -1662,7 +1665,6 @@ spanish
 sparkle
 special
 spell
-spellcheck
 spelling
 split
 splits
@@ -1688,13 +1690,13 @@ steuard
 still
 stop
 stopped
-stopping
 store
 straightforward
 strange
 strike
 strikeout
 string
+strings
 struggle
 students
 stupid
@@ -1730,6 +1732,7 @@ survey
 svb
 swap
 swaps
+swift
 switch
 switched
 switches
@@ -1765,7 +1768,6 @@ template
 templates
 temporarily
 temporary
-ten
 terada
 terminal
 tex
@@ -1830,6 +1832,7 @@ trace
 track
 trackpad
 transitioning
+translations
 trash
 trick
 tricks
@@ -1863,18 +1866,17 @@ ultimate
 unable
 unavoidable
 unchanged
-unclosed
 uncomment
 uncovers
 under
 underfull
 underline
 underlying
+understand
 undesirable
 undo
 unexpected
 unicode
-units
 unix
 unless
 unreported
@@ -1893,7 +1895,6 @@ updating
 upgraded
 uploaded
 upper
-upset
 url
 urlcolor
 us
@@ -1904,7 +1905,6 @@ usepackage
 user
 user's
 users
-userunit
 uses
 using
 usr
@@ -1935,6 +1935,7 @@ very
 vi
 videos
 view
+viewers
 views
 visible
 voisin
@@ -1955,7 +1956,6 @@ when
 whenever
 which
 while
-whitespace
 whole
 width
 window
