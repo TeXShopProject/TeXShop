@@ -31,15 +31,18 @@ If you use TeXShop 6.00 with Settings → Updates → “Update to prereleases w
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <description xml:lang="en" sparkle:format="markdown"># TeXShop 6.00
 
-TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell checking, pinned link previews, a new Settings window and a status bar, and fixes many problems.
+TeXShop 6.00 follows TeXShop 5.59. It adds a new Settings window, LaTeX-aware spell checking, a new Find panel and a status bar, and fixes many problems.
 
 ## Main changes
 
-- **Advanced Find panel:** a new Find panel with regular expressions lists every match, does multiple replacement, and finds and replaces in all files with the same root file.
-- **LaTeX-aware spell checking:** check the spelling of the text alone, skipping TeX commands and mathematics.
-- **Pinned link previews:** pin a link preview with the Option key.
 - **Settings window:** a new Settings window with a sidebar and a search field.
+- **Shortcuts and key bindings:** change the shortcut of any menu command and the key bindings.
+- **LaTeX-aware spell checking:** check the spelling of the text alone, skipping TeX commands and mathematics.
+- **Advanced Find panel:** a new Find panel with regular expressions lists every match, does multiple replacement, and finds and replaces in all files with the same root file.
 - **Status bar:** the lines, characters and words are shown under the source, and Text Statistics counts the text without TeX commands in the way you choose.
+- **Engine profiles and paths:** engine profiles set up typesetting for a TeX engine in one step, and Detect Paths… sets the TeX and Ghostscript installations automatically.
+- **Dark Preview:** the Preview can show the pages of a PDF in dark colors.
+- **Themes and app icon:** many new themes, and a new app icon.
 
 ## Advanced Find panel
 
@@ -219,15 +222,18 @@ TeXShop 6.00 follows TeXShop 5.59. It adds a new Find panel, LaTeX-aware spell c
 - Remove files and code that TeXShop did not use from the application and its source.</description>
       <description xml:lang="ja" sparkle:format="markdown"># TeXShop 6.00
 
-TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、LaTeXの構文を考慮するスペルチェック、固定できるリンクのポップアップ、新しい設定画面、ステータスバーが加わり、多くの不具合を修正しました。
+TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeXの構文を考慮するスペルチェック、新しい検索パネル、ステータスバーが加わり、多くの不具合を修正しました。
 
 ## 主な変更
 
-- **詳細検索パネル**：正規表現を使える新しい検索パネルで、すべての一致の一覧や複数置換、同じルートファイルを持つファイル群の一括検索・置換ができるようになりました。
-- **LaTeXの構文を考慮するスペルチェック**：TeXの命令や数式を飛ばして、本文だけをスペルチェックできるようになりました。
-- **固定できるリンクのポップアップ**：Optionキーで、リンク先のポップアップを固定できるようになりました。
 - **設定画面**：サイドバーと検索欄を備えた、新しい設定画面になりました。
+- **ショートカットとキーバインド**：どのメニュー項目のショートカットも、キーバインドも変更できるようになりました。
+- **LaTeXの構文を考慮するスペルチェック**：TeXの命令や数式を飛ばして、本文だけをスペルチェックできるようになりました。
+- **詳細検索パネル**：正規表現を使える新しい検索パネルで、すべての一致の一覧や複数置換、同じルートファイルを持つファイル群の一括検索・置換ができるようになりました。
 - **ステータスバー**：ソースの下に、行数・文字数・単語数が表示されるようになりました。「本文の統計」で、TeXの命令を除いた本文を好みの数え方で数えられます。
+- **エンジンのプロファイルとパス**：プロファイルを選ぶだけでTeXエンジンに合わせた設定ができ、「パスを検出…」でTeXとGhostscriptの場所を自動で設定できるようになりました。
+- **PDFのダークプレビュー**：プレビューで、PDFのページを暗い色で表示できるようになりました。
+- **テーマとアイコン**：多数の新しいテーマを同梱し、アイコンも新しくなりました。
 
 ## 詳細検索パネル
 
@@ -422,6 +428,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい検索パネル、La
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: LCWfLCHplhjkpOFMz5bCCtBFhd5sRzB/TwM+Mbc4txiceeEG1LhDAz9ACPfJjC0OL63+xK8gtvyd5sy+XxQOCA==
-length: 59382
+edSignature: VWajLTf9eB0uClP5uVyHQaU6TVladxLF4J/njQzhs5s50NOimOVAqw8QaIykiP0qk9gGzReAHkWw7mg7iNNeAQ==
+length: 60168
 -->

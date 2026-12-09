@@ -1313,7 +1313,6 @@ pictures
 piece
 pieces
 pin
-pinned
 place
 placed
 plain
@@ -1700,6 +1699,7 @@ students
 stupid
 style
 sub
+subdirectory
 subfolder
 subfolders
 submenu
