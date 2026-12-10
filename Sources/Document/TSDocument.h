@@ -1407,6 +1407,9 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void)updatePreviewPageBoxControls;
 // CropBox and no outlines, as when the Preview window is closed.
 - (void)resetPreviewPageBox;
+// Unlocks a locked PDF opened for printing with the password given before for this document, or asks
+// for it in a sheet and prints again once it unlocks: NO if printing has to wait or stop.
+- (BOOL)unlockPrintDocument:(PDFDocument *)document showingPrintPanel:(BOOL)showsPanel;
 @end
 
 // The source of the Experiment window shows its text as the document's source does.

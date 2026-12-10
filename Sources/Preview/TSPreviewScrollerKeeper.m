@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#import "TSPageBoxGeometry.h"
 #import "TSPreviewScrollerKeeper.h"
 #import <objc/runtime.h>
 
@@ -1099,6 +1100,16 @@ void TSPreviewPutAtTop(PDFView *view, PDFPage *page, NSPoint point)
     NSScrollView *scroll = TSScroll(view);
     if (!scroll || !page || page.document != view.document || NSIsEmptyRect(scroll.contentView.bounds))
         return;
+    // A coordinate left out (kPDFDestinationUnspecifiedValue) gives no place.
+    if (!isfinite(point.x) || !isfinite(point.y) || fabs(point.x) >= kPDFDestinationUnspecifiedValue / 2 ||
+        fabs(point.y) >= kPDFDestinationUnspecifiedValue / 2)
+        return;
+    // The point goes into the box shown (Preview › Page Box).
+    NSRect box = TSPageBoxEffectiveBounds(page, view.displayBox);
+    if (!NSIsEmptyRect(box)) {
+        point.x = fmin(fmax(point.x, NSMinX(box)), NSMaxX(box));
+        point.y = fmin(fmax(point.y, NSMinY(box)), NSMaxY(box));
+    }
     CGFloat distance = TSTextBelowTop(view, scroll, (TSPreviewText){YES, page, point});
     if (isfinite(distance))
         TSMoveTextUp(scroll, distance);
@@ -1120,15 +1131,17 @@ void TSPreviewHistoryPlaceToTop(PDFView *view)
         return;
     TSPreviewText noted = TSTextAt(view, scroll, inset);
     if (noted.valid) {
-        CGFloat pageTop = NSMaxY([noted.page boundsForBox:view.displayBox]);
-        if (noted.point.y >= pageTop - 1) {
+        // The top of the box shown as it is on screen, on a page turned round too.
+        NSRect shownBox = [view convertRect:TSPageBoxEffectiveBounds(noted.page, view.displayBox) fromPage:noted.page];
+        NSPoint notedShown = [view convertPoint:noted.point fromPage:noted.page];
+        if (notedShown.y >= NSMaxY(shownBox) - 1) {
             // Above the first page the view was at the top of the document.
             if ([view.document indexForPage:noted.page] == 0) {
                 TSMoveTextUp(scroll, -1e7);
                 return;
             }
             CGFloat below = TSReadableBelow(scroll, TSToolbarBand(view));
-            noted.point.y = pageTop;
+            noted.point = [view convertPoint:NSMakePoint(NSMidX(shownBox), NSMaxY(shownBox)) toPage:noted.page];
             TSMoveTextUp(scroll, TSTextBelowTop(view, scroll, noted) - below);
             return;
         }

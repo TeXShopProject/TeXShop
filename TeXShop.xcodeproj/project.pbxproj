@@ -1098,6 +1098,7 @@
 		AE9500020000000000000002 /* TSContentWidth.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSContentWidth.m; sourceTree = "<group>"; };
 		AE9600020000000000000002 /* TSPreviewPageBox.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSPreviewPageBox.m; sourceTree = "<group>"; };
 		AE9600020000000000000003 /* TSPreviewPageBox.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSPreviewPageBox.h; sourceTree = "<group>"; };
+		AE9600020000000000000004 /* TSPageBoxGeometry.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSPageBoxGeometry.h; sourceTree = "<group>"; };
 		AE9600010000000000000002 /* TSPDFPrinting.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSPDFPrinting.m; sourceTree = "<group>"; };
 		AE9600010000000000000003 /* TSPDFPrinting.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSPDFPrinting.h; sourceTree = "<group>"; };
 		40DE48201FDC4C04003E1D9A /* HideView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HideView.m; sourceTree = "<group>"; };
@@ -1545,6 +1546,7 @@
 				AE9500020000000000000002 /* TSContentWidth.m */,
 				AE9600020000000000000002 /* TSPreviewPageBox.m */,
 				AE9600020000000000000003 /* TSPreviewPageBox.h */,
+				AE9600020000000000000004 /* TSPageBoxGeometry.h */,
 				C7BA375FEE983C563088CB86 /* TSLinkPreviewView.h */,
 				FA13866BF3622A550CEA0B84 /* TSLinkPreviewView.m */,
 				D410E1A3A9A8C208EF679455 /* TSOutlineExpansion.h */,

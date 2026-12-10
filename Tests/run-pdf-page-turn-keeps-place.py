@@ -82,6 +82,7 @@ program = r'''
 #import "TestAppKitIsolation.h"
 #import "TSExternalPDFReload.h"
 #import "TSPreviewHorizontalPosition.h"
+#import "TSPageBoxGeometry.h"
 #import "TSScrollPageTurn.h"
 #import "TSPreviewScrollerKeeper.h"
 #define SUD NSUserDefaults.standardUserDefaults

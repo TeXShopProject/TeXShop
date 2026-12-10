@@ -93,12 +93,16 @@ typedef struct {
     NSPoint windowPoint;
 } TSPageBoxAnchor;
 
-static NSPoint TSPageBoxPointInBox(NSPoint point, NSRect box)
+// A selection on a page, in the coordinates of the page drawn in a box (drawWithBox:): the box
+// shown with its origin at zero and the page turned. The frame gets the whole box as drawn.
+static NSRect TSPageBoxDrawnRect(PDFPage *page, PDFDisplayBox box, NSRect selection, NSRect *frame)
 {
-    if (NSIsEmptyRect(box)) return point;
-    point.x = fmin(fmax(point.x, NSMinX(box)), NSMaxX(box));
-    point.y = fmin(fmax(point.y, NSMinY(box)), NSMaxY(box));
-    return point;
+    NSRect effective = TSPageBoxEffectiveBounds(page, box);
+    CGAffineTransform toDrawn = [page transformForBox:box];
+    NSRect drawnBox = NSRectFromCGRect(CGRectStandardize(CGRectApplyAffineTransform(NSRectToCGRect(effective), toDrawn)));
+    if (frame) *frame = NSMakeRect(0, 0, NSMaxX(drawnBox), NSMaxY(drawnBox));
+    NSRect drawn = NSRectFromCGRect(CGRectStandardize(CGRectApplyAffineTransform(NSRectToCGRect(selection), toDrawn)));
+    return NSIntersectionRect(drawn, drawnBox);
 }
 
 static TSPageBoxAnchor TSPageBoxCaptureAnchor(PDFView *view)
@@ -459,6 +463,11 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
         if (fabs(origin.x - kept.x) > 0.5 || fabs(origin.y - kept.y) > 0.5 ||
             fabs(self.scaleFactor - self.pageBoxPendingScale) > 0.0001 || self.currentPage != self.pageBoxPendingPage)
             anchor.valid = NO;
+    }
+    // Every page blank in the box shown: the magnification stays, the page goes to the middle.
+    if (TSContentAllBlank(self)) {
+        TSContentCentreBlank(self);
+        return;
     }
     if (!TSContentWidthShouldRefit(self)) return;
     [self fitContentWidthKeepingTop:TSContentTopOf(self)];
@@ -3276,7 +3285,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 // or half way round it is another side of the page.
 - (NSPoint)shownTopOfPage:(PDFPage *)page
 {
-    NSRect shown = [self convertRect:[page boundsForBox:self.displayBox] fromPage:page];
+    NSRect shown = [self convertRect:TSPageBoxEffectiveBounds(page, self.displayBox) fromPage:page];
     return [self convertPoint:NSMakePoint(NSMidX(shown), NSMaxY(shown)) toPage:page];
 }
 
@@ -3312,15 +3321,44 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 - (void)goToDestination:(PDFDestination *)destination
 {
     [self keepContentWidthPlaceDuring:^{ [super goToDestination:destination]; }];
-    // The target of a link or an outline entry shows below the toolbar (#78). A destination
-    // without a height goes to the top of its page.
+    // The target of a link or an outline entry shows below the toolbar (#78), moved into the box
+    // shown (Preview › Page Box). Each side of the screen is taken by itself, on the page of the
+    // destination: a coordinate the destination leaves out keeps the place PDFKit chose, and only
+    // the top of the box, if it is under the band, comes below it.
     PDFPage *page = destination.page;
-    if (page) {
-        NSPoint point = destination.point;
-        if (!isfinite(point.y) || point.y >= kPDFDestinationUnspecifiedValue)
-            point.y = NSMaxY([page boundsForBox:self.displayBox]);
-        TSPreviewRevealBelowToolbar(self, page, point);
+    if (!page || page.document != self.document) return;
+    NSPoint point = destination.point;
+    BOOL hasX = isfinite(point.x) && fabs(point.x) < kPDFDestinationUnspecifiedValue / 2;
+    BOOL hasY = isfinite(point.y) && fabs(point.y) < kPDFDestinationUnspecifiedValue / 2;
+    // On a page turned a quarter way round, x of the page runs down the screen.
+    BOOL quarter = ((page.rotation % 360 + 360) % 360 / 90) % 2 == 1;
+    BOOL hasVertical = quarter ? hasX : hasY, hasHorizontal = quarter ? hasY : hasX;
+    NSRect box = TSPageBoxEffectiveBounds(page, self.displayBox);
+    NSPoint top = [self shownTopOfPage:page];
+    NSPoint target = TSPageBoxPointInBox(NSMakePoint(hasX ? point.x : top.x, hasY ? point.y : top.y), box);
+    if (!hasVertical) {
+        NSPoint shown = [self convertPoint:target fromPage:page], topShown = [self convertPoint:top fromPage:page];
+        target = [self convertPoint:NSMakePoint(shown.x, topShown.y) toPage:page];
     }
+    TSPreviewRevealBelowToolbar(self, page, target);
+    // Sideways: a given point out of view comes just into view; without one, the page comes into
+    // view only if none of it is in view.
+    NSScrollView *scroll = self.documentView.enclosingScrollView;
+    NSClipView *clip = scroll.contentView;
+    if (!clip || NSIsEmptyRect(clip.bounds)) return;
+    NSRect visible = clip.bounds;
+    NSRect boxShown = [clip convertRect:[self convertRect:box fromPage:page] fromView:self];
+    CGFloat x = NSMinX(visible), width = NSWidth(visible), origin = x;
+    if (hasHorizontal) {
+        CGFloat at = [clip convertPoint:[self convertPoint:target fromPage:page] fromView:self].x;
+        if (at < x || at > x + width) origin = TSPreviewHorizontalOriginShowing(at, at, x, width, 20);
+    } else if (NSMaxX(boxShown) <= x || NSMinX(boxShown) >= x + width) {
+        if (NSWidth(boxShown) <= width)
+            origin = TSPreviewHorizontalOriginShowing(NSMinX(boxShown), NSMaxX(boxShown), x, width, 0);
+        else
+            origin = self.displaysRTL ? NSMaxX(boxShown) - width : NSMinX(boxShown);
+    }
+    if (isfinite(origin) && fabs(origin - x) > 0.5) TSPreviewScrollHorizontally(scroll, origin);
 }
 
 // "Do not turn pages by scrolling" (NoScrollPageTurnKey): in single and double page
@@ -3399,7 +3437,9 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     if (!page) return;
     NSRect bounds = [selection boundsForPage:page];
     if (NSIsEmptyRect(bounds)) return;
-    TSPreviewRevealBelowToolbar(self, page, NSMakePoint(NSMinX(bounds), NSMaxY(bounds)));
+    // A result outside the box shown (Preview › Page Box) goes to the edge of the box.
+    NSRect box = TSPageBoxEffectiveBounds(page, self.displayBox);
+    TSPreviewRevealBelowToolbar(self, page, TSPageBoxPointInBox(NSMakePoint(NSMinX(bounds), NSMaxY(bounds)), box));
 }
 
 - (void)scrollSelectionToVisible:(id)sender
@@ -3430,6 +3470,14 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         for (PDFPage *page in part.pages) {
             NSRect bounds = [part boundsForPage:page];
             if (NSIsEmptyRect(bounds) || [self.document indexForPage:page] == NSNotFound) continue;
+            // The part of the line in the box shown, or the edge of the box nearest to it.
+            NSRect box = TSPageBoxEffectiveBounds(page, self.displayBox);
+            NSRect inBox = NSIntersectionRect(bounds, box);
+            if (NSIsEmptyRect(inBox)) {
+                NSPoint low = TSPageBoxPointInBox(bounds.origin, box), high = TSPageBoxPointInBox(NSMakePoint(NSMaxX(bounds), NSMaxY(bounds)), box);
+                inBox = NSMakeRect(low.x, low.y, fmax(high.x - low.x, 0.01), fmax(high.y - low.y, 0.01));
+            }
+            bounds = inBox;
             bounds = [clip convertRect:[self convertRect:bounds fromPage:page] fromView:self];
             [lines appendBytes:&bounds length:sizeof bounds];
         }
@@ -5163,30 +5211,8 @@ TeXShop supports search through the drawer in the Preview Window using sample co
 if ( ! self.myDocument.useConTeXtSyncParser)
 {
     [NSGraphicsContext saveGraphicsState];
-	switch (rotation)
-	{
-		case 90:
-			transform = [NSAffineTransform transform];
-			[transform translateXBy: 0 yBy: boxRect.size.width];
-			[transform rotateByDegrees: 360 - rotation];
-			[transform concat];
-			break;
-			
-		case 180:
-			transform = [NSAffineTransform transform];
-			[transform translateXBy: boxRect.size.width yBy: boxRect.size.height];
-			[transform rotateByDegrees: 360 - rotation];
-			[transform concat];
-			
-			break;
-			
-		case 270:
-			transform = [NSAffineTransform transform];
-			[transform translateXBy: boxRect.size.height yBy: 0];
-			[transform rotateByDegrees: 360 - rotation];
-			[transform concat];
-			break;
-	}
+	// The marks are in page coordinates: they go where PDFKit draws the page in the box shown.
+	CGContextConcatCTM(NSGraphicsContext.currentContext.CGContext, [page transformForBox:self.displayBox]);
 	
 	p.x = 0; p.y = 0;
 	pagenumber = (int)[[self document] indexForPage:page];
@@ -5279,30 +5305,8 @@ if ( ! self.myDocument.useConTeXtSyncParser)
 if (self.myDocument.useConTeXtSyncParser)
 {
     [NSGraphicsContext saveGraphicsState];
-    switch (rotation)
-    {
-        case 90:
-            transform = [NSAffineTransform transform];
-            [transform translateXBy: 0 yBy: boxRect.size.width];
-            [transform rotateByDegrees: 360 - rotation];
-            [transform concat];
-            break;
-            
-        case 180:
-            transform = [NSAffineTransform transform];
-            [transform translateXBy: boxRect.size.width yBy: boxRect.size.height];
-            [transform rotateByDegrees: 360 - rotation];
-            [transform concat];
-            
-            break;
-            
-        case 270:
-            transform = [NSAffineTransform transform];
-            [transform translateXBy: boxRect.size.height yBy: 0];
-            [transform rotateByDegrees: 360 - rotation];
-            [transform concat];
-            break;
-    }
+    // The marks are in page coordinates: they go where PDFKit draws the page in the box shown.
+    CGContextConcatCTM(NSGraphicsContext.currentContext.CGContext, [page transformForBox:self.displayBox]);
     
     p.x = 0; p.y = 0;
     pagenumber = (int)[[self document] indexForPage:page];
@@ -7391,15 +7395,13 @@ else
     NSPoint myLocation = [[self window] mouseLocationOutsideOfEventStream];
     myLocation = [self convertPoint: myLocation fromView:nil];
     PDFPage *myPage = [self pageForPoint: myLocation nearest:YES];
-    NSData	*myData = [myPage dataRepresentation];
-    NSPDFImageRep *myRep = [NSPDFImageRep imageRepWithData: myData];
-    
-    NSRect pageDataRect = [self convertRect:myRect toPage:myPage];
-    NSRect pageRect = [myPage boundsForBox: kPDFDisplayBoxMediaBox];
-    pageDataRect = NSIntersectionRect(pageDataRect, pageRect);
+    // The page drawn in the box shown (Preview › Page Box), the selection in the same coordinates.
+    NSRect pageRect = NSZeroRect;
+    NSRect pageDataRect = TSPageBoxDrawnRect(myPage, self.displayBox, [self convertRect:myRect toPage:myPage], &pageRect);
     
     MyDragView *myDragView = [[MyDragView alloc] initWithFrame: pageRect];
-    [myDragView setImageRep: myRep];
+    myDragView.page = myPage;
+    myDragView.box = self.displayBox;
     
     double amount;
     amount = [self magnification];
@@ -7697,18 +7699,17 @@ else
 			NSPoint myLocation = [[self window] mouseLocationOutsideOfEventStream];
 			myLocation = [self convertPoint: myLocation fromView:nil];
 			PDFPage *myPage = [self pageForPoint: myLocation nearest:YES];
-			NSData	*myData = [myPage dataRepresentation];
-			NSPDFImageRep *myRep = [NSPDFImageRep imageRepWithData: myData];
-		
-			pageDataRect = [self convertRect:newRect toPage:myPage];
-			pageRect = [myPage boundsForBox: kPDFDisplayBoxMediaBox];
-			pageDataRect = NSIntersectionRect(pageDataRect, pageRect);
-			newRectRevised = [self convertRect:pageDataRect fromPage:myPage];
+			// The page drawn in the box shown (Preview › Page Box), the selection in the same coordinates.
+			NSRect selectionOnPage = [self convertRect:newRect toPage:myPage];
+			NSRect effective = TSPageBoxEffectiveBounds(myPage, self.displayBox);
+			newRectRevised = [self convertRect:NSIntersectionRect(selectionOnPage, effective) fromPage:myPage];
 			offsetPoint.x = newRectRevised.origin.x - newRect.origin.x;
 			offsetPoint.y = newRectRevised.origin.y - newRect.origin.y;
+			pageDataRect = TSPageBoxDrawnRect(myPage, self.displayBox, selectionOnPage, &pageRect);
 			 
 			MyDragView *myDragView = [[MyDragView alloc] initWithFrame: pageRect];
-			[myDragView setImageRep: myRep];
+			myDragView.page = myPage;
+			myDragView.box = self.displayBox;
 			
 			double amount;
 			amount = [self magnification];

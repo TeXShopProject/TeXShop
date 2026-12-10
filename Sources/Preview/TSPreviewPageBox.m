@@ -23,15 +23,6 @@ NSString *TSPageBoxName(PDFDisplayBox box)
     return @"CropBox";
 }
 
-NSRect TSPageBoxEffectiveBounds(PDFPage *page, PDFDisplayBox box)
-{
-    NSRect media = [page boundsForBox:kPDFDisplayBoxMediaBox];
-    NSRect bounds = [page boundsForBox:box];
-    if (box == kPDFDisplayBoxMediaBox) return media;
-    NSRect cut = NSIntersectionRect(bounds, media);
-    return NSIsEmptyRect(cut) ? bounds : cut;
-}
-
 static NSColor *TSPageBoxColor(CGFloat red, CGFloat green, CGFloat blue)
 {
     return [NSColor colorWithSRGBRed:red / 255.0 green:green / 255.0 blue:blue / 255.0 alpha:1];
@@ -469,6 +460,16 @@ static void *TSPageBoxOutlineViewKey = &TSPageBoxOutlineViewKey;
 
 @end
 
+void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
+{
+    if (!document || box == kPDFDisplayBoxCropBox || document.isLocked) return;
+    for (NSUInteger i = 0; i < document.pageCount; i++) {
+        PDFPage *page = [document pageAtIndex:i];
+        NSRect bounds = TSPageBoxEffectiveBounds(page, box);
+        if (!NSIsEmptyRect(bounds)) [page setBounds:bounds forBox:kPDFDisplayBoxCropBox];
+    }
+}
+
 #pragma mark - The document's choice
 
 @implementation TSDocument (PreviewPageBox)
@@ -578,6 +579,40 @@ static void *TSPageBoxOutlineViewKey = &TSPageBoxOutlineViewKey;
                 if ([self isPreviewPageBoxAction:choice.action]) choice.enabled = [self validatePreviewPageBoxItem:choice];
         }
     }
+}
+
+// The password of the PDF, while the document is open: never saved or logged.
+static void *TSPageBoxPrintPasswordKey = &TSPageBoxPrintPasswordKey;
+
+- (BOOL)unlockPrintDocument:(PDFDocument *)document showingPrintPanel:(BOOL)showsPanel
+{
+    if (!document.isLocked) return YES;
+    NSString *kept = objc_getAssociatedObject(self, TSPageBoxPrintPasswordKey);
+    if (kept && [document unlockWithPassword:kept]) return YES;
+    NSWindow *window = self.windowForSheet;
+    if (!window || window.attachedSheet) return NO;
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = NSLocalizedString(@"Enter the password of this PDF to print it.", @"Sheet asking for the password of a locked PDF before printing");
+    alert.informativeText = NSLocalizedString(@"It is the password you entered to show the PDF.", @"Under the sheet asking for the password of a locked PDF before printing");
+    [alert addButtonWithTitle:NSLocalizedString(@"Print", @"Button of the sheet asking for the password of a locked PDF")];
+    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"Cancel")];
+    NSSecureTextField *field = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 0, 240, 22)];
+    alert.accessoryView = field;
+    alert.window.initialFirstResponder = field;
+    __weak TSDocument *weakSelf = self;
+    NSURL *url = document.documentURL;
+    [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {
+        NSString *password = field.stringValue ?: @"";
+        field.stringValue = @"";
+        TSDocument *document = weakSelf;
+        if (!document || !url || response != NSAlertFirstButtonReturn) return;
+        // Printing opens the PDF again; a wrong password asks once more.
+        PDFDocument *check = [[PDFDocument alloc] initWithURL:url];
+        if ([check unlockWithPassword:password])
+            objc_setAssociatedObject(document, TSPageBoxPrintPasswordKey, password, OBJC_ASSOCIATION_COPY_NONATOMIC);
+        dispatch_async(dispatch_get_main_queue(), ^{ [document printShowingPrintPanel:showsPanel]; });
+    }];
+    return NO;
 }
 
 @end

@@ -23,6 +23,7 @@
  */
 
 #import <AppKit/NSView.h>
+#import <PDFKit/PDFKit.h>
 
 @class TSDocument;
 
@@ -32,6 +33,10 @@
 }
 
 @property (retain) NSPDFImageRep	*myRep;
+// A page drawn in a box (Preview › Page Box) in place of the image: the box with its origin at
+// zero, the page turned as PDFKit turns it, and only the part of the box on the MediaBox.
+@property (strong, nullable) PDFPage *page;
+@property PDFDisplayBox box;
 
 // set up the view
 - (void) setImageRep: (NSPDFImageRep *)theRep;

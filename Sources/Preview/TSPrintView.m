@@ -34,6 +34,17 @@
 	frame.origin.x = 0;
 	frame.origin.y = 0;
 	frame.size = [aRep size];
+	// Pages of other sizes print whole: the view is as large as the largest page.
+	if ([aRep isKindOfClass:[NSPDFImageRep class]]) {
+		NSPDFImageRep *pdfRep = (NSPDFImageRep *)aRep;
+		NSInteger current = pdfRep.currentPage;
+		for (NSInteger page = 0; page < pdfRep.pageCount; page++) {
+			pdfRep.currentPage = page;
+			frame.size.width = MAX(frame.size.width, pdfRep.bounds.size.width);
+			frame.size.height = MAX(frame.size.height, pdfRep.bounds.size.height);
+		}
+		pdfRep.currentPage = current;
+	}
 	if ((self = [super initWithFrame: frame])) {
 		self.imageRep = aRep;
 	}
@@ -66,6 +77,8 @@
 	if ([self.imageRep isKindOfClass:[NSPDFImageRep class]]) {
 		NSPrintInfo *printInfo = [[NSPrintOperation currentOperation] printInfo];
 		CGFloat scale = [[[printInfo dictionary] objectForKey:NSPrintScalingFactor] doubleValue];
+		// The page being printed, at its own size.
+		myRect.size = [(NSPDFImageRep *)self.imageRep bounds].size;
 		myRect.size.height = myRect.size.height * scale;
 		myRect.size.width = myRect.size.width * scale;
 
@@ -111,6 +124,10 @@
 	CGFloat scale = [[[printInfo dictionary] objectForKey:NSPrintScalingFactor] doubleValue];
 	aRect.size.height = aRect.size.height * scale;
 	aRect.size.width = aRect.size.width * scale;
+	// A page larger than the view at this scale is not cut.
+	NSSize frame = self.frame.size;
+	if (aRect.size.width > frame.width || aRect.size.height > frame.height)
+		[self setFrameSize:NSMakeSize(MAX(frame.width, aRect.size.width), MAX(frame.height, aRect.size.height))];
 
 	return aRect;
 }

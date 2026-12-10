@@ -669,3 +669,8 @@
 "The annotations of “%@” are not saved." = "“%@”的批注尚未存储。";
 /* What a new text annotation says at first, as in Preview (Issue #92) */
 "Text of a new text annotation" = "文本";
+
+/* Sheet asking for the password of a locked PDF before printing (Preview › Page Box) */
+"Enter the password of this PDF to print it." = "输入此 PDF 的密码以打印。";
+"It is the password you entered to show the PDF." = "这是你显示 PDF 时输入的密码。";
+"Print" = "打印";

@@ -1,6 +1,7 @@
 #pragma once
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
+#import "TSPageBoxGeometry.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -21,10 +22,6 @@ static inline NSUInteger TSPageBoxOutlineBit(PDFDisplayBox box) { return (NSUInt
 // The PDF key of the box, in every language.
 NSString *TSPageBoxName(PDFDisplayBox box);
 
-// The part of the page the box takes, as PDFKit displays it: a box the page does not define
-// is the one PDFKit takes instead (BleedBox, TrimBox and ArtBox take CropBox, CropBox takes
-// MediaBox), and a box is cut to MediaBox. In page coordinates.
-NSRect TSPageBoxEffectiveBounds(PDFPage *page, PDFDisplayBox box);
 
 // The colors of the outlines, as Acrobat shows the boxes: CropBox black, ArtBox red, TrimBox
 // green, BleedBox blue; MediaBox magenta. On dark ground CropBox is white.
@@ -63,6 +60,11 @@ void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUIn
 // document view above the pages and a selection rectangle, below link popups and the
 // magnifying glass, takes no mouse events and is not seen by accessibility. It covers the
 // visible part of the document view.
+// Makes the pages of a document opened for printing print the box the Preview shows: the CropBox of
+// each page becomes its effective box (TSPageBoxEffectiveBounds, taken from that page). Nothing
+// changes for CropBox.
+void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box);
+
 @interface TSPageBoxOutlineView : NSView
 @property (weak, nullable) PDFView *pdfView;
 @property NSUInteger outlines;
