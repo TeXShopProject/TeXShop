@@ -3197,8 +3197,9 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     BOOL paginated = self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp;
     // The place: the top of the page in view as it is shown, in the window, and the point of a page
     // at the middle of the view. macOS 26 keeps the first on a page turned round, the second on a
-    // page of another height.
-    BOOL (^place)(CGFloat *, NSPoint *) = ^BOOL(CGFloat *top, NSPoint *middle) {
+    // page of another height. In double page display the point is on the same side of the spread
+    // only when the pages are an even number apart.
+    BOOL (^place)(CGFloat *, NSPoint *, NSUInteger *) = ^BOOL(CGFloat *top, NSPoint *middle, NSUInteger *middlePage) {
         PDFPage *page = self.currentPage;
         NSClipView *clip = self.documentView.enclosingScrollView.contentView;
         if (!page || !self.window || !clip || NSIsEmptyRect(clip.bounds))
@@ -3209,17 +3210,21 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         if (!pageInMiddle)
             return NO;
         *middle = [self convertPoint:point toPage:pageInMiddle];
-        return YES;
+        *middlePage = [self.document indexForPage:pageInMiddle];
+        return *middlePage != NSNotFound;
     };
     CGFloat topBefore = 0, topAfter = 0;
     NSPoint middleBefore = NSZeroPoint, middleAfter = NSZeroPoint;
-    BOOL known = paginated && place(&topBefore, &middleBefore);
+    NSUInteger middlePageBefore = 0, middlePageAfter = 0;
+    BOOL known = paginated && place(&topBefore, &middleBefore, &middlePageBefore);
     [self keepHorizontalPositionDuring:turn];
     // PDFKit keeps it to the pixel: half a point apart on macOS 26.
-    if (known && place(&topAfter, &middleAfter) &&
-        (fabs(topAfter - topBefore) < 1 ||
-         hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) * fmax(self.scaleFactor, 0.01) < 1))
-        return;
+    if (known && place(&topAfter, &middleAfter, &middlePageAfter)) {
+        BOOL sameSide = self.displayMode != kPDFDisplayTwoUp || (middlePageAfter - middlePageBefore) % 2 == 0;
+        if (fabs(topAfter - topBefore) < 1 ||
+            (sameSide && hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) * fmax(self.scaleFactor, 0.01) < 1))
+            return;
+    }
     [self revealCurrentPageBelowToolbar];
 }
 

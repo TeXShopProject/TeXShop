@@ -26,7 +26,13 @@ Mutations: 'always-reveal' shows the top of every turned page below the toolbar,
 did; 'never-reveal' leaves the top of the page in continuous display under the toolbar;
 'all-modes' takes the top in continuous display for a kept place; 'top-only' looks only at
 the top of the page, which moves on a taller page; 'pdf-top' takes the top of the page in
-its own coordinates, the bottom as shown on a page turned round.
+its own coordinates, the bottom as shown on a page turned round; 'any-side' compares the
+point at the middle also when it went from the left page of a spread to the right one.
+
+A last case in double page display, on this system's PDFKit: the point at the middle moves
+from the left page of a spread to the right page of the next one, where by chance it has
+the same coordinates; the place was not kept, and the top of the new spread, which PDFKit
+left above the band, shows below it (pages and place as Codex found them, macOS 27.2).
 """
 import argparse
 import os
@@ -36,7 +42,7 @@ import tempfile
 from source_tree import include_args
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['always-reveal', 'never-reveal', 'all-modes', 'top-only', 'pdf-top'])
+parser.add_argument('--mutation', choices=['always-reveal', 'never-reveal', 'all-modes', 'top-only', 'pdf-top', 'any-side'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='utf-8')
@@ -53,14 +59,16 @@ def mutate(old, new):
     assert methods.count(old) == 1, old
     methods = methods.replace(old, new)
 if args.mutation == 'always-reveal':
-    mutate('    if (known && place(', '    if (NO && known && place(')
+    mutate('    if (known && place(', '    if (NO && place(')
 elif args.mutation == 'never-reveal':
-    mutate('        return;\n    [self revealCurrentPageBelowToolbar];\n}', '        return;\n}')
+    mutate('    }\n    [self revealCurrentPageBelowToolbar];\n}', '    }\n}')
 elif args.mutation == 'all-modes':
     mutate('BOOL paginated = self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp;\n    // The place',
            'BOOL paginated = YES;\n    // The place')
 elif args.mutation == 'top-only':
-    mutate(' ||\n         hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) * fmax(self.scaleFactor, 0.01) < 1)', ')')
+    mutate(' ||\n            (sameSide && hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) * fmax(self.scaleFactor, 0.01) < 1))', ')')
+elif args.mutation == 'any-side':
+    mutate('(sameSide && hypot(', '(hypot(')
 elif args.mutation == 'pdf-top':
     mutate('return [self convertPoint:NSMakePoint(NSMidX(shown), NSMaxY(shown)) toPage:page];',
            'return NSMakePoint(0, NSMaxY([page boundsForBox:self.displayBox]));')
@@ -115,6 +123,7 @@ static void PutTopBelowBand(PDFView *view, CGFloat below);
 @end
 @interface PreviewView : KeepingPDFKit
 - (void)stepPageForward:(BOOL)forward sender:(id)sender;
+- (void)keepHorizontalPositionDuring:(void (NS_NOESCAPE ^)(void))navigation;
 @end
 @implementation PreviewView
 METHODS
@@ -230,6 +239,54 @@ int main(void) { @autoreleasepool {
             } else if (!paginated)
                 check(after > -1 && after < 16, [NSString stringWithFormat:@"continuous display shows the top of the page right below the toolbar (%.1f); %@", after, context]);
         }
+        view.document = nil;
+        [window close];
+    }
+    // The left page of a spread to the right page of the next one.
+    {
+        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 600)
+            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
+            backing:NSBackingStoreBuffered defer:NO];
+        window.releasedWhenClosed = NO;
+        NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"preview"]; toolbar.delegate = delegate; window.toolbar = toolbar;
+        PreviewView *view = [[PreviewView alloc] initWithFrame:window.contentView.bounds];
+        view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [window.contentView addSubview:view];
+        PDFDocument *pdf = [PDFDocument new];
+        NSSize sizes[6] = {{600, 800}, {600, 800}, {600, 1000}, {600, 800}, {200, 800}, {1000, 800}};
+        for (NSUInteger n = 0; n < 6; n++) {
+            NSImage *image = [[NSImage alloc] initWithSize:sizes[n]];
+            [image lockFocus]; [NSColor.whiteColor setFill]; NSRectFill((NSRect){NSZeroPoint, sizes[n]}); [image unlockFocus];
+            PDFPage *page = [[PDFPage alloc] initWithImage:image];
+            if (n == 2) page.rotation = 180;
+            [pdf insertPage:page atIndex:n];
+        }
+        view.document = pdf; view.displayMode = kPDFDisplayTwoUp; view.scaleFactor = 1.5;
+        [TSPreviewScrollerKeeper installInView:view];
+        pump(.1);
+        void (^place)(void) = ^{
+            [view goToPage:[pdf pageAtIndex:2]]; pump(.05);
+            PutTopBelowBand(view, -710);
+            NSScrollView *scroll = view.documentView.enclosingScrollView;
+            NSPoint origin = scroll.contentView.bounds.origin; origin.x = 178.25;
+            [scroll.contentView scrollToPoint:origin]; [scroll reflectScrolledClipView:scroll.contentView]; pump(.05);
+        };
+        // PDFKit, with the place sideways kept on macOS 27, without the top shown below the band: the
+        // middle lands on the right page of the next spread at the same coordinates.
+        place();
+        NSUInteger middlePageBefore = 0, middlePageAfter = 0;
+        NSPoint middleBefore = Middle(view, &middlePageBefore);
+        [view keepHorizontalPositionDuring:^{ [view plainTurn:YES]; }]; pump(.05);
+        NSPoint middleAfter = Middle(view, &middlePageAfter);
+        BOOL fixture = middlePageBefore == 2 && middlePageAfter == 5 &&
+            hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) < 1 && TopBelowBand(view) < -1;
+        if (@available(macOS 27.0, *))
+            check(fixture, [NSString stringWithFormat:@"Fixture: PDFKit takes the middle from page %lu to page %lu at %.2f,%.2f -> %.2f,%.2f, the top above the band (%.1f)",
+                (unsigned long)middlePageBefore, (unsigned long)middlePageAfter, middleBefore.x, middleBefore.y, middleAfter.x, middleAfter.y, TopBelowBand(view)]);
+        place();
+        [view goToNextPage:nil]; pump(.05);
+        if (fixture)
+            check(TopBelowBand(view) > -1, [NSString stringWithFormat:@"a middle on the other side of the next spread is no kept place: its top shows below the toolbar (%.1f)", TopBelowBand(view)]);
         view.document = nil;
         [window close];
     }
