@@ -29,6 +29,7 @@ MUTATIONS = {
                   '_transforms[_pageCount] = CGPDFPageGetDrawingTransform(reference, kCGPDFCropBox, NSRectToCGRect(rect), 0, true);'),
     'no-clamp': ('    moved.x = TSLinkPreviewClamp(moved.x, NSMinX(rects[anchor]), NSMaxX(rects[anchor]));\n'
                  '    moved.y = TSLinkPreviewClamp(moved.y, NSMinY(rects[anchor]), NSMaxY(rects[anchor]));\n', ''),
+    'no-middle': ('                @(TSLinkPreviewClamp(NSMidX(page) - NSWidth(part) / 2, 0, maxX)), nil];', '                nil];'),
     'edge-only': ('        CGFloat inset = TSLinkPreviewCornerRadius * perUnit + edge;', '        CGFloat inset = edge;'),
     'encode-as-shown': ('    if (_box != kPDFDisplayBoxCropBox) {\n        CGAffineTransform transforms', '    if (NO) {\n        CGAffineTransform transforms'),
 }
@@ -198,35 +199,48 @@ int main(int argc, char **argv)
         after = back ? CornerOnPage(back, page) : NSZeroPoint;
         CHECK(hypot(after.x - before.x, after.y - before.y) < 0.01 && NSEqualSizes(back.source.size, kept.source.size),
               "it comes back at the same point of the page: %s -> %s", NSStringFromPoint(before).UTF8String, NSStringFromPoint(after).UTF8String);
-        // A page whose CropBox is a strip 5 points high above the next page, kept from TrimBox.
-        PDFPage *strip3 = [document pageAtIndex:2], *strip4 = [document pageAtIndex:3];
-        NSRect tRects[2];
-        NSSize ts1, ts2; CGAffineTransform tt1, tt2;
-        TSLinkPreviewPageGeometryInBox(strip3, kPDFDisplayBoxTrimBox, &ts1, &tt1);
-        TSLinkPreviewPageGeometryInBox(strip4, kPDFDisplayBoxTrimBox, &ts2, &tt2);
-        NSSize tSize = TSLinkPreviewStrip(ts1, ts2, &tRects[0], &tRects[1]);
-        TSLinkPreviewView *thin = [[TSLinkPreviewView alloc] initWithFrame:NSMakeRect(20, 20, 200, 150)
-            image:TSLinkPreviewStripImageInBox(@[strip3, strip4], tRects, tSize, kPDFDisplayBoxTrimBox)
-            source:NSMakeRect(40, NSMaxY(tRects[0]) - 150, 200, 150) pageSize:tSize pages:@[strip3, strip4] pageRects:tRects box:kPDFDisplayBoxTrimBox];
-        [superview addSubview:thin];
-        NSKeyedArchiver *thinArchiver = [[NSKeyedArchiver alloc] initRequiringSecureCoding:NO];
-        [thin encodeContentWithCoder:thinArchiver prefix:@"Popup"];
-        [thinArchiver finishEncoding];
-        NSKeyedUnarchiver *thinUnarchiver = [[NSKeyedUnarchiver alloc] initForReadingFromData:thinArchiver.encodedData error:NULL];
-        thinUnarchiver.requiresSecureCoding = NO;
-        TSLinkPreviewView *thinBack = [TSLinkPreviewView linkPreviewWithCoder:thinUnarchiver prefix:@"Popup" document:document frame:NSMakeRect(20, 20, 200, 150)];
-        NSRect cRects[2];
-        NSSize cs1, cs2; CGAffineTransform ct1, ct2;
-        TSLinkPreviewPageGeometryInBox(strip3, kPDFDisplayBoxCropBox, &cs1, &ct1);
-        TSLinkPreviewPageGeometryInBox(strip4, kPDFDisplayBoxCropBox, &cs2, &ct2);
-        TSLinkPreviewStrip(cs1, cs2, &cRects[0], &cRects[1]);
-        CHECK(fabs(NSHeight(cRects[0]) - 5) < 0.01, "Fixture: the CropBox of page 3 is 5 points high");
-        // The corners keep the strip from the part they leave whole, so the popup goes where most of it
+        // A page whose CropBox is a strip 5 points high above the next page, kept from TrimBox: the
+        // popup back in CropBox, from the place where its left top corner was.
+        TSLinkPreviewView *(^keptStrip)(NSUInteger, NSRect *) = ^TSLinkPreviewView *(NSUInteger first, NSRect *cropRect) {
+            PDFPage *strip3 = [document pageAtIndex:first], *strip4 = [document pageAtIndex:first + 1];
+            NSRect tRects[2];
+            NSSize ts1, ts2; CGAffineTransform tt1, tt2;
+            TSLinkPreviewPageGeometryInBox(strip3, kPDFDisplayBoxTrimBox, &ts1, &tt1);
+            TSLinkPreviewPageGeometryInBox(strip4, kPDFDisplayBoxTrimBox, &ts2, &tt2);
+            NSSize tSize = TSLinkPreviewStrip(ts1, ts2, &tRects[0], &tRects[1]);
+            TSLinkPreviewView *thin = [[TSLinkPreviewView alloc] initWithFrame:NSMakeRect(20, 20, 200, 150)
+                image:TSLinkPreviewStripImageInBox(@[strip3, strip4], tRects, tSize, kPDFDisplayBoxTrimBox)
+                source:NSMakeRect(40, NSMaxY(tRects[0]) - 150, 200, 150) pageSize:tSize pages:@[strip3, strip4] pageRects:tRects box:kPDFDisplayBoxTrimBox];
+            [superview addSubview:thin];
+            NSKeyedArchiver *thinArchiver = [[NSKeyedArchiver alloc] initRequiringSecureCoding:NO];
+            [thin encodeContentWithCoder:thinArchiver prefix:@"Popup"];
+            [thinArchiver finishEncoding];
+            NSKeyedUnarchiver *thinUnarchiver = [[NSKeyedUnarchiver alloc] initForReadingFromData:thinArchiver.encodedData error:NULL];
+            thinUnarchiver.requiresSecureCoding = NO;
+            NSRect cRects[2];
+            NSSize cs1, cs2; CGAffineTransform ct1, ct2;
+            TSLinkPreviewPageGeometryInBox(strip3, kPDFDisplayBoxCropBox, &cs1, &ct1);
+            TSLinkPreviewPageGeometryInBox(strip4, kPDFDisplayBoxCropBox, &cs2, &ct2);
+            TSLinkPreviewStrip(cs1, cs2, &cRects[0], &cRects[1]);
+            *cropRect = cRects[0];
+            return [TSLinkPreviewView linkPreviewWithCoder:thinUnarchiver prefix:@"Popup" document:document frame:NSMakeRect(20, 20, 200, 150)];
+        };
+        NSRect cropStrip;
+        TSLinkPreviewView *thinBack = keptStrip(2, &cropStrip);
+        CHECK(fabs(NSHeight(cropStrip) - 5) < 0.01, "Fixture: the CropBox of page 3 is 5 points high");
+        // The corners keep the cropStrip from the part they leave whole, so the popup goes where most of it
         // shows inside the edge: all but the edge (0.75 points) at the top of the image.
         CGFloat edge = 0.75 * NSWidth(thinBack.source) / 200;
-        NSRect seenStrip = NSIntersectionRect(NSInsetRect(thinBack.source, edge, edge), cRects[0]);
+        NSRect seenStrip = NSIntersectionRect(NSInsetRect(thinBack.source, edge, edge), cropStrip);
         CHECK(thinBack && NSHeight(seenStrip) >= 4.2, "most of the 5 point strip is seen inside the edge: %.2f points of %s in %s",
-              NSHeight(seenStrip), NSStringFromRect(cRects[0]).UTF8String, NSStringFromRect(thinBack.source).UTF8String);
+              NSHeight(seenStrip), NSStringFromRect(cropStrip).UTF8String, NSStringFromRect(thinBack.source).UTF8String);
+        // A cropStrip 194 points wide, narrower than the popup: most of it shows with the cropStrip in the middle,
+        // the rounded corners cutting off as little at each end.
+        TSLinkPreviewView *narrowBack = keptStrip(4, &cropStrip);
+        CHECK(fabs(NSWidth(cropStrip) - 194) < 0.01 && fabs(NSHeight(cropStrip) - 5) < 0.01, "Fixture: the CropBox of page 5 is 194 by 5 points");
+        CHECK(narrowBack && fabs(NSMidX(narrowBack.source) - NSMidX(cropStrip)) < 0.5 && NSMaxY(narrowBack.source) >= NSMaxY(cropStrip) - 0.01,
+              "a strip narrower than the popup shows in its middle, at its top: %s in %s",
+              NSStringFromRect(cropStrip).UTF8String, NSStringFromRect(narrowBack.source).UTF8String);
         if (failures) return 1;
         printf("PASS: link popups show and switch the box shown, keep their place on the page, and are kept in CropBox\n");
     }
@@ -236,7 +250,7 @@ int main(int argc, char **argv)
 
 PDF = '''%PDF-1.4
 1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
-2 0 obj << /Type /Pages /Kids [3 0 R 5 0 R 7 0 R 8 0 R] /Count 4 >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R 5 0 R 7 0 R 8 0 R 9 0 R 10 0 R] /Count 6 >> endobj
 3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /CropBox [10 10 390 490] /TrimBox [40 40 360 460] /Contents 4 0 R >> endobj
 4 0 obj << /Length 64 >> stream
 1 0 0 rg 0 0 400 500 re f 0 1 0 rg 40 40 320 420 re f
@@ -247,6 +261,8 @@ endstream endobj
 endstream endobj
 7 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /CropBox [0 495 400 500] /TrimBox [40 40 360 460] /Contents 4 0 R >> endobj
 8 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /Contents 4 0 R >> endobj
+9 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /CropBox [103 495 297 500] /TrimBox [40 40 360 460] /Contents 4 0 R >> endobj
+10 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /Contents 4 0 R >> endobj
 '''
 
 def with_xref(body):

@@ -1746,6 +1746,9 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     
     
     theSelection = [thePage selectionForRect: tempSyncRect];
+    // Where no text is there (a picture, for example), PDFKit may give a selection without bounds.
+    if (theSelection != NULL && NSIsEmptyRect([theSelection boundsForPage: thePage]))
+        theSelection = NULL;
     [self.pdfKitWindow.activeView setCurrentSelection: theSelection];
     
     if (theSelection != NULL)

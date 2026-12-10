@@ -595,6 +595,8 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
     // page at least a pixel each way, or all of the page where it is narrower: the nearest such
     // place. Where there is none, the place where most of the page shows inside the rounded corners
     // and the edge, the nearest of those; where the page shows nowhere, the part stays where it was put.
+    // Each way the area grows, stays and shrinks as the part moves over the page, so the most lies
+    // where an edge meets an edge or in the middle.
     NSRect bounds = self.bounds;
     CGFloat perUnit = NSWidth(bounds) > 0 ? NSWidth(part) / NSWidth(bounds) : 0;
     if (perUnit > 0) {
@@ -640,9 +642,11 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
                 return area;
             };
             // The best places lie where an edge of the part drawn, or of its rounded corners, meets an
-            // edge of the page, or at an end of the image.
-            NSMutableArray<NSNumber *> *xs = [NSMutableArray arrayWithObjects:@(NSMinX(part)), @0, @(maxX), nil];
-            NSMutableArray<NSNumber *> *ys = [NSMutableArray arrayWithObjects:@(NSMinY(part)), @0, @(maxY), nil];
+            // edge of the page, with the page in the middle of the part, or at an end of the image.
+            NSMutableArray<NSNumber *> *xs = [NSMutableArray arrayWithObjects:@(NSMinX(part)), @0, @(maxX),
+                @(TSLinkPreviewClamp(NSMidX(page) - NSWidth(part) / 2, 0, maxX)), nil];
+            NSMutableArray<NSNumber *> *ys = [NSMutableArray arrayWithObjects:@(NSMinY(part)), @0, @(maxY),
+                @(TSLinkPreviewClamp(NSMidY(page) - NSHeight(part) / 2, 0, maxY)), nil];
             for (NSNumber *in in @[@(edge), @(edge + radius)]) {
                 CGFloat d = in.doubleValue;
                 for (NSNumber *x in @[@(NSMinX(page) - d), @(NSMaxX(page) - NSWidth(part) + d),

@@ -873,6 +873,9 @@
         theSelection = NULL;
     else
         theSelection = [thePage selectionForRect: myOval];
+    // Where no text is there (a picture, for example), PDFKit may give a selection without bounds.
+    if (theSelection != NULL && NSIsEmptyRect([theSelection boundsForPage: thePage]))
+        theSelection = NULL;
     
     
     //    theSelection = [thePage selectionForRange: theRanges[0]];
