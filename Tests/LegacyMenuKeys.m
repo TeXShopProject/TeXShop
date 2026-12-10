@@ -345,6 +345,33 @@ int main(int argc,char **argv){@autoreleasepool{
    }
   }
   printf("PASS: Preview menu positions of 6.00 RC5 reach the same commands in %lu languages\n",(unsigned long)edits.count);
+  // Copy Format (a submenu, so skipped above) and Save Selection to File, below the Page Box submenu added in 6.01: their
+  // positions of 6.00 RC5 reach the same items, the children of Copy Format by parent and child position.
+  for(NSString *language in edits){
+   NSNib *nib=[[NSNib alloc]initWithNibData:[NSData dataWithContentsOfFile:edits[language][@"nib"]] bundle:nil];NSArray *objects=nil;
+   Check([nib instantiateWithOwner:NSApp topLevelObjects:&objects],language);
+   NSMenu *main=nil;for(id o in objects)if([o isKindOfClass:NSMenu.class]&&[o numberOfItems]>5)main=o;
+   NSMenu *preview=nil;
+   for(NSMenuItem *top in main.itemArray)for(NSMenuItem *i in top.submenu.itemArray)if(i.action==NSSelectorFromString(@"rotateClockwise:"))preview=top.submenu;
+   Check(preview!=nil,[language stringByAppendingString:@": the Preview menu is found"]);
+   BOOL pageBox=NO;for(NSMenuItem *i in preview.itemArray)for(NSMenuItem *c in i.submenu.itemArray)if(c.action==NSSelectorFromString(@"changePreviewDisplayBox:"))pageBox=YES;
+   Check(pageBox,[language stringByAppendingString:@": the Preview menu has the Page Box submenu"]);
+   for(NSArray *entry in edits[language][@"previewsubmenus"]){
+    NSMenuItem *parent=TSLegacyMenuItem(preview,[entry[0] stringValue]);
+    Check(parent.submenu!=nil,[NSString stringWithFormat:@"%@: Preview position %@ reaches Copy Format, not %@",language,entry[0],parent.title]);
+    NSArray *children=entry[1];
+    for(NSUInteger j=0;j<children.count;j++){
+     NSMenuItem *child=TSLegacyMenuItem(parent.submenu,[NSString stringWithFormat:@"%lu",(unsigned long)j+1]);
+     Check([NSStringFromSelector(child.action) isEqual:children[j][0]]&&child.tag==[children[j][1] integerValue],
+           [NSString stringWithFormat:@"%@: Preview position %@, child %lu reaches %@ %ld, not %@ %ld",language,entry[0],(unsigned long)j+1,
+            children[j][0],(long)[children[j][1] integerValue],NSStringFromSelector(child.action),(long)child.tag]);
+    }
+   }
+   NSUInteger save=[edits[language][@"previewactions"] indexOfObject:@"saveSelectionToFile:"];
+   NSMenuItem *saved=TSLegacyMenuItem(preview,[NSString stringWithFormat:@"%lu",(unsigned long)save+1]);
+   Check(saved.action==NSSelectorFromString(@"saveSelectionToFile:"),[NSString stringWithFormat:@"%@: Preview position %lu reaches Save Selection to File, not %@",language,(unsigned long)save+1,saved.title]);
+  }
+  printf("PASS: Copy Format and its children and Save Selection to File keep their Preview positions of 6.00 RC5 below Page Box in %lu languages\n",(unsigned long)edits.count);
   // Fullscreen (Old Method) is gone (6.00). A KeyEquivalents.plist that names it by its name of 5.58 or of 6.00 beta 8
   // gives its key to no item of the Window menu, in the compiled menu of every language.
   for(NSString *language in edits){
