@@ -29,6 +29,7 @@ MUTATIONS = {
                   '_transforms[_pageCount] = CGPDFPageGetDrawingTransform(reference, kCGPDFCropBox, NSRectToCGRect(rect), 0, true);'),
     'no-clamp': ('    moved.x = TSLinkPreviewClamp(moved.x, NSMinX(rects[anchor]), NSMaxX(rects[anchor]));\n'
                  '    moved.y = TSLinkPreviewClamp(moved.y, NSMinY(rects[anchor]), NSMaxY(rects[anchor]));\n', ''),
+    'no-stretch': ('for (NSInteger way = 0; way < 2; way++)', 'for (NSInteger way = 0; way < 0; way++)'),
     'coarse-area': ('return straight + over(NSMinX(drawn), straightFrom, 2048) + over(straightTo, NSMaxX(drawn), 2048);', 'return over(NSMinX(drawn), NSMaxX(drawn), 64);'),
     'no-middle': ('                @(TSLinkPreviewClamp(NSMidX(page) - NSWidth(part) / 2, 0, maxX)), nil];', '                nil];'),
     'edge-only': ('        CGFloat inset = TSLinkPreviewCornerRadius * perUnit + edge;', '        CGFloat inset = edge;'),
@@ -242,12 +243,13 @@ int main(int argc, char **argv)
         CHECK(narrowBack && fabs(NSMidX(narrowBack.source) - NSMidX(cropStrip)) < 0.5 && NSMaxY(narrowBack.source) >= NSMaxY(cropStrip) - 0.01,
               "a strip narrower than the popup shows in its middle, at its top: %s in %s",
               NSStringFromRect(cropStrip).UTF8String, NSStringFromRect(narrowBack.source).UTF8String);
-        // A strip 194 by 1 points, where the corners cut most of it: the middle all the same, by the area
-        // measured finely enough to tell the places apart.
+        // A strip 194 by 1 points, where the corners cut most of it: by the area measured finely enough
+        // to tell the places apart, the most shows from x 98.6 to 101.4 at the top; the popup goes to
+        // the end of that stretch nearest to where it was put (x 103).
         TSLinkPreviewView *hairBack = keptStrip(6, &cropStrip);
         CHECK(fabs(NSWidth(cropStrip) - 194) < 0.01 && fabs(NSHeight(cropStrip) - 1) < 0.01, "Fixture: the CropBox of page 7 is 194 by 1 points");
-        CHECK(hairBack && fabs(NSMidX(hairBack.source) - NSMidX(cropStrip)) < 0.5,
-              "a strip 1 point high shows in the middle of the popup: %s in %s",
+        CHECK(hairBack && fabs(NSMinX(hairBack.source) - 101.399) < 0.05 && fabs(NSMinY(hairBack.source) - 357) < 0.01,
+              "a strip 1 point high shows the most at the place nearest to where it was put: %s in %s",
               NSStringFromRect(cropStrip).UTF8String, NSStringFromRect(hairBack.source).UTF8String);
         if (failures) return 1;
         printf("PASS: link popups show and switch the box shown, keep their place on the page, and are kept in CropBox\n");

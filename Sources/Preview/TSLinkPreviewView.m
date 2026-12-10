@@ -668,11 +668,31 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
                 for (NSNumber *y in ys) {
                     NSRect r = NSMakeRect(x.doubleValue, y.doubleValue, NSWidth(part), NSHeight(part));
                     CGFloat area = seen(r), distance = hypot(NSMinX(r) - NSMinX(part), NSMinY(r) - NSMinY(part));
-                    if (area > best + 1e-6 || (area > 0 && fabs(area - best) <= 1e-6 && distance < nearest)) {
+                    if (area > best + 1e-4 || (area > 0 && fabs(area - best) <= 1e-4 && distance < nearest)) {
                         best = area; nearest = distance; chosen = r;
                     }
                 }
-            if (best > 0) part = chosen;
+            // The most may show all along a stretch: from the place found, as near the place first
+            // put as it still shows, each way in turn.
+            if (best > 0) {
+                for (NSInteger way = 0; way < 2; way++) {
+                    CGFloat from = way ? NSMinY(chosen) : NSMinX(chosen), to = way ? NSMinY(part) : NSMinX(part);
+                    NSRect (^at)(CGFloat) = ^NSRect(CGFloat value) {
+                        NSRect r = chosen;
+                        if (way) r.origin.y = value; else r.origin.x = value;
+                        return r;
+                    };
+                    if (fabs(to - from) < 1e-9) continue;
+                    if (seen(at(to)) >= best - 1e-4) { chosen = at(to); continue; }
+                    CGFloat good = from, bad = to;
+                    for (NSInteger i = 0; i < 40; i++) {
+                        CGFloat middle = (good + bad) / 2;
+                        if (seen(at(middle)) >= best - 1e-4) good = middle; else bad = middle;
+                    }
+                    chosen = at(good);
+                }
+                part = chosen;
+            }
         }
     }
     *source = part;
