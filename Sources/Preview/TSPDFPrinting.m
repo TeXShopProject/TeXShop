@@ -13,6 +13,8 @@ NSString * const TSPDFPrintScalingModeKey = @"PDFPrintScalingMode";
 // printing the source uses its NSPrintScalingFactor).
 static char TSPDFPrintChoicesKey;
 
+static char TSPDFPrintableSourceKey;
+
 PDFDocument *TSPDFPrintableDocument(PDFDocument *document)
 {
     if (document.isLocked || document.pageCount == 0)
@@ -37,18 +39,6 @@ PDFDocument *TSPDFPrintableDocument(PDFDocument *document)
         NSDictionary *info = @{(id)kCGPDFContextMediaBox: [NSData dataWithBytes:&media length:sizeof media]};
         CGPDFContextBeginPage(context, (__bridge CFDictionaryRef)info);
         CGContextDrawPDFPage(context, pageRef);
-        // The annotations are drawn into the page, as a print draws them: copied, they would
-        // lose their appearance once the PDF they come from is gone.
-        for (PDFAnnotation *annotation in page.annotations) {
-            if (!annotation.shouldPrint)
-                continue;
-            CGContextSaveGState(context);
-            // An annotation draws itself as the page is shown, from the corner of the box and
-            // turned by the page's rotation; here it goes back into the page's own space.
-            CGContextConcatCTM(context, CGAffineTransformInvert([page transformForBox:kPDFDisplayBoxMediaBox]));
-            [annotation drawWithBox:kPDFDisplayBoxMediaBox inContext:context];
-            CGContextRestoreGState(context);
-        }
         CGPDFContextEndPage(context);
     }
     CGPDFContextClose(context);
@@ -61,9 +51,16 @@ PDFDocument *TSPDFPrintableDocument(PDFDocument *document)
         for (PDFDisplayBox box = kPDFDisplayBoxCropBox; box <= kPDFDisplayBoxArtBox; box++)
             [to setBounds:[from boundsForBox:box] forBox:box];
         to.rotation = from.rotation;
+        // The annotations stay annotations, so that the print draws them as it draws those of
+        // any PDF (their flags, blending and boxes).
+        for (PDFAnnotation *annotation in from.annotations)
+            [to addAnnotation:[annotation copy]];
     }
     if (document.documentAttributes)
         copy.documentAttributes = document.documentAttributes;
+    // A copied annotation draws its appearance from the PDF it comes from: that PDF lives as long
+    // as the copy.
+    objc_setAssociatedObject(copy, &TSPDFPrintableSourceKey, document, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return copy;
 }
 
