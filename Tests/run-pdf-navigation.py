@@ -19,14 +19,18 @@ def method(signature):
     return source[start:source.index('\n}', start) + 2]
 methods = '\n'.join(method(signature) for signature in (
     '- (void)stepPageForward:', '- (void) previousPage:', '- (void) nextPage:'))
+def mutate(old, new):
+    global methods
+    assert methods.count(old) == 1, old
+    methods = methods.replace(old, new)
 if args.mutation == 'native-corners':
-    methods = methods.replace('TSExternalPDFRestore(self, viewport);', '')
+    mutate('TSExternalPDFRestore(self, viewport);', '')
 elif args.mutation == 'raw-page-delta':
-    methods = methods.replace('if (self.displayMode == kPDFDisplayTwoUp) {', 'if (NO) {')
+    mutate('if (self.displayMode == kPDFDisplayTwoUp) {', 'if (NO) {')
 elif args.mutation == 'continuous-restore':
-    methods = methods.replace('if (self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp) {', 'if (YES) {')
+    mutate('BOOL keepsPlace = self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp;', 'BOOL keepsPlace = YES;')
 elif args.mutation == 'always-restore':
-    methods = methods.replace('if (actual.valid && actual.pageIndex == viewport.pageIndex &&', 'if (NO && actual.valid && actual.pageIndex == viewport.pageIndex &&')
+    mutate('if (actual.valid && actual.pageIndex == viewport.pageIndex &&', 'if (NO && actual.valid && actual.pageIndex == viewport.pageIndex &&')
 # Count only restoration requested by the production action, not native simulation.
 methods = methods.replace('TSExternalPDFRestore(self, viewport);', 'CountedRestore(self, viewport);')
 program = r'''
@@ -41,6 +45,7 @@ static void CountedRestore(PDFView *view, TSExternalPDFPosition position) {
 #define PDF_SINGLE_PAGE_STYLE 1
 #define PDF_TWO_PAGE_STYLE 2
 @interface NavigationView:PDFView { NSInteger pageStyle; }
+@property (nonatomic) BOOL turningPageKeepingPlace;
 -(void)cleanupMarquee:(BOOL)b;
 -(void)stepPageForward:(BOOL)forward sender:(id)sender;
 -(void)previousPage:(id)sender;

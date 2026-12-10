@@ -19,7 +19,7 @@ def method(signature):
     return source[start:source.index('\n}', start) + 2]
 methods = '\n'.join(method(signature) for signature in (
     '- (void)keepHorizontalPositionDuring:', '- (BOOL)scrollingKeepsPage', '- (BOOL)isPageTurnFromScrolling:',
-    '- (void)revealCurrentPageBelowToolbar', '- (void)goToPage:(PDFPage *)page',
+    '- (NSPoint)shownTopOfPage:', '- (void)revealCurrentPageBelowToolbar', '- (void)goToPage:(PDFPage *)page',
     '- (void)revealSelectionBelowToolbar', '- (void)scrollSelectionToVisible:',
     '- (void) tableViewSelectionDidChange:'))
 if args.mutation == 'page-only':
