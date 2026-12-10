@@ -3502,11 +3502,11 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 {
     TSExternalPDFPosition viewport = {0};
     NSUInteger oldPage = NSNotFound;
-    // The point at the middle, from the top left corner of its page as shown, in page units: on a
-    // page turned round another way the same place as shown, where the same point of the page
-    // would be at another side.
+    // The point at the middle, from the top left corner of the box shown of its page (Preview ›
+    // Page Box), in page units: the same place as shown on a page turned round another way, where
+    // the same point of the page would be at another side, and on a page whose box starts
+    // elsewhere.
     NSPoint fromShownCorner = NSZeroPoint;
-    NSInteger rotation = 0;
     BOOL keepsPlace = self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp;
     if (@available(macOS 27.0, *)) {
         if (keepsPlace) {
@@ -3515,8 +3515,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
             if (page) oldPage = [self.document indexForPage:page];
             if (viewport.valid && viewport.scale > 0) {
                 PDFPage *middle = [self.document pageAtIndex:viewport.pageIndex];
-                rotation = middle.rotation;
-                NSRect shown = [self convertRect:[middle boundsForBox:self.displayBox] fromPage:middle];
+                NSRect shown = [self convertRect:TSPageBoxEffectiveBounds(middle, self.displayBox) fromPage:middle];
                 NSPoint point = [self convertPoint:viewport.pagePoint fromPage:middle];
                 fromShownCorner = NSMakePoint((point.x - NSMinX(shown)) / viewport.scale,
                                               (NSMaxY(shown) - point.y) / viewport.scale);
@@ -3556,12 +3555,15 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         target += 1;
     viewport.pageIndex = (NSUInteger)MAX(0, MIN(target, (NSInteger)self.document.pageCount - 1));
     PDFPage *targetPage = [self.document pageAtIndex:viewport.pageIndex];
-    if ((targetPage.rotation - rotation) % 360 != 0) {
-        NSRect shown = [self convertRect:[targetPage boundsForBox:self.displayBox] fromPage:targetPage];
-        viewport.pagePoint = [self convertPoint:NSMakePoint(NSMinX(shown) + fromShownCorner.x * viewport.scale,
-                                                            NSMaxY(shown) - fromShownCorner.y * viewport.scale)
-                                         toPage:targetPage];
-    }
+    // At the magnification of the page turned to, which an automatic one may have changed; a place
+    // beyond the box of that page goes to its edge.
+    CGFloat scale = self.scaleFactor > 0 ? self.scaleFactor : viewport.scale;
+    viewport.scale = scale;
+    NSRect targetBox = TSPageBoxEffectiveBounds(targetPage, self.displayBox);
+    NSRect shown = [self convertRect:targetBox fromPage:targetPage];
+    viewport.pagePoint = TSPageBoxPointInBox([self convertPoint:NSMakePoint(NSMinX(shown) + fromShownCorner.x * scale,
+                                                                            NSMaxY(shown) - fromShownCorner.y * scale)
+                                                         toPage:targetPage], targetBox);
     // Let native navigation stand if PDFKit already preserved the viewport.
     // Compare in view points so the tolerance does not grow with zoom.
     TSExternalPDFPosition actual = TSExternalPDFCapture(self);
