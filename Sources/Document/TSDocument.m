@@ -316,6 +316,7 @@ withDarkColors = NO;
     [TSDocument installConsoleReturnTracker];
     
     self.docUseAnnotationMenu = NO;
+    self.previewDisplayBox = kPDFDisplayBoxCropBox;
 	
 
 	errorNumber = 0;
@@ -7979,6 +7980,8 @@ if (! useFullSplitWindow) {
     if (anItem.action == @selector(changePreviewLayout:) ||
         anItem.action == @selector(changePreviewArrangement:))
         return [self validatePreviewLayoutItem:anItem];
+    if ([self isPreviewPageBoxAction:anItem.action])
+        return [self validatePreviewPageBoxItem:anItem];
 // added by Terada (from this line)
     if (anItem.action == NSSelectorFromString(@"changePreviewAppearance:"))
         return TSValidatePreviewAppearanceChoice(anItem, [self previewAppearanceMode]);

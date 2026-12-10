@@ -406,6 +406,10 @@
 - (void)restorePreviewRotation:(NSInteger)rotation pages:(NSDictionary<NSNumber *, NSNumber *> *)pages;
 // The state to keep for the next launch has changed.
 - (void)previewStateChanged;
+// Shows the box of the pages (Preview › Page Box), keeping the place shown at the top of the part.
+- (void)changeDisplayBoxTo:(PDFDisplayBox)box;
+// Draws the outlines of the boxes the document has on, or none (TSPreviewPageBox.h).
+- (void)updateBoxOutlines;
 
 
 @end

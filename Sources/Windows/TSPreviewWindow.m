@@ -471,6 +471,8 @@ void TSShowActivePartLines(NSArray<NSView *> *parts, NSView *active, BOOL split,
 //	[self.myPDFKitView2 setDocument: nil];
 	self.willClose = YES;
     self.previewClosed = YES;
+    // The page box and its outlines are not kept: the Preview shown again shows CropBox.
+    [theDocument resetPreviewPageBox];
  // self.myDocument = nil;
     if ([theDocument skipTextWindow]) {
         self.myDocument = nil;
@@ -1034,6 +1036,9 @@ static BOOL TSPreviewWindowsTerminating = NO;
 		return YES;
 	}
     
+    if ([self.myDocument isPreviewPageBoxAction:anItem.action])
+        return [self.myDocument validatePreviewPageBoxItem:anItem];
+
     if ([anItem action] == @selector(toggleLinkPopups:)) {
         if (self.myDocument)
             return [self.myDocument validateMenuItem:anItem];
@@ -1415,6 +1420,22 @@ static BOOL TSPreviewWindowsTerminating = NO;
 - (void)switchSplitViews: (id)sender
 {
     [self switchViews];
+}
+
+// Preview › Page Box: the document's choice, for both parts of the Preview.
+- (void)changePreviewDisplayBox:(id)sender
+{
+    [self.myDocument changePreviewDisplayBox:sender];
+}
+
+- (void)togglePreviewBoxOutline:(id)sender
+{
+    [self.myDocument togglePreviewBoxOutline:sender];
+}
+
+- (void)hideAllPreviewBoxOutlines:(id)sender
+{
+    [self.myDocument hideAllPreviewBoxOutlines:sender];
 }
 
 - (void)toggleLinkPopups:(id)sender;

@@ -130,8 +130,26 @@
     [self.myDocument displayChoicesPanel: sender];
 }
 
+// Preview › Page Box: the document's choice, for both parts of the Preview.
+- (void)changePreviewDisplayBox:(id)sender
+{
+    [self.myDocument changePreviewDisplayBox:sender];
+}
+
+- (void)togglePreviewBoxOutline:(id)sender
+{
+    [self.myDocument togglePreviewBoxOutline:sender];
+}
+
+- (void)hideAllPreviewBoxOutlines:(id)sender
+{
+    [self.myDocument hideAllPreviewBoxOutlines:sender];
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
+    if ([self.myDocument isPreviewPageBoxAction:item.action])
+        return [self.myDocument validatePreviewPageBoxItem:item];
     // Split Window splits the side with the keyboard and is checked as that side is split.
     if (item.action == @selector(splitWindow:) && [self.myDocument fullSplitFocusIsInPreview])
         return [self.myDocument.pdfKitWindow validateMenuItem:item];

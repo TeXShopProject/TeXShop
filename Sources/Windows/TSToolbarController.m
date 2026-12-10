@@ -60,6 +60,7 @@
 #import "TSMacroMenuController.h"
 // end addition
 #import "TSPreviewLayout.h"
+#import "TSPreviewPageBox.h"
 #import "TSPreviewAppearance.h"  // added by Terada
 #import "TSSplitToggleCue.h"
 #import "TSOlderPanelLayout.h"
@@ -756,6 +757,7 @@ else
                 if (choice.action) choice.enabled = [self validatePreviewLayoutItem:choice];
         }
     }
+    [self updatePreviewPageBoxControls];
     // The tool tip of the Split Preview button depends on the display format.
     TSSplitToggleItemsFollowSplit();
 }
@@ -1184,6 +1186,8 @@ static NSToolbarItem *TSSplitItemNamedForWindow(NSToolbarItem *item, NSToolbar *
     }
     if ([itemIdent isEqual:TSPreviewLayoutToolbarID] || [itemIdent isEqual:TSPreviewArrangementToolbarID])
         return TSPreviewLayoutItem(self, itemIdent);
+    if ([itemIdent isEqual:TSPreviewPageBoxToolbarID])
+        return TSPreviewPageBoxItem(self);
     if ([itemIdent isEqual:kContentZoomKKTID])
         return [self contentZoomToolbarItem];
 // added by Terada (from this line)
@@ -2387,6 +2391,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 // added by Terada (until this line)
                     TSPreviewLayoutToolbarID,
                     TSPreviewArrangementToolbarID,
+                    TSPreviewPageBoxToolbarID,
 					kSyncMarksTID,
                     kSearchKKTID,
                     kSharingKKTID,
@@ -2426,6 +2431,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 // added by Terada (until this line)
                     TSPreviewLayoutToolbarID,
                     TSPreviewArrangementToolbarID,
+                    TSPreviewPageBoxToolbarID,
 					kSyncMarksTID,
                     kSplitKKTID,
                     kToolsKKTID,
@@ -2469,6 +2475,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 // added by Terada (until this line)
                     TSPreviewLayoutToolbarID,
                     TSPreviewArrangementToolbarID,
+                    TSPreviewPageBoxToolbarID,
                     skSearchTID,
 					kSplitKKTID,
                     skAutoCompleteID,
@@ -2505,6 +2512,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 // added by Terada (until this line)
                     TSPreviewLayoutToolbarID,
                     TSPreviewArrangementToolbarID,
+                    TSPreviewPageBoxToolbarID,
                     skSearchTID,
 					kSplitKKTID,
  					skAutoCompleteID,

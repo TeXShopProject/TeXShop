@@ -277,6 +277,10 @@ tiToolTipHtmlSearch           = "Suchen";
 "Two Pages" = "Doppelseite";
 "Left to right" = "Von links nach rechts";
 "Two-Page Arrangement" = "Doppelseiten-Anordnung";
+"Page Box" = "Seitenrahmen";
+"Box Outlines" = "Rahmenlinien";
+/* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
+"%@, %@: %@" = "%@, %@: %@";
 "Applies when displaying two pages" = "Gilt bei der Anzeige von Doppelseiten";
 "Continuous" = "Einzelseite, kontinuierlich";
 "Right to left" = "Von rechts nach links";

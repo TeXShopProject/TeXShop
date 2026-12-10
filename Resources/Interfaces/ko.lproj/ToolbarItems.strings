@@ -278,6 +278,10 @@ tiToolTipHtmlSearch           = "검색";
 "PreviewAppearanceSystem" = "시스템";
 "Left to right" = "왼쪽에서 오른쪽으로";
 "Two-Page Arrangement" = "두 페이지 배열";
+"Page Box" = "페이지 상자";
+"Box Outlines" = "상자 윤곽선";
+/* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
+"%@, %@: %@" = "%@, %@: %@";
 "Applies when displaying two pages" = "두 페이지를 표시할 때 적용됩니다";
 "Continuous" = "연속 스크롤";
 "Right to left" = "오른쪽에서 왼쪽으로";

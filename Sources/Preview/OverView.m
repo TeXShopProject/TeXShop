@@ -10,6 +10,8 @@
 #import "OverView.h"
 #import "TSMagnifyingGlass.h"
 #import "TSPreviewAppearance.h"
+#import "TSPreviewPageBox.h"
+#import "TSLinkPreviewView.h"
 
 // In a dark preview the glass and the rubber band invert what they draw, as the pages are
 // inverted, and carry no filters: a filter rendered the glass at the page's unmagnified size.
@@ -78,6 +80,41 @@
         TSPreviewDrawInverted(NSIntersectionRect(theRect, NSInsetRect(theSelectionRect, -2, -2)), ^{ [self drawOverlayInRect: theRect]; });
     else
         [self drawOverlayInRect: theRect];
+    [self drawMagnifiedOutlines];
+}
+
+// The outlines of the page boxes in the lens, drawn after a dark lens is inverted so that they keep
+// their colors. A link popup in the lens lies over them, as on screen: its frame is left out.
+- (void)drawMagnifiedOutlines
+{
+    PDFView *view = self.outlinedView;
+    NSRect source = self.magnifiedViewRect, lens = theSelectionRect;
+    if (!drawMagnifiedImage || !self.magnifiedPage || !self.magnifiedOutlines || !view ||
+        NSIsEmptyRect(source) || NSIsEmptyRect(lens)) return;
+    CGContextRef cg = NSGraphicsContext.currentContext.CGContext;
+    if (!cg) return;
+    CGAffineTransform magnify = CGAffineTransformMakeTranslation(NSMinX(lens), NSMinY(lens));
+    magnify = CGAffineTransformScale(magnify, NSWidth(lens) / NSWidth(source), NSHeight(lens) / NSHeight(source));
+    magnify = CGAffineTransformTranslate(magnify, -NSMinX(source), -NSMinY(source));
+    // Inside the frame of the lens, which is drawn on its edge.
+    CGFloat pixel = fabs([self convertSize:NSMakeSize(1, 1) fromView:nil].width) / MAX(1.0, self.window.backingScaleFactor);
+    CGRect inside = CGRectInset(NSRectToCGRect(lens), pixel, pixel);
+    CGContextSaveGState(cg);
+    CGContextBeginPath(cg);
+    CGContextAddRect(cg, inside);
+    for (NSView *sibling in self.superview.subviews) {
+        if (![sibling isKindOfClass:TSLinkPreviewView.class] || sibling.isHiddenOrHasHiddenAncestor) continue;
+        NSRect frame = [self convertRect:sibling.bounds fromView:sibling];
+        if (!NSIntersectsRect(frame, source)) continue;
+        // Its whole frame, with the pixels its rounded corners and edges partly cover.
+        CGRect covered = CGRectApplyAffineTransform(NSRectToCGRect(frame), magnify);
+        covered = CGRectIntersection(CGRectInset(covered, -pixel, -pixel), inside);
+        if (!CGRectIsEmpty(covered)) CGContextAddRect(cg, covered);
+    }
+    CGContextEOClip(cg);
+    BOOL dark = TSPageBoxDarkGround(view, self.magnifiedPaperColor);
+    TSPageBoxStrokeOutlines(view, self.magnifiedPage, self, self.magnifiedOutlines, dark, magnify);
+    CGContextRestoreGState(cg);
 }
 
 - (void)drawOverlayInRect:(NSRect) theRect
