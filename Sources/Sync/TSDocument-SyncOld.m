@@ -836,7 +836,7 @@
      [(MyPDFKitView *)self.pdfKitWindow.activeView setDrawMark: YES];
      [self.pdfKitWindow.activeView goToPage: thePage];
      [self.pdfKitWindow.activeView setCurrentSelection: theSelection];
-     [self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+     [(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
      [self.pdfKitWindow.activeView setCurrentSelection: nil];
      [self.pdfKitWindow.activeView display];
      if (! useFullSplitWindow)
@@ -873,6 +873,9 @@
         theSelection = NULL;
     else
         theSelection = [thePage selectionForRect: myOval];
+    // Where no text is there (a picture, for example), PDFKit may give a selection without bounds.
+    if (theSelection != NULL && NSIsEmptyRect([theSelection boundsForPage: thePage]))
+        theSelection = NULL;
     
     
     //    theSelection = [thePage selectionForRange: theRanges[0]];
@@ -904,12 +907,18 @@
     [self.pdfKitWindow.activeView goToPage: thePage];
     
     [self.pdfKitWindow.activeView goToPage: thePage];
+    // No text there (a picture, for example): the place of the mark, with no text of an earlier
+    // result left selected.
+    if (theSelection == NULL) {
+        [self.pdfKitWindow.activeView setCurrentSelection: nil];
+        [(MyPDFKitView *)self.pdfKitWindow.activeView showSyncResult: myOval onPage: thePage];
+    }
     
     if (theSelection != NULL) {
         [self.pdfKitWindow.activeView setCurrentSelection: nil];
         [theSelection setColor: [NSColor yellowColor]];
         [self.pdfKitWindow.activeView setCurrentSelection: theSelection];
-        [self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+        [(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
         if (atLeastSierra)
             ;
         else

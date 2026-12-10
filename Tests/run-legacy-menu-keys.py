@@ -76,6 +76,13 @@ with tempfile.TemporaryDirectory(prefix='texshop-legacy-menu-') as td:
   preview=[m for m in root.iter('menu') if m.find("items/menuItem/connections/action[@selector='rotateClockwise:']") is not None]
   assert len(preview)==1,language
   edits[language]['previewactions']=[(i.find('connections/action').get('selector') if i.find('connections/action') is not None else '') for i in preview[0].find('items')]
+  # A submenu's parent has no action, so the loop over previewactions skips it: Copy Format is checked by its children,
+  # as a saved position names them (parent position, child position), each by its action and tag.
+  edits[language]['previewsubmenus']=[[k+1,[[c.find('connections/action').get('selector'),int(c.get('tag','0'))] for c in i.find('menu/items')]]
+                                      for k,i in enumerate(preview[0].find('items')) if i.find('menu') is not None and
+                                      any(c.find("connections/action[@selector='changeImageCopyType:']") is not None for c in i.find('menu/items'))]
+  assert len(edits[language]['previewsubmenus'])==1 and len(edits[language]['previewsubmenus'][0][1])>=5,(language,'Copy Format of 6.00 RC5')
+  assert edits[language]['previewactions'].count('saveSelectionToFile:')==1,(language,'Save Selection to File of 6.00 RC5')
  # Older Documents of TetsuTeXShop 6.00b9.1 (6b0e2342 in TeXShop): its name, and each document's name and position in it.
  for language in edits:
   root=ET0.fromstring(subprocess.check_output(['git','show',f'6b0e2342:Resources/Interfaces/{language}.lproj/MainMenu.nib/designable.nib'],cwd=r))

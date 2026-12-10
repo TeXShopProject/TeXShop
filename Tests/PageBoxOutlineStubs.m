@@ -1,0 +1,24 @@
+// Stand-ins for the drawing of the page box outlines (TSPreviewPageBox.m), for probes that build
+// OverView.m without the rest of the Preview. The outlines are tested by run-preview-page-box.py;
+// here the magnifying glass draws none, and no PDF view shows outlines.
+#import "TSPreviewPageBox.h"
+
+BOOL TSPageBoxDarkGround(PDFView *view, NSColor *paper)
+{
+    (void)view; (void)paper;
+    return NO;
+}
+
+void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUInteger mask, BOOL darkGround,
+                             CGAffineTransform magnify)
+{
+    (void)view; (void)page; (void)target; (void)mask; (void)darkGround; (void)magnify;
+}
+
+// No outlines are shown: the view of a PDF view is never made.
+@implementation TSPageBoxOutlineView
++ (void)showOutlines:(NSUInteger)mask inView:(PDFView *)view { (void)mask; (void)view; }
++ (nullable TSPageBoxOutlineView *)outlineViewOfView:(PDFView *)view { (void)view; return nil; }
+- (void)takePlaceInDocumentView {}
++ (void)hideInView:(PDFView *)view during:(void (NS_NOESCAPE ^)(void))block { (void)view; block(); }
+@end

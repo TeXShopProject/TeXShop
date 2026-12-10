@@ -126,6 +126,7 @@ program = r'''
 #import "TestAppKitIsolation.h"
 #import "TSContentZoom.h"
 #import "TSPreviewHorizontalPosition.h"
+#import "TSPageBoxGeometry.h"
 #import "TSPreviewScrollerKeeper.h"
 #import "TSScrollPageTurn.h"
 @interface NSObject (ChromeDocumentMessages)

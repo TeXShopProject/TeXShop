@@ -1133,6 +1133,71 @@
                                     </items>
                                 </menu>
                             </menuItem>
+                            <menuItem title="Riquadro pagina" id="PgB-Bx-s01">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <menu key="submenu" title="Riquadro pagina" id="PgB-Bx-s02">
+                                    <items>
+                                        <menuItem title="Area visualizzata" enabled="NO" id="PgB-Bx-h01" identifier="TSPreviewPageBox.heading.area"/>
+                                        <menuItem title="MediaBox" tag="1" id="PgB-Bx-a11" identifier="TSShortcut.changePreviewDisplayBox:.1">
+                                            <connections>
+                                                <action selector="changePreviewDisplayBox:" target="-1" id="PgB-Bx-a12"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="CropBox" tag="2" id="PgB-Bx-a21" identifier="TSShortcut.changePreviewDisplayBox:.2">
+                                            <connections>
+                                                <action selector="changePreviewDisplayBox:" target="-1" id="PgB-Bx-a22"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="BleedBox" tag="3" id="PgB-Bx-a31" identifier="TSShortcut.changePreviewDisplayBox:.3">
+                                            <connections>
+                                                <action selector="changePreviewDisplayBox:" target="-1" id="PgB-Bx-a32"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="TrimBox" tag="4" id="PgB-Bx-a41" identifier="TSShortcut.changePreviewDisplayBox:.4">
+                                            <connections>
+                                                <action selector="changePreviewDisplayBox:" target="-1" id="PgB-Bx-a42"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="ArtBox" tag="5" id="PgB-Bx-a51" identifier="TSShortcut.changePreviewDisplayBox:.5">
+                                            <connections>
+                                                <action selector="changePreviewDisplayBox:" target="-1" id="PgB-Bx-a52"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="PgB-Bx-p01"/>
+                                        <menuItem title="Contorni dei riquadri" enabled="NO" id="PgB-Bx-h02" identifier="TSPreviewPageBox.heading.outlines"/>
+                                        <menuItem title="MediaBox" tag="1" id="PgB-Bx-o11" identifier="TSShortcut.togglePreviewBoxOutline:.1">
+                                            <connections>
+                                                <action selector="togglePreviewBoxOutline:" target="-1" id="PgB-Bx-o12"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="CropBox" tag="2" id="PgB-Bx-o21" identifier="TSShortcut.togglePreviewBoxOutline:.2">
+                                            <connections>
+                                                <action selector="togglePreviewBoxOutline:" target="-1" id="PgB-Bx-o22"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="BleedBox" tag="3" id="PgB-Bx-o31" identifier="TSShortcut.togglePreviewBoxOutline:.3">
+                                            <connections>
+                                                <action selector="togglePreviewBoxOutline:" target="-1" id="PgB-Bx-o32"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="TrimBox" tag="4" id="PgB-Bx-o41" identifier="TSShortcut.togglePreviewBoxOutline:.4">
+                                            <connections>
+                                                <action selector="togglePreviewBoxOutline:" target="-1" id="PgB-Bx-o42"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="ArtBox" tag="5" id="PgB-Bx-o51" identifier="TSShortcut.togglePreviewBoxOutline:.5">
+                                            <connections>
+                                                <action selector="togglePreviewBoxOutline:" target="-1" id="PgB-Bx-o52"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Nascondi tutti i contorni" id="PgB-Bx-x01" identifier="TSShortcut.hideAllPreviewBoxOutlines:.0">
+                                            <connections>
+                                                <action selector="hideAllPreviewBoxOutlines:" target="-1" id="PgB-Bx-x02"/>
+                                            </connections>
+                                        </menuItem>
+                                    </items>
+                                </menu>
+                            </menuItem>
                             <menuItem title="Formato di copia" id="576">
                                 <menu key="submenu" title="Formato di copia" id="575">
                                     <items>

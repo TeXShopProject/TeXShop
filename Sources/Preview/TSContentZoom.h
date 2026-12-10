@@ -512,6 +512,31 @@ static inline void TSContentPlaceSideways(PDFView *view)
         TSContentPlaceSidewaysIn(view, TSContentKnownGroups(view));
 }
 
+// Every page measured is blank in the box shown (Preview › Page Box).
+static inline BOOL TSContentAllBlank(PDFView *view)
+{
+    if (!view.document.pageCount || !TSContentWidthIsComplete(view.document, view.displayBox)) return NO;
+    for (NSArray<PDFPage *> *group in TSContentGroups(view))
+        if (!NSIsEmptyRect(TSContentFitRectInView(view, group))) return NO;
+    return YES;
+}
+
+// With every page blank, the magnification stays and the page in view, or the pages of the spread
+// in view, go to the middle sideways: their boxes as shown, on the MediaBox.
+static inline void TSContentCentreBlank(PDFView *view)
+{
+    PDFPage *middle = TSContentMiddlePage(view);
+    NSArray<PDFPage *> *pages = middle ? TSContentRow(view, middle) : @[];
+    NSRect all = NSZeroRect;
+    for (PDFPage *page in pages) {
+        NSRect bounds = [page boundsForBox:view.displayBox];
+        NSRect cut = NSIntersectionRect(bounds, [page boundsForBox:kPDFDisplayBoxMediaBox]);
+        NSRect shown = [view convertRect:NSIsEmptyRect(cut) ? bounds : cut fromPage:page];
+        all = NSIsEmptyRect(all) ? shown : NSUnionRect(all, shown);
+    }
+    if (!NSIsEmptyRect(all)) TSContentScrollTo(view, all, NO, NO);
+}
+
 // Sets the magnification and the place sideways of Fit to Content Width, keeping the text at
 // the top of the view. NO when no content is known.
 // The top is taken by the caller, before the view changes its size.
@@ -525,7 +550,10 @@ static inline BOOL TSContentFitWidthKeeping(PDFView *view, TSContentTop top, CGF
         for (NSArray<PDFPage *> *group in groups) width = MAX(width, NSWidth(TSContentFitRectInView(view, group)));
         return width;
     };
-    if (widest() <= 0) return NO;
+    if (widest() <= 0) {
+        if (TSContentAllBlank(view)) TSContentCentreBlank(view);
+        return NO;
+    }
     BOOL fitted = TSContentSettleScale(view, widest, nil, setScale);
     top.page = topPage;
     TSContentRestoreTop(view, top);

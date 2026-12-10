@@ -1123,7 +1123,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
 			[(MyPDFKitView *)self.pdfKitWindow.activeView setDrawMark: YES];
 			[self.pdfKitWindow.activeView goToPage: thePage];
 			[self.pdfKitWindow.activeView setCurrentSelection: theSelection];
-			[self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+			[(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
 			[self.pdfKitWindow.activeView setCurrentSelection: nil];
 			[self.pdfKitWindow.activeView display];
             if (! useFullSplitWindow)
@@ -1167,7 +1167,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
 	[self.pdfKitWindow.activeView goToPage: thePage];
 	[self.pdfKitWindow.activeView setCurrentSelection: theSelection];
 	
-	[self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+	[(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
 	[self.pdfKitWindow.activeView setCurrentSelection: nil];
 	[self.pdfKitWindow.activeView display];
 	
@@ -1645,7 +1645,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
      [(MyPDFKitView *)self.pdfKitWindow.activeView setDrawMark: YES];
      [self.pdfKitWindow.activeView goToPage: thePage];
      [self.pdfKitWindow.activeView setCurrentSelection: theSelection];
-     [self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+     [(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
      [self.pdfKitWindow.activeView setCurrentSelection: nil];
      [self.pdfKitWindow.activeView display];
      if (! useFullSplitWindow)
@@ -1746,12 +1746,18 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     
     
     theSelection = [thePage selectionForRect: tempSyncRect];
+    // Where no text is there (a picture, for example), PDFKit may give a selection without bounds.
+    if (theSelection != NULL && NSIsEmptyRect([theSelection boundsForPage: thePage]))
+        theSelection = NULL;
     [self.pdfKitWindow.activeView setCurrentSelection: theSelection];
     
     if (theSelection != NULL)
     {
-        [self.pdfKitWindow.activeView scrollSelectionToVisible: self];
+        [(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
     }
+    else
+        // No text there (a picture, for example): the place of the mark.
+        [(MyPDFKitView *)self.pdfKitWindow.activeView showSyncResult: tempSyncRect onPage: thePage];
     
     if (theSelection != NULL) {
         [self.pdfKitWindow.activeView setCurrentSelection: nil];
@@ -1928,6 +1934,8 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     [self.pdfKitWindow.activeView goToPage: thePage];
     
     [self.pdfKitWindow.activeView goToPage: thePage];
+    // The result right below the toolbar, in the box shown (Preview › Page Box).
+    [(MyPDFKitView *)self.pdfKitWindow.activeView showSyncResult: myOval onPage: thePage];
     
     // SECONDCOLOR
     if (theSelection != NULL) {

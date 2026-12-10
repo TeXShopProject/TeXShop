@@ -53,11 +53,12 @@ static void check(BOOL ok, NSString *message) { checks++; if (!ok) { fprintf(std
 @interface TSDocument : NSObject
 @property BOOL skipTextWindow;
 @property NSMutableArray<NSNumber *> *answers;
-@property NSInteger asks, closes, revokes;
+@property NSInteger asks, closes, revokes, boxResets;
 @property (weak) NSWindow *toolbarTakenOffFrom;
 - (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive;
 - (void)revokeAnnotationDiscardWithToken:(TSAnnotationToken)token;
 - (void)annotationWindowWillClose:(NSWindow *)window;
+- (void)resetPreviewPageBox;
 - (void)close;
 @end
 @implementation TSDocument
@@ -72,6 +73,7 @@ static void check(BOOL ok, NSString *message) { checks++; if (!ok) { fprintf(std
 }
 - (void)revokeAnnotationDiscardWithToken:(TSAnnotationToken)token { self.revokes++; }
 - (void)annotationWindowWillClose:(NSWindow *)window { self.toolbarTakenOffFrom = window; }
+- (void)resetPreviewPageBox { self.boxResets++; }
 - (void)close { self.closes++; }
 @end
 

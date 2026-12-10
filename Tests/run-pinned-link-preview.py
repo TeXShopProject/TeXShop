@@ -427,6 +427,9 @@ static NSPasteboard *generalPasteboard(id self, SEL sel) { return testPasteboard
 @property id myPDFKitView, myPDFKitView2;
 - (void)toggleLinkPopups:(id)sender;
 @property NSInteger stringWindowAlignment;
+// The page box of Preview › Page Box: CropBox, as in a new document (run-preview-page-box.py).
+@property PDFDisplayBox previewDisplayBox;
+@property NSUInteger previewBoxOutlines;
 - (void)updatePreviewLayoutControls;
 - (BOOL)validatePreviewLayoutItem:(NSMenuItem *)item;
 - (NSMenu *)mousemodeMenu;
@@ -435,6 +438,7 @@ static NSPasteboard *generalPasteboard(id self, SEL sel) { return testPasteboard
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item;
 @end
 @implementation TestDocument
+- (instancetype)init { if ((self = [super init])) _previewDisplayBox = kPDFDisplayBoxCropBox; return self; }
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item { return YES; }
 - (void)updatePreviewLayoutControls {}
 - (BOOL)validatePreviewLayoutItem:(NSMenuItem *)item { return YES; }
@@ -588,6 +592,7 @@ DOCUMENTMETHODS
 - (void)startDragging:(NSEvent *)event {}
 - (void)selectARectForMavericks:(NSEvent *)event {}
 - (void)updateDarkModeInversion {}
+- (void)updateBoxOutlines {}
 - (void)scaleChanged:(id)sender {}
 - (PDFAreaOfInterest)areaOfInterestForMouse:(NSEvent *)event { return self.inLink ? kPDFLinkArea : kPDFPageArea; }
 METHODS
@@ -2431,7 +2436,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-pinned-link-') as directory:
     exe = temporary / 'probe'
     subprocess.run(['xcrun','clang','-fobjc-arc','-framework','Cocoa','-framework','Quartz','-framework','PDFKit',
                     *include_args(root),'-I'+str(root/'Tests'),str(native),
-                    str(root/'Sources/Preview/OverView.m'),str(preview_file),str(root/'Sources/Preview/TSPreviewScrollerKeeper.m'),str(root/'Sources/Preview/TSContentWidth.m'),str(root/'Sources/Preview/TSExternalPDFSnapshot.m'),
+                    str(root/'Sources/Preview/OverView.m'),str(root/'Tests/PageBoxOutlineStubs.m'),str(preview_file),str(root/'Sources/Preview/TSPreviewScrollerKeeper.m'),str(root/'Sources/Preview/TSContentWidth.m'),str(root/'Sources/Preview/TSExternalPDFSnapshot.m'),
                     str(root/'Sources/Windows/TSDocumentWindowGlass.m'),'-o',str(exe)],check=True)
     home = temporary/'home'
     (home/'Library/Preferences').mkdir(parents=True)

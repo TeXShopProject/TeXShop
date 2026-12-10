@@ -267,6 +267,10 @@ tiToolTipHtmlSearch           = "Search";
 
 "Page Layout" = "Page Layout";
 "Two-Page Arrangement" = "Two-Page Arrangement";
+"Page Box" = "Page Box";
+"Box Outlines" = "Box Outlines";
+/* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
+"%@, %@: %@" = "%@, %@: %@";
 "Applies when displaying two pages" = "Applies when displaying two pages";
 "Left to right" = "Left to right";
 "Right to left" = "Right to left";

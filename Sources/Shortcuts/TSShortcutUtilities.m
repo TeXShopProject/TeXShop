@@ -160,10 +160,23 @@ NSString *TSMacroItemIdentifier(NSIndexPath *indexPath) {
         [identifier appendFormat:@".%lu", (unsigned long)[indexPath indexAtPosition:position]];
     return identifier;
 }
+// A heading of a group of items in a menu (a section header, or an item that becomes one at launch, as
+// the headings of Preview › Page Box): the items below it, up to the next heading or separator, have
+// its title in their paths, so that items of the same name in two groups can be told apart.
+static BOOL TSIsMenuHeading(NSMenuItem *item) {
+    return item.isSectionHeader || [item.identifier hasPrefix:@"TSPreviewPageBox.heading."];
+}
 void TSVisitMenu(NSMenu *menu, NSString *path, void (^visit)(NSMenuItem *, NSString *)) {
+    NSString *heading = nil;
     for (NSMenuItem *item in menu.itemArray) {
         if ([item.identifier isEqual:TSShortcutLearningIdentifier]) continue;
-        NSString *title = path.length ? [path stringByAppendingFormat:@" › %@", item.title] : item.title;
+        if (item.isSeparatorItem) heading = nil;
+        if (TSIsMenuHeading(item)) {
+            heading = item.title;
+            continue;
+        }
+        NSString *group = heading.length ? (path.length ? [path stringByAppendingFormat:@" › %@", heading] : heading) : path;
+        NSString *title = group.length ? [group stringByAppendingFormat:@" › %@", item.title] : item.title;
         if (item.submenu == NSApp.servicesMenu && item.submenu) continue;
         visit(item, title);
         if (item.submenu && item.submenu != NSApp.servicesMenu) TSVisitMenu(item.submenu, title, visit);

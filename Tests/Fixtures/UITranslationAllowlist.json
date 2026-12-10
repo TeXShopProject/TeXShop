@@ -112,7 +112,12 @@
   "sup",
   "tabular",
   "tan",
-  "tanh"
+  "tanh",
+  "ArtBox",
+  "BleedBox",
+  "CropBox",
+  "MediaBox",
+  "TrimBox"
  ],
  "languages": {
   "de": {

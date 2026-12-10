@@ -5,6 +5,7 @@ colors and add no background; the Preview note says so in every language."""
 from pathlib import Path
 import re, subprocess, sys, tempfile, plistlib, json
 from production_fragments import method
+from mutation_outcome import replace_counted
 root = Path(__file__).resolve().parents[1]
 mutation = sys.argv[1] if len(sys.argv) > 1 else ''
 
@@ -16,7 +17,8 @@ if mutation == 'pdf-branch-mapped':
                               'data = [myDragView dataWithPDFInsideRect: pageDataRect]; transformColor(nil, nil, nil, 0);')
 live = re.sub(r'/\*.*?\*/', '', routine, flags=re.S)
 live = '\n'.join(line.split('//')[0] for line in live.splitlines())
-start = live.index('NSPDFImageRep *myRep')
+# The PDF and EPS copies: MyDragView draws the page itself, in the box the Preview shows.
+start = live.index('MyDragView *myDragView')
 vector = live[start:live.index('data = nil;', start)]
 assert 'data = [myDragView dataWithPDFInsideRect: pageDataRect];' in vector and 'data = [myDragView dataWithEPSInsideRect: pageDataRect];' in vector, 'PDF and EPS copies come from MyDragView'
 assert not re.search(r'transformColor|PdfColorMapKey|[Ii]mageBackgroundColor|[Ii]mageForegroundColor', vector), 'PDF and EPS branch does not map colors'
@@ -27,9 +29,11 @@ print('PASS: only bitmap copies pass through the color map')
 # MyDragView, compiled from production, keeps black and leaves the unpainted page transparent.
 drag = (root / 'Sources/Preview/MyDragView.m').read_text(encoding='latin-1')
 if mutation == 'drag-view-fills':
-    drag = drag.replace('[self.myRep draw];', '[[NSColor redColor] set]; NSRectFill(aRect); [self.myRep draw];')
+    drag = replace_counted(drag, '[page drawWithBox:self.box toContext:context];',
+                           '[[NSColor redColor] set]; NSRectFill(aRect); [page drawWithBox:self.box toContext:context];', mutation)
 program = r'''
 #import <Cocoa/Cocoa.h>
+#import <PDFKit/PDFKit.h>
 #import "MyDragView.h"
 #define REQUIRE(c, m) do { if (!(c)) { fprintf(stderr, "FAIL: %s\n", m); return 1; } } while (0)
 int main(void) { @autoreleasepool {
@@ -40,9 +44,12 @@ int main(void) { @autoreleasepool {
     CGPDFContextBeginPage(pdf, NULL);
     CGContextSetRGBFillColor(pdf, 0, 0, 0, 1); CGContextFillRect(pdf, CGRectMake(20, 20, 60, 60));
     CGPDFContextEndPage(pdf); CGPDFContextClose(pdf); CGContextRelease(pdf); CGDataConsumerRelease(consumer);
-    NSPDFImageRep *rep = [NSPDFImageRep imageRepWithData:page];
+    // As the Preview makes it: the page of the PDF, drawn in its CropBox.
     MyDragView *view = [[MyDragView alloc] initWithFrame:NSRectFromCGRect(box)];
-    [view setImageRep:rep];
+    PDFDocument *document = [[PDFDocument alloc] initWithData:page];
+    view.page = [document pageAtIndex:0];
+    view.box = kPDFDisplayBoxCropBox;
+    REQUIRE(view.page != nil, "page read");
     for (int eps = 0; eps < 2; eps++) {
         NSData *copy = eps ? [view dataWithEPSInsideRect:NSRectFromCGRect(box)] : [view dataWithPDFInsideRect:NSRectFromCGRect(box)];
         REQUIRE(copy.length > 0, "copy produced");
@@ -57,6 +64,7 @@ int main(void) { @autoreleasepool {
         REQUIRE(ink.alphaComponent > 0.99 && ink.redComponent < 0.01 && ink.greenComponent < 0.01 && ink.blueComponent < 0.01, "PDF copy keeps black");
         REQUIRE(paper.alphaComponent < 0.01, "PDF copy adds no background");
     }
+    REQUIRE(document.pageCount == 1, "document kept while copying");
     puts("PASS: PDF and EPS copies keep the page colors and add no background");
 } return 0; }
 '''
@@ -64,7 +72,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-color-map-note-') as tmp:
     tmp = Path(tmp)
     (tmp / 'MyDragView.m').write_text(drag, encoding='latin-1')
     (tmp / 'test.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-I', str(root / 'Sources/Preview'),
+    subprocess.run(['xcrun', 'clang', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz', '-I', str(root / 'Sources/Preview'),
                     str(tmp / 'test.m'), str(tmp / 'MyDragView.m'), '-o', str(tmp / 'test')], check=True)
     result = subprocess.run([str(tmp / 'test')], capture_output=True, text=True, timeout=60)
     print(result.stdout, end='')

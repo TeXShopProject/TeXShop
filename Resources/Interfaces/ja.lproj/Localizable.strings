@@ -680,3 +680,8 @@
 "The annotations of “%@” are not saved." = "“%@”の注釈は保存されていません。";
 /* What a new text annotation says at first, as in Preview (Issue #92) */
 "Text of a new text annotation" = "テキスト";
+
+/* Sheet asking for the password of a locked PDF before printing (Preview › Page Box) */
+"Enter the password of this PDF to print it." = "このPDFを印刷するには、パスワードを入力してください。";
+"It is the password you entered to show the PDF." = "PDFを表示するときに入力したパスワードです。";
+"Print" = "プリント";

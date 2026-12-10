@@ -38,6 +38,7 @@ program = r'''
 #import "TestAppKitIsolation.h"
 #import <PDFKit/PDFKit.h>
 #import "TSExternalPDFReload.h"
+#import "TSPageBoxGeometry.h"
 static NSUInteger restorationCount;
 static void CountedRestore(PDFView *view, TSExternalPDFPosition position) {
  restorationCount++; TSExternalPDFRestore(view, position);
@@ -134,6 +135,12 @@ int main(void) { @autoreleasepool {
   BOOL paginated=mode==kPDFDisplaySinglePage||mode==kPDFDisplayTwoUp;
   if(paginated && workaroundOS) {
    TSExternalPDFPosition expected=before;expected.pageIndex+=(mode==kPDFDisplayTwoUp?2:1);
+   // The same distance from the top left corner of the page as shown, on pages of other sizes too.
+   PDFPage *from=[doc pageAtIndex:before.pageIndex],*to=[doc pageAtIndex:expected.pageIndex];
+   NSRect fromShown=[view convertRect:[from boundsForBox:view.displayBox] fromPage:from];
+   NSRect toShown=[view convertRect:[to boundsForBox:view.displayBox] fromPage:to];
+   NSPoint middle=[view convertPoint:before.pagePoint fromPage:from];
+   expected.pagePoint=[view convertPoint:NSMakePoint(NSMinX(toShown)+middle.x-NSMinX(fromShown),NSMaxY(toShown)-(NSMaxY(fromShown)-middle.y)) toPage:to];
    equal(expected,view,@"next page retains relative viewport");
    check(fabs(view.scaleFactor-2)<.001,@"navigation preserves fixed zoom");
   } else equal(TSExternalPDFCapture(control),view,@"continuous next matches unmodified PDFKit");
