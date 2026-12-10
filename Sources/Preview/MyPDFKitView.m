@@ -3172,32 +3172,53 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     TSPreviewPlaceChosenByProgram(self);
 }
 
+// The top of a page as it is shown, in the coordinates of the page: on a page turned a quarter
+// or half way round it is another side of the page.
+- (NSPoint)shownTopOfPage:(PDFPage *)page
+{
+    NSRect shown = [self convertRect:[page boundsForBox:self.displayBox] fromPage:page];
+    return [self convertPoint:NSMakePoint(NSMidX(shown), NSMaxY(shown)) toPage:page];
+}
+
 // The top of the page that a page turn went to shows below the toolbar (#78).
 - (void)revealCurrentPageBelowToolbar
 {
     PDFPage *page = self.currentPage;
     if (page)
-        TSPreviewRevealBelowToolbar(self, page, NSMakePoint(0, NSMaxY([page boundsForBox:self.displayBox])));
+        TSPreviewRevealBelowToolbar(self, page, [self shownTopOfPage:page]);
 }
 
 // A page turn. Single and double page display keep the place on the page, as in 5.59: the part
 // of the new page in view is the one of the page before, also where the top of the page lies
-// above the window (#96). A turn that does not keep it, as in continuous display, shows the top
-// of the page it went to below the toolbar (#78).
+// above the window (#96). Continuous display goes to the top of the page, and a turn that did not
+// keep the place shows the top of the page it went to below the toolbar (#78).
 - (void)turnPageDuring:(void (NS_NOESCAPE ^)(void))turn
 {
-    CGFloat (^pageTop)(void) = ^CGFloat{
+    BOOL paginated = self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp;
+    // The place: the top of the page in view as it is shown, in the window, and the point of a page
+    // at the middle of the view. macOS 26 keeps the first on a page turned round, the second on a
+    // page of another height.
+    BOOL (^place)(CGFloat *, NSPoint *) = ^BOOL(CGFloat *top, NSPoint *middle) {
         PDFPage *page = self.currentPage;
-        if (!page || !self.window)
-            return NAN;
-        NSPoint top = [self convertPoint:NSMakePoint(0, NSMaxY([page boundsForBox:self.displayBox])) fromPage:page];
-        return [self convertPoint:top toView:nil].y;
+        NSClipView *clip = self.documentView.enclosingScrollView.contentView;
+        if (!page || !self.window || !clip || NSIsEmptyRect(clip.bounds))
+            return NO;
+        *top = NSMaxY([self convertRect:[self convertRect:[page boundsForBox:self.displayBox] fromPage:page] toView:nil]);
+        NSPoint point = [self convertPoint:NSMakePoint(NSMidX(clip.bounds), NSMidY(clip.bounds)) fromView:clip];
+        PDFPage *pageInMiddle = [self pageForPoint:point nearest:YES];
+        if (!pageInMiddle)
+            return NO;
+        *middle = [self convertPoint:point toPage:pageInMiddle];
+        return YES;
     };
-    CGFloat before = pageTop();
+    CGFloat topBefore = 0, topAfter = 0;
+    NSPoint middleBefore = NSZeroPoint, middleAfter = NSZeroPoint;
+    BOOL known = paginated && place(&topBefore, &middleBefore);
     [self keepHorizontalPositionDuring:turn];
-    CGFloat after = pageTop();
     // PDFKit keeps it to the pixel: half a point apart on macOS 26.
-    if (isfinite(before) && isfinite(after) && fabs(after - before) < 1)
+    if (known && place(&topAfter, &middleAfter) &&
+        (fabs(topAfter - topBefore) < 1 ||
+         hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) * fmax(self.scaleFactor, 0.01) < 1))
         return;
     [self revealCurrentPageBelowToolbar];
 }
@@ -3207,7 +3228,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     [self keepHorizontalPositionDuring:^{ [super goToPage:page]; }];
     // The top of the page shows below the toolbar (#78).
     if (page)
-        TSPreviewRevealBelowToolbar(self, page, NSMakePoint(0, NSMaxY([page boundsForBox:self.displayBox])));
+        TSPreviewRevealBelowToolbar(self, page, [self shownTopOfPage:page]);
 }
 
 // Fit to Content Width: going to a place, as the drawer and links do, PDFKit also scrolls

@@ -200,11 +200,11 @@ for signature, call in (('- (void) goBack:sender', 'TSPreviewHistoryPlaceToTop(s
                         ('- (void)goToPreviousPage:(id)sender', '[self turnPageDuring:^{ [super goToPreviousPage:sender]; }];'),
                         ('- (void)goToFirstPage:(id)sender', '[self turnPageDuring:^{ [super goToFirstPage:sender]; }];'),
                         ('- (void)goToLastPage:(id)sender', '[self turnPageDuring:^{ [super goToLastPage:sender]; }];'),
-                        ('- (void)revealCurrentPageBelowToolbar', 'TSPreviewRevealBelowToolbar(self, page, '),
+                        ('- (void)revealCurrentPageBelowToolbar', 'TSPreviewRevealBelowToolbar(self, page, [self shownTopOfPage:page]);'),
                         ('- (void)turnPageDuring:(void (NS_NOESCAPE ^)(void))turn', '[self revealCurrentPageBelowToolbar];'),
                         ('- (void)performPreviewLayoutChange:(void (^)(void))change', 'TSPreviewPutAtTop(self, destination.page, destination.point);'),
                         ('- (void)goToDestination:(PDFDestination *)destination', 'TSPreviewRevealBelowToolbar(self, page, point);'),
-                        ('- (void)goToPage:(PDFPage *)page', 'TSPreviewRevealBelowToolbar(self, page, '),
+                        ('- (void)goToPage:(PDFPage *)page', 'TSPreviewRevealBelowToolbar(self, page, [self shownTopOfPage:page]);'),
                         ('- (void)revealSelectionBelowToolbar', 'TSPreviewRevealBelowToolbar(self, page, '),
                         ('- (void)scrollSelectionToVisible:(id)sender', '[self revealSelectionBelowToolbar];')):
     assert call in method(preview, signature), signature
