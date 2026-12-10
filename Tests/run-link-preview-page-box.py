@@ -10,8 +10,8 @@ A probe compiles TSLinkPreviewView.m with a PDF whose pages are red with a green
   size of that part; a point outside the new box goes to the nearest point inside it;
 - a popup of two pages made in TrimBox keeps that point when it switches box, with both pages;
 - a popup kept for the next launch in TrimBox comes back, as popups always do, in CropBox at
-  the same point of the page; above a page whose CropBox is a strip 5 points high, at least a
-  pixel of the strip shows inside its edge.
+  the same point of the page; above a page whose CropBox is a strip 5 points high, where the
+  corners leave no place with a pixel of the strip, it goes where most of the strip shows.
 Each mutation must make the probe fail.
 """
 import argparse, re, subprocess, sys, tempfile
@@ -29,8 +29,7 @@ MUTATIONS = {
                   '_transforms[_pageCount] = CGPDFPageGetDrawingTransform(reference, kCGPDFCropBox, NSRectToCGRect(rect), 0, true);'),
     'no-clamp': ('    moved.x = TSLinkPreviewClamp(moved.x, NSMinX(rects[anchor]), NSMaxX(rects[anchor]));\n'
                  '    moved.y = TSLinkPreviewClamp(moved.y, NSMinY(rects[anchor]), NSMaxY(rects[anchor]));\n', ''),
-    'corner-all-round': ('            return NSWidth(across) * NSHeight(across) + NSWidth(down) * NSHeight(down) - NSWidth(both) * NSHeight(both);',
-                         '            NSRect old = NSIntersectionRect(NSInsetRect(r, corner, corner), page); return NSWidth(old) * NSHeight(old);'),
+    'edge-only': ('        CGFloat inset = TSLinkPreviewCornerRadius * perUnit + edge;', '        CGFloat inset = edge;'),
     'encode-as-shown': ('    if (_box != kPDFDisplayBoxCropBox) {\n        CGAffineTransform transforms', '    if (NO) {\n        CGAffineTransform transforms'),
 }
 
@@ -199,9 +198,7 @@ int main(int argc, char **argv)
         after = back ? CornerOnPage(back, page) : NSZeroPoint;
         CHECK(hypot(after.x - before.x, after.y - before.y) < 0.01 && NSEqualSizes(back.source.size, kept.source.size),
               "it comes back at the same point of the page: %s -> %s", NSStringFromPoint(before).UTF8String, NSStringFromPoint(after).UTF8String);
-        // A page whose CropBox is a strip 5 points high above the next page: kept from TrimBox, the popup
-        // comes back with at least a pixel of that strip inside its edge; along the side only the edge,
-        // not the corner radius, hides the page.
+        // A page whose CropBox is a strip 5 points high above the next page, kept from TrimBox.
         PDFPage *strip3 = [document pageAtIndex:2], *strip4 = [document pageAtIndex:3];
         NSRect tRects[2];
         NSSize ts1, ts2; CGAffineTransform tt1, tt2;
@@ -224,10 +221,11 @@ int main(int argc, char **argv)
         TSLinkPreviewPageGeometryInBox(strip4, kPDFDisplayBoxCropBox, &cs2, &ct2);
         TSLinkPreviewStrip(cs1, cs2, &cRects[0], &cRects[1]);
         CHECK(fabs(NSHeight(cRects[0]) - 5) < 0.01, "Fixture: the CropBox of page 3 is 5 points high");
-        // At least a pixel of it inside the edge (0.75 points); a pixel is half a point at 2x.
+        // The corners keep the strip from the part they leave whole, so the popup goes where most of it
+        // shows inside the edge: all but the edge (0.75 points) at the top of the image.
         CGFloat edge = 0.75 * NSWidth(thinBack.source) / 200;
         NSRect seenStrip = NSIntersectionRect(NSInsetRect(thinBack.source, edge, edge), cRects[0]);
-        CHECK(thinBack && NSHeight(seenStrip) >= 0.49, "the 5 point strip is seen inside the edge: %.2f points of %s in %s",
+        CHECK(thinBack && NSHeight(seenStrip) >= 4.2, "most of the 5 point strip is seen inside the edge: %.2f points of %s in %s",
               NSHeight(seenStrip), NSStringFromRect(cRects[0]).UTF8String, NSStringFromRect(thinBack.source).UTF8String);
         if (failures) return 1;
         printf("PASS: link popups show and switch the box shown, keep their place on the page, and are kept in CropBox\n");

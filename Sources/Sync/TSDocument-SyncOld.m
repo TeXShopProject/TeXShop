@@ -904,6 +904,9 @@
     [self.pdfKitWindow.activeView goToPage: thePage];
     
     [self.pdfKitWindow.activeView goToPage: thePage];
+    // No text there (a picture, for example): the place of the mark.
+    if (theSelection == NULL)
+        [(MyPDFKitView *)self.pdfKitWindow.activeView showSyncResult: myOval onPage: thePage];
     
     if (theSelection != NULL) {
         [self.pdfKitWindow.activeView setCurrentSelection: nil];

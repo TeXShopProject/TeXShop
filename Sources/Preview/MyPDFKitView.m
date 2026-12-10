@@ -3454,16 +3454,25 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         TSPreviewPutBelowToolbar(self, page, inBox);
 }
 
-// The top left corner as shown of the part of rect in the box shown, or of the nearest part of the
-// box, right below the band.
-- (void)putSyncResult:(NSRect)rect onPage:(PDFPage *)page
+// The part of rect in the box shown, or the nearest part of the edge of the box; a rect without
+// width or height is taken as a line or a point.
+static NSRect TSSyncResultInBox(NSRect rect, NSRect box)
 {
-    NSRect box = TSPageBoxEffectiveBounds(page, self.displayBox);
+    rect = NSRectFromCGRect(CGRectStandardize(NSRectToCGRect(rect)));
     NSRect inBox = NSIntersectionRect(rect, box);
-    if (NSIsEmptyRect(inBox)) {
+    if (NSWidth(inBox) <= 0 || NSHeight(inBox) <= 0) {
         NSPoint low = TSPageBoxPointInBox(rect.origin, box), high = TSPageBoxPointInBox(NSMakePoint(NSMaxX(rect), NSMaxY(rect)), box);
         inBox = NSMakeRect(low.x, low.y, fmax(high.x - low.x, 0.01), fmax(high.y - low.y, 0.01));
     }
+    return inBox;
+}
+
+// The top left corner as shown of the part of rect in the box shown, or of the nearest part of the
+// box, right below the band, or at the top of the part of the window where no band lies over it.
+- (void)putSyncResult:(NSRect)rect onPage:(PDFPage *)page
+{
+    NSRect box = TSPageBoxEffectiveBounds(page, self.displayBox);
+    NSRect inBox = TSSyncResultInBox(rect, box);
     NSRect shown = [self convertRect:inBox fromPage:page];
     TSPreviewPutBelowToolbar(self, page, TSPageBoxPointInBox([self convertPoint:NSMakePoint(NSMinX(shown), NSMaxY(shown)) toPage:page], box));
 }
@@ -3478,15 +3487,13 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 
 - (void)showSyncResult:(NSRect)rect onPage:(PDFPage *)page
 {
-    if (!page || page.document != self.document || NSIsEmptyRect(rect)) return;
+    if (!page || page.document != self.document || !isfinite(NSMinX(rect)) || !isfinite(NSMinY(rect))) return;
     [self putSyncResult:rect onPage:page];
     NSScrollView *scroll = self.documentView.enclosingScrollView;
     NSClipView *clip = scroll.contentView;
     if (!clip || NSIsEmptyRect(clip.bounds)) return;
     NSRect box = TSPageBoxEffectiveBounds(page, self.displayBox);
-    NSRect inBox = NSIntersectionRect(rect, box);
-    if (NSIsEmptyRect(inBox)) return;
-    NSRect shown = [clip convertRect:[self convertRect:inBox fromPage:page] fromView:self];
+    NSRect shown = [clip convertRect:[self convertRect:TSSyncResultInBox(rect, box) fromPage:page] fromView:self];
     CGFloat x = NSMinX(clip.bounds), width = NSWidth(clip.bounds);
     if (NSMinX(shown) >= x && NSMaxX(shown) <= x + width) return;
     // Ten points on screen to spare, as for a result PDFKit shows.

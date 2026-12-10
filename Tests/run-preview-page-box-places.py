@@ -10,7 +10,9 @@ shown, in continuous display at 200%:
 - a link without a height keeps PDFKit's place, with the top of the TrimBox no higher than the band;
 - a SyncTeX result (scrollSyncSelectionToVisible:, and showSyncResult:onPage: for the ways of
   syncing that only go to the page) goes right below the band, in the TrimBox or one above it at
-  the top of the TrimBox; showSyncResult:onPage: brings a result off to the side into view;
+  the top of the TrimBox; showSyncResult:onPage: brings a result off to the side, or the edge of
+  the TrimBox nearest to a result left of it, into view; in a lower part of a split window, which
+  no band lies over, a result goes to the top of the part;
 - a Find result in the TrimBox stays where PDFKit showed it; one above the TrimBox goes to the top
   of the TrimBox, right below the band.
 Mutations: 'reveal-only' uses the earlier correction for a height given (only a place under the
@@ -18,15 +20,17 @@ band moves); 'no-clamp' takes the destination's own height above the box; 'sync-
 SyncTeX result as a Find result; 'find-put-always' puts every Find result below the band;
 'sync-no-box' leaves a result outside the box where PDFKit put it; 'page-sync-no-put' leaves a
 result of the ways that only go to the page at the top of the page; 'page-sync-no-side' does not
-scroll sideways.
+scroll sideways; 'side-unclamped' scrolls sideways only to a result in the box; 'no-band-stays'
+leaves a part without a band as PDFKit put it.
 """
 import argparse, os, subprocess, sys, tempfile
 from pathlib import Path
 from source_tree import include_args
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['reveal-only', 'no-clamp', 'sync-reveal', 'find-put-always', 'sync-no-box', 'page-sync-no-put', 'page-sync-no-side'])
+parser.add_argument('--mutation', choices=['reveal-only', 'no-clamp', 'sync-reveal', 'find-put-always', 'sync-no-box', 'page-sync-no-put', 'page-sync-no-side', 'side-unclamped', 'no-band-stays'])
 args = parser.parse_args()
+keeper_mutation = None
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='utf-8')
 def method(signature):
@@ -34,7 +38,7 @@ def method(signature):
     start = source.index(signature)
     return source[start:source.index('\n}', start) + 2]
 methods = '\n'.join(method(s) for s in ('- (NSPoint)shownTopOfPage:', '- (void)goToDestination:', '- (void)revealSelectionBelowToolbar',
-    '- (void)putSyncResult:', '- (void)scrollSyncSelectionToVisible:', '- (void)showSyncResult:', '- (void)scrollSelectionToVisible:'))
+    'static NSRect TSSyncResultInBox(', '- (void)putSyncResult:', '- (void)scrollSyncSelectionToVisible:', '- (void)showSyncResult:', '- (void)scrollSelectionToVisible:'))
 def mutate(old, new):
     global methods
     assert methods.count(old) == 1, old
@@ -51,9 +55,14 @@ elif args.mutation == 'find-put-always':
            '    else if (NSEqualPoints(corner, inBox))\n        TSPreviewPutBelowToolbar(self, page, corner);')
 elif args.mutation == 'sync-no-box':
     mutate('        TSPreviewPutBelowToolbar(self, page, inBox);', '        TSPreviewRevealBelowToolbar(self, page, corner);')
-    mutate('    NSRect inBox = NSIntersectionRect(rect, box);\n    if (NSIsEmptyRect(inBox)) {', '    NSRect inBox = rect;\n    if (NSIsEmptyRect(inBox)) {')
+    mutate('    NSRect inBox = NSIntersectionRect(rect, box);\n    if (NSWidth(inBox) <= 0', '    NSRect inBox = rect;\n    if (NSWidth(inBox) <= 0')
 elif args.mutation == 'page-sync-no-put':
     mutate('    [self putSyncResult:rect onPage:page];\n    NSScrollView', '    NSScrollView')
+elif args.mutation == 'side-unclamped':
+    mutate('    NSRect shown = [clip convertRect:[self convertRect:TSSyncResultInBox(rect, box) fromPage:page] fromView:self];',
+           '    if (NSIsEmptyRect(NSIntersectionRect(rect, box))) return;\n    NSRect shown = [clip convertRect:[self convertRect:TSSyncResultInBox(rect, box) fromPage:page] fromView:self];')
+elif args.mutation == 'no-band-stays':
+    keeper_mutation = ('    if (below < 1)\n        below = 0;\n    CGFloat distance', '    if (below < 1)\n        return;\n    CGFloat distance')
 elif args.mutation == 'page-sync-no-side':
     mutate('x, width, margin);\n    if (isfinite(origin) && fabs(origin - x) > 0.5) TSPreviewScrollHorizontally(scroll, origin);', 'x, width, margin);')
 
@@ -203,6 +212,45 @@ int main(void) { @autoreleasepool {
     shown = [clip convertRect:[view convertRect:bounds fromPage:textPage] fromView:view];
     check(NSMinX(shown) >= NSMinX(clip.bounds) - 0.5 && NSMaxX(shown) <= NSMaxX(clip.bounds) + 0.5,
           [NSString stringWithFormat:@"a result off to the side is brought into view sideways (%@ in %@)", NSStringFromRect(shown), NSStringFromRect(clip.bounds)]);
+    // Left of the TrimBox at 400%: the edge of the TrimBox nearest to it is brought into view sideways.
+    [clip scrollToPoint:NSMakePoint(NSMaxX(view.documentView.bounds) - NSWidth(clip.bounds), NSMinY(clip.bounds))];
+    [scroll reflectScrolledClipView:clip]; pump(.05);
+    [view showSyncResult:NSMakeRect(5, 300, 20, 12) onPage:textPage]; pump(.05);
+    NSPoint trimEdge = [clip convertPoint:[view convertPoint:NSMakePoint(40, 312) fromPage:textPage] fromView:view];
+    check(trimEdge.x >= NSMinX(clip.bounds) - 0.5 && trimEdge.x <= NSMaxX(clip.bounds) + 0.5,
+          [NSString stringWithFormat:@"a result left of the TrimBox brings the edge of the TrimBox into view sideways (%.1f in %@)", trimEdge.x, NSStringFromRect(clip.bounds)]);
+    below = BelowBand(view, textPage, NSMakePoint(40, 312));
+    check(fabs(below) < 1.5, [NSString stringWithFormat:@"and puts it right below the band (%.1f below)", below]);
+    // A lower part of a split window, which no band lies over: at the top of the part.
+    view.scaleFactor = 2;
+    [view setFrame:NSMakeRect(0, 300, NSWidth(window.contentView.bounds), 300)];
+    PreviewView *lower = [[PreviewView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(window.contentView.bounds), 280)];
+    [window.contentView addSubview:lower];
+    lower.document = text; lower.displayMode = kPDFDisplaySinglePageContinuous; lower.displayBox = kPDFDisplayBoxCropBox;
+    lower.autoScales = NO; lower.scaleFactor = 2;
+    [TSPreviewScrollerKeeper installInView:lower];
+    pump(.2);
+    NSRect lowerShown = [lower convertRect:lower.bounds toView:nil];
+    check(NSMaxY(lowerShown) < NSMaxY(window.contentLayoutRect) - 10, @"Fixture: no band lies over the lower part");
+    // From the top of the result, in points below the top of the lower part.
+    CGFloat (^belowTop)(NSPoint) = ^CGFloat(NSPoint point) {
+        NSScrollView *lowerScroll = lower.documentView.enclosingScrollView;
+        NSPoint shownPoint = [lower convertPoint:[lower convertPoint:point fromPage:textPage] toView:nil];
+        return NSMaxY([lowerScroll convertRect:lowerScroll.bounds toView:nil]) - shownPoint.y;
+    };
+    for (NSNumber *from in @[@480, @150]) {
+        [lower goToDestination:[[PDFDestination alloc] initWithPage:textPage atPoint:NSMakePoint(100, from.doubleValue)]]; pump(.05);
+        lower.currentSelection = line;
+        [lower scrollSyncSelectionToVisible:nil]; pump(.05);
+        CGFloat top = belowTop(corner);
+        check(fabs(top) < 1.5, [NSString stringWithFormat:@"in the lower part, a SyncTeX result goes to its top, from height %@ (%.1f below)", from, top]);
+        [lower goToDestination:[[PDFDestination alloc] initWithPage:textPage atPoint:NSMakePoint(100, from.doubleValue)]]; pump(.05);
+        lower.currentSelection = nil;
+        [lower showSyncResult:bounds onPage:textPage]; pump(.05);
+        top = belowTop(corner);
+        check(fabs(top) < 1.5, [NSString stringWithFormat:@"in the lower part, a result given by its rectangle goes to its top, from height %@ (%.1f below)", from, top]);
+    }
+    lower.document = nil;
     view.document = nil;
     [window close];
     if (failures) { fprintf(stderr, "FAIL: %lu of %lu checks\n", (unsigned long)failures, (unsigned long)checks); return 1; }
@@ -239,10 +287,15 @@ with tempfile.TemporaryDirectory(prefix='texshop-page-box-places-') as directory
     (temp / 'home' / 'Library' / 'Preferences').mkdir(parents=True)
     (temp / 'tmp').mkdir()
     (temp / 'test.m').write_text(program)
+    keeper = (root / 'Sources/Preview/TSPreviewScrollerKeeper.m').read_text(encoding='utf-8')
+    if keeper_mutation:
+        assert keeper.count(keeper_mutation[0]) == 1, keeper_mutation[0]
+        keeper = keeper.replace(*keeper_mutation)
+    (temp / 'TSPreviewScrollerKeeper.m').write_text(keeper, encoding='utf-8')
     text_pdf(temp / 'text.pdf')
     subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-mmacosx-version-min=14.6', '-w', '-fobjc-arc',
                     '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit', *include_args(root), str(temp / 'test.m'),
-                    str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), '-o', str(temp / 'test')], check=True)
+                    str(temp / 'TSPreviewScrollerKeeper.m'), '-o', str(temp / 'test')], check=True)
     result = subprocess.run([str(temp / 'test')], timeout=300,
                    env=dict(os.environ, HOME=str(temp / 'home'), CFFIXED_USER_HOME=str(temp / 'home'), TMPDIR=str(temp / 'tmp'),
                             TEXT_PDF=str(temp / 'text.pdf')))

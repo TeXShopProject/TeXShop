@@ -1098,9 +1098,11 @@ void TSPreviewPutBelowToolbar(PDFView *view, PDFPage *page, NSPoint point)
     NSScrollView *scroll = TSScroll(view);
     if (!scroll || !page || page.document != view.document || NSIsEmptyRect(scroll.contentView.bounds))
         return;
-    CGFloat below = TSReadableBelow(scroll, TSToolbarBand(view));
+    // Where no band lies over the view (a lower part of a split window, or before macOS 26), at
+    // the top of the view.
+    CGFloat below = fmax(0, TSReadableBelow(scroll, TSToolbarBand(view)));
     if (below < 1)
-        return;
+        below = 0;
     CGFloat distance = TSTextBelowTop(view, scroll, (TSPreviewText){YES, page, point});
     if (!isfinite(distance) || fabs(distance - below) < 0.5)
         return;

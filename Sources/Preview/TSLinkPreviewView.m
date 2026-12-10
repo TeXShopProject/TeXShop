@@ -592,24 +592,21 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
     part.origin.x = TSLinkPreviewClamp(NSMinX(part), 0, size->width - NSWidth(part));
     part.origin.y = TSLinkPreviewClamp(NSMinY(part), 0, size->height - NSHeight(part));
     // The part the rounded corners and the edge leave whole, in image units, should share with the
-    // page at least a pixel each way, or all of the page where it is narrower. Along the sides only
-    // the edge hides the page; the corners hide a square of the radius, of which the band across and
-    // the band down the popup leave the rest.
+    // page at least a pixel each way, or all of the page where it is narrower: the nearest such
+    // place. Where there is none, the place where most of the page shows inside the rounded corners
+    // and the edge, the nearest of those; where the page shows nowhere, the part stays where it was put.
     NSRect bounds = self.bounds;
     CGFloat perUnit = NSWidth(bounds) > 0 ? NSWidth(part) / NSWidth(bounds) : 0;
     if (perUnit > 0) {
         CGFloat edge = MAX(TSLinkPreviewEdgeWidth, [self unitsPerPixel]) * perUnit;
-        CGFloat corner = TSLinkPreviewCornerRadius * perUnit + edge;
+        CGFloat radius = MAX(TSLinkPreviewCornerRadius * perUnit - edge, 0);
+        CGFloat inset = TSLinkPreviewCornerRadius * perUnit + edge;
         CGFloat pixel = [self unitsPerPixel] * perUnit;
         NSRect page = rects[anchor];
-        // The area of the page seen inside the corners and the edge of the part.
-        CGFloat (^seen)(NSRect) = ^CGFloat(NSRect r) {
-            NSRect across = NSIntersectionRect(NSInsetRect(r, corner, edge), page);
-            NSRect down = NSIntersectionRect(NSInsetRect(r, edge, corner), page);
-            NSRect both = NSIntersectionRect(across, down);
-            return NSWidth(across) * NSHeight(across) + NSWidth(down) * NSHeight(down) - NSWidth(both) * NSHeight(both);
-        };
-        NSRect whole = NSInsetRect(part, edge, edge);
+        CGFloat maxX = MAX(size->width - NSWidth(part), 0), maxY = MAX(size->height - NSHeight(part), 0);
+        NSRect whole = NSInsetRect(part, inset, inset);
+        NSRect moved = part;
+        BOOL found = NO;
         if (NSWidth(whole) > 0 && NSHeight(whole) > 0) {
             CGFloat needX = MIN(pixel, NSWidth(page)), needY = MIN(pixel, NSHeight(page));
             CGFloat dx = 0, dy = 0;
@@ -617,12 +614,55 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
             else if (NSMinX(whole) > NSMaxX(page) - needX) dx = NSMaxX(page) - needX - NSMinX(whole);
             if (NSMaxY(whole) < NSMinY(page) + needY) dy = NSMinY(page) + needY - NSMaxY(whole);
             else if (NSMinY(whole) > NSMaxY(page) - needY) dy = NSMaxY(page) - needY - NSMinY(whole);
-            NSRect moved = part;
-            moved.origin.x = TSLinkPreviewClamp(NSMinX(part) + dx, 0, size->width - NSWidth(part));
-            moved.origin.y = TSLinkPreviewClamp(NSMinY(part) + dy, 0, size->height - NSHeight(part));
-            // Kept in the pages, the move goes as near as it can; where the page still shows nowhere
-            // inside the corners and the edge, the part stays where it was put.
-            if (seen(moved) > 0) part = moved;
+            moved.origin.x = TSLinkPreviewClamp(NSMinX(part) + dx, 0, maxX);
+            moved.origin.y = TSLinkPreviewClamp(NSMinY(part) + dy, 0, maxY);
+            NSRect overlap = NSIntersectionRect(NSInsetRect(moved, inset, inset), page);
+            found = NSWidth(overlap) >= needX - 0.001 && NSHeight(overlap) >= needY - 0.001;
+        }
+        if (found)
+            part = moved;
+        else {
+            // The area of the page inside the edge and the rounded corners drawn, column by column.
+            CGFloat (^seen)(NSRect) = ^CGFloat(NSRect r) {
+                NSRect drawn = NSInsetRect(r, edge, edge);
+                CGFloat left = MAX(NSMinX(drawn), NSMinX(page)), right = MIN(NSMaxX(drawn), NSMaxX(page));
+                if (right <= left || NSHeight(drawn) <= 0) return 0;
+                CGFloat r2 = MIN(radius, MIN(NSWidth(drawn), NSHeight(drawn)) / 2), area = 0;
+                const NSInteger steps = 64;
+                CGFloat step = (right - left) / steps;
+                for (NSInteger i = 0; i < steps; i++) {
+                    CGFloat x = left + (i + 0.5) * step;
+                    CGFloat side = MIN(x - NSMinX(drawn), NSMaxX(drawn) - x), cut = 0;
+                    if (side < r2) cut = r2 - sqrt(MAX(r2 * r2 - (r2 - side) * (r2 - side), 0));
+                    CGFloat low = MAX(NSMinY(drawn) + cut, NSMinY(page)), high = MIN(NSMaxY(drawn) - cut, NSMaxY(page));
+                    if (high > low) area += (high - low) * step;
+                }
+                return area;
+            };
+            // The best places lie where an edge of the part drawn, or of its rounded corners, meets an
+            // edge of the page, or at an end of the image.
+            NSMutableArray<NSNumber *> *xs = [NSMutableArray arrayWithObjects:@(NSMinX(part)), @0, @(maxX), nil];
+            NSMutableArray<NSNumber *> *ys = [NSMutableArray arrayWithObjects:@(NSMinY(part)), @0, @(maxY), nil];
+            for (NSNumber *in in @[@(edge), @(edge + radius)]) {
+                CGFloat d = in.doubleValue;
+                for (NSNumber *x in @[@(NSMinX(page) - d), @(NSMaxX(page) - NSWidth(part) + d),
+                                      @(NSMinX(page) - NSWidth(part) + d), @(NSMaxX(page) - d)])
+                    [xs addObject:@(TSLinkPreviewClamp(x.doubleValue, 0, maxX))];
+                for (NSNumber *y in @[@(NSMinY(page) - d), @(NSMaxY(page) - NSHeight(part) + d),
+                                      @(NSMinY(page) - NSHeight(part) + d), @(NSMaxY(page) - d)])
+                    [ys addObject:@(TSLinkPreviewClamp(y.doubleValue, 0, maxY))];
+            }
+            CGFloat best = 0, nearest = INFINITY;
+            NSRect chosen = part;
+            for (NSNumber *x in xs)
+                for (NSNumber *y in ys) {
+                    NSRect r = NSMakeRect(x.doubleValue, y.doubleValue, NSWidth(part), NSHeight(part));
+                    CGFloat area = seen(r), distance = hypot(NSMinX(r) - NSMinX(part), NSMinY(r) - NSMinY(part));
+                    if (area > best + 1e-6 || (area > 0 && fabs(area - best) <= 1e-6 && distance < nearest)) {
+                        best = area; nearest = distance; chosen = r;
+                    }
+                }
+            if (best > 0) part = chosen;
         }
     }
     *source = part;

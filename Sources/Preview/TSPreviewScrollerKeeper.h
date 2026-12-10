@@ -71,8 +71,8 @@ void TSPreviewPlaceChosenByProgram(PDFView *view);
 // band of the toolbar, so that it shows right below the band (#78).
 void TSPreviewRevealBelowToolbar(PDFView *view, PDFPage *page, NSPoint point);
 // Puts a point on a page that the program has just gone to right below the band of the toolbar,
-// whether it lies under the band or lower, as far as the document allows. Without a band, as
-// before macOS 26, the view stays where PDFKit put it.
+// whether it lies under the band or lower, as far as the document allows. Where no band lies over
+// the view (a lower part of a split window, or before macOS 26), at the top of the view.
 void TSPreviewPutBelowToolbar(PDFView *view, PDFPage *page, NSPoint point);
 
 // Puts a point at the top edge of the clip view, as a current destination noted before a

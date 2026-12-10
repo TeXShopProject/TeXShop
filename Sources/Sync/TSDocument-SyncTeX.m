@@ -1752,6 +1752,9 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     {
         [(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
     }
+    else
+        // No text there (a picture, for example): the place of the mark.
+        [(MyPDFKitView *)self.pdfKitWindow.activeView showSyncResult: tempSyncRect onPage: thePage];
     
     if (theSelection != NULL) {
         [self.pdfKitWindow.activeView setCurrentSelection: nil];

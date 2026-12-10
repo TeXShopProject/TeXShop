@@ -20,7 +20,7 @@ def method(signature):
 methods = '\n'.join(method(signature) for signature in (
     '- (void)keepHorizontalPositionDuring:', '- (BOOL)scrollingKeepsPage', '- (BOOL)isPageTurnFromScrolling:',
     '- (NSPoint)shownTopOfPage:', '- (void)revealCurrentPageBelowToolbar', '- (void)goToPage:(PDFPage *)page',
-    '- (void)revealSelectionBelowToolbar', '- (void)putSyncResult:', '- (void)scrollSelectionToVisible:',
+    '- (void)revealSelectionBelowToolbar', 'static NSRect TSSyncResultInBox(', '- (void)putSyncResult:', '- (void)scrollSelectionToVisible:',
     '- (void) tableViewSelectionDidChange:'))
 if args.mutation == 'page-only':
     # The behavior up to 6.00 RC5: only the page of the result was shown.
