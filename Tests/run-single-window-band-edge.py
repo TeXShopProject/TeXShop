@@ -45,14 +45,17 @@ MUTATIONS = {
     'separator-name': ('isEqualToString:@"NSSeparatorToolbarItemView"', 'isEqualToString:@"NSToolbarSeparatorView"'),
 }
 # The check each mutation is meant to break: a run that stops at another check does not count.
+# Where the same check runs for several windows, the end of the message names the window.
 EXPECTED = {
     'line-not-moved': "the line goes to the trailing edge of the divider, where the source's background meets the Preview's",
     'line-kept-moved': "with the first side folded away the line is where AppKit puts it",
     'every-separator': "the line of another divider stays where AppKit put it",
     'inner-divider': "the line of another divider stays where AppKit put it",
     'not-after-turns': "opened again, the line goes back to the trailing edge",
-    'color-to-page': "the band is all window color or all blur, never color down to the top of the page in the middle of the toolbar",
-    'preview-window-color-to-page': "the band is all window color or all blur, never color down to the top of the page in the middle of the toolbar",
+    'color-to-page': ("the band is all window color or all blur, never color down to the top of the page in the middle of the toolbar",
+                      " in the single window"),
+    'preview-window-color-to-page': ("the band is all window color or all blur, never color down to the top of the page in the middle of the toolbar",
+                                     " in the Preview window"),
     'separator-name': "the line goes to the trailing edge of the divider, where the source's background meets the Preview's",
 }
 assert set(EXPECTED) == set(MUTATIONS)
@@ -403,7 +406,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-band-edge-') as temp:
                             env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)))
     if args.mutation:
         failures = [line for line in result.stderr.splitlines() if line.startswith('FAIL: ')]
-        assert result.returncode == 1 and failures and failures[-1].startswith('FAIL: ' + EXPECTED[args.mutation]), \
+        expected = EXPECTED[args.mutation]
+        start, end = expected if isinstance(expected, tuple) else (expected, '')
+        assert result.returncode == 1 and failures and failures[-1].startswith('FAIL: ' + start) and failures[-1].endswith(end), \
             'the mutation did not break its check: ' + result.stdout + result.stderr
         print('PASS: detected', args.mutation)
     elif result.returncode:
