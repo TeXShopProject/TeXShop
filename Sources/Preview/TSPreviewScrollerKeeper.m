@@ -815,13 +815,22 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
     });
 }
 
-// Covers the part of the band over a Preview of the single window (TSPreviewBandGround).
+// Covers the part of the band over a Preview of the single window or of the Preview window
+// (TSPreviewBandGround). In the Preview window AppKit's blur alone fades out toward the bottom
+// of the band, and the pages showed almost sharp under the lower part of the toolbar
+// (measured on macOS 27.2); the band is blurred down to its bottom edge, as in Preview.app.
+// What follows only for the single window (AppKit's blur hidden in full screen, the window
+// color in the toolbar's window) stays with the single window.
 - (void)placeBandGroundInScroll:(NSScrollView *)scroll band:(CGFloat)band
 {
     TSPreviewBandGround *ground = objc_getAssociatedObject(scroll, TSPreviewBandGroundKey);
-    BOOL wanted = NO;
-    if (@available(macOS 26.0, *))
-        wanted = band >= 1 && [scroll.window isKindOfClass:NSClassFromString(@"TSFullSplitWindow")];
+    BOOL single = NO, ownWindow = NO;
+    if (@available(macOS 26.0, *)) {
+        single = [scroll.window isKindOfClass:NSClassFromString(@"TSFullSplitWindow")];
+        ownWindow = [scroll.window isKindOfClass:NSClassFromString(@"TSPreviewWindow")];
+    }
+    BOOL wanted = band >= 1 && (single || ownWindow);
+    BOOL singleWanted = wanted && single;
     // In full screen the toolbar is in a window of its own, taller than the part of it on the
     // screen by the place kept for the menu bar. AppKit gives the Preview's blur the height of
     // that window, so it hung 16 points below the band of the toolbar, while the source's blur
@@ -829,7 +838,7 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
     // and the band is painted in the window's color, as the band over the source looks.
     BOOL pocketTooLong = NO;
     for (NSView *pocket in TSScrollPockets(scroll)) {
-        BOOL tooLong = wanted && NSHeight(pocket.frame) > band + 0.5;
+        BOOL tooLong = singleWanted && NSHeight(pocket.frame) > band + 0.5;
         BOOL hiddenHere = objc_getAssociatedObject(pocket, TSPreviewHiddenPocketKey) != nil;
         if (tooLong) {
             pocketTooLong = YES;
@@ -842,7 +851,7 @@ static void TSPreviewPlaceScrollers(NSScrollView *scroll, CGFloat band)
             pocket.hidden = NO;
         }
     }
-    [self placeToolbarBackdropOverScroll:scroll wanted:wanted];
+    [self placeToolbarBackdropOverScroll:scroll wanted:singleWanted];
     TSAlignToolbarSeparators(scroll.window);
     if (!wanted) {
         ground.hidden = YES;

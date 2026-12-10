@@ -56,6 +56,17 @@ MUTATIONS = {
     # The band in the Preview's window follows the toolbar's window down again.
     'band-follows-toolbar-window': ('    ground.frame = scroll.isFlipped ? NSMakeRect(NSMinX(bounds), NSMinY(bounds), NSWidth(bounds), band)\n',
                                     '    if (TSFullScreenToolbarWindow(scroll.window)) band = fmax(band, NSMaxY(scroll.window.frame) - NSMinY(TSFullScreenToolbarWindow(scroll.window).frame));\n    ground.frame = scroll.isFlipped ? NSMakeRect(NSMinX(bounds), NSMinY(bounds), NSWidth(bounds), band)\n'),
+    # The Preview window keeps AppKit's blur alone, and the pages show under the lower part of
+    # the toolbar.
+    'preview-window-no-ground': ('        ownWindow = [scroll.window isKindOfClass:NSClassFromString(@"TSPreviewWindow")];\n', ''),
+    # The Preview window hides AppKit's blur when it is longer than the band.
+    'preview-window-hides-pocket': ('        BOOL tooLong = singleWanted && NSHeight(pocket.frame) > band + 0.5;\n',
+                                    '        BOOL tooLong = wanted && NSHeight(pocket.frame) > band + 0.5;\n'),
+    # The Preview window puts the window color into the toolbar's window in full screen.
+    'preview-window-backdrop': ('    [self placeToolbarBackdropOverScroll:scroll wanted:singleWanted];\n',
+                                '    [self placeToolbarBackdropOverScroll:scroll wanted:wanted];\n'),
+    # Every window under a toolbar gets the band.
+    'ground-in-every-window': ('    BOOL wanted = band >= 1 && (single || ownWindow);\n', '    BOOL wanted = band >= 1;\n'),
     # The blur is looked for under another name.
     'pocket-name': ('isEqualToString:@"NSScrollPocket"', 'isEqualToString:@"NSScrollPocketView"'),
 }
@@ -93,6 +104,14 @@ static BOOL fakeFullScreen;
 @interface TSTestPlainWindow : NSWindow
 @end
 @implementation TSTestPlainWindow
+- (NSWindowStyleMask)styleMask { return super.styleMask | (fakeFullScreen ? NSWindowStyleMaskFullScreen : 0); }
+- (NSScreen *)screen { return fakeFullScreen ? NSScreen.screens.firstObject : super.screen; }
+@end
+// The Preview window, as the keeper knows it by its class, made to report full screen in the
+// same way.
+@interface TSPreviewWindow : NSWindow
+@end
+@implementation TSPreviewWindow
 - (NSWindowStyleMask)styleMask { return super.styleMask | (fakeFullScreen ? NSWindowStyleMaskFullScreen : 0); }
 - (NSScreen *)screen { return fakeFullScreen ? NSScreen.screens.firstObject : super.screen; }
 @end
@@ -343,6 +362,7 @@ int main(void) {
         Stretch(plainPockets, band + 16);
         TSPreviewViewDidLayout(plain);
         for (NSView *pocket in plainPockets) check(!pocket.hidden, @"a Preview of a window of its own keeps AppKit's blur");
+        check(Ground(plainScroll) == nil, @"a PDF view in another kind of window gets no band of TeXShop");
         // In full screen its toolbar's window gets no window color: AppKit's blur covers there.
         fakeFullScreen = YES;
         TSPreviewViewDidLayout(plain);
@@ -350,6 +370,49 @@ int main(void) {
         check(plainWindow.toolbar.items.firstObject.view.window == toolbarWindow, @"the toolbar's item of the other window lies in the stand-in toolbar's window");
         check(Backdrop() == nil, @"a Preview of a window of its own puts no window color into the toolbar's window");
         fakeFullScreen = NO;
+        Stretch(plainPockets, band);
+        TSPreviewViewDidLayout(plain);
+
+        // The Preview window: AppKit's blur alone fades out toward the bottom of the band, so the
+        // band is blurred to its bottom edge as over the Preview of the single window. AppKit's
+        // blur stays shown, and nothing is put into the toolbar's window in full screen.
+        NSWindow *previewWindow = nil;
+        PDFView *own = Preview(TSPreviewWindow.class, &previewWindow);
+        NSScrollView *ownScroll = own.documentView.enclosingScrollView;
+        NSArray<NSView *> *ownPockets = Pockets(ownScroll);
+        check(ownPockets.count > 0, @"AppKit puts its blur under the band into the scroll view of the Preview window");
+        NSVisualEffectView *ownGround = Ground(ownScroll);
+        check(ownGround != nil, @"the Preview window blurs the whole band under the toolbar");
+        check(ownGround.material == NSVisualEffectMaterialTitlebar && ownGround.blendingMode == NSVisualEffectBlendingModeWithinWindow,
+              @"the band of the Preview window is the blur of the single window");
+        check(fabs(NSHeight(ownGround.frame) - band) < 0.5 && fabs(NSWidth(ownGround.frame) - NSWidth(ownScroll.bounds)) < 0.5,
+              [NSString stringWithFormat:@"the band of the Preview window covers the band of the toolbar (%@, band %.1f)", NSStringFromRect(ownGround.frame), band]);
+        NSArray<NSView *> *ownSubviews = ownScroll.subviews;
+        NSUInteger ownClip = [ownSubviews indexOfObjectIdenticalTo:ownScroll.contentView];
+        check(ownClip != NSNotFound && ownClip + 1 < ownSubviews.count && ownSubviews[ownClip + 1] == ownGround,
+              @"the band of the Preview window lies right above the pages, below AppKit's blur and the scroll bars");
+        for (NSView *pocket in ownPockets) check(!pocket.hidden, @"the Preview window keeps AppKit's blur over its band");
+        Stretch(ownPockets, band + 16);
+        TSPreviewViewDidLayout(own);
+        for (NSView *pocket in ownPockets) check(!pocket.hidden, @"a blur longer than the band is kept in the Preview window");
+        check(Ground(ownScroll).material == NSVisualEffectMaterialTitlebar, @"the band of the Preview window stays a blur");
+        fakeFullScreen = YES;
+        TSPreviewViewDidLayout(own);
+        Pump();
+        check(previewWindow.toolbar.items.firstObject.view.window == toolbarWindow, @"the toolbar's item of the Preview window lies in the stand-in toolbar's window");
+        check(Backdrop() == nil, @"the Preview window puts no window color into the toolbar's window");
+        check(Ground(ownScroll) != nil, @"in full screen the Preview window keeps its band");
+        fakeFullScreen = NO;
+        previewWindow.toolbar.visible = NO;
+        TSPreviewViewDidLayout(own);
+        Pump();
+        CGFloat titleBand = previewWindow.contentView.safeAreaInsets.top;
+        check(titleBand < band && Ground(ownScroll) != nil && fabs(NSHeight(Ground(ownScroll).frame) - titleBand) < 0.5,
+              [NSString stringWithFormat:@"with the toolbar hidden the band of the Preview window shrinks to the title bar (%.1f, title bar %.1f)", NSHeight(Ground(ownScroll).frame), titleBand]);
+        previewWindow.toolbar.visible = YES;
+        TSPreviewViewDidLayout(own);
+        Pump();
+        check(fabs(NSHeight(Ground(ownScroll).frame) - band) < 0.5, @"with the toolbar shown again the band of the Preview window covers the toolbar again");
         printf("PASS: %d checks of AppKit's blur under the band of the Preview\n", checks);
     }
     return 0;
