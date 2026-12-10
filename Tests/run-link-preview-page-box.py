@@ -29,6 +29,7 @@ MUTATIONS = {
                   '_transforms[_pageCount] = CGPDFPageGetDrawingTransform(reference, kCGPDFCropBox, NSRectToCGRect(rect), 0, true);'),
     'no-clamp': ('    moved.x = TSLinkPreviewClamp(moved.x, NSMinX(rects[anchor]), NSMaxX(rects[anchor]));\n'
                  '    moved.y = TSLinkPreviewClamp(moved.y, NSMinY(rects[anchor]), NSMaxY(rects[anchor]));\n', ''),
+    'coarse-area': ('return straight + over(NSMinX(drawn), straightFrom, 2048) + over(straightTo, NSMaxX(drawn), 2048);', 'return over(NSMinX(drawn), NSMaxX(drawn), 64);'),
     'no-middle': ('                @(TSLinkPreviewClamp(NSMidX(page) - NSWidth(part) / 2, 0, maxX)), nil];', '                nil];'),
     'edge-only': ('        CGFloat inset = TSLinkPreviewCornerRadius * perUnit + edge;', '        CGFloat inset = edge;'),
     'encode-as-shown': ('    if (_box != kPDFDisplayBoxCropBox) {\n        CGAffineTransform transforms', '    if (NO) {\n        CGAffineTransform transforms'),
@@ -241,6 +242,13 @@ int main(int argc, char **argv)
         CHECK(narrowBack && fabs(NSMidX(narrowBack.source) - NSMidX(cropStrip)) < 0.5 && NSMaxY(narrowBack.source) >= NSMaxY(cropStrip) - 0.01,
               "a strip narrower than the popup shows in its middle, at its top: %s in %s",
               NSStringFromRect(cropStrip).UTF8String, NSStringFromRect(narrowBack.source).UTF8String);
+        // A strip 194 by 1 points, where the corners cut most of it: the middle all the same, by the area
+        // measured finely enough to tell the places apart.
+        TSLinkPreviewView *hairBack = keptStrip(6, &cropStrip);
+        CHECK(fabs(NSWidth(cropStrip) - 194) < 0.01 && fabs(NSHeight(cropStrip) - 1) < 0.01, "Fixture: the CropBox of page 7 is 194 by 1 points");
+        CHECK(hairBack && fabs(NSMidX(hairBack.source) - NSMidX(cropStrip)) < 0.5,
+              "a strip 1 point high shows in the middle of the popup: %s in %s",
+              NSStringFromRect(cropStrip).UTF8String, NSStringFromRect(hairBack.source).UTF8String);
         if (failures) return 1;
         printf("PASS: link popups show and switch the box shown, keep their place on the page, and are kept in CropBox\n");
     }
@@ -250,7 +258,7 @@ int main(int argc, char **argv)
 
 PDF = '''%PDF-1.4
 1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
-2 0 obj << /Type /Pages /Kids [3 0 R 5 0 R 7 0 R 8 0 R 9 0 R 10 0 R] /Count 6 >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R 5 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R] /Count 8 >> endobj
 3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /CropBox [10 10 390 490] /TrimBox [40 40 360 460] /Contents 4 0 R >> endobj
 4 0 obj << /Length 64 >> stream
 1 0 0 rg 0 0 400 500 re f 0 1 0 rg 40 40 320 420 re f
@@ -263,6 +271,8 @@ endstream endobj
 8 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /Contents 4 0 R >> endobj
 9 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /CropBox [103 495 297 500] /TrimBox [40 40 360 460] /Contents 4 0 R >> endobj
 10 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /Contents 4 0 R >> endobj
+11 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /CropBox [103 499 297 500] /TrimBox [40 40 360 460] /Contents 4 0 R >> endobj
+12 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /Contents 4 0 R >> endobj
 '''
 
 def with_xref(body):

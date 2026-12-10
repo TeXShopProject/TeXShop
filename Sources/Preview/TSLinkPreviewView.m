@@ -624,22 +624,28 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
         if (found)
             part = moved;
         else {
-            // The area of the page inside the edge and the rounded corners drawn, column by column.
+            // The area of the page inside the edge and the rounded corners drawn: exact between the
+            // corners, where every column is as high, and column by column, finely, under the corners.
             CGFloat (^seen)(NSRect) = ^CGFloat(NSRect r) {
                 NSRect drawn = NSInsetRect(r, edge, edge);
-                CGFloat left = MAX(NSMinX(drawn), NSMinX(page)), right = MIN(NSMaxX(drawn), NSMaxX(page));
-                if (right <= left || NSHeight(drawn) <= 0) return 0;
-                CGFloat r2 = MIN(radius, MIN(NSWidth(drawn), NSHeight(drawn)) / 2), area = 0;
-                const NSInteger steps = 64;
-                CGFloat step = (right - left) / steps;
-                for (NSInteger i = 0; i < steps; i++) {
-                    CGFloat x = left + (i + 0.5) * step;
+                if (NSWidth(drawn) <= 0 || NSHeight(drawn) <= 0) return 0;
+                CGFloat r2 = MIN(radius, MIN(NSWidth(drawn), NSHeight(drawn)) / 2);
+                CGFloat (^column)(CGFloat) = ^CGFloat(CGFloat x) {
                     CGFloat side = MIN(x - NSMinX(drawn), NSMaxX(drawn) - x), cut = 0;
                     if (side < r2) cut = r2 - sqrt(MAX(r2 * r2 - (r2 - side) * (r2 - side), 0));
-                    CGFloat low = MAX(NSMinY(drawn) + cut, NSMinY(page)), high = MIN(NSMaxY(drawn) - cut, NSMaxY(page));
-                    if (high > low) area += (high - low) * step;
-                }
-                return area;
+                    return MAX(MIN(NSMaxY(drawn) - cut, NSMaxY(page)) - MAX(NSMinY(drawn) + cut, NSMinY(page)), 0);
+                };
+                CGFloat (^over)(CGFloat, CGFloat, NSInteger) = ^CGFloat(CGFloat from, CGFloat to, NSInteger steps) {
+                    from = MAX(from, NSMinX(page)); to = MIN(to, NSMaxX(page));
+                    if (to <= from) return 0;
+                    CGFloat step = (to - from) / steps, sum = 0;
+                    for (NSInteger i = 0; i < steps; i++) sum += column(from + (i + 0.5) * step);
+                    return sum * step;
+                };
+                CGFloat straightFrom = NSMinX(drawn) + r2, straightTo = NSMaxX(drawn) - r2;
+                CGFloat straight = MAX(MIN(straightTo, NSMaxX(page)) - MAX(straightFrom, NSMinX(page)), 0)
+                    * (straightTo > straightFrom ? column((straightFrom + straightTo) / 2) : 0);
+                return straight + over(NSMinX(drawn), straightFrom, 2048) + over(straightTo, NSMaxX(drawn), 2048);
             };
             // The best places lie where an edge of the part drawn, or of its rounded corners, meets an
             // edge of the page, with the page in the middle of the part, or at an end of the image.
