@@ -324,7 +324,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-magnifier-popup-') as directory
     exe = temporary / 'probe'
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-deprecated-declarations', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
                     '-I' + str(temporary), *include_args(root), '-I' + str(root / 'Tests'), str(temporary / 'probe.m'),
-                    str(temporary / 'TSLinkPreviewView.m'), str(temporary / 'OverView.m'),
+                    str(temporary / 'TSLinkPreviewView.m'), str(temporary / 'OverView.m'), str(root / 'Tests/PageBoxOutlineStubs.m'),
                     str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(exe)], check=True,
                    stderr=subprocess.DEVNULL if args.mutation else None)
     home = temporary / 'home'

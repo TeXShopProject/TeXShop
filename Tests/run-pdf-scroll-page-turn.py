@@ -53,6 +53,7 @@ program = r'''
 #import <PDFKit/PDFKit.h>
 #import "TSExternalPDFReload.h"
 #import "TSPreviewHorizontalPosition.h"
+#import "TSPageBoxGeometry.h"
 #import "TSScrollPageTurn.h"
 #import "TSPreviewAppearance.h"
 #import "TSPreviewScrollerKeeper.h"

@@ -170,6 +170,9 @@ static void settle(NSWindow *w) {
 - (NSPanel *)magnificationPanel;
 - (BOOL)validatePreviewLayoutItem:(NSMenuItem *)item;
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item;
+// Preview › Page Box is not part of this test (run-preview-page-box.py).
+- (BOOL)isPreviewPageBoxAction:(SEL)action;
+- (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item;
 // Split Window and Swap Views of the single window ask where the keyboard is; not used here.
 - (BOOL)fullSplitFocusIsInPreview;
 - (id)pdfKitWindow;
@@ -206,6 +209,8 @@ VIEWMETHODS
 @end
 @implementation TestDocument
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item { return YES; }
+- (BOOL)isPreviewPageBoxAction:(SEL)action { return NO; }
+- (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item { return YES; }
 - (BOOL)fullSplitFocusIsInPreview { return NO; }
 - (id)pdfKitWindow { return nil; }
 - (NSPanel *)magnificationPanel { return nil; }

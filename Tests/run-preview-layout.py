@@ -80,6 +80,10 @@ static inline BOOL TSContentAllMeasured(PDFDocument *document, PDFDisplayBox box
 @property MyPDFKitView *myPDFKitView,*myPDFKitView2;
 @property TestWindow *pdfKitWindow;
 @property NSWindow *fullSplitWindow;
+// The page box of Preview › Page Box: CropBox, as in a new document (run-preview-page-box.py).
+@property PDFDisplayBox previewDisplayBox;
+@property NSUInteger previewBoxOutlines;
+- (void)updatePreviewPageBoxControls;
 - (BOOL)previewDisplaysAsBook;
 - (BOOL)previewDisplaysRTL;
 - (MyPDFKitView *)pdfKitView;
@@ -107,6 +111,7 @@ BACKFORWARDITEM
 - (void)cleanupMarqueeKeepingPinnedLinkPreview {}
 - (void)keepPinnedLinkPreviewInView {}
 - (void)updateDarkModeInversion {}
+- (void)updateBoxOutlines {}
 - (void)scaleChanged:(id)sender {}
 // Fit to Content Width has its own test, run-fit-content-width.py.
 - (void)fitContentWidth {}
@@ -116,8 +121,9 @@ BACKFORWARDITEM
 VIEWMETHODS
 @end
 @implementation TSDocument
-- (instancetype)init { if((self=[super init])) { INITIALIZE } return self; }
+- (instancetype)init { if((self=[super init])) { _previewDisplayBox = kPDFDisplayBoxCropBox; INITIALIZE } return self; }
 - (MyPDFKitView *)pdfKitView {return self.pdfKitWindow.activeView;}
+- (void)updatePreviewPageBoxControls {}
 CONTROLLER
 PARSE
 - (void)comments:(NSString *)source {

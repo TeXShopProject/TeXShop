@@ -211,6 +211,7 @@ program = r'''
 #import "TSPreviewPanePlace.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewSplitDivider.h"
+#import "TSZoomSteps.h"
 #import "TSContentZoom.h"
 #import "TSPreviewHorizontalPosition.h"
 #import "TSAnnotationGuard.h"
@@ -252,6 +253,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (PDFPage *)awayPlaceOnPage:(NSRect *)rect;
 @end
 @implementation TSLinkPreviewView
+- (void)showBox:(PDFDisplayBox)box {}
 - (NSArray<PDFPage *> *)shownPages { return @[]; }
 - (PDFPage *)awayPlaceOnPage:(NSRect *)rect { return nil; }
 - (void)keepInView { self.keeps++; }

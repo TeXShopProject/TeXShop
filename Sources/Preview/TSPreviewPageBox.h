@@ -56,15 +56,15 @@ NSMenuToolbarItem *TSPreviewPageBoxItem(id target);
 void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUInteger mask, BOOL darkGround,
                              CGAffineTransform magnify);
 
+// Makes the pages of a document opened for printing print the box the Preview shows: the CropBox of
+// each page becomes its effective box (TSPageBoxEffectiveBounds, taken from that page). Nothing
+// changes for CropBox or for a locked document.
+void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box);
+
 // The view over the pages of a document's Preview that draws the outlines. It lies in the
 // document view above the pages and a selection rectangle, below link popups and the
 // magnifying glass, takes no mouse events and is not seen by accessibility. It covers the
 // visible part of the document view.
-// Makes the pages of a document opened for printing print the box the Preview shows: the CropBox of
-// each page becomes its effective box (TSPageBoxEffectiveBounds, taken from that page). Nothing
-// changes for CropBox.
-void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box);
-
 @interface TSPageBoxOutlineView : NSView
 @property (weak, nullable) PDFView *pdfView;
 @property NSUInteger outlines;

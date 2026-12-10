@@ -149,6 +149,9 @@ SOURCE_ITEMS
 }
 @property TSPreviewWindow *pdfKitWindow;
 @property BOOL sourceSplit, oneWindow;
+// Preview › Page Box is not part of this test (run-preview-page-box.py).
+- (BOOL)isPreviewPageBoxAction:(SEL)action;
+- (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item;
 @end
 @implementation TSDocument
 - (id)fullSplitWindow { return fullSplitWindow; }
@@ -167,6 +170,8 @@ FOCUS
 }
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item { return YES; }
 - (BOOL)validatePreviewLayoutItem:(NSMenuItem *)item { return YES; }
+- (BOOL)isPreviewPageBoxAction:(SEL)action { return NO; }
+- (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item { return YES; }
 - (id)pdfKitView { return self.pdfKitWindow.myPDFKitView; }
 @end
 @interface TSFullSplitWindow : NSWindow

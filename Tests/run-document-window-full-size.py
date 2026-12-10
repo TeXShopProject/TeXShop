@@ -202,7 +202,7 @@ for signature, call in (('- (void) goBack:sender', 'TSPreviewHistoryPlaceToTop(s
                         ('- (void)goToLastPage:(id)sender', '[self revealCurrentPageBelowToolbar];'),
                         ('- (void)revealCurrentPageBelowToolbar', 'TSPreviewRevealBelowToolbar(self, page, [self shownTopOfPage:page]);'),
                         ('- (void)performPreviewLayoutChange:(void (^)(void))change', 'TSPreviewPutAtTop(self, destination.page, destination.point);'),
-                        ('- (void)goToDestination:(PDFDestination *)destination', 'TSPreviewRevealBelowToolbar(self, page, point);'),
+                        ('- (void)goToDestination:(PDFDestination *)destination', 'TSPreviewRevealBelowToolbar(self, page, target);'),
                         ('- (void)goToPage:(PDFPage *)page', 'TSPreviewRevealBelowToolbar(self, page, [self shownTopOfPage:page]);'),
                         ('- (void)revealSelectionBelowToolbar', 'TSPreviewRevealBelowToolbar(self, page, '),
                         ('- (void)scrollSelectionToVisible:(id)sender', '[self revealSelectionBelowToolbar];')):

@@ -62,7 +62,14 @@ program = r'''
 #define NSAppKitVersionNumber10_10_Max 1349
 static TSMemoryDefaults *defaults;
 #define SUD defaults
+// The document of a part: no page box outlines here (run-preview-page-box.py).
+@interface MagnifierDocument : NSObject
+@property NSUInteger previewBoxOutlines;
+@end
+@implementation MagnifierDocument
+@end
 @interface MyPDFKitView : PDFView
+@property (retain) MagnifierDocument *myDocument;
 @property (retain) OverView *overView;
 @property (retain) NSColor *previewPaperColor; // nil: the glass shows white paper
 @end
@@ -292,6 +299,7 @@ with tempfile.TemporaryDirectory(prefix='TeXShop-preview-magnifier-') as tmp:
     (tmp/'Test.m').write_text(program)
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-w', *include_args(root), '-I'+str(root/'Tests'),
                     '-framework', 'Cocoa', '-framework', 'Quartz', str(tmp/'Test.m'), str(root/'Sources/Preview/OverView.m'),
+                    str(root/'Tests/PageBoxOutlineStubs.m'), str(root/'Tests/LinkPreviewViewStub.m'),
                     str(root/'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(mac/'MagnifierTest')], check=True)
     home = tmp/'Home'; (home/'Library/Preferences').mkdir(parents=True)
     try:

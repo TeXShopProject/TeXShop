@@ -31,4 +31,7 @@ def prelude(root):
 
 def sources(root):
     """Production files the Experiment preview needs at link time."""
-    return [str(Path(root)/'Sources/Preview/OverView.m')]
+    # OverView.m draws the outlines of the page boxes in the magnifying glass and leaves out the
+    # link popups there; the Experiment preview has neither (stand-ins in Tests).
+    return [str(Path(root)/'Sources/Preview/OverView.m'), str(Path(root)/'Tests/PageBoxOutlineStubs.m'),
+            str(Path(root)/'Tests/LinkPreviewViewStub.m')]

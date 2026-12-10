@@ -93,6 +93,7 @@ program = r'''
 #import "TSPreviewPanePlace.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewSplitDivider.h"
+#import "TSZoomSteps.h"
 #import "TSPreviewScrollerKeeper.h"
 // Values from globals.h.
 enum { PDF_SINGLE_PAGE_STYLE = 1, PDF_TWO_PAGE_STYLE = 2, PDF_MULTI_PAGE_STYLE = 3, PDF_DOUBLE_MULTI_PAGE_STYLE = 4 };
@@ -124,6 +125,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (BOOL)returnToPlaceIfAway;
 @end
 @implementation TSLinkPreviewView
+- (void)showBox:(PDFDisplayBox)box {}
 - (void)keepInView {}
 - (void)rememberPlaceOnPage {}
 - (BOOL)returnToPlaceOnPage { return YES; }

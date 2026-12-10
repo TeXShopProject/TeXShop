@@ -156,10 +156,13 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 @property(strong) PDFView *myPDFKitView2;
 @property(strong) NSUndoManager *undo;
 @property(strong) NSMutableArray *removed;
+// The page box of Preview › Page Box: CropBox, as in a new document.
+@property PDFDisplayBox previewDisplayBox;
 - (BOOL)useFullSplitWindow;
 - (NSWindow *)fullSplitWindow;
 @end
 @implementation Owner
+- (instancetype)init { if ((self = [super init])) _previewDisplayBox = kPDFDisplayBoxCropBox; return self; }
 - (BOOL)useFullSplitWindow { return NO; }
 - (NSWindow *)fullSplitWindow { return nil; }
 - (void)annotationWillBeRemoved:(PDFAnnotation *)annotation { [self.removed addObject:annotation]; }
