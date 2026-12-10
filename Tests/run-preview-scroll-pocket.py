@@ -70,6 +70,25 @@ MUTATIONS = {
     # The blur is looked for under another name.
     'pocket-name': ('isEqualToString:@"NSScrollPocket"', 'isEqualToString:@"NSScrollPocketView"'),
 }
+# The check each mutation is meant to break. A run that stops at another check, such as
+# a precondition on a machine without a screen, does not count as the mutation detected.
+EXPECTED = {
+    'pocket-kept': "a blur longer than the band is hidden in the single window",
+    'pocket-not-shown-again': "the blur is shown again once it fits the band",
+    'backdrop-not-placed': "in full screen the window color is put into the row of the toolbar's window",
+    'backdrop-over-items': "the window color lies right below the items of the toolbar",
+    'backdrop-whole-row': "the window color spans the width of the Preview",
+    'backdrop-kept': "with the toolbar hidden the window color is taken out of the toolbar's window",
+    'backdrop-kept-after-detach': "a Preview taken out of the window takes its window color out of the toolbar's window",
+    'backdrop-in-every-window': "a Preview of a window of its own puts no window color into the toolbar's window",
+    'band-follows-toolbar-window': "in full screen the window color in the Preview's window ends with the band",
+    'preview-window-no-ground': "the Preview window blurs the whole band under the toolbar",
+    'preview-window-hides-pocket': "a blur longer than the band is kept in the Preview window",
+    'preview-window-backdrop': "the Preview window puts no window color into the toolbar's window",
+    'ground-in-every-window': "a PDF view in another kind of window gets no band of TeXShop",
+    'pocket-name': "a blur longer than the band is hidden in the single window",
+}
+assert set(EXPECTED) == set(MUTATIONS)
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
@@ -430,7 +449,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-scroll-pocket-') as temp:
     result = subprocess.run([str(temp / 'test')], capture_output=True, text=True, timeout=60,
                             env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)))
     if args.mutation:
-        assert result.returncode == 1 and 'FAIL:' in result.stderr, result.stdout + result.stderr
+        failures = [line for line in result.stderr.splitlines() if line.startswith('FAIL: ')]
+        assert result.returncode == 1 and failures and failures[-1].startswith('FAIL: ' + EXPECTED[args.mutation]), \
+            'the mutation did not break its check: ' + result.stdout + result.stderr
         print('PASS: detected', args.mutation)
     elif result.returncode:
         raise SystemExit(result.stdout + result.stderr)
