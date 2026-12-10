@@ -21,6 +21,12 @@ extern NSString * const TSPDFPrintScalingModeKey;
 // the choices of owner's last print (TSPDFPrintKeepChoices), Auto Rotate and Scale to Fit at first.
 NSPrintOperation * _Nullable TSPDFPrintOperation(PDFDocument *document, NSPrintInfo *documentPrintInfo, NSDocument * _Nullable owner);
 
+// The document to print for an open PDF: the PDF itself when it allows printing; otherwise a copy
+// without that restriction, each page drawn into the same boxes, rotation and attributes, with
+// the same annotations, so that it prints as the PDF prints when printing is allowed. nil while the PDF is locked or when
+// a page of the copy cannot be made: then the PDF does not print.
+PDFDocument * _Nullable TSPDFPrintableDocument(PDFDocument *document);
+
 // Runs the operation; YES when it printed: it ran, and a job saved as a file (chosen before the
 // run or in the panel) wrote its file during the run.
 BOOL TSPDFPrintRun(NSPrintOperation *operation);

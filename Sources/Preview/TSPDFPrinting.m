@@ -13,6 +13,57 @@ NSString * const TSPDFPrintScalingModeKey = @"PDFPrintScalingMode";
 // printing the source uses its NSPrintScalingFactor).
 static char TSPDFPrintChoicesKey;
 
+static char TSPDFPrintableSourceKey;
+
+PDFDocument *TSPDFPrintableDocument(PDFDocument *document)
+{
+    if (document.isLocked || document.pageCount == 0)
+        return nil;
+    if (document.allowsPrinting)
+        return document;
+    NSMutableData *data = [NSMutableData data];
+    CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
+    CGContextRef context = consumer ? CGPDFContextCreate(consumer, NULL, NULL) : NULL;
+    CGDataConsumerRelease(consumer);
+    if (!context)
+        return nil;
+    BOOL complete = YES;
+    for (NSInteger i = 0; i < document.pageCount && complete; i++) {
+        PDFPage *page = [document pageAtIndex:i];
+        CGPDFPageRef pageRef = page.pageRef;
+        if (!pageRef) {
+            complete = NO;
+            break;
+        }
+        CGRect media = CGPDFPageGetBoxRect(pageRef, kCGPDFMediaBox);
+        NSDictionary *info = @{(id)kCGPDFContextMediaBox: [NSData dataWithBytes:&media length:sizeof media]};
+        CGPDFContextBeginPage(context, (__bridge CFDictionaryRef)info);
+        CGContextDrawPDFPage(context, pageRef);
+        CGPDFContextEndPage(context);
+    }
+    CGPDFContextClose(context);
+    CGContextRelease(context);
+    PDFDocument *copy = complete ? [[PDFDocument alloc] initWithData:data] : nil;
+    if (copy.pageCount != document.pageCount)
+        return nil;
+    for (NSInteger i = 0; i < document.pageCount; i++) {
+        PDFPage *from = [document pageAtIndex:i], *to = [copy pageAtIndex:i];
+        for (PDFDisplayBox box = kPDFDisplayBoxCropBox; box <= kPDFDisplayBoxArtBox; box++)
+            [to setBounds:[from boundsForBox:box] forBox:box];
+        to.rotation = from.rotation;
+        // The annotations stay annotations, so that the print draws them as it draws those of
+        // any PDF (their flags, blending and boxes).
+        for (PDFAnnotation *annotation in from.annotations)
+            [to addAnnotation:[annotation copy]];
+    }
+    if (document.documentAttributes)
+        copy.documentAttributes = document.documentAttributes;
+    // A copied annotation draws its appearance from the PDF it comes from: that PDF lives as long
+    // as the copy.
+    objc_setAssociatedObject(copy, &TSPDFPrintableSourceKey, document, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return copy;
+}
+
 NSString *TSPDFPrintLabelWithoutColon(NSString *label)
 {
     // French sets a no-break space (or a narrow one) before its colon.

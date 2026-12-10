@@ -3731,14 +3731,22 @@ else {
             // A TIFF of several pages prints each page at its own size.
             printDocument = (self.documentType == isTIFF) ? [[PDFDocument alloc] initWithData: TSImagePagesPDFData([NSURL fileURLWithPath: imagePath], NO) ?: [(NSPDFImageRep *)aRep PDFRepresentation]]
                 : [[PDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
-            // A locked PDF prints once it is unlocked, with the password asked for in a sheet, and only
-            // when the PDF allows printing; it is never printed another way while it cannot be.
+            // A locked PDF prints once it is unlocked, with either of its passwords asked for in a sheet.
             BOOL wasLocked = printDocument.isLocked;
             if (wasLocked && ![self unlockPrintDocument:printDocument showingPrintPanel:flag])
                 return;
-            if (wasLocked && !printDocument.allowsPrinting) {
-                NSBeep();
-                return;
+            // A PDF that does not allow printing prints as it would if it did, from a copy without
+            // that restriction: PDFKit makes no print operation for it. Such a PDF, and one that was
+            // locked, prints only through PDFKit (below): the print view draws a PDF that needs a
+            // password blank. Without the copy it does not print at all.
+            BOOL restricted = printDocument && !printDocument.allowsPrinting;
+            if (wasLocked || restricted) {
+                PDFDocument *printable = TSPDFPrintableDocument(printDocument);
+                if (!printable) {
+                    NSBeep();
+                    return;
+                }
+                printDocument = printable;
             }
             // The pages print the box the Preview shows (Preview › Page Box).
             if (self.documentType != isTIFF && self.previewDisplayBox != kPDFDisplayBoxCropBox) {
@@ -3748,7 +3756,7 @@ else {
                 if (preparedRep) aRep = preparedRep;
             }
             printOperation = printDocument ? TSPDFPrintOperation(printDocument, [self printInfo], self) : nil;
-            if (printOperation == nil && wasLocked)
+            if (printOperation == nil && (wasLocked || restricted))
                 return;
             if (printOperation == nil)
                 printDocument = nil;
