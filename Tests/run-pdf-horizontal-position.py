@@ -18,7 +18,7 @@ def method(signature):
     return source[start:source.index('\n}', start) + 2]
 methods = '\n'.join(method(signature) for signature in (
     '- (void)keepHorizontalPositionDuring:', '- (BOOL)scrollingKeepsPage', '- (BOOL)isPageTurnFromScrolling:',
-    '- (void)revealCurrentPageBelowToolbar', '- (void)goToPage:(PDFPage *)page', '- (void)goToNextPage:',
+    '- (NSPoint)shownTopOfPage:', '- (void)revealCurrentPageBelowToolbar', '- (void)goToPage:(PDFPage *)page', '- (void)goToNextPage:',
     '- (void)goToPreviousPage:', '- (void)goToFirstPage:', '- (void)goToLastPage:',
     '- (void)revealSelectionBelowToolbar', '- (void)scrollSelectionToVisible:', '- (void)stepPageForward:', '- (void) previousPage:', '- (void) nextPage:',
     '- (BOOL)paginatedScrollMinimum:', '- (BOOL)scrollVerticalArrowWithinPage:', '- (BOOL)pageKeyInPaginatedView:', '- (void)keyDown:'))
@@ -64,6 +64,7 @@ static void pump(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWi
 // Fit to Content Width (run-fit-content-width.py) is not used here.
 #define NEW_PDF_FIT_TO_CONTENT_WIDTH 6
 @interface PreviewView:PDFView { NSInteger pageStyle, resizeOption; }
+@property (nonatomic) BOOL turningPageKeepingPlace;
 -(void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation;
 -(void)stepPageForward:(BOOL)forward sender:(id)sender;
 -(void)previousPage:(id)sender;

@@ -200,10 +200,10 @@ for signature, call in (('- (void) goBack:sender', 'TSPreviewHistoryPlaceToTop(s
                         ('- (void)goToPreviousPage:(id)sender', '[self revealCurrentPageBelowToolbar];'),
                         ('- (void)goToFirstPage:(id)sender', '[self revealCurrentPageBelowToolbar];'),
                         ('- (void)goToLastPage:(id)sender', '[self revealCurrentPageBelowToolbar];'),
-                        ('- (void)revealCurrentPageBelowToolbar', 'TSPreviewRevealBelowToolbar(self, page, '),
+                        ('- (void)revealCurrentPageBelowToolbar', 'TSPreviewRevealBelowToolbar(self, page, [self shownTopOfPage:page]);'),
                         ('- (void)performPreviewLayoutChange:(void (^)(void))change', 'TSPreviewPutAtTop(self, destination.page, destination.point);'),
                         ('- (void)goToDestination:(PDFDestination *)destination', 'TSPreviewRevealBelowToolbar(self, page, point);'),
-                        ('- (void)goToPage:(PDFPage *)page', 'TSPreviewRevealBelowToolbar(self, page, '),
+                        ('- (void)goToPage:(PDFPage *)page', 'TSPreviewRevealBelowToolbar(self, page, [self shownTopOfPage:page]);'),
                         ('- (void)revealSelectionBelowToolbar', 'TSPreviewRevealBelowToolbar(self, page, '),
                         ('- (void)scrollSelectionToVisible:(id)sender', '[self revealSelectionBelowToolbar];')):
     assert call in method(preview, signature), signature

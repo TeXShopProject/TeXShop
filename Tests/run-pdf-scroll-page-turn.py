@@ -23,7 +23,7 @@ methods = '\n'.join(method(signature) for signature in (
     '- (void)keepHorizontalPositionDuring:', '- (BOOL)scrollingKeepsPage', '- (BOOL)isPageTurnFromScrolling:',
     '- (void)performSelector:(SEL)selector withObject:(id)argument afterDelay:(NSTimeInterval)delay\n{',
     '- (void)performSelector:(SEL)selector withObject:(id)argument afterDelay:(NSTimeInterval)delay\n                inModes:',
-    '- (void)revealCurrentPageBelowToolbar', '- (void)goToNextPage:', '- (void)goToPreviousPage:'))
+    '- (NSPoint)shownTopOfPage:', '- (void)revealCurrentPageBelowToolbar', '- (void)goToNextPage:', '- (void)goToPreviousPage:'))
 def mutate(old, new, count=1):
     global methods
     assert methods.count(old) == count, old
@@ -66,6 +66,7 @@ static void check(BOOL ok, NSString *message) {
 }
 static void pump(double seconds) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]]; }
 @interface PreviewView:PDFView
+@property (nonatomic) BOOL turningPageKeepingPlace;
 -(BOOL)scrollingKeepsPage;
 @end
 @implementation PreviewView
