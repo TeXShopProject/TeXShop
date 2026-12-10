@@ -3737,12 +3737,17 @@ else {
                 return;
             // A PDF that does not allow printing prints as it is shown, from a copy without that
             // restriction: PDFKit makes no print operation for it, and the print view draws a PDF
-            // that needs a password blank.
-            PDFDocument *printable = TSPDFPrintableCopy(printDocument);
-            if (printable) {
-                printDocument = printable;
-                NSData *printableData = printable.dataRepresentation;
+            // that needs a password blank. Without the copy it does not print at all.
+            BOOL restricted = printDocument && !printDocument.allowsPrinting;
+            if (wasLocked || restricted) {
+                PDFDocument *printable = TSPDFPrintableDocument(printDocument);
+                NSData *printableData = (printable && printable != printDocument) ? printable.dataRepresentation : nil;
                 NSPDFImageRep *printableRep = printableData ? [NSPDFImageRep imageRepWithData:printableData] : nil;
+                if (!printable || (printable != printDocument && !printableRep)) {
+                    NSBeep();
+                    return;
+                }
+                printDocument = printable;
                 if (printableRep) aRep = printableRep;
             }
             // The pages print the box the Preview shows (Preview › Page Box).
@@ -3753,7 +3758,7 @@ else {
                 if (preparedRep) aRep = preparedRep;
             }
             printOperation = printDocument ? TSPDFPrintOperation(printDocument, [self printInfo], self) : nil;
-            if (printOperation == nil && wasLocked)
+            if (printOperation == nil && (wasLocked || restricted))
                 return;
             if (printOperation == nil)
                 printDocument = nil;

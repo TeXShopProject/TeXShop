@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """A PDF that does not allow printing still prints, as it is shown, once it is open: with no
-password, or with either of its passwords. TSPDFPrintableCopy draws it page by page into a copy
-without the restriction (same boxes, rotation, annotations, text and title), and the print of
-the copy has the pages' content; a PDF that allows printing, or one still locked, gives no copy.
-The Preview's print path takes the copy after the password sheet.
-Pass --mutation=NAME (no-copy, copy-always, no-boxes, no-rotation, no-annotations, no-title,
-locked-copy, print-path) to show the checks fail without each part.
+password, or with either of its passwords. TSPDFPrintableDocument draws it page by page, with its
+annotations, into a copy without the restriction (same boxes, rotation, text and title), whose
+print is pixel for pixel the print of the same PDF opened with its owner password, also once the
+PDF opened is gone. A PDF that allows printing prints itself; one still locked, or a copy that
+cannot be made, prints nothing. The Preview's print path takes the copy after the password sheet
+and never falls back to another way of printing for such a PDF.
+Pass --mutation=NAME (no-copy, copy-always, locked-copy, no-boxes, no-rotation, no-annotations,
+annotation-place, no-title, incomplete, print-path, fallback, no-refusal) to show the checks fail
+without each part.
 No window, panel or printer is used: the print saves its job to a file."""
 from pathlib import Path
 import os, subprocess, sys, tempfile
@@ -20,8 +23,8 @@ PROBE = r'''
 static int failures;
 static void Check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAIL", what.UTF8String); if (!ok) failures++; }
 
-// Two pages: the first turned 90 degrees with a smaller CropBox and a TrimBox, both with text;
-// the second with a link annotation.
+// Two pages with their MediaBox away from the origin: the first turned 90 degrees with a smaller
+// CropBox and a TrimBox, a stamp and a checked check box; both with text.
 static PDFDocument *Source(void)
 {
     NSMutableData *data = [NSMutableData data];
@@ -29,24 +32,31 @@ static PDFDocument *Source(void)
     CGContextRef c = CGPDFContextCreate(consumer, NULL, NULL);
     CGDataConsumerRelease(consumer);
     for (int i = 0; i < 2; i++) {
-        CGRect media = CGRectMake(0, 0, 400, 500);
+        CGRect media = CGRectMake(10, 12, 400, 500);
         NSDictionary *info = @{(id)kCGPDFContextMediaBox: [NSData dataWithBytes:&media length:sizeof media]};
         CGPDFContextBeginPage(c, (__bridge CFDictionaryRef)info);
         NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:c flipped:NO];
         CGContextSetGrayFillColor(c, 0, 1);
-        CGContextFillRect(c, CGRectMake(100, 100, 200, 200));
-        [(i ? @"Second page words" : @"First page words") drawAtPoint:NSMakePoint(60, 400) withAttributes:@{NSFontAttributeName: [NSFont systemFontOfSize:20]}];
+        CGContextFillRect(c, CGRectMake(60, 80, 70, 150));
+        [(i ? @"Second page words" : @"First page words") drawAtPoint:NSMakePoint(60, 420) withAttributes:@{NSFontAttributeName: [NSFont systemFontOfSize:20]}];
         CGPDFContextEndPage(c);
     }
     CGPDFContextClose(c); CGContextRelease(c);
     PDFDocument *doc = [[PDFDocument alloc] initWithData:data];
     PDFPage *first = [doc pageAtIndex:0];
     first.rotation = 90;
-    [first setBounds:NSMakeRect(20, 30, 360, 440) forBox:kPDFDisplayBoxCropBox];
+    [first setBounds:NSMakeRect(20, 30, 380, 470) forBox:kPDFDisplayBoxCropBox];
     [first setBounds:NSMakeRect(40, 50, 320, 400) forBox:kPDFDisplayBoxTrimBox];
-    PDFAnnotation *link = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(60, 60, 100, 30) forType:PDFAnnotationSubtypeLink withProperties:nil];
-    link.URL = [NSURL URLWithString:@"https://example.com"];
-    [[doc pageAtIndex:1] addAnnotation:link];
+    PDFAnnotation *stamp = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(200, 300, 150, 70) forType:PDFAnnotationSubtypeStamp withProperties:nil];
+    stamp.stampName = @"Approved";
+    [first addAnnotation:stamp];
+    PDFAnnotation *box = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(220, 120, 50, 50) forType:PDFAnnotationSubtypeWidget withProperties:nil];
+    box.widgetFieldType = PDFAnnotationWidgetSubtypeButton;
+    box.widgetControlType = kPDFWidgetCheckBoxControl;
+    box.fieldName = @"agreed";
+    box.backgroundColor = NSColor.cyanColor;
+    box.buttonWidgetState = NSControlStateValueOn;
+    [first addAnnotation:box];
     doc.documentAttributes = @{PDFDocumentTitleAttribute: @"Restricted sample"};
     return doc;
 }
@@ -66,94 +76,196 @@ static NSString *Write(PDFDocument *doc, NSString *dir, NSString *name, NSString
     return path;
 }
 
-static NSString *PrintedText(PDFDocument *doc, NSString *output, NSUInteger *pages)
+// Prints to a file, as the Preview's print does; the number of pages printed.
+static NSUInteger PrintTo(PDFDocument *doc, NSString *output)
 {
     NSPrintInfo *info = [[NSPrintInfo alloc] initWithDictionary:@{}];
     info.paperSize = NSMakeSize(595.276, 841.89);
     info.jobDisposition = NSPrintSaveJob;
     info.dictionary[NSPrintJobSavingURL] = [NSURL fileURLWithPath:output];
     NSPrintOperation *operation = TSPDFPrintOperation(doc, info, nil);
-    if (!operation) { *pages = 0; return @""; }
+    if (!operation) return 0;
     operation.showsPrintPanel = NO; operation.showsProgressPanel = NO;
     TSPDFPrintRun(operation);
-    PDFDocument *printed = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:output]];
-    *pages = printed.pageCount;
-    return printed.string ?: @"";
+    return [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:output]].pageCount;
 }
+
+// The printed pages as gray images at 72 dpi.
+static NSArray<NSData *> *Pixels(NSString *path)
+{
+    NSMutableArray *pages = [NSMutableArray array];
+    CGPDFDocumentRef d = CGPDFDocumentCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path]);
+    for (size_t i = 1; d && i <= CGPDFDocumentGetNumberOfPages(d); i++) {
+        CGPDFPageRef page = CGPDFDocumentGetPage(d, i);
+        CGRect box = CGPDFPageGetBoxRect(page, kCGPDFMediaBox);
+        size_t w = (size_t)box.size.width, h = (size_t)box.size.height;
+        NSMutableData *bytes = [NSMutableData dataWithLength:w * h];
+        CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
+        CGContextRef c = CGBitmapContextCreate(bytes.mutableBytes, w, h, 8, w, gray, (CGBitmapInfo)kCGImageAlphaNone);
+        CGColorSpaceRelease(gray);
+        CGContextSetGrayFillColor(c, 1, 1); CGContextFillRect(c, CGRectMake(0, 0, w, h));
+        CGContextTranslateCTM(c, -box.origin.x, -box.origin.y);
+        CGContextDrawPDFPage(c, page);
+        CGContextRelease(c);
+        [pages addObject:bytes];
+    }
+    if (d) CGPDFDocumentRelease(d);
+    return pages;
+}
+
+static NSUInteger Differing(NSArray<NSData *> *a, NSArray<NSData *> *b)
+{
+    if (a.count != b.count) return NSNotFound;
+    NSUInteger n = 0;
+    for (NSUInteger p = 0; p < a.count; p++) {
+        if (a[p].length != b[p].length) return NSNotFound;
+        const unsigned char *x = a[p].bytes, *y = b[p].bytes;
+        for (NSUInteger i = 0; i < a[p].length; i++) if (abs(x[i] - y[i]) > 40) n++;
+    }
+    return n;
+}
+
+static NSUInteger Dark(NSArray<NSData *> *pages)
+{
+    NSUInteger n = 0;
+    for (NSData *page in pages) { const unsigned char *x = page.bytes; for (NSUInteger i = 0; i < page.length; i++) if (x[i] < 200) n++; }
+    return n;
+}
+
+// A PDF that does not allow printing, with a page that has nothing to draw.
+@interface NoPrintPDF : PDFDocument
+@end
+@implementation NoPrintPDF
+- (BOOL)allowsPrinting { return NO; }
+@end
+// A PDF that reports itself locked though its pages can be read.
+@interface StillLockedPDF : NoPrintPDF
+@end
+@implementation StillLockedPDF
+- (BOOL)isLocked { return YES; }
+@end
 
 int main(int argc, char **argv) { @autoreleasepool {
     [NSApplication sharedApplication];
     NSString *dir = @(argv[1]);
     PDFDocument *source = Source();
+    // The control: the PDF opened with its owner password, which allows printing, printed itself.
+    NSString *control = Write(source, dir, @"control.pdf", @"user", @"owner", NO);
+    NSString *controlPrint = [dir stringByAppendingPathComponent:@"printed-control.pdf"];
+    @autoreleasepool {
+        PDFDocument *doc = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:control]];
+        [doc unlockWithPassword:@"owner"];
+        Check(doc.allowsPrinting && TSPDFPrintableDocument(doc) == doc, @"owner password: the PDF prints itself");
+        PrintTo(doc, controlPrint);
+    }
+    NSArray *controlPixels = Pixels(controlPrint);
+    Check(controlPixels.count == 2 && Dark(controlPixels) > 1000, @"fixture: the control prints both pages");
     struct { NSString *name, *user, *owner; BOOL print; NSString *password; BOOL restricted; } cases[] = {
         {@"open-password-no-print.pdf", @"user", @"owner", NO, @"user", YES},
-        {@"open-password-no-print-owner.pdf", @"user", @"owner", NO, @"owner", NO},
         {@"no-open-password-no-print.pdf", nil, @"owner", NO, nil, YES},
         {@"open-password-print.pdf", @"user", @"owner", YES, @"user", NO},
         {@"plain.pdf", nil, nil, YES, nil, NO},
     };
     for (size_t k = 0; k < sizeof cases / sizeof cases[0]; k++) {
         NSString *path = Write(source, dir, cases[k].name, cases[k].user, cases[k].owner, cases[k].print);
-        PDFDocument *doc = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:path]];
         NSString *n = cases[k].name;
-        if (doc.isLocked) {
-            Check(TSPDFPrintableCopy(doc) == nil, [NSString stringWithFormat:@"%@: no copy while locked", n]);
-            [doc unlockWithPassword:cases[k].password];
+        NSString *printedPath = [dir stringByAppendingPathComponent:[@"printed-" stringByAppendingString:n]];
+        NSUInteger pages = 0, refused = 1;
+        PDFDocument *toPrint = nil;
+        @autoreleasepool {
+            PDFDocument *doc = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:path]];
+            if (doc.isLocked) {
+                Check(TSPDFPrintableDocument(doc) == nil, [NSString stringWithFormat:@"%@: nothing to print while locked", n]);
+                [doc unlockWithPassword:cases[k].password];
+            }
+            Check(!doc.isLocked && doc.allowsPrinting == !cases[k].restricted,
+                  [NSString stringWithFormat:@"%@: fixture: open, printing %@", n, cases[k].restricted ? @"not allowed" : @"allowed"]);
+            PDFDocument *printable = TSPDFPrintableDocument(doc);
+            if (!cases[k].restricted) {
+                Check(printable == doc, [NSString stringWithFormat:@"%@: printing allowed: the PDF prints itself", n]);
+            } else {
+                Check(printable != nil && printable != doc, [NSString stringWithFormat:@"%@: a copy to print", n]);
+                if (!printable) continue;
+                refused = PrintTo(doc, [dir stringByAppendingPathComponent:[@"refused-" stringByAppendingString:n]]);
+                Check(!printable.isEncrypted && printable.allowsPrinting, [NSString stringWithFormat:@"%@: the copy allows printing", n]);
+                Check(printable.pageCount == 2, [NSString stringWithFormat:@"%@: the copy has every page", n]);
+                PDFPage *a = [printable pageAtIndex:0], *b = [printable pageAtIndex:1];
+                Check(a.rotation == 90, [NSString stringWithFormat:@"%@: the first page stays turned 90 degrees (%ld)", n, (long)a.rotation]);
+                Check(NSEqualRects([a boundsForBox:kPDFDisplayBoxCropBox], NSMakeRect(20, 30, 380, 470))
+                      && NSEqualRects([a boundsForBox:kPDFDisplayBoxTrimBox], NSMakeRect(40, 50, 320, 400))
+                      && NSEqualRects([a boundsForBox:kPDFDisplayBoxMediaBox], NSMakeRect(10, 12, 400, 500)),
+                      [NSString stringWithFormat:@"%@: the boxes stay (crop %@)", n, NSStringFromRect([a boundsForBox:kPDFDisplayBoxCropBox])]);
+                Check(a.annotations.count == 0, [NSString stringWithFormat:@"%@: the annotations are drawn into the page, not kept apart", n]);
+                Check([printable.documentAttributes[PDFDocumentTitleAttribute] isEqual:@"Restricted sample"], [NSString stringWithFormat:@"%@: the title stays", n]);
+                Check([a.string containsString:@"First page words"] && [b.string containsString:@"Second page words"], [NSString stringWithFormat:@"%@: the text stays", n]);
+            }
+            toPrint = printable;
         }
-        Check(!doc.isLocked && doc.allowsPrinting == !cases[k].restricted,
-              [NSString stringWithFormat:@"%@: fixture: open, printing %@", n, cases[k].restricted ? @"not allowed" : @"allowed"]);
-        PDFDocument *copy = TSPDFPrintableCopy(doc);
-        if (!cases[k].restricted) {
-            Check(copy == nil, [NSString stringWithFormat:@"%@: printing allowed: printed as it is, no copy", n]);
-            continue;
-        }
-        Check(copy != nil, [NSString stringWithFormat:@"%@: a copy to print", n]);
-        if (!copy) continue;
-        Check(!copy.isEncrypted && copy.allowsPrinting, [NSString stringWithFormat:@"%@: the copy allows printing", n]);
-        Check(copy.pageCount == 2, [NSString stringWithFormat:@"%@: the copy has every page", n]);
-        PDFPage *a = [copy pageAtIndex:0], *b = [copy pageAtIndex:1];
-        Check(a.rotation == 90, [NSString stringWithFormat:@"%@: the first page stays turned 90 degrees (%ld)", n, (long)a.rotation]);
-        Check(NSEqualRects([a boundsForBox:kPDFDisplayBoxCropBox], NSMakeRect(20, 30, 360, 440))
-              && NSEqualRects([a boundsForBox:kPDFDisplayBoxTrimBox], NSMakeRect(40, 50, 320, 400))
-              && NSEqualRects([a boundsForBox:kPDFDisplayBoxMediaBox], NSMakeRect(0, 0, 400, 500)),
-              [NSString stringWithFormat:@"%@: the boxes stay (crop %@)", n, NSStringFromRect([a boundsForBox:kPDFDisplayBoxCropBox])]);
-        Check(b.annotations.count == 1 && [[(PDFAnnotation *)b.annotations.firstObject URL].absoluteString isEqual:@"https://example.com"],
-              [NSString stringWithFormat:@"%@: the link annotation stays", n]);
-        Check([copy.documentAttributes[PDFDocumentTitleAttribute] isEqual:@"Restricted sample"], [NSString stringWithFormat:@"%@: the title stays", n]);
-        Check([a.string containsString:@"First page words"] && [b.string containsString:@"Second page words"], [NSString stringWithFormat:@"%@: the text stays", n]);
-        NSUInteger pages = 0;
-        NSString *printed = PrintedText(copy, [dir stringByAppendingPathComponent:[@"printed-" stringByAppendingString:n]], &pages);
-        Check(pages == 2 && [printed containsString:@"First page words"] && [printed containsString:@"Second page words"],
-              [NSString stringWithFormat:@"%@: the print has both pages with their content (%lu pages)", n, (unsigned long)pages]);
-        NSUInteger refused = 0;
-        PrintedText(doc, [dir stringByAppendingPathComponent:[@"refused-" stringByAppendingString:n]], &refused);
-        Check(refused == 0, [NSString stringWithFormat:@"%@: fixture: PDFKit does not print the PDF itself", n]);
+        // The PDF opened is gone before the copy prints.
+        pages = toPrint ? PrintTo(toPrint, printedPath) : 0;
+        if (cases[k].restricted)
+            Check(refused == 0, [NSString stringWithFormat:@"%@: fixture: PDFKit does not print the PDF itself", n]);
+        NSArray *printed = Pixels(printedPath);
+        NSUInteger differing = Differing(printed, controlPixels);
+        Check(pages == 2 && differing == 0,
+              [NSString stringWithFormat:@"%@: the print is the control's, page for page and pixel for pixel, also with the PDF opened gone (%lu pages, %ld pixels differ)", n, (unsigned long)pages, (long)differing]);
     }
+    NoPrintPDF *blank = [NoPrintPDF new];
+    [blank insertPage:[PDFPage new] atIndex:0];
+    Check(TSPDFPrintableDocument(blank) == nil, @"a page the copy cannot draw: nothing to print");
+    // Preview › Page Box › MediaBox: the copy's CropBox set to its MediaBox, as for the PDF itself,
+    // prints as the control does; the copy also gives the image of the print view.
+    NSString *mediaControl = [dir stringByAppendingPathComponent:@"printed-media-control.pdf"], *mediaCopy = [dir stringByAppendingPathComponent:@"printed-media-copy.pdf"];
+    @autoreleasepool {
+        PDFDocument *owner = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:control]];
+        [owner unlockWithPassword:@"owner"];
+        PDFDocument *user = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:control]];
+        [user unlockWithPassword:@"user"];
+        PDFDocument *copy = TSPDFPrintableDocument(user);
+        for (PDFDocument *d in @[owner, copy ?: owner])
+            for (NSInteger i = 0; i < d.pageCount; i++)
+                [[d pageAtIndex:i] setBounds:[[d pageAtIndex:i] boundsForBox:kPDFDisplayBoxMediaBox] forBox:kPDFDisplayBoxCropBox];
+        NSData *data = copy.dataRepresentation;
+        Check(copy && data && [NSPDFImageRep imageRepWithData:data].pageCount == 2, @"MediaBox: the copy gives the image of the print view");
+        PrintTo(owner, mediaControl);
+        if (copy) PrintTo([[PDFDocument alloc] initWithData:data], mediaCopy);
+    }
+    NSUInteger mediaDiffering = Differing(Pixels(mediaCopy), Pixels(mediaControl));
+    Check(Pixels(mediaControl).count == 2 && mediaDiffering == 0, [NSString stringWithFormat:@"MediaBox: the copy, written and read again, prints as the control does (%ld pixels differ)", (long)mediaDiffering]);
+    StillLockedPDF *locked = [[StillLockedPDF alloc] initWithData:source.dataRepresentation];
+    Check(locked.pageCount == 2 && TSPDFPrintableDocument(locked) == nil, @"a PDF still locked: nothing to print, even with pages to read");
     return failures ? 1 : 0;
 }}
 '''
 
 MUTATIONS = {
-    'no-copy': ('TSPDFPrinting.m', 'if (document.isLocked || document.allowsPrinting || document.pageCount == 0)', 'if (1)'),
-    'copy-always': ('TSPDFPrinting.m', 'if (document.isLocked || document.allowsPrinting || document.pageCount == 0)', 'if (document.isLocked || document.pageCount == 0)'),
-    'locked-copy': ('TSPDFPrinting.m', 'if (document.isLocked || document.allowsPrinting || document.pageCount == 0)', 'if (document.allowsPrinting || document.pageCount == 0)'),
+    'no-copy': ('TSPDFPrinting.m', '    if (document.allowsPrinting)\n        return document;\n', '    return document;\n'),
+    'copy-always': ('TSPDFPrinting.m', '    if (document.allowsPrinting)\n        return document;\n', ''),
+    'locked-copy': ('TSPDFPrinting.m', 'if (document.isLocked || document.pageCount == 0)', 'if (document.pageCount == 0)'),
     'no-boxes': ('TSPDFPrinting.m', '            [to setBounds:[from boundsForBox:box] forBox:box];', '            ;'),
     'no-rotation': ('TSPDFPrinting.m', '        to.rotation = from.rotation;', ''),
-    'no-annotations': ('TSPDFPrinting.m', '            [to addAnnotation:[annotation copy]];', '            ;'),
+    'no-annotations': ('TSPDFPrinting.m', '            [annotation drawWithBox:kPDFDisplayBoxMediaBox inContext:context];', ''),
+    'annotation-place': ('TSPDFPrinting.m', 'CGContextConcatCTM(context, CGAffineTransformInvert([page transformForBox:kPDFDisplayBoxMediaBox]));', 'CGContextTranslateCTM(context, media.origin.x, media.origin.y);'),
     'no-title': ('TSPDFPrinting.m', '        copy.documentAttributes = document.documentAttributes;', '        ;'),
-    'print-path': ('TSDocument.m', 'PDFDocument *printable = TSPDFPrintableCopy(printDocument);', 'PDFDocument *printable = nil;'),
+    'incomplete': ('TSPDFPrinting.m', '        if (!pageRef) {\n            complete = NO;\n            break;\n        }', ''),
+    'print-path': ('TSDocument.m', 'PDFDocument *printable = TSPDFPrintableDocument(printDocument);', 'PDFDocument *printable = printDocument;'),
+    'fallback': ('TSDocument.m', 'if (printOperation == nil && (wasLocked || restricted))', 'if (printOperation == nil && wasLocked)'),
+    'no-refusal': ('TSDocument.m', '                if (!printable || (printable != printDocument && !printableRep)) {\n                    NSBeep();\n                    return;\n                }\n', ''),
 }
 
 def check_print_path(text):
-    """The Preview's print: the password sheet first, then the copy, then PDFKit's operation."""
+    """The Preview's print: the password sheet first, then the copy, then PDFKit's operation; no
+    print of such a PDF without the copy, and no fall back to the print view for it."""
     unlock = text.find('![self unlockPrintDocument:printDocument showingPrintPanel:flag]')
-    copy = text.find('PDFDocument *printable = TSPDFPrintableCopy(printDocument);')
+    copy = text.find('PDFDocument *printable = TSPDFPrintableDocument(printDocument);')
     operation = text.find('printOperation = printDocument ? TSPDFPrintOperation(printDocument')
+    view = text.find('printView = [[TSPrintView alloc] initWithImageRep: aRep];')
     body = text[copy:operation] if copy >= 0 else ''
-    ok = 0 <= unlock < copy < operation and 'printDocument = printable;' in body and 'aRep = printableRep;' in body
-    between = text[unlock:operation] if unlock >= 0 else ''
-    ok = ok and 'NSBeep()' not in between and '!printDocument.allowsPrinting' not in between
-    print('%s: the print takes the copy after the password sheet, and never refuses a PDF that does not allow printing' % ('ok' if ok else 'FAIL'))
+    ok = 0 <= unlock < copy < operation < view and 'BOOL restricted = printDocument && !printDocument.allowsPrinting;' in text[unlock:copy]
+    ok = ok and 'if (wasLocked || restricted) {' in text[unlock:copy] and 'printDocument = printable;' in body and 'aRep = printableRep;' in body
+    ok = ok and 'if (!printable || (printable != printDocument && !printableRep)) {\n                    NSBeep();\n                    return;' in body
+    ok = ok and 'if (printOperation == nil && (wasLocked || restricted))\n                return;' in text[operation:view]
+    print('%s: the print takes the copy after the password sheet, prints nothing without it, and never falls back to the print view for such a PDF' % ('ok' if ok else 'FAIL'))
     return ok
 
 with tempfile.TemporaryDirectory(prefix='texshop-pdf-print-restricted-') as td:
@@ -171,6 +283,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-pdf-print-restricted-') as td:
     env = dict(os.environ, HOME=str(t/'home'), TMPDIR=str(t/'tmp') + '/', CFFIXED_USER_HOME=str(t/'home'))
     result = subprocess.run([str(t/'probe'), str(t/'out')], env=env, text=True, capture_output=True)
     lines = result.stdout.splitlines()
+    if os.environ.get('KEEP_PRINTS'):
+        import shutil; shutil.copytree(t/'out', os.environ['KEEP_PRINTS'], dirs_exist_ok=True)
     path_ok = check_print_path(texts['TSDocument.m'])
     print('%d checks passed' % (sum(l.startswith('ok:') for l in lines) + path_ok))
     print(''.join(l + '\n' for l in lines if not l.startswith('ok:')), end='')

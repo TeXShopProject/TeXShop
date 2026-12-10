@@ -13,28 +13,47 @@ NSString * const TSPDFPrintScalingModeKey = @"PDFPrintScalingMode";
 // printing the source uses its NSPrintScalingFactor).
 static char TSPDFPrintChoicesKey;
 
-PDFDocument *TSPDFPrintableCopy(PDFDocument *document)
+PDFDocument *TSPDFPrintableDocument(PDFDocument *document)
 {
-    if (document.isLocked || document.allowsPrinting || document.pageCount == 0)
+    if (document.isLocked || document.pageCount == 0)
         return nil;
+    if (document.allowsPrinting)
+        return document;
     NSMutableData *data = [NSMutableData data];
     CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
     CGContextRef context = consumer ? CGPDFContextCreate(consumer, NULL, NULL) : NULL;
     CGDataConsumerRelease(consumer);
     if (!context)
         return nil;
-    for (NSInteger i = 0; i < document.pageCount; i++) {
-        CGPDFPageRef page = [document pageAtIndex:i].pageRef;
-        CGRect media = page ? CGPDFPageGetBoxRect(page, kCGPDFMediaBox) : CGRectZero;
+    BOOL complete = YES;
+    for (NSInteger i = 0; i < document.pageCount && complete; i++) {
+        PDFPage *page = [document pageAtIndex:i];
+        CGPDFPageRef pageRef = page.pageRef;
+        if (!pageRef) {
+            complete = NO;
+            break;
+        }
+        CGRect media = CGPDFPageGetBoxRect(pageRef, kCGPDFMediaBox);
         NSDictionary *info = @{(id)kCGPDFContextMediaBox: [NSData dataWithBytes:&media length:sizeof media]};
         CGPDFContextBeginPage(context, (__bridge CFDictionaryRef)info);
-        if (page)
-            CGContextDrawPDFPage(context, page);
+        CGContextDrawPDFPage(context, pageRef);
+        // The annotations are drawn into the page, as a print draws them: copied, they would
+        // lose their appearance once the PDF they come from is gone.
+        for (PDFAnnotation *annotation in page.annotations) {
+            if (!annotation.shouldPrint)
+                continue;
+            CGContextSaveGState(context);
+            // An annotation draws itself as the page is shown, from the corner of the box and
+            // turned by the page's rotation; here it goes back into the page's own space.
+            CGContextConcatCTM(context, CGAffineTransformInvert([page transformForBox:kPDFDisplayBoxMediaBox]));
+            [annotation drawWithBox:kPDFDisplayBoxMediaBox inContext:context];
+            CGContextRestoreGState(context);
+        }
         CGPDFContextEndPage(context);
     }
     CGPDFContextClose(context);
     CGContextRelease(context);
-    PDFDocument *copy = [[PDFDocument alloc] initWithData:data];
+    PDFDocument *copy = complete ? [[PDFDocument alloc] initWithData:data] : nil;
     if (copy.pageCount != document.pageCount)
         return nil;
     for (NSInteger i = 0; i < document.pageCount; i++) {
@@ -42,8 +61,6 @@ PDFDocument *TSPDFPrintableCopy(PDFDocument *document)
         for (PDFDisplayBox box = kPDFDisplayBoxCropBox; box <= kPDFDisplayBoxArtBox; box++)
             [to setBounds:[from boundsForBox:box] forBox:box];
         to.rotation = from.rotation;
-        for (PDFAnnotation *annotation in from.annotations)
-            [to addAnnotation:[annotation copy]];
     }
     if (document.documentAttributes)
         copy.documentAttributes = document.documentAttributes;
