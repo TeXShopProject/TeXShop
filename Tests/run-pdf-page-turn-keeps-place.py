@@ -28,15 +28,16 @@ did; 'never-reveal' leaves the top of the page in continuous display under the t
 the top of the page, which moves on a taller page; 'pdf-top' takes the top of the page in
 its own coordinates, the bottom as shown on a page turned round; 'any-side' compares the
 point at the middle also when it went from the left page of a spread to the right one;
-'parity' takes pages an even number apart for the same side, which a cover shown alone
-is not.
+'parity' takes the side of the spread from the number of the page, which a cover shown
+alone and the right-to-left order change.
 
 A last case in double page display, on this system's PDFKit: the point at the middle moves
 from the left page of a spread to the right page of the next one, where by chance it has
 the same coordinates; the place was not kept, and the top of the new spread, which PDFKit
 left above the band, shows below it (pages and place as Codex found them, macOS 27.2).
-And with the cover shown alone (displaysAsBook), a turn from the cover to the left page
-of the next spread that keeps the point at the middle keeps the place.
+And with the cover shown alone (displaysAsBook), a turn from the cover to the page of the
+next spread in the same column (the second page from left to right, the third from right to
+left) that keeps the point at the middle keeps the place.
 """
 import argparse
 import os
@@ -70,13 +71,13 @@ elif args.mutation == 'all-modes':
     mutate('BOOL paginated = self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp;\n    // The place',
            'BOOL paginated = YES;\n    // The place')
 elif args.mutation == 'top-only':
-    mutate(' ||\n            (samePage && hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) * fmax(self.scaleFactor, 0.01) < 1))', ')')
+    mutate(' ||\n            (sameColumn && hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) * fmax(self.scaleFactor, 0.01) < 1))', ')')
 elif args.mutation == 'any-side':
-    mutate('(samePage && hypot(', '(hypot(')
+    mutate('(sameColumn && hypot(', '(hypot(')
 elif args.mutation == 'parity':
-    mutate('''BOOL samePage = (NSInteger)middlePageAfter - (NSInteger)middlePageBefore ==
-            (NSInteger)spread(pageAfter) - (NSInteger)spread(pageBefore);''',
-           'BOOL samePage = self.displayMode != kPDFDisplayTwoUp || (middlePageAfter - middlePageBefore) % 2 == 0;')
+    # The count of pages that the third and fourth audits found wrong for a cover shown alone.
+    mutate('BOOL sameColumn = fabs(columnAfter - columnBefore) < 1;',
+           'BOOL sameColumn = self.displayMode != kPDFDisplayTwoUp || ((NSInteger)[self.document indexForPage:self.currentPage] % 2) == 0;')
 elif args.mutation == 'pdf-top':
     mutate('return [self convertPoint:NSMakePoint(NSMidX(shown), NSMaxY(shown)) toPage:page];',
            'return NSMakePoint(0, NSMaxY([page boundsForBox:self.displayBox]));')
@@ -298,8 +299,8 @@ int main(void) { @autoreleasepool {
         view.document = nil;
         [window close];
     }
-    // The cover shown alone to the left page of the next spread.
-    {
+    // The cover shown alone to the page in the same column of the next spread.
+    for (NSNumber *rtl in @[@NO, @YES]) {
         NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 600)
             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
             backing:NSBackingStoreBuffered defer:NO];
@@ -315,7 +316,8 @@ int main(void) { @autoreleasepool {
             [image lockFocus]; [NSColor.whiteColor setFill]; NSRectFill((NSRect){NSZeroPoint, size}); [image unlockFocus];
             [pdf insertPage:[[PDFPage alloc] initWithImage:image] atIndex:n];
         }
-        view.document = pdf; view.displayMode = kPDFDisplayTwoUp; view.displaysAsBook = YES; view.scaleFactor = 1.5;
+        view.document = pdf; view.displayMode = kPDFDisplayTwoUp; view.displaysAsBook = YES; view.displaysRTL = rtl.boolValue; view.scaleFactor = 1.5;
+        NSUInteger column = rtl.boolValue ? 2 : 1;
         [TSPreviewScrollerKeeper installInView:view];
         pump(.1);
         void (^place)(void) = ^{
@@ -330,7 +332,7 @@ int main(void) { @autoreleasepool {
         NSPoint middleBefore = Middle(view, &middlePageBefore);
         [view keepHorizontalPositionDuring:^{ [view plainTurn:YES]; }]; pump(.05);
         NSPoint middleAfter = Middle(view, &middlePageAfter);
-        BOOL fixture = middlePageBefore == 0 && middlePageAfter == 1 &&
+        BOOL fixture = middlePageBefore == 0 && middlePageAfter == column &&
             hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) < 1;
         if (@available(macOS 27.0, *))
             check(fixture, [NSString stringWithFormat:@"Fixture: PDFKit keeps the middle from the cover to page %lu at %.2f,%.2f -> %.2f,%.2f",
@@ -339,9 +341,9 @@ int main(void) { @autoreleasepool {
         [view goToNextPage:nil]; pump(.05);
         NSPoint middleTurned = Middle(view, &middlePageAfter);
         if (fixture)
-            check(middlePageAfter == 1 && hypot(middleTurned.x - middleBefore.x, middleTurned.y - middleBefore.y) < 1,
-                  [NSString stringWithFormat:@"from the cover to the left page of the next spread the kept place stays (%.2f,%.2f -> %.2f,%.2f)",
-                   middleBefore.x, middleBefore.y, middleTurned.x, middleTurned.y]);
+            check(middlePageAfter == column && hypot(middleTurned.x - middleBefore.x, middleTurned.y - middleBefore.y) < 1,
+                  [NSString stringWithFormat:@"from the cover to the next spread the kept place stays (%@, %.2f,%.2f -> %.2f,%.2f)",
+                   rtl.boolValue ? @"right to left" : @"left to right", middleBefore.x, middleBefore.y, middleTurned.x, middleTurned.y]);
         view.document = nil;
         [window close];
     }

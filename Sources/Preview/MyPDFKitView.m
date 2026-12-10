@@ -3197,41 +3197,34 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     BOOL paginated = self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp;
     // The place: the top of the page in view as it is shown, in the window, and the point of a page
     // at the middle of the view. macOS 26 keeps the first on a page turned round, the second on a
-    // page of another height. The point is on the page that the turn took the place to: in double
-    // page display the one as far on as the spread, counted as stepPageForward:sender: does.
-    NSUInteger (^spread)(NSUInteger) = ^NSUInteger(NSUInteger index) {
-        if (self.displayMode != kPDFDisplayTwoUp)
-            return index;
-        NSUInteger offset = self.displaysAsBook ? 1 : 0;
-        return index < offset ? 0 : offset + (index - offset) / 2 * 2;
-    };
-    BOOL (^place)(CGFloat *, NSPoint *, NSUInteger *, NSUInteger *) =
-        ^BOOL(CGFloat *top, NSPoint *middle, NSUInteger *middlePage, NSUInteger *currentPage) {
+    // page of another height. The point counts only on a page in the same column of the document,
+    // as a turn from a left page to the left page of the next spread keeps it: a point on the other
+    // side of a spread, where it may have the same coordinates by chance, is another place.
+    BOOL (^place)(CGFloat *, NSPoint *, CGFloat *) = ^BOOL(CGFloat *top, NSPoint *middle, CGFloat *column) {
         PDFPage *page = self.currentPage;
-        NSClipView *clip = self.documentView.enclosingScrollView.contentView;
+        NSView *documentView = self.documentView;
+        NSClipView *clip = documentView.enclosingScrollView.contentView;
         if (!page || !self.window || !clip || NSIsEmptyRect(clip.bounds))
             return NO;
-        *currentPage = [self.document indexForPage:page];
         *top = NSMaxY([self convertRect:[self convertRect:[page boundsForBox:self.displayBox] fromPage:page] toView:nil]);
         NSPoint point = [self convertPoint:NSMakePoint(NSMidX(clip.bounds), NSMidY(clip.bounds)) fromView:clip];
         PDFPage *pageInMiddle = [self pageForPoint:point nearest:YES];
         if (!pageInMiddle)
             return NO;
         *middle = [self convertPoint:point toPage:pageInMiddle];
-        *middlePage = [self.document indexForPage:pageInMiddle];
-        return *middlePage != NSNotFound && *currentPage != NSNotFound;
+        NSRect shown = [self convertRect:[pageInMiddle boundsForBox:self.displayBox] fromPage:pageInMiddle];
+        *column = NSMinX([self convertRect:shown toView:nil]) - NSMinX([documentView convertRect:documentView.bounds toView:nil]);
+        return YES;
     };
-    CGFloat topBefore = 0, topAfter = 0;
+    CGFloat topBefore = 0, topAfter = 0, columnBefore = 0, columnAfter = 0;
     NSPoint middleBefore = NSZeroPoint, middleAfter = NSZeroPoint;
-    NSUInteger middlePageBefore = 0, middlePageAfter = 0, pageBefore = 0, pageAfter = 0;
-    BOOL known = paginated && place(&topBefore, &middleBefore, &middlePageBefore, &pageBefore);
+    BOOL known = paginated && place(&topBefore, &middleBefore, &columnBefore);
     [self keepHorizontalPositionDuring:turn];
     // PDFKit keeps it to the pixel: half a point apart on macOS 26.
-    if (known && place(&topAfter, &middleAfter, &middlePageAfter, &pageAfter)) {
-        BOOL samePage = (NSInteger)middlePageAfter - (NSInteger)middlePageBefore ==
-            (NSInteger)spread(pageAfter) - (NSInteger)spread(pageBefore);
+    if (known && place(&topAfter, &middleAfter, &columnAfter)) {
+        BOOL sameColumn = fabs(columnAfter - columnBefore) < 1;
         if (fabs(topAfter - topBefore) < 1 ||
-            (samePage && hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) * fmax(self.scaleFactor, 0.01) < 1))
+            (sameColumn && hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) * fmax(self.scaleFactor, 0.01) < 1))
             return;
     }
     [self revealCurrentPageBelowToolbar];
