@@ -105,13 +105,23 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
     // The popup was brought into view because its page was no longer shown; _placePage and
     // _placeOnPage still hold the place it goes back to once its page is shown again (#35).
     BOOL _awayFromPlace;
+    // The box of the pages the popup shows, as its preview shows them (Preview › Page Box).
+    PDFDisplayBox _box;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame image:(NSImage *)image source:(NSRect)source
                      pageSize:(NSSize)pageSize page:(PDFPage *)page
                     transform:(CGAffineTransform)transform
 {
-    if ((self = [self initWithFrame:frame image:image source:source pageSize:pageSize pages:@[] pageRects:NULL]) && page) {
+    return [self initWithFrame:frame image:image source:source pageSize:pageSize page:page transform:transform
+                           box:kPDFDisplayBoxCropBox];
+}
+
+- (instancetype)initWithFrame:(NSRect)frame image:(NSImage *)image source:(NSRect)source
+                     pageSize:(NSSize)pageSize page:(PDFPage *)page
+                    transform:(CGAffineTransform)transform box:(PDFDisplayBox)box
+{
+    if ((self = [self initWithFrame:frame image:image source:source pageSize:pageSize pages:@[] pageRects:NULL box:box]) && page) {
         _pages[0] = page;
         _pageRects[0] = NSMakeRect(0, 0, pageSize.width, pageSize.height);
         _transforms[0] = transform;
@@ -124,17 +134,26 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
                      pageSize:(NSSize)pageSize pages:(NSArray<PDFPage *> *)pages
                     pageRects:(const NSRect *)pageRects
 {
+    return [self initWithFrame:frame image:image source:source pageSize:pageSize pages:pages pageRects:pageRects
+                           box:kPDFDisplayBoxCropBox];
+}
+
+- (instancetype)initWithFrame:(NSRect)frame image:(NSImage *)image source:(NSRect)source
+                     pageSize:(NSSize)pageSize pages:(NSArray<PDFPage *> *)pages
+                    pageRects:(const NSRect *)pageRects box:(PDFDisplayBox)box
+{
     if ((self = [super initWithFrame:frame])) {
         _image = image;
         _source = source;
         _pageSize = pageSize;
+        _box = box;
         for (PDFPage *page in pages) {
             if (_pageCount == TSLinkPreviewMaximumPages || !page.pageRef) break;
             NSRect rect = pageRects[_pageCount];
             CGPDFPageRef reference = page.pageRef;
             _pages[_pageCount] = page;
             _pageRects[_pageCount] = rect;
-            _transforms[_pageCount] = CGPDFPageGetDrawingTransform(reference, kCGPDFCropBox, NSRectToCGRect(rect), 0, true);
+            _transforms[_pageCount] = CGPDFPageGetDrawingTransform(reference, (CGPDFBox)_box, NSRectToCGRect(rect), 0, true);
             _pageCount++;
         }
         // The image draws its whole page; only the part inside the popup may be seen (#21).
@@ -235,7 +254,7 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
             CGContextFillRect(cg, rect);
         }
         CGContextClipToRect(cg, rect);
-        CGContextConcatCTM(cg, CGPDFPageGetDrawingTransform(reference, kCGPDFCropBox, rect, 0, true));
+        CGContextConcatCTM(cg, CGPDFPageGetDrawingTransform(reference, (CGPDFBox)_box, rect, 0, true));
         CGContextDrawPDFPage(cg, reference);
         CGContextRestoreGState(cg);
     }
@@ -510,7 +529,7 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
 - (TSLinkPreviewView *)copyWithFrame:(NSRect)frame
 {
     TSLinkPreviewView *copy = [[TSLinkPreviewView alloc] initWithFrame:frame image:_image source:_source
-                                                               pageSize:_pageSize pages:@[] pageRects:NULL];
+                                                               pageSize:_pageSize pages:@[] pageRects:NULL box:_box];
     for (NSUInteger i = 0; i < _pageCount; i++) {
         copy->_pages[i] = _pages[i];
         copy->_pageRects[i] = _pageRects[i];
@@ -520,6 +539,105 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
     copy->_selection = _selection;
     copy.pageLabel = self.pageLabel;
     return copy;
+}
+
+// The popup's pages laid out in box as when it first appears (the linked page, or it above the
+// next one), and the part in view there: of the same size, and with its point that was the top
+// left corner of the part of the page it showed most of at the same distance from its top left
+// corner, that point moved into box. Smaller, keeping its proportions, only where the pages are
+// smaller than it. Then moved, as little as it takes, into the pages, and so that the page keeps a
+// part in view that the rounded corners and the edge of the popup leave whole. NO when a page
+// has no box.
+- (BOOL)layoutInBox:(PDFDisplayBox)box rects:(NSRect *)rects transforms:(CGAffineTransform *)transforms
+               size:(NSSize *)size source:(NSRect *)source
+{
+    if (!_pageCount) return NO;
+    NSSize sizes[TSLinkPreviewMaximumPages];
+    for (NSUInteger i = 0; i < _pageCount; i++)
+        if (!TSLinkPreviewPageGeometryInBox(_pages[i], box, &sizes[i], &transforms[i])) return NO;
+    if (_pageCount == 2)
+        *size = TSLinkPreviewStrip(sizes[0], sizes[1], &rects[0], &rects[1]);
+    else {
+        *size = sizes[0];
+        rects[0] = NSMakeRect(0, 0, size->width, size->height);
+    }
+    for (NSUInteger i = 0; i < _pageCount; i++)
+        transforms[i] = CGPDFPageGetDrawingTransform(_pages[i].pageRef, (CGPDFBox)box, NSRectToCGRect(rects[i]), 0, true);
+    // The page the part in view shows most of, or the nearest one.
+    NSUInteger anchor = 0;
+    CGFloat nearest = CGFLOAT_MAX;
+    for (NSUInteger i = 0; i < _pageCount; i++) {
+        NSRect shared = NSIntersectionRect(_source, _pageRects[i]);
+        CGFloat distance = !NSIsEmptyRect(shared) ? -NSWidth(shared) * NSHeight(shared)
+            : hypot(MAX(MAX(NSMinX(_pageRects[i]) - NSMidX(_source), NSMidX(_source) - NSMaxX(_pageRects[i])), 0),
+                    MAX(MAX(NSMinY(_pageRects[i]) - NSMidY(_source), NSMidY(_source) - NSMaxY(_pageRects[i])), 0));
+        if (distance < nearest) { nearest = distance; anchor = i; }
+    }
+    NSRect shown = NSIntersectionRect(_source, _pageRects[anchor]);
+    NSPoint corner = !NSIsEmptyRect(shown) ? NSMakePoint(NSMinX(shown), NSMaxY(shown))
+        : NSMakePoint(TSLinkPreviewClamp(NSMinX(_source), NSMinX(_pageRects[anchor]), NSMaxX(_pageRects[anchor])),
+                      TSLinkPreviewClamp(NSMaxY(_source), NSMinY(_pageRects[anchor]), NSMaxY(_pageRects[anchor])));
+    NSSize offset = NSMakeSize(NSMinX(_source) - corner.x, NSMaxY(_source) - corner.y);
+    CGPoint onPage = CGPointApplyAffineTransform(NSPointToCGPoint(corner), CGAffineTransformInvert(_transforms[anchor]));
+    CGPoint moved = CGPointApplyAffineTransform(onPage, transforms[anchor]);
+    // The page in the image is its box, also turned round: a point outside the box goes to the
+    // nearest point of the box.
+    moved.x = TSLinkPreviewClamp(moved.x, NSMinX(rects[anchor]), NSMaxX(rects[anchor]));
+    moved.y = TSLinkPreviewClamp(moved.y, NSMinY(rects[anchor]), NSMaxY(rects[anchor]));
+    CGFloat scale = MIN(1, MIN(size->width / NSWidth(_source), size->height / NSHeight(_source)));
+    if (!(scale > 0) || !isfinite(scale)) return NO;
+    NSRect part = NSMakeRect(0, 0, NSWidth(_source) * scale, NSHeight(_source) * scale);
+    part.origin.x = moved.x + offset.width * scale;
+    part.origin.y = moved.y + offset.height * scale - NSHeight(part);
+    part.origin.x = TSLinkPreviewClamp(NSMinX(part), 0, size->width - NSWidth(part));
+    part.origin.y = TSLinkPreviewClamp(NSMinY(part), 0, size->height - NSHeight(part));
+    // The part the rounded corners and the edge leave whole, in image units, should share with the
+    // page at least a pixel each way, or all of the page where it is narrower.
+    NSRect bounds = self.bounds;
+    CGFloat perUnit = NSWidth(bounds) > 0 ? NSWidth(part) / NSWidth(bounds) : 0;
+    if (perUnit > 0) {
+        CGFloat inset = (TSLinkPreviewCornerRadius + MAX(TSLinkPreviewEdgeWidth, [self unitsPerPixel])) * perUnit;
+        CGFloat pixel = [self unitsPerPixel] * perUnit;
+        NSRect whole = NSInsetRect(part, inset, inset), page = rects[anchor];
+        if (NSWidth(whole) > 0 && NSHeight(whole) > 0) {
+            CGFloat needX = MIN(pixel, NSWidth(page)), needY = MIN(pixel, NSHeight(page));
+            CGFloat dx = 0, dy = 0;
+            if (NSMaxX(whole) < NSMinX(page) + needX) dx = NSMinX(page) + needX - NSMaxX(whole);
+            else if (NSMinX(whole) > NSMaxX(page) - needX) dx = NSMaxX(page) - needX - NSMinX(whole);
+            if (NSMaxY(whole) < NSMinY(page) + needY) dy = NSMinY(page) + needY - NSMaxY(whole);
+            else if (NSMinY(whole) > NSMaxY(page) - needY) dy = NSMaxY(page) - needY - NSMinY(whole);
+            part.origin.x = TSLinkPreviewClamp(NSMinX(part) + dx, 0, size->width - NSWidth(part));
+            part.origin.y = TSLinkPreviewClamp(NSMinY(part) + dy, 0, size->height - NSHeight(part));
+        }
+    }
+    *source = part;
+    return YES;
+}
+
+- (PDFDisplayBox)displayBox
+{
+    return _box;
+}
+
+- (void)showBox:(PDFDisplayBox)box
+{
+    if (box == _box || !_pageCount) return;
+    NSRect rects[TSLinkPreviewMaximumPages];
+    CGAffineTransform transforms[TSLinkPreviewMaximumPages];
+    NSSize size;
+    NSRect source;
+    if (![self layoutInBox:box rects:rects transforms:transforms size:&size source:&source]) return;
+    NSMutableArray<PDFPage *> *pages = [NSMutableArray array];
+    for (NSUInteger i = 0; i < _pageCount; i++) {
+        [pages addObject:_pages[i]];
+        _pageRects[i] = rects[i];
+        _transforms[i] = transforms[i];
+    }
+    _box = box;
+    _pageSize = size;
+    _source = source;
+    _image = _pageCount == 2 ? TSLinkPreviewStripImageInBox(pages, rects, size, box) : TSLinkPreviewImageInBox(_pages[0], box, size);
+    [self setNeedsDisplay:YES];
 }
 
 - (void)encodeContentWithCoder:(NSCoder *)coder prefix:(NSString *)prefix
@@ -533,34 +651,43 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
         [indices addObject:@(index)];
     }
     [coder encodeObject:indices forKey:[prefix stringByAppendingString:@"Pages"]];
+    // A popup is restored in CropBox (linkPreviewWithCoder:), so the part in view is written as it
+    // would be shown in CropBox, in the same values as before.
+    NSRect pageRects[TSLinkPreviewMaximumPages], source = _source;
+    for (NSUInteger i = 0; i < _pageCount; i++) pageRects[i] = _pageRects[i];
+    if (_box != kPDFDisplayBoxCropBox) {
+        CGAffineTransform transforms[TSLinkPreviewMaximumPages];
+        NSSize size;
+        if (![self layoutInBox:kPDFDisplayBoxCropBox rects:pageRects transforms:transforms size:&size source:&source]) return;
+    }
     // The part in view, from the corner of the page it shows most of: the linked page, or the next
     // one when it was scrolled there. That keeps it when the next page is gone or the pages change
     // size; the size of the whole image tells whether they did.
     NSUInteger anchor = 0;
     CGFloat nearest = CGFLOAT_MAX;
     for (NSUInteger i = 0; i < _pageCount; i++) {
-        CGFloat shared = NSWidth(NSIntersectionRect(_source, _pageRects[i])) * NSHeight(NSIntersectionRect(_source, _pageRects[i]));
+        CGFloat shared = NSWidth(NSIntersectionRect(source, pageRects[i])) * NSHeight(NSIntersectionRect(source, pageRects[i]));
         CGFloat distance = shared > 0 ? -shared
-            : hypot(MAX(MAX(NSMinX(_pageRects[i]) - NSMidX(_source), NSMidX(_source) - NSMaxX(_pageRects[i])), 0),
-                    MAX(MAX(NSMinY(_pageRects[i]) - NSMidY(_source), NSMidY(_source) - NSMaxY(_pageRects[i])), 0));
+            : hypot(MAX(MAX(NSMinX(pageRects[i]) - NSMidX(source), NSMidX(source) - NSMaxX(pageRects[i])), 0),
+                    MAX(MAX(NSMinY(pageRects[i]) - NSMidY(source), NSMidY(source) - NSMaxY(pageRects[i])), 0));
         if (distance < nearest) {
             nearest = distance;
             anchor = i;
         }
     }
     [coder encodeInteger:(NSInteger)anchor forKey:[prefix stringByAppendingString:@"SourcePage"]];
-    [coder encodeRect:NSOffsetRect(_source, -NSMinX(_pageRects[anchor]), -NSMinY(_pageRects[anchor]))
+    [coder encodeRect:NSOffsetRect(source, -NSMinX(pageRects[anchor]), -NSMinY(pageRects[anchor]))
                forKey:[prefix stringByAppendingString:@"SourceOnPage"]];
     // The size of each page, which tells whether the pages changed: the whole image can keep its
     // size when only one of them does.
     for (NSUInteger i = 0; i < _pageCount; i++)
-        [coder encodeSize:_pageRects[i].size forKey:[prefix stringByAppendingFormat:@"PageSize%lu", (unsigned long)i]];
+        [coder encodeSize:pageRects[i].size forKey:[prefix stringByAppendingFormat:@"PageSize%lu", (unsigned long)i]];
     // Whether the part in view lay within that page from top to bottom, or went on across the gap;
     // then its height is kept from the gap, the top of the next page, which it straddles.
-    BOOL within = NSMinY(_source) >= NSMinY(_pageRects[anchor]) - 0.5 && NSMaxY(_source) <= NSMaxY(_pageRects[anchor]) + 0.5;
+    BOOL within = NSMinY(source) >= NSMinY(pageRects[anchor]) - 0.5 && NSMaxY(source) <= NSMaxY(pageRects[anchor]) + 0.5;
     [coder encodeBool:within forKey:[prefix stringByAppendingString:@"SourceWithinPage"]];
     if (!within && _pageCount == 2)
-        [coder encodeDouble:NSMinY(_source) - NSMaxY(_pageRects[1]) forKey:[prefix stringByAppendingString:@"SourceFromGap"]];
+        [coder encodeDouble:NSMinY(source) - NSMaxY(pageRects[1]) forKey:[prefix stringByAppendingString:@"SourceFromGap"]];
     if (self.pageLabel)
         [coder encodeObject:self.pageLabel forKey:[prefix stringByAppendingString:@"Label"]];
 }

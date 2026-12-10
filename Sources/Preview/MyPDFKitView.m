@@ -3804,6 +3804,8 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     self.pageBoxPendingAnchor = pending;
     [self endKeepingPinnedLinkPreviewOnPage:keepsPopup];
     [self updateBoxOutlines];
+    // A pinned popup stays where it is and shows its pages in the new box, at the same place on them.
+    [pinnedLinkPreview showBox:self.displayBox];
     [pinnedLinkPreview setNeedsDisplay:YES];
     [self.myDocument updatePreviewLayoutControls];
 }
@@ -6139,7 +6141,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
             linkedPage = [theDestination page];
             NSSize imageSize;
             CGAffineTransform pageTransform;
-            if (!TSLinkPreviewPageGeometry(linkedPage, &imageSize, &pageTransform)) {
+            if (!TSLinkPreviewPageGeometryInBox(linkedPage, self.displayBox, &imageSize, &pageTransform)) {
                 self.handlingLink = 0;
                 return;
             }
@@ -6176,7 +6178,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
             CGAffineTransform nextTransform;
             if (keepSide && linkedIndex != NSNotFound && linkedIndex + 1 < linkedDocument.pageCount) {
                 nextPage = [linkedDocument pageAtIndex:linkedIndex + 1];
-                if (!TSLinkPreviewPageGeometry(nextPage, &nextSize, &nextTransform)) nextPage = nil;
+                if (!TSLinkPreviewPageGeometryInBox(nextPage, self.displayBox, &nextSize, &nextTransform)) nextPage = nil;
             }
             NSSize previewSize = imageSize;
             NSRect pageRects[2] = {NSMakeRect(0, 0, imageSize.width, imageSize.height), NSZeroRect};
@@ -6196,8 +6198,9 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
                 return;
             }
             NSArray<PDFPage *> *previewPages = nextPage ? @[linkedPage, nextPage] : @[linkedPage];
-            NSImage *myImageNew = nextPage ? TSLinkPreviewStripImage(previewPages, pageRects, previewSize)
-                                           : TSLinkPreviewImage(linkedPage, imageSize);
+            // The pages in the box the Preview shows (Preview › Page Box).
+            NSImage *myImageNew = nextPage ? TSLinkPreviewStripImageInBox(previewPages, pageRects, previewSize, self.displayBox)
+                                           : TSLinkPreviewImageInBox(linkedPage, self.displayBox, imageSize);
             if (!myImageNew) { self.handlingLink = 0; return; }
             if (self.overView) {
                 [self.overView removeFromSuperview];
@@ -6206,7 +6209,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
             [linkPreview removeFromSuperview];
             linkPreview = [[TSLinkPreviewView alloc] initWithFrame:bRect image:myImageNew source:aRect
                                                           pageSize:previewSize pages:previewPages
-                                                         pageRects:pageRects];
+                                                         pageRects:pageRects box:self.displayBox];
             // Settings can leave out the page number in the corner (#14).
             if (linkedPage.label.length && [SUD boolForKey: LinkPopupPageLabelKey])
                 linkPreview.pageLabel = [NSString stringWithFormat:NSLocalizedString(@"Page %@",
@@ -6361,6 +6364,9 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
     NSView *documentView = self.documentView;
     if (!preview || !documentView || [self hasPinnedLinkPreview]) return NO;
     if (self.handlingLink) [self killTransientLinkPreview];
+    // A popup from the other view of Switch Views, another part or a former launch shows the box this
+    // view shows, at the same place on its pages.
+    [preview showBox:self.displayBox];
     pinnedLinkPreview = preview;
     __weak MyPDFKitView *weakView = self;
     pinnedLinkPreview.usesHandTool = ^BOOL {

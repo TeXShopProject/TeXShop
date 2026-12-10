@@ -4,24 +4,32 @@
 #import <PDFKit/PDFKit.h>
 #import <math.h>
 
-// Both the image and the link destination use this normalized, rotated CropBox.
-static inline BOOL TSLinkPreviewPageGeometry(PDFPage *page, NSSize *size,
-                                             CGAffineTransform *transform)
+// Both the image and the link destination use this normalized, rotated box of the page: the box
+// the Preview shows (Preview › Page Box). Core Graphics takes a box a page does not define as
+// PDFKit shows it, and cuts it to the MediaBox, as PDFKit does.
+static inline BOOL TSLinkPreviewPageGeometryInBox(PDFPage *page, PDFDisplayBox displayBox, NSSize *size,
+                                                  CGAffineTransform *transform)
 {
     CGPDFPageRef reference = page.pageRef;
     if (!reference) return NO;
-    CGRect box = CGPDFPageGetBoxRect(reference, kCGPDFCropBox);
+    CGPDFBox cgBox = (CGPDFBox)displayBox;
+    CGRect box = CGPDFPageGetBoxRect(reference, cgBox);
     if (CGRectIsEmpty(box) || CGRectIsInfinite(box) || CGRectIsNull(box)) return NO;
     NSInteger rotation = ((CGPDFPageGetRotationAngle(reference) % 360) + 360) % 360;
     *size = NSMakeSize(box.size.width, box.size.height);
     if (rotation == 90 || rotation == 270)
         *size = NSMakeSize(box.size.height, box.size.width);
-    *transform = CGPDFPageGetDrawingTransform(reference, kCGPDFCropBox,
+    *transform = CGPDFPageGetDrawingTransform(reference, cgBox,
                                              CGRectMake(0, 0, size->width, size->height), 0, true);
     return YES;
 }
 
-static inline NSImage *TSLinkPreviewImage(PDFPage *page, NSSize size)
+static inline BOOL TSLinkPreviewPageGeometry(PDFPage *page, NSSize *size, CGAffineTransform *transform)
+{
+    return TSLinkPreviewPageGeometryInBox(page, kPDFDisplayBoxCropBox, size, transform);
+}
+
+static inline NSImage *TSLinkPreviewImageInBox(PDFPage *page, PDFDisplayBox displayBox, NSSize size)
 {
     return [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect destination) {
         CGContextRef context = NSGraphicsContext.currentContext.CGContext;
@@ -29,12 +37,17 @@ static inline NSImage *TSLinkPreviewImage(PDFPage *page, NSSize size)
         if (!context || !reference) return NO;
         CGContextSaveGState(context);
         CGContextClipToRect(context, NSRectToCGRect(destination));
-        CGContextConcatCTM(context, CGPDFPageGetDrawingTransform(reference, kCGPDFCropBox,
+        CGContextConcatCTM(context, CGPDFPageGetDrawingTransform(reference, (CGPDFBox)displayBox,
                                              NSRectToCGRect(destination), 0, true));
         CGContextDrawPDFPage(context, reference);
         CGContextRestoreGState(context);
         return YES;
     }];
+}
+
+static inline NSImage *TSLinkPreviewImage(PDFPage *page, NSSize size)
+{
+    return TSLinkPreviewImageInBox(page, kPDFDisplayBoxCropBox, size);
 }
 
 static inline NSPoint TSLinkPreviewDestinationPoint(NSPoint point, NSSize size,
@@ -159,8 +172,10 @@ static inline NSSize TSLinkPreviewStrip(NSSize first, NSSize second, NSRect *fir
     return NSMakeSize(width, NSMaxY(*firstRect));
 }
 
-// The pages drawn at their rectangles in an image of `size`, on the gray of the gap.
-static inline NSImage *TSLinkPreviewStripImage(NSArray<PDFPage *> *pages, const NSRect *rects, NSSize size)
+// The pages drawn at their rectangles in an image of `size`, on the gray of the gap, each in the
+// box displayBox.
+static inline NSImage *TSLinkPreviewStripImageInBox(NSArray<PDFPage *> *pages, const NSRect *rects, NSSize size,
+                                                    PDFDisplayBox displayBox)
 {
     NSUInteger count = pages.count;
     NSMutableArray<NSValue *> *places = [NSMutableArray array];
@@ -178,12 +193,17 @@ static inline NSImage *TSLinkPreviewStripImage(NSArray<PDFPage *> *pages, const 
             CGContextSetGrayFillColor(context, 1, 1);
             CGContextFillRect(context, rect);
             CGContextClipToRect(context, rect);
-            CGContextConcatCTM(context, CGPDFPageGetDrawingTransform(reference, kCGPDFCropBox, rect, 0, true));
+            CGContextConcatCTM(context, CGPDFPageGetDrawingTransform(reference, (CGPDFBox)displayBox, rect, 0, true));
             CGContextDrawPDFPage(context, reference);
             CGContextRestoreGState(context);
         }
         return YES;
     }];
+}
+
+static inline NSImage *TSLinkPreviewStripImage(NSArray<PDFPage *> *pages, const NSRect *rects, NSSize size)
+{
+    return TSLinkPreviewStripImageInBox(pages, rects, size, kPDFDisplayBoxCropBox);
 }
 
 // The popup appears below the cursor, or above it when `above` (Shift) is set. When it does not

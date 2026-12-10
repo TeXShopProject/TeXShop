@@ -17,6 +17,19 @@
                      pageSize:(NSSize)pageSize pages:(NSArray<PDFPage *> *)pages
                     pageRects:(const NSRect *)pageRects;
 
+// The same in the box of the pages the Preview shows (Preview › Page Box); the others show CropBox.
+- (instancetype)initWithFrame:(NSRect)frame image:(NSImage *)image source:(NSRect)source
+                     pageSize:(NSSize)pageSize page:(PDFPage *)page
+                    transform:(CGAffineTransform)transform box:(PDFDisplayBox)box;
+- (instancetype)initWithFrame:(NSRect)frame image:(NSImage *)image source:(NSRect)source
+                     pageSize:(NSSize)pageSize pages:(NSArray<PDFPage *> *)pages
+                    pageRects:(const NSRect *)pageRects box:(PDFDisplayBox)box;
+// The box the popup shows its pages in.
+@property (readonly) PDFDisplayBox displayBox;
+// Shows the pages in another box, keeping the place in view on the page, moved into the box,
+// and the magnification in the popup where the pages allow it.
+- (void)showBox:(PDFDisplayBox)box;
+
 @property (nonatomic) BOOL pinned;
 @property (readonly) NSRect source;
 // Whether the preview's tool is the hand; with the hand, dragging always moves the popup.
