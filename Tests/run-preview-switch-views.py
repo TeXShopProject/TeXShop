@@ -253,7 +253,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (PDFPage *)awayPlaceOnPage:(NSRect *)rect;
 @end
 @implementation TSLinkPreviewView
-- (void)showBox:(PDFDisplayBox)box {}
+- (void)showBox:(PDFDisplayBox)box {} + (CGFloat)cornerRadius { return 6; }
 - (NSArray<PDFPage *> *)shownPages { return @[]; }
 - (PDFPage *)awayPlaceOnPage:(NSRect *)rect { return nil; }
 - (void)keepInView { self.keeps++; }

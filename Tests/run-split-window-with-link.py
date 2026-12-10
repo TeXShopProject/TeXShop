@@ -125,7 +125,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (BOOL)returnToPlaceIfAway;
 @end
 @implementation TSLinkPreviewView
-- (void)showBox:(PDFDisplayBox)box {}
+- (void)showBox:(PDFDisplayBox)box {} + (CGFloat)cornerRadius { return 6; }
 - (void)keepInView {}
 - (void)rememberPlaceOnPage {}
 - (BOOL)returnToPlaceOnPage { return YES; }

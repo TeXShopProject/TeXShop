@@ -4,5 +4,5 @@
 #import "TSLinkPreviewView.h"
 
 @implementation TSLinkPreviewView
-- (void)showBox:(PDFDisplayBox)box {}
+- (void)showBox:(PDFDisplayBox)box {} + (CGFloat)cornerRadius { return 6; }
 @end

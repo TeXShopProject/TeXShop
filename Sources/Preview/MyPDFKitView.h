@@ -297,6 +297,9 @@
 // Whether `point`, in window coordinates, is in the visible part of a pinned link popup.
 - (BOOL)pinnedLinkPreviewContainsWindowPoint:(NSPoint)point;
 - (BOOL)hasPinnedLinkPreview;
+// The pinned popups of the view, shown and kept for the other view of Switch Views, show the box
+// the view shows (Preview › Page Box), at the same place on their pages.
+- (void)showPinnedLinkPreviewsInDisplayBox;
 // Takes a pinned link popup out of this view, giving its frame in window coordinates, so that
 // the other pane can show it when the window is unsplit; nil without one.
 - (TSLinkPreviewView *)detachPinnedLinkPreviewWithWindowFrame:(NSRect *)frame;

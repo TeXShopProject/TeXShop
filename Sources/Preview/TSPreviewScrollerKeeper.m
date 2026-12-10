@@ -1093,6 +1093,20 @@ void TSPreviewRevealBelowToolbar(PDFView *view, PDFPage *page, NSPoint point)
     TSMoveTextUp(scroll, -fmax(below - inset, below - distance));
 }
 
+void TSPreviewPutBelowToolbar(PDFView *view, PDFPage *page, NSPoint point)
+{
+    NSScrollView *scroll = TSScroll(view);
+    if (!scroll || !page || page.document != view.document || NSIsEmptyRect(scroll.contentView.bounds))
+        return;
+    CGFloat below = TSReadableBelow(scroll, TSToolbarBand(view));
+    if (below < 1)
+        return;
+    CGFloat distance = TSTextBelowTop(view, scroll, (TSPreviewText){YES, page, point});
+    if (!isfinite(distance) || fabs(distance - below) < 0.5)
+        return;
+    TSMoveTextUp(scroll, distance - below);
+}
+
 // Puts a point back at the top edge of the clip view, under the band, where the point that
 // PDFKit names the current destination lies. PDFKit puts such a point at its top inset.
 void TSPreviewPutAtTop(PDFView *view, PDFPage *page, NSPoint point)

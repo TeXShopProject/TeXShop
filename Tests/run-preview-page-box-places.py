@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Places the Preview goes to in the box it shows (Preview › Page Box), below the toolbar band.
+
+The production goToDestination: and revealSelectionBelowToolbar of MyPDFKitView run in a hidden
+window with a toolbar and a full-size content view, as the Preview window has on macOS 26 and
+later, with TSPreviewScrollerKeeper.m. The pages have a TrimBox inside the MediaBox; TrimBox is
+shown, in continuous display at 200%:
+- a link with a height given puts that height right below the band, whether PDFKit left it under
+  the band or lower down; a height above the TrimBox goes to the top of the TrimBox;
+- a link without a height keeps PDFKit's place, with the top of the TrimBox no higher than the band;
+- a SyncTeX result in the TrimBox stays where PDFKit showed it, not under the band; one above the
+  TrimBox goes to the top of the TrimBox, right below the band.
+Mutations: 'reveal-only' uses the earlier correction for a height given (only a place under the
+band moves); 'no-clamp' takes the destination's own height above the box; 'sync-put-always'
+puts every SyncTeX result below the band; 'sync-no-box' leaves a result outside the box where
+PDFKit put it.
+"""
+import argparse, os, subprocess, sys, tempfile
+from pathlib import Path
+from source_tree import include_args
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--mutation', choices=['reveal-only', 'no-clamp', 'sync-put-always', 'sync-no-box'])
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='utf-8')
+def method(signature):
+    assert source.count(signature) == 1, signature
+    start = source.index(signature)
+    return source[start:source.index('\n}', start) + 2]
+methods = '\n'.join(method(s) for s in ('- (NSPoint)shownTopOfPage:', '- (void)goToDestination:', '- (void)revealSelectionBelowToolbar'))
+def mutate(old, new):
+    global methods
+    assert methods.count(old) == 1, old
+    methods = methods.replace(old, new)
+if args.mutation == 'reveal-only':
+    mutate('    } else\n        TSPreviewPutBelowToolbar(self, page, target);', '    } else\n        TSPreviewRevealBelowToolbar(self, page, target);')
+elif args.mutation == 'no-clamp':
+    mutate('NSPoint target = TSPageBoxPointInBox(NSMakePoint(hasX ? point.x : top.x, hasY ? point.y : top.y), box);',
+           'NSPoint target = NSMakePoint(hasX ? point.x : top.x, hasY ? point.y : top.y);')
+elif args.mutation == 'sync-put-always':
+    mutate('    if (NSEqualPoints(corner, inBox))\n        TSPreviewRevealBelowToolbar(self, page, corner);',
+           '    if (NSEqualPoints(corner, inBox))\n        TSPreviewPutBelowToolbar(self, page, corner);')
+elif args.mutation == 'sync-no-box':
+    mutate('        TSPreviewPutBelowToolbar(self, page, inBox);', '        TSPreviewRevealBelowToolbar(self, page, corner);')
+
+program = r'''
+#import <Cocoa/Cocoa.h>
+#import <PDFKit/PDFKit.h>
+#import "TestAppKitIsolation.h"
+#import "TSPreviewHorizontalPosition.h"
+#import "TSPageBoxGeometry.h"
+#import "TSPreviewScrollerKeeper.h"
+static NSUInteger checks, failures;
+static void check(BOOL ok, NSString *message) { checks++; if (!ok) { failures++; fprintf(stderr, "FAIL: %s\n", message.UTF8String); } }
+static void pump(double seconds) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]]; }
+@interface Toolbar : NSObject <NSToolbarDelegate> @end
+@implementation Toolbar
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar { return @[@"item"]; }
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar { return @[@"item"]; }
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)identifier willBeInsertedIntoToolbar:(BOOL)flag {
+    NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
+    item.label = @"Item"; item.view = [NSButton buttonWithTitle:@"Item" target:nil action:nil];
+    return item;
+}
+@end
+@interface PreviewView : PDFView
+- (void)revealSelectionBelowToolbar;
+@end
+@implementation PreviewView
+- (void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation { navigation(); }
+METHODS
+@end
+// How far a point of a page lies below the bottom of the toolbar band, in points.
+static CGFloat BelowBand(PDFView *view, PDFPage *page, NSPoint point) {
+    NSPoint shown = [view convertPoint:[view convertPoint:point fromPage:page] toView:nil];
+    return NSMaxY(view.window.contentLayoutRect) - shown.y;
+}
+static void ScrollBy(PDFView *view, CGFloat down) {
+    NSScrollView *scroll = view.documentView.enclosingScrollView;
+    NSClipView *clip = scroll.contentView;
+    NSPoint origin = clip.bounds.origin;
+    origin.y += (clip.isFlipped ? 1 : -1) * down / scroll.magnification;
+    [clip scrollToPoint:origin]; [scroll reflectScrolledClipView:clip]; pump(.05);
+}
+int main(void) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    [NSApplication sharedApplication];
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+    if (@available(macOS 26.0, *)) {} else { printf("SKIP: no full-size Preview window before macOS 26\n"); return 0; }
+    Toolbar *delegate = [Toolbar new];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 600)
+        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO;
+    NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"preview"]; toolbar.delegate = delegate; window.toolbar = toolbar;
+    PreviewView *view = [[PreviewView alloc] initWithFrame:window.contentView.bounds];
+    view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [window.contentView addSubview:view];
+    PDFDocument *pdf = [PDFDocument new];
+    for (NSUInteger n = 0; n < 4; n++) {
+        NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(400, 500)];
+        [image lockFocus]; [NSColor.whiteColor setFill]; NSRectFill(NSMakeRect(0, 0, 400, 500)); [image unlockFocus];
+        PDFPage *page = [[PDFPage alloc] initWithImage:image];
+        [page setBounds:NSMakeRect(40, 40, 320, 410) forBox:kPDFDisplayBoxTrimBox];
+        [pdf insertPage:page atIndex:n];
+    }
+    view.document = pdf; view.displayMode = kPDFDisplaySinglePageContinuous; view.displayBox = kPDFDisplayBoxTrimBox;
+    view.autoScales = NO; view.scaleFactor = 2;
+    [TSPreviewScrollerKeeper installInView:view];
+    pump(.2);
+    PDFPage *page = [pdf pageAtIndex:1];
+    CGFloat band = NSHeight(window.contentView.frame) - NSMaxY(window.contentLayoutRect);
+    check(band > 20, @"Fixture: the window has a toolbar band");
+    // A height given, inside the TrimBox (top at 450): right below the band.
+    for (NSNumber *y in @[@440, @300, @200]) {
+        [view goToDestination:[[PDFDestination alloc] initWithPage:page atPoint:NSMakePoint(100, y.doubleValue)]]; pump(.05);
+        CGFloat below = BelowBand(view, page, NSMakePoint(100, y.doubleValue));
+        check(fabs(below) < 1.5, [NSString stringWithFormat:@"a link to height %@ puts it right below the band (%.1f below)", y, below]);
+    }
+    // A height above the TrimBox: the top of the TrimBox right below the band.
+    [view goToDestination:[[PDFDestination alloc] initWithPage:page atPoint:NSMakePoint(100, 480)]]; pump(.05);
+    CGFloat top = BelowBand(view, page, NSMakePoint(100, 450));
+    check(fabs(top) < 1.5, [NSString stringWithFormat:@"a link above the TrimBox puts the top of the TrimBox right below the band (%.1f below)", top]);
+    // Without a height: the top of the TrimBox is not under the band.
+    [view goToDestination:[[PDFDestination alloc] initWithPage:page atPoint:NSMakePoint(kPDFDestinationUnspecifiedValue, kPDFDestinationUnspecifiedValue)]]; pump(.05);
+    top = BelowBand(view, page, NSMakePoint(100, 450));
+    check(top > -1 && top < 40, [NSString stringWithFormat:@"a link without a height shows the top of the TrimBox below the band (%.1f below)", top]);
+    // SyncTeX: a result in the TrimBox stays where PDFKit showed it, here low in the view.
+    CGFloat before;
+    // The selection: a line of text drawn on page 2, made with an annotation-free page of text.
+    PDFDocument *text = [[PDFDocument alloc] initWithData:[NSData dataWithContentsOfFile:@(getenv("TEXT_PDF"))]];
+    view.document = text; view.displayBox = kPDFDisplayBoxTrimBox; view.scaleFactor = 2; pump(.1);
+    PDFPage *textPage = [text pageAtIndex:1];
+    [view goToDestination:[[PDFDestination alloc] initWithPage:textPage atPoint:NSMakePoint(100, 440)]]; pump(.05);
+    PDFSelection *line = [text findString:@"Inside" withOptions:0].firstObject;
+    check(line != nil && line.pages.firstObject == textPage, @"Fixture: the text inside the TrimBox is found on page 2");
+    NSRect bounds = [line boundsForPage:textPage];
+    before = BelowBand(view, textPage, NSMakePoint(NSMinX(bounds), NSMaxY(bounds)));
+    view.currentSelection = line;
+    [view revealSelectionBelowToolbar]; pump(.05);
+    CGFloat after = BelowBand(view, textPage, NSMakePoint(NSMinX(bounds), NSMaxY(bounds)));
+    check(before > 50 && fabs(after - before) < 1, [NSString stringWithFormat:@"a result in the TrimBox stays where it was shown (%.1f -> %.1f)", before, after]);
+    // A result above the TrimBox (in the bleed): the top of the TrimBox right below the band.
+    PDFSelection *bleed = [text findString:@"Bleed" withOptions:0].firstObject;
+    check(bleed != nil && bleed.pages.firstObject == textPage, @"Fixture: the text above the TrimBox is found on page 2");
+    [view goToDestination:[[PDFDestination alloc] initWithPage:textPage atPoint:NSMakePoint(100, 200)]]; pump(.05);
+    view.currentSelection = bleed;
+    [view revealSelectionBelowToolbar]; pump(.05);
+    top = BelowBand(view, textPage, NSMakePoint(100, 450));
+    check(fabs(top) < 1.5, [NSString stringWithFormat:@"a result above the TrimBox puts the top of the TrimBox right below the band (%.1f below)", top]);
+    view.document = nil;
+    [window close];
+    if (failures) { fprintf(stderr, "FAIL: %lu of %lu checks\n", (unsigned long)failures, (unsigned long)checks); return 1; }
+    printf("PASS: links and SyncTeX results go to places in the TrimBox shown, below the toolbar (%lu checks)\n", (unsigned long)checks);
+}
+return 0; }
+'''.replace('METHODS', methods)
+
+def text_pdf(path):
+    # Four pages 400 by 500 with TrimBox 40 40 360 450; page 2 has "Inside" at height 300 and
+    # "Bleed" at height 470, above the TrimBox.
+    objs = []
+    def add(b): objs.append(b); return len(objs)
+    font = add(b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
+    contents = []
+    for n in range(4):
+        s = (b'BT /F1 12 Tf 100 300 Td (Inside) Tj ET BT /F1 12 Tf 100 470 Td (Bleed) Tj ET' if n == 1 else b'')
+        contents.append(add(b'<< /Length %d >>\nstream\n' % len(s) + s + b'\nendstream'))
+    pages_id = len(objs) + 5
+    kids = [add(f'<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 400 500] /TrimBox [40 40 360 450] /Contents {c} 0 R '
+                f'/Resources << /Font << /F1 {font} 0 R >> >> >>'.encode()) for c in contents]
+    assert add(('<< /Type /Pages /Count 4 /Kids [%s] >>' % ' '.join(f'{k} 0 R' for k in kids)).encode()) == pages_id
+    catalog = add(f'<< /Type /Catalog /Pages {pages_id} 0 R >>'.encode())
+    out = bytearray(b'%PDF-1.4\n'); offsets = []
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(out)); out += b'%d 0 obj\n' % i + o + b'\nendobj\n'
+    xref = len(out); out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1)
+    out += b''.join(b'%010d 00000 n \n' % o for o in offsets)
+    out += b'trailer << /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, catalog, xref)
+    Path(path).write_bytes(bytes(out))
+
+with tempfile.TemporaryDirectory(prefix='texshop-page-box-places-') as directory:
+    temp = Path(directory)
+    (temp / 'home' / 'Library' / 'Preferences').mkdir(parents=True)
+    (temp / 'tmp').mkdir()
+    (temp / 'test.m').write_text(program)
+    text_pdf(temp / 'text.pdf')
+    subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-mmacosx-version-min=14.6', '-w', '-fobjc-arc',
+                    '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit', *include_args(root), str(temp / 'test.m'),
+                    str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), '-o', str(temp / 'test')], check=True)
+    result = subprocess.run([str(temp / 'test')], timeout=300,
+                   env=dict(os.environ, HOME=str(temp / 'home'), CFFIXED_USER_HOME=str(temp / 'home'), TMPDIR=str(temp / 'tmp'),
+                            TEXT_PDF=str(temp / 'text.pdf')))
+    sys.exit(result.returncode)

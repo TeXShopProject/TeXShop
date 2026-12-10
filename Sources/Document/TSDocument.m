@@ -3731,9 +3731,15 @@ else {
             // A TIFF of several pages prints each page at its own size.
             printDocument = (self.documentType == isTIFF) ? [[PDFDocument alloc] initWithData: TSImagePagesPDFData([NSURL fileURLWithPath: imagePath], NO) ?: [(NSPDFImageRep *)aRep PDFRepresentation]]
                 : [[PDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
-            // A locked PDF prints once it is unlocked, with the password asked for in a sheet.
-            if (printDocument.isLocked && ![self unlockPrintDocument:printDocument showingPrintPanel:flag])
+            // A locked PDF prints once it is unlocked, with the password asked for in a sheet, and only
+            // when the PDF allows printing; it is never printed another way while it cannot be.
+            BOOL wasLocked = printDocument.isLocked;
+            if (wasLocked && ![self unlockPrintDocument:printDocument showingPrintPanel:flag])
                 return;
+            if (wasLocked && !printDocument.allowsPrinting) {
+                NSBeep();
+                return;
+            }
             // The pages print the box the Preview shows (Preview › Page Box).
             if (self.documentType != isTIFF && self.previewDisplayBox != kPDFDisplayBoxCropBox) {
                 TSPageBoxPrepareForPrinting(printDocument, self.previewDisplayBox);
@@ -3742,6 +3748,8 @@ else {
                 if (preparedRep) aRep = preparedRep;
             }
             printOperation = printDocument ? TSPDFPrintOperation(printDocument, [self printInfo], self) : nil;
+            if (printOperation == nil && wasLocked)
+                return;
             if (printOperation == nil)
                 printDocument = nil;
         }

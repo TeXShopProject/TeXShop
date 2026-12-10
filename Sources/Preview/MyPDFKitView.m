@@ -3323,8 +3323,9 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     [self keepContentWidthPlaceDuring:^{ [super goToDestination:destination]; }];
     // The target of a link or an outline entry shows below the toolbar (#78), moved into the box
     // shown (Preview › Page Box). Each side of the screen is taken by itself, on the page of the
-    // destination: a coordinate the destination leaves out keeps the place PDFKit chose, and only
-    // the top of the box, if it is under the band, comes below it.
+    // destination: a height given goes right below the band; a coordinate the destination leaves
+    // out keeps the place PDFKit chose, and only the top of the box, if it is under the band,
+    // comes below it.
     PDFPage *page = destination.page;
     if (!page || page.document != self.document) return;
     NSPoint point = destination.point;
@@ -3339,8 +3340,9 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     if (!hasVertical) {
         NSPoint shown = [self convertPoint:target fromPage:page], topShown = [self convertPoint:top fromPage:page];
         target = [self convertPoint:NSMakePoint(shown.x, topShown.y) toPage:page];
-    }
-    TSPreviewRevealBelowToolbar(self, page, target);
+        TSPreviewRevealBelowToolbar(self, page, target);
+    } else
+        TSPreviewPutBelowToolbar(self, page, target);
     // Sideways: a given point out of view comes just into view; without one, the page comes into
     // view only if none of it is in view.
     NSScrollView *scroll = self.documentView.enclosingScrollView;
@@ -3437,9 +3439,15 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     if (!page) return;
     NSRect bounds = [selection boundsForPage:page];
     if (NSIsEmptyRect(bounds)) return;
-    // A result outside the box shown (Preview › Page Box) goes to the edge of the box.
+    // A result outside the box shown (Preview › Page Box), where PDFKit scrolled to a place that is
+    // not shown, goes to the edge of the box, right below the band. A result in the box stays
+    // where PDFKit showed it, as in CropBox before.
     NSRect box = TSPageBoxEffectiveBounds(page, self.displayBox);
-    TSPreviewRevealBelowToolbar(self, page, TSPageBoxPointInBox(NSMakePoint(NSMinX(bounds), NSMaxY(bounds)), box));
+    NSPoint corner = NSMakePoint(NSMinX(bounds), NSMaxY(bounds)), inBox = TSPageBoxPointInBox(corner, box);
+    if (NSEqualPoints(corner, inBox))
+        TSPreviewRevealBelowToolbar(self, page, corner);
+    else
+        TSPreviewPutBelowToolbar(self, page, inBox);
 }
 
 - (void)scrollSelectionToVisible:(id)sender
@@ -3791,8 +3799,13 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     resizeOption = savedResizeOption;
     [self settlePagedScrollers];
     TSPageBoxRestoreAnchor(self, anchor);
-    if (resizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH && !_fittingContentWidth)
-        TSContentPlaceSideways(self);
+    if (resizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH && !_fittingContentWidth) {
+        // Pages blank in the box, measured already, are centred sideways (spec of Fit to Content Width).
+        if (TSContentWidthIsComplete(self.document, box) && TSContentAllBlank(self))
+            TSContentCentreBlank(self);
+        else
+            TSContentPlaceSideways(self);
+    }
     TSPageBoxAnchor pending = {0};
     if (resizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH && !TSContentWidthIsComplete(self.document, box)) {
         pending = anchor;
@@ -3805,7 +3818,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     [self endKeepingPinnedLinkPreviewOnPage:keepsPopup];
     [self updateBoxOutlines];
     // A pinned popup stays where it is and shows its pages in the new box, at the same place on them.
-    [pinnedLinkPreview showBox:self.displayBox];
+    [self showPinnedLinkPreviewsInDisplayBox];
     [pinnedLinkPreview setNeedsDisplay:YES];
     [self.myDocument updatePreviewLayoutControls];
 }
@@ -6359,6 +6372,12 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 }
 
 // Puts a pinned popup in this part at a frame given in window coordinates.
+- (void)showPinnedLinkPreviewsInDisplayBox
+{
+    [pinnedLinkPreview showBox:self.displayBox];
+    [otherViewPinnedLinkPreview showBox:self.displayBox];
+}
+
 - (BOOL)placePinnedLinkPreview:(TSLinkPreviewView *)preview windowFrame:(NSRect)frame
 {
     NSView *documentView = self.documentView;

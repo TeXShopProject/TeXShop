@@ -100,16 +100,21 @@
     CGFloat pixel = fabs([self convertSize:NSMakeSize(1, 1) fromView:nil].width) / MAX(1.0, self.window.backingScaleFactor);
     CGRect inside = CGRectInset(NSRectToCGRect(lens), pixel, pixel);
     CGContextSaveGState(cg);
+    CGContextClipToRect(cg, inside);
     CGContextBeginPath(cg);
     CGContextAddRect(cg, inside);
+    CGFloat scale = NSWidth(lens) / NSWidth(source);
     for (NSView *sibling in self.superview.subviews) {
         if (![sibling isKindOfClass:TSLinkPreviewView.class] || sibling.isHiddenOrHasHiddenAncestor) continue;
         NSRect frame = [self convertRect:sibling.bounds fromView:sibling];
         if (!NSIntersectsRect(frame, source)) continue;
-        // Its whole frame, with the pixels its rounded corners and edges partly cover.
-        CGRect covered = CGRectApplyAffineTransform(NSRectToCGRect(frame), magnify);
-        covered = CGRectIntersection(CGRectInset(covered, -pixel, -pixel), inside);
-        if (!CGRectIsEmpty(covered)) CGContextAddRect(cg, covered);
+        // Its rounded shape as magnified, grown by a pixel for the pixels its rounded corners and edge
+        // partly cover; the page beside the corners keeps its lines.
+        CGRect covered = CGRectInset(CGRectApplyAffineTransform(NSRectToCGRect(frame), magnify), -pixel, -pixel);
+        CGFloat radius = fmin([TSLinkPreviewView cornerRadius] * scale + pixel, fmin(CGRectGetWidth(covered), CGRectGetHeight(covered)) / 2);
+        CGPathRef shape = CGPathCreateWithRoundedRect(covered, radius, radius, NULL);
+        CGContextAddPath(cg, shape);
+        CGPathRelease(shape);
     }
     CGContextEOClip(cg);
     BOOL dark = TSPageBoxDarkGround(view, self.magnifiedPaperColor);

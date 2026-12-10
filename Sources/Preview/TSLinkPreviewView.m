@@ -606,12 +606,22 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
             else if (NSMinX(whole) > NSMaxX(page) - needX) dx = NSMaxX(page) - needX - NSMinX(whole);
             if (NSMaxY(whole) < NSMinY(page) + needY) dy = NSMinY(page) + needY - NSMaxY(whole);
             else if (NSMinY(whole) > NSMaxY(page) - needY) dy = NSMaxY(page) - needY - NSMinY(whole);
-            part.origin.x = TSLinkPreviewClamp(NSMinX(part) + dx, 0, size->width - NSWidth(part));
-            part.origin.y = TSLinkPreviewClamp(NSMinY(part) + dy, 0, size->height - NSHeight(part));
+            NSRect moved = part;
+            moved.origin.x = TSLinkPreviewClamp(NSMinX(part) + dx, 0, size->width - NSWidth(part));
+            moved.origin.y = TSLinkPreviewClamp(NSMinY(part) + dy, 0, size->height - NSHeight(part));
+            // Kept in the pages, the move goes as near as it can; where the page still shows nowhere
+            // inside the corners and the edge, the part stays where it was put.
+            NSRect seen = NSIntersectionRect(NSInsetRect(moved, inset, inset), page);
+            if (!NSIsEmptyRect(seen)) part = moved;
         }
     }
     *source = part;
     return YES;
+}
+
++ (CGFloat)cornerRadius
+{
+    return TSLinkPreviewCornerRadius;
 }
 
 - (PDFDisplayBox)displayBox

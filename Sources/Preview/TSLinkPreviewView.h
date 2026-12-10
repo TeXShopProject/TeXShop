@@ -24,6 +24,8 @@
 - (instancetype)initWithFrame:(NSRect)frame image:(NSImage *)image source:(NSRect)source
                      pageSize:(NSSize)pageSize pages:(NSArray<PDFPage *> *)pages
                     pageRects:(const NSRect *)pageRects box:(PDFDisplayBox)box;
+// The radius of the rounded corners of a popup, in the units of its bounds.
++ (CGFloat)cornerRadius;
 // The box the popup shows its pages in.
 @property (readonly) PDFDisplayBox displayBox;
 // Shows the pages in another box, keeping the place in view on the page, moved into the box,

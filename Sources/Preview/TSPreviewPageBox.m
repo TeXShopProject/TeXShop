@@ -523,6 +523,8 @@ void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
     for (MyPDFKitView *part in [self previewPageBoxViews]) {
         part.displayBox = kPDFDisplayBoxCropBox;
         [part updateBoxOutlines];
+        // A pinned popup is kept when the Preview shows the same PDF again (⌘1).
+        [part showPinnedLinkPreviewsInDisplayBox];
     }
     [self updatePreviewLayoutControls];
 }

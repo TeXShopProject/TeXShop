@@ -2572,6 +2572,11 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
     // A split button added to a split window shows how the window is split once it is in the toolbar.
     if ([[addedItem itemIdentifier] isEqual: kSplitID] || [[addedItem itemIdentifier] isEqual: kSplitKKTID])
         dispatch_async(dispatch_get_main_queue(), ^{ TSSplitToggleItemsFollowSplit(); });
+    // Page Box shows the box and the outlines of the document in its tool tip once it is in the toolbar.
+    if ([[addedItem itemIdentifier] isEqual: TSPreviewPageBoxToolbarID]) {
+        __weak TSDocument *weakSelf = self;
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf updatePreviewPageBoxControls]; });
+    }
 
     if ([[addedItem itemIdentifier] isEqual: NSToolbarPrintItemIdentifier]) {
 

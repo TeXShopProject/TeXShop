@@ -124,7 +124,7 @@ static NSEventModifierFlags currentFlags(id s, SEL c) { return flags; }
 // The split toolbar buttons are checked in run-split-toggle-option.py.
 static void TSSplitToggleItemsFollowSplit(void) {}
 @interface TSLinkPreviewView : NSView @end
-@implementation TSLinkPreviewView - (void)showBox:(PDFDisplayBox)box {} @end
+@implementation TSLinkPreviewView - (void)showBox:(PDFDisplayBox)box {} + (CGFloat)cornerRadius { return 6; } @end
 @interface MyPDFKitView : PDFView {
     TSPreviewPanePlace splitPlace;
     NSInteger pageStyle, firstPageStyle, resizeOption;
