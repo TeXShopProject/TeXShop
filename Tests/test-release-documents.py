@@ -51,6 +51,24 @@ class ReleaseDocuments(unittest.TestCase):
                 missing = [item[:80] for item in items if item not in text]
                 self.assertEqual(missing, [], page)
 
+    def test_pages_have_no_item_missing_from_the_notes(self):
+        # The other way round: an item written on a page of a release in
+        # Markdown is also in its notes, which Changes and the update feed use.
+        if not (ROOT / 'website').is_dir():
+            return
+        for version in ('6.00', '6.01'):
+            for suffix, page in (('', 'website/release-notes.html'), ('-ja', 'website/release-notes-ja.html')):
+                notes = plain_markdown((ROOT / f'Documentation/Releases/{version}{suffix}.md').read_text())
+                text = (ROOT / page).read_text()
+                article = re.search(rf'<article id="v{re.escape(version)}">(.*?)</article>', text, re.S)
+                self.assertIsNotNone(article, (page, version))
+                # The text of an item, without the pictures (and their captions) after it.
+                items = [plain_html(re.split(r'<figure\b', item)[0]).strip()
+                         for item in re.findall(r'<li>(.*?)</li>', article.group(1), re.S)]
+                self.assertTrue(items, (page, version))
+                missing = [item[:80] for item in items if item not in notes]
+                self.assertEqual(missing, [], (page, version))
+
     def test_sentence_punctuation_is_outside_url(self):
         self.assertEqual(documents.inline('See https://texshop.app/.'),
                          r'See \url{https://texshop.app/}.')
