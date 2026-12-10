@@ -39,8 +39,26 @@ MUTATIONS = {
     'not-after-turns': ('            TSAlignToolbarSeparators(weakWindow);\n', '            ;\n'),
     # The color ends at the top of the page in the single window too.
     'color-to-page': ('    if (ground && !ground.hidden && height < limit - 0.5)\n        height = 0;\n', ''),
+    # The Preview window gets no band of its own, and the color goes down to the top of the
+    # page in the middle of its toolbar.
+    'preview-window-color-to-page': ('        ownWindow = [scroll.window isKindOfClass:NSClassFromString(@"TSPreviewWindow")];\n', ''),
     'separator-name': ('isEqualToString:@"NSSeparatorToolbarItemView"', 'isEqualToString:@"NSToolbarSeparatorView"'),
 }
+# The check each mutation is meant to break: a run that stops at another check does not count.
+# Where the same check runs for several windows, the end of the message names the window.
+EXPECTED = {
+    'line-not-moved': "the line goes to the trailing edge of the divider, where the source's background meets the Preview's",
+    'line-kept-moved': "with the first side folded away the line is where AppKit puts it",
+    'every-separator': "the line of another divider stays where AppKit put it",
+    'inner-divider': "the line of another divider stays where AppKit put it",
+    'not-after-turns': "opened again, the line goes back to the trailing edge",
+    'color-to-page': ("the band is all window color or all blur, never color down to the top of the page in the middle of the toolbar",
+                      " in the single window"),
+    'preview-window-color-to-page': ("the band is all window color or all blur, never color down to the top of the page in the middle of the toolbar",
+                                     " in the Preview window"),
+    'separator-name': "the line goes to the trailing edge of the divider, where the source's background meets the Preview's",
+}
+assert set(EXPECTED) == set(MUTATIONS)
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
@@ -73,7 +91,12 @@ static void check(BOOL ok, NSString *message) {
 @end
 @implementation TSFullSplitWindow
 @end
-// A window of its own, as the Preview window.
+// The Preview window, as the keeper knows it by its class.
+@interface TSPreviewWindow : NSWindow
+@end
+@implementation TSPreviewWindow
+@end
+// A window of another kind, as a panel that shows a PDF.
 @interface TSTestPlainWindow : NSWindow
 @end
 @implementation TSTestPlainWindow
@@ -306,7 +329,7 @@ int main(void) {
 
             // The Preview goes to a window of its own: the line goes back.
             [pdf removeFromSuperview];
-            NSWindow *own = MakeWindow(TSTestPlainWindow.class);
+            NSWindow *own = MakeWindow(TSPreviewWindow.class);
             [own.contentView addSubview:pdf];
             pdf.frame = own.contentView.bounds;
             Lay(own, pdf);
@@ -324,9 +347,12 @@ int main(void) {
         trackedSplit = innerSplit = nil;
 
         // The window color above the first page, scrolled up step by step under the band.
-        for (Class windowClass in @[TSFullSplitWindow.class, TSTestPlainWindow.class]) {
+        // The Preview window blurs its band as the single window does (TSPreviewBandGround);
+        // a window of another kind keeps the color down to the top of the page.
+        for (Class windowClass in @[TSFullSplitWindow.class, TSPreviewWindow.class, TSTestPlainWindow.class]) {
             BOOL single = windowClass == TSFullSplitWindow.class;
-            NSString *which = single ? @"in the single window" : @"in a Preview window";
+            BOOL blurred = single || windowClass == TSPreviewWindow.class;
+            NSString *which = single ? @"in the single window" : blurred ? @"in the Preview window" : @"in another kind of window";
             NSWindow *window = MakeWindow(windowClass);
             AddToolbar(window);
             PDFView *pdf = AddPreview(window.contentView);
@@ -357,7 +383,7 @@ int main(void) {
                 else part++;
             }
             check(full > 0 && none > 0, [NSString stringWithFormat:@"the first page scrolls up into the band and beyond (%d covered, %d not) %@", full, none, which]);
-            if (single)
+            if (blurred)
                 check(part == 0, [NSString stringWithFormat:@"the band is all window color or all blur, never color down to the top of the page in the middle of the toolbar (%d) %@", part, which]);
             else
                 check(part > 0, [NSString stringWithFormat:@"the color goes down to the top of the page as before (%d) %@", part, which]);
@@ -379,7 +405,11 @@ with tempfile.TemporaryDirectory(prefix='texshop-band-edge-') as temp:
     result = subprocess.run([str(temp / 'test')], capture_output=True, text=True, timeout=120,
                             env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)))
     if args.mutation:
-        assert result.returncode == 1 and 'FAIL:' in result.stderr, result.stdout + result.stderr
+        failures = [line for line in result.stderr.splitlines() if line.startswith('FAIL: ')]
+        expected = EXPECTED[args.mutation]
+        start, end = expected if isinstance(expected, tuple) else (expected, '')
+        assert result.returncode == 1 and failures and failures[-1].startswith('FAIL: ' + start) and failures[-1].endswith(end), \
+            'the mutation did not break its check: ' + result.stdout + result.stderr
         print('PASS: detected', args.mutation)
     elif result.returncode:
         raise SystemExit(result.stdout + result.stderr)
