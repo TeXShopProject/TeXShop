@@ -41,6 +41,7 @@ static void CountedRestore(PDFView *view, TSExternalPDFPosition position) {
 #define PDF_SINGLE_PAGE_STYLE 1
 #define PDF_TWO_PAGE_STYLE 2
 @interface NavigationView:PDFView { NSInteger pageStyle; }
+@property (nonatomic) BOOL turningPageKeepingPlace;
 -(void)cleanupMarquee:(BOOL)b;
 -(void)stepPageForward:(BOOL)forward sender:(id)sender;
 -(void)previousPage:(id)sender;

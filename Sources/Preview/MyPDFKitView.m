@@ -127,6 +127,8 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
 - (void)previewDrawerDidOpen:(NSNotification *)notification;
 // Strong: the drawer window's delegate is weak. Only this object is that delegate.
 @property (strong) TSPreviewDrawerFieldEditorSource *drawerFieldEditorSource;
+// Set while stepPageForward:sender: turns a page that keeps its place (#96).
+@property (nonatomic) BOOL turningPageKeepingPlace;
 @end
 
 // Field editor of the Preview search fields. The ordinary editor would run Edit › Find
@@ -3188,48 +3190,6 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         TSPreviewRevealBelowToolbar(self, page, [self shownTopOfPage:page]);
 }
 
-// A page turn. Single and double page display keep the place on the page, as in 5.59: the part
-// of the new page in view is the one of the page before, also where the top of the page lies
-// above the window (#96). Continuous display goes to the top of the page, and a turn that did not
-// keep the place shows the top of the page it went to below the toolbar (#78).
-- (void)turnPageDuring:(void (NS_NOESCAPE ^)(void))turn
-{
-    BOOL paginated = self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp;
-    // The place: the top of the page in view as it is shown, in the window, and the point of a page
-    // at the middle of the view. macOS 26 keeps the first on a page turned round, the second on a
-    // page of another height. The point counts only on a page in the same column of the document,
-    // as a turn from a left page to the left page of the next spread keeps it: a point on the other
-    // side of a spread, where it may have the same coordinates by chance, is another place.
-    BOOL (^place)(CGFloat *, NSPoint *, CGFloat *) = ^BOOL(CGFloat *top, NSPoint *middle, CGFloat *column) {
-        PDFPage *page = self.currentPage;
-        NSView *documentView = self.documentView;
-        NSClipView *clip = documentView.enclosingScrollView.contentView;
-        if (!page || !self.window || !clip || NSIsEmptyRect(clip.bounds))
-            return NO;
-        *top = NSMaxY([self convertRect:[self convertRect:[page boundsForBox:self.displayBox] fromPage:page] toView:nil]);
-        NSPoint point = [self convertPoint:NSMakePoint(NSMidX(clip.bounds), NSMidY(clip.bounds)) fromView:clip];
-        PDFPage *pageInMiddle = [self pageForPoint:point nearest:YES];
-        if (!pageInMiddle)
-            return NO;
-        *middle = [self convertPoint:point toPage:pageInMiddle];
-        NSRect shown = [self convertRect:[pageInMiddle boundsForBox:self.displayBox] fromPage:pageInMiddle];
-        *column = NSMinX([self convertRect:shown toView:nil]) - NSMinX([documentView convertRect:documentView.bounds toView:nil]);
-        return YES;
-    };
-    CGFloat topBefore = 0, topAfter = 0, columnBefore = 0, columnAfter = 0;
-    NSPoint middleBefore = NSZeroPoint, middleAfter = NSZeroPoint;
-    BOOL known = paginated && place(&topBefore, &middleBefore, &columnBefore);
-    [self keepHorizontalPositionDuring:turn];
-    // PDFKit keeps it to the pixel: half a point apart on macOS 26.
-    if (known && place(&topAfter, &middleAfter, &columnAfter)) {
-        BOOL sameColumn = fabs(columnAfter - columnBefore) < 1;
-        if (fabs(topAfter - topBefore) < 1 ||
-            (sameColumn && hypot(middleAfter.x - middleBefore.x, middleAfter.y - middleBefore.y) * fmax(self.scaleFactor, 0.01) < 1))
-            return;
-    }
-    [self revealCurrentPageBelowToolbar];
-}
-
 - (void)goToPage:(PDFPage *)page
 {
     [self keepHorizontalPositionDuring:^{ [super goToPage:page]; }];
@@ -3303,24 +3263,30 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     // A page turn made while a scroll is being handled comes from the scroll.
     if ([self isPageTurnFromScrolling:_cmd])
         return;
-    [self turnPageDuring:^{ [super goToNextPage:sender]; }];
+    [self keepHorizontalPositionDuring:^{ [super goToNextPage:sender]; }];
+    if (!self.turningPageKeepingPlace)
+        [self revealCurrentPageBelowToolbar];
 }
 
 - (void)goToPreviousPage:(id)sender
 {
     if ([self isPageTurnFromScrolling:_cmd])
         return;
-    [self turnPageDuring:^{ [super goToPreviousPage:sender]; }];
+    [self keepHorizontalPositionDuring:^{ [super goToPreviousPage:sender]; }];
+    if (!self.turningPageKeepingPlace)
+        [self revealCurrentPageBelowToolbar];
 }
 
 - (void)goToFirstPage:(id)sender
 {
-    [self turnPageDuring:^{ [super goToFirstPage:sender]; }];
+    [self keepHorizontalPositionDuring:^{ [super goToFirstPage:sender]; }];
+    [self revealCurrentPageBelowToolbar];
 }
 
 - (void)goToLastPage:(id)sender
 {
-    [self turnPageDuring:^{ [super goToLastPage:sender]; }];
+    [self keepHorizontalPositionDuring:^{ [super goToLastPage:sender]; }];
+    [self revealCurrentPageBelowToolbar];
 }
 
 // SyncTeX and Find show their result with scrollSelectionToVisible:. On macOS 27
@@ -3381,22 +3347,44 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         TSPreviewScrollHorizontally(self.documentView.enclosingScrollView, target);
 }
 
+// The next or the previous page, from the keys, the toolbar and the menu. Single and double page
+// display keep the place on the page, as in 5.59 (#96): macOS 26 PDFKit keeps it, macOS 27 moves
+// to opposite page corners and the place is put back here. The top of the page is then not shown
+// below the toolbar (#78): that is for a turn that goes to the top of a page, as in continuous
+// display and from the wheel.
 - (void)stepPageForward:(BOOL)forward sender:(id)sender
 {
     TSExternalPDFPosition viewport = {0};
     NSUInteger oldPage = NSNotFound;
+    // The point at the middle, from the top left corner of its page as shown, in page units: on a
+    // page turned round another way the same place as shown, where the same point of the page
+    // would be at another side.
+    NSPoint fromShownCorner = NSZeroPoint;
+    NSInteger rotation = 0;
+    BOOL keepsPlace = self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp;
     if (@available(macOS 27.0, *)) {
-        if (self.displayMode == kPDFDisplaySinglePage || self.displayMode == kPDFDisplayTwoUp) {
+        if (keepsPlace) {
             viewport = TSExternalPDFCapture(self);
             PDFPage *page = self.currentPage;
             if (page) oldPage = [self.document indexForPage:page];
+            if (viewport.valid && viewport.scale > 0) {
+                PDFPage *middle = [self.document pageAtIndex:viewport.pageIndex];
+                rotation = middle.rotation;
+                NSRect shown = [self convertRect:[middle boundsForBox:self.displayBox] fromPage:middle];
+                NSPoint point = [self convertPoint:viewport.pagePoint fromPage:middle];
+                fromShownCorner = NSMakePoint((point.x - NSMinX(shown)) / viewport.scale,
+                                              (NSMaxY(shown) - point.y) / viewport.scale);
+            }
         }
     }
 
+    BOOL wasKeepingPlace = self.turningPageKeepingPlace;
+    self.turningPageKeepingPlace = keepsPlace;
     if (forward)
         [self goToNextPage:sender];
     else
         [self goToPreviousPage:sender];
+    self.turningPageKeepingPlace = wasKeepingPlace;
 
     if (!viewport.valid || oldPage == NSNotFound || !self.document.pageCount)
         return;
@@ -3406,8 +3394,8 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     if (newPage == NSNotFound)
         return;
 
-    // macOS 27 moves to opposite page corners. PDFKit on Sequoia keeps
-    // the visible position. In two-up mode currentPage may be either page.
+    // macOS 27 moves to opposite page corners. PDFKit on Sequoia and macOS 26 keeps
+    // the visible position itself, by its own rule on pages of other sizes. In two-up mode currentPage may be either page.
     if (self.displayMode == kPDFDisplayTwoUp) {
         NSUInteger offset = self.displaysAsBook ? 1 : 0;
         oldPage = oldPage < offset ? 0 : offset + (oldPage - offset) / 2 * 2;
@@ -3416,7 +3404,18 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     NSInteger target = (NSInteger)viewport.pageIndex + (NSInteger)newPage - (NSInteger)oldPage;
     if (self.displayMode == kPDFDisplayTwoUp && self.displaysAsBook && newPage == 0)
         target = 0; // The cover spread has no right-hand companion.
+    // The cover shown alone is in the column of the first page of the next spread from left to
+    // right, of the second from right to left.
+    else if (self.displayMode == kPDFDisplayTwoUp && self.displaysAsBook && self.displaysRTL && oldPage == 0)
+        target += 1;
     viewport.pageIndex = (NSUInteger)MAX(0, MIN(target, (NSInteger)self.document.pageCount - 1));
+    PDFPage *targetPage = [self.document pageAtIndex:viewport.pageIndex];
+    if ((targetPage.rotation - rotation) % 360 != 0) {
+        NSRect shown = [self convertRect:[targetPage boundsForBox:self.displayBox] fromPage:targetPage];
+        viewport.pagePoint = [self convertPoint:NSMakePoint(NSMinX(shown) + fromShownCorner.x * viewport.scale,
+                                                            NSMaxY(shown) - fromShownCorner.y * viewport.scale)
+                                         toPage:targetPage];
+    }
     // Let native navigation stand if PDFKit already preserved the viewport.
     // Compare in view points so the tolerance does not grow with zoom.
     TSExternalPDFPosition actual = TSExternalPDFCapture(self);

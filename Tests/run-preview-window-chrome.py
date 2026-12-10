@@ -30,7 +30,7 @@ view_methods = [method(view_source, signature) for signature in (
     '- (void)setDisplayMode:(PDFDisplayMode)mode',
     '- (void)keepHorizontalPositionDuring:(void (NS_NOESCAPE ^)(void))navigation',
     '- (BOOL)scrollingKeepsPage', '- (BOOL)isPageTurnFromScrolling:(SEL)selector',
-    '- (NSPoint)shownTopOfPage:', '- (void)revealCurrentPageBelowToolbar', '- (void)turnPageDuring:(void (NS_NOESCAPE ^)(void))turn',
+    '- (NSPoint)shownTopOfPage:', '- (void)revealCurrentPageBelowToolbar',
     '- (void)goToNextPage:(id)sender',
     '- (NSMenu *)menuForEvent:(NSEvent *)theEvent',
     '- (MyPDFKitView *)previewPartForMenuEvent: (NSEvent *)theEvent',
@@ -244,6 +244,7 @@ static void CheckChrome(NSWindow *window, PDFView *pdf, NSString *systemName, BO
 }
 @property (nonatomic, strong) id myDocument;
 @property (nonatomic, strong) TSPreviewWindow *myPDFWindow;
+@property (nonatomic) BOOL turningPageKeepingPlace;
 - (void)fitContentWidthKeepingTop:(TSContentTop)top;
 - (void)cleanupMarquee:(BOOL)terminate;
 - (BOOL)beginKeepingPinnedLinkPreviewOnPage;
