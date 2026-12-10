@@ -13,6 +13,43 @@ NSString * const TSPDFPrintScalingModeKey = @"PDFPrintScalingMode";
 // printing the source uses its NSPrintScalingFactor).
 static char TSPDFPrintChoicesKey;
 
+PDFDocument *TSPDFPrintableCopy(PDFDocument *document)
+{
+    if (document.isLocked || document.allowsPrinting || document.pageCount == 0)
+        return nil;
+    NSMutableData *data = [NSMutableData data];
+    CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
+    CGContextRef context = consumer ? CGPDFContextCreate(consumer, NULL, NULL) : NULL;
+    CGDataConsumerRelease(consumer);
+    if (!context)
+        return nil;
+    for (NSInteger i = 0; i < document.pageCount; i++) {
+        CGPDFPageRef page = [document pageAtIndex:i].pageRef;
+        CGRect media = page ? CGPDFPageGetBoxRect(page, kCGPDFMediaBox) : CGRectZero;
+        NSDictionary *info = @{(id)kCGPDFContextMediaBox: [NSData dataWithBytes:&media length:sizeof media]};
+        CGPDFContextBeginPage(context, (__bridge CFDictionaryRef)info);
+        if (page)
+            CGContextDrawPDFPage(context, page);
+        CGPDFContextEndPage(context);
+    }
+    CGPDFContextClose(context);
+    CGContextRelease(context);
+    PDFDocument *copy = [[PDFDocument alloc] initWithData:data];
+    if (copy.pageCount != document.pageCount)
+        return nil;
+    for (NSInteger i = 0; i < document.pageCount; i++) {
+        PDFPage *from = [document pageAtIndex:i], *to = [copy pageAtIndex:i];
+        for (PDFDisplayBox box = kPDFDisplayBoxCropBox; box <= kPDFDisplayBoxArtBox; box++)
+            [to setBounds:[from boundsForBox:box] forBox:box];
+        to.rotation = from.rotation;
+        for (PDFAnnotation *annotation in from.annotations)
+            [to addAnnotation:[annotation copy]];
+    }
+    if (document.documentAttributes)
+        copy.documentAttributes = document.documentAttributes;
+    return copy;
+}
+
 NSString *TSPDFPrintLabelWithoutColon(NSString *label)
 {
     // French sets a no-break space (or a narrow one) before its colon.
