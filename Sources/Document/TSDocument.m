@@ -8595,7 +8595,7 @@ if (! useFullSplitWindow) {
 			[(MyPDFKitView *)self.pdfKitWindow.activeView setDrawMark: YES];
 			[self.pdfKitWindow.activeView goToPage: thePage];
 			[self.pdfKitWindow.activeView setCurrentSelection: mySelection];
-			[self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+			[(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
 			[self.pdfKitWindow.activeView setCurrentSelection: nil];
 			[self.pdfKitWindow.activeView display];
 			[self.pdfKitWindow makeKeyAndOrderFront:self];
@@ -8650,7 +8650,7 @@ if (! useFullSplitWindow) {
 			[(MyPDFKitView *)self.pdfKitWindow.activeView setDrawMark: YES];
 			[self.pdfKitWindow.activeView goToPage: thePage];
 			[self.pdfKitWindow.activeView setCurrentSelection: mySelection];
-			[self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+			[(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
 			[self.pdfKitWindow.activeView setCurrentSelection: nil];
 			[self.pdfKitWindow.activeView display];
             if (! useFullSplitWindow)

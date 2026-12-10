@@ -592,13 +592,24 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
     part.origin.x = TSLinkPreviewClamp(NSMinX(part), 0, size->width - NSWidth(part));
     part.origin.y = TSLinkPreviewClamp(NSMinY(part), 0, size->height - NSHeight(part));
     // The part the rounded corners and the edge leave whole, in image units, should share with the
-    // page at least a pixel each way, or all of the page where it is narrower.
+    // page at least a pixel each way, or all of the page where it is narrower. Along the sides only
+    // the edge hides the page; the corners hide a square of the radius, of which the band across and
+    // the band down the popup leave the rest.
     NSRect bounds = self.bounds;
     CGFloat perUnit = NSWidth(bounds) > 0 ? NSWidth(part) / NSWidth(bounds) : 0;
     if (perUnit > 0) {
-        CGFloat inset = (TSLinkPreviewCornerRadius + MAX(TSLinkPreviewEdgeWidth, [self unitsPerPixel])) * perUnit;
+        CGFloat edge = MAX(TSLinkPreviewEdgeWidth, [self unitsPerPixel]) * perUnit;
+        CGFloat corner = TSLinkPreviewCornerRadius * perUnit + edge;
         CGFloat pixel = [self unitsPerPixel] * perUnit;
-        NSRect whole = NSInsetRect(part, inset, inset), page = rects[anchor];
+        NSRect page = rects[anchor];
+        // The area of the page seen inside the corners and the edge of the part.
+        CGFloat (^seen)(NSRect) = ^CGFloat(NSRect r) {
+            NSRect across = NSIntersectionRect(NSInsetRect(r, corner, edge), page);
+            NSRect down = NSIntersectionRect(NSInsetRect(r, edge, corner), page);
+            NSRect both = NSIntersectionRect(across, down);
+            return NSWidth(across) * NSHeight(across) + NSWidth(down) * NSHeight(down) - NSWidth(both) * NSHeight(both);
+        };
+        NSRect whole = NSInsetRect(part, edge, edge);
         if (NSWidth(whole) > 0 && NSHeight(whole) > 0) {
             CGFloat needX = MIN(pixel, NSWidth(page)), needY = MIN(pixel, NSHeight(page));
             CGFloat dx = 0, dy = 0;
@@ -611,8 +622,7 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
             moved.origin.y = TSLinkPreviewClamp(NSMinY(part) + dy, 0, size->height - NSHeight(part));
             // Kept in the pages, the move goes as near as it can; where the page still shows nowhere
             // inside the corners and the edge, the part stays where it was put.
-            NSRect seen = NSIntersectionRect(NSInsetRect(moved, inset, inset), page);
-            if (!NSIsEmptyRect(seen)) part = moved;
+            if (seen(moved) > 0) part = moved;
         }
     }
     *source = part;

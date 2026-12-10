@@ -8,19 +8,24 @@ shown, in continuous display at 200%:
 - a link with a height given puts that height right below the band, whether PDFKit left it under
   the band or lower down; a height above the TrimBox goes to the top of the TrimBox;
 - a link without a height keeps PDFKit's place, with the top of the TrimBox no higher than the band;
-- a SyncTeX result in the TrimBox stays where PDFKit showed it, not under the band; one above the
-  TrimBox goes to the top of the TrimBox, right below the band.
+- a SyncTeX result (scrollSyncSelectionToVisible:, and showSyncResult:onPage: for the ways of
+  syncing that only go to the page) goes right below the band, in the TrimBox or one above it at
+  the top of the TrimBox; showSyncResult:onPage: brings a result off to the side into view;
+- a Find result in the TrimBox stays where PDFKit showed it; one above the TrimBox goes to the top
+  of the TrimBox, right below the band.
 Mutations: 'reveal-only' uses the earlier correction for a height given (only a place under the
-band moves); 'no-clamp' takes the destination's own height above the box; 'sync-put-always'
-puts every SyncTeX result below the band; 'sync-no-box' leaves a result outside the box where
-PDFKit put it.
+band moves); 'no-clamp' takes the destination's own height above the box; 'sync-reveal' shows a
+SyncTeX result as a Find result; 'find-put-always' puts every Find result below the band;
+'sync-no-box' leaves a result outside the box where PDFKit put it; 'page-sync-no-put' leaves a
+result of the ways that only go to the page at the top of the page; 'page-sync-no-side' does not
+scroll sideways.
 """
 import argparse, os, subprocess, sys, tempfile
 from pathlib import Path
 from source_tree import include_args
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['reveal-only', 'no-clamp', 'sync-put-always', 'sync-no-box'])
+parser.add_argument('--mutation', choices=['reveal-only', 'no-clamp', 'sync-reveal', 'find-put-always', 'sync-no-box', 'page-sync-no-put', 'page-sync-no-side'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='utf-8')
@@ -28,7 +33,8 @@ def method(signature):
     assert source.count(signature) == 1, signature
     start = source.index(signature)
     return source[start:source.index('\n}', start) + 2]
-methods = '\n'.join(method(s) for s in ('- (NSPoint)shownTopOfPage:', '- (void)goToDestination:', '- (void)revealSelectionBelowToolbar'))
+methods = '\n'.join(method(s) for s in ('- (NSPoint)shownTopOfPage:', '- (void)goToDestination:', '- (void)revealSelectionBelowToolbar',
+    '- (void)putSyncResult:', '- (void)scrollSyncSelectionToVisible:', '- (void)showSyncResult:', '- (void)scrollSelectionToVisible:'))
 def mutate(old, new):
     global methods
     assert methods.count(old) == 1, old
@@ -38,11 +44,18 @@ if args.mutation == 'reveal-only':
 elif args.mutation == 'no-clamp':
     mutate('NSPoint target = TSPageBoxPointInBox(NSMakePoint(hasX ? point.x : top.x, hasY ? point.y : top.y), box);',
            'NSPoint target = NSMakePoint(hasX ? point.x : top.x, hasY ? point.y : top.y);')
-elif args.mutation == 'sync-put-always':
-    mutate('    if (NSEqualPoints(corner, inBox))\n        TSPreviewRevealBelowToolbar(self, page, corner);',
-           '    if (NSEqualPoints(corner, inBox))\n        TSPreviewPutBelowToolbar(self, page, corner);')
+elif args.mutation == 'sync-reveal':
+    mutate('    if (self.showingSyncResult)\n        [self putSyncResult:bounds onPage:page];\n    else if', '    if')
+elif args.mutation == 'find-put-always':
+    mutate('    else if (NSEqualPoints(corner, inBox))\n        TSPreviewRevealBelowToolbar(self, page, corner);',
+           '    else if (NSEqualPoints(corner, inBox))\n        TSPreviewPutBelowToolbar(self, page, corner);')
 elif args.mutation == 'sync-no-box':
     mutate('        TSPreviewPutBelowToolbar(self, page, inBox);', '        TSPreviewRevealBelowToolbar(self, page, corner);')
+    mutate('    NSRect inBox = NSIntersectionRect(rect, box);\n    if (NSIsEmptyRect(inBox)) {', '    NSRect inBox = rect;\n    if (NSIsEmptyRect(inBox)) {')
+elif args.mutation == 'page-sync-no-put':
+    mutate('    [self putSyncResult:rect onPage:page];\n    NSScrollView', '    NSScrollView')
+elif args.mutation == 'page-sync-no-side':
+    mutate('x, width, margin);\n    if (isfinite(origin) && fabs(origin - x) > 0.5) TSPreviewScrollHorizontally(scroll, origin);', 'x, width, margin);')
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -64,8 +77,12 @@ static void pump(double seconds) { [[NSRunLoop currentRunLoop] runUntilDate:[NSD
     return item;
 }
 @end
-@interface PreviewView : PDFView
+#define NEW_PDF_FIT_TO_CONTENT_WIDTH 6
+@interface PreviewView : PDFView { @public int resizeOption; }
+@property (nonatomic) BOOL showingSyncResult;
 - (void)revealSelectionBelowToolbar;
+- (void)scrollSyncSelectionToVisible:(id)sender;
+- (void)showSyncResult:(NSRect)rect onPage:(PDFPage *)page;
 @end
 @implementation PreviewView
 - (void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation { navigation(); }
@@ -125,29 +142,67 @@ int main(void) { @autoreleasepool {
     [view goToDestination:[[PDFDestination alloc] initWithPage:page atPoint:NSMakePoint(kPDFDestinationUnspecifiedValue, kPDFDestinationUnspecifiedValue)]]; pump(.05);
     top = BelowBand(view, page, NSMakePoint(100, 450));
     check(top > -1 && top < 40, [NSString stringWithFormat:@"a link without a height shows the top of the TrimBox below the band (%.1f below)", top]);
-    // SyncTeX: a result in the TrimBox stays where PDFKit showed it, here low in the view.
-    CGFloat before;
-    // The selection: a line of text drawn on page 2, made with an annotation-free page of text.
+    // The results: lines of text drawn on page 2.
     PDFDocument *text = [[PDFDocument alloc] initWithData:[NSData dataWithContentsOfFile:@(getenv("TEXT_PDF"))]];
     view.document = text; view.displayBox = kPDFDisplayBoxTrimBox; view.scaleFactor = 2; pump(.1);
     PDFPage *textPage = [text pageAtIndex:1];
-    [view goToDestination:[[PDFDestination alloc] initWithPage:textPage atPoint:NSMakePoint(100, 440)]]; pump(.05);
     PDFSelection *line = [text findString:@"Inside" withOptions:0].firstObject;
     check(line != nil && line.pages.firstObject == textPage, @"Fixture: the text inside the TrimBox is found on page 2");
     NSRect bounds = [line boundsForPage:textPage];
-    before = BelowBand(view, textPage, NSMakePoint(NSMinX(bounds), NSMaxY(bounds)));
-    view.currentSelection = line;
-    [view revealSelectionBelowToolbar]; pump(.05);
-    CGFloat after = BelowBand(view, textPage, NSMakePoint(NSMinX(bounds), NSMaxY(bounds)));
-    check(before > 50 && fabs(after - before) < 1, [NSString stringWithFormat:@"a result in the TrimBox stays where it was shown (%.1f -> %.1f)", before, after]);
-    // A result above the TrimBox (in the bleed): the top of the TrimBox right below the band.
+    NSPoint corner = NSMakePoint(NSMinX(bounds), NSMaxY(bounds));
     PDFSelection *bleed = [text findString:@"Bleed" withOptions:0].firstObject;
     check(bleed != nil && bleed.pages.firstObject == textPage, @"Fixture: the text above the TrimBox is found on page 2");
+    // Find: a result in the TrimBox stays where PDFKit showed it, here low in the view.
+    [view goToDestination:[[PDFDestination alloc] initWithPage:textPage atPoint:NSMakePoint(100, 440)]]; pump(.05);
+    CGFloat before = BelowBand(view, textPage, corner);
+    view.currentSelection = line;
+    // Our step after PDFKit's scroll, which itself moves the result as it likes.
+    [view revealSelectionBelowToolbar]; pump(.05);
+    CGFloat after = BelowBand(view, textPage, corner);
+    check(before > 50 && fabs(after - before) < 1, [NSString stringWithFormat:@"a Find result in the TrimBox stays where it was shown (%.1f -> %.1f)", before, after]);
+    // Find: a result above the TrimBox (in the bleed): the top of the TrimBox right below the band.
     [view goToDestination:[[PDFDestination alloc] initWithPage:textPage atPoint:NSMakePoint(100, 200)]]; pump(.05);
     view.currentSelection = bleed;
-    [view revealSelectionBelowToolbar]; pump(.05);
+    [view scrollSelectionToVisible:nil]; pump(.05);
     top = BelowBand(view, textPage, NSMakePoint(100, 450));
-    check(fabs(top) < 1.5, [NSString stringWithFormat:@"a result above the TrimBox puts the top of the TrimBox right below the band (%.1f below)", top]);
+    check(fabs(top) < 1.5, [NSString stringWithFormat:@"a Find result above the TrimBox puts the top of the TrimBox right below the band (%.1f below)", top]);
+    // SyncTeX: a result in the TrimBox right below the band, from above and from below it.
+    for (NSNumber *from in @[@440, @200]) {
+        [view goToDestination:[[PDFDestination alloc] initWithPage:textPage atPoint:NSMakePoint(100, from.doubleValue)]]; pump(.05);
+        view.currentSelection = line;
+        [view scrollSyncSelectionToVisible:nil]; pump(.05);
+        CGFloat below = BelowBand(view, textPage, corner);
+        check(fabs(below) < 1.5, [NSString stringWithFormat:@"a SyncTeX result in the TrimBox goes right below the band, from height %@ (%.1f below)", from, below]);
+        check(!view.showingSyncResult, @"the SyncTeX state is over after the result is shown");
+    }
+    // SyncTeX: a result above the TrimBox: the top of the TrimBox right below the band.
+    [view goToDestination:[[PDFDestination alloc] initWithPage:textPage atPoint:NSMakePoint(100, 200)]]; pump(.05);
+    view.currentSelection = bleed;
+    [view scrollSyncSelectionToVisible:nil]; pump(.05);
+    top = BelowBand(view, textPage, NSMakePoint(100, 450));
+    check(fabs(top) < 1.5, [NSString stringWithFormat:@"a SyncTeX result above the TrimBox puts the top of the TrimBox right below the band (%.1f below)", top]);
+    view.currentSelection = nil;
+    // The ways of syncing that only go to the page: the result right below the band.
+    [view goToPage:textPage]; pump(.05);
+    [view showSyncResult:bounds onPage:textPage]; pump(.05);
+    CGFloat below = BelowBand(view, textPage, corner);
+    check(fabs(below) < 1.5, [NSString stringWithFormat:@"a result of a way of syncing that only goes to the page goes right below the band (%.1f below)", below]);
+    [view goToPage:textPage]; pump(.05);
+    [view showSyncResult:[bleed boundsForPage:textPage] onPage:textPage]; pump(.05);
+    top = BelowBand(view, textPage, NSMakePoint(100, 450));
+    check(fabs(top) < 1.5, [NSString stringWithFormat:@"such a result above the TrimBox puts the top of the TrimBox right below the band (%.1f below)", top]);
+    // Off to the side, at 400%: brought into view sideways.
+    view.scaleFactor = 4; pump(.1);
+    NSScrollView *scroll = view.documentView.enclosingScrollView;
+    NSClipView *clip = scroll.contentView;
+    [clip scrollToPoint:NSMakePoint(NSMaxX(view.documentView.bounds) - NSWidth(clip.bounds), NSMinY(clip.bounds))];
+    [scroll reflectScrolledClipView:clip]; pump(.05);
+    NSRect shown = [clip convertRect:[view convertRect:bounds fromPage:textPage] fromView:view];
+    check(NSMinX(shown) < NSMinX(clip.bounds), @"Fixture: the result lies off to the left at 400%");
+    [view showSyncResult:bounds onPage:textPage]; pump(.05);
+    shown = [clip convertRect:[view convertRect:bounds fromPage:textPage] fromView:view];
+    check(NSMinX(shown) >= NSMinX(clip.bounds) - 0.5 && NSMaxX(shown) <= NSMaxX(clip.bounds) + 0.5,
+          [NSString stringWithFormat:@"a result off to the side is brought into view sideways (%@ in %@)", NSStringFromRect(shown), NSStringFromRect(clip.bounds)]);
     view.document = nil;
     [window close];
     if (failures) { fprintf(stderr, "FAIL: %lu of %lu checks\n", (unsigned long)failures, (unsigned long)checks); return 1; }

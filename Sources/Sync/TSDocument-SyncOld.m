@@ -836,7 +836,7 @@
      [(MyPDFKitView *)self.pdfKitWindow.activeView setDrawMark: YES];
      [self.pdfKitWindow.activeView goToPage: thePage];
      [self.pdfKitWindow.activeView setCurrentSelection: theSelection];
-     [self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+     [(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
      [self.pdfKitWindow.activeView setCurrentSelection: nil];
      [self.pdfKitWindow.activeView display];
      if (! useFullSplitWindow)
@@ -909,7 +909,7 @@
         [self.pdfKitWindow.activeView setCurrentSelection: nil];
         [theSelection setColor: [NSColor yellowColor]];
         [self.pdfKitWindow.activeView setCurrentSelection: theSelection];
-        [self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+        [(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
         if (atLeastSierra)
             ;
         else

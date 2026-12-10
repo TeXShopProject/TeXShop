@@ -20,7 +20,7 @@ def method(signature):
 methods = '\n'.join(method(signature) for signature in (
     '- (void)keepHorizontalPositionDuring:', '- (BOOL)scrollingKeepsPage', '- (BOOL)isPageTurnFromScrolling:',
     '- (NSPoint)shownTopOfPage:', '- (void)revealCurrentPageBelowToolbar', '- (void)goToPage:(PDFPage *)page',
-    '- (void)revealSelectionBelowToolbar', '- (void)scrollSelectionToVisible:',
+    '- (void)revealSelectionBelowToolbar', '- (void)putSyncResult:', '- (void)scrollSelectionToVisible:',
     '- (void) tableViewSelectionDidChange:'))
 if args.mutation == 'page-only':
     # The behavior up to 6.00 RC5: only the page of the result was shown.
@@ -62,6 +62,7 @@ static void pump(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWi
 @implementation FakeDocument @end
 @interface PreviewView:PDFView { NSInteger pageStyle, resizeOption; @public NSTableView *_searchTable; NSMutableArray *_searchResults; }
 @property (weak) FakeDocument *myDocument;
+@property (nonatomic) BOOL showingSyncResult;
 -(void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation;
 -(NSMutableArray *)getSearchResults;
 @end

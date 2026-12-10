@@ -217,6 +217,8 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
 @property (strong) TSPreviewDrawerFieldEditorSource *drawerFieldEditorSource;
 // Set while stepPageForward:sender: turns a page that keeps its place (#96).
 @property (nonatomic) BOOL turningPageKeepingPlace;
+// Set while scrollSyncSelectionToVisible: shows a SyncTeX result.
+@property (nonatomic) BOOL showingSyncResult;
 @end
 
 // Field editor of the Preview search fields. The ordinary editor would run Edit › Find
@@ -3439,15 +3441,58 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     if (!page) return;
     NSRect bounds = [selection boundsForPage:page];
     if (NSIsEmptyRect(bounds)) return;
-    // A result outside the box shown (Preview › Page Box), where PDFKit scrolled to a place that is
-    // not shown, goes to the edge of the box, right below the band. A result in the box stays
-    // where PDFKit showed it, as in CropBox before.
+    // A SyncTeX result goes right below the band, moved into the box shown (Preview › Page Box). A
+    // result outside the box, where PDFKit scrolled to a place that is not shown, does the same. A
+    // Find result in the box stays where PDFKit showed it.
     NSRect box = TSPageBoxEffectiveBounds(page, self.displayBox);
     NSPoint corner = NSMakePoint(NSMinX(bounds), NSMaxY(bounds)), inBox = TSPageBoxPointInBox(corner, box);
-    if (NSEqualPoints(corner, inBox))
+    if (self.showingSyncResult)
+        [self putSyncResult:bounds onPage:page];
+    else if (NSEqualPoints(corner, inBox))
         TSPreviewRevealBelowToolbar(self, page, corner);
     else
         TSPreviewPutBelowToolbar(self, page, inBox);
+}
+
+// The top left corner as shown of the part of rect in the box shown, or of the nearest part of the
+// box, right below the band.
+- (void)putSyncResult:(NSRect)rect onPage:(PDFPage *)page
+{
+    NSRect box = TSPageBoxEffectiveBounds(page, self.displayBox);
+    NSRect inBox = NSIntersectionRect(rect, box);
+    if (NSIsEmptyRect(inBox)) {
+        NSPoint low = TSPageBoxPointInBox(rect.origin, box), high = TSPageBoxPointInBox(NSMakePoint(NSMaxX(rect), NSMaxY(rect)), box);
+        inBox = NSMakeRect(low.x, low.y, fmax(high.x - low.x, 0.01), fmax(high.y - low.y, 0.01));
+    }
+    NSRect shown = [self convertRect:inBox fromPage:page];
+    TSPreviewPutBelowToolbar(self, page, TSPageBoxPointInBox([self convertPoint:NSMakePoint(NSMinX(shown), NSMaxY(shown)) toPage:page], box));
+}
+
+- (void)scrollSyncSelectionToVisible:(id)sender
+{
+    BOOL was = self.showingSyncResult;
+    self.showingSyncResult = YES;
+    [self scrollSelectionToVisible:sender];
+    self.showingSyncResult = was;
+}
+
+- (void)showSyncResult:(NSRect)rect onPage:(PDFPage *)page
+{
+    if (!page || page.document != self.document || NSIsEmptyRect(rect)) return;
+    [self putSyncResult:rect onPage:page];
+    NSScrollView *scroll = self.documentView.enclosingScrollView;
+    NSClipView *clip = scroll.contentView;
+    if (!clip || NSIsEmptyRect(clip.bounds)) return;
+    NSRect box = TSPageBoxEffectiveBounds(page, self.displayBox);
+    NSRect inBox = NSIntersectionRect(rect, box);
+    if (NSIsEmptyRect(inBox)) return;
+    NSRect shown = [clip convertRect:[self convertRect:inBox fromPage:page] fromView:self];
+    CGFloat x = NSMinX(clip.bounds), width = NSWidth(clip.bounds);
+    if (NSMinX(shown) >= x && NSMaxX(shown) <= x + width) return;
+    // Ten points on screen to spare, as for a result PDFKit shows.
+    CGFloat margin = NSWidth(clip.frame) > 0 ? 10 * width / NSWidth(clip.frame) : 0;
+    CGFloat origin = TSPreviewHorizontalOriginShowing(NSMinX(shown), NSMaxX(shown), x, width, margin);
+    if (isfinite(origin) && fabs(origin - x) > 0.5) TSPreviewScrollHorizontally(scroll, origin);
 }
 
 - (void)scrollSelectionToVisible:(id)sender
@@ -3818,7 +3863,9 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     [self endKeepingPinnedLinkPreviewOnPage:keepsPopup];
     [self updateBoxOutlines];
     // A pinned popup stays where it is and shows its pages in the new box, at the same place on them.
-    [self showPinnedLinkPreviewsInDisplayBox];
+    // One kept for the other view of Switch Views keeps its place until it is shown again, in the box
+    // shown then (placePinnedLinkPreview:windowFrame:).
+    [pinnedLinkPreview showBox:self.displayBox];
     [pinnedLinkPreview setNeedsDisplay:YES];
     [self.myDocument updatePreviewLayoutControls];
 }

@@ -1123,7 +1123,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
 			[(MyPDFKitView *)self.pdfKitWindow.activeView setDrawMark: YES];
 			[self.pdfKitWindow.activeView goToPage: thePage];
 			[self.pdfKitWindow.activeView setCurrentSelection: theSelection];
-			[self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+			[(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
 			[self.pdfKitWindow.activeView setCurrentSelection: nil];
 			[self.pdfKitWindow.activeView display];
             if (! useFullSplitWindow)
@@ -1167,7 +1167,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
 	[self.pdfKitWindow.activeView goToPage: thePage];
 	[self.pdfKitWindow.activeView setCurrentSelection: theSelection];
 	
-	[self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+	[(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
 	[self.pdfKitWindow.activeView setCurrentSelection: nil];
 	[self.pdfKitWindow.activeView display];
 	
@@ -1645,7 +1645,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
      [(MyPDFKitView *)self.pdfKitWindow.activeView setDrawMark: YES];
      [self.pdfKitWindow.activeView goToPage: thePage];
      [self.pdfKitWindow.activeView setCurrentSelection: theSelection];
-     [self.pdfKitWindow.activeView scrollSelectionToVisible:self];
+     [(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
      [self.pdfKitWindow.activeView setCurrentSelection: nil];
      [self.pdfKitWindow.activeView display];
      if (! useFullSplitWindow)
@@ -1750,7 +1750,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     
     if (theSelection != NULL)
     {
-        [self.pdfKitWindow.activeView scrollSelectionToVisible: self];
+        [(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
     }
     
     if (theSelection != NULL) {
@@ -1928,6 +1928,8 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     [self.pdfKitWindow.activeView goToPage: thePage];
     
     [self.pdfKitWindow.activeView goToPage: thePage];
+    // The result right below the toolbar, in the box shown (Preview › Page Box).
+    [(MyPDFKitView *)self.pdfKitWindow.activeView showSyncResult: myOval onPage: thePage];
     
     // SECONDCOLOR
     if (theSelection != NULL) {
