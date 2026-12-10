@@ -230,6 +230,10 @@
 "tiToolTipAutoCompleteSplit" = "切换按键绑定";
 "Left to right" = "从左到右";
 "Two-Page Arrangement" = "双页模式";
+"Page Box" = "页面框";
+"Box Outlines" = "框轮廓";
+/* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
+"%@, %@: %@" = "%@，%@：%@";
 "Applies when displaying two pages" = "显示双页时适用";
 "Continuous" = "多页";
 "Right to left" = "从右到左";

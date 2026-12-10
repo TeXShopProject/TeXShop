@@ -278,6 +278,10 @@ tiToolTipHtmlSearch           = "Pesquisar";
 "PreviewAppearanceSystem" = "Sistema";
 "Left to right" = "Da esquerda para a direita";
 "Two-Page Arrangement" = "Disposição de páginas duplas";
+"Page Box" = "Caixa da página";
+"Box Outlines" = "Contornos das caixas";
+/* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
+"%@, %@: %@" = "%@, %@: %@";
 "Applies when displaying two pages" = "Aplica-se ao mostrar duas páginas";
 "Continuous" = "Páginas contínuas";
 "Right to left" = "Da direita para a esquerda";

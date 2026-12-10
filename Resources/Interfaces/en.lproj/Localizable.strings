@@ -668,3 +668,8 @@
 "The annotations of “%@” are not saved." = "The annotations of “%@” are not saved.";
 /* What a new text annotation says at first, as in Preview (Issue #92) */
 "Text of a new text annotation" = "Text";
+
+/* Sheet asking for the password of a locked PDF before printing (Preview › Page Box) */
+"Enter the password of this PDF to print it." = "Enter the password of this PDF to print it.";
+"It is the password you entered to show the PDF." = "It is the password you entered to show the PDF.";
+"Print" = "Print";

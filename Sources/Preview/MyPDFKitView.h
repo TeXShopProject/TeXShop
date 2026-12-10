@@ -297,6 +297,15 @@
 // Whether `point`, in window coordinates, is in the visible part of a pinned link popup.
 - (BOOL)pinnedLinkPreviewContainsWindowPoint:(NSPoint)point;
 - (BOOL)hasPinnedLinkPreview;
+// The pinned popups of the view, shown and kept for the other view of Switch Views, show the box
+// the view shows (Preview › Page Box), at the same place on their pages: when the Preview closes.
+- (void)showPinnedLinkPreviewsInDisplayBox;
+// A SyncTeX result: shown as scrollSelectionToVisible: shows the selection, then its top, moved into
+// the box shown (Preview › Page Box), right below the toolbar band.
+- (void)scrollSyncSelectionToVisible:(id)sender;
+// The same for a result given by its rectangle on page, for the ways of syncing that only go to the
+// page; sideways only as far as needed to bring it into view.
+- (void)showSyncResult:(NSRect)rect onPage:(PDFPage *)page;
 // Takes a pinned link popup out of this view, giving its frame in window coordinates, so that
 // the other pane can show it when the window is unsplit; nil without one.
 - (TSLinkPreviewView *)detachPinnedLinkPreviewWithWindowFrame:(NSRect *)frame;
@@ -406,6 +415,10 @@
 - (void)restorePreviewRotation:(NSInteger)rotation pages:(NSDictionary<NSNumber *, NSNumber *> *)pages;
 // The state to keep for the next launch has changed.
 - (void)previewStateChanged;
+// Shows the box of the pages (Preview › Page Box), keeping the place shown at the top of the part.
+- (void)changeDisplayBoxTo:(PDFDisplayBox)box;
+// Draws the outlines of the boxes the document has on, or none (TSPreviewPageBox.h).
+- (void)updateBoxOutlines;
 
 
 @end

@@ -21,6 +21,7 @@
  * Created by dirk on Tue Jan 23 2001.
  *
  */
+#import "TSPreviewPageBox.h"
 #import "TSWindowTheme.h"
 #import "TSTeXRootDocumentApplier.h"
 #import "TSFontSupport.h"
@@ -888,6 +889,7 @@ static void TSInstallAdvancedFindFieldStyle(void)
     [[TSColorSupport sharedInstance]  initializeColors];
     TSInstallAdvancedFindFieldStyle();
     TSWindowThemeInstallInMainMenu(NSApp.mainMenu);
+    TSPageBoxInstallInMainMenu(NSApp.mainMenu);
     [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         TSWindowThemesAfterActivation(NSDocumentController.sharedDocumentController.documents);
     }];

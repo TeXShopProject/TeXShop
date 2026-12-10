@@ -279,6 +279,10 @@ tiToolTipHtmlSearch           = "Zoek";
 "PreviewAppearanceSystem" = "Systeem";
 "Left to right" = "Van links naar rechts";
 "Two-Page Arrangement" = "Indeling bij twee pagina’s";
+"Page Box" = "Paginavak";
+"Box Outlines" = "Omtreklijnen";
+/* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
+"%@, %@: %@" = "%@, %@: %@";
 "Applies when displaying two pages" = "Geldt bij weergave van twee pagina’s";
 "Continuous" = "Doorlopend";
 "Right to left" = "Van rechts naar links";

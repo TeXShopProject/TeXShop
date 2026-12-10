@@ -90,6 +90,8 @@ program = r'''
 #import "TestAppKitIsolation.h"
 #import "TSPDFScreenRendering.h"
 #import "TSPreviewSplitDivider.h"
+// The outlines of the page boxes (stand-ins in PageBoxOutlineStubs.m; run-preview-page-box.py).
+#import "TSPreviewPageBox.h"
 #define MOJAVEORHIGHER 1
 APPEARANCE
 @interface MemoryDefaults : NSUserDefaults
@@ -375,7 +377,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-preview-paper-') as temp:
     temp = Path(temp)
     (temp/'test.m').write_text(program, encoding='utf-8')
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-I', str(root/'Tests'), *include_args(root),
-                    '-framework', 'Cocoa', '-framework', 'Quartz', str(temp/'test.m'), '-o', str(temp/'test')], check=True)
+                    '-framework', 'Cocoa', '-framework', 'Quartz', str(temp/'test.m'), str(root/'Tests/PageBoxOutlineStubs.m'),
+                    str(root/'Tests/LinkPreviewViewStub.m'), '-o', str(temp/'test')], check=True)
     (temp/'home/Library/Preferences').mkdir(parents=True)
     result = subprocess.run([str(temp/'test')], capture_output=True, text=True, timeout=60,
                             env=dict(os.environ, HOME=str(temp/'home'), CFFIXED_USER_HOME=str(temp/'home')))

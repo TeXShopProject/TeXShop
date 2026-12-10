@@ -279,6 +279,10 @@ tiToolTipHtmlSearch           = "Cerca";
 "PreviewAppearanceSystem" = "Sistema";
 "Left to right" = "Da sinistra a destra";
 "Two-Page Arrangement" = "Modalità pagine affiancate";
+"Page Box" = "Riquadro pagina";
+"Box Outlines" = "Contorni dei riquadri";
+/* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
+"%@, %@: %@" = "%@, %@: %@";
 "Applies when displaying two pages" = "Si applica alla visualizzazione a pagine affiancate";
 "Continuous" = "Continuo";
 "Right to left" = "Da destra a sinistra";

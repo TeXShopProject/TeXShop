@@ -34,7 +34,15 @@ continuous display under the toolbar; 'no-keep' treats single and double page di
 continuous; 'pdf-top' takes the top of the page in its own coordinates, the bottom as
 shown on a page turned round; 'rtl-cover' takes the page after the cover from left to
 right also from right to left; 'page-point' puts the place back at the same point of the
-page, the other end as shown on a page turned round.
+page, the other end as shown on a page turned round; 'page-box' measures the place from the
+MediaBox in place of the box shown; 'source-scale' converts it at the magnification before
+the turn.
+
+The box shown (Preview › Page Box): on macOS 27 the place goes over as its distance from the
+top left corner of the box shown of its page, in page units, at the magnification of the page
+turned to. Checked with boxes of one size starting at other points of their pages, a TrimBox
+on a page turned a quarter round, and a magnification that changes on the turn onto taller
+pages, as Fit to Content Width refits.
 """
 import argparse
 import os
@@ -44,7 +52,7 @@ import tempfile
 from source_tree import include_args
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['always-reveal', 'never-reveal', 'no-keep', 'pdf-top', 'rtl-cover', 'page-point'])
+parser.add_argument('--mutation', choices=['always-reveal', 'never-reveal', 'no-keep', 'pdf-top', 'rtl-cover', 'page-point', 'page-box', 'source-scale'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='utf-8')
@@ -72,7 +80,15 @@ elif args.mutation == 'pdf-top':
     mutate('return [self convertPoint:NSMakePoint(NSMidX(shown), NSMaxY(shown)) toPage:page];',
            'return NSMakePoint(0, NSMaxY([page boundsForBox:self.displayBox]));')
 elif args.mutation == 'page-point':
-    mutate('if ((targetPage.rotation - rotation) % 360 != 0) {', 'if (NO) {')
+    mutate('    viewport.pagePoint = TSPageBoxPointInBox(', '    if (NO) viewport.pagePoint = TSPageBoxPointInBox(')
+elif args.mutation == 'page-box':
+    mutate('NSRect shown = [self convertRect:TSPageBoxEffectiveBounds(middle, self.displayBox) fromPage:middle];',
+           'NSRect shown = [self convertRect:[middle boundsForBox:kPDFDisplayBoxMediaBox] fromPage:middle];')
+    mutate('NSRect targetBox = TSPageBoxEffectiveBounds(targetPage, self.displayBox);',
+           'NSRect targetBox = [targetPage boundsForBox:kPDFDisplayBoxMediaBox];')
+elif args.mutation == 'source-scale':
+    mutate('CGFloat scale = self.scaleFactor > 0 ? self.scaleFactor : viewport.scale;\n    viewport.scale = scale;',
+           'CGFloat scale = viewport.scale;')
 elif args.mutation == 'rtl-cover':
     mutate('&& self.displaysRTL && oldPage == 0)', '&& NO)')
 
@@ -82,6 +98,7 @@ program = r'''
 #import "TestAppKitIsolation.h"
 #import "TSExternalPDFReload.h"
 #import "TSPreviewHorizontalPosition.h"
+#import "TSPageBoxGeometry.h"
 #import "TSScrollPageTurn.h"
 #import "TSPreviewScrollerKeeper.h"
 #define SUD NSUserDefaults.standardUserDefaults
@@ -137,6 +154,9 @@ static NSPoint Middle(PDFView *view, NSUInteger *index) {
 // page, the top as shown on a page turned round, otherwise the point at the middle.
 @interface KeepingPDFKit : PDFView
 @property BOOL keeps, keepsShownTop;
+// An automatic magnification that changes on the turn, as Fit to Content Width refits to the page
+// turned to: the scale the page is shown at after the turn, or 0.
+@property CGFloat scaleAfterTurn;
 @end
 @implementation KeepingPDFKit
 - (void)turn:(BOOL)forward {
@@ -145,6 +165,7 @@ static NSPoint Middle(PDFView *view, NSUInteger *index) {
     CGFloat top = TopBelowBand(self);
     NSUInteger old = [self.document indexForPage:self.currentPage];
     if (forward) [super goToNextPage:nil]; else [super goToPreviousPage:nil];
+    if (self.scaleAfterTurn > 0) self.scaleFactor = self.scaleAfterTurn;
     if (!self.keeps || !paginated) return;
     if (self.keepsShownTop) { PutTopBelowBand(self, top); return; }
     place.pageIndex = place.pageIndex + [self.document indexForPage:self.currentPage] - old;
@@ -188,6 +209,36 @@ static PDFDocument *MakePDF(int kind) {
         [pdf insertPage:page atIndex:n];
     }
     return pdf;
+}
+// Pages whose box shown starts elsewhere. kind 3: CropBoxes of one size, from (0,0) on pages 1-4 and
+// from (40,60) on pages 5 and 6; 4: TrimBox shown, at (30,30) on pages 1-4 and at (80,20) on pages 5
+// and 6, which are turned a quarter round; 5: pages 5 and 6 taller, the magnification changing on the turn.
+static PDFDocument *MakeBoxPDF(int kind) {
+    PDFDocument *pdf = [PDFDocument new];
+    for (NSUInteger n = 0; n < 6; n++) {
+        BOOL later = n >= 4;
+        CGFloat height = kind == 5 && later ? 1000 : 800;
+        NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(600, height)];
+        [image lockFocus]; [NSColor.whiteColor setFill]; NSRectFill(NSMakeRect(0, 0, 600, height)); [image unlockFocus];
+        PDFPage *page = [[PDFPage alloc] initWithImage:image];
+        if (kind == 3) [page setBounds:later ? NSMakeRect(40, 60, 520, 700) : NSMakeRect(0, 0, 520, 700) forBox:kPDFDisplayBoxCropBox];
+        if (kind == 4) {
+            [page setBounds:later ? NSMakeRect(80, 20, 480, 740) : NSMakeRect(30, 30, 480, 740) forBox:kPDFDisplayBoxTrimBox];
+            if (later) page.rotation = 90;
+        }
+        [pdf insertPage:page atIndex:n];
+    }
+    return pdf;
+}
+// The point at the middle of the view, from the top left corner of the box shown of its page as
+// shown, in page units.
+static NSPoint FromBoxCorner(PDFView *view, NSUInteger *index) {
+    NSClipView *clip = view.documentView.enclosingScrollView.contentView;
+    NSPoint point = [view convertPoint:NSMakePoint(NSMidX(clip.bounds), NSMidY(clip.bounds)) fromView:clip];
+    PDFPage *page = [view pageForPoint:point nearest:YES];
+    *index = [view.document indexForPage:page];
+    NSRect shown = [view convertRect:TSPageBoxEffectiveBounds(page, view.displayBox) fromPage:page];
+    return NSMakePoint((point.x - NSMinX(shown)) / view.scaleFactor, (NSMaxY(shown) - point.y) / view.scaleFactor);
 }
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
@@ -238,6 +289,46 @@ int main(void) { @autoreleasepool {
                 kept++;
             } else
                 check(after > -1 && after < 16, [NSString stringWithFormat:@"continuous display shows the top of the page right below the toolbar (%.1f); %@", after, context]);
+        }
+        view.document = nil;
+        [window close];
+    }
+    // The box shown: the distance from the top left corner of the box of the page is kept.
+    if (@available(macOS 27.0, *))
+    for (int kind = 3; kind <= 5; kind++)
+    for (NSNumber *mode in @[@(kPDFDisplaySinglePage), @(kPDFDisplayTwoUp)]) {
+        NSWindow *window;
+        PreviewView *view = MakeView(&window);
+        view.keeps = NO;
+        NSUInteger start = mode.integerValue == kPDFDisplayTwoUp ? 2 : 3;
+        view.document = MakeBoxPDF(kind); view.displayMode = mode.integerValue;
+        if (kind == 4) view.displayBox = kPDFDisplayBoxTrimBox;
+        view.scaleFactor = 1.5;
+        if (kind == 5) view.scaleAfterTurn = 1.8;
+        [TSPreviewScrollerKeeper installInView:view];
+        pump(.1);
+        for (NSNumber *below in @[@-60, @-200]) {
+            view.scaleFactor = 1.5;
+            [view goToPage:[view.document pageAtIndex:start]]; pump(.05);
+            PutTopBelowBand(view, below.doubleValue);
+            NSScrollView *scroll = view.documentView.enclosingScrollView;
+            NSPoint origin = scroll.contentView.bounds.origin; origin.x += 40;
+            [scroll.contentView scrollToPoint:[scroll.contentView constrainBoundsRect:(NSRect){origin, scroll.contentView.bounds.size}].origin];
+            [scroll reflectScrolledClipView:scroll.contentView]; pump(.05);
+            NSUInteger pageBefore = 0, pageAfter = 0;
+            NSPoint before = FromBoxCorner(view, &pageBefore);
+            CGFloat scaleBefore = view.scaleFactor;
+            [view stepPageForward:YES sender:nil]; pump(.05);
+            NSPoint after = FromBoxCorner(view, &pageAfter);
+            NSString *context = [NSString stringWithFormat:@"%@, mode %ld, top %.0f below the band, page %lu -> %lu, scale %.3f -> %.3f",
+                @[@"CropBoxes starting elsewhere", @"TrimBox on a page turned a quarter round", @"an automatic magnification onto taller pages"][kind - 3],
+                (long)mode.integerValue, below.doubleValue, (unsigned long)pageBefore + 1, (unsigned long)pageAfter + 1, scaleBefore, view.scaleFactor];
+            check(pageAfter >= 4, [@"Fixture: the turn reaches the later pages; " stringByAppendingString:context]);
+            if (kind == 5) check(fabs(view.scaleFactor - scaleBefore) > 0.01, [@"Fixture: the magnification changes; " stringByAppendingString:context]);
+            check(hypot(after.x - before.x, after.y - before.y) < 1.5,
+                  [NSString stringWithFormat:@"the place keeps its distance from the top left of the box shown (%.1f,%.1f -> %.1f,%.1f); %@",
+                   before.x, before.y, after.x, after.y, context]);
+            kept++;
         }
         view.document = nil;
         [window close];

@@ -72,10 +72,16 @@ static NSInteger screenUpdates=0;
 @property TestWindow *pdfKitWindow;
 @property NSTimer *pdfRefreshTimer;
 @property PDFView *myPDFKitView2;
+// The page box of Preview › Page Box: CropBox, as in a new document (run-preview-page-box.py).
+@property PDFDisplayBox previewDisplayBox;
+@property NSUInteger previewBoxOutlines;
+- (void)resetPreviewPageBox;
 - (void)annotationWindowWillClose:(id)window;
 - (void)invalidateRestorableState;
 @end
 @implementation TestDocument
+- (instancetype)init {if ((self=[super init])) _previewDisplayBox=kPDFDisplayBoxCropBox; return self;}
+- (void)resetPreviewPageBox {self.previewDisplayBox=kPDFDisplayBoxCropBox;}
 - (void)invalidateRestorableState {}
 - (void)updatePreviewLayoutControls {}
 - (void)notePDFLoadedAtPath:(NSString *)path signature:(NSString *)signature changeTime:(NSString *)changeTime {}
@@ -129,6 +135,7 @@ WINDOW_METHODS
 -(void)doKillPopup {self.handlingLink=0; self.globalLongTerm=NO; self.timerNumber++;}
 -(void)increaseTimerNumber {self.timerNumber++;}
 -(void)updateDarkModeInversion {}
+-(void)updateBoxOutlines {}
 -(void)scaleChanged:(id)sender {}
 -(BOOL)doReleaseDocument{return self.releaseDocument;}
 -(void)setup{[self initializeDisplay];}

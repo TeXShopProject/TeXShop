@@ -87,7 +87,12 @@ TSContentInkStatus TSContentInkMeasure(PDFPage *page, PDFDisplayBox box, CGFloat
 {
     if (ink) *ink = NSZeroRect;
     if (!page) return TSContentInkFailed;
+    // The box as it is shown: the part of it on the MediaBox (Preview › Page Box).
     NSRect bounds = [page boundsForBox:box];
+    if (box != kPDFDisplayBoxMediaBox) {
+        NSRect cut = NSIntersectionRect(bounds, [page boundsForBox:kPDFDisplayBoxMediaBox]);
+        if (!NSIsEmptyRect(cut)) bounds = cut;
+    }
     if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) || !isfinite(bounds.size.width) || !isfinite(bounds.size.height))
         return TSContentInkFailed;
     if (bounds.size.width <= 0 || bounds.size.height <= 0) return TSContentInkFailed;
@@ -101,6 +106,8 @@ TSContentInkStatus TSContentInkMeasure(PDFPage *page, PDFDisplayBox box, CGFloat
     if (!context) return TSContentInkFailed;
     CGContextScaleCTM(context, resolution, resolution);
     CGContextTranslateCTM(context, -CGRectGetMinX(drawn), -CGRectGetMinY(drawn));
+    // Only the box as it is shown counts.
+    CGContextClipToRect(context, drawn);
     // PDFKit can materialize annotations while drawing. That is not an edit.
     BOOL notes = TSContentWidthSuppressNotes;
     TSContentWidthSuppressNotes = YES;
@@ -142,8 +149,11 @@ TSContentInkStatus TSContentInkMeasureCG(CGPDFPageRef page, PDFDisplayBox box, C
     CGContextSaveGState(context);
     CGContextScaleCTM(context, resolution, resolution);
     CGContextConcatCTM(context, drawing);
-    // drawWithBox: clips to the requested box. Ink outside a CropBox stays out of the fit.
-    CGContextClipToRect(context, bounds);
+    // drawWithBox: clips to the requested box. Ink outside a CropBox stays out of the fit, and so
+    // does ink outside the MediaBox (Preview › Page Box).
+    CGRect media = CGRectStandardize(CGPDFPageGetBoxRect(page, kCGPDFMediaBox));
+    CGRect clip = CGRectIntersection(bounds, media);
+    CGContextClipToRect(context, CGRectIsEmpty(clip) ? bounds : clip);
     CGContextDrawPDFPage(context, page);
     CGContextRestoreGState(context);
     CGAffineTransform back = CGAffineTransformInvert(drawing);

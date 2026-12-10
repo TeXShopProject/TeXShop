@@ -33,6 +33,14 @@
 // The part of this view that the lens shows. Views lying on the pages in it, such as a pinned
 // link popup, are shown magnified over the page (TSMagnifyingGlassDrawViews); none when empty.
 @property NSRect magnifiedViewRect;
+// The rectangle of a selection, which lies below the outlines of the page boxes; not the
+// magnifying glass, which lies above them (TSPreviewPageBox.h).
+@property BOOL marksSelection;
+// The outlines of the page boxes that the glass draws over the magnified page, 1 point wide on
+// screen and in their own colors in a dark preview too: those of the PDF view, which gives them;
+// none without it, as in the Experiment preview.
+@property (weak) PDFView *outlinedView;
+@property NSUInteger magnifiedOutlines;
 
 // - (void) dealloc;
 - (void) setDrawRubberBand: (BOOL)value;

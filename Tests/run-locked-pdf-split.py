@@ -146,7 +146,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)showActivePartOfPreview;
 @end
 @interface TSLinkPreviewView : NSView @end
-@implementation TSLinkPreviewView @end
+@implementation TSLinkPreviewView - (void)showBox:(PDFDisplayBox)box {} + (CGFloat)cornerRadius { return 6; } @end
 @interface MyPDFKitView : PDFView <PDFDocumentDelegate> {
     TSPreviewPanePlace splitPlace;
     NSInteger pageStyle, firstPageStyle, resizeOption, totalPages;

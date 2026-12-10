@@ -71,7 +71,7 @@ view_methods = [method(view_source, s) for s in (
     '- (void)setFrameSize:(NSSize)newSize', '- (void)setDocument:(PDFDocument *)document',
     '- (void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation', '- (void)goToDestination:(PDFDestination *)destination',
     '- (void)keepHorizontalPositionDuring:(void (NS_NOESCAPE ^)(void))navigation', '- (NSPoint)shownTopOfPage:', '- (void)goToPage:(PDFPage *)page', '- (void)layout\n{',
-    '- (void)revealSelectionBelowToolbar', '- (void)scrollSelectionToVisible:(id)sender')]
+    '- (void)revealSelectionBelowToolbar', 'static NSRect TSSyncResultInBox(', '- (void)putSyncResult:', '- (void)scrollSelectionToVisible:(id)sender')]
 fragments = [('complete method: ' + t.split('\n')[0], view_source, t) for t in view_methods]
 fragments.append(('header without #pragma once: TSContentZoom.h', zoom_path.read_text(), zoom_text))
 view_text = '\n'.join(view_methods)
@@ -89,6 +89,7 @@ program = r'''
 #import "TSPreviewScrollerKeeper.h"
 #import "TSPreviewAppearance.h"
 #import "TSPreviewHorizontalPosition.h"
+#import "TSPageBoxGeometry.h"
 ZOOMHEADER
 #define PDF_MAX_SCALE 2000
 enum { NEW_PDF_ACTUAL_SIZE = 1, NEW_PDF_FIT_TO_NONE = 2, NEW_PDF_FIT_TO_WINDOW = 3, NEW_PDF_FIT_TO_CONTENT_WIDTH = 6 };
@@ -109,17 +110,29 @@ static void settle(NSWindow *w) {
 @end
 @interface TestDocument : NSObject
 @property BOOL previewDisplaysAsBook, previewDisplaysRTL;
+// The page box of Preview › Page Box: CropBox, as in a new document.
+@property PDFDisplayBox previewDisplayBox;
+@property NSUInteger previewBoxOutlines;
 - (void)updatePreviewLayoutControls;
 @end
 @implementation TestDocument
+- (instancetype)init { if ((self = [super init])) _previewDisplayBox = kPDFDisplayBoxCropBox; return self; }
 - (void)updatePreviewLayoutControls {}
 @end
+// The place kept while another page box is shown is not part of this test (run-preview-page-box.py).
+typedef struct { BOOL valid; NSUInteger pageIndex; NSPoint pagePoint; NSPoint windowPoint; } TSPageBoxAnchor;
+static void TSPageBoxRestoreAnchor(PDFView *view, TSPageBoxAnchor anchor) { (void)view; (void)anchor; }
 @interface MyPDFKitView : PDFView <TSContentWidthMeasuring> {
     BOOL _fittingContentWidth, _measuringContent, _pdfViewReady;
     NSInteger resizeOption;
     NSView *pinnedLinkPreview;
 }
 @property (weak) TestDocument *myDocument;
+@property TSPageBoxAnchor pageBoxPendingAnchor;
+@property (nonatomic) BOOL showingSyncResult;
+@property NSPoint pageBoxPendingOrigin;
+@property CGFloat pageBoxPendingScale;
+@property (weak) PDFPage *pageBoxPendingPage;
 @property NSInteger handlingLink;
 @property NSInteger scaleUpdates;
 - (void)fitContentWidth;
@@ -133,6 +146,7 @@ static void settle(NSWindow *w) {
 // As MyPDFKitView once its first PDF is shown: later PDFs keep the magnification.
 - (void)becomeReady { _pdfViewReady = YES; }
 - (void)doKillPopup {}
+- (void)updateBoxOutlines {}
 - (void)updateDarkModeInversion {}
 - (void)scaleChanged:(NSNotification *)notification { self.scaleUpdates++; }
 - (void)keepPinnedLinkPreviewInView {}

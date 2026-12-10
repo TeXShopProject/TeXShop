@@ -537,6 +537,8 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
  
     
     [self.pdfKitWindow.activeView goToPage: thePage];
+    // The result right below the toolbar, in the box shown (Preview › Page Box).
+    [(MyPDFKitView *)self.pdfKitWindow.activeView showSyncResult: myOval onPage: thePage];
     [(MyPDFKitView *)self.pdfKitWindow.activeView setNumberSyncRect:1];
     [(MyPDFKitView *)self.pdfKitWindow.activeView setIndexForMark: (initialFirstPage - 1)];
     [(MyPDFKitView *)self.pdfKitWindow.activeView setBoundsForMark: myOval];

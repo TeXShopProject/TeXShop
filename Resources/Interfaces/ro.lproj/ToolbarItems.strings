@@ -279,6 +279,10 @@ tiToolTipHtmlSearch           = "Căutare";
 "PreviewAppearanceSystem" = "Sistem";
 "Left to right" = "De la stânga la dreapta";
 "Two-Page Arrangement" = "Aranjarea paginilor duble";
+"Page Box" = "Caseta paginii";
+"Box Outlines" = "Contururile casetelor";
+/* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
+"%@, %@: %@" = "%@, %@: %@";
 "Applies when displaying two pages" = "Se aplică la afișarea a două pagini";
 "Continuous" = "Derulare continuă";
 "Right to left" = "De la dreapta la stânga";

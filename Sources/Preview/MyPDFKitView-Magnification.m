@@ -9,6 +9,7 @@
 #import "MyPDFKitView.h"
 #import "Globals.h"
 #import "TSMagnifyingGlass.h"
+#import "TSPreviewPageBox.h"
 #import "TSDocumentWindowGlass.h"
 
 #define NSAppKitVersionNumber10_10_Max 1349
@@ -60,7 +61,8 @@
     tempRect = [[self documentView] visibleRect];
     NSRect mySelectedRect = [self convertRect: tempRect fromView: [self documentView]];
     
-    NSData *mydata = [self dataWithPDFInsideRect:mySelectedRect];
+    __block NSData *mydata = nil;
+    [TSPageBoxOutlineView hideInView:self during:^{ mydata = [self dataWithPDFInsideRect:mySelectedRect]; }];
     filePath = [[DraggedImagePath stringByStandardizingPath]
             stringByAppendingPathExtension: @"pdf"];
     [mydata writeToFile:filePath atomically:NO];
@@ -245,6 +247,9 @@
                 [[self overView] setMagnifiedPage: myPage];
                 [[self overView] setMagnifiedBox: self.displayBox];
                 [[self overView] setMagnifiedPaperColor: self.previewPaperColor];
+                // The outlines of the page boxes show in the lens as on the pages.
+                [[self overView] setOutlinedView: self];
+                [[self overView] setMagnifiedOutlines: self.myDocument.previewBoxOutlines];
                 // A pinned popup in the lens is magnified with the page under it.
                 [[self overView] setMagnifiedViewRect: [[self documentView] convertRect:
                     TSMagnifyingGlassSourceInView(mouseLocView, NSMakeSize(magWidth, magHeight), magScale) fromView: self]];

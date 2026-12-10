@@ -672,3 +672,8 @@
 "The annotations of “%@” are not saved." = "“%@”의 주석이 저장되지 않았습니다.";
 /* What a new text annotation says at first, as in Preview (Issue #92) */
 "Text of a new text annotation" = "텍스트";
+
+/* Sheet asking for the password of a locked PDF before printing (Preview › Page Box) */
+"Enter the password of this PDF to print it." = "이 PDF를 프린트하려면 암호를 입력하십시오.";
+"It is the password you entered to show the PDF." = "PDF를 볼 때 입력한 암호입니다.";
+"Print" = "프린트";

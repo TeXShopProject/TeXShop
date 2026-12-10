@@ -20,7 +20,7 @@ methods = '\n'.join(method(signature) for signature in (
     '- (void)keepHorizontalPositionDuring:', '- (BOOL)scrollingKeepsPage', '- (BOOL)isPageTurnFromScrolling:',
     '- (NSPoint)shownTopOfPage:', '- (void)revealCurrentPageBelowToolbar', '- (void)goToPage:(PDFPage *)page', '- (void)goToNextPage:',
     '- (void)goToPreviousPage:', '- (void)goToFirstPage:', '- (void)goToLastPage:',
-    '- (void)revealSelectionBelowToolbar', '- (void)scrollSelectionToVisible:', '- (void)stepPageForward:', '- (void) previousPage:', '- (void) nextPage:',
+    '- (void)revealSelectionBelowToolbar', 'static NSRect TSSyncResultInBox(', '- (void)putSyncResult:', '- (void)scrollSelectionToVisible:', '- (void)stepPageForward:', '- (void) previousPage:', '- (void) nextPage:',
     '- (BOOL)paginatedScrollMinimum:', '- (BOOL)scrollVerticalArrowWithinPage:', '- (BOOL)pageKeyInPaginatedView:', '- (void)keyDown:'))
 def mutate(old, new):
     global methods
@@ -48,6 +48,7 @@ program = r'''
 #import <PDFKit/PDFKit.h>
 #import "TSExternalPDFReload.h"
 #import "TSPreviewHorizontalPosition.h"
+#import "TSPageBoxGeometry.h"
 #import "TSScrollPageTurn.h"
 #import "TSPreviewAppearance.h"
 #import "TSPreviewScrollerKeeper.h"
@@ -65,6 +66,7 @@ static void pump(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWi
 #define NEW_PDF_FIT_TO_CONTENT_WIDTH 6
 @interface PreviewView:PDFView { NSInteger pageStyle, resizeOption; }
 @property (nonatomic) BOOL turningPageKeepingPlace;
+@property (nonatomic) BOOL showingSyncResult;
 -(void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation;
 -(void)stepPageForward:(BOOL)forward sender:(id)sender;
 -(void)previousPage:(id)sender;

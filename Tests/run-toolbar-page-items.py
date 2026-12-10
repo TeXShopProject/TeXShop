@@ -142,6 +142,7 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSPreviewLayout.h"
+#import "TSPreviewPageBox.h"
 #import "TSPreviewAppearance.h"
 #import "TSWindowTheme.h"
 #import "TSImagePageNavigation.h"

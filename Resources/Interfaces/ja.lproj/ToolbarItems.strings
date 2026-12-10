@@ -266,6 +266,10 @@ tiToolTipHtmlSearch           = "検索";
 
 "Page Layout" = "ページレイアウト";
 "Two-Page Arrangement" = "見開きの配置";
+"Page Box" = "ページボックス";
+"Box Outlines" = "枠線";
+/* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
+"%@, %@: %@" = "%@、%@: %@";
 "Applies when displaying two pages" = "見開き表示時に適用します";
 "Left to right" = "左から右";
 "Right to left" = "右から左";

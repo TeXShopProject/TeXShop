@@ -361,6 +361,8 @@ glass, or select a part of the page to copy it as a picture (\cref{Preview_Mouse
 (\cref{DisplayFormatsSection}).
 \item[\mnu{Two-Page Arrangement}] Sets the order of pages shown in pairs, and whether the first page stands alone
 (\cref{TwoPageArrangementSection}).
+\item[\mnu{Page Box}] Chooses the box of the pages that is shown, and outlines boxes on the screen
+(\cref{PageBoxSection}). It is not in the toolbar at first.
 \item[\mnu{Split Preview}] Splits the Preview into two parts.
 \item[\mnu{Search PDF}] Finds text in the typeset document.
 \end{description}
@@ -3108,6 +3110,7 @@ there.
 \item[\mnu{Appearance}] light or dark pages (\cref{PreviewAppearanceSection}).
 \item[\mnu{Page Layout}] the display format (\cref{DisplayFormatsSection}).
 \item[\mnu{Two-Page Arrangement}] the order of pages shown side by side (\cref{TwoPageArrangementSection}).
+\item[\mnu{Page Box}] the box of the pages that is shown (\cref{PageBoxSection}).
 \item[\mnu{Share Preview}] offers the PDF file to the sharing services of macOS, such as Mail and AirDrop.
 \item[\mnu{Split Preview}] splits the window into two parts (\cref{Splitting_Windows_Section}).
 \item[\mnu{Search PDF}] searches the text of the document (\cref{Drawer_Section}).
@@ -3183,6 +3186,19 @@ Settings} in the same menu returns to the settings and magic comment lines of th
    \caption{The Two-Page Arrangement menu of the toolbar}
    \label{fig:TwoPageArrangementMenu}
 \end{figure}
+
+\subsection{Page Box}\label{PageBoxSection}
+
+A PDF page can define several boxes: MediaBox, the whole sheet; CropBox, the part shown and printed;
+BleedBox, TrimBox and ArtBox, used in print production. \mnu{Preview}\To\mnu{Page Box}, and the \mnu{Page Box}
+item that \mnu{Window}\To\mnu{Customize Toolbar...} adds, choose which one is shown. CropBox is shown at first, and the
+choice lasts while the Preview is open. A box that a page does not define is shown as PDFKit shows it: BleedBox,
+TrimBox and ArtBox as the CropBox. Printing prints the box shown (\cref{PrintingSection}).
+
+Under \mnu{Box Outlines} in the same menu, each box can be outlined with a thin line on the screen, in the colors
+Adobe Acrobat uses: MediaBox magenta, CropBox black (white on dark pages), BleedBox blue, TrimBox green and ArtBox
+red. \mnu{Hide All Box Outlines} turns them all off. The lines show only on the screen and in the magnifying glass:
+they are not printed, copied or saved.
 
 \section{Magnification}\label{MagnificationSection}
 
@@ -3635,6 +3651,9 @@ percentage.
 \end{description}
 Both are on at first. In a separate source or Preview window, \mnu{File}\To\mnu{Page Setup...} chooses the paper
 size.
+
+The pages print in the box the Preview shows (\cref{PageBoxSection}). A PDF locked with a password asks for the password
+once more before it is printed the first time.
 
 To print the source text, choose \mnu{File}\To\mnu{Print Source...}. The \mnu{Print} item of the source toolbar prints
 the source too.

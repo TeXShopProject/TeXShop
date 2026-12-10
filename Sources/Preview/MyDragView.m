@@ -54,6 +54,18 @@
 
 - (void)drawRect:(NSRect)aRect
 {
+	PDFPage *page = self.page;
+	if (page) {
+		CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+		NSRect bounds = [page boundsForBox:self.box];
+		NSRect cut = NSIntersectionRect(bounds, [page boundsForBox:kPDFDisplayBoxMediaBox]);
+		CGContextSaveGState(context);
+		CGRect shown = CGRectApplyAffineTransform(NSRectToCGRect(NSIsEmptyRect(cut) ? bounds : cut), [page transformForBox:self.box]);
+		CGContextClipToRect(context, CGRectStandardize(shown));
+		[page drawWithBox:self.box toContext:context];
+		CGContextRestoreGState(context);
+		return;
+	}
 		[self.myRep draw];
 }
 
