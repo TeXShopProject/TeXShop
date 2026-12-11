@@ -40,6 +40,7 @@ methods = '\n\n'.join(method(source, start) for start in (
     '- (void)togglePreviewBoxOutline:(id)sender',
     '- (void)showAllPreviewBoxOutlines:(id)sender',
     '- (void)hideAllPreviewBoxOutlines:(id)sender',
+    '- (void)togglePreviewDefinedBoxes:(id)sender',
     '- (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item',
     '- (BOOL)isPreviewPageBoxAction:(SEL)action',
 ))
@@ -51,6 +52,10 @@ MUTATIONS = {
                           '    self.previewBoxOutlines = all;\n    [(MyPDFKitView *)[self pdfKitView] updateBoxOutlines];'),
     'show-all-always-usable': ('return hasDocument && self.previewBoxOutlines != TSPageBoxAllOutlines();', 'return hasDocument;'),
     'show-all-not-routed': ('action == @selector(showAllPreviewBoxOutlines:) || ', ''),
+    'defined-one-part': ('    self.previewShowsDefinedBoxes = !self.previewShowsDefinedBoxes;\n    for (MyPDFKitView *part in [self previewPageBoxViews])\n        [part updateBoxOutlines];',
+                         '    self.previewShowsDefinedBoxes = !self.previewShowsDefinedBoxes;\n    [view updateBoxOutlines];'),
+    'defined-not-routed': ('||\n        action == @selector(togglePreviewDefinedBoxes:)', ''),
+    'defined-unchecked': ('item.state = self.previewShowsDefinedBoxes ? NSControlStateValueOn : NSControlStateValueOff;', 'item.state = NSControlStateValueOff;'),
 }
 
 PROGRAM = r'''
@@ -73,6 +78,7 @@ static int failures = 0;
 @interface TSDocument : NSObject
 @property PDFDisplayBox previewDisplayBox;
 @property NSUInteger previewBoxOutlines;
+@property BOOL previewShowsDefinedBoxes;
 @property (strong) MyPDFKitView *one, *two;
 @property NSUInteger layoutUpdates;
 @end
@@ -138,7 +144,21 @@ int main(int argc, char **argv)
         CHECK(doc.one.updates == 4 && doc.two.updates == 4, "the parts were updated %lu and %lu times, not 4",
               (unsigned long)doc.one.updates, (unsigned long)doc.two.updates);
 
-        for (NSMenuItem *item in @[show, hide, trim])
+        // Show Boxes Defined in PDF: on and off by itself, in both parts; Show All and Hide All leave it.
+        NSMenuItem *defined = Item(@selector(togglePreviewDefinedBoxes:), 0);
+        CHECK([doc validatePreviewPageBoxItem:defined] && defined.state == NSControlStateValueOff, "defined boxes usable, unchecked");
+        [doc togglePreviewDefinedBoxes:defined];
+        CHECK(doc.previewShowsDefinedBoxes && doc.previewBoxOutlines == 0, "defined boxes on, outlines left off");
+        CHECK(doc.one.updates == 5 && doc.two.updates == 5, "defined boxes updated the parts %lu and %lu times, not 5",
+              (unsigned long)doc.one.updates, (unsigned long)doc.two.updates);
+        CHECK([doc validatePreviewPageBoxItem:defined] && defined.state == NSControlStateValueOn, "defined boxes checked once on");
+        [doc showAllPreviewBoxOutlines:show];
+        [doc hideAllPreviewBoxOutlines:hide];
+        CHECK(doc.previewShowsDefinedBoxes, "Show All and Hide All turned the defined boxes off");
+        [doc togglePreviewDefinedBoxes:defined];
+        CHECK(!doc.previewShowsDefinedBoxes, "defined boxes off again");
+
+        for (NSMenuItem *item in @[show, hide, trim, defined])
             CHECK([doc isPreviewPageBoxAction:item.action], "%s is not sent to the document", sel_getName(item.action));
         CHECK(![doc isPreviewPageBoxAction:@selector(copy:)], "copy: taken for a Page Box action");
 

@@ -90,7 +90,7 @@ check(method and 'TSPreviewShouldInvert' in method.group(1) and 'inverted ? TSPr
 check(method and re.search(r'self\.backgroundColor.*?\[colors addObject:inverted \? TSPreviewInvertedColor\(backdrop\) : backdrop\]', method.group(1), re.S),
       'the Preview tells the backdrop between its pages too')
 # The outlines of the page boxes (Preview › Page Box) are redrawn with the pages: their colors follow the paper.
-check(re.search(r'self\.previewPaperColor = paper;\s*TSRedrawPreviewPages\(self\);\s*(?:\[\[TSPageBoxOutlineView outlineViewOfView:self\] setNeedsDisplay:YES\];\s*)?\[NSNotificationCenter\.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification', pdf),
+check(re.search(r'self\.previewPaperColor = paper;\s*TSRedrawPreviewPages\(self\);\s*(?:\[\[TSPageBoxOutlineView outlineViewOfView:self\] setNeedsDisplay:YES\];\s*|\[TSPageBoxOutlineView redrawInView:self\];\s*)?\[NSNotificationCenter\.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification', pdf),
       'the Preview says when its paper changes')
 color = text['TSDocument-Color.m']
 check(re.search(r'\[textView2 setBackgroundColor: myBackgroundColor\];\s*self\.sourceThemeBackgroundColor = myBackgroundColor;\s*\[NSNotificationCenter\.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification', color),

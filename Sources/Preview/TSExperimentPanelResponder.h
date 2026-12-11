@@ -22,7 +22,7 @@ static inline BOOL TSIsPreviewMagnificationAction(SEL _Nullable action)
 // which is a setting of TeXShop. The names fill the array exactly.
 static inline BOOL TSIsPreviewMenuAction(SEL _Nullable action)
 {
-    static SEL actions[21];
+    static SEL actions[22];
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         const char *names[] = { "toggleDrawer:", "previousPage:", "nextPage:", "goBack:", "goForward:",
@@ -30,7 +30,7 @@ static inline BOOL TSIsPreviewMenuAction(SEL _Nullable action)
             "toggleLinkPopups:", "displayChoicesPanel:", "changePageStyle:", "saveSelectionToFile:",
             "showHTMLWindow:", "saveHTMLPosition:", "savePreviewPosition:", "savePortablePreviewPosition:",
             "changePreviewDisplayBox:", "togglePreviewBoxOutline:", "showAllPreviewBoxOutlines:",
-            "hideAllPreviewBoxOutlines:" };
+            "hideAllPreviewBoxOutlines:", "togglePreviewDefinedBoxes:" };
         for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
             actions[i] = sel_registerName(names[i]);
     });

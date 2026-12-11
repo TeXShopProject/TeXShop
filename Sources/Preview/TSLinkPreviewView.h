@@ -1,6 +1,10 @@
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 
+// Posted when a popup comes, goes, moves or changes size; the object is the view it lies in (the
+// one it leaves, when it goes). Views drawn over the popup's place leave that place to it.
+extern NSNotificationName const TSLinkPreviewViewPlaceDidChangeNotification;
+
 // The popup that shows the target of an internal link. Once pinned, it can be moved
 // by dragging, resized from its edges and corners, and its page scrolled; until then
 // it ignores the mouse so that hovering works as before. With any tool but the hand,

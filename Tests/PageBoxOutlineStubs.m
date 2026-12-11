@@ -9,15 +9,21 @@ BOOL TSPageBoxDarkGround(PDFView *view, NSColor *paper)
     return NO;
 }
 
-void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUInteger mask, BOOL darkGround,
-                             CGAffineTransform magnify)
+void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUInteger mask, BOOL defined,
+                             BOOL darkGround, CGAffineTransform magnify, NSRect lens)
 {
-    (void)view; (void)page; (void)target; (void)mask; (void)darkGround; (void)magnify;
+    (void)view; (void)page; (void)target; (void)mask; (void)defined; (void)darkGround; (void)magnify; (void)lens;
+}
+
+void TSPageBoxLabelsNeedDisplay(NSView *view)
+{
+    (void)view;
 }
 
 // No outlines are shown: the view of a PDF view is never made.
 @implementation TSPageBoxOutlineView
-+ (void)showOutlines:(NSUInteger)mask inView:(PDFView *)view { (void)mask; (void)view; }
++ (void)showOutlines:(NSUInteger)mask defined:(BOOL)defined inView:(PDFView *)view { (void)mask; (void)defined; (void)view; }
++ (void)redrawInView:(PDFView *)view { (void)view; }
 + (nullable TSPageBoxOutlineView *)outlineViewOfView:(PDFView *)view { (void)view; return nil; }
 - (void)takePlaceInDocumentView {}
 + (void)hideInView:(PDFView *)view during:(void (NS_NOESCAPE ^)(void))block { (void)view; block(); }

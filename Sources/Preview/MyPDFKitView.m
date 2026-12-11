@@ -3879,7 +3879,9 @@ static NSRect TSSyncResultInBox(NSRect rect, NSRect box)
 
 - (void)updateBoxOutlines
 {
-    [TSPageBoxOutlineView showOutlines:self.myDocument ? self.myDocument.previewBoxOutlines : 0 inView:self];
+    TSDocument *document = self.myDocument;
+    [TSPageBoxOutlineView showOutlines:document ? document.previewBoxOutlines : 0
+                               defined:document ? document.previewShowsDefinedBoxes : NO inView:self];
 }
 
 // A selection rectangle lies below the outlines of the page boxes (TSPreviewPageBox.h).
@@ -10430,7 +10432,7 @@ else
     [self updatePreviewPaperColor];
     [self updateDrawerAppearance];
     // CropBox's outline is white on dark ground.
-    [[TSPageBoxOutlineView outlineViewOfView:self] setNeedsDisplay:YES];
+    [TSPageBoxOutlineView redrawInView:self];
     _updatingPreviewAppearance = NO;
 // changed by Terada (until this line)
 #endif
@@ -10534,7 +10536,7 @@ else
     if (old == paper || [old isEqual:paper]) return;
     self.previewPaperColor = paper;
     TSRedrawPreviewPages(self);
-    [[TSPageBoxOutlineView outlineViewOfView:self] setNeedsDisplay:YES];
+    [TSPageBoxOutlineView redrawInView:self];
     [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:self];
 }
 

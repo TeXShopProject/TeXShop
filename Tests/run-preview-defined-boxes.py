@@ -1,0 +1,381 @@
+#!/usr/bin/env python3
+"""Preview › Page Box: the boxes a PDF writes (solid lines, dotted stand-ins) and their letters.
+
+A probe compiles the drawing code of TSPreviewPageBox.m with TSPageBoxGeometry.h, shows PDFs
+in a PDFView of a window that is never put on screen, and checks:
+- which boxes a page writes: BleedBox, TrimBox and ArtBox in the page's dictionary as four
+  numbers (not three, not five); CropBox also from a Pages node above (a broken CropBox of the page is passed over);
+  MediaBox always; a page whose dictionary cannot be read is asked again later;
+- a box written is drawn solid, a stand-in dotted (a point on, two off), MediaBox always solid;
+- Show Boxes Defined in PDF: the letters at the middle of the top edge, the line cut under them;
+  boxes at one place share one label in the color of the first (T·A green); a box whose top edge
+  is out of sight gets no letter; the letter of a box whose top is the top of the box shown goes
+  just above it, on the ground, when there is room, and inside otherwise.
+Each mutation must make the probe fail.
+"""
+import argparse, re, subprocess, sys, tempfile
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+preview = root / 'Sources/Preview'
+source = (preview / 'TSPreviewPageBox.m').read_text(encoding='utf-8')
+
+def function(text, start):
+    i = text.index(start)
+    j = text.index('\n{', i)
+    depth = 0
+    for k in range(j + 1, len(text)):
+        if text[k] == '{': depth += 1
+        elif text[k] == '}':
+            depth -= 1
+            if depth == 0: return text[i:k + 1]
+    raise ValueError(start)
+
+parts = [
+    re.search(r'static const PDFDisplayBox TSPageBoxes\[\] = \{[^}]*\};', source).group(0),
+    function(source, 'static NSColor *TSPageBoxColor('),
+    function(source, 'NSColor *TSPageBoxOutlineColor('),
+    function(source, 'NSString *TSPageBoxLetter('),
+    source[source.index('// Rounds a rectangle of the current context'):source.index('// Whether the ground around the pages is dark')],
+    function(source, 'static CGRect TSPageBoxSight('),
+    function(source, 'void TSPageBoxStrokeOutlines('),
+    function(source, 'static NSArray<PDFPage *> *TSPageBoxPagesNear('),
+]
+code = '\n\n'.join(parts)
+
+MUTATIONS = {
+    'no-inherited-crop': ('node = CGPDFDictionaryGetDictionary(node, "Parent", &parent) ? parent : NULL;', 'node = NULL; (void)parent;'),
+    'three-numbers-count': ('    if (CGPDFArrayGetCount(array) != 4) return NO;\n', ''),
+    'kept-without-dictionary': ('    if (!dictionary) return written;',
+                                '    if (!dictionary) { objc_setAssociatedObject(page, TSPageBoxWrittenKey, @(written), OBJC_ASSOCIATION_RETAIN_NONATOMIC); return written; }'),
+    'all-solid': ('stroke.solid = isWritten;', 'stroke.solid = YES;'),
+    'never-above': ('    if (TSPageBoxAboveTop(onLine, region, flipped)) {', '    if (NO) {'),
+    'no-cut': ('        [layout.cuts addObject:[NSValue valueWithRect:CGRectInset(cut, -2 * point, 0)]];\n', '        (void)cut;\n'),
+    'letter-for-hidden-edge': ('    if (top < CGRectGetMinY(region) - TSPageBoxSlack || top > CGRectGetMaxY(region) + TSPageBoxSlack) return;\n', ''),
+    'pages-not-shown': ('    if (view.displayMode == kPDFDisplaySinglePage || view.displayMode == kPDFDisplayTwoUp) return visible;\n', ''),
+    'near-only-visible': ('    if (view.displayMode == kPDFDisplaySinglePage || view.displayMode == kPDFDisplayTwoUp) return visible;',
+                          '    return visible;'),
+    'cuts-even-odd': ('    for (NSValue *cut in layout.cuts) TSPageBoxClipOutRect(cg, cut.rectValue);',
+                      '    if (layout.cuts.count) { CGContextBeginPath(cg); CGContextAddRect(cg, shown);\n        for (NSValue *cut in layout.cuts) CGContextAddRect(cg, cut.rectValue);\n        CGContextEOClip(cg); }'),
+    'no-shared-label': ('            if (CGRectEqualToRect(mark.outline, outline)) { same = mark; break; }', '            (void)mark;'),
+}
+
+PROGRAM = r'''
+#import <Cocoa/Cocoa.h>
+#import <PDFKit/PDFKit.h>
+#import <CoreText/CoreText.h>
+#import <objc/runtime.h>
+#import "TSPageBoxGeometry.h"
+static inline NSUInteger TSPageBoxOutlineBit(PDFDisplayBox box) { return (NSUInteger)1 << (NSUInteger)box; }
+NSString *TSPageBoxLetter(PDFDisplayBox box);
+NSUInteger TSPageBoxWrittenBoxes(PDFPage *page);
+@class TSPageBoxLabelView;
+CODE
+static int failures = 0;
+#define CHECK(cond, ...) do { if (!(cond)) { failures++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
+
+@interface Probe : NSView
+@property (strong) PDFView *pdf;
+@property (strong) PDFPage *page;
+@property NSUInteger mask;
+@property BOOL defined;
+@property NSRect lens;
+@end
+@implementation Probe
+- (BOOL)isFlipped { return NO; }
+- (void)drawRect:(NSRect)rect
+{
+    [NSColor.grayColor set];
+    NSRectFill(self.bounds);
+    TSPageBoxStrokeOutlines(self.pdf, self.page, self, self.mask, self.defined, NO, CGAffineTransformIdentity, self.lens);
+}
+@end
+
+static CGFloat Scale;
+static NSColor *PixelAt(NSBitmapImageRep *rep, NSView *view, NSPoint point)
+{
+    NSInteger x = (NSInteger)floor(point.x * Scale), y = (NSInteger)floor((NSHeight(view.bounds) - point.y) * Scale);
+    if (x < 0 || y < 0 || x >= rep.pixelsWide || y >= rep.pixelsHigh) return nil;
+    return [[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+}
+static BOOL Red(NSColor *c) { return c && c.redComponent > 0.55 && c.greenComponent < 0.35 && c.blueComponent < 0.35; }
+static BOOL Green(NSColor *c) { return c && c.greenComponent > 0.4 && c.redComponent < 0.35 && c.blueComponent < 0.35; }
+static BOOL Blue(NSColor *c) { return c && c.blueComponent > 0.55 && c.redComponent < 0.35 && c.greenComponent < 0.35; }
+static BOOL Black(NSColor *c) { return c && c.redComponent < 0.3 && c.greenComponent < 0.3 && c.blueComponent < 0.3; }
+static BOOL Magenta(NSColor *c) { return c && c.redComponent > 0.55 && c.blueComponent > 0.55 && c.greenComponent < 0.35; }
+
+static CGPDFDictionaryRef NoDictionary(PDFPage *page) { (void)page; return NULL; }
+
+int main(int argc, char **argv)
+{
+    @autoreleasepool {
+        [NSApplication sharedApplication];
+        NSURL *url = [NSURL fileURLWithPath:@(argv[1])];
+        PDFDocument *document = [[PDFDocument alloc] initWithURL:url];
+        CHECK(document.pageCount == 11, "eleven pages: %lu", (unsigned long)document.pageCount);
+        NSUInteger M = TSPageBoxOutlineBit(kPDFDisplayBoxMediaBox), C = TSPageBoxOutlineBit(kPDFDisplayBoxCropBox),
+            B = TSPageBoxOutlineBit(kPDFDisplayBoxBleedBox), T = TSPageBoxOutlineBit(kPDFDisplayBoxTrimBox), A = TSPageBoxOutlineBit(kPDFDisplayBoxArtBox);
+        struct { NSUInteger index, written; const char *name; } written[] = {
+            {0, M, "MediaBox only"}, {1, M | T, "a TrimBox"}, {2, M | C, "a CropBox from the Pages node, not its BleedBox"},
+            {3, M | C, "a broken CropBox passed over for the node's"}, {4, M | C, "a CropBox equal to the MediaBox"},
+            {5, M, "a TrimBox of five numbers"}, {6, M | T, "a TrimBox off the MediaBox"}, {7, M | C | T | A, "CropBox, TrimBox and ArtBox"},
+            {8, M | A, "an ArtBox"}, {9, M | C | B, "CropBox and BleedBox"}, {10, M | T | A, "TrimBox and ArtBox of one top"},
+        };
+        for (size_t i = 0; i < sizeof written / sizeof written[0]; i++) {
+            NSUInteger found = TSPageBoxWrittenBoxes([document pageAtIndex:written[i].index]);
+            CHECK(found == written[i].written, "page %lu (%s) writes %lx, not %lx", (unsigned long)written[i].index + 1,
+                  written[i].name, (unsigned long)found, (unsigned long)written[i].written);
+        }
+        // A page whose dictionary cannot be read: MediaBox only, asked again once it can be.
+        PDFDocument *again = [[PDFDocument alloc] initWithURL:url];
+        TSPageBoxPageDictionary = NoDictionary;
+        CHECK(TSPageBoxWrittenBoxes([again pageAtIndex:2]) == M, "MediaBox only without the dictionary");
+        TSPageBoxPageDictionary = TSPageBoxDictionaryOfPage;
+        CHECK(TSPageBoxWrittenBoxes([again pageAtIndex:2]) == (M | C), "the CropBox once the dictionary can be read");
+
+        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 800) styleMask:NSWindowStyleMaskBorderless
+                                                         backing:NSBackingStoreBuffered defer:NO];
+        PDFView *pdf = [[PDFView alloc] initWithFrame:NSMakeRect(0, 0, 700, 800)];
+        pdf.displayMode = kPDFDisplaySinglePage;
+        pdf.autoScales = NO;
+        [window.contentView addSubview:pdf];
+        pdf.document = document;
+        pdf.scaleFactor = 1;
+        Probe *probe = [[Probe alloc] initWithFrame:pdf.bounds];
+        probe.pdf = pdf;
+        [window.contentView addSubview:probe positioned:NSWindowAbove relativeTo:pdf];
+        __block NSRect shown = NSZeroRect;
+        // lensShown: letters may lie in the box shown only, as in a lens that ends there.
+        NSBitmapImageRep *(^render)(NSUInteger, PDFDisplayBox, NSUInteger, BOOL, BOOL) =
+            ^NSBitmapImageRep *(NSUInteger index, PDFDisplayBox box, NSUInteger mask, BOOL defined, BOOL lensShown) {
+            PDFPage *page = [document pageAtIndex:index];
+            pdf.displayBox = box;
+            [pdf layoutDocumentView];
+            [pdf goToPage:page];
+            shown = [probe convertRect:[pdf convertRect:TSPageBoxEffectiveBounds(page, box) fromPage:page] fromView:pdf];
+            probe.page = page;
+            probe.mask = mask;
+            probe.defined = defined;
+            probe.lens = lensShown ? shown : probe.bounds;
+            NSBitmapImageRep *rep = [probe bitmapImageRepForCachingDisplayInRect:probe.bounds];
+            [probe cacheDisplayInRect:probe.bounds toBitmapImageRep:rep];
+            Scale = rep.pixelsWide / NSWidth(probe.bounds);
+            return rep;
+        };
+        NSRect (^boxOf)(NSUInteger, PDFDisplayBox) = ^NSRect(NSUInteger index, PDFDisplayBox box) {
+            PDFPage *page = [document pageAtIndex:index];
+            return [probe convertRect:[pdf convertRect:TSPageBoxEffectiveBounds(page, box) fromPage:page] fromView:pdf];
+        };
+        // The share of pixels of a color along 60 points of the left line of a box.
+        CGFloat (^share)(NSBitmapImageRep *, NSRect, BOOL (*)(NSColor *)) = ^CGFloat(NSBitmapImageRep *rep, NSRect box, BOOL (*is)(NSColor *)) {
+            NSInteger on = 0, all = 0;
+            for (CGFloat y = NSMidY(box) - 30; y < NSMidY(box) + 30; y += 1.0 / Scale) {
+                all++;
+                if (is(PixelAt(rep, probe, NSMakePoint(NSMinX(box) + 0.5, y)))) on++;
+            }
+            return all ? (CGFloat)on / all : 0;
+        };
+        // Solid and dotted.
+        NSBitmapImageRep *dotted = render(0, kPDFDisplayBoxMediaBox, T, NO, NO);
+        CGFloat part = share(dotted, boxOf(0, kPDFDisplayBoxTrimBox), Green);
+        CHECK(part > 0.2 && part < 0.5, "a TrimBox the page does not write is dotted: %.2f of its line", part);
+        NSBitmapImageRep *solid = render(1, kPDFDisplayBoxMediaBox, T, NO, NO);
+        part = share(solid, boxOf(1, kPDFDisplayBoxTrimBox), Green);
+        CHECK(part > 0.9, "a TrimBox the page writes is solid: %.2f", part);
+        NSBitmapImageRep *media = render(0, kPDFDisplayBoxMediaBox, M, NO, NO);
+        part = share(media, boxOf(0, kPDFDisplayBoxMediaBox), Magenta);
+        CHECK(part > 0.9, "MediaBox is always solid: %.2f", part);
+        NSBitmapImageRep *none = render(1, kPDFDisplayBoxMediaBox, 0, NO, NO);
+        CHECK(!Green(PixelAt(none, probe, NSMakePoint(NSMinX(boxOf(1, kPDFDisplayBoxTrimBox)) + 0.5, NSMidY(boxOf(1, kPDFDisplayBoxTrimBox))))),
+              "nothing without outlines or defined boxes");
+        NSBitmapImageRep *off = render(6, kPDFDisplayBoxMediaBox, 0, YES, NO);
+        BOOL anyGreen = NO;
+        for (CGFloat x = NSMinX(shown); x < NSMaxX(shown) && !anyGreen; x += 2)
+            for (CGFloat y = NSMinY(shown); y < NSMaxY(shown) + 15 && !anyGreen; y += 2)
+                anyGreen = Green(PixelAt(off, probe, NSMakePoint(x, y)));
+        CHECK(!anyGreen, "a TrimBox off the MediaBox is not drawn, nor its letter");
+
+        // The letter of a box at the top of the box shown, above it on the ground.
+        NSBitmapImageRep *above = render(8, kPDFDisplayBoxArtBox, 0, YES, NO);
+        CGFloat mid = NSMidX(shown), top = NSMaxY(shown);
+        BOOL letterAbove = NO, letterInside = NO;
+        for (CGFloat y = top + 1; y < top + 12; y += 0.5)
+            for (CGFloat x = mid - 4; x <= mid + 4; x += 0.5) letterAbove |= Red(PixelAt(above, probe, NSMakePoint(x, y)));
+        for (CGFloat y = top - 10; y < top - 2; y += 0.5)
+            for (CGFloat x = mid - 4; x <= mid + 4; x += 0.5) letterInside |= Red(PixelAt(above, probe, NSMakePoint(x, y)));
+        CHECK(letterAbove, "the A of an ArtBox shown goes above the page");
+        CHECK(!letterInside, "and not inside it");
+        CHECK(Red(PixelAt(above, probe, NSMakePoint(mid, top - 0.5))), "the line under a letter above is not cut");
+        CHECK(Red(PixelAt(above, probe, NSMakePoint(mid - 40, top - 0.5))), "the ArtBox line, solid");
+        // No room above (as in a lens ending at the page): inside, the line cut under it.
+        NSBitmapImageRep *inside = render(8, kPDFDisplayBoxArtBox, 0, YES, YES);
+        letterAbove = NO; letterInside = NO;
+        for (CGFloat y = top + 1; y < top + 12; y += 0.5)
+            for (CGFloat x = mid - 4; x <= mid + 4; x += 0.5) letterAbove |= Red(PixelAt(inside, probe, NSMakePoint(x, y)));
+        for (CGFloat y = top - 10; y < top - 2; y += 0.5)
+            for (CGFloat x = mid - 4; x <= mid + 4; x += 0.5) letterInside |= Red(PixelAt(inside, probe, NSMakePoint(x, y)));
+        CHECK(!letterAbove && letterInside, "without room above, the A goes inside");
+        CGFloat (^gap)(NSBitmapImageRep *, CGFloat, BOOL (*)(NSColor *)) = ^CGFloat(NSBitmapImageRep *rep, CGFloat y, BOOL (*is)(NSColor *)) {
+            // From far on each side, where the line stops (the letters may touch the line's row).
+            CGFloat left = mid - 40, right = mid + 40;
+            while (left < mid && is(PixelAt(rep, probe, NSMakePoint(left, y)))) left += 0.25;
+            while (right > mid && is(PixelAt(rep, probe, NSMakePoint(right, y)))) right -= 0.25;
+            return right - left;
+        };
+        CGFloat oneLetter = gap(inside, top - 0.5, Red);
+        CHECK(oneLetter > 6 && oneLetter < 20, "the line is cut under the A and 2 points beside it: %.1f", oneLetter);
+        CHECK(Red(PixelAt(inside, probe, NSMakePoint(mid - 30, top - 0.5))), "and drawn further on");
+
+        // Boxes at one place share a label: T·A in green, on a TrimBox below the top of the box shown.
+        NSBitmapImageRep *shared = render(7, kPDFDisplayBoxMediaBox, 0, YES, NO);
+        NSRect trim = boxOf(7, kPDFDisplayBoxTrimBox);
+        mid = NSMidX(trim);
+        CGFloat trimTop = NSMaxY(trim) - 0.5;
+        BOOL green = NO, red = NO;
+        for (CGFloat y = trimTop - 5; y <= trimTop + 5; y += 0.25)
+            for (CGFloat x = mid - 6; x <= mid + 6; x += 0.25) {
+                NSColor *c = PixelAt(shared, probe, NSMakePoint(x, y));
+                green |= Green(c);
+                red |= Red(c);
+            }
+        CHECK(green && !red, "one label T·A in the color of the TrimBox (green %d, red %d)", green, red);
+        CGFloat twoLetters = gap(shared, trimTop, Red);
+        CHECK(twoLetters > oneLetter + 4, "its cut is wider than that of one letter: %.1f, %.1f", twoLetters, oneLetter);
+        CHECK(Black(PixelAt(shared, probe, NSMakePoint(NSMidX(boxOf(7, kPDFDisplayBoxCropBox)), NSMaxY(boxOf(7, kPDFDisplayBoxCropBox)) - 3))) ||
+              Black(PixelAt(shared, probe, NSMakePoint(NSMidX(boxOf(7, kPDFDisplayBoxCropBox)) - 1, NSMaxY(boxOf(7, kPDFDisplayBoxCropBox)) - 2))),
+              "the C of the CropBox");
+
+        // A BleedBox all outside the CropBox shown: no B, no blue; the C goes above.
+        NSBitmapImageRep *hidden = render(9, kPDFDisplayBoxCropBox, 0, YES, NO);
+        BOOL blue = NO, black = NO;
+        for (CGFloat x = NSMinX(shown) - 20; x < NSMaxX(shown) + 20; x += 0.5)
+            for (CGFloat y = NSMinY(shown) - 20; y < NSMaxY(shown) + 20; y += 0.5) {
+                NSColor *c = PixelAt(hidden, probe, NSMakePoint(x, y));
+                blue |= Blue(c);
+                if (y > NSMaxY(shown) + 1) black |= Black(c);
+            }
+        CHECK(!blue, "no B nor blue line for a BleedBox out of sight");
+        CHECK(black, "the C above the CropBox shown");
+        // Two labels side by side (T and A, boxes of one top and middle, of different widths): the line is
+        // left out all the way between them, also where the cuts around the two overlap.
+        NSBitmapImageRep *pair = render(10, kPDFDisplayBoxMediaBox, 0, YES, NO);
+        NSRect art = boxOf(10, kPDFDisplayBoxArtBox);
+        CGFloat row = NSMaxY(art) - 0.5;
+        NSGraphicsContext *bitmap = [NSGraphicsContext graphicsContextWithBitmapImageRep:pair];
+        TSPageBoxLayout *layout = TSPageBoxLayoutPage(pdf, [document pageAtIndex:10], probe, bitmap.CGContext, 0, YES,
+                                                      CGAffineTransformIdentity, NSRectToCGRect(probe.bounds), NSRectToCGRect(probe.bounds), @[]);
+        NSMutableArray<TSPageBoxMark *> *pairMarks = [NSMutableArray array];
+        for (TSPageBoxMark *mark in layout.marks) if (mark.placed) [pairMarks addObject:mark];
+        CHECK(pairMarks.count == 2, "two labels, T and A: %lu", (unsigned long)pairMarks.count);
+        if (pairMarks.count == 2) {
+            CGRect one = pairMarks[0].glyphs, two = pairMarks[1].glyphs;
+            if (CGRectGetMinX(two) < CGRectGetMinX(one)) { CGRect t = one; one = two; two = t; }
+            CGFloat between = (CGRectGetMaxX(one) + CGRectGetMinX(two)) / 2;
+            CHECK(CGRectGetMinX(two) - CGRectGetMaxX(one) < 4, "the two labels lie close (%.1f apart)", CGRectGetMinX(two) - CGRectGetMaxX(one));
+            NSColor *c = PixelAt(pair, probe, NSMakePoint(between, row));
+            CHECK(!Red(c) && !Green(c), "no line between two labels side by side: %s", c.description.UTF8String);
+        }
+
+        // One page at a time: the pages not shown add no letters (PDFKit places them where the page shown is).
+        pdf.displayMode = kPDFDisplaySinglePage;
+        [pdf layoutDocumentView];
+        [pdf goToPage:[document pageAtIndex:0]];
+        NSArray<PDFPage *> *near = TSPageBoxPagesNear(pdf);
+        CHECK(near.count == 1 && near.firstObject == [document pageAtIndex:0], "single page: only the page shown (%lu pages)", (unsigned long)near.count);
+        pdf.displayMode = kPDFDisplaySinglePageContinuous;
+        [pdf layoutDocumentView];
+        [pdf goToPage:[document pageAtIndex:4]];
+        [pdf.documentView layoutSubtreeIfNeeded];
+        [probe cacheDisplayInRect:probe.bounds toBitmapImageRep:[probe bitmapImageRepForCachingDisplayInRect:probe.bounds]];
+        // Continuous pages: the pages in sight and two before and after them, within the document.
+        NSInteger first = NSIntegerMax, last = -1;
+        for (PDFPage *page in pdf.visiblePages) {
+            NSInteger index = (NSInteger)[document indexForPage:page];
+            first = MIN(first, index);
+            last = MAX(last, index);
+        }
+        NSMutableArray<PDFPage *> *expected = [NSMutableArray array];
+        for (NSInteger i = MAX(0, first - 2); last >= 0 && i <= MIN((NSInteger)document.pageCount - 1, last + 2); i++)
+            [expected addObject:[document pageAtIndex:(NSUInteger)i]];
+        NSArray<PDFPage *> *continuous = TSPageBoxPagesNear(pdf);
+        CHECK(last >= 0 && expected.count > pdf.visiblePages.count && [continuous isEqualToArray:expected],
+              "continuous pages: pages %ld to %ld in sight, %lu near, not %lu", (long)first + 1, (long)last + 1,
+              (unsigned long)continuous.count, (unsigned long)expected.count);
+        if (failures) return 1;
+        printf("PASS: written boxes (inherited CropBox, broken values, asked again), solid and dotted lines, letters above and inside, cuts, shared labels, edges out of sight\n");
+    }
+    return 0;
+}
+'''
+
+PDF = r'''%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R 5 0 R 6 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R 16 0 R] /Count 11 /MediaBox [0 0 400 500] >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj
+4 0 obj << /Length 0 >> stream
+endstream endobj
+5 0 obj << /Type /Page /Parent 2 0 R /TrimBox [40 40 360 460] /Contents 4 0 R >> endobj
+6 0 obj << /Type /Pages /Parent 2 0 R /Kids [7 0 R 8 0 R] /Count 2 /CropBox [10 10 390 490] /BleedBox [5 5 395 495] >> endobj
+7 0 obj << /Type /Page /Parent 6 0 R /Contents 4 0 R >> endobj
+8 0 obj << /Type /Page /Parent 6 0 R /CropBox [1 2 3] /Contents 4 0 R >> endobj
+9 0 obj << /Type /Page /Parent 2 0 R /CropBox [0 0 400 500] /Contents 4 0 R >> endobj
+10 0 obj << /Type /Page /Parent 2 0 R /TrimBox [40 40 360 460 0] /Contents 4 0 R >> endobj
+11 0 obj << /Type /Page /Parent 2 0 R /TrimBox [500 600 700 800] /Contents 4 0 R >> endobj
+12 0 obj << /Type /Page /Parent 2 0 R /CropBox [10 10 390 490] /TrimBox [40 40 360 460] /ArtBox [40 40 360 460] /Contents 4 0 R >> endobj
+13 0 obj << /Type /Pages /Parent 2 0 R /Kids [14 0 R 15 0 R] /Count 2 >> endobj
+14 0 obj << /Type /Page /Parent 13 0 R /ArtBox [80 120 320 380] /Contents 4 0 R >> endobj
+15 0 obj << /Type /Page /Parent 13 0 R /MediaBox [0 0 200 300] /CropBox [20 30 180 270] /BleedBox [10 20 190 280] /Contents 4 0 R >> endobj
+16 0 obj << /Type /Page /Parent 2 0 R /TrimBox [40 40 360 460] /ArtBox [60 100 340 460] /Contents 4 0 R >> endobj
+trailer << /Root 1 0 R /Size 17 >>
+%%EOF
+'''
+
+def with_xref(text):
+    """The PDF with its cross-reference table, so that no reader has to repair it."""
+    body = text.split('trailer')[0].encode('latin1')
+    offsets = {}
+    for m in re.finditer(rb'(?m)^(\d+) 0 obj', body):
+        offsets[int(m.group(1))] = m.start()
+    count = max(offsets) + 1
+    xref = b'xref\n0 %d\n0000000000 65535 f \n' % count
+    for n in range(1, count):
+        xref += b'%010d 00000 n \n' % offsets[n]
+    return body + xref + b'trailer << /Root 1 0 R /Size %d >>\nstartxref\n%d\n%%%%EOF\n' % (count, len(body))
+
+def run(mutation=None):
+    text = code
+    if mutation:
+        old, new = MUTATIONS[mutation]
+        assert text.count(old) == 1, (mutation, text.count(old))
+        text = text.replace(old, new)
+    with tempfile.TemporaryDirectory() as temp:
+        temp = Path(temp)
+        (temp / 'probe.m').write_text(PROGRAM.replace('CODE', text), encoding='utf-8')
+        (temp / 'boxes.pdf').write_bytes(with_xref(PDF))
+        built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-I', str(preview), '-framework', 'Cocoa', '-framework', 'Quartz',
+                                '-framework', 'CoreText', str(temp / 'probe.m'), '-o', str(temp / 'probe')], capture_output=True, text=True)
+        if built.returncode:
+            sys.exit('ERROR: the probe did not compile:\n' + built.stderr)
+        result = subprocess.run([str(temp / 'probe'), str(temp / 'boxes.pdf')], capture_output=True, text=True, timeout=120)
+        return result.returncode, result.stdout + result.stderr
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+args = parser.parse_args()
+if args.mutation:
+    code_, out = run(args.mutation)
+    print(out.strip())
+    sys.exit(code_)
+status, out = run()
+print(out.strip())
+if status:
+    sys.exit(1)
+missed = []
+for name in MUTATIONS:
+    status, out = run(name)
+    if status == 0:
+        missed.append(name)
+    else:
+        print('PASS: detected mutation %s: %s' % (name, next((l for l in out.splitlines() if l.startswith('FAIL')), out.strip()[:120])))
+if missed:
+    sys.exit('FAIL: mutations not detected: ' + ', '.join(missed))
