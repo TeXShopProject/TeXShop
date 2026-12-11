@@ -191,8 +191,7 @@ NSImage *TSPageBoxStyledSwatch(PDFDisplayBox box, BOOL darkGround, TSPageBoxSwat
     if (swatch) return swatch;
     NSColor *color = TSPageBoxOutlineColor(box, darkGround);
     swatch = [NSImage imageWithSize:NSMakeSize(width, 12) flipped:NO drawingHandler:^BOOL(NSRect rect) {
-        CGFloat x = 0;
-        void (^sample)(BOOL) = ^(BOOL solid) {
+        void (^sample)(CGFloat, BOOL) = ^(CGFloat x, BOOL solid) {
             NSBezierPath *outline = [NSBezierPath bezierPathWithRect:NSInsetRect(NSMakeRect(x, 0, TSPageBoxSwatchWidth, NSHeight(rect)), 1.75, 1.75)];
             outline.lineWidth = 1.5;
             if (!solid) {
@@ -202,11 +201,12 @@ NSImage *TSPageBoxStyledSwatch(PDFDisplayBox box, BOOL darkGround, TSPageBoxSwat
             [color setStroke];
             [outline stroke];
         };
+        CGFloat x = 0;
         if (style == TSPageBoxSwatchBoth) {
-            sample(YES);
+            sample(x, YES);
             x += TSPageBoxSwatchSecond;
-            sample(NO);
-        } else sample(style != TSPageBoxSwatchDotted);
+            sample(x, NO);
+        } else sample(x, style != TSPageBoxSwatchDotted);
         x += TSPageBoxSwatchWidth;
         if (arrow) {
             NSDictionary *attributes = @{NSFontAttributeName: TSPageBoxArrowFont(), NSForegroundColorAttributeName: NSColor.secondaryLabelColor};
@@ -298,6 +298,9 @@ void TSPageBoxUpdateSwatches(NSMenu *menu, BOOL darkGround, NSArray<PDFPage *> *
         NSMenuItem *item = items[i];
         NSImage *swatch = TSPageBoxStyledSwatch(TSPageBoxForTag(item.tag), darkGround, styles[i], sources[i], hasSources[i], width);
         if (item.image != swatch) item.image = swatch;
+        // The row says what the sample shows (the MediaBox, its name alone).
+        NSString *label = swatch.accessibilityDescription;
+        if (![item.accessibilityLabel isEqualToString:label]) item.accessibilityLabel = label;
         TSPageBoxShowImage(item);
     }
 }
@@ -679,7 +682,8 @@ static TSPageBoxLayout *_Nullable TSPageBoxLayoutPage(PDFView *view, PDFPage *pa
     layout.strokes = [NSMutableArray array];
     layout.marks = [NSMutableArray array];
     layout.cuts = [NSMutableArray array];
-    NSUInteger written = TSPageBoxWrittenBoxes(page);
+    // The MediaBox alone needs no look at the page dictionary.
+    NSUInteger written = mask == TSPageBoxOutlineBit(kPDFDisplayBoxMediaBox) ? mask : TSPageBoxWrittenBoxes(page);
     NSRect media = [page boundsForBox:kPDFDisplayBoxMediaBox];
     // Later boxes lie over earlier ones.
     for (NSUInteger i = 0; i < 5; i++) {
