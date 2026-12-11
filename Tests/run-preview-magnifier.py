@@ -66,7 +66,6 @@ static TSMemoryDefaults *defaults;
 // The document of a part: no page box outlines here (run-preview-page-box.py).
 @interface MagnifierDocument : NSObject
 @property NSUInteger previewBoxOutlines;
-@property BOOL previewShowsDefinedBoxes;
 @end
 @implementation MagnifierDocument
 @end

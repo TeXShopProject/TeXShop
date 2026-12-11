@@ -36,13 +36,11 @@
 // The rectangle of a selection, which lies below the outlines of the page boxes; not the
 // magnifying glass, which lies above them (TSPreviewPageBox.h).
 @property BOOL marksSelection;
-// The outlines of the page boxes that the glass draws over the magnified page, 1 point wide on
-// screen and in their own colors in a dark preview too: those of the PDF view, which gives them;
+// The outlines of the page boxes, with their letters, that the glass draws over the magnified page,
+// 1 point wide on screen and in their own colors in a dark preview too: those of the PDF view, which gives them;
 // none without it, as in the Experiment preview.
 @property (weak) PDFView *outlinedView;
 @property NSUInteger magnifiedOutlines;
-// With Show Boxes Defined in PDF, the boxes the page writes and their letters, in the lens too.
-@property BOOL magnifiedDefinedBoxes;
 // The lens of the magnifying glass in this view; empty when the view is not the glass.
 @property (readonly) NSRect lensRect;
 

@@ -94,7 +94,7 @@
 {
     PDFView *view = self.outlinedView;
     NSRect source = self.magnifiedViewRect, lens = theSelectionRect;
-    if (!drawMagnifiedImage || !self.magnifiedPage || (!self.magnifiedOutlines && !self.magnifiedDefinedBoxes) || !view ||
+    if (!drawMagnifiedImage || !self.magnifiedPage || !self.magnifiedOutlines || !view ||
         NSIsEmptyRect(source) || NSIsEmptyRect(lens)) return;
     CGContextRef cg = NSGraphicsContext.currentContext.CGContext;
     if (!cg) return;
@@ -120,8 +120,7 @@
         CGPathRelease(shape);
     }
     BOOL dark = TSPageBoxDarkGround(view, self.magnifiedPaperColor);
-    TSPageBoxStrokeOutlines(view, self.magnifiedPage, self, self.magnifiedOutlines, self.magnifiedDefinedBoxes,
-                            dark, magnify, NSRectFromCGRect(inside));
+    TSPageBoxStrokeOutlines(view, self.magnifiedPage, self, self.magnifiedOutlines, dark, magnify, NSRectFromCGRect(inside));
     CGContextRestoreGState(cg);
 }
 

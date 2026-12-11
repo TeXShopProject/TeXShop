@@ -283,8 +283,18 @@ tiToolTipHtmlSearch           = "Căutare";
 "Box Outlines" = "Contururile casetelor";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@: %@";
-"Boxes Defined in PDF" = "Casete definite în PDF";
-"%@, %@" = "%@, %@";
+/* Spoken for the sample of a box outline in Page Box: the box */
+"%@, written in the PDF" = "%@, definită în PDF";
+/* Spoken for the dotted sample of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, not written in the PDF, drawn at the %@" = "%@, nedefinită în PDF, afișată la poziția %@";
+/* Spoken for the dotted sample of a box outline in Page Box: the box */
+"%@, not written in the PDF" = "%@, nedefinită în PDF";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, written in the PDF on some pages, drawn at the %@ on the others" = "%@, definită în PDF pe unele pagini, afișată la poziția %@ pe celelalte";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box */
+"%@, written in the PDF on some pages" = "%@, definită în PDF pe unele pagini";
+/* Spoken for the sample of a box outline in Page Box while the PDF is not read: the box */
+"%@, not known yet whether written in the PDF" = "%@, încă nu se știe dacă este definită în PDF";
 "Applies when displaying two pages" = "Se aplică la afișarea a două pagini";
 "Continuous" = "Derulare continuă";
 "Right to left" = "De la dreapta la stânga";

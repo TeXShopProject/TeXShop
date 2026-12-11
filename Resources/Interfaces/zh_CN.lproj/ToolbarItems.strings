@@ -234,8 +234,18 @@
 "Box Outlines" = "框轮廓";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@，%@：%@";
-"Boxes Defined in PDF" = "PDF中指定的框";
-"%@, %@" = "%@，%@";
+/* Spoken for the sample of a box outline in Page Box: the box */
+"%@, written in the PDF" = "%@，PDF中已指定";
+/* Spoken for the dotted sample of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, not written in the PDF, drawn at the %@" = "%@，PDF中未指定，显示在%@的位置";
+/* Spoken for the dotted sample of a box outline in Page Box: the box */
+"%@, not written in the PDF" = "%@，PDF中未指定";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, written in the PDF on some pages, drawn at the %@ on the others" = "%@，部分页面在PDF中已指定，其他页面显示在%@的位置";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box */
+"%@, written in the PDF on some pages" = "%@，部分页面在PDF中已指定";
+/* Spoken for the sample of a box outline in Page Box while the PDF is not read: the box */
+"%@, not known yet whether written in the PDF" = "%@，尚不确定PDF中是否指定";
 "Applies when displaying two pages" = "显示双页时适用";
 "Continuous" = "多页";
 "Right to left" = "从右到左";

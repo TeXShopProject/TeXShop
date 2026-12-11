@@ -271,8 +271,18 @@ tiToolTipHtmlSearch           = "Search";
 "Box Outlines" = "Box Outlines";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@: %@";
-"Boxes Defined in PDF" = "Boxes Defined in PDF";
-"%@, %@" = "%@, %@";
+/* Spoken for the sample of a box outline in Page Box: the box */
+"%@, written in the PDF" = "%@, written in the PDF";
+/* Spoken for the dotted sample of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, not written in the PDF, drawn at the %@" = "%@, not written in the PDF, drawn at the %@";
+/* Spoken for the dotted sample of a box outline in Page Box: the box */
+"%@, not written in the PDF" = "%@, not written in the PDF";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, written in the PDF on some pages, drawn at the %@ on the others" = "%@, written in the PDF on some pages, drawn at the %@ on the others";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box */
+"%@, written in the PDF on some pages" = "%@, written in the PDF on some pages";
+/* Spoken for the sample of a box outline in Page Box while the PDF is not read: the box */
+"%@, not known yet whether written in the PDF" = "%@, not known yet whether written in the PDF";
 "Applies when displaying two pages" = "Applies when displaying two pages";
 "Left to right" = "Left to right";
 "Right to left" = "Right to left";

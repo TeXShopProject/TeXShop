@@ -36,6 +36,7 @@ parts = [
     function(source, 'static NSColor *TSPageBoxColor('),
     function(source, 'NSColor *TSPageBoxOutlineColor('),
     function(source, 'NSString *TSPageBoxLetter('),
+    function(source, 'NSString *TSPageBoxLettersOf('),
     # The boxes a page writes, the layout of the outlines and letters, and their drawing.
     source[source.index('// Rounds a rectangle of the current context'):source.index('// Whether the ground around the pages is dark')],
     function(source, 'static CGRect TSPageBoxSight('),
@@ -76,7 +77,7 @@ static int failures = 0;
     [NSColor.grayColor set];
     NSRectFill(self.bounds);
     PDFPage *page = [self.pdf.document pageAtIndex:0];
-    TSPageBoxStrokeOutlines(self.pdf, page, self, self.mask, NO, self.dark, CGAffineTransformIdentity, self.bounds);
+    TSPageBoxStrokeOutlines(self.pdf, page, self, self.mask, self.dark, CGAffineTransformIdentity, self.bounds);
 }
 @end
 
