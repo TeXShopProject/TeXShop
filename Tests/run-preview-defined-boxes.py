@@ -53,6 +53,8 @@ MUTATIONS = {
     'no-cut': ('        [layout.cuts addObject:[NSValue valueWithRect:CGRectInset(cut, -2 * point, 0)]];\n', '        (void)cut;\n'),
     'letter-for-hidden-edge': ('    if (top < CGRectGetMinY(region) - TSPageBoxSlack || top > CGRectGetMaxY(region) + TSPageBoxSlack) return;\n', ''),
     'pages-not-shown': ('    if (view.displayMode == kPDFDisplaySinglePage || view.displayMode == kPDFDisplayTwoUp) return visible;\n', ''),
+    'near-only-visible': ('    if (view.displayMode == kPDFDisplaySinglePage || view.displayMode == kPDFDisplayTwoUp) return visible;',
+                          '    return visible;'),
     'cuts-even-odd': ('    for (NSValue *cut in layout.cuts) TSPageBoxClipOutRect(cg, cut.rectValue);',
                       '    if (layout.cuts.count) { CGContextBeginPath(cg); CGContextAddRect(cg, shown);\n        for (NSValue *cut in layout.cuts) CGContextAddRect(cg, cut.rectValue);\n        CGContextEOClip(cg); }'),
     'no-shared-label': ('            if (CGRectEqualToRect(mark.outline, outline)) { same = mark; break; }', '            (void)mark;'),
@@ -285,8 +287,20 @@ int main(int argc, char **argv)
         [pdf goToPage:[document pageAtIndex:4]];
         [pdf.documentView layoutSubtreeIfNeeded];
         [probe cacheDisplayInRect:probe.bounds toBitmapImageRep:[probe bitmapImageRepForCachingDisplayInRect:probe.bounds]];
-        CHECK(TSPageBoxPagesNear(pdf).count > 1, "continuous pages: the pages near too (%lu, %lu visible)",
-              (unsigned long)TSPageBoxPagesNear(pdf).count, (unsigned long)pdf.visiblePages.count);
+        // Continuous pages: the pages in sight and two before and after them, within the document.
+        NSInteger first = NSIntegerMax, last = -1;
+        for (PDFPage *page in pdf.visiblePages) {
+            NSInteger index = (NSInteger)[document indexForPage:page];
+            first = MIN(first, index);
+            last = MAX(last, index);
+        }
+        NSMutableArray<PDFPage *> *expected = [NSMutableArray array];
+        for (NSInteger i = MAX(0, first - 2); last >= 0 && i <= MIN((NSInteger)document.pageCount - 1, last + 2); i++)
+            [expected addObject:[document pageAtIndex:(NSUInteger)i]];
+        NSArray<PDFPage *> *continuous = TSPageBoxPagesNear(pdf);
+        CHECK(last >= 0 && expected.count > pdf.visiblePages.count && [continuous isEqualToArray:expected],
+              "continuous pages: pages %ld to %ld in sight, %lu near, not %lu", (long)first + 1, (long)last + 1,
+              (unsigned long)continuous.count, (unsigned long)expected.count);
         if (failures) return 1;
         printf("PASS: written boxes (inherited CropBox, broken values, asked again), solid and dotted lines, letters above and inside, cuts, shared labels, edges out of sight\n");
     }
