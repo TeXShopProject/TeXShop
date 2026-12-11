@@ -44,7 +44,8 @@ parts = [
     function(source, 'NSString *TSPageBoxName('),
     function(source, 'NSString *TSPageBoxLetter('),
     function(source, 'NSString *TSPageBoxLettersOf('),
-    source[source.index('static const CGFloat TSPageBoxSwatchWidth'):source.index('static void TSPageBoxShowImage(')],
+    source[source.index('static const CGFloat TSPageBoxSwatchWidth'):source.index('static NSString * const TSPageBoxHeadingPrefix')],
+    function(source, 'void TSPageBoxUpdateSwatches('),
     source[source.index('// Rounds a rectangle of the current context'):source.index('// Whether the ground around the pages is dark')],
     function(source, 'static CGRect TSPageBoxSight('),
     function(source, 'void TSPageBoxStrokeOutlines('),
@@ -80,6 +81,12 @@ MUTATIONS = {
     'unknown-as-read': ('        if (!read) return TSPageBoxSwatchUnknown;', '        if (!read) continue;'),
     'unknown-shares-image': ('    if (box == kPDFDisplayBoxMediaBox) style = TSPageBoxSwatchSolid;',
                              '    if (box == kPDFDisplayBoxMediaBox || style == TSPageBoxSwatchUnknown) style = TSPageBoxSwatchSolid;'),
+    'second-sample-at-first': ('            sample(x, NO);', '            sample(0, NO);'),
+    'row-not-spoken': ('        if (![item.accessibilityLabel isEqualToString:label]) item.accessibilityLabel = label;', '        (void)label;'),
+    'media-alone-reads-page': ('    NSUInteger written = mask == TSPageBoxOutlineBit(kPDFDisplayBoxMediaBox) ? mask : TSPageBoxWrittenBoxes(page);',
+                               '    NSUInteger written = TSPageBoxWrittenBoxes(page);'),
+    'lens-letters-joined': ('    CTLineRef line = TSPageBoxCreateLine(mark.text, layout.point, color);',
+                            '    CTLineRef line = TSPageBoxCreateLine([mark.text stringByReplacingOccurrencesOfString:@"(" withString:@"["], layout.point, color);'),
     'source-needs-area': ("        PDFDisplayBox from = box != kPDFDisplayBoxCropBox && (written & TSPageBoxOutlineBit(kPDFDisplayBoxCropBox))",
                           "        PDFDisplayBox from = box != kPDFDisplayBoxCropBox && (written & TSPageBoxOutlineBit(kPDFDisplayBoxCropBox)) && !NSIsEmptyRect(NSIntersectionRect([page boundsForBox:kPDFDisplayBoxCropBox], [page boundsForBox:kPDFDisplayBoxMediaBox]))"),
 }
@@ -91,6 +98,8 @@ PROGRAM = r'''
 #import <objc/runtime.h>
 #import "TSPageBoxGeometry.h"
 static inline NSUInteger TSPageBoxOutlineBit(PDFDisplayBox box) { return (NSUInteger)1 << (NSUInteger)box; }
+static inline BOOL TSPageBoxTagIsValid(NSInteger tag) { return tag >= 1 && tag <= 5; }
+static inline PDFDisplayBox TSPageBoxForTag(NSInteger tag) { return (PDFDisplayBox)(tag - 1); }
 NSString *TSPageBoxLetter(PDFDisplayBox box);
 NSString *TSPageBoxName(PDFDisplayBox box);
 NSUInteger TSPageBoxWrittenBoxes(PDFPage *page);
@@ -106,6 +115,7 @@ static int failures = 0;
 @property (strong) PDFPage *page;
 @property NSUInteger mask;
 @property NSRect lens;
+@property CGAffineTransform magnify;
 @end
 @implementation Probe
 - (BOOL)isFlipped { return NO; }
@@ -113,7 +123,7 @@ static int failures = 0;
 {
     [NSColor.grayColor set];
     NSRectFill(self.bounds);
-    TSPageBoxStrokeOutlines(self.pdf, self.page, self, self.mask, NO, CGAffineTransformIdentity, self.lens);
+    TSPageBoxStrokeOutlines(self.pdf, self.page, self, self.mask, NO, self.magnify, self.lens);
 }
 @end
 
@@ -131,6 +141,8 @@ static BOOL Black(NSColor *c) { return c && c.redComponent < 0.3 && c.greenCompo
 static BOOL Magenta(NSColor *c) { return c && c.redComponent > 0.55 && c.blueComponent > 0.55 && c.greenComponent < 0.35; }
 
 static CGPDFDictionaryRef NoDictionary(PDFPage *page) { (void)page; return NULL; }
+static NSUInteger DictionaryReads;
+static CGPDFDictionaryRef CountedDictionary(PDFPage *page) { DictionaryReads++; return page.pageRef ? CGPDFPageGetDictionary(page.pageRef) : NULL; }
 
 int main(int argc, char **argv)
 {
@@ -215,6 +227,40 @@ int main(int argc, char **argv)
               dottedSample.size.width, bothSample.size.width);
         CHECK([dottedSample.accessibilityDescription containsString:@"CropBox"], "the box standing in is spoken by its name: %s",
               dottedSample.accessibilityDescription.UTF8String);
+        // Solid and dotted side by side: the dotted one to the right of the solid one, not over it.
+        {
+            NSImage *pair = TSPageBoxStyledSwatch(kPDFDisplayBoxTrimBox, NO, TSPageBoxSwatchBoth, kPDFDisplayBoxMediaBox, NO, 0);
+            NSInteger w = (NSInteger)pair.size.width, h = (NSInteger)pair.size.height;
+            NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:w pixelsHigh:h bitsPerSample:8
+                samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+            [NSGraphicsContext saveGraphicsState];
+            NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+            [pair drawInRect:NSMakeRect(0, 0, w, h)];
+            [NSGraphicsContext restoreGraphicsState];
+            NSInteger left = 0, right = 0;
+            for (NSInteger y = 0; y < h; y++)
+                for (NSInteger x = 0; x < w; x++)
+                    if ([rep colorAtX:x y:y].alphaComponent > 0.1) { if (x < 16) left++; else right++; }
+            CHECK(w >= 30 && left > 20 && right > 10, "both samples drawn, side by side: %ld pixels left, %ld right of %ld", (long)left, (long)right, (long)w);
+        }
+        // The rows of the menu say what their samples show.
+        {
+            NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+            for (NSInteger tag = 1; tag <= 5; tag++) {
+                NSMenuItem *row = [[NSMenuItem alloc] initWithTitle:TSPageBoxName(TSPageBoxForTag(tag)) action:NSSelectorFromString(@"togglePreviewBoxOutline:") keyEquivalent:@""];
+                row.tag = tag;
+                [menu addItem:row];
+            }
+            TSPageBoxUpdateSwatches(menu, NO, @[[document pageAtIndex:0], [document pageAtIndex:1]]);
+            NSMenuItem *trimRow = [menu itemWithTag:4], *mediaRow = [menu itemWithTag:1];
+            CHECK([trimRow.accessibilityLabel isEqualToString:trimRow.image.accessibilityDescription] &&
+                  [trimRow.accessibilityLabel containsString:@"TrimBox"] && [trimRow.accessibilityLabel containsString:@"some pages"],
+                  "the TrimBox row says it is written on some pages: %s", trimRow.accessibilityLabel.UTF8String);
+            CHECK([mediaRow.accessibilityLabel isEqualToString:@"MediaBox"], "the MediaBox row: %s", mediaRow.accessibilityLabel.UTF8String);
+            TSPageBoxUpdateSwatches(menu, NO, @[[document pageAtIndex:1]]);
+            CHECK([trimRow.accessibilityLabel isEqualToString:trimRow.image.accessibilityDescription] && ![trimRow.accessibilityLabel containsString:@"some pages"],
+                  "the TrimBox row follows the pages: %s", trimRow.accessibilityLabel.UTF8String);
+        }
 
         NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 800) styleMask:NSWindowStyleMaskBorderless
                                                          backing:NSBackingStoreBuffered defer:NO];
@@ -226,6 +272,7 @@ int main(int argc, char **argv)
         pdf.scaleFactor = 1;
         Probe *probe = [[Probe alloc] initWithFrame:pdf.bounds];
         probe.pdf = pdf;
+        probe.magnify = CGAffineTransformIdentity;
         [window.contentView addSubview:probe positioned:NSWindowAbove relativeTo:pdf];
         __block NSRect shown = NSZeroRect;
         // lensShown: letters may lie in the box shown only, as in a lens that ends there.
@@ -388,6 +435,85 @@ int main(int argc, char **argv)
         NSArray<NSString *> *lensTexts = textsOf(11, C | T, CGAffineTransformMakeScale(4, 4));
         CHECK([screen isEqualToArray:@[@"C·T"]], "one label on screen: %s", [screen componentsJoinedByString:@" | "].UTF8String);
         CHECK([lensTexts isEqualToArray:(@[@"C", @"T"])], "two in the lens: %s", [lensTexts componentsJoinedByString:@" | "].UTF8String);
+        // What is drawn, against the letters expected drawn apart: on screen, and in a lens four times as large.
+        void (^glyphsMatch)(NSUInteger, NSUInteger, CGAffineTransform, NSArray<NSString *> *, const char *) =
+            ^(NSUInteger index, NSUInteger mask, CGAffineTransform magnify, NSArray<NSString *> *expected, const char *name) {
+            PDFPage *page = [document pageAtIndex:index];
+            pdf.displayBox = kPDFDisplayBoxMediaBox;
+            [pdf layoutDocumentView];
+            [pdf goToPage:page];
+            probe.page = page;
+            probe.mask = mask;
+            probe.lens = probe.bounds;
+            probe.magnify = magnify;
+            NSBitmapImageRep *drawn = [probe bitmapImageRepForCachingDisplayInRect:probe.bounds];
+            [probe cacheDisplayInRect:probe.bounds toBitmapImageRep:drawn];
+            probe.magnify = CGAffineTransformIdentity;
+            Scale = drawn.pixelsWide / NSWidth(probe.bounds);
+            NSGraphicsContext *context = [NSGraphicsContext graphicsContextWithBitmapImageRep:drawn];
+            TSPageBoxLayout *found = TSPageBoxLayoutPage(pdf, page, probe, context.CGContext, mask, magnify,
+                                                         NSRectToCGRect(probe.bounds), NSRectToCGRect(probe.bounds), @[]);
+            NSMutableArray<TSPageBoxMark *> *placed = [NSMutableArray array];
+            for (TSPageBoxMark *mark in found.marks) if (mark.placed) [placed addObject:mark];
+            [placed sortUsingComparator:^NSComparisonResult(TSPageBoxMark *a, TSPageBoxMark *b) {
+                return CGRectGetMinX(a.glyphs) < CGRectGetMinX(b.glyphs) ? NSOrderedAscending : NSOrderedDescending;
+            }];
+            CHECK(placed.count == expected.count, "%s: %lu labels drawn, not %lu", name, (unsigned long)placed.count, (unsigned long)expected.count);
+            for (NSUInteger i = 0; i < MIN(placed.count, expected.count); i++) {
+                TSPageBoxMark *mark = placed[i];
+                // The expected letters, black on white, at the place of the glyphs drawn.
+                NSBitmapImageRep *want = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:drawn.pixelsWide pixelsHigh:drawn.pixelsHigh
+                    bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+                CGContextRef cg = [NSGraphicsContext graphicsContextWithBitmapImageRep:want].CGContext;
+                CGContextSetRGBFillColor(cg, 1, 1, 1, 1);
+                CGContextFillRect(cg, CGRectMake(0, 0, want.pixelsWide, want.pixelsHigh));
+                CGContextScaleCTM(cg, Scale, Scale);
+                NSAttributedString *text = [[NSAttributedString alloc] initWithString:expected[i] attributes:@{
+                    (id)kCTFontAttributeName: [NSFont systemFontOfSize:9 * found.point weight:NSFontWeightMedium],
+                    (id)kCTForegroundColorAttributeName: (id)NSColor.blackColor.CGColor}];
+                CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
+                CGRect bounds = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+                CGContextSetTextPosition(cg, CGRectGetMinX(mark.glyphs) - CGRectGetMinX(bounds), CGRectGetMinY(mark.glyphs) - CGRectGetMinY(bounds));
+                CTLineDraw(line, cg);
+                CFRelease(line);
+                BOOL (*ink)(NSColor *) = mark.firstBox == kPDFDisplayBoxTrimBox ? Green : mark.firstBox == kPDFDisplayBoxMediaBox ? Magenta : Black;
+                NSInteger both = 0, either = 0;
+                CGRect around = CGRectInset(mark.glyphs, -2 * found.point, -2 * found.point);
+                for (CGFloat y = CGRectGetMinY(around); y < CGRectGetMaxY(around); y += 1 / Scale)
+                    for (CGFloat x = CGRectGetMinX(around); x < CGRectGetMaxX(around); x += 1 / Scale) {
+                        BOOL is = ink(PixelAt(drawn, probe, NSMakePoint(x, y))), should = Black(PixelAt(want, probe, NSMakePoint(x, y)));
+                        if (is && should) both++;
+                        if (is || should) either++;
+                    }
+                CGFloat overlap = either ? (CGFloat)both / either : 0;
+                CHECK(either > 10 && overlap > 0.6, "%s: the label %lu drawn is not %s (%.2f of %ld pixels agree)", name, (unsigned long)i,
+                      expected[i].UTF8String, overlap, (long)either);
+            }
+        };
+        // The MediaBox alone: its M, without a look at the page dictionary.
+        {
+            PDFDocument *fresh = [[PDFDocument alloc] initWithURL:url];
+            PDFDocument *before = pdf.document;
+            pdf.document = fresh;
+            NSBitmapImageRep *rep = [probe bitmapImageRepForCachingDisplayInRect:probe.bounds];
+            NSGraphicsContext *context = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+            DictionaryReads = 0;
+            TSPageBoxPageDictionary = CountedDictionary;
+            TSPageBoxLayout *alone = TSPageBoxLayoutPage(pdf, [fresh pageAtIndex:7], probe, context.CGContext, M, CGAffineTransformIdentity,
+                                                         NSRectToCGRect(probe.bounds), NSRectToCGRect(probe.bounds), @[]);
+            TSPageBoxPageDictionary = TSPageBoxDictionaryOfPage;
+            CHECK(DictionaryReads == 0 && alone.marks.count == 1 && [alone.marks.firstObject.text isEqualToString:@"M"],
+                  "MediaBox alone: %lu reads of the dictionary, %lu labels", (unsigned long)DictionaryReads, (unsigned long)alone.marks.count);
+            pdf.document = before;
+        }
+        glyphsMatch(11, C | T, CGAffineTransformIdentity, @[@"C·T"], "screen, CropBox and TrimBox together");
+        glyphsMatch(0, T, CGAffineTransformIdentity, @[@"(T)"], "screen, a TrimBox stood in for");
+        {
+            NSRect crop = boxOf(11, kPDFDisplayBoxCropBox);
+            NSPoint top = NSMakePoint(NSMidX(crop), NSMaxY(crop));
+            CGAffineTransform four = CGAffineTransformMake(4, 0, 0, 4, NSMidX(probe.bounds) - 4 * top.x, NSMidY(probe.bounds) - 4 * top.y);
+            glyphsMatch(11, C | T, four, @[@"C", @"T"], "lens four times as large");
+        }
         // The M of the MediaBox shown, above the page in magenta.
         NSBitmapImageRep *mediaLetter = render(0, kPDFDisplayBoxMediaBox, M, NO);
         BOOL magentaAbove = NO;
