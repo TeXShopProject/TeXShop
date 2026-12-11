@@ -13,7 +13,7 @@ public interfaces give, as listed below.
 | [Dark Preview](#layers-of-pdfkits-page-views-in-a-dark-preview) | Pages that do not flash white; a selection and found text that stay visible | Pages flash white when scrolled or zoomed; selections are dim on dark pages |
 | [Blur under the band in full screen](#appkits-blur-under-the-band-in-full-screen) | Preview and source end at the same height under the toolbar | The Preview's blur hangs 16 points below the band |
 | [Spelling and Grammar panel](#the-spelling-and-grammar-panel) | A suggestion clicked in the panel goes into the replacement field; the field and Change All line up with the panel | The suggestion has to be typed; the row may not line up |
-| [Command-click on the title](#command-click-on-the-title-of-a-window) | The path menu from the title text on macOS 27 | Only the document icon opens the path menu |
+| [Command-click on the title](#command-click-on-the-title-of-a-window) | The path menu from the title text on macOS 27, by Command-click, right-click or Control-click | Only the document icon opens the path menu |
 | [Unicode block names](#unicode-block-names-of-the-character-viewer) | Block names in the language of the interface | English block names |
 
 The steps for an update of macOS are in
@@ -134,15 +134,15 @@ panel; check it by hand (below).
 | Code | `Sources/Windows/TSPreviewTitlePathMenu.h` (`TSPreviewTitlePathMenuEvent`) |
 | Test | `Tests/run-preview-title-path-menu.py` |
 
-On macOS 27 the title field takes a Command-click on the title text, so the path menu
-of the file does not open. TeXShop finds the field under the click, a text field
-outside the content view that holds the title of the window and is not being edited,
-and sends the click to the document icon instead, at the icon's height only. AppKit
-then shows its own path menu. Where the field is not found, the click is left as it
+On macOS 27 the title field takes a Command-click, a right-click or a Control-click on
+the title text, so the path menu of the file does not open. TeXShop finds the field under
+the click, a text field outside the content view that holds the title of the window and
+is not being edited, and sends the click, as the same kind of click, to the document icon
+instead, at the icon's height only. AppKit then shows its own path menu. Where the field is not found, the click is left as it
 is; the document icon still opens the menu.
 
-When it breaks: on macOS 27 or later, a Command-click on the title text of a Preview
-or of the single window does nothing, or the menu opens from places that are not the
+When it breaks: on macOS 27 or later, a Command-click, right-click or Control-click on
+the title text of a Preview or of the single window does nothing, or the menu opens from places that are not the
 title. The test fails with "the actual AppKit title field is available" or "the click is
 forwarded to the standard document icon".
 

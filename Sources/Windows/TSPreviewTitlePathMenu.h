@@ -2,14 +2,16 @@
 #import <AppKit/AppKit.h>
 
 // In preview windows outside document management, and in the window that shows the source and
-// the Preview, the title NSTextField can consume Command-clicks without opening AppKit's path menu
-// (observed on macOS 27).
-// Redirect clicks on the title text to the document icon and let NSWindow handle them.
+// the Preview, the title NSTextField can consume Command-clicks, right-clicks and Control-clicks
+// without opening AppKit's path menu (observed on macOS 27).
+// Redirect these clicks on the title text to the document icon and let NSWindow handle them.
 // AppKit still builds the menu, handles its items, and consults the window delegate.
 static inline NSEvent *TSPreviewTitlePathMenuEvent(NSWindow *window, NSEvent *event)
 {
-    if (event.type != NSEventTypeLeftMouseDown || !(event.modifierFlags & NSEventModifierFlagCommand)
-        || window.representedURL == nil || window.titleVisibility != NSWindowTitleVisible)
+    BOOL pathClick = event.type == NSEventTypeRightMouseDown
+        || (event.type == NSEventTypeLeftMouseDown
+            && (event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)));
+    if (!pathClick || window.representedURL == nil || window.titleVisibility != NSWindowTitleVisible)
         return nil;
 
     NSView *frame = window.contentView.superview;

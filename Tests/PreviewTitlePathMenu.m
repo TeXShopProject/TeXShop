@@ -47,8 +47,22 @@ int main(void) {
                 check(forward.modifierFlags == original.modifierFlags && forward.windowNumber == original.windowNumber
                     && forward.timestamp == original.timestamp && forward.eventNumber == original.eventNumber,
                     @"event modifiers and identifying information are preserved");
+                for (NSArray *kind in @[@[@(NSEventTypeRightMouseDown), @0], @[@(NSEventTypeRightMouseDown), @(NSEventModifierFlagControl)],
+                                        @[@(NSEventTypeLeftMouseDown), @(NSEventModifierFlagControl)]]) {
+                    NSEvent *secondary = click(window, title, [kind[1] unsignedIntegerValue], [kind[0] unsignedIntegerValue]);
+                    NSEvent *moved = TSPreviewTitlePathMenuEvent(window, secondary);
+                    check(moved != nil && NSPointInRect(moved.locationInWindow, iconRect) && moved.type == secondary.type
+                        && moved.modifierFlags == secondary.modifierFlags,
+                        @"right-clicks and Control-clicks on the title go to the document icon as the same kind of click");
+                }
+                check(TSPreviewTitlePathMenuEvent(window, click(window, title, 0, NSEventTypeRightMouseUp)) == nil,
+                    @"right mouse-up events are unchanged");
+                check(TSPreviewTitlePathMenuEvent(window, click(window, icon, 0, NSEventTypeRightMouseDown)) == nil,
+                    @"right-clicks on the document icon use the existing handling");
                 check(TSPreviewTitlePathMenuEvent(window, click(window, title, 0, NSEventTypeLeftMouseDown)) == nil,
                     @"ordinary title clicks are unchanged");
+                check(TSPreviewTitlePathMenuEvent(window, click(window, title, NSEventModifierFlagOption | NSEventModifierFlagShift, NSEventTypeLeftMouseDown)) == nil,
+                    @"Option- and Shift-clicks on the title are unchanged");
                 check(TSPreviewTitlePathMenuEvent(window, click(window, title, NSEventModifierFlagCommand, NSEventTypeLeftMouseUp)) == nil,
                     @"mouse-up events are unchanged");
                 check(TSPreviewTitlePathMenuEvent(window, click(window, icon, NSEventModifierFlagCommand, NSEventTypeLeftMouseDown)) == nil,
