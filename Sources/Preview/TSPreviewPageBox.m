@@ -257,6 +257,34 @@ TSPageBoxSwatchStyle TSPageBoxStyleOnPages(PDFDisplayBox box, NSArray<PDFPage *>
     return anyNot ? TSPageBoxSwatchDotted : TSPageBoxSwatchSolid;
 }
 
+// A row of an outline in Page Box: accessibility reads, after its name, what its sample shows. AppKit
+// gives a menu row to accessibility by its title alone and leaves out the label set on it.
+@interface TSPageBoxOutlineMenuItem : NSMenuItem
+@end
+
+@implementation TSPageBoxOutlineMenuItem
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+- (NSArray<NSAccessibilityAttributeName> *)accessibilityAttributeNames
+{
+    NSArray<NSAccessibilityAttributeName> *names = [super accessibilityAttributeNames];
+    return [names containsObject:NSAccessibilityDescriptionAttribute] ? names : [names arrayByAddingObject:NSAccessibilityDescriptionAttribute];
+}
+
+- (nullable id)accessibilityAttributeValue:(NSAccessibilityAttributeName)attribute
+{
+    if ([attribute isEqualToString:NSAccessibilityDescriptionAttribute]) {
+        NSString *said = self.image.accessibilityDescription;
+        return said.length && ![said isEqualToString:self.title] ? said : nil;
+    }
+    return [super accessibilityAttributeValue:attribute];
+}
+#pragma clang diagnostic pop
+
+@end
+
 static void TSPageBoxShowImage(NSMenuItem *item)
 {
     // From macOS 27 AppKit usually hides the images of menu items; the samples tell the colors.
@@ -298,9 +326,8 @@ void TSPageBoxUpdateSwatches(NSMenu *menu, BOOL darkGround, NSArray<PDFPage *> *
         NSMenuItem *item = items[i];
         NSImage *swatch = TSPageBoxStyledSwatch(TSPageBoxForTag(item.tag), darkGround, styles[i], sources[i], hasSources[i], width);
         if (item.image != swatch) item.image = swatch;
-        // The row says what the sample shows (the MediaBox, its name alone).
-        NSString *label = swatch.accessibilityDescription;
-        if (![item.accessibilityLabel isEqualToString:label]) item.accessibilityLabel = label;
+        // The row says what the sample shows. Only a plain row changes its class: it has no state of its own.
+        if (object_getClass(item) == NSMenuItem.class) object_setClass(item, TSPageBoxOutlineMenuItem.class);
         TSPageBoxShowImage(item);
     }
 }
