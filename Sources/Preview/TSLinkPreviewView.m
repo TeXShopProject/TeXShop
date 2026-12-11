@@ -3,7 +3,6 @@
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewAppearance.h"
 #import "TSMagnifyingGlass.h"
-#import "TSPreviewPageBox.h"
 #import <objc/runtime.h>
 
 // Sizes on screen, independent of the preview's magnification.
@@ -176,36 +175,44 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
 // When the magnification changes, AppKit magnifies what the popup drew before and does not
 // draw it again: its page would be blurred, and its edge and page label would keep the
 // earlier magnification. So the popup draws itself again for the preview it is in (#14).
-// The letters above the pages (Show Boxes Defined in PDF) lie over the popup's place in their own
-// view: they leave it to the popup where it comes, and come back where it goes.
+NSNotificationName const TSLinkPreviewViewPlaceDidChangeNotification = @"TSLinkPreviewViewPlaceDidChangeNotification";
+
+// Tells the views drawn over the popup's place (the letters of Show Boxes Defined in PDF) to leave it
+// to the popup where it comes, and to come back where it goes.
+static void TSLinkPreviewPlaceChanged(NSView *container)
+{
+    if (container)
+        [NSNotificationCenter.defaultCenter postNotificationName:TSLinkPreviewViewPlaceDidChangeNotification object:container];
+}
+
 - (void)viewWillMoveToSuperview:(NSView *)newSuperview
 {
-    if (self.superview) TSPageBoxLabelsNeedDisplay(self.superview);
+    TSLinkPreviewPlaceChanged(self.superview);
     [super viewWillMoveToSuperview:newSuperview];
 }
 
 - (void)setFrameOrigin:(NSPoint)newOrigin
 {
     [super setFrameOrigin:newOrigin];
-    if (self.superview) TSPageBoxLabelsNeedDisplay(self.superview);
+    TSLinkPreviewPlaceChanged(self.superview);
 }
 
 - (void)setFrameSize:(NSSize)newSize
 {
     [super setFrameSize:newSize];
-    if (self.superview) TSPageBoxLabelsNeedDisplay(self.superview);
+    TSLinkPreviewPlaceChanged(self.superview);
 }
 
 - (void)setHidden:(BOOL)hidden
 {
     [super setHidden:hidden];
-    if (self.superview) TSPageBoxLabelsNeedDisplay(self.superview);
+    TSLinkPreviewPlaceChanged(self.superview);
 }
 
 - (void)viewDidMoveToSuperview
 {
     [super viewDidMoveToSuperview];
-    if (self.superview) TSPageBoxLabelsNeedDisplay(self.superview);
+    TSLinkPreviewPlaceChanged(self.superview);
     // Another preview may show its pages light where this one showed them dark.
     [self setNeedsDisplay:YES];
     PDFView *preview = nil;

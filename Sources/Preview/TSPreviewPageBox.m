@@ -962,6 +962,9 @@ static void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;
                                                name:NSViewBoundsDidChangeNotification object:clip];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(followClip)
                                                name:NSViewFrameDidChangeNotification object:clip];
+    // Link popups lie in the document view: their places are left out of the letters.
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(linkPreviewMoved:)
+                                               name:TSLinkPreviewViewPlaceDidChangeNotification object:nil];
     NSView *documentView = self.pdfView.documentView;
     if (documentView) {
         documentView.postsFrameChangedNotifications = YES;
@@ -974,6 +977,13 @@ static void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;
 - (void)dealloc
 {
     [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+- (void)linkPreviewMoved:(NSNotification *)note
+{
+    NSView *container = [note.object isKindOfClass:NSView.class] ? note.object : nil;
+    PDFView *view = self.pdfView;
+    if (container && view && [container isDescendantOf:view]) self.needsDisplay = YES;
 }
 
 // The view covers what the clip view shows, drawn again as the pages move.
