@@ -37,6 +37,27 @@ NSString *TSPageBoxLetter(PDFDisplayBox box)
     return @"C";
 }
 
+NSString *TSPageBoxLettersOf(NSArray<NSNumber *> *boxes, NSUInteger written)
+{
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    NSMutableArray<NSString *> *stoodIn = [NSMutableArray array];
+    void (^close)(void) = ^{
+        if (!stoodIn.count) return;
+        [parts addObject:[NSString stringWithFormat:@"(%@)", [stoodIn componentsJoinedByString:@"·"]]];
+        [stoodIn removeAllObjects];
+    };
+    for (NSNumber *number in boxes) {
+        PDFDisplayBox box = (PDFDisplayBox)number.integerValue;
+        BOOL isWritten = box == kPDFDisplayBoxMediaBox || (written & TSPageBoxOutlineBit(box));
+        if (isWritten) {
+            close();
+            [parts addObject:TSPageBoxLetter(box)];
+        } else [stoodIn addObject:TSPageBoxLetter(box)];
+    }
+    close();
+    return [parts componentsJoinedByString:@"·"];
+}
+
 static NSColor *TSPageBoxColor(CGFloat red, CGFloat green, CGFloat blue)
 {
     return [NSColor colorWithSRGBRed:red / 255.0 green:green / 255.0 blue:blue / 255.0 alpha:1];
@@ -108,25 +129,161 @@ NSImage *TSPageBoxIcon(void)
     return icon;
 }
 
-NSImage *TSPageBoxSwatch(PDFDisplayBox box, BOOL darkGround)
+static const CGFloat TSPageBoxSwatchWidth = 16, TSPageBoxSwatchSecond = 14;
+
+static NSFont *TSPageBoxArrowFont(void)
+{
+    return [NSFont systemFontOfSize:10 weight:NSFontWeightMedium];
+}
+
+static NSString *TSPageBoxArrowText(PDFDisplayBox source)
+{
+    return [@"←" stringByAppendingString:TSPageBoxLetter(source)];
+}
+
+// The width of the arrow and letter after the samples, with the room before them.
+static CGFloat TSPageBoxArrowWidth(void)
+{
+    CGFloat width = 0;
+    for (NSString *text in @[TSPageBoxArrowText(kPDFDisplayBoxMediaBox), TSPageBoxArrowText(kPDFDisplayBoxCropBox)])
+        width = fmax(width, [text sizeWithAttributes:@{NSFontAttributeName: TSPageBoxArrowFont()}].width);
+    return 2 + ceil(width);
+}
+
+// What the sample says to accessibility.
+static NSString *TSPageBoxSwatchDescription(PDFDisplayBox box, TSPageBoxSwatchStyle style, PDFDisplayBox source, BOOL hasSource)
+{
+    NSString *name = TSPageBoxName(box), *from = TSPageBoxName(source);
+    if (box == kPDFDisplayBoxMediaBox) return name;
+    switch (style) {
+        case TSPageBoxSwatchUnknown:
+            return [NSString stringWithFormat:NSLocalizedStringFromTable(@"%@, not known yet whether written in the PDF", @"ToolbarItems",
+                @"Spoken for the sample of a box outline in Page Box while the PDF is not read: the box"), name];
+        case TSPageBoxSwatchSolid:
+            return [NSString stringWithFormat:NSLocalizedStringFromTable(@"%@, written in the PDF", @"ToolbarItems",
+                @"Spoken for the sample of a box outline in Page Box: the box"), name];
+        case TSPageBoxSwatchDotted:
+            if (hasSource) return [NSString stringWithFormat:NSLocalizedStringFromTable(@"%@, not written in the PDF, drawn at the %@", @"ToolbarItems",
+                @"Spoken for the dotted sample of a box outline in Page Box: the box, the box at whose place it is drawn"), name, from];
+            return [NSString stringWithFormat:NSLocalizedStringFromTable(@"%@, not written in the PDF", @"ToolbarItems",
+                @"Spoken for the dotted sample of a box outline in Page Box: the box"), name];
+        case TSPageBoxSwatchBoth:
+            if (hasSource) return [NSString stringWithFormat:NSLocalizedStringFromTable(@"%@, written in the PDF on some pages, drawn at the %@ on the others", @"ToolbarItems",
+                @"Spoken for the solid and dotted samples of a box outline in Page Box: the box, the box at whose place it is drawn"), name, from];
+            return [NSString stringWithFormat:NSLocalizedStringFromTable(@"%@, written in the PDF on some pages", @"ToolbarItems",
+                @"Spoken for the solid and dotted samples of a box outline in Page Box: the box"), name];
+    }
+    return name;
+}
+
+NSImage *TSPageBoxStyledSwatch(PDFDisplayBox box, BOOL darkGround, TSPageBoxSwatchStyle style,
+                               PDFDisplayBox source, BOOL hasSource, CGFloat width)
 {
     static NSMutableDictionary<NSString *, NSImage *> *swatches;
     if (!swatches) swatches = [NSMutableDictionary dictionary];
-    NSString *key = [NSString stringWithFormat:@"%ld %d", (long)box, darkGround && box == kPDFDisplayBoxCropBox];
+    if (box == kPDFDisplayBoxMediaBox) style = TSPageBoxSwatchSolid;
+    BOOL arrow = hasSource && (style == TSPageBoxSwatchDotted || style == TSPageBoxSwatchBoth);
+    width = fmax(width, TSPageBoxSwatchWidth + (style == TSPageBoxSwatchBoth ? TSPageBoxSwatchSecond : 0) +
+                        (arrow ? TSPageBoxArrowWidth() : 0));
+    NSString *key = [NSString stringWithFormat:@"%ld %d %ld %ld %d %g", (long)box, darkGround && box == kPDFDisplayBoxCropBox,
+                     (long)style, (long)source, arrow, width];
     NSImage *swatch = swatches[key];
     if (swatch) return swatch;
     NSColor *color = TSPageBoxOutlineColor(box, darkGround);
-    swatch = [NSImage imageWithSize:NSMakeSize(16, 12) flipped:NO drawingHandler:^BOOL(NSRect rect) {
-        NSBezierPath *outline = [NSBezierPath bezierPathWithRect:NSInsetRect(rect, 1.75, 1.75)];
-        outline.lineWidth = 1.5;
-        [color setStroke];
-        [outline stroke];
+    swatch = [NSImage imageWithSize:NSMakeSize(width, 12) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        void (^sample)(CGFloat, BOOL) = ^(CGFloat x, BOOL solid) {
+            NSBezierPath *outline = [NSBezierPath bezierPathWithRect:NSInsetRect(NSMakeRect(x, 0, TSPageBoxSwatchWidth, NSHeight(rect)), 1.75, 1.75)];
+            outline.lineWidth = 1.5;
+            if (!solid) {
+                CGFloat dash[2] = { 1.5, 1.5 };
+                [outline setLineDash:dash count:2 phase:0];
+            }
+            [color setStroke];
+            [outline stroke];
+        };
+        CGFloat x = 0;
+        if (style == TSPageBoxSwatchBoth) {
+            sample(x, YES);
+            x += TSPageBoxSwatchSecond;
+            sample(x, NO);
+        } else sample(x, style != TSPageBoxSwatchDotted);
+        x += TSPageBoxSwatchWidth;
+        if (arrow) {
+            NSDictionary *attributes = @{NSFontAttributeName: TSPageBoxArrowFont(), NSForegroundColorAttributeName: NSColor.secondaryLabelColor};
+            NSString *text = TSPageBoxArrowText(source);
+            NSSize size = [text sizeWithAttributes:attributes];
+            [text drawAtPoint:NSMakePoint(x + 2, (NSHeight(rect) - size.height) / 2) withAttributes:attributes];
+        }
         return YES;
     }];
-    swatch.accessibilityDescription = TSPageBoxName(box);
+    swatch.accessibilityDescription = TSPageBoxSwatchDescription(box, style, source, hasSource);
     swatches[key] = swatch;
     return swatch;
 }
+
+NSImage *TSPageBoxSwatch(PDFDisplayBox box, BOOL darkGround)
+{
+    return TSPageBoxStyledSwatch(box, darkGround, TSPageBoxSwatchUnknown, kPDFDisplayBoxMediaBox, NO, 0);
+}
+
+TSPageBoxSwatchStyle TSPageBoxStyleOnPages(PDFDisplayBox box, NSArray<PDFPage *> *pages, PDFDisplayBox *source, BOOL *hasSource)
+{
+    *source = kPDFDisplayBoxMediaBox;
+    *hasSource = NO;
+    if (box == kPDFDisplayBoxMediaBox) return TSPageBoxSwatchSolid;
+    if (!pages.count) return TSPageBoxSwatchUnknown;
+    BOOL anyWritten = NO, anyNot = NO, sameSource = YES;
+    PDFDisplayBox found = kPDFDisplayBoxMediaBox;
+    for (PDFPage *page in pages) {
+        BOOL read = NO;
+        NSUInteger written = TSPageBoxWrittenBoxesRead(page, &read);
+        if (!read) return TSPageBoxSwatchUnknown;
+        if (written & TSPageBoxOutlineBit(box)) {
+            anyWritten = YES;
+            continue;
+        }
+        // PDFKit stands in the CropBox for BleedBox, TrimBox and ArtBox, the MediaBox for the CropBox.
+        PDFDisplayBox from = box != kPDFDisplayBoxCropBox && (written & TSPageBoxOutlineBit(kPDFDisplayBoxCropBox))
+            ? kPDFDisplayBoxCropBox : kPDFDisplayBoxMediaBox;
+        if (anyNot && from != found) sameSource = NO;
+        found = from;
+        anyNot = YES;
+    }
+    if (anyNot && sameSource) {
+        *source = found;
+        *hasSource = YES;
+    }
+    if (anyWritten && anyNot) return TSPageBoxSwatchBoth;
+    return anyNot ? TSPageBoxSwatchDotted : TSPageBoxSwatchSolid;
+}
+
+// A row of an outline in Page Box: accessibility reads, after its name, what its sample shows. AppKit
+// gives a menu row to accessibility by its title alone and leaves out the label set on it.
+@interface TSPageBoxOutlineMenuItem : NSMenuItem
+@end
+
+@implementation TSPageBoxOutlineMenuItem
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+- (NSArray<NSAccessibilityAttributeName> *)accessibilityAttributeNames
+{
+    NSArray<NSAccessibilityAttributeName> *names = [super accessibilityAttributeNames];
+    return [names containsObject:NSAccessibilityDescriptionAttribute] ? names : [names arrayByAddingObject:NSAccessibilityDescriptionAttribute];
+}
+
+- (nullable id)accessibilityAttributeValue:(NSAccessibilityAttributeName)attribute
+{
+    if ([attribute isEqualToString:NSAccessibilityDescriptionAttribute]) {
+        NSString *said = self.image.accessibilityDescription;
+        return said.length && ![said isEqualToString:self.title] ? said : nil;
+    }
+    return [super accessibilityAttributeValue:attribute];
+}
+#pragma clang diagnostic pop
+
+@end
 
 static void TSPageBoxShowImage(NSMenuItem *item)
 {
@@ -147,12 +304,30 @@ BOOL TSPageBoxIsHeading(NSMenuItem *item)
     return [item.identifier hasPrefix:TSPageBoxHeadingPrefix];
 }
 
-void TSPageBoxUpdateSwatches(NSMenu *menu, BOOL darkGround)
+void TSPageBoxUpdateSwatches(NSMenu *menu, BOOL darkGround, NSArray<PDFPage *> *pages)
 {
-    for (NSMenuItem *item in menu.itemArray) {
-        if (item.action != NSSelectorFromString(@"togglePreviewBoxOutline:") || !TSPageBoxTagIsValid(item.tag)) continue;
-        NSImage *swatch = TSPageBoxSwatch(TSPageBoxForTag(item.tag), darkGround);
+    NSMutableArray<NSMenuItem *> *items = [NSMutableArray array];
+    for (NSMenuItem *item in menu.itemArray)
+        if (item.action == NSSelectorFromString(@"togglePreviewBoxOutline:") && TSPageBoxTagIsValid(item.tag)) [items addObject:item];
+    // One width for all the samples, so that the names stay in line.
+    TSPageBoxSwatchStyle styles[5];
+    PDFDisplayBox sources[5];
+    BOOL hasSources[5];
+    CGFloat width = TSPageBoxSwatchWidth;
+    BOOL anyBoth = NO, anyArrow = NO;
+    for (NSUInteger i = 0; i < items.count && i < 5; i++) {
+        styles[i] = TSPageBoxStyleOnPages(TSPageBoxForTag(items[i].tag), pages, &sources[i], &hasSources[i]);
+        if (styles[i] == TSPageBoxSwatchBoth) anyBoth = YES;
+        if (hasSources[i] && (styles[i] == TSPageBoxSwatchDotted || styles[i] == TSPageBoxSwatchBoth)) anyArrow = YES;
+    }
+    if (anyBoth) width += TSPageBoxSwatchSecond;
+    if (anyArrow) width += TSPageBoxArrowWidth();
+    for (NSUInteger i = 0; i < items.count && i < 5; i++) {
+        NSMenuItem *item = items[i];
+        NSImage *swatch = TSPageBoxStyledSwatch(TSPageBoxForTag(item.tag), darkGround, styles[i], sources[i], hasSources[i], width);
         if (item.image != swatch) item.image = swatch;
+        // The row says what the sample shows. Only a plain row changes its class: it has no state of its own.
+        if (object_getClass(item) == NSMenuItem.class) object_setClass(item, TSPageBoxOutlineMenuItem.class);
         TSPageBoxShowImage(item);
     }
 }
@@ -189,11 +364,16 @@ NSMenu *TSPageBoxMainMenu(void)
         else if ([target respondsToSelector:@selector(myDocument)]) document = [target performSelector:@selector(myDocument)];
     }
     BOOL dark = NO;
+    NSArray<PDFPage *> *pages = nil;
     if ([document isKindOfClass:TSDocument.class]) {
+        // The part of the Preview in use, and the pages it shows.
         MyPDFKitView *view = (MyPDFKitView *)[document pdfKitView];
-        if (view) dark = TSPageBoxDarkGround(view, view.previewPaperColor);
+        if (view) {
+            dark = TSPageBoxDarkGround(view, view.previewPaperColor);
+            if (view.document) pages = view.visiblePages;
+        }
     }
-    TSPageBoxUpdateSwatches(menu, dark);
+    TSPageBoxUpdateSwatches(menu, dark, pages);
 }
 @end
 
@@ -211,7 +391,7 @@ void TSPageBoxInstallInMainMenu(NSMenu *mainMenu)
         [menu removeItemAtIndex:i];
         [menu insertItem:heading atIndex:i];
     }
-    TSPageBoxUpdateSwatches(menu, NO);
+    TSPageBoxUpdateSwatches(menu, NO, nil);
     if (!TSPageBoxMainMenuDelegate) TSPageBoxMainMenuDelegate = [TSPageBoxMenuDelegate new];
     menu.delegate = TSPageBoxMainMenuDelegate;
 }
@@ -261,10 +441,8 @@ NSMenuToolbarItem *TSPreviewPageBoxItem(id target)
         }
         [menu addItemWithTitle:@"Show All Box Outlines" action:NSSelectorFromString(@"showAllPreviewBoxOutlines:") keyEquivalent:@""].target = target;
         [menu addItemWithTitle:@"Hide All Box Outlines" action:NSSelectorFromString(@"hideAllPreviewBoxOutlines:") keyEquivalent:@""].target = target;
-        [menu addItem:NSMenuItem.separatorItem];
-        [menu addItemWithTitle:@"Show Boxes Defined in PDF" action:NSSelectorFromString(@"togglePreviewDefinedBoxes:") keyEquivalent:@""].target = target;
     }
-    TSPageBoxUpdateSwatches(menu, NO);
+    TSPageBoxUpdateSwatches(menu, NO, nil);
     TSPageBoxMenuDelegate *delegate = [TSPageBoxMenuDelegate new];
     if ([target isKindOfClass:TSDocument.class]) delegate.document = target;
     menu.delegate = delegate;
@@ -309,15 +487,20 @@ static BOOL TSPageBoxIsWrittenIn(CGPDFDictionaryRef dictionary, const char *key)
 
 static void *TSPageBoxWrittenKey = &TSPageBoxWrittenKey;
 
-NSUInteger TSPageBoxWrittenBoxes(PDFPage *page)
+NSUInteger TSPageBoxWrittenBoxesRead(PDFPage *page, BOOL *read)
 {
     NSUInteger written = TSPageBoxOutlineBit(kPDFDisplayBoxMediaBox);
+    if (read) *read = NO;
     if (!page) return written;
     NSNumber *kept = objc_getAssociatedObject(page, TSPageBoxWrittenKey);
-    if (kept) return kept.unsignedIntegerValue;
+    if (kept) {
+        if (read) *read = YES;
+        return kept.unsignedIntegerValue;
+    }
     CGPDFDictionaryRef dictionary = TSPageBoxPageDictionary(page);
     // Not kept: the next drawing asks again.
     if (!dictionary) return written;
+    if (read) *read = YES;
     if (TSPageBoxIsWrittenIn(dictionary, "BleedBox")) written |= TSPageBoxOutlineBit(kPDFDisplayBoxBleedBox);
     if (TSPageBoxIsWrittenIn(dictionary, "TrimBox")) written |= TSPageBoxOutlineBit(kPDFDisplayBoxTrimBox);
     if (TSPageBoxIsWrittenIn(dictionary, "ArtBox")) written |= TSPageBoxOutlineBit(kPDFDisplayBoxArtBox);
@@ -339,6 +522,11 @@ NSUInteger TSPageBoxWrittenBoxes(PDFPage *page)
     return written;
 }
 
+NSUInteger TSPageBoxWrittenBoxes(PDFPage *page)
+{
+    return TSPageBoxWrittenBoxesRead(page, NULL);
+}
+
 #pragma mark - Laying out the outlines and letters of a page
 
 // One outline: its line, inside the box, in the coordinates drawn in.
@@ -350,9 +538,10 @@ NSUInteger TSPageBoxWrittenBoxes(PDFPage *page)
 @implementation TSPageBoxStroke
 @end
 
-// The letters of the boxes written at one place.
+// The letters of the boxes at one place.
 @interface TSPageBoxMark : NSObject
 @property PDFDisplayBox firstBox;
+@property (strong) NSMutableArray<NSNumber *> *boxes;
 @property (copy) NSString *text;
 @property CGRect outline;
 @property CGRect line;
@@ -501,9 +690,9 @@ static void TSPageBoxPlaceMark(TSPageBoxLayout *layout, TSPageBoxMark *mark, CGR
 // lines; sight: where letters above the box shown may lie, with a point around them; obstacles: the
 // boxes shown of the pages near, which those letters keep clear of.
 static TSPageBoxLayout *_Nullable TSPageBoxLayoutPage(PDFView *view, PDFPage *page, NSView *target, CGContextRef cg,
-    NSUInteger mask, BOOL defined, CGAffineTransform magnify, CGRect lens, CGRect sight, NSArray<NSValue *> *obstacles)
+    NSUInteger mask, CGAffineTransform magnify, CGRect lens, CGRect sight, NSArray<NSValue *> *obstacles)
 {
-    if ((!mask && !defined) || !page || !target || !cg) return nil;
+    if (!mask || !page || !target || !cg) return nil;
     CGRect (^place)(NSRect) = ^CGRect(NSRect bounds) {
         NSRect inTarget = [target convertRect:[view convertRect:bounds fromPage:page] fromView:view];
         return CGRectApplyAffineTransform(NSRectToCGRect(inTarget), magnify);
@@ -520,14 +709,14 @@ static TSPageBoxLayout *_Nullable TSPageBoxLayoutPage(PDFView *view, PDFPage *pa
     layout.strokes = [NSMutableArray array];
     layout.marks = [NSMutableArray array];
     layout.cuts = [NSMutableArray array];
-    NSUInteger written = TSPageBoxWrittenBoxes(page);
+    // The MediaBox alone needs no look at the page dictionary.
+    NSUInteger written = mask == TSPageBoxOutlineBit(kPDFDisplayBoxMediaBox) ? mask : TSPageBoxWrittenBoxes(page);
     NSRect media = [page boundsForBox:kPDFDisplayBoxMediaBox];
     // Later boxes lie over earlier ones.
     for (NSUInteger i = 0; i < 5; i++) {
         PDFDisplayBox box = TSPageBoxes[i];
         BOOL isWritten = (written & TSPageBoxOutlineBit(box)) != 0;
-        BOOL lettered = defined && box != kPDFDisplayBoxMediaBox && isWritten;
-        if (!(mask & TSPageBoxOutlineBit(box)) && !lettered) continue;
+        if (!(mask & TSPageBoxOutlineBit(box))) continue;
         // A box off the MediaBox has nothing to draw.
         if (box != kPDFDisplayBoxMediaBox && NSIsEmptyRect(NSIntersectionRect([page boundsForBox:box], media))) continue;
         CGRect outline = TSPageBoxOnPixels(cg, place(TSPageBoxEffectiveBounds(page, box)));
@@ -539,22 +728,23 @@ static TSPageBoxLayout *_Nullable TSPageBoxLayoutPage(PDFView *view, PDFPage *pa
         stroke.line = line;
         stroke.solid = isWritten;
         [layout.strokes addObject:stroke];
-        if (!lettered) continue;
-        // Boxes at the same place share their letters.
+        // Boxes at the same place, on the pixels drawn in, share their letters.
         TSPageBoxMark *same = nil;
         for (TSPageBoxMark *mark in layout.marks)
             if (CGRectEqualToRect(mark.outline, outline)) { same = mark; break; }
         if (same) {
-            same.text = [same.text stringByAppendingFormat:@"·%@", TSPageBoxLetter(box)];
+            [same.boxes addObject:@(box)];
             continue;
         }
         TSPageBoxMark *mark = [TSPageBoxMark new];
         mark.firstBox = box;
-        mark.text = TSPageBoxLetter(box);
+        mark.boxes = [NSMutableArray arrayWithObject:@(box)];
         mark.outline = outline;
         mark.line = line;
         [layout.marks addObject:mark];
     }
+    // The letters are settled before they are measured, cut out and drawn.
+    for (TSPageBoxMark *mark in layout.marks) mark.text = TSPageBoxLettersOf(mark.boxes, written);
     CGRect region = CGRectIsNull(lens) ? shown : CGRectIntersection(shown, lens);
     if (!CGRectIsNull(lens)) sight = CGRectIntersection(sight, lens);
     NSMutableArray<NSValue *> *onLines = [NSMutableArray array], *aboveBox = [NSMutableArray array];
@@ -645,8 +835,8 @@ static CGRect TSPageBoxSight(PDFView *view, NSView *target)
     return NSRectToCGRect([target convertRect:clip.bounds fromView:clip]);
 }
 
-void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUInteger mask, BOOL defined,
-                             BOOL darkGround, CGAffineTransform magnify, NSRect lens)
+void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUInteger mask, BOOL darkGround,
+                             CGAffineTransform magnify, NSRect lens)
 {
     NSGraphicsContext *context = NSGraphicsContext.currentContext;
     if (!context) return;
@@ -655,7 +845,7 @@ void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUIn
     // view shows it (a lens may reach past the edge of the view).
     CGRect sight = NSRectToCGRect(lens), clip = TSPageBoxSight(view, target);
     if (!CGRectIsNull(clip)) sight = CGRectIntersection(sight, clip);
-    TSPageBoxLayout *layout = TSPageBoxLayoutPage(view, page, target, cg, mask, defined, magnify,
+    TSPageBoxLayout *layout = TSPageBoxLayoutPage(view, page, target, cg, mask, magnify,
                                                   NSRectToCGRect(lens), sight, @[]);
     if (!layout) return;
     TSPageBoxDrawLayout(cg, layout, darkGround);
@@ -716,16 +906,16 @@ static void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;
 + (TSPageBoxOutlineView *)outlineViewOfView:(PDFView *)view
 {
     TSPageBoxOutlineView *outline = objc_getAssociatedObject(view, TSPageBoxOutlineViewKey);
-    return outline.outlines || outline.definedBoxes ? outline : nil;
+    return outline.outlines ? outline : nil;
 }
 
-+ (void)showOutlines:(NSUInteger)mask defined:(BOOL)defined inView:(PDFView *)view
++ (void)showOutlines:(NSUInteger)mask inView:(PDFView *)view
 {
     TSPageBoxOutlineView *outline = objc_getAssociatedObject(view, TSPageBoxOutlineViewKey);
     TSPageBoxLabelView *labels = objc_getAssociatedObject(view, TSPageBoxLabelViewKey);
-    if ((!mask && !defined) || !view.documentView) {
+    if (!mask || !view.documentView) {
         outline.outlines = 0;
-        outline.definedBoxes = NO;
+        labels.outlines = 0;
         [outline removeFromSuperview];
         [labels removeFromSuperview];
         return;
@@ -736,21 +926,18 @@ static void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;
         objc_setAssociatedObject(view, TSPageBoxOutlineViewKey, outline, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     outline.outlines = mask;
-    outline.definedBoxes = defined;
     [outline takePlaceInDocumentView];
     [outline followVisibleRect];
     outline.needsDisplay = YES;
-    // The letters above the pages; with outlines alone there are none.
-    if (!defined) {
-        [labels removeFromSuperview];
-        return;
-    }
+    // The letters above the pages.
     if (!labels) {
         labels = [[TSPageBoxLabelView alloc] initWithFrame:NSZeroRect];
         labels.pdfView = view;
         objc_setAssociatedObject(view, TSPageBoxLabelViewKey, labels, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+    labels.outlines = mask;
     [labels takePlaceInClipView];
+    labels.needsDisplay = YES;
 }
 
 + (void)redrawInView:(PDFView *)view
@@ -877,7 +1064,7 @@ static void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;
 {
     PDFView *view = self.pdfView;
     CGContextRef cg = NSGraphicsContext.currentContext.CGContext;
-    if (!view || (!self.outlines && !self.definedBoxes) || !view.document || !cg) return;
+    if (!view || !self.outlines || !view.document || !cg) return;
     BOOL dark = TSPageBoxDarkGround(view, TSPageBoxPaperOf(view));
     NSArray<PDFPage *> *near = TSPageBoxPagesNear(view);
     NSArray<NSValue *> *obstacles = TSPageBoxShownOf(view, near, self, cg);
@@ -885,7 +1072,7 @@ static void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;
     for (PDFPage *page in view.visiblePages) {
         NSRect shown = [self convertRect:[view convertRect:TSPageBoxEffectiveBounds(page, view.displayBox) fromPage:page] fromView:view];
         if (!NSIntersectsRect(NSInsetRect(shown, -2, -2), dirtyRect)) continue;
-        TSPageBoxLayout *layout = TSPageBoxLayoutPage(view, page, self, cg, self.outlines, self.definedBoxes,
+        TSPageBoxLayout *layout = TSPageBoxLayoutPage(view, page, self, cg, self.outlines,
                                                       CGAffineTransformIdentity, CGRectNull, sight, obstacles);
         if (layout) TSPageBoxDrawLayout(cg, layout, dark);
     }
@@ -1009,8 +1196,7 @@ static void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;
 {
     PDFView *view = self.pdfView;
     CGContextRef cg = NSGraphicsContext.currentContext.CGContext;
-    TSDocument *document = [view isKindOfClass:MyPDFKitView.class] ? ((MyPDFKitView *)view).myDocument : nil;
-    if (!view || !view.document || !cg || !document.previewShowsDefinedBoxes) return;
+    if (!view || !view.document || !cg || !self.outlines) return;
     NSArray<PDFPage *> *near = TSPageBoxPagesNear(view);
     if (!near.count) return;
     NSArray<NSValue *> *obstacles = TSPageBoxShownOf(view, near, self, cg);
@@ -1035,7 +1221,7 @@ static void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;
         }
     }
     for (PDFPage *page in near) {
-        TSPageBoxLayout *layout = TSPageBoxLayoutPage(view, page, self, cg, document.previewBoxOutlines, YES,
+        TSPageBoxLayout *layout = TSPageBoxLayoutPage(view, page, self, cg, self.outlines,
                                                       CGAffineTransformIdentity, CGRectNull, sight, obstacles);
         for (TSPageBoxMark *mark in layout.marks) {
             if (!mark.placed || !mark.above || !CGRectIntersectsRect(mark.glyphs, NSRectToCGRect(dirtyRect))) continue;
@@ -1124,22 +1310,10 @@ void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
     [self updatePreviewLayoutControls];
 }
 
-- (void)togglePreviewDefinedBoxes:(id)sender
-{
-    (void)sender;
-    MyPDFKitView *view = (MyPDFKitView *)[self pdfKitView];
-    if (!view.document) return;
-    self.previewShowsDefinedBoxes = !self.previewShowsDefinedBoxes;
-    for (MyPDFKitView *part in [self previewPageBoxViews])
-        [part updateBoxOutlines];
-    [self updatePreviewLayoutControls];
-}
-
 - (void)resetPreviewPageBox
 {
     self.previewDisplayBox = kPDFDisplayBoxCropBox;
     self.previewBoxOutlines = 0;
-    self.previewShowsDefinedBoxes = NO;
     for (MyPDFKitView *part in [self previewPageBoxViews]) {
         part.displayBox = kPDFDisplayBoxCropBox;
         [part updateBoxOutlines];
@@ -1167,18 +1341,13 @@ void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
         return hasDocument && self.previewBoxOutlines != TSPageBoxAllOutlines();
     if (item.action == @selector(hideAllPreviewBoxOutlines:))
         return hasDocument && self.previewBoxOutlines != 0;
-    if (item.action == @selector(togglePreviewDefinedBoxes:)) {
-        item.state = self.previewShowsDefinedBoxes ? NSControlStateValueOn : NSControlStateValueOff;
-        return hasDocument;
-    }
     return NO;
 }
 
 - (BOOL)isPreviewPageBoxAction:(SEL)action
 {
     return action == @selector(changePreviewDisplayBox:) || action == @selector(togglePreviewBoxOutline:) ||
-        action == @selector(showAllPreviewBoxOutlines:) || action == @selector(hideAllPreviewBoxOutlines:) ||
-        action == @selector(togglePreviewDefinedBoxes:);
+        action == @selector(showAllPreviewBoxOutlines:) || action == @selector(hideAllPreviewBoxOutlines:);
 }
 
 // The Page Box toolbar items of the document's windows show the choice in their tool tips.
@@ -1202,10 +1371,6 @@ void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
                     @"Tool tip of Page Box with outlines: the box shown, the heading Box Outlines, the boxes"),
                     tip, heading, [outlines componentsJoinedByString:@", "]];
             }
-            if (self.previewShowsDefinedBoxes)
-                tip = [NSString stringWithFormat:NSLocalizedStringFromTable(@"%@, %@", @"ToolbarItems",
-                    @"Tool tip of Page Box: what it shows, then Boxes Defined in PDF"),
-                    tip, NSLocalizedStringFromTable(@"Boxes Defined in PDF", @"ToolbarItems", @"")];
             item.toolTip = tip;
             NSMenu *menu = [(NSMenuToolbarItem *)item menu];
             for (NSMenuItem *choice in menu.itemArray)

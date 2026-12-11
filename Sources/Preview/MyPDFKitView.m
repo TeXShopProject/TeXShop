@@ -3880,8 +3880,7 @@ static NSRect TSSyncResultInBox(NSRect rect, NSRect box)
 - (void)updateBoxOutlines
 {
     TSDocument *document = self.myDocument;
-    [TSPageBoxOutlineView showOutlines:document ? document.previewBoxOutlines : 0
-                               defined:document ? document.previewShowsDefinedBoxes : NO inView:self];
+    [TSPageBoxOutlineView showOutlines:document ? document.previewBoxOutlines : 0 inView:self];
 }
 
 // A selection rectangle lies below the outlines of the page boxes (TSPreviewPageBox.h).

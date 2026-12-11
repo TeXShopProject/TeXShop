@@ -250,7 +250,6 @@
                 // The outlines of the page boxes show in the lens as on the pages.
                 [[self overView] setOutlinedView: self];
                 [[self overView] setMagnifiedOutlines: self.myDocument.previewBoxOutlines];
-                [[self overView] setMagnifiedDefinedBoxes: self.myDocument.previewShowsDefinedBoxes];
                 // A pinned popup in the lens is magnified with the page under it.
                 [[self overView] setMagnifiedViewRect: [[self documentView] convertRect:
                     TSMagnifyingGlassSourceInView(mouseLocView, NSMakeSize(magWidth, magHeight), magScale) fromView: self]];

@@ -282,8 +282,18 @@ tiToolTipHtmlSearch           = "검색";
 "Box Outlines" = "상자 윤곽선";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@: %@";
-"Boxes Defined in PDF" = "PDF에 지정된 상자";
-"%@, %@" = "%@, %@";
+/* Spoken for the sample of a box outline in Page Box: the box */
+"%@, written in the PDF" = "%@, PDF에 지정됨";
+/* Spoken for the dotted sample of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, not written in the PDF, drawn at the %@" = "%@, PDF에 지정되지 않음, %@ 위치에 표시";
+/* Spoken for the dotted sample of a box outline in Page Box: the box */
+"%@, not written in the PDF" = "%@, PDF에 지정되지 않음";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, written in the PDF on some pages, drawn at the %@ on the others" = "%@, 일부 페이지에서 PDF에 지정됨, 나머지 페이지는 %@ 위치에 표시";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box */
+"%@, written in the PDF on some pages" = "%@, 일부 페이지에서 PDF에 지정됨";
+/* Spoken for the sample of a box outline in Page Box while the PDF is not read: the box */
+"%@, not known yet whether written in the PDF" = "%@, PDF에 지정되었는지 아직 알 수 없음";
 "Applies when displaying two pages" = "두 페이지를 표시할 때 적용됩니다";
 "Continuous" = "연속 스크롤";
 "Right to left" = "오른쪽에서 왼쪽으로";

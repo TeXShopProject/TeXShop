@@ -31,7 +31,7 @@ added={'displayHG:','displayBinary:','displayMoreBinary:','displayNegatedBinary:
        'displayTextAccents:','displayTextSizes:','displayTextSymbols:','displayTextSpacing:','convertCharacterType:','normalizeSelectedString:','exchangePaste:','toggleStatusBar:','toggleIndexColor:',
        'copyWithLightTheme:','copyWithLightThemeAndBackground:','copyWithDarkTheme:','copyWithDarkThemeAndBackground:',
        'displayCommandCompletionQuickStart:','displayCommandCompletionDocumentation:','rotatePageClockwise:','rotatePageCounterclockwise:','useDefaultTheme:','editThemes:',
-       'changePreviewDisplayBox:','togglePreviewBoxOutline:','showAllPreviewBoxOutlines:','hideAllPreviewBoxOutlines:','togglePreviewDefinedBoxes:'}
+       'changePreviewDisplayBox:','togglePreviewBoxOutline:','showAllPreviewBoxOutlines:','hideAllPreviewBoxOutlines:'}
 # Fit to Content Width (tag 6 of the magnifications) and the zooms to the content width joined Preview > Magnification in 6.00.
 added_items={('zoomToContentWidth:','0'),('zoomToContent:','0'),('changePDFViewSize:','6')}
 # Find and Replace… joined the Find submenu of the other languages in 6.00; the Base menu always had it.

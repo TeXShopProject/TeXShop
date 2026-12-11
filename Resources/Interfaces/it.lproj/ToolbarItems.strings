@@ -283,8 +283,18 @@ tiToolTipHtmlSearch           = "Cerca";
 "Box Outlines" = "Contorni dei riquadri";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@: %@";
-"Boxes Defined in PDF" = "Riquadri definiti nel PDF";
-"%@, %@" = "%@, %@";
+/* Spoken for the sample of a box outline in Page Box: the box */
+"%@, written in the PDF" = "%@, definito nel PDF";
+/* Spoken for the dotted sample of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, not written in the PDF, drawn at the %@" = "%@, non definito nel PDF, mostrato nella posizione di %@";
+/* Spoken for the dotted sample of a box outline in Page Box: the box */
+"%@, not written in the PDF" = "%@, non definito nel PDF";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, written in the PDF on some pages, drawn at the %@ on the others" = "%@, definito nel PDF in alcune pagine, mostrato nella posizione di %@ nelle altre";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box */
+"%@, written in the PDF on some pages" = "%@, definito nel PDF in alcune pagine";
+/* Spoken for the sample of a box outline in Page Box while the PDF is not read: the box */
+"%@, not known yet whether written in the PDF" = "%@, non è ancora noto se è definito nel PDF";
 "Applies when displaying two pages" = "Si applica alla visualizzazione a pagine affiancate";
 "Continuous" = "Continuo";
 "Right to left" = "Da destra a sinistra";

@@ -627,9 +627,6 @@ enum RootCommand
 // over the pages (TSPreviewPageBox.h). Not saved: closing the Preview gives back CropBox, no outlines.
 @property PDFDisplayBox previewDisplayBox;
 @property NSUInteger previewBoxOutlines;
-// Whether the Preview draws, on each page, the boxes the PDF writes for it, with their letters
-// (Preview › Page Box › Show Boxes Defined in PDF). Not saved either.
-@property BOOL previewShowsDefinedBoxes;
 @property           BOOL            bookDisplay;
 // Whether the previews of this document show link popups: Link Popups in Settings when
 // the document is opened, then Link Popups in the Preview menu. Both panes share it.
@@ -1406,7 +1403,6 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void)togglePreviewBoxOutline:(id)sender;
 - (void)showAllPreviewBoxOutlines:(id)sender;
 - (void)hideAllPreviewBoxOutlines:(id)sender;
-- (void)togglePreviewDefinedBoxes:(id)sender;
 - (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item;
 - (BOOL)isPreviewPageBoxAction:(SEL)action;
 - (void)updatePreviewPageBoxControls;

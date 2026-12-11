@@ -1443,11 +1443,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
     [self.myDocument hideAllPreviewBoxOutlines:sender];
 }
 
-- (void)togglePreviewDefinedBoxes:(id)sender
-{
-    [self.myDocument togglePreviewDefinedBoxes:sender];
-}
-
 - (void)toggleLinkPopups:(id)sender;
 {
     MyPDFKitView    *aView, *aView2;

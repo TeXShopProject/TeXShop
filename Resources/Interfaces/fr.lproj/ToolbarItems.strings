@@ -284,8 +284,18 @@ tiToolTipHtmlSearch           = "Rechercher";
 "Box Outlines" = "Contours des zones";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@ : %@";
-"Boxes Defined in PDF" = "Zones définies dans le PDF";
-"%@, %@" = "%@, %@";
+/* Spoken for the sample of a box outline in Page Box: the box */
+"%@, written in the PDF" = "%@, défini dans le PDF";
+/* Spoken for the dotted sample of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, not written in the PDF, drawn at the %@" = "%@, non défini dans le PDF, affiché à l’emplacement de %@";
+/* Spoken for the dotted sample of a box outline in Page Box: the box */
+"%@, not written in the PDF" = "%@, non défini dans le PDF";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, written in the PDF on some pages, drawn at the %@ on the others" = "%@, défini dans le PDF sur certaines pages, affiché à l’emplacement de %@ sur les autres";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box */
+"%@, written in the PDF on some pages" = "%@, défini dans le PDF sur certaines pages";
+/* Spoken for the sample of a box outline in Page Box while the PDF is not read: the box */
+"%@, not known yet whether written in the PDF" = "%@, on ne sait pas encore s’il est défini dans le PDF";
 "Applies when displaying two pages" = "S’applique à l’affichage sur deux pages";
 "Continuous" = "Page unique en continu";
 "Right to left" = "De droite à gauche";
