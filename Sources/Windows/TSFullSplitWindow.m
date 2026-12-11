@@ -740,7 +740,7 @@
 
 - (void)sendEvent:(NSEvent *)theEvent
 {
-    // Command-click on the title opens the path menu, as it does in the source window.
+    // Command-click, right-click and Control-click on the title open the path menu, as they do in the source window.
     NSEvent *titleEvent = TSPreviewTitlePathMenuEvent(self, theEvent);
     if (titleEvent) {
         [super sendEvent:titleEvent];
