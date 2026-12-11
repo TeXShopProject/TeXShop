@@ -360,6 +360,8 @@
 
 /* Engine profiles */
 "LuaLaTeX (Japanese)" = "LuaLaTeX（日本語）";
+"General" = "汎用";
+"Japanese" = "日本語";
 "Other" = "その他";
 "Custom" = "カスタム";
 "Apply the “%@” profile?" = "プロファイル「%@」を適用しますか？";

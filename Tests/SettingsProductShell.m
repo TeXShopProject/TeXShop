@@ -720,7 +720,9 @@ int main(int argc,char **argv){@autoreleasepool{
   Check(![effects containsObject:@"MagnificationChangedNotification"],@"Profile leaves current PDF magnification to document state");
  }
  Check(applied==16,@"Eight profiles in two forms");
- Check(profiles.numberOfItems==8+2+1,@"Eight profiles, two separators and the Other heading, without Custom when a profile matches");
+ Check(profiles.numberOfItems==8+2+3,@"Eight profiles, two separators and the General, Japanese and Other headings, without Custom when a profile matches");
+ NSMutableArray *headings=[NSMutableArray array];for(NSMenuItem *item in profiles.itemArray)if(item.isSectionHeader)[headings addObject:item.title];
+ Check([headings isEqual:(@[NSLocalizedString(@"General",@""),NSLocalizedString(@"Japanese",@""),NSLocalizedString(@"Other",@"")])] && [[profiles.itemArray[1] title] isEqual:@"pdfLaTeX"],@"Each block has its heading: General, Japanese and Other, each above its profiles");
  // A command typed by hand matches no profile.
  NSTextField *latexField=[owner valueForKey:@"latexGSCommandTextField"];
  [latexField selectText:nil];latexField.currentEditor.string=@"uplatex-custom";
@@ -745,7 +747,7 @@ int main(int argc,char **argv){@autoreleasepool{
    Check(decides ? profiles.selectedTag==TSEngineProfileNone && [profiles.titleOfSelectedItem isEqual:NSLocalizedString(@"Custom",@"")] : profiles.selectedTag==profile.integerValue,
          [NSString stringWithFormat:@"Changing %@ of %@ elsewhere shows %@",key,profile,decides?@"Custom":@"the profile still"]);
    [TSIsolatedAppKitDefaults setObject:saved forKey:key];drainProfiles();
-   Check(profiles.selectedTag==profile.integerValue && profiles.numberOfItems==8+2+1,[NSString stringWithFormat:@"Putting %@ of %@ back shows the profile again",key,profile]);
+   Check(profiles.selectedTag==profile.integerValue && profiles.numberOfItems==8+2+3,[NSString stringWithFormat:@"Putting %@ of %@ back shows the profile again",key,profile]);
   }
  }
  NSTextField *indexField=[owner valueForKey:@"makeIndexEngineField"];

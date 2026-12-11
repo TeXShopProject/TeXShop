@@ -20,6 +20,15 @@ NSArray<NSArray<NSNumber *> *> *TSEngineProfileMenuSections(void)
              @[@(TSEngineProfileLaTeXDvipsGhostscript)]];
 }
 
+NSString *TSEngineProfileSectionTitle(NSArray<NSNumber *> *section)
+{
+    if ([section isEqual:TSEngineProfileMenuSections().lastObject])
+        return NSLocalizedString(@"Other", @"Engine profile section");
+    if (section.count > 0 && TSEngineProfileIsJapanese(section.firstObject.integerValue))
+        return NSLocalizedString(@"Japanese", @"Engine profile section: engines for Japanese documents");
+    return NSLocalizedString(@"General", @"Engine profile section: engines for documents in any language");
+}
+
 NSString *TSEngineProfileTitle(TSEngineProfile profile)
 {
     switch (profile) {

@@ -21,6 +21,8 @@ typedef NS_ENUM(NSInteger, TSEngineProfile) {
 /// The profiles in menu order, in sections: Western, Japanese, and Other. The Other section
 /// is not offered on first launch.
 FOUNDATION_EXPORT NSArray<NSArray<NSNumber *> *> *TSEngineProfileMenuSections(void);
+/// The heading of a section of TSEngineProfileMenuSections: General, Japanese or Other.
+FOUNDATION_EXPORT NSString *TSEngineProfileSectionTitle(NSArray<NSNumber *> *section);
 /// The name shown in menus; nil for TSEngineProfileNone or an unknown value.
 FOUNDATION_EXPORT NSString * _Nullable TSEngineProfileTitle(TSEngineProfile profile);
 FOUNDATION_EXPORT BOOL TSEngineProfileIsJapanese(TSEngineProfile profile);

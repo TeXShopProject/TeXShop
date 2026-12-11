@@ -407,7 +407,7 @@ static CGFloat const TSEngineProfileListDotRaise = 1.5;
 }
 @end
 
-// The engine profiles offered to choose on first launch: every profile but those under Other.
+// The engine profiles offered to choose on first launch: every profile but those under Other, under their headings.
 static NSPopUpButton *TSEngineProfileChoicePopup(TSEngineProfile selected)
 {
     NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
@@ -416,6 +416,9 @@ static NSPopUpButton *TSEngineProfileChoicePopup(TSEngineProfile selected)
     NSArray *sections = TSEngineProfileMenuSections();
     for (NSUInteger i = 0; i + 1 < sections.count; i++) {
         if (i > 0) { NSMenuItem *separator = NSMenuItem.separatorItem; separator.tag = -1; [popup.menu addItem:separator]; }
+        NSMenuItem *heading = [NSMenuItem sectionHeaderWithTitle:TSEngineProfileSectionTitle(sections[i])];
+        heading.tag = -1;
+        [popup.menu addItem:heading];
         for (NSNumber *profile in sections[i]) {
             NSString *title = TSEngineProfileTitle(profile.integerValue);
             if (title == nil) continue;
@@ -1153,7 +1156,7 @@ static NSDictionary<TSPreferenceKey, id> *TSEngineProfileSettingsNow(NSUserDefau
     void (^add)(NSMenuItem *) = ^(NSMenuItem *item) { item.tag = -1; [menu addItem:item]; };
     for (NSUInteger i = 0; i < sections.count; i++) {
         if (i > 0) add(NSMenuItem.separatorItem);
-        if (i == sections.count - 1) add([NSMenuItem sectionHeaderWithTitle:NSLocalizedString(@"Other", @"Engine profile section")]);
+        add([NSMenuItem sectionHeaderWithTitle:TSEngineProfileSectionTitle(sections[i])]);
         for (NSNumber *profile in sections[i]) {
             NSString *title = TSEngineProfileTitle(profile.integerValue);
             if (title == nil) continue;
