@@ -3200,11 +3200,16 @@ Adobe Acrobat uses: MediaBox magenta, CropBox black (white on dark pages), Bleed
 red. A box the page defines is outlined with a solid line; a box it leaves to PDFKit, with a dotted line (the MediaBox
 always has a solid line). \mnu{Show All Box Outlines} turns them all on, and \mnu{Hide All Box Outlines} turns them all off.
 
-\mnu{Show Boxes Defined in PDF}, below them, is turned on and off by itself. It outlines with a solid line each
-CropBox, BleedBox, TrimBox and ArtBox that a page defines, a CropBox also when a Pages node above the page defines it,
-and marks the middle of the box's top edge with its initial: C, B, T or A. Boxes at the same place share one label,
-such as C\textperiodcentered T. When the top edge is the top of the box shown, the initial goes just above the page,
-if there is room. A box that goes beyond the MediaBox is outlined only as far as the MediaBox.
+Each outline is marked at the middle of its top edge with the initial of its box: M, C, B, T or A. The initial of a
+box the page does not define is in parentheses; boxes at the same place share one label, and the boxes left to PDFKit
+among them share one pair of parentheses, as in C\textperiodcentered(B\textperiodcentered T\textperiodcentered A)
+for a page that defines only its CropBox. When the top edge is the top of the box shown, the label goes just above the
+page, if there is room. A CropBox counts as defined also when a Pages node above the page defines it. A box that goes
+beyond the MediaBox is outlined only as far as the MediaBox.
+
+The sample beside each box in the menu tells how its outline is drawn on the pages in view: solid where they define
+the box, dotted where they do not, both when some do and some do not. A dotted sample is followed by \mbox{$\leftarrow$C}
+or \mbox{$\leftarrow$M} when the box is drawn at the CropBox or at the MediaBox on all those pages.
 
 The lines and letters show only on the screen and in the magnifying glass: they are not printed, copied or saved.
 
