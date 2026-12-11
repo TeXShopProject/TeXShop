@@ -35,7 +35,9 @@ parts = [
     re.search(r'static const PDFDisplayBox TSPageBoxes\[\] = \{[^}]*\};', source).group(0),
     function(source, 'static NSColor *TSPageBoxColor('),
     function(source, 'NSColor *TSPageBoxOutlineColor('),
-    function(source, 'static CGRect TSPageBoxOnPixels('),
+    function(source, 'NSString *TSPageBoxLetter('),
+    # The boxes a page writes, the layout of the outlines and letters, and their drawing.
+    source[source.index('// Rounds a rectangle of the current context'):source.index('// Whether the ground around the pages is dark')],
     function(source, 'void TSPageBoxStrokeOutlines('),
     function(source, 'void TSPageBoxPrepareForPrinting('),
 ]
@@ -43,7 +45,7 @@ code = '\n\n'.join(parts)
 
 MUTATIONS = {
     'no-clip': ('    CGContextClipToRect(cg, shown);\n', ''),
-    'line-outside': ('CGRectInset(outline, width / 2, width / 2)', 'CGRectInset(outline, -width / 2, -width / 2)'),
+    'line-outside': ('CGRectInset(outline, point / 2, point / 2)', 'CGRectInset(outline, -point / 2, -point / 2)'),
     'trim-red': ('case kPDFDisplayBoxTrimBox: return TSPageBoxColor(0x00, 0xA0, 0x00);', 'case kPDFDisplayBoxTrimBox: return TSPageBoxColor(0xE0, 0x00, 0x00);'),
     'crop-black-on-dark': ('darkGround ? TSPageBoxColor(0xFF, 0xFF, 0xFF) : TSPageBoxColor(0, 0, 0)', 'TSPageBoxColor(0, 0, 0)'),
     'print-skips-pages': ('for (NSUInteger i = 0; i < document.pageCount; i++)', 'for (NSUInteger i = 0; i < MIN(document.pageCount, 1); i++)'),
@@ -52,6 +54,8 @@ MUTATIONS = {
 PROGRAM = r'''
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
+#import <CoreText/CoreText.h>
+#import <objc/runtime.h>
 #import "TSPageBoxGeometry.h"
 static inline NSUInteger TSPageBoxOutlineBit(PDFDisplayBox box) { return (NSUInteger)1 << (NSUInteger)box; }
 CODE
@@ -71,7 +75,7 @@ static int failures = 0;
     [NSColor.grayColor set];
     NSRectFill(self.bounds);
     PDFPage *page = [self.pdf.document pageAtIndex:0];
-    TSPageBoxStrokeOutlines(self.pdf, page, self, self.mask, self.dark, CGAffineTransformIdentity);
+    TSPageBoxStrokeOutlines(self.pdf, page, self, self.mask, NO, self.dark, CGAffineTransformIdentity, self.bounds);
 }
 @end
 
