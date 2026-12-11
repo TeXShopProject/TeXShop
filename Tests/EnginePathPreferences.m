@@ -178,7 +178,7 @@ int main(void) { @autoreleasepool {
     NSPopUpButton *profiles = (NSPopUpButton *)FindIn(profileWindow.window.contentView, @"settings.choose-profile");
     NSSegmentedControl *latexmk = (NSSegmentedControl *)FindIn(profileWindow.window.contentView, @"settings.engine-profile-latexmk");
     NSMutableArray *tags = [NSMutableArray array];
-    for (NSMenuItem *item in profiles.itemArray) if (!item.isSeparatorItem) [tags addObject:@(item.tag)];
+    for (NSMenuItem *item in profiles.itemArray) if (!item.isSeparatorItem && !item.isSectionHeader) [tags addObject:@(item.tag)];
     check([tags isEqual:@[@1, @2, @3, @4, @5, @7, @6]], [NSString stringWithFormat:@"first launch offers seven profiles, without dvips, the Japanese ones LuaLaTeX, upLaTeX, then pLaTeX: %@", tags]);
     check(profiles == profileWindow.profileMenu && latexmk == profileWindow.latexmkChoice && profiles.selectedTag == TSEngineProfileForLanguages(NSLocale.preferredLanguages) && latexmk.selectedSegment == 0,
           @"the profile for the preferred language is chosen, without latexmk");
