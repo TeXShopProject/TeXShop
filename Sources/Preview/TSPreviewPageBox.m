@@ -245,6 +245,7 @@ NSMenuToolbarItem *TSPreviewPageBoxItem(id target)
             choice.tag = TSPageBoxTag(TSPageBoxes[i]);
             choice.target = target;
         }
+        [menu addItemWithTitle:@"Show All Box Outlines" action:NSSelectorFromString(@"showAllPreviewBoxOutlines:") keyEquivalent:@""].target = target;
         [menu addItemWithTitle:@"Hide All Box Outlines" action:NSSelectorFromString(@"hideAllPreviewBoxOutlines:") keyEquivalent:@""].target = target;
     }
     TSPageBoxUpdateSwatches(menu, NO);
@@ -506,6 +507,18 @@ void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
     [self updatePreviewLayoutControls];
 }
 
+- (void)showAllPreviewBoxOutlines:(id)sender
+{
+    (void)sender;
+    MyPDFKitView *view = (MyPDFKitView *)[self pdfKitView];
+    NSUInteger all = TSPageBoxAllOutlines();
+    if (!view.document || self.previewBoxOutlines == all) return;
+    self.previewBoxOutlines = all;
+    for (MyPDFKitView *part in [self previewPageBoxViews])
+        [part updateBoxOutlines];
+    [self updatePreviewLayoutControls];
+}
+
 - (void)hideAllPreviewBoxOutlines:(id)sender
 {
     (void)sender;
@@ -543,6 +556,8 @@ void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
             ? NSControlStateValueOn : NSControlStateValueOff;
         return hasDocument && TSPageBoxTagIsValid(item.tag);
     }
+    if (item.action == @selector(showAllPreviewBoxOutlines:))
+        return hasDocument && self.previewBoxOutlines != TSPageBoxAllOutlines();
     if (item.action == @selector(hideAllPreviewBoxOutlines:))
         return hasDocument && self.previewBoxOutlines != 0;
     return NO;
@@ -551,7 +566,7 @@ void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
 - (BOOL)isPreviewPageBoxAction:(SEL)action
 {
     return action == @selector(changePreviewDisplayBox:) || action == @selector(togglePreviewBoxOutline:) ||
-        action == @selector(hideAllPreviewBoxOutlines:);
+        action == @selector(showAllPreviewBoxOutlines:) || action == @selector(hideAllPreviewBoxOutlines:);
 }
 
 // The Page Box toolbar items of the document's windows show the choice in their tool tips.

@@ -1401,6 +1401,7 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 @interface TSDocument (PreviewPageBox)
 - (void)changePreviewDisplayBox:(id)sender;
 - (void)togglePreviewBoxOutline:(id)sender;
+- (void)showAllPreviewBoxOutlines:(id)sender;
 - (void)hideAllPreviewBoxOutlines:(id)sender;
 - (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item;
 - (BOOL)isPreviewPageBoxAction:(SEL)action;
