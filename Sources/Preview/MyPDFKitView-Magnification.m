@@ -250,10 +250,13 @@
                 // The outlines of the page boxes show in the lens as on the pages.
                 [[self overView] setOutlinedView: self];
                 [[self overView] setMagnifiedOutlines: self.myDocument.previewBoxOutlines];
+                [[self overView] setMagnifiedDefinedBoxes: self.myDocument.previewShowsDefinedBoxes];
                 // A pinned popup in the lens is magnified with the page under it.
                 [[self overView] setMagnifiedViewRect: [[self documentView] convertRect:
                     TSMagnifyingGlassSourceInView(mouseLocView, NSMakeSize(magWidth, magHeight), magScale) fromView: self]];
                 [[self overView] setNeedsDisplayInRect: [[self documentView] visibleRect]];
+                // The letters above the pages leave the place of the lens to it.
+                TSPageBoxLabelsNeedDisplay(self);
                 
                 
             } else { // mouse is not in the rect
@@ -274,6 +277,7 @@
     if (theOverView) {
         [theOverView removeFromSuperview];
         [self setOverView: nil];
+        TSPageBoxLabelsNeedDisplay(self);
     }
     
     if (!cursorVisible) {

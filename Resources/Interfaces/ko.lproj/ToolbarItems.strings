@@ -282,6 +282,8 @@ tiToolTipHtmlSearch           = "검색";
 "Box Outlines" = "상자 윤곽선";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@: %@";
+"Boxes Defined in PDF" = "PDF에 지정된 상자";
+"%@, %@" = "%@, %@";
 "Applies when displaying two pages" = "두 페이지를 표시할 때 적용됩니다";
 "Continuous" = "연속 스크롤";
 "Right to left" = "오른쪽에서 왼쪽으로";

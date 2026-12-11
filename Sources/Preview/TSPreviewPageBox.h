@@ -28,6 +28,17 @@ static inline NSUInteger TSPageBoxAllOutlines(void)
 
 // The PDF key of the box, in every language.
 NSString *TSPageBoxName(PDFDisplayBox box);
+// The letter of the box on the pages (Show Boxes Defined in PDF): C, B, T or A.
+NSString *TSPageBoxLetter(PDFDisplayBox box);
+
+// The boxes the page's PDF writes, one bit for each box (TSPageBoxOutlineBit): the outline of a box
+// written is a solid line, that of a box PDFKit stands in for is dotted. MediaBox always counts as
+// written. BleedBox, TrimBox and ArtBox count when the page's dictionary has them as four numbers;
+// CropBox also when a Pages node above the page has it so. A page whose dictionary cannot be read
+// has MediaBox only, and is asked again the next time.
+NSUInteger TSPageBoxWrittenBoxes(PDFPage *page);
+// The dictionary of the page; tests put another function here.
+extern CGPDFDictionaryRef _Nullable (*_Nonnull TSPageBoxPageDictionary)(PDFPage *page);
 
 
 // The colors of the outlines, as Acrobat shows the boxes: CropBox black, ArtBox red, TrimBox
@@ -59,9 +70,15 @@ NSMenuToolbarItem *TSPreviewPageBoxItem(id target);
 
 // Strokes the outlines of the boxes in mask on the page, as view displays it, into the current
 // graphics context of target: 1 point wide on screen, inside each box, cut to the box the view
-// displays. magnify maps target's coordinates to those drawn in (the identity on screen).
-void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUInteger mask, BOOL darkGround,
-                             CGAffineTransform magnify);
+// displays; solid for a box the page writes, dotted for one PDFKit stands in for. With defined, the
+// boxes the page writes (MediaBox aside) are drawn too, with their letters at the middle of their top
+// edges on screen. A letter whose top edge meets the top of the box shown goes just above it, on the
+// ground around the pages, when there is room there; otherwise it goes inside. magnify maps target's
+// coordinates to those drawn in (the identity on screen). On screen the letters above the pages are
+// left to TSPageBoxLabelView; in the magnifying glass (lens: the inside of the lens, in target's
+// coordinates) they are drawn here, on the paper of the lens.
+void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUInteger mask, BOOL defined,
+                             BOOL darkGround, CGAffineTransform magnify, NSRect lens);
 
 // Makes the pages of a document opened for printing print the box the Preview shows: the CropBox of
 // each page becomes its effective box (TSPageBoxEffectiveBounds, taken from that page). Nothing
@@ -75,15 +92,35 @@ void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box);
 @interface TSPageBoxOutlineView : NSView
 @property (weak, nullable) PDFView *pdfView;
 @property NSUInteger outlines;
+@property BOOL definedBoxes;
 // Puts the view of the PDF view, made if needed, in its place in the current document view, or
-// takes it away when mask is 0.
-+ (void)showOutlines:(NSUInteger)mask inView:(PDFView *)view;
+// takes it away when mask is 0 and defined is NO. The view of the letters above the pages
+// (TSPageBoxLabelView) follows.
++ (void)showOutlines:(NSUInteger)mask defined:(BOOL)defined inView:(PDFView *)view;
+// Both views draw again, as when the ground of the pages changes.
++ (void)redrawInView:(PDFView *)view;
 // The view of the PDF view, if it shows outlines.
 + (nullable TSPageBoxOutlineView *)outlineViewOfView:(PDFView *)view;
 // Puts the view below the first link popup or magnifying glass, above everything else.
 - (void)takePlaceInDocumentView;
-// Hidden while block runs, as when the document view is drawn into a PDF.
+// Hidden while block runs, as when the document view is drawn into a PDF; so is the view of the
+// letters above the pages.
 + (void)hideInView:(PDFView *)view during:(void (NS_NOESCAPE ^)(void))block;
 @end
+
+// The view of the letters of Show Boxes Defined in PDF that go above the pages, on the ground around
+// them, which may lie outside the document view (around a single page). It lies in the clip view,
+// just above the document view, so it scrolls with the pages; it is not inverted in a dark preview,
+// keeps below the toolbar band and the scroll bars, takes no mouse events and is not seen by
+// accessibility. Link popups and the magnifying glass, which lie below it, are cut out of it.
+@interface TSPageBoxLabelView : NSView
+@property (weak, nullable) PDFView *pdfView;
+// The view of the PDF view, if it is in place.
++ (nullable TSPageBoxLabelView *)labelViewOfView:(PDFView *)view;
+@end
+
+// A link popup or the magnifying glass of the PDF view around view moved, came or went: the letters
+// above the pages are drawn again around it.
+void TSPageBoxLabelsNeedDisplay(NSView *view);
 
 NS_ASSUME_NONNULL_END

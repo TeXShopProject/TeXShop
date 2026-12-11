@@ -283,6 +283,8 @@ tiToolTipHtmlSearch           = "Căutare";
 "Box Outlines" = "Contururile casetelor";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@: %@";
+"Boxes Defined in PDF" = "Casete definite în PDF";
+"%@, %@" = "%@, %@";
 "Applies when displaying two pages" = "Se aplică la afișarea a două pagini";
 "Continuous" = "Derulare continuă";
 "Right to left" = "De la dreapta la stânga";

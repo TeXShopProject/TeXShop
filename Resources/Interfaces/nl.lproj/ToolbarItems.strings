@@ -283,6 +283,8 @@ tiToolTipHtmlSearch           = "Zoek";
 "Box Outlines" = "Omtreklijnen";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@: %@";
+"Boxes Defined in PDF" = "In de PDF vastgelegde kaders";
+"%@, %@" = "%@, %@";
 "Applies when displaying two pages" = "Geldt bij weergave van twee pagina’s";
 "Continuous" = "Doorlopend";
 "Right to left" = "Van rechts naar links";

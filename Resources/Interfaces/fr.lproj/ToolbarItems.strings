@@ -284,6 +284,8 @@ tiToolTipHtmlSearch           = "Rechercher";
 "Box Outlines" = "Contours des zones";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@ : %@";
+"Boxes Defined in PDF" = "Zones définies dans le PDF";
+"%@, %@" = "%@, %@";
 "Applies when displaying two pages" = "S’applique à l’affichage sur deux pages";
 "Continuous" = "Page unique en continu";
 "Right to left" = "De droite à gauche";

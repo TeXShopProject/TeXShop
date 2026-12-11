@@ -25,4 +25,23 @@ static inline NSPoint TSPageBoxPointInBox(NSPoint point, NSRect box)
     return point;
 }
 
+// Leaves a shape out of what the context draws from now on. Called once for each of several shapes,
+// it leaves out all of them, also where they overlap (one even-odd clip of all the shapes would let
+// what two of them cover through again).
+static inline void TSPageBoxClipOut(CGContextRef cg, CGPathRef shape)
+{
+    CGRect around = CGRectInset(CGRectUnion(CGContextGetClipBoundingBox(cg), CGPathGetBoundingBox(shape)), -1, -1);
+    CGContextBeginPath(cg);
+    CGContextAddRect(cg, around);
+    CGContextAddPath(cg, shape);
+    CGContextEOClip(cg);
+}
+
+static inline void TSPageBoxClipOutRect(CGContextRef cg, CGRect rect)
+{
+    CGPathRef shape = CGPathCreateWithRect(rect, NULL);
+    TSPageBoxClipOut(cg, shape);
+    CGPathRelease(shape);
+}
+
 NS_ASSUME_NONNULL_END

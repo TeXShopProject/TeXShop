@@ -3197,8 +3197,16 @@ TrimBox and ArtBox as the CropBox. Printing prints the box shown (\cref{Printing
 
 Under \mnu{Box Outlines} in the same menu, each box can be outlined with a thin line on the screen, in the colors
 Adobe Acrobat uses: MediaBox magenta, CropBox black (white on dark pages), BleedBox blue, TrimBox green and ArtBox
-red. \mnu{Show All Box Outlines} turns them all on, and \mnu{Hide All Box Outlines} turns them all off. The lines show only on the screen and in the magnifying glass:
-they are not printed, copied or saved.
+red. A box the page defines is outlined with a solid line; a box it leaves to PDFKit, with a dotted line (the MediaBox
+always has a solid line). \mnu{Show All Box Outlines} turns them all on, and \mnu{Hide All Box Outlines} turns them all off.
+
+\mnu{Show Boxes Defined in PDF}, below them, is turned on and off by itself. It outlines with a solid line each
+CropBox, BleedBox, TrimBox and ArtBox that a page defines, a CropBox also when a Pages node above the page defines it,
+and marks the middle of the box's top edge with its initial: C, B, T or A. Boxes at the same place share one label,
+such as C\textperiodcentered T. When the top edge is the top of the box shown, the initial goes just above the page,
+if there is room. A box that goes beyond the MediaBox is outlined only as far as the MediaBox.
+
+The lines and letters show only on the screen and in the magnifying glass: they are not printed, copied or saved.
 
 \section{Magnification}\label{MagnificationSection}
 

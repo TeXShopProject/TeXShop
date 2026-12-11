@@ -151,6 +151,11 @@
     [self.myDocument hideAllPreviewBoxOutlines:sender];
 }
 
+- (void)togglePreviewDefinedBoxes:(id)sender
+{
+    [self.myDocument togglePreviewDefinedBoxes:sender];
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
     if ([self.myDocument isPreviewPageBoxAction:item.action])
