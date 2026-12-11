@@ -8,7 +8,9 @@ document and both parts of its Preview, and checks:
   usable while any of the five is off; it does nothing without a PDF;
 - Hide All Box Outlines turns them all off, usable while any is on;
 - turning one box off after Show All leaves the other four on, and Show All becomes usable again;
-- every item is one of the Page Box actions, so the windows send it to the document.
+- MediaBox alone is turned on and off like the others, and Hide All turns it off too;
+- every item is one of the Page Box actions, so the windows send it to the document; the former
+  Show Boxes Defined in PDF is gone (the outline checks alone decide what is drawn).
 Each mutation must make the probe fail.
 """
 import argparse, re, subprocess, sys, tempfile
@@ -40,7 +42,6 @@ methods = '\n\n'.join(method(source, start) for start in (
     '- (void)togglePreviewBoxOutline:(id)sender',
     '- (void)showAllPreviewBoxOutlines:(id)sender',
     '- (void)hideAllPreviewBoxOutlines:(id)sender',
-    '- (void)togglePreviewDefinedBoxes:(id)sender',
     '- (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item',
     '- (BOOL)isPreviewPageBoxAction:(SEL)action',
 ))
@@ -52,10 +53,8 @@ MUTATIONS = {
                           '    self.previewBoxOutlines = all;\n    [(MyPDFKitView *)[self pdfKitView] updateBoxOutlines];'),
     'show-all-always-usable': ('return hasDocument && self.previewBoxOutlines != TSPageBoxAllOutlines();', 'return hasDocument;'),
     'show-all-not-routed': ('action == @selector(showAllPreviewBoxOutlines:) || ', ''),
-    'defined-one-part': ('    self.previewShowsDefinedBoxes = !self.previewShowsDefinedBoxes;\n    for (MyPDFKitView *part in [self previewPageBoxViews])\n        [part updateBoxOutlines];',
-                         '    self.previewShowsDefinedBoxes = !self.previewShowsDefinedBoxes;\n    [view updateBoxOutlines];'),
-    'defined-not-routed': ('||\n        action == @selector(togglePreviewDefinedBoxes:)', ''),
-    'defined-unchecked': ('item.state = self.previewShowsDefinedBoxes ? NSControlStateValueOn : NSControlStateValueOff;', 'item.state = NSControlStateValueOff;'),
+    'hide-all-keeps-media': ('    self.previewBoxOutlines = 0;\n', '    self.previewBoxOutlines &= TSPageBoxOutlineBit(kPDFDisplayBoxMediaBox);\n'),
+    'old-action-routed': ('action == @selector(hideAllPreviewBoxOutlines:);', 'action == @selector(hideAllPreviewBoxOutlines:) || action == NSSelectorFromString(@"togglePreviewDefinedBoxes:");'),
 }
 
 PROGRAM = r'''
@@ -78,7 +77,6 @@ static int failures = 0;
 @interface TSDocument : NSObject
 @property PDFDisplayBox previewDisplayBox;
 @property NSUInteger previewBoxOutlines;
-@property BOOL previewShowsDefinedBoxes;
 @property (strong) MyPDFKitView *one, *two;
 @property NSUInteger layoutUpdates;
 @end
@@ -144,21 +142,18 @@ int main(int argc, char **argv)
         CHECK(doc.one.updates == 4 && doc.two.updates == 4, "the parts were updated %lu and %lu times, not 4",
               (unsigned long)doc.one.updates, (unsigned long)doc.two.updates);
 
-        // Show Boxes Defined in PDF: on and off by itself, in both parts; Show All and Hide All leave it.
-        NSMenuItem *defined = Item(@selector(togglePreviewDefinedBoxes:), 0);
-        CHECK([doc validatePreviewPageBoxItem:defined] && defined.state == NSControlStateValueOff, "defined boxes usable, unchecked");
-        [doc togglePreviewDefinedBoxes:defined];
-        CHECK(doc.previewShowsDefinedBoxes && doc.previewBoxOutlines == 0, "defined boxes on, outlines left off");
-        CHECK(doc.one.updates == 5 && doc.two.updates == 5, "defined boxes updated the parts %lu and %lu times, not 5",
-              (unsigned long)doc.one.updates, (unsigned long)doc.two.updates);
-        CHECK([doc validatePreviewPageBoxItem:defined] && defined.state == NSControlStateValueOn, "defined boxes checked once on");
-        [doc showAllPreviewBoxOutlines:show];
+        // MediaBox alone, then Hide All: nothing left on.
+        NSMenuItem *media = Item(@selector(togglePreviewBoxOutline:), 1);
+        [doc togglePreviewBoxOutline:media];
+        CHECK(doc.previewBoxOutlines == TSPageBoxOutlineBit(kPDFDisplayBoxMediaBox), "MediaBox alone on: %lx", (unsigned long)doc.previewBoxOutlines);
+        CHECK([doc validatePreviewPageBoxItem:media] && media.state == NSControlStateValueOn, "MediaBox checked");
         [doc hideAllPreviewBoxOutlines:hide];
-        CHECK(doc.previewShowsDefinedBoxes, "Show All and Hide All turned the defined boxes off");
-        [doc togglePreviewDefinedBoxes:defined];
-        CHECK(!doc.previewShowsDefinedBoxes, "defined boxes off again");
+        CHECK(doc.previewBoxOutlines == 0, "Hide All left %lx after MediaBox alone", (unsigned long)doc.previewBoxOutlines);
+        // The former Show Boxes Defined in PDF is not a Page Box action, and the document has no such command.
+        SEL former = NSSelectorFromString(@"togglePreviewDefinedBoxes:");
+        CHECK(![doc isPreviewPageBoxAction:former] && ![doc respondsToSelector:former], "Show Boxes Defined in PDF is still there");
 
-        for (NSMenuItem *item in @[show, hide, trim, defined])
+        for (NSMenuItem *item in @[show, hide, trim, media])
             CHECK([doc isPreviewPageBoxAction:item.action], "%s is not sent to the document", sel_getName(item.action));
         CHECK(![doc isPreviewPageBoxAction:@selector(copy:)], "copy: taken for a Page Box action");
 
