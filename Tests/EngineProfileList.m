@@ -225,7 +225,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         TSEngineProfileSheet *choice = [[TSEngineProfileSheet alloc] initChoosingProfile:TSEngineProfileUpLaTeXDvipdfmx];
         NSPopUpButton *popup = choice.profileMenu;
         NSMutableArray *menu = [NSMutableArray array];
-        for (NSMenuItem *item in popup.itemArray) if (!item.isSeparatorItem) [menu addObject:@(item.tag)];
+        for (NSMenuItem *item in popup.itemArray) if (!item.isSeparatorItem && !item.isSectionHeader) [menu addObject:@(item.tag)];
         NSMutableArray *choices = [NSMutableArray arrayWithObject:@{@"profile": @(popup.selectedTag), @"states": @[State(choice)], @"keys": Keys(choice)}];
         for (NSNumber *tag in input[@"choiceOrder"]) {
             [popup selectItemWithTag:tag.integerValue];

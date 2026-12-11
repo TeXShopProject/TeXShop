@@ -345,6 +345,8 @@
 
 /* Engine profiles */
 "LuaLaTeX (Japanese)" = "LuaLaTeX(일본어)";
+"General" = "범용";
+"Japanese" = "일본어";
 "Other" = "기타";
 "Custom" = "사용자화";
 "Apply the “%@” profile?" = "‘%@’ 프로파일을 적용하시겠습니까?";
