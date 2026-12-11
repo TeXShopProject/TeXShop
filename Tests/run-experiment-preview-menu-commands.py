@@ -109,7 +109,7 @@ static struct { const char *selector; NSInteger tag; const char *name; SEL actio
     {"showHTMLWindow:", 0, "Show HTML Window"}, {"saveHTMLPosition:", 0, "Save HTML Window Position"},
     {"savePreviewPosition:", 0, "Save Preview Position"}, {"savePortablePreviewPosition:", 0, "Save Preview Position for Portable"},
     {"changePreviewDisplayBox:", 5, "ArtBox"}, {"togglePreviewBoxOutline:", 4, "TrimBox"},
-    {"hideAllPreviewBoxOutlines:", 0, "Hide All Box Outlines"},
+    {"showAllPreviewBoxOutlines:", 0, "Show All Box Outlines"}, {"hideAllPreviewBoxOutlines:", 0, "Hide All Box Outlines"},
 };
 static const size_t count = sizeof commands / sizeof commands[0];
 static BOOL InPreviewMenu(SEL action) {

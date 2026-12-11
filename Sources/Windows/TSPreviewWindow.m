@@ -1433,6 +1433,11 @@ static BOOL TSPreviewWindowsTerminating = NO;
     [self.myDocument togglePreviewBoxOutline:sender];
 }
 
+- (void)showAllPreviewBoxOutlines:(id)sender
+{
+    [self.myDocument showAllPreviewBoxOutlines:sender];
+}
+
 - (void)hideAllPreviewBoxOutlines:(id)sender
 {
     [self.myDocument hideAllPreviewBoxOutlines:sender];
