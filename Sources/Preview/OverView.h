@@ -41,6 +41,10 @@
 // none without it, as in the Experiment preview.
 @property (weak) PDFView *outlinedView;
 @property NSUInteger magnifiedOutlines;
+// With Show Boxes Defined in PDF, the boxes the page writes and their letters, in the lens too.
+@property BOOL magnifiedDefinedBoxes;
+// The lens of the magnifying glass in this view; empty when the view is not the glass.
+@property (readonly) NSRect lensRect;
 
 // - (void) dealloc;
 - (void) setDrawRubberBand: (BOOL)value;

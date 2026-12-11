@@ -3,6 +3,7 @@
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewAppearance.h"
 #import "TSMagnifyingGlass.h"
+#import "TSPreviewPageBox.h"
 #import <objc/runtime.h>
 
 // Sizes on screen, independent of the preview's magnification.
@@ -175,9 +176,36 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
 // When the magnification changes, AppKit magnifies what the popup drew before and does not
 // draw it again: its page would be blurred, and its edge and page label would keep the
 // earlier magnification. So the popup draws itself again for the preview it is in (#14).
+// The letters above the pages (Show Boxes Defined in PDF) lie over the popup's place in their own
+// view: they leave it to the popup where it comes, and come back where it goes.
+- (void)viewWillMoveToSuperview:(NSView *)newSuperview
+{
+    if (self.superview) TSPageBoxLabelsNeedDisplay(self.superview);
+    [super viewWillMoveToSuperview:newSuperview];
+}
+
+- (void)setFrameOrigin:(NSPoint)newOrigin
+{
+    [super setFrameOrigin:newOrigin];
+    if (self.superview) TSPageBoxLabelsNeedDisplay(self.superview);
+}
+
+- (void)setFrameSize:(NSSize)newSize
+{
+    [super setFrameSize:newSize];
+    if (self.superview) TSPageBoxLabelsNeedDisplay(self.superview);
+}
+
+- (void)setHidden:(BOOL)hidden
+{
+    [super setHidden:hidden];
+    if (self.superview) TSPageBoxLabelsNeedDisplay(self.superview);
+}
+
 - (void)viewDidMoveToSuperview
 {
     [super viewDidMoveToSuperview];
+    if (self.superview) TSPageBoxLabelsNeedDisplay(self.superview);
     // Another preview may show its pages light where this one showed them dark.
     [self setNeedsDisplay:YES];
     PDFView *preview = nil;

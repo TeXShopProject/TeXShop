@@ -1201,6 +1201,12 @@
                                                 <action selector="hideAllPreviewBoxOutlines:" target="-1" id="PgB-Bx-x02"/>
                                             </connections>
                                         </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="PgB-Bx-p02"/>
+                                        <menuItem title="Afficher les zones définies dans le PDF" id="PgB-Bx-d01" identifier="TSShortcut.togglePreviewDefinedBoxes:.0">
+                                            <connections>
+                                                <action selector="togglePreviewDefinedBoxes:" target="-1" id="PgB-Bx-d02"/>
+                                            </connections>
+                                        </menuItem>
                                     </items>
                                 </menu>
                             </menuItem>

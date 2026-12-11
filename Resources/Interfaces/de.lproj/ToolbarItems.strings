@@ -281,6 +281,8 @@ tiToolTipHtmlSearch           = "Suchen";
 "Box Outlines" = "Rahmenlinien";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@: %@";
+"Boxes Defined in PDF" = "Im PDF festgelegte Rahmen";
+"%@, %@" = "%@, %@";
 "Applies when displaying two pages" = "Gilt bei der Anzeige von Doppelseiten";
 "Continuous" = "Einzelseite, kontinuierlich";
 "Right to left" = "Von rechts nach links";

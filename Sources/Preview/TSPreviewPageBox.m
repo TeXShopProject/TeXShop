@@ -6,6 +6,8 @@
 #import "OverView.h"
 #import "TSPreviewAppearance.h"
 #import "TSThemeSystemColor.h"
+#import "TSPreviewSplitDivider.h"
+#import <CoreText/CoreText.h>
 #import <objc/runtime.h>
 
 static const PDFDisplayBox TSPageBoxes[] = {
@@ -21,6 +23,18 @@ NSString *TSPageBoxName(PDFDisplayBox box)
         case kPDFDisplayBoxArtBox: return @"ArtBox";
     }
     return @"CropBox";
+}
+
+NSString *TSPageBoxLetter(PDFDisplayBox box)
+{
+    switch (box) {
+        case kPDFDisplayBoxMediaBox: return @"M";
+        case kPDFDisplayBoxCropBox: return @"C";
+        case kPDFDisplayBoxBleedBox: return @"B";
+        case kPDFDisplayBoxTrimBox: return @"T";
+        case kPDFDisplayBoxArtBox: return @"A";
+    }
+    return @"C";
 }
 
 static NSColor *TSPageBoxColor(CGFloat red, CGFloat green, CGFloat blue)
@@ -247,6 +261,8 @@ NSMenuToolbarItem *TSPreviewPageBoxItem(id target)
         }
         [menu addItemWithTitle:@"Show All Box Outlines" action:NSSelectorFromString(@"showAllPreviewBoxOutlines:") keyEquivalent:@""].target = target;
         [menu addItemWithTitle:@"Hide All Box Outlines" action:NSSelectorFromString(@"hideAllPreviewBoxOutlines:") keyEquivalent:@""].target = target;
+        [menu addItem:NSMenuItem.separatorItem];
+        [menu addItemWithTitle:@"Show Boxes Defined in PDF" action:NSSelectorFromString(@"togglePreviewDefinedBoxes:") keyEquivalent:@""].target = target;
     }
     TSPageBoxUpdateSwatches(menu, NO);
     TSPageBoxMenuDelegate *delegate = [TSPageBoxMenuDelegate new];
@@ -268,41 +284,426 @@ static CGRect TSPageBoxOnPixels(CGContextRef context, CGRect rect)
     return CGRectStandardize(CGContextConvertRectToUserSpace(context, CGRectMake(minX, minY, maxX - minX, maxY - minY)));
 }
 
-void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUInteger mask, BOOL darkGround,
-                             CGAffineTransform magnify)
+#pragma mark - The boxes a page writes
+
+static CGPDFDictionaryRef TSPageBoxDictionaryOfPage(PDFPage *page)
 {
-    NSGraphicsContext *context = NSGraphicsContext.currentContext;
-    if (!context || !mask || !page || !target) return;
-    CGContextRef cg = context.CGContext;
+    CGPDFPageRef ref = page.pageRef;
+    return ref ? CGPDFPageGetDictionary(ref) : NULL;
+}
+
+CGPDFDictionaryRef (*TSPageBoxPageDictionary)(PDFPage *page) = TSPageBoxDictionaryOfPage;
+
+// Four finite numbers, as a box is written; anything else makes PDFKit stand in for the box.
+static BOOL TSPageBoxIsWrittenIn(CGPDFDictionaryRef dictionary, const char *key)
+{
+    CGPDFArrayRef array = NULL;
+    if (!dictionary || !CGPDFDictionaryGetArray(dictionary, key, &array) || !array) return NO;
+    if (CGPDFArrayGetCount(array) != 4) return NO;
+    for (size_t i = 0; i < 4; i++) {
+        CGPDFReal value = 0;
+        if (!CGPDFArrayGetNumber(array, i, &value) || !isfinite(value)) return NO;
+    }
+    return YES;
+}
+
+static void *TSPageBoxWrittenKey = &TSPageBoxWrittenKey;
+
+NSUInteger TSPageBoxWrittenBoxes(PDFPage *page)
+{
+    NSUInteger written = TSPageBoxOutlineBit(kPDFDisplayBoxMediaBox);
+    if (!page) return written;
+    NSNumber *kept = objc_getAssociatedObject(page, TSPageBoxWrittenKey);
+    if (kept) return kept.unsignedIntegerValue;
+    CGPDFDictionaryRef dictionary = TSPageBoxPageDictionary(page);
+    // Not kept: the next drawing asks again.
+    if (!dictionary) return written;
+    if (TSPageBoxIsWrittenIn(dictionary, "BleedBox")) written |= TSPageBoxOutlineBit(kPDFDisplayBoxBleedBox);
+    if (TSPageBoxIsWrittenIn(dictionary, "TrimBox")) written |= TSPageBoxOutlineBit(kPDFDisplayBoxTrimBox);
+    if (TSPageBoxIsWrittenIn(dictionary, "ArtBox")) written |= TSPageBoxOutlineBit(kPDFDisplayBoxArtBox);
+    // A CropBox is inherited from the Pages nodes above; one that is not four numbers is passed over.
+    NSMutableSet<NSValue *> *seen = [NSMutableSet set];
+    CGPDFDictionaryRef node = dictionary;
+    for (NSUInteger depth = 0; node && depth < 64; depth++) {
+        NSValue *key = [NSValue valueWithPointer:node];
+        if ([seen containsObject:key]) break;
+        [seen addObject:key];
+        if (TSPageBoxIsWrittenIn(node, "CropBox")) {
+            written |= TSPageBoxOutlineBit(kPDFDisplayBoxCropBox);
+            break;
+        }
+        CGPDFDictionaryRef parent = NULL;
+        node = CGPDFDictionaryGetDictionary(node, "Parent", &parent) ? parent : NULL;
+    }
+    objc_setAssociatedObject(page, TSPageBoxWrittenKey, @(written), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return written;
+}
+
+#pragma mark - Laying out the outlines and letters of a page
+
+// One outline: its line, inside the box, in the coordinates drawn in.
+@interface TSPageBoxStroke : NSObject
+@property PDFDisplayBox box;
+@property CGRect line;
+@property BOOL solid;
+@end
+@implementation TSPageBoxStroke
+@end
+
+// The letters of the boxes written at one place.
+@interface TSPageBoxMark : NSObject
+@property PDFDisplayBox firstBox;
+@property (copy) NSString *text;
+@property CGRect outline;
+@property CGRect line;
+// Where the letters are drawn (their glyphs), and whether that is above the box shown, on the ground.
+@property CGRect glyphs;
+@property BOOL above;
+@property BOOL placed;
+@end
+@implementation TSPageBoxMark
+@end
+
+@interface TSPageBoxLayout : NSObject
+@property CGRect shown;
+@property CGFloat point;
+@property BOOL flipped;
+@property (strong) NSMutableArray<TSPageBoxStroke *> *strokes;
+@property (strong) NSMutableArray<TSPageBoxMark *> *marks;
+// The parts of the lines left out under the letters on them.
+@property (strong) NSMutableArray<NSValue *> *cuts;
+@end
+@implementation TSPageBoxLayout
+@end
+
+static NSFont *TSPageBoxMarkFont(CGFloat point)
+{
+    return [NSFont systemFontOfSize:9 * point weight:NSFontWeightMedium];
+}
+
+static CTLineRef TSPageBoxCreateLine(NSString *text, CGFloat point, CGColorRef _Nullable color)
+{
+    NSMutableDictionary *attributes = [NSMutableDictionary dictionary];
+    attributes[(id)kCTFontAttributeName] = TSPageBoxMarkFont(point);
+    if (color) attributes[(id)kCTForegroundColorAttributeName] = (__bridge id)color;
+    NSAttributedString *string = [[NSAttributedString alloc] initWithString:text attributes:attributes];
+    return CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)string);
+}
+
+// The glyphs of the letters, from their baseline origin, y upward.
+static CGRect TSPageBoxGlyphBounds(NSString *text, CGFloat point)
+{
+    CTLineRef line = TSPageBoxCreateLine(text, point, NULL);
+    CGRect bounds = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+    CFRelease(line);
+    return bounds;
+}
+
+static const CGFloat TSPageBoxSlack = 0.01;
+
+static BOOL TSPageBoxWithin(CGRect inner, CGRect outer)
+{
+    return CGRectContainsRect(CGRectInset(outer, -TSPageBoxSlack, -TSPageBoxSlack), inner);
+}
+
+// Whether rect goes above the top of area on screen.
+static BOOL TSPageBoxAboveTop(CGRect rect, CGRect area, BOOL flipped)
+{
+    return flipped ? CGRectGetMinY(rect) < CGRectGetMinY(area) - TSPageBoxSlack
+                   : CGRectGetMaxY(rect) > CGRectGetMaxY(area) + TSPageBoxSlack;
+}
+
+// The rectangles to try for letters at base among others: base, then moved right past those in the
+// way, then moved left past them.
+static NSArray<NSValue *> *TSPageBoxCandidates(CGRect base, NSArray<NSValue *> *others, CGFloat point)
+{
+    BOOL (^blocked)(CGRect, CGRect *) = ^BOOL(CGRect rect, CGRect *by) {
+        for (NSValue *value in others) {
+            CGRect other = value.rectValue;
+            if (CGRectIntersectsRect(CGRectInset(rect, -point, 0), other)) {
+                if (by) *by = other;
+                return YES;
+            }
+        }
+        return NO;
+    };
+    CGRect other = CGRectZero;
+    if (!blocked(base, &other)) return @[[NSValue valueWithRect:base]];
+    NSMutableArray<NSValue *> *candidates = [NSMutableArray array];
+    CGRect right = base;
+    for (NSUInteger i = 0; i <= others.count && blocked(right, &other); i++)
+        right.origin.x = CGRectGetMaxX(other) + point;
+    if (!blocked(right, NULL)) [candidates addObject:[NSValue valueWithRect:right]];
+    CGRect left = base;
+    for (NSUInteger i = 0; i <= others.count && blocked(left, &other); i++)
+        left.origin.x = CGRectGetMinX(other) - point - CGRectGetWidth(left);
+    if (!blocked(left, NULL)) [candidates addObject:[NSValue valueWithRect:left]];
+    return candidates;
+}
+
+// Places the letters of mark: on the middle of the part of the top edge in sight; above the box shown
+// when they would go above region there and there is room (sight, clear of the boxes shown in
+// obstacles); otherwise moved down inside. Not placed when they do not fit.
+static void TSPageBoxPlaceMark(TSPageBoxLayout *layout, TSPageBoxMark *mark, CGRect region, CGRect sight,
+                               NSArray<NSValue *> *obstacles, NSMutableArray<NSValue *> *onLines,
+                               NSMutableArray<NSValue *> *aboveBox)
+{
+    CGFloat point = layout.point;
+    BOOL flipped = layout.flipped;
+    CGRect line = mark.line, shown = layout.shown;
+    CGFloat top = flipped ? CGRectGetMinY(line) : CGRectGetMaxY(line);
+    // The top edge must be in sight.
+    if (top < CGRectGetMinY(region) - TSPageBoxSlack || top > CGRectGetMaxY(region) + TSPageBoxSlack) return;
+    CGFloat low = fmax(CGRectGetMinX(line), CGRectGetMinX(region));
+    CGFloat high = fmin(CGRectGetMaxX(line), CGRectGetMaxX(region));
+    CGRect glyphs = TSPageBoxGlyphBounds(mark.text, point);
+    CGFloat width = CGRectGetWidth(glyphs), height = CGRectGetHeight(glyphs);
+    if (!(width > 0) || high - low < width + 4 * point) return;
+    BOOL (^alongEdge)(CGRect) = ^BOOL(CGRect rect) {
+        return CGRectGetMinX(rect) >= low + 2 * point - TSPageBoxSlack && CGRectGetMaxX(rect) <= high - 2 * point + TSPageBoxSlack;
+    };
+    CGFloat middle = (low + high) / 2;
+    CGRect onLine = CGRectMake(middle - width / 2, top - height / 2, width, height);
+    if (TSPageBoxAboveTop(onLine, region, flipped)) {
+        CGRect above = onLine;
+        above.origin.y = flipped ? CGRectGetMinY(shown) - point - height : CGRectGetMaxY(shown) + point;
+        for (NSValue *value in TSPageBoxCandidates(above, aboveBox, point)) {
+            CGRect rect = value.rectValue, room = CGRectInset(rect, -point, -point);
+            if (!alongEdge(rect) || !TSPageBoxWithin(room, sight)) continue;
+            BOOL clear = YES;
+            for (NSValue *obstacle in obstacles)
+                if (CGRectIntersectsRect(room, obstacle.rectValue)) { clear = NO; break; }
+            if (!clear) continue;
+            mark.glyphs = rect;
+            mark.above = YES;
+            mark.placed = YES;
+            [aboveBox addObject:[NSValue valueWithRect:rect]];
+            return;
+        }
+        // Inside instead, its top at the top of the region.
+        if (flipped) onLine.origin.y = CGRectGetMinY(region);
+        else onLine.origin.y = CGRectGetMaxY(region) - height;
+    }
+    for (NSValue *value in TSPageBoxCandidates(onLine, onLines, point)) {
+        CGRect rect = value.rectValue;
+        if (!alongEdge(rect) || !TSPageBoxWithin(rect, region)) continue;
+        mark.glyphs = rect;
+        mark.placed = YES;
+        [onLines addObject:[NSValue valueWithRect:rect]];
+        // The lines are left out under the letters and 2 points on each side of them.
+        CGRect cut = CGRectUnion(rect, CGRectMake(CGRectGetMinX(rect), top - point, width, 2 * point));
+        [layout.cuts addObject:[NSValue valueWithRect:CGRectInset(cut, -2 * point, 0)]];
+        return;
+    }
+}
+
+// The outlines and letters of the page as target draws them. region: where letters may lie on the
+// lines; sight: where letters above the box shown may lie, with a point around them; obstacles: the
+// boxes shown of the pages near, which those letters keep clear of.
+static TSPageBoxLayout *_Nullable TSPageBoxLayoutPage(PDFView *view, PDFPage *page, NSView *target, CGContextRef cg,
+    NSUInteger mask, BOOL defined, CGAffineTransform magnify, CGRect lens, CGRect sight, NSArray<NSValue *> *obstacles)
+{
+    if ((!mask && !defined) || !page || !target || !cg) return nil;
     CGRect (^place)(NSRect) = ^CGRect(NSRect bounds) {
         NSRect inTarget = [target convertRect:[view convertRect:bounds fromPage:page] fromView:view];
         return CGRectApplyAffineTransform(NSRectToCGRect(inTarget), magnify);
     };
     // One point on screen, in the coordinates drawn in.
-    CGFloat width = fabs([target convertSize:NSMakeSize(1, 1) fromView:nil].width);
-    if (!(width > 0) || !isfinite(width)) return;
+    CGFloat point = fabs([target convertSize:NSMakeSize(1, 1) fromView:nil].width);
+    if (!(point > 0) || !isfinite(point)) return nil;
     CGRect shown = TSPageBoxOnPixels(cg, place(TSPageBoxEffectiveBounds(page, view.displayBox)));
-    if (CGRectIsEmpty(shown)) return;
-    CGContextSaveGState(cg);
-    CGContextClipToRect(cg, shown);
-    CGContextSetShouldAntialias(cg, true);
-    CGContextSetLineWidth(cg, width);
-    CGContextSetLineJoin(cg, kCGLineJoinMiter);
+    if (CGRectIsEmpty(shown)) return nil;
+    TSPageBoxLayout *layout = [TSPageBoxLayout new];
+    layout.shown = shown;
+    layout.point = point;
+    layout.flipped = target.isFlipped;
+    layout.strokes = [NSMutableArray array];
+    layout.marks = [NSMutableArray array];
+    layout.cuts = [NSMutableArray array];
+    NSUInteger written = TSPageBoxWrittenBoxes(page);
+    NSRect media = [page boundsForBox:kPDFDisplayBoxMediaBox];
     // Later boxes lie over earlier ones.
     for (NSUInteger i = 0; i < 5; i++) {
         PDFDisplayBox box = TSPageBoxes[i];
-        if (!(mask & TSPageBoxOutlineBit(box))) continue;
+        BOOL isWritten = (written & TSPageBoxOutlineBit(box)) != 0;
+        BOOL lettered = defined && box != kPDFDisplayBoxMediaBox && isWritten;
+        if (!(mask & TSPageBoxOutlineBit(box)) && !lettered) continue;
+        // A box off the MediaBox has nothing to draw.
+        if (box != kPDFDisplayBoxMediaBox && NSIsEmptyRect(NSIntersectionRect([page boundsForBox:box], media))) continue;
         CGRect outline = TSPageBoxOnPixels(cg, place(TSPageBoxEffectiveBounds(page, box)));
         // The line lies inside the box, so that one at the edge of the box shown is seen.
-        CGRect line = CGRectInset(outline, width / 2, width / 2);
+        CGRect line = CGRectInset(outline, point / 2, point / 2);
         if (CGRectIsEmpty(line) || CGRectGetWidth(line) <= 0 || CGRectGetHeight(line) <= 0) continue;
-        CGContextSetStrokeColorWithColor(cg, TSPageBoxOutlineColor(box, darkGround).CGColor);
-        CGContextStrokeRect(cg, line);
+        TSPageBoxStroke *stroke = [TSPageBoxStroke new];
+        stroke.box = box;
+        stroke.line = line;
+        stroke.solid = isWritten;
+        [layout.strokes addObject:stroke];
+        if (!lettered) continue;
+        // Boxes at the same place share their letters.
+        TSPageBoxMark *same = nil;
+        for (TSPageBoxMark *mark in layout.marks)
+            if (CGRectEqualToRect(mark.outline, outline)) { same = mark; break; }
+        if (same) {
+            same.text = [same.text stringByAppendingFormat:@"·%@", TSPageBoxLetter(box)];
+            continue;
+        }
+        TSPageBoxMark *mark = [TSPageBoxMark new];
+        mark.firstBox = box;
+        mark.text = TSPageBoxLetter(box);
+        mark.outline = outline;
+        mark.line = line;
+        [layout.marks addObject:mark];
     }
+    CGRect region = CGRectIsNull(lens) ? shown : CGRectIntersection(shown, lens);
+    if (!CGRectIsNull(lens)) sight = CGRectIntersection(sight, lens);
+    NSMutableArray<NSValue *> *onLines = [NSMutableArray array], *aboveBox = [NSMutableArray array];
+    NSArray<NSValue *> *clear = [obstacles arrayByAddingObject:[NSValue valueWithRect:shown]];
+    if (!CGRectIsEmpty(region))
+        for (TSPageBoxMark *mark in layout.marks)
+            TSPageBoxPlaceMark(layout, mark, region, sight, clear, onLines, aboveBox);
+    return layout;
+}
+
+static void TSPageBoxDrawMark(CGContextRef cg, TSPageBoxLayout *layout, TSPageBoxMark *mark, BOOL darkGround)
+{
+    CGColorRef color = TSPageBoxOutlineColor(mark.firstBox, darkGround).CGColor;
+    CTLineRef line = TSPageBoxCreateLine(mark.text, layout.point, color);
+    CGRect bounds = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+    CGRect glyphs = mark.glyphs;
+    CGContextSaveGState(cg);
+    CGFloat x = CGRectGetMinX(glyphs) - CGRectGetMinX(bounds), y;
+    // Upright on screen, whatever the turn of the page.
+    if (layout.flipped) {
+        CGContextSetTextMatrix(cg, CGAffineTransformMakeScale(1, -1));
+        y = CGRectGetMinY(glyphs) + CGRectGetMaxY(bounds);
+    } else {
+        CGContextSetTextMatrix(cg, CGAffineTransformIdentity);
+        y = CGRectGetMinY(glyphs) - CGRectGetMinY(bounds);
+    }
+    CGContextSetTextPosition(cg, x, y);
+    CTLineDraw(line, cg);
+    CGContextRestoreGState(cg);
+    CFRelease(line);
+}
+
+// The outlines, and the letters on them, cut to the box shown.
+static void TSPageBoxDrawLayout(CGContextRef cg, TSPageBoxLayout *layout, BOOL darkGround)
+{
+    CGFloat point = layout.point;
+    CGRect shown = layout.shown;
+    CGContextSaveGState(cg);
+    CGContextClipToRect(cg, shown);
+    CGContextSaveGState(cg);
+    if (layout.cuts.count) {
+        CGContextBeginPath(cg);
+        CGContextAddRect(cg, shown);
+        for (NSValue *cut in layout.cuts) CGContextAddRect(cg, cut.rectValue);
+        CGContextEOClip(cg);
+    }
+    CGContextSetShouldAntialias(cg, true);
+    CGContextSetLineWidth(cg, point);
+    CGContextSetLineJoin(cg, kCGLineJoinMiter);
+    CGContextSetLineCap(cg, kCGLineCapButt);
+    for (TSPageBoxStroke *stroke in layout.strokes) {
+        CGContextSetStrokeColorWithColor(cg, TSPageBoxOutlineColor(stroke.box, darkGround).CGColor);
+        CGRect line = stroke.line;
+        if (stroke.solid) {
+            CGContextSetLineDash(cg, 0, NULL, 0);
+            CGContextStrokeRect(cg, line);
+            continue;
+        }
+        // A point drawn, two left; from the top left corner on screen, clockwise, for every box alike.
+        CGFloat dash[2] = { point, 2 * point };
+        CGContextSetLineDash(cg, 0, dash, 2);
+        CGFloat top = layout.flipped ? CGRectGetMinY(line) : CGRectGetMaxY(line);
+        CGFloat bottom = layout.flipped ? CGRectGetMaxY(line) : CGRectGetMinY(line);
+        CGContextBeginPath(cg);
+        CGContextMoveToPoint(cg, CGRectGetMinX(line), top);
+        CGContextAddLineToPoint(cg, CGRectGetMaxX(line), top);
+        CGContextAddLineToPoint(cg, CGRectGetMaxX(line), bottom);
+        CGContextAddLineToPoint(cg, CGRectGetMinX(line), bottom);
+        CGContextClosePath(cg);
+        CGContextStrokePath(cg);
+    }
+    CGContextRestoreGState(cg);
+    for (TSPageBoxMark *mark in layout.marks)
+        if (mark.placed && !mark.above) TSPageBoxDrawMark(cg, layout, mark, darkGround);
     CGContextRestoreGState(cg);
 }
 
+// Whether the ground around the pages is dark, as it is seen (the gutter of TSApplyPreviewInversion).
+static BOOL TSPageBoxGroundAroundIsDark(PDFView *view)
+{
+    if (![view conformsToProtocol:@protocol(TSSplitDividerColors)]) return NO;
+    NSArray<NSColor *> *colors = [(id<TSSplitDividerColors>)view splitDividerBackgroundColors];
+    if (colors.count < 2) return NO;
+    CGFloat luminance = TSThemeLuminance(colors[1]);
+    return luminance >= 0 && luminance < 0.5;
+}
+
+void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUInteger mask, BOOL defined,
+                             BOOL darkGround, CGAffineTransform magnify, NSRect lens)
+{
+    NSGraphicsContext *context = NSGraphicsContext.currentContext;
+    if (!context) return;
+    CGContextRef cg = context.CGContext;
+    // The lens shows this page alone, on its paper.
+    TSPageBoxLayout *layout = TSPageBoxLayoutPage(view, page, target, cg, mask, defined, magnify,
+                                                  NSRectToCGRect(lens), NSRectToCGRect(lens), @[]);
+    if (!layout) return;
+    TSPageBoxDrawLayout(cg, layout, darkGround);
+    for (TSPageBoxMark *mark in layout.marks)
+        if (mark.placed && mark.above) TSPageBoxDrawMark(cg, layout, mark, darkGround);
+}
+
+// The pages near those in sight: the boxes shown of their neighbours keep the letters above clear, and
+// a page just below the view may have its letters in sight.
+static NSArray<PDFPage *> *TSPageBoxPagesNear(PDFView *view)
+{
+    PDFDocument *document = view.document;
+    NSArray<PDFPage *> *visible = view.visiblePages;
+    if (!document || !visible.count) return @[];
+    NSInteger first = NSIntegerMax, last = -1;
+    for (PDFPage *page in visible) {
+        NSInteger index = (NSInteger)[document indexForPage:page];
+        if (index < 0 || index == NSNotFound) continue;
+        first = MIN(first, index);
+        last = MAX(last, index);
+    }
+    if (last < 0) return visible;
+    NSMutableArray<PDFPage *> *pages = [NSMutableArray array];
+    NSInteger count = (NSInteger)document.pageCount;
+    for (NSInteger i = MAX(0, first - 2); i <= MIN(count - 1, last + 2); i++) {
+        PDFPage *page = [document pageAtIndex:(NSUInteger)i];
+        if (page) [pages addObject:page];
+    }
+    return pages;
+}
+
+// Where letters above the pages may lie, in target's coordinates: what the clip view shows.
+static CGRect TSPageBoxSight(PDFView *view, NSView *target)
+{
+    NSClipView *clip = view.documentView.enclosingScrollView.contentView;
+    if (!clip) return CGRectNull;
+    return NSRectToCGRect([target convertRect:clip.bounds fromView:clip]);
+}
+
+static NSArray<NSValue *> *TSPageBoxShownOf(PDFView *view, NSArray<PDFPage *> *pages, NSView *target, CGContextRef cg)
+{
+    NSMutableArray<NSValue *> *shown = [NSMutableArray array];
+    for (PDFPage *page in pages) {
+        NSRect rect = [target convertRect:[view convertRect:TSPageBoxEffectiveBounds(page, view.displayBox) fromPage:page] fromView:view];
+        [shown addObject:[NSValue valueWithRect:NSRectFromCGRect(TSPageBoxOnPixels(cg, NSRectToCGRect(rect)))]];
+    }
+    return shown;
+}
+
 @interface TSPageBoxOutlineView () <TSPreviewInvertsItself>
+@end
+
+@interface TSPageBoxLabelView ()
+- (void)takePlaceInClipView;
 @end
 
 @implementation TSPageBoxOutlineView {
@@ -310,19 +711,23 @@ void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUIn
 }
 
 static void *TSPageBoxOutlineViewKey = &TSPageBoxOutlineViewKey;
+static void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;
 
 + (TSPageBoxOutlineView *)outlineViewOfView:(PDFView *)view
 {
     TSPageBoxOutlineView *outline = objc_getAssociatedObject(view, TSPageBoxOutlineViewKey);
-    return outline.outlines ? outline : nil;
+    return outline.outlines || outline.definedBoxes ? outline : nil;
 }
 
-+ (void)showOutlines:(NSUInteger)mask inView:(PDFView *)view
++ (void)showOutlines:(NSUInteger)mask defined:(BOOL)defined inView:(PDFView *)view
 {
     TSPageBoxOutlineView *outline = objc_getAssociatedObject(view, TSPageBoxOutlineViewKey);
-    if (!mask || !view.documentView) {
+    TSPageBoxLabelView *labels = objc_getAssociatedObject(view, TSPageBoxLabelViewKey);
+    if ((!mask && !defined) || !view.documentView) {
         outline.outlines = 0;
+        outline.definedBoxes = NO;
         [outline removeFromSuperview];
+        [labels removeFromSuperview];
         return;
     }
     if (!outline) {
@@ -331,20 +736,41 @@ static void *TSPageBoxOutlineViewKey = &TSPageBoxOutlineViewKey;
         objc_setAssociatedObject(view, TSPageBoxOutlineViewKey, outline, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     outline.outlines = mask;
+    outline.definedBoxes = defined;
     [outline takePlaceInDocumentView];
     [outline followVisibleRect];
     outline.needsDisplay = YES;
+    // The letters above the pages; with outlines alone there are none.
+    if (!defined) {
+        [labels removeFromSuperview];
+        return;
+    }
+    if (!labels) {
+        labels = [[TSPageBoxLabelView alloc] initWithFrame:NSZeroRect];
+        labels.pdfView = view;
+        objc_setAssociatedObject(view, TSPageBoxLabelViewKey, labels, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    [labels takePlaceInClipView];
+}
+
++ (void)redrawInView:(PDFView *)view
+{
+    [[self outlineViewOfView:view] setNeedsDisplay:YES];
+    [[TSPageBoxLabelView labelViewOfView:view] setNeedsDisplay:YES];
 }
 
 + (void)hideInView:(PDFView *)view during:(void (NS_NOESCAPE ^)(void))block
 {
     TSPageBoxOutlineView *outline = objc_getAssociatedObject(view, TSPageBoxOutlineViewKey);
-    BOOL hidden = outline.hidden;
+    TSPageBoxLabelView *labels = objc_getAssociatedObject(view, TSPageBoxLabelViewKey);
+    BOOL hidden = outline.hidden, labelsHidden = labels.hidden;
     outline.hidden = YES;
+    labels.hidden = YES;
     @try {
         block();
     } @finally {
         outline.hidden = hidden;
+        labels.hidden = labelsHidden;
     }
 }
 
@@ -450,16 +876,178 @@ static void *TSPageBoxOutlineViewKey = &TSPageBoxOutlineViewKey;
 - (void)drawRect:(NSRect)dirtyRect
 {
     PDFView *view = self.pdfView;
-    if (!view || !self.outlines || !view.document) return;
+    CGContextRef cg = NSGraphicsContext.currentContext.CGContext;
+    if (!view || (!self.outlines && !self.definedBoxes) || !view.document || !cg) return;
     BOOL dark = TSPageBoxDarkGround(view, TSPageBoxPaperOf(view));
+    NSArray<PDFPage *> *near = TSPageBoxPagesNear(view);
+    NSArray<NSValue *> *obstacles = TSPageBoxShownOf(view, near, self, cg);
+    CGRect sight = TSPageBoxSight(view, self);
     for (PDFPage *page in view.visiblePages) {
         NSRect shown = [self convertRect:[view convertRect:TSPageBoxEffectiveBounds(page, view.displayBox) fromPage:page] fromView:view];
         if (!NSIntersectsRect(NSInsetRect(shown, -2, -2), dirtyRect)) continue;
-        TSPageBoxStrokeOutlines(view, page, self, self.outlines, dark, CGAffineTransformIdentity);
+        TSPageBoxLayout *layout = TSPageBoxLayoutPage(view, page, self, cg, self.outlines, self.definedBoxes,
+                                                      CGAffineTransformIdentity, CGRectNull, sight, obstacles);
+        if (layout) TSPageBoxDrawLayout(cg, layout, dark);
     }
 }
 
 @end
+
+@implementation TSPageBoxLabelView
+
++ (TSPageBoxLabelView *)labelViewOfView:(PDFView *)view
+{
+    TSPageBoxLabelView *labels = objc_getAssociatedObject(view, TSPageBoxLabelViewKey);
+    return labels.superview ? labels : nil;
+}
+
+- (BOOL)isFlipped
+{
+    return self.superview ? self.superview.isFlipped : NO;
+}
+
+- (BOOL)isOpaque
+{
+    return NO;
+}
+
+- (NSView *)hitTest:(NSPoint)point
+{
+    (void)point;
+    return nil;
+}
+
+- (BOOL)isAccessibilityElement
+{
+    return NO;
+}
+
+- (NSArray *)accessibilityChildren
+{
+    return @[];
+}
+
+- (void)resetCursorRects
+{
+}
+
+// In the current clip view, just above the current document view.
+- (void)takePlaceInClipView
+{
+    NSView *documentView = self.pdfView.documentView;
+    NSClipView *clip = documentView.enclosingScrollView.contentView;
+    if (!documentView || !clip || documentView.superview != clip) {
+        [self removeFromSuperview];
+        return;
+    }
+    NSArray<NSView *> *subviews = clip.subviews;
+    NSUInteger index = self.superview == clip ? [subviews indexOfObjectIdenticalTo:self] : NSNotFound;
+    NSUInteger below = [subviews indexOfObjectIdenticalTo:documentView];
+    if (index == NSNotFound || below == NSNotFound || index != below + 1) {
+        if (self.superview) [self removeFromSuperview];
+        [clip addSubview:self positioned:NSWindowAbove relativeTo:documentView];
+    }
+    [self followClip];
+}
+
+- (void)viewDidMoveToSuperview
+{
+    [super viewDidMoveToSuperview];
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    NSView *clip = self.superview;
+    if (!clip) return;
+    clip.postsBoundsChangedNotifications = YES;
+    clip.postsFrameChangedNotifications = YES;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(followClip)
+                                               name:NSViewBoundsDidChangeNotification object:clip];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(followClip)
+                                               name:NSViewFrameDidChangeNotification object:clip];
+    NSView *documentView = self.pdfView.documentView;
+    if (documentView) {
+        documentView.postsFrameChangedNotifications = YES;
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(followClip)
+                                                   name:NSViewFrameDidChangeNotification object:documentView];
+    }
+    [self followClip];
+}
+
+- (void)dealloc
+{
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+// The view covers what the clip view shows, drawn again as the pages move.
+- (void)followClip
+{
+    NSView *clip = self.superview;
+    if (!clip) return;
+    NSView *documentView = self.pdfView.documentView;
+    // A new document view (another PDF) comes in under the view; it goes back above it.
+    if (documentView && documentView.superview == clip) {
+        NSArray<NSView *> *subviews = clip.subviews;
+        NSUInteger index = [subviews indexOfObjectIdenticalTo:self], below = [subviews indexOfObjectIdenticalTo:documentView];
+        if (index != NSNotFound && below != NSNotFound && index != below + 1) {
+            [self takePlaceInClipView];
+            return;
+        }
+    }
+    if (!NSEqualRects(self.frame, clip.bounds)) self.frame = clip.bounds;
+    self.needsDisplay = YES;
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    PDFView *view = self.pdfView;
+    CGContextRef cg = NSGraphicsContext.currentContext.CGContext;
+    TSDocument *document = [view isKindOfClass:MyPDFKitView.class] ? ((MyPDFKitView *)view).myDocument : nil;
+    if (!view || !view.document || !cg || !document.previewShowsDefinedBoxes) return;
+    NSArray<PDFPage *> *near = TSPageBoxPagesNear(view);
+    if (!near.count) return;
+    NSArray<NSValue *> *obstacles = TSPageBoxShownOf(view, near, self, cg);
+    CGRect sight = TSPageBoxSight(view, self);
+    BOOL dark = TSPageBoxGroundAroundIsDark(view);
+    CGContextSaveGState(cg);
+    // Link popups and the magnifying glass lie over the letters.
+    CGContextBeginPath(cg);
+    CGContextAddRect(cg, NSRectToCGRect(self.bounds));
+    NSView *documentView = view.documentView;
+    CGFloat pixel = fabs([self convertSize:NSMakeSize(1, 1) fromView:nil].width) / MAX(1.0, self.window.backingScaleFactor);
+    for (NSView *sibling in documentView.subviews) {
+        if (sibling.isHiddenOrHasHiddenAncestor) continue;
+        if ([sibling isKindOfClass:TSLinkPreviewView.class]) {
+            CGRect frame = CGRectInset(NSRectToCGRect([self convertRect:sibling.bounds fromView:sibling]), -pixel, -pixel);
+            CGFloat radius = fmin([TSLinkPreviewView cornerRadius] + pixel, fmin(CGRectGetWidth(frame), CGRectGetHeight(frame)) / 2);
+            CGPathRef shape = CGPathCreateWithRoundedRect(frame, radius, radius, NULL);
+            CGContextAddPath(cg, shape);
+            CGPathRelease(shape);
+        } else if ([sibling isKindOfClass:OverView.class] && !((OverView *)sibling).marksSelection) {
+            NSRect lens = ((OverView *)sibling).lensRect;
+            if (!NSIsEmptyRect(lens))
+                CGContextAddRect(cg, CGRectInset(NSRectToCGRect([self convertRect:lens fromView:sibling]), -2, -2));
+        }
+    }
+    CGContextEOClip(cg);
+    for (PDFPage *page in near) {
+        TSPageBoxLayout *layout = TSPageBoxLayoutPage(view, page, self, cg, document.previewBoxOutlines, YES,
+                                                      CGAffineTransformIdentity, CGRectNull, sight, obstacles);
+        for (TSPageBoxMark *mark in layout.marks) {
+            if (!mark.placed || !mark.above || !CGRectIntersectsRect(mark.glyphs, NSRectToCGRect(dirtyRect))) continue;
+            TSPageBoxDrawMark(cg, layout, mark, dark);
+        }
+    }
+    CGContextRestoreGState(cg);
+}
+
+@end
+
+void TSPageBoxLabelsNeedDisplay(NSView *view)
+{
+    for (NSView *above = view; above; above = above.superview) {
+        if (![above isKindOfClass:PDFView.class]) continue;
+        [[TSPageBoxLabelView labelViewOfView:(PDFView *)above] setNeedsDisplay:YES];
+        return;
+    }
+}
 
 void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
 {
@@ -529,10 +1117,22 @@ void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
     [self updatePreviewLayoutControls];
 }
 
+- (void)togglePreviewDefinedBoxes:(id)sender
+{
+    (void)sender;
+    MyPDFKitView *view = (MyPDFKitView *)[self pdfKitView];
+    if (!view.document) return;
+    self.previewShowsDefinedBoxes = !self.previewShowsDefinedBoxes;
+    for (MyPDFKitView *part in [self previewPageBoxViews])
+        [part updateBoxOutlines];
+    [self updatePreviewLayoutControls];
+}
+
 - (void)resetPreviewPageBox
 {
     self.previewDisplayBox = kPDFDisplayBoxCropBox;
     self.previewBoxOutlines = 0;
+    self.previewShowsDefinedBoxes = NO;
     for (MyPDFKitView *part in [self previewPageBoxViews]) {
         part.displayBox = kPDFDisplayBoxCropBox;
         [part updateBoxOutlines];
@@ -560,13 +1160,18 @@ void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
         return hasDocument && self.previewBoxOutlines != TSPageBoxAllOutlines();
     if (item.action == @selector(hideAllPreviewBoxOutlines:))
         return hasDocument && self.previewBoxOutlines != 0;
+    if (item.action == @selector(togglePreviewDefinedBoxes:)) {
+        item.state = self.previewShowsDefinedBoxes ? NSControlStateValueOn : NSControlStateValueOff;
+        return hasDocument;
+    }
     return NO;
 }
 
 - (BOOL)isPreviewPageBoxAction:(SEL)action
 {
     return action == @selector(changePreviewDisplayBox:) || action == @selector(togglePreviewBoxOutline:) ||
-        action == @selector(showAllPreviewBoxOutlines:) || action == @selector(hideAllPreviewBoxOutlines:);
+        action == @selector(showAllPreviewBoxOutlines:) || action == @selector(hideAllPreviewBoxOutlines:) ||
+        action == @selector(togglePreviewDefinedBoxes:);
 }
 
 // The Page Box toolbar items of the document's windows show the choice in their tool tips.
@@ -590,6 +1195,10 @@ void TSPageBoxPrepareForPrinting(PDFDocument *document, PDFDisplayBox box)
                     @"Tool tip of Page Box with outlines: the box shown, the heading Box Outlines, the boxes"),
                     tip, heading, [outlines componentsJoinedByString:@", "]];
             }
+            if (self.previewShowsDefinedBoxes)
+                tip = [NSString stringWithFormat:NSLocalizedStringFromTable(@"%@, %@", @"ToolbarItems",
+                    @"Tool tip of Page Box: what it shows, then Boxes Defined in PDF"),
+                    tip, NSLocalizedStringFromTable(@"Boxes Defined in PDF", @"ToolbarItems", @"")];
             item.toolTip = tip;
             NSMenu *menu = [(NSMenuToolbarItem *)item menu];
             for (NSMenuItem *choice in menu.itemArray)

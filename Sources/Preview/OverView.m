@@ -73,6 +73,11 @@
 }
 
 
+- (NSRect)lensRect
+{
+    return drawMagnifiedImage ? theSelectionRect : NSZeroRect;
+}
+
 - (void)drawRect:(NSRect) theRect
 {
     // Everything is drawn in or along the selection rectangle.
@@ -89,7 +94,7 @@
 {
     PDFView *view = self.outlinedView;
     NSRect source = self.magnifiedViewRect, lens = theSelectionRect;
-    if (!drawMagnifiedImage || !self.magnifiedPage || !self.magnifiedOutlines || !view ||
+    if (!drawMagnifiedImage || !self.magnifiedPage || (!self.magnifiedOutlines && !self.magnifiedDefinedBoxes) || !view ||
         NSIsEmptyRect(source) || NSIsEmptyRect(lens)) return;
     CGContextRef cg = NSGraphicsContext.currentContext.CGContext;
     if (!cg) return;
@@ -118,7 +123,8 @@
     }
     CGContextEOClip(cg);
     BOOL dark = TSPageBoxDarkGround(view, self.magnifiedPaperColor);
-    TSPageBoxStrokeOutlines(view, self.magnifiedPage, self, self.magnifiedOutlines, dark, magnify);
+    TSPageBoxStrokeOutlines(view, self.magnifiedPage, self, self.magnifiedOutlines, self.magnifiedDefinedBoxes,
+                            dark, magnify, NSRectFromCGRect(inside));
     CGContextRestoreGState(cg);
 }
 
