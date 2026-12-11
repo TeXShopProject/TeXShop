@@ -18,6 +18,13 @@ static inline PDFDisplayBox TSPageBoxForTag(NSInteger tag) { return (PDFDisplayB
 static inline NSInteger TSPageBoxTag(PDFDisplayBox box) { return (NSInteger)box + 1; }
 // The outlines on, one bit for each box.
 static inline NSUInteger TSPageBoxOutlineBit(PDFDisplayBox box) { return (NSUInteger)1 << (NSUInteger)box; }
+// The outlines of all five boxes.
+static inline NSUInteger TSPageBoxAllOutlines(void)
+{
+    return TSPageBoxOutlineBit(kPDFDisplayBoxMediaBox) | TSPageBoxOutlineBit(kPDFDisplayBoxCropBox) |
+        TSPageBoxOutlineBit(kPDFDisplayBoxBleedBox) | TSPageBoxOutlineBit(kPDFDisplayBoxTrimBox) |
+        TSPageBoxOutlineBit(kPDFDisplayBoxArtBox);
+}
 
 // The PDF key of the box, in every language.
 NSString *TSPageBoxName(PDFDisplayBox box);

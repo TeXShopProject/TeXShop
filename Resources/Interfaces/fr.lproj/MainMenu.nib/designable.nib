@@ -1191,6 +1191,11 @@
                                                 <action selector="togglePreviewBoxOutline:" target="-1" id="PgB-Bx-o52"/>
                                             </connections>
                                         </menuItem>
+                                        <menuItem title="Afficher tous les contours" id="PgB-Bx-y01" identifier="TSShortcut.showAllPreviewBoxOutlines:.0">
+                                            <connections>
+                                                <action selector="showAllPreviewBoxOutlines:" target="-1" id="PgB-Bx-y02"/>
+                                            </connections>
+                                        </menuItem>
                                         <menuItem title="Masquer tous les contours" id="PgB-Bx-x01" identifier="TSShortcut.hideAllPreviewBoxOutlines:.0">
                                             <connections>
                                                 <action selector="hideAllPreviewBoxOutlines:" target="-1" id="PgB-Bx-x02"/>
