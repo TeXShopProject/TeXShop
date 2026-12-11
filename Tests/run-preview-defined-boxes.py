@@ -37,7 +37,9 @@ parts = [
     function(source, 'NSColor *TSPageBoxOutlineColor('),
     function(source, 'NSString *TSPageBoxLetter('),
     source[source.index('// Rounds a rectangle of the current context'):source.index('// Whether the ground around the pages is dark')],
+    function(source, 'static CGRect TSPageBoxSight('),
     function(source, 'void TSPageBoxStrokeOutlines('),
+    function(source, 'static NSArray<PDFPage *> *TSPageBoxPagesNear('),
 ]
 code = '\n\n'.join(parts)
 
@@ -50,6 +52,9 @@ MUTATIONS = {
     'never-above': ('    if (TSPageBoxAboveTop(onLine, region, flipped)) {', '    if (NO) {'),
     'no-cut': ('        [layout.cuts addObject:[NSValue valueWithRect:CGRectInset(cut, -2 * point, 0)]];\n', '        (void)cut;\n'),
     'letter-for-hidden-edge': ('    if (top < CGRectGetMinY(region) - TSPageBoxSlack || top > CGRectGetMaxY(region) + TSPageBoxSlack) return;\n', ''),
+    'pages-not-shown': ('    if (view.displayMode == kPDFDisplaySinglePage || view.displayMode == kPDFDisplayTwoUp) return visible;\n', ''),
+    'cuts-even-odd': ('    for (NSValue *cut in layout.cuts) TSPageBoxClipOutRect(cg, cut.rectValue);',
+                      '    if (layout.cuts.count) { CGContextBeginPath(cg); CGContextAddRect(cg, shown);\n        for (NSValue *cut in layout.cuts) CGContextAddRect(cg, cut.rectValue);\n        CGContextEOClip(cg); }'),
     'no-shared-label': ('            if (CGRectEqualToRect(mark.outline, outline)) { same = mark; break; }', '            (void)mark;'),
 }
 
@@ -62,6 +67,7 @@ PROGRAM = r'''
 static inline NSUInteger TSPageBoxOutlineBit(PDFDisplayBox box) { return (NSUInteger)1 << (NSUInteger)box; }
 NSString *TSPageBoxLetter(PDFDisplayBox box);
 NSUInteger TSPageBoxWrittenBoxes(PDFPage *page);
+@class TSPageBoxLabelView;
 CODE
 static int failures = 0;
 #define CHECK(cond, ...) do { if (!(cond)) { failures++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
@@ -104,14 +110,14 @@ int main(int argc, char **argv)
         [NSApplication sharedApplication];
         NSURL *url = [NSURL fileURLWithPath:@(argv[1])];
         PDFDocument *document = [[PDFDocument alloc] initWithURL:url];
-        CHECK(document.pageCount == 10, "ten pages: %lu", (unsigned long)document.pageCount);
+        CHECK(document.pageCount == 11, "eleven pages: %lu", (unsigned long)document.pageCount);
         NSUInteger M = TSPageBoxOutlineBit(kPDFDisplayBoxMediaBox), C = TSPageBoxOutlineBit(kPDFDisplayBoxCropBox),
             B = TSPageBoxOutlineBit(kPDFDisplayBoxBleedBox), T = TSPageBoxOutlineBit(kPDFDisplayBoxTrimBox), A = TSPageBoxOutlineBit(kPDFDisplayBoxArtBox);
         struct { NSUInteger index, written; const char *name; } written[] = {
             {0, M, "MediaBox only"}, {1, M | T, "a TrimBox"}, {2, M | C, "a CropBox from the Pages node, not its BleedBox"},
             {3, M | C, "a broken CropBox passed over for the node's"}, {4, M | C, "a CropBox equal to the MediaBox"},
             {5, M, "a TrimBox of five numbers"}, {6, M | T, "a TrimBox off the MediaBox"}, {7, M | C | T | A, "CropBox, TrimBox and ArtBox"},
-            {8, M | A, "an ArtBox"}, {9, M | C | B, "CropBox and BleedBox"},
+            {8, M | A, "an ArtBox"}, {9, M | C | B, "CropBox and BleedBox"}, {10, M | T | A, "TrimBox and ArtBox of one top"},
         };
         for (size_t i = 0; i < sizeof written / sizeof written[0]; i++) {
             NSUInteger found = TSPageBoxWrittenBoxes([document pageAtIndex:written[i].index]);
@@ -248,6 +254,39 @@ int main(int argc, char **argv)
             }
         CHECK(!blue, "no B nor blue line for a BleedBox out of sight");
         CHECK(black, "the C above the CropBox shown");
+        // Two labels side by side (T and A, boxes of one top and middle, of different widths): the line is
+        // left out all the way between them, also where the cuts around the two overlap.
+        NSBitmapImageRep *pair = render(10, kPDFDisplayBoxMediaBox, 0, YES, NO);
+        NSRect art = boxOf(10, kPDFDisplayBoxArtBox);
+        CGFloat row = NSMaxY(art) - 0.5;
+        NSGraphicsContext *bitmap = [NSGraphicsContext graphicsContextWithBitmapImageRep:pair];
+        TSPageBoxLayout *layout = TSPageBoxLayoutPage(pdf, [document pageAtIndex:10], probe, bitmap.CGContext, 0, YES,
+                                                      CGAffineTransformIdentity, NSRectToCGRect(probe.bounds), NSRectToCGRect(probe.bounds), @[]);
+        NSMutableArray<TSPageBoxMark *> *pairMarks = [NSMutableArray array];
+        for (TSPageBoxMark *mark in layout.marks) if (mark.placed) [pairMarks addObject:mark];
+        CHECK(pairMarks.count == 2, "two labels, T and A: %lu", (unsigned long)pairMarks.count);
+        if (pairMarks.count == 2) {
+            CGRect one = pairMarks[0].glyphs, two = pairMarks[1].glyphs;
+            if (CGRectGetMinX(two) < CGRectGetMinX(one)) { CGRect t = one; one = two; two = t; }
+            CGFloat between = (CGRectGetMaxX(one) + CGRectGetMinX(two)) / 2;
+            CHECK(CGRectGetMinX(two) - CGRectGetMaxX(one) < 4, "the two labels lie close (%.1f apart)", CGRectGetMinX(two) - CGRectGetMaxX(one));
+            NSColor *c = PixelAt(pair, probe, NSMakePoint(between, row));
+            CHECK(!Red(c) && !Green(c), "no line between two labels side by side: %s", c.description.UTF8String);
+        }
+
+        // One page at a time: the pages not shown add no letters (PDFKit places them where the page shown is).
+        pdf.displayMode = kPDFDisplaySinglePage;
+        [pdf layoutDocumentView];
+        [pdf goToPage:[document pageAtIndex:0]];
+        NSArray<PDFPage *> *near = TSPageBoxPagesNear(pdf);
+        CHECK(near.count == 1 && near.firstObject == [document pageAtIndex:0], "single page: only the page shown (%lu pages)", (unsigned long)near.count);
+        pdf.displayMode = kPDFDisplaySinglePageContinuous;
+        [pdf layoutDocumentView];
+        [pdf goToPage:[document pageAtIndex:4]];
+        [pdf.documentView layoutSubtreeIfNeeded];
+        [probe cacheDisplayInRect:probe.bounds toBitmapImageRep:[probe bitmapImageRepForCachingDisplayInRect:probe.bounds]];
+        CHECK(TSPageBoxPagesNear(pdf).count > 1, "continuous pages: the pages near too (%lu, %lu visible)",
+              (unsigned long)TSPageBoxPagesNear(pdf).count, (unsigned long)pdf.visiblePages.count);
         if (failures) return 1;
         printf("PASS: written boxes (inherited CropBox, broken values, asked again), solid and dotted lines, letters above and inside, cuts, shared labels, edges out of sight\n");
     }
@@ -257,7 +296,7 @@ int main(int argc, char **argv)
 
 PDF = r'''%PDF-1.4
 1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
-2 0 obj << /Type /Pages /Kids [3 0 R 5 0 R 6 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R] /Count 10 /MediaBox [0 0 400 500] >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R 5 0 R 6 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R 16 0 R] /Count 11 /MediaBox [0 0 400 500] >> endobj
 3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj
 4 0 obj << /Length 0 >> stream
 endstream endobj
@@ -272,7 +311,8 @@ endstream endobj
 13 0 obj << /Type /Pages /Parent 2 0 R /Kids [14 0 R 15 0 R] /Count 2 >> endobj
 14 0 obj << /Type /Page /Parent 13 0 R /ArtBox [80 120 320 380] /Contents 4 0 R >> endobj
 15 0 obj << /Type /Page /Parent 13 0 R /MediaBox [0 0 200 300] /CropBox [20 30 180 270] /BleedBox [10 20 190 280] /Contents 4 0 R >> endobj
-trailer << /Root 1 0 R /Size 16 >>
+16 0 obj << /Type /Page /Parent 2 0 R /TrimBox [40 40 360 460] /ArtBox [60 100 340 460] /Contents 4 0 R >> endobj
+trailer << /Root 1 0 R /Size 17 >>
 %%EOF
 '''
 

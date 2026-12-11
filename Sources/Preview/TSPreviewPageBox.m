@@ -595,12 +595,7 @@ static void TSPageBoxDrawLayout(CGContextRef cg, TSPageBoxLayout *layout, BOOL d
     CGContextSaveGState(cg);
     CGContextClipToRect(cg, shown);
     CGContextSaveGState(cg);
-    if (layout.cuts.count) {
-        CGContextBeginPath(cg);
-        CGContextAddRect(cg, shown);
-        for (NSValue *cut in layout.cuts) CGContextAddRect(cg, cut.rectValue);
-        CGContextEOClip(cg);
-    }
+    for (NSValue *cut in layout.cuts) TSPageBoxClipOutRect(cg, cut.rectValue);
     CGContextSetShouldAntialias(cg, true);
     CGContextSetLineWidth(cg, point);
     CGContextSetLineJoin(cg, kCGLineJoinMiter);
@@ -642,15 +637,26 @@ static BOOL TSPageBoxGroundAroundIsDark(PDFView *view)
     return luminance >= 0 && luminance < 0.5;
 }
 
+// Where letters above the pages may lie, in target's coordinates: what the clip view shows.
+static CGRect TSPageBoxSight(PDFView *view, NSView *target)
+{
+    NSClipView *clip = view.documentView.enclosingScrollView.contentView;
+    if (!clip) return CGRectNull;
+    return NSRectToCGRect([target convertRect:clip.bounds fromView:clip]);
+}
+
 void TSPageBoxStrokeOutlines(PDFView *view, PDFPage *page, NSView *target, NSUInteger mask, BOOL defined,
                              BOOL darkGround, CGAffineTransform magnify, NSRect lens)
 {
     NSGraphicsContext *context = NSGraphicsContext.currentContext;
     if (!context) return;
     CGContextRef cg = context.CGContext;
-    // The lens shows this page alone, on its paper.
+    // The lens shows this page alone, on its paper. Letters above it lie in the lens, where the
+    // view shows it (a lens may reach past the edge of the view).
+    CGRect sight = NSRectToCGRect(lens), clip = TSPageBoxSight(view, target);
+    if (!CGRectIsNull(clip)) sight = CGRectIntersection(sight, clip);
     TSPageBoxLayout *layout = TSPageBoxLayoutPage(view, page, target, cg, mask, defined, magnify,
-                                                  NSRectToCGRect(lens), NSRectToCGRect(lens), @[]);
+                                                  NSRectToCGRect(lens), sight, @[]);
     if (!layout) return;
     TSPageBoxDrawLayout(cg, layout, darkGround);
     for (TSPageBoxMark *mark in layout.marks)
@@ -664,6 +670,8 @@ static NSArray<PDFPage *> *TSPageBoxPagesNear(PDFView *view)
     PDFDocument *document = view.document;
     NSArray<PDFPage *> *visible = view.visiblePages;
     if (!document || !visible.count) return @[];
+    // One page or one spread at a time: PDFKit places the pages not shown where the shown ones are.
+    if (view.displayMode == kPDFDisplaySinglePage || view.displayMode == kPDFDisplayTwoUp) return visible;
     NSInteger first = NSIntegerMax, last = -1;
     for (PDFPage *page in visible) {
         NSInteger index = (NSInteger)[document indexForPage:page];
@@ -679,14 +687,6 @@ static NSArray<PDFPage *> *TSPageBoxPagesNear(PDFView *view)
         if (page) [pages addObject:page];
     }
     return pages;
-}
-
-// Where letters above the pages may lie, in target's coordinates: what the clip view shows.
-static CGRect TSPageBoxSight(PDFView *view, NSView *target)
-{
-    NSClipView *clip = view.documentView.enclosingScrollView.contentView;
-    if (!clip) return CGRectNull;
-    return NSRectToCGRect([target convertRect:clip.bounds fromView:clip]);
 }
 
 static NSArray<NSValue *> *TSPageBoxShownOf(PDFView *view, NSArray<PDFPage *> *pages, NSView *target, CGContextRef cg)
@@ -1018,8 +1018,6 @@ static void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;
     BOOL dark = TSPageBoxGroundAroundIsDark(view);
     CGContextSaveGState(cg);
     // Link popups and the magnifying glass lie over the letters.
-    CGContextBeginPath(cg);
-    CGContextAddRect(cg, NSRectToCGRect(self.bounds));
     NSView *documentView = view.documentView;
     CGFloat pixel = fabs([self convertSize:NSMakeSize(1, 1) fromView:nil].width) / MAX(1.0, self.window.backingScaleFactor);
     for (NSView *sibling in documentView.subviews) {
@@ -1028,15 +1026,14 @@ static void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;
             CGRect frame = CGRectInset(NSRectToCGRect([self convertRect:sibling.bounds fromView:sibling]), -pixel, -pixel);
             CGFloat radius = fmin([TSLinkPreviewView cornerRadius] + pixel, fmin(CGRectGetWidth(frame), CGRectGetHeight(frame)) / 2);
             CGPathRef shape = CGPathCreateWithRoundedRect(frame, radius, radius, NULL);
-            CGContextAddPath(cg, shape);
+            TSPageBoxClipOut(cg, shape);
             CGPathRelease(shape);
         } else if ([sibling isKindOfClass:OverView.class] && !((OverView *)sibling).marksSelection) {
+            // The lens with its frame, drawn inside it.
             NSRect lens = ((OverView *)sibling).lensRect;
-            if (!NSIsEmptyRect(lens))
-                CGContextAddRect(cg, CGRectInset(NSRectToCGRect([self convertRect:lens fromView:sibling]), -2, -2));
+            if (!NSIsEmptyRect(lens)) TSPageBoxClipOutRect(cg, NSRectToCGRect([self convertRect:lens fromView:sibling]));
         }
     }
-    CGContextEOClip(cg);
     for (PDFPage *page in near) {
         TSPageBoxLayout *layout = TSPageBoxLayoutPage(view, page, self, cg, document.previewBoxOutlines, YES,
                                                       CGAffineTransformIdentity, CGRectNull, sight, obstacles);

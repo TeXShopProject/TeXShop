@@ -38,6 +38,7 @@ parts = [
     function(source, 'NSString *TSPageBoxLetter('),
     # The boxes a page writes, the layout of the outlines and letters, and their drawing.
     source[source.index('// Rounds a rectangle of the current context'):source.index('// Whether the ground around the pages is dark')],
+    function(source, 'static CGRect TSPageBoxSight('),
     function(source, 'void TSPageBoxStrokeOutlines('),
     function(source, 'void TSPageBoxPrepareForPrinting('),
 ]

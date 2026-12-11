@@ -106,8 +106,6 @@
     CGRect inside = CGRectInset(NSRectToCGRect(lens), pixel, pixel);
     CGContextSaveGState(cg);
     CGContextClipToRect(cg, inside);
-    CGContextBeginPath(cg);
-    CGContextAddRect(cg, inside);
     CGFloat scale = NSWidth(lens) / NSWidth(source);
     for (NSView *sibling in self.superview.subviews) {
         if (![sibling isKindOfClass:TSLinkPreviewView.class] || sibling.isHiddenOrHasHiddenAncestor) continue;
@@ -118,10 +116,9 @@
         CGRect covered = CGRectInset(CGRectApplyAffineTransform(NSRectToCGRect(frame), magnify), -pixel, -pixel);
         CGFloat radius = fmin([TSLinkPreviewView cornerRadius] * scale + pixel, fmin(CGRectGetWidth(covered), CGRectGetHeight(covered)) / 2);
         CGPathRef shape = CGPathCreateWithRoundedRect(covered, radius, radius, NULL);
-        CGContextAddPath(cg, shape);
+        TSPageBoxClipOut(cg, shape);
         CGPathRelease(shape);
     }
-    CGContextEOClip(cg);
     BOOL dark = TSPageBoxDarkGround(view, self.magnifiedPaperColor);
     TSPageBoxStrokeOutlines(view, self.magnifiedPage, self, self.magnifiedOutlines, self.magnifiedDefinedBoxes,
                             dark, magnify, NSRectFromCGRect(inside));
