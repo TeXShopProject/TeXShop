@@ -177,7 +177,7 @@ typedef NS_ENUM(NSInteger, TSLinkPreviewDrag) {
 // earlier magnification. So the popup draws itself again for the preview it is in (#14).
 NSNotificationName const TSLinkPreviewViewPlaceDidChangeNotification = @"TSLinkPreviewViewPlaceDidChangeNotification";
 
-// Tells the views drawn over the popup's place (the letters of Show Boxes Defined in PDF) to leave it
+// Tells the views drawn over the popup's place (the letters of the box outlines above the pages) to leave it
 // to the popup where it comes, and to come back where it goes.
 static void TSLinkPreviewPlaceChanged(NSView *container)
 {

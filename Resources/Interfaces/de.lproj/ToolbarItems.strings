@@ -281,8 +281,18 @@ tiToolTipHtmlSearch           = "Suchen";
 "Box Outlines" = "Rahmenlinien";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@: %@";
-"Boxes Defined in PDF" = "Im PDF festgelegte Rahmen";
-"%@, %@" = "%@, %@";
+/* Spoken for the sample of a box outline in Page Box: the box */
+"%@, written in the PDF" = "%@, im PDF festgelegt";
+/* Spoken for the dotted sample of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, not written in the PDF, drawn at the %@" = "%@, nicht im PDF festgelegt, an der Stelle von %@ gezeigt";
+/* Spoken for the dotted sample of a box outline in Page Box: the box */
+"%@, not written in the PDF" = "%@, nicht im PDF festgelegt";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, written in the PDF on some pages, drawn at the %@ on the others" = "%@, auf einigen Seiten im PDF festgelegt, auf den übrigen an der Stelle von %@ gezeigt";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box */
+"%@, written in the PDF on some pages" = "%@, auf einigen Seiten im PDF festgelegt";
+/* Spoken for the sample of a box outline in Page Box while the PDF is not read: the box */
+"%@, not known yet whether written in the PDF" = "%@, noch nicht bekannt, ob im PDF festgelegt";
 "Applies when displaying two pages" = "Gilt bei der Anzeige von Doppelseiten";
 "Continuous" = "Einzelseite, kontinuierlich";
 "Right to left" = "Von rechts nach links";

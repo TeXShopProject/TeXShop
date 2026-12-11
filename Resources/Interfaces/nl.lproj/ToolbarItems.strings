@@ -283,8 +283,18 @@ tiToolTipHtmlSearch           = "Zoek";
 "Box Outlines" = "Omtreklijnen";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@, %@: %@";
-"Boxes Defined in PDF" = "In de PDF vastgelegde kaders";
-"%@, %@" = "%@, %@";
+/* Spoken for the sample of a box outline in Page Box: the box */
+"%@, written in the PDF" = "%@, vastgelegd in de PDF";
+/* Spoken for the dotted sample of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, not written in the PDF, drawn at the %@" = "%@, niet vastgelegd in de PDF, getoond op de plaats van %@";
+/* Spoken for the dotted sample of a box outline in Page Box: the box */
+"%@, not written in the PDF" = "%@, niet vastgelegd in de PDF";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, written in the PDF on some pages, drawn at the %@ on the others" = "%@, op sommige pagina’s vastgelegd in de PDF, op de andere getoond op de plaats van %@";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box */
+"%@, written in the PDF on some pages" = "%@, op sommige pagina’s vastgelegd in de PDF";
+/* Spoken for the sample of a box outline in Page Box while the PDF is not read: the box */
+"%@, not known yet whether written in the PDF" = "%@, nog niet bekend of vastgelegd in de PDF";
 "Applies when displaying two pages" = "Geldt bij weergave van twee pagina’s";
 "Continuous" = "Doorlopend";
 "Right to left" = "Van rechts naar links";

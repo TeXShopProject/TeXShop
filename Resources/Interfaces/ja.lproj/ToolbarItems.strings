@@ -270,8 +270,18 @@ tiToolTipHtmlSearch           = "検索";
 "Box Outlines" = "枠線";
 /* Tool tip of Page Box while outlines are shown: the box shown, the heading Box Outlines, the boxes */
 "%@, %@: %@" = "%@、%@: %@";
-"Boxes Defined in PDF" = "PDFで指定された枠";
-"%@, %@" = "%@、%@";
+/* Spoken for the sample of a box outline in Page Box: the box */
+"%@, written in the PDF" = "%@、PDFに指定あり";
+/* Spoken for the dotted sample of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, not written in the PDF, drawn at the %@" = "%@、PDFに指定なし、%@の位置に表示";
+/* Spoken for the dotted sample of a box outline in Page Box: the box */
+"%@, not written in the PDF" = "%@、PDFに指定なし";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box, the box at whose place it is drawn */
+"%@, written in the PDF on some pages, drawn at the %@ on the others" = "%@、一部のページでPDFに指定あり、ほかのページは%@の位置に表示";
+/* Spoken for the solid and dotted samples of a box outline in Page Box: the box */
+"%@, written in the PDF on some pages" = "%@、一部のページでPDFに指定あり";
+/* Spoken for the sample of a box outline in Page Box while the PDF is not read: the box */
+"%@, not known yet whether written in the PDF" = "%@、PDFに指定があるかは未確認";
 "Applies when displaying two pages" = "見開き表示時に適用します";
 "Left to right" = "左から右";
 "Right to left" = "右から左";
