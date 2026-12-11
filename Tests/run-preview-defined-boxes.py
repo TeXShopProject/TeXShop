@@ -25,6 +25,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 preview = root / 'Sources/Preview'
 source = (preview / 'TSPreviewPageBox.m').read_text(encoding='utf-8')
+header = (preview / 'TSPreviewPageBox.h').read_text(encoding='utf-8')
 
 def function(text, start):
     i = text.index(start)
@@ -50,6 +51,11 @@ parts = [
     function(source, 'static CGRect TSPageBoxSight('),
     function(source, 'void TSPageBoxStrokeOutlines('),
     function(source, 'static NSArray<PDFPage *> *TSPageBoxPagesNear('),
+    function(source, 'static NSArray<NSValue *> *TSPageBoxShownOf('),
+    # The view of the letters above the pages, as the Preview has it.
+    header[header.index('@interface TSPageBoxLabelView : NSView'):header.index('@end', header.index('@interface TSPageBoxLabelView : NSView')) + 4],
+    '@interface TSPageBoxLabelView ()\n- (void)takePlaceInClipView;\n@end\nstatic void *TSPageBoxLabelViewKey = &TSPageBoxLabelViewKey;',
+    source[source.index('@implementation TSPageBoxLabelView'):source.index('@end', source.index('@implementation TSPageBoxLabelView')) + 4],
 ]
 code = '\n\n'.join(parts)
 
@@ -82,11 +88,16 @@ MUTATIONS = {
     'unknown-shares-image': ('    if (box == kPDFDisplayBoxMediaBox) style = TSPageBoxSwatchSolid;',
                              '    if (box == kPDFDisplayBoxMediaBox || style == TSPageBoxSwatchUnknown) style = TSPageBoxSwatchSolid;'),
     'second-sample-at-first': ('            sample(x, NO);', '            sample(0, NO);'),
-    'row-not-spoken': ('        if (![item.accessibilityLabel isEqualToString:label]) item.accessibilityLabel = label;', '        (void)label;'),
+    'row-not-spoken': ('        if (object_getClass(item) == NSMenuItem.class) object_setClass(item, TSPageBoxOutlineMenuItem.class);', ''),
+    'row-says-title': ('        return said.length && ![said isEqualToString:self.title] ? said : nil;', '        return self.title;'),
     'media-alone-reads-page': ('    NSUInteger written = mask == TSPageBoxOutlineBit(kPDFDisplayBoxMediaBox) ? mask : TSPageBoxWrittenBoxes(page);',
                                '    NSUInteger written = TSPageBoxWrittenBoxes(page);'),
-    'lens-letters-joined': ('    CTLineRef line = TSPageBoxCreateLine(mark.text, layout.point, color);',
+    'letters-bracketed-otherwise': ('    CTLineRef line = TSPageBoxCreateLine(mark.text, layout.point, color);',
                             '    CTLineRef line = TSPageBoxCreateLine([mark.text stringByReplacingOccurrencesOfString:@"(" withString:@"["], layout.point, color);'),
+    'lens-letters-rejoined': ('    CTLineRef line = TSPageBoxCreateLine(mark.text, layout.point, color);',
+                              '    CTLineRef line = TSPageBoxCreateLine(layout.marks.count > 1 ? [[layout.marks valueForKey:@"text"] componentsJoinedByString:@"·"] : mark.text, layout.point, color);'),
+    'above-view-no-parentheses': ('            TSPageBoxDrawMark(cg, layout, mark, dark);',
+                                  '            mark.text = [[mark.text stringByReplacingOccurrencesOfString:@"(" withString:@""] stringByReplacingOccurrencesOfString:@")" withString:@""];\n            TSPageBoxDrawMark(cg, layout, mark, dark);'),
     'source-needs-area': ("        PDFDisplayBox from = box != kPDFDisplayBoxCropBox && (written & TSPageBoxOutlineBit(kPDFDisplayBoxCropBox))",
                           "        PDFDisplayBox from = box != kPDFDisplayBoxCropBox && (written & TSPageBoxOutlineBit(kPDFDisplayBoxCropBox)) && !NSIsEmptyRect(NSIntersectionRect([page boundsForBox:kPDFDisplayBoxCropBox], [page boundsForBox:kPDFDisplayBoxMediaBox]))"),
 }
@@ -105,7 +116,21 @@ NSString *TSPageBoxName(PDFDisplayBox box);
 NSUInteger TSPageBoxWrittenBoxes(PDFPage *page);
 NSUInteger TSPageBoxWrittenBoxesRead(PDFPage *page, BOOL *read);
 typedef NS_ENUM(NSInteger, TSPageBoxSwatchStyle) { TSPageBoxSwatchUnknown, TSPageBoxSwatchSolid, TSPageBoxSwatchDotted, TSPageBoxSwatchBoth };
-@class TSPageBoxLabelView;
+// Stand-ins for what the view of the letters above the pages looks at: link popups, the magnifying glass, the ground.
+@interface TSLinkPreviewView : NSView
++ (CGFloat)cornerRadius;
+@end
+@implementation TSLinkPreviewView
++ (CGFloat)cornerRadius { return 8; }
+@end
+@interface OverView : NSView
+@property BOOL marksSelection;
+@property NSRect lensRect;
+@end
+@implementation OverView
+@end
+static NSString *const TSLinkPreviewViewPlaceDidChangeNotification = @"TSLinkPreviewViewPlaceDidChange";
+static BOOL TSPageBoxGroundAroundIsDark(PDFView *view) { (void)view; return NO; }
 CODE
 static int failures = 0;
 #define CHECK(cond, ...) do { if (!(cond)) { failures++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
@@ -253,13 +278,26 @@ int main(int argc, char **argv)
             }
             TSPageBoxUpdateSwatches(menu, NO, @[[document pageAtIndex:0], [document pageAtIndex:1]]);
             NSMenuItem *trimRow = [menu itemWithTag:4], *mediaRow = [menu itemWithTag:1];
-            CHECK([trimRow.accessibilityLabel isEqualToString:trimRow.image.accessibilityDescription] &&
-                  [trimRow.accessibilityLabel containsString:@"TrimBox"] && [trimRow.accessibilityLabel containsString:@"some pages"],
-                  "the TrimBox row says it is written on some pages: %s", trimRow.accessibilityLabel.UTF8String);
-            CHECK([mediaRow.accessibilityLabel isEqualToString:@"MediaBox"], "the MediaBox row: %s", mediaRow.accessibilityLabel.UTF8String);
+            // What accessibility asks of the rows (AppKit gives it the title, and leaves out a label set on the row).
+            NSString *(^said)(NSMenuItem *, NSString *) = ^NSString *(NSMenuItem *row, NSString *attribute) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+                return [row.accessibilityAttributeNames containsObject:attribute] ? [row accessibilityAttributeValue:attribute] : nil;
+#pragma clang diagnostic pop
+            };
+            NSString *trimSaid = said(trimRow, NSAccessibilityDescriptionAttribute);
+            CHECK([trimSaid isEqualToString:trimRow.image.accessibilityDescription] && [trimSaid containsString:@"some pages"],
+                  "the TrimBox row says it is written on some pages: %s", trimSaid.UTF8String);
+            CHECK([said(trimRow, NSAccessibilityTitleAttribute) isEqualToString:@"TrimBox"] && [trimRow.title isEqualToString:@"TrimBox"] &&
+                  [menu itemWithTitle:@"TrimBox"] == trimRow, "the TrimBox row keeps its title: %s", said(trimRow, NSAccessibilityTitleAttribute).UTF8String);
+            CHECK(!said(mediaRow, NSAccessibilityDescriptionAttribute) && [said(mediaRow, NSAccessibilityTitleAttribute) isEqualToString:@"MediaBox"],
+                  "the MediaBox row says its name alone: %s", said(mediaRow, NSAccessibilityDescriptionAttribute).UTF8String);
             TSPageBoxUpdateSwatches(menu, NO, @[[document pageAtIndex:1]]);
-            CHECK([trimRow.accessibilityLabel isEqualToString:trimRow.image.accessibilityDescription] && ![trimRow.accessibilityLabel containsString:@"some pages"],
-                  "the TrimBox row follows the pages: %s", trimRow.accessibilityLabel.UTF8String);
+            trimSaid = said(trimRow, NSAccessibilityDescriptionAttribute);
+            CHECK([trimSaid isEqualToString:trimRow.image.accessibilityDescription] && ![trimSaid containsString:@"some pages"],
+                  "the TrimBox row follows the pages: %s", trimSaid.UTF8String);
+            NSMenuItem *copied = [trimRow copy];
+            CHECK([said(copied, NSAccessibilityDescriptionAttribute) isEqualToString:trimSaid], "a copy of the row says the same");
         }
 
         NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 800) styleMask:NSWindowStyleMaskBorderless
@@ -505,6 +543,78 @@ int main(int argc, char **argv)
             CHECK(DictionaryReads == 0 && alone.marks.count == 1 && [alone.marks.firstObject.text isEqualToString:@"M"],
                   "MediaBox alone: %lu reads of the dictionary, %lu labels", (unsigned long)DictionaryReads, (unsigned long)alone.marks.count);
             pdf.document = before;
+        }
+        // The view of the letters above the pages, in the clip view of the PDF view, against the letters expected.
+        {
+            TSPageBoxLabelView *labels = [[TSPageBoxLabelView alloc] initWithFrame:NSZeroRect];
+            labels.pdfView = pdf;
+            [labels takePlaceInClipView];
+            NSClipView *clip = (NSClipView *)labels.superview;
+            CHECK(clip && clip == pdf.documentView.enclosingScrollView.contentView, "the view of the letters lies in the clip view");
+            struct { NSUInteger index, mask; NSString *text; BOOL (*ink)(NSColor *); } above[] = {
+                {0, M | C | B | T | A, @"M·(C·B·T·A)", Magenta},
+                {0, T, @"(T)", Green},
+            };
+            for (size_t k = 0; clip && k < sizeof above / sizeof above[0]; k++) {
+                PDFPage *page = [document pageAtIndex:above[k].index];
+                pdf.displayBox = kPDFDisplayBoxMediaBox;
+                [pdf layoutDocumentView];
+                [pdf goToPage:page];
+                labels.outlines = above[k].mask;
+                [labels followClip];
+                NSRect area = clip.bounds;
+                NSBitmapImageRep *drawn = [clip bitmapImageRepForCachingDisplayInRect:area];
+                [clip cacheDisplayInRect:area toBitmapImageRep:drawn];
+                CGFloat scale = drawn.pixelsWide / NSWidth(area);
+                NSGraphicsContext *context = [NSGraphicsContext graphicsContextWithBitmapImageRep:drawn];
+                CGRect sight = TSPageBoxSight(pdf, labels);
+                NSArray<NSValue *> *obstacles = TSPageBoxShownOf(pdf, TSPageBoxPagesNear(pdf), labels, context.CGContext);
+                TSPageBoxLayout *found = TSPageBoxLayoutPage(pdf, page, labels, context.CGContext, above[k].mask, CGAffineTransformIdentity,
+                                                             CGRectNull, sight, obstacles);
+                NSMutableArray<TSPageBoxMark *> *marks = [NSMutableArray array];
+                for (TSPageBoxMark *mark in found.marks) if (mark.placed && mark.above) [marks addObject:mark];
+                CHECK(marks.count == 1 && [marks.firstObject.text isEqualToString:above[k].text], "page %lu: one label above, %s: %s",
+                      (unsigned long)above[k].index + 1, above[k].text.UTF8String, [[marks valueForKey:@"text"] componentsJoinedByString:@" | "].UTF8String);
+                if (marks.count != 1) continue;
+                NSRect glyphs = [clip convertRect:NSRectFromCGRect(marks.firstObject.glyphs) fromView:labels];
+                // A pixel of the clip view's picture, rows from the top, on white where the picture is clear.
+                NSColor *(^pixel)(NSBitmapImageRep *, NSPoint) = ^NSColor *(NSBitmapImageRep *rep, NSPoint p) {
+                    NSInteger x = (NSInteger)floor((p.x - NSMinX(area)) * scale);
+                    NSInteger y = (NSInteger)floor((clip.isFlipped ? p.y - NSMinY(area) : NSMaxY(area) - p.y) * scale);
+                    if (x < 0 || y < 0 || x >= rep.pixelsWide || y >= rep.pixelsHigh) return nil;
+                    NSColor *c = [[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                    CGFloat a = c.alphaComponent;
+                    return [NSColor colorWithSRGBRed:c.redComponent * a + 1 - a green:c.greenComponent * a + 1 - a blue:c.blueComponent * a + 1 - a alpha:1];
+                };
+                NSBitmapImageRep *want = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:drawn.pixelsWide pixelsHigh:drawn.pixelsHigh
+                    bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+                CGContextRef cg = [NSGraphicsContext graphicsContextWithBitmapImageRep:want].CGContext;
+                CGContextSetRGBFillColor(cg, 1, 1, 1, 1);
+                CGContextFillRect(cg, CGRectMake(0, 0, want.pixelsWide, want.pixelsHigh));
+                CGContextScaleCTM(cg, scale, scale);
+                NSAttributedString *text = [[NSAttributedString alloc] initWithString:above[k].text attributes:@{
+                    (id)kCTFontAttributeName: [NSFont systemFontOfSize:9 * found.point weight:NSFontWeightMedium],
+                    (id)kCTForegroundColorAttributeName: (id)NSColor.blackColor.CGColor}];
+                CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
+                CGRect bounds = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+                // The bitmap counts from its bottom: the bottom of the glyphs, measured from the bottom of the area.
+                CGFloat bottom = clip.isFlipped ? NSMaxY(area) - NSMaxY(glyphs) : NSMinY(glyphs) - NSMinY(area);
+                CGContextSetTextPosition(cg, NSMinX(glyphs) - NSMinX(area) - CGRectGetMinX(bounds), bottom - CGRectGetMinY(bounds));
+                CTLineDraw(line, cg);
+                CFRelease(line);
+                NSInteger both = 0, either = 0;
+                NSRect around = NSInsetRect(glyphs, -2, -2);
+                for (CGFloat y = NSMinY(around); y < NSMaxY(around); y += 1 / scale)
+                    for (CGFloat x = NSMinX(around); x < NSMaxX(around); x += 1 / scale) {
+                        BOOL is = above[k].ink(pixel(drawn, NSMakePoint(x, y))), should = Black(pixel(want, NSMakePoint(x, y)));
+                        if (is && should) both++;
+                        if (is || should) either++;
+                    }
+                CGFloat overlap = either ? (CGFloat)both / either : 0;
+                CHECK(either > 10 && overlap > 0.6, "the view above the pages: %s drawn as expected (%.2f of %ld pixels agree)",
+                      above[k].text.UTF8String, overlap, (long)either);
+            }
+            [labels removeFromSuperview];
         }
         glyphsMatch(11, C | T, CGAffineTransformIdentity, @[@"C·T"], "screen, CropBox and TrimBox together");
         glyphsMatch(0, T, CGAffineTransformIdentity, @[@"(T)"], "screen, a TrimBox stood in for");
