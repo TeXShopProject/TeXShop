@@ -854,7 +854,7 @@ on find_environment_considering_case(the_text, cursor)
 	if cursor &lt; 0 then set cursor to 0
 
 	-- In \verb|...| the insertion point moves after it, in a comment to the end of its line,
-	-- and in \begin{...} or \end{...} before it.
+	-- and in \begin{...} or \end{...} before it; also after moving back to the start of a word.
 	set {cursor, moved} to my outside_of_commands(whole_text, cursor, true)
 	if not moved then
 		-- Unless the cursor is at the end of a line, move it back to the start
@@ -915,35 +915,35 @@ on find_environment_considering_case(the_text, cursor)
 	set at_line_start to my is_line_break(whole_text's characterAtIndex:(cursor - 1))
 	set at_line_end to true
 	if cursor &lt; text_length then set at_line_end to my is_line_break(whole_text's characterAtIndex:cursor)
+	-- The comment package ends comment text only at a line that starts with \end{comment}.
+	if environment_name is "comment" then set indent_text to ""
 	set closing to indent_text &amp; "\\end{" &amp; environment_name &amp; "}"
 	if not at_line_start then set closing to linefeed &amp; closing
 	if not at_line_end then set closing to closing &amp; linefeed
 	return {status:"found", environment:environment_name, closed:already_closed, insertion:cursor, closing:closing}
 end find_environment_considering_case
 
--- {cursor, moved}: offset cursor of the_text (an NSString) moved out of what it is in on its line:
--- after \verb|...|, to the end of the line in a comment, and before \begin{...} or \end{...}.
--- \verb and comments count only when all is true.
-on outside_of_commands(the_text, cursor, all)
-	set line_range to the_text's lineRangeForRange:{cursor, 0}
-	set line_start to (location of line_range) as integer
-	set the_line to the_text's substringWithRange:line_range
-	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:"\\\\[\\\\%]|(\\\\verb\\*?([^a-zA-Z\\s*])(?:(?!\\2)[^\\n\\r])*+(?:\\2|$))|(%[^\\n\\r]*+)|(\\\\(?:begin|end)\\s*\\{[^{}\\n\\r]*\\})" ¬
+-- {cursor, moved}: offset cursor of the_text (an NSString) moved out of what it is in:
+-- after \verb|...|, to the end of the line in a comment, and before \begin{...} or \end{...},
+-- which may go over line breaks. Comments count only when comments is true.
+on outside_of_commands(the_text, cursor, comments)
+	set text_length to the_text's |length|() as integer
+	set window_start to cursor - 4000
+	if window_start &lt; 0 then set window_start to 0
+	set window_end to cursor + 4000
+	if window_end &gt; text_length then set window_end to text_length
+	set search_range to the_text's lineRangeForRange:{window_start, window_end - window_start}
+	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:"\\\\[\\\\%]|(\\\\verb\\*?([^a-zA-Z\\s*])(?:(?!\\2)[^\\n\\r])*+(?:\\2|$))|(%[^\\n\\r]*+)|(\\\\(?:begin|end)\\s*\\{[^{}]*\\})" ¬
 		options:(current application's NSRegularExpressionAnchorsMatchLines) |error|:(missing value)
-	set offset_in_line to cursor - line_start
-	repeat with a_match in ((the_expression's matchesInString:the_line options:0 range:{0, the_line's |length|()}) as list)
+	repeat with a_match in ((the_expression's matchesInString:the_text options:0 range:search_range) as list)
 		set match_range to a_match's |range|()
 		set match_start to (location of match_range) as integer
 		set match_end to match_start + ((|length| of match_range) as integer)
-		if match_start ≥ offset_in_line then exit repeat
-		if all and (location of (a_match's rangeAtIndex:1)) = match_start and offset_in_line &lt; match_end then
-			return {line_start + match_end, true}
-		end if
-		if all and (location of (a_match's rangeAtIndex:3)) = match_start then
-			return {line_start + match_end, true}
-		end if
-		if (location of (a_match's rangeAtIndex:4)) = match_start and offset_in_line &lt; match_end then
-			return {line_start + match_start, true}
+		if match_start ≥ cursor then exit repeat
+		if cursor &lt; match_end then
+			if (location of (a_match's rangeAtIndex:1)) = match_start then return {match_end, true}
+			if comments and (location of (a_match's rangeAtIndex:3)) = match_start then return {match_end, true}
+			if (location of (a_match's rangeAtIndex:4)) = match_start then return {match_start, true}
 		end if
 	end repeat
 	return {cursor, false}
@@ -971,7 +971,7 @@ on read_entries(the_text, cursor)
 	set name_pattern to names as text
 	set AppleScript's text item delimiters to saved_delimiters
 	-- \\ and \%; \verb|...|; a comment; comment text; other verbatim text; \begin or \end; the mark.
-	set the_pattern to "\\\\[\\\\%]|(\\\\verb)\\*?([^a-zA-Z\\s*\\x{1C}])([^\\n\\r]*?)(?:\\2|$)|(%)([^\\n\\r]*)|(^[ \\t]*)?(\\\\begin)\\s*\\{(comment)\\}([\\s\\S]*?)((?:\\r\\n|[\\n\\r])\\x{1C}?\\\\end\\{comment\\}(?=[ \\t\\x{1C}]*$)|\\z)|(^[ \\t]*)?(\\\\begin)\\s*\\{(" &amp; name_pattern &amp; ")\\}([\\s\\S]*?)(\\\\end\\s*\\{\\13\\}|\\z)|(^[ \\t]*)?\\\\(begin|end)\\s*\\{([^{}\\x{1C}]*)\\}|(\\x{1C})"
+	set the_pattern to "\\\\[\\\\%]|(\\\\verb)\\*?([^a-zA-Z\\s*\\x{1C}])([^\\n\\r]*?)(?:\\2|$)|(%)([^\\n\\r]*)|(^[ \\t]*)?(\\\\begin)\\s*\\{(comment)\\}([\\s\\S]*?)((?:\\r\\n|[\\n\\r])\\x{1C}?\\\\end\\{comment\\}(?=[ \\x{1C}]*$)|\\z)|(^[ \\t]*)?(\\\\begin)\\s*\\{(" &amp; name_pattern &amp; ")\\}([\\s\\S]*?)(\\\\end\\s*\\{\\13\\}|\\z)|(^[ \\t]*)?\\\\(begin|end)\\s*\\{([^{}\\x{1C}]*)\\}|(\\x{1C})"
 	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:the_pattern ¬
 		options:(current application's NSRegularExpressionAnchorsMatchLines) |error|:(missing value)
 	set field to character id 30
