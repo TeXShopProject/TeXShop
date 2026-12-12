@@ -1,6 +1,6 @@
 # Parts of macOS that are not public
 
-TeXShop uses the public interfaces of macOS, with eight deliberate exceptions. Each
+TeXShop uses the public interfaces of macOS, with seven deliberate exceptions. Each
 one keeps something users see, which no public interface gives (decided on
 2026-11-30). They are not documented by Apple and may change with any update of
 macOS, so each has to be checked after each major update, including its betas.
@@ -13,7 +13,6 @@ public interfaces give, as listed below.
 | [Dark Preview](#layers-of-pdfkits-page-views-in-a-dark-preview) | Pages that do not flash white; a selection and found text that stay visible | Pages flash white when scrolled or zoomed; selections are dim on dark pages |
 | [Blur under the band in full screen](#appkits-blur-under-the-band-in-full-screen) | Preview and source end at the same height under the toolbar | The Preview's blur hangs 16 points below the band |
 | [Spelling and Grammar panel](#the-spelling-and-grammar-panel) | A suggestion clicked in the panel goes into the replacement field; the field and Change All line up with the panel | The suggestion has to be typed; the row may not line up |
-| [Command-click on the title](#command-click-on-the-title-of-a-window) | The path menu from the title text on macOS 27, by Command-click, right-click or Control-click | Only the document icon opens the path menu |
 | [Unicode block names](#unicode-block-names-of-the-character-viewer) | Block names in the language of the interface | English block names |
 | [SF Mono as the source font](#the-monospaced-system-font-as-the-source-font) | SF Mono, the font of Xcode and Terminal, as the default source font, kept in the settings | Menlo |
 | [Line of the toolbar at the divider](#the-line-of-the-toolbar-at-the-divider-of-the-single-window) | In the single window (macOS 26 and later), the line of the toolbar at the divider meets the background of the Preview | A strip of the source's color between that line and the Preview's background |
@@ -126,27 +125,6 @@ When it breaks: clicking a suggestion leaves the replacement field as it was, or
 field and Change All do not line up with the controls above them. The row test fails
 with the language and the edge that moved. The suggestion has no test with the real
 panel; check it by hand (below).
-
-## Command-click on the title of a window
-
-| | |
-| --- | --- |
-| Private part | AppKit's frame view of the window (`window.contentView.superview`) and the title field inside it, found by a hit test |
-| Used by | Preview windows and the single window (`Sources/Windows/TSPreviewWindow.m`, `Sources/Windows/TSFullSplitWindow.m`) |
-| Code | `Sources/Windows/TSPreviewTitlePathMenu.h` (`TSPreviewTitlePathMenuEvent`) |
-| Test | `Tests/run-preview-title-path-menu.py` |
-
-On macOS 27 the title field takes a Command-click, a right-click or a Control-click on
-the title text, so the path menu of the file does not open. TeXShop finds the field under
-the click, a text field outside the content view that holds the title of the window and
-is not being edited, and sends the click, as the same kind of click, to the document icon
-instead, at the icon's height only. AppKit then shows its own path menu. Where the field is not found, the click is left as it
-is; the document icon still opens the menu.
-
-When it breaks: on macOS 27 or later, a Command-click, right-click or Control-click on
-the title text of a Preview or of the single window does nothing, or the menu opens from places that are not the
-title. The test fails with "the actual AppKit title field is available" or "the click is
-forwarded to the standard document icon".
 
 ## Unicode block names of the Character Viewer
 
@@ -311,7 +289,6 @@ python3 Tests/run-experiment-themes.py
 python3 Tests/run-preview-scroller-knob.py
 python3 Tests/run-preview-scroll-pocket.py
 python3 Tests/run-spell-change-all-row.py
-python3 Tests/run-preview-title-path-menu.py
 python3 Scripts/check-unicode-block-titles.py
 python3 Tests/run-glyph-popover.py
 python3 Scripts/check-system-monospaced-font.py
@@ -335,13 +312,11 @@ and look at TeXShop itself:
    with a misspelled word. Click a suggestion in the panel: it goes into the
    replacement field below the panel. The field lines up with the language pop-up
    and Change All with the buttons above it.
-5. Command-click on the title: in a Preview window and in the single window,
-   Command-click the title text. The path menu of the file opens.
-6. Unicode block names: as described in
+5. Unicode block names: as described in
    [Unicode block names of the Character Viewer](#unicode-block-names-of-the-character-viewer).
-7. SF Mono as the source font: the Font panel steps in
+6. SF Mono as the source font: the Font panel steps in
    [The monospaced system font as the source font](#the-monospaced-system-font-as-the-source-font).
-8. Line of the toolbar at the divider (macOS 26 and later): open a document in the single
+7. Line of the toolbar at the divider (macOS 26 and later): open a document in the single
    window, as a window and in full screen, with the Preview on the right and then on the left.
    The line of the toolbar at the divider meets the background of the Preview, with no strip
    of the source's color between them.
