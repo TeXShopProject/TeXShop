@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -43,24 +44,59 @@ def contents(name):
     }
 
 
-def check(path):
-    """Stop unless the PDF is one 32 x 32 pt page with something drawn on it."""
+def png_pixels(path):
+    """Width, height and the RGBA rows of an 8-bit RGBA PNG, as Ghostscript's pngalpha writes it."""
     with open(path, "rb") as file:
         data = file.read()
-    boxes = re.findall(rb"/MediaBox\s*\[([^\]]*)\]", data)
-    if len(boxes) != 1 or boxes[0].split() != [b"0", b"0", b"32", b"32"]:
-        sys.exit(f"{os.path.basename(path)} is not one page of 32 x 32 pt")
-    # The letters are filled outlines: look for a fill in the content of the page. (Ghostscript's
-    # bbox device cannot tell, since it does not count white, the ink of the dark images.)
-    drawn = False
-    for stream in re.findall(rb"stream\r?\n(.*?)endstream", data, re.S):
-        try:
-            content = zlib.decompressobj().decompress(stream)
-        except zlib.error:
-            content = stream
-        if re.search(rb"(^|\s)(f\*?|B\*?|b\*?)(\s|$)", content):
-            drawn = True
-    if not drawn:
+    width, height, depth, kind = struct.unpack(">IIBB", data[16:26])
+    if depth != 8 or kind != 6:
+        sys.exit(f"{os.path.basename(path)} is not an 8-bit RGBA PNG")
+    compressed, position = b"", 8
+    while position < len(data):
+        length, tag = struct.unpack(">I4s", data[position:position + 8])
+        if tag == b"IDAT":
+            compressed += data[position + 8:position + 8 + length]
+        position += 12 + length
+    raw, stride, rows, previous = zlib.decompress(compressed), width * 4, [], bytearray(width * 4)
+    for y in range(height):
+        kind, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for x in range(stride):
+            left = line[x - 4] if x >= 4 else 0
+            up = previous[x]
+            corner = previous[x - 4] if x >= 4 else 0
+            if kind == 1:
+                line[x] = (line[x] + left) & 255
+            elif kind == 2:
+                line[x] = (line[x] + up) & 255
+            elif kind == 3:
+                line[x] = (line[x] + (left + up) // 2) & 255
+            elif kind == 4:
+                guess = left + up - corner
+                pick = min((abs(guess - left), 0, left), (abs(guess - up), 1, up), (abs(guess - corner), 2, corner))[2]
+                line[x] = (line[x] + pick) & 255
+        rows.append(line)
+        previous = line
+    return width, height, rows
+
+
+def check(path):
+    """Stop unless the PDF is one page that shows 32 x 32 pt from its origin, with something drawn on it."""
+    with open(path, "rb") as file:
+        boxes = re.findall(rb"/MediaBox\s*\[([^\]]*)\]", file.read())
+    if not boxes or any(box.split() != [b"0", b"0", b"32", b"32"] for box in boxes):
+        sys.exit(f"{os.path.basename(path)} is not a page of 32 x 32 pt")
+    # Ghostscript draws the page as macOS shows it, at its CropBox, on a transparent ground:
+    # one picture of 32 x 32 pixels, with some ink whatever its color (white in the dark images).
+    with tempfile.TemporaryDirectory() as folder:
+        run("gs", "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pngalpha", "-r72", "-dUseCropBox",
+            f"-sOutputFile={os.path.join(folder, 'page-%d.png')}", path)
+        pages = sorted(os.listdir(folder))
+        if len(pages) != 1:
+            sys.exit(f"{os.path.basename(path)} has {len(pages)} pages, not one")
+        width, height, rows = png_pixels(os.path.join(folder, pages[0]))
+    if (width, height) != (32, 32):
+        sys.exit(f"{os.path.basename(path)} shows {width} x {height} pt, not 32 x 32 pt")
+    if not any(row[x] for row in rows for x in range(3, len(row), 4)):
         sys.exit(f"{os.path.basename(path)} has nothing drawn on it")
 
 
