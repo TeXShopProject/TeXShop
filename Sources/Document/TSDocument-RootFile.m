@@ -46,6 +46,16 @@
 	id                      obj;
 	NSDocumentController    *dc;
 
+	// An Illustrator file named as the root is shown as a PDF: it is never typeset, nor are its aux files trashed.
+	if ((task == RootForTexing || task == RootForTrashAUX) && [nameString.pathExtension.lowercaseString isEqualToString: @"ai"]) {
+		NSBeep();
+		if (task == RootForTexing) {
+			taskDone = YES;
+			[self endScriptTypesetRunRefusedForAnnotations:NO];
+		}
+		return YES;
+	}
+
 	// is the document open?
 	wlist = [NSApp orderedDocuments];
 	en = [wlist objectEnumerator];
@@ -135,6 +145,9 @@
 	if (obj) {
 		if (obj == self)
 			return NO;
+		// An Illustrator file opened as the root is the Preview this document shares, as when it was open.
+		if ([obj isIllustratorPreview])
+			self.rootDocument = obj;
 		if (task == RootForPrinting) {
             
             if([SUD boolForKey:MiniaturizeRootFileKey])

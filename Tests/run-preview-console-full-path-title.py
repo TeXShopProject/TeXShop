@@ -162,6 +162,13 @@ STUB_DOCUMENT = r'''
 - (void) changeShowFullPath: sender;
 - (BOOL) documentIsPDF;
 @end
+// Illustrator files shown as PDFs are tested by run-illustrator-preview.py.
+@interface TSDocument (IllustratorStandIn)
+- (BOOL)isIllustratorPreview;
+@end
+@implementation TSDocument (IllustratorStandIn)
+- (BOOL)isIllustratorPreview { return NO; }
+@end
 '''
 
 PROGRAM = r'''

@@ -304,6 +304,13 @@ TSAnnotationGuardResult TSAnnotationGuardRun(PDFDocument *model, TSAnnotationTok
                         break;
                     name = url.lastPathComponent;
                     directory = url.URLByDeletingLastPathComponent;
+                    if (target.isProtected && target.isProtected(url)) {
+                        if ([ui respondsToSelector:@selector(reportProtectedURL:)])
+                            [ui reportProtectedURL:url];
+                        else
+                            [ui reportForbiddenURL:url];
+                        continue;
+                    }
                     if (TSURLIsForbidden(url, target.forbiddenURLs)) {
                         [ui reportForbiddenURL:url];
                         continue;

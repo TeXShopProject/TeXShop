@@ -125,6 +125,7 @@ static void Saved(PDFDocument *d) { TSAnnotationNoteFullSave(d, TSAnnotationEdit
 - (void)showPreviewTitleForPath:(NSString *)path;
 @end
 @implementation TSDocument
+#include "IllustratorPreviewStandIns.inc"
 - (PDFDocument *)annotationModel {return self.myPDFKitView.document;}
 - (BOOL)annotationTextPending {return self.textPending;}
 - (void)showPreviewTitleForPath:(NSString *)path {}

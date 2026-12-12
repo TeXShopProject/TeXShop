@@ -208,6 +208,7 @@ BOOL g_canRegisterCommandCompletion;
 @end
 
 @implementation TSDocument
+#include "IllustratorPreviewStandIns.inc"
 - (BOOL)isBeingReplacedIn { return NO; }
 - (void)takeOwnTextFileKindOfURL:(NSURL *)url {}
 - (void)refreshPreviewTitle {}

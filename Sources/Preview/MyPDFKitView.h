@@ -208,6 +208,7 @@
 - (void) initializeDisplay;
 - (BOOL)acceptsFirstMouse:(NSEvent *)theEvent;
 - (void) showWithPath: (NSString *)imagePath;
+- (void) showDocument: (PDFDocument *)pdfDoc path: (NSString *)imagePath signature: (NSString *)loadedSignature changeTime: (NSString *)loadedChangeTime;
 - (void) reShowWithPath: (NSString *)imagePath;
 - (void)reShowWithDocument:(PDFDocument *)document;
 - (void) showForSecond;
@@ -334,6 +335,7 @@
 - (void)recacheMarquee;
 - (BOOL)hasSelection;
 - (NSData *)imageDataFromSelectionType: (NSInteger)type;
+- (BOOL)hasSelectionToShare;
 - (NSData *)PDFImageDataFromSelection;
 // - (void)saveSelectionToFile: (id)sender;
 // - (void) chooseExportImageType: sender;
