@@ -145,6 +145,9 @@
 	if (obj) {
 		if (obj == self)
 			return NO;
+		// An Illustrator file opened as the root is the Preview this document shares, as when it was open.
+		if ([obj isIllustratorPreview])
+			self.rootDocument = obj;
 		if (task == RootForPrinting) {
             
             if([SUD boolForKey:MiniaturizeRootFileKey])

@@ -47,6 +47,9 @@ names = ['- (NSArray<NSURL *> *)annotationForbiddenURLs', '- (NSString *)annotat
          '- (BOOL)annotationModelMayBeDiscardedWithToken:', '- (void)revokeAnnotationDiscardWithToken:',
          '- (void)saveAnnotationsOfModel:']
 names += ['- (BOOL)keepAnnotatedPDFAfterTypesetAtPath:', '- (void)endTypesetAnnotationLock']
+# refreshpdf of a script, also for an Illustrator file shown as a PDF.
+names += ['- (BOOL)annotationsUnsaved', 'static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)', '- (void)refuseScriptCommandForAnnotations:',
+          '- (void)refreshPDFForScriptCommand:']
 methods = [method(category, n) for n in names]
 fragments = [(n, category, m) for n, m in zip(names, methods)]
 # Whether a PDF typesetting wrote can be shown, and reading the PDF again (Issue #92, second audit).
@@ -54,7 +57,9 @@ readable = method(category, 'static BOOL TSAnnotationPDFIsReadable(NSString *pat
 document_source = (root / 'Sources/Document/TSDocument.m').read_text(encoding='utf-8')
 refresh = method(document_source, '- (BOOL)refreshPDFAndBringFront:(BOOL)front interactive:(BOOL)interactive orderWindow:(BOOL)orderWindow')
 fragments += [('TSAnnotationPDFIsReadable', category, readable), ('refreshPDFAndBringFront:interactive:orderWindow:', document_source, refresh)]
-methods += [refresh]
+refresh_wrapper = method(document_source, '- (BOOL)refreshPDFAndBringFront:(BOOL)front interactive:(BOOL)interactive\n{')
+fragments += [('refreshPDFAndBringFront:interactive:', document_source, refresh_wrapper)]
+methods += [refresh, refresh_wrapper]
 # taskdone of a script's typeset request, also when a root file typesets for the file asked.
 script_names = ['- (void)takeTypesetRequestOptionsFrom:', '- (id)answerTaskDoneCommand:', '- (TSScriptTypesetRequest *)takeNextScriptTypesetRequest',
                 '- (void)endScriptTypesetRequest:', '- (void)beginScriptTypesetRun:', '- (void)endScriptTypesetRunRefusedForAnnotations:']
@@ -138,6 +143,7 @@ REQUESTCLASS
 @interface Command : NSObject
 @property NSInteger scriptErrorNumber;
 @property (copy) NSString *scriptErrorString;
+@property NSAppleEventDescriptor *appleEvent;
 @end
 @implementation Command
 @end
@@ -147,6 +153,9 @@ REQUESTCLASS
     NSURL *_annotationSaveURL, *_annotationExportURL;
     NSUInteger typesetRequest;
     BOOL _annotationPDFUpdatePending, _pdfRefreshTryAgain, PDFfromKit, _externalEditor, _illustratorPreview;
+    NSInteger _illustratorRefreshError;
+@public PDFDocument *_illustratorRead;
+    NSUInteger _illustratorNoted;
     BOOL taskDone, useTempEngine, fromMenu, startRefused;
     BOOL _trashAUXForNextRequest, _trashAUXNextPDF, _trashAUXPDF, _typesetMayAskNext, _typesetMayAsk;
     NSUInteger _trashAUXRequest;
@@ -174,8 +183,12 @@ REQUESTCLASS
 - (BOOL)annotationsLetTypesetStart { return !startRefused; }
 - (void)fillLogWindowIfVisible {}
 // Illustrator files shown as PDFs are tested by run-illustrator-preview.py.
-- (PDFDocument *)readIllustratorPDFAtPath:(NSString *)path signature:(NSString **)signature changeTime:(NSString **)changeTime { abort(); }
-- (void)notePDFLoadedAtPath:(NSString *)path signature:(NSString *)signature changeTime:(NSString *)changeTime { abort(); }
+- (PDFDocument *)readIllustratorPDFAtPath:(NSString *)path signature:(NSString **)signature changeTime:(NSString **)changeTime
+{ if (!_illustratorPreview) abort(); *signature = @"s"; *changeTime = @"c"; return _illustratorRead; }
+- (void)notePDFLoadedAtPath:(NSString *)path signature:(NSString *)signature changeTime:(NSString *)changeTime { if (!_illustratorPreview) abort(); _illustratorNoted++; }
+- (NSInteger)illustratorRefreshError { return _illustratorRefreshError; }
+- (void)setIllustratorRefreshError:(NSInteger)error { _illustratorRefreshError = error; }
+- (NSURL *)fileURL { return [NSURL fileURLWithPath:self.pdfPath]; }
 + (BOOL)illustratorProtectsURL:(NSURL *)url { return NO; }
 - (BOOL)isIllustratorPreview { return _illustratorPreview; }
 - (void)annotationsWillBeSaved { self.commits++; [user.log addObject:@"committed"]; if (self.annotationModel) TSAnnotationNoteEdit(self.annotationModel); }
@@ -477,6 +490,43 @@ static void TestTypesetAndRefresh(void)
     d.useOldSyncParser = NO; d.documentType = isPDF;
     [user.answers addObject:@(TSAnnotationAnswerDontSave)];
     CHECK([d refreshPDFAndBringFront:NO interactive:YES orderWindow:NO] && d.syncScans == 101, "a PDF opened by itself has no SyncTeX to follow");
+
+    // An Illustrator file shown as a PDF: refreshpdf of a script tells a missing or unreadable file, also
+    // when unsaved annotations were let go for it; annotations kept are told as such.
+    TSDocument *ai = [TSDocument new];
+    ai->_illustratorPreview = YES; ai.isPDF = YES; ai.documentType = isPDF;
+    ai.annotationModel = MakePDF();
+    ai.myPDFKitView = [Part new]; ai.myPDFKitView2 = [Part new]; ai.pdfKitWindow = [PreviewWindow new];
+    ai.pdfKitWindow.visible = YES;
+    ai.pdfPath = In(@"r/figure.ai").path; ai.displayName = @"figure.ai";
+    Command *command = [Command new];
+    [ai refreshPDFForScriptCommand:(NSScriptCommand *)command front:NO];
+    CHECK(command.scriptErrorNumber == fnfErr, "a missing file is told as missing");
+    TSAnnotationNoteEdit(ai.annotationModel);
+    [user.answers addObject:@(TSAnnotationAnswerDontSave)];
+    command = [Command new];
+    [ai refreshPDFForScriptCommand:(NSScriptCommand *)command front:NO];
+    CHECK(command.scriptErrorNumber == fnfErr, "missing, also with unsaved annotations that did not keep it");
+    Touch(In(@"r/figure.ai"));
+    [user.answers addObject:@(TSAnnotationAnswerDontSave)];
+    command = [Command new];
+    [ai refreshPDFForScriptCommand:(NSScriptCommand *)command front:NO];
+    CHECK(command.scriptErrorNumber == errAECorruptData && ai->_illustratorNoted == 0, "a file that does not read is told so, and nothing is shown");
+    PDFDocument *read = MakePDF();
+    ai->_illustratorRead = read;
+    [user.answers removeAllObjects];
+    [user.answers addObject:@(TSAnnotationAnswerDontSave)];
+    command = [Command new];
+    [ai refreshPDFForScriptCommand:(NSScriptCommand *)command front:NO];
+    CHECK(command.scriptErrorNumber == 0 && ai.myPDFKitView.document == read && ai->_illustratorNoted == 1 && ai.myPDFKitView.shownPath == nil,
+          "a file that reads is shown as it was checked, not read again by its path");
+    // A file that reads, with annotations kept: they are told, not the file.
+    TSAnnotationNoteEdit(ai.annotationModel);
+    [user.answers addObject:@(TSAnnotationAnswerCancel)];
+    command = [Command new];
+    [ai refreshPDFForScriptCommand:(NSScriptCommand *)command front:NO];
+    CHECK(command.scriptErrorNumber == errAEEventFailed && ai->_illustratorNoted == 1, "annotations kept are told as such");
+    [user.answers removeAllObjects];
 }
 
 // taskdone for a script's typeset request (Issue #92, second and third audits).
@@ -603,6 +653,7 @@ if result.returncode:
 if '--mutations' in sys.argv:
     G, M, R = 'guard', 'methods', 'readable'
     mutations = {
+        'an Illustrator file that does not read told as kept annotations': (M, 'NSInteger failure = [self illustratorRefreshError];', 'NSInteger failure = 0;'),
         'Don\'t Save for any action': (G, '    return token != TSAnnotationTokenNone && state.discardToken == token\n        && state.discardGeneration == state.editGeneration;',
                                        '    return state.discardToken != TSAnnotationTokenNone;'),
         'an edit after Don\'t Save is let go': (G, '        && state.discardGeneration == state.editGeneration;', ';'),

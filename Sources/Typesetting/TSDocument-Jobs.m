@@ -769,9 +769,9 @@ static NSString *const TSDvipsConversionScript =
 	{
 		NSString *base = [[myFileName lastPathComponent] stringByDeletingPathExtension];
 		NSString *outputFolder = writeable ? directoryPath : TempOutputKey;
-		NSMutableArray<NSString *> *written = [NSMutableArray arrayWithObjects:
-			[[outputFolder stringByAppendingPathComponent: base] stringByAppendingPathExtension: @"pdf"],
-			[[outputFolder stringByAppendingPathComponent: base] stringByAppendingPathExtension: @"ps"], nil];
+		// Every conversion writes <name>.pdf there; dvips writes its PostScript in a folder of its own.
+		NSMutableArray<NSString *> *written = [NSMutableArray arrayWithObject:
+			[[outputFolder stringByAppendingPathComponent: base] stringByAppendingPathExtension: @"pdf"]];
 		if (! writeable && ! [[myFileName pathExtension] isEqualToString: @"dvi"])
 			[written addObject: [TempOutputKey stringByAppendingPathComponent: [myFileName lastPathComponent]]];
 		for (NSString *path in written)
@@ -2722,7 +2722,9 @@ static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
                 if ([[NSFileManager defaultManager] fileExistsAtPath: alternatePath]
                     && ! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: alternatePath]]) {
                     self.texRep = (NSPDFImageRep *)[NSPDFImageRep imageRepWithContentsOfFile: alternatePath] ;
-                    [[NSFileManager defaultManager] removeItemAtPath: alternatePath error:NULL];
+                    // It may have become such an original while it was read.
+                    if (! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: alternatePath]])
+                        [[NSFileManager defaultManager] removeItemAtPath: alternatePath error:NULL];
                     if (self.texRep) {
                         [self showImageTitleForPath: imagePath];
                         [pdfView setImageRep: self.texRep];

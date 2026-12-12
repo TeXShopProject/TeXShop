@@ -6,3 +6,5 @@
 - (BOOL)readIllustratorFileOpenedAtURL:(NSURL *)url result:(BOOL *)result error:(NSError **)error { return NO; }
 - (void)illustratorFileURLWillChangeTo:(NSURL *)url {}
 - (BOOL)illustratorAllowsWriteToURL:(NSURL *)url error:(NSError **)error { return YES; }
+- (BOOL) illustratorShownUnconfirmed { return NO; }
+- (void) setIllustratorShownUnconfirmed: (BOOL)unconfirmed {}

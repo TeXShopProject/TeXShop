@@ -21,8 +21,12 @@ guard = (root / 'Sources/Preview/TSAnnotationGuard.m').read_text(encoding='utf-8
 
 FUNCTIONS = ['static BOOL TSIsIllustratorPath(NSString *path)',
              'static NSArray<NSString *> *TSIllustratorNamedComponents(NSURL *url)',
-             'static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSString *> *inner)']
-METHODS = ['- (BOOL) readIllustratorFileAtURL: (NSURL *)url openedURL: (NSURL *)openedURL error: (NSError **)outError',
+             'static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSString *> *inner)',
+             'static BOOL TSIllustratorIsFile(NSURL *url)']
+METHODS = ['- (BOOL) readIllustratorFileAtURL: (NSURL *)url error: (NSError **)outError',
+           '- (BOOL) illustratorShownUnconfirmed',
+           '- (void) setIllustratorShownUnconfirmed: (BOOL)unconfirmed',
+           '-(BOOL)doNotReadSource;\n{',
            '- (BOOL) isIllustratorPreview',
            '+ (NSArray<NSURL *> *) illustratorProtectedURLs',
            '+ (BOOL) illustratorProtectsURL: (NSURL *)url',
@@ -77,7 +81,7 @@ FUNCTIONS
 
 @interface TSDocument : NSDocument {
 @public
-    BOOL _illustratorPreview, fileIsTex;
+    BOOL _illustratorPreview, fileIsTex, _illustratorShownUnconfirmed, _hasReadSource;
     PDFDocument *_illustratorModel;
     NSString *_illustratorSignature, *_illustratorChangeTime;
 }
@@ -88,6 +92,7 @@ FUNCTIONS
 @implementation TSDocument
 - (instancetype)init { if ((self = [super init])) fileIsTex = YES; return self; }
 - (MyPDFKitView *)pdfKitView { return self.myPDFKitView; }
+- (BOOL)opensForPreview { return NO; }
 - (BOOL)readFromURL:(NSURL *)absoluteURL ofType:(NSString *)typeName error:(NSError **)outError
 {
 READ
@@ -211,15 +216,25 @@ static void TestDecision(void)
     CHECK(TSExternalPDFCloneURL(checked->_illustratorModel) != nil, "from a private clone, as a PDF opened by itself is");
     [SUD setBool:NO forKey:PdfFileRefreshKey];
 
-    // AppKit restores a document from another file: its own file is read.
+    // AppKit restores a document from another file: the file read is shown, and the original is compared at the first check.
     WritePDF(@"restored.ai", 4);
-    WriteBytes(@"restored copy.ai", @"%!PS-Adobe-3.0 an autosaved copy");
+    WritePDF(@"restored copy", 2);
     controller.taken = nil;
     error = nil;
-    TSDocument *restored = [[TSDocument alloc] initForURL:U(@"restored.ai") withContentsOfURL:U(@"restored copy.ai") ofType:@"public.data" error:&error];
-    CHECK(restored.isIllustratorPreview && restored->_illustratorModel.pageCount == 4, "a restored Illustrator file reads its own file");
+    TSDocument *restored = [[TSDocument alloc] initForURL:U(@"restored.ai") withContentsOfURL:U(@"restored copy") ofType:@"public.data" error:&error];
+    CHECK(restored.isIllustratorPreview && restored->_illustratorModel.pageCount == 2, "a restored Illustrator file shows the copy it was restored from");
+    CHECK(restored.illustratorShownUnconfirmed && restored->_illustratorSignature == nil, "and its original is not taken for what is shown");
     CHECK([restored.fileURL.path isEqualToString:U(@"restored.ai").path], "and stays the document of its own file");
-    CHECK([controller.taken containsObject:@"restored.ai"] && [controller.taken containsObject:@"restored copy.ai"], "no encoding is kept for either URL");
+    CHECK([controller.taken containsObject:@"restored.ai"] && [controller.taken containsObject:@"restored copy"], "no encoding is kept for either URL");
+    CHECK(!doc.illustratorShownUnconfirmed, "a file opened from itself is what is shown");
+    WriteBytes(@"restored text", @"%!PS-Adobe-3.0 not a PDF");
+    CHECK([[TSDocument alloc] initForURL:U(@"restored2.ai") withContentsOfURL:U(@"restored text") ofType:@"public.data" error:NULL] == nil,
+          "a copy without PDF content is not opened");
+
+    // Renamed to another extension it stays shown as a PDF, and its source is not read.
+    doc.fileURL = U(@"figure.artwork");
+    CHECK([doc doNotReadSource], "a renamed Illustrator file is not read as a source");
+    CHECK(![Open(@"other.pdf", NULL) isIllustratorPreview], "the PDF beside it is not one");
 }
 
 static void TestProtection(void)
@@ -329,6 +344,18 @@ static void TestSharing(void)
     CHECK([TSDocument illustratorShareItemsOfDocument:doc view:view] == nil, "nothing to share");
     TSDocument *tex = [TSDocument new];
     CHECK([tex canSharePreview], "other documents share as they always have");
+
+    // A folder where the original was is not shared; a selection still is.
+    [NSFileManager.defaultManager createDirectoryAtURL:U(@"share.ai") withIntermediateDirectories:NO attributes:nil error:NULL];
+    CHECK(![doc canSharePreview] && [TSDocument illustratorShareItemsOfDocument:doc view:view] == nil, "a folder in its place is not shared");
+    view.selected = YES; view.selectionData = [[page pageAtIndex:0] dataRepresentation];
+    items = [TSDocument illustratorShareItemsOfDocument:doc view:view];
+    CHECK([doc canSharePreview] && items.count == 1 && [items.firstObject isKindOfClass:[NSImage class]], "a selection is shared as its image");
+    view.selected = NO;
+    WritePDF(@"share-target.ai", 1);
+    [NSFileManager.defaultManager removeItemAtURL:U(@"share.ai") error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:U(@"share.ai").path withDestinationPath:U(@"share-target.ai").path error:NULL];
+    CHECK([doc canSharePreview], "a link to a file is shared");
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
@@ -388,8 +415,12 @@ if '--mutations' in sys.argv:
         'the PDF beside it followed': (D, 'if ([path.pathExtension.lowercaseString isEqualToString:@"pdf"] || [self isIllustratorPreview]) return path;',
                                        'if ([path.pathExtension.lowercaseString isEqualToString:@"pdf"]) return path;'),
         'annotations over the original': (G, '                    if (target.isProtected && target.isProtected(url)) {', '                    if (NO) {'),
-        'the restored copy read': (D, '	NSURL *illustratorURL = [self fileURL] ?: absoluteURL;',
-                                   '	NSURL *illustratorURL = absoluteURL;'),
+        'the original read for a restore': (D, '	*result = [self readIllustratorFileAtURL: absoluteURL error: outError];',
+                                            '	*result = [self readIllustratorFileAtURL: illustratorURL error: outError];'),
+        'the original taken as shown': (D, '		_illustratorShownUnconfirmed = YES;\n', ''),
+        'a folder shared': (D, '	return [attributes.fileType isEqualToString: NSFileTypeRegular];', '	return attributes != nil;'),
+        'a renamed file read as a source': (D, '	else if ([self isIllustratorPreview] || [TSDocument isIllustratorPath: theFileName])',
+                                            '	else if ([TSDocument isIllustratorPath: theFileName])'),
         'folders not held': (D, '		if (TSAnnotationSameFile(url, file) || TSAnnotationDirectoryHoldsFile(url, file))\n			return YES;\n		if (TSIllustratorComponentsHold',
                              '		if (TSAnnotationSameFile(url, file))\n			return YES;\n		if (NO && TSIllustratorComponentsHold'),
         'whole file for a selection': (D, '        if (rep == nil)\n            return nil;', '        if (rep == nil)\n            return @[shared.fileURL];'),

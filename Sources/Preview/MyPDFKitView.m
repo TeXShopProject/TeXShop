@@ -1237,7 +1237,7 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
 	// checked against the file. If no snapshot can be made, load the file itself.
 	pdfDoc = [self.myDocument externalPDFChecksAllowed] ? TSInitialPDFSnapshot(imagePath, loadedSignature) : nil;
 	if (pdfDoc) {
-    } else if ([self doReleaseDocument]) {
+	} else if ([self doReleaseDocument]) {
 		pdfDoc = [[TSLivePDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
 		// [pdfDoc release];
 	} else {
@@ -7896,9 +7896,11 @@ else
                         [pictData appendData: data];
                         data = pictData;
                     }
-                    if (data && [TSDocument illustratorProtectsURL: [savePanel URL]])
+                    // It became such a file after it was chosen: another name is chosen.
+                    if (data && [TSDocument illustratorProtectsURL: [savePanel URL]]) {
                         [TSDocument reportIllustratorProtectedURL: [savePanel URL]];
-                    else if (data)
+                        dispatch_async(dispatch_get_main_queue(), ^{ [self saveSelectionToFile: sender]; });
+                    } else if (data)
                         [data writeToFile:[[savePanel URL] path] atomically:YES];
                     else
                         NSRunAlertPanel(NSLocalizedString(@"Error", @"Error"),

@@ -408,6 +408,8 @@ enum RootCommand
 	PDFDocument         *_illustratorModel;	// the PDF read to decide it, shown first
 	NSString            *_illustratorSignature;	// the file state it was read in
 	NSString            *_illustratorChangeTime;
+	NSInteger           _illustratorRefreshError;	// why the PDF was last not read again (refreshPDFAndBringFront:)
+	BOOL                _illustratorShownUnconfirmed;	// read from a copy AppKit restored it from: the original is checked at the first observation
 	NSInteger           _sourceByteOrderMark;	// TSByteOrderMark of the file when it was read
 	NSStringEncoding    _sourceMarkEncoding;	// the encoding it was read in
 	NSInteger           _lineEndingNotice;		// line endings converted to LF when the file was read
@@ -817,6 +819,7 @@ enum RootCommand
 - (BOOL) isIllustratorPreview;
 // Whether a file is named as an Illustrator file: the extension ai, in either case.
 + (BOOL) isIllustratorPath: (NSString *)path;
+- (NSInteger) illustratorRefreshError;
 // The files TeXShop must not write or delete while Illustrator files are shown as PDFs: the
 // originals and the private clones they are read from.
 + (NSArray<NSURL *> *) illustratorProtectedURLs;

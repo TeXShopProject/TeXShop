@@ -404,17 +404,17 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
     }
     // Not read because the annotations were kept: the script is told.
     if (![self refreshPDFAndBringFront:front interactive:interactive]) {
-        if ([self annotationsUnsaved])
-            [self refuseScriptCommandForAnnotations:command];
-        // An Illustrator file shown as a PDF that cannot be read is told too, whatever its annotations.
-        else if ([self isIllustratorPreview]) {
-            NSString *path = self.fileURL.path;
-            // A missing file is told apart from one that cannot be read, and both from kept annotations.
-            command.scriptErrorNumber = (path && [[NSFileManager defaultManager] fileExistsAtPath:path]) ? errAECorruptData : fnfErr;
-            command.scriptErrorString = [NSString stringWithFormat:
-                NSLocalizedString(@"The PDF content of “%@” cannot be read.", @"An Illustrator file that begins as a PDF but cannot be read as one; %@ is its name"),
+        // An Illustrator file shown as a PDF that is missing or cannot be read is told so, whatever its
+        // annotations: they did not keep it from being read.
+        NSInteger failure = [self illustratorRefreshError];
+        if (failure != 0) {
+            command.scriptErrorNumber = failure;
+            command.scriptErrorString = [NSString stringWithFormat: failure == fnfErr
+                ? NSLocalizedString(@"“%@” is not found.", @"A script asked to read again an Illustrator file shown as a PDF that is missing; %@ is its name")
+                : NSLocalizedString(@"The PDF content of “%@” cannot be read.", @"An Illustrator file that begins as a PDF but cannot be read as one; %@ is its name"),
                 self.fileURL.lastPathComponent ?: @""];
-        }
+        } else if ([self annotationsUnsaved])
+            [self refuseScriptCommandForAnnotations:command];
     }
 }
 

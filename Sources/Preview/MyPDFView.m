@@ -3533,9 +3533,11 @@ failed. If you change the code below, be sure to test carefully!
                                   [pictData appendData: data];
                                   data = pictData;
                               }
-                              if (data && [TSDocument illustratorProtectsURL: [savePanel URL]])
+                              // It became such a file after it was chosen: another name is chosen.
+                              if (data && [TSDocument illustratorProtectsURL: [savePanel URL]]) {
                                   [TSDocument reportIllustratorProtectedURL: [savePanel URL]];
-                              else if (data)
+                                  dispatch_async(dispatch_get_main_queue(), ^{ [self saveSelectionToFile: sender]; });
+                              } else if (data)
                                   [data writeToFile:[[savePanel URL] path] atomically:YES];
                               else
                                   NSRunAlertPanel(@"Error", @"failed to save selection to the file.", nil, nil, nil);

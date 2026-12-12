@@ -119,6 +119,15 @@ static BOOL TSIsIllustratorPath(NSString *path)
 	return [path.pathExtension.lowercaseString isEqualToString: @"ai"];
 }
 
+// A file, through links: not a folder, nor missing. What is shared is the file itself.
+static BOOL TSIllustratorIsFile(NSURL *url)
+{
+	if (url == nil)
+		return NO;
+	NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath: url.path.stringByResolvingSymlinksInPath error: NULL];
+	return [attributes.fileType isEqualToString: NSFileTypeRegular];
+}
+
 @interface TSDocument ()
 // The other view of a source that is not split, for Swap Views (#83).
 @property (strong) TSSourceOtherView *sourceOtherView;
@@ -732,11 +741,6 @@ withDarkColors = NO;
 // Cancelled: AppKit tries again later.
 - (void)autosaveWithImplicitCancellability:(BOOL)autosavingIsImplicitlyCancellable completionHandler:(void (^)(NSError *errorOrNil))completionHandler
 {
-    // An Illustrator file shown as a PDF has nothing to autosave.
-    if ([self isIllustratorPreview]) {
-        completionHandler(nil);
-        return;
-    }
     if ([self isBeingReplacedIn]) {
         completionHandler([NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]);
         return;
@@ -1466,7 +1470,8 @@ withDarkColors = NO;
 	if (theFileName == nil)
 		return NO;  // this line was YES, but that broke Apple's Resume feature for Untitled Documents
 	// An Illustrator file is never read as a source, whatever the settings: it is shown as a PDF or not opened.
-	else if ([TSDocument isIllustratorPath: theFileName])
+	// One shown as a PDF stays so when it is renamed.
+	else if ([self isIllustratorPreview] || [TSDocument isIllustratorPath: theFileName])
 		return YES;
 	// A document opened for editing while an external editor is used ("Open for Editing...",
 	// TeXShop's own files) has read its source, and reads it again when it changes on disk.
@@ -8858,7 +8863,8 @@ if (! useFullSplitWindow) {
     self.externalPDFPendingSignature = nil;
     self.externalPDFFailedSignature = nil;
     if (![self externalPDFObservationEnabled]) return;
-    if (!self.externalPDFLoadedSignature) {
+    // An Illustrator file read from a copy has not been compared with its file: the first check does.
+    if (!self.externalPDFLoadedSignature && ![self illustratorShownUnconfirmed]) {
         NSString *path = [self externalPDFPath], *changeTime = nil;
         NSString *signature = TSExternalPDFState(path, &changeTime);
         // A file changed since the PDF on display was read, as one with a password that was not
@@ -8900,6 +8906,7 @@ if (! useFullSplitWindow) {
 - (void)acceptExternalPDFAtPath:(NSString *)path signature:(NSString *)signature changeTime:(NSString *)changeTime
                         document:(PDFDocument *)document
 {
+    [self setIllustratorShownUnconfirmed:NO];
     self.externalPDFLoadedSignature = signature;
     self.externalPDFLoadedChangeTime = changeTime;
     self.externalPDFLoadedContent = signature && changeTime ?
@@ -9105,9 +9112,13 @@ if (! useFullSplitWindow) {
 	NSString		*pdfPath = [self previewPDFPath];
 	BOOL			read = NO;
 
+	[self setIllustratorRefreshError: 0];
 	if (! [[NSFileManager defaultManager] fileExistsAtPath: pdfPath]) {
-		if ([self isIllustratorPreview] && interactive)
-			NSBeep();
+		if ([self isIllustratorPreview]) {
+			[self setIllustratorRefreshError: fnfErr];
+			if (interactive)
+				NSBeep();
+		}
 		return NO;
 	}
 	// Typesetting that will replace the PDF runs: it is not read now, and it stays locked (Issue #92).
@@ -9128,8 +9139,11 @@ if (! useFullSplitWindow) {
 		if ([self isIllustratorPreview]) {
 			checked = [self readIllustratorPDFAtPath: pdfPath signature: &checkedSignature changeTime: &checkedChangeTime];
 			readable = checked != nil;
-			if (! readable && interactive)
-				NSBeep();
+			if (! readable) {
+				[self setIllustratorRefreshError: errAECorruptData];
+				if (interactive)
+					NSBeep();
+			}
 		} else {
 			tempRep = (NSPDFImageRep *)[NSPDFImageRep imageRepWithContentsOfFile: pdfPath];
 			readable = tempRep != nil && [tempRep pageCount] > 0;
@@ -9636,8 +9650,40 @@ if (! useFullSplitWindow) {
 	}
 	if (! TSIsIllustratorPath(illustratorURL.path))
 		return NO;
-	*result = [self readIllustratorFileAtURL: illustratorURL openedURL: absoluteURL error: outError];
+	// The name tells an Illustrator file; what is shown is the file read. Read from a copy (a restore),
+	// the original is not taken for what is shown: the first observation compares it.
+	NSStringEncoding unusedEncoding;
+	if (! [illustratorURL isEqual: absoluteURL])
+		[[TSDocumentController sharedDocumentController] takeEncoding: &unusedEncoding chosenForURL: illustratorURL];
+	*result = [self readIllustratorFileAtURL: absoluteURL error: outError];
+	if (*result && ! [illustratorURL isEqual: absoluteURL]) {
+		_illustratorShownUnconfirmed = YES;
+		_illustratorSignature = nil;
+		_illustratorChangeTime = nil;
+	}
 	return YES;
+}
+
+// Why the PDF of an Illustrator file shown as a PDF was last not read again: fnfErr (missing),
+// errAECorruptData (not a PDF with pages), or 0.
+- (NSInteger) illustratorRefreshError
+{
+	return _illustratorRefreshError;
+}
+
+- (void) setIllustratorRefreshError: (NSInteger)error
+{
+	_illustratorRefreshError = error;
+}
+
+- (BOOL) illustratorShownUnconfirmed
+{
+	return _illustratorShownUnconfirmed;
+}
+
+- (void) setIllustratorShownUnconfirmed: (BOOL)unconfirmed
+{
+	_illustratorShownUnconfirmed = unconfirmed;
 }
 
 // An Illustrator file shown as a PDF follows its file when it moves: what was being checked at the former
@@ -9748,13 +9794,11 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 // reads it. The PDF read is the one shown. It is read as the Preview reads a PDF opened by itself, from a
 // private clone when its file is checked against changes. The file itself is read, not a copy AppKit restores
 // from, as such a document never saves one.
-- (BOOL) readIllustratorFileAtURL: (NSURL *)url openedURL: (NSURL *)openedURL error: (NSError **)outError
+- (BOOL) readIllustratorFileAtURL: (NSURL *)url error: (NSError **)outError
 {
 	// An encoding chosen in the Open dialog is not used, nor kept for another document.
 	NSStringEncoding unusedEncoding;
-	[[TSDocumentController sharedDocumentController] takeEncoding: &unusedEncoding chosenForURL: openedURL];
-	if (! [url isEqual: openedURL])
-		[[TSDocumentController sharedDocumentController] takeEncoding: &unusedEncoding chosenForURL: url];
+	[[TSDocumentController sharedDocumentController] takeEncoding: &unusedEncoding chosenForURL: url];
 	NSString *path = url.path;
 	char head[5];
 	size_t length = 0;
@@ -11404,6 +11448,9 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
  // Johnson provided the following fix. The fix tries to trash the file, but if there is an error, it completely removes the file.
     
          
+        // An original of an Illustrator file shown as a PDF, or a folder holding one, may be one now.
+        if ([TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: anObject]])
+            continue;
         NSError *err;
         [[NSFileManager defaultManager] trashItemAtURL: [NSURL fileURLWithPath:anObject] resultingItemURL: nil error:&err];
         (err.code==NSFeatureUnsupportedError && [[NSFileManager defaultManager] removeItemAtPath:anObject error:nil]);
@@ -13199,8 +13246,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
         return YES;
     if ([[shared pdfKitView] hasSelectionToShare])
         return YES;
-    NSString *path = shared.fileURL.path;
-    return path != nil && [[NSFileManager defaultManager] fileExistsAtPath: path];
+    return TSIllustratorIsFile(shared.fileURL);
 }
 
 // What the Preview of an Illustrator file shown as a PDF shares: an image of the selection, or the file
@@ -13218,7 +13264,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
         return @[image];
     }
     NSURL *url = shared.fileURL;
-    if (url == nil || ! [[NSFileManager defaultManager] fileExistsAtPath: url.path])
+    if (! TSIllustratorIsFile(url))
         return nil;
     return @[url];
 }
