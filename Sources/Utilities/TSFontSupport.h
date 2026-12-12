@@ -52,11 +52,14 @@ static inline NSFont * _Nullable TSArchivedFont(id _Nullable data)
 // settings relies on NSArchiver bringing such a font back, which is checked on each update of macOS
 // (Documentation/macOS-resources.md).
 
-// A size of the source font: 12 for one that is not finite, otherwise kept between 1 and 288 (the largest size the
-// Font panel lists). Reading the settings and saving from the Font panel both use it.
+// The size of the default source font: that of new users, and the one Restore Default in Settings gives.
+static const CGFloat TSDefaultDocumentFontSize = 13.0;
+
+// A size of the source font: the default size for one that is not finite, otherwise kept between 1 and 288 (the
+// largest size the Font panel lists). Reading the settings and saving from the Font panel both use it.
 static inline CGFloat TSDocumentFontSize(CGFloat size)
 {
-    if (!isfinite(size)) return 12.0;
+    if (!isfinite(size)) return TSDefaultDocumentFontSize;
     return MIN(MAX(size, 1.0), 288.0);
 }
 
@@ -111,7 +114,7 @@ static inline NSFont *TSUsableDocumentFont(id _Nullable data)
         if (size == saved.pointSize) return saved;
         return [NSFont fontWithDescriptor:saved.fontDescriptor size:size] ?: TSDefaultDocumentFont(size);
     }
-    return TSDefaultDocumentFont(saved != nil ? saved.pointSize : 12.0);
+    return TSDefaultDocumentFont(saved != nil ? saved.pointSize : TSDefaultDocumentFontSize);
 }
 
 // The name of `font` in Settings: "SF Mono" and its face for the monospaced system font, whose own display name

@@ -90,7 +90,7 @@ static const NSSize TSThemePreviewInset = {12, 10};
 {
     // The source font at its own size, which changes how a theme looks, up to a size at which the sample still reads
     // as a whole.
-    NSFont *source = style.font ?: TSDefaultDocumentFont(12.0);
+    NSFont *source = style.font ?: TSDefaultDocumentFont(TSDefaultDocumentFontSize);
     CGFloat largest = self.largestFontSize;
     NSFont *font = source.pointSize > largest ? [NSFont fontWithDescriptor:source.fontDescriptor size:largest] ?: source : source;
     NSColor *textColor = style.textColor ?: NSColor.textColor;

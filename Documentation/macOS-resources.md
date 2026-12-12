@@ -226,10 +226,10 @@ The font itself comes from a public method. What is not documented is how it beh
 
 When something fails, TeXShop does this; the settings are not changed:
 
-- A saved font that does not come back (missing or damaged settings) gives the source the default font at 12 points.
+- A saved font that does not come back (missing or damaged settings) gives the source the default font at 13 points.
 - A saved font that comes back but cannot be used (neither listed by the Font panel nor SF Mono) gives the source
   the default font at the size that came back, kept to 1-288 points.
-- A saved font that comes back at a size that is not finite gives the default font at 12 points.
+- A saved font that comes back at a size that is not finite gives the default font at 13 points.
 - The default font is SF Mono. Only if AppKit gives no monospaced system font is it Menlo (or the user's fixed-pitch
   font, then the user font).
 - If the Font panel no longer sends size changes for SF Mono, the source keeps its size, and the user can choose
@@ -257,21 +257,22 @@ python3 Tests/run-default-source-font.py
 ```
 
 (on a Mac with Xcode), start a copy of TeXShop with its own bundle identifier and no settings, and check that it
-saved SF Mono at 12 points (the new user). Then check the Font panel by hand in that copy:
+saved SF Mono at 13 points (the new user). Then check the Font panel by hand in that copy:
 
-1. In Settings > Editor, the row shows "SF Mono Regular - 12" and Restore Default is dimmed.
-2. Press Set... and choose Menlo in the Font panel: the row shows Menlo and Restore Default can be pressed.
-3. Press Restore Default with the Font panel open: the row shows SF Mono Regular at the size Menlo had (for example
-   "SF Mono Regular - 12" when Menlo was 12), the button is dimmed, and the panel shows that size.
+1. In Settings > Editor, the row shows "SF Mono Regular - 13" and Restore Default is dimmed.
+2. Press Set... and choose Menlo 18 in the Font panel: the row shows "Menlo Regular - 18" and Restore Default can be
+   pressed.
+3. Press Restore Default with the Font panel open: the row shows "SF Mono Regular - 13", the button is dimmed, and
+   the panel shows 13.
 4. In the Font panel change the size from the list of sizes, then by typing a size and Return: each time the row
-   shows SF Mono at the new size, and Restore Default stays dimmed.
+   shows SF Mono at the new size, and Restore Default can be pressed (it gives 13 again).
 5. Make it bold in the Font panel (from macOS 26, Bold is in the menu of the panel's ≫ button): the row shows
    "SF Mono Semibold" (or the bold face of that version) and Restore Default can be pressed. The panels of macOS 14
    and 15 have no way to make SF Mono bold, as they do not list it.
 
 If the panel does not change the size (step 4), record it as failed: the source keeps its size.
 
-| macOS | Script | New user gets SF Mono 12 | Font panel by hand | Checked |
+| macOS | Script | New user gets SF Mono (12 points until 2026-12-12, 13 since) | Font panel by hand | Checked |
 | --- | --- | --- | --- | --- |
 | 14.6.1 | pass | yes | steps 1–4 pass (Helvetica in step 2); step 5 not possible | 2026-12-12 |
 | 15.6.1 | pass | yes | steps 1–4 pass (Helvetica in step 2); step 5 not possible | 2026-12-12 |

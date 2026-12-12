@@ -107,12 +107,12 @@ int main(int argc, char **argv) { @autoreleasepool {
         REQUIRE(tex.texCharacter == (b ? 0x00A5 : '\\') && tex.colorsExpl3 == b && tex.makesAtLetter == !b && tex.colorsIndex == b && tex.colorsFootnote == !b);
     }
 
-    // The source font, or the default source font (the monospaced system font) of 12 points.
+    // The source font, or the default source font (the monospaced system font) of 13 points.
     NSFont *source = [NSFont fontWithName:@"Menlo-Regular" size:15];
     [defaults setObject:[NSArchiver archivedDataWithRootObject:source] forKey:DocumentFontKey];
     REQUIRE([TSAdvancedFindFieldStyle.provider(NO).font isEqual:source]);
     [defaults removeObjectForKey:DocumentFontKey];
-    REQUIRE([TSAdvancedFindFieldStyle.provider(NO).font isEqual:[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular]]);
+    REQUIRE([TSAdvancedFindFieldStyle.provider(NO).font isEqual:[NSFont monospacedSystemFontOfSize:13 weight:NSFontWeightRegular]]);
 
     // The fields follow the themes, syntax coloring, expl3 and \makeatletter, the source font, and the accent color.
     __block NSUInteger changes = 0;
