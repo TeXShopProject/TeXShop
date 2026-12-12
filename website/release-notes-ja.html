@@ -25,7 +25,7 @@
     </header>
     <main class="archive-content release-notes">
         <h1>変更履歴</h1>
-<nav class="release-notes-contents" aria-label="目次"><ul><li><a href="#v6.01">TeXShop 6.01</a><ul><li><a href="#v6.01-preview">プレビュー</a></li><li><a href="#v6.01-toolbar">ツールバー</a></li><li><a href="#v6.01-source">ソース</a></li><li><a href="#v6.01-fixes-preview">不具合の修正：プレビュー</a></li><li><a href="#v6.01-fixes-macros">不具合の修正：マクロ</a></li><li><a href="#v6.01-fixes-programs">不具合の修正：タイプセットとほかのプログラム</a></li></ul></li><li><a href="#v6.00">TeXShop 6.00</a><ul><li><a href="#v6.00-main-changes">主な変更</a></li><li><a href="#v6.00-advanced-find-panel">詳細検索パネル</a></li><li><a href="#v6.00-latex-aware-spell-checking">LaTeXの構文を考慮するスペルチェック</a></li><li><a href="#v6.00-preview">プレビュー</a></li><li><a href="#v6.00-editing">編集</a></li><li><a href="#v6.00-settings-window">設定画面</a></li><li><a href="#v6.00-app-icon-and-appearance">アプリのアイコンと見た目</a></li><li><a href="#v6.00-changes-in-behavior-from-earlier-versions">以前の版から変わった動き</a></li><li><a href="#v6.00-fixes-typesetting-and-the-console">不具合の修正：タイプセットとコンソール</a></li><li><a href="#v6.00-fixes-preview">不具合の修正：プレビュー</a></li><li><a href="#v6.00-fixes-opening-and-saving-documents">不具合の修正：書類の読み書き</a></li><li><a href="#v6.00-fixes-editing-and-other">不具合の修正：編集とその他</a></li><li><a href="#v6.00-manual-help-and-bundled-tools">マニュアル・ヘルプ・同梱ツール</a></li></ul></li><li><a href="#v5.59">TeXShop 5.59</a></li></ul></nav>
+<nav class="release-notes-contents" aria-label="目次"><ul><li><a href="#v6.01">TeXShop 6.01</a><ul><li><a href="#v6.01-preview">プレビュー</a></li><li><a href="#v6.01-toolbar">ツールバー</a></li><li><a href="#v6.01-latex-panel">LaTeXパネル</a></li><li><a href="#v6.01-source">ソース</a></li><li><a href="#v6.01-fixes-preview">不具合の修正：プレビュー</a></li><li><a href="#v6.01-fixes-macros">不具合の修正：マクロ</a></li><li><a href="#v6.01-fixes-programs">不具合の修正：タイプセットとほかのプログラム</a></li></ul></li><li><a href="#v6.00">TeXShop 6.00</a><ul><li><a href="#v6.00-main-changes">主な変更</a></li><li><a href="#v6.00-advanced-find-panel">詳細検索パネル</a></li><li><a href="#v6.00-latex-aware-spell-checking">LaTeXの構文を考慮するスペルチェック</a></li><li><a href="#v6.00-preview">プレビュー</a></li><li><a href="#v6.00-editing">編集</a></li><li><a href="#v6.00-settings-window">設定画面</a></li><li><a href="#v6.00-app-icon-and-appearance">アプリのアイコンと見た目</a></li><li><a href="#v6.00-changes-in-behavior-from-earlier-versions">以前の版から変わった動き</a></li><li><a href="#v6.00-fixes-typesetting-and-the-console">不具合の修正：タイプセットとコンソール</a></li><li><a href="#v6.00-fixes-preview">不具合の修正：プレビュー</a></li><li><a href="#v6.00-fixes-opening-and-saving-documents">不具合の修正：書類の読み書き</a></li><li><a href="#v6.00-fixes-editing-and-other">不具合の修正：編集とその他</a></li><li><a href="#v6.00-manual-help-and-bundled-tools">マニュアル・ヘルプ・同梱ツール</a></li></ul></li><li><a href="#v5.59">TeXShop 5.59</a></li></ul></nav>
         <article id="v6.01"><h2>TeXShop 6.01</h2><p class="release-date">準備中 · <a href="https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-beta.2">beta 2 を試す</a></p>
 <h3 id="v6.01-preview">プレビュー</h3>
 <ul>
@@ -37,6 +37,10 @@
 <h3 id="v6.01-toolbar">ツールバー</h3>
 <ul>
 <li><a href="https://github.com/quark67">quark67</a>氏の提案により、ツールバーのplain TeX、LaTeX、BibTeX、MakeIndex、MetaPost、MetaFontのボタンがRetinaディスプレイでもぼやけずに表示されるようになりました。文字はサンセリフ体になり、ダークモードでは明るい色で表示されます（<a href="https://github.com/TeXShopProject/TeXShop/issues/98">#98</a>）。</li>
+</ul>
+<h3 id="v6.01-latex-panel">LaTeXパネル</h3>
+<ul>
+<li><a href="https://github.com/quark67">quark67</a>氏の提案により、LaTeXパネルの「数学記号」「記号」「ギリシャ文字」のボタンがRetinaディスプレイでもぼやけずに表示され、入力されるものをTeXで組んだとおりの形で示すようになりました。ダークモードでは明るい色で表示されます。\epsilonと\varepsilon、\vartheta、\varrho、\varsigmaがほかの文字で表示されることも、\checkが\breveの形で表示されることもなくなり、\{から\Bigg\{までの括弧は「b{」のような略記ではなく実際の大きさで表示されます（<a href="https://github.com/TeXShopProject/TeXShop/issues/100">#100</a>）。</li>
 </ul>
 <h3 id="v6.01-source">ソース</h3>
 <ul>
