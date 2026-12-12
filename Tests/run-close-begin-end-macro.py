@@ -7,9 +7,12 @@ insertion point the result must be the environment to close, whether it is alrea
 \\end{...} goes and with which indentation and line breaks:
 
 - \\begin/\\end pairs are matched by name, with case; an \\end closes the environments opened inside its own;
-- comments are skipped, but \\% is not a comment and \\\\% is one; an insertion point inside a comment does not see
-  the rest of its line;
-- \\verb|...| and the text of verbatim, lstlisting and the like are not read; inside one, its own \\end closes it;
+- the text is read once with a mark at the insertion point, so that a comment, \\verb|...| or verbatim text around the
+  insertion point is one piece: comments are skipped, but \\% is not a comment and \\\\% is one; in a comment or in
+  \\verb|...| the \\end goes after the line; \\verb|...| and the text of verbatim, lstlisting and the like are not
+  read; inside one, its own \\end closes it; \\end{comment} counts only at the start of a line;
+- below the insertion point, an \\end closes environments by name as above it does: the environment is already closed
+  when its own \\end closes it, not when the \\end of one around it does;
 - offsets count UTF-16 units, as TeXShop's offset of the selection does, so an emoji before the insertion point
   does not move it; the insertion point moves back to the start of its word; CR and CRLF break lines.
 
@@ -29,19 +32,17 @@ ROOT = Path(__file__).resolve().parents[1]
 MACROS = ROOT / 'Resources/TeXShop/Macros/Macros_Latex.plist'
 MUTATIONS = {
     'ignore-case': ('\tconsidering case\n\t\treturn my find_environment_considering_case', '\tignoring case\n\t\treturn my find_environment_considering_case'),
-    'percent-escape-ignored': ('set the_pattern to "\\\\\\\\[\\\\\\\\%]" & ¬', 'set the_pattern to "\\\\\\\\[\\\\\\\\]" & ¬'),
-    'comments-kept': ('"|%[^\\\\n\\\\r]*" & ¬', '"|%(?!)" & ¬'),
-    'verbatim-read': ('withTemplate:"$2$4"', 'withTemplate:"$0"'),
-    'verb-read': ('"|\\\\\\\\verb\\\\*?([^a-zA-Z\\\\s*])[^\\\\n\\\\r]*?(?:\\\\1|$)" & ¬', '"|\\\\\\\\verb\\\\*?([^a-zA-Z\\\\s*])(?!)" & ¬'),
-    'end-pops-top': ('if item 1 of item i of stored\'s open_environments is env_name then', 'if true then'),
+    'comments-kept': ('|(%)[^\\\\n\\\\r\\\\x{1C}]*(\\\\x{1C})?[^\\\\n\\\\r]*', '|(%)(?!)(\\\\x{1C})?'),
+    'verbatim-read': ('"$1$4$7$13$18$20" & field & "$8$14$19"', '"$1$4$7$18$20" & field & "$8$19"'),
+    'end-pops-top': ('if item 1 of item i of the_store\'s open_environments is env_name then return i', 'return i'),
     'no-word-start': ('\t\t\t\tset cursor to cursor - 1\n', '\t\t\t\texit repeat\n'),
     'no-indent': ('\tset closing to indent_text & "\\\\end{"', '\tset closing to "\\\\end{"'),
-    'comment-line-read': ('\t\tif my ends_in_comment(text_before) then', '\t\tif false then'),
-    'nested-after-ignored': ('\t\t\t\tset depth to depth + 1', '\t\t\t\tset depth to depth'),
-    # The closer found below overwrites the indentation (a tab-indented \\begin lost its indentation, as in the first revision).
-    'indentation-overwritten': ('\t\t\tset {is_begin, env_name} to items 1 thru 2 of item m of stored\'s found_matches',
-                                '\t\t\tset {is_begin, env_name, indent_text} to item m of stored\'s found_matches'),
-    'verbatim-end-anywhere': ('\tif environment_name is in verbatim_names then', '\tif false then'),
+    'comment-not-after-line': ('\t\t\tset after_line to (entry_kind is not (character id 28))', '\t\t\tset after_line to false'),
+    'outer-end-closes': ('\t\t\t\tset already_closed to (i = target_index)', '\t\t\t\tset already_closed to true'),
+    'after-by-depth': ('\t\t\tif reached and i > 0 and i <= target_index then', '\t\t\tif reached and i > 0 and i = (count of stored\'s open_environments) then'),
+    'comment-end-anywhere': ('(?:(?!^[ \\\\t\\\\x{1C}]*\\\\\\\\end\\\\s*\\\\{comment\\\\})', '(?:(?![ \\\\t\\\\x{1C}]*\\\\\\\\end\\\\s*\\\\{comment\\\\})'),
+    'control-characters-kept': ('withTemplate:" "\n', 'withTemplate:"$0"\n'),
+    'verbatim-end-anywhere': ('\t\t\t\tset already_closed to (end_text is not "")', '\t\t\t\tset already_closed to false'),
 }
 
 
@@ -123,8 +124,25 @@ CASES = [
     ('closer is another', '\\begin{a}\n\\begin{b}\nx\n', '\\end{a}\n', ('b', False, '\\begin{a}\n\\begin{b}\nx\n', '\\end{b}\n')),
     ('closer in a comment', '\\begin{a}\nx\n', '% \\end{a}\n', ('a', False, '\\begin{a}\nx\n', '\\end{a}\n')),
     ('closer in verbatim', '\\begin{a}\nx\n', '\\begin{verbatim}\n\\end{a}\n\\end{verbatim}\n', ('a', False, '\\begin{a}\nx\n', '\\end{a}\n')),
-    ('in a comment', '\\begin{a}\n% note ', '\\end{a}\nmore\n', ('a', False, '\\begin{a}\n% note ', '\n\\end{a}\n')),
-    ('in a comment, closed below', '\\begin{a}\n% note ', '\\end{b}\n\\end{a}\n', ('a', True, '\\begin{a}\n% note ', '\n\\end{a}\n')),
+    # In a comment, \\end goes after the line, so that the rest of the comment stays a comment.
+    ('in a comment', '\\begin{a}\n% note ', '\\end{a}\nmore\n', ('a', False, '\\begin{a}\n% note \\end{a}', '\n\\end{a}')),
+    ('in a comment, closed below', '\\begin{a}\n% note ', '\\end{b}\n\\end{a}\n', ('a', True, '\\begin{a}\n% note \\end{b}', '\n\\end{a}')),
+    ('in a comment before a command', '\\begin{quote}\n% note ', '\\section{draft}\n',
+     ('quote', False, '\\begin{quote}\n% note \\section{draft}', '\n\\end{quote}')),
+    ('in a comment at the end', '\\begin{quote}\n% note ', 'more', ('quote', False, '\\begin{quote}\n% note more', '\n\\end{quote}')),
+    ('percent in verb before the closer', '\\begin{quote}\n\\verb|50%| ', '\\end{quote}\n',
+     ('quote', True, '\\begin{quote}\n\\verb|50%| ', '\n\\end{quote}\n')),
+    ('in verb', '\\begin{quote}\n\\verb|sample ', '\\end{quote}| text\n',
+     ('quote', False, '\\begin{quote}\n\\verb|sample \\end{quote}| text', '\n\\end{quote}')),
+    ('comment text, end only at line start', '\\begin{comment}\nexample: \\end{comment}\n\\begin{draft}\n', '\\end{comment}\n',
+     ('comment', True, '\\begin{comment}\nexample: \\end{comment}\n\\begin{draft}\n', '\\end{comment}\n')),
+    ('comment text skipped', '\\begin{a}\n\\begin{comment}\n\\begin{b}\n  \\end{comment}\n', '',
+     ('a', False, '\\begin{a}\n\\begin{comment}\n\\begin{b}\n  \\end{comment}\n', '\\end{a}')),
+    ('closer after an unknown end', '\\begin{quote}\nx\n', '\\end{other}\n\\end{quote}\n', ('quote', True, '\\begin{quote}\nx\n', '\\end{quote}\n')),
+    ('closer after an unclosed begin', '\\begin{quote}\nx\n', '\\begin{itemize}\n\\end{quote}\n', ('quote', True, '\\begin{quote}\nx\n', '\\end{quote}\n')),
+    ('closer of an outer one', '\\begin{a}\n\\begin{b}\nx\n', '\\end{a}\n\\end{b}\n', ('b', False, '\\begin{a}\n\\begin{b}\nx\n', '\\end{b}\n')),
+    ('no indentation after verb', '\\verb|x|  \\begin{quote}\ntext\n', '', ('quote', False, '\\verb|x|  \\begin{quote}\ntext\n', '\\end{quote}')),
+    ('control characters in the text', '\\begin{a}\nx\x1f\x1c\x1d\x1e y\n\\begin{b}\n', '', ('b', False, '\\begin{a}\nx\x1f\x1c\x1d\x1e y\n\\begin{b}\n', '\\end{b}')),
     ('after an escaped percent', '\\begin{a}\n50\\% ', '\\end{a}\n', ('a', True, '\\begin{a}\n50\\% ', '\n\\end{a}\n')),
     ('emoji', '\U0001F600\\begin{a}\n\U0001F600\U0001F600 wo', 'rd\n', ('a', False, '\U0001F600\\begin{a}\n\U0001F600\U0001F600 ', '\n\\end{a}\n')),
     ('Japanese', '\\begin{定理}\n本文　です', '', ('定理', False, '\\begin{定理}\n本文　です', '\n\\end{定理}')),
@@ -181,7 +199,7 @@ def check(macro, tmp, timing=False):
         seconds = time.monotonic() - start
         if result.stdout.strip().split('\t')[:2] != ['document', 'closed']:
             failures.append('long document: %r %s' % (result.stdout, result.stderr))
-        print('long document (%d characters, 6,001 environments): %.2f s' % (u16(before), seconds))
+        print('long document (%d characters, 4,001 environments and 2,000 in comments): %.2f s' % (u16(before), seconds))
         if seconds > 10:
             failures.append('long document took %.1f s' % seconds)
     return failures

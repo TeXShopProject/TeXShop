@@ -787,9 +787,10 @@ end tell</string>
 -- Runs in "direct" mode (no ScriptRunner); the text is read with the Foundation framework.
 --
 -- Comments are skipped (but \% is not a comment), and so are \verb|...| and the text of
--- verbatim, lstlisting, minted and the like. \begin/\end pairs are matched by name,
+-- verbatim, lstlisting, minted, comment and the like. \begin/\end pairs are matched by name,
 -- \end{...} gets the indentation of its \begin line, and you are warned
--- if the environment is already closed further down.
+-- if the environment is already closed further down. In a comment or in \verb|...|,
+-- \end{...} goes on a new line after it.
 
 use AppleScript version "2.4"
 use framework "Foundation"
@@ -799,7 +800,8 @@ use scripting additions
 property speak_messages : false
 
 -- Environments whose text is not read as LaTeX: only their \end{...} closes them.
-property verbatim_names : {"verbatim", "verbatim*", "Verbatim", "Verbatim*", "BVerbatim", "LVerbatim", "lstlisting", "minted", "comment", "filecontents", "filecontents*"}
+-- (comment is one too; its \end{comment} counts only at the start of a line.)
+property verbatim_names : {"verbatim", "verbatim*", "Verbatim", "Verbatim*", "BVerbatim", "LVerbatim", "lstlisting", "minted", "filecontents", "filecontents*"}
 
 tell application "TeXShop"
 	set the_doc to the front document
@@ -863,82 +865,85 @@ on find_environment_considering_case(the_text, cursor)
 	end if
 	if cursor = 0 then return {status:"start"}
 
-	set text_before to whole_text's substringToIndex:cursor
-	set text_after to whole_text's substringFromIndex:cursor
-
-	-- The environments still open at the insertion point, innermost last: {name, indentation}.
+	-- The whole text is read once, with a mark at the insertion point, so that a comment, \verb|...|
+	-- or verbatim text around the insertion point is read as one piece.
 	-- The lists are kept in a script object: AppleScript reads long lists of a handler slowly.
 	script stored
-		property found_matches : {}
+		property entries : {}
 		property open_environments : {}
 	end script
-	set stored's found_matches to my environment_matches(my without_comments(text_before))
-	repeat with m from 1 to count of stored's found_matches
-		set {is_begin, env_name, indent_text} to item m of stored's found_matches
-		if is_begin then
-			set end of stored's open_environments to {env_name, indent_text}
-		else
-			-- \end{name} closes the innermost environment of that name, and those opened inside it.
-			repeat with i from (count of stored's open_environments) to 1 by -1
-				if item 1 of item i of stored's open_environments is env_name then
-					if i = 1 then
-						set stored's open_environments to {}
-					else
-						set stored's open_environments to items 1 thru (i - 1) of stored's open_environments
-					end if
-					exit repeat
-				end if
-			end repeat
-		end if
-	end repeat
-	if stored's open_environments is {} then return {status:"none"}
-	set {environment_name, indent_text} to last item of stored's open_environments
-
-	-- Is the environment already closed further down?
+	set stored's entries to my read_entries(whole_text, cursor)
+	set target_index to 0
+	set reached to false
 	set already_closed to false
-	if environment_name is in verbatim_names then
-		-- Inside verbatim text, the first \end{name} closes it.
-		set end_pattern to "\\\\end\\s*\\{" &amp; ((current application's NSRegularExpression's escapedPatternForString:environment_name) as text) &amp; "\\}"
-		set end_expression to current application's NSRegularExpression's regularExpressionWithPattern:end_pattern options:0 |error|:(missing value)
-		set already_closed to ((end_expression's numberOfMatchesInString:text_after options:0 range:{0, text_after's |length|()}) as integer) &gt; 0
-	else
-		-- If the insertion point is in a comment, the rest of its line is part of the comment.
-		if my ends_in_comment(text_before) then
-			set line_end to (text_after's rangeOfCharacterFromSet:(current application's NSCharacterSet's newlineCharacterSet()))
-			if (location of line_end) = current application's NSNotFound then
-				set text_after to current application's NSString's stringWithString:""
-			else
-				set text_after to text_after's substringFromIndex:(location of line_end)
-			end if
-		end if
-		set depth to 0
-		set stored's found_matches to my environment_matches(my without_comments(text_after))
-		repeat with m from 1 to count of stored's found_matches
-			set {is_begin, env_name} to items 1 thru 2 of item m of stored's found_matches
-			if is_begin then
-				set depth to depth + 1
-			else if depth &gt; 0 then
-				set depth to depth - 1
-			else
-				set already_closed to (env_name is environment_name)
+	set after_line to false
+	repeat with k from 1 to count of stored's entries
+		set {entry_kind, env_name, indent_text, mark, end_text} to item k of stored's entries
+		if entry_kind is "begin" then
+			set end of stored's open_environments to {env_name, indent_text}
+		else if entry_kind is "end" then
+			-- \end{name} closes the innermost environment of that name, and those opened inside it.
+			set i to my innermost_index(stored, env_name)
+			if reached and i &gt; 0 and i &lt;= target_index then
+				-- Below the insertion point: the environment is closed by its own \end, or by the end of one around it.
+				set already_closed to (i = target_index)
 				exit repeat
 			end if
-		end repeat
+			if i &gt; 0 then my keep_first(stored, i - 1)
+		else if not reached and mark is not "" then
+			set reached to true
+			if entry_kind is "\\begin" then
+				-- In verbatim text: its own \end closes it.
+				set end of stored's open_environments to {env_name, indent_text}
+				set target_index to count of stored's open_environments
+				set already_closed to (end_text is not "")
+				exit repeat
+			end if
+			-- In a comment or in \verb|...|: \end{...} goes after the line.
+			set after_line to (entry_kind is not (character id 28))
+			set target_index to count of stored's open_environments
+			if target_index = 0 then return {status:"none"}
+		end if
+	end repeat
+	if target_index = 0 then return {status:"none"}
+	set {environment_name, indent_text} to item target_index of stored's open_environments
+
+	set insertion to cursor
+	if after_line then
+		set line_end to whole_text's rangeOfCharacterFromSet:(current application's NSCharacterSet's newlineCharacterSet()) ¬
+			options:0 range:{cursor, text_length - cursor}
+		set line_end_location to location of line_end
+		if line_end_location &lt; text_length then
+			set insertion to line_end_location as integer
+		else
+			-- Not found (NSNotFound): the line runs to the end of the text.
+			set insertion to text_length
+		end if
 	end if
 
 	-- Decide which line breaks are needed around \end{...}.
-	set at_line_start to my is_line_break(whole_text's characterAtIndex:(cursor - 1))
+	set at_line_start to my is_line_break(whole_text's characterAtIndex:(insertion - 1))
 	set at_line_end to true
-	if cursor &lt; text_length then set at_line_end to my is_line_break(whole_text's characterAtIndex:cursor)
+	if insertion &lt; text_length then set at_line_end to my is_line_break(whole_text's characterAtIndex:insertion)
 	set closing to indent_text &amp; "\\end{" &amp; environment_name &amp; "}"
 	if not at_line_start then set closing to linefeed &amp; closing
 	if not at_line_end then set closing to closing &amp; linefeed
-	return {status:"found", environment:environment_name, closed:already_closed, insertion:cursor, closing:closing}
+	return {status:"found", environment:environment_name, closed:already_closed, insertion:insertion, closing:closing}
 end find_environment_considering_case
 
--- the_text (an NSString) without comments, \verb|...|, \\ and \%, and with the text of verbatim-like
--- environments taken out: their \begin{...} and \end{...} stay.
-on without_comments(the_text)
+-- The entries of the_text (an NSString) with a mark (character id 28) at offset cursor, in order:
+-- {kind, name, indentation, mark, end}. kind is "begin" or "end" for \begin{name} and \end{name},
+-- "\\begin" for verbatim text (end is its \end, or "" when it is not closed), "%" for a comment,
+-- "\\verb" for \verb|...|, or the mark itself. Comments and \verb|...| are listed only when the mark
+-- is in them; mark is the mark when it is in the entry. Indentation is the spaces and tabs before
+-- \begin when nothing else comes before it on its line. Foundation writes the entries alone into
+-- one string, which is split here, so that long documents are read quickly.
+on read_entries(the_text, cursor)
+	set whole_range to {0, the_text's |length|()}
+	-- Characters 28 to 31 of the text itself are read as spaces: the entries are written with them.
+	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:"[\\x{1C}-\\x{1F}]" options:0 |error|:(missing value)
+	set marked to the_expression's stringByReplacingMatchesInString:the_text options:0 range:whole_range withTemplate:" "
+	set marked to marked's stringByReplacingCharactersInRange:{cursor, 0} withString:(character id 28)
 	set names to {}
 	repeat with a_name in verbatim_names
 		set end of names to (current application's NSRegularExpression's escapedPatternForString:(contents of a_name)) as text
@@ -947,55 +952,48 @@ on without_comments(the_text)
 	set AppleScript's text item delimiters to "|"
 	set name_pattern to names as text
 	set AppleScript's text item delimiters to saved_delimiters
-	set the_pattern to "\\\\[\\\\%]" &amp; ¬
-		"|\\\\verb\\*?([^a-zA-Z\\s*])[^\\n\\r]*?(?:\\1|$)" &amp; ¬
-		"|%[^\\n\\r]*" &amp; ¬
-		"|(\\\\begin\\s*\\{(" &amp; name_pattern &amp; ")\\})[\\s\\S]*?(\\\\end\\s*\\{\\3\\}|\\z)"
+	-- \\ and \%; \verb|...|; a comment; comment text; other verbatim text; \begin or \end; the mark.
+	set the_pattern to "\\\\[\\\\%]|(\\\\verb)\\*?([^a-zA-Z\\s*\\x{1C}])(?:(?!\\2)[^\\n\\r\\x{1C}])*(\\x{1C})?(?:(?!\\2)[^\\n\\r])*(?:\\2|$)|(%)[^\\n\\r\\x{1C}]*(\\x{1C})?[^\\n\\r]*|(^[ \\t]*)?(\\\\begin)\\s*\\{(comment)\\}(?:(?!^[ \\t\\x{1C}]*\\\\end\\s*\\{comment\\})(?:[^\\x{1C}]|(\\x{1C})))*(^[ \\t]*(\\x{1C})?[ \\t]*\\\\end\\s*\\{comment\\}|\\z)|(^[ \\t]*)?(\\\\begin)\\s*\\{(" &amp; name_pattern &amp; ")\\}(?:(?!\\\\end\\s*\\{\\14\\})[^\\x{1C}])*(\\x{1C})?[\\s\\S]*?(\\\\end\\s*\\{\\14\\}|\\z)|(^[ \\t]*)?\\\\(begin|end)\\s*\\{([^{}\\x{1C}]*)\\}|(\\x{1C})"
 	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:the_pattern ¬
 		options:(current application's NSRegularExpressionAnchorsMatchLines) |error|:(missing value)
-	return the_expression's stringByReplacingMatchesInString:the_text options:0 range:{0, the_text's |length|()} withTemplate:"$2$4"
-end without_comments
-
--- The \begin{...} and \end{...} of the_text (an NSString), in order: {true for \begin, name, indentation},
--- where indentation is the spaces and tabs before it when nothing else comes before it on its line.
--- Foundation writes them alone into one string, which is split here, so that long documents are read quickly.
-on environment_matches(the_text)
-	set entry_start to character id 31
-	set field_separator to character id 30
-	set entry_end to character id 29
-	-- Each \begin{...} and \end{...} becomes an entry: start, begin or end, name, indentation, end.
-	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:¬
-		"(^[ \\t]*)?\\\\(begin|end)\\s*\\{([^{}]*)\\}" ¬
-		options:(current application's NSRegularExpressionAnchorsMatchLines) |error|:(missing value)
-	set marked to the_expression's stringByReplacingMatchesInString:the_text options:0 range:{0, the_text's |length|()} ¬
-		withTemplate:(entry_start &amp; "$2" &amp; field_separator &amp; "$3" &amp; field_separator &amp; "$1" &amp; entry_end)
-	-- Everything else is removed.
-	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:¬
-		("(" &amp; entry_start &amp; "[^" &amp; entry_end &amp; "]*)" &amp; entry_end &amp; "|[^" &amp; entry_start &amp; "]+") options:0 |error|:(missing value)
+	set field to character id 30
+	set the_template to (character id 31) &amp; "$1$4$7$13$18$20" &amp; field &amp; "$8$14$19" &amp; field &amp; "$6$12$17" &amp; field &amp; ¬
+		"$3$5$9$11$15$20" &amp; field &amp; "$10$16" &amp; (character id 29)
+	set marked to the_expression's stringByReplacingMatchesInString:marked options:0 range:{0, marked's |length|()} withTemplate:the_template
+	-- Everything else is removed: the text between entries, \\, \%, and comments and \verb|...| without the mark.
+	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:"\\x{1F}(?:%|\\\\verb)?\\x{1E}\\x{1E}\\x{1E}\\x{1E}\\x{1D}|(\\x{1F}[^\\x{1D}]*)\\x{1D}|[^\\x{1F}]+" options:0 |error|:(missing value)
 	set listed to (the_expression's stringByReplacingMatchesInString:marked options:0 range:{0, marked's |length|()} withTemplate:"$1") as text
-	-- The lists are kept in a script object: AppleScript reads long lists of a handler slowly.
 	script stored
 		property entries : {}
 		property found : {}
 	end script
 	if listed is "" then return {}
-	set saved_delimiters to AppleScript's text item delimiters
-	set AppleScript's text item delimiters to entry_start
+	set AppleScript's text item delimiters to character id 31
 	set stored's entries to rest of text items of listed
-	set AppleScript's text item delimiters to field_separator
+	set AppleScript's text item delimiters to field
 	repeat with i from 1 to count of stored's entries
-		set fields to text items of item i of stored's entries
-		set end of stored's found to {(item 1 of fields) is "begin", item 2 of fields, item 3 of fields}
+		set end of stored's found to text items of item i of stored's entries
 	end repeat
 	set AppleScript's text item delimiters to saved_delimiters
 	return stored's found
-end environment_matches
+end read_entries
 
--- True when the last line of the_text (an NSString) has a % that starts a comment.
-on ends_in_comment(the_text)
-	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:"^(?:[^\\\\%\\n\\r]|\\\\[^\\n\\r])*%[^\\n\\r]*\\z" options:(current application's NSRegularExpressionAnchorsMatchLines) |error|:(missing value)
-	return ((the_expression's numberOfMatchesInString:the_text options:0 range:{0, the_text's |length|()}) as integer) &gt; 0
-end ends_in_comment
+-- The place of the innermost open environment named env_name in the list of the_store, or 0.
+on innermost_index(the_store, env_name)
+	repeat with i from (count of the_store's open_environments) to 1 by -1
+		if item 1 of item i of the_store's open_environments is env_name then return i
+	end repeat
+	return 0
+end innermost_index
+
+-- Keeps the first count_kept open environments of the_store.
+on keep_first(the_store, count_kept)
+	if count_kept = 0 then
+		set the_store's open_environments to {}
+	else
+		set the_store's open_environments to items 1 thru count_kept of the_store's open_environments
+	end if
+end keep_first
 
 on is_line_break(the_character)
 	return (the_character as integer) is in {10, 13}
