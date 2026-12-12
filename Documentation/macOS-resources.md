@@ -278,12 +278,12 @@ and check the Font panel by hand in TeXShop:
 
 If the panel does not change the size (step 2), record it as failed: the source keeps its size.
 
-| macOS | Script | Font panel by hand | Checked |
-| --- | --- | --- | --- |
-| 14.6.1 | pass | | 2026-12-12 |
-| 15.6.1 | | | |
-| 26.7.3 | pass | | 2026-12-12 |
-| 27.2.1 | pass | size list and typed size keep SF Mono (before Restore Default existed) | 2026-12-12 |
+| macOS | Script | New user gets SF Mono 12 | Font panel by hand | Checked |
+| --- | --- | --- | --- | --- |
+| 14.6.1 | pass | yes | | 2026-12-12 |
+| 15.6.1 | pass | yes | | 2026-12-12 |
+| 26.7.3 | pass | yes | | 2026-12-12 |
+| 27.2.1 | pass | yes | size list and typed size keep SF Mono (before Restore Default existed) | 2026-12-12 |
 
 ## After each major update of macOS
 
