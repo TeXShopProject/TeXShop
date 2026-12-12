@@ -1,5 +1,7 @@
 #import "TSSearchPath.h"
 #include <sys/stat.h>
+#include <limits.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 static NSString *const TSDefaultInheritedPath = @"/usr/bin:/bin:/usr/sbin:/sbin";
@@ -124,10 +126,16 @@ NSString *_Nullable TSFindProgram(NSString *name, NSArray<NSString *> *folders, 
         NSString *candidate = [folder stringByAppendingPathComponent:name];
         if (TSIsRunnableFile(candidate)) {
             // A relative folder was checked from the current folder of TeXShop; the program is run from another
-            // folder, so it is given with the path that was checked, put after that folder as it is: nothing is
-            // resolved, so that ".." and links mean what they meant to the check, and the program keeps its name.
-            if (![candidate hasPrefix:@"/"])
-                candidate = [NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:candidate];
+            // folder, so it is given with a full path. The folder is resolved by the system, links and ".." in
+            // the order the check followed them, and the name that was looked for is put after it, so that the
+            // program is started under its own name even when it is a link.
+            if (![candidate hasPrefix:@"/"]) {
+                NSString *relative = [NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:folder];
+                char resolved[PATH_MAX];
+                if (realpath(relative.fileSystemRepresentation, resolved) != NULL)
+                    relative = [NSFileManager.defaultManager stringWithFileSystemRepresentation:resolved length:strlen(resolved)];
+                candidate = [relative stringByAppendingPathComponent:name];
+            }
             return candidate;
         }
     }

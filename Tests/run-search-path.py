@@ -27,11 +27,13 @@ MUTATIONS = {
     'no-homebrew': ('Sources/Typesetting/TSSearchPath.m', '@[@"/opt/homebrew/bin", @"/opt/local/bin"]', '@[@"/opt/local/bin"]'),
     'othereditor-path-first': ('Sources/Preview/TSExternalEditor.m', '    if (kind == TSExternalEditorOther)\n        [folders addObject:[home stringByAppendingPathComponent:@"Library/TeXShop/bin"]];\n    [folders addObjectsFromArray:TSSearchPathFolders(path)];',
                                '    [folders addObjectsFromArray:TSSearchPathFolders(path)];\n    if (kind == TSExternalEditorOther)\n        [folders addObject:[home stringByAppendingPathComponent:@"Library/TeXShop/bin"]];'),
-    'relative-result-kept': ('Sources/Typesetting/TSSearchPath.m', '            if (![candidate hasPrefix:@"/"])\n                candidate =', '            if (NO)\n                candidate ='),
+    'relative-result-kept': ('Sources/Typesetting/TSSearchPath.m', '            if (![candidate hasPrefix:@"/"]) {', '            if (NO) {'),
     'previous-task-mixed': ('Sources/Preview/MyPDFKitView-TextMate.m', 'NSTask *previous = (kind == TSExternalEditorTextMate) ? textMateTask : otherEditorTask;',
                             'NSTask *previous = (kind == TSExternalEditorTextMate) ? otherEditorTask : textMateTask;'),
-    'relative-result-resolved': ('Sources/Typesetting/TSSearchPath.m', 'currentDirectoryPath stringByAppendingPathComponent:candidate];',
-                                 'currentDirectoryPath stringByAppendingPathComponent:candidate].stringByStandardizingPath;'),
+    'relative-result-resolved': ('Sources/Typesetting/TSSearchPath.m', '                candidate = [relative stringByAppendingPathComponent:name];',
+                                 '                candidate = [[NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:candidate] stringByStandardizingPath];'),
+    'relative-result-joined': ('Sources/Typesetting/TSSearchPath.m', '                candidate = [relative stringByAppendingPathComponent:name];',
+                               '                candidate = [NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:candidate];'),
     'editor-relative': ('Sources/Preview/TSExternalEditor.m', 'return TSFindProgram(name, folders, YES);', 'return TSFindProgram(name, folders, NO);'),
     'group-not-dropped': ('Sources/App/TSAlertQueue.m', '    if ((group != nil) && [self hasAlertInGroup:group])\n        return NO;\n', ''),
     'modal-ignored': ('Sources/App/TSAlertQueue.m', '    if (self.otherModalIsShown()) {', '    if (NO) {'),
@@ -225,7 +227,7 @@ int main(int argc, char **argv) { @autoreleasepool {
           && TSFindProgram(@"tool", @[@"bin5"], YES) == nil,
           @"a relative folder is searched only when relative folders are allowed (DVI conversion, as before), and the program found there is given with its full path");
     // link/../tools: ".." is taken after the link, as the check took it, and a program that is a link keeps its name.
-    put(@"deep/real-tool", @"#!/bin/sh\n", 0755);
+    put(@"deep/real-tool", @"#!/bin/sh\nbasename \"$0\" > \"$NAME_FILE\"\n", 0755);
     folder(@"deep/sub");
     folder(@"deep/tools");
     [[NSFileManager defaultManager] createSymbolicLinkAtPath:P(@"deep/tools/tool") withDestinationPath:P(@"deep/real-tool") error:NULL];
@@ -236,6 +238,17 @@ int main(int argc, char **argv) { @autoreleasepool {
           && stat(found.fileSystemRepresentation, &foundInfo) == 0 && stat(P(@"deep/real-tool").fileSystemRepresentation, &realInfo) == 0
           && foundInfo.st_ino == realInfo.st_ino,
           [NSString stringWithFormat:@"a relative folder with a link and \"..\": the full path leads to the program that was checked, under its own name: %@", found]);
+    // Started from another folder, as the DVI conversion starts it, the program is called by the name looked for.
+    NSString *nameFile = P(@"called-as");
+    NSTask *started = [[NSTask alloc] init];
+    [started setLaunchPath:found];
+    [started setCurrentDirectoryPath:NSTemporaryDirectory()];
+    [started setEnvironment:@{@"NAME_FILE": nameFile, @"PATH": @"/usr/bin:/bin"}];
+    BOOL ran = NO;
+    @try { [started launch]; [started waitUntilExit]; ran = (started.terminationStatus == 0); } @catch (NSException *e) { ran = NO; }
+    NSString *calledAs = [[NSString stringWithContentsOfFile:nameFile encoding:NSUTF8StringEncoding error:NULL]
+                          stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    check(ran && [calledAs isEqualToString:@"tool"], [NSString stringWithFormat:@"started from another folder, it is called by the name looked for: %@", calledAs]);
     [[NSFileManager defaultManager] changeCurrentDirectoryPath:cwd];
 
     // S5/S6: the external editors.
