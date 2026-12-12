@@ -250,7 +250,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *calledAs = [[NSString stringWithContentsOfFile:nameFile encoding:NSUTF8StringEncoding error:NULL]
                           stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     check(ran && [calledAs isEqualToString:@"tool"], [NSString stringWithFormat:@"started from another folder, it is called by the name looked for: %@", calledAs]);
-    // A short relative folder that is a link to a folder with a very long path: the program still starts.
+    // A short relative folder that is a link to a folder with a very long path: the full path given is short and reaches the program.
     // Its length is counted on the real path of the work folder (/tmp is a link to /private/tmp).
     NSString *realBase = [[NSFileManager defaultManager] currentDirectoryPath];
     NSString *longFolder = [realBase stringByAppendingPathComponent:@"long"];
