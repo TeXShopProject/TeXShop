@@ -683,3 +683,17 @@
 /* An external editor program (mate, othereditor) was not found */
 "%@ was not found." = "%@ was not found.";
 
+/* File › Convert TIFF: the alert about the pages that were not converted */
+"Some pages were not converted to PNG." = "Some pages were not converted to PNG.";
+"It is not a regular file." = "It is not a regular file.";
+"The file could not be read." = "The file could not be read.";
+"It contains no image." = "It contains no image.";
+"The image could not be read." = "The image could not be read.";
+"The PNG file could not be made." = "The PNG file could not be made.";
+"The image could not be converted." = "The image could not be converted.";
+"The PNG file could not be written: %@" = "The PNG file could not be written: %@";
+"Something that is not a regular file has the name of the PNG file." = "Something that is not a regular file has the name of the PNG file.";
+"It would replace a selected TIFF file." = "It would replace a selected TIFF file.";
+"A PNG file of the same name was already made in this conversion." = "A PNG file of the same name was already made in this conversion.";
+"%@, page %ld" = "%@, page %ld";
+"%@ could not be checked: %@" = "%@ could not be checked: %@";

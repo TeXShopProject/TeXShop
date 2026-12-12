@@ -695,3 +695,17 @@
 /* An external editor program (mate, othereditor) was not found */
 "%@ was not found." = "%@ が見つかりません。";
 
+/* File › Convert TIFF: the alert about the pages that were not converted */
+"Some pages were not converted to PNG." = "PNGに変換できなかったページがあります。";
+"It is not a regular file." = "通常のファイルではありません。";
+"The file could not be read." = "ファイルを読み込めませんでした。";
+"It contains no image." = "画像が含まれていません。";
+"The image could not be read." = "画像を読み込めませんでした。";
+"The PNG file could not be made." = "PNGファイルを作れませんでした。";
+"The image could not be converted." = "画像を変換できませんでした。";
+"The PNG file could not be written: %@" = "PNGファイルを書き込めませんでした：%@";
+"Something that is not a regular file has the name of the PNG file." = "PNGファイルの名前のところに、通常のファイルでないものがあります。";
+"It would replace a selected TIFF file." = "選択したTIFFファイルを置き換えてしまいます。";
+"A PNG file of the same name was already made in this conversion." = "同じ名前のPNGファイルを、この変換ですでに作りました。";
+"%@, page %ld" = "%@、%ldページ";
+"%@ could not be checked: %@" = "%@ を確かめられませんでした：%@";

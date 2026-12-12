@@ -687,3 +687,17 @@
 /* An external editor program (mate, othereditor) was not found */
 "%@ was not found." = "%@ nu a fost găsit.";
 
+/* File › Convert TIFF: the alert about the pages that were not converted */
+"Some pages were not converted to PNG." = "Unele pagini nu au fost convertite în PNG.";
+"It is not a regular file." = "Nu este un fișier obișnuit.";
+"The file could not be read." = "Fișierul nu a putut fi citit.";
+"It contains no image." = "Nu conține nicio imagine.";
+"The image could not be read." = "Imaginea nu a putut fi citită.";
+"The PNG file could not be made." = "Fișierul PNG nu a putut fi creat.";
+"The image could not be converted." = "Imaginea nu a putut fi convertită.";
+"The PNG file could not be written: %@" = "Fișierul PNG nu a putut fi scris: %@";
+"Something that is not a regular file has the name of the PNG file." = "La numele fișierului PNG se află ceva ce nu este un fișier obișnuit.";
+"It would replace a selected TIFF file." = "Ar înlocui un fișier TIFF selectat.";
+"A PNG file of the same name was already made in this conversion." = "Un fișier PNG cu același nume a fost deja creat în această conversie.";
+"%@, page %ld" = "%@, pagina %ld";
+"%@ could not be checked: %@" = "%@ nu a putut fi verificat: %@";

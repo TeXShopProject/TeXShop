@@ -687,3 +687,17 @@
 /* An external editor program (mate, othereditor) was not found */
 "%@ was not found." = "No se ha encontrado %@.";
 
+/* File › Convert TIFF: the alert about the pages that were not converted */
+"Some pages were not converted to PNG." = "Algunas páginas no se han convertido a PNG.";
+"It is not a regular file." = "No es un archivo normal.";
+"The file could not be read." = "No se ha podido leer el archivo.";
+"It contains no image." = "No contiene ninguna imagen.";
+"The image could not be read." = "No se ha podido leer la imagen.";
+"The PNG file could not be made." = "No se ha podido crear el archivo PNG.";
+"The image could not be converted." = "No se ha podido convertir la imagen.";
+"The PNG file could not be written: %@" = "No se ha podido escribir el archivo PNG: %@";
+"Something that is not a regular file has the name of the PNG file." = "Hay algo que no es un archivo normal con el nombre del archivo PNG.";
+"It would replace a selected TIFF file." = "Reemplazaría un archivo TIFF seleccionado.";
+"A PNG file of the same name was already made in this conversion." = "Ya se ha creado un archivo PNG con el mismo nombre en esta conversión.";
+"%@, page %ld" = "%@, página %ld";
+"%@ could not be checked: %@" = "No se ha podido comprobar %@: %@";

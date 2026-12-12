@@ -687,3 +687,17 @@
 /* An external editor program (mate, othereditor) was not found */
 "%@ was not found." = "%@을(를) 찾을 수 없습니다.";
 
+/* File › Convert TIFF: the alert about the pages that were not converted */
+"Some pages were not converted to PNG." = "일부 페이지를 PNG로 변환하지 못했습니다.";
+"It is not a regular file." = "일반 파일이 아닙니다.";
+"The file could not be read." = "파일을 읽을 수 없습니다.";
+"It contains no image." = "이미지가 들어 있지 않습니다.";
+"The image could not be read." = "이미지를 읽을 수 없습니다.";
+"The PNG file could not be made." = "PNG 파일을 만들 수 없습니다.";
+"The image could not be converted." = "이미지를 변환할 수 없습니다.";
+"The PNG file could not be written: %@" = "PNG 파일을 쓸 수 없습니다: %@";
+"Something that is not a regular file has the name of the PNG file." = "PNG 파일 이름의 위치에 일반 파일이 아닌 항목이 있습니다.";
+"It would replace a selected TIFF file." = "선택한 TIFF 파일을 대치하게 됩니다.";
+"A PNG file of the same name was already made in this conversion." = "같은 이름의 PNG 파일을 이번 변환에서 이미 만들었습니다.";
+"%@, page %ld" = "%@, %ld페이지";
+"%@ could not be checked: %@" = "%@을(를) 확인할 수 없습니다: %@";
