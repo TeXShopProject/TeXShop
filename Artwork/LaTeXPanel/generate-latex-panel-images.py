@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Write the images of the Math, Symbols and Greek buttons of the LaTeX Panel into Resources/Images.xcassets.
+
+latex-panel-images.tex is typeset with LuaLaTeX twice, for the light and the dark
+appearance. Each page becomes one PDF in the image set of its button (m1-m55 for Math,
+s1-s55 for Symbols, g1-g41 for Greek, numbered as the entries of completion.plist from 1),
+with the letters turned into outlines by Ghostscript, so no font is embedded. The image sets
+keep the vectors, so the buttons are sharp at every scale.
+
+Run from the repository root:  python3 Artwork/LaTeXPanel/generate-latex-panel-images.py
+It needs lualatex (TeX Live) and gs on PATH.
+"""
+import os
+import plistlib
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from vector_images import ROOT, write_image_sets  # noqa: E402
+
+# The pages of latex-panel-images.tex: the groups of completion.plist in this order.
+GROUPS = [("Math", "m"), ("Symbols", "s"), ("Greek", "g")]
+
+if __name__ == "__main__":
+    with open(os.path.join(ROOT, "Resources", "TeXShop", "LatexPanel", "completion.plist"), "rb") as file:
+        completion = plistlib.load(file)
+    names = [f"{prefix}{n}" for group, prefix in GROUPS for n in range(1, len(completion[group]) + 1)]
+    write_image_sets(os.path.join(HERE, "latex-panel-images.tex"), names, 30, 37)

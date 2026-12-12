@@ -1,17 +1,25 @@
 {
   "images": [
     {
-      "filename": "s24.png",
-      "idiom": "universal",
-      "scale": "1x"
+      "filename": "s24.pdf",
+      "idiom": "universal"
     },
     {
-      "idiom": "universal",
-      "scale": "2x"
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "s24-dark.pdf",
+      "idiom": "universal"
     }
   ],
   "info": {
     "author": "xcode",
     "version": 1
+  },
+  "properties": {
+    "preserves-vector-representation": true
   }
 }

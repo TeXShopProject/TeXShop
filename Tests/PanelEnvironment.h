@@ -8,23 +8,39 @@
 #import <objc/runtime.h>
 extern BOOL atLeastMojave;
 static IMP TSOriginalImageNamed;
+// An image set as the asset catalog gives it: a PDF keeps its size in points and its vectors, and an image
+// for dark appearance is drawn when the appearance in which the image is drawn is dark.
 static NSImage *TSImageNamedFromAssets(id cls, SEL sel, NSString *name) {
     NSImage *image = ((NSImage *(*)(id, SEL, NSString *))TSOriginalImageNamed)(cls, sel, name);
     const char *assets = getenv("TS_IMAGE_ASSETS");
     if (image || !assets || !name.length) return image;
     NSString *set = [[@(assets) stringByAppendingPathComponent:name] stringByAppendingPathExtension:@"imageset"];
     NSDictionary *contents = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:[set stringByAppendingPathComponent:@"Contents.json"]] ?: [NSData data] options:0 error:nil];
+    NSImage *light = nil, *dark = nil;
     for (NSDictionary *entry in contents[@"images"]) {
         if (!entry[@"filename"]) continue;
         NSImage *file = [[NSImage alloc] initWithContentsOfFile:[set stringByAppendingPathComponent:entry[@"filename"]]];
         NSImageRep *rep = file.representations.firstObject;
         if (!rep) continue;
-        CGFloat scale = [entry[@"scale"] isEqual:@"2x"] ? 2 : [entry[@"scale"] isEqual:@"3x"] ? 3 : 1;
-        file.size = NSMakeSize(rep.pixelsWide / scale, rep.pixelsHigh / scale);
-        [file setName:name];
-        return file;
+        if (![rep isKindOfClass:NSPDFImageRep.class]) {
+            CGFloat scale = [entry[@"scale"] isEqual:@"2x"] ? 2 : [entry[@"scale"] isEqual:@"3x"] ? 3 : 1;
+            file.size = NSMakeSize(rep.pixelsWide / scale, rep.pixelsHigh / scale);
+        }
+        BOOL forDark = NO;
+        for (NSDictionary *appearance in entry[@"appearances"])
+            forDark = forDark || [appearance[@"value"] isEqual:@"dark"];
+        if (forDark) dark = dark ?: file; else light = light ?: file;
     }
-    return nil;
+    if (!light) return nil;
+    NSImage *result = light;
+    if (dark)
+        result = [NSImage imageWithSize:light.size flipped:NO drawingHandler:^BOOL(NSRect rect) {
+            BOOL isDark = [[NSAppearance.currentDrawingAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqual:NSAppearanceNameDarkAqua];
+            [(isDark ? dark : light) drawInRect:rect];
+            return YES;
+        }];
+    [result setName:name];
+    return result;
 }
 static void TSInstallPanelEnvironment(void) {
     atLeastMojave = YES;
