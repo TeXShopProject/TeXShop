@@ -84,6 +84,11 @@
     [alert runModal];
 }
 
+- (void)reportProtectedURL:(NSURL *)url
+{
+    [TSDocument reportIllustratorProtectedURL:url];
+}
+
 - (void)reportFailureToWriteURL:(NSURL *)url
 {
     NSAlert *alert = [[NSAlert alloc] init];
@@ -245,6 +250,7 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
     target.fileName = _annotationSaveURL.lastPathComponent ?: [self annotationDefaultNameWithSuffix:@"-Annotated"];
     target.directory = _annotationSaveURL.URLByDeletingLastPathComponent ?: [self annotationDefaultDirectory];
     target.forbiddenURLs = [self annotationForbiddenURLs];
+    target.isProtected = ^BOOL(NSURL *url) { return [TSDocument illustratorProtectsURL:url]; };
     target.cancellable = cancellable;
     TSAnnotationGuardResult result = TSAnnotationGuardRun(model, token, interactive, target, TSAnnotationGuardUI());
     if (target.savedURL)
@@ -283,6 +289,14 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
                 return;
             name = url.lastPathComponent;
             directory = url.URLByDeletingLastPathComponent;
+            // The originals of the Illustrator files shown, as they are now.
+            if ([TSDocument illustratorProtectsURL:url]) {
+                if ([ui respondsToSelector:@selector(reportProtectedURL:)])
+                    [ui reportProtectedURL:url];
+                else
+                    [ui reportForbiddenURL:url];
+                continue;
+            }
             BOOL refused = NO;
             for (NSURL *other in forbidden)
                 if (TSAnnotationSameFile(url, other))
@@ -389,8 +403,19 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
         return;
     }
     // Not read because the annotations were kept: the script is told.
-    if (![self refreshPDFAndBringFront:front interactive:interactive] && [self annotationsUnsaved])
-        [self refuseScriptCommandForAnnotations:command];
+    if (![self refreshPDFAndBringFront:front interactive:interactive]) {
+        // An Illustrator file shown as a PDF that is missing or cannot be read is told so, whatever its
+        // annotations: they did not keep it from being read.
+        NSInteger failure = [self illustratorRefreshError];
+        if (failure != 0) {
+            command.scriptErrorNumber = failure;
+            command.scriptErrorString = [NSString stringWithFormat: failure == fnfErr
+                ? NSLocalizedString(@"“%@” is not found.", @"A script asked to read again an Illustrator file shown as a PDF that is missing; %@ is its name")
+                : NSLocalizedString(@"The PDF content of “%@” cannot be read.", @"An Illustrator file that begins as a PDF but cannot be read as one; %@ is its name"),
+                self.fileURL.lastPathComponent ?: @""];
+        } else if ([self annotationsUnsaved])
+            [self refuseScriptCommandForAnnotations:command];
+    }
 }
 
 - (void)readPendingAnnotatedPDF

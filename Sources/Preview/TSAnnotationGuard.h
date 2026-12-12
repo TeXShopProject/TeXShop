@@ -99,6 +99,10 @@ static inline BOOL TSAnnotationGuardGoesOn(TSAnnotationGuardResult result)
 // The chosen file is one the action would replace or remove.
 - (void)reportForbiddenURL:(NSURL *)url;
 - (void)reportFailureToWriteURL:(NSURL *)url;
+@optional
+// The chosen file is one TeXShop never writes (an original it shows, TSAnnotationSaveTarget
+// isProtected). Without it, reportForbiddenURL: tells.
+- (void)reportProtectedURL:(NSURL *)url;
 @end
 
 // Where the annotations are saved.
@@ -107,6 +111,8 @@ static inline BOOL TSAnnotationGuardGoesOn(TSAnnotationGuardResult result)
 @property (copy) NSString *fileName;                // the name proposed in the save panel
 @property (copy, nullable) NSURL *directory;
 @property (copy) NSArray<NSURL *> *forbiddenURLs;  // files the action would replace
+// Files never written, asked about when the file is chosen, as they may change meanwhile.
+@property (copy, nullable) BOOL (^isProtected)(NSURL *url);
 @property (copy, nullable) NSURL *savedURL;         // set when the save succeeded
 @property BOOL cancellable;                         // NO: the action goes on whatever happens; YES by default
 @end

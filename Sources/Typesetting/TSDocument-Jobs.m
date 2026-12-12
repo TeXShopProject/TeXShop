@@ -774,6 +774,23 @@ static NSString *const TSDvipsConversionScript =
 	fileManager = [NSFileManager defaultManager];
 	directoryPath = [myFileName stringByDeletingLastPathComponent];
 	writeable = [fileManager isWritableFileAtPath: directoryPath];
+	// The conversion does not start when what it writes, removes or copies over is the original of an
+	// Illustrator file shown as a PDF, or a folder holding one.
+	{
+		NSString *base = [[myFileName lastPathComponent] stringByDeletingPathExtension];
+		NSString *outputFolder = writeable ? directoryPath : TempOutputKey;
+		// Every conversion writes <name>.pdf there; dvips writes its PostScript in a folder of its own.
+		NSMutableArray<NSString *> *written = [NSMutableArray arrayWithObject:
+			[[outputFolder stringByAppendingPathComponent: base] stringByAppendingPathExtension: @"pdf"]];
+		if (! writeable && ! [[myFileName pathExtension] isEqualToString: @"dvi"])
+			[written addObject: [TempOutputKey stringByAppendingPathComponent: [myFileName lastPathComponent]]];
+		for (NSString *path in written)
+			if ([TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: path]]) {
+				[self showConversionFailure: [NSString stringWithFormat: NSLocalizedString(@"The conversion would write over “%@”, an Illustrator file open in TeXShop, or a folder that holds one.",
+					@"A conversion refused because its output is, or holds, the original of an Illustrator file shown as a PDF; %@ is its name"), path.lastPathComponent] output: nil];
+				return;
+			}
+	}
 	if (! writeable) {
 		// put converted file in folder named TempOutputKey; create that folder now
 		if (!([fileManager fileExistsAtPath: TempOutputKey]))
@@ -2614,7 +2631,10 @@ static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
             if (doPDF)
             {
             alreadyFound = NO;
-            if ([[NSFileManager defaultManager] fileExistsAtPath: imagePath]) {
+            // The original of an Illustrator file shown as a PDF, or a folder holding one, is neither read
+            // as the result nor removed; the task still ends as usual.
+            if ([[NSFileManager defaultManager] fileExistsAtPath: imagePath]
+                && ! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: imagePath]]) {
                 myAttributes = [[NSFileManager defaultManager] attributesOfItemAtPath: imagePath error:NULL];
                 endDate = [myAttributes objectForKey:NSFileModificationDate];
                 // A PDF with unsaved annotations is kept: the new one is shown when they are dealt with (Issue #92).
@@ -2720,9 +2740,12 @@ static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
             
             if (! alreadyFound)  { // see if there is a temporary file
                 alternatePath = [[TempOutputKey stringByAppendingString:@"/"] stringByAppendingString:[imagePath lastPathComponent]];
-                if ([[NSFileManager defaultManager] fileExistsAtPath: alternatePath]) {
+                if ([[NSFileManager defaultManager] fileExistsAtPath: alternatePath]
+                    && ! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: alternatePath]]) {
                     self.texRep = (NSPDFImageRep *)[NSPDFImageRep imageRepWithContentsOfFile: alternatePath] ;
-                    [[NSFileManager defaultManager] removeItemAtPath: alternatePath error:NULL];
+                    // It may have become such an original while it was read.
+                    if (! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: alternatePath]])
+                        [[NSFileManager defaultManager] removeItemAtPath: alternatePath error:NULL];
                     if (self.texRep) {
                         [self showImageTitleForPath: imagePath];
                         [pdfView setImageRep: self.texRep];

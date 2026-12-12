@@ -79,6 +79,7 @@ static inline BOOL TSContentAllMeasured(PDFDocument *document, PDFDisplayBox box
 @property NSNumber *previewBookOverride,*previewDirectionOverride;
 @property MyPDFKitView *myPDFKitView,*myPDFKitView2;
 @property TestWindow *pdfKitWindow;
+- (BOOL)canSharePreview;
 @property NSWindow *fullSplitWindow;
 // The page box of Preview › Page Box: CropBox, as in a new document (run-preview-page-box.py).
 @property PDFDisplayBox previewDisplayBox;
@@ -133,6 +134,8 @@ PARSE
 - (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {return @[TSPreviewLayoutToolbarID,TSPreviewArrangementToolbarID];}
 - (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {return [self toolbarDefaultItemIdentifiers:toolbar];}
 - (BOOL)validateMenuItem:(NSMenuItem *)item {return [self validatePreviewLayoutItem:item];}
+// The Share item is tested by run-illustrator-preview.py.
+- (BOOL)canSharePreview {return YES;}
 @end
 @interface TSPreferenceWindow:NSWindow @end
 @implementation TSPreferenceWindow

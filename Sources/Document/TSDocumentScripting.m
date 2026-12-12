@@ -86,6 +86,13 @@
 /// §2.5.1a): the command fails with an error.
 - (BOOL)refusesScriptedChange
 {
+	// An Illustrator file shown as a PDF has no source.
+	if ([self isIllustratorPreview]) {
+		NSScriptCommand *command = [NSScriptCommand currentCommand];
+		command.scriptErrorNumber = errAEEventNotPermitted;
+		command.scriptErrorString = NSLocalizedString(@"An Illustrator file shown as a PDF has no text to change.", @"A script asked to change or read again the text of an Illustrator file shown as a PDF");
+		return YES;
+	}
 	if (![TSTeXRootReplaceGuard locksTextStorage:[self textStorage]])
 		return NO;
 	NSScriptCommand *command = [NSScriptCommand currentCommand];
@@ -381,6 +388,11 @@
 
 - (id)handleRefreshTEXTCommand:(NSScriptCommand*)command
 {
+	if ([self isIllustratorPreview]) {
+		command.scriptErrorNumber = errAEEventNotPermitted;
+		command.scriptErrorString = NSLocalizedString(@"An Illustrator file shown as a PDF has no text to change.", @"A script asked to change or read again the text of an Illustrator file shown as a PDF");
+		return nil;
+	}
 	[self refreshTEXT];
 
 	return nil;

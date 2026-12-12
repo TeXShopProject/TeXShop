@@ -709,3 +709,15 @@
 "A PNG file of the same name was already made in this conversion." = "同じ名前のPNGファイルを、この変換ですでに作りました。";
 "%@, page %ld" = "%@、%ldページ";
 "%@ could not be checked: %@" = "%@ を確かめられませんでした：%@";
+
+/* Illustrator files shown as PDFs */
+"“%@” cannot be opened as a PDF." = "“%@”はPDFとして開けません。";
+"TeXShop shows Illustrator files that hold PDF content. In Illustrator, “Create PDF Compatible File” in the Illustrator Options when saving keeps it." = "TeXShopはPDFの内容を含むIllustratorファイルを表示します。Illustratorで保存するときの「Illustratorオプション」の「PDF互換ファイルを作成」を確かめてください。";
+"The PDF content of “%@” cannot be read." = "“%@”のPDFの内容を読み込めません。";
+"“%@” is an Illustrator file open in TeXShop, or holds one. Choose another name." = "“%@”はTeXShopで開いているIllustratorファイルか、それを含むフォルダです。別の名前を選んでください。";
+"“%@” is an Illustrator file shown as a PDF, and TeXShop does not save it." = "“%@”はPDFとして表示しているIllustratorファイルなので、TeXShopでは保存しません。";
+"An Illustrator file shown as a PDF has no text to change." = "PDFとして表示しているIllustratorファイルには、変更するテキストがありません。";
+"The conversion would write over “%@”, an Illustrator file open in TeXShop, or a folder that holds one." = "変換すると、TeXShopで開いているIllustratorファイル、またはそれを含むフォルダ“%@”に書き込むことになります。";
+
+/* A script asked to read again an Illustrator file shown as a PDF that is missing; %@ is its name */
+"“%@” is not found." = "“%@”が見つかりません。";
