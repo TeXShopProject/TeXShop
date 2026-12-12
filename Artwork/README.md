@@ -70,3 +70,25 @@ python3 Artwork/ToolbarIcons/generate-toolbar-icons.py
 
 It needs `lualatex` from TeX Live (with TeX Gyre Heros and mflogo) and `gs`
 on `PATH`.
+
+# Pictures of the LaTeX Panel buttons
+
+`LaTeXPanel/latex-panel-images.tex` draws what the buttons of the Math, Symbols
+and Greek pages of the LaTeX Panel insert, as TeX sets it in Computer Modern and
+the AMS fonts. Each is a 30 × 37 pt PDF in `Resources/Images.xcassets`, with a
+second PDF for the dark appearance: `m1`–`m55` for Math, `s1`–`s55` for Symbols
+and `g1`–`g41` for Greek, numbered as the entries of their groups in
+`Resources/TeXShop/LatexPanel/completion.plist` from 1. A symbol is set at one
+size and made smaller only where it would not fit; the braces from `\{` to
+`\Bigg\{` and the other delimiters of the first row of Symbols share a smaller
+size, so that the sizes of `\big` to `\Bigg` can be told apart.
+
+Regenerate the image sets from the repository root:
+
+```sh
+python3 Artwork/LaTeXPanel/generate-latex-panel-images.py
+```
+
+It needs `lualatex` from TeX Live and `gs` on `PATH`. Both scripts share
+`vector_images.py`, which makes and checks every image in a temporary folder
+before any image set is changed.
