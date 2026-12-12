@@ -30,6 +30,8 @@ MUTATIONS = {
     'relative-result-kept': ('Sources/Typesetting/TSSearchPath.m', '            if (![candidate hasPrefix:@"/"])\n                candidate =', '            if (NO)\n                candidate ='),
     'previous-task-mixed': ('Sources/Preview/MyPDFKitView-TextMate.m', 'NSTask *previous = (kind == TSExternalEditorTextMate) ? textMateTask : otherEditorTask;',
                             'NSTask *previous = (kind == TSExternalEditorTextMate) ? otherEditorTask : textMateTask;'),
+    'relative-result-resolved': ('Sources/Typesetting/TSSearchPath.m', 'currentDirectoryPath stringByAppendingPathComponent:candidate];',
+                                 'currentDirectoryPath stringByAppendingPathComponent:candidate].stringByStandardizingPath;'),
     'editor-relative': ('Sources/Preview/TSExternalEditor.m', 'return TSFindProgram(name, folders, YES);', 'return TSFindProgram(name, folders, NO);'),
     'group-not-dropped': ('Sources/App/TSAlertQueue.m', '    if ((group != nil) && [self hasAlertInGroup:group])\n        return NO;\n', ''),
     'modal-ignored': ('Sources/App/TSAlertQueue.m', '    if (self.otherModalIsShown()) {', '    if (NO) {'),
@@ -69,6 +71,7 @@ EDITOR_STUBS = {
 EDITOR_PROBE = r'''
 #import "MyPDFKitView.h"
 #import "TSDocument.h"
+#import "TSAlertQueue.h"
 #include <sys/stat.h>
 
 @implementation MyPDFKitView
@@ -100,7 +103,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *source = [base stringByAppendingPathComponent:@"paper.tex"];
     [@"" writeToFile:source atomically:NO encoding:NSUTF8StringEncoding error:NULL];
     TSDocument *document = [[TSDocument alloc] init];
-    document.environment = @{@"PATH": bin};
+    NSDictionary *inherited = [[NSProcessInfo processInfo] environment];
+    document.environment = @{@"PATH": bin, @"HOME": inherited[@"HOME"] ?: base, @"TMPDIR": inherited[@"TMPDIR"] ?: base};
+    // No alert may be shown: the programs are there and start.
+    [TSAlertQueue sharedQueue].presenter = ^(NSAlert *alert) { check(NO, [NSString stringWithFormat:@"unexpected alert: %@", alert.messageText]); };
     MyPDFKitView *view = [[MyPDFKitView alloc] initWithFrame:NSZeroRect];
     view.myDocument = document;
 
@@ -215,9 +221,21 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *cwd = [[NSFileManager defaultManager] currentDirectoryPath];
     [[NSFileManager defaultManager] changeCurrentDirectoryPath:base];
     NSString *here = [[NSFileManager defaultManager] currentDirectoryPath];
-    check([TSFindProgram(@"tool", @[@"bin5"], NO) isEqualToString:[[here stringByAppendingPathComponent:@"bin5/tool"] stringByStandardizingPath]]
+    check([TSFindProgram(@"tool", @[@"bin5"], NO) isEqualToString:[here stringByAppendingPathComponent:@"bin5/tool"]]
           && TSFindProgram(@"tool", @[@"bin5"], YES) == nil,
           @"a relative folder is searched only when relative folders are allowed (DVI conversion, as before), and the program found there is given with its full path");
+    // link/../tools: ".." is taken after the link, as the check took it, and a program that is a link keeps its name.
+    put(@"deep/real-tool", @"#!/bin/sh\n", 0755);
+    folder(@"deep/sub");
+    folder(@"deep/tools");
+    [[NSFileManager defaultManager] createSymbolicLinkAtPath:P(@"deep/tools/tool") withDestinationPath:P(@"deep/real-tool") error:NULL];
+    [[NSFileManager defaultManager] createSymbolicLinkAtPath:P(@"link") withDestinationPath:P(@"deep/sub") error:NULL];
+    NSString *found = TSFindProgram(@"tool", @[@"link/../tools"], NO);
+    struct stat foundInfo, realInfo;
+    check([found hasPrefix:@"/"] && [found.lastPathComponent isEqualToString:@"tool"]
+          && stat(found.fileSystemRepresentation, &foundInfo) == 0 && stat(P(@"deep/real-tool").fileSystemRepresentation, &realInfo) == 0
+          && foundInfo.st_ino == realInfo.st_ino,
+          [NSString stringWithFormat:@"a relative folder with a link and \"..\": the full path leads to the program that was checked, under its own name: %@", found]);
     [[NSFileManager defaultManager] changeCurrentDirectoryPath:cwd];
 
     // S5/S6: the external editors.
