@@ -52,7 +52,7 @@
 <h2>Synchronizing with the editor</h2>
 <p>Command-click in the Preview window can take you to the line in your editor, and Goto Error in the console can open the line of an error there. This needs “Configure for External Editor”, a hidden setting, and a command line program of the editor:</p>
 <ul>
-<li>For TextMate: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop runs the command <code>mate</code> it finds first in the folders of its search path (see <a href="advanced_otherdistributions.htm#programs">Programs that TeX calls</a>).</li>
+<li>For TextMate: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop runs the command <code>mate</code> it finds first in the folders of its search path (see <a href="advanced_otherdistributions.htm#programs">Programs that TeX calls</a>). It is run as <code>mate --line LINE FILE</code>, with the line number and the full path of the file.</li>
 <li>For any other editor: <code>defaults write TeXShop OtherEditorSync YES</code>, and an executable script named <code>othereditor</code> that receives the line number as <code>$1</code> and the full path of the file as <code>$2</code>. Put it in <code>~/Library/TeXShop/bin</code>: TeXShop looks there first, then in the folders of its search path, which include <code>/usr/local/bin</code>. When both settings are YES, othereditor is used. For BBEdit it reads:
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>

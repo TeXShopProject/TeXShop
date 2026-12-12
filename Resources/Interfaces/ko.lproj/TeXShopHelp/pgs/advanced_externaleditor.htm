@@ -52,7 +52,7 @@
 <h2>편집기와 동기화하기</h2>
 <p>미리보기 윈도우에서 Command-클릭하여 편집기의 해당 줄로 이동하거나, 콘솔의 오류 지점으로 이동 버튼으로 편집기에서 오류가 있는 줄을 열 수 있습니다. 이렇게 하려면 “외부 편집기 사용”과 숨겨진 설정, 그리고 편집기의 명령행 프로그램이 필요합니다.</p>
 <ul>
-<li>TextMate의 경우: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop은 검색 경로의 폴더에서 가장 먼저 찾은 <code>mate</code> 명령을 실행합니다(<a href="advanced_otherdistributions.htm#programs">TeX가 호출하는 프로그램</a> 참조).</li>
+<li>TextMate의 경우: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop은 검색 경로의 폴더에서 가장 먼저 찾은 <code>mate</code> 명령을 실행합니다(<a href="advanced_otherdistributions.htm#programs">TeX가 호출하는 프로그램</a> 참조). 줄 번호와 파일의 전체 경로를 넘겨 <code>mate --line 줄 파일</code> 형식으로 실행합니다.</li>
 <li>그 밖의 편집기의 경우: <code>defaults write TeXShop OtherEditorSync YES</code>로 설정하고, 줄 번호를 <code>$1</code>로, 파일의 전체 경로를 <code>$2</code>로 받는 <code>othereditor</code>라는 이름의 실행 가능한 스크립트를 준비합니다. 스크립트는 <code>~/Library/TeXShop/bin</code>에 두십시오. TeXShop은 먼저 이곳을 찾고, 그다음 <code>/usr/local/bin</code>을 포함한 검색 경로의 폴더를 찾습니다. 두 설정이 모두 YES이면 othereditor가 사용됩니다. BBEdit의 경우는 다음과 같습니다:
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>

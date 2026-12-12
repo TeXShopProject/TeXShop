@@ -52,7 +52,7 @@
 <h2>Synchroniseren met de editor</h2>
 <p>Command-klik in het voorvertoningsvenster kan u naar de regel in uw editor brengen, en ‘Ga naar fout’ in de console kan de regel van een fout daar openen. Hiervoor zijn ‘Stel in voor externe editor’, een verborgen instelling en een opdrachtregelprogramma van de editor nodig:</p>
 <ul>
-<li>Voor TextMate: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop voert de opdracht <code>mate</code> uit die het als eerste vindt in de mappen van zijn zoekpad (zie <a href="advanced_otherdistributions.htm#programs">Programma’s die TeX aanroept</a>).</li>
+<li>Voor TextMate: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop voert de opdracht <code>mate</code> uit die het als eerste vindt in de mappen van zijn zoekpad (zie <a href="advanced_otherdistributions.htm#programs">Programma’s die TeX aanroept</a>). Deze wordt uitgevoerd als <code>mate --line REGEL BESTAND</code>, met het regelnummer en het volledige pad van het bestand.</li>
 <li>Voor elke andere editor: <code>defaults write TeXShop OtherEditorSync YES</code> en een uitvoerbaar script met de naam <code>othereditor</code> dat het regelnummer als <code>$1</code> en het volledige pad van het bestand als <code>$2</code> krijgt. Zet het in <code>~/Library/TeXShop/bin</code>: TeXShop zoekt eerst daar en daarna in de mappen van zijn zoekpad, waartoe <code>/usr/local/bin</code> behoort. Als beide instellingen YES zijn, wordt othereditor gebruikt. Voor BBEdit luidt het:
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>

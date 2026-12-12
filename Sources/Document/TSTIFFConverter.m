@@ -369,6 +369,35 @@ static void (^TSStageHook)(TSTIFFConversionStage, NSString *);
     CFRelease(source);
 }
 
+// ImageIO writes the PNG through this consumer straight into the temporary file. A failed write is kept, and
+// ImageIO is told that nothing was written, so that it stops.
+typedef struct {
+    int descriptor;
+    int error;
+} TSWriteTarget;
+
+static size_t TSWriteToDescriptor(void *info, const void *buffer, size_t count)
+{
+    TSWriteTarget *target = info;
+    if (target->error != 0)
+        return 0;
+    const char *bytes = buffer;
+    size_t left = count;
+    while (left > 0) {
+        ssize_t done = write(target->descriptor, bytes, left);
+        if (done > 0) {
+            bytes += done;
+            left -= (size_t)done;
+        } else if ((done < 0) && (errno == EINTR)) {
+            continue;
+        } else {
+            target->error = (done < 0) ? errno : EIO;
+            return 0;
+        }
+    }
+    return count;
+}
+
 + (nullable TSTIFFProblem *)writePage:(size_t)page ofSource:(CGImageSourceRef)source input:(NSString *)input output:(NSString *)output
                             selection:(NSArray<NSString *> *)selection starts:(TSIdentityList *)starts reads:(TSIdentityList *)reads
                               written:(TSIdentityList *)written
@@ -382,74 +411,71 @@ static void (^TSStageHook)(TSTIFFConversionStage, NSString *);
     NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, page, NULL));
     int orientation = [properties[(NSString *)kCGImagePropertyOrientation] intValue];
 
-    NSMutableData *data = [NSMutableData data];
-    CGImageDestinationRef destination = CGImageDestinationCreateWithData((__bridge CFMutableDataRef)data, CFSTR("public.png"), 1, NULL);
-    if (destination == NULL) {
-        CGImageRelease(image);
-        return TSProblem(TSTIFFProblemFailed, input, number, output, nil, NSLocalizedString(@"The PNG file could not be made.", @"Convert TIFF"));
-    }
-    if ((orientation >= 2) && (orientation <= 8)) {
-        CGImageRef turned = TSOrientedImage(image, orientation);
-        if (turned == NULL) {
-            CFRelease(destination);
-            CGImageRelease(image);
-            return TSProblem(TSTIFFProblemFailed, input, number, output, nil, NSLocalizedString(@"The image could not be converted.", @"Convert TIFF"));
-        }
-        NSMutableDictionary *pngProperties = [NSMutableDictionary dictionary];
-        id dpiWidth = properties[(NSString *)kCGImagePropertyDPIWidth], dpiHeight = properties[(NSString *)kCGImagePropertyDPIHeight];
-        if (orientation >= 5) {
-            id swap = dpiWidth;
-            dpiWidth = dpiHeight;
-            dpiHeight = swap;
-        }
-        if (dpiWidth != nil)
-            pngProperties[(NSString *)kCGImagePropertyDPIWidth] = dpiWidth;
-        if (dpiHeight != nil)
-            pngProperties[(NSString *)kCGImagePropertyDPIHeight] = dpiHeight;
-        CGImageDestinationAddImage(destination, turned, (__bridge CFDictionaryRef)pngProperties);
-        CGImageRelease(turned);
-    } else {
-        CGImageDestinationAddImageFromSource(destination, source, page, NULL);
-    }
-    CGImageRelease(image);
-    BOOL finished = CGImageDestinationFinalize(destination);
-    CFRelease(destination);
-    if (!finished)
-        return TSProblem(TSTIFFProblemFailed, input, number, output, nil, NSLocalizedString(@"The PNG file could not be made.", @"Convert TIFF"));
-
-    // The temporary file is in the folder of the PNG, so that rename(2) replaces it in one step.
+    // The temporary file is in the folder of the PNG, so that rename(2) replaces it in one step. Its name is short
+    // and fixed apart from a UUID, so that it fits wherever the name of the PNG fits. It is opened before the image
+    // is made, and ImageIO writes the PNG straight into it.
     NSString *folder = [output stringByDeletingLastPathComponent];
     NSString *temporary = nil;
     int descriptor = -1;
     for (int attempt = 0; (attempt < 8) && (descriptor < 0); attempt++) {
-        temporary = [folder stringByAppendingPathComponent:[NSString stringWithFormat:@".%@.%@.tmp", output.lastPathComponent, NSUUID.UUID.UUIDString]];
+        temporary = [folder stringByAppendingPathComponent:[NSString stringWithFormat:@".texshop-%@.tmp", NSUUID.UUID.UUIDString]];
         descriptor = open(temporary.fileSystemRepresentation, O_CREAT | O_EXCL | O_WRONLY, 0666);
         if ((descriptor < 0) && (errno != EEXIST))
             break;
     }
-    if (descriptor < 0)
+    if (descriptor < 0) {
+        int openError = errno;
+        CGImageRelease(image);
         return TSProblem(TSTIFFProblemFailed, input, number, output, nil,
-                         [NSString stringWithFormat:NSLocalizedString(@"The PNG file could not be written: %@", @"Convert TIFF"), TSErrorText(errno)]);
-    const char *bytes = data.bytes;
-    NSUInteger left = data.length;
-    int writeError = 0;
-    while (left > 0) {
-        ssize_t done = write(descriptor, bytes, left);
-        if (done > 0) {
-            bytes += done;
-            left -= (NSUInteger)done;
-        } else if ((done < 0) && (errno == EINTR)) {
-            continue;
-        } else {
-            writeError = (done < 0) ? errno : EIO;
-            break;
-        }
+                         [NSString stringWithFormat:NSLocalizedString(@"The PNG file could not be written: %@", @"Convert TIFF"), TSErrorText(openError)]);
     }
+    TSWriteTarget target = { descriptor, 0 };
+    CGDataConsumerCallbacks callbacks = { TSWriteToDescriptor, NULL };
+    CGDataConsumerRef consumer = CGDataConsumerCreate(&target, &callbacks);
+    CGImageDestinationRef destination = (consumer != NULL) ? CGImageDestinationCreateWithDataConsumer(consumer, CFSTR("public.png"), 1, NULL) : NULL;
+    NSString *makeError = nil;
+    if (destination == NULL) {
+        makeError = NSLocalizedString(@"The PNG file could not be made.", @"Convert TIFF");
+    } else if ((orientation >= 2) && (orientation <= 8)) {
+        CGImageRef turned = TSOrientedImage(image, orientation);
+        if (turned == NULL) {
+            makeError = NSLocalizedString(@"The image could not be converted.", @"Convert TIFF");
+        } else {
+            NSMutableDictionary *pngProperties = [NSMutableDictionary dictionary];
+            id dpiWidth = properties[(NSString *)kCGImagePropertyDPIWidth], dpiHeight = properties[(NSString *)kCGImagePropertyDPIHeight];
+            if (orientation >= 5) {
+                id swap = dpiWidth;
+                dpiWidth = dpiHeight;
+                dpiHeight = swap;
+            }
+            if (dpiWidth != nil)
+                pngProperties[(NSString *)kCGImagePropertyDPIWidth] = dpiWidth;
+            if (dpiHeight != nil)
+                pngProperties[(NSString *)kCGImagePropertyDPIHeight] = dpiHeight;
+            CGImageDestinationAddImage(destination, turned, (__bridge CFDictionaryRef)pngProperties);
+            CGImageRelease(turned);
+        }
+    } else {
+        CGImageDestinationAddImageFromSource(destination, source, page, NULL);
+    }
+    CGImageRelease(image);
+    BOOL finished = (makeError == nil) && CGImageDestinationFinalize(destination);
+    if (destination != NULL)
+        CFRelease(destination);
+    if (consumer != NULL)
+        CGDataConsumerRelease(consumer);
+    int writeError = target.error;
+    if ((makeError == nil) && !finished && (writeError == 0))
+        makeError = NSLocalizedString(@"The PNG file could not be made.", @"Convert TIFF");
     struct stat temporaryInfo;
-    if ((writeError == 0) && (fstat(descriptor, &temporaryInfo) != 0))
+    if ((makeError == nil) && (writeError == 0) && (fstat(descriptor, &temporaryInfo) != 0))
         writeError = errno;
     if ((close(descriptor) != 0) && (writeError == 0))
         writeError = errno;
+    if ((makeError != nil) && (writeError == 0)) {
+        unlink(temporary.fileSystemRepresentation);
+        return TSProblem(TSTIFFProblemFailed, input, number, output, nil, makeError);
+    }
     if (writeError != 0) {
         unlink(temporary.fileSystemRepresentation);
         return TSProblem(TSTIFFProblemFailed, input, number, output, nil,

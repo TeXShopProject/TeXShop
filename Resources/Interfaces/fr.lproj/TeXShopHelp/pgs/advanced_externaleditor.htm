@@ -52,7 +52,7 @@
 <h2>Synchroniser avec l’éditeur</h2>
 <p>Un Commande-clic dans la fenêtre d’aperçu peut vous mener à la ligne correspondante dans votre éditeur, et le bouton « Aller à l'erreur » de la console peut y ouvrir la ligne d’une erreur. Il faut pour cela « Configurer pour éditeur externe », un réglage caché et un programme en ligne de commande de l’éditeur :</p>
 <ul>
-<li>Pour TextMate : <code>defaults write TeXShop TextMateSync YES</code>. TeXShop exécute la commande <code>mate</code> qu’il trouve en premier dans les dossiers de son chemin de recherche (voir <a href="advanced_otherdistributions.htm#programs">Programmes appelés par TeX</a>).</li>
+<li>Pour TextMate : <code>defaults write TeXShop TextMateSync YES</code>. TeXShop exécute la commande <code>mate</code> qu’il trouve en premier dans les dossiers de son chemin de recherche (voir <a href="advanced_otherdistributions.htm#programs">Programmes appelés par TeX</a>). Elle est exécutée sous la forme <code>mate --line LIGNE FICHIER</code>, avec le numéro de ligne et le chemin complet du fichier.</li>
 <li>Pour tout autre éditeur : <code>defaults write TeXShop OtherEditorSync YES</code>, et un script exécutable nommé <code>othereditor</code> qui reçoit le numéro de ligne dans <code>$1</code> et le chemin complet du fichier dans <code>$2</code>. Placez-le dans <code>~/Library/TeXShop/bin</code> : TeXShop y regarde d’abord, puis dans les dossiers de son chemin de recherche, qui comprennent <code>/usr/local/bin</code>. Quand les deux réglages valent YES, othereditor est utilisé. Pour BBEdit, il s’écrit :
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>

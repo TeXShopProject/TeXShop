@@ -51,7 +51,7 @@
 <h2>エディタと同期する</h2>
 <p>プレビューのウインドウでCommandクリックしてエディタの該当行に移動したり、コンソールの「エラー箇所」でエラーの行をエディタで開いたりできます。それには「外部エディタでソースを編集」と隠し設定、およびエディタのコマンドラインプログラムが必要です。</p>
 <ul>
-<li>TextMateでは、<code>defaults write TeXShop TextMateSync YES</code>とします。TeXShopは、探索パス（<a href="advanced_otherdistributions.htm#programs">TeXが呼ぶプログラム</a>を参照）のフォルダで最初に見つかったコマンド<code>mate</code>を実行します。</li>
+<li>TextMateでは、<code>defaults write TeXShop TextMateSync YES</code>とします。TeXShopは、探索パス（<a href="advanced_otherdistributions.htm#programs">TeXが呼ぶプログラム</a>を参照）のフォルダで最初に見つかったコマンド<code>mate</code>を実行します。呼び出しは<code>mate --line 行番号 ファイル</code>の形で、行番号とファイルの完全なパスを渡します。</li>
 <li>ほかのエディタでは、<code>defaults write TeXShop OtherEditorSync YES</code>とし、<code>othereditor</code>という名前の実行可能なスクリプトを用意します。このスクリプトは、行番号を<code>$1</code>、ファイルの完全なパスを<code>$2</code>として受け取ります。置き場所は<code>~/Library/TeXShop/bin</code>にしてください。TeXShopはまずここを探し、次に探索パスのフォルダ（<code>/usr/local/bin</code>を含みます）を探します。2つの設定がどちらもYESのときは、othereditorが使われます。BBEditの場合は次のようになります。
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>

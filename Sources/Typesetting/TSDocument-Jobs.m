@@ -877,7 +877,8 @@ static NSString *const TSDvipsConversionScript =
 		[args addObject: [sourcePath lastPathComponent]];
 	}
 
-	if ((enginePath == nil) || (! [[NSFileManager defaultManager] fileExistsAtPath: enginePath]))
+	// A converter that was found by name is started even if it has gone since, so that the failure is reported.
+	if ((enginePath == nil) || ((usedProgram == nil) && (! [[NSFileManager defaultManager] fileExistsAtPath: enginePath])))
 		return;
 
 	self.texTask = [[NSTask alloc] init];

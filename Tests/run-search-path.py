@@ -27,6 +27,9 @@ MUTATIONS = {
     'no-homebrew': ('Sources/Typesetting/TSSearchPath.m', '@[@"/opt/homebrew/bin", @"/opt/local/bin"]', '@[@"/opt/local/bin"]'),
     'othereditor-path-first': ('Sources/Preview/TSExternalEditor.m', '    if (kind == TSExternalEditorOther)\n        [folders addObject:[home stringByAppendingPathComponent:@"Library/TeXShop/bin"]];\n    [folders addObjectsFromArray:TSSearchPathFolders(path)];',
                                '    [folders addObjectsFromArray:TSSearchPathFolders(path)];\n    if (kind == TSExternalEditorOther)\n        [folders addObject:[home stringByAppendingPathComponent:@"Library/TeXShop/bin"]];'),
+    'relative-result-kept': ('Sources/Typesetting/TSSearchPath.m', '            if (![candidate hasPrefix:@"/"])\n                candidate =', '            if (NO)\n                candidate ='),
+    'previous-task-mixed': ('Sources/Preview/MyPDFKitView-TextMate.m', 'NSTask *previous = (kind == TSExternalEditorTextMate) ? textMateTask : otherEditorTask;',
+                            'NSTask *previous = (kind == TSExternalEditorTextMate) ? otherEditorTask : textMateTask;'),
     'editor-relative': ('Sources/Preview/TSExternalEditor.m', 'return TSFindProgram(name, folders, YES);', 'return TSFindProgram(name, folders, NO);'),
     'group-not-dropped': ('Sources/App/TSAlertQueue.m', '    if ((group != nil) && [self hasAlertInGroup:group])\n        return NO;\n', ''),
     'modal-ignored': ('Sources/App/TSAlertQueue.m', '    if (self.otherModalIsShown()) {', '    if (NO) {'),
@@ -35,6 +38,92 @@ MUTATIONS = {
     'editor-old-path': ('Sources/Preview/MyPDFKitView-TextMate.m', 'NSString *program = TSExternalEditorProgram(kind, NSHomeDirectory(), [environment objectForKey:@"PATH"]);',
                         'NSString *program = (kind == TSExternalEditorTextMate) ? @"/usr/local/bin/mate" : @"/usr/local/bin/othereditor";'),
 }
+
+# The sending code of the preview, run with stand-ins for the view and the document: slow mate and
+# othereditor programs show which earlier program each send asks to end.
+EDITOR_STUBS = {
+    'MyPDFKitView.h': r'''
+#import <Cocoa/Cocoa.h>
+@class TSDocument;
+@interface MyPDFKitView : NSView {
+@public
+    NSTask *textMateTask;
+    NSTask *otherEditorTask;
+}
+@property (weak) TSDocument *myDocument;
+@end
+@interface MyPDFKitView (TextMate)
+- (void)sendLineToTextMate:(NSInteger)aLine forPath:(NSString *)aPath;
+- (void)sendLineToOtherEditor:(NSInteger)aLine forPath:(NSString *)aPath;
+@end
+''',
+    'TSDocument.h': r'''
+#import <Cocoa/Cocoa.h>
+@interface TSDocument : NSObject
+@property (copy) NSDictionary *environment;
+- (NSDictionary *)environmentForSubTask;
+@end
+''',
+}
+
+EDITOR_PROBE = r'''
+#import "MyPDFKitView.h"
+#import "TSDocument.h"
+#include <sys/stat.h>
+
+@implementation MyPDFKitView
+@end
+@implementation TSDocument
+- (NSDictionary *)environmentForSubTask { return self.environment; }
+@end
+
+static int failures = 0;
+static void check(BOOL ok, NSString *message) {
+    if (!ok) { failures++; fprintf(stderr, "FAIL: %s\n", message.UTF8String); }
+    else printf("PASS: %s\n", message.UTF8String);
+}
+static BOOL waitUntil(BOOL (^done)(void)) {
+    for (int i = 0; i < 300 && !done(); i++)
+        [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+    return done();
+}
+
+int main(int argc, char **argv) { @autoreleasepool {
+    NSString *base = [@(argv[1]) stringByStandardizingPath];
+    NSString *bin = [base stringByAppendingPathComponent:@"editors"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:bin withIntermediateDirectories:YES attributes:nil error:NULL];
+    for (NSString *name in @[@"mate", @"othereditor"]) {
+        NSString *path = [bin stringByAppendingPathComponent:name];
+        [@"#!/bin/sh\nexec /bin/sleep 30\n" writeToFile:path atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+        chmod(path.fileSystemRepresentation, 0755);
+    }
+    NSString *source = [base stringByAppendingPathComponent:@"paper.tex"];
+    [@"" writeToFile:source atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    TSDocument *document = [[TSDocument alloc] init];
+    document.environment = @{@"PATH": bin};
+    MyPDFKitView *view = [[MyPDFKitView alloc] initWithFrame:NSZeroRect];
+    view.myDocument = document;
+
+    [view sendLineToTextMate:3 forPath:source];
+    NSTask *mate1 = view->textMateTask;
+    [view sendLineToOtherEditor:4 forPath:source];
+    NSTask *other1 = view->otherEditorTask;
+    check(mate1.isRunning && other1.isRunning && mate1 != other1, @"mate and othereditor run side by side");
+    [view sendLineToTextMate:5 forPath:source];
+    NSTask *mate2 = view->textMateTask;
+    check(waitUntil(^{ return (BOOL)!mate1.isRunning; }) && mate2.isRunning && mate2 != mate1,
+          @"a send to TextMate asks the previous mate of the view to end and starts a new one");
+    check(other1.isRunning && view->otherEditorTask == other1, @"the othereditor of the view is left running by a send to TextMate");
+    [view sendLineToOtherEditor:6 forPath:source];
+    NSTask *other2 = view->otherEditorTask;
+    check(waitUntil(^{ return (BOOL)!other1.isRunning; }) && other2.isRunning && mate2.isRunning,
+          @"a send to othereditor asks only the previous othereditor to end");
+    for (NSTask *task in @[mate1, mate2, other1, other2])
+        if (task.isRunning) [task terminate];
+    return failures ? 1 : 0;
+}}
+'''
+
 
 PROBE = r'''
 #import <Cocoa/Cocoa.h>
@@ -125,8 +214,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     check(TSFindProgram(@"tool", @[P(@"bin1"), P(@"bin2")], NO) == nil, @"no program found");
     NSString *cwd = [[NSFileManager defaultManager] currentDirectoryPath];
     [[NSFileManager defaultManager] changeCurrentDirectoryPath:base];
-    check([TSFindProgram(@"tool", @[@"bin5"], NO) isEqualToString:@"bin5/tool"] && TSFindProgram(@"tool", @[@"bin5"], YES) == nil,
-          @"a relative folder is searched only when relative folders are allowed (DVI conversion, as before)");
+    NSString *here = [[NSFileManager defaultManager] currentDirectoryPath];
+    check([TSFindProgram(@"tool", @[@"bin5"], NO) isEqualToString:[[here stringByAppendingPathComponent:@"bin5/tool"] stringByStandardizingPath]]
+          && TSFindProgram(@"tool", @[@"bin5"], YES) == nil,
+          @"a relative folder is searched only when relative folders are allowed (DVI conversion, as before), and the program found there is given with its full path");
     [[NSFileManager defaultManager] changeCurrentDirectoryPath:cwd];
 
     // S5/S6: the external editors.
@@ -250,6 +341,23 @@ def run(mutation=None):
         # A fixed home makes Foundation give it for ~user of any user; ~user is to be resolved by the system.
         environment.pop('CFFIXED_USER_HOME', None)
         ok = subprocess.run([str(build / 'probe'), str(work)], env=environment, timeout=120).returncode == 0
+        # The sending code of the preview, with stand-ins for the view and the document, in a home of its own so
+        # that no othereditor of the user is started.
+        editor = temp / 'editor'
+        editor.mkdir()
+        for name, text in EDITOR_STUBS.items():
+            (editor / name).write_text(text, encoding='utf-8')
+        (editor / 'MyPDFKitView-TextMate.m').write_text(texts['Sources/Preview/MyPDFKitView-TextMate.m'], encoding='utf-8')
+        (editor / 'probe.m').write_text(EDITOR_PROBE, encoding='utf-8')
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Werror', '-Wno-objc-property-no-attribute', '-I', str(editor), '-I', str(build),
+                        '-framework', 'Cocoa', str(editor / 'probe.m'), str(editor / 'MyPDFKitView-TextMate.m'),
+                        *files, '-o', str(editor / 'probe')], check=True)
+        home = temp / 'home'
+        home.mkdir()
+        sends = temp / 'sends'
+        sends.mkdir()
+        ok = subprocess.run([str(editor / 'probe'), str(sends)], env=dict(os.environ, TMPDIR=str(temp), HOME=str(home), CFFIXED_USER_HOME=str(home)),
+                            timeout=120).returncode == 0 and ok
         ok = check_sources(texts) and ok
         return ok
 
@@ -276,6 +384,8 @@ def check_sources(texts):
            'Experiment uses it with the folder of the document')
     conversion = jobs[jobs.index('- (NSString *)conversionProgramNamed:(NSString *)name inPath:(NSString *)path'):]
     conversion = conversion[:conversion.index('\n}\n')]
+    expect('((usedProgram == nil) && (! [[NSFileManager defaultManager] fileExistsAtPath: enginePath]))' in jobs,
+           'a converter found by name is started even if it has gone since, so that the failure is reported')
     expect('[@[bin] arrayByAddingObjectsFromArray:TSSearchPathFolders(path)]' in conversion and 'TSFindProgram(name, folders, NO)' in conversion,
            'dvips and dvipdfmx: the TeX folder of Settings, then the PATH of the conversion (relative folders as before)')
     expect('"Program used: %@"' in jobs and 'usedProgram = dvips;' in jobs and 'usedProgram = dvipdfmx;' in jobs, 'a failed DVI conversion names the converter it used')

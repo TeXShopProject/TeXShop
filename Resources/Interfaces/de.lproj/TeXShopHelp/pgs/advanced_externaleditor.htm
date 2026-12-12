@@ -52,7 +52,7 @@
 <h2>Mit dem Editor synchronisieren</h2>
 <p>Ein Befehlstaste-Klick im Vorschaufenster kann Sie zur Zeile in Ihrem Editor bringen, und die Taste „Gehe zu Fehler“ in der Konsole kann die Zeile eines Fehlers dort öffnen. Dafür braucht es „Externen Editor benutzen“, eine versteckte Einstellung und ein Befehlszeilenprogramm des Editors:</p>
 <ul>
-<li>Für TextMate: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop führt den Befehl <code>mate</code> aus, den es zuerst in den Ordnern seines Suchpfads findet (siehe <a href="advanced_otherdistributions.htm#programs">Programme, die TeX aufruft</a>).</li>
+<li>Für TextMate: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop führt den Befehl <code>mate</code> aus, den es zuerst in den Ordnern seines Suchpfads findet (siehe <a href="advanced_otherdistributions.htm#programs">Programme, die TeX aufruft</a>). Er wird als <code>mate --line ZEILE DATEI</code> mit der Zeilennummer und dem vollständigen Pfad der Datei ausgeführt.</li>
 <li>Für jeden anderen Editor: <code>defaults write TeXShop OtherEditorSync YES</code> und ein ausführbares Skript namens <code>othereditor</code>, das die Zeilennummer als <code>$1</code> und den vollständigen Pfad der Datei als <code>$2</code> erhält. Legen Sie es in <code>~/Library/TeXShop/bin</code> ab: TeXShop sucht zuerst dort, dann in den Ordnern seines Suchpfads, zu denen <code>/usr/local/bin</code> gehört. Wenn beide Einstellungen YES sind, wird othereditor verwendet. Für BBEdit lautet es:
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>

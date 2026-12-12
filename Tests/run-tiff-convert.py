@@ -35,6 +35,9 @@ MUTATIONS = {
     'reads-by-name': ('    CGImageSourceRef source = CGImageSourceCreateWithDataProvider(provider, NULL);',
                       '    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);'),
     'fixed-mode': ('O_CREAT | O_EXCL | O_WRONLY, 0666)', 'O_CREAT | O_EXCL | O_WRONLY, 0644)'),
+    'temporary-named-after-png': ('[NSString stringWithFormat:@".texshop-%@.tmp", NSUUID.UUID.UUIDString]',
+                                  '[NSString stringWithFormat:@".%@.%@.tmp", output.lastPathComponent, NSUUID.UUID.UUIDString]'),
+    'consumer-drops-bytes': ('        ssize_t done = write(target->descriptor, bytes, left);', '        ssize_t done = write(target->descriptor, bytes, 0) + (ssize_t)left;'),
 }
 
 PROBE = r'''
@@ -388,6 +391,13 @@ int main(int argc, char **argv) { @autoreleasepool {
     problems = Convert(@[@"k.tif"]);
     check(problems.count == 1 && problems[0].kind == TSTIFFProblemInputProtected && IsTIFF(P(@"k.png")), @"the PNG name becomes the input before the check: the TIFF is kept");
     TSTIFFConverter.stageHook = nil;
+
+    // A long name: the temporary file must fit wherever the PNG fits (240 + ".png" = 244 bytes, under 255).
+    NSString *longName = [[@"" stringByPaddingToLength:240 withString:@"l" startingAtIndex:0] stringByAppendingPathExtension:@"tif"];
+    WriteTIFF(P(longName), @[(__bridge id)a], @[@1], nil);
+    problems = Convert(@[longName]);
+    check(problems.count == 0 && IsPNG(P([[longName stringByDeletingPathExtension] stringByAppendingPathExtension:@"png"])),
+          [NSString stringWithFormat:@"a TIFF whose PNG name is 244 bytes long is converted: %@", Kinds(problems)]);
 
     // Inputs that cannot be converted: a FIFO (without waiting for a writer), not a TIFF, missing; the others are.
     mkfifo(P(@"fifo.tif").fileSystemRepresentation, 0644);

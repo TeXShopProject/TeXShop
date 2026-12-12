@@ -52,7 +52,7 @@
 <h2>Sincronizarea cu editorul</h2>
 <p>Comandă-clic în fereastra de previzualizare vă poate duce la linia respectivă din editorul dvs., iar „Accesați eroarea” din consolă poate deschide acolo linia unei erori. Pentru aceasta este nevoie de „Configurați pentru un editor extern”, de o configurare ascunsă și de un program în linie de comandă al editorului:</p>
 <ul>
-<li>Pentru TextMate: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop rulează comanda <code>mate</code> pe care o găsește prima în dosarele căii sale de căutare (vedeți <a href="advanced_otherdistributions.htm#programs">Programe apelate de TeX</a>).</li>
+<li>Pentru TextMate: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop rulează comanda <code>mate</code> pe care o găsește prima în dosarele căii sale de căutare (vedeți <a href="advanced_otherdistributions.htm#programs">Programe apelate de TeX</a>). Este rulată ca <code>mate --line LINIE FIȘIER</code>, cu numărul liniei și calea completă a fișierului.</li>
 <li>Pentru orice alt editor: <code>defaults write TeXShop OtherEditorSync YES</code> și un script executabil numit <code>othereditor</code>, care primește numărul liniei ca <code>$1</code> și calea completă a fișierului ca <code>$2</code>. Puneți-l în <code>~/Library/TeXShop/bin</code>: TeXShop caută întâi acolo, apoi în dosarele căii sale de căutare, printre care este <code>/usr/local/bin</code>. Când ambele configurări sunt YES, se folosește othereditor. Pentru BBEdit arată astfel:
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>

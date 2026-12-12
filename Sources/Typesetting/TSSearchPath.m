@@ -122,8 +122,13 @@ NSString *_Nullable TSFindProgram(NSString *name, NSArray<NSString *> *folders, 
         if ((folder.length == 0) || (absoluteOnly && ![folder hasPrefix:@"/"]))
             continue;
         NSString *candidate = [folder stringByAppendingPathComponent:name];
-        if (TSIsRunnableFile(candidate))
+        if (TSIsRunnableFile(candidate)) {
+            // A relative folder was checked from the current folder of TeXShop; the program is run from another
+            // folder, so it is given with the path that was checked.
+            if (![candidate hasPrefix:@"/"])
+                candidate = [NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:candidate].stringByStandardizingPath;
             return candidate;
+        }
     }
     return nil;
 }

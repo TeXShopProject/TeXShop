@@ -52,7 +52,7 @@
 <h2>与编辑器同步</h2>
 <p>在预览窗口中按住 Command 键点按，可以跳到编辑器中的相应行；控制台中的“转到错误”可以在编辑器中打开出错的行。这需要“配置为外部编辑器”、一项隐藏设置以及编辑器的命令行程序：</p>
 <ul>
-<li>对于 TextMate：<code>defaults write TeXShop TextMateSync YES</code>。TeXShop 会运行它在搜索路径的文件夹中最先找到的 <code>mate</code> 命令（参见<a href="advanced_otherdistributions.htm#programs">TeX 调用的程序</a>）。</li>
+<li>对于 TextMate：<code>defaults write TeXShop TextMateSync YES</code>。TeXShop 会运行它在搜索路径的文件夹中最先找到的 <code>mate</code> 命令（参见<a href="advanced_otherdistributions.htm#programs">TeX 调用的程序</a>）。它以 <code>mate --line 行号 文件</code> 的形式运行，传入行号和文件的完整路径。</li>
 <li>对于其他编辑器：<code>defaults write TeXShop OtherEditorSync YES</code>，并准备一个名为 <code>othereditor</code> 的可执行脚本，它以 <code>$1</code> 接收行号，以 <code>$2</code> 接收文件的完整路径。请把它放在 <code>~/Library/TeXShop/bin</code> 中：TeXShop 先在这里查找，然后在搜索路径的文件夹（包括 <code>/usr/local/bin</code>）中查找。两个设置都为 YES 时，使用 othereditor。对于 BBEdit，脚本如下：
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>
