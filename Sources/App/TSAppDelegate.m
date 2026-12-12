@@ -440,6 +440,8 @@ static void TSInstallAdvancedFindFieldStyle(void)
         // ApplePersistence written for every application, as for earlier users.
         TSPreferencesMoveApplePersistence(SUD, @{});
         [SUD synchronize];
+        // The source keeps the font it had (an earlier user whose TeX path was lost).
+        TSPreferencesKeepDocumentFont(SUD, savedSettings);
 	} else {
 		// after the decision above, and only for those whose settings were kept
 		TSPreferencesMigrateEarlierUser(SUD, savedSettings);

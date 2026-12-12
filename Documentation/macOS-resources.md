@@ -249,7 +249,8 @@ When something fails, TeXShop does this; the settings are not changed:
 
 - A saved font that does not come back (missing or damaged settings) gives the source the default font at 12 points.
 - A saved font that comes back but cannot be used (neither listed by the Font panel nor SF Mono) gives the source
-  the default font at the size that came back, kept to 1-288 points.
+  the default font at the size that came back, kept to 1-288 points; a size that is not finite gives 12 points.
+- A saved font that comes back at a size that is not finite gives the default font at 12 points.
 - The default font is SF Mono. Only if AppKit gives no monospaced system font is it Menlo (or the user's fixed-pitch
   font, then the user font).
 - If the Font panel no longer sends size changes for SF Mono, the source keeps its size, and the user can choose
@@ -281,8 +282,8 @@ saved SF Mono at 12 points (the new user). Then check the Font panel by hand in 
 
 1. In Settings > Editor, the row shows "SF Mono Regular - 12" and Restore Default is dimmed.
 2. Press Set... and choose Menlo in the Font panel: the row shows Menlo and Restore Default can be pressed.
-3. Press Restore Default with the Font panel open: the row shows "SF Mono Regular - 12" (the size Menlo had), the
-   button is dimmed, and the panel shows that size.
+3. Press Restore Default with the Font panel open: the row shows SF Mono Regular at the size Menlo had (for example
+   "SF Mono Regular - 12" when Menlo was 12), the button is dimmed, and the panel shows that size.
 4. In the Font panel change the size from the list of sizes, then by typing a size and Return: each time the row
    shows SF Mono at the new size, and Restore Default stays dimmed.
 5. Make it bold in the Font panel: the row shows "SF Mono Semibold" (or the bold face of that version) and Restore

@@ -122,7 +122,8 @@ def judge(result, fixture):
     checks = [
         ('1. AppKit gives the font in Regular and Semibold, of one family',
          bool(family) and result['semibold'].get('family') == family and result['semibold'].get('name') != regular['name']
-         and regular.get('size') == 12 and regular.get('fixedPitch') is True),
+         and regular.get('size') == 12 and result['semibold'].get('size') == 12 and regular.get('fixedPitch') is True
+         and result['semibold'].get('fixedPitch') is True and result['semibold'].get('weight', 0) > regular.get('weight', 0)),
         ('2. NSArchiver brings it back with its name and size',
          result['archived'].get('name') == regular['name'] and result['archived'].get('size') == 12
          and result['archived288'].get('name') == regular['name'] and result['archived288'].get('size') == 288),
