@@ -129,11 +129,17 @@ NSString *_Nullable TSFindProgram(NSString *name, NSArray<NSString *> *folders, 
             // folder, so it is given with a full path. The folder is resolved by the system, links and ".." in
             // the order the check followed them, and the name that was looked for is put after it, so that the
             // program is started under its own name even when it is a link.
+            // If the resolved path would be too long to start the program by, the folder is kept as it was
+            // given, after the current folder.
             if (![candidate hasPrefix:@"/"]) {
                 NSString *relative = [NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:folder];
                 char resolved[PATH_MAX];
-                if (realpath(relative.fileSystemRepresentation, resolved) != NULL)
-                    relative = [NSFileManager.defaultManager stringWithFileSystemRepresentation:resolved length:strlen(resolved)];
+                if (realpath(relative.fileSystemRepresentation, resolved) != NULL) {
+                    NSString *full = [[NSFileManager.defaultManager stringWithFileSystemRepresentation:resolved length:strlen(resolved)]
+                                      stringByAppendingPathComponent:name];
+                    if (strlen(full.fileSystemRepresentation) < PATH_MAX)
+                        relative = [full stringByDeletingLastPathComponent];
+                }
                 candidate = [relative stringByAppendingPathComponent:name];
             }
             return candidate;

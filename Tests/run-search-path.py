@@ -27,6 +27,7 @@ MUTATIONS = {
     'no-homebrew': ('Sources/Typesetting/TSSearchPath.m', '@[@"/opt/homebrew/bin", @"/opt/local/bin"]', '@[@"/opt/local/bin"]'),
     'othereditor-path-first': ('Sources/Preview/TSExternalEditor.m', '    if (kind == TSExternalEditorOther)\n        [folders addObject:[home stringByAppendingPathComponent:@"Library/TeXShop/bin"]];\n    [folders addObjectsFromArray:TSSearchPathFolders(path)];',
                                '    [folders addObjectsFromArray:TSSearchPathFolders(path)];\n    if (kind == TSExternalEditorOther)\n        [folders addObject:[home stringByAppendingPathComponent:@"Library/TeXShop/bin"]];'),
+    'long-resolved-kept': ('Sources/Typesetting/TSSearchPath.m', '                    if (strlen(full.fileSystemRepresentation) < PATH_MAX)', '                    if (YES)'),
     'relative-result-kept': ('Sources/Typesetting/TSSearchPath.m', '            if (![candidate hasPrefix:@"/"]) {', '            if (NO) {'),
     'previous-task-mixed': ('Sources/Preview/MyPDFKitView-TextMate.m', 'NSTask *previous = (kind == TSExternalEditorTextMate) ? textMateTask : otherEditorTask;',
                             'NSTask *previous = (kind == TSExternalEditorTextMate) ? otherEditorTask : textMateTask;'),
@@ -249,6 +250,28 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *calledAs = [[NSString stringWithContentsOfFile:nameFile encoding:NSUTF8StringEncoding error:NULL]
                           stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     check(ran && [calledAs isEqualToString:@"tool"], [NSString stringWithFormat:@"started from another folder, it is called by the name looked for: %@", calledAs]);
+    // A short relative folder that is a link to a folder with a very long path: the program still starts.
+    // Its length is counted on the real path of the work folder (/tmp is a link to /private/tmp).
+    NSString *realBase = [[NSFileManager defaultManager] currentDirectoryPath];
+    NSString *longFolder = [realBase stringByAppendingPathComponent:@"long"];
+    while (strlen(longFolder.fileSystemRepresentation) < 1016)
+        longFolder = [longFolder stringByAppendingPathComponent:[@"" stringByPaddingToLength:MIN(200, 1017 - strlen(longFolder.fileSystemRepresentation)) withString:@"d" startingAtIndex:0]];
+    [[NSFileManager defaultManager] createDirectoryAtPath:longFolder withIntermediateDirectories:YES attributes:nil error:NULL];
+    // The program itself is made from inside its folder: its full path is too long to be given.
+    [[NSFileManager defaultManager] changeCurrentDirectoryPath:longFolder];
+    [@"#!/bin/sh\nbasename \"$0\" > \"$NAME_FILE\"\n" writeToFile:@"longtool" atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    chmod("longtool", 0755);
+    [[NSFileManager defaultManager] changeCurrentDirectoryPath:realBase];
+    // The link names its folder relatively, so that the system can follow it to the program; only the
+    // resolved path is too long.
+    [[NSFileManager defaultManager] createSymbolicLinkAtPath:P(@"lk") withDestinationPath:[longFolder substringFromIndex:realBase.length + 1] error:NULL];
+    NSString *longFound = TSFindProgram(@"longtool", @[@"lk"], NO);
+    // The full path given is the short one, through the link, so that the system can still reach the program
+    // by it. (Whether a program whose real path is that long can be started is up to macOS: here it is killed.)
+    struct stat longInfo;
+    check([longFound hasPrefix:@"/"] && [longFound.lastPathComponent isEqualToString:@"longtool"]
+          && strlen(longFound.fileSystemRepresentation) < PATH_MAX && stat(longFound.fileSystemRepresentation, &longInfo) == 0 && S_ISREG(longInfo.st_mode),
+          [NSString stringWithFormat:@"a short relative link to a folder whose resolved path with the name is over 1,024 bytes: the full path is the short one through the link, and the program is reached by it: %@", longFound]);
     [[NSFileManager defaultManager] changeCurrentDirectoryPath:cwd];
 
     // S5/S6: the external editors.
