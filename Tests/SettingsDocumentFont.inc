@@ -47,7 +47,8 @@ static void CheckOwnerDocumentFont(TSPreferences *owner,TSSettingsWindowControll
 
     // The name in Settings and the button, for saved fonts; a saved font is never changed, Helvetica 12 included.
     // The button is dimmed only for the default font at the default size.
-    NSArray *rows=@[@[mono13,@"SF Mono Regular - 13",@NO],@[mono12,@"SF Mono Regular - 12",@YES],@[helvetica12,[helvetica12.displayName stringByAppendingString:@" - 12"],@YES],
+    NSFont *menlo13=[NSFont fontWithName:@"Menlo-Regular" size:13],*semibold13=[NSFont monospacedSystemFontOfSize:13 weight:NSFontWeightSemibold];
+    NSArray *rows=@[@[mono13,@"SF Mono Regular - 13",@NO],@[mono12,@"SF Mono Regular - 12",@YES],@[menlo13,[menlo13.displayName stringByAppendingString:@" - 13"],@YES],@[semibold13,@"",@YES],@[helvetica12,[helvetica12.displayName stringByAppendingString:@" - 12"],@YES],
                     @[menlo14,[menlo14.displayName stringByAppendingString:@" - 14"],@YES],@[semibold,@"",@YES],@[NSNull.null,@"SF Mono Regular - 13",@NO]];
     for(NSArray *row in rows){
         NSData *data=row[0]==NSNull.null?nil:[NSArchiver archivedDataWithRootObject:row[0]];

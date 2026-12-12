@@ -16,6 +16,7 @@
 #import "TSAdvancedFindFieldStyle.h"
 #import "TSMultipleReplaceMenu.h"
 #import "TSAdvancedFindTextView.h"
+#import "TSFontSupport.h"
 #import "AdvancedFindTaskWait.h"
 
 static int failures;
@@ -686,7 +687,7 @@ static void TestThemedFields(void)
     Check(SameColor(ForegroundAt(find, 0), ThemeColor(LightTheme, @"SyntaxCommand")), @"coloring on again colors at once");
 
     // The system's monospaced font at the size of the source font, kept between 11 and 16 points, whatever the source
-    // font is: | and l, 0 and O look different, as they do not in Helvetica, the factory source font.
+    // font is: | and l, 0 and O look different, as they do not in Helvetica.
     struct { CGFloat size; CGFloat shown; } sizes[] = {{13, 13}, {24, 16}, {8, 11}, {16, 16}, {11, 11}};
     NSString *monospaced = [NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular].fontName;
     for (NSString *source in @[@"Helvetica", @"Menlo-Regular", @"HiraginoSans-W3"]) {
@@ -1571,9 +1572,8 @@ static void WriteImages(NSString *directory, NSString *language)
 {
     [NSFileManager.defaultManager createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:nil error:NULL];
     NSDictionary *light = LightTheme, *dark = DarkTheme;
-    // The source font of the factory settings (TSAppDelegate.m: the user font of 12 points, Helvetica): the fields show
-    // the monospaced font at its size.
-    SourceFont = [NSFont userFontOfSize:12];
+    // The source font of a new user (SF Mono of 13 points): the fields show the monospaced font at its size.
+    SourceFont = TSDefaultDocumentFont(TSDefaultDocumentFontSize);
     NSArray<NSArray<NSString *> *> *pairs = @[@[@"SolarizedLite", @"SolarizedDark"], @[@"LiteTheme", @"DarkTheme"], @[@"GLG-Lite", @"Dracula"],
                                                        @[@"TransparentTheme", @"PreTeXt-Dark"]];
     for (NSArray<NSString *> *pair in pairs) {

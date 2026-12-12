@@ -22,7 +22,7 @@ NSArchiver and gives it to the source as any other font. This checks, on the Mac
   6. whether the Font panel lists it, and its weight and display name (reported only).
 
 It exits with a status other than 0 when 1-5 fails. If the font cannot be had, TeXShop gives the source Menlo; a saved
-font that does not come back, or cannot be used, gives the source the default font, at 12 points or at the size that
+font that does not come back, or cannot be used, gives the source the default font, at 13 points or at the size that
 came back (Sources/Utilities/TSFontSupport.h). The Font panel itself is checked by hand: see
 Documentation/macOS-resources.md.
 """
