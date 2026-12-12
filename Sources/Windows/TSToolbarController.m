@@ -2022,8 +2022,14 @@ static NSSearchField *TSInstalledSearchField(NSToolbar *toolbar)
     return nil;
 }
 
-// A single window closed while its toolbar was being customized, for instance by a script.
-static __weak NSWindow *TSFullSplitWindowClosing;
+// The single windows closed while their toolbars were being customized, for instance by a script.
+static NSHashTable<NSWindow *> *TSFullSplitWindowsClosing(void)
+{
+    static NSHashTable<NSWindow *> *windows;
+    if (windows == nil)
+        windows = [NSHashTable weakObjectsHashTable];
+    return windows;
+}
 
 // When the customization sheet of the single window's toolbar closes, the items go back to their sides;
 // also when the window closes with the sheet still open, in the other single windows.
@@ -2051,13 +2057,12 @@ static void TSInstallFullSplitCustomizationEnd(void)
                 if (! [delegate isKindOfClass: [TSDocument class]] || [(TSDocument *)delegate fullSplitWindow] != window
                         || ! window.toolbar.customizationPaletteIsRunning)
                     return;
-                TSFullSplitWindowClosing = window;
+                [TSFullSplitWindowsClosing() addObject: window];
                 NSString *identifier = window.toolbar.identifier;
-                __weak NSWindow *closed = window;
                 dispatch_async(dispatch_get_main_queue(), ^{
                     for (NSWindow *other in [NSApp windows]) {
                         id document = other.toolbar.delegate;
-                        if (other != closed && [other.toolbar.identifier isEqual: identifier] && [document isKindOfClass: [TSDocument class]]
+                        if (! [TSFullSplitWindowsClosing() containsObject: other] && [other.toolbar.identifier isEqual: identifier] && [document isKindOfClass: [TSDocument class]]
                                 && [(TSDocument *)document fullSplitWindow] == other) {
                             [(TSDocument *)document keepSidesInFullSplitToolbar];
                             break;
@@ -2083,7 +2088,7 @@ static void TSInstallFullSplitCustomizationEnd(void)
     // AppKit keeps the toolbars of all single windows alike: nothing moves while any of them is being customized.
     NSArray<TSDocument *> *sharing = TSFullSplitDocumentsSharing(self, toolbar);
     for (TSDocument *document in sharing)
-        if ([document fullSplitWindow] != TSFullSplitWindowClosing && [[document fullSplitWindow] toolbar].customizationPaletteIsRunning)
+        if (! [TSFullSplitWindowsClosing() containsObject: [document fullSplitWindow]] && [[document fullSplitWindow] toolbar].customizationPaletteIsRunning)
             return;
     BOOL previewOnLeft = [SUD boolForKey: SwitchSidesKey];
     NSArray<NSString *> *identifiers = [[toolbar items] valueForKey: @"itemIdentifier"];

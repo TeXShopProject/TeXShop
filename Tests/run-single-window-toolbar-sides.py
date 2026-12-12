@@ -29,9 +29,10 @@ MUTATIONS = {
     'sides-not-swapped': ('    [arranged addObjectsFromArray: previewOnLeft ? previewGroup : sourceGroup];', '    [arranged addObjectsFromArray: sourceGroup];'),
     'items-not-sorted': ('        group = [source containsObject: identifier] ? sourceGroup : previewGroup;', '        group = sourceGroup;'),
     'spaces-not-kept': ('            [group ?: pending addObject: identifier];\n', ''),
-    'arranged-while-customizing': ('        if ([document fullSplitWindow] != TSFullSplitWindowClosing && [[document fullSplitWindow] toolbar].customizationPaletteIsRunning)', '        if (NO)'),
+    'arranged-while-customizing': ('        if (! [TSFullSplitWindowsClosing() containsObject: [document fullSplitWindow]] && [[document fullSplitWindow] toolbar].customizationPaletteIsRunning)', '        if (NO)'),
     'closing-ignored': ('                            [(TSDocument *)document keepSidesInFullSplitToolbar];\n', ''),
-    'closing-still-customizing': ('[document fullSplitWindow] != TSFullSplitWindowClosing && ', ''),
+    'closing-still-customizing': ('! [TSFullSplitWindowsClosing() containsObject: [document fullSplitWindow]] && ', ''),
+    'one-closing-window': ('                [TSFullSplitWindowsClosing() addObject: window];\n', '                [TSFullSplitWindowsClosing() removeAllObjects]; [TSFullSplitWindowsClosing() addObject: window];\n'),
     'sheet-ignored': ('                    [(TSDocument *)delegate keepSidesInFullSplitToolbar];\n', ''),
     'theme-not-source': ('skShowFullPathID, TSWindowThemeToolbarID, nil];', 'skShowFullPathID, nil];'),
     'other-divider': ('splitView: sides dividerIndex: 0]', 'splitView: [[NSSplitView alloc] init] dividerIndex: 0]'),
@@ -356,15 +357,29 @@ int main(void) {
         check([field(saved).stringValue isEqual:@"alpha"] && [field(saved2).stringValue isEqual:@"bravo"], @"each window keeps what was typed in its search field");
         check(layoutUpdates == updatesBefore + 2, @"the layout items of both windows show their Previews' states again");
 
-        // A single window closed with its customization sheet open, for instance by a script: the other single windows put their items back.
+        // Single windows closed with their customization sheets open, for instance by a script, one after the other
+        // before the main queue runs: the window left puts its items back.
+        NSWindow *w3 = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1500, 600)
+            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing:NSBackingStoreBuffered defer:NO];
+        NSSplitView *split3 = [[NSSplitView alloc] initWithFrame:w3.contentView.bounds];
+        split3.vertical = YES;
+        NSView *left3 = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 700, 600)], *right3 = [[NSView alloc] initWithFrame:NSMakeRect(709, 0, 791, 600)];
+        [split3 addSubview:left3]; [split3 addSubview:right3]; [w3.contentView addSubview:split3];
+        TSDocument *d3 = [TSDocument new];
+        d3->leftView = left3; d3->window = w3; d3->fullSplitWindow = w3;
+        CustomizingToolbar *saved3 = [[CustomizingToolbar alloc] initWithIdentifier:saved.identifier];
+        saved3.delegate = d3;
+        w3.toolbar = saved3;
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
         saved.customizing = YES;
-        [d2 keepSidesInFullSplitToolbar];
+        saved2.customizing = YES;
         while (saved.items.count > 0) [saved removeItemAtIndex:saved.items.count - 1];
         for (NSString *ident in broken) [saved insertItemWithItemIdentifier:ident atIndex:saved.items.count];
-        check([identifiers(saved2) isEqual:broken], @"the other window shows the items as they were put");
+        check([identifiers(saved3) isEqual:broken], @"the third window shows the items as they were put");
         [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowWillCloseNotification object:w];
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowWillCloseNotification object:w2];
         [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
-        check([identifiers(saved2) isEqual:fixed], @"when a window closes while its toolbar is being customized, the other window puts its items back");
+        check([identifiers(saved3) isEqual:fixed], @"when two windows close while their toolbars are being customized, the window left puts its items back");
         printf("%d checks\n", checks);
     }
     return 0;
