@@ -55,7 +55,9 @@ if args.mutation:
 toolbar_source = (root / 'Sources/Windows/TSToolbarController.m').read_text(encoding='latin1')
 start = toolbar_source.index('- (void) keepSidesInFullSplitToolbar')
 body = toolbar_source[start:toolbar_source.index('\n}\n', start)]
-if body.rstrip().splitlines()[-1].strip() != 'TSAlignToolbarSeparatorsSoon(fullSplitWindow);':
+# Each single window that shows the toolbar, after the items are in (Tests/run-single-window-toolbar-sides.py counts the calls).
+rebuilt = body[body.rindex('[toolbar insertItemWithItemIdentifier: identifier atIndex: toolbar.items.count];'):]
+if 'TSAlignToolbarSeparatorsSoon([document fullSplitWindow]);' not in rebuilt:
     raise SystemExit('FAIL: the toolbar put together again places the line at the divider once more')
 
 program = r'''

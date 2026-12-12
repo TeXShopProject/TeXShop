@@ -22,11 +22,14 @@ MUTATIONS = {
     'swap-ignored': ('    if (previewOnLeft) {', '    if (NO) {'),
     'always': ('    return TSDocumentWindowsUseFullSizeContent();\n}', '    return YES;\n}'),
     'inserted-twice': ('    if ([arranged isEqualToArray: identifiers])\n        return;\n', ''),
-    'search-lost': ('        [myFullSearchField setStringValue: search];\n', ''),
+    'search-lost': ('            [TSInstalledSearchField([[document fullSplitWindow] toolbar]) setStringValue: searches[index]];\n', ''),
+    'divider-keeps-group': ('            group = nil;\n            continue;', '            continue;'),
+    'any-sheet': ('\n                        || ! window.toolbar.customizationPaletteIsRunning)', ')'),
+    'other-documents-ignored': ('&& ! [documents containsObject: delegate])', '&& NO)'),
     'sides-not-swapped': ('    [arranged addObjectsFromArray: previewOnLeft ? previewGroup : sourceGroup];', '    [arranged addObjectsFromArray: sourceGroup];'),
     'items-not-sorted': ('        group = [source containsObject: identifier] ? sourceGroup : previewGroup;', '        group = sourceGroup;'),
-    'spaces-not-kept': ('            [group ?: leading addObject: identifier];\n', ''),
-    'arranged-while-customizing': (' || toolbar.customizationPaletteIsRunning)', ')'),
+    'spaces-not-kept': ('            [group ?: pending addObject: identifier];\n', ''),
+    'arranged-while-customizing': ('        if ([[document fullSplitWindow] toolbar].customizationPaletteIsRunning)', '        if (NO)'),
     'sheet-ignored': ('                    [(TSDocument *)delegate keepSidesInFullSplitToolbar];\n', ''),
     'theme-not-source': ('skShowFullPathID, TSWindowThemeToolbarID, nil];', 'skShowFullPathID, nil];'),
     'other-divider': ('splitView: sides dividerIndex: 0]', 'splitView: [[NSSplitView alloc] init] dividerIndex: 0]'),
@@ -75,7 +78,7 @@ if 'skSidesTID' in production_method(toolbar, '- (NSArray *) toolbarAllowedItemI
 
 constants = span(toolbar, 'static NSString* \tkSourceToolbarIdentifier', 'kHtmlSearchTID              = @"HtmlSearch";')
 sides = span(toolbar, 'static BOOL TSFullSplitToolbarFollowsSides(void)', '    return arranged;\n}')
-sheet_end = span(toolbar, 'static void TSInstallFullSplitCustomizationEnd(void)', '            }];\n    });\n}')
+sheet_end = span(toolbar, 'static NSArray<TSDocument *> *TSFullSplitDocumentsSharing(TSDocument *document, NSToolbar *toolbar)', '            }];\n    });\n}')
 item_for = production_method(toolbar, '- (NSToolbarItem *) toolbar: (NSToolbar *)toolbar itemForItemIdentifier:')
 branch = span(toolbar, '    if ([itemIdent isEqual: skSidesTID]) {', 'splitView: sides dividerIndex: 0];\n    }\n')
 if item_for.count(branch) != 1:
@@ -92,6 +95,7 @@ program = r'''
 #import "TSPreviewLayout.h"
 #import "TSPreviewAppearance.h"
 #import "TSWindowTheme.h"
+#import "MemoryDefaults.h"
 #define MITSU_PDF 1
 static NSUserDefaults *defaults;
 #define SUD defaults
@@ -108,6 +112,7 @@ SIDES
 @interface TSDocument : NSObject <NSToolbarDelegate> { @public NSView *leftView; NSWindow *window; NSWindow *fullSplitWindow; NSSearchField *myFullSearchField; }
 - (NSWindow *)fullSplitWindow;
 - (void)keepSidesInFullSplitToolbar;
+- (void)updatePreviewLayoutControls;
 @end
 // A toolbar whose customization sheet can be said to be open.
 @interface CustomizingToolbar : NSToolbar
@@ -142,7 +147,7 @@ int main(void) {
     @autoreleasepool {
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
-        defaults = [[NSUserDefaults alloc] initWithSuiteName:[NSString stringWithFormat:@"org.texshop.test.sides.%d", getpid()]];
+        defaults = [TSMemoryDefaults new];
         NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1500, 600)
             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing:NSBackingStoreBuffered defer:NO];
         NSSplitView *split = [[NSSplitView alloc] initWithFrame:w.contentView.bounds];
@@ -205,6 +210,8 @@ int main(void) {
         [saved removeItemAtIndex:[identifiers(saved) indexOfObject:skSidesTID]];
         [d keepSidesInFullSplitToolbar];
         check(count(identifiers(saved), skSidesTID) == 1, @"a toolbar that lost the item gets it back");
+        check(separatorPlacements == 2 && placedFor == w, @"the line at the divider is placed again once the item is in (#93)");
+        separatorPlacements = 0;
 
         // The source and the Preview change sides: the groups of items before and after the divider change places.
         NSArray *before = identifiers(saved);
@@ -262,12 +269,47 @@ int main(void) {
               @"with the Preview on the left, the Preview's items come before the divider and the source's after it");
         [defaults setBool:NO forKey:SwitchSidesKey];
 
+        // Arranging the items again leaves them as they are, and each item is on its own side.
+        NSArray *alphabet = @[skTypesetTID, TSWindowThemeToolbarID, skSearchTID, kPreviousPageButtonKKTID,
+                              NSToolbarSpaceItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier, skSidesTID];
+        NSSet *sourceSet = TSFullSplitSourceItems();
+        NSMutableArray *lists = [NSMutableArray arrayWithObject:@[]];
+        for (int length = 1; length <= 5; length++) {
+            NSMutableArray *longer = [NSMutableArray array];
+            for (NSArray *list in lists) {
+                if (list.count != length - 1) continue;
+                for (NSString *ident in alphabet) {
+                    if (![ident hasPrefix:@"NSToolbar"] && [list containsObject:ident]) continue;
+                    [longer addObject:[list arrayByAddingObject:ident]];
+                }
+            }
+            [lists addObjectsFromArray:longer];
+        }
+        int arrangedLists = 0;
+        for (NSArray *list in lists) for (NSNumber *switched in @[@NO, @YES]) {
+            BOOL left = switched.boolValue;
+            NSArray *once = TSFullSplitArrangedItems(list, left);
+            if (![TSFullSplitArrangedItems(once, left) isEqual:once]) { fprintf(stderr, "%s\n", [list description].UTF8String); check(NO, @"arranging the items again leaves them as they are"); }
+            NSUInteger at = [once indexOfObject:skSidesTID];
+            for (NSUInteger i = 0; i < once.count; i++) {
+                if ([once[i] hasPrefix:@"NSToolbar"] || i == at) continue;
+                BOOL before = i < at, isSource = [sourceSet containsObject:once[i]];
+                check(before == (isSource != left), @"each item is on its own side");
+            }
+            arrangedLists++;
+        }
+        check(arrangedLists > 10000, @"all short lists were arranged");
+        // The case of the first audit: a space before an item of the Preview stays with it after the divider.
+        NSArray *spaced = @[NSToolbarSpaceItemIdentifier, skSearchTID, TSWindowThemeToolbarID, skSidesTID];
+        check([TSFullSplitArrangedItems(spaced, NO) isEqual:(@[TSWindowThemeToolbarID, skSidesTID, NSToolbarSpaceItemIdentifier, skSearchTID])],
+              @"a space right after the divider goes with the item after it");
+
         // While the customization sheet is open nothing moves; when it closes the items go back.
         arrange(fixed);
         saved.customizing = YES;
         check([arrange(broken) isEqual:broken], @"items stay where they are put while the customization sheet is open");
-        saved.customizing = NO;
         [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidEndSheetNotification object:w];
+        saved.customizing = NO;
         [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
         check([identifiers(saved) isEqual:fixed], @"when the customization sheet closes the items go back to their sides");
         NSWindow *other = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 300, 200) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
@@ -277,7 +319,40 @@ int main(void) {
         [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidEndSheetNotification object:other];
         [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
         check([identifiers(saved) isEqual:broken], @"a sheet of another window leaves the single window's toolbar alone");
-        [defaults removePersistentDomainForName:[NSString stringWithFormat:@"org.texshop.test.sides.%d", getpid()]];
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidEndSheetNotification object:w];
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+        check([identifiers(saved) isEqual:broken], @"another sheet of the single window, such as the alert that asks whether to save, leaves it alone");
+
+        // A second single window shows a toolbar with the same identifier, which AppKit keeps like the first.
+        NSWindow *w2 = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1500, 600)
+            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing:NSBackingStoreBuffered defer:NO];
+        NSSplitView *split2 = [[NSSplitView alloc] initWithFrame:w2.contentView.bounds];
+        split2.vertical = YES;
+        NSView *left2 = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 700, 600)], *right2 = [[NSView alloc] initWithFrame:NSMakeRect(709, 0, 791, 600)];
+        [split2 addSubview:left2]; [split2 addSubview:right2]; [w2.contentView addSubview:split2];
+        TSDocument *d2 = [TSDocument new];
+        d2->leftView = left2; d2->window = w2; d2->fullSplitWindow = w2;
+        CustomizingToolbar *saved2 = [[CustomizingToolbar alloc] initWithIdentifier:saved.identifier];
+        saved2.delegate = d2;
+        w2.toolbar = saved2;
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+        check([identifiers(saved2) isEqual:broken], @"the second window shows the same items");
+        NSSearchField *(^field)(NSToolbar *) = ^NSSearchField *(NSToolbar *bar) {
+            for (NSToolbarItem *i in bar.items) if ([i isKindOfClass:[NSSearchToolbarItem class]]) return ((NSSearchToolbarItem *)i).searchField;
+            return nil;
+        };
+        field(saved).stringValue = @"alpha";
+        field(saved2).stringValue = @"bravo";
+        check(field(saved) != field(saved2), @"each window has its own search field");
+        saved2.customizing = YES;
+        [d keepSidesInFullSplitToolbar];
+        check([identifiers(saved) isEqual:broken], @"nothing moves while the toolbar of another single window is being customized");
+        saved2.customizing = NO;
+        int updatesBefore = layoutUpdates;
+        [d keepSidesInFullSplitToolbar];
+        check([identifiers(saved) isEqual:fixed] && [identifiers(saved2) isEqual:fixed], @"both windows show the items on their sides");
+        check([field(saved).stringValue isEqual:@"alpha"] && [field(saved2).stringValue isEqual:@"bravo"], @"each window keeps what was typed in its search field");
+        check(layoutUpdates == updatesBefore + 2, @"the layout items of both windows show their Previews' states again");
         printf("%d checks\n", checks);
     }
     return 0;

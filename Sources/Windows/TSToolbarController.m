@@ -364,36 +364,36 @@ static NSUInteger TSFullSplitSidesIndex(NSArray<NSString *> *identifiers, BOOL p
 
 // The items of the single window's toolbar, each on its own side of the divider: the source's items
 // above the source and the Preview's above the Preview, each group in the order it had. A space or a
-// flexible space goes with the item before it, or, at the start, with the item after it. With the
-// Preview on the left the Preview's group comes first.
+// flexible space goes with the item before it, or, at the start or right after the divider, with the
+// item after it, so that arranging the items again leaves them as they are. With the Preview on the
+// left the Preview's group comes first.
 static NSArray<NSString *> *TSFullSplitArrangedItems(NSArray<NSString *> *identifiers, BOOL previewOnLeft)
 {
     NSSet *source = TSFullSplitSourceItems();
     NSSet *spaces = [NSSet setWithObjects: NSToolbarSpaceItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier, nil];
     NSMutableArray<NSString *> *sourceGroup = [NSMutableArray array], *previewGroup = [NSMutableArray array];
-    NSMutableArray<NSString *> *leading = [NSMutableArray array];
+    NSMutableArray<NSString *> *pending = [NSMutableArray array];
     NSMutableArray<NSString *> *group = nil;
     for (NSString *identifier in identifiers) {
-        if ([identifier isEqual: skSidesTID])
+        if ([identifier isEqual: skSidesTID]) {
+            group = nil;
             continue;
+        }
         if ([spaces containsObject: identifier]) {
-            [group ?: leading addObject: identifier];
+            [group ?: pending addObject: identifier];
             continue;
         }
-        BOOL first = group == nil;
         group = [source containsObject: identifier] ? sourceGroup : previewGroup;
-        if (first) {
-            [group addObjectsFromArray: leading];
-            [leading removeAllObjects];
-        }
+        [group addObjectsFromArray: pending];
+        [pending removeAllObjects];
         [group addObject: identifier];
     }
+    // Spaces with no item after them stay at the end.
     NSMutableArray<NSString *> *arranged = [NSMutableArray array];
     [arranged addObjectsFromArray: previewOnLeft ? previewGroup : sourceGroup];
-    [arranged addObjectsFromArray: previewOnLeft ? leading : @[]];
     [arranged addObject: skSidesTID];
-    [arranged addObjectsFromArray: previewOnLeft ? @[] : leading];
     [arranged addObjectsFromArray: previewOnLeft ? sourceGroup : previewGroup];
+    [arranged addObjectsFromArray: pending];
     return arranged;
 }
 
@@ -1691,7 +1691,9 @@ if ([itemIdent isEqual: kSplitKKTID]) {
                     [self  makeToolbarSearchItemWithItemIdentifier:itemIdent key:itemIdent];
                   
                   mySearchToolbarItem = (NSSearchToolbarItem *)toolbarItem;
-                  mySearchField = mySearchToolbarItem.searchField;
+                  // The copy in the customization sheet is not the document's field.
+                  if (willBeInserted)
+                      mySearchField = mySearchToolbarItem.searchField;
                   
                   [toolbarItem setTarget: self];
                   [toolbarItem setAction: @selector(doPDFSearch:)];
@@ -1717,7 +1719,8 @@ if ([itemIdent isEqual: kSplitKKTID]) {
                 toolbarItem =  [self  makeToolbarSearchItemWithItemIdentifier:itemIdent key:itemIdent];
                 
                 mySearchToolbarItem = (NSSearchToolbarItem *)toolbarItem;
-                myFullSearchField = mySearchToolbarItem.searchField;
+                if (willBeInserted)
+                    myFullSearchField = mySearchToolbarItem.searchField;
                 
               [toolbarItem setTarget: self];
               [toolbarItem setAction: @selector(doPDFSearchFullWindow:)];
@@ -1994,6 +1997,31 @@ if ([itemIdent isEqual: kSplitKKTID]) {
     return withSides;
 }
 
+// The documents whose single windows show a toolbar with the identifier of this one, the document itself first.
+static NSArray<TSDocument *> *TSFullSplitDocumentsSharing(TSDocument *document, NSToolbar *toolbar)
+{
+    NSMutableArray<TSDocument *> *documents = [NSMutableArray arrayWithObject: document];
+    for (NSWindow *window in [NSApp windows]) {
+        id delegate = window.toolbar.delegate;
+        if ([window.toolbar.identifier isEqual: toolbar.identifier] && [delegate isKindOfClass: [TSDocument class]]
+                && [(TSDocument *)delegate fullSplitWindow] == window && ! [documents containsObject: delegate])
+            [documents addObject: delegate];
+    }
+    return documents;
+}
+
+// The search field shown in a toolbar, if it has the search item.
+static NSSearchField *TSInstalledSearchField(NSToolbar *toolbar)
+{
+    for (NSToolbarItem *item in toolbar.items) {
+        if (! [item.itemIdentifier isEqual: skSearchTID])
+            continue;
+        id view = [item isKindOfClass: [NSSearchToolbarItem class]] ? ((NSSearchToolbarItem *)item).searchField : item.view;
+        return [view isKindOfClass: [NSSearchField class]] ? view : nil;
+    }
+    return nil;
+}
+
 // When the customization sheet of the single window's toolbar closes, the items go back to their sides.
 static void TSInstallFullSplitCustomizationEnd(void)
 {
@@ -2003,7 +2031,9 @@ static void TSInstallFullSplitCustomizationEnd(void)
             usingBlock: ^(NSNotification *notification) {
                 NSWindow *window = notification.object;
                 id delegate = window.toolbar.delegate;
-                if (! [delegate isKindOfClass: [TSDocument class]] || [(TSDocument *)delegate fullSplitWindow] != window)
+                // Other sheets of the window, such as the alert that asks whether to save, are left alone.
+                if (! [delegate isKindOfClass: [TSDocument class]] || [(TSDocument *)delegate fullSplitWindow] != window
+                        || ! window.toolbar.customizationPaletteIsRunning)
                     return;
                 // The sheet has ended; the toolbar leaves its customization mode right after.
                 dispatch_async(dispatch_get_main_queue(), ^{
@@ -2023,8 +2053,13 @@ static void TSInstallFullSplitCustomizationEnd(void)
 {
     TSInstallFullSplitCustomizationEnd();
     NSToolbar *toolbar = [[self fullSplitWindow] toolbar];
-    if (! TSFullSplitToolbarFollowsSides() || toolbar == nil || toolbar.customizationPaletteIsRunning)
+    if (! TSFullSplitToolbarFollowsSides() || toolbar == nil)
         return;
+    // AppKit keeps the toolbars of all single windows alike: nothing moves while any of them is being customized.
+    NSArray<TSDocument *> *sharing = TSFullSplitDocumentsSharing(self, toolbar);
+    for (TSDocument *document in sharing)
+        if ([[document fullSplitWindow] toolbar].customizationPaletteIsRunning)
+            return;
     BOOL previewOnLeft = [SUD boolForKey: SwitchSidesKey];
     NSArray<NSString *> *identifiers = [[toolbar items] valueForKey: @"itemIdentifier"];
     NSArray<NSString *> *arranged = TSFullSplitArrangedItems(identifiers, previewOnLeft);
@@ -2035,18 +2070,24 @@ static void TSInstallFullSplitCustomizationEnd(void)
     [withoutSides removeObjectAtIndex: divider];
     if (! [identifiers containsObject: skSidesTID] && [withoutSides isEqualToArray: identifiers]) {
         [toolbar insertItemWithItemIdentifier: skSidesTID atIndex: divider];
+        for (TSDocument *document in sharing)
+            TSAlignToolbarSeparatorsSoon([document fullSplitWindow]);
         return;
     }
-    // The search item gets a new field; the other items keep their views.
-    NSString *search = [myFullSearchField stringValue];
+    // The search item of every single window gets a new field; the other items keep their views.
+    NSMutableArray<NSString *> *searches = [NSMutableArray array];
+    for (TSDocument *document in sharing)
+        [searches addObject: [TSInstalledSearchField([[document fullSplitWindow] toolbar]) stringValue] ?: @""];
     while (toolbar.items.count > 0)
         [toolbar removeItemAtIndex: toolbar.items.count - 1];
     for (NSString *identifier in arranged)
         [toolbar insertItemWithItemIdentifier: identifier atIndex: toolbar.items.count];
-    if (search.length > 0)
-        [myFullSearchField setStringValue: search];
-    [self updatePreviewLayoutControls];
-    TSAlignToolbarSeparatorsSoon(fullSplitWindow);
+    [sharing enumerateObjectsUsingBlock: ^(TSDocument *document, NSUInteger index, BOOL *stop) {
+        if (searches[index].length > 0)
+            [TSInstalledSearchField([[document fullSplitWindow] toolbar]) setStringValue: searches[index]];
+        [document updatePreviewLayoutControls];
+        TSAlignToolbarSeparatorsSoon([document fullSplitWindow]);
+    }];
 }
 
 // Where the Theme item goes in a toolbar saved without it: after the Split item of the source, otherwise after the
