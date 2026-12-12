@@ -23,7 +23,7 @@ SAFELY = 'Sources/Utilities/NSText-Extras.m'
 
 MUTATIONS = {
     'size-not-kept': (HEADER, '    return MIN(MAX(size, 1.0), 288.0);\n', '    return size;\n'),
-    'infinite-size-kept': (HEADER, '    if (!isfinite(size)) return 12.0;\n', ''),
+    'infinite-size-kept': (HEADER, '    if (!isfinite(size)) return TSDefaultDocumentFontSize;\n', ''),
     'never-system-font': (HEADER, '    return font != nil && family.length > 0 && [font.familyName isEqualToString:family];',
                           '    return NO;'),
     'fallback-not-in-panel': (HEADER, '    if (menlo != nil && [available containsObject:menlo.fontName]) [candidates addObject:menlo];',
@@ -32,7 +32,9 @@ MUTATIONS = {
                             '    if (saved != nil && TSFontIsUsableForText(saved)) {'),
     'refused-saved-used': (HEADER, '    if (saved != nil && isfinite(saved.pointSize) && TSFontIsUsableForText(saved)) {',
                            '    if (saved != nil && isfinite(saved.pointSize)) {'),
-    'default-at-12': (HEADER, '    return TSDefaultDocumentFont(saved != nil ? saved.pointSize : 12.0);', '    return TSDefaultDocumentFont(12.0);'),
+    'default-at-default-size': (HEADER, '    return TSDefaultDocumentFont(saved != nil ? saved.pointSize : TSDefaultDocumentFontSize);',
+                                '    return TSDefaultDocumentFont(TSDefaultDocumentFontSize);'),
+    'default-size-12': (HEADER, 'static const CGFloat TSDefaultDocumentFontSize = 13.0;', 'static const CGFloat TSDefaultDocumentFontSize = 12.0;'),
     'display-name-with-dot': (HEADER, '    if (!TSIsSystemMonospacedFont(font)) return font.displayName ?: font.fontName;',
                               '    return font.displayName ?: font.fontName;'),
     'safely-panel-only': (SAFELY, '    if (TSFontIsUsableForText(aFont))',
@@ -162,6 +164,9 @@ int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
     NSArray<NSString *> *panel = NSFontManager.sharedFontManager.availableFonts;
     NSFont *mono12 = [NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular];
+    // The default font, at the default size (13 points).
+    NSFont *monoDefault = [NSFont monospacedSystemFontOfSize:TSDefaultDocumentFontSize weight:NSFontWeightRegular];
+    Check(TSDefaultDocumentFontSize == 13, @"the default size is 13");
     NSFont *menlo14 = [NSFont fontWithName:@"Menlo-Regular" size:14];
     Check(mono12 && menlo14 && [panel containsObject:@"Menlo-Regular"], @"AppKit gives the monospaced system font, and Menlo is installed");
     Check(![panel containsObject:mono12.fontName], @"the monospaced system font is not among the fonts of the Font panel");
@@ -169,9 +174,9 @@ int main(void) { @autoreleasepool {
     // 1, 9. The default font and its fallbacks; each is one a text view takes.
     Check(Same(TSDefaultDocumentFont(12), mono12) && Same(TSDefaultDocumentFont(17), [NSFont monospacedSystemFontOfSize:17 weight:NSFontWeightRegular]),
           @"the default font is the monospaced system font, at the size asked");
-    Check(TSDefaultDocumentFont(INFINITY).pointSize == 12 && TSDefaultDocumentFont(NAN).pointSize == 12 &&
+    Check(TSDefaultDocumentFont(INFINITY).pointSize == 13 && TSDefaultDocumentFont(NAN).pointSize == 13 &&
           TSDefaultDocumentFont(1000).pointSize == 288 && TSDefaultDocumentFont(0.25).pointSize == 1,
-          @"the default font keeps its size between 1 and 288, and is 12 for a size that is not finite");
+          @"the default font keeps its size between 1 and 288, and is 13 for a size that is not finite");
     NSFont *withoutSystem = TSDefaultDocumentFontFrom(12, nil, panel);
     Check([withoutSystem.fontName isEqual:@"Menlo-Regular"] && TSFontIsUsableForText(withoutSystem), @"without the monospaced system font, Menlo");
     NSMutableArray *noMenlo = [panel mutableCopy]; [noMenlo removeObject:@"Menlo-Regular"];
@@ -223,9 +228,9 @@ int main(void) { @autoreleasepool {
     NSMutableArray *cases = [NSMutableArray arrayWithArray:@[
         @[@"Menlo 14", [NSArchiver archivedDataWithRootObject:menlo14], menlo14],
         @[@"SF Mono Semibold", [NSArchiver archivedDataWithRootObject:semibold], semibold],
-        @[@"no saved font", NSNull.null, mono12],
-        @[@"damaged data", [@"not a font" dataUsingEncoding:NSUTF8StringEncoding], mono12],
-        @[@"data of a string", [NSArchiver archivedDataWithRootObject:@"Menlo"], mono12],
+        @[@"no saved font", NSNull.null, monoDefault],
+        @[@"damaged data", [@"not a font" dataUsingEncoding:NSUTF8StringEncoding], monoDefault],
+        @[@"data of a string", [NSArchiver archivedDataWithRootObject:@"Menlo"], monoDefault],
     ]];
     if (refused) [cases addObject:@[@"a font the source does not take, at 15", [NSArchiver archivedDataWithRootObject:[NSFont fontWithDescriptor:refused.fontDescriptor size:15]],
                                     [NSFont monospacedSystemFontOfSize:15 weight:NSFontWeightRegular]]];
@@ -233,7 +238,7 @@ int main(void) { @autoreleasepool {
         NSString *family = base == menlo ? @"Menlo" : @"SF Mono";
         NSFont *(^sized)(CGFloat) = ^NSFont *(CGFloat size) { return [NSFont fontWithDescriptor:base.fontDescriptor size:size]; };
         [cases addObjectsFromArray:@[
-            @[[family stringByAppendingString:@" of an infinite size"], SavedWithSize(base, INFINITY), mono12],
+            @[[family stringByAppendingString:@" of an infinite size"], SavedWithSize(base, INFINITY), monoDefault],
             @[[family stringByAppendingString:@" of 1e20"], SavedWithSize(base, 1e20f), sized(288)],
             @[[family stringByAppendingString:@" of 289"], SavedWithSize(base, 289), sized(288)],
             @[[family stringByAppendingString:@" of 0.5"], SavedWithSize(base, 0.5), sized(1)],
@@ -272,10 +277,10 @@ int main(void) { @autoreleasepool {
         TSDocument *document = MakeDocument(text);
         NSParagraphStyle *before = document->textView1.defaultParagraphStyle;
         [document openFont];
-        CheckSource(document, mono12, 0, [@"SaveDocumentFont off, opened: " stringByAppendingString:which]);
+        CheckSource(document, monoDefault, 0, [@"SaveDocumentFont off, opened: " stringByAppendingString:which]);
         Check(document->textView1.defaultParagraphStyle == before || [document->textView1.defaultParagraphStyle isEqual:before], [@"SaveDocumentFont off, opened: the tabs are left as they were made, " stringByAppendingString:which]);
         [document setDocumentFontFromPreferences:nil];
-        CheckSource(document, mono12, text.length ? 4 : 0, [@"SaveDocumentFont off, after a change of the settings: " stringByAppendingString:which]);
+        CheckSource(document, monoDefault, text.length ? 4 : 0, [@"SaveDocumentFont off, after a change of the settings: " stringByAppendingString:which]);
     }
     Check([[SUD objectForKey:DocumentFontKey] isEqual:menlo18], @"SaveDocumentFont off: the saved data is not changed");
 

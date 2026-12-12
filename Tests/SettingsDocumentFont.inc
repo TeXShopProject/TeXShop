@@ -40,12 +40,16 @@ static void CheckOwnerDocumentFont(TSPreferences *owner,TSSettingsWindowControll
     Check(field!=nil && button!=nil && button.action==@selector(restoreDefaultDocumentFont:),@"The source font row has its name and the Restore Default button");
     NSFont *mono12=[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular],*menlo14=[NSFont fontWithName:@"Menlo-Regular" size:14];
     NSFont *helvetica12=[NSFont fontWithName:@"Helvetica" size:12],*semibold=[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightSemibold];
+    // The default font at the default size (13 points).
+    NSFont *mono13=[NSFont monospacedSystemFontOfSize:TSDefaultDocumentFontSize weight:NSFontWeightRegular];
 
     // A new user's source font is checked where the first owner is made (SettingsProductShell.m).
 
     // The name in Settings and the button, for saved fonts; a saved font is never changed, Helvetica 12 included.
-    NSArray *rows=@[@[mono12,@"SF Mono Regular - 12",@NO],@[helvetica12,[helvetica12.displayName stringByAppendingString:@" - 12"],@YES],
-                    @[menlo14,[menlo14.displayName stringByAppendingString:@" - 14"],@YES],@[semibold,@"",@YES],@[NSNull.null,@"SF Mono Regular - 12",@NO]];
+    // The button is dimmed only for the default font at the default size.
+    NSFont *menlo13=[NSFont fontWithName:@"Menlo-Regular" size:13],*semibold13=[NSFont monospacedSystemFontOfSize:13 weight:NSFontWeightSemibold];
+    NSArray *rows=@[@[mono13,@"SF Mono Regular - 13",@NO],@[mono12,@"SF Mono Regular - 12",@YES],@[menlo13,[menlo13.displayName stringByAppendingString:@" - 13"],@YES],@[semibold13,@"",@YES],@[helvetica12,[helvetica12.displayName stringByAppendingString:@" - 12"],@YES],
+                    @[menlo14,[menlo14.displayName stringByAppendingString:@" - 14"],@YES],@[semibold,@"",@YES],@[NSNull.null,@"SF Mono Regular - 13",@NO]];
     for(NSArray *row in rows){
         NSData *data=row[0]==NSNull.null?nil:[NSArchiver archivedDataWithRootObject:row[0]];
         if(data)[TSIsolatedAppKitDefaults setObject:data forKey:DocumentFontKey];else[TSIsolatedAppKitDefaults removeObjectForKey:DocumentFontKey];
@@ -58,7 +62,7 @@ static void CheckOwnerDocumentFont(TSPreferences *owner,TSSettingsWindowControll
         Check(data?[after isEqual:data]:after==nil,[label stringByAppendingString:@": the saved font is kept as it is"]);
     }
 
-    // Restore Default: the default font of the size the source has, saved and announced with SaveDocumentFont on;
+    // Restore Default: the default font at the default size, saved and announced with SaveDocumentFont on;
     // the other attributes of the source font stay.
     NSDictionary *attributes=@{@"TestAttribute":@"kept"};
     [TSIsolatedAppKitDefaults setObject:[NSArchiver archivedDataWithRootObject:attributes] forKey:DocumentFontAttributesKey];
@@ -70,9 +74,8 @@ static void CheckOwnerDocumentFont(TSPreferences *owner,TSSettingsWindowControll
         notes++;savedWhenNoted=[TSIsolatedAppKitDefaults boolForKey:SaveDocumentFontKey] && SavedDocumentFont()!=nil;}];
     NSUInteger selections=documentFontManager.selections;
     [owner restoreDefaultDocumentFont:button];
-    NSFont *mono14=[NSFont monospacedSystemFontOfSize:14 weight:NSFontWeightRegular];
-    Check(SameDocumentFont(SavedDocumentFont(),mono14) && notes==1 && savedWhenNoted,@"Restore Default saves the default font of the size the source has, then tells the documents");
-    Check([field.stringValue isEqual:@"SF Mono Regular - 14"] && !button.enabled,@"After Restore Default, Settings names the default font and dims the button");
+    Check(SameDocumentFont(SavedDocumentFont(),mono13) && notes==1 && savedWhenNoted,@"Restore Default saves the default font at the default size, not the size of Menlo 14, then tells the documents");
+    Check([field.stringValue isEqual:@"SF Mono Regular - 13"] && !button.enabled,@"After Restore Default, Settings names the default font at 13 points and dims the button");
     Check([[TSIsolatedAppKitDefaults objectForKey:DocumentFontAttributesKey] isEqual:[NSArchiver archivedDataWithRootObject:attributes]],@"Restore Default keeps the other attributes of the source font");
     Check(documentFontManager.selections==selections,@"Restore Default leaves the Font panel alone when it is not open");
 
@@ -89,9 +92,9 @@ static void CheckOwnerDocumentFont(TSPreferences *owner,TSSettingsWindowControll
         panel.visible=[item[0] boolValue];[owner setValue:item[1] forKey:@"ownsFontPanel"];[owner setValue:item[2] forKey:@"fontEditingContext"];
         navigationTestKey=[item[3] boolValue];selections=documentFontManager.selections;documentFontManager.target=item.count>6?[NSObject new]:nil;
         [owner restoreDefaultDocumentFont:button];
-        BOOL synced=documentFontManager.selections==selections+1 && SameDocumentFont(documentFontManager.selected,mono14);
+        BOOL synced=documentFontManager.selections==selections+1 && SameDocumentFont(documentFontManager.selected,mono13);
         Check(synced==[item[4] boolValue],[NSString stringWithFormat:@"Restore Default %@ the Font panel %@",[item[4] boolValue]?@"updates":@"leaves",item[5]]);
-        Check(SameDocumentFont(SavedDocumentFont(),mono14),[@"Restore Default saves the default font with the Font panel " stringByAppendingString:item[5]]);
+        Check(SameDocumentFont(SavedDocumentFont(),mono13),[@"Restore Default saves the default font with the Font panel " stringByAppendingString:item[5]]);
     }
     navigationTestKey=YES;documentFontManager.target=nil;
 
@@ -116,9 +119,11 @@ static void CheckOwnerDocumentFont(TSPreferences *owner,TSSettingsWindowControll
     documentFontManager.converted=sized(menlo14,18);[owner changeFont:documentFontManager];
     Check(button.enabled && [field.stringValue isEqual:[menlo14.displayName stringByAppendingString:@" - 18"]],@"After a size change in the Font panel, Restore Default can be pressed");
     [owner restoreDefaultDocumentFont:button];
-    Check(SameDocumentFont(SavedDocumentFont(),sized(mono12,18)) && !button.enabled && SameDocumentFont(documentFontManager.selected,sized(mono12,18)),@"Restore Default after a size change keeps the size and shows it in the panel");
+    Check(SameDocumentFont(SavedDocumentFont(),mono13) && !button.enabled && SameDocumentFont(documentFontManager.selected,mono13),@"Restore Default after a size change gives the default size and shows it in the panel");
     documentFontManager.converted=sized(mono12,22);[owner changeFont:documentFontManager];
-    Check(SameDocumentFont(SavedDocumentFont(),sized(mono12,22)) && !button.enabled && [field.stringValue isEqual:@"SF Mono Regular - 22"],@"A size change after Restore Default keeps the default font, its name and the dimmed button");
+    Check(SameDocumentFont(SavedDocumentFont(),sized(mono12,22)) && button.enabled && [field.stringValue isEqual:@"SF Mono Regular - 22"],@"A size change after Restore Default keeps the default font and its name, and Restore Default can be pressed again");
+    [owner restoreDefaultDocumentFont:button];
+    Check(SameDocumentFont(SavedDocumentFont(),mono13) && !button.enabled && [field.stringValue isEqual:@"SF Mono Regular - 13"],@"Restore Default from SF Mono 22 gives SF Mono 13");
     documentFontManager.converted=sized(semibold,22);[owner changeFont:documentFontManager];
     Check(button.enabled,@"A bold default font can be restored to Regular");
     Check([[TSIsolatedAppKitDefaults objectForKey:DocumentFontAttributesKey] isEqual:[NSArchiver archivedDataWithRootObject:attributes]],@"The Font panel and Restore Default keep the other attributes of the source font");

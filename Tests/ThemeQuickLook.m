@@ -808,7 +808,7 @@ static void CheckFont(Owner *owner, NSString *folder)
 
     [defaults removeObjectForKey:DocumentFontKey];
     NSFont *font = [Sample(owner, theme).textStorage attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL];
-    CHECK([font isEqual:[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular]], @"without a source font, the default source font (the monospaced system font) of 12 points: %@", font);
+    CHECK([font isEqual:[NSFont monospacedSystemFontOfSize:13 weight:NSFontWeightRegular]], @"without a source font, the default source font (the monospaced system font) of 13 points: %@", font);
     SetDefaults();
 }
 
