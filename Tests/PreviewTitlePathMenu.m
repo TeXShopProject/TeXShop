@@ -15,29 +15,74 @@ static NSTextField *titleField(NSView *view, NSString *title) {
     }
     return nil;
 }
-static NSEvent *click(NSWindow *window, NSView *view, NSEventModifierFlags flags, NSEventType type) {
-    NSPoint point = [view convertPoint:NSMakePoint(NSMidX(view.bounds), NSMidY(view.bounds)) toView:nil];
+static NSEvent *clickAt(NSWindow *window, NSPoint point, NSEventModifierFlags flags, NSEventType type) {
     return [NSEvent mouseEventWithType:type location:point modifierFlags:flags timestamp:123
         windowNumber:window.windowNumber context:nil eventNumber:12 clickCount:1 pressure:0.5];
 }
+static NSEvent *click(NSWindow *window, NSView *view, NSEventModifierFlags flags, NSEventType type) {
+    NSPoint point = [view convertPoint:NSMakePoint(NSMidX(view.bounds), NSMidY(view.bounds)) toView:nil];
+    return clickAt(window, point, flags, type);
+}
+// The AppKit title field is found only by the test, to see where the title text really is.
+static BOOL forwards(NSWindow *window, NSPoint point) {
+    NSEvent *forward = TSPreviewTitlePathMenuEvent(window, clickAt(window, point, NSEventModifierFlagCommand, NSEventTypeLeftMouseDown));
+    NSButton *icon = [window standardWindowButton:NSWindowDocumentIconButton];
+    return forward && NSPointInRect(forward.locationInWindow, [icon convertRect:icon.bounds toView:nil]);
+}
+@interface ItemSource : NSObject <NSToolbarDelegate>
+@end
+@interface SearchSource : NSObject <NSToolbarDelegate>
+@end
+@implementation SearchSource
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar { return @[@"s"]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar { return @[@"s"]; }
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)identifier willBeInsertedIntoToolbar:(BOOL)flag {
+    return [[NSSearchToolbarItem alloc] initWithItemIdentifier:identifier];
+}
+@end
+@implementation ItemSource
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar { return @[@"b"]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar { return @[@"b"]; }
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)identifier willBeInsertedIntoToolbar:(BOOL)flag {
+    NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
+    item.view = [NSButton buttonWithTitle:@"Button" target:nil action:nil];
+    return item;
+}
+@end
 int main(void) {
     @autoreleasepool {
         [NSApplication sharedApplication];
-        for (NSNumber *fullSize in @[@NO, @YES]) {
-            NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 400)
+        for (NSNumber *style in @[@-1, @(NSWindowToolbarStyleExpanded), @(NSWindowToolbarStyleUnified)])
+        for (NSNumber *windowWidth in @[@1000, @320]) {
+            NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, windowWidth.doubleValue, 400)
                 styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
                 backing:NSBackingStoreBuffered defer:NO];
-            if (fullSize.boolValue) {
-                window.toolbarStyle = NSWindowToolbarStyleExpanded;
+            if (style.integerValue >= 0) {
+                window.toolbarStyle = style.integerValue;
                 window.toolbar = [[NSToolbar alloc] initWithIdentifier:@"test"];
                 window.styleMask |= NSWindowStyleMaskFullSizeContentView;
             }
             window.representedURL = [NSURL fileURLWithPath:@"/tmp/日本語 空白/sample.pdf"];
-            for (NSString *name in @[@"sample.pdf", @"/tmp/日本語 空白/sample.pdf"]) {
+            for (NSString *name in @[@"sample.pdf", @"/tmp/日本語 空白/sample.pdf",
+                                     @"/Users/someone/Documents/日本語の長いフォルダ名/さらに深いフォルダ/another level/sample.pdf"]) {
                 window.title = name;
                 [window layoutIfNeeded];
+                // macOS 27 shows the icon of a Unified title bar only under the pointer; earlier
+                // systems show it all the time.
+                [window standardWindowButton:NSWindowDocumentIconButton].hidden = NO;
                 NSTextField *title = titleField(window.contentView.superview, name);
                 check(title != nil, @"the actual AppKit title field is available");
+                // The whole visible text forwards: its beginning, its end, a truncated end, and the gap after the icon.
+                NSRect field = [title convertRect:title.bounds toView:nil];
+                CGFloat textWidth = MIN(NSWidth(field), title.cell.cellSize.width);
+                CGFloat y = NSMidY([[window standardWindowButton:NSWindowDocumentIconButton] convertRect:
+                    [window standardWindowButton:NSWindowDocumentIconButton].bounds toView:nil]);
+                check(forwards(window, NSMakePoint(NSMinX(field) + 1, y)), @"the first letter of the title forwards");
+                check(forwards(window, NSMakePoint(NSMinX(field) + textWidth - 1, y)), @"the last letter shown forwards");
+                check(forwards(window, NSMakePoint(NSMinX(field) - 1, y)), @"the gap after the icon forwards");
+                check(!forwards(window, NSMakePoint(NSMinX(field) + textWidth + 40, y)), @"the title bar well past the title does not forward");
+                check(!forwards(window, NSMakePoint(NSMinX(field) + 1, y + 30)) && !forwards(window, NSMakePoint(NSMinX(field) + 1, y - 30)),
+                    @"above and below the title row nothing forwards");
                 NSEvent *original = click(window, title, NSEventModifierFlagCommand, NSEventTypeLeftMouseDown);
                 NSEvent *forward = TSPreviewTitlePathMenuEvent(window, original);
                 check(forward != nil, @"both file-name and full-path titles forward the click");
@@ -54,6 +99,10 @@ int main(void) {
                     check(moved != nil && NSPointInRect(moved.locationInWindow, iconRect) && moved.type == secondary.type
                         && moved.modifierFlags == secondary.modifierFlags,
                         @"right-clicks and Control-clicks on the title go to the document icon as the same kind of click");
+                    NSEvent *past = clickAt(window, NSMakePoint(NSMinX(field) + textWidth + 40, y),
+                        [kind[1] unsignedIntegerValue], [kind[0] unsignedIntegerValue]);
+                    check(TSPreviewTitlePathMenuEvent(window, past) == nil,
+                        @"right-clicks and Control-clicks well past the title are unchanged");
                 }
                 check(TSPreviewTitlePathMenuEvent(window, click(window, title, 0, NSEventTypeRightMouseUp)) == nil,
                     @"right mouse-up events are unchanged");
@@ -67,15 +116,77 @@ int main(void) {
                     @"mouse-up events are unchanged");
                 check(TSPreviewTitlePathMenuEvent(window, click(window, icon, NSEventModifierFlagCommand, NSEventTypeLeftMouseDown)) == nil,
                     @"clicks on the document icon use the existing handling");
+                // While the title is renamed, Command-clicks go to the text being edited.
                 title.editable = YES;
-                check(TSPreviewTitlePathMenuEvent(window, original) == nil, @"clicks in editable fields are not forwarded");
+                if ([window makeFirstResponder:title]) {
+                    check(TSPreviewTitlePathMenuEvent(window, original) == nil, @"clicks in the title being renamed are not forwarded");
+                    check(TSPreviewTitlePathMenuEvent(window, click(window, title, 0, NSEventTypeRightMouseDown)) == nil,
+                        @"right-clicks in the title being renamed are not forwarded");
+                    [window makeFirstResponder:nil];
+                    title.editable = NO;
+                    check(TSPreviewTitlePathMenuEvent(window, original) != nil, @"after renaming, clicks on the title forward again");
+                } else {
+                    check(NO, @"fixture: the title field can be edited");
+                }
                 title.editable = NO;
+                // Editing a field in the window's content does not keep the title from forwarding.
+                NSTextField *contentField = [NSTextField textFieldWithString:@"x"];
+                contentField.frame = NSMakeRect(10, 50, 100, 22);
+                [window.contentView addSubview:contentField];
+                check([window makeFirstResponder:contentField] && TSPreviewTitlePathMenuEvent(window, original) != nil,
+                      @"editing a field in the content keeps the title forwarding");
+                [window makeFirstResponder:nil];
+                [contentField removeFromSuperview];
                 NSTextField *body = [NSTextField labelWithString:name];
                 body.frame = NSMakeRect(10, 100, 800, 30);
                 [window.contentView addSubview:body];
                 check(TSPreviewTitlePathMenuEvent(window, click(window, body, NSEventModifierFlagCommand, NSEventTypeLeftMouseDown)) == nil,
                     @"a content label matching the title is not forwarded");
                 [body removeFromSuperview];
+            }
+            // A toolbar item that shares the row with the title keeps its clicks.
+            if (style.integerValue == NSWindowToolbarStyleUnified && windowWidth.doubleValue > 500) {
+                ItemSource *source = [ItemSource new];
+                NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"items"];
+                toolbar.delegate = source;
+                window.toolbar = toolbar;
+                // A title longer than the row is cut short before the item; its measured width reaches past the item.
+                window.title = [@"/Users/someone/Documents/日本語の長いフォルダ名/さらに深いフォルダ" stringByAppendingString:
+                    [@"" stringByPaddingToLength:300 withString:@"/another level" startingAtIndex:0]];
+                [window layoutIfNeeded];
+                [window displayIfNeeded];
+                [window standardWindowButton:NSWindowDocumentIconButton].hidden = NO;
+                NSView *view = toolbar.visibleItems.firstObject.view;
+                check(view.window == window, @"the toolbar item is in the window");
+                NSRect itemRect = [view convertRect:view.bounds toView:nil];
+                NSButton *icon = [window standardWindowButton:NSWindowDocumentIconButton];
+                NSRect iconRect = [icon convertRect:icon.bounds toView:nil];
+                NSPoint inItem = NSMakePoint(NSMidX(itemRect), NSMidY(iconRect));
+                check(NSPointInRect(inItem, itemRect), @"the toolbar item shares the row with the title");
+                check(!forwards(window, inItem) && TSPreviewTitlePathMenuEvent(window, clickAt(window, inItem, 0, NSEventTypeRightMouseDown)) == nil,
+                    @"a toolbar item in the title's row keeps its clicks");
+                window.toolbar = [[NSToolbar alloc] initWithIdentifier:@"test"];
+                window.toolbar.delegate = nil;
+            }
+            // Typing in the search field of the toolbar does not keep the title from forwarding.
+            if (style.integerValue >= 0) {
+                SearchSource *searchSource = [SearchSource new];
+                NSToolbar *previous = window.toolbar;
+                NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"search"];
+                toolbar.delegate = searchSource;
+                window.toolbar = toolbar;
+                window.title = @"sample.pdf";
+                [window layoutIfNeeded];
+                [window displayIfNeeded];
+                [window standardWindowButton:NSWindowDocumentIconButton].hidden = NO;
+                NSSearchField *search = ((NSSearchToolbarItem *)toolbar.items.firstObject).searchField;
+                NSTextField *title = titleField(window.contentView.superview, window.title);
+                NSEvent *original = click(window, title, NSEventModifierFlagCommand, NSEventTypeLeftMouseDown);
+                check(search.window == window && [window makeFirstResponder:search] && [window.firstResponder isKindOfClass:NSText.class],
+                      @"fixture: the toolbar's search field is being edited");
+                check(TSPreviewTitlePathMenuEvent(window, original) != nil, @"editing the toolbar's search field keeps the title forwarding");
+                [window makeFirstResponder:nil];
+                window.toolbar = previous;
             }
             NSURL *url = window.representedURL;
             NSTextField *title = titleField(window.contentView.superview, window.title);
