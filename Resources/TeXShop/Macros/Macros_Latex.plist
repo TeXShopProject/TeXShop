@@ -1000,9 +1000,9 @@ on entry_expression()
 	set AppleScript's text item delimiters to "|"
 	set name_pattern to names as text
 	set AppleScript's text item delimiters to saved_delimiters
-	set the_pattern to "\\\\[\\\\%]|(\\\\verb)\\*?([^a-zA-Z\\s*\\x{1C}])([^\\n\\r]*?)(?:\\2|$)|(%)([^\\n\\r]*)|(^[ \\t]*)?(\\\\begin)\\s*\\{(comment)\\}([\\s\\S]*?)((?:\\r\\n|[\\n\\r])\\x{1C}?\\\\end\\{comment\\}(?=[ \\x{1C}]*$)|\\z)|(^[ \\t]*)?(\\\\begin)\\s*\\{(" &amp; name_pattern &amp; ")\\}([\\s\\S]*?)(\\\\end\\s*\\{\\13\\}|\\z)|(^[ \\t]*)?\\\\(begin|end)\\s*\\{([^{}\\x{1C}]*)\\}|(\\x{1C})"
-	return current application's NSRegularExpression's regularExpressionWithPattern:the_pattern ¬
-		options:(current application's NSRegularExpressionAnchorsMatchLines) |error|:(missing value)
+	set the_pattern to "\\\\[\\\\%]|(\\\\verb)\\*?([^a-zA-Z\\s*\\x{1C}])([^\\n\\r]*?)(?:\\2|(?=[\\n\\r]|\\z))|(%)([^\\n\\r]*)|((?&lt;![^\\n\\r])[ \\t]*)?(\\\\begin)\\s*\\{(comment)\\}([\\s\\S]*?)((?:\\r\\n|[\\n\\r])\\x{1C}?\\\\end\\{comment\\}(?=[ \\x{1C}]*(?:[\\n\\r]|\\z))|\\z)|((?&lt;![^\\n\\r])[ \\t]*)?(\\\\begin)\\s*\\{(" &amp; name_pattern &amp; ")\\}([\\s\\S]*?)(\\\\end\\s*\\{\\13\\}|\\z)|((?&lt;![^\\n\\r])[ \\t]*)?\\\\(begin|end)\\s*\\{([^{}\\x{1C}]*)\\}|(\\x{1C})"
+	-- Lines end only at line feeds and returns, as TeX reads them: ^ and $ are not used.
+	return current application's NSRegularExpression's regularExpressionWithPattern:the_pattern options:0 |error|:(missing value)
 end entry_expression
 
 -- The entries of the_text (an NSString, read by the_expression from entry_expression) with a mark (character id 28) at offset cursor, in order:
