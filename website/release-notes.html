@@ -25,6 +25,10 @@
 <li>On macOS 27, a right-click or Control-click on the title of a Preview window, or of the single window of the source and the Preview, shows the folders that contain the file, as it does in the source window. Reported by R. Vijay Krishna.</li>
 <li>In the Experiment, the commands of the Preview menu, such as Next Page and the zooms, no longer change the document window behind the panels. In the preview panel, Zoom In, Zoom Out, Zoom to Content and Zoom to Content Width zoom the panel, and Back and Forward go through its pages while its PDF has the keyboard; the other commands, except Copy Format, are dimmed in both panels.</li>
 </ul>
+<h3 id="v6.01-fixes-macros">Fixes: macros</h3>
+<ul>
+<li>Macros › Close Begin/End works again. It adds \end{…} for the innermost environment still open at the insertion point, with the indentation of its \begin line, skips comments, \verb and the text of verbatim and similar environments, and asks first when that environment is already closed further down. An unedited copy of this macro in your Macros is updated. Contributed by Ramón Figueroa-Centeno (<a href="https://github.com/TeXShopProject/TeXShop/pull/99">#99</a>).</li>
+</ul>
 </article>
 <article id="v6.00"><h2 id="v5.60">TeXShop 6.00</h2><p class="release-date">Released: <time datetime="2026-12-09">December 9, 2026</time></p>
 <p>TeXShop 6.00 follows TeXShop 5.59. It adds a new Settings window, LaTeX-aware spell checking, a new Find panel and a status bar, and fixes many problems.</p>
