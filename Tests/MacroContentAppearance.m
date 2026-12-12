@@ -55,7 +55,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [defaults setObject:@"Courier" forKey:ConsoleFontNameKey]; [defaults setFloat:11 forKey:ConsoleFontSizeKey];
     REQUIRE([[[editor contentFont] familyName] isEqual:@"Courier"] && [editor contentFont].pointSize == 11);
     [defaults setBool:NO forKey:SameFontForMacroKey]; [defaults removeObjectForKey:DocumentFontKey];
-    REQUIRE([[editor contentFont] isEqual:[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular]]);
+    REQUIRE([[editor contentFont] isEqual:[NSFont monospacedSystemFontOfSize:13 weight:NSFontWeightRegular]]);
     // The open editor follows the source font of Settings (DocumentFontChangedNotification), only when that font
     // changes and the contents show it: a font chosen for the contents in the Font panel stays when only the tabs,
     // indents or line spacing change, also after the console font was shown in between.

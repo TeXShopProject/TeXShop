@@ -175,7 +175,7 @@ MUTATIONS = {
     'the sample in a layout manager without markers': (PREVIEW, '    TSLayoutManager *layout = [TSLayoutManager new];\n    layout.alwaysShowsTabMarker = YES;\n    layout.invisibleCharacterColor = [[TSColorSupport sharedInstance] opaqueColorForKey:@"EditorInvisibleChar" fromDictionary:colors isWindowDark:dark];\n',
                                                          '    NSLayoutManager *layout = [NSLayoutManager new];\n'),
     'no syntax colors': (PREVIEW, '        [[[TSSyntaxHighlighter alloc] initWithTextView:view scanner:scanner scheme:scheme] highlightWholeText];\n', ''),
-    'the sample font at a size of its own': (PREVIEW, '    NSFont *source = style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12];', '    NSFont *source = [style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12] fontWithSize:12];'),
+    'the sample font at a size of its own': (PREVIEW, '    NSFont *source = style.font ?: TSDefaultDocumentFont(TSDefaultDocumentFontSize);', '    NSFont *source = [style.font ?: TSDefaultDocumentFont(TSDefaultDocumentFontSize) fontWithSize:12];'),
     'the sample font at any size': (PREVIEW, '    NSFont *font = source.pointSize > largest ?', '    NSFont *font = NO ?'),
     'the sample font capped at another size': (PREVIEW, '    NSFont *font = source.pointSize > largest ?', '    NSFont *font = source.pointSize > largest + 12 ?'),
     'the sample can be selected': (PREVIEW, '    view.selectable = NO;\n', ''),

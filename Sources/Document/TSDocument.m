@@ -1645,7 +1645,7 @@ static void TSAddContextCopyOfSubmenu(NSMenu *contextMenu, SEL action)
 	[aTextView setAllowsUndo:YES];
 	[aTextView setRichText:NO]; // was NO
 	[aTextView setUsesFontPanel:YES];
-    [aTextView setFontSafely:TSDefaultDocumentFont(12.0)];
+    [aTextView setFontSafely:TSDefaultDocumentFont(TSDefaultDocumentFontSize)];
 	// [aTextView setTextColor: foregroundColor];
 	// [aTextView setBackgroundColor: backgroundColor];
 	// [aTextView setInsertionPointColor: insertionpointColor];
@@ -2111,7 +2111,7 @@ if (! skipTextWindow) {
 	{
 		// The font given when the text views were made may not have stayed after they were joined to the text
 		// storage; the tabs are left as they were made.
-		NSFont *defaultFont = TSDefaultDocumentFont(12.0);
+		NSFont *defaultFont = TSDefaultDocumentFont(TSDefaultDocumentFontSize);
 		[textView1 setFontSafely:defaultFont];
 		[textView2 setFontSafely:defaultFont];
 	}
@@ -10277,7 +10277,7 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     NSFont		*	font		= nil;
     
     if ([SUD boolForKey:SaveDocumentFontKey] == NO) {
-        font = TSDefaultDocumentFont(12.0);
+        font = TSDefaultDocumentFont(TSDefaultDocumentFontSize);
 	} else {
         font = TSUsableDocumentFont([SUD objectForKey:DocumentFontKey]);
         [textView setFontSafely:font];

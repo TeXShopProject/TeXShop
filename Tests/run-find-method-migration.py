@@ -89,7 +89,7 @@ static NSString *TSPreferencesDomainName(void) { return [[NSBundle mainBundle] b
 + (instancetype)sharedInstance
 {
     static TSPreferences *shared;
-    if (!shared) { shared = [self new]; shared.documentFont = TSDefaultDocumentFont(12.0); /* as -[TSPreferences init] */ shared.fontAttributes = @{}; }
+    if (!shared) { shared = [self new]; shared.documentFont = TSDefaultDocumentFont(TSDefaultDocumentFontSize); /* as -[TSPreferences init] */ shared.fontAttributes = @{}; }
     return shared;
 }
 REGISTER
@@ -165,7 +165,7 @@ int main(int argc, const char *argv[])
         // A reset to the factory settings (no TeX path, or not marked as used) keeps the source font that was saved,
         // with its attributes and SaveDocumentFont; a new user gets the default font of TSPreferences.
         {
-            NSData *defaultFont = [NSArchiver archivedDataWithRootObject:[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular]];
+            NSData *defaultFont = [NSArchiver archivedDataWithRootObject:[NSFont monospacedSystemFontOfSize:13 weight:NSFontWeightRegular]];
             NSData *helvetica = [NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Helvetica" size:12]];
             NSData *menlo = [NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Menlo-Regular" size:14]];
             NSData *attributes = [NSArchiver archivedDataWithRootObject:@{@"TestAttribute": @"kept"}];
