@@ -286,16 +286,17 @@ saved SF Mono at 12 points (the new user). Then check the Font panel by hand in 
    "SF Mono Regular - 12" when Menlo was 12), the button is dimmed, and the panel shows that size.
 4. In the Font panel change the size from the list of sizes, then by typing a size and Return: each time the row
    shows SF Mono at the new size, and Restore Default stays dimmed.
-5. Make it bold in the Font panel: the row shows "SF Mono Semibold" (or the bold face of that version) and Restore
-   Default can be pressed.
+5. Make it bold in the Font panel (from macOS 26, Bold is in the menu of the panel's ≫ button): the row shows
+   "SF Mono Semibold" (or the bold face of that version) and Restore Default can be pressed. The panels of macOS 14
+   and 15 have no way to make SF Mono bold, as they do not list it.
 
 If the panel does not change the size (step 4), record it as failed: the source keeps its size.
 
 | macOS | Script | New user gets SF Mono 12 | Font panel by hand | Checked |
 | --- | --- | --- | --- | --- |
-| 14.6.1 | pass | yes | | 2026-12-12 |
-| 15.6.1 | pass | yes | | 2026-12-12 |
-| 26.7.3 | pass | yes | | 2026-12-12 |
+| 14.6.1 | pass | yes | steps 1–4 pass (Helvetica in step 2); step 5 not possible | 2026-12-12 |
+| 15.6.1 | pass | yes | steps 1–4 pass (Helvetica in step 2); step 5 not possible | 2026-12-12 |
+| 26.7.3 | pass | yes | steps 1–5 pass (Helvetica in step 2) | 2026-12-12 |
 | 27.2.1 | pass | yes | size list and typed size keep SF Mono (before Restore Default existed) | 2026-12-12 |
 
 ## After each major update of macOS
