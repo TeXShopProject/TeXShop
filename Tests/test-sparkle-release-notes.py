@@ -73,18 +73,25 @@ class PrereleaseTest(unittest.TestCase):
     def test_identity_of_a_beta(self):
         # The tag and the archive come from the display version; CFBundleVersion is the build number.
         self.assertEqual(release.prerelease_identity({'CFBundleShortVersionString': '6.00 beta-1', 'CFBundleVersion': '1512'}),
-                         ('v.6.00-beta.1', 'TeXShop-6.00-beta-1.zip'))
+                         ('v.6.00-beta.1', 'TeXShop-6.00-beta.1.zip'))
         self.assertEqual(release.prerelease_identity({'CFBundleShortVersionString': '5.60 beta-11', 'CFBundleVersion': '1400'}),
-                         ('v.5.60-beta.11', 'TeXShop-5.60-beta-11.zip'))
+                         ('v.5.60-beta.11', 'TeXShop-5.60-beta.11.zip'))
         for short in ['6.00', '6.00b1', '6.00 beta', 'beta-1', '6.00 RC', '6.00 RC0', '6.00 rc1', '6.00 RC-1', '6.00rc1']:
             with self.assertRaisesRegex(ValueError, 'Expected a beta or a release candidate'):
                 release.prerelease_identity({'CFBundleShortVersionString': short, 'CFBundleVersion': '1512'})
 
     def test_identity_of_a_release_candidate(self):
         self.assertEqual(release.prerelease_identity({'CFBundleShortVersionString': '6.00 RC1', 'CFBundleVersion': '2420'}),
-                         ('v.6.00-rc.1', 'TeXShop-6.00-RC1.zip'))
+                         ('v.6.00-rc.1', 'TeXShop-6.00-rc.1.zip'))
         self.assertEqual(release.prerelease_identity({'CFBundleShortVersionString': '6.00 RC12', 'CFBundleVersion': '2500'}),
-                         ('v.6.00-rc.12', 'TeXShop-6.00-RC12.zip'))
+                         ('v.6.00-rc.12', 'TeXShop-6.00-rc.12.zip'))
+
+    def test_archive_is_named_after_the_tag(self):
+        # The archive is the tag without its leading "v.", for a release, a beta and a release candidate alike.
+        for tag in ['v.6.01', 'v.6.01.1', 'v.6.01-beta.3', 'v.6.01-beta.10', 'v.6.01-rc.1']:
+            self.assertEqual(release.archive_name_for_tag(tag), 'TeXShop-' + tag[2:] + '.zip')
+        with self.assertRaisesRegex(ValueError, 'starts with'):
+            release.archive_name_for_tag('6.01')
 
     def test_build_number_is_digits_only(self):
         self.assertEqual(release.build_number({'CFBundleVersion': '1512'}), '1512')
@@ -198,7 +205,7 @@ class MainFeedTest(unittest.TestCase):
     def test_beta_urls_use_the_beta_tag(self):
         item = self.feed('6.00 beta-1', '1512', '--prerelease', 'BETA_NOTES')
         self.assertEqual(item.find('enclosure').get('url'),
-                         'https://github.com/TeXShopProject/TeXShop/releases/download/v.6.00-beta.1/TeXShop-6.00-beta-1.zip')
+                         'https://github.com/TeXShopProject/TeXShop/releases/download/v.6.00-beta.1/TeXShop-6.00-beta.1.zip')
         self.assertEqual(item.findtext(f'{{{release.SPARKLE}}}fullReleaseNotesLink'),
                          'https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.00-beta.1')
         self.assertEqual(item.findtext(f'{{{release.SPARKLE}}}channel'), 'prerelease')
