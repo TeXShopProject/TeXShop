@@ -482,8 +482,23 @@ static void TestSharing(void)
     [NSFileManager.defaultManager removeItemAtURL:U(@"share.ai") error:NULL];
     [chapter doSharePreview:nil];
     CHECK(pickers == 1, "a missing file gives no picker");
+    // A selection is shared as its image, from the root too, whether or not the file is there.
+    view.selected = YES; view.selectionData = [[page pageAtIndex:0] dataRepresentation];
+    CHECK([chapter canSharePreview] && [chapter canSharePreview], "a selection can be shared, asked any number of times");
+    [chapter doSharePreview:nil];
+    CHECK(pickers == 2 && pickedItems.count == 1 && [pickedItems.firstObject isKindOfClass:[NSImage class]], "the picker is given the image of the selection");
+    view.selectionData = nil;
+    [chapter doSharePreview:nil];
+    CHECK(pickers == 2, "a selection without an image gives no picker");
+    view.selected = NO;
+    // Renamed: the file where it is now, not its old name nor a PDF beside it.
+    WritePDF(@"renamed.artwork", 1); WritePDF(@"renamed.pdf", 2); WriteBytes(@"share.ai", @"old");
+    doc.fileURL = U(@"renamed.artwork");
+    [chapter doSharePreview:nil];
+    CHECK(pickers == 3 && [pickedItems.firstObject isEqual:U(@"renamed.artwork")], "a renamed file is shared where it is now");
+    NSUInteger pickersBefore = pickers;
     [tex doSharePreview:nil];
-    CHECK(pickers == 1 && ordinaryShares == 1, "other documents share as they always have");
+    CHECK(pickers == pickersBefore && ordinaryShares == 1, "other documents share as they always have");
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
@@ -564,6 +579,8 @@ if '--mutations' in sys.argv:
                                 '    if (NO) {'),
         'a refused selection drawn again': (D, '				[TSDocument saveIllustratorRefusedData: data extension: extension window: window];', ''),
         'the URL told without a file': (D, '		if (url)\n			info[NSURLErrorKey] = url;', '		[info addEntriesFromDictionary: @{NSURLErrorKey: url}];'),
+        'the image not given to the picker': (D, '        [self showSharingPickerForItems: items view: view sender: sender];\n        return;\n    }\n    [self shareOrdinaryPreview: sender];',
+                                              '        if (! [items.firstObject isKindOfClass: [NSImage class]])\n            [self showSharingPickerForItems: items view: view sender: sender];\n        return;\n    }\n    [self shareOrdinaryPreview: sender];'),
         'whole file for a selection': (D, '        if (rep == nil)\n            return nil;', '        if (rep == nil)\n            return @[shared.fileURL];'),
     }
     texts = {D: document, G: guard}

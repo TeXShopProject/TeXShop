@@ -512,6 +512,15 @@ static void TestTypesetAndRefresh(void)
     command = [Command new];
     [ai refreshPDFForScriptCommand:(NSScriptCommand *)command front:NO];
     CHECK(command.scriptErrorNumber == errAECorruptData && ai->_illustratorNoted == 0, "a file that does not read is told so, and nothing is shown");
+    CHECK(ai.myPDFKitView.document == nil && ai.myPDFKitView.shownPath == nil, "the PDF shown stays");
+    // Brought to the front, too: a file that does not read is told the same way, and unsaved annotations stay.
+    PDFDocument *shownModel = ai.annotationModel;
+    TSAnnotationNoteEdit(ai.annotationModel);
+    [user.answers addObject:@(TSAnnotationAnswerDontSave)];
+    command = [Command new];
+    [ai refreshPDFForScriptCommand:(NSScriptCommand *)command front:YES];
+    CHECK(command.scriptErrorNumber == errAECorruptData && ai->_illustratorNoted == 0 && ai.annotationModel == shownModel
+          && TSAnnotationIsDirty(ai.annotationModel), "brought to the front: told so, the annotations kept unsaved");
     PDFDocument *read = MakePDF();
     ai->_illustratorRead = read;
     [user.answers removeAllObjects];
