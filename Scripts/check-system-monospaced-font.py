@@ -11,17 +11,19 @@ AppKit gives the font by a public method (+[NSFont monospacedSystemFontOfSize:we
 a dot, the Font panel does not list it, and its display name is not "SF Mono". TeXShop keeps it in the settings with
 NSArchiver and gives it to the source as any other font. This checks, on the Mac it runs on:
 
-  1. AppKit gives the font, in Regular and Semibold, with one family name for both;
+  1. AppKit gives the font, in Regular and Semibold, with one family name for both, fixed-pitch;
   2. NSArchiver brings it back with its name and size, also at 288 points;
   3. the archive of it made on macOS 14 (Tests/Fixtures/SystemMonospacedFont-macOS14.archive) comes back as the
-     font of this Mac, at 12 points;
-  4. +[NSFont fontWithName:size:] with its name, -[NSFontManager convertFont:toSize:], +[NSFont
-     fontWithDescriptor:size:] and the bold trait of the Font panel keep its family;
+     Regular font of this Mac, at 12 points;
+  4. +[NSFont fontWithName:size:] with its name, -[NSFontManager convertFont:toSize:] and +[NSFont
+     fontWithDescriptor:size:] keep it Regular at the size asked for, and the bold trait of the Font panel gives
+     another, heavier face of its family;
   5. its face name, which Settings shows after "SF Mono", is there;
-  6. whether the Font panel lists it (reported only: TeXShop works either way).
+  6. whether the Font panel lists it, and its weight and display name (reported only).
 
-It exits with a status other than 0 when 1-5 fails. Without the font, or when it does not come back, TeXShop gives
-the source Menlo (Sources/Utilities/TSFontSupport.h). The Font panel itself is checked by hand: see
+It exits with a status other than 0 when 1-5 fails. If the font cannot be had, TeXShop gives the source Menlo; a saved
+font that does not come back, or cannot be used, gives the source the default font, at 12 points or at the size that
+came back (Sources/Utilities/TSFontSupport.h). The Font panel itself is checked by hand: see
 Documentation/macOS-resources.md.
 """
 import argparse
@@ -39,15 +41,17 @@ PROBE = r'''
 static NSDictionary *Describe(NSFont *font) {
     if (font == nil) return @{};
     id face = [font.fontDescriptor objectForKey:NSFontFaceAttribute];
+    NSNumber *weight = [[font.fontDescriptor objectForKey:NSFontTraitsAttribute] objectForKey:NSFontWeightTrait];
     return @{@"name": font.fontName ?: @"", @"family": font.familyName ?: @"", @"size": @(font.pointSize),
-             @"face": [face isKindOfClass:NSString.class] ? face : @""};
+             @"face": [face isKindOfClass:NSString.class] ? face : @"", @"display": font.displayName ?: @"",
+             @"fixedPitch": @(font.isFixedPitch), @"weight": weight ?: @0,
+             @"bold": @((font.fontDescriptor.symbolicTraits & NSFontDescriptorTraitBold) != 0)};
 }
 int main(int argc, char **argv) { @autoreleasepool {
     NSFont *regular = [NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular];
     NSFont *semibold = [NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightSemibold];
     if (argc > 2 && strcmp(argv[1], "--write") == 0) {
-        [[NSArchiver archivedDataWithRootObject:regular] writeToFile:@(argv[2]) atomically:YES];
-        return 0;
+        return [[NSArchiver archivedDataWithRootObject:regular] writeToFile:@(argv[2]) atomically:YES] ? 0 : 1;
     }
     NSMutableDictionary *out = [NSMutableDictionary dictionary];
     out[@"system"] = NSProcessInfo.processInfo.operatingSystemVersionString;
@@ -100,7 +104,9 @@ def main():
             probe = Path(tmp) / 'probe'
             build(probe)
         if args.write_fixture:
-            subprocess.run([str(probe), '--write', str(args.write_fixture)], check=True)
+            if subprocess.run([str(probe), '--write', str(args.write_fixture)]).returncode or not args.write_fixture.is_file():
+                print(f'could not write {args.write_fixture}', file=sys.stderr)
+                return 1
             print(f'wrote {args.write_fixture}')
             return 0
         result = json.loads(subprocess.run([str(probe), str(args.fixture)], check=True, capture_output=True, text=True).stdout)
@@ -109,17 +115,20 @@ def main():
 
 def judge(result, fixture):
     regular, family = result['regular'], result['regular'].get('family', '')
-    same = lambda d, size=None: d.get('family') == family and d.get('name', '').startswith('.') == regular['name'].startswith('.') \
-        and (size is None or d.get('size') == size)
+    same = lambda d, size: d.get('name') == regular['name'] and d.get('family') == family and d.get('size') == size
+    bold = result['bold']
+    heavier = bold.get('family') == family and bold.get('name') not in ('', regular['name']) \
+        and (bold.get('bold') or bold.get('weight', 0) > regular.get('weight', 0))
     checks = [
         ('1. AppKit gives the font in Regular and Semibold, of one family',
-         bool(family) and result['semibold'].get('family') == family and regular.get('size') == 12),
+         bool(family) and result['semibold'].get('family') == family and result['semibold'].get('name') != regular['name']
+         and regular.get('size') == 12 and regular.get('fixedPitch') is True),
         ('2. NSArchiver brings it back with its name and size',
          result['archived'].get('name') == regular['name'] and result['archived'].get('size') == 12
          and result['archived288'].get('name') == regular['name'] and result['archived288'].get('size') == 288),
         (f'3. the archive made on macOS 14 ({fixture.name}) comes back as this font', same(result.get('fixture', {}), 12)),
-        ('4. by name, convertFont:toSize:, fontWithDescriptor:size: and the bold trait keep its family',
-         same(result['byName'], 14) and same(result['toSize'], 20) and same(result['descriptor'], 20) and same(result['bold'])),
+        ('4. by name, convertFont:toSize: and fontWithDescriptor:size: keep it; the bold trait gives a heavier face of it',
+         same(result['byName'], 14) and same(result['toSize'], 20) and same(result['descriptor'], 20) and heavier),
         ('5. its face name is there (Settings shows "SF Mono " and it)', bool(regular.get('face'))),
     ]
     print(f"macOS {result['system']}")
@@ -129,7 +138,8 @@ def judge(result, fixture):
     for label, ok in checks:
         print(('PASS' if ok else 'FAIL') + ': ' + label)
         failed += not ok
-    print(f"note: the Font panel {'lists' if result['listed'] else 'does not list'} it")
+    print(f"note: the Font panel {'lists' if result['listed'] else 'does not list'} it; weight {regular.get('weight')}, "
+          f"bold weight {bold.get('weight')}, display name {regular.get('display')!r}")
     return 1 if failed else 0
 
 

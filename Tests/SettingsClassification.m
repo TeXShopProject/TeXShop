@@ -151,6 +151,23 @@ int main(int argc,char **argv){@autoreleasepool{
   for(NSNumber *size in ([category isEqual:@"keyboard"] ? @[@570,@660,@700,@960] : @[@570,@700,@960]))for(NSAppearanceName appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
    width.constant=size.doubleValue;w.appearance=[NSAppearance appearanceNamed:appearance];[w.contentView layoutSubtreeIfNeeded];Geometry(v);
    if(argc>3 && (size.integerValue==570 || size.integerValue==700))SaveImage(v,[Argument(argv[3]) stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@-%@.png",category,appearance,size]]);
+   if([category isEqual:@"editor"]){
+    // A long font name, as a saved font may have, is shortened before the row's title or buttons give way.
+    NSView *row=Find(v,@"row.catalog.editor.0.0");NSTextField *label=(NSTextField *)Find(row,@"label.catalog-row"),*name=(NSTextField *)Find(row,@"settings.18");
+    NSButton *restore=(NSButton *)Find(row,@"settings.document-font-default"),*set=(NSButton *)Find(row,@"settings.16");
+    Check(row!=nil && label!=nil && name!=nil && restore!=nil && set!=nil,@"The document font row has its title, name and both buttons");
+    NSString *kept=name.stringValue;
+    for(NSString *shown in @[@"American Typewriter Condensed Light - 12",@"Hiragino Kaku Gothic StdN W8 Extra Bold Condensed Italic - 288"]){
+     name.stringValue=shown;[w.contentView layoutSubtreeIfNeeded];
+     NSRect l=[label convertRect:label.bounds toView:row],n=[name convertRect:name.bounds toView:row],r=[restore convertRect:restore.bounds toView:row],t=[set convertRect:set.bounds toView:row],na=[name alignmentRectForFrame:name.frame];
+     CGFloat word=0;for(NSString *part in [label.stringValue componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@" -"]])word=MAX(word,ceil([part sizeWithAttributes:@{NSFontAttributeName:Required(label.font)}].width));
+     Check(NSWidth(l)>=word && [label.cell cellSizeForBounds:NSMakeRect(0,0,NSWidth(l),CGFLOAT_MAX)].height<=NSHeight(l)+1,[NSString stringWithFormat:@"The document font row shows its whole title beside a long font name at %@: %@",size,NSStringFromRect(l)]);
+     Check(NSWidth(r)>=restore.intrinsicContentSize.width-1 && NSWidth(t)>=set.intrinsicContentSize.width-1 && NSWidth(na)<=240.5,[NSString stringWithFormat:@"The document font buttons keep their width and the name is shortened at %@: %@ %@ %@",size,NSStringFromRect(n),NSStringFromRect(r),NSStringFromRect(t)]);
+     Check(NSMaxX(t)<=NSWidth(row.bounds)+0.5 && NSMaxX(l)<=NSMinX(n)+0.5 && NSMaxX(n)<=NSMinX(r)+0.5 && NSMaxX(r)<=NSMinX(t)+0.5,[NSString stringWithFormat:@"The document font row's parts stay in order inside the row at %@",size]);
+     Check(name.lineBreakMode==NSLineBreakByTruncatingTail && name.allowsExpansionToolTips,@"A shortened font name ends in an ellipsis and shows whole on hover");
+    }
+    name.stringValue=kept;[w.contentView layoutSubtreeIfNeeded];
+   }
    if([category isEqual:@"spelling"]){
     // The exclusion rules button belongs to the LaTeX-aware choice, at the right end of its
     // first line in every language and width; the choice's title wraps beside it if need be.

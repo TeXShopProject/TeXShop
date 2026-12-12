@@ -78,6 +78,7 @@ static void CheckOwnerDocumentFont(TSPreferences *owner,TSSettingsWindowControll
 
     // The Font panel shows the size again only while it is open for the source font of Settings in the key window.
     NSArray *panelCases=@[@[@YES,@YES,@(SettingsFontConsole),@YES,@NO,@"open for the console font"],
+                          @[@YES,@YES,@(SettingsFontDocument),@YES,@NO,@"made its target by another window",@"other"],
                           @[@YES,@NO,@(SettingsFontDocument),@YES,@NO,@"open for another window"],
                           @[@YES,@YES,@(SettingsFontDocument),@NO,@NO,@"open while Settings is not the key window"],
                           @[@NO,@YES,@(SettingsFontDocument),@YES,@NO,@"closed"],
@@ -86,13 +87,13 @@ static void CheckOwnerDocumentFont(TSPreferences *owner,TSSettingsWindowControll
         [TSIsolatedAppKitDefaults setObject:[NSArchiver archivedDataWithRootObject:menlo14] forKey:DocumentFontKey];
         [owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];
         panel.visible=[item[0] boolValue];[owner setValue:item[1] forKey:@"ownsFontPanel"];[owner setValue:item[2] forKey:@"fontEditingContext"];
-        navigationTestKey=[item[3] boolValue];selections=documentFontManager.selections;
+        navigationTestKey=[item[3] boolValue];selections=documentFontManager.selections;documentFontManager.target=item.count>6?[NSObject new]:nil;
         [owner restoreDefaultDocumentFont:button];
         BOOL synced=documentFontManager.selections==selections+1 && SameDocumentFont(documentFontManager.selected,mono14);
         Check(synced==[item[4] boolValue],[NSString stringWithFormat:@"Restore Default %@ the Font panel %@",[item[4] boolValue]?@"updates":@"leaves",item[5]]);
         Check(SameDocumentFont(SavedDocumentFont(),mono14),[@"Restore Default saves the default font with the Font panel " stringByAppendingString:item[5]]);
     }
-    navigationTestKey=YES;
+    navigationTestKey=YES;documentFontManager.target=nil;
 
     // From the Font panel: a size out of 1-288 is saved kept to it and the panel is given that font; a size that is
     // not finite is not saved. Changing the size, restoring and changing again keep the name, size and button right.

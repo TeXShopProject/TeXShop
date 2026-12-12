@@ -15,6 +15,7 @@ mutations = {
     'follow-every-change': ('    BOOL changed = !(', '    BOOL changed = YES || !('),
     'follow-console-font-rows': (' && ![SUD boolForKey:SameFontForMacroKey])\n        [contentTextView setFontSafely:font];', ')\n        [contentTextView setFontSafely:font];'),
     'forget-while-console': ('    seenSourceFont = font;\n', ''),
+    'not-following': ('    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(sourceFontChanged:) name:DocumentFontChangedNotification object:nil];\n', ''),
 }
 def run(text):
     with tempfile.TemporaryDirectory(prefix='texshop-macro-contents-') as tmp:
@@ -28,6 +29,9 @@ def run(text):
                         str(root / 'Sources/Macros/TSMacroContentTokens.m'), str(root / 'Sources/Editor/TSPlaceholderToken.m'), str(root / 'Sources/Utilities/NSText-Extras.m'), '-o', str(binary)], check=True)
         themes = root / 'Resources/TeXShop/Themes'
         return subprocess.run([str(binary), str(themes / 'SolarizedLite.plist'), str(themes / 'Dracula.plist')], capture_output=True, text=True, timeout=60)
+# The editor follows the source font from when it is first opened.
+opening = source[source.index('- (IBAction)openMacroEditor:'):source.index('// BEGIN content appearance')]
+assert opening.count('[self followSourceFont];') == 1 and opening.index('[self followSourceFont];') < opening.index('[self refreshShortcutConflicts];'), 'openMacroEditor: follows the source font'
 result = run(body); print(result.stdout, end=''); assert result.returncode == 0, result.stderr
 if '--mutations' in sys.argv:
     for name, (before, after) in mutations.items():

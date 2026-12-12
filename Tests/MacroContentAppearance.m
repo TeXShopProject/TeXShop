@@ -63,21 +63,23 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSFont *mono15 = [NSFont monospacedSystemFontOfSize:15 weight:NSFontWeightRegular];
     [defaults setObject:[NSArchiver archivedDataWithRootObject:menlo15] forKey:DocumentFontKey];
     seenSourceFont = TSUsableDocumentFont([defaults objectForKey:DocumentFontKey]); contents.font = [editor contentFont];
+    [editor followSourceFont];
     [defaults setObject:[NSArchiver archivedDataWithRootObject:mono15] forKey:DocumentFontKey];
-    [editor sourceFontChanged:nil];
+    [NSNotificationCenter.defaultCenter postNotificationName:DocumentFontChangedNotification object:nil];
     REQUIRE([contents.font isEqual:mono15]);
-    contents.font = chosen; [editor sourceFontChanged:nil];
+    contents.font = chosen; [NSNotificationCenter.defaultCenter postNotificationName:DocumentFontChangedNotification object:nil];
     REQUIRE([contents.font isEqual:chosen]);
     [defaults setBool:YES forKey:SameFontForMacroKey];
     [defaults setObject:[NSArchiver archivedDataWithRootObject:menlo15] forKey:DocumentFontKey];
-    [editor sourceFontChanged:nil];
+    [NSNotificationCenter.defaultCenter postNotificationName:DocumentFontChangedNotification object:nil];
     REQUIRE([contents.font isEqual:chosen]);
     [defaults setBool:NO forKey:SameFontForMacroKey];
-    [editor sourceFontChanged:nil];
+    [NSNotificationCenter.defaultCenter postNotificationName:DocumentFontChangedNotification object:nil];
     REQUIRE([contents.font isEqual:chosen]);
     [defaults setObject:[NSArchiver archivedDataWithRootObject:mono15] forKey:DocumentFontKey];
-    [editor sourceFontChanged:nil];
+    [NSNotificationCenter.defaultCenter postNotificationName:DocumentFontChangedNotification object:nil];
     REQUIRE([contents.font isEqual:mono15]);
+    [NSNotificationCenter.defaultCenter removeObserver:editor name:DocumentFontChangedNotification object:nil];
     // Colors follow the window's appearance and are the opaque colors the
     // document's source uses (colorFromDictionary:andKey:), whatever alpha the
     // theme stores: the bundled Solarized Light has a transparent background.

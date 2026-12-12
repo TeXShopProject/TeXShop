@@ -245,38 +245,50 @@ The font itself comes from a public method. What is not documented is how it beh
 - Its display name is not "SF Mono" (macOS 27 gives ".SF NS Mono Light"), so Settings shows "SF Mono" and the face
   name of the font descriptor.
 
-If the font cannot be had or does not come back from the settings, TeXShop gives the source Menlo (or the user's
-fixed-pitch font, then the user font), at the size saved; the settings are not changed. If the Font panel no longer
-sends size changes for it, the source keeps its size, and the user can choose another font in the panel.
+When something fails, TeXShop does this; the settings are not changed:
+
+- A saved font that does not come back (missing or damaged settings) gives the source the default font at 12 points.
+- A saved font that comes back but cannot be used (neither listed by the Font panel nor SF Mono) gives the source
+  the default font at the size that came back, kept to 1-288 points.
+- The default font is SF Mono. Only if AppKit gives no monospaced system font is it Menlo (or the user's fixed-pitch
+  font, then the user font).
+- If the Font panel no longer sends size changes for SF Mono, the source keeps its size, and the user can choose
+  another font in the panel.
 
 ### Checking the font
 
-For every new major version of macOS, including its betas, run
+For every new major version of macOS, including its betas, do all of the checks below on each macOS TeXShop supports
+(now 14, 15 and 26, each in a virtual machine) and on the latest macOS on a Mac, and record each result in the table
+at the end. First run
 
 ```sh
 python3 Scripts/check-system-monospaced-font.py
 ```
 
-on that version. It checks that AppKit gives the font in Regular and Semibold, that NSArchiver brings it back, that
-the archive made on macOS 14 (`Tests/Fixtures/SystemMonospacedFont-macOS14.archive`) comes back as the font of that
-Mac, that its name, `convertFont:toSize:`, `fontWithDescriptor:size:` and the bold trait keep it, and that it has a
-face name. On a Mac without Xcode, build the probe with `--build PROBE`, run `PROBE FIXTURE > OUTPUT` there, and
-judge the output here with `--output OUTPUT`. Then run
+It checks that AppKit gives the font in Regular and Semibold, fixed-pitch; that NSArchiver brings it back; that the
+archive made on macOS 14 (`Tests/Fixtures/SystemMonospacedFont-macOS14.archive`) comes back as the Regular font of
+that Mac at 12 points; that its name, `convertFont:toSize:` and `fontWithDescriptor:size:` keep it Regular at the size
+asked for; that the bold trait gives a heavier face of it; and that it has a face name. On a Mac without Xcode, build
+the probe with `--build PROBE`, run `PROBE FIXTURE > OUTPUT` there, and judge the output here with `--output OUTPUT`.
+Then run
 
 ```sh
 python3 Tests/run-default-source-font.py
 ```
 
-and check the Font panel by hand in TeXShop:
+(on a Mac with Xcode), start a copy of TeXShop with its own bundle identifier and no settings, and check that it
+saved SF Mono at 12 points (the new user). Then check the Font panel by hand in that copy:
 
-1. In Settings > Editor, press Restore Default: the row shows "SF Mono Regular - 12" (or the size there was) and
-   the button is dimmed.
-2. Press Set..., and in the Font panel change the size from the list of sizes, then by typing a size and Return:
-   each time the row shows SF Mono at the new size, and Restore Default stays dimmed.
-3. Make it bold in the Font panel: the row shows "SF Mono Semibold" (or the bold face of that version) and Restore
+1. In Settings > Editor, the row shows "SF Mono Regular - 12" and Restore Default is dimmed.
+2. Press Set... and choose Menlo in the Font panel: the row shows Menlo and Restore Default can be pressed.
+3. Press Restore Default with the Font panel open: the row shows "SF Mono Regular - 12" (the size Menlo had), the
+   button is dimmed, and the panel shows that size.
+4. In the Font panel change the size from the list of sizes, then by typing a size and Return: each time the row
+   shows SF Mono at the new size, and Restore Default stays dimmed.
+5. Make it bold in the Font panel: the row shows "SF Mono Semibold" (or the bold face of that version) and Restore
    Default can be pressed.
 
-If the panel does not change the size (step 2), record it as failed: the source keeps its size.
+If the panel does not change the size (step 4), record it as failed: the source keeps its size.
 
 | macOS | Script | New user gets SF Mono 12 | Font panel by hand | Checked |
 | --- | --- | --- | --- | --- |

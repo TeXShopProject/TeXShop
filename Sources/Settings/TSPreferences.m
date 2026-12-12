@@ -1260,10 +1260,12 @@ Clicking this button will bring up the font panel.
     NSFont *current = self.documentFont ?: TSDefaultDocumentFont(12.0);
     [self saveDocumentFont:TSDefaultDocumentFont(current.pointSize)];
     // The Font panel shows the size of the font again, while it is open for the source font of Settings.
-    NSFontPanel *panel = [[NSFontManager sharedFontManager] fontPanel:NO];
+    // Not when another window has made itself the panel's target.
+    NSFontManager *manager = [NSFontManager sharedFontManager];
+    NSFontPanel *panel = [manager fontPanel:NO];
     if (panel != nil && panel.isVisible && self.ownsFontPanel && self.fontEditingContext == TSSettingsFontDocument &&
-        (_prefsWindow.isKeyWindow || _prefsWindow.isMainWindow))
-        [[NSFontManager sharedFontManager] setSelectedFont:self.documentFont isMultiple:NO];
+        (manager.target == nil || manager.target == self) && (_prefsWindow.isKeyWindow || _prefsWindow.isMainWindow))
+        [manager setSelectedFont:self.documentFont isMultiple:NO];
 }
 
 // Keeps `font` as the source font of the settings: Settings shows it, the settings keep it, and documents, the

@@ -138,7 +138,7 @@ static NSFont *seenSourceFont = nil;
 		[outlineController setRootOfTree: newRoot];
         [self rememberOriginalShortcutKeys];
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(menuShortcutsChanged:) name:TSMacroShortcutsChangedNotification object:nil]; // one can use [outlineView dataSource] instead
-        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(sourceFontChanged:) name:DocumentFontChangedNotification object:nil];
+        [self followSourceFont];
 		self.previousItem = nil;
 		dataTouched = NO;
 		nameTouched = NO;
@@ -189,6 +189,11 @@ static NSFont *seenSourceFont = nil;
     else
         font = TSUsableDocumentFont([SUD objectForKey:DocumentFontKey]);
     return font;
+}
+// Once, when the editor is first opened; closing it removes every observer of the editor.
+- (void)followSourceFont
+{
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(sourceFontChanged:) name:DocumentFontChangedNotification object:nil];
 }
 // The source settings changed (the font, or only the tabs, indents or line spacing): the contents take the new source
 // font when it is another font or size and they show the source font.

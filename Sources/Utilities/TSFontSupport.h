@@ -72,7 +72,7 @@ static inline BOOL TSIsSystemMonospacedFont(NSFont * _Nullable font)
 static inline BOOL TSFontIsUsableForText(NSFont * _Nullable font)
 {
     if (font == nil) return NO;
-    return TSIsSystemMonospacedFont(font) || [[[NSFontManager sharedFontManager] availableFonts] containsObject:font.fontName];
+    return TSIsSystemMonospacedFont(font) || [[[NSFontManager sharedFontManager] availableFonts] containsObject:font.fontName ?: @""];
 }
 
 // The default source font of `size`, from `systemFont` (the monospaced system font, or nil where there is none);
@@ -81,14 +81,15 @@ static inline BOOL TSFontIsUsableForText(NSFont * _Nullable font)
 static inline NSFont *TSDefaultDocumentFontFrom(CGFloat size, NSFont * _Nullable systemFont, NSArray<NSString *> *available)
 {
     size = TSDocumentFontSize(size);
-    if (systemFont != nil) return systemFont;
-    NSFont *userFont = [NSFont userFontOfSize:size];
-    NSArray<NSFont *> *candidates = @[[NSFont fontWithName:@"Menlo-Regular" size:size] ?: (id)NSNull.null,
-                                      [NSFont userFixedPitchFontOfSize:size] ?: (id)NSNull.null, userFont ?: (id)NSNull.null];
-    for (id candidate in candidates)
-        if ([candidate isKindOfClass:NSFont.class] && [available containsObject:[(NSFont *)candidate fontName]])
-            return candidate;
-    return userFont ?: [NSFont systemFontOfSize:size];
+    NSFont *user = [NSFont userFontOfSize:size];
+    NSMutableArray<NSFont *> *candidates = [NSMutableArray array];
+    if (systemFont != nil) [candidates addObject:(NSFont * _Nonnull)systemFont];
+    NSFont *menlo = [NSFont fontWithName:@"Menlo-Regular" size:size];
+    if (menlo != nil && [available containsObject:menlo.fontName]) [candidates addObject:menlo];
+    NSFont *fixed = [NSFont userFixedPitchFontOfSize:size];
+    if (fixed != nil && [available containsObject:fixed.fontName]) [candidates addObject:fixed];
+    if (user != nil && [available containsObject:user.fontName]) [candidates addObject:user];
+    return candidates.firstObject ?: user ?: [NSFont systemFontOfSize:size];
 }
 
 // The default source font of `size`.
