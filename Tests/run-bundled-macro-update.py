@@ -12,7 +12,8 @@ say what they do (pdfselectc is Extract Pages from PDF…) take the new name whe
 of 5.59 or of 6.00 RC and they still have the earlier name; the macros that run scripts in ~/Library/TeXShop/bin and the
 line ending macros take the text that quotes file names for the shell, and Set Root File… the text that finds the
 relative path without Perl. Their keys stay. A macro that was edited or
-renamed by the user, and every other macro, keep their content, names, keys and order. Nothing is written when no macro changes, a symbolic link
+renamed by the user, and every other macro, keep their content, names, keys and order. Close Begin/End of 2009, which
+no longer compiled, is found by the SHA-256 of its text and takes the current text when it is unedited and keeps its name. Nothing is written when no macro changes, a symbolic link
 stays a link, a binary file stays binary, and a file that cannot be read is left alone.
 TSAppDelegate does this only when the bundled files of a new version are copied.
 
@@ -52,7 +53,7 @@ FORMER = ['https://pages.uoregon.edu/koch/texshop/texshop.html',
           'http://www.uoregon.edu/~koch/texshop/texshop.html']
 MUTATIONS = {
     # Any macro mentioning a former address is changed, edited ones too.
-    'substring': ('    NSDictionary *target = [content isKindOfClass:[NSString class]] ? earlier[content] : nil;',
+    'substring': ('    NSDictionary *target = [content isKindOfClass:[NSString class]] ? (earlier[content] ?: digests[TSDigest(content)]) : nil;',
                   '    NSDictionary *target = [content isKindOfClass:[NSString class]] && [content containsString:@"uoregon"] ? earlier.allValues.firstObject : nil;'),
     # The reworded macros are not recognized.
     'reworded-ignored': ('    return macros;\n}', '    return @[];\n}'),
@@ -89,6 +90,13 @@ MUTATIONS = {
     'always-write': ('    if (count == 0)\n        return 0;\n    NSData *updated', '    NSData *updated'),
     # A binary file becomes XML.
     'format-lost': ('format:format options:0 error:NULL]', 'format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL]'),
+    # Close Begin/End of 2009 is not recognized.
+    'rewritten-missing': ('        @"Close Begin/End": @[@"65308627ae4a090e5b2e5c75b0247768503f88533a596a4c31d70c527ff188be"],', ''),
+    # The digests are never looked up.
+    'digest-not-looked-up': ('(earlier[content] ?: digests[TSDigest(content)])', 'earlier[content]'),
+    # A copy of it the user renamed is updated too.
+    'rewritten-any-name': ('digests[digest] = @{@"content": content, @"name": name, @"formerNames": @[name]};',
+                           'digests[digest] = @{@"content": content, @"name": name};'),
     # The application never calls the update.
     'not-called': ('				TSUpdateUnchangedBundledMacros([[MacrosPath', '				if (0) TSUpdateUnchangedBundledMacros([[MacrosPath'),
     # Nothing is updated when the bundle has a resource folder.
@@ -208,6 +216,37 @@ def check_typeset_macro(tmp, update, former):
             macro_in(want, 'Applescript', TYPESET_MACRO)['key'] = 'B+ControlKey'
             if plistlib.loads(user.read_bytes()) != want:
                 return 'Latex: the unedited RC copy does not become %s with its key' % TYPESET_MACRO
+    return None
+
+
+def check_rewritten(tmp, update, former):
+    """Close Begin/End of 2009, which no longer compiled, takes the current text when it is unedited and keeps its key;
+    an edited copy and a copy the user renamed stay."""
+    bundled = root / 'Resources/TeXShop/Macros/Macros_Latex.plist'
+    current = plistlib.loads(bundled.read_bytes())
+    earlier_text = former['LatexCloseBeginEnd']['content']
+    macro = find(current, 'Close Begin/End')
+    if macro is None or former['LatexCloseBeginEnd']['name'] != 'Close Begin/End' or macro['content'] == earlier_text:
+        return 'Latex: the fixture or the bundled file lacks Close Begin/End'
+    if 'A \"to\"' in macro['content'] or 'perl' in macro['content']:
+        return 'Latex: Close Begin/End is still the text of 2009 or runs Perl'
+    for label, change, expected in (('unedited', {'content': earlier_text}, 1),
+                                    ('edited', {'content': earlier_text + '\n-- mine'}, 0),
+                                    ('renamed', {'name': 'My close', 'content': earlier_text}, 0)):
+        earlier = copy.deepcopy(current)
+        find(earlier, 'Close Begin/End').update(dict(change, key='E+ControlKey'))
+        user = tmp / 'close-begin-end.plist'
+        user.write_bytes(plistlib.dumps(earlier))
+        before = user.read_bytes()
+        if update(user, bundled) != expected:
+            return 'Latex: the %s Close Begin/End of 2009 was handled wrongly' % label
+        if expected == 0 and user.read_bytes() != before:
+            return 'Latex: the %s Close Begin/End of 2009 was written' % label
+        if expected == 1:
+            wanted = copy.deepcopy(current)
+            find(wanted, 'Close Begin/End')['key'] = 'E+ControlKey'
+            if plistlib.loads(user.read_bytes()) != wanted:
+                return 'Latex: the unedited Close Begin/End of 2009 does not take the current text with its key'
     return None
 
 
@@ -351,7 +390,8 @@ def run(mutation=None):
                     return '%s: a %s copy of %s was written' % (kind, label, earlier_name)
                 if expected == 1 and find(after, 'My TeX page')['content'] != macro['content']:
                     return 'Latex: a renamed unedited %s did not take the current text' % earlier_name
-        problem = check_renamed(tmp, update, former) or check_typeset_macro(tmp, update, former)
+        problem = (check_renamed(tmp, update, former) or check_typeset_macro(tmp, update, former)
+                   or check_rewritten(tmp, update, former))
         if problem:
             return problem
     return None
@@ -372,6 +412,7 @@ def main():
         sys.exit('FAIL: ' + problem)
     print('PASS: unedited bundled macros of earlier versions open texshop.app or take the reworded TeX Live, Program and Encoding texts after an update (3 earlier addresses, '
           'LaTeX and ConTeXt); the %d renamed macros of 5.59 and 6.00 RC take their new names and keep their keys; '
+          'Close Begin/End of 2009 takes the current text; '
           'edited and user-renamed macros, other macros, links, binary and broken files are kept' % sum(map(len, RENAMED.values())))
 
 
