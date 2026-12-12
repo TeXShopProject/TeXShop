@@ -43,8 +43,8 @@ MUTATIONS = {
     # texdoc stopped by signal 3 is taken for "no documentation found".
     'signal-as-not-found': (HEADER, '    if (exited && status == TSTexdocNothingFound) {', '    if (status == TSTexdocNothingFound) {'),
     # texdoc runs with the TeX folder last on its PATH again.
-    'path-last': (SOURCE, 'path = [[binPath stringByAppendingString:@":"] stringByAppendingString:path];',
-                  'path = [[path stringByAppendingString:@":"] stringByAppendingString:binPath];'),
+    'path-last': (SOURCE, 'path = TSComposeSearchPath(@[[TSPathSegment folder:binPath], [TSPathSegment inheritedPath:[env objectForKey:@"PATH"]],',
+                  'path = TSComposeSearchPath(@[[TSPathSegment inheritedPath:[env objectForKey:@"PATH"]], [TSPathSegment folder:binPath],'),
     # A folder without texdoc does nothing.
     'missing-silent': (SOURCE, '		[self showTexdocAlert:TSTexdocMissingTexts(binPath, binPath.length && [[NSFileManager defaultManager] fileExistsAtPath:enginePath])];\n		return;', '		return;'),
 }
@@ -111,8 +111,9 @@ def run(texts):
     source = texts[SOURCE]
     start = source.index('- (IBAction)displayHelpForPackage:sender')
     body = source[start:source.index('- (void)showTexdocAlert:', start)]
-    check('path = [[binPath stringByAppendingString:@":"] stringByAppendingString:path];' in body,
-          'texdoc runs with the folder of the TeX engines first on its PATH')
+    check('path = TSComposeSearchPath(@[[TSPathSegment folder:binPath], [TSPathSegment inheritedPath:[env objectForKey:@"PATH"]],\n'
+          '\t                             [TSPathSegment folders:TSFallbackSearchFolders(TSSystemPathFoldersOfThisMac())]]);' in body,
+          'texdoc runs with the folder of the TeX engines first on its PATH, then the inherited PATH, then the fallback places')
     check('[self showTexdocAlert:TSTexdocMissingTexts(binPath, binPath.length && [[NSFileManager defaultManager] fileExistsAtPath:enginePath])];\n\t\treturn;' in body and 'isExecutableFileAtPath:enginePath' in body,
           'a folder without a texdoc that can run says so')
     check('args = [NSMutableArray arrayWithObject:@"-I"];' in body and 'setStandardInput:[NSFileHandle fileHandleWithNullDevice]' in body,

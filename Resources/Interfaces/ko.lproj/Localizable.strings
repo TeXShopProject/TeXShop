@@ -679,3 +679,11 @@
 "Enter the password of this PDF to print it." = "이 PDF를 프린트하려면 암호를 입력하십시오.";
 "It is the password you entered to show the PDF." = "PDF를 볼 때 입력한 암호입니다.";
 "Print" = "프린트";
+
+/* A failed DVI conversion names the converter it used */
+"The conversion with %@ failed." = "%@(으)로 변환하지 못했습니다.";
+"Program used: %@" = "사용한 프로그램: %@";
+
+/* An external editor program (mate, othereditor) was not found */
+"%@ was not found." = "%@을(를) 찾을 수 없습니다.";
+

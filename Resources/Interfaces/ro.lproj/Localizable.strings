@@ -679,3 +679,11 @@
 "Enter the password of this PDF to print it." = "Introduceți parola acestui PDF pentru a-l tipări.";
 "It is the password you entered to show the PDF." = "Este parola pe care ați introdus-o pentru a afișa PDF-ul.";
 "Print" = "Tipăriți";
+
+/* A failed DVI conversion names the converter it used */
+"The conversion with %@ failed." = "Conversia cu %@ a eșuat.";
+"Program used: %@" = "Program folosit: %@";
+
+/* An external editor program (mate, othereditor) was not found */
+"%@ was not found." = "%@ nu a fost găsit.";
+

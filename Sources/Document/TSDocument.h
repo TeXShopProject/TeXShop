@@ -1142,6 +1142,7 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 
 @interface TSDocument (JobProcessing)
 
+- (NSString *)subTaskSearchPathAddingFolder:(NSString *)folder;
 - (NSDictionary *)environmentForSubTask;
 
 - (void) doTex: sender;
@@ -1186,6 +1187,7 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 
 - (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine;
 - (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand: (BOOL)usersOwnCommand;
+- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand: (BOOL)usersOwnCommand environment: (NSDictionary *)environment;
 
 - (void) completeSaveFinished;
 - (void) autosaveFinished: (NSDocument *)doc didSave:(BOOL)didSave contextInfo:(void *)contextInfo;

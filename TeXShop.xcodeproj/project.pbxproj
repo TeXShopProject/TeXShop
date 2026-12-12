@@ -379,6 +379,9 @@
 		AE9800020000000000000001 /* TSExperimentConsoleController.m in Sources */ = {isa = PBXBuildFile; fileRef = AE9800020000000000000002 /* TSExperimentConsoleController.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		AE9800030000000000000001 /* TSConsoleOutput.m in Sources */ = {isa = PBXBuildFile; fileRef = AE9800030000000000000002 /* TSConsoleOutput.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		AE9800050000000000000001 /* TSConsoleWaitDetector.m in Sources */ = {isa = PBXBuildFile; fileRef = AE9800050000000000000002 /* TSConsoleWaitDetector.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		E19700000000000000000003 /* TSSearchPath.m in Sources */ = {isa = PBXBuildFile; fileRef = E19700000000000000000002 /* TSSearchPath.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		E19700000000000000000006 /* TSAlertQueue.m in Sources */ = {isa = PBXBuildFile; fileRef = E19700000000000000000005 /* TSAlertQueue.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		E19700000000000000000009 /* TSExternalEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = E19700000000000000000008 /* TSExternalEditor.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXBuildRule section */
@@ -1316,6 +1319,12 @@
 		AE9800050000000000000003 /* TSConsoleWaitDetector.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSConsoleWaitDetector.h; sourceTree = "<group>"; };
 		EA29041121938812CD434C34 /* TSConsoleOutput.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSConsoleOutput.h; sourceTree = "<group>"; };
 		AE9800020000000000000003 /* TSExperimentConsoleController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSExperimentConsoleController.h; sourceTree = "<group>"; };
+		E19700000000000000000002 /* TSSearchPath.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSSearchPath.m; sourceTree = "<group>"; };
+		E19700000000000000000001 /* TSSearchPath.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSSearchPath.h; sourceTree = "<group>"; };
+		E19700000000000000000005 /* TSAlertQueue.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSAlertQueue.m; sourceTree = "<group>"; };
+		E19700000000000000000004 /* TSAlertQueue.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSAlertQueue.h; sourceTree = "<group>"; };
+		E19700000000000000000008 /* TSExternalEditor.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSExternalEditor.m; sourceTree = "<group>"; };
+		E19700000000000000000007 /* TSExternalEditor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSExternalEditor.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1349,6 +1358,8 @@
 				0AC768C80010B25E7F000001 /* globals.m */,
 				400CD8B80C66BD3900C450D6 /* HelpDocuments.h */,
 				400CD8B90C66BD3900C450D6 /* HelpDocuments.m */,
+				E19700000000000000000004 /* TSAlertQueue.h */,
+				E19700000000000000000005 /* TSAlertQueue.m */,
 				2A37F4B0FDCFA73011CA2CEA /* main.m */,
 				00E7EAC1001D35FA7F000001 /* TSAppDelegate.h */,
 				00E7EAC2001D35FA7F000001 /* TSAppDelegate.m */,
@@ -1529,6 +1540,8 @@
 				4076227522075CE200FB6C80 /* MyPDFKitView-ExternalEditor.m */,
 				40AA6A701BCB498D00533975 /* MyPDFKitView-Magnification.m */,
 				407622732207340F00FB6C80 /* MyPDFKitView-TextMate.m */,
+				E19700000000000000000007 /* TSExternalEditor.h */,
+				E19700000000000000000008 /* TSExternalEditor.m */,
 				40CD913407E4CE6C00DE6448 /* MyPDFKitView.h */,
 				40CD913507E4CE6C00DE6448 /* MyPDFKitView.m */,
 				4068429A0405969B00000009 /* MyPDFView.h */,
@@ -1697,6 +1710,8 @@
 				520C2EEA08AE92850010B1F8 /* TSDocument-Jobs.m */,
 				E16E00000000000000000003 /* TSEnginePathDiscovery.h */,
 				E16E00000000000000000002 /* TSEnginePathDiscovery.m */,
+				E19700000000000000000001 /* TSSearchPath.h */,
+				E19700000000000000000002 /* TSSearchPath.m */,
 				EA29041121938812CD434C34 /* TSConsoleOutput.h */,
 				AE9800030000000000000002 /* TSConsoleOutput.m */,
 				AE9800050000000000000003 /* TSConsoleWaitDetector.h */,
@@ -2430,6 +2445,7 @@
 
 				EA1100000000000000000001,
 				E16E00000000000000000001,
+				E19700000000000000000003 /* TSSearchPath.m in Sources */,
 				E17000000000000000000001,
 				E17200000000000000000001,
 				E17300000000000000000001,
@@ -2532,12 +2548,14 @@
 				A19D4C98889AE58F0EFB88CB /* TSDocument-AnnotationBar.m in Sources */,
 				A92B00000000000000000004 /* TSDocument-AnnotationGuard.m in Sources */,
 				407622742207340F00FB6C80 /* MyPDFKitView-TextMate.m in Sources */,
+				E19700000000000000000009 /* TSExternalEditor.m in Sources */,
 				520C2EF108AE984C0010B1F8 /* TSDocument-Syntax.m in Sources */,
 				41D66DDAA7C313F1591AEC67 /* TSDocument-ExperimentSource.m in Sources */,
 				409F89D21960A6A200D6F7AD /* ScrapPDFKitView.m in Sources */,
 				4093BBEA22CECA7D00D37BD7 /* TSDocument-XML.m in Sources */,
 				408F8D7618DB671100277EDB /* GlobalData.m in Sources */,
 				400CD8BB0C66BD3900C450D6 /* HelpDocuments.m in Sources */,
+				E19700000000000000000006 /* TSAlertQueue.m in Sources */,
 				4002427928921A3800851717 /* MyHTMLView.m in Sources */,
 				401EF0770D0B3F8800203D7B /* MyDragView.m in Sources */,
 				404D1B642891B23400402802 /* TSHTMLWindow.m in Sources */,

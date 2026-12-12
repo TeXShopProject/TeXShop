@@ -47,18 +47,19 @@ static const NSInteger TSEngineNotListed = NSIntegerMax;
 #import "TSWindowManager.h"
 #import "TSEncodingSupport.h"
 #include "TSGhostscriptCheck.inc"
+#import "TSSearchPath.h"
 #include "TSMissingProgram.inc"
 
 
 @implementation TSDocument (JobProcessing)
 
 // Ghostscript is looked for where the conversion looks for it: in the folders a
-// command adds in front of the PATH, and in the PATH given to the tasks, which
-// includes the Ghostscript path in Settings. When it is missing, say so instead
-// of starting a conversion that cannot make a PDF.
-- (BOOL)ghostscriptIsAvailableAlsoIn:(NSArray<NSString *> *)folders
+// command adds in front of the PATH, and in the PATH given to the tasks of this
+// conversion or typesetting, which includes the Ghostscript path in Settings.
+// When it is missing, say so instead of starting a conversion that cannot make a PDF.
+- (BOOL)ghostscriptIsAvailableAlsoIn:(NSArray<NSString *> *)folders path:(NSString *)taskPath
 {
-    NSString *path = [[self environmentForSubTask] objectForKey:@"PATH"] ?: @"";
+    NSString *path = taskPath ?: @"";
     if (folders.count > 0)
         path = [[[folders componentsJoinedByString:@":"] stringByAppendingString:@":"] stringByAppendingString:path];
     if (TSGhostscriptFoundInPath(path))
@@ -81,6 +82,20 @@ static const NSInteger TSEngineNotListed = NSIntegerMax;
     
 
 
+// The PATH given to the programs started for this document: the PATH TeXShop was started with (the system
+// default when it has none), the TeX and Ghostscript folders of Settings, the given folder (the folder of the
+// document in Experiment), then the places where package managers and /etc/paths and /etc/paths.d put
+// programs. A program that the earlier places have is found there as before.
+- (NSString *)subTaskSearchPathAddingFolder:(NSString *)folder
+{
+    NSString *home = NSHomeDirectory();
+    NSString *tex = TSExpandTildeWithHome([SUD stringForKey:TetexBinPath] ?: @"", home);
+    NSString *gs = TSExpandTildeWithHome([SUD stringForKey:GSBinPath] ?: @"", home);
+    return TSComposeSearchPath(@[[TSPathSegment inheritedPath:[[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"]],
+                                 [TSPathSegment folder:tex], [TSPathSegment folder:gs], [TSPathSegment folder:folder],
+                                 [TSPathSegment folders:TSFallbackSearchFolders(TSSystemPathFoldersOfThisMac())]]);
+}
+
 - (NSDictionary *)environmentForSubTask
 {
 	NSMutableDictionary *env;
@@ -99,22 +114,7 @@ for(NSString *key in enu)
  */
     
 	// Customize 'PATH'
-	// PATH is absent when the app is started without a login environment,
-	// and the preference paths may be unset; never pass nil to the string methods.
-	NSMutableString *path;
-	NSString *extraPath;
-	path = [NSMutableString stringWithString: ([env objectForKey:@"PATH"] ?: @"/usr/bin:/bin:/usr/sbin:/sbin")];
-	extraPath = [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath];
-	if ([extraPath length] > 0) {
-		[path appendString:@":"];
-		[path appendString:extraPath];
-	}
-	extraPath = [SUD stringForKey:GSBinPath];
-	if ([extraPath length] > 0) {
-		[path appendString:@":"];
-		[path appendString:extraPath];
-	}
-	[env setObject: path forKey: @"PATH"];
+	[env setObject: [self subTaskSearchPathAddingFolder:nil] forKey: @"PATH"];
     
 //    enu = [dict keyEnumerator]; for(NSString *key in enu) {         NSLog(@"key : %@",key);         NSLog(@"value : %@",[[dic // //valueForKey:keystring]);  }
     
@@ -639,12 +639,22 @@ static NSString *const TSDvipsConversionScript =
         [alert runModal];
 }
 
+- (NSString *)conversionReason:(NSString *)reason usedProgram:(NSString *)usedProgram
+{
+    if (usedProgram.length == 0)
+        return reason;
+    return [NSString stringWithFormat:@"%@\n%@", reason,
+            [NSString stringWithFormat:NSLocalizedString(@"Program used: %@", @"The path of the converter, under the reason of a failed conversion"), usedProgram]];
+}
+
 // Run the tool that converts the file to PDF without waiting for it on the main thread.
 // The tool cannot ask anything: its standard input is closed at once, so that a prompt
 // of TeX or Ghostscript meets the end of the input. What it prints goes to a file, shown
 // when it fails. A tool that is still running after TSConversionTimeout is stopped.
 // The result is shown by checkATaskStatusFromTerminationRoutine, as for typesetting.
-- (void)launchConversionTask:(NSTask *)task program:(NSString *)program arguments:(NSArray *)args
+// usedProgram: the converter found by name, shown when the conversion fails; it may differ from program,
+// which may be a shell that runs it.
+- (void)launchConversionTask:(NSTask *)task program:(NSString *)program arguments:(NSArray *)args usedProgram:(NSString *)usedProgram
 {
     NSString *logPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
                          [NSString stringWithFormat:@"TeXShop-convert-%@.log", [[NSUUID UUID] UUIDString]]];
@@ -679,8 +689,10 @@ static NSString *const TSDvipsConversionScript =
                 NSString *reason = timedOut
                     ? [NSString stringWithFormat:NSLocalizedString(@"%@ did not finish in %d seconds and was stopped.", @""),
                        [program lastPathComponent], (int)TSConversionTimeout]
+                    : ((usedProgram != nil) && ![usedProgram isEqualToString:program])
+                    ? [NSString stringWithFormat:NSLocalizedString(@"The conversion with %@ failed.", @""), [usedProgram lastPathComponent]]
                     : [NSString stringWithFormat:NSLocalizedString(@"%@ ended with an error.", @""), [program lastPathComponent]];
-                [strongSelf showConversionFailure:reason output:output];
+                [strongSelf showConversionFailure:[strongSelf conversionReason:reason usedProgram:usedProgram] output:output];
             }
         });
     };
@@ -697,8 +709,9 @@ static NSString *const TSDvipsConversionScript =
         [[NSFileManager defaultManager] removeItemAtPath:logPath error:NULL];
         task.terminationHandler = nil;
         self.texTask = nil;
-        [self showConversionFailure:[NSString stringWithFormat:NSLocalizedString(@"%@ could not be started.", @""),
-                                     [program lastPathComponent]] output:error.localizedDescription];
+        [self showConversionFailure:[self conversionReason:[NSString stringWithFormat:NSLocalizedString(@"%@ could not be started.", @""),
+                                                            [program lastPathComponent]] usedProgram:usedProgram]
+                             output:error.localizedDescription];
         return;
     }
     [self recordProcessGroupOfTask:task];
@@ -725,20 +738,13 @@ static NSString *const TSDvipsConversionScript =
     });
 }
 
-// The place of a program of the TeX distribution: the folder in Settings, else the PATH given to tasks.
-- (NSString *)conversionProgramNamed:(NSString *)name
+// The place of a program of the TeX distribution: the folder in Settings, else the PATH given to the tasks
+// of this conversion. Only a file that can run counts: a folder of the same name is passed over.
+- (NSString *)conversionProgramNamed:(NSString *)name inPath:(NSString *)path
 {
-    NSString *bin = [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath];
-    NSMutableArray *folders = [NSMutableArray array];
-    if (bin.length > 0)
-        [folders addObject:bin];
-    [folders addObjectsFromArray:[[[self environmentForSubTask] objectForKey:@"PATH"] componentsSeparatedByString:@":"]];
-    for (NSString *folder in folders) {
-        NSString *candidate = [folder stringByAppendingPathComponent:name];
-        if ([folder length] > 0 && [[NSFileManager defaultManager] isExecutableFileAtPath:candidate])
-            return candidate;
-    }
-    return nil;
+    NSString *bin = TSExpandTildeWithHome([SUD stringForKey:TetexBinPath] ?: @"", NSHomeDirectory());
+    NSArray *folders = [@[bin] arrayByAddingObjectsFromArray:TSSearchPathFolders(path)];
+    return TSFindProgram(name, folders, NO);
 }
 
 - (void) convertDocument
@@ -761,6 +767,10 @@ static NSString *const TSDvipsConversionScript =
 	if ([myFileName length] == 0)
 		return;
 
+	// One PATH for this conversion: to find the converter, to look for Ghostscript and for the task.
+	NSDictionary *environment = [self environmentForSubTask];
+	NSString *taskPath = [environment objectForKey:@"PATH"];
+	NSString *usedProgram = nil;
 	fileManager = [NSFileManager defaultManager];
 	directoryPath = [myFileName stringByDeletingLastPathComponent];
 	writeable = [fileManager isWritableFileAtPath: directoryPath];
@@ -819,7 +829,7 @@ static NSString *const TSDvipsConversionScript =
 		NSString *absoluteDvi = [myFileName stringByStandardizingPath];
 		BOOL latexmk = NO;
 		if (TSEngineProfileMatchingSettings(SUD, &latexmk) == TSEngineProfileLaTeXDvipsGhostscript) {
-			NSString *dvips = [self conversionProgramNamed:@"dvips"];
+			NSString *dvips = [self conversionProgramNamed:@"dvips" inPath:taskPath];
 			NSString *wrapper = [[NSBundle mainBundle] pathForResource:@"ps2pdftransparencywrap" ofType:nil inDirectory:@"Shellscripts"];
 			if (dvips == nil) {
 				[self showConversionFailure:NSLocalizedString(@"dvips was not found. Choose Detect Paths in Settings > Typesetting.", @"") output:nil];
@@ -829,22 +839,24 @@ static NSString *const TSDvipsConversionScript =
 				[self showConversionFailure:NSLocalizedString(@"The tool that converts PostScript to PDF is missing from the application.", @"") output:nil];
 				return;
 			}
-			if (! [self ghostscriptIsAvailableAlsoIn: nil])
+			if (! [self ghostscriptIsAvailableAlsoIn: nil path: taskPath])
 				return;
 			gsPath = [[SUD stringForKey:GSBinPath] stringByExpandingTildeInPath];
 			enginePath = @"/bin/sh";
+			usedProgram = dvips;
 			[args addObjectsFromArray:@[@"-c", TSDvipsConversionScript, @"sh", base, absoluteDvi, wrapper, gsPath ?: @"", dvips]];
 		} else {
-			NSString *dvipdfmx = [self conversionProgramNamed:@"dvipdfmx"];
+			NSString *dvipdfmx = [self conversionProgramNamed:@"dvipdfmx" inPath:taskPath];
 			if (dvipdfmx == nil) {
 				[self showConversionFailure:NSLocalizedString(@"dvipdfmx was not found. Choose Detect Paths in Settings > Typesetting.", @"") output:nil];
 				return;
 			}
 			enginePath = dvipdfmx;
+			usedProgram = dvipdfmx;
 			[args addObjectsFromArray:@[@"-o", [[outputFolder stringByAppendingPathComponent:base] stringByAppendingPathExtension:@"pdf"], absoluteDvi]];
 		}
 	} else if ([[myFileName pathExtension] isEqualToString:@"ps"]) {
-		if (! [self ghostscriptIsAvailableAlsoIn: nil])
+		if (! [self ghostscriptIsAvailableAlsoIn: nil path: taskPath])
 			return;
 		// The wrapper adds -dALLOWPSTRANSPARENCY when Ghostscript is 9.51 or later.
 		enginePath = [[NSBundle mainBundle] pathForResource:@"ps2pdftransparencywrap" ofType:nil inDirectory:@"Shellscripts"];
@@ -853,7 +865,7 @@ static NSString *const TSDvipsConversionScript =
 		[args addObject: gsPath ?: @""];
 		[args addObject: [sourcePath lastPathComponent]]; //this allows spaces in folder names
 	} else if  ([[myFileName pathExtension] isEqualToString:@"eps"]) {
-		if (! [self ghostscriptIsAvailableAlsoIn: nil])
+		if (! [self ghostscriptIsAvailableAlsoIn: nil path: taskPath])
 			return;
 		enginePath = [[NSBundle mainBundle] pathForResource:@"epstopdfwrap" ofType:nil inDirectory:@"Shellscripts"];
 		[args addObject: @"Ghostscript"];
@@ -870,8 +882,8 @@ static NSString *const TSDvipsConversionScript =
 
 	self.texTask = [[NSTask alloc] init];
 	[self.texTask setCurrentDirectoryPath: workDirectory];
-	[self.texTask setEnvironment: [self environmentForSubTask]];
-	[self launchConversionTask:self.texTask program:enginePath arguments:args];
+	[self.texTask setEnvironment: environment];
+	[self launchConversionTask:self.texTask program:enginePath arguments:args usedProgram:usedProgram];
 }
 
 // TODO/FIXME: The following method is badly named. What it really does: perform (La)TeX
@@ -1304,6 +1316,12 @@ if (! named) {
 // usersOwnCommand: the command is a Personal Script, which the engine profiles do not set.
 - (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand: (BOOL)usersOwnCommand
 {
+    return [self startTask:task running:leafname withArgs:args inDirectoryContaining:sourcePath withEngine:theEngine usersOwnCommand:usersOwnCommand environment:nil];
+}
+
+// environment: the one already used to look for Ghostscript for this typesetting; nil makes a new one.
+- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand: (BOOL)usersOwnCommand environment: (NSDictionary *)environment
+{
 	BOOL            isFile;
 	BOOL            isExecutable;
     NSURL           *myFileURL, *myCurrentDirectoryURL;
@@ -1358,7 +1376,7 @@ if (! named) {
 	// We know the executable is okay, so give it a go...
 
     [task setArguments: args];
-    [task setEnvironment: [self environmentForSubTask]];
+    [task setEnvironment: environment ?: [self environmentForSubTask]];
     [task setStandardOutput: self.outputPipe];
     [task setStandardError: self.outputPipe];
     [task setStandardInput: self.inputPipe];
@@ -1731,9 +1749,11 @@ if (! named) {
 			 else {
 				 */
 			NSArray *ghostscriptFolders = (theScript == kTypesetViaGhostScript) ? TSGhostscriptFoldersForCommand(enginePath, args) : nil;
-			if ((ghostscriptFolders != nil) && ! [self ghostscriptIsAvailableAlsoIn: ghostscriptFolders]) {
+			// The typesetting looks for Ghostscript in the PATH it gives the command.
+			NSDictionary *typesetEnvironment = [self environmentForSubTask];
+			if ((ghostscriptFolders != nil) && ! [self ghostscriptIsAvailableAlsoIn: ghostscriptFolders path: [typesetEnvironment objectForKey:@"PATH"]]) {
 				self.texTask = nil;
-			} else if ([self startTask: self.texTask running: enginePath withArgs: args inDirectoryContaining: sourcePath withEngine:whichEngineLocal usersOwnCommand:personalScriptCommand] == FALSE) {
+			} else if ([self startTask: self.texTask running: enginePath withArgs: args inDirectoryContaining: sourcePath withEngine:whichEngineLocal usersOwnCommand:personalScriptCommand environment: typesetEnvironment] == FALSE) {
 		//		[self.inputPipe release];
 		//		[self.outputPipe release];
 		//		[self.texTask release];

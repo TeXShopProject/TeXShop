@@ -679,3 +679,11 @@
 "Enter the password of this PDF to print it." = "Voer het wachtwoord van deze pdf in om deze af te drukken.";
 "It is the password you entered to show the PDF." = "Dit is het wachtwoord dat je hebt ingevoerd om de pdf te tonen.";
 "Print" = "Druk af";
+
+/* A failed DVI conversion names the converter it used */
+"The conversion with %@ failed." = "De conversie met %@ is mislukt.";
+"Program used: %@" = "Gebruikt programma: %@";
+
+/* An external editor program (mate, othereditor) was not found */
+"%@ was not found." = "%@ is niet gevonden.";
+

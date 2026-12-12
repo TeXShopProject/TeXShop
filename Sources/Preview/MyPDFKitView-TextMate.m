@@ -19,107 +19,70 @@
  
 
 #import "MyPDFKitView.h"
+#import "TSDocument.h"
+#import "TSExternalEditor.h"
+#import "TSAlertQueue.h"
+
+// Alerts about the external editors: one at a time for the whole application.
+static NSString *const TSExternalEditorAlertGroup = @"TSExternalEditor";
 
 @implementation MyPDFKitView (TextMate)
 
 - (void) sendLineToTextMate: (NSInteger)aLine forPath: (NSString *)aPath
 {
-    // No source file (an untitled document): there is nothing to show in the editor.
-    if ([aPath length] == 0)
-        return;
-    NSTask                  *task;
-    NSMutableDictionary     *environmentForTask;
-    NSArray                 *args;
-    NSString                *filename, *sourcePath;
-    
-    if (textMateTask != nil)
-    {
-        if ([textMateTask isRunning])
-            [textMateTask terminate];
-        textMateTask = nil;
-    }
-     task =  [[NSTask alloc] init];
-    textMateTask = task;
-    
-    NSNumber *aNumber = [NSNumber numberWithLong: aLine];
-    
-    environmentForTask = [NSMutableDictionary dictionaryWithDictionary:[[NSProcessInfo processInfo] environment]];
-    [task setEnvironment: environmentForTask];
-    args = [NSArray arrayWithObjects:@"--line", [aNumber stringValue], aPath, nil];
-    [task setArguments: args];
-    
-    filename = @"/usr/local/bin/mate";
-    sourcePath = [aPath stringByDeletingLastPathComponent];
-    
-#ifdef HIGHSIERRAORHIGHER
-    if (atLeastHighSierra) // && (task != self.indexTask))
-    {
-        myFileURL = [NSURL fileURLWithPath:filename isDirectory:NO];
-        task.executableURL = myFileURL;
-        myCurrentDirectoryURL = [NSURL fileURLWithPath:sourcePath isDirectory:YES];
-        task.currentDirectoryURL = myCurrentDirectoryURL;
-        result = [task launchAndReturnError:&error];
-    }
-    else
-#endif
-    {
-        [task setLaunchPath: filename];
-        [task setCurrentDirectoryPath: sourcePath];
-        [task launch];
-    }
-
+    [self sendLine:aLine forPath:aPath toEditor:TSExternalEditorTextMate];
 }
 
 - (void)sendLineToOtherEditor: (NSInteger)aLine forPath: (NSString *)aPath
 {
+    [self sendLine:aLine forPath:aPath toEditor:TSExternalEditorOther];
+}
+
+// The editor is looked for at every send, in the PATH TeXShop gives the programs it starts, and is started
+// with that PATH in the folder of the source. The previous program started by this preview for the same
+// editor is asked to end, without waiting for it.
+- (void)sendLine:(NSInteger)aLine forPath:(NSString *)aPath toEditor:(TSExternalEditorKind)kind
+{
     // No source file (an untitled document): there is nothing to show in the editor.
     if ([aPath length] == 0)
         return;
-    NSTask                  *task;
-    NSMutableDictionary     *environmentForTask;
-    NSArray                 *args;
-    NSString                *filename, *sourcePath;
-    
- //   NSLog(@"The line is %d ", aLine);
-  //  NSLog(aPath);
-     
-    if (otherEditorTask != nil)
-    {
-        if ([otherEditorTask isRunning])
-            [otherEditorTask terminate];
-        otherEditorTask = nil;
-    }
-    task =  [[NSTask alloc] init];
-    otherEditorTask = task;
-    
-    NSNumber *aNumber = [NSNumber numberWithLong: aLine];
-    
-    environmentForTask = [NSMutableDictionary dictionaryWithDictionary:[[NSProcessInfo processInfo] environment]];
-    [task setEnvironment: environmentForTask];
-    args = [NSArray arrayWithObjects: [aNumber stringValue], aPath, nil];
-    [task setArguments: args];
-    
-    filename = @"/usr/local/bin/othereditor";
-    sourcePath = [aPath stringByDeletingLastPathComponent];
-    
-#ifdef HIGHSIERRAORHIGHER
-    if (atLeastHighSierra) // && (task != self.indexTask))
-    {
-        myFileURL = [NSURL fileURLWithPath:filename isDirectory:NO];
-        task.executableURL = myFileURL;
-        myCurrentDirectoryURL = [NSURL fileURLWithPath:sourcePath isDirectory:YES];
-        task.currentDirectoryURL = myCurrentDirectoryURL;
-        result = [task launchAndReturnError:&error];
-    }
+
+    NSTask *previous = (kind == TSExternalEditorTextMate) ? textMateTask : otherEditorTask;
+    if ([previous isRunning])
+        [previous terminate];
+    if (kind == TSExternalEditorTextMate)
+        textMateTask = nil;
     else
-#endif
-    {
-        [task setLaunchPath: filename];
-        [task setCurrentDirectoryPath: sourcePath];
-        [task launch];
+        otherEditorTask = nil;
+
+    TSDocument *document = self.myDocument;
+    NSDictionary *environment = (document != nil) ? [document environmentForSubTask] : [[NSProcessInfo processInfo] environment];
+    NSString *name = TSExternalEditorName(kind);
+    NSString *program = TSExternalEditorProgram(kind, NSHomeDirectory(), [environment objectForKey:@"PATH"]);
+    if (program == nil) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"%@ was not found.", @"An external editor program (mate, othereditor) was not found"), name];
+        [[TSAlertQueue sharedQueue] showAlert:alert group:TSExternalEditorAlertGroup];
+        return;
     }
-    
+
+    NSTask *task = [[NSTask alloc] init];
+    task.executableURL = [NSURL fileURLWithPath:program isDirectory:NO];
+    task.arguments = TSExternalEditorArguments(kind, aLine, aPath);
+    task.currentDirectoryURL = [NSURL fileURLWithPath:[aPath stringByDeletingLastPathComponent] isDirectory:YES];
+    task.environment = environment;
+    NSError *error = nil;
+    if (![task launchAndReturnError:&error]) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"%@ could not be started.", @""), name];
+        alert.informativeText = [NSString stringWithFormat:@"%@\n\n%@", program, error.localizedDescription ?: @""];
+        [[TSAlertQueue sharedQueue] showAlert:alert group:TSExternalEditorAlertGroup];
+        return;
+    }
+    if (kind == TSExternalEditorTextMate)
+        textMateTask = task;
+    else
+        otherEditorTask = task;
 }
 
-         
 @end

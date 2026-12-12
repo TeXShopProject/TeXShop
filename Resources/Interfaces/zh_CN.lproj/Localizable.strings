@@ -676,3 +676,11 @@
 "Enter the password of this PDF to print it." = "输入此PDF的密码以打印。";
 "It is the password you entered to show the PDF." = "这是你显示PDF时输入的密码。";
 "Print" = "打印";
+
+/* A failed DVI conversion names the converter it used */
+"The conversion with %@ failed." = "使用“%@”的转换失败。";
+"Program used: %@" = "使用的程序：%@";
+
+/* An external editor program (mate, othereditor) was not found */
+"%@ was not found." = "找不到“%@”。";
+

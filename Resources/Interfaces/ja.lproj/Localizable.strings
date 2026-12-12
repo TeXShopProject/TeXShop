@@ -687,3 +687,11 @@
 "Enter the password of this PDF to print it." = "このPDFを印刷するには、パスワードを入力してください。";
 "It is the password you entered to show the PDF." = "PDFを表示するときに入力したパスワードです。";
 "Print" = "プリント";
+
+/* A failed DVI conversion names the converter it used */
+"The conversion with %@ failed." = "%@ を使った変換が失敗しました。";
+"Program used: %@" = "使ったプログラム：%@";
+
+/* An external editor program (mate, othereditor) was not found */
+"%@ was not found." = "%@ が見つかりません。";
+

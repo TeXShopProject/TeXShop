@@ -10,6 +10,7 @@
 #import "TSLibraryRepair.h"
 #import "TSDialogButtonLayout.h"
 #import "TSTexdocReport.h"
+#import "TSSearchPath.h"
 #import "TSDocumentController.h"
 #import "globals.h"
 #import "TSDocument.h"
@@ -283,10 +284,11 @@
 
 	// get copy of environment and add the preferences paths
 	env = [NSMutableDictionary dictionaryWithDictionary:[[NSProcessInfo processInfo] environment]];
-	path = [env objectForKey:@"PATH"] ?: @"/usr/bin:/bin:/usr/sbin:/sbin";
 	// texdoc is a texlua script (#!/usr/bin/env texlua): the texlua of the same TeX installation must come first,
-	// or another one on the PATH looks for texdoc's library in its own tree and fails.
-	path = [[binPath stringByAppendingString:@":"] stringByAppendingString:path];
+	// or another one on the PATH looks for texdoc's library in its own tree and fails. The places where package
+	// managers and /etc/paths put programs come last.
+	path = TSComposeSearchPath(@[[TSPathSegment folder:binPath], [TSPathSegment inheritedPath:[env objectForKey:@"PATH"]],
+	                             [TSPathSegment folders:TSFallbackSearchFolders(TSSystemPathFoldersOfThisMac())]]);
  	[env setObject: path forKey: @"PATH"];
 
 	displayPackageHelpTask = [[NSTask alloc] init];

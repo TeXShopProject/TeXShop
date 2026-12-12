@@ -675,3 +675,11 @@
 "Enter the password of this PDF to print it." = "Enter the password of this PDF to print it.";
 "It is the password you entered to show the PDF." = "It is the password you entered to show the PDF.";
 "Print" = "Print";
+
+/* A failed DVI conversion names the converter it used */
+"The conversion with %@ failed." = "The conversion with %@ failed.";
+"Program used: %@" = "Program used: %@";
+
+/* An external editor program (mate, othereditor) was not found */
+"%@ was not found." = "%@ was not found.";
+

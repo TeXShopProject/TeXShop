@@ -319,22 +319,8 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
     
 	// Customize 'PATH'
     NSMutableString *inputs;
-    NSMutableString *path;
-    NSString *extraPath;
-	path = [NSMutableString stringWithString: ([env objectForKey:@"PATH"] ?: @"/usr/bin:/bin:/usr/sbin:/sbin")];
-	extraPath = [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath];
-	if ([extraPath length] > 0) {
-		[path appendString:@":"];
-		[path appendString:extraPath];
-	}
-	extraPath = [SUD stringForKey:GSBinPath];
-	if ([extraPath length] > 0) {
-		[path appendString:@":"];
-		[path appendString:extraPath];
-	}
-    [path appendString:@":"];
-    [path appendString:additionalPath];
-	[env setObject: path forKey: @"PATH"];
+	// The folder of the document comes before the places added after the folders of Settings.
+	[env setObject: [self subTaskSearchPathAddingFolder:additionalPath] forKey: @"PATH"];
     inputs = [NSMutableString stringWithString: @".:"];
     [inputs appendString:additionalPath];
     [inputs appendString:@":"];
