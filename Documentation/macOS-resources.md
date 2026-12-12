@@ -1,6 +1,6 @@
 # Parts of macOS that are not public
 
-TeXShop uses the public interfaces of macOS, with six deliberate exceptions. Each
+TeXShop uses the public interfaces of macOS, with seven deliberate exceptions. Each
 one keeps something users see, which no public interface gives (decided on
 2026-11-30). They are not documented by Apple and may change with any update of
 macOS, so each has to be checked after each major update, including its betas.
@@ -15,6 +15,7 @@ public interfaces give, as listed below.
 | [Spelling and Grammar panel](#the-spelling-and-grammar-panel) | A suggestion clicked in the panel goes into the replacement field; the field and Change All line up with the panel | The suggestion has to be typed; the row may not line up |
 | [Command-click on the title](#command-click-on-the-title-of-a-window) | The path menu from the title text on macOS 27, by Command-click, right-click or Control-click | Only the document icon opens the path menu |
 | [Unicode block names](#unicode-block-names-of-the-character-viewer) | Block names in the language of the interface | English block names |
+| [SF Mono as the source font](#the-monospaced-system-font-as-the-source-font) | SF Mono, the font of Xcode and Terminal, as the default source font, kept in the settings | Menlo |
 
 The steps for an update of macOS are in
 [After each major update of macOS](#after-each-major-update-of-macos).
@@ -225,6 +226,78 @@ the counts above were made against it.
 `python3 Tests/run-glyph-popover.py --tables COPY...` checks Character Info with the
 file of this Mac and with copies from other versions.
 
+## The monospaced system font as the source font
+
+| | |
+| --- | --- |
+| Font | `+[NSFont monospacedSystemFontOfSize:weight:]` (SF Mono; its names begin with a dot, such as `.AppleSystemUIFontMonospaced-Regular`) |
+| Used by | The source font of new users (Settings > Editor > Document Font), and Restore Default next to it |
+| Code | `Sources/Utilities/TSFontSupport.h` (`TSDefaultDocumentFont`, `TSUsableDocumentFont`, `TSIsSystemMonospacedFont`), `Sources/Utilities/NSText-Extras.m` |
+
+The font itself comes from a public method. What is not documented is how it behaves as a font that the user keeps:
+
+- The Font panel does not list it (`-[NSFontManager availableFonts]`), so it cannot be chosen there; Restore Default
+  gives it back. TeXShop gives it to the source although the panel does not list it.
+- The settings keep it with NSArchiver (`DocumentFont`), by its dotted name. TeXShop relies on NSArchiver bringing it
+  back, also from settings written on an older macOS.
+- While the Font panel is open for it, changing the size (from the list or typed) and making it bold send
+  `changeFont:` and keep the font. TeXShop relies on that for the size of SF Mono.
+- Its display name is not "SF Mono" (macOS 27 gives ".SF NS Mono Light"), so Settings shows "SF Mono" and the face
+  name of the font descriptor.
+
+When something fails, TeXShop does this; the settings are not changed:
+
+- A saved font that does not come back (missing or damaged settings) gives the source the default font at 12 points.
+- A saved font that comes back but cannot be used (neither listed by the Font panel nor SF Mono) gives the source
+  the default font at the size that came back, kept to 1-288 points.
+- A saved font that comes back at a size that is not finite gives the default font at 12 points.
+- The default font is SF Mono. Only if AppKit gives no monospaced system font is it Menlo (or the user's fixed-pitch
+  font, then the user font).
+- If the Font panel no longer sends size changes for SF Mono, the source keeps its size, and the user can choose
+  another font in the panel.
+
+### Checking the font
+
+For every new major version of macOS, including its betas, do all of the checks below on each macOS TeXShop supports
+(now 14, 15 and 26, each in a virtual machine) and on the latest macOS on a Mac, and record each result in the table
+at the end. First run
+
+```sh
+python3 Scripts/check-system-monospaced-font.py
+```
+
+It checks that AppKit gives the font in Regular and Semibold, fixed-pitch; that NSArchiver brings it back; that the
+archive made on macOS 14 (`Tests/Fixtures/SystemMonospacedFont-macOS14.archive`) comes back as the Regular font of
+that Mac at 12 points; that its name, `convertFont:toSize:` and `fontWithDescriptor:size:` keep it Regular at the size
+asked for; that the bold trait gives a heavier face of it; and that it has a face name. On a Mac without Xcode, build
+the probe with `--build PROBE`, run `PROBE FIXTURE > OUTPUT` there, and judge the output here with `--output OUTPUT`.
+Then run
+
+```sh
+python3 Tests/run-default-source-font.py
+```
+
+(on a Mac with Xcode), start a copy of TeXShop with its own bundle identifier and no settings, and check that it
+saved SF Mono at 12 points (the new user). Then check the Font panel by hand in that copy:
+
+1. In Settings > Editor, the row shows "SF Mono Regular - 12" and Restore Default is dimmed.
+2. Press Set... and choose Menlo in the Font panel: the row shows Menlo and Restore Default can be pressed.
+3. Press Restore Default with the Font panel open: the row shows SF Mono Regular at the size Menlo had (for example
+   "SF Mono Regular - 12" when Menlo was 12), the button is dimmed, and the panel shows that size.
+4. In the Font panel change the size from the list of sizes, then by typing a size and Return: each time the row
+   shows SF Mono at the new size, and Restore Default stays dimmed.
+5. Make it bold in the Font panel: the row shows "SF Mono Semibold" (or the bold face of that version) and Restore
+   Default can be pressed.
+
+If the panel does not change the size (step 4), record it as failed: the source keeps its size.
+
+| macOS | Script | New user gets SF Mono 12 | Font panel by hand | Checked |
+| --- | --- | --- | --- | --- |
+| 14.6.1 | pass | yes | | 2026-12-12 |
+| 15.6.1 | pass | yes | | 2026-12-12 |
+| 26.7.3 | pass | yes | | 2026-12-12 |
+| 27.2.1 | pass | yes | size list and typed size keep SF Mono (before Restore Default existed) | 2026-12-12 |
+
 ## After each major update of macOS
 
 For every new major version of macOS, including its betas, run on that version
@@ -239,6 +312,8 @@ python3 Tests/run-spell-change-all-row.py
 python3 Tests/run-preview-title-path-menu.py
 python3 Scripts/check-unicode-block-titles.py
 python3 Tests/run-glyph-popover.py
+python3 Scripts/check-system-monospaced-font.py
+python3 Tests/run-default-source-font.py
 ```
 
 and look at TeXShop itself:
@@ -261,6 +336,8 @@ and look at TeXShop itself:
    Command-click the title text. The path menu of the file opens.
 6. Unicode block names: as described in
    [Unicode block names of the Character Viewer](#unicode-block-names-of-the-character-viewer).
+7. SF Mono as the source font: the Font panel steps in
+   [The monospaced system font as the source font](#the-monospaced-system-font-as-the-source-font).
 
 When a check fails, TeXShop still works, with the behavior listed in the table at
 the top. Fix the code named in that section, or, if no fix is found, note the macOS

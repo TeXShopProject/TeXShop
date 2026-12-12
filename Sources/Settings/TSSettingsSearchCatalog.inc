@@ -321,6 +321,7 @@ add(TSSettingsCategoryUpdates, @"row.catalog.updates.0.0", @"SettingsCategories"
 add(TSSettingsCategoryUpdates, @"row.catalog.updates.0.1", @"SettingsCategories", @"catalog.updates.0.1.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryUpdates, @"row.catalog.updates.2.0", @"SettingsCategories", @"catalog.updates.2.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.0.0", @"SettingsSource", @"872.title", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryEditor, @"row.catalog.editor.0.0", @"SettingsSource", @"document-font-default-cell.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryConsole, @"row.catalog.console.0.0", @"SettingsConsole", @"906.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryConsole, @"row.catalog.console.1.1", @"SettingsConsole", @"765.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryConsole, @"row.catalog.console.1.1", @"SettingsConsole", @"766.title", TSSettingsSearchWeightChoice);

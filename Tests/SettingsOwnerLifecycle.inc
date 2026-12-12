@@ -19,6 +19,7 @@
 - (void)setSelectedFont:(NSFont *)font isMultiple:(BOOL)multiple {}
 - (void)orderFrontFontPanel:(id)sender { self.fronts++; }
 - (id)fontPanel:(BOOL)create { return self.panel; }
+- (NSArray<NSString *> *)availableFonts { return CFBridgingRelease(CTFontManagerCopyAvailablePostScriptNames()); }
 @end
 static SettingsFontManagerBoundary *lifecycleFontManager;
 static id LifecycleFontManager(id receiver,SEL selector){return lifecycleFontManager;}

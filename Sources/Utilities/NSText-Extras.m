@@ -1,18 +1,12 @@
 #import "NSText-Extras.h"
+#import "TSFontSupport.h"
 
 @implementation NSText (Extras)
+// Only a font of the Font panel, or the monospaced system font (the default source font, which the panel does not
+// list), is given to the text; for any other the text keeps the font it has.
 - (void)setFontSafely:(NSFont *)aFont;
 {
-    if(aFont){
-        if([[[NSFontManager sharedFontManager] availableFonts] containsObject:[aFont fontName]])
-            [self setFont:aFont];
-        else
-          //  NSLog(@"Font %@ is missing.", [aFont fontName]);
-            ;
-    }
-    else
-      //  NSLog(@"The font is nil!");
-        ;
-
+    if (TSFontIsUsableForText(aFont))
+        [self setFont:aFont];
 }
 @end

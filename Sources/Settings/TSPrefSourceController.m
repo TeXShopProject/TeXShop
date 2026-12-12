@@ -10,6 +10,7 @@
 
 - (instancetype)init { return [super initWithNibName:@"SettingsSource" bundle:nil]; }
 - (IBAction)changeDocumentFont:(id)sender { [self.preferences changeDocumentFont:sender]; }
+- (IBAction)restoreDefaultDocumentFont:(id)sender { [self.preferences restoreDefaultDocumentFont:sender]; }
 - (IBAction)commandCompletionChanged:(id)sender { [self.preferences commandCompletionChanged:sender]; }
 - (IBAction)currentDocumentWindowPosDefault:(id)sender { [self.preferences currentDocumentWindowPosDefault:sender]; }
 - (IBAction)dictionaryPressed:(id)sender { [self.preferences dictionaryPressed:sender]; }

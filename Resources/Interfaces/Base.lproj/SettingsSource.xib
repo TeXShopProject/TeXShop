@@ -18,6 +18,7 @@
         <outlet property="defaultEncodeMatrix" destination="278" id="283" />
         <outlet property="docWindowPosButton" destination="33" id="109" />
         <outlet property="documentFontTextField" destination="18" id="82" />
+        <outlet property="documentFontDefaultButton" destination="document-font-default" id="document-font-default-outlet" />
         <outlet property="externalEditorButton" destination="272" id="274" />
         <outlet property="findMatrix" destination="581" id="586" />
         <outlet property="findPanelFloatsButton" destination="find-panel-floats-button" id="find-panel-floats-outlet" />
@@ -95,6 +96,17 @@
                 </buttonCell>
                 <connections>
                   <action selector="changeDocumentFont:" target="-2" id="85" />
+                </connections>
+              </button>
+              <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="document-font-default" identifier="settings.document-font-default">
+                <rect key="frame" x="14" y="6" width="120" height="32" />
+                <autoresizingMask key="autoresizingMask" />
+                <buttonCell key="cell" type="push" title="Restore Default" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="document-font-default-cell">
+                  <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES" />
+                  <font key="font" metaFont="system" />
+                </buttonCell>
+                <connections>
+                  <action selector="restoreDefaultDocumentFont:" target="-2" id="document-font-default-action" />
                 </connections>
               </button>
               <textField focusRingType="none" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="18" identifier="settings.18">
