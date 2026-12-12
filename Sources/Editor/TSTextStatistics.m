@@ -461,8 +461,10 @@ static void TSRemoveFile(NSURL *_Nullable file)
                 task.arguments = @[file.path ?: name];
                 task.currentDirectoryURL = directory;
                 NSMutableDictionary *environment = [NSProcessInfo.processInfo.environment mutableCopy];
-                NSString *bin = detex.URLByDeletingLastPathComponent.path ?: @"/usr/bin";
-                environment[@"PATH"] = environment[@"PATH"] ? [NSString stringWithFormat:@"%@:%@", bin, environment[@"PATH"]] : bin;
+                // detex runs from the TeX folder of Settings; its folder comes first in its PATH.
+                NSString *bin = detex.URLByDeletingLastPathComponent.path;
+                if (bin != nil)
+                    environment[@"PATH"] = environment[@"PATH"] ? [NSString stringWithFormat:@"%@:%@", bin, environment[@"PATH"]] : bin;
                 task.environment = environment;
                 NSPipe *output = [NSPipe pipe];
                 task.standardOutput = output;

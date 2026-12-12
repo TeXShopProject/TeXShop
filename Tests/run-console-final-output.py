@@ -43,7 +43,7 @@ def mutate(text, old, new):
 jobs = (root / 'Sources/Typesetting/TSDocument-Jobs.m').read_text(encoding='latin-1')
 doc = (root / 'Sources/Document/TSDocument.m').read_text(encoding='latin-1')
 start_task = cut(jobs, '- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args '
-                       'inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand:', '\n}\n')
+                       'inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand: (BOOL)usersOwnCommand environment:', '\n}\n')
 handler = cut(start_task, '    task.terminationHandler = ^(NSTask *myTask){', '\n    };\n', include_end=True)
 available = cut(doc, '-(NSData *) availableDataOrError: (NSFileHandle *)file {', '\n}\n', include_end=True)
 write_output = cut(doc, '- (void) writeTexOutput: (NSNotification *)aNotification', '\n}\n')

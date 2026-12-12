@@ -145,7 +145,7 @@ check(code.count(ALERT) == 1, 'the failed executable check shows TSMissingProgra
 # Where the command came from: the typesetting sets it for a Personal Script in use and passes it on.
 check(code.count('BOOL personalScriptCommand = NO;') == 1 and code.count(PERSONAL) == 1
       and code.count('personalScriptCommand = YES;') == 1, 'only a Personal Script in use is marked as the user\'s own command')
-check(code.count('withEngine:whichEngineLocal usersOwnCommand:personalScriptCommand] == FALSE') == 1,
+check(code.count('withEngine:whichEngineLocal usersOwnCommand:personalScriptCommand environment: typesetEnvironment] == FALSE') == 1,
       'the typesetting passes whether it runs a Personal Script')
 check(code.count('withEngine:theEngine usersOwnCommand:NO];') == 1, 'the other tasks run standard commands')
 

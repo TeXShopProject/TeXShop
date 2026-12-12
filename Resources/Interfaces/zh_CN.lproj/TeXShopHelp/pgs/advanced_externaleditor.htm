@@ -52,11 +52,12 @@
 <h2>与编辑器同步</h2>
 <p>在预览窗口中按住 Command 键点按，可以跳到编辑器中的相应行；控制台中的“转到错误”可以在编辑器中打开出错的行。这需要“配置为外部编辑器”、一项隐藏设置以及编辑器的命令行程序：</p>
 <ul>
-<li>对于 TextMate（其命令 <code>mate</code> 位于 <code>/usr/local/bin</code> 中）：<code>defaults write TeXShop TextMateSync YES</code>。</li>
-<li>对于任何其他编辑器：<code>defaults write TeXShop OtherEditorSync YES</code>，以及一个可执行脚本 <code>/usr/local/bin/othereditor</code>，它以 <code>$1</code> 接收行号，以 <code>$2</code> 接收文件的完整路径。对于 BBEdit，脚本如下：
+<li>对于 TextMate：<code>defaults write TeXShop TextMateSync YES</code>。TeXShop 会运行它在搜索路径的文件夹中最先找到的 <code>mate</code> 命令（参见<a href="advanced_otherdistributions.htm#programs">TeX 调用的程序</a>）。它以 <code>mate --line 行号 文件</code> 的形式运行，传入行号和文件的完整路径。</li>
+<li>对于其他编辑器：<code>defaults write TeXShop OtherEditorSync YES</code>，并准备一个名为 <code>othereditor</code> 的可执行脚本，它以 <code>$1</code> 接收行号，以 <code>$2</code> 接收文件的完整路径。请把它放在 <code>~/Library/TeXShop/bin</code> 中：TeXShop 先在这里查找，然后在搜索路径的文件夹（包括 <code>/usr/local/bin</code>）中查找。两个设置都为 YES 时，使用 othereditor。对于 BBEdit，脚本如下：
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>
 </ul>
+<p>脚本以 TeXShop 的搜索路径运行，因此请像上面那样用完整路径调用编辑器的命令。如果编辑器没有打开，请在“终端”中运行该脚本（例如 <code>~/Library/TeXShop/bin/othereditor 12 ~/Documents/paper.tex</code>），并查看 <code>~/Library/TeXShop/bin</code> 和 <code>/usr/local/bin</code> 中有哪些 <code>othereditor</code>。</p>
 <p>对于另一个方向（从编辑器中的某一行到预览窗口），编辑器通过 AppleScript 用命令 <code>sync_preview_line</code>、<code>sync_preview_index</code> 和 <code>sync_preview_name</code> 调用 TeXShop。“帮助”>“TeXShop 手册（英文）”的“Using an External Editor”一章中有完整的脚本。</p>
 <p>文件夹 <code>~/Library/TeXShop/ExternalEditorScripts</code> 中有现成的支持文件及说明文档：在 TeXShop 中排版和预览 BBEdit 文稿的 AppleScript，以及一个 Vim 插件。</p>
 

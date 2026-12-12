@@ -676,3 +676,25 @@
 "Enter the password of this PDF to print it." = "输入此PDF的密码以打印。";
 "It is the password you entered to show the PDF." = "这是你显示PDF时输入的密码。";
 "Print" = "打印";
+
+/* A failed DVI conversion names the converter it used */
+"The conversion with %@ failed." = "使用“%@”的转换失败。";
+"Program used: %@" = "使用的程序：%@";
+
+/* An external editor program (mate, othereditor) was not found */
+"%@ was not found." = "找不到“%@”。";
+
+/* File › Convert TIFF: the alert about the pages that were not converted */
+"Some pages were not converted to PNG." = "部分页面未能转换为PNG。";
+"It is not a regular file." = "不是普通文件。";
+"The file could not be read." = "无法读取文件。";
+"It contains no image." = "不包含任何图像。";
+"The image could not be read." = "无法读取图像。";
+"The PNG file could not be made." = "无法创建PNG文件。";
+"The image could not be converted." = "无法转换图像。";
+"The PNG file could not be written: %@" = "无法写入PNG文件：%@";
+"Something that is not a regular file has the name of the PNG file." = "PNG文件的名称处有一个不是普通文件的项目。";
+"It would replace a selected TIFF file." = "会替换所选的TIFF文件。";
+"A PNG file of the same name was already made in this conversion." = "本次转换中已经创建了同名的PNG文件。";
+"%@, page %ld" = "%@，第%ld页";
+"%@ could not be checked: %@" = "无法检查“%@”：%@";

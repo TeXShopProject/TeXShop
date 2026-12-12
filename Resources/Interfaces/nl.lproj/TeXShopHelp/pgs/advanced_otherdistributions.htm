@@ -48,6 +48,9 @@
 <h2>TeX Live zonder MacTeX</h2>
 <p>De installatieprogramma’s van MacTeX en BasicTeX laten <code>/Library/TeX/texbin</code> wijzen naar de TeX Live die ze installeren, zodat programma’s die dit pad gebruiken de nieuwste installatie volgen. Een TeX Live die met het installatieprogramma van TeX Live zelf is geïnstalleerd, wijzigt deze koppeling niet. Om zo’n installatie te gebruiken, kiest u die met ‘Paden detecteren…’ of vult u de map met de programma’s ervan, bijvoorbeeld <code>/usr/local/texlive/2026/bin/universal-darwin</code>, in bij ‘TeX-engines’.</p>
 
+<h2 id="programs">Programma’s die TeX aanroept</h2>
+<p>Het zetten en de andere programma’s die TeXShop uitvoert, zoals het omzetten van DVI-, PostScript- en EPS-bestanden, zoeken de programma’s die ze aanroepen (BibTeX, Ghostscript en andere) in deze volgorde: het <code>PATH</code> van TeXShop, de mappen ‘TeX-engines’ en ‘Ghostscript’ van Instellingen, daarna <code>/opt/homebrew/bin</code>, <code>/opt/local/bin</code> en de mappen die in <code>/etc/paths</code> en <code>/etc/paths.d</code> staan. Een programma wordt genomen uit de eerste map die het bevat. Zo wordt Ghostscript dat met Homebrew of MacPorts is geïnstalleerd ook gevonden als het veld ‘Ghostscript’ leeg is of een map zonder Ghostscript noemt.</p>
+
 <h2>Omgevingsvariabelen</h2>
 <p>Sommige distributies stellen omgevingsvariabelen zoals <code>TEXINPUTS</code> of <code>TEXMFHOME</code> in de opstartbestanden van de shell in. TeX leest dan bestanden uit andere mappen dan u verwacht, en hetzelfde document kan in Terminal anders worden gezet dan in TeXShop. Als TeX een verkeerde versie van een bestand gebruikt, controleer dan eerst deze variabelen; in Terminal toont <code>kpsewhich</code> gevolgd door de bestandsnaam welke kopie TeX vindt.</p>
 </main>

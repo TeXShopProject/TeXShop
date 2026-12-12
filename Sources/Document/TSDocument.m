@@ -41,6 +41,8 @@
 
 #import "TSApplication.h"
 #import "TSDocument.h"
+#import "TSTIFFConverter.h"
+#import "TSAlertQueue.h"
 #import "TSWindowTitles.h"
 #import "TSThemeSystemColor.h"
 #import "TSSourceMagicComments.h"
@@ -1294,9 +1296,6 @@ withDarkColors = NO;
 { 
     NSArray         *fileTypes;
     NSString        *filePath, *directoryPath;
-    // NSArray         *urls;
-    // NSFileManager   *fileManager;
-    // NSString        *sipsPath;
     NSWindow        *theWindow;
     
     fileTypes = [NSArray arrayWithObjects: @"tif", @"tiff", nil];
@@ -1319,39 +1318,25 @@ withDarkColors = NO;
         theWindow = textWindow;
     [openPanel beginSheetModalForWindow:theWindow completionHandler:^(NSInteger result1)
      {
-    
-    if (result1 == NSModalResponseOK) {
-        NSArray *urls = [openPanel URLs];
-        NSFileManager *fileManager = [NSFileManager defaultManager];
-        
-        if ([fileManager fileExistsAtPath:@"/usr/local/bin/convert"])
-        {
-            [urls enumerateObjectsUsingBlock:^(NSURL *obj, NSUInteger idx, BOOL *stop) {
-                // NSLog([obj path]);
-                
-                NSArray  *arguments;
-                NSString *firstArgument, *secondArgument;
-                firstArgument = [NSString stringWithString:[obj path]];
-                secondArgument = [[firstArgument stringByDeletingPathExtension] stringByAppendingPathExtension:@"png"];
-                arguments = [NSArray arrayWithObjects: firstArgument, secondArgument, nil];
-                [NSTask launchedTaskWithLaunchPath:@"/usr/local/bin/convert" arguments: arguments];
-            }];
-        }
-        else if ([fileManager fileExistsAtPath:@"/usr/bin/sips"])
-        {
-            NSString *sipsPath = [[NSBundle mainBundle] pathForResource:@"sipswrap" ofType:nil inDirectory:@"Shellscripts"];
-            [urls enumerateObjectsUsingBlock:^(NSURL *obj, NSUInteger idx, BOOL *stop) {
-                // NSLog([obj path]);
-                
-                NSArray  *arguments;
-                NSString *firstArgument, *secondArgument;
-                firstArgument = [NSString stringWithString:[obj path]];
-                secondArgument = [[firstArgument stringByDeletingPathExtension] stringByAppendingPathExtension:@"png"];
-                arguments = [NSArray arrayWithObjects: firstArgument, secondArgument, nil];
-                [NSTask launchedTaskWithLaunchPath:sipsPath arguments: arguments];
-            }];
-        }
-    }
+        if (result1 != NSModalResponseOK)
+            return;
+        // Converted one selection after another away from the main thread; the result is shown as an
+        // application alert, also when this window was closed meanwhile.
+        NSMutableArray<NSString *> *paths = [NSMutableArray array];
+        for (NSURL *url in [openPanel URLs])
+            if (url.path != nil)
+                [paths addObject:url.path];
+        dispatch_async(TSTIFFConverter.queue, ^{
+            NSString *report = [TSTIFFConverter reportForProblems:[TSTIFFConverter convertFiles:paths]];
+            if (report == nil)
+                return;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                NSAlert *alert = [[NSAlert alloc] init];
+                alert.messageText = NSLocalizedString(@"Some pages were not converted to PNG.", @"Convert TIFF: title of the alert");
+                alert.informativeText = report;
+                [[TSAlertQueue sharedQueue] showAlert:alert group:nil];
+            });
+        });
      }];
 }
 

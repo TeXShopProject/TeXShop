@@ -52,11 +52,12 @@
 <h2>편집기와 동기화하기</h2>
 <p>미리보기 윈도우에서 Command-클릭하여 편집기의 해당 줄로 이동하거나, 콘솔의 오류 지점으로 이동 버튼으로 편집기에서 오류가 있는 줄을 열 수 있습니다. 이렇게 하려면 “외부 편집기 사용”과 숨겨진 설정, 그리고 편집기의 명령행 프로그램이 필요합니다.</p>
 <ul>
-<li>TextMate(명령 <code>mate</code>가 <code>/usr/local/bin</code>에 있는 경우): <code>defaults write TeXShop TextMateSync YES</code></li>
-<li>그 밖의 편집기: <code>defaults write TeXShop OtherEditorSync YES</code>를 실행하고, 줄 번호를 <code>$1</code>로, 파일의 전체 경로를 <code>$2</code>로 받는 실행 가능한 스크립트 <code>/usr/local/bin/othereditor</code>를 만듭니다. BBEdit용 스크립트는 다음과 같습니다.
+<li>TextMate의 경우: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop은 검색 경로의 폴더에서 가장 먼저 찾은 <code>mate</code> 명령을 실행합니다(<a href="advanced_otherdistributions.htm#programs">TeX가 호출하는 프로그램</a> 참조). 줄 번호와 파일의 전체 경로를 넘겨 <code>mate --line 줄 파일</code> 형식으로 실행합니다.</li>
+<li>그 밖의 편집기의 경우: <code>defaults write TeXShop OtherEditorSync YES</code>로 설정하고, 줄 번호를 <code>$1</code>로, 파일의 전체 경로를 <code>$2</code>로 받는 <code>othereditor</code>라는 이름의 실행 가능한 스크립트를 준비합니다. 스크립트는 <code>~/Library/TeXShop/bin</code>에 두십시오. TeXShop은 먼저 이곳을 찾고, 그다음 <code>/usr/local/bin</code>을 포함한 검색 경로의 폴더를 찾습니다. 두 설정이 모두 YES이면 othereditor가 사용됩니다. BBEdit의 경우는 다음과 같습니다:
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>
 </ul>
+<p>스크립트는 TeXShop의 검색 경로로 실행되므로, 편집기의 명령은 위와 같이 전체 경로로 호출하십시오. 편집기가 열리지 않으면 터미널에서 스크립트를 실행해 보고(예: <code>~/Library/TeXShop/bin/othereditor 12 ~/Documents/paper.tex</code>), <code>~/Library/TeXShop/bin</code>과 <code>/usr/local/bin</code>에 어떤 <code>othereditor</code>가 있는지 확인하십시오.</p>
 <p>반대 방향, 즉 편집기의 줄에서 미리보기 윈도우로 이동하려면 편집기가 AppleScript를 통해 <code>sync_preview_line</code>, <code>sync_preview_index</code>, <code>sync_preview_name</code> 명령으로 TeXShop을 호출합니다. 도움말 › TeXShop 설명서 (영문)의 “Using an External Editor” 장에 완전한 스크립트가 있습니다.</p>
 <p><code>~/Library/TeXShop/ExternalEditorScripts</code> 폴더에는 바로 사용할 수 있는 지원 파일이 설명서와 함께 들어 있습니다. BBEdit의 문서를 TeXShop에서 조판하고 미리보는 AppleScript와 Vim용 플러그인입니다.</p>
 

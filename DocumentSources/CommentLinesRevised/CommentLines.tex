@@ -302,9 +302,9 @@ When an external editor is used, do not bring the Preview window to the front wh
 \item[\texttt{defaults write TeXShop ExternalEditorTypesetAtStart NO}] \hfill \\
 When an external editor is used, do not typeset a document when it is opened, even if its PDF is missing or older than the source.
 \item[\texttt{defaults write TeXShop TextMateSync YES}] \hfill \\
-When an external editor is used, sync from the Preview window and go to errors in TextMate, using /usr/local/bin/mate.
+When an external editor is used, sync from the Preview window and go to errors in TextMate, using the program mate found in the search path of TeXShop.
 \item[\texttt{defaults write TeXShop OtherEditorSync YES}] \hfill \\
-The same with any editor, using a script /usr/local/bin/othereditor that you provide; it is called with the line number and the file. This takes precedence over TextMateSync.
+The same with any editor, using a script othereditor that you provide in \verb|~/Library/TeXShop/bin| or in a folder of the search path; it is called with the line number and the file. This takes precedence over TextMateSync.
 \end{description}
 
 \newpage

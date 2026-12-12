@@ -61,16 +61,27 @@ def is_prerelease_item(item):
     return item.findtext(f'{{{SPARKLE}}}channel') == PRERELEASE_CHANNEL
 
 
+def archive_name_for_tag(tag):
+    """The archive of a release is named after its tag without the leading "v.": the tag v.6.01-beta.3 gives
+    TeXShop-6.01-beta.3.zip, v.6.01-rc.1 gives TeXShop-6.01-rc.1.zip and v.6.01 gives TeXShop-6.01.zip, so
+    that the download URL can be made from the tag alone."""
+    if not tag.startswith('v.'):
+        raise ValueError(f'Expected a tag that starts with "v.", not {tag}')
+    return f'TeXShop-{tag[len("v."):]}.zip'
+
+
 def prerelease_identity(info):
     """Return the release tag and archive name of a beta such as 6.00 beta-1 or a release candidate such as
     6.00 RC1, from its display version."""
     version = info['CFBundleShortVersionString']
     beta = re.fullmatch(r'(\d+(?:\.\d+)+) beta-(\d+)', version)
     if beta:
-        return f'v.{beta[1]}-beta.{beta[2]}', f'TeXShop-{beta[1]}-beta-{beta[2]}.zip'
+        tag = f'v.{beta[1]}-beta.{beta[2]}'
+        return tag, archive_name_for_tag(tag)
     candidate = re.fullmatch(r'(\d+(?:\.\d+)+) RC([1-9]\d*)', version)
     if candidate:
-        return f'v.{candidate[1]}-rc.{candidate[2]}', f'TeXShop-{candidate[1]}-RC{candidate[2]}.zip'
+        tag = f'v.{candidate[1]}-rc.{candidate[2]}'
+        return tag, archive_name_for_tag(tag)
     raise ValueError('Expected a beta or a release candidate such as 6.00 beta-1 or 6.00 RC1')
 
 
@@ -133,7 +144,8 @@ def main():
     else:
         if not re.fullmatch(r'\d+(?:\.\d+)+', version):
             raise SystemExit('Expected a stable numeric release version')
-        tag, archive_name = f'v.{version}', f'TeXShop-{version}.zip'
+        tag = f'v.{version}'
+        archive_name = archive_name_for_tag(tag)
     try:
         notes = load_prerelease_notes(args.prerelease) if args.prerelease else load_release_notes(version, ROOT / 'Documentation/Releases')
     except (OSError, ValueError) as error:

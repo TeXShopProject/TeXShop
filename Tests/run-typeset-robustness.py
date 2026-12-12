@@ -82,13 +82,14 @@ def span(name, after, start_marker, end_marker):
 
 jobs = 'TSDocument-Jobs.m'
 pieces = {
-    'ENVIRONMENT': method(jobs, '- (NSDictionary *)environmentForSubTask'),
+    'ENVIRONMENT': method(jobs, '- (NSString *)subTaskSearchPathAddingFolder:') + '\n' + method(jobs, '- (NSDictionary *)environmentForSubTask'),
     'SCRAP_ENVIRONMENT': method('TSDocument-Scrap.m', '- (NSDictionary *)environmentWithNewPath:'),
     'HELP_PATH': span('HelpDocuments.m', '- (IBAction)displayHelpForPackage:',
                       'displayPackageHelpTask = nil;\n\t}', '[env setObject: path forKey: @"PATH"];')
                  .split('\n', 2)[2],
     'START_TASK': method(jobs, '- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine\n')
-                  + '\n' + method(jobs, '- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand:'),
+                  + '\n' + method(jobs, '- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand: (BOOL)usersOwnCommand\n')
+                  + '\n' + method(jobs, '- (BOOL) startTask: (NSTask*) task running: (NSString*) leafname withArgs: (NSMutableArray*) args inDirectoryContaining: (NSString*) sourcePath withEngine: (NSInteger)theEngine usersOwnCommand: (BOOL)usersOwnCommand environment:'),
     'KILL_RUNNING_TASKS': method(jobs, '- (void)killRunningTasks'),
     'PROCESS_GROUP_HELPERS': '\n'.join(optional_method(jobs, signature) for signature in (
         '- (void)recordProcessGroupOfTask:', '- (void)forgetProcessGroupOfTask:', '- (void)stopJobTask:')),
@@ -103,6 +104,7 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TSPreferenceInput.h"
 #import "TSTexdocReport.h"
+#import "TSSearchPath.h"
 #import <objc/runtime.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -280,6 +282,16 @@ static void reapOwnGroup(NSTask *task) {
     @try { __VA_ARGS__ } @catch (NSException *e) { ok = NO; detail = [NSString stringWithFormat:@"exception %@: %@", e.name, e.reason]; } \
     report(ok, title, detail); } while (0)
 
+// The PATH given to tasks: the inherited one, the given folders, then the fallback places, each once.
+static NSString *ExpectedPath(NSArray<NSString *> *first, NSString *base, NSArray<NSString *> *middle) {
+    NSMutableOrderedSet *elements = [NSMutableOrderedSet orderedSetWithArray:first];
+    for (NSString *element in [base componentsSeparatedByString:@":"]) if (element.length) [elements addObject:element];
+    [elements addObjectsFromArray:middle];
+    [elements addObjectsFromArray:@[@"/opt/homebrew/bin", @"/opt/local/bin"]];
+    [elements addObjectsFromArray:TSSystemPathFoldersOfThisMac()];
+    return [elements.array componentsJoinedByString:@":"];
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         NSString *bad = [NSString stringWithUTF8String:argv[1]];
@@ -298,21 +310,21 @@ int main(int argc, char **argv) {
         // Environment for typesetting tasks (A1).
         CHECK(([NSString stringWithFormat:@"environmentForSubTask %@, preference paths unset", label]), {
             [probePreferences.values removeAllObjects];
-            ok = [[p environmentForSubTask][@"PATH"] isEqualToString:base];
+            ok = [[p environmentForSubTask][@"PATH"] isEqualToString:ExpectedPath(@[], base, @[])];
         });
         CHECK(([NSString stringWithFormat:@"environmentForSubTask %@, preference paths empty", label]), {
             probePreferences.values[TetexBinPath] = @""; probePreferences.values[GSBinPath] = @"";
-            ok = [[p environmentForSubTask][@"PATH"] isEqualToString:base];
+            ok = [[p environmentForSubTask][@"PATH"] isEqualToString:ExpectedPath(@[], base, @[])];
         });
         CHECK(([NSString stringWithFormat:@"environmentForSubTask %@, preference paths set", label]), {
-            probePreferences.values[TetexBinPath] = @"~/texbin"; probePreferences.values[GSBinPath] = @"/opt/gs";
-            NSString *expected = [NSString stringWithFormat:@"%@:%@:/opt/gs", base, [@"~/texbin" stringByExpandingTildeInPath]];
+            probePreferences.values[TetexBinPath] = @"~/texbin"; probePreferences.values[GSBinPath] = @"~/gs";
+            NSString *expected = ExpectedPath(@[], base, @[[NSHomeDirectory() stringByAppendingPathComponent:@"texbin"], [NSHomeDirectory() stringByAppendingPathComponent:@"gs"]]);
             ok = [[p environmentForSubTask][@"PATH"] isEqualToString:expected];
         });
         CHECK(([NSString stringWithFormat:@"environmentWithNewPath: %@, preference paths unset", label]), {
             [probePreferences.values removeAllObjects];
             NSDictionary *env = [p environmentWithNewPath:@"/scrap"];
-            ok = [env[@"PATH"] isEqualToString:[base stringByAppendingString:@":/scrap"]]
+            ok = [env[@"PATH"] isEqualToString:ExpectedPath(@[], base, @[@"/scrap"])]
                 && [env[@"TEXINPUTS"] isEqualToString:@".:/scrap:"];
         });
         CHECK(([NSString stringWithFormat:@"package help PATH %@, TeX bin path unset", label]), {
@@ -335,7 +347,7 @@ int main(int argc, char **argv) {
             probePreferences.values[TetexBinPath] = texdocFolder;
             [p helpPathFor:nil];
             ok = [p.helpEnginePath isEqualToString:[texdocFolder stringByAppendingPathComponent:@"texdoc"]] && p.helpAlert == nil
-                && [p.helpPATH isEqualToString:[texdocFolder stringByAppendingFormat:@":%@", base]];
+                && [p.helpPATH isEqualToString:ExpectedPath(@[texdocFolder], base, @[])];
         });
 
         if (envPath) {
@@ -625,7 +637,7 @@ try:
     bad = temporary / 'not-an-executable'
     bad.write_bytes(b'\x00\x01\x02 not a program\n')
     bad.chmod(0o755)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(root), str(source_file(root, 'TSPreferenceInput.m')), str(temporary / 'test.m'),
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(root), str(source_file(root, 'TSPreferenceInput.m')), str(source_file(root, 'TSSearchPath.m')), str(temporary / 'test.m'),
                     '-o', str(temporary / 'test')], check=True)
     (temporary / 'job.c').write_text(job_program)
     subprocess.run(['xcrun', 'clang', '-w', str(temporary / 'job.c'), '-o', str(temporary / 'job')], check=True)
