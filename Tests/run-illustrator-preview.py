@@ -495,7 +495,7 @@ static void TestSharing(void)
     WritePDF(@"renamed.artwork", 1); WritePDF(@"renamed.pdf", 2); WriteBytes(@"share.ai", @"old");
     doc.fileURL = U(@"renamed.artwork");
     [chapter doSharePreview:nil];
-    CHECK(pickers == 3 && [pickedItems.firstObject isEqual:U(@"renamed.artwork")], "a renamed file is shared where it is now");
+    CHECK(pickers == 3 && pickedItems.count == 1 && [pickedItems.firstObject isEqual:U(@"renamed.artwork")], "a renamed file is shared where it is now");
     NSUInteger pickersBefore = pickers;
     [tex doSharePreview:nil];
     CHECK(pickers == pickersBefore && ordinaryShares == 1, "other documents share as they always have");
