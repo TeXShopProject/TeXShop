@@ -57,6 +57,9 @@ static void *TSMacroContentAppearanceContext = &TSMacroContentAppearanceContext;
 
 static id sharedMacroEditor = nil;
 static TSFilterMode savedFilter = kNoFilterMode;
+// The source font of the settings when the editor last looked (name and size): the contents follow a change of it,
+// not every change of the source settings, so that a font chosen for the contents in the Font panel stays.
+static NSFont *seenSourceFont = nil;
 
 + (id)sharedInstance
 {
@@ -135,6 +138,7 @@ static TSFilterMode savedFilter = kNoFilterMode;
 		[outlineController setRootOfTree: newRoot];
         [self rememberOriginalShortcutKeys];
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(menuShortcutsChanged:) name:TSMacroShortcutsChangedNotification object:nil]; // one can use [outlineView dataSource] instead
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(sourceFontChanged:) name:DocumentFontChangedNotification object:nil];
 		self.previousItem = nil;
 		dataTouched = NO;
 		nameTouched = NO;
@@ -167,6 +171,7 @@ static TSFilterMode savedFilter = kNoFilterMode;
 	}
 	[self refreshShortcutConflicts];
 	// Settings may have changed the font or the themes since the editor was last open.
+	seenSourceFont = TSUsableDocumentFont([SUD objectForKey:DocumentFontKey]);
 	[contentTextView setFontSafely:[self contentFont]];
 	[self applyContentAppearance:nil];
 	[window makeKeyAndOrderFront: nil];
@@ -182,8 +187,18 @@ static TSFilterMode savedFilter = kNoFilterMode;
     if ([SUD boolForKey:SameFontForMacroKey])
         font = TSConsoleFontFromDefaults(SUD, ConsoleFontNameKey, ConsoleFontSizeKey);
     else
-        font = TSArchivedFont([SUD objectForKey:DocumentFontKey]);
-    return [font isKindOfClass:NSFont.class] ? font : [NSFont userFontOfSize:12.0];
+        font = TSUsableDocumentFont([SUD objectForKey:DocumentFontKey]);
+    return font;
+}
+// The source settings changed (the font, or only the tabs, indents or line spacing): the contents take the new source
+// font when it is another font or size and they show the source font.
+- (void)sourceFontChanged:(NSNotification *)notification
+{
+    NSFont *font = TSUsableDocumentFont([SUD objectForKey:DocumentFontKey]);
+    BOOL changed = !(seenSourceFont != nil && [seenSourceFont.fontName isEqualToString:font.fontName] && seenSourceFont.pointSize == font.pointSize);
+    seenSourceFont = font;
+    if (changed && contentTextView != nil && ![SUD boolForKey:SameFontForMacroKey])
+        [contentTextView setFontSafely:font];
 }
 - (void)applyContentAppearance:(NSNotification *)notification
 {

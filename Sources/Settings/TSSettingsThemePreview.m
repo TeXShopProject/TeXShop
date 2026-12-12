@@ -9,6 +9,7 @@
 #import "TSColorSupport.h"
 #import "TSLayoutManager.h"
 #import "TSReverseSyncMark.h"
+#import "TSFontSupport.h"
 
 static NSString *const TSThemePreviewSample =
     @"% A comment\n"
@@ -89,7 +90,7 @@ static const NSSize TSThemePreviewInset = {12, 10};
 {
     // The source font at its own size, which changes how a theme looks, up to a size at which the sample still reads
     // as a whole.
-    NSFont *source = style.font ?: [NSFont userFontOfSize:12] ?: [NSFont systemFontOfSize:12];
+    NSFont *source = style.font ?: TSDefaultDocumentFont(12.0);
     CGFloat largest = self.largestFontSize;
     NSFont *font = source.pointSize > largest ? [NSFont fontWithDescriptor:source.fontDescriptor size:largest] ?: source : source;
     NSColor *textColor = style.textColor ?: NSColor.textColor;

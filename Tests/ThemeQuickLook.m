@@ -737,9 +737,9 @@ static void CheckFont(Owner *owner, NSString *folder)
     // Up to the largest size of the sample: a larger source font is shown at it.
     CHECK(TSSettingsThemePreview.largestFontSize == 24, @"the largest size of the sample's font: %g", TSSettingsThemePreview.largestFontSize);
     for (NSArray *sizes in @[@[@8, @8], @[@10, @10], @[@12, @12], @[@14, @14], @[@18, @18], @[@24, @24], @[@24.5, @24], @[@36, @24], @[@72, @24]]) {
-        [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Courier" size:[sizes[0] doubleValue]]] forKey:DocumentFontKey];
+        [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Menlo-Regular" size:[sizes[0] doubleValue]]] forKey:DocumentFontKey];
         NSFont *font = [Sample(owner, theme).textStorage attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL];
-        CHECK([font.fontName isEqual:@"Courier"] && font.pointSize == [sizes[1] doubleValue], @"the source font of %@ points at %@: %@", sizes[0], sizes[1], font);
+        CHECK([font.fontName isEqual:@"Menlo-Regular"] && font.pointSize == [sizes[1] doubleValue], @"the source font of %@ points at %@: %@", sizes[0], sizes[1], font);
     }
     // The popover is as large as the sample, or as much of it as there is room for beside the row and in the height of
     // the screen; the sample keeps its size and scrolls in the directions it is larger.
@@ -777,10 +777,10 @@ static void CheckFont(Owner *owner, NSString *folder)
         NSView *anchorView = anchorWindow.contentView;
         NSRect anchorOnScreen = [anchorWindow convertRectToScreen:[anchorView convertRect:anchorView.bounds toView:nil]];
         NSSize room = [TSSettingsThemePreview popoverSizeForSampleSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX) besideRect:anchorOnScreen inScreenFrame:(anchorWindow.screen ?: main).visibleFrame];
-        [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Courier" size:12]] forKey:DocumentFontKey];
+        [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Menlo-Regular" size:12]] forKey:DocumentFontKey];
         CGFloat wide = MIN(ceil(12 * 1.3 * room.width / Sample(owner, theme).frame.size.width), TSSettingsThemePreview.largestFontSize);
         for (NSNumber *points in @[@12, @(wide)]) {
-            [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Courier" size:points.doubleValue]] forKey:DocumentFontKey];
+            [defaults setObject:[NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Menlo-Regular" size:points.doubleValue]] forKey:DocumentFontKey];
             NSSize full = Sample(owner, theme).frame.size;
             NSSize expected = [TSSettingsThemePreview popoverSizeForSampleSize:full room:room scrollerStyle:NSScroller.preferredScrollerStyle
                                                             horizontalScroller:&across verticalScroller:&down];
@@ -808,7 +808,7 @@ static void CheckFont(Owner *owner, NSString *folder)
 
     [defaults removeObjectForKey:DocumentFontKey];
     NSFont *font = [Sample(owner, theme).textStorage attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL];
-    CHECK([font isEqual:[NSFont userFontOfSize:12]], @"without a source font, the user font of 12 points: %@", font);
+    CHECK([font isEqual:[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular]], @"without a source font, the default source font (the monospaced system font) of 12 points: %@", font);
     SetDefaults();
 }
 

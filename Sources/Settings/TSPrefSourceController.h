@@ -12,6 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (strong, nullable) IBOutlet NSPopUpButton *defaultEncodeMatrix;
 @property (strong, nullable) IBOutlet NSButton *docWindowPosButton;
 @property (strong, nullable) IBOutlet NSTextField *documentFontTextField;
+@property (strong, nullable) IBOutlet NSButton *documentFontDefaultButton;
 @property (strong, nullable) IBOutlet NSButton *externalEditorButton;
 @property (strong, nullable) IBOutlet NSMatrix *findMatrix;
 @property (strong, nullable) IBOutlet NSButton *findPanelFloatsButton;

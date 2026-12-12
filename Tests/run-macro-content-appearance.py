@@ -12,6 +12,9 @@ mutations = {
     'no-background': ('contentTextView.backgroundColor = ', '(void)'),
     'theme-alpha': ('return [colors colorFromDictionary:theme andKey:key] ?:', 'return [colors colorForKey:key fromDictionary:theme isWindowDark:dark] ?:'),
     'ignore-console-font': ('if ([SUD boolForKey:SameFontForMacroKey])', 'if (NO)'),
+    'follow-every-change': ('    BOOL changed = !(', '    BOOL changed = YES || !('),
+    'follow-console-font-rows': (' && ![SUD boolForKey:SameFontForMacroKey])\n        [contentTextView setFontSafely:font];', ')\n        [contentTextView setFontSafely:font];'),
+    'forget-while-console': ('    seenSourceFont = font;\n', ''),
 }
 def run(text):
     with tempfile.TemporaryDirectory(prefix='texshop-macro-contents-') as tmp:
@@ -22,7 +25,7 @@ def run(text):
                         str(root / 'Tests/MacroContentAppearance.m'), str(root / 'Sources/Editor/TSColorSupport.m'), str(root/'Sources/App/TSLibraryRepair.m'), str(root / 'Sources/Settings/TSThemeFileStore.m'), str(root / 'Sources/App/globals.m'),
                         *map(str, sorted((root / 'Sources/Syntax').glob('*.m'))), str(root / 'Sources/Macros/TSMacroContentKind.m'),
                         str(root / 'Sources/Find/TSAdvancedFindTextView.m'), str(root / 'Sources/Find/TSAdvancedFindHighlights.m'),
-                        str(root / 'Sources/Macros/TSMacroContentTokens.m'), str(root / 'Sources/Editor/TSPlaceholderToken.m'), '-o', str(binary)], check=True)
+                        str(root / 'Sources/Macros/TSMacroContentTokens.m'), str(root / 'Sources/Editor/TSPlaceholderToken.m'), str(root / 'Sources/Utilities/NSText-Extras.m'), '-o', str(binary)], check=True)
         themes = root / 'Resources/TeXShop/Themes'
         return subprocess.run([str(binary), str(themes / 'SolarizedLite.plist'), str(themes / 'Dracula.plist')], capture_output=True, text=True, timeout=60)
 result = run(body); print(result.stdout, end=''); assert result.returncode == 0, result.stderr

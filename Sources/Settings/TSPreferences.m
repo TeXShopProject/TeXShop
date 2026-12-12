@@ -655,7 +655,7 @@ static id _sharedInstance = nil;
 	}
 	_sharedInstance = self;
 	// setup the default font here so it's defined when we run for the first time.
-	self.documentFont = [NSFont userFontOfSize:12.0];
+	self.documentFont = TSDefaultDocumentFont(12.0);
     self.fontAttributes = nil;
 	// self.consoleFont = [NSFont userFixedPitchedFontOfSize:10.0];
 
@@ -1252,6 +1252,31 @@ Clicking this button will bring up the font panel.
     [[NSFontManager sharedFontManager] orderFrontFontPanel:self];
 }
 
+// The source gets the default font (SF Mono) again, at the size it has. The Font panel does not list that font,
+// so it cannot be chosen there.
+- (IBAction)restoreDefaultDocumentFont:(id)sender
+{
+    if (![self finishPreferenceEditing:YES]) return;
+    NSFont *current = self.documentFont ?: TSDefaultDocumentFont(12.0);
+    [self saveDocumentFont:TSDefaultDocumentFont(current.pointSize)];
+    // The Font panel shows the size of the font again, while it is open for the source font of Settings.
+    NSFontPanel *panel = [[NSFontManager sharedFontManager] fontPanel:NO];
+    if (panel != nil && panel.isVisible && self.ownsFontPanel && self.fontEditingContext == TSSettingsFontDocument &&
+        (_prefsWindow.isKeyWindow || _prefsWindow.isMainWindow))
+        [[NSFontManager sharedFontManager] setSelectedFont:self.documentFont isMultiple:NO];
+}
+
+// Keeps `font` as the source font of the settings: Settings shows it, the settings keep it, and documents, the
+// macro editor and the Advanced Find panel follow.
+- (void)saveDocumentFont:(NSFont *)font
+{
+    self.documentFont = font;
+    [self updateDocumentFontTextField];
+    [SUD setObject:[NSArchiver archivedDataWithRootObject:font] forKey:DocumentFontKey];
+    [SUD setBool:YES forKey:SaveDocumentFontKey];
+    TSPostPreferenceNotifications([NSSet setWithObject:DocumentFontKey], self);
+}
+
 - (IBAction)changeConsoleResize:sender
 {
 	if ([[_consoleResizeMatrix selectedCell] tag] == 0) 
@@ -1285,28 +1310,26 @@ Clicking this button will bring up the font panel.
     if (!self.ownsFontPanel || self.endingPreferences ||
         !(_prefsWindow.isKeyWindow || _prefsWindow.isMainWindow)) return;
     
-    NSData    *fontData;
     TSSettingsFontDestination destination = self.fontEditingContext;
 
 	if (destination == TSSettingsFontDocument)
 		{
 
-		// A font the panel cannot convert is not saved (the Font panel raises on nil, and documents would get none).
-		NSFont *current = self.documentFont ?: [NSFont userFontOfSize:12.0] ?: [NSFont systemFontOfSize:12.0];
+		// A font the panel cannot convert, or one of a size that is not finite, is not saved (the Font panel raises
+		// on nil, and documents would get none).
+		NSFont *current = self.documentFont ?: TSDefaultDocumentFont(12.0);
 		NSFont *converted = [fontManager convertFont:current];
-		if (converted == nil) return;
-		self.documentFont = converted;
-
-
-		[self updateDocumentFontTextField];
-
-		// update the userDefaults
-		fontData = [NSArchiver archivedDataWithRootObject:self.documentFont];
-		[SUD setObject:fontData forKey:DocumentFontKey];
-		[SUD setBool:YES forKey:SaveDocumentFontKey];
-
-		// post a notification so all open documents can change their font
-		TSPostPreferenceNotifications([NSSet setWithObject:DocumentFontKey], self);
+		if (converted == nil || !isfinite(converted.pointSize)) return;
+		// A size out of 1–288 is kept to it, as when the settings are read, and the panel shows the size kept.
+		CGFloat size = TSDocumentFontSize(converted.pointSize);
+		BOOL sizeKept = size != converted.pointSize;
+		if (sizeKept) {
+			converted = [NSFont fontWithDescriptor:converted.fontDescriptor size:size];
+			if (converted == nil) return;
+		}
+		[self saveDocumentFont:converted];
+		if (sizeKept && [fontManager respondsToSelector:@selector(setSelectedFont:isMultiple:)])
+			[fontManager setSelectedFont:converted isMultiple:NO];
 
 		}
 		
@@ -3202,8 +3225,12 @@ This method updates the textField that represents the name of the selected font 
 {
 	NSString *fontDescription;
 
-	fontDescription = [NSString stringWithFormat:@"%@ - %2.0f", [self.documentFont displayName], [self.documentFont pointSize]];
+	fontDescription = [NSString stringWithFormat:@"%@ - %2.0f", TSDocumentFontDisplayName(self.documentFont), [self.documentFont pointSize]];
 	[_documentFontTextField setStringValue:fontDescription];
+	// Pressable unless the source has the default font of its size already.
+	NSFont *defaultFont = TSDefaultDocumentFont(self.documentFont.pointSize);
+	[_documentFontDefaultButton setEnabled:!([self.documentFont.fontName isEqualToString:defaultFont.fontName] &&
+	                                         self.documentFont.pointSize == defaultFont.pointSize)];
 }
 
 - (void)updateConsoleFontTextField

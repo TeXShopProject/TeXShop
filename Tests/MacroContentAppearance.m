@@ -14,6 +14,7 @@
 #import "TSAdvancedFindPanelController.h"
 #import "TSTextView.h"
 #import "TSMacroContentTokens.h"
+#import "NSText-Extras.h"
 // Only the classes the editor's methods name.
 @implementation TSTextView
 @end
@@ -23,6 +24,8 @@
 @end
 #import "globals.h"
 #define REQUIRE(...) do { if (!(__VA_ARGS__)) { fprintf(stderr,"FAIL %d: %s\n",__LINE__,#__VA_ARGS__); exit(1); } } while(0)
+// As in TSMacroEditor.m, where -openMacroEditor: sets it.
+static NSFont *seenSourceFont = nil;
 @implementation TSMacroEditor
 #include "MacroContentAppearance.inc"
 - (void)setValue:(id)v forUndefinedKey:(NSString *)k {}
@@ -52,7 +55,29 @@ int main(int argc, char **argv) { @autoreleasepool {
     [defaults setObject:@"Courier" forKey:ConsoleFontNameKey]; [defaults setFloat:11 forKey:ConsoleFontSizeKey];
     REQUIRE([[[editor contentFont] familyName] isEqual:@"Courier"] && [editor contentFont].pointSize == 11);
     [defaults setBool:NO forKey:SameFontForMacroKey]; [defaults removeObjectForKey:DocumentFontKey];
-    REQUIRE([[editor contentFont] isEqual:[NSFont userFontOfSize:12]]);
+    REQUIRE([[editor contentFont] isEqual:[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular]]);
+    // The open editor follows the source font of Settings (DocumentFontChangedNotification), only when that font
+    // changes and the contents show it: a font chosen for the contents in the Font panel stays when only the tabs,
+    // indents or line spacing change, also after the console font was shown in between.
+    NSFont *menlo15 = [NSFont fontWithName:@"Menlo-Regular" size:15], *chosen = [NSFont fontWithName:@"Menlo-Bold" size:15];
+    NSFont *mono15 = [NSFont monospacedSystemFontOfSize:15 weight:NSFontWeightRegular];
+    [defaults setObject:[NSArchiver archivedDataWithRootObject:menlo15] forKey:DocumentFontKey];
+    seenSourceFont = TSUsableDocumentFont([defaults objectForKey:DocumentFontKey]); contents.font = [editor contentFont];
+    [defaults setObject:[NSArchiver archivedDataWithRootObject:mono15] forKey:DocumentFontKey];
+    [editor sourceFontChanged:nil];
+    REQUIRE([contents.font isEqual:mono15]);
+    contents.font = chosen; [editor sourceFontChanged:nil];
+    REQUIRE([contents.font isEqual:chosen]);
+    [defaults setBool:YES forKey:SameFontForMacroKey];
+    [defaults setObject:[NSArchiver archivedDataWithRootObject:menlo15] forKey:DocumentFontKey];
+    [editor sourceFontChanged:nil];
+    REQUIRE([contents.font isEqual:chosen]);
+    [defaults setBool:NO forKey:SameFontForMacroKey];
+    [editor sourceFontChanged:nil];
+    REQUIRE([contents.font isEqual:chosen]);
+    [defaults setObject:[NSArchiver archivedDataWithRootObject:mono15] forKey:DocumentFontKey];
+    [editor sourceFontChanged:nil];
+    REQUIRE([contents.font isEqual:mono15]);
     // Colors follow the window's appearance and are the opaque colors the
     // document's source uses (colorFromDictionary:andKey:), whatever alpha the
     // theme stores: the bundled Solarized Light has a transparent background.

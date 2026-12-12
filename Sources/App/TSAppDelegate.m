@@ -112,8 +112,8 @@ static TSAdvancedFindFieldStyle *TSAdvancedFindFieldStyleForTheme(NSDictionary *
     options.colorsIndex = [SUD boolForKey:IndexColorStartKey];
     options.colorsFootnote = [SUD boolForKey:SyntaxColorFootnoteKey];
     options.marksFullwidthSymbols = [SUD boolForKey:HighlightFullwidthSymbolsKey] && [scheme attributesForRole:TSSyntaxRoleFullwidthSymbol].count > 0;
-    NSFont *font = TSArchivedFont([SUD objectForKey:DocumentFontKey]);
-    return [[TSAdvancedFindFieldStyle alloc] initWithScheme:scheme texOptions:options font:font ?: [NSFont userFontOfSize:12.0]
+    NSFont *font = TSUsableDocumentFont([SUD objectForKey:DocumentFontKey]);
+    return [[TSAdvancedFindFieldStyle alloc] initWithScheme:scheme texOptions:options font:font
                                                   textColor:opaque(@"EditorText") backgroundColor:opaque(@"EditorBackground")
                                         insertionPointColor:[colors insertionPointColorFromDictionary:theme isWindowDark:dark]
                                              selectionColor:[colors selectionColorFromDictionary:theme isWindowDark:dark]];

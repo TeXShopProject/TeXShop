@@ -47,4 +47,81 @@ static inline NSFont * _Nullable TSArchivedFont(id _Nullable data)
     return TSUnarchivedObject(data, NSFont.class);
 }
 
+// The source font. New users get the monospaced system font (SF Mono). AppKit gives it by a public method, but it
+// is not among the fonts of the Font panel (-availableFonts) and its names begin with a dot: keeping it in the
+// settings relies on NSArchiver bringing such a font back, which is checked on each update of macOS
+// (Documentation/macOS-resources.md).
+
+// A size of the source font: 12 for one that is not finite, otherwise kept between 1 and 288 (the largest size the
+// Font panel lists). Reading the settings and saving from the Font panel both use it.
+static inline CGFloat TSDocumentFontSize(CGFloat size)
+{
+    if (!isfinite(size)) return 12.0;
+    return MIN(MAX(size, 1.0), 288.0);
+}
+
+// Whether `font` is the monospaced system font, in any weight, slant or size. The family is compared with the one
+// AppKit gives now, so no name of it is written here.
+static inline BOOL TSIsSystemMonospacedFont(NSFont * _Nullable font)
+{
+    NSString *family = [NSFont monospacedSystemFontOfSize:12.0 weight:NSFontWeightRegular].familyName;
+    return font != nil && family.length > 0 && [font.familyName isEqualToString:family];
+}
+
+// Whether a text view can be given `font`: one of the fonts of the Font panel, or the monospaced system font.
+static inline BOOL TSFontIsUsableForText(NSFont * _Nullable font)
+{
+    if (font == nil) return NO;
+    return TSIsSystemMonospacedFont(font) || [[[NSFontManager sharedFontManager] availableFonts] containsObject:font.fontName];
+}
+
+// The default source font of `size`, from `systemFont` (the monospaced system font, or nil where there is none);
+// failing that the first of Menlo, the user's fixed-pitch font and the user font that is among `available` (the
+// names of the fonts of the Font panel); failing all, the user font.
+static inline NSFont *TSDefaultDocumentFontFrom(CGFloat size, NSFont * _Nullable systemFont, NSArray<NSString *> *available)
+{
+    size = TSDocumentFontSize(size);
+    if (systemFont != nil) return systemFont;
+    NSFont *userFont = [NSFont userFontOfSize:size];
+    NSArray<NSFont *> *candidates = @[[NSFont fontWithName:@"Menlo-Regular" size:size] ?: (id)NSNull.null,
+                                      [NSFont userFixedPitchFontOfSize:size] ?: (id)NSNull.null, userFont ?: (id)NSNull.null];
+    for (id candidate in candidates)
+        if ([candidate isKindOfClass:NSFont.class] && [available containsObject:[(NSFont *)candidate fontName]])
+            return candidate;
+    return userFont ?: [NSFont systemFontOfSize:size];
+}
+
+// The default source font of `size`.
+static inline NSFont *TSDefaultDocumentFont(CGFloat size)
+{
+    size = TSDocumentFontSize(size);
+    return TSDefaultDocumentFontFrom(size, [NSFont monospacedSystemFontOfSize:size weight:NSFontWeightRegular],
+                                     [[NSFontManager sharedFontManager] availableFonts]);
+}
+
+// The source font that the settings data `data` (DocumentFontKey) gives: the saved font when it comes back with a
+// finite size and a text view can be given it, at a size kept between 1 and 288; otherwise the default font, at the
+// size of the saved font when it has one. The settings data is never changed here.
+static inline NSFont *TSUsableDocumentFont(id _Nullable data)
+{
+    NSFont *saved = TSArchivedFont(data);
+    if (saved != nil && isfinite(saved.pointSize) && TSFontIsUsableForText(saved)) {
+        CGFloat size = TSDocumentFontSize(saved.pointSize);
+        if (size == saved.pointSize) return saved;
+        return [NSFont fontWithDescriptor:saved.fontDescriptor size:size] ?: TSDefaultDocumentFont(size);
+    }
+    return TSDefaultDocumentFont(saved != nil ? saved.pointSize : 12.0);
+}
+
+// The name of `font` in Settings: "SF Mono" and its face for the monospaced system font, whose own display name
+// begins with a dot; the display name of any other font.
+static inline NSString *TSDocumentFontDisplayName(NSFont *font)
+{
+    if (!TSIsSystemMonospacedFont(font)) return font.displayName ?: font.fontName;
+    id face = [font.fontDescriptor objectForKey:NSFontFaceAttribute];
+    if ([face isKindOfClass:NSString.class] && [(NSString *)face length] > 0)
+        return [@"SF Mono " stringByAppendingString:(NSString *)face];
+    return @"SF Mono";
+}
+
 NS_ASSUME_NONNULL_END
