@@ -81,10 +81,20 @@ def png_pixels(path):
 
 def check(path):
     """Stop unless the PDF is one page that shows 32 x 32 pt from its origin, with something drawn on it."""
+    # The page and the part of it shown, as the numbers the PDF gives, not rounded to pixels:
+    # every MediaBox, and every CropBox if there is one, is 0 0 32 32.
     with open(path, "rb") as file:
-        boxes = re.findall(rb"/MediaBox\s*\[([^\]]*)\]", file.read())
-    if not boxes or any(box.split() != [b"0", b"0", b"32", b"32"] for box in boxes):
-        sys.exit(f"{os.path.basename(path)} is not a page of 32 x 32 pt")
+        data = file.read()
+    for name in (b"MediaBox", b"CropBox"):
+        for box in re.findall(rb"/" + name + rb"\s*\[([^\]]*)\]", data):
+            try:
+                numbers = [float(number) for number in box.split()]
+            except ValueError:
+                numbers = []
+            if numbers != [0, 0, 32, 32]:
+                sys.exit(f"{os.path.basename(path)} has a {name.decode()} of {box.decode(errors='replace')}, not 0 0 32 32")
+    if b"/MediaBox" not in data:
+        sys.exit(f"{os.path.basename(path)} has no MediaBox")
     # Ghostscript draws the page as macOS shows it, at its CropBox, on a transparent ground:
     # one picture of 32 x 32 pixels, with some ink whatever its color (white in the dark images).
     with tempfile.TemporaryDirectory() as folder:
