@@ -18,6 +18,14 @@ static inline BOOL TSPreviewTitlePathMenuPointIsInView(NSView *view, NSPoint poi
     return NSPointInRect(point, [view convertRect:view.bounds toView:nil]);
 }
 
+// The view of a toolbar item; a search item keeps its field in searchField.
+static inline NSView *TSPreviewTitlePathMenuItemView(NSToolbarItem *item)
+{
+    if ([item isKindOfClass:NSSearchToolbarItem.class])
+        return ((NSSearchToolbarItem *)item).searchField;
+    return item.view;
+}
+
 static inline CGFloat TSPreviewTitlePathMenuTitleWidth(NSWindow *window)
 {
     // Plain and Expanded title bars use the title bar font; a Unified title bar, where the title
@@ -44,7 +52,7 @@ static inline BOOL TSPreviewTitlePathMenuTitleIsEdited(NSWindow *window, NSRect 
     if (NSMaxY(editorRect) <= NSMinY(iconRect) || NSMinY(editorRect) >= NSMaxY(iconRect))
         return NO;
     for (NSToolbarItem *item in window.toolbar.items) {
-        NSView *view = [item isKindOfClass:NSSearchToolbarItem.class] ? ((NSSearchToolbarItem *)item).searchField : item.view;
+        NSView *view = TSPreviewTitlePathMenuItemView(item);
         if (view && [editor isDescendantOf:view])
             return NO;
     }
@@ -88,9 +96,12 @@ static inline NSEvent *TSPreviewTitlePathMenuEvent(NSWindow *window, NSEvent *ev
     if (point.x < start || point.x > end)
         return nil;
 
-    // Toolbar items and title bar accessories that share the row keep their clicks.
+    // The button after the title of an autosaved document (its menu of versions, Rename and Move
+    // To), toolbar items and title bar accessories that share the row keep their clicks.
+    if (TSPreviewTitlePathMenuPointIsInView([window standardWindowButton:NSWindowDocumentVersionsButton], point))
+        return nil;
     for (NSToolbarItem *item in window.toolbar.visibleItems)
-        if (TSPreviewTitlePathMenuPointIsInView(item.view, point))
+        if (TSPreviewTitlePathMenuPointIsInView(TSPreviewTitlePathMenuItemView(item), point))
             return nil;
     for (NSTitlebarAccessoryViewController *accessory in window.titlebarAccessoryViewControllers)
         if (accessory.isViewLoaded && TSPreviewTitlePathMenuPointIsInView(accessory.view, point))

@@ -29,6 +29,30 @@ static BOOL forwards(NSWindow *window, NSPoint point) {
     NSButton *icon = [window standardWindowButton:NSWindowDocumentIconButton];
     return forward && NSPointInRect(forward.locationInWindow, [icon convertRect:icon.bounds toView:nil]);
 }
+// A document that autosaves in place gets AppKit's button after the title (versions, Rename, Move To).
+@interface AutosavedDocument : NSDocument
+@end
+@implementation AutosavedDocument
++ (BOOL)autosavesInPlace { return YES; }
+- (void)makeWindowControllers {
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 400)
+        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
+        backing:NSBackingStoreBuffered defer:NO];
+    window.toolbarStyle = NSWindowToolbarStyleExpanded;
+    window.toolbar = [[NSToolbar alloc] initWithIdentifier:@"test"];
+    window.styleMask |= NSWindowStyleMaskFullSizeContentView;
+    [self addWindowController:[[NSWindowController alloc] initWithWindow:window]];
+}
+- (NSData *)dataOfType:(NSString *)typeName error:(NSError **)outError { return [NSData data]; }
+- (BOOL)readFromData:(NSData *)data ofType:(NSString *)typeName error:(NSError **)outError { return YES; }
+@end
+static void checkAllKinds(NSWindow *window, NSPoint point, BOOL forwarded, NSString *message) {
+    for (NSArray *kind in @[@[@(NSEventTypeLeftMouseDown), @(NSEventModifierFlagCommand)], @[@(NSEventTypeRightMouseDown), @0],
+                            @[@(NSEventTypeLeftMouseDown), @(NSEventModifierFlagControl)]]) {
+        NSEvent *event = clickAt(window, point, [kind[1] unsignedIntegerValue], [kind[0] unsignedIntegerValue]);
+        check((TSPreviewTitlePathMenuEvent(window, event) != nil) == forwarded, message);
+    }
+}
 @interface ItemSource : NSObject <NSToolbarDelegate>
 @end
 @interface SearchSource : NSObject <NSToolbarDelegate>
@@ -196,6 +220,84 @@ int main(void) {
             window.representedURL = url;
             window.titleVisibility = NSWindowTitleHidden;
             check(TSPreviewTitlePathMenuEvent(window, original) == nil, @"clicks on a hidden title are not forwarded");
+        }
+        // The button after the title of an autosaved document keeps its clicks; the title next to it forwards.
+        for (NSNumber *width in @[@1000, @600, @360])
+        for (NSString *name in @[@"foo.tex", @"/Users/someone/Documents/日本語の長いフォルダ名/さらに深いフォルダ/another level/foo.tex"]) {
+            AutosavedDocument *document = [AutosavedDocument new];
+            document.fileURL = [NSURL fileURLWithPath:@"/tmp/foo.tex"];
+            document.fileType = @"public.plain-text";
+            [document makeWindowControllers];
+            NSWindowController *controller = document.windowControllers.firstObject;
+            NSWindow *window = controller.window;
+            [window setContentSize:NSMakeSize(width.doubleValue, 400)];
+            [controller synchronizeWindowTitleWithDocumentName];
+            window.title = name;
+            [window layoutIfNeeded];
+            [window displayIfNeeded];
+            NSButton *versions = [window standardWindowButton:NSWindowDocumentVersionsButton];
+            check(versions.window == window && !versions.isHiddenOrHasHiddenAncestor, @"fixture: the button after the title is shown");
+            NSRect versionsRect = [versions convertRect:versions.bounds toView:nil];
+            NSPoint inButton = NSMakePoint(NSMidX(versionsRect), NSMidY(versionsRect));
+            NSTextField *title = titleField(window.contentView.superview, name);
+            NSRect field = [title convertRect:title.bounds toView:nil];
+            check(title != nil && NSMinX(field) + 1 < NSMinX(versionsRect), @"fixture: the title is before the button");
+            checkAllKinds(window, inButton, NO, @"the button after the title of an autosaved document keeps its clicks");
+            checkAllKinds(window, NSMakePoint(NSMinX(field) + 1, inButton.y), YES, @"the title next to the button forwards");
+            [window close];
+            [document close];
+        }
+        // A title bar accessory that the measured title would reach keeps its clicks.
+        {
+            NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 400)
+                styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
+                backing:NSBackingStoreBuffered defer:NO];
+            window.representedURL = [NSURL fileURLWithPath:@"/tmp/sample.pdf"];
+            window.title = [@"/Users/someone/Documents/日本語の長いフォルダ名" stringByAppendingString:
+                [@"" stringByPaddingToLength:300 withString:@"/another level" startingAtIndex:0]];
+            NSTitlebarAccessoryViewController *accessory = [NSTitlebarAccessoryViewController new];
+            accessory.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 120, 22)];
+            accessory.layoutAttribute = NSLayoutAttributeRight;
+            [window addTitlebarAccessoryViewController:accessory];
+            [window layoutIfNeeded];
+            [window displayIfNeeded];
+            NSButton *icon = [window standardWindowButton:NSWindowDocumentIconButton];
+            NSRect iconRect = [icon convertRect:icon.bounds toView:nil];
+            NSRect accessoryRect = [accessory.view convertRect:accessory.view.bounds toView:nil];
+            NSPoint inAccessory = NSMakePoint(NSMidX(accessoryRect), NSMidY(iconRect));
+            check(NSPointInRect(inAccessory, accessoryRect), @"fixture: the accessory shares the row with the title");
+            check(NSMaxX(iconRect) + TSPreviewTitlePathMenuTitleWidth(window) > inAccessory.x,
+                @"fixture: the measured title reaches the accessory");
+            checkAllKinds(window, inAccessory, NO, @"a title bar accessory in the title's row keeps its clicks");
+            checkAllKinds(window, NSMakePoint(NSMaxX(iconRect) + 10, NSMidY(iconRect)), YES, @"the title before the accessory forwards");
+        }
+        // In a Unified title bar, the search field of the toolbar keeps its clicks even where a long title would reach.
+        {
+            SearchSource *searchSource = [SearchSource new];
+            NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 400)
+                styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
+                backing:NSBackingStoreBuffered defer:NO];
+            window.toolbarStyle = NSWindowToolbarStyleUnified;
+            NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"unified-search"];
+            toolbar.delegate = searchSource;
+            window.toolbar = toolbar;
+            window.styleMask |= NSWindowStyleMaskFullSizeContentView;
+            window.representedURL = [NSURL fileURLWithPath:@"/tmp/sample.pdf"];
+            window.title = [@"/Users/someone/Documents/日本語の長いフォルダ名" stringByAppendingString:
+                [@"" stringByPaddingToLength:300 withString:@"/another level" startingAtIndex:0]];
+            [window layoutIfNeeded];
+            [window displayIfNeeded];
+            NSButton *icon = [window standardWindowButton:NSWindowDocumentIconButton];
+            icon.hidden = NO;
+            NSRect iconRect = [icon convertRect:icon.bounds toView:nil];
+            NSSearchField *search = ((NSSearchToolbarItem *)toolbar.items.firstObject).searchField;
+            NSRect searchRect = [search convertRect:search.bounds toView:nil];
+            NSPoint inSearch = NSMakePoint(NSMidX(searchRect), NSMidY(searchRect));
+            if (search.window == window && inSearch.y >= NSMinY(iconRect) && inSearch.y <= NSMaxY(iconRect)
+                && NSMaxX(iconRect) + TSPreviewTitlePathMenuTitleWidth(window) > inSearch.x)
+                checkAllKinds(window, inSearch, NO, @"the toolbar's search field in the title's row keeps its clicks");
+            else
+                printf("note: the search field does not share the title's row here; not checked\n");
         }
         printf("PASS: %lu preview title path menu checks\n", (unsigned long)checks);
     }
