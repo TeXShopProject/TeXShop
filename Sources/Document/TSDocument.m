@@ -9708,14 +9708,18 @@ if (! useFullSplitWindow) {
 {
 	if (! _illustratorPreview && ! [TSDocument illustratorProtectsURL: url])
 		return YES;
-	if (error)
-		*error = [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileWriteNoPermissionError userInfo: @{
-			NSURLErrorKey: url,
-			NSLocalizedDescriptionKey: _illustratorPreview
+	if (error) {
+		// A document without a file (one made from stationery) has no URL to tell.
+		NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject: _illustratorPreview
 				? [NSString stringWithFormat: NSLocalizedString(@"“%@” is an Illustrator file shown as a PDF, and TeXShop does not save it.",
 					@"Saving an Illustrator file shown as a PDF; %@ is its name"), self.displayName]
 				: [NSString stringWithFormat: NSLocalizedString(@"“%@” is an Illustrator file open in TeXShop, or holds one. Choose another name.",
-					@"A file chosen to be written is, or holds, the original of an Illustrator file shown as a PDF; %@ is its name"), url.lastPathComponent]}];
+					@"A file chosen to be written is, or holds, the original of an Illustrator file shown as a PDF; %@ is its name"), url.lastPathComponent]
+			forKey: NSLocalizedDescriptionKey];
+		if (url)
+			info[NSURLErrorKey] = url;
+		*error = [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileWriteNoPermissionError userInfo: info];
+	}
 	return NO;
 }
 
@@ -9791,8 +9795,9 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 + (void) saveIllustratorRefusedData: (NSData *)data extension: (NSString *)extension window: (NSWindow *)window
 {
 	NSSavePanel *savePanel = [NSSavePanel savePanel];
-	if (extension.length > 0)
-		savePanel.allowedFileTypes = @[extension];
+	UTType *type = extension.length > 0 ? [UTType typeWithFilenameExtension: extension] : nil;
+	if (type)
+		savePanel.allowedContentTypes = @[type];
 	savePanel.canSelectHiddenExtension = YES;
 	savePanel.delegate = [TSDocument illustratorSavePanelGuard];
 	[savePanel beginSheetModalForWindow: window completionHandler: ^(NSInteger result) {

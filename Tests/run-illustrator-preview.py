@@ -39,7 +39,9 @@ METHODS = ['- (BOOL) readIllustratorFileAtURL: (NSURL *)url error: (NSError **)o
            '- (BOOL) readIllustratorFileOpenedAtURL: (NSURL *)absoluteURL result: (BOOL *)result error: (NSError **)outError',
            '- (BOOL) illustratorAllowsWriteToURL: (NSURL *)url error: (NSError **)error',
            '- (void)autosaveWithImplicitCancellability:(BOOL)autosavingIsImplicitlyCancellable completionHandler:',
-           '- (void)savePresentedItemChangesWithCompletionHandler:']
+           '- (void)savePresentedItemChangesWithCompletionHandler:',
+           '- (void)doSharePreview:(id)sender',
+           '+ (void) saveIllustratorRefusedData: (NSData *)data extension: (NSString *)extension window: (NSWindow *)window']
 PANEL = '- (BOOL)panel:(id)sender validateURL:(NSURL *)url error:(NSError **)outError'
 
 PROGRAM = r'''
@@ -98,6 +100,14 @@ FUNCTIONS
 - (MyPDFKitView *)pdfKitView { return self.myPDFKitView; }
 - (BOOL)opensForPreview { return NO; }
 - (BOOL)isBeingReplacedIn { return NO; }
+// The sharing picker and the ordinary share: recorded.
+static NSMutableArray *pickedItems; static NSUInteger pickers, ordinaryShares;
+- (void)showSharingPickerForItems:(NSArray *)items view:(MyPDFKitView *)view sender:(id)sender { pickers++; pickedItems = [items mutableCopy]; }
+- (void)shareOrdinaryPreview:(id)sender { ordinaryShares++; }
+// The alert telling a refused file: counted, not shown.
+static NSUInteger protectedReports;
++ (void) reportIllustratorProtectedURL: (NSURL *)url { protectedReports++; }
++ (id<NSOpenSavePanelDelegate>) illustratorSavePanelGuard { return [NSClassFromString(@"TSIllustratorSavePanelGuard") new]; }
 // The end of trashAUXWithAggressiveness:, given the files kept after filtering.
 - (void)trashKept:(NSArray<NSString *> *)kept
 {
@@ -151,6 +161,19 @@ static BOOL StandInTrash(id self, SEL _cmd, NSURL *url, NSURL **resulting, NSErr
     return whileTrashing(url, error);
 }
 static BOOL StandInRemove(id self, SEL _cmd, NSString *path, NSError **error) { removeCalls++; return YES; }
+
+// Save panels: answered in turn from a script, never shown.
+static NSMutableArray *panelAnswers; static NSUInteger panelsShown; static NSArray *panelTypes; static id panelDelegate;
+static NSURL *panelURL;
+static void StandInBeginSheet(NSSavePanel *self, SEL _cmd, NSWindow *window, void (^handler)(NSInteger))
+{
+    panelsShown++; panelTypes = self.allowedContentTypes; panelDelegate = self.delegate;
+    id answer = panelAnswers.firstObject; if (answer) [panelAnswers removeObjectAtIndex:0];
+    panelURL = [answer isKindOfClass:[NSURL class]] ? answer : nil;
+    handler(panelURL ? NSModalResponseOK : NSModalResponseCancel);
+}
+static NSURL *StandInPanelURL(NSSavePanel *self, SEL _cmd) { return panelURL; }
+static void Spin(void) { for (int i = 0; i < 5; i++) CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, true); }
 
 static NSString *dir;
 static NSURL *U(NSString *name) { return [NSURL fileURLWithPath:[dir stringByAppendingPathComponent:name]]; }
@@ -379,6 +402,35 @@ static void TestTrashAndAutosave(void)
     [drawing savePresentedItemChangesWithCompletionHandler:^(NSError *e) { presented = e; }];
     CHECK(presented == nil, "another process writing it goes on");
     CHECK([Digest(U(@"keep.ai")) isEqualToString:before], "the original is unchanged");
+
+    // A selection refused just before writing: the same data goes to the name chosen next.
+    Method begin = class_getInstanceMethod([NSSavePanel class], @selector(beginSheetModalForWindow:completionHandler:));
+    Method url = class_getInstanceMethod([NSSavePanel class], @selector(URL));
+    IMP beginBefore = method_setImplementation(begin, (IMP)StandInBeginSheet);
+    IMP urlBefore = method_setImplementation(url, (IMP)StandInPanelURL);
+    NSData *selection = [@"the selection as it was" dataUsingEncoding:NSUTF8StringEncoding];
+    panelAnswers = [@[U(@"keep.ai"), U(@"selection.png")] mutableCopy];
+    panelsShown = protectedReports = 0;
+    [TSDocument saveIllustratorRefusedData:selection extension:@"png" window:nil];
+    Spin();
+    CHECK(panelsShown == 2 && protectedReports == 1, "a refused name is told, and another is asked for");
+    CHECK([[NSData dataWithContentsOfURL:U(@"selection.png")] isEqual:selection], "the data made first is written");
+    CHECK([panelTypes isEqual:@[UTTypePNG]] && [panelDelegate isKindOfClass:[TSIllustratorSavePanelGuard class]], "in the same format, with the panel refusing such files");
+    panelAnswers = [@[[NSNull null]] mutableCopy];
+    panelsShown = 0;
+    [TSDocument saveIllustratorRefusedData:selection extension:@"png" window:nil];
+    Spin();
+    CHECK(panelsShown == 1 && [Digest(U(@"keep.ai")) isEqualToString:before], "cancelled, nothing is written");
+    method_setImplementation(begin, beginBefore);
+    method_setImplementation(url, urlBefore);
+
+    // Made from stationery: no file, edited. Autosaving fails all the same.
+    drawing.fileURL = nil;
+    [drawing updateChangeCount:NSChangeDone];
+    __block NSUInteger calls = 0;
+    autosaved = nil;
+    [drawing autosaveWithImplicitCancellability:NO completionHandler:^(NSError *e) { autosaved = e; calls++; }];
+    CHECK(calls == 1 && autosaved.code == NSFileWriteNoPermissionError, "without a file autosaving fails too");
     [controller removeDocument:drawing];
 }
 
@@ -422,6 +474,16 @@ static void TestSharing(void)
     [NSFileManager.defaultManager removeItemAtURL:U(@"share.ai") error:NULL];
     [NSFileManager.defaultManager createSymbolicLinkAtPath:U(@"share.ai").path withDestinationPath:U(@"share-target.ai").path error:NULL];
     CHECK([doc canSharePreview], "a link to a file is shared");
+
+    // The Share command: the picker is given what is shared; nothing to share is a beep.
+    pickers = ordinaryShares = 0;
+    [chapter doSharePreview:nil];
+    CHECK(pickers == 1 && pickedItems.count == 1 && [pickedItems.firstObject isEqual:U(@"share.ai")], "a chapter shares its Illustrator root itself");
+    [NSFileManager.defaultManager removeItemAtURL:U(@"share.ai") error:NULL];
+    [chapter doSharePreview:nil];
+    CHECK(pickers == 1, "a missing file gives no picker");
+    [tex doSharePreview:nil];
+    CHECK(pickers == 1 && ordinaryShares == 1, "other documents share as they always have");
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
@@ -467,7 +529,7 @@ def run(doc_text, guard_text, label):
         (tmp / 'test.m').write_text(program, encoding='utf-8')
         (tmp / 'TSAnnotationGuard.m').write_text(guard_text, encoding='utf-8')
         (tmp / 'files').mkdir()
-        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-I', str(root / 'Tests'),
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'UniformTypeIdentifiers', '-I', str(root / 'Tests'),
                         *include_args(root), str(tmp / 'test.m'), str(tmp / 'TSAnnotationGuard.m'),
                         str(root / 'Sources/Preview/TSExternalPDFSnapshot.m'), '-o', str(tmp / 'test')], check=True)
         if label == 'production':
@@ -500,6 +562,8 @@ if '--mutations' in sys.argv:
                                           '(err.code==NSFeatureUnsupportedError'),
         'autosaving succeeds': (D, '    if ([self isIllustratorPreview] && ! [self illustratorAllowsWriteToURL: self.fileURL error: &illustratorError]) {',
                                 '    if (NO) {'),
+        'a refused selection drawn again': (D, '				[TSDocument saveIllustratorRefusedData: data extension: extension window: window];', ''),
+        'the URL told without a file': (D, '		if (url)\n			info[NSURLErrorKey] = url;', '		[info addEntriesFromDictionary: @{NSURLErrorKey: url}];'),
         'whole file for a selection': (D, '        if (rep == nil)\n            return nil;', '        if (rep == nil)\n            return @[shared.fileURL];'),
     }
     texts = {D: document, G: guard}
