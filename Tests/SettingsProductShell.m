@@ -142,6 +142,7 @@ static void SaveNote(TSSettingsWindowController *shell,NSView *row,NSString *dir
 #include "SettingsOwnerSpelling.inc"
 #include "SettingsSidebar.m"
 #include "SettingsOwnerLifecycle.inc"
+#include "SettingsDocumentFont.inc"
 #include "SettingsOwnerSearch.inc"
 #include "SettingsOwnerThemeWells.inc"
 #include "SettingsOwnerOpacity.inc"
@@ -163,6 +164,8 @@ int main(int argc,char **argv){@autoreleasepool{
  // First launch applies the chosen engine profile before Settings has ever been opened: the window and its controls do not exist yet.
  {
   TSPreferences *firstLaunch=[TSPreferences new];NSDictionary *before=[TSIsolatedAppKitDefaults dictionaryRepresentation];
+  // A new user's source font, which registerFactoryDefaults saves: the monospaced system font of 12 points.
+  Check([firstLaunch.documentFont.fontName isEqual:[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular].fontName] && firstLaunch.documentFont.pointSize==12,@"A new user gets the monospaced system font of 12 points");
   @try{[firstLaunch applyEngineProfileValues:TSEngineProfileValues(TSEngineProfilePdfLaTeX,NO)];}
   @catch(NSException *e){Check(NO,[@"First-launch profile without the Settings window throws: " stringByAppendingString:e.reason]);}
   NSDictionary *values=TSEngineProfileValues(TSEngineProfilePdfLaTeX,NO);
@@ -640,6 +643,7 @@ int main(int argc,char **argv){@autoreleasepool{
  CheckOwnerSpelling(owner,shell);
  CheckOwnerNavigation(owner,shell);
  CheckOwnerLifecycle(owner,shell);
+ CheckOwnerDocumentFont(owner,shell);
  CheckOwnerSearch(owner,shell);
  CheckOwnerThemeWells(owner,shell,theme);
  CheckOwnerOpacity(owner,shell,theme);

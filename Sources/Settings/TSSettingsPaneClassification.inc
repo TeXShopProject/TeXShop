@@ -115,7 +115,11 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
         if([kind isEqual:@"integer"])[(NSStackView *)accessory setCustomSpacing:4 afterView:field];
     }else if([kind isEqual:@"font"]){
         controls.firstObject.accessibilityIdentifier=@"settings.user-data";
-        ((NSTextField *)controls.firstObject).textColor=NSColor.secondaryLabelColor;
+        NSTextField *name=(NSTextField *)controls.firstObject;name.textColor=NSColor.secondaryLabelColor;
+        // A long font name is shortened at its end, and shown whole on hover, so that the row's title keeps its room.
+        name.lineBreakMode=NSLineBreakByTruncatingTail;name.allowsExpansionToolTips=YES;
+        [name.widthAnchor constraintLessThanOrEqualToConstant:240].active=YES;
+        [name setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh-10 forOrientation:NSLayoutConstraintOrientationHorizontal];
         accessory=[self horizontal:controls spacing:8];
     }else if([kind isEqual:@"button"] || [kind isEqual:@"link"] || [kind isEqual:@"radio"]){
         NSButton *button=(NSButton *)controls.firstObject;button.title=title;
@@ -241,6 +245,13 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
                 [candidate bind:NSEnabledBinding toObject:TSCatalogRequired(controls.firstObject) withKeyPath:@"enabled" options:nil];
             [labels addObjectsFromArray:candidate.subviews];
         }
+    }
+    // The title of a font row keeps the width of its longest word, wrapping if need be; the font name gives way first.
+    if(row && [kind isEqual:@"font"]){
+        NSTextField *label=nil;NSMutableArray<NSView *> *pending=[NSMutableArray arrayWithObject:row];
+        while(pending.count && label==nil){NSView *v=pending.lastObject;[pending removeLastObject];if([v.identifier isEqual:@"label.catalog-row"])label=(NSTextField *)v;else [pending addObjectsFromArray:v.subviews];}
+        CGFloat word=0;for(NSString *part in [label.stringValue componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@" -"]])word=MAX(word,ceil([part sizeWithAttributes:@{NSFontAttributeName:TSCatalogRequired(label.font)}].width));
+        if(label)[label.widthAnchor constraintGreaterThanOrEqualToConstant:word+4].active=YES;
     }
     // An info button follows the end of the row's name.
     if(row && model[@"info"]){

@@ -230,7 +230,7 @@
             [TSSettingsLayoutRow controls:@[@"settings.926"] kind:TSSettingsRowControls indentation:0], // commandCompletionMatrix
         ]],
         @"settings.pUE-4T-xRQ": [TSSettingsLayoutGroup rows:@[
-            [TSSettingsLayoutRow controls:@[@"settings.16", @"settings.18"] kind:TSSettingsRowControls indentation:0], // Set ...
+            [TSSettingsLayoutRow controls:@[@"settings.16", @"settings.document-font-default", @"settings.18"] kind:TSSettingsRowControls indentation:0], // Set ...
         ]],
         @"settings.3z0-MM-qNs": [TSSettingsLayoutGroup rows:@[
             [TSSettingsLayoutRow controls:@[@"settings.30"] kind:TSSettingsRowControls indentation:0], // sourceWindowPosMatrix

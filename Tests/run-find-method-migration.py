@@ -53,6 +53,8 @@ MUTATIONS = {
         '\t\tTSPreferencesMigrateEarlierUser(SUD, savedSettings);\n', '',
         '[SUD registerDefaults:factoryDefaults];\n',
         '[SUD registerDefaults:factoryDefaults];\n\tif ([savedSettings[@"TSHasBeenUsed"] boolValue] || savedSettings[@"TetexBinPath"] != nil)\n\t\tTSPreferencesMigrateEarlierUser(SUD, savedSettings);\n'),
+    'a reset drops the source font': ('TSAppDelegate.m', '        TSPreferencesKeepDocumentFont(SUD, savedSettings);\n', ''),
+    'a reset keeps the font but not its attributes': ('TSPreferenceLaunch.m', '    if ([attributes isKindOfClass:NSData.class]) [defaults setObject:attributes forKey:DocumentFontAttributesKey];\n', ''),
     'new users keep the find bar': ('FactoryDefaults.plist', '<key>FindMethod</key>\n\t<string>3</string>', '<key>FindMethod</key>\n\t<string>1</string>'),
     'a profile sets the find method': ('TSPreferenceProfile.m', '    values[BibTeXengineKey] = row[4];', '    values[BibTeXengineKey] = row[4]; values[FindMethodKey] = @1;'),
     'a profile drops the mark of the switch': ('TSPreferenceProfile.m', '    values[BibTeXengineKey] = row[4];', '    values[BibTeXengineKey] = row[4]; values[FindMethodSwitchedToAdvancedFindKey] = @NO;'),
@@ -67,6 +69,7 @@ PROGRAM = r"""
 #import "TSPreferenceProfile.h"
 #import "TSFindInterface.h"
 #import "TSAdvancedFindSettings.h"
+#import "TSFontSupport.h"
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { fprintf(stderr, "FAIL: %s\n", what.UTF8String); failures++; } }
 static NSString *TSPreferencesDomainName(void) { return [[NSBundle mainBundle] bundleIdentifier] ?: @"TeXShop"; }
@@ -86,7 +89,7 @@ static NSString *TSPreferencesDomainName(void) { return [[NSBundle mainBundle] b
 + (instancetype)sharedInstance
 {
     static TSPreferences *shared;
-    if (!shared) { shared = [self new]; shared.documentFont = [NSFont userFontOfSize:12]; shared.fontAttributes = @{}; }
+    if (!shared) { shared = [self new]; shared.documentFont = TSDefaultDocumentFont(12.0); /* as -[TSPreferences init] */ shared.fontAttributes = @{}; }
     return shared;
 }
 REGISTER
@@ -158,6 +161,25 @@ int main(int argc, const char *argv[])
         Check(Stored(3), @"and both come from FactoryDefaults.plist, with the mark of the switch");
         [SUD setInteger:TSFindMethodOgreKit forKey:FindMethodKey];
         Check(Relaunch() == TSFindMethodOgreKit && Syntax() == ICU, @"a new user who then chooses OgreKit keeps it at the next launch");
+
+        // A reset to the factory settings (no TeX path, or not marked as used) keeps the source font that was saved,
+        // with its attributes and SaveDocumentFont; a new user gets the default font of TSPreferences.
+        {
+            NSData *defaultFont = [NSArchiver archivedDataWithRootObject:[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular]];
+            NSData *helvetica = [NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Helvetica" size:12]];
+            NSData *menlo = [NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Menlo-Regular" size:14]];
+            NSData *attributes = [NSArchiver archivedDataWithRootObject:@{@"TestAttribute": @"kept"}];
+            for (NSDictionary *reset in @[@{@"TSHasBeenUsed": @"YES"}, @{@"TetexBinPath": path}, @{}])
+                for (NSData *font in @[helvetica, menlo]) for (id save in @[@NO, @"NO", @YES, @"YES"]) {
+                    Launch(with(reset, @{@"DocumentFont": font, @"DocumentFontAttributes": attributes, @"SaveDocumentFont": save}));
+                    Check([Saved()[@"DocumentFont"] isEqual:font] && [Saved()[@"DocumentFontAttributes"] isEqual:attributes] && [Saved()[@"SaveDocumentFont"] isEqual:save] && [Saved()[@"SaveDocumentFont"] isKindOfClass:NSString.class] == [save isKindOfClass:NSString.class],
+                          [NSString stringWithFormat:@"a reset of %@ keeps the source font that was saved, its attributes and SaveDocumentFont %@ (saved %@ %@)", reset.allKeys, save, Saved()[@"SaveDocumentFont"], [Saved()[@"SaveDocumentFont"] class]]);
+                }
+            Launch(@{@"TSHasBeenUsed": @"YES", @"DocumentFont": @"not data"});
+            Check([Saved()[@"DocumentFont"] isEqual:defaultFont], @"a reset with a source font that is not data gives the default font");
+            Launch(@{});
+            Check([Saved()[@"DocumentFont"] isEqual:defaultFont], @"a new user gets the default source font");
+        }
 
         // Earlier users: whatever they had, the Advanced Find panel, once
         Check(Launch(both) == TSFindMethodAdvancedPanel && Syntax() == ICU, @"an earlier user who never chose moves to the Advanced Find panel, the ICU way");

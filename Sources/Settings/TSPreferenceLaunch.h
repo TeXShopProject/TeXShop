@@ -8,6 +8,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// decides who is a new user; the migrations of earlier users run only where it says NO.
 FOUNDATION_EXPORT BOOL TSPreferencesNeedFactoryReset(NSUserDefaults *defaults);
 
+/// After a reset to the factory settings: a source font that was saved before (`savedSettings`, the persistent domain
+/// read before anything was written) is written back, with its attributes and SaveDocumentFont, so that the source
+/// keeps the font it had. Only values of the kinds the settings write are taken.
+FOUNDATION_EXPORT void TSPreferencesKeepDocumentFont(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings);
+
 /// For a user whose settings were kept (TSPreferencesNeedFactoryReset said NO): `savedSettings` is the persistent
 /// domain read before anything was written. At every launch, a TeX path of /usr/texbin becomes /Library/TeX/texbin, and
 /// an empty kpsewhich command or HTML home page is removed, so that its default applies, and the retired

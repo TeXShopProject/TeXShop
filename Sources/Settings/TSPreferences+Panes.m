@@ -66,6 +66,7 @@
     _defaultEncodeMatrix = source.defaultEncodeMatrix;
     _docWindowPosButton = source.docWindowPosButton;
     _documentFontTextField = source.documentFontTextField;
+    _documentFontDefaultButton = source.documentFontDefaultButton;
     _externalEditorButton = source.externalEditorButton;
     _findMatrix = source.findMatrix;
     _findPanelFloatsButton = source.findPanelFloatsButton;

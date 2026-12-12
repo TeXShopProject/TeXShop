@@ -19,6 +19,17 @@ static id TSSavedScalar(NSDictionary<NSString *, id> *savedSettings, NSString *k
     return [value isKindOfClass:NSNumber.class] || [value isKindOfClass:NSString.class] ? value : nil;
 }
 
+void TSPreferencesKeepDocumentFont(NSUserDefaults *defaults, NSDictionary<NSString *, id> *savedSettings)
+{
+    id font = savedSettings[DocumentFontKey];
+    if (![font isKindOfClass:NSData.class]) return;
+    [defaults setObject:font forKey:DocumentFontKey];
+    id attributes = savedSettings[DocumentFontAttributesKey];
+    if ([attributes isKindOfClass:NSData.class]) [defaults setObject:attributes forKey:DocumentFontAttributesKey];
+    id save = TSSavedScalar(savedSettings, SaveDocumentFontKey);
+    if (save != nil) [defaults setObject:save forKey:SaveDocumentFontKey];
+}
+
 /// Values an earlier version could save that no longer apply, replaced at every launch. /usr/texbin cannot exist on the
 /// macOS versions TeXShop runs on; MacTeX's link is /Library/TeX/texbin. The TeX path is set, not removed: a missing
 /// TetexBinPath makes the next launch reset every setting. An empty kpsewhich command or HTML home page is removed, so

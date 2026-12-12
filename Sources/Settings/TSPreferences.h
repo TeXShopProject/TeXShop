@@ -34,6 +34,7 @@
 {
 	IBOutlet NSWindow	*_prefsWindow;			/*" connected to the window "*/
 	IBOutlet NSTextField	*_documentFontTextField;	/*" connected to "Document Font" "*/
+	IBOutlet NSButton		*_documentFontDefaultButton;	/*" gives the source the default font again "*/
     IBOutlet NSTextField	*_consoleFontTextField;     /*" connected to "Console Font" */
 	IBOutlet NSMatrix	*_sourceWindowPosMatrix;	/*" connected to "Source Window Position" "*/
 	IBOutlet NSButton	*_docWindowPosButton;		/* connected to set current position button */
@@ -281,6 +282,7 @@
 - (void)discoverInitialEnginePaths;
 
 - (IBAction)changeDocumentFont:sender;
+- (IBAction)restoreDefaultDocumentFont:(id)sender;
 - (IBAction)changeConsoleFont:sender;
 - (IBAction)sourceWindowPosChanged:sender;
 - (IBAction)currentDocumentWindowPosDefault:sender;

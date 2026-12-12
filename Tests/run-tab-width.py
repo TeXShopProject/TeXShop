@@ -29,9 +29,9 @@ MUTATIONS = {
     'document-widest-glyph': (DOCUMENT,
         '\tcharWidth = font ? [@" " sizeWithAttributes:@{NSFontAttributeName: font}].width : 0;\n',
         '\tcharWidth = [font maximumAdvancement].width;\n'),
-    # The tabs are measured in a saved font that the source does not take.
-    'tabs-in-refused-font': (DOCUMENT,
-        '    font = [textView1 font] ?: font;\n', ''),
+    # A saved font that the source does not take gives the source the default font, not the font it had.
+    'refused-font-kept': (DOCUMENT,
+        '        font = TSUsableDocumentFont([SUD objectForKey:DocumentFontKey]);\n', '        font = TSArchivedFont([SUD objectForKey:DocumentFontKey]) ?: TSDefaultDocumentFont(12.0);\n'),
     # Only the hundred tab stops, nothing after them.
     'no-interval-after-stops': (DOCUMENT,
         '\tnewStyle.defaultTabInterval = [(NSTextTab *)desiredTabStops.firstObject location];\n', ''),
@@ -252,7 +252,7 @@ int main(void) { @autoreleasepool {
         }
 
     // A font saved by an older version that is no longer among the fonts of the Font panel, though it can
-    // still be read: the source keeps its font (-setFontSafely:), and the tabs follow the font it keeps.
+    // still be read: the source takes the default font of its size, and the tabs follow that font.
     NSInteger refusedFonts = 0;
     for (NSString *name in @[@"Courier", @"Times-Roman"]) {
         NSFont *saved = [NSFont fontWithName:name size:12];
@@ -266,7 +266,7 @@ int main(void) { @autoreleasepool {
             [SUD setInteger:spaces forKey:tabsKey];
             [SUD setObject:[NSArchiver archivedDataWithRootObject:saved] forKey:DocumentFontKey];
             TSDocument *opened = MakeDocument();
-            NSFont *shown = opened->textView1.font;
+            NSFont *shown = TSDefaultDocumentFont(12);
             CGFloat wWidth = [@"W" sizeWithAttributes:@{NSFontAttributeName: shown}].width;
             CGFloat spaceWidth = [@" " sizeWithAttributes:@{NSFontAttributeName: shown}].width;
             [opened->_textStorage replaceCharactersInRange:NSMakeRange(0, 0)
@@ -274,7 +274,7 @@ int main(void) { @autoreleasepool {
             [opened fixUpTabs];
             NSString *label = [NSString stringWithFormat:@"saved %@, shown %@ %.0fpt, %ld spaces", name, opened->textView1.font.fontName,
                                opened->textView1.font.pointSize, (long)spaces];
-            Check([opened->textView1.font.fontName isEqual:shown.fontName] && opened->textView1.font.pointSize == shown.pointSize, [@"the source keeps its font: " stringByAppendingString:label]);
+            Check([opened->textView1.font.fontName isEqual:shown.fontName] && opened->textView1.font.pointSize == shown.pointSize, [@"the source takes the default font: " stringByAppendingString:label]);
             CheckLayout(opened->textView1, spaces, @"opened document with a saved font the source does not take", label);
         }
     }

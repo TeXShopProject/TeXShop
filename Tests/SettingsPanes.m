@@ -205,7 +205,8 @@ int main(int argc, const char **argv) { @autoreleasepool {
     // Keep magnification, display format and split when entering full screen and Show page number in link popups of Preview were added;
     // Highlight Index Entries by Default of Editor was added; the selection color of Themes and the system color
     // switches of the cursor and the selection were added; Open Empty Document gave way to the When Nothing Else Is Open
-    // menu built in code; the menu of how many recent searches are kept was added to Editor.
-    Check(outlets == 174, @"Every typed outlet loads");
-    puts("PASS: 11 panes and 174 typed outlets");
+    // menu built in code; the menu of how many recent searches are kept was added to Editor; the button that gives the
+    // source the default font again was added to Editor.
+    Check(outlets == 175, @"Every typed outlet loads");
+    puts("PASS: 11 panes and 175 typed outlets");
 } return 0; }

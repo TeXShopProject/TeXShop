@@ -525,6 +525,11 @@
         "class": "TSPrefSourceController"
       },
       {
+        "ivar": "_documentFontDefaultButton",
+        "property": "documentFontDefaultButton",
+        "class": "TSPrefSourceController"
+      },
+      {
         "ivar": "_externalEditorButton",
         "property": "externalEditorButton",
         "class": "TSPrefSourceController"
@@ -2258,6 +2263,13 @@
         "value": "changeDocumentFont:"
       },
       {
+        "key": "document-font-default.action",
+        "view": "settings.document-font-default",
+        "kind": "view",
+        "property": "action",
+        "value": "restoreDefaultDocumentFont:"
+      },
+      {
         "key": "30.action",
         "view": "settings.30",
         "kind": "view",
@@ -3156,7 +3168,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "Restore Default"
         },
         "SettingsTypesetting": {
           "187.title": "Via DVI",
@@ -4985,6 +4998,13 @@
           "value": "Set ..."
         },
         {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "Restore Default"
+        },
+        {
           "key": "277.title",
           "view": "settings.278",
           "kind": "menu",
@@ -5993,7 +6013,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "Standard wiederherstellen"
         },
         "SettingsTypesetting": {
           "187.title": "Über DVI",
@@ -7822,6 +7843,13 @@
           "value": "Auswählen …"
         },
         {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "Standard wiederherstellen"
+        },
+        {
           "key": "277.title",
           "view": "settings.278",
           "kind": "menu",
@@ -8830,7 +8858,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "Restaurar predeterminado"
         },
         "SettingsTypesetting": {
           "187.title": "Vía DVI",
@@ -10659,6 +10688,13 @@
           "value": "Elegir..."
         },
         {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "Restaurar predeterminado"
+        },
+        {
           "key": "277.title",
           "view": "settings.278",
           "kind": "menu",
@@ -11667,7 +11703,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "Rétablir par défaut"
         },
         "SettingsTypesetting": {
           "187.title": "Via DVI",
@@ -13496,6 +13533,13 @@
           "value": "Choisir"
         },
         {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "Rétablir par défaut"
+        },
+        {
           "key": "277.title",
           "view": "settings.278",
           "kind": "menu",
@@ -14504,7 +14548,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "Ripristina predefinita"
         },
         "SettingsTypesetting": {
           "187.title": "Tramite DVI",
@@ -16333,6 +16378,13 @@
           "value": "Imposta..."
         },
         {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "Ripristina predefinita"
+        },
+        {
           "key": "277.title",
           "view": "settings.278",
           "kind": "menu",
@@ -17341,7 +17393,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "デフォルトに戻す"
         },
         "SettingsTypesetting": {
           "187.title": "DVI経由",
@@ -19170,6 +19223,13 @@
           "value": "設定..."
         },
         {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "デフォルトに戻す"
+        },
+        {
           "key": "277.title",
           "view": "settings.278",
           "kind": "menu",
@@ -20178,7 +20238,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "기본값 복원"
         },
         "SettingsTypesetting": {
           "187.title": "DVI 경유",
@@ -22007,6 +22068,13 @@
           "value": "설정..."
         },
         {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "기본값 복원"
+        },
+        {
           "key": "277.title",
           "view": "settings.278",
           "kind": "menu",
@@ -23015,7 +23083,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "Herstel standaard"
         },
         "SettingsTypesetting": {
           "187.title": "Via DVI",
@@ -24844,6 +24913,13 @@
           "value": "Stel in..."
         },
         {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "Herstel standaard"
+        },
+        {
           "key": "277.title",
           "view": "settings.278",
           "kind": "menu",
@@ -25852,7 +25928,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "Repor predefinição"
         },
         "SettingsTypesetting": {
           "187.title": "Via DVI",
@@ -27681,6 +27758,13 @@
           "value": "Definir…"
         },
         {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "Repor predefinição"
+        },
+        {
           "key": "277.title",
           "view": "settings.278",
           "kind": "menu",
@@ -28689,7 +28773,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "Restaurar padrão"
         },
         "SettingsTypesetting": {
           "187.title": "Via DVI",
@@ -30518,6 +30603,13 @@
           "value": "Escolher..."
         },
         {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "Restaurar padrão"
+        },
+        {
           "key": "277.title",
           "view": "settings.278",
           "kind": "menu",
@@ -31526,7 +31618,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "Restaurați valoarea implicită"
         },
         "SettingsTypesetting": {
           "187.title": "Prin DVI",
@@ -33355,6 +33448,13 @@
           "value": "Alegeți…"
         },
         {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "Restaurați valoarea implicită"
+        },
+        {
           "key": "277.title",
           "view": "settings.278",
           "kind": "menu",
@@ -34363,7 +34463,8 @@
           "find-history-20.title": "20",
           "find-history-50.title": "50",
           "find-history-100.title": "100",
-          "find-history-200.title": "200"
+          "find-history-200.title": "200",
+          "document-font-default-cell.title": "恢复默认"
         },
         "SettingsTypesetting": {
           "187.title": "经由DVI",
@@ -36190,6 +36291,13 @@
           "kind": "cell",
           "property": "title",
           "value": "设置…"
+        },
+        {
+          "key": "document-font-default-cell.title",
+          "view": "settings.document-font-default",
+          "kind": "cell",
+          "property": "title",
+          "value": "恢复默认"
         },
         {
           "key": "277.title",

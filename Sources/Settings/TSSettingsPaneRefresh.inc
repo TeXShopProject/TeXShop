@@ -33,8 +33,9 @@
 
 - (void)refreshEditorSettingsFromDefaults:(NSUserDefaults *)defaults
 {
-    // Settings data that is damaged or of another kind gives the user font, not a Settings that cannot open.
-    self.documentFont = TSArchivedFont([defaults objectForKey:DocumentFontKey]) ?: [NSFont userFontOfSize:12.0];
+    // Settings data that is damaged, of another kind or of a font that cannot be used gives the default font, not a
+    // Settings that cannot open.
+    self.documentFont = TSUsableDocumentFont([defaults objectForKey:DocumentFontKey]);
     self.fontAttributes = TSUnarchivedObject([defaults objectForKey:DocumentFontAttributesKey], NSDictionary.class);
     [self updateDocumentFontTextField];
     [_tabIndentButton setState:[defaults boolForKey:TabIndentKey]];

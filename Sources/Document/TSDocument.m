@@ -1645,7 +1645,7 @@ static void TSAddContextCopyOfSubmenu(NSMenu *contextMenu, SEL action)
 	[aTextView setAllowsUndo:YES];
 	[aTextView setRichText:NO]; // was NO
 	[aTextView setUsesFontPanel:YES];
-    [aTextView setFontSafely:[NSFont userFontOfSize:12.0]];
+    [aTextView setFontSafely:TSDefaultDocumentFont(12.0)];
 	// [aTextView setTextColor: foregroundColor];
 	// [aTextView setBackgroundColor: backgroundColor];
 	// [aTextView setInsertionPointColor: insertionpointColor];
@@ -2106,6 +2106,14 @@ if (! skipTextWindow) {
 	if ([SUD boolForKey:SaveDocumentFontKey] == YES)
 	{
 		[self setDocumentFontFromPreferences:nil];
+	}
+	else
+	{
+		// The font given when the text views were made may not have stayed after they were joined to the text
+		// storage; the tabs are left as they were made.
+		NSFont *defaultFont = TSDefaultDocumentFont(12.0);
+		[textView1 setFontSafely:defaultFont];
+		[textView2 setFontSafely:defaultFont];
 	}
 
 
@@ -5446,19 +5454,11 @@ if ( ! skipTextWindow) {
 {
    
     
-	NSData	*fontData;
-	NSFont 	*font;
- 
-     {
-        fontData = [SUD objectForKey:DocumentFontKey];
-        font = TSArchivedFont(fontData); // nil for damaged data, which leaves the font as it is
-        if (font != nil)
-        {
-            [textView1 setFontSafely:font];
-            [textView2 setFontSafely:font];
-        }
-    }
-    
+	// The default font when the settings have none, or one that cannot be used.
+	NSFont *font = TSUsableDocumentFont([SUD objectForKey:DocumentFontKey]);
+	[textView1 setFontSafely:font];
+	[textView2 setFontSafely:font];
+
     [self fixUpTabs];
 }
 
@@ -10275,17 +10275,12 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 - (void)fixUpTabs {
 
     NSFont		*	font		= nil;
-	NSData		*	fontData;
     
     if ([SUD boolForKey:SaveDocumentFontKey] == NO) {
-        font = [NSFont userFontOfSize:12.0];
+        font = TSDefaultDocumentFont(12.0);
 	} else {
-        fontData = [SUD objectForKey:DocumentFontKey];
-        font = TSArchivedFont(fontData); // nil for no data or damaged data
-        if (font != nil)
-            [textView setFontSafely:font];
-		else
-            font = [NSFont userFontOfSize:12.0];
+        font = TSUsableDocumentFont([SUD objectForKey:DocumentFontKey]);
+        [textView setFontSafely:font];
 	}
     
     // The tabs are measured in the font the source shows; -setFontSafely: keeps the font it has
