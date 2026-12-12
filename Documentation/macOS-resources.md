@@ -297,7 +297,7 @@ If the panel does not change the size (step 4), record it as failed: the source 
 | 14.6.1 | pass | yes | steps 1–4 pass (Helvetica in step 2); step 5 not possible | 2026-12-12 |
 | 15.6.1 | pass | yes | steps 1–4 pass (Helvetica in step 2); step 5 not possible | 2026-12-12 |
 | 26.7.3 | pass | yes | steps 1–5 pass (Helvetica in step 2) | 2026-12-12 |
-| 27.2.1 | pass | yes | size list and typed size keep SF Mono (before Restore Default existed) | 2026-12-12 |
+| 27.2.1 | pass | yes | step 5 passes (Bold in the ≫ menu gives "SF Mono Semibold - 12"; Restore Default goes back to Regular); size list and typed size keep SF Mono (before Restore Default existed) | 2026-12-12 |
 
 ## After each major update of macOS
 
