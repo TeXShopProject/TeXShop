@@ -55,6 +55,7 @@
 
 <h2>Archivos TIFF</h2>
 <p>LaTeX no puede incluir archivos TIFF. Elija Archivo › Convertir TIFF mientras una ventana de código está activa: un cuadro de diálogo muestra la carpeta del documento, donde solo se pueden elegir archivos TIFF. Seleccione uno o varios y haga clic en Convertir. Cada uno se convierte en un archivo PNG con el mismo nombre en la misma carpeta; los archivos TIFF se conservan.</p>
+<p>Un archivo TIFF de varias páginas da un archivo PNG por página, numerado en el orden de las páginas del archivo: <code>diagram-0.png</code>, <code>diagram-1.png</code>, etc. Una página guardada girada o reflejada se escribe tal como se muestra. Las versiones anteriores de TeXShop convertían solo la primera página de un archivo así, o numeraban las páginas de otra forma; los archivos que crearon no se eliminan, así que compruebe los nombres que incluye un documento. Las páginas que no se pueden convertir se indican en un aviso.</p>
 
 <h2>Componer vía DVI</h2>
 <p>Los documentos que usan código PostScript, por ejemplo con el paquete pstricks, se componen con el método Vía DVI, que por omisión ejecuta dvips. Los gráficos se incluyen entonces en formato EPS; no se pueden usar archivos PDF, PNG ni JPEG. Los perfiles del motor cuyo nombre termina en «+ dvipdfmx» también componen vía DVI, pero ejecutan dvipdfmx en lugar de dvips; con <code>\usepackage[dvipdfmx]{graphicx}</code>, con ellos sí se pueden usar archivos PDF, PNG y JPEG. Consulte <a href="basic_alternatetypeset.htm">Modo alternativo de composición</a>.</p>

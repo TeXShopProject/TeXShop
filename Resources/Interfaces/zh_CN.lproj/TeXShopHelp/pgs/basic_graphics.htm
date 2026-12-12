@@ -53,6 +53,7 @@
 
 <h2>TIFF 文件</h2>
 <p>LaTeX 无法插入 TIFF 文件。在源代码窗口处于活跃状态时选取“文件”>“转换 TIFF 格式”：会出现一个显示文稿所在文件夹的对话框，其中只能选择 TIFF 文件。选择一个或多个文件，然后点按“转换”。每个文件都会被转换为同一文件夹中的同名 PNG 文件；TIFF 文件保持不变。</p>
+<p>多页的 TIFF 文件会按文件中页面的顺序编号，每页生成一个 PNG 文件：<code>diagram-0.png</code>、<code>diagram-1.png</code> 等。以旋转或镜像方式存储的页面，按显示的方向写出。以前版本的 TeXShop 只转换这类文件的第一页，或者用别的方式编号；当时生成的文件不会被删除，因此请检查文稿所包含的文件名。无法转换的页面会在警告中列出。</p>
 
 <h2>经由 DVI 排版</h2>
 <p>使用 PostScript 代码的文稿（例如使用 pstricks 宏包的文稿）以“经由 DVI”方式排版，默认运行 dvips。此时图形以 EPS 格式插入，无法使用 PDF、PNG 和 JPEG 文件。名称以“+ dvipdfmx”结尾的引擎配置也以“经由 DVI”方式排版，但运行的是 dvipdfmx 而不是 dvips；使用 <code>\usepackage[dvipdfmx]{graphicx}</code> 时，就可以使用 PDF、PNG 和 JPEG 文件。请参阅“<a href="basic_alternatetypeset.htm">替代排版方式</a>”。</p>

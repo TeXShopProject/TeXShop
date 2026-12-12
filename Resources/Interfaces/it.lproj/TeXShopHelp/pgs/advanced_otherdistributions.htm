@@ -48,6 +48,9 @@
 <h2>TeX Live senza MacTeX</h2>
 <p>I programmi di installazione di MacTeX e BasicTeX fanno puntare <code>/Library/TeX/texbin</code> al TeX Live che installano, quindi i programmi che usano questo percorso seguono l’installazione più recente. Un TeX Live installato con il programma di installazione di TeX Live stesso non modifica questo collegamento. Per usare un’installazione di questo tipo, sceglila con «Rileva percorsi…» oppure inserisci in «Motori TeX» la cartella dei suoi programmi, ad esempio <code>/usr/local/texlive/2026/bin/universal-darwin</code>.</p>
 
+<h2 id="programs">Programmi chiamati da TeX</h2>
+<p>La compilazione e gli altri programmi che TeXShop esegue, come la conversione dei file DVI, PostScript ed EPS, cercano i programmi che chiamano (BibTeX, Ghostscript e altri) in quest’ordine: il <code>PATH</code> di TeXShop, le cartelle «Motori TeX» e «Ghostscript» delle Impostazioni, poi <code>/opt/homebrew/bin</code>, <code>/opt/local/bin</code> e le cartelle elencate in <code>/etc/paths</code> e <code>/etc/paths.d</code>. Un programma viene preso dalla prima cartella che lo contiene. Così il Ghostscript installato con Homebrew o MacPorts viene trovato anche quando il campo «Ghostscript» è vuoto o indica una cartella senza Ghostscript.</p>
+
 <h2>Variabili d’ambiente</h2>
 <p>Alcune distribuzioni impostano variabili d’ambiente come <code>TEXINPUTS</code> o <code>TEXMFHOME</code> nei file di avvio della shell. TeX legge allora i file da cartelle diverse da quelle che ti aspetti, e lo stesso documento può essere compilato in modo diverso nel Terminale e in TeXShop. Se TeX usa una versione sbagliata di un file, controlla per prima cosa queste variabili; nel Terminale, <code>kpsewhich</code> seguito dal nome del file mostra quale copia trova TeX.</p>
 </main>

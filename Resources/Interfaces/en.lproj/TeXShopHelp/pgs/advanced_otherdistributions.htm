@@ -48,6 +48,9 @@
 <h2>TeX Live without MacTeX</h2>
 <p>The MacTeX and BasicTeX installers make <code>/Library/TeX/texbin</code> point to the TeX Live they install, so programs that use this path follow the newest installation. A TeX Live installed with the installer of TeX Live itself does not change this link. To use such an installation, choose it with “Detect Paths…” or enter the folder of its programs, for example <code>/usr/local/texlive/2026/bin/universal-darwin</code>, in TeX Engines.</p>
 
+<h2 id="programs">Programs that TeX calls</h2>
+<p>Typesetting and the other programs that TeXShop runs, such as the conversion of DVI, PostScript and EPS files, look for the programs they call (BibTeX, Ghostscript and others) in this order: the <code>PATH</code> of TeXShop, the TeX Engines and Ghostscript folders of Settings, then <code>/opt/homebrew/bin</code>, <code>/opt/local/bin</code> and the folders listed in <code>/etc/paths</code> and <code>/etc/paths.d</code>. A program is taken from the first folder that has it. So Ghostscript installed with Homebrew or MacPorts is found even when the Ghostscript field is empty or names a folder without Ghostscript.</p>
+
 <h2>Environment variables</h2>
 <p>Some distributions set environment variables such as <code>TEXINPUTS</code> or <code>TEXMFHOME</code> in shell startup files. TeX then reads files from other folders than you expect, and the same document can typeset differently in Terminal and in TeXShop. If TeX uses a wrong version of a file, check these variables first; in Terminal, <code>kpsewhich</code> followed by the file name shows which copy TeX finds.</p>
 </main>

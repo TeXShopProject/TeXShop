@@ -52,11 +52,12 @@
 <h2>Mit dem Editor synchronisieren</h2>
 <p>Ein Befehlstaste-Klick im Vorschaufenster kann Sie zur Zeile in Ihrem Editor bringen, und die Taste „Gehe zu Fehler“ in der Konsole kann die Zeile eines Fehlers dort öffnen. Dafür braucht es „Externen Editor benutzen“, eine versteckte Einstellung und ein Befehlszeilenprogramm des Editors:</p>
 <ul>
-<li>Für TextMate, dessen Befehl <code>mate</code> in <code>/usr/local/bin</code> liegt: <code>defaults write TeXShop TextMateSync YES</code>.</li>
-<li>Für jeden anderen Editor: <code>defaults write TeXShop OtherEditorSync YES</code> und ein ausführbares Skript <code>/usr/local/bin/othereditor</code>, das die Zeilennummer als <code>$1</code> und den vollständigen Pfad der Datei als <code>$2</code> erhält. Für BBEdit lautet es:
+<li>Für TextMate: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop führt den Befehl <code>mate</code> aus, den es zuerst in den Ordnern seines Suchpfads findet (siehe <a href="advanced_otherdistributions.htm#programs">Programme, die TeX aufruft</a>). Er wird als <code>mate --line ZEILE DATEI</code> mit der Zeilennummer und dem vollständigen Pfad der Datei ausgeführt.</li>
+<li>Für jeden anderen Editor: <code>defaults write TeXShop OtherEditorSync YES</code> und ein ausführbares Skript namens <code>othereditor</code>, das die Zeilennummer als <code>$1</code> und den vollständigen Pfad der Datei als <code>$2</code> erhält. Legen Sie es in <code>~/Library/TeXShop/bin</code> ab: TeXShop sucht zuerst dort, dann in den Ordnern seines Suchpfads, zu denen <code>/usr/local/bin</code> gehört. Wenn beide Einstellungen YES sind, wird othereditor verwendet. Für BBEdit lautet es:
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>
 </ul>
+<p>Das Skript läuft mit dem Suchpfad von TeXShop; rufen Sie den Befehl des Editors daher wie oben mit seinem vollständigen Pfad auf. Wenn sich der Editor nicht öffnet, führen Sie das Skript im Terminal aus, zum Beispiel <code>~/Library/TeXShop/bin/othereditor 12 ~/Documents/paper.tex</code>, und prüfen Sie, welche <code>othereditor</code>-Dateien in <code>~/Library/TeXShop/bin</code> und <code>/usr/local/bin</code> liegen.</p>
 <p>Für die andere Richtung, von einer Zeile im Editor zum Vorschaufenster, ruft der Editor TeXShop über AppleScript mit den Befehlen <code>sync_preview_line</code>, <code>sync_preview_index</code> und <code>sync_preview_name</code> auf. Das Kapitel „Using an External Editor“ in Hilfe › TeXShop-Handbuch (Englisch) enthält ein vollständiges Skript.</p>
 <p>Der Ordner <code>~/Library/TeXShop/ExternalEditorScripts</code> enthält fertige Unterstützung mit Dokumentation: AppleScripts, die ein Dokument aus BBEdit in TeXShop setzen und anzeigen, und ein Plug-in für Vim.</p>
 

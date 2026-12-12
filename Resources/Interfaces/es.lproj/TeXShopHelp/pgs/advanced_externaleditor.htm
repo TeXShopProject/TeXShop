@@ -52,11 +52,12 @@
 <h2>Sincronizar con el editor</h2>
 <p>Un clic con la tecla Comando en la ventana de vista previa puede llevarle a la línea en su editor, e «Ir al error» en la consola puede abrir allí la línea de un error. Esto requiere «Configurar para editor externo», un ajuste oculto y un programa de línea de comandos del editor:</p>
 <ul>
-<li>Para TextMate, cuyo comando <code>mate</code> está en <code>/usr/local/bin</code>: <code>defaults write TeXShop TextMateSync YES</code>.</li>
-<li>Para cualquier otro editor: <code>defaults write TeXShop OtherEditorSync YES</code>, y un script ejecutable <code>/usr/local/bin/othereditor</code> que recibe el número de línea como <code>$1</code> y la ruta completa del archivo como <code>$2</code>. Para BBEdit es así:
+<li>Para TextMate: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop ejecuta el comando <code>mate</code> que encuentra primero en las carpetas de su ruta de búsqueda (consulte <a href="advanced_otherdistributions.htm#programs">Programas que llama TeX</a>). Se ejecuta como <code>mate --line LÍNEA ARCHIVO</code>, con el número de línea y la ruta completa del archivo.</li>
+<li>Para cualquier otro editor: <code>defaults write TeXShop OtherEditorSync YES</code> y un script ejecutable llamado <code>othereditor</code> que recibe el número de línea como <code>$1</code> y la ruta completa del archivo como <code>$2</code>. Colóquelo en <code>~/Library/TeXShop/bin</code>: TeXShop lo busca primero allí y después en las carpetas de su ruta de búsqueda, que incluyen <code>/usr/local/bin</code>. Si los dos ajustes valen YES, se usa othereditor. Para BBEdit queda así:
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>
 </ul>
+<p>El script se ejecuta con la ruta de búsqueda de TeXShop, así que llame al comando del editor con su ruta completa, como arriba. Si el editor no se abre, ejecute el script en Terminal, por ejemplo <code>~/Library/TeXShop/bin/othereditor 12 ~/Documents/paper.tex</code>, y compruebe qué archivos <code>othereditor</code> hay en <code>~/Library/TeXShop/bin</code> y en <code>/usr/local/bin</code>.</p>
 <p>Para el sentido contrario, de una línea del editor a la ventana de vista previa, el editor llama a TeXShop mediante AppleScript con los comandos <code>sync_preview_line</code>, <code>sync_preview_index</code> y <code>sync_preview_name</code>. El capítulo «Using an External Editor» de Ayuda › Manual de TeXShop (en inglés) contiene un script completo.</p>
 <p>La carpeta <code>~/Library/TeXShop/ExternalEditorScripts</code> contiene soluciones listas para usar con su documentación: AppleScripts que componen y previsualizan en TeXShop un documento de BBEdit, y un complemento para Vim.</p>
 

@@ -51,11 +51,12 @@
 <h2>エディタと同期する</h2>
 <p>プレビューのウインドウでCommandクリックしてエディタの該当行に移動したり、コンソールの「エラー箇所」でエラーの行をエディタで開いたりできます。それには「外部エディタでソースを編集」と隠し設定、およびエディタのコマンドラインプログラムが必要です。</p>
 <ul>
-<li>TextMateでは、コマンド<code>mate</code>が<code>/usr/local/bin</code>にあれば、<code>defaults write TeXShop TextMateSync YES</code>とします。</li>
-<li>ほかのエディタでは、<code>defaults write TeXShop OtherEditorSync YES</code>とし、実行可能なスクリプト<code>/usr/local/bin/othereditor</code>を用意します。このスクリプトは、行番号を<code>$1</code>、ファイルの完全なパスを<code>$2</code>として受け取ります。BBEditの場合は次のようになります。
+<li>TextMateでは、<code>defaults write TeXShop TextMateSync YES</code>とします。TeXShopは、探索パス（<a href="advanced_otherdistributions.htm#programs">TeXが呼ぶプログラム</a>を参照）のフォルダで最初に見つかったコマンド<code>mate</code>を実行します。呼び出しは<code>mate --line 行番号 ファイル</code>の形で、行番号とファイルの完全なパスを渡します。</li>
+<li>ほかのエディタでは、<code>defaults write TeXShop OtherEditorSync YES</code>とし、<code>othereditor</code>という名前の実行可能なスクリプトを用意します。このスクリプトは、行番号を<code>$1</code>、ファイルの完全なパスを<code>$2</code>として受け取ります。置き場所は<code>~/Library/TeXShop/bin</code>にしてください。TeXShopはまずここを探し、次に探索パスのフォルダ（<code>/usr/local/bin</code>を含みます）を探します。2つの設定がどちらもYESのときは、othereditorが使われます。BBEditの場合は次のようになります。
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>
 </ul>
+<p>スクリプトはTeXShopの探索パスで実行されるので、エディタのコマンドは上のように完全なパスで呼んでください。エディタが開かないときは、ターミナルでスクリプトを実行し（例：<code>~/Library/TeXShop/bin/othereditor 12 ~/Documents/paper.tex</code>）、<code>~/Library/TeXShop/bin</code>と<code>/usr/local/bin</code>にどの<code>othereditor</code>があるかを確かめてください。</p>
 <p>逆方向、つまりエディタの行からプレビューのウインドウへ移動するには、エディタからAppleScriptでTeXShopのコマンド<code>sync_preview_line</code>、<code>sync_preview_index</code>、<code>sync_preview_name</code>を呼び出します。「ヘルプ」→「TeXShopマニュアル（英語）」の「Using an External Editor」の章に、完全なスクリプトがあります。</p>
 <p><code>~/Library/TeXShop/ExternalEditorScripts</code>フォルダには、すぐに使える支援ツールがドキュメント付きで入っています。BBEditの書類をTeXShopでタイプセットしてプレビューするAppleScriptと、Vim用のプラグインです。</p>
 

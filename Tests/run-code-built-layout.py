@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-code-built-layout-') as tmp:
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'PDFKit', '-framework', 'WebKit', '-framework', 'Quartz',
                     '-I', str(tmp), '-I', str(root / 'Tests'), *include_args(root), str(program),
                     str(root / 'Sources/Typesetting/TSExperimentJob.m'), str(root / 'Sources/Typesetting/TSConsoleWaitDetector.m'), str(root / 'Sources/Typesetting/TSConsoleOutput.m'),
-                    str(root / 'Sources/Settings/TSPreferenceProfile.m'), str(root / 'Sources/App/globals.m'), str(root / 'Sources/Typesetting/TSEnginePathDiscovery.m'),
+                    str(root / 'Sources/Settings/TSPreferenceProfile.m'), str(root / 'Sources/App/globals.m'), str(root / 'Sources/Typesetting/TSEnginePathDiscovery.m'), str(root / 'Sources/Typesetting/TSSearchPath.m'),
                     *advanced_find_sources(root, tmp), '-o', str(binary)], check=True)
     extra = []
     if args.images:

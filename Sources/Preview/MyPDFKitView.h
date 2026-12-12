@@ -127,7 +127,6 @@
     NSRect							syncRect[200];
 	int								numberSyncRect;
     
-    NSTask                          *externalSyncTask;
     NSTask                          *textMateTask;
     NSTask                          *otherEditorTask;
     struct synctex_scanner_t        *external_scanner;

@@ -171,13 +171,13 @@ if mutation == 'ps-by-setting':
 if mutation == 'distiller-options-added':
     jobs = jobs.replace('myEngine = [[SUD stringForKey:TexGSCommandKey] stringByExpandingTildeInPath]; // 1.35 (D)\n\t\t\t\t\t\t}', 'myEngine = [[SUD stringForKey:TexGSCommandKey] stringByExpandingTildeInPath]; // 1.35 (D)\n\t\t\t\t\t\t\tmyEngine = [myEngine stringByAppendingString: @" --distilleropts \\"-dALLOWPSTRANSPARENCY\\" "];\n\t\t\t\t\t\t}', 1)
 if mutation == 'no-eps-check':
-    before = '''		if (! [self ghostscriptIsAvailableAlsoIn: nil])
+    before = '''		if (! [self ghostscriptIsAvailableAlsoIn: nil path: taskPath])
 			return;
 		enginePath = [[NSBundle mainBundle] pathForResource:@"epstopdfwrap"'''
     assert jobs.count(before) == 1, 'mutation no-eps-check applies'
     jobs = jobs.replace(before, '''		enginePath = [[NSBundle mainBundle] pathForResource:@"epstopdfwrap"''')
 if mutation == 'dvips-no-check':
-    before = '''			if (! [self ghostscriptIsAvailableAlsoIn: nil])
+    before = '''			if (! [self ghostscriptIsAvailableAlsoIn: nil path: taskPath])
 				return;
 			gsPath = [[SUD stringForKey:GSBinPath] stringByExpandingTildeInPath];
 			enginePath = @"/bin/sh";'''
@@ -191,15 +191,22 @@ dvi = branches[:branches.index('} else if ([[myFileName pathExtension] isEqualTo
 # A .dvi is converted by dvipdfmx, which needs no Ghostscript; only the LaTeX - Dvips - Ghostscript profile
 # converts it with dvips and Ghostscript, and looks for Ghostscript first.
 dvips = dvi[dvi.index('TSEngineProfileLaTeXDvipsGhostscript'):dvi.index('} else {')]
-assert 'if (! [self ghostscriptIsAvailableAlsoIn: nil])\n\t\t\t\treturn;' in dvips and dvips.index('ghostscriptIsAvailableAlsoIn') < dvips.index('enginePath = @"/bin/sh";'), ('dvi', 'the dvips conversion looks for Ghostscript first')
+assert 'if (! [self ghostscriptIsAvailableAlsoIn: nil path: taskPath])\n\t\t\t\treturn;' in dvips and dvips.index('ghostscriptIsAvailableAlsoIn') < dvips.index('enginePath = @"/bin/sh";'), ('dvi', 'the dvips conversion looks for Ghostscript first')
 assert 'ghostscriptIsAvailableAlsoIn' not in dvi[dvi.index('} else {'):], ('dvi', 'the dvipdfmx conversion does not ask for Ghostscript')
 for kind, marker, end in [('ps', '} else if ([[myFileName pathExtension] isEqualToString:@"ps"]) {', '} else if  ([[myFileName pathExtension] isEqualToString:@"eps"]) {'), ('eps', '} else if  ([[myFileName pathExtension] isEqualToString:@"eps"]) {', '\n\t}\n')]:
     branch = branches[branches.index(marker) + len(marker):]
     branch = branch[:branch.index(end)]
-    assert branch.startswith('\n\t\tif (! [self ghostscriptIsAvailableAlsoIn: nil])\n\t\t\treturn;'), (kind, 'opening the file looks for Ghostscript first')
+    assert branch.startswith('\n\t\tif (! [self ghostscriptIsAvailableAlsoIn: nil path: taskPath])\n\t\t\treturn;'), (kind, 'opening the file looks for Ghostscript first')
 typeset = jobs[jobs.index('- (void) saveFinished:'):]
 start = typeset.index('[self startTask: self.texTask running: enginePath')
-assert '(theScript == kTypesetViaGhostScript) ? TSGhostscriptFoldersForCommand(enginePath, args) : nil;\n\t\t\tif ((ghostscriptFolders != nil) && ! [self ghostscriptIsAvailableAlsoIn: ghostscriptFolders])' in typeset[start - 400:start], 'Via DVI typesetting looks for Ghostscript first, also where the command looks'
+check = typeset[start - 600:start + 300]
+assert '(theScript == kTypesetViaGhostScript) ? TSGhostscriptFoldersForCommand(enginePath, args) : nil;' in check and \
+       'NSDictionary *typesetEnvironment = [self environmentForSubTask];' in check and \
+       '! [self ghostscriptIsAvailableAlsoIn: ghostscriptFolders path: [typesetEnvironment objectForKey:@"PATH"]]' in check and \
+       'usersOwnCommand:personalScriptCommand environment: typesetEnvironment]' in check, 'Via DVI typesetting looks for Ghostscript first, also where the command looks, in the PATH it gives the command'
+# A conversion makes one environment: the converter, the Ghostscript check and the task use the same PATH.
+assert convert.count('[self environmentForSubTask]') == 1 and 'NSString *taskPath = [environment objectForKey:@"PATH"];' in convert and \
+       '[self.texTask setEnvironment: environment];' in convert and convert.count('inPath:taskPath]') == 2, 'one PATH for each conversion'
 available = jobs[jobs.index('- (BOOL)ghostscriptIsAvailableAlsoIn:'):]
 available = available[:available.index('\n}\n')]
 assert 'path = [[[folders componentsJoinedByString:@":"] stringByAppendingString:@":"] stringByAppendingString:path];' in available and 'TSGhostscriptFoundInPath(path)' in available and \

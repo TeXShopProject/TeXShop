@@ -1,4 +1,5 @@
 #import "TSEnginePathDiscovery.h"
+#import "TSSearchPath.h"
 #import <fcntl.h>
 #import <signal.h>
 #import <unistd.h>
@@ -41,13 +42,7 @@
         if (clean.isAbsolutePath) [paths addObject:clean.stringByStandardizingPath];
     };
     // Read path_helper's inputs directly, without launching a shell or user startup scripts.
-    NSMutableArray *configFiles = [NSMutableArray arrayWithObject:@"/etc/paths"];
-    NSArray *names = [[NSFileManager.defaultManager contentsOfDirectoryAtPath:@"/etc/paths.d" error:NULL] sortedArrayUsingSelector:@selector(compare:)];
-    for (NSString *name in names) [configFiles addObject:[@"/etc/paths.d" stringByAppendingPathComponent:name]];
-    for (NSString *file in configFiles) {
-        NSString *contents = [NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding error:NULL];
-        for (NSString *line in [contents componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) add(line);
-    }
+    for (NSString *path in TSSystemPathFoldersOfThisMac()) add(path);
     for (NSString *path in [NSProcessInfo.processInfo.environment[@"PATH"] componentsSeparatedByString:@":"]) add(path);
     for (NSString *path in @[@"/Library/TeX/texbin", @"/Applications/TeXLive/Library/mactexaddons/bin"]) add(path);
     NSArray *roots = @[@"/Applications/TeXLive", @"/Applications/TeXLive/Library/texlive", @"/Applications/TeXLive/texlive", @"/usr/local/texlive", @"/opt/texlive"];

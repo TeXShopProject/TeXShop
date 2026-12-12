@@ -679,3 +679,25 @@
 "Enter the password of this PDF to print it." = "Voer het wachtwoord van deze pdf in om deze af te drukken.";
 "It is the password you entered to show the PDF." = "Dit is het wachtwoord dat je hebt ingevoerd om de pdf te tonen.";
 "Print" = "Druk af";
+
+/* A failed DVI conversion names the converter it used */
+"The conversion with %@ failed." = "De conversie met %@ is mislukt.";
+"Program used: %@" = "Gebruikt programma: %@";
+
+/* An external editor program (mate, othereditor) was not found */
+"%@ was not found." = "%@ is niet gevonden.";
+
+/* File › Convert TIFF: the alert about the pages that were not converted */
+"Some pages were not converted to PNG." = "Sommige pagina’s zijn niet naar PNG omgezet.";
+"It is not a regular file." = "Het is geen gewoon bestand.";
+"The file could not be read." = "Het bestand kan niet worden gelezen.";
+"It contains no image." = "Het bevat geen afbeelding.";
+"The image could not be read." = "De afbeelding kan niet worden gelezen.";
+"The PNG file could not be made." = "Het PNG-bestand kan niet worden aangemaakt.";
+"The image could not be converted." = "De afbeelding kan niet worden omgezet.";
+"The PNG file could not be written: %@" = "Het PNG-bestand kan niet worden geschreven: %@";
+"Something that is not a regular file has the name of the PNG file." = "Op de naam van het PNG-bestand staat iets dat geen gewoon bestand is.";
+"It would replace a selected TIFF file." = "Het zou een geselecteerd TIFF-bestand vervangen.";
+"A PNG file of the same name was already made in this conversion." = "Een PNG-bestand met dezelfde naam is bij deze conversie al aangemaakt.";
+"%@, page %ld" = "%@, blz. %ld";
+"%@ could not be checked: %@" = "%@ kan niet worden gecontroleerd: %@";

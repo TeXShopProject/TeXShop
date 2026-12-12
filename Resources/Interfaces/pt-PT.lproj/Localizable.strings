@@ -679,3 +679,25 @@
 "Enter the password of this PDF to print it." = "Introduza a palavra-passe deste PDF para o imprimir.";
 "It is the password you entered to show the PDF." = "É a palavra-passe que introduziu para mostrar o PDF.";
 "Print" = "Imprimir";
+
+/* A failed DVI conversion names the converter it used */
+"The conversion with %@ failed." = "A conversão com %@ falhou.";
+"Program used: %@" = "Programa utilizado: %@";
+
+/* An external editor program (mate, othereditor) was not found */
+"%@ was not found." = "%@ não foi encontrado.";
+
+/* File › Convert TIFF: the alert about the pages that were not converted */
+"Some pages were not converted to PNG." = "Algumas páginas não foram convertidas em PNG.";
+"It is not a regular file." = "Não é um ficheiro comum.";
+"The file could not be read." = "Não foi possível ler o ficheiro.";
+"It contains no image." = "Não contém nenhuma imagem.";
+"The image could not be read." = "Não foi possível ler a imagem.";
+"The PNG file could not be made." = "Não foi possível criar o ficheiro PNG.";
+"The image could not be converted." = "Não foi possível converter a imagem.";
+"The PNG file could not be written: %@" = "Não foi possível escrever o ficheiro PNG: %@";
+"Something that is not a regular file has the name of the PNG file." = "Há algo que não é um ficheiro comum com o nome do ficheiro PNG.";
+"It would replace a selected TIFF file." = "Substituiria um ficheiro TIFF selecionado.";
+"A PNG file of the same name was already made in this conversion." = "Um ficheiro PNG com o mesmo nome já foi criado nesta conversão.";
+"%@, page %ld" = "%@, página %ld";
+"%@ could not be checked: %@" = "Não foi possível verificar %@: %@";

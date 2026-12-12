@@ -53,6 +53,7 @@
 
 <h2>TIFF 파일</h2>
 <p>LaTeX는 TIFF 파일을 넣을 수 없습니다. 소스 윈도우가 활성화된 상태에서 파일 › TIFF 파일 변환을 선택하면, 문서의 폴더가 대화상자에 표시되며 TIFF 파일만 선택할 수 있습니다. 하나 이상을 선택하고 변환을 클릭하십시오. 각 파일이 같은 폴더에 같은 이름의 PNG 파일로 변환되며, TIFF 파일은 그대로 남습니다.</p>
+<p>여러 페이지로 된 TIFF 파일은 파일 안의 페이지 순서대로 번호를 붙여 페이지마다 PNG 파일이 됩니다: <code>diagram-0.png</code>, <code>diagram-1.png</code> 등. 회전하거나 뒤집어 저장된 페이지는 보이는 방향대로 기록됩니다. 이전 버전의 TeXShop은 이런 파일의 첫 페이지만 변환하거나 페이지 번호를 다르게 붙였습니다. 그때 만든 파일은 삭제되지 않으므로, 문서가 포함하는 이름을 확인하십시오. 변환할 수 없는 페이지는 경고에 표시됩니다.</p>
 
 <h2>DVI 경유 조판</h2>
 <p>pstricks 패키지처럼 PostScript 코드를 사용하는 문서는 DVI 경유 방식으로 조판하며, 이 방식은 기본적으로 dvips를 실행합니다. 이때 그림은 EPS 형식으로 넣으며, PDF, PNG, JPEG 파일은 사용할 수 없습니다. 이름이 “+ dvipdfmx”로 끝나는 엔진 프로파일도 DVI 경유로 조판하지만, dvips 대신 dvipdfmx를 실행합니다. 이 경우에는 <code>\usepackage[dvipdfmx]{graphicx}</code>로 PDF, PNG, JPEG 파일을 사용할 수 있습니다. <a href="basic_alternatetypeset.htm">대체 조판 방식</a>을 참조하십시오.</p>

@@ -53,6 +53,7 @@
 
 <h2>TIFF files</h2>
 <p>LaTeX cannot include TIFF files. Choose File › Convert TIFF while a source window is active: a dialog shows the folder of the document, where only TIFF files can be chosen. Select one or several and click Convert. Each one is converted to a PNG file of the same name in the same folder; the TIFF files are kept.</p>
+<p>A TIFF file with several pages becomes one PNG file per page, numbered in the order of the pages in the file: <code>diagram-0.png</code>, <code>diagram-1.png</code> and so on. A page stored turned or mirrored is written the way it is shown. Earlier versions of TeXShop converted only the first page of such a file, or numbered the pages differently; the files they made are not removed, so check the names that a document includes. Pages that cannot be converted are listed in an alert.</p>
 
 <h2>Typesetting via DVI</h2>
 <p>Documents that use PostScript code, for example with the pstricks package, are typeset with the Via DVI method, which runs dvips by default. Graphics are then included in EPS format; PDF, PNG and JPEG files cannot be used. The engine profiles whose names end in “+ dvipdfmx” also typeset Via DVI, but they run dvipdfmx instead of dvips; with <code>\usepackage[dvipdfmx]{graphicx}</code>, PDF, PNG and JPEG files can be used there. See <a href="basic_alternatetypeset.htm">Alternate Typesetting Mode</a>.</p>
