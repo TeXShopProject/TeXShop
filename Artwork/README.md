@@ -50,3 +50,23 @@ tracing dependencies.
 
 The Xcode target uses `TeXShop.icon` and the app-icon name `TeXShop`.
 Deploying the website and uploading the avatar are separate steps.
+
+# Toolbar images of the typeset buttons
+
+`ToolbarIcons/typeset-icons.tex` draws the images of the toolbar buttons that
+typeset with one engine or tool: plain TeX, LaTeX, BibTeX, MakeIndex, MetaPost
+and MetaFont. Each is a 32 × 32 pt PDF that keeps its vectors in
+`Resources/Images.xcassets`, with a second PDF for the dark appearance, so the
+buttons are sharp at every scale. The texts are in TeX Gyre Heros at one size,
+made smaller only where they would not fit; META POST and META FONT are in the
+bold of the font of their logos (`logobf10`). The letters are turned into
+outlines, so no font is embedded.
+
+Regenerate the image sets from the repository root:
+
+```sh
+python3 Artwork/ToolbarIcons/generate-toolbar-icons.py
+```
+
+It needs `lualatex` from TeX Live (with TeX Gyre Heros and mflogo) and `gs`
+on `PATH`.
