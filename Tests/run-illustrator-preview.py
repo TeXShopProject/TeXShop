@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""An Illustrator (.ai) file that holds PDF content is shown as a PDF; its original is never written.
+
+The production code runs verbatim in a stand-in document of a real NSDocumentController: deciding from
+what the file holds (the header %PDF- at the very start, then PDFKit reading it), reading it once with the
+model shown first, a restore that reads the document's own file, the original and the private clone
+protected against writes and removal (also through links, in either case, and in the folders that hold
+them), the save panels and the annotation saves that refuse them and let another name be chosen, and
+sharing the selection or the file itself, never a PDF of the same name beside it. Nothing appears on
+screen and no settings are read or written: the defaults are in memory.
+
+--mutations runs each mutation and expects a failure."""
+from pathlib import Path
+import subprocess, sys, tempfile
+from production_fragments import method, verify_embedded
+from source_tree import include_args
+
+root = Path(__file__).resolve().parents[1]
+document = (root / 'Sources/Document/TSDocument.m').read_text(encoding='utf-8')
+guard = (root / 'Sources/Preview/TSAnnotationGuard.m').read_text(encoding='utf-8')
+
+FUNCTIONS = ['static BOOL TSIsIllustratorPath(NSString *path)',
+             'static NSArray<NSString *> *TSIllustratorNamedComponents(NSURL *url)',
+             'static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSString *> *inner)']
+METHODS = ['- (BOOL) readIllustratorFileAtURL: (NSURL *)url openedURL: (NSURL *)openedURL error: (NSError **)outError',
+           '- (BOOL) isIllustratorPreview',
+           '+ (NSArray<NSURL *> *) illustratorProtectedURLs',
+           '+ (BOOL) illustratorProtectsURL: (NSURL *)url',
+           '- (TSDocument *)sharedPreviewDocument',
+           '- (BOOL)canSharePreview',
+           '+ (NSArray *)illustratorShareItemsOfDocument:(TSDocument *)shared view:(MyPDFKitView *)view',
+           '- (BOOL) documentIsPDF',
+           '- (NSString *)externalPDFPath\n{',
+           '+ (BOOL) isIllustratorPath: (NSString *)path',
+           '- (BOOL) readIllustratorFileOpenedAtURL: (NSURL *)absoluteURL result: (BOOL *)result error: (NSError **)outError',
+           '- (BOOL) illustratorAllowsWriteToURL: (NSURL *)url error: (NSError **)error']
+PANEL = '- (BOOL)panel:(id)sender validateURL:(NSURL *)url error:(NSError **)outError'
+
+PROGRAM = r'''
+#import <Cocoa/Cocoa.h>
+#import <CommonCrypto/CommonDigest.h>
+#import "TestAppKitIsolation.h"
+#import "TSAnnotationGuard.h"
+#import "TSExternalPDFReload.h"
+#define SUD [NSUserDefaults standardUserDefaults]
+static NSString *const PdfFileRefreshKey = @"PdfFileRefresh";
+static int failures;
+#define CHECK(c, m) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, m); failures++; } } while (0)
+
+// The encodings the Open panel chose: each opening takes the choice for its URL.
+@interface TSDocumentController : NSDocumentController
+@property NSMutableArray<NSString *> *taken;
+- (BOOL)takeEncoding:(NSStringEncoding *)encoding chosenForURL:(NSURL *)url;
+@end
+@implementation TSDocumentController
+- (BOOL)takeEncoding:(NSStringEncoding *)encoding chosenForURL:(NSURL *)url
+{
+    if (!self.taken) self.taken = [NSMutableArray array];
+    [self.taken addObject:url.path.lastPathComponent];
+    return NO;
+}
+@end
+
+// The Preview: its PDF and its selection, as MyPDFKitView gives them.
+@interface MyPDFKitView : NSObject
+@property PDFDocument *document;
+@property BOOL selected;
+@property NSData *selectionData;
+@property NSRect bounds;
+@end
+@implementation MyPDFKitView
+- (BOOL)hasSelectionToShare { return self.selected; }
+- (NSData *)PDFImageDataFromSelection { return self.selectionData; }
+@end
+
+FUNCTIONS
+
+@interface TSDocument : NSDocument {
+@public
+    BOOL _illustratorPreview, fileIsTex;
+    PDFDocument *_illustratorModel;
+    NSString *_illustratorSignature, *_illustratorChangeTime;
+}
+@property MyPDFKitView *myPDFKitView;
+@property (weak) TSDocument *rootDocument;
+@property BOOL readAsSource;
+@end
+@implementation TSDocument
+- (instancetype)init { if ((self = [super init])) fileIsTex = YES; return self; }
+- (MyPDFKitView *)pdfKitView { return self.myPDFKitView; }
+- (BOOL)readFromURL:(NSURL *)absoluteURL ofType:(NSString *)typeName error:(NSError **)outError
+{
+READ
+	self.readAsSource = YES;
+	return YES;
+}
+METHODS
+@end
+
+@interface TSIllustratorSavePanelGuard : NSObject <NSOpenSavePanelDelegate>
+@end
+@implementation TSIllustratorSavePanelGuard
+PANEL
+@end
+
+// The user of the save panel of the annotations: files chosen in order.
+@interface User : NSObject <TSAnnotationGuardUI>
+@property NSMutableArray *choices;
+@property NSUInteger forbidden, protectedTold, failed;
+@end
+@implementation User
+- (TSAnnotationAnswer)askToSaveAnnotationsOf:(NSString *)name cancellable:(BOOL)cancellable { return TSAnnotationAnswerSave; }
+- (NSURL *)chooseURLWithName:(NSString *)name inDirectory:(NSURL *)directory
+{
+    id c = self.choices.firstObject; if (c) [self.choices removeObjectAtIndex:0];
+    return c;
+}
+- (void)reportForbiddenURL:(NSURL *)url { self.forbidden++; }
+- (void)reportFailureToWriteURL:(NSURL *)url { self.failed++; }
+- (void)reportProtectedURL:(NSURL *)url { self.protectedTold++; }
+@end
+// One that cannot tell the reason: told as a forbidden file.
+@interface OlderUser : User
+@end
+@implementation OlderUser
+- (BOOL)respondsToSelector:(SEL)s { return s == @selector(reportProtectedURL:) ? NO : [super respondsToSelector:s]; }
+@end
+
+static NSString *dir;
+static NSURL *U(NSString *name) { return [NSURL fileURLWithPath:[dir stringByAppendingPathComponent:name]]; }
+static void WritePDF(NSString *name, NSUInteger pages)
+{
+    PDFDocument *pdf = [PDFDocument new];
+    for (NSUInteger i = 0; i < pages; i++) {
+        NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(60 + i, 80)];
+        [image lockFocus]; [[NSColor blackColor] set]; NSRectFill(NSMakeRect(5, 5, 10, 10)); [image unlockFocus];
+        [pdf insertPage:[[PDFPage alloc] initWithImage:image] atIndex:i];
+    }
+    CHECK([pdf.dataRepresentation writeToURL:U(name) atomically:YES], "write PDF");
+}
+static void WriteBytes(NSString *name, NSString *text) { [[text dataUsingEncoding:NSASCIIStringEncoding] writeToURL:U(name) atomically:YES]; }
+static NSString *Digest(NSURL *url)
+{
+    NSData *d = [NSData dataWithContentsOfURL:url]; unsigned char h[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(d.bytes, (CC_LONG)d.length, h);
+    NSMutableString *s = [NSMutableString string]; for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) [s appendFormat:@"%02x", h[i]];
+    return s;
+}
+static TSDocument *Open(NSString *name, NSError **error)
+{
+    return [[TSDocument alloc] initWithContentsOfURL:U(name) ofType:@"public.data" error:error];
+}
+
+static void TestDecision(void)
+{
+    TSDocumentController *controller = (TSDocumentController *)[TSDocumentController sharedDocumentController];
+    [SUD setBool:NO forKey:PdfFileRefreshKey];
+    WritePDF(@"figure.ai", 2);
+    WritePDF(@"figure.pdf", 5);
+    controller.taken = nil;
+    NSError *error = nil;
+    TSDocument *doc = Open(@"figure.ai", &error);
+    CHECK(doc && doc.isIllustratorPreview && !doc.readAsSource, "a PDF-compatible .ai is shown as a PDF, not read as a source");
+    CHECK(doc->_illustratorModel.pageCount == 2, "the PDF read from the file itself is the one shown, not the PDF beside it");
+    CHECK(doc->_illustratorSignature.length > 0, "the file state it was read in is kept");
+    CHECK(TSExternalPDFCloneURL(doc->_illustratorModel) == nil, "without file checks the file itself is read, as for a PDF");
+    CHECK([controller.taken containsObject:@"figure.ai"], "an encoding chosen in the Open panel is taken and not kept for another document");
+    doc->fileIsTex = NO;
+    CHECK([doc documentIsPDF], "it counts as a PDF document");
+    CHECK([[doc externalPDFPath] isEqualToString:U(@"figure.ai").path], "the file followed is the .ai itself");
+
+    // Read again (a revert): the PDF shown stays, even when the file no longer reads.
+    PDFDocument *shown = doc->_illustratorModel;
+    WriteBytes(@"figure.ai", @"%!PS-Adobe-3.0 no longer a PDF");
+    CHECK([doc readFromURL:U(@"figure.ai") ofType:@"public.data" error:NULL] && doc->_illustratorModel == shown, "reading again keeps the PDF shown");
+
+    WritePDF(@"UPPER.AI", 1);
+    CHECK(Open(@"UPPER.AI", NULL).isIllustratorPreview, "the extension is told in either case");
+
+    error = nil;
+    WriteBytes(@"postscript.ai", @"%!PS-Adobe-3.0 EPSF-3.0\n%%Creator: Adobe Illustrator\n");
+    CHECK(Open(@"postscript.ai", &error) == nil, "an .ai without PDF content is not opened");
+    CHECK(error.code == NSFileReadCorruptFileError && [error.localizedDescription containsString:@"postscript.ai"] &&
+          error.localizedRecoverySuggestion.length > 0, "it is told why, with what to check in Illustrator");
+    NSString *notPDF = error.localizedDescription;
+
+    error = nil;
+    WriteBytes(@"broken.ai", @"%PDF-1.7\nthis is not a PDF at all\n");
+    CHECK(Open(@"broken.ai", &error) == nil && error.code == NSFileReadCorruptFileError, "a header without a readable PDF is not opened");
+    CHECK(![error.localizedDescription isEqualToString:notPDF] && [error.localizedDescription containsString:@"broken.ai"], "and is told apart from one without PDF content");
+
+    WritePDF(@"shifted.pdf", 1);
+    NSMutableData *shifted = [NSMutableData dataWithBytes:" " length:1];
+    [shifted appendData:[NSData dataWithContentsOfURL:U(@"shifted.pdf")]];
+    [shifted writeToURL:U(@"shifted.ai") atomically:YES];
+    CHECK(Open(@"shifted.ai", NULL) == nil, "the header is looked for at the very start only");
+
+    error = nil;
+    CHECK(Open(@"missing.ai", &error) == nil, "a missing file is not opened");
+    NSError *underlying = error.userInfo[NSUnderlyingErrorKey];
+    CHECK([underlying.domain isEqualToString:NSPOSIXErrorDomain] && underlying.code == ENOENT, "with the error of the file system");
+
+    WritePDF(@"template.ait", 1);
+    TSDocument *template = Open(@"template.ait", NULL);
+    CHECK(template && !template.isIllustratorPreview && template.readAsSource, "an Illustrator template is not taken for one");
+
+    [SUD setBool:YES forKey:PdfFileRefreshKey];
+    WritePDF(@"checked.ai", 3);
+    TSDocument *checked = Open(@"checked.ai", NULL);
+    CHECK(checked.isIllustratorPreview && checked->_illustratorModel.pageCount == 3, "with file checks it is read as well");
+    CHECK(TSExternalPDFCloneURL(checked->_illustratorModel) != nil, "from a private clone, as a PDF opened by itself is");
+    [SUD setBool:NO forKey:PdfFileRefreshKey];
+
+    // AppKit restores a document from another file: its own file is read.
+    WritePDF(@"restored.ai", 4);
+    WriteBytes(@"restored copy.ai", @"%!PS-Adobe-3.0 an autosaved copy");
+    controller.taken = nil;
+    error = nil;
+    TSDocument *restored = [[TSDocument alloc] initForURL:U(@"restored.ai") withContentsOfURL:U(@"restored copy.ai") ofType:@"public.data" error:&error];
+    CHECK(restored.isIllustratorPreview && restored->_illustratorModel.pageCount == 4, "a restored Illustrator file reads its own file");
+    CHECK([restored.fileURL.path isEqualToString:U(@"restored.ai").path], "and stays the document of its own file");
+    CHECK([controller.taken containsObject:@"restored.ai"] && [controller.taken containsObject:@"restored copy.ai"], "no encoding is kept for either URL");
+}
+
+static void TestProtection(void)
+{
+    NSDocumentController *controller = [NSDocumentController sharedDocumentController];
+    for (NSDocument *d in [controller.documents copy]) [controller removeDocument:d];
+    NSFileManager *fm = NSFileManager.defaultManager;
+    [fm createDirectoryAtPath:[dir stringByAppendingPathComponent:@"art"] withIntermediateDirectories:YES attributes:nil error:NULL];
+    WritePDF(@"art/drawing.ai", 1);
+    WritePDF(@"other.pdf", 1);
+    [fm createSymbolicLinkAtPath:[dir stringByAppendingPathComponent:@"link.pdf"] withDestinationPath:[dir stringByAppendingPathComponent:@"art/drawing.ai"] error:NULL];
+    [fm createSymbolicLinkAtPath:[dir stringByAppendingPathComponent:@"artlink"] withDestinationPath:[dir stringByAppendingPathComponent:@"art"] error:NULL];
+    [SUD setBool:YES forKey:PdfFileRefreshKey];
+    TSDocument *drawing = Open(@"art/drawing.ai", NULL);
+    [SUD setBool:NO forKey:PdfFileRefreshKey];
+    TSDocument *plain = Open(@"other.pdf", NULL);
+    [controller addDocument:drawing];
+    [controller addDocument:plain];
+    NSURL *original = U(@"art/drawing.ai");
+    NSURL *clone = TSExternalPDFCloneURL(drawing->_illustratorModel);
+    NSString *before = Digest(original);
+
+    NSArray<NSURL *> *protectedURLs = [TSDocument illustratorProtectedURLs];
+    CHECK(protectedURLs.count == 2 && clone && [protectedURLs containsObject:clone], "the original and its private clone are protected");
+    CHECK([TSDocument illustratorProtectsURL:original], "the original");
+    CHECK([TSDocument illustratorProtectsURL:clone], "the clone it is read from");
+    CHECK([TSDocument illustratorProtectsURL:U(@"ART/Drawing.AI")], "in another case of the name");
+    CHECK([TSDocument illustratorProtectsURL:U(@"link.pdf")], "through a link named .pdf");
+    CHECK([TSDocument illustratorProtectsURL:U(@"art")], "the folder that holds it");
+    CHECK([TSDocument illustratorProtectsURL:U(@"artlink")], "a link to that folder");
+    CHECK([TSDocument illustratorProtectsURL:[NSURL fileURLWithPath:dir]], "any folder above it");
+    CHECK(![TSDocument illustratorProtectsURL:U(@"other.pdf")], "not a PDF opened by itself");
+    CHECK(![TSDocument illustratorProtectsURL:U(@"art/drawing-Annotated.pdf")], "not another file beside it");
+
+    // Trash Aux keeps them (TSAnnotationFilterProtected is given the protected files).
+    NSArray<NSString *> *kept = nil;
+    NSArray<NSString *> *candidates = @[original.path, U(@"art").path, U(@"other.pdf").path];
+    CHECK(TSAnnotationFilterProtected(candidates, protectedURLs, &kept) && [kept isEqual:@[U(@"other.pdf").path]], "aux files that are or hold them stay");
+
+    // A save panel asks for another name.
+    TSIllustratorSavePanelGuard *panelGuard = [TSIllustratorSavePanelGuard new];
+    NSError *error = nil;
+    CHECK(![panelGuard panel:nil validateURL:U(@"link.pdf") error:&error] && [error.localizedDescription containsString:@"link.pdf"], "a save panel refuses it, with the reason");
+    CHECK([panelGuard panel:nil validateURL:U(@"art/selection.png") error:NULL], "and takes another name");
+
+    // Annotations saved: the original is refused, another name is then written.
+    PDFDocument *model = [[PDFDocument alloc] initWithURL:U(@"other.pdf")];
+    TSAnnotationNoteEdit(model);
+    TSAnnotationSaveTarget *target = [TSAnnotationSaveTarget new];
+    target.isProtected = ^BOOL(NSURL *url) { return [TSDocument illustratorProtectsURL:url]; };
+    User *user = [User new];
+    user.choices = [@[original, U(@"annotated.pdf")] mutableCopy];
+    TSAnnotationGuardResult result = TSAnnotationGuardRun(model, TSAnnotationTokenClose, YES, target, user);
+    CHECK(result == TSAnnotationGuardContinue && user.protectedTold == 1 && user.forbidden == 0, "annotations are not saved over the original, and it is told why");
+    CHECK([target.savedURL isEqual:U(@"annotated.pdf")] && [fm fileExistsAtPath:U(@"annotated.pdf").path], "another name chosen is written");
+    TSAnnotationNoteEdit(model);
+    OlderUser *older = [OlderUser new];
+    older.choices = [@[U(@"link.pdf")] mutableCopy];
+    result = TSAnnotationGuardRun(model, TSAnnotationTokenQuit, YES, target, older);
+    CHECK(result == TSAnnotationGuardCancelled && older.forbidden == 1, "told as a forbidden file where the reason cannot be told");
+    CHECK([Digest(original) isEqualToString:before], "the original is unchanged");
+
+    // Saving: the Illustrator document never writes; no document writes over the original or its folder.
+    error = nil;
+    CHECK(![drawing illustratorAllowsWriteToURL:U(@"art/copy.tex") error:&error] && error.code == NSFileWriteNoPermissionError, "an Illustrator document saves nowhere");
+    CHECK(![plain illustratorAllowsWriteToURL:U(@"link.pdf") error:NULL] && ![plain illustratorAllowsWriteToURL:U(@"art") error:NULL], "no document saves over the original or its folder");
+    CHECK([plain illustratorAllowsWriteToURL:U(@"elsewhere.tex") error:NULL], "other places are saved to");
+    CHECK([TSDocument isIllustratorPath:@"/x/A.Ai"] && ![TSDocument isIllustratorPath:@"/x/a.ait"], "the name tells an Illustrator file");
+
+    // A moved original is protected where it is now.
+    NSURL *moved = U(@"art/drawing.pdf");
+    CHECK([fm moveItemAtURL:original toURL:moved error:NULL], "move the original");
+    drawing.fileURL = moved;
+    CHECK([TSDocument illustratorProtectsURL:moved] && ![TSDocument illustratorProtectsURL:original], "protection follows the file");
+
+    // A document that is not an Illustrator file protects nothing.
+    [controller removeDocument:drawing];
+    CHECK([TSDocument illustratorProtectedURLs].count == 0 && ![TSDocument illustratorProtectsURL:moved], "closed, nothing is protected");
+    [controller removeDocument:plain];
+}
+
+static void TestSharing(void)
+{
+    WritePDF(@"share.ai", 1);
+    WritePDF(@"share.pdf", 3);
+    TSDocument *doc = Open(@"share.ai", NULL);
+    MyPDFKitView *view = [MyPDFKitView new];
+    view.document = doc->_illustratorModel;
+    doc.myPDFKitView = view;
+    CHECK([doc canSharePreview], "without a selection the file itself can be shared");
+    NSArray *items = [TSDocument illustratorShareItemsOfDocument:doc view:view];
+    CHECK(items.count == 1 && [items.firstObject isEqual:U(@"share.ai")], "it is the .ai itself, not the PDF of the same name beside it");
+
+    view.selected = YES;
+    PDFDocument *page = [[PDFDocument alloc] initWithURL:U(@"share.pdf")];
+    view.selectionData = [[page pageAtIndex:0] dataRepresentation];
+    items = [TSDocument illustratorShareItemsOfDocument:doc view:view];
+    CHECK(items.count == 1 && [items.firstObject isKindOfClass:[NSImage class]], "a selection is shared as its image");
+    view.selectionData = nil;
+    CHECK([TSDocument illustratorShareItemsOfDocument:doc view:view] == nil, "a selection without an image shares nothing, not the whole file");
+
+    TSDocument *chapter = Open(@"other.pdf", NULL);
+    chapter.rootDocument = doc;
+    view.selected = NO;
+    [NSFileManager.defaultManager removeItemAtURL:U(@"share.ai") error:NULL];
+    CHECK(![doc canSharePreview] && ![chapter canSharePreview], "a missing file is not shared, also from a document whose root it is");
+    CHECK([TSDocument illustratorShareItemsOfDocument:doc view:view] == nil, "nothing to share");
+    TSDocument *tex = [TSDocument new];
+    CHECK([tex canSharePreview], "other documents share as they always have");
+}
+
+int main(int argc, char **argv) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    dir = [[NSString stringWithUTF8String:argv[1]] stringByResolvingSymlinksInPath];
+    [TSDocumentController sharedDocumentController];
+    CHECK([[NSDocumentController sharedDocumentController] isKindOfClass:[TSDocumentController class]], "the controller of the test");
+    TestDecision();
+    TestProtection();
+    TestSharing();
+    if (failures) return 1;
+    printf("PASS: Illustrator files with PDF content are shown as PDFs, their originals are kept and shared as they are\n");
+} return 0; }
+'''
+
+
+def build(doc_text, guard_text):
+    functions = [method(doc_text, f) for f in FUNCTIONS]
+    methods = [method(doc_text, m) for m in METHODS]
+    panel = method(doc_text, PANEL)
+    start = doc_text.index('\tBOOL illustratorRead;\n')
+    end = doc_text.index('return illustratorRead;\n', start) + len('return illustratorRead;\n')
+    read = doc_text[start:end]
+    assert doc_text.count(read) == 1
+    program = (PROGRAM.replace('FUNCTIONS', '\n'.join(functions))
+               .replace('METHODS', '\n'.join(methods)).replace('PANEL', panel).replace('READ\n', read))
+    fragments = [(f, doc_text, t) for f, t in zip(FUNCTIONS, functions)] + [(m, doc_text, t) for m, t in zip(METHODS, methods)]
+    fragments += [(PANEL, doc_text, panel), ('readFromURL: the Illustrator decision', doc_text, read)]
+    return program, fragments
+
+
+def run(doc_text, guard_text, label):
+    program, fragments = build(doc_text, guard_text)
+    with tempfile.TemporaryDirectory(prefix='texshop-illustrator-') as tmp:
+        tmp = Path(tmp)
+        (tmp / 'test.m').write_text(program, encoding='utf-8')
+        (tmp / 'TSAnnotationGuard.m').write_text(guard_text, encoding='utf-8')
+        (tmp / 'files').mkdir()
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-I', str(root / 'Tests'),
+                        *include_args(root), str(tmp / 'test.m'), str(tmp / 'TSAnnotationGuard.m'),
+                        str(root / 'Sources/Preview/TSExternalPDFSnapshot.m'), '-o', str(tmp / 'test')], check=True)
+        if label == 'production':
+            verify_embedded(program, fragments)
+        return subprocess.run([str(tmp / 'test'), str(tmp / 'files')], capture_output=True, text=True, timeout=120)
+
+
+result = run(document, guard, 'production')
+print(result.stdout, end='')
+if result.returncode:
+    print(result.stderr, end='')
+    raise SystemExit('FAIL: Illustrator files shown as PDFs')
+
+if '--mutations' in sys.argv:
+    D, G = 'document', 'guard'
+    mutations = {
+        'any header': (D, 'if (length < sizeof(head) || memcmp(head, "%PDF-", sizeof(head)) != 0) {', 'if (length < sizeof(head)) {'),
+        'the PDF beside it followed': (D, 'if ([path.pathExtension.lowercaseString isEqualToString:@"pdf"] || [self isIllustratorPreview]) return path;',
+                                       'if ([path.pathExtension.lowercaseString isEqualToString:@"pdf"]) return path;'),
+        'annotations over the original': (G, '                    if (target.isProtected && target.isProtected(url)) {', '                    if (NO) {'),
+        'the restored copy read': (D, '	NSURL *illustratorURL = [self fileURL] ?: absoluteURL;',
+                                   '	NSURL *illustratorURL = absoluteURL;'),
+        'folders not held': (D, '		if (TSAnnotationSameFile(url, file) || TSAnnotationDirectoryHoldsFile(url, file))\n			return YES;\n		if (TSIllustratorComponentsHold',
+                             '		if (TSAnnotationSameFile(url, file))\n			return YES;\n		if (NO && TSIllustratorComponentsHold'),
+        'whole file for a selection': (D, '        if (rep == nil)\n            return nil;', '        if (rep == nil)\n            return @[shared.fileURL];'),
+    }
+    texts = {D: document, G: guard}
+    failed = []
+    for name, (which, old, new) in mutations.items():
+        assert texts[which].count(old) == 1, name
+        changed = dict(texts); changed[which] = texts[which].replace(old, new)
+        # The fragments are taken from the mutated text, so the mutation reaches the harness.
+        r = run(changed[D], changed[G], name)
+        if r.returncode == 0:
+            failed.append(name)
+        print(('caught' if r.returncode else 'MISSED') + ': ' + name)
+    if failed:
+        raise SystemExit('FAIL: mutations not caught: ' + ', '.join(failed))

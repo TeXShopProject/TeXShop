@@ -121,6 +121,13 @@ CONSTANTS
 @interface TSDocument : NSObject <NSToolbarDelegate>
 @property PreviewWindow *pdfKitWindow;
 @end
+// The Share item is tested by run-illustrator-preview.py.
+@interface TSDocument (ShareStandIn)
+- (BOOL)canSharePreview;
+@end
+@implementation TSDocument (ShareStandIn)
+- (BOOL)canSharePreview { return YES; }
+@end
 ITEM_CLASS
 @implementation TSDocument
 METHODS

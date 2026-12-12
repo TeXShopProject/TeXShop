@@ -404,6 +404,10 @@ enum RootCommand
 	NSStringEncoding    _savingOwnTextEncoding;	// the encoding it is being written in
 	BOOL                _duplicating;	// writing the copy for Duplicate
 	BOOL                _hasReadSource;
+	BOOL                _illustratorPreview;	// a PDF-compatible Illustrator file shown as a PDF, decided once when it is read
+	PDFDocument         *_illustratorModel;	// the PDF read to decide it, shown first
+	NSString            *_illustratorSignature;	// the file state it was read in
+	NSString            *_illustratorChangeTime;
 	NSInteger           _sourceByteOrderMark;	// TSByteOrderMark of the file when it was read
 	NSStringEncoding    _sourceMarkEncoding;	// the encoding it was read in
 	NSInteger           _lineEndingNotice;		// line endings converted to LF when the file was read
@@ -809,6 +813,19 @@ enum RootCommand
 - (void) refreshConsoleTitle;
 - (void) showImageTitleForPath: (NSString *)path;
 - (BOOL) documentIsPDF;
+// A PDF-compatible Illustrator (.ai) file opened by itself and shown as a PDF.
+- (BOOL) isIllustratorPreview;
+// Whether a file is named as an Illustrator file: the extension ai, in either case.
++ (BOOL) isIllustratorPath: (NSString *)path;
+// The files TeXShop must not write or delete while Illustrator files are shown as PDFs: the
+// originals and the private clones they are read from.
++ (NSArray<NSURL *> *) illustratorProtectedURLs;
+// Whether the file or folder at the URL is, or holds, one of them.
++ (BOOL) illustratorProtectsURL: (NSURL *)url;
+// Tells that a file chosen to be written is one of them. Modal.
++ (void) reportIllustratorProtectedURL: (NSURL *)url;
+// A save panel delegate that refuses them, so another name is chosen.
++ (id<NSOpenSavePanelDelegate>) illustratorSavePanelGuard;
 // - (void) openStyleFile: (id)sender; // added by Terada
 - (void) setAutoCompleting:(BOOL)flag; // added by Terada
 - (IBAction) showCharacterInfo:(id)sender; // added by Terada
@@ -930,6 +947,7 @@ enum RootCommand
 - (BOOL)skipTextWindow;
 - (void)doShareSource:(id)sender;
 - (void)doSharePreview:(id)sender;
+- (BOOL)canSharePreview;
 - (void)fixUpLabels:(id)sender;
 - (void)setupTextView:(NSTextView *)aTextView;
 - (NSPopUpButton *)programButton;

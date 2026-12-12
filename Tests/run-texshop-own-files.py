@@ -177,6 +177,7 @@ static NSData *TSSourceFingerprint(NSData *data) { return data; }
 @end
 HELPERS
 @implementation TSDocument
+#include "IllustratorPreviewStandIns.inc"
 + (BOOL)autosavesInPlace { return NO; }
 + (NSArray *)writableTypes { return @[@"public.plain-text"]; }
 - (void)watchFile:(NSString *)path {}

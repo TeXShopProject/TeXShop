@@ -1234,6 +1234,9 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     NSRect          tempSyncRect;
     
     
+    // An Illustrator file shown as a PDF neither starts nor receives a sync.
+    if ([self isIllustratorPreview])
+        return NO;
     if (self.useConTeXtSyncParser)
         return [self doPreviewSyncTeXWithFilenameConTeXt:fileName andLine:line andCharacterIndex:idx andTextView:aTextView];
     
@@ -1810,6 +1813,9 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     NSInteger       theindex;
     
     
+    // An Illustrator file shown as a PDF neither starts nor receives a sync, nor sends one to an editor.
+    if ([self isIllustratorPreview])
+        return;
     if (self.useConTeXtSyncParser)
     {
  //       NSLog(@"using ConTeXt Sync Parwer for External");

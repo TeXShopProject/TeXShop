@@ -3513,6 +3513,8 @@ failed. If you change the code below, be sure to test carefully!
 	[imageTypePopup selectItemAtIndex: itemIndex];
 	[self chooseExportImageType: imageTypePopup]; // this sets up required type
 	[savePanel setCanSelectHiddenExtension: YES];
+    // An Illustrator file shown as a PDF is never written: another name is chosen.
+    savePanel.delegate = [TSDocument illustratorSavePanelGuard];
     
     //	[savePanel beginSheetForDirectory:nil file:nil
     //		modalForWindow:[self window] modalDelegate:self
@@ -3531,7 +3533,9 @@ failed. If you change the code below, be sure to test carefully!
                                   [pictData appendData: data];
                                   data = pictData;
                               }
-                              if (data)
+                              if (data && [TSDocument illustratorProtectsURL: [savePanel URL]])
+                                  [TSDocument reportIllustratorProtectedURL: [savePanel URL]];
+                              else if (data)
                                   [data writeToFile:[[savePanel URL] path] atomically:YES];
                               else
                                   NSRunAlertPanel(@"Error", @"failed to save selection to the file.", nil, nil, nil);

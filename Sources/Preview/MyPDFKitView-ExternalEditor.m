@@ -162,6 +162,8 @@
   //  if ( (self.myDocument.syncMethod == 0) && (! [SUD boolForKey: TextMateSyncKey]) && (! [SUD boolForKey: OtherEditorSyncKey]))
   //      return;
     
+    if ([self.myDocument isIllustratorPreview])
+        return;
     NSPoint windowPosition = thePoint;
     NSPoint kitPosition = [self convertPoint: windowPosition fromView:nil];
     PDFPage *thePage = [self pageForPoint: kitPosition nearest:YES];

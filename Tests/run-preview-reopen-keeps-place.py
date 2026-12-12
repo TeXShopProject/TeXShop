@@ -100,6 +100,8 @@ program = r'''
 @property NSInteger externalPDFGeneration, accepted;
 @property (strong) NSURL *fileURL;
 @property BOOL documentIsPDF, readingShowsPDF, annotationPDFUpdatePending;
+// Illustrator files shown as PDFs are tested by run-illustrator-preview.py.
+@property (getter=isIllustratorPreview) BOOL illustratorPreview;
 @property NSInteger reloads;
 @end
 

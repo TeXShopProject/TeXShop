@@ -446,6 +446,7 @@ static NSStringEncoding gUnmarked;
 - (void)readNumberingCorrectionFromData:(NSData *)data;
 @end
 @implementation TSDocument
+#include "IllustratorPreviewStandIns.inc"
 + (BOOL)autosavesInPlace { return NO; }
 + (NSArray *)readableTypes { return @[@"public.plain-text"]; }
 + (NSArray *)writableTypes { return @[@"public.plain-text"]; }

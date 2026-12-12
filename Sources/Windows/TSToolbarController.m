@@ -168,6 +168,34 @@ static NSString*    kHtmlSearchTID              = @"HtmlSearch";
 @property (weak) TSDocument *document;
 @end
 
+// The Share item of the Preview: its button is enabled while there is something to share
+// (TSDocument canSharePreview). The document is the target of the button.
+@interface TSSharePreviewToolbarItem : NSToolbarItem
+@end
+
+@implementation TSSharePreviewToolbarItem
+- (void)validate
+{
+    NSControl *control = (NSControl *)self.view;
+    if (! [control isKindOfClass: [NSControl class]])
+        return;
+    TSDocument *document = [control.target isKindOfClass: [TSDocument class]] ? control.target : nil;
+    control.enabled = document == nil || [document canSharePreview];
+}
+
+// The item made as the others are, in this class.
++ (instancetype)itemLike:(NSToolbarItem *)made
+{
+    TSSharePreviewToolbarItem *item = [[self alloc] initWithItemIdentifier: made.itemIdentifier];
+    item.label = made.label;
+    item.paletteLabel = made.paletteLabel;
+    item.toolTip = made.toolTip;
+    item.bordered = made.isBordered;
+    item.view = made.view;
+    return item;
+}
+@end
+
 @implementation TSBackForwardToolbarItem
 - (instancetype)initWithItemIdentifier:(NSToolbarItemIdentifier)itemIdentifier
 {
@@ -1234,7 +1262,7 @@ static NSToolbarItem *TSSplitItemNamedForWindow(NSToolbarItem *item, NSToolbar *
         [shareButtonEE sendActionOn:NSEventMaskLeftMouseDown];
         [shareButtonEE setTarget: self];
         [shareButtonEE setAction:@selector(doSharePreview:)];
-        toolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:shareButtonEE];
+        toolbarItem = [TSSharePreviewToolbarItem itemLike: [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:shareButtonEE]];
         menuFormRep = [[NSMenuItem alloc] init];
         [menuFormRep setTitle: [toolbarItem label]];
         [menuFormRep setTarget: self];

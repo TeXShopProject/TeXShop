@@ -59,6 +59,7 @@ static void TSRecordOwnTextFileKind(NSURL *url, TSOwnTextFileKind kind) {}
 - (void)reReadCommandCompletionData;
 @end
 @implementation TSDocument
+#include "IllustratorPreviewStandIns.inc"
 - (void)takeOwnTextFileKindOfURL:(NSURL *)url {}
 // The encoding setter has its own test (run-encoding-reinterpret.py).
 - (void)takeEncoding:(NSStringEncoding)encoding {_encoding=_tempencoding=encoding;}
@@ -180,7 +181,7 @@ with tempfile.TemporaryDirectory(prefix='ts-continuous-watch-') as td:
     p = Path(td)
     (p/'test.m').write_text(program.replace('WATCH',watch_methods).replace('REVERT',revert_method))
     (p/'writer.py').write_text(writer)
-    subprocess.run(['xcrun','clang','-fobjc-arc','-framework','Cocoa',*include_args(root), str(p/'test.m'),str(root/'Sources/Document/TSFileChangeMonitor.m'),'-o',str(p/'test')],check=True)
+    subprocess.run(['xcrun','clang','-fobjc-arc','-framework','Cocoa','-I',str(root/'Tests'),*include_args(root), str(p/'test.m'),str(root/'Sources/Document/TSFileChangeMonitor.m'),'-o',str(p/'test')],check=True)
     import sys
     for mode in ['initial','preserved','atomic','dirty','replacing','missing','siblings','chunks','retry','retarget','parent','preview-only','large-idle','stop','lifetime']:
         directory=p/mode;directory.mkdir()

@@ -120,6 +120,7 @@ READABLE
 @end
 @implementation Part
 - (void)reShowWithPath:(NSString *)path { self.shownPath = path; }
+- (void)reShowWithDocument:(PDFDocument *)document { self.document = document; }
 - (void)prepareSecond {}
 - (void)reShowForSecond {}
 @end
@@ -145,7 +146,7 @@ REQUESTCLASS
     NSMutableArray<NSURL *> *_annotationRescueURLs;
     NSURL *_annotationSaveURL, *_annotationExportURL;
     NSUInteger typesetRequest;
-    BOOL _annotationPDFUpdatePending, _pdfRefreshTryAgain, PDFfromKit, _externalEditor;
+    BOOL _annotationPDFUpdatePending, _pdfRefreshTryAgain, PDFfromKit, _externalEditor, _illustratorPreview;
     BOOL taskDone, useTempEngine, fromMenu, startRefused;
     BOOL _trashAUXForNextRequest, _trashAUXNextPDF, _trashAUXPDF, _typesetMayAskNext, _typesetMayAsk;
     NSUInteger _trashAUXRequest;
@@ -172,6 +173,11 @@ REQUESTCLASS
 - (void)allocateSyncScannerOld { self.syncScans += 100; }
 - (BOOL)annotationsLetTypesetStart { return !startRefused; }
 - (void)fillLogWindowIfVisible {}
+// Illustrator files shown as PDFs are tested by run-illustrator-preview.py.
+- (PDFDocument *)readIllustratorPDFAtPath:(NSString *)path signature:(NSString **)signature changeTime:(NSString **)changeTime { abort(); }
+- (void)notePDFLoadedAtPath:(NSString *)path signature:(NSString *)signature changeTime:(NSString *)changeTime { abort(); }
++ (BOOL)illustratorProtectsURL:(NSURL *)url { return NO; }
+- (BOOL)isIllustratorPreview { return _illustratorPreview; }
 - (void)annotationsWillBeSaved { self.commits++; [user.log addObject:@"committed"]; if (self.annotationModel) TSAnnotationNoteEdit(self.annotationModel); }
 METHODS
 @end

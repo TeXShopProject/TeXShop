@@ -1232,6 +1232,24 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
     NSString *loadedSignature = TSExternalPDFState(imagePath, &loadedChangeTime);
     PDFDocument	*pdfDoc;
 	NSData	*theData;
+	
+	// The PDF on display must survive an in-place overwrite of its file, as it is
+	// checked against the file. If no snapshot can be made, load the file itself.
+	pdfDoc = [self.myDocument externalPDFChecksAllowed] ? TSInitialPDFSnapshot(imagePath, loadedSignature) : nil;
+	if (pdfDoc) {
+    } else if ([self doReleaseDocument]) {
+		pdfDoc = [[TSLivePDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
+		// [pdfDoc release];
+	} else {
+		theData = [NSData dataWithContentsOfURL: [NSURL fileURLWithPath: imagePath]];
+		pdfDoc = [[TSLivePDFDocument alloc] initWithData: theData];
+	}
+	[self showDocument: pdfDoc path: imagePath signature: loadedSignature changeTime: loadedChangeTime];
+}
+
+// Show a PDF already read from the file at the path, in the file state given, for the first time.
+- (void) showDocument: (PDFDocument *)pdfDoc path: (NSString *)imagePath signature: (NSString *)loadedSignature changeTime: (NSString *)loadedChangeTime
+{
     PDFPage        *aPage;
     NSRect          visibleRect;
     
@@ -1246,20 +1264,7 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
 	
 	mouseMode = [SUD integerForKey: PdfKitMouseModeKey];
 	
-	// The PDF on display must survive an in-place overwrite of its file, as it is
-	// checked against the file. If no snapshot can be made, load the file itself.
-	pdfDoc = [self.myDocument externalPDFChecksAllowed] ? TSInitialPDFSnapshot(imagePath, loadedSignature) : nil;
-	if (pdfDoc) {
-        [self setDocument:pdfDoc];
-    } else if ([self doReleaseDocument]) {
-		pdfDoc = [[TSLivePDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
-		[self setDocument: pdfDoc];
-		// [pdfDoc release];
-	} else {
-		theData = [NSData dataWithContentsOfURL: [NSURL fileURLWithPath: imagePath]];
-		pdfDoc = [[TSLivePDFDocument alloc] initWithData: theData];
-		[self setDocument: pdfDoc];
-	}
+	[self setDocument: pdfDoc];
     
     
     
@@ -7450,6 +7455,14 @@ else
     return nil;
 }
 
+// Whether a rectangle is selected for an image (the selection of the Select tool, marked by its
+// overlay). It does not change the selection; hasSelection tells of the older selection only.
+- (BOOL)hasSelectionToShare
+{
+    OverView *overView = self.overView;
+    return overView != nil && overView.marksSelection && overView.superview != nil;
+}
+
 // The next routine is only used in Mavericks
 - (NSData *)PDFImageDataFromSelection
 {
@@ -7863,6 +7876,8 @@ else
     }
 
     [savePanel setCanSelectHiddenExtension: YES];
+    // An Illustrator file shown as a PDF is never written: another name is chosen.
+    savePanel.delegate = [TSDocument illustratorSavePanelGuard];
 
 //    [savePanel beginSheetForDirectory:nil file:nil
 //        modalForWindow:[self window] modalDelegate:self
@@ -7881,7 +7896,9 @@ else
                         [pictData appendData: data];
                         data = pictData;
                     }
-                    if (data)
+                    if (data && [TSDocument illustratorProtectsURL: [savePanel URL]])
+                        [TSDocument reportIllustratorProtectedURL: [savePanel URL]];
+                    else if (data)
                         [data writeToFile:[[savePanel URL] path] atomically:YES];
                     else
                         NSRunAlertPanel(NSLocalizedString(@"Error", @"Error"),
@@ -9052,6 +9069,9 @@ else
 	BOOL			result;
     NSStringEncoding      theEncoding;
     
+    // An Illustrator file shown as a PDF neither starts nor receives a sync, even with sync files or sources beside it.
+    if ([self.myDocument isIllustratorPreview])
+        return;
     if ([self.myDocument externalEditor])
     {
         [self doExternalSync:thePoint];
