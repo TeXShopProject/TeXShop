@@ -24,12 +24,14 @@ MUTATIONS = {
     'inserted-twice': ('    if ([arranged isEqualToArray: identifiers])\n        return;\n', ''),
     'search-lost': ('            [TSInstalledSearchField([[document fullSplitWindow] toolbar]) setStringValue: searches[index]];\n', ''),
     'divider-keeps-group': ('            group = nil;\n            continue;', '            continue;'),
-    'any-sheet': ('\n                        || ! window.toolbar.customizationPaletteIsRunning)', ')'),
+    'any-sheet': ('the alert that asks whether to save, are left alone.\n                if (! [delegate isKindOfClass: [TSDocument class]] || [(TSDocument *)delegate fullSplitWindow] != window\n                        || ! window.toolbar.customizationPaletteIsRunning)', 'the alert that asks whether to save, are left alone.\n                if (! [delegate isKindOfClass: [TSDocument class]] || [(TSDocument *)delegate fullSplitWindow] != window)'),
     'other-documents-ignored': ('&& ! [documents containsObject: delegate])', '&& NO)'),
     'sides-not-swapped': ('    [arranged addObjectsFromArray: previewOnLeft ? previewGroup : sourceGroup];', '    [arranged addObjectsFromArray: sourceGroup];'),
     'items-not-sorted': ('        group = [source containsObject: identifier] ? sourceGroup : previewGroup;', '        group = sourceGroup;'),
     'spaces-not-kept': ('            [group ?: pending addObject: identifier];\n', ''),
-    'arranged-while-customizing': ('        if ([[document fullSplitWindow] toolbar].customizationPaletteIsRunning)', '        if (NO)'),
+    'arranged-while-customizing': ('        if ([document fullSplitWindow] != TSFullSplitWindowClosing && [[document fullSplitWindow] toolbar].customizationPaletteIsRunning)', '        if (NO)'),
+    'closing-ignored': ('                            [(TSDocument *)document keepSidesInFullSplitToolbar];\n', ''),
+    'closing-still-customizing': ('[document fullSplitWindow] != TSFullSplitWindowClosing && ', ''),
     'sheet-ignored': ('                    [(TSDocument *)delegate keepSidesInFullSplitToolbar];\n', ''),
     'theme-not-source': ('skShowFullPathID, TSWindowThemeToolbarID, nil];', 'skShowFullPathID, nil];'),
     'other-divider': ('splitView: sides dividerIndex: 0]', 'splitView: [[NSSplitView alloc] init] dividerIndex: 0]'),
@@ -353,6 +355,16 @@ int main(void) {
         check([identifiers(saved) isEqual:fixed] && [identifiers(saved2) isEqual:fixed], @"both windows show the items on their sides");
         check([field(saved).stringValue isEqual:@"alpha"] && [field(saved2).stringValue isEqual:@"bravo"], @"each window keeps what was typed in its search field");
         check(layoutUpdates == updatesBefore + 2, @"the layout items of both windows show their Previews' states again");
+
+        // A single window closed with its customization sheet open, for instance by a script: the other single windows put their items back.
+        saved.customizing = YES;
+        [d2 keepSidesInFullSplitToolbar];
+        while (saved.items.count > 0) [saved removeItemAtIndex:saved.items.count - 1];
+        for (NSString *ident in broken) [saved insertItemWithItemIdentifier:ident atIndex:saved.items.count];
+        check([identifiers(saved2) isEqual:broken], @"the other window shows the items as they were put");
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowWillCloseNotification object:w];
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+        check([identifiers(saved2) isEqual:fixed], @"when a window closes while its toolbar is being customized, the other window puts its items back");
         printf("%d checks\n", checks);
     }
     return 0;
