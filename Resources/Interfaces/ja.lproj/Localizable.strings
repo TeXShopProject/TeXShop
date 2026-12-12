@@ -696,3 +696,6 @@
 "“%@” is an Illustrator file shown as a PDF, and TeXShop does not save it." = "“%@”はPDFとして表示しているIllustratorファイルなので、TeXShopでは保存しません。";
 "An Illustrator file shown as a PDF has no text to change." = "PDFとして表示しているIllustratorファイルには、変更するテキストがありません。";
 "The conversion would write over “%@”, an Illustrator file open in TeXShop, or a folder that holds one." = "変換すると、TeXShopで開いているIllustratorファイル、またはそれを含むフォルダ“%@”に書き込むことになります。";
+
+/* A script asked to read again an Illustrator file shown as a PDF that is missing; %@ is its name */
+"“%@” is not found." = "“%@”が見つかりません。";

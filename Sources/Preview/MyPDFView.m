@@ -3536,7 +3536,9 @@ failed. If you change the code below, be sure to test carefully!
                               // It became such a file after it was chosen: another name is chosen.
                               if (data && [TSDocument illustratorProtectsURL: [savePanel URL]]) {
                                   [TSDocument reportIllustratorProtectedURL: [savePanel URL]];
-                                  dispatch_async(dispatch_get_main_queue(), ^{ [self saveSelectionToFile: sender]; });
+                                  dispatch_async(dispatch_get_main_queue(), ^{
+                                      [TSDocument saveIllustratorRefusedData: data extension: [savePanel URL].pathExtension window: [self window]];
+                                  });
                               } else if (data)
                                   [data writeToFile:[[savePanel URL] path] atomically:YES];
                               else

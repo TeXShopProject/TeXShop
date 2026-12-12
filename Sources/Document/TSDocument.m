@@ -745,6 +745,12 @@ withDarkColors = NO;
         completionHandler([NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]);
         return;
     }
+    // An Illustrator file shown as a PDF is never written, edited or not: autosaving it fails.
+    NSError *illustratorError = nil;
+    if ([self isIllustratorPreview] && ! [self illustratorAllowsWriteToURL: self.fileURL error: &illustratorError]) {
+        completionHandler(illustratorError);
+        return;
+    }
     // While an encoding chosen in the status bar is converted or reinterpreted, autosaving waits until that has ended:
     // autosaving waits only for file access, and would otherwise write the changes the user is discarding (Issue #90).
     // A save another process's file coordination asked for does not wait: that process holds the file meanwhile, and
@@ -9780,6 +9786,29 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 	return guard;
 }
 
+// Data made for a file chosen in a save panel that was refused just before writing: another name is chosen
+// for the same data, in the same format, until it is written or the panel is cancelled.
++ (void) saveIllustratorRefusedData: (NSData *)data extension: (NSString *)extension window: (NSWindow *)window
+{
+	NSSavePanel *savePanel = [NSSavePanel savePanel];
+	if (extension.length > 0)
+		savePanel.allowedFileTypes = @[extension];
+	savePanel.canSelectHiddenExtension = YES;
+	savePanel.delegate = [TSDocument illustratorSavePanelGuard];
+	[savePanel beginSheetModalForWindow: window completionHandler: ^(NSInteger result) {
+		if (result != NSModalResponseOK)
+			return;
+		NSURL *url = savePanel.URL;
+		if ([TSDocument illustratorProtectsURL: url]) {
+			[TSDocument reportIllustratorProtectedURL: url];
+			dispatch_async(dispatch_get_main_queue(), ^{
+				[TSDocument saveIllustratorRefusedData: data extension: extension window: window];
+			});
+		} else
+			[data writeToURL: url atomically: YES];
+	}];
+}
+
 + (void) reportIllustratorProtectedURL: (NSURL *)url
 {
 	NSAlert *alert = [[NSAlert alloc] init];
@@ -9791,9 +9820,8 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 }
 
 // Decide whether an Illustrator file is shown as a PDF, from what it holds: it begins with %PDF- and PDFKit
-// reads it. The PDF read is the one shown. It is read as the Preview reads a PDF opened by itself, from a
-// private clone when its file is checked against changes. The file itself is read, not a copy AppKit restores
-// from, as such a document never saves one.
+// reads it. The PDF read is the one shown, also when AppKit restores the document from a copy. It is read as
+// the Preview reads a PDF opened by itself, from a private clone when its file is checked against changes.
 - (BOOL) readIllustratorFileAtURL: (NSURL *)url error: (NSError **)outError
 {
 	// An encoding chosen in the Open dialog is not used, nor kept for another document.
@@ -11453,7 +11481,9 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
             continue;
         NSError *err;
         [[NSFileManager defaultManager] trashItemAtURL: [NSURL fileURLWithPath:anObject] resultingItemURL: nil error:&err];
-        (err.code==NSFeatureUnsupportedError && [[NSFileManager defaultManager] removeItemAtPath:anObject error:nil]);
+        // Removed for good only if it has not become such an original meanwhile.
+        (err.code==NSFeatureUnsupportedError && ! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: anObject]]
+            && [[NSFileManager defaultManager] removeItemAtPath:anObject error:nil]);
         
      
      }

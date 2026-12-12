@@ -37,12 +37,15 @@ METHODS = ['- (BOOL) readIllustratorFileAtURL: (NSURL *)url error: (NSError **)o
            '- (NSString *)externalPDFPath\n{',
            '+ (BOOL) isIllustratorPath: (NSString *)path',
            '- (BOOL) readIllustratorFileOpenedAtURL: (NSURL *)absoluteURL result: (BOOL *)result error: (NSError **)outError',
-           '- (BOOL) illustratorAllowsWriteToURL: (NSURL *)url error: (NSError **)error']
+           '- (BOOL) illustratorAllowsWriteToURL: (NSURL *)url error: (NSError **)error',
+           '- (void)autosaveWithImplicitCancellability:(BOOL)autosavingIsImplicitlyCancellable completionHandler:',
+           '- (void)savePresentedItemChangesWithCompletionHandler:']
 PANEL = '- (BOOL)panel:(id)sender validateURL:(NSURL *)url error:(NSError **)outError'
 
 PROGRAM = r'''
 #import <Cocoa/Cocoa.h>
 #import <CommonCrypto/CommonDigest.h>
+#import <objc/runtime.h>
 #import "TestAppKitIsolation.h"
 #import "TSAnnotationGuard.h"
 #import "TSExternalPDFReload.h"
@@ -81,7 +84,8 @@ FUNCTIONS
 
 @interface TSDocument : NSDocument {
 @public
-    BOOL _illustratorPreview, fileIsTex, _illustratorShownUnconfirmed, _hasReadSource;
+    BOOL _illustratorPreview, fileIsTex, _illustratorShownUnconfirmed, _hasReadSource, _choosingEncoding;
+    NSInteger _presenterSaves;
     PDFDocument *_illustratorModel;
     NSString *_illustratorSignature, *_illustratorChangeTime;
 }
@@ -93,6 +97,13 @@ FUNCTIONS
 - (instancetype)init { if ((self = [super init])) fileIsTex = YES; return self; }
 - (MyPDFKitView *)pdfKitView { return self.myPDFKitView; }
 - (BOOL)opensForPreview { return NO; }
+- (BOOL)isBeingReplacedIn { return NO; }
+// The end of trashAUXWithAggressiveness:, given the files kept after filtering.
+- (void)trashKept:(NSArray<NSString *> *)kept
+{
+    NSMutableArray *pathsToBeMoved, *fileToBeMoved; NSEnumerator *enumerator; id anObject;
+TRASH
+}
 - (BOOL)readFromURL:(NSURL *)absoluteURL ofType:(NSString *)typeName error:(NSError **)outError
 {
 READ
@@ -130,6 +141,16 @@ PANEL
 @implementation OlderUser
 - (BOOL)respondsToSelector:(SEL)s { return s == @selector(reportProtectedURL:) ? NO : [super respondsToSelector:s]; }
 @end
+
+// The file system calls of trashing: recorded, and what happens while trashing is up to the test.
+static NSUInteger trashCalls, removeCalls;
+static BOOL (^whileTrashing)(NSURL *url, NSError **error);
+static BOOL StandInTrash(id self, SEL _cmd, NSURL *url, NSURL **resulting, NSError **error)
+{
+    trashCalls++;
+    return whileTrashing(url, error);
+}
+static BOOL StandInRemove(id self, SEL _cmd, NSString *path, NSError **error) { removeCalls++; return YES; }
 
 static NSString *dir;
 static NSURL *U(NSString *name) { return [NSURL fileURLWithPath:[dir stringByAppendingPathComponent:name]]; }
@@ -316,6 +337,51 @@ static void TestProtection(void)
     [controller removeDocument:plain];
 }
 
+static void TestTrashAndAutosave(void)
+{
+    NSDocumentController *controller = [NSDocumentController sharedDocumentController];
+    for (NSDocument *d in [controller.documents copy]) [controller removeDocument:d];
+    WritePDF(@"keep.ai", 1);
+    WriteBytes(@"main.log", @"log");
+    TSDocument *drawing = Open(@"keep.ai", NULL);
+    [controller addDocument:drawing];
+    Method trash = class_getInstanceMethod([NSFileManager class], @selector(trashItemAtURL:resultingItemURL:error:));
+    Method remove = class_getInstanceMethod([NSFileManager class], @selector(removeItemAtPath:error:));
+    IMP trashBefore = method_setImplementation(trash, (IMP)StandInTrash);
+    IMP removeBefore = method_setImplementation(remove, (IMP)StandInRemove);
+    BOOL (^unsupported)(NSURL *, NSError **) = ^BOOL(NSURL *url, NSError **error) {
+        *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFeatureUnsupportedError userInfo:nil];
+        return NO;
+    };
+    whileTrashing = unsupported;
+    TSDocument *any = [TSDocument new];
+    trashCalls = removeCalls = 0;
+    [any trashKept:@[U(@"keep.ai").path]];
+    CHECK(trashCalls == 0 && removeCalls == 0, "an original kept is neither trashed nor removed");
+    trashCalls = removeCalls = 0;
+    [any trashKept:@[U(@"main.log").path]];
+    CHECK(trashCalls == 1 && removeCalls == 1, "without a trash a file is removed");
+    // It becomes the original while trashing is tried: it is not removed.
+    whileTrashing = ^BOOL(NSURL *url, NSError **error) { drawing.fileURL = url; return unsupported(url, error); };
+    trashCalls = removeCalls = 0;
+    [any trashKept:@[U(@"main.log").path]];
+    CHECK(trashCalls == 1 && removeCalls == 0, "a file that became the original meanwhile is not removed");
+    method_setImplementation(trash, trashBefore);
+    method_setImplementation(remove, removeBefore);
+    drawing.fileURL = U(@"keep.ai");
+
+    // Autosaving fails, edited or not, and writes nothing; file coordination goes on.
+    NSString *before = Digest(U(@"keep.ai"));
+    __block NSError *autosaved = nil, *presented = [NSError errorWithDomain:NSCocoaErrorDomain code:1 userInfo:nil];
+    __block BOOL autosaveDone = NO;
+    [drawing autosaveWithImplicitCancellability:NO completionHandler:^(NSError *e) { autosaved = e; autosaveDone = YES; }];
+    CHECK(autosaveDone && autosaved.code == NSFileWriteNoPermissionError, "autosaving an Illustrator file fails");
+    [drawing savePresentedItemChangesWithCompletionHandler:^(NSError *e) { presented = e; }];
+    CHECK(presented == nil, "another process writing it goes on");
+    CHECK([Digest(U(@"keep.ai")) isEqualToString:before], "the original is unchanged");
+    [controller removeDocument:drawing];
+}
+
 static void TestSharing(void)
 {
     WritePDF(@"share.ai", 1);
@@ -365,6 +431,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     CHECK([[NSDocumentController sharedDocumentController] isKindOfClass:[TSDocumentController class]], "the controller of the test");
     TestDecision();
     TestProtection();
+    TestTrashAndAutosave();
     TestSharing();
     if (failures) return 1;
     printf("PASS: Illustrator files with PDF content are shown as PDFs, their originals are kept and shared as they are\n");
@@ -380,10 +447,16 @@ def build(doc_text, guard_text):
     end = doc_text.index('return illustratorRead;\n', start) + len('return illustratorRead;\n')
     read = doc_text[start:end]
     assert doc_text.count(read) == 1
+    start = doc_text.index('    pathsToBeMoved = [NSMutableArray array];\n')
+    end = doc_text.index('\treturn YES;\n}', start)
+    trash = doc_text[start:end]
+    assert doc_text.count(trash) == 1
     program = (PROGRAM.replace('FUNCTIONS', '\n'.join(functions))
-               .replace('METHODS', '\n'.join(methods)).replace('PANEL', panel).replace('READ\n', read))
+               .replace('METHODS', '\n'.join(methods)).replace('PANEL', panel).replace('READ\n', read)
+               .replace('TRASH\n', trash))
     fragments = [(f, doc_text, t) for f, t in zip(FUNCTIONS, functions)] + [(m, doc_text, t) for m, t in zip(METHODS, methods)]
-    fragments += [(PANEL, doc_text, panel), ('readFromURL: the Illustrator decision', doc_text, read)]
+    fragments += [(PANEL, doc_text, panel), ('readFromURL: the Illustrator decision', doc_text, read),
+                  ('trashAUXWithAggressiveness: the files trashed', doc_text, trash)]
     return program, fragments
 
 
@@ -423,6 +496,10 @@ if '--mutations' in sys.argv:
                                             '	else if ([TSDocument isIllustratorPath: theFileName])'),
         'folders not held': (D, '		if (TSAnnotationSameFile(url, file) || TSAnnotationDirectoryHoldsFile(url, file))\n			return YES;\n		if (TSIllustratorComponentsHold',
                              '		if (TSAnnotationSameFile(url, file))\n			return YES;\n		if (NO && TSIllustratorComponentsHold'),
+        'removed without a second look': (D, '(err.code==NSFeatureUnsupportedError && ! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: anObject]]',
+                                          '(err.code==NSFeatureUnsupportedError'),
+        'autosaving succeeds': (D, '    if ([self isIllustratorPreview] && ! [self illustratorAllowsWriteToURL: self.fileURL error: &illustratorError]) {',
+                                '    if (NO) {'),
         'whole file for a selection': (D, '        if (rep == nil)\n            return nil;', '        if (rep == nil)\n            return @[shared.fileURL];'),
     }
     texts = {D: document, G: guard}

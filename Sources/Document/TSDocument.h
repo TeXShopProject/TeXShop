@@ -826,6 +826,7 @@ enum RootCommand
 // Whether the file or folder at the URL is, or holds, one of them.
 + (BOOL) illustratorProtectsURL: (NSURL *)url;
 // Tells that a file chosen to be written is one of them. Modal.
++ (void) saveIllustratorRefusedData: (NSData *)data extension: (NSString *)extension window: (NSWindow *)window;
 + (void) reportIllustratorProtectedURL: (NSURL *)url;
 // A save panel delegate that refuses them, so another name is chosen.
 + (id<NSOpenSavePanelDelegate>) illustratorSavePanelGuard;
