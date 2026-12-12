@@ -55,6 +55,8 @@ def main():
                 filename = f"{name}.pdf" if mode == "light" else f"{name}-dark.pdf"
                 run("gs", "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite",
                     "-dNoOutputFonts", "-dCompatibilityLevel=1.4",
+                    # No dates, document ID or XMP, so that the same source gives the same files.
+                    "-dOmitInfoDate", "-dOmitID", "-dOmitXMP",
                     f"-dFirstPage={page}", f"-dLastPage={page}",
                     f"-sOutputFile={os.path.join(folder, filename)}", os.path.join(work, f"{mode}.pdf"))
     for name in NAMES:
